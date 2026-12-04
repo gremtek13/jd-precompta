@@ -21,6 +21,7 @@ import { garderLesDossiersOuverts, lireLesAccesDuCompte } from '../lib/dossiersO
 import RibsAConfirmer from '../components/RibsAConfirmer'
 import HaussesDuChiffreDAffaires from '../components/HaussesDuChiffreDAffaires'
 import CopieDesFichiers from '../components/CopieDesFichiers'
+import ReceptionDesDossiers from '../components/ReceptionDesDossiers'
 import { TITRE_MON_CABINET, separerLeDossierDuCabinet } from '../lib/dossierDuCabinet'
 import { lireLesDossiersDesCabinets } from '../lib/dossierDuCabinetLecture'
 import { MODELE_DU_CABINET_PREVU, modeleALaCreation, phraseDuModeleNonApplique, type LectureDuModele } from '../lib/modeleDuCabinet'
@@ -459,6 +460,10 @@ export default function DossiersList() {
                 </div>
               )}
             </Widget>
+
+            {/* La réception des factures électroniques, dossier par dossier (FE-013) : l'obligation est au socle, la carte aussi. Elle
+                ne se monte qu'ici, la liste revenue en entier ; sa lecture est la sienne, au plus dix dossiers à la fois. */}
+            <ReceptionDesDossiers dossiers={[...dossiers, ...duCabinet]} dossiersDuCabinet={designes} cle={compte} />
           </div>
 
           {designationIllisible && (
