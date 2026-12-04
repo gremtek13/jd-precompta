@@ -59349,3 +59349,20 @@ dossiers que ce compte lit et qu'aucune lettre en vigueur ne couvre aujourd'hui 
 cabinet, chacun avec ce que dit sa dernière lettre (aucune, brouillon, proposée sans réponse, acceptée d'effet futur, échue,
 résiliée, refusée, retirée). Des constats, jamais un refus : un avenant d'une mission commencée est signé après son effet par
 nature. Sur la seule lecture complète de la carte (une lecture partielle n'offre rien). OEC9-Q1 à Q3 posées.
+
+### 04/12/2026 — FE-023 : L'E-MAIL D'UNE FACTURE QU'UNE PLATEFORME A REÇUE DIT QUE LA FACTURE ÉLECTRONIQUE FAIT FOI (SANS MIGRATION)
+
+(Agent architecte ; aucun outil de la base, rien de déployé.) La mission : fermer, dans « À produire d'abord » de la comparaison n° 2,
+les rangs qui ne demandent qu'une Edge Function redéployée. Relus, aucun ne l'est : 06 (FE-057, d6) demande la réservation d'une
+déclaration par API en base et l'essai réel qui tranche les quatre choix du message (Q6) ; 07 (FE-067, e9) `abandonner_declaration_ereporting`
+en base, l'identifiant d'E6Q8-Q1 à coller et e8 après le MVP ; 08 (FE-084) les deux ensemble ; 09 (FE-107) et 13 (FE-024) une décision
+(FE107-Q1, FE024-Q1). **FE-023** (DGFiP, FAQ du 01/09/2026, § 3.1 : un courriel ou un PDF n'est pas une facture électronique), « à
+vérifier », se ferme dans `send-email` seule : l'e-mail d'une facture ou d'un avoir dont une transmission de l'application est
+« déposée » (statut 200, CGI ann. IV art. 41 septies G) ou « acceptée » dit que la facture électronique seule fait foi et qu'il n'en
+reprend le détail que pour information (`factureRecueParUnePlateforme`, lue par la facture ET le dossier ; illisible, 503, rien ne
+part). En cours, échouée ou rejetée : l'e-mail d'hier. **À l'octet** : l'empreinte SHA-256 de l'expéditeur, de l'objet et du corps,
+mesurée au commit 255eb65c avant la correction (666980e0…), épinglée dans onze contrats HTTP (`SCENARIOS_DE_LA_FACTURE_TRANSMISE`) — sans
+transmission, `envoi`, `echec`, `rejete`, une autre facture, un autre dossier : égale ; `depose` et `accepte`, cabinet et client
+« Ventes » : égale une fois la phrase ôtée. Sept mutations mordent (sans dossier, `envoi` compté, erreur ignorée, une espace hors de la
+phrase, toujours reçue, mauvaise facture, l'avoir au féminin). Comparaison : couverte 106 → 107, à vérifier 22 → 21. **À redéployer
+par la session : `send-email`** (`verify_jwt` inchangé).
