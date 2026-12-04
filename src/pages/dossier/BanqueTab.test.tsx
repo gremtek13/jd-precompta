@@ -2967,17 +2967,26 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
     expect(faux.rpcs).toEqual([])
   })
 
-  it('le choix à la main dit le refus avant le clic : un encaissement ne paie pas un appel', async () => {
-    // Le sens écarte l'échéance des propositions ; le choix à la main l'offre encore, et le dit.
+  it('le choix à la main n’offre pas ce que la base refuserait toujours : un appel sur un encaissement, compté et dit', async () => {
+    // Le sens écarte l'échéance des propositions ET du choix à la main (lib/choixALaMain.ts, 04/12/2026) : l'offrir pour
+    // griser « Associer » remplissait la liste d'un crédit de tous les appels de l'année. La fiche dit pourquoi elle manque,
+    // et ne la dit pas « déjà rapprochée ».
     preparer({ montant: 100, libelle: 'VIR URSSAF' })
     rendre()
     await ouvrir('VIR URSSAF')
-    const liste = within(volet()).getByLabelText('Échéance de cotisation') as HTMLSelectElement
-    await act(async () => { fireEvent.change(liste, { target: { value: 'cot-1' } }) })
+    expect(within(volet()).queryByLabelText('Échéance de cotisation')).toBeNull()
+    expect(volet().querySelector('[data-note="echeances-ecartees"]')?.textContent).toBe(
+      '1 échéance de cotisation non rapprochée ne s’offre pas ici : la base ne rapproche de ce mouvement ni une échéance de '
+      + 'zéro euro, ni un appel de cotisation, ni une échéance payée depuis le compte personnel.')
+    expect(within(volet()).queryByText(/déjà rapprochées d’un autre mouvement/)).toBeNull()
+  })
 
-    expect(within(volet()).getByText(/Ce mouvement est un encaissement : il ne paie pas un appel de cotisation\./)).toBeTruthy()
-    const associer = within(liste.closest('.field') as HTMLElement).getByRole('button', { name: 'Associer' })
-    expect(associer.hasAttribute('disabled')).toBe(true)
+  it('le choix à la main d’un prélèvement offre l’appel, jamais une échéance de zéro euro', async () => {
+    preparer({ montant: -250 }, { montant_appele: 0, montant_verse: null })
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    expect(within(volet()).queryByLabelText('Échéance de cotisation')).toBeNull()
+    expect(volet().querySelector('[data-note="echeances-ecartees"]')?.textContent).toMatch(/^1 échéance de cotisation .* ni un remboursement,/)
   })
 
   it('annuler le rapprochement passe par la base, qui retire son écriture', async () => {

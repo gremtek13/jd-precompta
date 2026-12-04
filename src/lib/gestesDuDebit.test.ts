@@ -147,12 +147,13 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
     ],
   })
 
-  it('les candidats : acceptés avec ce débit à sa date — déclarés ou, d’une facture source, jamais déclarés ; le plus proche de ce qui reste d’abord, puis la date', () => {
+  it('les candidats : acceptés avec ce débit à sa date — déclarés ou, d’une facture source, jamais déclarés ; le plus proche de ce qui reste d’abord, puis la date la plus proche du débit', () => {
     const g = gestes(s, 'd1')
     if (g.etat !== 'libre') throw new Error(g.etat)
     expect(g.complement.manqueCentimes).toBe(60000)
-    expect(g.complement.aContrePasser.map((e) => e.id)).toEqual(['e1', 'x-echec', 'x-non-declare', 'x-rejete', 'e2', 'e3'])
-    expect(g.complement.aContrePasser[0]).toMatchObject({
+    // e2, le 11/03, est plus près du débit du 20/03 que les autres de 600 €, le 10/03.
+    expect(g.complement.aContrePasser.map((e) => e.id)).toEqual(['e2', 'e1', 'x-echec', 'x-non-declare', 'x-rejete', 'e3'])
+    expect(g.complement.aContrePasser[1]).toMatchObject({
       libelle: 'Facture F2026-0014 (SARL Horizon) — chèque du 10/03/2026', montant: 600, facture: FACTURES[0],
     })
     expect(g.complement.note).toBeNull()
@@ -162,11 +163,11 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
     const g = gestes(s, 'd1')
     if (g.etat !== 'libre') throw new Error(g.etat)
     expect(g.complement.aContrePasser.map((e) => [e.id, e.declaration])).toEqual([
+      ['e2', DECLARATION_DU_CANDIDAT.declare],
       ['e1', DECLARATION_DU_CANDIDAT.declare],
       ['x-echec', DECLARATION_DU_CANDIDAT.jamaisDeclare],
       ['x-non-declare', DECLARATION_DU_CANDIDAT.jamaisDeclare],
       ['x-rejete', DECLARATION_DU_CANDIDAT.jamaisDeclare],
-      ['e2', DECLARATION_DU_CANDIDAT.declare],
       ['e3', DECLARATION_DU_CANDIDAT.declare],
     ])
     // Sans le débit cité, la base refuserait les trois derniers ; la fiche ne les offre qu'avec lui, qu'elle impose.
@@ -187,13 +188,13 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
     // Le jour à Paris avant le débit : la base refuserait une contre-passation datée de demain.
     expect(complementDe(gestes(s, 'd1', [], PLAN_PAR_DEFAUT, '2026-03-19'))).toBeNull()
     expect(complementDe(gestes(s, 'd1', [], PLAN_PAR_DEFAUT, '2026-03-20'))?.aContrePasser.map((e) => e.id))
-      .toEqual(['e1', 'x-echec', 'x-non-declare', 'x-rejete', 'e2', 'e3'])
+      .toEqual(['e2', 'e1', 'x-echec', 'x-non-declare', 'x-rejete', 'e3'])
     // Un débit daté du 10/03 : seuls les encaissements de ce jour ou d'avant.
     const tot = { ...s, mouvements: [mouvement({ id: 'd1', date: '2026-03-10' })] }
     expect(complementDe(gestes(tot, 'd1'))?.aContrePasser.map((e) => e.id)).toEqual(['e1', 'x-echec', 'x-non-declare', 'x-rejete', 'e3'])
   })
 
-  it('à égale distance et à la même date, l’identifiant départage', () => {
+  it('à égale distance de ce qui reste, la date la plus proche du débit, puis l’identifiant départagent', () => {
     const egaux = sources({
       mouvements: [mouvement({ id: 'd1' })],
       encaissements: [
@@ -202,7 +203,24 @@ describe('un débit LIBRE : contre-passer l’encaissement déclaré d’une fac
       ],
       declarations: [declare('eb'), declare('ea'), declare('ec')],
     })
-    expect(complementDe(gestes(egaux, 'd1'))?.aContrePasser.map((e) => e.id)).toEqual(['ec', 'ea', 'eb'])
+    expect(complementDe(gestes(egaux, 'd1'))?.aContrePasser.map((e) => e.id)).toEqual(['ea', 'eb', 'ec'])
+  })
+
+  it('un encaissement d’un exercice validé reste offert — la contre-passation se date du débit —, après ceux du même montant plus proches du débit', () => {
+    // Un débit de janvier 2026, 2025 validé : le chèque de décembre revenu impayé se contre-passe en janvier. Les trois
+    // encaissements de 600 € sont offerts ; le plus récent d'abord, celui de mars 2025 en dernier (parcours de la
+    // démonstration, 04/12/2026 : les plus anciens prenaient la tête de la liste).
+    const janvier = sources({
+      mouvements: [mouvement({ id: 'd1', date: '2026-01-15' })],
+      encaissements: [
+        encaissement({ id: 'e-mars', facture_id: 'f1', montant: 600, date_encaissement: '2025-03-10' }),
+        encaissement({ id: 'e-dec', facture_id: 'f2', montant: 600, date_encaissement: '2025-12-20' }),
+        encaissement({ id: 'e-jan', facture_id: 'f1', montant: 600, date_encaissement: '2026-01-10' }),
+      ],
+      declarations: [declare('e-mars'), declare('e-dec'), declare('e-jan')],
+    })
+    expect(complementDe(gestes(janvier, 'd1', [2025], PLAN_PAR_DEFAUT, '2026-02-01'))?.aContrePasser.map((e) => e.id))
+      .toEqual(['e-jan', 'e-dec', 'e-mars'])
   })
 
   it('un encaissement que le débit ne fait qu’aux frais près — la base l’admet, le classement le refusera : la phrase le dit', () => {
@@ -308,7 +326,7 @@ describe('un débit LIBRE : rattacher une contre-passation enregistrée sans mou
     expect(complementDe(g)?.rattachables[0].confirmation).toContain('justifie alors de nouveau le mouvement qu’il cite')
   })
 
-  it('à égale distance, la date puis l’identifiant départagent', () => {
+  it('à égale distance, la date la plus proche du débit puis l’identifiant départagent', () => {
     const egales = sources({
       mouvements: [mouvement({ id: 'd1', montant: -100 })],
       encaissements: [
@@ -318,7 +336,7 @@ describe('un débit LIBRE : rattacher une contre-passation enregistrée sans mou
         encaissement({ id: 'cpc', facture_id: 'f3', montant: -100, annule_id: 'oc', date_encaissement: '2026-03-01' }),
       ],
     })
-    expect(complementDe(gestes(egales, 'd1'))?.rattachables.map((e) => e.id)).toEqual(['cpc', 'cpa', 'cpb'])
+    expect(complementDe(gestes(egales, 'd1'))?.rattachables.map((e) => e.id)).toEqual(['cpa', 'cpb', 'cpc'])
   })
 })
 
