@@ -58581,3 +58581,13 @@ TVA, même à préciser (`obligationsFacturationElectronique`, FE-007, FE-013, F
 du tableau de bord revenue en entier (dossier du cabinet compris), dix dossiers à l'ouverture, par trois (`creerReservoir`), sous
 `useDerniereLecture`, « Calculer les suivants » sous verrou ; une ligne mène à Justificatifs (module « Facture électronique » ouvert)
 ou à la Vue d'ensemble ; l'export CSV de la liste entière. `RECEPTION_DES_DOSSIERS_OFFERTE` levé ; la question RECEP-NC-Q1 au cabinet.
+
+## 04/12/2026 — LE BANC VISUEL DU LOT 50 (ÉCRITURES REGROUPÉES, TEXTE DÉLIMITÉ, PÉRIODE, VUE D'ENSEMBLE)
+Neuf visites `lot50/*` dans `debordements.mjs` (avant les visites `ereporting/*`) : Écritures regroupées puis remises à plat par un tri, la carte
+« Texte délimité paramétrable » (préréglage, éditeur des colonnes, refus sur comptes confondus), l'export par période, l'avis du micro-BNC, la
+recherche hors plateforme, BT sous BK. Deux leviers du faux Supabase (`banc-micro-bnc`, `banc-hors-plateforme`), retirés en fin de visite.
+Fautes corrigées (CSS et JSX seuls) : le tableau de l'éditeur des colonnes défilait sur téléphone, ses boutons rognés à gauche — il se replie
+en fiches (`tableau-adaptable`, `table-empilable table-formulaire`, `data-libelle`) ; l'avis des mois non couverts collait la case qui le suit.
+Le tri sur téléphone passe par « Trier par » (en-têtes cachés). L'aperçu de cinq lignes ne se joue pas : le FEC du cabinet infirmier confond
+108 et 108000 à toute longueur de compte, l'export se refuse (visite `delimite-refus-sur-comptes-confondus`). Le banc rouvre une page effondrée
+(mémoire d'une machine partagée) et rejoue la visite une fois, au lieu de s'arrêter au milieu.

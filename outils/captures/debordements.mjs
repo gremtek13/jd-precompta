@@ -633,6 +633,132 @@ const VISITES_DES_ECRANS_RECENTS = [
   },
 ]
 
+// LES ÉCRANS DU LOT 50 (04/12/2026) : l'onglet Écritures regroupé par écriture (en-têtes de bloc, puis un tri par clic qui remet la
+// liste à plat), la carte « Texte délimité paramétrable » de l'export vers un logiciel (préréglage, éditeur des colonnes, aperçu), l'export
+// par période d'ACD (un mois choisi, les mois non couverts), la Vue d'ensemble (l'avis du seuil du micro-BNC, la recherche des factures
+// reçues hors de la plateforme) et la 2035 de Clôture (BT sous BK). Deux leviers du faux Supabase (`banc-micro-bnc`,
+// `banc-hors-plateforme`) donnent ce que le cabinet infirmier n'a pas ; un levier se retire à la fin de sa visite.
+async function delimiteOuvert(page) {
+  const carte = await exportOuvert(page)
+  await carte.locator('select').filter({ has: page.locator('option[value="delimite"]') }).first().selectOption('delimite')
+  const delimite = EXPORT_LOGICIEL_DELIMITE(page)
+  await delimite.getByRole('group', { name: /Les colonnes/ }).or(delimite.getByText(/^Ces réglages ne sont pas mémorisés/)).first().waitFor({ timeout: 10000 })
+  return delimite
+}
+const EXPORT_LOGICIEL_DELIMITE = (page) => page.getByLabel('Export vers un logiciel comptable', { exact: true }).last()
+async function prereglageChoisi(page) {
+  const carte = await delimiteOuvert(page)
+  const liste = carte.locator('label', { hasText: /^Préréglage/ }).locator('select')
+  await liste.selectOption({ index: 1 })
+  await carte.getByRole('note', { name: 'Le préréglage' }).waitFor({ timeout: 10000 })
+  return carte
+}
+const VISITES_DU_LOT_50 = [
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/ecritures-regroupees',
+    apres: async (page) => {
+      await panneauFerme(page)
+      const entete = page.locator('tr.entete-d-ecriture').first()
+      await entete.waitFor({ timeout: 10000 })
+      await entete.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/ecritures-tri-a-plat',
+    apres: async (page) => {
+      await panneauFerme(page)
+      await page.locator('tr.entete-d-ecriture').first().waitFor({ timeout: 10000 })
+      // Replié en fiches (téléphone), l'en-tête n'est plus à l'écran : le tri passe par « Trier par ».
+      const entete = page.locator('thead').getByRole('button', { name: /Montant/ }).first()
+      if (await entete.isVisible()) await entete.click()
+      else await page.locator('label.tri-replie select').first().selectOption({ label: 'Montant, du plus petit au plus grand' }).catch(async () => { await page.locator('label.tri-replie select').first().selectOption({ index: 3 }) })
+      await page.waitForTimeout(300)
+      if ((await page.locator('tr.entete-d-ecriture').count()) > 0) throw new Error('un tri choisi devait remettre la liste à plat')
+      await page.locator('table.table-empilable-etroite').first().scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/delimite-prereglage',
+    apres: async (page) => { await (await prereglageChoisi(page)).getByRole('note', { name: 'Le préréglage' }).scrollIntoViewIfNeeded() },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/delimite-editeur-des-colonnes',
+    apres: async (page) => {
+      const carte = await prereglageChoisi(page)
+      await carte.getByRole('button', { name: 'Monter la colonne 3', exact: true }).click()
+      await carte.getByRole('button', { name: 'Descendre la colonne 1', exact: true }).click()
+      await carte.getByRole('button', { name: 'Retirer la colonne 2', exact: true }).click()
+      const ajout = carte.locator('label', { hasText: /^Ajouter une colonne/ }).locator('select')
+      await ajout.selectOption({ index: 1 })
+      await carte.getByRole('group', { name: /^Les colonnes/ }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/delimite-refus-sur-comptes-confondus',
+    apres: async (page) => {
+      const carte = await prereglageChoisi(page)
+      await carte.getByLabel(/^Longueur des comptes/).fill('8')
+      // Chaque réglage que le préréglage laisse « à choisir » reçoit sa première option, jusqu'à ce que rien ne manque.
+      for (let i = 0; i < 12; i += 1) {
+        const manque = carte.locator('fieldset', { has: page.locator('legend', { hasText: 'à choisir' }) }).filter({ has: page.locator('input[type="radio"]') })
+        if ((await manque.count()) === 0) break
+        await manque.first().locator('input[type="radio"]').first().check()
+      }
+      for (const code of ['AN', 'AC', 'BQ', 'OD']) {
+        const champ = carte.getByLabel(`Code du journal ${code} dans le logiciel`, { exact: true })
+        if ((await champ.count()) > 0 && (await champ.inputValue()) === '') await champ.fill(code)
+      }
+      // Sur le cabinet infirmier, les comptes 108 et 108000 se confondent à toute longueur : l'export se refuse, en nommant les deux
+      // comptes (le refus se mesure) ; l'aperçu des lignes ne s'offre que sur un FEC sans collision, qu'aucun dossier du banc n'a.
+      await carte.getByText('Rien ne peut partir :', { exact: true }).waitFor({ timeout: 10000 })
+      await carte.getByText('Rien ne peut partir :', { exact: true }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'lot50/export-par-periode',
+    apres: async (page) => {
+      const carte = await exportOuvert(page)
+      await carte.locator('label', { hasText: /^Écritures exportées/ }).locator('select').selectOption({ index: 1 })
+      await page.waitForTimeout(600)
+      await carte.getByRole('group', { name: 'La période' }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'lot50/micro-bnc',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-micro-bnc', '1')
+      try {
+        const avis = page.getByRole('region', { name: 'Régime déclaratif spécial (micro-BNC)' })
+        await avis.waitFor({ timeout: 10000 })
+        await avis.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-micro-bnc')
+      }
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'lot50/factures-hors-plateforme',
+    apres: async (page) => {
+      await avecLevier(page, 'banc-hors-plateforme', '1')
+      try {
+        await page.getByRole('button', { name: 'Chercher les factures reçues hors de la plateforme', exact: true }).click()
+        await page.getByText(/^Pièce du 12\/09\/2026/).waitFor({ timeout: 10000 })
+        await page.getByText(/^Pièce du 12\/09\/2026/).scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-hors-plateforme')
+      }
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'cloture', nom: 'lot50/2035-bt-sous-bk',
+    apres: async (page) => {
+      const bk = page.getByText(/^BK\b/).first()
+      await bk.waitFor({ timeout: 10000 })
+      await bk.scrollIntoViewIfNeeded()
+    },
+  },
+]
+
 export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
@@ -2180,6 +2306,7 @@ export const VISITES = [
   ...VISITES_DES_ECRANS_RECENTS,
   ...VISITES_DES_TROIS_CASES,
   ...VISITES_DU_DEPART_ET_DE_LA_RELANCE,
+  ...VISITES_DU_LOT_50,
   // LE MENU « … » D'UNE LIGNE DE FACTURE ÉMISE (gestes secondaires rangés sous lui) : ouvert sur F2026-0007, validée, son panneau
   // `fixed` hors du tableau doit tenir dans l'écran (rien de rogné, rien qui déborde) à toutes les largeurs.
   {
@@ -3250,7 +3377,7 @@ const contexte = await navigateur.newContext({ viewport: { width: largeur, heigh
 await preparerLaPasse(contexte, { barre: choisies.barre ?? null, panneau: choisies.panneau ?? null, client: passeClient, membre: passeMembre, neuf: passeNeuve })
 // Aucune requête hors du serveur local (voir le piège du mandataire dans vitrine.mjs).
 await contexte.route(/^https?:\/\//, (r) => (r.request().url().startsWith(BASE) ? r.continue() : r.abort()))
-const page = await contexte.newPage()
+let page = await contexte.newPage()
 let total = 0
 let fenetresSondees = 0
 let boutonsSondes = 0
@@ -3264,7 +3391,15 @@ const jouees = (passeNeuve ? VISITES_CABINET_NEUF : passeMembre ? VISITES_MEMBRE
 if (prefixe !== '') console.log(`${jouees.length} visite(s) jouée(s) : celles qui commencent par « ${prefixe} »`)
 let nonJouees = 0
 for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant, drapeau } of jouees) {
-  await page.goto(`${BASE}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
+  // UNE PAGE QUI S'EFFONDRE (mémoire de la machine partagée) se rouvre et la visite se rejoue, une fois : le banc ne s'arrête plus au milieu.
+  try {
+    await page.goto(`${BASE}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
+  } catch (e) {
+    if (!/crashed|closed/i.test(String(e?.message ?? e))) throw e
+    await page.close().catch(() => {})
+    page = await contexte.newPage()
+    await page.goto(`${BASE}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
+  }
   await page.waitForTimeout(900)
   // UNE VISITE DERRIÈRE UN DRAPEAU (`drapeau`) ne se joue que si le banc le sert levé — la balise `banc-drapeaux` que
   // vite.config.ts pose dans la page le dit ; baissé, elle se dit « non jouée », hors du total, et le total la compte à part.
