@@ -589,8 +589,8 @@ export default function ClientHome() {
               <div className="etape">
                 <span className="etape-num">2</span>
                 <div>
-                  <div className="etape-titre">C’est reconnu automatiquement</div>
-                  <div className="etape-desc">Chaque fichier est analysé et classé dès l’envoi.</div>
+                  <div className="etape-titre">Ton cabinet vérifie</div>
+                  <div className="etape-desc">Ton document est lu dès l’envoi ; ton cabinet le vérifie et le classe.</div>
                 </div>
               </div>
               <div className="etape">
