@@ -58316,3 +58316,7 @@ Restent, sans changement du code : la lecture de `droit_dossier` par `AuthContex
 
 ## 04/12/2026 — La suite entière du lot réunie (lot 46) : six fichiers de test alignés
 Suite entière : 1114 fichiers, 26 617 tests, 10 échecs dans 6 fichiers, tous des tests qui décrivaient l'état d'hier. Empreintes de l'assistant relevées (vouvoiement de ses refus, cff49731) ; `troisCasesDeLAcces` lit la branche levée sous `colonnesAvecLaCaseDossier` (B6b) ; `caseDossier.test.ts` cherche la définition avec `/i` ; « Mes pièces » lit l'espace insécable. Reste un écart réel : la base (279) dit « change son statut de TVA », l'écran « son statut de TVA est à changer » ; `montantsEtTauxALaValidation.test.ts` le nomme, seule une migration le joindrait.
+
+## 04/12/2026 — B6B : CINQ DÉFAUTS MINEURS DE LA RELECTURE ADVERSE CORRIGÉS (DRAPEAU LEVÉ SEULEMENT)
+La case « Dossier » du dirigeant, écrite juste après la création, pose `droitEnCours` (cases et boutons de profil grisés, relâché en `finally`) ; le profil n’est exigé que là où la question s’affiche (`profilExigeALaCreation`, quatre états) ; la confirmation de « Caisse » juge la ligne RELUE et dit l’accès disparu au lieu d’appeler.
+Le dépôt du client distingue une erreur de `getUser()` (« réessaie », `REFUS_VERIFICATION_DU_COMPTE_ECHOUEE`) d’une session absente ; `AuthContext.caseDossier.test.tsx` garde la colonne `droit_dossier` (mutée : rouge). Drapeau baissé, rien ne change : les tests d’hier sont verts, attentes intactes.

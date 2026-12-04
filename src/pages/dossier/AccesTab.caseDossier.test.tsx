@@ -170,6 +170,56 @@ describe('AccesTab — la case « Dossier » (B6b)', () => {
     await waitFor(() => expect(laCase('Dossier', 'dirigeant@exemple.fr').checked).toBe(true))
   })
 
+  // Relecture adverse du 04/12/2026 : pendant l'écriture de la case du dirigeant, juste après la création, les cases et les
+  // boutons de profil se grisent (aucun clic ignoré sans rien dire), puis se rendent une fois la relecture faite.
+  it('le dirigeant : pendant l’écriture de sa case, tout est grisé — un double clic ne part qu’une fois, rien n’est ignoré en silence', async () => {
+    faux.lignes = [accesNeuf('m1', 'client@exemple.fr')]
+    ouvrir()
+    await screen.findByText(QUESTION_DU_PROFIL)
+    await screen.findByText('client@exemple.fr')
+    fireEvent.click(screen.getByRole('radio', { name: /Le dirigeant/ }))
+    fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: 'dirigeant@exemple.fr' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: 'Abcdefgh1!' } })
+    await soumettre()
+    await waitFor(() => expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access', 'changer_droits_acces']))
+    // L'écriture est retenue : l'état « en cours » est posé.
+    const autre = laCase('Dossier', 'client@exemple.fr')
+    expect(autre.disabled).toBe(true)
+    expect(laCase('Dossier', 'dirigeant@exemple.fr').disabled).toBe(true)
+    expect((screen.getByRole('radio', { name: /Le dirigeant/ }) as HTMLInputElement).disabled).toBe(true)
+    expect((screen.getByRole('radio', { name: /Un salarié/ }) as HTMLInputElement).disabled).toBe(true)
+    act(() => { fireEvent.click(autre); fireEvent.click(autre) })
+    expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access', 'changer_droits_acces'])
+    await act(async () => { faux.liberer.forEach((l) => l()) })
+    await waitFor(() => expect(laCase('Dossier', 'dirigeant@exemple.fr').checked).toBe(true))
+    await waitFor(() => expect(autre.disabled).toBe(false))
+    expect((screen.getByRole('radio', { name: /Le dirigeant/ }) as HTMLInputElement).disabled).toBe(false)
+  })
+
+  // Relecture adverse du 04/12/2026 : « Caisse » se juge à la confirmation sur la ligne RELUE ; l'accès disparu de la liste
+  // pendant que la fenêtre était ouverte se dit, et rien n'est appelé.
+  it('« Caisse » : l’accès disparu de la liste relue pendant la fenêtre se dit, sans appel', async () => {
+    faux.lignes = [{ ...accesNeuf('m1', 'client@exemple.fr'), droit_dossier: true }]
+    ouvrir()
+    await screen.findByText('client@exemple.fr')
+    const caisse = laCase('Caisse', 'client@exemple.fr')
+    await waitFor(() => expect(caisse.disabled).toBe(false))
+    fireEvent.click(caisse)
+    await screen.findByText('Ouvrir sa caisse à ce client ?')
+    expect(faux.appels).toEqual([])
+    // Une relecture passe pendant la fenêtre (une création) : m1 n'y est plus.
+    faux.lignes = []
+    faux.refus = 'Accès refusé à ce dossier.'
+    fireEvent.click(screen.getByRole('radio', { name: /Le dirigeant/ }))
+    fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: 'autre@exemple.fr' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: 'Abcdefgh1!' } })
+    await soumettre()
+    await waitFor(() => expect(screen.getByText(/n’est plus dans la liste relue/)).toBeTruthy())
+    expect(faux.appels.some((a) => a.nom === 'changer_droits_acces' && a.args.p_membership_id === 'm1')).toBe(false)
+    const confirmer = screen.getByRole('button', { name: /Cocher/ }) as HTMLButtonElement
+    expect(confirmer.disabled).toBe(true)
+  })
+
   // Relecture adverse du 04/12/2026 : l'échec entre les deux gestes n'était éprouvé nulle part — la case du dirigeant
   // refusée, l'écran se taisait-il ? L'accès reste (rien n'est défait), sans la case, et le cabinet lit pourquoi et quoi faire.
   it('le dirigeant : la case refusée après la création se dit, l’accès reste sans elle', async () => {
