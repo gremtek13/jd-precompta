@@ -58812,3 +58812,21 @@ tient, et la passe qui les modifiait a été refusée ; un scanner exige la prem
 entrées parts posées rendent la 2035 et la CA3 d'hier (hors de la colonne elle-même) ; les suites des moteurs, `fecFictif` et
 `chargeEmpreintes` passent sans retouche. Dix-huit mutations tuées sur dix-huit. Les empreintes des dossiers de référence n'ont
 pas été rejouées : leur harnais se joue au commit qu'il épingle, pas à la tête du lot.
+
+## 04/12/2026 — LES DONNÉES DES DÉDUCTIONS DU MÉDECIN, EN BASE (PRÉPARÉE 31)
+
+**Préparée, pas appliquée** (conception 67, MEDS2 ; la recommandation (A) de MEDS1-Q8, que le cabinet n'a pas tranchée) :
+`deductions_du_medecin`, une ligne par dossier et exercice des entrées déclarées de `lib/deductionsDuMedecinConventionne.ts` —
+secteur, catégorie du groupe III, option des 2 % et date de sa saisie (tenue par la base), honoraires conventionnels du SNIR en
+centimes, dépôt de la 2035 —, nulles tant que non dites ; ni régime, ni mode d'exercice, ni frais couverts, ni recettes. Sur le
+modèle de la 28 : des contraintes nommées qui redisent les refus de forme du module (années 2023 à 2100), la policy du cabinet
+sans branche client, la garde de l'exercice validé (la suppression du dossier passe ; ni dossier ni année ne changent), la garde
+de tête (six empreintes), la porte en clair, la restrictive sous condition. `lib/deductionsDuMedecinEnBase.ts`
+(`DEDUCTIONS_DU_MEDECIN_PREVUES` baissé) et son test la confrontent au module ; la ligne 31 du banc, avant la 20 ; sa garde de
+suppression au contrôle 141 ; un bloc du leurre. **Prouvé sur une copie de réplique à 294** : l'essai EN ATTENTE sans elle, 33/33
+avec ; « seules 31 » juste (seconde application refusée, retour à la signature d'avant, réapplication, `rls.sql` sans faute,
+`validationExercice.sql` 250/250) ; le leurre SÛR ; trente et une mutations, trente tuées par l'essai, la dernière (l'exception de
+cascade ôtée, équivalente dans l'ordre d'aujourd'hui, comme pour la 28) par le contrôle 141. **Trouvé en route** :
+`volet_social_pamc` dit déjà, depuis 2025, la profession et DSAV − DSAW, sans garde de validation (MEDS2-Q1) ; la date de
+l'option, `cree_par` et `cree_le` gardent à la pose la valeur donnée, comme les traces de la 28 (MEDS2-Q4). Restent le plan de
+sauvegarde (son bloc dans `restauration.sql`), la lecture, l'écran, MEDS3 à MEDS6 ; MEDS2-Q1 à Q4 au cabinet.
