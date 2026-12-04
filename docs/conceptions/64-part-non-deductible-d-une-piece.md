@@ -1,0 +1,165 @@
+# 64 — La part non déductible d'une pièce de dépense (PARTND)
+
+Conception du 04/12/2026, sur la comparaison au référentiel (`docs/referentiel/comparaison-1-bnc.txt`, rangs 01 et 02 de
+« À PRODUIRE D'ABORD » : BNC-087 et BNC-088, les repas ; BNC-045, la dépense mixte). Le module et la migration sont écrits ;
+la migration est **préparée, pas appliquée** ; rien n'est branché dans les moteurs ni à l'écran (§ 8).
+
+## 1. Ce qui manque aujourd'hui
+
+- **Les repas** (BNC-087, BNC-088) : une note de restaurant d'un praticien qui déjeune sur son lieu d'exercice entre ENTIÈRE dans
+  la 2035. Or seuls les frais supplémentaires se déduisent : la valeur du repas pris au domicile, et ce qui passe la limite d'un
+  repas normal, sont des dépenses personnelles.
+- **La dépense mixte** (BNC-045) : un loyer d'un local au domicile, un téléphone, un abonnement à internet entrent entiers.
+  L'application ne sait ventiler qu'un MOUVEMENT du relevé SANS pièce (`ventilations_bancaires`, `lib/ventilationBanque.ts`,
+  → « UN MOUVEMENT SE VENTILE SUR PLUSIEURS COMPTES ») ; aucune part ne se pose sur une pièce, payée par la banque, la caisse ou
+  par l'exploitant (note de frais).
+
+## 2. Les sources lues
+
+| Texte | Version lue | Ce qu'on en tire |
+|---|---|---|
+| BOI-BNC-BASE-40-60-60 (frais de repas) | 20250219, 20260218, et la version en vigueur 20260722 (bofip.impots.gouv.fr, 4628-PGP) | § 10 : le repas d'affaires est hors de la règle ; § 40 à § 110 : les conditions (distance, justificatif) ; § 120 et § 130 : la valeur du repas au domicile, dépense personnelle ; § 140 à § 160 : la dépense excessive, sauf circonstances exceptionnelles ; § 170 : le déductible est la différence, et ses deux exemples chiffrés |
+| BOI-BNC-BASE-40-10 (dépenses déductibles, généralités) | 20260722 (4658-PGP) | § 240 : la dépense mixte ne se déduit que pour sa part professionnelle ; l'exemple du Conseil d'État, 173/441 de la surface |
+| BOI-BNC-BASE-40-60 (dépenses, cas particuliers) | 20190123 (4626-PGP) | le cadre de l'article 93, 1 du CGI : une dépense nécessitée par l'exercice de la profession |
+| BOI-TVA-DED-20-10-10 (coefficient d'assujettissement) | 20120912 (1643-PGP) | § 1 et § 10 ; CGI, ann. II, art. 206, II : la TVA d'un bien ou d'un service ne se déduit qu'à proportion de son usage pour des opérations taxables — l'usage privé y compte pour zéro |
+
+Les permaliens se tirent de l'API ouverte du BOFiP (`data.economie.gouv.fr`, jeu `bofip-vigueur`). **Aucune page
+d'impots.gouv.fr ni de service-public.fr n'a été lue** : les montants viennent des versions DATÉES du BOFiP, la doctrine
+publiée elle-même ; `docs/referentiel/regles-comptables-france.txt` (BNC-088) donne les mêmes pour 2026.
+
+## 3. Les montants par millésime (toutes taxes comprises)
+
+| Millésime | Valeur du repas au domicile (§ 130) | Limite du repas normal (§ 170) | Source |
+|---|---|---|---|
+| 2025 | 5,45 € | 21,10 € | BOI-BNC-BASE-40-60-60-20250219 |
+| 2026 | 5,50 € | 21,40 € | BOI-BNC-BASE-40-60-60-20260218, repris par 20260722 |
+
+Les exemples du § 170 : un repas de 25 € donne 15,90 € déductibles en 2026 (21,40 − 5,50) et 15,65 € en 2025 (21,10 − 5,45).
+Les montants vivent à UN endroit, `MONTANTS_DES_REPAS` de `src/lib/partNonDeductible.ts`, figé par son test : jamais en base,
+dans l'assistant ni dans un écran (le barème kilométrique en a eu trois copies → « LE BARÈME KILOMÉTRIQUE EST SAISI »). Le
+BOFiP les revalorise en février ; ajouter 2027 est un acte explicite, une ligne et son test. Un millésime absent se refuse,
+jamais l'année d'avant.
+
+## 4. Ce qui est sûr, et les hypothèses
+
+Sûr (les textes) : le déductible d'un repas est `max(0, min(dépense, limite) − valeur du domicile)` ; la part personnelle en
+est le reste ; un repas sans justificatif ne se déduit pas du tout (§ 110) ; la part professionnelle seule d'une dépense mixte
+se déduit ; la TVA de l'usage privé ne se déduit pas.
+
+Hypothèses, chacune une fiche (§ 9) quand elle engage le cabinet :
+
+- **H1** — Le millésime est l'année du repas, lue à la date de la pièce ; la base le vérifie (PARTND-Q1).
+- **H2** — Une note de N repas se calcule au total : N valeurs du domicile et N limites ; exact quand les repas ont un prix
+  comparable ; sinon, une pièce par repas (PARTND-Q1).
+- **H3** — Les circonstances exceptionnelles du § 150 ne sont pas tenues : l'excédent sur la limite est personnel (PARTND-Q2).
+- **H4** — La part personnelle est TTC et sort entière, TVA comprise, vers le compte de l'exploitant (§ 6).
+- **H5** — La TVA déductible d'un repas d'un assujetti est la part déductible de la TVA de la note, à proportion ; aucun texte
+  propre aux repas de l'exploitant n'a été trouvé (PARTND-Q3).
+- **H6** — La fraction d'une dépense mixte se pose pièce par pièce, rien ne la reprend d'une pièce à l'autre (PARTND-Q4).
+- **H7** — L'arrondi : la part déductible au centime LE PLUS PROCHE, un demi-centime exact laissé à la part personnelle (on ne
+  déduit jamais un demi-centime que la règle ne donne pas), la part personnelle le reste ; le sens se rend et se dit.
+- **H8** — Un avoir de repas ne porte pas de part (une note de repas a un montant positif) ; l'avoir d'une dépense mixte se
+  partage comme elle, signé.
+
+## 5. Le choix : deux colonnes de trace sur la pièce
+
+**Retenu : des colonnes de la pièce** (`part_personnelle_raison`, `part_personnelle_centimes`, la trace du calcul, l'auteur et
+la date), écrites par trois fonctions seules (`poser_part_des_repas`, `poser_part_d_usage_mixte`, `retirer_part_personnelle`),
+sous une contrainte de LIGNE qui recalcule la part. Pourquoi :
+
+- le figement est gratuit : `garder_piece_validee` compare la LIGNE ENTIÈRE dès qu'une écriture validée cite la pièce ;
+- la cohérence avec le TTC est une contrainte de ligne (une table à part demanderait une garde de chaque côté) ;
+- la sauvegarde et la restauration portent les colonnes avec la ligne ; chaque moteur, qui reçoit déjà la pièce, reçoit sa
+  part sans lecture de plus ni paramètre obligatoire nouveau ;
+- l'empreinte de forme 2 ne hache d'une pièce que son fichier : rien ne change aux sceaux ;
+- le précédent : `facture_id` et `date_echeance`, écrites par leurs fonctions, gardées par un réglage local.
+
+**Écartées** : une table `parts_des_pieces` (une garde de chaque côté, un paramètre obligatoire de plus à chaque moteur, une
+entrée au plan de sauvegarde, rien de gagné : une pièce n'a qu'une part) ; la ventilation d'un mouvement étendue à la pièce
+(elle vit sur un mouvement SANS pièce, exclusive du rapprochement, aveugle à la caisse, à la note de frais et à la TVA ; une
+même pièce payée en trois fois aurait trois ventilations à tenir d'accord).
+
+**Le véhicule et le blanchissage**, hors du lot : le véhicule ne réutiliserait pas la colonne — son usage professionnel est
+annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de carburant ; le blanchissage non plus — c'est une
+évaluation AJOUTÉE (des frais sans pièce), pas une part retirée d'une pièce.
+
+## 6. La comptabilité, la TVA, la 2035, le FEC
+
+- **L'écriture** : la part personnelle est un PRÉLÈVEMENT de l'exploitant, au débit de son compte (108000 en trésorerie, le
+  rôle `exploitant` du plan, `compteDuDirigeant`) — la règle du virement personnel (→ « UN VIREMENT PERSONNEL S'ÉCRIT SUR LE
+  COMPTE DU DIRIGEANT ») et celle de la ventilation, dont l'exemple du téléphone à 70 % met les 30 % au même compte
+  (→ « UN MOUVEMENT SE VENTILE SUR PLUSIEURS COMPTES ») : une pièce payée par la banque s'écrit charge (déductible) + 108
+  (personnelle) au débit, banque au crédit. Une note de frais de l'exploitant, déjà face à son compte, voit sa part
+  personnelle se compenser sur le même compte : seule la part déductible reste en charge.
+- **La TVA d'un assujetti** : la TVA déductible est la part professionnelle de la TVA, au centime le plus proche (H5, H7) ;
+  la TVA de la part personnelle part avec elle au 108 (`partageDeLaPiece` : charge + TVA déductible + part personnelle = TTC
+  au centime ; une pièce dont HT + TVA ≠ TTC se refuse). La CA3 déduit la TVA réduite.
+- **La 2035** : la part personnelle n'est une charge d'aucune ligne ; le poste de la pièce reçoit la part déductible
+  (`montantRetenu` moins la part : HT pour un assujetti, TTC sinon). En trésorerie, une pièce payée en plusieurs fois répartit
+  sa part déductible sur les dates de paiement, à la proportion de chaque paiement (`centimesParDateSelon`).
+- **Le FEC** : la ligne au 108 est une ligne de l'écriture de la pièce ; sa NatOp suit celle d'un virement personnel (hors de
+  la 2035) ; la pièce et sa référence restent celles de la pièce.
+
+## 7. Ce qui est écrit et prouvé
+
+- **Le module** `src/lib/partNonDeductible.ts` (pur, centimes entiers, `bigint` pour les produits) : `partDesRepas`,
+  `partDUsageMixte`, `fractionDuPourcentage`, `partAuCentime`, `partageDeLaPiece`, `phraseDeLArrondi`, `MONTANTS_DES_REPAS`.
+  Son test confronte les exemples du BOFiP, l'arrondi, les refus, et le texte de la migration et de son essai (les refus mot
+  pour mot, les bornes 1 000 repas et 10 000 de dénominateur, les formules, les cas posés en base) ; quatorze mutations, toutes
+  tuées.
+- **La migration préparée** `supabase/preparees/20261204230000_part_personnelle_des_pieces.sql` : garde de tête (seconde
+  application refusée ; les empreintes de `admin_du_dossier`, `is_super_admin`, `garder_piece_validee`) ; neuf colonnes
+  nulles ; la contrainte `pieces_part_personnelle` ; la garde `garder_part_personnelle` (security invoker, comme
+  `garder_exemplaire_facture` : aucune porte à poser, aucune table neuve donc aucune restrictive) ; les trois fonctions
+  (security invoker, au cabinet, jamais à `anon`), qui refusent une pièce qu'une écriture validée cite et une pièce au registre
+  des immobilisations. Son retour est destructif (§ 9, PARTND-migration).
+- **L'essai** `supabase/essais/partPersonnelleDesPieces.sql`, au banc (`outils/preparees/banc.py`, entrée 27, avant le 20) sur
+  une copie de réplique à 294 : 30 sur 30, les essais communs et `rls.sql` sans faute, la seconde application refusée, le
+  retour qui rend la signature, la réapplication.
+
+## 8. Ce qui reste (le branchement, derrière `PART_NON_DEDUCTIBLE_PREVUE` BAISSÉ)
+
+1. La mise en production de la préparée (PARTND-migration), puis `types.ts`.
+2. Le moteur de la 2035 (`declaration2035.ts`) : la part déductible au poste, répartie par date de paiement ; l'estimation et
+   la situation par le même calcul ; la CA3 (la TVA déductible de `partageDeLaPiece`).
+3. Les écritures (`ecritures.ts`) : la ligne au 108 par date de paiement, reconnue par `estContrepartieDirigeant` et
+   `analyserEcritures` comme la contrepartie d'une note de frais ; la concordance de la 2035 et des écritures ; le FEC et la
+   piste d'audit (la part citée, sa raison, sa trace).
+4. L'écran : un champ dans la fiche d'une pièce de dépense (`FichePiece.tsx`) — la raison, le nombre de repas ou la fraction,
+   la part calculée avant le clic, l'arrondi dit, « Retirer » ; refusé et dit pour une pièce figée ou immobilisée.
+5. L'assistant : lire la part sur la pièce (jamais les montants des repas).
+6. Une pièce qui porte une part ne devrait pas entrer au registre des immobilisations : la fonction refuse aujourd'hui de poser
+   une part sur un bien, pas d'immobiliser une pièce qui en porte une — une garde à ajouter, ou un refus de l'écran.
+7. La sauvegarde : les colonnes partent avec la ligne ; la restauration passe par le super-administrateur, la contrainte
+   juge la part ; à éprouver par `restauration.sql` au branchement.
+
+## 9. Les questions au cabinet
+
+**PARTND-Q1 — L'année des montants et la note de plusieurs repas.** Contexte : les montants changent chaque année ; une note
+mensuelle d'un restaurant est datée du mois suivant ou porte plusieurs repas. Options : (A) l'année de la date de la pièce, N
+repas au total (H1, H2) ; (B) l'année et le nombre saisis librement ; (C) une pièce par repas. Recommandation : (A) — la base
+vérifie l'année, la note de décembre datée de janvier se re-date ou se pose en deux pièces.
+
+**PARTND-Q2 — Les circonstances exceptionnelles (§ 150).** Contexte : au-delà de la limite, la part reste déductible sur
+circonstances justifiées. Options : (A) ne pas les tenir, l'excédent est personnel (H3) ; (B) une variante « sans limite »,
+motivée par le cabinet, qui ne retranche que la valeur du domicile. Recommandation : (A) au MVP ; (B) seulement sur un cas
+réel.
+
+**PARTND-Q3 — La TVA d'une note de repas d'un assujetti.** Contexte : aucun texte TVA propre au repas de l'exploitant n'a été
+trouvé. Options : (A) la TVA déductible à proportion de la part déductible (H5) ; (B) aucune TVA déductible sur une note de
+repas. Recommandation : (A), à faire confirmer par la lecture du cabinet ; rare en BNC de santé (exonéré).
+
+**PARTND-Q4 — La fraction d'une dépense mixte d'une pièce à l'autre.** Contexte : le loyer ou le téléphone reviennent chaque
+mois à la même fraction. Options : (A) posée pièce par pièce (H6) ; (B) proposée d'après la dernière pièce du même fournisseur,
+écrite au clic seul. Recommandation : (A) dans ce lot, (B) au branchement de l'écran — une proposition, jamais une écriture
+automatique.
+
+**PARTND-Q5 — Ce que le client lit.** Contexte : la policy `pieces_select` lui ouvre ses pièces, donc ces colonnes (des
+nombres, ni texte ni nom) ; « Mes pièces » n'en montre rien. Options : (A) laisser ainsi, comme les montants (une règle
+d'écran) ; (B) une vue sans ces colonnes. Recommandation : (A).
+
+**PARTND-migration — Appliquer la préparée.** Contexte : elle ajoute neuf colonnes nulles, une contrainte, une garde et trois
+fonctions ; elle ne supprime rien et passe par `apply_migration` ; une pièce d'hier se lit comme hier. Son RETOUR détruit les
+neuf colonnes, la contrainte, la garde et les fonctions, et se refuse tant qu'une pièce porte une part : à coller seulement sur
+l'accord du cabinet. Options : (A) l'appliquer avec le branchement, drapeau baissé puis levé ; (B) l'appliquer seule, avant.
+Recommandation : (A) — rien ne la lit avant le branchement, et un essai rejoué en production la dira EN ATTENTE jusque-là.
