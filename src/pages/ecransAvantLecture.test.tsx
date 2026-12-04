@@ -580,7 +580,7 @@ const ECRANS: Ecran[] = [
   { nom: 'FinancementTab (basculé)', fichier: 'pages/dossier/FinancementTab.tsx', rendre: () => <Dossier1><FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={true} dossierId="d1" assujettiTva={false} modeComptable="tresorerie" /></Dossier1> },
   { nom: 'ImmobilisationsTab', fichier: 'pages/dossier/ImmobilisationsTab.tsx', rendre: () => <Dossier1><ImmobilisationsTab dossierId="d1" assujettiTva={false} plan={PLAN_PAR_DEFAUT} /></Dossier1> },
   { nom: 'InformationsTab', fichier: 'pages/dossier/InformationsTab.tsx', rendre: () => (
-    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} dossierPremiereAnneeTenue={undefined} onPremiereAnneeTenueUpdated={rien} /></Dossier1>
+    <Dossier1><InformationsTab dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} dossierCabinetId={null} dossierDenomination={null} dossierRcsVille={null} dossierFormeJuridique={null} dossierCapital={null} dossierCodeNaf={null} modele={TRESORERIE} onIdentiteUpdated={rien} versionDuDossier="2026-11-29T08:00:00Z" onDossierARelire={rien} onReglageUpdated={rien} onPlanRelu={rien} onDepartEcrit={rien} dossierPremiereAnneeTenue={undefined} onPremiereAnneeTenueUpdated={rien} /></Dossier1>
   ) },
   // Les purges de minimisation (RGPD5-Q1 et Q2) : chaque section lit son compte au montage ; avant le retour, ni « rien à
   // purger » ni bouton.

@@ -51,6 +51,7 @@ import { concordance2035 } from '../../src/lib/concordance2035'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numerotationValidee } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
@@ -427,7 +428,7 @@ const etat = prealablesDeValidation({
   piecesCitees: m.ventes.piecesCitees,
   etatsDesVentes: etatsDesVentesFacturees({ sources: sourcesVides, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees: [], ventesParLesFactures: false }),
   ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue', sources: sourcesVides }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-  declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, concordance,
+  declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
 })
 console.log(`9. les préalables de l'écran : ${etat.validable ? 'validable' : 'NON validable'} ; ${etat.prealables.map((p) => `${p.bloquant ? '[bloquant] ' : ''}${p.id} : ${p.message}`).join(' | ') || 'aucun préalable'}`)
 if (!etat.numerotation) throw new Error('Les préalables ne rendent pas la numérotation du FEC.')

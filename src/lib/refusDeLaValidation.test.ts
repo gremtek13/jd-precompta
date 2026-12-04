@@ -111,7 +111,8 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
     'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
   },
   garder_dossier_conserve: {
-    'Ce dossier est conservé jusqu’au % : %. La conservation se lève dans l’onglet Informations.': { ecran: 'La carte « Le départ du client » (onglet Informations) dit, avant la pose, dans sa confirmation et tant que la conservation court, que le dossier ne reçoit plus de validation (`ceQueDitLaConservation`, `confirmationDeLaConservation`) ; Clôture ne le redit pas, le refus de la base le dit à ses mots.' },
+    // Dit avant le clic, aux mots de la base (`refusDuDossierConserve`, lib/departDuClient.ts), depuis le 04/12/2026.
+    'Ce dossier est conservé jusqu’au % : %. La conservation se lève dans l’onglet Informations.': { prealables: ['dossier-conserve'] },
   },
   ouverture_eclatee_attendue: {
     "L'exercice % n'a pas encore d'ouverture : elle s'écrira à la validation de l'exercice %, et l'ouverture de la banque s'éclatera ensuite entre ses comptes.": { prealables: ECLATEMENT },

@@ -39,6 +39,7 @@ import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from '../../src/lib/fec'
 import { INVENTAIRE_DES_CONTROLES_SANS_OBJET } from '../../src/lib/inventaireDesControles'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
 import { lettrages } from '../../src/lib/lettrage'
 import { candidatsDeLaVente, horsDesLotsAvecLesCandidats, mouvementsHorsDesLots, ventesDuReleve } from '../../src/lib/mouvementsDesVentes'
 import { horsDesNotesDeLExploitant, notesRembourseesPeutEtre, RAISON_REMBOURSEMENT_D_UNE_NOTE } from '../../src/lib/noteDeFraisEnTresorerie'
@@ -265,7 +266,7 @@ function mesurer(k: number): Map<string, number | string> {
       controlesReleves: a.controles, comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
       etatsDesVentes: etatsCalcules, // un calcul à part de l’écran (mesuré plus haut)
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, concordance,
+      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
     }), (r) => r.prealables.map((x) => x.id).join(', '))
 
     // ── La caisse ──────────────────────────────────────────────────────────────────────────────────────────────────────

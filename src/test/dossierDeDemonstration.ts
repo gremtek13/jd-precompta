@@ -42,6 +42,7 @@ import { ecrituresAGenerer, piecesAComptabiliser } from '../lib/ecritures'
 import { ecrituresDesVentesPourLa2035, mouvementsClassesParEncaissements } from '../lib/ecrituresVentesFactureesEcran'
 import { CHAMPS_BNC_NON_EXPORTES } from '../lib/fec'
 import { INVENTAIRE_SANS_OBJET } from '../lib/inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from '../lib/departDuClient'
 import { prealablesDeValidation } from '../lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../lib/ventesDeLaChecklist'
 import { facturesSourcesDe } from '../lib/facturesSources'
@@ -529,7 +530,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     // Un dossier non basculé : sans objet, comme l'onglet Clôture le pose (ClotureTab, `etatsDesVentes`).
     etatsDesVentes: { etat: 'sans_objet' },
     ventesDeLaChecklist: ventesDeLaChecklist(null, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-    declaration: declaration2025, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, concordance: concordance2025,
+    declaration: declaration2025, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance: concordance2025,
   })
 
   return {

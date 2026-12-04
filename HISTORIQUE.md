@@ -57938,3 +57938,15 @@ importe exprès juin en OFX et mars deux fois (le second n'ajoute rien) pour ép
 contrôles de 2025, dont mars deux fois). Juin 2025 est donc « non couvert », et le cumul à date de 2026 ne se compare pas, par la
 règle. Données inchangées ; DEROULE.md dit la règle à l'étape de « Mon année » (la courbe de 2025 coupée en juin), corrige « pas juin »
 au § 2.4, et fait importer décembre 2026 en CSV (un OFX laisserait décembre non couvert).
+
+### 04/12/2026 — LE DOSSIER CONSERVÉ DIT DANS LA COQUE ET AVANT LA VALIDATION
+
+Agent dev. Sur un dossier conservé (291, `garder_dossier_conserve`), la base refuse la pièce, l'écriture, l'accès client et la
+validation ; seule la carte « Le départ du client » le disait, ailleurs le cabinet l'apprenait au refus, après le clic. La coque
+d'un dossier (DossierDetail) porte désormais une ligne discrète sur chaque onglet (`avisDuDossierConserve`), avec un lien vers
+l'onglet Informations, où la conservation se lève ; la carte du départ fait relire la coque après un geste (`onDepartEcrit`). La
+lecture est la conservation seule (`useConservationDuDossier`, lib/departDuClientLecture.ts : la table lue en entier, la ligne non
+levée filtrée ici), plutôt que tout le départ (exercices, paquets, accès) : la coque n'en dit pas plus. Pas revenue, illisible ou
+d'un autre dossier : rien. La validation reçoit `conservation` sans valeur par défaut (nulle : `lecture-partielle`) et en fait le
+préalable bloquant `dossier-conserve`, cible Informations, aux mots de la base (`refusDuDossierConserve`) ; le refus de la garde
+passe de « écran » à ce préalable dans `refusDeLaValidation.test.ts`. La Révision le montre par la même lecture.

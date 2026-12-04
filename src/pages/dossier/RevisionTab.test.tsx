@@ -1186,6 +1186,19 @@ describe('RevisionTab — avant de valider l’exercice', () => {
     expect(onNavigate).toHaveBeenCalledWith('banque')
   })
 
+  // LE DOSSIER CONSERVÉ (INAL5, 04/12/2026) : par la lecture même de Clôture, parmi ce qui empêche de valider, aux mots de la base.
+  it('dit, parmi ce qui empêche de valider, la conservation qui court, et mène à l’onglet Informations', async () => {
+    dossier2025()
+    faux.tables.conservations_des_dossiers = [{ id: 'c1', dossier_id: DOSSIER, jusqu_au: '2035-12-31', levee_le: null }]
+    const onNavigate = vi.fn()
+    rendre({ onNavigate })
+    await screen.findByRole('heading', { name: 'Avant de valider l’exercice 2025' })
+    const ligne = within(section()).getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035/).closest('li') as HTMLElement
+    expect(texte(ligne)).toContain('aucun exercice ne s’y valide plus. La conservation se lève dans l’onglet Informations.')
+    await act(async () => { fireEvent.click(within(ligne).getByRole('button')) })
+    expect(onNavigate).toHaveBeenCalledWith('informations')
+  })
+
   it('une lecture que seule la validation fait, refusée : un bandeau, et aucun préalable', async () => {
     dossier2025()
     faux.tables.pieces = [aValider('pav1', '2025-03-01')]

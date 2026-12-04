@@ -70,6 +70,9 @@ const faux = vi.hoisted(() => ({
   // VERS-Q2 : les filtres d'égalité de l'écriture de l'identité (la version du dossier retenue), et les relectures demandées.
   filtresIdentite: [] as [string, unknown][],
   relecturesDuDossier: 0,
+  // La conservation posée ou levée par la carte du départ, relayée à la coque (`onDepartEcrit`), et le geste de la carte.
+  departsEcrits: 0,
+  gesteDuDepart: null as null | (() => void),
   // Ce que la carte « Source des ventes » a passé à la page (étape VF8b) : le dossier écrit et le réglage rendu.
   reglagesRendus: [] as unknown[],
   // LE DOSSIER DU CABINET (LM1-Q1 (B)) : le drapeau, la désignation et les factures qui partiraient, tels que leurs lectures
@@ -100,7 +103,8 @@ vi.mock('../../lib/departDuClientLecture', async (original) => {
     useDepartDuDossier: (dossierId: string) => (faux.departLeve && faux.depart !== null ? { ...(faux.depart as object), dossierId } : null),
   }
 })
-vi.mock('./DepartDuClientCard', () => ({ default: () => null }))
+// La carte du départ, doublée : elle rend le geste qu'elle reçoit, que la page relaie à la coque (la conservation relue).
+vi.mock('./DepartDuClientCard', () => ({ default: ({ onDepartEcrit }: { onDepartEcrit: () => void }) => { faux.gesteDuDepart = onDepartEcrit; return null } }))
 
 vi.mock('../../lib/dossierDuCabinet', async (original) => {
   const reel = await original<typeof import('../../lib/dossierDuCabinet')>()
@@ -314,6 +318,7 @@ function monter(
       onDossierARelire={() => { faux.relecturesDuDossier += 1 }}
       onReglageUpdated={(id, reglage) => { faux.reglagesRendus.push([id, reglage]) }}
       onPlanRelu={() => {}}
+      onDepartEcrit={() => { faux.departsEcrits += 1 }}
       dossierPremiereAnneeTenue={undefined}
       onPremiereAnneeTenueUpdated={() => {}}
       {...identite}
@@ -328,6 +333,8 @@ function monter(
 }
 
 beforeEach(() => {
+  faux.departsEcrits = 0
+  faux.gesteDuDepart = null
   faux.departLeve = true
   faux.depart = { etat: 'lue', dossierId: 'd1', exercices: [], paquets: [], conservation: null, accesClient: 0 }
   faux.premiereAnneeTenuePrevue = false
@@ -425,6 +432,14 @@ describe('la suppression et le départ d’un client (INAL5)', () => {
     versUnAutreDossier({})
     await act(async () => {})
     expect(screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ })).toBeTruthy()
+  })
+
+  it('une conservation posée ou levée par la carte se relaie à la coque, qui relit la sienne et son avis', async () => {
+    monter()
+    await act(async () => {})
+    expect(faux.gesteDuDepart).not.toBeNull()
+    act(() => { faux.gesteDuDepart?.() })
+    expect(faux.departsEcrits).toBe(1)
   })
 
   it('l’état d’avant (le drapeau baissé) : rien de lu, la suppression s’offre comme hier', async () => {

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
-  DEPART_DU_CLIENT_PREVU, INTERDITS_DU_DOSSIER_CONSERVE, REFUS_DU_DEPART, ceQueDitLaConservation, ceQueDitLaRemise,
+  AUCUNE_CONSERVATION, DEPART_DU_CLIENT_PREVU, INTERDITS_DU_DOSSIER_CONSERVE, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE,
+  MODELE_DU_DOSSIER_CONSERVE, REFUS_DU_DEPART, avisDuDossierConserve, ceQueDitLaConservation, ceQueDitLaRemise, refusDuDossierConserve,
   ceQueLaSuppressionPerd, confirmationDeLaConservation, dateDite, exercicesSansPaquet, motsDuRefus, refusDeLaConservation,
   refusDeLaSuppressionAuDepart, termeAPoser, termeDeConservation, type ConservationEnCours, type ExerciceValideDuDepart,
   type PaquetTelecharge,
@@ -165,5 +166,26 @@ describe('les mots de la carte et des confirmations', () => {
     expect(ceQueLaSuppressionPerd({ exercices, manquants: [], conservation: conservation('2036-12-31'), jour: '2027-03-01' }))
       .toContain('seul le super-administrateur le supprime avant')
     expect(ceQueLaSuppressionPerd({ exercices: [], manquants: [], conservation: null, jour: '2027-03-01' })).toBe('')
+  })
+})
+
+// LE DOSSIER CONSERVÉ, DIT HORS DE LA CARTE (04/12/2026) : l'avis de la coque, et le refus que la validation dit avant le clic.
+describe('le dossier conservé, dit dans la coque et avant la validation', () => {
+  it('le modèle est celui du `raise` de `garder_dossier_conserve`, à son code', () => {
+    expect(MIGRATION).toContain(`raise exception '${MODELE_DU_DOSSIER_CONSERVE}',\n      to_char(v_jusqu, 'DD/MM/YYYY'), tg_argv[0] using errcode = '23514';`)
+  })
+
+  it('le refus porte le terme et l’interdit de la table visée, aux mots de la base', () => {
+    expect(refusDuDossierConserve('exercices_valides', '2035-12-31'))
+      .toBe('Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. La conservation se lève dans l’onglet Informations.')
+    expect(refusDuDossierConserve('pieces', '2036-12-31'))
+      .toBe('Ce dossier est conservé jusqu’au 31/12/2036 : aucune pièce ne s’y dépose plus. La conservation se lève dans l’onglet Informations.')
+  })
+
+  it('l’avis de la coque dit le terme, les quatre interdits, et où la conservation se lève', () => {
+    expect(avisDuDossierConserve('2035-12-31')).toBe('Ce dossier est conservé jusqu’au 31/12/2035 : il ne reçoit plus de pièce, '
+      + 'd’écriture, d’accès client ni de validation. La conservation se lève dans l’onglet Informations.')
+    expect(LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE).toBe('Ouvrir l’onglet Informations')
+    expect(AUCUNE_CONSERVATION).toEqual({ etat: 'aucune' })
   })
 })

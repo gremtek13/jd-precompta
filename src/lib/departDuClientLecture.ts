@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import {
-  DEPART_DU_CLIENT_PREVU, type ConservationEnCours, type ExerciceValideDuDepart, type PaquetTelecharge,
+  AUCUNE_CONSERVATION, DEPART_DU_CLIENT_PREVU, type ConservationDeLaValidation, type ConservationEnCours, type ExerciceValideDuDepart,
+  type PaquetTelecharge,
 } from './departDuClient'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
@@ -69,6 +70,52 @@ export function useDepartDuDossier(dossierId: string, relecture: number): Lectur
     return () => { annule = true }
   }, [dossierId, relecture])
   if (!DEPART_DU_CLIENT_PREVU) return null
+  return lue !== null && lue.cle === cle ? lue.lecture : null
+}
+
+/**
+ * LA CONSERVATION SEULE (04/12/2026), pour la coque d'un dossier et la validation d'un exercice : la ligne non levée de
+ * `conservations_des_dossiers`, lue EN ENTIER avec les levées (`lireTout`, le filtre de `levee_le` fait ici) — une table de
+ * quelques lignes par dossier. Deux en cours, que l'index unique de la base interdit, se lisent illisibles. Ne rejette jamais.
+ */
+export type LectureDeLaConservation =
+  | { etat: 'lue'; dossierId: string; conservation: ConservationDeLaValidation }
+  | { etat: 'illisible'; dossierId: string; motif: string }
+
+export async function lireLaConservationDuDossier(dossierId: string): Promise<LectureDeLaConservation> {
+  const illisible = (motif: string): LectureDeLaConservation => ({ etat: 'illisible', dossierId, motif })
+  try {
+    const lues = await lireTout<{ id: string; jusqu_au: string; levee_le: string | null }>((debut, fin) =>
+      supabase.from('conservations_des_dossiers').select('id, jusqu_au, levee_le', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('id').range(debut, fin))
+    if (!lues.complete) return illisible(`les conservations sont lues en partie (${lues.motif})`)
+    const enCours = lues.lignes.filter((l) => l.levee_le === null)
+    if (enCours.length > 1) return illisible('la base rend deux conservations en cours')
+    return {
+      etat: 'lue', dossierId,
+      conservation: enCours.length === 0 ? AUCUNE_CONSERVATION : { etat: 'conserve', jusquAu: enCours[0].jusqu_au },
+    }
+  } catch (e) {
+    return illisible(messageErreur(e, 'la conservation du dossier n’a pas pu être lue'))
+  }
+}
+
+/**
+ * La conservation d'un dossier, lue et gardée AVEC le dossier (et le compteur de relecture) pour lequel elle l'a été : un
+ * autre repart de `null`. Le drapeau baissé, rien ne se lit, et elle est lue d'emblée : aucune (la base ne refuse rien).
+ */
+export function useConservationDuDossier(dossierId: string, relecture: number): LectureDeLaConservation | null {
+  const [lue, setLue] = useState<{ cle: string; lecture: LectureDeLaConservation } | null>(null)
+  const cle = `${dossierId}#${relecture}`
+  useEffect(() => {
+    if (!DEPART_DU_CLIENT_PREVU) return
+    let annule = false
+    void lireLaConservationDuDossier(dossierId).then((lecture) => { if (!annule) setLue({ cle: `${dossierId}#${relecture}`, lecture }) })
+    return () => { annule = true }
+  }, [dossierId, relecture])
+  // Mémoïsée : le drapeau baissé, un objet neuf à chaque rendu relancerait les calculs de la Clôture qui en dépendent.
+  const sansObjet = useMemo((): LectureDeLaConservation => ({ etat: 'lue', dossierId, conservation: AUCUNE_CONSERVATION }), [dossierId])
+  if (!DEPART_DU_CLIENT_PREVU) return sansObjet
   return lue !== null && lue.cle === cle ? lue.lecture : null
 }
 

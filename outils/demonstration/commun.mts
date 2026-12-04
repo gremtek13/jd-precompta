@@ -25,6 +25,7 @@ import { concordance2035 } from '../../src/lib/concordance2035'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
 import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExports'
 import { CHAMPS_BNC_NON_EXPORTES } from '../../src/lib/fec'
 
@@ -112,7 +113,7 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist({ dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, concordance,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
   })
   return { m, declaration, valeurs, etat, concordance }
 }
