@@ -58830,3 +58830,15 @@ cascade ôtée, équivalente dans l'ordre d'aujourd'hui, comme pour la 28) par l
 `volet_social_pamc` dit déjà, depuis 2025, la profession et DSAV − DSAW, sans garde de validation (MEDS2-Q1) ; la date de
 l'option, `cree_par` et `cree_le` gardent à la pose la valeur donnée, comme les traces de la 28 (MEDS2-Q4). Restent le plan de
 sauvegarde (son bloc dans `restauration.sql`), la lecture, l'écran, MEDS3 à MEDS6 ; MEDS2-Q1 à Q4 au cabinet.
+
+### 04/12/2026 — FAC-014 ET FAC-007 : LA FACTURE S'ÉMET DÈS LA RÉALISATION, DITE (SANS MIGRATION)
+
+(Agent architecte ; aucun outil Supabase, aucune Edge Function.) Le premier manque « à produire d'abord » de la comparaison n° 2,
+à partir du 06, qui se ferme sans migration, sans Edge Function et sans droit du client : FE-057, FE-067 et FE-084 demandent une
+Edge Function (d6, e8, le fichier) ; FE-107, FE-109, FAC-037, FAC-096 et FE-024 une décision du cabinet ou une migration (rendues en
+questions). CGI, art. 289, I-3 et C. com., art. L441-9, I (cités du référentiel, la page de Légifrance n'a pas répondu) : la facture
+s'émet dès la réalisation ; une facture périodique d'un même mois civil, au plus tard à la fin de ce mois. `lib/delaiDeFacturation.ts`,
+pur : le jour limite (la date de l'opération ; la fin du mois pour une période d'un seul mois ; la fin de la période sinon, jamais un
+avis à tort), un avis sous les dates du formulaire (`avisDeLaFactureTardive`) et une pastille « Réalisée le … » sur un brouillon dont le
+jour limite est passé (`avisDeLaPrestationAFacturer`) ; muets sur un avoir, un acompte ou un brouillon dont l'acompte n'est pas lu. Un
+avis, jamais un refus : la base valide une facture tardive. Phrases sans pronom, deux espaces. Six mutations tuées.
