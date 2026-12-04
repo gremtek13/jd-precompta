@@ -58737,3 +58737,21 @@ signature d'avant ; la restauration IDENTIQUE avec deux notes ; le bloc du leurr
 `JOURNAL_DES_EXPORTS_PREVU` baissé (`lib/journalDesExports.ts`, pur ; `lib/journalDesExportsLecture.ts`) : « déjà exportée le … par … »
 et « une écriture de cette période a changé depuis », des attentions ; la note après le téléchargement, sous le verrou, sa panne dite
 sans défaire l'export. Les mutations jetables du module, de l'écran, du plan et de la lecture, toutes tuées. Reste : EXPJ-migration.
+
+### 04/12/2026 — VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE (DERRIÈRE SON DRAPEAU)
+
+- Tout derrière `VEHICULES_AU_REEL_PREVUS` baissé (la préparée 28 n'est pas appliquée) : rien ne lit la table, rien ne s'affiche,
+  aucune sauvegarde ne la lit. Conception 65, § 8, points 1 et 3.
+- Le plan : `auPlanDesVehiculesAuReel` (sauvegarde.ts), l'ordre après `sorties_d_immobilisations` et avant `lignes_bancaires`, deux
+  relations en cascade (dossier, bien), `sauvegardeVehiculesAuReel.test.ts`. `restauration.sql` porte un bloc conditionnel qui
+  s'insère AVANT `lignes_bancaires` (indifférent à l'ordre du bloc des sorties) ; `restaurationEssai.test.ts` l'enchaîne
+  (`avecLesVehiculesAuReel`). Rejoué sur une copie de réplique à 294 + 28, un bien et une location semés : IDENTIQUE, deux lignes
+  restaurées ; le bloc neutralisé, l'essai s'arrête « EN FAUTE » sur `vehicules_au_reel_dossier_id_fkey`. Copie supprimée.
+- La vue (`lib/vehiculesAuReelVue.ts`, pure) juge la saisie dans l'ordre de la garde et des contraintes, chaque refus aux mots de
+  la base (les sept de la garde et les treize contraintes atteints, leurs noms confrontés à la préparée) ; le libellé compté en
+  points de code et refusé sur une commande C0 ou C1, comme `char_length` et `[[:cntrl:]]`. Le calcul : plafond, parts de la
+  dotation, loyer de l'année au prorata des mois, « hors des tableaux » dit, jamais deviné.
+- La lecture (`lib/vehiculesAuReelLecture.ts`) : les lignes, le registre et les sorties lus en entier, une forme étrangère illisible.
+- L'écran (`pages/dossier/VehiculesAuReel.tsx`, sous la carte Véhicules) : poser, modifier (`modifiee_le` retenue), retirer, sous
+  `vehiculeEnCours` ; une année figée, au barème ou au cadre 7 non lu n'offre rien. Huit mutations tuées sur huit.
+- Restent : l'application (VEHPLAF-migration), la garde inverse du barème, CC dans la 2035, `base_deductible` ; VEHECR-Q1 à Q3.
