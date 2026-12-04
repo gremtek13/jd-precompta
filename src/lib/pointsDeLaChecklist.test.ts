@@ -1631,3 +1631,61 @@ describe('pointsDeLaChecklist — le délai de clôture (PCG-104)', () => {
     expect(point(donnees({ lignes, entreesDeLOuvertureIncompletes: 'le brouillon : lu en partie' }))?.nb).toBe(0)
   })
 })
+
+// Comparaison n° 4, le registre relu : un bien mis en service avant son acquisition (BOI-BIC-AMT-20-10, § 120 et § 140) et un bien
+// inscrit pour 500 € ou moins (BOI-BNC-BASE-40-60-30, § 150) ; deux attentions vers Immobilisations, sans exercice, muettes sur un
+// registre lu en partie et sur un bien acquis dans un exercice validé.
+describe('pointsDeLaChecklist — le registre relu (comparaison n° 4)', () => {
+  const INFORMATIQUE: NatureImmobilisation = {
+    id: 'n-info', dossier_id: null, libelle: 'Matériel informatique', duree_annees_defaut: 3, ordre: 1, compte_immobilisation: '218300',
+  }
+  const ECHOGRAPHE: Immobilisation = {
+    id: 'echo', dossier_id: 'd1', piece_id: null, nature_id: 'n-info', libelle: 'Échographe fictif', valeur: 6000,
+    date_acquisition: '2026-03-10', date_mise_en_service: '2025-03-10', duree_annees: 5, created_at: '2026-03-11T09:00:00Z',
+  }
+  const CLAVIER: Immobilisation = { ...ECHOGRAPHE, id: 'clavier', libelle: 'Clavier fictif', valeur: 120, date_mise_en_service: null }
+  const point = (d: Partial<DonneesDeLaChecklist>, id: string, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(donnees(d), c).tousLesPointsATraiter.find((p) => p.id === id)
+  const registre = { immobilisations: [ECHOGRAPHE, CLAVIER], natures: [INFORMATIQUE] }
+
+  it('la mise en service avant l’acquisition : nommée, en attention, vers Immobilisations, sans exercice', () => {
+    const p = point(registre, 'mise-en-service-avant-l-acquisition')
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'immobilisations', action: 'Corriger la date dans le registre',
+      label: 'bien du registre mis en service avant son acquisition — l’amortissement ne part pas avant l’acquisition',
+    })
+    expect(p).not.toHaveProperty('exercice')
+    expect(p?.detail).toContain('« Échographe fictif » (acquis le 10/03/2026, mis en service le 10/03/2025)')
+  })
+
+  it('le bien inscrit pour 500 € ou moins : nommé, en attention, vers Immobilisations, sans exercice', () => {
+    const p = point(registre, 'bien-inscrit-sous-le-seuil')
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'immobilisations', action: 'Voir le registre',
+      label: 'bien inscrit au registre pour 500 € ou moins — la tolérance permet de le porter en charges',
+    })
+    expect(p).not.toHaveProperty('exercice')
+    expect(p?.detail).toContain('« Clavier fictif »')
+  })
+
+  it('muets sur un registre lu en partie, et le second sur une ouverture lue en partie', () => {
+    const partiel = { ...registre, entreesDeLaRepriseDesBiensIncompletes: 'le registre : 1 lu sur 2' }
+    expect(point(partiel, 'mise-en-service-avant-l-acquisition')?.nb).toBe(0)
+    expect(point(partiel, 'bien-inscrit-sous-le-seuil')?.nb).toBe(0)
+    expect(point({ ...registre, ouvertureIncomplete: '1 lue sur 2' }, 'bien-inscrit-sous-le-seuil')?.nb).toBe(0)
+    expect(point({ ...registre, ouvertureIncomplete: '1 lue sur 2' }, 'mise-en-service-avant-l-acquisition')?.nb).toBe(1)
+  })
+
+  it('muets sur un bien acquis dans un exercice validé', () => {
+    const valide = { ...CONTEXTE, anneesValidees: [2026], frontiere: '2026-12-31' }
+    expect(point(registre, 'mise-en-service-avant-l-acquisition', valide)?.nb).toBe(0)
+    expect(point(registre, 'bien-inscrit-sous-le-seuil', valide)?.nb).toBe(0)
+  })
+
+  it('jamais des préalables : aucun ne retient la validation', () => {
+    const r = pointsDeLaChecklist(donnees(registre), CONTEXTE)
+    for (const id of ['mise-en-service-avant-l-acquisition', 'bien-inscrit-sous-le-seuil']) {
+      expect(r.tousLesPointsATraiter.find((p) => p.id === id)?.severite).toBe('attention')
+    }
+  })
+})

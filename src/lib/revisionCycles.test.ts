@@ -343,6 +343,7 @@ describe('le rangement des contrôles existants', () => {
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
       'amortissements-repris-sous-un-autre-numero', 'vehicule', 'petit-outillage-au-dela-du-seuil',
+      'mise-en-service-avant-l-acquisition', 'bien-inscrit-sous-le-seuil',
       // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
       'sorties-a-ecrire',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.

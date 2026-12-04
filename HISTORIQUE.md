@@ -58953,6 +58953,20 @@ empreinte `checklist` df07ab53… → 9e27ea52…, prouvée par retrait. Sept mu
   préalable, vers l'onglet Immobilisations, sans exercice (l'onglet ne le filtre pas) ; cycle « immobilisations ». L'empreinte
   `checklist` relevée : le point retiré, celle d'avant (df07ab53…) revient. Six mutations, toutes tuées. Restent IMMO4-Q1 à Q3.
 
+### 04/12/2026 — LE REGISTRE RELU : LA MISE EN SERVICE AVANT L'ACQUISITION ET LE BIEN INSCRIT POUR 500 € OU MOINS (COMPARAISON N° 4, SANS MIGRATION)
+
+- La liste « À produire d'abord » n'avait plus de rang sans migration ni décision : deux règles hors liste, l'autre versant de PCG-049
+  et de FRA-058. Sources lues le 04/12/2026 sur le BOFiP : BOI-BIC-AMT-20-10 (12/09/2012), § 120 (le départ à la mise en service
+  effective), § 140 (avancé au plus à la date de la dépréciation, « en règle générale celle de l'acquisition »), § 240 (le temps couru
+  « en nombre de jours », pour IMMO4-Q2) ; BOI-BNC-BASE-50, § 1 (05/08/2026 : les règles des BIC) ; BOI-BNC-BASE-40-60-30, § 150,
+  160, 190, 210 et la remarque après le § 220 (« Lorsque l'exploitant choisit » : la tolérance est une option).
+- `lib/miseEnServiceAvantLAcquisition.ts` : rien ne refusait une mise en service antérieure (aucune contrainte en base), qui avance tout
+  le plan et grossit CH. `lib/bienInscritSousLeSeuil.ts` : la valeur du registre (HT ou TTC, jamais moins que le HT) à 500 € ou moins
+  le prouve sans deviner ; natures 205, 215, 218 hors 2181 et 2182 ; ni bien repris, ni cumul repris ; mots neutres (§ 190).
+- Points `mise-en-service-avant-l-acquisition` et `bien-inscrit-sous-le-seuil` : attentions, vers Immobilisations, sans exercice, cycle
+  « immobilisations », muettes sur le registre lu en partie et dans un exercice validé. Empreinte `checklist` 09db2f6f… → 1052b271…,
+  prouvée par retrait (le second seul retiré : beafad56…). Sept mutations, toutes tuées. Le rang 09 reste une question (IMMO5-Q1).
+
 
 ### 04/12/2026 — COMPARAISON N° 5 : LES OBLIGATIONS DÉCLARATIVES, ET LA TAXE SUR LES SALAIRES AU CALENDRIER DU CABINET (TS-020, SANS MIGRATION)
 
