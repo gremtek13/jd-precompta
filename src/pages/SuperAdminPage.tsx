@@ -20,6 +20,7 @@ import {
 } from '../lib/consommationDeLAssistant'
 import type { LectureComplete, TrancheLue } from '../lib/lectureComplete'
 import { useDerniereLecture } from '../lib/derniereLecture'
+import { accorder, accorderLeGroupe } from '../lib/pluriel'
 
 interface CabinetApercu {
   id: string
@@ -222,7 +223,7 @@ export default function SuperAdminPage() {
       [lectureCabinets, lectureDossiers, lectureAdmins, lectureMemberships, lectureUsage, lecturePlafonds, lectureConsommations]
         .find((l) => !l.complete)?.motif
         ?? (consommations.illisibles.length > 0
-          ? `la consommation de ${consommations.illisibles.length} cabinet(s) ne se lit pas`
+          ? `la consommation de ${accorder(consommations.illisibles.length, 'cabinet')} ne se lit pas`
           : null),
     )
     setLoading(false)
@@ -335,7 +336,7 @@ export default function SuperAdminPage() {
       // que leur fichier ait pu être récupéré. Le dire, plutôt que de laisser croire à un export
       // intégral — c'est justement l'export qu'on fait avant de supprimer un cabinet.
       if (manquantes.length > 0) {
-        setExportErreur(`Export de "${c.nom}" terminé, mais ${manquantes.length} fichier(s) manquent à l'archive : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Chaque récapitulatif concerné les liste dans son onglet « Pièces manquantes ».`)
+        setExportErreur(`Export de "${c.nom}" terminé, mais ${accorderLeGroupe(manquantes.length, 'fichier[s] [manque|manquent]')} à l'archive : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Chaque récapitulatif concerné les liste dans son onglet « Pièces manquantes ».`)
       }
     } catch (err) {
       setExportErreur(`Export de "${c.nom}" : ${messageErreur(err, 'échec.')}`)
@@ -466,7 +467,7 @@ export default function SuperAdminPage() {
                         className="btn btn-danger btn-sm"
                         disabled={c.nb_dossiers > 0 || c.nb_admins > 0}
                         title={c.nb_dossiers > 0 || c.nb_admins > 0
-                          ? `Retirez d'abord ses ${c.nb_dossiers} dossier(s) et ${c.nb_admins} membre(s) d'équipe.`
+                          ? `Retirez d'abord ses ${accorder(c.nb_dossiers, 'dossier')} et ${accorder(c.nb_admins, 'membre')} d'équipe.`
                           : undefined}
                         onClick={() => setASupprimer(c)}
                       >

@@ -38,6 +38,7 @@ import {
   type LienPerdu,
   type ReferenceExterne,
 } from './sauvegarde'
+import { accorderLeGroupe } from './pluriel'
 
 // La lecture réelle d'un dossier, en face du socle de `sauvegarde.ts` qui, lui, ne parle jamais au
 // réseau. La séparation n'est pas de la coquetterie : l'ordre des tables, la carte des chemins et les
@@ -188,7 +189,7 @@ async function lireToutesLesLignes(
   // rien —, donc on lève.
   if (annonce == null) {
     throw new Error(
-      `Sauvegarde refusée : la table « ${table} » n'a annoncé aucun total, et ${lignes.length} ligne(s) ont été lues. ` +
+      `Sauvegarde refusée : la table « ${table} » n'a annoncé aucun total, et ${accorderLeGroupe(lignes.length, 'ligne[s] [a|ont] été [lue|lues]')}. ` +
         'Impossible de dire si la lecture est complète — relancer la sauvegarde.',
     )
   }

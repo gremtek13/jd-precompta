@@ -101,9 +101,9 @@ describe('la carte de la restauration et les logos des factures', () => {
     await choisir()
     const liste = await screen.findByRole('list', { name: 'Anciennes notes de la sauvegarde' })
     expect([...liste.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
-      '2 note(s) des anciennes colonnes des pièces et des documents : la restauration ne les écrit plus, seules les notes internes se restaurent.',
+      '2 notes des anciennes colonnes des pièces et des documents : la restauration ne les écrit plus, seules les notes internes se restaurent.',
       '1 déjà dans les notes internes de la sauvegarde, au caractère près : rien ne se perd.',
-      '1 perdue(s) : leur cible porte une note interne au texte différent, jamais reprise — le texte de l\'ancienne colonne ne sera pas restauré.',
+      '1 perdue : sa cible porte une note interne au texte différent, jamais reprise — le texte de l\'ancienne colonne ne sera pas restauré.',
     ])
   })
 
@@ -173,7 +173,7 @@ describe('la restauration interrompue après la création du dossier (RESTAU-Q2)
     await ouvrirLaConfirmation()
     expect(screen.getByText(/^Restauration interrompue sur « lignes_bancaires »/)).toBeTruthy()
     expect(screen.getByText(/s'est arrêtée après avoir créé le dossier « Atelier fictif »/)).toBeTruthy()
-    expect(screen.getByText(/supprime définitivement le dossier « Atelier fictif » \(a5c00000-.*les 4 ligne\(s\) déjà réinsérées sur 2 table\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/supprime définitivement le dossier « Atelier fictif » \(a5c00000-.*4 lignes déjà réinsérées sur 2 tables/)).toBeTruthy()
     expect(screen.getByText(/Le stockage n'est pas touché/)).toBeTruthy()
     expect((screen.getByRole('button', { name: /^Restaurer « Atelier fictif »/ }) as HTMLButtonElement).disabled).toBe(true)
     expect(faux.retraits).toEqual([])

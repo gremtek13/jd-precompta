@@ -5,6 +5,7 @@ import { lireConnexionPlateforme } from '../../lib/receptionPlateforme'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { accorderLeGroupe } from '../../lib/pluriel'
 
 interface Statut {
   configured: boolean
@@ -265,8 +266,8 @@ export default function SuperPdpModal(props: Props) {
             {auCabinet && resultat && (
               <div className="card" style={{ background: 'var(--surface-2, #f4f4f4)', marginBottom: 12 }}>
                 <p style={{ margin: 0 }}>
-                  {resultat.importees} nouvelle(s) facture(s) importée(s)
-                  {resultat.deja_connues > 0 && ` — ${resultat.deja_connues} déjà connue(s)`}
+                  {accorderLeGroupe(resultat.importees, 'nouvelle[s] facture[s] importée[s]')}
+                  {resultat.deja_connues > 0 && ` — ${accorderLeGroupe(resultat.deja_connues, 'déjà connue[s]')}`}
                   {resultat.en_attente_traitement > 0 && ` — ${resultat.en_attente_traitement} encore en cours de traitement chez Super PDP (réessaie dans un instant)`}
                 </p>
                 {resultat.erreurs.length > 0 && (

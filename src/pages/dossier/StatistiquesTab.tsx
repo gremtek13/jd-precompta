@@ -31,6 +31,7 @@ import { ecrituresLibresPourLesMoteurs } from '../../lib/ecrituresLibresVue'
 import { marquesDesEcrituresLibres } from '../../lib/ecrituresLibresDuDetail'
 import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { accorderLeGroupe } from '../../lib/pluriel'
 
 // Aucune vente facturée à ranger : un dossier en trésorerie, ou dont le brouillon n'en porte aucune.
 const SANS_FACTURE: FacturesDesLignes = { factures: [], encaissements: [] }
@@ -437,7 +438,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
             <div style={{ flex: 1, minWidth: 200 }}>
               <div style={{ fontWeight: 700 }}>Avancement {anneeCourante}</div>
               <div className="muted">
-                {piecesValideesAnnee.length} pièce(s) validée(s) sur {piecesAnnee.length} déposée(s) cette année.
+                {accorderLeGroupe(piecesValideesAnnee.length, 'pièce[s] validée[s]')} sur {accorderLeGroupe(piecesAnnee.length, 'déposée[s]')} cette année.
               </div>
             </div>
             <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('checklist')}>

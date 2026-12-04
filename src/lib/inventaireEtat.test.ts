@@ -60,7 +60,7 @@ describe('l’état d’un exercice', () => {
 
   it('dit le calcul de chaque ligne : les jours après la clôture, le HT et la TVA d’attente, la cible moins la précédente', () => {
     const [ligneCca, ligneFnp, ligneProvision] = etat.lignes
-    expect(ligneCca.calcul).toContain('Période de 365 jour(s), dont 181 après le 31/12/2025 (jours réels)')
+    expect(ligneCca.calcul).toContain('Période de 365 jours, dont 181 après le 31/12/2025 (jours réels)')
     expect(ligneCca.calcul).toContain(euros(60_000))
     expect(ligneCca.periode).toBe('du 01/07/2025 au 30/06/2026')
     expect(ligneFnp.calcul).toBe(`Hors taxes ${euros(100_000)} + TVA d’attente ${euros(20_000)} = ${euros(120_000)} au compte de tiers.`)

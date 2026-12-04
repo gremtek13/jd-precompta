@@ -132,7 +132,7 @@ describe('SuperPdpModal — le verrou de la synchronisation', () => {
     expect(bouton.disabled).toBe(true)
     expect(bouton.textContent).toBe('Synchronisation…')
     await liberer()
-    expect(screen.getByText(/2 déjà connue\(s\)/)).toBeTruthy()
+    expect(screen.getByText(/2 déjà connues/)).toBeTruthy()
   })
 
   it('trois clics dans le même rendu ne synchronisent qu’une fois', async () => {

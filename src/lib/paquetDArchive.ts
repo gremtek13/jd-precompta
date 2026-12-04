@@ -3,6 +3,7 @@ import { referenceDUnePiece } from './fec'
 import { empreinteDeDepot, sansEmpreinteDeDepot } from './empreinteDeDepot'
 import { dateAParis } from './format'
 import type { ExerciceValide, Piece } from './types'
+import { accorderLeGroupe } from './pluriel'
 
 // LE PAQUET D'ARCHIVE D'UN EXERCICE VALIDÉ (ligne 44, inaltérabilité, lot INAL3a ; conception « L'archivage des pièces »,
 // HISTORIQUE.md, et INAL-Q8 à sa recommandation). Un ZIP qui se garde hors de la base : le FEC de l'exercice tel que
@@ -219,7 +220,7 @@ export async function fabriquerLePaquet(e: EntreesDuPaquet): Promise<PaquetFabri
   const parId = new Map(e.originaux.map((o) => [o.piece.id, o]))
   const manquantes = e.piecesCitees.filter((id) => !parId.has(id))
   if (manquantes.length > 0) {
-    return refus(`${manquantes.length} pièce(s) citée(s) par l’exercice n’ont pas été lue(s).`)
+    return refus(accorderLeGroupe(manquantes.length, 'pièce[s] citée[s] par l’exercice [n’a|n’ont] pas été [lue|lues].'))
   }
   const citees = new Set(e.piecesCitees)
   if (e.originaux.some((o) => !citees.has(o.piece.id)) || parId.size !== e.originaux.length) {

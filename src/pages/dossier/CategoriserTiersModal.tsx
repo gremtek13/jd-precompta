@@ -6,6 +6,7 @@ import { grouperParTiers, piecesSansTiers, type GroupeTiers } from '../../lib/su
 import type { Categorie, Piece, TiersCategorie, TiersCategorieCabinet } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
+import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 
 // Catégorisation en masse, un arbitrage par fournisseur plutôt qu'un par pièce. Sur un import réel,
 // 58 pièces à catégoriser ne portaient que 28 tiers distincts — c'est ce rapport que cet écran
@@ -200,8 +201,8 @@ export default function CategoriserTiersModal({
 
         {sansTiers.length > 0 && (
           <p className="muted" style={{ fontSize: '0.88rem', marginBottom: 0 }}>
-            {sansTiers.length} pièce(s) sans tiers lisible ne peuvent pas être regroupées ici — elles
-            restent à traiter une par une depuis la liste.
+            {accorderLeGroupe(sansTiers.length, 'pièce[s] sans tiers lisible [ne peut|ne peuvent] pas être [regroupée|regroupées] ici — [elle reste|elles restent]')}{' '}
+             à traiter une par une depuis la liste.
           </p>
         )}
 
@@ -210,7 +211,7 @@ export default function CategoriserTiersModal({
         <div style={{ display: 'flex', justifyContent: 'flex-end', gap: 10, marginTop: 14 }}>
           <button type="button" className="btn btn-outline" disabled={enCours} onClick={onClose}>Annuler</button>
           <button type="button" className="btn btn-primary" disabled={enCours || retenus.length === 0} onClick={appliquer}>
-            {enCours ? 'Application…' : `Catégoriser ${nbPieces} pièce(s)`}
+            {enCours ? 'Application…' : `Catégoriser ${accorder(nbPieces, 'pièce')}`}
           </button>
         </div>
       </div>

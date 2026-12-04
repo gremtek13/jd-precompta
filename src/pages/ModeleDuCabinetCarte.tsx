@@ -19,6 +19,7 @@ import {
   type LectureDesCategoriesCommunes,
 } from '../lib/modeleDuCabinetLecture'
 import { rolesLusAuPlan } from '../lib/planComptable'
+import { accorder } from '../lib/pluriel'
 
 // LE MODÈLE DE PLAN DU CABINET, À L'ÉCRAN (ligne 43, étape PC5 ; la page du cabinet, que seul le chef ouvre — App.tsx).
 // Le tableau des rôles : la racine du plan comptable, fixe et montrée ; le compte, le libellé et, pour les trois tiers, le
@@ -106,7 +107,7 @@ export default function ModeleDuCabinetCarte({ cabinetId }: { cabinetId: string 
       <p className="muted">
         Les comptes que le cabinet donne à ses dossiers neufs : « Nouveau dossier » copie ce modèle dans le plan du dossier
         créé. Il ne change jamais un dossier existant, et chaque dossier garde ensuite son propre plan.
-        {lecture.modele.regles.length === 0 ? ' Aujourd’hui, le modèle est le plan de l’application.' : ` Aujourd’hui, il règle ${lecture.modele.regles.length} rôle(s).`}
+        {lecture.modele.regles.length === 0 ? ' Aujourd’hui, le modèle est le plan de l’application.' : ` Aujourd’hui, il règle ${accorder(lecture.modele.regles.length, 'rôle')}.`}
       </p>
       <div className="tableau-adaptable">
         <table className="table-formulaire table-empilable">

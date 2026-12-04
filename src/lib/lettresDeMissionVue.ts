@@ -14,6 +14,7 @@ import {
   type Clause, type EtatDeLaLettre, type LettreLue, type Mission,
 } from './lettresDeMission'
 import { dateAParis } from './format'
+import { accorder } from './pluriel'
 
 export const LIBELLE_MISSION: Record<Mission, string> = {
   tenue_comptable: 'Tenue de la comptabilité',
@@ -494,7 +495,7 @@ export function confirmationDeLaProposition(l: LettreComplete, ctx: { nomDuClien
   return `Proposer la lettre de mission de « ${ctx.nomDuClient} » ?\n\n`
     + `Elle se FIGE, et ne se modifiera plus — une nouvelle version la remplacera :\n`
     + `• les missions : ${missions} ;\n`
-    + `• la répartition de ${l.repartition.length} tâche(s), dont ${parCabinet} au cabinet ;\n`
+    + `• la répartition de ${accorder(l.repartition.length, 'tâche')}, dont ${parCabinet} au cabinet ;\n`
     + `• les honoraires :\n${honoraires}\n`
     + (suites.length > 0 ? `• ce que chaque forfait continue de la version d’avant (le client n’en voit rien) :\n${suites.map((p) => `  – ${p}`).join('\n')}\n` : '')
     + `• la durée : effet au ${dateCivile(l.date_effet)}, premier exercice ${l.premier_exercice}, première période jusqu’au `
