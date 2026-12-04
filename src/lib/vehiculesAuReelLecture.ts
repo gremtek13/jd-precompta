@@ -1,8 +1,7 @@
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
-import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
-import { lireLesSortiesDImmobilisationsSelon } from './sortiesDImmobilisationsLecture'
+import { lireLesSortiesDImmobilisations, type LectureDesSorties } from './sortiesDImmobilisationsLecture'
 import { supabase } from './supabase'
 import { VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import {
@@ -15,6 +14,13 @@ import {
 // les lignes du dossier, le registre (de quoi désigner, juger et amortir un bien) et les dates de sortie des biens — celles-ci par
 // la lecture des sorties, sous SON drapeau (baissé : aucune sortie, l'année entière s'amortit). Une ligne d'une forme que la base
 // n'écrit pas, une lecture partielle ou ratée rendent la section illisible : aucun geste.
+//
+// UNE SEULE LECTURE DES SORTIES PAR RELECTURE (04/12/2026, SORTIE7). La Vue d'ensemble, Clôture et la Révision lisent aussi les
+// sorties pour leurs propres calculs : elles passent LEUR lecture (`lireLesVehiculesAuReelAvecLesSorties`), qui ne se refait pas
+// ici — deux lectures pourraient voir deux états si une sortie s'écrivait entre elles, et coûtaient double. Seule la section de
+// l'onglet Informations, qui ne lit rien d'autre, les lit elle-même (`lireLesVehiculesAuReel`). Le drapeau des véhicules baissé, la
+// lecture des sorties n'est jamais demandée (une fonction, appelée après lui) ; reçue illisible, ou d'un autre dossier, la section
+// l'est aussi : le côté fermé pour les deux.
 
 export type LectureDesVehiculesAuReel =
   | { dossierId: string; etat: 'absents' }
@@ -29,9 +35,17 @@ export type LectureDesVehiculesAuReel =
 /** Les colonnes du registre que la section lit, nommées. */
 export const COLONNES_DU_REGISTRE = 'id, dossier_id, libelle, valeur, date_acquisition, date_mise_en_service, duree_annees, cumul_repris, cumul_repris_au'
 
-/** Les véhicules aux frais réels d'un dossier, son registre et ses sorties ; ne rejette jamais. */
+/** Les véhicules aux frais réels d'un dossier, son registre et ses sorties, lues ici ; ne rejette jamais. */
 export function lireLesVehiculesAuReel(dossierId: string): Promise<LectureDesVehiculesAuReel> {
-  return lireLesVehiculesAuReelSelon(dossierId, VEHICULES_AU_REEL_PREVUS)
+  return lireLesVehiculesAuReelSelon(dossierId, VEHICULES_AU_REEL_PREVUS, () => lireLesSortiesDImmobilisations(dossierId))
+}
+
+/** La même, sur la lecture des sorties que l'appelant a déjà lancée pour ses propres calculs (une seule par relecture) ; ne
+ *  rejette jamais, pas plus que la lecture reçue. */
+export function lireLesVehiculesAuReelAvecLesSorties(
+  dossierId: string, sorties: Promise<LectureDesSorties>,
+): Promise<LectureDesVehiculesAuReel> {
+  return lireLesVehiculesAuReelSelon(dossierId, VEHICULES_AU_REEL_PREVUS, () => sorties)
 }
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/
@@ -53,8 +67,11 @@ function bienDeLaLigne(l: unknown, dossierId: string): BienDuRegistre | null {
   }
 }
 
-/** La même lecture, selon que la table est en base : les deux états du drapeau, que les tests jouent. */
-export async function lireLesVehiculesAuReelSelon(dossierId: string, prevus: boolean): Promise<LectureDesVehiculesAuReel> {
+/** La même lecture, selon que la table est en base : les deux états du drapeau, que les tests jouent. `sorties` ne s'appelle que
+ *  le drapeau levé. */
+export async function lireLesVehiculesAuReelSelon(
+  dossierId: string, prevus: boolean, sortiesDuDossier: () => Promise<LectureDesSorties>,
+): Promise<LectureDesVehiculesAuReel> {
   if (!prevus) return { dossierId, etat: 'absents' }
   try {
     const [lignes, registre, sorties] = await Promise.all([
@@ -66,11 +83,12 @@ export async function lireLesVehiculesAuReelSelon(dossierId: string, prevus: boo
         supabase.from('immobilisations').select(COLONNES_DU_REGISTRE, { count: 'exact' })
           .eq('dossier_id', dossierId).order('date_acquisition').order('id').range(debut, fin),
       ),
-      lireLesSortiesDImmobilisationsSelon(dossierId, SORTIE_D_IMMOBILISATION_PREVUE),
+      sortiesDuDossier(),
     ])
     if (!lignes.complete) return { dossierId, etat: 'illisibles', motif: `les véhicules : ${lignes.motif ?? 'lecture incomplète'}` }
     if (!registre.complete) return { dossierId, etat: 'illisibles', motif: `le registre : ${registre.motif ?? 'lecture incomplète'}` }
     if (sorties.etat === 'illisibles') return { dossierId, etat: 'illisibles', motif: `les sorties du registre : ${sorties.motif}` }
+    if (sorties.dossierId !== dossierId) return { dossierId, etat: 'illisibles', motif: 'les sorties du registre d’un autre dossier' }
     const relues = lignes.lignes.map((l) => vehiculeDeLaLigne(l, dossierId))
     if (relues.some((l) => l === null)) return { dossierId, etat: 'illisibles', motif: 'une ligne n’a pas la forme que la base écrit' }
     const biens = registre.lignes.map((l) => bienDeLaLigne(l, dossierId))

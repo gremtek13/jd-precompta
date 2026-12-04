@@ -59268,3 +59268,23 @@ mots sont ceux du référentiel (FAC-096 à FAC-100). `lib/noteAuParticulier.ts`
 particulier de 25 € TTC ou plus (au centime, sur les lignes telles qu'elles partent) disent la note, sa remise, son double et le lieu
 d'exécution sans champ ; muet sur un mixte, un avoir, un acompte. Comparaison : dite 26 → 30, à la main 59 → 55. Restent FAC-097,
 FAC-099 (le lieu d'exécution) et NOTE-Q1.
+
+## 04/12/2026 — SORTIE7 : UNE SEULE LECTURE DES SORTIES PAR RELECTURE, ET LA RESTAURATION D'UN EXERCICE VALIDÉ QUI PORTE UNE SORTIE
+
+Les deux drapeaux levés, la Vue d'ensemble lisait les sorties deux fois (SORTIE6 pour `DonneesDeLaChecklist.sorties`, et la lecture des
+véhicules aux frais réels pour leurs dates de sortie), Clôture et la Révision aussi (`useClotureDuDossier`) : deux états possibles si une
+sortie s'écrivait entre elles, et le coût double, conditions de 151 septies comprises. `lireLesVehiculesAuReelAvecLesSorties` reçoit la
+lecture que l'appelant a lancée (une promesse, en parallèle) ; `lireLesVehiculesAuReel` ne sert plus qu'à la section de l'onglet
+Informations, qui ne lit rien d'autre ; la lecture des sorties n'est demandée que le drapeau des véhicules levé (une fonction, appelée
+après lui), et reçue illisible ou d'un autre dossier, la section l'est aussi. Gardé par un faux client qui compte les appels à
+`sorties_d_immobilisations` (`checklistLecture.sorties.test.ts`, `useClotureDuDossier.sorties.test.tsx`, les drapeaux par accesseur ;
+la lecture refaite plantée, ils virent au rouge). Reste : la Révision monte aussi la lecture de la Vue d'ensemble, donc deux lectures
+par onglet (une par module), comme les pièces.
+La restauration, sur une copie de `copie_a_293` (port 54477, PG 17) portée de `plan_depuis_la_balance`, puis des préparées 26 et 30
+sous `proprietaire` : dans `test`, un bien (30 000 €, 11/12/2015), sa cession du 01/06/2018 écrite par `ecrire_sortie_d_immobilisation`
+(cinq lignes, l'exemple du BOFiP), puis 2018 validé par `valider_exercice` (5 lignes, 1 écriture, 3 soldes reportés). `restauration.sql`
+rejoué : IDENTIQUE, 122 tables, 32 lignes, dont la sortie (rang 80), les cinq lignes validées (96) et l'exercice (134). Puis, hors de
+l'essai (qui ne porte pas les déclencheurs), la restauration réelle sous la session du super-administrateur : la sortie figée refuse
+d'être retirée ; le dossier supprimé (la cascade), puis réinséré dans l'ordre du plan, chaque table égale à la ligne gardée et
+`verifier_exercice_valide` vrai ; plantée, l'exercice validé avant la sortie, la garde refuse (« un bien n'y sort plus du registre »).
+Aucune faute du plan ni des préparées ; copie supprimée, serveur arrêté.

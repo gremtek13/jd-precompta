@@ -413,6 +413,9 @@
 -- du registre », ci-dessous), juste après `immobilisations`. Sur une copie de `copie_a_293` : sans la préparée, IDENTIQUE (121
 -- tables, 20 lignes) ; avec elle (appliquée sous `proprietaire`), un bien et sa cession semés dans `test`, IDENTIQUE (122 tables,
 -- 22 lignes dont le bien et sa sortie, la sortie au rang qui suit le bien).
+-- 04/12/2026, SORTIE7 : la même copie portée de `plan_depuis_la_balance` et des préparées 26 et 30, la cession du bien écrite par
+-- `ecrire_sortie_d_immobilisation` et 2018 validé par `valider_exercice` : IDENTIQUE (122 tables, 32 lignes dont la sortie, ses cinq
+-- lignes validées et l'exercice). Les déclencheurs, que ce script ne porte pas : HISTORIQUE.md, « SORTIE7 ».
 \set ON_ERROR_STOP on
 drop schema if exists essai_restauration cascade;
 create schema essai_restauration;
