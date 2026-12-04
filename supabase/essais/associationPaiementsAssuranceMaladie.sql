@@ -56,8 +56,16 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva) values
       ((jeu ->> '{DB}')::uuid, 'ESSAI ASSOCIATION ASSURANCE MALADIE DB', cabinet, 'tresorerie', '455000', 'exonere'),
       ((jeu ->> '{DX}')::uuid, 'ESSAI ASSOCIATION ASSURANCE MALADIE DX', cabinet, 'tresorerie', '455000', 'exonere');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
-      ((jeu ->> '{AB}')::uuid, client::uuid, (jeu ->> '{DB}')::uuid, 'client', 'essai-association-b@example.test', true);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque, droit_dossier) values
+        ((jeu ->> '{AB}')::uuid, client::uuid, (jeu ->> '{DB}')::uuid, 'client', 'essai-association-b@example.test', true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
+        ((jeu ->> '{AB}')::uuid, client::uuid, (jeu ->> '{DB}')::uuid, 'client', 'essai-association-b@example.test', true);
+    end if;
     insert into lignes_bancaires (id, dossier_id, date, libelle, montant, statut, prelevement_personnel) values
       ((jeu ->> '{L1}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-05', 'VIREMENT CPAM ESSAI 0012345678260303', 123.45, 'non_rapprochee', false),
       ((jeu ->> '{L2}')::uuid, (jeu ->> '{DB}')::uuid, '2026-03-06', 'VIREMENT CPAM ESSAI', 100.00, 'non_rapprochee', false),

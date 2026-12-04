@@ -80,10 +80,20 @@ begin
       (dn::uuid, 'ESSAI NOTES DE FRAIS DN', cabinet, 'tresorerie', '108000', 'exonere'),
       (da::uuid, 'ESSAI NOTES DE FRAIS DA', cabinet, 'tresorerie', '108000', 'exonere'),
       (ds::uuid, 'ESSAI NOTES DE FRAIS DS', cabinet, 'tresorerie', '108000', 'exonere');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats) values
-      (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-frais-n@example.test', true, false),
-      (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-frais-a@example.test', true, true),
-      (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-frais-s@example.test', false, false);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats, droit_dossier) values
+        (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-frais-n@example.test', true, false, true),
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-frais-a@example.test', true, true, true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-frais-s@example.test', false, false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats) values
+        (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-frais-n@example.test', true, false),
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-frais-a@example.test', true, true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-frais-s@example.test', false, false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
     -- (super-administrateur), `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu`

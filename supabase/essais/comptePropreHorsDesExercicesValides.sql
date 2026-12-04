@@ -142,7 +142,14 @@ begin
   insert into dossiers (id, nom, cabinet_id) values
     (da, 'MCB6Q2 essai A', cabinet), (db, 'MCB6Q2 essai B', cabinet), (dr, 'MCB6Q2 essai R', cabinet);
   insert into dossier_assignations (dossier_id, user_id) values (da, membre), (dr, membre);
-  insert into memberships (user_id, dossier_id, role, email, droit_banque) values (client, da, 'client', 'essai-mcb6q2@example.test', true);
+  -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+  -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+  if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+             and attname = 'droit_dossier' and not attisdropped) then
+    insert into memberships (user_id, dossier_id, role, email, droit_banque, droit_dossier) values (client, da, 'client', 'essai-mcb6q2@example.test', true, true);
+  else
+    insert into memberships (user_id, dossier_id, role, email, droit_banque) values (client, da, 'client', 'essai-mcb6q2@example.test', true);
+  end if;
   insert into comptes_bancaires (dossier_id, libelle, principal) values
     (da, 'Compte principal', true), (db, 'Compte principal', true), (dr, 'Compte principal', true);
   insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes, nb_ecritures, total_debit, total_credit, empreinte, declaration)

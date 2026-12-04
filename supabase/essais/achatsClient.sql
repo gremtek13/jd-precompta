@@ -61,9 +61,18 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva) values
       (da::uuid, 'ESSAI ACHATS DA', cabinet, 'tresorerie', '455000', 'exonere'),
       (ds::uuid, 'ESSAI ACHATS DS', cabinet, 'tresorerie', '455000', 'exonere');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_achats) values
-      (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-achats-a@example.test', true),
-      (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-achats-s@example.test', false);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_achats, droit_dossier) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-achats-a@example.test', true, true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-achats-s@example.test', false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_achats) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-achats-a@example.test', true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-achats-s@example.test', false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
     -- (super-administrateur), `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu`

@@ -92,7 +92,11 @@ begin
            select count(*)::text from m$q$,
         '42501 | RLS | 0', '42501 | RLS | 0'),
       (7, 'membre', '7. le membre change toujours les droits d''un accès ouvert par la fonction (changer_droits_acces)', 'OUVRIR_A',
-        $q$select (changer_droits_acces('{A}', null, true, null, null, null, null, null)).droit_banque::text$q$,
+        -- B6a (préparée) : « Banque » suppose « Dossier » (23514), que l'accès neuf ne porte pas ; sous la migration, la
+        -- forme à neuf coche les deux d'un geste. Sans elle, la forme à huit, comme hier.
+        case when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null
+          then $q$select (changer_droits_acces('{A}', null, true, null, null, null, null, null, true)).droit_banque::text$q$
+          else $q$select (changer_droits_acces('{A}', null, true, null, null, null, null, null)).droit_banque::text$q$ end,
         'OK | true | 1', 'OK | true | 1'),
       (8, 'proprietaire', '8. le catalogue : la policy d''insertion d''un accès et ses rôles', null,
         $q$select pg_get_expr(p.polwithcheck, p.polrelid) || ' ' || p.polroles::regrole[]::text from pg_policy p

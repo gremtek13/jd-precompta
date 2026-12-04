@@ -123,7 +123,15 @@ declare
   -- … et les cases que ce déclencheur nomme : celles de P1-trace, puis « Comptes » avec C4a (`situations_publiees`), puis
   -- « Achats », « Notes de frais » et « Documents » avec B1 (`trois_cases_de_l_acces`) — chacune le redéfinit ; l'état se
   -- lit à la colonne que chacune ajoute, comme `colonnes_tracees` de traceDesDroits.sql.
+  -- B6a (`case_dossier_de_l_acces`, préparée) : une neuvième case, « Dossier », que « Banque », « Caisse » et « Achats »
+  -- supposent (23514, sa garde `memberships_droit_dossier`, rangée après celle de « Caisse ») ; la forme à neuf de
+  -- `changer_droits_acces` écrit seule. En base, les accès d'essai de l'étape C10 la portent dès leur arrivée, comme les
+  -- accès d'avant la migration la reçoivent (B6-Q8) ; caseDossier.sql juge la case.
+  b6a boolean := exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_dossier'
+                           and not a.attisdropped);
   colonnes_tracees text := case
+    when b6a
+      then 'droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, droit_dossier'
     when exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_documents' and not a.attisdropped)
       then 'droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
     when exists (select 1 from pg_attribute a where a.attrelid = 'public.memberships'::regclass and a.attname = 'droit_comptes' and not a.attisdropped)
@@ -139,7 +147,9 @@ declare
   acces_dn uuid := 'c10d0000-0000-4000-8000-0000000000a4';
   refus_caisse text := 'Le droit « Caisse » suppose un dossier exonéré de TVA ou en franchise en base, ce que le statut de ce dossier ne dit pas : sa caisse reste tenue par le cabinet.';
   refus_statut text := 'Un accès de ce dossier porte la case « Caisse », qui suppose un dossier exonéré de TVA ou en franchise en base : décoche-la d''abord.';
-  aucun_droit_c10 text := case when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null
+  aucun_droit_c10 text := case when b6a
+    then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais », « Documents » ou « Dossier ».'
+    when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null
     then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » ou « Documents ».'
     when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean)') is not null
     then 'Aucun droit à changer : précise « Ventes », « Banque », « Caisse » ou « Comptes ».'
@@ -211,9 +221,9 @@ begin
     from pg_proc p where p.pronamespace = 'public'::regnamespace
      and p.proname in ('client_du_dossier', 'gere_les_ventes', 'gere_la_banque', 'droits_sur_le_dossier', 'changer_droits_acces');
   -- Avec la migration de l'étape C10, `changer_droits_acces` a deux formes : six définitions ; avec celle de C4a, trois : sept ;
-  -- avec celle de B1, quatre : huit.
+  -- avec celle de B1, quatre : huit ; avec celle de B6a (préparée), cinq : neuf.
   verdicts := verdicts || jsonb_build_object('controle', '3. les cinq fonctions : SECURITY DEFINER, search_path fixé ; les quatre lectures stables',
-    'observe', n || ' conforme(s) sur ' || m, 'ok', n = case when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null then 8
+    'observe', n || ' conforme(s) sur ' || m, 'ok', n = case when b6a then 9 when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null then 8
       when c4a then 7 when c10 then 6 else 5 end and m = n);
 
   select string_agg(p.proname, ', ' order by p.proname) filter (where has_function_privilege('anon', p.oid, 'execute')
@@ -225,7 +235,7 @@ begin
     from pg_proc p where p.pronamespace = 'public'::regnamespace
      and p.proname in ('client_du_dossier', 'gere_les_ventes', 'gere_la_banque', 'droits_sur_le_dossier', 'changer_droits_acces');
   verdicts := verdicts || jsonb_build_object('controle', '4. aucune des cinq ne s''exécute par anon ni PUBLIC ; authenticated et service_role les exécutent',
-    'observe', n || ' fonction(s), en faute : ' || coalesce(obs, 'aucune'), 'ok', n = case when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null then 8
+    'observe', n || ' fonction(s), en faute : ' || coalesce(obs, 'aucune'), 'ok', n = case when b6a then 9 when to_regprocedure('public.changer_droits_acces(uuid, boolean, boolean, boolean, boolean, boolean, boolean, boolean)') is not null then 8
       when c4a then 7 when c10 then 6 else 5 end and obs is null);
 
   -- ══ 6. Le client lit ses seules lignes ═════════════════════════════════════════════════════════════════════
@@ -523,8 +533,14 @@ begin
     ) as v(num, profil, reglage) loop
     code_recu := null; message := null; rendu := null; apres := null; acces_essai := null; obs := null;
     begin
-      insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
-        returning id into acces_essai;
+      -- Sous B6a, l'accès porte « Dossier », que « Banque » suppose : le contrôle juge qui change les droits, pas cette case.
+      if b6a then
+        insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid', true)
+          returning id into acces_essai;
+      else
+        insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
+          returning id into acces_essai;
+      end if;
       if t.reglage = 'chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
       else
@@ -687,8 +703,13 @@ begin
   begin
     perform set_config('request.jwt.claims', '', true);
     update dossiers set ventes_par_les_factures = true where id = autre_dossier and not ventes_par_les_factures;
-    insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
-      returning id into acces_essai;
+    if b6a then
+      insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid', true)
+        returning id into acces_essai;
+    else
+      insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
+        returning id into acces_essai;
+    end if;
     insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
     insert into dossier_assignations (dossier_id, user_id) values (autre_dossier, client);
     set local role authenticated;
@@ -741,8 +762,13 @@ begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
         (dj, 'ESSAI VF8F DJ', cabinet, false), (dk, 'ESSAI VF8F DK', cabinet, true);
-      insert into memberships (id, user_id, dossier_id, role, email) values
-        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
+          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test', true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email) values
+          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+      end if;
       if t.qui = 'client_chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
       elsif t.qui = 'client_membre' then
@@ -823,9 +849,15 @@ begin
     insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
       (dj, 'ESSAI VF8F DJ', cabinet, false), (dk, 'ESSAI VF8F DK', cabinet, true);
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
-    insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values
-      (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true),
-      (acces_dk, chef, dj, 'client', 'essai-vf8f@example.test', true);
+    if b6a then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_dossier) values
+        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true, true),
+        (acces_dk, chef, dj, 'client', 'essai-vf8f@example.test', true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values
+        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true),
+        (acces_dk, chef, dj, 'client', 'essai-vf8f@example.test', true);
+    end if;
     set local role authenticated;
     select 'Banque ' || r.droit_ventes::int || r.droit_banque::int into obs from changer_droits_acces(acces_dj, null, true) r;
     select obs || ' ; décoché ' || r.droit_ventes::int || r.droit_banque::int into obs from changer_droits_acces(acces_dj, false, null) r;
@@ -880,6 +912,7 @@ begin
       || case when avec_inal5 then 'CREATE TRIGGER memberships_dossier_conserve BEFORE INSERT OR UPDATE OF dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_dossier_conserve(''aucun accès client ne s’y pose plus'') O ; ' else '' end
       || case when avec_lm1 then 'CREATE TRIGGER memberships_dossier_du_cabinet AFTER INSERT OR UPDATE OF dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_acces_au_dossier_du_cabinet() O ; ' else '' end
       || case when c10 then 'CREATE TRIGGER memberships_droit_caisse AFTER INSERT OR UPDATE OF droit_caisse, dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_caisse() O ; ' else '' end
+      || case when b6a then 'CREATE TRIGGER memberships_droit_dossier AFTER INSERT OR UPDATE OF droit_dossier, droit_banque, droit_caisse, droit_achats ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_dossier() O ; ' else '' end
       || 'CREATE TRIGGER memberships_droit_ventes AFTER INSERT OR UPDATE OF droit_ventes, dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_ventes() O'
       || case when trace then ' ; CREATE TRIGGER memberships_trace_des_droits AFTER INSERT OR DELETE OR UPDATE OF ' || colonnes_tracees
            || ', dossier_id, user_id, id ON public.memberships FOR EACH ROW EXECUTE FUNCTION tracer_les_droits() O' else '' end
@@ -905,8 +938,13 @@ begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
         (dj, 'ESSAI VF8F DJ', cabinet, false), (dk, 'ESSAI VF8F DK', cabinet, true);
-      insert into memberships (id, user_id, dossier_id, role, email) values
-        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
+          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test', true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email) values
+          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+      end if;
       if t.qui = 'client_chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
       end if;
@@ -1031,9 +1069,15 @@ begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values
           (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (df, 'ESSAI C10 DF', cabinet, 'franchise'), (dr, 'ESSAI C10 DR', cabinet, 'redevable'), (dn, 'ESSAI C10 DN', cabinet, null);
-        insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test'),
-          (acces_df, client, df, 'client', 'essai-c10@example.test'), (acces_dr, client, dr, 'client', 'essai-c10@example.test'),
-          (acces_dn, client, dn, 'client', 'essai-c10@example.test');
+        if b6a then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true),
+            (acces_df, client, df, 'client', 'essai-c10@example.test', true), (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
+            (acces_dn, client, dn, 'client', 'essai-c10@example.test', true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test'),
+            (acces_df, client, df, 'client', 'essai-c10@example.test'), (acces_dr, client, dr, 'client', 'essai-c10@example.test'),
+            (acces_dn, client, dn, 'client', 'essai-c10@example.test');
+        end if;
         case t.reglage
           when 'aucun' then null;
           when 'caisse_dx' then update memberships set droit_caisse = true where id = acces_dx;
@@ -1069,7 +1113,11 @@ begin
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
-      insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true);
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true, true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true);
+      end if;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
       select count(*) filter (where client_du_dossier(dx, w)) into n
@@ -1088,7 +1136,11 @@ begin
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
-      insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+      end if;
       select to_jsonb(mb) into avant from memberships mb where mb.id = acces_dx;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
@@ -1112,7 +1164,11 @@ begin
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
-      insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+      end if;
       set local role authenticated;
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       select r.droit_ventes::int || '' || r.droit_banque::int || r.droit_caisse::int into obs from changer_droits_acces(acces_dx, null, null, true) r;
@@ -1158,7 +1214,11 @@ begin
       begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
-        insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+        if b6a then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test');
+        end if;
         select to_jsonb(mb) into avant from memberships mb where mb.id = acces_dx;
         begin
           set local role authenticated;
@@ -1187,7 +1247,12 @@ begin
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
-      insert into memberships (user_id, dossier_id, role, email) values (chef, dx, 'client', 'essai-c10@example.test') returning id into acces_essai;
+      if b6a then
+        insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, dx, 'client', 'essai-c10@example.test', true)
+          returning id into acces_essai;
+      else
+        insert into memberships (user_id, dossier_id, role, email) values (chef, dx, 'client', 'essai-c10@example.test') returning id into acces_essai;
+      end if;
       insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
       insert into dossier_assignations (dossier_id, user_id) values (dx, client);
       set local role authenticated;
@@ -1235,9 +1300,15 @@ begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values
           (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (df, 'ESSAI C10 DF', cabinet, 'franchise'), (dr, 'ESSAI C10 DR', cabinet, 'redevable'), (dn, 'ESSAI C10 DN', cabinet, null);
-        insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test'),
-          (acces_df, client, df, 'client', 'essai-c10@example.test'), (acces_dr, client, dr, 'client', 'essai-c10@example.test'),
-          (acces_dn, client, dn, 'client', 'essai-c10@example.test');
+        if b6a then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true),
+            (acces_df, client, df, 'client', 'essai-c10@example.test', true), (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
+            (acces_dn, client, dn, 'client', 'essai-c10@example.test', true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test'),
+            (acces_df, client, df, 'client', 'essai-c10@example.test'), (acces_dr, client, dr, 'client', 'essai-c10@example.test'),
+            (acces_dn, client, dn, 'client', 'essai-c10@example.test');
+        end if;
         if t.qui = 'client_chef' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
         elsif t.qui = 'client_membre' then
@@ -1267,10 +1338,17 @@ begin
                where id = case t.cible when 'dx' then acces_dx when 'df' then acces_df when 'dr' then acces_dr else acces_dn end
               returning to_jsonb(memberships.*) into rendu;
             when 'insertion_caisse' then
-              -- L'accès du compte du chef, qui n'en a aucun (le jeu de départ l'exige).
-              insert into memberships (user_id, dossier_id, role, email, droit_caisse)
-                values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true)
-                returning to_jsonb(memberships.*) into rendu;
+              -- L'accès du compte du chef, qui n'en a aucun (le jeu de départ l'exige). Sous B6a, il porte aussi « Dossier »,
+              -- que « Caisse » suppose : la garde de « Caisse », rangée avant celle de « Dossier », juge seule.
+              if b6a then
+                insert into memberships (user_id, dossier_id, role, email, droit_caisse, droit_dossier)
+                  values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true, true)
+                  returning to_jsonb(memberships.*) into rendu;
+              else
+                insert into memberships (user_id, dossier_id, role, email, droit_caisse)
+                  values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true)
+                  returning to_jsonb(memberships.*) into rendu;
+              end if;
             when 'insertion_sans_droit' then
               insert into memberships (user_id, dossier_id, role, email)
                 values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test')
@@ -1318,9 +1396,15 @@ begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (dr, 'ESSAI C10 DR', cabinet, 'redevable');
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
-      insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
-        (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
-        (acces_dn, chef, dr, 'client', 'essai-c10@example.test', true);
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
+          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true, true),
+          (acces_dn, chef, dr, 'client', 'essai-c10@example.test', true, true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
+          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
+          (acces_dn, chef, dr, 'client', 'essai-c10@example.test', true);
+      end if;
       set local role authenticated;
       select 'Banque ' || r.droit_banque::int || r.droit_caisse::int into obs from changer_droits_acces(acces_dr, null, true, null) r;
       select obs || ' ; décochée ' || r.droit_banque::int || r.droit_caisse::int into obs from changer_droits_acces(acces_dr, null, null, false) r;
@@ -1388,11 +1472,20 @@ begin
       begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (dr, 'ESSAI C10 DR', cabinet, 'redevable');
-        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
-          (acces_dx, client, dx, 'client', 'essai-c10@example.test', t.case_posee = 'case');
+        if b6a then
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
+            (acces_dx, client, dx, 'client', 'essai-c10@example.test', t.case_posee = 'case', true);
+        else
+          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
+            (acces_dx, client, dx, 'client', 'essai-c10@example.test', t.case_posee = 'case');
+        end if;
         if t.case_posee = 'case_restauree' then
           perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
-          insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values (acces_dr, client, dr, 'client', 'essai-c10@example.test', true);
+          if b6a then
+            insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values (acces_dr, client, dr, 'client', 'essai-c10@example.test', true, true);
+          else
+            insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values (acces_dr, client, dr, 'client', 'essai-c10@example.test', true);
+          end if;
           perform set_config('request.jwt.claims', '', true);
         end if;
         begin

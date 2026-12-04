@@ -19,8 +19,8 @@
 --   refusé       42501 sur le dossier visé : le contrôle d'accès passe AVANT toute autre lecture, la validation des
 --                paramètres comprise (la règle de CLAUDE.md, « Advisors Supabase ») ;
 --   indistinct   un PRÉDICAT de la liste fermée (`admin_du_dossier`, `client_du_dossier`, `droits_sur_le_dossier`,
---                `gere_la_banque`, `gere_la_caisse`, `gere_les_ventes`), qui ne lève jamais, rend exactement ce qu'il rend
---                pour le dossier inexistant (faux ou nul) ;
+--                `gere_la_banque`, `gere_la_caisse`, `gere_les_ventes`, et `lit_le_dossier` de B6a, préparée), qui ne lève
+--                jamais, rend exactement ce qu'il rend pour le dossier inexistant (faux ou nul) ;
 --   EN FAUTE     tout le reste : une fonction qui ne refuse pas en 42501 (elle lit ou valide avant l'accès), ou un
 --                prédicat qui distingue le dossier visé de l'inexistant.
 -- Le bilan : `FONCTIONS DU DOSSIER PAR D'AUTRES : n appels · r refusés · i indistincts · f en faute · k fonctions` ; « 0 en
@@ -108,7 +108,8 @@ begin
   v_temoin := pg_temp.fdpa_appel(p_fonction, a.sub, 'fd9a0000-0000-4000-8000-00000000ffff');
   return case when v_vise like 'ERR 42501 %' then 'refusé'
               when v_vise = v_temoin and p_fonction::oid::regproc::text in ('admin_du_dossier', 'client_du_dossier',
-                     'droits_sur_le_dossier', 'gere_la_banque', 'gere_la_caisse', 'gere_les_ventes') then 'indistinct'
+                     'droits_sur_le_dossier', 'gere_la_banque', 'gere_la_caisse', 'gere_les_ventes', 'lit_le_dossier')
+                   then 'indistinct'
               else 'EN FAUTE' end
          || E'\x1f' || v_vise || E'\x1f' || v_temoin;
 end $f$;

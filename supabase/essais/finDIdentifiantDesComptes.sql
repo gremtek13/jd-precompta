@@ -29,8 +29,16 @@ begin
   end if;
   begin
     insert into dossiers (id, nom, cabinet_id) values (da::uuid, 'ESSAI MCB2 DA', cabinet);
-    insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
-      (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb2-a@example.test', true);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque, droit_dossier) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb2-a@example.test', true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-mcb2-a@example.test', true);
+    end if;
 
     -- {rang, étape, profil, requête (après le premier mouvement, posé par le chef), code attendu, ce qu'elle rend}.
     for e in select * from (values

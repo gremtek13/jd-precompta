@@ -945,7 +945,15 @@ begin
                 values ((ids ->> 'T')::uuid, client), ((ids ->> 'A')::uuid, client), ((ids ->> 'R')::uuid, client);
             end if;
           elsif etape[3] = 'client_vb' then
-            insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'T')::uuid, 'client', true, true);
+            -- B6a (préparée) : « Banque » suppose « Dossier » (23514) ; sous la migration, l'accès porte les deux, ce qui ne
+            -- change rien à ce que l'essai juge. Sans elle, comme hier.
+            if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+                       and attname = 'droit_dossier' and not attisdropped) then
+              insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque, droit_dossier)
+                values (client, (ids ->> 'T')::uuid, 'client', true, true, true);
+            else
+              insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'T')::uuid, 'client', true, true);
+            end if;
           elsif etape[3] = 'client_v' then
             insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'T')::uuid, 'client', true, false);
           end if;

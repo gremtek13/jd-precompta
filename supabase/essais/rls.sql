@@ -8655,8 +8655,16 @@ begin
                           adresse, forme_juridique, denomination_imprimee) values
       (dossier, 'ESSAI RLS RC', cabinet, 'tresorerie', '455000', true, 'redevable', '12345678200010',
        'ESSAI RLS RC ADRESSE', '5710', 'ESSAI RLS RC SOCIÉTÉ');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque) values
-      (acces, client, dossier, 'client', 'essai-rls-rc@example.test', false, false);
+    -- B6a (préparée, `case_dossier_de_l_acces`) : « Banque » suppose « Dossier » (23514) ; sous elle, l'accès du jeu porte
+    -- « Dossier », ce qui ne change rien à ce que le bloc juge. Sans elle, comme hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier'
+               and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_dossier) values
+        (acces, client, dossier, 'client', 'essai-rls-rc@example.test', false, false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque) values
+        (acces, client, dossier, 'client', 'essai-rls-rc@example.test', false, false);
+    end if;
     insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, date_piece, montant_ttc) values
       (piece, dossier, dossier::text || '/essai-rls-rc.pdf', 'essai-rls-rc.pdf', 'vente', 'a_valider', reprise - 10, 120);
     set local role authenticated;
@@ -11986,8 +11994,16 @@ begin
                           assujetti_tva, article_exoneration, siret, adresse, forme_juridique, denomination_imprimee) values
       (dossier, 'ESSAI RLS HC', cabinet, 'tresorerie', '455000', true, 'exonere', false, 'cgi_261_4_1', '12345678200010',
        'ESSAI RLS HC ADRESSE', '5710', 'ESSAI RLS HC SOCIÉTÉ');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_caisse) values
-      (acces, client, dossier, 'client', 'essai-rls-hc@example.test', false, false, true);
+    -- B6a (préparée, `case_dossier_de_l_acces`) : « Caisse » et « Banque » supposent « Dossier » (23514) ; sous elle, l'accès
+    -- du jeu porte « Dossier », ce qui ne change rien à ce que le bloc juge. Sans elle, comme hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier'
+               and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_caisse, droit_dossier) values
+        (acces, client, dossier, 'client', 'essai-rls-hc@example.test', false, false, true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_caisse) values
+        (acces, client, dossier, 'client', 'essai-rls-hc@example.test', false, false, true);
+    end if;
     insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, date_piece, montant_ht, montant_tva, montant_ttc) values
       (piece, dossier, dossier::text || '/essai-rls-hc.pdf', 'essai-rls-hc.pdf', 'vente', 'a_valider', reprise - 10, 120, 0, 120);
     set local role authenticated;

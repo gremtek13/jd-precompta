@@ -117,9 +117,18 @@ begin
       (db::uuid, 'ESSAI REMPLACEMENT DES JOURNEES DB', cabinet, 'tresorerie', '455000', 'exonere'),
       (ds::uuid, 'ESSAI REMPLACEMENT DES JOURNEES DS', cabinet, 'tresorerie', '455000', 'exonere'),
       (dx::uuid, 'ESSAI REMPLACEMENT DES JOURNEES DX', cabinet, 'tresorerie', '455000', 'exonere');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
-      (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-remplacement-b@example.test', true),
-      (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-remplacement-s@example.test', false);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque, droit_dossier) values
+        (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-remplacement-b@example.test', true, true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-remplacement-s@example.test', false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_banque) values
+        (acces_b::uuid, client::uuid, db::uuid, 'client', 'essai-remplacement-b@example.test', true),
+        (acces_s::uuid, client::uuid, ds::uuid, 'client', 'essai-remplacement-s@example.test', false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord (super-administrateur, sous sa session), ce que le PROPRIÉTAIRE pose
     -- ensuite (sans session : un exercice validé), le profil — `chef`, `chef_simple` (le compte client rattaché au cabinet, le

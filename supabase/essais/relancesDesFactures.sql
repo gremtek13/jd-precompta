@@ -130,6 +130,12 @@ begin
     ) as x(num, genre, controle, qui, droits, ordre, code, attendu, cle)
     loop
       if s.droits is not null then
+        -- B6a (préparée) : « Banque » suppose « Dossier » (23514) ; sous la migration, l'accès d'essai porte aussi
+        -- « Dossier », ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+                   and attname = 'droit_dossier' and not attisdropped) then
+          update memberships set droit_dossier = true where id = (ids ->> 'ACCES')::uuid and not droit_dossier;
+        end if;
         update memberships set droit_ventes = (s.droits = 'ventes'), droit_banque = (s.droits = 'banque')
          where id = (ids ->> 'ACCES')::uuid;
       end if;

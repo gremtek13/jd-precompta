@@ -380,6 +380,17 @@ export const MODULE_DE_LA_CASE: Readonly<Record<Domaine, Module>> = {
   documents: 'espace_client',
 }
 
+/**
+ * Le module d'une case qu'une migration PRÉPARÉE ajoute à `memberships` avant que `Domaine` ne la connaisse : déclaré dès la
+ * préparée (modulesDeclares.test.ts lit les colonnes `droit_*` de l'export ET des préparées). « Dossier » (B6a, conception 61,
+ * la migration `case_dossier_de_l_acces`, préparée le 04/12/2026, `CASE_DOSSIER_PREVUE` baissé) : la lecture de tout le
+ * dossier — ses pièces, ses documents —, du socle comme « Mes pièces » (B6A-Q1, recommandé). Aucun écran ne la lit ; B6b
+ * l'ajoutera à `Domaine`, et la clé passera d'ici dans `MODULE_DE_LA_CASE` (déclarée aux deux, une faute du relevé).
+ */
+export const MODULE_DES_CASES_PREPAREES: Readonly<Record<'dossier', Module>> = {
+  dossier: 'socle',
+}
+
 /** Les Edge Functions (les sous-dossiers de supabase/functions/). */
 export const FONCTIONS_EDGE = [
   'agent-comptable', 'banque-connexion', 'create-cabinet', 'create-client-access', 'create-team-member', 'delete-cabinet',

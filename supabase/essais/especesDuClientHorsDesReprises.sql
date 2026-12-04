@@ -74,7 +74,14 @@ begin
     insert into pieces (id, dossier_id, storage_path, nom_fichier, storage_hash, type_piece, statut, date_piece, montant_ht,
                         montant_tva, montant_ttc) values
       (p::uuid, dc::uuid, dc || '/essai-q2q2q1-p.pdf', 'essai-q2q2q1-p.pdf', repeat('6', 64), 'vente', 'a_valider', date_p, 120, 0, 120);
-    insert into memberships (user_id, dossier_id, role, droit_caisse) values (client::uuid, dc::uuid, 'client', true);
+    -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+    -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (user_id, dossier_id, role, droit_caisse, droit_dossier) values (client::uuid, dc::uuid, 'client', true, true);
+    else
+      insert into memberships (user_id, dossier_id, role, droit_caisse) values (client::uuid, dc::uuid, 'client', true);
+    end if;
     execute 'set local role authenticated';
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     perform declarer_vente_hors_des_factures(dc::uuid, p::uuid);

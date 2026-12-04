@@ -167,6 +167,14 @@ begin
     -- (garder_droit_ventes, étape VF8f) : les dossiers du client basculent, le temps de l'essai ; sa banque n'en dépend pas.
     array['jeu', 'les dossiers du client basculent', 'postgres',
       $q$update dossiers set ventes_par_les_factures = true where id in (select m.dossier_id from memberships m where m.user_id = '{CLIENT}') and not ventes_par_les_factures$q$, '', ''],
+    -- « Banque » suppose « Dossier » (garder_droit_dossier, étape B6a, préparée) : sous la migration, les accès du client
+    -- la portent, le temps de l'essai, ce qui ne change rien à ce qu'il juge ; sans elle, rien.
+    array['jeu', 'les accès du client portent « Dossier »', 'postgres',
+      $q$do $b6a$ begin
+           if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass and attname = 'droit_dossier' and not attisdropped) then
+             update memberships set droit_dossier = true where user_id = '{CLIENT}' and not droit_dossier;
+           end if;
+         end $b6a$;$q$, '', ''],
     array['jeu', 'le client, sans droit', 'postgres', $q$update memberships set droit_ventes = false, droit_banque = false where user_id = '{CLIENT}'$q$, '', ''],
 
     -- ══ 10 à 13. Le cabinet propose et précise ══════════════════════════════════════════════════════════════════

@@ -63,8 +63,12 @@ declare
   pose_n_sans_adresse constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
     insert into memberships (id, user_id, dossier_id, role, email, droit_banque)
     values ('{N}', '{CHEF}', '{DT}', 'client', null, true)$p$;
-  -- Une case de l'accès A changée par le propriétaire : la trace le nomme dans DT.
-  trace_a constant text := $p$update memberships set droit_banque = true where id = '{A}' and not droit_banque$p$;
+  -- Une case de l'accès A changée par le propriétaire : la trace le nomme dans DT. B6a (préparée) : « Banque » suppose
+  -- « Dossier » (23514) ; sous la migration, les deux d'un geste. Sans elle, comme hier.
+  b6a constant boolean := to_regprocedure('public.garder_droit_dossier()') is not null;
+  trace_a constant text := case when b6a
+    then $p$update memberships set droit_banque = true, droit_dossier = true where id = '{A}' and not droit_banque$p$
+    else $p$update memberships set droit_banque = true where id = '{A}' and not droit_banque$p$ end;
   -- L'accès N emporté vers DU : il part de DT.
   emporter_n constant text := $q$with m as (update memberships set dossier_id = '{DU}' where id = '{N}' returning 1) select count(*)::text from m$q$;
   -- Une adresse réinsérée par la restauration : la ligne que les étapes 17 à 24 réécrivent ou lisent.
@@ -92,7 +96,8 @@ declare
             then 'memberships_dossier_conserve, ' else '' end
     || case when to_regprocedure('public.garder_acces_au_dossier_du_cabinet()') is null then ''
       else 'memberships_dossier_du_cabinet, ' end
-    || 'memberships_droit_caisse, memberships_droit_ventes, memberships_trace_des_droits'
+    || 'memberships_droit_caisse, ' || case when b6a then 'memberships_droit_dossier, ' else '' end
+    || 'memberships_droit_ventes, memberships_trace_des_droits'
     || case when to_regprocedure('public.tracer_les_acces()') is null then '' else ', memberships_trace_des_droits_acces' end
     || ', memberships_trace_des_droits_adresse';
 begin
@@ -139,7 +144,8 @@ begin
         $q$with m as (update memberships set id = '{X}' where id = '{A}' returning 1) select count(*)::text from m$q$, 'R', 'OK',
         '1 | DT A essai-adresse-a@example.test'),
       (7, 'chef', '7. une case cochée par changer_droits_acces : l''accès reste, rien de retenu', null,
-        $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$, 'R', 'OK', 'true | rien'),
+        case when b6a then $q$select (changer_droits_acces('{A}', null, true, null, null, null, null, null, true)).droit_banque::text$q$
+             else $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$ end, 'R', 'OK', 'true | rien'),
       (8, 'proprietaire', '8. le compte d''un accès tracé changé : l''accès reste dans le dossier, rien de retenu', 'TRACE_A',
         $q$with m as (update memberships set user_id = '{CHEF}' where id = '{A}' returning 1) select count(*)::text from m$q$, 'R', 'OK', '1 | rien'),
       (9, 'proprietaire', '9. l''adresse d''un accès tracé changée : rien de retenu', 'TRACE_A',

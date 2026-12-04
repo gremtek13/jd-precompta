@@ -53,11 +53,15 @@ declare
     insert into memberships (id, user_id, dossier_id, role, email, droit_banque)
     values ('{N}', '{CHEF}', '{DT}', 'client', '  ', true)$p$;
   -- Une adresse retenue dans DT, posée par le retrait de N (propriétaire) : la ligne que les étapes 9 à 13 suppriment.
+  -- B6a (préparée) : « Banque » suppose « Dossier » (23514) ; sous la migration, le propriétaire coche les deux d'un geste
+  -- sur A (N, réinséré par le super-administrateur, passe : la porte de la restauration). Sans elle, comme hier.
   une_ligne constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
     insert into memberships (id, user_id, dossier_id, role, email, droit_banque)
     values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-adresse-n@example.test', true);
     select set_config('request.jwt.claims', '', true);
-    update memberships set droit_banque = true where id = '{A}';
+    $p$ || case when to_regprocedure('public.garder_droit_dossier()') is not null
+              then $p$update memberships set droit_banque = true, droit_dossier = true where id = '{A}';$p$
+              else $p$update memberships set droit_banque = true where id = '{A}';$p$ end || $p$
     delete from memberships where id = '{N}'$p$;
   retirer_n constant text := $q$with m as (delete from memberships where id = '{N}' returning 1) select count(*)::text from m$q$;
   retirer_dt constant text := $q$with d as (delete from dossiers where id = '{DT}' returning 1) select count(*)::text from d$q$;

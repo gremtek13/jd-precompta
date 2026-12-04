@@ -824,6 +824,12 @@ begin
     loop
       -- Les droits de l'accès d'essai, posés par le propriétaire avant l'étape qui les nomme.
       if s.droits is not null then
+        -- B6a (préparée) : « Banque » suppose « Dossier » (23514) ; sous la migration, l'accès d'essai porte aussi
+        -- « Dossier », ce qui ne change rien à ce que l'essai juge. Sans elle, comme hier.
+        if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+                   and attname = 'droit_dossier' and not attisdropped) then
+          update memberships set droit_dossier = true where id = (ids ->> 'ACCES')::uuid and not droit_dossier;
+        end if;
         update memberships set droit_ventes = s.droits in ('ventes', 'deux'), droit_banque = s.droits in ('banque', 'deux')
          where id = (ids ->> 'ACCES')::uuid;
       end if;

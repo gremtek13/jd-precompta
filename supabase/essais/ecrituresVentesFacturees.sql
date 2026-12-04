@@ -801,7 +801,14 @@ begin
               insert into dossier_assignations (dossier_id, user_id) values ((ids ->> 'D1')::uuid, client);
             end if;
           elsif etape[3] = 'client_vb' then
-            insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'D1')::uuid, 'client', true, true);
+            -- B6a (préparée) : « Banque », « Caisse » et « Achats » supposent « Dossier » (23514) ; sous la migration,
+            -- les accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+            if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+                       and attname = 'droit_dossier' and not attisdropped) then
+              insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque, droit_dossier) values (client, (ids ->> 'D1')::uuid, 'client', true, true, true);
+            else
+              insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'D1')::uuid, 'client', true, true);
+            end if;
           end if;
           if etape[3] <> 'postgres' then
             execute format('set local role %I', case etape[3] when 'anon' then 'anon' when 'service' then 'service_role' else 'authenticated' end);

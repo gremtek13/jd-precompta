@@ -229,3 +229,56 @@ contrainte de la trace rendue — destructif, collé par le cabinet, et seulemen
 - **B6-Q7** — `dossiers`, `cabinets`, `exercices_clotures` restent lus par tout accès (la coque) ; l'examen des colonnes de
   `dossiers` (adresse de collecte, statut de TVA, réglages) se fait plus tard, à part. *Recommandation : oui.*
 - **B6-Q8** — Les accès existants (cinq, fictifs) reçoivent « Dossier » dans la migration. *Recommandation : oui.*
+
+## 6. Les réponses du cabinet (04/12/2026)
+
+Toutes à la recommandation, (A) :
+
+- **B6-Q1 (A)** — B6 se fait avant tout accès ouvert à un salarié ; jusque-là, les accès ne vont qu'au dirigeant.
+- **B6-Q2 (A)** — Une neuvième case, « Dossier », exigée par « Banque », « Caisse » et « Achats » ; sans elle, un accès ne lit
+  que ses propres dépôts (MEG2-Q2 amendée : « Banque » sans « Achats » lit les pièces d'achat).
+- **B6-Q3 (A)** — Un accès neuf naît sans « Dossier » ; l'onglet Accès demande à la création « le dirigeant ou un salarié ? »,
+  sans choix d'office.
+- **B6-Q4 (A)** — Sans « Dossier », « Mon échéancier », « Mes informations » et « Mes demandes » se ferment ; « Ventes »,
+  « Comptes » et « Documents » restent possibles.
+- **B6-Q5 (A)** — Une pièce sans auteur (e-mail, plateforme, dépôts anciens) n'est lue que sous « Dossier ».
+- **B6-Q6 (A)** — Le fichier d'une pièce se lit, sans « Dossier », par sa ligne.
+- **B6-Q7 (A)** — `dossiers`, `cabinets` et `exercices_clotures` restent lus par tout accès.
+- **B6-Q8 (A)** — Les accès existants reçoivent « Dossier » dans la migration.
+
+### 6.1 Ce que B6a a précisé en se préparant (`supabase/preparees/20261204164000_case_dossier_de_l_acces.sql`)
+
+- **La case vraie sur l'existant, sans mise à jour** : la colonne s'ajoute `not null default true` (Postgres donne la valeur
+  aux lignes présentes sans les réécrire), puis son défaut passe à `false`. Aucun déclencheur ne part, donc aucune ligne de
+  trace : la case nomme ce qui était, personne ne l'a cochée. Le `update` du § 3.1 aurait écrit une ligne de trace par accès,
+  sous un auteur nul.
+- **La garde juge ce qui ARRIVE** (le patron de `garder_droit_caisse`) : une des trois cases cochée sur un accès sans
+  « Dossier », « Dossier » décochée sous l'une d'elles, un accès inséré ainsi ; 23514 pour tout auteur, l'insertion du
+  super-administrateur exceptée (la restauration). Après l'écriture : la RLS juge avant elle, et `memberships` porte déjà la
+  porte `_acces_avant_les_gardes` — rien à poser.
+- **Le prédicat de B6c s'appelle `lit_le_dossier(dossier_id)`** (`admin_du_dossier` ou la case), posé sans lecteur.
+- **`doublon_au_depot` reçoit le TEXTE lu, pas son empreinte** : la base la refait par l'expression même de
+  `piece_textes_ocr.texte_md5` (vérifiée par la garde de tête), qu'un navigateur ne saurait refaire au caractère près (pas de
+  MD5 dans WebCrypto, et le `trim` de Postgres n'est pas celui de JavaScript) ; un texte sans caractère visible ne se compare à
+  rien ; l'empreinte du fichier, si elle est donnée, est un SHA-256 en hexadécimal minuscule.
+- **`documents_divers.deposant`** : sans clé étrangère (le patron de `trace_des_droits.auteur_id`), nul pour l'historique.
+- **Le texte porte un `drop constraint`** (la contrainte de la trace, reposée aussitôt avec « dossier ») : le cabinet la colle.
+
+### 6.2 Ce qui attend B6b et B6c (relevé en préparant B6a)
+
+- **B6b** : la restauration d'une sauvegarde d'avant B6a pose la case vraie et `deposant` nul (sinon ses accès « Banque »
+  reviennent sans « Dossier ») ; `AuthContext` et l'onglet Accès lisent et écrivent la case (la forme à neuf, « le dirigeant
+  ou un salarié ? » à la création) ; la vue de la trace connaît le mot `dossier` ; `lib/depot.ts` passe l'auteur sans `?? null` ;
+  le dépôt appelle `doublon_au_depot` (l'empreinte du fichier, comme aujourd'hui `fichierDejaPresent`). Le collage de B6a et la
+  levée de `CASE_DOSSIER_PREVUE` se font le même jour : entre les deux, l'onglet Accès ne sait pas cocher « Dossier », et un accès
+  créé dans l'intervalle ne reçoit pas « Banque » (23514).
+- **B6c** : la policy de dépôt du client dans `documents_divers` exige `deposant = auth.uid()` (aujourd'hui, un membre pourrait
+  y écrire le compte d'un autre) ; les policies du § 3.3 lisent `lit_le_dossier` ; le bloc LD de `rls.sql`.
+
+### 6.3 Une question nouvelle
+
+- **B6A-Q1** — Le module de la case « Dossier » (conception 56, § 1.3 : une case ne s'offre que si son module est ouvert).
+  *Recommandation : (A) le socle*, comme « Mes pièces » et « Caisse » : la case nomme la lecture que tout accès a aujourd'hui ;
+  sous l'espace client, un cabinet qui n'a que le socle verrait ses accès traités à l'écran comme « sans Dossier » (ses seuls
+  dépôts) quand la base les lirait encore, l'option n'étant pas une frontière de confidentialité (§ 3.1). (B) l'espace client.
+  Déclarée au socle d'ici là (`MODULE_DES_CASES_PREPAREES`), sans effet tant qu'aucun écran ne lit la case.
