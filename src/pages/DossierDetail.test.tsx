@@ -38,6 +38,12 @@ interface LigneDossier {
 }
 
 const faux = vi.hoisted(() => ({
+  // LE DOSSIER CONSERVÉ (INAL5, 04/12/2026) : les conservations de chaque dossier, levées ou non ; leur lecture retenue jusqu'à
+  // ce que le test la relâche, ou refusée ; et le nombre de lectures.
+  conservations: {} as Record<string, { id: string; jusqu_au: string; levee_le: string | null }[]>,
+  retenuesConservation: {} as Record<string, Promise<void>>,
+  erreurConservation: null as string | null,
+  lecturesConservation: 0,
   // Le drapeau `PREMIERE_ANNEE_TENUE_PREVUE`, joué par un accesseur : baissé, sauf mention contraire.
   premiereAnneePrevue: false,
   dossiers: {} as Record<string, LigneDossier>,
@@ -224,6 +230,18 @@ vi.mock('../lib/supabase', () => ({
                 : { data: pieces, error: null, count: pieces.length }))
               .then(suite)
           }
+          if (table === 'conservations_des_dossiers') {
+            faux.lecturesConservation++
+            const identifiant = dossierId
+            return (faux.retenuesConservation[identifiant] ?? Promise.resolve())
+              .then(() => {
+                const lignes = faux.conservations[identifiant] ?? []
+                return faux.erreurConservation
+                  ? { data: null, error: { message: faux.erreurConservation }, count: null }
+                  : { data: lignes, error: null, count: lignes.length }
+              })
+              .then(suite)
+          }
           if (table === 'memberships') {
             const lignes = (faux.acces as unknown as Record<string, unknown>[]).filter((l) => filtres.every((f) => f(l)))
             return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)
@@ -306,7 +324,7 @@ vi.mock('./dossier/InformationsTab', async () => {
   return {
     default: function InformationsDouble({
       dossierSiret, dossierAdresse, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital, modele, onIdentiteUpdated,
-      onReglageUpdated, dossierPremiereAnneeTenue, onPremiereAnneeTenueUpdated, versionDuDossier,
+      onReglageUpdated, dossierPremiereAnneeTenue, onPremiereAnneeTenueUpdated, versionDuDossier, onDepartEcrit,
     }: {
       dossierSiret: string | null
       dossierAdresse: string | null
@@ -320,6 +338,7 @@ vi.mock('./dossier/InformationsTab', async () => {
       dossierPremiereAnneeTenue: number | null | undefined
       onPremiereAnneeTenueUpdated: (modification: { premiere_annee_tenue: number | null; updated_at?: string }) => void
       versionDuDossier: string | null
+      onDepartEcrit: () => void
     }) {
       const [siret] = useState(dossierSiret ?? '')
       // Ce que la page PASSE : une colonne que la lecture n'a pas portée arrive `undefined` (dite « non lue »), jamais nulle.
@@ -346,6 +365,11 @@ vi.mock('./dossier/InformationsTab', async () => {
           <button onClick={() => onIdentiteUpdated({ siret: '44444444444444', adresse: null })}>Écrire le SIRET seul (double)</button>
           {/* La source des ventes que la base a RENDUE après la bascule (carte « Source des ventes », étape VF8b), avec le
               dossier écrit : la page la fusionne dans CE dossier-là. */}
+          {/* La carte du départ : la conservation de d1 posée en base, puis le geste rendu à la page. */}
+          <button onClick={() => {
+            faux.conservations.d1 = [{ id: 'c1', jusqu_au: '2035-12-31', levee_le: null }]
+            onDepartEcrit()
+          }}>Conserver d1 (double)</button>
           <button onClick={() => onReglageUpdated('d1', { ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00' })}>
             Basculer d1 (double)
           </button>
@@ -693,6 +717,10 @@ beforeEach(() => {
   faux.lecturesModules = []
   faux.optionsPrevues = false
   faux.premiereAnneePrevue = false
+  faux.conservations = {}
+  faux.retenuesConservation = {}
+  faux.erreurConservation = null
+  faux.lecturesConservation = 0
 })
 
 describe('Page d’un dossier — l’assistant dans le panneau de droite', () => {
@@ -1817,5 +1845,72 @@ describe('Page d’un dossier — la première année tenue (NEUF3-Q3 (A))', () 
       await afficher('/dossiers/d1/informations')
       expect(screen.getByText('Première année tenue — non lue — version (aucune)')).toBeTruthy()
     })
+  })
+})
+
+// LE DOSSIER CONSERVÉ DIX ANS (ligne 44, INAL5 ; 04/12/2026) : la coque le dit sur chaque onglet, une ligne qui mène à l'onglet
+// Informations ; jamais d'une lecture pas revenue, refusée, levée, ni d'un autre dossier.
+describe('Page d’un dossier — l’avis du dossier conservé', () => {
+  const AVIS = 'Ce dossier est conservé jusqu’au 31/12/2035 : il ne reçoit plus de pièce, d’écriture, d’accès client ni de '
+    + 'validation. La conservation se lève dans l’onglet Informations.'
+  const avis = () => screen.queryByTestId('avis-du-dossier-conserve')
+
+  it('conservé, l’avis se dit sur chaque onglet et mène à l’onglet Informations', async () => {
+    faux.conservations = { d1: [{ id: 'c0', jusqu_au: '2026-12-31', levee_le: '2026-01-02T10:00:00Z' }, { id: 'c1', jusqu_au: '2035-12-31', levee_le: null }] }
+    await afficher('/dossiers/d1/checklist')
+    expect(avis()?.textContent).toContain(AVIS)
+    const lien = within(avis()!).getByRole('link', { name: 'Ouvrir l’onglet Informations' })
+    expect(lien.getAttribute('href')).toBe('/dossiers/d1/informations')
+    await act(async () => { fireEvent.click(lien) })
+    expect(screen.getByText(/Formulaire d’identité/)).toBeTruthy()
+    // Sur l'onglet Informations, la phrase reste, sans le lien vers lui-même.
+    expect(avis()?.textContent).toContain(AVIS)
+    expect(within(avis()!).queryByRole('link')).toBeNull()
+  })
+
+  it('aucune conservation en cours (levée, ou aucune) : rien', async () => {
+    faux.conservations = { d1: [{ id: 'c0', jusqu_au: '2035-12-31', levee_le: '2026-11-02T10:00:00Z' }] }
+    await afficher('/dossiers/d1/checklist')
+    expect(faux.lecturesConservation).toBeGreaterThan(0)
+    expect(avis()).toBeNull()
+  })
+
+  it('illisible : rien — jamais « conservé » d’une lecture ratée', async () => {
+    faux.conservations = { d1: [{ id: 'c1', jusqu_au: '2035-12-31', levee_le: null }] }
+    faux.erreurConservation = 'panne'
+    await afficher('/dossiers/d1/checklist')
+    expect(faux.lecturesConservation).toBeGreaterThan(0)
+    expect(titre()).toBe('Cabinet Hélène')
+    expect(avis()).toBeNull()
+  })
+
+  it('pas encore revenue : rien ; revenue, l’avis', async () => {
+    faux.conservations = { d1: [{ id: 'c1', jusqu_au: '2035-12-31', levee_le: null }] }
+    const lecture = retenue()
+    faux.retenuesConservation = { d1: lecture.promesse }
+    await afficher('/dossiers/d1/checklist')
+    expect(avis()).toBeNull()
+    await act(async () => { lecture.relacher() })
+    expect(avis()?.textContent).toContain(AVIS)
+  })
+
+  it('l’avis de d1 ne se dit pas sous d2', async () => {
+    faux.conservations = { d1: [{ id: 'c1', jusqu_au: '2035-12-31', levee_le: null }] }
+    const lecture = retenue()
+    faux.retenuesConservation = { d2: lecture.promesse }
+    await afficher('/dossiers/d1/checklist')
+    expect(avis()).not.toBeNull()
+    await allerAuDossier('Bravo Santé')
+    expect(titre()).toBe('Bravo Santé')
+    expect(avis()).toBeNull()
+    await act(async () => { lecture.relacher() })
+    expect(avis()).toBeNull()
+  })
+
+  it('posée par la carte du départ, la coque relit la conservation et l’avis paraît', async () => {
+    await afficher('/dossiers/d1/informations')
+    expect(avis()).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver d1 (double)' })) })
+    expect(avis()?.textContent).toContain(AVIS)
   })
 })

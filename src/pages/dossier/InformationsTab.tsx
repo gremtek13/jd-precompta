@@ -113,12 +113,14 @@ interface Props {
   // Le plan comptable relu après son réglage par la reprise d'une balance (carte de la balance, PC6), pour le dossier
   // réglé : la page le prend, et tous les onglets composent sur lui.
   onPlanRelu: (dossierId: string, lecture: LectureDuPlan) => void
+  // La conservation posée ou levée par la carte du départ (INAL5) : la coque du dossier relit la sienne, et son avis suit.
+  onDepartEcrit: () => void
 }
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
   dossierCodeNaf, dossierPremiereAnneeTenue, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
-  onReglageUpdated, onPlanRelu,
+  onReglageUpdated, onPlanRelu, onDepartEcrit,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
   const navigate = useNavigate()
@@ -664,7 +666,7 @@ export default function InformationsTab({
 
     {/* Le départ d'un client (ligne 44, INAL5) : les deux voies, juste avant la zone dangereuse qui porte la suppression. */}
     <DepartDuClientCard
-      dossierId={dossierId} dossierNom={dossierNom} lecture={depart} onDepartEcrit={() => setRelectureDepart((n) => n + 1)}
+      dossierId={dossierId} dossierNom={dossierNom} lecture={depart} onDepartEcrit={() => { setRelectureDepart((n) => n + 1); onDepartEcrit() }}
     />
 
     <div className="card" style={{ maxWidth: 640, marginTop: 20 }}>

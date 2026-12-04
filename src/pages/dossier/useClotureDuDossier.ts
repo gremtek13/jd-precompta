@@ -61,6 +61,7 @@ import type { LectureDesSaisies2035 } from '../../lib/saisies2035'
 import { lireLesSaisies2035 } from '../../lib/saisies2035Lecture'
 import { inventaireDeLaLecture, lireLInventaireDeLaValidation, motifDeLInventaire, type LectureDeLInventaire } from '../../lib/inventaireLecture'
 import { INVENTAIRE_PREVU } from '../../lib/inventaire'
+import { useConservationDuDossier } from '../../lib/departDuClientLecture'
 import {
   SAISIES_2035E_EXPORTEES } from '../../lib/saisies2035E'
 import type { LectureDesSaisies2035E } from '../../lib/saisies2035E'
@@ -150,6 +151,15 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     void lireLInventaireDeLaValidation(dossierId).then((lecture) => { if (!annule) setInventaireLu(lecture) })
     return () => { annule = true }
   }, [dossierId])
+  // LA CONSERVATION DIX ANS DU DOSSIER (ligne 44, INAL5 ; lib/departDuClientLecture.ts), gardée AVEC le dossier lu, pour la
+  // validation seule : en cours, elle la retient (`dossier-conserve`) ; pas encore revenue ou illisible, elle la suspend comme
+  // toute lecture partielle. Le drapeau baissé : aucune, sans lecture.
+  const lectureDeLaConservation = useConservationDuDossier(dossierId, 0)
+  const conservationDuDossier = lectureDeLaConservation?.etat === 'lue' && lectureDeLaConservation.dossierId === dossierId
+    ? lectureDeLaConservation.conservation : null
+  const conservationIncomplete = lectureDeLaConservation === null || lectureDeLaConservation.dossierId !== dossierId
+    ? 'la conservation du dossier n’est pas encore lue'
+    : lectureDeLaConservation.etat === 'illisible' ? `la conservation du dossier : ${lectureDeLaConservation.motif}` : null
   // LES SAISIES DE L'ANNEXE 2035-E (ligne 48), gardées AVEC le dossier lu. Drapeau baissé, absentes, sans lecture :
   // l'annexe suppose ce qu'elle supposait hier, et le dit. Levé, l'annexe d'un exercice reçoit sa saisie, lue en entier.
   const [saisies2035ELues, setSaisies2035ELues] = useState<LectureDesSaisies2035E | null>(null)
@@ -811,6 +821,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       ?? motifDesEcrituresLibres(lectureLibres)
       ?? champsBncIncomplets
       ?? inventaireIncomplet
+      ?? conservationIncomplete
     const entete = { nom: dossier?.nom ?? null, activite: dossier?.libelle_naf ?? null, siret: dossier?.siret ?? null }
     const validationCalculee = (annee: number, formulaire?: { declaration: Declaration2035; valeurs: Map<string, number> }) => {
       const valide = exercicesValides.find((e) => e.annee === annee) ?? null
@@ -834,6 +845,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         saisies2035: formulaire ? saisiesDeLExercice(lectureDesSaisies, annee) : AUCUNE_SAISIE_2035,
         concordance: formulaire ? concordances.get(annee)?.concordance ?? null : null,
         inventaire: inventaireDeLaLecture(lectureDeLInventaire),
+        conservation: conservationDuDossier,
         // Nulles (pas encore revenues, ou illisibles), la validation se suspend déjà par `motifValidation` : l'absence n'est
         // passée qu'alors, et ne numérote rien de plus.
         ecrituresLibres: ecrituresLibres ?? ECRITURES_LIBRES_ABSENTES,
@@ -876,7 +888,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
     lectureSourcesVentes, lectureCaisse, lectureLibres, lectureChampsBnc, notesDeFrais, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
-    reportesIncomplets, saisiesIncompletes, inventaireIncomplet,
+    reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
   ])
   const {
     piecesSansCategorie, categoriesSansPosteDesSources, ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete,
@@ -898,7 +910,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // Clôture l'appelle. Rien avant que les lectures soient revenues, ni sur une lecture partielle : les saisies de la 2035 et
   // l'inventaire se lisent à part, et les ventes facturées d'une 2035 lue en partie suspendent aussi la carte de Clôture.
   function prealablesDeLExercice(annee: number): PrealablesDeLaRevision {
-    const enCours = loading || lectureDesSaisies === null || lectureDeLInventaire === null
+    const enCours = loading || lectureDesSaisies === null || lectureDeLInventaire === null || lectureDeLaConservation === null
     const motif = motifValidation ?? ventesIncompletes
     if (enCours || motif !== null) return prealablesPourLaRevision({ enCours, motif, validation: null })
     if (modeComptable === 'engagement') return prealablesPourLaRevision({ enCours, motif, validation: validationDe(annee) })

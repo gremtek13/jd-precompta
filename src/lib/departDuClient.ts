@@ -61,6 +61,38 @@ export const INTERDITS_DU_DOSSIER_CONSERVE = [
   { table: 'exercices_valides', mots: 'aucun exercice ne s’y valide plus' },
 ] as const
 
+/** Le modèle du refus de `garder_dossier_conserve` : le terme, puis l'interdit de la table que l'insertion vise. */
+export const MODELE_DU_DOSSIER_CONSERVE = 'Ce dossier est conservé jusqu’au % : %. La conservation se lève dans l’onglet Informations.'
+
+/** Le refus de la garde du dossier conservé, à ses mots, pour la table qu'une écriture vise (`jusquAu` : AAAA-MM-JJ). */
+export function refusDuDossierConserve(table: (typeof INTERDITS_DU_DOSSIER_CONSERVE)[number]['table'], jusquAu: string): string {
+  const interdit = INTERDITS_DU_DOSSIER_CONSERVE.find((i) => i.table === table)?.mots ?? ''
+  const valeurs = [dateDite(jusquAu), interdit]
+  let i = 0
+  return MODELE_DU_DOSSIER_CONSERVE.replace(/%/g, () => valeurs[i++])
+}
+
+// ── LE DOSSIER CONSERVÉ, DIT HORS DE LA CARTE (04/12/2026) ────────────────────────────────────────────────────────────────
+// La carte « Le départ du client » (onglet Informations) disait seule la conservation qui court ; ailleurs, le cabinet ne
+// l'apprenait qu'au refus de la base, après le clic. La coque d'un dossier la dit sur chaque onglet (`avisDuDossierConserve`),
+// et la validation d'un exercice en fait un préalable bloquant (`dossier-conserve`, lib/prealablesValidation.ts). Ni l'un ni
+// l'autre ne se dit d'une lecture ratée ou pas encore revenue : jamais « conservé » sans l'avoir lu.
+
+/** La conservation, telle que la validation la reçoit : aucune (lue, ou le drapeau baissé), ou en cours jusqu'à son terme. */
+export type ConservationDeLaValidation = { etat: 'aucune' } | { etat: 'conserve'; jusquAu: string }
+
+/** Aucune conservation en cours : le drapeau baissé (la base ne refuse rien), ou la lecture revenue sans ligne non levée. */
+export const AUCUNE_CONSERVATION: ConservationDeLaValidation = { etat: 'aucune' }
+
+/** La ligne discrète de la coque d'un dossier conservé, visible sur tous les onglets. */
+export function avisDuDossierConserve(jusquAu: string): string {
+  return `Ce dossier est conservé jusqu’au ${dateDite(jusquAu)} : il ne reçoit plus de pièce, d’écriture, d’accès client ni de `
+    + 'validation. La conservation se lève dans l’onglet Informations.'
+}
+
+/** Le lien de l'avis, vers l'onglet Informations. */
+export const LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE = 'Ouvrir l’onglet Informations'
+
 /** Un exercice validé, tel que la base le garde (`exercices_valides`). */
 export interface ExerciceValideDuDepart { annee: number; empreinte: string }
 /** Un paquet téléchargé (`paquets_d_archive_telecharges`). */

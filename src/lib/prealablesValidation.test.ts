@@ -47,6 +47,7 @@ import type { OperationsDeCaisse } from './controlesDeLaCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
+import { AUCUNE_CONSERVATION } from './departDuClient'
 import { detailDeLaBanquePartagee, detailDeLOuvertureSuivante } from './ouvertureEclatee'
 
 // Un petit dossier fictif tenu en trésorerie, exercice 2025 : une facture d'achat payée et écrite comme la
@@ -181,7 +182,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
     vehicules: [], emprunts: [], aNouveaux: [], soldesReportes: [], declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [],
     doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: SANS_FACTURE_SOURCE, piecesCitees: AUCUNE_PIECE_CITEE,
     etatsDesVentes: { etat: 'sans_objet' }, ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES,
-    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, ...o,
+    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, ...o,
   }
   if (o.controlesReleves === undefined) base.controlesReleves = [releveQuiConcorde(base)]
   if (base.modele.mode === 'engagement') return { ...base, declaration: null, concordance: null }
@@ -2976,5 +2977,31 @@ describe('prealablesDeValidation — le justificatif d’une note de frais à ra
       .toMatchObject({ nb: 1, bloquant: false, cible: 'pieces', detail: 'repas.pdf : rangé en « Achat », attendu en « Note de frais »' })
     expect(etat.validable).toBe(true)
     expect(ids(donnees())).not.toContain('justificatifs-de-notes-a-ranger')
+  })
+})
+
+// ── LE DOSSIER CONSERVÉ (ligne 44, INAL5 ; lib/departDuClient.ts, 04/12/2026) ─────────────────────────────────────────────────
+// La garde `garder_dossier_conserve` refuse l'exercice validé d'un dossier conservé : dit avant le clic, aux mots de la base,
+// et menant à l'onglet Informations, où la conservation se lève. Nulle (pas revenue, illisible) : la validation se suspend.
+// Données FICTIVES.
+describe('prealablesDeValidation — le dossier conservé', () => {
+  it('nulle : la validation se suspend sur une lecture partielle, qui nomme la conservation', () => {
+    const etat = prealablesDeValidation(donnees({ conservation: null }))
+    expect(etat.prealables.map((p) => p.id)).toEqual(['lecture-partielle'])
+    expect(etat.prealables[0].message).toContain('la conservation du dossier n’est pas lue')
+    expect(etat.validable).toBe(false)
+  })
+
+  it('aucune : aucun préalable du dossier conservé', () => {
+    expect(ids(donnees({ conservation: AUCUNE_CONSERVATION }))).not.toContain('dossier-conserve')
+  })
+
+  it('en cours : un préalable bloquant aux mots de la base, qui mène à l’onglet Informations', () => {
+    const etat = prealablesDeValidation(donnees({ conservation: { etat: 'conserve', jusquAu: '2035-12-31' } }))
+    expect(etat.prealables.find((p) => p.id === 'dossier-conserve')).toEqual({
+      id: 'dossier-conserve', nb: null, cible: 'informations', bloquant: true,
+      message: 'Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. La conservation se lève dans l’onglet Informations.',
+    })
+    expect(etat.validable).toBe(false)
   })
 })

@@ -1,3 +1,4 @@
+import { refusDuDossierConserve, type ConservationDeLaValidation } from './departDuClient'
 import type { Saisie2035 } from './saisies2035'
 import { banquesDuDossier } from './banqueDuMouvement'
 import type { ModeleComptable } from './engagement'
@@ -241,6 +242,11 @@ export interface DonneesDeValidation {
   // revenu entier : la validation se suspend, comme sur toute lecture partielle — un exercice d'engagement se figerait sans
   // son inventaire. Sans valeur par défaut.
   inventaire: InventaireDeLaValidation | null
+  // LA CONSERVATION DIX ANS DU DOSSIER (ligne 44, INAL5 ; lib/departDuClient.ts) : `AUCUNE_CONSERVATION` le drapeau
+  // `DEPART_DU_CLIENT_PREVU` baissé, ou la lecture revenue sans conservation en cours ; en cours, la validation se refuse
+  // (`dossier-conserve`, aux mots de `garder_dossier_conserve`). NULLE tant qu'elle n'est pas revenue, ou illisible : la
+  // validation se suspend, comme sur toute lecture partielle. Sans valeur par défaut : oubliée, la base refuserait au clic.
+  conservation: ConservationDeLaValidation | null
 }
 
 /** Ce que la validation reçoit pour les quatre champs d'un BNC en trésorerie : rien, ou les entrées de l'export sans les paiements. */
@@ -564,9 +570,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     ?? (d.champsBnc === null ? 'les factures et les cotisations que le FEC d’un BNC en trésorerie lit ne sont pas lues en entier' : null)
     ?? (d.saisies2035 === null ? 'les saisies du cabinet de la 2035 ne sont pas lues en entier' : null)
     ?? (d.inventaire === null ? 'l’inventaire du dossier n’est pas lu en entier' : null)
+    ?? (d.conservation === null ? 'la conservation du dossier n’est pas lue' : null)
     ?? (releve.etat === 'retenu' ? releve.raison : null)
   if (lectureIncomplete !== null || d.facturesSources === null || d.piecesCitees === null || d.etatsDesVentes === null || d.ventesDeLaChecklist === null
-    || d.operationsDeCaisse === null || d.champsBnc === null || d.saisies2035 === null || d.inventaire === null || releve.etat === 'retenu') {
+    || d.operationsDeCaisse === null || d.champsBnc === null || d.saisies2035 === null || d.inventaire === null || d.conservation === null
+    || releve.etat === 'retenu') {
     prealables.push({
       id: 'lecture-partielle', nb: null, cible: 'cloture', bloquant: true,
       message: `La lecture du dossier est restée partielle (${lectureIncomplete}) : une validation ne se fait que sur tout le dossier. Recharger la page.`,
@@ -582,6 +590,14 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const ventesDuReleve = d.ventesDeLaChecklist.etat === 'lue' ? d.ventesDeLaChecklist : null
 
   // ── Ce que la base refusera, avec ses mots. ─────────────────────────────────────────────────────────────
+  // LE DOSSIER CONSERVÉ D'ABORD (04/12/2026) : la garde `garder_dossier_conserve` refuse l'insertion de l'exercice validé,
+  // quoi que le reste dise. La conservation se lève dans l'onglet Informations, où ce préalable mène.
+  if (d.conservation.etat === 'conserve') {
+    bloque({
+      id: 'dossier-conserve', nb: null, cible: 'informations',
+      message: refusDuDossierConserve('exercices_valides', d.conservation.jusquAu),
+    })
+  }
   const derniere = d.anneesValidees.length > 0 ? Math.max(...d.anneesValidees) : null
   // HORS DE 2000 À 2100 (`valider_exercice`, « Exercice invalide. », 22023 ; `exercices_valides_annee`) : rien ne borne la date
   // d'une pièce, d'un mouvement ni d'une écriture, et l'exercice d'une date mal lue (1999) se propose à la validation — la base

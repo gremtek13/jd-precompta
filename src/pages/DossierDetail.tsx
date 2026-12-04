@@ -53,6 +53,8 @@ import { lireLOuverture } from '../lib/dossiersOuvertsLecture'
 import type { FicheDemandee } from '../lib/ficheDemandee'
 import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } from '../lib/filtreDeBanqueDemande'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
+import { avisDuDossierConserve, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE } from '../lib/departDuClient'
+import { useConservationDuDossier } from '../lib/departDuClientLecture'
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait
@@ -184,6 +186,16 @@ function PageDuDossier() {
   // jusqu'à la migration) : baissé, nulle, et la règle d'hier tourne à l'identique. Levé, une colonne absente de la lecture ou
   // nulle se lit « non dite » — tout se réclame, le côté qui demande un document de trop.
   const premiereAnneeTenue = PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(dossier) : null
+
+  // LE DOSSIER CONSERVÉ DIX ANS (ligne 44, INAL5 ; lib/departDuClient.ts) : la coque le dit sur chaque onglet, une ligne
+  // discrète qui mène à l'onglet Informations, où la conservation se lève — sinon le cabinet ne l'apprendrait qu'au refus de la
+  // base, après le clic. Lue avec le dossier pour lequel elle l'a été ; pas revenue, illisible, ou d'un autre dossier : RIEN,
+  // jamais « conservé » d'une lecture ratée. La carte du départ la fait relire après un geste.
+  const [relectureConservation, setRelectureConservation] = useState(0)
+  const relireLaConservation = useCallback(() => setRelectureConservation((n) => n + 1), [])
+  const lectureDeLaConservation = useConservationDuDossier(id ?? '', relectureConservation)
+  const conserveJusquAu = lectureDeLaConservation?.etat === 'lue' && lectureDeLaConservation.dossierId === id
+    && lectureDeLaConservation.conservation.etat === 'conserve' ? lectureDeLaConservation.conservation.jusquAu : null
 
   // Change ce dossier-là et lui seul : une réponse qui revient après qu'on a changé de dossier ne
   // doit pas écrire l'ancien sur le nouveau.
@@ -496,6 +508,14 @@ function PageDuDossier() {
               }
             />
 
+            {conserveJusquAu !== null && (
+              <p className="muted" role="status" data-testid="avis-du-dossier-conserve">
+                {avisDuDossierConserve(conserveJusquAu)}{' '}
+                {tab !== 'informations' && (
+                  <Link to={`/dossiers/${id}/informations`}>{LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE}</Link>
+                )}
+              </p>
+            )}
             {modules.etat === 'illisibles' && <p className="error-text" role="status">{MOTS_DU_REFUS.optionsDuDossierIllisibles}</p>}
             {/* L'onglet de l'adresse, fermé par son module : nommé, avec qui l'ouvre (NEUF-Q2 (A)). Les options illisibles : la
                 phrase le dit sans le prétendre fermé (lib/moduleFerme.ts). */}
@@ -680,6 +700,8 @@ function PageDuDossier() {
                 // Le plan relu après son réglage par la reprise d'une balance (PC6), pour le dossier réglé : sous un autre
                 // dossier, la page l'ignore (`planLu.id`).
                 onPlanRelu={(dossierRegle, lecture) => setPlanLu({ id: dossierRegle, lecture })}
+                // La conservation posée ou levée par la carte du départ : la coque relit la sienne, et son avis suit.
+                onDepartEcrit={relireLaConservation}
               />
             )}
             {tab === 'virements' && modele && <VirementsTab dossierId={id} modele={modele} />}

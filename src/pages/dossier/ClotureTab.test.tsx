@@ -2468,6 +2468,45 @@ describe('ClotureTab — valider l’exercice', () => {
     expect(onNavigate).toHaveBeenCalledWith('ecritures')
   })
 
+  // LE DOSSIER CONSERVÉ (ligne 44, INAL5 ; 04/12/2026) : la garde `garder_dossier_conserve` refuserait l'exercice validé. La
+  // carte le dit avant le clic, aux mots de la base, et mène à l'onglet Informations, où la conservation se lève ; levée, rien.
+  it('un dossier conservé retient la validation, aux mots de la base, et mène à l’onglet Informations', async () => {
+    poserTenu()
+    faux.parTable.conservations_des_dossiers = [
+      { id: 'c0', dossier_id: 'dossier-de-test', jusqu_au: '2034-12-31', levee_le: '2026-01-02T10:00:00Z' },
+      { id: 'c1', dossier_id: 'dossier-de-test', jusqu_au: '2035-12-31', levee_le: null },
+    ]
+    const onNavigate = monterAvec()
+    const c = await carte()
+    const ligne = c.getByText(/Ce dossier est conservé jusqu’au 31\/12\/2035/).closest('li') as HTMLElement
+    expect(ligne.textContent).toContain('Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. '
+      + 'La conservation se lève dans l’onglet Informations.')
+    expect((c.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.click(within(ligne).getByRole('button')) })
+    expect(onNavigate).toHaveBeenCalledWith('informations')
+    cleanup()
+
+    // Levée : plus rien, et la validation s'offre.
+    poserTenu()
+    faux.parTable.conservations_des_dossiers = [
+      { id: 'c1', dossier_id: 'dossier-de-test', jusqu_au: '2035-12-31', levee_le: '2026-11-02T10:00:00Z' },
+    ]
+    monterAvec()
+    const d = await carte()
+    expect(d.queryByText(/Ce dossier est conservé/)).toBeNull()
+    expect((d.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('une conservation illisible suspend la validation, comme toute lecture partielle', async () => {
+    poserTenu()
+    faux.muetApresParTable = { conservations_des_dossiers: 0 }
+    faux.parTable.conservations_des_dossiers = [{ id: 'c1', dossier_id: 'dossier-de-test', jusqu_au: '2035-12-31', levee_le: null }]
+    monterAvec()
+    expect((await screen.findAllByText(/la conservation du dossier/)).length).toBeGreaterThan(0)
+    expect(screen.queryByText(/Ce dossier est conservé jusqu’au/)).toBeNull()
+    expect(screen.queryAllByRole('button', { name: 'Valider l’exercice 2025' }).every((b) => (b as HTMLButtonElement).disabled)).toBe(true)
+  })
+
   // MCBR-Q2 (A) : un second compte bancaire tient son propre 512 depuis le 01/01/2026, sans solde lisible sur ses relevés au
   // 31/12/2025 — l'ouverture de 2026 ne s'éclaterait jamais, une fois 2025 figé. La validation de 2025 se retient, aux mots du
   // refus de l'éclatement, et la carte mène à Banque ; son relevé du 31/12/2025 importé (un solde nul : rien à éclater), plus rien.
