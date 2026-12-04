@@ -62,6 +62,11 @@ import type { ModeComptable, StatutTva } from './types'
 //  - deux années au plus : l'année en cours et la précédente, chacune seulement si elle n'est pas validée (figée, elle ne se dit
 //    plus) et si ses seuils sont dans la table.
 //
+// LES SOINS REMBOURSÉS (TVA-186, en partie, 04/12/2026 ; lib/soinsRemboursesDeLaFranchise.ts) : les mouvements associés à des
+// paiements de l'assurance maladie sont retirés du cumul — des soins exonérés (art. 261, 4, 1°), hors du chiffre d'affaires de
+// l'art. 293 D (BOI-TVA-DECLA-40-10-10-20260701, § 230) —, et la phrase dit combien,
+// sur la période même du cumul qu'elle dit.
+//
 // CE MODULE EST PUR : la lecture est dans lib/seuilsDeLaFranchiseLecture.ts.
 
 /** Les deux seuils d'une année, en euros entiers : la base (l'année précédente) et la majoration (l'année en cours). */
@@ -93,18 +98,23 @@ export interface ProrataDuSeuil { debut: string; jours: number; seuilCentimes: n
 
 /** Les recettes du dossier, lues en entier, en CENTIMES pour une période (bornes comprises) ; ou le motif d'une lecture partielle. */
 export type SourcesDeLaFranchise =
-  | { etat: 'lues'; dossierId: string; chiffreDAffaires: (debut: string, fin: string) => number; debutActivite: DebutDeLaFranchise }
+  | { etat: 'lues'; dossierId: string; chiffreDAffaires: (debut: string, fin: string) => number; debutActivite: DebutDeLaFranchise;
+      // Ce que les mouvements associés à des paiements de l'assurance maladie comptaient dans les recettes, retiré de
+      // `chiffreDAffaires` (TVA-186, en partie ; lib/soinsRemboursesDeLaFranchise.ts), en centimes signés.
+      soinsRembourses: (debut: string, fin: string) => number }
   | { etat: 'illisible'; dossierId: string; motif: string }
 
 export type ConstatDeLaFranchise =
   // Les recettes de l'année `annee - 1` dépassent le seuil de base : pas de franchise dès le 1er janvier de `annee`.
   // `prorata` : l'année précédente est celle du début d'activité, le seuil de base ajusté (art. 293 D, III).
-  | { nature: 'annee_precedente'; annee: number; centimes: number; seuil: number; prorata?: ProrataDuSeuil }
+  // `soinsRetires` (dans les deux natures, présent seulement s'il n'est pas nul) : les soins remboursés par l'assurance maladie
+  // retirés de `centimes`, sur la même période (TVA-186, en partie).
+  | { nature: 'annee_precedente'; annee: number; centimes: number; seuil: number; prorata?: ProrataDuSeuil; soinsRetires?: number }
   // Le cumul de l'année `annee` dépasse le seuil majoré le jour `date` : la TVA est due à compter de ce jour. `prorata` : `annee`
   // est l'année du début d'activité, le seuil majoré ajusté. `depuis` : les recettes encaissées de `date` à `jusquAu`, bornes
   // comprises (aujourd'hui, ou le 31 décembre d'une année close) — un fait, jamais une base de TVA (TVA-181, TVA-182).
   | { nature: 'en_cours_d_annee'; annee: number; date: string; centimes: number; seuil: number; jusquAu: string; depuis: number;
-      prorata?: ProrataDuSeuil }
+      prorata?: ProrataDuSeuil; soinsRetires?: number }
 
 export type JugementDeLaFranchise =
   | { etat: 'sans_objet' }
@@ -171,7 +181,11 @@ export function prorataDuSeuil(seuil: number, annee: number, debut: string | nul
 export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise {
   if (e.statut !== 'franchise' || e.sources === null) return { etat: 'sans_objet' }
   if (e.sources.etat === 'illisible') return { etat: 'illisible', motif: e.sources.motif }
-  const { chiffreDAffaires, debutActivite } = e.sources
+  const { chiffreDAffaires, debutActivite, soinsRembourses } = e.sources
+  const avecLesSoins = <C extends ConstatDeLaFranchise>(c: C, debutP: string, finP: string): C => {
+    const retires = soinsRembourses(debutP, finP)
+    return retires === 0 ? c : { ...c, soinsRetires: retires }
+  }
   const debut = debutActivite.etat === 'lu' ? debutActivite.date : null
   const genre = e.mode === 'tresorerie' ? 'services' : 'ensemble'
   const anneeCourante = Number(e.aujourdHui.slice(0, 4))
@@ -185,9 +199,9 @@ export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise
     const precedente = chiffreDAffaires(`${annee - 1}-01-01`, `${annee - 1}-12-31`)
     const prorataDeBase = prorataDuSeuil(seuils.base, annee - 1, debut)
     if (precedente > (prorataDeBase ? prorataDeBase.seuilCentimes : seuils.base * 100)) {
-      constats.push(prorataDeBase
+      constats.push(avecLesSoins(prorataDeBase
         ? { nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base, prorata: prorataDeBase }
-        : { nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base })
+        : { nature: 'annee_precedente', annee, centimes: precedente, seuil: seuils.base }, `${annee - 1}-01-01`, `${annee - 1}-12-31`))
     }
     // Le dépassement en cours d'année : la TVA due à compter du jour (art. 293 B, II) ; l'année du début, au seuil majoré ajusté
     // (BOFiP § 290).
@@ -200,7 +214,7 @@ export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise
         nature: 'en_cours_d_annee' as const, annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore,
         jusquAu: fin, depuis: chiffreDAffaires(depasse.date, fin),
       }
-      constats.push(prorataMajore ? { ...constat, prorata: prorataMajore } : constat)
+      constats.push(avecLesSoins(prorataMajore ? { ...constat, prorata: prorataMajore } : constat, `${annee}-01-01`, depasse.date))
     }
   }
   return { etat: 'jugee', seuils: genre, constats, debutActivite }
@@ -222,7 +236,19 @@ function seuilDit(c: ConstatDeLaFranchise): string {
     + `d’activité depuis le début du ${formatDate(c.prorata.debut)}, art. 293 D, III du CGI)`
 }
 
+/** Les soins remboursés retirés du cumul, dits après le constat (TVA-186, en partie) ; vide s'il n'y en a pas. */
+function soinsDits(c: ConstatDeLaFranchise): string {
+  if (c.soinsRetires === undefined) return ''
+  return ` Ce cumul est compté hors des crédits du relevé associés à des paiements de l’assurance maladie (`
+    + `${formatMoney(c.soinsRetires / 100)}) : des soins remboursés, exonérés (art. 261, 4, 1° du CGI), que le chiffre `
+    + `d’affaires de l’art. 293 D exclut (BOI-TVA-DECLA-40-10-10, § 230) ; les autres soins y restent comptés.`
+}
+
 export function phraseDuConstat(c: ConstatDeLaFranchise): string {
+  return phraseSansLesSoins(c) + soinsDits(c)
+}
+
+function phraseSansLesSoins(c: ConstatDeLaFranchise): string {
   if (c.nature === 'annee_precedente') {
     return `Recettes de ${c.annee - 1} : ${formatMoney(c.centimes / 100)}, au-delà ${seuilDit(c)} — la franchise `
       + `ne s’applique plus depuis le 1er janvier ${c.annee} (art. 293 B, I du CGI).`

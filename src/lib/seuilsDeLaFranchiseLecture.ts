@@ -1,8 +1,30 @@
-import { chiffreDAffairesDesSources } from './hausseDuChiffreDAffaires'
 import { lireLesSourcesDuChiffreDAffaires } from './hausseDuChiffreDAffairesLecture'
+import { lireTout } from './lectureComplete'
 import { lireLesParametresDesCotisations } from './parametresDesCotisationsLecture'
+import { ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES } from './rapprochementAssuranceMaladie'
 import { debutLu, type SourcesDeLaFranchise } from './seuilsDeLaFranchise'
+import {
+  chiffresDeLaFranchise, mouvementsDesSoinsRembourses, type AssociationsDeLaFranchise,
+} from './soinsRemboursesDeLaFranchise'
+import { supabase } from './supabase'
 import type { ModeComptable } from './types'
+
+// Les associations des paiements de l'assurance maladie aux mouvements du relevé (NOE5), lues en entier : les mouvements
+// qu'elles désignent sont des soins remboursés, retirés du cumul (TVA-186, en partie ; lib/soinsRemboursesDeLaFranchise.ts).
+// Ne rejette jamais ; le drapeau baissé (son état d'avant), aucune.
+async function lireLesAssociations(dossierId: string): Promise<AssociationsDeLaFranchise> {
+  if (!ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES) return { complete: true, lignes: [] }
+  try {
+    const lues = await lireTout<{ id: string; dossier_id: string; ligne_bancaire_id: string }>((debut, fin) =>
+      supabase.from('paiements_assurance_maladie_mouvements').select('id, dossier_id, ligne_bancaire_id', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('id').range(debut, fin))
+    return lues.complete
+      ? { complete: true, lignes: lues.lignes }
+      : { complete: false, motif: `les paiements associés de l’assurance maladie n’ont pas pu être lus en entier (${lues.motif ?? 'lecture partielle'})` }
+  } catch {
+    return { complete: false, motif: 'les paiements associés de l’assurance maladie n’ont pas pu être lus' }
+  }
+}
 
 // LA LECTURE DES RECETTES QUE LA FRANCHISE EN BASE CONFRONTE À SES SEUILS (lib/seuilsDeLaFranchise.ts) : les entrées de l'onglet
 // Estimation, lues en entier par la lecture de l'alerte du chiffre d'affaires (`lireLesSourcesDuChiffreDAffaires`) — une lecture
@@ -15,11 +37,17 @@ import type { ModeComptable } from './types'
 export async function lireLesSourcesDeLaFranchise(
   dossierId: string, assujettiTva: boolean, mode: ModeComptable,
 ): Promise<SourcesDeLaFranchise> {
-  const [lues, parametres] = await Promise.all([
-    lireLesSourcesDuChiffreDAffaires(dossierId), lireLesParametresDesCotisations(dossierId),
+  const [lues, parametres, associations] = await Promise.all([
+    lireLesSourcesDuChiffreDAffaires(dossierId), lireLesParametresDesCotisations(dossierId), lireLesAssociations(dossierId),
   ])
   if (lues.etat === 'incomplete') return { etat: 'illisible', dossierId, motif: lues.motif }
-  const chiffre = chiffreDAffairesDesSources(lues.sources, assujettiTva, mode)
+  // Des associations lues en partie : le point se tait (un mouvement de soins non retiré pourrait faire dire un dépassement).
+  const mouvements = mouvementsDesSoinsRembourses(dossierId, associations)
+  if (!mouvements.ok) return { etat: 'illisible', dossierId, motif: mouvements.motif }
+  const chiffre = chiffresDeLaFranchise(lues.sources, mouvements.mouvements, assujettiTva, mode)
   if (!chiffre.ok) return { etat: 'illisible', dossierId, motif: chiffre.motif }
-  return { etat: 'lues', dossierId, chiffreDAffaires: chiffre.chiffreDAffaires, debutActivite: debutLu(dossierId, parametres) }
+  return {
+    etat: 'lues', dossierId, chiffreDAffaires: chiffre.chiffreDAffaires, soinsRembourses: chiffre.soinsRembourses,
+    debutActivite: debutLu(dossierId, parametres),
+  }
 }
