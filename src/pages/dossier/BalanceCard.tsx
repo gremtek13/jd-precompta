@@ -48,8 +48,8 @@ import { useExercicesValides } from '../../context/ExercicesValidesContext'
 // s'enregistrent, ne se remplacent ni ne se retirent plus — le refus de la base (`garder_a_nouveaux_valides`). La
 // balance se lit et se contrôle toujours : c'est une question sur un fichier, pas une écriture.
 //
-// LA REPRISE PROPOSE LE PLAN (ligne 43, étape PC6), derrière `PLAN_DEPUIS_LA_BALANCE_PREVU` — baissé, la carte d'hier à
-// l'identique. Levé, la balance équilibrée s'ouvre en DEUX TEMPS : (1) le plan qu'elle propose, rôle par rôle
+// LA REPRISE PROPOSE LE PLAN (ligne 43, étape PC6), derrière `PLAN_DEPUIS_LA_BALANCE_PREVU`, levé le 04/12/2026 — baissé, la
+// carte d'hier à l'identique. Levé, la balance équilibrée s'ouvre en DEUX TEMPS : (1) le plan qu'elle propose, rôle par rôle
 // (`planDepuisLaBalance`) — un compte, un choix entre plusieurs, rien —, les comptes écartés et pourquoi ; le cabinet
 // choisit là où il y en a plusieurs, et « Régler le plan » envoie le plan ENTIER à `regler_plan_du_dossier`, puis RELIT le
 // plan (`plan_du_dossier`), que la page reçoit aussi (`onPlanRelu`) ; (2) les à-nouveaux rangés sur ce plan relu, comme
