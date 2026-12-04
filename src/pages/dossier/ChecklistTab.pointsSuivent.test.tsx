@@ -175,6 +175,8 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     expect(screen.queryByText(/seuil de la franchise en base dépassé/)).toBeNull()
     rerender(arbre('franchise'))
     expect(await screen.findByText(/seuil de la franchise en base dépassé/)).toBeTruthy()
+    // TVA-181, TVA-182 : le détail dit le jour du dépassement et les recettes encaissées depuis, au centime.
+    expect(screen.getByText(/Recettes encaissées du 03\/08\/2026 au 04\/12\/2026 inclus : 42\s000,00\s€ ; celles de prestations rendues avant le 03\/08\/2026/u)).toBeTruthy()
     expect(etat.recettes).toEqual([[D, false, 'tresorerie']])
     expect(etat.lectures).toBe(2)
   })

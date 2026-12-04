@@ -15,6 +15,16 @@ import type { ModeComptable, StatutTva } from './types'
 //    93 500 € (41 250 €). Dépassé l'année précédente, le seuil de base retire la franchise dès le 1er janvier ;
 //  - II : le seuil de l'année en cours dépassé, « la franchise cesse de s'appliquer pour les opérations intervenant à compter de
 //    la date du dépassement ».
+//
+// LE JOUR DU DÉPASSEMENT ET CE QUI A ÉTÉ ENCAISSÉ DEPUIS (TVA-181, TVA-182 ; BOI-TVA-DECLA-40-10-10-20260701, § 130 et § 290 ;
+// BOI-TVA-DECLA-40-10-20-20260701, II-A-2, § 160 à § 180, et § 310, lus sur le BOFiP le 04/12/2026) : l'assujetti « perd le
+// bénéfice » de la franchise « à compter de la date à laquelle intervient ce dépassement » (§ 130) ; il devient redevable pour les
+// opérations dont le fait générateur intervient à compter de cette date, et les encaissements de prestations réalisées AVANT
+// elle ne sont pas soumis (§ 160, second alinéa) ; factures rectificatives (§ 170), déductions (§ 180) et lettre au service
+// « dès l'opération résultant de ce dépassement » (§ 310) restent au cabinet. Le point dit le jour, le cumul qui le passe et
+// les recettes ENCAISSÉES du jour inclus jusqu'à aujourd'hui (ou au 31 décembre d'une année close), par la même lecture : des
+// faits. Il ne calcule aucune TVA due — l'application ne sait pas la date d'exécution des prestations encaissées, et la phrase
+// rappelle le § 160 au lieu de la deviner.
 // Le chiffre d'affaires de référence (art. 293 D, I) exclut les opérations exonérées sans droit à déduction et les cessions de
 // biens d'investissement ; l'année du début d'activité, les SEUILS s'ajustent à la durée de l'année restant à courir (art. 293 D,
 // III) ; avocats, auteurs et artistes-interprètes ont leurs propres seuils (art. 293 B, I bis). L'article est abrogé au
@@ -91,8 +101,10 @@ export type ConstatDeLaFranchise =
   // `prorata` : l'année précédente est celle du début d'activité, le seuil de base ajusté (art. 293 D, III).
   | { nature: 'annee_precedente'; annee: number; centimes: number; seuil: number; prorata?: ProrataDuSeuil }
   // Le cumul de l'année `annee` dépasse le seuil majoré le jour `date` : la TVA est due à compter de ce jour. `prorata` : `annee`
-  // est l'année du début d'activité, le seuil majoré ajusté.
-  | { nature: 'en_cours_d_annee'; annee: number; date: string; centimes: number; seuil: number; prorata?: ProrataDuSeuil }
+  // est l'année du début d'activité, le seuil majoré ajusté. `depuis` : les recettes encaissées de `date` à `jusquAu`, bornes
+  // comprises (aujourd'hui, ou le 31 décembre d'une année close) — un fait, jamais une base de TVA (TVA-181, TVA-182).
+  | { nature: 'en_cours_d_annee'; annee: number; date: string; centimes: number; seuil: number; jusquAu: string; depuis: number;
+      prorata?: ProrataDuSeuil }
 
 export type JugementDeLaFranchise =
   | { etat: 'sans_objet' }
@@ -183,9 +195,12 @@ export function jugerLaFranchise(e: EntreesDeLaFranchise): JugementDeLaFranchise
     const prorataMajore = prorataDuSeuil(seuils.majore, annee, debut)
     const depasse = premierJourAuDela(chiffreDAffaires, annee, fin, prorataMajore ? prorataMajore.seuilCentimes : seuils.majore * 100)
     if (depasse) {
-      constats.push(prorataMajore
-        ? { nature: 'en_cours_d_annee', annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore, prorata: prorataMajore }
-        : { nature: 'en_cours_d_annee', annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore })
+      // Les recettes encaissées depuis ce jour, inclus (TVA-181, TVA-182) : par la même lecture que le cumul, sur la même borne.
+      const constat = {
+        nature: 'en_cours_d_annee' as const, annee, date: depasse.date, centimes: depasse.centimes, seuil: seuils.majore,
+        jusquAu: fin, depuis: chiffreDAffaires(depasse.date, fin),
+      }
+      constats.push(prorataMajore ? { ...constat, prorata: prorataMajore } : constat)
     }
   }
   return { etat: 'jugee', seuils: genre, constats, debutActivite }
@@ -213,7 +228,9 @@ export function phraseDuConstat(c: ConstatDeLaFranchise): string {
       + `ne s’applique plus depuis le 1er janvier ${c.annee} (art. 293 B, I du CGI).`
   }
   return `Recettes de ${c.annee} : le cumul depuis le 1er janvier passe au-delà ${seuilDit(c)} le ${formatDate(c.date)} `
-    + `(${formatMoney(c.centimes / 100)}) — la TVA est due sur les opérations à compter de ce jour (art. 293 B, II du CGI).`
+    + `(${formatMoney(c.centimes / 100)}) — la TVA est due sur les opérations à compter de ce jour (art. 293 B, II du CGI). `
+    + `Recettes encaissées du ${formatDate(c.date)} au ${formatDate(c.jusquAu)} inclus : ${formatMoney(c.depuis / 100)} ; `
+    + `celles de prestations rendues avant le ${formatDate(c.date)} ne sont pas soumises à la TVA (BOI-TVA-DECLA-40-10-20, § 160).`
 }
 
 export const RESERVE_DU_PRORATA = 'L’ajustement à l’année du début d’activité ne vaut pas pour une activité saisonnière ou '

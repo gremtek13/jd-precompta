@@ -51,7 +51,7 @@ describe('jugerLaFranchise', () => {
     const j = jugerLaFranchise(entrees({ sources: sources([['2026-03-10', 20_000], ['2026-09-14', 21_250], ['2026-09-15', 0.01]]) }))
     // 41 250,00 € le 14/09 n'excède pas ; 41 250,01 € le 15/09 excède.
     expect(j).toEqual({ etat: 'jugee', seuils: 'services', debutActivite: SANS_DEBUT, constats: [
-      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-09-15', centimes: 4_125_001, seuil: 41_250 },
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-09-15', centimes: 4_125_001, seuil: 41_250, jusquAu: '2026-12-04', depuis: 1 },
     ] })
     expect(exerciceDeLaFranchise(j)).toBe(2026)
     expect(detailDeLaFranchise(j)).toMatch(/le 15\/09\/2026/)
@@ -71,13 +71,33 @@ describe('jugerLaFranchise', () => {
     const recettes: [string, number][] = [['2025-05-02', 42_000]]
     const j = jugerLaFranchise(entrees({ sources: sources(recettes) }))
     expect(j.etat === 'jugee' && j.constats).toEqual([
-      { nature: 'en_cours_d_annee', annee: 2025, date: '2025-05-02', centimes: 4_200_000, seuil: 41_250 },
+      { nature: 'en_cours_d_annee', annee: 2025, date: '2025-05-02', centimes: 4_200_000, seuil: 41_250, jusquAu: '2025-12-31', depuis: 4_200_000 },
       { nature: 'annee_precedente', annee: 2026, centimes: 4_200_000, seuil: 37_500 },
     ])
     expect(exerciceDeLaFranchise(j)).toBe(2025)
     // Validée, 2025 ne se dit plus ; ce qu'elle décide pour 2026, si.
     const validee = jugerLaFranchise(entrees({ sources: sources(recettes), anneesValidees: [2025] }))
     expect(validee.etat === 'jugee' && validee.constats.map((c) => c.annee)).toEqual([2026])
+  })
+
+  // TVA-181, TVA-182 (BOI-TVA-DECLA-40-10-20-20260701, § 160) : le jour du dépassement, et les recettes encaissées depuis ce jour,
+  // inclus, jusqu'à aujourd'hui — au centime, par la même lecture ; ce qui suit aujourd'hui n'y est pas, un remboursement s'en déduit.
+  it('dit les recettes encaissées depuis le jour du dépassement, au centime, jusqu’à aujourd’hui', () => {
+    const j = jugerLaFranchise(entrees({ sources: sources([
+      ['2026-03-10', 20_000], ['2026-09-14', 21_250], ['2026-09-15', 1_500], ['2026-10-02', -200], ['2026-11-20', 2_500.45],
+      ['2026-12-05', 999],
+    ]) }))
+    expect(j.etat === 'jugee' && j.constats).toEqual([
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-09-15', centimes: 4_275_000, seuil: 41_250, jusquAu: '2026-12-04', depuis: 380_045 },
+    ])
+    const detail = detailDeLaFranchise(j) ?? ''
+    expect(detail).toMatch(/le 15\/09\/2026 \(42\s750,00\s€\)/u)
+    expect(detail).toMatch(/Recettes encaissées du 15\/09\/2026 au 04\/12\/2026 inclus : 3\s800,45\s€ ; celles de prestations rendues avant le 15\/09\/2026 ne sont pas soumises à la TVA \(BOI-TVA-DECLA-40-10-20, § 160\)\./u)
+    // Aucun montant de TVA, aucun conseil : ni taux ni « TVA due de ».
+    expect(detail).not.toMatch(/20\s?%|TVA due de|régulariser|il faut/u)
+    // Une année close : jusqu'au 31 décembre.
+    const close = jugerLaFranchise(entrees({ aujourdHui: '2027-02-01', sources: sources([['2026-11-02', 41_300], ['2026-12-30', 10]]) }))
+    expect(detailDeLaFranchise(close)).toMatch(/du 02\/11\/2026 au 31\/12\/2026 inclus : 41\s310,00\s€/u)
   })
 
   it('n’excède pas au seuil exact, ni sous lui', () => {
@@ -95,7 +115,7 @@ describe('jugerLaFranchise', () => {
     expect(nombreDeConstats(jugerLaFranchise(entrees({ mode: 'engagement', sources: recettes })))).toBe(0)
     const j = jugerLaFranchise(entrees({ mode: 'engagement', sources: sources([['2026-02-01', 50_000], ['2026-07-03', 43_501]]) }))
     expect(j.etat === 'jugee' && j.constats).toEqual([
-      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-07-03', centimes: 9_350_100, seuil: 93_500 },
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-07-03', centimes: 9_350_100, seuil: 93_500, jusquAu: '2026-12-04', depuis: 4_350_100 },
     ])
     expect(detailDeLaFranchise(j)).toMatch(/une part que l’application ne sépare pas/)
   })
@@ -112,7 +132,7 @@ describe('jugerLaFranchise', () => {
     const j = jugerLaFranchise(entrees({ aujourdHui: '2027-01-15', anneesValidees: [2026], sources: recettes }))
     expect(j.etat === 'jugee' && j.constats).toEqual([
       { nature: 'annee_precedente', annee: 2027, centimes: 3_800_000, seuil: 37_500 },
-      { nature: 'en_cours_d_annee', annee: 2027, date: '2027-01-04', centimes: 4_125_001, seuil: 41_250 },
+      { nature: 'en_cours_d_annee', annee: 2027, date: '2027-01-04', centimes: 4_125_001, seuil: 41_250, jusquAu: '2027-01-15', depuis: 4_125_001 },
     ])
     expect(detailDeLaFranchise(j)).toMatch(/depuis le 1er janvier 2027/)
   })
@@ -140,7 +160,7 @@ describe('l’année du début d’activité (TVA-187)', () => {
     expect(nombreDeConstats(sous)).toBe(0)
     const j = jugerLaFranchise(entrees({ sources: sources([['2026-07-01', 22_941.78], ['2026-10-05', 0.01]], debut) }))
     expect(j.etat === 'jugee' && j.constats).toEqual([{
-      nature: 'en_cours_d_annee', annee: 2026, date: '2026-10-05', centimes: 2_294_179, seuil: 41_250,
+      nature: 'en_cours_d_annee', annee: 2026, date: '2026-10-05', centimes: 2_294_179, seuil: 41_250, jusquAu: '2026-12-04', depuis: 1,
       prorata: { debut: '2026-06-12', jours: 203, seuilCentimes: 2_294_178 },
     }])
     const detail = detailDeLaFranchise(j) ?? ''
@@ -168,7 +188,7 @@ describe('l’année du début d’activité (TVA-187)', () => {
     const recettes: [string, number][] = [['2026-07-01', 41_250.01]]
     const auPremier = jugerLaFranchise(entrees({ sources: sources(recettes, { etat: 'lu', date: '2026-01-01' }) }))
     expect(auPremier.etat === 'jugee' && auPremier.constats[0]).toEqual(
-      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-07-01', centimes: 4_125_001, seuil: 41_250 })
+      { nature: 'en_cours_d_annee', annee: 2026, date: '2026-07-01', centimes: 4_125_001, seuil: 41_250, jusquAu: '2026-12-04', depuis: 4_125_001 })
     expect(detailDeLaFranchise(auPremier)).not.toMatch(/Début d’activité|saisonnière/)
     expect(detailDeLaFranchise(jugerLaFranchise(entrees({ sources: sources(recettes) })))).toContain(RESERVE_SANS_DEBUT)
     const illisible = jugerLaFranchise(entrees({ sources: sources(recettes, { etat: 'illisible', motif: 'coupée' }) }))
