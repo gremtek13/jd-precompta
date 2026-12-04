@@ -151,7 +151,7 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
   it('l’aperçu dit les comptes et les journaux tels qu’ils partiront, et les deux avertissements', () => {
     monter()
     expect(screen.getByText('60610000')).toBeDefined()
-    expect(screen.getByText(/2 écriture\(s\), 4 ligne\(s\), dix-huit colonnes, en Windows-1252/)).toBeDefined()
+    expect(screen.getByText(/2 écritures, 4 lignes, dix-huit colonnes, en Windows-1252/)).toBeDefined()
     expect(screen.getByText(/importé deux fois double les écritures/)).toBeDefined()
     expect(screen.getByText(/peuvent doubler ceux que le logiciel tient déjà/)).toBeDefined()
     fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })
@@ -230,14 +230,14 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
       ['HA', '2', '51200000', '20260106-eeeeeeee', '0,00'],
     ])
     expect(lignes[1][10]).toBe('Fournitures — été')
-    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écriture\(s\), 4 ligne\(s\)/)
+    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écritures, 4 lignes/)
   })
 
   it('avec les justificatifs : combien partent, pèsent combien ; l’archive les porte sous leur référence, ce qui manque se dit', async () => {
     monter()
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
-    await screen.findByText(/2 justificatif\(s\) partent/)
-    expect(screen.getByText(/0 écriture\(s\) n’en ont pas/).textContent).toMatch(/0 Mio, plus 1 fichier\(s\) de taille inconnue/)
+    await screen.findByText(/2 justificatifs partent/)
+    expect(screen.getByText(/0 écriture n’en a pas/).textContent).toMatch(/0 Mio, plus 1 fichier de taille inconnue/)
     const bouton = screen.getByRole('button', { name: 'Télécharger l’archive' })
     await act(async () => {
       fireEvent.click(bouton)
@@ -252,7 +252,7 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     expect(zip).not.toContain('Dupont')
     expect(zip).not.toContain('20260106-eeeeeeee.pdf')
     expect(screen.getByRole('status').textContent)
-      .toMatch(/le fichier d’écritures et 1 justificatif\(s\) — 1 justificatif\(s\) n’y sont PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
+      .toMatch(/le fichier d’écritures et 1 justificatif — 1 justificatif n’y est PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
   })
 
   it('le drapeau des réglages gardés baissé : aucune lecture, aucun enregistrement, huit chiffres proposés comme hier', () => {
@@ -279,7 +279,7 @@ const boutonFichier = () => screen.getByRole('button', { name: 'Télécharger le
 
 async function monterAvecLesReglages() {
   monter()
-  await screen.findByText(/Rien ne peut partir|écriture\(s\), \d+ ligne\(s\)/)
+  await screen.findByText(/Rien ne peut partir|écritures?, \d+ lignes?/)
 }
 
 describe('les réglages gardés du dossier, le drapeau levé (EXP-Q4 (A))', () => {

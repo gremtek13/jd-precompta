@@ -1353,7 +1353,7 @@ describe('EcrituresTab — les soldes reportés ouvrent l’exercice qui suit un
     const lignes = [ecriture({ id: 'f1', ...FIGE_2025 }), ecriture({ id: 'f2', compte: '512000', sens: 'credit', ...FIGE_2025, compte_lib: 'Banque' })]
     poser({ pieces: [piece()], ecritures_brouillon: lignes })
     monter(false, TRESORERIE, 2025, [2025])
-    expect(await screen.findByText(/1 pièce\(s\) citée\(s\) par l’exercice 2025 n’ont pas d’empreinte de dépôt/)).toBeTruthy()
+    expect(await screen.findByText(/1 pièce citée par l’exercice 2025 n’a pas d’empreinte de dépôt/)).toBeTruthy()
   })
 
   it('ne dit rien quand chaque pièce citée a son empreinte de dépôt', async () => {

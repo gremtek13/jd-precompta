@@ -148,7 +148,7 @@ describe('le profil Quadra, à l’écran', () => {
     await monterSurQuadra(perso)
     regler()
     expect(screen.queryByRole('alert')).toBeNull()
-    expect(screen.getByText(/4 ligne\(s\) d’une cotisation payée du compte personnel : leur pièce « Compte personnel du JJ\/MM\/AAAA » s’écrit « Perso du JJ\/MM\/AAAA »/))
+    expect(screen.getByText(/4 lignes d’une cotisation payée du compte personnel : leur pièce « Compte personnel du JJ\/MM\/AAAA » s’écrit « Perso du JJ\/MM\/AAAA »/))
       .toBeDefined()
     expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -156,8 +156,8 @@ describe('le profil Quadra, à l’écran', () => {
   it('réglé : l’aperçu dit ce qui part et ce qui se coupe ; deux clics, un seul fichier à largeur fixe, en Windows-1252', async () => {
     await monterSurQuadra()
     regler()
-    expect(screen.getByText(/2 écriture\(s\), 4 ligne\(s\), à largeur fixe, en Windows-1252/)).toBeDefined()
-    expect(screen.getByText(/0 libellé\(s\) coupé\(s\) à trente caractères/)).toBeDefined()
+    expect(screen.getByText(/2 écritures, 4 lignes, à largeur fixe, en Windows-1252/)).toBeDefined()
+    expect(screen.getByText(/0 libellé coupé à trente caractères/)).toBeDefined()
     expect(screen.getByText('60610000')).toBeDefined()
     const bouton = screen.getByRole('button', { name: 'Télécharger le fichier' })
     await act(async () => {
@@ -175,14 +175,14 @@ describe('le profil Quadra, à l’écran', () => {
     expect(enregistrements[0].slice(0, 55)).toBe('M60610000HA000050126' + ' '.repeat(21) + 'D+000000010000')
     expect(enregistrements[0].slice(107, 113)).toBe('EURHA ')
     expect(enregistrements[0].slice(231)).toBe(REF.padEnd(20, ' '))
-    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écriture\(s\), 4 ligne\(s\)\./)
+    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écritures, 4 lignes\./)
   })
 
   it('avec les justificatifs : le fichier nomme celui que l’archive porte, à côté de lui ; celui qui manque n’est pas nommé', async () => {
     await monterSurQuadra()
     regler()
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
-    await screen.findByText(/2 justificatif\(s\) partent à côté du fichier/)
+    await screen.findByText(/2 justificatifs partent à côté du fichier/)
     const bouton = screen.getByRole('button', { name: 'Télécharger l’archive' })
     await act(async () => {
       fireEvent.click(bouton)
@@ -198,7 +198,7 @@ describe('le profil Quadra, à l’écran', () => {
     expect(zip).not.toContain('Dupont')
     expect(zip).not.toContain('eeeeeeee.pdf')
     expect(screen.getByRole('status').textContent)
-      .toMatch(/le fichier d’écritures et 1 justificatif\(s\), chacun nommé dans le fichier — 1 justificatif\(s\) n’y sont PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
+      .toMatch(/le fichier d’écritures et 1 justificatif, chacun nommé dans le fichier — 1 justificatif n’y est PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
   })
 
   // EXPACD2-Q1 (A) : d'un exercice validé, l'ASCII strict reçoit le texte remplacé, chaque remplacement nommé avant le clic ;

@@ -8,6 +8,7 @@ import { LIBELLES_JOURNAUX } from '../../lib/fec'
 import { phraseDuFecSansChampsBnc, type EtatDeValidation } from '../../lib/prealablesValidation'
 import type { DemandeDeValidation } from '../../lib/validationExercice'
 import type { ReportDesSoldes } from '../../lib/reportDesSoldes'
+import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import type { ExerciceValide, JournalCode } from '../../lib/types'
 
 // VALIDER UN EXERCICE (ligne 26.6 de la feuille de route, étape d). La base porte la procédure — refus,
@@ -104,7 +105,7 @@ export default function ValidationExerciceCard({
           Exercice {annee} validé <span className="badge badge-ok">validé</span>
         </h3>
         <p style={{ marginTop: 0 }}>
-          Validé le {formatDate(valide.valide_le)} — {valide.nb_ecritures} écriture(s), {valide.nb_lignes} ligne(s),
+          Validé le {formatDate(valide.valide_le)} — {accorder(valide.nb_ecritures, 'écriture')}, {accorder(valide.nb_lignes, 'ligne')},
           {' '}{formatMoney(valide.total_debit)} au débit comme au crédit.
         </p>
         <p className="muted">
@@ -308,8 +309,8 @@ function resume(demande: DemandeDeValidation): string {
   const ecritures = nombreDEcritures(demande)
   return ecritures === 0
     ? "Aucune écriture dans cet exercice : la validation le fige tel qu'il est."
-    : `${ecritures} écriture(s) et ${demande.p_lignes.length} ligne(s) seront validées${journaux.length > 0 ? ` (${journaux.join(', ')})` : ''}`
-      + `${demande.p_a_nouveaux.length > 0 ? `, avec ${demande.p_a_nouveaux.length} à-nouveau(x)` : ''}.`
+    : `${accorder(ecritures, 'écriture')} et ${accorder(demande.p_lignes.length, 'ligne')} seront validées${journaux.length > 0 ? ` (${journaux.join(', ')})` : ''}`
+      + `${demande.p_a_nouveaux.length > 0 ? `, avec ${accorder(demande.p_a_nouveaux.length, 'à-nouveau', 'à-nouveaux')}` : ''}.`
 }
 
 // LA CONFIRMATION NOMME CE QU'ON PERD, comme toutes celles du projet — « Êtes-vous sûr ? » se ferme d'un clic
@@ -321,7 +322,7 @@ function confirmation(
 ): string {
   const ecritures = nombreDEcritures(demande)
   const points = [
-    `Ses ${ecritures} écriture(s) (${demande.p_lignes.length} ligne(s)) deviennent intangibles : elles ne se modifient ni ne se suppriment plus, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
+    `${ecritures === 1 ? 'Son écriture' : `Ses ${accorder(ecritures, 'écriture')}`} (${accorder(demande.p_lignes.length, 'ligne')}) ${formeDuGroupe(ecritures, 'devien[t|nent] intangible[s] : [elle ne se modifie ni ne se supprime|elles ne se modifient ni ne se suppriment] plus')}, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
     "Ce qui les a produites est figé avec elles : les pièces qu'elles comptabilisent, les mouvements bancaires, les parts ventilées ou réglées en groupe, les biens, les lignes du cadre 7 et les échéances de cotisation de l'exercice, et les à-nouveaux.",
     ...(demande.p_declaration
       ? [`La 2035 de ${annee} est gardée telle qu'elle est aujourd'hui (résultat de ${formatMoney(demande.p_declaration.resultat)}) : elle ne se recalculera plus.`]
@@ -329,7 +330,7 @@ function confirmation(
     ...(report
       ? [report.soldes.length === 0
         ? `Tous les comptes de bilan étant soldés, l'exercice ${annee + 1} s'ouvrira sans soldes reportés.`
-        : `L'ouverture de l'exercice ${annee + 1} s'écrit dans le même geste, et ne se modifiera pas : ${report.soldes.length} solde(s) reporté(s) au 01/01/${annee + 1}`
+        : `L'ouverture de l'exercice ${annee + 1} s'écrit dans le même geste, et ne se modifiera pas : ${accorderLeGroupe(report.soldes.length, 'solde[s] reporté[s]')} au 01/01/${annee + 1}`
           + (report.individuel
             ? `, le compte de l'exploitant et le résultat passant au capital individuel (${plan.capital_individuel}).`
             : report.resultat !== 0 ? `, le résultat en attente d'affectation en ${report.resultat > 0 ? plan.resultat_benefice : plan.resultat_perte}.` : '.')]

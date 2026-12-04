@@ -161,8 +161,8 @@ describe('le profil TRA, à l’écran', () => {
   it('réglé : l’aperçu dit ce qui part ; deux clics, un seul fichier à largeur fixe, en Windows-1252', async () => {
     await monterSurTra()
     regler()
-    expect(screen.getByText(/2 écriture\(s\), 4 ligne\(s\), à largeur fixe, en Windows-1252/)).toBeDefined()
-    expect(screen.getByText(/0 libellé\(s\) coupé\(s\) à trente-cinq caractères/)).toBeDefined()
+    expect(screen.getByText(/2 écritures, 4 lignes, à largeur fixe, en Windows-1252/)).toBeDefined()
+    expect(screen.getByText(/0 libellé coupé à trente-cinq caractères/)).toBeDefined()
     expect(screen.getByText('60610000')).toBeDefined()
     const bouton = screen.getByRole('button', { name: 'Télécharger le fichier' })
     await act(async () => {
@@ -181,7 +181,7 @@ describe('le profil TRA, à l’écran', () => {
     // le montant aligné à droite, « N », le numéro de pièce et la devise à blanc, « E-- ».
     expect(enregistrements[2].slice(0, 175)).toBe(`HA 05012026FF${'60610000'.padEnd(17, ' ')} ${' '.repeat(17)}${REF.padEnd(35, ' ')}`
       + `${'Fournitures — été'.padEnd(35, ' ')}${' '.repeat(11)}D${'100,00'.padStart(20, ' ')}N${' '.repeat(21)}E--`)
-    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écriture\(s\), 4 ligne\(s\)\./)
+    expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écritures, 4 lignes\./)
   })
 
   it('avec les justificatifs : le chemin se demande ; le fichier nomme celui que l’archive porte ; celui qui manque n’est pas nommé', async () => {
@@ -190,7 +190,7 @@ describe('le profil TRA, à l’écran', () => {
     await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
     expect(screen.getByRole('alert').textContent).toContain('Le chemin des justificatifs dans le fichier : à saisir.')
     fireEvent.click(screen.getByRole('radio', { name: /Le nom du fichier seul/ }))
-    await screen.findByText(/2 justificatif\(s\) partent à côté du fichier/)
+    await screen.findByText(/2 justificatifs partent à côté du fichier/)
     const bouton = screen.getByRole('button', { name: 'Télécharger l’archive' })
     await act(async () => {
       fireEvent.click(bouton)
@@ -206,6 +206,6 @@ describe('le profil TRA, à l’écran', () => {
     expect(zip).not.toContain('Dupont')
     expect(zip).not.toContain('20260106-eeeeeeee.pdf')
     expect(screen.getByRole('status').textContent)
-      .toMatch(/le fichier d’écritures et 1 justificatif\(s\), chacun nommé dans le fichier — 1 justificatif\(s\) n’y sont PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
+      .toMatch(/le fichier d’écritures et 1 justificatif, chacun nommé dans le fichier — 1 justificatif n’y est PAS : 20260106-eeeeeeee : le stockage ne l’a pas rendu\./)
   })
 })

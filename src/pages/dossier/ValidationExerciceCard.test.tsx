@@ -171,7 +171,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     monter(report())
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
     expect(confirmer.mock.calls[0][0]).toContain(
-      "3. L'ouverture de l'exercice 2026 s'écrit dans le même geste, et ne se modifiera pas : 4 solde(s) reporté(s) au 01/01/2026, "
+      "3. L'ouverture de l'exercice 2026 s'écrit dans le même geste, et ne se modifiera pas : 4 soldes reportés au 01/01/2026, "
         + "le compte de l'exploitant et le résultat passant au capital individuel (101000).",
     )
     confirmer.mockRestore()

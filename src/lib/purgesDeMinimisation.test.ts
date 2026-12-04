@@ -69,12 +69,12 @@ describe('les purges de minimisation (RGPD5-Q1, RGPD5-Q2)', () => {
 
   it('les phrases : le compte, zéro compris, et l’issue — ce que la base a retiré, ou son refus', () => {
     expect(phraseDuCompte('empreintes', 0)).toMatch(/^Aucune empreinte/)
-    expect(phraseDuCompte('empreintes', 3)).toContain('3 empreinte(s)')
+    expect(phraseDuCompte('empreintes', 3)).toContain('3 empreintes')
     expect(phraseDuCompte('conversations', 0)).toMatch(/^Aucune conversation/)
-    expect(phraseDuCompte('conversations', 2)).toContain('2 conversation(s)')
-    expect(phraseDeLIssue({ etat: 'faite', empreintes: 2 })).toBe('2 empreinte(s) de lots retirée(s).')
+    expect(phraseDuCompte('conversations', 2)).toContain('2 conversations')
+    expect(phraseDeLIssue({ etat: 'faite', empreintes: 2 })).toBe('2 empreintes de lots retirées.')
     expect(phraseDeLIssue({ etat: 'faite', empreintes: 0 })).toContain('plus rien à purger')
-    expect(phraseDeLIssue({ etat: 'faite', conversations: 1, messages: 4 })).toBe('1 conversation(s) retirée(s), avec 4 message(s).')
+    expect(phraseDeLIssue({ etat: 'faite', conversations: 1, messages: 4 })).toBe('1 conversation retirée, avec 4 messages.')
     expect(phraseDeLIssue({ etat: 'faite', conversations: 0, messages: 0 })).toContain('plus rien à purger')
     expect(phraseDeLIssue({ etat: 'refusee', message: 'Accès refusé' })).toBe('La purge n’a pas été faite : Accès refusé')
   })
@@ -102,9 +102,9 @@ describe('les purges de minimisation (RGPD5-Q1, RGPD5-Q2)', () => {
   it('la confirmation nomme ce qui part, et ne s’offre pas sur rien', () => {
     expect(confirmationDeLaPurge('empreintes', 0)).toBeNull()
     expect(confirmationDeLaPurge('conversations', -1)).toBeNull()
-    expect(confirmationDeLaPurge('empreintes', 2)).toContain('2 empreinte(s)')
+    expect(confirmationDeLaPurge('empreintes', 2)).toContain('2 empreintes')
     expect(confirmationDeLaPurge('empreintes', 2)).toContain('ne se défait pas')
-    expect(confirmationDeLaPurge('conversations', 3)).toContain('3 conversation(s)')
+    expect(confirmationDeLaPurge('conversations', 3)).toContain('3 conversations')
     expect(confirmationDeLaPurge('conversations', 3)).toContain('tous leurs messages')
   })
 })
