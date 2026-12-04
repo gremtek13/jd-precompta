@@ -58249,3 +58249,17 @@ Suite de « SEND-EMAIL VOUVOIE LE CABINET ». Les cinq fonctions suivantes ne r�
 `create-team-member` et `create-client-access` : « Réessayez dans un instant », « Demandez à cette personne », « après votre confirmation » ; `banque-connexion` : « Réessayez », « retirez quand même », « Choisissez » ; `superpdp-sync` : « Réessayez » ; `agent-comptable` : les refus HTTP du plafond, de la réponse coupée et des étapes (« reformulez », « votre question »).
 Laissés : la consigne au modèle et les descriptions d'outils de `agent-comptable` ; `REFUS_CONSOMMATION_NON_NOTEE` (bloc CONSOMMATION, copié) ; les motifs « réduisez la période » du bloc PAGES BANQUE (copié, gardé à l'octet) ; les `PROMPT` d'extraction (consignes au modèle). Aucun statut ni logique touché.
 Tests alignés : `edgeFunctionsHttp`, `AccesTab`, `EquipePage`, `ConnexionBancaireCard`. À redéployer par la session : `create-team-member`, `create-client-access`, `banque-connexion`, `superpdp-sync`, `agent-comptable`.
+
+### 04/12/2026 — PC6 EN PRODUCTION (294)
+
+`plan_depuis_la_balance` collée par le cabinet (PC6-migration (A), après la levée de `PLAN_DEPUIS_LA_BALANCE_PREVU` et la mise en
+ligne), sous `20261204190000` : la ligne d'historique, une seule instruction en CRLF (`c72f1367…` brute), `6b6ed989…` en LF sans le saut
+final (`c61430de…` avec, l'empreinte du fichier), égale à la préparée ; rangée dans `supabase/schema/`, texte inchangé, son retour dans `preparees/retour/`,
+retirée du tableau du banc (19 ; la chaîne joue 12 à 18, 23, 24, puis 20). Collée depuis un iPhone, le corps d'`enregistrer_a_nouveaux`
+est en CRLF en production : `d8a35aae…` brut, `4ba4d3f5…` sans les retours chariot, celui du fichier — la garde du retour le lit
+ainsi depuis `d6546979`, et `planDepuisLaBalance.test.ts` épingle le corps rangé. Production à 294, en lecture : dérive
+`4d934605…`, socle 85 `9f871c56…`, inventaire 4 014 `309f7171…`, égaux au dépôt ; la signature des fonctions 494 `d8ea81a5…`,
+la famille ramenant les `\r\n` (rien à corriger). Sur une copie de `copie_a_293` portée à 294 (le collage en LF) : les neuf
+familles de la signature égales à la production, les trois contrôles aussi ; `planDepuisLaBalance.sql` 29/29 ; le retour rend
+la signature d'avant (`2a10e121…`) et l'essai dit EN ATTENTE. L'essai, classé « production », n'a pas été joué en production
+(son en-tête le veut en `psql -1`, hors de l'outil).

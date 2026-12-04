@@ -29,6 +29,12 @@ ATTENTE après les retours, la signature, le socle (85) et l'inventaire (4 014) 
 `refusLibereLeJustificatif.sql` (23), qui insérait un accès « Achats » sans « Dossier ». → HISTORIQUE.md, « 04/12/2026 — B6A :
 LA CASE « DOSSIER », PRÉPARÉE ».
 
+**PC6 en production le 04/12/2026, collée par le cabinet (294)**, sous `20261204190000` (`6b6ed989` sans le saut final, la ligne
+d'historique une seule instruction, égale au fichier ramenée en LF) : rangée dans l'export, son retour dans `preparees/retour/` ;
+le corps d'`enregistrer_a_nouveaux` posé en CRLF (`d8a35aae` brut, `4ba4d3f5` sans les retours chariot, celui du fichier), que la
+garde du retour lit sans eux. Retirée du tableau (19) : la chaîne joue 12 à 18, 23, 24, puis 20 ; restent ces dix et e7a.
+→ HISTORIQUE.md, « 04/12/2026 — PC6 EN PRODUCTION (294) ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée
@@ -141,7 +147,7 @@ simulé. Le résumé dit le bilan des balayages. Ses « communs » reçoivent le
 | 16 | INV4, `provisions` (hors BNC) | à coller | 13 | `INVENTAIRE_PREVU` | INV8 |
 | 17 | INV3, `validation_de_l_inventaire` (hors BNC) | par l'outil | 13 | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 ; avant tout autre remplaçant de `valider_exercice` |
 | 18 | EXD2, `exercices_du_dossier` | par l'outil | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 (REPET6-Q1 (A) faite) ; hors de REPET-Q3 |
-| 19 | PC6, `plan_depuis_la_balance` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU`, levé et déployé AVANT le collage | hors de REPET-Q3 |
+| 19 | PC6, `plan_depuis_la_balance` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU`, levé et déployé AVANT le collage | **en production le 04/12/2026 (294)** |
 | 20 | C7, `deux_facteurs_exiges` | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP |
 | — | e7a, `facture_internationale` | à coller | — | `FACTURE_INTERNATIONALE_EXPORTEE` | REPET-Q1 (B) : rebasée à son collage, après le MVP |
 
@@ -314,7 +320,7 @@ vit dans la grappe, se pose ou se remet à zéro selon la base que l'on juge.
 | 16 | `20261112230000_provisions` (INV4, hors BNC) | `22ff51e4` · 53 111 | pose `provisions` | à coller | 13 | `INVENTAIRE_PREVU` | INV8 | 74/74, 8 sur 8 | idem |
 | 17 | `20261112235000_validation_de_l_inventaire` (INV3, hors BNC) | `39e5c3f5` · 105 135 | remplace `valider_exercice` (65df5e35…), `empreinte_exercice_forme_2`, `fichier_fige` (5e7016c0…) ; pose `inventaires_declares` | par l'outil | 13 ; avant tout autre remplaçant de `valider_exercice` (le filet de 261 ne le remplace pas) | `INVENTAIRE_PREVU`, `INVENTAIRE_EXPORTE` | INV8 | 71/71 (2 EN ATTENTE : 16), 25 sur 25 | 77/77, 26 sur 26 |
 | 18 | `20261112210000_exercices_du_dossier` (EXD2) | `44335c3f` · 33 421 | pose `exercices` et l'extension `btree_gist` | par l'outil (aucun retrait ; l'en-tête ne le dit pas) | — | `EXERCICES_DECALES_PREVUS` | EXD3 (à écrire), EXD-Q1 à Q8 ; REPET6-Q1 (A) tranchée, ses deux lectures refusent en 42501 (04/12/2026) ; hors de REPET-Q3 | 70/70 ; son retour garde `btree_gist` (voulu) | 63/63 |
-| 19 | `20261111241000_plan_depuis_la_balance` (PC6) | `6b6ed989` · 11 765 | remplace `enregistrer_a_nouveaux` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU` | hors de REPET-Q3 | 26/26 | 26/26 |
+| 19 | `20261111241000_plan_depuis_la_balance` (PC6) — **en production le 04/12/2026 (294)**, collée, sous `20261204190000` | `6b6ed989` · 11 765 | remplace `enregistrer_a_nouveaux` | à coller | la levée de son drapeau et le déploiement | `PLAN_DEPUIS_LA_BALANCE_PREVU` | hors de REPET-Q3 | 26/26 | 26/26 |
 | 19 ter c | **en production le 29/11/2026 (265)**, `20261129063258_consommations_de_l_assistant` (ASSIST-Q1, préparée sous 20261127232000) | `92731bb6` · 19 605 | pose `consommations_de_l_assistant` (sous RLS, sans policy permissive, aucun droit aux rôles de l'API), sa garde, `consommation_de_l_assistant(p_depuis)` ; la restrictive `deux_facteurs` quand 20 est déjà là | par l'outil | — ; avant ou après 20 (la restrictive posée par la boucle de 20, ou par elle) | `CONSOMMATION_TENUE_PAR_LA_FONCTION` (l'application et `agent-comptable`, levés dans le commit qui range le fichier ; la fonction déployée avant la fusion) | l'accord, avec le déploiement de `agent-comptable` ; ASSIST1-Q1 à Q3 ne changent pas son texte | 8/8 ; sa suppression 4/4 ; `validationExercice` 250/250 avec la ligne du contrôle 141 (249/250 sans) | 8/8 et 4/4 dans a, b et m |
 | 19 quater | **en production le 29/11/2026 (266, collée)**, `20261128220000_remplacement_des_journees_assurance_maladie` (NOE4R-Q2, préparée sous 20261127215500) | `d578b16a` · 31 775 | pose `remplacements_assurance_maladie` (la trace), `remplacer_journees_assurance_maladie` ; épingle cinq fonctions à leur empreinte, dont celle de 19 ter | à coller (un `delete` dans le corps de sa fonction) | 19 ter (en production, 262 ; refusée sans elle) ; avant ou après 20 | `REMPLACEMENT_DES_JOURNEES_PREVU` | NOE4RQ2-Q1 à Q4 ; la lecture du client « Banque » présentée au cabinet | 35/35 ; sa suppression 7/7 | idem |
 | 20 | `20261107160000_deux_facteurs_exiges` (C7) | `42141f44` · 33 327 | pose `exigences_deux_facteurs`, `retraits_deux_facteurs`, une restrictive `deux_facteurs` par table et sur le stockage, la pré-requête de PostgREST | à coller ; retour en deux temps | en dernier | `DEUX_FACTEURS_EXIGES_EXPORTE` ; `DEUX_FACTEURS_EXIGES_EN_BASE` (quatorze Edge Functions) | SEC2-Q1 : après le MVP | 42/42, 15 sur 15 | idem |

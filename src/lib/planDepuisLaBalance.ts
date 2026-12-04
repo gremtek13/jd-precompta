@@ -25,11 +25,12 @@
 //
 // DERRIÈRE `PLAN_DEPUIS_LA_BALANCE_PREVU`, LEVÉ le 04/12/2026 (PC6-migration (A)) : la carte de la balance
 // (pages/dossier/BalanceCard.tsx) propose le plan dans son premier temps, et la reprise range sur lui. Levé et mis en ligne
-// AVANT le collage de la migration `plan_depuis_la_balance` (supabase/preparees/), qui fait refuser à `enregistrer_a_nouveaux`
-// ce que le rangement d'hier envoyait encore (un 4455100, un 4010000) : ce qui s'ajoute, puis le resserrement. Entre les
-// deux, l'écran n'appelle que des fonctions déjà en base (`plan_du_dossier`, `regler_plan_du_dossier`, l'ancien corps
+// AVANT le collage de la migration `plan_depuis_la_balance`, qui fait refuser à `enregistrer_a_nouveaux` ce que le
+// rangement d'hier envoyait encore (un 4455100, un 4010000) : ce qui s'ajoute, puis le resserrement. Collée par le cabinet le
+// 04/12/2026 (294, supabase/schema/20261204190000_plan_depuis_la_balance.sql). Entre les deux, l'écran
+// n'appelait que des fonctions déjà en base (`plan_du_dossier`, `regler_plan_du_dossier`, l'ancien corps
 // d'`enregistrer_a_nouveaux`, plus large que le rangement levé) : `refusDUnANouveau` dit avant le clic ce que la base
-// refusera ensuite. Baissé, la reprise d'hier, éprouvée tant que son code existe (aNouveaux.test.ts, BalanceCard.test.tsx).
+// refuse depuis. Baissé, la reprise d'hier, éprouvée tant que son code existe (aNouveaux.test.ts, BalanceCard.test.tsx).
 //
 // LES RÔLES HORS DE LA LECTURE DU PLAN (04/12/2026, relecture avant la séance de PC6). La migration juge TOUS les rôles de
 // `roles_comptables` ; la lecture du plan de l'application n'en porte que ceux de `rolesLusAuPlan`. Depuis B7 (`notes_de_frais`,
@@ -55,7 +56,7 @@ import {
 } from './planComptable'
 
 /** La reprise propose le plan depuis la balance, et range ses à-nouveaux sur lui (PC6). Levé le 04/12/2026, avant le
- *  collage de `plan_depuis_la_balance` ; baissé : la reprise d'hier. */
+ *  collage de `plan_depuis_la_balance` (en production depuis le même jour, 294) ; baissé : la reprise d'hier. */
 export const PLAN_DEPUIS_LA_BALANCE_PREVU: boolean = true
 
 /** Un compte de rôle a six chiffres (PC4, Q5). */
