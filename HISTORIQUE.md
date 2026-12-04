@@ -59044,3 +59044,19 @@ exonéré, statut nul). La ligne dit « courant janvier 2027 » (`dateDuCalendri
 15 du mois entre dans les trente jours (`jourDImminence`). `Impot` gagne 'TVA'. Le point 1 de la mission (la DAS2) avait été fait par
 un autre agent dans c5a58552 : abandonné ici ; la lecture du BOFiP (BOI-BIC-DECLA-30-70-20 du 12/02/2025, § 140 et § 400) ne contredit
 pas la date codée. Comparaison n° 5 : TVA-271 reste « dite » (le jour limite), le décompte inchangé.
+
+### 04/12/2026 — TVA-180 ET TVA-187 : LES SEUILS DE LA FRANCHISE EN 2027, ET L'ANNÉE DU DÉBUT D'ACTIVITÉ (SANS MIGRATION)
+
+(Agent architecte ; aucun outil Supabase, aucune Edge Function.) La liste « à produire d'abord » de la comparaison n° 2 n'a plus de
+manque qui se ferme sans migration, sans Edge Function ni décision (FE-107 touche `factureCii`, copié dans `plateforme-agreee` ;
+FE-045 garde une trace, une migration ; FE-109, FAC-037, FAC-096, FE-024 attendent le cabinet) ; la n° 3 n'a pas de liste : ses deux
+premiers manques ouverts qui se ferment sont pris. **TVA-180** (FRANCHISE-Q1 levée) : le BOFiP relu (BOI-RES-TVA-000253-20261007,
+§ 1.1, § 2.1, § 3.1 : la TVA recodifiée dans le CIBS au 01/01/2027 « à droit constant », les commentaires du CGI opposables ;
+BOI-TVA-DECLA-40-10-10-20260701, § 130 : un chiffre d'affaires de 2026 au-delà de 37 500 € retire la franchise au 01/01/2027) —
+2027 entre dans `SEUILS_DE_LA_FRANCHISE` aux seuils de 2026 ; sans lui, le point se taisait en janvier 2027, au moment où les recettes
+de 2026 décident. **TVA-187** (art. 293 D, III ; même BOFiP, § 285 à § 295) : `prorataDuSeuil`, les jours du début au 31 décembre sur
+365, le seuil en centimes tronqué (exact pour un cumul entier) ; l'année de création, le majoré ajusté ; l'année suivante,
+le seuil de base ajusté juge l'année de création, le majoré redevenu entier. Le début est celui de l'onglet Cotisations, lu avec les
+recettes (`lireLesParametresDesCotisations`, `debutLu`) ; non saisi ou illisible, il ne fait pas taire le point (les seuils restent
+entiers, ce qui ne fait que taire) et la phrase le dit ; l'activité saisonnière, que l'ajustement ne vise pas, se dit en réserve. Le
+point et son cycle inchangés ; l'empreinte `checklist` du banc inchangée (la franchise y est nulle). Exemples du BOFiP rejoués au centime. Huit mutations : sept tuées, la huitième (le plafond de 365 jours) révélait un code mort, retiré.

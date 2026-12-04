@@ -28,7 +28,7 @@ vi.mock('../../lib/checklistLecture', () => ({
 vi.mock('../../lib/seuilsDeLaFranchiseLecture', () => ({
   lireLesSourcesDeLaFranchise: (...args: unknown[]) => {
     etat.recettes.push(args)
-    return Promise.resolve({ etat: 'lues', dossierId: args[0], chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0) })
+    return Promise.resolve({ etat: 'lues', dossierId: args[0], chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0), debutActivite: { etat: 'lu', date: null } })
   },
 }))
 vi.mock('../../lib/pointsDeLaChecklist', async (original) => {

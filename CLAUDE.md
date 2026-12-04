@@ -1550,7 +1550,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Le blanchissage à domicile s'évalue et se trace** (BNC-067) : pièces × semaines × tarif du blanchisseur (`lib/blanchissageADomicile.ts`) ;
   l'évaluation ne fait que remplir l'écriture libre (charge sous BM, apport de l'exploitant, la trace pour motif, jamais au FEC), sans
   table ; le poste à confirmer (BLANCH-Q1) → « LE BLANCHISSAGE À DOMICILE ÉVALUÉ ET TRACÉ ».
-- **La franchise en base au-delà des seuils de l'art. 293 B se dit en attention** (`lib/seuilsDeLaFranchise.ts`) → « LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE ».
+- **La franchise en base au-delà des seuils de l'art. 293 B se dit en attention** (`lib/seuilsDeLaFranchise.ts` ; 2027 aux seuils de 2026, la recodification à droit constant ; l'année du début, les seuils ajustés aux jours d'activité, TVA-187) → « LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE », « TVA-180 ET TVA-187 ».
 - **Le modèle comptable** se règle tant que le brouillon est vide → « LA COMPTABILITÉ D'ENGAGEMENT » ; le lettrage se
   DÉDUIT du rapprochement → « LE LETTRAGE SE DÉDUIT DU RAPPROCHEMENT ». **Ouverture** : une balance reprise contrôlée
   devient les à-nouveaux, une fois ; ensuite seulement après validation du précédent (`soldes_reportes`) → « LA

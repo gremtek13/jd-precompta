@@ -1520,7 +1520,7 @@ describe('pointsDeLaChecklist — la contribution à la formation professionnell
 // TVA-179 à TVA-182 : le dépassement des seuils de la franchise en base, en attention, vers l'onglet TVA, dans le paramétrage ;
 // muet hors de la franchise et sur une lecture partielle (lib/seuilsDeLaFranchise.ts).
 describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à TVA-182)', () => {
-  const recettes = { etat: 'lues' as const, dossierId: 'd1', chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0) }
+  const recettes = { etat: 'lues' as const, dossierId: 'd1', chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0), debutActivite: { etat: 'lu' as const, date: null } }
   const enFranchise: ContexteDeLaChecklist = { ...CONTEXTE, assujettiTva: false, statutTva: 'franchise' }
   const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist) => pointsDeLaChecklist(d, c)
 
