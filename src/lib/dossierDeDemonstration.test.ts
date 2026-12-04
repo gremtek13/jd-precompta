@@ -104,6 +104,8 @@ describe('les contrôles de l’application sur le dossier', () => {
       // GEN-Q4 (A) : la pièce validée qu'aucun paiement ne règle encore, pour qui rien ne s'écrit.
       'attention pieces-en-attente-de-paiement (1)',
       'attention lignes-non-rapprochees (4)',
+      // Le dossier composé ici n'a pas encore sa validation de 2025 (le script la passe ensuite) : son délai de clôture se dit.
+      'attention exercices-a-clore (1)',
     ])
     expect(controles.checklist.find((p) => p.id === 'releves-en-rupture')?.detail).toContain('du 01/06/2026 au 30/06/2026, puis du 01/08/2026 au 31/08/2026')
   })
