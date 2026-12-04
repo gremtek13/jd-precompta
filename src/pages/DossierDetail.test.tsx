@@ -1738,11 +1738,20 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     await afficher('/dossiers/d1/bilan', TOUT_AU_COMPTE)
     expect(screen.queryByText(/^Bilan — modèle/)).toBeNull()
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
-    // NEUF-Q2 (A) : l'onglet et son module nommés, avec qui l'ouvre.
-    expect(screen.getByText(phraseDuModuleFerme('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
+    // NEUF-Q2 (A) : l'onglet et son module nommés, avec qui l'ouvre ; sous le nom que la barre lui donne dans ce dossier tenu
+    // en trésorerie (LIB-Q4 (A)).
+    expect(screen.getByText(phraseDuModuleFerme('L’onglet « Situation de clôture »', 'tenue', 'dossier'))).toBeTruthy()
     expect(boutonAssistant()).toBeNull()
     // Ni sous un nom ni sous l'autre (LIB-Q4 (A)) : aucun lien vers l'écran.
     expect(screen.getByRole('region', { name: 'Dossier ouvert' }).querySelector('a[href="/dossiers/d1/bilan"]')).toBeNull()
+  })
+
+  it('le même avis d’un dossier tenu en engagement nomme « Bilan » (LIB-Q4 (A))', async () => {
+    faux.optionsPrevues = true
+    faux.modules = { d2: [] }
+    await afficher('/dossiers/d2/bilan', TOUT_AU_COMPTE)
+    expect(screen.getByText(phraseDuModuleFerme('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
+    expect(screen.queryByText(/Situation de clôture/)).toBeNull()
   })
 
   it('en lecture : aucun onglet, ni l’onglet de l’adresse jugé fermé, et la barre latérale attend ; puis les onglets', async () => {
@@ -1765,7 +1774,7 @@ describe('Page d’un dossier — les modules du cabinet du dossier (OPT3-Q1)', 
     await afficher('/dossiers/d1/bilan', TOUT_AU_COMPTE)
     expect(screen.getByText(MOTS_DU_REFUS.optionsDuDossierIllisibles)).toBeTruthy()
     // NEUF-Q2 (A) : l'onglet de l'adresse se nomme avec son module, jamais dit fermé d'une lecture ratée.
-    expect(screen.getByText(phraseDuModuleIllisible('L’onglet « Bilan »', 'tenue', 'dossier'))).toBeTruthy()
+    expect(screen.getByText(phraseDuModuleIllisible('L’onglet « Situation de clôture »', 'tenue', 'dossier'))).toBeTruthy()
     expect(screen.queryByText(/n’est pas ouvert/)).toBeNull()
     expect(screen.queryByText(/^Bilan — modèle/)).toBeNull()
     expect(screen.getByText('Vue d’ensemble du dossier')).toBeTruthy()
