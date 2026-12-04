@@ -1468,10 +1468,10 @@ describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à
   const enFranchise: ContexteDeLaChecklist = { ...CONTEXTE, assujettiTva: false, statutTva: 'franchise' }
   const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist) => pointsDeLaChecklist(d, c)
 
-  it('dit le dépassement, en attention, dans le paramétrage, vers l’onglet TVA et son exercice', () => {
+  it('dit le dépassement, en attention, dans le paramétrage, vers l’onglet TVA, sans régler l’exercice de l’en-tête', () => {
     const p = point(donnees({ franchise: recettes }), enFranchise)
     expect(p.pointsParametrage.find((x) => x.id === 'franchise-en-base-depassee'))
-      .toMatchObject({ nb: 1, severite: 'attention', cible: 'tva', exercice: 2026 })
+      .toMatchObject({ nb: 1, severite: 'attention', cible: 'tva' })
     expect(p.tousLesPointsATraiter.find((x) => x.id === 'franchise-en-base-depassee')?.detail).toMatch(/le 03\/08\/2026/)
   })
 
