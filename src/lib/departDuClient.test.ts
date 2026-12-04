@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AUCUNE_CONSERVATION, DEPART_DU_CLIENT_PREVU, INTERDITS_DU_DOSSIER_CONSERVE, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE,
   MODELE_DU_DOSSIER_CONSERVE, REFUS_DU_DEPART, avisDuDossierConserve, ceQueDitLaConservation, ceQueDitLaRemise, refusDuDossierConserve,
-  ceQueLaSuppressionPerd, confirmationDeLaConservation, dateDite, exercicesSansPaquet, motsDuRefus, refusDeLaConservation,
+  ceQueLaSuppressionPerd, confirmationDeLaConservation, confirmationDeLaLevee, dateDite, exercicesSansPaquet, motsDuRefus, refusDeLaConservation,
   refusDeLaSuppressionAuDepart, termeAPoser, termeDeConservation, type ConservationEnCours, type ExerciceValideDuDepart,
   type PaquetTelecharge,
 } from './departDuClient'
@@ -155,6 +155,10 @@ describe('les mots de la carte et des confirmations', () => {
     expect(confirmationDeLaConservation('Dossier fictif', { dernier: 2026, jusquAu: '2036-12-31' }))
       .toBe('Conserver « Dossier fictif » jusqu’au 31/12/2036 : dix ans après l’exercice 2026. Le dossier ne recevra plus de pièce, '
         + 'd’écriture, d’accès client ni de validation, et ne se supprimera pas avant cette date.')
+    expect(confirmationDeLaLevee('Dossier fictif', '2036-12-31'))
+      .toBe('Lever la conservation de « Dossier fictif », posée jusqu’au 31/12/2036 : le dossier recevra de nouveau pièces, '
+        + 'écritures, accès client et validations, et sa suppression ne sera plus retenue que par le paquet d’archive de chaque '
+        + 'exercice validé.')
   })
 
   it('la confirmation de la suppression nomme les paquets', () => {

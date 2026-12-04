@@ -18,7 +18,9 @@ export default function ConfirmationSuppression({
 }) {
   const [saisie, setSaisie] = useState('')
   const correspond = saisie === nomAttendu
-  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
+  // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts). `saisieModifiee` nul,
+  // champ compris : le nom tapé n'est qu'un garde-fou de la confirmation, il ne se perd pas — Échap renonce à la suppression
+  // sans question (focusDesFenetres.test.tsx, « une pure confirmation »).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onAnnuler,
     enCours: enCours,

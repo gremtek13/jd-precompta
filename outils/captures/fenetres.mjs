@@ -1,5 +1,5 @@
 // LE CLAVIER DES FENÊTRES, ÉPROUVÉ DANS UN NAVIGATEUR (FEN-Q1 (A), 02/12/2026). Le crochet `useFocusDeLaFenetre` et
-// `CarteDeFenetre` (lib/focusApresGeste.ts, lib/clavierDesFenetres.ts) tiennent cinquante fenêtres ; leurs tests d'écran les
+// `CarteDeFenetre` (lib/focusApresGeste.ts, lib/clavierDesFenetres.ts) tiennent cinquante et une fenêtres ; leurs tests d'écran les
 // éprouvent sous jsdom, qui ne fait ni Tab ni mise en page. Ce banc rejoue les visites de debordements.mjs (exportées par lui,
 // sans les mesurer), et devant chaque fenêtre qu'une visite laisse ouverte — la carte `[role="dialog"]` ou `[role="alertdialog"]`
 // du dessus — il juge, au vrai clavier :
