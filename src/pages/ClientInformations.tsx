@@ -97,7 +97,7 @@ export default function ClientInformations() {
       ) : (
         <div className="card" style={{ maxWidth: 640 }}>
           <p className="muted" style={{ marginTop: -4 }}>
-            À renseigner une fois, tu pourras revenir modifier plus tard si ça change — ça aide le cabinet
+            À renseigner une fois, tu pourras revenir modifier plus tard si ça change — ça aide ton cabinet
             à savoir quels justificatifs te demander.
           </p>
 
@@ -121,7 +121,7 @@ export default function ClientInformations() {
 
             <div className="field">
               <label htmlFor="jours">Jours travaillés dans l'année</label>
-              <input id="jours" type="number" min={0} max={366} value={joursTravailles} onChange={(e) => setJoursTravailles(e.target.value)} style={{ maxWidth: 140 }} />
+              <input id="jours" type="number" inputMode="numeric" min={0} max={366} value={joursTravailles} onChange={(e) => setJoursTravailles(e.target.value)} style={{ maxWidth: 140 }} />
             </div>
 
             <div className="field">

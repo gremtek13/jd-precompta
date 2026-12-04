@@ -184,7 +184,7 @@ export default function ClientDemandes() {
                       {/* Le dépôt se fait dans « Mes pièces », jamais ici : le lien y mène, sur une demande qui attend un fichier. */}
                       {lienDeDepotOffert(demande, mesPiecesOuverte) && (
                         <p style={{ margin: '6px 0 0' }}>
-                          <Link to="/mes-pieces" data-testid="lien-depot-mes-pieces">{LIEN_DEPOSER_DANS_MES_PIECES}</Link>
+                          <Link to="/mes-pieces" data-testid="lien-depot-mes-pieces" className="lien-au-doigt">{LIEN_DEPOSER_DANS_MES_PIECES}</Link>
                         </p>
                       )}
                       {(s.texte !== '' || s.depot !== '') && refus !== null && (

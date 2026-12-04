@@ -135,8 +135,10 @@ export const ECRITURES_LIBRES_DU_CLIENT: EcrituresLibresDesExports = ECRITURES_L
 export function simulationTaitLesEcrituresLibres(mode: ModeComptableDeLEcriture, prevues: boolean = ECRITURES_LIBRES_PREVUES): boolean {
   return prevues && mode === 'tresorerie'
 }
+// « Les opérations que ton cabinet ajoute », jamais « les écritures qu'il passe » : des mots de comptable pour le praticien
+// (parcours de l'espace client à 390 px, 04/12/2026).
 export const PHRASE_DE_LA_SIMULATION =
-  'Cette simulation ne compte pas les écritures que ton cabinet passe lui-même dans ta comptabilité : elles peuvent changer '
+  'Cette simulation ne compte pas les opérations que ton cabinet ajoute lui-même à ta comptabilité : elles peuvent changer '
   + 'le résultat qu’il déclarera.'
 
 // ── La saisie ───────────────────────────────────────────────────────────────────────────────────────────────────────────

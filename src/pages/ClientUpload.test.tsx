@@ -328,7 +328,7 @@ describe('ClientUpload — une lecture qui échoue', () => {
     await monter()
     expect(detailDe('Appels de cotisation 2026')).toBe('lecture incomplète, recharge la page')
     expect(screen.queryByText(/Aucun appel reçu/)).toBeNull()
-    expect(detailDe('Factures et documents 2026')).toBe('0 déposé')
+    expect(detailDe('Factures et documents 2026')).toBe('Aucun fichier déposé')
   })
 })
 

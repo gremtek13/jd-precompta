@@ -66,7 +66,7 @@ describe('les mots du client', () => {
 
   it('chaque phase dit ce que la base prouve, et rien de plus', () => {
     expect(exercices.map(phraseDeLExercice)).toEqual([
-      'Ton cabinet attend encore tes pièces de cette année.',
+      'Ton cabinet attend encore tes pièces de 2026.',
       'Ton cabinet révise tes comptes.',
       'En cours chez ton cabinet.',
       'Comptes validés le 01/05/2024, ta 2035 est enregistrée.',

@@ -40,7 +40,7 @@ describe('la carte de l’état du dossier', () => {
     expect(screen.queryByText(/Exercice/)).toBeNull()
     await act(async () => { rendre({ data: exercices, error: null }) })
     expect(await screen.findByText('Exercice 2026')).toBeTruthy()
-    expect(screen.getByText('Ton cabinet attend encore tes pièces de cette année.')).toBeTruthy()
+    expect(screen.getByText('Ton cabinet attend encore tes pièces de 2026.')).toBeTruthy()
     expect(screen.getByText('Comptes validés le 30/04/2026, ta 2035 est enregistrée.')).toBeTruthy()
     expect(etat.rpc).toHaveBeenCalledTimes(1)
     expect(etat.rpc).toHaveBeenCalledWith('phase_des_exercices', { p_dossier_id: 'd1' })

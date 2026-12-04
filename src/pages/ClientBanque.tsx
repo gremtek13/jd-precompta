@@ -1335,7 +1335,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
             <p className="muted" style={{ margin: '6px 0 0' }}>Choisir une pièce déjà déposée ne t’est pas proposé : tes pièces n’ont pas pu être lues en entier.</p>
           )}
           {refusDuChoix && <p className="error-text" style={{ margin: '6px 0 0' }}>{typo(refusDuChoix.message)}</p>}
-          <div style={{ marginTop: 8 }}>
+          <div className="depot-depuis-le-mouvement">
             <label className={`btn btn-outline btn-sm${gestes ? '' : ' disabled'}`} style={{ cursor: gestes ? 'pointer' : 'not-allowed' }}>
               Déposer une nouvelle pièce
               <input
@@ -1346,7 +1346,7 @@ function DetailDuMouvement(p: ProprietesReleve & {
                 onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) p.onDeposer(m, f) }}
               />
             </label>
-            <span className="muted" style={{ marginLeft: 8, fontSize: '0.85rem' }}>Elle arrive dans « Mes pièces », puis est envoyée pour ce mouvement.</span>
+            <span className="muted">Elle arrive dans « Mes pièces », puis est envoyée pour ce mouvement.</span>
           </div>
         </div>
       )}
