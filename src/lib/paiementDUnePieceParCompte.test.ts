@@ -8,6 +8,7 @@ import type { CompteDuReleve, LectureDesComptes } from './importParCompte'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
 import { paiementsDesPieces, type LignePayante } from './rattachement'
 import type { EcritureBrouillon, Piece } from './types'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LE PAIEMENT D'UNE PIÈCE AU 512 DU COMPTE DE SON MOUVEMENT (MCB5, quatrième partie ; lib/banqueDuMouvement.ts). Aucune
 // fonction SQL ne vérifie la contrepartie d'une pièce : ce jeu en joue un mouvement de chaque compte — le principal au 512 du
@@ -53,7 +54,7 @@ const enBase = (lignes: readonly LigneAGenerer[]): EcritureBrouillon[] => lignes
   id: `g${i}`, created_at: '2026-03-25T09:00:00Z', ligne_bancaire_id: null, ...l,
 } as EcritureBrouillon))
 const analyser = (ecritures: EcritureBrouillon[], m: ModeleComptable, banques: BanquesDuDossier) =>
-  analyserEcritures(ecritures, A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banques)
+  analyserEcritures(ecritures, A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banques, PARTS_PERSONNELLES_ABSENTES)
 const sansRupture = { nbSansContrepartie: 0, piecesSansContrepartie: [], groupesDesequilibres: [], piecesDesynchronisees: [] }
 
 describe('paiementsDesPieces : le compte du mouvement sur chaque paiement par le relevé', () => {
@@ -73,7 +74,7 @@ describe.each([['le plan par défaut', PLAN_PAR_DEFAUT], ['un plan décalé', PL
   for (const mode of ['tresorerie', 'engagement'] as const) {
     const m = modele(plan, mode)
     it(`${mode} : chaque paiement s’écrit au 512 du compte de son mouvement, et rien n’est une rupture`, () => {
-      const generation = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, parCompte)
+      const generation = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, parCompte, PARTS_PERSONNELLES_ABSENTES)
       expect(generation.banquesInconnues).toEqual([])
       expect(generation.lignes.filter((l) => l.piece_id === 'p1' && comptesDeBanqueDuDossier(plan, parCompte).has(l.compte)).map((l) => l.compte)).toEqual([plan.banque])
       for (const id of ['p2', 'p3', 'p4']) {
@@ -83,14 +84,14 @@ describe.each([['le plan par défaut', PLAN_PAR_DEFAUT], ['un plan décalé', PL
     })
 
     it(`${mode} : la banque d’hier, au rôle, pour un mouvement du second compte se dit « à régénérer »`, () => {
-      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, plan))
+      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, plan), PARTS_PERSONNELLES_ABSENTES)
       expect(hier.lignes.filter((l) => l.ligne_bancaire_id && l.compte.startsWith('512')).every((l) => l.compte === plan.banque)).toBe(true)
       expect(analyser(enBase(hier.lignes), m, parCompte).piecesDesynchronisees.map((p) => p.id)).toEqual(['p2', 'p3', 'p4'])
     })
 
     it(`${mode} : drapeau baissé, le jugement d’hier sur l’écriture d’hier`, () => {
       const role = banquesDuDossier({ etat: 'sans_objet' }, plan)
-      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, role)
+      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, role, PARTS_PERSONNELLES_ABSENTES)
       expect(analyser(enBase(hier.lignes), m, role)).toEqual(sansRupture)
     })
   }
@@ -105,12 +106,12 @@ describe('une banque qui ne se sait pas retient la pièce', () => {
   ] as const) {
     it(`${quoi} : rien ne s’écrit d’elle, la génération la nomme, et l’analyse ne la juge pas`, () => {
       expect(refusDesBanquesDesPaiements(PAIEMENTS.get('p2')!, banques)).not.toBeNull()
-      expect(lignesPourPiece(D, PIECES[1], cible, true, PAIEMENTS.get('p2')!, m, banques)).toEqual([])
-      const generation = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banques)
+      expect(lignesPourPiece(D, PIECES[1], cible, true, PAIEMENTS.get('p2')!, m, banques, PARTS_PERSONNELLES_ABSENTES)).toEqual([])
+      const generation = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banques, PARTS_PERSONNELLES_ABSENTES)
       expect(generation.banquesInconnues.map((x) => x.piece.id)).toEqual(
         quoi === 'une lecture qui ne rend pas le second compte' ? ['p2', 'p3', 'p4'] : ['p1', 'p2', 'p3', 'p4'])
       // Un brouillon d'hier (au rôle partout) n'y est pas dit « à régénérer » : sa banque ne se sait pas.
-      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT))
+      const hier = ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT), PARTS_PERSONNELLES_ABSENTES)
       expect(analyser(enBase(hier.lignes), m, banques).piecesDesynchronisees).toEqual([])
     })
   }

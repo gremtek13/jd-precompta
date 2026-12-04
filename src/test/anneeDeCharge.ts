@@ -36,6 +36,7 @@ import { SANS_ACOMPTE, ventesFacturees, type PartVendue } from '../lib/ventesFac
 import { NON_VALIDEE } from './ecritures'
 import { modeleDeTest } from './modeles'
 import { factureVendue } from './ventesFacturees'
+import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
 export const D = 'd-charge'
 export const ANNEE = 2026
@@ -368,7 +369,7 @@ export function genererAnnee(k: number, assujetti: boolean): AnneeDeCharge {
     mouvements: mouvementsDesEncaissements, exemplaires: [], reprises: [], piecesCitees: AUCUNE_PIECE_CITEE,
   }
   const aComptabiliser = piecesAComptabiliser(pieces, CATEGORIES, new Map(), ventes.sources)
-  const generation = ecrituresAGenerer(D, aComptabiliser, [], assujetti, paiements, MODELE, null, BANQUES)
+  const generation = ecrituresAGenerer(D, aComptabiliser, [], assujetti, paiements, MODELE, null, BANQUES, PARTS_PERSONNELLES_ABSENTES)
   let e = 0
   const ecriture = (x: Pick<EcritureBrouillon, 'dossier_id' | 'date' | 'compte' | 'libelle' | 'montant' | 'sens'> & Partial<EcritureBrouillon>): EcritureBrouillon => ({
     ...NON_VALIDEE, id: uuid(8, e++), statut: 'proposee', created_at: `${ANNEE}-12-31T10:00:00Z`, piece_id: null, ligne_bancaire_id: null,

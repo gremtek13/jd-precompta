@@ -15,6 +15,7 @@ import { NON_VALIDEE } from '../test/ecritures'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { SANS_VIREMENT_MIXTE } from '../test/ventesFacturees'
 import { blocDesBanques } from '../test/copieAuPlan'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LA JAMBE DE BANQUE PAR COMPTE BANCAIRE, DANS L'ASSISTANT (MCB5, cinquième partie ; ligne 26.6).
 //
@@ -206,16 +207,16 @@ function memePiece(copie: Analyse) {
       expect(copie.paiementsDesPieces(releve, [], SANS_VIREMENT_MIXTE, [])).toEqual(paiements)
       for (const banques of BANQUES) {
         const p = piece()
-        const attendues = lignesPourPiece('d', p, CIBLE, true, paiements.get('p1') ?? [], modele, banques)
+        const attendues = lignesPourPiece('d', p, CIBLE, true, paiements.get('p1') ?? [], modele, banques, PARTS_PERSONNELLES_ABSENTES)
         expect(copie.lignesPourPiece(p, CIBLE, true, paiements.get('p1') ?? [], modele, banques))
           .toEqual(attendues.map(({ date, compte, sens, montant, ligne_bancaire_id }) => ({ date, compte, sens, montant, ...(ligne_bancaire_id ? { ligne_bancaire_id } : {}) })))
         // Le brouillon écrit sous la banque du rôle, puis sous celle du livret : la copie le juge comme src/lib.
         for (const banque of [PLAN.banque, LIVRET]) {
-          const brouillon = lignesPourPiece('d', p, CIBLE, true, paiements.get('p1') ?? [], modele, ROLE)
+          const brouillon = lignesPourPiece('d', p, CIBLE, true, paiements.get('p1') ?? [], modele, ROLE, PARTS_PERSONNELLES_ABSENTES)
             .map((l, i) => ecriture({ id: `e${i}`, piece_id: 'p1', ligne_bancaire_id: l.ligne_bancaire_id ?? null, date: l.date,
               compte: l.compte === PLAN.banque ? banque : l.compte, sens: l.sens, montant: l.montant }))
           const a = [{ piece: p, ...CIBLE }]
-          const deSrc = analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques)
+          const deSrc = analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques, PARTS_PERSONNELLES_ABSENTES)
           const ici = copie.analyserEcritures(brouillon, a, true, paiements, modele, null, new Set(), banques)
           expect(ids(ici.piecesDesynchronisees)).toEqual(ids(deSrc.piecesDesynchronisees))
           expect(ici.piecesSansContrepartie).toEqual(deSrc.piecesSansContrepartie)
@@ -226,7 +227,7 @@ function memePiece(copie: Analyse) {
   // Le cas qui compte : payée par le livret, écrite au 512 du livret, rien à régénérer ; restée au rôle, à régénérer.
   const releve = [paye('cl')]
   const paiements = paiementsDesPieces(releve, [], SANS_VIREMENT_MIXTE, [])
-  const juste = lignesPourPiece('d', piece(), CIBLE, true, paiements.get('p1') ?? [], MODELE, PAR_COMPTE)
+  const juste = lignesPourPiece('d', piece(), CIBLE, true, paiements.get('p1') ?? [], MODELE, PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES)
   expect(juste.some((l) => l.compte === LIVRET)).toBe(true)
   const brouillon = (banque: string) => juste.map((l, i) => ecriture({ id: `e${i}`, piece_id: 'p1', ligne_bancaire_id: l.ligne_bancaire_id ?? null,
     date: l.date, compte: l.compte === LIVRET ? banque : l.compte, sens: l.sens, montant: l.montant }))
@@ -237,7 +238,7 @@ function memePiece(copie: Analyse) {
   // Une pièce que rien ne paie, dont une ligne est au 512 du livret : une contrepartie de banque, jamais « sans contrepartie ».
   const sansPaiement = new Map()
   for (const modele of [MODELE, ENGAGEMENT]) {
-    const deSrc = analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE)
+    const deSrc = analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE, PARTS_PERSONNELLES_ABSENTES)
     const ici = copie.analyserEcritures(brouillon(LIVRET), a, true, sansPaiement, modele, null, new Set(), PAR_COMPTE)
     expect(ici.piecesSansContrepartie).toEqual(deSrc.piecesSansContrepartie)
     expect(ids(ici.piecesDesynchronisees)).toEqual(ids(deSrc.piecesDesynchronisees))

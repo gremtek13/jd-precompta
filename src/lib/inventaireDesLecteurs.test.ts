@@ -20,6 +20,7 @@ import { SANS_ECRITURE_DE_VENTE, SANS_VENTE_FACTUREE, ventesFactureesVides } fro
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LES RÉGULARISATIONS D'INVENTAIRE CHEZ LES LECTEURS DU BROUILLON (ligne 35, INV3 ; conception, § 5.3 et § 5.4) : le FEC (une
 // sorte de plus, au journal OD, l'état d'inventaire pour pièce), la numérotation que la validation enverra et ses défauts, la
@@ -145,7 +146,7 @@ describe('le lettrage : le 408 par régularisation, la constatation contre son e
 describe('« à régénérer » et « sans objet » ne lisent que les pièces : une régularisation n’y est jamais un écart', () => {
   it('ni sans contrepartie, ni déséquilibrée, ni désynchronisée, ni sans objet', () => {
     const toutes = [...CONSTATATIONS, ...EXTOURNES]
-    expect(analyserEcritures(toutes, [], true, paiementsDesPieces([], [], [], []), ENGAGEMENT, null, new Set(), ROLE)).toEqual({
+    expect(analyserEcritures(toutes, [], true, paiementsDesPieces([], [], [], []), ENGAGEMENT, null, new Set(), ROLE, PARTS_PERSONNELLES_ABSENTES)).toEqual({
       nbSansContrepartie: 0, piecesSansContrepartie: [], groupesDesequilibres: [], piecesDesynchronisees: [],
     })
     expect(ecrituresSansObjet(toutes, [], [], new Map(), null, PLAN_PAR_DEFAUT, AUCUNE_FACTURE_SOURCE)).toEqual([])

@@ -106,6 +106,7 @@ import {
   detailDesCreditsSansPaiement, detailDesExercicesEnEcart, detailDesPaiementsSansCredit, nombresDesControles, retenusDeLaChecklist,
   type ControlesDeLAssuranceMaladie, type LectureDesControles, type OffreDeLAssuranceMaladie,
 } from './controlesAssuranceMaladie'
+import { PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 
 // LES POINTS DE LA VUE D'ENSEMBLE (pages/dossier/ChecklistTab.tsx) : les points à traiter, rangés en paramétrage et en
 // travail, et les documents attendus du client. Ils étaient calculés DANS l'écran, et l'onglet de la révision (ligne 41,
@@ -449,12 +450,17 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const paiementsDeLaCaisse = paiementsParLaCaisseDuDossierSelon(PAIEMENT_PAR_LA_CAISSE_EXPORTE, caisse, caisse.dossierId)
   const paiementsDeLaCaisseInconnus = paiementsDeLaCaisse === null
   const paiements = paiementsDesPieces(lignes, reglements, encaissees, paiementsDeLaCaisse ?? [])
-  const analyse = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplaires, banques)
+  // LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 3) : l'écriture attendue d'une pièce qui en porte une est partagée.
+  // Nulle — le drapeau levé, des pièces lues sans la colonne —, « à régénérer » se tait : une écriture juste s'y dirait fausse.
+  const partsDesPieces = partsPersonnellesPourLesMoteurs(piecesValidees)
+  const analyse = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplaires, banques,
+    partsDesPieces ?? PARTS_PERSONNELLES_ABSENTES)
   const { groupesDesequilibres } = analyse
   const payeesParLaCaisseAuBrouillon = new Set(ecritures.flatMap((e) => (estContrepartieCaisse(e) ? [e.piece_id!] : [])))
-  const piecesDesynchronisees = paiementsDeLaCaisseInconnus
-    ? analyse.piecesDesynchronisees.filter((p) => !payeesParLaCaisseAuBrouillon.has(p.id))
-    : analyse.piecesDesynchronisees
+  const piecesDesynchronisees = partsDesPieces === null ? []
+    : paiementsDeLaCaisseInconnus
+      ? analyse.piecesDesynchronisees.filter((p) => !payeesParLaCaisseAuBrouillon.has(p.id))
+      : analyse.piecesDesynchronisees
   const piecesSansContrepartie = paiementsDeLaCaisseInconnus ? [] : analyse.piecesSansContrepartie
   // Les lettrages faits à la main (lib/lettrage.ts), revérifiés sur TOUTES les pièces lues, comme la carte des comptes
   // de tiers qui les montre : la liste qu'on y défait et ces points disent la même chose. En trésorerie, rien ne se

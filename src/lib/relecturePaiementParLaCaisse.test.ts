@@ -30,6 +30,7 @@ import { AUCUNE_CONSERVATION } from './departDuClient'
 import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // RELECTURE INDÉPENDANTE DU PAIEMENT D'UNE PIÈCE PAR LA CAISSE (ligne 26.6, lots C8, C9a et C9b ; CAISSE-Q4, (B)), AVANT QUE
 // LE DRAPEAU NE SE LÈVE. Chaque défaut confirmé y était prouvé par un `it.fails`, le drapeau `PAIEMENT_PAR_LA_CAISSE_EXPORTE`
@@ -223,7 +224,7 @@ describe('défaut 2 — un paiement par la caisse d’un centime de moins que la
   const ecrituresApres = (montant: number) => {
     const paiement = operation({ id: 'oc-pc', genre: 'paiement', piece_id: 'pc', date: '2026-03-12', montant })
     const p = paiementsDesPieces([], [], [], paiementsParLaCaisseSelon(true, [APPORT, paiement]))
-    return { paiement, p, lignes: lignesPourPiece('d1', PIECE, { compte: '606100', immobilisation: false }, false, p.get('pc') ?? [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)) }
+    return { paiement, p, lignes: lignesPourPiece('d1', PIECE, { compte: '606100', immobilisation: false }, false, p.get('pc') ?? [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan), PARTS_PERSONNELLES_ABSENTES) }
   }
 
   const PIECE_DU_PAIEMENT = { id: 'pc', type_piece: 'achat', statut: 'validee', montant_ttc: 40, devise: 'EUR', exemplaire: null, paiementsDuReleve: [] } as const
@@ -238,7 +239,7 @@ describe('défaut 2 — un paiement par la caisse d’un centime de moins que la
   it('témoin : 39,99 € — l’onglet Écritures le dit déséquilibré d’un centime, comme la numérotation de la validation ; « payée en partie » se tait', () => {
     const { p, lignes } = ecrituresApres(-39.99)
     const brouillon = auBrouillon(lignes)
-    expect(analyserEcritures(brouillon, [{ piece: PIECE, compte: '606100', immobilisation: false }], false, p, TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan))
+    expect(analyserEcritures(brouillon, [{ piece: PIECE, compte: '606100', immobilisation: false }], false, p, TRESORERIE, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan), PARTS_PERSONNELLES_ABSENTES)
       .groupesDesequilibres).toEqual([{ pieceId: 'pc', solde: 0.01 }])
     expect(piecesPayeesEnPartie([PIECE], p, 'tresorerie')).toEqual([])
     const defauts = defautsDeNumerotation(numeroterFec(brouillon, [PIECE], [ACHATS], [], modeleDeTest('tresorerie'), [], SANS_ECRITURE_DE_VENTE,
@@ -258,7 +259,7 @@ describe('défaut 2 — un paiement par la caisse d’un centime de moins que la
     const apport = operation({ id: 'oc-apport', date: '2025-03-01', montant: 100 })
     const changee = piece('pc', { date_piece: '2025-03-10', montant_ttc: 40.01 })
     const p = paiementsDesPieces([], [], [], paiementsParLaCaisseSelon(true, [apport, paiement]))
-    const lignes = auBrouillon(lignesPourPiece('d1', changee, { compte: '606100', immobilisation: false }, false, p.get('pc') ?? [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan)))
+    const lignes = auBrouillon(lignesPourPiece('d1', changee, { compte: '606100', immobilisation: false }, false, p.get('pc') ?? [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, TRESORERIE.plan), PARTS_PERSONNELLES_ABSENTES))
     const d = donnees({
       piecesValidees: [P1, changee], operationsDeCaisse: caisseLue([apport, paiement]),
       ecritures: [E1, E2, ...lignesDeLOperation(apport), ...lignes],

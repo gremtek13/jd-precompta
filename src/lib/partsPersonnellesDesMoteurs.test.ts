@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
-import { concordance2035, effetDesEcartsDeclares, effetDesPartsPersonnelles, ouAgir, phraseDeLEcart } from './concordance2035'
+import { concordance2035, ouAgir, phraseDeLEcart } from './concordance2035'
 import { calculerDeclaration2035 } from './declaration2035'
 import { calculerCa3, type DonneesTva } from './declarationTva'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
@@ -10,7 +10,11 @@ import { fractionDuPourcentage, PART_NON_DEDUCTIBLE_PREVUE, partDesRepas, partDU
 import {
   PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, partsPersonnellesPourLesMoteurs, partsPersonnellesSelon, type PartsPersonnelles,
 } from './partsPersonnellesDesMoteurs'
+import { banquesDuDossier } from './banqueDuMouvement'
+import { lignesPourPiece } from './ecritures'
+import type { ModeleComptable } from './engagement'
 import { PLAN_PAR_DEFAUT } from './planComptable'
+import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { AUCUN_PAIEMENT_PAR_LA_CAISSE, paiementsDesPieces, type PaiementsDesPieces } from './rattachement'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
@@ -85,6 +89,7 @@ const donneesTva = (pieces: Piece[], p: PaiementsDesPieces, parts: PartsPersonne
   pieces, paiements: p, pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventesFactureesVides(D), caisse: CAISSE_ABSENTE,
   partsPersonnelles: parts,
 })
+const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 const CONTEXTE = (ids: string[]) => ({ piecesValidees: new Set(ids), piecesImmobilisees: new Set<string>(), mouvementsDesVentesFacturees: new Set<string>() })
 
 // Le repas du BOFiP (BOI-BNC-BASE-40-60-60) : 25 € TTC, une personne, en 2026 — 15,90 € déductibles, 9,10 € personnels.
@@ -252,25 +257,42 @@ describe('la CA3 d’un assujetti (hypothèse H5)', () => {
   })
 })
 
-describe('la concordance tant que les écritures portent la pièce entière (le point 3 n’est pas fait)', () => {
+describe('la concordance : l’écriture partagée concorde, celle d’hier est à régénérer (§ 8, point 3)', () => {
+  // L'écriture d'hier : la pièce entière au compte de sa catégorie, face à la banque.
   const ecritures = [ecriture({}), ecriture({ id: 'e-2', compte: '512000', sens: 'credit' })]
+  // L'écriture partagée, telle que la génération la compose : 15,90 € de charge, 9,10 € au compte de l'exploitant.
+  const partagees = (parts: PartsPersonnelles) => lignesPourPiece(D, repas, { compte: '606100', immobilisation: false }, false,
+    PAYE_LE_12_MARS.get('p-achat') ?? [], TRESORERIE, banquesDuDossier({ etat: 'sans_objet' }, PLAN_PAR_DEFAUT), parts)
+    .map((l, i) => ecriture({ ...l, id: `e-${i}`, ligne_bancaire_id: l.ligne_bancaire_id ?? null }))
 
-  it('un écart DÉCLARÉ, nommé, hors des écarts ; ni une écriture libre ni un écart à corriger', () => {
+  it('l’écriture d’hier : un écart « à régénérer », qui retient la validation, sans écart déclaré', () => {
     const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), ecritures, CONTEXTE(['p-achat']), null)
-    expect(c.ecarts).toEqual([])
-    expect(c.concorde).toBe(true)
-    expect(c.ecartsDeclares?.map((e) => [e.motif, e.declaration, e.ecritures])).toEqual([['part_personnelle_hors_2035', -15.9, -25]])
-    const declare = c.ecartsDeclares![0]
-    expect(phraseDeLEcart(declare)).toContain('part personnelle')
-    expect(ouAgir(declare)).toBe('Justificatifs — fiche de la pièce')
-    expect(effetDesPartsPersonnelles(c)).toEqual({ pieces: 1, resultat: -9.1 })
-    expect(effetDesEcartsDeclares(c)).toBeNull()
+    expect(c.ecarts.map((e) => [e.motif, e.declaration, e.ecritures])).toEqual([['part_personnelle_a_regenerer', -15.9, -25]])
+    expect(c.concorde).toBe(false)
+    expect(c).not.toHaveProperty('ecartsDeclares')
+    expect(phraseDeLEcart(c.ecarts[0])).toContain('À régénérer')
+    expect(ouAgir(c.ecarts[0])).toBe('Écritures')
   })
 
-  it('drapeau baissé : la concordance d’hier, sans écart déclaré', () => {
+  it('l’écriture partagée : la source concorde, rien à dire', () => {
+    const lignes = partagees(lues([repas]))
+    expect(lignes.map((l) => [l.compte, l.sens, l.montant])).toEqual([['606100', 'debit', 15.9], ['108000', 'debit', 9.1], ['512000', 'credit', 25]])
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), lignes, CONTEXTE(['p-achat']), null)
+    expect(c.ecarts).toEqual([])
+    expect(c.concorde).toBe(true)
+  })
+
+  it('une écriture qui diffère autrement suit les motifs de toute pièce', () => {
+    const autre = [ecriture({ montant: 20 }), ecriture({ id: 'e-2', compte: '512000', sens: 'credit', montant: 20 })]
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), autre, CONTEXTE(['p-achat']), null)
+    expect(c.ecarts.map((e) => e.motif)).toEqual(['montant_different'])
+  })
+
+  it('drapeau baissé : la concordance d’hier, sans écart', () => {
     const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, PARTS_PERSONNELLES_ABSENTES), ecritures, CONTEXTE(['p-achat']), null)
     expect(c.concorde).toBe(true)
     expect(c).not.toHaveProperty('ecartsDeclares')
+    expect(partagees(PARTS_PERSONNELLES_ABSENTES).map((l) => [l.compte, l.montant])).toEqual([['606100', 25], ['512000', 25]])
   })
 
   it('une part qui ne se partage pas reste un écart, sous son motif', () => {

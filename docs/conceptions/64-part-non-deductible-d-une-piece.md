@@ -122,7 +122,7 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 1. La mise en production de la préparée (PARTND-migration), puis `types.ts`.
 2. Le moteur de la 2035 (`declaration2035.ts`) : la part déductible au poste, répartie par date de paiement ; l'estimation et
    la situation par le même calcul ; la CA3 (la TVA déductible de `partageDeLaPiece`).
-3. Les écritures (`ecritures.ts`) : la ligne au 108 par date de paiement, reconnue par `estContrepartieDirigeant` et
+3. (Fait le 04/12/2026, sauf le FEC et la piste d'audit : ci-dessous.) Les écritures (`ecritures.ts`) : la ligne au 108 par date de paiement, reconnue par `estContrepartieDirigeant` et
    `analyserEcritures` comme la contrepartie d'une note de frais ; la concordance de la 2035 et des écritures ; le FEC et la
    piste d'audit (la part citée, sa raison, sa trace).
 4. L'écran : un champ dans la fiche d'une pièce de dépense (`FichePiece.tsx`) — la raison, le nombre de repas ou la fraction,
@@ -156,6 +156,33 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 - Restent avant la levée : les points 1, 3 à 7 ; la revue analytique ; dire `partsNonPartagees` à l'écran et l'effet des parts
   avant la validation ; retirer la forme d'hier de la 2035 (neuf appels des deux fichiers de test) ; PARTNDM-Q1 à Q4.
 
+### Le point 3, fait le 04/12/2026 : les écritures (derrière `PART_NON_DEDUCTIBLE_PREVUE`, baissé)
+
+- L'écriture d'une pièce qui porte une part (« Générer », « Régénérer », la trésorerie comme le relevé et la caisse) : la charge
+  déductible seule au compte de charge, la TVA de la part professionnelle seule au 44566, la part personnelle, TVA comprise, au
+  compte `exploitant` du plan du dossier (108000 par défaut, jamais en dur) ; par date de paiement, chaque date arrondie par
+  `centimesParDateSelon` sur la charge, puis charge + TVA, puis la pièce entière : chaque date reste équilibrée au centime, la
+  banque inchangée, et le cumul de la charge fait celui de la 2035. Une note de frais de l'exploitant : ses lignes au 108 se
+  compensent par date (une seule ligne nette face à la part).
+- Les parts sont un paramètre OBLIGATOIRE de `lignesPourPiece`, `ecrituresAGenerer`, `analyserEcritures`, et de
+  `lignesChargeProduitPourPiece` (sa forme d'hier à six paramètres gardée pour `declaration2035.test.ts`, d'un autre lot) ;
+  `partsPersonnellesAppelants.test.ts` les exige dans l'application. Parts absentes, ou lues sans part sur la pièce : l'écriture
+  d'hier à l'octet, prouvé sur six formes de paiement (`partsPersonnellesDesEcritures.test.ts`).
+- Retenue, rien d'écrit et nommée sous « Générer » (`generation.partsRetenues`, `refusDeLaPartPersonnelle`) : une part qui ne se
+  partage pas, et toute part d'un dossier en engagement (PARTNDE3-Q1). Parts illisibles (drapeau levé, colonne absente) : ni
+  génération ni régénération dans l'onglet Écritures, le préalable de désynchronisation non calculé et dit, la Vue d'ensemble muette.
+- La concordance : l'écriture à jour concorde d'elle-même ; celle d'hier (la pièce entière au compte de charge, l'écart égal à la
+  part) devient l'écart `part_personnelle_a_regenerer`, qui retient la validation et renvoie à « Écritures ». L'écart déclaré
+  `part_personnelle_hors_2035` et `effetDesPartsPersonnelles` sont retirés.
+- Aucune fonction SQL ne recompose l'écriture d'une pièce (le navigateur l'insère) : aucune migration. Mais `valider_exercice`,
+  sous les champs du FEC d'un BNC (`CHAMPS_BNC_EXPORTES`, baissé), exige une même NatOp pour toutes les lignes d'une écriture et
+  refuse un poste de la 2035 sur un compte ni de charge ni de produit : la ligne au 108 portera la NatOp de l'écriture, sans
+  poste (PARTNDE3-Q2), à trancher avec le lot du FEC.
+- Restent : le FEC et la piste d'audit (la ligne au 108 dans `rangerParReglement` et `scinderParMode`, la part citée) ; la
+  composition en engagement ; la copie de l'assistant (`supabase/functions/agent-comptable` : `lignesChargeProduitPourPiece`,
+  `lignesTresoreriePourPiece`, `compenseesParDate`, `refusDeLaPartPersonnelle`, `tresorerieDesynchronisee`, `attenduDeLaPiece`,
+  `analyserEcritures`, `lignesPourPiece`, et la lecture des parts) ; les points 1, 4 à 7 ; PARTNDE3-Q1 à Q3.
+
 ## 9. Les questions au cabinet
 
 **PARTND-Q1 — L'année des montants et la note de plusieurs repas.** Contexte : les montants changent chaque année ; une note
@@ -186,3 +213,20 @@ fonctions ; elle ne supprime rien et passe par `apply_migration` ; une pièce d'
 neuf colonnes, la contrainte, la garde et les fonctions, et se refuse tant qu'une pièce porte une part : à coller seulement sur
 l'accord du cabinet. Options : (A) l'appliquer avec le branchement, drapeau baissé puis levé ; (B) l'appliquer seule, avant.
 Recommandation : (A) — rien ne la lit avant le branchement, et un essai rejoué en production la dira EN ATTENTE jusque-là.
+
+**PARTNDE3-Q1 — La part d'une pièce dans un dossier en engagement.** Contexte : en engagement, la pièce s'écrit en deux temps
+(la facture au 401, puis le règlement) ; le point 3 ne compose que la trésorerie. Options : (A) retenir la pièce, rien d'écrit,
+dit sous « Générer », jusqu'à ce que la composition de la facture sache porter la part (fait) ; (B) écrire la part au 108 dans
+l'écriture de la facture, sans attendre ; (C) refuser de poser une part dans un dossier en engagement. Recommandation : (A) — le
+MVP est un BNC en trésorerie, et (B) se conçoit avec le lot de l'engagement.
+
+**PARTNDE3-Q2 — La nature d'opération de la ligne au 108 dans le FEC.** Contexte : la conception lui donnait celle d'un virement
+personnel ; `valider_exercice` (FEC22c2) exige une même NatOp pour toutes les lignes d'une écriture et refuse un poste de la
+2035 sur un compte ni de charge ni de produit. Options : (A) la NatOp de l'écriture, sans poste ; (B) la ligne au 108 en
+écriture à part (sa propre pièce, sa NatOp de prélèvement) ; (C) une migration qui relâche la règle. Recommandation : (A), sans
+migration, à poser avec le lot du FEC et la piste d'audit.
+
+**PARTNDE3-Q3 — Une note de frais de l'exploitant qui porte une part.** Contexte : sa contrepartie est déjà au 108 ; la part
+s'y ajouterait en seconde ligne. Options : (A) une ligne nette au 108 par date, qui fait l'écriture d'hier moins la part (fait) ;
+(B) deux lignes au 108, la contrepartie et la part. Recommandation : (A) — l'exploitant ne s'est remboursé que la part
+professionnelle, et une ligne nette ne double pas un même compte dans l'écriture.

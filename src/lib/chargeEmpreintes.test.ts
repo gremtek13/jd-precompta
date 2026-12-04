@@ -35,6 +35,7 @@ import { ventesDuReleve } from './mouvementsDesVentes'
 import { defautsDeNumerotation } from './validationExercice'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 // LES OPTIMISATIONS DU BANC DE CHARGE RENDENT CE QUE RENDAIT LE CODE D'AVANT, À L'OCTET (27/11/2026 ; outils/charge/annee.mts,
 // HISTORIQUE.md « LE BANC DE CHARGE D'UNE ANNÉE, AU NIVEAU D'AUJOURD'HUI »). Chaque calcul accéléré — `dateAParis` et
@@ -224,8 +225,8 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       ecrituresSansObjet(brouillon, a.pieces.slice(200), CATEGORIES.map((c) => (c.code === 'fournitures' ? { ...c, compte_comptable: null } : c)), new Map(), `${ANNEE}-03-31`, PLAN, ventes.sources),
     ]),
     analyserEcritures: empreinte([
-      analyserEcritures(brouillon, aComptabiliser, false, paiements, MODELE, null, new Set(), BANQUES),
-      analyserEcritures(decales, aComptabiliser.slice(100), false, paiements, MODELE, `${ANNEE}-02-28`, new Set([a.pieces[7].id]), BANQUES),
+      analyserEcritures(brouillon, aComptabiliser, false, paiements, MODELE, null, new Set(), BANQUES, PARTS_PERSONNELLES_ABSENTES),
+      analyserEcritures(decales, aComptabiliser.slice(100), false, paiements, MODELE, `${ANNEE}-02-28`, new Set([a.pieces[7].id]), BANQUES, PARTS_PERSONNELLES_ABSENTES),
     ]),
     etatsDesVentes: empreinte(etats(brouillon, [])),
     etatsDesVentesAEcrire: empreinte(etats(sansLesVentes, [])),

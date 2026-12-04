@@ -90,6 +90,7 @@ import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } f
 import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -452,7 +453,7 @@ function moteurs(lu: Lu) {
   })
   const acquisitions = acquisitionsDesBiens(lu.immobilisations, lu.natures, OUVERTURE)
   const validees = lu.pieces.filter((p) => p.statut === 'validee')
-  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques)
+  const generation = ecrituresAGenerer(DOSSIER, piecesAComptabiliser(validees, lu.categories, acquisitions, ventes.sources), lu.brouillon, false, paiements, MODELE, null, banques, PARTS_PERSONNELLES_ABSENTES)
   return { banques, caisseLue, recettesDeCaisse, operationsDeCaisse, paiements, partsReleve, comptees, ventes, sourcesEcritures, pourLa2035, composition, generation, validees }
 }
 

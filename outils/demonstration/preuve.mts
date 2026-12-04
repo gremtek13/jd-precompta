@@ -37,6 +37,7 @@ import { arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { estimerCotisationsUrssaf, recettesBrutesRetenues, type EntreeEstimation } from '../../src/lib/voletSocialPamc'
 import { estimerLaRetraiteAffichee } from '../../src/lib/retraiteAffichee'
 import type { VoletSocialPamc } from '../../src/lib/types'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (!adresse) throw new Error('Donnez l’adresse d’une réplique neuve.')
@@ -133,7 +134,7 @@ writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
 {
   const m = e25.m
   const aComptabiliser = piecesAComptabiliser(m.validees, lu.categories, m.acquisitions, m.ventes.sources)
-  const analyse = analyserEcritures(lu.brouillon, aComptabiliser, false, m.paiements, MODELE, m.frontiere, exemplairesDesSources(m.validees, m.ventes.sources), m.banques)
+  const analyse = analyserEcritures(lu.brouillon, aComptabiliser, false, m.paiements, MODELE, m.frontiere, exemplairesDesSources(m.validees, m.ventes.sources), m.banques, PARTS_PERSONNELLES_ABSENTES)
   const mouvementsDesVentes = mouvementsClassesParEncaissements(lu.lignes)
   const ruptures = rupturesPisteAudit(lu.brouillon.filter((e) => !ligneDUneVenteFacturee(e, mouvementsDesVentes)), idsMouvementsJustifiesParLeReleve(lu.lignes), PLAN, m.banques)
   console.log(`4b. l'onglet Écritures (frontière ${m.frontiere}) : ${analyse.piecesDesynchronisees.length} pièce(s) à régénérer, ${analyse.groupesDesequilibres.length} groupe(s) déséquilibré(s), `

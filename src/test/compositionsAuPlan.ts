@@ -47,6 +47,7 @@ import { ECRITURES_LIBRES_ABSENTES } from '../lib/ecrituresLibresDesExports'
 import { COMPTE_BANCAIRE_D_ESSAI } from './compteBancaireDEssai'
 import { SORTIES_ABSENTES } from '../lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../lib/vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from '../lib/partsPersonnellesDesMoteurs'
 
 // LES COMPOSITIONS SOUS UN PLAN (ligne 43, étape PC3 ; conception, § 5.1 et § 5.2) : chaque écriture que l'application
 // compose — et chaque contrôle qui la recompose pour juger le brouillon — joué sur des jeux d'essai FICTIFS tirés du
@@ -154,7 +155,7 @@ const PAIEMENTS = new Map<string, PaiementDePiece[]>([
 // Le brouillon que la génération écrit pour ces quatre pièces, sous ce modèle — donc sous son plan.
 function brouillonGenere(m: ModeleComptable): EcritureBrouillon[] {
   return A_COMPTABILISER.flatMap(({ piece: p, compte, immobilisation }) =>
-    brouillonDesPieces(p.id, lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], m, banquesDuDossier({ etat: 'sans_objet' }, m.plan))))
+    brouillonDesPieces(p.id, lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], m, banquesDuDossier({ etat: 'sans_objet' }, m.plan), PARTS_PERSONNELLES_ABSENTES)))
 }
 
 const CAS_DES_PIECES: CasDuPlan[] = [
@@ -162,25 +163,25 @@ const CAS_DES_PIECES: CasDuPlan[] = [
     nom: 'lignesPourPiece — trésorerie, achat, vente, bien et note de frais d’un dossier assujetti',
     roles: ['banque', 'tva_deductible', 'tva_collectee', 'tva_immobilisations', 'exploitant'],
     composer: (plan) => A_COMPTABILISER.map(({ piece: p, compte, immobilisation }) =>
-      lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], modele(plan, 'tresorerie', 'exploitant'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'tresorerie', 'exploitant')).plan))),
+      lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], modele(plan, 'tresorerie', 'exploitant'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'tresorerie', 'exploitant')).plan), PARTS_PERSONNELLES_ABSENTES)),
   },
   {
     nom: 'lignesPourPiece — engagement, dirigeant associé',
     roles: ['banque', 'tva_deductible', 'tva_collectee', 'tva_immobilisations', 'fournisseurs', 'clients', 'fournisseurs_immobilisations', 'associe'],
     composer: (plan) => A_COMPTABILISER.map(({ piece: p, compte, immobilisation }) =>
-      lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], modele(plan, 'engagement', 'associe'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'engagement', 'associe')).plan))),
+      lignesPourPiece(D, p, { compte, immobilisation }, true, PAIEMENTS.get(p.id) ?? [], modele(plan, 'engagement', 'associe'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'engagement', 'associe')).plan), PARTS_PERSONNELLES_ABSENTES)),
   },
   {
     nom: 'lignesPourPiece — engagement, dirigeant non associé, et l’exploitant d’une entreprise individuelle',
     roles: ['autres_debiteurs_crediteurs', 'exploitant'],
     composer: (plan) => (['autres_debiteurs_crediteurs', 'exploitant'] as const).map((dirigeant) =>
-      lignesPourPiece(D, NOTE, { compte: '606100', immobilisation: false }, true, [], modele(plan, 'engagement', dirigeant), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'engagement', dirigeant)).plan))),
+      lignesPourPiece(D, NOTE, { compte: '606100', immobilisation: false }, true, [], modele(plan, 'engagement', dirigeant), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'engagement', dirigeant)).plan), PARTS_PERSONNELLES_ABSENTES)),
   },
   {
     nom: 'lignesPourPiece — trésorerie, un achat payé en partie par la banque et en partie par la caisse',
     roles: ['banque', 'caisse', 'tva_deductible'],
     composer: (plan) => lignesPourPiece(D, ACHAT, { compte: '606100', immobilisation: false }, true,
-      [paiement('l-achat', -70), paiementEnEspeces('oc-achat', -50)], modele(plan, 'tresorerie', 'exploitant'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'tresorerie', 'exploitant')).plan)),
+      [paiement('l-achat', -70), paiementEnEspeces('oc-achat', -50)], modele(plan, 'tresorerie', 'exploitant'), banquesDuDossier({ etat: 'sans_objet' }, (modele(plan, 'tresorerie', 'exploitant')).plan), PARTS_PERSONNELLES_ABSENTES),
   },
   {
     nom: 'les briques de la trésorerie : charge et TVA, banque, dirigeant',
@@ -226,11 +227,11 @@ const CAS_DES_PIECES: CasDuPlan[] = [
     roles: [],
     composer: (plan) => (['tresorerie', 'engagement'] as const).map((mode) => {
       const m = modele(plan, mode, mode === 'tresorerie' ? 'exploitant' : 'associe')
-      return ecrituresAGenerer(D, A_COMPTABILISER, brouillonGenere(m), true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, m.plan))
+      return ecrituresAGenerer(D, A_COMPTABILISER, brouillonGenere(m), true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, m.plan), PARTS_PERSONNELLES_ABSENTES)
     }),
     temoin: (plan) => (['tresorerie', 'engagement'] as const).map((mode) => {
       const m = modele(plan, mode, mode === 'tresorerie' ? 'exploitant' : 'associe')
-      return ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, m.plan))
+      return ecrituresAGenerer(D, A_COMPTABILISER, [], true, PAIEMENTS, m, null, banquesDuDossier({ etat: 'sans_objet' }, m.plan), PARTS_PERSONNELLES_ABSENTES)
     }),
   },
   {
@@ -238,12 +239,12 @@ const CAS_DES_PIECES: CasDuPlan[] = [
     roles: [],
     composer: (plan) => (['tresorerie', 'engagement'] as const).map((mode) => {
       const m = modele(plan, mode, mode === 'tresorerie' ? 'exploitant' : 'associe')
-      return analyserEcritures(brouillonGenere(m), A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, m.plan))
+      return analyserEcritures(brouillonGenere(m), A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, m.plan), PARTS_PERSONNELLES_ABSENTES)
     }),
     temoin: (plan) => (['tresorerie', 'engagement'] as const).map((mode) => {
       const m = modele(plan, mode, mode === 'tresorerie' ? 'exploitant' : 'associe')
       // Le même brouillon, sa banque ôtée : l'analyse le dit déséquilibré.
-      return analyserEcritures(brouillonGenere(m).filter((e) => e.compte !== plan.banque), A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, m.plan))
+      return analyserEcritures(brouillonGenere(m).filter((e) => e.compte !== plan.banque), A_COMPTABILISER, true, PAIEMENTS, m, null, SANS_EXEMPLAIRE, banquesDuDossier({ etat: 'sans_objet' }, m.plan), PARTS_PERSONNELLES_ABSENTES)
     }),
   },
   {

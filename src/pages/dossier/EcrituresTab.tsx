@@ -21,7 +21,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
-  SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, attendSonPaiement, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser,
+  SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, attendSonPaiement, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser, refusDeLaPartPersonnelle,
   MOTS_DES_ECRITURES_DESEQUILIBREES, bilanDeLaGeneration, phraseDesPiecesEnAttenteDePaiement, remedeDuDesequilibre, soldeCompte,
 } from '../../lib/ecritures'
 import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } from '../../lib/ecritures'
@@ -102,6 +102,7 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { typo } from '../../lib/typographie'
 import { accorderLeGroupe } from '../../lib/pluriel'
+import { MOTIF_DES_PARTS_PERSONNELLES, PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lignesRegroupees, regroupementDuJournal, type EnTeteDEcriture, type RegroupementDesEcritures } from '../../lib/regroupementDesEcritures'
 
 // Aucune facture source : celles d'un dossier qui n'a pas basculé (étape VF6a). La base refuse qu'une facture y soit source
@@ -581,7 +582,15 @@ export default function EcrituresTab({
   // de validation (lib/validationExercice.ts) : la base le refuserait, et tout le lot avec, l'insertion étant d'un
   // seul tenant. Une pièce dont une part tombe dans un exercice validé est NOMMÉE plus bas, plutôt que de
   // disparaître du compte sans un mot.
-  const generation = ecrituresAGenerer(dossierId, aComptabiliser, ecritures, assujettiTva, paiements, modele, frontiere, banques)
+  // LA PART PERSONNELLE DES PIÈCES (conception 64, § 8, point 3) : une pièce qui en porte une s'écrit partagée — la charge
+  // déductible, la TVA de la part professionnelle, la part personnelle au compte de l'exploitant. Absentes le drapeau
+  // `PART_NON_DEDUCTIBLE_PREVUE` baissé : l'écriture d'hier. Nulles — le drapeau levé, des pièces lues sans la colonne —, la
+  // génération et la régénération attendent (`partsNonLues`) : elles écriraient en charge une dépense personnelle. Le calcul
+  // ci-dessous, qui ne commande alors rien, se fait sur l'absence.
+  const partsDesPieces = partsPersonnellesPourLesMoteurs(piecesValidees)
+  const partsNonLues = partsDesPieces === null ? MOTIF_DES_PARTS_PERSONNELLES : null
+  const parts = partsDesPieces ?? PARTS_PERSONNELLES_ABSENTES
+  const generation = ecrituresAGenerer(dossierId, aComptabiliser, ecritures, assujettiTva, paiements, modele, frontiere, banques, parts)
   const enAttente = generation.pieces
   // LES PIÈCES QUI ATTENDENT LEUR PAIEMENT (DEMO2-Q4), dites AVANT le clic : « Générer » ne les écrit pas. Tues sur une lecture
   // partielle — du brouillon, des ventes facturées ou de la caisse —, où une pièce déjà écrite, ou payée par un virement mixte
@@ -603,7 +612,7 @@ export default function EcrituresTab({
   // moitié feraient pire : une charge pour un bien qui s'amortit déjà. `brouillonIncomplet` couvre
   // les cinq lectures dont dépend la génération, les mêmes que celles des deux exports.
   async function genererEcritures() {
-    if (enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || biensSansOuverture || generationEnCours.current || changementModeleEnCours.current) return
+    if (enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || biensSansOuverture || generationEnCours.current || changementModeleEnCours.current) return
     generationEnCours.current = true
     setGenerating(true)
     setError(null)
@@ -665,7 +674,7 @@ export default function EcrituresTab({
   // filtre Année ci-dessus : ce sont des défauts sur l'état actuel du brouillon, pas des totaux à
   // consulter par exercice. Une écriture sans contrepartie banque ou déséquilibrée d'un ancien exercice
   // ne doit pas disparaître de la vue juste parce que l'onglet Année est positionné ailleurs.
-  const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplairesDesSources(piecesValidees, sourcesDesControles), banques)
+  const { piecesSansContrepartie, groupesDesequilibres, piecesDesynchronisees } = analyserEcritures(ecritures, aComptabiliser, assujettiTva, paiements, modele, frontiere, exemplairesDesSources(piecesValidees, sourcesDesControles), banques, parts)
   // GEN-Q3 (A) : parmi les pièces à régénérer, celles que plus aucun paiement ne règle — « Régénérer » retire leur écriture.
   const attendentLeurPaiement = new Set(aComptabiliser
     .filter(({ piece, ...cible }) => attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele))
@@ -1002,7 +1011,7 @@ export default function EcrituresTab({
   // pièce immobilisée après coup.
   async function regenererEcriture(piece: Piece) {
     const cible = aComptabiliser.find((a) => a.piece.id === piece.id)
-    if (!cible || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || regenerationsEnCours.current.has(piece.id)) return
+    if (!cible || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || regenerationsEnCours.current.has(piece.id)) return
     // Le bien d'une ouverture lue en partie : on ne sait pas s'il est repris (voir `biensSansOuverture`).
     if (cible.immobilisation && aNouveauxIncomplets !== null) return
     // La banque d'un paiement qui ne se sait pas (MCB5, quatrième partie) : rien ne se retire ni ne s'écrit — la contrepartie
@@ -1010,6 +1019,12 @@ export default function EcrituresTab({
     const refusDeBanque = refusDesBanquesDesPaiements(paiements.get(piece.id) ?? [], banques)
     if (refusDeBanque !== null) {
       setError(refusDeBanque)
+      return
+    }
+    // Une pièce que sa part personnelle retient (conception 64, § 8, point 3) : rien ne se retire ni ne s'écrit.
+    const refusDeLaPart = refusDeLaPartPersonnelle(piece, parts, assujettiTva, modele)
+    if (refusDeLaPart !== null) {
+      setError(refusDeLaPart)
       return
     }
     regenerationsEnCours.current.add(piece.id)
@@ -1026,7 +1041,7 @@ export default function EcrituresTab({
       // l'écriture qu'un paiement défait lui a laissée, sans rien réécrire : la génération qui suivra son paiement l'écrira.
       const lignes = attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele) ? [] : lignesOuvertes(lignesPourPiece(
         dossierId, piece, { compte: cible.compte, immobilisation: cible.immobilisation }, assujettiTva, paiements.get(piece.id) ?? [], modele,
-        banques,
+        banques, parts,
       ), frontiere)
       // Une pièce dont tout tombe désormais dans un exercice validé n'a plus rien à écrire : la génération la nomme.
       if (lignes.length > 0) {
@@ -1639,13 +1654,15 @@ export default function EcrituresTab({
                     <td className="td-boutons">
                       <button
                         className="btn btn-outline btn-sm"
-                        disabled={regenerating === p.id || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || (aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id))}
+                        disabled={regenerating === p.id || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || (aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id))}
                         title={brouillonIncomplet
                           ? `Lecture incomplète (${brouillonIncomplet}) — régénérer maintenant pourrait mal dater l’écriture, ou retirer des règlements.`
                           : sourcesNonLues
                           ? `Factures sources de leurs ventes non lues (${sourcesNonLues}) — régénérer maintenant pourrait réécrire la vente d’un exemplaire que sa facture compte déjà, ou mal dater une pièce qu’un virement mixte paie.`
                           : caisseNonLue
                           ? `Caisse du dossier non lue en entier (${caisseNonLue}) — régénérer maintenant pourrait mal dater une pièce payée en espèces, ou retirer sa contrepartie de caisse.`
+                          : partsNonLues
+                          ? partsNonLues
                           : aNouveauxIncomplets !== null && pieceIdsImmobilisees.has(p.id)
                           ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — on ne sait pas si la balance reprise porte déjà ce bien.`
                           : undefined}
@@ -2099,7 +2116,7 @@ export default function EcrituresTab({
         </p>
         <button
           className="btn btn-primary btn-sm"
-          disabled={generating || changementModele || enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || biensSansOuverture}
+          disabled={generating || changementModele || enAttente.length === 0 || brouillonIncomplet !== null || sourcesNonLues !== null || caisseNonLue !== null || partsNonLues !== null || biensSansOuverture}
           title={
             brouillonIncomplet
               ? `Lecture incomplète (${brouillonIncomplet}) — générer maintenant pourrait doubler des écritures déjà passées.`
@@ -2107,6 +2124,8 @@ export default function EcrituresTab({
               ? `Factures sources de leurs ventes non lues (${sourcesNonLues}) — générer maintenant pourrait écrire la vente d’un exemplaire à côté de celle de sa facture, ou mal dater une pièce qu’un virement mixte paie.`
               : caisseNonLue
               ? `Caisse du dossier non lue en entier (${caisseNonLue}) — générer maintenant pourrait dater à sa facture une pièce payée en espèces, sans sa contrepartie de caisse.`
+              : partsNonLues
+              ? partsNonLues
               : biensSansOuverture
               ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — on ne sait pas quels biens la balance reprise porte déjà : leur acquisition s’écrirait une seconde fois.`
               : undefined
@@ -2133,6 +2152,14 @@ export default function EcrituresTab({
       {generation.banquesInconnues.length > 0 && brouillonIncomplet === null && (
         <p className="error-text">
           {accorderLeGroupe(generation.banquesInconnues.length, 'pièce[s] sans écriture [attend|attendent] de savoir sur quel compte de banque s’écrit [son|leur] paiement, et la génération ne [la|les] écrit pas')} : {generation.banquesInconnues[0].refus}
+        </p>
+      )}
+
+      {/* LES PIÈCES QUE LEUR PART PERSONNELLE RETIENT (conception 64, § 8, point 3) : une part qui ne se partage pas, ou une pièce
+          partagée d'un dossier en engagement. Nommées plutôt que tues ; jamais le drapeau baissé. */}
+      {generation.partsRetenues.length > 0 && brouillonIncomplet === null && (
+        <p className="error-text">
+          {accorderLeGroupe(generation.partsRetenues.length, 'pièce[s] sans écriture [est|sont] [retenue|retenues] par [sa|leur] part personnelle, et la génération ne [la|les] écrit pas')} : {generation.partsRetenues[0].refus}
         </p>
       )}
 

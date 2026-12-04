@@ -55,6 +55,7 @@ import { banquesDuDossier } from './banqueDuMouvement'
 import { restesAReglerDesPieces } from './controles'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 
 const GRAINES = [20251231, 7]
 
@@ -792,7 +793,7 @@ describe.each(GRAINES)('la frontière de l’exercice, sur l’année tirée (gr
     // « Générer » avant l'import : la carte et le chèque attendent leur paiement ; le prélèvement du 29/12, payé, s'écrit.
     const releve2025 = [...k.lignes, ...lignes2025]
     const generation = ecrituresAGenerer(D, piecesAComptabiliser([carte, cheque, rejete], CATEGORIES, new Map(), AUCUNE_FACTURE_SOURCE), [],
-      false, paiementsDesPieces(releve2025, [], [], k.entrees.paiementsDeLaCaisse), MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN))
+      false, paiementsDesPieces(releve2025, [], [], k.entrees.paiementsDeLaCaisse), MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN), PARTS_PERSONNELLES_ABSENTES)
     expect(generation.enAttenteDePaiement.map((p) => p.id).sort()).toEqual([carte.id, cheque.id].sort())
     expect(new Set(generation.lignes.map((l) => l.piece_id))).toEqual(new Set([rejete.id]))
     let e = 0
@@ -814,7 +815,7 @@ describe.each(GRAINES)('la frontière de l’exercice, sur l’année tirée (gr
     // Le relevé de janvier importé et rapproché : les mêmes pièces s'écrivent en 2026, à leur paiement, équilibrées.
     const paiements = paiementsDesPieces(f().lignes2026, [], [], [])
     const apres = ecrituresAGenerer(D, piecesAComptabiliser([carte, cheque], CATEGORIES, new Map(), AUCUNE_FACTURE_SOURCE), [],
-      false, paiements, MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN))
+      false, paiements, MODELE, null, banquesDuDossier({ etat: 'sans_objet' }, PLAN), PARTS_PERSONNELLES_ABSENTES)
     expect(new Set(apres.lignes.map((l) => l.date.slice(0, 4)))).toEqual(new Set([String(ANNEE + 1)]))
     expect(apres.enAttenteDePaiement).toEqual([])
     const solde = apres.lignes.reduce((t, l) => t + (l.sens === 'debit' ? 1 : -1) * c(l.montant), 0)
