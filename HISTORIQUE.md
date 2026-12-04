@@ -58543,3 +58543,21 @@ Résultat négatif à ne pas réenquêter : des colonnes sur `immobilisations` h
 l'empreinte en forme 2 ; la table `vehicules_au_reel` est proposée (§ 7), la préparée 28 n'est pas écrite (budget du lot).
 Restent la préparée 28 et sa preuve sur une réplique, le branchement en CC, l'écran, `base_deductible` de la sortie ;
 VEHPLAF-Q1 à Q6 et VEHPLAF-migration au cabinet.
+
+### 04/12/2026 — PARTND : LA PART NON DÉDUCTIBLE D'UNE PIÈCE (LE MODULE ET LA BASE, PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; une copie de réplique à 294, rien en production, aucun outil de la base.) Rangs 01 et 02 de la comparaison au
+référentiel (BNC-087/088, les repas ; BNC-045, la dépense mixte) : une note de restaurant ou un loyer au domicile entraient
+ENTIERS. Conception 64 (`docs/conceptions/64-part-non-deductible-d-une-piece.md`) ; sources : BOI-BNC-BASE-40-60-60 en ses
+versions 20250219 (5,45 € et 21,10 €), 20260218 et 20260722 (5,50 € et 21,40 €, § 130 et § 170), BOI-BNC-BASE-40-10 § 240
+(173/441), BOI-TVA-DED-20-10-10 (coefficient d'assujettissement) ; aucune page d'impots.gouv.fr ni de service-public lue.
+`lib/partNonDeductible.ts`, pur, en centimes (`bigint` pour les produits : celui d'une TVA par un TTC passe 2^53) : les deux
+exemples du § 170 retrouvés (15,90 € et 15,65 €), le demi-centime laissé à la part personnelle, les montants à UN endroit
+(`MONTANTS_DES_REPAS`, figé par son test, jamais en base) ; quatorze mutations tuées. La base : neuf colonnes NULLES de `pieces`,
+pas une table (le figement vient de `garder_piece_validee`, qui compare la ligne entière ; la contrainte de ligne recalcule la
+part), trois fonctions et une garde security invoker (aucune porte, aucune restrictive). L'essai, d'abord 28/29 : le chef
+d'essai est aussi le super-administrateur, qui passe la garde à l'insertion (la restauration) — le refus se joue sous le compte
+du client d'essai rattaché le temps de l'étape (le motif d'`auteurDeChaqueSeuil.sql`), puis 30/30 ; `seules 27` juste
+(essais communs, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, seconde refusée, retour à la signature, réapplication). La chaîne
+n'a pas été rejouée. `PART_NON_DEDUCTIBLE_PREVUE` n'existe pas encore (rien de branché) ; PARTND-Q1 à Q5 et PARTND-migration.
+
