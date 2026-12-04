@@ -363,6 +363,9 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
 export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   'lecture-partielle': 'l’état de la lecture du dossier, pas un contrôle : l’écran de la révision le dit par son propre '
     + 'bandeau, et n’offre alors aucun geste',
+  // INAL5 : le dossier conservé retient la validation (la garde de la 291), sans rien dire d'un compte.
+  'dossier-conserve': 'l’état du dossier (conservé dix ans après le départ du client), pas le contrôle d’un compte : '
+    + 'l’avis de la coque et les préalables de Clôture le disent',
   // BOR6T-Q2 (A) : la Vue d'ensemble seule le cherche, d'un clic ; la révision ne le fait pas et n'en compte jamais.
   'bordereaux-deposes': 'la présence au dossier d’un document qui n’a pas à y être (un bordereau de télétransmission), pas le '
     + 'contrôle d’un compte : la recherche se fait d’un clic dans la Vue d’ensemble, jamais dans la révision',
