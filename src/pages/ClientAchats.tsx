@@ -9,7 +9,7 @@ import {
   echeanceLueSurLaFacture, LIBELLES_DES_MOYENS, MOYENS_DECLARES, refusDeLaDeclaration, refusDeLEcheance, type PaiementDeclare,
 } from '../lib/achatsClient'
 import {
-  achatsDits, AVOIR_SANS_GESTE, confirmationDuRetraitAuClient, declarationDiteAuClient, estUnAvoir, lotsDeVues, montantSaisi, moyenSaisi, MOTS_DE_L_ECHEANCE,
+  achatsDits, AVOIR_SANS_GESTE, confirmationDuRetraitAuClient, declarationDiteAuClient, declarationsCouvrentLeTtc, estUnAvoir, PAYEE_SANS_GESTE, lotsDeVues, montantSaisi, moyenSaisi, MOTS_DE_L_ECHEANCE,
   origineDeLEcheanceAuClient, PRESENTATION_DE_MES_ACHATS, retraitOffertAuClient, SANS_LA_CASE_ACHATS, type AchatDuClient,
 } from '../lib/achatsClientVue'
 import { lireMesAchats, type MesAchatsLus } from '../lib/achatsClientLecture'
@@ -280,14 +280,20 @@ export default function ClientAchats() {
                   {estUnAvoir(piece) ? (
                     <p className="muted" style={{ margin: '6px 0 0' }}>{AVOIR_SANS_GESTE}</p>
                   ) : ouvert === null ? (
-                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6 }}>
-                      <button type="button" className="btn btn-primary btn-sm" disabled={occupe}
-                        onClick={() => setFormulaire({
-                          pieceId: piece.id, genre: 'paiement', date: aujourdhui, moyen: '',
-                          montant: piece.montant_ttc === null ? '' : String(piece.montant_ttc).replace('.', ','),
-                        })}>
-                        J’ai payé
-                      </button>
+                    <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
+                      {/* ACHREG-Q1 (B) : ses déclarations couvrent le TTC, « J'ai payé » ne s'offre plus, la phrase le dit
+                          (`declarationsCouvrentLeTtc`). La liste n'est montrée que lue en entier, paiements compris. */}
+                      {declarationsCouvrentLeTtc(piece, declarees) ? (
+                        <span className="muted">{PAYEE_SANS_GESTE}</span>
+                      ) : (
+                        <button type="button" className="btn btn-primary btn-sm" disabled={occupe}
+                          onClick={() => setFormulaire({
+                            pieceId: piece.id, genre: 'paiement', date: aujourdhui, moyen: '',
+                            montant: piece.montant_ttc === null ? '' : String(piece.montant_ttc).replace('.', ','),
+                          })}>
+                          J’ai payé
+                        </button>
+                      )}
                       {!lueSurLaFacture && (
                         <button type="button" className="btn btn-outline btn-sm" disabled={occupe}
                           onClick={() => setFormulaire({ pieceId: piece.id, genre: 'echeance', echeance: piece.date_echeance ?? '' })}>

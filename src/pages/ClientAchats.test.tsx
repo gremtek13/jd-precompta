@@ -3,7 +3,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import ClientAchats from './ClientAchats'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_ACHATS, type PaiementDeclare } from '../lib/achatsClient'
-import { AVOIR_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuClient } from '../lib/achatsClientVue'
+import { AVOIR_SANS_GESTE, PAYEE_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuClient } from '../lib/achatsClientVue'
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
 
@@ -161,6 +161,22 @@ describe('« Mes achats »', () => {
     expect(confirmer).toHaveBeenCalledTimes(1)
     expect(confirmer.mock.calls[0][0]).toContain('« facture-octobre.pdf »')
     expect(faux.appels).toEqual([{ nom: 'retirer_paiement_declare', args: { p_paiement_id: 'x1' } }])
+  })
+
+  it('ses déclarations couvrent le TTC : plus de « J’ai payé », la phrase le dit, l’échéance et « Retirer » restent (ACHREG-Q1 (B))', async () => {
+    faux.lecture = lecture([
+      piece({}),
+      piece({ id: 'p2', nom_fichier: 'en-partie.pdf' }),
+    ], [paiement({ montant: 100 }), paiement({ id: 'x2', montant: 20.5 }), paiement({ id: 'x3', piece_id: 'p2', montant: 120.49 })], ['p1', 'p2'])
+    render(<ClientAchats />)
+    const couverte = await carte('facture-octobre.pdf')
+    expect(within(couverte).queryByRole('button', { name: 'J’ai payé' })).toBeNull()
+    expect(within(couverte).getByText(PAYEE_SANS_GESTE)).toBeTruthy()
+    expect(within(couverte).getByRole('button', { name: 'Fixer l’échéance' })).toBeTruthy()
+    expect(within(couverte).getAllByRole('button', { name: 'Retirer' })).toHaveLength(2)
+    const enPartie = await carte('en-partie.pdf')
+    expect(within(enPartie).getByRole('button', { name: 'J’ai payé' })).toBeTruthy()
+    expect(within(enPartie).queryByText(PAYEE_SANS_GESTE)).toBeNull()
   })
 
   it('un avoir (montant négatif) n’offre ni « J’ai payé » ni l’échéance, la phrase le dit ; sa déclaration d’avant se retire encore', async () => {

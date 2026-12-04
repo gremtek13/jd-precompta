@@ -111,10 +111,11 @@ export default function ReglementsSection(props: Props) {
   return (
     <>
       <p className="muted" style={{ marginTop: 0 }}>
+        {/* Côté client, la phrase passe par les mots du client (VOC-Q1 (A), `REECRITURES_CLIENT`). */}
         {espace === 'client'
-          ? 'Tous les encaissements de tes factures, contre-passations et retirés compris, tels que le registre les garde. '
+          ? pourLEspace('client', 'Tous les encaissements de tes factures, contre-passations et retirés compris, tels que le registre les garde. '
             + 'Une ligne ouvre la fenêtre « Encaissements » de sa facture, où tu enregistres, retires, contre-passes ou déclares : '
-            + 'cette liste n’écrit rien.'
+            + 'cette liste n’écrit rien.')
           : 'Tous les encaissements du dossier, contre-passations et retirés compris, tels que le registre les garde. Une ligne '
             + 'ouvre la fenêtre « Encaissements » de sa facture, où vous enregistrez, retirez, contre-passez ou déclarez : cette '
             + 'liste n’écrit rien.'}

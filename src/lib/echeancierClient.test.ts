@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE,
+  AVIS_CVAE_MASQUEE, AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE,
   ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE, REMBOURSEMENT_ATTENDU, composerEcheancier, cotisationSansMontantAPayer, dateEnLettres,
   finDeLaFenetre, montantDit, motsDuClientPour, type CotisationDeLEcheancier, type DossierDeLEcheancier,
 } from './echeancierClient'
@@ -86,11 +86,12 @@ describe('le fiscal, aux mots du client', () => {
   it('aucun mot du cabinet, ni « Checklist », dans aucun texte que le client lit', () => {
     const redevable: DossierDeLEcheancier = { statut_tva: 'redevable', tva_periodicite: 'trimestrielle', mode_comptable: 'tresorerie' }
     const textes = [
-      AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION, ECHEANCIER_LECTURE_PARTIELLE,
-      ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE,
+      AVIS_CVAE_MASQUEE, AVIS_TVA_A_PRECISER, ECHEANCIER_CONDITIONS, ECHEANCIER_ILLISIBLE, ECHEANCIER_INTRODUCTION,
+      ECHEANCIER_LECTURE_PARTIELLE, ECHEANCIER_SANS_MONTANTS, ECHEANCIER_VIDE,
     ]
     for (const aujourdHui of ['2026-11-06', '2027-03-01', '2027-08-20']) {
-      for (const dossier of [redevable, { ...redevable, tva_periodicite: 'mensuelle' as const }]) {
+      // En engagement aussi : la CVAE, retirée en trésorerie (CVAE-Q1 (A)), y garde ses mots.
+      for (const dossier of [redevable, { ...redevable, tva_periodicite: 'mensuelle' as const }, { ...redevable, mode_comptable: 'engagement' as const }]) {
         const cotisations = [cotisation({ echeance: aujourdHui }), cotisation({ id: 'c2', echeance: aujourdHui, previsionnel: true })]
         for (const e of composer({ aujourdHui, dossier, cotisations, avecMontants: true }).echeances) {
           textes.push(e.libelle, e.precision ?? '', dateEnLettres(e))
@@ -147,6 +148,32 @@ describe('la TVA, pour un dossier redevable seulement', () => {
   })
 })
 
+describe('la CVAE, masquée au client d’un dossier en trésorerie (CVAE-Q1 (A))', () => {
+  const dates = ['2026-11-06', '2027-03-01', '2027-05-10', '2027-08-20']
+
+  it('en trésorerie : aucune échéance de CVAE, et la ligne qui le dit', () => {
+    for (const aujourdHui of dates) {
+      const r = composer({ aujourdHui })
+      expect(r.echeances.filter((e) => e.id.startsWith('cvae-')), aujourdHui).toEqual([])
+      expect(r.avisCvae, aujourdHui).toBe(AVIS_CVAE_MASQUEE)
+    }
+  })
+
+  it('en engagement : les trois échéances restent, sous leur condition, sans la ligne', () => {
+    const r = composer({ aujourdHui: '2026-11-06', dossier: { ...SANS_TVA, mode_comptable: 'engagement' } })
+    const cvae = r.echeances.filter((e) => e.id.startsWith('cvae-'))
+    expect(cvae.map((e) => e.id.replace(/-\d{4}$/, '')).sort()).toEqual(['cvae-acompte-juin', 'cvae-acompte-septembre', 'cvae-solde'])
+    for (const e of cvae) expect(e.precision).toMatch(/^Seulement si/)
+    expect(r.avisCvae).toBeNull()
+  })
+
+  it('dossier non lu : le modèle est inconnu, la CVAE reste et rien ne se dit', () => {
+    const r = composer({ aujourdHui: '2026-11-06', dossier: null })
+    expect(r.echeances.some((e) => e.id.startsWith('cvae-'))).toBe(true)
+    expect(r.avisCvae).toBeNull()
+  })
+})
+
 describe('la 2035 selon le modèle comptable (la règle de la Checklist)', () => {
   const dates = ['2026-11-06', '2026-12-20', '2027-03-01', '2027-05-10']
   const ENGAGEMENT: DossierDeLEcheancier = { ...SANS_TVA, mode_comptable: 'engagement' }
@@ -159,11 +186,11 @@ describe('la 2035 selon le modèle comptable (la règle de la Checklist)', () =>
     }
   })
 
-  it('un dossier en trésorerie la garde, et rend le même échéancier que sans le filtre', () => {
+  it('un dossier en trésorerie la garde, et rend le même échéancier que sans le filtre, la CVAE ôtée (CVAE-Q1 (A))', () => {
     const tresorerie = composer({ aujourdHui: '2026-12-20' }).echeances
     expect(tresorerie.some((e) => e.id === 'liasse-2027')).toBe(true)
     const sansLiasse = composer({ aujourdHui: '2026-12-20', dossier: ENGAGEMENT }).echeances
-    expect(tresorerie.filter((e) => !e.id.startsWith('liasse-'))).toEqual(sansLiasse)
+    expect(tresorerie.filter((e) => !e.id.startsWith('liasse-'))).toEqual(sansLiasse.filter((e) => !e.id.startsWith('cvae-')))
   })
 
   it('un dossier non lu n’affirme pas la 2035, le reste du calendrier est inchangé', () => {

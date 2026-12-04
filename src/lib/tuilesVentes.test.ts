@@ -57,7 +57,7 @@ describe('compterLesPastilles', () => {
     const compte = compterLesPastilles('d1', l, 'redevable', AUJOURDHUI)
     expect(compte).toEqual({ etat: 'comptees', aEncaisser: 2, enPartie: 1, aDeclarer: 2, enRetard: 1 })
     // La même chose, recomptée depuis les pastilles elles-mêmes : le module n'a pas d'autre calcul.
-    const encaissements = l.factures.map((f) => pastilleEncaissement(f, l.lignes, l.encaissements, l.parts, 'redevable')?.libelle)
+    const encaissements = l.factures.map((f) => pastilleEncaissement(f, l.lignes, l.encaissements, l.parts, l.factures)?.libelle)
     expect(encaissements.map((t) => t?.split(' — ')[0]))
       .toEqual(['À encaisser', 'Encaissée en partie', 'Encaissée', 'Encaissée', undefined])
     const declarations = l.factures.map((f) => pastilleDeclaration(
@@ -71,11 +71,17 @@ describe('compterLesPastilles', () => {
       .toMatchObject({ etat: 'comptees', aDeclarer: 2, enRetard: 0 })
   })
 
-  it('des factures à un particulier : le statut « Encaissée » est sans objet, rien ne se compte', () => {
+  // ENC-Q1 (A) : le reste à encaisser est un fait, compté quelle que soit l'obligation ; seule la déclaration se tait.
+  it('des factures à un particulier : rien ne se déclare, mais ce qui reste à encaisser se compte', () => {
     const l = listes()
     const aUnParticulier = l.factures.map((f) => ({ ...f, type_client: 'non_assujetti' as const }))
     expect(compterLesPastilles('d1', { ...l, factures: aUnParticulier }, 'redevable', AUJOURDHUI))
-      .toEqual({ etat: 'comptees', aEncaisser: 0, enPartie: 0, aDeclarer: 0, enRetard: 0 })
+      .toEqual({ etat: 'comptees', aEncaisser: 2, enPartie: 1, aDeclarer: 0, enRetard: 0 })
+  })
+
+  it('un dossier exonéré : les factures validées qui attendent leur argent se comptent', () => {
+    expect(compterLesPastilles('d1', listes(), 'exonere', AUJOURDHUI))
+      .toMatchObject({ etat: 'comptees', aEncaisser: 2, enPartie: 1, aDeclarer: 0 })
   })
 
   it('un statut de TVA à préciser : rien ne se déclare d’ici, l’encaissement se compte encore', () => {

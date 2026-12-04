@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react'
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -24,6 +24,7 @@ import { mesDemandesOuvertes, mesDocumentsOuverts } from '../lib/documentsEtDema
 import { lettresDuClientOuvertes, lettresDuClientPrevues } from '../lib/lettresDuClient'
 import { ACHATS_DU_CLIENT_PREVUS } from '../lib/achatsClient'
 import { mesAchatsOuverts } from '../lib/achatsClientVue'
+import { entreesDeLaBarreDuBas } from '../lib/barreDuBasDuClient'
 import { NOTES_DE_FRAIS_PREVUES } from '../lib/notesDeFrais'
 import { mesNotesDeFraisOuvertes } from '../lib/notesDeFraisVue'
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
@@ -204,6 +205,32 @@ function Coque() {
       </button>
     )
   }
+  // LES ENTRÉES DU CLIENT, dans l'ordre de la barre latérale, chacune sous la garde de sa route (App.tsx) et de sa case.
+  // « Mes documents », « Mes lettres de mission », « Mes achats », « Mes notes de frais », « Mes demandes » et « Ma trésorerie »
+  // n'ont jamais été dans la barre du bas du téléphone ; depuis MOB-Q1 (A), seules quatre entrées y restent
+  // (`entreesDeLaBarreDuBas`) : l'accueil, les pièces, et les deux premières ouvertes parmi les ventes, la banque, la caisse et
+  // les comptes. « Mon analyse » (étape B9a) : avec « Mes ventes » ou « Ma banque », comme sa route (lib/analyseClient.ts).
+  // « Mon échéancier » et « Mes informations » (C1) : à tout accès qui lit le dossier entier.
+  const entreesDuClient: { to: string; titre: string; court: string; icone: ReactNode }[] = role !== 'client' ? [] : [
+    { to: '/accueil', titre: 'Accueil', court: 'Accueil', icone: <IconAccueil width={18} height={18} />, ouverte: true },
+    { to: '/mes-pieces', titre: 'Mes pièces', court: 'Pièces', icone: <IconPieces width={18} height={18} />, ouverte: true },
+    { to: '/mes-ventes', titre: 'Mes ventes', court: 'Ventes', icone: <IconFactures width={18} height={18} />, ouverte: mesVentes },
+    { to: '/ma-banque', titre: 'Ma banque', court: 'Banque', icone: <IconBanque width={18} height={18} />, ouverte: maBanque },
+    { to: '/ma-caisse', titre: 'Ma caisse', court: 'Caisse', icone: <IconCaisse width={18} height={18} />, ouverte: maCaisse },
+    { to: '/mes-comptes', titre: 'Mes comptes', court: 'Comptes', icone: <IconBilan width={18} height={18} />, ouverte: mesComptes },
+    { to: '/mes-documents', titre: 'Mes documents', court: 'Docs', icone: <IconDocuments width={18} height={18} />, ouverte: mesDocuments },
+    { to: '/mes-lettres-de-mission', titre: 'Mes lettres de mission', court: 'Lettres', icone: <IconDocuments width={18} height={18} />, ouverte: mesLettres },
+    { to: '/mes-achats', titre: 'Mes achats', court: 'Achats', icone: <IconVirements width={18} height={18} />, ouverte: mesAchats },
+    { to: '/mes-notes-de-frais', titre: 'Mes notes de frais', court: 'Frais', icone: <IconEcritures width={18} height={18} />, ouverte: mesNotesDeFrais },
+    { to: '/mes-demandes', titre: 'Mes demandes', court: 'Demandes', icone: <IconChecklist width={18} height={18} />, ouverte: mesDemandes },
+    { to: '/mon-analyse', titre: 'Mon analyse', court: 'Analyse', icone: <IconStatistiques width={18} height={18} />, ouverte: ouverte('/mon-analyse') && monAnalyseOuverte(mesVentes, maBanque) },
+    { to: '/ma-tresorerie', titre: 'Ma trésorerie', court: 'Trésorerie', icone: <IconTresorerie width={18} height={18} />, ouverte: maTresorerie },
+    { to: '/mon-echeancier', titre: 'Mon échéancier', court: 'Échéances', icone: <IconEcheancier width={18} height={18} />, ouverte: dossierEntier },
+    { to: '/mes-informations', titre: 'Mes informations', court: 'Infos', icone: <IconInformations width={18} height={18} />, ouverte: dossierEntier },
+    { to: '/ma-simulation', titre: 'Ma simulation', court: 'Simu', icone: <IconEstimation width={18} height={18} />, ouverte: ouverte('/ma-simulation') },
+  ].filter((e) => e.ouverte)
+  const barreDuBas = entreesDeLaBarreDuBas(entreesDuClient.map((e) => e.to))
+
   // Les entrées du menu du compte, les MÊMES dans le menu du bas de la barre (ordinateur) et dans le
   // menu « … » (téléphone) : les écrire deux fois, c'est attendre le jour où l'un gagne une entrée que
   // l'autre n'a pas. L'apparence du cabinet est réservée au chef, comme sa page ; l'installation
@@ -416,126 +443,17 @@ function Coque() {
               <span className="nav-label-court">Comptes</span>
             </NavLink>
           )}
-          {role === 'client' && (
-            <>
-              <NavLink to="/accueil" title="Accueil" className={({ isActive }) => (isActive ? 'active' : '')}>
-                <IconAccueil width={18} height={18} />
-                <span className="nav-label-full">Accueil</span>
-                <span className="nav-label-court">Accueil</span>
-              </NavLink>
-              <NavLink to="/mes-pieces" title="Mes pièces" className={({ isActive }) => (isActive ? 'active' : '')}>
-                <IconPieces width={18} height={18} />
-                <span className="nav-label-full">Mes pièces</span>
-                <span className="nav-label-court">Pièces</span>
-              </NavLink>
-              {mesVentes && (
-                <NavLink to="/mes-ventes" title="Mes ventes" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconFactures width={18} height={18} />
-                  <span className="nav-label-full">Mes ventes</span>
-                  <span className="nav-label-court">Ventes</span>
-                </NavLink>
-              )}
-              {maBanque && (
-                <NavLink to="/ma-banque" title="Ma banque" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconBanque width={18} height={18} />
-                  <span className="nav-label-full">Ma banque</span>
-                  <span className="nav-label-court">Banque</span>
-                </NavLink>
-              )}
-              {maCaisse && (
-                <NavLink to="/ma-caisse" title="Ma caisse" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconCaisse width={18} height={18} />
-                  <span className="nav-label-full">Ma caisse</span>
-                  <span className="nav-label-court">Caisse</span>
-                </NavLink>
-              )}
-              {mesComptes && (
-                <NavLink to="/mes-comptes" title="Mes comptes" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconBilan width={18} height={18} />
-                  <span className="nav-label-full">Mes comptes</span>
-                  <span className="nav-label-court">Comptes</span>
-                </NavLink>
-              )}
-              {/* « Mes documents », « Mes lettres de mission », « Mes demandes », « Mes achats » et « Mes notes de frais » ne sont pas
-                  dans la barre du bas du téléphone (`nav-hors-barre-du-bas`, index.css) : avec elles, jusqu'à quinze entrées, elle ne
-                  tient plus à 390 px (banc des débordements, passes `client` à `client-documents`) ; l'accueil porte leurs tuiles
-                  (ClientHome). Sur ordinateur, elles restent dans la barre latérale. */}
-              {mesDocuments && (
-                <NavLink to="/mes-documents" title="Mes documents" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconDocuments width={18} height={18} />
-                  <span className="nav-label-full">Mes documents</span>
-                  <span className="nav-label-court">Docs</span>
-                </NavLink>
-              )}
-              {mesLettres && (
-                <NavLink to="/mes-lettres-de-mission" title="Mes lettres de mission" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconDocuments width={18} height={18} />
-                  <span className="nav-label-full">Mes lettres de mission</span>
-                  <span className="nav-label-court">Lettres</span>
-                </NavLink>
-              )}
-              {mesAchats && (
-                <NavLink to="/mes-achats" title="Mes achats" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconVirements width={18} height={18} />
-                  <span className="nav-label-full">Mes achats</span>
-                  <span className="nav-label-court">Achats</span>
-                </NavLink>
-              )}
-              {mesNotesDeFrais && (
-                <NavLink to="/mes-notes-de-frais" title="Mes notes de frais" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconEcritures width={18} height={18} />
-                  <span className="nav-label-full">Mes notes de frais</span>
-                  <span className="nav-label-court">Frais</span>
-                </NavLink>
-              )}
-              {mesDemandes && (
-                <NavLink to="/mes-demandes" title="Mes demandes" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconChecklist width={18} height={18} />
-                  <span className="nav-label-full">Mes demandes</span>
-                  <span className="nav-label-court">Demandes</span>
-                </NavLink>
-              )}
-              {/* « Mon analyse » (étape B9a) : avec « Mes ventes » ou « Ma banque », comme sa route (lib/analyseClient.ts). */}
-              {ouverte('/mon-analyse') && monAnalyseOuverte(mesVentes, maBanque) && (
-                <NavLink to="/mon-analyse" title="Mon analyse" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconStatistiques width={18} height={18} />
-                  <span className="nav-label-full">Mon analyse</span>
-                  <span className="nav-label-court">Analyse</span>
-                </NavLink>
-              )}
-              {/* Hors de la barre du bas du téléphone (`nav-hors-barre-du-bas`, index.css) : à dix entrées, elle ne tient plus à
-                  390 px ; la tuile de l'accueil y mène (ClientHome). Sur ordinateur, l'entrée reste dans la barre latérale. */}
-              {maTresorerie && (
-                <NavLink to="/ma-tresorerie" title="Ma trésorerie" className={({ isActive }) => `nav-hors-barre-du-bas${isActive ? ' active' : ''}`}>
-                  <IconTresorerie width={18} height={18} />
-                  <span className="nav-label-full">Ma trésorerie</span>
-                  <span className="nav-label-court">Trésorerie</span>
-                </NavLink>
-              )}
-              {/* « Mon échéancier » (ligne 51.5, étape C1) et « Mes informations » : à tout accès qui lit le dossier entier. */}
-              {dossierEntier && (
-                <NavLink to="/mon-echeancier" title="Mon échéancier" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconEcheancier width={18} height={18} />
-                  <span className="nav-label-full">Mon échéancier</span>
-                  <span className="nav-label-court">Échéances</span>
-                </NavLink>
-              )}
-              {dossierEntier && (
-                <NavLink to="/mes-informations" title="Mes informations" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconInformations width={18} height={18} />
-                  <span className="nav-label-full">Mes informations</span>
-                  <span className="nav-label-court">Infos</span>
-                </NavLink>
-              )}
-              {ouverte('/ma-simulation') && (
-                <NavLink to="/ma-simulation" title="Ma simulation" className={({ isActive }) => (isActive ? 'active' : '')}>
-                  <IconEstimation width={18} height={18} />
-                  <span className="nav-label-full">Ma simulation</span>
-                  <span className="nav-label-court">Simu</span>
-                </NavLink>
-              )}
-            </>
-          )}
+          {/* Les entrées du client, écrites une fois (`entreesDuClient`). Sur téléphone, la barre du bas n'en porte que quatre
+              (MOB-Q1 (A), lib/barreDuBasDuClient.ts) : les autres y portent `nav-hors-barre-du-bas` (index.css) et vivent dans le
+              menu « … » de la barre du haut, et dans les tuiles de l'accueil (ClientHome). Sur ordinateur, toutes restent ici. */}
+          {role === 'client' && entreesDuClient.map((e) => (
+            <NavLink key={e.to} to={e.to} title={e.titre}
+              className={({ isActive }) => [barreDuBas.has(e.to) ? null : 'nav-hors-barre-du-bas', isActive ? 'active' : null].filter(Boolean).join(' ')}>
+              {e.icone}
+              <span className="nav-label-full">{e.titre}</span>
+              <span className="nav-label-court">{e.court}</span>
+            </NavLink>
+          ))}
         </nav>
 
         {role === 'cabinet' && (
@@ -592,6 +510,14 @@ function Coque() {
           </button>
           {menuOuvert && (
             <div className="options-menu">
+              {/* MOB-Q1 (A) : sur téléphone, les entrées du client que la barre du bas ne porte pas, avant celles du compte. */}
+              {entreesDuClient.filter((e) => !barreDuBas.has(e.to)).map((e) => (
+                <NavLink key={e.to} to={e.to} className={({ isActive }) => `nav-menu-item${isActive ? ' active' : ''}`}
+                  onClick={() => setMenuOuvert(false)}>
+                  {e.icone}
+                  {e.titre}
+                </NavLink>
+              ))}
               {entreesDuCompte(() => setMenuOuvert(false))}
             </div>
           )}

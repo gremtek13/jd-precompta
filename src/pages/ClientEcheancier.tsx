@@ -65,6 +65,7 @@ export default function ClientEcheancier() {
           <>
             {echeancier.avisTva && <p className="echeancier-note">{echeancier.avisTva}</p>}
             {echeancier.avisImpot && <p className="echeancier-note">{echeancier.avisImpot}</p>}
+            {echeancier.avisCvae && <p className="echeancier-note">{echeancier.avisCvae}</p>}
             <p className="echeancier-note">{ECHEANCIER_CONDITIONS}</p>
             {!montantsLus && (droitIllisible !== null
               ? <p className="echeancier-note error-text" title={droitIllisible}>{ECHEANCIER_MONTANTS_INVERIFIABLES}</p>

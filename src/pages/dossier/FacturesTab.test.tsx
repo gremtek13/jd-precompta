@@ -711,7 +711,7 @@ describe('FacturesTab — l’encaissement de chaque facture', () => {
     faux.parts = [partDe('f2', 600), partDe('f3', 1200)]
   }
 
-  it('« À encaisser », « Encaissée en partie — … sur … », « Encaissée » ; rien pour un particulier', async () => {
+  it('« À encaisser », « Encaissée en partie — … sur … », « Encaissée » ; un particulier aussi (ENC-Q1 (A))', async () => {
     poserQuatre()
     monter()
     within(await ligne('CLINIQUE DU PARC')).getByText('À encaisser')
@@ -719,7 +719,9 @@ describe('FacturesTab — l’encaissement de chaque facture', () => {
     within(await ligne('CENTRE SOLDÉ')).getByText('Encaissée')
     const ligneParticulier = await ligne('PARTICULIER')
     const particulier = within(ligneParticulier)
-    expect(particulier.queryByText(/^(À encaisser|Encaissée)/)).toBeNull()
+    // ENC-Q1 (A) : le reste à encaisser est un fait, dit même quand l'encaissement ne se déclare pas.
+    particulier.getByText('À encaisser')
+    expect(particulier.queryByText(/^(À déclarer|Déclaration en retard)$/)).toBeNull()
     // Le geste reste : l'encaissement d'un particulier s'enregistre aussi, il ne se déclare pas.
     gesteDeLigne(ligneParticulier, 'Encaissements')
   })

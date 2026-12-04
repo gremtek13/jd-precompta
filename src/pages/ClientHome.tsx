@@ -7,7 +7,9 @@ import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../l
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
-import { IconBanque, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
+import { IconBanque, IconBilan, IconCaisse, IconCamera, IconChecklist, IconDocuments, IconEcheancier, IconEcritures, IconEstimation, IconFactures, IconStatistiques, IconTresorerie, IconInformations, IconVirements } from '../components/icons'
+import { monAnalyseOuverte } from '../lib/analyseClient'
+import { mesComptesOuverts, SITUATIONS_PUBLIEES_EXPORTEES } from '../lib/situationsPubliees'
 import EcheancierAccueil from './EcheancierAccueil'
 import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
@@ -95,6 +97,10 @@ export default function ClientHome() {
   const banqueOuverte = routeDuClientOuverte('/ma-banque', ouverts) && maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)
   // « Ma caisse » (ligne 26.6, étape C12a) : sa tuile, sous la même garde que son entrée.
   const caisseOuverte = routeDuClientOuverte('/ma-caisse', ouverts) && maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse)
+  // MOB-Q1 (A) : « Mes ventes », « Mes comptes » et « Mon analyse » ont leur tuile, sous la même garde que leur entrée de la
+  // coque — sur téléphone, la barre du bas ne porte plus que quatre entrées (lib/barreDuBasDuClient.ts).
+  const comptesOuverts = routeDuClientOuverte('/mes-comptes', ouverts) && mesComptesOuverts(SITUATIONS_PUBLIEES_EXPORTEES, droits.comptes)
+  const analyseOuverte = routeDuClientOuverte('/mon-analyse', ouverts) && monAnalyseOuverte(ventesOuvertes, banqueOuverte)
   // « Ma trésorerie » (étape C8) : sa tuile, sous la même garde que son entrée et sa route. Sur téléphone, son entrée n'est pas
   // dans la barre du bas, qui ne tient pas dix entrées à 390 px (index.css, `nav-hors-barre-du-bas`) : la tuile y mène.
   const tresorerieOuverte = routeDuClientOuverte('/ma-tresorerie', ouverts) && maTresorerieOuverte(TRESORERIE_A_90_JOURS_OFFERTE, banqueOuverte)
@@ -417,6 +423,13 @@ export default function ClientHome() {
             ? 'Dépose des fichiers et vois ce qu’il manque encore à ton dossier.'
             : 'Dépose des fichiers et retrouve ceux que tu as envoyés.'}</span>
         </Link>
+        {ventesOuvertes && (
+          <Link to="/mes-ventes" className="tuile">
+            <span className="tuile-icone"><IconFactures width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes ventes</span>
+            <span className="tuile-desc">Tes factures et tes devis, ce que tes clients t’ont réglé.</span>
+          </Link>
+        )}
         {banqueOuverte && (
           <Link to="/ma-banque" className="tuile">
             <span className="tuile-icone"><IconBanque width={24} height={24} /></span>
@@ -471,6 +484,20 @@ export default function ClientHome() {
             <span className="tuile-icone"><IconEcritures width={24} height={24} /></span>
             <span className="tuile-libelle">Mes notes de frais</span>
             <span className="tuile-desc">Les dépenses que tu as avancées pour ton activité, à faire rembourser.</span>
+          </Link>
+        )}
+        {comptesOuverts && (
+          <Link to="/mes-comptes" className="tuile">
+            <span className="tuile-icone"><IconBilan width={24} height={24} /></span>
+            <span className="tuile-libelle">Mes comptes</span>
+            <span className="tuile-desc">La situation que ton cabinet a publiée pour toi.</span>
+          </Link>
+        )}
+        {analyseOuverte && (
+          <Link to="/mon-analyse" className="tuile">
+            <span className="tuile-icone"><IconStatistiques width={24} height={24} /></span>
+            <span className="tuile-libelle">Mon analyse</span>
+            <span className="tuile-desc">Tes indicateurs, et ce qui a bougé dans ton espace.</span>
           </Link>
         )}
         {/* « Mon échéancier » et « Mes informations » : à l'accès qui lit le dossier entier (B6b, seconde partie). */}
