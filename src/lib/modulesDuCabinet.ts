@@ -1,5 +1,6 @@
 import type { DossierTab } from './ongletsDossier'
 import type { DroitsAcces, Domaine } from './droitsAcces'
+import { CASE_DOSSIER_PREVUE } from './caseDossier'
 
 // LES OPTIONS PAR CABINET : LES MODULES ET CE QUI LEUR APPARTIENT (conception 56, lot OPT2 ; la demande du cabinet du
 // 17/11/2026, « que je puisse choisir quelle option a chaque cabinet », et sa recherche du 19/11/2026 : où régler
@@ -368,9 +369,10 @@ export const ROUTES_HORS_DES_MODULES: Readonly<Record<string, string>> = {
 
 /**
  * Le module de chaque case d'un accès client (§ 1.3) : une case ne s'offre que si son module est ouvert ; cochée, elle
- * reste en base quand il se ferme (`memberships` intacte : le rouvrir rend l'accès tel qu'il était, § 3.3).
+ * reste en base quand il se ferme (`memberships` intacte : le rouvrir rend l'accès tel qu'il était, § 3.3). Toutes les cases
+ * que `Domaine` connaît, « Dossier » comprise (B6b) : la recherche d'un module (`moduleDeLaCase`) est totale.
  */
-export const MODULE_DE_LA_CASE: Readonly<Record<Domaine, Module>> = {
+const MODULE_DE_CHAQUE_CASE: Readonly<Record<Domaine, Module>> = {
   ventes: 'facturation',
   banque: 'espace_client',
   caisse: 'socle',
@@ -378,18 +380,33 @@ export const MODULE_DE_LA_CASE: Readonly<Record<Domaine, Module>> = {
   achats: 'espace_client',
   frais: 'espace_client',
   documents: 'espace_client',
+  // « Dossier » (B6a, conception 61, la migration `case_dossier_de_l_acces`, préparée le 04/12/2026) : la lecture de tout le
+  // dossier — ses pièces, ses documents —, du socle comme « Mes pièces » (B6A-Q1, recommandé, pas encore tranché).
+  dossier: 'socle',
+}
+
+/** Le module d'une case, qu'elle soit déclarée ou encore préparée. */
+export function moduleDeLaCase(domaine: Domaine): Module {
+  return MODULE_DE_CHAQUE_CASE[domaine]
 }
 
 /**
- * Le module d'une case qu'une migration PRÉPARÉE ajoute à `memberships` avant que `Domaine` ne la connaisse : déclaré dès la
- * préparée (modulesDeclares.test.ts lit les colonnes `droit_*` de l'export ET des préparées). « Dossier » (B6a, conception 61,
- * la migration `case_dossier_de_l_acces`, préparée le 04/12/2026, `CASE_DOSSIER_PREVUE` baissé) : la lecture de tout le
- * dossier — ses pièces, ses documents —, du socle comme « Mes pièces » (B6A-Q1, recommandé). Aucun écran ne la lit ; B6b
- * l'ajoutera à `Domaine`, et la clé passera d'ici dans `MODULE_DE_LA_CASE` (déclarée aux deux, une faute du relevé).
+ * Les deux déclarations des cases, selon que la migration de « Dossier » est en base (`CASE_DOSSIER_PREVUE`) : baissé, sa clé
+ * est une case PRÉPARÉE (`MODULE_DES_CASES_PREPAREES` : modulesDeclares.test.ts lit les colonnes `droit_*` de l'export ET des
+ * préparées) et les cases déclarées sont les sept d'hier ; levé (B6b), elle passe dans `MODULE_DE_LA_CASE` — déclarée aux
+ * deux, une faute du relevé.
  */
-export const MODULE_DES_CASES_PREPAREES: Readonly<Record<'dossier', Module>> = {
-  dossier: 'socle',
+export function modulesDesCasesSelon(caseDossierEnBase: boolean): {
+  declarees: Readonly<Record<string, Module>>
+  preparees: Readonly<Record<string, Module>>
+} {
+  const { dossier, ...sept } = MODULE_DE_CHAQUE_CASE
+  return caseDossierEnBase ? { declarees: { ...sept, dossier }, preparees: {} } : { declarees: sept, preparees: { dossier } }
 }
+
+export const MODULE_DE_LA_CASE: Readonly<Record<string, Module>> = modulesDesCasesSelon(CASE_DOSSIER_PREVUE).declarees
+
+export const MODULE_DES_CASES_PREPAREES: Readonly<Record<string, Module>> = modulesDesCasesSelon(CASE_DOSSIER_PREVUE).preparees
 
 /** Les Edge Functions (les sous-dossiers de supabase/functions/). */
 export const FONCTIONS_EDGE = [
@@ -492,9 +509,9 @@ export function routeDuCabinetOuverte(route: RouteDuCabinet, ouverts: readonly M
  * reviennent identiques, champ par champ.
  */
 export function droitsMasques(droits: DroitsAcces, ouverts: readonly ModuleOptionnel[]): DroitsAcces {
-  const masque = (d: Domaine) => droits[d] && estOuvert(MODULE_DE_LA_CASE[d], ouverts)
+  const masque = (d: Domaine) => droits[d] && estOuvert(moduleDeLaCase(d), ouverts)
   return {
     ventes: masque('ventes'), banque: masque('banque'), caisse: masque('caisse'), comptes: masque('comptes'),
-    achats: masque('achats'), frais: masque('frais'), documents: masque('documents'),
+    achats: masque('achats'), frais: masque('frais'), documents: masque('documents'), dossier: masque('dossier'),
   }
 }

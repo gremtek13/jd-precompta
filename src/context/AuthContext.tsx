@@ -8,16 +8,19 @@ import { AUCUN_RETOUR, AVIS_LIEN_SANS_SESSION, avisDuRefus, type RetourDuLien } 
 import { droitsParDossier, type DroitsAcces } from '../lib/droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from '../lib/situationsPubliees'
 import { TROIS_CASES_EXPORTEES } from '../lib/troisCasesDeLAcces'
+import { CASE_DOSSIER_PREVUE, colonnesAvecLaCaseDossier } from '../lib/caseDossier'
 
 // Les colonnes des droits d'un accès. « Comptes » (étape C4b) n'est demandée qu'avec sa migration : avant, la colonne n'existe
 // pas, et la lecture échouerait — l'échec tombant du côté fermé, le client perdrait tous ses droits. Typée comme la forme
 // la plus longue : drapeau baissé, `droit_comptes` manque à la ligne, et `droitsDeLaLigne` n'en accorde aucun.
+// « Dossier » (B6b) de même, sous `CASE_DOSSIER_PREVUE` : baissé, les colonnes d'hier au caractère près, et la case fausse.
 const COLONNES_DES_DROITS = (TROIS_CASES_EXPORTEES
-  ? 'dossier_id, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
+  ? colonnesAvecLaCaseDossier(
+    'dossier_id, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents', CASE_DOSSIER_PREVUE)
   : SITUATIONS_PUBLIEES_EXPORTEES
     ? 'dossier_id, droit_ventes, droit_banque, droit_caisse, droit_comptes'
     : 'dossier_id, droit_ventes, droit_banque, droit_caisse'
-) as 'dossier_id, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
+) as 'dossier_id, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, droit_dossier'
 
 export type Role = 'cabinet' | 'client' | null
 

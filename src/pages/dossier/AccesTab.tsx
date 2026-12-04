@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
-import { estOuvert, MODULE_DE_LA_CASE } from '../../lib/modulesDuCabinet'
+import { estOuvert, moduleDeLaCase } from '../../lib/modulesDuCabinet'
 import DeuxFacteursDesComptes from '../../components/DeuxFacteursDesComptes'
 import { casesDesAcces } from '../../lib/deuxFacteursExiges'
 import { supabase } from '../../lib/supabase'
@@ -19,8 +19,12 @@ import {
   CE_QUE_DONNE_UN_ACCES, DOMAINES, ceQueDisentLesCasesDuDossier, ceQueDitLaCaseCaisse, ceQueDitLaCaseComptes, changementApplique,
   ceQueDitLaBanqueDeLaPrevision,
   confirmationDeLaCaseCaisse, demandeDeChangement, droitsDeLaLigne, enumeration, gesteDeLaCase, libelleDeLaCase, messageDuRefus,
-  refusDeLaCase, type Domaine,
+  refusDeLaCase, type Domaine, ceQueDitLaCaseDossier, refusDeLaCaseDossierDansLAcces,
 } from '../../lib/droitsAcces'
+import {
+  accesCreeDansLaListe, CASE_DOSSIER_PREVUE, colonnesAvecLaCaseDossier, dossierNonCocheALaCreation, LIBELLE_DU_DIRIGEANT,
+  LIBELLE_DU_SALARIE, QUESTION_DU_PROFIL, raisonSansLeSalarie, refusDuProfil, type ProfilDeLAcces,
+} from '../../lib/caseDossier'
 import { lireLeReglageDuDossier, type LectureDuReglage } from '../../lib/reglageDuDossierLecture'
 import {
   CE_QUE_FAIT_LA_NATURE, NATURE_NON_ENREGISTREE, categoriesDeLaNature, natureDite, phraseDeLaNature, refusDeLaNature,
@@ -52,17 +56,25 @@ import { typo } from '../../lib/typographie'
 // Les colonnes d'un accès. « Comptes » (étape C4b) n'est demandée qu'avec sa migration : avant, la colonne n'existe pas.
 // Typée comme la forme la plus longue : drapeau baissé, `droit_comptes` manque à la ligne, et `droitsDeLaLigne` n'en
 // accorde aucun.
+// « Dossier » (B6b) de même, sous `CASE_DOSSIER_PREVUE` : baissé, les colonnes d'hier au caractère près.
 const COLONNES_DES_ACCES = (TROIS_CASES_EXPORTEES
-  ? 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
+  ? colonnesAvecLaCaseDossier(
+    'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents',
+    CASE_DOSSIER_PREVUE)
   : SITUATIONS_PUBLIEES_EXPORTEES
     ? 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes'
     : 'id, user_id, email, droit_ventes, droit_banque, droit_caisse'
-) as 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents'
+) as 'id, user_id, email, droit_ventes, droit_banque, droit_caisse, droit_comptes, droit_achats, droit_frais, droit_documents, droit_dossier'
+
+// Ce qui est vrai AUJOURD'HUI des lectures du client (B6-Q1 (A)) : la base ouvre encore à tout accès le dossier entier, case
+// « Dossier » ou non — un accès ne s'ouvre donc qu'au dirigeant, et l'option « Un salarié » se dit sans s'offrir. Rien du
+// resserrement ici : il se présente au cabinet à part, et c'est lui qui changera cette ligne.
+const LECTURES_DU_CLIENT_RESSERREES = false
 
 // Un accès tel que l'onglet le lit : la personne, et ses trois droits (espace client, étape P1 ; « Caisse » depuis l'étape
 // C11 de la ligne 26.6 — voir lib/droitsAcces.ts).
 type AccesLu = Pick<Membership, 'id' | 'user_id' | 'email' | 'droit_ventes' | 'droit_banque' | 'droit_caisse' | 'droit_comptes'
-  | 'droit_achats' | 'droit_frais' | 'droit_documents'>
+  | 'droit_achats' | 'droit_frais' | 'droit_documents'> & { droit_dossier?: boolean }
 
 export default function AccesTab({
   dossierId, dossierNom, codeEmail, versionDuDossier, onNatureUpdated, onDossierARelire,
@@ -81,7 +93,7 @@ export default function AccesTab({
   // cochée, elle reste en base (§ 3.3), et la confirmation du retrait d'un accès la nomme toujours (`DOMAINES`). Le drapeau
   // baissé : toutes les cases d'hier.
   const { ouverts } = useModulesOuverts()
-  const casesDesModulesOuverts = DOMAINES.filter((d) => estOuvert(MODULE_DE_LA_CASE[d.domaine], ouverts))
+  const casesDesModulesOuverts = DOMAINES.filter((d) => estOuvert(moduleDeLaCase(d.domaine), ouverts))
   const [rows, setRows] = useState<AccesLu[]>([])
   // Le dossier du cabinet ne reçoit aucun accès client (ligne 47, LM2) : la désignation, lue pour CE dossier (une lecture qui ne
   // rejette jamais, gardée avec l'identifiant), juge le formulaire AVANT le clic. Drapeau baissé, rien ne se lit et le
@@ -100,7 +112,10 @@ export default function AccesTab({
   // Le rattachement d'un compte que ce cabinet ne connaît pas, ou plus (23-Q2, décision du cabinet du 18/10/2026) : la
   // fonction a refusé la création en disant qu'une confirmation est possible. L'adresse et le mot de passe sont gardés
   // TELS QU'ILS SONT PARTIS : la fenêtre nomme l'adresse que le second appel enverra, quoi qu'il arrive ensuite au champ.
-  const [aRattacher, setARattacher] = useState<{ email: string; password: string } | null>(null)
+  const [aRattacher, setARattacher] = useState<{ email: string; password: string; profil: ProfilDeLAcces | null } | null>(null)
+  // La réponse à « Pour qui est cet accès ? » (B6-Q3 (A), sous `CASE_DOSSIER_PREVUE`) : nulle à chaque formulaire, aucun choix
+  // d'office ; gardée TELLE QU'ELLE EST PARTIE avec le rattachement, comme l'adresse.
+  const [profil, setProfil] = useState<ProfilDeLAcces | null>(null)
   // La case de la fenêtre du rattachement (ACCES-Q1 (A)) : envoyer aussi au titulaire le lien « Mot de passe oublié ». Cochée à
   // chaque ouverture de la fenêtre ; lue au clic sur « Rattacher ce compte », jamais après.
   const [lienAuRattachement, setLienAuRattachement] = useState(true)
@@ -181,7 +196,8 @@ export default function AccesTab({
   // Ce que le dernier envoi a donné, avec l'adresse VISÉE au clic (pas celle d'une ligne relue depuis).
   const [avisLien, setAvisLien] = useState<{ envoye: boolean; texte: string } | null>(null)
 
-  async function load() {
+  // Rend la liste lue (nulle si une lecture plus récente l'a dépassée) : la création y retrouve l'accès qu'elle vient d'ouvrir.
+  async function load(): Promise<{ lignes: AccesLu[]; complete: boolean } | null> {
     const numero = ++derniereLecture.current
     setRelecture(true)
     // Par `lireTout`, qui dit si la liste est COMPLÈTE : une poignée de personnes aujourd'hui, mais ses cases écrivent
@@ -199,7 +215,7 @@ export default function AccesTab({
       lireLeReglageDuDossier(dossierId),
       lireLesCategoriesDeLaNature(dossierId),
     ])
-    if (numero !== derniereLecture.current) return
+    if (numero !== derniereLecture.current) return null
     setReglageLu(reglageRelu)
     setCategoriesLues(categoriesRelues)
     setNatureChoisie(null)
@@ -210,6 +226,7 @@ export default function AccesTab({
     setLectureNo(numero)
     setChargement(false)
     setRelecture(false)
+    return { lignes: lecture.lignes, complete: lecture.complete }
   }
 
   useEffect(() => { load() }, [dossierId])
@@ -227,6 +244,13 @@ export default function AccesTab({
       setAvisCreation(null)
       return
     }
+    // « Pour qui est cet accès ? » (B6-Q3 (A)) : sans réponse, ou un salarié qui ne s'offre pas encore, rien ne part.
+    const refusProfil = CASE_DOSSIER_PREVUE ? refusDuProfil(profil, LECTURES_DU_CLIENT_RESSERREES) : null
+    if (refusProfil !== null) {
+      setError(refusProfil)
+      setAvisCreation(null)
+      return
+    }
     creationEnCours.current = true
     setInviting(true)
     setError(null)
@@ -235,7 +259,7 @@ export default function AccesTab({
     setAvisCreation(null)
     setARattacher(null)
     try {
-      await envoyerLaCreation(email, password, false)
+      await envoyerLaCreation(email, password, false, profil)
     } catch (err) {
       setError(messageErreur(err))
     } finally {
@@ -258,7 +282,7 @@ export default function AccesTab({
     setError(null)
     if (avecLeLien) setAvisLien(null)
     try {
-      await envoyerLaCreation(demande.email, demande.password, true)
+      await envoyerLaCreation(demande.email, demande.password, true, demande.profil)
       // ACCES-Q1 (A) : le lien part APRÈS le rattachement réussi (un refus l'a levé avant), sous le verrou des liens, par le
       // même appel que celui de la liste ; son échec se dit sans rien défaire : le compte reste rattaché.
       if (avecLeLien) {
@@ -286,7 +310,7 @@ export default function AccesTab({
   // L'appel de create-client-access, toujours sous le verrou de son appelant : la création (`confirme` faux), ou le
   // rattachement confirmé d'un compte que ce cabinet ne connaît pas (`confirme` vrai, 23-Q2). L'adresse et le mot de
   // passe sont ceux qui PARTENT : l'avis nomme l'adresse envoyée, le champ se vide après. Lève sur un refus, qui se dit.
-  async function envoyerLaCreation(adresse: string, motDePasse: string, confirme: boolean) {
+  async function envoyerLaCreation(adresse: string, motDePasse: string, confirme: boolean, profilDeLAcces: ProfilDeLAcces | null) {
     // Passe par une fonction Edge (clé de service) plutôt qu'un signUp() classique côté navigateur :
     // retirer un accès (bouton "Retirer" ci-dessous) ne supprime que la ligne memberships, jamais le
     // compte Auth sous-jacent — un signUp() sur la même adresse pour un autre dossier échouerait donc
@@ -308,7 +332,7 @@ export default function AccesTab({
       // Le marqueur ne vaut qu'au PREMIER appel : un appel déjà confirmé qui le rendrait encore ne rouvre pas la fenêtre
       // (aucune boucle), il se dit comme tout refus.
       if (!confirme && await refusARattacher(copie)) {
-        setARattacher({ email: adresse, password: motDePasse })
+        setARattacher({ email: adresse, password: motDePasse, profil: profilDeLAcces })
         setLienAuRattachement(true)
         return
       }
@@ -319,8 +343,37 @@ export default function AccesTab({
     setAvisCreation(avisDeLAccesCree(adresse, compteDeLaReponse(data)))
     setEmail('')
     setPassword('')
+    setProfil(null)
     // Attendue : le verrou de l'appelant ne se relâche qu'une fois la liste relue.
-    await load()
+    const relue = await load()
+    // Le dirigeant (B6-Q3 (A)) : la case « Dossier » se coche sitôt l'accès relu, par `changer_droits_acces` comme un clic ; un
+    // échec se dit sans rien défaire — l'accès reste, sans elle, et la liste la montre décochée.
+    if (CASE_DOSSIER_PREVUE && profilDeLAcces === 'dirigeant') {
+      const raison = await cocherLeDossierDuDirigeant(relue, adresse)
+      if (raison !== null) setError(dossierNonCocheALaCreation(adresse, raison))
+    }
+  }
+
+  // La case « Dossier » du dirigeant, à la création : sous le verrou des cases, l'accès retrouvé dans la liste relue en entier ;
+  // rend la raison d'un échec, nulle quand la base a rendu la case cochée.
+  async function cocherLeDossierDuDirigeant(
+    relue: { lignes: AccesLu[]; complete: boolean } | null, adresse: string,
+  ): Promise<string | null> {
+    if (relue === null) return 'une autre lecture de la liste est passée devant'
+    const trouve = accesCreeDansLaListe(relue.lignes, relue.complete, adresse)
+    if ('raison' in trouve) return trouve.raison
+    if (ecritureDroitsEnCours.current) return 'une autre case était en cours d’écriture'
+    ecritureDroitsEnCours.current = true
+    try {
+      const { data, error: erreurEcriture } = await supabase.rpc('changer_droits_acces', demandeDeChangement(trouve.id, 'dossier', true))
+      const raison = erreurEcriture
+        ? messageErreur(erreurEcriture, 'refus de la base')
+        : changementApplique(data, 'dossier', true) ? null : 'la base n’a pas rendu la case cochée'
+      await load()
+      return raison
+    } finally {
+      ecritureDroitsEnCours.current = false
+    }
   }
 
   // Une case cochée ou décochée : `changer_droits_acces`, la seule écriture des droits — `memberships` n'a aucune policy de
@@ -336,7 +389,7 @@ export default function AccesTab({
   function changerDroit(acces: AccesLu, domaine: Domaine, valeur: boolean) {
     if (ecritureDroitsEnCours.current) return
     const personne = acces.email ?? acces.user_id
-    const refusAvant = refusAvantLeClic(domaine, valeur)
+    const refusAvant = refusAvantLeClic(acces, domaine, valeur)
     if (refusAvant !== null) {
       setErreurDroits(messageDuRefus(domaine, personne, refusAvant))
       return
@@ -349,11 +402,14 @@ export default function AccesTab({
     void ecrireLeDroit(acces, domaine, valeur)
   }
 
-  // Le refus d'une case, dit avant tout appel : la ligne du dossier pas encore lue, ou lue pour un autre, ne juge rien.
-  function refusAvantLeClic(domaine: Domaine, valeur: boolean): string | null {
-    return reglage === null || caisse === null
-      ? 'la ligne du dossier (sa source des ventes, son statut de TVA, son mode comptable) n’est pas encore lue.'
-      : refusDeLaCase(domaine, valeur, reglage, caisse)
+  // Le refus d'une case, dit avant tout appel : la ligne du dossier pas encore lue, ou lue pour un autre, ne juge rien. Puis,
+  // sous la case « Dossier » (B6b), ce que sa garde opposerait à l'accès tel qu'il partirait, ses autres cases lues.
+  function refusAvantLeClic(acces: AccesLu, domaine: Domaine, valeur: boolean): string | null {
+    if (reglage === null || caisse === null) {
+      return 'la ligne du dossier (sa source des ventes, son statut de TVA, son mode comptable) n’est pas encore lue.'
+    }
+    return refusDeLaCase(domaine, valeur, reglage, caisse)
+      ?? refusDeLaCaseDossierDansLAcces(droitsDeLaLigne(acces), domaine, valeur, CASE_DOSSIER_PREVUE)
   }
 
   // « Cocher « Caisse » », dans la fenêtre : le refus se rejuge sur la ligne du dossier d'AUJOURD'HUI (une relecture a pu passer
@@ -362,7 +418,7 @@ export default function AccesTab({
   async function confirmerLaCaisse() {
     const acces = caisseAConfirmer
     if (acces === null || ecritureDroitsEnCours.current) return
-    const refusAvant = refusAvantLeClic('caisse', true)
+    const refusAvant = refusAvantLeClic(acces, 'caisse', true)
     if (refusAvant !== null) {
       setErreurDroits(messageDuRefus('caisse', acces.email ?? acces.user_id, refusAvant))
       setCaisseAConfirmer(null)
@@ -571,6 +627,26 @@ export default function AccesTab({
                 <span className="muted">C'est vous qui le choisissez et le communiquez au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
               </div>
             </div>
+            {/* « Pour qui est cet accès ? » (B6-Q3 (A), sous `CASE_DOSSIER_PREVUE`) : aucune réponse d'office ; le salarié se dit
+                sans s'offrir tant que la base ouvre le dossier entier à tout accès (B6-Q1 (A)). */}
+            {CASE_DOSSIER_PREVUE && TROIS_CASES_EXPORTEES && (
+              <fieldset className="field" aria-describedby={LECTURES_DU_CLIENT_RESSERREES ? undefined : 'profil-salarie-raison'}>
+                <legend>{QUESTION_DU_PROFIL}</legend>
+                <label>
+                  <input type="radio" name="profil-de-l-acces" value="dirigeant" checked={profil === 'dirigeant'}
+                    onChange={() => setProfil('dirigeant')} />
+                  {' '}{typo(LIBELLE_DU_DIRIGEANT)}
+                </label>
+                <label>
+                  <input type="radio" name="profil-de-l-acces" value="salarie" checked={profil === 'salarie'}
+                    disabled={!LECTURES_DU_CLIENT_RESSERREES} onChange={() => setProfil('salarie')} />
+                  {' '}{typo(LIBELLE_DU_SALARIE)}
+                </label>
+                {raisonSansLeSalarie(LECTURES_DU_CLIENT_RESSERREES) !== null && (
+                  <span className="muted" id="profil-salarie-raison">{typo(raisonSansLeSalarie(LECTURES_DU_CLIENT_RESSERREES) ?? '')}</span>
+                )}
+              </fieldset>
+            )}
             {error && <p className="error-text">{typo(error)}</p>}
             {avisCreation && <p role="status">{typo(avisCreation)}</p>}
             <button className="btn btn-primary" type="submit" disabled={inviting || aRattacher !== null}>
@@ -621,6 +697,10 @@ export default function AccesTab({
       {TROIS_CASES_EXPORTEES && !casesSansEffetSelon(DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES).includes('frais') && (
         <p className="muted" id="ce-que-dit-la-case-frais">{typo(ceQueDitLaCaseFrais())}</p>
       )}
+      {/* « Dossier » (étape B6b), avec sa migration seulement : ce que la case nomme aujourd'hui, et ce que sa garde refuse. */}
+      {CASE_DOSSIER_PREVUE && TROIS_CASES_EXPORTEES && (
+        <p className="muted" id="ce-que-dit-la-case-dossier">{typo(ceQueDitLaCaseDossier())}</p>
+      )}
         </div>
       </details>
       {rows.length > 0 && (
@@ -662,15 +742,19 @@ export default function AccesTab({
                       // raison est dans la phrase au-dessus de la liste, que la case désigne. « Caisse » (étape C11) suit le statut
                       // de TVA de la même façon, et désigne sa propre phrase.
                       const geste = reglage === null || caisse === null ? null : gesteDeLaCase(d.domaine, reglage, caisse)
-                      const offert = geste !== null && (droits[d.domaine] ? geste.decocher : geste.cocher)
+                      // Puis la garde de « Dossier » (B6b, sous `CASE_DOSSIER_PREVUE`) : ce qu'elle opposerait à CET accès si la case
+                      // changeait, ses autres cases lues — baissé, toujours nul.
+                      const refusCroise = refusDeLaCaseDossierDansLAcces(droits, d.domaine, !droits[d.domaine], CASE_DOSSIER_PREVUE)
+                      const offert = geste !== null && (droits[d.domaine] ? geste.decocher : geste.cocher) && refusCroise === null
                       return (
                         <td key={d.domaine} data-libelle={d.libelle}>
                           {casesOffertes ? (
                             <input
                               type="checkbox"
                               aria-label={libelleDeLaCase(d.domaine, personne)}
-                              aria-describedby={offert ? undefined : d.domaine === 'caisse' ? 'ce-que-dit-la-case-caisse' : 'ce-que-disent-les-cases'}
-                              title={offert ? undefined : geste?.raison ?? undefined}
+                              aria-describedby={offert ? undefined : refusCroise !== null ? 'ce-que-dit-la-case-dossier'
+                                : d.domaine === 'caisse' ? 'ce-que-dit-la-case-caisse' : 'ce-que-disent-les-cases'}
+                              title={offert ? undefined : refusCroise ?? geste?.raison ?? undefined}
                               checked={droitEnCours?.id === r.id && droitEnCours.domaine === d.domaine ? droitEnCours.valeur : droits[d.domaine]}
                               disabled={droitEnCours !== null || relecture || caisseAConfirmer !== null || !offert}
                               onChange={(e) => changerDroit(r, d.domaine, e.target.checked)}
@@ -783,7 +867,7 @@ export default function AccesTab({
           return (
             <ConfirmationArticle
               titre="Ouvrir sa caisse à ce client ?" boutonLabel="Cocher « Caisse »" occupe={droitEnCours !== null}
-              refus={refusAvantLeClic('caisse', true)} erreur={null}
+              refus={refusAvantLeClic(caisseAConfirmer, 'caisse', true)} erreur={null}
               onConfirmer={() => { void confirmerLaCaisse() }}
               onAnnuler={() => setCaisseAConfirmer(null)}
             >
@@ -795,7 +879,7 @@ export default function AccesTab({
         return (
           <ConfirmationArticle
             titre={confirmation.titre} boutonLabel={confirmation.bouton} occupe={droitEnCours !== null}
-            refus={refusAvantLeClic('caisse', true)} erreur={null}
+            refus={refusAvantLeClic(caisseAConfirmer, 'caisse', true)} erreur={null}
             onConfirmer={() => { void confirmerLaCaisse() }}
             onAnnuler={() => setCaisseAConfirmer(null)}
           >

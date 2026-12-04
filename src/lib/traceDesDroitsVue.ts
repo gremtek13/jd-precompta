@@ -5,6 +5,7 @@ import type { LectureComplete } from './lectureComplete'
 import { adresseDeLAuteurAtteste, type OuverturesAttestees } from './ouverturesAttestees'
 import { jourEtHeureAParis } from './parametresFacturation'
 import { ACCES_DANS_LA_TRACE_PREVU } from './traceDesDroits'
+import { CASE_DOSSIER_PREVUE } from './caseDossier'
 import type { TraceDesDroits } from './types'
 
 // LA TRACE DES DROITS D'UN ACCÈS, À L'ÉCRAN DU CABINET (espace client, étape P1-trace, ligne 51.5 ; la table et son
@@ -24,8 +25,15 @@ import type { TraceDesDroits } from './types'
 export const GESTES = ['changement', 'creation', 'retrait'] as const
 export type Geste = typeof GESTES[number]
 
-/** Les mots du droit, tels que la contrainte `trace_des_droits_droit` les admet : les sept cases de l'application. */
-const DROITS: readonly Domaine[] = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents']
+/**
+ * Les mots du droit, tels que la contrainte `trace_des_droits_droit` les admet : les sept cases d'hier, et « dossier » quand
+ * la migration de la case est en base (B6b, `CASE_DOSSIER_PREVUE`) — baissé, une ligne « dossier » serait un mot inconnu.
+ */
+export function droitsDeLaTraceSelon(caseDossierEnBase: boolean): readonly Domaine[] {
+  const sept: readonly Domaine[] = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents']
+  return caseDossierEnBase ? [...sept, 'dossier'] : sept
+}
+const DROITS: readonly Domaine[] = droitsDeLaTraceSelon(CASE_DOSSIER_PREVUE)
 
 /**
  * Le huitième mot (P1T-Q2) : l'accès lui-même, qui arrive dans le dossier (cochée, « creation ») ou en part (décochée,

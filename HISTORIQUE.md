@@ -58230,3 +58230,15 @@ Relecture de `supabase/functions/send-email/index.ts` : dix refus finissaient pa
 Les refus des deux profils (le nom de l'émetteur, la marque d'acompte, la facture d'un avoir, les lignes de la facture, son reste dû, la lecture du devis ou de la facture relancée) passent à l'infinitif, « Réessayer dans un instant. », sans bifurquer.
 Les deux refus de la relance d'une demande (lecture de la demande, lecture de l'accès), que le cabinet seul reçoit, passent à « Réessayez ». Le refus du plafond d'un accès client garde son tutoiement : sa branche n'atteint que le client.
 Aucun bloc copié, statut ni logique touché ; aucun test ne citait ces phrases. `registreDuCabinet.test.ts` ne lit que `src/pages`, `src/components` et `src/lib` : les Edge Functions n'y sont pas couvertes, laissé tel quel.
+
+
+### 04/12/2026 — B6B : LES ÉCRANS DE LA CASE « DOSSIER », DERRIÈRE `CASE_DOSSIER_PREVUE` BAISSÉ
+
+Conception 61, § 3.2 et § 6.4. Sans migration ; baissé, rien ne change (prouvé : `caseDossierEcrans.test.ts`, et les tests d'hier verts) ; levé, chaque branche jouée par son paramètre ou par `vi.mock`.
+L'onglet Accès : la colonne lue (`colonnesAvecLaCaseDossier`), la neuvième case en dernier (`domainesSelonLaCaseDossier`), la forme à neuf (`p_dossier` toujours), la garde redite avant le clic sur l'accès lu (`refusDeLaCaseDossierDansLAcces` : « Banque », « Caisse », « Achats » grisées sans « Dossier », « Dossier » sous l'une d'elles), sa phrase (`ceQueDitLaCaseDossier`).
+La création : « Pour qui est cet accès ? », aucune réponse d'office ; le dirigeant reçoit « Dossier » sitôt l'accès relu, retrouvé seul à son adresse dans la liste lue en entier (`create-client-access` ne rend pas d'identifiant) ; un échec se dit, l'accès reste. « Un salarié » dit et grisé tant que les lectures ne sont pas resserrées (B6-Q1 (A)) : B6B-Q1.
+`AuthContext` lit la clé, `Domaine` la connaît, `droitsMasques` la masque ; la case passe dans `MODULE_DE_LA_CASE` au lever (`modulesDesCasesSelon`, au socle, B6A-Q1 non tranchée) ; la trace connaît le mot (`droitsDeLaTraceSelon`).
+La restauration : `contenuALaRestauration` (le plan de réinsertion ET la vérification) pose la case vraie et `deposant` nul sur une ligne d'avant ; la sauvegarde porte les deux colonnes d'elle-même (`select('*')`).
+Le dépôt du client (`lib/depot.ts`, la seule copie côté client ; les dépôts du cabinet lisent tout) : levé, le doublon par `doublon_au_depot` (l'empreinte seule), son rendu jugé côté fermé ; l'auteur exigé AVANT l'envoi, passé tel quel.
+Rien de B6c : aucune policy, la phrase de `CE_QUE_LIT_TOUT_ACCES` inchangée (encore vraie), aucun écran du client qui suppose la lecture fermée (§ 3.2, points 1 à 5 : B6B-Q3).
+Questions : B6B-Q1 (le salarié avant B6c), B6B-Q2 (« Dossier » dans la recommandation de la double authentification), B6B-Q3 (les écrans du client, seconde partie de B6b).

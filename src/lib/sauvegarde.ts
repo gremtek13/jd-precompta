@@ -50,6 +50,7 @@ import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from './paiementsAssuranceMaladie'
 import { OPTIONS_DES_CABINETS_EN_BASE, TABLES_DES_OPTIONS_DES_CABINETS } from './modulesDuCabinet'
 import { FACTURES_ASSURANCE_MALADIE_EN_BASE } from './importDuFactureAssuranceMaladie'
 import { ASSOCIATIONS_ASSURANCE_MALADIE_PREVUES } from './rapprochementAssuranceMaladie'
+import { CASE_DOSSIER_PREVUE, ligneDAvantLaCaseDossier } from './caseDossier'
 import { ECRITURES_LIBRES_PREVUES, TABLES_DES_ECRITURES_LIBRES } from './ecritureLibre'
 import { COLONNE_DE_LA_CONTRE_PASSATION, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
 import { REGLAGES_D_EXPORT_PREVUS, TABLES_DES_REGLAGES_D_EXPORT } from './reglagesDExport'
@@ -2557,6 +2558,29 @@ export function phrasesDesAnciennesNotes(bilan: BilanDesAnciennesNotes): string[
   return phrases
 }
 
+// LA CASE « DOSSIER » D'UNE SAUVEGARDE D'AVANT ELLE (B6b, conception 61, § 6.2). La sauvegarde lit des lignes entières
+// (`select('*')`) : sous la migration `case_dossier_de_l_acces`, elle porte d'elle-même `memberships.droit_dossier` et
+// `documents_divers.deposant` — aucune table de plus, aucun rang. Une sauvegarde faite AVANT elle n'en porte aucune : restaurée
+// après, ses accès reviendraient sans « Dossier » (le défaut, faux) sous « Banque », « Caisse » ou « Achats », que la garde
+// laisse passer à l'insertion du super-administrateur, et ses documents sous le compte qui restaure (le défaut, `auth.uid()`).
+// D'où `ligneDAvantLaCaseDossier` (lib/caseDossier.ts) sur chaque ligne de ces deux tables — la case vraie comme la migration
+// l'a donnée aux accès d'alors, l'auteur nul comme l'historique —, sous le drapeau seul : baissé, la base n'a pas ces colonnes,
+// et une ligne qui les nommerait se refuserait. Une ligne qui porte déjà la clé revient telle quelle.
+export function avecLaCaseDossierALaRestauration(contenu: Contenu, caseDossierEnBase: boolean): Contenu {
+  if (!caseDossierEnBase) return contenu
+  const sortie: Contenu = { ...contenu }
+  for (const table of ['memberships', 'documents_divers'] as const) {
+    const lignes = contenu[table]
+    if (lignes) sortie[table] = lignes.map((ligne) => ligneDAvantLaCaseDossier(table, ligne))
+  }
+  return sortie
+}
+
+/** Ce que la restauration écrit d'une sauvegarde : sans les anciennes notes, et la case « Dossier » posée (sous son drapeau). */
+export function contenuALaRestauration(sauvegarde: Contenu, caseDossierEnBase: boolean): Contenu {
+  return avecLaCaseDossierALaRestauration(sansAnciennesNotes(sauvegarde).contenu, caseDossierEnBase)
+}
+
 // Pure, comme le reste de ce fichier : la sauvegarde reçue n'est jamais modifiée — `liensPerdus` et la vérification
 // doivent encore pouvoir la lire telle qu'elle est.
 export function sansAnciennesNotes(contenu: Contenu): ContenuSansAnciennesNotes {
@@ -2662,7 +2686,7 @@ export function planReinsertion(
   sauvegarde: Contenu,
   ordre: readonly string[] = ORDRE_RESTAURATION,
 ): PlanReinsertion {
-  const contenu = sansAnciennesNotes(sauvegarde).contenu
+  const contenu = contenuALaRestauration(sauvegarde, CASE_DOSSIER_PREVUE)
   const etapes: EtapeReinsertion[] = []
   const secondePasse: SecondePasse[] = []
 
