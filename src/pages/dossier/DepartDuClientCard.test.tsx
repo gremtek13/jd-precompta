@@ -92,6 +92,16 @@ describe('la carte du départ d’un client', () => {
     expect(screen.getByText('Le dossier est conservé ✓')).toBeTruthy()
   })
 
+  // Banc des gestes, 04/12/2026 : la pose remplace son bouton par « Lever la conservation » ; le focus retombait au document.
+  it('le geste fini, le focus perdu se rend au message qui dit son issue', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter(lue())
+    // Le focus perdu, comme quand le bouton cliqué quitte la page : il est rendu au document.
+    expect(document.activeElement).toBe(document.body)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver le dossier dix ans' })) })
+    expect(document.activeElement).toBe(screen.getByText('Le dossier est conservé ✓'))
+  })
+
   it('conservé : la levée seule est offerte ; un refus de la base se dit', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     etat.issue = { ok: false, message: 'refus fictif' }

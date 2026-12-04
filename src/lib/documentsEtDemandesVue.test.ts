@@ -210,10 +210,13 @@ describe('les entrées de l’espace client, sous le drapeau', () => {
 // Les confirmations du CABINET se vouvoient (NEUF-Q4 (A)) : `registreDuCabinet.test.ts` ne voit pas les impératifs, et « Choisis l'accès »,
 // « Ouvre ensuite la demande » et « le nom de ton cabinet » se lisaient sur l'écran du cabinet (banc `client-documents`, 03/12/2026).
 describe('les confirmations du cabinet, au vouvoiement', () => {
-  const TUTOIEMENT = /\b(ton|ta|tes|toi|tu|te)\b|\b(Choisis|Ouvre|Dépose|Indique|Saisis|Vérifie|Réessaie|Recharge)\b/
+  // « Ne la renvoie pas » se lisait dans l'issue d'une relance partie sans s'inscrire (banc, 04/12/2026).
+  const TUTOIEMENT = /\b(ton|ta|tes|toi|tu|te)\b|\b(Choisis|Ouvre|Dépose|Indique|Saisis|Vérifie|Réessaie|Recharge)\b|\brenvoie pas\b/
   it('la relance, la clôture et le choix de l’accès ne tutoient pas', () => {
     const textes = [
       CHOISIS_L_ACCES,
+      issueDeLaRelanceParEmail('Relevé', 'client@exemple.fr', true).texte,
+      issueDeLaRelanceParEmail('Relevé', 'client@exemple.fr', false).texte,
       ...confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: '2026-12-20' }, 'client@exemple.fr').paragraphes,
       ...confirmationDeLaRelanceParEmail({ objet: 'Relevé', echeance: null }, null).paragraphes,
       ...confirmationDeLaCloture({ objet: 'Relevé' }, 'remplacee').paragraphes,

@@ -2485,9 +2485,54 @@ function semerSousLeLevier(): void {
   }))
   TABLES.lignes_bancaires = (TABLES.lignes_bancaires ?? []).map((l) => ({ mode_reglement: null, ...l }))
 }
+// LE DÉPART D'UN CLIENT (ligne 44, INAL5 ; la migration `depart_du_client`, en production depuis le 04/12/2026) sur le dossier de
+// la kinésithérapeute (d9), le seul du banc à porter un exercice validé (2025) et aucun accès client. Sans levier, ni paquet
+// téléchargé ni conservation : la carte « Le départ du client » dit le paquet de 2025 manquant, et la zone dangereuse retient la
+// suppression. Le levier `banc-depart` : `remis` (le paquet de 2025 téléchargé, à l'empreinte de l'exercice : la suppression
+// s'offre, sa confirmation le dit), `conserve` (et la conservation posée, jusqu'au 31/12/2035 : la suppression retenue jusque-là).
+// Sous `banc-ecritures`, `conserver_le_dossier` et `lever_la_conservation` posent et lèvent la ligne, le temps de la page.
+function departDuBanc(table: string): Ligne[] | null {
+  const levier = levierDuBanc('banc-depart')
+  if (table === 'paquets_d_archive_telecharges' && (levier === 'remis' || levier === 'conserve')) {
+    return [...(TABLES.paquets_d_archive_telecharges ?? []), {
+      id: 'pa-d9-2025', dossier_id: 'd9', annee: 2025, empreinte_exercice: VALIDATION_D9.valide.empreinte,
+      empreinte_du_manifeste: '4b7e1d9a0c2f6e3b5a8d1c4f7e0a3b6d9c2e5f8a1b4d7e0c3f6a9b2d5e8c1f4a', nb_fichiers: 23, nb_non_verifiees: 0,
+      telecharge_par: 'u1', telecharge_le: '2026-11-28T10:00:00Z',
+    }]
+  }
+  if (table === 'conservations_des_dossiers' && levier === 'conserve') {
+    return [...(TABLES.conservations_des_dossiers ?? []), {
+      id: 'cv-d9', dossier_id: 'd9', jusqu_au: '2035-12-31', dernier_exercice: 2025, posee_par: 'u1', posee_le: '2026-12-01T09:00:00Z',
+      levee_par: null, levee_le: null,
+    }]
+  }
+  return null
+}
+function rpcDuDepart(nom: string, args?: Ligne): { data: unknown; error: null } | null {
+  // Le journal du banc la note par `journaliserLaFonction`, comme les fonctions des purges.
+  if (!ecrituresTenues() || !args) return null
+  if (nom === 'conserver_le_dossier') {
+    const annees = (TABLES.exercices_valides ?? []).filter((e) => e.dossier_id === args.p_dossier_id).map((e) => Number(e.annee))
+    const dernier = Math.max(...annees)
+    TABLES.conservations_des_dossiers = [...(TABLES.conservations_des_dossiers ?? []), {
+      id: idDuBanc(), dossier_id: args.p_dossier_id, jusqu_au: `${dernier + 10}-12-31`, dernier_exercice: dernier, posee_par: 'u1',
+      posee_le: new Date().toISOString(), levee_par: null, levee_le: null,
+    }]
+    return { data: null, error: null }
+  }
+  if (nom === 'lever_la_conservation') {
+    TABLES.conservations_des_dossiers = (TABLES.conservations_des_dossiers ?? []).map((c) => (c.dossier_id === args.p_dossier_id && c.levee_le == null
+      ? { ...c, levee_par: 'u1', levee_le: new Date().toISOString() } : c))
+    return { data: null, error: null }
+  }
+  return null
+}
+
 function lignesDuBanc(table: string): Ligne[] {
   const honoraires = honorairesDuBanc(table)
   if (honoraires !== null) return honoraires
+  const depart = departDuBanc(table)
+  if (depart !== null) return depart
   const base = TABLES[table] ?? []
   // SANS LE LEVIER, UN COMPTE PRINCIPAL PAR DOSSIER (28/11/2026). En base, chaque dossier a son compte principal et chaque mouvement,
   // chaque relevé contrôlé, son compte (MCB1, NOT NULL) ; `COMPTES_BANCAIRES_PREVUS` est levé depuis le 27/11/2026. Le banc ne servait
@@ -4359,7 +4404,7 @@ function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unkno
       // en entier » et ne se calculait pas. Le dossier basculé (d12) n'est pas servi : sa simulation le dit.
       : nom === 'ventes_facturees_de_la_simulation' && (TABLES.dossiers ?? []).some((d) => d.id === args?.p_dossier_id && d.ventes_par_les_factures !== true)
         ? Promise.resolve({ data: { par_mois: {}, sources: [] }, error: null })
-      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args))
+      : Promise.resolve(journaliserLaFonction(nom, rpcDesParametres(nom, args) ?? rpcDesEcrituresLibres(nom, args) ?? rpcDesReglagesDExport(nom, args) ?? rpcDesPurges(nom, args) ?? rpcDuDepart(nom, args))
         ?? rpcDesGestes(nom, args)
         ?? rpcDesVentes(nom, args)
         ?? rpcDuBanc(nom, args?.p_dossier_id)))
@@ -4519,6 +4564,16 @@ export const supabase = {
           id: idDuBanc(), dossier_id: corps.dossierId ?? null, type: corps.type ?? null, facture_id: corps.factureId ?? null,
           destinataire: corps.destinataire ?? null, created_at: new Date().toISOString(),
         }]
+        // La relance par e-mail d'une demande du cabinet (B3b, migration `relance_des_demandes_par_email`) : la fonction inscrit la
+        // relance, datée, canal « email », et le dit (`relanceInscrite`) — sans quoi l'écran dirait l'e-mail parti sans relance.
+        if (corps.type === 'relance_demande') {
+          const demande = (TABLES.demandes_cabinet ?? []).find((d) => d.id === corps.demandeId)
+          TABLES.relances_demandes = [...(TABLES.relances_demandes ?? []), {
+            id: idDuBanc(), dossier_id: demande?.dossier_id ?? corps.dossierId ?? null, demande_id: corps.demandeId ?? null, canal: 'email',
+            email_id: null, relancee_par: 'u1', relancee_le: new Date().toISOString(),
+          }]
+          return Promise.resolve({ data: { ok: true, relanceInscrite: true }, error: null })
+        }
         return Promise.resolve({ data: { ok: true }, error: null })
       }
       if (nom === 'proposer-categorie') {
