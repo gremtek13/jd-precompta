@@ -5397,9 +5397,18 @@ begin
     foreach cible in array array[dj, dk] loop
       obs := null;
       begin
-        insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet_du_client, 'comptable_en_chef');
-        set local role authenticated;
-        perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+        -- Sous `acces_ouverts_par_la_fonction_seule` (préparée, supabase/preparees/20261204120000), la policy n'ouvre plus
+        -- l'insertion d'un accès qu'au super-administrateur, dont la garde accepte tout : le contrôle positif passe alors par
+        -- le rôle du service, sans session (le chemin de create-client-access), que la garde juge comme le chef d'hier.
+        if exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass and p.polname = 'memberships_write'
+                     and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()') then
+          set local role service_role;
+          perform set_config('request.jwt.claims', '{"role":"service_role"}', true);
+        else
+          insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet_du_client, 'comptable_en_chef');
+          set local role authenticated;
+          perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+        end if;
         insert into memberships (user_id, dossier_id, role, email, droit_ventes)
           values (chef, cible, 'client', 'essai-rls-vs@example.test', true);
         obs := 'ACCEPTÉ';
@@ -5410,7 +5419,10 @@ begin
       reponses := reponses || to_jsonb(obs);
     end loop;
     verdicts := verdicts || jsonb_build_object('controle', 'VS2. le cabinet du dossier : la raison de la garde sur un dossier qui n''a pas basculé, accepté sur un dossier basculé (contrôle positif)',
-      'cible', 'chef qui n''est pas super-administrateur', 'observe', 'non basculé : ' || (reponses ->> 0) || ' | basculé : ' || (reponses ->> 1),
+      'cible', case when exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass and p.polname = 'memberships_write'
+                                   and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()')
+                    then 'le rôle du service, sans session' else 'chef qui n''est pas super-administrateur' end,
+      'observe', 'non basculé : ' || (reponses ->> 0) || ' | basculé : ' || (reponses ->> 1),
       'ok', (reponses ->> 0) = '23514 ' || raison and (reponses ->> 1) = 'ACCEPTÉ');
 
     -- M-VS1 : la garde posée AUSSI avant l'insertion — elle passe alors avant la policy, et parle à l'anonyme.

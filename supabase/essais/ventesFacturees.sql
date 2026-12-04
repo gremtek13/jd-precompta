@@ -460,7 +460,10 @@ begin
     array['lecture', '6d. la date qu''il écrit seule ne s''écrit pas', 'membre', $q$with u as (update dossiers set ventes_par_les_factures_depuis = now() where id = '{A}' returning ventes_par_les_factures_depuis d) select coalesce(d::text, '∅') from u$q$, '', '∅'],
     array['lecture', '6e. … ni sur un dossier basculé : elle reste celle de sa bascule', 'membre', $q$with avant as (select ventes_par_les_factures_depuis d from dossiers where id = '{R}'), u as (update dossiers set ventes_par_les_factures_depuis = '2020-01-01 00:00:00+00' where id = '{R}' returning ventes_par_les_factures_depuis d) select ((select d from u) = (select d from avant))::text$q$, '', 'true'],
     array['lecture', '6f. il réécrit le dossier comme hier, le réglage à sa valeur compris', 'membre', $q$with u as (update dossiers set nom = nom, ventes_par_les_factures = false where id = '{A}' returning 1) select count(*)::text from u$q$, '', '1'],
-    array['controle', '6g. sous un accès « Ventes », la personne se dit avant le droit', 'membre', $q${AVE}'{R}', 'client', true, false); update dossiers set ventes_par_les_factures = false where id = '{R}'$q$, '42501', '{CHF}'],
+    -- L'accès « Ventes » posé sans session (`membre_v`, le chemin de create-client-access) : sous la session du membre, la
+    -- policy d'insertion d'un accès le refuserait depuis `acces_ouverts_par_la_fonction_seule` (préparée), et l'étape ne
+    -- jugerait plus que cette policy.
+    array['controle', '6g. sous un accès « Ventes », la personne se dit avant le droit', 'membre_v', $q$update dossiers set ventes_par_les_factures = false where id = '{R}'$q$, '42501', '{CHF}'],
     array['lecture', '7. le chef le pose : la date posée', 'chef', $q$with u as (update dossiers set ventes_par_les_factures = true where id = '{A}' returning ventes_par_les_factures_depuis d) select (d = now())::text from u$q$, '', 'true'],
     array['lecture', '7b. le chef simple le pose puis le baisse : la date posée, puis effacée', 'chef_simple', $q$update dossiers set ventes_par_les_factures = true where id = '{A}'; with avant as (select ventes_par_les_factures_depuis d from dossiers where id = '{A}'), u as (update dossiers set ventes_par_les_factures = false where id = '{A}' returning ventes_par_les_factures_depuis d) select (select (d = now())::text from avant) || ' -> ' || coalesce((select d::text from u), '∅')$q$, '', 'true -> ∅'],
     array['lecture', '7c. la date écrite avec le réglage ne compte pas : la garde la pose', 'chef', $q$with u as (update dossiers set ventes_par_les_factures = true, ventes_par_les_factures_depuis = '2020-01-01 00:00:00+00' where id = '{A}' returning ventes_par_les_factures_depuis d) select (d = now())::text from u$q$, '', 'true'],
@@ -926,14 +929,17 @@ begin
         end;
         verdicts := verdicts || jsonb_build_object('controle', etape[2], 'observe', coalesce(obs, '∅'), 'ok', coalesce(obs = attendu, false));
       else
-        if etape[3] in ('membre', 'chef_simple', 'client_vb', 'client_v') and etape[1] not in ('controle', 'lecture') then
+        if etape[3] in ('membre', 'membre_v', 'chef_simple', 'client_vb', 'client_v') and etape[1] not in ('controle', 'lecture') then
           raise exception 'ESSAI_MAL_ECRIT : le profil % ne sert qu''à un contrôle ou à une lecture, qui s''annulent', etape[3];
         end if;
         begin
-          if etape[3] in ('membre', 'chef_simple') then
+          if etape[3] in ('membre', 'membre_v', 'chef_simple') then
             insert into cabinet_admins (user_id, cabinet_id, role)
-              values (client, cabinet, case etape[3] when 'membre' then 'comptable' else 'comptable_en_chef' end);
-            if etape[3] = 'membre' then
+              values (client, cabinet, case etape[3] when 'chef_simple' then 'comptable_en_chef' else 'comptable' end);
+            if etape[3] = 'membre_v' then
+              insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'R')::uuid, 'client', true, false);
+            end if;
+            if etape[3] in ('membre', 'membre_v') then
               -- A et R depuis l'étape VF8a : le réglage d'un dossier qui n'a pas basculé, et d'un qui a basculé sans facture.
               insert into dossier_assignations (dossier_id, user_id)
                 values ((ids ->> 'T')::uuid, client), ((ids ->> 'A')::uuid, client), ((ids ->> 'R')::uuid, client);

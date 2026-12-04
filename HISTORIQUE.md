@@ -57966,3 +57966,21 @@ le nomme ; le clic se refuse alors, avant lui (`refusDesRolesHorsDeLaLecture`), 
 `planDepuisLaBalance.sql` gagne trois étapes (25 à 27), 29/29 sur la réplique ; `aNouveaux.test.ts` et `BalanceCard.test.tsx` forcent
 le drapeau baissé (l'état d'avant reste éprouvé après la levée), le cas des compositions ne porte plus de compte qui serait celui
 d'un rôle sous un plan et pas sous l'autre.
+
+### 04/12/2026 — RELECTURE ADVERSE DE 285 À 291
+
+Chaque angle joué sur une copie jetable d'une réplique portée à 291 (PG 17), par impersonation, la copie supprimée ensuite.
+Ont résisté : les lectures croisées entre dossiers (documents, demandes, réponses, relances, notes, paiements déclarés, vues,
+lectures, paquets, conservations, objets du seau), chaque fonction neuve sur un objet d'un autre dossier ou à paramètres nuls,
+le seau `documents-cabinet` (dépôt du client, chemin forgé, mise à jour, listage), `anon`, les `search_path`, la relance par
+e-mail (le cabinet seul, objet et signature échappés), la conservation levée par le seul chef, la suppression gardée.
+Deux constats. (1) Moyen : tout accès du dossier, avec ou sans case, lit les pièces (montants, fournisseurs, fichiers, texte
+lu), les documents administratifs, les cotisations et les repères annuels — un accès « Notes de frais » ouvert à un salarié
+(B7) aussi, B6 (le resserrement des pièces) n'étant pas fait ; l'onglet Accès le dit sous la case (`CE_QUE_LIT_TOUT_ACCES`,
+confronté aux policies de l'export), l'essai `lecturesDeToutAcces.sql` le constate. (2) Faible : `memberships_write` laisse
+un simple membre affecté s'insérer un accès client à lui-même, sous l'adresse du vrai client, puis agir comme lui (lecture
+d'un document, réponse, paiement déclaré) ; préparée, `acces_ouverts_par_la_fonction_seule` (l'insertion directe au seul
+super-administrateur, `to authenticated` ; rien ne l'emploie hors de la restauration), son essai `accesOuvertsParLaFonctionSeule.sql`
+(CONSTAT sans elle, fermé avec elle) ; `traceDesDroits.sql` (16, 42), `ventesFacturees.sql` (6g, profil `membre_v`) et le
+VS2 de `rls.sql` suivent les deux états. 95 essais rejoués avant et après sur la copie : aucun autre écart ; le retour rend la
+policy d'hier. Décisions au cabinet : B6 avant tout accès de salarié ; appliquer ou non la préparée (ACCES1).

@@ -441,9 +441,11 @@ describe('l’essai de la vente facturée, rejoué par le module', () => {
         expect(parCle((r as NonNullable<typeof r>).cle).code, numero).toBe(e.code)
       }
     }
-    // Le profil de chaque contrôle rejoué : le membre affecté pour 6 à 6g, un chef ou le propriétaire pour les autres.
+    // Le profil de chaque contrôle rejoué : le membre affecté pour 6 à 6g — en 6g, sous l'accès « Ventes » que le propriétaire
+    // pose sans session (`membre_v` : sous la session du membre, la préparée `acces_ouverts_par_la_fonction_seule` le
+    // refuserait) —, un chef ou le propriétaire pour les autres.
     expect(cas.map(([n]) => etape(n).profil)).toEqual(
-      ['membre', 'membre', 'membre', 'membre', 'chef', 'postgres', 'chef', 'chef', 'chef', 'chef', 'chef_simple', 'chef'])
+      ['membre', 'membre', 'membre', 'membre_v', 'chef', 'postgres', 'chef', 'chef', 'chef', 'chef', 'chef_simple', 'chef'])
   })
 })
 
