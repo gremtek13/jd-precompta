@@ -57930,3 +57930,11 @@ seconde application refusée, retour qui rend la signature, réappliquée, `vali
 trois contrôles en simulation, égaux des deux côtés : dérive 292 `ef0d1b90…`, socle 85 `9f871c56…` (l'instruction re-rendue),
 inventaire 4 014 `309f7171…` (inchangé). La question au cabinet : CODEMAIL-migration.
 
+### 04/12/2026 — « MON ANNÉE » DE LA DÉMONSTRATION : JUIN 2025 EN OFX, NON CONTRÔLÉ
+
+« Pas de comparaison avec 2025 » n'est pas un défaut du jeu : l'année 2025 vient de `composer` (src/test/repetitionTiree.ts), qui
+importe exprès juin en OFX et mars deux fois (le second n'ajoute rien) pour éprouver ces chemins ; un OFX ne porte qu'un solde,
+`controlerSolde` ne contrôle rien, aucune ligne de `controles_releves_bancaires` pour juin (relu dans `demonstration.sql` : onze
+contrôles de 2025, dont mars deux fois). Juin 2025 est donc « non couvert », et le cumul à date de 2026 ne se compare pas, par la
+règle. Données inchangées ; DEROULE.md dit la règle à l'étape de « Mon année » (la courbe de 2025 coupée en juin), corrige « pas juin »
+au § 2.4, et fait importer décembre 2026 en CSV (un OFX laisserait décembre non couvert).
