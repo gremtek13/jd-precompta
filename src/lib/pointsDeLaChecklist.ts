@@ -1069,7 +1069,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     {
       id: 'pieces-en-attente-de-paiement',
       label: 'pièce[s] validée[s] qu’aucun paiement ne règle — rien ne s’écrit pour [elle|elles] avant [son|leur] paiement',
-      action: 'Rapprocher leur paiement', nb: enAttenteDePaiement.length, cible: 'banque', severite: 'attention',
+      action: 'Rapprocher [son|leur] paiement', nb: enAttenteDePaiement.length, cible: 'banque', severite: 'attention',
       detail: detailPiecesSansDate(enAttenteDePaiement), exercice: datesDesPieces(enAttenteDePaiement),
     },
     { id: 'lignes-non-rapprochees', label: 'ligne[s] bancaire[s] non rapprochée[s]', action: 'Voir les opérations à rapprocher', nb: lignesNonRapprochees.length, cible: 'banque', severite: 'attention', exercice: datesDesMouvements(lignesNonRapprochees) },
@@ -1213,8 +1213,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     },
   ]
   // Chaque libellé s'accorde avec son nombre (lib/pluriel.ts) : écrit en gabarit, « pièce[s] validée[s] », il se dit
-  // « 1 pièce validée » ou « 3 pièces validées », jamais « pièce(s) ». Un point sans nombre n'en porte pas.
-  const tousLesPointsATraiter = pointsEcrits.map((p) => ({ ...p, label: formeDuGroupe(p.nb, p.label) }))
+  // « 1 pièce validée » ou « 3 pièces validées », jamais « pièce(s) ». Un point sans nombre n'en porte pas. Son bouton aussi :
+  // « Rapprocher son paiement » pour une pièce, « leur paiement » pour plusieurs (04/12/2026).
+  const tousLesPointsATraiter = pointsEcrits.map((p) => ({ ...p, label: formeDuGroupe(p.nb, p.label), action: formeDuGroupe(p.nb, p.action) }))
   const pointsATraiter = tousLesPointsATraiter.filter((p) => p.nb > 0)
   // Trois groupes distincts (voir audit ergonomie) plutôt qu'un seul total mélangeant des natures très
   // différentes ("315 à vérifier" ne dit rien d'actionnable si 312 sont des lignes bancaires courantes

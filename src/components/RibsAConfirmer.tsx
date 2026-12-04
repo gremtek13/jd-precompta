@@ -4,6 +4,7 @@ import { LIBELLE_ALLER_AUX_FACTURES } from '../lib/changementDeRib'
 import { MENTION_DOSSIER_ARCHIVE, ceQueDitLaListe, type LectureDesDossiersAuRib } from '../lib/dossiersAuRibAConfirmer'
 import { CONSEIL_VERIFICATION_RIB } from '../lib/parametresFacturationVue'
 import { TITRE_MON_CABINET } from '../lib/dossierDuCabinet'
+import { typo } from '../lib/typographie'
 
 // LES DOSSIERS DONT UN RIB PROPOSÉ ATTEND LA CONFIRMATION DU CABINET, sur son tableau de bord (espace client, étape A5b3d ; le
 // pendant, pour tous les dossiers, de l'avis en tête de la Vue d'ensemble : `AvisChangementDeRib`). L'écran LIT
@@ -66,7 +67,7 @@ export default function RibsAConfirmer({ lecture, dossiersDuCabinet, className }
             </li>
           ))}
         </ul>
-        <p className="avis-rib-texte">{CONSEIL_VERIFICATION_RIB}</p>
+        <p className="avis-rib-texte">{typo(CONSEIL_VERIFICATION_RIB)}</p>
       </div>
     </section>
   )

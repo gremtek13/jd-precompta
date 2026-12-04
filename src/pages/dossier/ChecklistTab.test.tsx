@@ -2732,7 +2732,7 @@ describe('ChecklistTab — la carte « Facture électronique »', () => {
     const lignes = [...(carte()?.querySelectorAll('.encart-fe-ligne') ?? [])]
     expect(lignes.length).toBeGreaterThan(0)
     for (const ligne of lignes) act(() => { (ligne as HTMLElement).click() })
-    act(() => { screen.getByRole('button', { name: 'Justificatifs' }).click() })
+    act(() => { screen.getByRole('button', { name: 'Régler dans Justificatifs' }).click() })
     expect(onglets).toEqual([...lignes.map(() => 'pieces'), 'pieces'])
   })
 })

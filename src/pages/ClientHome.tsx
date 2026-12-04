@@ -350,7 +350,7 @@ export default function ClientHome() {
         <label className={`tuile tuile-principale${capturing ? ' tuile-desactivee' : ''}`}>
           <span className="tuile-icone"><IconCamera width={24} height={24} /></span>
           <span className="tuile-libelle">{capturing ? 'Analyse en cours…' : 'Prendre une photo'}</span>
-          <span className="tuile-desc">Une facture, un reçu : photographie-le, ton cabinet le reçoit aussitôt.</span>
+          <span className="tuile-desc">{typo('Une facture, un reçu : photographie-le, ton cabinet le reçoit aussitôt.')}</span>
           <input
             type="file"
             accept="image/*"
@@ -390,7 +390,7 @@ export default function ClientHome() {
           <Link to="/mes-documents" className="tuile">
             <span className="tuile-icone"><IconDocuments width={24} height={24} /></span>
             <span className="tuile-libelle">Mes documents</span>
-            <span className="tuile-desc">Les documents que ton cabinet met à ta disposition : liasse, comptes, attestations.</span>
+            <span className="tuile-desc">{typo('Les documents que ton cabinet met à ta disposition : liasse, comptes, attestations.')}</span>
           </Link>
         )}
         {lettresOuvertes && (

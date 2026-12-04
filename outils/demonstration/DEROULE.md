@@ -70,7 +70,7 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
 2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
    la trésorerie du brouillon, sept anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
    Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, la pièce de Pharmadémo validée qu'aucun
-   paiement ne règle encore (« Rapprocher leur paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
+   paiement ne règle encore (« Rapprocher son paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
    rapprochées — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
@@ -114,7 +114,7 @@ est dans la section qu'elle cite. Le reste du déroulé se garde pour les questi
    d'un « Particulier » fictif n'existe pas). Dire : « une facture validée ne se modifie plus : un avoir, puis une nouvelle ».
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
    électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
-   et son bouton « Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
+   et son bouton « Régler dans Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
    le cycle de vie) et ce qui ne se montre pas en direct (voir plus bas : aucune plateforme réelle n'est reliée à ce
    dossier).
 3. **L'assurance maladie** : Banque → section « Paiements de l'assurance maladie » → « Importer un fichier de paiements » →

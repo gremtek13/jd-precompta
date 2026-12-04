@@ -469,7 +469,7 @@ describe('EcrituresTab — écritures que la pièce ne justifie plus', () => {
     poser({ pieces: [piece()], ecritures_brouillon: [ecriture()] })
     monter()
 
-    await screen.findByText(/1 écriture proposée/)
+    await screen.findByText(/1 ligne proposée/)
     expect(screen.queryByText('Écritures que la pièce ne justifie plus')).toBeNull()
   })
 })
@@ -628,7 +628,7 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
       ecritures_brouillon: [ecriture({ id: 'e1', compte: '218300', montant: 100 }), ecriture({ id: 'e2', compte: '445620', montant: 20 })],
     })
     monter(true)
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
     expect(screen.queryByText('Écritures que la pièce ne justifie plus')).toBeNull()
     // Et sa TVA, au 445620, compte dans la TVA déductible : elle se déduit comme celle d'un achat.
@@ -1454,7 +1454,7 @@ describe('EcrituresTab — le statut TVA du dossier décide de la ventilation', 
     // toute pièce portant de la TVA.
     poser({ pieces: [pieceAvecTva()], ecritures_brouillon: [ecriture({ id: 'e1', montant: 120 })] })
     monter(false)
-    await screen.findByText(/1 écriture proposée/)
+    await screen.findByText(/1 ligne proposée/)
     expect(screen.queryByText('Écritures à régénérer')).toBeNull()
   })
 })
@@ -1507,7 +1507,7 @@ describe('EcrituresTab — ce qu’un exercice validé a figé ne se compare plu
     poser(jeu())
     monter(false, TRESORERIE, 2025, [2025])
     // Une écriture validée n'est plus « proposée » : le compte le dit, et chaque ligne le porte.
-    await screen.findByText(/0 écriture proposée — 8 validées/)
+    await screen.findByText(/0 ligne proposée — 8 validées/)
     expect(screen.getAllByText('validée')).toHaveLength(8)
     for (const panneau of PANNEAUX) expect(screen.queryByText(panneau)).toBeNull()
   })
@@ -1677,7 +1677,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
     })
     monter(false, TRESORERIE, 2025, [2025])
     // Le bouton paraît avant la fin de la lecture, grisé : l'ancre est ce que la lecture apporte.
-    await screen.findByText(/0 écriture proposée — 2 validées/)
+    await screen.findByText(/0 ligne proposée — 2 validées/)
     await act(async () => { screen.getByRole('button', { name: 'Exporter FEC 2025 (validé)' }).click() })
     const contenu = telecharge.fichiers[0].contenu
     expect(contenu).toContain('AC00007')
@@ -1713,7 +1713,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
   it('numérote comme avant l’exercice qui suit la frontière', async () => {
     poser({ pieces: [piece({ date_piece: '2026-03-10' })], ecritures_brouillon: [ecriture({ date: '2026-03-10' })] })
     monter(false, TRESORERIE, 2026, [2025])
-    await screen.findByText(/1 écriture proposée/)
+    await screen.findByText(/1 ligne proposée/)
     await act(async () => { screen.getByRole('button', { name: 'Exporter FEC 2026' }).click() })
     expect(telecharge.fichiers[0].contenu).toContain('AC00001')
   })
@@ -1742,7 +1742,7 @@ describe('EcrituresTab — la date du paiement', () => {
     monter()
 
     // Ancré sur ce que ce jeu produit forcément une fois chargé : les deux lignes de l'écriture.
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
   })
 
@@ -1778,7 +1778,7 @@ describe('EcrituresTab — la date du paiement', () => {
     })
     monter()
 
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
     const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))!.contenu
     expect(csv).not.toMatch(/hors du jeu chargé/)
@@ -1849,7 +1849,7 @@ describe('EcrituresTab — un virement qui règle plusieurs pièces', () => {
     })
     monter()
 
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
     expect(screen.queryAllByText(/sans contrepartie/)).toHaveLength(0)
   })
@@ -1938,7 +1938,7 @@ describe('EcrituresTab — le modèle comptable', () => {
     poser({ pieces: [piece()], ecritures_brouillon: [ecriture()] })
     monter()
 
-    await screen.findByText(/Il ne se change plus : le brouillon porte 1 écriture/)
+    await screen.findByText(/Il ne se change plus : le brouillon porte 1 ligne d’écriture/)
     expect(screen.queryByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })).toBeNull()
   })
 
@@ -2095,7 +2095,7 @@ describe('EcrituresTab — en engagement', () => {
     const bouton4 = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
 
     await act(async () => { bouton4.click() })
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
     expect(screen.getByText('1 facture sans règlement rapproché')).toBeTruthy()
   })
@@ -2138,7 +2138,7 @@ describe('EcrituresTab — en engagement', () => {
     })
     monter(false, ENGAGEMENT)
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter FEC/ }).click() })
     const fec = telecharge.fichiers.find((f) => f.nom.includes('FEC'))!.contenu
     expect(fec).toMatch(/^BQ\tBanque\tBQ00001\t20250402\t401000\tFournisseurs\tFFOURNISSEUR\tFOURNISSEUR MARSEILLE\t/m)
@@ -2160,7 +2160,7 @@ describe('EcrituresTab — en engagement', () => {
     })
     monter(false, ENGAGEMENT, 2024)
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter FEC/ }).click() })
     const fec = telecharge.fichiers.find((f) => f.nom.includes('FEC'))!.contenu
     const tiers = fec.split('\r\n').map((l) => l.split('\t')).filter((r) => r[4] === '401000')
@@ -2189,7 +2189,7 @@ describe('EcrituresTab — en engagement', () => {
     poser(FACTURE_ET_AVOIR)
     monter(false, ENGAGEMENT)
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     expect(screen.getAllByText('lettrage A')).toHaveLength(2)
     await act(async () => { screen.getByRole('button', { name: /Exporter FEC/ }).click() })
     const fec = telecharge.fichiers.find((f) => f.nom.includes('FEC'))!.contenu
@@ -2203,7 +2203,7 @@ describe('EcrituresTab — en engagement', () => {
     poser(FACTURE_ET_AVOIR)
     monter(false, ENGAGEMENT)
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     expect(screen.queryAllByText(/sans règlement rapproché/)).toHaveLength(0)
   })
 
@@ -2233,7 +2233,7 @@ describe('EcrituresTab — en engagement', () => {
     faux.muetParTable = { lettrages_manuels: 0 }
     monter(false, TRESORERIE)
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     expect(screen.queryAllByText(/Les lettrages faits à la main n'ont pas pu être lus/)).toHaveLength(0)
     expect((screen.getByRole('button', { name: /Exporter FEC/ }) as HTMLButtonElement).disabled).toBe(false)
   })
@@ -2252,7 +2252,7 @@ describe('EcrituresTab — en engagement', () => {
     })
     monter(false, ENGAGEMENT, 'toutes')
 
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     const badges = screen.getAllByText('lettrage A')
     expect(badges.map((b) => b.closest('tr')!.children[1].textContent)).toEqual(['401000 lettrage A', '401000 lettrage A'])
     expect(badges[0].getAttribute('title')).toBe('Lettrée le 07/01/2025 : les lignes de ce code se soldent sur ce compte — une facture et ses règlements, ou les pièces lettrées à la main.')
@@ -2564,7 +2564,7 @@ describe('EcrituresTab — les mouvements affectés sans justificatif', () => {
   it('ne crie pas à la rupture, et porte l’écriture au FEC, au journal de banque, le relevé pour pièce', async () => {
     poser({ categories: [CATEGORIE_ACHATS, FRAIS], lignes_bancaires: [mouvement()], ecritures_brouillon: ECRITURE_FRAIS })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
     expect(screen.queryByText('Mouvements affectés à réaffecter')).toBeNull()
@@ -2592,7 +2592,7 @@ describe('EcrituresTab — les mouvements affectés sans justificatif', () => {
   it('donne le relevé pour justificatif dans la piste d’audit', async () => {
     poser({ categories: [CATEGORIE_ACHATS, FRAIS], lignes_bancaires: [mouvement()], ecritures_brouillon: ECRITURE_FRAIS })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
     const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))!.contenu
     // La référence neutre du relevé, jamais le nom du fichier importé (INAL4-Q1).
@@ -2712,7 +2712,7 @@ describe('EcrituresTab — les mouvements affectés sans justificatif', () => {
   it('se tait sur une recette taxée d’un dossier assujetti dont l’écriture porte sa TVA', async () => {
     poser({ categories: [CATEGORIE_ACHATS, RECETTES], lignes_bancaires: [recette({ taux_tva: 20 })], ecritures_brouillon: ECRITURE_TAXEE })
     monter(true)
-    await screen.findByText(/3 écritures proposées/)
+    await screen.findByText(/3 lignes proposées/)
     expect(screen.queryByText('Mouvements affectés à réaffecter')).toBeNull()
   })
 
@@ -2811,7 +2811,7 @@ describe('EcrituresTab — les mouvements personnels', () => {
   it('ne crie pas à la rupture, et porte l’écriture au FEC, au journal de banque, sur le compte de l’exploitant', async () => {
     poser({ categories: [CATEGORIE_ACHATS], lignes_bancaires: [virement()], ecritures_brouillon: ECRITURE_PERSO })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
 
@@ -2858,7 +2858,7 @@ describe('EcrituresTab — les échéances d’emprunt', () => {
   it('ne crie pas à la rupture, et porte l’écriture au FEC, au journal de banque, le relevé pour pièce', async () => {
     poser({ categories: [CATEGORIE_ACHATS], lignes_bancaires: [echeance()], ecritures_brouillon: ECRITURE_ECHEANCE })
     monter()
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
 
@@ -2917,7 +2917,7 @@ describe('EcrituresTab — les mouvements ventilés sur plusieurs comptes', () =
   it('ne crie pas à la rupture, et porte l’écriture au FEC, au journal de banque, le relevé pour pièce', async () => {
     poser({ categories: [CATEGORIE_ACHATS, TELEPHONE], lignes_bancaires: [mouvement()], ventilations_bancaires: PARTS, ecritures_brouillon: ecrituresDe('l-v', '2025-03-31') })
     monter()
-    await screen.findByText(/3 écritures proposées/)
+    await screen.findByText(/3 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
     expect(screen.queryByText('Mouvements ventilés à réécrire')).toBeNull()
@@ -3047,7 +3047,7 @@ describe('EcrituresTab — les mouvements ventilés sur plusieurs comptes', () =
   it('se tait sur une remise taxée d’un dossier assujetti dont l’écriture porte la TVA de sa part de recette', async () => {
     poser({ categories: [CATEGORIE_ACHATS, RECETTES, FRAIS], lignes_bancaires: [remise()], ventilations_bancaires: partsRemise(20), ecritures_brouillon: ecritureRemise('706000', true) })
     monter(true)
-    await screen.findByText(/4 écritures proposées/)
+    await screen.findByText(/4 lignes proposées/)
     expect(screen.queryByText('Mouvements ventilés à réécrire')).toBeNull()
   })
 
@@ -3155,7 +3155,7 @@ describe('EcrituresTab — les mouvements écrits sur un compte de bilan', () =>
   it('ne crie pas à la rupture, et porte l’écriture au FEC, au journal de banque, le relevé pour pièce', async () => {
     poser({ categories: [CATEGORIE_ACHATS], lignes_bancaires: [mouvement()], ecritures_brouillon: ecrituresDu() })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
     expect(screen.queryByText('Mouvements écrits sur un compte de bilan à réécrire')).toBeNull()
@@ -3260,7 +3260,7 @@ describe('EcrituresTab — les mouvements écrits sur un compte de bilan', () =>
       ecritures_brouillon: ecrituresDu(900).map((e) => ({ ...e, statut: 'validee' })),
     })
     monter(false, TRESORERIE, 2025, [2025])
-    await screen.findByText(/0 écriture proposée — 2 validées/)
+    await screen.findByText(/0 ligne proposée — 2 validées/)
     expect(screen.queryByText('Mouvements écrits sur un compte de bilan à réécrire')).toBeNull()
   })
 })
@@ -3310,7 +3310,7 @@ describe('EcrituresTab — la TVA liquidée et payée', () => {
   it('une liquidation et un paiement conformes ne se signalent pas, et partent au FEC', async () => {
     poser({ declarations_tva: [declarationTva()], lignes_bancaires: [prelevement()], ecritures_brouillon: [...liquidation(), ...paiement()] })
     monter(true)
-    await screen.findByText(/6 écritures proposées/)
+    await screen.findByText(/6 lignes proposées/)
     expect(screen.queryByText('Liquidations de TVA à réécrire')).toBeNull()
     expect(screen.queryByText('Paiements de TVA à réécrire')).toBeNull()
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
@@ -3475,7 +3475,7 @@ describe('EcrituresTab — la TVA liquidée et payée', () => {
       ecritures_brouillon: [...liquidation(80), ...paiement(70)].map((e) => ({ ...e, statut: 'validee' })),
     })
     monter(true, TRESORERIE, 2025, [2025])
-    await screen.findByText(/0 écriture proposée — 6 validées/)
+    await screen.findByText(/0 ligne proposée — 6 validées/)
     expect(screen.queryByText('Liquidations de TVA à réécrire')).toBeNull()
     expect(screen.queryByText('Paiements de TVA à réécrire')).toBeNull()
   })
@@ -3503,7 +3503,7 @@ describe('EcrituresTab — les dotations aux amortissements', () => {
   it('ne crie pas à la rupture, et porte la dotation au FEC, au journal des opérations diverses', async () => {
     poser({ pieces: [FACTURE], immobilisations: [BIEN], ecritures_brouillon: DOTATION_2026 })
     monter(false, TRESORERIE, 2026)
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
 
@@ -3525,7 +3525,7 @@ describe('EcrituresTab — les dotations aux amortissements', () => {
   it('retrouve la facture d’un bien acheté un autre exercice dans la piste d’audit', async () => {
     poser({ pieces: [FACTURE], immobilisations: [BIEN], ecritures_brouillon: DOTATION_2026 })
     monter(false, TRESORERIE, 2026)
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
     const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))!.contenu
     expect(csv).toMatch(/Tableau d'amortissement : Ordinateur — facture : Pièce déposée le \d{2}\/\d{2}\/\d{4}, empreinte f{8};f{64}/)
@@ -3553,7 +3553,7 @@ describe('EcrituresTab — les forfaits kilométriques', () => {
   it('ne crie pas à la rupture, et porte le forfait au FEC, au journal des opérations diverses', async () => {
     poser({ vehicules: [VEHICULE], ecritures_brouillon: FORFAIT_2025 })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryByText("Piste d'audit rompue")).toBeNull()
     expect(screen.queryByText(/pas dans ce FEC/)).toBeNull()
 
@@ -3575,7 +3575,7 @@ describe('EcrituresTab — les forfaits kilométriques', () => {
   it('nomme le véhicule et son kilométrage dans la piste d’audit', async () => {
     poser({ vehicules: [VEHICULE], ecritures_brouillon: FORFAIT_2025 })
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
     const csv = telecharge.fichiers.find((f) => f.nom.startsWith('piste-audit'))!.contenu
     expect(csv).toMatch(/Barème kilométrique 2025 : Peugeot 308, 12\s000 km professionnels/)
@@ -3586,7 +3586,7 @@ describe('EcrituresTab — les forfaits kilométriques', () => {
     poser({ vehicules: [VEHICULE, { ...VEHICULE, id: 've2', modele: 'Clio' }], ecritures_brouillon: FORFAIT_2025 })
     faux.muetParTable = { vehicules: 1 }
     monter()
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     await act(async () => { screen.getByRole('button', { name: /Exporter la piste d'audit/ }).click() })
     expect(telecharge.fichiers.filter((f) => f.nom.startsWith('piste-audit'))).toHaveLength(0)
     expect(await screen.findByText(/Les véhicules du cadre 7 n'ont pas pu être lus en entier/)).toBeTruthy()
@@ -3613,7 +3613,7 @@ describe('EcrituresTab — rien ne se compte ni ne s’exporte avant la lecture 
 
     faux.retenue = null
     await act(async () => { faux.relacher?.() })
-    expect(await screen.findByText(/1 écriture proposée/)).toBeTruthy()
+    expect(await screen.findByText(/1 ligne proposée/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /Exporter la piste d'audit/ }).hasAttribute('disabled')).toBe(false)
   })
 })
@@ -3640,7 +3640,7 @@ describe('EcrituresTab — sous le plan du dossier', () => {
       ecritures_brouillon: [ecriture({ id: 'e1', compte: '218300', montant: 100 }), ecriture({ id: 'e2', compte: '445621', montant: 20 })],
     })
     monter(true, DECALE)
-    await screen.findByText(/2 écritures proposées/)
+    await screen.findByText(/2 lignes proposées/)
     expect(screen.queryAllByText(/à régénérer/)).toHaveLength(0)
     expect(screen.getByText('TVA déductible (achats)').parentElement?.textContent).toMatch(/20,00\s€/)
   })

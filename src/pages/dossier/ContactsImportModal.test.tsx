@@ -245,7 +245,7 @@ describe('Importer des clients — le fichier', () => {
     await monter()
     await ouvrir()
     await deposer(fichier(utf8('Nom;Adresse\nÉté;Rue\n')))
-    expect(within(fenetre()).getByText(/encodage UTF-8 \(sans marque d’ordre : ses octets en sont\)/)).toBeTruthy()
+    expect(within(fenetre()).getByText(/encodage UTF-8 \(reconnu à ses octets, sans marque d’ordre\)/)).toBeTruthy()
     await deposer(fichier(new Uint8Array([0x4e, 0x6f, 0x6d, 0x0a, 0xc9, 0x74, 0xe9, 0x0a])))
     expect(within(fenetre()).getByText(/encodage windows-1252/)).toBeTruthy()
     // La valeur lue en windows-1252 est la bonne : « Été ».

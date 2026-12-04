@@ -404,8 +404,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
 
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         Balance de tous les comptes utilisés dans le brouillon d'écritures — même donnée que l'onglet
-        Écritures, regroupée par compte plutôt que par pièce. Solde positif = débiteur, négatif =
-        créditeur.
+        Écritures, regroupée par compte plutôt que par pièce. Chaque solde se lit débiteur ou créditeur.
       </p>
 
       <div className="card" style={{ marginBottom: 20 }}>

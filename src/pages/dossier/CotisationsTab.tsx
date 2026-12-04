@@ -982,7 +982,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
             </div>
           </div>
           <p className="muted" style={{ marginTop: -8 }}>
-            "dont CSG-CRDS" : uniquement la part CSG-CRDS visible sur le décompte Urssaf, pas le montant
+            « dont CSG-CRDS » : uniquement la part CSG-CRDS visible sur le décompte Urssaf, pas le montant
             appelé total — c'est la seule part sur laquelle la déductibilité peut être calculée. Zéro pour un organisme
             qui n'en prélève pas (une caisse de retraite) : laissée vide, elle reste « non saisie », et la Clôture le dit.
           </p>
@@ -1022,9 +1022,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           </div>
         </form>
         <p className="muted" style={{ marginTop: 10, marginBottom: 0 }}>
-          Utile pour les papiers des années précédentes : déposez-le ici directement, l'appli essaie d'y
-          reconnaître l'échéancier automatiquement — sinon il apparaît dans le sélecteur "Pièce jointe"
-          ci-dessous pour l'attacher à une échéance saisie à la main.
+          Utile pour les papiers des années précédentes : déposez-le ici directement, l'application essaie d'y
+          reconnaître l'échéancier — sinon la colonne « Pièce jointe » du tableau ci-dessous le propose,
+          pour l'attacher à une échéance saisie à la main.
         </p>
         {diagCotisation && diagCotisation.length > 0 && (
           <details style={{ marginTop: 10 }}>
@@ -1162,7 +1162,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           <h3 style={{ marginTop: 0 }}>Appels de cotisation non rattachés ({documentsNonRattaches.length})</h3>
           <p className="muted" style={{ marginTop: -8 }}>
             Déposés mais pas encore attachés à une échéance — créez ou choisissez l'échéance correspondante
-            dans le tableau ci-dessous, la colonne "Pièce jointe" les propose.
+            dans le tableau ci-dessous, la colonne « Pièce jointe » les propose.
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {documentsNonRattaches.map((d) => (

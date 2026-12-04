@@ -314,7 +314,7 @@ describe('une lecture partielle, ou pas encore revenue : rien n’est dit ni off
     expect(within(v).queryByRole('button', { name: 'Associer cette pièce' })).toBeNull()
     expect((within(v).getByRole('button', { name: 'Demander au client' }) as HTMLButtonElement).disabled).toBe(true)
     // Le champ aussi : une question tapée sur un fil qu'on n'a pas lu ne partirait pas plus.
-    expect((within(v).getByLabelText(/Ta question sur ce mouvement/) as HTMLTextAreaElement).disabled).toBe(true)
+    expect((within(v).getByLabelText(/Votre question sur ce mouvement/) as HTMLTextAreaElement).disabled).toBe(true)
     expect(within(v).getByText(/Le fil de ce mouvement n’a pas été lu en entier/)).toBeTruthy()
     const caseFiltre = screen.getByRole('checkbox', { name: 'Proposés par le client' }) as HTMLInputElement
     expect(caseFiltre.disabled).toBe(true)
