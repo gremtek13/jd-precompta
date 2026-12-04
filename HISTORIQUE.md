@@ -57914,3 +57914,19 @@ fermé. Avec 27 migrations et 34 déploiements, 135 boutons en onze jours, 43 le
 n'était pas refusé. `current_query` rejoint la liste fermée (deux essais l'attestent). Le bloc à poser gagne `Write(/outils/gardefou/**)`,
 `submit_feedback` et `delete_feedback` au bouton, et huit lectures du serveur en « allow » que l'accord au serveur entier couvrait.
 Reste : le branchement, par la session principale, puis l'épreuve avec le cabinet (README).
+
+### 04/12/2026 — CODEMAIL : L'ADRESSE DE COLLECTE SANS ACCENTS MANGÉS (PRÉPARÉE, PAS APPLIQUÉE)
+
+En rejouant la démonstration, le dossier « Démonstration » reçoit `d-monstration-de3000@…` : `generate_code_email` (le socle, née
+hors migration, corps de production md5 `990ac43e…` fins de ligne écartées) remplace tout ce qui n'est pas `[a-zA-Z0-9]` par un
+tiret. Préparée : `supabase/preparees/20261204100000_adresse_de_collecte_sans_accents.sql` — `normalize(…, NFC)`, cinq ligatures
+par `replace`, soixante lettres latines accentuées (minuscules et capitales) par `translate` sur une liste fermée écrite en clair,
+tirets de tête et de fin retirés, base coupée à 48 (le code sous les 64 octets de la RFC 5321), « dossier » pour une base vide ;
+`unaccent` n'est pas installée en production (lu le 04/12/2026) et n'est pas utilisée. Aucun code existant ne change (insertion seule,
+code nul seul ; aucune ligne mise à jour). Deux noms qui donnent la même base ne se heurtent qu'avec les mêmes six premiers caractères
+d'identifiant : 23505, rien d'écrit, comme hier pour deux noms identiques. L'essai `adresseDeCollecteSansAccents.sql` (17 verdicts,
+jouable en production, EN ATTENTE sans elle) ; sept mutations du corps le font toutes virer au rouge. Le banc (`seules 21`) : juste,
+seconde application refusée, retour qui rend la signature, réappliquée, `validationExercice` 250/250, `rls.sql` sans faute. Les
+trois contrôles en simulation, égaux des deux côtés : dérive 292 `ef0d1b90…`, socle 85 `9f871c56…` (l'instruction re-rendue),
+inventaire 4 014 `309f7171…` (inchangé). La question au cabinet : CODEMAIL-migration.
+
