@@ -41,6 +41,7 @@ import { AFFECTATION_PREVUE } from './affectationDuResultat'
 import { OPTIONS_DES_CABINETS_EN_BASE } from './modulesDuCabinet'
 import { ECRITURES_LIBRES_PREVUES } from './ecritureLibre'
 import { CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE } from './contrePassationDesEcrituresLibres'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { REGLAGES_D_EXPORT_PREVUS } from './reglagesDExport'
 import { JOURNAL_DES_EXPORTS_PREVU } from './journalDesExports'
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
@@ -50,6 +51,7 @@ import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
 import {
   auGrapheDeLaCaisse,
   auGrapheDeLaContrePassation,
+  auGrapheDesEcrituresDesSorties,
   auGrapheDeLEnvoiDesDevis,
   auGrapheDesAcomptes,
   auGrapheDesExemplaires,
@@ -207,7 +209,8 @@ describe('le filtre du plan', () => {
         && auGrapheDesStocks(r, STOCKS_PREVUS)
         && auGrapheDeLAffectation(r, AFFECTATION_PREVUE)
         && auGrapheDesEcrituresLibres(r, ECRITURES_LIBRES_PREVUES)
-        && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE)))
+        && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE)
+        && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES)))
     expect(ORDRE_RESTAURATION).toEqual(ORDRE_RESTAURATION_PREVU.filter((t) => auPlanAujourdHui(t)))
     expect(Object.keys(CHEMINS_DOSSIER)).toEqual(Object.keys(CHEMINS_DOSSIER_PREVUS).filter((t) => auPlanAujourdHui(t)))
     expect(Object.keys(CLES_PRIMAIRES)).toEqual(Object.keys(CLES_PRIMAIRES_PREVUES).filter((t) => auPlanAujourdHui(t)))

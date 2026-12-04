@@ -48,6 +48,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
+import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { detailDeLaBanquePartagee, detailDeLOuvertureSuivante } from './ouvertureEclatee'
 import { formeDuGroupe } from './pluriel'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
@@ -185,7 +186,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
     vehicules: [], emprunts: [], aNouveaux: [], soldesReportes: [], declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [],
     doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: SANS_FACTURE_SOURCE, piecesCitees: AUCUNE_PIECE_CITEE,
     etatsDesVentes: { etat: 'sans_objet' }, ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES,
-    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, ...o,
+    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, ...o,
   }
   if (o.controlesReleves === undefined) base.controlesReleves = [releveQuiConcorde(base)]
   if (base.modele.mode === 'engagement') return { ...base, declaration: null, concordance: null }
@@ -1073,6 +1074,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'comptes-sur-plusieurs-postes',
         // Un avertissement de L3-Q3 (A) : le justificatif d'une note de frais à ranger. Son cas est en fin de fichier.
         'justificatifs-de-notes-a-ranger',
+        // Un préalable de SORTIE4 : la sortie du registre dont l'écriture n'est pas à jour. Ses cas sont en fin de fichier.
+        'sorties-a-ecrire',
       ].includes(id))
     expect(repris.length).toBeGreaterThanOrEqual(20)
     expect(repris.filter((id) => !cas.some(([c]) => c === id))).toEqual([])
@@ -3006,5 +3009,44 @@ describe('prealablesDeValidation — le dossier conservé', () => {
       message: 'Ce dossier est conservé jusqu’au 31/12/2035 : aucun exercice ne s’y valide plus. La conservation se lève dans l’onglet Informations.',
     })
     expect(etat.validable).toBe(false)
+  })
+})
+
+// Données FICTIVES. LES SORTIES DU REGISTRE (SORTIE4 ; lib/sortiesDeLaValidation.ts) : sans objet le drapeau baissé, rien ne change.
+describe('prealablesDeValidation — les sorties du registre', () => {
+  const PLAN_DES_SORTIES = { ...PLAN_PAR_DEFAUT, valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' }
+  const BIEN_SORTI = {
+    id: 'b-s', dossier_id: 'd1', piece_id: null, nature_id: null, libelle: 'Échographe', valeur: 1_200,
+    date_acquisition: '2023-01-01', date_mise_en_service: '2023-01-01', duree_annees: 5, created_at: '2023-01-02T09:00:00Z',
+  } as Immobilisation
+  const SORTIE_2025 = {
+    id: 's-1', dossier_id: 'd1', immobilisation_id: 'b-s', nature: 'mise_au_rebut' as const, date_sortie: '2025-07-01', prix: 0,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    modifiee_le: '2025-07-02T10:00:00Z',
+  }
+  const avecLesSorties = (o: Surcharges = {}) => donnees({
+    modele: { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_DES_SORTIES, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT },
+    immobilisations: [BIEN_SORTI], sorties: { etat: 'lues', sorties: [SORTIE_2025] }, ...o,
+  })
+
+  it('nulles : la validation se suspend sur une lecture partielle, qui nomme les sorties', () => {
+    const etat = prealablesDeValidation(donnees({ sorties: null }))
+    expect(etat.prealables.map((p) => p.id)).toEqual(['lecture-partielle'])
+    expect(etat.prealables[0].message).toContain('les sorties du registre des immobilisations ne sont pas lues en entier')
+  })
+
+  it('sans objet (le drapeau baissé) : aucun préalable des sorties, même avec le bien au registre', () => {
+    expect(ids(avecLesSorties({ sorties: SORTIES_SANS_OBJET }))).not.toContain('sorties-a-ecrire')
+  })
+
+  it('une sortie de l’exercice dont l’écriture manque retient la validation, vers l’onglet Immobilisations, son bien nommé', () => {
+    const etat = prealablesDeValidation(avecLesSorties())
+    const p = etat.prealables.find((x) => x.id === 'sorties-a-ecrire')!
+    expect(p).toMatchObject({ nb: 1, bloquant: true, cible: 'immobilisations' })
+    expect(p.message).toMatch(/^sortie du registre des immobilisations dont l'écriture manque/)
+    expect(p.detail).toContain('« Échographe », sorti le 01/07/2025')
+    expect(etat.validable).toBe(false)
+    // Une sortie de l'exercice suivant ne retient pas celui-ci.
+    expect(ids(avecLesSorties({ sorties: { etat: 'lues', sorties: [{ ...SORTIE_2025, date_sortie: '2026-02-01' }] } }))).not.toContain('sorties-a-ecrire')
   })
 })

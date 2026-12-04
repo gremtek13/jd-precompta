@@ -15,6 +15,7 @@ import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from './fec'
 import { dateAParis, formatMoney } from './format'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
+import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { paiementsParLaCaisseDuDossier } from './paiementParLaCaisse'
 import { partsDuReleve } from './partsDuReleve'
 import { pisteAudit } from './pisteAudit'
@@ -269,7 +270,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       controlesReleves: a.controles, comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
       etatsDesVentes: etats(brouillon, []),
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, concordance,
+      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance,
     })),
   }
 }

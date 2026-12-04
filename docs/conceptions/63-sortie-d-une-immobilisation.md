@@ -164,6 +164,22 @@ son retour, l'essai `supabase/essais/ecrituresDesSorties.sql`) et `src/lib/ecrit
   `sortie_id` au FEC et dans la piste d'audit, la demande de validation, la sauvegarde (la colonne neuve), la garde des immobilisations (un
   bien sorti ne se modifie plus), le bouton « Écrire la sortie », l'assistant.
 
+**Branché le 04/12/2026 (SORTIE3, SORTIE4), le drapeau baissé** : la lecture des rôles, le FEC et la piste d'audit, le bouton ; la colonne
+au graphe de sauvegarde (`auGrapheDesEcrituresDesSorties`, en cascade, les sorties restaurées avant le brouillon) ; la demande de validation
+(`lib/sortiesDeLaValidation.ts`, le préalable `sorties-a-ecrire` : une sortie de l'exercice à écrire, à réécrire, à retirer ou refusée
+retient la validation ; les cinq clés et le FEC validé suivent sans rien de propre). **Restent avant de lever le drapeau** :
+- `dotationsDuRegistre` (`lib/amortissements.ts`) doit lire les sorties (aucune dotation du 31/12 l'année de la sortie ni après), sinon
+  `dotations-a-ecrire` retient la validation pour toujours (SORTIE5-Q1) ;
+- le filet en base, une migration à préparer après la n° 30 : une fonction appelée par `valider_exercice` (le patron de
+  `ventes_facturees_de_l_exercice`) qui, pour chaque sortie du dossier datée de l'exercice ou d'avant, après la frontière et pas avant
+  l'ouverture, recompose en centimes entiers l'écriture qu'`ecrire_sortie_d_immobilisation` écrirait, la compare en multiensemble
+  (compte, sens, centimes, libellé, date) aux lignes `sortie_id` proposées, et refuse en P0001 « à écrire », « à réécrire », « à retirer »,
+  « ne s'écrit pas » — les mots que le préalable redira alors (SORTIE5-Q2) ;
+- la garde des immobilisations, une migration : refuser sur un bien qui a une sortie le changement de la valeur, des dates, de la durée
+  et de la nature, l'acquisition déplacée après la sortie, et sa suppression tant que la sortie existe (la cascade du dossier et
+  l'insertion de la restauration exceptées) ; l'écran le dira avant le clic (SORTIE5-Q3) ;
+- l'assistant ; SORTIE4-Q1 à Q3.
+
 
 Fait au 04/12/2026, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE2 et SORTIE3, sans toucher à `supabase/`) : la lecture
 (`lib/sortiesDImmobilisationsLecture.ts`), le plan de sauvegarde (la table après `immobilisations`, avant `exercices_valides`),

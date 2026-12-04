@@ -58973,3 +58973,21 @@ trésorerie, l'année de la prochaine 2502-SD (l'année d'avant jusqu'au 15 janv
 `taxe-sur-les-salaires-a-examiner` : attention, sans nombre ni exercice, vers l'onglet TVA, cycle social, muet sur une lecture
 partielle ; empreinte `checklist` 4d3e6712… → 7683d4f6…, prouvée par retrait. L'échéance `ts-2502-<année>` se tait d'un dossier en
 franchise ou redevable au statut lu (`echeancesDeLEmployeurSelonLeStatut`). Deux mutations tuées. Restent TS-Q1 à TS-Q3.
+
+## 04/12/2026 — LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION ET LA SAUVEGARDE (SORTIE4, DERRIÈRE SON DRAPEAU)
+
+Tout derrière `ECRITURES_DES_SORTIES_PREVUES` baissé, sans migration ; le drapeau baissé, la validation et la sauvegarde d'hier au caractère
+près (`SORTIES_SANS_OBJET`, la relation hors du graphe du jour). **La sauvegarde** : ni table ni chemin, la relation
+`ecritures_brouillon.sortie_id → sorties_d_immobilisations` en cascade dans `RELATIONS_PREVUES`, filtrée par `auGrapheDesEcrituresDesSorties`
+(le patron de l'inventaire) ; les sorties sont déjà juste après les immobilisations, avant le brouillon ; `restauration.sql` et son garde
+ne lisent que tables, rangs et chemins : intacts (`sauvegardeEcrituresDesSorties.test.ts`, la clé confrontée au texte de la n° 30, un ordre
+planté rejeté). **La validation** : `lib/sortiesDeLaValidation.ts` (pur) retient une sortie de l'exercice hors des années validées dont
+l'écriture est à écrire, à réécrire, à retirer ou refusée (`etatDeLaSortieEcrite`), préalable `sorties-a-ecrire` (cible Immobilisations,
+cycle immobilisations de la Révision), dit avant le clic par Clôture ; une lecture des sorties pas revenue suspend comme toute lecture
+partielle. **Les cinq clés et le FEC validé** : rien à faire — la demande et `numerotationValidee` sont génériques et la sorte `sortie` de
+SORTIE3 y entre déjà ; `valider_exercice` ne refuse rien de propre aux lignes `sortie_id`. **Ce que la base ne tient pas** : le filet
+(une fonction appelée par `valider_exercice` qui recompose l'écriture de chaque sortie de l'exercice comme `ecrire_sortie_d_immobilisation`
+et la compare en multiensemble aux lignes proposées) ; la garde d'un bien sorti ; `refusDeLaValidation.test.ts` range le préalable en
+ÉCRAN SEUL. **Trouvé** : `dotationsDuRegistre` ignore les sorties — le drapeau levé, `dotations-a-ecrire` réclamerait une dotation du
+31/12 que la n° 30 refuse, et retiendrait la validation pour toujours (SORTIE5-Q1). `sauvegardeDevis.test.ts` échouait déjà à la tête
+(`vehicules_au_reel`, préparée 28, absente de son filtre) : laissé à son lot.

@@ -38,6 +38,7 @@ import { COPIE_DES_FICHIERS_PREVUE, TABLES_DES_COPIES_DES_FICHIERS } from './cop
 import { INVENTAIRE_PREVU, TABLES_DE_L_INVENTAIRE } from './inventaire'
 import { STOCKS_PREVUS, TABLES_DES_STOCKS } from './stocks'
 import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } from './sortieDImmobilisationEnBase'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
@@ -701,6 +702,28 @@ export function auPlanDesSortiesDImmobilisations(table: string, prevue: boolean)
   return prevue || !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(table)
 }
 
+// L'ÉCRITURE D'UNE SORTIE (conception 63, § 8 ; SORTIE4 ; la migration préparée n° 30, `ecritures_des_sorties`) : ni table, ni rang, ni
+// chemin nouveaux — une COLONNE sur une table au plan, `ecritures_brouillon.sortie_id`, et sa clé vers la sortie, EN CASCADE (retirer
+// la sortie retire son écriture proposée ; une écriture validée, les déclencheurs de l'exercice figé la gardent, et la garde de la
+// sortie refuse de la retirer). Le patron de la source d'une écriture d'inventaire : la relation ne vit au graphe du jour que le
+// drapeau levé (`ECRITURES_DES_SORTIES_PREVUES`, src/lib/rolesDeLaSortie.ts) — avant, ni la colonne ni (tant que
+// `SORTIE_D_IMMOBILISATION_PREVUE` est baissé) la table qu'elle pointe ne sont en base ; il ne se lève qu'avec ou après celui des
+// sorties. La sauvegarde recopie des lignes entières (`select('*')`) : une ligne de sortie se réinsère avec sa colonne, après la
+// sortie qu'elle cite (l'ordre : les sorties juste après les immobilisations, bien avant le brouillon), par la porte que la policy
+// du brouillon ouvre au super-administrateur ; la garde de la citation (`garder_sortie_citee_par_une_ecriture`) ne lit que la
+// sortie, du même dossier. Une sortie absente de la sauvegarde laisse un lien que la restauration dit (`liensPerdus`).
+// sauvegardeSortiesDImmobilisations.test.ts éprouve le graphe prévu et celui du jour, sous chaque état du drapeau.
+export const RELATIONS_DES_ECRITURES_DES_SORTIES: readonly Pick<Relation, 'enfant' | 'colonne'>[] = [
+  { enfant: 'ecritures_brouillon', colonne: 'sortie_id' },
+]
+
+/** Une relation au graphe, côté écritures des sorties : toutes, sauf la source d'une écriture de sortie tant que sa migration
+ *  (la n° 30) n'est pas en base. */
+export function auGrapheDesEcrituresDesSorties(relation: Pick<Relation, 'enfant' | 'colonne'>, ecrituresPrevues: boolean): boolean {
+  return ecrituresPrevues
+    || !RELATIONS_DES_ECRITURES_DES_SORTIES.some((r) => r.enfant === relation.enfant && r.colonne === relation.colonne)
+}
+
 // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 7 ; migration `vehicules_au_reel`, la préparée 28, PRÉPARÉE le 04/12/2026) : une
 // ligne par véhicule et par année. Sous le drapeau de la migration (`VEHICULES_AU_REEL_PREVUS`, src/lib/vehiculesAuReelEnBase.ts),
 // baissé : la production n'a pas la table, et la lire ferait échouer toute sauvegarde. Ses relations : le dossier et le bien du
@@ -1320,6 +1343,8 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // Les sorties du registre (conception 63 ; migration `sorties_d_immobilisations`, préparée) : le dossier et le bien, en cascade.
   { enfant: 'sorties_d_immobilisations', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'sorties_d_immobilisations', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
+  // L'écriture d'une sortie (SORTIE4 ; migration n° 30, préparée) : la ligne du brouillon vers sa sortie, en cascade.
+  { enfant: 'ecritures_brouillon', parent: 'sorties_d_immobilisations', colonne: 'sortie_id', aLaSuppression: 'cascade' },
   // Les véhicules aux frais réels (conception 65 ; migration `vehicules_au_reel`, préparée) : le dossier et le bien, en cascade.
   { enfant: 'vehicules_au_reel', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'vehicules_au_reel', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
@@ -1353,7 +1378,8 @@ export const RELATIONS: readonly Relation[] = RELATIONS_PREVUES
     && auGrapheDesStocks(r, STOCKS_PREVUS)
     && auGrapheDeLAffectation(r, AFFECTATION_PREVUE)
     && auGrapheDesEcrituresLibres(r, ECRITURES_LIBRES_PREVUES)
-    && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE))
+    && auGrapheDeLaContrePassation(r, CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE)
+    && auGrapheDesEcrituresDesSorties(r, ECRITURES_DES_SORTIES_PREVUES))
 
 // Les liens qu'une GARDE tient, et non une clé étrangère (ligne 41, étape R1, migration revision_des_soldes). Une preuve
 // de la révision cite une pièce ou un document de son dossier : la garde `garder_revision_preuve` le vérifie à

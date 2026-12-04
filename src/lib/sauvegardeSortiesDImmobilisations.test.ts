@@ -59,7 +59,9 @@ describe('le plan prévu, sorties du registre comprises', () => {
       .map((r) => `${r.colonne} → ${r.parent} (${r.aLaSuppression})`).sort()
     expect(siennes).toEqual(clesDeLaTable('sorties_d_immobilisations'))
     expect(siennes).toEqual(['dossier_id → dossiers (cascade)', 'immobilisation_id → immobilisations (cascade)'])
-    expect(RELATIONS_PREVUES.some((r) => r.parent === 'sorties_d_immobilisations')).toBe(false)
+    // Une seule relation la cite : la source de l'écriture d'une sortie (migration n° 30, sauvegardeEcrituresDesSorties.test.ts).
+    expect(RELATIONS_PREVUES.filter((r) => r.parent === 'sorties_d_immobilisations').map((r) => `${r.enfant}.${r.colonne}`))
+      .toEqual(['ecritures_brouillon.sortie_id'])
     expect(LIENS_GARDES.some((r) => r.enfant === 'sorties_d_immobilisations')).toBe(false)
   })
 
