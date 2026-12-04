@@ -58050,3 +58050,15 @@ inexistant sous le profil membre — le chef d'essai, super-administrateur, lit 
 et `cabinetNeuf.sql` suivent ; le retour est inchangé (il retire les fonctions). Banc `seules 18` sur une copie : juste,
 `fonctionsDuDossierParDAutres` 524 appels, 0 en faute (8 à la répétition), rls 345 · 1541 · 0 · 210 sur 210. Nouvelle empreinte
 `44335c3f` · 33 421 (docs/60) ; 18 reste retenue par EXD3.
+
+### 04/12/2026 — NDFREF-Q1 (A) : LE REFUS D'UNE NOTE DE FRAIS LIBÈRE SON JUSTIFICATIF (PRÉPARÉE, PAS APPLIQUÉE)
+
+(Agent architecte ; rien appliqué en production, où aucune note de frais n'existe, lu le 04/12/2026.) `refus_libere_le_justificatif`
+(n° 23 du tableau, avant C7 dans la chaîne) : `refuser_note_de_frais` pose `piece_id = null`, motif, auteur et date gardés, la pièce
+au dossier, de nouveau supprimable ou justificatif d'une autre note ; `garder_note_de_frais` refuse À LA MISE À JOUR une note
+refusée qui garde un justificatif (23514) et ne laisse une note refusée changer que pour libérer le sien — à l'insertion non, une
+sauvegarde d'avant se restaure ; pas de CHECK pour la même raison ; les notes déjà refusées libérées une à une. Garde de tête sur
+les deux corps de 288 (fe8acf73…, 591b0a09…), retour aux corps d'hier. Écran : `confirmationDuRefus` dit ce que devient le
+justificatif, `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU` baissé. Sur une copie : la pièce d'une note refusée d'avant refusée à la
+suppression, libérée par la migration puis supprimée (annulé) ; `refusLibereLeJustificatif` 17/17, quatre mutations qui mordent ;
+banc `seules 23` juste (`notesDeFrais` 84/84, rls 342 · 1530 · 0 · 207 sur 207). Par l'outil (le mot DELETE n'est que `tg_op`).

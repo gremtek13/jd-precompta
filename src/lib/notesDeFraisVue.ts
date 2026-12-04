@@ -394,9 +394,15 @@ export function confirmationDeLApprobation(n: NoteDeFrais): string {
   return `Approuver la note ${nomDeLaNote(n)}, de ${montantDit(n)} ? Approuvée, elle attend la déclaration de son remboursement.`
 }
 
-export function confirmationDuRefus(n: NoteDeFrais, motif: string): string {
+/** La confirmation d'un refus. `refusLibere` dit ce que la base fait du justificatif — `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU`
+ *  (lib/notesDeFrais.ts), sans défaut : libéré (NDFREF-Q1 (A)), ou lié à la note refusée, comme aujourd'hui. */
+export function confirmationDuRefus(n: NoteDeFrais, motif: string, refusLibere: boolean): string {
+  const justificatif = n.piece_id === null ? ''
+    : refusLibere
+      ? ' Son justificatif reste au dossier, libéré de la note : il pourra être supprimé, ou justifier une autre note.'
+      : ' Son justificatif reste lié à la note refusée : il ne pourra plus être supprimé.'
   return `Refuser la note ${nomDeLaNote(n)}, de ${montantDit(n)}, sous le motif « ${motif} » ? Son auteur lira ce motif ; `
-    + 'le refus ne se défait pas.'
+    + `le refus ne se défait pas.${justificatif}`
 }
 
 export function confirmationDuRemboursement(n: NoteDeFrais, date: string, moyen: MoyenDeRemboursement): string {

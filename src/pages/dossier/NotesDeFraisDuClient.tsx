@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
-import { NOTES_DE_FRAIS_PREVUES } from '../../lib/notesDeFrais'
+import { NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
 import {
   confirmationDeLApprobation, confirmationDuRefus, confirmationDuRemboursement, detailDesKilometres, gestesDeLaNote,
   LIBELLES_DES_NATURES, MOTS_DE_L_ETAT, notesAMontrer, passagesDeLaNote, personneDiteAuCabinet, signalDeLaNote,
@@ -89,7 +89,7 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
   function decider(n: NoteDeFrais, d: DecisionSaisie, suite: string | null) {
     if (decisionEnCours.current) return
     if (d.genre === 'refus') {
-      if (!window.confirm(confirmationDuRefus(n, d.motif))) return
+      if (!window.confirm(confirmationDuRefus(n, d.motif, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU))) return
       void agir(n, 'refuser_note_de_frais', { p_note_id: n.id, p_version_lue: n.version, p_motif: d.motif },
         'La note est refusée ; son auteur lit le motif.', 'La note n’est pas refusée')
     } else {
