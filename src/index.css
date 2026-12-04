@@ -345,6 +345,11 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 /* La colonne du seul bouton de retrait d'une liste de fichiers (AjouterDocumentsModal) : étroite, comme l'était sa largeur en ligne
    — qui, posée en ligne, aurait empêché la fiche repliée de la prendre en entier (voir `td-boutons`). */
 .col-retrait { width: 36px; }
+/* Les gestes d'une ligne de la liste des factures : une rangée dans un conteneur INTERNE, la cellule restant une cellule de tableau
+   (`td-boutons`) — un `td` en `flex` perdait sa hauteur de cellule, et le filet de la ligne s'arrêtait avant elle. Une seule rangée tant
+   que la colonne le permet, à la ligne sinon ; le libellé d'un bouton ne se coupe pas. */
+.gestes-ligne { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
+.gestes-ligne .btn { white-space: nowrap; }
 /* Un NOM DE FICHIER — le lien d'un document, d'un appel de cotisation — est un seul mot quand il n'a pas d'espace : `Appel_cotisations_URSSAF_
    T3_2026_ref_00045678912345.pdf`, 53 caractères, plus large qu'un téléphone. Dans une liste, c'est la PAGE entière qu'il élargissait
    (535 pixels de large dans une fenêtre de 390, mesuré le 08/10/2026 sur les appels de cotisation non rattachés) ; dans un tableau, il
@@ -1097,6 +1102,10 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   .table-empilable td.td-boutons { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
   .table-empilable td.td-actions:empty,
   .table-empilable td.td-boutons:empty { display: none; }
+  /* Repliée en fiche, la rangée de gestes prend la largeur de la fiche, un bouton par ligne comme les autres `td-boutons`. */
+  .table-empilable .gestes-ligne { flex: 1 1 auto; flex-direction: column; align-items: stretch; }
+  .table-empilable .gestes-ligne .btn { width: 100%; }
+  .table-empilable td:has(> .gestes-ligne:empty) { display: none; }
   .table-empilable td:has(+ td.td-actions:empty),
   .table-empilable td:has(+ td.td-boutons:empty) { border-bottom: none; }
 

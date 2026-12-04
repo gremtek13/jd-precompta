@@ -847,20 +847,22 @@ export default function FacturesTab(props: Props) {
                               })()}
                             </div>
                           </td>
-                          <td className="td-actions" onClick={(e) => e.stopPropagation()}>
-                            {gestesOfferts && f.statut === 'brouillon' && (
-                              <button className="btn btn-danger btn-sm" onClick={() => supprimer(f)}>Supprimer</button>
-                            )}
-                            {f.statut === 'validee' && (
-                              <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
-                            )}
-                            {gestesOfferts && f.statut === 'validee' && (
-                              <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
-                            )}
-                            <MenuDeLigne
-                              libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
-                              entrees={entreesDuMenu(f)}
-                            />
+                          <td className="td-boutons" onClick={(e) => e.stopPropagation()}>
+                            <div className="gestes-ligne">
+                              {gestesOfferts && f.statut === 'brouillon' && (
+                                <button className="btn btn-danger btn-sm" onClick={() => supprimer(f)}>Supprimer</button>
+                              )}
+                              {f.statut === 'validee' && (
+                                <button className="btn btn-outline btn-sm" onClick={() => setApercu(f)}>Aperçu</button>
+                              )}
+                              {gestesOfferts && f.statut === 'validee' && (
+                                <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
+                              )}
+                              <MenuDeLigne
+                                libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
+                                entrees={entreesDuMenu(f)}
+                              />
+                            </div>
                           </td>
                         </tr>
                       )
