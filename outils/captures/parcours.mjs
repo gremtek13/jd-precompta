@@ -199,7 +199,7 @@ const ETAPES = [
       const fenetre = page.locator('.card', { has: page.getByRole('heading', { name: 'Ajouter des documents' }) }).first()
       await fenetre.locator('input[type=file]').setInputFiles([PIECE_FOURNITURES, PIECE_LIBRAIRIE])
       await doubleClic(fenetre.getByRole('button', { name: 'Importer 2 fichiers', exact: true }))
-      await fenetre.getByText(/2 importé\(s\), 0 déjà présent\(s\), 0 en erreur/).waitFor({ timeout: 15000 })
+      await fenetre.getByText(/2 importés, 0 déjà présent, 0 en erreur/).waitFor({ timeout: 15000 })
       await page.screenshot({ path: `${SORTIE}depot-du-cabinet.png` })
       writeFileSync(`${SORTIE}depot-du-cabinet.txt`, await fenetre.innerText())
       const inserees = (await journal(page)).filter((e) => e === 'insert pieces').length
@@ -264,9 +264,9 @@ const ETAPES = [
     nom: 'cabinet/banque-virement-personnel', chemin: dossier('banque'), ecrit: ['rpc classer_virement_personnel'],
     jouer: async (page) => {
       const fiche = await ouvrirLeMouvement(page, 'VIR VERS COMPTE PERSONNEL FICTIF')
-      await doubleClic(fiche.getByRole('button', { name: 'Virement personnel', exact: true }))
-      await fiche.locator('.badge', { hasText: 'Virement personnel' }).first().waitFor({ timeout: 10000 })
-      await focusGarde(page, 'Virement personnel')
+      await doubleClic(fiche.getByRole('button', { name: 'Mouvement personnel', exact: true }))
+      await fiche.locator('.badge', { hasText: 'Mouvement personnel' }).first().waitFor({ timeout: 10000 })
+      await focusGarde(page, 'Mouvement personnel')
       const n = (await journal(page)).filter((e) => e === 'rpc classer_virement_personnel').length
       if (n !== 1) throw new Error(`le virement personnel est parti ${n} fois pour un double clic`)
       await fermerLePanneau(page)
@@ -529,7 +529,7 @@ const ETAPES = [
     jouer: async (page) => {
       await attendre(page, 'Ton compte')
       const texte = await page.locator('.main').innerText()
-      const annonce = texte.match(/Sur 2026, (\d+) mouvement\(s\) sans justificatif/)
+      const annonce = texte.match(/Sur 2026, (\d+) mouvements? sans justificatif/)
       if (!annonce) throw new Error('« Ma banque » ne dit pas combien de mouvements attendent une pièce')
       await page.locator('#banque-filtre').selectOption({ label: 'Ce qui attend une pièce' })
       const lignes = page.locator('.main tbody tr', { hasText: 'Sans justificatif' })
@@ -561,7 +561,7 @@ async function compteursDeLaVue(page) {
   const releves = texte.match(/Relevés 2026\s*\n\s*(\d+)\s*\/\s*\d+/)
   const aValider = texte.match(/Pièces à valider\s*\n\s*(\d+)/)
   if (!releves || !aValider) throw new Error('les compteurs de la Vue d’ensemble ne se lisent pas')
-  const sansCategorie = texte.match(/(\d+) pièce\(s\) validée\(s\) sans catégorie/)
+  const sansCategorie = texte.match(/(\d+) pièces? validées? sans catégorie/)
   return { releves: Number(releves[1]), aValider: Number(aValider[1]), sansCategorie: sansCategorie ? Number(sansCategorie[1]) : 0 }
 }
 
