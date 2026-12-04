@@ -1,26 +1,39 @@
 import { chiffreDAffairesDesSources, moisRecusDuReleve } from './hausseDuChiffreDAffaires'
 import { lireLaCouvertureDuReleve, lireLesSourcesDuChiffreDAffaires, type DossierDeLaHausse } from './hausseDuChiffreDAffairesLecture'
-import { jugerLeRegimeSpecial, SEUILS_DU_REGIME_SPECIAL_BNC, type RegimeSpecialBnc } from './regimeSpecialBnc'
+import { lireLesParametresDesCotisations } from './parametresDesCotisationsLecture'
+import { debutDeLActiviteLu, jugerLeRegimeSpecial, SEUILS_DU_REGIME_SPECIAL_BNC, type RegimeSpecialBnc } from './regimeSpecialBnc'
+import { jugerLaDateDuReleve, type DateDuReleve } from './toleranceDuReleve'
 
-// LA LECTURE DE BNC-138 (lib/regimeSpecialBnc.ts) : les entrées du chiffre d'affaires et la couverture du relevé, lues comme
-// l'alerte du chiffre d'affaires les lit (lib/hausseDuChiffreDAffairesLecture.ts), jamais recopiées. Ne rejette jamais : une lecture
-// qui n'est pas entière rend l'avis muet. Rien ne se lit pour un dossier en engagement ni pour une année sans seuil.
+// LA LECTURE DE BNC-138 (lib/regimeSpecialBnc.ts) ET DE BNC-136 (lib/toleranceDuReleve.ts) : les entrées du chiffre d'affaires et
+// la couverture du relevé, lues comme l'alerte du chiffre d'affaires les lit (lib/hausseDuChiffreDAffairesLecture.ts), jamais
+// recopiées ; le début d'activité par la lecture de l'onglet Cotisations (`lireLesParametresDesCotisations`, qui ne rejette
+// jamais). Ne rejette jamais : une lecture des sources qui n'est pas entière rend les deux avis muets ; une couverture illisible ne
+// fait taire que le régime (la date du relevé n'exige aucune couverture) ; un début illisible ne fait taire rien, la phrase le
+// dit. Rien ne se lit pour un dossier en engagement.
+
+const MUET = { etat: 'muet' } as const
 
 export async function lireLeRegimeSpecialDuDossier(dossier: DossierDeLaHausse, annee: number):
-  Promise<{ dossierId: string; regime: RegimeSpecialBnc }> {
-  const muet = { dossierId: dossier.id, regime: { etat: 'muet' } as const }
-  if (dossier.mode_comptable !== 'tresorerie' || SEUILS_DU_REGIME_SPECIAL_BNC[annee] === undefined) return muet
-  const sources = await lireLesSourcesDuChiffreDAffaires(dossier.id)
+  Promise<{ dossierId: string; regime: RegimeSpecialBnc; dateDuReleve: DateDuReleve }> {
+  const muet = { dossierId: dossier.id, regime: MUET, dateDuReleve: MUET }
+  if (dossier.mode_comptable !== 'tresorerie') return muet
+  const [sources, parametres] = await Promise.all([
+    lireLesSourcesDuChiffreDAffaires(dossier.id), lireLesParametresDesCotisations(dossier.id),
+  ])
   if (sources.etat !== 'lues') return muet
   const chiffre = chiffreDAffairesDesSources(sources.sources, dossier.assujetti_tva, dossier.mode_comptable)
   if (!chiffre.ok) return muet
+  const dateDuReleve = jugerLaDateDuReleve({ annee, mode: dossier.mode_comptable, chiffreDAffaires: chiffre.chiffreDAffaires })
+  if (SEUILS_DU_REGIME_SPECIAL_BNC[annee] === undefined) return { ...muet, dateDuReleve }
   const couverture = await lireLaCouvertureDuReleve(dossier.id, sources.sources.lignes)
-  if (!couverture.ok) return muet
+  if (!couverture.ok) return { ...muet, dateDuReleve }
   return {
     dossierId: dossier.id,
+    dateDuReleve,
     regime: jugerLeRegimeSpecial({
       annee, mode: dossier.mode_comptable, chiffreDAffaires: chiffre.chiffreDAffaires,
       moisRecu: moisRecusDuReleve(couverture.comptes), releve: sources.sources.lignes,
+      debutActivite: debutDeLActiviteLu(dossier.id, parametres),
     }),
   }
 }

@@ -2,11 +2,14 @@ import { useEffect, useState } from 'react'
 import { anneeEtMoisEcoules } from '../../lib/format'
 import { NOM_DE_L_AVIS_DU_REGIME_SPECIAL, phraseDuRegimeSpecial } from '../../lib/regimeSpecialBnc'
 import { lireLeRegimeSpecialDuDossier } from '../../lib/regimeSpecialBncLecture'
+import { NOM_DE_L_AVIS_DE_LA_DATE_DU_RELEVE, phraseDeLaDateDuReleve } from '../../lib/toleranceDuReleve'
 import type { DossierDeLaHausse } from '../../lib/hausseDuChiffreDAffairesLecture'
 
 // BNC-138 : L'AVIS DU RÉGIME DÉCLARATIF SPÉCIAL, dans la Vue d'ensemble, hors des anomalies — la tuile « Anomalies » ne le compte
 // pas, la validation ne le lit pas, aucun geste. Sa lecture est la sienne (lib/regimeSpecialBncLecture.ts) et ne vaut que pour le
 // dossier lu ; muet avant elle, sur une lecture partielle, une année non couverte, un dossier en engagement.
+// BNC-136 (lib/toleranceDuReleve.ts) partage sa lecture : la date du relevé au livre-journal, dite à côté quand les recettes de
+// l'année et de la précédente passent le seuil de l'art. 99 du CGI ; même forme, même règle (aucun geste, hors des anomalies).
 
 type Lu = Awaited<ReturnType<typeof lireLeRegimeSpecialDuDossier>>
 
@@ -22,11 +25,23 @@ export default function AvisDuRegimeSpecialBnc({ dossier, className }: { dossier
     return () => { annule = true }
   }, [id, assujettiTva, mode])
 
-  if (lu === null || lu.dossierId !== id || lu.regime.etat !== 'juge') return null
+  if (lu === null || lu.dossierId !== id) return null
+  const { regime, dateDuReleve } = lu
+  if (regime.etat !== 'juge' && dateDuReleve.etat !== 'depassee') return null
   return (
-    <section className={`avis-rib${className ? ` ${className}` : ''}`} aria-label={NOM_DE_L_AVIS_DU_REGIME_SPECIAL}>
-      <span className="check-dot check-neutre" aria-hidden="true" />
-      <p className="avis-rib-phrase"><strong>{NOM_DE_L_AVIS_DU_REGIME_SPECIAL}.</strong> {phraseDuRegimeSpecial(lu.regime)}</p>
-    </section>
+    <>
+      {regime.etat === 'juge' && (
+        <section className={`avis-rib${className ? ` ${className}` : ''}`} aria-label={NOM_DE_L_AVIS_DU_REGIME_SPECIAL}>
+          <span className="check-dot check-neutre" aria-hidden="true" />
+          <p className="avis-rib-phrase"><strong>{NOM_DE_L_AVIS_DU_REGIME_SPECIAL}.</strong> {phraseDuRegimeSpecial(regime)}</p>
+        </section>
+      )}
+      {dateDuReleve.etat === 'depassee' && (
+        <section className={`avis-rib${className ? ` ${className}` : ''}`} aria-label={NOM_DE_L_AVIS_DE_LA_DATE_DU_RELEVE}>
+          <span className="check-dot check-neutre" aria-hidden="true" />
+          <p className="avis-rib-phrase"><strong>{NOM_DE_L_AVIS_DE_LA_DATE_DU_RELEVE}.</strong> {phraseDeLaDateDuReleve(dateDuReleve)}</p>
+        </section>
+      )}
+    </>
   )
 }

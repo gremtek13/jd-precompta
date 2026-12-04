@@ -84,7 +84,7 @@ vi.mock('../../lib/facturesRecuesHorsPlateformeLecture', () => ({
 afterEach(() => { horsPlateformeDuTest.appels = 0; horsPlateformeDuTest.reponse = null; horsPlateformeDuTest.liberer = null })
 // BNC-138 : l'avis du régime déclaratif spécial a sa lecture et son propre test (AvisDuRegimeSpecialBnc.test.tsx) ; ici, muet.
 vi.mock('../../lib/regimeSpecialBncLecture', () => ({
-  lireLeRegimeSpecialDuDossier: (dossier: { id: string }) => Promise.resolve({ dossierId: dossier.id, regime: { etat: 'muet' } }),
+  lireLeRegimeSpecialDuDossier: (dossier: { id: string }) => Promise.resolve({ dossierId: dossier.id, regime: { etat: 'muet' }, dateDuReleve: { etat: 'muet' } }),
 }))
 
 const faux = vi.hoisted(() => ({

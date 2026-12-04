@@ -59158,3 +59158,20 @@ manifeste d'avant (SHA-256 03548f36… relevé au commit 3420ee36), qui se lit �
 s'atteste au SHA-256 gardé en base (`attesterLeManifeste`). Aucun identifiant de version n'est injecté au build (`vite.config.ts`,
 `deploy.yml`) : rien n'en est écrit, DOCV-Q1 et DOCV-Q2 posées. Sources : BOI-CF-COM-10-10-30 (03/09/2025), § 60 (la documentation de
 toutes les versions successives) ; Légifrance (L102 B) ne s'est pas ouvert. Deux mutations tuées sur deux. Comparaison : 3 « dite », 4 « à la main ».
+
+### 04/12/2026 — BNC-136 ET BNC-138 : LE SEUIL DE LA DATE DU RELEVÉ, ET L'ANNÉE DU DÉBUT DANS LE MICRO-BNC (SANS MIGRATION)
+
+(Agent architecte ; aucun outil de la base.) La liste « À produire d'abord » de la comparaison n° 1 n'avait plus de rang ouvert sans
+migration, décision ou chantier d'un autre agent (01 à 05, 07, 09, 12 : chantiers en cours ; 11 : NOE-E1 ; 13, 15 : une date ou des
+associés en base) : restaient deux parties de rangs « dits ». **Rang 06, BNC-136** : le CGI, art. 99, al. 3 (version du 21/02/2026, lue
+sur Légifrance) ne permet la date du relevé qu'aux exploitants individuels sous le seuil de la CIBS, art. L. 162-4, 2° (BOI-BAREME-000036,
+§ 10, lu : 254 000 € de 2023 à 2025, 286 000 € pour 2026 ; L. 162-4 lui-même introuvable), « au cours de l'année civile ou de l'année
+civile précédente » — deux lectures ; `lib/toleranceDuReleve.ts` ne dit que leur cas commun, les deux années au-delà du plus haut des
+deux seuils, sans exiger de couverture (un excès lu est certain). **Rang 14, BNC-138** : BOI-BNC-DECLA-20-10 (19/08/2026, § 132 à § 135,
+lu) ajuste l'année de création sur 365 jours, ce jour compris (§ 135 : 153 jours, retrouvé) ; une année d'avant le début n'a pas
+d'activité (§ 134) et ses mois n'ont plus à être couverts — l'avis se taisait jusqu'ici pour tout dossier de moins de deux ans, et
+un début en cours d'année passait sous le seuil entier. Le début, celui de Cotisations ; non saisi ou illisible, rien ne s'ajuste et la
+phrase le dit. Les deux partagent la lecture de l'avis (`regimeSpecialBncLecture`, un avis de plus dans `AvisDuRegimeSpecialBnc`) :
+aucun point de la Checklist, l'empreinte `checklist` inchangée. Vingt mutations, toutes tuées (trois survivaient d'abord : deux cas au
+centime et une année sans seuil, fermés par un test). Comparaison : BNC-064, BNC-065, BNC-136, BNC-138 remises à jour (dite 14, à la main 56).
+Restent TOLREL-Q1 (le seuil de 2027) et TOLREL-Q2 (la lecture de « ou »).
