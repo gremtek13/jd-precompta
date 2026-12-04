@@ -61,6 +61,20 @@ vi.mock('../../lib/reglagesDExportLecture', () => ({
   },
 }))
 
+// L'EXPORT PAR PÉRIODE (EXP-Q3 (A)) : le drapeau `EXPORT_PAR_PERIODE_OFFERT` joué par un accesseur (levé ou baissé par le cas,
+// le vrai sinon), et la lecture des mois couverts par un relevé contrôlé remplacée par une réponse que le cas prépare.
+const periode = vi.hoisted(() => ({ offert: undefined as undefined | boolean, couvertures: [] as unknown[], lectures: 0 }))
+vi.mock('../../lib/exportParPeriode', async (original) => {
+  const vrai = await original<typeof import('../../lib/exportParPeriode')>()
+  return { ...vrai, get EXPORT_PAR_PERIODE_OFFERT() { return periode.offert ?? vrai.EXPORT_PAR_PERIODE_OFFERT } }
+})
+vi.mock('../../lib/exportParPeriodeLecture', () => ({
+  lireLesMoisRecusDuReleve: async () => {
+    periode.lectures++
+    return periode.couvertures.shift() ?? { ok: false, motif: 'aucune réponse prévue par le cas' }
+  },
+}))
+
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
 import { REFUS_DE_LA_BASE } from '../../lib/reglagesDExport'
 import type { ReglagesDExport } from '../../lib/types'
@@ -91,6 +105,9 @@ const PDF = new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31, 0x2e, 0x37])
 const decoder = new TextDecoder('windows-1252')
 
 beforeEach(() => {
+  periode.offert = undefined
+  periode.couvertures = []
+  periode.lectures = 0
   // L'écran d'hier se joue drapeau BAISSÉ, quel que soit le vrai (levé le jour de la migration) ; le bloc du drapeau levé le lève.
   drapeauReglages.leve = false
   reglagesDuDossier.lectures = []
@@ -125,7 +142,7 @@ beforeEach(() => {
 
 function monter(fec: string = FEC, exerciceValide = false) {
   render(
-    <ExportVersUnLogiciel exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
+    <ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={exerciceValide} dossierId="d1" nomDuFec="123456789FEC20261231.txt" pieces={PIECES} indisponible={null}
       fec={() => ({ contenu: fec, numerotation: NUMEROTATION })} />,
   )
   fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
@@ -135,7 +152,7 @@ const octetsDe = async (blob: Blob) => new Uint8Array(await blob.arrayBuffer())
 
 describe('l’export vers un logiciel comptable, à l’écran', () => {
   it('indisponible : le bouton le dit et ne s’ouvre pas', () => {
-    render(<ExportVersUnLogiciel exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
+    render(<ExportVersUnLogiciel exercice={{ debut: '2026-01-01', fin: '2026-12-31' }} exerciceValide={false} dossierId="d1" nomDuFec="x.txt" pieces={[]} indisponible="brouillon lu en partie" fec={() => null} />)
     const bouton = screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }) as HTMLButtonElement
     expect(bouton.disabled).toBe(true)
     expect(bouton.title).toBe('brouillon lu en partie')
@@ -391,5 +408,97 @@ describe('les réglages gardés du dossier, le drapeau levé (EXP-Q4 (A))', () =
     await act(async () => { fireEvent.click(boutonFichier()) })
     await waitFor(() => expect(faux.telechargements).toBe(1))
     expect(reglagesDuDossier.enregistres).toEqual([])
+  })
+})
+
+// ── L'export par période (EXP-Q3 (A)) ──
+// Deux écritures : AC00001 en janvier, AC00002 en février.
+const FEC_DEUX_MOIS = FEC.replace(/^(AC\tAchats\tAC00002\t)20260105(.*)$/gm, (_l, debut: string, reste: string) =>
+  `${debut}20260210${reste.replaceAll('20260105', '20260210')}`)
+const choisirLaPeriode = (valeur: string) =>
+  act(async () => { fireEvent.change(screen.getByRole('combobox', { name: 'Écritures exportées' }), { target: { value: valeur } }) })
+const lignesDuFichier = async (i: number) =>
+  decoder.decode(await octetsDe(faux.fichiers[i].blob)).replace(/\r\n$/, '').split('\r\n').map((l) => l.split('\t'))
+
+describe('l’export par période (EXP-Q3 (A))', () => {
+  it('« Exercice entier » d’emblée : le fichier, son nom et ses octets sont ceux du drapeau baissé, et rien ne se lit', async () => {
+    periode.offert = false
+    monter(FEC_DEUX_MOIS)
+    expect(screen.queryByRole('group', { name: 'La période' })).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    cleanup()
+    periode.offert = true
+    monter(FEC_DEUX_MOIS)
+    expect((screen.getByRole('combobox', { name: 'Écritures exportées' }) as HTMLSelectElement).value).toBe('exercice')
+    expect(screen.queryByLabelText('La période exportée')).toBeNull()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(2))
+    expect(faux.fichiers.map((f) => f.nom)).toEqual(['123456789FEC20261231.txt', '123456789FEC20261231.txt'])
+    expect([...await octetsDe(faux.fichiers[1].blob)]).toEqual([...await octetsDe(faux.fichiers[0].blob)])
+    expect(periode.lectures).toBe(0)
+  })
+
+  it('un mois : ses seules écritures, au numéro de l’exercice, son nom, son total, ses justificatifs et le mois non couvert', async () => {
+    periode.offert = true
+    periode.couvertures = [{ ok: true, recu: (m: string) => m === '2026-01' }]
+    faux.stockage.set('d1/1788-Telephone.pdf', PDF)
+    monter(FEC_DEUX_MOIS)
+    await choisirLaPeriode('mois:2026-02')
+    expect(periode.lectures).toBe(1)
+    const resume = screen.getByLabelText('La période exportée').textContent
+    expect(resume).toMatch(/Pour février 2026 : 1 écriture, 2 lignes ; 20,00\s€ au débit et autant au crédit\./)
+    expect(resume).toMatch(/de 2 à 2/)
+    expect(resume).toContain('123456789FEC20261231_20260201-20260228.txt')
+    expect(screen.getByText(/1 écriture, 2 lignes, dix-huit colonnes/)).toBeDefined()
+    expect(screen.getByText('Le mois de février 2026 n’est pas couvert jusqu’à sa fin par un relevé contrôlé : des écritures de banque peuvent y manquer encore.')).toBeDefined()
+    expect(screen.getByText(/ne garde pas encore la trace des périodes déjà exportées/)).toBeDefined()
+    // Les comptes de la période seulement : le 606100 de janvier n'y est pas.
+    expect(screen.getByRole('table', { name: /Les comptes/ }).textContent).not.toContain('60610000')
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
+    await screen.findByText(/1 justificatif part,/)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger l’archive' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    expect(faux.fichiers[0].nom).toBe('123456789FEC20261231_20260201-20260228.zip')
+    const zip = decoder.decode(await octetsDe(faux.fichiers[0].blob))
+    expect(zip).toContain('123456789FEC20261231_20260201-20260228.txt')
+    expect(zip).toContain('20260106-eeeeeeee.pdf')
+    expect(zip).not.toContain(`${REF}.pdf`)
+    // Une seconde période ne relit pas la couverture.
+    await choisirLaPeriode('mois:2026-01')
+    expect(periode.lectures).toBe(1)
+    expect(screen.queryByText(/n’est pas couvert/)).toBeNull()
+  })
+
+  it('le fichier d’un mois : les lignes du fichier de l’exercice, à l’octet, sous le même en-tête', async () => {
+    periode.offert = true
+    monter(FEC_DEUX_MOIS)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(1))
+    await choisirLaPeriode('mois:2026-02')
+    expect(screen.getByText(/Les relevés contrôlés n’ont pas pu se lire \(aucune réponse prévue par le cas\)/)).toBeDefined()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(faux.telechargements).toBe(2))
+    const exercice = await lignesDuFichier(0)
+    const fevrier = await lignesDuFichier(1)
+    expect(fevrier[0]).toEqual(exercice[0])
+    expect(fevrier.slice(1)).toEqual(exercice.slice(1).filter((l) => l[3] === '20260210'))
+    expect(fevrier.slice(1).map((l) => l[2])).toEqual(['2', '2'])
+    expect(screen.getByRole('status').textContent).toMatch(/1 écriture, 2 lignes, en Windows-1252 — février 2026\./)
+  })
+
+  it('des bornes hors de l’exercice, ou une période vide, se refusent avant le clic ; rien ne part', async () => {
+    periode.offert = true
+    monter(FEC_DEUX_MOIS)
+    await choisirLaPeriode('bornes')
+    expect(screen.getByRole('alert').textContent).toMatch(/à saisir/)
+    await act(async () => { fireEvent.change(screen.getByLabelText('Du'), { target: { value: '2025-12-01' } }) })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Au'), { target: { value: '2026-01-31' } }) })
+    expect(screen.getByRole('alert').textContent).toMatch(/un export ne couvre jamais deux exercices/)
+    expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(true)
+    await choisirLaPeriode('mois:2026-07')
+    expect(screen.getByRole('alert').textContent).toMatch(/Aucune écriture dans cette période/)
+    expect((screen.getByRole('button', { name: 'Télécharger le fichier' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(faux.telechargements).toBe(0)
   })
 })

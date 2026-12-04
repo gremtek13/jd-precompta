@@ -13,6 +13,7 @@ import { RENDU_DES_BANQUES_AU_FEC, rendreLesBanquesAuFec } from '../../lib/banqu
 import { modeleDuMouvement, planDuMouvement, refusDesBanquesDesPaiements } from '../../lib/banqueDuMouvement'
 import PaquetDArchiveBouton from './PaquetDArchiveBouton'
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
+import { exerciceCivil } from '../../lib/exportParPeriode'
 import { EXPORT_VERS_UN_LOGICIEL_OFFERT } from '../../lib/profilsDExport'
 import { INVENTAIRE_DU_PAQUET_SANS_OBJET, piecesCiteesParLExercice, piecesSansEmpreinte, type PisteDuPaquet } from '../../lib/paquetDArchive'
 import { supabase } from '../../lib/supabase'
@@ -2269,6 +2270,7 @@ export default function EcrituresTab({
             key={`${dossierId}-${anneeFilter}`}
             dossierId={dossierId}
             nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
+            exercice={exerciceCivil(anneeFilter)}
             fec={numerotationDuFec}
             pieces={piecesValidees}
             exerciceValide={typeof anneeFilter === 'number' && frontiere !== null && `${anneeFilter}-12-31` <= frontiere}
