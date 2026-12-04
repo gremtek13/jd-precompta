@@ -289,7 +289,7 @@ const GESTES = [
     nom: 'gestes/ignorer', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => {
       const fiche = await ouvrirLeMouvement(page, 'FRAIS OPPOSITION CHEQUE')
-      await doubleClic(fiche.getByRole('button', { name: 'Ignorer', exact: true }))
+      await doubleClic(fiche.getByRole('button', { name: 'Ne pas comptabiliser', exact: true }))
       await pastille(fiche, 'Ignoré')
       await uneSeuleFois(page, 0, 'update lignes_bancaires')
       await fiche.getByRole('button', { name: 'Remettre à traiter', exact: true }).click()
@@ -301,7 +301,7 @@ const GESTES = [
     nom: 'gestes/toujours-ignorer', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page, alertes) => {
       const fiche = await ouvrirLeMouvement(page, 'PRLV SEPA TELECOM PLUS')
-      await fiche.getByRole('button', { name: 'Toujours ignorer ce type…', exact: true }).click()
+      await fiche.getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…', exact: true }).click()
       await pastille(fiche, 'Ignoré')
       const parties = await journal(page)
       if (!parties.includes('insert regles_bancaires_ignorees')) throw new Error(`la règle n’est pas partie (${parties.join(', ')} ; ${alertes.join(' | ')})`)
@@ -384,20 +384,20 @@ const GESTES = [
         name: 'releve-fictif-octobre.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }))
+      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       // Les lignes du relevé (`tr.clickable`) : la carte des règles porte aussi des lignes de tableau, dépliées ou non.
       await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 10000 })
       await page.locator('tr.clickable', { hasText: 'VIR CPAM REMBOURSEMENTS OCTOBRE' }).first().waitFor({ timeout: 10000 })
       await uneSeuleFois(page, 0, 'insert lignes_bancaires')
       await uneSeuleFois(page, 0, 'upsert controles_releves_bancaires')
-      if (!alertes.some((a) => /2 ligne\(s\) importée\(s\)/.test(a))) throw new Error(`l’import n’a pas dit « 2 ligne(s) importée(s) » (${alertes.join(' | ') || 'aucune alerte'})`)
+      if (!alertes.some((a) => /2 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 2 lignes importées » (${alertes.join(' | ') || 'aucune alerte'})`)
       // Le même fichier redéposé : le dédoublonnage le dit, rien ne repart.
       const n = (await journal(page)).length
       await carte.locator('input[type=file]').first().setInputFiles({
         name: 'releve-fictif-octobre-bis.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }).click()
+      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
       await page.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).').waitFor({ timeout: 10000 })
       if ((await journal(page)).length !== n) throw new Error('le relevé redéposé a écrit quelque chose')
     },
@@ -410,7 +410,7 @@ const GESTES = [
         name: 'releve-fictif-octobre-incomplet.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 104,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ }).click()
+      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
       await page.getByText('Un relevé ne boucle pas').first().waitFor({ timeout: 10000 })
       if (!alertes.some((a) => a.includes('Ce relevé ne boucle pas'))) throw new Error('l’import n’a pas dit que le relevé ne boucle pas')
     },
@@ -618,8 +618,8 @@ const GESTES = [
     nom: 'gestes/virement-personnel', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => {
       const fiche = await ouvrirLeMouvement(page, 'FRAIS OPPOSITION CHEQUE')
-      await doubleClic(fiche.getByRole('button', { name: 'Virement personnel', exact: true }))
-      await fiche.locator('.badge', { hasText: 'Virement personnel' }).first().waitFor({ timeout: 10000 })
+      await doubleClic(fiche.getByRole('button', { name: 'Mouvement personnel', exact: true }))
+      await fiche.locator('.badge', { hasText: 'Mouvement personnel' }).first().waitFor({ timeout: 10000 })
       await uneSeuleFois(page, 0, 'rpc classer_virement_personnel')
       await fiche.getByRole('button', { name: 'Remettre à traiter', exact: true }).click()
       await pastille(fiche, 'Non rapproché')
@@ -1371,7 +1371,7 @@ const GESTES = [
         name: 'releve-fictif-octobre.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      const bouton = carte.getByRole('button', { name: /^Importer \d+ ligne\(s\)$/ })
+      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
       await bouton.click()
       await refusDit(page, alertes)
       await reclicable(bouton)
