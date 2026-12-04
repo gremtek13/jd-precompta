@@ -172,7 +172,7 @@ begin
       raise exception 'Un dossier en trésorerie suit l''année civile par la loi (CGI art. 12 et 93) : l''exercice % se calcule, il ne se déclare pas.',
         extract(year from new.fin)::integer using errcode = '23514';
     end if;
-    raise exception 'Un dossier en trésorerie (BNC, 2035) suit l''année civile, du 1er janvier au 31 décembre : un exercice du % au % ne s''y déclare pas.',
+    raise exception 'Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l''année civile, du 1er janvier au 31 décembre : un exercice du % au % ne s''y déclare pas.',
       to_char(new.debut, 'DD/MM/YYYY'), to_char(new.fin, 'DD/MM/YYYY') using errcode = '23514';
   end if;
 
@@ -418,7 +418,7 @@ begin
       raise exception 'Un dossier en trésorerie suit l''année civile par la loi (CGI art. 12 et 93) : l''exercice % se calcule, il ne se déclare pas.',
         extract(year from p_nouvelle_cloture)::integer using errcode = '23514';
     end if;
-    raise exception 'Un dossier en trésorerie (BNC, 2035) suit l''année civile, du 1er janvier au 31 décembre : un exercice du % au % ne s''y déclare pas.',
+    raise exception 'Un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) suit l''année civile, du 1er janvier au 31 décembre : un exercice du % au % ne s''y déclare pas.',
       to_char(v_debut_civil, 'DD/MM/YYYY'), to_char(p_nouvelle_cloture, 'DD/MM/YYYY') using errcode = '23514';
   end if;
   select e.id, e.debut into v_id, v_debut from public.exercices e

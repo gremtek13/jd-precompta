@@ -4,6 +4,7 @@ import PiecesJointesEcarteesClient from './PiecesJointesEcarteesClient'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import type { LectureComplete } from '../lib/lectureComplete'
 import { ECARTEES_EN_LECTURE } from '../lib/piecesJointesEcarteesClient'
+import { typo } from '../lib/typographie'
 import type { PieceJointeEcarteeDuClient } from '../lib/types'
 
 // LA CARTE DES PIÈCES JOINTES ÉCARTÉES, TELLE QUE LE CLIENT LA VOIT (ligne 22.9) : ses quatre états — l'attente, la
@@ -28,8 +29,8 @@ describe('la carte du client : l’attente, la lecture partielle, le vide, la li
   it('lue en partie ou refusée : le bandeau, dans ses mots, sans compte ni liste', () => {
     render(<PiecesJointesEcarteesClient lecture={{ lignes: [ligne()], complete: false, motif: 'lecture refusée : Accès refusé à ce dossier.' }} adresse={null} />)
     // (L'apostrophe droite de « n'ont » est celle du bandeau partagé, BandeauLecturePartielle.)
-    expect(texte()).toBe('Les pièces jointes reçues par e-mail n\'ont pas pu être affichées en entier. Recharge la page : une pièce jointe reçue '
-      + 'par e-mail et qui n’a pas pu être déposée peut ne pas être dite ici.')
+    expect(texte()).toBe(typo('Les pièces jointes reçues par e-mail n\'ont pas pu être affichées en entier. Recharge la page : une pièce jointe reçue '
+      + 'par e-mail et qui n’a pas pu être déposée peut ne pas être dite ici.'))
     // Le motif technique reste en infobulle : un refus de la base ne veut rien dire pour le client.
     expect(screen.getByText(/pas pu être affichées en entier/).getAttribute('title')).toBe('lecture refusée : Accès refusé à ce dossier.')
     expect(screen.queryByRole('listitem')).toBeNull()
