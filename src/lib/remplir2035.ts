@@ -139,11 +139,14 @@ export async function remplir2035(
   for (let n = 1; n <= Math.min(PAGES_LUES, doc.numPages); n++) pages.push(await lirePage(doc, n))
 
   const { inscriptions, codesSansAncrage } = planDeRemplissage(ancragesDesCases(pages), valeurs, entete, pages)
-  // Le cadre 1 sur la page 1 seule : ses codes (AK, CV, AT, DA) ne sont pas ceux des cases de montant, et une case non repérée
-  // se dit comme un montant sans ancrage.
+  // « À saisir », dessiné en rouge : distinct au premier regard d'un montant porté (bleu) comme du formulaire (noir).
+  const aSaisir: Inscription[] = []
+  // Le cadre 1 sur la page 1 seule : ses codes (AK, CV, AT, DA, AJ, le code du praticien) ne sont pas ceux des cases de montant,
+  // et une case non repérée se dit comme un montant sans ancrage.
   if (cadre1) {
     const plan = planDuCadre1(pages[0] ?? { fragments: [], filets: [] }, 1, cadre1)
     inscriptions.push(...plan.inscriptions)
+    aSaisir.push(...plan.aSaisir)
     codesSansAncrage.push(...plan.codesSansAncrage)
   }
 
@@ -151,8 +154,6 @@ export async function remplir2035(
   // confondrait avec celui de la ligne 25 (gabarit2035E.ts).
   // Un modèle sans troisième page se lit comme une page vide : aucune ancre, et chaque ligne non nulle est dite.
   let codesSansAncrage2035E: string[] = []
-  // « À saisir », dessiné en rouge : distinct au premier regard d'un montant porté (bleu) comme du formulaire (noir).
-  const aSaisir: Inscription[] = []
   if (annexe2035E) {
     const page3 = doc.numPages >= PAGE_2035E ? await lirePage(doc, PAGE_2035E) : { fragments: [], filets: [] }
     const plan = planDeRemplissage2035E(page3, PAGE_2035E, annexe2035E.valeurs, annexe2035E.entete, annexe2035E.cadre)

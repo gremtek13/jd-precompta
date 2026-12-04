@@ -38,8 +38,11 @@ const hache = (pdf: Uint8Array) => createHash('sha256').update(pdf).digest('hex'
 const ajoutes = (page: Fragment[], base: Fragment[]) =>
   page.filter((f) => !base.some((b) => b.texte === f.texte && Math.abs(b.x - f.x) < 0.01 && Math.abs(b.y - f.y) < 0.01))
 
-const REDEVABLE: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 12345 }
-const FRANCHISE: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 0 }
+const REDEVABLE: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 12345, codeDuPraticien: null, dureeDeLaPeriode: null }
+const FRANCHISE: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 0, codeDuPraticien: null, dureeDeLaPeriode: null }
+// NOT-061 et NOT-060 (comparaison n° 8) : le code C3 d'un médecin de secteur 2, puis le secteur 1 et un début en cours d'année.
+const SECTEUR_2: Cadre1ARemplir = { ...FRANCHISE, comptabiliteTenue: null, codeDuPraticien: 'C3' }
+const SECTEUR_1_DEBUT: Cadre1ARemplir = { ...FRANCHISE, comptabiliteTenue: null, codeDuPraticien: 'a_saisir', dureeDeLaPeriode: 'a_saisir' }
 
 const pdfs: Record<string, Uint8Array> = {}
 const sansAncrage: Record<string, string[]> = {}
@@ -51,7 +54,7 @@ beforeAll(async () => {
   vi.useFakeTimers({ toFake: ['Date'] })
   vi.setSystemTime(INSTANT)
   try {
-    const cas: [string, Cadre1ARemplir | null][] = [['nul', null], ['sansCase', CADRE_1_SANS_CASE], ['redevable', REDEVABLE], ['franchise', FRANCHISE]]
+    const cas: [string, Cadre1ARemplir | null][] = [['nul', null], ['sansCase', CADRE_1_SANS_CASE], ['redevable', REDEVABLE], ['franchise', FRANCHISE], ['secteur2', SECTEUR_2], ['secteur1', SECTEUR_1_DEBUT]]
     for (const [nom, cadre1] of cas) {
       const r = await remplir2035(new Map([['BA', 1000]]), ENTETE, null, 2025, null, cadre1)
       pdfs[nom] = r.pdf
@@ -92,5 +95,26 @@ describe('remplir2035 — les cases déduites du cadre 1', () => {
     // AT : la case 493,2 → 513,9, sur la ligne de base 661,4.
     expect(milieux[1]).toBeCloseTo(503.6, 0)
     expect(ecrits.every((f) => f.y > 660 && f.y < 676)).toBe(true)
+  })
+
+  it('un médecin de secteur 2 : « C » puis « 3 », chacun au centre de sa cellule de la case « Code activité pour les praticiens médicaux »', async () => {
+    expect(sansAncrage.secteur2).toEqual([])
+    const ecrits = ajoutes(await fragmentsDeLaPage1(pdfs.secteur2), await fragmentsDeLaPage1(pdfs.nul))
+    expect(ecrits.map((f) => f.texte).sort()).toEqual(['3', 'C', 'X'])
+    const milieu = (t: string) => ecrits.filter((f) => f.texte === t).map((f) => ({ milieu: f.x + f.largeur / 2, y: f.y }))[0]
+    const [c, trois] = [milieu('C'), milieu('3')]
+    // Les cellules 513,9 → 534,6 et 534,6 → 555,3 ; entre les deux lignes du libellé (712,0 et 703,4).
+    expect(c.milieu).toBeCloseTo(524.25, 0)
+    expect(trois.milieu).toBeCloseTo(544.95, 0)
+    expect(c.y).toBeCloseTo(707.7, 0)
+  })
+
+  it('le secteur 1 et l’année d’un début : « à saisir » au milieu du peigne du code et dans AJ, et aucun chiffre', async () => {
+    expect(sansAncrage.secteur1).toEqual([])
+    const ecrits = ajoutes(await fragmentsDeLaPage1(pdfs.secteur1), await fragmentsDeLaPage1(pdfs.nul))
+    expect(ecrits.map((f) => f.texte).sort()).toEqual(['X', 'à saisir', 'à saisir'])
+    const milieux = ecrits.filter((f) => f.texte === 'à saisir').map((f) => [Math.round(f.x + f.largeur / 2), Math.round(f.y)])
+    expect(milieux).toContainEqual([535, 708])
+    expect(milieux).toContainEqual([289, 743])
   })
 })

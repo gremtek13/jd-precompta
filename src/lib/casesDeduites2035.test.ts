@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  CADRE_1_SANS_CASE, CASES_DEDUITES_PREVUES, cadre1Deduit, cadre1DuPdf, casesACocher, comptabiliteTenue, montantDesImmobilisations,
+  CADRE_1_SANS_CASE, CASES_DEDUITES_PREVUES, cadre1AvecLePraticien, cadre1Deduit, cadre1DuPdf, casesACocher, codeDuPraticien,
+  comptabiliteTenue, dureeDeLaPeriode, montantDesImmobilisations,
 } from './casesDeduites2035'
 import type { EntreeDuCadre1 } from './casesDeduites2035'
 import { tableauDesImmobilisations, totauxDesLignes } from './declaration2035SD'
@@ -61,7 +62,7 @@ describe('DA, le total de la colonne 4 du tableau I', () => {
 describe('le cadre 1 déduit', () => {
   it('un dossier redevable en trésorerie : AK, CV et DA', () => {
     const c = cadre1Deduit(entree())
-    expect(c).toEqual({ recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 6300 })
+    expect(c).toEqual({ recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 6300, codeDuPraticien: null, dureeDeLaPeriode: null })
     expect(casesACocher(c)).toEqual(['AK', 'CV'])
   })
 
@@ -87,5 +88,36 @@ describe('le drapeau CASES_DEDUITES_PREVUES', () => {
     expect(cadre1DuPdf(false, entree())).toBeNull()
     expect(cadre1DuPdf(false, entree({ statutTva: 'franchise', assujettiTva: false }))).toBeNull()
     expect(cadre1DuPdf(true, entree())).toEqual(cadre1Deduit(entree()))
+  })
+})
+
+// NOT-061 et NOT-060 (comparaison n° 8, notice 2035-NOT-SD 2026, cadre 1, renvoi (1)).
+describe('le code du praticien médical et AJ', () => {
+  it('C3 pour le secteur 2 ; « à saisir » pour le secteur 1 (C1 ou C2) ; rien pour toute autre profession ni sans profession', () => {
+    expect(codeDuPraticien('medecin_secteur_2')).toBe('C3')
+    expect(codeDuPraticien('medecin_secteur_1')).toBe('a_saisir')
+    for (const p of ['auxiliaire_medical', 'sage_femme', 'chirurgien_dentiste', 'liberal_cipav', null] as const) {
+      expect(codeDuPraticien(p)).toBeNull()
+    }
+  })
+
+  it('AJ « à saisir » l’année d’un début postérieur au 1er janvier ; rien sinon', () => {
+    expect(dureeDeLaPeriode(2025, '2025-03-15')).toBe('a_saisir')
+    expect(dureeDeLaPeriode(2025, '2025-01-02')).toBe('a_saisir')
+    expect(dureeDeLaPeriode(2025, '2025-12-31')).toBe('a_saisir')
+    expect(dureeDeLaPeriode(2025, '2025-01-01')).toBeNull()
+    expect(dureeDeLaPeriode(2025, '2024-06-01')).toBeNull()
+    expect(dureeDeLaPeriode(2025, '2026-02-01')).toBeNull()
+    expect(dureeDeLaPeriode(2025, null)).toBeNull()
+    expect(dureeDeLaPeriode(2025, '15/03/2025')).toBeNull()
+  })
+
+  it('complète le cadre déduit ; un cadre null ou sans case (engagement) reste tel quel', () => {
+    const deduit = cadre1Deduit({ annee: 2025, mode: 'tresorerie', statutTva: 'exonere', assujettiTva: false, immobilisations: [] })
+    expect(cadre1AvecLePraticien(deduit, 2025, { profession: 'medecin_secteur_2', debutActivite: '2025-04-01' }))
+      .toEqual({ ...deduit, codeDuPraticien: 'C3', dureeDeLaPeriode: 'a_saisir' })
+    expect(cadre1AvecLePraticien(null, 2025, { profession: 'medecin_secteur_2', debutActivite: '2025-04-01' })).toBeNull()
+    expect(cadre1AvecLePraticien(CADRE_1_SANS_CASE, 2025, { profession: 'medecin_secteur_2', debutActivite: '2025-04-01' }))
+      .toBe(CADRE_1_SANS_CASE)
   })
 })
