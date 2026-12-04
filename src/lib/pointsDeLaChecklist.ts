@@ -26,7 +26,7 @@ import type { DoublonDeTexte } from './doublonsTexte'
 import { anneeDe } from './format'
 import { accorder, accorderLeGroupe, formeDuGroupe } from './pluriel'
 import {
-  detailDeLaFranchise, exerciceDeLaFranchise, jugerLaFranchise, LIBELLE_DE_LA_FRANCHISE_DEPASSEE, nombreDeConstats, type SourcesDeLaFranchise,
+  detailDeLaFranchise, jugerLaFranchise, LIBELLE_DE_LA_FRANCHISE_DEPASSEE, nombreDeConstats, type SourcesDeLaFranchise,
 } from './seuilsDeLaFranchise'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
@@ -1251,7 +1251,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       return [{
         id: 'franchise-en-base-depassee', label: LIBELLE_DE_LA_FRANCHISE_DEPASSEE, action: 'Revoir le statut de TVA',
         nb: nombreDeConstats(franchise), cible: 'tva' as const, severite: 'attention' as const,
-        detail: detailDeLaFranchise(franchise), exercice: exerciceDeLaFranchise(franchise),
+        detail: detailDeLaFranchise(franchise),
       }]
     })(),
     // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
