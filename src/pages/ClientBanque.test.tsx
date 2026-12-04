@@ -757,6 +757,11 @@ describe('« Mon année »', () => {
     expect(enTexte(section())).toContain('Année incomplète : 1 mois sur 12 couverts en entier.')
     expect(enTexte(section())).not.toMatch(/0,00/)
     expect(motsDuCabinet(texte())).toEqual([])
+    // Les douze mois repliés sous le cumul (parcours téléphone du 04/12/2026) : un résumé fermé, le cumul AVANT lui.
+    const replie = within(section()).getByText('Le détail, mois par mois').closest('details') as HTMLDetailsElement
+    expect(replie.open).toBe(false)
+    expect(replie.querySelector('table[aria-label="Mois par mois, 2026"]')).not.toBeNull()
+    expect(within(section()).getByTestId('totaux-de-l-annee').compareDocumentPosition(replie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
   it('le cumul à date contre la même période de l’année d’avant, en montants et en pourcentage ; l’année d’avant se choisit', async () => {

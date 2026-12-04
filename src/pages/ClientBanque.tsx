@@ -850,41 +850,47 @@ function DetailDeLAnnee({ a }: { a: AnneeDeMaBanque }) {
       )}
       <ComparaisonDeLAnnee a={a} />
       <GrapheDeLAnnee a={a} />
-      <div className="table-scroll">
-        <div className="tableau-adaptable">
-          <table className="table-empilable" aria-label={`Mois par mois, ${a.annee}`}>
-            <thead>
-              <tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Différence</th><th>Relevé</th></tr>
-            </thead>
-            <tbody>
-              {a.mois.map((m) => (
-                <tr key={m.mois}>
-                  <td data-libelle="Mois">{libelleDuMois(m.mois)}</td>
-                  <td data-libelle="Entrées" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.entrees) : '—'}</td>
-                  <td data-libelle="Sorties" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.sorties) : '—'}</td>
-                  <td data-libelle="Différence" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.difference) : '—'}</td>
-                  <td data-libelle="Relevé">
-                    {m.etat === 'non_couvert'
-                      ? <span className="badge badge-une-ligne badge-warning">{NON_COUVERT}</span>
-                      : <span className={m.etat === 'a_venir' ? 'muted' : undefined}>{libelleDeLaCouverture(m)}</span>}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-            {comptes.length > 0 && (
-              <tfoot>
-                <tr>
-                  <td data-libelle="Mois"><strong>{a.complete ? 'Année' : 'Mois couverts'}</strong></td>
-                  <td data-libelle="Entrées" style={{ whiteSpace: 'nowrap' }}>{euros(a.totaux.entrees)}</td>
-                  <td data-libelle="Sorties" style={{ whiteSpace: 'nowrap' }}>{euros(a.totaux.sorties)}</td>
-                  <td data-libelle="Différence" style={{ whiteSpace: 'nowrap' }}><strong>{euros(a.totaux.difference)}</strong></td>
-                  <td data-libelle="Relevé">{a.complete ? 'couverte' : `${a.moisCouvertsEnEntier} sur 12 en entier`}</td>
-                </tr>
-              </tfoot>
-            )}
-          </table>
+      {/* Les douze mois, REPLIÉS sous le cumul (parcours téléphone du 04/12/2026) : le tableau se replie en douze fiches sur
+          téléphone, plus de cinq mille pixels à faire défiler. Le cumul, la comparaison et le graphe restent au-dessus ; rien
+          ne change des chiffres ni de la règle « non couvert, jamais 0 », le tableau reste dans la page, fermé. */}
+      <details className="annee-banque-detail-des-mois">
+        <summary>Le détail, mois par mois</summary>
+        <div className="table-scroll">
+          <div className="tableau-adaptable">
+            <table className="table-empilable" aria-label={`Mois par mois, ${a.annee}`}>
+              <thead>
+                <tr><th>Mois</th><th>Entrées</th><th>Sorties</th><th>Différence</th><th>Relevé</th></tr>
+              </thead>
+              <tbody>
+                {a.mois.map((m) => (
+                  <tr key={m.mois}>
+                    <td data-libelle="Mois">{libelleDuMois(m.mois)}</td>
+                    <td data-libelle="Entrées" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.entrees) : '—'}</td>
+                    <td data-libelle="Sorties" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.sorties) : '—'}</td>
+                    <td data-libelle="Différence" style={{ whiteSpace: 'nowrap' }}>{seCompte(m) ? euros(m.difference) : '—'}</td>
+                    <td data-libelle="Relevé">
+                      {m.etat === 'non_couvert'
+                        ? <span className="badge badge-une-ligne badge-warning">{NON_COUVERT}</span>
+                        : <span className={m.etat === 'a_venir' ? 'muted' : undefined}>{libelleDeLaCouverture(m)}</span>}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+              {comptes.length > 0 && (
+                <tfoot>
+                  <tr>
+                    <td data-libelle="Mois"><strong>{a.complete ? 'Année' : 'Mois couverts'}</strong></td>
+                    <td data-libelle="Entrées" style={{ whiteSpace: 'nowrap' }}>{euros(a.totaux.entrees)}</td>
+                    <td data-libelle="Sorties" style={{ whiteSpace: 'nowrap' }}>{euros(a.totaux.sorties)}</td>
+                    <td data-libelle="Différence" style={{ whiteSpace: 'nowrap' }}><strong>{euros(a.totaux.difference)}</strong></td>
+                    <td data-libelle="Relevé">{a.complete ? 'couverte' : `${a.moisCouvertsEnEntier} sur 12 en entier`}</td>
+                  </tr>
+                </tfoot>
+              )}
+            </table>
+          </div>
         </div>
-      </div>
+      </details>
     </>
   )
 }

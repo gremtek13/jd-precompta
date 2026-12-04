@@ -1479,6 +1479,9 @@ button.kpi:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--ring-prima
 .annee-banque-legende .entrees::before { background: var(--color-primary); }
 .annee-banque-legende .sorties::before { background: color-mix(in srgb, var(--color-primary) 35%, var(--color-surface)); }
 .annee-banque-legende .absent::before { border: 1px dashed var(--color-border-strong); }
+/* Les douze mois de « Mon année », repliés sous le cumul (04/12/2026) : déplié, le tableau s'écarte de son résumé. */
+.annee-banque-detail-des-mois { margin: 0 0 12px; }
+.annee-banque-detail-des-mois[open] > summary { margin-bottom: 8px; }
 /* « Comparer les années » (16/11/2026) : une courbe par année cochée. Chaque année a une nuance de la charte (color-mix depuis
    `--color-primary`, avec le texte ou le fond, qui s'inversent en mode sombre) ET un trait à elle (plein, tirets, pointillé,
    trait-point, tirets courts) : la couleur seule ne les distingue pas. Un mois en partie : un point creux, au fond de la carte. */

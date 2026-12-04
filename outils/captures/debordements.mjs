@@ -2957,6 +2957,16 @@ export const VISITES_CAISSE_CLIENT = [
 
 export const VISITES_BANQUE_CLIENT = [
   { chemin: '#/ma-banque', nom: 'client/ma-banque', nav: true },
+  // « Mon année » : ses douze mois repliés sous le cumul (parcours téléphone du 04/12/2026), dépliés ici pour être mesurés.
+  {
+    chemin: '#/ma-banque', nom: 'client/ma-banque-mois-deplies', nav: true,
+    apres: async (page) => {
+      const resume = page.getByText('Le détail, mois par mois', { exact: true })
+      await resume.waitFor({ timeout: 10000 })
+      await resume.click()
+      await page.locator('table[aria-label^="Mois par mois"]').first().waitFor({ state: 'visible', timeout: 10000 })
+    },
+  },
   // « MA TRÉSORERIE À 90 JOURS » (ligne 51.5, étape C8 ; drapeau levé le 15/11/2026, C8-Q1) : la case « Banque » l'ouvre, sur
   // la société affichée ; la projection, ses lignes, et ce qui n'est pas compté. AVANT les visites du dossier basculé, qui
   // rechargent la page et changent la société du compte.
