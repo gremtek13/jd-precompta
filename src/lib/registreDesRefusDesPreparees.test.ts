@@ -22,6 +22,9 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q2, LIB-Q3, LIB-Q6) : même
 
 const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'changer_droits_acces', extrait: 'Aucun droit à changer : précise « Ventes »', nombre: 1, raison: MEME_TEXTE },
+  // B6c reprend `repondre_a_la_demande` au mot près : le client seul l'appelle, et le client se tutoie.
+  { fonction: 'repondre_a_la_demande', extrait: 'ton cabinet n\'attend plus de réponse', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
+  { fonction: 'repondre_a_la_demande', extrait: 'un dépôt que tu as fait pour cette demande', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
 ]
 // Le libellé « (BNC, 2035) » de l'inventaire, trois préparées sur quatre fonctions, et le « ignorer » de `valider_exercice` :
 // la phrase redit celle de la production.
