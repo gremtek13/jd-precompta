@@ -941,7 +941,7 @@ begin
 end $$;
 
 -- ══ Le départ d'un client (ligne 44, INAL5) ══
--- Les paquets d'archive téléchargés et les conservations d'un dossier (migration `depart_du_client`, préparée), au plan quand
+-- Les paquets d'archive téléchargés et les conservations d'un dossier (migration `depart_du_client`, en production depuis le 04/12/2026), au plan quand
 -- leurs tables existent : APRÈS `exercices_valides`, la dernière (ORDRE_RESTAURATION_PREVU : une conservation en cours
 -- refuserait la restauration des pièces, des écritures, des accès et des exercices validés), les paquets avant la
 -- conservation ; leurs chemins ; aucune vague. Absentes de la base, rien n'entre : le plan est celui d'hier.

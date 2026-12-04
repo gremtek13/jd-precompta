@@ -343,9 +343,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // l'outil, le même jour) rangée : 17 préparées, l'export à 277 ; puis `trois_cases_de_l_acces`, `documents_et_demandes`,
     // `achats_du_client`, `notes_de_frais` et `lettres_du_client` (B1, B2, B4, B7, LM6 ; 285 à 289, par l'outil, le
     // 03/12/2026) rangées : 12 préparées, l'export à 289 ; puis `relance_des_demandes_par_email` (B3b, 290, collée le
-    // 04/12/2026) rangée : 11 préparées, l'export à 290.
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(11)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(290)
+    // 04/12/2026) rangée : 11 préparées, l'export à 290 ; puis `depart_du_client` (INAL5, 291, collée le même jour) rangée :
+    // 10 préparées, l'export à 291.
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(291)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -399,8 +400,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Les deux préparées du 01/12/2026 réunies : 36. Puis 34 : les deux d'`orphelin_du_depot_du_client` (276, collée le
     // 01/12/2026) rangés dans l'export. Puis 32 : les deux de `transmission_d_ailleurs_introuvable` (277, par l'outil, le même
     // jour) rangés à leur tour. Puis 24 le 03/12/2026 : les huit blocs de B1, B2, B4, B7 et LM6 (285 à 289, par l'outil) rangés
-    // dans l'export. Puis 23 le 04/12/2026 : la garde de tête de B3b (290, collée) rangée dans l'export.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(23)
+    // dans l'export. Puis 23 le 04/12/2026 : la garde de tête de B3b (290, collée) rangée dans l'export. Puis 21 le même
+    // jour : la garde de tête et la restrictive sous condition d'INAL5 (291, collée) rangées à leur tour.
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(21)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

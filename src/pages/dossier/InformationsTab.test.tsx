@@ -26,6 +26,10 @@ import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 // même famille que le bilan d'un pack : un livrable incomplet le DIT, il ne se contente pas d'être
 // incomplet.
 const faux = vi.hoisted(() => ({
+  // Le drapeau du départ d'un client (INAL5, en production depuis le 04/12/2026), joué dans ses deux états ; levé, ce que la
+  // lecture du départ rend (`null` : pas encore lue).
+  departLeve: true,
+  depart: null as unknown,
   // Le drapeau de la première année tenue (NEUF3-Q3 (A)), joué dans ses deux états.
   premiereAnneeTenuePrevue: false,
   // Le drapeau de la section des paiements de l'assurance maladie (NOE3/NOE4), joué dans ses deux états.
@@ -81,6 +85,22 @@ const faux = vi.hoisted(() => ({
   derniereSauvegarde: { etat: 'aucune' } as unknown,
   sauvegardesLues: [] as string[],
 }))
+
+// LE DÉPART D'UN CLIENT (INAL5) : le drapeau par un accesseur, la lecture rendue par le faux, la carte à son propre test
+// (DepartDuClientCard.test.tsx) — ici, seulement ce que la suppression en attend.
+vi.mock('../../lib/departDuClient', async (original) => {
+  const reel = await original<typeof import('../../lib/departDuClient')>()
+  return { ...reel, get DEPART_DU_CLIENT_PREVU() { return faux.departLeve } }
+})
+vi.mock('../../lib/departDuClientLecture', async (original) => {
+  const reel = await original<typeof import('../../lib/departDuClientLecture')>()
+  // Rendue pour le dossier demandé : l'onglet ne prend qu'une lecture faite pour SON dossier.
+  return {
+    ...reel,
+    useDepartDuDossier: (dossierId: string) => (faux.departLeve && faux.depart !== null ? { ...(faux.depart as object), dossierId } : null),
+  }
+})
+vi.mock('./DepartDuClientCard', () => ({ default: () => null }))
 
 vi.mock('../../lib/dossierDuCabinet', async (original) => {
   const reel = await original<typeof import('../../lib/dossierDuCabinet')>()
@@ -308,6 +328,8 @@ function monter(
 }
 
 beforeEach(() => {
+  faux.departLeve = true
+  faux.depart = { etat: 'lue', dossierId: 'd1', exercices: [], paquets: [], conservation: null, accesClient: 0 }
   faux.premiereAnneeTenuePrevue = false
   faux.bilan = { demandes: 0, retires: 0, echecs: [], inventaireIncomplet: false }
   faux.message = ''
@@ -389,6 +411,29 @@ describe('le dossier du cabinet : son chef le supprime, la confirmation nomme se
     monter()
     expect(await screen.findByText(/La désignation du dossier du cabinet se lit : la suppression attend sa lecture/)).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Supprimer ce dossier définitivement/ })).toBeNull()
+  })
+})
+
+describe('la suppression et le départ d’un client (INAL5)', () => {
+  it('le drapeau levé, la suppression attend la lecture du départ, puis s’offre sur un dossier sans exercice validé', async () => {
+    faux.depart = null
+    const { versUnAutreDossier } = monter()
+    await act(async () => {})
+    expect(screen.queryByRole('button', { name: /Supprimer ce dossier définitivement/ })).toBeNull()
+    expect(screen.getByText(/la suppression attend leur lecture/)).toBeTruthy()
+    faux.depart = { etat: 'lue', dossierId: 'd1', exercices: [], paquets: [], conservation: null, accesClient: 0 }
+    versUnAutreDossier({})
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ })).toBeTruthy()
+  })
+
+  it('l’état d’avant (le drapeau baissé) : rien de lu, la suppression s’offre comme hier', async () => {
+    faux.departLeve = false
+    faux.depart = null
+    monter()
+    await act(async () => {})
+    expect(screen.getByRole('button', { name: /Supprimer ce dossier définitivement/ })).toBeTruthy()
+    expect(screen.queryByText(/la suppression attend leur lecture/)).toBeNull()
   })
 })
 

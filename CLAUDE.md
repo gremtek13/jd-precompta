@@ -547,7 +547,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 ## Fonctionnalités actuellement en cours
 
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, et B3b le 04/12/2026, 290 ; restent au tableau les dix) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291 ; restent au tableau les neuf) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -820,9 +820,9 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   → « LM7R-Q1 ET LM7R-Q2 », « LM7R-Q1 ET SAUVQ1-Q1 EN PRODUCTION (268, 269) » ; l'avenant qui déclare ce que ses forfaits
   continuent, en production depuis le 01/12/2026 (274, par l'outil), `CONTINUATION_DES_FORFAITS_PREVUE` levé
   (`continuation_des_forfaits`, LM7RR-Q1 (A)) → « LM7RR-Q1 », « LM7RR-Q1 ET NOEAM-Q1 EN PRODUCTION (274, 275) ».
-- **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` préparée le 11/11/2026, à coller — les paquets
-  d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ; `DEPART_DU_CLIENT_PREVU`
-  baissé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la
+- **Le départ d'un client** (ligne 44, INAL5, INAL-Q6) : `depart_du_client` en production depuis le 04/12/2026 (291, collée) —
+  les paquets d'archive téléchargés, la conservation dix ans posée et levée par le chef, la suppression gardée ;
+  `DEPART_DU_CLIENT_PREVU` levé ; le paquet d'archive porte aussi la piste d'audit et le PDF de la 2035 (INAL3c, 12/11/2026) ; INAL6 (ligne 20.65), la
   copie des fichiers des dossiers sur un support du cabinet, en production depuis le 12/11/2026 (`copies_des_fichiers`,
   `COPIE_DES_FICHIERS_PREVUE` levé : la carte du tableau de bord) : un seul ZIP écrit en flux (`lib/zipEnFlux.ts`, CFC-Q1),
   faite au seul manifeste rechargé (`attester_copie_des_fichiers`, CFC-Q2), chaque fichier y portant sa nature et l'identifiant de sa ligne (SAUV2-Q1 (A), l'ancien manifeste toujours attestable) → « LA COPIE DES FICHIERS EN PRODUCTION (INAL6) »,

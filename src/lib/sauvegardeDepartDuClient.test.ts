@@ -7,14 +7,14 @@ import {
   TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES, TABLES_DU_DEPART,
 } from './sauvegarde'
 
-// LE DÉPART D'UN CLIENT AU PLAN DE SAUVEGARDE (ligne 44, INAL5). Sa migration, `depart_du_client`, est préparée, pas
-// appliquée : tant que l'export ne la porte pas, le plan effectif ne doit RIEN dire de ses deux tables — une sauvegarde lirait
+// LE DÉPART D'UN CLIENT AU PLAN DE SAUVEGARDE (ligne 44, INAL5). Sa migration, `depart_du_client`, est en production depuis
+// le 04/12/2026 (291) ; avant elle, le plan effectif ne devait RIEN dire de ses deux tables — une sauvegarde lirait
 // une table absente et échouerait —, et le plan PRÉVU doit déjà être juste, confronté aux clés de la migration. La
 // conservation se restaure EN DERNIER : en cours, elle refuserait la restauration des tables que sa garde protège.
 
 const PAQUETS = 'paquets_d_archive_telecharges'
 const CONSERVATIONS = 'conservations_des_dossiers'
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
+const dossier = new URL('../../supabase/schema/', import.meta.url).pathname
 const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_depart_du_client\.sql$/.test(n))!, 'utf8')
 
 describe('le filtre du plan, côté départ d’un client', () => {

@@ -1,13 +1,14 @@
 // LE DÉPART D'UN CLIENT (ligne 44, lot INAL5 ; INAL-Q6 du 11/11/2026, « Avoir le choix »). Au départ d'un client, le cabinet
 // CHOISIT : (1) remettre les archives — le paquet d'archive de chaque exercice validé (lib/paquetDArchive.ts) — puis
 // supprimer le dossier ; ou (2) garder le dossier dix ans, à compter du 31 décembre du dernier exercice validé, sans plus y
-// travailler. La base tient la règle (la migration `depart_du_client`, PRÉPARÉE le 11/11/2026, supabase/preparees/) : ce
+// travailler. La base tient la règle (la migration `depart_du_client`, préparée le 11/11/2026, en production depuis le
+// 04/12/2026, supabase/schema/20261203180500) : ce
 // module la redit, PUR, pour la dire avant le clic — les refus de ses fonctions et de ses gardes, à leurs mots, la date du
 // terme, les exercices dont le paquet manque, au jour de Paris. Rien ne s'en lit tant que le drapeau est baissé.
 // Récit : HISTORIQUE.md, « 11/11/2026 — INAL5 ».
 
-/** Levé le jour où la migration `depart_du_client` est en production (son fichier dans supabase/schema/). */
-export const DEPART_DU_CLIENT_PREVU: boolean = false
+/** La migration `depart_du_client` est-elle en production ? Oui : collée le 04/12/2026 (291), son fichier dans supabase/schema/. */
+export const DEPART_DU_CLIENT_PREVU: boolean = true
 
 /** Les années de conservation : LPF, art. L102 B, dix ans à compter de la dernière opération des livres. */
 export const ANNEES_DE_CONSERVATION = 10

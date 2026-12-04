@@ -103,7 +103,7 @@ declare
   -- déclencheur, sur l'insertion, le retrait et le déplacement d'un accès, vient APRÈS celui de la trace et AVANT celui de
   -- l'adresse (l'ordre des noms) ; ce qu'il écrit se joue dans `traceDesDroits.sql`.
   avec_acces_trace boolean := to_regprocedure('public.tracer_les_acces()') is not null;
-  -- Le départ d'un client (INAL5, migration `depart_du_client`, préparée) : sa garde d'un dossier conservé, avant
+  -- Le départ d'un client (INAL5, migration `depart_du_client`, en production depuis le 04/12/2026) : sa garde d'un dossier conservé, avant
   -- l'insertion et le déplacement d'un accès, vient AVANT celle du dossier du cabinet (l'ordre des noms) ; ce qu'elle refuse
   -- se joue dans `departDuClient.sql`. La porte d'accès (`acces_avant_les_gardes`, en production depuis le 15/11/2026) se pose sur memberships quand
   -- cette garde y est, l'une ou l'autre migration la posant : la première de tous (le trait bas) ; `accesAvantLesGardes.sql`.

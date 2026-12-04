@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 290 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 291 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1204,6 +1204,17 @@ relevée sur la ligne d'historique. Les trois contrôles attendus dans le dépô
 (inchangé). Égaux, base et fichiers, sur une copie de `replique_284` portée à 290 dans l'ordre de la production
 (`copie_b3b_inal5`) ; `relanceDesDemandesParEmail.sql` 20/20, 4 mutations sur 4 ; `relancesDesFactures.sql` 14/14, 4 sur 4. Son
 retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md, « 04/12/2026 — B3B EN PRODUCTION (290) »).
+
+**En production le 04/12/2026, `20261203180500_depart_du_client` (291), collée par le cabinet (INAL5, INAL-Q6)** : elle pose
+`paquets_d_archive_telecharges` et `conservations_des_dossiers`, leurs fonctions (l'enregistrement d'un paquet, la pose et la levée
+d'une conservation) et les gardes d'un dossier conservé et de sa suppression ; aucune table du socle. Le fichier entre ici sous sa
+version, texte inchangé : `e6d4b7d9484a76631cd13d22827cc2dd` sans le saut de ligne final, l'empreinte que la session a relevée sur la
+ligne d'historique. Les trois contrôles attendus dans le dépôt : la dérive, 291 fichiers, `31365c914340303721055ab1a7f41ea5` (celle
+que la session a relevée en production) ; l'inventaire, 4 014 objets, `309f71713d6d543538dc79c0525de40a` (48 de plus que 290) ; le
+socle, 85 instructions, `5e5d02c45d2f75b299dbe723fdc85ce9` (inchangé). Égaux, base et fichiers, sur la même copie portée à 291,
+la migration appliquée sous le rôle `proprietaire` ; `departDuClient.sql` 49/49, 4 mutations sur 4 ; `rls.sql` entier, 342
+invariants sans faute, 207 mutations sur 207, le bloc DP joué. Son retour reste dans `supabase/preparees/retour/` (HISTORIQUE.md,
+« 04/12/2026 — INAL5 EN PRODUCTION (291) »).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 

@@ -746,17 +746,17 @@ describe('le complément du leurre', () => {
 
   it('garnit une table qu’une migration préparée créera sous la seule condition qu’elle existe', () => {
     // Le plancher : l'export crée plus de cent tables, les préparées une dizaine de plus (onze le 03/12/2026 : les tables de
-    // B2, B4 et B7 rangées dans l'export, 286 à 288, par l'outil).
+    // B2, B4 et B7 rangées dans l'export, 286 à 288, par l'outil ; neuf le 04/12/2026 : les deux d'INAL5, 291, collée).
     expect(exportees.size).toBeGreaterThanOrEqual(100)
-    expect(preparees.size).toBeGreaterThanOrEqual(11)
+    expect(preparees.size).toBeGreaterThanOrEqual(9)
     const r = insertionsSansCondition(lire('outils/leurre/leurre_complement.sql'), exportees, preparees)
     expect(r.fautes).toEqual([])
     // Dix le 14/11/2026 : le document du cabinet et sa lecture (B2), le paquet d'archive et la conservation (INAL5), les
     // régularisations, les provisions, les stocks, la décision d'affectation et sa ligne, la déclaration d'inventaire (INV2,
     // INV4, LIA2, AFF2, INV3) — la répétition générale du 14/11/2026 a trouvé les six dernières absentes, et le banc arrêté.
     // Huit le 03/12/2026 : le document du cabinet et sa lecture (B2, 286, par l'outil) rangés dans l'export, garnis sans
-    // condition désormais.
-    expect(r.conditionnees).toBeGreaterThanOrEqual(8)
+    // condition désormais. Six le 04/12/2026 : le paquet téléchargé et la conservation (INAL5, 291, collée) de même.
+    expect(r.conditionnees).toBeGreaterThanOrEqual(6)
   })
 
   it('le relevé voit un défaut planté', () => {

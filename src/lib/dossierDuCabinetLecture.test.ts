@@ -21,6 +21,17 @@ vi.mock('./dossierDuCabinet', async (original) => {
   return { ...reel, get DOSSIER_DU_CABINET_PREVU() { return faux.leve } }
 })
 
+// Le départ d'un client (INAL5, en production depuis le 04/12/2026) se lit avant toute suppression : ici, un dossier sans
+// exercice validé ni conservation, qu'il ne retient pas — ce que le départ refuse se joue dans suppressionDossier.test.ts.
+vi.mock('./departDuClientLecture', async (original) => {
+  const reel = await original<typeof import('./departDuClientLecture')>()
+  return {
+    ...reel,
+    lireLeDepartAvantLaSuppression: async (dossierId: string) =>
+      ({ etat: 'lue', dossierId, exercices: [], paquets: [], conservation: null, accesClient: 0 }),
+  }
+})
+
 vi.mock('./supabase', () => {
   const requete = (table: string) => {
     const filtres: [string, unknown][] = []
