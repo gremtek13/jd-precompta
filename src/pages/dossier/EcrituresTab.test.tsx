@@ -826,6 +826,28 @@ describe('EcrituresTab — une recherche filtre l’affichage, jamais le FEC', (
   })
 })
 
+// DEMO11 (04/12/2026) : « FEC et sa description » et l'export vers un logiciel, deux frères de la même rangée, portaient la même
+// clé (`<dossier>-<année>`) ; React le disait dans la console à chaque rendu de l'onglet (le banc de la démonstration le comptait).
+describe('EcrituresTab — les boutons d’export ont chacun leur clé', () => {
+  it('aucun avertissement de clé en double à l’ouverture d’un exercice', async () => {
+    drapeauExport.leve = true
+    poser({
+      pieces: [piece()],
+      ecritures_brouillon: [ecriture({ id: 'e1', compte: '606100', montant: 100 }), ecriture({ id: 'e2', compte: '445660', montant: 20 })],
+    })
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      monter()
+      await screen.findByText('606100')
+      expect(screen.getByRole('button', { name: 'FEC et sa description (ZIP)' })).toBeDefined()
+      await screen.findByRole('button', { name: /Exporter vers un logiciel comptable/ })
+      expect(erreurs.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
+    } finally {
+      erreurs.mockRestore()
+    }
+  })
+})
+
 // LE TABLEAU ET SA RECHERCHE, DANS LEUR COMPOSANT (CHARGE2-Q1, 30/11/2026) : la liste affichée et son tri sont mémoïsés sur
 // l'exercice, la recherche et le tri. Chacun qui change refait la liste — jamais une liste d'avant servie après coup.
 describe('EcrituresTab — le tableau suit l’exercice, la recherche et le tri', () => {

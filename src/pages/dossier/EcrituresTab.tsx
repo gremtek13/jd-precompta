@@ -2308,8 +2308,9 @@ export default function EcrituresTab({
           Exporter FEC {typeof anneeFilter === 'number' ? anneeFilter : ''}{fecValide ? ' (validé)' : ''}
         </button>
         {/* Le même FEC avec la description de son organisation (LPF-021) : aux mêmes préalables. */}
+        {/* Deux frères dans la même rangée : chacun sa clé (un préfixe à lui), sans quoi React les confond (DEMO11). */}
         <FecAvecSaDescriptionBouton
-          key={`${dossierId}-${anneeFilter}`}
+          key={`description-${dossierId}-${anneeFilter}`}
           disabled={fecImpossible}
           valide={fecValide !== null}
           fec={() => {
@@ -2322,7 +2323,7 @@ export default function EcrituresTab({
             les justificatifs ; derrière son drapeau, aux mêmes préalables que le FEC. */}
         {EXPORT_VERS_UN_LOGICIEL_OFFERT && typeof anneeFilter === 'number' && (
           <ExportVersUnLogiciel
-            key={`${dossierId}-${anneeFilter}`}
+            key={`logiciel-${dossierId}-${anneeFilter}`}
             dossierId={dossierId}
             utilisateur={session?.user.id ?? null}
             nomDuFec={nomFichierFec(dossierSiret, anneeFilter)}
