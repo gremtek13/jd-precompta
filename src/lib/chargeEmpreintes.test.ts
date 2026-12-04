@@ -92,7 +92,7 @@ const ATTENDUES = {
   // Et le 04/12/2026 (relecture d'usage de la démonstration) : l'espace insécable avant le « ? » du libellé de
   // `doublons-probables`, que le point d'interrogation ne quitte plus seul à la ligne. L'espace ordinaire remise, l'empreinte
   // d'avant revient à l'octet (7d2b38cb…).
-  checklist: '7dbc5fb403fff213452895cb59bf090fa665be8f3b6300ac768338c3f95ff9ba',
+  checklist: '2b3d029fcc38d81120239dc1bf896dc1ea73b346462438e41c20dbd632fdeefd',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   prealables: 'b2c955c4903c846d2781f3f3423b2952bd0a1124ad6e536d76db3674905825ae',
