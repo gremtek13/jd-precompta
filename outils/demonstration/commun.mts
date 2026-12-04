@@ -103,7 +103,8 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
   }, null)
-  const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
+  // L'émetteur que la facture a figé (le SIRET du dossier depuis DEMO-DONNEES), lu tel quel, comme la Checklist le lit.
+  const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: (f as { emetteur_siret?: string | null }).emetteur_siret ?? null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
     notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(aujourdHui.slice(0, 4)), aujourdHui, modele: MODELE, assujettiTva: false, anneesValidees,
     lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),

@@ -56,7 +56,13 @@ export interface Annee2026 {
   decembre: (MouvementTire & { paiementsAm: string[] })[]
   paiementsAmDeDecembre: PaiementAssuranceMaladie[]
   enRetard: FactureDemo
+  /** La facture de décembre 2025 restée due au 31/12 (la dernière de 2025 que le tirage laisse impayée), encaissée par un
+   *  virement de janvier 2026 : une recette de 2026 en trésorerie, rien de changé à 2025 validé. `numero` : celui que la série
+   *  du mandataire lui donne, l'ordre de validation étant celui des dates d'émission (script.mts le vérifie en base). */
+  dueDe2025: { facture: FactureTiree; numero: string; paiement: { moyen: 'virement'; date: string } }
 }
+/** Le jour où le patient règle, par virement, la facture de décembre 2025 restée due (DEMO-DONNEES, 04/12/2026). */
+export const REGLEMENT_DE_LA_DUE_DE_2025 = '2026-01-09'
 export function annee2026(a25: AnneeTiree): Annee2026 {
   const t = renommer(tirerLAnnee(GRAINE_2026))
   const credits = new Map([...t.paiementsDuCredit].map(([rang, ids]) => [t.mouvements[rang], ids]))
@@ -83,7 +89,17 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
   const enRetard: FactureDemo = { ...retard, facture: { ...retard.facture, date_echeance: echeance.toISOString().slice(0, 10) }, paiement: null }
   const factures = x.factures.filter((f) => f.facture.date_emission <= FIN_NOV).map((f) => (f.facture.id === retard.facture.id ? enRetard : f))
   const sansLeCreditDuRetard = (m: MouvementTire) => !(m.classement.type === 'encaissements' && m.classement.factureId === retard.facture.id)
-  const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances].sort((p, q) => p.date.localeCompare(q.date))
+  // LA FACTURE DE DÉCEMBRE 2025 RESTÉE DUE (DEMO-DONNEES, 04/12/2026) : le tirage de 2025 laisse la dernière de décembre impayée
+  // au 31/12, et celui de 2026 l'ignorait — elle restait « reste … € » dans les fiches des crédits de 2026, sans explication. Le
+  // patient la règle par un virement de janvier 2026 : en trésorerie, une recette de 2026 ; 2025, validé, n'en change pas (aucune
+  // écriture d'une vente facturée avant son encaissement, et l'encaissement est daté de 2026, comme son mouvement).
+  const dues = a25.factures.filter((f) => f.paiement === null)
+  if (dues.length !== 1) throw new Error(`2025 : ${dues.length} facture(s) restée(s) due(s) au 31/12 au lieu d'une.`)
+  const ordre25 = [...a25.factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission))
+  const dueDe2025 = { facture: dues[0], numero: `M2025-${String(ordre25.indexOf(dues[0]) + 1).padStart(4, '0')}`, paiement: { moyen: 'virement' as const, date: REGLEMENT_DE_LA_DUE_DE_2025 } }
+  const creditDeLaDue = { date: REGLEMENT_DE_LA_DUE_DE_2025, libelle: `VIR SEPA HONORAIRES ${dueDe2025.numero}`, montant: dues[0].facture.montant_ttc,
+    classement: { type: 'encaissements' as const, factureId: dues[0].facture.id }, paiementsAm: [] as string[] }
+  const tous = [...x.mouvements.filter((m) => !exclu(m) && sansLeCreditDuRetard(m)), ...echeances, creditDeLaDue].sort((p, q) => p.date.localeCompare(q.date))
   // Les factures dont le virement arrive en décembre ne s'encaissent pas dans le script : leur crédit est au relevé de décembre.
   const facturesDuScript = factures.map((f) => (f.paiement && f.paiement.date > FIN_NOV ? { ...f, paiement: null } : f))
   // Six pièces de décembre, des PDF lisibles, et leurs débits au relevé de décembre.
@@ -120,6 +136,6 @@ export function annee2026(a25: AnneeTiree): Annee2026 {
     paiementsAm: x.paiementsAm.filter((p) => p.date_journee_comptable <= FIN_NOV),
     paiementsAmDeDecembre: x.paiementsAm.filter((p) => p.date_journee_comptable > FIN_NOV),
     mouvements: tous.filter((m) => m.date <= FIN_NOV),
-    decembre, enRetard,
+    decembre, enRetard, dueDe2025,
   }
 }

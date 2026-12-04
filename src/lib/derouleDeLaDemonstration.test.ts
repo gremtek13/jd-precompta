@@ -154,15 +154,32 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
     expect(ordre.findIndex((f) => f.facture.id === a26.enRetard.facture.id) + 1).toBe(Number(m[1]))
   })
 
-  it('les 46 encaissements de 2026 du script (1.7) et l’appel Urssaf de février 2027 saisi d’avance (4.4)', () => {
+  it('les 47 encaissements de 2026 du script (1.7) et l’appel Urssaf de février 2027 saisi d’avance (4.4)', () => {
     const n = Number(dit(/Ses\s+(\d+) encaissements de 2026/)[1])
-    expect(a26.factures.filter((f) => f.paiement !== null)).toHaveLength(n)
+    // Ceux des factures de 2026, et celui de la facture de décembre 2025 restée due, réglée en janvier 2026 (DEMO-DONNEES).
+    expect(a26.factures.filter((f) => f.paiement !== null).length + 1).toBe(n)
+    expect(Number(dit(/« Montrer les (\d+) sources à jour »/)[1])).toBe(n)
     dit(/l’appel Urssaf de février 2027/)
     const aVenir = a26.cotisations.filter((k) => k.echeance.startsWith('2027-02') && k.organisme === 'urssaf' && k.previsionnel)
     expect(aVenir).toHaveLength(1)
     // Rien n'est versé : NUL, comme l'écran l'écrit, jamais 0 (« 0,00 € » dans la fiche d'un mouvement, « versé » dans « Mon
     // échéancier », écartée du plan de trésorerie ; 04/12/2026).
     expect(aVenir[0].montant_verse).toBeNull()
+  })
+
+  it('la facture de décembre 2025 restée due, réglée par le virement de janvier 2026 (1.7, 2.1)', () => {
+    const m = dit(/\*\*(M2025-\d{4})\*\* \((\d\d)\/(\d\d)\/(\d{4}), ([\d ]+,\d\d) €\), restée due au\s+31\/12\/2025, est réglée par le crédit « (VIR SEPA HONORAIRES M2025-\d{4}) » du (\d\d)\/(\d\d)\/(\d{4})/)
+    const d = a26.dueDe2025
+    const a25 = anneeDe2025()
+    // La seule facture de 2025 sans paiement, et son numéro dans l'ordre où le script valide les factures de 2025 : leur date.
+    expect(a25.factures.filter((f) => f.paiement === null).map((f) => f.facture.id)).toEqual([d.facture.facture.id])
+    const ordre = [...a25.factures].sort((p, q) => p.facture.date_emission.localeCompare(q.facture.date_emission))
+    expect(d.numero).toBe(`M2025-${String(ordre.findIndex((f) => f.facture.id === d.facture.facture.id) + 1).padStart(4, '0')}`)
+    expect([d.numero, d.facture.facture.date_emission, Math.round(d.facture.facture.montant_ttc * 100)]).toEqual([m[1], iso(m[2], m[3], m[4]), centimes(m[5])])
+    // Son crédit est au relevé de janvier 2026 que le script importe, classé par cet encaissement, à la date et au montant dits.
+    const credit = a26.mouvements.filter((x) => x.classement.type === 'encaissements' && x.classement.factureId === d.facture.facture.id)
+    expect(credit.map((x) => [x.libelle, x.date, Math.round(x.montant * 100)])).toEqual([[m[6], iso(m[7], m[8], m[9]), centimes(m[5])]])
+    expect(d.paiement).toEqual({ moyen: 'virement', date: credit[0].date })
   })
 
   it('le crédit de la CPAM laissé à associer en novembre : son libellé, sa date, deux jours après sa journée (2.3)', () => {

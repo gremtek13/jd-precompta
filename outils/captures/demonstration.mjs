@@ -359,6 +359,18 @@ const ETAPES = [
       await attendre(page, 'exercice clôturé')
       if (await page.getByRole('button', { name: /Clôturer l’exercice/ }).count()) throw new Error('2025 offre encore « Clôturer l’exercice »')
       await page.getByRole('button', { name: '↻ Rattraper la purge', exact: true }).first().waitFor({ timeout: 10000 })
+      // Le volet social de 2025, posé par le script après la validation : l'estimation de 2025 se montre, contre le déroulé (3.1).
+      await page.locator('.main').getByText('Cotisations Urssaf estimées sur les revenus 2025').first().waitFor({ timeout: 15000 })
+      const texte = aplatir(await page.locator('.main').innerText())
+      const [, assiette, rbs, total, retraite] = ditLeDeroule(/assiette ([\d ]+) € \(revenu brut social ([\d ]+) €\), \*\*([\d ]+) €\*\* à la\s+charge du praticien, la CARPIMKO \*\*([\d ]+) €\*\*/)
+      for (const [nom, re] of [
+        ['le revenu brut social', new RegExp(`Assiette : revenu brut social ${montantLu(rbs)} €`)],
+        ['l’assiette', new RegExp(`${montantLu(assiette)} €`)],
+        ['le total à la charge du praticien', new RegExp(`Total à la charge du praticien ${montantLu(total)} €`)],
+        ['la retraite de la CARPIMKO', new RegExp(`CARPIMKO[\\s\\S]*?${montantLu(retraite)}(?:,00)? €`)],
+      ]) {
+        if (!re.test(texte)) throw new Error(`l’estimation de 2025 ne montre pas ${nom} que le déroulé annonce (${re})`)
+      }
     },
   },
   {
