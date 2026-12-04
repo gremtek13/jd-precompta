@@ -2561,3 +2561,16 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
    à recopier passe à la ligne entre ses groupes de quatre. */
 .qr-second-facteur { display: block; width: 196px; height: 196px; max-width: 100%; padding: 8px; margin: 8px 0 12px; background: #fff; border-radius: var(--radius-sm); }
 .cle-second-facteur { letter-spacing: 0.04em; overflow-wrap: anywhere; }
+
+/* Onglet Accès : les phrases de ce que la base ouvre à chaque case, repliées sous un titre ; chacune sa ligne séparée. */
+.ce-que-ouvrent-les-cases { margin: 0 0 12px; }
+.ce-que-ouvrent-les-cases > summary {
+  cursor: pointer; font-weight: 600; color: var(--color-primary); padding: 6px 0;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px;
+}
+.ce-que-ouvrent-les-cases-corps {
+  display: flex; flex-direction: column; gap: 10px; padding: 10px 14px;
+  border-left: 3px solid color-mix(in srgb, var(--color-primary) 35%, transparent);
+  max-width: 78ch; overflow-wrap: anywhere;
+}
+.ce-que-ouvrent-les-cases-corps > p { margin: 0; }
