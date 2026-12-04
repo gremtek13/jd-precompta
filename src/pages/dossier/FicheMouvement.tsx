@@ -2706,21 +2706,23 @@ function ComplementDuCreditVue({ complement, occupe, onRattacher, onEnregistrer 
       {complement.rattachables.length > 0 && (
         <section className="fiche-mouvement-section" aria-label={TITRE_RATTACHER}>
           <h3>{TITRE_RATTACHER}</h3>
-          <div className="fiche-mouvement-choix">
-            <select aria-label="Encaissement à rattacher" value={rattachable?.id ?? ''} onChange={(e) => setEncaissementChoisi(e.target.value)}>
-              <option value="">— Choisir —</option>
-              {complement.rattachables.map((e) => (
-                <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={occupe || rattachable === null || rattachable.refus !== null}
-              onClick={() => { if (rattachable) onRattacher(rattachable.id) }}
-            >
-              Rattacher
-            </button>
+          <div className="field">
+            <div className="fiche-mouvement-choix">
+              <select aria-label="Encaissement à rattacher" value={rattachable?.id ?? ''} onChange={(e) => setEncaissementChoisi(e.target.value)}>
+                <option value="">— Choisir —</option>
+                {complement.rattachables.map((e) => (
+                  <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={occupe || rattachable === null || rattachable.refus !== null}
+                onClick={() => { if (rattachable) onRattacher(rattachable.id) }}
+              >
+                Rattacher
+              </button>
+            </div>
           </div>
           {/* La liste tronque son libellé dans un volet étroit : le choix se relit en entier. */}
           {rattachable && <p className="fiche-mouvement-note">{rattachable.libelle} : {formatMoney(rattachable.montant)}</p>}
@@ -2730,19 +2732,21 @@ function ComplementDuCreditVue({ complement, occupe, onRattacher, onEnregistrer 
       {complement.factures.length > 0 && (
         <section className="fiche-mouvement-section" aria-label={TITRE_ENREGISTRER}>
           <h3>{TITRE_ENREGISTRER}</h3>
-          <div className="fiche-mouvement-choix">
-            <select aria-label="Facture à encaisser" value={aEncaisser?.facture.id ?? ''} onChange={(e) => setFactureChoisie(e.target.value)}>
-              <option value="">— Choisir —</option>
-              {complement.factures.map((f) => <option key={f.facture.id} value={f.facture.id}>{f.libelle}</option>)}
-            </select>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={occupe || aEncaisser === null}
-              onClick={() => { if (aEncaisser) onEnregistrer(aEncaisser.facture.id) }}
-            >
-              Enregistrer…
-            </button>
+          <div className="field">
+            <div className="fiche-mouvement-choix">
+              <select aria-label="Facture à encaisser" value={aEncaisser?.facture.id ?? ''} onChange={(e) => setFactureChoisie(e.target.value)}>
+                <option value="">— Choisir —</option>
+                {complement.factures.map((f) => <option key={f.facture.id} value={f.facture.id}>{f.libelle}</option>)}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={occupe || aEncaisser === null}
+                onClick={() => { if (aEncaisser) onEnregistrer(aEncaisser.facture.id) }}
+              >
+                Enregistrer…
+              </button>
+            </div>
           </div>
           {aEncaisser && <p className="fiche-mouvement-note">{aEncaisser.libelle}</p>}
           <p className="fiche-mouvement-note">
@@ -2829,21 +2833,23 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
       {complement.rattachables.length > 0 && (
         <section className="fiche-mouvement-section" aria-label={TITRE_RATTACHER_CONTRE_PASSATION}>
           <h3>{TITRE_RATTACHER_CONTRE_PASSATION}</h3>
-          <div className="fiche-mouvement-choix">
-            <select aria-label="Contre-passation à rattacher" value={rattachable?.id ?? ''} onChange={(e) => setContrePassationChoisie(e.target.value)}>
-              <option value="">— Choisir —</option>
-              {complement.rattachables.map((e) => (
-                <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}{e.clientCite ? ` · ${CLIENT_CITE}` : ''}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={occupe || rattachable === null || rattachable.refus !== null}
-              onClick={() => { if (rattachable) onRattacher(rattachable.id) }}
-            >
-              Rattacher
-            </button>
+          <div className="field">
+            <div className="fiche-mouvement-choix">
+              <select aria-label="Contre-passation à rattacher" value={rattachable?.id ?? ''} onChange={(e) => setContrePassationChoisie(e.target.value)}>
+                <option value="">— Choisir —</option>
+                {complement.rattachables.map((e) => (
+                  <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}{e.clientCite ? ` · ${CLIENT_CITE}` : ''}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={occupe || rattachable === null || rattachable.refus !== null}
+                onClick={() => { if (rattachable) onRattacher(rattachable.id) }}
+              >
+                Rattacher
+              </button>
+            </div>
           </div>
           {/* La liste tronque son libellé dans un volet étroit : le choix se relit en entier. */}
           {rattachable && (
@@ -2857,21 +2863,23 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
       {complement.aContrePasser.length > 0 && (
         <section className="fiche-mouvement-section" aria-label={TITRE_CONTRE_PASSER}>
           <h3>{TITRE_CONTRE_PASSER}</h3>
-          <div className="fiche-mouvement-choix">
-            <select aria-label="Encaissement à contre-passer" value={aContrePasser?.id ?? ''} onChange={(e) => setEncaissementChoisi(e.target.value)}>
-              <option value="">— Choisir —</option>
-              {complement.aContrePasser.map((e) => (
-                <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}{e.clientCite ? ` · ${CLIENT_CITE}` : ''}</option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="btn btn-outline"
-              disabled={occupe || aContrePasser === null}
-              onClick={() => { if (aContrePasser) onContrePasser(aContrePasser.id) }}
-            >
-              Contre-passer…
-            </button>
+          <div className="field">
+            <div className="fiche-mouvement-choix">
+              <select aria-label="Encaissement à contre-passer" value={aContrePasser?.id ?? ''} onChange={(e) => setEncaissementChoisi(e.target.value)}>
+                <option value="">— Choisir —</option>
+                {complement.aContrePasser.map((e) => (
+                  <option key={e.id} value={e.id}>{e.libelle} · {formatMoney(e.montant)}{e.clientCite ? ` · ${CLIENT_CITE}` : ''}</option>
+                ))}
+              </select>
+              <button
+                type="button"
+                className="btn btn-outline"
+                disabled={occupe || aContrePasser === null}
+                onClick={() => { if (aContrePasser) onContrePasser(aContrePasser.id) }}
+              >
+                Contre-passer…
+              </button>
+            </div>
           </div>
           {aContrePasser && (
             <p className="fiche-mouvement-note">
@@ -2881,10 +2889,9 @@ function ComplementDuDebitVue({ complement, occupe, onRattacher, onContrePasser 
           {aContrePasser && <p className="fiche-mouvement-note">{aContrePasser.apres}</p>}
           {aContrePasser && <p className="fiche-mouvement-note">{aContrePasser.declaration}</p>}
           <p className="fiche-mouvement-note">
-            Déclaré, un encaissement se contre-passe, et sa contre-passation se déclare à son tour ; jamais déclaré, il se
-            contre-passe aussi en citant ce débit — ou se retire, dans la fenêtre de sa facture : retirer efface le fait,
-            contre-passer le garde. La fenêtre des encaissements s’ouvre sur la facture, la contre-passation de cet
-            encaissement préparée et ce débit imposé : la date, proposée, et le motif s’y vérifient avant l’envoi.
+            La fenêtre de la facture s’ouvre, l’encaissement et ce débit déjà choisis : la date et le motif s’y vérifient
+            avant l’envoi. Déclaré, l’encaissement se contre-passe, puis la contre-passation se déclare ; jamais déclaré, il
+            peut aussi se retirer — retirer efface le fait, contre-passer le garde.
           </p>
         </section>
       )}

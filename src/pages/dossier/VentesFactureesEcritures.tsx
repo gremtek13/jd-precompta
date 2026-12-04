@@ -162,7 +162,7 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
       </h3>
       <p className="muted" style={{ marginTop: -8 }}>
         Les factures de ce dossier sont la source de leurs ventes : chaque facture, avoir, encaissement, et chaque mouvement
-        que des encaissements classent, s’écrit ici sur un clic, par la fonction qui vérifie l’écriture avant de l’écrire.
+        que des encaissements classent, s’écrit ici sur un clic, vérifiée par la base avant d’être écrite.
         Une écriture à jour va au FEC, sous la pièce de sa source, et à la piste d’audit ; une écriture à réécrire ou à
         retirer reste hors du FEC tant qu’elle n’est pas reprise.
       </p>
