@@ -61,9 +61,18 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva) values
       (da::uuid, 'ESSAI REFUS LIBÈRE DA', cabinet, 'tresorerie', '108000', 'exonere'),
       (dn::uuid, 'ESSAI REFUS LIBÈRE DN', cabinet, 'tresorerie', '108000', 'exonere');
-    insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats) values
-      (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-ndfref-a@example.test', true, true),
-      (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-ndfref-n@example.test', true, false);
+    -- B6a (préparée, `case_dossier_de_l_acces`) : « Achats » suppose « Dossier » (23514, pour tout auteur) ; sous elle, les
+    -- accès d'essai la portent aussi, ce qui ne change rien à ce que l'essai juge. Sans elle, le jeu d'hier.
+    if exists (select from pg_attribute where attrelid = 'public.memberships'::regclass
+               and attname = 'droit_dossier' and not attisdropped) then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats, droit_dossier) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-ndfref-a@example.test', true, true, true),
+        (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-ndfref-n@example.test', true, false, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_frais, droit_achats) values
+        (acces_a::uuid, client::uuid, da::uuid, 'client', 'essai-ndfref-a@example.test', true, true),
+        (acces_n::uuid, client::uuid, dn::uuid, 'client', 'essai-ndfref-n@example.test', true, false);
+    end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord (super-administrateur, sous sa session), ce que le CLIENT pose
     -- ensuite, le profil — `chef`, `client` ou `service` (le rôle des Edge Functions, sans RLS) —, sa requête, le code attendu
