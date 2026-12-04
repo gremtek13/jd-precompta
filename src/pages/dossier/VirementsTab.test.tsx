@@ -10,7 +10,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 
 // LE « TOTAL PRÉLEVÉ » SOMMAIT DES VALEURS ABSOLUES.
 //
-// Le bouton « Virement personnel » de l'onglet Banque n'est borné par AUCUN signe — et c'est le seul
+// Le bouton « Mouvement personnel » de l'onglet Banque n'est borné par AUCUN signe — et c'est le seul
 // qui nomme la situation d'un mouvement venu du compte personnel de l'exploitant. Un apport marqué
 // ainsi faisait donc MONTER le total, sous un libellé qui dit l'inverse : 1 000 € sortis et 300 €
 // entrés affichaient « Total prélevé 1 300,00 € » au lieu de 700.
@@ -200,7 +200,7 @@ describe('VirementsTab — le total prélevé', () => {
   })
 })
 
-describe('VirementsTab — les virements personnels sans écriture', () => {
+describe('VirementsTab — les mouvements personnels sans écriture', () => {
   it('montre ceux qui n’en ont pas, et les écrit sur le compte de l’exploitant', async () => {
     faux.lignes = [
       ligne({ id: 'ancien', montant: -1000, date: '2025-06-02' }),
@@ -209,7 +209,7 @@ describe('VirementsTab — les virements personnels sans écriture', () => {
     faux.ecritures = ecritureJuste('ecrit', 500, '2025-07-02')
     monter()
 
-    await screen.findByText('1 virement personnel sans son écriture')
+    await screen.findByText('1 mouvement personnel sans son écriture')
     expect(screen.getByText('Sans écriture')).toBeTruthy()
     expect(screen.getByText('Compte 108000')).toBeTruthy()
 
@@ -235,7 +235,7 @@ describe('VirementsTab — les virements personnels sans écriture', () => {
     faux.lignes = [ligne({ id: 'apport', montant: 2000, libelle: 'VIR APPORT' })]
     monter(ENGAGEMENT)
 
-    await screen.findByText('1 virement personnel sans son écriture')
+    await screen.findByText('1 mouvement personnel sans son écriture')
     await act(async () => { screen.getByRole('button', { name: 'Écrire ce virement' }).click() })
 
     // Un apport CRÉDITE le compte du dirigeant.
@@ -255,7 +255,7 @@ describe('VirementsTab — les virements personnels sans écriture', () => {
     monter()
 
     await screen.findByText('À réécrire')
-    expect(screen.getByText('1 virement personnel sans son écriture')).toBeTruthy()
+    expect(screen.getByText('1 mouvement personnel sans son écriture')).toBeTruthy()
   })
 
   it('se tait quand chaque virement a son écriture', async () => {
@@ -303,8 +303,8 @@ describe('VirementsTab — les virements personnels sans écriture', () => {
     faux.muetApres.lignes_bancaires = 0
     monter()
 
-    await screen.findByText('Les virements personnels n’ont pas pu être lus.')
-    expect(screen.queryByText('Aucun virement personnel marqué pour l\'instant.')).toBeNull()
+    await screen.findByText('Les mouvements personnels n’ont pas pu être lus.')
+    expect(screen.queryByText('Aucun mouvement personnel marqué pour l\'instant.')).toBeNull()
     expect(screen.queryByRole('button', { name: /^Écrire/ })).toBeNull()
   })
 
@@ -371,7 +371,7 @@ describe('VirementsTab — retirer un virement', () => {
     await act(async () => { retirer.click() })
 
     expect(faux.rpcs).toEqual([{ nom: 'retirer_virement_personnel', args: { p_ligne_bancaire_id: 'a' } }])
-    await screen.findByText('Aucun virement personnel marqué pour l\'instant.')
+    await screen.findByText('Aucun mouvement personnel marqué pour l\'instant.')
     expect(faux.ecritures).toEqual([])
   })
 
@@ -413,7 +413,7 @@ describe('VirementsTab — retirer un virement', () => {
     ]
     monter(TRESORERIE, [2025])
 
-    await screen.findByText('1 virement personnel sans son écriture')
+    await screen.findByText('1 mouvement personnel sans son écriture')
     const fige = screen.getByText('VIREMENT COMPTE PERSO').closest('tr')!
     const etat = within(fige).getByText('Sans écriture')
     expect(etat.className).toBe('muted')

@@ -882,7 +882,7 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
   },
   {
     ecran: 'ClientCaisse', fois: 1, raison: 'le rappel fixe de la conception (§ 7) : ce que le praticien garde chez lui, pas ce qui a été lu',
-    texte: 'Garde ton brouillard : le détail, recette par recette, reste chez toi. Aucun nom ici.',
+    texte: 'Garde ton cahier de recettes : le détail, recette par recette, reste chez toi. Aucun nom ici.',
   },
   {
     ecran: 'EncaissementsFactureModal', fois: 1, raison: 'ce que la fenêtre fait, pas ce qu’elle a lu',
@@ -898,7 +898,7 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
   },
   {
     ecran: 'EncaissementsFactureModal (client, facture source)', fois: 1, raison: 'ce que la fenêtre fait, aux mots du client',
-    texte: 'TTC. Un encaissement s’enregistre ici, au registre de ta société ; rien ne part vers une plateforme ni vers l’administration.',
+    texte: 'TTC. Un encaissement s’enregistre ici, au registre de ton activité ; rien ne part vers une plateforme ni vers l’administration.',
   },
   {
     ecran: 'PlateformeClientModal', fois: 1, raison: 'la règle de l’import, pas un résultat',

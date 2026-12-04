@@ -1607,7 +1607,7 @@ describe('ChecklistTab — les mouvements affectés sans justificatif', () => {
 // (lib/virementPersonnel.ts). Écrit, il n'est ni un point à traiter ni une rupture de la piste d'audit ;
 // classé sans son écriture — tous ceux marqués avant —, il a l'air traité et manque au FEC. Le point le
 // dit, et mène à l'onglet Virements, qui les montre et les écrit.
-describe('ChecklistTab — les virements personnels', () => {
+describe('ChecklistTab — les mouvements personnels', () => {
   const perso = () => ligne({
     id: 'l-perso', libelle: 'VIR PERSO', montant: -500, statut: 'ignoree', piece_id: null, prelevement_personnel: true,
   })
@@ -1633,7 +1633,7 @@ describe('ChecklistTab — les virements personnels', () => {
 
   it('écrit, il n’est ni un point à traiter ni une rupture de la piste d’audit', async () => {
     // Garde SYMÉTRIQUE : sans lui, « le point compte les virements sans écriture » serait satisfait par
-    // un point qui compte TOUS les virements personnels.
+    // un point qui compte TOUS les mouvements personnels.
     poser({ lignes: [perso(), ligne({ id: 'a-traiter', statut: 'non_rapprochee', piece_id: null })], ecritures: ecrit() })
     monter()
 
@@ -2159,7 +2159,7 @@ describe('ChecklistTab — les mouvements ignorés et les comptes de bilan', () 
     expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'ignoree')
   })
 
-  it('ne compte ni un virement personnel, ni un mouvement antérieur à l’ouverture', async () => {
+  it('ne compte ni un mouvement personnel, ni un mouvement antérieur à l’ouverture', async () => {
     poser({ lignes: [ANCRE, ignore({ prelevement_personnel: true }), ignore({ id: 'ig-avant', date: '2025-12-20' })], aNouveaux: [OUVERTURE] })
     monter()
     await screen.findByText(/non rapprochée\(s\)/)

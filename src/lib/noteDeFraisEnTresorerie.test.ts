@@ -35,7 +35,7 @@ describe('la note de frais de l’exploitant en trésorerie (conception 58, § 2
     expect(estNoteDeLExploitant(piece(), 'engagement')).toBe(false)
     expect(horsDesNotesDeLExploitant([piece(), achat], 'tresorerie')).toEqual([achat])
     expect(horsDesNotesDeLExploitant([piece(), achat], 'engagement')).toHaveLength(2)
-    expect(refusNoteDeFraisAuReleve(piece(), 'tresorerie')).toContain('virement personnel')
+    expect(refusNoteDeFraisAuReleve(piece(), 'tresorerie')).toContain('mouvement personnel')
     expect(refusNoteDeFraisAuReleve(piece(), 'engagement')).toBeNull()
     expect(refusNoteDeFraisAuReleve(achat, 'tresorerie')).toBeNull()
     expect(refusNoteDeFraisAuReleve(undefined, 'tresorerie')).toBeNull()
@@ -90,7 +90,7 @@ describe('la note de frais de l’exploitant en trésorerie (conception 58, § 2
     expect(ids('2026-01-10', [ancienne, recente], new Set(['n-dec']))).toEqual(['n-oct'])
   })
 
-  // Une note remboursée par un virement personnel : ce virement ne cite aucune pièce, rien ne dit laquelle il a remboursée. Un
+  // Une note remboursée par un mouvement personnel : ce virement ne cite aucune pièce, rien ne dit laquelle il a remboursée. Un
   // second débit du même montant, dans la fenêtre, est retenu à son tour — le côté sûr : un clic, jamais la dépense comptée
   // deux fois.
   it('NDF-Q1 : une note déjà remboursée retient encore un second débit du même montant dans sa fenêtre (le côté sûr)', () => {

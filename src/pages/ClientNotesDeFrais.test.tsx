@@ -180,7 +180,7 @@ describe('« Mes notes de frais »', () => {
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
     render(<ClientNotesDeFrais />)
     const s = await carte('Repas du 02/11/2026')
-    expect(within(s).getByText('La note d’un autre accès de ta société')).toBeTruthy()
+    expect(within(s).getByText('La note d’un autre accès de ton activité')).toBeTruthy()
     fireEvent.click(within(s).getByRole('button', { name: 'Refuser' }))
     const refuser = within(s).getByRole('button', { name: 'Refuser la note' }) as HTMLButtonElement
     expect(refuser.disabled).toBe(true)

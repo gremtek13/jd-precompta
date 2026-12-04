@@ -342,7 +342,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       // plausible, fausse et signée, comme pour les quatre autres entrées. Elle rejoint donc le même
       // drapeau. TOUT le relevé : la 2035 n'en garde que les rapprochées (une ligne rapprochée d'une
       // échéance de cotisation la DATE, lib/cotisationRapprochee.ts), la validation lit aussi ce qui reste
-      // à traiter et les virements personnels.
+      // à traiter et les mouvements personnels.
       lireTout<LigneBancaire>((debut, fin) =>
         supabase.from('lignes_bancaires').select('*', { count: 'exact' })
           .eq('dossier_id', dossierId)

@@ -89,7 +89,7 @@ function retenue(): { promesse: Promise<void>; relacher: () => void } {
 }
 
 async function choisirSociete(id: string) {
-  await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: id } }) })
+  await act(async () => { fireEvent.change(screen.getByLabelText('Activité'), { target: { value: id } }) })
 }
 
 const notes = async () => ((await screen.findByLabelText(/Autres informations utiles/)) as HTMLTextAreaElement).value

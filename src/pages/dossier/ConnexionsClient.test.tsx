@@ -176,8 +176,8 @@ describe('« Tes plateformes », selon l’état', () => {
 
   it('rien de relié : chacune le dit, et s’offre à relier', async () => {
     monterSection(null)
-    await screen.findByText('Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si ta société y émet ses factures.')
-    screen.getByText(/^Ta plateforme agréée : aucune n’est reliée à ta société\./)
+    await screen.findByText('Ta plateforme partenaire (Super PDP) : pas reliée à ton activité. Relie-la si ton activité y émet ses factures.')
+    screen.getByText(/^Ta plateforme agréée : aucune n’est reliée à ton activité\./)
     screen.getByRole('button', { name: 'Relier ta plateforme' })
     screen.getByRole('button', { name: 'Relier Super PDP' })
     expect(appelsDe('superpdp-credentials')).toEqual([{ fonction: 'superpdp-credentials', dossierId: 'd1', action: 'status' }])
@@ -187,7 +187,7 @@ describe('« Tes plateformes », selon l’état', () => {
     monterSection(connexion())
     await screen.findByRole('button', { name: 'Relier Super PDP' })
     const phrases = [...document.querySelectorAll('p')].map((p) => p.textContent)
-    expect(phrases).toContain(`Ta plateforme agréée : Plateforme fictive (${HOTE}), reliée à ta société.`)
+    expect(phrases).toContain(`Ta plateforme agréée : Plateforme fictive (${HOTE}), reliée à ton activité.`)
     screen.getByRole('button', { name: 'Gérer ta plateforme' })
     expect(screen.queryByRole('button', { name: 'Relier ta plateforme' })).toBeNull()
   })
@@ -195,7 +195,7 @@ describe('« Tes plateformes », selon l’état', () => {
   it('Super PDP configuré : « relié », et « Gérer Super PDP »', async () => {
     faux.superpdp = true
     monterSection(null)
-    await screen.findByText('Ta plateforme partenaire (Super PDP) : reliée à ta société.')
+    await screen.findByText('Ta plateforme partenaire (Super PDP) : reliée à ton activité.')
     screen.getByRole('button', { name: 'Gérer Super PDP' })
   })
 
@@ -344,7 +344,7 @@ describe('« Ta plateforme agréée » en mode client', () => {
     expect(confirmations[0]).toMatch(/^Retirer la connexion à ta plateforme \?/)
     expect(confirmations[0]).toContain('ton cabinet n’en recevra plus tes factures')
     expect(appelsDe('plateforme-agreee', 'retirer')).toHaveLength(1)
-    await screen.findByText('Aucune plateforme n’est reliée à ta société.')
+    await screen.findByText('Aucune plateforme n’est reliée à ton activité.')
   })
 })
 
@@ -386,7 +386,7 @@ describe('« Super PDP » en mode client', () => {
     accepter = true
     await ouvrirSuperPdp('client')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer' })) })
-    expect(confirmations[0]).toMatch(/^Retirer les identifiants Super PDP de ta société \?/)
+    expect(confirmations[0]).toMatch(/^Retirer les identifiants Super PDP de ton activité \?/)
     expect(appelsDe('superpdp-credentials', 'remove')).toHaveLength(1)
     await screen.findByLabelText('Secret (client_secret)')
   })

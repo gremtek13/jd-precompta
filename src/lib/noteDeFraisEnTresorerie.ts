@@ -4,13 +4,13 @@
 // Ce que l'exploitant paie de sa poche s'écrit, en trésorerie, charge face au compte de l'exploitant, à la date de la note
 // (`ligneContrepartieDirigeant`, lib/ecritures.ts) : la dépense est « effectivement acquittée » ce jour-là, par lui (CGI,
 // art. 93, 1). Le virement du compte professionnel qui le rembourse ensuite n'est pas le paiement de la dépense : c'est un
-// prélèvement de l'exploitant, un virement personnel (lib/virementPersonnel.ts). Rapprochée de ce virement, la note perdait sa
+// prélèvement de l'exploitant, un mouvement personnel (lib/virementPersonnel.ts). Rapprochée de ce virement, la note perdait sa
 // part « note de frais » et sa charge tombait à la date du REMBOURSEMENT — l'exercice suivant pour une dépense de décembre
 // remboursée en janvier.
 //
 // D'où, en trésorerie seulement : une pièce « note de frais » n'est ni proposée ni acceptée comme justificatif d'un mouvement
 // du relevé (`horsDesNotesDeLExploitant`, `refusNoteDeFraisAuReleve`) ; le débit du même montant qu'une note se propose en
-// virement personnel (`notesRembourseesPeutEtre`, dans les quatre-vingt-douze jours qui suivent la note, NDF-Q1) et n'entre dans
+// mouvement personnel (`notesRembourseesPeutEtre`, dans les quatre-vingt-douze jours qui suivent la note, NDF-Q1) et n'entre dans
 // aucun lot des règles ; un rapprochement déjà fait se dit dans la Vue d'ensemble, en attention, sans rien réécrire (`notesDeFraisRapprochees`). En engagement rien ne change : la
 // dette au dirigeant passe par le compte choisi, et son règlement par la banque. Les notes de frais d'un SALARIÉ (chantier B7,
 // la table `notes_de_frais`, au 421) ne sont pas des pièces : ce module ne les voit pas.
@@ -31,7 +31,7 @@ export function horsDesNotesDeLExploitant<P extends Pick<Piece, 'type_piece'>>(p
 }
 
 export const REFUS_NOTE_DE_FRAIS_AU_RELEVE = 'En trésorerie, une note de frais de l’exploitant ne se rapproche d’aucun mouvement : '
-  + 'elle compte à sa date, face au compte de l’exploitant, et le virement qui la rembourse se classe en virement personnel.'
+  + 'elle compte à sa date, face au compte de l’exploitant, et le virement qui la rembourse se classe en mouvement personnel.'
 
 /** Le refus d'associer cette pièce à un mouvement du relevé, ou rien. Une pièce non lue ne se refuse pas ici. */
 export function refusNoteDeFraisAuReleve(piece: Pick<Piece, 'type_piece'> | null | undefined, mode: ModeComptable): string | null {
@@ -55,10 +55,10 @@ export const JOURS_DU_REMBOURSEMENT_AVANT_LA_NOTE = JOURS_TOLERANCE
 /**
  * Les notes de frais de l'exploitant que ce DÉBIT rembourse peut-être : du même montant, datées de quatre-vingt-douze jours au
  * plus avant lui (sept au plus après lui), pas encore rapprochées, la plus proche du mouvement d'abord. Aucune sur un crédit,
- * en engagement, ni sur l'exemplaire d'une facture source. La fiche nomme la première et propose le virement personnel ; le
+ * en engagement, ni sur l'exemplaire d'une facture source. La fiche nomme la première et propose le mouvement personnel ; le
  * lot des règles retient le mouvement.
  *
- * Une note déjà remboursée par un virement personnel le reste ici tant que la fenêtre court : ce virement ne cite aucune pièce,
+ * Une note déjà remboursée par un mouvement personnel le reste ici tant que la fenêtre court : ce virement ne cite aucune pièce,
  * rien ne dit laquelle il a remboursée, et un second débit du même montant est retenu à son tour (le côté sûr : un clic).
  */
 export function notesRembourseesPeutEtre(
@@ -79,13 +79,13 @@ export function notesRembourseesPeutEtre(
 }
 
 export const RAISON_REMBOURSEMENT_D_UNE_NOTE = 'Une note de frais de l’exploitant du même montant est peut-être remboursée par ce '
-  + 'mouvement : à classer en virement personnel, pas à affecter — la dépense compterait deux fois.'
+  + 'mouvement : à classer en mouvement personnel, pas à affecter — la dépense compterait deux fois.'
 
 /** La phrase de la fiche d'un mouvement devant la note qu'il rembourse peut-être. */
 export function phraseDuRemboursementDUneNote(note: Pick<Piece, 'date_piece' | 'montant_ttc'>): string {
   return `Une note de frais de l’exploitant du ${formatDate(note.date_piece)}, de ${formatMoney(note.montant_ttc)}, est peut-être `
     + 'remboursée par ce mouvement. En trésorerie, elle compte à sa date, face au compte de l’exploitant : son remboursement '
-    + 'est un prélèvement de l’exploitant, à classer en virement personnel, jamais son paiement.'
+    + 'est un prélèvement de l’exploitant, à classer en mouvement personnel, jamais son paiement.'
 }
 
 /** Une note de frais de l'exploitant déjà rapprochée d'un mouvement du relevé (ou d'une part d'un virement groupé). */
@@ -116,7 +116,7 @@ export function notesDeFraisRapprochees(
 }
 
 export const LIBELLE_NOTES_RAPPROCHEES = 'note(s) de frais de l’exploitant rapprochée(s) d’un mouvement du relevé — en trésorerie, '
-  + 'la dépense compte à la date de la note, et son remboursement est un virement personnel'
+  + 'la dépense compte à la date de la note, et son remboursement est un mouvement personnel'
 
 export function detailDesNotesRapprochees(notes: readonly NoteRapprochee[]): string | undefined {
   if (notes.length === 0) return undefined
@@ -124,5 +124,5 @@ export function detailDesNotesRapprochees(notes: readonly NoteRapprochee[]): str
     `la note du ${formatDate(n.piece.date_piece)} (${formatMoney(n.piece.montant_ttc)}), payée par le mouvement du `
     + n.datesDesMouvements.map((d) => formatDate(d)).join(' et du '))
   return `${lignes.join(' ; ')}${notes.length > 5 ? ` ; et ${notes.length - 5} autre(s)` : ''}. À reclasser dans Banque : annuler `
-    + 'le rapprochement, puis classer le mouvement en virement personnel ; la note s’écrit alors face au compte de l’exploitant, à sa date.'
+    + 'le rapprochement, puis classer le mouvement en mouvement personnel ; la note s’écrit alors face au compte de l’exploitant, à sa date.'
 }

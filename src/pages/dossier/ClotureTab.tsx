@@ -446,15 +446,18 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
     </div>
   )
 
+  // DEMOBR-Q1 (A) : l'exercice affiché, s'il est validé, remplace le bandeau « Brouillon » par la date que la base a gardée.
+  const valideLeAffiche = typeof anneeFilter === 'number' ? validationDe(anneeFilter).valide?.valide_le ?? null : null
+
   if (modeComptable === 'engagement') {
     const exercicesACloturer = typeof anneeFilter === 'number' ? [anneeFilter] : anneesDisponibles
     return (
       <>
-        <BrouillonBanner />
+        <BrouillonBanner valideLe={valideLeAffiche} />
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>La 2035 n’est pas produite pour ce dossier</h3>
           <p className="muted" style={{ margin: 0 }}>
-            Ce dossier est tenu en comptabilité d’engagement (BIC, IS). La 2035 déclare des bénéfices
+            Ce dossier est tenu en comptabilité d’engagement : la 2035 n’est pas préparée ici. Elle déclare des bénéfices
             non commerciaux, déterminés sur les recettes encaissées et les dépenses payées : elle ne se
             tire pas d’une comptabilité d’engagement, pas plus que le volet social qui en découle. La
             liasse d’un tel dossier (2033 ou 2050) n’est pas encore préparée par l’application ; ses
@@ -507,7 +510,7 @@ export default function ClotureTab({ dossierId, assujettiTva, periodiciteTva, mo
 
   return (
     <>
-      <BrouillonBanner />
+      <BrouillonBanner valideLe={valideLeAffiche} />
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         Regroupement par poste de la 2035 des pièces validées et des mouvements du relevé affectés à
         une catégorie, complété par les amortissements et les cotisations sociales versées. Un simple

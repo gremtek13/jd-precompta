@@ -649,7 +649,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // une écriture comptable sur un montant que personne n'a confirmé.
   const piecesValidees = useMemo(() => pieces.filter((p) => p.statut === 'validee'), [pieces])
   // EN TRÉSORERIE, LA NOTE DE FRAIS DE L'EXPLOITANT NE JUSTIFIE AUCUN MOUVEMENT (conception 58, § 2.1 ;
-  // lib/noteDeFraisEnTresorerie.ts) : ni proposée, ni rapprochée par un lot. Son remboursement est un virement personnel.
+  // lib/noteDeFraisEnTresorerie.ts) : ni proposée, ni rapprochée par un lot. Son remboursement est un mouvement personnel.
   const justificatifsDuReleve = useMemo(() => horsDesNotesDeLExploitant(piecesValidees, modele.mode), [piecesValidees, modele.mode])
   // Les paiements de chaque pièce : les mouvements rapprochés d'elle, les parts des virements qui en
   // règlent plusieurs, et ce que les virements mixtes paient des exemplaires (étape VF5h) (lib/rattachement.ts). Une
@@ -722,7 +722,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // EN TRÉSORERIE, UNE PIÈCE QUI PORTE ELLE-MÊME UNE ÉCRITURE VALIDÉE NE SE RAPPROCHE PLUS. Son écriture s'équilibre déjà
   // sans paiement — une note de frais, face au compte de l'exploitant —, et la rapprocher la redaterait au paiement, ce
   // que la base refuse, pendant que la 2035 de l'exercice suivant la compterait une seconde fois. Le remboursement d'une
-  // telle note est un virement personnel. EN ENGAGEMENT, une facture validée se règle normalement : son règlement
+  // telle note est un mouvement personnel. EN ENGAGEMENT, une facture validée se règle normalement : son règlement
   // s'écrit à la date du mouvement, sans toucher à la facture. Une pièce figée seulement par le bien qu'elle justifie
   // reste proposée : son paiement, quand il vient après, s'écrit après la frontière.
   const piecesFigeesHorsRapprochement = useMemo(
@@ -1136,7 +1136,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     return true
   }
 
-  // Défait un rapprochement comme un classement (ignoré, virement personnel) : dans les trois cas le
+  // Défait un rapprochement comme un classement (ignoré, mouvement personnel) : dans les trois cas le
   // mouvement redevient « à traiter », sans rien qui le rattache.
   async function remettreATraiter(ligneId: string): Promise<boolean> {
     const ligne = lignes.find((l) => l.id === ligneId)
@@ -1148,12 +1148,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (ligne?.compte_bilan) return retirerCompteBilan(ligneId)
     // Le paiement d'une déclaration de TVA aussi (`lignes_bancaires_declaration_tva_rapprochee`).
     if (ligne?.declaration_tva_id) return retirerDeclarationTva(ligneId)
-    // Un virement personnel part avec son écriture, par la base (`retirer_virement_personnel`) : une
+    // Un mouvement personnel part avec son écriture, par la base (`retirer_virement_personnel`) : une
     // simple remise à « à traiter » la laisserait au brouillon sans plus rien qui la justifie — une
     // rupture de la piste d'audit, et un prélèvement compté dans la trésorerie d'un mouvement à traiter.
     if (ligne?.prelevement_personnel) {
       const { error } = await supabase.rpc('retirer_virement_personnel', { p_ligne_bancaire_id: ligneId })
-      if (error) { window.alert(`Le virement personnel n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return false }
+      if (error) { window.alert(`Le mouvement personnel n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return false }
       return true
     }
     // Une échéance de cotisation part avec son écriture, par la base, pour la même raison.
@@ -1512,7 +1512,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ligne_bancaire_id: ligne.id,
       p_ecritures: ecritureDuVirementPersonnel(ligne, duMouvement),
     })
-    if (error) { window.alert(`Le mouvement n'a pas pu être classé en virement personnel : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être classé en mouvement personnel : ${messageErreur(error, 'raison inconnue')}`); return false }
     return true
   }
 
@@ -1747,8 +1747,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // charge, et la déclaration resterait impayée au 445510.
   //
   // Et en trésorerie, un débit du même montant qu'une NOTE DE FRAIS de l'exploitant (conception 58, § 2.1) : il en est peut-être
-  // le remboursement, un virement personnel. Affecté à une charge, la dépense compterait deux fois — à la date de la note et à
-  // celle du remboursement. La note n'est pas un justificatif possible du mouvement : la raison dite est le virement personnel.
+  // le remboursement, un mouvement personnel. Affecté à une charge, la dépense compterait deux fois — à la date de la note et à
+  // celle du remboursement. La note n'est pas un justificatif possible du mouvement : la raison dite est le mouvement personnel.
   const planRegles = useMemo(() => {
     const justificatifs = {
       pieces: horsDesNotesDeLExploitant(pieces, modele.mode), piecesRapprochees: piecesHorsRapprochement, restesARegler, paiements, cotisations, cotisationsRapprochees, ventes: candidats,
@@ -2680,7 +2680,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
                       <td data-libelle="Statut">
                         {/* Une `div` : repliée, la cellule est une rangée flex, et chaque pastille y serait une pièce à part. */}
                         <div>
-                          {l.prelevement_personnel && <span className="badge badge-neutral">Virement personnel</span>}
+                          {l.prelevement_personnel && <span className="badge badge-neutral">Mouvement personnel</span>}
                           {/* Une pastille VERTE sur un mouvement qui ne désigne plus rien est une
                               affirmation fausse, et elle est indiscernable d'un vrai rapprochement : une
                               pièce sans tiers rend exactement le même libellé nu. Voir

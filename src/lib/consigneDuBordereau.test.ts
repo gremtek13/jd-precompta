@@ -44,8 +44,8 @@ describe('la ligne du bordereau dans « Mes pièces »', () => {
   describe('le renvoi à « Ma banque » (BOR6TQ1Q1-Q1 (B))', () => {
     it('sans renvoi : la première phrase, puis le seul PDF du logiciel, aux mots du client', () => {
       expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE).toBe('Un bordereau de télétransmission ne se dépose pas ici : il porte les noms '
-        + 'de tes patients. Un bordereau ne se photographie pas : il s’enregistre en PDF depuis ton logiciel de télétransmission.')
-      expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE).not.toContain('Ma banque')
+        + 'de tes patients. Ne le dépose pas ici : remets-le à ton cabinet de la main à la main, ou demande-lui d’ouvrir « Ma banque ».')
+      expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE).not.toContain('Facturé à')
       expect(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE.startsWith(PREMIERE_PHRASE_DU_BORDEREAU)).toBe(true)
       expect(LIGNE_DU_BORDEREAU_DANS_MES_PIECES.startsWith(PREMIERE_PHRASE_DU_BORDEREAU)).toBe(true)
       expect(motsDuCabinet(LIGNE_DU_BORDEREAU_SANS_MA_BANQUE)).toEqual([])

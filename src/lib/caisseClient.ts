@@ -523,7 +523,7 @@ export const SOLDE_NON_EXPLIQUE =
   'Ce solde est le solde calculé par l’application : les lignes du mois affichées ci-dessous peuvent ne pas l’expliquer.'
 
 // LE RAPPEL FIXE de la conception (§ 7) : le brouillard reste chez le praticien, et aucun nom n'entre ici.
-export const RAPPEL_DU_BROUILLARD = 'Garde ton brouillard : le détail, recette par recette, reste chez toi. Aucun nom ici.'
+export const RAPPEL_DU_BROUILLARD = 'Garde ton cahier de recettes : le détail, recette par recette, reste chez toi. Aucun nom ici.'
 
 export const MOIS_DE_L_ANNEE = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',

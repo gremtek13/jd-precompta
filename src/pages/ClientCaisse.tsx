@@ -114,7 +114,7 @@ export default function ClientCaisse() {
   }
 
   if (!dossierId || !moi) {
-    return <p className="muted">Aucune société ne t’est encore rattachée — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucune activité ne t’est encore rattachée — contacte ton cabinet comptable.</p>
   }
 
   // La lecture n'est montrée que pour la société et l'année qu'elle a lues : une autre clé repart en « Chargement… ».
@@ -418,7 +418,7 @@ export default function ClientCaisse() {
               {moisOuvert && (
                 <>
                   <p className="muted" style={{ margin: '8px 0' }}>
-                    Plusieurs jours d’un coup, depuis ton brouillard : tout part ensemble, ou rien. Si une ligne est refusée, aucune
+                    Plusieurs jours d’un coup, depuis ton cahier de recettes : tout part ensemble, ou rien. Si une ligne est refusée, aucune
                     n’est enregistrée, et le refus dit son numéro et son jour.
                   </p>
                   <div className="tableau-adaptable">

@@ -366,7 +366,7 @@ export default function ClientBanque() {
   }
 
   if (!dossierId) {
-    return <p className="muted">Aucune société ne t’est encore rattachée — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucune activité ne t’est encore rattachée — contacte ton cabinet comptable.</p>
   }
 
   return (

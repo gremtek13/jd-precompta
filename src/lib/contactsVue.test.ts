@@ -367,7 +367,7 @@ describe('les mots de chaque espace : les soins', () => {
     const cabinet = infoDesSoins('cabinet', SOINS) ?? ''
     const client = infoDesSoins('client', SOINS) ?? ''
     expect(cabinet).toMatch(/^Ce dossier dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : il ne range ni particulier/)
-    expect(client).toMatch(/^Ta société dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges ici ni particulier/)
+    expect(client).toMatch(/^Ton activité dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges ici ni particulier/)
     for (const texte of [cabinet, client]) {
       expect(texte).toContain('un non-assujetti sans SIREN')
       expect(texte).toContain('ni client établi hors de France')
@@ -377,7 +377,7 @@ describe('les mots de chaque espace : les soins', () => {
 
   it('le signalement dit ce que le contact ne peut plus, et ce qu’il peut : s’effacer', () => {
     expect(signalementDesSoins('cabinet')).toBe('Rangé avant que le dossier passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, il peut s’effacer.')
-    expect(signalementDesSoins('client')).toBe('Rangé avant que ta société passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.')
+    expect(signalementDesSoins('client')).toBe('Rangé avant que ton activité passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.')
   })
 
   it('les mots du client : tutoiement, aucune forme du cabinet ; ceux du cabinet gardent leur dossier', () => {
@@ -393,7 +393,7 @@ describe('les mots de chaque espace : les soins', () => {
     for (const message of messages) {
       const client = pourLEspace('client', message)
       expect(client).not.toBe(message)
-      expect(client).toMatch(/^Ta société dispense des soins exonérés/)
+      expect(client).toMatch(/^Ton activité dispense des soins exonérés/)
       expect(client).not.toMatch(/Un dossier|ses patients|ses contacts/)
       expect(motsDuCabinet(client)).toEqual([])
     }

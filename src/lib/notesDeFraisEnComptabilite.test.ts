@@ -109,7 +109,7 @@ describe('le rangement du justificatif d’une note', () => {
 
 describe('ce que la confirmation du remboursement ajoute', () => {
   it('en trésorerie seulement, et quand on sait pour qui', () => {
-    expect(suiteDuRemboursement({ pourQui: 'exploitant', certain: false }, 'tresorerie')).toMatch(/virement personnel/)
+    expect(suiteDuRemboursement({ pourQui: 'exploitant', certain: false }, 'tresorerie')).toMatch(/mouvement personnel/)
     expect(suiteDuRemboursement({ pourQui: 'salarie', certain: true }, 'tresorerie')).toMatch(/se rapprochera du justificatif/)
     expect(suiteDuRemboursement({ pourQui: 'exploitant', certain: false }, 'engagement')).toBeNull()
     expect(suiteDuRemboursement(null, 'tresorerie')).toBeNull()

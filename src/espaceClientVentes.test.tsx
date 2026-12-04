@@ -86,7 +86,7 @@ async function charger(adresse: string) {
 const navigation = () => within(document.querySelector('.sidebar') as HTMLElement).getByRole('navigation')
 const entrees = () => within(navigation()).getAllByRole('link').map((l) => l.getAttribute('title'))
 const choisirSociete = async (id: string) => {
-  await act(async () => { fireEvent.change(screen.getByLabelText('Société'), { target: { value: id } }) })
+  await act(async () => { fireEvent.change(screen.getByLabelText('Activité'), { target: { value: id } }) })
 }
 
 beforeEach(() => {

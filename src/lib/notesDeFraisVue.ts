@@ -29,13 +29,13 @@ export function saisieOuverte(droits: { frais: boolean }): boolean {
 }
 
 /** Dit au dirigeant qui n'a que « Achats » : il décide des notes soumises, il n'en saisit pas. */
-export const SANS_LA_SAISIE = 'Ton accès « Achats » te fait approuver, refuser et rembourser les notes soumises à ta société ; '
+export const SANS_LA_SAISIE = 'Ton accès « Achats » te fait approuver, refuser et rembourser les notes soumises à ton activité ; '
   + 'pour saisir une note à toi, demande la case « Notes de frais » à ton cabinet.'
 
 /** La liste vide du dirigeant « Achats » seul : la base ne lui rend que les notes SOUMISES par les autres. */
 export const AUCUNE_NOTE_A_DECIDER = 'Aucune note de frais ne t’a encore été soumise.'
 
-export const PRESENTATION_DE_MES_NOTES_DE_FRAIS = 'Les dépenses que tu as avancées pour ta société : saisis-les avec leur '
+export const PRESENTATION_DE_MES_NOTES_DE_FRAIS = 'Les dépenses que tu as avancées pour ton activité : saisis-les avec leur '
   + 'justificatif, puis soumets-les. Une note soumise ne se modifie plus ; elle est approuvée, puis son remboursement se déclare. '
   + 'Ta comptabilité, c’est ton cabinet qui la tient.'
 
@@ -355,9 +355,9 @@ export function detailDesKilometres(n: NoteDeFrais): string | null {
 /** Pour qui, et par qui, dit au client : lui, un salarié qu'il saisit, ou un autre accès de la société — jamais un nom de
  *  compte. */
 export function personneDiteAuClient(n: NoteDeFrais, moi: string): string {
-  const par = n.auteur === moi ? 'toi' : 'un autre accès de ta société'
+  const par = n.auteur === moi ? 'toi' : 'un autre accès de ton activité'
   if (n.beneficiaire_salarie !== null) return `Pour ${n.beneficiaire_salarie}, saisie par ${par}`
-  return n.auteur === moi ? 'Ta note' : 'La note d’un autre accès de ta société'
+  return n.auteur === moi ? 'Ta note' : 'La note d’un autre accès de ton activité'
 }
 
 /** Pour qui, dit au cabinet. */

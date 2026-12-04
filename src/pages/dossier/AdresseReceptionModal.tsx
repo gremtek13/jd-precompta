@@ -120,7 +120,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
   const autorise = peutDeclarer(lu, dossierId)
   const siretLu = siret.lu ? siret.siret : null
   const siretNonLu = (message: string) => motifSelonLEspace(espace, motifDeLaLecture(
-    client ? 'Le SIRET de ta société n’a pas pu être lu' : 'Le SIRET du dossier n’a pas pu être lu', message,
+    client ? 'Le SIRET de ton activité n’a pas pu être lu' : 'Le SIRET du dossier n’a pas pu être lu', message,
   ))
   const siren = sirenDuDossier(siretLu)
 
@@ -176,7 +176,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
           <p className="alerte-tva" role="alert">{dire(REFUS_SANS_SIREN)}</p>
         ) : (
           <p className="muted" style={{ marginTop: 0 }}>
-            {client ? 'Le SIREN de ta société est' : 'Le SIREN du dossier est'} {siren} : l’identifiant commence par lui.
+            {client ? 'Le SIREN de ton activité est' : 'Le SIREN du dossier est'} {siren} : l’identifiant commence par lui.
           </p>
         )}
 
@@ -273,7 +273,7 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
     <Habillage titre={titre} fermeture={fermeture}>
       <p className="muted" style={{ marginTop: -8 }}>
         {client
-          ? 'L’adresse à laquelle ta société reçoit ses factures électroniques : son identifiant d’adressage dans l’annuaire, sa '
+          ? 'L’adresse à laquelle ton activité reçoit ses factures électroniques : son identifiant d’adressage dans l’annuaire, sa '
             + 'maille, la plateforme qui reçoit et la date de prise d’effet. Tu la déclares ici, après l’avoir vérifiée sur le portail '
             + 'public de l’annuaire ou sur ta plateforme ; ton cabinet la lit aussi, et peut la déclarer avec toi. Rien n’est envoyé '
             + 'à l’annuaire.'

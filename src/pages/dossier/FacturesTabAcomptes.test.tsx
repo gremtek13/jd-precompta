@@ -227,10 +227,14 @@ const sansLeNumeroInsecable = (html: string) => html
 const sansLaRelectureA390 = (html: string) => html
   .replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')
   .replace('ou ta plateforme partenaire (Super PDP) —', 'ou Super PDP —')
-  .replace('Ta plateforme partenaire (Super PDP) : reliée à ta société.', 'Super PDP : relié à ta société.')
-  .replace('Ta plateforme partenaire (Super PDP) : pas reliée à ta société. Relie-la si', 'Super PDP : pas relié à ta société. Relie-le si')
+  .replace('Ta plateforme partenaire (Super PDP) : reliée à ton activité.', 'Super PDP : relié à ton activité.')
+  .replace('Ta plateforme partenaire (Super PDP) : pas reliée à ton activité. Relie-la si', 'Super PDP : pas relié à ton activité. Relie-le si')
   .replace('Ta plateforme partenaire (Super PDP) : ', 'Super PDP : ')
-const empreinte = (html: string) => createHash('sha256').update(sansLaRelectureA390(sansLeVouvoiement(sansLeDialogue(sansLeNumeroInsecable(sansLeTri(html)))))).digest('hex')
+// LIB-Q1 (04/12/2026) : « ta société » est devenu « ton activité » dans l'espace client ; rendu à ses mots d'hier avant l'empreinte.
+const sansLeMotActivite = (html: string) => html
+  .replaceAll('Ton activité', 'Ta société')
+  .replaceAll('ton activité', 'ta société')
+const empreinte = (html: string) => createHash('sha256').update(sansLeMotActivite(sansLaRelectureA390(sansLeVouvoiement(sansLeDialogue(sansLeNumeroInsecable(sansLeTri(html))))))).digest('hex')
 const texte = (el: Element) => (el.textContent ?? '').replace(/\s/g, ' ')
 const sansMotsDuCabinet = (espace: 'cabinet' | 'client', t: string) => {
   if (espace === 'client') expect(motsDuCabinet(t)).toEqual([])

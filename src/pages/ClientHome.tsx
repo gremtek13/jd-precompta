@@ -417,7 +417,7 @@ export default function ClientHome() {
           <Link to="/mes-notes-de-frais" className="tuile">
             <span className="tuile-icone"><IconEcritures width={24} height={24} /></span>
             <span className="tuile-libelle">Mes notes de frais</span>
-            <span className="tuile-desc">Les dépenses que tu as avancées pour ta société, à faire rembourser.</span>
+            <span className="tuile-desc">Les dépenses que tu as avancées pour ton activité, à faire rembourser.</span>
           </Link>
         )}
         <Link to="/mon-echeancier" className="tuile">

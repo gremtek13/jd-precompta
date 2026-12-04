@@ -1127,10 +1127,10 @@ export default function FactureFormModal(props: Props) {
                 {(!dossierSiret?.trim() || !dossierAdresse?.trim()) && (
                   <span className="muted" style={{ fontSize: '0.8rem' }}>
                     {!dossierSiret?.trim() && !dossierAdresse?.trim()
-                      ? 'Ton cabinet n’a pas encore enregistré le SIRET ni l’adresse de ta société'
+                      ? 'Ton cabinet n’a pas encore enregistré le SIRET ni l’adresse de ton activité'
                       : !dossierSiret?.trim()
-                        ? 'Ton cabinet n’a pas encore enregistré le SIRET de ta société'
-                        : 'Ton cabinet n’a pas encore enregistré l’adresse de ta société'}
+                        ? 'Ton cabinet n’a pas encore enregistré le SIRET de ton activité'
+                        : 'Ton cabinet n’a pas encore enregistré l’adresse de ton activité'}
                     {' : ton brouillon s’enregistre, mais ta facture ne se validera qu’une fois qu’il l’aura fait.'}
                   </span>
                 )}
@@ -1146,7 +1146,7 @@ export default function FactureFormModal(props: Props) {
                 </label>
               ) : !dossierAdresse?.trim() && (
                 <span className="muted" style={{ fontSize: '0.8rem' }}>
-                  Ton cabinet n’a pas encore enregistré l’adresse de ta société : saisis-la ici pour cette facture, et
+                  Ton cabinet n’a pas encore enregistré l’adresse de ton activité : saisis-la ici pour cette facture, et
                   demande-lui de l’enregistrer pour les suivantes.
                 </span>
               )}
@@ -1548,7 +1548,7 @@ export default function FactureFormModal(props: Props) {
             {debitsImprimes && (
               <p className="muted">
                 {espace === 'client'
-                  ? 'La facture portera l’option pour le paiement de la TVA d’après les débits, que ta société a prise (ton '
+                  ? 'La facture portera l’option pour le paiement de la TVA d’après les débits, que ton activité a prise (ton '
                     + 'cabinet l’a enregistrée) : la validation la fige.'
                   : 'La facture portera l’option pour le paiement de la TVA d’après les débits, que le dossier a prise (onglet '
                     + 'TVA) : la validation la fige.'}

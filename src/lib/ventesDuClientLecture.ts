@@ -48,9 +48,9 @@ export function useVentesDuClient(dossierId: string): VentesDuClient {
       } else if (!cases.droits.ventes) {
         setLue({ dossierId, ventes: { etat: 'sans_ventes' } })
       } else if (societe.error) {
-        setLue({ dossierId, ventes: { etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', societe.error) } })
+        setLue({ dossierId, ventes: { etat: 'echec', motif: motifDeLaLecture('ton activité n’a pas pu être lue', societe.error) } })
       } else if (!societe.data) {
-        setLue({ dossierId, ventes: { etat: 'echec', motif: 'ta société n’a pas été trouvée' } })
+        setLue({ dossierId, ventes: { etat: 'echec', motif: 'ton activité n’a pas été trouvée' } })
       } else {
         setLue({
           dossierId,

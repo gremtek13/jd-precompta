@@ -34,7 +34,7 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   },
   {
     de: 'Le dossier est exonéré sans article d’exonération : choisis-le dans l’onglet TVA du dossier avant de transmettre une facture à 0 %.',
-    vers: 'Ta société est exonérée sans article d’exonération : ton cabinet doit d’abord le préciser, sans quoi une facture '
+    vers: 'Ton activité est exonérée sans article d’exonération : ton cabinet doit d’abord le préciser, sans quoi une facture '
       + 'à 0 % ne peut pas partir.',
   },
   {
@@ -45,7 +45,7 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   // lib/statutTva.ts, `refusTauxPositif` : le statut de TVA se change au cabinet.
   {
     de: 'S’il a dépassé les seuils de la franchise, il est redevable : change son statut de TVA.',
-    vers: 'Si ta société a dépassé les seuils de la franchise, elle est redevable : ton cabinet doit changer son statut de TVA.',
+    vers: 'Si ton activité a dépassé les seuils de la franchise, elle est redevable : ton cabinet doit changer son statut de TVA.',
   },
   // lib/statutTva.ts, `manqueMentionTva`.
   {
@@ -64,18 +64,18 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   {
     de: "Le dossier est exonéré de TVA sans article d'exonération : la mention qu'une facture porte en dépend. Le cabinet "
       + "choisit l'article avant qu'une facture se valide depuis l'espace client.",
-    vers: 'Ta société est exonérée de TVA sans article d’exonération : la mention que ta facture porte en dépend. Ton '
+    vers: 'Ton activité est exonérée de TVA sans article d’exonération : la mention que ta facture porte en dépend. Ton '
       + 'cabinet doit d’abord préciser l’article, et tu ne peux pas la valider avant.',
   },
   {
     de: 'Le dossier est exonéré sans article d’exonération : saisis la mention de la facture, ou choisis l’article dans l’onglet TVA du dossier.',
-    vers: 'Ta société est exonérée sans article d’exonération : saisis la mention de la facture, ou demande à ton cabinet de '
+    vers: 'Ton activité est exonérée sans article d’exonération : saisis la mention de la facture, ou demande à ton cabinet de '
       + 'préciser l’article.',
   },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {
     de: 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',
-    vers: 'si ta société en a un, c’est ton cabinet qui l’indique, avec ton statut de TVA.',
+    vers: 'si ton activité en a un, c’est ton cabinet qui l’indique, avec ton statut de TVA.',
   },
   // lib/acompteDevis.ts (`REFUS_ACOMPTE`, `refusDeTvaNegative`) et lib/acomptesDuDevis.ts (`REFUS_SOLDE_ACOMPTE_EN_BROUILLON`),
   // aux mots de `facturer_acompte_devis` et de `facturer_devis` (étape P5b5a) : la vue « Devis » les dit au client avant le
@@ -119,7 +119,7 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'Relancez la lecture pour la suite.', vers: 'Relance la lecture pour la suite.' },
   {
     de: ' Aucune plateforme n’est reliée au dossier pour les lire : reliez-la dans l’onglet Justificatifs (« Plateforme du client »).',
-    vers: ' Aucune plateforme n’est reliée à ta société pour les lire : relie-la dans « Tes plateformes », au-dessus de tes '
+    vers: ' Aucune plateforme n’est reliée à ton activité pour les lire : relie-la dans « Tes plateformes », au-dessus de tes '
       + 'factures.',
   },
   { de: 'n’ont pas encore été lus : lisez-les avant de déclarer', vers: 'n’ont pas encore été lus : lis-les avant de déclarer' },
@@ -147,10 +147,10 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   // autres se lisent tels quels. Le SIRET d'un dossier se renseigne au cabinet.
   {
     de: "Le dossier n'a pas de SIREN : renseigner son SIRET avant de déclarer son adresse de réception.",
-    vers: 'Le SIRET de ta société n’est pas renseigné : demande à ton cabinet de le renseigner avant de déclarer ton adresse '
+    vers: 'Le SIRET de ton activité n’est pas renseigné : demande à ton cabinet de le renseigner avant de déclarer ton adresse '
       + 'de réception.',
   },
-  { de: 'le SIREN du dossier', vers: 'le SIREN de ta société' },
+  { de: 'le SIREN du dossier', vers: 'le SIREN de ton activité' },
   // lib/sourceDeLaVente.ts, `REFUS_VALIDATION_SOURCE` (étape VF8c) : les deux refus qui nomment « un dossier » ; le troisième,
   // la frontière, ne se dit au client qu'après l'envoi, sous la phrase d'`exercice_fige`, sans dossier.
   {
@@ -167,13 +167,13 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   {
     de: 'Un dossier qui dispense des soins exonérés (art. 261, 4, 1° du CGI) ne range pas de particulier dans ses contacts : '
       + "ce seraient ses patients. Un autre non-assujetti, une association par exemple, s'y range avec son SIREN.",
-    vers: 'Ta société dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de particulier dans tes clients, '
+    vers: 'Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de particulier dans tes clients, '
       + 'ce seraient tes patients. Un autre non-assujetti, une association par exemple, s’y range avec son SIREN.',
   },
   {
     de: 'Un dossier qui dispense des soins exonérés (art. 261, 4, 1° du CGI) ne range pas de client établi hors de France dans '
       + 'ses contacts : il pourrait être un particulier, donc un patient.',
-    vers: 'Ta société dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de client établi hors de France '
+    vers: 'Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de client établi hors de France '
       + 'dans tes clients, il pourrait être un particulier, donc un patient.',
   },
 ]

@@ -554,5 +554,5 @@ export function argumentsDeLaPrecision(dossierId: string, mouvementId: string, t
 /** L'auteur d'une proposition ou d'une précision, vu du client : lui, son cabinet, ou un autre accès de sa société. */
 export function auteurPourLeClient(ligne: Pick<JustificatifPropose, 'origine' | 'auteur_id'>, moi: string): string {
   if (ligne.origine === 'cabinet') return 'Ton cabinet'
-  return ligne.auteur_id === moi ? 'Toi' : 'Un autre accès de ta société'
+  return ligne.auteur_id === moi ? 'Toi' : 'Un autre accès de ton activité'
 }

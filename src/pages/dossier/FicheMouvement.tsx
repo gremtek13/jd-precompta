@@ -216,7 +216,7 @@ interface FicheMouvementProps {
   // Sur un dossier assujetti, une recette sans facture porte son taux de TVA, que le relevé ne dit pas :
   // la fiche le demande (voir lib/tvaDuReleve.ts).
   assujettiTva: boolean
-  // Le compte sur lequel un virement personnel s'écrit — celui de l'exploitant en trésorerie, celui du
+  // Le compte sur lequel un mouvement personnel s'écrit — celui de l'exploitant en trésorerie, celui du
   // dirigeant en engagement (`compteDuDirigeant`).
   compteDirigeant: string
   // Le mode comptable du dossier : une échéance rapprochée s'écrit, et sa CSG-CRDS passe au 108000 en
@@ -928,7 +928,7 @@ export default function FicheMouvement({
   // l'affichage des cartes, puisque la section C6 le montre déjà, et rien d'autre n'est alors proposé (`proposeeParLEncaissement`).
   // En trésorerie, la note de frais de l'exploitant n'est le justificatif d'aucun mouvement (conception 58, § 2.1 ;
   // lib/noteDeFraisEnTresorerie.ts) : ni proposée, ni au choix, ni au règlement groupé. Le débit qui la rembourse peut-être
-  // se propose en virement personnel (`noteRembourseePeutEtre`), dans les quatre-vingt-douze jours qui suivent la note (NDF-Q1).
+  // se propose en mouvement personnel (`noteRembourseePeutEtre`), dans les quatre-vingt-douze jours qui suivent la note (NDF-Q1).
   const justificatifsDuReleve = horsDesNotesDeLExploitant(piecesValidees, modeComptable)
   const piecesCandidates = aTraiter
     ? candidatsPieces(ligne, justificatifsDuReleve, horsRapprochement, exemplairesDesSources.sources)
@@ -1377,7 +1377,7 @@ export default function FicheMouvement({
         disabled={occupe}
         onClick={recurrent.action === 'virement_personnel' ? onVirementPersonnel : onIgnorer}
       >
-        {recurrent.action === 'virement_personnel' ? 'Virement personnel' : 'Ignorer'}, comme les {recurrent.occurrences} précédents
+        {recurrent.action === 'virement_personnel' ? 'Mouvement personnel' : 'Ne pas comptabiliser'}, comme les {recurrent.occurrences} précédents
       </button>
     )
   } else if (rapprocheEmprunt) {
@@ -1496,7 +1496,7 @@ export default function FicheMouvement({
         )}
 
         <div className="fiche-mouvement-etat">
-          {ligne.prelevement_personnel && <span className="badge badge-neutral">Virement personnel</span>}
+          {ligne.prelevement_personnel && <span className="badge badge-neutral">Mouvement personnel</span>}
           {/* Une pastille verte sur un mouvement qui ne désigne plus rien serait une affirmation fausse,
               indiscernable d'un vrai rapprochement — voir `mouvementRapprocheSansObjet`. */}
           {!ligne.prelevement_personnel && sansObjet && <span className="badge badge-danger">Rapproché sans justificatif</span>}
@@ -1779,7 +1779,7 @@ export default function FicheMouvement({
                 passées (voir `suggestionRecurrente`, BanqueTab). */}
             <p className="fiche-mouvement-note">
               Même montant, à trois jours près dans le mois, que {recurrent.occurrences} mouvements déjà
-              {recurrent.action === 'virement_personnel' ? ' classés en virement personnel.' : ' ignorés.'}
+              {recurrent.action === 'virement_personnel' ? ' classés en mouvement personnel.' : ' ignorés.'}
             </p>
           </section>
         )}
@@ -1856,7 +1856,7 @@ export default function FicheMouvement({
           <div className="fiche-mouvement-note" role="note">
             <p>{phraseDuRemboursementDUneNote(noteRembourseePeutEtre)}</p>
             <button type="button" className="btn btn-primary btn-sm" disabled={occupe} onClick={onVirementPersonnel}>
-              Classer en virement personnel
+              Classer en mouvement personnel
             </button>
           </div>
         )}
@@ -2054,16 +2054,16 @@ export default function FicheMouvement({
             )}
             {choixDeCategorie('Affecter')}
             <div className="fiche-mouvement-boutons">
-              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onVirementPersonnel}>Virement personnel</button>
-              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onIgnorer}>Ignorer</button>
-              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onToujoursIgnorer}>Toujours ignorer ce type…</button>
+              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onVirementPersonnel}>Mouvement personnel</button>
+              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onIgnorer}>Ne pas comptabiliser</button>
+              <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={onToujoursIgnorer}>Ne jamais comptabiliser ce libellé…</button>
             </div>
             <p className="fiche-mouvement-note">
-              « Virement personnel » : entre le compte pro et le compte personnel, il s’écrit sur le compte{' '}
+              « Mouvement personnel » : un prélèvement ou un apport de l’exploitant, entre le compte pro et le compte personnel ; il s’écrit sur le compte{' '}
               {compteDirigeant} ({libelleCompteDirigeant}), face à la banque — ni charge ni recette.
             </p>
             <p className="fiche-mouvement-note">
-              « Ignorer » n’écrit rien, ni au brouillon ni au FEC : il convient à un doublon, ou à un mouvement antérieur aux
+              « Ne pas comptabiliser » n’écrit rien, ni au brouillon ni au FEC : il convient à un doublon, ou à un mouvement antérieur aux
               à-nouveaux d’un dossier repris. Un vrai mouvement ignoré manque au FEC, et la Vue d’ensemble le compte.
             </p>
           </section>
@@ -2332,9 +2332,9 @@ export default function FicheMouvement({
 
         {ligne.prelevement_personnel && (
           <section className="fiche-mouvement-section">
-            <h3>Virement personnel</h3>
+            <h3>Mouvement personnel</h3>
             <p className="fiche-mouvement-note">
-              Ni charge ni recette : il s’écrit sur le compte {compteDirigeant} ({libelleCompteDirigeant}), face
+              {ligne.montant < 0 ? 'Prélèvement de l’exploitant' : 'Apport de l’exploitant'}. Ni charge ni recette : il s’écrit sur le compte {compteDirigeant} ({libelleCompteDirigeant}), face
               à la banque.{!fige && ' « Remettre à traiter » retire aussi son écriture ; l’onglet Virements dit si elle manque, et l’écrit.'}
             </p>
           </section>

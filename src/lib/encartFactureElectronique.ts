@@ -26,7 +26,7 @@ import type { StatutLu } from './statutsLus'
 // se dit jamais « active » ni « à compléter » ; « ce qui attend » ne se compte que de listes TOUTES lues en entier — sinon,
 // la phrase dit qu'il ne se compte pas, jamais un « 0 ».
 
-/** Qui lit l'encart : les mots changent (le tutoiement, « ta société » chez le client ; « le client » au cabinet). */
+/** Qui lit l'encart : les mots changent (le tutoiement, « ton activité » chez le client ; « le client » au cabinet). */
 export type EspaceEncart = 'client' | 'cabinet'
 
 // ── Ce qui attend (l'accueil du client seulement) ────────────────────────────────────────────────────────────────────

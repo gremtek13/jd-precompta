@@ -212,14 +212,14 @@ export function infoDesSoins(espace: EspaceVentes, articleExoneration: ArticleEx
   const regle = 'ni particulier — un non-assujetti sans SIREN — ni client établi hors de France, qui pourraient être des patients. '
     + 'Un autre non-assujetti, une association par exemple, s’y range avec son SIREN.'
   return espace === 'client'
-    ? `Ta société dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges ici ${regle}`
+    ? `Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges ici ${regle}`
     : `Ce dossier dispense des soins exonérés (art. 261, 4, 1° du CGI) : il ne range ${regle}`
 }
 
 /** Le signalement d'un contact rangé avant le passage aux soins (A4-Q4) : ce qu'il ne peut plus, et ce qu'il peut. */
 export function signalementDesSoins(espace: EspaceVentes): string {
   return espace === 'client'
-    ? 'Rangé avant que ta société passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.'
+    ? 'Rangé avant que ton activité passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.'
     : 'Rangé avant que le dossier passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, il peut s’effacer.'
 }
 

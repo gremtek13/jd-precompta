@@ -492,7 +492,7 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     fireEvent.click(screen.getByRole('button', { name: '+ Nouvelle facture' }))
     expect(screen.queryByText(/Enregistrer comme adresse du dossier/)).toBeNull()
     expect(screen.queryAllByRole('checkbox').map((c) => c.id)).not.toContain('')
-    screen.getByText(/Ton cabinet n’a pas encore enregistré l’adresse de ta société/)
+    screen.getByText(/Ton cabinet n’a pas encore enregistré l’adresse de ton activité/)
   })
 
   it('une adresse enregistrée ne se signale pas absente', async () => {
@@ -528,7 +528,7 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
   it('le client voit qu’aucune plateforme n’est reliée, et la relie lui-même dans « Tes plateformes » ; le cabinet n’a pas cette section', async () => {
     await monter('client')
     const section = (await screen.findByRole('heading', { name: 'Tes plateformes' })).closest('section') as HTMLElement
-    await within(section).findByText(/^Ta plateforme agréée : aucune n’est reliée à ta société\./)
+    await within(section).findByText(/^Ta plateforme agréée : aucune n’est reliée à ton activité\./)
     within(section).getByRole('button', { name: 'Relier ta plateforme' })
     await within(section).findByRole('button', { name: 'Relier Super PDP' })
     expect(screen.queryByText(/c’est ton cabinet qui la relie/)).toBeNull()
@@ -559,7 +559,7 @@ describe('FacturesTab en mode client — les gestes du cabinet retirés', () => 
     await monter('cabinet', { statutTva: null })
     await act(async () => {})
     expect(screen.queryByText(/Ton cabinet doit d’abord préciser/)).toBeNull()
-    expect(screen.queryByText(/Aucune plateforme agréée n’est reliée à ta société/)).toBeNull()
+    expect(screen.queryByText(/Aucune plateforme agréée n’est reliée à ton activité/)).toBeNull()
     expect(screen.queryByRole('heading', { name: 'Tes plateformes' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Relier|Gérer/ })).toBeNull()
   })

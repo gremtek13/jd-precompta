@@ -421,7 +421,7 @@ describe('les mots de chaque espace', () => {
     const refus = refusDesSoinsDuClient(SOINS, { ...VIDE, tiersNom: 'P', typeClient: 'non_assujetti' })?.message ?? ''
     expect(refus).toContain('Un dossier')
     const reecrit = pourLEspace('client', refus)
-    expect(reecrit).toContain('Ta société')
+    expect(reecrit).toContain('Ton activité')
     expect(motsDuCabinet(reecrit)).toEqual([])
   })
 
@@ -433,10 +433,10 @@ describe('les mots de chaque espace', () => {
       '2 clients rangés avant que le dossier passe aux soins exonérés ne sont pas proposés : la règle des soins les refuse. '
       + 'Ils s’effacent dans la vue « Clients » de l’onglet Factures.')
     expect(ligneDesClientsEcartes('client', 1)).toBe(
-      'Un client rangé avant que ta société passe aux soins exonérés n’est pas proposé : la règle des soins le refuse. '
+      'Un client rangé avant que ton activité passe aux soins exonérés n’est pas proposé : la règle des soins le refuse. '
       + 'Tu peux l’effacer dans « Mes ventes › Clients ».')
     expect(ligneDesClientsEcartes('client', 4)).toBe(
-      '4 clients rangés avant que ta société passe aux soins exonérés ne sont pas proposés : la règle des soins les refuse. '
+      '4 clients rangés avant que ton activité passe aux soins exonérés ne sont pas proposés : la règle des soins les refuse. '
       + 'Tu peux les effacer dans « Mes ventes › Clients ».')
   })
 

@@ -17,16 +17,16 @@ describe('le motif d’un échec dit au praticien (PRAT-Q1, PRAT2)', () => {
   })
 
   it('un motif sans parenthèse finale est une phrase entière, sans infobulle', () => {
-    expect(scinderLeMotif('ta société n’a pas été trouvée')).toEqual({ phrase: 'ta société n’a pas été trouvée', technique: null })
+    expect(scinderLeMotif('ton activité n’a pas été trouvée')).toEqual({ phrase: 'ton activité n’a pas été trouvée', technique: null })
     expect(scinderLeMotif('refus')).toEqual({ phrase: 'refus', technique: null })
     // Une parenthèse au milieu ne se détache pas.
     expect(scinderLeMotif('ta banque (compte joint) n’est pas lue')).toEqual({ phrase: 'ta banque (compte joint) n’est pas lue', technique: null })
   })
 
   it('le motif d’une lecture ratée met le message de la base entre parenthèses, jamais seul (ClientVentes, la caisse)', () => {
-    const motif = motifDeLaLecture('ta société n’a pas pu être lue', { message: 'permission denied for table dossiers', code: '42501' })
-    expect(motif).toBe('ta société n’a pas pu être lue (permission denied for table dossiers)')
-    expect(scinderLeMotif(motif)).toEqual({ phrase: 'ta société n’a pas pu être lue', technique: 'permission denied for table dossiers' })
+    const motif = motifDeLaLecture('ton activité n’a pas pu être lue', { message: 'permission denied for table dossiers', code: '42501' })
+    expect(motif).toBe('ton activité n’a pas pu être lue (permission denied for table dossiers)')
+    expect(scinderLeMotif(motif)).toEqual({ phrase: 'ton activité n’a pas pu être lue', technique: 'permission denied for table dossiers' })
     expect(motifDeLaLecture('ta caisse n’a pas pu être lue', new Error('réseau'))).toBe('ta caisse n’a pas pu être lue (réseau)')
     expect(motifDeLaLecture('ta caisse n’a pas pu être lue', { message: '' })).toBe('ta caisse n’a pas pu être lue')
     expect(motifDeLaLecture('ta caisse n’a pas pu être lue', null)).toBe('ta caisse n’a pas pu être lue')

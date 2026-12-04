@@ -79,12 +79,12 @@ export async function lireLaCaisseDuClient(dossierId: string, annee: number, ann
     ])
     if (droit.motif !== null) return { dossierId, annee, etat: 'echec', motif: `ton accès à ta caisse n’a pas pu être vérifié (${droit.motif})` }
     if (!droit.caisse) return { dossierId, annee, etat: 'sans_caisse' }
-    if (dossierLu.error) return { dossierId, annee, etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', dossierLu.error) }
+    if (dossierLu.error) return { dossierId, annee, etat: 'echec', motif: motifDeLaLecture('ton activité n’a pas pu être lue', dossierLu.error) }
     const dossier = dossierLu.data as DossierDuClient | null
-    if (dossier == null || dossier.id !== dossierId) return { dossierId, annee, etat: 'echec', motif: 'ta société n’a pas pu être lue' }
+    if (dossier == null || dossier.id !== dossierId) return { dossierId, annee, etat: 'echec', motif: 'ton activité n’a pas pu être lue' }
     const etrangere = operations.lignes.some((o) => o.dossier_id !== dossierId)
     const operationsGardees: LectureComplete<OperationDuClient> = !etrangere ? operations
-      : { lignes: [], complete: false, motif: operations.motif ?? 'une opération rendue n’est pas de ta société' }
+      : { lignes: [], complete: false, motif: operations.motif ?? 'une opération rendue n’est pas de ton activité' }
     const annees = Array.from({ length: Math.max(0, anneeEnCours - annee) + 1 }, (_, i) => annee + i)
     const [nature, ...parAnnee] = await Promise.all([
       lireLaNature(dossier),

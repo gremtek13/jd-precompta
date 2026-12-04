@@ -75,7 +75,7 @@ describe('les mots du client', () => {
   it('la déclaration, son retrait, l’origine de l’échéance — au tutoiement, sans un mot du cabinet', () => {
     expect(declarationDiteAuClient(paiement({}), 'u1')).toBe(`Déclarée payée par toi : le 02/11/2026, par virement, ${E}`)
     expect(declarationDiteAuClient(paiement({ declare_par: 'u2', retire_le: '2026-11-04T10:00:00Z' }), 'u1'))
-      .toBe(`Déclarée payée par un autre accès de ta société : le 02/11/2026, par virement, ${E} — retirée le 04/11/2026`)
+      .toBe(`Déclarée payée par un autre accès de ton activité : le 02/11/2026, par virement, ${E} — retirée le 04/11/2026`)
     expect([retraitOffertAuClient(paiement({}), 'u1'), retraitOffertAuClient(paiement({}), 'u2'),
       retraitOffertAuClient(paiement({ retire_le: '2026-11-04T10:00:00Z' }), 'u1')]).toEqual([true, false, false])
     expect(origineDeLEcheanceAuClient(piece({ source: 'plateforme', date_echeance: '2026-12-01' }), 'u1')).toBe('lue sur la facture électronique')

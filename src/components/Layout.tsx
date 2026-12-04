@@ -603,7 +603,7 @@ function Coque() {
               traitement CSS à part. Masqué pour un client à une seule société (cas le plus courant). */}
           {role === 'client' && mesSocietes.length > 1 && (
             <div className="selecteur-societe">
-              <label htmlFor="selecteur-societe">Société</label>
+              <label htmlFor="selecteur-societe">Activité</label>
               <select
                 id="selecteur-societe"
                 value={dossierActifId ?? ''}

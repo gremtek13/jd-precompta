@@ -18,8 +18,8 @@ import { dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // Les virements entre le compte pro et le compte personnel de l'exploitant, marqués depuis l'onglet
-// Banque (bouton « Virement personnel » sur un mouvement non rapproché) : ses prélèvements, et ses
-// apports. Pas de saisie indépendante : un virement personnel n'a par nature aucun justificatif à
+// Banque (bouton « Mouvement personnel » sur un mouvement non rapproché) : ses prélèvements, et ses
+// apports. Pas de saisie indépendante : un mouvement personnel n'a par nature aucun justificatif à
 // déposer, le marquage se fait sur le mouvement lui-même.
 //
 // ET IL S'ÉCRIT (lib/virementPersonnel.ts) : sur le compte du dirigeant, face à la banque. Ce classement
@@ -65,7 +65,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
           .eq('prelevement_personnel', true)
           .order('date', { ascending: false }).order('id').range(debut, fin),
       ),
-      // Les écritures SANS PIÈCE du dossier : celles des virements personnels et des mouvements
+      // Les écritures SANS PIÈCE du dossier : celles des mouvements personnels et des mouvements
       // affectés. Lues pour savoir quels virements n'ont pas la leur.
       lireTout<EcritureBrouillon>((debut, fin) =>
         supabase.from('ecritures_brouillon').select('*', { count: 'exact' })
@@ -170,13 +170,13 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
   return (
     <>
       <BandeauLecturePartielle
-        quoi="Les virements personnels"
+        quoi="Les mouvements personnels"
         accord="lus"
         motif={lectureIncomplete}
         consequence="Le total ci-dessous porte donc sur une partie d’entre eux, et leur écriture est suspendue."
       />
       <BandeauLecturePartielle
-        quoi="Les écritures des virements personnels"
+        quoi="Les écritures des mouvements personnels"
         accord="lues"
         motif={lectureEcritures}
         consequence="Un virement peut paraître sans écriture alors qu’il en a une : leur écriture est suspendue."
@@ -185,7 +185,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
       <p className="muted" style={{ marginTop: -8, marginBottom: 20 }}>
         Virements entre le compte pro et le compte personnel de l’exploitant — ni charges ni recettes :
         ils s’écrivent sur le compte {compte} ({libelleCompte}), face à la banque. Un mouvement se marque
-        comme tel depuis l’onglet Banque (« Virement personnel » sur une ligne non rapprochée) ;
+        comme tel depuis l’onglet Banque (« Mouvement personnel » sur une ligne non rapprochée) ;
         « Retirer » le remet à traiter et retire son écriture.
       </p>
 
@@ -193,8 +193,8 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
         <div className="card" style={{ marginBottom: 20 }}>
           <strong>
             {aEcrire.length === 1
-              ? '1 virement personnel sans son écriture'
-              : `${aEcrire.length} virements personnels sans leur écriture`}
+              ? '1 mouvement personnel sans son écriture'
+              : `${aEcrire.length} mouvements personnels sans leur écriture`}
           </strong>
           <p className="muted" style={{ margin: '6px 0 10px' }}>
             Un virement classé avant que ce classement s’écrive n’a pas d’écriture : il manque au FEC, et la
@@ -258,8 +258,8 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
               ? `Aucun virement ne correspond à « ${recherche.trim()} ».`
               : lectureIncomplete
                 // Le vide d'une liste qu'on n'a pas pu lire n'est pas une réponse : le bandeau dit pourquoi.
-                ? 'Les virements personnels n’ont pas pu être lus.'
-                : "Aucun virement personnel marqué pour l'instant."}
+                ? 'Les mouvements personnels n’ont pas pu être lus.'
+                : "Aucun mouvement personnel marqué pour l'instant."}
           </div>
         ) : (
           <div className="tableau-adaptable">

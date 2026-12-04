@@ -61,9 +61,9 @@ export default function ClientVentes() {
     ]).then(([societe, cases]) => {
       if (annule) return
       if (societe.error) {
-        setLecture({ etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', societe.error) })
+        setLecture({ etat: 'echec', motif: motifDeLaLecture('ton activité n’a pas pu être lue', societe.error) })
       } else if (!societe.data) {
-        setLecture({ etat: 'echec', motif: 'ta société n’a pas été trouvée' })
+        setLecture({ etat: 'echec', motif: 'ton activité n’a pas été trouvée' })
       } else if (cases.droits === null) {
         setLecture({ etat: 'echec', motif: `tes droits sur cette société n’ont pas pu être vérifiés (${cases.motif})` })
       } else if (!cases.droits.ventes) {
@@ -72,13 +72,13 @@ export default function ClientVentes() {
         setLecture({ etat: 'lu', societe: societe.data as SocieteLue, droits: cases.droits })
       }
     }, (erreur: unknown) => {
-      if (!annule) setLecture({ etat: 'echec', motif: motifDeLaLecture('ta société n’a pas pu être lue', erreur) })
+      if (!annule) setLecture({ etat: 'echec', motif: motifDeLaLecture('ton activité n’a pas pu être lue', erreur) })
     })
     return () => { annule = true }
   }, [dossierId])
 
   if (!dossierId) {
-    return <p className="muted">Aucune société ne t’est encore rattachée — contacte ton cabinet comptable.</p>
+    return <p className="muted">Aucune activité ne t’est encore rattachée — contacte ton cabinet comptable.</p>
   }
 
   return (

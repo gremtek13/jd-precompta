@@ -162,7 +162,7 @@ describe('les libellés', () => {
 // ── Le journal côté client (étape B9c, « Mon analyse ») ───────────────────────────────────────────────────────────────
 // Ce que ces cas gardent : chaque évènement sous la case de son domaine, que le module juge lui-même ; muet sur une source
 // OUVERTE lue en partie ou pas lue, jamais à cause d'une source fermée ; aucun auteur rendu, seulement « par toi », « par ton
-// cabinet », « par un autre accès de ta société », ou rien ; des mots qui tutoient et ne nomment aucun onglet.
+// cabinet », « par un autre accès de ton activité », ou rien ; des mots qui tutoient et ne nomment aucun onglet.
 
 const TOUTES_OUVERTES: CasesDuJournal = { ventes: true, banque: true, caisse: true }
 const AUCUNE: CasesDuJournal = { ventes: false, banque: false, caisse: false }
@@ -215,7 +215,7 @@ describe('le journal du client : les cases', () => {
 })
 
 describe('le journal du client : jamais qui', () => {
-  it('« par toi », « par ton cabinet », « par un autre accès de ta société », ou rien — et aucun identifiant rendu', () => {
+  it('« par toi », « par ton cabinet », « par un autre accès de ton activité », ou rien — et aucun identifiant rendu', () => {
     const AUTRE = 'u-autre-acces'
     const j = journalDuClient({
       soi: CLIENT, cases: TOUTES_OUVERTES, aujourdhui: AUJOURDHUI,

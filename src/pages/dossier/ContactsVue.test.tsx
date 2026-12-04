@@ -1019,21 +1019,21 @@ describe('Clients — un dossier de soins (A4-Q4)', () => {
   it('au client : la ligne d’information, le signalement et le refus de la fenêtre sont les siens, sans un mot du cabinet', async () => {
     dossierDeSoins()
     await monter('client', { article: SOINS })
-    expect(screen.getByText(/^Ta société dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges ici ni particulier/)).toBeTruthy()
-    expect(screen.getAllByText('Rangé avant que ta société passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.')).toHaveLength(2)
+    expect(screen.getByText(/^Ton activité dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges ici ni particulier/)).toBeTruthy()
+    expect(screen.getAllByText('Rangé avant que ton activité passe aux soins exonérés : il ne se modifie plus tel quel ni ne se reprend, tu peux l’effacer.')).toHaveLength(2)
     fireEvent.click(within(await ligneDe('Particulier Fictif')).getByRole('button', { name: 'Modifier' }))
-    expect(screen.getByText(/^Ta société dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges pas de particulier dans tes clients, ce seraient tes patients/)).toBeTruthy()
+    expect(screen.getByText(/^Ton activité dispense des soins exonérés \(art\. 261, 4, 1° du CGI\) : tu ne ranges pas de particulier dans tes clients, ce seraient tes patients/)).toBeTruthy()
     expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
   })
 
-  it('au client, le refus de la base sur les soins se lit réécrit : « Ta société… », jamais « Un dossier… »', async () => {
+  it('au client, le refus de la base sur les soins se lit réécrit : « Ton activité… », jamais « Un dossier… »', async () => {
     await monter('client')
     fireEvent.click(bouton(/Nouveau client/))
     remplirUnContactNeuf('client')
     faux.refus.enregistrer_contact = "Un dossier qui dispense des soins exonérés (art. 261, 4, 1° du CGI) ne range pas de client établi hors de France dans ses contacts : il pourrait être un particulier, donc un patient."
     fireEvent.click(bouton('Enregistrer'))
     const alerte = await screen.findByRole('alert')
-    expect(alerte.textContent).toBe('Ta société dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de client établi hors de France dans tes clients, il pourrait être un particulier, donc un patient.')
+    expect(alerte.textContent).toBe('Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de client établi hors de France dans tes clients, il pourrait être un particulier, donc un patient.')
   })
 })
 
