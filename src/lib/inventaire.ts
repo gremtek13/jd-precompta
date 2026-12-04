@@ -116,7 +116,7 @@ export interface RefusDInventaire {
 const refus = (cle: string, message: string, code: RefusDInventaire['code'] = '22023'): RefusDInventaire => ({ cle, code, message })
 
 export const MOTS_DES_REFUS = {
-  tresorerie: 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.',
+  tresorerie: 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.',
   exercice: 'L’exercice de la régularisation est illisible : une année entre 2000 et 2100.',
   exerciceFige: 'Cet exercice est validé : ses écritures d’inventaire ne changent plus.',
   exerciceAVenir: 'Cet exercice n’est pas encore commencé : son inventaire ne se passe pas avant lui.',

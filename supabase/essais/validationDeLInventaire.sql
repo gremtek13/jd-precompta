@@ -226,7 +226,7 @@ declare
   id_s25 uuid;
   attendue text;
   -- Les mots du module (src/lib/inventaireDeLaValidation.ts), au caractère près.
-  m_tresorerie text := 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.';
+  m_tresorerie text := 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.';
   m_exercice text := 'L’exercice de l’inventaire est illisible : une année entre 2000 et 2100.';
   m_fige text := 'Cet exercice est validé : son inventaire ne change plus.';
   m_pas_clos text := 'Cet exercice n’est pas clos : son inventaire se déclare après son 31 décembre.';

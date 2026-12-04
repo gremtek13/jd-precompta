@@ -108,8 +108,8 @@ begin
       ('inventaire_rogne(text)', 'd41e3956c932aa58c874f941a6c3d501'),
       ('garder_operations_inventaire()', '7c27098f1e1d57539aed192ec28bcb31'),
       ('garder_ecriture_d_inventaire()', 'c7791b98f0840428f26bafb31efd4590'),
-      ('enregistrer_operation_inventaire(uuid, jsonb, jsonb, integer)', '7576f58dd358a44bbdeb085eb1658d2e'),
-      ('retirer_operation_inventaire(uuid, integer)', '9588e1104ce918565702d6db5ec137db')) as x(f, empreinte)
+      ('enregistrer_operation_inventaire(uuid, jsonb, jsonb, integer)', '84fabdba15c3f7e41d36291a2182752c'),
+      ('retirer_operation_inventaire(uuid, integer)', 'ff0f19f7a45b15fd774edd7c80301c8d')) as x(f, empreinte)
     where (select md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) from pg_proc p where p.oid = to_regprocedure('public.' || x.f))
           is distinct from x.empreinte
   loop
@@ -335,7 +335,7 @@ begin
 
   -- 1. Le mode du dossier.
   if v_mode is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
 
@@ -496,7 +496,7 @@ begin
     raise exception '%', 'Cette provision a changé depuis sa lecture : relire l’inventaire avant de l’écrire.' using errcode = '40001';
   end if;
   if (select d.mode_comptable from public.dossiers d where d.id = p_dossier_id) is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
   v_frontiere := public.frontiere_validation(p_dossier_id);
@@ -570,7 +570,7 @@ begin
 
   -- 1. Le mode du dossier.
   if v_mode is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
 

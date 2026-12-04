@@ -140,8 +140,8 @@ begin
       ('retour_declencheur(text, anyelement, anyelement)', 'bc80cac6efe46d15f86d1820eb56c47e'),
       ('garder_operations_inventaire()', '7c27098f1e1d57539aed192ec28bcb31'),
       ('garder_ecriture_d_inventaire()', 'c7791b98f0840428f26bafb31efd4590'),
-      ('enregistrer_operation_inventaire(uuid, jsonb, jsonb, integer)', '7576f58dd358a44bbdeb085eb1658d2e'),
-      ('retirer_operation_inventaire(uuid, integer)', '9588e1104ce918565702d6db5ec137db')) as x(f, empreinte)
+      ('enregistrer_operation_inventaire(uuid, jsonb, jsonb, integer)', '84fabdba15c3f7e41d36291a2182752c'),
+      ('retirer_operation_inventaire(uuid, integer)', 'ff0f19f7a45b15fd774edd7c80301c8d')) as x(f, empreinte)
     where (select md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) from pg_proc p where p.oid = to_regprocedure('public.' || x.f))
           is distinct from x.empreinte
   loop
@@ -261,7 +261,7 @@ begin
     raise exception 'Accès refusé à ce dossier.' using errcode = '42501';
   end if;
   if v_mode is distinct from 'engagement' then
-    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier en trésorerie (BNC, 2035) n’en reçoit aucun.'
+    raise exception '%', 'L’inventaire ne s’écrit qu’en comptabilité d’engagement : un dossier tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) n’en reçoit aucun.'
       using errcode = '22023';
   end if;
   if p_exercice is null or p_exercice < 2000 or p_exercice > 2100 then
@@ -1403,7 +1403,7 @@ declare
 begin
   for v in select * from (values
       ('public.valider_exercice(uuid, integer, jsonb, jsonb, jsonb)', 'efaf74ed43c701f148a553febac6df8f', true),
-      ('public.declarer_inventaire(uuid, integer)', '4c4b03b22feeb1eb2e49532c8adc3761', true),
+      ('public.declarer_inventaire(uuid, integer)', '3dfdd659f69b583e102bcfcb4bbb4789', true),
       ('public.retirer_declaration_inventaire(uuid)', '3ea40ecdcc812f8a87695ce8b11f164c', true),
       ('public.inventaire_a_jour(uuid)', 'c38104a194f1f0ef1f71598a2ae4ee4e', false),
       ('public.inventaire_extourne_entiere(uuid)', '4f4cf944a48200df2744bfca4b28578e', false),
