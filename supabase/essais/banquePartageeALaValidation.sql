@@ -129,12 +129,14 @@ begin
       and not has_function_privilege('service_role', 'public.garder_banque_partagee_a_la_validation()', 'execute')
       and exists (select 1 from pg_proc where oid = 'public.valider_exercice(uuid, integer, jsonb, jsonb, jsonb)'::regprocedure
                    and prosecdef));
+  -- Et, la préparée n° 33 en base (SORTIE8, `sorties_a_la_validation`), le filet des sorties après eux deux.
   perform pg_temp.verdict('BP-A3. les déclencheurs différés de exercices_valides, dans l''ordre où ils tirent : l''ouverture suivante (261), puis la banque partagée',
     (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
       where t.tgrelid = 'public.exercices_valides'::regclass and not t.tgisinternal and t.tgdeferrable),
     (select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
       where t.tgrelid = 'public.exercices_valides'::regclass and not t.tgisinternal and t.tgdeferrable)
-      = 'exercices_valides_ouverture_suivante,exercices_valides_releves_de_la_banque_partagee');
+      = 'exercices_valides_ouverture_suivante,exercices_valides_releves_de_la_banque_partagee'
+        || case when to_regprocedure('public.garder_sorties_a_la_validation()') is null then '' else ',exercices_valides_sorties_ecrites' end);
 
   -- ══ Le jeu ══
   dossier := format($q$insert into dossiers (id, nom, cabinet_id) values (%L, 'ESSAI MCBR2Q2', %L);$q$, d, cabinet);

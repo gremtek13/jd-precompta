@@ -172,16 +172,25 @@ retient la validation ; les cinq clés et le FEC validé suivent sans rien de pr
   31/12 l'année de la sortie ni après, les sorties passées la n° 30 en base, `SORTIES_ABSENTES` avant ; restent à brancher la Vue
   d'ensemble (`pointsDeLaChecklist`) et la preuve de la Révision (`revisionPreuves`, dont le cumul au 31/12 ignore aussi la sortie),
   exceptions comptées de `dotationsDuRegistreAppelants.test.ts`, et la copie de l'assistant ;
-- le filet en base, une migration à préparer après la n° 30 : une fonction appelée par `valider_exercice` (le patron de
-  `ventes_facturees_de_l_exercice`) qui, pour chaque sortie du dossier datée de l'exercice ou d'avant, après la frontière et pas avant
-  l'ouverture, recompose en centimes entiers l'écriture qu'`ecrire_sortie_d_immobilisation` écrirait, la compare en multiensemble
-  (compte, sens, centimes, libellé, date) aux lignes `sortie_id` proposées, et refuse en P0001 « à écrire », « à réécrire », « à retirer »,
-  « ne s'écrit pas » — les mots que le préalable redira alors (SORTIE5-Q2) ;
-- la garde des immobilisations, une migration : refuser sur un bien qui a une sortie le changement de la valeur, des dates, de la durée
-  et de la nature, l'acquisition déplacée après la sortie, et sa suppression tant que la sortie existe (la cascade du dossier et
-  l'insertion de la restauration exceptées) ; l'écran le dira avant le clic (SORTIE5-Q3) — l'écran le fait déjà (SORTIE5, `refusDuBienSorti` : ni
-  « Modifier » ni « Retirer » sur un bien sorti, la ligne et la fiche le disent) ;
+- ~~le filet en base~~ **préparé le 05/12/2026 (SORTIE8, la n° 33, `sorties_a_la_validation`, après les n° 26 et 30)** : un déclencheur
+  de contrainte DIFFÉRÉ sur `exercices_valides` (le patron des 261 et 264, plutôt qu'un appel dans `valider_exercice`, qu'aucun des cinq
+  chantiers qui le remplacent n'a alors à reprendre), muet sous le rôle de l'API (la restauration) ; pour chaque sortie hors des
+  exercices validés, datée de l'exercice ou d'avant (ou reportée après lui, son écriture y étant encore datée), il recompose l'écriture
+  au texte même d'`ecrire_sortie_d_immobilisation` et la compare en multiensemble (compte, sens, centimes) et à la date — le libellé
+  reste à l'écran (SORTIE4-Q3) — ; douze refus en 23514 (comme 261 et 264), chacun dit par `sorties-a-ecrire`, qui juge les mêmes
+  sorties (`refusDeLaValidation.test.ts` les range d'avance) ; l'essai `sortiesALaValidation.sql` ;
+- ~~la garde des immobilisations~~ **préparée le 05/12/2026 (SORTIE9, la n° 34, `biens_sortis_figes`, après la n° 26)**, en deux
+  déclencheurs : (a) un bien sorti dans un exercice validé ne change ni ne se retire plus, pour tout auteur (`garder_bien_valide` ne
+  le figeait pas quand sa seule écriture validée est sa sortie) ; (b) tant qu'une sortie existe, la valeur, les dates, la durée, la
+  nature et le cumul repris du bien ne changent pas, ni le bien ne se retire — retirer d'abord la sortie (SORTIE5-Q3 (A), retirable
+  seule) ; la cascade du dossier et l'insertion passent ; l'écran le disait déjà (`refusDuBienSorti`) ; l'essai `biensSortisFiges.sql`,
+  ses deux gardes au contrôle 141 ;
 - l'assistant ; SORTIE4-Q1 à Q3.
+
+**L'ordre de mise en production** (05/12/2026) : la n° 26, par l'outil ; la n° 30, collée (ses deux fonctions retirent des lignes,
+`delete`), après INV2, LIA2 et AFF2 ou en les amendant ; la n° 33 et la n° 34, par l'outil (aucune instruction de retrait) ; les fichiers rangés dans l'export, les deux drapeaux
+(`SORTIE_D_IMMOBILISATION_PREVUE`, `ECRITURES_DES_SORTIES_PREVUES`) levés dans un même commit — `refusDeLaValidation.test.ts` bascule
+alors seul ; l'assistant redéployé, une fois sa copie des dotations branchée sur les sorties (à faire).
 
 
 Fait au 04/12/2026, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE2 et SORTIE3, sans toucher à `supabase/`) : la lecture

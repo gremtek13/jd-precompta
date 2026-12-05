@@ -82,6 +82,16 @@ describe('les sorties qui retiennent la validation', () => {
     expect(etats(demande({ annee: 2027 }))).toEqual(['a_ecrire'])
   })
 
+  // SORTIE8 : le filet en base (la préparée n° 33) juge aussi la sortie reportée après l'exercice dont une ligne y est encore datée
+  // (son refus « reportée au … ») — l'écran la dit d'abord, aux mêmes bornes.
+  it('une sortie reportée après l’exercice retient tant qu’une ligne de son écriture y est encore datée', () => {
+    expect(etats(demande({ annee: 2025, ecritures: ecrites(composee(), { date: '2025-12-31' }) }))).toEqual(['a_reecrire'])
+    expect(etats(demande({ annee: 2025, ecritures: ecrites(composee(), { date: '2025-01-01' }) }))).toEqual(['a_reecrire'])
+    // Ses bornes : une ligne datée hors de l'exercice ne la fait pas juger ; une ligne d'une autre sortie non plus.
+    expect(etats(demande({ annee: 2025, ecritures: ecrites(composee(), { date: '2024-12-31' }) }))).toEqual([])
+    expect(etats(demande({ annee: 2025, ecritures: ecrites(composee(), { date: '2025-06-30', sortie_id: 's-autre' }) }))).toEqual([])
+  })
+
   it('une écriture validée ne retient rien ; un bien que le registre lu ne porte pas retient, défensif', () => {
     expect(etats(demande({ ecritures: ecrites(composee(), { statut: 'validee' }) }))).toEqual([])
     expect(etats(demande({ immobilisations: [] }))).toEqual(['sans_bien'])

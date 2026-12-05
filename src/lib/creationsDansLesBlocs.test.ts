@@ -381,9 +381,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // journal des exports, la préparée 32), sous sa condition, sur la table qu'elle crée.
     // Cinquante-cinq ensuite : celle de `deductions_du_medecin` (conception 67, MEDS2, la préparée 31), sous sa condition, sur la
     // table qu'elle crée.
+    // Trente et un rendus comparés le 05/12/2026 : celui du filet différé de SORTIE8 (`sorties_a_la_validation`, la préparée 33)
+    // et les deux déclencheurs des biens sortis de SORTIE9 (`biens_sortis_figes`, la préparée 34), relus par leurs gardes de fin.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 55, paire: 23, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(28)
+    expect(tout.verifications).toBe(31)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)

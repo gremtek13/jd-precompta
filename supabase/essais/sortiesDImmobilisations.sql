@@ -151,9 +151,13 @@ begin
       (21, '4d. … ne se retire plus, ni pour le propriétaire hors de la RLS',
         replace(sortie_de, '{A}', '2025') || valide_2025, 'proprio', $q$delete from sorties_d_immobilisations where immobilisation_id = '{BR}';$q$,
         null, '23514', 'L''exercice 2025 est validé : la sortie de ce bien ne se retire plus.'),
+      -- La migration préparée `biens_sortis_figes` (n° 34) en base, le retrait du bien se refuse avant la cascade, sur le bien
+      -- lui-même (sa garde `garder_bien_sorti_valide`, aux mots du bien) : le refus est le même, ses mots changent.
       (22, '4e. … ni par le retrait de son bien (la cascade)',
         replace(sortie_de, '{A}', '2025') || valide_2025, 'proprio', $q$delete from immobilisations where id = '{BR}';$q$,
-        null, '23514', 'L''exercice 2025 est validé : la sortie de ce bien ne se retire plus.'),
+        null, '23514', case when to_regprocedure('public.garder_bien_sorti_valide()') is null
+                         then 'L''exercice 2025 est validé : la sortie de ce bien ne se retire plus.'
+                         else 'L''exercice 2025 est validé : ce bien, sorti du registre le 01/06/2025, ne se retire plus.' end),
       (23, '4f. une sortie de 2026 change encore',
         replace(sortie_de, '{A}', '2026') || valide_2025, 'chef', $q$update sorties_d_immobilisations set prix = 1 where immobilisation_id = '{BR}';$q$,
         $q$(select prix::text from sorties_d_immobilisations where immobilisation_id = '{BR}')$q$, 'OK', '1.00'),
