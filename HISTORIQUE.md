@@ -59514,3 +59514,7 @@ recouvrait la case du code des praticiens (`gabarit2035.ts`, passé le filet, bo
 la 2035-SD) ; « à saisir » de AJ et du code, centré sur le peigne, barré par son filet du milieu (`gabaritCadre1.ts`, après « mois »,
 après le peigne du code dans la marge) ; plus de deux lignes rouges en tête de la 2035-E chevauchaient son titre (`remplir2035.ts`,
 les suivantes sous le dernier cadre). `HACHE_D_HIER` relevé de nouveau : seule l'activité a bougé (sans elle, l'octet d'avant).
+
+### 04/12/2026 — VOC-Q1 (A), LES TROIS RESTES (sans migration)
+
+Le placeholder de l'adresse de facturation électronique (`FactureFormModal.tsx`) dit au client « n° SIREN, ou l'adresse que ton client t'a donnée » ; le cabinet garde « SIREN, SIREN_SIRET ou SIREN_suffixe » au caractère près. `ImportDesFactures` n'est monté que côté cabinet (`FacturesTab`, `espace === 'cabinet'`) : `LIBELLES_TYPE_CLIENT` ne change pas. Le garde `MOTS_DU_CABINET` refuse « SIREN_SIRET » et « SIREN_suffixe » hors parenthèses aussi (aucun texte du client légitime ne tombe).

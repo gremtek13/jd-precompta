@@ -207,6 +207,16 @@ export const MOTS_REECRITS_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'Un non-assujetti', vers: 'Un client non soumis à la TVA' },
   { de: 'un non-assujetti', vers: 'un client non soumis à la TVA' },
   { de: 'non-assujetti', vers: 'non soumis à la TVA' },
+  // La maille d'une adresse de réception dans les refus de la base (lib/adressesReception.ts) : le client lit ce qu'elle désigne,
+  // jamais le mot de l'annuaire. La liste entière d'abord, puis « à la maille X », puis le mot seul.
+  { de: 'est l\'une des quatre de l\'annuaire : SIREN, SIREN_SIRET, SIREN_SIRET_routage ou SIREN_suffixe', vers: 'est l’une des quatre possibles : toute l’entreprise, un établissement, un établissement et son service, ou l’entreprise et un suffixe' },
+  { de: 'à la maille SIREN_SIRET_routage', vers: 'pour un établissement et son service' },
+  { de: 'à la maille SIREN_SIRET', vers: 'pour un établissement' },
+  { de: 'à la maille SIREN_suffixe', vers: 'pour l’entreprise et un suffixe' },
+  { de: 'à la maille SIREN', vers: 'pour toute l’entreprise' },
+  { de: 'SIREN_SIRET_routage', vers: 'un établissement et son service' },
+  { de: 'SIREN_SIRET', vers: 'un établissement' },
+  { de: 'SIREN_suffixe', vers: 'l’entreprise et un suffixe' },
   { de: 'se contre-passe', vers: 's’annule' },
   { de: 'le contre-passe', vers: 'l’annule' },
   { de: 'de contre-passation', vers: 'd’annulation' },
@@ -258,10 +268,10 @@ export const MOTS_DU_CABINET: readonly { nom: string; motif: RegExp }[] = [
   { nom: 'le registre', motif: /registre les garde/i },
   { nom: 'le cycle de vie', motif: /cycle de vie ·/i },
   // VOC-Q1 (A), suite : « contre-passer » et ses formes, « non-assujetti », et la maille d'une adresse telle que l'annuaire la
-  // nomme entre parenthèses (« (SIREN_SIRET) »).
+  // nomme (« SIREN_SIRET », « SIREN_suffixe »), entre parenthèses ou non.
   { nom: 'contre-passer', motif: /contre-pass/i },
   { nom: 'non-assujetti', motif: /\bnon[- ]assujetti/i },
-  { nom: 'la maille de l’annuaire', motif: /\(SIREN_SIRET[^)]*\)|\(SIREN_suffixe\)/i },
+  { nom: 'la maille de l’annuaire', motif: /SIREN_(SIRET|suffixe)/i },
   { nom: 'le vouvoiement', motif: /\b(vous|votre|vos)\b/i },
   { nom: 'le vouvoiement', motif: /(?<![\p{L}])(?!chez\b|assez\b)\p{L}{2,}ez\b/iu },
 ]
