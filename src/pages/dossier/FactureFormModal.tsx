@@ -1258,7 +1258,7 @@ export default function FactureFormModal(props: Props) {
                   id="tiers-adresse-electronique"
                   value={mentions.adresseElectronique}
                   onChange={(e) => majMentions({ adresseElectronique: e.target.value })}
-                  placeholder="SIREN, SIREN_SIRET ou SIREN_suffixe"
+                  placeholder={espace === 'client' ? 'n° SIREN, ou l’adresse que ton client t’a donnée' : 'SIREN, SIREN_SIRET ou SIREN_suffixe'}
                 />
                 <span className="muted" style={{ fontSize: '0.78rem' }}>
                   Telle que l’annuaire de la facturation électronique la publie ; sans elle, la facture part à l’adresse de son SIREN.

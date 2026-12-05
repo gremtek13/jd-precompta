@@ -284,6 +284,8 @@ describe('les réécritures du client', () => {
     expect(motsDuCabinet('un particulier, ou un autre non-assujetti').map((m) => m.split(' : ')[0])).toContain('non-assujetti')
     expect(motsDuCabinet('Cet encaissement se contre-passe').map((m) => m.split(' : ')[0])).toContain('contre-passer')
     expect(motsDuCabinet('une adresse (SIREN_SIRET), chez').map((m) => m.split(' : ')[0])).toContain('la maille de l’annuaire')
+    expect(motsDuCabinet('SIREN, SIREN_SIRET ou SIREN_suffixe').map((m) => m.split(' : ')[0])).toContain('la maille de l’annuaire')
+    expect(motsDuCabinet('n° SIREN, ou l’adresse que ton client t’a donnée')).toEqual([])
   })
 
   it('VOC-Q1 (A) : chaque mot réécrit change le texte, et ce que le client lit n’a plus aucune forme du cabinet', () => {

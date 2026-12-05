@@ -2688,7 +2688,8 @@ export const VISITES_CLIENT = [
   },
   ...[
     { nom: 'client/declarer', bouton: 'Déclaré sur la plateforme', rang: 'last', attendu: 'Inscrire la déclaration' },
-    { nom: 'client/contre-passer', bouton: 'Contre-passer', rang: 'first', attendu: 'Enregistrer la contre-passation' },
+    // VOC-Q1 (A) : le client lit « Annuler » et « Enregistrer l’annulation » (la contre-passation est un mot du cabinet).
+    { nom: 'client/contre-passer', bouton: 'Annuler', rang: 'first', attendu: /^Enregistrer l.annulation$/ },
   ].map(({ nom, bouton, rang, attendu }) => ({
     chemin: '#/mes-ventes', nom, fenetre: FENETRE_FACTURE,
     apres: async (page) => {
@@ -3358,7 +3359,8 @@ export const VISITES_BANQUE_CLIENT = [
       await fermerLesFenetres(page)
       await boutonDeFacture(page, 'F2026-0024', 'Encaissements').click()
       if (contrePasser) {
-        await page.getByRole('button', { name: 'Contre-passer', exact: true }).first().click()
+        // VOC-Q1 (A) : le client lit « Annuler » (la contre-passation est un mot du cabinet) ; celui d'une ligne vient avant le pied.
+        await page.getByRole('button', { name: 'Annuler', exact: true }).first().click()
         await page.locator('#contre-passation-date').fill('2026-10-14')
         await page.locator('#contre-passation-motif').fill('Chèque revenu impayé : provision insuffisante')
         await page.locator('#contre-passation-debit').selectOption('b5')
@@ -3407,14 +3409,16 @@ async function fermerLesFenetres(page) {
     // La DERNIÈRE est celle du dessus : la fenêtre de la facture, qui porte aussi le rôle depuis le 02/12/2026, vient avant la sienne.
     const annuler = dialogues.last().getByRole('button', { name: 'Annuler', exact: true })
     if ((await annuler.count()) === 0) break
-    await annuler.first().click()
+    // Le DERNIER « Annuler » est celui du pied de la fenêtre : côté client, le geste d'une ligne de la fenêtre des encaissements
+    // s'appelle aussi « Annuler » (VOC-Q1 (A)) et vient avant.
+    await annuler.last().click()
     await page.waitForTimeout(200)
   }
   const voile = page.locator(VOILE_FACTURE)
   for (let i = 0; i < 5 && (await voile.count()) > 0; i++) {
     const fermer = voile.first().getByRole('button', { name: /^(Annuler|Fermer)$/ })
     if ((await fermer.count()) === 0) throw new Error('une fenêtre de facturation est ouverte sans bouton « Annuler » ni « Fermer »')
-    await fermer.first().click()
+    await fermer.last().click()
     await page.waitForTimeout(200)
   }
 }
