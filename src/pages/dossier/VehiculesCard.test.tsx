@@ -236,6 +236,19 @@ describe('VehiculesCard', () => {
     expect(phrase.textContent).toMatch(/se classent en prélèvement de\s+l'exploitant\. Il ne couvre ni les péages ni le stationnement, qui restent déductibles en frais de déplacement\s+\(ligne 24\), hors du cadre 7\.$/)
   })
 
+  // NOT-095 et FRA-021 (comparaison n° 8) : l'option pour l'ensemble des véhicules, et la batterie d'un véhicule électrique.
+  it('dit l’option pour l’ensemble des véhicules, et la recharge d’un véhicule électrique l’année où il y en a un', async () => {
+    faux.vehicules = [vehicule()]
+    monter(2025)
+    await screen.findByLabelText(/Peugeot 308 inscrit au registre/)
+    expect(screen.getByText(/pour l'ensemble des véhicules de l'activité/).textContent).toMatch(/ne peut pas employer le\s+barème, même pour ses seules voitures/)
+    expect(screen.queryByText(/location de la batterie/)).toBeNull()
+    cleanup()
+    faux.vehicules = [vehicule({ motorisation: 'electrique', carburant: null })]
+    monter(2025)
+    expect((await screen.findByText(/location de la batterie sont des frais de carburant/)).textContent).toContain('§ 125')
+  })
+
   // CADRE7-Q2 (A), 17/11/2026 : les deux champs du véhicule inscrit au registre.
   it('coche « Au registre », puis écrit le montant à réintégrer à la sortie du champ ; décochée, le montant part avec elle', async () => {
     faux.vehicules = [vehicule()]
