@@ -59623,3 +59623,10 @@ deux passes du banc ont vu les deux, et deux mutations mordaient ou non ; l'autr
 **Prouvé** sur une copie à 295 : `sortiesALaValidation.sql` 24/24 et 10/10 mutations, `biensSortisFiges.sql` 24/24 et 8/8 ; le banc
 juste, seules et en chaîne, `rls.sql` 343 · 1 539 · 0 · 207 sur 207 (1 531 après les retours), socle et inventaire rendus. Aucun essai
 en production. **Reste** : la course d'une mise à jour du bien contre sa sortie insérée (la validation la rattrape) ; SORTIE8-Q1.
+
+### 05/12/2026 — RELU55 : RELECTURE DES AVIS DES REMISES, DU MOBILIER ET DE LA BATTERIE
+Relecture sans a priori de `lib/remisesDeLaFacture.ts`, `lib/mobilierSousLeSeuil.ts` et `lib/vehiculeElectriqueSousLeBareme.ts`, le risque étant l'avis affiché à tort.
+Remises : « Réduc. » abrégé n'était pas reconnu (avis à tort) ; une reprise d'acompte saisie à la main (« Acompte versé », « Déduction acompte ») recevait la phrase des réductions, qu'elle n'est pas — désormais tue, une ligne positive nommée « acompte » gardant son taux. « Geste commercial » reste non nommé, comme le test d'origine le voulait : RELU55-Q1 au cabinet.
+Mobilier : sur une lecture partielle, la phrase disait un montant du poste tiré d'une partie des pièces ; elle se tait (`ClotureTab.test.tsx`). Le montant HT/TTC, la date du paiement et l'exercice validé (exclu par `declarationsOuvertes`) relus justes ; la fréquence de la phrase, RELU55-Q2.
+Batterie : § 125 relu sur bofip.impots.gouv.fr, conforme ; il ne nomme que les véhicules électriques, l'hybride rechargeable s'en déduit par « toute dépense destinée à fournir une alimentation ». Les véhicules aux frais réels vivent ailleurs (`VehiculesAuReel`) : la carte n'en porte pas.
+Écartés sans défaut : quantité négative (écartée avant `lignesQuiPartent`), ligne à 0 €, avoir, reprise posée par la base, franchise, 20 contre 20.0.

@@ -1094,8 +1094,9 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
       )}
 
       {/* FRA-060 et FRA-061 (comparaison n° 8) : l'équipement initial en mobilier et son renouvellement complet hors de la
-          tolérance des 500 €, dits quand le poste « Petit outillage » d'un exercice ouvert dépasse 500 € (lib/mobilierSousLeSeuil.ts). */}
-      {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes)) && (
+          tolérance des 500 €, dits quand le poste « Petit outillage » d'un exercice ouvert dépasse 500 € (lib/mobilierSousLeSeuil.ts).
+          Muets sur une lecture partielle : le montant du poste serait celui d'une partie des pièces (relecture du 05/12/2026). */}
+      {lectureIncomplete === null && phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes)) && (
         <p className="muted" style={{ marginTop: 0, marginBottom: 20 }}>
           {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes))}
         </p>
