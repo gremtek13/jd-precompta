@@ -50,6 +50,7 @@ import { clePoste, caseDuPoste } from './cases2035'
 import { ajouterJours, cleFournisseur, formatMoney, motsDIdentite } from './format'
 import { deuxiemeJourOuvreApresLePremierMai, euros, type EcheanceFiscale } from './echeancesFiscales'
 import { champCsv } from './pisteAudit'
+import { phraseCourteDesSanctionsDeLaDas2 } from './sanctionsDeLaDas2'
 import type { Categorie, Piece } from './types'
 
 /** Le drapeau de l'écran : LEVÉ, rien en base (un état calculé sur ce que l'onglet lit déjà). */
@@ -382,7 +383,9 @@ export function detailDuPointDas2(etat: EtatDas2): string | undefined {
   if (etat.etat !== 'calcule' || etat.aDeclarer.length === 0) return undefined
   return `${etat.aDeclarer.map((b) => `${b.noms[0] ?? b.cle} (${formatMoney(b.totalCentimes / 100)})`).join(', ')}. `
     + `La DAS2 des versements de ${etat.annee} se dépose au plus tard le ${jourCivil(etat.millesime.dateLimite)} ; l’état `
-    + 'préparatoire est dans l’onglet Clôture.'
+    + 'préparatoire est dans l’onglet Clôture. '
+    // GRP-054 à GRP-056 (comparaison n° 8) : ce qu'il en coûte de ne pas la déposer, chiffré sur les mêmes bénéficiaires.
+    + (phraseCourteDesSanctionsDeLaDas2(etat.aDeclarer) ?? '')
 }
 
 // ─── LA DAS2 AU CALENDRIER DU CABINET (comparaison n° 5, CHG-026 : « la DAS2 n'est pas au calendrier, seulement dans

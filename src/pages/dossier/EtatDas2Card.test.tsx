@@ -89,6 +89,11 @@ describe('EtatDas2Card', () => {
     expect(document.body.textContent).toContain('Payées sans bénéficiaire lu — à compléter, comptées à part (1)')
     // Aucune paire signalée : aucune attention.
     expect(document.body.textContent).not.toContain('peut-être d’un même bénéficiaire')
+    // GRP-054 à GRP-056 (lib/sanctionsDeLaDas2.ts) : les deux amendes chiffrées sur le seul bénéficiaire à déclarer, 2 700 €.
+    expect(document.body.textContent).toContain('l’amende est égale à 50 % des sommes non déclarées (CGI, art. 1736, I-1 ; '
+      + 'BOI-BIC-DECLA-30-70-20, § 420) : 1\u202f350,00\u00a0€ sur les 2\u202f700,00\u00a0€ à déclarer ci-dessus')
+    expect(document.body.textContent).toContain('première infraction')
+    expect(document.body.textContent).toContain('(CGI, art. 1738, 2 ; même BOFiP, § 430) : 15,00\u00a0€ pour 1 bénéficiaire.')
   })
 
   it('deux lignes peut-être d’un même bénéficiaire : l’attention, la somme réunie et le seuil, sur chacune ; l’export la porte', () => {
@@ -128,6 +133,7 @@ describe('EtatDas2Card', () => {
     const vide: Extract<EtatDas2, { etat: 'calcule' }> = { ...ETAT, aDeclarer: [], pourMemoire: [], sansBeneficiaire: [], totalCentimes: 0 }
     render(<EtatDas2Card dossierId="d1" etat={vide} />)
     expect(document.body.textContent).toContain('rien à déclarer d’après les pièces validées')
+    expect(document.body.textContent).not.toContain('amende')
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
   })
 })

@@ -278,6 +278,8 @@ describe('l’attention de la Vue d’ensemble', () => {
   it('le détail nomme le bénéficiaire, sa somme et la date', () => {
     expect(detailDuPointDas2(etat)).toContain('Claire Martin')
     expect(detailDuPointDas2(etat)).toContain('05/05/2026')
+    // GRP-054 (lib/sanctionsDeLaDas2.ts) : l'amende du défaut, 50 % des 3 000 € à déclarer.
+    expect(detailDuPointDas2(etat)).toContain('l’amende est de 50 % des sommes non déclarées (CGI, art. 1736, I-1), soit 1\u202f500,00\u00a0€')
   })
 })
 
