@@ -98,7 +98,7 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
 - **Volets redimensionnables** (`lib/largeurVolets.ts`) : le panneau central garde 560 px ; une largeur n'est retenue
   qu'après un vrai glissé ; la poignée de droite vit AVANT l'emplacement (sinon `:empty` mentirait).
 - **La fiche d'une pièce** (`FichePiece.tsx`) suit la liste AFFICHÉE, est clée par pièce ; une réponse pour une pièce
-  quittée ne déplace rien. **Le rapprochement d'un mouvement** (`FicheMouvement.tsx`) justifie la pièce proposée par les
+  quittée ne déplace rien ; « Remplacer la part » s'ouvre sur le genre et les valeurs de la part en place (`saisieDeLaPartEnPlace`), la clé de la section de la part est à elle (`FichePiece.factureRecue.test.tsx`) → « LA FICHE D'UNE PIÈCE : LA CLÉ DE LA PART GARDÉE, « REMPLACER LA PART » SUR SON GENRE ». **Le rapprochement d'un mouvement** (`FicheMouvement.tsx`) justifie la pièce proposée par les
   signaux mesurés et dit ce que la banque ne confirme pas ; à égalité, aucune proposée ; l'onglet retient l'IDENTIFIANT
   et relit la ligne ; le choix à la main ne part qu'au clic sur « Associer ».
 - **La fiche d'un document** (`FicheDocument.tsx`, onglet Documents administratifs, 16/11/2026) : le clic sur une ligne
@@ -446,7 +446,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   verrou `useRef` relâché après la relecture ; le refus du module se dit avant le clic, sur la saisie TELLE QU'ELLE
   PART, jamais une règle recopiée ; une saisie RETIENT la version qu'elle remplace ; une confirmation NOMME ce qui
   part ; « par le client » au cabinet seul, sur des accès lus en entier, jamais deviné ; les mots du client passent
-  `MOTS_DU_CABINET` (aucun onglet, tutoiement), ses refus `REECRITURES_CLIENT`. Écran par écran :
+  `MOTS_DU_CABINET` (aucun onglet, tutoiement), ses refus `REECRITURES_CLIENT` ; `MOTS_REECRITS_CLIENT` passe les phrases entières AVANT les mots à mot (« SIREN_SIRET », « contre-passe », « annulé par une contre-passation »), un mot ne se réécrit pas dans une forme d'adresse ni dans la question d'une fenêtre (`pourLEspace`) → « RELECTURE DU LOT 53 : TROIS RESTES DE VOC-Q1 DANS LES MOTS DU CLIENT ». Écran par écran :
   - Téléphone du client : la barre du bas porte quatre entrées, le reste au menu « … » et en tuiles (MOB-Q1 (A), `lib/barreDuBasDuClient.ts`) ; « À encaisser » sur toute facture validée, avoirs déduits (ENC-Q1 (A)) ; la CVAE hors de l'échéancier d'un dossier en trésorerie (CVAE-Q1 (A)) ; plus de « J'ai payé » quand les déclarations couvrent le TTC (ACHREG-Q1 (B)) → « CINQ RÉPONSES D'ÉCRAN DE L'ESPACE CLIENT ».
   - « Mes ventes › Factures » sous `mesVentesOuvertes`, la case de la société AFFICHÉE relue ; sans « Banque », rien de
     la banque → « « MES VENTES › FACTURES » ». « Tes plateformes » : ni réception ni secret → « LES CONNEXIONS DU CLIENT
@@ -471,14 +471,14 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     BANQUE » DIT LES ENCAISSEMENTS DE SES FACTURES ». L'accueil en montre le solde et sa courbe, un point par relevé
     contrôlé, sous « Banque » (`lib/soldeDeLAccueil.ts`, 16/11/2026) : muet sur une lecture partielle, jamais 0.
     « Mon année » (`lib/analyseDeMaBanque.ts`, 16/11/2026) : entrées, sorties et différence, mois par mois et par année, et
-    le cumul à date contre la même période de l'année d'avant ; un mois ne se compte que couvert par un relevé contrôlé
+    le cumul à date contre la même période de l'année d'avant, et « Mon analyse » compte le mois en cours jusqu'au jour même contre le même jour de l'an d'avant, jamais le mois entier (`chiffreDAffairesFacture`) → « CLI6 : QUATRE DÉFAUTS DE L'ESPACE DU PRATICIEN, AU TÉLÉPHONE » ; un mois ne se compte que couvert par un relevé contrôlé
     cohérent, sinon « non couvert », jamais 0 ; plusieurs comptes, un à la fois, jamais leur total → « « MON ANNÉE » DANS
     « MA BANQUE » ». « Comparer les années », sous « Mon année » : une courbe par année cochée (l'année en cours et la
     précédente d'emblée), entrées, sorties ou différence (`courbesDesAnnees`) ; un mois non couvert sans point (la courbe
     se coupe), un mois en partie en point creux ; chaque année une nuance de la charte ET un trait → « « COMPARER LES
     ANNÉES » DANS « MON ANNÉE » ». Côté cabinet, la pièce proposée en tête de la fiche ; écarter par
     `retirer_proposition` seule → « « MA BANQUE » CÔTÉ CABINET ».
-  - « Règlements » : rien ne s'écrit d'ici ; totaux et CSV sur les lignes FILTRÉES → « « MES VENTES › RÈGLEMENTS » ».
+  - « Règlements » : rien ne s'écrit d'ici ; totaux et CSV sur les lignes FILTRÉES → « « MES VENTES › RÈGLEMENTS » » ; chez le client seul, filtres et totaux se replient (`<details class="filtres-repliables">`, `titreDesFiltres`) → « RET11 : LES TOTAUX DES RÈGLEMENTS REPLIÉS CHEZ LE CLIENT, ET DEUX FORMES DE « CONTRE-PASSE » FERMÉES ».
     « Articles » : un prix infidèle est « illisible », jamais arrondi → « LA LISTE DES ARTICLES, À L'ÉCRAN ».
   - L'adresse de réception : sans SIRET lisible, aucun geste ; « Vérifier sur l'annuaire » est un LIEN → « L'ADRESSE DE
     RÉCEPTION, À L'ÉCRAN ». L'encart « Facture électronique » : jamais « active » d'une valeur non lue ; aucune fenêtre
@@ -681,7 +681,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   NOT061-Q1) ; l'année d'un début, AJ « à saisir » et la période de la 2035-SD du début au 31 décembre, sous une mention → « NOT-061, NOT-060, NOT-014 ET NOT-002 ».
   Le 17/11/2026 : la date de début d'activité de Cotisations ; la ligne (B), le total B du cadre 7 que la carte Véhicules
   dit (CADRE7-Q2) ; la ligne 23 cochée et portant le total A (CADRE7-Q4) → « LE CADRE 7 ET LA 2035-SD : LES RÉPONSES DU CABINET ».
-- **L'état préparatoire de la DAS2** (04/12/2026, sans migration, `lib/etatDas2.ts`, `ETAT_DAS2_OFFERT` levé) : section de Clôture et attention `das2-a-deposer` ; AC et honoraires payés dans l'année, TTC, par
+- **L'état préparatoire de la DAS2** (04/12/2026, sans migration, `lib/etatDas2.ts`, `ETAT_DAS2_OFFERT` levé ; les amendes de l'art. 1736, I-1 et 1738, 2 chiffrées par `lib/sanctionsDeLaDas2.ts` seul, dites sous condition, jamais devinées : première infraction, obligation électronique, régularisation sur attestation → « GRP-054, GRP-055 ET GRP-056 : LES AMENDES DE LA DAS2 DITES ET CHIFFRÉES », « RELECTURE DE TROIS CALCULS DU JOUR ») : section de Clôture et attention `das2-a-deposer` ; AC et honoraires payés dans l'année, TTC, par
   `cleFournisseur`, le seuil et la date limite dans une table par millésime sourcée ; identité « à saisir » ; DAS2-Q1 à Q5 ouvertes → « L'ÉTAT PRÉPARATOIRE DE LA DAS2 ».
 - **L'import NOEMIE et les paiements de l'assurance maladie** (demande et décision du cabinet du 16/11/2026 : les chiffres
   seuls, aucune donnée de patient ; au MVP, en entier, NOE-Q5) : conçus (`docs/conceptions/53-import-noemie-et-remboursements.md`,
@@ -1626,7 +1626,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
   (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
   La 2035 branchée, dernier paramètre des deux formes, absent partout (`lib/vehiculesAuReelDeLa2035.ts` : ajouté à CC, tu dès qu'un véhicule est refusé ou à saisir ; VEH2035-Q1 à Q3) → « VEH2035 ».
-  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ».
+  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ». Une location à usage mixte retient CC à vie, faute de champ pour la part personnelle des loyers : rien codé, VEHLOC-Q1 au cabinet (elle remplace VEHCLO-Q1) → « DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET » (DH, DF, DG du médecin confrontés au BOI, trois cas au test).
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six
