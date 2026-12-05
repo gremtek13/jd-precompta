@@ -119,6 +119,23 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     expect(faux.appels).toEqual([{ nom: 'poser_part_d_usage_mixte', args: { p_piece_id: 'p1', p_numerateur: 70, p_denominateur: 100, p_part_centimes: 3704 } }])
   })
 
+  it('« Remplacer la part » s’ouvre sur le genre de la part en place, ses valeurs préremplies', async () => {
+    faux.leve = true
+    faux.lecture = lue({ part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1200, usage_pro_numerateur: 70,
+      usage_pro_denominateur: 100, part_personnelle_posee_par: 'u1', part_personnelle_posee_le: '2026-03-13' })
+    const premier = monter()
+    expect(await screen.findByRole('button', { name: 'Remplacer la part' })).toBeTruthy()
+    expect((screen.getByLabelText('Raison') as HTMLSelectElement).value).toBe('usage_mixte')
+    expect((screen.getByLabelText('Part professionnelle (%)') as HTMLInputElement).value).toBe('70')
+    expect(screen.queryByLabelText('Nombre de repas de la note')).toBeNull()
+    premier.unmount()
+    faux.lecture = lue(posee)
+    monter()
+    expect(await screen.findByRole('button', { name: 'Remplacer la part' })).toBeTruthy()
+    expect((screen.getByLabelText('Raison') as HTMLSelectElement).value).toBe('repas')
+    expect((screen.getByLabelText('Nombre de repas de la note') as HTMLInputElement).value).toBe('3')
+  })
+
   it('retirer : la part dite, la confirmation refusée n’envoie rien, le refus de la base se dit', async () => {
     faux.leve = true
     faux.lecture = lue(posee)

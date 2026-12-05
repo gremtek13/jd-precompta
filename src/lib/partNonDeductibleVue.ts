@@ -203,6 +203,28 @@ export function partDite(piece: PieceEtSaPart): PartDite | null {
 
 // ─── Les confirmations, qui nomment ce qui part ───
 
+/** La saisie que « Remplacer la part » propose : le genre de la part en place et ses valeurs, pour la corriger sans la retaper.
+ *  Sans part, les repas et des champs vides, comme hier. Une fraction d'usage mixte qui ne s'écrit pas en pourcentage entier (la
+ *  saisie n'en connaît pas d'autre) laisse le champ vide : jamais un pourcentage arrondi qui poserait une autre part. */
+export interface SaisieDeLaPart {
+  readonly raison: RaisonPartNonDeductible
+  readonly nombreDeRepas: string
+  readonly pourcentage: string
+}
+
+export function saisieDeLaPartEnPlace(piece: PieceEtSaPart): SaisieDeLaPart {
+  if (piece.part_personnelle_raison === 'usage_mixte') {
+    const n = piece.usage_pro_numerateur
+    const d = piece.usage_pro_denominateur
+    const exact = n !== null && d !== null && d > 0 && (n * 100) % d === 0
+    return { raison: 'usage_mixte', nombreDeRepas: '', pourcentage: exact ? String((n * 100) / d) : '' }
+  }
+  if (piece.part_personnelle_raison === 'repas') {
+    return { raison: 'repas', nombreDeRepas: piece.repas_nombre === null ? '' : String(piece.repas_nombre), pourcentage: '' }
+  }
+  return { raison: 'repas', nombreDeRepas: '', pourcentage: '' }
+}
+
 export const PHRASE_DE_LA_PART =
   'La part personnelle sort de la charge : un prélèvement de l’exploitant, hors de la 2035, sa TVA comprise ; la part déductible reste au poste de la pièce.'
 

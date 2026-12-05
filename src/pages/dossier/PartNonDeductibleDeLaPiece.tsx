@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { formatMoney } from '../../lib/format'
@@ -8,7 +8,7 @@ import { PART_NON_DEDUCTIBLE_PREVUE, type RaisonPartNonDeductible } from '../../
 import { lireLaPartDeLaPiece, type LectureDeLaPart } from '../../lib/partNonDeductibleLecture'
 import {
   confirmationDeLaPose, confirmationDuRetraitDeLaPart, gestesDeLaPart, jugerLesRepas, jugerLUsageMixte, LIBELLES_DES_RAISONS,
-  partDite, PHRASE_DE_LA_PART, REFUS_DE_LA_GARDE_SOUS_LA_PART,
+  partDite, PHRASE_DE_LA_PART, REFUS_DE_LA_GARDE_SOUS_LA_PART, saisieDeLaPartEnPlace,
 } from '../../lib/partNonDeductibleVue'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 
@@ -47,16 +47,27 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
   const conteneur = useFocusApresGeste<HTMLDivElement>(occupe)
 
   // La lecture de l'ouverture et celle d'après un geste prennent chacune leur numéro : la dernière partie écrit seule.
+  // Chaque lecture revenue range aussi la saisie sur la part en place : « Remplacer la part » s'ouvre sur son genre et ses valeurs
+  // (un usage mixte ne s'ouvre plus sur les repas), y compris après un geste, sur la part que la base vient de rendre.
+  const recevoir = useCallback((l: LectureDeLaPart) => {
+    setLecture(l)
+    if (l.etat !== 'lue') return
+    const saisie = saisieDeLaPartEnPlace(l.piece)
+    setRaison(saisie.raison)
+    setNombreDeRepas(saisie.nombreDeRepas)
+    setPourcentage(saisie.pourcentage)
+  }, [])
+
   useEffect(() => {
     const courante = commencer()
-    void lireLaPartDeLaPiece(dossierId, pieceId).then((l) => { if (courante()) setLecture(l) })
-  }, [commencer, dossierId, pieceId])
+    void lireLaPartDeLaPiece(dossierId, pieceId).then((l) => { if (courante()) recevoir(l) })
+  }, [commencer, recevoir, dossierId, pieceId])
 
   async function relire() {
     const courante = commencer()
     const lue = await lireLaPartDeLaPiece(dossierId, pieceId)
     if (!courante()) return
-    setLecture(lue)
+    recevoir(lue)
   }
 
   const lue = lecture !== null && lecture.etat === 'lue' && lecture.dossierId === dossierId && lecture.pieceId === pieceId ? lecture : null
