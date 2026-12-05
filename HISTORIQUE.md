@@ -59493,3 +59493,14 @@ passe hors périmètre ; OEC-059 reste à la main, sans source qui impose l'impr
 Corrigé à l'écran : « 1 échéances reçues » de l'accueil ; la même ligne dite deux fois par « Mon analyse » en janvier (le cumul y est le mois) ; la ligne vide du total de « Tes ventes en détail » repliée en fiche ; le genre et son auteur écartés en deux colonnes dans « Ma caisse » ; l'adresse e-mail du dossier coupée au trait d'union de son nom (une coupure permise avant « @ »). Chaque correction a son test, éprouvé par mutation.
 Le banc : `caisse_du_client` compte les espèces des factures sources (sans elles, la caisse de la démonstration se disait à −970,12 €), `ventes_facturees_de_la_simulation` répond pour le dossier de démonstration (sinon « Ma simulation » se taisait), et le navigateur du parcours est en français (`LANG`, sans quoi les dates disaient « mm/dd/yyyy »).
 Restent, hors de l'écran : en janvier, « Mon année », « Comparer les années », « Tes ventes en détail » et « Ma caisse » s'ouvrent sur l'année vide, « Ma simulation » attend la fin du mois et le mois en cours se compare à un mois entier (« −100 % ») ; « Mes achats » offre « J'ai payé » sur des achats que la banque a payés ; la démonstration n'a ni nature des recettes en espèces ni repères annuels (DEMOCLI-Q1).
+
+### 04/12/2026 — SEPT DRAPEAUX BAISSÉS ÉPROUVÉS AU BANC : LA SORTIE D'UN BIEN, LE VÉHICULE AUX FRAIS RÉELS, LA PART PERSONNELLE, LE MÉDECIN, LES CASES SCM, LE JOURNAL DES EXPORTS (SANS MIGRATION)
+Servis levés par `BANC_DRAPEAUX` (vite.config.ts, la source jamais touchée), avec `SAISIES_2035_EXPORTEES` ; le faux Supabase sert sous le
+même drapeau leurs tables et lignes fictives (la cession du scooter de d1, la berline louée de d7, la part 7/10 de p1 et les colonnes de la
+part sur toute pièce, celles des leviers comprises — sans elles la 2035 se taisait, et la carte DAS2 du lot 51 avec elle —, la généraliste d13 et ses déductions, CD et CG, un export ACD noté) et les trois
+rôles de la sortie dans `plan_du_dossier` (sans eux, « plan incomplet », aucun onglet). Dix visites `drapeaux/*`, AVANT le lot 51 (`lot51/das2-a-deposer` fixe l'horloge au 15/02/2027 sans la rendre ; après lui, le véhicule de 2026 ne se montrait plus) et `ereporting/*`.
+Corrigé : la phrase « les écritures de la sortie ne s'écrivent pas encore » dite le drapeau des écritures levé (le prix encaissé seul reste,
+`PHRASE_DU_PRIX_ENCAISSE`) ; la date ISO d'un bien dans la liste des véhicules (`formatDate`) ; les listes du véhicule qui sortaient de 17 px
+à 390 px (compressibles) ; « la table n'en tient pas » au cabinet ; deux clés React en double — la section de la part et celle des achats
+dans la fiche d'une pièce, et, EN PRODUCTION depuis LPF-021, « FEC et sa description » et l'export vers un logiciel (le bouton se montrait
+deux fois). Laissé, de logique : un véhicule loué à usage mixte retient CC pour toujours (la part personnelle des loyers n'est pas tenue).

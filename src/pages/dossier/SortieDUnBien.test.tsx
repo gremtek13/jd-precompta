@@ -18,6 +18,14 @@ const faux = vi.hoisted(() => ({
   rpcRendu: { data: 5 as unknown, error: null as unknown },
 }))
 
+// Le drapeau des écritures (SORTIE3), joué dans ses deux états par un accesseur : baissé, la phrase « pas encore » ; levé (vu au
+// banc le 04/12/2026), elle mentirait, et seule la phrase du prix encaissé reste.
+const drapeau = vi.hoisted(() => ({ ecritures: false }))
+vi.mock('../../lib/rolesDeLaSortie', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('../../lib/rolesDeLaSortie')>()
+  return { ...vrai, get ECRITURES_DES_SORTIES_PREVUES() { return drapeau.ecritures } }
+})
+
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: unknown) => {
@@ -68,6 +76,7 @@ const saisirLeBofip = () => {
 }
 
 beforeEach(() => {
+  drapeau.ecritures = false
   faux.rpcs = []
   faux.rpcRendu = { data: 5, error: null }
   faux.ecrites = []
@@ -90,6 +99,14 @@ describe('SortieDUnBien — le calcul et les refus avant le clic', () => {
     // L'étalement non traité (SORTIE-Q10) et les écritures absentes (SORTIE-Q9), toujours dits.
     expect(screen.getByText(/n’est pas traité/)).toBeTruthy()
     expect(screen.getByText(/ne s’écrivent pas encore/)).toBeTruthy()
+  })
+
+  it('le drapeau des écritures levé, la phrase « pas encore » se tait : le prix encaissé seul reste dit', () => {
+    drapeau.ecritures = true
+    monter()
+    saisirLeBofip()
+    expect(screen.queryByText(/ne s’écrivent pas encore/)).toBeNull()
+    expect(screen.getByText(/^Le prix encaissé au relevé se classe hors des recettes/)).toBeTruthy()
   })
 
   it('une date d’un exercice validé se refuse avant le clic, aux mots de la garde', () => {

@@ -1348,9 +1348,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
             <AchatDeLaPiece key={piece.id} dossierId={dossierId} pieceId={piece.id} nomFichier={piece.nom_fichier} />
           )}
           {/* La part non déductible d'une dépense (conception 64, § 8), avec sa migration : une pièce d'achat ou une note de frais
-              enregistrée ; la section relit la pièce en base et dit elle-même une pièce validée ou figée, en lecture seule. */}
+              enregistrée ; la section relit la pièce en base et dit elle-même une pièce validée ou figée, en lecture seule. Sa clé
+              n'est pas celle de la section des achats, sa sœur (React les confondait : « two children with the same key », vu au banc
+              le 04/12/2026, le drapeau levé). */}
           {PART_NON_DEDUCTIBLE_PREVUE && piece !== null && (piece.type_piece === 'achat' || piece.type_piece === 'note_frais') && (
-            <PartNonDeductibleDeLaPiece key={piece.id} dossierId={dossierId} pieceId={piece.id} figeePar={figeePar} />
+            <PartNonDeductibleDeLaPiece key={`part-${piece.id}`} dossierId={dossierId} pieceId={piece.id} figeePar={figeePar} />
           )}
           {pieceMarquee && caisse && (
             <ReglementParLaCaisse dossierId={dossierId} piece={pieceMarquee} factures={exemplaire?.factures ?? null} caisse={caisse} />

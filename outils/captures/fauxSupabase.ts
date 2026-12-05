@@ -35,6 +35,10 @@ import { PLAN_PAR_DEFAUT, ROLES_COMPTABLES, type LibellesDuPlan } from '../../sr
 import { MODULES_OPTIONNELS } from '../../src/lib/modulesDuCabinet'
 import { MODELES_PAR_DEFAUT } from '../../src/lib/numerotationContinue'
 import { ROLES_DU_CHANGE } from '../../src/lib/rolesDuChange'
+import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
+import { PART_NON_DEDUCTIBLE_PREVUE } from '../../src/lib/partNonDeductible'
+import { DEDUCTIONS_DU_MEDECIN_PREVUES } from '../../src/lib/deductionsDuMedecinEnBase'
+import { CASES_SCM_ET_ETABLISSEMENT_PREVUES } from '../../src/lib/saisies2035'
 import { ROLE_AUTRES_IMPOTS } from '../../src/lib/autresImpotsDesCotisations'
 import { mouvementsDeCloture, soldesAReporter } from '../../src/lib/reportDesSoldes'
 import { mentionTva } from '../../src/lib/statutTva'
@@ -220,6 +224,17 @@ dossiers.push({
   // l'onglet Factures la lit, et se dirait illisible sans elle.
   reprise_des_factures_le: '2026-09-01',
 })
+
+// LA GÉNÉRALISTE DU BANC (d13), servie quand le banc lève `DEDUCTIONS_DU_MEDECIN_PREVUES` (BANC_DRAPEAUX) : un médecin de secteur 1
+// (86.21Z), entrepreneur individuel, dont la Clôture 2026 montre les déductions (DF, DG, DH). Baissé, le dossier n'existe pas : les
+// autres visites mesurent le banc d'hier. Une pièce validée et un crédit classé en recette font paraître la 2035 de 2026.
+if (DEDUCTIONS_DU_MEDECIN_PREVUES) {
+  dossiers.push({
+    ...(dossiers.find((d) => d.id === 'd10') as Ligne),
+    id: 'd13', nom: 'Dr Camille Vidal', siret: '55566677700011', code_naf: '86.21Z', libelle_naf: 'Activité des médecins généralistes',
+    code_email: 'd13', forme_juridique: '1000',
+  })
+}
 
 // LE DOSSIER NEUF du cabinet neuf (levier `banc-cabinet-neuf` à `dossier-neuf`, 02/12/2026) : le seul dossier de ce cabinet, tel que
 // « Nouveau dossier » le crée — un nom, aucun SIRET ni code NAF, le statut de TVA à préciser — et rien d'autre : aucune ligne d'aucune
@@ -2609,7 +2624,7 @@ function lot51DuBanc(table: string): Ligne[] | null {
       piece('p51r2', '2026-06-30', 'Claire Remplaçante, infirmière libérale', 1500, 0, 'c51r', 'validee'),
       piece('p51h1', '2026-05-12', 'Cabinet Conseil Durand SARL', 840, 140, 'c51h', 'validee'),
       { ...piece('p51h2', '2026-07-10', '', 300, 0, 'c51h', 'validee'), tiers: null },
-    ]
+    ].map(avecLesColonnesDeLaPart)
   }
   if (table !== 'lignes_bancaires') return null
   const base = (TABLES.lignes_bancaires ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` }))
@@ -2859,7 +2874,12 @@ const TABLES: Record<string, Ligne[]> = {
   situations_publiees: SITUATIONS_PUBLIEES_D7,
   // Les saisies du cabinet de la 2035 (étapes 2035S3 à S5), DERRIÈRE `SAISIES_2035_EXPORTEES` : celles du cabinet infirmier (d1), dont
   // une note annexe longue. Des centimes, des codes de la liste fermée de `lib/saisies2035.ts`.
-  saisies_2035: SAISIES_2035_D1,
+  // Les cases CD et CG (conception 66), servies quand le banc lève `CASES_SCM_ET_ETABLISSEMENT_PREVUES` (BANC_DRAPEAUX) : la
+  // quote-part de la société civile de moyens et un cinquième de frais d'établissement étalés — baissé, la base les refuserait.
+  saisies_2035: CASES_SCM_ET_ETABLISSEMENT_PREVUES ? [...SAISIES_2035_D1,
+    { id: 'sa-scm', dossier_id: 'd1', annee: 2026, code: 'CD', centimes: 312_480, note_annexe: null },
+    { id: 'sa-etab', dossier_id: 'd1', annee: 2026, code: 'CG', centimes: 48_000, note_annexe: null },
+  ] : SAISIES_2035_D1,
   // `dossier_du_cabinet` (LM1, en production depuis le 12/11/2026) : aucun dossier du banc n'est désigné.
   cabinets: [CABINET_NEUF_DU_BANC
     ? { id: 'cab1', nom: 'Cabinet Neuf Expertise', couleur_primaire: null, police_google_font: null, logo_storage_path: null, dossier_du_cabinet: null }
@@ -3201,7 +3221,36 @@ const TABLES: Record<string, Ligne[]> = {
   })),
   // Les paramètres de facturation (espace client, étape A5b1) : voir PARAMETRES_DU_BANC.
   parametres_facturation: PARAMETRES_DU_BANC.map((v) => ({ ...v })),
+  // LES TABLES DES MIGRATIONS PRÉPARÉES DU 04/12/2026, lues seulement quand le banc lève leur drapeau (BANC_DRAPEAUX ; baissé,
+  // aucune lecture ne part). La sortie du scooter de tournée du cabinet infirmier, cédé en septembre (conception 63).
+  sorties_d_immobilisations: [{
+    id: 'so-d1c', dossier_id: 'd1', immobilisation_id: 'i-d1c', nature: 'cession', date_sortie: '2026-09-12', prix: 3500,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [],
+    deduits_du_cumul_repris: null, modifiee_le: '2026-09-15T10:00:00Z',
+  }],
+  // Une berline en location longue durée de l'atelier, aux frais réels en 2026 (conception 65) : l'atelier ne tient aucun
+  // véhicule au barème, et le loyer au-delà du plafond se réintègre en CC.
+  vehicules_au_reel: [{
+    id: 'vr-d7', dossier_id: 'd7', annee: 2026, immobilisation_id: null, libelle: 'Berline en location longue durée', genre: 'voiture_particuliere',
+    norme_co2: 'wltp', co2: 152, premiere_mise_en_circulation: '2025-03-01', part_pro_numerateur: 4, part_pro_denominateur: 5,
+    loyer_non_deductible: 1840.5, location_debut: '2026-01-01', location_fin: '2026-12-31', modifiee_le: '2026-02-03T09:00:00Z',
+  }],
+  // Les déductions du médecin de la généraliste du banc (d13, servie sous le drapeau seulement, conception 67).
+  deductions_du_medecin: [{
+    id: 'dm-d13', dossier_id: 'd13', annee: 2026, secteur: 'secteur_1', categorie: 'omnipraticien', option_2_pourcent: true,
+    option_2_pourcent_saisie_le: '2026-02-10T09:00:00Z', honoraires_conventionnels_centimes: 9_850_000,
+    depot_de_la_2035: 'pas_encore_deposee', modifiee_le: '2026-02-10T09:00:00Z',
+  }],
+  // Le journal des exports vers un logiciel (EXP-Q3 (A)) : un export ACD du cabinet infirmier, janvier à juin 2026.
+  exports_vers_un_logiciel: [{
+    id: 'ex-d1', dossier_id: 'd1', logiciel: 'acd', annee: 2026, du: '2026-01-01', au: '2026-06-30', sans_a_nouveaux: false,
+    nb_ecritures: 42, nb_lignes: 96, empreinte_du_fichier: 'a1'.repeat(32), empreinte_des_lignes: 'b2'.repeat(32),
+    exporte_par: 'u1', exporte_le: '2026-07-03T14:02:00Z',
+  }],
 }
+
+// La pièce validée de la généraliste (d13), sous le même drapeau que son dossier : sa Clôture a une 2035 de 2026.
+if (DEDUCTIONS_DU_MEDECIN_PREVUES) TABLES.pieces.push(pieceDe('d13', 'm1', '2026-03-04', 'Fournitures Médicales Rhône', 180, 'c2'))
 
 // L'année de charge, chargée sous son seul levier : sans lui, le module n'est pas même importé.
 if (CHARGE_DU_BANC) {
@@ -3218,6 +3267,25 @@ if (DEMONSTRATION_DU_BANC && !CHARGE_DU_BANC) {
   comptesDeCharge = chargee.comptes
   dossierDeCharge = chargee.dossier
 }
+
+// LA PART PERSONNELLE D'UNE PIÈCE (conception 64), le banc levant `PART_NON_DEDUCTIBLE_PREVUE` : chaque pièce porte ses colonnes
+// (nulles), sans quoi les moteurs, le drapeau levé, se tairaient (« pièces lues sans la colonne ») — celles des leviers de charge,
+// de démonstration et du lot 51 comprises, d'où la fonction et sa place après eux ; l'abonnement téléphonique du cabinet infirmier
+// (p1) a sa part d'usage personnel, 30 % (7/10 professionnels : 27,99 € déductibles, 12,00 € personnels).
+function avecLesColonnesDeLaPart(p: Ligne): Ligne {
+  if (!PART_NON_DEDUCTIBLE_PREVUE) return p
+  return {
+    part_personnelle_raison: null, part_personnelle_centimes: null, repas_nombre: null, repas_valeur_domicile_centimes: null,
+    repas_limite_centimes: null, usage_pro_numerateur: null, usage_pro_denominateur: null, part_personnelle_posee_par: null,
+    part_personnelle_posee_le: null, ...p,
+    ...(p.id === 'p1' ? {
+      part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1200, usage_pro_numerateur: 7, usage_pro_denominateur: 10,
+      part_personnelle_posee_par: 'u1', part_personnelle_posee_le: '2026-09-14T09:00:00Z',
+    } : {}),
+  }
+}
+if (PART_NON_DEDUCTIBLE_PREVUE) TABLES.pieces = TABLES.pieces.map(avecLesColonnesDeLaPart)
+
 
 // La connexion bancaire (ligne 24) : une banque du BAC À SABLE connectée au cabinet infirmier, son compte
 // choisi parmi deux, et une récupération qui rend des mouvements FICTIFS — dont un déjà dans le relevé
@@ -4295,7 +4363,10 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
     return {
       // Le rôle des autres impôts (EXP58-Q6, en production depuis le 19/11/2026, 243) aussi : sans lui, le plan était
       // « incomplet », et chaque visite d'un dossier ne mesurait plus que la phrase qui le dit.
-      data: [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS].map((r) => ({
+      // Les trois rôles de la sortie d'une immobilisation (SORTIE3, migration n° 30 préparée) : servis quand le banc lève
+      // `ECRITURES_DES_SORTIES_PREVUES` (BANC_DRAPEAUX), comme la base les rendra après le collage — sans eux, le plan lu sous le
+      // drapeau levé serait « incomplet » et aucun onglet ne se monterait.
+      data: [...ROLES_COMPTABLES, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS, ...(ECRITURES_DES_SORTIES_PREVUES ? ROLES_DE_LA_SORTIE : [])].map((r) => ({
         role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: r.prefixeAuxiliaireDefaut, origine: 'application',
       })),
       error: null,
