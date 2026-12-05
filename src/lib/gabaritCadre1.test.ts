@@ -82,7 +82,7 @@ describe('planDuCadre1, sur la page 1 du modèle 2026', () => {
       .toEqual([['X', 318.6, 674.2], ['X', 503.6, 661.4], ['1 235', 385.8, 631.9]])
   })
 
-  it('le code du praticien et AJ (NOT-061, NOT-060) : le peigne de deux cellules retrouvé à droite de leur libellé', () => {
+  it('le code du praticien et AJ (NOT-061, NOT-060) : le peigne de deux cellules retrouvé à droite de leur libellé, « à saisir » après lui', () => {
     const c3 = planDuCadre1(page1, 1, { ...CADRE_1_SANS_CASE, codeDuPraticien: 'C3' })
     expect(c3.codesSansAncrage).toEqual([])
     expect(c3.aSaisir).toEqual([])
@@ -91,7 +91,9 @@ describe('planDuCadre1, sur la page 1 du modèle 2026', () => {
     const aSaisir = planDuCadre1(page1, 1, { ...CADRE_1_SANS_CASE, codeDuPraticien: 'a_saisir', dureeDeLaPeriode: 'a_saisir' })
     expect(aSaisir.inscriptions).toEqual([])
     expect(aSaisir.aSaisir.map((i) => [i.texte, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.alignement]))
-      .toEqual([['à saisir', 534.6, 707.7, 'centre'], ['à saisir', 288.9, 742.7, 'centre']])
+      // Jamais dans le peigne, que le filet du milieu barrait (relecture à l'œil du 05/12/2026) : après son filet de droite (555,3)
+      // pour le code, dans la marge ; après « mois » (309,7 + 18,3), collé au peigne de AJ.
+      .toEqual([['à saisir', 558.3, 707.7, 'gauche'], ['à saisir', 331, 742.7, 'gauche']])
   })
 })
 
@@ -112,5 +114,15 @@ describe('planDuCadre1, le peigne sur une page construite', () => {
     expect(large.codesSansAncrage).toEqual(['code du praticien médical'])
     expect(large.inscriptions).toEqual([])
     expect(peigne({ filets: [] })).toEqual({ inscriptions: [], aSaisir: [], codesSansAncrage: ['code du praticien médical', 'AJ'] })
+  })
+
+  it('« à saisir » après le peigne : après son filet de droite, ou après le texte imprimé qui le suit de près, jamais un texte plus loin', () => {
+    const seul = peigne({}).aSaisir.map((i) => [Math.round(i.x * 10) / 10, i.alignement])
+    expect(seul).toEqual([[311.7, 'gauche']])
+    const mois = peigne({ fragments: [libelle('Code activité pour les', 435.3, 712, 74.4), code('AJ', 254.8, 742.7), libelle('mois', 309.7, 742.7, 18.3)] })
+    expect(mois.aSaisir.map((i) => Math.round(i.x * 10) / 10)).toEqual([331])
+    // Un texte à plus de 8 points du peigne ne le suit pas : « à saisir » reste collé au filet.
+    const loin = peigne({ fragments: [libelle('Code activité pour les', 435.3, 712, 74.4), code('AJ', 254.8, 742.7), libelle('mois', 330, 742.7, 18.3)] })
+    expect(loin.aSaisir.map((i) => Math.round(i.x * 10) / 10)).toEqual([311.7])
   })
 })
