@@ -64,4 +64,31 @@ describe('remisesDeLaFacture — FAC-037 et FAC-060 (CGI, ann. II, art. 242 noni
     expect(remisesMalPosees({ type: 'facture', lignes: [ligne(), ligne({ designation: '  Geste  ', prix_unitaire_ht: -5 })] })[0])
       .toMatch(/^La ligne « Geste » :/)
   })
+  // Relecture du 05/12/2026 : les désignations courantes d'une réduction ou d'une reprise d'acompte saisie à la main ne
+  // déclenchaient l'avis à tort — « Réduc. » abrégé, « Acompte versé » (pas une réduction). « Geste commercial » : RELU55-Q1.
+  it('ne dit rien d’une réduction abrégée ni d’un acompte déduit à la main', () => {
+    for (const d of ['Réduc. fidélité', 'RÉDUC 10 %']) {
+      expect(nommeUneReduction(d), d).toBe(true)
+    }
+    expect(nommeUneReduction('Réducteur de pression')).toBe(false)
+    for (const d of ['Acompte versé', 'Déduction acompte du 12/10', 'ACOMPTE N° F2026-12']) {
+      expect(avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: d, prix_unitaire_ht: -30 })] }), d).toBeNull()
+    }
+    // Un acompte déduit ne se juge pas non plus à son taux : ce n'est pas une réduction de prix.
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: 'Acompte versé', prix_unitaire_ht: -30, taux_tva: 10 })] }))
+      .toBeNull()
+    // Une ligne POSITIVE nommée « acompte » porte toujours son taux pour les réductions qui la suivent.
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne({ designation: 'Acompte de 30 %', taux_tva: 10 }),
+      ligne({ designation: 'Remise', prix_unitaire_ht: -5, taux_tva: 10 })] })).toBeNull()
+  })
+
+  it('juge un taux à sa valeur, quelle que soit son écriture : 20 contre 20.0, 5.5 contre 5.50', () => {
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne({ taux_tva: 20.0 }), ligne({ designation: 'Remise', prix_unitaire_ht: -5, taux_tva: 20 })] }))
+      .toBeNull()
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne({ taux_tva: 5.5 }), ligne({ designation: 'Remise', prix_unitaire_ht: -5, taux_tva: 5.50 })] }))
+      .toBeNull()
+    // En franchise, tout est à 0 % : la remise nommée ne dit rien.
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne({ taux_tva: 0 }), ligne({ designation: 'Remise', prix_unitaire_ht: -5, taux_tva: 0 })] }))
+      .toBeNull()
+  })
 })

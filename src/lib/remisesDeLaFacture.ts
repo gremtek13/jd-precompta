@@ -43,8 +43,14 @@ const SOURCE = '(CGI, ann. II, art. 242 nonies A, I-9° ; BOI-TVA-DECLA-30-20-20
   + 'CGI, art. 267, II-1°)'
 
 // Les mots qui nomment une réduction de prix, sans accents ni capitales, au début d'un mot (« Remise 10 % », « rabais »,
-// « Ristourne annuelle », « Escompte », « Réduction fidélité »).
-const NOMS_DE_REDUCTION = /(^|[^a-z])(remises?|rabais|ristournes?|escomptes?|reductions?)([^a-z]|$)/
+// « Ristourne annuelle », « Escompte », « Réduction fidélité ») ; et, relecture du 05/12/2026, l'abrégé « Réduc. » — jamais
+// « réducteur ». « Geste commercial » reste non nommé : la question est au cabinet (RELU55-Q1).
+const NOMS_DE_REDUCTION = /(^|[^a-z])(remises?|rabais|ristournes?|escomptes?|reductions?|reduc)([^a-z]|$)/
+
+// Une reprise d'acompte saisie à la main (« Acompte versé », « Déduction acompte ») n'est pas une réduction de prix : elle
+// diminue ce qui reste dû, non le prix de l'opération ; l'avis, qui ne parle que de réductions, s'en tait (relecture du
+// 05/12/2026). La reprise posée par la base (reprise_facture_id) l'était déjà.
+const NOM_D_ACOMPTE = /(^|[^a-z])acomptes?([^a-z]|$)/
 
 function sansAccents(texte: string): string {
   return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase()
@@ -73,7 +79,7 @@ export function remisesMalPosees(f: FactureAJugerPourSesRemises): string[] {
   const tauxDesOperations = new Set(jugees.filter((l) => montantEnCentimes(l) > 0).map((l) => l.taux_tva))
   const dits: string[] = []
   jugees.forEach((l) => {
-    if (!(montantEnCentimes(l) < 0)) return
+    if (!(montantEnCentimes(l) < 0) || NOM_D_ACOMPTE.test(sansAccents(l.designation))) return
     const nom = `La ligne « ${l.designation.trim()} »`
     if (!nommeUneReduction(l.designation)) {
       dits.push(`${nom} : un montant négatif qui n’est pas nommé comme une réduction de prix (remise, rabais, ristourne, `

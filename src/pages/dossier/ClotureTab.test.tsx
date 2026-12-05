@@ -1577,6 +1577,22 @@ describe('ClotureTab — l’annexe 2035-E', () => {
     expect(phrase.textContent!.replace(/\s/g, ' ')).toContain('Le poste « Petit outillage » compte 650,50 € en 2025.')
   })
 
+  // Relecture du 05/12/2026 : sur une lecture partielle, la phrase disait un montant du poste tiré d'une partie des pièces.
+  it('ne dit pas le petit outillage d’un exercice quand les pièces sont lues en partie', async () => {
+    poser({ pieces: 2 })
+    const OUTILLAGE = { ...CATEGORIE, id: 'cat-outillage', code: 'petit_outillage', libelle: 'Petit outillage', compte_comptable: '606300', poste_2035: 'Petit outillage' }
+    faux.parTable.categories = [CATEGORIE, OUTILLAGE]
+    faux.parTable.pieces = [
+      { ...PIECE, id: 'p-1', montant_ttc: 400, categorie_id: 'cat-outillage' },
+      { ...PIECE, id: 'p-2', montant_ttc: 400, categorie_id: 'cat-outillage' },
+      { ...PIECE, id: 'p-3', montant_ttc: 400, categorie_id: 'cat-outillage' },
+    ]
+    monter(2025, false)
+    await screen.findByText(/n'a pas pu être lue en entier/)
+    await screen.findByText(/Report sur la déclaration des revenus 2025/)
+    expect(screen.queryByText(/ni l’équipement initial en mobilier/)).toBeNull()
+  })
+
   it('dit les loyers qu’elle ne déduit pas, à leur montant', async () => {
     poser()
     const LOYER = { ...CATEGORIE, id: 'cat-loyer', code: 'loyer', libelle: 'Loyer', compte_comptable: '613200', poste_2035: 'Loyers et charges locatives' }
