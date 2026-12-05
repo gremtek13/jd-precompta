@@ -24,6 +24,7 @@ import { colonnesDe, retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { VEHICULES_AU_REEL_PREVUS } from '../../lib/vehiculesAuReelEnBase'
 import VehiculesAuReel from './VehiculesAuReel'
+import { phraseDuVehiculeElectrique } from '../../lib/vehiculeElectriqueSousLeBareme'
 
 // Cadre 7 du 2035-B, « Barèmes kilométriques ». Sans ces lignes, la case BJ du 2035-A (ligne 23,
 // frais de véhicules) reste vide alors que le bas du 2035-B dit « Total A à reporter ligne 23 de
@@ -363,7 +364,9 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       <p className="muted" style={{ marginTop: -8 }}>
         Cadre 7 du 2035-B. Le total des indemnités se reporte ligne 23 du 2035-A (case BJ, frais de
         véhicules). Le kilométrage est propre à chaque exercice : l'option pour le forfait se prend
-        au 1<sup>er</sup> janvier et vaut pour l'année entière. Le forfait de chaque véhicule s'écrit au
+        au 1<sup>er</sup> janvier et vaut pour l'année entière et pour l'ensemble des véhicules de l'activité — voitures de
+        tourisme, motos, vélomoteurs, scooters ; qui utilise aussi un véhicule d'une autre catégorie ne peut pas employer le
+        barème, même pour ses seules voitures (notice de la 2035, renvoi 12). Le forfait de chaque véhicule s'écrit au
         brouillon au 31 décembre : les indemnités au compte {modele.plan.indemnites_kilometriques}, face au compte du dirigeant
         ({compteDuDirigeant(modele)}) — c'est lui qui a supporté les frais du véhicule.
       </p>
@@ -376,6 +379,9 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
         l'exploitant. Il ne couvre ni les péages ni le stationnement, qui restent déductibles en frais de déplacement
         (ligne 24), hors du cadre 7.
       </p>
+      {/* FRA-021 (comparaison n° 8) : la recharge et la location de la batterie d'un véhicule électrique sont du carburant
+          (BOI-BNC-BASE-40-60-40-20, § 125), dites l'année où un véhicule de l'exercice en a une (lib/vehiculeElectriqueSousLeBareme.ts). */}
+      {phraseDuVehiculeElectrique(vehiculesDeLExercice) && <p className="muted">{phraseDuVehiculeElectrique(vehiculesDeLExercice)}</p>}
       {/* CADRE7-Q2 (A), 17/11/2026 : ce que les deux colonnes « Au registre » et « Amort. à réintégrer » portent. */}
       <p className="muted">
         Un véhicule inscrit au registre des immobilisations a ses amortissements de l'année à réintégrer, le barème couvrant

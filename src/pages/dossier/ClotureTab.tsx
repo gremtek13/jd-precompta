@@ -24,6 +24,7 @@ import {
 import { CASES_DEDUITES_PREVUES, cadre1AvecLePraticien, cadre1DuPdf, type Cadre1ARemplir } from '../../lib/casesDeduites2035'
 import { lireLaProfessionDeLExercice } from '../../lib/professionDeLExerciceLecture'
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
+import { exercicesDuMobilierAExaminer, phraseDuMobilierSousLeSeuil } from '../../lib/mobilierSousLeSeuil'
 import { SAISIES_2035E_ABSENTES, calculer2035E, forfaitKilometriqueDesPostes, type Annexe2035E } from '../../lib/declaration2035E'
 import { cloturerExercice } from '../../lib/clotureExercice'
 import { compteeASonEcheance } from '../../lib/cotisationRapprochee'
@@ -1090,6 +1091,14 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
             </table>
           </div>
         </div>
+      )}
+
+      {/* FRA-060 et FRA-061 (comparaison n° 8) : l'équipement initial en mobilier et son renouvellement complet hors de la
+          tolérance des 500 €, dits quand le poste « Petit outillage » d'un exercice ouvert dépasse 500 € (lib/mobilierSousLeSeuil.ts). */}
+      {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes)) && (
+        <p className="muted" style={{ marginTop: 0, marginBottom: 20 }}>
+          {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes))}
+        </p>
       )}
 
       {carburantsSousBareme.length > 0 && (

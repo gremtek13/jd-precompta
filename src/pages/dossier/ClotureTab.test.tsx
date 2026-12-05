@@ -1558,6 +1558,25 @@ describe('ClotureTab — l’annexe 2035-E', () => {
     }
   })
 
+  // FRA-060 et FRA-061 (comparaison n° 8 ; lib/mobilierSousLeSeuil.ts) : le petit outillage de l'exercice au-delà de 500 €.
+  it('dit l’équipement initial en mobilier hors de la tolérance quand le petit outillage passe 500 €, et se tait à 500 €', async () => {
+    poser()
+    const OUTILLAGE = { ...CATEGORIE, id: 'cat-outillage', code: 'petit_outillage', libelle: 'Petit outillage', compte_comptable: '606300', poste_2035: 'Petit outillage' }
+    faux.parTable.categories = [CATEGORIE, OUTILLAGE]
+    faux.parTable.pieces = [
+      { ...PIECE, id: 'p-chaise', montant_ttc: 300, categorie_id: 'cat-outillage' },
+      { ...PIECE, id: 'p-bureau', montant_ttc: 200, categorie_id: 'cat-outillage' },
+    ]
+    const vue = monter(2025, false)
+    await screen.findByText(/Report sur la déclaration des revenus 2025/)
+    expect(screen.queryByText(/ni l’équipement initial en mobilier/)).toBeNull()
+    vue.unmount()
+    faux.parTable.pieces = [...faux.parTable.pieces, { ...PIECE, id: 'p-armoire', montant_ttc: 150.5, categorie_id: 'cat-outillage' }]
+    monter(2025, false)
+    const phrase = await screen.findByText(/ni l’équipement initial en mobilier/)
+    expect(phrase.textContent!.replace(/\s/g, ' ')).toContain('Le poste « Petit outillage » compte 650,50 € en 2025.')
+  })
+
   it('dit les loyers qu’elle ne déduit pas, à leur montant', async () => {
     poser()
     const LOYER = { ...CATEGORIE, id: 'cat-loyer', code: 'loyer', libelle: 'Loyer', compte_comptable: '613200', poste_2035: 'Loyers et charges locatives' }
