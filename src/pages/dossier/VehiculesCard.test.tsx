@@ -249,6 +249,18 @@ describe('VehiculesCard', () => {
     expect((await screen.findByText(/location de la batterie sont des frais de carburant/)).textContent).toContain('§ 125')
   })
 
+  // NOT-098 et BNC-069 (comparaisons n° 8 et n° 1) : les quarante premiers kilomètres du trajet depuis le domicile.
+  it('dit les quarante premiers kilomètres du trajet depuis le domicile l’année où l’exercice a un véhicule, et se tait sans', async () => {
+    monter(2025)
+    await screen.findByText(/^Le barème couvre le carburant/)
+    expect(screen.queryByText(/quarante premiers kilomètres/)).toBeNull()
+    cleanup()
+    faux.vehicules = [vehicule()]
+    monter(2025)
+    const phrase = await screen.findByText(/^Le trajet entre le domicile et le lieu d’exercice se déduit pour ses quarante premiers kilomètres/)
+    expect(phrase.textContent).toContain('BOI-BNC-BASE-40-60-40-10, § 40')
+  })
+
   // CADRE7-Q2 (A), 17/11/2026 : les deux champs du véhicule inscrit au registre.
   it('coche « Au registre », puis écrit le montant à réintégrer à la sortie du champ ; décochée, le montant part avec elle', async () => {
     faux.vehicules = [vehicule()]

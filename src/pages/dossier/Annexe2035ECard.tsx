@@ -1,5 +1,6 @@
 import { formatDate, formatMoney } from '../../lib/format'
 import { formaterMontant } from '../../lib/gabarit2035'
+import { phraseDesConditionsDeLaDispense } from '../../lib/dispenseDeLa1330Cvae'
 import { LIGNES_2035E, SEUIL_ANNEXE_2035E, SEUIL_CVAE_A_PAYER, cadreMonoEtablissement } from '../../lib/declaration2035E'
 import type { Annexe2035E } from '../../lib/declaration2035E'
 import type { Annexe2035ESaisie } from '../../lib/saisies2035E'
@@ -143,6 +144,9 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
               l’effectif salarié, la période du {formatDate(cadre.du)} au {formatDate(cadre.au)} : la déclaration 1330-CVAE
               n’est alors pas à déposer. Sinon, la déposer avec JU = {euros(ligne('JU'))}.
             </li>}
+            {/* NOT-155 (comparaison n° 8) : les neuf conditions cumulatives de la dispense (notice 2035, « Mesures de
+                simplifications » ; lib/dispenseDeLa1330Cvae.ts) — le cadre ci-dessus n'en dit que deux. */}
+            <li>{phraseDesConditionsDeLaDispense()}</li>
             <li>
               {annexe.cvae === 'nulle'
                 ? `Aucune CVAE à payer : sous ${euros(SEUIL_CVAE_A_PAYER)} de chiffre d’affaires, son taux est nul — la déclaration reste due.`
