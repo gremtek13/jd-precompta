@@ -267,6 +267,10 @@ describe('les réécritures du client', () => {
     expect(lit('Contre-passé')).toBe('Annulé')
     expect(lit('à la place de contre-passer, des contre-passations')).toBe('à la place d’annuler, des annulations')
     expect(lit('la base ne le contre-passe qu’en')).toBe('la base ne l’annule qu’en')
+    // Formes latentes : « qui la contre-passe » ne devient pas « qui la annule ».
+    expect(lit('le cabinet qui la contre-passe')).toBe('le cabinet qui l’annule')
+    expect(lit('La contre-passe qui suit')).toBe('L’annule qui suit')
+    expect(lit('qu’elle le contre-passe et la contre-passation')).toBe('qu’elle l’annule et l’annulation')
     expect(pourLEspace('cabinet', 'Contre-passer sa contre-passation')).toBe('Contre-passer sa contre-passation')
   })
 

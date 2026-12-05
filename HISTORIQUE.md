@@ -59574,3 +59574,9 @@ Les étapes 08 et 09 de `demonstrationClient.mjs` échouaient sur un `outils/cap
 Le parcours du praticien rend 21 étapes, 0 faute, à 390 px. Celui du cabinet butait à 3.1 sur deux mots que DEMO9-Q2 (A) a changés (« exercice validé », « ↻ Effacer les textes lus devenus inutiles ») : le banc, DEROULE.md et README.md les suivent ; 37 étapes, 0 faute, à 1440 px.
 `debordements.mjs 390 client` : les visites contre-passer, avoir et aperçu sont jouées (libellés de VOC-Q1 déjà au banc), 0 débordement, 0 bouton recouvert sur 114.
 Le banc dit « Cabinet fictif de la preuve » sous la mention du mandat : le nom figé à la validation est celui du cabinet de la réplique ; en production, celui du cabinet qui colle.
+
+### 05/12/2026 — RET11 : les totaux des règlements repliés chez le client, et deux formes de « contre-passe » fermées
+
+« Mes ventes › Règlements » : chez le client seulement, les tableaux « Totaux par moyen » et « Totaux par mois » vont dans un `<details class="filtres-repliables">` replié d'emblée, titré « Totaux — X € encaissés » (le total des lignes FILTRÉES, `formatMoney`) ; le cabinet inchangé, le calcul aussi.
+`MOTS_REECRITS_CLIENT` : « la contre-passe » → « l’annule » et « La contre-passe » → « L’annule » (« qui la contre-passe » ne devient plus « qui la annule ») ; « les contre-passe » n'a pas besoin d'entrée. Rien n'atteint le client aujourd'hui ; trois assertions dans `espaceVentes.test.ts`, la suite des textes d'écran du client reste verte.
+Aucun changement de `index.css` : le banc de capture n'a pas à être rejoué pour la classe, mais la visite Règlements à 390 px le sera au prochain passage.

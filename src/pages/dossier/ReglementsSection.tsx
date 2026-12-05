@@ -216,7 +216,8 @@ export default function ReglementsSection(props: Props) {
               {' '}({pourLEspace(espace, 'une contre-passation vient en moins ; la recherche ne change pas ce total')}).
             </span>
           </p>
-          {totaux.parMoyen.length > 0 && (
+          {totaux.parMoyen.length > 0 && (() => {
+            const tableaux = (
             <div className="field-row">
               <div className="field">
                 <div className="table-scroll tableau-adaptable">
@@ -251,7 +252,16 @@ export default function ReglementsSection(props: Props) {
                 </div>
               </div>
             </div>
-          )}
+            )
+            // Chez le client (téléphone), replié d'emblée : le total général reste lu dans le titre, les tableaux (même calcul,
+            // lignes FILTRÉES) ne repoussent plus la liste. Le cabinet garde le rendu d'hier.
+            return espace === 'client' ? (
+              <details className="filtres-repliables">
+                <summary>{`Totaux — ${formatMoney(totaux.centimes / 100)} encaissés`}</summary>
+                {tableaux}
+              </details>
+            ) : tableaux
+          })()}
         </div>
       )}
 
