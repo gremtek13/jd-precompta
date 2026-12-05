@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { lazy, useEffect } from 'react'
 import { HashRouter, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import { OptionsDuCabinetProvider, useDroitsAffiches } from './context/OptionsDuCabinetContext'
@@ -9,29 +9,10 @@ import Layout from './components/Layout'
 import Login from './pages/Login'
 import NouveauMotDePasse from './pages/NouveauMotDePasse'
 import CodeDeConnexion from './pages/CodeDeConnexion'
-import SecuriteDuCompte from './pages/SecuriteDuCompte'
 import { etatDeLaSession, facteursDeLaSession, niveauDuJeton, porteDeLApplication, registreDe } from './lib/doubleAuthentification'
 import { DEUX_FACTEURS_EXIGES_EXPORTE, porteDeLExigence } from './lib/deuxFacteursExiges'
 import { useExigenceDeuxFacteurs } from './lib/useExigenceDeuxFacteurs'
 import InscriptionExigee from './pages/InscriptionExigee'
-import DossiersList from './pages/DossiersList'
-import DossierDetail from './pages/DossierDetail'
-import ClientHome from './pages/ClientHome'
-import ClientUpload from './pages/ClientUpload'
-import ClientInformations from './pages/ClientInformations'
-import ClientSimulation from './pages/ClientSimulation'
-import ClientVentes from './pages/ClientVentes'
-import ClientBanque from './pages/ClientBanque'
-import ClientCaisse from './pages/ClientCaisse'
-import ClientComptes from './pages/ClientComptes'
-import ClientDocuments from './pages/ClientDocuments'
-import ClientLettresDeMission from './pages/ClientLettresDeMission'
-import ClientDemandes from './pages/ClientDemandes'
-import ClientAchats from './pages/ClientAchats'
-import ClientNotesDeFrais from './pages/ClientNotesDeFrais'
-import ClientEcheancier from './pages/ClientEcheancier'
-import ClientAnalyse from './pages/ClientAnalyse'
-import ClientTresorerie from './pages/ClientTresorerie'
 import { mesVentesOuvertes } from './lib/espaceVentes'
 import { VENTES_DU_CLIENT_EXPORTEES } from './lib/encaissementsFactures'
 import { maBanqueOuverte } from './lib/banqueClient'
@@ -47,12 +28,34 @@ import { mesNotesDeFraisOuvertes } from './lib/notesDeFraisVue'
 import { COUVERTURE_EXPORTEE } from './lib/couvertureReleve'
 import { monAnalyseOuverte } from './lib/analyseClient'
 import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from './lib/tresorerieClient'
-import SuperAdminPage from './pages/SuperAdminPage'
-import EquipePage from './pages/EquipePage'
-import CabinetBrandingPage from './pages/CabinetBrandingPage'
-import RetourBanque from './pages/RetourBanque'
 import SousLaLectureDuDossier from './components/SousLaLectureDuDossier'
 import { LECTURES_DU_CLIENT_RESSERREES } from './lib/caseDossier'
+
+// LE PREMIER CHARGEMENT (05/12/2026) : les écrans d'après la connexion se chargent à leur première visite (`lazy`), sous le
+// « Chargement… » de la coque (Layout.tsx) ; l'entrée ne porte plus que les portes (connexion, code, mot de passe) et la coque.
+const SecuriteDuCompte = lazy(() => import('./pages/SecuriteDuCompte'))
+const DossiersList = lazy(() => import('./pages/DossiersList'))
+const DossierDetail = lazy(() => import('./pages/DossierDetail'))
+const ClientHome = lazy(() => import('./pages/ClientHome'))
+const ClientUpload = lazy(() => import('./pages/ClientUpload'))
+const ClientInformations = lazy(() => import('./pages/ClientInformations'))
+const ClientSimulation = lazy(() => import('./pages/ClientSimulation'))
+const ClientVentes = lazy(() => import('./pages/ClientVentes'))
+const ClientBanque = lazy(() => import('./pages/ClientBanque'))
+const ClientCaisse = lazy(() => import('./pages/ClientCaisse'))
+const ClientComptes = lazy(() => import('./pages/ClientComptes'))
+const ClientDocuments = lazy(() => import('./pages/ClientDocuments'))
+const ClientLettresDeMission = lazy(() => import('./pages/ClientLettresDeMission'))
+const ClientDemandes = lazy(() => import('./pages/ClientDemandes'))
+const ClientAchats = lazy(() => import('./pages/ClientAchats'))
+const ClientNotesDeFrais = lazy(() => import('./pages/ClientNotesDeFrais'))
+const ClientEcheancier = lazy(() => import('./pages/ClientEcheancier'))
+const ClientAnalyse = lazy(() => import('./pages/ClientAnalyse'))
+const ClientTresorerie = lazy(() => import('./pages/ClientTresorerie'))
+const SuperAdminPage = lazy(() => import('./pages/SuperAdminPage'))
+const EquipePage = lazy(() => import('./pages/EquipePage'))
+const CabinetBrandingPage = lazy(() => import('./pages/CabinetBrandingPage'))
+const RetourBanque = lazy(() => import('./pages/RetourBanque'))
 
 // Un lien « Mot de passe oublié » refusé (expiré, déjà servi) alors qu'une AUTRE session est ouverte dans ce
 // navigateur : il se dit avant l'application, sans fermer la session en place.

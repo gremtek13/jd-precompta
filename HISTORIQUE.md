@@ -59679,3 +59679,9 @@ Décomptes : n° 1 dite 17, à la main 54 ; n° 4 dite 11, à la main 18 ; n° 8
 05/12/2026 — Deux bancs rejoués après une journée de retouches. `fenetres.mjs` : 0 faute sur 64 fenêtres jugées (passe cabinet) et sur 29 (passe client) ; les 14 visites « non jouées » sont celles des drapeaux baissés (`BANC_DRAPEAUX`), non fautives. `gestes.mjs` : 84 gestes, 0 faute après correction du banc, qui retardait sur quatre textes d'écran, aucun défaut d'écran.
 Retards du banc corrigés dans `gestes.mjs` : la facture à une entreprise porte sa date d'échéance à la validation (FAC-061, `factureSaisie` et le solde du devis la remplissent) ; « Rien n'a changé : … » et « Ce dossier est conservé … : il ne se supprime… » portent une espace insécable avant les deux-points (`\s:`) ; « Paquet d'archive téléchargé : 8 fichiers » s'accorde au nombre.
 Un serveur Vite tué par la mémoire d'autres agents (tsc) a fait crasher le navigateur au premier passage : à rejouer seul sur une machine libre ; les « visites non jouées » d'un tel passage ne disent rien de l'écran.
+
+### 05/12/2026 — LE PREMIER CHARGEMENT ALLÉGÉ : LES ÉCRANS D'APRÈS LA CONNEXION EN `lazy` (SANS MIGRATION)
+Mesure : aucune page n'était découpée, l'entrée portait toute l'application (6,3 Mo bruts, environ 1,7 Mio gzip). Les 23 écrans
+d'après la connexion (`App.tsx`) passent en `lazy()`, sous un `Suspense` « Chargement… » autour de l'`Outlet` de la coque (`Layout.tsx`) ;
+connexion, code, mot de passe et coque restent dans l'entrée. Entrée environ 400 Kio gzip, accueil du client environ 445, liste du cabinet
+environ 490 ; exceljs, jszip, pdfjs et pdf-lib étaient déjà hors de l'entrée. Reste, non fait : découper les onglets d'un dossier (`DossierDetail`, environ 1,3 Mio gzip de plus).

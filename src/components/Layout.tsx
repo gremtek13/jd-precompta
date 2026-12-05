@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, useSyncExternalStore, type CSSProperties, type ReactNode } from 'react'
 import { flushSync } from 'react-dom'
 import { Link, NavLink, Outlet, useLocation, useMatch, useNavigate, useNavigationType } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -567,7 +567,10 @@ function Coque() {
               formulaire de « Mes informations », qu'« Enregistrer » écrivait dans la nouvelle — ou
               une lecture de la précédente, plus lente, arrivée après celle de la nouvelle. La clé
               fait repartir l'écran de zéro ; une réponse de l'ancien montage n'écrit plus nulle part. */}
-          <Outlet key={role === 'client' ? dossierActifId ?? '' : undefined} />
+          {/* Les écrans se chargent à leur première visite (App.tsx, `lazy`) : la coque reste, l'écran dit qu'il arrive. */}
+          <Suspense fallback={<p className="muted">Chargement…</p>}>
+            <Outlet key={role === 'client' ? dossierActifId ?? '' : undefined} />
+          </Suspense>
         </div>
       </main>
       {/* Le bord gauche du volet de droite, tant qu'il a un contenu. AVANT l'emplacement et non dedans : un enfant
