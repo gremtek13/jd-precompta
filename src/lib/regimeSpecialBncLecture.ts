@@ -1,4 +1,8 @@
+import { deboursEtRetrocessionsDesSources } from './deboursEtRetrocessions'
 import { chiffreDAffairesDesSources, moisRecusDuReleve } from './hausseDuChiffreDAffaires'
+import { lireTout } from './lectureComplete'
+import { supabase } from './supabase'
+import type { Piece } from './types'
 import { lireLaCouvertureDuReleve, lireLesSourcesDuChiffreDAffaires, type DossierDeLaHausse } from './hausseDuChiffreDAffairesLecture'
 import { lireLesParametresDesCotisations } from './parametresDesCotisationsLecture'
 import { debutDeLActiviteLu, jugerLeRegimeSpecial, SEUILS_DU_REGIME_SPECIAL_BNC, type RegimeSpecialBnc } from './regimeSpecialBnc'
@@ -27,13 +31,32 @@ export async function lireLeRegimeSpecialDuDossier(dossier: DossierDeLaHausse, a
   if (SEUILS_DU_REGIME_SPECIAL_BNC[annee] === undefined) return { ...muet, dateDuReleve }
   const couverture = await lireLaCouvertureDuReleve(dossier.id, sources.sources.lignes)
   if (!couverture.ok) return { ...muet, dateDuReleve }
+  // Les débours et les rétrocessions (MIC-015) : les pièces validées qui ne sont pas des ventes, lues en entier ; sinon le régime se
+  // tait, comme sur toute lecture partielle.
+  const depenses = await lireLesDepensesValidees(dossier.id)
+  if (depenses === null) return { ...muet, dateDuReleve }
+  const retranchements = deboursEtRetrocessionsDesSources(sources.sources, depenses, dossier.assujetti_tva)
+  if (!retranchements.ok) return { ...muet, dateDuReleve }
   return {
     dossierId: dossier.id,
     dateDuReleve,
     regime: jugerLeRegimeSpecial({
-      annee, mode: dossier.mode_comptable, chiffreDAffaires: chiffre.chiffreDAffaires,
+      annee, mode: dossier.mode_comptable, chiffreDAffaires: chiffre.chiffreDAffaires, retranchements: retranchements.retranchements,
       moisRecu: moisRecusDuReleve(couverture.comptes), releve: sources.sources.lignes,
       debutActivite: debutDeLActiviteLu(dossier.id, parametres),
     }),
+  }
+}
+
+// Les pièces validées du dossier qui ne sont pas des ventes, lues en entier ; `null` sur une lecture partielle ou refusée.
+async function lireLesDepensesValidees(dossierId: string): Promise<Piece[] | null> {
+  try {
+    const lues = await lireTout<Piece>((debut, fin) =>
+      supabase.from('pieces').select('*', { count: 'exact' })
+        .eq('dossier_id', dossierId).eq('statut', 'validee').neq('type_piece', 'vente').order('id').range(debut, fin),
+    )
+    return lues.complete ? lues.lignes : null
+  } catch {
+    return null
   }
 }

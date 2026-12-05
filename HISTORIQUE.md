@@ -59421,6 +59421,10 @@ confronte l'ordre des refus au corps de 295.
 - **MOB-Q1 (A)** : la barre du bas du téléphone du client ne porte plus que l'accueil, les pièces et les deux premières ouvertes parmi ventes, banque, caisse et comptes (`lib/barreDuBasDuClient.ts`) ; les entrées, écrites une fois (`entreesDuClient`, Layout.tsx), vont sinon au menu « … » de la barre du haut (qui défile en lui-même) ; l'accueil gagne les tuiles « Mes ventes », « Mes comptes », « Mon analyse ». Une seule `<nav>`. Banc : `debordements.mjs 390 client` et `client-banque` à 0, aucun bouton de fenêtre recouvert. Le « … » est celui de la barre du haut : aucune cinquième entrée « … » dans la barre du bas.
 - **VOC-Q1 (A), en partie** : la phrase des Règlements côté client (« tels que le registre les garde », « contre-passes ») et la pastille « Cycle de vie · » passent par `REECRITURES_CLIENT` ; `MOTS_DU_CABINET` voit « registre les garde » et « cycle de vie · ». Restent, faute de place dans le lot : « contre-passation » / « contre-passer » dans la fenêtre des encaissements (une quarantaine de textes en dur à passer par `dire`, et les refus que espaceVentes.test.ts attend tels quels), « non-assujetti » (options du type de client, contactsVue, la réécriture de la règle des soins), « (SIREN_SIRET) » (ConnexionsClient, AdresseReceptionModal) — puis leurs formes dans `MOTS_DU_CABINET`.
 
+### 04/12/2026 — VOC-Q1 (A), LA SUITE : « CONTRE-PASSATION », « NON-ASSUJETTI » ET « (SIREN_SIRET) » DANS LES MOTS DU CLIENT (sans migration)
+
+Côté client seulement ; l'écran du cabinet ne change pas d'un caractère. `MOTS_REECRITS_CLIENT` (lib/espaceVentes.ts, après les phrases de `REECRITURES_CLIENT`) : « contre-passation » devient « annulation » (« la » → « l’ », « sa » → « son », « se contre-passe » → « s’annule »), « contre-passer » « annuler », « non-assujetti » « non soumis à la TVA » ; la fenêtre des encaissements passe tous ses textes par `dire`, le bouton de ligne dit « Annuler », la phrase des Règlements et sa pastille aussi. Le type de client : `libelleTypeContact(espace, type)` (facture, devis, clients, import — qui relit aussi la forme du client ; l'export garde celle du cabinet). La maille d'une adresse : `libelleMaille(forme, espace)`, le client lit « un établissement », « toute l’entreprise »… `MOTS_DU_CABINET` refuse désormais « contre-pass… », « non-assujetti » et « (SIREN_SIRET) » ; la garde de la frontière des encaissements n'est plus lue « telle quelle » (trois phrases se réécrivent). Reste au placeholder « SIREN, SIREN_SIRET ou SIREN_suffixe » de la facture (un exemple de saisie, pas une maille nommée).
+
 ### 04/12/2026 — CHOIX-Q2, CHK-Q1, DEMO9-Q2 ET DEMO9-Q3 : QUATRE RÉPONSES DU CABINET À L'ÉCRAN (SANS MIGRATION)
 
 **CHOIX-Q2 (B)** : « Contre-passer » sur un débit n'offre d'emblée que les encaissements des 92 jours qui le précèdent (`recent`,
@@ -59437,3 +59441,93 @@ cases, radios et curseurs en `accent-color: var(--color-primary)`, cabinet compr
 **B6B-Q2** : « Dossier » recommande la double authentification les lectures resserrées seulement (`casesQuiRecommandent`, `exigenceRecommandee` à trois paramètres, `phraseDeLaRecommandation`) ; `casesDesAcces` lit aussi `droit_dossier`.
 **B6B-Q1** : déjà écrit (« Un salarié » grisé sous sa raison tant que `LECTURES_DU_CLIENT_RESSERREES` est baissé) ; l'état levé est maintenant éprouvé : il s'offre, et son accès naît sans la case, la création seule partant.
 Restent, dans l'ordre : B6a collée et `CASE_DOSSIER_PREVUE` levé ; `CASE_DOSSIER_EN_BASE` levée et `send-email` redéployée ; B6c par l'outil ; `LECTURES_DU_CLIENT_RESSERREES` levé avec la phrase de l'onglet Accès.
+
+### 04/12/2026 — DEMO11 : LA DÉMONSTRATION REJOUÉE AU BANC, LE RELEVÉ DE JANVIER 2027 JOUÉ (SANS MIGRATION)
+
+(Agent dev, sur une copie de `copie_a_293` portée à 295, `demonstration.sql` `db1d23c9…` collé ; rien en production.) Le banc rejoué à 1 440 et 390 px, captures regardées : M2026-0048 porte l'identité de l'émetteur et l'indemnité de 40 € une fois ; l'état DAS2 dit « 1 bénéficiaire à déclarer, pour 3 000,00 € », puis le total de 3 450,00 € pour mémoire ; la 2035-SD porte l'adresse sur une ligne, dans sa case (relue par pdf.js : x 118 à 281 pt). Trois défauts : (1) « FEC et sa description » et l'export vers un logiciel, frères de la même rangée d'Écritures, portaient la même clé (`<dossier>-<année>`) — React le disait à chaque rendu, le banc le comptait (8 fautes) ; préfixées, `EcrituresTab.test.tsx` l'éprouve (mutation mordue). (2) `versLeBanc.mjs` refusait la réplique : `devis_numerotation` (DEMO3) manquait à sa liste. (3) Le banc lançait Chromium sans `LANG` : un champ de date se lisait au format américain (« 03/01/2019 » pour le 1er mars) ; `LANG=fr_FR.UTF-8`, l'environnement du navigateur sans variable de mandataire. Le relevé de janvier 2027, prévu par DEROULE.md (6.2) et jamais joué, l'est : deux étapes (l'import, puis l'attention des chèques du passage d'année et son détail), 37 étapes, 0 faute. DEROULE.md : la phrase de la DAS2, l'identité de l'émetteur, l'adresse de la 2035-SD, la carte des dix dossiers calculés (« Calculer les suivants ») ; la tuile « Anomalies » recomptée : 21, inchangée. Le CII d'une facture à une entreprise dit encore l'indemnité deux fois (BT-20 et la note BT-22) : laissé tel quel, DEMO11-Q1.
+
+### 04/12/2026 — NOT-061, NOT-060, NOT-014 ET NOT-002 : LE CODE DU PRATICIEN, AJ ET LA PÉRIODE DE LA 2035 (SANS MIGRATION)
+
+**Source relue** : la notice 2035-NOT-SD 2026 (impots.gouv.fr, `formulaires/2035-sd/2026/2035-sd_5385.pdf`, page 6, cadre 1, renvoi (1)) :
+C1 secteur 1 sans droit à dépassement, C2 secteur 1 avec droit de dépassement, C3 secteur 2, C0 non conventionné, pour les
+omnipraticiens et les spécialistes médicaux et chirurgicaux seuls ; la case du modèle 2026 est « Code activité pour les praticiens
+médicaux », un peigne de deux cellules (513,9 → 534,6 → 555,3). **Posé** (`lib/casesDeduites2035.ts`, `gabaritCadre1.ts`) : C3 pour
+`medecin_secteur_2` du volet social de l'exercice, lu au clic (`lib/professionDeLExerciceLecture.ts`) ; « à saisir » en rouge pour le
+secteur 1, que le droit permanent à dépassement (DP, BOI-BNC-SECT-40 § 1) partage entre C1 et C2 et que rien ne tient ; rien pour une
+autre profession. **AJ** : « à saisir » l'année d'un début postérieur au 1er janvier (aucune règle de compte d'un mois commencé ; CASESD-Q2
+ouverte). **La période de la 2035-SD** (« OU À LA PÉRIODE DU … AU … ») : du début au 31 décembre, avec la mention de la cessation (la règle
+de 48S-Q3) ; avant, rien ne s'écrivait. **NOT-002** : « néant » est une case de l'en-tête de chaque annexe, pour une annexe « déposée sans
+informations chiffrées » (imprimé sur la 2035-A-SD 2026), jamais une ligne : la notice n'en dit rien de plus ; rien changé. Le PDF d'hier
+reste à l'octet (`HACHE_D_HIER` inchangé) ; un exercice validé ne reçoit pas le cadre.
+
+### 04/12/2026 — MIC-015, NOT-075 ET AMT-003 : TROIS RÈGLES DU RÉFÉRENTIEL FERMÉES SANS MIGRATION
+
+(Agent architecte ; aucun outil de la base.) Trois règles des listes « À produire d'abord », sans drapeau ni droit du client. **MIC-015**
+(comparaison n° 8, « à vérifier ») : le seuil du micro-BNC comparait les recettes BRUTES ; BOI-BNC-DECLA-20-10 (19/08/2026, § 80, relu sur
+le BOFiP) exclut les débours et les rétrocessions versées (75 000 € dont 10 000 € rétrocédés : 65 000 €). `lib/deboursEtRetrocessions.ts`
+compte ce que la 2035 met en AB et AC (pièces non-ventes à la date de leurs paiements, parts du relevé, écritures libres ; une recette sous
+le poste, la remplaçante, jamais), confronté au moteur de la 2035 lui-même, une mutation du filtre de nature tuée ; `regimeSpecialBnc.ts`
+le retranche avant l'ajustement de l'année du début, la phrase le dit ; la lecture lit les pièces validées non-ventes (`neq`), muette en
+partie. **NOT-075 / SAN-044** : CGI, art. 154 bis A (BOFiP ACTU-2016-00050) — l'attention `indemnites-journalieres-a-verifier`
+(`lib/indemnitesJournalieresDUneAld.ts`, cycle recettes) nomme toute indemnité comptée au poste, aucun chiffre changé (COTIS6-Q1).
+**AMT-003** : BOI-BIC-AMT-10-20 (05/08/2026, § 10, § 230) — l'attention `terrains-amortis` (`lib/terrainAmorti.ts`, cycle immobilisations)
+nomme un bien au 211 dont le plan porte une dotation hors des exercices validés (IMMO4-Q3). L'empreinte `checklist` relevée (4ebd34c3… sans
+les deux points, 7ec55753… sans le second). FRA-021 (la batterie d'un véhicule électrique) écartée : rien ne la reconnaît sans un mot.
+
+### 04/12/2026 — OEC-033 ET FAC-091 : LE MANDAT DE FACTURATION DIT À LA VALIDATION PAR LE CABINET (SANS MIGRATION)
+
+(Agent architecte, sans base ni migration.) Second lot de « À produire d'abord » (comparaison n° 9). Relus : rangs 03 à 05, 12 et 13
+demandent une migration ; 06 et 07 attendent OEC9-Q1 et Q2 ; 08 n'a aucune donnée (le nom et le tableau du signataire) ; 10 attend la
+forme de la NP 2300. **Rang 09 fermé** (`lib/mandatDeFacturation.ts`, pur) : la facture que le cabinet valide au nom du client dit,
+sous sa date et dans la confirmation, qu'aucune lettre en vigueur à la date d'émission ne porte la mission « Facturation au nom et
+pour le compte du client » ; un avis, jamais un refus — BOI-TVA-DECLA-30-20-10-30 (29/06/2022), § 110 (le mandat précède la première
+facture), § 120 (écrit ou tacite), § 130 (il se démontre), relu ce jour, avec le CGI art. 289, I-2. Lecture `missions_du_client`
+(sans montant) à chaque ouverture du formulaire, au cabinet seul ; muet sur le dossier du cabinet, un mandataire illisible, une
+lecture pas revenue, sans dossier du cabinet désigné (OEC9-Q4) ; une lecture refusée ou illisible dit « non vérifié ». L'avoir ne
+le dit pas. **Rang 11** : le décret n° 2012-432, art. 137, relu, confie la communication de l'assureur au conseil régional : OEC-062
+passe hors périmètre ; OEC-059 reste à la main, sans source qui impose l'impression sur la lettre.
+
+### 04/12/2026 — DEMOCLI : L'ESPACE DU PRATICIEN DE LA DÉMONSTRATION, REGARDÉ AU TÉLÉPHONE (SANS MIGRATION)
+
+`outils/captures/demonstrationClient.mjs` joue à 390 px, au 14/01/2027, vingt et un écrans de l'accès client de démonstration (les cinq cases de DEROULE.md, et « Caisse » par le levier `banc-demonstration-cases` de `demonstrationDuBanc.ts`), relève fautes, vouvoiement, débordements et boutons recouverts, et garde chaque écran ; le déroulé du cabinet : `outils/demonstration/DEROULE-CLIENT.md`.
+Corrigé à l'écran : « 1 échéances reçues » de l'accueil ; la même ligne dite deux fois par « Mon analyse » en janvier (le cumul y est le mois) ; la ligne vide du total de « Tes ventes en détail » repliée en fiche ; le genre et son auteur écartés en deux colonnes dans « Ma caisse » ; l'adresse e-mail du dossier coupée au trait d'union de son nom (une coupure permise avant « @ »). Chaque correction a son test, éprouvé par mutation.
+Le banc : `caisse_du_client` compte les espèces des factures sources (sans elles, la caisse de la démonstration se disait à −970,12 €), `ventes_facturees_de_la_simulation` répond pour le dossier de démonstration (sinon « Ma simulation » se taisait), et le navigateur du parcours est en français (`LANG`, sans quoi les dates disaient « mm/dd/yyyy »).
+Restent, hors de l'écran : en janvier, « Mon année », « Comparer les années », « Tes ventes en détail » et « Ma caisse » s'ouvrent sur l'année vide, « Ma simulation » attend la fin du mois et le mois en cours se compare à un mois entier (« −100 % ») ; « Mes achats » offre « J'ai payé » sur des achats que la banque a payés ; la démonstration n'a ni nature des recettes en espèces ni repères annuels (DEMOCLI-Q1).
+
+### 04/12/2026 — SEPT DRAPEAUX BAISSÉS ÉPROUVÉS AU BANC : LA SORTIE D'UN BIEN, LE VÉHICULE AUX FRAIS RÉELS, LA PART PERSONNELLE, LE MÉDECIN, LES CASES SCM, LE JOURNAL DES EXPORTS (SANS MIGRATION)
+Servis levés par `BANC_DRAPEAUX` (vite.config.ts, la source jamais touchée), avec `SAISIES_2035_EXPORTEES` ; le faux Supabase sert sous le
+même drapeau leurs tables et lignes fictives (la cession du scooter de d1, la berline louée de d7, la part 7/10 de p1 et les colonnes de la
+part sur toute pièce, celles des leviers comprises — sans elles la 2035 se taisait, et la carte DAS2 du lot 51 avec elle —, la généraliste d13 et ses déductions, CD et CG, un export ACD noté) et les trois
+rôles de la sortie dans `plan_du_dossier` (sans eux, « plan incomplet », aucun onglet). Dix visites `drapeaux/*`, AVANT le lot 51 (`lot51/das2-a-deposer` fixe l'horloge au 15/02/2027 sans la rendre ; après lui, le véhicule de 2026 ne se montrait plus) et `ereporting/*`.
+Corrigé : la phrase « les écritures de la sortie ne s'écrivent pas encore » dite le drapeau des écritures levé (le prix encaissé seul reste,
+`PHRASE_DU_PRIX_ENCAISSE`) ; la date ISO d'un bien dans la liste des véhicules (`formatDate`) ; les listes du véhicule qui sortaient de 17 px
+à 390 px (compressibles) ; « la table n'en tient pas » au cabinet ; deux clés React en double — la section de la part et celle des achats
+dans la fiche d'une pièce, et, EN PRODUCTION depuis LPF-021, « FEC et sa description » et l'export vers un logiciel (le bouton se montrait
+deux fois). Laissé, de logique : un véhicule loué à usage mixte retient CC pour toujours (la part personnelle des loyers n'est pas tenue).
+
+### 05/12/2026 — LES PDF DE LA 2035 REGARDÉS À L'ŒIL, PAGE PAR PAGE (SANS MIGRATION)
+
+2035-SD, 2035-A, 2035-B et 2035-E remplis par les modules (infirmière en année pleine, médecin de secteur 2 et de secteur 1 commencé
+en cours d'année, exercices 2025 et 2026), rendus par `pdftoppm` et lus. Trois défauts que la relecture par pdf.js ne voyait pas :
+la nature de l'activité, écrite à 8 points de son libellé, était barrée par le filet de sa cellule grisée (209,6) et, longue,
+recouvrait la case du code des praticiens (`gabarit2035.ts`, passé le filet, bornée par `largeurMax`, réduite puis coupée comme sur
+la 2035-SD) ; « à saisir » de AJ et du code, centré sur le peigne, barré par son filet du milieu (`gabaritCadre1.ts`, après « mois »,
+après le peigne du code dans la marge) ; plus de deux lignes rouges en tête de la 2035-E chevauchaient son titre (`remplir2035.ts`,
+les suivantes sous le dernier cadre). `HACHE_D_HIER` relevé de nouveau : seule l'activité a bougé (sans elle, l'octet d'avant).
+
+### 04/12/2026 — VOC-Q1 (A), LES TROIS RESTES (sans migration)
+
+Le placeholder de l'adresse de facturation électronique (`FactureFormModal.tsx`) dit au client « n° SIREN, ou l'adresse que ton client t'a donnée » ; le cabinet garde « SIREN, SIREN_SIRET ou SIREN_suffixe » au caractère près. `ImportDesFactures` n'est monté que côté cabinet (`FacturesTab`, `espace === 'cabinet'`) : `LIBELLES_TYPE_CLIENT` ne change pas. Le garde `MOTS_DU_CABINET` refuse « SIREN_SIRET » et « SIREN_suffixe » hors parenthèses aussi (aucun texte du client légitime ne tombe).
+
+
+## 05/12/2026 — DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET
+
+(Agent architecte, sans migration ni code de production.) **DEDMED** : DH = 3 050 € pour un omnipraticien à 98 500 € est JUSTE —
+BOI-BAREME-000025 (05/08/2015), relu tranche par tranche, quatre barèmes identiques au module ; DF = 2 % des recettes brutes DE/DP
+compris (BOI-BNC-SECT-40 § 120), DG = 3 % « sur la même assiette » que le groupe III (§ 160, les honoraires conventionnels). Trois cas
+refaits à la main entrent au test (98 500 € : 1 970,00 / 2 955,00 / 3 050 ; 16 750 € tout juste : 1 220 ; 45 000,37 € : 1 350,01 / 1 830).
+Rien d'autre : les assiettes restent MEDS1-Q2 et Q3. **VEHLOC** : une location à usage mixte pousse toujours `loyers_de_l_annee` (« à
+saisir ») sans champ où le saisir, et `vehicules-au-reel-a-reprendre` bloque à vie. La voie sans migration (la part personnelle sur
+chaque pièce de loyer, préparée 27, `usage_mixte` ; CC = part non déductible × part professionnelle) dépend de VEHPLAF-Q3 et PARTND-Q4,
+non tranchées, et ne couvre pas un loyer prélevé sans pièce ni un échéancier qui justifie plusieurs prélèvements : rien n'est codé,
+VEHLOC-Q1 au cabinet (elle remplace VEHCLO-Q1).

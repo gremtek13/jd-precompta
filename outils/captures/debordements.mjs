@@ -766,6 +766,112 @@ const VISITES_DU_LOT_50 = [
 // cabinet infirmier ce qui les fait paraître, puis se retire. Le point de la DAS2 ne se dit qu'avant la date limite des versements de
 // l'an dernier : sa visite, la DERNIÈRE du groupe, fige l'horloge au 15 février 2027 — juste avant les visites de l'e-reporting, qui
 // posent la leur. Placées après le menu de ligne des factures, avant l'e-reporting.
+// LES ÉCRANS DERRIÈRE LES DRAPEAUX DES MIGRATIONS PRÉPARÉES DU 04/12/2026, éprouvés au banc avant leur levée : chaque visite ne se
+// joue que servie avec son drapeau (`BANC_DRAPEAUX=SORTIE_D_IMMOBILISATION_PREVUE,ECRITURES_DES_SORTIES_PREVUES,VEHICULES_AU_REEL_PREVUS,
+// PART_NON_DEDUCTIBLE_PREVUE,DEDUCTIONS_DU_MEDECIN_PREVUES,CASES_SCM_ET_ETABLISSEMENT_PREVUES,JOURNAL_DES_EXPORTS_PREVU,SAISIES_2035_EXPORTEES`),
+// sinon « non jouée (drapeau baissé) », hors du total. Le faux Supabase sert leurs tables sous le même drapeau : la sortie du scooter de
+// tournée (d1), la berline louée de l'atelier aux frais réels (d7), la part d'usage personnel de l'abonnement téléphonique (p1), la
+// généraliste d13 et ses déductions, les cases CD et CG, un export ACD noté.
+// La fiche de sortie d'un bien du registre, ouverte (jamais refermée : une visite qui suit sur la même adresse ne recharge pas la
+// page, et le bouton bascule) ; la ligne est celle du registre, qui porte le bouton — le tableau des dotations nomme aussi le bien.
+async function sortieOuverte(page, libelle, bouton) {
+  await panneauFerme(page)
+  const geste = page.locator('tr', { hasText: libelle }).getByRole('button', { name: bouton, exact: true }).first()
+  await geste.waitFor({ timeout: 20000 })
+  if (await geste.getAttribute('aria-expanded') !== 'true') await geste.click()
+}
+
+const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
+  {
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortie-d-un-bien', drapeau: 'SORTIE_D_IMMOBILISATION_PREVUE',
+    apres: async (page) => {
+      await sortieOuverte(page, 'Scooter de tournée', 'Sortie')
+      const calcul = page.getByRole('table', { name: 'Calcul de la sortie de Scooter de tournée' })
+      await calcul.waitFor({ timeout: 20000 })
+      await calcul.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortir-un-bien', drapeau: 'SORTIE_D_IMMOBILISATION_PREVUE',
+    apres: async (page) => {
+      await sortieOuverte(page, 'Fauteuil de soins', 'Sortir ce bien')
+      const date = page.getByLabel(/^Date de sortie/)
+      await date.waitFor({ timeout: 20000 })
+      await date.fill('2026-09-01')
+      await page.getByLabel(/^Prix de cession/).fill('1200')
+      await page.getByRole('table', { name: 'Calcul de la sortie de Fauteuil de soins' }).waitFor({ timeout: 20000 })
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/ecriture-de-la-sortie', drapeau: 'ECRITURES_DES_SORTIES_PREVUES',
+    apres: async (page) => {
+      await sortieOuverte(page, 'Scooter de tournée', 'Sortie')
+      const phrase = page.locator('[data-ecriture-de-la-sortie]')
+      await phrase.waitFor({ timeout: 20000 })
+      await phrase.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd7', onglet: 'informations', nom: 'drapeaux/vehicules-au-reel', drapeau: 'VEHICULES_AU_REEL_PREVUS',
+    apres: async (page) => {
+      const titre = page.getByText(/^Véhicules aux frais réels \(plafond/).first()
+      await titre.waitFor({ timeout: 20000 })
+      await page.getByText(/^« Berline en location longue durée »/).first().waitFor({ timeout: 20000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd7', onglet: 'cloture', nom: 'drapeaux/vehicules-de-la-case-cc', drapeau: 'VEHICULES_AU_REEL_PREVUS',
+    apres: async (page) => {
+      const ligne = page.getByText(/^Berline en location longue durée :/).first()
+      await ligne.waitFor({ timeout: 20000 })
+      await ligne.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/part-non-deductible', drapeau: 'PART_NON_DEDUCTIBLE_PREVUE',
+    apres: async (page) => {
+      const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
+      if (await fermer.count()) await fermer.first().click()
+      await page.getByRole('cell', { name: 'Télécom Plus' }).first().click()
+      const section = page.getByText('Part non déductible', { exact: true })
+      await section.waitFor({ timeout: 20000 })
+      await section.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin', drapeau: 'DEDUCTIONS_DU_MEDECIN_PREVUES',
+    apres: async (page) => {
+      const titre = page.getByText(/^Déductions du médecin conventionné — 2026/).first()
+      await titre.waitFor({ timeout: 20000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin-modifier', drapeau: 'DEDUCTIONS_DU_MEDECIN_PREVUES',
+    apres: async (page) => {
+      const titre = page.getByText(/^Déductions du médecin conventionné — 2026/).first()
+      await titre.waitFor({ timeout: 20000 })
+      const section = page.locator('section, .card', { has: titre }).last()
+      await section.getByRole('button', { name: 'Modifier', exact: true }).click()
+      await section.getByRole('combobox').first().waitFor({ timeout: 20000 })
+      await titre.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'cloture', nom: 'drapeaux/cases-scm-et-etablissement', drapeau: 'CASES_SCM_ET_ETABLISSEMENT_PREVUES',
+    apres: async (page) => {
+      const cd = page.getByText(/^CD — Bénéfice Société civile de moyens/).first()
+      await cd.waitFor({ timeout: 20000 })
+      await cd.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/journal-des-exports', drapeau: 'JOURNAL_DES_EXPORTS_PREVU',
+    apres: async (page) => { await (await exportOuvert(page)).getByText(/^Déjà exportée le /).scrollIntoViewIfNeeded() },
+  },
+]
+
 const VISITES_DU_LOT_51 = [
   {
     chemin: '#/dossiers', nom: 'lot51/reception-des-dossiers', sansAssistant: true,
@@ -2395,6 +2501,9 @@ export const VISITES = [
       await page.getByRole('menuitem', { name: 'Encaissements', exact: true }).waitFor({ timeout: 10000 })
     },
   },
+  // Les drapeaux du 04/12/2026 AVANT le lot 51 : `lot51/das2-a-deposer` fixe l'horloge de la page au 15/02/2027, et rien ne la
+  // rend — après lui, l'exercice en cours est 2027, et le véhicule de 2026 de d7 ne se montre plus.
+  ...VISITES_DES_DRAPEAUX_DU_4_DECEMBRE,
   ...VISITES_DU_LOT_51,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
@@ -2579,7 +2688,8 @@ export const VISITES_CLIENT = [
   },
   ...[
     { nom: 'client/declarer', bouton: 'Déclaré sur la plateforme', rang: 'last', attendu: 'Inscrire la déclaration' },
-    { nom: 'client/contre-passer', bouton: 'Contre-passer', rang: 'first', attendu: 'Enregistrer la contre-passation' },
+    // VOC-Q1 (A) : le client lit « Annuler » et « Enregistrer l’annulation » (la contre-passation est un mot du cabinet).
+    { nom: 'client/contre-passer', bouton: 'Annuler', rang: 'first', attendu: /^Enregistrer l.annulation$/ },
   ].map(({ nom, bouton, rang, attendu }) => ({
     chemin: '#/mes-ventes', nom, fenetre: FENETRE_FACTURE,
     apres: async (page) => {
@@ -3249,7 +3359,8 @@ export const VISITES_BANQUE_CLIENT = [
       await fermerLesFenetres(page)
       await boutonDeFacture(page, 'F2026-0024', 'Encaissements').click()
       if (contrePasser) {
-        await page.getByRole('button', { name: 'Contre-passer', exact: true }).first().click()
+        // VOC-Q1 (A) : le client lit « Annuler » (la contre-passation est un mot du cabinet) ; celui d'une ligne vient avant le pied.
+        await page.getByRole('button', { name: 'Annuler', exact: true }).first().click()
         await page.locator('#contre-passation-date').fill('2026-10-14')
         await page.locator('#contre-passation-motif').fill('Chèque revenu impayé : provision insuffisante')
         await page.locator('#contre-passation-debit').selectOption('b5')
@@ -3298,14 +3409,16 @@ async function fermerLesFenetres(page) {
     // La DERNIÈRE est celle du dessus : la fenêtre de la facture, qui porte aussi le rôle depuis le 02/12/2026, vient avant la sienne.
     const annuler = dialogues.last().getByRole('button', { name: 'Annuler', exact: true })
     if ((await annuler.count()) === 0) break
-    await annuler.first().click()
+    // Le DERNIER « Annuler » est celui du pied de la fenêtre : côté client, le geste d'une ligne de la fenêtre des encaissements
+    // s'appelle aussi « Annuler » (VOC-Q1 (A)) et vient avant.
+    await annuler.last().click()
     await page.waitForTimeout(200)
   }
   const voile = page.locator(VOILE_FACTURE)
   for (let i = 0; i < 5 && (await voile.count()) > 0; i++) {
     const fermer = voile.first().getByRole('button', { name: /^(Annuler|Fermer)$/ })
     if ((await fermer.count()) === 0) throw new Error('une fenêtre de facturation est ouverte sans bouton « Annuler » ni « Fermer »')
-    await fermer.first().click()
+    await fermer.last().click()
     await page.waitForTimeout(200)
   }
 }

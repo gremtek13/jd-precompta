@@ -146,7 +146,9 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    **Une entreprise cliente** (DEMO3) : « Clients », la fiche « Atelier Bois Imaginaire SARL » (une entreprise établie en France,
    SIREN fictif 111 111 118, son code client C00001 posé par la base, soixante jours de délai) ; « Devis » : **D2026-0001** du
    05/10/2026 (480,00 €), accepté le 12/10/2026, d'où la facture **M2026-0048** du 30/11/2026, à cette entreprise, adresse et
-   échéance du 29/01/2027 comprises (non encore payée, pas en retard le jour de la séance) ; **D2026-0002** du 26/11/2026
+   échéance du 29/01/2027 comprises (non encore payée, pas en retard le jour de la séance) ; son aperçu nomme l'émetteur sous son
+   identité fictive (« Camille Démonstration EI », 12 rue des Exemples, 99999 Ville-Fictive, son SIRET), la mention du mandat du
+   cabinet dessous, et l'indemnité forfaitaire de 40 € une seule fois, dans la mention légale (DEMO10) ; **D2026-0002** du 26/11/2026
    (720,00 €, valable jusqu'au 31/01/2027), en attente de réponse. Dire : « le devis accepté devient la facture d'un clic ; ses
    mentions sont celles d'une facture entre professionnels ». Dans le FEC de 2026, la facture d'une entreprise porte en IdClient
    le code de sa fiche (EXP58-Q2), quand elle sera encaissée.
@@ -283,7 +285,9 @@ en montre réellement.
    adresse à déclarer, illisible, prêt. Une ligne mène à Justificatifs (où se règlent plateforme et adresse) ou à la Vue
    d'ensemble. **Ce dossier** : « Démonstration » paraît sans plateforme ni adresse — c'est vrai, et c'est l'encart de 2.2.
    Dire : « la réception est due pour tous vos clients ; cette carte dit lesquels sont prêts ». Attention : la carte range
-   aussi les autres dossiers du cabinet (section 0).
+   aussi les autres dossiers du cabinet (section 0). Les dix calculés à l'ouverture sont les dix premiers de la liste des
+   dossiers, rangée par nom : si « Démonstration » n'en est pas (« Le décompte ne se dit pas : 1 dossier pas encore calculé »),
+   cliquer « Calculer les suivants » avant de la montrer — le banc, qui ne range pas la liste, le fait (DEMO11).
 2. **Les attentions neuves de la Vue d'ensemble.** Cinq points sont venus s'ajouter, chacun une attention, jamais un
    préalable à la validation, et aucun ne nomme un libellé de banque, un tiers ni un fichier :
    - « … versés l'an dernier au-delà du seuil de la DAS2 » (bouton « Voir l'état préparatoire », vers Clôture) ;
@@ -300,14 +304,19 @@ en montre réellement.
      l'assurance-vie non plus ; l'application le signale, elle ne reclasse rien, et rien ne bloque » ;
    - après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027, raccordé au solde du 31/12/2026,
      23 144,97 € : importer d'abord le relevé de décembre, étape 1.4), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
-     12 », 240 €), qui compte en 2026 si les chèques datent de décembre — 2026 n'étant pas validé.
+     12 », 240 €), qui compte en 2026 si les chèques datent de décembre — 2026 n'étant pas validé : « 1 chèque passé au relevé
+     entre le 1er et le 15 janvier — reçu ou émis en décembre, il compte dans l’exercice précédent », dans « Travail à effectuer »
+     de la Vue d'ensemble, son détail disant « 05/01/2027, reçu, 240,00 € (exercice 2026 s’il date de décembre) » (le banc le
+     joue depuis DEMO11).
 
    La franchise en base dépassée ne paraît pas : le praticien est exonéré, pas en franchise.
 3. **L'état préparatoire de la DAS2** (Clôture, sous la 2035 ; `ETAT_DAS2_OFFERT` levé). Clôture, exercice **2026** : la section
    « Honoraires versés (DAS2) — état préparatoire des versements de 2026 », le seuil du millésime (2 400 €) ; **à déclarer**,
    « Ergonome Conseil Imaginaire », 3 000,00 € (trois notes d'honoraires de 1 200, 900 et 900 €, payées par virement les 09/03,
    08/06 et 07/09/2026, sous la catégorie « Honoraires ») ; **pour mémoire**, « Formation Gestes Fictive », 450,00 € (sous le
-   seuil). Exercice 2025 : l'état s'ouvre **vide**, la bonne réponse pour cette année-là. Dire : « les versements sont comptés à
+   seuil). Sous l'en-tête : « 1 bénéficiaire à déclarer, pour 3 000,00 €. Total versé en 2026 sous ces deux catégories, tous
+   bénéficiaires confondus (pour mémoire et sans bénéficiaire lu compris) : 3 450,00 €. » — la somme à déclarer d'abord, le total
+   de l'année pour ce qu'il est (DEMO10). Exercice 2025 : l'état s'ouvre **vide**, la bonne réponse pour cette année-là. Dire : « les versements sont comptés à
    la date de leur paiement, en TTC, par bénéficiaire ; l'export CSV porte l'état entier ; la profession, l'adresse et le SIRET du
    bénéficiaire restent à saisir ».
 4. **L'export vers un logiciel comptable, par période et en texte délimité** (Écritures ; `EXPORT_PAR_PERIODE_OFFERT` et
@@ -330,7 +339,8 @@ en montre réellement.
 6. **La 2035 : les cases déduites du cadre 1** (Clôture ; `CASES_DEDUITES_PREVUES` levé). Le PDF coche AK (« recettes-dépenses »)
    et porte DA (le report du total de la colonne 4 du tableau I) ; CV ou AT ne se cochent que pour un dossier redevable ou en
    franchise. **Ce dossier** : sur le PDF de **2026** (non validé), AK et DA ; ni CV ni AT, le praticien étant exonéré (ce que
-   le formulaire ne range pas sous AT, CASESD-Q1). Le millésime qui déclarera 2026 n'est pas encore livré : le PDF s'imprime sur
+   le formulaire ne range pas sous AT, CASESD-Q1). La 2035-SD porte le nom (« Camille Démonstration EI ») et l'« Adresse du
+   déclarant » sur une ligne (« 12 rue des Exemples, 99999 Ville-Fictive », DEMO10). Le millésime qui déclarera 2026 n'est pas encore livré : le PDF s'imprime sur
    le dernier modèle, et l'avertissement le dit à l'écran et sur le papier. Le PDF de **2025**, validé, se remplit tel que
    l'instantané l'a scellé, **sans** le cadre 1. Le dire si l'interlocuteur compare les deux.
 7. **La Révision** (onglet Révision, exercice 2026). « Révision des soldes de bilan au 31/12/2026 », un cycle par section, la

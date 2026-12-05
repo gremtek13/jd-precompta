@@ -515,7 +515,7 @@ const ECRANS: Ecran[] = [
       <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} reglageDesVentes={NON_BASCULE} espace="cabinet"
         dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null} dossierAdresse={null} statutTva="redevable"
         articleExoneration={null} numeroTvaAttribue={false} tvaSurDebits={false} facture={facture({ statut: 'brouillon', numero: null })}
-        onAdresseUpdated={rien} mandataire={null} onClose={rien} onSaved={rien}
+        onAdresseUpdated={rien} mandataire={null} missionsDuDossier={null} onClose={rien} onSaved={rien}
       />
     </Dossier1>
   ) },

@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { formatMoney } from '../../lib/format'
 import { LIBELLE_NOTES_DEVIS, LIBELLE_NOTES_DEVIS_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
+import { libelleTypeContact } from '../../lib/contactsVue'
 import { livraisonOuverte, sirenOuvert, versEntreprise, type SaisieMentions } from '../../lib/mentionsFacture'
 import {
   DEVIS_CITENT_UN_CONTACT, ligneDevisVide, lignesDeLaSaisie, refusDeLaSaisieDevis, totauxDeLaSaisie, type CibleDevis, type EmissionAJuger,
@@ -181,7 +182,7 @@ export default function DevisSaisieModal(props: Props) {
               <option value="">— à préciser —</option>
               <option value="assujetti">une entreprise établie en France</option>
               <option value="organisme_public">un organisme public (Chorus Pro)</option>
-              <option value="non_assujetti">un particulier, ou un autre non-assujetti</option>
+              <option value="non_assujetti">{libelleTypeContact(espace, 'non_assujetti')}</option>
               <option value="etranger">établi hors de France</option>
             </select>
           </div>

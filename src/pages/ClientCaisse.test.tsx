@@ -187,6 +187,8 @@ describe('la caisse lue en entier', () => {
     expect(lignes).toHaveLength(3)
     expect(lignes[0]).toMatch(/^01\/11\/2026Recettes en espèces · saisie par toi100,00\s€\s*Corriger.*Retirer/)
     expect(lignes[1]).toMatch(/Prélèvement pour toi · saisie par ton cabinet−30,00\s€/)
+    // Le genre et son auteur en un seul bloc : repliée en fiche, la cellule ne les écarte plus en deux colonnes (04/12/2026).
+    for (const quoi of document.querySelectorAll('td[data-libelle="Quoi"]')) expect(quoi.childNodes).toHaveLength(1)
     expect(lignes[1]).not.toMatch(/Corriger|Retirer/)
     expect(lignes[2]).toMatch(/Espèces de tes factures, déjà dans ta caisse20,00\s€140,00\s€/)
     expect(screen.getByText(/Au 02\/11\/2026/).parentElement?.textContent).toMatch(/140,00\s€/)

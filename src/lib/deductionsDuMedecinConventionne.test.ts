@@ -152,6 +152,40 @@ describe('les trois déductions d’un médecin de secteur I en déclaration con
   })
 })
 
+// Trois cas refaits à la main le 05/12/2026 (DEDMED), contre les pages relues le même jour : BOI-BAREME-000025 (version du
+// 05/08/2015) pour DH, BOI-BNC-SECT-40 (version du 28/08/2024) § 120 pour l'assiette des 2 % (« recettes brutes », dépassements DE
+// ou DP compris) et § 160 pour les 3 % (« sur la même assiette » que le groupe III : les honoraires conventionnels, que le barème
+// nomme en tête de ses colonnes). Le cas de 98 500 € est celui que l'écran affichait au banc (DH = 3 050 €).
+describe('trois cas de référence refaits à la main (DEDMED, 05/12/2026)', () => {
+  it('un omnipraticien à 98 500 € : DF 1 970,00 €, DG 2 955,00 €, DH 3 050 € (au-delà de 30 450 €, la dernière tranche)', () => {
+    const d = deductions(deductionsDuMedecinConventionne(entree({
+      recettesBrutesCentimes: 9_850_000, honorairesConventionnelsCentimes: 9_850_000,
+    })))
+    expect(d.df).toEqual({ retenue: true, centimes: 197_000 })
+    expect(d.dg).toEqual({ retenue: true, centimes: 295_500 })
+    expect(d.dh).toEqual({ retenue: true, centimes: 305_000 })
+  })
+
+  it('un spécialiste médical à 16 750 € tout juste, 18 000 € de recettes brutes : DF 360,00 €, DG 502,50 €, DH 1 220 € (« compris entre 12 150 et 16 750 € »)', () => {
+    const d = deductions(deductionsDuMedecinConventionne(entree({
+      categorie: 'specialiste_medical', recettesBrutesCentimes: 1_800_000, honorairesConventionnelsCentimes: 1_675_000,
+    })))
+    expect(d.df).toEqual({ retenue: true, centimes: 36_000 })
+    expect(d.dg).toEqual({ retenue: true, centimes: 50_250 })
+    expect(d.dh).toEqual({ retenue: true, centimes: 122_000 })
+  })
+
+  it('un électroradiologiste qualifié à 45 000,37 €, 47 812,45 € de recettes brutes : DF 956,25 €, DG 1 350,01 €, DH 1 830 €', () => {
+    // 2 % de 4 781 245 c = 95 624,9 c → 95 625 c ; 3 % de 4 500 037 c = 135 001,11 c → 135 001 c ; entre 41 150 et 48 750 € : 1 830 €.
+    const d = deductions(deductionsDuMedecinConventionne(entree({
+      categorie: 'electroradiologiste_qualifie', recettesBrutesCentimes: 4_781_245, honorairesConventionnelsCentimes: 4_500_037,
+    })))
+    expect(d.df).toEqual({ retenue: true, centimes: 95_625 })
+    expect(d.dg).toEqual({ retenue: true, centimes: 135_001 })
+    expect(d.dh).toEqual({ retenue: true, centimes: 183_000 })
+  })
+})
+
 describe('les conditions qui écartent les trois déductions, chacune avec sa raison', () => {
   const ecartees = (p: Partial<EntreeDesDeductions>, motif: RegExp) => {
     const d = deductions(deductionsDuMedecinConventionne(entree(p)))

@@ -90,7 +90,7 @@ export interface VehiculeAReprendre {
 
 const MOTS_DES_PARTS_A_SAISIR = {
   loyer_non_deductible: 'la part annuelle non déductible du loyer, que le bailleur communique, est à saisir',
-  loyers_de_l_annee: 'la part personnelle des loyers de l’année est à saisir : la table n’en tient pas les montants',
+  loyers_de_l_annee: 'la part personnelle des loyers de l’année est à saisir : l’application n’en garde pas les montants',
 } as const
 
 /** Les véhicules de l'exercice que le calcul refuse ou dont une part reste à saisir : tant qu'il en reste un, CC ne reçoit rien

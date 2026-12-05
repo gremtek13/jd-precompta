@@ -513,7 +513,7 @@ describe('« Ton adresse de réception »', () => {
     monterSection()
     await screen.findByRole('button', { name: 'Gérer ton adresse' })
     expect(phrasesAdresse()).toEqual([
-      `Ton adresse de réception : ${SIREN_FICTIF} (SIREN), chez Plateforme fictive. Reçoit depuis le 01/09/2026. Vérifiée sur le portail de l’annuaire le 01/10/2026.`,
+      `Ton adresse de réception : ${SIREN_FICTIF} (toute l’entreprise), chez Plateforme fictive. Reçoit depuis le 01/09/2026. Vérifiée sur le portail de l’annuaire le 01/10/2026.`,
     ])
     expect(screen.queryByRole('button', { name: 'Déclarer ton adresse' })).toBeNull()
   })

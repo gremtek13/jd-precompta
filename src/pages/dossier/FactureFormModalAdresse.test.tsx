@@ -64,7 +64,7 @@ function monter(espace: Espace, type: Type, adresse: string, ligne?: { taux: str
   }
   render(espace === 'client'
     ? <FactureFormModal espace="client" {...commun} />
-    : <FactureFormModal espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} {...commun} />)
+    : <FactureFormModal espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={null} {...commun} />)
   fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Client fictif SARL' } })
   fireEvent.change(document.querySelector('#type-client')!, { target: { value: type } })
   fireEvent.change(document.querySelector('#tiers-adresse')!, { target: { value: adresse } })

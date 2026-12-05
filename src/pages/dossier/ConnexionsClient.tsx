@@ -136,7 +136,7 @@ export default function ConnexionsClient({ dossierId, connexion, connexionErreur
           </p>
         ) : (
           <p>
-            Ton adresse de réception : {resumeAdresse.adresse.identifiant} ({libelleMaille(resumeAdresse.adresse.forme)}), chez{' '}
+            Ton adresse de réception : {resumeAdresse.adresse.identifiant} ({libelleMaille(resumeAdresse.adresse.forme, 'client')}), chez{' '}
             {resumeAdresse.adresse.plateforme}. {direLaPriseEffet(resumeAdresse.adresse.prise_effet, aujourdhui)}.{' '}
             {direLaVerification(resumeAdresse.adresse)}.
           </p>

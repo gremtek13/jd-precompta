@@ -475,6 +475,32 @@ const ETAPES = [
     },
     cadre: (page) => cadreTitre(page, 'Échéances fiscales'),
   },
+  // DEROULE.md, 6.2 (DEMO11, 04/12/2026) : le relevé de janvier 2027, raccordé au solde du 31/12/2026 que l'import de décembre (1.4)
+  // a laissé, puis l'attention des chèques du passage d'année dans la Vue d'ensemble. Jusque-là, le banc ne le jouait pas.
+  {
+    nom: '6.2-banque-import-de-janvier-2027', chemin: dossier('banque'), ecrit: ['insert lignes_bancaires'],
+    jouer: async (page, etat) => {
+      const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+      await carte.locator('input[type=file]').first().setInputFiles(fichier('releve-2027-01.csv', 'text/csv'))
+      await carte.getByText('REMISE CHEQUES N 12').first().waitFor({ timeout: 10000 })
+      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
+      await page.waitForTimeout(2500)
+      if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error(`le relevé de janvier 2027 ne boucle pas : ${etat.alertes.join(' | ')}`)
+    },
+  },
+  {
+    nom: '6.2-vue-d-ensemble-cheques-du-passage-d-annee', chemin: dossier('checklist'),
+    jouer: async (page) => {
+      const carte = cadreTitre(page, 'Travail à effectuer')
+      const cheque = carte.getByText(/passé au relevé entre le 1er et le 15 janvier/).first()
+      await cheque.waitFor({ timeout: 15000 })
+      if (!/05\/01\/2027, reçu, 240,00 € \(exercice 2026 s'il date de décembre\)/.test(aplatir(await carte.innerText()))) {
+        throw new Error('la Vue d’ensemble ne dit pas la remise de chèques du 05/01/2027 ni l’exercice où elle compterait')
+      }
+      await cheque.scrollIntoViewIfNeeded()
+    },
+    cadre: (page) => cadreTitre(page, 'Travail à effectuer'),
+  },
   {
     nom: '6.3-etat-das2-2026', chemin: dossier('cloture'),
     jouer: async (page) => {
@@ -589,7 +615,11 @@ const executable = process.env.CHROMIUM ?? (revision
   ? ['chrome-linux', 'chrome-linux64'].map((d) => `${RACINE_NAVIGATEURS}/${revision}/${d}/chrome`).find((f) => existsSync(f))
   : undefined)
 // Le mandataire de l'environnement n'est JAMAIS donné au navigateur (voir l'en-tête de vitrine.mjs).
-const navigateur = await chromium.launch({ executablePath: executable })
+// La langue du navigateur, que le format d'un champ de date suit (jj/mm/aaaa) : ni la `locale` du contexte ni `--lang` ne la
+// changent, `LANG` si — sans elle, « Début d'activité » se lisait « 03/01/2019 » pour le 1er mars 2019 (DEMO11). L'environnement
+// passé au navigateur est celui du processus sans aucune variable de mandataire.
+const sansMandataire = Object.fromEntries(Object.entries(process.env).filter(([nom]) => !/proxy/i.test(nom)))
+const navigateur = await chromium.launch({ executablePath: executable, env: { ...sansMandataire, LANG: 'fr_FR.UTF-8', LANGUAGE: 'fr' } })
 
 const espaces = new Map()
 // Ce qu'une étape relève hors de la page (le rendu d'un PDF), compté comme ses fautes.

@@ -182,9 +182,12 @@ describe('les mots que le client lit', () => {
       texteCaisseNegative('retrait_encaissement', 3000, '2026-03-15', -3000),
       texteCaisseNegative('contre_passation', 3000, '2026-03-20', -3000),
     ]
+    // VOC-Q1 (A), suite : « contre-passation » est devenu un mot du cabinet, que la réécriture de l'espace rend « annulation » ;
+    // c'est donc le texte RÉÉCRIT qui doit être sans mot du cabinet, et seul ce mot-là a changé.
     for (const t of [CAISSE_JUGEE_PAR_LA_BASE, ...refus]) {
-      expect(motsDuCabinet(t)).toEqual([])
-      expect(pourLEspace('client', t)).toBe(t)
+      const lu = pourLEspace('client', t)
+      expect(motsDuCabinet(lu)).toEqual([])
+      expect(lu).toBe(t.replace('Cette contre-passation', 'Cette annulation'))
     }
   })
 })

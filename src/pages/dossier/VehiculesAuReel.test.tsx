@@ -121,6 +121,13 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     expect(screen.getByText(/Choisissez un exercice/)).toBeTruthy()
   })
 
+  it('un bien du registre se nomme avec sa date d’acquisition en date civile française (banc, 04/12/2026)', async () => {
+    faux.lecture = lus()
+    monter()
+    expect(await screen.findByRole('option', { name: 'Voiture du cabinet (acquis le 01/01/2025)' })).toBeTruthy()
+    expect(screen.queryByText(/2025-01-01/)).toBeNull()
+  })
+
   it('poser : le refus avant le clic, la confirmation qui nomme, un envoi pour deux clics, la relecture', async () => {
     faux.lecture = lus()
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)

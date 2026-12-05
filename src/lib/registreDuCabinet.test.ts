@@ -108,7 +108,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/dossier/DevisVue.tsx', 6, BRANCHE_CLIENT],
   ['src/pages/dossier/EncaissementsFactureModal.tsx', 13, BRANCHE_CLIENT],
   ['src/pages/dossier/EncartFactureElectronique.tsx', 1, BRANCHE_CLIENT],
-  ['src/pages/dossier/FactureFormModal.tsx', 18, BRANCHE_CLIENT],
+  ['src/pages/dossier/FactureFormModal.tsx', 20, BRANCHE_CLIENT],
   ['src/pages/dossier/FacturesTab.tsx', 12, BRANCHE_CLIENT],
   ['src/pages/dossier/ParametresVue.tsx', 2, BRANCHE_CLIENT],
   ['src/pages/dossier/PlateformeClientModal.tsx', 20, BRANCHE_CLIENT],

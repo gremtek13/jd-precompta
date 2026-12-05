@@ -17,6 +17,13 @@ import { gesteDeLigne, gesteDeLigneOuNull } from '../../test/menuDeLigne'
 // l'onglet, celui d'avant : la section ne rend rien ici, éprouvée seule par ImportDesFactures.test.tsx, et son câblage par
 // FacturesTab.test.tsx.
 vi.mock('./ImportDesFactures', () => ({ default: () => null }))
+// Les lettres de mission que l'onglet lit à l'ouverture du formulaire (lib/mandatDeFacturation.ts, OEC-033) : hors de ce
+// test, un cabinet sans dossier du cabinet désigné, l'avis se tait. Leurs cas : mandatDeFacturation.test.ts et
+// FactureFormModal.test.tsx.
+vi.mock('../../lib/lettresDeMissionLecture', async (original) => ({
+  ...(await original<typeof import('../../lib/lettresDeMissionLecture')>()),
+  lireLesMissionsDuClient: (dossierClientId: string) => Promise.resolve({ etat: 'sansDossierDuCabinet', dossierClientId }),
+}))
 // Les cartes des honoraires du dossier du cabinet (ligne 47, LM7 et LM8, en production depuis le 12/11/2026) lisent sa
 // désignation : ce dossier n'est pas celui du cabinet, et elles ne rendent rien. Leur lecture et leurs cartes ont leurs tests
 // (dossierDuCabinetLecture.test.ts, HonorairesAFacturerCard.test.tsx, DepotDesHonorairesCard.test.tsx).
@@ -264,7 +271,8 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
-    formulaire: '6f44cd1030bf80afc49a187f106cef68c901687c42a4dcf59fea23cb17ca6b0c',
+    // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti », et son champ d'adresse électronique nomme « l'adresse que ton client t'a donnée ».
+    formulaire: 'c481f8b3462024db42c011a657cf890a61d8d40193bcf4f7ffff65fd56b65779',
     avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
   },
 }

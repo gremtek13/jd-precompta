@@ -113,6 +113,8 @@ const faux = vi.hoisted(() => ({
   entetes2035SD: [] as Record<string, unknown>[],
   // Le début d'activité que la lecture des paramètres des cotisations rend ; `undefined` : une lecture qui échoue.
   debutActivite: null as string | null | undefined,
+  // La profession du volet social de l'exercice, lue au clic pour le code du praticien (NOT-061) ; `undefined` : illisible.
+  profession: null as string | null | undefined,
   // Une promesse qui retient le remplissage : de quoi cliquer deux fois pendant qu'il court.
   attente2035SD: null as Promise<void> | null,
   // Les mises à jour envoyées, table et valeurs : l'enregistrement d'un poste manquant.
@@ -270,6 +272,12 @@ vi.mock('../../lib/parametresDesCotisationsLecture', () => ({
   lireLesParametresDesCotisations: async (dossierId: string) => faux.debutActivite === undefined
     ? { dossierId, etat: 'incomplets', motif: 'lecture refusée' }
     : { dossierId, etat: 'lus', debutActivite: faux.debutActivite, parExercice: new Map() },
+}))
+
+vi.mock('../../lib/professionDeLExerciceLecture', () => ({
+  lireLaProfessionDeLExercice: async () => faux.profession === undefined
+    ? { etat: 'illisible', motif: 'lecture refusée' }
+    : { etat: 'lue', profession: faux.profession },
 }))
 
 vi.mock('../../lib/remplir2035SD', () => ({
@@ -711,7 +719,44 @@ describe('ClotureTab — le refus de remplir une 2035 sur une lecture partielle'
     await act(async () => { fireEvent.click(bouton) })
     await waitFor(() => expect(faux.remplies).toHaveLength(1))
     // 12 000 + 1 500,40 arrondi à l'euro ligne par ligne (la règle de la colonne 4) ; le bien acquis en 2026 n'en est pas.
-    expect(faux.cadres1).toEqual([{ recettesDepenses: true, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 13500 }])
+    expect(faux.cadres1).toEqual([{ recettesDepenses: true, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 13500, codeDuPraticien: null, dureeDeLaPeriode: null }])
+  })
+
+  // NOT-061 et NOT-060 (comparaison n° 8) : la profession du volet social et le début d'activité, lus au clic, arrivent au cadre.
+  it('passe au PDF le code C3 d’un médecin de secteur 2 et AJ « à saisir » l’année d’un début en cours d’année, et le dit', async () => {
+    poser({}, [])
+    faux.cadres1 = []
+    faux.profession = 'medecin_secteur_2'
+    faux.debutActivite = '2025-03-15'
+    // jsdom n'a ni `createObjectURL` ni navigation : le téléchargement lui-même n'est pas en cause.
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      render(
+        <ContexteDossier annee={2025}>
+          <ClotureTab statutTva="exonere" dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+        </ContexteDossier>,
+      )
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { fireEvent.click(bouton) })
+      await waitFor(() => expect(faux.cadres1).toHaveLength(1))
+      expect(faux.cadres1[0]).toMatchObject({ codeDuPraticien: 'C3', dureeDeLaPeriode: 'a_saisir' })
+      // L'écran pose des espaces insécables devant la ponctuation haute et dans les guillemets : le texte se compare ramené aux espaces.
+      const texte = () => (document.body.textContent ?? '').replace(/\u00a0/g, ' ')
+      await waitFor(() => expect(texte()).toContain('Case AJ « à saisir » sur la 2035-A'))
+      // Le secteur 1 : C1 ou C2, que l'application ne départage pas.
+      faux.profession = 'medecin_secteur_1'
+      faux.debutActivite = '2019-09-01'
+      await act(async () => { fireEvent.click(bouton) })
+      await waitFor(() => expect(faux.cadres1).toHaveLength(2))
+      expect(faux.cadres1[1]).toMatchObject({ codeDuPraticien: 'a_saisir', dureeDeLaPeriode: null })
+      await waitFor(() => expect(texte()).toContain('Code du praticien médical « à saisir »'))
+    } finally {
+      faux.profession = null
+      faux.debutActivite = null
+      vi.restoreAllMocks()
+    }
   })
 })
 

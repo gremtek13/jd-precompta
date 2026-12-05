@@ -235,6 +235,9 @@ export interface Inscription {
   y: number
   alignement: 'gauche' | 'droite' | 'centre'
   taille: number
+  // La place que la valeur a jusqu'au filet qui ferme sa zone : au-delà, remplir2035.ts réduit la police jusqu'à 5,5 points,
+  // puis coupe le texte, marqué « … ». Absente : le texte s'écrit tel quel (les montants, que leur case contient).
+  largeurMax?: number
 }
 
 export interface EnteteDeclaration {
@@ -254,10 +257,12 @@ export const TAILLE_ENTETE = 9
 // Sur CHAQUE page qui porte le libellé (17/11/2026) : la 2035-B le répète en tête, et le nom ne s'écrivait que sur la
 // 2035-A. `apresSaCellule` : le libellé est imprimé dans une cellule à lui, et la valeur va dans la zone qui suit — sur
 // la 2035-B, cette cellule se ferme 47 points après le libellé (x ≈ 236), et le nom, écrit à 8 points du libellé,
-// chevauchait le filet. La « Nature de l'activité » partage au contraire sa cellule avec sa valeur (2035-A seule).
+// chevauchait le filet. La « Nature de l'activité » aussi (relecture à l'œil du 05/12/2026) : sur le modèle 2026, sa cellule
+// grisée se ferme à x = 209,6, et l'activité, écrite à 8 points du libellé, était barrée par ce filet ; sa zone va jusqu'à la
+// case du code des praticiens médicaux (431,1), qu'un libellé de NAF long recouvrait — d'où `largeurMax`.
 const CHAMPS_ENTETE: { cle: keyof EnteteDeclaration; libelle: string; apresSaCellule: boolean }[] = [
   { cle: 'nom', libelle: 'NOM ET PRENOMS OU DÉNOMINATION', apresSaCellule: true },
-  { cle: 'activite', libelle: "Nature de l'activité (1)", apresSaCellule: false },
+  { cle: 'activite', libelle: "Nature de l'activité (1)", apresSaCellule: true },
 ]
 
 // Retraits d'une valeur d'en-tête : 8 points après son libellé, et jamais à moins de 6 points du filet qui ferme la
@@ -273,6 +278,15 @@ function debutDeLaValeur(page: PageFormulaire, libelle: FragmentTexte, apresSaCe
     .filter((f) => f.x > fin && f.y0 < centre && f.y1 > centre)
     .reduce<number | null>((min, f) => (min === null || f.x < min ? f.x : min), null)
   return Math.max(fin + RETRAIT_APRES_LIBELLE, fermeture === null ? -Infinity : fermeture + RETRAIT_APRES_FILET)
+}
+
+// La place d'une valeur d'en-tête : de son début au premier filet vertical qui traverse sa ligne plus loin, moins le retrait ;
+// aucun filet, rien ne la borne.
+const RETRAIT_AVANT_FILET = 4
+function largeurDeLaValeur(page: PageFormulaire, libelle: FragmentTexte, debut: number): number | undefined {
+  const centre = libelle.y + libelle.hauteur / 2
+  const filets = page.filets.filter((f) => f.x > debut && f.y0 < centre && f.y1 > centre).map((f) => f.x)
+  return filets.length === 0 ? undefined : Math.min(...filets) - RETRAIT_AVANT_FILET - debut
 }
 
 // Le SIRET compte exactement quatorze chiffres. Les espaces de présentation sont retirés ; tout
@@ -346,13 +360,16 @@ export function planDeRemplissage(
     for (const [index, page] of pages.entries()) {
       const fragment = page.fragments.find((f) => f.texte.trim() === champ.libelle)
       if (!fragment) continue
+      const x = debutDeLaValeur(page, fragment, champ.apresSaCellule)
+      const largeurMax = largeurDeLaValeur(page, fragment, x)
       inscriptions.push({
         page: index + 1,
         texte: valeur,
-        x: debutDeLaValeur(page, fragment, champ.apresSaCellule),
+        x,
         y: fragment.y,
         alignement: 'gauche',
         taille: TAILLE_ENTETE,
+        ...(largeurMax === undefined ? {} : { largeurMax }),
       })
     }
   }

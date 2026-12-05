@@ -6,10 +6,11 @@ import { LIBELLES_DES_SORTIES, type NatureDeLaSortie } from '../../lib/sortieDIm
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import {
   colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul,
-  PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, phraseDeLaProposition, phraseDuReport, propositionDeLExercice,
+  PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport, propositionDeLExercice,
   refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
 } from '../../lib/sortieDImmobilisationVue'
 import type { Immobilisation } from '../../lib/types'
+import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import {
   confirmationDeLaSortieEcrite, ecrituresAEnvoyer, libelleDuGesteDeLaSortie, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite,
 } from '../../lib/etatDeLaSortieEcrite'
@@ -207,7 +208,8 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         </>
       )}
       <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>
-      <p className="muted">{PHRASE_DES_ECRITURES}</p>
+      {/* Les écritures de la sortie : « pas encore » le drapeau baissé ; levé, leur état se dit plus bas, le prix seul reste ici. */}
+      <p className="muted">{ECRITURES_DES_SORTIES_PREVUES ? PHRASE_DU_PRIX_ENCAISSE : PHRASE_DES_ECRITURES}</p>
       {sortie && ecriture && <p className={ecriture.etat === 'refusee' ? 'muted' : undefined} data-ecriture-de-la-sortie>{phraseDeLaSortieEcrite(ecriture)}</p>}
       {sortie && ecritureIllisible && <p className="muted">{ecritureIllisible}</p>}
       {gestesRetenus && <p className="muted">{gestesRetenus}</p>}

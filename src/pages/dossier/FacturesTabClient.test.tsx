@@ -399,8 +399,9 @@ const ETATS: Etat[] = [
     },
     atteindre: async () => {
       fireEvent.click(boutonDe('F2027-0001', 'Encaissements'))
-      fireEvent.click(await screen.findByRole('button', { name: 'Contre-passer' }))
-      await screen.findByRole('button', { name: 'Enregistrer la contre-passation' })
+      // VOC-Q1 (A) : le même état se monte dans les deux espaces ; le client lit « Annuler », le cabinet « Contre-passer ».
+      fireEvent.click(await screen.findByRole('button', { name: /^(Contre-passer|Annuler)$/ }))
+      await screen.findByRole('button', { name: /^Enregistrer (la contre-passation|l’annulation)$/ })
       return fenetre(/^Encaissements de la facture/)
     },
   },

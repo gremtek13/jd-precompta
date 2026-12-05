@@ -7,6 +7,7 @@ import { MENTIONS_VIDES, NON_BASCULE } from '../../test/factures'
 import { SIREN_CLIENT, SIRET_CLIENT, SIRET_VENDEUR } from '../../test/facturesCii'
 import type { ArticleExoneration, FactureEmise, StatutTva } from '../../lib/types'
 import { LIBELLE_NOTES_FACTURE } from '../../lib/droitsAcces'
+import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 
 // L'ÉTAT D'AVANT L'ÉTAPE A7B, éprouvé tant que son code existe (CLAUDE.md, « Tests ») : le drapeau `MENTIONS_FIGEES_EXPORTEES`
 // baissé, le formulaire n'envoie ni ne lit rien de neuf. Ce que le drapeau levé change se joue dans
@@ -79,7 +80,10 @@ vi.mock('../../lib/supabase', () => ({
 function monter(
   statutTva: StatutTva | null = 'franchise',
   articleExoneration: ArticleExoneration | null = null,
-  autres: { facture?: FactureEmise | null; tvaSurDebits?: boolean; dossierSiret?: string | null; numeroTvaAttribue?: boolean } = {},
+  autres: {
+    facture?: FactureEmise | null; tvaSurDebits?: boolean; dossierSiret?: string | null; numeroTvaAttribue?: boolean
+    missions?: LectureDesMissions | null
+  } = {},
 ) {
   faux.appels = []
   faux.resoudre = null
@@ -94,7 +98,7 @@ function monter(
       numeroTvaAttribue={autres.numeroTvaAttribue ?? false}
       tvaSurDebits={autres.tvaSurDebits ?? false}
       facture={autres.facture ?? null}
-      onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER}
+      onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={autres.missions ?? null}
       onClose={() => {}}
       onSaved={() => {}}
     />,
@@ -330,7 +334,7 @@ describe('FactureFormModal — le statut de TVA à préciser et l’article manq
     }
     render(espace === 'client'
       ? <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} espace="client" {...commun} />
-      : <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} {...commun} />)
+      : <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} espace="cabinet" onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={null} {...commun} />)
     fireEvent.change(document.querySelector('#tiers-nom')!, { target: { value: 'Client SARL' } })
     fireEvent.change(document.querySelectorAll('tbody input')[0]!, { target: { value: 'Prestation' } })
   }
@@ -676,5 +680,37 @@ describe('FactureFormModal — les lignes d’un brouillon illisibles', () => {
     const phrase = await screen.findByText(/^Les lignes de cette facture n'ont pas pu être lues\. Le formulaire reste fermé/)
     expect(phrase.getAttribute('title')).toBe('permission denied for table facture_lignes')
     expect(document.body.textContent).not.toContain('permission denied')
+  })
+})
+
+// LE MANDAT DE FACTURATION (lib/mandatDeFacturation.ts, OEC-033 et FAC-091) : au cabinet, aucune lettre en vigueur qui porte la
+// mission de facturation se dit sous la date et dans la confirmation ; jamais un refus. Données FICTIVES.
+describe('FactureFormModal — le mandat de facturation dit au cabinet', () => {
+  const lettre = (missions: ('tenue_comptable' | 'facturation_au_nom_du_client')[]) => ({
+    id: 'l1', remplace_id: null, dossier_client_id: 'd1', missions, date_effet: '2020-01-01', fin_initiale: '2020-12-31',
+    reconduction_tacite: true, proposee_le: '2019-12-01T10:00:00Z', acceptee_le: '2019-12-02T10:00:00Z', refusee_le: null,
+    retiree_le: null, fin_au: null,
+  })
+
+  it('sans lettre qui le porte : l’avis sous la date, un paragraphe de la confirmation, et la validation part sur un oui', async () => {
+    monter('franchise', null, { missions: { etat: 'lue', dossierClientId: 'd1', lettres: [lettre(['tenue_comptable'])] } })
+    expect(document.querySelector('[data-avis="mandat-de-facturation"]')?.textContent).toMatch(/^Aucune lettre de mission en vigueur le /)
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await act(async () => { valider().click() })
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    expect(confirmation.mock.calls[0][0]).toContain('ni donc la clause « Mandat de facturation »')
+    expect(faux.appels).toHaveLength(0)
+    confirmation.mockReturnValue(true)
+    await act(async () => { valider().click() })
+    expect(faux.appels).toHaveLength(1)
+    confirmation.mockRestore()
+  })
+
+  it('une lettre en vigueur qui porte la mission, ou des lettres pas encore lues : rien', () => {
+    monter('franchise', null, { missions: { etat: 'lue', dossierClientId: 'd1', lettres: [lettre(['facturation_au_nom_du_client'])] } })
+    expect(document.querySelector('[data-avis="mandat-de-facturation"]')).toBeNull()
+    cleanup()
+    monter('franchise', null, { missions: null })
+    expect(document.querySelector('[data-avis="mandat-de-facturation"]')).toBeNull()
   })
 })

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientAnalyse from './ClientAnalyse'
@@ -165,6 +165,20 @@ describe('« Mon analyse »', () => {
     expect(region('Par article').textContent).toContain('Séance (SEA)')
     // La société d'à côté n'est comptée nulle part.
     expect(document.body.textContent).not.toContain(formatMoney(9999))
+  })
+
+  it('le mois, puis le cumul depuis janvier ; en janvier, une seule ligne, jamais la même deux fois (parcours du client, 04/12/2026)', async () => {
+    page()
+    await screen.findByText('Tes indicateurs')
+    const lignes = () => within(region('Chiffre d’affaires facturé')).getAllByRole('listitem').map((li) => li.textContent ?? '')
+    expect(lignes()).toHaveLength(2)
+    expect(lignes()[1]).toMatch(/^De janvier à novembre 2026 : /)
+    cleanup()
+    vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
+    page()
+    await screen.findByText('Tes indicateurs')
+    expect(lignes()).toHaveLength(1)
+    expect(lignes()[0]).toMatch(/^Janvier 2027 : /)
   })
 
   it('un indicateur muet sur une lecture partielle des factures, jamais « 0 » ; la trésorerie, d’une autre source, reste dite', async () => {

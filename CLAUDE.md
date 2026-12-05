@@ -150,8 +150,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
     `RECEPTIONS_RESERVEES_EN_BASE` levé avec la même migration, 282 ; déployée le 03/12/2026, v34, au même commit) ; `send-email` (facture : le cabinet et le client « Ventes », trente
     e-mails par dossier et par jour de Paris pour un client ; relance de pièces : le cabinet seul ; relance d'une
     facture en retard : le cabinet et le client « Ventes » (MEG3-Q3), dans le même plafond) ; l'e-mail d'une facture qu'une plateforme a reçue (transmission « déposée » ou
-    « acceptée ») dit que la facture électronique seule fait foi, toute autre à l'octet comme hier (FE-023, `send-email` à redéployer par la
-    session) → « FE-023 » ; une facture figée et sa
+    « acceptée ») dit que la facture électronique seule fait foi, toute autre à l'octet comme hier (FE-023, déployée le 05/12/2026, v18,
+    au commit `105b7b10`) → « FE-023 » ; une facture figée et sa
     relance nomment la dénomination figée (`lib/nomDeLEmetteur.ts`, copié, FACT-Q2), l'e-mail d'un avoir cite sa facture,
     lue en base (FACT-Q3) → « FACT-Q1 À Q3 ET DEUX DURCISSEMENTS DES EDGE FUNCTIONS ».
   - `superpdp-credentials`, `superpdp-sync`, `superpdp-emit` — Super PDP ; le client « Ventes » relie et transmet, la
@@ -670,13 +670,15 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **La CFP restée en BK** (SOC-043, PAMC-023, 04/12/2026) : une attention (`formation-professionnelle-non-saisie`, `lib/formationProfessionnelleNonSaisie.ts`) quand l'échéance de novembre de l'Urssaf est là sans part « autres impôts » ; la comparaison n° 6 des cotisations → « LA COMPARAISON N° 6 ».
 - **Ce que l'estimation des cotisations ne fait pas, dit** (CAIS-011, PAMC-010, 04/12/2026) : la CARMF ne régularise ni le complémentaire ni l'ASV, appelés sur N−2 (`PHRASE_DE_LA_CARMF`) ; l'aide de l'OPTAM d'un médecin de secteur 2, non estimée (`lib/aideOptamNonEstimee.ts`) ; les options du prélèvement de la CFE au calendrier du cabinet seul (CFE-056, `echeancesDesOptionsDeLaCfe`) → « CAIS-011, PAMC-010 ET CFE-056 ».
 - **Le délai de clôture d'un exercice** (PCG-104, 04/12/2026) : une attention (`exercices-a-clore`, `lib/delaiDeCloture.ts`) pour un exercice écrit et non validé, dès le 1er octobre de l'exercice suivant ou le délai passé (PCG, art. 1031-4) ; la comparaison n° 7 de la tenue et du FEC → « LA COMPARAISON N° 7 ».
-- **Le contrat écrit avant la mission** (OEC-037, OEC-031, 04/12/2026) : la lettre signée après sa date d'effet et les dossiers sans lettre en vigueur, dits sur l'écran des lettres de mission, jamais refusés (`lib/contratAvantLaMission.ts`, ordonnance n° 45-2138, art. 24) ; la comparaison n° 9 de l'Ordre et de la mission → « LA COMPARAISON N° 9 ».
+- **Le contrat écrit avant la mission** (OEC-037, OEC-031, 04/12/2026) : la lettre signée après sa date d'effet et les dossiers sans lettre en vigueur, dits sur l'écran des lettres de mission, jamais refusés (`lib/contratAvantLaMission.ts`, ordonnance n° 45-2138, art. 24) ; la facture que le cabinet valide au nom du client dit, sans refuser, qu'aucune lettre en vigueur à sa date ne porte le mandat de facturation (`lib/mandatDeFacturation.ts`, OEC-033, FAC-091) ; la comparaison n° 9 de l'Ordre et de la mission → « LA COMPARAISON N° 9 », « OEC-033 ET FAC-091 ».
 - **Une facture d'achat reçue hors de la plateforme** (FE-007, 04/12/2026) : cherchée d'un clic dans la Vue d'ensemble (`lib/facturesRecuesHorsPlateforme.ts`), une attention sur le seul signal
   lu d'un fournisseur établi en France (TVA FR à sa clé, SIREN ou SIRET nommé), jamais celui du dossier ; une PME peut encore envoyer un PDF jusqu'au 01/09/2027, dit → « FE-007 ET BNC-138 ».
 - **La caisse d'un redevable et la note d'un particulier** (ERP-001, FAC-096, 04/12/2026) : une attention `caisse-d-un-dossier-redevable` (`lib/caisseDUnRedevable.ts`, le logiciel de caisse certifié ou attesté dit) ; dans le formulaire d'une facture, des services à un particulier de 25 € TTC ou plus disent la note due (`lib/noteAuParticulier.ts`, un avis) → « ERP-001 ET FAC-096 ».
 - **La déclaration principale n° 2035-SD** (17/11/2026, cerfa 11176*28 ; `2035-sd-2026.pdf` n'est que la liasse des annexes) :
   l'identité, la ligne 1 (CP ou CR) et le tableau I tiré du registre, sa colonne 7 redisant CH ; le reste vide ou « à saisir »
   (`lib/gabarit2035SD.ts`, `FORMULAIRE_2035_SD_OFFERT` levé ; 2035SD-Q1 à Q3 tranchées (A), E1 à E4 ; « Nom et Prénom » la dénomination imprimée, sinon le nom du dossier, 2035SD-Q4 (A)) → « LA DÉCLARATION PRINCIPALE N° 2035-SD » ; le cadre de l'expert-comptable, l'ECF (page 2) et le prélèvement à la source (page 1) vides et dits en rouge (04/12/2026, 2035P1-Q1, Q2) → « LES PAGES 1 ET 2 DE LA 2035-SD DITES ».
+  Le 04/12/2026 (notice 2035-NOT-SD 2026, cadre 1) : le code du praticien médical, C3 pour le secteur 2, « à saisir » pour le secteur 1 (C1 ou C2,
+  NOT061-Q1) ; l'année d'un début, AJ « à saisir » et la période de la 2035-SD du début au 31 décembre, sous une mention → « NOT-061, NOT-060, NOT-014 ET NOT-002 ».
   Le 17/11/2026 : la date de début d'activité de Cotisations ; la ligne (B), le total B du cadre 7 que la carte Véhicules
   dit (CADRE7-Q2) ; la ligne 23 cochée et portant le total A (CADRE7-Q4) → « LE CADRE 7 ET LA 2035-SD : LES RÉPONSES DU CABINET ».
 - **L'état préparatoire de la DAS2** (04/12/2026, sans migration, `lib/etatDas2.ts`, `ETAT_DAS2_OFFERT` levé) : section de Clôture et attention `das2-a-deposer` ; AC et honoraires payés dans l'année, TTC, par
@@ -1546,6 +1548,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   LE VÉHICULE : LE BIEN REPRIS, LA REPRISE CONFRONTÉE AU REGISTRE, LE CARBURANT SOUS LE BARÈME (IMMO-Q1, IMMO-Q2,
   VEH-Q1) ». **Le cumul repris d'un bien** (EXP58-Q5, en production depuis le 19/11/2026 (242, collée), `CUMUL_REPRIS_PREVU` levé dans l'application et l'assistant) :
   l'ancien tableau au 31/12 de la reprise, le plan continué depuis lui → « EXP58-Q5 : LE CUMUL REPRIS D'UN BIEN », « EXP58-Q5 EN PRODUCTION ».
+- **Le seuil du micro-BNC retranche les débours et les rétrocessions**, comptés comme AB et AC (`lib/deboursEtRetrocessions.ts`, MIC-015) ; deux
+  attentions sans chiffre changé : `indemnites-journalieres-a-verifier` (NOT-075) et `terrains-amortis` (AMT-003) → « MIC-015, NOT-075 ET AMT-003 ».
 - **La validation confronte la banque au relevé** (MVPD7-Q2 à Q5, confirmées le 04/11/2026) : sans balance reprise, un
   premier relevé parti d'un solde la bloque (`ouverture-sans-reprise`) ; un 512 qui diffère du relevé du 31/12 avertit
   (`banque-au-releve`, `lib/releveAuTrenteEtUn.ts`, la règle de la preuve de la Révision) ; la carte et la confirmation

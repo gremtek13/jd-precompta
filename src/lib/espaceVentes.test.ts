@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  MOTS_DU_CABINET, REECRITURES_CLIENT, droitsVentesDeLaBase, lireLesDroitsVentes, mesVentesOuvertes, motsDuCabinet, pourLEspace,
+  MOTS_DU_CABINET, MOTS_REECRITS_CLIENT, REECRITURES_CLIENT, droitsVentesDeLaBase, lireLesDroitsVentes, mesVentesOuvertes, motsDuCabinet, pourLEspace,
   pourLEspaceSiTexte,
 } from './espaceVentes'
 import {
@@ -173,11 +173,11 @@ describe('les réécritures du client', () => {
     ],
     [
       REFUS_CONTRE_PASSATION.find((r) => r.cle === 'mouvement_encaissement_classe')?.modele,
-      "Le mouvement de l'encaissement contre-passé est classé par ses encaissements : la contre-passation cite le débit qui défait l'encaissement, ou ton cabinet retire d'abord ce classement.",
+      "Le mouvement de l'encaissement annulé est classé par ses encaissements : l’annulation cite le débit qui défait l'encaissement, ou ton cabinet retire d'abord ce classement.",
     ],
     [
       REFUS_RETRAIT.find((r) => r.cle === 'annule')?.modele,
-      "Cet encaissement est annulé par une contre-passation : retire d'abord celle-ci.",
+      "Cet encaissement est déjà annulé : retire d'abord cette annulation.",
     ],
     // Les refus du registre pour la facture d'avant d'un virement mixte (étape VF5h2) : ce classement aussi, c'est son
     // cabinet qui le retire.
@@ -191,7 +191,7 @@ describe('les réécritures du client', () => {
     ],
     [
       REFUS_CONTRE_PASSATION.find((r) => r.cle === 'mouvement_encaissement_classe_facture_d_avant')?.modele,
-      "Le mouvement de l'encaissement contre-passé est classé par ses encaissements : ton cabinet retire d'abord ce classement.",
+      "Le mouvement de l'encaissement annulé est classé par ses encaissements : ton cabinet retire d'abord ce classement.",
     ],
     // Le virement mixte (étape VF5h) : l'exemplaire d'une facture, c'est son cabinet qui le désigne.
     [
@@ -206,10 +206,12 @@ describe('les réécritures du client', () => {
   // La garde de la frontière des encaissements (étape VF7a) : ses fonctions atteignent l'un de ses refus (un mouvement figé
   // cité — supabase/essais/ventesFacturees.sql, 148b), et toutes ses phrases peuvent remonter jusqu'à lui par une erreur.
   // Elles se lisent telles quelles : ni le cabinet, ni un onglet, ni le vouvoiement — aucune réécriture n'y touche.
+  // VOC-Q1 (A) : trois de ses phrases disent « contre-passation » : le client les lit « annulation », les autres telles quelles.
   it.each(REFUS_GARDE_FRONTIERE.map((r) => [r.cle, r.modele.replace('%', 'L\'exercice 2025 est validé')]))(
-    'la garde de la frontière (%s) : le client la lit telle quelle', (_cle, phrase) => {
-      expect(motsDuCabinet(phrase), phrase).toEqual([])
-      expect(pourLEspace('client', phrase)).toBe(phrase)
+    'la garde de la frontière (%s) : le client la lit sans mot du cabinet', (_cle, phrase) => {
+      const client = pourLEspace('client', phrase)
+      expect(motsDuCabinet(client), client).toEqual([])
+      if (!/contre-pass/i.test(phrase)) expect(client).toBe(phrase)
     })
 
   // La garde des espèces (la caisse, étape C6) : la fenêtre du client « Ventes » et « Banque » dit son refus avant le clic,
@@ -251,6 +253,46 @@ describe('les réécritures du client', () => {
     expect(motsDuCabinet(phrase).map((m) => m.split(' : ')[0])).toContain('le registre')
     expect(pourLEspace('client', 'Cycle de vie · Encaissée')).toBe('Sur ta plateforme · Encaissée')
     expect(pourLEspace('cabinet', 'Cycle de vie · Encaissée')).toBe('Cycle de vie · Encaissée')
+  })
+
+  it('VOC-Q1 (A) : « contre-passation » et « contre-passer » se lisent « annulation » et « annuler », élisions et accords soignés', () => {
+    const lit = (t: string) => pourLEspace('client', t)
+    expect(lit('Sera écrite au registre une contre-passation datée du 01/02/2027 : 10 €.')).toBe('Sera enregistrée une annulation datée du 01/02/2027 : 10 €.')
+    expect(lit('Ni lui ni sa contre-passation ne se déclarent. La contre-passation cite le débit.')).toBe('Ni lui ni son annulation ne se déclarent. L’annulation cite le débit.')
+    expect(lit('il se contre-passe en citant ce débit ; contre-passer le garde')).toBe('il s’annule en citant ce débit ; annuler le garde')
+    expect(lit('Un encaissement déclaré ne se retire pas : il s’annule par une contre-passation de montant opposé.')).toContain('par une annulation de montant')
+    expect(lit('Enregistrer la contre-passation')).toBe('Enregistrer l’annulation')
+    expect(lit('Contre-passation enregistrée')).toBe('Annulation enregistrée')
+    expect(lit('Contre-passé')).toBe('Annulé')
+    expect(lit('à la place de contre-passer, des contre-passations')).toBe('à la place d’annuler, des annulations')
+    expect(lit('la base ne le contre-passe qu’en')).toBe('la base ne l’annule qu’en')
+    expect(pourLEspace('cabinet', 'Contre-passer sa contre-passation')).toBe('Contre-passer sa contre-passation')
+  })
+
+  it('VOC-Q1 (A) : aucun refus des encaissements ne dit « contre-pass… » au client', () => {
+    for (const refus of [...REFUS_ENREGISTREMENT, ...REFUS_RETRAIT, ...REFUS_CONTRE_PASSATION, ...REFUS_CLASSEMENT]) {
+      const client = pourLEspace('client', refus.modele)
+      expect(client, refus.cle).not.toMatch(/contre-pass/i)
+      expect(motsDuCabinet(client), client).toEqual([])
+    }
+  })
+
+  it('VOC-Q1 (A) : « non-assujetti » se lit « non soumis à la TVA », et le garde refuse l’ancienne forme', () => {
+    const lit = (t: string) => pourLEspace('client', t)
+    expect(lit('un particulier, ou un autre non-assujetti')).toBe('un particulier, ou un client non soumis à la TVA')
+    expect(lit('un non-assujetti qui a son SIREN n’est pas un particulier')).toBe('un client non soumis à la TVA qui a son SIREN n’est pas un particulier')
+    expect(motsDuCabinet('un particulier, ou un autre non-assujetti').map((m) => m.split(' : ')[0])).toContain('non-assujetti')
+    expect(motsDuCabinet('Cet encaissement se contre-passe').map((m) => m.split(' : ')[0])).toContain('contre-passer')
+    expect(motsDuCabinet('une adresse (SIREN_SIRET), chez').map((m) => m.split(' : ')[0])).toContain('la maille de l’annuaire')
+    expect(motsDuCabinet('SIREN, SIREN_SIRET ou SIREN_suffixe').map((m) => m.split(' : ')[0])).toContain('la maille de l’annuaire')
+    expect(motsDuCabinet('n° SIREN, ou l’adresse que ton client t’a donnée')).toEqual([])
+  })
+
+  it('VOC-Q1 (A) : chaque mot réécrit change le texte, et ce que le client lit n’a plus aucune forme du cabinet', () => {
+    for (const { de, vers } of MOTS_REECRITS_CLIENT) {
+      expect(vers).not.toBe(de)
+      expect(motsDuCabinet(vers), vers).toEqual([])
+    }
   })
 
   it('un texte absent reste absent', () => {

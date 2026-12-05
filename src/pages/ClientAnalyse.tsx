@@ -125,7 +125,8 @@ function Indicateurs({ ventes, banque }: { ventes: VentesDeLAnalyse; banque: Ban
           ) : (
             <ul style={{ listStyle: 'none', margin: '0 0 8px', padding: 0, lineHeight: 1.7 }}>
               <LigneComparee c={ca.mois} />
-              <LigneComparee c={ca.cumul} />
+              {/* En janvier, le cumul depuis janvier EST le mois : la même ligne se lisait deux fois (vu au parcours du client, 04/12/2026). */}
+              {ca.cumul.libelle !== ca.mois.libelle && <LigneComparee c={ca.cumul} />}
             </ul>
           )}
           <p className="muted" style={{ fontSize: '0.85rem' }}>{SOURCE_CHIFFRE_D_AFFAIRES}</p>
@@ -289,7 +290,8 @@ function EtatEnTableau({ titre, colonne, etat, note, exporter }: {
               ))}
               <tr>
                 <td data-libelle={colonne}><strong>Total</strong></td>
-                <td data-libelle="Factures et avoirs"></td>
+                {/* Sans libellé : repliée en fiche, la cellule vide du total ne montre plus une ligne « Factures et avoirs » sans valeur. */}
+                <td></td>
                 <td data-libelle="Hors taxes"><strong>{formatMoney(etat.centimes / 100)}</strong></td>
               </tr>
             </tbody>

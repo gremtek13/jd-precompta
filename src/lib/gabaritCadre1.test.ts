@@ -19,7 +19,7 @@ function page(o: { fragments?: FragmentTexte[]; filets?: FiletVertical[] } = {})
   }
 }
 
-const TOUT: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 1234.6 }
+const TOUT: Cadre1ARemplir = { recettesDepenses: true, comptabiliteTenue: 'hors_taxe', montantDesImmobilisations: 1234.6, codeDuPraticien: null, dureeDeLaPeriode: null }
 
 describe('planDuCadre1, sur une page construite', () => {
   it('une croix au centre de chaque case cochée, sur la ligne de base de son code ; DA à droite de sa cellule, à l’euro', () => {
@@ -33,9 +33,9 @@ describe('planDuCadre1, sur une page construite', () => {
   })
 
   it('AT pour la franchise ; rien sans case déduite ; un DA nul ne s’écrit pas', () => {
-    const franchise = planDuCadre1(page(), 2, { recettesDepenses: false, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 0.4 })
+    const franchise = planDuCadre1(page(), 2, { recettesDepenses: false, comptabiliteTenue: 'non_assujetti', montantDesImmobilisations: 0.4, codeDuPraticien: null, dureeDeLaPeriode: null })
     expect(franchise.inscriptions).toEqual([{ page: 2, texte: 'X', x: expect.closeTo(503.55, 6), y: 661.4, alignement: 'centre', taille: 9 }])
-    expect(planDuCadre1(page(), 1, CADRE_1_SANS_CASE)).toEqual({ inscriptions: [], codesSansAncrage: [] })
+    expect(planDuCadre1(page(), 1, CADRE_1_SANS_CASE)).toEqual({ inscriptions: [], aSaisir: [], codesSansAncrage: [] })
   })
 
   it('un code absent ou imprimé deux fois, une case trop large ou trop étroite : rien d’écrit, le code rendu sans ancrage', () => {
@@ -49,7 +49,7 @@ describe('planDuCadre1, sur une page construite', () => {
     // Une cellule de DA de 30 points : trop étroite pour un montant.
     const etroite = page({ filets: [filet(188.8), filet(209.6), filet(308.7), filet(328.5), filet(358.5)] })
     expect(planDuCadre1(etroite, 1, TOUT).codesSansAncrage).toEqual(['DA'])
-    expect(planDuCadre1(page({ filets: [] }), 1, TOUT)).toEqual({ inscriptions: [], codesSansAncrage: ['AK', 'CV', 'DA'] })
+    expect(planDuCadre1(page({ filets: [] }), 1, TOUT)).toEqual({ inscriptions: [], aSaisir: [], codesSansAncrage: ['AK', 'CV', 'DA'] })
   })
 })
 
@@ -80,5 +80,49 @@ describe('planDuCadre1, sur la page 1 du modèle 2026', () => {
     const franchise = planDuCadre1(page1, 1, { ...TOUT, comptabiliteTenue: 'non_assujetti' })
     expect(franchise.inscriptions.map((i) => [i.texte, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10]))
       .toEqual([['X', 318.6, 674.2], ['X', 503.6, 661.4], ['1 235', 385.8, 631.9]])
+  })
+
+  it('le code du praticien et AJ (NOT-061, NOT-060) : le peigne de deux cellules retrouvé à droite de leur libellé, « à saisir » après lui', () => {
+    const c3 = planDuCadre1(page1, 1, { ...CADRE_1_SANS_CASE, codeDuPraticien: 'C3' })
+    expect(c3.codesSansAncrage).toEqual([])
+    expect(c3.aSaisir).toEqual([])
+    expect(c3.inscriptions.map((i) => [i.texte, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10]))
+      .toEqual([['C', 524.3, 707.7], ['3', 545, 707.7]])
+    const aSaisir = planDuCadre1(page1, 1, { ...CADRE_1_SANS_CASE, codeDuPraticien: 'a_saisir', dureeDeLaPeriode: 'a_saisir' })
+    expect(aSaisir.inscriptions).toEqual([])
+    expect(aSaisir.aSaisir.map((i) => [i.texte, Math.round(i.x * 10) / 10, Math.round(i.y * 10) / 10, i.alignement]))
+      // Jamais dans le peigne, que le filet du milieu barrait (relecture à l'œil du 05/12/2026) : après son filet de droite (555,3)
+      // pour le code, dans la marge ; après « mois » (309,7 + 18,3), collé au peigne de AJ.
+      .toEqual([['à saisir', 558.3, 707.7, 'gauche'], ['à saisir', 331, 742.7, 'gauche']])
+  })
+})
+
+describe('planDuCadre1, le peigne sur une page construite', () => {
+  const libelle = (texte: string, x: number, y: number, largeur: number): FragmentTexte => ({ texte, x, y, largeur, hauteur: 7 })
+  const peigne = (o: { fragments?: FragmentTexte[]; filets?: FiletVertical[] }) => planDuCadre1(
+    { fragments: o.fragments ?? [libelle('Code activité pour les', 435.3, 712, 74.4), code('AJ', 254.8, 742.7)],
+      filets: o.filets ?? [filet(513.9, 690, 720), filet(534.6, 690, 720), filet(555.3, 690, 720), filet(269, 738, 752), filet(288.9, 738, 752), filet(308.7, 738, 752)] },
+    1, { ...CADRE_1_SANS_CASE, codeDuPraticien: 'C3', dureeDeLaPeriode: 'a_saisir' })
+
+  it('sans libellé, imprimé deux fois, ou des cellules hors de 14 à 30 points : rien d’écrit, la case dite sans ancrage', () => {
+    expect(peigne({}).codesSansAncrage).toEqual([])
+    expect(peigne({ fragments: [code('AJ', 254.8, 742.7)] }).codesSansAncrage).toEqual(['code du praticien médical'])
+    const deux = [libelle('Code activité pour les', 435.3, 712, 74.4), libelle('Code activité pour les', 30, 712, 74.4), code('AJ', 254.8, 742.7)]
+    expect(peigne({ fragments: deux }).codesSansAncrage).toEqual(['code du praticien médical'])
+    // Une seule cellule de 41 points : pas un peigne de deux caractères.
+    const large = peigne({ filets: [filet(513.9, 690, 720), filet(555.3, 690, 720), filet(269, 738, 752), filet(288.9, 738, 752), filet(308.7, 738, 752)] })
+    expect(large.codesSansAncrage).toEqual(['code du praticien médical'])
+    expect(large.inscriptions).toEqual([])
+    expect(peigne({ filets: [] })).toEqual({ inscriptions: [], aSaisir: [], codesSansAncrage: ['code du praticien médical', 'AJ'] })
+  })
+
+  it('« à saisir » après le peigne : après son filet de droite, ou après le texte imprimé qui le suit de près, jamais un texte plus loin', () => {
+    const seul = peigne({}).aSaisir.map((i) => [Math.round(i.x * 10) / 10, i.alignement])
+    expect(seul).toEqual([[311.7, 'gauche']])
+    const mois = peigne({ fragments: [libelle('Code activité pour les', 435.3, 712, 74.4), code('AJ', 254.8, 742.7), libelle('mois', 309.7, 742.7, 18.3)] })
+    expect(mois.aSaisir.map((i) => Math.round(i.x * 10) / 10)).toEqual([331])
+    // Un texte à plus de 8 points du peigne ne le suit pas : « à saisir » reste collé au filet.
+    const loin = peigne({ fragments: [libelle('Code activité pour les', 435.3, 712, 74.4), code('AJ', 254.8, 742.7), libelle('mois', 330, 742.7, 18.3)] })
+    expect(loin.aSaisir.map((i) => Math.round(i.x * 10) / 10)).toEqual([311.7])
   })
 })

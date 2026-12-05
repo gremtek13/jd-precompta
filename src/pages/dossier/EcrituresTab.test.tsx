@@ -807,10 +807,17 @@ describe('EcrituresTab — une recherche filtre l’affichage, jamais le FEC', (
     URL.createObjectURL = (b: Blob | MediaSource) => { blobs.push(b as Blob); return 'blob:essai' }
     URL.revokeObjectURL = () => {}
     const clic = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { noms.push(this.download) })
+    const erreurs = vi.spyOn(console, 'error')
+    // L'export vers un logiciel levé (son vrai état depuis le 17/11/2026) : ses deux boutons frères sont montés ensemble.
+    drapeauExport.leve = true
     try {
       monter()
       await screen.findByText('606100')
       await act(async () => { screen.getByRole('button', { name: /Exporter FEC/ }).click() })
+      // Un seul bouton, et aucune clé en double : la sienne n'est plus celle de l'export vers un logiciel, son frère (React les
+      // confondait et montrait le bouton deux fois, banc du 04/12/2026).
+      expect(screen.getAllByRole('button', { name: 'FEC et sa description (ZIP)' })).toHaveLength(1)
+      expect(erreurs.mock.calls.filter((a) => a.some((x) => String(x).includes('same key')))).toEqual([])
       await act(async () => { screen.getByRole('button', { name: 'FEC et sa description (ZIP)' }).click() })
       await waitFor(() => expect(noms).toHaveLength(1))
       expect(noms[0]).toMatch(/FEC\d{8}\.zip$/)
@@ -820,8 +827,31 @@ describe('EcrituresTab — une recherche filtre l’affichage, jamais le FEC', (
       expect(await zip.file(nomDuFec)!.async('string')).toBe(telecharge.fichiers[0].contenu)
     } finally {
       clic.mockRestore()
+      erreurs.mockRestore()
       URL.createObjectURL = avant.creer
       URL.revokeObjectURL = avant.revoquer
+    }
+  })
+})
+
+// DEMO11 (04/12/2026) : « FEC et sa description » et l'export vers un logiciel, deux frères de la même rangée, portaient la même
+// clé (`<dossier>-<année>`) ; React le disait dans la console à chaque rendu de l'onglet (le banc de la démonstration le comptait).
+describe('EcrituresTab — les boutons d’export ont chacun leur clé', () => {
+  it('aucun avertissement de clé en double à l’ouverture d’un exercice', async () => {
+    drapeauExport.leve = true
+    poser({
+      pieces: [piece()],
+      ecritures_brouillon: [ecriture({ id: 'e1', compte: '606100', montant: 100 }), ecriture({ id: 'e2', compte: '445660', montant: 20 })],
+    })
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      monter()
+      await screen.findByText('606100')
+      expect(screen.getByRole('button', { name: 'FEC et sa description (ZIP)' })).toBeDefined()
+      await screen.findByRole('button', { name: /Exporter vers un logiciel comptable/ })
+      expect(erreurs.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
+    } finally {
+      erreurs.mockRestore()
     }
   })
 })

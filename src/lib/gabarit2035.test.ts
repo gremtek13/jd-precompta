@@ -361,6 +361,20 @@ describe('sur le formulaire officiel livré dans le dépôt', () => {
     expect(inscriptions[1].x).toBeLessThan(250)
   })
 
+  it('écrit la nature de l’activité passé le filet de sa cellule grisée, bornée par la case du code des praticiens', async () => {
+    // Relecture à l'œil du 05/12/2026 : écrite 8 points après son libellé (x ≈ 122,9), l'activité était barrée par le filet qui
+    // ferme la cellule grisée (209,6), et un libellé de NAF long recouvrait « Code activité pour les praticiens médicaux » (431,1).
+    const pages = await lireModele()
+    const { inscriptions } = planDeRemplissage(new Map(), new Map(), { nom: null, activite: 'Activités des infirmiers', siret: null }, pages)
+    expect(inscriptions).toHaveLength(1)
+    expect(inscriptions[0].page).toBe(1)
+    expect(inscriptions[0].x).toBeCloseTo(209.6 + 6, 0)
+    expect(inscriptions[0].x + inscriptions[0].largeurMax!).toBeCloseTo(431.1 - 4, 0)
+    // Le nom garde sa place, et sa zone court jusqu'au bord du cadre.
+    const nom = planDeRemplissage(new Map(), new Map(), { nom: 'Cabinet Test', activite: null, siret: null }, pages).inscriptions[0]
+    expect(nom.x + nom.largeurMax!).toBeCloseTo(555.3 - 4, 0)
+  })
+
   it('trouve la grille du SIRET à quatorze cases sur les deux pages', async () => {
     const pages = await lireModele()
     const page1 = grilleDeSaisie(pages[0], 'N° SIRET', 14)

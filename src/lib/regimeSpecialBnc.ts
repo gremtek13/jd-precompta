@@ -25,6 +25,13 @@ import type { ModeComptable, StatutLigneBancaire } from './types'
 // par un relevé. Non saisi ou illisible, rien ne s'ajuste, comme hier, et la phrase le dit ; une activité saisonnière ou
 // intermittente, que l'application ne connaît pas, ne s'ajuste pas (§ 138) : la phrase le dit. L'excès se juge en centimes exacts
 // (`recettes x 365 > seuil x 100 x jours`) ; les recettes annualisées se disent à l'euro inférieur.
+//
+// LES DÉBOURS ET LES RÉTROCESSIONS RETRANCHÉS (MIC-015, 04/12/2026 ; BOI-BNC-DECLA-20-10, version du 19/08/2026, § 80, relu le
+// 04/12/2026) : les débours payés pour le compte des clients et les honoraires rétrocédés à des confrères sont exclus des recettes
+// qui se comparent au seuil (l'exemple du § 80 : 75 000 € dont 10 000 € rétrocédés, 65 000 € de recettes). Ils se retranchent du
+// chiffre d'affaires de chaque année de référence, comptés comme la 2035 les porte en AB et AC (lib/deboursEtRetrocessions.ts),
+// AVANT l'ajustement de l'année du début ; la phrase dit ce qui a été retranché. Ils étaient comptés au brut : un titulaire qui
+// rétrocède à ses remplaçants pouvait se voir dire hors du régime à tort.
 
 /**
  * Le seuil du régime déclaratif spécial, en euros, par année du RÉGIME jugé (le seuil s'applique « pour la détermination du régime
@@ -45,6 +52,8 @@ export interface EntreesDuRegimeSpecial {
   mode: ModeComptable
   /** Le chiffre d'affaires d'une période, en centimes (`chiffreDAffairesDesSources`). */
   chiffreDAffaires: (debut: string, fin: string) => number
+  /** Les débours et les honoraires rétrocédés d'une période, en centimes (`deboursEtRetrocessionsDesSources`). OBLIGATOIRE. */
+  retranchements: (debut: string, fin: string) => number
   /** Un mois couvert jusqu'à sa fin par un relevé contrôlé (`moisRecusDuReleve`). */
   moisRecu: (mois: string) => boolean
   releve: readonly MouvementDuReleve[]
@@ -62,8 +71,9 @@ export function debutDeLActiviteLu(dossierId: string, parametres: LectureDesPara
 
 /** Ce qu'une année de référence a été pour le jugement : entière, ajustée au début d'activité, ou sans activité. */
 export type AnneeDeReference =
-  | { nature: 'entiere'; annee: number; recettes: number }
-  | { nature: 'ajustee'; annee: number; recettes: number; debut: string; jours: number }
+  // `recettes` : le chiffre d'affaires moins `retranches`, les débours et les rétrocessions de l'année (MIC-015), en centimes.
+  | { nature: 'entiere'; annee: number; recettes: number; retranches: number }
+  | { nature: 'ajustee'; annee: number; recettes: number; retranches: number; debut: string; jours: number }
   | { nature: 'sans_activite'; annee: number }
 
 export type RegimeSpecialBnc =
@@ -102,10 +112,12 @@ function referenceDe(e: EntreesDuRegimeSpecial, annee: number): AnneeDeReference
   if (debut !== null && debut > debutAnnee) {
     // Les mois d'avant le début n'ont pas d'activité : seuls le mois du début et les suivants doivent être couverts.
     if (!periodeLisible(e, `${debut.slice(0, 7)}-01`, fin)) return null
-    return { nature: 'ajustee', annee, recettes: e.chiffreDAffaires(debutAnnee, fin), debut, jours: joursDActivite(debut) }
+    const retranches = e.retranchements(debutAnnee, fin)
+    return { nature: 'ajustee', annee, recettes: e.chiffreDAffaires(debutAnnee, fin) - retranches, retranches, debut, jours: joursDActivite(debut) }
   }
   if (!periodeLisible(e, debutAnnee, fin)) return null
-  return { nature: 'entiere', annee, recettes: e.chiffreDAffaires(debutAnnee, fin) }
+  const retranches = e.retranchements(debutAnnee, fin)
+  return { nature: 'entiere', annee, recettes: e.chiffreDAffaires(debutAnnee, fin) - retranches, retranches }
 }
 
 // Le seuil dépassé, en centimes exacts ; une année sans activité ne le dépasse jamais (§ 134).
@@ -151,8 +163,11 @@ export function phraseDuRegimeSpecial(r: Extract<RegimeSpecialBnc, { etat: 'juge
   const n1 = r.annee - 1
   const n2 = r.annee - 2
   const [refN1, refN2] = r.references
-  const recettes = `Recettes hors taxes encaissées : ${recettesDites(refN2)}, ${recettesDites(refN1)} ; `
-    + `seuil du régime déclaratif spécial pour ${r.annee} : ${formatMoney(r.seuil)}.`
+  const retranches = r.references.filter((x) => x.nature !== 'sans_activite' && x.retranches !== 0)
+    .map((x) => x.nature === 'sans_activite' ? '' : `${formatMoney(x.retranches / 100)} en ${x.annee}`)
+  const recettes = `Recettes hors taxes encaissées : ${recettesDites(refN2)}, ${recettesDites(refN1)}`
+    + (retranches.length === 0 ? '' : `, débours et honoraires rétrocédés retranchés (${retranches.join(', ')})`)
+    + ` ; seuil du régime déclaratif spécial pour ${r.annee} : ${formatMoney(r.seuil)}.`
   const ajustee = r.references.some((x) => x.nature === 'ajustee')
   const reserves = (r.debutInconnu
     ? ' Début d’activité non saisi dans Cotisations : aucune année n’est ajustée au temps d’activité.'

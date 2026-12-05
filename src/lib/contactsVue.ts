@@ -7,7 +7,7 @@ import {
   type CibleContact, type CleRefusEffacementContact, type CleRefusEnregistrementContact, type CleRefusRepriseContact,
   type CleRefusRetraitContact, type ContactPourSiret, type RefusContact, type SaisieContact,
 } from './contacts'
-import type { EspaceVentes } from './espaceVentes'
+import { pourLEspace, type EspaceVentes } from './espaceVentes'
 import type { ArticleExoneration, Contact, TypeClient } from './types'
 
 // LA LISTE DES CONTACTS, SA SAISIE ET SES GESTES (espace client, étape A4b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT,
@@ -30,6 +30,15 @@ export const LIBELLES_TYPE_CONTACT: Readonly<Record<TypeClient, string>> = {
   organisme_public: 'un organisme public (Chorus Pro)',
   non_assujetti: 'un particulier, ou un autre non-assujetti',
   etranger: 'établi hors de France',
+}
+
+/**
+ * Le libellé d'un type dans les mots de l'espace qui le lit (VOC-Q1 (A)) : celui du formulaire de la facture au cabinet ; au
+ * client, « non-assujetti » dit « non soumis à la TVA » (`REECRITURES_CLIENT`). Le fichier d'export et l'import gardent
+ * `LIBELLES_TYPE_CONTACT`, que l'import relit ; il accepte aussi la forme du client (`typePropose`).
+ */
+export function libelleTypeContact(espace: EspaceVentes, type: TypeClient): string {
+  return pourLEspace(espace, LIBELLES_TYPE_CONTACT[type])
 }
 
 // ── La saisie : tout en texte, comme les champs ───────────────────────────────────────────────────────────────────────
@@ -212,7 +221,7 @@ export function infoDesSoins(espace: EspaceVentes, articleExoneration: ArticleEx
   const regle = 'ni particulier — un non-assujetti sans SIREN — ni client établi hors de France, qui pourraient être des patients. '
     + 'Un autre non-assujetti, une association par exemple, s’y range avec son SIREN.'
   return espace === 'client'
-    ? `Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges ici ${regle}`
+    ? pourLEspace(espace, `Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges ici ${regle}`)
     : `Ce dossier dispense des soins exonérés (art. 261, 4, 1° du CGI) : il ne range ${regle}`
 }
 

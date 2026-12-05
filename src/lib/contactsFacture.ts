@@ -3,7 +3,7 @@ import { nomDansUnRefus, sansBlancsAuxBords } from './articles'
 import { enumeration } from './articlesFacture'
 import { REFUS_ENREGISTREMENT_CONTACT, regleDesSoins, saisieQuiPart, type RefusContact, type SaisieContact } from './contacts'
 import {
-  LIBELLES_TYPE_CONTACT, champsDeRechercheContact, contactsAffiches, delaiAffiche, identifiantAffiche, soinsDuContact,
+  LIBELLES_TYPE_CONTACT, champsDeRechercheContact, libelleTypeContact, contactsAffiches, delaiAffiche, identifiantAffiche, soinsDuContact,
   type CleSoins,
 } from './contactsVue'
 import type { EspaceVentes } from './espaceVentes'
@@ -319,7 +319,10 @@ export interface ConfirmationDuChoix {
 export function confirmationDuChoixDeContact(espace: EspaceVentes, contact: { nom: string }, remplace: readonly string[]): ConfirmationDuChoix {
   return {
     titre: 'Remplacer le client de la facture ?',
-    phrase: `Choisir le client ${dit(contact.nom)} remplace ${enumeration(remplace)} de cette facture.`,
+    // Le type dit « non-assujetti » au cabinet : le client lit le libellé de ses mots (VOC-Q1 (A)), sans toucher à un nom saisi.
+    phrase: `Choisir le client ${dit(contact.nom)} remplace ${enumeration(remplace.map((r) => espace === 'client'
+      ? r.split(LIBELLES_TYPE_CONTACT.non_assujetti).join(libelleTypeContact('client', 'non_assujetti'))
+      : r))} de cette facture.`,
     reste: espace === 'client'
       ? 'La facture garde sa copie du client : la modifier ensuite ne change pas ton fichier de clients.'
       : 'La facture garde sa copie du client : la modifier ensuite ne change pas le fichier des clients du dossier.',

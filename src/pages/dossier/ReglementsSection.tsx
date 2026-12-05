@@ -207,7 +207,7 @@ export default function ReglementsSection(props: Props) {
             <span className="muted">
               — {totaux.nombre} {totaux.nombre > 1 ? 'règlements' : 'règlement'}
               {totaux.retires > 0 && `, sans ${totaux.retires > 1 ? `les ${totaux.retires} retirés` : 'le retiré'}`}
-              {' '}(une contre-passation vient en moins ; la recherche ne change pas ce total).
+              {' '}({pourLEspace(espace, 'une contre-passation vient en moins ; la recherche ne change pas ce total')}).
             </span>
           </p>
           {totaux.parMoyen.length > 0 && (
@@ -331,7 +331,7 @@ function LigneDuReglement({ l, espace, onOuvrir }: { l: LigneReglement; espace: 
             : l.contrePassation
               ? <span className="badge badge-warning">Annulation</span>
               : l.contrePasse
-                ? <span className="badge badge-neutral">Contre-passé</span>
+                ? <span className="badge badge-neutral">{pourLEspace(espace, 'Contre-passé')}</span>
                 : <span className="badge badge-ok">Enregistré</span>}
           {l.parLeClient && (
             <span
