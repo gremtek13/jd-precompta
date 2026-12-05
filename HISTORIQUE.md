@@ -59531,3 +59531,10 @@ saisir ») sans champ où le saisir, et `vehicules-au-reel-a-reprendre` bloque �
 chaque pièce de loyer, préparée 27, `usage_mixte` ; CC = part non déductible × part professionnelle) dépend de VEHPLAF-Q3 et PARTND-Q4,
 non tranchées, et ne couvre pas un loyer prélevé sans pièce ni un échéancier qui justifie plusieurs prélèvements : rien n'est codé,
 VEHLOC-Q1 au cabinet (elle remplace VEHCLO-Q1).
+
+### 05/12/2026 — LA FICHE D'UNE PIÈCE : LA CLÉ DE LA PART GARDÉE, « REMPLACER LA PART » SUR SON GENRE (SANS MIGRATION)
+
+La clé distincte de la section de la part (sœur de celle des achats) a son test d'écran (`FichePiece.factureRecue.test.tsx` : aucun
+« two children with the same key », les deux drapeaux levés ; la clé d'hier remise, il rougit). « Remplacer la part » s'ouvre sur le
+genre de la part en place, ses valeurs préremplies (`saisieDeLaPartEnPlace` ; une fraction sans pourcentage entier laisse le champ
+vide). La période d'une activité commencée en cours d'année sur la 2035-E n'est pas codée : 48-Q6 la laisse à la main, question rendue.

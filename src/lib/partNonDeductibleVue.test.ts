@@ -4,6 +4,7 @@ import { PART_NON_DEDUCTIBLE_PREVUE, partAuCentime, partDUsageMixte } from './pa
 import {
   COLONNES_DE_LA_PART, confirmationDeLaPose, confirmationDuRetraitDeLaPart, gestesDeLaPart, jugerLesRepas, jugerLUsageMixte,
   partDite, REFUS_DE_LA_GARDE_SOUS_LA_PART, SELECTION_DE_LA_PART, REFUS_DES_FONCTIONS_DE_LA_PART, type PartJugee, type PieceEtSaPart,
+  saisieDeLaPartEnPlace,
 } from './partNonDeductibleVue'
 
 // LA PART NON DÉDUCTIBLE D'UNE PIÈCE, À L'ÉCRAN (conception 64, § 8, point 4) : le drapeau baissé, les refus de la base
@@ -168,5 +169,20 @@ describe('la part non déductible à l’écran : la part posée et les confirma
     expect(retrait).toContain('« restaurant.pdf »')
     expect(retrait).toContain('16,50 € personnels')
     expect(retrait).toContain('40,00 € TTC, redevient une charge')
+  })
+})
+
+describe('la part non déductible à l’écran : la saisie que « Remplacer la part » propose', () => {
+  it('le genre de la part en place et ses valeurs ; sans part, les repas et des champs vides', () => {
+    expect(saisieDeLaPartEnPlace(piece())).toEqual({ raison: 'repas', nombreDeRepas: '', pourcentage: '' })
+    expect(saisieDeLaPartEnPlace(piece({ part_personnelle_raison: 'repas', part_personnelle_centimes: 1650, repas_nombre: 3 })))
+      .toEqual({ raison: 'repas', nombreDeRepas: '3', pourcentage: '' })
+    const mixte = { part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 1200 } as const
+    expect(saisieDeLaPartEnPlace(piece({ ...mixte, usage_pro_numerateur: 70, usage_pro_denominateur: 100 })))
+      .toEqual({ raison: 'usage_mixte', nombreDeRepas: '', pourcentage: '70' })
+    expect(saisieDeLaPartEnPlace(piece({ ...mixte, usage_pro_numerateur: 3, usage_pro_denominateur: 4 })).pourcentage).toBe('75')
+    // Une fraction qui ne s'écrit pas en pourcentage entier : le champ reste vide, jamais un arrondi.
+    expect(saisieDeLaPartEnPlace(piece({ ...mixte, usage_pro_numerateur: 2, usage_pro_denominateur: 3 })))
+      .toEqual({ raison: 'usage_mixte', nombreDeRepas: '', pourcentage: '' })
   })
 })

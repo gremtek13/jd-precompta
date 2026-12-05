@@ -24,6 +24,7 @@ const faux = vi.hoisted(() => ({
   original: null as unknown,
   porte: null as Promise<void> | null,
   ecritures: [] as string[],
+  partLevee: false,
 }))
 
 vi.mock('../../lib/achatsClient', async (original) => ({
@@ -32,6 +33,12 @@ vi.mock('../../lib/achatsClient', async (original) => ({
 }))
 // La section des achats du client (B5) a ses propres tests : ici, elle ne lit rien.
 vi.mock('./AchatDeLaPiece', () => ({ default: () => null }))
+// La part non déductible (conception 64) : son drapeau levé pour le seul cas des clés, sa section muette (elle a ses tests).
+vi.mock('../../lib/partNonDeductible', async (original) => ({
+  ...await original<typeof import('../../lib/partNonDeductible')>(),
+  get PART_NON_DEDUCTIBLE_PREVUE() { return faux.partLevee },
+}))
+vi.mock('./PartNonDeductibleDeLaPiece', () => ({ default: () => null }))
 vi.mock('../../lib/factureRecueLecture', () => ({
   lireLOriginalRecu: async (dossierId: string, chemin: string) => {
     faux.lectures.push(`${dossierId} ${chemin}`)
@@ -92,7 +99,8 @@ const original = (xml: string): OriginalRecu => ({ octets: octetsDe(xml), sirenD
 
 afterEach(() => {
   cleanup()
-  faux.achatsLeves = true; faux.lectures = []; faux.original = null; faux.porte = null; faux.ecritures = []
+  faux.achatsLeves = true; faux.lectures = []; faux.original = null; faux.porte = null; faux.ecritures = []; faux.partLevee = false
+  vi.restoreAllMocks()
 })
 
 describe('FichePiece — « Lire la facture électronique » (B4R-Q1)', () => {
@@ -136,5 +144,15 @@ describe('FichePiece — « Lire la facture électronique » (B4R-Q1)', () => {
     cleanup()
     monter(pieceRecue(), 'Exercice 2026 validé')
     expect(screen.queryByRole('button', { name: 'Lire la facture électronique' })).toBeNull()
+  })
+
+  // Les sections des achats et de la part non déductible sont sœurs : sous la même clé (`piece.id`), React journalisait
+  // « Encountered two children with the same key » (vu au banc le 04/12/2026, les deux drapeaux levés).
+  it('les deux drapeaux levés : les sections des achats et de la part ne portent pas la même clé', () => {
+    faux.partLevee = true
+    const erreurs = vi.spyOn(console, 'error').mockImplementation(() => {})
+    monter()
+    const memeCle = erreurs.mock.calls.filter((args) => args.some((a) => typeof a === 'string' && /two children with the same key/.test(a)))
+    expect(memeCle).toEqual([])
   })
 })
