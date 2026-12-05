@@ -59556,3 +59556,15 @@ Question au cabinet : CLI6-Q1 (en janvier, ouvrir les écrans annuels sur la der
 - La question de la fermeture de la fenêtre des encaissements nommait « la contre-passation » au client, hors de `pourLEspace`.
 - Chacun prouvé par un test rouge avant la correction (`espaceVentes.test.ts`, `EncaissementsFactureModal.test.tsx`) ; le compte du
   tutoiement d'`espaceVentes.ts` passe de 61 à 63. Relu sans défaut : les règles 2035 (NOT-061/060/014), AMT-003, MIC-015, le mandat.
+
+### 05/12/2026 — GRP-054, GRP-055 ET GRP-056 : LES AMENDES DE LA DAS2 DITES ET CHIFFRÉES (SANS MIGRATION)
+
+(Agent architecte ; aucun outil de la base.) Trois règles « à la main » de la comparaison n° 8, sans décision du cabinet. Textes relus
+le 05/12/2026 sur Légifrance : CGI, art. 1736, I-1 (version du 01/07/2026) — 50 % des sommes non déclarées, sauf la première infraction
+de l'année civile et des trois précédentes réparée « avant la fin de l'année au cours de laquelle la déclaration devait être souscrite »
+(le référentiel écrivait « l'année qui suit » : la loi est reprise) ; art. 1738, 2 — 15 € par bénéficiaire hors de la voie électronique ;
+BOI-BIC-DECLA-30-70-20, § 420 et 430. `lib/sanctionsDeLaDas2.ts`, pur, chiffre les deux amendes sur les bénéficiaires que l'état range
+« à déclarer » (3 000 € → 1 500 € ; trois bénéficiaires → 45 €) ; la phrase entière sous l'état de Clôture, la courte dans le détail de
+`das2-a-deposer`. Ni la première infraction ni l'obligation électronique ne se devinent : dites sous condition. Empreinte `checklist`
+inchangée (l'année du banc ne déclare personne). Écartées : NOT-095 et FRA-018, déjà dites par la carte des véhicules (la comparaison se trompe en partie) ;
+NOT-001 (la majoration de 0,2 % d'une liasse sans droits n'est pas nette au texte) ; SAN-045 (art. 154 bis A ne dit pas la réciproque).

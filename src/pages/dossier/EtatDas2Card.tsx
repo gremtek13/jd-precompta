@@ -7,6 +7,7 @@ import {
 } from '../../lib/etatDas2'
 import { telechargerTexte } from '../../lib/fec'
 import { formatDate, formatMoney } from '../../lib/format'
+import { phraseDesSanctionsDeLaDas2 } from '../../lib/sanctionsDeLaDas2'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 
@@ -124,6 +125,8 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
             </div>
           )}
           <p className="muted">{PHRASE_A_SAISIR}</p>
+          {/* GRP-054 à GRP-056 (comparaison n° 8) : les deux amendes chiffrées sur les bénéficiaires à déclarer, lib/sanctionsDeLaDas2.ts. */}
+          {phraseDesSanctionsDeLaDas2(etat.aDeclarer) && <p className="muted">{phraseDesSanctionsDeLaDas2(etat.aDeclarer)}</p>}
         </>
       )}
       <ListeAPart titre="Payées sans bénéficiaire lu — à compléter, comptées à part" pieces={etat.sansBeneficiaire} avecMontant />
