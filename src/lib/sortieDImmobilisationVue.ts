@@ -203,6 +203,10 @@ export const PHRASE_DES_ECRITURES =
   + 'à la veille et compte la plus ou moins-value ; la concordance montre l’écart de la dotation de ce bien. Le prix encaissé au '
   + 'relevé se classe hors des recettes, jamais en ligne 1 : il compterait deux fois.'
 
+// Le drapeau des écritures levé (SORTIE3), la phrase d'avant mentirait — l'écriture de la sortie se dit alors par son état
+// (lib/etatDeLaSortieEcrite.ts) — ; seule reste vraie sa dernière phrase, que l'écran dit seule (vu au banc le 04/12/2026).
+export const PHRASE_DU_PRIX_ENCAISSE = 'Le prix encaissé au relevé se classe hors des recettes, jamais en ligne 1 : il compterait deux fois.'
+
 /** Le calcul, ligne par ligne, tel qu'il s'affiche avant le clic (les colonnes du cadre II de la 2035-SD, puis le partage). */
 export function lignesDuCalcul(s: SortieDUnBien, quotePart: Fraction): { libelle: string; valeur: string }[] {
   const mixte = quotePart.numerateur !== quotePart.denominateur

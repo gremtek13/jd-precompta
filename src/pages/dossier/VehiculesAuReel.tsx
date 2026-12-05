@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { formatDate } from '../../lib/format'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AUCUNE_LIGNE_RETIREE, retenirLaVersionLue } from '../../lib/versionLue'
@@ -20,6 +21,11 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // poser, modifier (la version lue retenue, `modifiee_le`), retirer —, chacun sous le verrou `vehiculeEnCours` posé avant le `try`
 // et relâché après la relecture, son erreur lue et dite. Une année figée, tenue au barème, ou dont le cadre 7 n'est pas lu en
 // entier le dit et n'offre aucun geste ; une lecture ratée non plus. Rien de ce qui se dit ici n'entre encore dans la 2035.
+
+// Une liste déroulante prend la largeur de sa plus longue option (« Ordinateur portable (acquis le 18/06/2026) », « Hors du plafond
+// (utilitaire, taxi, ambulance…) ») : à 390 px, chaque champ de la rangée sortait de la carte de 17 px (banc, 04/12/2026, le drapeau
+// levé). Une largeur en pourcentage la rend compressible : le champ se règle sur la rangée, l'option se lit à l'ouverture.
+const SELECT_COMPRESSIBLE = { width: '100%', minWidth: 0 } as const
 
 interface Props {
   dossierId: string
@@ -181,7 +187,7 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
               <div className="field-row aligne-bas" style={{ flexWrap: 'wrap' }}>
                 <label className="field">
                   Véhicule
-                  <select value={saisie.sorte} disabled={occupe || remplace !== null}
+                  <select style={SELECT_COMPRESSIBLE} value={saisie.sorte} disabled={occupe || remplace !== null}
                     onChange={(e) => changer({ sorte: e.target.value as SaisieDuVehicule['sorte'] })}>
                     <option value="bien">Un bien du registre</option>
                     <option value="location">Un véhicule loué (LLD, crédit-bail)</option>
@@ -190,10 +196,10 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
                 {saisie.sorte === 'bien' ? (
                   <label className="field">
                     Bien du registre
-                    <select value={saisie.immobilisationId} disabled={occupe || remplace !== null}
+                    <select style={SELECT_COMPRESSIBLE} value={saisie.immobilisationId} disabled={occupe || remplace !== null}
                       onChange={(e) => changer({ immobilisationId: e.target.value })}>
                       <option value="">—</option>
-                      {lus.biens.map((b) => <option key={b.id} value={b.id}>{b.libelle} (acquis le {b.date_acquisition})</option>)}
+                      {lus.biens.map((b) => <option key={b.id} value={b.id}>{b.libelle} (acquis le {formatDate(b.date_acquisition)})</option>)}
                     </select>
                   </label>
                 ) : (
@@ -205,7 +211,7 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
                 )}
                 <label className="field">
                   Genre fiscal
-                  <select value={saisie.genre} disabled={occupe} onChange={(e) => changer({ genre: e.target.value as SaisieDuVehicule['genre'] })}>
+                  <select style={SELECT_COMPRESSIBLE} value={saisie.genre} disabled={occupe} onChange={(e) => changer({ genre: e.target.value as SaisieDuVehicule['genre'] })}>
                     <option value="voiture_particuliere">Voiture particulière (plafonnée)</option>
                     <option value="hors_du_plafond">Hors du plafond (utilitaire, taxi, ambulance…)</option>
                   </select>
@@ -217,7 +223,7 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
                 </label>
                 <label className="field">
                   Norme du CO2
-                  <select value={saisie.norme} disabled={occupe} onChange={(e) => changer({ norme: e.target.value as SaisieDuVehicule['norme'] })}>
+                  <select style={SELECT_COMPRESSIBLE} value={saisie.norme} disabled={occupe} onChange={(e) => changer({ norme: e.target.value as SaisieDuVehicule['norme'] })}>
                     <option value="">Non dite</option>
                     <option value="wltp">WLTP</option>
                     <option value="nedc">Ancienne (NEDC)</option>
