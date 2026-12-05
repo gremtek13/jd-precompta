@@ -11,10 +11,14 @@ import { formatMoney } from './format'
 //          applicable « en cas de première infraction commise au cours de l'année civile en cours et des trois années
 //          précédentes », quand l'omission est réparée, spontanément ou à la première demande de l'administration, « avant la
 //          fin de l'année au cours de laquelle la déclaration devait être souscrite ». (Le référentiel, GRP-055, écrivait
-//          « avant la fin de l'année qui suit » : c'est le texte de la loi qui est repris ici.)
+//          « avant la fin de l'année qui suit » : c'est le texte de la loi qui est repris ici.) Second alinéa du même 1 (relu
+//          le 05/12/2026, la relecture du lot : la phrase de l'état le taisait, et une seule exception s'y lisait comme la
+//          seule) : la régularisation des trois années précédentes, sans amende, sur une première demande, quand le déclarant
+//          justifie, « notamment par une attestation des bénéficiaires », que les sommes ont été comprises dans leurs propres
+//          déclarations déposées dans les délais légaux. Aucun plancher ni plafond au 1 du I.
 //   [1738] CGI, art. 1738, 2 (LEGIARTI000037312444, en vigueur depuis le 12/08/2018) : le non-respect de l'obligation de
 //          déclarer par voie électronique les sommes versées à des tiers entraîne « une amende de 15 € par bénéficiaire de ces
-//          sommes ».
+//          sommes » — sans plancher ni plafond (les 60 € et 150 € du même article ne visent que son 1, relu le 05/12/2026).
 //   [B420] BOI-BIC-DECLA-30-70-20 (8661-PGP) § 420 : l'absence de déclaration des sommes versées est sanctionnée par l'amende
 //          du 1 du I de l'article 1736 ; § 430 : le 2 de l'article 1738 sanctionne le dépôt hors de la voie électronique, quand
 //          le déclarant y est tenu, de 15 € par bénéficiaire.
@@ -79,7 +83,10 @@ export function phraseDesSanctionsDeLaDas2(aDeclarer: readonly BeneficiaireADecl
     + `(CGI, art. 1736, I-1 ; BOI-BIC-DECLA-30-70-20, § 420) : ${euros(s.amendeDuDefautCentimes)} sur les `
     + `${euros(s.sommesCentimes)} à déclarer ci-dessus. Elle ne s’applique pas à une première infraction commise au cours de `
     + 'l’année civile en cours et des trois années précédentes, réparée spontanément ou à la première demande de '
-    + 'l’administration avant la fin de l’année au cours de laquelle la déclaration devait être souscrite. Déposée autrement '
+    + 'l’administration avant la fin de l’année au cours de laquelle la déclaration devait être souscrite. Ni à la '
+    + 'régularisation des trois années précédentes demandée pour la première fois, quand le déclarant justifie, notamment par '
+    + 'une attestation des bénéficiaires, que les sommes non déclarées ont été comprises dans leurs propres déclarations '
+    + 'déposées dans les délais légaux (même article, I-1, second alinéa). Déposée autrement '
     + 'que par voie électronique quand le déclarant y est tenu, la déclaration coûte une amende de 15 € par bénéficiaire '
     + `(CGI, art. 1738, 2 ; même BOFiP, § 430) : ${euros(s.amendeHorsVoieElectroniqueCentimes)} pour ${qui}.`
 }
@@ -89,6 +96,7 @@ export function phraseCourteDesSanctionsDeLaDas2(aDeclarer: readonly Beneficiair
   const s = sanctionsDeLaDas2(aDeclarer)
   if (!s) return undefined
   return `Faute de déclaration, l’amende est de ${TAUX_DE_L_AMENDE_DU_DEFAUT_DE_DAS2} % des sommes non déclarées (CGI, `
-    + `art. 1736, I-1), soit ${euros(s.amendeDuDefautCentimes)}, hors première infraction réparée à temps ; l’état `
-    + 'préparatoire en dit les conditions.'
+    + `art. 1736, I-1), soit ${euros(s.amendeDuDefautCentimes)}, hors les deux exceptions du texte (une première infraction `
+    + 'réparée à temps, des sommes comprises dans les déclarations de leurs bénéficiaires) ; l’état préparatoire en dit les '
+    + 'conditions.'
 }
