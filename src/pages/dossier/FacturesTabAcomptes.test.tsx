@@ -271,7 +271,8 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
-    formulaire: '6f44cd1030bf80afc49a187f106cef68c901687c42a4dcf59fea23cb17ca6b0c',
+    // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti ».
+    formulaire: 'e7720b72fb99c512dc2c1b552d88adc9cdc7e7ac63cbcf1a29da988f70de335b',
     avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
   },
 }
