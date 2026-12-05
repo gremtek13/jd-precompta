@@ -1718,6 +1718,9 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   avertissements, SIRET = l'entreprise authentifiée → « Pièges EN16931/Super PDP ». **Le statut de TVA du dossier**
   décide de la mention et du motif → « LE STATUT DE TVA DU DOSSIER ». En franchise ou exonéré, le numéro de TVA tient à
   une case (`numero_tva_attribue`) ; sans elle, ses factures sans TVA ne partent pas (G1.47).
+- **Une réduction de prix se nomme comme telle** (FAC-037, FAC-060) : une ligne de montant négatif d'une facture que sa désignation ne
+  nomme pas remise, rabais, ristourne, escompte ou réduction, ou à un taux qu'aucune ligne positive ne porte, se dit sous les lignes,
+  jamais refusée (`lib/remisesDeLaFacture.ts`) → « FAC-037 ET FAC-060 ».
 - **Le générateur CII** refuse avant le clic → « LA FACTURE ÉLECTRONIQUE S'ÉCRIT EN CII ». Depuis A7c (06/11/2026),
   une facture figée lui donne ses seules valeurs figées — TVA, unité et référence des lignes, bon de commande, RIB
   (BG-16 sous le moyen préféré, le code 1 sans moyen), conditions de paiement de `conditionsFigees`, celles du papier, le nom du vendeur (BT-27) par

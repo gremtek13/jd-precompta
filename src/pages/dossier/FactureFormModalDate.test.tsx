@@ -282,3 +282,28 @@ describe.each(['cabinet', 'client'] as const)('FactureFormModal — la note due 
     expect(avisDeLaNote()).toEqual([])
   })
 })
+
+// LA RÉDUCTION DE PRIX NOMMÉE COMME TELLE (FAC-037 et FAC-060 ; lib/remisesDeLaFacture.ts) : un avis sous les lignes, dans les deux
+// espaces, jamais un refus, sur les lignes telles qu'elles partent.
+describe.each(['cabinet', 'client'] as const)('FactureFormModal — la réduction de prix nommée, dans l’espace « %s »', (espace) => {
+  const avisDesRemises = () => Array.from(document.querySelectorAll('[data-avis="remises"]')).map((s) => s.textContent ?? '')
+
+  it('une ligne à prix négatif non nommée : l’avis la désigne ; nommée « Remise », il se tait', () => {
+    monter(espace, serie(espace), AUJOURDHUI, MODELES[espace])
+    fireEvent.change(document.querySelectorAll('tbody input')[2]!, { target: { value: '100' } })
+    expect(avisDesRemises()).toEqual([])
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    const rangs = Array.from(document.querySelectorAll('tbody tr')).filter((tr) => tr.querySelector('input'))
+    const champs = rangs[rangs.length - 1]!.querySelectorAll('input')
+    fireEvent.change(champs[0]!, { target: { value: 'Geste commercial' } })
+    fireEvent.change(champs[2]!, { target: { value: '-10' } })
+    const dits = avisDesRemises()
+    expect(dits).toHaveLength(1)
+    expect(dits[0]).toContain('La ligne « Geste commercial » : un montant négatif qui n’est pas nommé comme une réduction de prix')
+    expect(dits[0]).toContain('CGI, ann. II, art. 242 nonies A, I-9°')
+    expect(dits[0]).not.toMatch(/\b(tu|vous)\b/)
+    expect(valider().disabled).toBe(false)
+    fireEvent.change(champs[0]!, { target: { value: 'Remise fidélité' } })
+    expect(avisDesRemises()).toEqual([])
+  })
+})
