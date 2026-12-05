@@ -538,7 +538,7 @@ export default function EncaissementsFactureModal(props: Props) {
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
     enCours: enCours != null,
-    saisieModifiee: formulaireModifie ? "l'encaissement en cours de saisie" : etapeModifiee ? 'la déclaration ou la contre-passation en cours de saisie' : null,
+    saisieModifiee: formulaireModifie ? "l'encaissement en cours de saisie" : etapeModifiee ? dire('la déclaration ou la contre-passation en cours de saisie') : null,
   })
   const [erreur, setErreur] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)

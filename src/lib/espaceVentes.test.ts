@@ -16,6 +16,7 @@ import {
 import { REFUS_ENREGISTREMENT_CONTACT, REFUS_REPRISE_CONTACT } from './contacts'
 import { manqueMentionTva, motifExoneration, refusTauxPositif } from './statutTva'
 import { refusEmission } from './factureCii'
+import { refusDesMentions, saisieDesMentions } from './mentionsFacture'
 import {
   REFUS_CLASSEMENT, REFUS_CONTRE_PASSATION, REFUS_DECLARATION, REFUS_ENREGISTREMENT, REFUS_ENREGISTREMENT_DES_REPRISES,
   REFUS_ESPECES_SUR_UN_CREDIT, REFUS_REPRISE_NON_LUE,
@@ -293,6 +294,28 @@ describe('les réécritures du client', () => {
       expect(vers).not.toBe(de)
       expect(motsDuCabinet(vers), vers).toEqual([])
     }
+  })
+
+  // Relecture du 05/12/2026 : les mots à mot réécrivaient aussi des phrases que la liste des phrases ne prenait pas d'abord.
+  it('VOC-Q1 (A), relecture : l’encaissement déjà annulé ne se lit pas « annulé par une annulation »', () => {
+    const phrase = REFUS_CONTRE_PASSATION.find((r) => r.cle === 'deja_contre_passe')?.modele
+    expect(phrase).toBe('Cet encaissement est déjà annulé par une contre-passation.')
+    expect(pourLEspace('client', phrase!)).toBe('Cet encaissement est déjà annulé.')
+  })
+
+  it('VOC-Q1 (A), relecture : la FORME d’une adresse électronique n’est pas sa maille — « SIREN_SIRET_code de routage » ne devient pas « un établissement_code de routage »', () => {
+    const forme = refusDesMentions({ ...saisieDesMentions(null), typeClient: 'assujetti', adresseElectronique: '123 456' }, '', 'facture')
+      .find((r) => r.startsWith('L’adresse de facturation électronique'))
+    expect(forme).toBeDefined()
+    const client = pourLEspace('client', forme!)
+    expect(client).toBe('L’adresse de facturation électronique s’écrit comme l’annuaire la publie : le n° SIREN de ton client, seul ou '
+      + 'suivi de « _ » et d’un SIRET (puis, s’il y a lieu, de « _ » et d’un code de routage), ou de « _ » et d’un suffixe, sans '
+      + 'espace ni accent.')
+    expect(motsDuCabinet(client)).toEqual([])
+    const cii = 'L’adresse de facturation électronique du client n’a pas la forme que l’annuaire publie : SIREN, SIREN_SIRET ou SIREN_suffixe.'
+    expect(readFileSync(resolve(__dirname, 'factureCii.ts'), 'utf8')).toContain(cii)
+    expect(pourLEspace('client', cii)).toBe('L’adresse de facturation électronique du client n’a pas la forme que l’annuaire publie : le '
+      + 'n° SIREN de ton client, seul ou suivi de « _ » et d’un SIRET, ou de « _ » et d’un suffixe.')
   })
 
   it('un texte absent reste absent', () => {

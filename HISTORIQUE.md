@@ -59546,3 +59546,13 @@ L'aperçu d'une facture et d'un devis : sous 600 px, le bloc du numéro passait 
 « Glisse tes fichiers ici » au téléphone : l'écran le disait déjà au doigt (f74962aa) ; c'est le banc qui le montrait — la capture pleine page de Playwright retire l'émulation du toucher à Chromium, que `demonstrationClient.mjs` repose après chaque étape.
 « Règlements » : les six filtres se replient (un `<details>` dont le titre compte les filtres posés, `titreDesFiltres`), repliés d'emblée chez le client, ouverts chez le cabinet ; les totaux et l'export portent toujours sur les lignes filtrées.
 Question au cabinet : CLI6-Q1 (en janvier, ouvrir les écrans annuels sur la dernière année qui porte des données).
+
+### 05/12/2026 — RELECTURE DU LOT 53 : TROIS RESTES DE VOC-Q1 DANS LES MOTS DU CLIENT (SANS MIGRATION)
+
+- Les mots à mot de `MOTS_REECRITS_CLIENT` (« SIREN_SIRET » → « un établissement ») prenaient aussi la FORME d'une adresse de
+  facturation électronique, que deux refus disent au client (`refusDesMentions`, `refusDuCii`) : il lisait « s'écrit SIREN, un
+  établissement, un établissement_code de routage ou l'entreprise et un suffixe ». Deux phrases entières passent d'abord.
+- « Cet encaissement est déjà annulé par une contre-passation » se lisait « … annulé par une annulation » : la phrase passe d'abord.
+- La question de la fermeture de la fenêtre des encaissements nommait « la contre-passation » au client, hors de `pourLEspace`.
+- Chacun prouvé par un test rouge avant la correction (`espaceVentes.test.ts`, `EncaissementsFactureModal.test.tsx`) ; le compte du
+  tutoiement d'`espaceVentes.ts` passe de 61 à 63. Relu sans défaut : les règles 2035 (NOT-061/060/014), AMT-003, MIC-015, le mandat.

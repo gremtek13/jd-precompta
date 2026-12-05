@@ -100,6 +100,9 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     de: "est annulé par une contre-passation : retirez d'abord celle-ci",
     vers: "est déjà annulé : retire d'abord cette annulation",
   },
+  // Le refus d'une contre-passation sur un encaissement déjà annulé : mot à mot, le client lirait « annulé par une annulation »
+  // (relecture du 05/12/2026).
+  { de: 'est déjà annulé par une contre-passation.', vers: 'est déjà annulé.' },
   { de: "retirez d'abord celle-ci", vers: "retire d'abord celle-ci" },
   // La garde de la frontière des encaissements (étape VF7a, `REFUS_GARDE_FRONTIERE`), que les fonctions du client
   // atteignent (un mouvement figé cité) : ses mots ne nomment ni le cabinet ni un onglet, et ne vouvoient pas — aucune
@@ -207,6 +210,18 @@ export const MOTS_REECRITS_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'Un non-assujetti', vers: 'Un client non soumis à la TVA' },
   { de: 'un non-assujetti', vers: 'un client non soumis à la TVA' },
   { de: 'non-assujetti', vers: 'non soumis à la TVA' },
+  // La FORME d'une adresse de facturation électronique (lib/mentionsFacture.ts, lib/factureCii.ts) n'est pas sa maille : les mots
+  // de la maille, plus bas, la rendaient « SIREN, un établissement, un établissement_code de routage… » (relecture du 05/12/2026).
+  // Ces deux phrases d'abord, dites telles que le client écrit l'adresse.
+  {
+    de: 's’écrit SIREN, SIREN_SIRET, SIREN_SIRET_code de routage ou SIREN_suffixe,',
+    vers: 's’écrit comme l’annuaire la publie : le n° SIREN de ton client, seul ou suivi de « _ » et d’un SIRET (puis, s’il y a lieu, '
+      + 'de « _ » et d’un code de routage), ou de « _ » et d’un suffixe,',
+  },
+  {
+    de: 'la forme que l’annuaire publie : SIREN, SIREN_SIRET ou SIREN_suffixe.',
+    vers: 'la forme que l’annuaire publie : le n° SIREN de ton client, seul ou suivi de « _ » et d’un SIRET, ou de « _ » et d’un suffixe.',
+  },
   // La maille d'une adresse de réception dans les refus de la base (lib/adressesReception.ts) : le client lit ce qu'elle désigne,
   // jamais le mot de l'annuaire. La liste entière d'abord, puis « à la maille X », puis le mot seul.
   { de: 'est l\'une des quatre de l\'annuaire : SIREN, SIREN_SIRET, SIREN_SIRET_routage ou SIREN_suffixe', vers: 'est l’une des quatre possibles : toute l’entreprise, un établissement, un établissement et son service, ou l’entreprise et un suffixe' },
