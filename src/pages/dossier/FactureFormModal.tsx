@@ -25,6 +25,7 @@ import { libelleTypeContact, refusDeLaSaisieContact } from '../../lib/contactsVu
 import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
 import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
+import { avisDesRemises } from '../../lib/remisesDeLaFacture'
 import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance, contactsEnCours,
   echeanceARecalculer, infoDesSoinsDansLaFacture, mentionsAvecLeClient, peutEnregistrerCommeContact, phraseDeLEcheanceARecalculer,
@@ -449,6 +450,10 @@ export default function FactureFormModal(props: Props) {
     type: 'facture', acompteOuInconnu: acompte.etat === 'acompte' || acompte.etat === 'retenu',
     typeClient: mentions.typeClient, nature: mentions.nature, montantTtc: totaux.montant_ttc,
   })
+  // La réduction de prix nommée comme telle, au taux de l'opération qu'elle diminue (CGI, ann. II, art. 242 nonies A, I-9° ;
+  // C. com., art. L441-9 ; CGI, art. 267, II-1° ; lib/remisesDeLaFacture.ts, FAC-037 et FAC-060) : un avis sous les lignes,
+  // jamais un refus, sur les lignes telles qu'elles partent ; la reprise d'un acompte, posée par la base, n'y entre pas.
+  const avisDesReductions = avisDesRemises({ type: 'facture', lignes: lignesQuiPartent })
   // CE QUE LA GARDE DES FACTURES REFUSE AU SEUL ACCÈS « VENTES » (FACTURE-Q1 et FACTURE-Q2, réponses du cabinet du 02/11/2026 ;
   // lib/validationDeLaFacture.ts) : une facture d'un dossier au statut de TVA à préciser, ou exonéré sans article. Dans
   // l'espace du client, la validation se retient avant le clic, sous les mots de la base ; au cabinet, qui la valide encore,
@@ -1519,6 +1524,9 @@ export default function FactureFormModal(props: Props) {
                     : `${lignesEcartees} lignes ne partiront pas avec la facture, et n’entrent pas dans ses totaux`} :
                   une ligne porte une désignation et une quantité positive.
                 </p>
+              )}
+              {avisDesReductions && (
+                <p className="alerte-tva" role="status" data-avis="remises" style={{ marginTop: 8 }}>{pourLEspace(espace, avisDesReductions)}</p>
               )}
               {ARTICLES_EXPORTES && (courante == null
                 ? <p className="muted" style={{ marginTop: 8 }}>Articles : Chargement…</p>

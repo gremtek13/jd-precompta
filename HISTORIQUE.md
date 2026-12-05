@@ -59585,3 +59585,16 @@ Aucun changement de `index.css` : le banc de capture n'a pas à être rejoué po
 Relus sans a priori : la comparaison « à date » de « Mon analyse » (`chiffreDAffairesFacture`, `variation`), les amendes de la DAS2 (`sanctionsDeLaDas2.ts`, `detailDuPointDas2`), le préremplissage de « Remplacer la part » (`saisieDeLaPartEnPlace`).
 Un défaut : l'article 1736, I-1 (Légifrance, version du 01/07/2026, relue ce jour) porte une SECONDE exception que les deux phrases taisaient — la régularisation des trois années précédentes, sans amende, sur une première demande, quand le déclarant justifie (« notamment par une attestation des bénéficiaires ») que les sommes ont été comprises dans leurs propres déclarations déposées dans les délais ; la phrase courte de l'attention (« hors première infraction réparée à temps ») la donnait pour la seule. Les deux phrases la disent, leurs tests ont rougi puis verdi.
 Relu sans défaut : l'art. 1738, 2 n'a ni plancher ni plafond (les 60 € et 150 € ne visent que son 1) ; l'assiette (le TTC versé au-delà de 2 400 € par bénéficiaire, strictement, le total entier du bénéficiaire) ; 50 % d'un nombre entier de centimes, la moitié vers le haut. « Mon analyse » : 1er janvier, 29 février contre 28, 28/02 d'une bissextile, 31 décembre, le jour de Paris lu au rendu, muette sur une lecture partielle, aucune variation sans base positive. « Remplacer la part » : 3/4 → « 75 » repose 75/100, la même part au centime (`partAuCentime` exact) ; une fraction non entière en pourcentage laisse le champ vide.
+
+### 05/12/2026 — FAC-037 ET FAC-060 : LA RÉDUCTION DE PRIX NOMMÉE COMME TELLE, AU TAUX DE L'OPÉRATION (SANS MIGRATION)
+
+(Agent architecte ; aucun outil Supabase, aucune Edge Function.) Rang 11 de « À produire d'abord » (comparaison n° 2). Sources relues
+le 05/12/2026 : BOI-TVA-DECLA-30-20-20-10 (en vigueur depuis le 18/10/2013), § 240 (sur chaque ligne, sauf ce qui ne se connaît
+qu'en fin de facture) et § 250 (directement liée à l'opération), qui commentent l'ann. II, art. 242 nonies A, I-9° ; BOI-TVA-BASE-10-10-30
+pour l'art. 267, II-1° (la réduction se déduit de la base de l'opération qu'elle diminue) ; Légifrance n'a pas répondu (404), L441-9
+cité du référentiel. `lib/remisesDeLaFacture.ts`, pur : sur les lignes telles qu'elles partent d'une facture (jamais un avoir ni la
+reprise d'un acompte), une ligne de montant négatif non nommée (remise, rabais, ristourne, escompte, réduction, sans accents ni
+capitales, au début d'un mot), ou à un taux qu'aucune ligne positive ne porte, se dit sous les lignes du formulaire des deux espaces,
+désignée par sa désignation (un numéro mentirait : lignes écartées, reprises) ; un avis, jamais un refus ; le CII et ce qu'une facture
+validée imprime inchangés. Écartés : FE-109 (le cas d'usage n° 5 et 6 ne se lit plus dans le dossier de la DGFiP en ligne, il
+renvoie à une annexe de norme AFNOR), FAC-097 (une facture faite est déjà la note : rien à dire), FE-045 (une colonne).
