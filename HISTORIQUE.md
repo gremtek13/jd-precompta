@@ -59606,3 +59606,20 @@ BOI-BNC-BASE-40-60-40-20-20190821, § 125 : la recharge et la location de la bat
 Notice 2035-NOT-SD 2026, renvoi (12), relue : la carte dit désormais l'option pour l'ensemble des véhicules et l'exclusion du barème par un véhicule d'une autre catégorie (NOT-095 → « dite ») ; FRA-018 prend l'état de BNC-075 (« couverte »). Comparaison n° 8 : couverte 90, dite 66, à la main 185, à vérifier 2 ; n° 4 : FRA-060 « dite ».
 Regardées et laissées : NOT-098 (les 40 km, net au renvoi (12), mais aucune distance domicile-cabinet en base : une phrase seule, laissée pour un prochain lot) ; GRP-053 (pas de date de cessation) ; SAN-037, SAN-039 (le contrôle 2 de `controlesAssuranceMaladie.ts` confronte déjà les paiements associés aux crédits classés en recette : à reclasser à la relecture, pas recodé) ; NOT-155 (la carte de la 2035-E dit déjà la dispense, les conditions seules manquent).
 Incohérences notées entre comparaisons, non corrigées : FRA-059 (« dite » au n° 8, « à la main » au n° 4), FRA-062 (l'inverse), BNC-136 (« dite » au n° 1, « à la main » au n° 7).
+
+### 05/12/2026 — LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION, EN BASE (SORTIE8, SORTIE9) (PRÉPARÉES, PAS APPLIQUÉES)
+
+**Existait** : la n° 26 refuse d'écrire, de modifier ou de retirer une sortie d'un exercice validé, cascade du bien comprise ; l'écran
+retient la validation sur une sortie à écrire (`sorties-a-ecrire`). **Manquait**, en base : valider sans l'écriture d'une sortie, changer
+ou retirer un bien sorti. **Préparé** : la n° 33 `sorties_a_la_validation` (après 26 et 30, par l'outil), un déclencheur de contrainte
+différé sur `exercices_valides` (sans effet aujourd'hui : la validation marque ses lignes avant d'insérer la sienne), muet sous le rôle
+de l'API (la restauration), qui recompose l'écriture de chaque sortie par le texte même de la n° 30 (bloc confronté par
+`sortiesALaValidation.test.ts`, cinq empreintes en tête) et la compare en multiensemble et en date ; douze refus 23514 rangés d'avance
+(`refusDeLaValidation.test.ts`), le libellé laissé à l'écran (SORTIE4-Q3) ; l'écran juge aussi la sortie reportée après l'exercice dont
+une ligne y reste datée. La n° 34 `biens_sortis_figes` (après 26, par l'outil) : (a) un bien sorti dans un exercice validé ne change ni
+ne se retire ; (b), SORTIE5-Q3 (A), retirable seule : tant qu'une sortie existe, les sept colonnes qu'elle lit et le retrait ; la cascade
+du dossier passe ; deux lignes au contrôle 141. **Trouvé** : l'ordre de la cascade d'un dossier suit les OID des déclencheurs internes —
+deux passes du banc ont vu les deux, et deux mutations mordaient ou non ; l'autre ordre se pose à la main (`session_replication_role`).
+**Prouvé** sur une copie à 295 : `sortiesALaValidation.sql` 24/24 et 10/10 mutations, `biensSortisFiges.sql` 24/24 et 8/8 ; le banc
+juste, seules et en chaîne, `rls.sql` 343 · 1 539 · 0 · 207 sur 207 (1 531 après les retours), socle et inventaire rendus. Aucun essai
+en production. **Reste** : la course d'une mise à jour du bien contre sa sortie insérée (la validation la rattrape) ; SORTIE8-Q1.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
+import { definitionsSql, derniereDefinitionSql, fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 import { messagesSql } from '../test/raiseSql'
 
 // ── CHAQUE REFUS DE LA VALIDATION D'UN EXERCICE, CONFRONTÉ À CE QUE L'ÉCRAN DIT AVANT LE CLIC (28/11/2026) ──────────────────────
@@ -86,6 +86,28 @@ const ECLATEMENT = ['ouverture-a-eclater'] as const
 // Le filet de la banque partagée (264) dit ses refus aux mots de l'éclatement ; il tire après celui de l'ouverture suivante (261),
 // qui les dit d'abord quand l'éclatement de l'exercice suivant se refuse — et le préalable `banque-partagee-retenue` se tait alors.
 const BANQUE_PARTAGEE = ['banque-partagee-retenue', 'ouverture-suivante-retenue'] as const
+// LA SORTIE D'UNE IMMOBILISATION (conception 63), RANGÉE D'AVANCE (SORTIE8, 05/12/2026) : deux préparées touchent ce que ce test lit.
+// La n° 30 (`ecritures_des_sorties`) pose sur le brouillon la garde de la sortie citée ; la n° 33 (`sorties_a_la_validation`), le
+// filet différé de `exercices_valides`, dont chaque refus est dit par `sorties-a-ecrire` — qui juge les mêmes sorties, sur la même
+// composition (lib/sortiesDeLaValidation.ts). Préparées, elles se confrontent à leur texte (le dernier `describe`, qui simule aussi
+// leur rangement) ; rangées dans l'export, elles rejoignent les cartes ci-dessous d'elles-mêmes.
+const ECRITURES_DES_SORTIES_EN_BASE = migrationRangee('ecritures_des_sorties')
+const FILET_DES_SORTIES_EN_BASE = migrationRangee('sorties_a_la_validation')
+const SORTIES = ['sorties-a-ecrire'] as const
+const REFUS_DU_FILET_DES_SORTIES: Readonly<Record<string, Sort>> = {
+  "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : la réécrire à la date de la sortie, ou retirer la sortie puis la ressaisir, depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La dotation % de « % » est encore écrite, alors que le bien sort du registre le % : la retirer avant la validation de l'exercice %, l'écriture de la sortie porte la dotation jusqu'à la veille.": { prealables: SORTIES },
+  "La sortie du registre de « % », le %, précède l'acquisition du bien, le % : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La sortie du registre de « % », le %, n'est pas après le cumul repris du bien, arrêté au % : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La part déduite du cumul repris que porte la sortie du registre de « % », le %, ne va plus de zéro au cumul repris du bien : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
+  "Le cumul repris de « % », sorti du registre le %, est arrêté au % et suppose un dossier ouvert par une balance reprise : ce dossier n'en a pas — corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
+  "Le cumul repris de « % », sorti du registre le %, est arrêté au % : l'ouverture du dossier, le %, en demande un au % — corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
+  "« % », sorti du registre le %, n'a pas de nature, qui donne les comptes de l'écriture de sa sortie : corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La nature de « % », sorti du registre le %, est introuvable : relire le bien avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La sortie du registre de « % », le %, n'est pas écrite : l'écrire depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
+  "L'écriture de la sortie du registre de « % », le %, n'a plus rien à écrire : la retirer depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
+  "L'écriture de la sortie du registre de « % », le %, ne suit plus le bien ou la sortie : la réécrire depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
+}
 // LES REFUS DES DÉCLENCHEURS DE `exercices_valides`, fonction par fonction. `ouverture_eclatee_attendue` est appelée par les
 // deux filets de l'ouverture (259, pour l'exercice validé ; 261, différé, pour le suivant) ; le filet de la banque partagée
 // (264, différé, MCBR2-Q2) lit les soldes du 31 décembre (`soldes_des_comptes_au_trente_et_un`, qui ne refuse rien) et refuse
@@ -106,6 +128,7 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
     "Les relevés du compte bancaire « % » disent des soldes différents au % : l'un d'eux ne dit pas le bon, et l'ouverture de la banque ne s'éclate pas.": { prealables: BANQUE_PARTAGEE },
     "Les soldes des relevés au % (% €) ne font pas l'ouverture du compte % (% €) : l'ouverture de la banque ne s'éclate pas entre ses comptes.": { prealables: BANQUE_PARTAGEE },
   },
+  ...(FILET_DES_SORTIES_EN_BASE ? { garder_sorties_a_la_validation: REFUS_DU_FILET_DES_SORTIES } : {}),
   // La porte devant les gardes (291, posée sur `exercices_valides` avec la garde du dossier conservé) et cette garde.
   acces_avant_les_gardes: {
     'new row violates row-level security policy for table "%"': { inatteignable: HORS_RLS_DE_LA_VALIDATION },
@@ -126,7 +149,15 @@ const REFUS_DES_DECLENCHEURS: Readonly<Record<string, Readonly<Record<string, So
 // la validation. `colonnes` : un `update of` dont aucune colonne n'est posée par la validation — vérifié contre son `set`.
 type SortDuDeclencheur = { fonction: string } & ({ refus: true } | { colonnes: true } | { raison: string })
 const HORS_RLS = 'Sous `valider_exercice` (security definer), `row_security_active` est faux : rien à juger.'
+/** Les déclencheurs des deux préparées de la sortie sur ces tables, chacune rangée ou non (le dernier `describe` joue les deux). */
+function declencheursDesSorties(ecritures: boolean, filet: boolean): Readonly<Record<string, SortDuDeclencheur>> {
+  return {
+    ...(ecritures ? { 'ecritures_brouillon.ecritures_brouillon_tient_sa_citation_sortie': { fonction: 'garder_sortie_citee_par_une_ecriture', colonnes: true } as const } : {}),
+    ...(filet ? { 'exercices_valides.exercices_valides_sorties_ecrites': { fonction: 'garder_sorties_a_la_validation', refus: true } as const } : {}),
+  }
+}
 const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
+  ...declencheursDesSorties(ECRITURES_DES_SORTIES_EN_BASE, FILET_DES_SORTIES_EN_BASE),
   'exercices_valides.frontiere_de_la_tenue': { fonction: 'garder_frontiere_de_la_tenue', refus: true },
   'exercices_valides.exercices_valides_ouverture_eclatee': { fonction: 'garder_ouverture_eclatee_a_la_validation', refus: true },
   'exercices_valides.exercices_valides_ouverture_suivante': { fonction: 'garder_ouverture_suivante_a_la_validation', refus: true },
@@ -160,6 +191,13 @@ const DECLENCHEURS: Readonly<Record<string, SortDuDeclencheur>> = {
   'ecritures_brouillon.ecritures_brouillon_vente_facturee_lignes': { fonction: 'garder_lignes_de_la_vente_facturee', raison: 'Un `insert or delete` : la validation n’insère ni ne supprime d’écriture.' },
   'ecritures_brouillon.ecritures_brouillon_vente_facturee_lignes_modification': { fonction: 'garder_lignes_de_la_vente_facturee', raison: 'Son `when` retire les colonnes de la validation (gardesDeLaValidationAllegees.test.ts, champsBncFiges.test.ts) : il ne se lève pas.' },
   'soldes_reportes.soldes_reportes_ecrits_par_la_validation': { fonction: 'garder_soldes_reportes', raison: 'Les soldes du 1er janvier s’insèrent, et ceux de l’ouverture se libellent une fois, sous `jd.validation_exercice` posé pour ce dossier.' },
+}
+
+/** La raison de `sorties-a-ecrire`, selon que le filet des sorties (la n° 33) est rangé dans l'export ou seulement préparé. */
+function raisonDesSortiesAEcrire(filet: boolean): string {
+  return filet
+    ? 'En partie : le filet des sorties (n° 33) recompose les comptes, les sens, les montants et la date de chaque écriture de sortie ; son libellé, que l’écran compare aussi, non (SORTIE4-Q3).'
+    : 'La base ne recompose pas encore l’écriture des sorties du registre : la préparée n° 33 (`sorties_a_la_validation`, SORTIE8) la tiendra.'
 }
 
 // LES PRÉALABLES BLOQUANTS QUE LA BASE NE TIENT PAS (l'API validerait). Chacun avec sa raison ; « en partie » quand un refus de
@@ -217,9 +255,9 @@ const ECRAN_SEUL: Readonly<Record<string, string>> = {
   'pieces-en-attente-de-paiement': 'Les paiements des pièces se calculent dans l’application, et la base ne lit pas les pièces sans écriture.',
   'immos-sans-justificatif': 'La base ne lit pas les justificatifs des biens.',
   'dotations-a-ecrire': 'La base ne recompose pas les dotations.',
-  // SORTIE4 : le filet en base (une fonction de la validation qui recompose l'écriture de chaque sortie, sur le patron de
-  // `ventes_facturees_de_l_exercice`) reste une migration à préparer, après la n° 30.
-  'sorties-a-ecrire': 'La base ne recompose pas encore l’écriture des sorties du registre (le filet est à préparer après la n° 30).',
+  // SORTIE4, SORTIE8 : le filet en base (la préparée n° 33) recompose l'écriture de chaque sortie ; rangé, il ne tient le préalable
+  // qu'en partie — le libellé reste à l'écran.
+  'sorties-a-ecrire': raisonDesSortiesAEcrire(FILET_DES_SORTIES_EN_BASE),
   'forfaits-a-ecrire': 'La base ne recompose pas les forfaits kilométriques.',
 }
 
@@ -420,5 +458,46 @@ describe('les préalables bloquants de l’écran, confrontés aux refus de la b
     expect(Object.keys(ECRAN_SEUL).filter((id) => PREALABLES.get(id) !== true)).toEqual([])
     // Rangé « écran seul » et tenu à la fois : seulement « en partie ».
     for (const id of Object.keys(ECRAN_SEUL).filter((x) => TENUS.has(x))) expect(ECRAN_SEUL[id], id).toMatch(/^En partie : /)
+  })
+})
+
+// SORTIE8 : les deux préparées de la sortie qui touchent ce test (n° 30, n° 33), confrontées d'avance — leurs refus à leur texte,
+// et leur rangement simulé (l'export, plus la n° 26 qu'elles supposent et elles-mêmes) contre les cartes qui l'attendent.
+describe('la sortie d’une immobilisation devant la validation (les préparées n° 30 et 33), rangée d’avance', () => {
+  const PREPAREES_DE_LA_SORTIE = /_(sorties_d_immobilisations|ecritures_des_sorties|sorties_a_la_validation)\.sql$/
+  const simulee = [...fichiersDuSchema(), ...fichiersPrepares().filter((f) => PREPAREES_DE_LA_SORTIE.test(f.chemin))]
+  const definitions = definitionsSql('garder_sorties_a_la_validation', simulee)
+
+  it('chaque refus du filet est dit par `sorties-a-ecrire`, bloquant — et la liste ne nomme que ses refus', () => {
+    expect(definitions.length).toBeGreaterThan(0)
+    const lus = refusDe(definitions[definitions.length - 1].definition)
+    expect(lus).toHaveLength(12)
+    expect(nonClasses(lus, REFUS_DU_FILET_DES_SORTIES)).toEqual([])
+    expect(Object.keys(REFUS_DU_FILET_DES_SORTIES).filter((m) => !lus.includes(m))).toEqual([])
+    for (const sort of Object.values(REFUS_DU_FILET_DES_SORTIES)) for (const id of prealablesDe(sort)) expect(PREALABLES.get(id), id).toBe(true)
+    // Le contrôle : un refus de plus vire au rouge.
+    const plante = definitions[definitions.length - 1].definition.replace('  for v_sortie in', "  raise exception 'Un refus de plus.' using errcode = '23514';\n  for v_sortie in")
+    expect(nonClasses(refusDe(plante), REFUS_DU_FILET_DES_SORTIES)).toEqual(['Un refus de plus.'])
+  })
+
+  it('rangées, chaque déclencheur des tables de la validation est attendu, le `update of` de la n° 30 hors des colonnes de la validation', () => {
+    const lus = declencheurs(simulee, TABLES)
+    const carte = { ...DECLENCHEURS, ...declencheursDesSorties(true, true) }
+    expect([...lus.keys()].filter((k) => !(k in carte)).sort()).toEqual([])
+    expect(Object.keys(carte).filter((k) => !lus.has(k)).sort()).toEqual([])
+    for (const [cle, d] of lus) expect(d.fonction, cle).toBe(carte[cle].fonction)
+    const posees = colonnesPoseesSurLeBrouillon(VALIDER)
+    const quand = lus.get('ecritures_brouillon.ecritures_brouillon_tient_sa_citation_sortie')!.quand
+    const colonnes = /\bupdate of ([\w, ]+?)(?: or | for |$)/i.exec(quand)?.[1].split(/\s*,\s*/) ?? []
+    expect(colonnes).toEqual(['sortie_id', 'dossier_id'])
+    expect(colonnes.filter((c) => posees.includes(c))).toEqual([])
+    // Le filet se tait sous le rôle de l'API (la restauration), comme ceux de l'ouverture suivante et de la banque partagée.
+    expect(lus.get('exercices_valides.exercices_valides_sorties_ecrites')!.quand).toMatch(/^after insert\b.*\bdeferrable initially deferred for each row when \(current_user <> 'authenticated'\)$/i)
+  })
+
+  it('rangé, le filet tient `sorties-a-ecrire` en partie seulement ; préparé, pas du tout', () => {
+    expect(raisonDesSortiesAEcrire(true)).toMatch(/^En partie : /)
+    expect(raisonDesSortiesAEcrire(false)).not.toMatch(/^En partie : /)
+    expect(ECRAN_SEUL['sorties-a-ecrire']).toBe(raisonDesSortiesAEcrire(FILET_DES_SORTIES_EN_BASE))
   })
 })

@@ -11,9 +11,11 @@ import type { EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisa
 // validation : figée telle quelle, l'écriture manquante manquerait au FEC, et l'écriture d'hier — un prix, une date, une durée
 // changés depuis — y resterait fausse. Le patron : les ventes facturées pas écrites à jour (`ventes-facturees-a-ecrire`).
 //
-// LA BASE NE LE TIENT PAS ENCORE : `valider_exercice` fige les lignes `sortie_id` avec les autres, sans rien savoir des sorties. Le
-// filet en base (une fonction appelée par la validation, sur le patron de `ventes_facturees_de_l_exercice`) reste une migration à
-// préparer — HISTORIQUE.md, « LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION ». D'ici là, une règle d'ÉCRAN.
+// LA BASE LE TIENDRA par la migration préparée n° 33 (`sorties_a_la_validation`, SORTIE8, supabase/preparees/) : un filet différé
+// de la validation, qui recompose l'écriture de chaque sortie comme `ecrire_sortie_d_immobilisation` et la confronte au brouillon —
+// les comptes, les sens, les montants et la date ; le libellé, l'écran seul (SORTIE4-Q3). Les deux jugent les mêmes sorties : celles
+// de l'exercice ou d'avant lui hors des exercices validés, et celle reportée après lui dont une ligne y est encore datée. D'ici là
+// (et pour le libellé), une règle d'ÉCRAN — HISTORIQUE.md, « LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION, EN BASE ».
 //
 // LE DRAPEAU BAISSÉ (`ECRITURES_DES_SORTIES_PREVUES`), l'appelant passe `SORTIES_SANS_OBJET` (`sortiesDeLaValidation`) : rien n'est
 // calculé, la validation d'hier au caractère près.
@@ -85,20 +87,26 @@ export interface DemandeDesSortiesARetenir {
 const ETATS_QUI_RETIENNENT: ReadonlySet<EtatDeLaSortieEcrite['etat']> = new Set(['a_ecrire', 'a_reecrire', 'a_retirer', 'refusee'])
 
 /**
- * Les sorties datées de l'exercice ou d'avant lui hors des exercices validés (comme la base jugera : jusqu'au 31 décembre, de la
- * frontière), dont l'écriture n'est pas à jour. Dans l'ordre des dates, puis des identifiants.
+ * Les sorties datées de l'exercice ou d'avant lui hors des exercices validés (comme la base les juge, `garder_sorties_a_la_validation` :
+ * jusqu'au 31 décembre, de la frontière), et celles reportées après lui dont une ligne d'écriture y est encore datée, dont l'écriture
+ * n'est pas à jour. Dans l'ordre des dates, puis des identifiants.
  */
 export function sortiesQuiRetiennentLaValidation(d: DemandeDesSortiesARetenir): SortieARetenir[] {
   if (d.sorties.etat === 'sans_objet') return []
+  const debut = `${d.annee}-01-01`
   const fin = `${d.annee}-12-31`
   const validees = new Set(d.anneesValidees)
   const biens = new Map(d.immobilisations.map((i) => [i.id, i]))
   const natures = new Map(d.natures.map((n) => [n.id, n]))
   const lignesDesSorties = d.ecritures.filter((e) => typeof e.sortie_id === 'string' && e.sortie_id !== '')
+  // Une sortie reportée après l'exercice dont l'écriture y est encore datée : la validation figerait cette écriture à une date
+  // qui n'est plus la sienne. La base la juge (le refus « reportée au … »), l'écran la dit d'abord.
+  const dateeDansLExercice = new Set(lignesDesSorties.flatMap((e) => (typeof e.sortie_id === 'string' && e.date >= debut && e.date <= fin ? [e.sortie_id] : [])))
   const resultat: SortieARetenir[] = []
   const triees = [...d.sorties.sorties].sort((a, b) => a.date_sortie.localeCompare(b.date_sortie) || a.id.localeCompare(b.id))
   for (const sortie of triees) {
-    if (sortie.date_sortie > fin || validees.has(anneeDe(sortie.date_sortie))) continue
+    if (validees.has(anneeDe(sortie.date_sortie))) continue
+    if (sortie.date_sortie > fin && !dateeDansLExercice.has(sortie.id)) continue
     const bien = biens.get(sortie.immobilisation_id) ?? null
     if (bien === null) {
       resultat.push({ sortie, bien: null, etat: null })
