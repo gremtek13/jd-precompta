@@ -2263,6 +2263,14 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 .facture-imprimable-avis p + p { margin-top: 6px; }
 /* Le logo qu'une facture a figé, au-dessus du nom de l'émetteur, tel quel dans une boîte bornée (sans recadrage). */
 .facture-logo { display: block; max-width: 180px; max-height: 64px; width: auto; height: auto; object-fit: contain; margin-bottom: 8px; }
+/* Le numéro et les dates de la facture : à droite, à côté de l'émetteur. Sur un téléphone, le bloc passait sous l'émetteur en
+   gardant son alignement à droite : « Émise le » et « Échéance » s'alignaient sur le bout du titre, ni à gauche avec le reste
+   ni au bord de la carte (vu au parcours du client, 04/12/2026). Sous 600 pixels de fenêtre, il prend toute la ligne, à gauche.
+   Sans `screen` : la zone imprimable d'une page A4 mesure environ 718 pixels (voir plus bas), le PDF n'est pas touché. */
+.facture-entete-numero { text-align: right; }
+@media (max-width: 600px) {
+  .facture-entete-numero { flex-basis: 100%; text-align: left; }
+}
 /* Le devis imprimé (étape P6b, DevisApercu) : la phrase d'un brouillon, encadrée — elle s'imprime, un brouillon n'est pas une
    offre —, et le bloc « Bon pour accord », la place de la date et de la signature de l'acheteur sous son libellé, qui ne se
    coupe pas entre deux pages. */
@@ -2705,3 +2713,9 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   max-width: 78ch; overflow-wrap: anywhere;
 }
 .ce-que-ouvrent-les-cases-corps > p { margin: 0; }
+
+/* Les filtres repliables d'une liste (« Mes ventes › Règlements », 05/12/2026) : le titre dit combien sont posés ; ouverts, les
+   champs suivent le titre, la rangée passant à la ligne comme toute rangée. */
+.filtres-repliables { margin: 0 0 14px; }
+.filtres-repliables > summary { cursor: pointer; font-weight: 600; color: var(--color-text-light); }
+.filtres-repliables[open] > summary { margin-bottom: 10px; }

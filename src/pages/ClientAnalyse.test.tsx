@@ -151,8 +151,9 @@ describe('« Mon analyse »', () => {
     expect(screen.queryByText('Chargement…')).toBeNull()
 
     const ca = region('Chiffre d’affaires facturé').textContent ?? ''
-    expect(ca).toContain(`Novembre 2026 : ${formatMoney(1000)}`)
-    expect(ca).toContain(`novembre 2025 : ${formatMoney(400)}, +150 %`)
+    // Le 6 novembre contre le 6 novembre de l’an passé : des périodes comparables.
+    expect(ca).toContain(`Du 1er au 6 novembre 2026 : ${formatMoney(1000)}`)
+    expect(ca).toContain(`du 1er au 6 novembre 2025 : ${formatMoney(400)}, +150 %`)
     expect(ca).toContain(SOURCE_CHIFFRE_D_AFFAIRES)
     const du = region('Ce que tes clients te doivent').textContent ?? ''
     expect(du).toContain(`En retard : ${formatMoney(1200)}`)
@@ -172,13 +173,15 @@ describe('« Mon analyse »', () => {
     await screen.findByText('Tes indicateurs')
     const lignes = () => within(region('Chiffre d’affaires facturé')).getAllByRole('listitem').map((li) => li.textContent ?? '')
     expect(lignes()).toHaveLength(2)
-    expect(lignes()[1]).toMatch(/^De janvier à novembre 2026 : /)
+    expect(lignes()[1]).toMatch(/^Du 1er janvier au 6 novembre 2026 : /)
     cleanup()
     vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
     page()
     await screen.findByText('Tes indicateurs')
     expect(lignes()).toHaveLength(1)
-    expect(lignes()[0]).toMatch(/^Janvier 2027 : /)
+    expect(lignes()[0]).toMatch(/^Du 1er au 14 janvier 2027 : /)
+    // Le mois à peine commencé ne se compare plus à janvier 2026 entier (« −100 % », vu au téléphone).
+    expect(lignes()[0]).toContain('(du 1er au 14 janvier 2026 :')
   })
 
   it('un indicateur muet sur une lecture partielle des factures, jamais « 0 » ; la trésorerie, d’une autre source, reste dite', async () => {

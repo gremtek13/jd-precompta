@@ -59538,3 +59538,11 @@ La clé distincte de la section de la part (sœur de celle des achats) a son tes
 « two children with the same key », les deux drapeaux levés ; la clé d'hier remise, il rougit). « Remplacer la part » s'ouvre sur le
 genre de la part en place, ses valeurs préremplies (`saisieDeLaPartEnPlace` ; une fraction sans pourcentage entier laisse le champ
 vide). La période d'une activité commencée en cours d'année sur la 2035-E n'est pas codée : 48-Q6 la laisse à la main, question rendue.
+
+### 05/12/2026 — CLI6 : QUATRE DÉFAUTS DE L'ESPACE DU PRATICIEN, AU TÉLÉPHONE (SANS MIGRATION)
+
+« Mon analyse » comparait le mois à peine commencé au même mois entier de l'année d'avant (« −100 % » le 14 janvier) : `chiffreDAffairesFacture` compte désormais le mois et le cumul jusqu'au jour même, contre le même jour de l'année d'avant (la règle du cumul à date de « Mon année ») ; le dernier jour d'un mois, le mois entier des deux côtés (le 28/02/2029 contre février 2028, 29 compris) ; le libellé dit la période (« du 1er au 14 janvier 2027 »). Écarté : taire le mois en cours, qui laisserait le praticien sans chiffre tout le mois.
+L'aperçu d'une facture et d'un devis : sous 600 px, le bloc du numéro passait sous l'émetteur en gardant son alignement à droite ; il prend la ligne, à gauche (`.facture-entete-numero`, la mise en page en ligne retirée). PDF A4 avant/après : texte identique, 0 pixel d'écart.
+« Glisse tes fichiers ici » au téléphone : l'écran le disait déjà au doigt (f74962aa) ; c'est le banc qui le montrait — la capture pleine page de Playwright retire l'émulation du toucher à Chromium, que `demonstrationClient.mjs` repose après chaque étape.
+« Règlements » : les six filtres se replient (un `<details>` dont le titre compte les filtres posés, `titreDesFiltres`), repliés d'emblée chez le client, ouverts chez le cabinet ; les totaux et l'export portent toujours sur les lignes filtrées.
+Question au cabinet : CLI6-Q1 (en janvier, ouvrir les écrans annuels sur la dernière année qui porte des données).

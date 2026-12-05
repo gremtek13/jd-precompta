@@ -162,6 +162,7 @@ await contexte.addInitScript((leviers) => {
   } catch { /* un cadre sans stockage */ }
 }, { 'banc-demonstration': '1', 'banc-client': '1', 'jd-precompta-dossier-actif': D, 'banc-demonstration-cases': cases })
 const page = await contexte.newPage()
+const toucher = await contexte.newCDPSession(page)
 await page.clock.setFixedTime(new Date(DATE_DEMO))
 let fautes = []
 page.on('console', (m) => { if (m.type() === 'error') fautes.push(`console : ${m.text().split('\n')[0].slice(0, 200)}`) })
@@ -200,6 +201,10 @@ for (const etape of ETAPES) {
   const base = `${SORTIE}${String(numero).padStart(2, '0')}-${etape.nom}`
   await page.screenshot({ path: `${base}.png` })
   await page.screenshot({ path: `${base}-page.png`, fullPage: true })
+  // La capture de la page entière retire, dans Chromium, l'émulation du toucher que le contexte pose (`hasTouch`) : les étapes
+  // suivantes se lisaient alors à la souris (`(hover: none)` faux), et « Mes pièces » disait « Glisse tes fichiers ici », ce
+  // qu'un téléphone ne montre pas (vu le 05/12/2026). Elle se repose après chaque capture.
+  await toucher.send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 })
   writeFileSync(`${base}.txt`, await page.locator('body').innerText().catch(() => ''))
   if (etape.fermer) await etape.fermer(page).catch(() => {})
   console.log(`${String(numero).padStart(2, '0')} ${etape.nom} : ${fautes.length === 0 ? 'joué, rien à redire' : `${fautes.length} faute(s)`}`

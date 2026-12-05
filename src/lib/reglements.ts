@@ -8,6 +8,7 @@ import { pourLEspace, type EspaceVentes } from './espaceVentes'
 import { formatDate } from './format'
 import { periodeDe } from './periodesEreporting'
 import { champCsv } from './pisteAudit'
+import { accorderLeGroupe } from './pluriel'
 import type { ListesDesVentes } from './tuilesVentes'
 import type { LigneBancaire, MoyenEncaissement, StatutTva } from './types'
 
@@ -239,6 +240,17 @@ export interface FiltresReglements {
 
 export const SANS_FILTRE: FiltresReglements = {
   du: null, au: null, moyen: null, client: null, etat: null, declaration: null, parLeClient: false,
+}
+
+/**
+ * Le titre de la rangée repliable des filtres (« Mes ventes › Règlements » au téléphone, 05/12/2026 : six filtres empilés
+ * repoussaient la première ligne sous trois écrans) : combien des six filtres de la rangée sont posés. « Par le client », hors
+ * de la rangée, n'y compte pas. Le repli ne change rien à ce qui est filtré : les totaux et l'export portent toujours sur les
+ * lignes que les filtres retiennent, repliés ou non.
+ */
+export function titreDesFiltres(f: FiltresReglements): string {
+  const poses = [f.du, f.au, f.moyen, f.client, f.etat, f.declaration].filter((v) => v != null).length
+  return `Filtrer les règlements — ${poses === 0 ? 'aucun filtre posé' : accorderLeGroupe(poses, 'filtre[s] posé[s]')}`
 }
 
 /**

@@ -1,6 +1,7 @@
 import { libelleDuMois, type SoldeLu } from './banqueClient'
 import { resteAEncaisser } from './encaissementsFactures'
 import { calculerLigne, dejaCredite } from './montantsFacture'
+import { dernierJourDuMois } from './format'
 import { champCsv } from './pisteAudit'
 import { retardDeLaFacture } from './relances'
 import type { ListesDesVentes } from './tuilesVentes'
@@ -88,7 +89,7 @@ const compte = (f: Pick<FactureEmise, 'statut'>) => f.statut === 'validee'
 export interface Comparaison {
   libelle: string
   centimes: number
-  /** Les mêmes mois de l'année d'avant. */
+  /** La même période de l'année d'avant, jusqu'au même jour. */
   libelleN1: string
   n1Centimes: number
 }
@@ -99,27 +100,40 @@ export type ChiffreDAffaires =
 
 /**
  * Le chiffre d'affaires facturé HT du mois de `aujourdHui` (jour de Paris, lu au rendu) et cumulé depuis janvier, chacun
- * comparé aux mêmes mois de l'année d'avant. Muet si les factures ne sont pas lues en entier.
+ * comparé à la MÊME PÉRIODE de l'année d'avant. Muet si les factures ne sont pas lues en entier.
+ *
+ * DES PÉRIODES COMPARABLES (vu au téléphone le 14/01/2027 : « −100 % ») : le mois en cours n'est compté que jusqu'à
+ * `aujourdHui`, et l'année d'avant jusqu'au même jour — le 14 janvier contre le 14 janvier, jamais contre janvier entier.
+ * C'est la règle du cumul à date de « Mon année » (lib/analyseDeMaBanque.ts, point 3). Le dernier jour d'un mois, le mois
+ * est entier des deux côtés (le 28/02/2029 contre février 2028 entier, 29 compris). Le libellé dit la période : « du 1er
+ * au 14 janvier 2027 », et le nom du mois seul quand il est entier.
  */
 export function chiffreDAffairesFacture(listes: Pick<ListesDesVentes, 'factures' | 'facturesIncompletes'>, aujourdHui: string): ChiffreDAffaires {
   if (listes.facturesIncompletes != null) return { etat: 'muet', motif: listes.facturesIncompletes }
   const annee = Number(aujourdHui.slice(0, 4))
   const mois = aujourdHui.slice(5, 7)
-  const somme = (garder: (date: string) => boolean) => listes.factures
-    .filter((f) => compte(f) && garder(f.date_emission))
+  const moisEntier = aujourdHui === dernierJourDuMois(aujourdHui)
+  // Hors du dernier jour, le jour existe l'année d'avant : un mois ne raccourcit qu'en février, dont le 29 est le dernier.
+  const fin = (a: number) => (moisEntier ? dernierJourDuMois(`${a}-${mois}-01`) : `${a}${aujourdHui.slice(4, 10)}`)
+  const somme = (debut: string, jusquAu: string) => listes.factures
+    .filter((f) => compte(f) && f.date_emission >= debut && f.date_emission <= jusquAu)
     .reduce((s, f) => s + centimes(f.montant_ht), 0)
-  const dansLeMois = (a: number) => (d: string) => d.slice(0, 7) === `${a}-${mois}`
-  const depuisJanvier = (a: number) => (d: string) => d.slice(0, 4) === String(a) && d.slice(5, 7) <= mois
-  const periode = (a: number) => (mois === '01' ? `janvier ${a}` : `de janvier à ${libelleDuMois(`${a}-${mois}`)}`)
+  const jour = (d: string) => (d.slice(8, 10) === '01' ? '1er' : String(Number(d.slice(8, 10))))
+  const libelleMois = (a: number) => (moisEntier
+    ? libelleDuMois(`${a}-${mois}`)
+    : jour(fin(a)) === '1er' ? `le 1er ${libelleDuMois(`${a}-${mois}`)}` : `du 1er au ${jour(fin(a))} ${libelleDuMois(`${a}-${mois}`)}`)
+  const libelleCumul = (a: number) => (mois === '01'
+    ? libelleMois(a)
+    : moisEntier ? `de janvier à ${libelleDuMois(`${a}-${mois}`)}` : `du 1er janvier au ${jour(fin(a))} ${libelleDuMois(`${a}-${mois}`)}`)
   return {
     etat: 'lu',
     mois: {
-      libelle: libelleDuMois(`${annee}-${mois}`), centimes: somme(dansLeMois(annee)),
-      libelleN1: libelleDuMois(`${annee - 1}-${mois}`), n1Centimes: somme(dansLeMois(annee - 1)),
+      libelle: libelleMois(annee), centimes: somme(`${annee}-${mois}-01`, fin(annee)),
+      libelleN1: libelleMois(annee - 1), n1Centimes: somme(`${annee - 1}-${mois}-01`, fin(annee - 1)),
     },
     cumul: {
-      libelle: periode(annee), centimes: somme(depuisJanvier(annee)),
-      libelleN1: periode(annee - 1), n1Centimes: somme(depuisJanvier(annee - 1)),
+      libelle: libelleCumul(annee), centimes: somme(`${annee}-01-01`, fin(annee)),
+      libelleN1: libelleCumul(annee - 1), n1Centimes: somme(`${annee - 1}-01-01`, fin(annee - 1)),
     },
   }
 }

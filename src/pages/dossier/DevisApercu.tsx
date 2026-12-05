@@ -66,7 +66,8 @@ export default function DevisApercu({ espace, apercu, avis, onClose }: Props) {
             {i.emetteur.siret && <div className="muted">SIRET {i.emetteur.siret}</div>}
             {i.numeroTva && <div className="muted">N° TVA intracommunautaire {i.numeroTva}</div>}
           </div>
-          <div style={{ textAlign: 'right' }}>
+          {/* Comme la facture (index.css, `.facture-entete-numero`) : à gauche sous l'émetteur sur un téléphone. */}
+          <div className="facture-entete-numero">
             <h2 style={{ margin: 0 }}>{i.titre}</h2>
             {i.dates.map((t) => <div key={t} className="muted">{t}</div>)}
           </div>

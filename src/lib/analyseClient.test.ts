@@ -50,18 +50,21 @@ describe('le chiffre d’affaires facturé', () => {
       facture({ id: 'a1', type: 'avoir', facture_origine_id: 'f1', date_emission: '2026-11-04', montant_ht: -200 }),
       facture({ id: 'f2', date_emission: '2026-03-10', montant_ht: 500.1 }),
       facture({ id: 'b1', statut: 'brouillon', numero: null, date_emission: '2026-11-05', montant_ht: 9999 }),
-      facture({ id: 'f3', date_emission: '2025-11-20', montant_ht: 400 }),
+      facture({ id: 'f3', date_emission: '2025-11-03', montant_ht: 400 }),
+      // Après le même jour de l’an passé : hors de la période comparable.
+      facture({ id: 'f5', date_emission: '2025-11-20', montant_ht: 3000 }),
       facture({ id: 'f4', date_emission: '2025-12-20', montant_ht: 7000 }),
     ],
   })
 
-  it('du mois et cumulé depuis janvier, avoirs déduits, brouillons écartés, comparés aux mêmes mois de l’an passé', () => {
+  it('du mois et cumulé depuis janvier, avoirs déduits, brouillons écartés, comparés à la même période de l’an passé', () => {
     const ca = A.chiffreDAffairesFacture(lues, AUJOURDHUI)
     expect(ca).toEqual({
       etat: 'lu',
-      mois: { libelle: 'novembre 2026', centimes: 80000, libelleN1: 'novembre 2025', n1Centimes: 40000 },
-      // Décembre 2025 n'est pas dans les mêmes mois que janvier à novembre 2026.
-      cumul: { libelle: 'de janvier à novembre 2026', centimes: 130010, libelleN1: 'de janvier à novembre 2025', n1Centimes: 40000 },
+      // Le 6 novembre contre le 6 novembre : la facture du 20/11/2025 n'est pas dans la période comparable.
+      mois: { libelle: 'du 1er au 6 novembre 2026', centimes: 80000, libelleN1: 'du 1er au 6 novembre 2025', n1Centimes: 40000 },
+      // Décembre 2025 n'est pas dans la même période que janvier à novembre 2026.
+      cumul: { libelle: 'du 1er janvier au 6 novembre 2026', centimes: 130010, libelleN1: 'du 1er janvier au 6 novembre 2025', n1Centimes: 40000 },
     })
     expect(A.variation({ centimes: 80000, n1Centimes: 40000 })).toBe('+100 %')
     expect(A.variation({ centimes: 30000, n1Centimes: 40000 })).toBe('−25 %')
@@ -75,7 +78,67 @@ describe('le chiffre d’affaires facturé', () => {
 
   it('en janvier, le cumul est le mois', () => {
     const ca = A.chiffreDAffairesFacture(lues, '2026-01-15')
-    expect(ca.etat === 'lu' && ca.cumul.libelle).toBe('janvier 2026')
+    expect(ca.etat === 'lu' && ca.cumul.libelle).toBe('du 1er au 15 janvier 2026')
+    expect(ca.etat === 'lu' && ca.cumul.libelle === ca.mois.libelle).toBe(true)
+  })
+
+  // Vu au téléphone le 14/01/2027 : le mois à peine commencé se comparait à janvier 2026 entier, d'où « −100 % ».
+  describe('des périodes comparables, bornes comprises', () => {
+    const janvier = listes({
+      factures: [
+        facture({ id: 'j1', date_emission: '2026-01-01', montant_ht: 100 }),
+        facture({ id: 'j2', date_emission: '2026-01-14', montant_ht: 200 }),
+        facture({ id: 'j3', date_emission: '2026-01-15', montant_ht: 400 }),
+        facture({ id: 'j4', date_emission: '2026-01-31', montant_ht: 800 }),
+        // Décembre de l'année d'avant n'entre jamais dans janvier.
+        facture({ id: 'd1', date_emission: '2025-12-31', montant_ht: 5000 }),
+        facture({ id: 'd2', date_emission: '2026-12-31', montant_ht: 6000 }),
+        facture({ id: 'k1', date_emission: '2027-01-01', montant_ht: 10 }),
+        facture({ id: 'k2', date_emission: '2027-01-14', montant_ht: 20 }),
+      ],
+    })
+    const lu = (aujourdHui: string, l = janvier) => {
+      const ca = A.chiffreDAffairesFacture(l, aujourdHui)
+      if (ca.etat !== 'lu') throw new Error('muet')
+      return ca
+    }
+
+    it('le 14 janvier contre le 14 janvier de l’an passé, jamais contre janvier entier', () => {
+      const { mois, cumul } = lu('2027-01-14')
+      expect(mois).toEqual({ libelle: 'du 1er au 14 janvier 2027', centimes: 3000, libelleN1: 'du 1er au 14 janvier 2026', n1Centimes: 30000 })
+      expect(cumul).toEqual(mois)
+      expect(A.variation(mois)).toBe('−90 %')
+    })
+
+    it('le 1er du mois : ce seul jour, des deux côtés', () => {
+      const { mois } = lu('2027-01-01')
+      expect(mois).toEqual({ libelle: 'le 1er janvier 2027', centimes: 1000, libelleN1: 'le 1er janvier 2026', n1Centimes: 10000 })
+    })
+
+    it('le dernier jour du mois : le mois entier, des deux côtés', () => {
+      const { mois } = lu('2027-01-31')
+      expect(mois).toEqual({ libelle: 'janvier 2027', centimes: 3000, libelleN1: 'janvier 2026', n1Centimes: 150000 })
+    })
+
+    it('le 31 décembre : l’année entière, décembre compris, contre l’année d’avant entière', () => {
+      const { mois, cumul } = lu('2026-12-31')
+      expect(mois).toEqual({ libelle: 'décembre 2026', centimes: 600000, libelleN1: 'décembre 2025', n1Centimes: 500000 })
+      expect(cumul).toEqual({ libelle: 'de janvier à décembre 2026', centimes: 750000, libelleN1: 'de janvier à décembre 2025', n1Centimes: 500000 })
+    })
+
+    it('février : le 28 d’une année bissextile n’est pas le dernier jour ; le 28/02/2029 compte le 29/02/2028', () => {
+      const fevrier = listes({
+        factures: [
+          facture({ id: 'p1', date_emission: '2027-02-28', montant_ht: 100 }),
+          facture({ id: 'p2', date_emission: '2028-02-28', montant_ht: 200 }),
+          facture({ id: 'p3', date_emission: '2028-02-29', montant_ht: 400 }),
+          facture({ id: 'p4', date_emission: '2029-02-28', montant_ht: 800 }),
+        ],
+      })
+      expect(lu('2028-02-28', fevrier).mois).toEqual({ libelle: 'du 1er au 28 février 2028', centimes: 20000, libelleN1: 'du 1er au 28 février 2027', n1Centimes: 10000 })
+      expect(lu('2028-02-29', fevrier).mois).toEqual({ libelle: 'février 2028', centimes: 60000, libelleN1: 'février 2027', n1Centimes: 10000 })
+      expect(lu('2029-02-28', fevrier).mois).toEqual({ libelle: 'février 2029', centimes: 80000, libelleN1: 'février 2028', n1Centimes: 60000 })
+    })
   })
 })
 
