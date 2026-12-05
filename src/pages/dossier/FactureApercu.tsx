@@ -180,7 +180,8 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
             {numeroTva && <div className="muted">N° TVA intracommunautaire {numeroTva}</div>}
             {figee?.mandat && <div className="muted">{figee.mandat}</div>}
           </div>
-          <div style={{ textAlign: 'right' }}>
+          {/* Aligné à droite à côté de l'émetteur, à gauche sous lui sur un téléphone (index.css, `.facture-entete-numero`). */}
+          <div className="facture-entete-numero">
             <h2 id="fenetre-vente-apercu" style={{ margin: 0 }}>{acompteImprime.etat === 'imprime' ? acompteImprime.titre : facture.type === 'avoir' ? 'AVOIR' : 'FACTURE'} {facture.numero}</h2>
             {referenceDOrigine && (
               <div className="muted">En référence à la facture {numeroOrigine ?? '…'}</div>

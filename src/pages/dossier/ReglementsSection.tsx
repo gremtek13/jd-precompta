@@ -10,7 +10,7 @@ import { MOYENS_ENCAISSEMENT } from '../../lib/encaissementsFactures'
 import { ACCES_SANS_OBJET, PAR_LE_CLIENT, TITRES_PAR_LE_CLIENT, type AccesDuDossier } from '../../lib/auteursVentes'
 import {
   AIDE_DU_FILTRE_DES_REGLEMENTS, LIBELLES_DECLARATION, SANS_FILTRE, champsDeRecherche, clientsDesReglements, csvDesReglements, filtrerReglements,
-  libelleMoyen, mouvementEnMots, nomFichierDesReglements, raisonDuFiltreDesReglements, reglementsDuDossier, totauxDesReglements,
+  libelleMoyen, mouvementEnMots, nomFichierDesReglements, raisonDuFiltreDesReglements, reglementsDuDossier, titreDesFiltres, totauxDesReglements,
   type EtatDeclaration, type FiltresReglements, type LigneReglement,
 } from '../../lib/reglements'
 import { lireLesReglements, type LectureDesReglements } from '../../lib/reglementsLecture'
@@ -122,56 +122,62 @@ export default function ReglementsSection(props: Props) {
         {!gereLaBanque && ' Ton accès ne porte pas « Banque » : le mouvement du relevé qu’un encaissement désigne se dit sans être nommé.'}
       </p>
 
-      <div className="field-row">
-        <div className="field">
-          <label htmlFor="reglements-du">Du</label>
-          <input id="reglements-du" type="date" value={filtres.du ?? ''} onChange={(e) => changer('du', e.target.value || null)} />
+      {/* Repliés d'emblée dans l'espace du client, que le praticien lit sur son téléphone : six filtres empilés repoussaient la
+          première ligne sous trois écrans. Ouverts chez le cabinet, comme hier. Repliés ou non, ils filtrent : les totaux et
+          l'export portent sur les lignes qu'ils retiennent, et le titre dit combien sont posés. */}
+      <details className="filtres-repliables" open={espace === 'cabinet'}>
+        <summary>{titreDesFiltres(filtres)}</summary>
+        <div className="field-row">
+          <div className="field">
+            <label htmlFor="reglements-du">Du</label>
+            <input id="reglements-du" type="date" value={filtres.du ?? ''} onChange={(e) => changer('du', e.target.value || null)} />
+          </div>
+          <div className="field">
+            <label htmlFor="reglements-au">Au</label>
+            <input id="reglements-au" type="date" value={filtres.au ?? ''} onChange={(e) => changer('au', e.target.value || null)} />
+          </div>
+          <div className="field">
+            <label htmlFor="reglements-moyen">Moyen</label>
+            <select
+              id="reglements-moyen" value={filtres.moyen ?? ''}
+              onChange={(e) => changer('moyen', (e.target.value || null) as MoyenEncaissement | null)}
+            >
+              <option value="">Tous</option>
+              {MOYENS_ENCAISSEMENT.map((m) => <option key={m.moyen} value={m.moyen}>{m.libelle}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="reglements-client">Client</label>
+            <select id="reglements-client" value={filtres.client ?? ''} onChange={(e) => changer('client', e.target.value || null)}>
+              <option value="">Tous</option>
+              {clientsDesReglements(toutes).map((c) => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="reglements-etat">État</label>
+            <select
+              id="reglements-etat" value={filtres.etat ?? ''}
+              onChange={(e) => changer('etat', (e.target.value || null) as FiltresReglements['etat'])}
+            >
+              <option value="">Tous</option>
+              <option value="actif">Actifs</option>
+              <option value="retire">Retirés</option>
+            </select>
+          </div>
+          <div className="field">
+            <label htmlFor="reglements-declaration">Déclaration</label>
+            <select
+              id="reglements-declaration" value={filtres.declaration ?? ''}
+              onChange={(e) => changer('declaration', (e.target.value || null) as EtatDeclaration | null)}
+            >
+              <option value="">Toutes</option>
+              {(Object.keys(LIBELLES_DECLARATION) as EtatDeclaration[]).map((d) => (
+                <option key={d} value={d}>{LIBELLES_DECLARATION[d]}</option>
+              ))}
+            </select>
+          </div>
         </div>
-        <div className="field">
-          <label htmlFor="reglements-au">Au</label>
-          <input id="reglements-au" type="date" value={filtres.au ?? ''} onChange={(e) => changer('au', e.target.value || null)} />
-        </div>
-        <div className="field">
-          <label htmlFor="reglements-moyen">Moyen</label>
-          <select
-            id="reglements-moyen" value={filtres.moyen ?? ''}
-            onChange={(e) => changer('moyen', (e.target.value || null) as MoyenEncaissement | null)}
-          >
-            <option value="">Tous</option>
-            {MOYENS_ENCAISSEMENT.map((m) => <option key={m.moyen} value={m.moyen}>{m.libelle}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="reglements-client">Client</label>
-          <select id="reglements-client" value={filtres.client ?? ''} onChange={(e) => changer('client', e.target.value || null)}>
-            <option value="">Tous</option>
-            {clientsDesReglements(toutes).map((c) => <option key={c} value={c}>{c}</option>)}
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="reglements-etat">État</label>
-          <select
-            id="reglements-etat" value={filtres.etat ?? ''}
-            onChange={(e) => changer('etat', (e.target.value || null) as FiltresReglements['etat'])}
-          >
-            <option value="">Tous</option>
-            <option value="actif">Actifs</option>
-            <option value="retire">Retirés</option>
-          </select>
-        </div>
-        <div className="field">
-          <label htmlFor="reglements-declaration">Déclaration</label>
-          <select
-            id="reglements-declaration" value={filtres.declaration ?? ''}
-            onChange={(e) => changer('declaration', (e.target.value || null) as EtatDeclaration | null)}
-          >
-            <option value="">Toutes</option>
-            {(Object.keys(LIBELLES_DECLARATION) as EtatDeclaration[]).map((d) => (
-              <option key={d} value={d}>{LIBELLES_DECLARATION[d]}</option>
-            ))}
-          </select>
-        </div>
-      </div>
+      </details>
 
       {/* Le cabinet seul : « Enregistrés par le client » (étape P4c). Grisée avec sa raison tant que les accès ne sont pas lus
           en entier ; cochée sur des accès qui cessent de l'être, elle ne filtre plus. */}

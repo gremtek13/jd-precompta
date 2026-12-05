@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   AIDE_DU_FILTRE_DES_REGLEMENTS, MOUVEMENT_HORS_ACCES, SANS_FILTRE, champsDeRecherche, clientsDesReglements,
   csvDesReglements, declarationEnMots, filtrerReglements, mouvementEnMots, nomFichierDesReglements,
-  raisonDuFiltreDesReglements, reglementsDuDossier, totauxDesReglements,
+  raisonDuFiltreDesReglements, reglementsDuDossier, titreDesFiltres, totauxDesReglements,
   type EntreeReglements, type LigneReglement, type MouvementsDesReglements,
 } from './reglements'
 import { pastilleDeclaration } from './encaissementsAffichage'
@@ -366,5 +366,15 @@ describe('csvDesReglements — les lignes données, en CSV', () => {
 
   it('le nom du fichier : le jour de l’export, jamais le nom du dossier', () => {
     expect(nomFichierDesReglements('2027-11-20')).toBe('reglements-2027-11-20.csv')
+  })
+})
+
+describe('titreDesFiltres — la rangée repliée dit combien de ses six filtres sont posés', () => {
+  it('aucun, un, plusieurs ; « par le client », hors de la rangée, n’y compte pas', () => {
+    expect(titreDesFiltres(SANS_FILTRE)).toBe('Filtrer les règlements — aucun filtre posé')
+    expect(titreDesFiltres({ ...SANS_FILTRE, parLeClient: true })).toBe('Filtrer les règlements — aucun filtre posé')
+    expect(titreDesFiltres({ ...SANS_FILTRE, moyen: 'cheque' })).toBe('Filtrer les règlements — 1 filtre posé')
+    expect(titreDesFiltres({ du: '2027-01-01', au: '2027-01-31', moyen: 'virement', client: 'X', etat: 'actif', declaration: 'declaree', parLeClient: false }))
+      .toBe('Filtrer les règlements — 6 filtres posés')
   })
 })

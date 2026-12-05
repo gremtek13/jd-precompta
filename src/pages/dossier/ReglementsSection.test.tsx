@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { motsDuCabinet } from '../../lib/espaceVentes'
@@ -367,6 +367,27 @@ describe('Règlements — la recherche ne touche ni le total ni l’export ; un 
     expect(totalAffiche()).toMatch(/Total : 300,00/)
     fireEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }))
     expect(faux.telecharges[0].contenu.split('\r\n')).toHaveLength(3)
+  })
+
+  it('au client, les filtres repliés d’emblée filtrent comme ouverts ; leur titre dit combien sont posés ; ouverts au cabinet', async () => {
+    await monter('client')
+    versLesReglements()
+    await tableau()
+    const repli = screen.getByText(/^Filtrer les règlements — /).closest('details') as HTMLDetailsElement
+    expect(repli.open).toBe(false)
+    expect(repli.textContent).toContain('Filtrer les règlements — aucun filtre posé')
+    // Le total et l'export portent sur les lignes FILTRÉES, repliées ou non.
+    fireEvent.change(screen.getByLabelText('Moyen'), { target: { value: 'cheque' } })
+    expect(await lignes()).toHaveLength(2)
+    expect(totalAffiche()).toMatch(/Total : 300,00/)
+    expect(repli.querySelector('summary')?.textContent).toBe('Filtrer les règlements — 1 filtre posé')
+    fireEvent.click(screen.getByRole('button', { name: 'Exporter (CSV)' }))
+    expect(faux.telecharges[0].contenu.split('\r\n')).toHaveLength(3)
+    cleanup()
+    await monter('cabinet')
+    versLesReglements()
+    await tableau()
+    expect((screen.getByText(/^Filtrer les règlements — /).closest('details') as HTMLDetailsElement).open).toBe(true)
   })
 
   it('« Enregistrés par le client », au cabinet, sur des accès lus en entier', async () => {
