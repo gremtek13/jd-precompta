@@ -59518,3 +59518,16 @@ les suivantes sous le dernier cadre). `HACHE_D_HIER` relevé de nouveau : seule 
 ### 04/12/2026 — VOC-Q1 (A), LES TROIS RESTES (sans migration)
 
 Le placeholder de l'adresse de facturation électronique (`FactureFormModal.tsx`) dit au client « n° SIREN, ou l'adresse que ton client t'a donnée » ; le cabinet garde « SIREN, SIREN_SIRET ou SIREN_suffixe » au caractère près. `ImportDesFactures` n'est monté que côté cabinet (`FacturesTab`, `espace === 'cabinet'`) : `LIBELLES_TYPE_CLIENT` ne change pas. Le garde `MOTS_DU_CABINET` refuse « SIREN_SIRET » et « SIREN_suffixe » hors parenthèses aussi (aucun texte du client légitime ne tombe).
+
+
+## 05/12/2026 — DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET
+
+(Agent architecte, sans migration ni code de production.) **DEDMED** : DH = 3 050 € pour un omnipraticien à 98 500 € est JUSTE —
+BOI-BAREME-000025 (05/08/2015), relu tranche par tranche, quatre barèmes identiques au module ; DF = 2 % des recettes brutes DE/DP
+compris (BOI-BNC-SECT-40 § 120), DG = 3 % « sur la même assiette » que le groupe III (§ 160, les honoraires conventionnels). Trois cas
+refaits à la main entrent au test (98 500 € : 1 970,00 / 2 955,00 / 3 050 ; 16 750 € tout juste : 1 220 ; 45 000,37 € : 1 350,01 / 1 830).
+Rien d'autre : les assiettes restent MEDS1-Q2 et Q3. **VEHLOC** : une location à usage mixte pousse toujours `loyers_de_l_annee` (« à
+saisir ») sans champ où le saisir, et `vehicules-au-reel-a-reprendre` bloque à vie. La voie sans migration (la part personnelle sur
+chaque pièce de loyer, préparée 27, `usage_mixte` ; CC = part non déductible × part professionnelle) dépend de VEHPLAF-Q3 et PARTND-Q4,
+non tranchées, et ne couvre pas un loyer prélevé sans pièce ni un échéancier qui justifie plusieurs prélèvements : rien n'est codé,
+VEHLOC-Q1 au cabinet (elle remplace VEHCLO-Q1).
