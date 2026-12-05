@@ -234,6 +234,8 @@ export const MOTS_REECRITS_CLIENT: readonly { de: string; vers: string }[] = [
   { de: 'SIREN_suffixe', vers: 'l’entreprise et un suffixe' },
   { de: 'se contre-passe', vers: 's’annule' },
   { de: 'le contre-passe', vers: 'l’annule' },
+  { de: 'la contre-passe', vers: 'l’annule' },
+  { de: 'La contre-passe', vers: 'L’annule' },
   { de: 'de contre-passation', vers: 'd’annulation' },
   { de: 'de contre-passer', vers: 'd’annuler' },
   { de: 'la contre-passation', vers: 'l’annulation' },

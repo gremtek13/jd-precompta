@@ -390,6 +390,28 @@ describe('Règlements — la recherche ne touche ni le total ni l’export ; un 
     expect((screen.getByText(/^Filtrer les règlements — /).closest('details') as HTMLDetailsElement).open).toBe(true)
   })
 
+  it('au client, les totaux par moyen et par mois sont repliés sous un titre qui dit le total ; au cabinet, rendus comme hier', async () => {
+    await monter('client')
+    versLesReglements()
+    await tableau()
+    const repli = screen.getByText(/^Totaux — /).closest('details') as HTMLDetailsElement
+    expect(repli.open).toBe(false)
+    expect(repli.querySelector('summary')?.textContent).toMatch(/^Totaux — 300,00.€ encaissés$/)
+    expect(repli.querySelector('table[aria-label="Totaux par moyen"]')).not.toBeNull()
+    expect(repli.querySelector('table[aria-label="Totaux par mois"]')).not.toBeNull()
+    // Les totaux portent sur les lignes FILTRÉES, repliés ou non.
+    fireEvent.change(screen.getByLabelText('Moyen'), { target: { value: 'cheque' } })
+    expect(await lignes()).toHaveLength(2)
+    expect(repli.querySelector('summary')?.textContent).toMatch(/^Totaux — 300,00.€ encaissés$/)
+    cleanup()
+    await monter('cabinet')
+    versLesReglements()
+    await tableau()
+    expect(screen.queryByText(/^Totaux — /)).toBeNull()
+    expect(screen.getByRole('table', { name: 'Totaux par moyen' }).closest('details')).toBeNull()
+    expect(screen.getByRole('table', { name: 'Totaux par mois' }).closest('details')).toBeNull()
+  })
+
   it('« Enregistrés par le client », au cabinet, sur des accès lus en entier', async () => {
     await monter('cabinet')
     versLesReglements()
