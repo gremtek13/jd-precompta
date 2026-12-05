@@ -360,10 +360,11 @@ const ETAPES = [
       etat.memo.cp = await caseDeLa2035(page, 'CP')
       egal('recettes de la 2035 validée (AA) contre le déroulé', etat.memo.aa, 58850.05)
       egal('bénéfice de la 2035 validée (CP) contre le déroulé', etat.memo.cp, 26570.27)
-      // DEMO2-Q9 (A) : 2025 est clôturé par le script ; la Clôture n'offre plus le geste irréversible, seulement le rattrapage.
-      await attendre(page, 'exercice clôturé')
+      // DEMO2-Q9 (A) : 2025 est clôturé par le script ; la Clôture n'offre plus le geste irréversible, seulement le rattrapage —
+      // sous l'étiquette « exercice validé » et « Effacer les textes lus devenus inutiles » depuis DEMO9-Q2 (A).
+      await attendre(page, /^exercice validé$/)
       if (await page.getByRole('button', { name: /Clôturer l’exercice/ }).count()) throw new Error('2025 offre encore « Clôturer l’exercice »')
-      await page.getByRole('button', { name: '↻ Rattraper la purge', exact: true }).first().waitFor({ timeout: 10000 })
+      await page.getByRole('button', { name: '↻ Effacer les textes lus devenus inutiles', exact: true }).first().waitFor({ timeout: 10000 })
       // Le volet social de 2025, posé par le script après la validation : l'estimation de 2025 se montre, contre le déroulé (3.1).
       await page.locator('.main').getByText('Cotisations Urssaf estimées sur les revenus 2025').first().waitFor({ timeout: 15000 })
       const texte = aplatir(await page.locator('.main').innerText())

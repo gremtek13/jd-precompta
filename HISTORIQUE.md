@@ -59568,3 +59568,9 @@ BOI-BIC-DECLA-30-70-20, § 420 et 430. `lib/sanctionsDeLaDas2.ts`, pur, chiffre 
 `das2-a-deposer`. Ni la première infraction ni l'obligation électronique ne se devinent : dites sous condition. Empreinte `checklist`
 inchangée (l'année du banc ne déclare personne). Écartées : NOT-095 et FRA-018, déjà dites par la carte des véhicules (la comparaison se trompe en partie) ;
 NOT-001 (la majoration de 0,2 % d'une liasse sans droits n'est pas nette au texte) ; SAN-045 (art. 154 bis A ne dit pas la réciproque).
+
+### 05/12/2026 — DEMO12 : LE BANC DE LA DÉMONSTRATION SUR LE SCRIPT À JOUR (SANS MIGRATION)
+Les étapes 08 et 09 de `demonstrationClient.mjs` échouaient sur un `outils/captures/sorties/demonstration.json` (hors du dépôt) d'avant DEMO3 : régénéré par `versLeBanc.mjs` sur une copie de la réplique à 293 où `preuve.mts` a collé `demonstration.sql` (db1d23c9…), la preuve passée de 0 à 8.
+Le parcours du praticien rend 21 étapes, 0 faute, à 390 px. Celui du cabinet butait à 3.1 sur deux mots que DEMO9-Q2 (A) a changés (« exercice validé », « ↻ Effacer les textes lus devenus inutiles ») : le banc, DEROULE.md et README.md les suivent ; 37 étapes, 0 faute, à 1440 px.
+`debordements.mjs 390 client` : les visites contre-passer, avoir et aperçu sont jouées (libellés de VOC-Q1 déjà au banc), 0 débordement, 0 bouton recouvert sur 114.
+Le banc dit « Cabinet fictif de la preuve » sous la mention du mandat : le nom figé à la validation est celui du cabinet de la réplique ; en production, celui du cabinet qui colle.

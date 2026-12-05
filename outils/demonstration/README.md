@@ -41,7 +41,7 @@ les six PDF sont des doublons (DEROULE.md, § 0).
 `CHAMPS_BNC_EXPORTES` levé, 04/12/2026) (47 factures et leurs encaissements, 157 mouvements écrits un à un par
 leur fonction, la caisse, l'emprunt, les échéances Urssaf et CARPIMKO, l'assurance maladie importée et associée, un bien acheté
 et un bien repris amortis, le forfait kilométrique ; 2035 : recettes 58 850,05 €, résultat 26 570,27 € ; la clôture posée par
-le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 2025 n'offre plus que « ↻ Rattraper la purge ») ;
+le geste de l'écran, DEMO2-Q9 (A), sans texte lu à purger : la Clôture de 2025 n'offre plus que « ↻ Effacer les textes lus devenus inutiles ») ;
 2026 jusqu'au 30 novembre, avec, voulus pour la démonstration : trois mouvements à traiter en novembre (un crédit de
 l'assurance maladie à associer, le débit d'une pièce validée — le rapprochement proposé —, des frais bancaires), deux pièces à
 valider dont un doublon probable, une facture échue impayée (M2026-0040), un appel Urssaf de février 2027 saisi d'avance, des

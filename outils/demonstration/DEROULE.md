@@ -197,9 +197,9 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 
 1. **Clôture**, exercice **2025** : validé (« 2035 validée le … : elle est relue telle qu'elle a été validée ») ; la 2035 de
    2025 (recettes AA 58 850,05 €, résultat CP 26 570,27 €), son PDF ; la **Balance** de 2025 redit le 706000 au centime. Dire :
-   « l'exercice validé est figé en base, son empreinte se vérifie ». 2025 est aussi **clôturé** (le badge « exercice
-   clôturé », DEMO2-Q9 (A)) : le script a joué le geste de l'écran, et la Clôture n'offre plus « 🔒 Clôturer l'exercice »,
-   irréversible, mais « ↻ Rattraper la purge » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
+   « l'exercice validé est figé en base, son empreinte se vérifie ». 2025 est aussi **clôturé** (DEMO2-Q9 (A) ; son étiquette
+   dit « exercice validé », DEMO9-Q2 (A)) : le script a joué le geste de l'écran, et la Clôture n'offre plus « 🔒 Clôturer l'exercice »,
+   irréversible, mais « ↻ Effacer les textes lus devenus inutiles » (la purge du texte lu des pièces de vente validées depuis la clôture : il n'y
    en a aucune) — inutile de le cliquer. Dire : « valider fige les comptes ; clôturer met fin aux réclamations et purge ce qui
    n'a plus à être gardé ». Plus bas, l'estimation des cotisations de **2025** se lit aussi (le script a posé le volet social
    de 2025, hors de l'empreinte de l'exercice validé) : assiette 28 347 € (revenu brut social 38 307 €), **3 212 €** à la
