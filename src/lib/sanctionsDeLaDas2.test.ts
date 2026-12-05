@@ -48,12 +48,15 @@ describe('sanctionsDeLaDas2', () => {
 describe('les phrases', () => {
   const deux = [{ totalCentimes: 300_000 }, { totalCentimes: 260_000 }]
 
-  it('la phrase de l’état chiffre les deux amendes, cite ses textes et dit l’exception de la première infraction', () => {
+  it('la phrase de l’état chiffre les deux amendes, cite ses textes et dit les deux exceptions de l’article 1736, I-1', () => {
     expect(phraseDesSanctionsDeLaDas2(deux)).toBe(
       'Faute de déclaration, l’amende est égale à 50 % des sommes non déclarées (CGI, art. 1736, I-1 ; BOI-BIC-DECLA-30-70-20, '
       + '§ 420) : 2 800,00 € sur les 5 600,00 € à déclarer ci-dessus. Elle ne s’applique pas à une première '
       + 'infraction commise au cours de l’année civile en cours et des trois années précédentes, réparée spontanément ou à la '
       + 'première demande de l’administration avant la fin de l’année au cours de laquelle la déclaration devait être souscrite. '
+      + 'Ni à la régularisation des trois années précédentes demandée pour la première fois, quand le déclarant justifie, '
+      + 'notamment par une attestation des bénéficiaires, que les sommes non déclarées ont été comprises dans leurs propres '
+      + 'déclarations déposées dans les délais légaux (même article, I-1, second alinéa). '
       + 'Déposée autrement que par voie électronique quand le déclarant y est tenu, la déclaration coûte une amende de 15 € par '
       + 'bénéficiaire (CGI, art. 1738, 2 ; même BOFiP, § 430) : 30,00 € pour 2 bénéficiaires.',
     )
@@ -63,7 +66,8 @@ describe('les phrases', () => {
   it('la phrase courte de la Vue d’ensemble : l’amende du défaut et où lire le reste', () => {
     expect(phraseCourteDesSanctionsDeLaDas2(deux)).toBe(
       'Faute de déclaration, l’amende est de 50 % des sommes non déclarées (CGI, art. 1736, I-1), soit 2 800,00 €, '
-      + 'hors première infraction réparée à temps ; l’état préparatoire en dit les conditions.',
+      + 'hors les deux exceptions du texte (une première infraction réparée à temps, des sommes comprises dans les déclarations '
+      + 'de leurs bénéficiaires) ; l’état préparatoire en dit les conditions.',
     )
   })
 
