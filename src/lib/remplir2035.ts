@@ -33,6 +33,9 @@ pdfjsLib.GlobalWorkerOptions.workerSrc = pdfjsWorker
 // coûterait du temps pour rien.
 const PAGES_LUES = 2
 const PAGE_2035E = 3
+// Les lignes rouges que la marge du haut tient au-dessus du formulaire (14 points du bord, puis 9 par ligne) : au-delà, elles
+// chevauchent l'en-tête imprimé (« Formulaire obligatoire », le titre).
+const LIGNES_DE_LA_MARGE_DU_HAUT = 2
 
 // pdf.js type le contenu d'une page comme une union « fragment de texte | balise de structure ».
 // Seuls les fragments portent une position ; les balises n'ont pas de `str`, d'où le tri avant usage.
@@ -154,8 +157,9 @@ export async function remplir2035(
   // confondrait avec celui de la ligne 25 (gabarit2035E.ts).
   // Un modèle sans troisième page se lit comme une page vide : aucune ancre, et chaque ligne non nulle est dite.
   let codesSansAncrage2035E: string[] = []
+  let page3: PageFormulaire | null = null
   if (annexe2035E) {
-    const page3 = doc.numPages >= PAGE_2035E ? await lirePage(doc, PAGE_2035E) : { fragments: [], filets: [] }
+    page3 = doc.numPages >= PAGE_2035E ? await lirePage(doc, PAGE_2035E) : { fragments: [], filets: [] }
     const plan = planDeRemplissage2035E(page3, PAGE_2035E, annexe2035E.valeurs, annexe2035E.entete, annexe2035E.cadre)
     inscriptions.push(...plan.inscriptions)
     aSaisir.push(...plan.aSaisir)
@@ -168,14 +172,26 @@ export async function remplir2035(
   const police = await pdf.embedFont(StandardFonts.Helvetica)
   const feuilles = pdf.getPages()
 
+  // Une valeur qui déborderait de sa zone (`largeurMax`, l'en-tête) : la police se réduit jusqu'à 5,5 points, puis le texte se
+  // coupe, marqué « … » — la règle de remplir2035SD.ts. Sans `largeurMax`, ou qui tient, le texte s'écrit tel quel.
+  const ajuster = (i: Inscription): { texte: string; taille: number } => {
+    if (i.largeurMax === undefined) return { texte: i.texte, taille: i.taille }
+    const largeurMax = Math.max(i.largeurMax, 10)
+    let taille = i.taille
+    while (taille > 5.5 && police.widthOfTextAtSize(i.texte, taille) > largeurMax) taille -= 0.5
+    let texte = i.texte
+    while (texte.length > 1 && police.widthOfTextAtSize(texte, taille) > largeurMax) texte = `${texte.slice(0, -2)}…`
+    return { texte, taille }
+  }
   const dessiner = (i: Inscription, couleur: ReturnType<typeof rgb>) => {
     const feuille = feuilles[i.page - 1]
     if (!feuille) return
-    const largeur = police.widthOfTextAtSize(i.texte, i.taille)
+    const { texte, taille } = ajuster(i)
+    const largeur = police.widthOfTextAtSize(texte, taille)
     const x = i.alignement === 'droite' ? i.x - largeur
       : i.alignement === 'centre' ? i.x - largeur / 2
       : i.x
-    feuille.drawText(i.texte, { x, y: i.y, size: i.taille, font: police, color: couleur })
+    feuille.drawText(texte, { x, y: i.y, size: taille, font: police, color: couleur })
   }
   // Bleu foncé plutôt que noir : sur une relecture papier, ce qui a été porté par l'application
   // se distingue immédiatement de ce qui était imprimé sur le formulaire.
@@ -219,13 +235,21 @@ export async function remplir2035(
     }
   }
 
-  // Les lignes de l'annexe encore à saisir se disent sur SA page, sous la mention du millésime quand il y en a une.
+  // Les lignes de l'annexe encore à saisir se disent sur SA page, sous la mention du millésime quand il y en a une. La marge du
+  // haut n'en tient que deux (relecture à l'œil du 05/12/2026 : la troisième chevauchait « Formulaire obligatoire » et le titre
+  // de l'annexe) ; les suivantes vont sous le dernier cadre de la page, dans le blanc du bas, au même pas.
   const avertissementAnnexe = annexe2035E ? mentionDeLAnnexe2035E(annexe2035E.aSaisir, annexe2035E.cadre?.etat === 'coche') : []
   const pageAnnexe = feuilles[PAGE_2035E - 1]
   if (avertissementAnnexe.length > 0 && pageAnnexe) {
     const haut = pageAnnexe.getHeight()
+    const basDuFormulaire = Math.min(
+      ...(page3?.fragments ?? []).map((f) => f.y), ...(page3?.filets ?? []).map((f) => f.y0), haut / 2,
+    )
+    let enBas = 0
     avertissementAnnexe.forEach((ligne, k) => {
-      pageAnnexe.drawText(ligne, { x: 28, y: haut - 14 - (mention.length + k) * 9, size: 7, font: police, color: rgb(0.75, 0, 0) })
+      const rang = mention.length + k
+      const y = rang < LIGNES_DE_LA_MARGE_DU_HAUT ? haut - 14 - rang * 9 : basDuFormulaire - 12 - (enBas++) * 9
+      pageAnnexe.drawText(ligne, { x: 28, y, size: 7, font: police, color: rgb(0.75, 0, 0) })
     })
   }
 

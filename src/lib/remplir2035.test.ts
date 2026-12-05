@@ -300,7 +300,7 @@ describe('remplir2035 — la page 2 porte le déclarant et les lignes 34 à 47',
     expect(montant('CR')).toBeUndefined()
   })
 
-  it('la page 1 est celle d’avant : le nom 8 points après son libellé, les chiffres aux centres de sa grille', () => {
+  it('la page 1 : le nom 8 points après son libellé, les chiffres aux centres de sa grille, l’activité passé le filet de sa cellule', () => {
     const nom = page1.find((f) => f.texte.startsWith('Cabinet'))!
     expect(nom.x).toBeCloseTo(50 + 157.8 + 8, 0)
     expect(nom.y).toBeCloseTo(723.5, 0)
@@ -308,7 +308,8 @@ describe('remplir2035 — la page 2 porte le déclarant et les lignes 34 à 47',
     const chiffres = page1.filter((f) => Math.abs(f.y - 689.6) < 1 && /^\d$/.test(f.texte) && f.x > 69).sort((a, b) => a.x - b.x)
     expect(chiffres.map((f) => f.texte).join('')).toBe('12345678900011')
     chiffres.forEach((f, i) => expect(f.x + f.largeur / 2, `chiffre ${i + 1}`).toBeCloseTo((grille[i] + grille[i + 1]) / 2, 0))
-    expect(page1.find((f) => f.texte === 'Infirmier libéral')!.x).toBeCloseTo(29.3 + 85.6 + 8, 0)
+    // Relecture à l'œil du 05/12/2026 : 8 points après son libellé (29,3 + 85,6 + 8), le filet de la cellule grisée (209,6) la barrait.
+    expect(page1.find((f) => f.texte === 'Infirmier libéral')!.x).toBeCloseTo(209.6 + 6, 0)
   })
 })
 
@@ -490,5 +491,49 @@ describe('remplir2035 — les amortissements à réintégrer et la ligne 23', ()
 
   it('sans barème, la ligne 23 reste vierge', () => {
     expect(ajoutesA(page1SansBareme).filter((f) => surLaLigne23(f) && f.x < 450)).toEqual([])
+  })
+})
+
+// LA RELECTURE À L'ŒIL DU 05/12/2026 (les PDF du dossier « Démonstration » rendus page par page). Deux défauts que la relecture
+// par pdf.js ne voyait pas : quatre lignes rouges en tête de la 2035-E chevauchaient l'en-tête imprimé ; un libellé d'activité
+// long recouvrait la case du code des praticiens médicaux.
+describe('remplir2035 — la relecture à l’œil des PDF', () => {
+  let page3: Fragment[] = []
+  let page1: Fragment[] = []
+  const quatre = annexe2035EAvecSaisie({ ...ENTREE_ANNEXE, annee: 2026 },
+    { ...SAISIE_COMPLETE, plusValues: null, monoEtablissement: true, effectif: 3 })
+  const LONGUE = 'Activités des professionnels de la rééducation, de l’appareillage et des pédicures-podologues'
+
+  beforeAll(async () => {
+    vi.stubGlobal('fetch', async (chemin: string) => {
+      const octets = readFileSync(`public${chemin}`)
+      return { ok: true, status: 200, arrayBuffer: async () => octets.buffer.slice(octets.byteOffset, octets.byteOffset + octets.byteLength) }
+    })
+    try {
+      const r = await remplir2035(new Map([['BA', 1000]]), { nom: 'Dupont', activite: LONGUE, siret: null },
+        { valeurs: quatre.lignes, aSaisir: quatre.aSaisir, cadre: quatre.cadre, entete: { ...ENTETE_ANNEXE, annee: 2026 } }, 2026, null, null)
+      page3 = await fragmentsDeLaPage(r.pdf, 3)
+      page1 = await fragmentsDeLaPage(r.pdf, 1)
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('la 2035-E : deux lignes rouges en tête, au-dessus de l’en-tête imprimé ; les suivantes sous le dernier cadre', () => {
+    const lignes = [...mentionDuPdf(2026), ...mentionDeLAnnexe2035E(quatre.aSaisir, true)]
+    expect(lignes).toHaveLength(6)
+    const ordonnee = (ligne: string) => page3.find((f) => f.texte === ligne)?.y
+    // « Formulaire obligatoire » et le titre de l'annexe ont leur ligne de base à 804 ; rien de rouge ne descend jusqu'à eux.
+    expect(ordonnee(lignes[0])).toBeCloseTo(841.9 - 14, 0)
+    expect(ordonnee(lignes[1])).toBeCloseTo(841.9 - 23, 0)
+    // Sous « Date de cessation » (le dernier cadre, à 121,8), au pas de 9 points.
+    lignes.slice(2).forEach((ligne, k) => expect(ordonnee(ligne), ligne).toBeCloseTo(121.8 - 12 - 9 * k, 0))
+  })
+
+  it('la nature de l’activité tient entre le filet de sa cellule et la case du code des praticiens, réduite puis coupée', () => {
+    const activite = page1.find((f) => f.texte.startsWith('Activités des professionnels'))!
+    expect(activite.x).toBeCloseTo(209.6 + 6, 0)
+    expect(activite.x + activite.largeur).toBeLessThanOrEqual(431.1 - 4 + 0.5)
+    expect(activite.texte.endsWith('…')).toBe(true)
   })
 })

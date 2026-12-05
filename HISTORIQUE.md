@@ -59504,3 +59504,13 @@ Corrigé : la phrase « les écritures de la sortie ne s'écrivent pas encore »
 à 390 px (compressibles) ; « la table n'en tient pas » au cabinet ; deux clés React en double — la section de la part et celle des achats
 dans la fiche d'une pièce, et, EN PRODUCTION depuis LPF-021, « FEC et sa description » et l'export vers un logiciel (le bouton se montrait
 deux fois). Laissé, de logique : un véhicule loué à usage mixte retient CC pour toujours (la part personnelle des loyers n'est pas tenue).
+
+### 05/12/2026 — LES PDF DE LA 2035 REGARDÉS À L'ŒIL, PAGE PAR PAGE (SANS MIGRATION)
+
+2035-SD, 2035-A, 2035-B et 2035-E remplis par les modules (infirmière en année pleine, médecin de secteur 2 et de secteur 1 commencé
+en cours d'année, exercices 2025 et 2026), rendus par `pdftoppm` et lus. Trois défauts que la relecture par pdf.js ne voyait pas :
+la nature de l'activité, écrite à 8 points de son libellé, était barrée par le filet de sa cellule grisée (209,6) et, longue,
+recouvrait la case du code des praticiens (`gabarit2035.ts`, passé le filet, bornée par `largeurMax`, réduite puis coupée comme sur
+la 2035-SD) ; « à saisir » de AJ et du code, centré sur le peigne, barré par son filet du milieu (`gabaritCadre1.ts`, après « mois »,
+après le peigne du code dans la marge) ; plus de deux lignes rouges en tête de la 2035-E chevauchaient son titre (`remplir2035.ts`,
+les suivantes sous le dernier cadre). `HACHE_D_HIER` relevé de nouveau : seule l'activité a bougé (sans elle, l'octet d'avant).

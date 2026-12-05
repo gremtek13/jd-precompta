@@ -21,8 +21,10 @@ const ENTETE = { nom: 'DUPONT', activite: 'Infirmier', siret: '12345678900011' }
 const INSTANT = new Date('2026-12-04T10:00:00Z')
 
 // Le haché du PDF de ces mêmes cases, relevé le 04/12/2026 sur le code d'AVANT ce changement (remplir2035 à cinq paramètres) :
-// sans cadre, ou sans case déduite, le PDF doit rester celui-là, à l'octet près.
-const HACHE_D_HIER = '86156891474ed5c6b535ec3c0bf007ee51171c8024c354f490e571f8ffd3744a'
+// sans cadre, ou sans case déduite, le PDF doit rester celui-là, à l'octet près. Relevé de nouveau le 05/12/2026 : la relecture à
+// l'œil a déplacé la nature de l'activité (« Infirmier ») passé le filet de sa cellule (gabarit2035.ts) ; sans activité, le PDF
+// de ce jour est celui d'avant, à l'octet près (f6029eaa…, relevé sur les deux codes), seule l'activité a bougé.
+const HACHE_D_HIER = 'a9fd48d44aff570ca9d05882c4ddfdd4e0b76139b196f5a2f0122d369e8f5aba'
 
 interface Fragment { texte: string; x: number; y: number; largeur: number }
 
@@ -109,12 +111,14 @@ describe('remplir2035 — les cases déduites du cadre 1', () => {
     expect(c.y).toBeCloseTo(707.7, 0)
   })
 
-  it('le secteur 1 et l’année d’un début : « à saisir » au milieu du peigne du code et dans AJ, et aucun chiffre', async () => {
+  it('le secteur 1 et l’année d’un début : « à saisir » à droite du peigne du code et de AJ, et aucun chiffre', async () => {
     expect(sansAncrage.secteur1).toEqual([])
     const ecrits = ajoutes(await fragmentsDeLaPage1(pdfs.secteur1), await fragmentsDeLaPage1(pdfs.nul))
     expect(ecrits.map((f) => f.texte).sort()).toEqual(['X', 'à saisir', 'à saisir'])
-    const milieux = ecrits.filter((f) => f.texte === 'à saisir').map((f) => [Math.round(f.x + f.largeur / 2), Math.round(f.y)])
-    expect(milieux).toContainEqual([535, 708])
-    expect(milieux).toContainEqual([289, 743])
+    // Relecture à l'œil du 05/12/2026 : centré sur le peigne, le filet du milieu barrait « à saisir ». Il commence désormais après
+    // le filet de droite du code (555,3), dans la marge, sans sortir de la page ; après « mois » (309,7 → 328), pour AJ.
+    const marques = ecrits.filter((f) => f.texte === 'à saisir')
+    expect(marques.map((f) => [Math.round(f.x * 10) / 10, Math.round(f.y)]).sort()).toEqual([[331, 743], [558.3, 708]])
+    for (const f of marques) expect(f.x + f.largeur).toBeLessThan(595.3 - 10)
   })
 })
