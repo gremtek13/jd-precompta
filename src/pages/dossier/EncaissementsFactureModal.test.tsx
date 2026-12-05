@@ -404,6 +404,21 @@ describe('EncaissementsFactureModal — Échap (FEN-Q1)', () => {
     expect(confirmer).toHaveBeenCalledWith(questionDeLaFermeture('la déclaration ou la contre-passation en cours de saisie'))
     expect(onClose).toHaveBeenCalledTimes(1)
   })
+
+  // Relecture du 05/12/2026 : la question de la fermeture nommait « la contre-passation » au client, hors de `pourLEspace`.
+  it('au client « Ventes », la question de la fermeture se lit dans ses mots : ni « contre-passation », ni aucun mot du cabinet', async () => {
+    const onClose = vi.fn()
+    monterDeclarations({ onClose, client: { banque: true } })
+    fireEvent.click(within(await ligneDe('À déclarer sur flux.plateforme-demo.fr')).getByRole('button', { name: 'Déclaré sur la plateforme' }))
+    const note = await screen.findByLabelText(/^Note \(facultative\)/)
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.change(note, { target: { value: 'Référence PLAT-002' } })
+    echap()
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    const question = confirmer.mock.calls[0][0] as string
+    expect(question).toBe(questionDeLaFermeture('la déclaration ou l’annulation en cours de saisie'))
+    expect(motsDuCabinet(question)).toEqual([])
+  })
 })
 
 describe('EncaissementsFactureModal — les refus de la base, dits avant le clic', () => {
