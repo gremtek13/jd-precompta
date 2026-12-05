@@ -1498,6 +1498,9 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       faux.annexes = []
       monter(2025, false)
       await screen.findByText(/^Le cadre des mono-établissements, coché, s’imprime sur le PDF : .* du 01\/01\/2025 au 31\/12\/2025\./)
+      // NOT-155 (comparaison n° 8) : les neuf conditions cumulatives de la dispense, dites sous l'annexe due.
+      expect(screen.getByText(/^La dispense de la déclaration 1330-CVAE suppose, toutes ensemble, ces conditions : /).textContent)
+        .toContain('pas une société civile de moyens')
       expect(screen.queryByText(/lignes? à saisir \(/)).toBeNull()
       await telecharger()
       const annexe = faux.annexes[0]!
