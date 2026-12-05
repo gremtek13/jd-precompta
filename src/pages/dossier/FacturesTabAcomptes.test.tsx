@@ -271,8 +271,8 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
-    // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti ».
-    formulaire: 'e7720b72fb99c512dc2c1b552d88adc9cdc7e7ac63cbcf1a29da988f70de335b',
+    // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti », et son champ d'adresse électronique nomme « l'adresse que ton client t'a donnée ».
+    formulaire: 'c481f8b3462024db42c011a657cf890a61d8d40193bcf4f7ffff65fd56b65779',
     avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
   },
 }
