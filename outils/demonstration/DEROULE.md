@@ -64,7 +64,9 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
     pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
   contrôle, cases « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas pendant la
-  séance. Les trois dernières ouvrent les écrans de la section 5 (en production depuis le 03/12/2026).
+  séance. Les trois dernières ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). La case « Caisse » et la
+  nature des recettes sont une question posée au cabinet, en attente de la réponse à DEMOCLI-Q1 ; le parcours du téléphone,
+  geste par geste, est dans `DEROULE-CLIENT.md`.
 - Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
   (exercice 2025) ; il est fictif comme le reste.
 - Pour l'étape 11 (3.2, 6.4) : décider avec qui l'on reçoit s'il faut saisir les réglages ACD en séance (un bon moment) ou la
@@ -148,13 +150,15 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    05/10/2026 (480,00 €), accepté le 12/10/2026, d'où la facture **M2026-0048** du 30/11/2026, à cette entreprise, adresse et
    échéance du 29/01/2027 comprises (non encore payée, pas en retard le jour de la séance) ; son aperçu nomme l'émetteur sous son
    identité fictive (« Camille Démonstration EI », 12 rue des Exemples, 99999 Ville-Fictive, son SIRET), la mention du mandat du
-   cabinet dessous, et l'indemnité forfaitaire de 40 € une seule fois, dans la mention légale (DEMO10) ; **D2026-0002** du 26/11/2026
+   cabinet dessous, et l'indemnité forfaitaire de 40 € une seule fois, dans la mention légale (DEMO10) ; **à montrer** : sous l'identité de l'émetteur, la ligne
+   « Facture établie par <cabinet> au nom et pour le compte de <nom légal> », le mandat de facturation imprimé sur une facture que le cabinet
+   valide, que la confirmation nomme avant le clic (P4) ; **D2026-0002** du 26/11/2026
    (720,00 €, valable jusqu'au 31/01/2027), en attente de réponse. Dire : « le devis accepté devient la facture d'un clic ; ses
    mentions sont celles d'une facture entre professionnels ». Dans le FEC de 2026, la facture d'une entreprise porte en IdClient
    le code de sa fiche (EXP58-Q2), quand elle sera encaissée.
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
-   électronique » : « À compléter : 2 points » — aucune plateforme de réception reliée, aucune adresse de réception déclarée,
-   et son bouton « Régler dans Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
+   électronique » : « À compléter : 2 points » — sous « Ce qui manque » : « Aucune plateforme de réception reliée (plateforme agréée ou Super PDP). » et
+   « Aucune adresse de réception déclarée. » — et son bouton « Régler dans Justificatifs », qui mène à l'onglet où « Plateforme du client » et « Adresse de réception » se règlent ; dire ce qui est prêt (le CII, le dépôt sur la plateforme du client, la réception,
    le cycle de vie) et ce qui ne se montre pas en direct (voir plus bas : aucune plateforme réelle n'est reliée à ce
    dossier).
 3. **L'assurance maladie** : Banque → section « Paiements de l'assurance maladie » → « Importer un fichier de paiements » →
@@ -244,8 +248,8 @@ Se connecter sur le téléphone avec l'accès client de démonstration (créé l
    « Comparer les années » : 2027 et 2026 sont cochées d'emblée (l'année en cours et la précédente) ; décocher 2027 et cocher
    2025 : les deux courbes, celle de 2025 coupée en juin (la légende « courbe coupée : mois non couvert »).
 4. **Mes ventes › Factures** : la facture en retard, vue par le praticien ; **Mon échéancier** : l'appel Urssaf de février 2027
-   saisi d'avance — l'écran le dit « Cotisations sociales : échéance prévisionnelle », sans montant, « pas encore un appel » —,
-   la 2035 de mai.
+   saisi d'avance — l'écran le dit « Cotisations sociales : échéance prévisionnelle », « pas encore un appel » ; avec la case « Banque »,
+   le montant saisi s'y lit (≈ 713,99 €, MONECH-Q1), sans elle aucun montant —, la 2035 de mai.
 
 ## 5. Les écrans ouverts depuis le 03/12/2026 (trois minutes)
 
@@ -316,7 +320,11 @@ en montre réellement.
    08/06 et 07/09/2026, sous la catégorie « Honoraires ») ; **pour mémoire**, « Formation Gestes Fictive », 450,00 € (sous le
    seuil). Sous l'en-tête : « 1 bénéficiaire à déclarer, pour 3 000,00 €. Total versé en 2026 sous ces deux catégories, tous
    bénéficiaires confondus (pour mémoire et sans bénéficiaire lu compris) : 3 450,00 €. » — la somme à déclarer d'abord, le total
-   de l'année pour ce qu'il est (DEMO10). Exercice 2025 : l'état s'ouvre **vide**, la bonne réponse pour cette année-là. Dire : « les versements sont comptés à
+   de l'année pour ce qu'il est (DEMO10). **À montrer** : sous le tableau, la phrase des amendes — « Faute de déclaration, l'amende est égale à 50 % des sommes non déclarées (CGI, art. 1736, I-1 ;
+   BOI-BIC-DECLA-30-70-20, § 420) : 1 500,00 € sur les 3 000,00 € à déclarer ci-dessus. », ses deux exceptions (première infraction réparée à temps ;
+   régularisation sur attestation des bénéficiaires, second alinéa du I-1), puis 15 € par bénéficiaire pour une déclaration non électronique
+   (CGI, art. 1738, 2) : 15,00 € pour 1 bénéficiaire ; la même amende, en une ligne, dans l'attention de la Vue d'ensemble (« … l'état préparatoire
+   en dit les conditions »). Exercice 2025 : l'état s'ouvre **vide**, la bonne réponse pour cette année-là. Dire : « les versements sont comptés à
    la date de leur paiement, en TTC, par bénéficiaire ; l'export CSV porte l'état entier ; la profession, l'adresse et le SIRET du
    bénéficiaire restent à saisir ».
 4. **L'export vers un logiciel comptable, par période et en texte délimité** (Écritures ; `EXPORT_PAR_PERIODE_OFFERT` et
