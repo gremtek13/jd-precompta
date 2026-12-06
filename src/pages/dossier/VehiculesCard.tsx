@@ -358,6 +358,11 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     : totalIndemnitesKilometriques(vehiculesDeLExercice.map(vehiculeDuDossier), exercice)
   const baremeManquant = nonCalcules.some((n) => n.motif === 'barème non renseigné pour cet exercice')
 
+  // Les trois phrases qui citent le BOFiP des BNC (la batterie, le trajet depuis le domicile, le covoiturage) ne valent que pour
+  // un dossier en trésorerie : en engagement (BIC, IS), leur source n'est pas celle du dossier, elles se taisent. Le mode se lit
+  // du modèle comptable, prop obligatoire de la carte, comme le crédit du forfait (compteDuDirigeant).
+  const enTresorerie = modele.mode === 'tresorerie'
+
   return (
     <div className="card" style={{ marginTop: 20 }}>
       <h3 style={{ marginTop: 0 }}>
@@ -383,12 +388,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       </p>
       {/* FRA-021 (comparaison n° 8) : la recharge et la location de la batterie d'un véhicule électrique sont du carburant
           (BOI-BNC-BASE-40-60-40-20, § 125), dites l'année où un véhicule de l'exercice en a une (lib/vehiculeElectriqueSousLeBareme.ts). */}
-      {phraseDuVehiculeElectrique(vehiculesDeLExercice) && <p className="muted">{phraseDuVehiculeElectrique(vehiculesDeLExercice)}</p>}
+      {enTresorerie && phraseDuVehiculeElectrique(vehiculesDeLExercice) && <p className="muted">{phraseDuVehiculeElectrique(vehiculesDeLExercice)}</p>}
       {/* NOT-098 et BNC-069 (comparaisons n° 8 et n° 1) : les quarante premiers kilomètres du trajet depuis le domicile (notice
           2035, renvoi 12 ; BOI-BNC-BASE-40-60-40-10, § 40), dits l'année où l'exercice a un véhicule ; aucune distance n'est en
           base (lib/trajetDuDomicile.ts). NOT-099 : le covoiturage d'un déplacement professionnel, dans le même paragraphe pour
           ne pas alourdir la carte (notice 2035, renvoi 12 ; lib/covoiturageProfessionnel.ts). */}
-      {phraseDuTrajetDuDomicile(vehiculesDeLExercice) && (
+      {enTresorerie && phraseDuTrajetDuDomicile(vehiculesDeLExercice) && (
         <p className="muted">
           {phraseDuTrajetDuDomicile(vehiculesDeLExercice)} <span>{phraseDuCovoiturage(vehiculesDeLExercice)}</span>
         </p>
