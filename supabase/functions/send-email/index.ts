@@ -136,13 +136,13 @@ const RELANCES_DE_DEMANDES_EN_BASE = true
 // la base lui ferme, et l'enverrait chercher un écran qu'il n'a pas. La relance part donc vers un accès qui porte la case, lue
 // avec son adresse ; sans elle, 400, rien d'envoyé ni d'inscrit (l'écran ne propose pas un tel accès,
 // src/lib/documentsEtDemandesVue.ts). La colonne `memberships.droit_dossier` n'existe qu'avec la migration
-// `case_dossier_de_l_acces` (B6a, préparée, collée par le cabinet) : baissée — l'état servi aujourd'hui —, la constante ne lit
+// `case_dossier_de_l_acces` (B6a, préparée, collée par le cabinet) : baissée, la constante ne lit
 // que l'adresse, comme hier ; levée avant la migration, la lecture de l'accès lèverait (503). L'ordre : B6a collée, puis la
 // constante levée et la fonction redéployée, AVANT B6c (`caseDossierRelanceHttp.test.ts` refuse
 // `LECTURES_DU_CLIENT_RESSERREES` levé sur une constante baissée). Refusée dès la colonne en base, et non au seul lever de B6c :
 // avant B6c, un accès sans « Dossier » est un accès dont le cabinet a décoché la case, ou celui d'un dirigeant dont la case
 // n'a pas été cochée à la création (dit à l'écran) ; et un seul redéploiement suffit, B6c n'en demandant aucun.
-const CASE_DOSSIER_EN_BASE = false
+const CASE_DOSSIER_EN_BASE = true
 const TYPES_ADMIS: readonly string[] = [
   ...(RELANCES_EN_BASE ? ["facture", "devis", "relance_pieces", "relance_facture"] : ["facture", "devis", "relance_pieces"]),
   ...(RELANCES_DE_DEMANDES_EN_BASE ? ["relance_demande"] : []),
