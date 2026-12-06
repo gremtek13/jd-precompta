@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { calculerDeclaration2035 } from './declaration2035'
 import { valeursDesCases } from './cases2035'
@@ -110,6 +112,15 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
 
   it('une saisie illisible se refuse avant le module', () => {
     expect(jugerLaSaisie(VEHICULE, saisie({ prix: 'beaucoup' }), []).refus).toBe('Le prix se saisit en euros, deux décimales au plus.')
+  })
+
+  it('un bien sans nature se refuse avant tout, aux mots de la garde de la préparée n° 26 (que biens_sortis_figes fige ensuite)', () => {
+    const migration = readFileSync(resolve(process.cwd(), 'supabase/preparees/20261204220000_sorties_d_immobilisations.sql'), 'utf8')
+    expect(migration).toContain(`raise exception '${REFUS_DE_LA_GARDE_DES_SORTIES.sansNature.replace(/'/g, "''")}' using errcode = '23514';`)
+    for (const s of [saisie(), saisie({ prix: 'beaucoup' })]) {
+      expect(jugerLaSaisie({ ...VEHICULE, nature_id: null }, s, [2023]).refus).toBe(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)
+    }
+    expect(jugerLaSaisie(VEHICULE, saisie(), []).refus).toBeNull()
   })
 
   it('une sortie gardée ne se corrige ni ne se retire une fois son exercice validé', () => {

@@ -64,7 +64,7 @@ begin
     ('public.compte_amortissement(text)', 'de265454d31226a29357dac2f9daf07f'),
     ('public.compte_du_role(uuid, text)', '6108ab75d148aa2800484b89bb112c70'),
     ('public.rang_360(date)', 'e62533d72b410f34c08012800de4e8ed'),
-    ('public.ecrire_sortie_d_immobilisation(uuid, jsonb)', 'ef67d30dd743d0ced63c8ebc5fb4b678')
+    ('public.ecrire_sortie_d_immobilisation(uuid, jsonb)', '208e4aedd97db9799a340d63b61aad30')
   ) as f(nom, empreinte)
   where (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure(f.nom)) is distinct from f.empreinte;
   if v_f is not null then
@@ -135,11 +135,12 @@ begin
     v_annee := extract(year from v_sortie.date_sortie)::integer;
 
     -- La sortie reportée après l'exercice, son écriture d'hier datée de lui : la validation la figerait dans un exercice où le bien
-    -- n'est pas sorti.
+    -- n'est pas sorti. Le remède : retirer la sortie (la cascade emporte son écriture), puis la ressaisir — jamais « la réécrire » :
+    -- reportée à un jour à venir, `ecrire_sortie_d_immobilisation` le refuse (« ne s'écrit pas avant son jour », 06/12/2026).
     if v_sortie.date_sortie > v_fin then
       select min(e.date) into v_jour from public.ecritures_brouillon e
        where e.sortie_id = v_sortie.id and e.date between v_debut and v_fin;
-      raise exception 'L''écriture de la sortie du registre de « % », reportée au %, est encore datée du % : la réécrire à la date de la sortie, ou retirer la sortie puis la ressaisir, depuis l''onglet Immobilisations avant la validation de l''exercice %.',
+      raise exception 'L''écriture de la sortie du registre de « % », reportée au %, est encore datée du % : retirer la sortie depuis l''onglet Immobilisations, puis la ressaisir, avant la validation de l''exercice %.',
         v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), to_char(v_jour, 'DD/MM/YYYY'), new.annee using errcode = '23514';
     end if;
     -- La dotation du 31 décembre de l'année de la sortie, ou d'une année qui suit, encore écrite : l'année compterait deux dotations
@@ -151,19 +152,20 @@ begin
         v_reste, v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), new.annee using errcode = '23514';
     end if;
     -- La sortie que son bien ne permet plus, changé depuis : les règles de la garde de la n° 26, que l'écran redit (`refusDeLaSortie`).
+    -- Le bien d'une sortie ne change plus (`biens_sortis_figes`, n° 34, la garde (b)) : le corriger, c'est retirer d'abord la sortie.
     if v_sortie.date_sortie < v_immo.date_acquisition then
-      raise exception 'La sortie du registre de « % », le %, précède l''acquisition du bien, le % : corriger le bien ou la sortie avant la validation de l''exercice %.',
+      raise exception 'La sortie du registre de « % », le %, précède l''acquisition du bien, le % : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice %.',
         v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), to_char(v_immo.date_acquisition, 'DD/MM/YYYY'), new.annee
         using errcode = '23514';
     end if;
     if v_immo.cumul_repris_au is not null and v_sortie.date_sortie <= v_immo.cumul_repris_au then
-      raise exception 'La sortie du registre de « % », le %, n''est pas après le cumul repris du bien, arrêté au % : corriger le bien ou la sortie avant la validation de l''exercice %.',
+      raise exception 'La sortie du registre de « % », le %, n''est pas après le cumul repris du bien, arrêté au % : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice %.',
         v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), to_char(v_immo.cumul_repris_au, 'DD/MM/YYYY'), new.annee
         using errcode = '23514';
     end if;
     if v_sortie.deduits_du_cumul_repris is not null
        and (v_immo.cumul_repris is null or v_sortie.deduits_du_cumul_repris > v_immo.cumul_repris) then
-      raise exception 'La part déduite du cumul repris que porte la sortie du registre de « % », le %, ne va plus de zéro au cumul repris du bien : corriger le bien ou la sortie avant la validation de l''exercice %.',
+      raise exception 'La part déduite du cumul repris que porte la sortie du registre de « % », le %, ne va plus de zéro au cumul repris du bien : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice %.',
         v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), new.annee using errcode = '23514';
     end if;
     -- Avant l'ouverture du dossier, la sortie est dans les à-nouveaux : rien d'attendu. Un cumul repris qui n'est le départ d'aucun
@@ -173,11 +175,11 @@ begin
     elsif v_immo.cumul_repris_au is not null
           and (v_ouverture is null or v_immo.cumul_repris_au <> make_date(extract(year from v_ouverture)::integer - 1, 12, 31)) then
       if v_ouverture is null then
-        raise exception 'Le cumul repris de « % », sorti du registre le %, est arrêté au % et suppose un dossier ouvert par une balance reprise : ce dossier n''en a pas — corriger le bien avant la validation de l''exercice %.',
+        raise exception 'Le cumul repris de « % », sorti du registre le %, est arrêté au % et suppose un dossier ouvert par une balance reprise : ce dossier n''en a pas — retirer d''abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l''exercice %.',
           v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), to_char(v_immo.cumul_repris_au, 'DD/MM/YYYY'), new.annee
           using errcode = '23514';
       end if;
-      raise exception 'Le cumul repris de « % », sorti du registre le %, est arrêté au % : l''ouverture du dossier, le %, en demande un au % — corriger le bien avant la validation de l''exercice %.',
+      raise exception 'Le cumul repris de « % », sorti du registre le %, est arrêté au % : l''ouverture du dossier, le %, en demande un au % — retirer d''abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l''exercice %.',
         v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), to_char(v_immo.cumul_repris_au, 'DD/MM/YYYY'),
         to_char(v_ouverture, 'DD/MM/YYYY'), to_char(make_date(extract(year from v_ouverture)::integer - 1, 12, 31), 'DD/MM/YYYY'), new.annee
         using errcode = '23514';
@@ -185,7 +187,7 @@ begin
 
     if v_attendue then
       if v_immo.nature_id is null then
-        raise exception '« % », sorti du registre le %, n''a pas de nature, qui donne les comptes de l''écriture de sa sortie : corriger le bien avant la validation de l''exercice %.',
+        raise exception '« % », sorti du registre le %, n''a pas de nature, qui donne les comptes de l''écriture de sa sortie : retirer d''abord la sortie pour choisir la nature du bien, puis la ressaisir, avant la validation de l''exercice %.',
           v_immo.libelle, to_char(v_sortie.date_sortie, 'DD/MM/YYYY'), new.annee using errcode = '23514';
       end if;
       select n.compte_immobilisation into v_compte_immobilisation from public.natures_immobilisation n where n.id = v_immo.nature_id;

@@ -37,7 +37,7 @@ describe('la sortie d’une immobilisation, en base : les mots de la garde', () 
 
   it('chaque refus de la garde est redit mot pour mot, et rien d’autre', () => {
     expect(garde.length).toBeGreaterThan(1000)
-    expect(refusDeLaGarde.length).toBe(9)
+    expect(refusDeLaGarde.length).toBe(10)
     expect([...refusDeLaGarde].sort()).toEqual(Object.values(REFUS_DE_LA_GARDE_DES_SORTIES).map(enSql).sort())
   })
 

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import { espaces, sansCommentaires } from '../test/blocsSql'
 import { amortissementCumuleCentimes, dotationAEcrire, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
 import {
   ECRITURES_DES_SORTIES_PREVUES, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, ROLES_DE_LA_SORTIE, dotationAEcrireAvecSortie, ecritureDeLaSortie,
@@ -128,6 +129,38 @@ describe('la migration préparée n° 30', () => {
       REFUS_DE_L_ECRITURE_DE_LA_SORTIE.dotationEncoreEcrite(2018).replace('2018', '%')]) {
       expect(migration).toContain(enSql(texte))
     }
+  })
+
+  // Les lignes d'une sortie RÉSERVÉES à la fonction qui les écrit (06/12/2026, le modèle de G5) : sans quoi une ligne posée par
+  // l'API après la validation de l'exercice de sa sortie, datée de l'exercice suivant, ne serait jugée par rien. Le comportement :
+  // supabase/essais/lignesDesSorties.sql ; les trois déclencheurs et les colonnes de la validation : refusDeLaValidation.test.ts.
+  const texte = espaces(sansCommentaires(migration))
+  const POSE = "perform set_config('jd.ecriture_sortie', p_sortie_id::text, true);"
+  const RENDU = "perform set_config('jd.ecriture_sortie', '', true);"
+  const reglageAutourDuRemplacement = (t: string) =>
+    t.includes(`${POSE} delete from public.ecritures_brouillon where sortie_id = p_sortie_id; insert into public.ecritures_brouillon `)
+    && t.includes(`get diagnostics v_nb = row_count; ${RENDU}`) && t.split(POSE).length === 2 && t.split(RENDU).length === 2
+
+  it('l’écrivain pose le réglage autour de son retrait et de son insertion, et le rend — un réglage déplacé se voit', () => {
+    expect(reglageAutourDuRemplacement(texte)).toBe(true)
+    const deplace = texte.replace(`${POSE} delete from`, `delete from`).replace('insert into public.ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, statut, sortie_id)',
+      `${POSE} insert into public.ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, statut, sortie_id)`)
+    expect(deplace).not.toBe(texte)
+    expect(reglageAutourDuRemplacement(deplace)).toBe(false)
+  })
+
+  it('la garde des lignes : sous le réglage, l’insertion du super-administrateur (la restauration), le retrait en cascade', () => {
+    const debut = texte.indexOf('create function public.garder_lignes_de_la_sortie()')
+    const garde = texte.slice(debut, texte.indexOf('create trigger ecritures_brouillon_sortie_lignes ', debut))
+    expect(garde).toContain('language plpgsql security definer set search_path = public as $$')
+    expect(garde).toContain("v_reglage text := coalesce(current_setting('jd.ecriture_sortie', true), '');")
+    expect(garde).toContain('if not exists (select 1 from public.dossiers d where d.id = old.dossier_id) '
+      + 'or not exists (select 1 from public.sorties_d_immobilisations s where s.id = old.sortie_id) then return old; end if;')
+    expect(garde).toContain('if v_reglage is distinct from new.sortie_id::text and not public.is_super_admin() then')
+    // Le super-administrateur n'est excepté qu'à l'insertion ; chaque refus est un 42501.
+    expect(garde.match(/is_super_admin/g)).toHaveLength(1)
+    expect(garde.match(/using errcode = '(\d+)'/g)).toEqual(Array(3).fill("using errcode = '42501'"))
+    expect(texte).toContain('revoke execute on function public.garder_lignes_de_la_sortie() from public, anon, authenticated;')
   })
 
   it('reste baissée tant que la migration n’est pas collée', () => {

@@ -1,5 +1,6 @@
 import { ecritureDeLaSortie, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, type ComptesDeLaSortie, type LigneDeLaSortie } from './ecrituresDeLaSortie'
-import { anneeDe } from './format'
+import { centimesExacts } from './encaissementsFactures'
+import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
 import { sortieAJugerDeLaLigne } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
@@ -9,7 +10,10 @@ import type { EcritureBrouillon, Immobilisation, ModeComptable } from './types'
 // rend AUJOURD'HUI (`ecritureDeLaSortie`, la règle que `ecrire_sortie_d_immobilisation` recompose) aux lignes du brouillon qui citent
 // la sortie, et dit si elle est à écrire, à jour, à réécrire (le bien ou la sortie ont changé depuis : sa valeur, sa durée, sa date,
 // son prix, son libellé, ou le plan), à retirer (rien n'est plus attendu : une sortie passée avant l'ouverture), validée, ou
-// pourquoi elle ne s'écrit pas — les refus de la base, dits avant le clic, dans son ordre.
+// pourquoi elle ne s'écrit pas — les refus de la base, dits avant le clic, dans son ordre. Les montants se comparent au centime
+// EXACT (`centimesExacts`, 06/12/2026) : une ligne qui ne s'écrit pas au centime n'est jamais « à jour », elle est à réécrire.
+// Une sortie reportée à un jour à venir dont l'écriture d'hier est encore au brouillon ne se réécrit pas avant son jour : seul son
+// retrait l'emporte, puis elle se ressaisit (`sortieReporteeEncoreEcrite`, les mots du filet de la validation, la préparée n° 33).
 //
 // Rien n'appelle ce module le drapeau baissé (`ECRITURES_DES_SORTIES_PREVUES`) : la colonne `sortie_id` n'est pas en base, et
 // l'écran ne monte ni la lecture ni le bouton (pages/dossier/SortieDUnBien.tsx).
@@ -54,22 +58,38 @@ function comptesDuPlan(plan: PlanComptable): ComptesDeLaSortie | null {
   }
 }
 
-const cle = (l: { compte: string; sens: string; montant: number; libelle: string }) =>
-  `${l.compte}|${l.sens}|${Math.round(l.montant * 100)}|${l.libelle}`
+/** La clé d'une ligne, ses centimes EXACTS ; nulle quand le montant ne s'écrit pas au centime (1,004 n'est pas 1,00). */
+const cle = (l: { compte: string; sens: string; montant: number; libelle: string }): string | null => {
+  const centimes = centimesExacts(l.montant)
+  return centimes === null ? null : `${l.compte}|${l.sens}|${centimes}|${l.libelle}`
+}
 
-/** Deux écritures égales en multiensemble : mêmes comptes, sens, centimes et libellés, autant de fois. */
+/** Deux écritures égales en multiensemble : mêmes comptes, sens, centimes et libellés, autant de fois. Une ligne hors du centime
+ *  ne s'égale à rien. */
 function memesLignes(a: readonly { compte: string; sens: string; montant: number; libelle: string }[],
   b: readonly { compte: string; sens: string; montant: number; libelle: string }[]): boolean {
   if (a.length !== b.length) return false
   const restes = new Map<string, number>()
-  for (const l of a) restes.set(cle(l), (restes.get(cle(l)) ?? 0) + 1)
+  for (const l of a) {
+    const c = cle(l)
+    if (c === null) return false
+    restes.set(c, (restes.get(c) ?? 0) + 1)
+  }
   for (const l of b) {
-    const n = restes.get(cle(l)) ?? 0
-    if (n === 0) return false
-    restes.set(cle(l), n - 1)
+    const c = cle(l)
+    const n = c === null ? 0 : restes.get(c) ?? 0
+    if (c === null || n === 0) return false
+    restes.set(c, n - 1)
   }
   return true
 }
+
+/** La sortie reportée à un jour à venir, son écriture d'hier encore au brouillon (datée de `dateEcrite`, la plus ancienne de ses
+ *  lignes) : `ecrire_sortie_d_immobilisation` ne la réécrit pas avant le jour de la sortie, et la validation de l'exercice où elle
+ *  est datée se refuse (le filet de la préparée n° 33) ; seul le retrait de la sortie emporte l'écriture, puis elle se ressaisit. */
+export const sortieReporteeEncoreEcrite = (dateSortie: string, dateEcrite: string) =>
+  `La sortie, reportée au ${formatDate(dateSortie)}, garde son écriture datée du ${formatDate(dateEcrite)}, qui ne se réécrit pas `
+  + 'avant le jour de la sortie : retirez la sortie, puis ressaisissez-la.'
 
 /** L'état de l'écriture d'une sortie. */
 export function etatDeLaSortieEcrite(d: DemandeDeLEtatDeLaSortie): EtatDeLaSortieEcrite {
@@ -77,7 +97,14 @@ export function etatDeLaSortieEcrite(d: DemandeDeLEtatDeLaSortie): EtatDeLaSorti
   const ecrites = d.lignesDesSorties.filter((l) => l.sortie_id === sortie.id)
   if (ecrites.some((l) => l.statut !== 'proposee')) return { etat: 'validee' }
   // Les refus de `ecrire_sortie_d_immobilisation`, dans son ordre : une sortie à venir, puis la dotation de son année encore écrite.
-  if (sortie.date_sortie > d.aujourdhui) return { etat: 'refusee', refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.avantSonJour(sortie.date_sortie) }
+  // À venir et déjà écrite (reportée après coup), la réécrire ne se peut pas : seul son retrait, puis la sortie ressaisie.
+  if (sortie.date_sortie > d.aujourdhui) {
+    if (ecrites.length > 0) {
+      const dateEcrite = ecrites.reduce((min, l) => (l.date < min ? l.date : min), ecrites[0].date)
+      return { etat: 'refusee', refus: sortieReporteeEncoreEcrite(sortie.date_sortie, dateEcrite) }
+    }
+    return { etat: 'refusee', refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.avantSonJour(sortie.date_sortie) }
+  }
   const annee = anneeDe(sortie.date_sortie)
   const restantes = d.dotationsDuBien.filter((l) => l.date >= `${annee}-12-31`).map((l) => anneeDe(l.date))
   if (restantes.length > 0) return { etat: 'refusee', refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.dotationEncoreEcrite(Math.min(...restantes)) }

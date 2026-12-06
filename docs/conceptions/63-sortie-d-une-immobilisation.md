@@ -192,6 +192,14 @@ retient la validation ; les cinq clés et le FEC validé suivent sans rien de pr
 (`SORTIE_D_IMMOBILISATION_PREVUE`, `ECRITURES_DES_SORTIES_PREVUES`) levés dans un même commit — `refusDeLaValidation.test.ts` bascule
 alors seul ; l'assistant redéployé, une fois sa copie des dotations branchée sur les sorties (à faire).
 
+**Repris le 06/12/2026 (cinq défauts de la relecture)** : le retour de la n° 26 se refuse tant qu'une fonction des n° 30, 33 ou 34
+est en base, celui de la n° 30 tant que celle de la n° 33 y est (`sortiesALaValidation.test.ts` balaie chaque retour contre les
+préparées qui s'appuient sur la sienne) ; une ligne du brouillon qui cite une sortie ne se pose, ne change ni ne se retire que par
+`ecrire_sortie_d_immobilisation` (le réglage `jd.ecriture_sortie`, propre à la sortie écrite), la cascade de la sortie ou du dossier
+et le super-administrateur (la restauration) exceptés — `garder_lignes_de_la_sortie`, l'essai `lignesDesSorties.sql` ; la garde
+de la n° 26 et l'écran refusent la sortie d'un bien sans nature (mêmes mots) ; le filet ne conseille plus de réécrire une sortie
+reportée ni de corriger un bien sorti sans retirer d'abord la sortie ; `etatDeLaSortieEcrite.ts` compare en centimes exacts.
+
 
 Fait au 04/12/2026, derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE2 et SORTIE3, sans toucher à `supabase/`) : la lecture
 (`lib/sortiesDImmobilisationsLecture.ts`), le plan de sauvegarde (la table après `immobilisations`, avant `exercices_valides`),
