@@ -1,0 +1,192 @@
+import { describe, expect, it } from 'vitest'
+import {
+  type Dependance,
+  dependances,
+  FormeIllisible,
+  identiteCanonique,
+  lireLaGarde,
+  lireLeTableau,
+  type PrepareeLue,
+  prepareesDuTableau,
+  textePrepare,
+  typesDEntree,
+} from '../test/retoursDesPreparees'
+
+// LES RETOURS DES PRÉPARÉES SE JOUENT À REBOURS, RELEVÉS DU TEXTE (06/12/2026). Le corps d'une fonction ne laisse aucune
+// dépendance au catalogue : le retour d'une préparée A qu'une préparée B suivante lit — une table, une colonne, une fonction de A
+// nommée dans le corps d'une fonction de B, dans l'expression d'une de ses policies, ou une pose de B sur ce que A crée — passerait
+// sans un mot, et B lèverait à son premier appel. Le relevé part de TOUTES les préparées du tableau du banc
+// (outils/preparees/tableau.json, sa seule source ; src/test/retoursDesPreparees.ts) : pour chaque dépendance, la garde de tête du
+// retour de A — sa première instruction — se refuse tant que B est en base, en testant la présence de chaque fonction que B crée
+// (`to_regprocedure(…) is not null`, une à une ou par une liste de marqueurs), ou en cherchant au catalogue les noms que B cite
+// (`strpos(p.prosrc, …)`, les policies) ; et « Après » au tableau dit exactement ces dépendances. Le comportement se rejoue sur une
+// réplique : A, B, le retour de A refusé ; le retour de B puis celui de A, la signature d'avant rendue (conception 60).
+
+const TABLEAU = lireLeTableau()
+const PREPAREES = prepareesDuTableau(TABLEAU)
+const RELEVE = dependances(PREPAREES)
+const cle = (d: Pick<Dependance, 'a' | 'b'>) => `${d.a}←${d.b}`
+
+/** Les dépendances que la garde du retour de A ne juge pas, chacune sa raison ; leur nombre est épinglé plus bas. */
+const EXCEPTIONS: Record<string, string> = {
+  '16←17': 'INV3 ne lit INV4 — `provisions`, `provision_id`, `provision_cible_precedente` — que sous '
+    + '`to_regclass(\'public.provisions\')` ou sur une évaluation de provision, qui n’existe qu’avec INV4 : sans elle, INV3 se tait, '
+    + 'et le retour d’INV4, qui se refuse tant qu’une provision existe, la laisse juste (rejoué le 06/12/2026 : 13, 16 et 17 en base, '
+    + 'le retour de 16 passe, puis `validationDeLInventaire` 0 en faute sur 71, 25 mutations sur 25, ses 2 blocs d’INV4 EN ATTENTE, '
+    + '`operationsDInventaire` 0 sur 92, `validationExercice` 250/250) ; INV3 ne la suppose pas (« Après » : 13)',
+}
+
+/** Les dépendances que la garde ne juge pas, hors des exceptions : `A←B` → les marqueurs de B qu'elle ne teste pas. */
+function fautes(releve: Dependance[]): Record<string, string[]> {
+  return Object.fromEntries(releve.filter((d) => d.forme === null && !(cle(d) in EXCEPTIONS)).map((d) => [cle(d), d.manquants]))
+}
+
+/** Le relevé, une préparée du tableau remplacée par un autre texte (un défaut planté). */
+function releveAvec(no: string, change: Partial<Pick<PrepareeLue, 'texte' | 'retour'>>): Dependance[] {
+  const avant = PREPAREES.find((p) => p.no === no)
+  if (!avant) throw new Error(`La préparée ${no} n’est pas au tableau.`)
+  const apres = { ...avant, ...change }
+  expect(apres.texte + apres.retour, 'le défaut est planté').not.toBe(avant.texte + avant.retour)
+  return dependances(PREPAREES.map((p) => (p.no === no ? apres : p)))
+}
+
+const R13 = PREPAREES.find((p) => p.no === '13')!.retour
+const R26 = PREPAREES.find((p) => p.no === '26')!.retour
+const R30 = PREPAREES.find((p) => p.no === '30')!.retour
+const LIA2 = PREPAREES.find((p) => p.no === '14')!.texte
+const FONCTIONS_D_INV3 = ['public.garder_inventaires_declares()', 'public.declarer_inventaire(uuid,integer)',
+  'public.retirer_declaration_inventaire(uuid)', 'public.inventaire_a_jour(uuid)', 'public.inventaire_extourne_entiere(uuid)',
+  'public.regularisations_scellees(uuid,integer)', 'public.pieces_scellees_par_l_inventaire(uuid,integer)',
+  'public.exercice_scellant_la_piece_citee(uuid)', 'public.garder_fichier_scelle_par_l_inventaire()']
+const FONCTIONS_D_INV4 = ['public.provision_cible_precedente(uuid,integer)', 'public.garder_provisions()',
+  'public.garder_evaluations_de_provision()', 'public.enregistrer_provision(uuid,jsonb,integer)',
+  'public.retirer_provision(uuid,uuid,integer)', 'public.enregistrer_evaluation_provision(uuid,jsonb,jsonb,integer)']
+
+describe('les retours des préparées se jouent à rebours : chaque dépendance relevée du texte, chaque retour gardé (06/12/2026)', () => {
+  it('lit chaque préparée du tableau, et relève les dépendances connues — un plancher', () => {
+    expect(PREPAREES.length).toBe(TABLEAU.preparees.length)
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(18)
+    const trouvees = RELEVE.map(cle)
+    // Les dépendances que la relecture a établies : un relevé qui en perdrait une serait aveugle, non juste.
+    for (const c of ['13←16', '13←17', '16←17', '26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)
+    if (TABLEAU.preparees.some((p) => p.no === '24') && TABLEAU.preparees.some((p) => p.no === '25')) expect(trouvees).toContain('24←25')
+    expect(trouvees.length).toBeGreaterThanOrEqual(7)
+    // Chaque dépendance dit ce qu'elle cite, définition par définition.
+    for (const d of RELEVE) expect(d.citations.length, cle(d)).toBeGreaterThan(0)
+  })
+
+  it('chaque retour se refuse, par sa garde de tête, tant qu’une préparée qui dépend de la sienne est en base — une exception, comptée', () => {
+    expect(Object.keys(EXCEPTIONS)).toHaveLength(1)
+    expect(fautes(RELEVE)).toEqual({})
+    for (const [c, raison] of Object.entries(EXCEPTIONS)) {
+      const d = RELEVE.find((x) => cle(x) === c)
+      // Une exception qui ne couvre plus rien se retire de la liste.
+      expect(d, `${c} n’est plus relevée : ${raison}`).toBeDefined()
+      expect(d?.forme ?? null, `${c} : la garde la juge désormais, l’exception se retire`).toBeNull()
+    }
+    // Les formes lues aujourd'hui : la liste de marqueurs (13, 26), la présence une à une (30), le catalogue (24).
+    expect(new Set(RELEVE.filter((d) => d.forme !== null).map((d) => d.forme))).toContain('marqueurs')
+  })
+
+  it('« Après » au tableau dit exactement les dépendances relevées, et la chaîne les joue dans leur ordre', () => {
+    for (const p of TABLEAU.preparees) {
+      const relevees = RELEVE.filter((d) => d.b === p.no && !(cle(d) in EXCEPTIONS)).map((d) => d.a).sort()
+      expect([...p.apres].sort(), `« Après » de ${p.no}`).toEqual(relevees)
+    }
+    const rang = (no: string) => TABLEAU.ordre_de_la_chaine.indexOf(no)
+    for (const d of RELEVE) {
+      if (rang(d.a) >= 0 && rang(d.b) >= 0) expect(rang(d.a), `${cle(d)} : A se joue avant B, et son retour après`).toBeLessThan(rang(d.b))
+    }
+  })
+
+  it('le retour de 13 nomme les quinze fonctions d’INV4 et d’INV3 — un nom retiré se voit, sous la préparée qui le crée', () => {
+    const marqueurs = lireLaGarde(R13).marqueurs
+    for (const f of [...FONCTIONS_D_INV4, ...FONCTIONS_D_INV3]) expect(marqueurs, f).toContain(f)
+    const sans = R13.replace("      ('validation_de_l_inventaire', 'public.inventaire_a_jour(uuid)'),\n", '')
+    expect(fautes(releveAvec('13', { retour: sans }))).toEqual({ '13←17': ['public.inventaire_a_jour(uuid)'] })
+  })
+
+  it('une signature fausse ne marque rien, un alias du même type si', () => {
+    const fausse = R13.replace("'public.retirer_provision(uuid, uuid, integer)'", "'public.retirer_provision(uuid, integer)'")
+    expect(fautes(releveAvec('13', { retour: fausse }))).toEqual({ '13←16': ['public.retirer_provision(uuid,uuid,integer)'] })
+    const alias = R13.replace("'public.retirer_provision(uuid, uuid, integer)'", "'public.retirer_provision(uuid, uuid, int4)'")
+    expect(fautes(releveAvec('13', { retour: alias }))).toEqual({})
+  })
+
+  it('une liste de marqueurs de sens contraire, ou dont le refus ne suit pas, ne marque rien', () => {
+    const tout = { '13←16': FONCTIONS_D_INV4, '13←17': FONCTIONS_D_INV3 }
+    const inverse = R13.replace('where to_regprocedure(x.fonction) is not null;', 'where to_regprocedure(x.fonction) is null;')
+    expect(fautes(releveAvec('13', { retour: inverse }))).toEqual(tout)
+    const refusInverse = R13.replace('if v_reste is not null then', 'if v_reste is null then')
+    expect(fautes(releveAvec('13', { retour: refusInverse }))).toEqual(tout)
+    const avertit = R13.replace(/(if v_reste is not null then\s+)raise exception/, '$1raise notice')
+    expect(fautes(releveAvec('13', { retour: avertit }))).toEqual(tout)
+  })
+
+  it('une garde qui n’est pas la première instruction ne garde rien : un retrait l’aurait déjà précédée', () => {
+    const apres = R13.replace('do $garde$', 'drop function public.inventaire_rogne(text);\n\ndo $garde$')
+    const pasEnTete = ['(la garde n’est pas la première instruction du retour)']
+    expect(fautes(releveAvec('13', { retour: apres }))).toEqual({ '13←16': pasEnTete, '13←17': pasEnTete })
+  })
+
+  it('la chaîne des sorties : une présence retirée de la liste de 26, ou testée à l’envers dans 30, se voit', () => {
+    const sansLaGardeB = R26.replace("      ('biens_sortis_figes', 'public.garder_bien_sorti()'),\n", '')
+    expect(fautes(releveAvec('26', { retour: sansLaGardeB }))).toEqual({ '26←34': ['public.garder_bien_sorti()'] })
+    const presence = "to_regprocedure('public.garder_sorties_a_la_validation()') is not null"
+    for (const faux of ['false', presence.replace('is not null', 'is null'), `${presence} and false`]) {
+      expect(fautes(releveAvec('30', { retour: R30.replace(presence, faux) })), faux).toEqual({ '30←33': ['public.garder_sorties_a_la_validation()'] })
+    }
+  })
+
+  it('une citation plantée dans une préparée se relève : le corps, le nom qualifié d’un littéral, une pose — pas un commentaire ni un message', () => {
+    const fonction = (corps: string) => `\ncreate function public.sonde_du_releve() returns void language plpgsql as $$\nbegin\n${corps}\nend\n$$;\n`
+    const releve13 = (texte: string) => releveAvec('14', { texte }).find((d) => cle(d) === '13←14')
+    expect(releve13(LIA2 + fonction("  perform public.inventaire_entier('{}'::jsonb);"))?.citations)
+      .toEqual(['fonction sonde_du_releve → fonction public.inventaire_entier(jsonb)'])
+    expect(releve13(LIA2 + fonction("  if to_regclass('public.operations_inventaire') is null then return; end if;"))?.citations)
+      .toEqual(['fonction sonde_du_releve → table public.operations_inventaire'])
+    expect(releve13(LIA2 + '\ncreate index sonde_du_releve on public.ecritures_brouillon (operation_inventaire_id);\n')?.citations)
+      .toEqual(['create index sonde_du_releve on → colonne public.ecritures_brouillon.operation_inventaire_id'])
+    expect(releve13(LIA2 + '\ncreate trigger sonde_du_releve before insert on public.operations_inventaire for each row execute function public.sonde();\n')?.citations)
+      .toEqual(['create trigger sonde_du_releve before → table public.operations_inventaire'])
+    // Ce qui ne cite rien : un commentaire, un message, une colonne du même nom sur une autre table, une instruction sans trace.
+    expect(releve13(LIA2 + fonction("  -- operations_inventaire\n  raise exception 'operations_inventaire absente';"))).toBeUndefined()
+    expect(releve13(LIA2 + '\ncreate index sonde_du_releve on public.stocks_de_cloture (operation_inventaire_id);\n')).toBeUndefined()
+    expect(releve13(LIA2 + '\nselect count(*) from public.operations_inventaire;\n')).toBeUndefined()
+    // Et la dépendance plantée met en faute la garde du retour de 13 comme « Après » de 14, qui ne la nomme pas.
+    const plantee = releveAvec('14', { texte: LIA2 + fonction("  perform public.inventaire_entier('{}'::jsonb);") })
+    expect(Object.keys(fautes(plantee))).toEqual(['13←14'])
+  })
+
+  it('la garde qui lit le catalogue : chaque nom cité par B cherché dans les corps, et dans les policies pour une expression', () => {
+    const garde = (corps: string, policies = '') => `do $garde$\nbegin\n  if exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace\n`
+      + `              and p.proname <> 'fa' and (${corps}))${policies} then\n    raise exception 'Une étape d''après lit ce que ce retour retire.';\n  end if;\nend\n$garde$;\n`
+    const a = (retour: string): PrepareeLue => ({ no: 'A', retour: retour + 'alter table public.documents_divers drop column mot;\n', apres: [],
+      texte: 'alter table public.documents_divers add column mot text;\ncreate function public.fa() returns void language sql as $$ select 1 $$;\n' })
+    const b = (texte: string): PrepareeLue => ({ no: 'B', texte, retour: 'drop function public.fb();\n', apres: ['A'] })
+    const corpsB = b("create function public.fb() returns text language plpgsql as $$\nbegin\n  return (select d.mot from public.documents_divers d limit 1);\nend\n$$;\n")
+    const juge = (x: PrepareeLue, y: PrepareeLue) => dependances([x, y]).map((d) => [cle(d), d.forme, d.manquants])
+    expect(juge(a(garde("strpos(p.prosrc, 'mot') > 0")), corpsB)).toEqual([['A←B', 'catalogue', []]])
+    expect(juge(a(garde("strpos(p.prosrc, 'autre') > 0")), corpsB)).toEqual([['A←B', null, ['public.fb()']]])
+    const policyB = b(corpsB.texte + 'create policy lecture on public.pieces for select to authenticated using '
+      + '(exists (select 1 from public.documents_divers d where d.mot is not null));\n')
+    const policies = "\n     or exists (select 1 from pg_policies p where coalesce(p.qual, '') ~ '(mot|''dossier'')')"
+    expect(juge(a(garde("strpos(p.prosrc, 'mot') > 0", policies)), policyB)).toEqual([['A←B', 'catalogue', []]])
+    expect(juge(a(garde("strpos(p.prosrc, 'mot') > 0")), policyB)).toEqual([['A←B', null, ['public.fb()']]])
+    // Une pose sur ce que A crée ne se lit pas au catalogue.
+    const poseB = b(corpsB.texte + 'create index sonde on public.documents_divers (mot);\n')
+    expect(juge(a(garde("strpos(p.prosrc, 'mot') > 0", policies)), poseB)).toEqual([['A←B', null, ['public.fb()']]])
+  })
+
+  it('une signature se lit sous sa forme canonique, et ce qui ne se lit pas est une faute, jamais un silence', () => {
+    expect(identiteCanonique('public.f(int4, timestamptz, character varying(10), numeric(12, 2), text [], bool)'))
+      .toBe('public.f(integer,timestamp with time zone,character varying,numeric,text[],boolean)')
+    expect(identiteCanonique('f()')).toBe('public.f()')
+    expect(typesDEntree('p_id uuid, p_n integer default 0, out x text, inout y bool, variadic z text[], p_t timestamp with time zone = now()'))
+      .toBe('uuid,integer,boolean,text[],timestamp with time zone')
+    expect(() => typesDEntree('p_x public.pieces.montant%type')).toThrow(FormeIllisible)
+    expect(() => identiteCanonique('public.f')).toThrow(FormeIllisible)
+    // Les retours du tableau se lisent tous, chacun sa garde.
+    for (const p of TABLEAU.preparees) expect(() => lireLaGarde(textePrepare(`retour/${p.retour}`)), p.no).not.toThrow()
+  })
+})

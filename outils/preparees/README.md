@@ -7,12 +7,16 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
 - `tableau.json` — la seule source : l'ordre de la chaîne, les dépendances (« apres »), les essais et le statut de chaque
   préparée (« a_repeter », ou « refusee » sous les mots de sa garde, e7a). `src/lib/bancDesPreparees.test.ts` vérifie qu'il
   nomme chaque fichier de `supabase/preparees/` (hors de `retour/`) et son retour. Une préparée neuve y entre avec son essai.
-- `banc.py` — deux passes. **seules** : chacune sur une base neuve (`create database … template mere owner proprietaire`),
+- `banc.py` — trois passes. **seules** : chacune sur une base neuve (`create database … template mere owner proprietaire`),
   après ses seules dépendances ; appliquée sous une ligne d'historique ; une seconde application refusée ; ses essais et
   les « communs » justes (`factures`, `validationExercice` et `liquidationTva` en une transaction, `psql -1`) ; `rls.sql`
   entier juste ; son retour (sous sa ligne d'historique ; celui de C7 en deux temps, coupé à `-- ══ SECOND TEMPS`) rend la
   signature étendue d'avant elle ; elle se réapplique. **chaine** : toutes, dans l'ordre du tableau, puis `rls.sql`, leurs
   essais et les communs, les trois contrôles de la base, et les retours à rebours jusqu'à la signature de départ.
+  **rebours** (06/12/2026) : chaque dépendance déclarée (A dans « apres » de B), sur une base neuve — A, B et ce que B
+  suppose en base, le retour de A se refuse par sa garde de tête (P0001), puis les retours à rebours jusqu'à celui de A
+  rendent la signature d'avant A ; `src/lib/retoursDesPreparees.test.ts` exige cette garde du texte seul, et que « apres »
+  dise exactement les dépendances qu'il relève. **tout** : les trois.
 - Les « communs » (depuis la répétition à 284) : `validationExercice` et les quatre balayages du catalogue —
   `fonctionsDuDossierParDAutres`, `citationsEntreDossiers`, `droitsHorsRls`, `objetsDAilleurs` — qui jugent d'eux-mêmes
   tout objet qu'une préparée crée, là où ses propres essais ne regardent que ce qu'ils nomment.
@@ -27,7 +31,7 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
 
 ```bash
 cp -a <réplique> <copie> && rm -f <copie>/postmaster.pid
-python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> seules   # ou chaine, tout, [no …]
+python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> seules   # ou chaine, rebours, tout, [no …]
 rm -rf <copie>
 ```
 

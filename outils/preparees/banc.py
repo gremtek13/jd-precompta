@@ -2,7 +2,7 @@
 """LE BANC DES MIGRATIONS PRÉPARÉES : la répétition de supabase/preparees sur une COPIE de réplique, jamais en production
 (docs/conceptions/60-migrations-preparees-etat-au-27-11.md, « La répétition refaite à 284 » ; REPET5-Q1 (A)).
 
-Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans tableau.json, sa seule source. Deux passes :
+Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans tableau.json, sa seule source. Trois passes :
   seules [no…]  chaque préparée sur une base neuve, après ses seules dépendances (« apres ») : elle s'applique sous une ligne
                 d'historique ; une seconde application se refuse ; ses essais et les « communs » sont justes ; rls.sql entier
                 est juste ; son retour (sous sa ligne d'historique ; celui de C7 en deux temps) rend la signature étendue
@@ -11,14 +11,18 @@ Le tableau (ordre, dépendances, essais, statut de chaque préparée) vit dans t
   chaine [no…]  toutes, dans « ordre_de_la_chaine » (ou l'ordre donné), chacune sous sa ligne d'historique ; rls.sql ; les
                 essais de chacune et les communs ; les trois contrôles de la base (dérive, socle, inventaire) ; puis les
                 retours à rebours, chacun sous sa ligne d'historique : la signature étendue de départ rendue, rls.sql juste.
-  tout          seules, puis chaine.
+  rebours [no…] chaque dépendance déclarée (A dans « apres » de B ; celles qui touchent les numéros donnés), sur une base
+                neuve : A, B et ce que B suppose en base, le retour de A se refuse par sa garde de tête (P0001) ; puis les
+                retours à rebours jusqu'à celui de A rendent la signature étendue d'avant A (retoursDesPreparees.test.ts
+                exige la garde du texte seul, ce banc la joue).
+  tout          seules, chaine, puis rebours.
 Un essai est JUSTE quand psql rend 0, sans ERROR, sans verdict « f », sans « en faute » ni « NE MORD PAS » ; rls.sql quand
 ses vérifications sont toutes justes et que toutes ses mutations mordent. Un bloc EN ATTENTE se compte, il n'est pas une faute.
 
 Usage (en root ou sous l'utilisateur postgres ; PostgreSQL 17, la grappe d'une COPIE de réplique, base modèle `mere`) :
   cp -a <replique> <copie> && rm -f <copie>/postmaster.pid
   python3 -I outils/preparees/banc.py --grappe <copie> --port <port> --sorties <dossier> [--bin /usr/lib/postgresql/17/bin]
-      [--modele mere] [--proprietaire proprietaire] [--garder] seules|chaine|tout [no …]
+      [--modele mere] [--proprietaire proprietaire] [--garder] seules|chaine|rebours|tout [no …]
 Le banc démarre la grappe s'il la trouve arrêtée (socket dans un dossier temporaire) et l'arrête alors à la fin ; il ne crée
 et ne supprime que des bases nommées banc_prep_* ; il refuse une grappe nommée replique_* (une réplique mère se copie
 d'abord) et le port 5432. Il rend 0 si tout est juste, 1 sur une faute, 2 s'il ne peut pas conclure.
@@ -135,11 +139,13 @@ class Banc:
                               "execute 'alter role authenticator reset pgrst.db_pre_request'; end if; end $$;", tuples=True)
 
     # ── Appliquer, défaire ───────────────────────────────────────────────────────────────────────────────────────────
-    def appliquer_texte(self, base, texte, nom=None):
-        """Comme l'outil : une transaction, sous le propriétaire ; une ligne d'historique quand `nom` est donné."""
+    def appliquer_texte(self, base, texte, nom=None, verbeux=False):
+        """Comme l'outil : une transaction, sous le propriétaire ; une ligne d'historique quand `nom` est donné ; `verbeux`,
+        l'erreur porte son code (P0001 : un refus de PL/pgSQL, une garde)."""
         if BALISE in texte:
             raise Arret('la balise de l\'historique paraît dans un texte')
-        s = 'begin;\n' + f'set local role {self.a.proprietaire};\n' + texte + '\n;\nreset role;\n'
+        s = ('\\set VERBOSITY verbose\n' if verbeux else '') + 'begin;\n' + f'set local role {self.a.proprietaire};\n'
+        s += texte + '\n;\nreset role;\n'
         if nom:
             self.version += 1
             s += (f"insert into supabase_migrations.schema_migrations (version, name, statements) values "
@@ -160,18 +166,18 @@ class Banc:
         rc, _, e = self.psql(base, fichier=self.deposer('seconde.sql', s), arret=True, tuples=True)
         return rc != 0 and 'ERROR' in e, ' '.join(l for l in e.splitlines() if 'ERROR' in l)[:300]
 
-    def retour(self, base, no):
+    def retour(self, base, no, verbeux=False):
         p = PAR_NO[no]
         texte = lire(os.path.join(PREP, 'retour', p['retour']))
         nom = p['retour'][15:-4]
         if p.get('retour_en_deux_temps'):
             i = texte.index(COUPURE_DU_RETOUR)
-            ok1, e1 = self.appliquer_texte(base, texte[:i])
+            ok1, e1 = self.appliquer_texte(base, texte[:i], verbeux=verbeux)
             if not ok1:
                 return False, 'premier temps : ' + e1
-            ok2, e2 = self.appliquer_texte(base, texte[i:], nom)
+            ok2, e2 = self.appliquer_texte(base, texte[i:], nom, verbeux=verbeux)
             return ok2, ('second temps : ' + e2) if not ok2 else ''
-        return self.appliquer_texte(base, texte, nom)
+        return self.appliquer_texte(base, texte, nom, verbeux=verbeux)
 
     def talon(self, base):
         rc, o, e = self.psql(base, fichier=self.deposer('talon.sql', lire(os.path.join(ICI, 'talon_auth_mfa.sql'))),
@@ -342,6 +348,47 @@ class Banc:
             self.pre_requete_a_zero()
             self.supprimer_base(base)
 
+    def a_rebours(self, a, b):
+        """A et B (qui suppose A) en base, avec ce que B suppose : le retour de A se refuse par sa garde de tête (P0001), rien
+        de défait ; les retours de B et de ce qui suit A, à rebours, puis celui de A, rendent la signature d'avant A."""
+        base = PREFIXE + 'r' + re.sub(r'\W', '', a) + '_' + re.sub(r'\W', '', b)
+        res = {'etiquette': f'{a}<-{b}'}
+        jeu = fermeture(b) + [b]
+        rang = jeu.index(a)
+        self.creer_base(base)
+        try:
+            self.pre_requete_a_zero()
+            if any(PAR_NO[n].get('talon') for n in jeu):
+                self.talon(base)
+            for n in jeu[:rang]:
+                ok, err = self.appliquer(base, n)
+                if not ok:
+                    raise Arret(f'{n}, que {b} suppose, ne s\'applique pas : {err}')
+            avant = self.signature(base)
+            for n in jeu[rang:]:
+                ok, err = self.appliquer(base, n)
+                if not ok:
+                    res['erreur'] = f'{n} ne s\'applique pas : {err}'
+                    return res
+            ok, err = self.retour(base, a, verbeux=True)
+            res['refus'] = err
+            res['refuse_par_la_garde'] = (not ok) and 'P0001' in err
+            res['retours'] = []
+            for n in reversed(jeu[rang:]):
+                ok, err = self.retour(base, n)
+                res['retours'].append([n, ok, err])
+                if not ok:
+                    return res
+            voulus = [v for n in jeu[rang:] for v in PAR_NO[n].get('ecarts_voulus', [])]
+            ecarts = ecarts_de_signature(avant, self.signature(base), voulus)
+            res['signature_rendue'] = not ecarts
+            res['ecarts'] = ecarts[:8]
+            res['juste'] = res['refuse_par_la_garde'] and res['signature_rendue']
+            return res
+        finally:
+            self.pre_requete_a_zero()
+            self.supprimer_base(base)
+
 
 def lire(chemin):
     with open(chemin, encoding='utf-8') as f:
@@ -431,6 +478,23 @@ def dedoublonner(liste):
     return sortie
 
 
+def fermeture(no):
+    """Les préparées que `no` suppose, de proche en proche, dans l'ordre de la chaîne."""
+    vues, pile = set(), list(PAR_NO[no]['apres'])
+    while pile:
+        d = pile.pop()
+        if d not in vues:
+            vues.add(d)
+            pile.extend(PAR_NO[d]['apres'])
+    return [n for n in TABLEAU['ordre_de_la_chaine'] if n in vues]
+
+
+def dependances_declarees(numeros):
+    """Les couples (A, B) où B suppose A (« apres »), B à répéter ; ceux qui touchent `numeros` quand il y en a."""
+    return [(a, p['no']) for p in TABLEAU['preparees'] if p['statut'] == 'a_repeter' for a in p['apres']
+            if not numeros or a in numeros or p['no'] in numeros]
+
+
 def ecarts_de_signature(avant, apres, voulus):
     """Les lignes de la signature étendue qui diffèrent, hors de celles dont le préfixe est un écart voulu."""
     la, lb = avant.splitlines(), apres.splitlines()
@@ -453,7 +517,7 @@ def resume(res):
         if r:
             morceaux.append(f"{cle} {r['invariants']} · {r['verifications']} · {r['en_faute']} · {r['mordent']} sur "
                             f"{r['mutations']}, {r['en_attente']} EN ATTENTE")
-    for cle in ('seconde_refusee', 'retour', 'signature_rendue', 'reapplique'):
+    for cle in ('seconde_refusee', 'retour', 'refuse_par_la_garde', 'signature_rendue', 'reapplique'):
         if cle in res:
             morceaux.append(f'{cle}={res[cle]}')
     for cle in ('depart', 'bout', 'apres_retours'):
@@ -477,7 +541,7 @@ def main():
     a.add_argument('--modele', default='mere')
     a.add_argument('--proprietaire', default='proprietaire')
     a.add_argument('--garder', action='store_true')
-    a.add_argument('passe', choices=['seules', 'chaine', 'tout'])
+    a.add_argument('passe', choices=['seules', 'chaine', 'rebours', 'tout'])
     a.add_argument('numeros', nargs='*')
     a = a.parse_args()
     if os.path.basename(os.path.normpath(a.grappe)).startswith('replique_') or a.port == 5432:
@@ -496,6 +560,9 @@ def main():
         if a.passe in ('chaine', 'tout'):
             ordre = [n for n in a.numeros if PAR_NO[n]['statut'] == 'a_repeter'] if a.numeros else TABLEAU['ordre_de_la_chaine']
             banc.consigner('CHAINE', banc.chaine(ordre))
+        if a.passe in ('rebours', 'tout'):
+            for dep, sup in dependances_declarees(a.numeros):
+                banc.consigner('REBOURS', banc.a_rebours(dep, sup))
     except Arret as ex:
         print('Le banc ne peut pas conclure : ' + str(ex))
         return 2

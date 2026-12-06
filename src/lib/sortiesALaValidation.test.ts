@@ -101,69 +101,13 @@ describe('le filet des sorties (la préparée n° 33) redit l’écrivain de la 
   })
 })
 
-// LES RETOURS SE JOUENT À REBOURS (06/12/2026). Une préparée qui en suppose une autre (« apres » au tableau du banc) lit ses
-// objets dans le corps de ses fonctions, que le retour de celle-ci, une fois joué, laisserait en place, chacune levant à son
-// premier appel : le retour de la supposée se refuse donc tant qu'une fonction CRÉÉE par une de ses suivantes est en base — sa
-// garde de tête les nomme toutes (une préparée retirée à moitié comprise). Le scanner part du tableau entier ; deux retours
-// font exception, comptés : celui de B6a (24) juge B6c (25) en lisant le catalogue (les corps et les policies qui nomment ce qu'il
-// retire), une autre forme, éprouvée par leur banc ; celui d'INV2 (13) ne connaît encore ni INV4 (16) ni INV3 (17), qui lisent
-// `operations_inventaire` dans leurs corps — le même défaut que celui des sorties, hors de ce lot.
-const TABLEAU = JSON.parse(readFileSync(new URL('../../outils/preparees/tableau.json', import.meta.url), 'utf8')) as {
-  preparees: { no: string; fichier: string; retour: string; apres: string[] }[]
-}
-const texteDe = (chemin: string) => readFileSync(new URL(`../../supabase/preparees/${chemin}`, import.meta.url), 'utf8')
-/** Les fonctions qu'une préparée CRÉE (`create function`, non celles qu'elle remplace) : une seule en base la dit appliquée. */
-const fonctionsCreees = (texte: string) => [...new Set([...sansCommentaires(texte).matchAll(/\bcreate\s+function\s+public\.(\w+)\s*\(/gi)].map((m) => m[1]))]
-/** La garde de tête d'un retour, sans ses commentaires. */
-const gardeDuRetour = (texte: string) => /\bdo\s+\$garde\$([\s\S]*?)\$garde\$/.exec(sansCommentaires(texte))?.[1] ?? ''
-/** Ce que la garde du retour de `no` ne nomme pas des fonctions créées par chacune de ses suivantes (`no:fonction`). */
-function nonNommees(no: string, retourDeNo: string): string[] {
-  const garde = gardeDuRetour(retourDeNo)
-  return TABLEAU.preparees.filter((q) => q.apres.includes(no))
-    .flatMap((q) => fonctionsCreees(texteDe(q.fichier)).filter((f) => !garde.includes(`'public.${f}(`)).map((f) => `${q.no}:${f}`))
-}
-const RETOURS_D_UNE_AUTRE_FORME: Record<string, string> = {
-  '24': 'le retour de B6a juge B6c en lisant le catalogue (strpos sur les corps et les policies)',
-  '13': 'le retour d’INV2 ne connaît encore ni INV4 ni INV3 : hors du lot des sorties, à reprendre avec l’inventaire',
-}
 /** Le texte hors des corps entre dollars (une fonction remplacée par un retour retire ses lignes en elle, sans rien retirer). */
 const horsDesCorps = (texte: string) => texte.replace(/\$(\w*)\$[\s\S]*?\$\1\$/g, '')
 
-describe('les retours des préparées se jouent à rebours (06/12/2026)', () => {
-  const supposees = [...new Set(TABLEAU.preparees.flatMap((p) => p.apres))].sort()
-
-  it('le retour d’une préparée que d’autres supposent nomme, dans sa garde, chaque fonction qu’elles créent — deux exceptions, comptées', () => {
-    expect(supposees).toEqual(['13', '24', '26', '30'])
-    expect(Object.keys(RETOURS_D_UNE_AUTRE_FORME)).toHaveLength(2)
-    for (const no of supposees) {
-      const p = TABLEAU.preparees.find((x) => x.no === no)
-      if (!p) throw new Error(`La préparée ${no} est introuvable.`)
-      const manque = nonNommees(no, texteDe(`retour/${p.retour}`))
-      // Une exception qui ne manque plus rien se retire de la liste.
-      if (no in RETOURS_D_UNE_AUTRE_FORME) expect(manque.length, `${no} : ${RETOURS_D_UNE_AUTRE_FORME[no]}`).toBeGreaterThan(0)
-      else expect(manque, `le retour de ${no}`).toEqual([])
-    }
-  })
-
-  it('la chaîne des sorties : le retour de 26 nomme 30, 33 et 34, celui de 30 nomme 33 — et un nom retiré se voit', () => {
-    const r26 = texteDe('retour/20261204220100_retour_sorties_d_immobilisations.sql')
-    const r30 = texteDe('retour/20261205000100_retour_ecritures_des_sorties.sql')
-    expect(fonctionsCreees(GARDE_DES_BIENS)).toEqual(['garder_bien_sorti_valide', 'garder_bien_sorti'])
-    expect(fonctionsCreees(FILET)).toEqual(['garder_sorties_a_la_validation'])
-    expect(fonctionsCreees(preparee('ecritures_des_sorties')).sort())
-      .toEqual(['ecrire_sortie_d_immobilisation', 'garder_lignes_de_la_sortie', 'garder_sortie_citee_par_une_ecriture'])
-    expect(nonNommees('26', r26)).toEqual([])
-    expect(nonNommees('30', r30)).toEqual([])
-    // Le contrôle : la ligne d'une fonction retirée de la garde, la préparée qui la crée se voit.
-    const sansLaGardeB = r26.replace("      ('biens_sortis_figes', 'public.garder_bien_sorti()'),\n", '')
-    expect(sansLaGardeB).not.toBe(r26)
-    expect(nonNommees('26', sansLaGardeB)).toEqual(['34:garder_bien_sorti'])
-    const sansLeFilet = r30.replace("to_regprocedure('public.garder_sorties_a_la_validation()') is not null", 'false')
-    expect(sansLeFilet).not.toBe(r30)
-    expect(nonNommees('30', sansLeFilet)).toEqual(['33:garder_sorties_a_la_validation'])
-  })
-
-  it('les retours de 26 et de 30 ne retirent que ce que leur migration pose', () => {
+// Leurs gardes de tête, qui se refusent tant qu'une préparée suivante est en base, se jugent avec celles de toutes les préparées
+// du tableau : retoursDesPreparees.test.ts (06/12/2026).
+describe('les retours de 26 et de 30', () => {
+  it('ne retirent que ce que leur migration pose', () => {
     expect(retraits(horsDesCorps(retour('sorties_d_immobilisations')))).toEqual([
       'drop table public.sorties_d_immobilisations;',
       'drop function public.garder_sorties_d_immobilisations();',
