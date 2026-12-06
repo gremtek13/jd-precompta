@@ -1,4 +1,4 @@
--- RETOUR DE `lectures_du_client_resserrees` (B6c, supabase/preparees/20261204200000) : les vingt et une policies, les quatre
+-- RETOUR DE `lectures_du_client_resserrees` (B6c, 297, rangée dans supabase/schema/) : les vingt et une policies, les quatre
 -- fonctions et les commentaires d'hier, au mot près (le texte que le catalogue rendait avant elle, tout qualifié), puis les
 -- deux fonctions neuves retirées, `fichier_neuf_de_l_appelant` (que ne lisent plus les dépôts d'hier) et
 -- `fichier_de_ses_depots` (une fois la lecture du seau rendue). Un ÉLARGISSEMENT : tout accès client relit le dossier entier,

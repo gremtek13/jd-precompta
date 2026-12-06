@@ -286,8 +286,8 @@ describe('la phrase de l’onglet Accès sur la collecte (S229-Q5) : ce que la b
     expect(ceQueDitLaCollecte(false)).not.toMatch(/Mes pièces/)
   })
 
-  it('drapeau levé : et ce que tout accès client lit dans « Mes pièces », sur quelle durée, sans nom', () => {
-    expect(ceQueDitLaCollecte(true)).toBe(`${arrivent} ${ecartees} ; tout accès client du dossier, avec ou sans case, la voit aussi dans `
+  it('drapeau levé : et ce que l’accès « Dossier » lit dans « Mes pièces », sur quelle durée, sans nom (B6c, 297)', () => {
+    expect(ceQueDitLaCollecte(true)).toBe(`${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans `
       + '« Mes pièces » pendant 90 jours : le jour, la raison et le poids, jamais le nom.')
   })
 
@@ -304,8 +304,8 @@ describe('le drapeau dit ce que porte l’export', () => {
     const sql = derniereDefinitionSql('pieces_jointes_ecartees_du_client')
     // Le paramètre que l'écran envoie, une seule valeur en retour.
     expect(sql).toMatch(/pieces_jointes_ecartees_du_client\(p_dossier_id uuid\) returns jsonb/)
-    // Tout accès client du dossier, avec ou sans case — et le cabinet.
-    expect(sql).toContain("public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, 'membre')")
+    // L'accès qui porte « Dossier » (B6c, 297) — et le cabinet.
+    expect(sql).toContain("public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, 'dossier')")
     // La fenêtre que l'écran dit.
     expect(sql).toContain(`e.recue_le >= now() - interval '${JOURS_DE_LA_LECTURE_DU_CLIENT} days'`)
     // Les trois champs que `lignesDuClient` lit, et eux seuls ; le jour à Paris.

@@ -112,6 +112,13 @@ vi.mock('../lib/supabase', async () => {
   }
 })
 
+// B6c (297) : la portée des lectures — la case « Dossier » relue à la base — se joue dans ClientHome.lecturesResserrees.test.tsx
+// et ClientUpload.lecturesResserrees.test.tsx ; ici, celle d'un accès « Dossier », comme chaque accès de la production.
+vi.mock('../lib/lecturesDuClientLecture', async (importOriginal) => {
+  const DOSSIER_ENTIER = { etat: 'dossier' as const }
+  return { ...await importOriginal<typeof import('../lib/lecturesDuClientLecture')>(), usePorteeDesLectures: () => DOSSIER_ENTIER }
+})
+
 vi.mock('../context/AuthContext', () => ({
   useAuth: () => ({ dossierActifId: 'd1', prenom: null, mesSocietes: [], droitsParDossier: faux.droitsParDossier }),
 }))

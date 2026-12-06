@@ -41,6 +41,12 @@ vi.mock('../lib/depotDesHonoraires', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/depotDesHonoraires')>(),
   DEPOT_DES_HONORAIRES_PREVU: false,
 }))
+// Ni la case « Dossier » relue (B6c, `lectures_du_client_resserrees`, 297) : l'accueil et « Mes pièces » lisaient le dossier
+// entier sans rien demander.
+vi.mock('../lib/caseDossier', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../lib/caseDossier')>(),
+  LECTURES_DU_CLIENT_RESSERREES: false,
+}))
 
 const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, unknown[]>,

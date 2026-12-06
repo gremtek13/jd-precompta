@@ -81,6 +81,17 @@ dix-huit seules justes (B6c : 100 sur 100), e7a refusée comme attendu ; la cha�
 au bout, 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, le socle (86) et l'inventaire (4 022) du départ rendus.
 → HISTORIQUE.md, « 06/12/2026 — B6A PRÊTE À COLLER : LE BLOC RÉPÉTÉ, LE COMMIT D'APRÈS PRÉPARÉ ».
 
+**B6c, par l'outil (297)**, sous la version de sa ligne d'historique (répétée sous `20261206191106`, provisoire ; `b03f407e`,
+l'empreinte du fichier, inchangé) — B6a en production (296) et `CASE_DOSSIER_PREVUE` levé, la seconde partie de B6b en ligne
+derrière `LECTURES_DU_CLIENT_RESSERREES`, qui se lève dans le commit qui la range. Retirée du tableau (25) : la chaîne joue 12 à
+18, 26 à 34, puis 20 ; restent dix-sept et e7a. Répétée le 06/12/2026 sur une copie de `copie_a_293` portée à 296 : sa garde de
+tête passe, exactement à 296 (et en production : les huit corps et les vingt et une signatures qu'elle attend, lus le même jour),
+un second passage se refuse ; à 297, socle 86 `4936b53e` (dix policies du socle re-rendues), inventaire 4 024 `96dbae4b` ; ses
+vingt-neuf essais et les cinq communs justes avant comme après elle (`lecturesDuClientResserrees.sql` 1 sur 1, EN ATTENTE, puis
+100 sur 100), `droitsAcces.sql` 115 sur 115, `rls.sql` 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE, puis 346 · 1 573 · 0 · 216
+sur 216 et 7 ; sur la prémisse de la production (RLSPREM-Q1), les mêmes six fautes avant et après. Son retour, sur une autre copie,
+rend la signature de 296. → HISTORIQUE.md, « 06/12/2026 — B6C RANGÉE (297) : LA RÉPÉTITION, LE COMMIT D'APRÈS ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

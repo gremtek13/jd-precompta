@@ -38,3 +38,64 @@ begin
 end;
 $function$;
 create or replace trigger trg_generate_code_email BEFORE INSERT ON public.dossiers FOR EACH ROW EXECUTE FUNCTION generate_code_email();
+
+-- avant 20261206191106_lectures_du_client_resserrees
+-- Les huit policies d'hier des tables du socle que cette migration (B6c) récrit en place (`alter policy`) et dont sa garde de
+-- tête relit la forme (la commande, la nature, les rôles et l'empreinte de chaque expression) : aucune migration ne les crée, le
+-- socle les pose donc dès qu'il le peut (règle 2) — sous la forme qu'elle leur a donnée, que sa garde refuserait, et « membres
+-- peuvent deposer des documents » pas avant elle (elle appelle `fichier_neuf_de_l_appelant`, qu'elle crée). Chacune se retire et
+-- se pose ici sous sa forme d'avant, puis la migration la récrit. Même source que le socle d'avant elle (`git show <le commit qui
+-- pose ce bloc>~1:supabase/schema/socle/1_tables_sans_migration.sql`) et que son retour (supabase/preparees/retour/
+-- 20261204200100_retour_lectures_du_client_resserrees.sql). `sous_dossiers_select` et `tiers_categories_select`, que la règle 1
+-- laisse à multi_cabinet_rls, n'y sont pas.
+drop policy if exists "membres peuvent lire leurs cotisations" on public.cotisations_declarees;
+create policy "membres peuvent lire leurs cotisations" on public.cotisations_declarees
+  for select to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = cotisations_declarees.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent lire leurs documents" on public.documents_divers;
+create policy "membres peuvent lire leurs documents" on public.documents_divers
+  for select to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = documents_divers.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent deposer des documents" on public.documents_divers;
+create policy "membres peuvent deposer des documents" on public.documents_divers
+  for insert to public
+  with check ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = documents_divers.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent lire leurs informations" on public.informations_dossier;
+create policy "membres peuvent lire leurs informations" on public.informations_dossier
+  for select to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent deposer leurs informations" on public.informations_dossier;
+create policy "membres peuvent deposer leurs informations" on public.informations_dossier
+  for insert to public
+  with check ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent modifier leurs informations" on public.informations_dossier;
+create policy "membres peuvent modifier leurs informations" on public.informations_dossier
+  for update to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))))
+  with check ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent lire leurs references annuelles" on public.references_annuelles;
+create policy "membres peuvent lire leurs references annuelles" on public.references_annuelles
+  for select to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = references_annuelles.dossier_id) AND (m.user_id = auth.uid())))));
+drop policy if exists "membres peuvent lire leurs references postes" on public.references_postes_annuels;
+create policy "membres peuvent lire leurs references postes" on public.references_postes_annuels
+  for select to public
+  using ((EXISTS ( SELECT 1
+   FROM memberships m
+  WHERE ((m.dossier_id = references_postes_annuels.dossier_id) AND (m.user_id = auth.uid())))));

@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { LECTURES_DU_CLIENT_RESSERREES, caseDossierDuRendu } from './caseDossier'
@@ -11,12 +11,17 @@ import { ROUTES_DE_L_ESPACE_CLIENT } from './modulesDuCabinet'
 // B6B, SECONDE PARTIE : LA RÈGLE DES ÉCRANS DU CLIENT DEVANT LE RESSERREMENT (conception 61, § 6.6).
 const RACINE = resolve(__dirname, '../..')
 const MODULE = readFileSync(resolve(RACINE, 'src/lib/lecturesDuClient.ts'), 'utf8')
-const B6C = readFileSync(resolve(RACINE, 'supabase/preparees/20261204200000_lectures_du_client_resserrees.sql'), 'utf8')
+// B6c, rangée dans l'export (297) : cherchée par son nom, sa version étant celle de sa ligne d'historique.
+const FICHIER_B6C = readdirSync(resolve(RACINE, 'supabase/schema')).filter((n) => n.endsWith('_lectures_du_client_resserrees.sql'))
+const B6C = FICHIER_B6C.length === 1 ? readFileSync(resolve(RACINE, 'supabase/schema', FICHIER_B6C[0]), 'utf8') : ''
 
 describe('le drapeau', () => {
-  it('reste baissé tant que B6c n’est pas collée (la préparée est là)', () => {
-    expect(LECTURES_DU_CLIENT_RESSERREES).toBe(false)
+  it('est levé depuis que B6c est dans l’export (une seule migration de ce nom) ; l’état baissé reste joué par paramètre', () => {
+    expect(LECTURES_DU_CLIENT_RESSERREES).toBe(true)
+    expect(FICHIER_B6C).toHaveLength(1)
     expect(B6C).toMatch(/LE RESSERREMENT DES LECTURES DU CLIENT/)
+    // Plus de préparée de ce nom : elle ne se rejoue plus au banc.
+    expect(readdirSync(resolve(RACINE, 'supabase/preparees')).filter((n) => n.includes('lectures_du_client_resserrees'))).toEqual([])
   })
 
   it('le module n’importe qu’un type, et ne sort nulle part', () => {

@@ -19,7 +19,8 @@ import {
   CE_QUE_LA_BANQUE_OUVRE_DE_LA_PREVISION, TABLES_LUES_AVEC_BANQUE_DE_LA_PREVISION, ceQueDitLaBanqueDeLaPrevision,
   TABLES_LUES_AVEC_DOCUMENTS, ceQueDitLaCaseDocuments, ceQueDitLaCaseDocumentsSelon, CE_QUE_MONTRE_MES_LETTRES, CE_QUE_LA_CASE_ACHATS_OUVRE, TABLES_LUES_AVEC_ACHATS, ceQueDitLaCaseAchats, demandeDeChangementSelon,
   CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES, CE_QUE_LA_CASE_FRAIS_OUVRE, CE_QUE_MONTRE_MES_NOTES_DE_FRAIS, TABLES_LUES_AVEC_FRAIS,
-  CE_QUE_LIT_TOUT_ACCES, LECTURES_DE_TOUT_ACCES, TABLES_LUES_PAR_TOUT_ACCES,
+  CE_QUE_LIT_TOUT_ACCES, LECTURES_DE_LA_CASE_DOSSIER, LECTURES_DE_SES_DEPOTS, LECTURES_DE_TOUT_ACCES, TABLES_LUES_PAR_TOUT_ACCES,
+  ceQueDitLaCaseDossier,
   ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseFrais, domainesSelon, domainesSelonLesMigrations, phraseDesRelancesSelon, type Domaine,
 } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
@@ -48,39 +49,104 @@ import { contientSql, derniereDefinitionSql, fichiersDuSchema, indiceSql } from 
 import { codesSql, messagesSql } from '../test/raiseSql'
 import { policiesDuSchema, vautPour, type PolicyDuSchema } from '../test/policiesDuSchema'
 import { MOTS_DE_LA_CAISSE, STATUTS_DE_LA_SAISIE_DU_CLIENT } from './caisse'
+import { CASES_QUI_SUPPOSENT_LE_DOSSIER } from './caseDossier'
 
-// LES LECTURES QUE TOUT ACCÈS DU DOSSIER PASSE, SANS CASE (relecture adverse du 04/12/2026). Le scanner part de TOUTES les
-// policies permissives de lecture (`for select` ou `for all`) de l'export, la dernière définition de chacune, socle compris
-// (src/test/policiesDuSchema.ts rejoue `create`, `alter` et `drop` dans l'ordre des fichiers). Une expression qui nomme un
-// accès client (`memberships`, `client_du_dossier`, `gere_…`, `droits_sur_le_dossier`, `droit_…`) se range sous l'une de deux
-// formes : TOUT ACCÈS (un `memberships m` sur `m.user_id = auth.uid()` sans `droit_`, ou `client_du_dossier(…, 'membre')`),
-// ou UNE CASE (`client_du_dossier(…, '<case>')`, `gere_les_ventes`, `gere_la_banque`) ; ce qui reste est une forme non
-// reconnue, une faute. Une policy « tout accès » est nommée par `LECTURES_DE_TOUT_ACCES` (ses mots dans la phrase), ou
-// exceptée ici avec sa raison ; une policy nommée que l'export n'ouvre plus à tout accès est une faute aussi (la phrase
-// mentirait).
+// LES LECTURES QUE TOUT ACCÈS DU DOSSIER PASSE, SANS CASE (relecture adverse du 04/12/2026 ; reprise avec le resserrement, B6c,
+// 297). Le scanner part de TOUTES les policies permissives de lecture (`for select` ou `for all`) de l'export, la dernière
+// définition de chacune, socle compris (src/test/policiesDuSchema.ts rejoue `create`, `alter` et `drop` dans l'ordre des
+// fichiers). Une expression qui nomme un accès client (`memberships`, `client_du_dossier`, `gere_…`, `droits_sur_le_dossier`,
+// `droit_…`, `fichier_de_ses_depots`) se range sous l'une de trois formes : TOUT ACCÈS (un `memberships m` sur `m.user_id =
+// auth.uid()` sans `droit_`, ou `client_du_dossier(…, 'membre')` hors de la branche de l'auteur), SES DÉPÔTS (B6c : un
+// `client_du_dossier(…, 'membre')` dans la branche qui exige l'auteur, le déposant ou le propriétaire du fichier — `uploaded_by`,
+// `deposant`, `owner_id` égal à `auth.uid()` —, ou le fichier d'une de ses lignes, `fichier_de_ses_depots`), ou UNE CASE
+// (`client_du_dossier(…, '<case>')`, « dossier » compris, `gere_les_ventes`, `gere_la_banque`) ; ce qui reste est une forme non
+// reconnue, une faute. Une policy « tout accès » est nommée par `LECTURES_DE_TOUT_ACCES`, une policy de « ses dépôts » par
+// `LECTURES_DE_SES_DEPOTS` (leurs mots dans la phrase), ou exceptée ici avec sa raison ; une policy qui nomme la case
+// « Dossier », par `LECTURES_DE_LA_CASE_DOSSIER` (ses mots dans la phrase de la case) ; une policy nommée que l'export n'ouvre
+// plus ainsi est une faute aussi (la phrase mentirait).
 const LECTURES_DE_TOUT_ACCES_EXCEPTEES: Record<string, string> = {
   'public.dossiers.dossiers_select': 'la coque de tout espace : le nom du dossier, qu’un accès connaît déjà',
   'public.cabinets.cabinets_select': 'la coque de tout espace : le nom et la charte du cabinet qui ouvre l’accès',
 }
-const MARQUES_D_UN_ACCES_CLIENT = /\bmemberships\b|\bclient_du_dossier\b|\bgere_\w+|\bdroits_sur_le_dossier\b|\bdroit_\w+/i
-const CASES = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents']
+const MARQUES_D_UN_ACCES_CLIENT = /\bmemberships\b|\bclient_du_dossier\b|\bgere_\w+|\bdroits_sur_le_dossier\b|\bdroit_\w+|\bfichier_de_ses_depots\b/i
+const CASES = ['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents', 'dossier']
+// La marque de la branche de l'auteur (B6c), dans le texte d'une migration (`uploaded_by = (select auth.uid())`, `owner_id =
+// (select auth.uid()::text)`) comme dans le rendu du catalogue que porte le socle (`(deposant = ( SELECT auth.uid() AS uid))`).
+const MARQUE_DE_SES_DEPOTS = /\b(?:\w+\.)?(?:uploaded_by|deposant|owner_id)\s*=\s*\(\s*select\s+auth\.uid\(\)\s*(?:::text\s*)?(?:as\s+uid\s*)?\)/i
 
-function porteeDe(expression: string): 'aucune' | 'tout-acces' | 'une-case' | 'inconnue' {
-  if (!MARQUES_D_UN_ACCES_CLIENT.test(expression)) return 'aucune'
+// La fin du groupe ouvert à `ouverture` (l'indice de sa parenthèse fermante).
+function fermeture(texte: string, ouverture: number): number {
+  let profondeur = 0
+  for (let i = ouverture; i < texte.length; i++) {
+    if (texte[i] === '(') profondeur++
+    else if (texte[i] === ')' && --profondeur === 0) return i
+  }
+  return texte.length
+}
+
+// L'appel `[debut, fin[` est-il dans la branche de l'auteur ? Le plus petit groupe qui l'enferme (l'expression entière à
+// défaut), coupé à ses `or` de premier niveau : la branche de l'appel porte-t-elle la marque de ses dépôts ?
+function dansLaBrancheDeSesDepots(texte: string, debut: number, fin: number): boolean {
+  const pile: number[] = []
+  for (let i = 0; i < debut; i++) {
+    if (texte[i] === '(') pile.push(i)
+    else if (texte[i] === ')') pile.pop()
+  }
+  const [a, b] = pile.length > 0 ? [pile[pile.length - 1] + 1, fermeture(texte, pile[pile.length - 1])] : [0, texte.length]
+  let profondeur = 0
+  let depart = a
+  for (let i = a; i <= b; i++) {
+    const c = texte[i]
+    if (c === '(') profondeur++
+    else if (c === ')') profondeur--
+    const coupe = i === b || (profondeur === 0 && /^\sor\s/i.test(texte.slice(i, i + 4)))
+    if (!coupe) continue
+    if (depart <= debut && fin <= i + 1) return MARQUE_DE_SES_DEPOTS.test(texte.slice(depart, i))
+    depart = i + 1
+  }
+  return false
+}
+
+// Chaque appel `client_du_dossier(…)`, ses parenthèses suivies jusqu'à la fermante (le chemin d'un objet du seau en imbrique
+// trois), remplacé par ce que `rendu` en dit ; `c`, le mot de l'accès en dernier argument, nul pour une forme inconnue.
+function remplacerLesAppels(texte: string,
+  rendu: (appel: string, c: string | null, debut: number, fin: number, texte: string) => string): string {
+  let sortie = ''
+  let i = 0
+  const motif = /\bclient_du_dossier\s*\(/gi
+  for (let m = motif.exec(texte); m !== null; m = motif.exec(texte)) {
+    const fin = fermeture(texte, m.index + m[0].length - 1) + 1
+    const appel = texte.slice(m.index, fin)
+    sortie += texte.slice(i, m.index) + rendu(appel, /,\s*'(\w+)'\s*(?:::text\s*)?\)$/i.exec(appel)?.[1] ?? null, m.index, fin, texte)
+    i = fin
+    motif.lastIndex = fin
+  }
+  return sortie + texte.slice(i)
+}
+
+type Portee = 'aucune' | 'tout-acces' | 'ses-depots' | 'une-case' | 'inconnue'
+
+function porteeDe(expression: string): { portee: Portee; cases: Set<string> } {
+  const cases = new Set<string>()
+  if (!MARQUES_D_UN_ACCES_CLIENT.test(expression)) return { portee: 'aucune', cases }
   let toutAcces = false
-  let uneCase = false
-  let reste = expression.replace(/\bclient_du_dossier\s*\((?:[^()]|\([^()]*\))*?,\s*'(\w+)'\s*(?:::text\s*)?\)/gi, (_, c: string) => {
-    if (c === 'membre') toutAcces = true
-    else if (CASES.includes(c)) uneCase = true
-    else return _
+  let sesDepots = false
+  let reste = expression.replace(/\b(?:public\.)?fichier_de_ses_depots\s*\(\s*name\s*\)/gi, () => { sesDepots = true; return 'true' })
+  reste = remplacerLesAppels(reste, (appel, c, debut, fin, texte) => {
+    if (c === 'membre') {
+      if (dansLaBrancheDeSesDepots(texte, debut, fin)) sesDepots = true
+      else toutAcces = true
+    } else if (c !== null && CASES.includes(c)) cases.add(c)
+    else return appel
     return ''
   })
-  reste = reste.replace(/\bgere_(?:les_ventes|la_banque)\s*\(/gi, () => { uneCase = true; return '(' })
+  reste = reste.replace(/\bgere_(?:les_ventes|la_banque)\s*\(/gi, (m: string) => { cases.add(m.toLowerCase().includes('ventes') ? 'ventes' : 'banque'); return '(' })
   if (/\bm\.user_id\s*=\s*auth\.uid\(\)/i.test(reste) && !/\bdroit_/i.test(reste)) {
     reste = reste.replace(/\b(?:public\.)?memberships\s+m\b/gi, () => { toutAcces = true; return '' })
   }
-  if (MARQUES_D_UN_ACCES_CLIENT.test(reste)) return 'inconnue'
-  return toutAcces ? 'tout-acces' : uneCase ? 'une-case' : 'inconnue'
+  if (MARQUES_D_UN_ACCES_CLIENT.test(reste)) return { portee: 'inconnue', cases }
+  const portee: Portee = toutAcces ? 'tout-acces' : sesDepots ? 'ses-depots' : cases.size > 0 ? 'une-case' : 'inconnue'
+  return { portee, cases }
 }
 
 function scannerDesLecturesDeToutAcces(fichiers: { chemin: string; texte: string }[]) {
@@ -88,20 +154,30 @@ function scannerDesLecturesDeToutAcces(fichiers: { chemin: string; texte: string
   const lectures = [...policies.values()].filter((p) => p.permissive && vautPour(p, 'select') && p.roles.some((r) => r !== 'anon'))
   const fautes: string[] = []
   const toutAcces: PolicyDuSchema[] = []
+  const sesDepots: PolicyDuSchema[] = []
+  const caseDossier: PolicyDuSchema[] = []
   for (const p of lectures) {
-    const portee = porteeDe(p.using ?? '')
+    const { portee, cases } = porteeDe(p.using ?? '')
     if (portee === 'inconnue') fautes.push(`${p.table}.${p.nom} : forme non reconnue (${p.using})`)
     if (portee === 'tout-acces') toutAcces.push(p)
+    if (portee === 'ses-depots') sesDepots.push(p)
+    if (cases.has('dossier')) caseDossier.push(p)
   }
-  const nommees = new Set(LECTURES_DE_TOUT_ACCES.map((l) => `${l.table}.${l.policy}`))
-  const cles = new Set(toutAcces.map((p) => `${p.table}.${p.nom}`))
-  for (const cle of cles) {
-    if (!nommees.has(cle) && !(cle in LECTURES_DE_TOUT_ACCES_EXCEPTEES)) fautes.push(`${cle} : ouverte à tout accès, ni nommée par la phrase ni exceptée`)
+  const confronter = (trouvees: PolicyDuSchema[], liste: readonly { table: string; policy: string }[],
+    exceptees: Record<string, string>, ouverte: string, phrase: string) => {
+    const nommees = new Set(liste.map((l) => `${l.table}.${l.policy}`))
+    const cles = new Set(trouvees.map((p) => `${p.table}.${p.nom}`))
+    for (const cle of cles) {
+      if (!nommees.has(cle) && !(cle in exceptees)) fautes.push(`${cle} : ${ouverte}, ni nommée par ${phrase} ni exceptée`)
+    }
+    for (const cle of [...nommees, ...Object.keys(exceptees)]) {
+      if (!cles.has(cle)) fautes.push(`${cle} : ${nommees.has(cle) ? `nommée par ${phrase}` : 'exceptée'}, mais aucune policy de l’export ne l’ouvre ${ouverte.replace(/^ouverte /, '')}`)
+    }
   }
-  for (const cle of [...nommees, ...Object.keys(LECTURES_DE_TOUT_ACCES_EXCEPTEES)]) {
-    if (!cles.has(cle)) fautes.push(`${cle} : ${nommees.has(cle) ? 'nommée par la phrase' : 'exceptée'}, mais aucune policy de l’export ne l’ouvre à tout accès`)
-  }
-  return { lues: lectures.length, toutAcces, fautes }
+  confronter(toutAcces, LECTURES_DE_TOUT_ACCES, LECTURES_DE_TOUT_ACCES_EXCEPTEES, 'ouverte à tout accès', 'la phrase')
+  confronter(sesDepots, LECTURES_DE_SES_DEPOTS, {}, 'ouverte à ses propres dépôts', 'la phrase')
+  confronter(caseDossier, LECTURES_DE_LA_CASE_DOSSIER, {}, 'ouverte par « Dossier »', 'la phrase de la case')
+  return { lues: lectures.length, toutAcces, sesDepots, caseDossier, fautes }
 }
 
 // LES DROITS D'UN ACCÈS CLIENT (espace client, étape P1). Ce qui se garde ici : qu'un droit ne s'accorde jamais par défaut,
@@ -2103,7 +2179,8 @@ describe('ce que dit « Banque » de la prévision de trésorerie publiée (C8-Q
 
 // LA CASE « ACHATS », AVEC SA MIGRATION (étape B5) : la phrase de l'onglet Accès dit ce que la migration `achats_du_client`
 // (en production depuis le 03/12/2026) ouvre au client qui la porte — les déclarations, ses vues, ses trois fonctions —, et
-// que les factures d'achat elles-mêmes restent lues de tout accès jusqu'au resserrement (B6).
+// que les factures d'achat elles-mêmes, il les lit par la case « Dossier », qu'elle suppose (B6a), depuis le resserrement
+// (B6c, 297 ; tout accès les lisait avant).
 describe('ce que dit la case « Achats », avec sa migration (B5)', () => {
   const schema = resolve(process.cwd(), 'supabase/schema')
   const MIGRATION_AC = readFileSync(resolve(schema, readdirSync(schema).find((n) => /^\d{14}_achats_du_client\.sql$/.test(n))!), 'utf8')
@@ -2112,8 +2189,14 @@ describe('ce que dit la case « Achats », avec sa migration (B5)', () => {
     const phrase = ceQueDitLaCaseAchats()
     expect(phrase).toContain(CE_QUE_LA_CASE_ACHATS_OUVRE)
     expect(phrase).toContain('« Mes achats »')
-    expect(phrase).toContain('avec ou sans la case')
+    // Les factures d'achat : par « Dossier », que « Achats » suppose (B6a), depuis le resserrement (B6c, 297).
+    expect(phrase).toContain('il les lit par la case « Dossier », que « Achats » suppose sur le même accès')
+    expect(phrase).not.toMatch(/tous les accès du dossier|avec ou sans la case/)
     expect(phrase).not.toContain('ne change encore rien')
+    // L'expression telle que l'export la rejoue (les espaces avant une parenthèse fermante écartés).
+    const lecture = policiesDuSchema(fichiersDuSchema()).policies.get('public.pieces.pieces_select')!
+    expect(lecture.using?.replace(/\s+\)/g, ')')).toContain("public.admin_du_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'dossier') or (uploaded_by = ")
+    expect(CASES_QUI_SUPPOSENT_LE_DOSSIER).toContain('achats')
     expect(MIGRATION_AC).toContain("for select to authenticated using (client_du_dossier(dossier_id, 'achats'));")
     expect(MIGRATION_AC).toContain("for select to authenticated using (utilisateur = (select auth.uid()) and client_du_dossier(dossier_id, 'achats'));")
     for (const t of TABLES_LUES_AVEC_ACHATS) expect(MIGRATION_AC).toMatch(new RegExp(`create policy \\w+ on public\\.${t}\\s+for select to authenticated using \\([^;]*'achats'`, 'i'))
@@ -2155,21 +2238,28 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
     expect(CE_QUE_LA_CASE_FRAIS_OUVRE).toContain('rien ne s’écrit en comptabilité')
   })
 
-  it('la phrase dit ce que la base ouvre à tout accès, avec ou sans la case — chaque policy de lecture de l’export', () => {
-    // Relecture adverse du 04/12/2026 : un accès « Notes de frais » seul (un salarié, B7) lit, par sa session, tout ce que
-    // `LECTURES_DE_TOUT_ACCES` nomme — le resserrement (B6) n'est pas fait. Le scanner part de TOUTES les policies de lecture
-    // de l'export (scannerDesLecturesDeToutAcces, plus bas) : quand B6 passera, ce test rougira, et la phrase se reprend avec lui.
+  it('la phrase dit ce que la base ouvre à tout accès, avec ou sans ses cases, et ce que « Dossier » ouvre — chaque policy de lecture de l’export', () => {
+    // Relecture adverse du 04/12/2026, reprise avec le resserrement (B6c, 297) : un accès « Notes de frais » seul (un salarié,
+    // B7) ne lit plus, par sa session, que ses propres dépôts (`LECTURES_DE_SES_DEPOTS`) et les années clôturées
+    // (`LECTURES_DE_TOUT_ACCES`) ; le reste du dossier, sous « Dossier » (`LECTURES_DE_LA_CASE_DOSSIER`). Le scanner part de
+    // TOUTES les policies de lecture de l'export (scannerDesLecturesDeToutAcces, plus haut) : qu'une lecture change, et la
+    // phrase se reprend avec elle.
     expect(ceQueDitLaCaseFrais()).toContain(CE_QUE_LIT_TOUT_ACCES)
     const r = scannerDesLecturesDeToutAcces(fichiersDuSchema())
     expect(r.fautes).toEqual([])
     // Le plancher : un scanner qui ne verrait plus rien passerait pour « zéro faute ».
     expect(r.lues).toBeGreaterThan(100)
     expect(r.toutAcces.length).toBe(LECTURES_DE_TOUT_ACCES.length + Object.keys(LECTURES_DE_TOUT_ACCES_EXCEPTEES).length)
-    for (const { mots, policy } of LECTURES_DE_TOUT_ACCES) expect(CE_QUE_LIT_TOUT_ACCES, policy).toContain(mots)
+    expect(r.sesDepots.length).toBe(LECTURES_DE_SES_DEPOTS.length)
+    expect(r.caseDossier.length).toBe(LECTURES_DE_LA_CASE_DOSSIER.length)
+    for (const { mots, policy } of [...LECTURES_DE_TOUT_ACCES, ...LECTURES_DE_SES_DEPOTS]) expect(CE_QUE_LIT_TOUT_ACCES, policy).toContain(mots)
+    for (const { mots, policy } of LECTURES_DE_LA_CASE_DOSSIER) expect(ceQueDitLaCaseDossier(), policy).toContain(mots)
     expect([...TABLES_LUES_PAR_TOUT_ACCES]).toContain('piece_commentaires')
+    // Ce que la phrase ne dit plus depuis B6c : la session d'un salarié ne lit ni les cotisations ni les demandes.
+    expect(CE_QUE_LIT_TOUT_ACCES).not.toMatch(/cotisations|demandes du cabinet|repères annuels/)
   })
 
-  it('le scanner rougit sur une lecture ouverte à tout accès que la phrase ne nomme pas, et sur une forme qu’il ne connaît pas', () => {
+  it('le scanner rougit sur une lecture ouverte à tout accès, à ses dépôts ou par « Dossier » que la phrase ne nomme pas, et sur une forme qu’il ne connaît pas', () => {
     const plante = (sql: string) => scannerDesLecturesDeToutAcces([
       ...fichiersDuSchema(), { chemin: 'supabase/schema/99999999999999_plante.sql', texte: sql },
     ]).fautes
@@ -2179,13 +2269,26 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
       .toHaveLength(1)
     expect(plante('create policy plante_lecture on public.vehicules for select to authenticated using (droits_sur_le_dossier(dossier_id) is not null);'))
       .toEqual(['public.vehicules.plante_lecture : forme non reconnue (droits_sur_le_dossier(dossier_id) is not null)'])
-    // Une case la ferme : rien à dire. Une policy nommée retirée : la phrase ment, faute.
+    // La branche de l'auteur (B6c) : ses dépôts, et « Dossier » à côté — deux phrases à reprendre.
+    expect(plante("create policy plante_lecture on public.vehicules for select to authenticated using (client_du_dossier(dossier_id, 'dossier') or (uploaded_by = (select auth.uid()) and client_du_dossier(dossier_id, 'membre')));"))
+      .toEqual([
+        'public.vehicules.plante_lecture : ouverte à ses propres dépôts, ni nommée par la phrase ni exceptée',
+        'public.vehicules.plante_lecture : ouverte par « Dossier », ni nommée par la phrase de la case ni exceptée',
+      ])
+    // La marque de l'auteur dans une AUTRE branche que l'accès ne ferme rien : tout accès.
+    expect(plante("create policy plante_lecture on public.vehicules for select to authenticated using (uploaded_by = (select auth.uid()) or client_du_dossier(dossier_id, 'membre'));"))
+      .toEqual(['public.vehicules.plante_lecture : ouverte à tout accès, ni nommée par la phrase ni exceptée'])
+    // Une case la ferme : rien à dire. Une policy nommée retirée ou changée : la phrase ment, faute.
     expect(plante("create policy plante_lecture on public.vehicules for select to authenticated using (client_du_dossier(dossier_id, 'banque'));")).toEqual([])
-    expect(plante('drop policy piece_commentaires_select on public.piece_commentaires;'))
-      .toEqual(['public.piece_commentaires.piece_commentaires_select : nommée par la phrase, mais aucune policy de l’export ne l’ouvre à tout accès'])
+    expect(plante('drop policy "membres lisent les exercices clotures de leur dossier" on public.exercices_clotures;'))
+      .toEqual(['public.exercices_clotures.membres lisent les exercices clotures de leur dossier : nommée par la phrase, mais aucune policy de l’export ne l’ouvre à tout accès'])
+    expect(plante("alter policy piece_commentaires_select on public.piece_commentaires to authenticated using (public.admin_du_dossier(dossier_id) or public.client_du_dossier(dossier_id, 'dossier'));"))
+      .toEqual(['public.piece_commentaires.piece_commentaires_select : nommée par la phrase, mais aucune policy de l’export ne l’ouvre à ses propres dépôts'])
+    expect(plante("alter policy sous_dossiers_select on public.sous_dossiers to authenticated using (public.admin_du_dossier(dossier_id));"))
+      .toEqual(['public.sous_dossiers.sous_dossiers_select : nommée par la phrase de la case, mais aucune policy de l’export ne l’ouvre par « Dossier »'])
   })
 
-  it('l’inventaire de la conception 61 (§ 1.1) concorde avec le scanner', () => {
+  it('l’inventaire de la conception 61 (§ 1.1) concorde avec le scanner : chaque lecture d’hier, ouverte à tout accès, à ses dépôts ou par « Dossier »', () => {
     const conception = readFileSync(resolve(process.cwd(), 'docs/conceptions/61-b6-resserrement-des-lectures-du-client.md'), 'utf8')
     const section = conception.slice(conception.indexOf('### 1.1 En lecture'), conception.indexOf('### 1.2'))
     const tablesDeLaConception = new Set<string>()
@@ -2193,9 +2296,13 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
       const premiere = ligne.split('|')[1]
       for (const m of premiere.matchAll(/`(\w+)`/g)) tablesDeLaConception.add(premiere.trim().startsWith('seau') ? `seau ${m[1]}` : m[1])
     }
-    const duScanner = new Set(scannerDesLecturesDeToutAcces(fichiersDuSchema()).toutAcces.map((p) =>
-      p.table === 'storage.objects' ? `seau ${/bucket_id = '(\w+)'/.exec(p.using ?? '')?.[1]}` : p.table.slice('public.'.length)))
+    const r = scannerDesLecturesDeToutAcces(fichiersDuSchema())
+    const nom = (p: PolicyDuSchema) =>
+      p.table === 'storage.objects' ? `seau ${/bucket_id = '(\w+)'/.exec(p.using ?? '')?.[1]}` : p.table.slice('public.'.length)
+    const duScanner = new Set([...r.toutAcces, ...r.sesDepots, ...r.caseDossier].map(nom))
     expect([...tablesDeLaConception].sort()).toEqual([...duScanner].sort())
+    // Tout accès ne lit plus que la coque (B6-Q7 (A)).
+    expect([...new Set(r.toutAcces.map(nom))].sort()).toEqual(['cabinets', 'dossiers', 'exercices_clotures'])
   })
 
   it('« Achats » dit aussi les notes du dossier, sous les deux états de la migration', () => {
@@ -2267,8 +2374,12 @@ describe('ce que dit la case « Documents », avec sa migration (B3a)', () => {
     const phrase = ceQueDitLaCaseDocuments()
     expect(phrase).toContain(CE_QUE_LA_CASE_DOCUMENTS_OUVRE)
     expect(phrase).toContain('« Mes documents »')
-    expect(phrase).toContain('avec ou sans la case')
+    // Les demandes : à l'accès « Dossier », case « Documents » ou non, depuis le resserrement (B6c, 297).
+    expect(phrase).toContain('Vos demandes, les accès qui portent « Dossier » les lisent, avec ou sans la case.')
+    expect(phrase).not.toContain('tous les accès du dossier')
     expect(phrase).not.toContain('ne change encore rien')
+    expect(policiesDuSchema(fichiersDuSchema()).policies.get('public.demandes_cabinet.demandes_cabinet_lecture_membre')!.using
+      ?.replace(/\s+\)/g, ')')).toBe("public.client_du_dossier(dossier_id, 'dossier')")
     expect(MIGRATION_DM).toContain("for select to authenticated using (client_du_dossier(dossier_id, 'documents') and retire_le is null);")
     expect(MIGRATION_DM).toContain("for select to authenticated using (lecteur = (select auth.uid()) and client_du_dossier(dossier_id, 'documents'));")
     for (const t of TABLES_LUES_AVEC_DOCUMENTS) expect(MIGRATION_DM).toMatch(new RegExp(`create policy \\w+ on public\\.${t}\\s+for select to authenticated using \\([^;]*'documents'`, 'i'))

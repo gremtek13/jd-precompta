@@ -45,6 +45,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // et e7a. Puis douze : NDFREF et B6a préparées ; onze : PC6 rangée (294, collée, 04/12/2026) ; restent les dix de la
     // chaîne et e7a. Puis NDFREF rangée (295, par l'outil, 04/12/2026), retirée du tableau (23). Puis B6a rangée (296, collée
     // par le cabinet sous 20261205180000), retirée du tableau (24) et de la chaîne ; B6c (25) ne suppose plus rien d'autre.
+    // Puis B6c rangée (297, par l'outil, 06/12/2026), retirée du tableau (25) et de la chaîne : restent les dix-sept de la chaîne
+    // et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

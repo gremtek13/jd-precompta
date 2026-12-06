@@ -132,15 +132,31 @@ describe('la mise à jour relit la cible comme l’insertion', () => {
 })
 
 describe('la migration texte_ocr_coherent_a_la_mise_a_jour, son retour et ce qui la redit', () => {
-  const avant = AVANT().policies
+  // Les états qui l'encadrent : l'export jusqu'à elle, exclue puis incluse (le socle, sans version, dans les deux). L'export
+  // entier ne dit plus l'état d'alors : B6c (297) a récrit depuis l'insertion du texte lu en deux branches (le dossier entier
+  // sous le cabinet ou « Dossier », puis les dépôts de l'accès), sans toucher à la mise à jour, que seul le cabinet fait.
+  const VERSION = /\/(\d{14})_texte_ocr_coherent_a_la_mise_a_jour\.sql$/.exec(MIGRATION)![1]
+  const jusquA = (incluse: boolean) => policiesDuSchema(fichiersDuSchema().filter((f) => {
+    const version = /\/(\d{14})_[^/]+\.sql$/.exec(f.chemin)?.[1]
+    return version === undefined || (incluse ? version <= VERSION : version < VERSION)
+  })).policies
+  const avant = jusquA(false)
   const insertion = avant.get('public.piece_textes_ocr.piece_textes_ocr_insert')!
   const maj = avant.get('public.piece_textes_ocr.piece_textes_ocr_update')!
   const normal = (expression: string | null) => (expression ?? '').replace(/\bpublic\./g, '').replace(/\s+/g, ' ').replace(/\(\s+/g, '(').replace(/\s+\)/g, ')').toLowerCase()
   // La cible de l'insertion : ce qui suit le contrôle d'accès, « and ( … ) ».
   const cibleDe = (expression: string | null) => normal(expression).slice(normal(expression).lastIndexOf(') and (') + ') and '.length)
 
+  it('rien ne l’a récrite depuis : la mise à jour d’aujourd’hui est la sienne, et sa cible, celle de l’insertion du dossier entier', () => {
+    const aujourdhui = EXPORT().policies
+    const majDAujourdhui = aujourdhui.get('public.piece_textes_ocr.piece_textes_ocr_update')!
+    expect(majDAujourdhui).toEqual(jusquA(true).get('public.piece_textes_ocr.piece_textes_ocr_update'))
+    expect(normal(aujourdhui.get('public.piece_textes_ocr.piece_textes_ocr_insert')!.withCheck))
+      .toContain(`(admin_du_dossier(dossier_id) or client_du_dossier(dossier_id, 'dossier')) and ${cibleDe(majDAujourdhui.withCheck)}`)
+  })
+
   it('elle pose le dossier administré puis la cible de l’insertion, mot pour mot, à authenticated ; l’USING ne change pas', () => {
-    const apres = EXPORT().policies
+    const apres = jusquA(true)
     const p = apres.get('public.piece_textes_ocr.piece_textes_ocr_update')!
     expect([p.permissive, p.commande, p.roles]).toEqual([true, 'update', ['authenticated']])
     expect(p.using).toBe(maj.using)

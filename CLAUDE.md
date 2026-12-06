@@ -402,12 +402,15 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   électronique, la vue de la banque — pour un accès qui en porte le DROIT, tenu en base, jamais par l'écran seul ; le
   client y écrit par les fonctions du cabinet, et une policy qui lui ouvre une lecture se présente au cabinet avant
   d'être appliquée.
-- **Tout accès client lit encore les pièces, les documents, les cotisations et les repères du dossier**, quelle que soit sa case
-  (`CE_QUE_LIT_TOUT_ACCES`, dit sous les cases de l'onglet Accès ; `lecturesDeToutAcces.sql`) : B6, le resserrement, conçu le 04/12/2026
-  (`docs/conceptions/61-…`, B6-Q1 à Q8 (A)) ; B6a collée par le cabinet (296, `case_dossier_de_l_acces`, sous `20261205180000`), rangée dans l'export, `CASE_DOSSIER_PREVUE` levé (l'onglet Accès lit et coche « Dossier », la sauvegarde la porte, le dépôt du client lit `doublon_au_depot`) ; `CASE_DOSSIER_EN_BASE` (`send-email`) levée le 06/12/2026, la fonction à redéployer à ce commit avant B6c ; B6c préparée, par l'outil en dernier (B6A-migration et B6C-migration (A)) → « B6A PRÊTE À COLLER : LE BLOC RÉPÉTÉ, LE COMMIT D'APRÈS PRÉPARÉ », « B6A EN PRODUCTION (296) » — sous
-  B6c, sans « Dossier », un accès ne lit que ses dépôts et leurs fichiers, la règle de `lit_le_dossier` dépliée dans les policies (B6C-Q1
-  à Q4), et une ligne du client ne désigne qu'un fichier neuf de lui (`fichier_neuf_de_l_appelant`, B6C-Q5, Q6 ; → « B6C RELUE ») ; avant B6c, `send-email` ne relance une demande que vers un accès « Dossier » (`CASE_DOSSIER_EN_BASE`, B6C-Q3 (A)) et « Dossier » recommande la double authentification (B6B-Q2 (A)) → « B6C-Q3, B6B-Q2 ET B6B-Q1 » → « RELECTURE ADVERSE DE 285 À 291 », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU », « B6C : LE RESSERREMENT DES LECTURES
-  DU CLIENT, PRÉPARÉ ».
+- **Sans la case « Dossier », un accès client ne lit en base que ses propres dépôts** (B6c, `lectures_du_client_resserrees`, 297, par
+  l'outil le 06/12/2026, B6C-migration (A) ; `LECTURES_DU_CLIENT_RESSERREES` levé) : ses pièces (`uploaded_by`), leurs fichiers
+  (`fichier_de_ses_depots`), leur texte lu et leurs précisions, ses documents (`deposant`), plus les années clôturées, la coque et ce que
+  ses autres cases ouvrent ; son dépôt exige son auteur et un fichier neuf de lui (`fichier_neuf_de_l_appelant`) ; le reste du dossier et
+  quatre fonctions sous « Dossier », la règle de `lit_le_dossier` dépliée dans les policies ; l'onglet Accès le dit (`CE_QUE_LIT_TOUT_ACCES`,
+  `ceQueDitLaCaseDossier`, confrontées à l'export par `droitsAcces.test.ts`). B6a (296) : la case, que « Banque », « Caisse » et « Achats »
+  supposent ; `send-email` ne relance une demande que vers un accès « Dossier » (B6C-Q3 (A)), qui recommande la double authentification
+  (B6B-Q2 (A)) ; le retour de B6c, un élargissement, se colle → « B6C RANGÉE (297) : LA RÉPÉTITION, LE COMMIT D'APRÈS », « B6C RELUE »,
+  « B6A EN PRODUCTION (296) », « B6 : LE RESSERREMENT DES LECTURES DU CLIENT, CONÇU ».
 - **Un accès client ne s'ouvre que par `create-client-access`** (sous la clé du service) ou par la restauration : l'insertion directe dans
   `memberships` est au seul super-administrateur, `to authenticated` (ACCES1, `acces_ouverts_par_la_fonction_seule`, en production depuis le
   04/12/2026, 293, par l'outil) ; un chef ou un membre qui l'essaie voit 42501 → « 04/12/2026 — ACCES1 ET CODEMAIL EN PRODUCTION (292, 293) ».
@@ -575,7 +578,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   L'écran, derrière `PART_NON_DEDUCTIBLE_PREVUE` BAISSÉ, à lever avec les moteurs (`PartNonDeductibleDeLaPiece.tsx`, `lib/partNonDeductibleVue.ts`) → « 04/12/2026 — PARTND : L'ÉCRAN DE LA PART NON DÉDUCTIBLE ».
   Le point 2 (les moteurs : 2035, situation, repères, CA3, concordance) fait le 04/12/2026 derrière le drapeau baissé → « PARTND, POINT 2 ».
   Le point 3 (les écritures : la part au compte `exploitant` du plan, la concordance « à régénérer ») fait le 04/12/2026 derrière le même drapeau ; le FEC (la ligne au 108 rangée avec la charge, sous la NatOp de l'écriture, sans poste, PARTNDE3-Q2 (A), sans migration) et la piste d'audit (la part citée, jamais un texte libre) le même jour ; l'assistant (point 5) le même jour, sa constante jumelle baissée, les parts lues au jeton de l'appelant pour ses contrôles, rien au modèle avant la levée (`agentComptablePartsPersonnelles.test.ts`) ; PARTNDF-Q1, PARTNDIA-Q1 à Q3 ouvertes → « PARTND, POINT 3 », « PARTND, LE FEC ET LA PISTE D'AUDIT », « PARTND, POINT 5 ».
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée ; restent au tableau dix-neuf, les préparées du 04/12/2026 et SORTIE8 et SORTIE9 du 05/12/2026 comprises) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; restent au tableau dix-huit, les préparées du 04/12/2026 et SORTIE8 et SORTIE9 du 05/12/2026 comprises) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
