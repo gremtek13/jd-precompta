@@ -149,16 +149,16 @@ export function relancesDeDemandesBaissees(source: string): string {
 }
 
 /**
- * La constante de send-email qui relit la case « Dossier » de l'accès relancé (B6C-Q3 (A)), telle qu'elle est servie : baissée
- * jusqu'au redéploiement de send-email qui suit le collage de `case_dossier_de_l_acces` (B6a, rangée dans l'export sous 296).
+ * La constante de send-email qui relit la case « Dossier » de l'accès relancé (B6C-Q3 (A)), telle qu'elle est servie depuis le
+ * 06/12/2026 : levée, `case_dossier_de_l_acces` (B6a) étant en base (296) et la fonction redéployée avant B6c.
  */
-export const CASE_DOSSIER_BAISSEE = 'const CASE_DOSSIER_EN_BASE = false'
-/** La même, levée : la source du jour où B6a sera en base, et la fonction redéployée avant B6c. */
 export const CASE_DOSSIER_LEVEE = 'const CASE_DOSSIER_EN_BASE = true'
+/** La même, baissée : l'état d'avant B6a, gardé éprouvé tant que son code existe. */
+export const CASE_DOSSIER_BAISSEE = 'const CASE_DOSSIER_EN_BASE = false'
 
-/** La source de send-email telle qu'elle se servira une fois B6a collée : la constante levée, en mémoire, rien d'autre de changé. */
-export function caseDossierLevee(source: string): string {
-  return muter(source, [[CASE_DOSSIER_BAISSEE, CASE_DOSSIER_LEVEE]])
+/** La source de send-email telle qu'elle se servait avant B6a : la constante baissée, en mémoire, rien d'autre de changé. */
+export function caseDossierBaissee(source: string): string {
+  return muter(source, [[CASE_DOSSIER_LEVEE, CASE_DOSSIER_BAISSEE]])
 }
 
 /** La constante de agent-comptable qui tient la consommation de l'assistant (ASSIST-Q1), baissée : la source d'avant sa migration. */

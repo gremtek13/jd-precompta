@@ -6847,9 +6847,9 @@ const relanceDeDemandeRefusee = (nom: string, statut: number, preparer: (m: Mond
   },
 })
 
-// LA CASE « DOSSIER » DE L'ACCÈS RELANCÉ (B6C-Q3 (A)) : sous `CASE_DOSSIER_EN_BASE` levée (la source du jour où B6a sera en
-// base, `caseDossierLevee`), la relance ne part que vers un accès qui porte la case ; décochée, 400 ; absente de la ligne
-// (illisible), 500 ; rien d'envoyé ni d'inscrit. La constante baissée — la source servie — ne la lit pas : la même relance part.
+// LA CASE « DOSSIER » DE L'ACCÈS RELANCÉ (B6C-Q3 (A)) : sous `CASE_DOSSIER_EN_BASE` levée (la source servie depuis le
+// 06/12/2026, B6a en base), la relance ne part que vers un accès qui porte la case ; décochée, 400 ; absente de la ligne
+// (illisible), 500 ; rien d'envoyé ni d'inscrit. La constante baissée — l'état d'avant, `caseDossierBaissee` — ne la lit pas : la même relance part.
 export const REFUS_SANS_LA_CASE_DOSSIER_A_LA_RELANCE =
   'Cet accès ne porte pas la case « Dossier » : il ne lit pas « Mes demandes », la relance n\'est pas partie.'
 const caseDeLAcces = (m: Monde, valeur: unknown) => {
