@@ -6,7 +6,8 @@
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : la colonne `sortie_id` (en cascade), ses contraintes (sans autre source, les paires), la garde de sa citation
---      après la porte, la fonction security definer que `authenticated` exécute et `anon` non, les trois rôles du catalogue ;
+--      et celle des lignes réservées (06/12/2026, ses trois déclencheurs) après la porte, la fonction security definer que
+--      `authenticated` exécute et `anon` non, les gardes qu'aucun rôle de l'API n'exécute, les trois rôles du catalogue ;
 --   2. L'ÉCRITURE : en trésorerie (le complément de dotation, la sortie de l'actif, aucun prix), en engagement (462 / 757), un
 --      retrait (l'exploitant / 757) — les centimes de l'exemple du BOFiP (BOI-BNC-BASE-30-20, § 90 : 30 000 € mis en service le
 --      11/12/2015, cédés le 1er juin 2018 : 14 833,33 € pratiqués, 15 166,67 € de valeur nette) ; une réécriture remplace ;
@@ -85,6 +86,9 @@ begin
            || ' ' || has_function_privilege('authenticated', 'public.ecrire_sortie_d_immobilisation(uuid, jsonb)', 'execute')::text
            || ' ' || has_function_privilege('anon', 'public.ecrire_sortie_d_immobilisation(uuid, jsonb)', 'execute')::text
            || ' ' || has_function_privilege('authenticated', 'public.garder_sortie_citee_par_une_ecriture()', 'execute')::text
+           || ' ' || has_function_privilege('authenticated', 'public.garder_lignes_de_la_sortie()', 'execute')::text
+           || ' ' || (select p.prosecdef::text || ' ' || array_to_string(p.proconfig, ',') from pg_proc p
+                         where p.oid = 'public.garder_lignes_de_la_sortie()'::regprocedure)
            || ' | ' || (select string_agg(r.role || ' ' || r.compte_defaut || ' ' || r.ordre, ',' order by r.ordre) from roles_comptables r
                          where r.role in ('valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions'))$q$,
         -- les paires des sources sœurs (INV2, LIA2, AFF2), attendues quand leur colonne est en base
@@ -93,7 +97,8 @@ begin
           case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'operation_inventaire_id' and not a.attisdropped) then 'ecritures_brouillon_inventaire_hors_des_sorties=c' end,
           'ecritures_brouillon_libre_hors_des_sorties=c,ecritures_brouillon_sortie=fc,ecritures_brouillon_sortie_hors_de_l_ouverture=c,ecritures_brouillon_sortie_sans_autre_source=c',
           case when exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'stock_de_cloture_id' and not a.attisdropped) then 'ecritures_brouillon_stock_hors_des_sorties=c' end)
-        || ' | _acces_avant_les_gardes,ecritures_brouillon_tient_sa_citation_sortie | true search_path=public true false false | valeur_des_immobilisations_cedees 657000 700,produits_des_cessions 757000 710,creances_sur_cessions 462000 720'),
+        || ' | _acces_avant_les_gardes,ecritures_brouillon_sortie_lignes,ecritures_brouillon_sortie_lignes_modification,ecritures_brouillon_sortie_lignes_retrait,ecritures_brouillon_tient_sa_citation_sortie'
+        || ' | true search_path=public true false false false true search_path=public | valeur_des_immobilisations_cedees 657000 700,produits_des_cessions 757000 710,creances_sur_cessions 462000 720'),
       (2, '2. en trésorerie : le complément et la sortie de l''actif, cinq lignes équilibrées, du jour de la sortie ; réécrite, remplacée',
         null, 'chef', format('select public.ecrire_sortie_d_immobilisation(%L, %L); select public.ecrire_sortie_d_immobilisation(%L, %L)', st, sortie_t, st, sortie_t),
         format(lignes_de, dt, st), 'OK', '5 32500.00 32500.00 5'),
@@ -128,19 +133,24 @@ begin
             exception when sqlstate '23514' then if sqlerrm not like 'La dotation 2018 de ce bien est encore écrite : retirez-la d''abord%%' then raise; end if; end;
             perform public.ecrire_dotation_amortissement(%3$L, 2018, '[]'); perform public.ecrire_sortie_d_immobilisation(%1$L, %2$L); end $g$$q$, st, sortie_t, bt),
         format(lignes_de, dt, st) || format($q$ || ' ' || (select count(*) from ecritures_brouillon where immobilisation_id = %L)$q$, bt), 'OK', '5 32500.00 32500.00 5 0'),
+      -- 12 et 13 : sous la réservation de la fonction qui écrit (06/12/2026), pour que ce soit la contrainte et la garde de la
+      -- citation qui refusent ; sans elle, la garde des lignes refuse d'abord (lignesDesSorties.sql).
       (12, '12. une ligne qui cite la sortie et une source d''hier : refusée', null, 'proprio',
-        format($q$insert into ecritures_brouillon (dossier_id, sortie_id, immobilisation_id, date, compte, libelle, montant, sens, statut)
-          values (%L, %L, %L, '2018-12-31', '681100', 'x', 1, 'debit', 'proposee')$q$, dt, st, bt), null, '23514', '%ecritures_brouillon_sortie_sans_autre_source%'),
+        format($q$select set_config('jd.ecriture_sortie', %2$L, true);
+          insert into ecritures_brouillon (dossier_id, sortie_id, immobilisation_id, date, compte, libelle, montant, sens, statut)
+          values (%1$L, %2$L, %3$L, '2018-12-31', '681100', 'x', 1, 'debit', 'proposee')$q$, dt, st, bt), null, '23514', '%ecritures_brouillon_sortie_sans_autre_source%'),
       (13, '13. une ligne qui cite la sortie d''un autre dossier : refusée', null, 'proprio',
-        format($q$insert into ecritures_brouillon (dossier_id, sortie_id, date, compte, libelle, montant, sens, statut)
-          values (%L, %L, '2018-06-01', '681100', 'x', 1, 'debit', 'proposee')$q$, de, st), null, '23514', 'Une écriture ne cite qu''une sortie de son dossier.'),
+        format($q$select set_config('jd.ecriture_sortie', %2$L, true);
+          insert into ecritures_brouillon (dossier_id, sortie_id, date, compte, libelle, montant, sens, statut)
+          values (%1$L, %2$L, '2018-06-01', '681100', 'x', 1, 'debit', 'proposee')$q$, de, st), null, '23514', 'Une écriture ne cite qu''une sortie de son dossier.'),
       (14, '14. une écriture de sortie validée ne se remplace plus',
-        -- une ligne validée ne s'insère que sous le marqueur de la validation de son exercice (la garde du brouillon) : posé ici, retiré aussitôt
-        format($q$select set_config('jd.validation_exercice', %1$L, true);
+        -- une ligne validée ne s'insère que sous le marqueur de la validation de son exercice (la garde du brouillon), et une ligne
+        -- d'une sortie sous la réservation de la fonction qui l'écrit (06/12/2026) : posés ici, retirés aussitôt
+        format($q$select set_config('jd.validation_exercice', %1$L, true); select set_config('jd.ecriture_sortie', %2$L, true);
           insert into ecritures_brouillon (dossier_id, sortie_id, date, compte, libelle, montant, sens, statut, valide_le, journal_code,
           numero_ecriture, piece_ref, piece_date, compte_lib) values (%1$L, %2$L, '2018-06-01', '681100', 'x', 1, 'debit', 'validee', now(), 'OD', 1, 'S1',
           '2018-06-01', 'Dotations');
-          select set_config('jd.validation_exercice', '', true)$q$, dt, st),
+          select set_config('jd.validation_exercice', '', true); select set_config('jd.ecriture_sortie', '', true)$q$, dt, st),
         'chef', format('select public.ecrire_sortie_d_immobilisation(%L, %L)', st, sortie_t), null, '23514', 'L''écriture de cette sortie est validée : elle ne se remplace plus.'),
       (15, '15. la sortie retirée emporte son écriture proposée', null, 'chef',
         format('select public.ecrire_sortie_d_immobilisation(%1$L, %2$L); delete from sorties_d_immobilisations where id = %1$L', st, sortie_t),

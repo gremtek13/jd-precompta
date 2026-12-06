@@ -22,10 +22,12 @@
 --   2. Une policy `for all to authenticated` sur `admin_du_dossier` : le cabinet du dossier, aucune branche client.
 --   3. La garde `garder_sorties_d_immobilisations` (security definer, aucun rôle de session ne l'exécute) : sous le verrou
 --      PARTAGÉ de la validation, une sortie datée d'un exercice validé (au plus tard la frontière) ne se pose, ne change ni ne
---      se retire, pour tout auteur, la suppression du dossier exceptée ; le bien est du dossier de la sortie ; ni le dossier ni le
---      bien d'une sortie ne changent ; la sortie suit l'acquisition et le cumul repris ; la part déduite d'un cumul repris n'existe
---      qu'avec lui et ne le dépasse pas ; les années sous le barème vont de l'acquisition à la sortie, sans doublon ; `modifiee_le`
---      tenue par la base.
+--      se retire, pour tout auteur, la suppression du dossier exceptée ; le bien est du dossier de la sortie ; il a une nature
+--      (c'est elle qui donne les comptes de l'écriture de sa sortie, que `ecritures_des_sorties` compose, et `biens_sortis_figes`
+--      la fige ensuite : un bien sans nature sorti ne s'écrirait jamais, ni ne recevrait sa nature, 06/12/2026) ; ni le dossier ni
+--      le bien d'une sortie ne changent ; la sortie suit l'acquisition et le cumul repris ; la part déduite d'un cumul repris
+--      n'existe qu'avec lui et ne le dépasse pas ; les années sous le barème vont de l'acquisition à la sortie, sans doublon ;
+--      `modifiee_le` tenue par la base.
 --   4. La porte d'accès devant les gardes, EN CLAIR (GARDES-Q1, en production depuis le 15/11/2026), et la restrictive
 --      `deux_facteurs` si `deux_facteurs_satisfaits()` est déjà en base.
 --
@@ -42,7 +44,7 @@ begin
     raise exception 'La migration sorties_d_immobilisations est déjà en base : elle ne s''applique pas deux fois.';
   end if;
   if to_regclass('public.immobilisations') is null or to_regclass('public.exercices_valides') is null
-     or exists (select 1 from (values ('cumul_repris'), ('cumul_repris_au'), ('date_acquisition'), ('dossier_id')) c(n)
+     or exists (select 1 from (values ('cumul_repris'), ('cumul_repris_au'), ('date_acquisition'), ('dossier_id'), ('nature_id')) c(n)
                 where not exists (select 1 from pg_attribute a where a.attrelid = 'public.immobilisations'::regclass
                                     and a.attname = c.n and not a.attisdropped)) then
     raise exception 'sorties_d_immobilisations : une table ou une colonne dont elle dépend manque (le cumul repris, EXP58-Q5) : relire la base.';
@@ -146,10 +148,15 @@ begin
     raise exception '% : un bien n''y sort plus du registre.',
       public.exercice_fige(new.dossier_id, extract(year from new.date_sortie)::integer) using errcode = '23514';
   end if;
-  select i.dossier_id, i.date_acquisition, i.cumul_repris, i.cumul_repris_au into v_bien
+  select i.dossier_id, i.date_acquisition, i.cumul_repris, i.cumul_repris_au, i.nature_id into v_bien
     from public.immobilisations i where i.id = new.immobilisation_id;
   if not found or v_bien.dossier_id is distinct from new.dossier_id then
     raise exception 'Ce bien n''est pas au registre de ce dossier.' using errcode = '23514';
+  end if;
+  -- Sans nature, l'écriture de la sortie n'a pas de compte, et `biens_sortis_figes` fige la nature d'un bien sorti : le cabinet la
+  -- choisit d'abord (les mêmes mots à l'écran, `REFUS_DE_LA_GARDE_DES_SORTIES.sansNature`).
+  if v_bien.nature_id is null then
+    raise exception 'Choisissez la nature de ce bien avant de le sortir du registre : c''est elle qui donne les comptes de l''écriture de sa sortie.' using errcode = '23514';
   end if;
   if new.date_sortie < v_bien.date_acquisition then
     raise exception 'La sortie précède l''acquisition du bien.' using errcode = '23514';
@@ -175,7 +182,7 @@ create trigger sorties_d_immobilisations_garde before insert or update or delete
   for each row execute function public.garder_sorties_d_immobilisations();
 revoke execute on function public.garder_sorties_d_immobilisations() from public, anon, authenticated;
 comment on function public.garder_sorties_d_immobilisations() is
-  'Conception 63 : une sortie d''un exercice validé ne se pose, ne change ni ne se retire ; le bien est du dossier de la sortie, qui suit son acquisition et son cumul repris ; ni le dossier ni le bien ne changent.';
+  'Conception 63 : une sortie d''un exercice validé ne se pose, ne change ni ne se retire ; le bien est du dossier de la sortie et a une nature ; la sortie suit son acquisition et son cumul repris ; ni le dossier ni le bien ne changent.';
 
 -- ══ 3. La double authentification exigée, si elle est déjà en base ══
 do $deux_facteurs$

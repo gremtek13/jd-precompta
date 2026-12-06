@@ -95,14 +95,14 @@ const ECRITURES_DES_SORTIES_EN_BASE = migrationRangee('ecritures_des_sorties')
 const FILET_DES_SORTIES_EN_BASE = migrationRangee('sorties_a_la_validation')
 const SORTIES = ['sorties-a-ecrire'] as const
 const REFUS_DU_FILET_DES_SORTIES: Readonly<Record<string, Sort>> = {
-  "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : la réécrire à la date de la sortie, ou retirer la sortie puis la ressaisir, depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
+  "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
   "La dotation % de « % » est encore écrite, alors que le bien sort du registre le % : la retirer avant la validation de l'exercice %, l'écriture de la sortie porte la dotation jusqu'à la veille.": { prealables: SORTIES },
-  "La sortie du registre de « % », le %, précède l'acquisition du bien, le % : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
-  "La sortie du registre de « % », le %, n'est pas après le cumul repris du bien, arrêté au % : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
-  "La part déduite du cumul repris que porte la sortie du registre de « % », le %, ne va plus de zéro au cumul repris du bien : corriger le bien ou la sortie avant la validation de l'exercice %.": { prealables: SORTIES },
-  "Le cumul repris de « % », sorti du registre le %, est arrêté au % et suppose un dossier ouvert par une balance reprise : ce dossier n'en a pas — corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
-  "Le cumul repris de « % », sorti du registre le %, est arrêté au % : l'ouverture du dossier, le %, en demande un au % — corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
-  "« % », sorti du registre le %, n'a pas de nature, qui donne les comptes de l'écriture de sa sortie : corriger le bien avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La sortie du registre de « % », le %, précède l'acquisition du bien, le % : corriger la sortie, ou la retirer d'abord pour corriger le bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La sortie du registre de « % », le %, n'est pas après le cumul repris du bien, arrêté au % : corriger la sortie, ou la retirer d'abord pour corriger le bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
+  "La part déduite du cumul repris que porte la sortie du registre de « % », le %, ne va plus de zéro au cumul repris du bien : corriger la sortie, ou la retirer d'abord pour corriger le bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
+  "Le cumul repris de « % », sorti du registre le %, est arrêté au % et suppose un dossier ouvert par une balance reprise : ce dossier n'en a pas — retirer d'abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
+  "Le cumul repris de « % », sorti du registre le %, est arrêté au % : l'ouverture du dossier, le %, en demande un au % — retirer d'abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
+  "« % », sorti du registre le %, n'a pas de nature, qui donne les comptes de l'écriture de sa sortie : retirer d'abord la sortie pour choisir la nature du bien, puis la ressaisir, avant la validation de l'exercice %.": { prealables: SORTIES },
   "La nature de « % », sorti du registre le %, est introuvable : relire le bien avant la validation de l'exercice %.": { prealables: SORTIES },
   "La sortie du registre de « % », le %, n'est pas écrite : l'écrire depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
   "L'écriture de la sortie du registre de « % », le %, n'a plus rien à écrire : la retirer depuis l'onglet Immobilisations avant la validation de l'exercice %.": { prealables: SORTIES },
@@ -152,7 +152,13 @@ const HORS_RLS = 'Sous `valider_exercice` (security definer), `row_security_acti
 /** Les déclencheurs des deux préparées de la sortie sur ces tables, chacune rangée ou non (le dernier `describe` joue les deux). */
 function declencheursDesSorties(ecritures: boolean, filet: boolean): Readonly<Record<string, SortDuDeclencheur>> {
   return {
-    ...(ecritures ? { 'ecritures_brouillon.ecritures_brouillon_tient_sa_citation_sortie': { fonction: 'garder_sortie_citee_par_une_ecriture', colonnes: true } as const } : {}),
+    ...(ecritures ? {
+      'ecritures_brouillon.ecritures_brouillon_tient_sa_citation_sortie': { fonction: 'garder_sortie_citee_par_une_ecriture', colonnes: true } as const,
+      // Les lignes d'une sortie réservées à la fonction qui les écrit (06/12/2026), sur le modèle de G5.
+      'ecritures_brouillon.ecritures_brouillon_sortie_lignes': { fonction: 'garder_lignes_de_la_sortie', raison: 'Un `insert` : la validation n’insère aucune écriture.' } as const,
+      'ecritures_brouillon.ecritures_brouillon_sortie_lignes_retrait': { fonction: 'garder_lignes_de_la_sortie', raison: 'Un `delete` : la validation ne supprime aucune écriture.' } as const,
+      'ecritures_brouillon.ecritures_brouillon_sortie_lignes_modification': { fonction: 'garder_lignes_de_la_sortie', raison: 'Son `when` retire les colonnes de la validation, comme celui de G5 (vérifié contre son `set`, le dernier `describe`) : il ne se lève pas.' } as const,
+    } : {}),
     ...(filet ? { 'exercices_valides.exercices_valides_sorties_ecrites': { fonction: 'garder_sorties_a_la_validation', refus: true } as const } : {}),
   }
 }
@@ -491,6 +497,15 @@ describe('la sortie d’une immobilisation devant la validation (les préparées
     const colonnes = /\bupdate of ([\w, ]+?)(?: or | for |$)/i.exec(quand)?.[1].split(/\s*,\s*/) ?? []
     expect(colonnes).toEqual(['sortie_id', 'dossier_id'])
     expect(colonnes.filter((c) => posees.includes(c))).toEqual([])
+    // La garde des lignes d'une sortie (06/12/2026) : son `when` de modification retire des deux côtés, et dans le même ordre, les
+    // colonnes que la validation pose — ni plus, ni moins ; l'insertion et le retrait ne se jugent que pour une ligne qui cite une sortie.
+    const modification = lus.get('ecritures_brouillon.ecritures_brouillon_sortie_lignes_modification')!.quand
+    const retirees = [...modification.matchAll(/- array\[([^\]]*)\]/g)].map((m) => [...m[1].matchAll(/'(\w+)'/g)].map((x) => x[1]))
+    expect(retirees).toHaveLength(2)
+    for (const r of retirees) expect(r).toEqual(posees)
+    expect(modification).toMatch(/^before update for each row when \(\(old\.sortie_id is not null or new\.sortie_id is not null\) and \(to_jsonb\(new\)/i)
+    expect(lus.get('ecritures_brouillon.ecritures_brouillon_sortie_lignes')!.quand).toMatch(/^before insert for each row when \(new\.sortie_id is not null\)$/i)
+    expect(lus.get('ecritures_brouillon.ecritures_brouillon_sortie_lignes_retrait')!.quand).toMatch(/^before delete for each row when \(old\.sortie_id is not null\)$/i)
     // Le filet se tait sous le rôle de l'API (la restauration), comme ceux de l'ouverture suivante et de la banque partagée.
     expect(lus.get('exercices_valides.exercices_valides_sorties_ecrites')!.quand).toMatch(/^after insert\b.*\bdeferrable initially deferred for each row when \(current_user <> 'authenticated'\)$/i)
   })

@@ -3,11 +3,31 @@
 -- rend : la base d'avant, où rien ne sort un bien du registre. Il se refuse tant qu'une sortie existe : les relever (un SELECT),
 -- les retirer une à une par l'écran (une sortie d'un exercice validé ne se retire pas : ce retour ne se joue alors pas), puis le
 -- coller. Baisser d'abord `SORTIE_D_IMMOBILISATION_PREVUE` (src/lib/sortieDImmobilisationEnBase.ts).
+--
+-- Il se refuse aussi tant qu'une préparée qui s'appuie sur la table est en base (06/12/2026) : `ecritures_des_sorties` (n° 30),
+-- `sorties_a_la_validation` (n° 33) et `biens_sortis_figes` (n° 34) lisent `sorties_d_immobilisations` dans le corps de leurs
+-- fonctions, que la table retirée laisserait en place, chacune levant à son premier appel (la garde des biens à toute écriture
+-- d'un bien, le filet à toute validation). Leurs retours se jouent d'abord, à rebours de la chaîne : 34, 33, puis 30.
 
 do $garde$
+declare
+  v_reste text;
 begin
   if to_regclass('public.sorties_d_immobilisations') is null then
     raise exception 'retour_sorties_d_immobilisations : la migration sorties_d_immobilisations n''est pas en base.';
+  end if;
+  -- Une fonction de chacune suffit à la dire en base ; toutes sont nommées, une préparée retirée à moitié comprise.
+  select string_agg(distinct x.migration, ', ' order by x.migration) into v_reste
+    from (values
+      ('biens_sortis_figes', 'public.garder_bien_sorti_valide()'),
+      ('biens_sortis_figes', 'public.garder_bien_sorti()'),
+      ('sorties_a_la_validation', 'public.garder_sorties_a_la_validation()'),
+      ('ecritures_des_sorties', 'public.ecrire_sortie_d_immobilisation(uuid, jsonb)'),
+      ('ecritures_des_sorties', 'public.garder_sortie_citee_par_une_ecriture()'),
+      ('ecritures_des_sorties', 'public.garder_lignes_de_la_sortie()')) as x(migration, fonction)
+   where to_regprocedure(x.fonction) is not null;
+  if v_reste is not null then
+    raise exception 'retour_sorties_d_immobilisations : une migration qui lit les sorties est encore en base (%) ; jouer d''abord son retour, à rebours de la chaîne (34, 33, puis 30).', v_reste;
   end if;
   if exists (select 1 from public.sorties_d_immobilisations) then
     raise exception 'retour_sorties_d_immobilisations : des sorties existent ; les relever et les retirer d''abord.';

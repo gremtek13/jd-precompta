@@ -6,6 +6,7 @@ import {
   type SortieDUnBien,
 } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
+import type { Immobilisation } from './types'
 import { dateFigee } from './validationExercice'
 
 // L'ÉCRAN DE LA SORTIE D'UN BIEN, SA RÈGLE ET SES MOTS (conception 63, § 6, SORTIE2). Pur : il lit une saisie, la juge par le module
@@ -96,7 +97,8 @@ export function anneesSaisies(texte: string): number[] | undefined {
 const DENOMINATEUR_MAXIMAL = 10_000
 
 /** Ce que la garde refuserait, dit avant le clic à SES mots (lib/sortieDImmobilisationEnBase.ts) : un exercice validé, les années du
- *  barème. Les autres refus de la garde (l'acquisition, le cumul repris, la part déduite), le module les dit d'abord, aux siens. */
+ *  barème. Les autres refus de la garde (l'acquisition, le cumul repris, la part déduite), le module les dit d'abord, aux siens ; le
+ *  bien sans nature, `jugerLaSaisie` le dit avant tout. */
 export function refusDeLaGardeAvantLeClic(sortie: SortieAJuger, anneesValidees: readonly number[]): string | null {
   const fige = dateFigee(sortie.date, anneesValidees)
   if (fige) return REFUS_DE_LA_GARDE_DES_SORTIES.poseeFigee.replace('%', fige)
@@ -123,8 +125,12 @@ export type JugementDeLaSaisie =
 
 const refuse = (refus: string): JugementDeLaSaisie => ({ sortie: null, calcul: null, refus })
 
-/** La saisie jugée telle qu'elle partira : sa lecture, le module, puis la garde. */
-export function jugerLaSaisie(bien: BienAmortissable, saisie: SaisieDeLaSortie, anneesValidees: readonly number[]): JugementDeLaSaisie {
+/** La saisie jugée telle qu'elle partira : le bien sans nature d'abord (la garde le refuse, aux mêmes mots : rien d'autre ne se
+ *  saisit utilement avant), sa lecture, le module, puis la garde. */
+export function jugerLaSaisie(
+  bien: BienAmortissable & Pick<Immobilisation, 'nature_id'>, saisie: SaisieDeLaSortie, anneesValidees: readonly number[],
+): JugementDeLaSaisie {
+  if (!bien.nature_id) return refuse(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)
   const prix = centimesSaisis(saisie.prix)
   if (prix === undefined) return refuse('Le prix se saisit en euros, deux décimales au plus.')
   const quotePart = quotePartSaisie(saisie.quotePart)

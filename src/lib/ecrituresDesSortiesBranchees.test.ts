@@ -4,7 +4,7 @@ import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
 import {
   confirmationDeLaSortieEcrite, ecrituresAEnvoyer, etatDeLaSortieEcrite, libelleDuGesteDeLaSortie, PLAN_SANS_LES_ROLES_DE_LA_SORTIE,
-  type DemandeDeLEtatDeLaSortie,
+  sortieReporteeEncoreEcrite, type DemandeDeLEtatDeLaSortie,
 } from './etatDeLaSortieEcrite'
 import { CHAMPS_BNC_NON_EXPORTES, genererFec, numeroterFec, type ChampsBncDuFec, type EntreesDesChampsBnc } from './fec'
 import { libelleCompteTenu } from './comptes'
@@ -98,6 +98,29 @@ describe('l’état de l’écriture d’une sortie', () => {
     const decale = etatDeLaSortieEcrite(demande({ lignesDesSorties: lignes, plan: { ...AVEC_LES_ROLES, valeur_des_immobilisations_cedees: '657100' } }))
     expect(decale.etat).toBe('a_reecrire')
     expect(ecrituresAEnvoyer(decale)!.some((l) => l.compte === '657100')).toBe(true)
+  })
+
+  it('au centime EXACT : une ligne qui ne s’écrit pas au centime est à réécrire, même arrondie à la composition (06/12/2026)', () => {
+    const lignes = ecrites()
+    const premiere = lignes[0]
+    // Arrondie au centime, elle passait pour la composition : `Math.round(montant * 100)` la confondait.
+    expect(Math.round((premiere.montant + 0.004) * 100)).toBe(Math.round(premiere.montant * 100))
+    const hors = [{ ...premiere, montant: premiere.montant + 0.004 }, ...lignes.slice(1)]
+    expect(etatDeLaSortieEcrite(demande({ lignesDesSorties: hors })).etat).toBe('a_reecrire')
+    expect(etatDeLaSortieEcrite(demande({ lignesDesSorties: lignes })).etat).toBe('a_jour')
+  })
+
+  it('reportée à un jour à venir, son écriture d’hier encore là : retirer la sortie, puis la ressaisir — jamais « la réécrire »', () => {
+    const reportee = { ...SORTIE, date_sortie: '2027-01-15' }
+    const hier = ecrites(composee(), { date: '2026-07-01' })
+    const e = etatDeLaSortieEcrite(demande({ sortie: reportee, lignesDesSorties: hier }))
+    expect(e).toEqual({ etat: 'refusee', refus: sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01') })
+    expect(sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01')).toBe(
+      'La sortie, reportée au 15/01/2027, garde son écriture datée du 01/07/2026, qui ne se réécrit pas avant le jour de la sortie : retirez la sortie, puis ressaisissez-la.')
+    expect(ecrituresAEnvoyer(e)).toBeNull()
+    // Sans écriture d'hier, le refus de la fonction, à ses mots ; son jour passé, la réécriture d'hier.
+    expect(etatDeLaSortieEcrite(demande({ sortie: reportee }))).toEqual({ etat: 'refusee', refus: 'La sortie du 15/01/2027 ne s’écrit pas avant son jour.' })
+    expect(etatDeLaSortieEcrite(demande({ sortie: reportee, lignesDesSorties: hier, aujourdhui: '2027-02-01' })).etat).toBe('a_reecrire')
   })
 
   it('validée, puis les refus de la base dans son ordre, et le plan sans ses rôles', () => {

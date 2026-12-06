@@ -9,7 +9,12 @@
 --      immobilisations cédées (657000), le produit de leur cession (757000), la créance sur cession (462000) ;
 --   2. `ecritures_brouillon.sortie_id` : la SOURCE de l'écriture d'une sortie (en cascade depuis la sortie, retirée avec elle tant
 --      que l'exercice n'est pas validé — la garde de la sortie refuse sinon), sans autre source d'hier, une contrainte par PAIRE
---      avec chaque source neuve déjà là, et la citation tenue dans son dossier (une garde, après la porte d'accès de la table) ;
+--      avec chaque source neuve déjà là, la citation tenue dans son dossier (une garde, après la porte d'accès de la table), et
+--      ses lignes RÉSERVÉES à `ecrire_sortie_d_immobilisation` (06/12/2026, sur le modèle de G5 et d'EL2) : aucune ne s'insère, ne
+--      se retire ni ne change autrement — la restauration du super-administrateur insère, la suppression du dossier et le retrait
+--      de la sortie emportent, la validation numérote ; sans quoi une ligne posée par l'API après la validation de l'exercice de
+--      sa sortie, datée de l'exercice suivant, ne serait jugée ni par la fonction, ni par le filet de la validation, ni par ses
+--      préalables ;
 --   3. `ecrire_sortie_d_immobilisation(sortie, écritures)` : le cabinet du dossier seul ; recompose en centimes entiers le
 --      complément de dotation jusqu'à la veille, la sortie de l'actif (28… au débit, la valeur nette au 657, la valeur d'origine au
 --      crédit du compte du bien) et le prix (un retrait face à l'exploitant ; en engagement, face au 462 ; en trésorerie, rien : le
@@ -32,6 +37,7 @@ begin
   if exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'sortie_id'
                and not a.attisdropped)
      or to_regprocedure('public.ecrire_sortie_d_immobilisation(uuid, jsonb)') is not null
+     or to_regprocedure('public.garder_lignes_de_la_sortie()') is not null
      or exists (select 1 from public.roles_comptables r
                  where r.role in ('valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions')) then
     raise exception 'La migration ecritures_des_sorties est déjà en base : elle ne s''applique pas deux fois.';
@@ -130,6 +136,67 @@ $$;
 create trigger ecritures_brouillon_tient_sa_citation_sortie before insert or update of sortie_id, dossier_id on public.ecritures_brouillon
   for each row when (new.sortie_id is not null) execute function public.garder_sortie_citee_par_une_ecriture();
 revoke execute on function public.garder_sortie_citee_par_une_ecriture() from public, anon, authenticated;
+
+-- Les lignes d'une sortie RÉSERVÉES à la fonction qui les écrit (06/12/2026), sur le modèle de G5 (`garder_lignes_de_la_vente_facturee`)
+-- et d'EL2 (`garder_ecriture_libre_du_brouillon`) : `ecrire_sortie_d_immobilisation` pose le réglage LOCAL `jd.ecriture_sortie` à
+-- l'identifiant de la sortie autour de son retrait et de son insertion, et le remet à vide ; une ligne qui cite une sortie ne
+-- s'insère, ne se retire ni ne change sans lui. Ce que l'API ne fait donc plus : poser, après la validation de l'exercice d'une
+-- sortie, une ligne qui la cite datée de l'exercice suivant, que la fonction aurait refusée (son écriture validée) et que ni le
+-- filet de la validation (`sorties_a_la_validation`) ni ses préalables (src/lib/sortiesDeLaValidation.ts) ne jugent : l'exercice
+-- de la sortie est validé, ils le sautent. Trois passages, qui ne refusent rien d'autre :
+--   - la restauration du super-administrateur INSÈRE (les lignes reviennent avec la sortie, avant elle la table des sorties) ;
+--   - la suppression du dossier, et le retrait de la sortie (la cascade de `sortie_id`, que la garde de la sortie a jugé : elle
+--     refuse le retrait d'une sortie d'un exercice validé), RETIRENT : la sortie, ou le dossier, n'est déjà plus en base ;
+--   - la validation pose ses quatorze colonnes : le `when` de la modification les retire de sa comparaison, comme G5.
+-- Les déclencheurs portent leur `when` : une ligne qui ne cite aucune sortie n'appelle pas la fonction. Aucun rôle de session
+-- ne l'exécute ; la porte d'accès du brouillon (`_acces_avant_les_gardes`) la précède à l'insertion et à la modification.
+create function public.garder_lignes_de_la_sortie() returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_reglage text := coalesce(current_setting('jd.ecriture_sortie', true), '');
+begin
+  if tg_op = 'DELETE' then
+    if not exists (select 1 from public.dossiers d where d.id = old.dossier_id)
+       or not exists (select 1 from public.sorties_d_immobilisations s where s.id = old.sortie_id) then
+      return old;
+    end if;
+    if v_reglage is distinct from old.sortie_id::text then
+      raise exception 'L''écriture d''une sortie ne se retire que par la fonction qui l''écrit, ou avec sa sortie.' using errcode = '42501';
+    end if;
+    return old;
+  end if;
+  if tg_op = 'INSERT' then
+    if v_reglage is distinct from new.sortie_id::text and not public.is_super_admin() then
+      raise exception 'L''écriture d''une sortie ne se passe que par la fonction qui l''écrit.' using errcode = '42501';
+    end if;
+    return new;
+  end if;
+  if (old.sortie_id is not null and v_reglage is distinct from old.sortie_id::text)
+     or (new.sortie_id is not null and v_reglage is distinct from new.sortie_id::text) then
+    raise exception 'L''écriture d''une sortie ne se modifie que par la fonction qui l''écrit.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$$;
+create trigger ecritures_brouillon_sortie_lignes before insert on public.ecritures_brouillon
+  for each row when (new.sortie_id is not null) execute function public.garder_lignes_de_la_sortie();
+create trigger ecritures_brouillon_sortie_lignes_retrait before delete on public.ecritures_brouillon
+  for each row when (old.sortie_id is not null) execute function public.garder_lignes_de_la_sortie();
+create trigger ecritures_brouillon_sortie_lignes_modification before update on public.ecritures_brouillon
+  for each row
+  when ((old.sortie_id is not null or new.sortie_id is not null)
+        and (to_jsonb(new) - array['statut', 'valide_le', 'journal_code', 'numero_ecriture', 'piece_ref', 'piece_date', 'compte_lib',
+                                   'comp_aux_num', 'comp_aux_lib', 'date_reglement', 'mode_reglement', 'nature_operation',
+                                   'poste_rattache', 'identification_client'])
+            is distinct from (to_jsonb(old) - array['statut', 'valide_le', 'journal_code', 'numero_ecriture', 'piece_ref',
+                                                   'piece_date', 'compte_lib', 'comp_aux_num', 'comp_aux_lib',
+                                                   'date_reglement', 'mode_reglement', 'nature_operation',
+                                                   'poste_rattache', 'identification_client']))
+  execute function public.garder_lignes_de_la_sortie();
+revoke execute on function public.garder_lignes_de_la_sortie() from public, anon, authenticated;
 
 -- ══ 3. La dotation du 31 décembre s'arrête à l'année de la sortie ══
 create or replace function public.ecrire_dotation_amortissement(
@@ -420,12 +487,16 @@ begin
     raise exception 'L''écriture proposée ne correspond pas à la sortie de ce bien.' using errcode = '22023';
   end if;
 
+  -- Les lignes d'une sortie sont réservées à cette fonction (`garder_lignes_de_la_sortie`) : le réglage local, le temps du
+  -- remplacement seulement.
+  perform set_config('jd.ecriture_sortie', p_sortie_id::text, true);
   delete from public.ecritures_brouillon where sortie_id = p_sortie_id;
   insert into public.ecritures_brouillon (dossier_id, date, compte, libelle, montant, sens, statut, sortie_id)
   select v_dossier, v_sortie.date_sortie, e->>'compte', coalesce(e->>'libelle', ''), (e->>'montant')::numeric, e->>'sens', 'proposee',
          p_sortie_id
   from jsonb_array_elements(p_ecritures) as e;
   get diagnostics v_nb = row_count;
+  perform set_config('jd.ecriture_sortie', '', true);
 
   select coalesce(sum(montant) filter (where sens = 'debit'), 0), coalesce(sum(montant) filter (where sens = 'credit'), 0)
     into v_debit, v_credit
@@ -441,6 +512,8 @@ comment on function public.ecrire_sortie_d_immobilisation(uuid, jsonb) is
   'SORTIE3 (conception 63, § 8) : écrit l''écriture de la sortie d''une immobilisation (le cabinet du dossier seul), recomposée en centimes entiers et comparée en multiensemble à celle que l''application propose : le complément de dotation jusqu''à la veille, la sortie de l''actif (657), le prix (757 face à l''exploitant pour un retrait, au 462 en engagement, rien en trésorerie). Une liste vide la retire quand rien n''est attendu. Rend le nombre de lignes.';
 comment on function public.garder_sortie_citee_par_une_ecriture() is
   'SORTIE3 : une ligne du brouillon ne cite qu''une sortie de son dossier (CATDOS-Q1). Aucun rôle de session ne l''exécute.';
+comment on function public.garder_lignes_de_la_sortie() is
+  'SORTIE3 (06/12/2026) : une ligne du brouillon qui cite une sortie ne s''insère, ne se retire ni ne change que par ecrire_sortie_d_immobilisation (le réglage local jd.ecriture_sortie) ; la restauration du super-administrateur insère, la suppression du dossier et le retrait de la sortie emportent, la validation numérote. Aucun rôle de session ne l''exécute.';
 
 -- ══ 5. Les droits d'exécution ══
 revoke execute on function public.ecrire_sortie_d_immobilisation(uuid, jsonb) from public, anon;

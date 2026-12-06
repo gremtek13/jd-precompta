@@ -1,9 +1,12 @@
 -- LE RETOUR DE LA MIGRATION n° 30, `ecritures_des_sorties` (supabase/preparees/20261205000000_ecritures_des_sorties.sql).
 -- DESTRUCTIF, À COLLER SUR L'ACCORD DU CABINET : il retire la colonne `ecritures_brouillon.sortie_id`, la fonction qui écrit la
--- sortie, la garde de sa citation et les trois rôles du catalogue, et rend à `ecrire_dotation_amortissement` son corps d'avant, au
--- caractère près. Il se refuse tant qu'une écriture de sortie existe (elle perdrait sa source) ou qu'un plan de dossier ou le modèle
--- d'un cabinet règle un des trois rôles : retirer d'abord ces écritures (la liste vide de la fonction) et ces réglages. Aucune barre
--- oblique inverse. Le drapeau `ECRITURES_DES_SORTIES_PREVUES` se baisse AVANT de le coller.
+-- sortie, la garde de sa citation, celle qui lui réserve ses lignes (et ses trois déclencheurs) et les trois rôles du catalogue, et
+-- rend à `ecrire_dotation_amortissement` son corps d'avant, au caractère près. Il se refuse tant qu'une écriture de sortie existe
+-- (elle perdrait sa source) ou qu'un plan de dossier ou le modèle d'un cabinet règle un des trois rôles : retirer d'abord ces
+-- écritures (la liste vide de la fonction) et ces réglages. Il se refuse aussi tant que `sorties_a_la_validation` (n° 33) est en
+-- base (06/12/2026) : son filet lit `ecritures_brouillon.sortie_id` et appelle la composition de cette fonction, et lèverait à
+-- toute validation ; son retour se joue d'abord. Aucune barre oblique inverse. Le drapeau `ECRITURES_DES_SORTIES_PREVUES` se
+-- baisse AVANT de le coller.
 
 do $garde$
 begin
@@ -11,6 +14,9 @@ begin
                    and not a.attisdropped)
      or to_regprocedure('public.ecrire_sortie_d_immobilisation(uuid, jsonb)') is null then
     raise exception 'La migration ecritures_des_sorties n''est pas en base : rien à retirer.';
+  end if;
+  if to_regprocedure('public.garder_sorties_a_la_validation()') is not null then
+    raise exception 'La migration sorties_a_la_validation (n° 33) est encore en base : son filet lit les écritures des sorties ; jouer d''abord son retour.';
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_catalog.pg_proc p
        where p.oid = to_regprocedure('public.ecrire_dotation_amortissement(uuid, integer, jsonb)')) is distinct from '8e0d58fa720e1c4981fef82586c59295' then
@@ -30,6 +36,11 @@ $garde$;
 
 drop trigger ecritures_brouillon_tient_sa_citation_sortie on public.ecritures_brouillon;
 drop function public.garder_sortie_citee_par_une_ecriture();
+-- Leur `when` lit `sortie_id` : ils partent avant la colonne.
+drop trigger ecritures_brouillon_sortie_lignes on public.ecritures_brouillon;
+drop trigger ecritures_brouillon_sortie_lignes_retrait on public.ecritures_brouillon;
+drop trigger ecritures_brouillon_sortie_lignes_modification on public.ecritures_brouillon;
+drop function public.garder_lignes_de_la_sortie();
 drop function public.ecrire_sortie_d_immobilisation(uuid, jsonb);
 -- La colonne emporte son index, sa clé étrangère et ses contraintes (la source seule et chaque paire).
 alter table public.ecritures_brouillon drop column sortie_id;

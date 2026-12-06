@@ -110,13 +110,13 @@ declare
   ne_suit_plus constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, ne suit plus le bien ou la sortie : la réécrire depuis l''onglet Immobilisations avant la validation de l''exercice 2025.';
   plus_rien constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, n''a plus rien à écrire : la retirer depuis l''onglet Immobilisations avant la validation de l''exercice 2025.';
   dotation_ecrite constant text := 'La dotation 2025 de « ESSAI SORTIE8 ECHOGRAPHE » est encore écrite, alors que le bien sort du registre le 01/07/2025 : la retirer avant la validation de l''exercice 2025, l''écriture de la sortie porte la dotation jusqu''à la veille.';
-  reportee constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », reportée au 01/03/2026, est encore datée du 01/07/2025 : la réécrire à la date de la sortie, ou retirer la sortie puis la ressaisir, depuis l''onglet Immobilisations avant la validation de l''exercice 2025.';
-  avant_acquisition constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, précède l''acquisition du bien, le 01/08/2025 : corriger le bien ou la sortie avant la validation de l''exercice 2025.';
-  pas_apres_cumul constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, n''est pas après le cumul repris du bien, arrêté au 31/12/2025 : corriger le bien ou la sortie avant la validation de l''exercice 2025.';
-  deduits constant text := 'La part déduite du cumul repris que porte la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, ne va plus de zéro au cumul repris du bien : corriger le bien ou la sortie avant la validation de l''exercice 2025.';
-  cumul_sans_ouverture constant text := 'Le cumul repris de « ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, est arrêté au 31/12/2024 et suppose un dossier ouvert par une balance reprise : ce dossier n''en a pas — corriger le bien avant la validation de l''exercice 2025.';
-  cumul_hors_ouverture constant text := 'Le cumul repris de « ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, est arrêté au 31/12/2023 : l''ouverture du dossier, le 01/01/2025, en demande un au 31/12/2024 — corriger le bien avant la validation de l''exercice 2025.';
-  sans_nature constant text := '« ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, n''a pas de nature, qui donne les comptes de l''écriture de sa sortie : corriger le bien avant la validation de l''exercice 2025.';
+  reportee constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », reportée au 01/03/2026, est encore datée du 01/07/2025 : retirer la sortie depuis l''onglet Immobilisations, puis la ressaisir, avant la validation de l''exercice 2025.';
+  avant_acquisition constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, précède l''acquisition du bien, le 01/08/2025 : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
+  pas_apres_cumul constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, n''est pas après le cumul repris du bien, arrêté au 31/12/2025 : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
+  deduits constant text := 'La part déduite du cumul repris que porte la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, ne va plus de zéro au cumul repris du bien : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
+  cumul_sans_ouverture constant text := 'Le cumul repris de « ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, est arrêté au 31/12/2024 et suppose un dossier ouvert par une balance reprise : ce dossier n''en a pas — retirer d''abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
+  cumul_hors_ouverture constant text := 'Le cumul repris de « ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, est arrêté au 31/12/2023 : l''ouverture du dossier, le 01/01/2025, en demande un au 31/12/2024 — retirer d''abord la sortie pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
+  sans_nature constant text := '« ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, n''a pas de nature, qui donne les comptes de l''écriture de sa sortie : retirer d''abord la sortie pour choisir la nature du bien, puis la ressaisir, avant la validation de l''exercice 2025.';
   introuvable constant text := 'La nature de « ESSAI SORTIE8 ECHOGRAPHE », sorti du registre le 01/07/2025, est introuvable : relire le bien avant la validation de l''exercice 2025.';
 begin
   if to_regprocedure('public.garder_sorties_a_la_validation()') is null then
@@ -160,10 +160,14 @@ begin
       quote_part_numerateur, quote_part_denominateur, annees_sous_bareme, deduits_du_cumul_repris)
       values (%L, %L, %L, 'cession', '{DATE}', 1500, 1, 1, '{}', {DEDUITS});$q$, s, d, b);
   sortie25 := replace(replace(sortie, '{DATE}', '2025-07-01'), '{DEDUITS}', 'null');
-  lignes := format($q$insert into ecritures_brouillon (dossier_id, sortie_id, date, compte, libelle, montant, sens, statut) values
+  -- Les lignes d'une sortie ne se posent que sous la réservation de la fonction qui les écrit (n° 30, 06/12/2026) : le jeu la prend,
+  -- comme elle, puis la rend.
+  lignes := format($q$select set_config('jd.ecriture_sortie', %2$L, true);
+      insert into ecritures_brouillon (dossier_id, sortie_id, date, compte, libelle, montant, sens, statut) values
       (%1$L, %2$L, '{DATE}', '681100', 'Dotation', {DOT}, 'debit', 'proposee'), (%1$L, %2$L, '{DATE}', '281820', 'Dotation', {DOT}, 'credit', 'proposee'),
       (%1$L, %2$L, '{DATE}', '281820', 'Sortie', {CUM}, 'debit', 'proposee'), (%1$L, %2$L, '{DATE}', '657000', 'Sortie', {VNC}, 'debit', 'proposee'),
-      (%1$L, %2$L, '{DATE}', '218200', 'Sortie', 3000, 'credit', 'proposee');$q$, d, s);
+      (%1$L, %2$L, '{DATE}', '218200', 'Sortie', 3000, 'credit', 'proposee');
+      select set_config('jd.ecriture_sortie', '', true);$q$, d, s);
   juste := replace(replace(replace(replace(lignes, '{DATE}', '2025-07-01'), '{DOT}', '300'), '{CUM}', '1500'), '{VNC}', '1500');
   -- Une balance reprise (deux à-nouveaux équilibrés), datée de l'ouverture.
   an := format($q$insert into a_nouveaux (dossier_id, date, compte, sens, montant, source_nom, source_empreinte) values
@@ -206,9 +210,12 @@ begin
   perform pg_temp.verdict('SV-B5. les bons montants, datés de la veille : « à réécrire »', issue, issue = fin || ne_suit_plus);
   issue := pg_temp.joue(base || sortie25 || juste || dotation_2025, valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('SV-B6. la dotation du 31/12/2025 encore écrite à côté de l''écriture juste : refusée, l''année nommée', issue, issue = fin || dotation_ecrite);
-  issue := pg_temp.joue(dossier || nature || replace(replace(replace(replace(bien, '{DUREE}', '5'), '{NATURE}', 'null'), '{CUMUL}', 'null'), '{AU}', 'null')
-      || sortie25, valider_2025, 'chef', verif_2025);
-  perform pg_temp.verdict('SV-B7. le bien sans nature : refusée, la nature dite', issue, issue = fin || sans_nature);
+  -- Un bien sans nature ne se sort plus (la garde de la n° 26, 06/12/2026), et sa nature ne se retire plus sous une sortie (la n° 34) :
+  -- l'état se pose en passant outre les gardes.
+  issue := pg_temp.joue(base || sortie25
+      || replace(replique, '{ORDRE}', format($q$update immobilisations set nature_id = null where id = %L;$q$, b)),
+    valider_2025, 'chef', verif_2025);
+  perform pg_temp.verdict('SV-B7. le bien sans nature (retirée en passant outre les gardes) : refusée, la nature dite', issue, issue = fin || sans_nature);
   issue := pg_temp.joue(base || sortie25 || juste
       || replace(replique, '{ORDRE}', format($q$update immobilisations set nature_id = '5e080000-0000-4000-8000-0000000000ff' where id = %L;$q$, b)),
     valider_2025, 'chef', verif_2025);

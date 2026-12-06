@@ -10,7 +10,8 @@
 --      n'exécute ;
 --   2. LE CABINET pose, change et retire une sortie ; `modifiee_le` tenue par la base ; le client ne la pose pas (la porte, 42501),
 --      ne la voit ni ne la change ;
---   3. LES REFUS : un bien d'un autre dossier, une sortie avant l'acquisition ou au jour du cumul repris, une part déduite sans
+--   3. LES REFUS : un bien d'un autre dossier, un bien sans nature (06/12/2026 : la n° 34 fige ensuite la nature, et l'écriture de
+--      la sortie en tire ses comptes), une sortie avant l'acquisition ou au jour du cumul repris, une part déduite sans
 --      cumul repris ou plus grande que lui, des années sous le barème hors de la détention ou en double, un bien qui change, une
 --      seconde sortie du même bien, une quote-part au-delà du tout — chacun à ses mots ou sous le nom de sa contrainte ;
 --   4. LE FIGEMENT : un exercice 2025 validé — une sortie de 2025 ne se pose, ne change ni ne se retire plus, au chef comme au
@@ -18,7 +19,8 @@
 --      du dossier emporte tout.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `c0e60000-0000-4000-8000`) : DA, ses biens BA (4 800 € sur cinq
--- ans depuis le 15 mars 2022, 2 000 € repris au 31 décembre 2024) et BR (le même, sans cumul) ; DS, son bien BS. Chaque étape se
+-- ans depuis le 15 mars 2022, 2 000 € repris au 31 décembre 2024), BR (le même, sans cumul), tous deux de sa nature NA, et BN (le
+-- même, sans nature) ; DS, son bien BS, de sa nature NS. Chaque étape se
 -- joue dans sa sous-transaction et s'y ANNULE ; le jeu s'annule à la fin, et « rien n'est resté » le relit. Les verdicts voyagent
 -- dans un réglage LOCAL à la transaction (`essai.sorties_d_immobilisations`) : le fichier se joue d'un seul appel, ne crée ni table
 -- ni fonction, ne contient aucune instruction de suppression hors des gestes éprouvés (annulés), et ne rend rien qui dépende d'une
@@ -32,6 +34,9 @@ declare
   ba constant text := 'c0e60000-0000-4000-8000-0000000000b1';
   br constant text := 'c0e60000-0000-4000-8000-0000000000b3';
   bs constant text := 'c0e60000-0000-4000-8000-0000000000b4';
+  bn constant text := 'c0e60000-0000-4000-8000-0000000000b5';
+  na constant text := 'c0e60000-0000-4000-8000-0000000000a1';
+  ns constant text := 'c0e60000-0000-4000-8000-0000000000a2';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   appliquee constant boolean := to_regclass('public.sorties_d_immobilisations') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
@@ -56,10 +61,13 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values
       (da::uuid, 'ESSAI SORTIE DA', cabinet, 'tresorerie', '455000'),
       (ds::uuid, 'ESSAI SORTIE DS', cabinet, 'tresorerie', '455000');
-    insert into immobilisations (id, dossier_id, libelle, valeur, date_acquisition, duree_annees, cumul_repris, cumul_repris_au) values
-      (ba::uuid, da::uuid, 'ESSAI SORTIE BA', 4800, '2022-03-15', 5, 2000, '2024-12-31'),
-      (br::uuid, da::uuid, 'ESSAI SORTIE BR', 4800, '2022-03-15', 5, null, null),
-      (bs::uuid, ds::uuid, 'ESSAI SORTIE BS', 4800, '2022-03-15', 5, null, null);
+    insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, compte_immobilisation) values
+      (na::uuid, da::uuid, 'ESSAI SORTIE NA', 5, '218200'), (ns::uuid, ds::uuid, 'ESSAI SORTIE NS', 5, '218200');
+    insert into immobilisations (id, dossier_id, libelle, valeur, date_acquisition, duree_annees, cumul_repris, cumul_repris_au, nature_id) values
+      (ba::uuid, da::uuid, 'ESSAI SORTIE BA', 4800, '2022-03-15', 5, 2000, '2024-12-31', na::uuid),
+      (br::uuid, da::uuid, 'ESSAI SORTIE BR', 4800, '2022-03-15', 5, null, null, na::uuid),
+      (bn::uuid, da::uuid, 'ESSAI SORTIE BN', 4800, '2022-03-15', 5, null, null, null),
+      (bs::uuid, ds::uuid, 'ESSAI SORTIE BS', 4800, '2022-03-15', 5, null, null, ns::uuid);
 
     -- Une étape : {rang, étape, ce que le PROPRIÉTAIRE pose d'abord, qui fait le geste (`chef` ou `client` sous la RLS,
     -- `proprio` hors d'elle), le geste, ce qu'on relit, le code attendu (`OK` : accepté) et ce qu'on relit, ou les mots du refus
@@ -109,6 +117,9 @@ begin
       (7, '3. le bien d''un autre dossier : refusé',
         null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(bs)), '{DATE}', '''2026-06-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null'),
         null, '23514', 'Ce bien n''est pas au registre de ce dossier.'),
+      (25, '3l. un bien sans nature : refusé (06/12/2026), la nature demandée d''abord',
+        null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(bn)), '{DATE}', '''2026-06-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null'),
+        null, '23514', 'Choisissez la nature de ce bien avant de le sortir du registre : c''est elle qui donne les comptes de l''écriture de sa sortie.'),
       (8, '3b. une sortie avant l''acquisition : refusée',
         null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2022-03-14'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null'),
         null, '23514', 'La sortie précède l''acquisition du bien.'),
@@ -230,9 +241,10 @@ begin
     end if;
   end;
 
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs biens, leurs sorties ou leurs exercices validés',
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs natures, leurs biens, leurs sorties ou leurs exercices validés',
     'ok', not exists (select 1 from dossiers where id in (da::uuid, ds::uuid))
-      and not exists (select 1 from immobilisations where id in (ba::uuid, br::uuid, bs::uuid) or libelle like 'ESSAI SORTIE%')
+      and not exists (select 1 from immobilisations where id in (ba::uuid, br::uuid, bs::uuid, bn::uuid) or libelle like 'ESSAI SORTIE%')
+      and not exists (select 1 from natures_immobilisation where id in (na::uuid, ns::uuid))
       and not exists (select 1 from sorties_d_immobilisations where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from exercices_valides where dossier_id in (da::uuid, ds::uuid)),
     'observe', 'relu');
