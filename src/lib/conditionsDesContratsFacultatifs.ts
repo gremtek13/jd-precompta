@@ -28,5 +28,5 @@ export const PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS =
   + 'la participation forfaitaire d’un euro et respecte l’article L. 871-1 du code de la sécurité sociale (contrat responsable). '
   + 'Un versement à un plan d’épargne retraite (code monétaire et financier, art. L. 224-13 et L. 224-28) se déduit, sauf la part '
   + 'qui finance la garantie complémentaire du 6° de l’article L. 142-3 du code des assurances, et sauf si le titulaire a renoncé à '
-  + 'sa déduction (art. L. 224-20) (notice 2035, renvoi 13 ; CGI, art. 154 bis, I). L’application ne lit pas les contrats : rien ne '
-  + 'le vérifie dans les catégories.'
+  + 'sa déduction (art. L. 224-20) (notice 2035, renvoi 13 ; CGI, art. 154 bis, I). L’application ne lit pas les contrats et ne '
+  + 'vérifie pas ces conditions dans les catégories.'

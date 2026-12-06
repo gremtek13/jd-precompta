@@ -16,7 +16,7 @@ describe('les conditions de déduction d’un contrat de groupe de frais de sant
 
   it('cite ses sources et dit que rien n’est vérifié', () => {
     expect(PHRASE).toContain('(notice 2035, renvoi 13 ; CGI, art. 154 bis, I)')
-    expect(PHRASE).toContain('L’application ne lit pas les contrats : rien ne le vérifie')
+    expect(PHRASE).toContain('L’application ne lit pas les contrats et ne vérifie pas ces conditions')
   })
 
   it('un constat, ni tutoiement ni conseil', () => {
