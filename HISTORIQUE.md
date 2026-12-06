@@ -59685,3 +59685,7 @@ Mesure : aucune page n'était découpée, l'entrée portait toute l'application 
 d'après la connexion (`App.tsx`) passent en `lazy()`, sous un `Suspense` « Chargement… » autour de l'`Outlet` de la coque (`Layout.tsx`) ;
 connexion, code, mot de passe et coque restent dans l'entrée. Entrée environ 400 Kio gzip, accueil du client environ 445, liste du cabinet
 environ 490 ; exceljs, jszip, pdfjs et pdf-lib étaient déjà hors de l'entrée. Reste, non fait : découper les onglets d'un dossier (`DossierDetail`, environ 1,3 Mio gzip de plus).
+Complément du 06/12/2026 : sans limite d'erreur, un morceau périmé (site republié, onglet resté ouvert) démontait toute l'application, écran blanc.
+`components/LimiteDuChargement.tsx` (règle dans `lib/morceauPerime.ts`) le dit par une phrase neutre et « Recharger » au clic, relance toute autre
+erreur, et reste montée : l'adresse reçue efface l'avis (une clé par adresse remontait DossierDetail à chaque onglet, exercice perdu ; le banc l'a vu
+sur `ecritures-libres/revision-ensemble`, `DossierDetail.test.tsx` le garde). Aucun service worker ni précache : rien à changer côté PWA.

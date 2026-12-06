@@ -822,6 +822,23 @@ describe('Page d’un dossier — l’identité est toujours celle du dossier de
     expect(within(exercice).getByRole('tab', { selected: true }).textContent).toBe('2024')
   })
 
+  // La limite d'erreur du morceau périmé (components/LimiteDuChargement.tsx) entoure l'écran dans la coque : une clé par adresse la
+  // remonterait à chaque onglet — l'onglet est dans le chemin —, et DossierDetail avec elle : l'exercice choisi perdu, le plan relu.
+  it('passer d’un onglet à l’autre garde l’exercice choisi et ne relit pas le plan : la page n’est pas remontée', async () => {
+    await afficher('/dossiers/d1/pieces')
+    const exercice = await screen.findByRole('tablist', { name: 'Exercice' })
+    await act(async () => { fireEvent.click(within(exercice).getByRole('tab', { name: '2025' })) })
+    expect(within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { selected: true }).textContent).toBe('2025')
+    const lecturesDuPlan = faux.lecturesPlan
+    expect(lecturesDuPlan).toBeGreaterThan(0)
+
+    const arbre = screen.getByRole('region', { name: 'Dossier ouvert' })
+    await act(async () => { fireEvent.click(within(arbre).getByRole('link', { name: 'Banque' })) })
+    const apres = await screen.findByRole('tablist', { name: 'Exercice' })
+    expect(within(apres).getByRole('tab', { selected: true }).textContent).toBe('2025')
+    expect(faux.lecturesPlan).toBe(lecturesDuPlan)
+  })
+
   it('l’erreur de lecture d’un dossier ne s’affiche pas sous le suivant', async () => {
     faux.erreurIdentite = { message: 'JSON object requested, multiple (or no) rows returned', code: 'PGRST116' }
     await afficher('/dossiers/d1/checklist')
