@@ -8,6 +8,7 @@ import {
 import { telechargerTexte } from '../../lib/fec'
 import { formatDate, formatMoney } from '../../lib/format'
 import { phraseDesSanctionsDeLaDas2 } from '../../lib/sanctionsDeLaDas2'
+import { PHRASE_DE_LA_DAS2_DE_CESSATION } from '../../lib/das2DeCessation'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 
@@ -64,6 +65,8 @@ function EtatCalcule({ etat, tri, trierPar, choisirTri }: {
   return (
     <>
       <p className="muted">{phraseDuMillesime(etat.millesime)}</p>
+      {/* GRP-053 (comparaison n° 8) : le délai d'une cessation ou d'un décès, lib/das2DeCessation.ts. */}
+      <p className="muted">{PHRASE_DE_LA_DAS2_DE_CESSATION}</p>
       {rien ? (
         <p>Aucune somme versée en {etat.annee} sous les catégories des honoraires rétrocédés et des honoraires ne constituant pas
           des rétrocessions : rien à déclarer d’après les pièces validées.</p>

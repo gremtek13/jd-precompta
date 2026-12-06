@@ -57,6 +57,7 @@ import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheance
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
 import { accorderLeGroupe, accorder } from '../../lib/pluriel'
+import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 
 // Palier 5, brique 4 — suivi des cotisations sociales. Saisie manuelle des appels et versements
 // URSSAF (montants connus tardivement, jamais déductibles d'un relevé bancaire seul) et calcul
@@ -962,6 +963,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           d’épargne retraite) ne se saisit pas ici : il se classe depuis Banque, dans une catégorie dont le poste de la 2035 est
           « Cotisations facultatives Madelin » (case BZ) ou « Plan d’épargne retraite » (case BU).
         </p>
+        {/* NOT-103 et NOT-104 (comparaison n° 8) : les conditions de déduction, lib/conditionsDesContratsFacultatifs.ts. */}
+        <p className="muted">{PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS}</p>
         <form onSubmit={handleSubmit}>
           <div className="field-row">
             <div className="field">

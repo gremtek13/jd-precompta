@@ -9,6 +9,7 @@ import { NON_VALIDEE } from '../../test/ecritures'
 import { AvecExercicesValides } from '../../test/exercicesValides'
 import { COMPTE_BANCAIRE_D_ESSAI, compteBancaireDEssai } from '../../test/compteBancaireDEssai'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
+import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 
 // RETIRER UNE ÉCHÉANCE, ET ÉCRIRE CELLES QUE LE RELEVÉ PAIE (ligne 26.6, étape b).
 //
@@ -1296,6 +1297,13 @@ describe('CotisationsTab — le formulaire ne reçoit que les régimes obligatoi
     expect(titre.nextElementSibling).toBe(titre.parentElement!.querySelector('p.muted'))
     expect(SECONDES_CASES.get('Cotisations facultatives Madelin')).toEqual({ porteuse: 'BK', aussi: 'BZ' })
     expect(SECONDES_CASES.get("Plan d'épargne retraite")).toEqual({ porteuse: 'BK', aussi: 'BU' })
+  })
+  // NOT-103 et NOT-104 (lib/conditionsDesContratsFacultatifs.ts) : les conditions de déduction, juste sous la phrase précédente.
+  it('dit les conditions de déduction d’une complémentaire santé et d’un plan d’épargne retraite', async () => {
+    monter()
+    const titre = await screen.findByText('Ajouter une échéance')
+    const conditions = screen.getByText(PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS)
+    expect(conditions.previousElementSibling).toBe(titre.nextElementSibling)
   })
 })
 
