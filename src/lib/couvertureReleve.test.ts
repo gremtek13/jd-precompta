@@ -142,6 +142,7 @@ describe('le drapeau dit ce que porte l’export', () => {
     // Le paramètre que les écrans envoient, et une seule valeur en retour : un tableau de dates.
     expect(sql).toMatch(/couverture_du_releve\(p_dossier_id uuid\) returns date\[\]/)
     expect(sql).toContain("date_trunc('month', l.date::timestamp)::date")
-    expect(sql).toContain("client_du_dossier(p_dossier_id, 'membre')")
+    // L'accès qui porte « Dossier » (B6c, 297), et le cabinet.
+    expect(sql).toContain("public.admin_du_dossier(p_dossier_id) or public.client_du_dossier(p_dossier_id, 'dossier')")
   })
 })

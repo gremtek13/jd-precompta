@@ -465,10 +465,8 @@ create policy "cotisations_declarees_all" on public.cotisations_declarees
   with check (admin_du_dossier(dossier_id));
 
 create policy "membres peuvent lire leurs cotisations" on public.cotisations_declarees
-  for select to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = cotisations_declarees.dossier_id) AND (m.user_id = auth.uid())))));
+  for select to authenticated
+  using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "documents_divers_admins_all" on public.documents_divers
   for all to public
@@ -476,16 +474,12 @@ create policy "documents_divers_admins_all" on public.documents_divers
   with check (admin_du_dossier(dossier_id));
 
 create policy "membres peuvent deposer des documents" on public.documents_divers
-  for insert to public
-  with check ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = documents_divers.dossier_id) AND (m.user_id = auth.uid())))));
+  for insert to authenticated
+  with check (((deposant = ( SELECT auth.uid() AS uid)) AND client_du_dossier(dossier_id, 'membre'::text) AND fichier_neuf_de_l_appelant(storage_path)));
 
 create policy "membres peuvent lire leurs documents" on public.documents_divers
-  for select to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = documents_divers.dossier_id) AND (m.user_id = auth.uid())))));
+  for select to authenticated
+  using ((client_du_dossier(dossier_id, 'dossier'::text) OR ((deposant = ( SELECT auth.uid() AS uid)) AND client_du_dossier(dossier_id, 'membre'::text))));
 
 create policy "ecritures_brouillon_all" on public.ecritures_brouillon
   for all to public
@@ -503,25 +497,17 @@ create policy "informations_dossier_admins_all" on public.informations_dossier
   with check (admin_du_dossier(dossier_id));
 
 create policy "membres peuvent deposer leurs informations" on public.informations_dossier
-  for insert to public
-  with check ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+  for insert to authenticated
+  with check (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "membres peuvent lire leurs informations" on public.informations_dossier
-  for select to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+  for select to authenticated
+  using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "membres peuvent modifier leurs informations" on public.informations_dossier
-  for update to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))))
-  with check ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = informations_dossier.dossier_id) AND (m.user_id = auth.uid())))));
+  for update to authenticated
+  using (client_du_dossier(dossier_id, 'dossier'::text))
+  with check (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "lignes_bancaires_all" on public.lignes_bancaires
   for all to public
@@ -553,10 +539,8 @@ create policy "natures_immobilisation_write" on public.natures_immobilisation
   with check ((((dossier_id IS NULL) AND is_super_admin()) OR ((dossier_id IS NOT NULL) AND admin_du_dossier(dossier_id))));
 
 create policy "membres peuvent lire leurs references annuelles" on public.references_annuelles
-  for select to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = references_annuelles.dossier_id) AND (m.user_id = auth.uid())))));
+  for select to authenticated
+  using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "references_annuelles_all" on public.references_annuelles
   for all to public
@@ -564,10 +548,8 @@ create policy "references_annuelles_all" on public.references_annuelles
   with check (admin_du_dossier(dossier_id));
 
 create policy "membres peuvent lire leurs references postes" on public.references_postes_annuels
-  for select to public
-  using ((EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = references_postes_annuels.dossier_id) AND (m.user_id = auth.uid())))));
+  for select to authenticated
+  using (client_du_dossier(dossier_id, 'dossier'::text));
 
 create policy "references_postes_annuels_all" on public.references_postes_annuels
   for all to public
@@ -588,10 +570,8 @@ create policy "sous_dossiers_insert" on public.sous_dossiers
   with check (admin_du_dossier(dossier_id));
 
 create policy "sous_dossiers_select" on public.sous_dossiers
-  for select to public
-  using ((admin_du_dossier(dossier_id) OR (EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = sous_dossiers.dossier_id) AND (m.user_id = auth.uid()))))));
+  for select to authenticated
+  using ((admin_du_dossier(dossier_id) OR client_du_dossier(dossier_id, 'dossier'::text)));
 
 create policy "sous_dossiers_update" on public.sous_dossiers
   for update to public
@@ -599,10 +579,8 @@ create policy "sous_dossiers_update" on public.sous_dossiers
   with check (admin_du_dossier(dossier_id));
 
 create policy "tiers_categories_select" on public.tiers_categories
-  for select to public
-  using ((admin_du_dossier(dossier_id) OR (EXISTS ( SELECT 1
-   FROM memberships m
-  WHERE ((m.dossier_id = tiers_categories.dossier_id) AND (m.user_id = auth.uid()))))));
+  for select to authenticated
+  using ((admin_du_dossier(dossier_id) OR client_du_dossier(dossier_id, 'dossier'::text)));
 
 create policy "tiers_categories_update" on public.tiers_categories
   for update to public

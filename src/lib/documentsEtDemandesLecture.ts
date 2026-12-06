@@ -189,9 +189,9 @@ export async function lireMesDocuments(dossierId: string): Promise<MesDocumentsL
   }
 }
 
-// « MES DEMANDES » : à tout accès du dossier (la RLS les lui ouvre sans case). Avec les demandes, ce qu'il peut joindre à
-// une réponse : ses pièces déposées et les documents du dossier — la base juge lesquels, l'écran ne les offre que lus en
-// entier.
+// « MES DEMANDES » : à l'accès « Dossier » (la RLS les lui ouvre sans la case « Documents » ; à tout accès avant B6c, 297).
+// Avec les demandes, ce qu'il peut joindre à une réponse : ses pièces déposées et les documents du dossier — la base juge
+// lesquels, l'écran ne les offre que lus en entier.
 export interface DepotDuClient { id: string; dossier_id: string; nom_fichier: string; created_at: string; uploaded_by: string | null }
 
 export interface MesDemandesLues {

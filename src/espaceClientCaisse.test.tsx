@@ -22,7 +22,8 @@ vi.mock('./lib/supabase', async () => {
   function chaine(table: string) {
     const predicats: ((l: Record<string, unknown>) => boolean)[] = []
     const lignes = (): Record<string, unknown>[] => {
-      if (table === 'memberships') return faux.acces.map((a) => ({ ...a, user_id: CLIENT.id }))
+      // B6c (297) : chaque accès porte « Dossier », comme ceux de la production (la coque n'offre qu'à lui les écrans du dossier entier).
+      if (table === 'memberships') return faux.acces.map((a) => ({ droit_dossier: true, ...a, user_id: CLIENT.id }))
       if (table === 'dossiers') return Object.entries(faux.societes).map(([id, nom]) => ({ id, nom, cabinet_id: 'cab1' }))
       if (table === 'cabinet_admins') return []
       throw new Error(`lecture inattendue : ${table}`)

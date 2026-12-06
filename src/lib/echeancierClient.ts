@@ -16,8 +16,9 @@ import type { CotisationDeclaree, ModeComptable, PeriodiciteTva, StatutTva } fro
 //
 // Trois règles :
 // - Les DATES pour tout accès ; les MONTANTS seulement quand l'appelant les lui ouvre (`avecMontants` : la case « Banque »,
-//   comme « Ma simulation ») — une règle d'écran : la base laisse lire `cotisations_declarees` à tout accès, et rien ne
-//   s'ouvre de neuf. Sans elle, aucun montant ne sort d'ici, ni la lecture ne le demande.
+//   comme « Ma simulation ») — une règle d'écran : la base laisse lire `cotisations_declarees` à tout accès « Dossier »
+//   (à tout accès avant B6c, 297 ; l'écran ne s'ouvre qu'à lui), et rien ne s'ouvre de neuf. Sans elle, aucun montant ne
+//   sort d'ici, ni la lecture ne le demande.
 // - Les mots du client : tutoiement, aucun nom d'onglet (`MOTS_DU_CABINET`, gardé par le test). Les textes de la Checklist
 //   du cabinet sont redits ici, échéance par échéance ; une condition reste une condition (« si … »), jamais tranchée à la
 //   place du cabinet, qui seul sait la CFE de l'an dernier ou la création d'un établissement.

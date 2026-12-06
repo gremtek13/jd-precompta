@@ -938,8 +938,7 @@ export function ceQueDitLaCaseCaisse(caisse: EtatCaisseDuDossier): string {
 // `situations_publiees_lecture_comptes`, et elle seule — les publications EN COURS de son dossier, chacune avec sa date
 // d'arrêté, son statut et son contenu ; ni un retrait, ni une version remplacée (`situation_publiee_en_cours`). Aucun geste :
 // `publier_situation` et `retirer_situation` sont au cabinet seul. Le contenu ne porte que des centimes et les noms des postes
-// de la 2035, que tout accès du dossier lit déjà dans ses catégories (`categories_select`) : aucun texte libre neuf, aucun
-// libellé à écrire. droitsAcces.test.ts confronte ces termes à la migration.
+// de la 2035, des libellés fixes du formulaire : aucun texte libre neuf, aucun libellé à écrire. droitsAcces.test.ts confronte ces termes à la migration.
 export const CE_QUE_LA_CASE_COMPTES_OUVRE = 'il y lit les situations que vous lui publiez, celles en cours seulement — chacune '
   + 'arrêtée à sa date, « provisoire » ou « validée », avec ses recettes, ses dépenses par poste de la 2035, son résultat, sa '
   + 'TVA due et, si vous la publiez avec, la même période de l’exercice précédent —, jamais une situation retirée ni celle '
@@ -998,14 +997,14 @@ const ETAPE_QUI_S_EN_SERVIRA: Readonly<Record<CaseSansEffet, string>> = {
 // « Documents », avec sa migration (B2) : CE QU'ELLE OUVRE À LA SESSION DU CLIENT, PAR LA BASE — les documents publiés et
 // non retirés de son dossier (`documents_cabinet_lecture_documents`), ses propres ouvertures
 // (`lectures_documents_lecture_du_lecteur`), et le fichier d'un document publié dans le seau privé ; l'ouverture date sa
-// première lecture (`marquer_document_lu`, à l'accès « Documents » seul). Les demandes, elles, tout accès du dossier les lit,
-// case ou non. droitsAcces.test.ts confronte ces termes à la migration.
+// première lecture (`marquer_document_lu`, à l'accès « Documents » seul). Les demandes, elles, un accès « Dossier » les lit,
+// case ou non (tout accès du dossier avant B6c, 297). droitsAcces.test.ts confronte ces termes aux deux migrations.
 export const CE_QUE_LA_CASE_DOCUMENTS_OUVRE = 'il y lit les documents que vous publiez sur ce dossier, tant que vous ne les retirez '
   + 'pas, et les ouvre ; sa première ouverture de chacun se date, et vous la voyez. Un document retiré, il ne le lit plus.'
 
 /** Ce que l'espace du client en montre (« Mes documents », étape B3a), et d'où le cabinet publie. */
 export const CE_QUE_MONTRE_MES_DOCUMENTS = 'Son espace les lui montre dans « Mes documents » ; vous publiez et retirez un document '
-  + 'depuis l’onglet Documents administratifs. Vos demandes, tous les accès du dossier les lisent, avec ou sans la case.'
+  + 'depuis l’onglet Documents administratifs. Vos demandes, les accès qui portent « Dossier » les lisent, avec ou sans la case.'
 
 export const TABLES_LUES_AVEC_DOCUMENTS = ['documents_cabinet', 'lectures_documents'] as const
 
@@ -1034,15 +1033,16 @@ export function ceQueDitLaCaseDocuments(): string {
 // « Achats », avec sa migration (B4) : CE QU'ELLE OUVRE À LA SESSION DU CLIENT, PAR LA BASE — les paiements déclarés sur
 // les factures d'achat de son dossier (`paiements_declares_lecture_achats`), ses propres pièces vues
 // (`pieces_vues_lecture_du_compte`), et trois fonctions à l'accès « Achats » : déclarer un paiement, fixer une échéance que
-// la facture électronique ne donne pas, marquer vues. Les factures d'achat elles-mêmes, tout accès les lit encore (le
-// resserrement est l'étape B6). droitsAcces.test.ts confronte ces termes à la migration.
+// la facture électronique ne donne pas, marquer vues. Les factures d'achat elles-mêmes, il les lit par la case « Dossier »,
+// que « Achats » suppose (`garder_droit_dossier`, B6a ; tout accès les lisait avant le resserrement, B6c, 297).
+// droitsAcces.test.ts confronte ces termes aux migrations.
 export const CE_QUE_LA_CASE_ACHATS_OUVRE = 'il y déclare qu’il a payé une facture d’achat — une proposition, qui n’écrit rien '
   + 'en comptabilité, que vous voyez dans la fiche de la pièce et pouvez retirer —, et y fixe l’échéance qu’une facture ne donne '
   + 'pas ; une échéance lue sur la facture électronique, vous seul la corrigez.'
 
 /** Ce que l'espace du client en montre (« Mes achats », étape B5). */
 export const CE_QUE_MONTRE_MES_ACHATS = 'Son espace les lui montre dans « Mes achats », avec leur échéance et ce qu’il n’a pas '
-  + 'encore vu ; ses factures d’achat, tous les accès du dossier les lisent encore, avec ou sans la case.'
+  + 'encore vu ; ses factures d’achat, il les lit par la case « Dossier », que « Achats » suppose sur le même accès.'
 
 export const TABLES_LUES_AVEC_ACHATS = ['paiements_declares', 'pieces_vues'] as const
 
@@ -1081,42 +1081,39 @@ export const CE_QUE_MONTRE_MES_NOTES_DE_FRAIS = 'Son espace les lui montre dans 
 
 export const TABLES_LUES_AVEC_FRAIS = ['notes_de_frais'] as const
 
-// CE QUE TOUT ACCÈS DU DOSSIER LIT, AVEC OU SANS SES CASES (relecture adverse de 285 à 291, reprise le 04/12/2026) : dix-huit
-// policies de lecture ne demandent qu'un accès au dossier (`exists (… memberships m … m.user_id = auth.uid())`, ou
-// `client_du_dossier(…, 'membre')`), jamais une case — le resserrement (B6, docs/conceptions/61-…, § 1.1) n'est pas fait.
-// Son espace n'en montre qu'une partie, mais sa session les lit toutes. « Notes de frais » est la case d'un SALARIÉ (B7) : la
-// phrase le dit au cabinet avant qu'il ouvre un tel accès. Chaque policy y est nommée par ses mots (`LECTURES_DE_TOUT_ACCES`)
-// ou exceptée avec sa raison : droitsAcces.test.ts part de TOUTES les policies de lecture de l'export, socle compris.
-export const CE_QUE_LIT_TOUT_ACCES = 'Avec ou sans la case, la base ouvre aussi à tout accès du dossier ses pièces (montants '
-  + 'compris), leurs fichiers, leur texte lu, leurs précisions et leurs catégories, la catégorie de chaque fournisseur ; ses '
-  + 'documents administratifs et leurs sous-dossiers ; ses cotisations, ses repères annuels (chiffre d’affaires, résultat), '
-  + 'les montants de la 2035 des années passées et les années clôturées ; ses informations (véhicule, jours travaillés) et '
-  + 'les demandes du cabinet. Son espace n’en montre qu’une partie : un accès ouvert à un salarié pour ses seules notes de '
-  + 'frais les lui ouvre aussi.'
+// CE QUE TOUT ACCÈS DU DOSSIER LIT, AVEC OU SANS SES CASES (relecture adverse de 285 à 291, reprise le 04/12/2026 ; reprise
+// avec le resserrement, B6c, `lectures_du_client_resserrees`, 297). Une seule policy de lecture ne demande encore qu'un accès
+// au dossier, jamais une case : les années clôturées (la coque, B6-Q7 (A)). Cinq n'ouvrent à tout accès que SES PROPRES
+// DÉPÔTS — la branche de l'auteur (`uploaded_by` d'une pièce, `deposant` d'un document, le fichier d'une de ses lignes et celui
+// du quart d'heure de son dépôt) — ; le reste du dossier se lit sous « Dossier » (`LECTURES_DE_LA_CASE_DOSSIER`). « Notes de
+// frais » est la case d'un SALARIÉ (B7) : la phrase dit au cabinet ce qu'un tel accès lit. Chaque policy y est nommée par ses
+// mots ou exceptée avec sa raison : droitsAcces.test.ts part de TOUTES les policies de lecture de l'export, socle compris.
+export const CE_QUE_LIT_TOUT_ACCES = 'Avec ou sans ses cases, la base ouvre aussi à tout accès du dossier les années clôturées, '
+  + 'et ses propres dépôts : les pièces qu’il a déposées (montants compris), leurs fichiers, leur texte lu et leurs précisions, '
+  + 'les documents qu’il a déposés. Le reste du dossier — les dépôts des autres, ce qui arrive par e-mail ou par la plateforme — '
+  + 'ne se lit qu’avec « Dossier » : un accès ouvert à un salarié pour ses seules notes de frais n’en lit rien.'
 
 /** Chaque policy de lecture que tout accès du dossier passe, et les mots de `CE_QUE_LIT_TOUT_ACCES` qui la disent. */
 export const LECTURES_DE_TOUT_ACCES: readonly { table: string; policy: string; mots: string }[] = [
-  { table: 'public.pieces', policy: 'pieces_select', mots: 'ses pièces (montants compris)' },
+  { table: 'public.exercices_clotures', policy: 'membres lisent les exercices clotures de leur dossier', mots: 'les années clôturées' },
+]
+
+/**
+ * Chaque policy de lecture qui n'ouvre à tout accès que ses propres dépôts (B6c : la branche de l'auteur, sous un accès au
+ * dossier), et les mots de `CE_QUE_LIT_TOUT_ACCES` qui la disent.
+ */
+export const LECTURES_DE_SES_DEPOTS: readonly { table: string; policy: string; mots: string }[] = [
+  { table: 'public.pieces', policy: 'pieces_select', mots: 'les pièces qu’il a déposées (montants compris)' },
   { table: 'storage.objects', policy: 'pieces_storage_select', mots: 'leurs fichiers' },
   { table: 'public.piece_textes_ocr', policy: 'piece_textes_ocr_select', mots: 'leur texte lu' },
   { table: 'public.piece_commentaires', policy: 'piece_commentaires_select', mots: 'leurs précisions' },
-  { table: 'public.categories', policy: 'categories_select', mots: 'leurs catégories' },
-  { table: 'public.tiers_categories', policy: 'tiers_categories_select', mots: 'la catégorie de chaque fournisseur' },
-  { table: 'public.documents_divers', policy: 'membres peuvent lire leurs documents', mots: 'ses documents administratifs' },
-  { table: 'public.sous_dossiers', policy: 'sous_dossiers_select', mots: 'leurs sous-dossiers' },
-  { table: 'public.cotisations_declarees', policy: 'membres peuvent lire leurs cotisations', mots: 'ses cotisations' },
-  { table: 'public.references_annuelles', policy: 'membres peuvent lire leurs references annuelles', mots: 'ses repères annuels' },
-  { table: 'public.references_postes_annuels', policy: 'membres peuvent lire leurs references postes', mots: 'les montants de la 2035 des années passées' },
-  { table: 'public.exercices_clotures', policy: 'membres lisent les exercices clotures de leur dossier', mots: 'les années clôturées' },
-  { table: 'public.informations_dossier', policy: 'membres peuvent lire leurs informations', mots: 'ses informations (véhicule, jours travaillés)' },
-  { table: 'public.demandes_cabinet', policy: 'demandes_cabinet_lecture_membre', mots: 'les demandes du cabinet' },
-  { table: 'public.demandes_reponses', policy: 'demandes_reponses_lecture_membre', mots: 'les demandes du cabinet' },
-  { table: 'public.relances_demandes', policy: 'relances_demandes_lecture_membre', mots: 'les demandes du cabinet' },
+  { table: 'public.documents_divers', policy: 'membres peuvent lire leurs documents', mots: 'les documents qu’il a déposés' },
 ]
 
-/** Les tables de `public` que tout accès lit, tirées de `LECTURES_DE_TOUT_ACCES`. */
+/** Les tables de `public` que tout accès lit, au moins en partie (ses dépôts), tirées des deux listes. */
 export const TABLES_LUES_PAR_TOUT_ACCES: readonly string[] = [...new Set(
-  LECTURES_DE_TOUT_ACCES.filter((l) => l.table.startsWith('public.')).map((l) => l.table.slice('public.'.length)),
+  [...LECTURES_DE_TOUT_ACCES, ...LECTURES_DE_SES_DEPOTS]
+    .filter((l) => l.table.startsWith('public.')).map((l) => l.table.slice('public.'.length)),
 )]
 
 /** Ce que dit la case « Notes de frais » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
@@ -1126,20 +1123,42 @@ export function ceQueDitLaCaseFrais(): string {
     + `${CE_QUE_LA_CASE_FRAIS_OUVRE} ${CE_QUE_MONTRE_MES_NOTES_DE_FRAIS} ${CE_QUE_LIT_TOUT_ACCES}`
 }
 
-// « DOSSIER » (B6b, conception 61, B6-Q2 et B6-Q3 (A)) : CE QU'ELLE NOMME, ET CE QUE LA BASE EN FAIT AUJOURD'HUI. La case nomme la
-// lecture de tout le dossier, celle que la base ouvre à tout accès tant que ses lectures ne sont pas resserrées (B6c, présentée
-// au cabinet à part) : la phrase le dit tel quel — cochée ou non, la session du client lit encore tout le dossier ; ce qui
-// change dès la case, c'est la garde (`garder_droit_dossier`) : « Banque », « Caisse » et « Achats » la supposent. Le jour du
-// resserrement, la phrase change avec lui (sans la case, ses propres dépôts), droitsAcces.test.ts la relit.
+// « DOSSIER » (B6b, conception 61, B6-Q2 et B6-Q3 (A) ; resserrée par B6c, `lectures_du_client_resserrees`, 297) : CE QU'ELLE
+// OUVRE À LA SESSION DU CLIENT, PAR LA BASE — tout le dossier en lecture, chaque policy nommée par ses mots
+// (`LECTURES_DE_LA_CASE_DOSSIER`, que droitsAcces.test.ts confronte à l'export) ; sans elle, un accès ne lit que ses propres
+// dépôts et ce que ses autres cases lui ouvrent. Sa garde (`garder_droit_dossier`) : « Banque », « Caisse » et « Achats » la
+// supposent.
 export function ceQueDitLaCaseDossier(): string {
   const { libelle, ouvrira } = definitionDe('dossier')
   const supposent = enumeration(CASES_QUI_SUPPOSENT_LE_DOSSIER.map((d) => `« ${definitionDe(d).libelle} »`))
-  return `« ${libelle} » (${ouvrira}) : la case nomme la lecture que la base ouvre aujourd’hui à tout accès du dossier, `
-    + 'cochée ou non ; sans elle, un accès ne lira plus que ses propres dépôts le jour où ces lectures se resserreront. Dès '
-    + `maintenant, ${supposent} la supposent sur le même accès : l’application refuse de les cocher sans elle, comme de la décocher `
-    + 'sous l’une d’elles. Un accès neuf naît sans elle : à la création, vous dites s’il est celui du dirigeant, qui la reçoit, '
-    + 'ou d’un salarié.'
+  return `« ${libelle} » (${ouvrira}) : une case cochée l’ouvre au client, par la base — `
+    + 'les pièces de chacun (montants compris), celles reçues par e-mail ou par la plateforme comprises, leurs fichiers, leur '
+    + 'texte lu, leurs précisions et leurs catégories, la catégorie de chaque fournisseur ; les documents administratifs et '
+    + 'leurs sous-dossiers ; les cotisations, les repères annuels (chiffre d’affaires, résultat) et les montants de la 2035 des '
+    + 'années passées ; les informations du dossier (véhicule, jours travaillés) et les demandes du cabinet. Sans elle, un accès '
+    + `ne lit que ses propres dépôts et ce que ses autres cases lui ouvrent. ${supposent} la supposent sur le même accès : `
+    + 'l’application refuse de les cocher sans elle, comme de la décocher sous l’une d’elles. Un accès neuf naît sans elle : à '
+    + 'la création, vous dites s’il est celui du dirigeant, qui la reçoit, ou d’un salarié.'
 }
+
+/** Chaque policy de lecture que la case « Dossier » ouvre (B6c), et les mots de `ceQueDitLaCaseDossier` qui la disent. */
+export const LECTURES_DE_LA_CASE_DOSSIER: readonly { table: string; policy: string; mots: string }[] = [
+  { table: 'public.pieces', policy: 'pieces_select', mots: 'les pièces de chacun (montants compris)' },
+  { table: 'storage.objects', policy: 'pieces_storage_select', mots: 'leurs fichiers' },
+  { table: 'public.piece_textes_ocr', policy: 'piece_textes_ocr_select', mots: 'leur texte lu' },
+  { table: 'public.piece_commentaires', policy: 'piece_commentaires_select', mots: 'leurs précisions' },
+  { table: 'public.categories', policy: 'categories_select', mots: 'leurs catégories' },
+  { table: 'public.tiers_categories', policy: 'tiers_categories_select', mots: 'la catégorie de chaque fournisseur' },
+  { table: 'public.documents_divers', policy: 'membres peuvent lire leurs documents', mots: 'les documents administratifs' },
+  { table: 'public.sous_dossiers', policy: 'sous_dossiers_select', mots: 'leurs sous-dossiers' },
+  { table: 'public.cotisations_declarees', policy: 'membres peuvent lire leurs cotisations', mots: 'les cotisations' },
+  { table: 'public.references_annuelles', policy: 'membres peuvent lire leurs references annuelles', mots: 'les repères annuels' },
+  { table: 'public.references_postes_annuels', policy: 'membres peuvent lire leurs references postes', mots: 'les montants de la 2035 des années passées' },
+  { table: 'public.informations_dossier', policy: 'membres peuvent lire leurs informations', mots: 'les informations du dossier (véhicule, jours travaillés)' },
+  { table: 'public.demandes_cabinet', policy: 'demandes_cabinet_lecture_membre', mots: 'les demandes du cabinet' },
+  { table: 'public.demandes_reponses', policy: 'demandes_reponses_lecture_membre', mots: 'les demandes du cabinet' },
+  { table: 'public.relances_demandes', policy: 'relances_demandes_lecture_membre', mots: 'les demandes du cabinet' },
+]
 
 /**
  * Le refus d'une case cliquée que la garde de « Dossier » opposerait (B6b), sur l'accès LU : nul sous le drapeau baissé (la

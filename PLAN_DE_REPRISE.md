@@ -338,7 +338,12 @@ incompréhensible trois étapes plus loin.
    secondes ; neuf familles sur neuf contre une copie portée à 261, dérive 261 `84978ecb…`, socle 85 `585debf7…`, inventaire
    3 548 `c69af6cf…`. Rejoué le 28/11/2026, NOE4R-Q1, SECU4-Q2 et MCBR2-Q2 rangées (262 à 264) : « 264 migrations rejouées,
    102 objets du socle intercalés, 6 forme(s) provisoire(s), 0 reprise(s) » en une minute ; neuf familles sur neuf contre une
-   copie portée à 264, dérive 264 `0db830a0…`, socle 85 `585debf7…`, inventaire 3 554 `0ef6c24b…`.
+   copie portée à 264, dérive 264 `0db830a0…`, socle 85 `585debf7…`, inventaire 3 554 `0ef6c24b…`. Rejoué le 06/12/2026 :
+   à 296 (B6a rangée), « 296 migrations rejouées, 101 objets du socle intercalés, 6 forme(s) provisoire(s), 0 reprise(s) » ;
+   puis B6c rangée (297, `lectures_du_client_resserrees`, son bloc d'objets d'hier : huit policies du socle sous leur forme
+   d'avant), « 297 migrations rejouées, 98 objets du socle intercalés, 8 forme(s) provisoire(s), 0 reprise(s) » —
+   `sous_dossiers_select` et `tiers_categories_select` reçoivent désormais la forme provisoire devant `multi_cabinet_rls` —,
+   neuf familles sur neuf contre une copie portée à 297, socle 86 `4936b53e…`, inventaire 4 024 `96dbae4b…`.
 
    **Les pièges.**
    - **pg_net** n'existe pas dans une grappe nue, et `20260918111836` l'installe : `--doublure-pg-net` copie

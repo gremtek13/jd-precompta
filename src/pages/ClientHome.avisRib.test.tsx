@@ -55,6 +55,8 @@ vi.mock('../lib/supabase', () => ({
         if (nom === 'couverture_du_releve' || nom === 'pieces_jointes_ecartees_du_client') {
           return { data: [], error: null, count: null, status: 200, statusText: '' }
         }
+        // B6c (297) : l'accueil relit la case « Dossier » ; l'accès de ces essais la porte, comme chaque accès de la production.
+        if (nom === 'droits_sur_le_dossier') return { data: { dossier: true }, error: null, count: null, status: 200, statusText: '' }
         if (nom !== 'dernier_changement_de_rib') return { data: null, error: { message: `fonction inattendue : ${nom}` }, count: null, status: 404, statusText: '' }
         await faux.portes[args.p_dossier_id]
         const r = faux.changements[args.p_dossier_id] ?? { data: { changement: null }, error: null }

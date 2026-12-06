@@ -1,5 +1,6 @@
--- LES LECTURES DU CLIENT RESSERRÉES (étape B6c ; la migration `lectures_du_client_resserrees`, préparée le 04/12/2026 :
--- supabase/preparees/20261204200000_lectures_du_client_resserrees.sql ; la conception : docs/conceptions/61-…, § 3.2 à 3.4
+-- LES LECTURES DU CLIENT RESSERRÉES (étape B6c ; la migration `lectures_du_client_resserrees`, préparée le 04/12/2026,
+-- appliquée par l'outil le 06/12/2026 (297), rangée dans supabase/schema/ sous la version de sa ligne d'historique, texte
+-- inchangé ; la conception : docs/conceptions/61-…, § 3.2 à 3.4
 -- et § 7). Le récit : HISTORIQUE.md, « 04/12/2026 — B6C : LE RESSERREMENT DES LECTURES DU CLIENT, PRÉPARÉ », et sa relecture,
 -- « 04/12/2026 — B6C RELUE ». À rejouer après toute migration qui touche les policies de `pieces`, `piece_textes_ocr`,
 -- `piece_commentaires`, `documents_divers`, `cotisations_declarees`, `references_annuelles`, `references_postes_annuels`,

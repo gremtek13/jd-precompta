@@ -121,7 +121,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       const { error } = await supabase.rpc('ouvrir_demande', {
         p_dossier_id: dossierId, p_objet: saisie.objet, p_detail: saisie.detail, p_echeance: saisie.echeance, p_attendu: saisie.attendu,
       })
-      dire(error, `La demande « ${saisie.objet} » est ouverte : tous les accès du dossier la lisent.`, 'La demande n’a pas été ouverte')
+      dire(error, `La demande « ${saisie.objet} » est ouverte : les accès qui portent « Dossier » la lisent.`, 'La demande n’a pas été ouverte')
       if (!error) { setObjet(''); setDetail(''); setEcheance('') }
     } finally {
       await terminer()
@@ -193,7 +193,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
     <section style={{ marginTop: 24 }} aria-labelledby="demandes-au-client-titre">
       <h3 id="demandes-au-client-titre" style={{ marginBottom: 4 }}>Demandes au client</h3>
       <p className="muted" style={{ marginTop: 0 }}>
-        Tous les accès du dossier lisent les demandes, avec ou sans la case « Documents », et y répondent depuis leur espace :
+        Les accès qui portent « Dossier » lisent les demandes, avec ou sans la case « Documents », et y répondent depuis leur espace :
         un texte, un fichier qu’ils ont déposé, ou les deux. Une demande ne se modifie pas : pour la changer, clôturez-la sous le
         motif « remplacée » et ouvrez-en une autre. {relanceParEmailOfferte
           ? 'La relance à l’écran se lit dans l’espace du client ; la relance par e-mail part en plus à l’adresse d’un accès que vous choisissez.'

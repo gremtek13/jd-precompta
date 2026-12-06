@@ -11,6 +11,13 @@ vi.mock('../lib/couvertureReleve', async (importOriginal) => ({
   COUVERTURE_EXPORTEE: true,
 }))
 
+// B6c (297) : la portée des lectures — la case « Dossier » relue à la base — se joue dans ClientHome.lecturesResserrees.test.tsx
+// et ClientUpload.lecturesResserrees.test.tsx ; ici, celle d'un accès « Dossier », comme chaque accès de la production.
+vi.mock('../lib/lecturesDuClientLecture', async (importOriginal) => {
+  const DOSSIER_ENTIER = { etat: 'dossier' as const }
+  return { ...await importOriginal<typeof import('../lib/lecturesDuClientLecture')>(), usePorteeDesLectures: () => DOSSIER_ENTIER }
+})
+
 vi.mock('../lib/premiereAnneeTenue', async (importOriginal) => ({
   ...await importOriginal<typeof import('../lib/premiereAnneeTenue')>(),
   get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.drapeau },

@@ -81,6 +81,8 @@ vi.mock('../lib/supabase', async () => {
       // la ligne qui les signale (ClientHome.ecartees.test.tsx), et rien d'autre ne dépend de cette lecture.
       rpc: async (nom: string) => {
         if (nom === 'pieces_jointes_ecartees_du_client') return { data: [], error: null }
+        // B6c (297) : l'accueil relit la case « Dossier » ; l'accès de ces essais la porte, comme chaque accès de la production.
+        if (nom === 'droits_sur_le_dossier') return { data: { dossier: true }, error: null }
         if (nom !== 'couverture_du_releve') return { data: null, error: { message: `fonction inattendue : ${nom}` } }
         if (faux.refusees.has('lignes_bancaires')) return { data: null, error: { message: 'permission denied' } }
         return { data: couvertureDe(faux.parTable.lignes_bancaires ?? []), error: null }

@@ -16,9 +16,9 @@ import type { ControleReleveBancaire, LigneBancaire } from './types'
 // ni la date depuis laquelle il le tient : la policy les lui ouvrirait, l'écran ne les demande pas (aucun compte, aucune
 // écriture côté client).
 //
-// LES MOIS MANQUANTS SE NOMMENT SANS NOUVELLE FONCTION. `couverture_du_releve` (MCB4) ne rend que des dates, à tout accès
-// client ; mais le client « Banque » lit lui-même tout ce que la fonction regarde — les mouvements et leur compte, l'ouverture,
-// la clôture et le rang de chaque compte. La règle se rejoue donc ici par `compteAttenduLeMois` (lib/releveParCompte.ts),
+// LES MOIS MANQUANTS SE NOMMENT SANS NOUVELLE FONCTION. `couverture_du_releve` (MCB4) ne rend que des dates, à l'accès
+// « Dossier » (à tout accès client avant B6c, 297) ; mais le client « Banque » lit lui-même tout ce que la fonction
+// regarde — les mouvements et leur compte, l'ouverture, la clôture et le rang de chaque compte. La règle se rejoue donc ici par `compteAttenduLeMois` (lib/releveParCompte.ts),
 // que releveParCompte.test.ts confronte au texte de la migration : un compte attend un relevé de chaque mois du relevé du
 // dossier, de son ouverture (le principal toujours, un autre depuis son premier mouvement s'il ne la dit pas) à sa clôture.
 //

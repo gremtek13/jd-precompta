@@ -11,9 +11,10 @@ import type { PieceJointeEcarteeDuClient } from './types'
 //
 // CE QUE LE CLIENT LIT. Pas la table : `pieces_jointes_ecartees` lui reste fermée (sa policy de lecture est celle du
 // cabinet). La fonction `pieces_jointes_ecartees_du_client` (migration `pieces_jointes_ecartees_au_client`) vérifie
-// l'accès — tout accès client du dossier, qu'il porte les cases « Ventes » et « Banque » ou non — et rend, de celles
-// reçues ces 90 derniers jours, le JOUR à Paris, la RAISON et le POIDS ; ni l'identifiant, ni l'empreinte, ni la marque
-// « vue » ni son auteur. UNE valeur, un tableau : PostgREST plafonne les lignes sans le dire, pas une valeur.
+// l'accès — le cabinet, ou un accès client qui porte « Dossier » (B6c, 297 ; tout accès client du dossier avant elle) —
+// et rend, de celles reçues ces 90 derniers jours, le JOUR à Paris, la RAISON et le POIDS ; ni l'identifiant, ni
+// l'empreinte, ni la marque « vue » ni son auteur. UNE valeur, un tableau : PostgREST plafonne les lignes sans le dire,
+// pas une valeur.
 //
 // LA FONCTION EST-ELLE EN BASE ? Oui : la migration `pieces_jointes_ecartees_au_client`, présentée au cabinet puis
 // appliquée sur son accord (S228B-Q1), que l'export porte depuis. `ECARTEES_DU_CLIENT_EXPORTEES` reste —
@@ -213,7 +214,7 @@ export function ceQueDitLaCollecte(ecarteesDuClientExportees: boolean): string {
   const arrivent = `Les pièces jointes reçues — en PDF, JPEG, PNG ou CSV, de ${poids(TAILLE_MAX_PIECE)} au plus chacune — arrivent directement en pièces à valider.`
   const ecartees = 'Celle qui n’est pas déposée — d’un autre format, plus lourde, arrivée vide, dont le dépôt a échoué, ou qui a la forme d’un bordereau de télétransmission, qui porte des noms de patients — se dit dans l’onglet Justificatifs, sans son nom'
   return ecarteesDuClientExportees
-    ? `${arrivent} ${ecartees} ; tout accès client du dossier, avec ou sans case, la voit aussi dans « Mes pièces » pendant ${JOURS_DE_LA_LECTURE_DU_CLIENT} jours : le jour, la raison et le poids, jamais le nom.`
+    ? `${arrivent} ${ecartees} ; tout accès client qui porte « Dossier » la voit aussi dans « Mes pièces » pendant ${JOURS_DE_LA_LECTURE_DU_CLIENT} jours : le jour, la raison et le poids, jamais le nom.`
     : `${arrivent} ${ecartees}.`
 }
 

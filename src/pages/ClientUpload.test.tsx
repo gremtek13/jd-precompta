@@ -75,6 +75,8 @@ vi.mock('../lib/supabase', () => ({
       // Les pièces jointes écartées (ligne 22.9), lues dès que leur fonction est en base (`ECARTEES_DU_CLIENT_EXPORTEES`) :
       // une base qui n'en a aucune, et ce fichier vaut drapeau levé comme baissé (leur carte : ClientUpload.ecartees.test.tsx).
       if (nom === 'pieces_jointes_ecartees_du_client') return { data: [], error: null }
+      // B6c (297) : « Mes pièces » relit la case « Dossier » ; l'accès de ces essais la porte, comme chaque accès de la production.
+      if (nom === 'droits_sur_le_dossier') return { data: { dossier: true }, error: null }
       if (nom !== 'couverture_du_releve') return { data: null, error: { message: `fonction inattendue : ${nom}` } }
       faux.demandees.push('lignes_bancaires')
       await faux.retenues.get('lignes_bancaires')

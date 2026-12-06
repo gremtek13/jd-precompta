@@ -418,7 +418,10 @@ export function mesDocumentsOuverts(migrationEnBase: boolean, droitDocuments: bo
   return migrationEnBase && droitDocuments
 }
 
-/** « Mes demandes » existe-t-il ? Avec la migration seulement : tout accès du dossier lit ses demandes (MEG2-Q9). */
+/**
+ * « Mes demandes » existe-t-il ? Avec la migration, sans la case « Documents » (MEG2-Q9) ; la case « Dossier », sans laquelle
+ * la base ne les lit plus depuis B6c (297), ses appelants la jugent (`dossierEntier`, la portée relue à la base).
+ */
 export function mesDemandesOuvertes(migrationEnBase: boolean): boolean {
   return migrationEnBase
 }

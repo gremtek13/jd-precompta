@@ -20,7 +20,7 @@ import { supabase } from './supabase'
 //
 // LA CASE « BANQUE » RELUE À LA BASE AVANT LA COLONNE (relecture adverse de l'espace du praticien, 30/11/2026) : la case que
 // l'écran passe est celle du contexte, lue à la connexion, et une application installée reste ouverte des jours. La base
-// laisse lire les montants des cotisations à tout accès du dossier (la règle est d'écran) : une case retirée entre-temps
+// laisse lire les montants des cotisations à tout accès « Dossier » (la règle est d'écran) : une case retirée entre-temps
 // laissait l'écran demander et montrer les montants jusqu'au rechargement. `lireLEcheancierDuClient` relit la case
 // (`droits_sur_le_dossier`) AVANT de demander la colonne, comme « Ma banque » et « Ma simulation » ; refusée, illisible ou
 // d'une autre forme, elle tombe du côté fermé (`lireLeDroitBanque`). La lecture rend les montants qu'elle a demandés

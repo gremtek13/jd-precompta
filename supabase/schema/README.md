@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 296 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 297 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1355,6 +1355,28 @@ socle, 86 instructions, `f999c1286182ce85c99eff1624d4244f` ; l'inventaire, 4 022
 (huit de plus : deux colonnes, un index, un déclencheur, quatre fonctions). Le bloc rejoué se refuse sous la garde de tête ;
 `caseDossier.sql` 79/79, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, 8 EN ATTENTE. Son retour reste dans
 `supabase/preparees/retour/`.
+
+**Par l'outil, `20261206191106_lectures_du_client_resserrees` (297, B6c)** — VERSION PROVISOIRE, celle de la répétition : le
+fichier prend la version que porte sa ligne d'historique, et le commit qui le range ici ne se fusionne qu'après l'application.
+Elle resserre les lectures du client : vingt et une policies récrites en place (`alter policy`, toutes `to authenticated`) — sans
+« Dossier », un accès ne lit plus que ses propres dépôts (`uploaded_by`, `deposant`, le fichier d'une de ses lignes) et ce que
+ses autres cases lui ouvrent ; son dépôt exige son auteur et un fichier neuf à lui —, deux fonctions neuves
+(`fichier_de_ses_depots`, `fichier_neuf_de_l_appelant`), quatre récrites à « Dossier » (`couverture_du_releve`,
+`pieces_jointes_ecartees_du_client`, `honoraires_deposes_au_dossier`, `repondre_a_la_demande`) ; aucune table, colonne, ligne,
+index ni déclencheur. Elle entre ici sous sa version, texte inchangé à l'octet (49 587 caractères, une seule instruction,
+`b03f407ebeed24a52bd5ddd3d85ac63d`, l'empreinte du fichier préparé). Dix de ses policies étant du socle,
+`socle/1_tables_sans_migration.sql` est rendu de nouveau ; et sa garde de tête relisant la forme d'hier de huit d'entre elles, que
+seul le socle pose, `reprise/objets_d_hier.sql` les lui donne (le bloc « avant » de sa version) : l'export rejoué dans une grappe
+neuve redonne la base portée à 297 (« 297 migrations rejouées, 98 objets du socle intercalés, 8 forme(s) provisoire(s), 0
+reprise(s) » — `sous_dossiers_select` et `tiers_categories_select`, dont la forme du socle cite des fonctions à venir, reçoivent
+la forme provisoire de la règle 4 devant `multi_cabinet_rls`, qui les retire puis les crée ; neuf familles de `signature.sql` sur
+neuf). Les trois contrôles attendus, relevés sur une copie de `copie_a_293` portée à 296 puis à 297 par le texte appliqué comme
+l'outil l'applique (sous `proprietaire`, avec sa ligne d'historique), égaux au dépôt : la dérive, 297 fichiers,
+`00de9575369a013dfc6870f459903d2d` sous la version de l'historique, `20261206191106` (relevée en production le 06/12/2026 après l'application par l'outil, avec le socle et l'inventaire, égaux ; l'empreinte de la ligne d'historique, `b03f407ebeed24a52bd5ddd3d85ac63d`, celle du fichier) ; le socle,
+86 instructions, `4936b53e8a7928588a1f87973703f90a` ; l'inventaire, 4 024 objets, `96dbae4bc50691277f9f6bea03b21351` (deux
+fonctions de plus). Une seconde application se refuse sous la garde de tête ; `lecturesDuClientResserrees.sql` 100/100,
+`caseDossier.sql` 79/79, `rls.sql` 346 · 1 573 · 0 · 216 sur 216, 7 EN ATTENTE. Son retour reste dans
+`supabase/preparees/retour/` (un élargissement, à coller).
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
