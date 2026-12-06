@@ -3,10 +3,11 @@ import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { TROIS_CASES_EXPORTEES } from './troisCasesDeLAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
+import { CASE_DOSSIER_PREVUE, colonnesAvecLaCaseDossier } from './caseDossier'
 import {
   CASES_DE_B1, CASES_SANS_EFFET, DOMAINES, casesSansEffetSelon, ceQueDitLaCaseSansEffet, definitionDe, demandeDeChangement, demandeDeChangementSelon,
-  demandeDeChangementSelonLaForme, domainesSelon, domainesSelonLesMigrations, droitsDeLaLigne, droitsParDossier,
-  formeDeChangerDroitsAcces, gesteDeLaCase,
+  demandeDeChangementSelonLaForme, domainesSelon, domainesSelonLaCaseDossier, domainesSelonLesMigrations, droitsDeLaLigne, droitsParDossier,
+  formeDeChangerDroitsAcces, formeDeChangerDroitsAccesSelon, gesteDeLaCase,
 } from './droitsAcces'
 
 // LES TROIS CASES DE B1 (espace client, ligne 51.5, étape B1) : le drapeau, ses deux états, et les mots de l'écran
@@ -19,7 +20,8 @@ const RETOUR = readFileSync(resolve(RACINE, 'supabase/preparees/retour/202611071
 // LA LECTURE DES DROITS DU CLIENT (AuthContext), DRAPEAU LEVÉ : la constante des colonnes se choisit au chargement du module,
 // et AuthContext.test.tsx joue l'état d'avant (les deux drapeaux baissés). Levée, une colonne mal nommée ferait échouer la
 // lecture, et l'échec, tombant du côté fermé, retirerait au client tous ses droits : la liste se confronte ici aux cases que
-// l'export pose sur `memberships`, migration après migration, dans leur ordre.
+// l'export pose sur `memberships`, migration après migration, dans leur ordre — « Dossier » (B6a, 296) comprise, que
+// `colonnesAvecLaCaseDossier` ajoute sous son drapeau.
 describe('les trois cases de B1 : la lecture des droits du client, drapeau levé', () => {
   it('nomme chaque case `droit_*` de `memberships` dans l’export, dans l’ordre des migrations, et rien d’autre', () => {
     const source = readFileSync(resolve(RACINE, 'src/context/AuthContext.tsx'), 'utf8')
@@ -33,8 +35,10 @@ describe('les trois cases de B1 : la lecture des droits du client, drapeau levé
         for (const m of bloc[1].matchAll(/add\s+column\s+(?:if\s+not\s+exists\s+)?(droit_\w+)/gi)) cases.push(m[1].toLowerCase())
       }
     }
-    expect(cases).toEqual(['droit_ventes', 'droit_banque', 'droit_caisse', 'droit_comptes', 'droit_achats', 'droit_frais', 'droit_documents'])
-    expect(levee!.split(',').map((c) => c.trim())).toEqual(['dossier_id', ...cases])
+    expect(cases).toEqual(['droit_ventes', 'droit_banque', 'droit_caisse', 'droit_comptes', 'droit_achats', 'droit_frais', 'droit_documents',
+      'droit_dossier'])
+    expect(CASE_DOSSIER_PREVUE).toBe(true)
+    expect(colonnesAvecLaCaseDossier(levee!, CASE_DOSSIER_PREVUE).split(',').map((c) => c.trim())).toEqual(['dossier_id', ...cases])
   })
 })
 
@@ -51,7 +55,9 @@ describe('les trois cases de B1 : le drapeau', () => {
     expect(noms(true, false)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
     expect(noms(true, true)).toEqual(['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents'])
     expect(domainesSelon(true).map((d) => d.domaine)).toEqual(noms(true, false))
-    expect(DOMAINES).toEqual(domainesSelonLesMigrations(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES))
+    // Depuis B6a (296), la case « Dossier » en plus, en dernière (caseDossierEcrans.test.ts) ; avant elle, les sept de B1.
+    expect(DOMAINES).toEqual(domainesSelonLaCaseDossier(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES, CASE_DOSSIER_PREVUE))
+    expect(DOMAINES.slice(0, -1)).toEqual(domainesSelonLesMigrations(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES))
     for (const d of CASES_DE_B1) expect(definitionDe(d).colonne).toBe(`droit_${d}`)
     // Depuis le 03/12/2026 (B2, B4 et B7 en production), aucune n'est plus sans effet ; avant, les trois, puis une à une.
     expect(CASES_SANS_EFFET).toEqual([])
@@ -72,8 +78,9 @@ describe('les trois cases de B1 : le drapeau', () => {
     expect(Object.keys(demandeDeChangementSelonLaForme(5, 'm1', 'comptes', true))).not.toContain('p_achats')
     expect(Object.keys(demandeDeChangementSelonLaForme(4, 'm1', 'caisse', true))).not.toContain('p_comptes')
     expect(demandeDeChangementSelon(true, 'm1', 'comptes', true)).toEqual(demandeDeChangementSelonLaForme(5, 'm1', 'comptes', true))
-    expect(demandeDeChangement('m1', 'banque', true))
-      .toEqual(demandeDeChangementSelonLaForme(formeDeChangerDroitsAcces(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES), 'm1', 'banque', true))
+    // Depuis B6a (296), la forme à neuf : `p_dossier` part aussi, nul (caseDossierEcrans.test.ts).
+    expect(demandeDeChangement('m1', 'banque', true)).toEqual(demandeDeChangementSelonLaForme(
+      formeDeChangerDroitsAccesSelon(SITUATIONS_PUBLIEES_EXPORTEES, TROIS_CASES_EXPORTEES, CASE_DOSSIER_PREVUE), 'm1', 'banque', true))
   })
 
   it('seul `true` accorde ; deux lignes du même dossier, un droit sur les DEUX', () => {

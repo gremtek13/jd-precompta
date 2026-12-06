@@ -14,7 +14,7 @@ import {
 //
 // Le relevé part de TOUTES les dernières définitions de l'export `supabase/schema/` — chaque fonction de `public`, par son
 // NOM ET SON NOMBRE DE PARAMÈTRES (les fonctions se surchargent : `changer_droits_acces` a une définition à trois, quatre,
-// cinq et huit paramètres, et seule la dernière de chacune est vivante ; un `drop function` retire la sienne). Dans chaque
+// cinq, huit et neuf paramètres, et seule la dernière de chacune est vivante ; un `drop function` retire la sienne). Dans chaque
 // définition, hors commentaires, il lit TOUT littéral de plus de trois mots (un refus, mais aussi le texte qu'une fonction
 // d'aide rend : `texte_caisse_negative`, `refus_de_la_prevision`), jamais une liste de fonctions tenue à la main. Un littéral
 // qui tutoie (la détection de registreDesEdgeFunctions.test.ts — pronoms et impératifs connus, impératif « en tête de
@@ -41,7 +41,8 @@ const R = A_REPRENDRE
 const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'affecter_mouvement_bancaire', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: R },
   { fonction: 'affecter_mouvement_bancaire', extrait: 'porte son taux : choisis-le, ou « exonérée ».', nombre: 1, raison: R },
-  { fonction: 'changer_droits_acces', extrait: '« Achats », « Notes de frais » ou « Documents ».', nombre: 1, raison: R },
+  // La forme à neuf (B6a, 296) porte seule le refus ; celles à huit, cinq, quatre et trois l'appellent, sans littéral.
+  { fonction: 'changer_droits_acces', extrait: '« Notes de frais », « Documents » ou « Dossier ».', nombre: 1, raison: R },
   { fonction: 'classer_virement_personnel', extrait: 'à une catégorie : annule d\'abord ce classement.', nombre: 1, raison: R },
   { fonction: 'ecrire_mouvement_compte_bilan', extrait: 'pièces : annule d\'abord ce règlement groupé.', nombre: 1, raison: R },
   { fonction: 'ecrire_mouvement_compte_bilan', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: R },
@@ -149,6 +150,7 @@ describe('les refus de la base vouvoient le cabinet', () => {
     const cles = new Set(definitions.map((d) => d.cle))
     // Les fonctions surchargées : la dernière définition de CHAQUE nombre de paramètres, jamais celle du dernier fichier seul.
     expect(cles.has('changer_droits_acces/8')).toBe(true)
+    expect(cles.has('changer_droits_acces/9')).toBe(true)
     expect(cles.has('enregistrer_operation_caisse/8')).toBe(true)
     expect(tutoyants.some((t) => t.fonction === 'changer_droits_acces' && /précise/i.test(t.texte))).toBe(true)
     expect(tutoyants.some((t) => t.fonction === 'texte_caisse_negative')).toBe(true)

@@ -33,6 +33,14 @@ const journal: { action: string; cible: string; type?: string }[] = []
 // Ce que le dépôt envoie au stockage : le type que porte le corps est celui que le seau juge (lib/bornesStockage.ts).
 const corpsDeposes: Blob[] = []
 
+// L'ÉTAT D'AVANT LA CASE « DOSSIER » (B6a, rangée dans l'export sous 296) : le doublon lu par `fichierDejaPresent`, l'auteur
+// nul accepté — éprouvé tant que son code existe. Le dépôt sous la case levée (le doublon demandé à `doublon_au_depot`,
+// l'auteur de la session exigé) se joue dans depotCaseDossier.test.ts.
+vi.mock('./caseDossier', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./caseDossier')>()),
+  CASE_DOSSIER_PREVUE: false,
+}))
+
 vi.mock('./supabase', () => ({
   supabase: {
     from: (table: string) => ({

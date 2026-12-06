@@ -9,21 +9,22 @@ import {
 import { sansLaCaseDossier } from '../test/essaiSql'
 
 // LA CASE « DOSSIER » (espace client, étape B6a ; conception 61) : le drapeau, la pureté du module, et ses mots confrontés au
-// texte de la migration préparée et de son retour. Ce que la base fait de la case, de sa garde, du prédicat et du doublon,
-// l'essai le joue : supabase/essais/caseDossier.sql.
+// texte de la migration (dans l'export depuis son collage, 296) et de son retour. Ce que la base fait de la case, de sa
+// garde, du prédicat et du doublon, l'essai le joue : supabase/essais/caseDossier.sql.
 const RACINE = process.cwd()
 const NOM = 'case_dossier_de_l_acces'
-const MIGRATION = readFileSync(resolve(RACINE, `supabase/preparees/20261204164000_${NOM}.sql`), 'utf8')
+const MIGRATION = readFileSync(resolve(RACINE, `supabase/schema/20261205180000_${NOM}.sql`), 'utf8')
 const RETOUR = readFileSync(resolve(RACINE, `supabase/preparees/retour/20261204164100_retour_${NOM}.sql`), 'utf8')
 const MODULE = readFileSync(resolve(RACINE, 'src/lib/caseDossier.ts'), 'utf8')
 /** Un texte de l'application tel qu'une chaîne SQL l'écrit : l'apostrophe typographique du module, droite et doublée. */
 const enSql = (texte: string) => texte.replace(/’/g, "''")
 
 describe('la case « Dossier » : le drapeau', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export, et la préparée est là', () => {
+  it('est levé avec la migration dans l’export (296), qui n’est plus parmi les préparées', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(CASE_DOSSIER_PREVUE).toBe(exportee)
-    expect(CASE_DOSSIER_PREVUE).toBe(false)
+    expect(CASE_DOSSIER_PREVUE).toBe(true)
+    expect(readdirSync(resolve(RACINE, 'supabase/preparees')).filter((f) => f.endsWith(`_${NOM}.sql`))).toEqual([])
     expect(existsSync(resolve(RACINE, 'supabase/essais/caseDossier.sql'))).toBe(true)
   })
 

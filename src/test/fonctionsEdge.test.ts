@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  CAISSE_DU_CLIENT_EXPORTEE, CASES_DES_DROITS, CLE_PUBLIABLE, CLE_SECRETE, DROITS_DU_DOSSIER, ID, PERSONNES, SECRET_WEBHOOK,
+  CAISSE_DU_CLIENT_EXPORTEE, CASE_DOSSIER_EXPORTEE, CASES_DES_DROITS, CLE_PUBLIABLE, CLE_SECRETE, DROITS_DU_DOSSIER, ID, PERSONNES, SECRET_WEBHOOK,
   SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE,
   casesDesDroitsSelon, chargerFonction, decrire, droitsDuDossierSelon,
   depensesDe, fuitesDans, muter, mondeDeReference, nouveauMonde, preflightDe, prechauffer, requeteDe, signerWebhook,
@@ -293,9 +293,11 @@ describe('la base applique ce qu’on lui demande', () => {
     // accès qui porte la case — qu'aucun accès du monde de référence ne porte ; elle suit donc la clé `caisse`.
     // Puis les clés `achats`, `frais` et `documents` depuis que `trois_cases_de_l_acces` (étape B1) est dans l'export (en
     // production depuis le 03/12/2026, 285) : de même le cabinet du dossier, ou un accès qui porte la case ; elles suivent donc
-    // la clé `comptes`.
+    // la clé `comptes`. Puis la clé `dossier` depuis que `case_dossier_de_l_acces` (B6a) est dans l'export (296) : de même ; elle
+    // suit donc les trois clés de B1.
+    const avecDossier = (o: Record<string, boolean>, valeur: boolean) => (CASE_DOSSIER_EXPORTEE ? { ...o, dossier: valeur } : o)
     const avecTroisCases = (o: Record<string, boolean>, valeur: boolean) =>
-      (TROIS_CASES_EXPORTEE ? { ...o, achats: valeur, frais: valeur, documents: valeur } : o)
+      avecDossier(TROIS_CASES_EXPORTEE ? { ...o, achats: valeur, frais: valeur, documents: valeur } : o, valeur)
     const avecComptes = (o: Record<string, boolean>, comptes: boolean) =>
       avecTroisCases(SITUATIONS_PUBLIEES_EXPORTEE ? { ...o, comptes } : o, comptes)
     const avecCaisse = (o: Record<string, boolean>, caisse: boolean) =>
@@ -323,6 +325,18 @@ describe('la base applique ce qu’on lui demande', () => {
       expect(await sonde(lire, caisse()).rendre('client'))
         .toEqual(avecComptes({ cabinet: false, membre: true, ventes: false, banque: false, caisse: true }, false))
       expect(await sonde(lire, caisse(ID.dossierVoisin)).rendre('client')).toEqual(rien)
+    }
+    // La case « Dossier » (B6a, la migration dans l'export) : la clé `dossier` du client, et elle seule ; sur un autre dossier,
+    // rien.
+    if (CASE_DOSSIER_EXPORTEE) {
+      const dossierEntier = (dossier: string = ID.dossier) => {
+        const monde = mondeDeReference()
+        Object.assign(monde.base.memberships[0], { droit_dossier: true, dossier_id: dossier })
+        return monde
+      }
+      expect(await sonde(lire, dossierEntier()).rendre('client'))
+        .toEqual({ ...avecCaisse({ cabinet: false, membre: true, ventes: false, banque: false }, false), dossier: true })
+      expect(await sonde(lire, dossierEntier(ID.dossierVoisin)).rendre('client')).toEqual(rien)
     }
     // Sous la clé de service, `auth.uid()` est nul : rien, pour personne.
     const service = `return (await client.rpc("droits_sur_le_dossier", { p_dossier_id: "${ID.dossier}" })).data`
@@ -579,34 +593,40 @@ describe('droits_sur_le_dossier : le faux est tiré du texte de la migration (é
     const preparee = fichiersPrepares().some((f) => /\/\d{14}_caisse_du_client\.sql$/.test(f.chemin))
     expect(exportee !== preparee, 'la migration caisse_du_client, préparée OU dans l’export').toBe(true)
     expect(CAISSE_DU_CLIENT_EXPORTEE).toBe(exportee)
-    expect(casesDesDroitsSelon(false, false, false)).toEqual({ membre: true, ventes: 'droit_ventes', banque: 'droit_banque' })
-    expect(Object.keys(droitsDuDossierSelon(false, false, false))).toEqual(['cabinet', 'membre', 'ventes', 'banque'])
+    expect(casesDesDroitsSelon(false, false, false, false)).toEqual({ membre: true, ventes: 'droit_ventes', banque: 'droit_banque' })
+    expect(Object.keys(droitsDuDossierSelon(false, false, false, false))).toEqual(['cabinet', 'membre', 'ventes', 'banque'])
     // Le mot « comptes » (la migration `situations_publiees`, étape C4a, en production) : ses deux états, le second confronté au
     // texte préparé avec celui de la caisse — la dernière définition est la sienne.
-    expect(Object.keys(droitsDuDossierSelon(true, false, false))).toEqual(['cabinet', 'membre', 'ventes', 'banque', 'caisse'])
-    expect(casesDesDroitsSelon(true, true, false)).toMatchObject({ caisse: 'droit_caisse', comptes: 'droit_comptes' })
+    expect(Object.keys(droitsDuDossierSelon(true, false, false, false))).toEqual(['cabinet', 'membre', 'ventes', 'banque', 'caisse'])
+    expect(casesDesDroitsSelon(true, true, false, false)).toMatchObject({ caisse: 'droit_caisse', comptes: 'droit_comptes' })
     const situationsExportee = fichiersDuSchema().some((f) => /\/\d{14}_situations_publiees\.sql$/.test(f.chemin))
     const situationsPreparee = fichiersPrepares().some((f) => /\/\d{14}_situations_publiees\.sql$/.test(f.chemin))
     expect(situationsExportee !== situationsPreparee, 'la migration situations_publiees, préparée OU dans l’export').toBe(true)
     expect(SITUATIONS_PUBLIEES_EXPORTEE).toBe(situationsExportee)
     // Dans l'ordre où elles s'appliquent : l'export, puis les préparées — jamais par le nom : `situations_publiees`, entrée
     // dans l'export sous 20261107164102, précède B1, préparée sous un nom plus ancien (20261107140000).
-    // B6a (`case_dossier_de_l_acces`, préparée) ajoute le mot « dossier » : le faux ne le porte pas tant que
-    // `CASE_DOSSIER_PREVUE` est baissé ; sa définition se juge à part, plus bas, la clé en plus et rien d'autre.
+    // B6a (`case_dossier_de_l_acces`, rangée dans l'export sous 296) ajoute le mot « dossier » : le faux le porte depuis
+    // (`CASE_DOSSIER_EXPORTEE`, qui suit l'export), et son état d'avant se confronte au texte d'avant B6a — celui de B1 —, la
+    // clé en plus et rien d'autre.
     const estB6a = (chemin: string) => /\/\d{14}_case_dossier_de_l_acces\.sql$/.test(chemin)
+    expect(fichiersDuSchema().some((f) => estB6a(f.chemin)) !== fichiersPrepares().some((f) => estB6a(f.chemin)),
+      'la migration case_dossier_de_l_acces, préparée OU dans l’export').toBe(true)
+    expect(CASE_DOSSIER_EXPORTEE).toBe(fichiersDuSchema().some((f) => estB6a(f.chemin)))
     const tous = [...fichiersDuSchema(), ...fichiersPrepares()]
-    const fichiers = tous.filter((f) => !estB6a(f.chemin))
     // La lecture de `derniereDefinitionSql`, capitales comprises, sur l'export puis les préparées.
-    const derniere = (fonction: string) => definitionsSql(fonction, fichiers).at(-1)!.definition
-    if (tous.length !== fichiers.length) {
-      const avecB6a = (fonction: string) => definitionsSql(fonction, tous).at(-1)!.definition
-      expect(Object.keys(droitsDeLaDefinition(avecB6a)).filter((k) => !(k in droitsDuDossierSelon(true, true, true))))
-        .toEqual(['dossier'])
-    }
-    expect(droitsDeLaDefinition(derniere)).toEqual(droitsDuDossierSelon(true, true, true))
-    expect(casesDeLaDefinition(derniere('client_du_dossier'))).toEqual(casesDesDroitsSelon(true, true, true))
-    // Et la confrontation mord sur ce texte-là aussi : la case de « Caisse » lue dans celle de « Ventes ».
+    const derniere = (fonction: string) => definitionsSql(fonction, tous).at(-1)!.definition
+    const avantB6a = (fonction: string) => definitionsSql(fonction, tous.filter((f) => !estB6a(f.chemin))).at(-1)!.definition
+    expect(Object.keys(droitsDeLaDefinition(derniere)).filter((k) => !(k in droitsDuDossierSelon(true, true, true, false))))
+      .toEqual(['dossier'])
+    expect(droitsDeLaDefinition(derniere)).toEqual(droitsDuDossierSelon(true, true, true, true))
+    expect(casesDeLaDefinition(derniere('client_du_dossier'))).toEqual(casesDesDroitsSelon(true, true, true, true))
+    expect(droitsDeLaDefinition(avantB6a)).toEqual(droitsDuDossierSelon(true, true, true, false))
+    expect(casesDeLaDefinition(avantB6a('client_du_dossier'))).toEqual(casesDesDroitsSelon(true, true, true, false))
+    // Et la confrontation mord sur ce texte-là aussi : la case de « Caisse » lue dans celle de « Ventes », celle de « Dossier »
+    // dans celle de « Documents ».
     expect(casesDeLaDefinition(derniere('client_du_dossier').replace('then m.droit_caisse', 'then m.droit_ventes')))
-      .not.toEqual(casesDesDroitsSelon(true, true, true))
+      .not.toEqual(casesDesDroitsSelon(true, true, true, true))
+    expect(casesDeLaDefinition(derniere('client_du_dossier').replace('then m.droit_dossier', 'then m.droit_documents')))
+      .not.toEqual(casesDesDroitsSelon(true, true, true, true))
   })
 })

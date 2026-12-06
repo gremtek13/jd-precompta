@@ -196,6 +196,14 @@ vi.mock('./honorairesALaRestauration', async (importOriginal) => {
   const reel = await importOriginal<typeof import('./honorairesALaRestauration')>()
   return { ...reel, get HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS() { return drapeauHr.prevus } }
 })
+// La case « Dossier » (B6a, rangée dans l'export sous 296) : `CASE_DOSSIER_PREVUE` levé, une sauvegarde d'avant elle restaure
+// ses accès avec la case vraie (B6-Q8 : rien ne change pour eux) ; l'état d'avant (la sauvegarde telle quelle) reste éprouvé par
+// cet accesseur, que les tests des accès jouent dans ses deux états.
+const drapeauCaseDossier = vi.hoisted(() => ({ prevue: true }))
+vi.mock('./caseDossier', async (importOriginal) => {
+  const reel = await importOriginal<typeof import('./caseDossier')>()
+  return { ...reel, get CASE_DOSSIER_PREVUE() { return drapeauCaseDossier.prevue } }
+})
 
 vi.mock('./supabase', async () => ({
   supabase: {
@@ -1216,32 +1224,42 @@ describe('un lot dont les lignes ne nomment pas les mêmes colonnes', () => {
     expect(base.tables.notes_internes).toEqual([{ dossier_id: DOSSIER, document_id: 'doc1', texte: 'Reclassé.' }])
   })
 
-  it('la restauration écrit une forme par écriture : ce qu’une ligne omet prend sa valeur par défaut, jamais NULL', async () => {
-    base.tables = { cabinets: [{ id: CABINET, nom: 'JD Consult' }], dossiers: [] }
-    base.defauts = { memberships: { droit_ventes: false, droit_banque: false } }
-    const sauvegarde = {
-      manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET },
-      contenu: {
-        dossiers: [{ id: DOSSIER, nom: 'Cabinet Martin', cabinet_id: CABINET }],
-        // Un accès qui porte ses droits, un qui ne les porte pas, un dont le droit est `undefined` (le JSON ne le dit pas).
-        memberships: [
-          acces('m1', { droit_ventes: true, droit_banque: true }),
-          acces('m2'),
-          acces('m3', { droit_ventes: undefined }),
-        ],
-      } as Record<string, Ligne[]>,
+  // Dans les deux états de la case « Dossier » : baissé, l'état d'avant B6a ; levé (296), chaque accès d'une sauvegarde qui ne
+  // la porte pas part avec elle, vraie — les formes restent deux, et la sauvegarde reçue n'est pas touchée.
+  it.each([false, true])('la restauration écrit une forme par écriture : ce qu’une ligne omet prend sa valeur par défaut, jamais NULL (case « Dossier » prévue : %s)', async (prevue) => {
+    drapeauCaseDossier.prevue = prevue
+    try {
+      base.tables = { cabinets: [{ id: CABINET, nom: 'JD Consult' }], dossiers: [] }
+      base.defauts = { memberships: { droit_ventes: false, droit_banque: false } }
+      const sauvegarde = {
+        manifeste: { ...manifesteVide(), dossierId: DOSSIER, cabinetId: CABINET },
+        contenu: {
+          dossiers: [{ id: DOSSIER, nom: 'Cabinet Martin', cabinet_id: CABINET }],
+          // Un accès qui porte ses droits, un qui ne les porte pas, un dont le droit est `undefined` (le JSON ne le dit pas).
+          memberships: [
+            acces('m1', { droit_ventes: true, droit_banque: true }),
+            acces('m2'),
+            acces('m3', { droit_ventes: undefined }),
+          ],
+        } as Record<string, Ligne[]>,
+      }
+      await restaurerSauvegarde(sauvegarde)
+      expect(ecritures.filter((e) => e.table === 'memberships').map((e) => e.nb)).toEqual([1, 2])
+      const caseDossier = prevue ? ['droit_dossier'] : []
+      expect(envoyees.memberships.map((l) => Object.keys(l).sort())).toEqual([
+        ['dossier_id', 'droit_banque', ...caseDossier, 'droit_ventes', 'id', 'user_id'],
+        ['dossier_id', ...caseDossier, 'id', 'user_id'],
+        ['dossier_id', ...caseDossier, 'id', 'user_id'],
+      ])
+      expect(droits(base.tables.memberships)).toEqual([['m1', true, true], ['m2', false, false], ['m3', false, false]])
+      expect(base.tables.memberships.map((m) => m.droit_dossier)).toEqual(prevue ? [true, true, true] : [undefined, undefined, undefined])
+      // La sauvegarde reçue n'a pas été modifiée.
+      expect(Object.keys(sauvegarde.contenu.memberships[2])).toContain('droit_ventes')
+      expect(sauvegarde.contenu.memberships.some((m) => 'droit_dossier' in m)).toBe(false)
+      expect(await verifierRestauration(sauvegarde)).toEqual([])
+    } finally {
+      drapeauCaseDossier.prevue = true
     }
-    await restaurerSauvegarde(sauvegarde)
-    expect(ecritures.filter((e) => e.table === 'memberships').map((e) => e.nb)).toEqual([1, 2])
-    expect(envoyees.memberships.map((l) => Object.keys(l).sort())).toEqual([
-      ['dossier_id', 'droit_banque', 'droit_ventes', 'id', 'user_id'],
-      ['dossier_id', 'id', 'user_id'],
-      ['dossier_id', 'id', 'user_id'],
-    ])
-    expect(droits(base.tables.memberships)).toEqual([['m1', true, true], ['m2', false, false], ['m3', false, false]])
-    // La sauvegarde reçue n'a pas été modifiée.
-    expect(Object.keys(sauvegarde.contenu.memberships[2])).toContain('droit_ventes')
-    expect(await verifierRestauration(sauvegarde)).toEqual([])
   })
 
   // LA DATE DE LA BASCULE (chantier EC-Q3, étape VF8b, qui la rend obligatoire dans `Dossier` : le type décrit la table).
@@ -1315,11 +1333,29 @@ describe('restauration des accès clients et de leurs droits', () => {
   })
 
   it('une sauvegarde d’hier écrit ses accès sans inventer de droit : la base leur donne « faux », et la relecture n’y voit aucun écart', async () => {
+    // L'état d'avant la case « Dossier » (B6a), forcé le temps du test : la ligne part telle quelle.
+    drapeauCaseDossier.prevue = false
+    try {
+      const sauvegarde = sauvegardeDAcces([{ ...accesDHier }])
+      const resultat = await restaurerSauvegarde(sauvegarde)
+      expect(resultat.lignesParTable.memberships).toBe(1)
+      expect(envoyees.memberships).toEqual([accesDHier])
+      expect(base.tables.memberships).toEqual([{ ...accesDHier, droit_ventes: false, droit_banque: false }])
+      expect(await verifierRestauration(sauvegarde)).toEqual([])
+    } finally {
+      drapeauCaseDossier.prevue = true
+    }
+  })
+
+  // La case « Dossier » levée (B6a, 296 ; B6-Q8) : l'accès d'une sauvegarde d'avant elle garde tout le dossier, comme en base au
+  // collage — la case seule part vraie, aucun autre droit n'est inventé, et la relecture n'y voit aucun écart.
+  it('une sauvegarde d’hier, la case « Dossier » levée : l’accès part avec la case vraie, et rien d’autre', async () => {
     const sauvegarde = sauvegardeDAcces([{ ...accesDHier }])
     const resultat = await restaurerSauvegarde(sauvegarde)
     expect(resultat.lignesParTable.memberships).toBe(1)
-    expect(envoyees.memberships).toEqual([accesDHier])
-    expect(base.tables.memberships).toEqual([{ ...accesDHier, droit_ventes: false, droit_banque: false }])
+    expect(envoyees.memberships).toEqual([{ ...accesDHier, droit_dossier: true }])
+    expect(base.tables.memberships).toEqual([{ ...accesDHier, droit_dossier: true, droit_ventes: false, droit_banque: false }])
+    expect(sauvegarde.contenu.memberships[0]).not.toHaveProperty('droit_dossier')
     expect(await verifierRestauration(sauvegarde)).toEqual([])
   })
 

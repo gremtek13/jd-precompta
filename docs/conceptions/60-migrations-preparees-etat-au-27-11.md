@@ -67,6 +67,20 @@ banc joue chaque dépendance déclarée : sept sur sept justes (le retour de A r
 la signature d'avant A), le retour d'hier de 13 en faute ; `seules 13` et la chaîne 13, 16, 17 justes. → HISTORIQUE.md,
 « 06/12/2026 — LES RETOURS DES PRÉPARÉES SE JOUENT À REBOURS ».
 
+**B6a, à coller par le cabinet (296)**, sous `20261205180000` (`0b42ccfb`, l'empreinte du fichier, à laquelle la ligne
+d'historique se compare ramenée en LF) : son texte porte un `drop constraint`, que l'outil retient. Le commit qui la range dans l'export — son retour
+dans `preparees/retour/`, le socle re-rendu (`documents_divers.deposant` et son index), `CASE_DOSSIER_PREVUE` levé — ne se
+fusionne qu'APRÈS le collage ; une fois fusionné, elle est retirée du tableau (24), la chaîne joue 12 à 18, 25 à 34, puis 20, et
+B6c (25) n'a plus d'« Après » ; restent dix-huit et e7a. Répétée le 06/12/2026 sur une copie de réplique à 295 : le bloc passe
+en une transaction sous le propriétaire de la copie (l'éditeur SQL joue sous `postgres`), sans erreur, chaque accès d'hier
+gardant la case vraie, aucune trace neuve ; un second collage se refuse. À 296 : dérive `e16a9e73`, socle 86 `f999c128`,
+inventaire 4 022 `e909108e` ; `caseDossier.sql` 79 sur 79, `droitsAcces.sql` 115 sur 115 (son second accès semé avant le
+bloc, comme en production ; le semis du banc du leurre le pose désormais ainsi), le banc du leurre SÛR sur les deux,
+`rls.sql` 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE ; les
+dix-huit seules justes (B6c : 100 sur 100), e7a refusée comme attendu ; la chaîne juste, `rls.sql` 368 · 1 840 · 0 · 241 sur 241
+au bout, 343 · 1 531 · 0 · 207 sur 207 et 8 EN ATTENTE après les retours, le socle (86) et l'inventaire (4 022) du départ rendus.
+→ HISTORIQUE.md, « 06/12/2026 — B6A PRÊTE À COLLER : LE BLOC RÉPÉTÉ, LE COMMIT D'APRÈS PRÉPARÉ ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

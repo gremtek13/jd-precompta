@@ -1,5 +1,6 @@
--- LE RETOUR DE `case_dossier_de_l_acces` (étape B6a) : la base d'avant — celle que `trois_cases_de_l_acces` (B1) laisse,
--- la contrainte de la trace telle que P1T-Q2 l'a étendue —, au caractère près des corps et des commentaires qu'elle avait.
+-- LE RETOUR DE `case_dossier_de_l_acces` (étape B6a ; supabase/schema/20261205180000, 296) : la base d'avant — celle que
+-- `trois_cases_de_l_acces` (B1) laisse, la contrainte de la trace telle que P1T-Q2 l'a étendue —, au caractère près des corps
+-- et des commentaires qu'elle avait.
 -- DESTRUCTIF (la case « Dossier », le déposant d'un document, la forme à neuf, la garde, le prédicat et le doublon retirés) :
 -- il se COLLE dans l'éditeur SQL, dans une transaction, sur l'accord explicite du cabinet, et seulement après B6c défait.
 -- Il se refuse quand il détruirait ce que la base sait : un accès sans « Dossier » (un choix du cabinet, un salarié), une

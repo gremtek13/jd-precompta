@@ -1292,6 +1292,8 @@ const LECTURES_PAR_FONCTION = new Set([
 // Et les deux comptes des purges de minimisation (`empreintes_des_lots_purgeables`, `conversations_de_l_assistant_purgeables`,
 // RGPD5-Q1 et Q2, en production depuis le 29/11/2026), que leurs sections de l'onglet Informations lisent au montage : des
 // lectures (`stable`), qui n'écrivent rien.
+// Et le doublon au dépôt (`doublon_au_depot`, B6a, rangée dans l'export sous 296), que le dépôt du client demande avant tout
+// envoi depuis que `CASE_DOSSIER_PREVUE` est levé (lib/depot.ts) : une lecture (`stable`), qui n'écrit rien.
 const LECTURES_PAR_RPC = new Set([
   'rpc:couverture_du_releve', 'rpc:droits_sur_le_dossier', 'rpc:plan_du_dossier', 'rpc:pieces_jointes_ecartees_du_client',
   'rpc:etat_facture_electronique', 'rpc:dernier_changement_de_rib', 'rpc:dossiers_au_rib_a_confirmer',
@@ -1300,6 +1302,7 @@ const LECTURES_PAR_RPC = new Set([
   'rpc:modele_du_cabinet',
   'rpc:lettres_de_mission_du_client', 'rpc:modules_ouverts_du_dossier', 'rpc:plafonds_de_l_assistant',
   'rpc:consommation_de_l_assistant', 'rpc:empreintes_des_lots_purgeables', 'rpc:conversations_de_l_assistant_purgeables',
+  'rpc:doublon_au_depot',
 ])
 
 // Ce qui referme ce qu'un geste a ouvert : tenté en dernier, sinon le formulaire disparaît avant d'être soumis.

@@ -75,6 +75,13 @@ vi.mock('../../lib/situationsPubliees', async (importOriginal) => ({
 // Et l'état d'avant les trois cases de B1 (en production depuis le 03/12/2026), qui supposent C4a : baissé avec lui ; le
 // drapeau levé se joue dans AccesTab.troisCases.test.tsx.
 vi.mock('../../lib/troisCasesDeLAcces', () => ({ TROIS_CASES_EXPORTEES: false }))
+// Et l'état d'avant la case « Dossier » (B6a, rangée dans l'export sous 296), qui suppose B1 : baissée avec lui — sinon la
+// garde de « Dossier », redite avant le clic, refuserait « Banque » et « Caisse » à un accès qui ne la porte pas ; le drapeau
+// levé se joue dans AccesTab.caseDossier.test.tsx.
+vi.mock('../../lib/caseDossier', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../lib/caseDossier')>(),
+  CASE_DOSSIER_PREVUE: false,
+}))
 // La désignation du dossier du cabinet (LM1, en production depuis le 12/11/2026), lue pour CE dossier : elle n'est pas lui, et
 // le formulaire est offert. Sa lecture a son test (dossierDuCabinetLecture.test.ts), l'onglet sur le dossier du cabinet le sien
 // (AccesTab.dossierDuCabinet.test.tsx, qui joue aussi le drapeau baissé) ; ici, les lectures que ce fichier compte restent

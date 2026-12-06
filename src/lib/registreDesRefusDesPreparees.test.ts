@@ -14,14 +14,14 @@ import {
 // chacune). Les retours (`retour/`) ne sont pas lus : ils redisent le texte d'hier, que le registre de l'export garde.
 //
 // Une exception se range sous sa raison. « même texte que la production » : la préparée redit mot pour mot un refus qui vit déjà
-// dans l'export — que le registre de l'export (exception de `changer_droits_acces`) reprendra avec la migration du registre ;
-// le changer ici seul le ferait diverger de `lib/caseDossier.ts`, des essais et des retours.
+// dans l'export — que le registre de l'export reprendra avec la migration du registre ; le changer ici seul le ferait diverger
+// de l'écran, des essais et des retours. La forme à neuf de `changer_droits_acces` (B6a) en était une jusqu'à son collage (296) :
+// rangée dans l'export, son refus est gardé par registreDesRefusDeLaBase.test.ts, et plus aucune préparée ne la redéfinit.
 
 const MEME_TEXTE = 'même texte que la production : repris avec la migration du registre'
 const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la production, repris avec la migration du registre'
 
 const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
-  { fonction: 'changer_droits_acces', extrait: 'Aucun droit à changer : précise « Ventes »', nombre: 1, raison: MEME_TEXTE },
   // B6c reprend `repondre_a_la_demande` au mot près : le client seul l'appelle, et le client se tutoie.
   { fonction: 'repondre_a_la_demande', extrait: 'ton cabinet n\'attend plus de réponse', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
   { fonction: 'repondre_a_la_demande', extrait: 'un dépôt que tu as fait pour cette demande', nombre: 1, raison: 'client seul : la réponse à une demande est un geste du client, tutoyé' },
@@ -52,9 +52,9 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
   it('le relevé part de TOUTES les préparées et n’est pas aveugle (plancher)', () => {
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
     expect(definitions.length).toBeGreaterThanOrEqual(60)
-    // La préparée qui porte les trois cases et « Dossier » : sa fonction est lue, son refus aussi.
-    expect(definitions.some((d) => d.fonction === 'changer_droits_acces')).toBe(true)
-    expect(tutoyants.some((t) => t.fonction === 'changer_droits_acces' && /précise/i.test(t.texte))).toBe(true)
+    // B6c reprend `repondre_a_la_demande`, que le client seul appelle : sa fonction est lue, son tutoiement aussi.
+    expect(definitions.some((d) => d.fonction === 'repondre_a_la_demande')).toBe(true)
+    expect(tutoyants.some((t) => t.fonction === 'repondre_a_la_demande' && t.chaine.includes('ton cabinet'))).toBe(true)
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)
     // L'inventaire est lu (ses six fonctions, dans leurs trois préparées) : son refus en trésorerie n'échappe pas au relevé.
     for (const f of ['enregistrer_operation_inventaire', 'retirer_operation_inventaire', 'enregistrer_provision', 'retirer_provision',
@@ -80,9 +80,9 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     }
   })
 
-  it('l’exception de tutoiement redit la production mot pour mot (elle suit l’export, jamais seule)', () => {
-    const production = fichiersPrepares().find((f) => f.chemin.endsWith('case_dossier_de_l_acces.sql'))!.texte
-    expect(production).toContain('Aucun droit à changer : précise « Ventes », « Banque »')
+  it('la forme à neuf de `changer_droits_acces` a quitté les préparées (B6a rangée dans l’export, 296)', () => {
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith('case_dossier_de_l_acces.sql'))).toBe(false)
+    expect(definitions.some((d) => d.fonction === 'changer_droits_acces')).toBe(false)
   })
 })
 

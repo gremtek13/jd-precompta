@@ -20,7 +20,7 @@ import {
   TABLES_LUES_AVEC_DOCUMENTS, ceQueDitLaCaseDocuments, ceQueDitLaCaseDocumentsSelon, CE_QUE_MONTRE_MES_LETTRES, CE_QUE_LA_CASE_ACHATS_OUVRE, TABLES_LUES_AVEC_ACHATS, ceQueDitLaCaseAchats, demandeDeChangementSelon,
   CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES, CE_QUE_LA_CASE_FRAIS_OUVRE, CE_QUE_MONTRE_MES_NOTES_DE_FRAIS, TABLES_LUES_AVEC_FRAIS,
   CE_QUE_LIT_TOUT_ACCES, LECTURES_DE_TOUT_ACCES, TABLES_LUES_PAR_TOUT_ACCES,
-  ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseFrais, domainesSelon, phraseDesRelancesSelon, type Domaine,
+  ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseFrais, domainesSelon, domainesSelonLesMigrations, phraseDesRelancesSelon, type Domaine,
 } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { DRAPEAU_DES_LETTRES_DU_CLIENT, lettresDuClientPrevues } from './lettresDuClient'
@@ -209,8 +209,9 @@ describe('les droits par dossier', () => {
 describe('une case cliquée n’envoie que son droit', () => {
   it('les autres droits partent nuls, donc inchangés en base ; le droit cliqué part seul — jamais trois nuls', () => {
     // La forme à quatre, celle d'avant la case « Comptes » (son état d'avant, éprouvé tant que son code existe) ; la forme à
-    // cinq, celle du 07/11/2026 (C4a), porte en plus `p_comptes` nul ; la forme à huit, celle du jour depuis le 03/12/2026
-    // (B1), porte en plus `p_achats`, `p_frais` et `p_documents` nuls (troisCasesDeLAcces.test.ts joue les trois formes).
+    // cinq, celle du 07/11/2026 (C4a), porte en plus `p_comptes` nul ; la forme à huit, celle du 03/12/2026 (B1), porte en
+    // plus `p_achats`, `p_frais` et `p_documents` nuls (troisCasesDeLAcces.test.ts joue les trois formes) ; la forme à neuf,
+    // celle du jour depuis le collage de B6a (296), porte en plus `p_dossier` nul (caseDossierEcrans.test.ts joue les deux).
     const quatre = (m: string, d: Domaine, v: boolean) => demandeDeChangementSelon(false, m, d, v)
     expect(quatre('m1', 'ventes', true)).toEqual({ p_membership_id: 'm1', p_ventes: true, p_banque: null, p_caisse: null })
     expect(quatre('m1', 'ventes', false)).toEqual({ p_membership_id: 'm1', p_ventes: false, p_banque: null, p_caisse: null })
@@ -221,6 +222,7 @@ describe('une case cliquée n’envoie que son droit', () => {
     expect(demandeDeChangementSelon(true, 'm3', 'caisse', true)).toEqual({ p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true, p_comptes: null })
     expect(demandeDeChangement('m3', 'caisse', true)).toEqual({
       p_membership_id: 'm3', p_ventes: null, p_banque: null, p_caisse: true, p_comptes: null, p_achats: null, p_frais: null, p_documents: null,
+      p_dossier: null,
     })
     for (const { domaine } of DOMAINES) {
       for (const valeur of [true, false]) {
@@ -269,11 +271,17 @@ describe('le module, la migration et les écrans disent la même chose', () => {
     const export_ = fichiersDuSchema().map((f) => f.texte).join('\n')
     for (const { colonne } of DOMAINES) {
       // Les deux premières dans le même `alter table` (droits_des_acces_clients), la troisième seule (caisse_du_client), les
-      // trois de B1 dans le même (trois_cases_de_l_acces).
+      // trois de B1 dans le même (trois_cases_de_l_acces). « Dossier » (B6a) naît vraie pour chaque accès d'avant elle
+      // (B6-Q8), puis fausse par défaut pour un accès neuf : deux instructions qui se suivent.
+      if (colonne === 'droit_dossier') {
+        expect(export_).toMatch(/alter table public\.memberships add column droit_dossier boolean not null default true;\s+alter table public\.memberships alter column droit_dossier set default false;/i)
+        continue
+      }
       expect(export_, colonne).toMatch(new RegExp(`alter table public\\.memberships\\s+(add column \\w+ boolean not null default false,\\s+)*add column ${colonne} boolean not null default false[,;]`, 'i'))
     }
-    // Depuis le 03/12/2026 (B1 en production), les sept cases ; l'état d'avant, à quatre, joué par sa fonction.
-    expect(DOMAINES.map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents'])
+    // Depuis le 03/12/2026 (B1 en production), les sept cases, et « Dossier » depuis le collage de B6a (296) ; les états d'avant
+    // joués par leurs fonctions (domainesSelon, domainesSelonLaCaseDossier).
+    expect(DOMAINES.map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes', 'achats', 'frais', 'documents', 'dossier'])
     expect(domainesSelon(true).map((d) => d.domaine)).toEqual(['ventes', 'banque', 'caisse', 'comptes'])
     expect(() => definitionDe('inconnu' as never)).toThrow('Domaine inconnu')
   })
@@ -1983,8 +1991,10 @@ describe('la case « Caisse » et le statut de TVA du dossier (étape C11)', () 
     expect(enumeration(['a'])).toBe('a')
     expect(enumeration(['a', 'b'])).toBe('a et b')
     expect(enumeration(['a', 'b', 'c'])).toBe('a, b et c')
-    // Depuis le 03/12/2026 (B1 en production), les sept ; avant, quatre, puis trois.
-    expect(libellesDesCases()).toBe('« Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » et « Documents »')
+    // Depuis B6a (296), les huit ; depuis le 03/12/2026 (B1 en production), les sept ; avant, quatre, puis trois.
+    expect(libellesDesCases()).toBe('« Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais », « Documents » et « Dossier »')
+    expect(libellesDesCases(domainesSelonLesMigrations(true, true)))
+      .toBe('« Ventes », « Banque », « Caisse », « Comptes », « Achats », « Notes de frais » et « Documents »')
     expect(libellesDesCases(domainesSelon(true))).toBe('« Ventes », « Banque », « Caisse » et « Comptes »')
     expect(libellesDesCases(domainesSelon(false))).toBe('« Ventes », « Banque » et « Caisse »')
     expect(libelleDeLaCase('caisse', 'client@exemple.fr')).toBe('Droit « Caisse » de client@exemple.fr')

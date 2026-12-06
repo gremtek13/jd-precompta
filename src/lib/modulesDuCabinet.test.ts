@@ -174,10 +174,12 @@ describe('les tables d’appartenance', () => {
     expect(MODULE_DE_L_ONGLET.factures).toBe('facturation')
   })
 
-  it('les cases : « Ventes » à la facturation, « Comptes » à la tenue, « Caisse » au socle, les quatre autres à l’espace client', () => {
+  // « Dossier » (B6a, rangée dans l'export sous 296) au socle, comme « Caisse » : elle ne fait que choisir ce que l'accès lit ;
+  // avant elle, sa clé était parmi les cases préparées (caseDossierEcrans.baisse.test.ts).
+  it('les cases : « Ventes » à la facturation, « Comptes » à la tenue, « Caisse » et « Dossier » au socle, les quatre autres à l’espace client', () => {
     expect(MODULE_DE_LA_CASE).toEqual({
       ventes: 'facturation', banque: 'espace_client', caisse: 'socle', comptes: 'tenue', achats: 'espace_client',
-      frais: 'espace_client', documents: 'espace_client',
+      frais: 'espace_client', documents: 'espace_client', dossier: 'socle',
     })
   })
 

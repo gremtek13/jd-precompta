@@ -261,6 +261,9 @@ create table public.lignes_bancaires (
   constraint lignes_bancaires_ventilation_rapprochee CHECK (((NOT ventilee) OR ((statut = 'rapprochee'::text) AND (NOT prelevement_personnel))))
 );
 
+-- RÉGÉNÉRÉE LE 06/12/2026 depuis le catalogue d'une copie de la réplique portée à 296, après `case_dossier_de_l_acces`
+-- (B6a, collée par le cabinet sous 20261205180000) : la colonne `deposant` (le compte qui a déposé le document, nul pour
+-- l'historique, `auth.uid()` par défaut) et son index `documents_divers_dossier_deposant_idx`, que sa migration pose aussi.
 create table public.documents_divers (
   id uuid default gen_random_uuid() not null,
   dossier_id uuid not null,
@@ -271,6 +274,7 @@ create table public.documents_divers (
   attached_to_cotisation_id uuid,
   created_at timestamp with time zone default now() not null,
   storage_hash text,
+  deposant uuid default auth.uid(),
   constraint documents_divers_pkey PRIMARY KEY (id),
   constraint documents_divers_attached_to_cotisation_id_fkey FOREIGN KEY (attached_to_cotisation_id) REFERENCES cotisations_declarees(id) ON DELETE SET NULL,
   constraint documents_divers_dossier_id_fkey FOREIGN KEY (dossier_id) REFERENCES dossiers(id) ON DELETE CASCADE,
@@ -402,6 +406,7 @@ create table public.ecritures_brouillon (
 
 -- ─────────────────────────────── 3. index hors contraintes
 
+CREATE INDEX documents_divers_dossier_deposant_idx ON public.documents_divers USING btree (dossier_id, deposant);
 CREATE INDEX documents_divers_dossier_hash_idx ON public.documents_divers USING btree (dossier_id, storage_hash);
 CREATE INDEX documents_divers_storage_path_idx ON public.documents_divers USING btree (storage_path);
 CREATE UNIQUE INDEX immobilisations_piece_unique ON public.immobilisations USING btree (piece_id) WHERE (piece_id IS NOT NULL);
