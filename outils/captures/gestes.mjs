@@ -75,6 +75,8 @@ async function factureSaisie(page, tiers) {
   await page.locator('#tiers-siren').fill('555123454')
   await page.locator('#tiers-adresse').fill('3 rue Fictive\n69003 Lyon')
   await page.locator('#nature-operation').selectOption('services')
+  // Une facture à une entreprise porte sa date de règlement (FAC-061, L441-9) : sans elle, la validation ne part pas.
+  await page.locator('#date-echeance').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
   await page.locator('td[data-libelle="Désignation"] input').first().fill('Conseil fictif en organisation')
   await page.locator('td[data-libelle="Qté"] input').first().fill('2')
   await page.locator('td[data-libelle="PU HT"] input').first().fill('150')
@@ -816,7 +818,7 @@ const GESTES = [
       await uneSeuleFois(page, 0, 'rpc conserver_le_dossier')
       if (await page.locator(FENETRE_DU_DEPART).count()) throw new Error('la fenêtre de la conservation reste ouverte après le geste')
       await carte.getByText(/^Le dossier est conservé jusqu’au 31\/12\/2035/).waitFor({ timeout: 10000 })
-      await page.getByText(/^Ce dossier est conservé jusqu’au 31\/12\/2035 : il ne se supprime pas avant/).waitFor({ timeout: 10000 })
+      await page.getByText(/^Ce dossier est conservé jusqu’au 31\/12\/2035\s: il ne se supprime pas avant/).waitFor({ timeout: 10000 })
       if (await page.getByRole('button', { name: 'Supprimer ce dossier définitivement', exact: true }).count()) throw new Error('la suppression s’offre sur un dossier conservé')
       const n = (await journal(page)).length
       await doubleClic(carte.getByRole('button', { name: 'Lever la conservation', exact: true }))
@@ -1073,6 +1075,8 @@ const GESTES = [
       // Une facture à une entreprise dit le taux des pénalités de retard : le dossier n'en a pas aux paramètres, la mention s'ajoute.
       const mentions = page.locator('#mentions')
       await mentions.fill(`${await mentions.inputValue()}\nPénalités de retard : trois fois le taux d’intérêt légal (mention fictive).`)
+      // Et la date de règlement d'une facture à une entreprise (FAC-061, L441-9), que la validation exige.
+      if (!(await page.locator('#date-echeance').inputValue())) await page.locator('#date-echeance').fill(new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10))
       n = (await journal(page)).length
       await page.getByRole('button', { name: 'Valider la facture', exact: true }).click()
       await acompte.getByText(/^M2026-\d{4}/).waitFor({ timeout: 10000 })
@@ -1645,7 +1649,7 @@ const GESTES = [
         bouton.click(),
       ])
       if (!/\.zip$/i.test(telechargement.suggestedFilename())) throw new Error(`le fichier téléchargé n’est pas un ZIP : ${telechargement.suggestedFilename()}`)
-      await page.getByText(/^Paquet d’archive téléchargé : \d+ fichier\(s\)/).waitFor({ timeout: 30000 })
+      await page.getByText(/^Paquet d’archive téléchargé\s: \d+ fichiers?/).waitFor({ timeout: 30000 })
       await uneSeuleFois(page, 0, 'rpc enregistrer_paquet_telecharge')
       await page.goto(`${BASE_DU_BANC}#/dossiers/d9/informations`)
       await page.getByTestId('depart-du-client').getByText(/Tous les paquets sont téléchargés/).first().waitFor({ timeout: 15000 })
@@ -1659,7 +1663,7 @@ const GESTES = [
       await bouton.click()
       await page.locator(FENETRE_DU_DEPART).getByRole('button', { name: 'Conserver jusqu’au 31/12/2035', exact: true }).click()
       await refusDit(page, alertes)
-      await carte.getByText(/^Rien n’a changé : Refus joué par le banc/).waitFor({ timeout: 10000 })
+      await carte.getByText(/^Rien n’a changé\s: Refus joué par le banc/).waitFor({ timeout: 10000 })
       await reclicable(bouton)
     },
   },
