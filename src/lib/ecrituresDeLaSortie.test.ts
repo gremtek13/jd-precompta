@@ -150,8 +150,12 @@ describe('la migration préparée n° 30', () => {
   })
 
   it('la garde des lignes : sous le réglage, l’insertion du super-administrateur (la restauration), le retrait en cascade', () => {
-    const debut = texte.indexOf('create function public.garder_lignes_de_la_sortie()')
-    const garde = texte.slice(debut, texte.indexOf('create trigger ecritures_brouillon_sortie_lignes ', debut))
+    const debut = texte.search(/create function public\.garder_lignes_de_la_sortie\(\)/i)
+    expect(debut).toBeGreaterThanOrEqual(0)
+    const suite = texte.slice(debut)
+    const fin = suite.search(/create trigger ecritures_brouillon_sortie_lignes /i)
+    expect(fin).toBeGreaterThan(0)
+    const garde = suite.slice(0, fin)
     expect(garde).toContain('language plpgsql security definer set search_path = public as $$')
     expect(garde).toContain("v_reglage text := coalesce(current_setting('jd.ecriture_sortie', true), '');")
     expect(garde).toContain('if not exists (select 1 from public.dossiers d where d.id = old.dossier_id) '
