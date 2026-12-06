@@ -24,6 +24,7 @@
 import { chromium } from 'playwright-core'
 import { existsSync, readdirSync } from 'node:fs'
 import { BASE_DU_BANC } from './ecrituresLibres.mjs'
+import { attendreLEtat } from './attente.mjs'
 import {
   VISITES, VISITES_BANQUE_CLIENT, VISITES_CABINET_NEUF, VISITES_CAISSE_CLIENT, VISITES_CLIENT, VISITES_DOCUMENTS_CLIENT, VISITES_MEMBRE, preparerLaPasse,
 } from './debordements.mjs'
@@ -130,7 +131,7 @@ for (const { dossier, onglet, chemin, nom, apres } of visites.filter((v) => v.no
   try {
     // Le chargement aussi : un banc engorgé qui n'ouvre pas la page dans les 30 s fait une visite non jouée, pas la fin du passage.
     await page.goto(`${BASE_DU_BANC}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
-    await page.waitForTimeout(900)
+    await attendreLEtat(page)
     await apres(page)
   } catch (e) {
     nonJouees += 1

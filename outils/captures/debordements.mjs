@@ -84,6 +84,7 @@ import {
 } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { boutonOuGeste, ouvrirLeMenuDeLigne } from './menuDeLigne.mjs'
+import { attendreLEtat } from './attente.mjs'
 
 // LA CAISSE (ligne 26.6, étape C4) : `CAISSE=1` joue l'onglet Caisse et la fiche de son versement d'espèces, le drapeau
 // `CAISSE_EXPORTEE` (src/lib/caisse.ts) levé dans la copie de travail le temps du banc — jamais commité. Baissé, l'adresse
@@ -279,7 +280,7 @@ const VISITES_DE_L_EXPORT = [
 const avecLevier = async (page, cle, valeur) => {
   await page.evaluate(([c, v]) => localStorage.setItem(c, v), [cle, valeur])
   await page.reload()
-  await page.waitForTimeout(900)
+  await attendreLEtat(page)
 }
 const sansLevier = (page, cle) => page.evaluate((c) => localStorage.removeItem(c), cle)
 const sansPanneau = async (page) => {
@@ -3091,7 +3092,7 @@ const cabinetNeuf = async (page, valeur) => {
   if ((await page.evaluate(() => localStorage.getItem('banc-cabinet-neuf'))) === valeur) return
   await page.evaluate((v) => localStorage.setItem('banc-cabinet-neuf', v), valeur)
   await page.reload()
-  await page.waitForTimeout(900)
+  await attendreLEtat(page)
 }
 const ongletNeuf = (onglet, verifier) => ({
   nom: `cabinet-neuf/dossier-${onglet}`, chemin: `#/dossiers/dn/${onglet}`, sansAssistant: true,
@@ -3391,7 +3392,7 @@ export const VISITES_BANQUE_CLIENT = [
       if ((await page.evaluate(() => localStorage.getItem('banc-client-basculee'))) !== '1') {
         await page.evaluate(() => localStorage.setItem('banc-client-basculee', '1'))
         await page.reload()
-        await page.waitForTimeout(900)
+        await attendreLEtat(page)
       }
       await fermerLesFenetres(page)
       await boutonDeFacture(page, 'F2026-0024', 'Encaissements').click()
@@ -3420,7 +3421,7 @@ export const VISITES_BANQUE_CLIENT = [
       if ((await page.evaluate(() => localStorage.getItem('banc-client-basculee'))) !== '1') {
         await page.evaluate(() => localStorage.setItem('banc-client-basculee', '1'))
         await page.reload()
-        await page.waitForTimeout(900)
+        await attendreLEtat(page)
       }
       if (libelle) await page.locator('tr', { hasText: libelle }).getByRole('button', { name: 'Ouvrir', exact: true }).click()
       await page.getByText(attendu).first().waitFor({ timeout: 10000 })
@@ -3629,7 +3630,7 @@ for (const { dossier, onglet, chemin, nom, apres, fenetre, nav, sansAssistant, d
     page = await contexte.newPage()
     await page.goto(`${BASE}${chemin ?? `#/dossiers/${dossier}/${onglet}`}`)
   }
-  await page.waitForTimeout(900)
+  await attendreLEtat(page)
   // UNE VISITE DERRIÈRE UN DRAPEAU (`drapeau`) ne se joue que si le banc le sert levé — la balise `banc-drapeaux` que
   // vite.config.ts pose dans la page le dit ; baissé, elle se dit « non jouée », hors du total, et le total la compte à part.
   if (drapeau) {
