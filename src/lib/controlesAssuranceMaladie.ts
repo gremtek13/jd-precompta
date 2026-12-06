@@ -31,6 +31,7 @@
 //
 // Aucun libellé du relevé ne sort d'ici : un libellé se lit pour reconnaître l'organisme, jamais ne se recopie dans un mot.
 
+import { PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE } from './aidesDeLAssuranceMaladie'
 import { libelleExploitable } from './appariementBanque'
 import { natureDuCompte } from './affectationBanque'
 import { retenusParLesVentes } from './associationsAssuranceMaladieVue'
@@ -340,14 +341,14 @@ export const LIBELLE_EXERCICES_EN_ECART =
 export function detailDesCreditsSansPaiement(c: ControlesCalcules): string | undefined {
   if (c.creditsSansPaiement.length === 0) return undefined
   return `${lesDu(c.creditsSansPaiement.length, 'crédit', 'crédits')} ${enumeres(c.creditsSansPaiement.map(creditDit))}. Dans Banque, la fiche du crédit dit ce que les `
-    + 'paiements importés de ces jours-là font. S’il rembourse le praticien comme assuré, c’est un virement personnel.'
-    + filtreDesCredits(c, c.creditsSansPaiement.map((x) => x.mouvementId))
+    + 'paiements importés de ces jours-là font. S’il rembourse le praticien comme assuré, c’est un virement personnel. '
+    + PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE + filtreDesCredits(c, c.creditsSansPaiement.map((x) => x.mouvementId))
 }
 
 export function detailDesCreditsHorsDesImports(c: ControlesCalcules): string | undefined {
   if (c.creditsHorsDesImports.length === 0) return undefined
   return `${lesDu(c.creditsHorsDesImports.length, 'crédit', 'crédits')} ${enumeres(c.creditsHorsDesImports.map(creditDit))}. Les paiements de ces jours-là s’importent `
-    + 'dans Banque, section « Paiements de l’assurance maladie ».'
+    + 'dans Banque, section « Paiements de l’assurance maladie ». ' + PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE
     + filtreDesCredits(c, c.creditsHorsDesImports.map((x) => x.mouvementId))
 }
 
