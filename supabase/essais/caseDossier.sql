@@ -1,5 +1,6 @@
--- LA CASE « DOSSIER » D'UN ACCÈS CLIENT (étape B6a ; la migration `case_dossier_de_l_acces`, préparée le 04/12/2026 :
--- supabase/preparees/20261204164000_case_dossier_de_l_acces.sql ; la conception : docs/conceptions/61-…, § 3.1 et § 6).
+-- LA CASE « DOSSIER » D'UN ACCÈS CLIENT (étape B6a ; la migration `case_dossier_de_l_acces`, préparée le 04/12/2026, collée
+-- par le cabinet sous supabase/schema/20261205180000_case_dossier_de_l_acces.sql, 296 ; la conception : docs/conceptions/61-…,
+-- § 3.1 et § 6).
 -- Le récit : HISTORIQUE.md, « 04/12/2026 — B6A : LA CASE « DOSSIER », PRÉPARÉE ». À rejouer après toute migration qui
 -- touche `memberships`, `changer_droits_acces`, `client_du_dossier`, `droits_sur_le_dossier`, la trace des droits,
 -- `documents_divers` ou `piece_textes_ocr` — et d'abord après B6c (`lectures_du_client_resserrees`, préparée le

@@ -262,9 +262,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // puis la seconde (293, par l'outil) rangée : 10 préparées, l'export à 293 ; puis `refus_libere_le_justificatif` (NDFREF)
     // et `case_dossier_de_l_acces` (B6a), préparées : 12 ; puis `plan_depuis_la_balance` (PC6, 294, collée le 04/12/2026)
     // rangée : 11 préparées, l'export à 294 ; puis `refus_libere_le_justificatif` (NDFREF, 295, par l'outil, le même jour)
-    // rangée : l'export à 295.
+    // rangée : l'export à 295 ; puis `case_dossier_de_l_acces` (B6a, 296, collée par le cabinet sous 20261205180000) rangée :
+    // l'export à 296.
     expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(295)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(296)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc
@@ -331,7 +332,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // jour : la garde de tête et la restrictive sous condition d'INAL5 (291, collée) rangées à leur tour. Puis 24 : CODEMAIL
     // (sa garde de tête et sa garde de fin) et ACCES1 (sa garde de tête) préparées ; puis 22 : les deux de CODEMAIL (292, par
     // l'outil) rangés dans l'export ; puis 21 : la garde de tête d'ACCES1 (293, par l'outil) rangée à son tour. Puis 24 :
-    // NDFREF et B6a préparées ; puis 23 : la garde de tête de PC6 (294, collée le 04/12/2026) rangée dans l'export.
+    // NDFREF et B6a préparées ; puis 23 : la garde de tête de PC6 (294, collée le 04/12/2026) rangée dans l'export. La garde de
+    // tête de B6a (296, collée) rangée à son tour : le plancher reste à 23, les préparées du 04 et du 05/12/2026 l'excédant.
     expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(23)
   })
 

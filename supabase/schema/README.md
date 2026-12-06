@@ -76,7 +76,7 @@ qu'on cesse alors de le croire. Vérifié en s'y faisant prendre.
 
 **Une seule forme sert dans tout ce fichier, celle-ci** : l'agrégat de la requête ci-dessus (`string_agg(… order by version)`,
 sans saut de ligne final) et la boucle shell qui en retire le saut de ligne final par `head -c -1`, sur les fichiers triés par nom. C'est celle des valeurs relevées en
-production et sur les répliques (170 à 295 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
+production et sur les répliques (170 à 296 fichiers). La forme voisine — la même boucle de lignes passée telle quelle à
 `md5sum`, ou `md5(string_agg(…) || E'\n')` côté base — est tout aussi cohérente d'un côté à l'autre, et rend une AUTRE valeur
 (`e0bc3dfdf2af339129674a79a776c38e` à 269 fichiers, `98e4daae449cf2bb8deb557d3eeebd1d` à 272) : aucun paragraphe ne l'emploie, et
 une valeur de cette forme ne se compare jamais à celles d'ici.
@@ -1338,6 +1338,22 @@ contrôles, égaux en production et dans le dépôt : la dérive, 295 fichiers, 
 socle inchangés (4 014 `309f7171…`, 85 `9f871c56…`). Sur une copie de `copie_a_293` portée à 295 (PC6 puis NDFREF, chacune sous sa
 ligne d'historique) : les mêmes trois valeurs et les deux corps ; `refusLibereLeJustificatif.sql` 17/17 (quatre mutations
 mordent), `notesDeFrais.sql` 84/84, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, 8 EN ATTENTE. Son retour reste dans
+`supabase/preparees/retour/`.
+
+**Collée par le cabinet, `20261205180000_case_dossier_de_l_acces` (296, B6a)** — le commit qui la range ici ne se fusionne
+qu'après le collage, une fois la ligne d'historique et les trois valeurs ci-dessous lues en production (son texte porte un
+`drop constraint` : l'outil ne l'applique pas). Elle pose `memberships.droit_dossier` (vraie pour chaque accès d'avant elle,
+fausse par défaut), sa garde `garder_droit_dossier` (« Banque », « Caisse » et « Achats » la supposent, 23514), la forme à neuf
+de `changer_droits_acces` (celles à huit, cinq, quatre et trois l'appellent), `lit_le_dossier`, `doublon_au_depot`,
+`documents_divers.deposant` et son index ; elle récrit `client_du_dossier`, `droits_sur_le_dossier`, `tracer_les_droits` et la
+contrainte du droit de la trace ; aucune policy. Elle entre ici sous sa version, texte inchangé à l'octet (34 478 caractères,
+une seule instruction, `0b42ccfb5b101685b7de51f3914f5631`, l'empreinte du fichier préparé). `documents_divers` étant du socle,
+`socle/1_tables_sans_migration.sql` est rendu de nouveau (la colonne et l'index). Les trois contrôles attendus, relevés sur une
+copie de `copie_a_293` portée à 295 (PC6, NDFREF) puis à 296 par le bloc à coller joué tel quel sous `proprietaire` (le rôle de
+l'éditeur SQL, `postgres`, sur la réplique), égaux au dépôt : la dérive, 296 fichiers, `e16a9e73e1cfd55acd1574f73839a332` ; le
+socle, 86 instructions, `f999c1286182ce85c99eff1624d4244f` ; l'inventaire, 4 022 objets, `e909108ec159a23077f3158418e33e50`
+(huit de plus : deux colonnes, un index, un déclencheur, quatre fonctions). Le bloc rejoué se refuse sous la garde de tête ;
+`caseDossier.sql` 79/79, `rls.sql` 343 · 1 531 · 0 · 207 sur 207, 8 EN ATTENTE. Son retour reste dans
 `supabase/preparees/retour/`.
 
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS

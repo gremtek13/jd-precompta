@@ -968,6 +968,10 @@ export interface DocumentDivers {
   // reste dans cette table (pas déplacé) pour que le rattachement soit réversible.
   attached_to_cotisation_id: string | null
   created_at: string
+  // Le compte qui a déposé le document (B6a, `case_dossier_de_l_acces`, 296 : `auth.uid()` par défaut, nul pour ce qui
+  // précède la migration) ; B6c en fera la lecture d'un accès sans « Dossier ». FACULTATIF : une lecture par liste de
+  // colonnes ne le demande pas, et une sauvegarde d'avant la migration ne le porte pas.
+  deposant?: string | null
 }
 
 // La note interne du cabinet sur une pièce ou un document (migration notes_internes_du_cabinet, espace client P0) :
@@ -1193,6 +1197,12 @@ export interface Membership {
   droit_achats?: boolean
   droit_frais?: boolean
   droit_documents?: boolean
+  // LA CASE « DOSSIER » (espace client, étape B6a ; migration `case_dossier_de_l_acces`, 296, collée par le cabinet — voir
+  // lib/caseDossier.ts) : la lecture de tout le dossier, vraie pour chaque accès d'avant elle, fausse par défaut pour un accès
+  // neuf ; « Banque », « Caisse » et « Achats » la supposent (`garder_droit_dossier`, 23514) ; posée par
+  // `changer_droits_acces` à neuf paramètres seule. FACULTATIVE : une lecture par liste de colonnes ne la demande que sous
+  // `CASE_DOSSIER_PREVUE`, et une sauvegarde d'avant elle ne la porte pas.
+  droit_dossier?: boolean
 }
 
 // LA TRACE DES DROITS D'UN ACCÈS CLIENT (étape P1-trace ; migration `trace_des_droits`, en production depuis le 07/11/2026 —

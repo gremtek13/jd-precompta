@@ -382,8 +382,8 @@ const MODULE_DE_CHAQUE_CASE: Readonly<Record<Domaine, Module>> = {
   achats: 'espace_client',
   frais: 'espace_client',
   documents: 'espace_client',
-  // « Dossier » (B6a, conception 61, la migration `case_dossier_de_l_acces`, préparée le 04/12/2026) : la lecture de tout le
-  // dossier — ses pièces, ses documents —, du socle comme « Mes pièces » (B6A-Q1, recommandé, pas encore tranché).
+  // « Dossier » (B6a, conception 61, la migration `case_dossier_de_l_acces`, rangée dans l'export sous 296) : la lecture de
+  // tout le dossier — ses pièces, ses documents —, du socle comme « Mes pièces » (B6A-Q1 (A), tranchée le 04/12/2026).
   dossier: 'socle',
 }
 

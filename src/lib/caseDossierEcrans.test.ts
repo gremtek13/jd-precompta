@@ -6,41 +6,31 @@ import {
 } from './caseDossier'
 import {
   AUCUN_DROIT, ceQueDitLaCaseDossier, definitionDe, demandeDeChangement, demandeDeChangementSelonLaForme, DOMAINES,
-  domainesSelonLaCaseDossier, domainesSelonLesMigrations, droitsDeLaLigne, droitsParDossier, formeDeChangerDroitsAcces,
+  domainesSelonLaCaseDossier, domainesSelonLesMigrations, droitsDeLaLigne, droitsParDossier,
   formeDeChangerDroitsAccesSelon, refusDeLaCaseDossierDansLAcces, type DroitsAcces,
 } from './droitsAcces'
 import { MODULE_DE_LA_CASE, MODULE_DES_CASES_PREPAREES, moduleDeLaCase, modulesDesCasesSelon } from './modulesDuCabinet'
 import { droitsDeLaTraceSelon } from './traceDesDroitsVue'
 import { avecLaCaseDossierALaRestauration, contenuALaRestauration } from './sauvegarde'
 
-// B6b, LES ÉCRANS DE LA CASE « DOSSIER » (conception 61, § 3 et § 6) : tout derrière `CASE_DOSSIER_PREVUE`. Baissé, rien ne
-// change au caractère près (les sept cases, la forme à huit, les colonnes d'hier, la sauvegarde telle quelle) ; levé, chaque
-// fonction est jouée ici par son paramètre, état par état.
+// B6b, LES ÉCRANS DE LA CASE « DOSSIER » (conception 61, § 3 et § 6) : tout derrière `CASE_DOSSIER_PREVUE`, levé depuis que la
+// migration est rangée dans l'export (296). Levé, les constantes des modules portent la case « Dossier », et chaque fonction est
+// jouée ici par son paramètre, état par état ; baissé — rien ne change au caractère près (les sept cases, la forme à huit, les
+// colonnes d'hier, la sauvegarde telle quelle) —, l'état d'avant est forcé par `vi.mock` dans caseDossierEcrans.baisse.test.ts.
 
 const droits = (d: Partial<DroitsAcces>): DroitsAcces => ({ ...AUCUN_DROIT, ...d })
 
-describe('le drapeau baissé : rien ne change', () => {
-  it('est baissé tant que la migration n’est pas collée', () => {
-    expect(CASE_DOSSIER_PREVUE).toBe(false)
-  })
-
-  it('les cases, leur module, la forme de `changer_droits_acces` et les colonnes lues sont celles d’hier', () => {
-    expect(DOMAINES.map((d) => d.domaine)).toEqual(domainesSelonLesMigrations(true, true).map((d) => d.domaine))
-    expect(DOMAINES.some((d) => d.domaine === 'dossier')).toBe(false)
-    expect(Object.keys(MODULE_DE_LA_CASE)).not.toContain('dossier')
-    expect(MODULE_DES_CASES_PREPAREES).toEqual({ dossier: 'socle' })
-    expect(formeDeChangerDroitsAccesSelon(true, true, false)).toBe(formeDeChangerDroitsAcces(true, true))
-    expect(demandeDeChangement('m1', 'banque', true)).not.toHaveProperty('p_dossier')
-    expect(colonnesAvecLaCaseDossier('dossier_id, droit_ventes', false)).toBe('dossier_id, droit_ventes')
-    expect(droitsDeLaTraceSelon(false)).not.toContain('dossier')
-    // La garde redite se tait : ni la colonne ni la garde n'existent en base.
-    expect(refusDeLaCaseDossierDansLAcces(droits({}), 'banque', true, false)).toBeNull()
-  })
-
-  it('la sauvegarde restaure telle quelle : aucune clé de plus', () => {
-    const contenu = { memberships: [{ id: 'm1', droit_banque: true }], documents_divers: [{ id: 'doc1' }] }
-    expect(avecLaCaseDossierALaRestauration(contenu, false)).toBe(contenu)
-    expect(contenuALaRestauration(contenu, false)).toEqual(contenu)
+describe('le drapeau levé avec le collage (296) : les constantes portent la case', () => {
+  it('est levé, et les constantes des modules le lisent', () => {
+    expect(CASE_DOSSIER_PREVUE).toBe(true)
+    expect(DOMAINES.map((d) => d.domaine)).toEqual(domainesSelonLaCaseDossier(true, true, true).map((d) => d.domaine))
+    expect(DOMAINES.at(-1)?.domaine).toBe('dossier')
+    expect(MODULE_DE_LA_CASE.dossier).toBe('socle')
+    expect(MODULE_DES_CASES_PREPAREES).toEqual({})
+    expect(demandeDeChangement('m1', 'banque', true)).toEqual(demandeDeChangementSelonLaForme(9, 'm1', 'banque', true))
+    expect(demandeDeChangement('m1', 'banque', true)).toHaveProperty('p_dossier', null)
+    // La garde redite parle : « Banque » sans « Dossier » se refuse avant le clic.
+    expect(refusDeLaCaseDossierDansLAcces(droits({}), 'banque', true, CASE_DOSSIER_PREVUE)).toBe(REFUS_SANS_LA_CASE_DOSSIER)
   })
 })
 

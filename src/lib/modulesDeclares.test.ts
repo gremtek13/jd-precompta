@@ -286,13 +286,14 @@ describe('le relevé, éprouvé par des défauts plantés', () => {
     expect(fautesDesCases([...MIGRATIONS, { texte: '-- add column droit_cite boolean' }])).toEqual([])
   })
 
-  it('une case préparée (B6a) : sans sa déclaration, une faute ; déclarée aux deux tables, une faute', () => {
+  it('la case « Dossier » (B6a, 296) : déclarée au socle, aucune case préparée ; sans sa déclaration, une faute ; déclarée aux deux tables, une faute', () => {
     expect(colonnesDesDroits(MIGRATIONS)).toContain('droit_dossier')
-    expect(MODULE_DES_CASES_PREPAREES).toEqual({ dossier: 'socle' })
-    expect(fautesDesCasesSelon(MIGRATIONS, MODULE_DE_LA_CASE, {})).toEqual(['la case « droit_dossier » sans module'])
-    expect(fautesDesCasesSelon(MIGRATIONS, { ...MODULE_DE_LA_CASE, dossier: 'socle' }, MODULE_DES_CASES_PREPAREES))
-      .toEqual(['la case « droit_dossier » déclarée deux fois'])
-    expect(fautesDesCasesSelon(MIGRATIONS, { ...MODULE_DE_LA_CASE, dossier: 'socle' }, {})).toEqual([])
+    expect(MODULE_DE_LA_CASE.dossier).toBe('socle')
+    expect(MODULE_DES_CASES_PREPAREES).toEqual({})
+    const sansDossier = Object.fromEntries(Object.entries(MODULE_DE_LA_CASE).filter(([d]) => d !== 'dossier'))
+    expect(fautesDesCasesSelon(MIGRATIONS, sansDossier, {})).toEqual(['la case « droit_dossier » sans module'])
+    expect(fautesDesCasesSelon(MIGRATIONS, MODULE_DE_LA_CASE, { dossier: 'socle' })).toEqual(['la case « droit_dossier » déclarée deux fois'])
+    expect(fautesDesCasesSelon(MIGRATIONS, MODULE_DE_LA_CASE, MODULE_DES_CASES_PREPAREES)).toEqual([])
   })
 
   it('une Edge Function ajoutée sans module, ou retirée en gardant le sien ; un usage de send-email sans module ; un type admis hors de QUI_PEUT_QUOI', () => {

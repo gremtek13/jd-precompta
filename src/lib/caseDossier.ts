@@ -1,19 +1,22 @@
 import type { Domaine } from './droitsAcces'
 
 // LA CASE « DOSSIER » D'UN ACCÈS CLIENT (espace client, ligne 51.5, étape B6a ; conception 61, B6-Q1 à B6-Q8 tranchées (A) par
-// le cabinet le 04/12/2026). La migration `case_dossier_de_l_acces` (supabase/preparees/20261204164000, PRÉPARÉE, pas
-// appliquée) pose la neuvième case, `memberships.droit_dossier` — la lecture de tout le dossier, celle de chaque accès
-// d'aujourd'hui (B6-Q8) —, sa garde (« Banque », « Caisse » et « Achats » la supposent, 23514, B6-Q2), la forme à neuf de
-// `changer_droits_acces`, le prédicat `lit_le_dossier` que B6c donnera aux lectures, `documents_divers.deposant` et
-// `doublon_au_depot`. Ce module en tient la règle et les mots ; B6b les a branchés (l'onglet Accès, la lecture des droits, la
-// sauvegarde, le dépôt du client), tous derrière ce drapeau : baissé, aucun écran ne s'en sert. Il n'importe qu'un type : ni la base, ni le réseau, ni l'horloge (caseDossier.test.ts le relit, et
+// le cabinet le 04/12/2026). La migration `case_dossier_de_l_acces` (supabase/schema/20261205180000, 296, collée par le
+// cabinet dans l'éditeur SQL : son texte porte un `drop constraint`) pose la neuvième case, `memberships.droit_dossier` — la
+// lecture de tout le dossier, celle de chaque accès d'avant elle (B6-Q8) —, sa garde (« Banque », « Caisse » et « Achats » la
+// supposent, 23514, B6-Q2), la forme à neuf de `changer_droits_acces`, le prédicat `lit_le_dossier` que B6c donnera aux
+// lectures, `documents_divers.deposant` et `doublon_au_depot`. Ce module en tient la règle et les mots ; B6b les a branchés
+// (l'onglet Accès, la lecture des droits, la sauvegarde, le dépôt du client), derrière ce drapeau. Il n'importe qu'un type : ni la base, ni le réseau, ni l'horloge (caseDossier.test.ts le relit, et
 // confronte chaque mot au texte de la migration et de son retour ; l'essai en base : supabase/essais/caseDossier.sql).
 
 /**
- * Baissé : aucun écran ne lit ni n'écrit la case. Il se lève avec B6b, le jour même du collage de la migration (conception 61,
- * § 6.2) : avant, l'onglet Accès ne saurait pas la cocher, et un accès créé entre les deux ne recevrait pas « Banque » (23514).
+ * Levé dans le commit qui range la migration dans l'export (296), fusionné après son collage seulement (conception 61, § 6.2) :
+ * l'onglet Accès lit et coche la case, la sauvegarde la porte, le dépôt du client lit `doublon_au_depot`. Avant le collage, une
+ * colonne absente aurait fait échouer ces lectures ; entre le collage et la mise en ligne, l'écran d'hier ne sait pas la cocher,
+ * et un accès créé entre les deux ne reçoit pas « Banque », « Caisse » ni « Achats » (23514). L'état baissé reste éprouvé par
+ * les tests qui le forcent (`vi.mock`) tant que son code existe.
  */
-export const CASE_DOSSIER_PREVUE = false
+export const CASE_DOSSIER_PREVUE = true
 
 /**
  * Les lectures du client resserrées par la case (B6c, conception 61, § 3.1) — baissé tant que la migration du resserrement

@@ -17,6 +17,12 @@ vi.mock('../../lib/situationsPubliees', async (importOriginal) => ({
   SITUATIONS_PUBLIEES_EXPORTEES: true,
 }))
 vi.mock('../../lib/troisCasesDeLAcces', () => ({ TROIS_CASES_EXPORTEES: true }))
+// La case « Dossier » (B6a, rangée dans l'export sous 296) baissée : ce fichier joue B1 seul, la forme à HUIT ; la forme à
+// neuf, qui envoie aussi `p_dossier`, se joue dans AccesTab.caseDossier.test.tsx.
+vi.mock('../../lib/caseDossier', async (importOriginal) => ({
+  ...await importOriginal<typeof import('../../lib/caseDossier')>(),
+  CASE_DOSSIER_PREVUE: false,
+}))
 // La migration des documents (B2) : ses deux états joués par un accesseur — baissé, l'état d'avant le 03/12/2026 ; levé,
 // l'état réel depuis, la case « Documents » dit ce qu'elle ouvre (étape B3a).
 const drapeau = vi.hoisted(() => ({ documents: false, achats: false, frais: false }))

@@ -150,7 +150,7 @@ export function relancesDeDemandesBaissees(source: string): string {
 
 /**
  * La constante de send-email qui relit la case « Dossier » de l'accès relancé (B6C-Q3 (A)), telle qu'elle est servie : baissée
- * tant que la migration `case_dossier_de_l_acces` (B6a, préparée) n'est pas collée.
+ * jusqu'au redéploiement de send-email qui suit le collage de `case_dossier_de_l_acces` (B6a, rangée dans l'export sous 296).
  */
 export const CASE_DOSSIER_BAISSEE = 'const CASE_DOSSIER_EN_BASE = false'
 /** La même, levée : la source du jour où B6a sera en base, et la fonction redéployée avant B6c. */
@@ -507,13 +507,19 @@ export const SITUATIONS_PUBLIEES_EXPORTEE = fichiersDuSchema().some((f) => /\/\d
 // leurs quatre clés, sauf `plateforme-agreee`, qui lit « achats » (B4r).
 export const TROIS_CASES_EXPORTEE = fichiersDuSchema().some((f) => /\/\d{14}_trois_cases_de_l_acces\.sql$/.test(f.chemin))
 
+// LE MOT « DOSSIER » (B6a ; la migration `case_dossier_de_l_acces`, rangée dans l'export sous 296) : depuis qu'elle y est,
+// `client_du_dossier` lit `droit_dossier` et `droits_sur_le_dossier` rend la clé `dossier` (le cabinet, ou l'accès qui porte la
+// case). Elle suppose B1 : un monde d'avant B1 (`troisCasesEnBase` à faux) ne la porte pas. Les Edge Functions ne lisent que
+// leurs clés ; `send-email` relit la colonne elle-même, sous sa constante `CASE_DOSSIER_EN_BASE`.
+export const CASE_DOSSIER_EXPORTEE = fichiersDuSchema().some((f) => /\/\d{14}_case_dossier_de_l_acces\.sql$/.test(f.chemin))
+
 /**
  * La case de `memberships` que chaque droit lit dans `client_du_dossier` (migration `droits_des_acces_clients`, étape
  * P1 ; « caisse » depuis la migration `caisse_du_client`) : `true` pour « membre » (un accès quelconque) ; tout autre mot
  * ne vaut rien. `fonctionsEdge.test.ts` confronte cette table, et les deux suivantes, au texte de la migration.
  */
 export function casesDesDroitsSelon(
-  caisseExportee: boolean, comptesExportee: boolean, troisCasesExportee: boolean,
+  caisseExportee: boolean, comptesExportee: boolean, troisCasesExportee: boolean, caseDossierExportee: boolean,
 ): Readonly<Record<string, string | true>> {
   return {
     membre: true,
@@ -522,14 +528,22 @@ export function casesDesDroitsSelon(
     ...(caisseExportee ? { caisse: 'droit_caisse' } : {}),
     ...(comptesExportee ? { comptes: 'droit_comptes' } : {}),
     ...(troisCasesExportee ? { achats: 'droit_achats', frais: 'droit_frais', documents: 'droit_documents' } : {}),
+    ...(caseDossierExportee ? { dossier: 'droit_dossier' } : {}),
   }
 }
 export const CASES_DES_DROITS: Readonly<Record<string, string | true>> =
-  casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE)
+  casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE, CASE_DOSSIER_EXPORTEE)
+
+/** Les cases de B1 et de B6a dans un monde : B6a suppose B1, et un monde d'avant B1 n'a ni l'une ni l'autre. */
+function casesDeB1EtB6a(monde: Monde): { troisCases: boolean; caseDossier: boolean } {
+  const troisCases = monde.troisCasesEnBase ?? TROIS_CASES_EXPORTEE
+  return { troisCases, caseDossier: troisCases && CASE_DOSSIER_EXPORTEE }
+}
 
 /** `client_du_dossier(dossier, droit)` : un accès de l'appelant à CE dossier, qui porte ce droit. */
 export function clientDuDossier(monde: Monde, utilisateur: string | null, dossierId: unknown, droit: unknown): boolean {
-  const cases = casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, monde.troisCasesEnBase ?? TROIS_CASES_EXPORTEE)
+  const { troisCases, caseDossier } = casesDeB1EtB6a(monde)
+  const cases = casesDesDroitsSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, troisCases, caseDossier)
   if (!utilisateur || typeof droit !== 'string' || !Object.hasOwn(cases, droit)) return false
   const caseLue = cases[droit]
   return (monde.base.memberships ?? []).some((m) =>
@@ -542,7 +556,9 @@ type TermesDesDroits = Readonly<Record<string, readonly ('admin_du_dossier' | `c
  * Chaque clé de `droits_sur_le_dossier`, et ce qu'elle vaut : le OU de ses termes — `admin_du_dossier`, ou
  * `client_du_dossier` sous le droit nommé (`gere_les_ventes`, `gere_la_banque` et `gere_la_caisse` déroulées).
  */
-export function droitsDuDossierSelon(caisseExportee: boolean, comptesExportee: boolean, troisCasesExportee: boolean): TermesDesDroits {
+export function droitsDuDossierSelon(
+  caisseExportee: boolean, comptesExportee: boolean, troisCasesExportee: boolean, caseDossierExportee: boolean,
+): TermesDesDroits {
   return {
     cabinet: ['admin_du_dossier'],
     membre: ['client_du_dossier:membre'],
@@ -555,15 +571,16 @@ export function droitsDuDossierSelon(caisseExportee: boolean, comptesExportee: b
       frais: ['admin_du_dossier', 'client_du_dossier:frais'],
       documents: ['admin_du_dossier', 'client_du_dossier:documents'],
     } : {}),
+    ...(caseDossierExportee ? { dossier: ['admin_du_dossier', 'client_du_dossier:dossier'] } : {}),
   }
 }
 export const DROITS_DU_DOSSIER: TermesDesDroits = droitsDuDossierSelon(
-  CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE)
+  CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, TROIS_CASES_EXPORTEE, CASE_DOSSIER_EXPORTEE)
 
 /** `droits_sur_le_dossier(dossier)` : l'objet que la fonction SQL rend, une case par clé. */
 export function droitsSurLeDossier(monde: Monde, utilisateur: string | null, dossierId: unknown): Record<string, boolean> {
-  const termesDesDroits = droitsDuDossierSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE,
-    monde.troisCasesEnBase ?? TROIS_CASES_EXPORTEE)
+  const { troisCases, caseDossier } = casesDeB1EtB6a(monde)
+  const termesDesDroits = droitsDuDossierSelon(CAISSE_DU_CLIENT_EXPORTEE, SITUATIONS_PUBLIEES_EXPORTEE, troisCases, caseDossier)
   return Object.fromEntries(Object.entries(termesDesDroits).map(([cle, termes]) => [cle, termes.some((terme) =>
     terme === 'admin_du_dossier'
       ? adminDuDossier(monde, utilisateur, dossierId)

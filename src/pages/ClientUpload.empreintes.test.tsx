@@ -18,6 +18,15 @@ const monde = vi.hoisted(() => ({
   insertErreur: null as Error | null,
 }))
 
+// L'ÉTAT D'AVANT LA CASE « DOSSIER » (B6a, rangée dans l'export sous 296) : le doublon lu par `fichierDejaPresent`, l'auteur
+// nul accepté — éprouvé tant que son code existe. Le dépôt sous la case levée (le doublon demandé à `doublon_au_depot`,
+// l'auteur de la session exigé) se joue dans lib/depotCaseDossier.test.ts ; l'écran sous la case relue, dans
+// ClientUpload.lecturesResserrees.test.tsx.
+vi.mock('../lib/caseDossier', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../lib/caseDossier')>()),
+  CASE_DOSSIER_PREVUE: false,
+}))
+
 vi.mock('../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
