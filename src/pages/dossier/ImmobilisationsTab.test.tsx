@@ -1,6 +1,7 @@
 import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImmobilisationsTab from './ImmobilisationsTab'
+import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import type { Categorie, EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from '../../lib/types'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { NON_VALIDEE } from '../../test/ecritures'
@@ -797,6 +798,14 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer comme immobilisation' }))
     await screen.findByText('La durée d’amortissement est un nombre entier d’années, au moins un.')
     expect(faux.inserees).toHaveLength(0)
+  })
+
+  // NOT-032 et NOT-033 (lib/inscriptionAuRegistre.ts) : la phrase, sous la présentation des candidates.
+  it('dit quels biens s’inscrivent au registre et ce que l’inscription emporte', async () => {
+    poser([], { pieces: [candidate] })
+    monter()
+    const phrase = await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
+    expect(phrase.previousElementSibling!.textContent).toContain('Achats validés de')
   })
 
   it('demande la nature avant d’enregistrer : c’est elle qui donne le compte d’amortissement', async () => {

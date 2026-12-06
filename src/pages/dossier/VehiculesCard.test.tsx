@@ -254,11 +254,14 @@ describe('VehiculesCard', () => {
     monter(2025)
     await screen.findByText(/^Le barème couvre le carburant/)
     expect(screen.queryByText(/quarante premiers kilomètres/)).toBeNull()
+    expect(screen.queryByText(/covoiturage/)).toBeNull()
     cleanup()
     faux.vehicules = [vehicule()]
     monter(2025)
     const phrase = await screen.findByText(/^Le trajet entre le domicile et le lieu d’exercice se déduit pour ses quarante premiers kilomètres/)
     expect(phrase.textContent).toContain('BOI-BNC-BASE-40-60-40-10, § 40')
+    // NOT-099 (lib/covoiturageProfessionnel.ts) : le covoiturage, dans le même paragraphe que le trajet.
+    expect(phrase.textContent).toContain('ne se déduisent que nets de ces remboursements (notice 2035, renvoi 12, citant BOI-BNC-BASE-40-60-40-20, § 25)')
   })
 
   // CADRE7-Q2 (A), 17/11/2026 : les deux champs du véhicule inscrit au registre.
