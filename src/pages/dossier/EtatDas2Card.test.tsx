@@ -16,6 +16,7 @@ vi.mock('../../lib/fec', async (original) => {
   return { ...vrai, telechargerTexte: (nom: string, contenu: string) => { telechargements.push({ nom, contenu }) } }
 })
 
+import { PHRASE_DE_LA_DAS2_DE_CESSATION } from '../../lib/das2DeCessation'
 import EtatDas2Card from './EtatDas2Card'
 import { etatDas2EnCsv } from '../../lib/etatDas2'
 
@@ -94,6 +95,9 @@ describe('EtatDas2Card', () => {
       + 'BOI-BIC-DECLA-30-70-20, § 420) : 1\u202f350,00\u00a0€ sur les 2\u202f700,00\u00a0€ à déclarer ci-dessus')
     expect(document.body.textContent).toContain('première infraction')
     expect(document.body.textContent).toContain('(CGI, art. 1738, 2 ; même BOFiP, § 430) : 15,00\u00a0€ pour 1 bénéficiaire.')
+    // GRP-053 (lib/das2DeCessation.ts) : le délai d'une cessation ou d'un décès, sous la phrase du seuil.
+    const cessation = screen.getByText(PHRASE_DE_LA_DAS2_DE_CESSATION)
+    expect(cessation.previousElementSibling!.textContent).toContain('Seuil :')
   })
 
   it('deux lignes peut-être d’un même bénéficiaire : l’attention, la somme réunie et le seuil, sur chacune ; l’export la porte', () => {
