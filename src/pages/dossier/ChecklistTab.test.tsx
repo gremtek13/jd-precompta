@@ -3443,12 +3443,12 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
       dossierId: 'dossier-de-test', etat: 'lus',
       imports: { lignes: imports, complete: true },
       paiements: { lignes: [], complete: true }, associations: { lignes: [], complete: true },
-    }) {
+    }, modele: ModeleComptable = TRESORERIE) {
     poser({ lignes: [ligne({ id: 'cpam', date: '2026-03-04', libelle: 'VIR CPAM FICTIF', montant: 123.45, statut: 'non_rapprochee', piece_id: null })] })
     assuranceMaladieDuTest.lecture = lecture
     return render(
       <AvecExercicesValides annees={[]}>
-        <ChecklistTab premiereAnneeTenue={null} codeNaf={codeNaf} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={() => {}} />
+        <ChecklistTab premiereAnneeTenue={null} codeNaf={codeNaf} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={modele} onNavigate={() => {}} />
       </AvecExercicesValides>,
     )
   }
@@ -3459,8 +3459,18 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
     const point = await screen.findByText(POINT)
     expect(point.closest('.check-ligne')?.textContent).not.toContain('FICTIF')
     expect(point.closest('.check-ligne')?.textContent).toContain('04/03/2026')
-    // SAN-037, SAN-039, BNC-036 : l'aide de l'assurance maladie, jamais un paiement importé, dite sous le point (lib/aidesDeLAssuranceMaladie.ts).
-    expect(point.closest('.check-ligne')?.textContent).toMatch(/n’est jamais un paiement importé\s:\sson crédit reste ici, et c’est une recette/)
+    // SAN-037, SAN-039, BNC-036 : l'aide de l'assurance maladie, que l'export CSV des paiements ne porte pas, dite sous le point
+    // d'un dossier en trésorerie (lib/aidesDeLAssuranceMaladie.ts, relue le 06/12/2026).
+    expect(point.closest('.check-ligne')?.textContent).toMatch(/n’est pas portée par l’export CSV des paiements\s:\sson crédit reste ici, et c’est une recette imposable/)
+    expect(point.closest('.check-ligne')?.textContent).toContain('de l’année de son encaissement en trésorerie')
+  })
+
+  it('le drapeau levé, un dossier de santé en engagement : le point se dit, sans la phrase des aides (relecture du 06/12/2026)', async () => {
+    assuranceMaladieDuTest.leve = true
+    monterAvec('86.90E', undefined, undefined, ENGAGEMENT)
+    const point = await screen.findByText(POINT)
+    expect(point.closest('.check-ligne')?.textContent).toContain('04/03/2026')
+    expect(point.closest('.check-ligne')?.textContent).not.toContain('Une aide de l’assurance maladie')
   })
 
   it('le drapeau baissé : rien, comme hier', async () => {
@@ -3476,7 +3486,7 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
     await screen.findByText(ANCRE)
     expect(screen.queryByText(POINT)).toBeNull()
     expect(screen.queryByText(/hors des périodes importées/)).toBeNull()
-    expect(screen.queryByText(/jamais un paiement importé/)).toBeNull()
+    expect(screen.queryByText(/n’est pas portée par l’export CSV/)).toBeNull()
   })
 
   // Une lecture des paiements refusée ne tait que leurs cinq points : jamais « les données du dossier » entières — la Vue

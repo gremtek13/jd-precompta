@@ -1480,6 +1480,9 @@ describe('ClotureTab — l’annexe 2035-E', () => {
         .toEqual([null, null, null, null])
       expect(annexe.aSaisir).toEqual(['EN', 'EK', 'EM', 'ER', 'EU', 'EV', 'AH'])
       expect(annexe.cadre).toEqual({ etat: 'a_dire' })
+      // Relecture fiscale du 06/12/2026 : le cadre non rempli renvoie aux neuf conditions de NOT-155, jamais à ses deux seules.
+      expect(screen.getByText(/^Cadre réservé aux mono-établissements, non rempli/).textContent)
+        .toMatch(/n’est alors pas à déposer sous les neuf conditions ci-dessous, toutes remplies\./)
     } finally {
       faux.saisies2035E = false
     }
@@ -1501,6 +1504,10 @@ describe('ClotureTab — l’annexe 2035-E', () => {
       // NOT-155 (comparaison n° 8) : les neuf conditions cumulatives de la dispense, dites sous l'annexe due.
       expect(screen.getByText(/^La dispense de la déclaration 1330-CVAE suppose, toutes ensemble, ces conditions : /).textContent)
         .toContain('pas une société civile de moyens')
+      // Relecture fiscale du 06/12/2026 : le cadre coché ne dit plus « pas à déposer » sous ses deux conditions seules, il
+      // renvoie aux neuf de NOT-155.
+      expect(screen.getByText(/^Cadre réservé aux mono-établissements : coché/).textContent)
+        .toContain('la 1330-CVAE n’est pas à déposer sous les neuf conditions ci-dessous, toutes remplies.')
       expect(screen.queryByText(/lignes? à saisir \(/)).toBeNull()
       await telecharger()
       const annexe = faux.annexes[0]!

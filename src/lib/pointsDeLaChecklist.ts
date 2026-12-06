@@ -1259,12 +1259,12 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     {
       id: 'assurance-maladie-credits-sans-paiement', label: LIBELLE_CREDITS_SANS_PAIEMENT, action: 'Voir ces crédits',
       nb: nombresAssuranceMaladie.creditsSansPaiement, cible: 'banque', severite: 'attention',
-      detail: controlesAM ? detailDesCreditsSansPaiement(controlesAM) : undefined,
+      detail: controlesAM ? detailDesCreditsSansPaiement(controlesAM, modele.mode) : undefined,
     },
     {
       id: 'assurance-maladie-credits-hors-des-imports', label: LIBELLE_CREDITS_HORS_DES_IMPORTS, action: 'Importer ces paiements',
       nb: nombresAssuranceMaladie.creditsHorsDesImports, cible: 'banque', severite: 'attention',
-      detail: controlesAM ? detailDesCreditsHorsDesImports(controlesAM) : undefined,
+      detail: controlesAM ? detailDesCreditsHorsDesImports(controlesAM, modele.mode) : undefined,
     },
     {
       id: 'assurance-maladie-paiements-sans-credit', label: LIBELLE_PAIEMENTS_SANS_CREDIT, action: 'Voir le relevé',
@@ -1443,9 +1443,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       }]
     })(),
     // Un bien inscrit au registre pour 500 € ou moins, que la tolérance couvrait (lib/bienInscritSousLeSeuil.ts ;
-    // BOI-BNC-BASE-40-60-30, § 150, § 160, § 190, § 210) : un choix, dit en mots neutres.
+    // BOI-BNC-BASE-40-60-30, § 150, § 160, § 180, § 190, § 210) : un choix, dit en mots neutres. En trésorerie seule : le détail
+    // cite le BOFiP des BNC (la déduction l'année du paiement), qui ne dit pas la règle d'un dossier d'engagement (relecture
+    // fiscale du 06/12/2026) ; le point reste dans la liste, à zéro.
     ...(() => {
-      const biens = entreesDeLaRepriseDesBiensIncompletes !== null || ouvertureIncomplete !== null ? []
+      const biens = modele.mode !== 'tresorerie' || entreesDeLaRepriseDesBiensIncompletes !== null || ouvertureIncomplete !== null ? []
         : biensInscritsSousLeSeuil({ biens: immobilisations, natures, ouverture: ouverture?.date ?? null, frontiere })
       return [{
         id: 'bien-inscrit-sous-le-seuil', label: LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL, action: 'Voir le registre',

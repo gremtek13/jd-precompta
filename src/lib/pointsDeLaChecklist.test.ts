@@ -1720,6 +1720,13 @@ describe('pointsDeLaChecklist — le registre relu (comparaison n° 4)', () => {
     expect(point({ ...registre, ouvertureIncomplete: '1 lue sur 2' }, 'mise-en-service-avant-l-acquisition')?.nb).toBe(1)
   })
 
+  it('le bien inscrit pour 500 € ou moins : muet en engagement (le BOFiP des BNC cité, relecture fiscale du 06/12/2026)', () => {
+    const engagement = { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' as const } }
+    expect(point(registre, 'bien-inscrit-sous-le-seuil', engagement)?.nb).toBe(0)
+    expect(point(registre, 'mise-en-service-avant-l-acquisition', engagement)?.nb).toBe(1)
+    expect(CONTEXTE.modele.mode).toBe('tresorerie')
+  })
+
   it('muets sur un bien acquis dans un exercice validé', () => {
     const valide = { ...CONTEXTE, anneesValidees: [2026], frontiere: '2026-12-31' }
     expect(point(registre, 'mise-en-service-avant-l-acquisition', valide)?.nb).toBe(0)
