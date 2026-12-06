@@ -59667,3 +59667,11 @@ La relecture adverse a relu les sources de six phrases du 04 au 06/12/2026. `lib
 `lib/bienInscritSousLeSeuil.ts` : « mobilier de bureau » (§ 180) et l'exception du § 190 (l'aspect non examiné sous 500 € HT d'acquisitions de mobilier de l'exercice, les mots de `lib/mobilierSousLeSeuil.ts`) ; le point `bien-inscrit-sous-le-seuil` reste à zéro hors de la trésorerie (le BOFiP des BNC).
 `lib/vehiculeElectriqueSousLeBareme.ts` : le § 125 ne nomme que l'électrique ; l'hybride rechargeable « par le même principe ».
 Reste : la carte Véhicules et l'onglet Informations, laissés à un autre lot, à garder par le mode là où ils montrent ces phrases.
+
+### 06/12/2026 — LA CARTE VÉHICULES EN TRÉSORERIE SEULE, BNC-021 ET FRA-036 DITS (SANS MIGRATION)
+
+Relecture : la carte Véhicules disait à tout dossier, engagement compris, les trois phrases qui citent le BOFiP des BNC (la batterie, le trajet depuis le domicile, le covoiturage). Elles ne se disent plus qu'en trésorerie, lu de `modele.mode` (le modèle comptable, déjà prop obligatoire de la carte) ; un test d'écran par mode, éprouvé par mutation.
+BOI-BNC-BASE-10-20-20170405 relu sur bofip.impots.gouv.fr (version en vigueur depuis le 05/04/2017), § 80 (affecté par nature : ne peut servir qu'à la profession) et § 100 (« même en l'absence d'inscription, ils sont considérés comme faisant partie du patrimoine professionnel ») : la phrase de `lib/inscriptionAuRegistre.ts` complétée, pas doublée — BNC-021 → « dite » (comparaisons n° 1 et n° 4).
+BOI-BNC-BASE-40-60-60-20260722 relu (en vigueur depuis le 22/07/2026), VIII, § 310 et 320 : seuls les vêtements de travail spéciaux, distincts de ceux de la vie courante, se déduisent ; le BOFiP ne nomme pas la blouse du soignant que cite le référentiel. `lib/vetementsDeTravail.ts`, une phrase sous l'introduction de l'évaluation du blanchissage à domicile, en trésorerie seule — FRA-036 → « dite ».
+Non faites, source non relue mot à mot : SAN-011 (les petits déplacements des 2 %, BOI-BNC-SECT-40), FRA-030 et FRA-032 (le loyer à soi-même ou à une SCI, références marquées « ? » par le référentiel).
+Décomptes : n° 1 dite 17, à la main 54 ; n° 4 dite 11, à la main 18 ; n° 8 dite 79, à la main 174.

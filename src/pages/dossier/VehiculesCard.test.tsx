@@ -264,6 +264,22 @@ describe('VehiculesCard', () => {
     expect(phrase.textContent).toContain('ne se déduisent que nets de ces remboursements (notice 2035, renvoi 12, citant BOI-BNC-BASE-40-60-40-20, § 25)')
   })
 
+  // Relecture du 06/12/2026 : les trois phrases qui citent le BOFiP des BNC ne se disent qu'à un dossier en trésorerie.
+  it('tait la batterie, le trajet et le covoiturage à un dossier en engagement, et les dit en trésorerie', async () => {
+    faux.vehicules = [vehicule({ motorisation: 'electrique', carburant: null })]
+    monter(2025, ENGAGEMENT)
+    await screen.findByLabelText(/Peugeot 308 inscrit au registre/)
+    expect(screen.queryByText(/location de la batterie/)).toBeNull()
+    expect(screen.queryByText(/quarante premiers kilomètres/)).toBeNull()
+    expect(screen.queryByText(/covoiturage/)).toBeNull()
+    expect(document.body.textContent).not.toContain('BOI-BNC')
+    cleanup()
+    faux.vehicules = [vehicule({ motorisation: 'electrique', carburant: null })]
+    monter(2025, TRESORERIE)
+    expect((await screen.findByText(/location de la batterie sont des frais de carburant/)).textContent).toContain('§ 125')
+    expect(screen.getByText(/quarante premiers kilomètres/).textContent).toContain('covoiturage')
+  })
+
   // CADRE7-Q2 (A), 17/11/2026 : les deux champs du véhicule inscrit au registre.
   it('coche « Au registre », puis écrit le montant à réintégrer à la sortie du champ ; décochée, le montant part avec elle', async () => {
     faux.vehicules = [vehicule()]

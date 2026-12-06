@@ -617,10 +617,10 @@ describe('EcrituresLibresSection — la case négative ne se dit pas d’une dat
 describe('EcrituresLibresSection — le blanchissage à domicile (BNC-067)', () => {
   const CATEGORIES = [{ id: 'c1', dossier_id: 'd1', code: 'divers', libelle: 'Divers', ordre: 1, compte_comptable: '618000', poste_2035: 'Autres frais divers de gestion' }]
   // `aNouveaux` faux : les à-nouveaux ne sont pas lus en entier (`ouverture` indéfinie).
-  function monterAvecCategories(lecture: LectureDesEcrituresLibres, aNouveaux = true) {
+  function monterAvecCategories(lecture: LectureDesEcrituresLibres, aNouveaux = true, mode: 'tresorerie' | 'engagement' = 'tresorerie') {
     const ouverture = aNouveaux ? null : undefined
     return render(
-      <EcrituresLibresSection dossierId="d1" annee={2025} mode="tresorerie" lecture={lecture} frontiere={null} ouverture={ouverture}
+      <EcrituresLibresSection dossierId="d1" annee={2025} mode={mode} lecture={lecture} frontiere={null} ouverture={ouverture}
         categories={CATEGORIES} pieces={[]} piecesIncompletes={null} relecture={false} relire={relire} reglagesDeLa2035={REGLAGES}
         compteDeLExploitant="108000" />,
     )
@@ -676,6 +676,19 @@ describe('EcrituresLibresSection — le blanchissage à domicile (BNC-067)', () 
     remplirLEvaluation()
     expect(screen.getByText(/compterait le blanchissage deux fois/)).toBeTruthy()
     expect((screen.getByText('Proposer l’écriture libre') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // FRA-036 (lib/vetementsDeTravail.ts) : les vêtements de travail, dits à côté du linge professionnel, en trésorerie seulement.
+  it('dit les vêtements de travail spéciaux en trésorerie, et se tait en engagement', () => {
+    monterAvecCategories(LUES)
+    fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+    expect(screen.getByText(/^Une dépense vestimentaire ne se déduit que pour des vêtements de travail spéciaux/).textContent)
+      .toContain('(BOI-BNC-BASE-40-60-60, § 310 et 320)')
+    cleanup()
+    monterAvecCategories(LUES, true, 'engagement')
+    fireEvent.click(screen.getByText('Évaluer le blanchissage à domicile'))
+    expect(screen.getByText(/linge professionnel lavé au domicile/)).toBeTruthy()
+    expect(screen.queryByText(/dépense vestimentaire/)).toBeNull()
   })
 
   it('sans à-nouveaux lus en entier, l’évaluation ne s’ouvre pas', () => {

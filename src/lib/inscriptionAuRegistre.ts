@@ -14,11 +14,20 @@
 // emporte déduction des charges de la propriété correspondantes (amortissements, intérêts d'emprunts…) et l'imposition
 // corrélative des plus-values professionnelles. »
 //
+// BNC-021 (comparaison n° 1), RELU LE 06/12/2026 : BOI-BNC-BASE-10-20-20170405 (bofip.impots.gouv.fr, version en vigueur depuis
+// le 05/04/2017), § 80 : « Une immobilisation, amortissable ou non, doit être considérée comme affectée par nature à l'exercice
+// d'une profession lorsqu'elle ne peut être utilisée que dans le cadre d'une activité professionnelle et, en aucun cas, pour un
+// autre usage. » ; § 100 : « Ces éléments doivent être obligatoirement inscrits sur le registre des immobilisations et des
+// amortissements. Mais, même en l'absence d'inscription, ils sont considérés comme faisant partie du patrimoine professionnel. »
+// La phrase de la notice est complétée plutôt que doublée : ce que « affecté par nature » veut dire, et le patrimoine
+// professionnel tenu même sans inscription.
+//
 // CE QUE LE MODULE FAIT : une phrase CONSTANTE sous la présentation des candidates. Aucune lecture, aucun calcul, rien de refusé.
 
 /** La phrase de la carte « Candidates à l'immobilisation ». */
 export const PHRASE_DE_L_INSCRIPTION_AU_REGISTRE =
-  'Un bien affecté par nature à la profession s’inscrit obligatoirement au registre ; un bien seulement utilisé pour la '
+  'Un bien affecté par nature à la profession, qui ne peut servir qu’à elle, s’inscrit obligatoirement au registre et fait '
+  + 'partie du patrimoine professionnel même s’il n’y est pas inscrit (BOI-BNC-BASE-10-20, § 80 et 100) ; un bien seulement utilisé pour la '
   + 'profession peut l’être ; un bien qui n’y sert pas ne fait jamais partie du patrimoine professionnel. L’inscription emporte '
   + 'la déduction des charges de la propriété (amortissements, intérêts d’emprunt) et l’imposition corrélative des plus-values '
   + 'professionnelles (notice 2035, B).'

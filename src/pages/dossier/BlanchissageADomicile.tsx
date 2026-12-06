@@ -5,6 +5,7 @@ import {
   saisieVideDuBlanchissage, totalDuBlanchissage, traceDuBlanchissage, type ArticleSaisi,
 } from '../../lib/blanchissageADomicile'
 import type { ModeComptableDeLEcriture } from '../../lib/ecritureLibre'
+import { phraseDesVetementsDeTravail } from '../../lib/vetementsDeTravail'
 import type { FormulaireDEcritureLibre } from '../../lib/ecrituresLibresVue'
 import type { Categorie } from '../../lib/types'
 
@@ -47,6 +48,9 @@ export default function BlanchissageADomicile({
       <p className="muted">
         Le linge professionnel lavé au domicile se déduit, évalué d’après le tarif des blanchisseurs, avec la trace du calcul.
       </p>
+      {/* FRA-036 (comparaison n° 8) : quels vêtements se déduisent, dit à côté du linge professionnel, en trésorerie seulement
+          (BOI-BNC-BASE-40-60-60, § 310 et 320 ; lib/vetementsDeTravail.ts). */}
+      {phraseDesVetementsDeTravail(mode) && <p className="muted">{phraseDesVetementsDeTravail(mode)}</p>}
       <label className="field">Source du tarif (le blanchisseur, la date du relevé du tarif)
         <input type="text" value={saisie.sourceDuTarif} maxLength={SOURCE_AU_PLUS} disabled={desactive}
           onChange={(ev) => setSaisie({ ...saisie, sourceDuTarif: ev.target.value })} />
