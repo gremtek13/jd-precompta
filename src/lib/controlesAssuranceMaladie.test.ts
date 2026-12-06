@@ -1,3 +1,4 @@
+import { PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE } from './aidesDeLAssuranceMaladie'
 import { readFileSync, readdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -247,6 +248,13 @@ describe('les mots : des dates et des montants, jamais un libellé', () => {
       expect(d).not.toContain('CPAM 75')
     }
     expect(detailDesCreditsSansPaiement(r)).toContain('04/03/2026')
+    // SAN-037, SAN-039, BNC-036 : une aide de l'assurance maladie n'est jamais un paiement importé — dite sous les deux points du
+    // contrôle 1, jamais sous les autres (lib/aidesDeLAssuranceMaladie.ts).
+    expect(detailDesCreditsSansPaiement(r)).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
+    expect(detailDesCreditsHorsDesImports(r)).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
+    for (const d of [detailDesPaiementsSansCredit(r), detailDesAssociationsARevoir(r), detailDesExercicesEnEcart(r)]) {
+      expect(d).not.toContain('Une aide de l’assurance maladie')
+    }
   })
 
   it('un seul : « Le crédit du », « La journée comptable du » ; plusieurs : au pluriel, les plus anciennes d’abord', () => {

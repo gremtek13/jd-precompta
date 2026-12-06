@@ -79,6 +79,8 @@ describe('les mots', () => {
     const un = detailDesBiensInscritsSousLeSeuil(trouves([bien({})])) ?? ''
     expect(un).toContain('BOI-BNC-BASE-40-60-30, § 150 et § 210')
     expect(un).toContain('(§ 190)')
+    // FRA-059 : l'exception du matériel de transport dite (BOI-BNC-BASE-40-60-30, § 160), que le calcul tenait déjà.
+    expect(un).toContain('le matériel de transport en est exclu, quel que soit son prix (§ 160)')
     expect(un).toContain('« Tensiomètre fictif » (acquis le 02/04/2026,')
     const plusieurs = Array.from({ length: BIENS_SOUS_LE_SEUIL_NOMMES + 1 }, (_, i) => bien({ id: `b${i}` }))
     expect(detailDesBiensInscritsSousLeSeuil(trouves(plusieurs))).toContain('et 1 de plus')

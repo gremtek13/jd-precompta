@@ -92,6 +92,7 @@ export function detailDesBiensInscritsSousLeSeuil(biens: readonly BienInscritSou
   const reste = biens.length - nommes.length
   return 'Le matériel, le mobilier ou le logiciel dont le prix unitaire ne dépasse pas 500 € hors taxe peut, au choix, se déduire '
     + 'en charges l’année de son paiement au lieu de s’amortir (BOI-BNC-BASE-40-60-30, § 150 et § 210) ; l’amortir reste permis, '
-    + 'et l’équipement initial en mobilier ou son renouvellement complet s’immobilise (§ 190). '
+    + 'le matériel de transport en est exclu, quel que soit son prix (§ 160), et l’équipement initial en mobilier ou son '
+    + 'renouvellement complet s’immobilise (§ 190). '
     + `À revoir si ce n’est pas le choix voulu : ${nommes.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
 }

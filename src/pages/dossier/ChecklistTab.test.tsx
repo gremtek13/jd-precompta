@@ -3459,6 +3459,8 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
     const point = await screen.findByText(POINT)
     expect(point.closest('.check-ligne')?.textContent).not.toContain('FICTIF')
     expect(point.closest('.check-ligne')?.textContent).toContain('04/03/2026')
+    // SAN-037, SAN-039, BNC-036 : l'aide de l'assurance maladie, jamais un paiement importé, dite sous le point (lib/aidesDeLAssuranceMaladie.ts).
+    expect(point.closest('.check-ligne')?.textContent).toMatch(/n’est jamais un paiement importé\s:\sson crédit reste ici, et c’est une recette/)
   })
 
   it('le drapeau baissé : rien, comme hier', async () => {
@@ -3474,6 +3476,7 @@ describe('les contrôles des paiements de l’assurance maladie (NOE6)', () => {
     await screen.findByText(ANCRE)
     expect(screen.queryByText(POINT)).toBeNull()
     expect(screen.queryByText(/hors des périodes importées/)).toBeNull()
+    expect(screen.queryByText(/jamais un paiement importé/)).toBeNull()
   })
 
   // Une lecture des paiements refusée ne tait que leurs cinq points : jamais « les données du dossier » entières — la Vue
