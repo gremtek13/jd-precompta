@@ -6,6 +6,7 @@ import { useModulesOuverts } from './context/ModulesOuverts'
 import { routeDuCabinetOuverte, routeDuClientOuverte, type RouteDeLEspaceClient } from './lib/modulesDuCabinet'
 import { lireRetourDuLien, type RetourDuLien } from './lib/recuperationMotDePasse'
 import Layout from './components/Layout'
+import LimiteDuChargement from './components/LimiteDuChargement'
 import Login from './pages/Login'
 import NouveauMotDePasse from './pages/NouveauMotDePasse'
 import CodeDeConnexion from './pages/CodeDeConnexion'
@@ -164,64 +165,67 @@ function Gate() {
     )
   }
 
+  // Hors de la coque, la même limite : un écran chargé à sa première visite qui viendrait s'y monter dirait aussi un morceau périmé.
   return (
-    <Routes>
-      <Route element={<Layout />}>
-        {role === 'cabinet' && (
-          <>
-            <Route path="/dossiers" element={<DossiersList />} />
-            <Route path="/dossiers/:id" element={<DossierDetail />} />
-            {/* L'onglet actif (Pièces, Banque...) fait partie de l'URL — voir DossierDetail — pour que
-                le bouton "retour" du navigateur (ex. après avoir ouvert une pièce dans un nouvel
-                onglet) revienne au bon endroit plutôt qu'à la liste des dossiers. */}
-            <Route path="/dossiers/:id/:tab" element={<DossierDetail />} />
-            {isSuperAdmin && <Route path="/comptes-master" element={<SuperAdminPage />} />}
-            {estChef && <Route path="/equipe" element={<EquipePage />} />}
-            {estChef && <Route path="/apparence" element={<CabinetBrandingPage />} />}
-            {/* Le retour de la banque après son accord (connexion bancaire) : `public/retour-banque.html`
-                y recopie les paramètres que la banque a mis dans l'adresse. */}
-            {routeDuCabinetOuverte('/retour-banque', modules.ouverts) && <Route path="/retour-banque" element={<RetourBanque />} />}
-            <Route path="/securite" element={<SecuriteDuCompte espace="cabinet" />} />
-            <Route path="*" element={<Navigate to="/dossiers" replace />} />
-          </>
-        )}
-        {role === 'client' && (
-          <>
-            <Route path="/accueil" element={<ClientHome />} />
-            <Route path="/mes-pieces" element={<ClientUpload />} />
-            <Route path="/mes-informations" element={<SousLaLectureDuDossier titre="Mes informations" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientInformations /></SousLaLectureDuDossier>} />
-            {ouverte('/ma-simulation') && <Route path="/ma-simulation" element={<ClientSimulation />} />}
-            {/* « Mon échéancier » (ligne 51.5, étape C1) : à tout accès client ; les montants, sous « Banque » seulement. */}
-            <Route path="/mon-echeancier" element={<SousLaLectureDuDossier titre="Mon échéancier" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientEcheancier /></SousLaLectureDuDossier>} />
-            {/* « Mes ventes » (espace client, étape P4a) : seulement si la société AFFICHÉE porte la case « Ventes » — un client
-                à plusieurs sociétés peut l'avoir sur l'une et pas sur l'autre. Sans elle, l'adresse renvoie à l'accueil, et
-                changer de société pour une qui ne la porte pas y ramène aussi ; la base refuse de toute façon (P2). */}
-            {ouverte('/mes-ventes') && mesVentesOuvertes(VENTES_DU_CLIENT_EXPORTEES, droits.ventes) && <Route path="/mes-ventes" element={<ClientVentes />} />}
-            {/* « Ma banque » (espace client, étape P9) : de même, seulement si la société AFFICHÉE porte la case « Banque ». */}
-            {ouverte('/ma-banque') && maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque) && <Route path="/ma-banque" element={<ClientBanque />} />}
-            {/* « Ma caisse » (ligne 26.6, étape C12a) : de même, seulement si la société AFFICHÉE porte la case « Caisse ». */}
-            {ouverte('/ma-caisse') && maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse) && <Route path="/ma-caisse" element={<ClientCaisse />} />}
-            {/* « Mes comptes » (ligne 51.5, étape C4b) : de même, seulement si la société AFFICHÉE porte la case « Comptes ». */}
-            {ouverte('/mes-comptes') && mesComptesOuverts(SITUATIONS_PUBLIEES_EXPORTEES, droits.comptes) && <Route path="/mes-comptes" element={<ClientComptes />} />}
-            {/* « Mes documents » (ligne 51.5, étape B3a) : avec sa migration, et la case « Documents » sur la société AFFICHÉE ;
-                « Mes demandes », à tout accès client, avec sa migration seulement. */}
-            {ouverte('/mes-documents') && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents) && <Route path="/mes-documents" element={<ClientDocuments />} />}
-            {/* « Mes lettres de mission » (ligne 47, étape LM6) : avec sa migration, et la case « Documents » sur la société AFFICHÉE. */}
-            {ouverte('/mes-lettres-de-mission') && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents) && <Route path="/mes-lettres-de-mission" element={<ClientLettresDeMission />} />}
-            {ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<SousLaLectureDuDossier titre="Mes demandes" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientDemandes /></SousLaLectureDuDossier>} />}
-            {/* « Mes achats » (ligne 51.5, étape B5) : avec sa migration (B4), et la case « Achats » sur la société AFFICHÉE. */}
-            {ouverte('/mes-achats') && mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats) && <Route path="/mes-achats" element={<ClientAchats />} />}
-            {/* « Mes notes de frais » (ligne 51.5, étape B8) : avec sa migration (B7), et la case « Notes de frais » ou « Achats » (B8-Q1) sur la société AFFICHÉE. */}
-            {ouverte('/mes-notes-de-frais') && mesNotesDeFraisOuvertes(NOTES_DE_FRAIS_PREVUES, droits) && <Route path="/mes-notes-de-frais" element={<ClientNotesDeFrais />} />}
-            {ouverte('/mon-analyse') && monAnalyseOuverte(mesVentesOuvertes(VENTES_DU_CLIENT_EXPORTEES, droits.ventes), maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)) && <Route path="/mon-analyse" element={<ClientAnalyse />} />}
-            {/* « Ma trésorerie » (ligne 51.5, étape C8) : derrière son drapeau, quand « Ma banque » s'offre sur la société AFFICHÉE. */}
-            {ouverte('/ma-tresorerie') && maTresorerieOuverte(TRESORERIE_A_90_JOURS_OFFERTE, maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)) && <Route path="/ma-tresorerie" element={<ClientTresorerie />} />}
-            <Route path="/securite" element={<SecuriteDuCompte espace="client" />} />
-            <Route path="*" element={<Navigate to="/accueil" replace />} />
-          </>
-        )}
-      </Route>
-    </Routes>
+    <LimiteDuChargement>
+      <Routes>
+        <Route element={<Layout />}>
+          {role === 'cabinet' && (
+            <>
+              <Route path="/dossiers" element={<DossiersList />} />
+              <Route path="/dossiers/:id" element={<DossierDetail />} />
+              {/* L'onglet actif (Pièces, Banque...) fait partie de l'URL — voir DossierDetail — pour que
+                  le bouton "retour" du navigateur (ex. après avoir ouvert une pièce dans un nouvel
+                  onglet) revienne au bon endroit plutôt qu'à la liste des dossiers. */}
+              <Route path="/dossiers/:id/:tab" element={<DossierDetail />} />
+              {isSuperAdmin && <Route path="/comptes-master" element={<SuperAdminPage />} />}
+              {estChef && <Route path="/equipe" element={<EquipePage />} />}
+              {estChef && <Route path="/apparence" element={<CabinetBrandingPage />} />}
+              {/* Le retour de la banque après son accord (connexion bancaire) : `public/retour-banque.html`
+                  y recopie les paramètres que la banque a mis dans l'adresse. */}
+              {routeDuCabinetOuverte('/retour-banque', modules.ouverts) && <Route path="/retour-banque" element={<RetourBanque />} />}
+              <Route path="/securite" element={<SecuriteDuCompte espace="cabinet" />} />
+              <Route path="*" element={<Navigate to="/dossiers" replace />} />
+            </>
+          )}
+          {role === 'client' && (
+            <>
+              <Route path="/accueil" element={<ClientHome />} />
+              <Route path="/mes-pieces" element={<ClientUpload />} />
+              <Route path="/mes-informations" element={<SousLaLectureDuDossier titre="Mes informations" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientInformations /></SousLaLectureDuDossier>} />
+              {ouverte('/ma-simulation') && <Route path="/ma-simulation" element={<ClientSimulation />} />}
+              {/* « Mon échéancier » (ligne 51.5, étape C1) : à tout accès client ; les montants, sous « Banque » seulement. */}
+              <Route path="/mon-echeancier" element={<SousLaLectureDuDossier titre="Mon échéancier" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientEcheancier /></SousLaLectureDuDossier>} />
+              {/* « Mes ventes » (espace client, étape P4a) : seulement si la société AFFICHÉE porte la case « Ventes » — un client
+                  à plusieurs sociétés peut l'avoir sur l'une et pas sur l'autre. Sans elle, l'adresse renvoie à l'accueil, et
+                  changer de société pour une qui ne la porte pas y ramène aussi ; la base refuse de toute façon (P2). */}
+              {ouverte('/mes-ventes') && mesVentesOuvertes(VENTES_DU_CLIENT_EXPORTEES, droits.ventes) && <Route path="/mes-ventes" element={<ClientVentes />} />}
+              {/* « Ma banque » (espace client, étape P9) : de même, seulement si la société AFFICHÉE porte la case « Banque ». */}
+              {ouverte('/ma-banque') && maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque) && <Route path="/ma-banque" element={<ClientBanque />} />}
+              {/* « Ma caisse » (ligne 26.6, étape C12a) : de même, seulement si la société AFFICHÉE porte la case « Caisse ». */}
+              {ouverte('/ma-caisse') && maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse) && <Route path="/ma-caisse" element={<ClientCaisse />} />}
+              {/* « Mes comptes » (ligne 51.5, étape C4b) : de même, seulement si la société AFFICHÉE porte la case « Comptes ». */}
+              {ouverte('/mes-comptes') && mesComptesOuverts(SITUATIONS_PUBLIEES_EXPORTEES, droits.comptes) && <Route path="/mes-comptes" element={<ClientComptes />} />}
+              {/* « Mes documents » (ligne 51.5, étape B3a) : avec sa migration, et la case « Documents » sur la société AFFICHÉE ;
+                  « Mes demandes », à tout accès client, avec sa migration seulement. */}
+              {ouverte('/mes-documents') && mesDocumentsOuverts(DOCUMENTS_ET_DEMANDES_PREVUS, droits.documents) && <Route path="/mes-documents" element={<ClientDocuments />} />}
+              {/* « Mes lettres de mission » (ligne 47, étape LM6) : avec sa migration, et la case « Documents » sur la société AFFICHÉE. */}
+              {ouverte('/mes-lettres-de-mission') && lettresDuClientOuvertes(lettresDuClientPrevues(), droits.documents) && <Route path="/mes-lettres-de-mission" element={<ClientLettresDeMission />} />}
+              {ouverte('/mes-demandes') && mesDemandesOuvertes(DOCUMENTS_ET_DEMANDES_PREVUS) && <Route path="/mes-demandes" element={<SousLaLectureDuDossier titre="Mes demandes" resserrees={LECTURES_DU_CLIENT_RESSERREES}><ClientDemandes /></SousLaLectureDuDossier>} />}
+              {/* « Mes achats » (ligne 51.5, étape B5) : avec sa migration (B4), et la case « Achats » sur la société AFFICHÉE. */}
+              {ouverte('/mes-achats') && mesAchatsOuverts(ACHATS_DU_CLIENT_PREVUS, droits.achats) && <Route path="/mes-achats" element={<ClientAchats />} />}
+              {/* « Mes notes de frais » (ligne 51.5, étape B8) : avec sa migration (B7), et la case « Notes de frais » ou « Achats » (B8-Q1) sur la société AFFICHÉE. */}
+              {ouverte('/mes-notes-de-frais') && mesNotesDeFraisOuvertes(NOTES_DE_FRAIS_PREVUES, droits) && <Route path="/mes-notes-de-frais" element={<ClientNotesDeFrais />} />}
+              {ouverte('/mon-analyse') && monAnalyseOuverte(mesVentesOuvertes(VENTES_DU_CLIENT_EXPORTEES, droits.ventes), maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)) && <Route path="/mon-analyse" element={<ClientAnalyse />} />}
+              {/* « Ma trésorerie » (ligne 51.5, étape C8) : derrière son drapeau, quand « Ma banque » s'offre sur la société AFFICHÉE. */}
+              {ouverte('/ma-tresorerie') && maTresorerieOuverte(TRESORERIE_A_90_JOURS_OFFERTE, maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)) && <Route path="/ma-tresorerie" element={<ClientTresorerie />} />}
+              <Route path="/securite" element={<SecuriteDuCompte espace="client" />} />
+              <Route path="*" element={<Navigate to="/accueil" replace />} />
+            </>
+          )}
+        </Route>
+      </Routes>
+    </LimiteDuChargement>
   )
 }
 
