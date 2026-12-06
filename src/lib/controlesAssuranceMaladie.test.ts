@@ -241,32 +241,49 @@ describe('les mots : des dates et des montants, jamais un libellé', () => {
       lu: lu({ paiements: [paiement({ id: 'p9', date_journee_comptable: '2026-03-20', montant_centimes: 777 }), paiement({ id: 'p2', montant_centimes: 999 })], associations: [{ paiement_id: 'p2', ligne_bancaire_id: 'm3' }] }),
       releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-01-10', montant: 50 }), mouvement({ id: 'm3', montant: 20, categorie_id: 'charge' }), mouvement({ id: 'z', libelle: `PRLV ${NOM}`, montant: -1, date: '2026-04-30' })], complete: true },
     }))
-    const details = [detailDesCreditsSansPaiement(r), detailDesCreditsHorsDesImports(r), detailDesPaiementsSansCredit(r), detailDesAssociationsARevoir(r), detailDesExercicesEnEcart(r)]
+    const details = [detailDesCreditsSansPaiement(r, 'tresorerie'), detailDesCreditsHorsDesImports(r, 'tresorerie'), detailDesPaiementsSansCredit(r), detailDesAssociationsARevoir(r), detailDesExercicesEnEcart(r)]
     expect(details.every((d) => typeof d === 'string' && d.length > 0)).toBe(true)
     for (const d of details) {
       expect(d).not.toContain(NOM)
       expect(d).not.toContain('CPAM 75')
     }
-    expect(detailDesCreditsSansPaiement(r)).toContain('04/03/2026')
-    // SAN-037, SAN-039, BNC-036 : une aide de l'assurance maladie n'est jamais un paiement importé — dite sous les deux points du
-    // contrôle 1, jamais sous les autres (lib/aidesDeLAssuranceMaladie.ts).
-    expect(detailDesCreditsSansPaiement(r)).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
-    expect(detailDesCreditsHorsDesImports(r)).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
+    expect(detailDesCreditsSansPaiement(r, 'tresorerie')).toContain('04/03/2026')
+    // SAN-037, SAN-039, BNC-036 : une aide de l'assurance maladie n'est pas portée par l'export CSV des paiements — dite sous les
+    // deux points du contrôle 1 d'un dossier en trésorerie, jamais sous les autres (lib/aidesDeLAssuranceMaladie.ts).
+    expect(detailDesCreditsSansPaiement(r, 'tresorerie')).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
+    expect(detailDesCreditsHorsDesImports(r, 'tresorerie')).toContain(PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE)
     for (const d of [detailDesPaiementsSansCredit(r), detailDesAssociationsARevoir(r), detailDesExercicesEnEcart(r)]) {
       expect(d).not.toContain('Une aide de l’assurance maladie')
     }
   })
 
+  it('en engagement, la phrase des aides se tait (l’année de l’encaissement est la règle de la trésorerie, relecture du 06/12/2026)', () => {
+    const r = calcules(entree({
+      lu: lu({ paiements: [paiement({ id: 'p9', date_journee_comptable: '2026-03-20', montant_centimes: 777 })] }),
+      releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-01-10', montant: 50 })], complete: true },
+    }))
+    const sans = detailDesCreditsSansPaiement(r, 'engagement')
+    const hors = detailDesCreditsHorsDesImports(r, 'engagement')
+    expect(sans).toBeDefined()
+    expect(hors).toBeDefined()
+    for (const d of [sans, hors]) {
+      expect(d).not.toContain('Une aide de l’assurance maladie')
+      expect(d).not.toMatch(/ {2}/)
+    }
+    expect(sans).toMatch(/virement personnel\. Dans Banque, filtre « [^»]+ »\.$/)
+    expect(detailDesCreditsSansPaiement(r, 'tresorerie')).not.toMatch(/ {2}/)
+  })
+
   it('un seul : « Le crédit du », « La journée comptable du » ; plusieurs : au pluriel, les plus anciennes d’abord', () => {
     const autre = mouvement({ id: 'autre', libelle: 'PRLV FICTIF', montant: -10, date: '2026-03-28' })
     const un = calcules(entree({ lu: lu({ paiements: [paiement({})] }), releve: { lignes: [mouvement({ montant: 50 }), autre], complete: true } }))
-    expect(detailDesCreditsSansPaiement(un)).toMatch(/^Le crédit du 04\/03\/2026 /)
+    expect(detailDesCreditsSansPaiement(un, 'tresorerie')).toMatch(/^Le crédit du 04\/03\/2026 /)
     expect(detailDesPaiementsSansCredit(un)).toMatch(/^La journée comptable du 02\/03\/2026 \([^)]*\)\. Un mois/)
     const deux = calcules(entree({
       lu: lu({ paiements: [paiement({}), paiement({ id: 'p2', date_journee_comptable: '2026-03-03', montant_centimes: 333 })] }),
       releve: { lignes: [mouvement({ montant: 50 }), mouvement({ id: 'm2', date: '2026-03-05', montant: 60 }), autre], complete: true },
     }))
-    expect(detailDesCreditsSansPaiement(deux)).toMatch(/^Les crédits du 04\/03\/2026 .*, 05\/03\/2026 /)
+    expect(detailDesCreditsSansPaiement(deux, 'tresorerie')).toMatch(/^Les crédits du 04\/03\/2026 .*, 05\/03\/2026 /)
     expect(detailDesPaiementsSansCredit(deux)).toMatch(/^Les journées comptables du .*, les plus anciennes d’abord\./)
   })
 })
@@ -276,11 +293,11 @@ describe('le bouton d’un point ouvre Banque sur le filtre qui montre ses créd
   // voyaient pas sous « Non rapprochés », le filtre où le bouton ouvrait Banque.
   it('le statut commun des crédits cités, sinon « Tous »', () => {
     const classe = calcules(entree({ releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-01-10', montant: 50, statut: 'non_rapprochee', categorie_id: null })], complete: true } }))
-    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(classe))).toBe('rapprochee')
-    expect(filtreDeBanqueDuDetail(detailDesCreditsHorsDesImports(classe))).toBe('non_rapprochee')
+    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(classe, 'tresorerie'))).toBe('rapprochee')
+    expect(filtreDeBanqueDuDetail(detailDesCreditsHorsDesImports(classe, 'tresorerie'))).toBe('non_rapprochee')
     const melanges = calcules(entree({ releve: { lignes: [mouvement({}), mouvement({ id: 'm2', date: '2026-03-05', montant: 60, statut: 'non_rapprochee', categorie_id: null })], complete: true } }))
-    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(melanges))).toBe('toutes')
-    expect(detailDesCreditsSansPaiement(melanges)).toMatch(/Dans Banque, filtre « Tous »\.$/)
+    expect(filtreDeBanqueDuDetail(detailDesCreditsSansPaiement(melanges, 'tresorerie'))).toBe('toutes')
+    expect(detailDesCreditsSansPaiement(melanges, 'tresorerie')).toMatch(/Dans Banque, filtre « Tous »\.$/)
   })
 
   it('l’association contredite d’un crédit ignoré : « Ignorés » ; l’exercice en écart, le filtre de ses crédits cités', () => {

@@ -134,7 +134,7 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
               <li>
                 {saisie.cadre.etat === 'non'
                   ? 'Cadre réservé aux mono-établissements : non coché, la déclaration 1330-CVAE est à déposer.'
-                  : `Cadre réservé aux mono-établissements : coché, AJ = ${euros(saisie.cadre.chiffreDeReference)}, BK = ${saisie.cadre.effectif === null ? 'à saisir' : saisie.cadre.effectif}, la période du ${formatDate(saisie.cadre.du)} au ${formatDate(saisie.cadre.au)} ; la 1330-CVAE n’est pas à déposer. Le PDF remplit ce cadre sur l’année civile : pour une activité commencée ou cessée en cours d’année, y corriger la période et porter la date de cessation (MA) à la main.`}
+                  : `Cadre réservé aux mono-établissements : coché, AJ = ${euros(saisie.cadre.chiffreDeReference)}, BK = ${saisie.cadre.effectif === null ? 'à saisir' : saisie.cadre.effectif}, la période du ${formatDate(saisie.cadre.du)} au ${formatDate(saisie.cadre.au)} ; la 1330-CVAE n’est pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Le PDF remplit ce cadre sur l’année civile : pour une activité commencée ou cessée en cours d’année, y corriger la période et porter la date de cessation (MA) à la main.`}
               </li>
             )}
             {(saisie === null || saisie.cadre.etat === 'a_dire') && <li>
@@ -142,10 +142,12 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
               établissement au sens de la CFE, ni combien de salariés il emploie. S’il n’en a qu’un, sans salarié travaillant
               plus de trois mois hors de l’entreprise, cocher AH et porter AJ = {euros(cadre.chiffreDeReference)}, BK =
               l’effectif salarié, la période du {formatDate(cadre.du)} au {formatDate(cadre.au)} : la déclaration 1330-CVAE
-              n’est alors pas à déposer. Sinon, la déposer avec JU = {euros(ligne('JU'))}.
+              n’est alors pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Sinon, la déposer avec
+              JU = {euros(ligne('JU'))}.
             </li>}
             {/* NOT-155 (comparaison n° 8) : les neuf conditions cumulatives de la dispense (notice 2035, « Mesures de
-                simplifications » ; lib/dispenseDeLa1330Cvae.ts) — le cadre ci-dessus n'en dit que deux. */}
+                simplifications » ; lib/dispenseDeLa1330Cvae.ts). Le cadre ci-dessus n'en nomme que deux : sa phrase renvoie à ces neuf,
+                toutes remplies, et ne dit plus « pas à déposer » sous ses deux seules (relecture fiscale du 06/12/2026). */}
             <li>{phraseDesConditionsDeLaDispense()}</li>
             <li>
               {annexe.cvae === 'nulle'

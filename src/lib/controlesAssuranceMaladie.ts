@@ -31,7 +31,7 @@
 //
 // Aucun libellé du relevé ne sort d'ici : un libellé se lit pour reconnaître l'organisme, jamais ne se recopie dans un mot.
 
-import { PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE } from './aidesDeLAssuranceMaladie'
+import { phraseDesAidesSelonLeMode } from './aidesDeLAssuranceMaladie'
 import { libelleExploitable } from './appariementBanque'
 import { natureDuCompte } from './affectationBanque'
 import { retenusParLesVentes } from './associationsAssuranceMaladieVue'
@@ -50,7 +50,7 @@ import {
   type PaiementDuRapprochement,
 } from './rapprochementAssuranceMaladie'
 import { sectionAssuranceMaladie, type ImportsDeLaSection } from './sectionAssuranceMaladie'
-import type { Categorie, EcritureBrouillon, ImportAssuranceMaladie, LigneBancaire, StatutLigneBancaire, VentilationBancaire } from './types'
+import type { Categorie, EcritureBrouillon, ImportAssuranceMaladie, LigneBancaire, ModeComptable, StatutLigneBancaire, VentilationBancaire } from './types'
 
 /** Levé le 24/11/2026, après la relecture adverse du lot (HISTORIQUE.md, « 24/11/2026 — NOE6 RELU ET SON DRAPEAU LEVÉ »).
  *  Baissé, la Vue d'ensemble et la Révision ne liraient ni ne diraient rien des paiements de l'assurance maladie, et la piste
@@ -338,17 +338,19 @@ export const LIBELLE_ASSOCIATIONS_A_REVOIR = 'association[s] d’un crédit à d
 export const LIBELLE_EXERCICES_EN_ECART =
   'exercice[s] où les paiements de l’assurance maladie associés ne font pas les crédits de l’assurance maladie classés en recette'
 
-export function detailDesCreditsSansPaiement(c: ControlesCalcules): string | undefined {
+// Le mode comptable, obligatoire dans les deux détails qui suivent : la phrase des aides dit l'année de l'encaissement, la règle
+// de la trésorerie, et ne se dit pas en engagement (relecture fiscale du 06/12/2026, lib/aidesDeLAssuranceMaladie.ts).
+export function detailDesCreditsSansPaiement(c: ControlesCalcules, mode: ModeComptable): string | undefined {
   if (c.creditsSansPaiement.length === 0) return undefined
   return `${lesDu(c.creditsSansPaiement.length, 'crédit', 'crédits')} ${enumeres(c.creditsSansPaiement.map(creditDit))}. Dans Banque, la fiche du crédit dit ce que les `
-    + 'paiements importés de ces jours-là font. S’il rembourse le praticien comme assuré, c’est un virement personnel. '
-    + PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE + filtreDesCredits(c, c.creditsSansPaiement.map((x) => x.mouvementId))
+    + 'paiements importés de ces jours-là font. S’il rembourse le praticien comme assuré, c’est un virement personnel.'
+    + phraseDesAidesSelonLeMode(mode) + filtreDesCredits(c, c.creditsSansPaiement.map((x) => x.mouvementId))
 }
 
-export function detailDesCreditsHorsDesImports(c: ControlesCalcules): string | undefined {
+export function detailDesCreditsHorsDesImports(c: ControlesCalcules, mode: ModeComptable): string | undefined {
   if (c.creditsHorsDesImports.length === 0) return undefined
   return `${lesDu(c.creditsHorsDesImports.length, 'crédit', 'crédits')} ${enumeres(c.creditsHorsDesImports.map(creditDit))}. Les paiements de ces jours-là s’importent `
-    + 'dans Banque, section « Paiements de l’assurance maladie ». ' + PHRASE_DES_AIDES_DE_L_ASSURANCE_MALADIE
+    + 'dans Banque, section « Paiements de l’assurance maladie ».' + phraseDesAidesSelonLeMode(mode)
     + filtreDesCredits(c, c.creditsHorsDesImports.map((x) => x.mouvementId))
 }
 

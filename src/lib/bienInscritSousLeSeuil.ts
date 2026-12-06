@@ -10,7 +10,8 @@ import { estFigee } from './validationExercice'
 // être portés directement en charges déductibles des recettes professionnelles » (BOI-BNC-BASE-40-60-30, § 150, version du
 // 12/09/2012, relue le 04/12/2026 ; § 210 pour les logiciels) ; c'est un CHOIX (la remarque qui suit le § 220 : « Lorsque
 // l'exploitant choisit de se prévaloir de cette possibilité », il « est dispensé » du registre). Hors de la tolérance : le matériel
-// de transport (§ 160), l'équipement initial en mobilier et son renouvellement complet (§ 190).
+// de transport (§ 160), l'équipement initial en mobilier et son renouvellement complet (§ 190), sauf quand le total des
+// acquisitions de mobilier de l'exercice n'excède pas 500 € HT (§ 190, in fine). Le mobilier visé est celui de bureau (§ 180).
 //
 // CE QUE L'APPLICATION FAISAIT. Rien ne disait qu'un bien inscrit au registre, que la 2035 n'amortit qu'au fil des années en CH,
 // aurait pu se déduire d'un coup l'année de son paiement. Ce module ne change aucun calcul : il NOMME ces biens, en mots neutres.
@@ -90,9 +91,12 @@ export function detailDesBiensInscritsSousLeSeuil(biens: readonly BienInscritSou
   const nommes = biens.slice(0, BIENS_SOUS_LE_SEUIL_NOMMES).map((b) =>
     `« ${b.libelle} » (acquis le ${formatDate(b.acquisition)}, ${formatMoney(b.valeur)})`)
   const reste = biens.length - nommes.length
-  return 'Le matériel, le mobilier ou le logiciel dont le prix unitaire ne dépasse pas 500 € hors taxe peut, au choix, se déduire '
-    + 'en charges l’année de son paiement au lieu de s’amortir (BOI-BNC-BASE-40-60-30, § 150 et § 210) ; l’amortir reste permis, '
-    + 'le matériel de transport en est exclu, quel que soit son prix (§ 160), et l’équipement initial en mobilier ou son '
-    + 'renouvellement complet s’immobilise (§ 190). '
+  // Relecture fiscale du 06/12/2026 : le § 180 ne vise que les meubles meublants de BUREAU, et le § 190 a son exception — l'aspect
+  // n'est pas examiné sous la limite (les mots de lib/mobilierSousLeSeuil.ts, qui le disait déjà).
+  return 'Le matériel, le mobilier de bureau ou le logiciel dont le prix unitaire ne dépasse pas 500 € hors taxe peut, au choix, '
+    + 'se déduire en charges l’année de son paiement au lieu de s’amortir (BOI-BNC-BASE-40-60-30, § 150, § 180 et § 210) ; '
+    + 'l’amortir reste permis, le matériel de transport en est exclu, quel que soit son prix (§ 160), et l’équipement initial en '
+    + 'mobilier ou son renouvellement complet s’immobilise — cet aspect n’est pas examiné quand le total des acquisitions de '
+    + 'mobilier de l’exercice n’excède pas 500 € HT (§ 190). '
     + `À revoir si ce n’est pas le choix voulu : ${nommes.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
 }

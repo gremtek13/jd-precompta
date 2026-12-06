@@ -14,9 +14,11 @@ import type { VehiculeDossier } from './types'
 // d'électricité) sont assimilés à des frais de carburant. Ces frais sont donc inclus dans le barème forfaitaire et ne peuvent
 // donner lieu à une déduction complémentaire pour leur montant réel et justifié. »
 //
-// CE QUE LE MODULE FAIT : il DIT la règle sur la carte, l'année où un véhicule de l'exercice est électrique ou hybride (la recharge
-// d'un hybride rechargeable est aussi « une alimentation » du véhicule, § 125) ; il ne cherche aucune dépense — un loyer de
-// batterie ne se reconnaît pas sûrement à son libellé — et ne refuse rien.
+// CE QUE LE MODULE FAIT : il DIT la règle sur la carte, l'année où un véhicule de l'exercice est électrique ou hybride ; il ne
+// cherche aucune dépense — un loyer de batterie ne se reconnaît pas sûrement à son libellé — et ne refuse rien. Le § 125 ne nomme
+// que les véhicules électriques : la recharge d'un hybride rechargeable, « une alimentation » du véhicule au sens large que le
+// paragraphe pose, s'en déduit par le même principe, et la phrase le dit ainsi, sans l'attribuer au § 125 (relecture fiscale du
+// 06/12/2026).
 
 /** Les motorisations dont la batterie se recharge. */
 const MOTORISATIONS_RECHARGEABLES: ReadonlySet<NonNullable<VehiculeDossier['motorisation']>> = new Set(['electrique', 'hybride'])
@@ -24,7 +26,7 @@ const MOTORISATIONS_RECHARGEABLES: ReadonlySet<NonNullable<VehiculeDossier['moto
 /** La phrase de la carte Véhicules ; nulle quand aucun véhicule de l'exercice n'est électrique ni hybride. */
 export function phraseDuVehiculeElectrique(vehicules: readonly Pick<VehiculeDossier, 'motorisation'>[]): string | undefined {
   if (!vehicules.some((v) => v.motorisation !== null && MOTORISATIONS_RECHARGEABLES.has(v.motorisation))) return undefined
-  return 'Pour un véhicule électrique ou hybride rechargeable, la recharge de la batterie (la fourniture d’électricité) et la '
-    + 'location de la batterie sont des frais de carburant : le barème les couvre, et elles ne se déduisent pas en plus pour leur '
-    + 'montant réel (BOI-BNC-BASE-40-60-40-20, § 125).'
+  return 'Pour un véhicule électrique, la recharge de la batterie (la fourniture d’électricité) et la location de la batterie sont '
+    + 'des frais de carburant : le barème les couvre, et elles ne se déduisent pas en plus pour leur montant réel '
+    + '(BOI-BNC-BASE-40-60-40-20, § 125). Par le même principe, la recharge d’un hybride rechargeable est couverte par le barème.'
 }

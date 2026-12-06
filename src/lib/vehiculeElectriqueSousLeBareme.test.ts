@@ -8,6 +8,9 @@ describe('la batterie et la recharge d’un véhicule électrique sous le barèm
       const phrase = phraseDuVehiculeElectrique([{ motorisation: 'thermique' }, { motorisation }])
       expect(phrase).toContain('la recharge de la batterie (la fourniture d’électricité) et la location de la batterie sont des frais de carburant')
       expect(phrase).toContain('(BOI-BNC-BASE-40-60-40-20, § 125)')
+      // Relecture fiscale du 06/12/2026 : le § 125 ne nomme que l'électrique ; l'hybride rechargeable « par le même principe ».
+      expect(phrase).toMatch(/^Pour un véhicule électrique, /)
+      expect(phrase).toContain('§ 125). Par le même principe, la recharge d’un hybride rechargeable est couverte par le barème.')
     }
   })
 

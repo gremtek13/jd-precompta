@@ -77,8 +77,11 @@ describe('les mots', () => {
   it('le détail cite la source, ses exceptions, les biens ; vide, rien', () => {
     expect(detailDesBiensInscritsSousLeSeuil([])).toBeUndefined()
     const un = detailDesBiensInscritsSousLeSeuil(trouves([bien({})])) ?? ''
-    expect(un).toContain('BOI-BNC-BASE-40-60-30, § 150 et § 210')
+    expect(un).toContain('BOI-BNC-BASE-40-60-30, § 150, § 180 et § 210')
     expect(un).toContain('(§ 190)')
+    // Relecture fiscale du 06/12/2026 : le mobilier de bureau (§ 180), et l'exception du § 190 sous la limite.
+    expect(un).toContain('Le matériel, le mobilier de bureau ou le logiciel')
+    expect(un).toContain('cet aspect n’est pas examiné quand le total des acquisitions de mobilier de l’exercice n’excède pas 500 € HT (§ 190)')
     // FRA-059 : l'exception du matériel de transport dite (BOI-BNC-BASE-40-60-30, § 160), que le calcul tenait déjà.
     expect(un).toContain('le matériel de transport en est exclu, quel que soit son prix (§ 160)')
     expect(un).toContain('« Tensiomètre fictif » (acquis le 02/04/2026,')
