@@ -2640,7 +2640,41 @@ function lot51DuBanc(table: string): Ligne[] | null {
   ]
 }
 
+// DEUX SEMIS POUR DEUX BOUTONS QUE LE BANC NE MONTRAIT PAS (06/12/2026), chacun sous son levier, lu à chaque appel, sans effet sur les autres visites :
+// - `banc-cloture` : le cabinet infirmier (d1) a ses exercices 2025 et 2026 déjà clôturés (`exercices_clotures`) ; Clôture dit alors
+//   « exercice clôturé » et offre « ↻ Effacer les textes lus devenus inutiles » au lieu de « Clôturer l'exercice ».
+// - `banc-encaissements-anciens` : la consultante d12 (dossier basculé) a, en plus, une facture source de juin, son chèque de 120 €
+//   encaissé le 12/06/2026 et le retour de ce chèque, un débit LIBRE du 22/10/2026 : 132 jours séparent l'encaissement du débit, bien
+//   au-delà des 92 jours (CHOIX-Q2) — la fiche du débit n'en offre d'emblée que les récents et dit « Voir tous les encaissements (n) ».
+function semisDuBanc(table: string): Ligne[] | null {
+  if (levierDuBanc('banc-cloture') === '1' && table === 'exercices_clotures') {
+    return [2025, 2026].map((annee) => ({ id: `ec-d1-${annee}`, dossier_id: 'd1', annee, created_at: `${annee + 1}-01-15T09:00:00Z` }))
+  }
+  if (levierDuBanc('banc-encaissements-anciens') !== '1') return null
+  const lignes: LigneSaisie[] = [{ designation: 'Consultation de juin 2026 — bilan de la facturation', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }]
+  if (table === 'factures_emises') {
+    const modele = factureD12('fb1', 'F2026-0003', '2026-06-02', 'Clinique des Pins, établissement fictif')
+    return [...(TABLES.factures_emises ?? []), { ...modele, id: 'fbM', ...calculerTotaux(lignes) }]
+  }
+  if (table === 'facture_lignes') return [...(TABLES.facture_lignes ?? []), ...lignesDeFacture('fbM', lignes)]
+  if (table === 'encaissements_factures') {
+    return [...(TABLES.encaissements_factures ?? []), encaissementDuBanc({
+      id: 'ebM', dossier_id: 'd12', facture_id: 'fbM', date_encaissement: '2026-06-12', montant: 120, moyen: 'cheque', cree_le: '2026-06-12T09:00:00Z',
+    })]
+  }
+  if (table === 'encaissements_factures_taux') {
+    return [...(TABLES.encaissements_factures_taux ?? []), { encaissement_id: 'ebM', dossier_id: 'd12', taux: 20, montant: 120 }]
+  }
+  if (table === 'lignes_bancaires') {
+    return [...(TABLES.lignes_bancaires ?? []).map((l) => ({ ...l, compte_bancaire_id: l.compte_bancaire_id ?? `cb-${String(l.dossier_id)}-1` })),
+      { ...mouvementDe('d12', 'bM', '2026-10-22', 'RETOUR CHEQUE IMPAYE REMISE 0068', -120, 'non_rapprochee'), compte_bancaire_id: 'cb-d12-1', mode_reglement: null }]
+  }
+  return null
+}
+
 function lignesDuBanc(table: string): Ligne[] {
+  const semis = semisDuBanc(table)
+  if (semis !== null) return semis
   const lot51 = lot51DuBanc(table)
   if (lot51 !== null) return lot51
   const horsPlateforme = horsPlateformeDuBanc(table)

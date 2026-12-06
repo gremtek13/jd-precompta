@@ -872,6 +872,42 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
   },
 ]
 
+// DEUX BOUTONS QUE LE BANC NE MONTRAIT PAS (06/12/2026), chacun sous un levier du faux Supabase (`semisDuBanc`, fauxSupabase.ts) qui sème
+// des données pour cette visite seule et se retire ensuite : Clôture avec un exercice déjà clôturé (« ↻ Effacer les textes lus devenus
+// inutiles »), et la fiche d'un débit dont un encaissement précède de plus de 92 jours (« Voir tous les encaissements (n) », CHOIX-Q2).
+// Avant `VISITES_DU_LOT_51`, qui fige l'horloge.
+const VISITES_DES_SEMIS = [
+  {
+    dossier: 'd1', onglet: 'cloture', nom: 'semis/cloture-effacer-les-textes',
+    apres: async (page) => {
+      try {
+        await avecLevier(page, 'banc-cloture', '1')
+        const bouton = page.getByRole('button', { name: /Effacer les textes lus devenus inutiles/ }).first()
+        await bouton.waitFor({ timeout: 10000 })
+        await bouton.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-cloture')
+      }
+    },
+  },
+  {
+    dossier: 'd12', onglet: 'banque', nom: 'semis/debit-tous-les-encaissements', fenetre: '.fiche-mouvement-corps',
+    apres: async (page) => {
+      try {
+        await avecLevier(page, 'banc-encaissements-anciens', '1')
+        await fermerLesFenetres(page)
+        await sansPanneau(page)
+        await page.getByRole('button', { name: 'Tous', exact: true }).click()
+        await page.locator('tr.clickable', { hasText: 'RETOUR CHEQUE IMPAYE REMISE 0068' }).first().click()
+        const voir = page.getByRole('button', { name: /^Voir tous les encaissements \(\d+\)$/ })
+        await voir.waitFor({ timeout: 10000 })
+        await voir.scrollIntoViewIfNeeded()
+      } finally {
+        await sansLevier(page, 'banc-encaissements-anciens')
+      }
+    },
+  },
+]
 const VISITES_DU_LOT_51 = [
   {
     chemin: '#/dossiers', nom: 'lot51/reception-des-dossiers', sansAssistant: true,
@@ -2504,6 +2540,7 @@ export const VISITES = [
   // Les drapeaux du 04/12/2026 AVANT le lot 51 : `lot51/das2-a-deposer` fixe l'horloge de la page au 15/02/2027, et rien ne la
   // rend — après lui, l'exercice en cours est 2027, et le véhicule de 2026 de d7 ne se montre plus.
   ...VISITES_DES_DRAPEAUX_DU_4_DECEMBRE,
+  ...VISITES_DES_SEMIS,
   ...VISITES_DU_LOT_51,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
