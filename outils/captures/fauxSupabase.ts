@@ -2656,11 +2656,11 @@ function semisDuBanc(table: string): Ligne[] | null {
     const modele = factureD12('fb1', 'F2026-0003', '2026-06-02', 'Clinique des Pins, établissement fictif')
     return [...(TABLES.factures_emises ?? []), { ...modele, id: 'fbM', ...calculerTotaux(lignes) }]
   }
-  if (table === 'facture_lignes') return [...(TABLES.facture_lignes ?? []), ...lignesDeFacture('fbM', lignes)]
+  if (table === 'facture_lignes') return [...(TABLES.facture_lignes ?? []), ...lignesDeFacture('fbM', lignes).map((l) => ({ ...l }))]
   if (table === 'encaissements_factures') {
-    return [...(TABLES.encaissements_factures ?? []), encaissementDuBanc({
+    return [...(TABLES.encaissements_factures ?? []), { ...encaissementDuBanc({
       id: 'ebM', dossier_id: 'd12', facture_id: 'fbM', date_encaissement: '2026-06-12', montant: 120, moyen: 'cheque', cree_le: '2026-06-12T09:00:00Z',
-    })]
+    }) }]
   }
   if (table === 'encaissements_factures_taux') {
     return [...(TABLES.encaissements_factures_taux ?? []), { encaissement_id: 'ebM', dossier_id: 'd12', taux: 20, montant: 120 }]
