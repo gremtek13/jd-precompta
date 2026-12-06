@@ -25,6 +25,7 @@ import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../
 import { VEHICULES_AU_REEL_PREVUS } from '../../lib/vehiculesAuReelEnBase'
 import VehiculesAuReel from './VehiculesAuReel'
 import { phraseDuTrajetDuDomicile } from '../../lib/trajetDuDomicile'
+import { phraseDuCovoiturage } from '../../lib/covoiturageProfessionnel'
 import { phraseDuVehiculeElectrique } from '../../lib/vehiculeElectriqueSousLeBareme'
 
 // Cadre 7 du 2035-B, « Barèmes kilométriques ». Sans ces lignes, la case BJ du 2035-A (ligne 23,
@@ -385,8 +386,13 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       {phraseDuVehiculeElectrique(vehiculesDeLExercice) && <p className="muted">{phraseDuVehiculeElectrique(vehiculesDeLExercice)}</p>}
       {/* NOT-098 et BNC-069 (comparaisons n° 8 et n° 1) : les quarante premiers kilomètres du trajet depuis le domicile (notice
           2035, renvoi 12 ; BOI-BNC-BASE-40-60-40-10, § 40), dits l'année où l'exercice a un véhicule ; aucune distance n'est en
-          base (lib/trajetDuDomicile.ts). */}
-      {phraseDuTrajetDuDomicile(vehiculesDeLExercice) && <p className="muted">{phraseDuTrajetDuDomicile(vehiculesDeLExercice)}</p>}
+          base (lib/trajetDuDomicile.ts). NOT-099 : le covoiturage d'un déplacement professionnel, dans le même paragraphe pour
+          ne pas alourdir la carte (notice 2035, renvoi 12 ; lib/covoiturageProfessionnel.ts). */}
+      {phraseDuTrajetDuDomicile(vehiculesDeLExercice) && (
+        <p className="muted">
+          {phraseDuTrajetDuDomicile(vehiculesDeLExercice)} <span>{phraseDuCovoiturage(vehiculesDeLExercice)}</span>
+        </p>
+      )}
       {/* CADRE7-Q2 (A), 17/11/2026 : ce que les deux colonnes « Au registre » et « Amort. à réintégrer » portent. */}
       <p className="muted">
         Un véhicule inscrit au registre des immobilisations a ses amortissements de l'année à réintégrer, le barème couvrant
