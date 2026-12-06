@@ -54,6 +54,19 @@ fichier) : rangée dans l'export, son retour dans `preparees/retour/` ; retirée
 puis 20. Aucune préparée restante ne remplace `garder_note_de_frais` ni `refuser_note_de_frais`. → HISTORIQUE.md, « 04/12/2026 —
 NDFREF EN PRODUCTION (295) ».
 
+**Les retours se jouent à rebours, relevés du texte (06/12/2026).** Le corps d'une fonction ne laisse aucune dépendance au
+catalogue : le retour d'INV2 (13) passait sous INV4 (16) ou INV3 (17), emportait la colonne et le déclencheur qu'INV4 pose sur sa
+table, et laissait leurs fonctions lever à leur premier appel — sous INV3, toute validation (42P01, rejoué).
+`src/test/retoursDesPreparees.ts` relève de toutes les préparées du tableau ce que chacune crée et ce que les définitions
+persistantes des autres en citent (corps de fonction, expression de policy, pose sur sa table) ; `src/lib/retoursDesPreparees.test.ts`
+exige que la garde de tête du retour de A se refuse tant que B est en base (chaque fonction de B nommée, ou le catalogue lu, la
+forme de B6a) et que « Après » dise exactement ces dépendances. Huit relevées : 13←16, 13←17, 16←17 (l'exception, comptée : INV3 ne lit
+INV4 que sous condition et reste juste après son retour), 24←25 (le catalogue), 26←30, 26←33, 26←34, 30←33. Le retour de 13
+nomme désormais les quinze fonctions d'INV4 et d'INV3 (`8a23f09f` · 5 486, `285ca2f3` · 3 304 avant). La passe « rebours » du
+banc joue chaque dépendance déclarée : sept sur sept justes (le retour de A refusé en P0001, puis les retours à rebours rendant
+la signature d'avant A), le retour d'hier de 13 en faute ; `seules 13` et la chaîne 13, 16, 17 justes. → HISTORIQUE.md,
+« 06/12/2026 — LES RETOURS DES PRÉPARÉES SE JOUENT À REBOURS ».
+
 ## La répétition refaite à 284 (03/12/2026)
 
 Rien en production : des lectures du catalogue de la production seulement, pour les empreintes. Une copie de `replique_282` portée

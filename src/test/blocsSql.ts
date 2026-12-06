@@ -30,3 +30,95 @@ export function nomsDesListes(texte: string): string[] {
 export function litterauxReunis(sql: string): string {
   return sql.replace(/'\s*\|\|\s*'/g, '').replace(/'[ \t]*\r?\n\s*'/g, '')
 }
+
+// LE TEXTE EN MORCEAUX ET EN INSTRUCTIONS : le découpage hors des littéraux, des identifiants et des corps que partagent le
+// relevé des créations dans les blocs (creationsDansLesBlocs.test.ts) et celui des dépendances entre préparées
+// (retoursDesPreparees.test.ts) — un seul découpage, que deux copies feraient diverger en silence.
+
+export type Morceau = { genre: 'code' | 'litteral' | 'corps'; texte: string }
+
+/**
+ * Le texte en morceaux : du code (les identifiants entre guillemets compris), un littéral `'…'` (son contenu, `''` gardé), un
+ * corps `$balise$ … $balise$` (son contenu). Les commentaires (`--` jusqu'à la fin de la ligne, `/* … *\/`) se retirent hors
+ * des littéraux et des corps — un corps se relit à part, ses commentaires avec lui.
+ */
+export function morceaux(sql: string): Morceau[] {
+  const res: Morceau[] = []
+  let code = ''
+  const pousser = () => {
+    if (code) res.push({ genre: 'code', texte: code })
+    code = ''
+  }
+  let i = 0
+  while (i < sql.length) {
+    const c = sql[i]
+    if (c === '-' && sql[i + 1] === '-') {
+      const fin = sql.indexOf('\n', i)
+      i = fin < 0 ? sql.length : fin
+      continue
+    }
+    if (c === '/' && sql[i + 1] === '*') {
+      const fin = sql.indexOf('*/', i + 2)
+      if (fin < 0) throw new Error('commentaire /* jamais refermé')
+      code += ' '
+      i = fin + 2
+      continue
+    }
+    if (c === '"') {
+      const fin = sql.indexOf('"', i + 1)
+      if (fin < 0) throw new Error('identifiant " jamais refermé')
+      code += sql.slice(i, fin + 1)
+      i = fin + 1
+      continue
+    }
+    if (c === "'") {
+      // Une chaîne E'…' (E seul devant la quote) lit ses barres obliques inverses.
+      const echappee = /(^|[^\w])[eE]$/.test(code)
+      let j = i + 1
+      for (;;) {
+        if (j >= sql.length) throw new Error('littéral jamais refermé')
+        if (echappee && sql[j] === '\\') { j += 2; continue }
+        if (sql[j] === "'") {
+          if (sql[j + 1] === "'") { j += 2; continue }
+          break
+        }
+        j++
+      }
+      pousser()
+      res.push({ genre: 'litteral', texte: sql.slice(i + 1, j) })
+      i = j + 1
+      continue
+    }
+    if (c === '$') {
+      const balise = /^\$(?:[A-Za-z_]\w*)?\$/.exec(sql.slice(i))
+      if (balise) {
+        const fin = sql.indexOf(balise[0], i + balise[0].length)
+        if (fin < 0) throw new Error(`corps ${balise[0]} jamais refermé`)
+        pousser()
+        res.push({ genre: 'corps', texte: sql.slice(i + balise[0].length, fin) })
+        i = fin + balise[0].length
+        continue
+      }
+    }
+    code += c
+    i++
+  }
+  pousser()
+  return res
+}
+
+/** Les instructions de premier niveau : leurs morceaux, découpés sur les `;` du code. */
+export function instructions(sql: string): Morceau[][] {
+  const res: Morceau[][] = []
+  let courante: Morceau[] = []
+  for (const m of morceaux(sql)) {
+    if (m.genre !== 'code') { courante.push(m); continue }
+    const parts = m.texte.split(';')
+    parts.forEach((p, k) => {
+      if (p) courante.push({ genre: 'code', texte: p })
+      if (k < parts.length - 1) { res.push(courante); courante = [] }
+    })
+  }
+  res.push(courante)
+  return res.filter((ins) => ins.some((m) => m.genre !== 'code' || m.texte.trim() !== ''))
+}
