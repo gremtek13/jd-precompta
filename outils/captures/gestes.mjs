@@ -51,6 +51,7 @@ import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, SECTION_LIBRE 
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { bordereauFictifEnPdf } from '../../src/test/bordereauFictif.ts'
 import { gesteDeLigne } from './menuDeLigne.mjs'
+import { attendreLEtat } from './attente.mjs'
 
 const largeur = Number(process.argv[2] ?? 1440)
 const telephone = largeur <= 720
@@ -1135,7 +1136,7 @@ const GESTES = [
       // Le reste du geste joue sans cette facture de 2027 : le levier se pose, la page se recharge (rien n'a encore été écrit).
       await page.evaluate(() => localStorage.setItem('banc-sans-facture-2027', '1'))
       await page.reload()
-      await page.waitForTimeout(1200)
+      await attendreLEtat(page)
       await gesteDeLigne(ligneDeFacture(page, 'F2026-0009'), /^Avoir/).click()
       await page.locator('#avoir-motif').fill('Facture refusée par le client, avoir fictif')
       await doubleClic(page.getByRole('button', { name: 'Valider l\'avoir', exact: true }))
@@ -1764,7 +1765,7 @@ for (const geste of joues) {
     page.on('pageerror', surErreur)
     page.on('dialog', surDialogue)
     await page.goto(`${BASE_DU_BANC}${geste.chemin}`)
-    await page.waitForTimeout(1200)
+    await attendreLEtat(page)
     try {
       await geste.jouer(page, alertes)
     } catch (e) {

@@ -33,6 +33,7 @@ import { chromium } from 'playwright-core'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { BASE_DU_BANC } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
+import { attendreLEtat } from './attente.mjs'
 
 const largeur = Number(process.argv[2] ?? 1440)
 const telephone = largeur <= 720
@@ -80,7 +81,7 @@ const PIECE_DU_PRATICIEN = { name: 'ticket-pharmacie-fictive.pdf', mimeType: 'ap
 const dossier = (onglet) => `#/dossiers/d1/${onglet}`
 const aller = async (page, chemin) => {
   await page.goto(`${BASE_DU_BANC}${chemin}`)
-  await page.waitForTimeout(900)
+  await attendreLEtat(page)
 }
 const journal = (page) => page.evaluate(() => (window.__ecrituresDuBanc ?? []).map((e) => `${e.genre}${e.table ? ` ${e.table}` : ''}`))
 const doubleClic = (bouton) => bouton.evaluate((b) => { b.click(); b.click() })
