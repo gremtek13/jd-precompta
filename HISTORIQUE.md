@@ -59742,3 +59742,8 @@ le tout de 1 983 à 2 102 Kio, en 253 morceaux au lieu de 106. Les tests qui mon
 
 ### 07/12/2026 — LA CONFIRMATION D'ENTRÉE DANS L'ÉQUIPE APRÈS B6C (SANS MIGRATION)
 `ceQuePerdLeClientSelon` range « Mes informations », « Mon échéancier » et « Mes demandes » hors des cases seulement si l'accès porte « Dossier » : deux paramètres obligatoires, `caseDossier` (`true` tous, `false` aucun, `null` non lue ou différente d'un accès à l'autre) et `lecturesResserrees` (baissé, la phrase d'hier). La page n'a aucune lecture des accès de la personne (le 409 de `create-team-member` ne porte que le marqueur) : `CE_QUE_PERD_LE_CLIENT` passe `null`, les trois écrans se nomment « selon les cases ». Aucune copie dans l'Edge Function ; rien à redéployer.
+
+### 07/12/2026 — LE BANC DES CAPTURES D'ACCORD AVEC B6 (SANS MIGRATION, SANS `src/`)
+Le faux Supabase rend la case « Dossier » comme la base : `droit_dossier` vrai par défaut sur les accès semés (aussi ceux de la démonstration et de la charge), la clé `dossier` de `droits_sur_le_dossier`, `p_dossier` dans `changer_droits_acces` (`lit_le_dossier` : aucun écran ne l'appelle). Deux visites rendues : `demandes/relance-par-email` et `-choisie`.
+Deux phrases périmées du banc, sans rapport avec B6 : `membre/dossier-ferme` attendait « ne t'est pas » (le cabinet vouvoie depuis NEUF4-Q1), `client/mon-echeancier-fonction-refusee` attendait l'ancienne phrase (l'échéancier se ferme désormais sur `phraseDeLaPorteeIllisible`, B6c).
+Rejoué à 0 faute : 1440 (10 visites « drapeau baissé » non jouées, d'avant), 390 client, client-banque, client-caisse, client-documents, 1440 membre ; gestes `relance-par-email`, `relance`, `droit-d-un-acces` et son refus.

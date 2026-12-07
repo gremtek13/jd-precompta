@@ -2887,8 +2887,9 @@ const TABLES: Record<string, Ligne[]> = {
     ...(MEMBRE_DU_BANC
       ? [{ id: 'm-u1-d3', user_id: 'u1', dossier_id: DOSSIER_DONT_LE_MEMBRE_EST_CLIENT, role: 'client', email: 'membre.client@example.test', droit_ventes: false, droit_banque: false, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:00:00Z' }]
       : []),
-  // Les trois cases neuves (B1, `droit_achats`, `droit_frais`, `droit_documents`) : fausses par défaut, comme en base.
-  ].map((m) => ({ droit_achats: false, droit_frais: false, droit_documents: false, ...m })),
+  // Les trois cases neuves (B1, `droit_achats`, `droit_frais`, `droit_documents`) : fausses par défaut, comme en base ; la case
+  // « Dossier » (B6, `droit_dossier`) : vraie sur tous les accès, comme en production (la migration l'a posée vraie sur les existants).
+  ].map((m) => ({ droit_achats: false, droit_frais: false, droit_documents: false, droit_dossier: true, ...m })),
   notes_internes: NOTES_INTERNES,
   // Les documents et les demandes du cabinet (B2), les achats du client (B4) et ses notes de frais (B7), du cabinet infirmier.
   documents_cabinet: DOCUMENTS_DU_CABINET_D1,
@@ -3859,7 +3860,7 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
     case 'changer_droits_acces': {
       const colonnes: Record<string, string> = {
         p_ventes: 'droit_ventes', p_banque: 'droit_banque', p_caisse: 'droit_caisse', p_comptes: 'droit_comptes',
-        p_achats: 'droit_achats', p_frais: 'droit_frais', p_documents: 'droit_documents',
+        p_achats: 'droit_achats', p_frais: 'droit_frais', p_documents: 'droit_documents', p_dossier: 'droit_dossier',
       }
       const champs = Object.fromEntries(Object.entries(colonnes).filter(([p]) => typeof args[p] === 'boolean').map(([p, c]) => [c, args[p]]))
       TABLES.memberships = (TABLES.memberships ?? []).map((m) => (m.id === args.p_membership_id ? { ...m, ...champs } : m))
@@ -4279,6 +4280,8 @@ function rpcDuBanc(nom: string, dossierId: string | undefined): { data: unknown;
       achats: !CLIENT_DU_BANC || acces?.droit_achats === true,
       frais: !CLIENT_DU_BANC || acces?.droit_frais === true,
       documents: !CLIENT_DU_BANC || acces?.droit_documents === true,
+      // La case « Dossier » (B6) : la clé que la fonction rend depuis le 06/12/2026 ; `lit_le_dossier` n'est appelé par aucun écran.
+      dossier: !CLIENT_DU_BANC || acces?.droit_dossier === true,
     }
     return { data: droits, error: null }
   }

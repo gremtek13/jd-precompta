@@ -75,7 +75,7 @@ export function ajouterLAnneeDeCharge(tables: Record<string, Ligne[]>, client: b
       ...(tables.memberships ?? []).filter((m) => m.user_id !== 'u1'),
       {
         id: 'm-u1-charge', user_id: 'u1', dossier_id: D, role: 'client', email: 'client@exemple.fr', droit_ventes: true,
-        droit_banque: true, droit_caisse: false, droit_comptes: false, created_at: '2026-01-05T09:00:00Z',
+        droit_banque: true, droit_caisse: false, droit_comptes: false, droit_dossier: true, created_at: '2026-01-05T09:00:00Z',
       },
     ]
   }

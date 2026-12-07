@@ -63,7 +63,7 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
         id: 'm-u1-demonstration', user_id: 'u1', dossier_id: DOSSIER_DE_DEMONSTRATION, role: 'client', email: 'client@exemple.fr',
         droit_ventes: true, droit_banque: true, droit_caisse: cases.includes('caisse'), droit_comptes: cases.includes('comptes'),
         // Les trois cases que DEROULE.md coche la veille (§ 0) pour la section 5 : documents et demandes, achats, notes de frais.
-        droit_documents: true, droit_achats: true, droit_frais: true, created_at: '2026-12-15T09:00:00Z',
+        droit_documents: true, droit_achats: true, droit_frais: true, droit_dossier: true, created_at: '2026-12-15T09:00:00Z',
       },
     ]
   }
