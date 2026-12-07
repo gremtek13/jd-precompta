@@ -35,6 +35,7 @@ async function entrees(): Promise<EntreesDuPaquet> {
     pdf2035: { etat: 'rempli', octets: encodeur.encode('%PDF-1.7 2035 remplie'), casesNonPlacees: [], avertissement: null },
     documentation: '# Documentation des traitements\n',
     fabriqueLe: new Date('2026-11-10T23:30:00Z'),
+    commitDeLApplication: null,
   }
 }
 
@@ -90,9 +91,9 @@ describe('le paquet d’archive d’un exercice validé', () => {
     const attendue = { chemin: NOM_DE_LA_DOCUMENTATION, taille: encodeur.encode(e.documentation).length, sha256: await sha256Hex(encodeur.encode(e.documentation)) }
     expect(paquet.documentationJointe).toEqual([attendue])
     expect(documentationsDuManifeste(paquet.manifeste)).toEqual({ source: 'section', documents: [attendue] })
-    // La section dit que la fabrication suit la validation, et qu'aucun identifiant de version n'est porté.
+    // La section dit que la fabrication suit la validation, et que la construction n'a reçu aucun commit (DOCV-Q1).
     expect(paquet.manifeste).toContain('Jointe le 2026-11-11, après la validation du 2026-01-15')
-    expect(paquet.manifeste).toContain('Aucun identifiant de version de l’application n’est porté ici')
+    expect(paquet.manifeste).toContain('Version de l’application qui a fabriqué ce paquet : non dite — sa construction n’a reçu aucun commit.')
     // La section retirée : le manifeste d'hier, à l'octet près ; il se lit (sa ligne des FICHIERS) et s'atteste comme hier.
     const lignes = paquet.manifeste.split('\n')
     const debut = lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION) - 1
@@ -109,6 +110,21 @@ describe('le paquet d’archive d’un exercice validé', () => {
     // Le nombre de fichiers que la base enregistre ne change pas : la section n'ajoute aucun fichier.
     expect(paquet.fichiers).toHaveLength(7)
     expect(documentationsDuManifeste('un texte quelconque')).toEqual({ source: 'fichiers', documents: [] })
+  })
+
+  // DOCV-Q1 (A) : le commit de l'application, dans la section de la documentation — retirée, le manifeste d'hier, comme avant.
+  it('le manifeste écrit le commit de l’application qui l’a fabriqué, dans la section de la documentation (DOCV-Q1)', async () => {
+    const commit = '0123456789abcdef0123456789abcdef01234567'
+    const paquet = await fabriquerLePaquet({ ...await entrees(), commitDeLApplication: commit })
+    if (!paquet.ok) throw new Error(paquet.message)
+    const lignes = paquet.manifeste.split('\n')
+    const ligne = lignes.indexOf(`Version de l’application qui a fabriqué ce paquet : le commit ${commit} de son dépôt.`)
+    expect(ligne).toBeGreaterThan(lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION))
+    expect(ligne).toBeLessThan(lignes.indexOf(ENTETE_DES_FICHIERS))
+    expect(paquet.manifeste).not.toContain('non dite')
+    const debut = lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION) - 1
+    const dHier = [...lignes.slice(0, debut), ...lignes.slice(lignes.indexOf(ENTETE_DES_FICHIERS) - 1)].join('\n')
+    expect(await sha256Hex(encodeur.encode(dHier))).toBe(MANIFESTE_D_HIER_SHA256)
   })
 
   it('fabriqué le jour de la validation, le manifeste dit la documentation en vigueur à la validation', async () => {
