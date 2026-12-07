@@ -57,7 +57,7 @@ const paiement = (p: Partial<PaiementDeclare>): PaiementDeclare => ({
 })
 const lue = <T,>(lignes: T[], complete = true) => ({ lignes, complete, motif: complete ? null : 'lecture interrompue' })
 const lecture = (pieces: AchatDuClient[], paiements: PaiementDeclare[] = [], vues: string[] = [], p: Partial<Extract<MesAchatsLus, { etat: 'lus' }>> = {}): MesAchatsLus => ({
-  dossierId: 'd1', etat: 'lus', pieces: lue(pieces), paiements: lue(paiements),
+  dossierId: 'd1', etat: 'lus', pieces: lue(pieces), paiements: lue(paiements), regleesParLeReleve: { etat: 'non_demandes' },
   vues: lue(vues.map((id) => ({ id: `v-${id}`, dossier_id: 'd1', piece_id: id, utilisateur: 'u1', vue_le: '2026-11-01T00:00:00Z' }))),
   ...p,
 })

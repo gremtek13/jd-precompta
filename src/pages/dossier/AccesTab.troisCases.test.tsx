@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AccesTab from './AccesTab'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS } from '../../lib/achatsReglesParLeReleve'
 import {
   CASES_SANS_EFFET, ceQueDitLaCaseAchats, ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseDocuments, ceQueDitLaCaseFrais, ceQueDitLaCaseSansEffet,
 } from '../../lib/droitsAcces'
@@ -190,15 +191,15 @@ describe('AccesTab — les trois cases de B1', () => {
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseSansEffet('frais'))).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseFrais())).toBeNull()
-    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(false))).toBeTruthy()
+    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(false, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS))).toBeTruthy()
     baisse.unmount()
     drapeau.frais = true
     render(<AccesTab dossierId="d1" dossierNom="Cabinet Martin" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} />)
     await screen.findByText('client@exemple.fr')
     expect(screen.getByText(ceQueDitLaCaseFrais())).toBeTruthy()
     expect(screen.queryByText(ceQueDitLaCaseSansEffet('frais'))).toBeNull()
-    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(true))).toBeTruthy()
-    expect(screen.queryByText(ceQueDitLaCaseAchatsSelon(false))).toBeNull()
+    expect(screen.getByText(ceQueDitLaCaseAchatsSelon(true, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS))).toBeTruthy()
+    expect(screen.queryByText(ceQueDitLaCaseAchatsSelon(false, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS))).toBeNull()
     expect(screen.getByText(ceQueDitLaCaseSansEffet('documents'))).toBeTruthy()
   })
 })

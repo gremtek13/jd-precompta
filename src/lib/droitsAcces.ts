@@ -55,6 +55,7 @@ import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { lettresDuClientPrevues } from './lettresDuClient'
 import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS, CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE } from './achatsReglesParLeReleve'
 import { CASE_DOSSIER_PREVUE, CASES_QUI_SUPPOSENT_LE_DOSSIER, refusDuClicSurLaCaseDossier } from './caseDossier'
 import type { StatutTva } from './types'
 
@@ -1054,17 +1055,21 @@ export const CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES = 'Elle lui ouvre aussi les n
   + 'brouillons et notes retirées : il les lit, approuve ou refuse une note soumise — sous un motif que son auteur lit — et '
   + 'déclare le remboursement d’une note approuvée ; avec « Notes de frais », il saisit aussi celle d’un salarié sans accès.'
 
-/** Ce que dit la case « Achats » une fois sa migration en base, les notes de frais selon la leur. */
-export function ceQueDitLaCaseAchatsSelon(fraisEnBase: boolean): string {
+/**
+ * Ce que dit la case « Achats » une fois sa migration en base, les notes de frais selon la leur, et ce que le relevé règle
+ * selon la préparée 38 (ACHREG-Q2 (B), `achats_regles_par_le_releve`), avant les notes.
+ */
+export function ceQueDitLaCaseAchatsSelon(fraisEnBase: boolean, regleesEnBase: boolean): string {
   const { libelle, ouvrira } = definitionDe('achats')
   return `« ${libelle} » (${ouvrira}) : une case cochée ouvre au client, par la base, le suivi de ses factures d’achat — `
     + `${CE_QUE_LA_CASE_ACHATS_OUVRE} ${CE_QUE_MONTRE_MES_ACHATS}`
+    + (regleesEnBase ? ` ${CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE}` : '')
     + (fraisEnBase ? ` ${CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES}` : '')
 }
 
 /** Ce que dit la case « Achats » une fois sa migration en base : ce que la base ouvre au client qui la porte. */
 export function ceQueDitLaCaseAchats(): string {
-  return ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES)
+  return ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS)
 }
 
 // « Notes de frais », avec sa migration (B7) : CE QU'ELLE OUVRE À LA SESSION DU CLIENT, PAR LA BASE — ses propres notes

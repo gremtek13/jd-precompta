@@ -27,6 +27,7 @@ import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { DRAPEAU_DES_LETTRES_DU_CLIENT, lettresDuClientPrevues } from './lettresDuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS } from './achatsReglesParLeReleve'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE } from './correctionDuPaiement'
 import { BASCULE_OFFERTE } from './basculeDesVentes'
 import { ADRESSES_RECEPTION_EXPORTEES } from './adressesReception'
@@ -2306,9 +2307,11 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
   })
 
   it('« Achats » dit aussi les notes du dossier, sous les deux états de la migration', () => {
-    expect(ceQueDitLaCaseAchatsSelon(false)).not.toContain('notes de frais')
-    expect(ceQueDitLaCaseAchatsSelon(true)).toBe(`${ceQueDitLaCaseAchatsSelon(false)} ${CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES}`)
-    expect(ceQueDitLaCaseAchats()).toBe(ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES))
+    for (const releve of [false, true]) {
+      expect(ceQueDitLaCaseAchatsSelon(false, releve)).not.toContain('notes de frais')
+      expect(ceQueDitLaCaseAchatsSelon(true, releve)).toBe(`${ceQueDitLaCaseAchatsSelon(false, releve)} ${CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES}`)
+    }
+    expect(ceQueDitLaCaseAchats()).toBe(ceQueDitLaCaseAchatsSelon(NOTES_DE_FRAIS_PREVUES, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS))
     // Les notes hors brouillons et notes retirées, de tout auteur ; approuver ou refuser une soumise, rembourser une approuvée ;
     // la note d'un salarié, avec les deux cases.
     expect(MIGRATION_NF).toContain("for select to authenticated using (etat not in ('brouillon', 'retiree') and client_du_dossier(dossier_id, 'achats'));")
