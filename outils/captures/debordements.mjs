@@ -769,8 +769,9 @@ const VISITES_DU_LOT_50 = [
 // posent la leur. Placées après le menu de ligne des factures, avant l'e-reporting.
 // LES ÉCRANS DERRIÈRE LES DRAPEAUX DES MIGRATIONS PRÉPARÉES DU 04/12/2026, éprouvés au banc avant leur levée : chaque visite ne se
 // joue que servie avec son drapeau (`BANC_DRAPEAUX=SORTIE_D_IMMOBILISATION_PREVUE,ECRITURES_DES_SORTIES_PREVUES,VEHICULES_AU_REEL_PREVUS,
-// PART_NON_DEDUCTIBLE_PREVUE,DEDUCTIONS_DU_MEDECIN_PREVUES,CASES_SCM_ET_ETABLISSEMENT_PREVUES,JOURNAL_DES_EXPORTS_PREVU,SAISIES_2035_EXPORTEES`),
-// sinon « non jouée (drapeau baissé) », hors du total. Le faux Supabase sert leurs tables sous le même drapeau : la sortie du scooter de
+// PART_NON_DEDUCTIBLE_PREVUE,DEDUCTIONS_DU_MEDECIN_PREVUES,CASES_SCM_ET_ETABLISSEMENT_PREVUES,SAISIES_2035_EXPORTEES`),
+// sinon « non jouée (drapeau baissé) », hors du total ; celle du journal des exports se joue toujours depuis que son drapeau est levé
+// (`JOURNAL_DES_EXPORTS_PREVU`, 07/12/2026, sa migration en production, 298). Le faux Supabase sert leurs tables sous le même drapeau : la sortie du scooter de
 // tournée (d1), la berline louée de l'atelier aux frais réels (d7), la part d'usage personnel de l'abonnement téléphonique (p1), la
 // généraliste d13 et ses déductions, les cases CD et CG, un export ACD noté.
 // La fiche de sortie d'un bien du registre, ouverte (jamais refermée : une visite qui suit sur la même adresse ne recharge pas la
@@ -868,7 +869,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/journal-des-exports', drapeau: 'JOURNAL_DES_EXPORTS_PREVU',
+    dossier: 'd1', onglet: 'ecritures', nom: 'drapeaux/journal-des-exports',
     apres: async (page) => { await (await exportOuvert(page)).getByText(/^Déjà exportée le /).scrollIntoViewIfNeeded() },
   },
 ]

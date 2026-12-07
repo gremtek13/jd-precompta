@@ -791,10 +791,10 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
   table n'est pas en base), l'écran dit que l'application ne garde pas la trace des périodes exportées.
 - **Quadra et le TRA**, derrière leurs drapeaux baissés, restent à l'exercice entier ; la période s'y ajoutera avec leur essai.
 
-**Le journal des exports, préparé le 04/12/2026, pas appliqué** (le troisième temps d'EXP-Q3 (A) ;
-`supabase/preparees/20261204210000_exports_vers_un_logiciel.sql`, son retour dans `retour/`, son essai
+**Le journal des exports, préparé le 04/12/2026, en production depuis le 07/12/2026 (298)** (le troisième temps d'EXP-Q3 (A) ;
+`supabase/schema/20261207200000_exports_vers_un_logiciel.sql`, son retour dans `supabase/preparees/retour/`, son essai
 `supabase/essais/exportsVersUnLogiciel.sql`, sa ligne 32 dans `outils/preparees/tableau.json` (26 à sa préparation, renumérotée au port sur le lot 51 : SORTIE1 a le 26) ; l'application derrière
-`JOURNAL_DES_EXPORTS_PREVU`, baissé ; à appliquer sur la fiche EXPJ-migration) :
+`JOURNAL_DES_EXPORTS_PREVU`, levé le 07/12/2026 avec elle, EXPJ-migration (A) ; sa ligne retirée du tableau du banc) :
 
 1. La table `exports_vers_un_logiciel`, comme conçue : `dossier_id` (`on delete cascade`), le logiciel (`logiciels_d_export()`,
    `acd` seul), l'année de l'exercice (2000 à 2100), `du` et `au` (du 1er janvier de deux ans avant au 31 décembre de l'année :

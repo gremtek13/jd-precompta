@@ -25,19 +25,20 @@ import type { ExportVersUnLogiciel } from './types'
 // par `phraseDesNumeros`). L'empreinte du fichier, elle, est le SHA-256 des octets du fichier d'écritures parti, seul ou dans
 // l'archive : la trace de ce qui est sorti, que rien ne compare encore.
 //
-// La base (migration `exports_vers_un_logiciel`, préparée le 04/12/2026, pas appliquée :
-// supabase/preparees/20261204210000_exports_vers_un_logiciel.sql) tient la table, la fonction qui note — le cabinet du dossier
+// La base (migration `exports_vers_un_logiciel`, en production depuis le 07/12/2026, 298, par l'outil, EXPJ-migration (A) :
+// supabase/schema/20261207200000_exports_vers_un_logiciel.sql) tient la table, la fonction qui note — le cabinet du dossier
 // seul, `admin_du_dossier`, l'auteur et l'instant posés par elle — et la garde : un export noté ne se réécrit pas et ne part
 // qu'avec son dossier. Ce module redit ses refus sous leurs mots (`REFUS_DE_LA_BASE`), confrontés au texte de la migration par
 // journalDesExports.test.ts. Pur : la lecture et l'écriture vivent dans lib/journalDesExportsLecture.ts.
 
 /**
- * Le drapeau de la migration : BAISSÉ tant qu'elle n'est pas en base. Baissé, l'écran de l'export est celui d'hier — il dit que
- * l'application ne garde pas la trace des périodes exportées —, rien ne se lit ni ne s'écrit, et la table n'est pas au plan de
- * sauvegarde. Levé (le jour de la migration, son fichier rangé dans l'export) : le journal se lit à l'ouverture, ses attentions
- * se disent avant le clic, chaque export parti se note après le téléchargement, et la table entre au plan.
+ * Le drapeau de la migration, LEVÉ le 07/12/2026 avec elle (298, son fichier rangé dans l'export) : le journal se lit à
+ * l'ouverture, ses attentions se disent avant le clic, chaque export parti se note après le téléchargement, et la table est au
+ * plan de sauvegarde. Baissé — l'état d'avant, gardé éprouvé tant que son code existe —, l'écran de l'export est celui d'hier (il
+ * dit que l'application ne garde pas la trace des périodes exportées), rien ne se lit ni ne s'écrit, et la table n'est pas au
+ * plan. Un retour de la migration commence par le baisser.
  */
-export const JOURNAL_DES_EXPORTS_PREVU: boolean = false
+export const JOURNAL_DES_EXPORTS_PREVU: boolean = true
 
 /** Les tables de la migration, au plan de sauvegarde derrière le drapeau (lib/sauvegarde.ts). */
 export const TABLES_DU_JOURNAL_DES_EXPORTS = ['exports_vers_un_logiciel'] as const
