@@ -41,7 +41,7 @@ const cherche = (o: {
 })
 
 describe('porteLaMarqueDUneAmende', () => {
-  it('reconnaît les mots entiers, sans casse ni accents, et écarte le forfait post-stationnement', () => {
+  it('reconnaît les mots entiers, sans casse ni accents, le forfait post-stationnement compris', () => {
     expect(porteLaMarqueDUneAmende('PAIEMENT CB AMENDES.GOUV')).toBe(true)
     expect(porteLaMarqueDUneAmende('Antai')).toBe(true)
     expect(porteLaMarqueDUneAmende('Avis de contravention')).toBe(true)
@@ -49,9 +49,12 @@ describe('porteLaMarqueDUneAmende', () => {
     // Un mot qui la contient ne la porte pas.
     expect(porteLaMarqueDUneAmende('AMENDEMENT STATUTS')).toBe(false)
     expect(porteLaMarqueDUneAmende('ANTAIX')).toBe(false)
-    // Le forfait post-stationnement (MANQUE3-Q1) : écarté.
-    expect(porteLaMarqueDUneAmende('ANTAI FPS 12345')).toBe(false)
-    expect(porteLaMarqueDUneAmende('Forfait post-stationnement — amende')).toBe(false)
+    // Le forfait post-stationnement : compté comme une amende (MANQUE3-Q1 (B), décision du cabinet du 07/12/2026).
+    expect(porteLaMarqueDUneAmende('ANTAI FPS 12345')).toBe(true)
+    expect(porteLaMarqueDUneAmende('PAIEMENT FPS PARIS')).toBe(true)
+    expect(porteLaMarqueDUneAmende('Forfait post-stationnement')).toBe(true)
+    expect(porteLaMarqueDUneAmende('FORFAIT POST STATIONNEMENT')).toBe(true)
+    expect(porteLaMarqueDUneAmende('FPSX')).toBe(false)
     expect(porteLaMarqueDUneAmende(null)).toBe(false)
     expect(porteLaMarqueDUneAmende('')).toBe(false)
   })

@@ -98,7 +98,10 @@ import {
   cibleDesIndemnitesJournalieres, detailDesIndemnitesJournalieres, indemnitesJournalieresAVerifier, LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER,
 } from './indemnitesJournalieresDUneAld'
 import { detailDesTerrainsAmortis, LIBELLE_TERRAINS_AMORTIS, terrainsAmortis } from './terrainAmorti'
-import { assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieEnCharge, LIBELLE_ASSURANCES_VIE_EN_CHARGE } from './assurancesVieEnCharge'
+import {
+  assurancesVieAConfirmer, assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieAConfirmer, detailDesAssurancesVieEnCharge,
+  LIBELLE_ASSURANCES_VIE_A_CONFIRMER, LIBELLE_ASSURANCES_VIE_EN_CHARGE,
+} from './assurancesVieEnCharge'
 import { cibleDesImpotsPersonnels, detailDesImpotsPersonnelsEnCharge, impotsPersonnelsEnCharge, LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE } from './impotsPersonnelsEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
 import { detailDeLaMiseEnServiceAvantLAcquisition, LIBELLE_MISE_EN_SERVICE_AVANT_L_ACQUISITION, miseEnServiceAvantLAcquisition } from './miseEnServiceAvantLAcquisition'
@@ -1366,6 +1369,19 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'assurances-vie-en-charge', label: LIBELLE_ASSURANCES_VIE_EN_CHARGE, action: 'Voir ces versements',
         nb: versements.length, cible: cibleDesAssurancesVie(versements), severite: 'attention' as const,
         detail: detailDesAssurancesVieEnCharge(versements), exercice: exerciceDesDates(versements.map((v) => v.date)),
+      }]
+    })(),
+    // ── ASSVIE-Q1 (B) : l'assurance-vie adossée à une prévoyance, une retraite ou un emprunt, dite à part, « à confirmer » : la
+    // prime peut se déduire. Même règle et mêmes entrées que le point précédent ; les deux ne nomment jamais le même versement.
+    ...(() => {
+      const versements = ventilationsPartielles ? [] : assurancesVieAConfirmer({
+        mode: modele.mode, lignes, ventilations, categories, assujettiTva, frontiere,
+        pieces: validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)),
+      })
+      return [{
+        id: 'assurances-vie-a-confirmer', label: LIBELLE_ASSURANCES_VIE_A_CONFIRMER, action: 'Voir ces versements',
+        nb: versements.length, cible: cibleDesAssurancesVie(versements), severite: 'attention' as const,
+        detail: detailDesAssurancesVieAConfirmer(versements), exercice: exerciceDesDates(versements.map((v) => v.date)),
       }]
     })(),
     // ── UN ACHAT RANGÉ EN PETIT OUTILLAGE AU-DELÀ DE 500 € HT (BNC-064 ; lib/petitOutillageAuDelaDuSeuil.ts) : la ligne 19 de la
