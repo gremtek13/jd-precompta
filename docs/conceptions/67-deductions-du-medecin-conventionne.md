@@ -142,7 +142,7 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
 
 ## 8. MEDS2 : la table, préparée (04/12/2026)
 
-`supabase/preparees/20261205010000_deductions_du_medecin.sql` (la préparée 31, par l'outil : aucune suppression), son retour à
+`supabase/preparees/20261207154518_deductions_du_medecin.sql` (la préparée 31, par l'outil : aucune suppression), son retour à
 coller, son essai `supabase/essais/deductionsDuMedecin.sql` ; `lib/deductionsDuMedecinEnBase.ts` (le drapeau baissé, les refus de
 la garde mot pour mot, les contraintes) confronté à la migration, à l'essai et au module de calcul.
 

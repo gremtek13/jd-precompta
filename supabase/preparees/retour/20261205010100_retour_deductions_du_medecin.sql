@@ -1,4 +1,4 @@
--- RETOUR DE 20261205010000_deductions_du_medecin (conception 67, MEDS2) — À COLLER, et seulement sur l'accord du cabinet : il
+-- RETOUR DE 20261207154518_deductions_du_medecin (conception 67, MEDS2) — À COLLER, et seulement sur l'accord du cabinet : il
 -- DÉTRUIT la table des données des déductions du médecin (sa policy, ses déclencheurs, sa restrictive si elle y est) et la
 -- fonction de sa garde. Ce qu'il rend : la base d'avant, où rien ne garde les conditions des cases DF, DG et DH. Il se refuse tant
 -- qu'une ligne existe : les relever (un SELECT), les retirer une à une par l'écran (la ligne d'une année validée ne se retire pas :
