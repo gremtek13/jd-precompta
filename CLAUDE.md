@@ -1771,11 +1771,11 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   rapprochement fait ou défait changerait d'exercice de compte le dit sur sa ligne, sans refus (`avisDuChangementDExercice`,
   COTISR-Q1 (B)) → « LES COTISATIONS : RÉUNIR, MODIFIER, ET LE PRÉLÈVEMENT CLASSÉ PAR UNE CATÉGORIE (COT-Q1 À Q3) ».
 - **La sortie d'un bien du registre** (conception 63) : module, table préparée, écran (`SortieDUnBien`) et 2035 (`sorties`, dernier paramètre obligatoire :
-  CH à la veille, CB ou CK) derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE-Q1 à Q10 tranchées, Q8 (B) : le choix de l'exonération en CQ des saisies de la 2035 ; la n° 26 appliquée avec l'écran, SORTIE-migration (A)) ; ses écritures préparées
+  CH à la veille, CB ou CK) derrière `SORTIE_D_IMMOBILISATION_PREVUE` baissé (SORTIE-Q1 à Q10 tranchées, l'exonération de l'art. 151 septies retenue gardée avec la sortie, deux colonnes, la même pour toutes celles d'un exercice, en CL dont CQ et en DE, SORTIE2-Q1 (B), de plein droit selon le texte, SORTIE2Q1-Q2 au cabinet ; la n° 26 en production depuis le 07/12/2026 (301, par l'outil, SORTIE-migration (A), version `20261207182648`), son fichier rangé avec les trois autres le jour de la levée ; `sorties-a-reprendre` retient la validation, l'écran seul) ; ses écritures préparées
   (n° 30, `ecritures_des_sorties`, SORTIE3 : 657, 757 et 462 de l'ANC 2022-06, le complément de dotation dans l'écriture de la sortie,
-  `lib/ecrituresDeLaSortie.ts`, `ECRITURES_DES_SORTIES_PREVUES` baissé ; à coller après INV2, LIA2 et AFF2 ; ses rôles aux rangs 700 à 720,
+  `lib/ecrituresDeLaSortie.ts`, `ECRITURES_DES_SORTIES_PREVUES` baissé ; à coller avant ou après INV2, LIA2 et AFF2, amendées le 07/12/2026 ; ses rôles aux rangs 700 à 720,
   un rang du catalogue n'étant posé qu'une fois, `rangsDuCatalogueDesRoles.test.ts`) → « LA SORTIE D'UNE IMMOBILISATION »,
-  « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION ».
+  « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION », « LA SORTIE D'UN BIEN PRÊTE POUR LA PRODUCTION ».
 - **Un bien acquis avant l'ouverture s'inscrit sans pièce** (« Ajouter un bien repris », `bienReprisSansPiece`, IMMO-Q2,
   confirmée le 04/11/2026) : aucune acquisition écrite, ses dotations si, et `immobilisationSansJustificatif` prend
   l'ouverture ; les candidates ne sont que des achats, hors des postes qui ne rangent jamais un bien
@@ -1858,11 +1858,11 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Le véhicule de tourisme aux frais réels** (rangs 03 et 04) : `lib/plafondDuVehicule.ts`, pur — le plafond
   de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
   La préparée 28 `vehicules_au_reel` (un bien du registre ou une location, par année ; aucune branche client ; l'année validée
-  ou au barème refusée ; `VEHICULES_AU_REEL_PREVUS` baissé, VEHPLAF-migration) → « VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE ».
+  ou au barème refusée ; amendée le 07/12/2026 : les loyers TTC de l'année d'une location, d'où se tire la part personnelle d'un usage mixte, VEHLOC-Q1 (B) ; l'auteur et les dates tenus par la garde, MEDS2-Q4 (B)) et la 35 `bareme_hors_des_vehicules_au_reel` (le refus inverse sur `vehicules`, VEHPLAF-Q7 (A), VEHPLAF7-migration au cabinet) ; `VEHICULES_AU_REEL_PREVUS` baissé jusqu'aux deux → « VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE », « VEHLOC-Q1 : LES LOYERS DE L'ANNÉE ET LE REFUS INVERSE (PRÉPARÉES 28 ET 35) ».
   Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
   (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
   La 2035 branchée, dernier paramètre des deux formes, absent partout (`lib/vehiculesAuReelDeLa2035.ts` : ajouté à CC, tu dès qu'un véhicule est refusé ou à saisir ; VEH2035-Q1 à Q3) → « VEH2035 ».
-  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ». Une location à usage mixte retient CC à vie, faute de champ pour la part personnelle des loyers : rien codé, VEHLOC-Q1 au cabinet (elle remplace VEHCLO-Q1) → « DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET » (DH, DF, DG du médecin confrontés au BOI, trois cas au test).
+  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ». Une location à usage mixte : la part personnelle des loyers se tire de la ligne, une pièce de location qui porte une part se dit en attention (`loyers-de-vehicules-avec-une-part`), VEHLOC2-Q1 au cabinet → « DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET » (DH, DF, DG du médecin confrontés au BOI, trois cas au test).
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six
