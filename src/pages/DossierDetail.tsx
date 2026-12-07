@@ -35,33 +35,35 @@ import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } fr
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { avisDuDossierConserve, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE } from '../lib/departDuClient'
 import { useConservationDuDossier } from '../lib/departDuClientLecture'
+import { CHARGEURS_DES_ONGLETS } from './dossier/chargeursDesOnglets'
 
 // LES ONGLETS SE CHARGENT À LEUR PREMIÈRE VISITE (07/12/2026) : chacun est un morceau à part (`lazy`), pour que l'ouverture d'un
 // dossier ne télécharge pas les vingt-deux d'un bloc. Le morceau arrive sous la limite et le `Suspense` posés autour des onglets
 // (plus bas) : l'en-tête, le parcours et les gardes de la page restent à l'écran, seul l'onglet dit « Chargement… » ; un morceau
-// périmé (site republié) s'y dit avec « Recharger », sans démonter la page ni perdre l'exercice choisi.
-const PiecesTab = lazy(() => import('./dossier/PiecesTab'))
-const FacturesTab = lazy(() => import('./dossier/FacturesTab'))
-const PacksTab = lazy(() => import('./dossier/PacksTab'))
-const BanqueTab = lazy(() => import('./dossier/BanqueTab'))
-const CaisseTab = lazy(() => import('./dossier/CaisseTab'))
-const InventaireTab = lazy(() => import('./dossier/InventaireTab'))
-const AccesTab = lazy(() => import('./dossier/AccesTab'))
-const EcrituresTab = lazy(() => import('./dossier/EcrituresTab'))
-const StatistiquesTab = lazy(() => import('./dossier/StatistiquesTab'))
-const BilanTab = lazy(() => import('./dossier/BilanTab'))
-const RevisionTab = lazy(() => import('./dossier/RevisionTab'))
-const ImmobilisationsTab = lazy(() => import('./dossier/ImmobilisationsTab'))
-const CotisationsTab = lazy(() => import('./dossier/CotisationsTab'))
-const ClotureTab = lazy(() => import('./dossier/ClotureTab'))
-const DocumentsTab = lazy(() => import('./dossier/DocumentsTab'))
-const EstimationTab = lazy(() => import('./dossier/EstimationTab'))
-const FinancementTab = lazy(() => import('./dossier/FinancementTab'))
-const SupplementsTab = lazy(() => import('./dossier/SupplementsTab'))
-const InformationsTab = lazy(() => import('./dossier/InformationsTab'))
-const ChecklistTab = lazy(() => import('./dossier/ChecklistTab'))
-const VirementsTab = lazy(() => import('./dossier/VirementsTab'))
-const TvaTab = lazy(() => import('./dossier/TvaTab'))
+// périmé (site republié) s'y dit avec « Recharger », sans démonter la page ni perdre l'exercice choisi. Les imports viennent de la
+// table `CHARGEURS_DES_ONGLETS`, que la route du dossier appelle aussi pour l'onglet de l'adresse, avant que la page se rende.
+const PiecesTab = lazy(CHARGEURS_DES_ONGLETS.pieces)
+const FacturesTab = lazy(CHARGEURS_DES_ONGLETS.factures)
+const PacksTab = lazy(CHARGEURS_DES_ONGLETS.packs)
+const BanqueTab = lazy(CHARGEURS_DES_ONGLETS.banque)
+const CaisseTab = lazy(CHARGEURS_DES_ONGLETS.caisse)
+const InventaireTab = lazy(CHARGEURS_DES_ONGLETS.inventaire)
+const AccesTab = lazy(CHARGEURS_DES_ONGLETS.acces)
+const EcrituresTab = lazy(CHARGEURS_DES_ONGLETS.ecritures)
+const StatistiquesTab = lazy(CHARGEURS_DES_ONGLETS.statistiques)
+const BilanTab = lazy(CHARGEURS_DES_ONGLETS.bilan)
+const RevisionTab = lazy(CHARGEURS_DES_ONGLETS.revision)
+const ImmobilisationsTab = lazy(CHARGEURS_DES_ONGLETS.immobilisations)
+const CotisationsTab = lazy(CHARGEURS_DES_ONGLETS.cotisations)
+const ClotureTab = lazy(CHARGEURS_DES_ONGLETS.cloture)
+const DocumentsTab = lazy(CHARGEURS_DES_ONGLETS.documents)
+const EstimationTab = lazy(CHARGEURS_DES_ONGLETS.estimation)
+const FinancementTab = lazy(CHARGEURS_DES_ONGLETS.financement)
+const SupplementsTab = lazy(CHARGEURS_DES_ONGLETS.supplements)
+const InformationsTab = lazy(CHARGEURS_DES_ONGLETS.informations)
+const ChecklistTab = lazy(CHARGEURS_DES_ONGLETS.checklist)
+const VirementsTab = lazy(CHARGEURS_DES_ONGLETS.virements)
+const TvaTab = lazy(CHARGEURS_DES_ONGLETS.tva)
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait

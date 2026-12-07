@@ -30,12 +30,14 @@ import { COUVERTURE_EXPORTEE } from './lib/couvertureReleve'
 import { monAnalyseOuverte } from './lib/analyseClient'
 import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from './lib/tresorerieClient'
 import SousLaLectureDuDossier from './components/SousLaLectureDuDossier'
+import PrechargementDeLOnglet from './pages/dossier/PrechargementDeLOnglet'
 import { LECTURES_DU_CLIENT_RESSERREES } from './lib/caseDossier'
 
 // LE PREMIER CHARGEMENT (05/12/2026) : les écrans d'après la connexion se chargent à leur première visite (`lazy`), sous le
 // « Chargement… » de la coque (Layout.tsx) ; l'entrée ne porte plus que les portes (connexion, code, mot de passe) et la coque.
 const SecuriteDuCompte = lazy(() => import('./pages/SecuriteDuCompte'))
 const DossiersList = lazy(() => import('./pages/DossiersList'))
+// Son onglet part en même temps qu'elle : `PrechargementDeLOnglet`, autour de ses deux routes (plus bas).
 const DossierDetail = lazy(() => import('./pages/DossierDetail'))
 const ClientHome = lazy(() => import('./pages/ClientHome'))
 const ClientUpload = lazy(() => import('./pages/ClientUpload'))
@@ -173,11 +175,11 @@ function Gate() {
           {role === 'cabinet' && (
             <>
               <Route path="/dossiers" element={<DossiersList />} />
-              <Route path="/dossiers/:id" element={<DossierDetail />} />
+              <Route path="/dossiers/:id" element={<PrechargementDeLOnglet><DossierDetail /></PrechargementDeLOnglet>} />
               {/* L'onglet actif (Pièces, Banque...) fait partie de l'URL — voir DossierDetail — pour que
                   le bouton "retour" du navigateur (ex. après avoir ouvert une pièce dans un nouvel
                   onglet) revienne au bon endroit plutôt qu'à la liste des dossiers. */}
-              <Route path="/dossiers/:id/:tab" element={<DossierDetail />} />
+              <Route path="/dossiers/:id/:tab" element={<PrechargementDeLOnglet><DossierDetail /></PrechargementDeLOnglet>} />
               {isSuperAdmin && <Route path="/comptes-master" element={<SuperAdminPage />} />}
               {estChef && <Route path="/equipe" element={<EquipePage />} />}
               {estChef && <Route path="/apparence" element={<CabinetBrandingPage />} />}
