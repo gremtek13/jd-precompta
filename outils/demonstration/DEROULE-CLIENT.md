@@ -1,8 +1,9 @@
 # L'espace du praticien au téléphone — déroulé (dix gestes)
 
 **La veille** (la suite de la section 0 de DEROULE.md) : ouvrir l'accès client de démonstration, dans l'onglet « Accès client » du
-dossier « Démonstration » (une adresse fictive que le cabinet contrôle), avec les cases « Banque », « Ventes », « Documents »,
-« Achats » et « Notes de frais » ; les cases « Caisse » et la nature des recettes sont une question posée au cabinet, en attente de
+dossier « Démonstration » (une adresse fictive que le cabinet contrôle), avec les cases « Dossier » (d'abord : un accès neuf naît
+sans elle, « Banque » et « Achats » la supposent, et sans elle « Mes pièces » ne montre que ce que le praticien a lui-même déposé),
+« Banque », « Ventes », « Documents », « Achats » et « Notes de frais » ; les cases « Caisse » et la nature des recettes sont une question posée au cabinet, en attente de
 la réponse à DEMOCLI-Q1 : tant qu'elle manque, le geste 8 (« Ma caisse ») est à passer. Se connecter une fois sur le téléphone, avant la séance.
 
 Sur le téléphone, connecté avec cet accès. Joué par `outils/captures/demonstrationClient.mjs` à 390 px, au 14/01/2027.
