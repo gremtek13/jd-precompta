@@ -1,5 +1,7 @@
--- LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, § 7) — PRÉPARÉE le 04/12/2026, PAS APPLIQUÉE. Par l'outil :
--- elle ne contient aucune suppression. Rien de ce qui existe ne change : une table, sa policy, deux déclencheurs (sa garde et la
+-- LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, § 7) — PRÉPARÉE le 04/12/2026, AMENDÉE le 07/12/2026 avant son
+-- application (VEHLOC-Q1 (B), VEH2035-Q1 (A) et VEHCLO-Q1 (A) : les loyers de l'année d'une location ; MEDS2-Q4 (B) : l'auteur et
+-- les dates tenus par la base ; VEHPLAF-Q7 (A) : le verrou que la garde du cadre 7 de la préparée 35 prend aussi), PAS APPLIQUÉE.
+-- Par l'outil : elle ne contient aucune suppression. Rien de ce qui existe ne change : une table, sa policy, deux déclencheurs (sa garde et la
 -- porte d'accès), une fonction, et, sous condition, la restrictive `deux_facteurs` s'ajoutent ; aucune ligne, aucune colonne ni
 -- aucun objet existant ne se retire ni ne change. Son retour : supabase/preparees/retour/20261204232900_retour_vehicules_au_reel.sql.
 -- Son essai : supabase/essais/vehiculesAuReel.sql (une réplique, une transaction) ; puis rls.sql. Le drapeau :
@@ -16,7 +18,9 @@
 --      d'acquisition et son prix sont ceux du registre, jamais recopiés) ou un véhicule loué (LLD, crédit-bail : aucun bien, un
 --      `libelle` court qui le désigne, ses dates de location, la part annuelle non déductible du loyer que le bailleur communique,
 --      BOI-BIC-AMT-20-40-50, § 280 ; nulle tant qu'elle n'est pas dite — le calcul de la 2035 dira alors « à saisir », jamais un
---      défaut). Le genre fiscal, la norme et le taux de CO2, la première mise en circulation, la part professionnelle de l'année
+--      défaut) et ses loyers TTC de l'année (`loyers_de_l_annee`, VEHLOC-Q1 (B) : la part personnelle d'un usage mixte s'en tire,
+--      `partsDuLoyer`, BOI-BNC-BASE-40-10, § 240 ; nuls tant qu'ils ne sont pas dits, la 2035 dit « à saisir » sous un usage
+--      mixte ; les pièces de loyer ne portent alors pas de part, une attention de la Vue d'ensemble le vérifie). Le genre fiscal, la norme et le taux de CO2, la première mise en circulation, la part professionnelle de l'année
 --      (une fraction EXACTE, 0 < n ≤ d ≤ 1 000 000 : la contrainte que nomme `lib/plafondDuVehicule.ts`). Les contraintes de ligne
 --      refusent ce que le module refuse comme MAL DIT : une part hors de ses bornes, un taux de CO2 hors de 0 à 999 ou sans sa
 --      norme, une norme que la date de première immatriculation contredit (WLTP depuis le 1er mars 2020, CGI art. 39, 4, 1°, a),
@@ -29,13 +33,16 @@
 --      tout auteur, la suppression du dossier exceptée ; le bien est du dossier de la ligne et acquis au plus tard dans son année ;
 --      ni le dossier ni le bien d'une ligne ne changent ; une année que le dossier tient au barème kilométrique se refuse — le
 --      barème est retenu pour l'année dès qu'une ligne du cadre 7 (`vehicules`) porte des kilomètres, et l'option vaut pour tous
---      les véhicules de l'année (notice 2035, renvoi 12 ; la règle de `amortissementsSousLeBareme`, lib/forfaitKilometrique.ts) ;
---      `modifiee_le` tenue par la base.
+--      les véhicules de l'année (notice 2035, renvoi 12 ; la règle de `amortissementsSousLeBareme`, lib/forfaitKilometrique.ts),
+--      sous un verrou EXCLUSIF de l'année du dossier que la garde du cadre 7 de la préparée 35 prend aussi (VEHPLAF-Q7 (A)) ;
+--      l'auteur (`cree_par`), la création et `modifiee_le` tenus par la base pour tout auteur, sauf à l'insertion du
+--      super-administrateur, la restauration qui les redonne (MEDS2-Q4 (B), la règle de la préparée 31) ; une modification ne
+--      déplace ni l'auteur ni la création.
 --   4. La porte d'accès devant les gardes, EN CLAIR (GARDES-Q1, en production depuis le 15/11/2026), et la restrictive
 --      `deux_facteurs` si `deux_facteurs_satisfaits()` est déjà en base.
 --
 -- CE QU'ELLE NE FAIT PAS (conception 65, § 8) : le refus inverse (une ligne du cadre 7 posée APRÈS une ligne au réel de la même
--- année : la garde du barème, un lot à part, qui toucherait la table `vehicules`), le branchement dans la 2035 (CC), l'écran, la
+-- année : la préparée 35, `bareme_hors_des_vehicules_au_reel`, VEHPLAF-Q7 (A), à appliquer avant la levée du drapeau), le branchement dans la 2035 (CC), l'écran, la
 -- sortie (`base_deductible` tirée de `baseAdmise`), le plan de sauvegarde (derrière le même drapeau), l'empreinte de la validation
 -- (la forme 2 ne scelle pas cette table : sa garde la fige seule).
 
@@ -58,14 +65,16 @@ begin
     raise exception 'vehicules_au_reel : la porte d''accès devant les gardes (acces_avant_les_gardes) manque : relire la base.';
   end if;
   -- Les fonctions qu'elle appelle, à l'empreinte de leur corps (les retours chariot écartés), relevées le 04/12/2026 sur une copie
-  -- de réplique égale à la production (294).
+  -- de réplique égale à la production (294), puis toutes relevées en production le 07/12/2026 (300), inchangées, `is_super_admin()`
+  -- comprise (MEDS2-Q4 (B)).
   for v_f in select x.f from (values
       ('admin_du_dossier(uuid)', '30e9b7246cb939741fe58f4ffc27adf4'),
       ('cle_validation(uuid)', 'bcbb03363036aa6aa037c0b829e3382f'),
       ('frontiere_validation(uuid)', '24a04846471ec5e8cdbae6f3b9f4a2e8'),
       ('exercice_fige(uuid, integer)', 'b70cbdd4a870f5e17e8e4c6851506bdc'),
       ('retour_declencheur(text, anyelement, anyelement)', 'bc80cac6efe46d15f86d1820eb56c47e'),
-      ('acces_avant_les_gardes()', 'a9296ffcbe160a66a6c377a1e97cdde8')) as x(f, empreinte)
+      ('acces_avant_les_gardes()', 'a9296ffcbe160a66a6c377a1e97cdde8'),
+      ('is_super_admin()', 'a9159138778422a43ba8d8c21240c9bb')) as x(f, empreinte)
     where (select md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) from pg_proc p where p.oid = to_regprocedure('public.' || x.f))
           is distinct from x.empreinte
   loop
@@ -89,6 +98,7 @@ create table public.vehicules_au_reel (
   part_pro_numerateur integer not null,
   part_pro_denominateur integer not null,
   loyer_non_deductible numeric(14, 2),
+  loyers_de_l_annee numeric(14, 2),
   location_debut date,
   location_fin date,
   cree_par uuid default auth.uid(),
@@ -112,13 +122,17 @@ create table public.vehicules_au_reel (
     and part_pro_numerateur <= part_pro_denominateur and part_pro_denominateur <= 1000000),
   -- Un bien du registre se désigne par lui seul ; une location par son libellé et sa date de début.
   constraint vehicules_au_reel_bien_ou_location check (case when immobilisation_id is not null
-    then libelle is null and loyer_non_deductible is null and location_debut is null and location_fin is null
+    then libelle is null and loyer_non_deductible is null and loyers_de_l_annee is null and location_debut is null
+      and location_fin is null
     else libelle is not null and location_debut is not null end),
   constraint vehicules_au_reel_libelle check (libelle is null
     or (char_length(libelle) between 1 and 80 and libelle = btrim(libelle) and libelle !~ '[[:cntrl:]]')),
   -- Hors du plafond, rien du loyer n'est non déductible au titre de l'art. 39, 4.
   constraint vehicules_au_reel_loyer check (loyer_non_deductible is null
     or (loyer_non_deductible >= 0 and genre = 'voiture_particuliere')),
+  -- Les loyers TTC de l'année (VEHLOC-Q1 (B)), positifs ou nuls, quel que soit le genre : la part personnelle d'un usage mixte se
+  -- retire aussi des loyers d'un véhicule hors du plafond (BOI-BNC-BASE-40-10, § 240).
+  constraint vehicules_au_reel_loyers check (loyers_de_l_annee is null or loyers_de_l_annee >= 0),
   constraint vehicules_au_reel_location check (location_fin is null or location_fin >= location_debut),
   constraint vehicules_au_reel_location_dans_l_annee check (location_debut is null
     or (extract(year from location_debut) <= annee and (location_fin is null or extract(year from location_fin) >= annee)))
@@ -131,6 +145,8 @@ comment on column public.vehicules_au_reel.libelle is
   'Un véhicule loué seulement : sa désignation courte (80 caractères au plus, sur une ligne). Un bien du registre se désigne par son immobilisation.';
 comment on column public.vehicules_au_reel.loyer_non_deductible is
   'Un véhicule loué seulement : la part ANNUELLE du loyer non déductible que communique le bailleur (BOI-BIC-AMT-20-40-50, § 280) ; nulle tant qu''elle n''est pas dite.';
+comment on column public.vehicules_au_reel.loyers_de_l_annee is
+  'Un véhicule loué seulement : les loyers TTC de l''année (VEHLOC-Q1 (B)), d''où se tire la part personnelle d''un usage mixte (BOI-BNC-BASE-40-10, § 240) ; nuls tant qu''ils ne sont pas dits. Les pièces de loyer ne portent pas de part personnelle.';
 
 create policy vehicules_au_reel_cabinet on public.vehicules_au_reel
   for all to authenticated using (public.admin_du_dossier(dossier_id)) with check (public.admin_du_dossier(dossier_id));
@@ -179,10 +195,25 @@ begin
       raise exception 'L''année précède l''acquisition du véhicule.' using errcode = '23514';
     end if;
   end if;
+  -- Le verrou de l'année du dossier, EXCLUSIF, que la garde du cadre 7 (la préparée 35, `garder_bareme_hors_des_vehicules_au_reel`)
+  -- prend aussi avant de lire cette table-ci (VEHPLAF-Q7 (A)) : une ligne au réel et des kilomètres au barème posés en même temps
+  -- pour la même année ne passent pas toutes deux — la seconde attend la fin de la première, et sa requête, celle d'une fonction
+  -- volatile en lecture validée, voit ce que la première a validé. Une clé à deux entiers : un espace à part de celui des clés
+  -- `bigint` de la validation (`cle_validation`).
+  perform pg_advisory_xact_lock(hashtext('vehicules_au_reel_et_bareme'), hashtext(new.dossier_id::text || '/' || new.annee::text));
   if exists (select 1 from public.vehicules v where v.dossier_id = new.dossier_id and v.annee = new.annee and v.km_professionnel > 0) then
     raise exception 'Le dossier tient cette année au barème kilométrique (cadre 7 de la 2035), qui vaut pour tous ses véhicules : aucun n''y est aux frais réels.' using errcode = '23514';
   end if;
+  -- MEDS2-Q4 (B), tranchée le 07/12/2026 : l'auteur, la création et la dernière modification sont tenus par la base pour tout
+  -- auteur ; seule l'insertion du super-administrateur (la restauration) redonne ceux qu'elle a lus. Une modification ne déplace ni
+  -- l'auteur ni la création, pas même celle du super-administrateur (la règle de la préparée 31).
   if tg_op = 'UPDATE' then
+    new.cree_par := old.cree_par;
+    new.cree_le := old.cree_le;
+    new.modifiee_le := now();
+  elsif not public.is_super_admin() then
+    new.cree_par := auth.uid();
+    new.cree_le := now();
     new.modifiee_le := now();
   end if;
   return new;
@@ -192,7 +223,7 @@ create trigger vehicules_au_reel_garde before insert or update or delete on publ
   for each row execute function public.garder_vehicules_au_reel();
 revoke execute on function public.garder_vehicules_au_reel() from public, anon, authenticated;
 comment on function public.garder_vehicules_au_reel() is
-  'Conception 65 : la ligne d''une année validée ou figée ne se pose, ne change ni ne se retire ; le bien est du dossier de la ligne et acquis au plus tard dans son année ; ni le dossier ni le bien ne changent ; une année tenue au barème kilométrique se refuse.';
+  'Conception 65 : la ligne d''une année validée ou figée ne se pose, ne change ni ne se retire ; le bien est du dossier de la ligne et acquis au plus tard dans son année ; ni le dossier ni le bien ne changent ; une année tenue au barème kilométrique se refuse, sous le verrou de l''année que la garde du cadre 7 prend aussi (VEHPLAF-Q7 (A)) ; l''auteur, la création et modifiee_le tenus par la base, sauf à l''insertion du super-administrateur (la restauration, MEDS2-Q4 (B)).';
 
 -- ══ 3. La double authentification exigée, si elle est déjà en base ══
 do $deux_facteurs$

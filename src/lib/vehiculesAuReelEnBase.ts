@@ -32,7 +32,7 @@ export const REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL = {
 export const CONTRAINTES_DES_VEHICULES_AU_REEL = [
   'vehicules_au_reel_annee', 'vehicules_au_reel_bien_ou_location', 'vehicules_au_reel_co2', 'vehicules_au_reel_genre',
   'vehicules_au_reel_libelle', 'vehicules_au_reel_location', 'vehicules_au_reel_location_dans_l_annee', 'vehicules_au_reel_loyer',
-  'vehicules_au_reel_norme', 'vehicules_au_reel_norme_et_immatriculation', 'vehicules_au_reel_part_pro',
+  'vehicules_au_reel_loyers', 'vehicules_au_reel_norme', 'vehicules_au_reel_norme_et_immatriculation', 'vehicules_au_reel_part_pro',
   'vehicules_au_reel_un_bien_par_annee', 'vehicules_au_reel_une_location_par_annee',
 ] as const
 
@@ -41,3 +41,9 @@ export const LONGUEUR_MAXIMALE_DU_LIBELLE = 80
 
 /** La table de la migration : au plan de sauvegarde le drapeau levé seulement, avec l'écran (conception 65, § 8). */
 export const TABLES_DES_VEHICULES_AU_REEL = ['vehicules_au_reel'] as const
+
+/** Le refus inverse que la préparée 35 (`bareme_hors_des_vehicules_au_reel`, VEHPLAF-Q7 (A), 07/12/2026) pose sur `vehicules` :
+ *  des kilomètres au cadre 7 d'une année qui tient un véhicule aux frais réels. Mot pour mot, apostrophe droite comprise, confronté
+ *  au texte de la préparée (vehiculesAuReelEnBase.test.ts). */
+export const REFUS_DU_BAREME_SOUS_LES_FRAIS_REELS = 'Le dossier tient cette année un véhicule aux frais réels, ce qui exclut le '
+  + 'barème kilométrique pour tous ses véhicules (cadre 7 de la 2035) : retirez-le des frais réels avant d\'y saisir des kilomètres.'

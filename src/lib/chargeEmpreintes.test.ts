@@ -143,7 +143,10 @@ const ATTENDUES = {
   // compris (aucun forfait post-stationnement dans l'année tirée).
   // Relevée de nouveau le 07/12/2026 (IMMO5-Q1 (A)) : le point `durees-ecartees-de-leur-nature` (lib/dureeEcarteeDeSaNature.ts) entre
   // en fin de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (c70c792f…) : rien d'autre n'a changé.
-  checklist: '2e8172cf8f7ceff1fe46124fd6ea7ede6a602b22494d136d167707addda95421',
+  // Relevée de nouveau le 07/12/2026 (VEHLOC-Q1 (B)) : le point `loyers-de-vehicules-avec-une-part` (lib/loyersDesVehiculesLoues.ts)
+  // entre après celui du petit outillage. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (2e8172cf…) : rien d'autre
+  // n'a changé (aucun véhicule aux frais réels dans l'année tirée, le drapeau baissé).
+  checklist: 'eb01bd3468d3fba7f78ab7c8f30dcee061c4e690bdc064a9aa7f6fc107fd16e0',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

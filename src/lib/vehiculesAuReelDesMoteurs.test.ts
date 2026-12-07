@@ -22,11 +22,11 @@ const bien = (o: Partial<Immobilisation> = {}): Immobilisation => ({
 })
 const auReel = (o: Partial<VehiculeAuReelEnBase> = {}): VehiculeAuReelEnBase => ({
   id: 'v1', dossier_id: 'd1', annee: 2024, immobilisation_id: 'b1', libelle: null, genre: 'voiture_particuliere', norme_co2: 'wltp',
-  co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 3, part_pro_denominateur: 4, loyer_non_deductible: null,
+  co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 3, part_pro_denominateur: 4, loyer_non_deductible: null, loyers_de_l_annee: null,
   location_debut: null, location_fin: null, modifiee_le: '2024-01-02T10:00:00Z', ...o,
 })
 const location = (o: Partial<VehiculeAuReelEnBase> = {}): VehiculeAuReelEnBase => auReel({
-  id: 'l1', immobilisation_id: null, libelle: 'LLD 308', part_pro_numerateur: 1, part_pro_denominateur: 1, loyer_non_deductible: null,
+  id: 'l1', immobilisation_id: null, libelle: 'LLD 308', part_pro_numerateur: 1, part_pro_denominateur: 1, loyer_non_deductible: null, loyers_de_l_annee: null,
   location_debut: '2024-06-01', location_fin: null, ...o,
 })
 const bareme = (o: Partial<VehiculeDossier> = {}): VehiculeDossier => ({

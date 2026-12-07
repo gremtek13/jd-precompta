@@ -1,7 +1,7 @@
 import { dotationDeLExerciceAvecSortie, dateDeSortieDuBien, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { BienAmortissable } from './amortissements'
 import {
-  moisDeDisposition, partDuLoyerDeLAnnee, partsDeLaDotation, plafondDuVehicule,
+  moisDeDisposition, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, plafondDuVehicule,
 } from './plafondDuVehicule'
 import { REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL } from './vehiculesAuReelEnBase'
 // La forme d'une ligne, celle que la lecture de l'écran rend (VEH2) : une seule définition.
@@ -16,9 +16,10 @@ import type { VehiculeDossier } from './types'
 //     (§ 5), et le calcul la retrouve au centime, sinon il refuse ;
 //   - d'un véhicule loué : la part ANNUELLE non déductible du loyer que le bailleur communique (VEHPLAF-Q5 (A)), au prorata des
 //     mois de disposition, un mois commencé comptant pour un mois (BOI-BNC-BASE-40-60-40-20, § 210) ; nulle en base, « à saisir ».
-// Ce que la table ne tient pas, le module ne le devine pas : la part personnelle des loyers (la table n'a pas leurs montants) se dit
-// « à saisir » quand l'usage n'est pas entièrement professionnel (VEH2035-Q1) ; celle des frais réels (carburant, entretien) reste
-// à la part non déductible de chaque pièce (VEHPLAF-Q3 (A), préparée 27), jamais ici.
+//     Sous un usage en partie personnel, s'y ajoute la part personnelle des loyers TTC de l'année que la ligne tient
+//     (`loyers_de_l_annee`, VEHLOC-Q1 (B) et VEH2035-Q1 (A), la préparée 28 amendée le 07/12/2026), la part non déductible ôtée
+//     d'abord ; non dits, « à saisir », et rien n'est reporté (VEH2035-Q2 (A)). La part personnelle des frais réels (carburant,
+//     entretien) reste à la part non déductible de chaque pièce (VEHPLAF-Q3 (A), PARTND), jamais ici.
 //
 // Un module PUR : ni la base, ni le réseau, ni l'horloge. La 2035 le reçoit en DERNIER paramètre OBLIGATOIRE
 // (`calculerDeclaration2035`) : les véhicules LUS EN ENTIER, ou leur absence, qui se DIT (`VEHICULES_AU_REEL_ABSENTS`, l'état du
@@ -42,6 +43,8 @@ export interface ReintegrationDUnVehicule {
   dotationPartPersonnelle: number
   /** La part non déductible du loyer de l'année (art. 39, 4, 2°), au prorata des mois de disposition. */
   loyerNonDeductible: number
+  /** La part personnelle des loyers de l'année (VEHLOC-Q1 (B)) : sur les loyers TTC moins la part non déductible. */
+  loyerPartPersonnelle: number
   total: number
 }
 
@@ -101,7 +104,7 @@ export function reintegrationsDesVehiculesPourLa2035(
       const total = parts.horsPlafond + parts.partPersonnelle
       resultat.vehicules.push({
         vehiculeId: v.id, libelle, sorte: 'bien', dotationHorsPlafond: parts.horsPlafond,
-        dotationPartPersonnelle: parts.partPersonnelle, loyerNonDeductible: 0, total,
+        dotationPartPersonnelle: parts.partPersonnelle, loyerNonDeductible: 0, loyerPartPersonnelle: 0, total,
       })
       resultat.centimes += total
       continue
@@ -125,17 +128,28 @@ export function reintegrationsDesVehiculesPourLa2035(
         loyer = part
       }
     }
-    // La part personnelle des loyers : la table n'en tient pas les montants (VEH2035-Q1).
+    // La part personnelle des loyers (VEHLOC-Q1 (B) et VEH2035-Q1 (A), 07/12/2026) : tirée des loyers TTC de l'année que la ligne
+    // tient, la part non déductible ôtée d'abord (`partsDuLoyer`, H2 : le plafond d'abord) ; une dépense à usage mixte ne se déduit
+    // que pour sa part professionnelle (BOI-BNC-BASE-40-10, § 240). Non dits, « à saisir ». Les pièces de loyer ne portent alors
+    // pas de part : l'attention `loyers-de-vehicules-avec-une-part` le vérifie (lib/loyersDesVehiculesLoues.ts).
+    let partPersonnelle = 0
     if (v.part_pro_numerateur !== v.part_pro_denominateur) {
-      resultat.aSaisir.push({ vehiculeId: v.id, libelle, quoi: 'loyers_de_l_annee' })
-      complet = false
+      if (v.loyers_de_l_annee === null) {
+        resultat.aSaisir.push({ vehiculeId: v.id, libelle, quoi: 'loyers_de_l_annee' })
+        complet = false
+      } else if (complet) {
+        const parts = partsDuLoyer(centimesDeLaBase(v.loyers_de_l_annee), loyer, partPro)
+        if ('refus' in parts) { refuser(parts.refus); continue }
+        partPersonnelle = parts.partPersonnelle
+      }
     }
     if (!complet) continue
+    const total = loyer + partPersonnelle
     resultat.vehicules.push({
       vehiculeId: v.id, libelle, sorte: 'location', dotationHorsPlafond: 0, dotationPartPersonnelle: 0, loyerNonDeductible: loyer,
-      total: loyer,
+      loyerPartPersonnelle: partPersonnelle, total,
     })
-    resultat.centimes += loyer
+    resultat.centimes += total
   }
   return resultat
 }

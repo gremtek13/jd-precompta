@@ -211,6 +211,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'assurances-vie-en-charge': 'depenses',
   'assurances-vie-a-confirmer': 'depenses',
   'impots-personnels-en-charge': 'depenses',
+  // Une pièce de location qui porte une part dans une année au véhicule loué aux frais réels (VEHLOC-Q1 (B)) : au cycle des dépenses.
+  'loyers-de-vehicules-avec-une-part': 'depenses',
   // Un achat rangé en petit outillage au-delà de 500 € HT (BNC-064) : un bien à inscrire au registre, au cycle des immobilisations.
   'petit-outillage-au-dela-du-seuil': 'immobilisations',
   // Un bien mis en service avant son acquisition, un bien inscrit pour 500 € ou moins (comparaison n° 4) : le registre relu.

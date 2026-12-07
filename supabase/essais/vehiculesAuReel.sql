@@ -19,7 +19,18 @@
 --      finit avant de commencer ou ne touche pas l'année, une année hors de 2000 à 2100 ;
 --   5. LE FIGEMENT : un exercice 2025 validé — une ligne de 2025 ne se pose, ne change ni ne se retire plus, au chef comme au
 --      propriétaire hors de la RLS, ni par le retrait de son bien (la cascade) ; 2024, figée par la validation de 2025, non plus ;
---      une ligne de 2026 change encore, sans passer en 2025 ; la suppression du dossier emporte tout.
+--      une ligne de 2026 change encore, sans passer en 2025 ; la suppression du dossier emporte tout ;
+--   6. LES LOYERS DE L'ANNÉE (VEHLOC-Q1 (B), l'amendement du 07/12/2026) : une location les porte, hors du plafond aussi ; négatifs
+--      ou sur un bien du registre, refusés sous leur contrainte ;
+--   7. MEDS2-Q4 (B) : l'auteur, la création et `modifiee_le` tenus par la base — le membre d'équipe des essais
+--      (outils/membre-d-essai/, pas super-administrateur, assigné à DA dans la transaction) les dit, la base les remplace ; le chef,
+--      super-administrateur (la restauration), les redit à l'insertion, gardés ; une modification, du chef comme du membre, ne
+--      déplace ni l'auteur ni la création ;
+--   8. LE VERROU de l'année du dossier, exclusif, que la garde prend avant de lire le cadre 7 (relu dans `pg_locks`) ;
+--   9. LE REFUS INVERSE (la préparée 35, `bareme_hors_des_vehicules_au_reel`, VEHPLAF-Q7 (A)), dans ses DEUX états : sans elle, des
+--      kilomètres au cadre 7 se posent encore sur une année au réel (la limite connue de la 28 seule) ; avec elle, refusés — à
+--      l'insertion, par la mise à jour des kilomètres ou de l'année, pour le chef comme pour le propriétaire hors de la RLS —, une
+--      ligne sans kilomètres, une autre année ou un autre dossier acceptés ; son déclencheur à sa place et le même verrou.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `c0e28000-0000-4000-8000`) : DA, ses biens BV (une voiture de
 -- 30 000 € acquise le 15 mars 2024) et BW (acquise le 10 janvier 2025) ; DS, son bien BS. Chaque étape se joue dans sa
@@ -31,6 +42,8 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  -- Le membre d'équipe des essais (ESSAIS-Q1), qui n'est pas super-administrateur : la base impose ce qu'il dit des traces.
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   da constant text := 'c0e28000-0000-4000-8000-0000000000d1';
   ds constant text := 'c0e28000-0000-4000-8000-0000000000d2';
   bv constant text := 'c0e28000-0000-4000-8000-0000000000b1';
@@ -38,6 +51,8 @@ declare
   bs constant text := 'c0e28000-0000-4000-8000-0000000000b4';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   appliquee constant boolean := to_regclass('public.vehicules_au_reel') is not null;
+  -- La préparée 35 (le refus inverse) : ses étapes attendent le refus avec elle, l'acceptation sans elle.
+  inverse constant boolean := to_regprocedure('public.garder_bareme_hors_des_vehicules_au_reel()') is not null;
   valide_2025 constant text := $q$insert into exercices_valides (dossier_id, annee, valide_le, valide_par, mode_comptable, nb_lignes,
     nb_ecritures, total_debit, total_credit, empreinte, declaration) values ('{DA}', 2025, now(), '{CHEF}', 'tresorerie', 0, 0, 0, 0,
     repeat('0', 64), '{}'::jsonb);$q$;
@@ -49,6 +64,25 @@ declare
   location constant text := $q$insert into vehicules_au_reel (dossier_id, annee, libelle, genre, part_pro_numerateur,
     part_pro_denominateur, loyer_non_deductible, location_debut, location_fin) values ('{DA}', 2026, {X}, 7, 10, {LOYER});$q$;
   loue constant text := $q$'ESSAI LLD', 'voiture_particuliere'$q$;
+  -- Une location à usage mixte de 2026 et ses loyers de l'année ; {G} le genre, {L} les loyers (VEHLOC-Q1 (B)).
+  loyers constant text := $q$insert into vehicules_au_reel (dossier_id, annee, libelle, genre, part_pro_numerateur, part_pro_denominateur,
+    loyers_de_l_annee, location_debut) values ('{DA}', 2026, 'ESSAI LLD', '{G}', 7, 10, {L}, '2026-01-01');$q$;
+  -- La ligne du bien BV pour 2026 avec ses traces dites : l'auteur {P}, la création et la modification au 3 février 2001.
+  tracee constant text := $q$insert into vehicules_au_reel (dossier_id, annee, immobilisation_id, genre, part_pro_numerateur,
+    part_pro_denominateur, cree_par, cree_le, modifiee_le) values ('{DA}', 2026, '{BV}', 'voiture_particuliere', 12000, 20000, '{P}',
+    '2001-02-03 04:05:06+00', '2001-02-03 04:05:06+00');$q$;
+  -- La même, posée sous la session du super-administrateur (le chef) : la forme d'une restauration, qui garde les traces dites.
+  restauree constant text := $q$select set_config('request.jwt.claims', '{"sub": "{CHEF}", "role": "authenticated"}', true);$q$
+    || replace(tracee, '{P}', '{MEMBRE}') || $q$ select set_config('request.jwt.claims', '', true);$q$;
+  -- Les traces relues : l'auteur {P} et la création du 3 février 2001 gardés, la modification à l'instant.
+  traces_gardees constant text := $q$(select (cree_par = '{P}')::text || ' ' || (cree_le = '2001-02-03 04:05:06+00')::text || ' '
+    || (modifiee_le = now())::text from vehicules_au_reel where immobilisation_id = '{BV}')$q$;
+  -- Le verrou exclusif de l'année {A} du dossier DA, pris dans cette transaction (la clé à deux entiers des deux gardes).
+  verrou constant text := $q$(select count(*)::text from pg_locks l where l.locktype = 'advisory' and l.pid = pg_backend_pid()
+    and l.mode = 'ExclusiveLock' and l.objsubid = 2 and l.classid = (hashtext('vehicules_au_reel_et_bareme')::bigint & 4294967295)::oid
+    and l.objid = (hashtext('{DA}/{A}')::bigint & 4294967295)::oid)$q$;
+  refus_inverse constant text := 'Le dossier tient cette année un véhicule aux frais réels, ce qui exclut le barème kilométrique pour '
+    || 'tous ses véhicules (cadre 7 de la 2035) : retirez-le des frais réels avant d''y saisir des kilomètres.';
   e record; v_code text; v_msg text; v_obs text; v_textes text[];
   verdicts jsonb := '[]'::jsonb;
 begin
@@ -66,6 +100,7 @@ begin
       (bv::uuid, da::uuid, 'ESSAI VEHICULE BV', 30000, '2024-03-15', 5),
       (bw::uuid, da::uuid, 'ESSAI VEHICULE BW', 20000, '2025-01-10', 5),
       (bs::uuid, ds::uuid, 'ESSAI VEHICULE BS', 30000, '2024-03-15', 5);
+    insert into dossier_assignations (dossier_id, user_id) values (da::uuid, membre::uuid);
 
     -- Une étape : {rang, étape, ce que le PROPRIÉTAIRE pose d'abord, qui fait le geste (`chef` ou `client` sous la RLS,
     -- `proprio` hors d'elle), le geste, ce qu'on relit, le code attendu (`OK` : accepté) et ce qu'on relit, ou les mots du refus
@@ -88,11 +123,11 @@ begin
         'OK', 'id uuid true true, dossier_id uuid true false, annee integer true false, immobilisation_id uuid false false, libelle text false false, '
           || 'genre text true false, norme_co2 text false false, co2 integer false false, premiere_mise_en_circulation date false false, '
           || 'part_pro_numerateur integer true false, part_pro_denominateur integer true false, loyer_non_deductible numeric(14,2) false false, '
-          || 'location_debut date false false, location_fin date false false, cree_par uuid false true, cree_le timestamp with time zone true true, '
+          || 'loyers_de_l_annee numeric(14,2) false false, location_debut date false false, location_fin date false false, cree_par uuid false true, cree_le timestamp with time zone true true, '
           || 'modifiee_le timestamp with time zone true true'
           || ' | vehicules_au_reel_annee,vehicules_au_reel_bien_ou_location,vehicules_au_reel_co2,vehicules_au_reel_dossier_id_fkey,vehicules_au_reel_genre,'
           || 'vehicules_au_reel_immobilisation_id_fkey,vehicules_au_reel_libelle,vehicules_au_reel_location,vehicules_au_reel_location_dans_l_annee,'
-          || 'vehicules_au_reel_loyer,vehicules_au_reel_norme,vehicules_au_reel_norme_et_immatriculation,vehicules_au_reel_part_pro,vehicules_au_reel_pkey,'
+          || 'vehicules_au_reel_loyer,vehicules_au_reel_loyers,vehicules_au_reel_norme,vehicules_au_reel_norme_et_immatriculation,vehicules_au_reel_part_pro,vehicules_au_reel_pkey,'
           || 'vehicules_au_reel_un_bien_par_annee,vehicules_au_reel_une_location_par_annee'
           || ' | vehicules_au_reel_cabinet * true admin_du_dossier(dossier_id) authenticated'
           || ' | _acces_avant_les_gardes 23 acces_avant_les_gardes false ; vehicules_au_reel_garde 31 garder_vehicules_au_reel true'
@@ -248,7 +283,81 @@ begin
                  || 'from exercices_valides where dossier_id = ''{DA}''';
              end if; end $p$;$q$,
         'proprio', $q$delete from dossiers where id = '{DA}';$q$,
-        $q$(select count(*)::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '0')
+        $q$(select count(*)::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '0'),
+      (48, '6. une location à usage mixte porte ses loyers TTC de l''année (VEHLOC-Q1 (B)) : acceptée',
+        null, 'chef', replace(replace(loyers, '{G}', 'voiture_particuliere'), '{L}', '6000'),
+        $q$(select loyers_de_l_annee::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '6000.00'),
+      (49, '6b. … hors du plafond aussi (la part personnelle d''un usage mixte)',
+        null, 'chef', replace(replace(loyers, '{G}', 'hors_du_plafond'), '{L}', '0'),
+        $q$(select loyers_de_l_annee::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '0.00'),
+      (50, '6c. des loyers négatifs : refusés',
+        null, 'chef', replace(replace(loyers, '{G}', 'voiture_particuliere'), '{L}', '-0.01'),
+        null, '23514', 'new row for relation "vehicules_au_reel" violates check constraint "vehicules_au_reel_loyers"%'),
+      (51, '6d. un bien du registre qui porte des loyers : refusé',
+        null, 'chef', replace(replace(replace(bien, '{A}', '2026'), 'part_pro_denominateur)', 'part_pro_denominateur, loyers_de_l_annee)'), '20000)', '20000, 100)'),
+        null, '23514', 'new row for relation "vehicules_au_reel" violates check constraint "vehicules_au_reel_bien_ou_location"%'),
+      (52, '7. le membre de l''équipe (pas super-administrateur) dit l''auteur, la création et la modification : la base les remplace',
+        null, 'membre', replace(tracee, '{P}', '{CHEF}'),
+        $q$(select (cree_par = '{MEMBRE}')::text || ' ' || (cree_le = now())::text || ' ' || (modifiee_le = now())::text
+             from vehicules_au_reel where immobilisation_id = '{BV}')$q$, 'OK', 'true true true'),
+      (53, '7b. le super-administrateur (le chef : la restauration) les redit : gardés',
+        null, 'chef', replace(tracee, '{P}', '{MEMBRE}'),
+        $q$(select (cree_par = '{MEMBRE}')::text || ' ' || (cree_le = '2001-02-03 04:05:06+00')::text || ' '
+             || (modifiee_le = '2001-02-03 04:05:06+00')::text from vehicules_au_reel where immobilisation_id = '{BV}')$q$, 'OK', 'true true true'),
+      (54, '7c. le super-administrateur modifie la ligne restaurée : ni l''auteur ni la création ne bougent, la modification avance',
+        restauree, 'chef',
+        $q$update vehicules_au_reel set cree_par = '{CHEF}', cree_le = '2000-01-01', modifiee_le = '2000-01-01', part_pro_numerateur = 15000
+           where immobilisation_id = '{BV}';$q$,
+        replace(traces_gardees, '{P}', '{MEMBRE}'), 'OK', 'true true true'),
+      (55, '7d. le membre de l''équipe la modifie : de même',
+        restauree, 'membre',
+        $q$update vehicules_au_reel set cree_par = '{CHEF}', cree_le = '2000-01-01', modifiee_le = '2000-01-01', part_pro_numerateur = 15000
+           where immobilisation_id = '{BV}';$q$,
+        replace(traces_gardees, '{P}', '{MEMBRE}'), 'OK', 'true true true'),
+      (56, '8. la garde prend le verrou exclusif de l''année du dossier, celui que la garde du cadre 7 de la 35 prend aussi',
+        null, 'chef', replace(bien, '{A}', '2026'), replace(verrou, '{A}', '2026'), 'OK', '1'),
+      (57, '9. des kilomètres au cadre 7 sur une année au réel : ' || case when inverse then 'refusés (la préparée 35)'
+          else 'acceptés sans la préparée 35 (la limite connue)' end,
+        replace(bien, '{A}', '2026'), 'chef', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2026, 1000);$q$,
+        $q$(select count(*)::text from vehicules where dossier_id = '{DA}' and annee = 2026)$q$,
+        case when inverse then '23514' else 'OK' end, case when inverse then refus_inverse else '1' end),
+      (58, '9b. … une ligne du cadre 7 sans kilomètres : acceptée',
+        replace(bien, '{A}', '2026'), 'chef', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2026, 0);$q$,
+        $q$(select count(*)::text from vehicules where dossier_id = '{DA}' and annee = 2026)$q$, 'OK', '1'),
+      (59, '9c. … puis ses kilomètres : ' || case when inverse then 'refusés' else 'acceptés sans la 35' end,
+        replace(bien, '{A}', '2026') || $q$ insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2026, 0);$q$, 'chef',
+        $q$update vehicules set km_professionnel = 1000 where dossier_id = '{DA}' and annee = 2026;$q$,
+        $q$(select km_professionnel::text from vehicules where dossier_id = '{DA}' and annee = 2026)$q$,
+        case when inverse then '23514' else 'OK' end, case when inverse then refus_inverse else '1000' end),
+      (60, '9d. … une ligne du cadre 7 portée vers l''année au réel : ' || case when inverse then 'refusée' else 'acceptée sans la 35' end,
+        replace(bien, '{A}', '2026') || $q$ insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2025, 1000);$q$, 'chef',
+        $q$update vehicules set annee = 2026 where dossier_id = '{DA}';$q$,
+        $q$(select annee::text from vehicules where dossier_id = '{DA}')$q$,
+        case when inverse then '23514' else 'OK' end, case when inverse then refus_inverse else '2026' end),
+      (61, '9e. … ni pour le propriétaire hors de la RLS : ' || case when inverse then 'refusés' else 'acceptés sans la 35' end,
+        replace(bien, '{A}', '2026'), 'proprio', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2026, 1000);$q$,
+        $q$(select count(*)::text from vehicules where dossier_id = '{DA}' and annee = 2026)$q$,
+        case when inverse then '23514' else 'OK' end, case when inverse then refus_inverse else '1' end),
+      (62, '9f. des kilomètres sur une autre année du dossier : acceptés',
+        replace(bien, '{A}', '2026'), 'chef', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2025, 1000);$q$,
+        $q$(select count(*)::text from vehicules where dossier_id = '{DA}')$q$, 'OK', '1'),
+      (63, '9g. … ou sur la même année d''un autre dossier : acceptés',
+        replace(bien, '{A}', '2026'), 'chef', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DS}', 2026, 1000);$q$,
+        $q$(select count(*)::text from vehicules where dossier_id = '{DS}')$q$, 'OK', '1'),
+      (64, '9h. des kilomètres au cadre 7 prennent le verrou de leur année ' || case when inverse then '(la garde de la 35)'
+          else ': aucun sans la 35' end,
+        null, 'chef', $q$insert into vehicules (dossier_id, annee, km_professionnel) values ('{DA}', 2027, 500);$q$,
+        replace(verrou, '{A}', '2027'), 'OK', case when inverse then '1' else '0' end),
+      (65, '9i. les déclencheurs du cadre 7 dans leur ordre, la garde de la 35 qu''aucun rôle de session n''exécute',
+        null, 'proprio', null,
+        $q$(select string_agg(t.tgname, ',' order by t.tgname collate "C") from pg_trigger t
+             where t.tgrelid = 'public.vehicules'::regclass and not t.tgisinternal)
+           || ' | ' || case when to_regprocedure('public.garder_bareme_hors_des_vehicules_au_reel()') is null then 'absente'
+                else (has_function_privilege('authenticated', 'public.garder_bareme_hors_des_vehicules_au_reel()', 'execute')
+                      or has_function_privilege('anon', 'public.garder_bareme_hors_des_vehicules_au_reel()', 'execute'))::text end$q$,
+        'OK', '_acces_avant_les_gardes,_version_tenue_par_la_base,vehicules_figes_par_la_validation,'
+          || case when inverse then 'vehicules_hors_des_frais_reels,' else '' end || 'vehicules_vers_un_autre_dossier | '
+          || case when inverse then 'false' else 'absente' end)
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';
@@ -259,16 +368,16 @@ begin
         for i in 1 .. 4 loop
           if v_textes[i] is null then continue; end if;
           v_textes[i] := replace(replace(replace(replace(replace(v_textes[i], '{DA}', da), '{DS}', ds), '{BV}', bv), '{BW}', bw), '{BS}', bs);
-          v_textes[i] := replace(v_textes[i], '{CHEF}', chef);
+          v_textes[i] := replace(replace(v_textes[i], '{CHEF}', chef), '{MEMBRE}', membre);
         end loop;
         if v_textes[1] is not null then
           execute v_textes[1];
         end if;
         begin
           if v_textes[2] is not null then
-            if e.qui in ('chef', 'client') then
+            if e.qui in ('chef', 'client', 'membre') then
               execute 'set local role authenticated';
-              perform set_config('request.jwt.claims', json_build_object('sub', case e.qui when 'chef' then chef else client end,
+              perform set_config('request.jwt.claims', json_build_object('sub', case e.qui when 'chef' then chef when 'membre' then membre else client end,
                 'role', 'authenticated')::text, true);
             end if;
             execute v_textes[2];
@@ -311,7 +420,8 @@ begin
       and not exists (select 1 from immobilisations where id in (bv::uuid, bw::uuid, bs::uuid) or libelle like 'ESSAI VEHICULE%')
       and not exists (select 1 from vehicules_au_reel where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from vehicules where dossier_id in (da::uuid, ds::uuid))
-      and not exists (select 1 from exercices_valides where dossier_id in (da::uuid, ds::uuid)),
+      and not exists (select 1 from exercices_valides where dossier_id in (da::uuid, ds::uuid))
+      and not exists (select 1 from dossier_assignations where dossier_id in (da::uuid, ds::uuid)),
     'observe', 'relu');
   perform set_config('essai.vehicules_au_reel', verdicts::text, true);
 end

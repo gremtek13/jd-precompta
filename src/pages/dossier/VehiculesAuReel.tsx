@@ -96,7 +96,8 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
         const champs = {
           libelle: l.libelle, genre: l.genre, norme_co2: l.norme_co2, co2: l.co2, premiere_mise_en_circulation: l.premiere_mise_en_circulation,
           part_pro_numerateur: l.part_pro_numerateur, part_pro_denominateur: l.part_pro_denominateur,
-          loyer_non_deductible: l.loyer_non_deductible, location_debut: l.location_debut, location_fin: l.location_fin,
+          loyer_non_deductible: l.loyer_non_deductible, loyers_de_l_annee: l.loyers_de_l_annee, location_debut: l.location_debut,
+          location_fin: l.location_fin,
         }
         const { data, error } = await retenirLaVersionLue(
           supabase.from('vehicules_au_reel').update(champs).eq('id', remplacee.id), remplacee, ['modifiee_le'],
@@ -255,6 +256,11 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
                       Part annuelle du loyer non déductible (€, communiquée par le bailleur)
                       <input inputMode="decimal" value={saisie.loyerNonDeductible} disabled={occupe}
                         onChange={(e) => changer({ loyerNonDeductible: e.target.value })} />
+                    </label>
+                    <label className="field">
+                      Loyers TTC de l’année (€ ; sous un usage mixte, leur part personnelle s’en tire, et les pièces de loyer n’en portent pas)
+                      <input inputMode="decimal" value={saisie.loyersDeLAnnee} disabled={occupe}
+                        onChange={(e) => changer({ loyersDeLAnnee: e.target.value })} />
                     </label>
                   </>
                 )}
