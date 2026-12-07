@@ -18,7 +18,7 @@ import { exerciceQuiFige } from './validationExercice'
 //   2. sur quels dossiers la section s'offre (`sectionOfferte`) : un code NAF de médecin, ou des lignes déjà en base ;
 //   3. le jugement d'une saisie TELLE QU'ELLE PART (`jugerLaSaisie`) : chaque refus de la garde (mot pour mot) et chaque contrainte
 //      de ligne de la préparée, dit avant le clic, chacun nommé (`source`) pour que le test les confronte un à un. L'écran n'envoie
-//      jamais la date de l'option des 2 %, `cree_par` ni `cree_le` (MEDS2-Q4 : la base les tient) ;
+//      jamais la date de l'option des 2 %, `cree_par` ni `cree_le` (MEDS2-Q4 (B) : la base les impose, sauf à l'insertion du super-administrateur, la restauration) ;
 //   4. ce que le module de calcul (`lib/deductionsDuMedecinConventionne.ts`) rend pour une ligne (`calculDeLaLigne`) : DG et DH en
 //      montant, DF jugé sur ses conditions seulement — son assiette (les recettes brutes de la 2035-A, MEDS1-Q2) et les frais qu'il
 //      couvre (MEDS3, MEDS1-Q9) ne sont pas lus ici, et le montant ne se dit pas tant que la 2035 ne le calcule pas (MEDS4).
@@ -100,7 +100,7 @@ export function sectionOfferte(codeNaf: string | null | undefined, aDesLignes: b
 }
 
 /**
- * Le mode d'exercice, tiré de la forme juridique du dossier (MEDS2-Q2 (A), recommandation suivie, pas tranchée) : « 1000 »
+ * Le mode d'exercice, tiré de la forme juridique du dossier (MEDS2-Q2 (A), tranchée le 07/12/2026) : « 1000 »
  * (entrepreneur individuel, `CATEGORIE_ENTREPRENEUR_INDIVIDUEL`), individuel ; toute autre catégorie, une société — hors du calcul
  * (§ 150 et 220) ; nulle ou vide, `undefined`, que le module refuse sous ses mots (« … manque »).
  */
