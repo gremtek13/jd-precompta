@@ -17,8 +17,9 @@
 import { JOURS_TOLERANCE, piecesEnFaceDansLaFenetre } from './appariementBanque'
 import type { FacturesSources } from './facturesSources'
 import { formatDate, formatMoney } from './format'
+import { partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import { accorder } from './pluriel'
-import { estParLeReleve, type PaiementsDesPieces } from './rattachement'
+import { estParLeReleve, type PaiementDePiece, type PaiementsDesPieces } from './rattachement'
 import type { LigneBancaire, ModeComptable, Piece } from './types'
 
 /** La pièce est-elle une note de frais de l'exploitant tenue en trésorerie ? */
@@ -126,4 +127,30 @@ export function detailDesNotesRapprochees(notes: readonly NoteRapprochee[]): str
     + n.datesDesMouvements.map((d) => formatDate(d)).join(' et du '))
   return `${lignes.join(' ; ')}${notes.length > 5 ? ` ; et ${accorder(notes.length - 5, 'autre')}` : ''}. À reclasser dans Banque : annuler `
     + 'le rapprochement, puis classer le mouvement en mouvement personnel ; la note s’écrit alors face au compte de l’exploitant, à sa date.'
+}
+
+// LA NOTE DE FRAIS DE L'EXPLOITANT QUI PORTE UNE PART PERSONNELLE ET QU'UN ANCIEN RAPPROCHEMENT FAIT PAYER PAR LE RELEVÉ
+// (PARTNDF-Q1 (A), réponse du cabinet du 07/12/2026 : « Retenir la pièce et le dire. »). Sa part personnelle se compense, à chaque
+// date, avec la contrepartie au compte de l'exploitant (`lignesTresoreriePourPiece`, lib/ecritures.ts) ; le paiement par le relevé
+// en plus, le FEC range la ligne réunie tout entière à la poche de l'exploitant, et les deux écritures de la date ne s'équilibrent
+// plus (`partsPersonnellesDuFec.test.ts`). La génération et « Régénérer » retiennent donc la pièce et le disent sous « Générer »,
+// avec le remède de NDF-Q1 : annuler le rapprochement, classer le mouvement en mouvement personnel. Aucune compensation par
+// règlement (l'option (B), écartée). En trésorerie seulement : en engagement, une pièce partagée est déjà retenue
+// (`refusDeLaPartPersonnelle`). La caisse ne paie jamais une note de frais (la base le refuse) : seul le relevé compte ici. Une
+// pièce sans part, une part qui ne se partage pas (retenue par ailleurs) ou les parts absentes : rien, l'écriture d'hier.
+export function refusDeLaNoteRembourseeAvecSaPart(
+  piece: Pick<Piece, 'id' | 'type_piece' | 'date_piece' | 'montant_ht' | 'montant_tva' | 'montant_ttc'>,
+  paiements: readonly PaiementDePiece[],
+  parts: PartsPersonnelles,
+  assujettiTva: boolean,
+  mode: ModeComptable,
+): string | null {
+  if (!estNoteDeLExploitant(piece, mode)) return null
+  if (partageDansLesMoteurs(piece, parts, assujettiTva).etat !== 'partagee') return null
+  const dates = paiements.filter(estParLeReleve).map((p) => p.date).sort()
+  if (dates.length === 0) return null
+  return `La note de frais de l’exploitant${piece.date_piece ? ` du ${formatDate(piece.date_piece)}` : ''} (${formatMoney(piece.montant_ttc)}) porte une part `
+    + `personnelle, et un ancien rapprochement la fait payer par le mouvement du ${dates.map((d) => formatDate(d)).join(' et du ')} : `
+    + 'son écriture ne s’équilibrerait pas dans le FEC. Dans Banque, annulez le rapprochement, puis classez le mouvement en '
+    + 'mouvement personnel ; la note s’écrira alors à sa date, face au compte de l’exploitant.'
 }

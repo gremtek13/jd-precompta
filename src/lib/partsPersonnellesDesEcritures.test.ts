@@ -6,6 +6,8 @@ import {
   analyserEcritures, ecrituresAGenerer, lignesChargeProduitPourPiece, lignesPourPiece, refusDeLaPartPersonnelle, type LigneAGenerer,
 } from './ecritures'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
+import { formatMoney } from './format'
+import { refusDeLaNoteRembourseeAvecSaPart } from './noteDeFraisEnTresorerie'
 import { partDesRepas } from './partNonDeductible'
 import { PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, partsPersonnellesSelon, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import { PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
@@ -178,6 +180,45 @@ describe('la pièce que sa part personnelle retient', () => {
     const sansPart = piece({ id: 'p-sans' })
     expect(ecrire(sansPart, releve([mouvement({ piece_id: 'p-sans' })]), lues([repas, sansPart]), false, ENGAGEMENT)).toEqual(ecrire(sansPart, releve([mouvement({ piece_id: 'p-sans' })]), PARTS_PERSONNELLES_ABSENTES, false, ENGAGEMENT))
     expect(refusDeLaPartPersonnelle(repas, PARTS_PERSONNELLES_ABSENTES, false, ENGAGEMENT)).toBeNull()
+  })
+})
+
+// PARTNDF-Q1 (A), réponse du cabinet du 07/12/2026 : « Retenir la pièce et le dire. » La note de l'exploitant qui porte une part et
+// qu'un ancien rapprochement fait payer par le relevé ne s'écrit pas (son écriture ne s'équilibrerait pas au FEC,
+// `partsPersonnellesDuFec.test.ts`) : la génération la retient et nomme le remède de NDF-Q1.
+describe('la note de frais de l’exploitant à part qu’un ancien rapprochement fait payer par le relevé (PARTNDF-Q1)', () => {
+  const note = piece({ type_piece: 'note_frais', part_personnelle_centimes: REPAS.personnelleCentimes })
+  const remboursee = releve([mouvement({ id: 'm-remb', date: '2026-03-20', montant: -10 }), mouvement({ id: 'm-remb2', date: '2026-03-15', montant: -15 })])
+  const generer = (p: Piece, paiements: PaiementsDesPieces, parts: PartsPersonnelles, m: ModeleComptable = TRESORERIE) =>
+    ecrituresAGenerer(D, [{ piece: p, ...CIBLE }], [], false, paiements, m, null, BANQUES, parts)
+
+  it('la génération la retient et dit la note, ses mouvements et le remède', () => {
+    const generation = generer(note, remboursee, lues([note]))
+    expect([generation.lignes, generation.pieces, generation.enAttenteDePaiement]).toEqual([[], [], []])
+    expect(generation.partsRetenues.map((r) => r.piece.id)).toEqual(['p-repas'])
+    expect(generation.partsRetenues[0].refus).toBe(`La note de frais de l’exploitant du 10/03/2026 (${formatMoney(25)}) porte une part `
+      + 'personnelle, et un ancien rapprochement la fait payer par le mouvement du 15/03/2026 et du 20/03/2026 : son écriture ne '
+      + 's’équilibrerait pas dans le FEC. Dans Banque, annulez le rapprochement, puis classez le mouvement en mouvement personnel ; '
+      + 'la note s’écrira alors à sa date, face au compte de l’exploitant.')
+    expect(refusDeLaNoteRembourseeAvecSaPart({ ...note, date_piece: null }, remboursee.get('p-repas') ?? [], lues([note]), false, 'tresorerie'))
+      .toMatch(/^La note de frais de l’exploitant \(25,00/)
+  })
+
+  it('rien ne la retient sans rapprochement, sans part, les parts absentes, en engagement, ni pour un achat', () => {
+    const paiements = remboursee.get('p-repas') ?? []
+    expect(generer(note, releve([]), lues([note])).pieces.map((p) => p.id)).toEqual(['p-repas'])
+    expect(refusDeLaNoteRembourseeAvecSaPart(note, [], lues([note]), false, 'tresorerie')).toBeNull()
+    const sansPart = piece({ type_piece: 'note_frais' })
+    expect(refusDeLaNoteRembourseeAvecSaPart(sansPart, paiements, lues([sansPart]), false, 'tresorerie')).toBeNull()
+    expect(refusDeLaNoteRembourseeAvecSaPart(note, paiements, PARTS_PERSONNELLES_ABSENTES, false, 'tresorerie')).toBeNull()
+    expect(generer(note, remboursee, PARTS_PERSONNELLES_ABSENTES).pieces.map((p) => p.id)).toEqual(['p-repas'])
+    expect(refusDeLaNoteRembourseeAvecSaPart(note, paiements, lues([note]), false, 'engagement')).toBeNull()
+    expect(refusDeLaNoteRembourseeAvecSaPart({ ...note, type_piece: 'achat' }, paiements, lues([note]), false, 'tresorerie')).toBeNull()
+    // Une part qui ne se partage pas est retenue par sa propre raison, dite d'abord.
+    const faux = piece({ type_piece: 'note_frais', montant_ht: 100, montant_tva: 19, montant_ttc: 120, part_personnelle_centimes: 3000 })
+    expect(refusDeLaNoteRembourseeAvecSaPart(faux, paiements, lues([faux]), true, 'tresorerie')).toBeNull()
+    expect(ecrituresAGenerer(D, [{ piece: faux, ...CIBLE }], [], true, remboursee, TRESORERIE, null, BANQUES, lues([faux])).partsRetenues[0].refus)
+      .toMatch(/^Sa part personnelle ne se partage pas/)
   })
 })
 

@@ -10,6 +10,7 @@ import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { lignesPourPiece, type CibleComptable, type LigneAGenerer } from './ecritures'
 import type { ModeleComptable } from './engagement'
 import { formaterFec, numeroterFec, type ChampsBncDuFec, type NumerotationFec } from './fec'
+import { refusDeLaNoteRembourseeAvecSaPart } from './noteDeFraisEnTresorerie'
 import { PARTS_PERSONNELLES_ABSENTES, partsPersonnellesSelon, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import { citationDeLaPartPersonnelle, genererPisteAuditCsv, pisteAudit, type RegistreAudit } from './pisteAudit'
 import { PLAN_PAR_DEFAUT } from './planComptable'
@@ -189,19 +190,21 @@ describe('le FEC d’un BNC en trésorerie : la ligne de la part personnelle', (
   })
 })
 
-// LE CAS QUI RESTE OUVERT (PARTNDF-Q1) : une note de frais de l'exploitant qui porte une part, remboursée par la banque LE JOUR de
-// sa date — un rapprochement d'avant NDF-Q1, que la base refuse aujourd'hui et que la Vue d'ensemble dit déjà
-// (`notes-de-frais-rapprochees`). La génération réunit les lignes de la date au compte de l'exploitant en une seule (PARTNDE3-Q3),
-// que le FEC range tout entière à la poche de l'exploitant : les deux écritures de la date ne s'équilibrent plus. Rien de
-// silencieux : la numérotation le dit, et la validation le refuserait (`defautsDeNumerotation`, « desequilibre »).
-describe('la note de frais remboursée le jour même par la banque, avec une part (PARTNDF-Q1, ouverte)', () => {
-  it('le FEC ne la range pas en écritures équilibrées, et la numérotation le dit', () => {
+// LE CAS DE PARTNDF-Q1 : une note de frais de l'exploitant qui porte une part, remboursée par la banque LE JOUR de sa date — un
+// rapprochement d'avant NDF-Q1, que la base refuse aujourd'hui et que la Vue d'ensemble dit déjà (`notes-de-frais-rapprochees`).
+// Composée, l'écriture réunit les lignes de la date au compte de l'exploitant en une seule (PARTNDE3-Q3), que le FEC range tout
+// entière à la poche de l'exploitant : les deux écritures de la date ne s'équilibrent plus. D'où la réponse (A) du cabinet du
+// 07/12/2026 : la génération retient la pièce et le dit (`refusDeLaNoteRembourseeAvecSaPart`, partsPersonnellesDesEcritures.test.ts) ;
+// ce test garde la raison de la retenue, et que rien ne serait silencieux (`defautsDeNumerotation`, « desequilibre »).
+describe('la note de frais remboursée le jour même par la banque, avec une part (PARTNDF-Q1 (A) : retenue)', () => {
+  it('composée, le FEC ne la rangerait pas en écritures équilibrées : la génération la retient', () => {
     const note = piece({ id: 'p-n2', type_piece: 'note_frais', montant_ttc: 80, part_personnelle_centimes: 2000 })
     const cb = mouvement({ id: 'm-n2', date: '2026-03-10', montant: -30, piece_id: 'p-n2' })
     const paiements = paiementsDesPieces([cb], [], [], [])
     const n = numeroter(genere(VIDES, note, paiements, lues([note])), [note], exportes(paiements), [cb])
     expect(soldeParEcriture(n)).toEqual({ AC1: -750, AC2: 750 })
     expect(defautsDeNumerotation(n).map((d) => d.type)).toEqual(['desequilibre', 'desequilibre'])
+    expect(refusDeLaNoteRembourseeAvecSaPart(note, paiements.get('p-n2') ?? [], lues([note]), false, 'tresorerie')).toMatch(/annulez le rapprochement/)
   })
 })
 
