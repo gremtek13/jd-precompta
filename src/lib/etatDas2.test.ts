@@ -325,8 +325,8 @@ describe('echeancesDeLaDas2', () => {
 
 describe('les pièces à valider, dites à part (DAS2-Q5 (B))', () => {
   const categories = [{ id: 'c-hon', poste_2035: 'Honoraires ne constituant pas des rétrocessions' }, { id: 'c-autre', poste_2035: 'Achats' }]
-  const p = (o: Partial<{ statut: 'a_valider' | 'validee'; type_piece: 'depense' | 'vente'; categorie_id: string | null; date_piece: string | null }>) => ({
-    statut: 'a_valider' as const, type_piece: 'depense' as const, categorie_id: 'c-hon', date_piece: '2026-05-02', ...o,
+  const p = (o: Partial<{ statut: 'a_valider' | 'validee'; type_piece: 'achat' | 'vente'; categorie_id: string | null; date_piece: string | null }>) => ({
+    statut: 'a_valider' as const, type_piece: 'achat' as const, categorie_id: 'c-hon', date_piece: '2026-05-02', ...o,
   })
   it('compte les seules pièces à valider de l’année sous ces catégories, et le dit sans les compter dans l’état', () => {
     const n = piecesAValiderSousLaDas2({ annee: 2026, categories, pieces: [
