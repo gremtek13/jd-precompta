@@ -387,7 +387,7 @@ production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écra
 
 | Ce qui vient | Où il attend |
 |---|---|
-| La part non déductible (personnelle) d'une pièce | `PART_NON_DEDUCTIBLE_PREVUE` baissé, migration préparée |
+| La part non déductible (personnelle) d'une pièce | en production depuis le 07/12/2026 (299), `PART_NON_DEDUCTIBLE_PREVUE` levé |
 | Le véhicule aux frais réels (plafond, part professionnelle), dans la 2035 | `VEHICULES_AU_REEL_PREVUS` baissé, migration n° 28 préparée |
 | La sortie d'une immobilisation, sa plus ou moins-value et ses écritures | `SORTIE_D_IMMOBILISATION_PREVUE` et `ECRITURES_DES_SORTIES_PREVUES` baissés, migrations préparées |
 | Les déductions du médecin conventionné de secteur I (2 %, groupe III, 3 %) | La saisie dans Clôture (un médecin), levée ; dans la 2035 (MEDS4), après la loi de finances pour 2026 lue (MEDS1-Q1 (A)) |
