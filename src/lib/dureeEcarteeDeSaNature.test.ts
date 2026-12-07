@@ -33,7 +33,7 @@ describe('la durée d’amortissement écartée de plus de 20 % de celle de sa n
       bien({ id: 'b2', libelle: 'Bureau', nature_id: 'n-mob', duree_annees: 15, date_acquisition: '2026-01-15' }),
       bien({ id: 'b3', libelle: 'Écran', duree_annees: 3 }),
     ])
-    expect(r.map((x) => [x.id, x.sens, x.dureeDeLaNature])).toEqual([['b2', 'plus longue', 10], ['b1', 'plus courte', 3]])
+    expect(r.map((x) => [x.id, x.ecart, x.dureeDeLaNature])).toEqual([['b2', 'plus longue', 10], ['b1', 'plus courte', 3]])
   })
 
   it('tait un bien sans nature, sous une nature absente ou sans durée, et un bien acquis dans un exercice validé', () => {
