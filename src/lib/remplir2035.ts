@@ -238,7 +238,7 @@ export async function remplir2035(
   // Les lignes de l'annexe encore à saisir se disent sur SA page, sous la mention du millésime quand il y en a une. La marge du
   // haut n'en tient que deux (relecture à l'œil du 05/12/2026 : la troisième chevauchait « Formulaire obligatoire » et le titre
   // de l'annexe) ; les suivantes vont sous le dernier cadre de la page, dans le blanc du bas, au même pas.
-  const avertissementAnnexe = annexe2035E ? mentionDeLAnnexe2035E(annexe2035E.aSaisir, annexe2035E.cadre?.etat === 'coche') : []
+  const avertissementAnnexe = annexe2035E ? mentionDeLAnnexe2035E(annexe2035E.aSaisir, annexe2035E.cadre) : []
   const pageAnnexe = feuilles[PAGE_2035E - 1]
   if (avertissementAnnexe.length > 0 && pageAnnexe) {
     const haut = pageAnnexe.getHeight()

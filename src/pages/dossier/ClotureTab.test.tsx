@@ -1519,6 +1519,28 @@ describe('ClotureTab — l’annexe 2035-E', () => {
     }
   })
 
+  it('cadre coché et début d’activité dans l’année : la période de la 2035-E part du début, comme la 2035-SD (48Q6-Q1 (A))', async () => {
+    poser()
+    faux.saisies2035E = true
+    faux.debutActivite = '2025-09-14'
+    try {
+      faux.parTable.categories = [CATEGORIE, RECETTES]
+      faux.parTable.pieces = [PIECE, recette(160_000)]
+      faux.parTable.saisies_2035e = [{
+        id: 's1', annee: 2025, loyers_deductibles: 0, plus_values: 0, variation_de_stock: 0, taxes_sur_le_chiffre_d_affaires: 0,
+        dotations_biens_mis_a_disposition: 0, moins_values: 0, mono_etablissement: true, effectif: 2,
+      }]
+      faux.annexes = []
+      monter(2025, false)
+      await screen.findByText(/^Cadre réservé aux mono-établissements : coché/)
+      await telecharger()
+      expect(faux.annexes[0]!.cadre).toEqual({ etat: 'coche', chiffreDeReference: 160_000, du: '2025-09-14', au: '2025-12-31', effectif: 2 })
+    } finally {
+      faux.saisies2035E = false
+      faux.debutActivite = null
+    }
+  })
+
   it('drapeau levé, saisies lues en partie : le bouton est retenu et le dit, aucun PDF de zéros supposés', async () => {
     poser({ saisies_2035e: 0 })
     faux.saisies2035E = true

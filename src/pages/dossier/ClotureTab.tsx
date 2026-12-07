@@ -52,7 +52,7 @@ import { INVENTAIRE_EXPORTE } from '../../lib/inventaire'
 import { etatDeLaCarteDeLInventaire } from '../../lib/inventaireDesControles'
 import InventaireDeLaClotureCard from './InventaireDeLaClotureCard'
 import {
-  annexe2035EAvecSaisie, avisAvantLeTelechargement2035E, motifDesSaisies2035E, SAISIES_2035E_EXPORTEES, saisie2035EDeLExercice } from '../../lib/saisies2035E'
+  annexe2035EAvecSaisie, avisAvantLeTelechargement2035E, cadreAvecLaPeriode, motifDesSaisies2035E, SAISIES_2035E_EXPORTEES, saisie2035EDeLExercice } from '../../lib/saisies2035E'
 import type { Annexe2035ESaisie } from '../../lib/saisies2035E'
 import Saisies2035ECard from './Saisies2035ECard'
 import EtatDas2Card from './EtatDas2Card'
@@ -185,9 +185,13 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
       // début d'activité de l'onglet Cotisations (les lectures ne rejettent jamais). Illisibles, le cadre reste sans eux, et c'est
       // dit ; un exercice validé (cadre null) ne les lit pas.
       const cadre1AuClic = instantane ? null : cadre1
-      const [professionLue, parametresLus] = cadre1AuClic
-        ? await Promise.all([lireLaProfessionDeLExercice(dossierId, annee), lireLesParametresDesCotisations(dossierId)])
-        : [null, null]
+      // 48Q6-Q1 (A) : le cadre coché de la 2035-E lit aussi le début d'activité, pour sa période (KA), même d'un exercice validé.
+      const cadreDeLAnnexe = annexe.obligatoire && annexeSaisie ? annexeSaisie.cadre : null
+      const [professionLue, parametresLus] = await Promise.all([
+        cadre1AuClic ? lireLaProfessionDeLExercice(dossierId, annee) : null,
+        cadre1AuClic || cadreDeLAnnexe?.etat === 'coche' ? lireLesParametresDesCotisations(dossierId) : null,
+      ])
+      const debutPourLAnnexe = parametresLus?.etat === 'lus' ? parametresLus.debutActivite : null
       const cadre1Complet = cadre1AuClic === null ? null : cadre1AvecLePraticien(cadre1AuClic, annee, {
         profession: professionLue?.etat === 'lue' ? professionLue.profession : null,
         debutActivite: parametresLus?.etat === 'lus' ? parametresLus.debutActivite : null,
@@ -196,8 +200,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         ...(professionLue?.etat === 'illisible'
           ? [`La profession du volet social de ${annee} n’a pas pu être lue (${professionLue.motif}) : le code du praticien médical reste vide sur la 2035-A.`]
           : []),
-        ...(parametresLus?.etat === 'incomplets'
+        ...(parametresLus?.etat === 'incomplets' && cadre1AuClic
           ? [`Le début d’activité de l’onglet Cotisations n’a pas pu être lu (${parametresLus.motif}) : la case AJ n’est pas jugée sur la 2035-A.`]
+          : []),
+        ...(parametresLus?.etat === 'incomplets' && cadreDeLAnnexe?.etat === 'coche'
+          ? [`Le début d’activité de l’onglet Cotisations n’a pas pu être lu (${parametresLus.motif}) : la période de la 2035-E reste sur l’année civile.`]
           : []),
         ...(cadre1Complet?.codeDuPraticien === 'a_saisir'
           ? ['Code du praticien médical « à saisir » sur la 2035-A : le secteur 1 se déclare C1, ou C2 avec un droit permanent à dépassement, que l’application ne tient pas.']
@@ -217,7 +224,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           ? {
             valeurs: annexeSaisie ? annexeSaisie.lignes : annexe.lignes,
             aSaisir: annexeSaisie ? annexeSaisie.aSaisir : [],
-            cadre: annexeSaisie ? annexeSaisie.cadre : null,
+            cadre: cadreDeLAnnexe ? cadreAvecLaPeriode(cadreDeLAnnexe, periodeDeLaDeclaration(debutPourLAnnexe, annee)) : null,
             entete: { nom: declarant.nom, siret: declarant.siret, adresse: dossier?.adresse ?? null, annee } }
           : null,
         annee,
