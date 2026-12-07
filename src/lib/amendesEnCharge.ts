@@ -20,30 +20,27 @@ import { partsDesVentilations } from './ventilationBanque'
 //
 // LA MARQUE : un mot entier, sans tenir compte de la casse ni des accents — « ANTAI » (l'agence qui émet les avis de contravention),
 // « amende(s) », « contravention(s) » — dans le libellé du relevé d'un mouvement (jamais dit à l'écran), ou dans le tiers lu ou le
-// nom du fichier d'une pièce (jamais dits non plus), ou dans le libellé d'un mouvement qui paie la pièce. Ce qui porte « FPS » ou
-// « post-stationnement » ne se compte pas : un forfait post-stationnement suit une autre règle, que ce module ne tranche pas
-// (MANQUE3-Q1 au cabinet).
+// nom du fichier d'une pièce (jamais dits non plus), ou dans le libellé d'un mouvement qui paie la pièce. Le forfait
+// post-stationnement (« FPS », « post-stationnement ») se compte avec elles : MANQUE3-Q1 (B), décision du cabinet du 07/12/2026,
+// contre la recommandation de le laisser hors de l'attention (une redevance d'occupation depuis 2018, dont il juge la déduction).
 //
 // CE QUI EST NOMMÉ : un mouvement AFFECTÉ à une catégorie de charge, ou VENTILÉ avec une part sur l'une d'elles (un par mouvement) ;
 // une pièce validée qui compte, sous une catégorie de charge, ni immobilisée ni exemplaire d'une facture source (l'appelant les
 // écarte). Rien d'un exercice validé (figé, aucun geste ne l'éteindrait), rien en engagement (la réintégration s'y fait hors des
 // comptes, dans la liasse), et rien sur des ventilations lues en partie (une part non lue en cacherait une : l'appelant tait le point).
 
-/** Les mots qui marquent une amende, en mots entiers. */
-const MARQUES_D_AMENDE = /\b(antai|amendes?|contraventions?)\b/
-/** Les mots qui écartent la marque : le forfait post-stationnement (MANQUE3-Q1). */
-const MARQUES_ECARTEES = /\b(fps|post[\s-]?stationnement)\b/
+/** Les mots qui marquent une amende, en mots entiers ; le forfait post-stationnement compris (MANQUE3-Q1 (B)). */
+const MARQUES_D_AMENDE = /\b(antai|amendes?|contraventions?|fps|post[\s-]?stationnement)\b/
 
 /** Le texte ramené à la minuscule sans accents, le tiret bas lu comme un blanc (un nom de fichier « avis_contravention.pdf »). */
 export function sansAccents(texte: string): string {
   return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/_/g, ' ').toLowerCase()
 }
 
-/** Un texte porte-t-il la marque d'une amende, sans celle d'un forfait post-stationnement ? */
+/** Un texte porte-t-il la marque d'une amende, ou d'un forfait post-stationnement ? */
 export function porteLaMarqueDUneAmende(texte: string | null | undefined): boolean {
   if (!texte) return false
-  const t = sansAccents(texte)
-  return MARQUES_D_AMENDE.test(t) && !MARQUES_ECARTEES.test(t)
+  return MARQUES_D_AMENDE.test(sansAccents(texte))
 }
 
 export type PieceDeLAmende = Pick<Piece, 'id' | 'date_piece' | 'tiers' | 'nom_fichier' | 'categorie_id' | 'montant_ttc'>
@@ -138,6 +135,7 @@ export function detailDesAmendesEnCharge(amendes: readonly AmendeEnCharge[]): st
   })
   const reste = amendes.length - nommees.length
   return 'Les amendes pénales ne sont pas déductibles (BOI-BNC-BASE-40-10, § 100) ; un avis de contravention payé du compte '
-    + 'professionnel se classe en virement personnel, au compte de l’exploitant, et non sous une catégorie de charge. Vérifiez : '
+    + 'professionnel se classe en virement personnel, au compte de l’exploitant, et non sous une catégorie de charge. Un forfait '
+    + 'post-stationnement est compté avec elles, sur votre décision du 07/12/2026. Vérifiez : '
     + `${nommees.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
 }

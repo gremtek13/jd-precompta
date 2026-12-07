@@ -1501,6 +1501,25 @@ describe('pointsDeLaChecklist — les assurances-vie classées en charge (BNC-06
     expect(p?.detail).not.toContain('PREDICA')
   })
 
+  it('l’assurance-vie adossée à un emprunt ou à une prévoyance se dit à part, « à confirmer », jamais dans les deux (ASSVIE-Q1 (B))', () => {
+    const adossees = [
+      ...lignes,
+      ligne({ id: 'c', date: '2026-04-10', libelle: 'PRLV ASSURANCE VIE EMPRUNTEUR', montant: -30, statut: 'rapprochee', categorie_id: 'c-assurance' }),
+      ligne({ id: 'd', date: '2026-04-11', libelle: 'PRLV ASS VIE PREVOYANCE', montant: -25, statut: 'rapprochee', categorie_id: 'c-assurance' }),
+    ]
+    const tous = pointsDeLaChecklist(donnees({ lignes: adossees, categories: [ASSURANCE] }), CONTEXTE).tousLesPointsATraiter
+    expect(tous.find((x) => x.id === 'assurances-vie-en-charge')?.nb).toBe(1)
+    const p = tous.find((x) => x.id === 'assurances-vie-a-confirmer')
+    expect(p).toMatchObject({
+      nb: 2, severite: 'attention', cible: 'banque', exercice: 2026,
+      label: 'versements à une assurance-vie adossée à une prévoyance, une retraite ou un emprunt, classés en charge — à confirmer',
+    })
+    expect(p?.detail).toContain('BOI-BNC-BASE-40-60-30, § 340')
+    expect(p?.detail).not.toContain('EMPRUNTEUR')
+    expect(pointsDeLaChecklist(donnees({ lignes: adossees, categories: [ASSURANCE], ventilationsPartielles: true }), CONTEXTE)
+      .tousLesPointsATraiter.find((x) => x.id === 'assurances-vie-a-confirmer')?.nb).toBe(0)
+  })
+
   it('se tait en engagement et sur des ventilations lues en partie', () => {
     expect(point(donnees({ lignes, categories: [ASSURANCE] }), { ...CONTEXTE, modele: { ...CONTEXTE.modele, mode: 'engagement' } })?.nb).toBe(0)
     expect(point(donnees({ lignes, categories: [ASSURANCE], ventilationsPartielles: true }))?.nb).toBe(0)
