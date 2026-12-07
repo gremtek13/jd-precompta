@@ -45,6 +45,7 @@
 //     (la date de la 2035 sans ses quinze jours de télédéclaration), le principe restant janvier [B400].
 //
 // Rien ici ne lit le réseau ni l'heure : « aujourd'hui » vient de l'appelant (le jour de Paris).
+import { accorderLeGroupe } from './pluriel'
 import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
 import { clePoste, caseDuPoste } from './cases2035'
 import { ajouterJours, cleFournisseur, formatMoney, motsDIdentite } from './format'
@@ -276,6 +277,30 @@ export function calculerEtatDas2(e: EntreesDas2): EtatDas2 {
     pourMemoire: beneficiaires.filter((b) => b.totalCentimes <= seuilCentimes),
     sansBeneficiaire, sansPaiementConnu, sansMontant, totalCentimes: total,
   }
+}
+
+/**
+ * DAS2-Q5 (B), réponse du cabinet du 07/12/2026 : les pièces encore à valider sous les catégories de la DAS2, datées de l'année,
+ * se disent à part en une ligne, sans être comptées (la règle de la 2035 : une pièce à valider ne compte pas). Sur des pièces à
+ * valider lues EN ENTIER seulement : l'appelant passe `null` sinon, et rien ne se dit.
+ */
+export function piecesAValiderSousLaDas2(e: {
+  annee: number
+  pieces: readonly Pick<Piece, 'statut' | 'type_piece' | 'categorie_id' | 'date_piece'>[] | null
+  categories: readonly Pick<Categorie, 'id' | 'poste_2035'>[]
+}): number | null {
+  if (e.pieces === null) return null
+  const posteDe = new Map(e.categories.map((c) => [c.id, c.poste_2035]))
+  return e.pieces.filter((p) => p.statut === 'a_valider' && p.type_piece !== 'vente'
+    && p.date_piece !== null && p.date_piece.startsWith(`${e.annee}-`)
+    && natureDuPoste(p.categorie_id ? posteDe.get(p.categorie_id) ?? null : null) !== null).length
+}
+
+/** La ligne à part ; nulle sur zéro ou sur une lecture partielle. */
+export function phraseDesPiecesAValiderDas2(n: number | null): string | null {
+  if (n === null || n === 0) return null
+  return `${accorderLeGroupe(n, 'pièce[s] à valider sous ces catégories, datée[s] de l’année, [n’est|ne sont] pas comptée[s]')} : `
+    + 'une pièce à valider ne compte pas, comme dans la 2035.'
 }
 
 // ── Les mots ──────────────────────────────────────────────────────────────────────────────────────────────────────────

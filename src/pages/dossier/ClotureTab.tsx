@@ -56,7 +56,7 @@ import {
 import type { Annexe2035ESaisie } from '../../lib/saisies2035E'
 import Saisies2035ECard from './Saisies2035ECard'
 import EtatDas2Card from './EtatDas2Card'
-import { calculerEtatDas2 } from '../../lib/etatDas2'
+import { calculerEtatDas2, piecesAValiderSousLaDas2 } from '../../lib/etatDas2'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import SaisiesDuCabinet2035Card from './SaisiesDuCabinet2035Card'
@@ -1497,7 +1497,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   l'onglet a lus ; muet sur une lecture partielle, celle de la caisse comprise (un paiement en espèces). */}
               {estOuvert('tenue', modulesOuverts) && (
                 <EtatDas2Card dossierId={dossierId} etat={loading ? { etat: 'en_cours' } : calculerEtatDas2({
-                  annee, pieces: piecesValidees, categories, paiements, motifDeLecture: lectureIncomplete ?? caisseIncomplete })} />
+                  annee, pieces: piecesValidees, categories, paiements, motifDeLecture: lectureIncomplete ?? caisseIncomplete })}
+                  aValider={piecesAValiderSousLaDas2({ annee, pieces: lectureIncomplete === null ? piecesAValider : null, categories })} />
               )}
               <ConcordanceCard
                 concordance={concordances.get(annee)!.concordance}

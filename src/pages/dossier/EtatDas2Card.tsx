@@ -2,7 +2,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import {
   ETAT_DAS2_OFFERT, PHRASE_A_SAISIR, PHRASE_DE_L_ETAT, PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, pairesPeutEtreLeMeme,
-  phraseDuMemeBeneficiaire, phraseDuMillesime, phrasesDuTotalDas2, phraseSansSeuil,
+  phraseDesPiecesAValiderDas2, phraseDuMemeBeneficiaire, phraseDuMillesime, phrasesDuTotalDas2, phraseSansSeuil,
   type BeneficiaireDas2, type EtatDas2, type PieceDas2,
 } from '../../lib/etatDas2'
 import { telechargerTexte } from '../../lib/fec'
@@ -30,7 +30,8 @@ const CHIFFRE = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as co
 
 const nomDeLaPiece = (p: PieceDas2) => `${p.tiers ?? 'Sans nom lu'}${p.date_piece ? ` (pièce du ${formatDate(p.date_piece)})` : ''}`
 
-export default function EtatDas2Card({ dossierId, etat }: { dossierId: string; etat: EtatDas2 }) {
+// `aValider` : les pièces à valider sous ces catégories (DAS2-Q5 (B), `piecesAValiderSousLaDas2`), `null` sur une lecture partielle.
+export default function EtatDas2Card({ dossierId, etat, aValider }: { dossierId: string; etat: EtatDas2; aValider: number | null }) {
   const { tri, trierPar, choisirTri } = useTriDuTableau(dossierId)
   if (!ETAT_DAS2_OFFERT) return null
   const titre = etat.etat === 'calcule' || etat.etat === 'sans_seuil'
@@ -47,6 +48,9 @@ export default function EtatDas2Card({ dossierId, etat }: { dossierId: string; e
       )}
       {etat.etat === 'sans_seuil' && <p>{phraseSansSeuil(etat.annee)}</p>}
       {etat.etat === 'calcule' && <EtatCalcule etat={etat} tri={tri} trierPar={trierPar} choisirTri={choisirTri} />}
+      {etat.etat === 'calcule' && phraseDesPiecesAValiderDas2(aValider) && (
+        <p className="muted" data-testid="das2-a-valider">{phraseDesPiecesAValiderDas2(aValider)}</p>
+      )}
     </section>
   )
 }
