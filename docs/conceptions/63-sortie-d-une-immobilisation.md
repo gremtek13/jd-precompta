@@ -192,7 +192,9 @@ retient la validation ; les cinq clés et le FEC validé suivent sans rien de pr
 **L'ordre de mise en production** (05/12/2026) : la n° 26, par l'outil ; la n° 30, collée (ses deux fonctions retirent des lignes,
 `delete`), avant ou après INV2, LIA2 et AFF2 — amendées le 07/12/2026 : leur garde de tête n'exige plus l'absence de `sortie_id`, et chacune pose la paire envers elle quand la n° 30 la précède, au nom et au texte que la n° 30 pose sinon ; la n° 30 reçoit la garde des sources de ses sœurs (une clé étrangère du brouillon qu'elle ne nomme pas la refuse), et les quatre retours nomment chaque paire, que `stocks.test.ts` relève (le banc : les deux ordres de la chaîne justes, `rls.sql` sans faute, le retour rendant la signature) ; la n° 33 et la n° 34, par l'outil (aucune instruction de retrait) ; les fichiers rangés dans l'export, les deux drapeaux
 (`SORTIE_D_IMMOBILISATION_PREVUE`, `ECRITURES_DES_SORTIES_PREVUES`) levés dans un même commit — `refusDeLaValidation.test.ts` bascule
-alors seul ; l'assistant redéployé, une fois sa copie des dotations branchée sur les sorties (à faire).
+alors seul ; l'assistant redéployé, une fois sa copie des dotations branchée sur les sorties (faite le 07/12/2026, derrière la
+jumelle `ECRITURES_DES_SORTIES_PREVUES`, levée dans le commit qui range les quatre fichiers : l'assistant ne se redéploie qu'après
+l'application, au commit fusionné).
 
 **Repris le 06/12/2026 (cinq défauts de la relecture)** : le retour de la n° 26 se refuse tant qu'une fonction des n° 30, 33 ou 34
 est en base, celui de la n° 30 tant que celle de la n° 33 y est (`sortiesALaValidation.test.ts` balaie chaque retour contre les

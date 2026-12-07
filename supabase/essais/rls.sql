@@ -244,6 +244,12 @@
 --      contrôle positif) ; ses écritures au nom d'un autre ou sur la pièce du chef refusées en 42501, les siennes acceptées ; le
 --      catalogue. Sept mutations ; avant la migration, une ligne « EN ATTENTE ». Les blocs HD et OD posent, depuis, un accès
 --      « Dossier » et une pièce du client à son nom, pour juger le dépôt sous l'un et l'autre état.
+--  28. La sortie d'un bien du registre (bloc SO, en fin de fichier ; migrations `sorties_d_immobilisations` et
+--      `ecritures_des_sorties`, conception 63, en production depuis le 07/12/2026) : le chef pose et lit la sortie d'un bien, un
+--      membre de l'équipe assigné la lit et la change (contrôles positifs) ; le client du dossier, un membre non assigné et
+--      l'anonyme n'en lisent rien ; le client ne la pose, ne la change ni ne la retire ; ni lui, ni le membre non assigné, ni
+--      l'anonyme n'écrivent celle d'une sortie, le chef passe le contrôle d'accès (rien d'écrit) ; le catalogue, gardes
+--      comprises. Trois mutations, dont l'écriture sans son contrôle d'accès ; avant les deux migrations, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -14778,6 +14784,274 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $ld$;
+
+-- ══ SO. La sortie d'un bien du registre (conception 63 ; migrations `sorties_d_immobilisations` et `ecritures_des_sorties`) ══
+-- Une table d'un dossier, lue et écrite par son cabinet (`admin_du_dossier` : son chef, un membre de l'équipe à qui le dossier est
+-- assigné, le super-administrateur), par une policy `for all` et sa garde ; aucun client, même celui du dossier (ni la sortie, ni
+-- son prix). L'écriture d'une sortie passe par `ecrire_sortie_d_immobilisation` seule : `security definer`, elle contourne la RLS
+-- et écrit au brouillon, et seul son contrôle d'accès tient le client. Le membre est le membre d'équipe d'essai (ESSAIS-Q1,
+-- outils/membre-d-essai/). Le reste (les refus sous leurs mots, la composition, le gel, les gardes) : `sortiesDImmobilisations.sql`,
+-- `ecrituresDesSorties.sql`, `lignesDesSorties.sql`, `sortiesALaValidation.sql` et `biensSortisFiges.sql`, sur une réplique.
+--   SO1. Le chef pose la sortie d'un bien dans un dossier jetable du cabinet du dossier du client et la lit (le contrôle
+--        POSITIF) ; le client, qui y a un accès, n'en lit rien ; un membre de l'équipe à qui le dossier n'est pas assigné non
+--        plus ; l'anonyme non plus ; assigné, le membre la lit et la change (les contrôles POSITIFS).
+--   SO2. Le client ne pose aucune sortie (42501), n'en change ni n'en retire aucune (aucune ligne touchée) ; il n'écrit pas
+--        celle d'une sortie (42501, sous ses mots), ni un membre à qui le dossier n'est pas assigné, ni l'anonyme ; le chef passe
+--        le contrôle d'accès et bute sur l'écriture proposée (22023 : vide, elle n'est pas celle de la sortie) — le contrôle
+--        POSITIF, sans rien écrire.
+--   SO3. Le catalogue : la RLS active ; une policy permissive `for all` à authenticated sur `admin_du_dossier`, et rien d'autre
+--        que la restrictive `deux_facteurs` ; l'écriture exécutable par authenticated, ni par anon ni par PUBLIC ; les gardes
+--        des quatre migrations, par aucun des trois.
+-- Ce qui n'est pas borné au dossier jetable (le client et l'anonyme, sur toute la table) ne rend qu'un booléen, jamais un compte.
+-- Trois mutations, qui doivent mordre : M-SO1 (la policy élargie au client du dossier : il lit la sortie), M-SO2 (la policy
+-- fermée : le chef ne lit plus rien), M-SO3 (l'écriture sans son contrôle d'accès : le client le passe, et bute sur l'écriture
+-- proposée). Avant les deux migrations, une ligne dit que le bloc attend.
+do $so$
+declare
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  chef   uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
+  membre uuid := '3e3b0000-0000-4000-8000-000000000001';
+  dossier_du_client uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
+  dossier uuid := 'a1100000-0000-4000-8000-0000000000f6';
+  nature  uuid := 'a1100000-0000-4000-8000-0000000000f7';
+  bien    uuid := 'a1100000-0000-4000-8000-0000000000f8';
+  bien2   uuid := 'a1100000-0000-4000-8000-0000000000f9';
+  sortie  uuid := 'a1100000-0000-4000-8000-0000000000fa';
+  pas_la_sienne constant text := '22023 L''écriture proposée ne correspond pas à la sortie de ce bien.';
+  chef_lit bigint; client_rien text; du_membre bigint; de_l_anon text; membre_lit bigint; membre_change bigint;
+  en_direct text; reecrites bigint; effacees bigint; ecrite_client text; ecrite_membre text; ecrite_anon text; ecrite_chef text;
+  elargie bigint; fermee bigint; ouverte text; n bigint; erreur text;
+  construit boolean := false; verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb;
+begin
+  if to_regclass('public.sorties_d_immobilisations') is null
+     or to_regprocedure('public.ecrire_sortie_d_immobilisation(uuid, jsonb)') is null then
+    insert into rls_verdict values ('SO. la sortie d''un bien du registre : EN ATTENTE des migrations sorties_d_immobilisations et ecritures_des_sorties',
+      'sorties_d_immobilisations', 'absentes : elle se juge dès que les deux migrations y sont', true);
+    return;
+  end if;
+  begin
+    -- ── Le jeu : un dossier en trésorerie du cabinet du dossier du client, que le client voit, que le membre ne suit pas ; une
+    -- nature du dossier, deux biens sous elle ; la sortie du premier, posée par le chef ──
+    insert into dossiers (id, nom, cabinet_id, mode_comptable, statut_tva)
+      select dossier, 'Essai RLS des sorties du registre', d.cabinet_id, 'tresorerie', 'franchise' from dossiers d where d.id = dossier_du_client;
+    insert into memberships (user_id, dossier_id, role)
+      select client, dossier, m.role from memberships m where m.user_id = client and m.dossier_id = dossier_du_client limit 1;
+    insert into natures_immobilisation (id, dossier_id, libelle, duree_annees_defaut, compte_immobilisation)
+      values (nature, dossier, 'Essai RLS', 5, '218300');
+    insert into immobilisations (id, dossier_id, libelle, valeur, date_acquisition, duree_annees, nature_id)
+      values (bien, dossier, 'Essai RLS', 1000, '2024-01-15', 5, nature), (bien2, dossier, 'Essai RLS (second)', 1000, '2024-01-15', 5, nature);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    insert into sorties_d_immobilisations (id, dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur,
+      quote_part_denominateur, annees_sous_bareme)
+      values (sortie, dossier, bien, 'cession', '2025-06-30', 400, 1, 1, '{}');
+    select count(*) into chef_lit from sorties_d_immobilisations where dossier_id = dossier;
+    reset role;
+    construit := true;
+
+    -- SO1 : le client du dossier, le membre à qui il n'est pas assigné, l'anonyme.
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    select (count(*) = 0)::text into client_rien from sorties_d_immobilisations;
+    perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+    select count(*) into du_membre from sorties_d_immobilisations where dossier_id = dossier;
+    reset role;
+    begin
+      set local role anon;
+      perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      select (count(*) = 0)::text into de_l_anon from sorties_d_immobilisations;
+    exception when others then de_l_anon := sqlstate || ' ' || sqlerrm;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- SO2 : le client ne pose, ne change ni ne retire ; ni lui, ni le membre non assigné, ni l'anonyme n'écrivent une sortie ; le
+    -- chef passe le contrôle d'accès.
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      insert into sorties_d_immobilisations (dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur,
+        quote_part_denominateur, annees_sous_bareme)
+        values (dossier, bien2, 'mise_au_rebut', '2025-06-30', 0, 1, 1, '{}');
+      en_direct := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if en_direct is null then en_direct := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+    with t as (update sorties_d_immobilisations set prix = prix + 1 where dossier_id = dossier returning 1) select count(*) into reecrites from t;
+    with t as (delete from sorties_d_immobilisations where dossier_id = dossier returning 1) select count(*) into effacees from t;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      perform ecrire_sortie_d_immobilisation(sortie, '[]'::jsonb);
+      ecrite_client := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if ecrite_client is null then ecrite_client := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+      perform ecrire_sortie_d_immobilisation(sortie, '[]'::jsonb);
+      ecrite_membre := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if ecrite_membre is null then ecrite_membre := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    begin
+      set local role anon;
+      perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      perform ecrire_sortie_d_immobilisation(sortie, '[]'::jsonb);
+      ecrite_anon := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if ecrite_anon is null then ecrite_anon := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+      perform ecrire_sortie_d_immobilisation(sortie, '[]'::jsonb);
+      ecrite_chef := 'ACCEPTÉ';
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if ecrite_chef is null then ecrite_chef := sqlstate || ' ' || sqlerrm; end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+
+    -- SO1, la fin : assigné, le membre lit la sortie et la change (annulé).
+    insert into dossier_assignations (dossier_id, user_id) values (dossier, membre);
+    set local role authenticated;
+    perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+    select count(*) into membre_lit from sorties_d_immobilisations where dossier_id = dossier;
+    reset role;
+    begin
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', membre, 'role', 'authenticated')::text, true);
+      with t as (update sorties_d_immobilisations set prix = prix + 1 where id = sortie returning 1) select count(*) into membre_change from t;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    verdicts := verdicts || jsonb_build_object('controle', 'SO1. le chef lit la sortie qu''il a posée, et le membre de l''équipe une fois le dossier assigné, qui la change aussi (les contrôles positifs) ; le client du dossier n''en lit rien, ni un membre à qui le dossier n''est pas assigné, ni l''anonyme',
+      'cible', 'sorties_d_immobilisations',
+      'observe', 'le chef : ' || chef_lit || ' | le client ne lit rien : ' || client_rien || ' | le membre non assigné : ' || du_membre
+        || ' | l''anonyme ne lit rien : ' || coalesce(de_l_anon, '?') || ' | le membre assigné : ' || membre_lit
+        || ', change : ' || coalesce(membre_change::text, '?'),
+      'ok', chef_lit = 1 and client_rien = 'true' and du_membre = 0 and de_l_anon = 'true' and membre_lit = 1 and membre_change = 1);
+    verdicts := verdicts || jsonb_build_object('controle', 'SO2. le client ne pose aucune sortie, n''en change ni n''en retire aucune ; ni lui, ni un membre à qui le dossier n''est pas assigné, ni l''anonyme n''écrivent celle d''une sortie ; le chef passe le contrôle d''accès et bute sur l''écriture proposée (le contrôle positif, rien d''écrit)',
+      'cible', 'sorties_d_immobilisations, ecrire_sortie_d_immobilisation',
+      'observe', 'posée en direct : ' || coalesce(en_direct, '?') || ' | changées : ' || reecrites || ' | retirées : ' || effacees
+        || ' | écrite par le client : ' || coalesce(ecrite_client, '?') || ' | par le membre non assigné : ' || coalesce(ecrite_membre, '?')
+        || ' | par l''anonyme : ' || coalesce(ecrite_anon, '?') || ' | par le chef : ' || coalesce(ecrite_chef, '?'),
+      'ok', en_direct like '42501 %' and reecrites = 0 and effacees = 0
+        and ecrite_client = '42501 Accès refusé à cette sortie.' and ecrite_membre = '42501 Accès refusé à cette sortie.'
+        and ecrite_anon like '42501 %' and ecrite_chef = pas_la_sienne);
+
+    -- M-SO1 : la policy élargie au client du dossier.
+    begin
+      alter policy sorties_d_immobilisations_cabinet on public.sorties_d_immobilisations
+        using (admin_du_dossier(dossier_id) or exists (select 1 from memberships m where m.dossier_id = sorties_d_immobilisations.dossier_id and m.user_id = auth.uid()));
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into elargie from sorties_d_immobilisations where dossier_id = dossier;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-SO1 — la policy des sorties élargie au client du dossier',
+      'attendu', 'le client lit la sortie', 'observe', coalesce((elargie >= 1)::text, '?'), 'mord', coalesce(elargie >= 1, false));
+
+    -- M-SO2 : la policy fermée.
+    begin
+      alter policy sorties_d_immobilisations_cabinet on public.sorties_d_immobilisations using (false);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+      select count(*) into fermee from sorties_d_immobilisations where dossier_id = dossier;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-SO2 — la policy des sorties fermée',
+      'attendu', 'le chef ne lit plus rien', 'observe', coalesce(fermee::text, '?') || ' lue(s)', 'mord', coalesce(fermee = 0, false));
+
+    -- M-SO3 : l'écriture d'une sortie sans son contrôle d'accès (elle contourne la RLS : seul ce contrôle tient le client).
+    begin
+      execute replace(pg_get_functiondef('public.ecrire_sortie_d_immobilisation(uuid, jsonb)'::regprocedure),
+        'or not public.admin_du_dossier(v_dossier)', '');
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      begin
+        perform ecrire_sortie_d_immobilisation(sortie, '[]'::jsonb);
+        ouverte := 'ACCEPTÉ';
+      exception when others then ouverte := sqlstate || ' ' || sqlerrm;
+      end;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-SO3 — l''écriture d''une sortie sans son contrôle d''accès (admin_du_dossier)',
+      'attendu', 'le client passe le contrôle, et bute sur l''écriture proposée', 'observe', coalesce(ouverte, '?'),
+      'mord', coalesce(ouverte = pas_la_sienne, false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlerrm); end if;
+    when others then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm);
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- SO3 : le catalogue.
+  select count(*) into n from pg_policies p
+   where p.schemaname = 'public' and p.tablename = 'sorties_d_immobilisations' and p.roles = array['authenticated']::name[]
+     and p.permissive = 'PERMISSIVE' and p.policyname = 'sorties_d_immobilisations_cabinet' and p.cmd = 'ALL'
+     and p.qual = 'admin_du_dossier(dossier_id)' and p.with_check = 'admin_du_dossier(dossier_id)';
+  verdicts := verdicts || jsonb_build_object('controle', 'SO3. la RLS active ; une policy à authenticated, celle du cabinet du dossier ; l''écriture d''une sortie à authenticated seul ; les gardes des quatre migrations à aucun des trois rôles (lecture du catalogue)',
+    'cible', 'sorties_d_immobilisations',
+    'observe', n || ' sur 1, ' || (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'sorties_d_immobilisations' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) || ' en tout, RLS '
+      || (select c.relrowsecurity::text from pg_class c where c.oid = 'public.sorties_d_immobilisations'::regclass)
+      || ', fonctions ' || (select string_agg(p.proname || ' ' || has_function_privilege('authenticated', p.oid, 'execute')::text || '/'
+           || has_function_privilege('anon', p.oid, 'execute')::text || '/'
+           || exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)::text, ' ' order by p.proname)
+         from pg_proc p where p.oid in (to_regprocedure('public.ecrire_sortie_d_immobilisation(uuid, jsonb)'),
+           to_regprocedure('public.garder_sorties_d_immobilisations()'), to_regprocedure('public.garder_sortie_citee_par_une_ecriture()'),
+           to_regprocedure('public.garder_lignes_de_la_sortie()'), to_regprocedure('public.garder_sorties_a_la_validation()'),
+           to_regprocedure('public.garder_bien_sorti_valide()'), to_regprocedure('public.garder_bien_sorti()'))),
+    'ok', n = 1 and (select count(*) from pg_policies p where p.schemaname = 'public' and p.tablename = 'sorties_d_immobilisations' and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE')) = 1
+      and (select c.relrowsecurity from pg_class c where c.oid = 'public.sorties_d_immobilisations'::regclass)
+      and (select count(*) from pg_proc p where p.oid = to_regprocedure('public.ecrire_sortie_d_immobilisation(uuid, jsonb)')
+              and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+              and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 1
+      and (select count(*) from pg_proc p
+            where p.oid in (to_regprocedure('public.garder_sorties_d_immobilisations()'), to_regprocedure('public.garder_sortie_citee_par_une_ecriture()'),
+                            to_regprocedure('public.garder_lignes_de_la_sortie()'))
+              and not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')
+              and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0)) = 3
+      and not exists (select 1 from pg_proc p
+            where p.oid in (to_regprocedure('public.garder_sorties_a_la_validation()'), to_regprocedure('public.garder_bien_sorti_valide()'),
+                            to_regprocedure('public.garder_bien_sorti()'))
+              and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute')
+                   or exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0))));
+  verdicts := verdicts || jsonb_build_object('controle', 'SO. le jeu d''essai des sorties s''est construit, et rien n''en reste', 'cible', 'un dossier en trésorerie du cabinet du dossier du client',
+    'observe', case when construit and erreur is null then 'construit' else coalesce(erreur, 'non construit') end
+      || ' | resté : ' || (exists (select 1 from dossiers where id = dossier))::text,
+    'ok', construit and erreur is null and not exists (select 1 from dossiers where id = dossier));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $so$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

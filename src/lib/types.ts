@@ -617,7 +617,8 @@ export interface EcritureBrouillon {
   // autre écriture.
   ecriture_libre_id?: string | null
   // LA SORTIE D'UNE IMMOBILISATION dont cette ligne est l'écriture (complément de dotation jusqu'à la veille, sortie de l'actif,
-  // prix ; conception 63, § 8 ; migration `ecritures_des_sorties`, préparée n° 30, `ECRITURES_DES_SORTIES_PREVUES` baissé) : écrite
+  // prix ; conception 63, § 8 ; migration `ecritures_des_sorties`, n° 30, rangée dans l'export avec son application en production,
+  // `ECRITURES_DES_SORTIES_PREVUES` levé) : écrite
   // par `ecrire_sortie_d_immobilisation` seule, sans autre source. FACULTATIVE, comme `ecriture_libre_id` : avant la migration,
   // `select('*')` ne rend pas la colonne ; après, nulle sur toute autre écriture.
   sortie_id?: string | null
@@ -2839,6 +2840,34 @@ export interface VehiculeAuReel {
   location_debut: string | null
   location_fin: string | null
   /** Tenus par la base (MEDS2-Q4 (B)), sauf à l'insertion du super-administrateur (la restauration). */
+  cree_par: string | null
+  cree_le: string
+  modifiee_le: string
+}
+
+// LA SORTIE D'UN BIEN DU REGISTRE (conception 63, SORTIE1 ; migration `sorties_d_immobilisations`, rangée dans l'export avec son
+// application en production — lib/sortieDImmobilisationEnBase.ts, `SORTIE_D_IMMOBILISATION_PREVUE`, levé). Une par bien, saisie par le
+// cabinet du dossier seul (aucune branche client), figée avec l'exercice de sa date ; aucun texte libre. L'écran et les moteurs en
+// lisent le sous-ensemble `SortieEnBase` (lib/sortieDImmobilisationEnBase.ts), relu ligne à ligne.
+export interface SortieDImmobilisation {
+  id: string
+  dossier_id: string
+  immobilisation_id: string
+  nature: 'cession' | 'mise_au_rebut' | 'retrait'
+  /** Le jour de la sortie, AAAA-MM-JJ. */
+  date_sortie: string
+  /** Le prix net des frais de cession, la valeur vénale d'un retrait, ce que rapporte une mise au rebut ; numeric(14, 2), positif ou nul. */
+  prix: number
+  /** La quote-part professionnelle, plus que rien et au plus le tout ; le dénominateur au plus 10 000. */
+  quote_part_numerateur: number
+  quote_part_denominateur: number
+  base_deductible: number | null
+  annees_sous_bareme: number[]
+  deduits_du_cumul_repris: number | null
+  /** Le taux retenu de l'article 151 septies (SORTIE2-Q1 (B)) : les deux termes ensemble, ou aucun. */
+  exoneration_numerateur: number | null
+  exoneration_denominateur: number | null
+  /** Tenus par la base : l'auteur à la pose (sauf à l'insertion du super-administrateur, la restauration), le dernier changement. */
   cree_par: string | null
   cree_le: string
   modifiee_le: string

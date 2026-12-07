@@ -216,9 +216,20 @@ type CleRoleDuChange = (typeof ROLES_DU_CHANGE)[number]["role"]
 // l'ignore, comme tout rôle qu'elle ne connaît pas.
 const ROLE_AUTRES_IMPOTS = { role: "autres_impots", racines: ["635", "637"] } as const
 
+// LES TROIS RÔLES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3), recopiés de src/lib/rolesDeLaSortie.ts : la migration
+// `ecritures_des_sorties` (n° 30) les ajoute au catalogue. La lecture du plan ne les exige et ne les lit que la constante
+// `ECRITURES_DES_SORTIES_PREVUES` levée (déclarée en tête du bloc AMORTISSEMENT, plus bas, que ses gardes extraient) ; baissée,
+// elle les ignore, comme tout rôle qu'elle ne connaît pas.
+const ROLES_DE_LA_SORTIE = [
+  { role: "valeur_des_immobilisations_cedees", racines: ["657"] },
+  { role: "produits_des_cessions", racines: ["757"] },
+  { role: "creances_sur_cessions", racines: ["462"] },
+] as const
+type CleRoleDeLaSortie = (typeof ROLES_DE_LA_SORTIE)[number]["role"]
+
 type CleRoleComptable = (typeof ROLES_DU_PLAN)[number]["role"]
 type PlanComptable = Readonly<Record<CleRoleComptable, string>> & Readonly<Partial<Record<CleRoleDuChange, string>>>
-  & Readonly<Partial<Record<"autres_impots", string>>>
+  & Readonly<Partial<Record<"autres_impots", string>>> & Readonly<Partial<Record<CleRoleDeLaSortie, string>>>
 type RoleDeTiers = "fournisseurs" | "fournisseurs_immobilisations" | "clients"
 type LibellesDuPlan = Readonly<Record<CleRoleComptable, string | null>> & Readonly<Partial<Record<CleRoleDuChange, string | null>>>
   & Readonly<Partial<Record<"autres_impots", string | null>>>
@@ -326,7 +337,23 @@ function planDeLaReponse(reponse: { data: unknown; error: unknown }): LectureDuP
       return { plan: null, motif: `plan comptable illisible : « ${prefixesLus.get(r.role)} » n’est pas un préfixe d’auxiliaire du rôle « ${r.role} »` }
     }
   }
-  const lusAuPlan = [...ROLES_DU_PLAN, ...duChange, ...desAutresImpots]
+  // LES TROIS RÔLES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3) : exigés la constante levée, sous une de leurs racines et sans
+  // préfixe ; ignorés sinon (src/lib/planComptable.ts).
+  const deLaSortie = ECRITURES_DES_SORTIES_PREVUES ? ROLES_DE_LA_SORTIE : []
+  const sortieAbsents = deLaSortie.filter((r) => !lus.has(r.role)).map((r) => r.role)
+  if (sortieAbsents.length > 0) {
+    return { plan: null, motif: `plan comptable incomplet : ${sortieAbsents.length} rôle(s) de la sortie d’une immobilisation absent(s) (${sortieAbsents.join(", ")})` }
+  }
+  for (const r of deLaSortie) {
+    const compte = lus.get(r.role)!
+    if (!FORME_COMPTE_DE_ROLE.test(compte) || !r.racines.some((racine) => compte.startsWith(racine))) {
+      return { plan: null, motif: `plan comptable illisible : « ${compte} » n’est pas un compte du rôle « ${r.role} »` }
+    }
+    if ((prefixesLus.get(r.role) ?? null) !== null) {
+      return { plan: null, motif: `plan comptable illisible : « ${prefixesLus.get(r.role)} » n’est pas un préfixe d’auxiliaire du rôle « ${r.role} »` }
+    }
+  }
+  const lusAuPlan = [...ROLES_DU_PLAN, ...duChange, ...desAutresImpots, ...deLaSortie]
   const plan = Object.fromEntries(lusAuPlan.map((r) => [r.role, lus.get(r.role)!])) as PlanComptable
   const libelles = Object.fromEntries(lusAuPlan.map((r) => [r.role, libellesLus.get(r.role)!])) as LibellesDuPlan
   return { plan: Object.freeze(plan), libelles: Object.freeze(libelles), prefixes: Object.freeze(prefixes), motif: null }
@@ -2962,7 +2989,7 @@ const CUMUL_REPRIS_PREVU = true
 // table et la branche de la base qui refuse la dotation n'y sont peut-être pas, et une lecture refusée tairait la clé des
 // dotations) : les sorties sont absentes (`SORTIES_ABSENTES`), et chaque dotation se juge comme hier, au caractère près. Levé, il
 // lit, au jeton de l'appelant, le bien et la date de chaque sortie — rien d'autre : ni sa nature, ni son prix, ni son motif.
-const ECRITURES_DES_SORTIES_PREVUES = false
+const ECRITURES_DES_SORTIES_PREVUES = true
 
 // La sortie d'un bien, telle que les dotations la lisent : le bien, le jour. Au plus une par bien (`sorties_d_immobilisations_un_bien`).
 interface SortieDuRegistreRow { immobilisation_id: string; date_sortie: string }

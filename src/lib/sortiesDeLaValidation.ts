@@ -16,11 +16,11 @@ import type { EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisa
 // validation : figée telle quelle, l'écriture manquante manquerait au FEC, et l'écriture d'hier — un prix, une date, une durée
 // changés depuis — y resterait fausse. Le patron : les ventes facturées pas écrites à jour (`ventes-facturees-a-ecrire`).
 //
-// LA BASE LE TIENDRA par la migration préparée n° 33 (`sorties_a_la_validation`, SORTIE8, supabase/preparees/) : un filet différé
-// de la validation, qui recompose l'écriture de chaque sortie comme `ecrire_sortie_d_immobilisation` et la confronte au brouillon —
-// les comptes, les sens, les montants et la date ; le libellé, l'écran seul (SORTIE4-Q3). Les deux jugent les mêmes sorties : celles
-// de l'exercice ou d'avant lui hors des exercices validés, et celle reportée après lui dont une ligne y est encore datée. D'ici là
-// (et pour le libellé), une règle d'ÉCRAN — HISTORIQUE.md, « LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION, EN BASE ».
+// LA BASE LE TIENT par la migration n° 33 (`sorties_a_la_validation`, SORTIE8, rangée dans l'export, supabase/schema/) : un filet
+// différé de la validation, qui recompose l'écriture de chaque sortie comme `ecrire_sortie_d_immobilisation` et la confronte au
+// brouillon — les comptes, les sens, les montants et la date ; le libellé, l'écran seul (SORTIE4-Q3). Les deux jugent les mêmes
+// sorties : celles de l'exercice ou d'avant lui hors des exercices validés, et celle reportée après lui dont une ligne y est encore
+// datée. Le libellé reste une règle d'ÉCRAN — HISTORIQUE.md, « LA SORTIE D'UNE IMMOBILISATION DEVANT LA VALIDATION, EN BASE ».
 //
 // LE DRAPEAU BAISSÉ (`ECRITURES_DES_SORTIES_PREVUES`), l'appelant passe `SORTIES_SANS_OBJET` (`sortiesDeLaValidation`) : rien n'est
 // calculé, la validation d'hier au caractère près.

@@ -7,12 +7,12 @@ import type { DefinitionRoleComptable } from './planComptable'
 // LE DRAPEAU BAISSÉ, RIEN NE CHANGE, À L'OCTET PRÈS : la lecture du plan ignore ces trois rôles, comme ceux du change hier ; une
 // ligne du brouillon ne porte jamais `sortie_id` (la colonne n'est pas en base), et le FEC, la piste d'audit et `absenceFec`
 // traitent une ligne qui la porterait comme hier — hors du fichier, sans justificatif. Il ne se lève qu'APRÈS la migration n° 30
-// (supabase/preparees/20261205000000_ecritures_des_sorties.sql) : levé avant, chaque plan lu serait incomplet et aucun onglet ne
+// (`ecritures_des_sorties`, rangée dans l'export, supabase/schema/) : levé avant, chaque plan lu serait incomplet et aucun onglet ne
 // se monterait. Il se lit à l'appel, jamais au chargement d'un module (`maintenantFige.test.ts`, la règle des drapeaux).
 
-/** Le drapeau de la migration n° 30 (`ecritures_des_sorties`) : levé le jour de son collage, dans le même commit que la sauvegarde
- *  (la colonne `sortie_id`) et la demande de validation (le lot qui suit le branchement). */
-export const ECRITURES_DES_SORTIES_PREVUES: boolean = false
+/** Le drapeau de la migration n° 30 (`ecritures_des_sorties`) : levé avec son application en production (07/12/2026), dans le
+ *  commit qui la range dans l'export, avec la sauvegarde (la colonne `sortie_id`) et la jumelle de l'assistant. */
+export const ECRITURES_DES_SORTIES_PREVUES: boolean = true
 
 // LES TROIS RÔLES NEUFS du catalogue (`roles_comptables`), au plan de chaque dossier par défaut — tels que la migration les insère
 // (ecrituresDeLaSortie.test.ts les confronte). Les racines suivent la numérotation du règlement ANC n° 2022-06 (657, 757, 462), seule.

@@ -151,8 +151,15 @@ const deployee = executer(bloc(sourceDeployee()))
  * ni sa source. L'étape qui jugera la source d'une clé la fait passer d'ici aux RATTACHEMENTS du bloc, et redéploie. Vide
  * depuis l'étape C5 de la caisse (ligne 26.6), qui en a fait passer `operation_caisse_id` aux rattachements ; de nouveau vide
  * depuis EL6 (24/11/2026), qui y a fait passer `ecriture_libre_id`, l'écriture libre de l'expert-comptable, en attente depuis EL8.
+ * Depuis le 07/12/2026, `sortie_id` (la migration n° 30, `ecritures_des_sorties`, rangée dans l'export à son application) : la
+ * ligne de l'écriture d'une sortie d'immobilisation ne cite qu'elle (`ecritures_brouillon_sortie_sans_autre_source`), et son
+ * libellé — que l'application compose avec celui du bien, un texte du cabinet, et que la base ne vérifie pas — ne part pas.
  */
-const EN_ATTENTE_DE_L_ASSISTANT: readonly (readonly [colonne: string, parent: string, raison: string])[] = []
+const EN_ATTENTE_DE_L_ASSISTANT: readonly (readonly [colonne: string, parent: string, raison: string])[] = [
+  ['sortie_id', 'sorties_d_immobilisations',
+    'l’écriture de la sortie d’un bien (conception 63, SORTIE3) : rattachée à rien pour l’assistant, sans libellé ni source, '
+    + 'jusqu’à l’étape qui la nommera (son libellé porte celui du bien)'],
+]
 
 // ── LE BLOC : CE QU'IL REND, CAS PAR CAS ────────────────────────────────────────────────────────────────────────────────
 

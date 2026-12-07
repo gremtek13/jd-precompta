@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { calculerDeclaration2035 } from './declaration2035'
@@ -116,7 +116,11 @@ describe('les refus dits avant le clic, aux mots de la garde', () => {
   })
 
   it('un bien sans nature se refuse avant tout, aux mots de la garde de la préparée n° 26 (que biens_sortis_figes fige ensuite)', () => {
-    const migration = readFileSync(resolve(process.cwd(), 'supabase/preparees/20261204220000_sorties_d_immobilisations.sql'), 'utf8')
+    // Préparée, puis rangée dans l'export sous la version de sa ligne d'historique : cherchée aux deux endroits, elle n'est qu'à un.
+    const [chemin, ...autres] = ['supabase/schema', 'supabase/preparees'].flatMap((d) => readdirSync(resolve(process.cwd(), d))
+      .filter((n) => /^\d{14}_sorties_d_immobilisations\.sql$/.test(n)).map((n) => `${d}/${n}`))
+    expect(autres).toEqual([])
+    const migration = readFileSync(resolve(process.cwd(), chemin), 'utf8')
     expect(migration).toContain(`raise exception '${REFUS_DE_LA_GARDE_DES_SORTIES.sansNature.replace(/'/g, "''")}' using errcode = '23514';`)
     for (const s of [saisie(), saisie({ prix: 'beaucoup' })]) {
       expect(jugerLaSaisie({ ...VEHICULE, nature_id: null }, s, [2023]).refus).toBe(REFUS_DE_LA_GARDE_DES_SORTIES.sansNature)

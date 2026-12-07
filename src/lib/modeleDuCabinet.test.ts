@@ -39,7 +39,14 @@ vi.mock('./autresImpotsDesCotisations', async (original) => {
     partAutresImpots: (c: { montant_autres_impots?: number | null }) => vrai.partAutresImpotsSelon(etat(), c),
   }
 })
-afterEach(() => { drapeauDuChange.leve = undefined; drapeauDesAutresImpots.leve = undefined })
+// Celui des écritures de la sortie d'une immobilisation (SORTIE3, lib/rolesDeLaSortie.ts), de même : sans demande, l'état réel
+// (levé avec ses quatre migrations en production, le 07/12/2026).
+const drapeauDesSorties = vi.hoisted(() => ({ leve: undefined as boolean | undefined }))
+vi.mock('./rolesDeLaSortie', async (original) => {
+  const vrai = await original<typeof import('./rolesDeLaSortie')>()
+  return { ...vrai, get ECRITURES_DES_SORTIES_PREVUES() { return drapeauDesSorties.leve ?? vrai.ECRITURES_DES_SORTIES_PREVUES } }
+})
+afterEach(() => { drapeauDuChange.leve = undefined; drapeauDesAutresImpots.leve = undefined; drapeauDesSorties.leve = undefined })
 
 // PC5 — LE MODÈLE DE PLAN DU CABINET (ligne 43 ; la migration `modele_de_plan_du_cabinet`, préparée le 12/11/2026). Le module
 // redit avant le clic les refus de `regler_modele_du_cabinet` : ce test confronte chacun de ses mots au texte de la migration
@@ -73,7 +80,8 @@ const ligne = (role: LigneDuPlanReglee['role'], compte: string, autres: Partial<
   ({ role, compte, libelle: null, prefixe_auxiliaire: null, ...autres })
 
 // La réponse de `modele_du_cabinet` : une ligne par rôle du catalogue de la base, les deux du change compris depuis leur
-// migration (12/11/2026), et celui des autres impôts depuis la sienne (19/11/2026, src/test/rolesDeLaBase.ts).
+// migration (12/11/2026), celui des autres impôts depuis la sienne (19/11/2026), et les trois de la sortie d'une immobilisation
+// depuis la n° 30 (07/12/2026, src/test/rolesDeLaBase.ts).
 function reponse(regles: Record<string, { compte: string; libelle?: string; prefixe?: string }> = {}, origine?: string) {
   return {
     data: ROLES_DE_LA_BASE.map((r) => ({
@@ -253,18 +261,22 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
   const DU_CHANGE = ['pertes_de_change', 'gains_de_change']
   const lire = () => modeleDeLaReponse(reponse()) as Extract<LectureDuModele, { motif: null }>
 
-  it('drapeau levé : la saisie et le CSV portent les 35 rôles de la base, les deux du change et celui des autres impôts compris', () => {
-    expect(ROLES_DE_LA_BASE).toHaveLength(35)
+  it('drapeau levé : la saisie et le CSV portent les 38 rôles de la base, ceux du change, des autres impôts et de la sortie compris', () => {
+    expect(ROLES_DE_LA_BASE).toHaveLength(38)
     const lu = lire()
     const saisie = saisieDuModele(lu.modele)
-    expect(Object.keys(saisie)).toHaveLength(35)
+    expect(Object.keys(saisie)).toHaveLength(38)
+    expect(saisie.valeur_des_immobilisations_cedees?.compte).toBe('657000')
+    expect(saisie.produits_des_cessions?.compte).toBe('757000')
+    expect(saisie.creances_sur_cessions).toEqual({ compte: '462000', libelle: "Créances sur cessions d'immobilisations", prefixe: '' })
     expect(saisie.autres_impots).toEqual({ compte: '637800', libelle: 'Taxes diverses', prefixe: '' })
     expect((modeleDeLaReponse(reponse({ autres_impots: { compte: '635800' } })) as Extract<LectureDuModele, { motif: null }>).regles)
       .toEqual(['autres_impots'])
     expect(saisie.pertes_de_change).toEqual({ compte: '656000', libelle: 'Pertes de change sur créances et dettes commerciales', prefixe: '' })
     expect(saisie.gains_de_change?.compte).toBe('756000')
     const lignes = csvDuModele(lu).trimEnd().split('\r\n')
-    expect(lignes).toHaveLength(36)
+    expect(lignes).toHaveLength(39)
+    expect(lignes).toContain("Créances sur cessions d'immobilisations;creances_sur_cessions;462000;Créances sur cessions d'immobilisations;;application")
     expect(lignes).toContain('Taxes diverses;autres_impots;637800;Taxes diverses;;application')
     expect(lignes).toContain('Pertes de change sur créances et dettes commerciales;pertes_de_change;656000;Pertes de change sur créances et dettes commerciales;;application')
     expect(lignes).toContain('Gains de change sur créances et dettes commerciales;gains_de_change;756000;Gains de change sur créances et dettes commerciales;;application')
@@ -302,14 +314,15 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
     expect(refusDuModele([ligne('pertes_de_change', '656100'), ligne('gains_de_change', '756100')], [])).toBeNull()
   })
 
-  // Les deux drapeaux baissés, l'état d'avant le change : la réponse de la base porte pourtant les trois rôles.
+  // Les trois drapeaux baissés, l'état d'avant le change : la réponse de la base porte pourtant les six rôles.
   it('drapeau baissé : rien ne change — 32 rôles, un CSV de 33 lignes, aucun rôle du change lu ni réglé', () => {
     drapeauDuChange.leve = false
     drapeauDesAutresImpots.leve = false
+    drapeauDesSorties.leve = false
     const lu = lire()
     const saisie = saisieDuModele(lu.modele)
     expect(Object.keys(saisie)).toHaveLength(ROLES_COMPTABLES.length)
-    for (const role of [...DU_CHANGE, 'autres_impots']) expect(role in saisie).toBe(false)
+    for (const role of [...DU_CHANGE, 'autres_impots', 'creances_sur_cessions']) expect(role in saisie).toBe(false)
     expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(ROLES_COMPTABLES.length + 1)
     expect(csvDuModele(lu)).not.toContain('_de_change')
     expect(csvDuModele(lu)).not.toContain('autres_impots')
@@ -319,9 +332,11 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
     expect(changementsDuModele([], PLAN_LU_PAR_DEFAUT)).toEqual([])
   })
 
-  // Le drapeau des autres impôts baissé seul (l'état d'avant le 19/11/2026) : les 34 rôles d'hier, le rôle ni lu ni réglé.
+  // Le drapeau des autres impôts baissé (l'état d'avant le 19/11/2026, celui des sorties baissé avec lui) : les 34 rôles d'hier, le
+  // rôle ni lu ni réglé.
   it('drapeau des autres impôts baissé : 34 rôles, un CSV de 35 lignes, le rôle des autres impôts ni lu ni réglé', () => {
     drapeauDesAutresImpots.leve = false
+    drapeauDesSorties.leve = false
     const lu = lire()
     const saisie = saisieDuModele(lu.modele)
     expect(Object.keys(saisie)).toHaveLength(34)
@@ -329,6 +344,19 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
     expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(35)
     expect(csvDuModele(lu)).not.toContain('autres_impots')
     const regle = modeleDeLaReponse(reponse({ autres_impots: { compte: '635800' } })) as Extract<LectureDuModele, { motif: null }>
+    expect(regle.motif).toBeNull()
+    expect(regle.regles).toEqual([])
+  })
+  // Le drapeau des sorties baissé seul (l'état d'avant le 07/12/2026) : les 35 rôles d'hier, les trois de la sortie ni lus ni réglés.
+  it('drapeau des sorties baissé : 35 rôles, un CSV de 36 lignes, les trois rôles de la sortie ni lus ni réglés', () => {
+    drapeauDesSorties.leve = false
+    const lu = lire()
+    const saisie = saisieDuModele(lu.modele)
+    expect(Object.keys(saisie)).toHaveLength(35)
+    for (const role of ['valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions']) expect(role in saisie).toBe(false)
+    expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(36)
+    expect(csvDuModele(lu)).not.toContain('cessions')
+    const regle = modeleDeLaReponse(reponse({ creances_sur_cessions: { compte: '462100' } })) as Extract<LectureDuModele, { motif: null }>
     expect(regle.motif).toBeNull()
     expect(regle.regles).toEqual([])
   })

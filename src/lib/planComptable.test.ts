@@ -23,9 +23,12 @@ import {
   type ReponseDuPlan,
 } from './planComptable'
 import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
-import { autresImpotsAuDefaut, changeAuDefaut, libelleDesAutresImpots, libellesDuChange, ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
+import {
+  autresImpotsAuDefaut, changeAuDefaut, libelleDesAutresImpots, libellesDeLaSortie, libellesDuChange, ROLES_DE_LA_BASE, sortieAuDefaut,
+} from '../test/rolesDeLaBase'
 import { ROLE_AUTRES_IMPOTS } from './autresImpotsDesCotisations'
 import { ROLES_DU_CHANGE } from './rolesDuChange'
+import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 import { modeleDeTest } from '../test/modeles'
 
 // Les libellés et les préfixes que `plan_du_dossier` rend pour un dossier qui n'en règle aucun : ceux du catalogue — et,
@@ -33,9 +36,9 @@ import { modeleDeTest } from '../test/modeles'
 // levé (comme leurs comptes : `avecLeChange`) ; depuis la migration `autres_impots_des_cotisations` (19/11/2026, EXP58-Q6),
 // celui du rôle des autres impôts, de même.
 const LIBELLES_DU_CATALOGUE = {
-  ...Object.fromEntries(ROLES_COMPTABLES.map((r) => [r.role, r.libelleDefaut])), ...libellesDuChange(), ...libelleDesAutresImpots(),
+  ...Object.fromEntries(ROLES_COMPTABLES.map((r) => [r.role, r.libelleDefaut])), ...libellesDuChange(), ...libelleDesAutresImpots(), ...libellesDeLaSortie(),
 }
-const avecLeChange = (plan: Readonly<Record<string, string>>) => ({ ...plan, ...changeAuDefaut(), ...autresImpotsAuDefaut() })
+const avecLeChange = (plan: Readonly<Record<string, string>>) => ({ ...plan, ...changeAuDefaut(), ...autresImpotsAuDefaut(), ...sortieAuDefaut() })
 const PREFIXES_DU_CATALOGUE = { fournisseurs: 'F', fournisseurs_immobilisations: 'FI', clients: 'C' }
 const LU_PAR_DEFAUT = { libelles: LIBELLES_DU_CATALOGUE, prefixes: PREFIXES_DU_CATALOGUE }
 
@@ -766,12 +769,13 @@ describe('les six rôles de la vente facturée (étape VF2), au catalogue de la 
       expect(ROLES as readonly string[], r.role).toContain(r.role)
       expect(definitionDuRole(r.role), r.role).toBe(r)
     }
-    // La réponse de la base porte les trente-deux depuis l'étape VF2, les deux du change depuis le 12/11/2026, et celui des
-    // autres impôts depuis le 19/11/2026 (EXP58-Q6) : le plan lu est entier, au défaut de chacun.
-    const lignes = [...CATALOGUE_VIVANT, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS].map((r) => ({
+    // La réponse de la base porte les trente-deux depuis l'étape VF2, les deux du change depuis le 12/11/2026, celui des
+    // autres impôts depuis le 19/11/2026 (EXP58-Q6), et les trois de la sortie d'une immobilisation depuis le 07/12/2026 (la
+    // migration n° 30, `ecritures_des_sorties`) : le plan lu est entier, au défaut de chacun.
+    const lignes = [...CATALOGUE_VIVANT, ...ROLES_DU_CHANGE, ROLE_AUTRES_IMPOTS, ...ROLES_DE_LA_SORTIE].map((r) => ({
       role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: r.prefixeAuxiliaireDefaut, origine: 'application',
     }))
-    expect(lignes).toHaveLength(35)
+    expect(lignes).toHaveLength(38)
     expect(planDeLaReponse({ data: lignes, error: null })).toEqual({ plan: avecLeChange(PLAN_PAR_DEFAUT), ...LU_PAR_DEFAUT, motif: null })
     // Une base d'avant VF2, qui ne rendrait que les vingt-six, ne donnerait AUCUN plan : la production les porte depuis le
     // 18/10/2026 (catalogue relu le 19/10/2026 : 32 rôles, l'empreinte que planComptable.sql exige).

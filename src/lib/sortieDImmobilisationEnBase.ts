@@ -1,5 +1,5 @@
-// LA SORTIE D'UNE IMMOBILISATION, EN BASE (conception 63, § 5). La migration `sorties_d_immobilisations`
-// (supabase/preparees/20261204220000_sorties_d_immobilisations.sql, PRÉPARÉE le 04/12/2026, pas appliquée) pose la table des
+// LA SORTIE D'UNE IMMOBILISATION, EN BASE (conception 63, § 5). La migration `sorties_d_immobilisations` (préparée le 04/12/2026,
+// rangée dans l'export, supabase/schema/, avec son application en production) pose la table des
 // sorties — une par bien —, sa policy du cabinet et sa garde : une sortie datée d'un exercice validé ne se pose, ne change ni
 // ne se retire ; le bien est du dossier et a une nature ; la sortie suit l'acquisition et le cumul repris. Le calcul de la plus ou moins-value
 // vit dans `lib/sortieDImmobilisation.ts`, pur ; ce module-ci ne tient que le drapeau et les mots de la garde, que l'écran
@@ -8,11 +8,12 @@
 // supabase/essais/sortiesDImmobilisations.sql).
 
 /**
- * Baissé : aucun écran ne lit ni n'écrit une sortie, aucun moteur ne la compte, la sauvegarde ne la lit pas (la lire avant la
- * migration ferait échouer toute sauvegarde). Il se lève avec l'écran et le plan de sauvegarde, le jour du collage de la
- * migration ; le branchement dans la 2035 vient après (conception 63, § 6).
+ * Levé avec l'application de la migration en production (07/12/2026, le commit qui la range dans l'export) : l'écran lit et écrit
+ * les sorties, les moteurs les comptent, la sauvegarde les lit. Baissé — l'état d'avant, que les fonctions qui prennent le drapeau
+ * en paramètre rejouent —, aucun écran ne lit ni n'écrit une sortie, aucun moteur ne la compte, la sauvegarde ne la lit pas (la
+ * lire avant la migration ferait échouer toute sauvegarde).
  */
-export const SORTIE_D_IMMOBILISATION_PREVUE = false
+export const SORTIE_D_IMMOBILISATION_PREVUE: boolean = true
 
 /** Les refus de la garde `garder_sorties_d_immobilisations` (23514), mot pour mot ; `%` y tient la place de l'exercice figé. */
 export const REFUS_DE_LA_GARDE_DES_SORTIES = {

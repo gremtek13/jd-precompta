@@ -609,6 +609,10 @@ const POLITIQUES_LECTURE: Record<string, Politique> = {
   // que `COMPTES_BANCAIRES_PREVUS` est levé (MCB5g en production, 27/11/2026) : `comptes_bancaires_cabinet` (`admin_du_dossier`)
   // et `comptes_bancaires_lecture_banque` (`client_du_dossier(dossier_id, 'banque')`).
   comptes_bancaires: (l, u, m) => adminDuDossier(m, u, l.dossier_id) || clientDuDossier(m, u, l.dossier_id, 'banque'),
+  // LES SORTIES DU REGISTRE (conception 63), que l'assistant lit au jeton de l'appelant depuis que sa jumelle
+  // `ECRITURES_DES_SORTIES_PREVUES` est levée (07/12/2026) : `sorties_d_immobilisations_cabinet` (`admin_du_dossier`), le cabinet
+  // du dossier seul — aucune branche client.
+  sorties_d_immobilisations: (l, u, m) => adminDuDossier(m, u, l.dossier_id),
 }
 
 /** Qui appelle une fonction SQL : le compte de la session (nul sous une clé seule), et le rôle sous lequel PostgREST la sert. */

@@ -10,6 +10,7 @@ import {
   lireSaisie2035, motifDesSaisies2035, parametresDeLEnregistrement, refusDesSaisies, SAISIES_2035_EXPORTEES, saisiesDeLExercice,
 } from './saisies2035'
 import type { CodeSaisie2035, Saisie2035, ValeurSaisie } from './saisies2035'
+import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 
 // LES SAISIES DU CABINET DE LA 2035 (étapes 2035S3 à S5) : le moteur qui les reçoit, le module qui les juge, et la
 // migration qu'il redit (supabase/schema/20261107172059_saisies_2035.sql, en production depuis le 07/11/2026 ; l'essai : supabase/essais/saisies2035.sql).
@@ -41,22 +42,28 @@ const s = (code: CodeSaisie2035, centimes: number, noteAnnexe: string | null = n
 const CODES_D_HIER = ['AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG', 'BA', 'BB', 'BC', 'BD', 'JY', 'BS', 'BV', 'BF', 'BW', 'BG', 'BH',
   'BJ', 'BT', 'BZ', 'BU', 'BK', 'BY', 'BM', 'BN', 'BP', 'BR', 'CA', 'CB', 'CC', 'CD', 'CE', 'CF', 'CG', 'BE', 'CH', 'CK', 'CL',
   'CM', 'CN', 'CP', 'CR', 'DE', 'DB', 'DC', 'DD']
+// Les sorties du registre en base (la n° 26 rangée, `SORTIE_D_IMMOBILISATION_PREVUE` levé, 07/12/2026) : CQ, la part à court terme
+// de la plus-value exonérée par l'article 151 septies (SORTIE2-Q1 (B)), seul « dont » de CL du tableau, juste avant CL ; le reste
+// celui d'hier, à la case et à l'ordre près. Les sorties absentes, le tableau d'hier (`casesDu2035(false, false)`).
+const CODES_AVEC_LES_SORTIES = [...CODES_D_HIER.slice(0, CODES_D_HIER.indexOf('CL')), 'CQ', ...CODES_D_HIER.slice(CODES_D_HIER.indexOf('CL'))]
 
 describe('le drapeau baissé : la 2035 d’hier, strictement', () => {
   it('le drapeau est baissé, et le tableau des cases est celui d’hier, à la case et à l’ordre près', () => {
     expect(SAISIES_2035_EXPORTEES).toBe(false)
     expect(casesDu2035(false, false).map((c) => c.code)).toEqual(CODES_D_HIER)
-    expect(CASES_2035.map((c) => c.code)).toEqual(CODES_D_HIER)
+    expect(casesDu2035(false, true).map((c) => c.code)).toEqual(CODES_AVEC_LES_SORTIES)
+    expect(SORTIE_D_IMMOBILISATION_PREVUE).toBe(true)
+    expect(CASES_2035.map((c) => c.code)).toEqual(CODES_AVEC_LES_SORTIES)
   })
 
-  it('sans saisie, les valeurs et le formulaire arrondi n’ont que les cases d’hier, et leurs montants', () => {
+  it('sans saisie, les valeurs et le formulaire arrondi n’ont que les cases d’hier (et CQ), et leurs montants', () => {
     const { valeurs } = valeursDesCases(PRATICIEN, AUCUNE_SAISIE_2035)
-    expect([...valeurs.keys()]).toEqual(CODES_D_HIER)
+    expect([...valeurs.keys()]).toEqual(CODES_AVEC_LES_SORTIES)
     expect(Object.fromEntries([...valeurs].filter(([, v]) => v !== 0))).toEqual({
       AA: 80_000, AD: 80_000, AF: 1_500, AG: 81_500, BA: 20_000, BK: 9_000, BR: 29_000, CA: 52_500, CE: 52_500, CP: 52_500,
       DB: 1_500, DD: 60_000,
     })
-    expect([...arrondirPourFormulaire(valeurs, 2025).keys()].sort()).toEqual([...CODES_D_HIER].sort())
+    expect([...arrondirPourFormulaire(valeurs, 2025).keys()].sort()).toEqual([...CODES_AVEC_LES_SORTIES].sort())
   })
 
   it('un « dont » de CL saisi drapeau baissé lève : aucune case de ce formulaire ne le porte', () => {

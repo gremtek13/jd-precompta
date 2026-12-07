@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { espaces, sansCommentaires } from '../test/blocsSql'
 import { amortissementCumuleCentimes, dotationAEcrire, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
@@ -112,8 +112,13 @@ describe('dotationAEcrireAvecSortie', () => {
   })
 })
 
-describe('la migration préparée n° 30', () => {
-  const migration = readFileSync(new URL('../../supabase/preparees/20261205000000_ecritures_des_sorties.sql', import.meta.url), 'utf8')
+// La migration n° 30 vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (07/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION_30 = ['../../supabase/schema/', '../../supabase/preparees/'].map((d) => new URL(d, import.meta.url).pathname)
+  .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_ecritures_des_sorties\.sql$/.test(n)).map((n) => d + n))
+
+describe('la migration n° 30', () => {
+  const migration = readFileSync(LA_MIGRATION_30[0], 'utf8')
   const enSql = (texte: string) => texte.replaceAll('’', "''")
 
   it('insère les trois rôles tels que le module les déclare', () => {
@@ -167,7 +172,9 @@ describe('la migration préparée n° 30', () => {
     expect(texte).toContain('revoke execute on function public.garder_lignes_de_la_sortie() from public, anon, authenticated;')
   })
 
-  it('reste baissée tant que la migration n’est pas collée', () => {
-    expect(ECRITURES_DES_SORTIES_PREVUES).toBe(false)
+  it('se lève avec la migration dans l’export (07/12/2026), qui n’est plus préparée', () => {
+    expect(ECRITURES_DES_SORTIES_PREVUES).toBe(true)
+    expect(LA_MIGRATION_30).toHaveLength(1)
+    expect(LA_MIGRATION_30[0]).toContain('/supabase/schema/')
   })
 })
