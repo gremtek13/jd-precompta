@@ -19,8 +19,8 @@ import {
 //   numéros (ceux des autres périodes, le FEC rangeant ses lignes par journal) ; l'écran le dit. Tant que l'exercice n'est pas
 //   validé, une écriture ajoutée avant d'autres décale leurs numéros : c'est le risque « des écritures qui bougent » (§ 5). Le
 //   journal des exports (lib/journalDesExports.ts) dit qu'une écriture de la période a changé, jamais qu'un numéro a bougé : son
-//   empreinte écarte EcritureNum, que la validation et toute écriture plus ancienne renumérotent ; l'essai d'import d'ACD
-//   (EXPPER-Q2) dira si ces numéros comptent.
+//   empreinte écarte EcritureNum, que la validation et toute écriture plus ancienne renumérotent. Le numéro de l'exercice est la
+//   réponse (A) d'EXPPER-Q2, tranchée le 04/12/2026 ; le premier essai d'import d'ACD dira si ces numéros comptent.
 // - LES JOURNAUX, LES COMPTES, LES CODES et l'encodage sont ceux du profil sur l'exercice : un refus du profil — un caractère hors
 //   de Windows-1252, un compte trop long, deux comptes confondus —, où qu'il soit dans l'exercice, retient aussi l'export d'une
 //   période (le fichier d'une période ne contredit jamais celui de l'exercice ; deux comptes confondus le seraient d'un fichier à

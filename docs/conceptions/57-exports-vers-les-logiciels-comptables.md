@@ -801,7 +801,7 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
    un premier exercice long y tient), `sans_a_nouveaux`, le nombre d'écritures (au moins une) et de lignes (au moins autant),
    deux SHA-256 en hexadécimal minuscule, `exporte_par` (sans clé étrangère, comme `sauvegardes_telechargees.faite_par`) et
    `exporte_le`, posés par la fonction. Aucune colonne de texte libre.
-2. **L'empreinte des lignes** (la recommandation (A) d'EXPPER-Q3, question ouverte) : le FEC réglementaire de l'exercice tel
+2. **L'empreinte des lignes** (EXPPER-Q3 (A), tranchée le 04/12/2026) : le FEC réglementaire de l'exercice tel
    que l'onglet Écritures le compose (d'un exercice validé, relu des colonnes figées et pris avant le remplacement des
    caractères hors de Windows-1252, `brutValide`), ses lignes datées de la période, sans le journal des à-nouveaux si l'export
    l'écartait
@@ -833,8 +833,8 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
 7. Au plan de sauvegarde derrière le drapeau (après `reglages_d_export`, chemin direct ; `sauvegardeExportsVersUnLogiciel.test.ts`),
    dans `restauration.sql` (un bloc conditionné, rejoué IDENTIQUE avec deux notes) et dans le complément du leurre.
 8. Le retour, un `drop table` à coller, se refuse tant qu'une note existe : perdre le journal est une décision du cabinet.
-9. Nommer l'écriture qui a changé demanderait une empreinte par écriture : pas dans ce premier temps (la recommandation (A)
-   d'EXPPER-Q3 ; une réponse (B) demanderait une table de plus, une ligne par écriture exportée).
+9. Nommer l'écriture qui a changé demanderait une empreinte par écriture : pas dans ce premier temps (EXPPER-Q3 (A),
+   tranchée le 04/12/2026 ; la réponse (B) aurait demandé une table de plus, une ligne par écriture exportée).
 10. L'empreinte suit la forme du FEC : `CHAMPS_BNC_EXPORTES` est levé depuis le 04/12/2026, avant toute note possible (vingt-deux
     colonnes ; un exercice validé avant la levée reste à dix-huit, à la note comme après). Seul un retour de ce drapeau changerait
     la forme du FEC sous des notes : chaque export noté avant dirait alors une fois « a changé », sans qu'une écriture ait changé.
@@ -891,6 +891,11 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
   }
 ]
 ```
+
+**Tranchées.** EXPPER-Q1, Q2 et Q3 (A) le 04/12/2026 — tout l'exercice passe, le numéro de l'exercice (à confirmer par le
+premier essai d'import réel), une empreinte de la période : ce qui est écrit et préparé. EXPJ-migration (A) le 07/12/2026 : la
+préparée appliquée par l'outil, son texte inchangé, puis, dans un même commit, son fichier rangé dans l'export sous la version de sa
+ligne d'historique et `JOURNAL_DES_EXPORTS_PREVU` levé.
 
 ## 12. EXP5, le texte délimité paramétrable (écrit le 04/12/2026)
 
