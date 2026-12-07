@@ -7,12 +7,22 @@ import {
   saisieDeLaPartEnPlace,
 } from './partNonDeductibleVue'
 
-// LA PART NON DÉDUCTIBLE D'UNE PIÈCE, À L'ÉCRAN (conception 64, § 8, point 4) : le drapeau baissé, les refus de la base
-// confrontés mot pour mot au texte de la préparée (et toute la liste : un refus neuf de la base doit entrer ici), les arguments
+// LA PART NON DÉDUCTIBLE D'UNE PIÈCE, À L'ÉCRAN (conception 64, § 8, point 4) : le drapeau levé avec la migration, les refus de la base
+// confrontés mot pour mot au texte de la migration (et toute la liste : un refus neuf de la base doit entrer ici), les arguments
 // des appels aux paramètres des fonctions, les refus avant le clic sur la saisie telle qu'elle part, et les confirmations.
 
 const lire = (chemin: string) => readFileSync(new URL(chemin, import.meta.url), 'utf8')
-const MIGRATION = lire('../../supabase/preparees/20261204230000_part_personnelle_des_pieces.sql')
+// La migration, à sa place d'export depuis la levée (le nom porte la version que l'outil lui a donnée), sinon préparée.
+function migration(nom: string): string {
+  for (const dossier of ['../../supabase/schema/', '../../supabase/preparees/']) {
+    const chemin = new URL(dossier, import.meta.url)
+    if (!existsSync(chemin)) continue
+    const fichier = readdirSync(chemin).find((n) => new RegExp(`^\\d{14}_${nom}\\.sql$`).test(n))
+    if (fichier) return readFileSync(new URL(fichier, chemin), 'utf8')
+  }
+  throw new Error(`migration ${nom} introuvable`)
+}
+const MIGRATION = migration('part_personnelle_des_pieces')
 const FICHE = lire('../pages/dossier/FichePiece.tsx')
 const enSql = (texte: string) => texte.replace(/'/g, "''")
 
@@ -35,11 +45,11 @@ function corps(nom: string): string {
 const FONCTIONS = ['poser_part_des_repas', 'poser_part_d_usage_mixte', 'retirer_part_personnelle']
 
 describe('la part non déductible à l’écran : le drapeau et le montage', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export', () => {
+  it('se lève avec la migration dans l’export, et seulement avec elle', () => {
     const exportee = existsSync(new URL('../../supabase/schema/', import.meta.url))
       && readdirSync(new URL('../../supabase/schema/', import.meta.url)).some((f) => /^\d{14}_part_personnelle_des_pieces\.sql$/.test(f))
     expect(PART_NON_DEDUCTIBLE_PREVUE).toBe(exportee)
-    expect(PART_NON_DEDUCTIBLE_PREVUE).toBe(false)
+    expect(PART_NON_DEDUCTIBLE_PREVUE).toBe(true)
   })
 
   it('la fiche d’une pièce monte la section une fois, sous le drapeau, pour un achat ou une note de frais', () => {

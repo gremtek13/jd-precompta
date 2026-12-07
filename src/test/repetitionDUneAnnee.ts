@@ -51,7 +51,7 @@ function piece(date: string, ttc: number, categorieId: string | null, tiers: str
     montant_devise: null, taux_change: null, conversion_source: null, categorie_id: categorieId, sous_dossier_id: null, type_piece: 'achat',
     statut: 'validee', confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
     identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null,
-    vente_hors_des_factures: false, updated_at: `${date}T10:00:00Z`, created_at: `${date}T10:00:00Z`,
+    part_personnelle_centimes: null, vente_hors_des_factures: false, updated_at: `${date}T10:00:00Z`, created_at: `${date}T10:00:00Z`,
   }
 }
 

@@ -127,7 +127,7 @@ function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
     date_piece: `${ANNEE}-01-01`, tiers: null, montant_ht: 0, montant_tva: 0, montant_ttc: 0, devise: 'EUR',
     montant_devise: null, taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat',
     statut: 'validee', confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
-    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false, updated_at: `${ANNEE}-01-01T10:00:00Z`,
+    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false, updated_at: `${ANNEE}-01-01T10:00:00Z`,
     created_at: `${ANNEE}-01-01T10:00:00Z`, ...o,
   }
 }

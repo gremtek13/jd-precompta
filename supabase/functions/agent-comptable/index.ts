@@ -967,11 +967,11 @@ function compteTvaDe(piece: Pick<PieceRow, "type_piece">, immobilisation: boolea
 // (le garde `agentComptablePartsPersonnelles.test.ts` rougit s'ils divergent). Baissé, l'assistant ne lit pas les colonnes de la
 // part — elles n'existent pas avant la migration `part_personnelle_des_pieces` —, les parts sont ABSENTES, et chaque contrôle
 // juge comme hier, à l'octet près. Levé, il lit les parts AU JETON DE L'APPELANT (`lireLesPartsDuDossier`), pour ses contrôles.
-// Le modèle n'en reçoit rien encore : `lister_pieces` ne lit pas l'identifiant d'une pièce, et sa lecture doit rester un texte ou
-// le choix entre deux (les gardes de VF9C-Q1 et FEC22c2) ; la forme décidée — la raison de la liste fermée et des nombres, jamais
-// un texte libre — se branche au lot de la levée (conception 64, § 8, point 5), et `agentComptablePartsPersonnelles.test.ts`
-// rougit si la constante se lève sans elle.
-const PART_NON_DEDUCTIBLE_PREVUE = false
+// Le modèle en reçoit, par `lister_pieces`, la forme décidée (PARTNDIA-Q2 (A), conception 64, § 8, point 5) : la raison de la
+// liste fermée et des nombres (`partPersonnelleVueParLeModele`), jamais le barème appliqué (PARTNDIA-Q1 (A)) ni qui l'a posée ;
+// la lecture reste le choix entre deux textes (les gardes de VF9C-Q1 et FEC22c2), et `agentComptablePartsPersonnelles.test.ts`
+// rougit si la constante et ce branchement se séparent.
+const PART_NON_DEDUCTIBLE_PREVUE = true
 
 // Les parts du dossier : ABSENTES (le drapeau baissé — rien ne change), ou LUES en entier, par pièce, en centimes TTC, signées
 // comme la pièce ; une pièce sans part n'y est pas.
@@ -5399,6 +5399,28 @@ function ecritureVueParLeModele(ligne: Record<string, unknown>, ventes: VentesNo
 }
 // ── FIN PIÈCES DE VENTE ──────────────────────────────────────────────────────────────────────────
 
+// PARTNDIA-Q2 (A) : une pièce lue par `lister_pieces` porte les cinq colonnes de sa part ; le modèle n'en reçoit que
+// `part_personnelle` — nulle (aucune part), « illisible » (une valeur que la base n'écrit pas), ou la raison de la liste fermée,
+// le montant en euros et le nombre de repas ou la fraction professionnelle (« n/d »), des entiers. Les colonnes brutes ne
+// partent pas.
+function avecSaPartPersonnelle(piece: Record<string, unknown>): Record<string, unknown> {
+  const { part_personnelle_raison: raison, part_personnelle_centimes: centimes, repas_nombre: repas,
+    usage_pro_numerateur: n, usage_pro_denominateur: d, ...reste } = piece
+  return { ...reste, part_personnelle: partPersonnelleVueParLeModele(raison, centimes, repas, n, d) }
+}
+
+function partPersonnelleVueParLeModele(raison: unknown, centimes: unknown, repas: unknown, n: unknown, d: unknown): unknown {
+  const entier = (x: unknown): x is number => typeof x === "number" && Number.isSafeInteger(x)
+  if (raison === null && centimes === null && repas === null && n === null && d === null) return null
+  if (raison === "repas" && entier(centimes) && entier(repas) && repas > 0 && n === null && d === null) {
+    return { raison, montant: centimes / 100, nombre_de_repas: repas }
+  }
+  if (raison === "usage_mixte" && entier(centimes) && entier(n) && entier(d) && n >= 1 && d > n && repas === null) {
+    return { raison, montant: centimes / 100, part_professionnelle: `${n}/${d}` }
+  }
+  return "illisible"
+}
+
 async function executerOutil(ctx: OutilContexte, nom: string, input: Record<string, unknown>): Promise<unknown> {
   const { admin, dossierId, dossier, ventes, sante } = ctx
   // Le plan du dossier, lu avant le premier outil (ligne 43, étape PC3b) : chaque contrôle compose et juge sur ses comptes.
@@ -5616,7 +5638,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     // VF9c : un dossier qui compte ses ventes par ses factures lit aussi la facture dont une pièce est l'exemplaire.
     const basculee = ventes?.reglage === true
     let q = admin.from("pieces")
-      .select(basculee ? "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id, facture_id" : "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id", { count: "exact" })
+      .select(basculee ? "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id, facture_id, part_personnelle_raison, part_personnelle_centimes, repas_nombre, usage_pro_numerateur, usage_pro_denominateur" : "date_piece, tiers, nom_fichier, montant_ht, montant_tva, montant_ttc, type_piece, statut, confiance, categorie_id, part_personnelle_raison, part_personnelle_centimes, repas_nombre, usage_pro_numerateur, usage_pro_denominateur", { count: "exact" })
       .eq("dossier_id", dossierId)
     if (typeof input.statut === "string" && input.statut) q = q.eq("statut", input.statut)
     // SECU5-Q1 (B) : le mot du modèle se cherche tel quel, par sous-chaîne, ses caractères génériques échappés ; dans un dossier
@@ -5639,6 +5661,10 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     // part sans son tiers ni le nom de son fichier, l'exemplaire d'une facture source compris. Le filtre par tiers, lui, a
     // filtré en base : hors santé, il trouve encore une pièce de vente, sous le seul mot que le modèle a écrit.
     const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))
+    // PARTNDIA-Q2 (A) : les cinq colonnes de la part, lues dans les deux textes de la sélection, partent sous la forme décidée
+    // (`partPersonnelleVueParLeModele`), après le passage : la raison, le montant, le nombre de repas ou la fraction — jamais le
+    // barème appliqué (PARTNDIA-Q1 (A)), ni qui l'a posée ni quand.
+    for (const [i, piece] of lues.entries()) lues[i] = avecSaPartPersonnelle(piece)
     // « Sans catégorie » est une AFFIRMATION, et elle part en français à un comptable qui n'ira pas
     // vérifier : une lecture refusée rendait toutes les pièces `categorie: null`, y compris celles
     // que le cabinet a arbitrées une par une. On dit qu'on ne sait pas, comme resume_dossier.

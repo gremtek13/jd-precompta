@@ -136,7 +136,7 @@ function piece(o: {
     devise: 'EUR', montant_devise: null, taux_change: null, conversion_source: null, categorie_id: o.categorie?.id ?? null,
     sous_dossier_id: null, type_piece: o.type ?? 'achat', statut: o.statut ?? 'validee', confiance: o.confiance ?? 'haute',
     superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     updated_at: depot, created_at: depot,
   }
 }

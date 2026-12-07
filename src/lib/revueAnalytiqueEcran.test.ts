@@ -24,6 +24,8 @@ import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
+// Les parts que la revue lit des mêmes pièces : la 2035 attendue est celle de Clôture, à leurs entrées (conception 64).
+import { partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE DONNE AU MODULE ET CE QU'IL EN MONTRE (ligne 41, étape R5, phase C). Le calcul, les états
 // et les refus sont éprouvés à part (revueAnalytique.test.ts, confrontés au texte des fonctions et rejoués sur l'essai) : ici,
@@ -39,7 +41,7 @@ const categories = [
 
 const piece = (o: Partial<Piece>): Piece =>
   ({
-    id: 'p', statut: 'validee', type_piece: 'achat', date_piece: '2025-03-10', montant_ht: 100, montant_ttc: 120,
+    id: 'p', statut: 'validee', part_personnelle_centimes: null, type_piece: 'achat', date_piece: '2025-03-10', montant_ht: 100, montant_ttc: 120,
     categorie_id: 'c-loyer', ...o,
   }) as Piece
 
@@ -63,7 +65,8 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const attendu = calculerDeclaration2035(
       2025, pieces, categories, [], cotisationsComptees([], rapprochees, 'tresorerie'), [], false,
       paiementsDesPieces(rapprochees, [], [], []), partsDuReleve(rapprochees, categories, [], false), [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'),
-      { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+      { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, partsPersonnellesPourLesMoteurs(pieces)!, SORTIES_ABSENTES,
+      VEHICULES_AU_REEL_ABSENTS,
     )
     const lue = declarationPourLaRevue(2025, TRESORERIE, false, d, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     expect(lue).toEqual(attendu)
@@ -87,7 +90,8 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const lues: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }
     const selon = (sorties: SortiesDuRegistre) => calculerDeclaration2035(
       2026, [], categories, [ordinateur], [], [], false, paiementsDesPieces([], [], [], []), partsDuReleve([], categories, [], false), [],
-      PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties, VEHICULES_AU_REEL_ABSENTS,
+      PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES,
+      partsPersonnellesPourLesMoteurs([])!, sorties, VEHICULES_AU_REEL_ABSENTS,
     )
     const revue = (sorties: SortiesDuRegistre | null) => declarationPourLaRevue(2026, TRESORERIE, false, dossier({ immobilisations: [ordinateur], sorties }),
       ventesFactureesVides('d1'), { etat: 'sans_bascule' }, [], CAISSE_ABSENTE, [], ECRITURES_LIBRES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)

@@ -106,11 +106,17 @@ const consigneDe = (x: Rendu) => {
 // les juge.
 // Les deux premières relevées le 04/12/2026 (le motif d'une lecture partielle s'accorde : « 1 ligne lue sur 3 annoncées ») : la seule
 // différence est cet accord, lu par l'assistant dans le texte d'une lecture partielle.
+// Les quatre relevées de nouveau le 07/12/2026 (PARTND en production : `PART_NON_DEDUCTIBLE_PREVUE` levé dans l'assistant). La source
+// d'avant la levée (les contrôles de PARTNDIA-Q3 compris, derrière la constante baissée) rendait les quatre empreintes d'avant
+// (78e68ab0…, 257baf87…, 5fb275bc…, eb07415b…), à l'identique. Levée, 80 des 124 rendus changent, et de trois choses seules, voulues :
+// la phrase de la consigne sur la part personnelle d'une pièce (146 fois), `part_personnelle: null` sur chaque pièce que
+// `lister_pieces` rend (456 fois ; PARTNDIA-Q2 (A)), et `pieces_retenues_par_leur_part` à zéro dans `points_a_traiter` (72 fois ;
+// PARTNDIA-Q3 (A)) — le monde fictif ne porte aucune part. Les deux états se jouent dans agentComptablePartsPersonnelles.test.ts.
 const EMPREINTES = {
-  bnc: '78e68ab07f0f152e103aecd6bbbc8e600364a1893518530dda698dbee60f1bc6',
-  societe: '257baf87d82c88f6c2807c5595634221749a9d3f0add390cdd329ce9feff3034',
-  consigneBnc: '5fb275bc1979ab48726661e8cf177425894d8c8197a1500186e1e80dbe036819',
-  consigneSociete: 'eb07415bede4b25958941f6db6d96f668e3fe37fc66e97800be8845e6bdcbfc6',
+  bnc: 'f35574254d41ecf2733b2716cde58d60d4dd62cdc140069901a830da0940754c',
+  societe: '9c6589f0ffe3d8d04d907eae8d9e2f0fb4dd701697ed5ae78fb23fe59677580a',
+  consigneBnc: '7718795b47749f4fc911c7b1de3c499c23eaf1718b805f3e300f23dd81e8639f',
+  consigneSociete: '0d1b0542da02081e7a8fb16b11c050e5395a8dd4a05731d0c47b293b62b877ea',
 }
 
 describe('agent-comptable ferme le dossier dont le plan ne se lit pas, avant toute dépense', () => {

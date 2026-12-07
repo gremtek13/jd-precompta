@@ -468,11 +468,11 @@ export interface Piece {
   // depuis l'étape VF6c, la fiche d'une pièce qui la lit et la dit, comme la colonne l'est en base (NOT NULL, faux par
   // défaut) depuis la migration : une lecture `select('*')` la rend toujours.
   vente_hors_des_factures: boolean
-  // LA PART PERSONNELLE D'UNE DÉPENSE (conception 64 ; migration `part_personnelle_des_pieces`, PRÉPARÉE, pas appliquée) : la
+  // LA PART PERSONNELLE D'UNE DÉPENSE (conception 64 ; migration `part_personnelle_des_pieces`) : la
   // raison, la part en centimes TTC signée comme la pièce, la trace du calcul, qui l'a posée et quand ; écrites par
   // `poser_part_des_repas`, `poser_part_d_usage_mixte` et `retirer_part_personnelle` seules. FACULTATIVES dans ce type, à
-  // dessein, comme les colonnes de la régularisation d'une échéance : aucune lecture ne les nomme tant que
-  // `PART_NON_DEDUCTIBLE_PREVUE` est baissé, et une colonne absente n'est pas une colonne nulle (lib/partNonDeductibleLecture.ts
+  // dessein, comme les colonnes de la régularisation d'une échéance : aucune lecture ne les nommait tant que
+  // `PART_NON_DEDUCTIBLE_PREVUE` était baissé, et une colonne absente n'est pas une colonne nulle (lib/partNonDeductibleLecture.ts
   // les lit par une liste nommée, le drapeau levé seulement).
   part_personnelle_raison?: 'repas' | 'usage_mixte' | null
   part_personnelle_centimes?: number | null

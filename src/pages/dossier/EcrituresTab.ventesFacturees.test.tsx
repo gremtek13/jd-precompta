@@ -534,7 +534,7 @@ describe('le virement mixte dans l’onglet Écritures (étape VF5h)', () => {
   const FACTURE_D_AVANT = facture({ id: 'fa', numero: 'F2025-0042', date_emission: '2025-09-30', source_de_la_vente: false, montant_ttc: 60 })
   const RECETTES = { id: 'c-rec', dossier_id: null, code: 'honoraires', libelle: 'Honoraires', ordre: 1, compte_comptable: '706000', poste_2035: 'Recettes' }
   const EXEMPLAIRE = {
-    id: 'pa', dossier_id: D, nom_fichier: 'F2025-0042.pdf', storage_path: `${D}/pa.pdf`, statut: 'validee', type_piece: 'vente',
+    id: 'pa', dossier_id: D, nom_fichier: 'F2025-0042.pdf', storage_path: `${D}/pa.pdf`, statut: 'validee', part_personnelle_centimes: null, type_piece: 'vente',
     date_piece: '2025-09-30', montant_ht: 50, montant_tva: 10, montant_ttc: 60, devise: 'EUR', tiers: 'CLIENT D’AVANT',
     categorie_id: 'c-rec', facture_id: 'fa', created_at: '2025-09-30T09:00:00Z',
   }
@@ -585,7 +585,7 @@ describe('le virement mixte dans l’onglet Écritures (étape VF5h)', () => {
   // paiement tant que la part du virement mixte n'est pas lue — et ne se compte pas (DEMO2-Q4 (A)).
   const FOURNITURES = { id: 'c-four', dossier_id: null, code: 'achats_fournisseurs', libelle: 'Achats', ordre: 2, compte_comptable: '606100', poste_2035: 'Achats' }
   const DEPENSE = {
-    id: 'pb', dossier_id: D, nom_fichier: 'fournitures.pdf', storage_path: `${D}/pb.pdf`, statut: 'validee', type_piece: 'achat',
+    id: 'pb', dossier_id: D, nom_fichier: 'fournitures.pdf', storage_path: `${D}/pb.pdf`, statut: 'validee', part_personnelle_centimes: null, type_piece: 'achat',
     date_piece: '2025-11-24', montant_ht: 25, montant_tva: 5, montant_ttc: 30, devise: 'EUR', tiers: 'FOURNISSEUR FICTIF',
     categorie_id: 'c-four', facture_id: null, created_at: '2025-11-24T09:00:00Z',
   }

@@ -253,12 +253,49 @@ describe('agent-comptable / la part personnelle d’une pièce (copie déployée
   })
 })
 
-// CE QUE LE MODÈLE RECEVRA D'UNE PIÈCE QUI PORTE UNE PART : rien encore (voir l'en-tête du bloc PARTS PERSONNELLES). La forme
-// décidée (conception 64, § 8, point 5) se branche dans `lister_pieces` au lot de la levée ; d'ici là, la constante levée seule
-// rougit, et aucune colonne de la part n'est lue pour le modèle.
+// CE QUE LE MODÈLE REÇOIT D'UNE PIÈCE QUI PORTE UNE PART (PARTNDIA-Q2 (A), conception 64, § 8, point 5) : `lister_pieces` lit les
+// cinq colonnes de la part dans ses deux textes, et le modèle n'en reçoit que `part_personnelle` — nulle, « illisible », ou la
+// raison, le montant et le nombre de repas ou la fraction ; jamais le barème appliqué (PARTNDIA-Q1 (A)) ni qui l'a posée. La
+// constante et le branchement vont ensemble : l'un sans l'autre rougit.
 describe('agent-comptable / la part personnelle et le modèle (copie déployée)', () => {
-  it('lister_pieces ne lit aucune colonne de la part ; la constante levée sans le branchement rougit', () => {
+  it('lister_pieces lit la part avec la constante levée, jamais le barème ni l’auteur', () => {
     branchementDuModele(sourceDeployee())
+  })
+
+  type Vue = (piece: Record<string, unknown>) => Record<string, unknown>
+  const vue = (): Vue => {
+    const source = sourceDeployee()
+    const debut = source.indexOf('function avecSaPartPersonnelle(')
+    const fin = source.indexOf('\n  return "illisible"\n}\n', debut)
+    expect(debut).toBeGreaterThan(-1)
+    expect(fin).toBeGreaterThan(debut)
+    const code = source.slice(debut, fin + '\n  return "illisible"\n}\n'.length)
+    return executer<{ avecSaPartPersonnelle: Vue }>(code, 'avecSaPartPersonnelle').avecSaPartPersonnelle
+  }
+  const sansPart = { part_personnelle_raison: null, part_personnelle_centimes: null, repas_nombre: null, usage_pro_numerateur: null,
+    usage_pro_denominateur: null }
+
+  it('le modèle reçoit la raison et des nombres, et aucune colonne brute de la part', () => {
+    const avec = vue()
+    expect(avec({ date_piece: '2026-03-12', montant_ttc: 40, ...sansPart })).toEqual({ date_piece: '2026-03-12', montant_ttc: 40, part_personnelle: null })
+    expect(avec({ montant_ttc: 40, ...sansPart, part_personnelle_raison: 'repas', part_personnelle_centimes: 910, repas_nombre: 1 }))
+      .toEqual({ montant_ttc: 40, part_personnelle: { raison: 'repas', montant: 9.1, nombre_de_repas: 1 } })
+    expect(avec({ montant_ttc: 60, ...sansPart, part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 2400,
+      usage_pro_numerateur: 60, usage_pro_denominateur: 100 }))
+      .toEqual({ montant_ttc: 60, part_personnelle: { raison: 'usage_mixte', montant: 24, part_professionnelle: '60/100' } })
+  })
+
+  it('une part que la base n’écrit pas se dit « illisible », jamais devinée', () => {
+    const avec = vue()
+    for (const piece of [
+      { ...sansPart, part_personnelle_raison: 'autre', part_personnelle_centimes: 100 },
+      { ...sansPart, part_personnelle_raison: 'repas', part_personnelle_centimes: 910 },
+      { ...sansPart, part_personnelle_raison: 'repas', part_personnelle_centimes: 9.1, repas_nombre: 1 },
+      { ...sansPart, part_personnelle_raison: 'usage_mixte', part_personnelle_centimes: 2400, usage_pro_numerateur: 100,
+        usage_pro_denominateur: 100 },
+      { ...sansPart, part_personnelle_centimes: 0 },
+      { part_personnelle_raison: null },
+    ]) expect(avec(piece).part_personnelle, JSON.stringify(piece)).toBe('illisible')
   })
 })
 
@@ -349,11 +386,18 @@ describe('le garde-fou de la part personnelle sait encore échouer', () => {
     expect(String(erreur), 'une ancre introuvable n’est pas une dérive attrapée').not.toMatch(/introuvable ou ambigu/)
   }
 
-  it('attrape une constante levée seule', () => {
-    const levee = planter(sourceDeployee(), 'const PART_NON_DEDUCTIBLE_PREVUE = false', 'const PART_NON_DEDUCTIBLE_PREVUE = true')
-    echoue(() => accordDesDrapeaux(levee))
-    echoue(() => memeBloc(analyseDe(levee)))
-    echoue(() => branchementDuModele(levee))
+  it('attrape une constante baissée seule', () => {
+    const baissee = planter(sourceDeployee(), 'const PART_NON_DEDUCTIBLE_PREVUE = true', 'const PART_NON_DEDUCTIBLE_PREVUE = false')
+    echoue(() => accordDesDrapeaux(baissee))
+    echoue(() => memeBloc(analyseDe(baissee)))
+    echoue(() => branchementDuModele(baissee))
+  })
+
+  it('attrape un lister_pieces qui ne lit plus la part, ou qui lit le barème appliqué', () => {
+    const colonnes = ', part_personnelle_raison, part_personnelle_centimes, repas_nombre, usage_pro_numerateur, usage_pro_denominateur'
+    const source = sourceDeployee()
+    echoue(() => branchementDuModele(source.split(colonnes).join('')))
+    echoue(() => branchementDuModele(planter(source, `categorie_id${colonnes}", { count`, `categorie_id${colonnes}, repas_limite_centimes", { count`)))
   })
 
   it('attrape une écriture qui oublie la part personnelle', () => {

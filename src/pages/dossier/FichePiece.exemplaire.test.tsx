@@ -35,6 +35,13 @@ vi.mock('../../lib/achatsClient', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/achatsClient')>()), ACHATS_DU_CLIENT_PREVUS: false,
 }))
 
+// L'état d'avant la part non déductible : `PART_NON_DEDUCTIBLE_PREVUE` est LEVÉ depuis sa migration (PARTND) ; ici forcé baissé,
+// comme les achats : la fiche de ce fichier lit ce que la section de l'exemplaire lit, et rien d'autre. La section de la part,
+// sous le drapeau levé, se joue dans PartNonDeductibleDeLaPiece.test.tsx et FichePiece.factureRecue.test.tsx.
+vi.mock('../../lib/partNonDeductible', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/partNonDeductible')>()), PART_NON_DEDUCTIBLE_PREVUE: false,
+}))
+
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatIn } = await import('../../test/filtresPostgrest')
   const repondre = <T,>(valeur: T): Promise<T> => (faux.retenir
@@ -103,7 +110,7 @@ function piece(o: Partial<Piece> = {}): Piece {
     montant_ttc: 1200, devise: 'EUR', montant_devise: null, taux_change: null,
     conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'vente',
     statut: 'a_valider', confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
-    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-03-14T09:00:00Z', updated_at: '2026-03-14T09:00:00Z', ...o,
   }
 }
@@ -199,7 +206,7 @@ describe('FichePiece — après un geste, LA pièce relue, sa ligne, ce qu’ell
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await act(async () => { monter(piece(), EXEMPLAIRE) })
     // La base l'a déclarée, et le journal en garde la ligne.
-    faux.tables.pieces = [{ ...piece(), vente_hors_des_factures: true, updated_at: '2026-10-24T09:00:00Z' }]
+    faux.tables.pieces = [{ ...piece(), part_personnelle_centimes: null, vente_hors_des_factures: true, updated_at: '2026-10-24T09:00:00Z' }]
     faux.tables.designations_des_pieces = [{
       id: 'j1', dossier_id: D, piece_id: 'p1', geste: 'declaration', facture_id: null, auteur_id: 'u1', fait_le: '2026-10-24T09:00:00Z',
     }]
@@ -284,7 +291,7 @@ describe('FichePiece — « Valider » et G3', () => {
 
   it('basculé, désignée ou déclarée : la validation part', async () => {
     basculer(true)
-    for (const p of [piece({ facture_id: 'f1' }), piece({ vente_hors_des_factures: true })]) {
+    for (const p of [piece({ facture_id: 'f1' }), piece({ part_personnelle_centimes: null, vente_hors_des_factures: true })]) {
       faux.majPieces = []
       await act(async () => { monter(p, EXEMPLAIRE) })
       expect(valider().disabled).toBe(false)
@@ -296,7 +303,7 @@ describe('FichePiece — « Valider » et G3', () => {
 
   it('basculé, le pont qui prouve une facture : la pièce déclarée ne se valide pas, la facture nommée (G3, point 3)', async () => {
     basculer(true)
-    await act(async () => { monter(piece({ vente_hors_des_factures: true, superpdp_invoice_id: 4242 }), EXEMPLAIRE) })
+    await act(async () => { monter(piece({ part_personnelle_centimes: null, vente_hors_des_factures: true, superpdp_invoice_id: 4242 }), EXEMPLAIRE) })
     expect(screen.getByText(refusG3('pont_une_facture', 'vente-0007.pdf', 'F2026-0007'))).toBeTruthy()
     expect(valider().disabled).toBe(true)
   })
@@ -376,7 +383,7 @@ describe('FichePiece — une pièce désignée ou déclarée reste une pièce de
   })
 
   it('déclarée : la même chose, sous les mots de la garde étendue', async () => {
-    await act(async () => { monter(piece({ vente_hors_des_factures: true }), EXEMPLAIRE) })
+    await act(async () => { monter(piece({ part_personnelle_centimes: null, vente_hors_des_factures: true }), EXEMPLAIRE) })
     await choisirLeType('note_frais')
     expect(screen.getByText("Cette pièce est déclarée vente hors des factures de l'application : elle reste une pièce de vente — retirer d'abord la déclaration.")).toBeTruthy()
     expect(valider().disabled).toBe(true)
@@ -409,7 +416,7 @@ describe('FichePiece — une pièce désignée ou déclarée reste une pièce de
     expect(screen.getByText(/dont le numéro n’a pas pu être lu : elle reste une pièce de vente/)).toBeTruthy()
     expect(valider().disabled).toBe(true)
     cleanup()
-    await act(async () => { monter(piece({ vente_hors_des_factures: true })) })
+    await act(async () => { monter(piece({ part_personnelle_centimes: null, vente_hors_des_factures: true })) })
     await choisirLeType('achat')
     expect(screen.getByText(/retirer d'abord la déclaration/)).toBeTruthy()
   })
