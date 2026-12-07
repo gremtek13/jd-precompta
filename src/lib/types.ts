@@ -2778,3 +2778,27 @@ export interface ExportVersUnLogiciel {
   exporte_par: string
   exporte_le: string
 }
+
+// LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I (conception 67, MEDS2 ; migration `deductions_du_medecin`, en
+// production depuis le 07/12/2026 — lib/deductionsDuMedecinEnBase.ts, `DEDUCTIONS_DU_MEDECIN_PREVUES`, levé). Une ligne par dossier et
+// par exercice ; chaque condition déclarée nulle tant qu'elle n'est pas dite ; lue et écrite par le cabinet du dossier, jamais par
+// un client ; figée par la validation de son exercice. L'écran en lit le sous-ensemble `DeductionsDuMedecinEnBase`
+// (lib/deductionsDuMedecinVue.ts), sans l'auteur ni la création.
+export interface DeductionsDuMedecin {
+  id: string
+  dossier_id: string
+  /** De 2023 à 2100. */
+  annee: number
+  secteur: 'secteur_1' | 'secteur_2' | 'non_conventionne' | null
+  categorie: 'omnipraticien' | 'specialiste_medical' | 'chirurgien' | 'electroradiologiste_qualifie' | null
+  option_2_pourcent: boolean | null
+  /** Tenue par la base (MEDS2-Q4 (B)) : nulle sans option ; l'instant de la pose ou du dernier changement de l'option. */
+  option_2_pourcent_saisie_le: string | null
+  /** Les honoraires conventionnels du relevé SNIR, en centimes entiers (dépassements exclus, MEDS1-Q3 (A)). */
+  honoraires_conventionnels_centimes: number | null
+  depot_de_la_2035: 'deposee_dans_le_delai' | 'deposee_hors_delai' | 'pas_encore_deposee' | null
+  /** Tenus par la base (MEDS2-Q4 (B)), sauf à l'insertion du super-administrateur (la restauration). */
+  cree_par: string | null
+  cree_le: string
+  modifiee_le: string
+}

@@ -1,5 +1,5 @@
 // LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I, EN BASE (conception 67, § 6, MEDS2). La migration
-// `deductions_du_medecin` (supabase/preparees/20261205010000_deductions_du_medecin.sql, PRÉPARÉE le 04/12/2026, pas appliquée — la
+// `deductions_du_medecin` (supabase/schema/…_deductions_du_medecin.sql, préparée le 04/12/2026, appliquée le 07/12/2026 — la
 // préparée 31 ; MEDS1-Q8 (A), MEDS2-migration (A) et MEDS2-Q1 à Q3 (A), MEDS2-Q4 (B), tranchées le 07/12/2026) pose la table où le cabinet déclare, par
 // dossier et par exercice, les conditions des cases DF, DG et DH de la 2035-B : le secteur, la catégorie du barème du groupe III,
 // l'option des 2 % et la date de sa saisie (tenue par la base), les honoraires conventionnels du relevé SNIR, le dépôt de la 2035.
@@ -10,12 +10,15 @@
 // calcul ; l'essai en base : supabase/essais/deductionsDuMedecin.sql).
 
 /**
- * Baissé : aucun écran ne lit ni n'écrit ces données, aucun moteur ne les compte, la sauvegarde ne les lit pas (les lire avant
- * la migration ferait échouer toute sauvegarde). Il se lève avec la lecture et le plan de sauvegarde (son bloc dans
- * supabase/essais/restauration.sql), le jour du collage de la migration ; la proposition dans les saisies de la 2035 (MEDS4)
- * vient après (conception 67, § 6).
+ * Levé avec la migration (MEDS2-migration (A), 07/12/2026) : la table au plan de sauvegarde (son bloc dans
+ * supabase/essais/restauration.sql), sa lecture et la section de l'onglet Clôture (`DeductionsDuMedecin.tsx` : dire, modifier,
+ * retirer ; DG et DH calculés par le module, DF jugé sans montant, MEDS3-Q2 (A)). Baissé, rien ne les lisait ni ne les écrivait
+ * (les lire avant la migration ferait échouer toute sauvegarde) : l'état que rejouent les fonctions qui prennent le drapeau en
+ * paramètre. Aucun moteur ne les compte : le branchement dans la 2035 (MEDS4, DF, DG et DH proposés dans ses saisies) attend la
+ * lecture de la loi de finances pour 2026 promulguée (MEDS1-Q1 (A)), et l'avertissement de 2026 reste jusque-là
+ * (`ANNEES_A_CONFIRMER`, lib/deductionsDuMedecinConventionne.ts).
  */
-export const DEDUCTIONS_DU_MEDECIN_PREVUES = false
+export const DEDUCTIONS_DU_MEDECIN_PREVUES = true
 
 /** Les refus de la garde `garder_deductions_du_medecin` (23514), mot pour mot ; `%` y tient la place de l'exercice figé. */
 export const REFUS_DE_LA_GARDE_DES_DEDUCTIONS_DU_MEDECIN = {

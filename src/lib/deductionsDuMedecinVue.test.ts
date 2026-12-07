@@ -11,8 +11,11 @@ import {
 // chaque refus de la garde atteint par le jugement d'avant le clic ; la section offerte sur un code de médecin ou des lignes lues ;
 // le calcul du module montré sans jamais inventer le montant de DF.
 
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_deductions_du_medecin\.sql$/.test(n))!, 'utf8')
+// La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (07/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION = ['../../supabase/schema/', '../../supabase/preparees/'].map((d) => new URL(d, import.meta.url).pathname)
+  .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_deductions_du_medecin\.sql$/.test(n)).map((n) => d + n))
+const MIGRATION = readFileSync(LA_MIGRATION[0], 'utf8')
 
 const ligne = (l: Partial<DeductionsDuMedecinEnBase> = {}): DeductionsDuMedecinEnBase => ({
   id: 'm1', dossier_id: 'd1', annee: 2025, secteur: 'secteur_1', categorie: 'omnipraticien', option_2_pourcent: true,

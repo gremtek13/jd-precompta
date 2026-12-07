@@ -47,7 +47,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // par le cabinet sous 20261205180000), retirée du tableau (24) et de la chaîne ; B6c (25) ne suppose plus rien d'autre.
     // Puis B6c rangée (297, par l'outil, 06/12/2026), retirée du tableau (25) et de la chaîne : restent les dix-sept de la chaîne
     // et e7a. Puis le journal des exports rangé (298, par l'outil, 07/12/2026), retiré du tableau (32) et de la chaîne : restent
-    // les seize de la chaîne et e7a.
+    // les seize de la chaîne et e7a. Puis PARTND (27, 299) et les déductions du médecin (31, 300, par l'outil, 07/12/2026)
+    // rangées, retirées du tableau et de la chaîne : restent les quatorze de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

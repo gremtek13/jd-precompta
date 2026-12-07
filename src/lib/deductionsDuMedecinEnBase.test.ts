@@ -15,7 +15,11 @@ import {
 // module de calcul. Ce que la base fait de la garde, l'essai le joue : supabase/essais/deductionsDuMedecin.sql.
 const RACINE = process.cwd()
 const NOM = 'deductions_du_medecin'
-const MIGRATION = readFileSync(resolve(RACINE, `supabase/preparees/20261205010000_${NOM}.sql`), 'utf8')
+// La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (07/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION = ['supabase/schema', 'supabase/preparees'].flatMap((d) => readdirSync(resolve(RACINE, d))
+  .filter((n) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(n)).map((n) => `${d}/${n}`))
+const MIGRATION = readFileSync(resolve(RACINE, LA_MIGRATION[0]), 'utf8')
 const RETOUR = readFileSync(resolve(RACINE, `supabase/preparees/retour/20261205010100_retour_${NOM}.sql`), 'utf8')
 const MODULE = readFileSync(resolve(RACINE, 'src/lib/deductionsDuMedecinEnBase.ts'), 'utf8')
 const ESSAI = readFileSync(resolve(RACINE, 'supabase/essais/deductionsDuMedecin.sql'), 'utf8')
@@ -48,10 +52,12 @@ const refusDe = (e: EntreeDesDeductions): string[] => {
 }
 
 describe('les données des déductions du médecin, en base : le drapeau', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export, et la préparée, son retour et son essai sont là', () => {
+  it('se lève avec la migration dans l’export (07/12/2026), qui n’est plus préparée ; son retour et son essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(DEDUCTIONS_DU_MEDECIN_PREVUES).toBe(exportee)
-    expect(DEDUCTIONS_DU_MEDECIN_PREVUES).toBe(false)
+    expect(DEDUCTIONS_DU_MEDECIN_PREVUES).toBe(true)
+    expect(LA_MIGRATION).toHaveLength(1)
+    expect(LA_MIGRATION[0]).toMatch(/^supabase\/schema\//)
     expect(RETOUR).toMatch(/drop table public\.deductions_du_medecin;/i)
     expect(RETOUR).toMatch(/drop function public\.garder_deductions_du_medecin\(\);/i)
     expect(existsSync(resolve(RACINE, 'supabase/essais/deductionsDuMedecin.sql'))).toBe(true)
