@@ -41,6 +41,7 @@ import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } 
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
+import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
@@ -753,6 +754,20 @@ export function auPlanDesDeductionsDuMedecin(table: string, prevues: boolean): b
   return prevues || !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(table)
 }
 
+// LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 % DU MÉDECIN (conception 67, § 6, point 2, MEDS3 ; migration
+// `categories_couvertes_par_les_2_pourcent`, la préparée 36, PAS APPLIQUÉE) : une ligne par catégorie marquée. Sous le drapeau de
+// la migration (`CATEGORIES_COUVERTES_PREVUES`, src/lib/categoriesCouvertesEnBase.ts), baissé : la production n'a pas la table, et
+// la lire ferait échouer toute sauvegarde. Ses relations : le dossier et la catégorie, en cascade. Son rang : juste avant
+// `documents_divers` (une ancre qu'aucun bloc de l'essai de restauration ne déplace), après les catégories qu'elle cite ; la marque
+// n'appartient à aucun exercice (COUV-Q1), aucune garde de validation ne la refuse. `cree_par` et `cree_le` redonnés par la
+// restauration (l'insertion du super-administrateur, que la garde laisse passer). Son chemin, direct ; sa clé, la commune ; aucune
+// vague. sauvegardeCategoriesCouvertes.test.ts éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté catégories couvertes par les 2 % : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesCategoriesCouvertes(table: string, prevues: boolean): boolean {
+  return prevues || !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté stocks : celle du brouillon vers un stock attend la migration, comme la table. */
 export function auGrapheDesStocks(r: Pick<Relation, 'enfant' | 'parent'>, prevus: boolean): boolean {
   const tables = TABLES_DES_STOCKS as readonly string[]
@@ -943,6 +958,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesSortiesDImmobilisations(table, SORTIE_D_IMMOBILISATION_PREVUE)
     && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
     && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
+    && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
@@ -1350,6 +1366,10 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'vehicules_au_reel', parent: 'immobilisations', colonne: 'immobilisation_id', aLaSuppression: 'cascade' },
   // Les déductions du médecin conventionné (conception 67 ; migration `deductions_du_medecin`, préparée) : le dossier, en cascade.
   { enfant: 'deductions_du_medecin', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // Les catégories couvertes par les 2 % (conception 67, MEDS3 ; migration `categories_couvertes_par_les_2_pourcent`, préparée) :
+  // le dossier et la catégorie marquée, en cascade.
+  { enfant: 'categories_couvertes_par_les_2_pourcent', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'categories_couvertes_par_les_2_pourcent', parent: 'categories', colonne: 'categorie_id', aLaSuppression: 'cascade' },
   // L'affectation du résultat (lignes 33 et 45, AFF2 ; migration `affectation_du_resultat`, préparée) : la décision et sa
   // répartition partent avec leur dossier ; la ligne du brouillon vers sa décision, sans action.
   { enfant: 'affectations_du_resultat', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1657,6 +1677,9 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // bloc de l'essai de restauration ne déplace —, avant les exercices validés dont le gel la refuserait.
   'deductions_du_medecin',
   'volet_social_pamc',
+  // Les catégories couvertes par les 2 % (conception 67, MEDS3, préparée) : juste avant `documents_divers` — une ancre qu'aucun
+  // autre bloc de l'essai de restauration ne déplace —, après les catégories qu'elles citent.
+  'categories_couvertes_par_les_2_pourcent',
   'documents_divers',
   'devis_numerotation',
   'devis',
@@ -2287,6 +2310,7 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   sorties_d_immobilisations: { acces: 'direct' },
   vehicules_au_reel: { acces: 'direct' },
   deductions_du_medecin: { acces: 'direct' },
+  categories_couvertes_par_les_2_pourcent: { acces: 'direct' },
   exercices: { acces: 'direct' },
   affectations_du_resultat: { acces: 'direct' },
   lignes_d_affectation: { acces: 'direct' },

@@ -792,6 +792,10 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'ne rend ni ne lit rien ; levé, son propre test (DeductionsDuMedecin.test.tsx) éprouve « Chargement… » avant la lecture, aucun '
     + 'geste sur une lecture ratée ou une année figée, un seul envoi pour deux clics ; n’écrit que sur « Enregistrer les données », '
     + '« Enregistrer les changements » et « Retirer »',
+  'pages/dossier/CategoriesCouvertes.tsx': 'drapeau `CATEGORIES_COUVERTES_PREVUES` baissé : la section des déductions du médecin la '
+    + 'monte avec le drapeau, et elle ne rend ni ne lit rien ; levé, son propre test (CategoriesCouvertes.test.tsx) éprouve '
+    + '« Chargement… » avant la lecture, aucune case sur une lecture ratée, un seul envoi pour deux clics ; n’écrit qu’au clic '
+    + 'd’une case, après une confirmation',
   'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
     + 'ne lit rien — elle reçoit la première année et la version du dossier lus par la page (DossierDetail), et ne se monte pas quand '
     + 'cette lecture ne portait pas la colonne ; son test (PremiereAnneeTenueCard.test.tsx) éprouve le refus avant le clic, un seul '

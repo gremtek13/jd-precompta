@@ -123,7 +123,8 @@ export interface SaisieDesDeductions {
 
 export const SAISIE_VIERGE: SaisieDesDeductions = { secteur: '', categorie: '', option: '', honoraires: '', depot: '' }
 
-const enEurosSaisis = (centimes: number) => `${Math.floor(centimes / 100)},${String(centimes % 100).padStart(2, '0')}`
+/** Des centimes, tels que la saisie les écrit (« 84250,00 »). */
+export const enEurosSaisis = (centimes: number) => `${Math.floor(centimes / 100)},${String(centimes % 100).padStart(2, '0')}`
 
 /** La saisie d'une ligne lue : ce que « Modifier » remplit. */
 export function saisieDeLaLigne(l: DeductionsDuMedecinEnBase): SaisieDesDeductions {

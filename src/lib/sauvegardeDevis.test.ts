@@ -1,6 +1,7 @@
 import { INVENTAIRE_PREVU } from './inventaire'
 import { VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES } from './deductionsDuMedecinEnBase'
+import { CATEGORIES_COUVERTES_PREVUES } from './categoriesCouvertesEnBase'
 import { describe, expect, it } from 'vitest'
 import { ADRESSES_DES_ACCES_RETIRES_PREVUES } from './adressesDesAccesRetires'
 import { OUVERTURES_ATTESTEES_PREVUES } from './ouverturesAttestees'
@@ -102,6 +103,7 @@ import {
   auPlanDesDocumentsEtDemandes, auPlanDesAchatsDuClient, auPlanDesNotesDeFrais, auPlanDesSaisies2035E, auPlanDuModeleDuCabinet, auPlanDesCopiesDesFichiers, auPlanDesExercices, auPlanDuDepart, TABLES_DU_DEPART,
   auPlanDesOptionsDesCabinets, auPlanDesEcrituresLibres, auGrapheDesEcrituresLibres, auPlanDesReglagesDExport,
   auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations, auPlanDesVehiculesAuReel, auPlanDesDeductionsDuMedecin,
+  auPlanDesCategoriesCouvertes,
   auPlanDuJournalDesExports,
 } from './sauvegarde'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
@@ -191,6 +193,8 @@ describe('le filtre du plan', () => {
         // rouge sur `vehicules_au_reel` ; depuis le 04/12/2026, celui des déductions du médecin (sauvegardeDeductionsDuMedecin.test.ts).
         && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
         && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
+        // Depuis MEDS3 (07/12/2026), celui des catégories couvertes par les 2 % (sauvegardeCategoriesCouvertes.test.ts).
+        && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
         && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
         && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
         && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)

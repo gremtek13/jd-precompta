@@ -14,6 +14,11 @@ import {
 } from '../../lib/deductionsDuMedecinVue'
 import { VALEURS_DES_DEDUCTIONS_DU_MEDECIN } from '../../lib/deductionsDuMedecinEnBase'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+import {
+  ecartsAuVoletSocial, phraseDeLaProposition, propositionDuVoletSocial, saisieAvecLaProposition,
+} from '../../lib/deductionsDuVoletSocial'
+import { CATEGORIES_COUVERTES_PREVUES } from '../../lib/categoriesCouvertesEnBase'
+import CategoriesCouvertes from './CategoriesCouvertes'
 
 // LES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ, DANS L'ONGLET CLÔTURE (conception 67, § 9), côté cabinet. Montée par ClotureTab pour
 // chaque exercice affiché, sous `DEDUCTIONS_DU_MEDECIN_PREVUES` seulement (baissé : la migration n'est pas appliquée ; ce composant
@@ -23,6 +28,9 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // ici, l'affichage et trois gestes — dire, modifier (la version lue retenue, `modifiee_le`), retirer —, chacun sous le verrou
 // `deductionsEnCours` posé avant le `try` et relâché après la relecture, son erreur lue et dite. Une année figée le dit et n'offre
 // aucun geste ; une lecture ratée non plus. Rien de ce qui se dit ici n'entre encore dans la 2035 (MEDS4).
+// Le volet social de l'année (MEDS2-Q1 (A)) PROPOSE le secteur et les honoraires conventionnels : « Reprendre du volet social »
+// remplit la saisie, jamais n'écrit ; une valeur gardée qui s'en écarte se dit en attention (lib/deductionsDuVoletSocial.ts). La
+// marque « couvert par les 2 % » des catégories (MEDS3) se monte au bas de la section, sous son propre drapeau.
 
 interface Props {
   dossierId: string
@@ -144,6 +152,9 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
     )
   }
 
+  const proposition = lues.voletSocial.etat === 'lu'
+    ? propositionDuVoletSocial(lues.voletSocial.annees.find((v) => v.annee === annee), annee) : null
+  const ecarts = ligne === null || proposition === null ? [] : ecartsAuVoletSocial(ligne, proposition)
   const calcul = ligne === null ? null : calculDeLaLigne(ligne, lues.formeJuridique)
   const option = ligne === null ? null : phraseDeLOption(ligne)
   const retraitRefuse = ligne === null ? null : retraitRetenu(ligne, anneesValidees)
@@ -164,6 +175,7 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
             <li>Dépôt de la 2035 : {ligne.depot_de_la_2035 === null ? 'non dit' : LIBELLES_DES_DEPOTS[ligne.depot_de_la_2035]}</li>
           </ul>
           {option !== null && <p className="muted" style={{ margin: '2px 0' }}>{option}</p>}
+          {ecarts.map((e) => <p key={e} className="muted" style={{ margin: '2px 0' }} data-ecart-au-volet-social="">Attention : {e}.</p>)}
           {calcul !== null && (calcul.ok ? (
             <div data-calcul-des-deductions="">
               <p style={{ margin: '2px 0' }}>{calcul.dh}</p>
@@ -199,6 +211,21 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
       ) : jugee !== null && (
         <>
           <p style={{ margin: '8px 0 4px' }}>{enModification ? `Modifier les données de ${annee}` : `Dire les données de ${annee}`}</p>
+          {lues.voletSocial.etat === 'illisible' ? (
+            <p className="muted" style={{ margin: '2px 0' }} data-proposition-du-volet-social="">
+              Le volet social n’est pas lu en entier ({lues.voletSocial.motif}) : rien n’en est proposé.
+            </p>
+          ) : proposition !== null && !proposition.proposee ? (
+            <p className="muted" style={{ margin: '2px 0' }} data-proposition-du-volet-social="">{proposition.phrase}</p>
+          ) : proposition !== null && proposition.proposee && (
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }} data-proposition-du-volet-social="">
+              <p className="muted" style={{ margin: '2px 0' }}>{phraseDeLaProposition(proposition, annee)}</p>
+              <button type="button" className="btn btn-secondary btn-sm" disabled={occupe}
+                onClick={() => { setSaisie((s) => saisieAvecLaProposition(s, proposition)) }}>
+                Reprendre du volet social
+              </button>
+            </div>
+          )}
           <div className="field-row aligne-bas" style={{ flexWrap: 'wrap' }}>
             <label className="field">
               Secteur conventionnel
@@ -253,6 +280,7 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
       {message !== null && (message.genre === 'ok'
         ? <p role="status" style={{ margin: '4px 0' }} data-focus-apres-geste="">{message.texte}</p>
         : <p className="error-text" role="alert" data-focus-apres-geste="">{message.texte}</p>)}
+      <CategoriesCouvertes dossierId={dossierId} annee={annee} option={ligne?.option_2_pourcent ?? null} prevues={CATEGORIES_COUVERTES_PREVUES} />
     </div>
   )
 }

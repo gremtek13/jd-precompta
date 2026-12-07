@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DeductionsDuMedecin from './DeductionsDuMedecin'
 import { REFUS_DE_LA_GARDE_DES_DEDUCTIONS_DU_MEDECIN } from '../../lib/deductionsDuMedecinEnBase'
-import type { LectureDesDeductionsDuMedecin } from '../../lib/deductionsDuMedecinLecture'
+import type { LectureDesDeductionsDuMedecin, VoletSocialDesDeductions } from '../../lib/deductionsDuMedecinLecture'
 import type { DeductionsDuMedecinEnBase } from '../../lib/deductionsDuMedecinVue'
 
 // LES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DANS L'ONGLET CLÔTURE (conception 67, § 9) : drapeau baissé, rien ne s'affiche ni ne se lit ;
@@ -19,6 +19,17 @@ const faux = vi.hoisted(() => ({
   ecritures: [] as { geste: string; valeurs?: unknown; filtres: [string, unknown][] }[],
   retenir: [] as (() => void)[],
   reponse: { data: { id: 'm1' } as unknown, error: null as unknown },
+  couvertesPrevues: false,
+  lecturesDesCouvertes: 0,
+}))
+
+// Le drapeau de la marque « couvert par les 2 % », forcé dans ses deux états par un accesseur ; sa lecture comptée, jamais revenue.
+vi.mock('../../lib/categoriesCouvertesEnBase', async (original) => {
+  const reel = await original<typeof import('../../lib/categoriesCouvertesEnBase')>()
+  return { ...reel, get CATEGORIES_COUVERTES_PREVUES() { return faux.couvertesPrevues } }
+})
+vi.mock('../../lib/categoriesCouvertesLecture', () => ({
+  lireLesCategoriesCouvertes: () => { faux.lecturesDesCouvertes++; return new Promise(() => {}) },
 }))
 
 vi.mock('../../lib/deductionsDuMedecinLecture', () => ({
@@ -49,6 +60,7 @@ vi.mock('../../lib/supabase', () => ({
 afterEach(() => {
   faux.lecture = null; faux.lectures = 0; faux.validees = []; faux.ecritures = []; faux.retenir = []
   faux.reponse = { data: { id: 'm1' }, error: null }
+  faux.couvertesPrevues = false; faux.lecturesDesCouvertes = 0
   vi.restoreAllMocks()
 })
 
@@ -57,8 +69,10 @@ const ligne: DeductionsDuMedecinEnBase = {
   option_2_pourcent_saisie_le: '2025-01-02T09:00:00+00:00', honoraires_conventionnels_centimes: 8_000_000,
   depot_de_la_2035: 'deposee_dans_le_delai', modifiee_le: '2025-01-02T09:00:00+00:00',
 }
-const lues = (lignes: DeductionsDuMedecinEnBase[] = [], codeNaf: string | null = '86.21Z', formeJuridique: string | null = '1000'): LectureDesDeductionsDuMedecin =>
-  ({ dossierId: 'd1', etat: 'lues', lignes, codeNaf, formeJuridique })
+const lues = (
+  lignes: DeductionsDuMedecinEnBase[] = [], codeNaf: string | null = '86.21Z', formeJuridique: string | null = '1000',
+  voletSocial: VoletSocialDesDeductions = { etat: 'lu', annees: [] },
+): LectureDesDeductionsDuMedecin => ({ dossierId: 'd1', etat: 'lues', lignes, codeNaf, formeJuridique, voletSocial })
 const monter = (prevues = true, annee = 2025) => render(<DeductionsDuMedecin dossierId="d1" annee={annee} prevues={prevues} />)
 const champ = (nom: string) => screen.getByLabelText(nom, { exact: false }) as HTMLInputElement
 
@@ -179,5 +193,58 @@ describe('les déductions du médecin conventionné dans l’onglet Clôture', (
     expect(faux.ecritures[0]).toMatchObject({ geste: 'delete', filtres: [['id', 'm1'], ['modifiee_le', ligne.modifiee_le]] })
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('déjà retirée')
+  })
+  it('le volet social de l’année propose le secteur et les honoraires : « Reprendre du volet social » remplit, n’écrit rien', async () => {
+    faux.lecture = lues([], '86.21Z', '1000', { etat: 'lu', annees: [
+      { annee: 2026, profession: 'medecin_secteur_1', honorairesConventionnesCentimes: 8_500_000, depassementsCentimes: 500_000 },
+    ] })
+    monter(true, 2026)
+    expect(await screen.findByText(/Le volet social de 2026 propose : secteur I, 80\s000,00\s€ d’honoraires conventionnels/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre du volet social' }))
+    expect(champ('Secteur conventionnel').value).toBe('secteur_1')
+    expect(champ('Honoraires conventionnels').value).toBe('80000,00')
+    expect(faux.ecritures).toEqual([])
+    expect((screen.getByRole('button', { name: 'Enregistrer les données' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('sans volet social, d’une autre profession ou illisible : dit, aucun bouton de reprise', async () => {
+    faux.lecture = lues([], '86.21Z', '1000', { etat: 'lu', annees: [] })
+    const a = monter(true, 2026)
+    expect(await screen.findByText('Le volet social de 2026 n’est pas saisi (onglet Cotisations) : rien n’en est proposé.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reprendre du volet social' })).toBeNull()
+    a.unmount()
+    faux.lecture = lues([], '86.21Z', '1000', { etat: 'lu', annees: [
+      { annee: 2026, profession: 'auxiliaire_medical', honorairesConventionnesCentimes: 100, depassementsCentimes: 0 },
+    ] })
+    const b = monter(true, 2026)
+    expect(await screen.findByText(/ne dit pas un médecin conventionné de secteur 1 ou 2/)).toBeTruthy()
+    b.unmount()
+    faux.lecture = lues([], '86.21Z', '1000', { etat: 'illisible', motif: 'refus' })
+    monter(true, 2026)
+    expect(await screen.findByText('Le volet social n’est pas lu en entier (refus) : rien n’en est proposé.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reprendre du volet social' })).toBeNull()
+  })
+
+  it('une valeur gardée qui s’écarte du volet social se dit en attention, sans rien refuser', async () => {
+    faux.lecture = lues([ligne], '86.21Z', '1000', { etat: 'lu', annees: [
+      { annee: 2025, profession: 'medecin_secteur_2', honorairesConventionnesCentimes: 9_000_000, depassementsCentimes: 0 },
+    ] })
+    monter()
+    expect(await screen.findByText(/Attention : le secteur gardé n’est pas celui du volet social de 2025 \(secteur II\)\./)).toBeTruthy()
+    expect(screen.getByText(/Attention : les honoraires conventionnels gardés \(80\s000,00\s€\) ne sont pas ceux du volet social de 2025/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Modifier' })).toBeTruthy()
+  })
+
+  it('la marque « couvert par les 2 % » : drapeau baissé, ni montée ni lue ; levé, montée et lue', async () => {
+    faux.lecture = lues([ligne])
+    const a = monter()
+    await screen.findByRole('button', { name: 'Modifier' })
+    expect(faux.lecturesDesCouvertes).toBe(0)
+    a.unmount()
+    faux.couvertesPrevues = true
+    monter()
+    await screen.findByRole('button', { name: 'Modifier' })
+    await waitFor(() => expect(faux.lecturesDesCouvertes).toBe(1))
+    expect(screen.getAllByText('Chargement…').length).toBeGreaterThan(0)
   })
 })
