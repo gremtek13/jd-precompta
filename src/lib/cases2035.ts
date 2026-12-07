@@ -684,9 +684,9 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
   }
 
   // LA PLUS OU MOINS-VALUE NETTE À COURT TERME DES BIENS SORTIS (conception 63, SORTIE3) : CB (ligne 35) ou CK (ligne 42). Une
-  // sortie dont le module refuse le calcul les tait toutes deux — un report partiel serait plausible et faux ; le préalable qui en
-  // retiendra la validation (`sorties-a-reprendre`) reste à écrire avant la levée du drapeau, l'écran de la sortie le disant
-  // d'ici là. Les sorties absentes (le drapeau baissé) : rien, la 2035 d'hier.
+  // sortie dont le module refuse le calcul les tait toutes deux — un report partiel serait plausible et faux ; le préalable
+  // `sorties-a-reprendre` en retient la validation, et la Vue d'ensemble le dit (lib/sortiesDeLaValidation.ts). Les sorties
+  // absentes (le drapeau baissé) : rien, la 2035 d'hier.
   const pmv = declaration.plusEtMoinsValues
   if (pmv && pmv.refus.length === 0 && pmv.report2035B) {
     const { case: code, montant } = pmv.report2035B

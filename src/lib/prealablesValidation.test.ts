@@ -48,7 +48,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
-import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, type ConditionsDesSorties, SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { detailDeLaBanquePartagee, detailDeLOuvertureSuivante } from './ouvertureEclatee'
 import { formeDuGroupe } from './pluriel'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
@@ -187,7 +187,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
     vehicules: [], emprunts: [], aNouveaux: [], soldesReportes: [], declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [],
     doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: SANS_FACTURE_SOURCE, piecesCitees: AUCUNE_PIECE_CITEE,
     etatsDesVentes: { etat: 'sans_objet' }, ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES,
-    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, ...o,
+    champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, ...o,
   }
   if (o.controlesReleves === undefined) base.controlesReleves = [releveQuiConcorde(base)]
   if (base.modele.mode === 'engagement') return { ...base, declaration: null, concordance: null }
@@ -1299,6 +1299,37 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
     expect(p?.detail).toContain('LLD (2025) : la part annuelle non déductible du loyer')
     // Calculés, sans refus ni part à saisir : la validation passe.
     expect(ids(avec({ annee: 2025, vehicules: [], centimes: 12_00, refus: [], aSaisir: [] }))).not.toContain('vehicules-au-reel-a-reprendre')
+  })
+
+  // LES SORTIES À REPRENDRE (conception 63, § 10) : une sortie que la 2035 refuse tait CB et CK ; une exonération gardée que
+  // l'exercice ne propose plus serait déduite et figée. La validation les retient, par les plus et moins-values que le moteur pose
+  // sur la 2035 et les conditions lues avec les sorties. Les sorties absentes (le drapeau baissé) : rien.
+  it('retient une sortie que la 2035 refuse, ou une exonération gardée qui n’est plus proposée ; absentes, rien', () => {
+    expect(ids(donnees())).not.toContain('sorties-a-reprendre')
+    const d = donnees()
+    const pmv = (o: Partial<NonNullable<Declaration2035['plusEtMoinsValues']>>): NonNullable<Declaration2035['plusEtMoinsValues']> => ({
+      annee: 2025, courtTermeNet: 0, longTermeNet: 0, report2035B: null, cadreII: [], refus: [], exoneration: null, ...o,
+    })
+    const avec = (p: NonNullable<Declaration2035['plusEtMoinsValues']>, conditionsDesSorties: ConditionsDesSorties | null = CONDITIONS_DES_SORTIES_SANS_OBJET) =>
+      ({ ...d, declaration: { ...d.declaration!, plusEtMoinsValues: p }, conditionsDesSorties })
+    const refusee = prealable(avec(pmv({ refus: [{ immobilisationId: 'b1', libelle: 'Échographe', refus: 'Donnez le prix.' }] })), 'sorties-a-reprendre')
+    expect(refusee).toMatchObject({ bloquant: true, nb: 1, cible: 'immobilisations' })
+    expect(refusee?.detail).toBe('« Échographe » (2025) : Donnez le prix.')
+    // Une exonération gardée au taux 1/2 quand l'exercice n'en propose aucune (cinq ans non atteints) : retenue, son motif dit.
+    const ligne = { libelle: 'Échographe', dateAcquisition: '2023-01-01', dateSortie: '2025-07-01', valeurOrigine: 1_200_000, amortissements: 600_000, valeurResiduelle: 600_000, prix: 700_000, courtTerme: 100_000, longTerme: 0 }
+    const gardee = pmv({ courtTermeNet: 100_000, report2035B: { case: 'CB', montant: 100_000 }, cadreII: [ligne], exoneration: { taux: { numerateur: 1, denominateur: 2 }, courtTermeExonere: 50_000, longTermeExonere: 0 } })
+    const recente = { etat: 'lues' as const, conditions: { debutActivite: '2022-03-01', recettes: new Map<number, number | null>(), motif: null } }
+    const p = prealable(avec(gardee, recente), 'sorties-a-reprendre')
+    expect(p).toMatchObject({ bloquant: true, nb: 1 })
+    expect(p?.detail).toMatch(/^« Échographe » \(2025\) : l’exonération de l’article 151 septies est gardée au taux 1\/2, et l’exercice ne la propose plus\. L’activité, commencée le 01\/03\/2022, n’a pas cinq ans/)
+    // Le même taux proposé (la moyenne de 105 000 € : 7/12, gardé 14/24) : la validation passe.
+    const soutenue = { etat: 'lues' as const, conditions: { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2023, 10_000_000], [2024, 11_000_000]]), motif: null } }
+    const auTaux = pmv({ ...gardee, exoneration: { taux: { numerateur: 14, denominateur: 24 }, courtTermeExonere: 58_333, longTermeExonere: 0 } })
+    expect(ids(avec(auTaux, soutenue))).not.toContain('sorties-a-reprendre')
+    // Sans refus ni exonération gardée : rien, quelle que soit la proposition.
+    expect(ids(avec(pmv({ courtTermeNet: 100_000, cadreII: [ligne] }), soutenue))).not.toContain('sorties-a-reprendre')
+    // Les conditions pas revenues : la validation se suspend.
+    expect(ids(avec(auTaux, null))).toContain('lecture-partielle')
   })
 
   it('refuse des frais de véhicule au réel à côté du barème kilométrique', () => {

@@ -44,7 +44,7 @@ import { ecrituresDesVentesPourLa2035, mouvementsClassesParEncaissements } from 
 import { CHAMPS_BNC_NON_EXPORTES } from '../lib/fec'
 import { INVENTAIRE_SANS_OBJET } from '../lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../lib/departDuClient'
-import { SORTIES_SANS_OBJET } from '../lib/sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from '../lib/sortiesDeLaValidation'
 import { prealablesDeValidation } from '../lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../lib/ventesDeLaChecklist'
 import { facturesSourcesDe } from '../lib/facturesSources'
@@ -513,7 +513,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     jumellesPartielles: false, facturesSources: facturesSourcesDe([]), info: null, infoInconnue: null, anneesCloturees: [],
     ouverture: banque === null ? null : ouvertureBanque(aNouveaux, banque), ouvertureIncomplete: null, aNouveaux, soldesReportes: [],
     entreesDeLOuvertureIncompletes: null, ventesFacturees: null, caisse, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
-    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
+    entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],
     aujourdHui: AUJOURD_HUI, anneeCourante: 2026, moisEcoules: 10, premierJourDuMois: '2026-11-01', premiereAnneeTenue: null, offreAssuranceMaladie: { codeNaf: null, moduleOuvert: false },
@@ -535,7 +535,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     // Un dossier non basculé : sans objet, comme l'onglet Clôture le pose (ClotureTab, `etatsDesVentes`).
     etatsDesVentes: { etat: 'sans_objet' },
     ventesDeLaChecklist: ventesDeLaChecklist(null, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-    declaration: declaration2025, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance: concordance2025,
+    declaration: declaration2025, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance: concordance2025,
   })
 
   return {

@@ -318,6 +318,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'dotations-a-ecrire': 'immobilisations',
   // La sortie d'un bien dont l'écriture n'est pas à jour (conception 63, SORTIE4) : le registre, et ce qu'il écrit à sa sortie.
   'sorties-a-ecrire': 'immobilisations',
+  // Une sortie que la 2035 ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée (conception 63, § 10).
+  'sorties-a-reprendre': 'immobilisations',
   'vehicule-amorti-sous-bareme': 'immobilisations',
   // Un véhicule aux frais réels refusé ou à saisir (conception 65) : le plafond de l'art. 39, 4 de la dotation d'un bien du registre.
   'vehicules-au-reel-a-reprendre': 'immobilisations',

@@ -18,8 +18,9 @@ const RACINE = join(__dirname, '..')
 // Révision les lisent.
 const EXCEPTIONS: Record<string, number> = {}
 
-// L'assistant recopie `dotationsDuRegistre` (bloc AMORTISSEMENT de supabase/functions/agent-comptable/index.ts) à six paramètres,
-// sans les sorties : il réclamerait encore la dotation d'un bien vendu. À recopier avant la levée (le dernier test).
+// L'assistant recopie `dotationsDuRegistre` (bloc AMORTISSEMENT de supabase/functions/agent-comptable/index.ts) avec les sorties en
+// dernier paramètre, lues sous sa constante jumelle de `ECRITURES_DES_SORTIES_PREVUES` (`lireLesSortiesDuRegistre` ; le garde de la
+// copie : agentComptableAmortissement.test.ts) : il ne réclame plus la dotation du 31 décembre d'un bien vendu.
 const COPIE_DE_L_ASSISTANT = join(RACINE, '..', 'supabase', 'functions', 'agent-comptable', 'index.ts')
 
 function sources(dossier: string): string[] {
@@ -77,16 +78,17 @@ describe('les sorties du registre passées par chaque appelant des dotations (SO
     expect(Object.fromEntries(enDur)).toEqual(EXCEPTIONS)
   })
 
-  it('la copie de l’assistant ne lit pas encore les sorties', () => {
+  it('la copie de l’assistant reçoit les sorties en dernier paramètre, et son seul appel lui passe celles qu’il a lues', () => {
     const texte = readFileSync(COPIE_DE_L_ASSISTANT, 'utf8')
     const debut = texte.indexOf('function dotationsDuRegistre(')
     expect(debut).toBeGreaterThan(-1)
-    const signature = texte.slice(debut, texte.indexOf(')', texte.indexOf('frontiere', debut)) + 1)
-    expect(signature).not.toMatch(/sorties/)
+    const signature = texte.slice(debut, texte.indexOf('\n): ', debut))
+    expect(signature).toMatch(/plan: PlanComptable,\n\s*sorties: SortiesDuRegistre,$/)
+    const appels = [...texte.matchAll(/\bdotationsDuRegistre\(([^)]*)\)/g)].map((m) => m[1]).filter((a) => !a.includes(':'))
+    expect(appels).toEqual(['rImmobilisations.lignes, rNatures.lignes, ecrituresTyped, ouverture, anneeCourante, frontiere, plan, lectureDesSorties.sorties'])
   })
 
-  it('aucun des deux drapeaux ne se lève tant qu’une exception demeure, ni que l’assistant tait les sorties', () => {
+  it('aucun des deux drapeaux ne se lève tant qu’une exception demeure', () => {
     expect((SORTIE_D_IMMOBILISATION_PREVUE || ECRITURES_DES_SORTIES_PREVUES) && Object.keys(EXCEPTIONS).length > 0).toBe(false)
-    expect(SORTIE_D_IMMOBILISATION_PREVUE || ECRITURES_DES_SORTIES_PREVUES).toBe(false)
   })
 })

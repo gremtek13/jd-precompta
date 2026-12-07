@@ -74,7 +74,7 @@ import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
-import { SORTIES_SANS_OBJET } from '../../src/lib/sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from '../../src/lib/sortiesDeLaValidation'
 import { ECRITURES_LIBRES_ABSENTES, type EcrituresLibresDesExports, type EcritureLibreDeLEtat } from '../../src/lib/ecrituresLibresDesExports'
 import {
   composerEcrituresLibres, ecritureLibrePourLaBase, propositionDeLaRegle, refusDeLEcritureLibre, type ContexteDEcritureLibre, type SaisieDEcritureLibre,
@@ -534,7 +534,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
-    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
   })
   return { m, declaration, valeurs, etat }
 }

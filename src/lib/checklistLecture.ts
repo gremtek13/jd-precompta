@@ -25,7 +25,7 @@ import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import { lireLesVehiculesAuReelAvecLesSorties } from './vehiculesAuReelLecture'
 import { vehiculesAuReelDesControles } from './vehiculesAuReelDesMoteurs'
-import { lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
+import { conditionsDesSorties, lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs } from './sortiesDImmobilisationsLecture'
 import { copieDe, dansLOrdreDesId, partageesDu, type LecturesPartagees } from './lecturesPartageesDuDossier'
 import type {
   ANouveau, ControleReleveBancaire, Categorie, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
@@ -240,6 +240,7 @@ export async function lireLaChecklist(
     ecrituresLibres,
     vehiculesAuReel,
     sorties: sortiesPourLesMoteurs(lectureDesSorties, dossierId),
+    conditionsDesSorties: conditionsDesSorties(lectureDesSorties, dossierId),
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
     bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
     piecesValidees: lectureValidees.lignes,

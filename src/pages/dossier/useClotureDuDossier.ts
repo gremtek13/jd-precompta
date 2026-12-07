@@ -52,7 +52,7 @@ import { AUCUNE_FACTURE_SOURCE, horsDesExemplairesDesSources } from '../../lib/f
 import { lireLaCaisse, type LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { lireLesEcrituresLibres } from '../../lib/ecrituresLibresLecture'
 import {
-  lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs, type LectureDesSorties,
+  conditionsDesSorties, lireLesSortiesDImmobilisations, motifDesSorties, sortiesPourLesMoteurs, type LectureDesSorties,
 } from '../../lib/sortiesDImmobilisationsLecture'
 import { sortiesDeLaValidation } from '../../lib/sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
@@ -895,6 +895,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         conservation: conservationDuDossier,
         // Les sorties du registre (SORTIE4) : le drapeau de la migration n° 30 baissé, sans objet — la validation d'hier.
         sorties: sortiesDeLaValidation(sortiesPourLesMoteurs(lectureSorties, dossierId), ECRITURES_DES_SORTIES_PREVUES),
+        // Et les conditions de l'article 151 SEPTIES lues avec elles (`sorties-a-reprendre`) : sans objet le drapeau baissé.
+        conditionsDesSorties: conditionsDesSorties(lectureSorties, dossierId),
         // Nulles (pas encore revenues, ou illisibles), la validation se suspend déjà par `motifValidation` : l'absence n'est
         // passée qu'alors, et ne numérote rien de plus.
         ecrituresLibres: ecrituresLibres ?? ECRITURES_LIBRES_ABSENTES,

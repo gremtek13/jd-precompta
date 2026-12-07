@@ -16,7 +16,7 @@ import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from './fec'
 import { dateAParis, formatMoney } from './format'
 import { INVENTAIRE_SANS_OBJET } from './inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from './departDuClient'
-import { SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { paiementsParLaCaisseDuDossier } from './paiementParLaCaisse'
 import { partsDuReleve } from './partsDuReleve'
 import { pisteAudit } from './pisteAudit'
@@ -146,7 +146,10 @@ const ATTENDUES = {
   // Relevée de nouveau le 07/12/2026 (VEHLOC-Q1 (B)) : le point `loyers-de-vehicules-avec-une-part` (lib/loyersDesVehiculesLoues.ts)
   // entre après celui du petit outillage. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (2e8172cf…) : rien d'autre
   // n'a changé (aucun véhicule aux frais réels dans l'année tirée, le drapeau baissé).
-  checklist: 'eb01bd3468d3fba7f78ab7c8f30dcee061c4e690bdc064a9aa7f6fc107fd16e0',
+  // Relevée de nouveau le 07/12/2026 (conception 63, la sortie d'un bien devant la validation) : le point `sorties-a-reprendre`
+  // (lib/sortiesDeLaValidation.ts), à zéro les sorties absentes, entre dans la liste. Ce point retiré des quatre listes du rendu,
+  // l'empreinte d'avant revient à l'octet (eb01bd34…) : rien d'autre n'a changé.
+  checklist: '58d26a005623978aad4176def9c3dce9b3d697e87c785ed15b386e1239b94c32',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -274,7 +277,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,
@@ -298,7 +301,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       controlesReleves: a.controles, comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
       etatsDesVentes: etats(brouillon, []),
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance,
+      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
     })),
   }
 }

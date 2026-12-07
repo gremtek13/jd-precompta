@@ -11,7 +11,7 @@ import { ventesFactureesVides } from '../test/ventesFacturees'
 import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
+  centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
   REFUS_DE_L_EXONERATION_NON_PROPOSEE,
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
@@ -212,7 +212,7 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
     expect(plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), { ...autre, exoneration_numerateur: 2, exoneration_denominateur: 2 }]).refus).toEqual([])
   })
 
-  it('avant le clic : cochée sans proposition, ou autre que celle des autres sorties de l’exercice, elle se refuse', () => {
+  it('avant le clic : cochée sans proposition, elle se refuse ; autre que celle des autres sorties de l’exercice, elle se dit', () => {
     const j = jugerLaSaisie(VEHICULE, saisie(), [])
     if (j.refus !== null) throw new Error(j.refus)
     const sansConditions = { debutActivite: null, recettes: new Map<number, number | null>(), motif: null }
@@ -223,6 +223,16 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
     const autre: SortieEnBase = { ...SORTIE_DU_BOFIP, id: 's-2', immobilisation_id: 'v-2' }
     const choix = exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, conditions)
     expect(choix.taux).toEqual({ numerateur: 1, denominateur: 1 })
-    expect(choix.refusDuTaux).toBe(refusDesExonerationsEnDesaccord(2023))
+    // Le désaccord ne se refuse plus : il enfermait deux sorties de l'exercice dans leur choix. Il se dit, et la 2035 les refuse.
+    expect(choix.refusDuTaux).toBeNull()
+    expect(choix.avisDuTaux).toBe(avisDesExonerationsEnDesaccord(2023))
+    expect(choix.exercice.refus.map((r) => r.refus)).toEqual([refusDesExonerationsEnDesaccord(2023), refusDesExonerationsEnDesaccord(2023)])
+    // Les deux sorties qui suivent le même choix : ni refus ni avis.
+    const memeChoix = exerciceEtProposition([VEHICULE, autreBien], [{ ...autre, exoneration_numerateur: 1, exoneration_denominateur: 1 }], 'v-1', 'd1', j.sortie, true, conditions)
+    expect(memeChoix).toMatchObject({ refusDuTaux: null, avisDuTaux: null })
+    // Cochée sans proposition : le refus seul, l'avis se tait.
+    expect(exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, sansConditions)).toMatchObject({
+      refusDuTaux: REFUS_DE_L_EXONERATION_NON_PROPOSEE, avisDuTaux: null,
+    })
   })
 })

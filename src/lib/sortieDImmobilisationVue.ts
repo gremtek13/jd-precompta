@@ -1,7 +1,7 @@
 import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, formatMoney } from './format'
 import {
-  LIBELLES_DES_SORTIES, memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, refusDesExonerationsEnDesaccord, sortieDUnBien,
+  LIBELLES_DES_SORTIES, memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, sortieDUnBien,
   tauxRetenuDeLaSortie, type ConditionsDe151Septies,
   type Fraction, type NatureDeLaSortie, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies, type SortieAJuger,
   type SortieDUnBien,
@@ -19,7 +19,8 @@ import { dateFigee } from './validationExercice'
 // - SORTIE-Q2 (A), Q3 (A), Q4 (A), Q5 (A) : le module (`sortieDUnBien`, `amortissementsDeduits`) ;
 // - SORTIE-Q6 (A) et Q7 (A), les conditions de 151 septies lues (le début d'activité, la case AD validée) : `conditionsDe151Septies` ;
 // - SORTIE2-Q1 (B), qui remplace SORTIE-Q8 (B) : l'exonération retenue se garde avec la sortie, son taux (`tauxDeLaSaisie`), la même
-//   pour toutes les sorties de l'exercice (`exerciceEtProposition`), et la 2035 l'applique : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
+//   pour toutes les sorties de l'exercice (`exerciceEtProposition` : un autre choix se dit, la 2035 les refuse toutes et
+//   `sorties-a-reprendre` retient la validation), et la 2035 l'applique : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
 // - SORTIE-Q9 (A), les écritures au FEC sous des rôles neufs, attendent leur migration : `PHRASE_DES_ECRITURES` ;
 // - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT`.
 
@@ -200,23 +201,34 @@ export const PHRASE_DU_CHOIX_DE_L_EXONERATION =
 export const REFUS_DE_L_EXONERATION_NON_PROPOSEE =
   'L’exonération de l’article 151 septies n’est pas proposée pour cet exercice : décochez-la pour enregistrer la sortie.'
 
+/** L'avis d'un choix autre que celui des autres sorties de l'exercice : il part, la 2035 les refusant toutes jusqu'à ce qu'elles le
+ *  suivent (`sorties-a-reprendre` retient la validation d'ici là). */
+export const avisDesExonerationsEnDesaccord = (annee: number) =>
+  `D’autres sorties de ${annee} gardent un autre choix de l’exonération de l’article 151 septies : tant qu’elles ne suivent pas `
+  + 'celui-ci, la 2035 tait CB et CK et la validation reste retenue (« sorties à reprendre ») — corrigez-les ensuite.'
+
 /** L'exercice de la saisie, la proposition (calculée sur les plus-values nettes, quel que soit le choix gardé des autres sorties), le
- *  taux qui partira et ce qui le refuse avant le clic : une exonération cochée sans proposition, ou un choix autre que celui des
- *  autres sorties de l'exercice (la 2035 les refuserait toutes). */
+ *  taux qui partira, ce qui le refuse avant le clic — une exonération cochée sans proposition — et ce qui se dit sans refuser : un
+ *  choix autre que celui des autres sorties de l'exercice. Le refuser enfermait le cabinet (deux sorties de l'exercice ne pouvaient
+ *  changer de choix ni l'une ni l'autre, ni suivre une proposition qui change) ; la 2035 les refuse toutes d'ici là, et le préalable
+ *  `sorties-a-reprendre` retient la validation (lib/sortiesDeLaValidation.ts). */
 export function exerciceEtProposition(
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[], sorties: readonly SortieEnBase[], bienId: string,
   dossierId: string, s: SortieAJuger, retenue: boolean, conditions: ConditionsLues,
-): { exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; taux: Fraction | null; refusDuTaux: string | null } {
+): {
+  exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; taux: Fraction | null; refusDuTaux: string | null
+  avisDuTaux: string | null
+} {
   const sansChoix = sorties.map((l) => ({ ...l, exoneration_numerateur: null, exoneration_denominateur: null }))
   const pourProposer = exerciceAvecLaSaisie(immobilisations, sansChoix, bienId, dossierId, s, null)
   const proposition = pourProposer.refus.length === 0 ? propositionDeLExercice(pourProposer, conditions) : null
   const taux = retenue && proposition?.proposee ? proposition.taux : null
   const exercice = exerciceAvecLaSaisie(immobilisations, sorties, bienId, dossierId, s, taux)
-  const desaccord = refusDesExonerationsEnDesaccord(exercice.annee)
   const autres = sorties.filter((l) => l.immobilisation_id !== bienId && anneeDe(l.date_sortie) === exercice.annee)
-  const refusDuTaux = retenue && !proposition?.proposee ? REFUS_DE_L_EXONERATION_NON_PROPOSEE
-    : autres.some((l) => !memeTaux(tauxRetenuDeLaSortie(l), taux)) ? desaccord : null
-  return { exercice, proposition, taux, refusDuTaux }
+  const refusDuTaux = retenue && !proposition?.proposee ? REFUS_DE_L_EXONERATION_NON_PROPOSEE : null
+  const avisDuTaux = refusDuTaux === null && autres.some((l) => !memeTaux(tauxRetenuDeLaSortie(l), taux))
+    ? avisDesExonerationsEnDesaccord(exercice.annee) : null
+  return { exercice, proposition, taux, refusDuTaux, avisDuTaux }
 }
 
 /** La proposition de l'article 151 septies, dite ; jamais appliquée. */
