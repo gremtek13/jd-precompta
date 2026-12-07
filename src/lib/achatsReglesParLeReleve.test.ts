@@ -24,7 +24,8 @@ const MODULE = readFileSync(resolve(RACINE, 'src/lib/achatsReglesParLeReleve.ts'
 const sansCommentaires = (sql: string) => sql.replace(/--.*$/gm, '')
 const enSql = (texte: string) => texte.replace(/'/g, "''")
 const CODE = sansCommentaires(MIGRATION)
-const CORPS = CODE.slice(CODE.indexOf(`create function public.${NOM}(`), CODE.indexOf('$$;', CODE.indexOf(`create function public.${NOM}(`)))
+const DEBUT = CODE.search(new RegExp(`create function public\\.${NOM}\\(`, 'i'))
+const CORPS = CODE.slice(DEBUT, CODE.indexOf('$$;', DEBUT))
 
 describe('les achats réglés par le relevé : le drapeau et les fichiers', () => {
   it('reste baissé tant que la migration n’est pas dans l’export ; son retour et son essai sont là', () => {
@@ -52,7 +53,7 @@ describe('les achats réglés par le relevé : le drapeau et les fichiers', () =
 
 describe('les achats réglés par le relevé : la fonction de la migration', () => {
   it('une fonction security definer, stable, au chemin fixé, qui rend un tableau d’identifiants — et rien d’autre', () => {
-    expect(CODE.match(/create function/g)).toHaveLength(1)
+    expect(CODE.match(/create function/gi)).toHaveLength(1)
     expect(CORPS).toContain(`create function public.${NOM}(p_dossier_id uuid) returns uuid[]`)
     const entete = CORPS.slice(0, CORPS.indexOf('as $$'))
     for (const mot of ['language plpgsql', 'stable', 'security definer', 'set search_path = public']) expect(entete, mot).toContain(mot)

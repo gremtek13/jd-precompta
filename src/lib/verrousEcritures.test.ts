@@ -76,6 +76,12 @@ const PORTES_DECLAREES: Record<string, { nature: Nature; raison: string }> = {
     raison: 'Les mois du relevé d’un dossier (fonction `stable`, `security definer`, sans écriture ; migration '
       + '`banque_du_client`, espace client P7), au montage de l’Accueil et de « Mes pièces » du client.',
   },
+  'rpc:achats_regles_par_le_releve': {
+    nature: 'lecture',
+    raison: 'Les factures d’achat que le relevé règle, un identifiant par facture, rien de la banque (fonction `stable`, `security '
+      + 'definer`, sans écriture ; migration préparée `achats_regles_par_le_releve`, ACHREG-Q2 (B)), lue avec « Mes achats » — '
+      + 'derrière `ACHATS_REGLES_PAR_LE_RELEVE_PREVUS`.',
+  },
   'rpc:droits_sur_le_dossier': {
     nature: 'lecture',
     raison: 'Les cases de l’appelant sur un dossier (fonction `stable`, `security definer`, sans écriture ; étape P1), '
