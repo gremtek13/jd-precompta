@@ -16,7 +16,9 @@ import {
   useLettresDuCabinet, type IssueDUnGeste, type LectureDesLettres,
 } from '../../lib/lettresDeMissionLecture'
 import { pdfDeLaLettre } from '../../lib/pdfLettreDeMission'
-import { avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur } from '../../lib/contratAvantLaMission'
+import {
+  avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur, JOURS_DU_RAPPEL_DE_REEXAMEN, lettresAReexaminer,
+} from '../../lib/contratAvantLaMission'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 
 // LES LETTRES DE MISSION, À L'ÉCRAN DU CABINET (ligne 47, lot LM5 ; HISTORIQUE.md, « LM4 » et « LM5 »), derrière
@@ -146,6 +148,7 @@ function Carte({ dossierId }: { dossierId: string }) {
         </div>
       )}
       <DossiersSansLettre lecture={l} aujourdhui={aujourdhui} />
+      <LettresAReexaminer lecture={l} aujourdhui={aujourdhui} />
       <button className="btn btn-outline btn-sm" disabled={enCours || l.modeles.length === 0}
         title={l.modeles.length === 0 ? 'Enregistrer d’abord un modèle.' : undefined}
         onClick={() => ouvrir({ genre: 'lettre', existante: null, remplace: null, saisie: saisieDeLaLettre(null) })}>
@@ -503,6 +506,25 @@ function DossiersSansLettre({ lecture, aujourdhui }: { lecture: Lue; aujourdhui:
       </p>
       <ul className="liste-simple">
         {sans.map((d) => <li key={d.id}>{d.nom} <span className="muted">— {d.constat}</span></li>)}
+      </ul>
+    </>
+  )
+}
+
+// OEC9-Q1 (A) : le réexamen d'une mission reconduite tacitement, rappelé chaque année à la date anniversaire de la lettre
+// (lib/contratAvantLaMission.ts, `lettresAReexaminer`). Un rappel discret, jamais un blocage ; sur la lecture complète seulement.
+function LettresAReexaminer({ lecture, aujourdhui }: { lecture: Lue; aujourdhui: string }) {
+  const rappels = lettresAReexaminer(lecture.clients, lecture.lettres, aujourdhui)
+  if (rappels.length === 0) return null
+  return (
+    <>
+      <h4>Missions reconduites tacitement, à réexaminer</h4>
+      <p className="muted" style={{ fontSize: '0.8rem' }}>
+        Chaque année, à la date anniversaire de la lettre, pendant {JOURS_DU_RAPPEL_DE_REEXAMEN} jours : la mission et ses honoraires
+        se revoient avec le client. Aucun texte ne fixe cette périodicité : c’est la vôtre.
+      </p>
+      <ul className="liste-simple">
+        {rappels.map((r) => <li key={r.id}>{r.nom} <span className="muted">— anniversaire le {formatDate(r.anniversaire)}</span></li>)}
       </ul>
     </>
   )

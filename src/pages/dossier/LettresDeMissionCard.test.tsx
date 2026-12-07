@@ -183,6 +183,26 @@ describe('la carte des lettres de mission', () => {
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
     expect(screen.queryByText('Dossiers sans lettre de mission en vigueur aujourd’hui')).toBeNull()
   })
+
+  // OEC9-Q1 (A) : la mission reconduite tacitement se rappelle chaque année, à la date anniversaire de sa lettre.
+  it('une lettre reconduite tacitement se rappelle à son anniversaire, et se tait le reste de l’année', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    try {
+      vi.setSystemTime(new Date('2026-12-07T10:00:00Z'))
+      etat.lecture = lue({ lettres: [lettre({ date_effet: '2025-12-01', fin_initiale: '2026-11-30', reconduction_tacite: true, premier_exercice: 2025,
+        proposee_le: '2025-11-01T09:00:00Z', acceptee_le: '2025-11-02T09:00:00Z', mode_acceptation: 'papier', document_signe_id: 'd1',
+        empreinte_papier: 'b'.repeat(64), signee_le: '2025-11-02', empreinte: 'a'.repeat(64) })] })
+      const { unmount } = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+      expect(screen.getByText('Missions reconduites tacitement, à réexaminer')).toBeTruthy()
+      expect(screen.getAllByRole('listitem').some((li) => li.textContent === 'Client fictif — anniversaire le 01/12/2026')).toBe(true)
+      unmount()
+      vi.setSystemTime(new Date('2027-03-07T10:00:00Z'))
+      render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+      expect(screen.queryByText('Missions reconduites tacitement, à réexaminer')).toBeNull()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
 })
 
 // L'AVENANT DIT CE QUE CHACUN DE SES FORFAITS CONTINUE (LM7RR-Q1 (A)) : baissé, la nouvelle version n'offre aucun choix ; levé,
