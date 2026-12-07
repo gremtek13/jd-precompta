@@ -60,7 +60,7 @@ const bien = { id: 'b1', libelle: 'Voiture du cabinet', valeur: 30000, date_acqu
 const ligne: VehiculeAuReelEnBase = {
   id: 'v1', dossier_id: 'd1', annee: 2026, immobilisation_id: 'b1', libelle: null, genre: 'voiture_particuliere', norme_co2: 'wltp',
   co2: 130, premiere_mise_en_circulation: '2024-06-01', part_pro_numerateur: 70, part_pro_denominateur: 100,
-  loyer_non_deductible: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00',
+  loyer_non_deductible: null, loyers_de_l_annee: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00',
 }
 const lus = (lignes: VehiculeAuReelEnBase[] = []): LectureDesVehiculesAuReel =>
   ({ dossierId: 'd1', etat: 'lus', lignes, biens: [bien], sorties: new Map(), sortiesDuRegistre: SORTIES_ABSENTES })

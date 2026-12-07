@@ -1,7 +1,7 @@
 import type { BienAmortissable } from './amortissements'
 import { formatMoney } from './format'
 import {
-  moisDeDisposition, partDuLoyerDeLAnnee, partsDeLaDotation, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule, refusDeLaFraction,
+  moisDeDisposition, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule, refusDeLaFraction,
   type GenreFiscal, type NormeCo2, type PartsDeLaDotation, type PlafondDuVehicule,
 } from './plafondDuVehicule'
 import { exerciceQuiFige } from './validationExercice'
@@ -15,7 +15,8 @@ import { CONTRAINTES_DES_VEHICULES_AU_REEL, LONGUEUR_MAXIMALE_DU_LIBELLE, REFUS_
 //      préparée, dit avant le clic, sous ses mots — ceux de la garde mot pour mot (`REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL`), les
 //      contraintes sous des mots de l'écran, chacune nommée (`source`) pour que le test les confronte une à une ;
 //   3. ce que `lib/plafondDuVehicule.ts` calcule pour une ligne et son année (`calculDeLaLigne`) : le plafond, la dotation partagée
-//      (hors du plafond, part personnelle, déductible), ou, pour une location, la part du loyer à réintégrer ; les cas « hors des
+//      (hors du plafond, part personnelle, déductible), ou, pour une location, la part du loyer à réintégrer et la part personnelle
+//      des loyers de l'année (VEHLOC-Q1 (B)) ; les cas « hors des
 //      tableaux » dits sous les mots du module, jamais un défaut.
 // Rien d'ici n'entre dans la 2035 : CC se calcule dans lib/vehiculesAuReelDeLa2035.ts, sur les mêmes fonctions du module.
 
@@ -33,6 +34,8 @@ export type VehiculeAuReelEnBase = {
   part_pro_numerateur: number
   part_pro_denominateur: number
   loyer_non_deductible: number | null
+  /** Un véhicule loué : les loyers TTC de l'année (VEHLOC-Q1 (B)), d'où se tire la part personnelle d'un usage mixte. */
+  loyers_de_l_annee: number | null
   location_debut: string | null
   location_fin: string | null
   /** Tenue par la garde à chaque mise à jour : la version qu'une modification retient (lib/versionLue.ts). */
@@ -41,8 +44,8 @@ export type VehiculeAuReelEnBase = {
 
 /** Les colonnes que l'écran lit, nommées (jamais `*`) : celles de la préparée, sans l'auteur ni la création. */
 export const COLONNES_DES_VEHICULES_AU_REEL = 'id, dossier_id, annee, immobilisation_id, libelle, genre, norme_co2, co2, '
-  + 'premiere_mise_en_circulation, part_pro_numerateur, part_pro_denominateur, loyer_non_deductible, location_debut, location_fin, '
-  + 'modifiee_le'
+  + 'premiere_mise_en_circulation, part_pro_numerateur, part_pro_denominateur, loyer_non_deductible, loyers_de_l_annee, '
+  + 'location_debut, location_fin, modifiee_le'
 
 /** Les colonnes que l'écran écrit (la pose et la modification) : le dossier et l'année à la pose seulement. */
 export type LigneEcrite = Omit<VehiculeAuReelEnBase, 'id' | 'modifiee_le'>
@@ -58,6 +61,7 @@ export function vehiculeDeLaLigne(l: unknown, dossierId: string): VehiculeAuReel
   const r = l as Record<string, unknown>
   // `numeric(14,2)` revient en nombre de PostgREST ; une chaîne serait une autre forme.
   const loyer = r.loyer_non_deductible
+  const loyers = r.loyers_de_l_annee
   if (typeof r.id !== 'string' || r.dossier_id !== dossierId || !Number.isSafeInteger(r.annee)
       || !texteOuNul(r.immobilisation_id) || !texteOuNul(r.libelle)
       || (r.genre !== 'voiture_particuliere' && r.genre !== 'hors_du_plafond')
@@ -65,6 +69,7 @@ export function vehiculeDeLaLigne(l: unknown, dossierId: string): VehiculeAuReel
       || !entierOuNul(r.co2) || !dateOuNulle(r.premiere_mise_en_circulation)
       || !Number.isSafeInteger(r.part_pro_numerateur) || !Number.isSafeInteger(r.part_pro_denominateur)
       || !(loyer === null || (typeof loyer === 'number' && Number.isFinite(loyer)))
+      || !(loyers === null || (typeof loyers === 'number' && Number.isFinite(loyers)))
       || !dateOuNulle(r.location_debut) || !dateOuNulle(r.location_fin) || typeof r.modifiee_le !== 'string') return null
   return r as unknown as VehiculeAuReelEnBase
 }
@@ -87,13 +92,15 @@ export interface SaisieDuVehicule {
   partDenominateur: string
   /** En euros, virgule ou point ; vide : non dite (la 2035 dira « à saisir »). */
   loyerNonDeductible: string
+  /** Les loyers TTC de l'année, en euros ; vides : non dits (sous un usage mixte, la 2035 dira « à saisir »). */
+  loyersDeLAnnee: string
   locationDebut: string
   locationFin: string
 }
 
 export const SAISIE_VIERGE: SaisieDuVehicule = {
   sorte: 'bien', immobilisationId: '', libelle: '', genre: 'voiture_particuliere', norme: '', co2: '', premiereMiseEnCirculation: '',
-  partNumerateur: '', partDenominateur: '', loyerNonDeductible: '', locationDebut: '', locationFin: '',
+  partNumerateur: '', partDenominateur: '', loyerNonDeductible: '', loyersDeLAnnee: '', locationDebut: '', locationFin: '',
 }
 
 /** La saisie d'une ligne lue : ce que « Modifier » remplit. */
@@ -104,6 +111,7 @@ export function saisieDeLaLigne(l: VehiculeAuReelEnBase): SaisieDuVehicule {
     premiereMiseEnCirculation: l.premiere_mise_en_circulation ?? '', partNumerateur: String(l.part_pro_numerateur),
     partDenominateur: String(l.part_pro_denominateur),
     loyerNonDeductible: l.loyer_non_deductible === null ? '' : l.loyer_non_deductible.toFixed(2).replace('.', ','),
+    loyersDeLAnnee: l.loyers_de_l_annee === null ? '' : l.loyers_de_l_annee.toFixed(2).replace('.', ','),
     locationDebut: l.location_debut ?? '', locationFin: l.location_fin ?? '',
   }
 }
@@ -217,6 +225,7 @@ export function jugerLaSaisie(s: SaisieDuVehicule, c: ContexteDeLaSaisie): Jugem
   if (refusDeLaPart !== null) return refuse(refusDeLaPart, { contrainte: 'vehicules_au_reel_part_pro' })
 
   let loyer: number | null = null
+  let loyers: number | null = null
   let debut: string | null = null
   let fin: string | null = null
   if (s.sorte === 'location') {
@@ -235,6 +244,10 @@ export function jugerLaSaisie(s: SaisieDuVehicule, c: ContexteDeLaSaisie): Jugem
     if (loyer !== null && s.genre !== 'voiture_particuliere') {
       return refuse('Hors du plafond, rien du loyer n’est non déductible au titre de l’art. 39, 4 : laissez la part vide.', { contrainte: 'vehicules_au_reel_loyer' })
     }
+    // Les loyers TTC de l'année (VEHLOC-Q1 (B)) : vides, la 2035 les dit « à saisir » sous un usage mixte.
+    const ls = montantSaisi(s.loyersDeLAnnee)
+    if (ls === null) return refuse('Les loyers TTC de l’année sont un montant positif en euros, au centime.', { contrainte: 'vehicules_au_reel_loyers' })
+    loyers = ls ?? null
     debut = s.locationDebut
     fin = s.locationFin === '' ? null : s.locationFin
     if (!DATE.test(debut) || (fin !== null && !DATE.test(fin))) return refuse('Les dates de la location ne sont pas des dates.', { saisie: 'nombre' })
@@ -256,7 +269,8 @@ export function jugerLaSaisie(s: SaisieDuVehicule, c: ContexteDeLaSaisie): Jugem
   const ligne: LigneEcrite = {
     dossier_id: c.dossierId, annee: c.annee, immobilisation_id: bien?.id ?? null, libelle, genre: s.genre,
     norme_co2: s.norme === '' ? null : s.norme, co2: co2 ?? null, premiere_mise_en_circulation: circulation,
-    part_pro_numerateur: n!, part_pro_denominateur: d!, loyer_non_deductible: loyer, location_debut: debut, location_fin: fin,
+    part_pro_numerateur: n!, part_pro_denominateur: d!, loyer_non_deductible: loyer, loyers_de_l_annee: loyers,
+    location_debut: debut, location_fin: fin,
   }
   return { ok: true, ligne, designation: designation(ligne.immobilisation_id, libelle, c.biens) }
 }
@@ -294,7 +308,7 @@ export const PHRASE_DU_LIBELLE = 'Une désignation courte (« Location longue du
 
 export type CalculDeLaLigne =
   | { sorte: 'bien'; plafond: PlafondDuVehicule; parts: PartsDeLaDotation | null; phrases: string[] }
-  | { sorte: 'location'; loyerDeLAnnee: number | null; phrases: string[] }
+  | { sorte: 'location'; loyerDeLAnnee: number | null; partPersonnelleDesLoyers: number | null; phrases: string[] }
   | { sorte: 'illisible'; phrases: string[] }
 
 const euros = (centimes: number) => formatMoney(centimes / 100)
@@ -306,19 +320,41 @@ export function calculDeLaLigne(l: VehiculeAuReelEnBase, biens: readonly BienDuR
     if (l.location_debut === null) return { sorte: 'illisible', phrases: ['La location n’a pas de date de début.'] }
     const mois = moisDeDisposition(l.location_debut, l.location_fin, l.annee)
     if (typeof mois !== 'number') return { sorte: 'illisible', phrases: [mois.refus] }
+    let horsPlafond: number | null
+    const phrases: string[] = []
     if (l.genre === 'hors_du_plafond') {
-      return { sorte: 'location', loyerDeLAnnee: 0, phrases: ['Hors du plafond : rien du loyer n’est à réintégrer au titre de l’art. 39, 4.'] }
+      horsPlafond = 0
+      phrases.push('Hors du plafond : rien du loyer n’est à réintégrer au titre de l’art. 39, 4.')
+    } else if (l.loyer_non_deductible === null) {
+      horsPlafond = null
+      phrases.push(`${mois} mois de disposition en ${l.annee} ; la part annuelle non déductible du loyer est à saisir (le bailleur la communique).`)
+    } else {
+      const part = partDuLoyerDeLAnnee(Math.round(l.loyer_non_deductible * 100), mois)
+      if (typeof part !== 'number') return { sorte: 'illisible', phrases: [part.refus] }
+      horsPlafond = part
+      phrases.push(`Loyer à réintégrer pour ${l.annee} : ${euros(part)} (${mois} mois de disposition sur 12, la part annuelle étant de `
+        + `${formatMoney(l.loyer_non_deductible)}, BOI-BNC-BASE-40-60-40-20, § 210).`)
     }
-    if (l.loyer_non_deductible === null) {
-      return { sorte: 'location', loyerDeLAnnee: null, phrases: [`${mois} mois de disposition en ${l.annee} ; la part annuelle non déductible du loyer est à saisir (le bailleur la communique).`] }
+    // La part personnelle des loyers d'un usage mixte (VEHLOC-Q1 (B)) : sur les loyers TTC de l'année, la part non déductible ôtée
+    // d'abord — `partsDuLoyer`, le calcul même de la 2035 (lib/vehiculesAuReelDeLa2035.ts).
+    let partPersonnelle: number | null = 0
+    if (l.part_pro_numerateur !== l.part_pro_denominateur) {
+      if (l.loyers_de_l_annee === null) {
+        partPersonnelle = null
+        phrases.push(`Usage en partie personnel : les loyers TTC de ${l.annee} sont à saisir, leur part personnelle s’en tire `
+          + '(BOI-BNC-BASE-40-10, § 240) ; les pièces de loyer n’en portent pas.')
+      } else if (horsPlafond === null) {
+        partPersonnelle = null
+      } else {
+        const parts = partsDuLoyer(Math.round(l.loyers_de_l_annee * 100), horsPlafond, fraction)
+        if ('refus' in parts) return { sorte: 'illisible', phrases: [...phrases, parts.refus] }
+        partPersonnelle = parts.partPersonnelle
+        phrases.push(`Part personnelle des loyers de ${l.annee} : ${euros(parts.partPersonnelle)} (${formatMoney(l.loyers_de_l_annee)} `
+          + `de loyers TTC, la part non déductible ôtée, part professionnelle ${partDite(l.part_pro_numerateur, l.part_pro_denominateur)} ; `
+          + 'BOI-BNC-BASE-40-10, § 240) ; les pièces de loyer n’en portent pas.')
+      }
     }
-    const part = partDuLoyerDeLAnnee(Math.round(l.loyer_non_deductible * 100), mois)
-    if (typeof part !== 'number') return { sorte: 'illisible', phrases: [part.refus] }
-    return {
-      sorte: 'location', loyerDeLAnnee: part,
-      phrases: [`Loyer à réintégrer pour ${l.annee} : ${euros(part)} (${mois} mois de disposition sur 12, la part annuelle étant de `
-        + `${formatMoney(l.loyer_non_deductible)}, BOI-BNC-BASE-40-60-40-20, § 210).`],
-    }
+    return { sorte: 'location', loyerDeLAnnee: horsPlafond, partPersonnelleDesLoyers: partPersonnelle, phrases }
   }
   const bien = biens.find((b) => b.id === l.immobilisation_id)
   if (!bien) return { sorte: 'illisible', phrases: ['Le bien de cette ligne n’est pas au registre lu.'] }

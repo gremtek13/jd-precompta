@@ -3268,7 +3268,7 @@ const TABLES: Record<string, Ligne[]> = {
   vehicules_au_reel: [{
     id: 'vr-d7', dossier_id: 'd7', annee: 2026, immobilisation_id: null, libelle: 'Berline en location longue durée', genre: 'voiture_particuliere',
     norme_co2: 'wltp', co2: 152, premiere_mise_en_circulation: '2025-03-01', part_pro_numerateur: 4, part_pro_denominateur: 5,
-    loyer_non_deductible: 1840.5, location_debut: '2026-01-01', location_fin: '2026-12-31', modifiee_le: '2026-02-03T09:00:00Z',
+    loyer_non_deductible: 1840.5, loyers_de_l_annee: null, location_debut: '2026-01-01', location_fin: '2026-12-31', modifiee_le: '2026-02-03T09:00:00Z',
   }],
   // Les déductions du médecin de la généraliste du banc (d13, servie sous le drapeau seulement, conception 67).
   deductions_du_medecin: [{

@@ -1647,7 +1647,7 @@ describe('pointsDeLaChecklist — les véhicules aux frais réels à reprendre (
   const location = {
     id: 'l1', dossier_id: 'd1', annee: 2025, immobilisation_id: null, libelle: 'LLD 308', genre: 'voiture_particuliere' as const,
     norme_co2: 'wltp' as const, co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 1, part_pro_denominateur: 1,
-    loyer_non_deductible: null, location_debut: '2025-06-01', location_fin: null, modifiee_le: '2025-01-02T10:00:00Z',
+    loyer_non_deductible: null, loyers_de_l_annee: null, location_debut: '2025-06-01', location_fin: null, modifiee_le: '2025-01-02T10:00:00Z',
   }
   const lus = { etat: 'lus' as const, vehicules: [location], sorties: SORTIES_ABSENTES }
 

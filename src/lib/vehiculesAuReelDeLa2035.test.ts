@@ -13,8 +13,7 @@ import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import {
-  MOTS_DES_VEHICULES_AU_REEL, reintegrationDeCC, reintegrationsDesVehiculesPourLa2035, VEHICULES_AU_REEL_ABSENTS,
-  type VehiculesAuReel,
+  MOTS_DES_VEHICULES_AU_REEL, reintegrationDeCC, reintegrationsDesVehiculesPourLa2035, VEHICULES_AU_REEL_ABSENTS, type VehiculesAuReel,
 } from './vehiculesAuReelDeLa2035'
 import type { VehiculeAuReelEnBase } from './vehiculesAuReelVue'
 import type { Immobilisation, VehiculeDossier } from './types'
@@ -31,12 +30,12 @@ const bien = (o: Partial<Immobilisation> = {}): Immobilisation => ({
 // Une voiture particulière WLTP de 120 g, acquise en 2024 : le plafond de 18 300 € (CGI art. 39, 4, 1°, a ; notice 2035, renvoi 17).
 const auReel = (o: Partial<VehiculeAuReelEnBase> = {}): VehiculeAuReelEnBase => ({
   id: 'v1', dossier_id: 'd1', annee: 2024, immobilisation_id: 'b1', libelle: null, genre: 'voiture_particuliere', norme_co2: 'wltp',
-  co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 3, part_pro_denominateur: 4, loyer_non_deductible: null,
+  co2: 120, premiere_mise_en_circulation: '2023-11-15', part_pro_numerateur: 3, part_pro_denominateur: 4, loyer_non_deductible: null, loyers_de_l_annee: null,
   location_debut: null, location_fin: null, modifiee_le: '2024-01-02T10:00:00Z', ...o,
 })
 
 const location = (o: Partial<VehiculeAuReelEnBase> = {}): VehiculeAuReelEnBase => auReel({
-  id: 'l1', immobilisation_id: null, libelle: 'LLD 308', part_pro_numerateur: 1, part_pro_denominateur: 1, loyer_non_deductible: 2340,
+  id: 'l1', immobilisation_id: null, libelle: 'LLD 308', part_pro_numerateur: 1, part_pro_denominateur: 1, loyer_non_deductible: 2340, loyers_de_l_annee: null,
   location_debut: '2024-06-01', location_fin: null, ...o,
 })
 
@@ -120,7 +119,7 @@ describe('un bien du registre : le plafond d’abord, puis la part personnelle (
       annee: 2024, centimes: 245_500, refus: [], aSaisir: [],
       vehicules: [{
         vehiculeId: 'v1', libelle: 'Berline', sorte: 'bien', dotationHorsPlafond: 154_000, dotationPartPersonnelle: 91_500,
-        loyerNonDeductible: 0, total: 245_500,
+        loyerNonDeductible: 0, loyerPartPersonnelle: 0, total: 245_500,
       }],
     })
     const { valeurs } = valeursDesCases(d, [SAISIE_CC])
@@ -136,7 +135,7 @@ describe('un bien du registre : le plafond d’abord, puis la part personnelle (
     const d = declarer(lus(auReel(), auReel({ id: 'v2', annee: 2025, part_pro_numerateur: 1, part_pro_denominateur: 1 })), { annee: 2025 })
     expect(d.reintegrationsDesVehicules?.vehicules).toEqual([{
       vehiculeId: 'v2', libelle: 'Berline', sorte: 'bien', dotationHorsPlafond: 154_000, dotationPartPersonnelle: 0,
-      loyerNonDeductible: 0, total: 154_000,
+      loyerNonDeductible: 0, loyerPartPersonnelle: 0, total: 154_000,
     }])
   })
 
@@ -162,7 +161,7 @@ describe('un véhicule loué : la part non déductible communiquée, au prorata 
     const d = declarer(lus(location()), { biens: [] })
     expect(d.reintegrationsDesVehicules?.vehicules).toEqual([{
       vehiculeId: 'l1', libelle: 'LLD 308', sorte: 'location', dotationHorsPlafond: 0, dotationPartPersonnelle: 0,
-      loyerNonDeductible: 136_500, total: 136_500,
+      loyerNonDeductible: 136_500, loyerPartPersonnelle: 0, total: 136_500,
     }])
     expect(valeursDesCases(d, AUCUNE_SAISIE_2035).valeurs.get('CC')).toBe(1365)
   })
@@ -218,5 +217,42 @@ describe('ce qui se refuse, et tait CC entière (VEH2035-Q2)', () => {
     const r = reintegrationsDesVehiculesPourLa2035(2024, [auReel()], [bien({ date_acquisition: '2021-01-01' })], [], sorties)
     expect(r.refus).toHaveLength(1)
     expect(r.refus[0].refus).toMatch(/sorti avant cette année/)
+  })
+})
+
+describe('VEHLOC-Q1 (B) : la part personnelle des loyers d’un véhicule loué en usage mixte', () => {
+  const loue = (o: Partial<VehiculeAuReelEnBase> = {}) => location({
+    annee: 2024, location_debut: '2024-01-01', location_fin: null, genre: 'voiture_particuliere', loyer_non_deductible: 1200,
+    loyers_de_l_annee: 6000, part_pro_numerateur: 70, part_pro_denominateur: 100, ...o,
+  })
+
+  it('se tire des loyers TTC moins la part non déductible : 6 000 €, 1 200 €, 70 % → 1 440 €, CC reçoit 2 640 €', () => {
+    const r = reintegrationsDesVehiculesPourLa2035(2024, [loue()], [], [], SORTIES_ABSENTES)
+    expect(r.refus).toEqual([])
+    expect(r.aSaisir).toEqual([])
+    expect(r.vehicules).toEqual([{
+      vehiculeId: 'l1', libelle: 'LLD 308', sorte: 'location', dotationHorsPlafond: 0, dotationPartPersonnelle: 0,
+      loyerNonDeductible: 120_000, loyerPartPersonnelle: 144_000, total: 264_000,
+    }])
+    expect(reintegrationDeCC(r)).toBe(264_000)
+  })
+
+  it('hors du plafond, la part personnelle porte sur les loyers entiers', () => {
+    const r = reintegrationsDesVehiculesPourLa2035(2024, [loue({ genre: 'hors_du_plafond', norme_co2: null, co2: null, loyer_non_deductible: null })], [], [], SORTIES_ABSENTES)
+    expect(r.vehicules[0]).toMatchObject({ loyerNonDeductible: 0, loyerPartPersonnelle: 180_000, total: 180_000 })
+  })
+
+  it('un usage entièrement professionnel ne lit pas les loyers ; des loyers non dits sous un usage mixte sont « à saisir »', () => {
+    const plein = reintegrationsDesVehiculesPourLa2035(2024, [loue({ part_pro_numerateur: 1, part_pro_denominateur: 1, loyers_de_l_annee: null })], [], [], SORTIES_ABSENTES)
+    expect(plein.vehicules[0]).toMatchObject({ loyerNonDeductible: 120_000, loyerPartPersonnelle: 0, total: 120_000 })
+    const mixte = reintegrationsDesVehiculesPourLa2035(2024, [loue({ loyers_de_l_annee: null })], [], [], SORTIES_ABSENTES)
+    expect(mixte.aSaisir).toEqual([{ vehiculeId: 'l1', libelle: 'LLD 308', quoi: 'loyers_de_l_annee' }])
+    expect(reintegrationDeCC(mixte)).toBe(0)
+  })
+
+  it('une part non déductible qui passe les loyers de l’année se refuse, et CC ne reçoit rien', () => {
+    const r = reintegrationsDesVehiculesPourLa2035(2024, [loue({ loyers_de_l_annee: 1000 })], [], [], SORTIES_ABSENTES)
+    expect(r.refus).toEqual([{ vehiculeId: 'l1', libelle: 'LLD 308', refus: 'La part non déductible passe les loyers de l’année : relire le contrat.' }])
+    expect(reintegrationDeCC(r)).toBe(0)
   })
 })

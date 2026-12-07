@@ -4,8 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { DENOMINATEUR_MAXIMUM, PREMIERE_IMMATRICULATION_WLTP } from './plafondDuVehicule'
 import {
   CONTRAINTES_DES_VEHICULES_AU_REEL, LONGUEUR_MAXIMALE_DU_LIBELLE, REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL,
-  VEHICULES_AU_REEL_PREVUS,
-} from './vehiculesAuReelEnBase'
+  VEHICULES_AU_REEL_PREVUS, REFUS_DU_BAREME_SOUS_LES_FRAIS_REELS } from './vehiculesAuReelEnBase'
 
 // LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, la préparée 28) : le drapeau, la pureté du module, ses mots
 // confrontés au texte de la migration préparée et à son essai, et les bornes de la table confrontées au module de calcul. Ce que
@@ -60,7 +59,7 @@ describe('le véhicule aux frais réels, en base : les mots de la garde', () => 
 describe('le véhicule aux frais réels, en base : les contraintes de ligne', () => {
   it('chaque contrainte nommée de la table est au module, et éprouvée par l’essai sous son nom', () => {
     const nommees = [...TABLE.matchAll(/constraint (\w+) (?:check|unique)\b/g)].map((m) => m[1])
-    expect(nommees.length).toBe(13)
+    expect(nommees.length).toBe(14)
     expect([...nommees].sort()).toEqual([...CONTRAINTES_DES_VEHICULES_AU_REEL].sort())
     for (const c of CONTRAINTES_DES_VEHICULES_AU_REEL) expect(ESSAI.includes(`constraint "${c}"`), c).toBe(true)
   })
@@ -81,5 +80,12 @@ describe('le véhicule aux frais réels, en base : les contraintes de ligne', ()
     expect(policies.map((p) => p[1])).toEqual(['vehicules_au_reel_cabinet'])
     expect(policies[0][2]).toMatch(/for all to authenticated using \(public\.admin_du_dossier\(dossier_id\)\) with check \(public\.admin_du_dossier\(dossier_id\)\)/)
     expect(MIGRATION).not.toMatch(/client_du_dossier|droits_sur_le_dossier|gere_les_ventes|gere_la_banque/)
+  })
+})
+
+describe('le refus inverse de la préparée 35 (VEHPLAF-Q7 (A))', () => {
+  it('se dit mot pour mot, sous le code 23514', () => {
+    const texte = readFileSync(new URL('../../supabase/preparees/20261207170000_bareme_hors_des_vehicules_au_reel.sql', import.meta.url), 'utf8')
+    expect(texte).toContain(`raise exception '${REFUS_DU_BAREME_SOUS_LES_FRAIS_REELS.replaceAll("'", "''")}' using errcode = '23514'`)
   })
 })

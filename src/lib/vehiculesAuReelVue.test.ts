@@ -20,7 +20,7 @@ const bien = (b: Partial<BienDuRegistre> = {}): BienDuRegistre => ({
 const ligne = (l: Partial<VehiculeAuReelEnBase> = {}): VehiculeAuReelEnBase => ({
   id: 'v1', dossier_id: 'd1', annee: 2026, immobilisation_id: 'b1', libelle: null, genre: 'voiture_particuliere', norme_co2: 'wltp',
   co2: 130, premiere_mise_en_circulation: '2024-06-01', part_pro_numerateur: 70, part_pro_denominateur: 100,
-  loyer_non_deductible: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00', ...l,
+  loyer_non_deductible: null, loyers_de_l_annee: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00', ...l,
 })
 const contexte = (c: Partial<ContexteDeLaSaisie> = {}): ContexteDeLaSaisie => ({
   dossierId: 'd1', annee: 2026, anneesValidees: [], auBareme: false, biens: [bien()], lignes: [], remplace: null, ...c,
@@ -105,6 +105,8 @@ describe('les refus dits avant le clic', () => {
       [location({ libelle: 'LLD\tn° 1' }), contexte(), 'vehicules_au_reel_libelle'],
       [location({ loyerNonDeductible: '-3' }), contexte(), 'vehicules_au_reel_loyer'],
       [location({ genre: 'hors_du_plafond', loyerNonDeductible: '100' }), contexte(), 'vehicules_au_reel_loyer'],
+      [location({ loyersDeLAnnee: '-3' }), contexte(), 'vehicules_au_reel_loyers'],
+      [location({ loyersDeLAnnee: '12,345' }), contexte(), 'vehicules_au_reel_loyers'],
       [location({ locationFin: '2026-04-01' }), contexte(), 'vehicules_au_reel_location'],
       [location({ locationDebut: '2027-01-01' }), contexte(), 'vehicules_au_reel_location_dans_l_annee'],
       [location({ locationDebut: '2024-01-01', locationFin: '2025-12-31' }), contexte(), 'vehicules_au_reel_location_dans_l_annee'],
@@ -175,5 +177,30 @@ describe('le calcul de l’année', () => {
     expect(c).toMatchObject({ sorte: 'location', loyerDeLAnnee: 90000 })
     expect(calculDeLaLigne({ ...loue, loyer_non_deductible: null }, [], null)).toMatchObject({ loyerDeLAnnee: null })
     expect(calculDeLaLigne({ ...loue, loyer_non_deductible: null }, [], null).phrases[0]).toContain('à saisir')
+  })
+})
+
+describe('VEHLOC-Q1 (B) : les loyers TTC de l’année', () => {
+  it('se saisissent pour une location, au centime ; vides, ils ne sont pas dits', () => {
+    expect(jugerLaSaisie(location({ loyersDeLAnnee: '6 000,50' }), contexte())).toMatchObject({ ok: true, ligne: { loyers_de_l_annee: 6000.5 } })
+    expect(jugerLaSaisie(location({ loyersDeLAnnee: '' }), contexte())).toMatchObject({ ok: true, ligne: { loyers_de_l_annee: null } })
+  })
+
+  it('donnent la part personnelle d’un usage mixte, la part non déductible ôtée d’abord, et l’écran le dit', () => {
+    const loue = ligne({
+      immobilisation_id: null, libelle: 'LLD n° 1', location_debut: '2026-01-01', location_fin: null, loyer_non_deductible: 1200,
+      loyers_de_l_annee: 6000, part_pro_numerateur: 70, part_pro_denominateur: 100,
+    })
+    const c = calculDeLaLigne(loue, [], null)
+    expect(c).toMatchObject({ sorte: 'location', loyerDeLAnnee: 120_000, partPersonnelleDesLoyers: 144_000 })
+    expect(c.phrases.join(' ')).toContain('BOI-BNC-BASE-40-10, § 240')
+    const sans = calculDeLaLigne({ ...loue, loyers_de_l_annee: null }, [], null)
+    expect(sans).toMatchObject({ partPersonnelleDesLoyers: null })
+    expect(sans.phrases.join(' ')).toContain('sont à saisir')
+    expect(calculDeLaLigne({ ...loue, loyers_de_l_annee: 1000 }, [], null).sorte).toBe('illisible')
+  })
+
+  it('« Modifier » les remet dans le champ', () => {
+    expect(saisieDeLaLigne(ligne({ immobilisation_id: null, libelle: 'L', location_debut: '2026-01-01', loyers_de_l_annee: 6000.5 })).loyersDeLAnnee).toBe('6000,50')
   })
 })

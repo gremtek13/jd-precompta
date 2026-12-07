@@ -105,6 +105,7 @@ import {
 } from './assurancesVieEnCharge'
 import { cibleDesImpotsPersonnels, detailDesImpotsPersonnelsEnCharge, impotsPersonnelsEnCharge, LIBELLE_IMPOTS_PERSONNELS_EN_CHARGE } from './impotsPersonnelsEnCharge'
 import { detailDuPetitOutillageAuDelaDuSeuil, LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, petitOutillageAuDelaDuSeuil } from './petitOutillageAuDelaDuSeuil'
+import { detailDesLoyersAvecUnePart, LIBELLE_LOYERS_DE_VEHICULES_AVEC_UNE_PART, loyersAvecUnePart } from './loyersDesVehiculesLoues'
 import { detailDeLaMiseEnServiceAvantLAcquisition, LIBELLE_MISE_EN_SERVICE_AVANT_L_ACQUISITION, miseEnServiceAvantLAcquisition } from './miseEnServiceAvantLAcquisition'
 import { biensInscritsSousLeSeuil, detailDesBiensInscritsSousLeSeuil, LIBELLE_BIEN_INSCRIT_SOUS_LE_SEUIL } from './bienInscritSousLeSeuil'
 import {
@@ -1397,6 +1398,20 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'petit-outillage-au-dela-du-seuil', label: LIBELLE_PETIT_OUTILLAGE_AU_DELA_DU_SEUIL, action: 'Voir les candidates à l’immobilisation',
         nb: achats.length, cible: 'immobilisations' as const, severite: 'attention' as const,
         detail: detailDuPetitOutillageAuDelaDuSeuil(achats),
+      }]
+    })(),
+    // ── LES PIÈCES DE LOYER D'UN VÉHICULE LOUÉ AUX FRAIS RÉELS (VEHLOC-Q1 (B), 07/12/2026 ; lib/loyersDesVehiculesLoues.ts) : une
+    // pièce rangée en location qui porte une part personnelle, dans une année qui tient un véhicule loué au réel — la part des loyers
+    // se tire de la ligne du véhicule, la pièce la retirerait une seconde fois. Une attention, jamais un préalable ; muette tant que
+    // les véhicules ne sont pas lus (le drapeau baissé ; illisibles, `vehicules-au-reel-a-reprendre` le dit).
+    ...(() => {
+      const loyers = loyersAvecUnePart({
+        pieces: validesQuiComptent, categories, frontiere,
+        vehicules: d.vehiculesAuReel.etat === 'lus' ? d.vehiculesAuReel.vehicules : [],
+      })
+      return [{
+        id: 'loyers-de-vehicules-avec-une-part', label: LIBELLE_LOYERS_DE_VEHICULES_AVEC_UNE_PART, action: 'Voir ces pièces',
+        nb: loyers.length, cible: 'pieces' as const, severite: 'attention' as const, detail: detailDesLoyersAvecUnePart(loyers),
       }]
     })(),
     // ── LA CONTRIBUTION À LA FORMATION PROFESSIONNELLE RESTÉE EN BK (comparaison n° 6, SOC-043, PAMC-023 ;

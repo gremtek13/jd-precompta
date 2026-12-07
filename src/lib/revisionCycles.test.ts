@@ -346,6 +346,8 @@ describe('le rangement des contrôles existants', () => {
       'assurances-vie-a-confirmer',
       // NOT-084 (04/12/2026, comparaison n° 8) : un impôt personnel probable classé sous une catégorie de charge.
       'impots-personnels-en-charge',
+      // VEHLOC-Q1 (B) (07/12/2026) : une pièce de location qui porte une part dans une année au véhicule loué aux frais réels.
+      'loyers-de-vehicules-avec-une-part',
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
