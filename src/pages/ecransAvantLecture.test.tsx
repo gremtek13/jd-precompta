@@ -830,6 +830,9 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/ComptesBancairesCard.tsx': 'drapeau `COMPTES_BANCAIRES_PREVUS` baissé : ne rend ni ne lit rien ; levé, son propre '
     + 'test (ComptesBancairesCard.test.tsx) éprouve « Chargement… » avant la lecture et aucun geste sur une lecture illisible ; '
     + 'n’écrit que sur « Créer le compte » et « Enregistrer la correction »',
+  'components/DossiersSansLettreDuCabinet.tsx': 'montée sous la liste des dossiers, ne lit qu’avec `actif` (le module des honoraires '
+    + 'ouvert et la liste revenue sans erreur) ; son test (DossiersSansLettreDuCabinet.test.tsx) éprouve qu’elle se tait avant le retour '
+    + 'de la lecture et qu’une lecture illisible le dit sans rien compter ; n’écrit rien (OEC9-Q1 (A))',
   'pages/dossier/LettresDeMissionCard.tsx': 'drapeau `LETTRES_DE_MISSION_PREVUES` baissé : ne rend ni ne lit rien ; levé, montée '
     + 'dans le seul dossier du cabinet, son test (LettresDeMissionCard.test.tsx) éprouve « Chargement… » avant la lecture et aucun '
     + 'geste sur une lecture illisible ; n’écrit que sur ses gestes, chacun par sa fonction SQL',
