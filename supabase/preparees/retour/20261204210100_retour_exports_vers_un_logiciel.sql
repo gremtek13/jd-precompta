@@ -1,7 +1,7 @@
 -- RETOUR ARRIÈRE DE `exports_vers_un_logiciel` (EXP-Q3 (A), le journal des exports ; conception 57, § 11) — DESTRUCTIF, À
 -- ACCORDER PAR LE CABINET, À COLLER dans l'éditeur SQL de Supabase, dans une transaction, avec sa ligne d'historique (le texte
--- retire une table, sa garde et une fonction). La migration : supabase/preparees/20261204210000_exports_vers_un_logiciel.sql
--- (préparée le 04/12/2026, pas appliquée) ; le récit : HISTORIQUE.md, « 04/12/2026 — EXP-Q3 : LE JOURNAL DES EXPORTS
+-- retire une table, sa garde et une fonction). La migration : supabase/schema/20261207200000_exports_vers_un_logiciel.sql
+-- (préparée le 04/12/2026, en production depuis le 07/12/2026, 298) ; le récit : HISTORIQUE.md, « 04/12/2026 — EXP-Q3 : LE JOURNAL DES EXPORTS
 -- (PRÉPARÉE, PAS APPLIQUÉE) ».
 --
 -- L'ORDRE : D'ABORD l'application, son drapeau baissé (`JOURNAL_DES_EXPORTS_PREVU`, le fichier de la migration sorti de

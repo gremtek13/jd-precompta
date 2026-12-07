@@ -2753,8 +2753,8 @@ export interface ReglagesDExport {
   regle_le: string
 }
 
-// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, préparée le 04/12/2026,
-// pas appliquée — lib/journalDesExports.ts, `JOURNAL_DES_EXPORTS_PREVU`, baissé). Une ligne par export parti ; aucune colonne de
+// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, en production depuis le
+// 07/12/2026, 298 — lib/journalDesExports.ts, `JOURNAL_DES_EXPORTS_PREVU`, levé). Une ligne par export parti ; aucune colonne de
 // texte libre. Écrite par `noter_export_vers_un_logiciel` seule, jamais réécrite ni retirée (sa garde) ; partie avec son dossier ;
 // lue par le cabinet du dossier, jamais par un client.
 export interface ExportVersUnLogiciel {

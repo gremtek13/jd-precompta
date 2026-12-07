@@ -73,7 +73,7 @@ import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 // au chargement ; illisibles, l'écran dit qu'il n'en sait rien). Quadra et le TRA, derrière leurs drapeaux baissés, restent à
 // l'exercice entier : la période s'y ajoutera avec leur essai.
 //
-// LE JOURNAL DES EXPORTS (EXP-Q3 (A), lib/journalDesExports.ts), derrière `JOURNAL_DES_EXPORTS_PREVU` BAISSÉ : baissé, l'écran
+// LE JOURNAL DES EXPORTS (EXP-Q3 (A), lib/journalDesExports.ts), derrière `JOURNAL_DES_EXPORTS_PREVU`, LEVÉ le 07/12/2026 (298) : baissé, l'écran
 // d'hier, qui dit que l'application ne garde pas la trace des périodes exportées. Levé, l'ouverture lit les exports notés du
 // dossier pour le logiciel sur l'exercice (« Lecture du journal des exports… » tant qu'ils ne sont pas revenus) ; pour la période
 // choisie, l'exercice entier compris, chaque export noté qui la recoupe d'un jour se dit en attention — « déjà exportée le … par

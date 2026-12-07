@@ -14,7 +14,7 @@ import type { ExportVersUnLogiciel } from './types'
 // REJETTE : une lecture refusée, partielle, d'un autre dossier ou d'une forme que la base ne donne pas revient « illisible »,
 // avec son motif, et l'écran n'en tire alors aucune attention — jamais un « aucun export noté » sur ce qu'il n'a pas lu en
 // entier ; une note refusée revient avec son motif, et le fichier, parti, reste parti. Drapeau `JOURNAL_DES_EXPORTS_PREVU`
-// baissé, rien ne part vers la base : la table n'existe pas.
+// baissé (l'état d'avant le 07/12/2026, gardé éprouvé), rien ne part vers la base.
 
 /** Ce qui se dit quand la note n'a pas abouti sans motif de la base. */
 export const NOTE_NON_ECRITE = 'la note n’a pas pu s’écrire'

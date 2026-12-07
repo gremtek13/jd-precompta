@@ -867,10 +867,10 @@ export function auPlanDesReglagesDExport(table: string, prevus: boolean): boolea
   return prevus || !(TABLES_DES_REGLAGES_D_EXPORT as readonly string[]).includes(table)
 }
 
-// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, préparée le 04/12/2026,
-// pas appliquée : supabase/preparees/20261204210000_exports_vers_un_logiciel.sql) : chaque export parti, sa période, ses nombres
+// LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, en production depuis le
+// 07/12/2026, 298 : supabase/schema/20261207200000_exports_vers_un_logiciel.sql) : chaque export parti, sa période, ses nombres
 // et ses deux empreintes, qui et quand. Sous le drapeau de la migration (`JOURNAL_DES_EXPORTS_PREVU`, src/lib/journalDesExports.ts),
-// BAISSÉ : la table n'est pas au plan — la lire avant la migration ferait échouer toute sauvegarde. Sa relation au dossier
+// LEVÉ le 07/12/2026 : la table est au plan ; baissé, elle n'y serait pas — la lire sans la migration ferait échouer toute sauvegarde. Sa relation au dossier
 // (cascade), son rang (juste après les réglages de l'export, une place qu'aucun voisin ne fixe, après le dossier), son chemin,
 // direct ; aucune vague ; sa clé est la commune, `id`. La restauration la réinsère par la porte que sa policy et sa garde ouvrent
 // au super-administrateur (`exports_vers_un_logiciel_restauration`), son auteur et son instant tels qu'ils ont été écrits : un

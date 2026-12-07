@@ -1378,6 +1378,28 @@ fonctions de plus). Une seconde application se refuse sous la garde de tête ; `
 `caseDossier.sql` 79/79, `rls.sql` 346 · 1 573 · 0 · 216 sur 216, 7 EN ATTENTE. Son retour reste dans
 `supabase/preparees/retour/` (un élargissement, à coller).
 
+**Par l'outil, `20261207200000_exports_vers_un_logiciel` (298, EXPJ)** — VERSION PROVISOIRE, celle de la répétition : le fichier
+prend la version que porte sa ligne d'historique, et le commit qui le range ici ne se fusionne qu'après l'application, sur
+l'accord du cabinet (EXPJ-migration (A), 07/12/2026, après EXPPER-Q3 (A)). Le journal des exports vers un logiciel comptable : une
+table neuve (`exports_vers_un_logiciel`, une ligne par fichier parti, aucune colonne de texte libre), sa garde aux droits de
+l'appelant (sans la porte d'accès devant les gardes, qui ne vise qu'une garde `security definer`), la fonction qui note
+(`noter_export_vers_un_logiciel`, aux droits du propriétaire, l'accès jugé avant toute lecture), deux policies à `authenticated`
+(la lecture au cabinet du dossier, la réinsertion au super-administrateur), aucune branche client ; la restrictive `deux_facteurs`
+sous condition, pas posée (la double authentification exigée n'est pas en base ; sa boucle la posera). Aucune fonction ni table
+d'hier remplacée, aucune ligne écrite, aucune table du socle touchée. Elle entre ici sous sa version, texte inchangé à l'octet
+(24 604 caractères, une seule instruction, `47d5231bc750128aad88f037416d51e4`, l'empreinte du fichier préparé). Les trois
+contrôles attendus, relevés sur une copie de `copie_a_293` portée à 297 (dérive `00de9575…`, celle de la production) puis à 298
+par le texte appliqué comme l'outil l'applique (sous `proprietaire`, avec sa ligne d'historique), égaux au dépôt : la dérive, 298
+fichiers, `4259880fb8f4ad91098b03b1565e72a6` sous la version provisoire — elle suit la version de l'historique, et se relève en
+production après l'application ; le socle, 86 instructions, `4936b53e8a7928588a1f87973703f90a` (inchangé) ; l'inventaire,
+4 052 objets, `b24436deb2e773131a39651200f98b25` (vingt-huit de plus : treize colonnes, huit contraintes, un index, un
+déclencheur, deux policies, deux fonctions, la RLS). Les corps posés : `noter_export_vers_un_logiciel` `583d41f8…`,
+`garder_exports_vers_un_logiciel` `1c9ca2c7…`, ceux qu'attend le retour. Une seconde application se refuse sous la garde de tête ;
+`exportsVersUnLogiciel.sql` 0 en faute sur 51, douze mutations sur douze ; `accesAvantLesGardes.sql` 24/24 ;
+`validationExercice.sql` 250/250 ; `rls.sql` 346 · 1 581 · 0 · 216 sur 216, 7 EN ATTENTE ; les seize autres préparées en chaîne
+sur cette base, justes (C7 en dernier pose la restrictive sur la table neuve : DF1, 148 tables). Son retour reste dans
+`supabase/preparees/retour/` (destructif : il retire la table, à coller, et se refuse tant que le journal porte une ligne).
+
 ## CE QUE CETTE EMPREINTE PROUVE, ET CE QU'ELLE NE PROUVE PAS
 
 Elle compare les **fichiers** aux **migrations**. Elle ne dit rien de ce que les migrations
