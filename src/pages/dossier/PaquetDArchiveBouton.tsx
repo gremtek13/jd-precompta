@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import documentation from '../../../DOCUMENTATION_DES_TRAITEMENTS.md?raw'
 import { fabriquerLePaquet, nomDuPaquet, type PisteDuPaquet } from '../../lib/paquetDArchive'
 import { COMMIT_DE_L_APPLICATION } from '../../lib/versionDeLApplication'
+import { COPIES_DATEES_DE_LA_DOCUMENTATION } from '../../lib/copiesDeLaDocumentation'
 import { la2035DuPaquet } from '../../lib/paquetDArchive2035'
 import { lireLePaquet } from '../../lib/paquetDArchiveLecture'
 import { messageErreur } from '../../lib/messageErreur'
@@ -64,6 +65,7 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
       const paquet = await fabriquerLePaquet({
         exercice: lecture.exercice, piecesCitees: lecture.piecesCitees, originaux: lecture.originaux,
         fec: leFec, pisteAudit: piste, pdf2035, documentation, fabriqueLe: new Date(), commitDeLApplication: COMMIT_DE_L_APPLICATION,
+        copiesDeLaDocumentation: COPIES_DATEES_DE_LA_DOCUMENTATION,
       })
       if (!paquet.ok) {
         setErreur(paquet.message)

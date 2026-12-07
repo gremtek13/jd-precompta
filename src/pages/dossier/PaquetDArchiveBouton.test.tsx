@@ -49,6 +49,7 @@ vi.mock('../../lib/paquetDArchiveLecture', () => ({
 vi.mock('../../lib/versionDeLApplication', () => ({ COMMIT_DE_L_APPLICATION: 'c0ffee'.padEnd(40, '0') }))
 
 import JSZip from 'jszip'
+import { COPIES_DATEES_DE_LA_DOCUMENTATION } from '../../lib/copiesDeLaDocumentation'
 import PaquetDArchiveBouton from './PaquetDArchiveBouton'
 
 beforeEach(() => {
@@ -151,7 +152,7 @@ describe('le bouton du paquet d’archive', () => {
       'src/lib/fecAvecSaDescription.ts', 'src/lib/paquetDArchive2035.ts', 'src/lib/paquetDArchiveLecture.ts', 'src/pages/dossier/EcrituresTab.tsx', 'src/pages/dossier/PaquetDArchiveBouton.tsx',
     ])
   })
-  it('le manifeste du paquet téléchargé porte le commit de l’application construite (DOCV-Q1)', async () => {
+  it('le manifeste du paquet téléchargé porte le commit de l’application construite et la copie datée de sa documentation (DOCV-Q1, Q2)', async () => {
     const bouton = monter()
     act(() => { fireEvent.click(bouton) })
     await act(async () => { faux.liberer!() })
@@ -164,6 +165,8 @@ describe('le bouton du paquet d’archive', () => {
     const zip = await JSZip.loadAsync(new Uint8Array(octets))
     const manifeste = await zip.file('MANIFESTE.txt')!.async('string')
     expect(manifeste).toContain(`Version de l’application qui a fabriqué ce paquet : le commit ${'c0ffee'.padEnd(40, '0')} de son dépôt.`)
+    // DOCV-Q2 : le bouton passe les copies datées du dépôt ; la documentation jointe est la dernière.
+    expect(manifeste).toContain(`dans le dépôt : ${COPIES_DATEES_DE_LA_DOCUMENTATION.at(-1)!.chemin}.`)
   })
 
   it('le téléchargement s’enregistre APRÈS la remise au navigateur, à l’empreinte de l’exercice ; un refus se dit (INAL5)', async () => {

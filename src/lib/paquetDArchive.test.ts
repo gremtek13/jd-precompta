@@ -36,6 +36,7 @@ async function entrees(): Promise<EntreesDuPaquet> {
     documentation: '# Documentation des traitements\n',
     fabriqueLe: new Date('2026-11-10T23:30:00Z'),
     commitDeLApplication: null,
+    copiesDeLaDocumentation: [],
   }
 }
 
@@ -125,6 +126,35 @@ describe('le paquet d’archive d’un exercice validé', () => {
     const debut = lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION) - 1
     const dHier = [...lignes.slice(0, debut), ...lignes.slice(lignes.indexOf(ENTETE_DES_FICHIERS) - 1)].join('\n')
     expect(await sha256Hex(encodeur.encode(dHier))).toBe(MANIFESTE_D_HIER_SHA256)
+  })
+
+  // DOCV-Q2 (A) : la copie datée de la documentation jointe, et celle en vigueur à la validation, nommées dans la même section.
+  it('le manifeste nomme la copie datée de la documentation jointe et celle en vigueur à la validation (DOCV-Q2)', async () => {
+    const e = await entrees()
+    const jointe = await sha256Hex(encodeur.encode(e.documentation))
+    const copies = [
+      { chemin: 'docs/documentation-des-traitements/2025-12-01-aaaaaaaa.md', date: '2025-12-01', sha256: 'a'.repeat(64) },
+      { chemin: 'docs/documentation-des-traitements/2026-01-15-bbbbbbbb.md', date: '2026-01-15', sha256: 'b'.repeat(64) },
+      { chemin: `docs/documentation-des-traitements/2026-03-02-${jointe.slice(0, 8)}.md`, date: '2026-03-02', sha256: jointe },
+    ]
+    const paquet = await fabriquerLePaquet({ ...e, copiesDeLaDocumentation: copies })
+    if (!paquet.ok) throw new Error(paquet.message)
+    const lignes = paquet.manifeste.split('\n')
+    const section = lignes.slice(lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION), lignes.indexOf(ENTETE_DES_FICHIERS))
+    expect(section).toContain(`Copie datée de ${NOM_DE_LA_DOCUMENTATION} dans le dépôt : ${copies[2].chemin}.`)
+    expect(section).toContain(`Copie datée en vigueur à la validation du 2026-01-15 : ${copies[1].chemin} (SHA-256 ${'b'.repeat(64)}).`)
+    // Sans copie qui porte l'empreinte, ni antérieure à la validation : dit, jamais tu.
+    const sans = await fabriquerLePaquet({ ...e, copiesDeLaDocumentation: [copies[2]] })
+    if (!sans.ok) throw new Error(sans.message)
+    expect(sans.manifeste).toContain('Aucune copie datée du dépôt n’est antérieure à la validation du 2026-01-15.')
+    const aucune = await fabriquerLePaquet(e)
+    if (!aucune.ok) throw new Error(aucune.message)
+    expect(aucune.manifeste).toContain(`Aucune copie datée du dépôt ne porte le SHA-256 de ${NOM_DE_LA_DOCUMENTATION}.`)
+    // La section retirée : toujours le manifeste d'hier.
+    const debut = lignes.indexOf(ENTETE_DE_LA_DOCUMENTATION) - 1
+    const dHier = [...lignes.slice(0, debut), ...lignes.slice(lignes.indexOf(ENTETE_DES_FICHIERS) - 1)].join('\n')
+    expect(await sha256Hex(encodeur.encode(dHier))).toBe(MANIFESTE_D_HIER_SHA256)
+    expect(documentationsDuManifeste(paquet.manifeste).documents.map((d) => d.sha256)).toEqual([jointe])
   })
 
   it('fabriqué le jour de la validation, le manifeste dit la documentation en vigueur à la validation', async () => {
