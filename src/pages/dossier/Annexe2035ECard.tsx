@@ -134,7 +134,7 @@ export default function Annexe2035ECard({ annexe, saisie, lectureIncomplete }: {
               <li>
                 {saisie.cadre.etat === 'non'
                   ? 'Cadre réservé aux mono-établissements : non coché, la déclaration 1330-CVAE est à déposer.'
-                  : `Cadre réservé aux mono-établissements : coché, AJ = ${euros(saisie.cadre.chiffreDeReference)}, BK = ${saisie.cadre.effectif === null ? 'à saisir' : saisie.cadre.effectif}, la période du ${formatDate(saisie.cadre.du)} au ${formatDate(saisie.cadre.au)} ; la 1330-CVAE n’est pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Le PDF remplit ce cadre sur l’année civile : pour une activité commencée ou cessée en cours d’année, y corriger la période et porter la date de cessation (MA) à la main.`}
+                  : `Cadre réservé aux mono-établissements : coché, AJ = ${euros(saisie.cadre.chiffreDeReference)}, BK = ${saisie.cadre.effectif === null ? 'à saisir' : saisie.cadre.effectif}, la période du ${formatDate(saisie.cadre.du)} au ${formatDate(saisie.cadre.au)} ; la 1330-CVAE n’est pas à déposer sous les neuf conditions ci-dessous, toutes remplies. Le PDF remplit la période sur l’année civile, ou du début d’activité de l’onglet Cotisations au 31 décembre quand il tombe dans l’année (48Q6-Q1) : pour une activité cessée en cours d’année, ou commencée sans début saisi, y corriger la période et porter la date de cessation (MA) à la main.`}
               </li>
             )}
             {(saisie === null || saisie.cadre.etat === 'a_dire') && <li>

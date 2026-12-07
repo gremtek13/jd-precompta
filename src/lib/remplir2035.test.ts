@@ -3,7 +3,8 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { createHash } from 'node:crypto'
 import { mentionDuPdf } from './modeles2035'
-import { SAISIE_2035E_VIDE, annexe2035EAvecSaisie, mentionDeLAnnexe2035E } from './saisies2035E'
+import { SAISIE_2035E_VIDE, annexe2035EAvecSaisie, cadreAvecLaPeriode, mentionDeLAnnexe2035E } from './saisies2035E'
+import type { CadreMonoSaisi } from './saisies2035E'
 import { formaterMontant, texteCompatiblePdf } from './gabarit2035'
 import { geometrieDuCadre7 } from './gabaritCadre7'
 import type { GeometrieDuCadre7 } from './gabaritCadre7'
@@ -66,6 +67,8 @@ describe('remplir2035 — la mention d’un millésime absent', () => {
 // formulaire, relu par pdf.js : une ligne « à saisir » porte ces mots dans SA case, et les totaux qui en dépendent aussi
 // (jamais 0, jamais le total qu'un zéro supposé donnerait) ; AH non dit, à côté de sa case ; la page 3 nomme en rouge les
 // codes encore à dire. Drapeau baissé (`aSaisir` vide, `cadre` nul, valeurs sans `null`), le PDF est celui d'avant, à l'octet près.
+const COCHE_CIVIL: CadreMonoSaisi = { etat: 'coche', chiffreDeReference: 0, du: '2025-01-01', au: '2025-12-31', effectif: 0 }
+
 const ENTREE_ANNEXE = {
   annee: 2025,
   cases: new Map([['AD', 200000], ['AF', 1000], ['BA', 20000], ['BH', 12000], ['BJ', 3000], ['BM', 2000]]),
@@ -168,7 +171,7 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
   it('la page de l’annexe nomme les lignes encore à saisir, et seulement elle', () => {
     expect(incomplete.aSaisir).toEqual(['EN', 'EM', 'EV'])
     const texte = textes(pageSansSaisie).join(' ').replace(/\s+/g, ' ')
-    for (const ligne of mentionDeLAnnexe2035E(['EN', 'EM', 'EV'], false)) expect(texte).toContain(ligne)
+    for (const ligne of mentionDeLAnnexe2035E(['EN', 'EM', 'EV'], null)) expect(texte).toContain(ligne)
     expect(texte).toContain('EN, EM, EV')
     expect(textes(pageComplete).join(' ')).not.toContain('ATTENTION')
   })
@@ -188,7 +191,7 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
     expect(cadreCoche.aSaisir).toEqual([])
     expect(textes(pageCadreCoche)).not.toContain('à saisir')
     const texte = textes(pageCadreCoche).join(' ')
-    for (const ligne of mentionDeLAnnexe2035E([], true)) expect(texte).toContain(ligne)
+    for (const ligne of mentionDeLAnnexe2035E([], COCHE_CIVIL)) expect(texte).toContain(ligne)
     expect(texte).not.toContain('ATTENTION')
     // Entre les ordonnées 120 et 215, le cadre : ce que la page vierge y porte, plus ce qui y est imprimé, relu sur le PDF.
     const cadre = (p: Fragment[]) => p.filter((f) => f.y > 120 && f.y < 215)
@@ -213,11 +216,19 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
   })
 
   it('les mentions : rien quand il ne reste rien, deux lignes pour le cadre coché, des caractères que le PDF sait écrire', () => {
-    expect(mentionDeLAnnexe2035E([], false)).toEqual([])
-    expect(mentionDeLAnnexe2035E([], true)).toHaveLength(2)
-    expect(mentionDeLAnnexe2035E([], true).join(' ')).toMatch(/année civile.*cessée en cours d'année : corriger KA ou LA.*\(MA\)/)
-    expect(mentionDeLAnnexe2035E(['EN'], true)).toHaveLength(4)
-    for (const ligne of mentionDeLAnnexe2035E(['EN', 'AH'], true)) expect(texteCompatiblePdf(ligne)).toBe(ligne)
+    expect(mentionDeLAnnexe2035E([], null)).toEqual([])
+    expect(mentionDeLAnnexe2035E([], COCHE_CIVIL)).toHaveLength(2)
+    expect(mentionDeLAnnexe2035E([], COCHE_CIVIL).join(' ')).toMatch(/année civile.*ou cessée : corriger KA ou LA.*\(MA\)/)
+    // 48Q6-Q1 (A) : la période tirée du début d'activité, seule la cessation reste à la main.
+    const commence = cadreAvecLaPeriode(COCHE_CIVIL, { du: '2025-09-14', au: '2025-12-31' })
+    expect(commence).toMatchObject({ du: '2025-09-14', au: '2025-12-31' })
+    expect(mentionDeLAnnexe2035E([], commence).join(' ')).toMatch(/du début d'activité \(Cotisations\) au 31 décembre.*corriger LA.*\(MA\)/)
+    expect(mentionDeLAnnexe2035E([], commence).join(' ')).not.toContain('KA ou LA')
+    for (const ligne of mentionDeLAnnexe2035E([], commence)) expect(texteCompatiblePdf(ligne)).toBe(ligne)
+    expect(cadreAvecLaPeriode(COCHE_CIVIL, null)).toBe(COCHE_CIVIL)
+    expect(cadreAvecLaPeriode({ etat: 'non' }, { du: '2025-09-14', au: '2025-12-31' })).toEqual({ etat: 'non' })
+    expect(mentionDeLAnnexe2035E(['EN'], COCHE_CIVIL)).toHaveLength(4)
+    for (const ligne of mentionDeLAnnexe2035E(['EN', 'AH'], COCHE_CIVIL)) expect(texteCompatiblePdf(ligne)).toBe(ligne)
     expect(annexe2035EAvecSaisie(ENTREE_ANNEXE, SAISIE_2035E_VIDE).aSaisir).toEqual(['EN', 'EK', 'EM', 'ER', 'EU', 'EV', 'AH'])
   })
 })
@@ -520,7 +531,7 @@ describe('remplir2035 — la relecture à l’œil des PDF', () => {
   })
 
   it('la 2035-E : deux lignes rouges en tête, au-dessus de l’en-tête imprimé ; les suivantes sous le dernier cadre', () => {
-    const lignes = [...mentionDuPdf(2026), ...mentionDeLAnnexe2035E(quatre.aSaisir, true)]
+    const lignes = [...mentionDuPdf(2026), ...mentionDeLAnnexe2035E(quatre.aSaisir, COCHE_CIVIL)]
     expect(lignes).toHaveLength(6)
     const ordonnee = (ligne: string) => page3.find((f) => f.texte === ligne)?.y
     // « Formulaire obligatoire » et le titre de l'annexe ont leur ligne de base à 804 ; rien de rouge ne descend jusqu'à eux.

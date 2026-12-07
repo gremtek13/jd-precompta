@@ -160,6 +160,15 @@ export interface Annexe2035ESaisie {
   cadre: CadreMonoSaisi
 }
 
+/**
+ * 48Q6-Q1 (A), réponse du cabinet du 07/12/2026 : le cadre coché porte la période d'une activité commencée en cours d'année,
+ * tirée du début d'activité de l'onglet Cotisations par la règle même de la 2035-SD (`periodeDeLaDeclaration` : du début au
+ * 31 décembre). Sans elle (`null` : une année entière, ou le début non lu), le cadre reste sur l'année civile.
+ */
+export function cadreAvecLaPeriode(cadre: CadreMonoSaisi, periode: { du: string; au: string } | null): CadreMonoSaisi {
+  return cadre.etat === 'coche' && periode !== null ? { ...cadre, du: periode.du, au: periode.au } : cadre
+}
+
 /** L'ANNEXE AVEC LA SAISIE DE L'EXERCICE, en paramètre OBLIGATOIRE : jamais un zéro à la place d'une valeur non dite. */
 export function annexe2035EAvecSaisie(entree: Omit<Entree2035E, 'saisies'>, saisie: Saisie2035E): Annexe2035ESaisie {
   const saisies: Saisies2035E = {
@@ -225,7 +234,7 @@ export function avisAvantLeTelechargement2035E(annexe: Annexe2035ESaisie): strin
  *  `mentionDuPdf`) : les lignes encore à saisir, et, le cadre coché, la période remplie sur l'année civile qu'une activité
  *  d'une partie de l'année corrige à la main (48-Q6). Lignes courtes, sans caractère hors de l'encodage WinAnsi des polices
  *  PDF standard. Rien quand il ne reste rien : le PDF d'avant, à l'octet près. */
-export function mentionDeLAnnexe2035E(aSaisir: readonly string[], cadreCoche: boolean): string[] {
+export function mentionDeLAnnexe2035E(aSaisir: readonly string[], cadre: CadreMonoSaisi | null): string[] {
   const mention: string[] = []
   if (aSaisir.length > 0) {
     mention.push(
@@ -233,11 +242,18 @@ export function mentionDeLAnnexe2035E(aSaisir: readonly string[], cadreCoche: bo
       'Leurs cases portent "à saisir", comme les totaux qui en dépendent : ne pas déposer tel quel.',
     )
   }
-  if (cadreCoche) {
-    mention.push(
-      'Cadre des mono-établissements coché par le cabinet : AH, AJ, BK et la période (KA, LA) remplis sur l\'année civile.',
-      'Activité commencée ou cessée en cours d\'année : corriger KA ou LA, et porter la date de cessation (MA) à la main.',
-    )
+  if (cadre?.etat === 'coche') {
+    // 48Q6-Q1 (A) : KA tiré du début d'activité de l'onglet Cotisations quand il tombe dans l'année ; la cessation (MA),
+    // que l'application ne tient nulle part, reste à la main.
+    mention.push(...(cadre.du.endsWith('-01-01')
+      ? [
+        'Cadre des mono-établissements coché par le cabinet : AH, AJ, BK et la période (KA, LA) remplis sur l\'année civile.',
+        'Activité commencée en cours d\'année sans début saisi dans Cotisations, ou cessée : corriger KA ou LA, et porter la date de cessation (MA) à la main.',
+      ]
+      : [
+        'Cadre des mono-établissements coché par le cabinet : AH, AJ, BK remplis, la période (KA, LA) du début d\'activité (Cotisations) au 31 décembre.',
+        'Activité cessée en cours d\'année : corriger LA, et porter la date de cessation (MA) à la main.',
+      ]))
   }
   return mention
 }

@@ -17,8 +17,8 @@ import type { CadreMonoSaisi } from './saisies2035E'
 // § 20]. Le cabinet le dit dans sa saisie (lib/saisies2035E.ts). Non dit, le PDF marque « à saisir » à côté de la case AH ;
 // coché (48S-Q3 (A), 15/11/2026), il le remplit : la croix dans la case AH, AJ (le chiffre d'affaires de référence), BK
 // (l'effectif dit, « à saisir » sinon) et la période KA-LA sur l'année civile entière — la période de référence d'un BNC
-// [BOI-CVAE-CHAMP-10-20 § 60]. Une activité commencée ou cessée en cours d'année se corrige à la main (48-Q6) : la mention de
-// tête le demande (`mentionDeLAnnexe2035E`). Restent vides BO (le groupe de l'article 223 A, qui ne vise que l'IS) et MA (la
+// [BOI-CVAE-CHAMP-10-20 § 60] ; KA, le début d'activité de l'onglet Cotisations quand il tombe dans l'année (48Q6-Q1 (A),
+// `cadreAvecLaPeriode`). Une cessation se corrige à la main : la mention de tête le demande (`mentionDeLAnnexe2035E`). Restent vides BO (le groupe de l'article 223 A, qui ne vise que l'IS) et MA (la
 // date de cessation, que l'application ne connaît pas). Non coché, rien. Voir `cadreDesMonoEtablissements`.
 //
 // « À SAISIR » DANS LA CASE (48S-Q2, 13/11/2026) : une ligne de montant que le cabinet n'a pas dite (`null`), ou un total qui
