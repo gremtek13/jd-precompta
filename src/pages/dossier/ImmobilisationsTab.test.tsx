@@ -2,6 +2,7 @@ import { act, render, screen, within, fireEvent, waitFor } from '@testing-librar
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImmobilisationsTab from './ImmobilisationsTab'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
+import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
 import type { Categorie, EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from '../../lib/types'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { NON_VALIDEE } from '../../test/ecritures'
@@ -806,6 +807,24 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     monter()
     const phrase = await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
     expect(phrase.previousElementSibling!.textContent).toContain('Achats validés de')
+  })
+
+  // NOT-076, BNC-034 et BNC-035 (lib/subventionsDEquipement.ts) : la subvention d'équipement, juste sous l'inscription, en trésorerie.
+  it('dit la subvention d’équipement et l’aide à l’informatisation, sous l’inscription', async () => {
+    poser([], { pieces: [candidate] })
+    monter()
+    // Le montant porte des espaces insécables (`formatMoney`), que le normaliseur de Testing Library ramène à des espaces : la
+    // phrase se cherche au texte exact du paragraphe.
+    const attendue = phraseDesSubventionsDEquipement('tresorerie')!
+    const phrase = await screen.findByText((_, element) => element?.tagName === 'P' && element.textContent === attendue)
+    expect(phrase.previousElementSibling!.textContent).toBe(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
+  })
+
+  it('tait la subvention d’équipement en engagement', async () => {
+    poser([], { pieces: [candidate] })
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
+    await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
+    expect(screen.queryByText(/Une subvention d’équipement/)).toBeNull()
   })
 
   it('demande la nature avant d’enregistrer : c’est elle qui donne le compte d’amortissement', async () => {

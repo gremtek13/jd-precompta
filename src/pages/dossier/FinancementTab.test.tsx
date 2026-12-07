@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FinancementTab from './FinancementTab'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
+import { phraseDesInteretsDUnLocalEnConstruction } from '../../lib/interetsDUnLocalEnConstruction'
 import type { Categorie, CotisationDeclaree, Immobilisation, LigneBancaire, Piece } from '../../lib/types'
 import type { Emprunt } from '../../lib/emprunts'
 import type { Predicat } from '../../test/filtresPostgrest'
@@ -1835,5 +1836,21 @@ describe('FinancementTab — RETVERS-Q1 : le prévisionnel retient la ligne lue'
     expect(String(confirmer.mock.calls[0][0])).toContain('le prévisionnel en cours de saisie')
     expect(screen.getByRole('dialog', { name: 'Prévisionnel à 3 ans' })).toBeTruthy()
     confirmer.mockRestore()
+  })
+})
+
+// FRA-066 (lib/interetsDUnLocalEnConstruction.ts) : sous le titre « Emprunts », en trésorerie seulement.
+describe('FinancementTab — les intérêts de l’emprunt d’un local en construction (FRA-066)', () => {
+  it('le dit sous le titre des emprunts, en trésorerie', async () => {
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />)
+    const titre = await screen.findByRole('heading', { name: 'Emprunts', level: 3 })
+    const phrase = screen.getByText(phraseDesInteretsDUnLocalEnConstruction('tresorerie')!)
+    expect(phrase.previousElementSibling).toBe(titre.parentElement)
+  })
+
+  it('le tait en engagement', async () => {
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="engagement" />)
+    await screen.findByRole('heading', { name: 'Emprunts', level: 3 })
+    expect(screen.queryByText(/Les intérêts d’un emprunt contracté pour construire/)).toBeNull()
   })
 })
