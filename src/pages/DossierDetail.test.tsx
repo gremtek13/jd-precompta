@@ -1,12 +1,14 @@
 import { phraseDuModuleFerme, phraseDuModuleIllisible } from '../lib/moduleFerme'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout from '../components/Layout'
 import DossierDetail from './DossierDetail'
 import { DOSSIER_FERME_PAR_LE_CABINET, POUR_OUVRIR_LE_DOSSIER } from '../lib/dossiersOuverts'
 import { ModulesFournis, type EtatDesModules } from '../context/ModulesOuverts'
 import { MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
+import { prechargerLesOngletsDuDossier } from '../test/ongletsDuDossier'
+import { PHRASE_DU_MORCEAU_PERIME } from '../lib/morceauPerime'
 
 // La vraie page d'un dossier, montée dans la vraie coque. Deux choses que rien d'autre ne voit :
 //
@@ -98,6 +100,11 @@ const faux = vi.hoisted(() => ({
   // défaut), refusé à la demande ; sa lecture retenue à la demande, et les dossiers lus, dans l'ordre.
   modules: {} as Record<string, readonly string[] | { erreur: string }>,
   retenuesModules: {} as Record<string, Promise<void>>,
+  // LE MORCEAU DE L'ONGLET SUPPLÉMENTS (07/12/2026) : son import retenu jusqu'à ce que le test le relâche, puis son écran levant,
+  // à la demande, l'erreur d'un morceau périmé (le doublé arrive, c'est son rendu qui lève : vitest enveloppe l'erreur d'une
+  // fabrique de `vi.mock`, dont le message ne serait plus celui du navigateur).
+  retenueSupplements: null as Promise<void> | null,
+  supplementsPerime: false,
   lecturesModules: [] as string[],
   // Le drapeau `OPTIONS_DES_CABINETS_PREVUES`, joué par un accesseur : baissé, sauf mention contraire.
   optionsPrevues: false,
@@ -609,6 +616,15 @@ vi.mock('./dossier/AssistantTab', () => ({
 }))
 // pdf.js touche au navigateur DÈS L'IMPORT (DOMMatrix), et la page importe tous les onglets : les deux
 // modules qui le chargent sont doublés, comme dans les tests de Banque et de Clôture.
+vi.mock('./dossier/SupplementsTab', async () => {
+  if (faux.retenueSupplements) await faux.retenueSupplements
+  return {
+    default: () => {
+      if (faux.supplementsPerime) throw new TypeError('Failed to fetch dynamically imported module: https://compta.example/assets/SupplementsTab-abc.js')
+      return <p>Suppléments (double)</p>
+    },
+  }
+})
 vi.mock('../lib/pdfText', () => ({
   extractPdfLignes: () => { throw new Error('la lecture d’un relevé ne doit pas être atteinte par ce test') },
 }))
@@ -632,6 +648,9 @@ vi.mock('../lib/sirene', () => ({
 
 // `auDessus` : les modules du cabinet du COMPTE, que la coque reçoit de l'application (OptionsDuCabinetContext) ; sans lui,
 // aucun fournisseur, comme dans les tests d'hier.
+// Les onglets chargés à leur première visite (`lazy`) : chargés d'avance, ils se montent dans l'`act` du rendu (src/test/ongletsDuDossier.ts).
+beforeAll(() => prechargerLesOngletsDuDossier(['SupplementsTab']))
+
 async function afficher(chemin: string, auDessus?: EtatDesModules) {
   const routes = (
     <MemoryRouter initialEntries={[chemin]}>
@@ -1972,5 +1991,43 @@ describe('Page d’un dossier — l’avis du dossier conservé', () => {
     expect(avis()).toBeNull()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Conserver d1 (double)' })) })
     expect(avis()?.textContent).toContain(AVIS)
+  })
+})
+
+// LES ONGLETS SE CHARGENT À LEUR PREMIÈRE VISITE (07/12/2026, `lazy`) : pendant que le morceau arrive, seul l'onglet dit
+// « Chargement… », l'en-tête et le parcours restent ; un morceau périmé se dit dans l'onglet avec « Recharger », sans démonter la
+// page ; l'onglet suivant efface l'avis, la page restée montée (le plan n'est pas relu). Une navigation par la barre passe, elle, en
+// transition (react-router) : l'onglet quitté reste affiché jusqu'à l'arrivée du morceau, jamais un vide.
+describe('Page d’un dossier — un onglet chargé à sa première visite', () => {
+  afterEach(() => { faux.retenueSupplements = null; faux.supplementsPerime = false; vi.restoreAllMocks() })
+
+  it('« Chargement… » dans l’onglet seul, puis l’avis du morceau périmé, puis l’onglet suivant, la page restée montée', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const recharger = vi.fn()
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload: recharger })
+    const morceau = retenue()
+    faux.retenueSupplements = morceau.promesse
+    faux.supplementsPerime = true
+    await afficher('/dossiers/d1/supplements')
+    expect(titre()).toBe('Cabinet Hélène')
+    expect(screen.getByRole('region', { name: 'Dossier ouvert' })).toBeTruthy()
+    expect(screen.getByText('Chargement…')).toBeTruthy()
+    expect(screen.queryByText(PHRASE_DU_MORCEAU_PERIME)).toBeNull()
+    const lecturesDuPlan = faux.lecturesPlan
+    expect(lecturesDuPlan).toBeGreaterThan(0)
+
+    await act(async () => { morceau.relacher() })
+    expect(await screen.findByText(PHRASE_DU_MORCEAU_PERIME)).toBeTruthy()
+    expect(titre()).toBe('Cabinet Hélène')
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    expect(recharger).not.toHaveBeenCalled()
+    fireEvent.click(screen.getByRole('button', { name: 'Recharger' }))
+    expect(recharger).toHaveBeenCalledTimes(1)
+
+    const arbre = screen.getByRole('region', { name: 'Dossier ouvert' })
+    await act(async () => { fireEvent.click(within(arbre).getByRole('link', { name: 'Justificatifs' })) })
+    expect(screen.queryByText(PHRASE_DU_MORCEAU_PERIME)).toBeNull()
+    expect(screen.getByText('Justificatifs — SIRET 11111111111111')).toBeTruthy()
+    expect(faux.lecturesPlan).toBe(lecturesDuPlan)
   })
 })
