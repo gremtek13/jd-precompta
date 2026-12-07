@@ -970,7 +970,7 @@ export default function FacturesTab(props: Props) {
 
       {avoirDe && (
         <FactureAvoirModal
-          {...(props.espace === 'cabinet' ? { espace: 'cabinet' as const, mandataire } : { espace: 'client' as const })}
+          {...(props.espace === 'cabinet' ? { espace: 'cabinet' as const, mandataire, missionsDuDossier } : { espace: 'client' as const })}
           dossierId={dossierId}
           factureOrigine={avoirDe}
           // Sur la liste ENTIÈRE du dossier, toutes années confondues : un avoir de l'an prochain crédite la

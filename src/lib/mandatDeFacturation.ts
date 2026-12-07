@@ -37,6 +37,8 @@ export function avisDuMandatDeFacturation(e: {
   missions: LectureDesMissions | null
   dossierId: string
   dateEmission: string
+  /** OEC9-Q4 (C), réponse du cabinet du 07/12/2026 : l'avoir, émis lui aussi au nom du client, reçoit le même avis. */
+  piece: 'facture' | 'avoir'
 }): string | null {
   if (e.mandataire === null || e.mandataire.etat !== 'lu') return null
   const m = e.missions
@@ -54,5 +56,5 @@ export function avisDuMandatDeFacturation(e: {
   if (porte) return null
   return `Aucune lettre de mission en vigueur le ${formatDate(e.dateEmission)} ne porte la mission « `
     + `${LIBELLE_MISSION.facturation_au_nom_du_client} », ni donc la clause « Mandat de facturation » : le cabinet facture ici au `
-    + `nom du client sur un mandat que l’application ne connaît pas (${SOURCE_DU_MANDAT_DE_FACTURATION}). La facture se valide quand même.`
+    + `nom du client sur un mandat que l’application ne connaît pas (${SOURCE_DU_MANDAT_DE_FACTURATION}). ${e.piece === 'avoir' ? 'L’avoir' : 'La facture'} se valide quand même.`
 }

@@ -21,6 +21,8 @@ import {
   refusDeLaDateDEmission, refusDeLaMentionTvaDeLAvoir, statutQueLAvoirFige, type FactureDeLaSerie, type ModeleDeLaSerie,
 } from '../../lib/validationDeLaFacture'
 import { chronologieDuDossierAvantLeClic } from '../../lib/signeEtChronologieALaValidation'
+import { avisDuMandatDeFacturation } from '../../lib/mandatDeFacturation'
+import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 import { avisDeLAvoir, refusDeLAvoir as refusDeLAvoirAvecAcompte, type AcompteDeLaFacture } from '../../lib/acomptesDesFactures'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import {
@@ -48,7 +50,8 @@ interface LigneAvoirEdit extends ProvenanceDeLigne {
 // lib/mandataireLecture.ts), que sa validation fige comme mandataire et que l'avoir imprime : `null` tant que la lecture n'est
 // pas revenue, et la validation attend. Le client n'en a pas.
 type QuiCree =
-  | { espace: 'cabinet'; mandataire: LectureDuMandataire | null }
+  // `missionsDuDossier` : les lettres du dossier, pour l'avis du mandat de facturation (OEC9-Q4 (C)), `null` avant leur retour.
+  | { espace: 'cabinet'; mandataire: LectureDuMandataire | null; missionsDuDossier: LectureDesMissions | null }
   | { espace: 'client' }
 
 type Props = QuiCree & {
@@ -232,6 +235,11 @@ export default function FactureAvoirModal(props: Props) {
     })
   // L'avoir d'un acompte ou d'une finale (étape P5b5b) : ses refus, ceux d'`enregistrer_facture` remplacée, et ce qu'il défait.
   const avisAcompte = avisDeLAvoir(acompte, lignesQuiPartent)
+  // LE MANDAT DE FACTURATION (lib/mandatDeFacturation.ts ; OEC9-Q4 (C)) : l'avoir que le cabinet valide est émis au nom du client,
+  // comme la facture. Un avis sous la date, jamais un refus.
+  const avisDuMandat = props.espace === 'cabinet'
+    ? avisDuMandatDeFacturation({ mandataire: props.mandataire, missions: props.missionsDuDossier, dossierId, dateEmission, piece: 'avoir' })
+    : null
   // Celui d'un acompte le crédite en entier : ses lignes ne se retouchent ni ne se retirent.
   const lignesFigees = acompte.etat === 'acompte'
   const avoirEnvoye = { dateEmission, motif, mentionsLegales, lignes: lignesQuiPartent }
@@ -389,6 +397,9 @@ export default function FactureAvoirModal(props: Props) {
               <label htmlFor="avoir-date">Date d'émission</label>
               <input id="avoir-date" type="date" required value={dateEmission} onChange={(e) => setDateEmission(e.target.value)} style={{ maxWidth: 200 }} />
             </div>
+            {avisDuMandat && (
+              <p className="alerte-tva" role="status" data-avis="mandat-de-facturation" style={{ marginTop: 0, marginBottom: 12 }}>{avisDuMandat}</p>
+            )}
 
             <div className="field">
               <label>Lignes créditées</label>
