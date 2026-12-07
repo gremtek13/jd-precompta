@@ -184,6 +184,26 @@ describe('« Mon analyse »', () => {
     expect(lignes()[0]).toContain('(du 1er au 14 janvier 2026 :')
   })
 
+  it('en janvier, « Tes ventes en détail » garde 2027, dit « Rien encore en 2027 » et mène à 2026 (CLI6-Q1 (B))', async () => {
+    vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
+    page()
+    await screen.findByText('Tes indicateurs')
+    const choix = screen.getByLabelText('Année') as HTMLSelectElement
+    expect(choix.value).toBe('2027')
+    expect(screen.getByTestId('rien-encore').textContent).toContain('Rien encore en 2027.')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Voir 2026' })) })
+    expect((screen.getByLabelText('Année') as HTMLSelectElement).value).toBe('2026')
+    expect(screen.queryByTestId('rien-encore')).toBeNull()
+  })
+
+  it('une lecture partielle des factures ne dit jamais « Rien encore » (CLI6-Q1)', async () => {
+    vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
+    faux.comptesGonfles = { factures_emises: 1 }
+    page()
+    await screen.findByText('Tes indicateurs')
+    expect(screen.queryByTestId('rien-encore')).toBeNull()
+  })
+
   it('un indicateur muet sur une lecture partielle des factures, jamais « 0 » ; la trésorerie, d’une autre source, reste dite', async () => {
     faux.comptesGonfles = { factures_emises: 1 }
     page()

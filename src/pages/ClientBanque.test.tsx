@@ -793,6 +793,22 @@ describe('« Mon année »', () => {
     expect((screen.getByLabelText('Période') as HTMLSelectElement).value).toBe('2026')
   })
 
+  it('en janvier, l’année en cours gardée : « Rien encore en 2027 », et un geste vers 2026 (CLI6-Q1 (B))', async () => {
+    vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+    faux.tables.controles_releves_bancaires = nues([
+      controle({ id: 'k2', periode_debut: '2026-01-01', periode_fin: '2026-12-31', created_at: '2027-01-03T08:00:00Z' }),
+    ])
+    faux.tables.lignes_bancaires = nues([mouvement({ id: 'b1', date: '2026-02-10', libelle: 'VIR FICTIF B', montant: 1200 })])
+    await monter()
+    expect((within(section()).getByLabelText('Année') as HTMLSelectElement).value).toBe('2027')
+    expect(within(section()).getByTestId('rien-encore').textContent).toContain('Rien encore en 2027.')
+    expect(within(section()).queryByTestId('totaux-de-l-annee')).toBeNull()
+    await act(async () => { fireEvent.click(within(section()).getByRole('button', { name: 'Voir 2026' })) })
+    expect((within(section()).getByLabelText('Année') as HTMLSelectElement).value).toBe('2026')
+    expect(within(section()).queryByTestId('rien-encore')).toBeNull()
+    expect(enTexte(within(section()).getByTestId('totaux-de-l-annee'))).toContain('Sur l’année 2026')
+  })
+
   it.each([
     ['lignes_bancaires', 'Ton année ne s’affiche pas : tes mouvements n’ont pas pu être lus en entier. Recharge la page.'],
     ['controles_releves_bancaires', 'Ton année ne s’affiche pas : tes relevés contrôlés n’ont pas pu être lus en entier. Recharge la page.'],

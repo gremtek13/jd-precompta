@@ -288,6 +288,28 @@ describe('la caisse lue en entier', () => {
     sansBouton('Retirer')
   })
 
+  it('en janvier, l’année en cours gardée : « Rien encore en 2027 », et un geste vers 2026 (CLI6-Q1 (B))', async () => {
+    vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+    faux.jours[2027] = [jour({ jour: '2027-01-01', report: 140, solde: 140 })]
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Janvier 2027/)
+    expect((screen.getByLabelText('Année') as HTMLSelectElement).value).toBe('2027')
+    expect(screen.getByTestId('rien-encore').textContent).toContain('Rien encore en 2027.')
+    await act(async () => { fireEvent.click(bouton('Voir 2026')) })
+    await screen.findByText(/Décembre 2026/)
+    expect((screen.getByLabelText('Année') as HTMLSelectElement).value).toBe('2026')
+    expect(screen.queryByTestId('rien-encore')).toBeNull()
+  })
+
+  it('lue en partie, ne dit jamais « Rien encore » (CLI6-Q1)', async () => {
+    vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
+    faux.jours[2027] = [jour({ jour: '2027-01-01', report: 140, solde: 140 })]
+    faux.muetApres = { operations_caisse: 1 }
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Tes opérations de caisse n'ont pas pu être affichées en entier/)
+    expect(screen.queryByTestId('rien-encore')).toBeNull()
+  })
+
   it('une autre année se relit, « Chargement… » d’abord', async () => {
     faux.jours[2025] = [jour({ jour: '2025-12-31', operations: 50, solde: 50 })]
     faux.operations = [...faux.operations, operation({ id: 'o1', date: '2025-12-31', montant: 50 })]

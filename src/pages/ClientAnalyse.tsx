@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
   ANALYSE_INTRODUCTION, DROITS_ILLISIBLES, MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES, SOURCE_CREANCES,
-  SOURCE_ETATS, SOURCE_PAR_ARTICLE, anneesDesVentes, chiffreDAffairesFacture, creancesClients, csvDeLEtat, csvParMois,
+  SOURCE_ETATS, SOURCE_PAR_ARTICLE, aDesVentesEn, anneesDesVentes, chiffreDAffairesFacture, creancesClients, csvDeLEtat, csvParMois,
   motsDuSolde, nomFichierDeLEtat, parArticle, parClient, parMois, variation, type Comparaison, type Creance, type EtatDeSynthese,
 } from '../lib/analyseClient'
 import {
@@ -20,6 +20,8 @@ import { mesVentesOuvertes } from '../lib/espaceVentes'
 import { telechargerTexte } from '../lib/fec'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
 import { accorder } from '../lib/pluriel'
+import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
+import { RienEncoreCetteAnnee } from '../components/RienEncoreCetteAnnee'
 
 // « MON ANALYSE » (espace client, étape B9a) : les indicateurs et les états de synthèse de ce que les cases « Ventes » et
 // « Banque » de la société affichée ouvrent — et rien d'autre : l'analyse n'a pas de case à elle. La règle et les mots dans
@@ -200,6 +202,12 @@ function Etats({ ventes }: { ventes: Exclude<VentesDeLAnalyse, { etat: 'fermee' 
   const clients = parClient(ventes.listes, annee)
   const articles = parArticle(ventes.listes, ventes.provenance, annee)
   const mois = parMois(ventes.listes, annee)
+  // CLI6-Q1 (B) : l'année en cours gardée ; vide d'une liste lue en entier seulement, elle le dit et mène à l'année d'avant.
+  const entieres = ventes.listes.facturesIncompletes == null ? ventes.listes.factures : null
+  const anneeEnCours = Number(aujourdHui.slice(0, 4))
+  const vers = entieres === null ? null : anneeVersLaquelleRevenir({
+    annee, anneeEnCours, vide: !aDesVentesEn(entieres, annee), anneePrecedentePorteDesDonnees: aDesVentesEn(entieres, annee - 1),
+  })
 
   return (
     <div className="card">
@@ -213,6 +221,7 @@ function Etats({ ventes }: { ventes: Exclude<VentesDeLAnalyse, { etat: 'fermee' 
           </select>
         </div>
       </div>
+      {vers !== null && <RienEncoreCetteAnnee annee={annee} vers={vers} aller={setChoisie} desactive={false} />}
 
       <EtatEnTableau
         titre="Par client" colonne="Client" etat={clients}
