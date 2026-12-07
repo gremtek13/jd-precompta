@@ -1378,8 +1378,7 @@ fonctions de plus). Une seconde application se refuse sous la garde de tête ; `
 `caseDossier.sql` 79/79, `rls.sql` 346 · 1 573 · 0 · 216 sur 216, 7 EN ATTENTE. Son retour reste dans
 `supabase/preparees/retour/` (un élargissement, à coller).
 
-**Par l'outil, `20261207200000_exports_vers_un_logiciel` (298, EXPJ)** — VERSION PROVISOIRE, celle de la répétition : le fichier
-prend la version que porte sa ligne d'historique, et le commit qui le range ici ne se fusionne qu'après l'application, sur
+**Par l'outil, `20261207140015_exports_vers_un_logiciel` (298, EXPJ)** — appliquée le 07/12/2026 sur
 l'accord du cabinet (EXPJ-migration (A), 07/12/2026, après EXPPER-Q3 (A)). Le journal des exports vers un logiciel comptable : une
 table neuve (`exports_vers_un_logiciel`, une ligne par fichier parti, aucune colonne de texte libre), sa garde aux droits de
 l'appelant (sans la porte d'accès devant les gardes, qui ne vise qu'une garde `security definer`), la fonction qui note
@@ -1579,3 +1578,4 @@ Deux choses que ces fichiers ne recréent pas, et qu'il faut avoir sous la main 
 - **les secrets et l'extension `pg_net`** selon ce que l'hébergeur fournit par défaut.
 
 Le reste est dans `PLAN_DE_REPRISE.md`.
+APPLIQUÉE le 07/12/2026 sous `20261207140015` : la ligne d'historique `47d5231b…`, les deux corps `583d41f8…` et `1c9ca2c7…`, la table vide ; relevés en production et égaux au dépôt : la dérive, 298 fichiers, `e0ca6908aa9f4321949d2cad8254cd49` ; l'inventaire, 4 052 objets, `b24436deb2e773131a39651200f98b25` ; le socle non rejoué (aucune de ses tables touchée).

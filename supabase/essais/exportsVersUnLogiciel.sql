@@ -1,5 +1,5 @@
 -- ESSAI DU JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, PRÉPARÉE le 04/12/2026, en production depuis le 07/12/2026, 298 :
--- supabase/schema/20261207200000_exports_vers_un_logiciel.sql).
+-- supabase/schema/20261207140015_exports_vers_un_logiciel.sql).
 -- SUR UNE RÉPLIQUE SEULEMENT : il crée des dossiers fictifs, note des exports et supprime un dossier, puis s'annule. Joué ENTIER,
 -- en une transaction qui s'annule (`begin` … `rollback`), par psql et par le super-utilisateur (il remplace des fonctions et des
 -- policies dans ses mutations), sans `-1` :

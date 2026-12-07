@@ -26,7 +26,7 @@ import type { ExportVersUnLogiciel } from './types'
 // l'archive : la trace de ce qui est sorti, que rien ne compare encore.
 //
 // La base (migration `exports_vers_un_logiciel`, en production depuis le 07/12/2026, 298, par l'outil, EXPJ-migration (A) :
-// supabase/schema/20261207200000_exports_vers_un_logiciel.sql) tient la table, la fonction qui note — le cabinet du dossier
+// supabase/schema/20261207140015_exports_vers_un_logiciel.sql) tient la table, la fonction qui note — le cabinet du dossier
 // seul, `admin_du_dossier`, l'auteur et l'instant posés par elle — et la garde : un export noté ne se réécrit pas et ne part
 // qu'avec son dossier. Ce module redit ses refus sous leurs mots (`REFUS_DE_LA_BASE`), confrontés au texte de la migration par
 // journalDesExports.test.ts. Pur : la lecture et l'écriture vivent dans lib/journalDesExportsLecture.ts.
