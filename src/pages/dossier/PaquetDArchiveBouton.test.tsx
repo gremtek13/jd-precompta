@@ -15,6 +15,7 @@ const faux = vi.hoisted(() => ({
   enregistrement: { ok: true } as { ok: true } | { ok: false; message: string },
   piste: { etat: 'produite', contenu: '\uFEFFDate;Compte\r\n2025-02-03;606100' } as { etat: 'produite'; contenu: string } | { etat: 'refusee'; motif: string },
   pistes: 0,
+  blob: null as Blob | null,
   pdf: { etat: 'rempli', octets: new Uint8Array([37, 80, 68, 70]), casesNonPlacees: [], avertissement: null } as
     { etat: 'rempli'; octets: Uint8Array; casesNonPlacees: string[]; avertissement: string | null } | { etat: 'impossible'; motif: string },
 }))
@@ -43,6 +44,11 @@ vi.mock('../../lib/paquetDArchiveLecture', () => ({
   },
 }))
 
+// Le commit injecté à la construction (DOCV-Q1) : Vitest ne lit pas vite.config.ts, la constante vaut null ; un commit fictif ici,
+// pour voir que le bouton le passe au manifeste.
+vi.mock('../../lib/versionDeLApplication', () => ({ COMMIT_DE_L_APPLICATION: 'c0ffee'.padEnd(40, '0') }))
+
+import JSZip from 'jszip'
 import PaquetDArchiveBouton from './PaquetDArchiveBouton'
 
 beforeEach(() => {
@@ -55,7 +61,8 @@ beforeEach(() => {
   faux.piste = { etat: 'produite', contenu: '\uFEFFDate;Compte\r\n2025-02-03;606100' }
   faux.pistes = 0
   faux.pdf = { etat: 'rempli', octets: new Uint8Array([37, 80, 68, 70]), casesNonPlacees: [], avertissement: null }
-  URL.createObjectURL = () => 'blob:paquet'
+  faux.blob = null
+  URL.createObjectURL = (b: Blob | MediaSource) => { faux.blob = b as Blob; return 'blob:paquet' }
   URL.revokeObjectURL = () => {}
   HTMLAnchorElement.prototype.click = () => { faux.telechargements++ }
 })
@@ -144,6 +151,21 @@ describe('le bouton du paquet d’archive', () => {
       'src/lib/fecAvecSaDescription.ts', 'src/lib/paquetDArchive2035.ts', 'src/lib/paquetDArchiveLecture.ts', 'src/pages/dossier/EcrituresTab.tsx', 'src/pages/dossier/PaquetDArchiveBouton.tsx',
     ])
   })
+  it('le manifeste du paquet téléchargé porte le commit de l’application construite (DOCV-Q1)', async () => {
+    const bouton = monter()
+    act(() => { fireEvent.click(bouton) })
+    await act(async () => { faux.liberer!() })
+    await vi.waitFor(() => expect(faux.telechargements).toBe(1))
+    const octets = await new Promise<ArrayBuffer>((resoudre) => {
+      const lecteur = new FileReader()
+      lecteur.onload = () => resoudre(lecteur.result as ArrayBuffer)
+      lecteur.readAsArrayBuffer(faux.blob!)
+    })
+    const zip = await JSZip.loadAsync(new Uint8Array(octets))
+    const manifeste = await zip.file('MANIFESTE.txt')!.async('string')
+    expect(manifeste).toContain(`Version de l’application qui a fabriqué ce paquet : le commit ${'c0ffee'.padEnd(40, '0')} de son dépôt.`)
+  })
+
   it('le téléchargement s’enregistre APRÈS la remise au navigateur, à l’empreinte de l’exercice ; un refus se dit (INAL5)', async () => {
     faux.enregistrement = { ok: false, message: 'refus fictif' }
     const bouton = monter()

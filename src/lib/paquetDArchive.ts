@@ -44,8 +44,9 @@ import { accorderLeGroupe } from './pluriel'
 // donc, dans une section à elle (`ENTETE_DE_LA_DOCUMENTATION`), le SHA-256 et la taille de chaque document de documentation
 // joint, et si la fabrication suit la validation. Ce SHA-256 retrouve le texte exact dans l'historique public du dépôt (le
 // commit où le fichier a cette empreinte) — l'éditeur garde la documentation de toutes ses versions successives
-// (BOI-CF-COM-10-10-30, § 60). L'application ne porte encore AUCUN identifiant de version (rien n'est injecté au build) : le
-// manifeste n'en écrit pas, plutôt qu'un identifiant qui mentirait (question DOCV-Q1).
+// (BOI-CF-COM-10-10-30, § 60). Depuis DOCV-Q1 (A), la section écrit aussi le commit de l'application qui a fabriqué le paquet,
+// injecté à la construction (lib/versionDeLApplication.ts) ; une construction qui n'en a pas reçu le dit, plutôt qu'un
+// identifiant qui mentirait.
 // La section s'AJOUTE juste avant les FICHIERS ; aucune ligne d'avant ne change : un manifeste d'avant reste lisible
 // (`documentationsDuManifeste` lit alors la ligne de la documentation dans ses FICHIERS) et s'atteste comme hier, par le
 // SHA-256 de son texte que la base garde (`enregistrer_paquet_telecharge`, `attesterLeManifeste`).
@@ -80,6 +81,9 @@ export interface EntreesDuPaquet {
   // L'instant de la fabrication : le manifeste en dit la date de Paris. Sans valeur par défaut (« maintenant » ne se lit
   // pas ici : un test le fixe).
   fabriqueLe: Date
+  // Le commit de l'application qui fabrique le paquet (`COMMIT_DE_L_APPLICATION`, DOCV-Q1), ou rien quand la construction n'en a
+  // pas reçu. Sans valeur par défaut : un test le fixe.
+  commitDeLApplication: string | null
 }
 
 export type PisteDuPaquet = { etat: 'produite'; contenu: string } | { etat: 'refusee'; motif: string }
@@ -333,7 +337,10 @@ function sectionDeLaDocumentation(e: EntreesDuPaquet, documentation: readonly Fi
     ENTETE_DE_LA_DOCUMENTATION,
     ...documentation.map((f) => `${f.chemin}\t${f.taille}\t${f.sha256}`),
     'Ce SHA-256 désigne le texte exact joint : il se retrouve dans l’historique du dépôt de l’application (la version du',
-    'fichier qui a cette empreinte). Aucun identifiant de version de l’application n’est porté ici : elle n’en produit pas encore.',
+    'fichier qui a cette empreinte).',
+    e.commitDeLApplication === null
+      ? 'Version de l’application qui a fabriqué ce paquet : non dite — sa construction n’a reçu aucun commit.'
+      : `Version de l’application qui a fabriqué ce paquet : le commit ${e.commitDeLApplication} de son dépôt.`,
     fabrique === valide
       ? `Jointe le jour de la validation (${valide}) : c’est la documentation en vigueur à la validation.`
       : `Jointe le ${fabrique}, après la validation du ${valide} : elle peut décrire des traitements changés depuis ; celle en `
