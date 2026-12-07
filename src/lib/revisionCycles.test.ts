@@ -353,6 +353,8 @@ describe('le rangement des contrôles existants', () => {
       'mise-en-service-avant-l-acquisition', 'bien-inscrit-sous-le-seuil',
       // AMT-003 (04/12/2026, comparaison n° 4) : un terrain que le registre amortit.
       'terrains-amortis',
+      // IMMO5-Q1 (07/12/2026, comparaison n° 4) : une durée écartée de plus de 20 % de celle de sa nature.
+      'durees-ecartees-de-leur-nature',
       // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
       'sorties-a-ecrire',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.

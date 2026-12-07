@@ -1759,3 +1759,36 @@ describe('pointsDeLaChecklist — le registre relu (comparaison n° 4)', () => {
     }
   })
 })
+
+// IMMO5-Q1 (A) : une durée d'amortissement écartée de plus de 20 % de celle de sa nature (BOI-BIC-AMT-10-40-10, § 40) ; une
+// attention vers Immobilisations, sans exercice, muette sur un registre lu en partie et sur un bien acquis dans un exercice validé.
+describe('pointsDeLaChecklist — la durée écartée de sa nature (IMMO5-Q1)', () => {
+  const INFORMATIQUE: NatureImmobilisation = {
+    id: 'n-info', dossier_id: null, libelle: 'Matériel informatique', duree_annees_defaut: 3, ordre: 1, compte_immobilisation: '218300',
+  }
+  const ORDINATEUR: Immobilisation = {
+    id: 'ordi', dossier_id: 'd1', piece_id: null, nature_id: 'n-info', libelle: 'Ordinateur fictif', valeur: 1500,
+    date_acquisition: '2026-03-10', date_mise_en_service: null, duree_annees: 1, created_at: '2026-03-11T09:00:00Z',
+  }
+  const ECRAN: Immobilisation = { ...ORDINATEUR, id: 'ecran', libelle: 'Écran fictif', duree_annees: 3 }
+  const ID = 'durees-ecartees-de-leur-nature'
+  const point = (d: Partial<DonneesDeLaChecklist>, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(donnees(d), c).tousLesPointsATraiter.find((p) => p.id === ID)
+  const registre = { immobilisations: [ORDINATEUR, ECRAN], natures: [INFORMATIQUE] }
+
+  it('nommée, en attention, vers Immobilisations, sans exercice, au cycle des immobilisations', () => {
+    const p = point(registre)
+    expect(p).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'immobilisations', action: 'Voir le registre',
+      label: 'bien dont la durée d’amortissement s’écarte de plus de 20 % de celle de sa nature',
+    })
+    expect(p).not.toHaveProperty('exercice')
+    expect(p?.detail).toContain('« Ordinateur fictif » (acquis le 10/03/2026, 1 an, plus courte que les 3 ans de la nature « Matériel informatique »)')
+    expect(p?.detail).not.toContain('Écran fictif')
+  })
+
+  it('muette sur un registre lu en partie et sur un bien acquis dans un exercice validé', () => {
+    expect(point({ ...registre, entreesDeLaRepriseDesBiensIncompletes: 'le registre : 1 lu sur 2' })?.nb).toBe(0)
+    expect(point(registre, { ...CONTEXTE, anneesValidees: [2026], frontiere: '2026-12-31' })?.nb).toBe(0)
+  })
+})
