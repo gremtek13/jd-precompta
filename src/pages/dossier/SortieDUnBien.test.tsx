@@ -57,15 +57,21 @@ const VEHICULE: Immobilisation = {
 }
 const GARDEE: SortieEnBase = {
   id: 's-1', dossier_id: 'd1', immobilisation_id: 'v-1', nature: 'cession', date_sortie: '2023-06-01', prix: 18_000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2023-06-02T10:00:00Z',
 }
 
 let relire: ReturnType<typeof vi.fn<() => Promise<void>>>
 let fermer: ReturnType<typeof vi.fn<() => void>>
-const monter = (o: { sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null; ecriture?: EtatDeLaSortieEcrite | null } = {}) => render(
-  <SortieDUnBien dossierId="d1" bien={VEHICULE} sortie={o.sortie ?? null} sorties={o.sortie ? [o.sortie] : []} immobilisations={[VEHICULE]}
-    conditions={{ debutActivite: null, recettes: new Map(), motif: null }} anneesValidees={o.anneesValidees ?? []}
+type Conditions = { debutActivite: string | null; recettes: Map<number, number>; motif: string | null }
+const monter = (o: {
+  sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null; ecriture?: EtatDeLaSortieEcrite | null
+  conditions?: Conditions; autres?: { bien: Immobilisation; sortie: SortieEnBase }[]
+} = {}) => render(
+  <SortieDUnBien dossierId="d1" bien={VEHICULE} sortie={o.sortie ?? null}
+    sorties={[...(o.sortie ? [o.sortie] : []), ...(o.autres ?? []).map((a) => a.sortie)]}
+    immobilisations={[VEHICULE, ...(o.autres ?? []).map((a) => a.bien)]}
+    conditions={o.conditions ?? { debutActivite: null, recettes: new Map(), motif: null }} anneesValidees={o.anneesValidees ?? []}
     gestesRetenus={o.gestesRetenus ?? null} relire={relire} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null} />,
 )
 const saisir = (libelle: RegExp, valeur: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: valeur } })
@@ -132,7 +138,7 @@ describe('SortieDUnBien — l’écriture', () => {
       table: 'sorties_d_immobilisations', op: 'insert',
       valeur: {
         dossier_id: 'd1', immobilisation_id: 'v-1', nature: 'cession', date_sortie: '2023-06-01', prix: 18_000,
-        quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+        quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
       },
     })
     await act(async () => { faux.relacher!() })
@@ -167,6 +173,50 @@ describe('SortieDUnBien — l’écriture', () => {
     await waitFor(() => expect(fermer).toHaveBeenCalledTimes(1))
     expect(faux.ecrites[0]).toMatchObject({ op: 'delete', table: 'sorties_d_immobilisations' })
     expect(faux.ecrites[0].filtres).toEqual([['id', 's-1'], ['dossier_id', 'd1'], ['modifiee_le', '2023-06-02T10:00:00Z']])
+  })
+})
+
+// SORTIE2-Q1 (B) : l'exonération de l'article 151 septies retenue part avec la sortie, au taux proposé ; ses refus se disent avant
+// le clic et retiennent le bouton. Recettes de 100 000 € en 2021 et en 2022 : (2 × 126 000 − 200 000) / (2 × 36 000) = 13/18.
+describe('SortieDUnBien — l’exonération de l’article 151 septies (SORTIE2-Q1)', () => {
+  const PROPOSEE: Conditions = { debutActivite: '2010-01-01', recettes: new Map([[2021, 10_000_000], [2022, 10_000_000]]), motif: null }
+  const ORDINATEUR: Immobilisation = { ...VEHICULE, id: 'v-2', piece_id: 'piece-2', libelle: 'Ordinateur' }
+  const SANS_EXONERATION: SortieEnBase = { ...GARDEE, id: 's-2', immobilisation_id: 'v-2' }
+  const cocher = () => fireEvent.click(screen.getByLabelText(/^Retenir l’exonération de l’article 151 septies \(13\/18\)/))
+  const bouton = (nom: string) => screen.getByRole('button', { name: nom }) as HTMLButtonElement
+
+  it('proposée, la case se coche, et le taux part avec la sortie', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter({ conditions: PROPOSEE })
+    saisirLeBofip()
+    cocher()
+    fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
+    await waitFor(() => expect(fermer).toHaveBeenCalledTimes(1))
+    expect(faux.ecrites[0]).toMatchObject({ op: 'insert', valeur: { exoneration_numerateur: 13, exoneration_denominateur: 18 } })
+  })
+
+  it('sans proposition, aucune case : la sortie part sans taux', () => {
+    monter()
+    saisirLeBofip()
+    expect(screen.queryByLabelText(/^Retenir l’exonération/)).toBeNull()
+    expect(bouton('Sortir du registre').disabled).toBe(false)
+  })
+
+  it('gardée alors que l’exercice ne la propose plus, elle se refuse avant le clic', () => {
+    monter({ sortie: { ...GARDEE, exoneration_numerateur: 13, exoneration_denominateur: 18 } })
+    expect((screen.getByLabelText(/^Retenir l’exonération/) as HTMLInputElement).checked).toBe(true)
+    expect(document.querySelector('[data-refus-de-l-exoneration]')?.textContent).toMatch(/n’est pas proposée pour cet exercice/)
+    expect(bouton('Corriger la sortie').disabled).toBe(true)
+  })
+
+  it('autre que celle d’une autre sortie de l’exercice, elle se refuse avant le clic', () => {
+    monter({ conditions: PROPOSEE, autres: [{ bien: ORDINATEUR, sortie: SANS_EXONERATION }] })
+    saisirLeBofip()
+    expect(bouton('Sortir du registre').disabled).toBe(false)
+    cocher()
+    expect(document.querySelector('[data-refus-de-l-exoneration]')?.textContent)
+      .toMatch(/^Les sorties de 2023 ne retiennent pas toutes la même exonération/)
+    expect(bouton('Sortir du registre').disabled).toBe(true)
   })
 })
 

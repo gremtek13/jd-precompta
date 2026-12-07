@@ -399,10 +399,43 @@ export interface PlusEtMoinsValuesDeLa2035 {
   report2035B: { case: 'CB' | 'CK'; montant: number } | null
   cadreII: LigneDuCadreII[]
   refus: { immobilisationId: string; libelle: string; refus: string }[]
+  /** L'exonération de l'article 151 septies RETENUE (SORTIE2-Q1 (B)) : nulle quand aucune sortie de l'exercice ne la garde, ou
+   *  quand elles ne gardent pas toutes le même taux (chacune est alors refusée : CB et CK se taisent). */
+  exoneration: ExonerationRetenue | null
 }
 
-// La 2035 n'applique jamais l'exonération (SORTIE-Q8 (B) : le choix du cabinet est la case CQ de ses saisies) : elle ne lit pas
-// ses conditions et ne rend pas la proposition — l'écran de la sortie la calcule, sur les conditions qu'il lit.
+/** L'exonération retenue, appliquée aux plus-values nettes de l'exercice au taux gardé, à l'arrondi de la proposition : sa part à
+ *  court terme va en CL dont CQ et revient au revenu brut social par DE (`valeursDesCases`) ; sa part à long terme, en page 1 de
+ *  la 2035-SD (que l'application n'imprime pas encore : elle se dit). */
+export interface ExonerationRetenue {
+  taux: Fraction
+  courtTermeExonere: number
+  longTermeExonere: number
+}
+
+/** Le taux gardé avec une sortie (SORTIE2-Q1 (B)) ; nul, non retenue. */
+export function tauxRetenuDeLaSortie(l: Pick<SortieEnBase, 'exoneration_numerateur' | 'exoneration_denominateur'>): Fraction | null {
+  return l.exoneration_numerateur == null || l.exoneration_denominateur == null
+    ? null : { numerateur: l.exoneration_numerateur, denominateur: l.exoneration_denominateur }
+}
+
+/** Deux taux égaux comme nombres (1/2 et 2/4), ou tous deux absents. */
+export function memeTaux(a: Fraction | null, b: Fraction | null): boolean {
+  if (a === null || b === null) return a === b
+  return BigInt(a.numerateur) * BigInt(b.denominateur) === BigInt(b.numerateur) * BigInt(a.denominateur)
+}
+
+/** Le refus d'un exercice dont les sorties ne gardent pas le même choix : l'exonération porte sur le net de l'exercice. */
+export const refusDesExonerationsEnDesaccord = (annee: number) =>
+  `Les sorties de ${annee} ne retiennent pas toutes la même exonération de l’article 151 septies (elle porte sur les plus-values `
+  + 'nettes de l’exercice) : la même pour toutes, ou aucune.'
+
+const exonereAuTaux = (pv: number, t: Fraction) =>
+  (pv > 0 ? Number(arrondi(BigInt(pv) * BigInt(t.numerateur), BigInt(t.denominateur))) : 0)
+
+// La 2035 ne PROPOSE jamais l'exonération : elle ne lit pas ses conditions et ne rend pas la proposition — l'écran de la sortie la
+// calcule, sur les conditions qu'il lit. Elle applique celle que le cabinet a RETENUE, gardée avec les sorties de l'exercice (SORTIE2-Q1
+// (B), le 07/12/2026, qui remplace SORTIE-Q8 (B) : la case CQ des saisies, dont l'écran reste fermé).
 const CONDITIONS_TAIRES: ConditionsDe151Septies = { debutActivite: null, recettesDesDeuxAnnees: [null, null] }
 
 /** Les plus et moins-values d'un exercice, depuis les sorties lues et le registre. */
@@ -424,8 +457,23 @@ export function plusEtMoinsValuesPourLa2035(
     if (jugement.refus !== null) refus.push({ immobilisationId: bien.id, libelle: bien.libelle, refus: jugement.refus })
     else jugees.push({ libelle: bien.libelle, dateAcquisition: bien.date_acquisition, sortie: jugement.sortie })
   }
+  // SORTIE2-Q1 (B) : le taux retenu, le même pour toutes les sorties de l'exercice ; sinon chacune se refuse (CB et CK se taisent),
+  // plutôt qu'un taux choisi à la place du cabinet.
+  const delAnnee = sorties.filter((l) => anneeDe(l.date_sortie) === annee)
+  const taux = delAnnee.map(tauxRetenuDeLaSortie)
+  const accord = taux.every((t) => memeTaux(t, taux[0] ?? null))
+  if (!accord) {
+    for (const l of delAnnee) {
+      if (refus.some((x) => x.immobilisationId === l.immobilisation_id)) continue
+      const libelle = immobilisations.find((i) => i.id === l.immobilisation_id)?.libelle ?? '—'
+      refus.push({ immobilisationId: l.immobilisation_id, libelle, refus: refusDesExonerationsEnDesaccord(annee) })
+    }
+  }
   const r = plusEtMoinsValuesDeLExercice(annee, jugees, CONDITIONS_TAIRES)
   // Toutes les sorties passées sont de l'année (le filtre ci-dessus) : le module ne refuse pas.
   const { courtTermeNet, longTermeNet, report2035B, cadreII } = r.resultat!
-  return { annee, courtTermeNet, longTermeNet, report2035B, cadreII, refus }
+  const retenu = accord ? taux[0] ?? null : null
+  const exoneration = retenu === null ? null
+    : { taux: retenu, courtTermeExonere: exonereAuTaux(courtTermeNet, retenu), longTermeExonere: exonereAuTaux(longTermeNet, retenu) }
+  return { annee, courtTermeNet, longTermeNet, report2035B, cadreII, refus, exoneration }
 }

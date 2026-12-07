@@ -18,7 +18,7 @@ import VehiculesDeLaCaseCC from './VehiculesDeLaCaseCC'
 // `enregistrer_saisies_2035` seule, contre les valeurs lues, sous un verrou relâché après la relecture ; la confirmation
 // nomme chaque case qui change. Un exercice validé, ou que sa validation fige, ne montre que ce qu'il porte.
 
-const LIBELLES = new Map(casesDu2035(true).map((c) => [c.code, `${c.code} — ${c.libelle} (ligne ${c.ligne})`]))
+const LIBELLES = new Map(casesDu2035(true, true).map((c) => [c.code, `${c.code} — ${c.libelle} (ligne ${c.ligne})`]))
 
 interface Champ { montant: string; note: string }
 

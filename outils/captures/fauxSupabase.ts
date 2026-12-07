@@ -3261,7 +3261,7 @@ const TABLES: Record<string, Ligne[]> = {
   sorties_d_immobilisations: [{
     id: 'so-d1c', dossier_id: 'd1', immobilisation_id: 'i-d1c', nature: 'cession', date_sortie: '2026-09-12', prix: 3500,
     quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [],
-    deduits_du_cumul_repris: null, modifiee_le: '2026-09-15T10:00:00Z',
+    deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: '2026-09-15T10:00:00Z',
   }],
   // Une berline en location longue durée de l'atelier, aux frais réels en 2026 (conception 65) : l'atelier ne tient aucun
   // véhicule au barème, et le loyer au-delà du plafond se réintègre en CC.

@@ -187,8 +187,10 @@ retient la validation ; les cinq clés et le FEC validé suivent sans rien de pr
   ses deux gardes au contrôle 141 ;
 - l'assistant ; SORTIE4-Q1 à Q3.
 
+**SORTIE2-Q1 (B)** (07/12/2026, qui remplace SORTIE-Q8 (B)) : l'exonération retenue se garde avec la sortie, deux colonnes de la n° 26 (`exoneration_numerateur`, `exoneration_denominateur`, les deux ou aucune, au plus le tout) ; la même pour toutes les sorties d'un exercice (sinon chacune se refuse dans la 2035, et l'écran le dit avant le clic) ; la 2035 en déduit la part à court terme en CL dont CQ (CQ entre au tableau des cases avec la sortie, sans l'écran des saisies) et la rend au revenu brut social par DE, à partir des revenus 2025 ; la part à long terme se calcule, la page 1 de la 2035-SD ne s'imprime pas encore.
+
 **L'ordre de mise en production** (05/12/2026) : la n° 26, par l'outil ; la n° 30, collée (ses deux fonctions retirent des lignes,
-`delete`), après INV2, LIA2 et AFF2 ou en les amendant ; la n° 33 et la n° 34, par l'outil (aucune instruction de retrait) ; les fichiers rangés dans l'export, les deux drapeaux
+`delete`), avant ou après INV2, LIA2 et AFF2 — amendées le 07/12/2026 : leur garde de tête n'exige plus l'absence de `sortie_id`, et chacune pose la paire envers elle quand la n° 30 la précède, au nom et au texte que la n° 30 pose sinon ; la n° 30 reçoit la garde des sources de ses sœurs (une clé étrangère du brouillon qu'elle ne nomme pas la refuse), et les quatre retours nomment chaque paire, que `stocks.test.ts` relève (le banc : les deux ordres de la chaîne justes, `rls.sql` sans faute, le retour rendant la signature) ; la n° 33 et la n° 34, par l'outil (aucune instruction de retrait) ; les fichiers rangés dans l'export, les deux drapeaux
 (`SORTIE_D_IMMOBILISATION_PREVUE`, `ECRITURES_DES_SORTIES_PREVUES`) levés dans un même commit — `refusDeLaValidation.test.ts` bascule
 alors seul ; l'assistant redéployé, une fois sa copie des dotations branchée sur les sorties (à faire).
 

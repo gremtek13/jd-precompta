@@ -8,10 +8,11 @@ import { PLAN_PAR_DEFAUT } from './planComptable'
 import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { ventesFactureesVides } from '../test/ventesFacturees'
-import { ENTIER, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
+import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, jugerLaSaisie, phraseDuReport, quotePartSaisie,
+  centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
+  REFUS_DE_L_EXONERATION_NON_PROPOSEE,
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
 import type { Immobilisation } from './types'
@@ -34,7 +35,7 @@ const saisie = (o: Partial<SaisieDeLaSortie> = {}): SaisieDeLaSortie => ({
 
 const SORTIE_DU_BOFIP: SortieEnBase = {
   id: 's-1', dossier_id: 'd1', immobilisation_id: 'v-1', nature: 'cession', date_sortie: '2023-06-01', prix: 18_000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2023-06-02T10:00:00Z',
 }
 
@@ -69,16 +70,16 @@ describe('le calcul dit avant le clic — l’exemple du BOFiP, § 90', () => {
   it('les colonnes écrites sont celles de la saisie, en euros', () => {
     const j = jugerLaSaisie(VEHICULE, saisie(), [])
     if (j.refus !== null) throw new Error(j.refus)
-    expect(colonnesDeLaSortie(j.sortie)).toEqual({
+    expect(colonnesDeLaSortie(j.sortie, null)).toEqual({
       nature: 'cession', date_sortie: '2023-06-01', prix: 18_000, quote_part_numerateur: 1, quote_part_denominateur: 1,
-      base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+      base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
     })
   })
 
   it('l’exercice compensé reporte la plus-value en CB, et le dit', () => {
     const j = jugerLaSaisie(VEHICULE, saisie(), [])
     if (j.refus !== null) throw new Error(j.refus)
-    const e = exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie)
+    const e = exerciceAvecLaSaisie([VEHICULE], [], 'v-1', 'd1', j.sortie, null)
     expect(e.refus).toEqual([])
     expect(e.report2035B).toEqual({ case: 'CB', montant: 283_333 })
     expect(phraseDuReport(e)).toContain('en CB (ligne 35)')
@@ -88,7 +89,7 @@ describe('le calcul dit avant le clic — l’exemple du BOFiP, § 90', () => {
     const j = jugerLaSaisie(VEHICULE, saisie({ prix: '15000' }), [])
     if (j.refus !== null) throw new Error(j.refus)
     // 15 000 − 15 166,67 : une moins-value de 166,67 €, en CK ; la sortie gardée à 18 000 € ne compte plus.
-    expect(exerciceAvecLaSaisie([VEHICULE], [SORTIE_DU_BOFIP], 'v-1', 'd1', j.sortie).report2035B).toEqual({ case: 'CK', montant: 16_667 })
+    expect(exerciceAvecLaSaisie([VEHICULE], [SORTIE_DU_BOFIP], 'v-1', 'd1', j.sortie, null).report2035B).toEqual({ case: 'CK', montant: 16_667 })
   })
 })
 
@@ -167,5 +168,61 @@ describe('de bout en bout : la 2035 de l’année de la sortie (SORTIE3)', () =>
     expect(d.plusEtMoinsValues?.refus).toHaveLength(1)
     const { valeurs } = valeursDesCases(d, AUCUNE_SAISIE_2035)
     expect(valeurs.get('CB') ?? 0).toBe(0)
+  })
+})
+
+// SORTIE2-Q1 (B), le 07/12/2026 : l'exonération de l'article 151 septies retenue se garde avec la sortie (son taux), la même pour
+// toutes celles de l'exercice ; la 2035 en déduit la part à court terme en CL (dont CQ quand la case est au tableau) et la rend au
+// revenu brut social par DE à partir des revenus 2025.
+describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
+  const avec = (n: number, d: number): SortieEnBase => ({ ...SORTIE_DU_BOFIP, exoneration_numerateur: n, exoneration_denominateur: d })
+  const declaration = (sorties: Parameters<typeof calculerDeclaration2035>[15]) => calculerDeclaration2035(
+    2023, [], [], [VEHICULE], [], [], false, new Map(), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' },
+    CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties, VEHICULES_AU_REEL_ABSENTS,
+  )
+
+  it('le taux gardé part avec les colonnes de la sortie', () => {
+    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    if (j.refus !== null) throw new Error(j.refus)
+    expect(colonnesDeLaSortie(j.sortie, { numerateur: 13, denominateur: 18 })).toMatchObject({ exoneration_numerateur: 13, exoneration_denominateur: 18 })
+  })
+
+  it('totale : la plus-value nette à court terme entière se déduit en CL, CB inchangée, le résultat d’autant plus bas', () => {
+    const sans = valeursDesCases(declaration({ etat: 'lues', sorties: [SORTIE_DU_BOFIP] }), AUCUNE_SAISIE_2035).valeurs
+    const d = declaration({ etat: 'lues', sorties: [avec(1, 1)] })
+    expect(d.plusEtMoinsValues?.exoneration).toEqual({ taux: { numerateur: 1, denominateur: 1 }, courtTermeExonere: 283_333, longTermeExonere: 0 })
+    const { valeurs } = valeursDesCases(d, AUCUNE_SAISIE_2035)
+    expect(valeurs.get('CB')).toBe(2_833.33)
+    expect(valeurs.get('CL')).toBe(2_833.33)
+    expect(Math.round(((sans.get('CP') ?? 0) - (sans.get('CR') ?? 0) - (valeurs.get('CP') ?? 0) + (valeurs.get('CR') ?? 0)) * 100)).toBe(283_333)
+  })
+
+  it('partielle : le taux gardé, à l’arrondi de la proposition', () => {
+    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE], [avec(1, 3)])
+    expect(e.exoneration?.courtTermeExonere).toBe(94_444)
+  })
+
+  it('deux sorties de l’exercice qui ne gardent pas le même choix : chacune refusée, CB et CK se taisent', () => {
+    const autreBien: Immobilisation = { ...VEHICULE, id: 'v-2', libelle: 'Ordinateur' }
+    const autre: SortieEnBase = { ...SORTIE_DU_BOFIP, id: 's-2', immobilisation_id: 'v-2' }
+    const e = plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), autre])
+    expect(e.exoneration).toBeNull()
+    expect(e.refus.map((r) => r.refus)).toEqual([refusDesExonerationsEnDesaccord(2023), refusDesExonerationsEnDesaccord(2023)])
+    // 2/2 et 1/1 sont le même taux : aucun refus.
+    expect(plusEtMoinsValuesPourLa2035(2023, [VEHICULE, autreBien], [avec(1, 1), { ...autre, exoneration_numerateur: 2, exoneration_denominateur: 2 }]).refus).toEqual([])
+  })
+
+  it('avant le clic : cochée sans proposition, ou autre que celle des autres sorties de l’exercice, elle se refuse', () => {
+    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    if (j.refus !== null) throw new Error(j.refus)
+    const sansConditions = { debutActivite: null, recettes: new Map<number, number | null>(), motif: null }
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, true, sansConditions).refusDuTaux).toBe(REFUS_DE_L_EXONERATION_NON_PROPOSEE)
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, sansConditions)).toMatchObject({ taux: null, refusDuTaux: null })
+    const conditions = { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2021, 5_000_000], [2022, 5_000_000]]), motif: null }
+    const autreBien: Immobilisation = { ...VEHICULE, id: 'v-2', libelle: 'Ordinateur' }
+    const autre: SortieEnBase = { ...SORTIE_DU_BOFIP, id: 's-2', immobilisation_id: 'v-2' }
+    const choix = exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, conditions)
+    expect(choix.taux).toEqual({ numerateur: 1, denominateur: 1 })
+    expect(choix.refusDuTaux).toBe(refusDesExonerationsEnDesaccord(2023))
   })
 })

@@ -120,6 +120,12 @@ describe('les retours de 26 et de 30', () => {
       'drop trigger ecritures_brouillon_sortie_lignes_modification on public.ecritures_brouillon;',
       'drop function public.garder_lignes_de_la_sortie();',
       'drop function public.ecrire_sortie_d_immobilisation(uuid, jsonb);',
+      // Ses paires avec les sources sœurs, nommées (07/12/2026) : les deux qu'elle pose en clair, les trois sous condition.
+      'drop constraint if exists ecritures_brouillon_libre_hors_des_sorties;',
+      'drop constraint if exists ecritures_brouillon_sortie_hors_de_l_ouverture;',
+      'drop constraint if exists ecritures_brouillon_inventaire_hors_des_sorties;',
+      'drop constraint if exists ecritures_brouillon_stock_hors_des_sorties;',
+      'drop constraint if exists ecritures_brouillon_affectation_hors_des_sorties;',
       'drop column sortie_id;',
       "delete from public.roles_comptables where role in ('valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions');",
     ])

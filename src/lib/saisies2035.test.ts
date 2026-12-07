@@ -45,7 +45,7 @@ const CODES_D_HIER = ['AA', 'AB', 'AC', 'AD', 'AE', 'AF', 'AG', 'BA', 'BB', 'BC'
 describe('le drapeau baissé : la 2035 d’hier, strictement', () => {
   it('le drapeau est baissé, et le tableau des cases est celui d’hier, à la case et à l’ordre près', () => {
     expect(SAISIES_2035_EXPORTEES).toBe(false)
-    expect(casesDu2035(false).map((c) => c.code)).toEqual(CODES_D_HIER)
+    expect(casesDu2035(false, false).map((c) => c.code)).toEqual(CODES_D_HIER)
     expect(CASES_2035.map((c) => c.code)).toEqual(CODES_D_HIER)
   })
 
@@ -96,7 +96,7 @@ describe('le moteur reçoit les saisies (renvois 17, 21, 24 à 26)', () => {
 })
 
 describe('les douze « dont » de CL, le drapeau levé', () => {
-  const cases = casesDu2035(true)
+  const cases = casesDu2035(true, false)
 
   it('entrent juste avant CL, comme toute case « dont », sans rien changer aux autres', () => {
     const codes = cases.map((c) => c.code)

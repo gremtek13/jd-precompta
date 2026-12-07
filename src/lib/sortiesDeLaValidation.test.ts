@@ -23,7 +23,7 @@ const BIEN = {
 } as Immobilisation
 const SORTIE: SortieEnBase = {
   id: 's-1', dossier_id: 'd1', immobilisation_id: 'b-1', nature: 'cession', date_sortie: '2026-07-01', prix: 5_000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2026-07-02T10:00:00Z',
 }
 const LUES = (sorties: readonly SortieEnBase[] = [SORTIE]) => ({ etat: 'lues' as const, sorties })

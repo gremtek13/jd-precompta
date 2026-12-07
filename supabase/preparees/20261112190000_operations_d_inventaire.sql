@@ -90,13 +90,14 @@ begin
   if to_regprocedure('public.acces_avant_les_gardes()') is null then
     raise exception 'operations_d_inventaire : la porte d''accès devant les gardes (acces_avant_les_gardes) manque : relire la base.';
   end if;
-  -- Les sources du brouillon : sa contrainte « sans autre source » nomme les neuf d'hier, et les deux sources neuves des
-  -- migrations sœurs (MCB5g, LIA2), présentes ou non, reçoivent leur exclusion au § 3. Toute autre clé étrangère du
-  -- brouillon, que cette migration ne nomme pas, la refuse : la relire.
+  -- Les sources du brouillon : sa contrainte « sans autre source » nomme les neuf d'hier, et les sources neuves des
+  -- migrations sœurs (MCB5g, LIA2, AFF2, EL2, et SORTIE3 : la n° 30, `sortie_id`, qui peut la précéder en base depuis le
+  -- 07/12/2026), présentes ou non, reçoivent leur exclusion au § 3. Toute autre clé étrangère du brouillon, que cette migration
+  -- ne nomme pas, la refuse : la relire.
   select string_agg(a.attname, ',' order by a.attname collate "C") into v_sources
     from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
    where c.conrelid = 'public.ecritures_brouillon'::regclass and c.contype = 'f'
-     and a.attname not in ('affectation_id', 'ecriture_libre_id', 'ouverture_compte_bancaire_id', 'stock_de_cloture_id');
+     and a.attname not in ('affectation_id', 'ecriture_libre_id', 'ouverture_compte_bancaire_id', 'sortie_id', 'stock_de_cloture_id');
   if v_sources is distinct from
      'cotisation_id,declaration_tva_id,dossier_id,encaissement_id,facture_id,immobilisation_id,ligne_bancaire_id,operation_caisse_id,piece_id,vehicule_id' then
     raise exception 'Les sources du brouillon ne sont plus celles que cette migration nomme (%) : sa contrainte « sans autre source » doit recevoir la nouvelle — relire la migration avant de l''appliquer.', v_sources;
@@ -239,6 +240,12 @@ begin
                and a.attname = 'ecriture_libre_id' and not a.attisdropped) then
     execute 'alter table public.ecritures_brouillon add constraint ecritures_brouillon_libre_hors_de_l_inventaire '
       || 'check (ecriture_libre_id is null or operation_inventaire_id is null)';
+  end if;
+  -- SORTIE3 (conception 63, § 8, `sortie_id`, la préparée n° 30) : la sixième source neuve, sa paire, au nom et au texte que la
+  -- n° 30 pose quand elle vient après (07/12/2026 : elle peut venir avant, la sortie d'un bien étant d'un BNC).
+  if exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'sortie_id' and not a.attisdropped) then
+    execute 'alter table public.ecritures_brouillon add constraint ecritures_brouillon_inventaire_hors_des_sorties '
+      || 'check (operation_inventaire_id is null or sortie_id is null)';
   end if;
 end
 $autres_sources$;

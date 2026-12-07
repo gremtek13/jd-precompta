@@ -7,6 +7,7 @@ import type { Categorie, VentilationBancaire } from './types'
 import { partsDesVentilations } from './ventilationBanque'
 import { reintegrationDeCC } from './vehiculesAuReelDeLa2035'
 import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
+import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 import type { Saisie2035 } from './saisies2035'
 
 // Rattachement des postes du moteur (voir declaration2035.ts) aux cases du formulaire officiel.
@@ -167,13 +168,17 @@ export const DONT_DE_CL: readonly Case2035[] = [
 // LE TABLEAU DES CASES SELON LE DRAPEAU DES SAISIES : sans lui, celui d'hier, exactement ; avec lui, les douze « dont » de CL
 // juste avant leur porteuse, comme toute case « dont ». Une fonction, pour que chacun des deux états se teste (une constante
 // calculée au chargement d'un module ne se teste que dans l'état où le module l'a trouvée).
-export function casesDu2035(avecLesDontDeCL: boolean): Case2035[] {
-  if (!avecLesDontDeCL) return [...CASES_2035_SANS_LES_DONT_DE_CL]
+// SORTIE2-Q1 (B), le 07/12/2026 : CQ seule entre aussi avec la sortie d'un bien (`SORTIE_D_IMMOBILISATION_PREVUE`), sans l'écran des
+// saisies — l'exonération de l'article 151 septies retenue avec la sortie la remplit (`valeursDesCases`). Une case à zéro ne
+// s'imprime pas (`planDeRemplissage`) : sans exonération retenue, le formulaire est celui d'hier.
+export function casesDu2035(avecLesDontDeCL: boolean, avecLaPlusValueExoneree: boolean): Case2035[] {
+  const dont = avecLesDontDeCL ? DONT_DE_CL : avecLaPlusValueExoneree ? DONT_DE_CL.filter((c) => c.code === 'CQ') : []
+  if (dont.length === 0) return [...CASES_2035_SANS_LES_DONT_DE_CL]
   const rang = CASES_2035_SANS_LES_DONT_DE_CL.findIndex((c) => c.code === 'CL')
-  return [...CASES_2035_SANS_LES_DONT_DE_CL.slice(0, rang), ...DONT_DE_CL, ...CASES_2035_SANS_LES_DONT_DE_CL.slice(rang)]
+  return [...CASES_2035_SANS_LES_DONT_DE_CL.slice(0, rang), ...dont, ...CASES_2035_SANS_LES_DONT_DE_CL.slice(rang)]
 }
 
-export const CASES_2035: Case2035[] = casesDu2035(SAISIES_2035_EXPORTEES)
+export const CASES_2035: Case2035[] = casesDu2035(SAISIES_2035_EXPORTEES, SORTIE_D_IMMOBILISATION_PREVUE)
 
 export const CASE_PAR_CODE = new Map(CASES_2035.map((c) => [c.code, c]))
 
@@ -686,6 +691,16 @@ export function valeursDesCases(declaration: Declaration2035, saisies: readonly 
   if (pmv && pmv.refus.length === 0 && pmv.report2035B) {
     const { case: code, montant } = pmv.report2035B
     valeurs.set(code, ((valeurs.get(code) ?? 0) * 100 + montant) / 100)
+  }
+  // L'EXONÉRATION DE L'ARTICLE 151 SEPTIES RETENUE avec les sorties (SORTIE2-Q1 (B)) : sa part à court terme se déduit en CL, dont
+  // CQ (renvoi (21)), et revient au revenu brut social par DE (renvoi (24) : « les plus-values à court terme exonérées »), à partir
+  // des revenus 2025 ; rien quand une sortie de l'exercice est refusée (la règle de CB et CK). Le jour où l'écran des saisies
+  // s'ouvrira, CL, CQ et DE saisis s'y ajouteront : leurs phrases devront dire « hors de l'exonération retenue avec la sortie ».
+  const exoneree = pmv && pmv.refus.length === 0 && pmv.exoneration ? pmv.exoneration.courtTermeExonere : 0
+  if (exoneree > 0) {
+    for (const code of ['CL', 'CQ', ...(declaration.annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL ? ['DE'] : [])]) {
+      if (CASE_PAR_CODE.has(code)) valeurs.set(code, (Math.round((valeurs.get(code) ?? 0) * 100) + exoneree) / 100)
+    }
   }
 
   // LES VÉHICULES AUX FRAIS RÉELS (conception 65, § 5) : la fraction de la dotation au-delà du plafond de l'art. 39, 4, la part

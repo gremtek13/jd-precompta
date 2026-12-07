@@ -42,7 +42,14 @@ drop trigger ecritures_brouillon_sortie_lignes_retrait on public.ecritures_broui
 drop trigger ecritures_brouillon_sortie_lignes_modification on public.ecritures_brouillon;
 drop function public.garder_lignes_de_la_sortie();
 drop function public.ecrire_sortie_d_immobilisation(uuid, jsonb);
--- La colonne emporte son index, sa clé étrangère et ses contraintes (la source seule et chaque paire).
+-- Les contraintes de ses paires avec les sources sœurs (EL2 et MCB5g en clair ; INV2, LIA2, AFF2 si l'une d'elles est en base,
+-- quel que soit l'ordre des collages) : la colonne retirée les emporterait avec son index, sa clé étrangère et sa source seule, le
+-- retour les nomme (07/12/2026).
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_libre_hors_des_sorties;
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_sortie_hors_de_l_ouverture;
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_inventaire_hors_des_sorties;
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_stock_hors_des_sorties;
+alter table public.ecritures_brouillon drop constraint if exists ecritures_brouillon_affectation_hors_des_sorties;
 alter table public.ecritures_brouillon drop column sortie_id;
 
 -- Le corps d'avant, au caractère près (supabase/schema/20261119080000_cumul_repris_des_biens.sql, empreinte 003224434bcfa6fe945b16da31eecc0f).

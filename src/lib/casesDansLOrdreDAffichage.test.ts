@@ -14,7 +14,7 @@ describe('casesDansLOrdreDAffichage', () => {
     expect(affichees.slice(affichees.indexOf('BM'), affichees.indexOf('BM') + 2)).toEqual(['BM', 'BY'])
     expect(affichees.slice(affichees.indexOf('CH'), affichees.indexOf('CH') + 2)).toEqual(['CH', 'BE'])
     // Les douze « dont » de CL, sous CL, dans leur ordre.
-    const avecCL = casesDu2035(true)
+    const avecCL = casesDu2035(true, true)
     const dontDeCL = avecCL.filter((c) => c.sousCaseDe === 'CL').map((c) => c.code)
     const toutes = codes(casesDansLOrdreDAffichage(avecCL))
     expect(toutes.slice(toutes.indexOf('CL') + 1, toutes.indexOf('CL') + 1 + dontDeCL.length)).toEqual(dontDeCL)

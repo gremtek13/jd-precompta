@@ -84,7 +84,7 @@ describe('declarationPourLaRevue — la 2035 de Clôture, et nulle part ailleurs
     const ordinateur = bien({ id: 'b1', valeur: 1200, date_acquisition: '2025-01-01', duree_annees: 3 })
     const sortie: SortieEnBase = {
       id: 's1', dossier_id: ordinateur.dossier_id, immobilisation_id: 'b1', nature: 'cession', date_sortie: '2026-07-01', prix: 500,
-      quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+      quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
       modifiee_le: '2026-07-02T10:00:00Z',
     }
     const lues: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }

@@ -36,7 +36,7 @@ const NATURE: NatureImmobilisation = {
 }
 const SORTIE: SortieEnBase = {
   id: 's-1', dossier_id: 'd1', immobilisation_id: 'v-1', nature: 'cession', date_sortie: '2023-06-01', prix: 18_000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: 9_900, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2023-06-02T10:00:00Z',
 }
 const LUES: SortiesDuRegistre = { etat: 'lues', sorties: [SORTIE] }

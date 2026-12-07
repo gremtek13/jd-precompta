@@ -33,6 +33,7 @@
 do $garde$
 declare
   v_f text;
+  v_sources text;
 begin
   if exists (select 1 from pg_attribute a where a.attrelid = 'public.ecritures_brouillon'::regclass and a.attname = 'sortie_id'
                and not a.attisdropped)
@@ -53,6 +54,17 @@ begin
      or not exists (select 1 from pg_trigger t where t.tgrelid = 'public.ecritures_brouillon'::regclass
                      and t.tgname = '_acces_avant_les_gardes' and not t.tgisinternal) then
     raise exception 'ecritures_des_sorties : une table, une colonne, une fonction ou la porte d''accès du brouillon qu''elle suppose manque : relire la base.';
+  end if;
+  -- Les sources du brouillon : celles d'hier, que sa contrainte « sans autre source » nomme, plus les colonnes neuves sœurs (EL2 et
+  -- MCB5g en production, INV2, LIA2 et AFF2 préparées), présentes ou non, qui reçoivent leur exclusion au § 2 (07/12/2026, comme
+  -- elles). Toute autre clé étrangère du brouillon, que cette migration ne nomme pas, la refuse : la relire.
+  select string_agg(a.attname, ',' order by a.attname collate "C") into v_sources
+    from pg_constraint c join pg_attribute a on a.attrelid = c.conrelid and a.attnum = any (c.conkey)
+   where c.conrelid = 'public.ecritures_brouillon'::regclass and c.contype = 'f'
+     and a.attname not in ('affectation_id', 'ecriture_libre_id', 'operation_inventaire_id', 'ouverture_compte_bancaire_id', 'stock_de_cloture_id');
+  if v_sources is distinct from
+     'cotisation_id,declaration_tva_id,dossier_id,encaissement_id,facture_id,immobilisation_id,ligne_bancaire_id,operation_caisse_id,piece_id,vehicule_id' then
+    raise exception 'ecritures_des_sorties : les sources du brouillon ne sont plus celles que cette migration nomme (%) : sa contrainte « sans autre source » doit recevoir la nouvelle — relire la migration avant de l''appliquer.', v_sources;
   end if;
   -- Les fonctions dont elle tire ses comptes et ses centimes, et celle qu'elle remplace : au corps sur lequel elle a été écrite.
   select string_agg(p.proname || '=' || md5(replace(p.prosrc, chr(13), '')), ',' order by p.proname) into v_f
