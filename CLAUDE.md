@@ -108,6 +108,9 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   deux fiches : `components/ApercuDuFichier.tsx` → « LA FICHE D'UN DOCUMENT DANS LE PANNEAU DE DROITE ». Le sous-dossier
   d'un document ou d'une pièce tenu dans son dossier, en base : en production depuis le 27/11/2026 (257, par l'outil ;
   `sous_dossier_dans_son_dossier`, DOCF-Q1-B, `SOUS_DOSSIER_DANS_SON_DOSSIER_PREVU` levé) → « DOCF-Q1-B : LE SOUS-DOSSIER TENU DANS SON DOSSIER, EN BASE ».
+- **Les onglets d'un dossier se chargent à leur première visite** (`lazy`, 07/12/2026) : la limite et le `Suspense` entourent les seuls
+  onglets, les gardes de la page restent hors du morceau ; un test qui monte la page les charge d'avance (`src/test/ongletsDuDossier.ts`)
+  → « LES ONGLETS D'UN DOSSIER CHARGÉS À LEUR PREMIÈRE VISITE ».
 - **Une page ne se remonte pas d'un dossier à l'autre** (`DossierDetail` reste monté) : sous `AnneeProvider key={id}`,
   ou clé par dossier, ou gardant ce qu'il lit AVEC l'identifiant lu. Côté client, `<Outlet key>` dans la coque → « LA
   BARRE LATÉRALE A ROUVERT UNE COURSE ».

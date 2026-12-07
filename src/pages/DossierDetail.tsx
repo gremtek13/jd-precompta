@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
@@ -6,28 +6,6 @@ import { EXPLICATIONS_MODE, modeleDuDossier } from '../lib/engagement'
 import { lireLePlanDuDossier, type LectureDuPlan } from '../lib/planComptable'
 import { STATUTS_TVA, libelleCourtStatutTva, resumeObligations } from '../lib/statutTva'
 import type { Dossier, ExerciceValide } from '../lib/types'
-import PiecesTab from './dossier/PiecesTab'
-import FacturesTab from './dossier/FacturesTab'
-import PacksTab from './dossier/PacksTab'
-import BanqueTab from './dossier/BanqueTab'
-import CaisseTab from './dossier/CaisseTab'
-import InventaireTab from './dossier/InventaireTab'
-import AccesTab from './dossier/AccesTab'
-import EcrituresTab from './dossier/EcrituresTab'
-import StatistiquesTab from './dossier/StatistiquesTab'
-import BilanTab from './dossier/BilanTab'
-import RevisionTab from './dossier/RevisionTab'
-import ImmobilisationsTab from './dossier/ImmobilisationsTab'
-import CotisationsTab from './dossier/CotisationsTab'
-import ClotureTab from './dossier/ClotureTab'
-import DocumentsTab from './dossier/DocumentsTab'
-import EstimationTab from './dossier/EstimationTab'
-import FinancementTab from './dossier/FinancementTab'
-import SupplementsTab from './dossier/SupplementsTab'
-import InformationsTab from './dossier/InformationsTab'
-import ChecklistTab from './dossier/ChecklistTab'
-import VirementsTab from './dossier/VirementsTab'
-import TvaTab from './dossier/TvaTab'
 import AssistantDossier, { BoutonAssistant } from './dossier/AssistantDossier'
 import DossierParcours, { type DossierTab } from '../components/DossierParcours'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
@@ -38,6 +16,7 @@ import { ModulesDuDossier } from '../context/ModulesDuDossier'
 import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
 import { estOuvert, MODULE_DE_L_ONGLET, MOTS_DU_REFUS, TOUS_LES_MODULES } from '../lib/modulesDuCabinet'
 import AvisDuModuleFerme from '../components/AvisDuModuleFerme'
+import LimiteDuChargement from '../components/LimiteDuChargement'
 import AnneeTabs, { type ValeurAnnee } from '../components/AnneeTabs'
 import { AnneeProvider, useAnnee } from '../context/AnneeContext'
 import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
@@ -56,6 +35,33 @@ import { filtreDemandePour, type FiltreDeBanque, type FiltreDeBanqueDemande } fr
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 import { avisDuDossierConserve, LIEN_DE_L_AVIS_DU_DOSSIER_CONSERVE } from '../lib/departDuClient'
 import { useConservationDuDossier } from '../lib/departDuClientLecture'
+
+// LES ONGLETS SE CHARGENT À LEUR PREMIÈRE VISITE (07/12/2026) : chacun est un morceau à part (`lazy`), pour que l'ouverture d'un
+// dossier ne télécharge pas les vingt-deux d'un bloc. Le morceau arrive sous la limite et le `Suspense` posés autour des onglets
+// (plus bas) : l'en-tête, le parcours et les gardes de la page restent à l'écran, seul l'onglet dit « Chargement… » ; un morceau
+// périmé (site republié) s'y dit avec « Recharger », sans démonter la page ni perdre l'exercice choisi.
+const PiecesTab = lazy(() => import('./dossier/PiecesTab'))
+const FacturesTab = lazy(() => import('./dossier/FacturesTab'))
+const PacksTab = lazy(() => import('./dossier/PacksTab'))
+const BanqueTab = lazy(() => import('./dossier/BanqueTab'))
+const CaisseTab = lazy(() => import('./dossier/CaisseTab'))
+const InventaireTab = lazy(() => import('./dossier/InventaireTab'))
+const AccesTab = lazy(() => import('./dossier/AccesTab'))
+const EcrituresTab = lazy(() => import('./dossier/EcrituresTab'))
+const StatistiquesTab = lazy(() => import('./dossier/StatistiquesTab'))
+const BilanTab = lazy(() => import('./dossier/BilanTab'))
+const RevisionTab = lazy(() => import('./dossier/RevisionTab'))
+const ImmobilisationsTab = lazy(() => import('./dossier/ImmobilisationsTab'))
+const CotisationsTab = lazy(() => import('./dossier/CotisationsTab'))
+const ClotureTab = lazy(() => import('./dossier/ClotureTab'))
+const DocumentsTab = lazy(() => import('./dossier/DocumentsTab'))
+const EstimationTab = lazy(() => import('./dossier/EstimationTab'))
+const FinancementTab = lazy(() => import('./dossier/FinancementTab'))
+const SupplementsTab = lazy(() => import('./dossier/SupplementsTab'))
+const InformationsTab = lazy(() => import('./dossier/InformationsTab'))
+const ChecklistTab = lazy(() => import('./dossier/ChecklistTab'))
+const VirementsTab = lazy(() => import('./dossier/VirementsTab'))
+const TvaTab = lazy(() => import('./dossier/TvaTab'))
 
 // L'onglet actif fait partie de l'URL (voir la route /dossiers/:id/:tab dans App.tsx) plutôt qu'un
 // simple état React : sans ça, ouvrir une pièce dans un nouvel onglet puis faire "retour" ramenait
@@ -528,204 +534,210 @@ function PageDuDossier() {
             {moduleDeLOngletFerme !== 'socle' && (
               <AvisDuModuleFerme quoi={`L’onglet « ${libelleDeLOngletSelonLeMode(tabParam as DossierTab, modeLu)} »`} module={moduleDeLOngletFerme} cadre="dossier" />
             )}
-            {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} onNavigate={allerA} />}
-            {tab === 'pieces' && (
-              <PiecesTab
-                dossierId={id} dossierSiret={dossier?.siret ?? null} ventesParLesFactures={dossier?.ventes_par_les_factures === true}
-                // Le modèle et le statut, pour la fiche d'une pièce qui se règle par la caisse (ligne 26.6, étape C9b).
-                modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
-                ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)}
-              />
-            )}
-            {tab === 'factures' && modele && (
-              <FacturesTab
-                espace="cabinet"
-                // Le compte de la caisse du PLAN (la relecture de la caisse du 31/10/2026) : la fenêtre des encaissements
-                // rejoue la caisse avant de retirer ou de contre-passer des espèces. Le plan est lu avant tout onglet (`pret`).
-                compteCaisse={modele.plan.caisse}
-                dossierId={id}
-                dossierNom={dossier?.nom ?? ''}
-                dossierSiret={dossier?.siret ?? null}
-                dossierAdresse={dossier?.adresse ?? null}
-                statutTva={dossier?.statut_tva ?? null}
-                articleExoneration={dossier?.article_exoneration ?? null}
-                numeroTvaAttribue={dossier?.numero_tva_attribue ?? false}
-                tvaSurDebits={dossier?.tva_sur_debits ?? false}
-                // La source des ventes, lue avec le dossier, et ses exercices validés, lus EN ENTIER avant que l'onglet se monte
-                // (étape VF8c) : une colonne absente se dit illisible, jamais « pas basculé ».
-                reglageDesVentes={reglageDesVentes(dossier, exercicesValides ? exercicesValides.map((e) => e.annee) : null)}
-                onAdresseUpdated={(adresse, version) => {
-                  // La version que la base a posée en écrivant l'adresse (VERS-Q2) ; sans elle, le dossier se relit.
-                  if (version === null) { modifierDossier(id, { adresse }); relireLeDossier() }
-                  else modifierDossier(id, { adresse, updated_at: version })
-                }}
-              />
-            )}
-            {tab === 'packs' && dossier && <PacksTab dossierId={id} dossierNom={dossier.nom} />}
-            {tab === 'banque' && modele && (
-              <BanqueTab
-                dossierId={id} modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
-                ventesParLesFactures={dossier?.ventes_par_les_factures === true}
-                statutTva={dossier?.statut_tva ?? null}
-                codeNaf={dossier ? dossier.code_naf : undefined}
-                filtreDemande={filtreDemandePour(filtreDemande, id)} onFiltreDemandePris={() => setFiltreDemande(null)}
-              />
-            )}
-            {/* L'onglet Caisse (ligne 26.6, étape C4) n'est routable que la caisse en base : `tab` ne vaut jamais 'caisse' avant. */}
-            {tab === 'caisse' && modele && (
-              <CaisseTab
-                dossierId={id} modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
-                ventesParLesFactures={dossier?.ventes_par_les_factures === true}
-                onNavigate={allerA}
-              />
-            )}
-            {tab === 'documents' && <DocumentsTab dossierId={id} ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)} />}
-            {tab === 'ecritures' && modele && (
-              <EcrituresTab
-                dossierId={id}
-                dossierNom={dossier?.nom ?? ''}
-                dossierSiret={dossier?.siret ?? null}
-                assujettiTva={dossier?.assujetti_tva ?? false}
-                periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'}
-                modele={modele}
-                ventesParLesFactures={dossier?.ventes_par_les_factures === true}
-                onModeleUpdated={(modification) => modifierDossier(id, modification)}
-                versionDuDossier={dossier?.updated_at ?? null}
-                onDossierARelire={relireLeDossier}
-              />
-            )}
-            {tab === 'statistiques' && modele && <StatistiquesTab dossierId={id} onNavigate={allerA} modele={modele} />}
-            {tab === 'bilan' && modele && <BilanTab dossierId={id} modele={modele} onNavigate={allerA} />}
-            {tab === 'revision' && dossier && modele && (
-              <RevisionTab
-                dossierId={id}
-                modele={modele}
-                assujettiTva={dossier.assujetti_tva}
-                periodiciteTva={dossier.tva_periodicite}
-                statutTva={dossier.statut_tva}
-                ventesParLesFactures={dossier.ventes_par_les_factures === true}
-                codeNaf={dossier.code_naf}
-                premiereAnneeTenue={premiereAnneeTenue}
-                onNavigate={allerA}
-              />
-            )}
-            {tab === 'tva' && dossier && modele && (
-              <TvaTab
-                dossierId={id}
-                plan={modele.plan}
-                assujettiTva={dossier.assujetti_tva}
-                statutTva={dossier.statut_tva}
-                articleExoneration={dossier.article_exoneration}
-                numeroTvaAttribue={dossier.numero_tva_attribue}
-                siret={dossier.siret}
-                denomination={dossier.denomination_imprimee ?? null}
-                onStatutUpdated={(modification) => modifierDossier(id, modification)}
-                periodicite={dossier.tva_periodicite}
-                surDebits={dossier.tva_sur_debits}
-                onRegimeUpdated={(modification) => modifierDossier(id, modification)}
-                versionDuDossier={dossier.updated_at}
-                onDossierARelire={relireLeDossier}
-                modeComptable={modele.mode}
-                ventesParLesFactures={dossier.ventes_par_les_factures === true}
-              />
-            )}
-            {tab === 'immobilisations' && modele && (
-              <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} />
-            )}
-            {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} />}
-            {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
-                tenu en comptabilité de trésorerie n'en reçoit aucun, et l'écran le dit sans rien lire. */}
-            {tab === 'inventaire' && INVENTAIRE_EXPORTE && dossier && modele && (
-              modele.mode === 'engagement'
-                ? <InventaireTab dossierId={id} dossierNom={dossier.nom} modele={modele} assujettiTva={dossier.assujetti_tva} />
-                : (
-                  <div className="card">
-                    <strong>L’inventaire ne s’écrit qu’en comptabilité d’engagement.</strong>
-                    <p className="muted" style={{ margin: '6px 0 0' }}>
-                      Ce dossier est tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) : aucune
-                      régularisation d’inventaire ne s’y saisit, et la 2035 ne change pas.
-                    </p>
-                  </div>
-                )
-            )}
-            {tab === 'cloture' && dossier && modele && (
-              <ClotureTab
-                dossierId={id}
-                assujettiTva={dossier.assujetti_tva}
-                statutTva={dossier.statut_tva}
-                periodiciteTva={dossier.tva_periodicite}
-                modele={modele}
-                ventesParLesFactures={dossier.ventes_par_les_factures === true}
-                onNavigate={allerA}
-              />
-            )}
-            {tab === 'estimation' && dossier && modele && (
-              <EstimationTab
-                dossierId={id}
-                assujettiTva={dossier.assujetti_tva}
-                modeComptable={modele.mode}
-                plan={modele.plan}
-                ventesParLesFactures={dossier.ventes_par_les_factures === true}
-              />
-            )}
-            {tab === 'financement' && dossier && modele && (
-              <FinancementTab
-                dossierId={id}
-                assujettiTva={dossier.assujetti_tva}
-                modeComptable={modele.mode}
-                plan={modele.plan}
-                ventesParLesFactures={dossier.ventes_par_les_factures === true}
-              />
-            )}
-            {tab === 'supplements' && <SupplementsTab dossierId={id} />}
-            {tab === 'informations' && modele && (
-              <InformationsTab
-                dossierId={id}
-                dossierNom={dossier?.nom ?? ''}
-                dossierSiret={dossier?.siret ?? null}
-                dossierAdresse={dossier?.adresse ?? null}
-                dossierCabinetId={dossier?.cabinet_id ?? null}
-                // Sans `?? null` : une colonne que la lecture du dossier n'a pas portée reste ABSENTE (`undefined`), et
-                // l'onglet n'offre pas de l'écrire — nulle, il l'écraserait d'une valeur qu'il ignore.
-                dossierDenomination={dossier?.denomination_imprimee}
-                dossierRcsVille={dossier?.rcs_ville}
-                dossierFormeJuridique={dossier?.forme_juridique}
-                dossierCapital={dossier?.capital}
-                dossierCodeNaf={dossier ? dossier.code_naf : undefined}
-                // Sans `?? null`, comme l'identité légale : une colonne que la lecture du dossier n'a pas portée reste ABSENTE
-                // (`undefined`) et la carte ne s'offre pas — nulle, elle écraserait d'une valeur qu'elle ignore (NEUF3-Q3).
-                dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
-                modele={modele}
-                // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
-                onIdentiteUpdated={(identite) => modifierDossier(id, identite)}
-                onPremiereAnneeTenueUpdated={(modification) => modifierDossier(id, modification)}
-                versionDuDossier={dossier?.updated_at ?? null}
-                onDossierARelire={relireLeDossier}
-                // La source des ventes RENDUE par la base après la bascule, pour le dossier écrit (`modifierDossier` ne
-                // touche que lui) : les onglets qui lisent le réglage le voient sans relire le dossier.
-                onReglageUpdated={(dossierEcrit, reglage) => modifierDossier(dossierEcrit, reglage)}
-                // Le plan relu après son réglage par la reprise d'une balance (PC6), pour le dossier réglé : sous un autre
-                // dossier, la page l'ignore (`planLu.id`).
-                onPlanRelu={(dossierRegle, lecture) => setPlanLu({ id: dossierRegle, lecture })}
-                // La conservation posée ou levée par la carte du départ : la coque relit la sienne, et son avis suit.
-                onDepartEcrit={relireLaConservation}
-              />
-            )}
-            {tab === 'virements' && modele && <VirementsTab dossierId={id} modele={modele} />}
-            {tab === 'acces' && (
-              <AccesTab
-                dossierId={id}
-                dossierNom={dossier?.nom ?? ''}
-                codeEmail={dossier?.code_email ?? null}
-                // VERS2-Q1 (A) : la nature des recettes retient la version lue de la page et lui rend celle que la base pose.
-                versionDuDossier={dossier?.updated_at ?? null}
-                onNatureUpdated={(dossierEcrit, categorieId, version) => modifierDossier(
-                  dossierEcrit,
-                  version === null ? { categorie_recettes_client: categorieId } : { categorie_recettes_client: categorieId, updated_at: version },
+            {/* L'onglet, chargé à sa première visite : « Chargement… » en attendant, jamais le vide ; un morceau périmé se dit avec
+                « Recharger ». La limite reste montée d'un onglet à l'autre, et l'adresse (dossier et onglet) qui change efface l'avis. */}
+            <LimiteDuChargement adresse={`${id}/${tab}`}>
+              <Suspense fallback={<p className="muted">Chargement…</p>}>
+                {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} onNavigate={allerA} />}
+                {tab === 'pieces' && (
+                  <PiecesTab
+                    dossierId={id} dossierSiret={dossier?.siret ?? null} ventesParLesFactures={dossier?.ventes_par_les_factures === true}
+                    // Le modèle et le statut, pour la fiche d'une pièce qui se règle par la caisse (ligne 26.6, étape C9b).
+                    modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
+                    ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)}
+                  />
                 )}
-                onDossierARelire={relireLeDossier}
-              />
-            )}
+                {tab === 'factures' && modele && (
+                  <FacturesTab
+                    espace="cabinet"
+                    // Le compte de la caisse du PLAN (la relecture de la caisse du 31/10/2026) : la fenêtre des encaissements
+                    // rejoue la caisse avant de retirer ou de contre-passer des espèces. Le plan est lu avant tout onglet (`pret`).
+                    compteCaisse={modele.plan.caisse}
+                    dossierId={id}
+                    dossierNom={dossier?.nom ?? ''}
+                    dossierSiret={dossier?.siret ?? null}
+                    dossierAdresse={dossier?.adresse ?? null}
+                    statutTva={dossier?.statut_tva ?? null}
+                    articleExoneration={dossier?.article_exoneration ?? null}
+                    numeroTvaAttribue={dossier?.numero_tva_attribue ?? false}
+                    tvaSurDebits={dossier?.tva_sur_debits ?? false}
+                    // La source des ventes, lue avec le dossier, et ses exercices validés, lus EN ENTIER avant que l'onglet se monte
+                    // (étape VF8c) : une colonne absente se dit illisible, jamais « pas basculé ».
+                    reglageDesVentes={reglageDesVentes(dossier, exercicesValides ? exercicesValides.map((e) => e.annee) : null)}
+                    onAdresseUpdated={(adresse, version) => {
+                      // La version que la base a posée en écrivant l'adresse (VERS-Q2) ; sans elle, le dossier se relit.
+                      if (version === null) { modifierDossier(id, { adresse }); relireLeDossier() }
+                      else modifierDossier(id, { adresse, updated_at: version })
+                    }}
+                  />
+                )}
+                {tab === 'packs' && dossier && <PacksTab dossierId={id} dossierNom={dossier.nom} />}
+                {tab === 'banque' && modele && (
+                  <BanqueTab
+                    dossierId={id} modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
+                    ventesParLesFactures={dossier?.ventes_par_les_factures === true}
+                    statutTva={dossier?.statut_tva ?? null}
+                    codeNaf={dossier ? dossier.code_naf : undefined}
+                    filtreDemande={filtreDemandePour(filtreDemande, id)} onFiltreDemandePris={() => setFiltreDemande(null)}
+                  />
+                )}
+                {/* L'onglet Caisse (ligne 26.6, étape C4) n'est routable que la caisse en base : `tab` ne vaut jamais 'caisse' avant. */}
+                {tab === 'caisse' && modele && (
+                  <CaisseTab
+                    dossierId={id} modele={modele} assujettiTva={dossier?.assujetti_tva ?? false}
+                    ventesParLesFactures={dossier?.ventes_par_les_factures === true}
+                    onNavigate={allerA}
+                  />
+                )}
+                {tab === 'documents' && <DocumentsTab dossierId={id} ficheDemandee={ficheDemandee} onFicheDemandeePrise={() => setFicheDemandee(null)} />}
+                {tab === 'ecritures' && modele && (
+                  <EcrituresTab
+                    dossierId={id}
+                    dossierNom={dossier?.nom ?? ''}
+                    dossierSiret={dossier?.siret ?? null}
+                    assujettiTva={dossier?.assujetti_tva ?? false}
+                    periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'}
+                    modele={modele}
+                    ventesParLesFactures={dossier?.ventes_par_les_factures === true}
+                    onModeleUpdated={(modification) => modifierDossier(id, modification)}
+                    versionDuDossier={dossier?.updated_at ?? null}
+                    onDossierARelire={relireLeDossier}
+                  />
+                )}
+                {tab === 'statistiques' && modele && <StatistiquesTab dossierId={id} onNavigate={allerA} modele={modele} />}
+                {tab === 'bilan' && modele && <BilanTab dossierId={id} modele={modele} onNavigate={allerA} />}
+                {tab === 'revision' && dossier && modele && (
+                  <RevisionTab
+                    dossierId={id}
+                    modele={modele}
+                    assujettiTva={dossier.assujetti_tva}
+                    periodiciteTva={dossier.tva_periodicite}
+                    statutTva={dossier.statut_tva}
+                    ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                    codeNaf={dossier.code_naf}
+                    premiereAnneeTenue={premiereAnneeTenue}
+                    onNavigate={allerA}
+                  />
+                )}
+                {tab === 'tva' && dossier && modele && (
+                  <TvaTab
+                    dossierId={id}
+                    plan={modele.plan}
+                    assujettiTva={dossier.assujetti_tva}
+                    statutTva={dossier.statut_tva}
+                    articleExoneration={dossier.article_exoneration}
+                    numeroTvaAttribue={dossier.numero_tva_attribue}
+                    siret={dossier.siret}
+                    denomination={dossier.denomination_imprimee ?? null}
+                    onStatutUpdated={(modification) => modifierDossier(id, modification)}
+                    periodicite={dossier.tva_periodicite}
+                    surDebits={dossier.tva_sur_debits}
+                    onRegimeUpdated={(modification) => modifierDossier(id, modification)}
+                    versionDuDossier={dossier.updated_at}
+                    onDossierARelire={relireLeDossier}
+                    modeComptable={modele.mode}
+                    ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                  />
+                )}
+                {tab === 'immobilisations' && modele && (
+                  <ImmobilisationsTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} plan={modele.plan} mode={modele.mode} />
+                )}
+                {tab === 'cotisations' && modele && <CotisationsTab dossierId={id} modele={modele} />}
+                {/* L'onglet Inventaire (ligne 35, INV5) : routable le drapeau levé seulement, monté en ENGAGEMENT seulement — un dossier
+                    tenu en comptabilité de trésorerie n'en reçoit aucun, et l'écran le dit sans rien lire. */}
+                {tab === 'inventaire' && INVENTAIRE_EXPORTE && dossier && modele && (
+                  modele.mode === 'engagement'
+                    ? <InventaireTab dossierId={id} dossierNom={dossier.nom} modele={modele} assujettiTva={dossier.assujetti_tva} />
+                    : (
+                      <div className="card">
+                        <strong>L’inventaire ne s’écrit qu’en comptabilité d’engagement.</strong>
+                        <p className="muted" style={{ margin: '6px 0 0' }}>
+                          Ce dossier est tenu en comptabilité de trésorerie (recettes encaissées, dépenses payées) : aucune
+                          régularisation d’inventaire ne s’y saisit, et la 2035 ne change pas.
+                        </p>
+                      </div>
+                    )
+                )}
+                {tab === 'cloture' && dossier && modele && (
+                  <ClotureTab
+                    dossierId={id}
+                    assujettiTva={dossier.assujetti_tva}
+                    statutTva={dossier.statut_tva}
+                    periodiciteTva={dossier.tva_periodicite}
+                    modele={modele}
+                    ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                    onNavigate={allerA}
+                  />
+                )}
+                {tab === 'estimation' && dossier && modele && (
+                  <EstimationTab
+                    dossierId={id}
+                    assujettiTva={dossier.assujetti_tva}
+                    modeComptable={modele.mode}
+                    plan={modele.plan}
+                    ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                  />
+                )}
+                {tab === 'financement' && dossier && modele && (
+                  <FinancementTab
+                    dossierId={id}
+                    assujettiTva={dossier.assujetti_tva}
+                    modeComptable={modele.mode}
+                    plan={modele.plan}
+                    ventesParLesFactures={dossier.ventes_par_les_factures === true}
+                  />
+                )}
+                {tab === 'supplements' && <SupplementsTab dossierId={id} />}
+                {tab === 'informations' && modele && (
+                  <InformationsTab
+                    dossierId={id}
+                    dossierNom={dossier?.nom ?? ''}
+                    dossierSiret={dossier?.siret ?? null}
+                    dossierAdresse={dossier?.adresse ?? null}
+                    dossierCabinetId={dossier?.cabinet_id ?? null}
+                    // Sans `?? null` : une colonne que la lecture du dossier n'a pas portée reste ABSENTE (`undefined`), et
+                    // l'onglet n'offre pas de l'écrire — nulle, il l'écraserait d'une valeur qu'il ignore.
+                    dossierDenomination={dossier?.denomination_imprimee}
+                    dossierRcsVille={dossier?.rcs_ville}
+                    dossierFormeJuridique={dossier?.forme_juridique}
+                    dossierCapital={dossier?.capital}
+                    dossierCodeNaf={dossier ? dossier.code_naf : undefined}
+                    // Sans `?? null`, comme l'identité légale : une colonne que la lecture du dossier n'a pas portée reste ABSENTE
+                    // (`undefined`) et la carte ne s'offre pas — nulle, elle écraserait d'une valeur qu'elle ignore (NEUF3-Q3).
+                    dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
+                    modele={modele}
+                    // Les valeurs que la base a RENDUES après l'écriture : le dossier lu les prend telles quelles.
+                    onIdentiteUpdated={(identite) => modifierDossier(id, identite)}
+                    onPremiereAnneeTenueUpdated={(modification) => modifierDossier(id, modification)}
+                    versionDuDossier={dossier?.updated_at ?? null}
+                    onDossierARelire={relireLeDossier}
+                    // La source des ventes RENDUE par la base après la bascule, pour le dossier écrit (`modifierDossier` ne
+                    // touche que lui) : les onglets qui lisent le réglage le voient sans relire le dossier.
+                    onReglageUpdated={(dossierEcrit, reglage) => modifierDossier(dossierEcrit, reglage)}
+                    // Le plan relu après son réglage par la reprise d'une balance (PC6), pour le dossier réglé : sous un autre
+                    // dossier, la page l'ignore (`planLu.id`).
+                    onPlanRelu={(dossierRegle, lecture) => setPlanLu({ id: dossierRegle, lecture })}
+                    // La conservation posée ou levée par la carte du départ : la coque relit la sienne, et son avis suit.
+                    onDepartEcrit={relireLaConservation}
+                  />
+                )}
+                {tab === 'virements' && modele && <VirementsTab dossierId={id} modele={modele} />}
+                {tab === 'acces' && (
+                  <AccesTab
+                    dossierId={id}
+                    dossierNom={dossier?.nom ?? ''}
+                    codeEmail={dossier?.code_email ?? null}
+                    // VERS2-Q1 (A) : la nature des recettes retient la version lue de la page et lui rend celle que la base pose.
+                    versionDuDossier={dossier?.updated_at ?? null}
+                    onNatureUpdated={(dossierEcrit, categorieId, version) => modifierDossier(
+                      dossierEcrit,
+                      version === null ? { categorie_recettes_client: categorieId } : { categorie_recettes_client: categorieId, updated_at: version },
+                    )}
+                    onDossierARelire={relireLeDossier}
+                  />
+                )}
+              </Suspense>
+            </LimiteDuChargement>
           </AnneeProvider>
         </ExercicesValidesProvider>
       )}
