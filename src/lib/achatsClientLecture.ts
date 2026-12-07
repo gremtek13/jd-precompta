@@ -3,6 +3,7 @@ import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
 import { ACHATS_DU_CLIENT_PREVUS, type PaiementDeclare, type PieceVue } from './achatsClient'
 import type { AchatDuClient } from './achatsClientVue'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS, FONCTION_DES_ACHATS_REGLES, achatsReglesDeLaReponse, type AchatsReglesLus } from './achatsReglesParLeReleve'
 
 // LES ACHATS DU CLIENT, CE QUE LES ÉCRANS LISENT (espace client, ligne 51.5, étape B5 ; le patron :
 // lib/documentsEtDemandesLecture.ts). Aucune de ces lectures ne rejette : une requête qui lève ou un refus tombent du côté
@@ -33,13 +34,15 @@ export type MesAchatsLus =
   | {
     dossierId: string; etat: 'lus'
     pieces: LectureComplete<AchatDuClient>; paiements: LectureComplete<PaiementDeclare>; vues: LectureComplete<PieceVue>
+    // ACHREG-Q2 (B), la préparée 38 : ce que le relevé règle, demandé sous son drapeau seulement.
+    regleesParLeReleve: AchatsReglesLus
   }
 
 export async function lireMesAchats(dossierId: string, moi: string): Promise<MesAchatsLus> {
   // Drapeau baissé, les tables et les colonnes n'existent pas : rien ne se lit (l'écran ne se monte pas non plus).
   if (!ACHATS_DU_CLIENT_PREVUS) return { dossierId, etat: 'echec', motif: 'tes achats ne sont pas encore ouverts' }
   try {
-    const [droits, pieces, paiements, vues] = await Promise.all([
+    const [droits, pieces, paiements, vues, regleesParLeReleve] = await Promise.all([
       supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }),
       lireTout<AchatDuClient>((debut, fin) =>
         supabase.from('pieces').select(COLONNES_ACHAT, { count: 'exact' })
@@ -50,6 +53,7 @@ export async function lireMesAchats(dossierId: string, moi: string): Promise<Mes
       lireTout<PieceVue>((debut, fin) =>
         supabase.from('pieces_vues').select(COLONNES_VUE, { count: 'exact' })
           .eq('dossier_id', dossierId).eq('utilisateur', moi).order('vue_le').order('id').range(debut, fin)),
+      lireAchatsReglesParLeReleve(dossierId),
     ])
     if (droits.error) {
       return { dossierId, etat: 'echec', motif: `ton accès à tes achats n’a pas pu être vérifié (${messageErreur(droits.error, 'droits illisibles')})` }
@@ -64,9 +68,25 @@ export async function lireMesAchats(dossierId: string, moi: string): Promise<Mes
       pieces: pieces.complete ? duDossier(pieces, dossierId) : pieces,
       paiements: paiements.complete ? duDossier(paiements, dossierId) : paiements,
       vues: vues.complete ? duDossier(vues, dossierId) : vues,
+      regleesParLeReleve,
     }
   } catch (erreur) {
     return { dossierId, etat: 'echec', motif: messageErreur(erreur, 'tes achats n’ont pas pu être lus') }
+  }
+}
+
+// LES FACTURES D'ACHAT QUE LE RELEVÉ RÈGLE (ACHREG-Q2 (B), la préparée 38, lib/achatsReglesParLeReleve.ts) : rien n'est demandé
+// drapeau baissé — la fonction n'existe pas avant la migration. Ne rejette jamais : un refus, une requête qui lève ou une
+// réponse d'une autre forme se rendent illisibles, avec leur motif, et l'écran garde les gestes d'hier.
+async function lireAchatsReglesParLeReleve(dossierId: string): Promise<AchatsReglesLus> {
+  if (!ACHATS_REGLES_PAR_LE_RELEVE_PREVUS) return { etat: 'non_demandes' }
+  try {
+    const { data, error } = await supabase.rpc(FONCTION_DES_ACHATS_REGLES, { p_dossier_id: dossierId })
+    if (error) return { etat: 'illisibles', motif: messageErreur(error, 'la lecture n’a pas abouti') }
+    const ids = achatsReglesDeLaReponse(data)
+    return ids === null ? { etat: 'illisibles', motif: 'la réponse n’a pas la forme attendue' } : { etat: 'lus', ids }
+  } catch (erreur) {
+    return { etat: 'illisibles', motif: messageErreur(erreur, 'la lecture n’a pas abouti') }
   }
 }
 

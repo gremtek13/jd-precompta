@@ -120,6 +120,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   // VOIX_CLIENT
   ['src/lib/achatsClientLecture.ts', 6, VOIX_CLIENT],
   ['src/lib/achatsClientVue.ts', 15, VOIX_CLIENT],
+  ['src/lib/achatsReglesParLeReleve.ts', 3, VOIX_CLIENT],
   ['src/lib/adresseCollecte.ts', 5, VOIX_CLIENT],
   ['src/lib/analyseClient.ts', 22, VOIX_CLIENT],
   ['src/lib/analyseClientLecture.ts', 2, VOIX_CLIENT],

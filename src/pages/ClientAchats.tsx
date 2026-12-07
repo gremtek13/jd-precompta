@@ -13,6 +13,7 @@ import {
   origineDeLEcheanceAuClient, PRESENTATION_DE_MES_ACHATS, retraitOffertAuClient, SANS_LA_CASE_ACHATS, type AchatDuClient,
 } from '../lib/achatsClientVue'
 import { lireMesAchats, type MesAchatsLus } from '../lib/achatsClientLecture'
+import { ACHATS_REGLES_ILLISIBLES, REGLEE_PAR_LE_RELEVE, regleeParLeReleve } from '../lib/achatsReglesParLeReleve'
 import type { EtatDeLEcheance } from '../lib/achatsClient'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { appelsDeLaReleveDuClient } from '../lib/receptionPlateforme'
@@ -235,6 +236,9 @@ export default function ClientAchats() {
           <BandeauLecturePartielle quoi="Tes visites" accord="lues" technique={false} motif={entiere.vues.motif}
             consequence="Rien ne se dit « nouveau » aujourd’hui. Recharge la page." />
           {vuesNonMarquees !== null && <p className="muted" role="status">{vuesNonMarquees}</p>}
+          {/* ACHREG-Q2 (B), la préparée 38 : ce que le relevé règle, lu sous son drapeau ; illisible, une ligne, et les gestes
+              d'hier. Drapeau baissé, rien n'est demandé (`non_demandes`) et rien ne change. */}
+          {entiere.regleesParLeReleve.etat === 'illisibles' && <p className="muted" role="status">{ACHATS_REGLES_ILLISIBLES}</p>}
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
             {dits.map(({ piece, etat, declarees, retirees }) => {
               const origine = moi !== null ? origineDeLEcheanceAuClient(piece, moi) : null
@@ -283,7 +287,9 @@ export default function ClientAchats() {
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 6, alignItems: 'center' }}>
                       {/* ACHREG-Q1 (B) : ses déclarations couvrent le TTC, « J'ai payé » ne s'offre plus, la phrase le dit
                           (`declarationsCouvrentLeTtc`). La liste n'est montrée que lue en entier, paiements compris. */}
-                      {declarationsCouvrentLeTtc(piece, declarees) ? (
+                      {regleeParLeReleve(piece.id, entiere.regleesParLeReleve) ? (
+                        <span className="muted">{REGLEE_PAR_LE_RELEVE}</span>
+                      ) : declarationsCouvrentLeTtc(piece, declarees) ? (
                         <span className="muted">{PAYEE_SANS_GESTE}</span>
                       ) : (
                         <button type="button" className="btn btn-primary btn-sm" disabled={occupe}

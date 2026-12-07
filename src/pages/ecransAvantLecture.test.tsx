@@ -109,6 +109,7 @@ import VoletSocialCard from './dossier/VoletSocialCard'
 import PiecesJointesEcartees from './dossier/PiecesJointesEcartees'
 import { ACCES_EN_COURS } from '../lib/auteursVentes'
 import { ceQueDitLaCaseAchatsSelon, ceQueDitLaCaseComptes, ceQueDitLaCaseFrais } from '../lib/droitsAcces'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS } from '../lib/achatsReglesParLeReleve'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../test/ereportingDeLaPiece'
 import { PLAN_PAR_DEFAUT } from '../lib/planComptable'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
@@ -905,8 +906,8 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
     raison: 'ce que la case « Comptes » ouvre (sous SITUATIONS_PUBLIEES_EXPORTEES, levé le 07/11/2026), pas ce qui a été lu',
   },
   {
-    ecran: 'AccesTab', texte: ceQueDitLaCaseAchatsSelon(true), fois: 1,
-    raison: 'ce que la case « Achats » ouvre, notes de frais comprises (sous ACHATS_DU_CLIENT_PREVUS et NOTES_DE_FRAIS_PREVUES, levés le 03/12/2026), pas ce qui a été lu',
+    ecran: 'AccesTab', texte: ceQueDitLaCaseAchatsSelon(true, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS), fois: 1,
+    raison: 'ce que la case « Achats » ouvre, notes de frais comprises (sous ACHATS_DU_CLIENT_PREVUS et NOTES_DE_FRAIS_PREVUES, levés le 03/12/2026), et ce que le relevé règle sous ACHATS_REGLES_PAR_LE_RELEVE_PREVUS (la préparée 38), pas ce qui a été lu',
   },
   {
     ecran: 'AccesTab', texte: ceQueDitLaCaseFrais(), fois: 1,
