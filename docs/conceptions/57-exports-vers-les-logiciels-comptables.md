@@ -792,7 +792,7 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
 - **Quadra et le TRA**, derrière leurs drapeaux baissés, restent à l'exercice entier ; la période s'y ajoutera avec leur essai.
 
 **Le journal des exports, préparé le 04/12/2026, en production depuis le 07/12/2026 (298)** (le troisième temps d'EXP-Q3 (A) ;
-`supabase/schema/20261207200000_exports_vers_un_logiciel.sql`, son retour dans `supabase/preparees/retour/`, son essai
+`supabase/schema/20261207140015_exports_vers_un_logiciel.sql`, son retour dans `supabase/preparees/retour/`, son essai
 `supabase/essais/exportsVersUnLogiciel.sql`, sa ligne 32 dans `outils/preparees/tableau.json` (26 à sa préparation, renumérotée au port sur le lot 51 : SORTIE1 a le 26) ; l'application derrière
 `JOURNAL_DES_EXPORTS_PREVU`, levé le 07/12/2026 avec elle, EXPJ-migration (A) ; sa ligne retirée du tableau du banc) :
 

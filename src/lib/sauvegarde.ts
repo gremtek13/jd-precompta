@@ -868,7 +868,7 @@ export function auPlanDesReglagesDExport(table: string, prevus: boolean): boolea
 }
 
 // LE JOURNAL DES EXPORTS VERS UN LOGICIEL COMPTABLE (EXP-Q3 (A) ; migration `exports_vers_un_logiciel`, en production depuis le
-// 07/12/2026, 298 : supabase/schema/20261207200000_exports_vers_un_logiciel.sql) : chaque export parti, sa période, ses nombres
+// 07/12/2026, 298 : supabase/schema/20261207140015_exports_vers_un_logiciel.sql) : chaque export parti, sa période, ses nombres
 // et ses deux empreintes, qui et quand. Sous le drapeau de la migration (`JOURNAL_DES_EXPORTS_PREVU`, src/lib/journalDesExports.ts),
 // LEVÉ le 07/12/2026 : la table est au plan ; baissé, elle n'y serait pas — la lire sans la migration ferait échouer toute sauvegarde. Sa relation au dossier
 // (cascade), son rang (juste après les réglages de l'export, une place qu'aucun voisin ne fixe, après le dossier), son chemin,
