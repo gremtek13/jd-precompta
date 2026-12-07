@@ -43,7 +43,7 @@ describe('le mobilier sous le seuil des 500 € (FRA-060, FRA-061)', () => {
       declaration(2025, [depense('Petit outillage', 1_234.5)]),
       declaration(2026, [depense('Petit outillage', 300)]),
       declaration(2027, [depense('Petit outillage', 501)]),
-    ])
+    ], null)
     expect(liste).toEqual([{ annee: 2025, centimes: 123_450 }, { annee: 2027, centimes: 50_100 }])
     const phrase = phraseDuMobilierSousLeSeuil(liste)!
     expect(phrase.replace(/\s/g, ' ')).toContain('Le poste « Petit outillage » compte 1 234,50 € en 2025, 501,00 € en 2027.')
@@ -54,6 +54,13 @@ describe('le mobilier sous le seuil des 500 € (FRA-060, FRA-061)', () => {
 
   it('rien à examiner : aucune phrase', () => {
     expect(phraseDuMobilierSousLeSeuil([])).toBeUndefined()
-    expect(exercicesDuMobilierAExaminer([declaration(2026, [])])).toEqual([])
+    expect(exercicesDuMobilierAExaminer([declaration(2026, [])], null)).toEqual([])
+  })
+
+  it('le début d’activité connu : l’exercice du début et le suivant seulement (RELU55-Q2 (A))', () => {
+    const trois = [2025, 2026, 2027].map((a) => declaration(a, [depense('Petit outillage', 800)]))
+    expect(exercicesDuMobilierAExaminer(trois, '2025-09-14').map((x) => x.annee)).toEqual([2025, 2026])
+    expect(exercicesDuMobilierAExaminer(trois, '2019-03-01')).toEqual([])
+    expect(exercicesDuMobilierAExaminer(trois, null).map((x) => x.annee)).toEqual([2025, 2026, 2027])
   })
 })

@@ -1,4 +1,4 @@
-import { Fragment, useRef } from 'react'
+import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { anneeDe, formatMoney, formatDate } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
@@ -161,6 +161,18 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // Verrou posé avant tout `await` — c'est ce qui le rend effectif contre un double clic, là où un
   // `disabled` piloté par un état React laisse passer le second clic (voir ImportDossierModal).
   const generationEnCours = useRef(false)
+  // RELU55-Q2 (A) : le début d'activité de l'onglet Cotisations borne la phrase du mobilier à l'exercice du début et au
+  // suivant. Gardé AVEC le dossier lu ; la lecture ne rejette jamais, et illisible, rien ne se tait (le début inconnu).
+  const [debutLu, setDebutLu] = useState<{ dossierId: string; debut: string | null } | null>(null)
+  useEffect(() => {
+    let annule = false
+    void lireLesParametresDesCotisations(dossierId).then((p) => {
+      if (!annule) setDebutLu({ dossierId, debut: p.etat === 'lus' ? p.debutActivite : null })
+    })
+    return () => { annule = true }
+  }, [dossierId])
+  // Pas encore revenue : `undefined`, la phrase attend (rien ne se dit, puis ne se retire).
+  const debutDuMobilier = debutLu?.dossierId === dossierId ? debutLu.debut : undefined
 
   // `instantane` : la 2035 d'un exercice VALIDÉ, remplie telle qu'elle a été validée — ses cases à l'euro et son
   // déclarant — plutôt que recalculée. `annexe` : la 2035-E de l'exercice, portée en page 3 quand elle est due — celle
@@ -1103,9 +1115,10 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
       {/* FRA-060 et FRA-061 (comparaison n° 8) : l'équipement initial en mobilier et son renouvellement complet hors de la
           tolérance des 500 €, dits quand le poste « Petit outillage » d'un exercice ouvert dépasse 500 € (lib/mobilierSousLeSeuil.ts).
           Muets sur une lecture partielle : le montant du poste serait celui d'une partie des pièces (relecture du 05/12/2026). */}
-      {lectureIncomplete === null && phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes)) && (
+      {lectureIncomplete === null && debutDuMobilier !== undefined
+        && phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes, debutDuMobilier)) && (
         <p className="muted" style={{ marginTop: 0, marginBottom: 20 }}>
-          {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes))}
+          {phraseDuMobilierSousLeSeuil(exercicesDuMobilierAExaminer(declarationsOuvertes, debutDuMobilier))}
         </p>
       )}
 

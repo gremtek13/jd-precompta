@@ -44,8 +44,8 @@ const SOURCE = '(CGI, ann. II, art. 242 nonies A, I-9° ; BOI-TVA-DECLA-30-20-20
 
 // Les mots qui nomment une réduction de prix, sans accents ni capitales, au début d'un mot (« Remise 10 % », « rabais »,
 // « Ristourne annuelle », « Escompte », « Réduction fidélité ») ; et, relecture du 05/12/2026, l'abrégé « Réduc. » — jamais
-// « réducteur ». « Geste commercial » reste non nommé : la question est au cabinet (RELU55-Q1).
-const NOMS_DE_REDUCTION = /(^|[^a-z])(remises?|rabais|ristournes?|escomptes?|reductions?|reduc)([^a-z]|$)/
+// « réducteur ». « Geste commercial » aussi : en usage, c'est un rabais (RELU55-Q1 (A), réponse du cabinet du 07/12/2026).
+const NOMS_DE_REDUCTION = /(^|[^a-z])(remises?|rabais|ristournes?|escomptes?|reductions?|reduc|gestes? commercia(l|ux))([^a-z]|$)/
 
 // Une reprise d'acompte saisie à la main (« Acompte versé », « Déduction acompte ») n'est pas une réduction de prix : elle
 // diminue ce qui reste dû, non le prix de l'opération ; l'avis, qui ne parle que de réductions, s'en tait (relecture du

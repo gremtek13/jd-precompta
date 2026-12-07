@@ -50,9 +50,18 @@ export function petitOutillageAExaminer(declaration: DeclarationDuMobilier): Pet
   return centimes > LIMITE_DES_ACQUISITIONS_DE_MOBILIER_CENTIMES ? { annee: declaration.annee, centimes } : null
 }
 
-/** Les exercices à examiner, dans l'ordre des déclarations reçues. */
-export function exercicesDuMobilierAExaminer(declarations: readonly DeclarationDuMobilier[]): PetitOutillageAExaminer[] {
-  return declarations.map(petitOutillageAExaminer).filter((x): x is PetitOutillageAExaminer => x !== null)
+/**
+ * Les exercices à examiner, dans l'ordre des déclarations reçues. RELU55-Q2 (A), réponse du cabinet du 07/12/2026 : le risque
+ * visé tient à l'installation (« l'équipement initial », § 190) ; le début d'activité connu (onglet Cotisations, `AAAA-MM-JJ`),
+ * seuls l'exercice du début et le suivant se disent, le renouvellement complet, rare, restant au jugement du cabinet. Le début
+ * inconnu (`null` : non saisi, ou non lu), chaque exercice se dit comme hier — on ne tait pas ce qu'on ne sait pas écarter.
+ */
+export function exercicesDuMobilierAExaminer(
+  declarations: readonly DeclarationDuMobilier[], debutActivite: string | null,
+): PetitOutillageAExaminer[] {
+  const debut = debutActivite !== null && /^\d{4}-\d{2}-\d{2}$/.test(debutActivite) ? Number(debutActivite.slice(0, 4)) : null
+  return declarations.map(petitOutillageAExaminer)
+    .filter((x): x is PetitOutillageAExaminer => x !== null && (debut === null || x.annee === debut || x.annee === debut + 1))
 }
 
 /** La phrase sous la 2035 de Clôture ; nulle quand aucun exercice n'est à examiner. */

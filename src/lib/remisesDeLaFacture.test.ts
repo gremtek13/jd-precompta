@@ -23,8 +23,8 @@ describe('remisesDeLaFacture — FAC-037 et FAC-060 (CGI, ann. II, art. 242 noni
   })
 
   it('une ligne négative non nommée : l’avis la nomme par sa désignation, dit la règle par ligne et en pied, et cite ses sources', () => {
-    const avis = avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: 'Geste commercial', prix_unitaire_ht: -15 })] })!
-    expect(avis).toContain('La ligne « Geste commercial » : un montant négatif qui n’est pas nommé comme une réduction de prix')
+    const avis = avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: 'Divers', prix_unitaire_ht: -15 })] })!
+    expect(avis).toContain('La ligne « Divers » : un montant négatif qui n’est pas nommé comme une réduction de prix')
     expect(avis).toContain('se porte sur la ligne qu’elle diminue')
     expect(avis).toContain('un escompte pour paiement anticipé')
     expect(avis).toContain('CGI, ann. II, art. 242 nonies A, I-9°')
@@ -65,11 +65,14 @@ describe('remisesDeLaFacture — FAC-037 et FAC-060 (CGI, ann. II, art. 242 noni
       .toMatch(/^La ligne « Geste » :/)
   })
   // Relecture du 05/12/2026 : les désignations courantes d'une réduction ou d'une reprise d'acompte saisie à la main ne
-  // déclenchaient l'avis à tort — « Réduc. » abrégé, « Acompte versé » (pas une réduction). « Geste commercial » : RELU55-Q1.
+  // déclenchaient l'avis à tort — « Réduc. » abrégé, « Acompte versé » (pas une réduction).
   it('ne dit rien d’une réduction abrégée ni d’un acompte déduit à la main', () => {
-    for (const d of ['Réduc. fidélité', 'RÉDUC 10 %']) {
+    // RELU55-Q1 (A), réponse du cabinet du 07/12/2026 : « Geste commercial » nomme un rabais.
+    for (const d of ['Réduc. fidélité', 'RÉDUC 10 %', 'Geste commercial', 'GESTES COMMERCIAUX']) {
       expect(nommeUneReduction(d), d).toBe(true)
     }
+    expect(avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: 'Geste commercial', prix_unitaire_ht: -20 })] })).toBeNull()
+    expect(nommeUneReduction('Geste')).toBe(false)
     expect(nommeUneReduction('Réducteur de pression')).toBe(false)
     for (const d of ['Acompte versé', 'Déduction acompte du 12/10', 'ACOMPTE N° F2026-12']) {
       expect(avisDesRemises({ type: 'facture', lignes: [ligne(), ligne({ designation: d, prix_unitaire_ht: -30 })] }), d).toBeNull()
