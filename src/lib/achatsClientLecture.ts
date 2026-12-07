@@ -3,7 +3,7 @@ import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
 import { ACHATS_DU_CLIENT_PREVUS, type PaiementDeclare, type PieceVue } from './achatsClient'
 import type { AchatDuClient } from './achatsClientVue'
-import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS, FONCTION_DES_ACHATS_REGLES, achatsReglesDeLaReponse, type AchatsReglesLus } from './achatsReglesParLeReleve'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS, achatsReglesDeLaReponse, type AchatsReglesLus } from './achatsReglesParLeReleve'
 
 // LES ACHATS DU CLIENT, CE QUE LES ÉCRANS LISENT (espace client, ligne 51.5, étape B5 ; le patron :
 // lib/documentsEtDemandesLecture.ts). Aucune de ces lectures ne rejette : une requête qui lève ou un refus tombent du côté
@@ -81,7 +81,7 @@ export async function lireMesAchats(dossierId: string, moi: string): Promise<Mes
 async function lireAchatsReglesParLeReleve(dossierId: string): Promise<AchatsReglesLus> {
   if (!ACHATS_REGLES_PAR_LE_RELEVE_PREVUS) return { etat: 'non_demandes' }
   try {
-    const { data, error } = await supabase.rpc(FONCTION_DES_ACHATS_REGLES, { p_dossier_id: dossierId })
+    const { data, error } = await supabase.rpc('achats_regles_par_le_releve', { p_dossier_id: dossierId })
     if (error) return { etat: 'illisibles', motif: messageErreur(error, 'la lecture n’a pas abouti') }
     const ids = achatsReglesDeLaReponse(data)
     return ids === null ? { etat: 'illisibles', motif: 'la réponse n’a pas la forme attendue' } : { etat: 'lus', ids }
