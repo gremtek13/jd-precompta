@@ -49,6 +49,7 @@ import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import { VERSION_DES_REPERES_PREVUE, enregistrerPrevisionnel } from '../../lib/versionDesReperes'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { partsPersonnellesPourLesMoteurs, type PartsPersonnelles } from '../../lib/partsPersonnellesDesMoteurs'
+import { phraseDesInteretsDUnLocalEnConstruction } from '../../lib/interetsDUnLocalEnConstruction'
 
 // `ligne_bancaire_id` : le mouvement du relevé dont l'écriture est la contrepartie — de quoi reconnaître
 // celles d'un DÉBLOCAGE d'emprunt, que le solde compte et la moyenne des encaissements non.
@@ -532,6 +533,11 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         <h3 style={{ margin: 0 }}>Emprunts</h3>
         <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>+ Nouvel emprunt</button>
       </div>
+      {/* FRA-066 (comparaison n° 8) : les intérêts de l'emprunt d'un local en construction, en trésorerie
+          (BOI-BNC-BASE-40-60-70, § 50 ; lib/interetsDUnLocalEnConstruction.ts). */}
+      {phraseDesInteretsDUnLocalEnConstruction(modeComptable) && (
+        <p className="muted" style={{ marginTop: -6 }}>{phraseDesInteretsDUnLocalEnConstruction(modeComptable)}</p>
+      )}
 
       {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : les trois boutons de chaque emprunt — l'échéancier, la
           modification, la suppression — sortaient de la vue, sur téléphone comme, volet de droite ouvert, dans le panneau central.

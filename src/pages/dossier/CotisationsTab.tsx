@@ -58,6 +58,7 @@ import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutres
 import ReunirEcheancesModal from './ReunirEcheancesModal'
 import { accorderLeGroupe, accorder } from '../../lib/pluriel'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
+import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
 
 // Palier 5, brique 4 — suivi des cotisations sociales. Saisie manuelle des appels et versements
 // URSSAF (montants connus tardivement, jamais déductibles d'un relevé bancaire seul) et calcul
@@ -965,6 +966,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         </p>
         {/* NOT-103 et NOT-104 (comparaison n° 8) : les conditions de déduction, lib/conditionsDesContratsFacultatifs.ts. */}
         <p className="muted">{PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS}</p>
+        {/* SOC-097 (comparaison n° 6) : les cotisations du conjoint collaborateur, lib/cotisationsDuConjointCollaborateur.ts. */}
+        <p className="muted">{PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR}</p>
         <form onSubmit={handleSubmit}>
           <div className="field-row">
             <div className="field">

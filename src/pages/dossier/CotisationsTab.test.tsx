@@ -10,6 +10,7 @@ import { AvecExercicesValides } from '../../test/exercicesValides'
 import { COMPTE_BANCAIRE_D_ESSAI, compteBancaireDEssai } from '../../test/compteBancaireDEssai'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
+import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
 
 // RETIRER UNE ÉCHÉANCE, ET ÉCRIRE CELLES QUE LE RELEVÉ PAIE (ligne 26.6, étape b).
 //
@@ -1304,6 +1305,13 @@ describe('CotisationsTab — le formulaire ne reçoit que les régimes obligatoi
     const titre = await screen.findByText('Ajouter une échéance')
     const conditions = screen.getByText(PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS)
     expect(conditions.previousElementSibling).toBe(titre.nextElementSibling)
+  })
+  // SOC-097 (lib/cotisationsDuConjointCollaborateur.ts) : les cotisations du conjoint collaborateur, sous les conditions.
+  it('dit les cotisations du conjoint collaborateur, sous les conditions des contrats facultatifs', async () => {
+    monter()
+    await screen.findByText('Ajouter une échéance')
+    const conjoint = screen.getByText(PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR)
+    expect(conjoint.previousElementSibling!.textContent).toBe(PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS)
   })
 })
 

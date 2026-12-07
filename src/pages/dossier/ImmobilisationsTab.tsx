@@ -9,6 +9,7 @@ import {
 } from '../../lib/amortissements'
 import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige } from '../../lib/cumulRepris'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
+import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
 import { achatsAImmobiliser, SEUIL_IMMOBILISATION } from '../../lib/candidatesImmobilisation'
 import { immobilisationSansJustificatif } from '../../lib/controles'
 import type { PlanComptable } from '../../lib/planComptable'
@@ -792,6 +793,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
           {/* NOT-032 et NOT-033 (comparaison n° 8) : les biens qui doivent, peuvent ou ne peuvent jamais s'inscrire, et ce que
               l'inscription emporte (notice 2035, B ; lib/inscriptionAuRegistre.ts). */}
           <p className="muted">{PHRASE_DE_L_INSCRIPTION_AU_REGISTRE}</p>
+          {/* NOT-076, BNC-034 et BNC-035 (comparaisons n° 8 et n° 1) : la subvention d'équipement et l'aide à l'informatisation,
+              en trésorerie (BOI-BNC-BASE-20-20 ; lib/subventionsDEquipement.ts). */}
+          {phraseDesSubventionsDEquipement(mode) && <p className="muted">{phraseDesSubventionsDEquipement(mode)}</p>}
           {/* Dans un conteneur qui défile, comme les autres tableaux : avec le panneau de droite ouvert,
               la colonne du bouton débordait du panneau central et passait sous le volet. Et
               `table-formulaire` : une ligne se REMPLIT, donc dans une carte étroite — téléphone, volet
