@@ -1,5 +1,5 @@
 -- LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I, EN BASE (conception 67, MEDS2 ; la migration préparée
--- `deductions_du_medecin`, supabase/preparees/20261205010000_deductions_du_medecin.sql). Le récit : HISTORIQUE.md, « 04/12/2026 —
+-- `deductions_du_medecin`, supabase/preparees/20261207154518_deductions_du_medecin.sql). Le récit : HISTORIQUE.md, « 04/12/2026 —
 -- LES DONNÉES DES DÉDUCTIONS DU MÉDECIN, EN BASE (PRÉPARÉE 31) ». À rejouer après toute migration qui touche
 -- `deductions_du_medecin`, sa garde, `frontiere_validation`, `exercice_fige` ou la porte d'accès. SANS LA MIGRATION (la table
 -- absente du catalogue), il se dit EN ATTENTE.

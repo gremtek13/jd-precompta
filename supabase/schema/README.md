@@ -1587,3 +1587,5 @@ préparé et de la ligne d'historique). Neuf colonnes nulles de `pieces`, la con
 dépôt : la dérive, 299 fichiers, `44142b859608117ad2eb8467ecda237c` ; l'inventaire, 4 067 objets,
 `04a8cb4530d86fdb65174a1e5f94694b` (quinze de plus) ; le socle non rejoué (86 `4936b53e…` côté dépôt, inchangé). Son retour reste
 dans `supabase/preparees/retour/` (destructif, à coller, refusé tant qu'une pièce porte une part).
+
+**Par l'outil, `20261207154518_deductions_du_medecin` (300, MEDS2)** — appliquée le 07/12/2026 sur l'accord du cabinet (MEDS2-migration (A)), texte inchangé à l'octet (`0e4e43292143edf924ef60c291acfead`, l'empreinte du fichier préparé et de la ligne d'historique). Une table, sa policy du cabinet, sa garde et la porte ; rien ne se retire. Relevés en production et égaux au dépôt : la dérive, 300 fichiers, `ed87dd01aaa4c1cfbddb29e76ae00c18` ; l'inventaire, 4 092 objets, `45a8ea98fdfc77acbcbc3f3371e3514d` ; le socle non rejoué. Son retour reste dans `supabase/preparees/retour/` (destructif, à coller, refusé tant qu'une ligne existe).
