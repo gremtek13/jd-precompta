@@ -12,7 +12,9 @@
 // répartit ensuite par date de paiement comme le montant d'hier (`centimesParDateSelon`, lib/rattachement.ts) : chaque date
 // prend sa fraction arrondie au centime, la dernière le reste. Le cumul des exercices d'une pièce payée sur deux années fait
 // donc EXACTEMENT sa charge déductible, et la part personnelle, ce que l'écriture d'hier porte en plus, exactement la sienne.
+import { formatDate, formatMoney } from './format'
 import { montantRetenu, tvaVentilee } from './montantRetenu'
+import { accorder } from './pluriel'
 import { PART_NON_DEDUCTIBLE_PREVUE, partageDeLaPiece } from './partNonDeductible'
 import type { Piece } from './types'
 
@@ -117,4 +119,23 @@ export interface PartPersonnelleHorsDeLa2035 {
 export interface PartNonPartagee {
   piece: Piece
   refus: string
+}
+
+/**
+ * PARTNDM-Q4 (B) : les pièces dont la part personnelle ne se partage pas — aucun moteur ne les compte (ni la 2035, ni la
+ * situation, ni les repères de l'estimation) — dites sous l'estimation, chacune par sa date et son montant (six au plus), le
+ * calcul fait sans elles. Nulle quand il n'y en a pas, ou les parts absentes (le drapeau baissé) : rien ne se dit.
+ */
+export function phraseDesPartsNonPartagees(
+  pieces: readonly Pick<Piece, 'id' | 'date_piece' | 'montant_ht' | 'montant_tva' | 'montant_ttc'>[],
+  parts: PartsPersonnelles | null,
+  assujettiTva: boolean,
+): string | null {
+  if (parts === null || parts.etat === 'absentes') return null
+  const refusees = pieces.filter((p) => partageDansLesMoteurs(p, parts, assujettiTva).etat === 'refusee')
+    .sort((a, b) => (a.date_piece ?? '').localeCompare(b.date_piece ?? '') || a.id.localeCompare(b.id))
+  if (refusees.length === 0) return null
+  const nommees = refusees.slice(0, 6).map((p) => `${p.date_piece ? formatDate(p.date_piece) : 'sans date'}, ${
+    p.montant_ttc === null || p.montant_ttc === undefined ? 'sans montant' : formatMoney(p.montant_ttc)}`).join(' ; ')
+  return `${accorder(refusees.length, 'pièce dont la part personnelle ne se partage pas', 'pièces dont la part personnelle ne se partage pas')} (${nommees}${refusees.length > 6 ? ' ; …' : ''}) : ${refusees.length === 1 ? 'elle ne compte' : 'elles ne comptent'} dans aucun repère calculé ici, ni dans la 2035 — l’estimation se fait sans ${refusees.length === 1 ? 'elle' : 'elles'}. La reprendre dans la fiche de la pièce, sous « Part non déductible ».`
 }
