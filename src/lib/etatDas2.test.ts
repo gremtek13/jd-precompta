@@ -4,6 +4,7 @@ import {
   ETAT_DAS2_OFFERT, MILLESIMES_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
   PHRASE_DU_MEME_BENEFICIAIRE, etatDas2EnCsv, millesimeDas2, natureDuPoste, pairesPeutEtreLeMeme, phraseDuMemeBeneficiaire,
   phraseDuMillesime, phrasesDuTotalDas2, type EntreesDas2, type EtatDas2,
+  phraseDesPiecesAValiderDas2, piecesAValiderSousLaDas2,
 } from './etatDas2'
 import { paiementsDesPieces, type LignePayante, type PartPayeeParLaCaisse } from './rattachement'
 import { deuxiemeJourOuvreApresLePremierMai, prochainesEcheances } from './echeancesFiscales'
@@ -319,5 +320,26 @@ describe('echeancesDeLaDas2', () => {
     expect(prochainesEcheancesDeLaDas2('2026-05-05').map((e) => e.id)).toEqual(['das2-2026', 'das2-2027'])
     expect(prochainesEcheancesDeLaDas2('2026-05-06').map((e) => e.id)).toEqual(['das2-2027'])
     expect(prochainesEcheances('2026-12-04').some((e) => e.impot === 'DAS2')).toBe(false)
+  })
+})
+
+describe('les pièces à valider, dites à part (DAS2-Q5 (B))', () => {
+  const categories = [{ id: 'c-hon', poste_2035: 'Honoraires ne constituant pas des rétrocessions' }, { id: 'c-autre', poste_2035: 'Achats' }]
+  const p = (o: Partial<{ statut: 'a_valider' | 'validee'; type_piece: 'depense' | 'vente'; categorie_id: string | null; date_piece: string | null }>) => ({
+    statut: 'a_valider' as const, type_piece: 'depense' as const, categorie_id: 'c-hon', date_piece: '2026-05-02', ...o,
+  })
+  it('compte les seules pièces à valider de l’année sous ces catégories, et le dit sans les compter dans l’état', () => {
+    const n = piecesAValiderSousLaDas2({ annee: 2026, categories, pieces: [
+      p({}), p({ categorie_id: 'c-autre' }), p({ date_piece: '2025-12-31' }), p({ statut: 'validee' }), p({ type_piece: 'vente' }), p({ date_piece: null }),
+    ] })
+    expect(n).toBe(1)
+    expect(phraseDesPiecesAValiderDas2(1)).toBe('1 pièce à valider sous ces catégories, datée de l’année, n’est pas comptée : '
+      + 'une pièce à valider ne compte pas, comme dans la 2035.')
+    expect(phraseDesPiecesAValiderDas2(2)).toMatch(/^2 pièces à valider sous ces catégories, datées de l’année, ne sont pas comptées/)
+  })
+  it('se tait sur zéro et sur une lecture partielle', () => {
+    expect(piecesAValiderSousLaDas2({ annee: 2026, categories, pieces: null })).toBeNull()
+    expect(phraseDesPiecesAValiderDas2(null)).toBeNull()
+    expect(phraseDesPiecesAValiderDas2(0)).toBeNull()
   })
 })

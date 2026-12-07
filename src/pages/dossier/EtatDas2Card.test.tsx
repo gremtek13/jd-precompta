@@ -47,32 +47,36 @@ const ETAT: Extract<EtatDas2, { etat: 'calcule' }> = {
 describe('EtatDas2Card', () => {
   it('drapeau baissé : la section ne se montre pas', () => {
     drapeau.offert = false
-    const { container } = render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    const { container } = render(<EtatDas2Card dossierId="d1" etat={ETAT} aValider={1} />)
     expect(container.textContent).toBe('')
   })
 
   it('avant la lecture : « Chargement… », aucun tableau ni export', () => {
-    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'en_cours' }} />)
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'en_cours' }} aValider={2} />)
+    // DAS2-Q5 (B) : la ligne des pièces à valider ne se dit que sous un état calculé.
+    expect(screen.queryByTestId('das2-a-valider')).toBeNull()
     expect(screen.getByText('Chargement…')).toBeTruthy()
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
   })
 
   it('une lecture partielle : le bandeau, aucun état ni export', () => {
-    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'illisible', motif: 'paiements lus en partie' }} />)
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'illisible', motif: 'paiements lus en partie' }} aValider={null} />)
     expect(document.body.textContent).toContain('aucun état de la DAS2 n’est rendu')
     expect(screen.queryByRole('table')).toBeNull()
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
   })
 
   it('un millésime sans seuil connu le dit et ne classe rien', () => {
-    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'sans_seuil', annee: 2031 }} />)
+    render(<EtatDas2Card dossierId="d1" etat={{ etat: 'sans_seuil', annee: 2031 }} aValider={null} />)
     expect(document.body.textContent).toContain('2031')
     expect(screen.queryByRole('table')).toBeNull()
   })
 
   it('l’état calculé : les deux statuts, les sommes, ce qui reste à saisir et les pièces à part', () => {
-    render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    render(<EtatDas2Card dossierId="d1" etat={ETAT} aValider={1} />)
+    // DAS2-Q5 (B) : la pièce à valider dite à part, sans être comptée.
+    expect(screen.getByTestId('das2-a-valider').textContent).toMatch(/^1 pièce à valider sous ces catégories/)
     const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
     expect(lignes).toHaveLength(2)
     expect(lignes[0].textContent).toContain('À déclarer')
@@ -110,7 +114,7 @@ describe('EtatDas2Card', () => {
       ...ETAT, aDeclarer: [], sansBeneficiaire: [], totalCentimes: 300_000,
       pourMemoire: [ligne('claire', 'Dr Claire Martin', 'martin', 'MARTIN Claire'), ligne('martin', 'MARTIN Claire', 'claire', 'Dr Claire Martin')],
     }
-    render(<EtatDas2Card dossierId="d1" etat={etat} />)
+    render(<EtatDas2Card dossierId="d1" etat={etat} aValider={null} />)
     const note = screen.getByRole('note')
     expect(note.textContent).toContain('1 paire de lignes peut-être d’un même bénéficiaire — dont 1 qui, réunie, dépasserait le seuil.')
     expect(note.textContent).toContain('homonymes')
@@ -122,7 +126,7 @@ describe('EtatDas2Card', () => {
   })
 
   it('le tri ordonne l’affichage, jamais l’export, qui porte l’état entier', () => {
-    render(<EtatDas2Card dossierId="d1" etat={ETAT} />)
+    render(<EtatDas2Card dossierId="d1" etat={ETAT} aValider={null} />)
     // Un clic sur « Total TTC versé » trie du plus petit au plus grand : l'ordre de l'écran (le plus grand d'abord) s'inverse.
     fireEvent.click(within(screen.getByRole('table')).getByRole('button', { name: 'Total TTC versé' }))
     const lignes = within(screen.getByRole('table')).getAllByRole('row').slice(1)
@@ -135,7 +139,7 @@ describe('EtatDas2Card', () => {
 
   it('rien de versé sous ces catégories : la phrase, aucun export', () => {
     const vide: Extract<EtatDas2, { etat: 'calcule' }> = { ...ETAT, aDeclarer: [], pourMemoire: [], sansBeneficiaire: [], totalCentimes: 0 }
-    render(<EtatDas2Card dossierId="d1" etat={vide} />)
+    render(<EtatDas2Card dossierId="d1" etat={vide} aValider={null} />)
     expect(document.body.textContent).toContain('rien à déclarer d’après les pièces validées')
     expect(document.body.textContent).not.toContain('amende')
     expect(screen.queryByRole('button', { name: /Exporter/ })).toBeNull()
