@@ -1,4 +1,4 @@
-import { quiCree } from '../../test/mentionsFigees'
+import { CABINET_DU_DOSSIER, quiCree } from '../../test/mentionsFigees'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -189,7 +189,7 @@ describe('FactureAvoirModal — le mandat de facturation (OEC9-Q4 (C))', () => {
     faux.lectureLignesRefusee = false
     render(
       <FactureAvoirModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]}
-        {...quiCree('cabinet')} missionsDuDossier={{ etat: 'lue', dossierClientId: 'd1', lettres: [] }}
+        espace="cabinet" mandataire={CABINET_DU_DOSSIER} missionsDuDossier={{ etat: 'lue', dossierClientId: 'd1', lettres: [] }}
         dossierId="d1" factureOrigine={factureOrigine} credite={0} reglageDesVentes={NON_BASCULE} onClose={() => {}} onCreated={() => {}}
       />,
     )
