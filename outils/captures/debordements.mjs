@@ -3075,7 +3075,7 @@ export const VISITES_MEMBRE = [
   {
     nom: 'membre/dossier-ferme', dossier: 'd3', onglet: 'checklist', sansAssistant: true,
     apres: async (page) => {
-      await page.getByText(/ne t’est pas ouvert dans l’espace du cabinet/).waitFor()
+      await page.getByText(/ne vous est pas ouvert dans l’espace du cabinet/).waitFor()
       if ((await page.locator('.nav-groupes').count()) > 0) throw new Error('dossier fermé : la barre des onglets paraît')
       if ((await page.getByRole('button', { name: 'Assistant', exact: true }).count()) > 0) throw new Error('dossier fermé : l’assistant paraît')
     },
@@ -3371,7 +3371,7 @@ export const VISITES_BANQUE_CLIENT = [
     { nom: 'client/ma-banque-fonction-refusee', chemin: '#/ma-banque', attendu: /^Ta banque ne s’affiche pas : / },
     { nom: 'client/mes-ventes-fonction-refusee', chemin: '#/mes-ventes', attendu: /^Tes factures ne s’affichent pas : / },
     { nom: 'client/mes-comptes-fonction-refusee', chemin: '#/mes-comptes', attendu: /^Tes comptes ne s’affichent pas : / },
-    { nom: 'client/mon-echeancier-fonction-refusee', chemin: '#/mon-echeancier', attendu: /^Les montants de tes cotisations ne s’affichent pas : / },
+    { nom: 'client/mon-echeancier-fonction-refusee', chemin: '#/mon-echeancier', attendu: /^Ton accès n’a pas pu être vérifié : rien ne s’affiche/ },
   ].map((v) => visiteSousFonctionRefusee({ ...v, nav: true, fonction: 'droits_sur_le_dossier' })),
   // L'encart « Facture électronique » de l'accueil sous `etat_facture_electronique` refusée (PRAT2-Q3 (A)) : « Lecture impossible »,
   // le motif en infobulle — la ligne d'état, que la tuile du téléphone montre seule. Sans `nav` : l'accueil cache la barre du bas.
