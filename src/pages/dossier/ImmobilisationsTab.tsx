@@ -94,6 +94,9 @@ const BIEN_REPRIS_VIDE: BienEnEdition = {
 // jusqu'au 01/10/2026 l'annuité pleine dès l'acquisition, sous une réserve qui disait de la reprendre.
 // `plan` : le plan comptable du dossier (lib/planComptable.ts) — chaque dotation se compose sur son compte des dotations.
 // `mode` : le modèle comptable du dossier — l'écriture d'une sortie porte le prix au 462 en engagement, rien en trésorerie (SORTIE3).
+export const MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE =
+  'Cette pièce porte une part personnelle : retirez-la dans la fiche de la pièce (« Part non déductible ») avant de l’inscrire au registre.'
+
 export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable }) {
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
   // Les catégories du dossier et les communes : le poste d'une pièce dit si elle peut être un bien (lib/candidatesImmobilisation.ts).
@@ -249,9 +252,14 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // UNE CANDIDATE DATÉE D'UN EXERCICE FIGÉ reste montrée, et dit pourquoi elle ne s'inscrit plus : sa charge s'écrit
   // encore dans un exercice ouvert (une facture de décembre payée en janvier), donc la décision paraît encore à prendre —
   // mais la base refuse d'inscrire au registre un bien acquis dans un exercice validé. Les mots de la base.
+  // UNE CANDIDATE QUI PORTE UNE PART PERSONNELLE (conception 64) reste montrée et dit pourquoi elle ne s'inscrit pas : la part
+  // se retire de la charge, et un bien ne compte pas en charge — l'inscrire laisserait la part amortie avec lui, la part
+  // retranchée d'une charge qui n'existe plus. La base refuse le geste inverse (une part sur un bien du registre) ; celui-ci,
+  // l'écran seul le refuse (PARTND, la relecture adverse du 07/12/2026).
   const refusCandidate = (p: Piece): string | null => {
     const fige = dateFigee(dateDAcquisition(p), anneesValidees)
-    return fige ? `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.` : null
+    if (fige) return `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.`
+    return p.part_personnelle_raison != null ? MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE : null
   }
   const natureLabel = (id: string | null) => (id ? natureParId.get(id)?.libelle : undefined) ?? '—'
 

@@ -1,6 +1,6 @@
 import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ImmobilisationsTab from './ImmobilisationsTab'
+import ImmobilisationsTab, { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from './ImmobilisationsTab'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
 import { phraseDuLocalEtDuMateriel } from '../../lib/localEtMaterielProfessionnels'
@@ -1059,6 +1059,16 @@ describe('ImmobilisationsTab — ce qu’un exercice validé a figé', () => {
     ligne.getByText('L\'exercice 2025 est validé : un bien acquis dans cet exercice ne s’inscrit plus au registre.')
     expect(ligne.queryByRole('button', { name: 'Enregistrer comme immobilisation' })).toBeNull()
     expect((ligne.getByLabelText('Nature de MATÉRIEL MÉDICAL') as HTMLSelectElement).disabled).toBe(true)
+    expect(faux.inserees).toHaveLength(0)
+  })
+
+  it('une candidate qui porte une part personnelle dit pourquoi elle ne s’inscrit pas, sans bouton', async () => {
+    poser([], { pieces: [candidate({ part_personnelle_raison: 'usage_mixte' })] })
+    monter(false, [])
+    const ligne = within((await screen.findByText('MATÉRIEL MÉDICAL')).closest('tr')!)
+
+    ligne.getByText(MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE)
+    expect(ligne.queryByRole('button', { name: 'Enregistrer comme immobilisation' })).toBeNull()
     expect(faux.inserees).toHaveLength(0)
   })
 
