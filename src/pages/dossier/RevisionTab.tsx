@@ -28,6 +28,7 @@ import {
 } from '../../lib/revueAnalytique'
 import { donneesDeLaRevueAnalytique, identifiantDeLaLigne, memeCleDeLigne } from '../../lib/revueAnalytiqueEcran'
 import { vehiculesAuReelDeLaRevue } from '../../lib/vehiculesAuReelDesMoteurs'
+import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lectureDuDossier, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
 import type { LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { paiementsParLaCaisseDuDossier } from '../../lib/paiementParLaCaisse'
@@ -928,6 +929,9 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     // Les véhicules aux frais réels illisibles (conception 65) : la revue n'a pas de 2035, et le dit ; le reste de la révision demeure.
     ...(lecture.checklist.vehiculesAuReel.etat === 'illisibles'
       ? [{ quoi: 'Les véhicules aux frais réels du dossier', accord: 'lus' as const, motif: lecture.checklist.vehiculesAuReel.motif }] : []),
+    // La part personnelle des pièces (conception 64) : sans sa colonne, la revue n'a pas de 2035, et le dit.
+    ...(partsPersonnellesPourLesMoteurs(lecture.checklist.piecesValidees) === null
+      ? [{ quoi: 'La part personnelle des pièces', accord: 'lue' as const, motif: MOTIF_DES_PARTS_PERSONNELLES }] : []),
   ]
   const donneesDeLaRevue = donneesDeLaRevueAnalytique(annee, anneeCourante, modele, assujettiTva, {
     dossier: lecture.checklist, reprise: lecture.reprise, reportes: lecture.reportes, exercicesValides: exercices,

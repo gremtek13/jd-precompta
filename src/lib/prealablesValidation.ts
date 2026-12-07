@@ -1005,17 +1005,24 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     // l'opération, et la concordance les dit aussi en écart ; ici, elles sont nommées comme ce qu'elles sont. Sans recette
     // de caisse exclue — la caisse absente, ou toutes comptées —, le préalable est celui d'hier, au caractère près.
     const recettesDeCaisseExclues = e.recettesDeCaisseSansPoste.length + e.recettesDeCaisseSansProduit.length
+    // PARTNDM-Q1 (A) : une pièce dont la part personnelle ne se partage pas (conception 64) ne compte pas dans la 2035 et ne
+    // s'écrit pas — elle retient la validation, comme une pièce sans montant, et le détail la nomme. Les parts absentes (le
+    // drapeau baissé), la liste n'existe pas : le préalable d'hier, au caractère près.
+    const partsNonPartagees = e.partsNonPartagees ?? []
+    const detailDesParts = partsNonPartagees.length === 0 ? null
+      : `Dont ${accorder(partsNonPartagees.length, 'pièce dont la part personnelle ne se partage pas', 'pièces dont la part personnelle ne se partage pas')} (${partsNonPartagees.slice(0, 6).map((p) => `${p.piece.date_piece ? formatDate(p.piece.date_piece) : 'sans date'}, ${p.piece.montant_ttc === null || p.piece.montant_ttc === undefined ? 'sans montant' : formatMoney(p.piece.montant_ttc)}`).join(' ; ')}${partsNonPartagees.length > 6 ? ' ; …' : ''}) : la reprendre dans la fiche de la pièce, sous « Part non déductible ».`
+    const detailDeLaCaisse = recettesDeCaisseExclues === 0 ? null
+      : `Dont ${accorder(recettesDeCaisseExclues, 'recette de caisse', 'recettes de caisse')} : la carte « Recettes de caisse absentes du récapitulatif » ci-dessus les nomme.`
+    const detailDesExclusions = [detailDeLaCaisse, detailDesParts].filter((x): x is string => x !== null).join(' ')
     bloque({
       id: 'exclusions-2035',
       nb: e.sansPoste.length + e.sansMontant.length + e.mouvementsSansPoste.length + e.mouvementsHorsResultat.length + e.fraisSansPoste.length
-        + recettesDeCaisseExclues,
+        + recettesDeCaisseExclues + partsNonPartagees.length,
       cible: 'cloture',
       message: recettesDeCaisseExclues === 0
         ? "pièce[s] ou mouvement[s] que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, ou les frais d'un mouvement d'encaissements sans poste) : les compléter avant la validation."
         : "pièce[s], mouvement[s] ou recette[s] en espèces de la caisse que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, les frais d'un mouvement d'encaissements sans poste, ou une recette de caisse dont la catégorie n'a pas de poste ou n'est plus un produit) : les compléter avant la validation — une recette de caisse sous une catégorie qui n'est plus un produit se retire et se saisit de nouveau.",
-      ...(recettesDeCaisseExclues === 0 ? {} : {
-        detail: `Dont ${accorder(recettesDeCaisseExclues, 'recette de caisse', 'recettes de caisse')} : la carte « Recettes de caisse absentes du récapitulatif » ci-dessus les nomme.`,
-      }),
+      ...(detailDesExclusions === '' ? {} : { detail: detailDesExclusions }),
     })
     // Un poste qu'aucune case ne porte : son montant est compté, et n'apparaît nulle part sur le formulaire — la 2035
     // validée serait fausse de ce montant, et ses totaux aussi. Une recette sous un libellé de dépense (ou l'inverse) en

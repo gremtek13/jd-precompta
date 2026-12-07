@@ -17,7 +17,7 @@ import type {
 import type { VentesFacturees } from './ventesFacturees'
 import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
-import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { partsPersonnellesPourLesMoteurs } from './partsPersonnellesDesMoteurs'
 import type { VehiculesAuReel } from './vehiculesAuReelDeLa2035'
 
 // CE QUE L'ÉCRAN DE LA REVUE ANALYTIQUE (ligne 41, étape R5, phase C) DONNE AU MODULE ET CE QU'IL EN MONTRE. Le calcul, les
@@ -110,13 +110,18 @@ export function declarationPourLaRevue(
   vehiculesAuReel: VehiculesAuReel,
 ): Declaration2035 | null {
   if (modele.mode === 'engagement' || d.sorties === null) return null
+  // La part personnelle des pièces (conception 64), lue sur les pièces mêmes que Clôture passe : sans la colonne (le drapeau
+  // levé, une lecture d'avant la migration), la revue n'a pas de 2035 — elle déduirait une dépense personnelle — et l'onglet le
+  // dit parmi les lectures de la revue ; le drapeau baissé, les parts absentes : la 2035 d'hier.
+  const partsPersonnelles = partsPersonnellesPourLesMoteurs(d.piecesValidees)
+  if (partsPersonnelles === null) return null
   const rapprochees = d.lignes.filter((l) => l.statut === 'rapprochee')
   const paiements = paiementsDesPieces(rapprochees, d.reglements, encaissees, paiementsParLaCaisse)
   const parts = partsDuReleve(rapprochees, d.categories, d.ventilations, assujettiTva)
   const comptees = cotisationsComptees(d.cotisations, rapprochees, modele.mode)
   return calculerDeclaration2035(
     annee, d.piecesValidees, d.categories, d.immobilisations, comptees, d.vehicules, assujettiTva, paiements, parts, d.declarationsTva,
-    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, PARTS_PERSONNELLES_ABSENTES, d.sorties, vehiculesAuReel,
+    modele.plan, ventesFacturees, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles, d.sorties, vehiculesAuReel,
   )
 }
 

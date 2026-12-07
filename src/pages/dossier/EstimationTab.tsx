@@ -31,7 +31,7 @@ import {
   VERSION_DES_REPERES_PREVUE, enregistrerPosteAnnuel, enregistrerPostesCalcules, enregistrerRepereAnnuel, phraseDesPostesRefuses, posteLu,
   repereLu,
 } from '../../lib/versionDesReperes'
-import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
+import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs, phraseDesPartsNonPartagees } from '../../lib/partsPersonnellesDesMoteurs'
 
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
 // de module le figerait pour toute la session (voir src/lib/maintenantFige.test.ts).
@@ -537,6 +537,8 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   }
 
   // Les ventes facturées font partie de la lecture : avant leur retour, l'onglet attend.
+  // PARTNDM-Q4 (B) : les pièces que leur part personnelle écarte de tout calcul, dites sous le détail par poste.
+  const partsNonPartagees = phraseDesPartsNonPartagees(piecesValidees, partsPersonnellesPourLesMoteurs(piecesValidees), assujettiTva)
   if (loading || lectureVentesDuDossier === null || etatDeLaCaisse.etat === 'en_attente') return <p className="muted">Chargement…</p>
 
   return (
@@ -705,6 +707,9 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
           <div style={{ marginTop: -8, marginBottom: 16 }}>
             <FraisSansPosteNonComptes frais={fraisSansPoste} quoi="le détail par poste" />
           </div>
+        )}
+        {lectureIncomplete === null && partsNonPartagees !== null && (
+          <p className="muted" style={{ marginTop: -8 }}>{partsNonPartagees}</p>
         )}
 
         <div className="field" style={{ marginBottom: 16 }}>

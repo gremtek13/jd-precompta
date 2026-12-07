@@ -12,9 +12,8 @@ import { PART_NON_DEDUCTIBLE_PREVUE } from './partNonDeductible'
 // déduit une dépense personnelle. Une exception porte sa raison et son nombre, et le drapeau ne se lève pas tant qu'il en reste une.
 const RACINE = join(__dirname, '..')
 
-// La revue analytique (lib/revueAnalytiqueEcran.ts) compare des 2035 d'exercices entiers ; ses pièces lui viennent d'une lecture
-// que ce lot n'a pas reprise. À brancher avant la levée du drapeau (le dernier test).
-const EXCEPTIONS: Record<string, number> = { 'lib/revueAnalytiqueEcran.ts': 1 }
+// Aucune : la revue analytique (lib/revueAnalytiqueEcran.ts), la dernière, lit les parts sur les pièces que Clôture passe (07/12/2026).
+const EXCEPTIONS: Record<string, number> = {}
 // La position de la part dans chaque moteur, et le nombre d'arguments de la forme qui la porte.
 const MOTEURS: Record<string, { position: number; arguments: number }> = {
   // Dix-huit arguments : les véhicules aux frais réels ferment la forme qui porte la part (conception 65).

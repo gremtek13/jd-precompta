@@ -1100,6 +1100,17 @@ function compenseesParDate(lignes: readonly LigneAttendue[]): LigneAttendue[] {
 
 // ── FIN PARTS PERSONNELLES ───────────────────────────────────────────────────────────────────────
 
+// PARTNDIA-Q3 (A) : ce que `points_a_traiter` dit des pièces que leur part personnelle retient — leur nombre, et les six
+// premières par date puis montant, sous leur date et leur montant seuls (jamais un tiers, un nom de fichier ni un libellé).
+function piecesRetenuesParLeurPart(pieces: readonly PieceRow[]): { nombre: number; premieres: { date: string | null; montant_ttc: number | null }[] } {
+  const triees = [...pieces].sort((a, b) => (a.date_piece ?? "").localeCompare(b.date_piece ?? "")
+    || (a.montant_ttc ?? 0) - (b.montant_ttc ?? 0) || a.id.localeCompare(b.id))
+  return {
+    nombre: triees.length,
+    premieres: triees.slice(0, 6).map((p) => ({ date: p.date_piece ?? null, montant_ttc: p.montant_ttc ?? null })),
+  }
+}
+
 // ---- Dupliqué depuis src/lib/rattachement.ts et src/lib/alignementBanque.ts ----------------------
 // La date qu'une écriture DOIT porter : celle du paiement quand le rapprochement le connaît, celle de
 // la facture sinon — la règle de la 2035 (CGI, art. 93 : recettes encaissées, dépenses payées). Sans
@@ -6022,6 +6033,13 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       ...(banques.cas === "par_compte" ? { comptes_de_banque_du_dossier: [...comptesDeBanqueDuDossier(plan, banques)].sort(ordreC) } : {}),
       ...(banquesInconnues === null ? {} : { banques_des_mouvements: banquesInconnues }),
       ecritures_a_regenerer_pieces_modifiees: caisseIllisible ?? piecesDesynchronisees.length,
+      // PARTNDIA-Q3 (A) : la pièce que sa part personnelle retient (une part qui ne se partage pas, ou toute part en
+      // engagement) ne s'écrit pas — l'onglet Écritures la nomme sous « Générer ». Comptée ici, les six premières par leur date
+      // et leur montant, jamais un tiers ni un libellé ; une pièce d'un exercice validé n'y est pas (rien ne s'y écrit plus).
+      // Les parts absentes (la constante baissée) : aucune clé, la réponse d'hier.
+      ...(lectureDesParts.parts.etat === "lues" ? { pieces_retenues_par_leur_part: piecesRetenuesParLeurPart(aComptabiliser.map((x) => x.piece)
+        .filter((p) => !estFigee(p.date_piece ?? "", frontiere)
+          && refusDeLaPartPersonnelle(p, lectureDesParts.parts, dossier.assujetti_tva, modele) !== null)) } : {}),
       // Le libellé de la Checklist : l'écriture d'un mouvement affecté ne suit plus sa catégorie.
       mouvements_affectes_a_reaffecter: affectesAReaffecter.length,
       // Le même compte, et pas la même chose : en engagement, une facture sans règlement est une dette
