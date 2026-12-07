@@ -295,6 +295,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // journal des exports, la préparée 32), sous sa condition, sur la table qu'elle crée.
     // Cinquante-cinq ensuite : celle de `deductions_du_medecin` (conception 67, MEDS2, la préparée 31), sous sa condition, sur la
     // table qu'elle crée.
+    // Cinquante-six le 07/12/2026 : celle de `categories_couvertes_par_les_2_pourcent` (conception 67, MEDS3, MEDS1-Q9 (A), la
+    // préparée 36), sous sa condition, sur la table qu'elle crée.
     // Trente et un rendus comparés le 05/12/2026 : celui du filet différé de SORTIE8 (`sorties_a_la_validation`, la préparée 33)
     // et les deux déclencheurs des biens sortis de SORTIE9 (`biens_sortis_figes`, la préparée 34), relus par leurs gardes de fin.
     // Vingt-six contraintes de paire le 07/12/2026 (vingt-trois relevées avant : la n° 30, SORTIE3, posait déjà les trois
@@ -302,7 +304,7 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // précède en base — elle peut désormais se coller avant elles, la sortie d'un bien étant d'un BNC —, au nom et au texte
     // que la n° 30 pose quand elle vient après.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 55, paire: 26, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 56, paire: 26, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(31)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -593,8 +595,9 @@ ${pose}`
     // sauvegardes téléchargées, SAUVQ1-Q1 ; le 02/12/2026, cinquante et une : les deux journaux d'EDGE-Q1 et d'EDGE-Q2 ; le 04/12/2026, cinquante-deux : les
     // sorties d'immobilisations, conception 63 ; cinquante-trois : les véhicules aux frais réels, conception 65, la préparée 28 ;
     // cinquante-quatre : le journal des exports vers un logiciel, EXP-Q3 (A), la préparée 32 ; cinquante-cinq : les données des
-    // déductions du médecin, conception 67, la préparée 31).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 55, retrait: 0 })
+    // déductions du médecin, conception 67, la préparée 31 ; le 07/12/2026, cinquante-six : les catégories couvertes par les 2 %,
+    // conception 67, MEDS3, la préparée 36).
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 56, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })
