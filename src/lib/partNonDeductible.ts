@@ -21,17 +21,17 @@
 // allant à la part personnelle (on ne déduit jamais un demi-centime que la règle ne donne pas) ; la part personnelle est le
 // reste, pour que les deux fassent la pièce au centime. Le sens de l'arrondi se rend avec la part, et l'écran le dit.
 //
-// La base redit ces deux calculs en entiers (supabase/preparees/20261204230000_part_personnelle_des_pieces.sql : la fonction qui
+// La base redit ces deux calculs en entiers (supabase/schema/…_part_personnelle_des_pieces.sql : la fonction qui
 // pose la part et la contrainte de la pièce) ; partNonDeductible.test.ts les confronte au texte de la migration.
 
 /**
- * LE DRAPEAU DU BRANCHEMENT (conception 64, § 8), BAISSÉ : la migration `part_personnelle_des_pieces` n'est pas appliquée. Tant
- * qu'il l'est, rien ne lit ses colonnes ni n'appelle ses fonctions — la fiche d'une pièce ne monte pas la section de la part
+ * LE DRAPEAU DU BRANCHEMENT (conception 64, § 8), LEVÉ avec la migration `part_personnelle_des_pieces` (PARTND-migration (A),
+ * PARTNDM-Q2 (A) : les écritures d'abord, puis la levée). Baissé, rien ne lisait ses colonnes ni n'appelait ses fonctions — la fiche d'une pièce ne monte pas la section de la part
  * (pages/dossier/PartNonDeductibleDeLaPiece.tsx), et sa lecture (lib/partNonDeductibleLecture.ts) ne part pas. Il se lève le
  * jour du collage, AVEC les moteurs (la 2035, la CA3, les écritures, le FEC) : une part posée qu'aucun moteur ne lirait serait
  * dite « hors de la charge » sans l'être.
  */
-export const PART_NON_DEDUCTIBLE_PREVUE = false
+export const PART_NON_DEDUCTIBLE_PREVUE = true
 
 export type RaisonPartNonDeductible = 'repas' | 'usage_mixte'
 

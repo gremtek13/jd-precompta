@@ -102,8 +102,8 @@ const PAYE_LE_12_MARS = releve([mouvement({})])
 
 describe('les parts des pièces, selon le drapeau', () => {
   it('baissé, absentes ; levé, lues par pièce, et nulles quand la colonne n’a pas été lue', () => {
-    expect(PART_NON_DEDUCTIBLE_PREVUE).toBe(false)
-    expect(partsPersonnellesPourLesMoteurs([repas])).toBe(PARTS_PERSONNELLES_ABSENTES)
+    expect(PART_NON_DEDUCTIBLE_PREVUE).toBe(true)
+    expect(partsPersonnellesPourLesMoteurs([repas])).toEqual({ etat: 'lues', parPiece: new Map([['p-achat', 910]]) })
     expect(partsPersonnellesSelon([repas], false)).toBe(PARTS_PERSONNELLES_ABSENTES)
     expect(partsPersonnellesSelon([repas, piece({ id: 'p-2', part_personnelle_centimes: null }), piece({ id: 'p-3', part_personnelle_centimes: 0 })], true))
       .toEqual({ etat: 'lues', parPiece: new Map([['p-achat', 910]]) })

@@ -110,7 +110,7 @@ describe('pointsDeLaChecklist', () => {
       date_piece: '2026-03-20', tiers: 'Fournisseur fictif', montant_ht: 47.3, montant_tva: 0, montant_ttc: 47.3, devise: 'EUR', montant_devise: null,
       taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'note_frais', statut: 'validee',
       confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-      identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+      identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
       created_at: '2026-03-20T09:00:00Z', updated_at: '2026-03-20T09:00:00Z',
     }
     const lignes = [ligne({ id: 'm1', montant: -812.4 })]
@@ -261,7 +261,7 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     date_piece: '2026-03-10', tiers: 'Client fictif', montant_ht: 100, montant_tva: 20, montant_ttc: 120, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: 'c-vente', sous_dossier_id: null, type_piece: 'vente', statut: 'validee',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: 'f1', vente_hors_des_factures: false, created_at: '2026-03-10T09:00:00Z',
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: 'f1', part_personnelle_centimes: null, vente_hors_des_factures: false, created_at: '2026-03-10T09:00:00Z',
     updated_at: '2026-03-10T09:00:00Z', ...o,
   })
   const ecriture = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
@@ -364,7 +364,7 @@ describe('pointsDeLaChecklist : le pont par régime (VF6e)', () => {
     date_piece: '2026-04-02', tiers: 'Client fictif', montant_ht: 300, montant_tva: 60, montant_ttc: 360, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'vente', statut: 'a_valider',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-04-03T09:00:00Z', updated_at: '2026-04-03T09:00:00Z', ...o,
   })
   const facture = (o: Partial<DonneesDeLaChecklist['facturesEmises'][number]> = {}): DonneesDeLaChecklist['facturesEmises'][number] => ({
@@ -410,7 +410,7 @@ describe('pointsDeLaChecklist : le pont par régime (VF6e)', () => {
   })
 
   it('« ventes-hors-factures-a-verifier » : une pièce déclarée du montant d’une facture source sans exemplaire validé, en attention', () => {
-    const declaree = piece({ id: 'pd', statut: 'validee', vente_hors_des_factures: true, nom_fichier: 'formation.pdf', date_piece: '2026-06-30' })
+    const declaree = piece({ id: 'pd', statut: 'validee', part_personnelle_centimes: null, vente_hors_des_factures: true, nom_fichier: 'formation.pdf', date_piece: '2026-06-30' })
     const p = point({ ...BASCULE, piecesValidees: [declaree] }, 'ventes-hors-factures-a-verifier')
     expect(p).toMatchObject({
       label: 'pièce déclarée vente hors des factures dont le montant est celui d’une facture source sans exemplaire validé',
@@ -526,7 +526,7 @@ describe('pointsDeLaChecklist : l’ouverture confrontée à la clôture du pré
       date_piece: '2025-02-01', tiers, montant_ht: null, montant_tva: null, montant_ttc: 100, devise: 'EUR', montant_devise: null,
       taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat', statut, 
       confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-      identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false, created_at: '2025-02-01T09:00:00Z',
+      identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false, created_at: '2025-02-01T09:00:00Z',
       updated_at: '2025-02-01T09:00:00Z',
     })
     const ligne = (id: string, date: string, compte: string, sens: 'debit' | 'credit', montant: number, pieceId: string | null = null) =>
@@ -792,7 +792,7 @@ describe('pointsDeLaChecklist : le paiement d’une pièce par la caisse (C9b)',
     date_piece: '2026-03-10', tiers: 'Papeterie fictive', montant_ht: null, montant_tva: null, montant_ttc: 50, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: 'c-fourn', sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-03-10T09:00:00Z', updated_at: '2026-03-10T09:00:00Z', ...o,
   })
   const ecriture = (o: Partial<EcritureBrouillon>): EcritureBrouillon => ({
@@ -986,7 +986,7 @@ describe('pointsDeLaChecklist — le doublon probable (D1)', () => {
     date_piece: date, tiers, montant_ht: null, montant_tva: null, montant_ttc: 86.4, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat', statut, 
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-03-20T09:00:00Z', updated_at: '2026-03-20T09:00:00Z',
   })
   const pdf = pieceDe('pdf', 'validee', '2026-03-14', 'MEDICAL PLUS')
@@ -1025,7 +1025,7 @@ describe('pointsDeLaChecklist — la pièce validée sans empreinte de fichier (
     date_piece: '2026-03-14', tiers: 'FOURNISSEUR', montant_ht: null, montant_tva: null, montant_ttc: 40, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat', statut,
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-03-20T09:00:00Z', updated_at: '2026-03-20T09:00:00Z',
   })
   const point = (d: Partial<DonneesDeLaChecklist>, c: Partial<ContexteDeLaChecklist> = {}) =>
@@ -1235,7 +1235,7 @@ describe('pointsDeLaChecklist : un compte de charge sur plusieurs lignes de la 2
     date_piece: '2026-03-10', tiers: 'Fournisseur fictif', montant_ht: null, montant_tva: null, montant_ttc: 50, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id, sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-03-10T09:00:00Z', updated_at: '2026-03-10T09:00:00Z',
   })
   const ecriture = (id: string, piece_id: string): EcritureBrouillon => ({
@@ -1290,7 +1290,7 @@ describe('pointsDeLaChecklist : une note de frais de l’exploitant rapprochée 
     date_piece: '2026-02-20', tiers: null, montant_ht: null, montant_tva: null, montant_ttc: 40, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'note_frais', statut: 'validee',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-02-20T09:00:00Z', updated_at: '2026-02-20T09:00:00Z',
   }
   const d = donnees({ piecesValidees: [note], lignes: [ligne({ id: 'm1', date: '2026-03-02', montant: -40, statut: 'rapprochee', piece_id: 'n1' })] })
@@ -1431,7 +1431,7 @@ describe('la DAS2 de l’an dernier', () => {
     date_piece: '2025-03-01', tiers: 'Remplaçante fictive', montant_ht: 3000, montant_tva: 0, montant_ttc: 3000, devise: 'EUR', montant_devise: null,
     taux_change: null, conversion_source: null, categorie_id: 'c-retro', sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
     confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
-    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2025-03-01T09:00:00Z', updated_at: '2025-03-01T09:00:00Z',
   }
   const paiement = ligne({ id: 'm-r1', date: '2025-03-10', montant: -3000, statut: 'rapprochee', piece_id: 'r1' })

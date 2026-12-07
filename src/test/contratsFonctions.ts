@@ -217,8 +217,12 @@ const corpsDe = (r: Resultat) => (r.json && typeof r.json === 'object' ? r.json 
 // Une lecture d'un outil de l'assistant passe par le service, sauf UNE, nommée : les comptes bancaires du dossier, lus AU JETON
 // DE L'APPELANT (`lireLesComptesDuDossier`, sous la RLS, comme l'écran) depuis que `COMPTES_BANCAIRES_PREVUS` est levé (MCB5g
 // en production, 27/11/2026) — plus étroite que le service, et fermée sur le dossier comme les autres.
-const luParLeServiceOuLesComptes = (e: { table: string; role: string }) =>
-  e.role === 'service' || (e.role === 'authentifie' && e.table === 'comptes_bancaires')
+// Au jeton de l'appelant, l'assistant ne lit que deux choses pour ses contrôles : les comptes bancaires du dossier (MCB5), et la
+// part personnelle de ses pièces validées (PARTND, point 5 : `lireLesPartsDuDossier`, la constante levée), par ces deux filtres
+// seuls — le dossier, que la règle de chaque juge exige vérifié, et le statut.
+const luParLeServiceOuLesComptes = (e: { table: string; role: string; filtres: string[] }) =>
+  e.role === 'service' || (e.role === 'authentifie' && (e.table === 'comptes_bancaires'
+    || (e.table === 'pieces' && e.filtres.length === 2 && e.filtres[1] === 'eq statut validee' && e.filtres[0].startsWith('eq dossier_id '))))
 /**
  * Une lecture du plafond du cabinet, que la fonction relit elle-même avant chaque appel de plus au modèle (ASSIST2-Q1), et non un
  * outil : les seuils du cabinet du dossier, par son identifiant, et son journal de consommation, par cabinet — au rôle du service.
@@ -2492,7 +2496,8 @@ function piecesDeVenteNommees(mode: 'tresorerie' | 'engagement', clesDesEcriture
         && toutes.filter((p) => p.type_piece === 'vente').every((p) => p.tiers === null && p.nom_fichier === null), 'lister_pieces rend le tiers ou le fichier d’une pièce de vente'),
       ...verifie(pieces('pieces').some((p) => p.type_piece === 'achat' && p.tiers === MARQUEUR_D_UN_ACHAT && p.nom_fichier === `facture ${MARQUEUR_D_UN_ACHAT}.pdf`), 'lister_pieces : la pièce d’achat a perdu son tiers ou son fichier'),
       ...verifie(pieces('pieces-a-valider').some((p) => p.type_piece === 'autre' && p.tiers === TIERS_D_UNE_PIECE_AUTRE), 'lister_pieces : la pièce « autre » a perdu son tiers'),
-      ...verifie(JSON.stringify(Object.keys(pieces('pieces')[0] ?? {})) === '["date_piece","tiers","nom_fichier","montant_ht","montant_tva","montant_ttc","type_piece","statut","confiance","categorie"]',
+      // La part personnelle d'une pièce, sous sa seule forme décidée (PARTNDIA-Q2 (A)) : aucune colonne brute de la part.
+      ...verifie(JSON.stringify(Object.keys(pieces('pieces')[0] ?? {})) === '["date_piece","tiers","nom_fichier","montant_ht","montant_tva","montant_ttc","type_piece","statut","confiance","part_personnelle","categorie"]',
         `lister_pieces, les champs d’une pièce : ${JSON.stringify(Object.keys(pieces('pieces')[0] ?? {}))}`),
       // Le filtre par tiers filtre encore : les six pièces de vente, sous le mot du modèle, et elles seules — sans leur tiers.
       ...verifie(filtrees.length === 6 && r['pieces-filtrees'].total_disponible === 6 && filtrees.every((p) => p.type_piece === 'vente' && p.tiers === null),

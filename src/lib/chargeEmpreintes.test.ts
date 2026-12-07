@@ -68,7 +68,10 @@ const empreinte = (x: unknown) => createHash('sha256').update(serialiser(x), 'ut
 const ATTENDUES = {
   dateAParis: '670813af5b36685258ad7e00464bf4fbc5970f6b8a7ae38be4d384413393e0c4',
   formatMoney: '808625741997319fb9c80107b597cc294edc3a03e33cf37804c7696dff8fd8a1',
-  ecrituresSansObjet: 'aff4a3fbfe61e91e5bd4b229435abc172e45b6c22681aace4173aa9a1d1d497a',
+  // Relevée de nouveau le 07/12/2026 (PARTND en production) : les pièces de l'année portent `part_personnelle_centimes: null`,
+  // comme la base les rend depuis la migration, et les entrées de `ecrituresSansObjet` les recopient ; la clé nulle ôtée de la
+  // sérialisation, l'empreinte d'avant (aff4a3fb…) revient à l'octet, et les douze autres n'ont pas bougé.
+  ecrituresSansObjet: 'cc1efcc9426bba3ff88e602863c8f89b8c67b35cc6c8d11600a92f8350b68005',
   analyserEcritures: '3afb6d97634660206ea1ae7aa47c750d40123d238d294445b939fabea50f55d8',
   // Relevées de nouveau le 02/12/2026, sous DEUX causes, chacune prouvée seule (RACC, le raccord des deux lots) :
   // - DEMO2-Q7 (A) fait porter à chaque source les exercices de ses écritures (`annees`), que la section des ventes facturées

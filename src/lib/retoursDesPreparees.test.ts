@@ -65,8 +65,8 @@ const FONCTIONS_D_INV4 = ['public.provision_cible_precedente(uuid,integer)', 'pu
 describe('les retours des préparées se jouent à rebours : chaque dépendance relevée du texte, chaque retour gardé (06/12/2026)', () => {
   it('lit chaque préparée du tableau, et relève les dépendances connues — un plancher', () => {
     expect(PREPAREES.length).toBe(TABLEAU.preparees.length)
-    // Dix-huit le 06/12/2026 ; dix-sept depuis que le journal des exports (32) est rangé dans l'export (298, 07/12/2026).
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(17)
+    // Dix-huit le 06/12/2026 ; seize depuis que le journal des exports (32, 298) et PARTND (27, 299) sont rangés dans l'export (07/12/2026).
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(16)
     const trouvees = RELEVE.map(cle)
     // Les dépendances que la relecture a établies : un relevé qui en perdrait une serait aveugle, non juste.
     for (const c of ['13←16', '13←17', '16←17', '26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)

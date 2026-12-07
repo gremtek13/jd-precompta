@@ -1,5 +1,5 @@
 -- LA PART PERSONNELLE D'UNE PIÈCE DE DÉPENSE, EN BASE (conception 64 ; la migration préparée `part_personnelle_des_pieces`,
--- supabase/preparees/20261204230000_part_personnelle_des_pieces.sql). Le récit : HISTORIQUE.md, « 04/12/2026 — PARTND : LA PART
+-- supabase/schema/…_part_personnelle_des_pieces.sql, préparée sous supabase/preparees/ le 04/12/2026). Le récit : HISTORIQUE.md, « 04/12/2026 — PARTND : LA PART
 -- NON DÉDUCTIBLE D'UNE PIÈCE ». À rejouer après toute migration qui touche les colonnes de la part, sa contrainte, sa garde, ses
 -- trois fonctions, `garder_piece_validee`, `admin_du_dossier` ou la RLS de `pieces`. SANS LA MIGRATION (la colonne
 -- `part_personnelle_raison` absente du catalogue), il se dit EN ATTENTE.

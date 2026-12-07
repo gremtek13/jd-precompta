@@ -780,8 +780,8 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/SortieDUnBien.tsx': 'drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé : ImmobilisationsTab ne la monte pas ; levé, elle '
     + 'reçoit de l’onglet le bien, sa sortie et toutes celles du dossier, lues en entier, et ne lit rien ; aucun geste sur une lecture '
     + 'partielle (son propre test, SortieDUnBien.test.tsx) ; n’écrit que sur « Sortir du registre », « Corriger » et « Retirer la sortie »',
-  'pages/dossier/PartNonDeductibleDeLaPiece.tsx': 'drapeau `PART_NON_DEDUCTIBLE_PREVUE` baissé : FichePiece ne la monte pas, et '
-    + 'elle ne rend ni ne lit rien ; levé, son propre test (PartNonDeductibleDeLaPiece.test.tsx) éprouve « Chargement… » avant la '
+  'pages/dossier/PartNonDeductibleDeLaPiece.tsx': 'FichePiece la monte sous le drapeau `PART_NON_DEDUCTIBLE_PREVUE` (levé avec sa '
+    + 'migration ; baissé, elle ne rend ni ne lit rien) ; son propre test (PartNonDeductibleDeLaPiece.test.tsx) éprouve « Chargement… » avant la '
     + 'lecture, aucun geste sur une lecture ratée, un seul envoi pour deux clics ; n’écrit que sur « Poser la part », « Remplacer la '
     + 'part » et « Retirer la part »',
   'pages/dossier/VehiculesAuReel.tsx': 'drapeau `VEHICULES_AU_REEL_PREVUS` baissé : VehiculesCard la monte avec le drapeau, et elle ne '

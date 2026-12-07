@@ -5,6 +5,7 @@ import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../componen
 import PiecesTab from './PiecesTab'
 import type { Piece } from '../../lib/types'
 import { RAISON_SANS_MONTANT } from '../../lib/validationDeLaSelection'
+import { PART_NON_DEDUCTIBLE_PREVUE } from '../../lib/partNonDeductible'
 
 // LA RELECTURE DU 04/11/2026 DANS JUSTIFICATIFS — les scénarios d'écran (`outils/relecture-pieces/validationEnLot.scenarios.test.tsx`),
 // changés en gardes du comportement corrigé, sur un dossier qui n'a pas basculé (le praticien du MVP) :
@@ -98,7 +99,7 @@ function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
     montant_devise: null, taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat',
     statut: 'a_valider', confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
     identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null,
-    vente_hors_des_factures: false, created_at: '2026-11-20T09:00:00Z', updated_at: '2026-11-20T09:00:00Z', ...o,
+    part_personnelle_centimes: null, vente_hors_des_factures: false, created_at: '2026-11-20T09:00:00Z', updated_at: '2026-11-20T09:00:00Z', ...o,
   }
 }
 
@@ -289,13 +290,22 @@ describe('D8 — une fiche enregistrée ne relit que ce qu’elle a changé, et 
     rendre()
     const valider = await ouvrirLaFiche('ALPHA')
     await waitFor(() => expect(faux.lectures).toContain('lignes_bancaires'))
+    // La section de la part (conception 64), montée avec la fiche d'un achat, a fini SA lecture de la pièce : elle compte dans
+    // l'avant, comme les lectures de la fiche.
+    if (PART_NON_DEDUCTIBLE_PREVUE) {
+      await waitFor(() => expect(within(screen.getByLabelText('Part non déductible')).queryByText('Chargement…')).toBeNull())
+    }
     const avant = [...faux.lectures]
     // Deux clics du même rendu : une écriture, une relecture.
     await act(async () => { valider.click(); valider.click() })
     await waitFor(() => expect(statutDe('ALPHA')).toBe('Validée'))
     const apres = faux.lectures.slice(avant.length)
     expect(faux.majs.filter((m) => m.table === 'pieces')).toHaveLength(1)
-    expect(apres.filter((t) => t === 'pieces')).toHaveLength(1)
+    // La section de la part (conception 64) relit SA pièce après le geste — elle dit une pièce validée en lecture seule — : une
+    // lecture de `pieces` de plus, et le registre ; la liste, elle, ne relit son groupe qu'une fois.
+    const relecturesDeLaPart = PART_NON_DEDUCTIBLE_PREVUE ? 1 : 0
+    expect(apres.filter((t) => t === 'pieces')).toHaveLength(1 + relecturesDeLaPart)
+    expect(apres.filter((t) => t === 'immobilisations')).toHaveLength(relecturesDeLaPart)
     expect(apres).toContain('tiers_categories')
     expect(apres).not.toContain('lignes_bancaires')
     expect(apres).not.toContain('categories')

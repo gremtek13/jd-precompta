@@ -237,7 +237,7 @@ const CATEGORIE = {
 
 const PIECE = {
   id: 'p1', dossier_id: 'dossier-de-test', nom_fichier: 'facture.pdf', statut: 'validee',
-  type_piece: 'achat', date_piece: '2025-03-10', montant_ht: null, montant_tva: null,
+  part_personnelle_centimes: null, type_piece: 'achat', date_piece: '2025-03-10', montant_ht: null, montant_tva: null,
   montant_ttc: 120, tiers: 'FOURNISSEUR', categorie_id: 'cat-achats',
   created_at: '2025-03-10T09:00:00Z',
 }

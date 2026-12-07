@@ -240,7 +240,7 @@ function piece(o: Partial<Piece> = {}): Piece {
     montant_ttc: null, devise: 'EUR', montant_devise: null, taux_change: null,
     conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat',
     statut: 'a_valider', confiance: 'haute', superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
-    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+    identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
     created_at: '2026-09-16T09:00:00Z', updated_at: '2026-09-16T09:00:00Z', ...o,
   }
 }
@@ -3282,7 +3282,7 @@ describe('ChecklistTab — la jumelle inversée (VF6e)', () => {
     id: 'recue', source: 'superpdp', superpdp_invoice_id: 21, type_piece: 'vente', nom_fichier: 'original-0021.xml', date_piece: '2026-04-02',
   })
   const declaree = piece({
-    id: 'pd', type_piece: 'vente', statut: 'validee', vente_hors_des_factures: true, nom_fichier: 'formation.pdf',
+    id: 'pd', type_piece: 'vente', statut: 'validee', part_personnelle_centimes: null, vente_hors_des_factures: true, nom_fichier: 'formation.pdf',
     date_piece: '2026-06-30', montant_ttc: 360,
   })
 
