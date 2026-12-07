@@ -35,7 +35,7 @@ export interface DureeEcarteeDeSaNature {
   duree: number
   nature: string
   dureeDeLaNature: number
-  sens: 'plus courte' | 'plus longue'
+  ecart: 'plus courte' | 'plus longue'
 }
 
 /** L'écart admis, en part de la durée de la nature : 20 % (BOI-BIC-AMT-10-40-10, § 40). */
@@ -68,7 +68,7 @@ export function dureesEcarteesDeLeurNature(entrees: {
     if (!sEcarteDePlusDeVingtPourCent(b.duree_annees, reference)) continue
     trouves.push({
       id: b.id, libelle: b.libelle, acquisition: b.date_acquisition, duree: b.duree_annees, nature: nature.libelle,
-      dureeDeLaNature: reference, sens: centiemes(b.duree_annees) < centiemes(reference) ? 'plus courte' : 'plus longue',
+      dureeDeLaNature: reference, ecart: centiemes(b.duree_annees) < centiemes(reference) ? 'plus courte' : 'plus longue',
     })
   }
   return trouves.sort((a, b) => (a.acquisition !== b.acquisition ? (a.acquisition < b.acquisition ? -1 : 1)
@@ -90,7 +90,7 @@ const annees = (n: number) => `${String(n).replace('.', ',')} ${n >= 2 ? 'ans' :
 export function detailDesDureesEcarteesDeLeurNature(biens: readonly DureeEcarteeDeSaNature[]): string | undefined {
   if (biens.length === 0) return undefined
   const nommes = biens.slice(0, DUREES_NOMMEES).map((b) =>
-    `« ${b.libelle} » (acquis le ${formatDate(b.acquisition)}, ${annees(b.duree)}, ${b.sens} que les ${annees(b.dureeDeLaNature)} `
+    `« ${b.libelle} » (acquis le ${formatDate(b.acquisition)}, ${annees(b.duree)}, ${b.ecart} que les ${annees(b.dureeDeLaNature)} `
     + `de la nature « ${b.nature} »)`)
   const reste = biens.length - nommes.length
   return 'L’amortissement se calcule sur la durée normale d’utilisation du bien, d’après les usages de la profession (CGI, art. 39, '
