@@ -575,8 +575,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   le cabinet seul, figée avec son exercice, l'auteur et les dates tenus par la base sauf à l'insertion du super-administrateur (la restauration,
   MEDS2-Q4 (B)) ; `DEDUCTIONS_DU_MEDECIN_PREVUES` levé : le plan de sauvegarde, la lecture, la section de Clôture d'un médecin
   (`DeductionsDuMedecin.tsx` ; DG et DH calculés, DF sans montant). Aucun moteur ne les compte : MEDS4 attend la loi de finances pour 2026
-  promulguée, lue (MEDS1-Q1 (A)), l'avertissement de 2026 restant jusque-là ; restent la proposition depuis le volet social (MEDS2-Q1 (A), à l'écran, rien en base), la marque
-  « couvert par les 2 % » (MEDS1-Q9 (A), préparée 36 `categories_couvertes_par_les_2_pourcent`, une table à part au cabinet seul, `CATEGORIES_COUVERTES_PREVUES` baissé, COUV-Q1 et COUV-migration au cabinet → « MEDS3 : LES CATÉGORIES COUVERTES PAR LES 2 % »), MEDS2-Q4 (B) dans la préparée 28 → « MEDS1 », « LES DONNÉES DES DÉDUCTIONS DU MÉDECIN, EN BASE
+  promulguée, lue (MEDS1-Q1 (A)), l'avertissement de 2026 restant jusque-là ; la proposition depuis le volet social écrite (MEDS2-Q1 (A), `lib/deductionsDuVoletSocial.ts`, rien en base) ; reste la marque
+  « couvert par les 2 % » (MEDS1-Q9 (A), préparée 36 `categories_couvertes_par_les_2_pourcent`, une table à part au cabinet seul, `CATEGORIES_COUVERTES_PREVUES` baissé, son écran, sa lecture et le plan de sauvegarde écrits derrière le drapeau, `CategoriesCouvertes.tsx`, COUV-Q1, COUV2-Q1 et COUV-migration au cabinet → « MEDS3 : LES CATÉGORIES COUVERTES PAR LES 2 % », « MEDS3 À L'ÉCRAN ET MEDS2-Q1 (A) »), MEDS2-Q4 (B) dans la préparée 28 → « MEDS1 », « LES DONNÉES DES DÉDUCTIONS DU MÉDECIN, EN BASE
   (PRÉPARÉE 31) », « LES DÉDUCTIONS DU MÉDECIN À L'ÉCRAN », « MEDS2 EN PRODUCTION (300) ».
 - **Proposition de catégorie** (`lib/categorisationIa.ts`) : liste fermée filtrée sur le SENS, indice vérifié dans le
   texte, rien d'écrit, règles apprises d'abord, sur clic sous verrou → « UN MODÈLE PEUT PROPOSER UNE CATÉGORIE ».
