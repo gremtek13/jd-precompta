@@ -2,6 +2,7 @@ import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { estOuvert } from '../lib/modulesDuCabinet'
+import DossiersSansLettreDuCabinet from '../components/DossiersSansLettreDuCabinet'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
@@ -322,6 +323,13 @@ export default function DossiersList() {
       <HaussesDuChiffreDAffaires
         dossiers={[...dossiers, ...duCabinet]} dossiersDuCabinet={designes}
         cle={loading || erreurChargement !== null ? null : compte} className="ribs-a-confirmer-tete"
+      />
+
+      {/* Les dossiers sans lettre de mission en vigueur (OEC9-Q3 (A)) : hors de la grille aussi, sous le module des honoraires,
+          lus une fois la liste revenue, par la lecture de l'écran des lettres. */}
+      <DossiersSansLettreDuCabinet
+        dossiersDuCabinet={[...designes]} className="ribs-a-confirmer-tete"
+        actif={estOuvert('honoraires', ouverts) && !loading && erreurChargement === null}
       />
 
       {/* La copie des fichiers sur un support du cabinet (INAL6) : hors de la grille aussi, sous le drapeau de sa migration. */}

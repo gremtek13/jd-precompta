@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import type { LettreLue } from './lettresDeMission'
 import {
-  avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur, jourDeLAcceptation, SOURCE_DU_CONTRAT_AVANT_LA_MISSION,
+  avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur, jourDeLAcceptation, lettresAReexaminer, phraseDesDossiersSansLettre,
+  SOURCE_DU_CONTRAT_AVANT_LA_MISSION,
 } from './contratAvantLaMission'
 
 // LE CONTRAT ÉCRIT AVANT LA MISSION (comparaison n° 9, OEC-031 et OEC-037). Données FICTIVES.
@@ -63,5 +64,37 @@ describe('les dossiers sans lettre en vigueur', () => {
 
   it('une lettre d’un autre dossier ne couvre rien ici', () => {
     expect(dossiersSansLettreEnVigueur([dossiers[1]], [lettre()], '2026-06-01')).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
+  })
+})
+
+describe('la ligne du tableau de bord (OEC9-Q3 (A))', () => {
+  it('se tait sur zéro, s’accorde au-delà', () => {
+    expect(phraseDesDossiersSansLettre(0)).toBeNull()
+    expect(phraseDesDossiersSansLettre(1)).toMatch(/^1 dossier sans lettre de mission en vigueur aujourd’hui — .*art\. 24\)\.$/)
+    expect(phraseDesDossiersSansLettre(3)).toMatch(/^3 dossiers sans lettre de mission en vigueur aujourd’hui/)
+  })
+})
+
+describe('le réexamen d’une mission reconduite tacitement (OEC9-Q1 (A))', () => {
+  const dossiers = [{ id: A, nom: 'Alpha fictif' }]
+  it('dit la lettre reconduite du jour de son anniversaire pendant trente jours, puis se tait', () => {
+    const l = lettre({ date_effet: '2025-03-15', fin_initiale: '2026-03-14' })
+    expect(lettresAReexaminer(dossiers, [l], '2027-03-14')).toEqual([])
+    expect(lettresAReexaminer(dossiers, [l], '2027-03-15')).toEqual([{ id: 'l1', nom: 'Alpha fictif', anniversaire: '2027-03-15' }])
+    expect(lettresAReexaminer(dossiers, [l], '2027-04-13')).toHaveLength(1)
+    expect(lettresAReexaminer(dossiers, [l], '2027-04-14')).toEqual([])
+  })
+  it('rien avant la fin initiale, rien sans reconduction tacite, rien d’une lettre résiliée', () => {
+    const l = lettre({ date_effet: '2026-01-01', fin_initiale: '2026-12-31' })
+    expect(lettresAReexaminer(dossiers, [l], '2026-01-05')).toEqual([])
+    expect(lettresAReexaminer(dossiers, [l], '2027-01-05')).toEqual([{ id: 'l1', nom: 'Alpha fictif', anniversaire: '2027-01-01' }])
+    expect(lettresAReexaminer(dossiers, [lettre({ ...l, reconduction_tacite: false })], '2027-01-05')).toEqual([])
+    expect(lettresAReexaminer(dossiers, [lettre({ ...l, fin_au: '2027-01-02' })], '2027-01-05')).toEqual([])
+  })
+  it('un anniversaire de fin décembre se dit encore en janvier ; le 29 février tombe le 28', () => {
+    const decembre = lettre({ date_effet: '2025-12-20', fin_initiale: '2026-12-19' })
+    expect(lettresAReexaminer(dossiers, [decembre], '2028-01-10')).toEqual([{ id: 'l1', nom: 'Alpha fictif', anniversaire: '2027-12-20' }])
+    const bissextile = lettre({ date_effet: '2024-02-29', fin_initiale: '2025-02-27' })
+    expect(lettresAReexaminer(dossiers, [bissextile], '2027-02-28')).toEqual([{ id: 'l1', nom: 'Alpha fictif', anniversaire: '2027-02-28' }])
   })
 })

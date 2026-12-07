@@ -1,3 +1,4 @@
+import { accorderLeGroupe } from './pluriel'
 import { dateAParis, formatDate } from './format'
 import { etatDeLaLettre, lettresEnVigueur, type LettreLue } from './lettresDeMission'
 
@@ -73,4 +74,63 @@ export function dossiersSansLettreEnVigueur(
     sans.push({ id: d.id, nom: d.nom, constat: derniere === null ? 'aucune lettre' : constatDeLaDerniere(derniere, aujourdhui) })
   }
   return sans
+}
+
+/**
+ * OEC9-Q3 (A), réponse du cabinet du 07/12/2026 : la ligne du tableau de bord qui compte les dossiers qu'aucune lettre en
+ * vigueur ne couvre aujourd'hui, et mène à l'écran des lettres. Nulle sur zéro : la ligne ne se dit qu'à propos de quelque chose.
+ * À n'appeler que sur une lecture des lettres faite en entier.
+ */
+export function phraseDesDossiersSansLettre(nombre: number): string | null {
+  if (nombre <= 0) return null
+  return `${accorderLeGroupe(nombre, 'dossier[s] sans lettre de mission en vigueur aujourd’hui')} — le contrat se conclut par écrit `
+    + 'avant la mission (ordonnance n° 45-2138, art. 24).'
+}
+
+/** Une lettre reconduite tacitement dont l'anniversaire de l'année est passé depuis moins d'un mois : à réexaminer. */
+export interface LettreAReexaminer { id: string; nom: string; anniversaire: string }
+
+/** Combien de jours le rappel reste dit après l'anniversaire : un mois, puis il se tait jusqu'à l'année suivante. */
+export const JOURS_DU_RAPPEL_DE_REEXAMEN = 30
+
+const DATE_CIVILE = /^\d{4}-\d{2}-\d{2}$/
+
+/** L'anniversaire d'une date d'effet dans l'année donnée ; le 29 février, le 28 d'une année qui n'en a pas. */
+function anniversaireEn(dateEffet: string, annee: number): string {
+  const mmjj = dateEffet.slice(5)
+  const bissextile = (annee % 4 === 0 && annee % 100 !== 0) || annee % 400 === 0
+  return `${annee}-${mmjj === '02-29' && !bissextile ? '02-28' : mmjj}`
+}
+
+const joursEntre = (du: string, au: string) => Math.round((Date.UTC(+au.slice(0, 4), +au.slice(5, 7) - 1, +au.slice(8, 10))
+  - Date.UTC(+du.slice(0, 4), +du.slice(5, 7) - 1, +du.slice(8, 10))) / 86_400_000)
+
+/**
+ * OEC9-Q1 (A), réponse du cabinet du 07/12/2026 : le réexamen d'une mission reconduite tacitement se rappelle chaque année, à la
+ * date anniversaire de la lettre (sa date d'effet). Aucun texte lu ne fixe la périodicité : elle est au choix du cabinet. Une
+ * lettre EN VIGUEUR aujourd'hui (`lettresEnVigueur`), acceptée avec reconduction tacite et passée sa fin initiale, se dit du jour
+ * de son anniversaire de l'année pendant `JOURS_DU_RAPPEL_DE_REEXAMEN` jours. Un rappel discret, jamais un blocage ; rien ne
+ * se garde (l'application ne sait pas si le réexamen a eu lieu). Dans l'ordre des dossiers reçus. Sur des listes lues en entier.
+ */
+export function lettresAReexaminer(
+  dossiers: readonly { id: string; nom: string }[],
+  lettres: readonly LettreLue[],
+  aujourdhui: string,
+): LettreAReexaminer[] {
+  if (!DATE_CIVILE.test(aujourdhui)) return []
+  const annee = Number(aujourdhui.slice(0, 4))
+  const rappels: LettreAReexaminer[] = []
+  for (const d of dossiers) {
+    for (const l of lettresEnVigueur(lettres, d.id, aujourdhui)) {
+      if (!l.reconduction_tacite || l.fin_initiale === null || !(l.fin_initiale < aujourdhui)) continue
+      if (l.date_effet === null || !DATE_CIVILE.test(l.date_effet)) continue
+      // L'anniversaire le plus récent qui ne soit pas à venir : celui de l'année, sinon celui de l'année d'avant (un rappel
+      // ouvert fin décembre se dit encore en janvier).
+      const cetteAnnee = anniversaireEn(l.date_effet, annee)
+      const anniversaire = cetteAnnee <= aujourdhui ? cetteAnnee : anniversaireEn(l.date_effet, annee - 1)
+      if (anniversaire <= l.fin_initiale) continue
+      if (joursEntre(anniversaire, aujourdhui) < JOURS_DU_RAPPEL_DE_REEXAMEN) rappels.push({ id: l.id, nom: d.nom, anniversaire })
+    }
+  }
+  return rappels
 }
