@@ -4,6 +4,7 @@ import { empreinteDeDepot, sansEmpreinteDeDepot } from './empreinteDeDepot'
 import { dateAParis } from './format'
 import type { ExerciceValide, Piece } from './types'
 import { accorderLeGroupe } from './pluriel'
+import { copieDateeDe, copieEnVigueurAu, type CopieDateeDeLaDocumentation } from './copiesDeLaDocumentation'
 
 // LE PAQUET D'ARCHIVE D'UN EXERCICE VALIDÉ (ligne 44, inaltérabilité, lot INAL3a ; conception « L'archivage des pièces »,
 // HISTORIQUE.md, et INAL-Q8 à sa recommandation). Un ZIP qui se garde hors de la base : le FEC de l'exercice tel que
@@ -46,7 +47,8 @@ import { accorderLeGroupe } from './pluriel'
 // commit où le fichier a cette empreinte) — l'éditeur garde la documentation de toutes ses versions successives
 // (BOI-CF-COM-10-10-30, § 60). Depuis DOCV-Q1 (A), la section écrit aussi le commit de l'application qui a fabriqué le paquet,
 // injecté à la construction (lib/versionDeLApplication.ts) ; une construction qui n'en a pas reçu le dit, plutôt qu'un
-// identifiant qui mentirait.
+// identifiant qui mentirait. Depuis DOCV-Q2 (A), chaque version de la documentation a sa copie datée dans le dépôt
+// (lib/copiesDeLaDocumentation.ts) : la section nomme celle de la documentation jointe, et celle en vigueur à la validation.
 // La section s'AJOUTE juste avant les FICHIERS ; aucune ligne d'avant ne change : un manifeste d'avant reste lisible
 // (`documentationsDuManifeste` lit alors la ligne de la documentation dans ses FICHIERS) et s'atteste comme hier, par le
 // SHA-256 de son texte que la base garde (`enregistrer_paquet_telecharge`, `attesterLeManifeste`).
@@ -84,6 +86,9 @@ export interface EntreesDuPaquet {
   // Le commit de l'application qui fabrique le paquet (`COMMIT_DE_L_APPLICATION`, DOCV-Q1), ou rien quand la construction n'en a
   // pas reçu. Sans valeur par défaut : un test le fixe.
   commitDeLApplication: string | null
+  // Les copies datées de la documentation dans le dépôt (`COPIES_DATEES_DE_LA_DOCUMENTATION`, DOCV-Q2), de la plus ancienne à la
+  // plus récente : le manifeste nomme celle de la documentation jointe et celle en vigueur à la validation. Sans valeur par défaut.
+  copiesDeLaDocumentation: readonly CopieDateeDeLaDocumentation[]
 }
 
 export type PisteDuPaquet = { etat: 'produite'; contenu: string } | { etat: 'refusee'; motif: string }
@@ -332,6 +337,7 @@ export const ENTETE_DE_LA_DOCUMENTATION = 'DOCUMENTATION DES TRAITEMENTS JOINTE 
 function sectionDeLaDocumentation(e: EntreesDuPaquet, documentation: readonly FichierDuManifeste[]): string[] {
   const valide = dateAParis(e.exercice.valide_le)
   const fabrique = dateAParis(e.fabriqueLe)
+  const enVigueur = copieEnVigueurAu(valide, e.copiesDeLaDocumentation)
   return [
     '',
     ENTETE_DE_LA_DOCUMENTATION,
@@ -341,6 +347,15 @@ function sectionDeLaDocumentation(e: EntreesDuPaquet, documentation: readonly Fi
     e.commitDeLApplication === null
       ? 'Version de l’application qui a fabriqué ce paquet : non dite — sa construction n’a reçu aucun commit.'
       : `Version de l’application qui a fabriqué ce paquet : le commit ${e.commitDeLApplication} de son dépôt.`,
+    ...documentation.map((f) => {
+      const c = copieDateeDe(f.sha256, e.copiesDeLaDocumentation)
+      return c === null
+        ? `Aucune copie datée du dépôt ne porte le SHA-256 de ${f.chemin}.`
+        : `Copie datée de ${f.chemin} dans le dépôt : ${c.chemin}.`
+    }),
+    enVigueur === null
+      ? `Aucune copie datée du dépôt n’est antérieure à la validation du ${valide}.`
+      : `Copie datée en vigueur à la validation du ${valide} : ${enVigueur.chemin} (SHA-256 ${enVigueur.sha256}).`,
     fabrique === valide
       ? `Jointe le jour de la validation (${valide}) : c’est la documentation en vigueur à la validation.`
       : `Jointe le ${fabrique}, après la validation du ${valide} : elle peut décrire des traitements changés depuis ; celle en `
