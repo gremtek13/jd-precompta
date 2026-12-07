@@ -7,7 +7,9 @@ import {
   type AcquisitionDuBien,
 } from './amortissements'
 import { CUMUL_REPRIS_PREVU } from './cumulRepris'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation } from './types'
 import { NON_VALIDEE } from '../test/ecritures'
 import { PLANS_DES_GARDES, avecLePlan, entreesSous } from '../test/copieAuPlan'
@@ -32,17 +34,24 @@ function sourceDeployee(): string {
   return readFileSync(new URL('../../supabase/functions/agent-comptable/index.ts', import.meta.url), 'utf8')
 }
 
+// Ce que la copie reçoit de sa lecture (`lireLesSortiesDuRegistre`) : le bien et le jour d'une sortie, rien d'autre. Les
+// sorties de src/lib (`SortiesDuRegistre`, la ligne entière) s'y passent telles quelles.
+type SortiesDeLaCopie = { etat: 'absentes' } | { etat: 'lues'; sorties: readonly { immobilisation_id: string; date_sortie: string }[] }
 type Bien = Pick<Immobilisation, 'valeur' | 'duree_annees' | 'date_acquisition' | 'date_mise_en_service' | 'cumul_repris' | 'cumul_repris_au'>
 type Dotation = { immobilisation: { id: string }; annee: number; montant: number; etat: string; figee: boolean }
 interface Copie {
   CUMUL_REPRIS_PREVU: boolean
+  ECRITURES_DES_SORTIES_PREVUES: boolean
+  SORTIES_ABSENTES: SortiesDeLaCopie
   rang360: (date: string) => number
   dotationDeLExercice: (bien: Bien, annee: number) => number
   compteAmortissement: (compte: string) => string
   dotationAEcrire: (bien: Bien, annee: number, ouverture: string | null) => number
+  dotationAEcrireAvecSortie: (bien: Bien, annee: number, ouverture: string | null, dateSortie: string | null) => number
+  // Le plan à sa place, que la copie liée remplace (`avecLePlan`), et les sorties en dernier, comme src/lib.
   dotationsDuRegistre: (
     immobilisations: Immobilisation[], natures: NatureImmobilisation[], ecritures: EcritureBrouillon[], ouverture: string | null, anneeCourante: number,
-    frontiere: string | null,
+    frontiere: string | null, plan: PlanComptable, sorties: SortiesDeLaCopie,
   ) => Dotation[]
   dotationsEnDefaut: (dotations: Dotation[], anneeCourante: number) => Dotation[]
   bienRepris: (bien: Pick<Immobilisation, 'date_acquisition'>, ouverture: string | null) => boolean
@@ -62,7 +71,7 @@ function extraire(source: string, plan: PlanComptable): Copie {
   expect(finValidation).toBeGreaterThan(debutValidation)
   const bloc = `${source.slice(debutValidation, finValidation)}\n${source.slice(debut, fin)}`
   const js = ts.transpileModule(bloc, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  return avecLePlan(new Function(`${js}\nreturn { CUMUL_REPRIS_PREVU, rang360, dotationDeLExercice, compteAmortissement, dotationAEcrire, dotationsDuRegistre, dotationsEnDefaut, bienRepris, acquisitionsDesBiens }`)(), plan) as Copie
+  return avecLePlan(new Function(`${js}\nreturn { CUMUL_REPRIS_PREVU, ECRITURES_DES_SORTIES_PREVUES, SORTIES_ABSENTES, rang360, dotationDeLExercice, compteAmortissement, dotationAEcrire, dotationAEcrireAvecSortie, dotationsDuRegistre, dotationsEnDefaut, bienRepris, acquisitionsDesBiens }`)(), plan) as Copie
 }
 
 // LA LECTURE DU REGISTRE, telle que `points_a_traiter` l'écrit, exécutée devant un faux client qui note la table, les
@@ -202,6 +211,35 @@ const ECRITURES_REPRISES: EcritureBrouillon[] = [
   ...ecrite('q-solde', 2025, 373.96),
 ]
 
+// LES SORTIES DU REGISTRE (SORTIE5) : un registre dont des biens sortent — l'année d'une dotation proposée écrite (à retirer),
+// celle d'une dotation validée (validée), un 1er janvier, un 31 décembre, après l'exercice en cours, après une dotation conforme,
+// un bien d'avant l'ouverture —, un bien qui ne sort pas, et la sortie d'un bien absent du registre, qui ne compte pour rien.
+const REGISTRE_SORTI: Immobilisation[] = [
+  bien({ id: 's-annee' }), bien({ id: 's-validee' }), bien({ id: 's-1er-janvier' }), bien({ id: 's-31-decembre' }),
+  bien({ id: 's-plus-tard' }), bien({ id: 's-apres-ecrite' }), bien({ id: 's-reste' }),
+  bien({ id: 's-repris', valeur: 900, duree_annees: 3, date_acquisition: '2024-01-01' }),
+]
+const ECRITURES_SORTIES: EcritureBrouillon[] = [
+  ...ecrite('s-annee', 2026, 400),
+  ...ecrite('s-validee', 2025, 200, { statut: 'validee' }),
+  ...ecrite('s-apres-ecrite', 2025, 200),
+  ...ecrite('s-reste', 2025, 200),
+]
+const sortieEnBase = (immobilisation_id: string, date_sortie: string): SortieEnBase => ({
+  id: `sortie-${immobilisation_id}`, dossier_id: 'd', immobilisation_id, nature: 'cession', date_sortie, prix: 100,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: '2026-01-02T09:00:00Z',
+})
+const SORTIES_DU_REGISTRE: SortieEnBase[] = [
+  sortieEnBase('s-annee', '2026-07-01'), sortieEnBase('s-validee', '2025-10-01'), sortieEnBase('s-1er-janvier', '2026-01-01'),
+  sortieEnBase('s-31-decembre', '2025-12-31'), sortieEnBase('s-plus-tard', '2028-03-01'), sortieEnBase('s-apres-ecrite', '2026-06-30'),
+  sortieEnBase('s-repris', '2026-05-01'), sortieEnBase('absent-du-registre', '2025-03-01'),
+]
+const LUES: SortiesDuRegistre = { etat: 'lues', sorties: SORTIES_DU_REGISTRE }
+const LUES_PAR_LA_COPIE: SortiesDeLaCopie = {
+  etat: 'lues', sorties: SORTIES_DU_REGISTRE.map(({ immobilisation_id, date_sortie }) => ({ immobilisation_id, date_sortie })),
+}
+
 const etats = (d: Dotation[]) => d.map((x) => [x.immobilisation.id, x.annee, x.montant, x.etat, x.figee])
 // Les frontières de validation sous lesquelles les deux copies sont comparées : aucune, puis 2024 et 2025 validés.
 const FRONTIERES = [null, '2024-12-31', '2025-12-31'] as const
@@ -209,7 +247,7 @@ const FRONTIERES = [null, '2024-12-31', '2025-12-31'] as const
 describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie déployée), sous le %s', (_plan, plan) => {
   // Sous chaque plan : la copie extraite sous lui, et ses entrées comme celles de src/lib portées sous lui (`entreesSous`).
   const deployee = entreesSous(extraire(sourceDeployee(), plan), plan)
-  const { acquisitionsDesBiens, bienRepris, compteAmortissement, dotationAEcrire, dotationDeLExercice, dotationsDuRegistre, dotationsEnDefaut, rang360 } = entreesSous(lib_amortissements, plan)
+  const { acquisitionsDesBiens, bienRepris, compteAmortissement, dotationAEcrire, dotationAEcrireAvecSortie, dotationDeLExercice, dotationsDuRegistre, dotationsEnDefaut, rang360 } = entreesSous(lib_amortissements, plan)
   it('n’est pas la fonction de src/lib elle-même', () => {
     // Sans ce garde, comparer la copie à src/lib pourrait comparer src/lib à elle-même.
     expect(deployee.dotationDeLExercice).not.toBe(dotationDeLExercice)
@@ -254,7 +292,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
     for (const anneeCourante of [2025, 2026, 2027]) {
       for (const f of [null, '2025-12-31'] as const) {
         const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f, plan, SORTIES_ABSENTES)
-        const copie = deployee.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f)
+        const copie = deployee.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', anneeCourante, f, plan, SORTIES_ABSENTES)
         expect(etats(copie), `${anneeCourante} / ${f}`).toEqual(etats(attendu))
         expect(etats(deployee.dotationsEnDefaut(copie, anneeCourante)), `${anneeCourante} / ${f}`)
           .toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
@@ -290,7 +328,7 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
       for (const anneeCourante of [2025, 2026, 2027]) {
         for (const f of FRONTIERES) {
           const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f, plan, SORTIES_ABSENTES)
-          const copie = deployee.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f)
+          const copie = deployee.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, f, plan, SORTIES_ABSENTES)
           expect(etats(copie), `${ouverture} / ${anneeCourante} / ${f}`).toEqual(etats(attendu))
           expect(etats(deployee.dotationsEnDefaut(copie, anneeCourante)), `${ouverture} / ${anneeCourante} / ${f}`)
             .toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
@@ -304,6 +342,47 @@ describe.each(PLANS_DES_GARDES)('agent-comptable / bloc AMORTISSEMENT (copie dé
     // Et le registre exerce bien chaque état : sans quoi l'égalité ci-dessus ne prouverait rien de lui.
     const tous = new Set(dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, null, 2026, null, plan, SORTIES_ABSENTES).map((d) => d.etat))
     expect([...tous].sort()).toEqual(['a_ecrire', 'a_reecrire', 'a_retirer', 'ecrite', 'validee'])
+  })
+
+  // LES SORTIES DU REGISTRE (SORTIE5) : la copie reçoit ce que sa lecture rend — le bien et le jour —, src/lib la ligne entière.
+  it('rend les mêmes dotations d’un registre dont des biens sortent, dans le même état, et réclame les mêmes', () => {
+    for (const ouverture of [null, '2026-01-01']) {
+      for (const anneeCourante of [2025, 2026, 2027]) {
+        for (const f of FRONTIERES) {
+          const attendu = dotationsDuRegistre(REGISTRE_SORTI, NATURES, ECRITURES_SORTIES, ouverture, anneeCourante, f, plan, LUES)
+          const copie = deployee.dotationsDuRegistre(REGISTRE_SORTI, NATURES, ECRITURES_SORTIES, ouverture, anneeCourante, f, plan, LUES_PAR_LA_COPIE)
+          expect(etats(copie), `${ouverture} / ${anneeCourante} / ${f}`).toEqual(etats(attendu))
+          expect(etats(deployee.dotationsEnDefaut(copie, anneeCourante)), `${ouverture} / ${anneeCourante} / ${f}`)
+            .toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
+        }
+      }
+    }
+    for (const b of [...REGISTRE_SORTI, ...BIENS_REPRIS.slice(0, 4)]) {
+      for (const dateSortie of [null, '2024-01-01', '2025-01-01', '2025-12-31', '2026-07-01', '2027-02-28']) {
+        for (const annee of [2023, 2024, 2025, 2026, 2027, 2028]) {
+          for (const ouverture of [null, '2025-01-01', '2026-01-01']) {
+            expect(deployee.dotationAEcrireAvecSortie(b, annee, ouverture, dateSortie), `${b.id} ${annee} / ${dateSortie} / ${ouverture}`)
+              .toBe(dotationAEcrireAvecSortie(b, annee, ouverture, dateSortie))
+          }
+        }
+      }
+    }
+    // Et la batterie exerce les sorties : sans quoi l'égalité ne prouverait rien d'elles. L'année de la sortie n'a plus de
+    // dotation du 31 décembre (écrite, elle est à retirer ; validée, elle reste), ni les suivantes ; celles d'avant restent.
+    const en = (sorties: SortiesDuRegistre) => Object.fromEntries(
+      dotationsDuRegistre(REGISTRE_SORTI, NATURES, ECRITURES_SORTIES, null, 2026, null, plan, sorties).map((x) => [`${x.immobilisation.id} ${x.annee}`, [x.montant, x.etat]]))
+    expect(en(LUES)).toEqual({
+      's-annee 2025': [200, 'a_ecrire'], 's-annee 2026': [0, 'a_retirer'],
+      's-validee 2025': [0, 'validee'],
+      's-1er-janvier 2025': [200, 'a_ecrire'],
+      's-plus-tard 2025': [200, 'a_ecrire'], 's-plus-tard 2026': [400, 'a_ecrire'],
+      's-apres-ecrite 2025': [200, 'ecrite'],
+      's-reste 2025': [200, 'ecrite'], 's-reste 2026': [400, 'a_ecrire'],
+      's-repris 2024': [300, 'a_ecrire'], 's-repris 2025': [300, 'a_ecrire'],
+    })
+    // Sans elles, la dotation du 31 décembre de l'année de la sortie serait conforme, et celle d'un bien sorti réclamée.
+    expect(en(SORTIES_ABSENTES)['s-annee 2026']).toEqual([400, 'ecrite'])
+    expect(en(SORTIES_ABSENTES)['s-31-decembre 2026']).toEqual([400, 'a_ecrire'])
   })
 
   // L'ÉCRITURE D'ACQUISITION : la facture d'un bien s'écrit sur le compte de sa nature — ou rien. Un bien d'une
@@ -368,19 +447,40 @@ describe('agent-comptable / points_a_traiter lit le registre et ses dotations', 
     expect(migration).toContain('alter table public.immobilisations add column cumul_repris_au date;')
   })
 
+  // LA CONSTANTE DES SORTIES (SORTIE5) : elle redit celle de src/lib/rolesDeLaSortie.ts, et se lève avec elle, la n° 30 en base.
+  it('redit le drapeau des écritures des sorties de src/lib, une seule fois', () => {
+    expect([...source.matchAll(/^const ECRITURES_DES_SORTIES_PREVUES = (true|false)$/gm)].length, 'la constante des sorties de l’assistant').toBe(1)
+    expect(extraire(source, PLANS_DES_GARDES[0][1]).ECRITURES_DES_SORTIES_PREVUES).toBe(ECRITURES_DES_SORTIES_PREVUES)
+    // Et l'absence se dit comme src/lib la dit : figée, sans sortie.
+    const absentes = extraire(source, PLANS_DES_GARDES[0][1]).SORTIES_ABSENTES
+    expect(absentes).toEqual(SORTIES_ABSENTES)
+    expect(Object.isFrozen(absentes)).toBe(true)
+  })
+
+  // LA CONSIGNE DES SORTIES : levée, le modèle apprend qu'un bien sorti n'a plus de dotation du 31 décembre — sans quoi il dirait
+  // manquante celle que l'écriture de la sortie porte. Baissée, la phrase d'hier, à l'octet près (un gabarit vide).
+  it('dit au modèle, sous la même constante, qu’un bien sorti n’a plus de dotation du 31 décembre', () => {
+    expect(source).toContain('${ECRITURES_DES_SORTIES_PREVUES ? " Un bien sorti du registre (cédé, mis au rebut, repris par l\'exploitant) n\'a plus de dotation au 31 décembre l\'année de sa sortie ni après : l\'écriture de sa sortie porte la dotation de cette année, jusqu\'à la veille." : ""} Ce n\'est pas une anomalie.')
+    expect(source.split('Un bien sorti du registre (cédé').length - 1).toBe(1)
+  })
+
   // LA CONSIGNE : levé, le modèle apprend qu'une dotation d'un bien repris continue depuis le cumul de l'ancien tableau — sans
   // quoi il prendrait pour une anomalie une dotation qui ne vaut pas le prorata depuis la mise en service. Baissé, la phrase
   // d'hier, à l'octet près.
   it('dit au modèle, sous le même drapeau, que la dotation d’un bien repris continue depuis son cumul', () => {
-    expect(source).toMatch(/en case CH de la 2035\.\$\{CUMUL_REPRIS_PREVU \? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan\." : ""\} Ce n'est pas une anomalie\./)
+    expect(source).toMatch(/en case CH de la 2035\.\$\{CUMUL_REPRIS_PREVU \? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan\." : ""\}\$\{ECRITURES_DES_SORTIES_PREVUES \? "[^"]*" : ""\} Ce n'est pas une anomalie\./)
     expect(source.split('Celle d\'un bien repris qui porte le cumul').length - 1).toBe(1)
   })
 
   it('rend le point de la Checklist, l’exercice en cours lu dans le fuseau du cabinet', () => {
     expect(corps).toContain('const anneeCourante = Number(aujourdHuiCabinet().slice(0, 4))')
     expect(corps).toContain('const ouverture = rANouveaux.lignes[0]?.date ?? null')
-    expect(corps).toMatch(/dotationsEnDefaut\(\s*dotationsDuRegistre\(rImmobilisations\.lignes, rNatures\.lignes, ecrituresTyped, ouverture, anneeCourante, frontiere, plan\),\s*anneeCourante,\s*\)/)
-    expect(corps).toMatch(/dotations_aux_amortissements_a_ecrire_ou_qui_ne_suivent_plus_le_registre: dotationsManquantes\.length/)
+    expect(corps).toContain('const lectureDesSorties = await lireLesSortiesDuRegistre(ctx.appelant, dossierId)')
+    expect(corps).toMatch(/const dotationsManquantes = "motif" in lectureDesSorties \? \[\] : dotationsEnDefaut\(\s*dotationsDuRegistre\(rImmobilisations\.lignes, rNatures\.lignes, ecrituresTyped, ouverture, anneeCourante, frontiere, plan, lectureDesSorties\.sorties\),\s*anneeCourante,\s*\)/)
+    // Illisibles, la clé se dit indisponible, jamais un zéro (la règle de la caisse) ; lues ou absentes, le nombre.
+    expect(corps).toMatch(/const sortiesIllisibles = "motif" in lectureDesSorties\s*\? `indisponible : les sorties du registre n'ont pas pu être lues \(\$\{lectureDesSorties\.motif\}\) — la dotation du 31 décembre d'un bien sorti y paraîtrait à écrire`\s*: null/)
+    expect(corps).toMatch(/dotations_aux_amortissements_a_ecrire_ou_qui_ne_suivent_plus_le_registre: sortiesIllisibles \?\? dotationsManquantes\.length/)
+    expect(corps.split('dotationsDuRegistre(').length - 1, 'un seul appel des dotations dans points_a_traiter').toBe(1)
   })
 
   // L'ACQUISITION : sans cette phrase, le modèle prendrait la facture d'un bien sur un compte de classe 2 — ou
@@ -393,6 +493,88 @@ describe('agent-comptable / points_a_traiter lit le registre et ses dotations', 
   it('dit au modèle qu’une dotation s’écrit sans pièce, au 31 décembre, et l’annonce dans l’outil', () => {
     expect(source).toMatch(/Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le \$\{plan\.dotations_amortissements\} au débit, le compte d'amortissement du bien \(28…\) au crédit[^\n]*Ce n'est pas une anomalie\./)
     expect(source).toMatch(/dotations aux amortissements à écrire \(exercice fini\) ou qui ne suivent plus le registre/)
+  })
+})
+
+// LA LECTURE DES SORTIES, AU JETON DE L'APPELANT (`lireLesSortiesDuRegistre`). Exécutée sur sa vraie source, avec les blocs
+// PAGINATION et AMORTISSEMENT et un faux client, la constante réécrite AVANT la transpilation : sous ses deux états, quel que soit
+// celui du dépôt.
+const D = 'dossier-1'
+type SortieLue = { immobilisation_id?: unknown; dossier_id: string; date_sortie?: unknown }
+interface FauxAppelant { appels: string[]; client: unknown }
+const fauxAppelant = (lignes: readonly SortieLue[], o: { count?: number | null; error?: string } = {}): FauxAppelant => {
+  const appels: string[] = []
+  const requete = {
+    select: (c: string, opt: unknown) => { appels.push(`select ${c} ${JSON.stringify(opt)}`); return requete },
+    eq: (c: string, v: string) => { appels.push(`eq ${c} ${v}`); return requete },
+    order: (c: string) => { appels.push(`order ${c}`); return requete },
+    range: (a: number, b: number) => Promise.resolve(o.error ? { data: null, error: { message: o.error }, count: null }
+      : { data: lignes.slice(a, b + 1), error: null, count: o.count === undefined ? lignes.length : o.count }),
+  }
+  return { appels, client: { from: (t: string) => { appels.push(`from ${t}`); return requete } } }
+}
+type LireLesSorties = (appelant: unknown, dossierId: string) => Promise<{ sorties: SortiesDeLaCopie } | { motif: string }>
+function bornesDu(source: string, nom: string): string {
+  const debut = source.indexOf(`// ── DÉBUT ${nom}`)
+  const fin = source.indexOf(`// ── FIN ${nom}`)
+  expect(debut, `bornes du bloc ${nom} introuvables`).toBeGreaterThan(-1)
+  expect(fin).toBeGreaterThan(debut)
+  return source.slice(debut, fin)
+}
+function lectureDesSorties(source: string, levee: boolean): LireLesSorties {
+  const ligne = /^const ECRITURES_DES_SORTIES_PREVUES = (true|false)$/m.exec(source)
+  expect(ligne, 'la constante des sorties introuvable').not.toBeNull()
+  const debut = source.indexOf('async function lireLesSortiesDuRegistre(')
+  expect(debut, 'la lecture des sorties introuvable').toBeGreaterThan(-1)
+  const fonction = source.slice(debut, source.indexOf('\n}\n', debut) + 2)
+  const bloc = bornesDu(source, 'AMORTISSEMENT').replace(ligne![0], `const ECRITURES_DES_SORTIES_PREVUES = ${levee}`)
+  const js = ts.transpileModule(`${bornesDu(source, 'PAGINATION')}\n${bloc}\n${fonction}`, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
+  return new Function(`${js}\nreturn lireLesSortiesDuRegistre`)() as LireLesSorties
+}
+const LUE = { immobilisation_id: 'b1', dossier_id: D, date_sortie: '2026-07-01' }
+// Ce que la lecture levée demande, dans l'ordre : la table, trois colonnes, le dossier, un tri total par la clé primaire.
+const LECTURE_LEVEE = ['from sorties_d_immobilisations', 'select immobilisation_id, dossier_id, date_sortie {"count":"exact"}', `eq dossier_id ${D}`, 'order id']
+const lectureAttendueDesSorties = async (lire: (levee: boolean) => LireLesSorties) => {
+  const baissee = fauxAppelant([LUE])
+  expect(await lire(false)(baissee.client, D)).toEqual({ sorties: SORTIES_ABSENTES })
+  expect(baissee.appels).toEqual([])
+  const levee = fauxAppelant([LUE, { ...LUE, immobilisation_id: 'b2', date_sortie: '2025-12-31' }])
+  expect(await lire(true)(levee.client, D)).toEqual({ sorties: { etat: 'lues', sorties: [
+    { immobilisation_id: 'b1', date_sortie: '2026-07-01' }, { immobilisation_id: 'b2', date_sortie: '2025-12-31' },
+  ] } })
+  expect(levee.appels).toEqual(LECTURE_LEVEE)
+}
+
+describe('agent-comptable / la lecture des sorties du registre (copie déployée)', () => {
+  it('lit au jeton de l’appelant, jamais par le client du service, et rien qui nomme', () => {
+    const source = sourceDeployee()
+    const debut = source.indexOf('async function lireLesSortiesDuRegistre(')
+    const corps = source.slice(debut, source.indexOf('\n}\n', debut))
+    expect(corps).toContain('appelant.from("sorties_d_immobilisations").select("immobilisation_id, dossier_id, date_sortie", { count: "exact" })')
+    expect(corps).not.toMatch(/\badmin\b/)
+    expect(corps).not.toMatch(/nature|prix|motif_|libelle/)
+  })
+
+  it('baissée, rien ne part et les sorties sont absentes ; levée, le bien et le jour de chaque sortie du dossier', async () => {
+    await lectureAttendueDesSorties((levee) => lectureDesSorties(sourceDeployee(), levee))
+  })
+
+  it('levée, illisible plutôt que deviné : lue en partie, sans total, d’un autre dossier, sans son bien ou son jour', async () => {
+    const lire = lectureDesSorties(sourceDeployee(), true)
+    for (const f of [
+      fauxAppelant([LUE], { error: 'refusé' }),
+      fauxAppelant([LUE], { count: 2 }),
+      fauxAppelant([LUE], { count: null }),
+      fauxAppelant([{ ...LUE, dossier_id: 'autre' }]),
+      fauxAppelant([{ ...LUE, immobilisation_id: null }]),
+      fauxAppelant([{ dossier_id: D, date_sortie: '2026-07-01' }]),
+      fauxAppelant([{ ...LUE, date_sortie: '01/07/2026' }]),
+      fauxAppelant([{ ...LUE, date_sortie: null }]),
+    ]) {
+      expect(await lire(f.client, D)).toEqual({ motif: expect.any(String) })
+    }
+    // Et une lecture vide, entière, n'est pas illisible : aucune sortie.
+    expect(await lire(fauxAppelant([]).client, D)).toEqual({ sorties: { etat: 'lues', sorties: [] } })
   })
 })
 
@@ -424,7 +606,7 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
   }
   const memeRegistre = (copie: Copie, anneeCourante = 2026, ouverture: string | null = null, frontiere: string | null = null) => {
     const attendu = dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere, plan, SORTIES_ABSENTES)
-    const rendu = copie.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere)
+    const rendu = copie.dotationsDuRegistre(REGISTRE, NATURES, ECRITURES, ouverture, anneeCourante, frontiere, plan, SORTIES_ABSENTES)
     expect(etats(rendu)).toEqual(etats(attendu))
     expect(etats(copie.dotationsEnDefaut(rendu, anneeCourante))).toEqual(etats(dotationsEnDefaut(attendu, anneeCourante)))
   }
@@ -525,7 +707,7 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
   }
   const memeRegistreRepris = (copie: Copie) => {
     const attendu = dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan, SORTIES_ABSENTES)
-    expect(etats(copie.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null))).toEqual(etats(attendu))
+    expect(etats(copie.dotationsDuRegistre(REGISTRE_REPRIS, NATURES, ECRITURES_REPRISES, '2025-01-01', 2026, null, plan, SORTIES_ABSENTES))).toEqual(etats(attendu))
   }
 
   it('attrape un cumul repris ignoré, le plan recalculé depuis la mise en service', () => {
@@ -594,5 +776,62 @@ describe.each(PLANS_DES_GARDES)('le garde-fou du bloc AMORTISSEMENT sait encore 
   it('attrape une dotation écrite hors des exercices du calcul, qu’on ne verrait plus', () => {
     const derivee = planter(['    for (const e of sesEcritures) annees.add(Number(e.date.slice(0, 4)))\n', ''])
     echoue(() => memeRegistre(derivee))
+  })
+
+  // LES SORTIES DU REGISTRE (SORTIE5) : chaque dérive se juge sur le registre dont des biens sortent ; le calcul d'hier, sur le
+  // registre sans sortie, ne la voit pas — elle ne se voit que sur un bien sorti.
+  const memeRegistreSorti = (copie: Copie) => {
+    for (const anneeCourante of [2026, 2027]) {
+      const attendu = dotationsDuRegistre(REGISTRE_SORTI, NATURES, ECRITURES_SORTIES, null, anneeCourante, null, plan, LUES)
+      expect(etats(copie.dotationsDuRegistre(REGISTRE_SORTI, NATURES, ECRITURES_SORTIES, null, anneeCourante, null, plan, LUES_PAR_LA_COPIE)))
+        .toEqual(etats(attendu))
+    }
+  }
+  const echoueEnAttente = async (f: () => Promise<void>) => {
+    let erreur: unknown = null
+    try { await f() } catch (e) { erreur = e }
+    expect((erreur as Error | null)?.name, `la dérive n'a pas fait échouer une assertion : ${String(erreur)}`).toBe('AssertionError')
+    expect(String(erreur), 'un motif introuvable n’est pas une dérive attrapée').not.toMatch(/motif à planter introuvable|introuvable ou ambigu/)
+  }
+
+  it('attrape la dotation du 31 décembre de l’année de la sortie qu’on compterait encore', () => {
+    const derivee = planter(['  if (dateSortie != null && annee >= Number(dateSortie.slice(0, 4))) return 0', '  if (dateSortie != null && annee > Number(dateSortie.slice(0, 4))) return 0'])
+    echoue(() => memeRegistreSorti(derivee))
+    memeRegistre(derivee)
+  })
+
+  it('attrape des sorties lues que les dotations ignoreraient', () => {
+    const derivee = planter([
+      '      const montant = dotationAEcrireAvecSortie(bien, annee, ouverture, sortieParBien.get(bien.id) ?? null)',
+      '      const montant = dotationAEcrire(bien, annee, ouverture)',
+    ])
+    echoue(() => memeRegistreSorti(derivee))
+    memeRegistre(derivee)
+  })
+
+  it('attrape la constante des sorties de la copie qui ne suivrait plus celle de src/lib', () => {
+    const actuelle = /^const ECRITURES_DES_SORTIES_PREVUES = (true|false)$/m.exec(sourceDeployee())![0]
+    const inverse = actuelle.endsWith('true') ? 'const ECRITURES_DES_SORTIES_PREVUES = false' : 'const ECRITURES_DES_SORTIES_PREVUES = true'
+    echoue(() => expect(planter([actuelle, inverse]).ECRITURES_DES_SORTIES_PREVUES).toBe(ECRITURES_DES_SORTIES_PREVUES))
+  })
+
+  it('attrape la lecture des sorties aux branches inversées', async () => {
+    const source = sourcePlantee(['  if (!ECRITURES_DES_SORTIES_PREVUES) return { sorties: SORTIES_ABSENTES }', '  if (ECRITURES_DES_SORTIES_PREVUES) return { sorties: SORTIES_ABSENTES }'])
+    await echoueEnAttente(() => lectureAttendueDesSorties((levee) => lectureDesSorties(source, levee)))
+  })
+
+  it('attrape la lecture des sorties qui demanderait aussi leur prix, ou plus le dossier', async () => {
+    const prix = sourcePlantee(['.select("immobilisation_id, dossier_id, date_sortie", ', '.select("immobilisation_id, dossier_id, date_sortie, prix", '])
+    await echoueEnAttente(() => lectureAttendueDesSorties((levee) => lectureDesSorties(prix, levee)))
+    const sansDossier = sourcePlantee(['      .eq("dossier_id", dossierId).order("id").range(debut, fin))\n  if (!lus.complete) return { motif: lus.motif ?? "lecture incomplète" }\n  if (lus.lignes.some((l) => l.dossier_id !== dossierId)) return { motif: "une ligne rendue n\'est pas de ce dossier" }\n  if (lus.lignes.some((l) => typeof l.immobilisation_id',
+      '      .order("id").range(debut, fin))\n  if (!lus.complete) return { motif: lus.motif ?? "lecture incomplète" }\n  if (lus.lignes.some((l) => l.dossier_id !== dossierId)) return { motif: "une ligne rendue n\'est pas de ce dossier" }\n  if (lus.lignes.some((l) => typeof l.immobilisation_id'])
+    await echoueEnAttente(() => lectureAttendueDesSorties((levee) => lectureDesSorties(sansDossier, levee)))
+  })
+
+  it('attrape une sortie d’un autre dossier qu’on garderait', async () => {
+    const source = sourcePlantee(['  if (lus.lignes.some((l) => l.dossier_id !== dossierId)) return { motif: "une ligne rendue n\'est pas de ce dossier" }\n  if (lus.lignes.some((l) => typeof l.immobilisation_id', '  if (lus.lignes.some((l) => typeof l.immobilisation_id'])
+    await echoueEnAttente(async () => {
+      expect(await lectureDesSorties(source, true)(fauxAppelant([{ ...LUE, dossier_id: 'autre' }]).client, D)).toEqual({ motif: expect.any(String) })
+    })
   })
 })

@@ -1,3 +1,4 @@
+import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
@@ -196,7 +197,7 @@ describe('ventesDeLaChecklist : les encaissements sans mouvement du relevé', ()
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],

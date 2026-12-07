@@ -40,7 +40,7 @@ import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec } from '../../src/li
 import { INVENTAIRE_DES_CONTROLES_SANS_OBJET } from '../../src/lib/inventaireDesControles'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
-import { SORTIES_SANS_OBJET } from '../../src/lib/sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from '../../src/lib/sortiesDeLaValidation'
 import { lettrages } from '../../src/lib/lettrage'
 import { candidatsDeLaVente, horsDesLotsAvecLesCandidats, mouvementsHorsDesLots, ventesDuReleve } from '../../src/lib/mouvementsDesVentes'
 import { horsDesNotesDeLExploitant, notesRembourseesPeutEtre, RAISON_REMBOURSEMENT_D_UNE_NOTE } from '../../src/lib/noteDeFraisEnTresorerie'
@@ -257,7 +257,7 @@ function mesurer(k: number): Map<string, number | string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     }, {
       assujettiTva: assujetti, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
@@ -271,7 +271,7 @@ function mesurer(k: number): Map<string, number | string> {
       controlesReleves: a.controles, comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [], facturesEmises, transmissions: [], facturesSources: ventes.sources, piecesCitees: ventes.piecesCitees,
       etatsDesVentes: etatsCalcules, // un calcul à part de l’écran (mesuré plus haut)
       ventesDeLaChecklist: ventesDeLaChecklist(lectureDuReleve, null), operationsDeCaisse, champsBnc: CHAMPS_BNC_NON_EXPORTES,
-      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, concordance,
+      declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
     }), (r) => r.prealables.map((x) => x.id).join(', '))
 
     // ── La caisse ──────────────────────────────────────────────────────────────────────────────────────────────────────

@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
 import { PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
 import { formeDuGroupe } from './pluriel'
-import { sortieAJugerDeLaLigne, SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, sortieAJugerDeLaLigne, SORTIES_ABSENTES } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, SORTIES_SANS_OBJET, sortiesDeLaValidation,
+  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE,
+  MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendre, sortiesAReprendreDuDossier, SORTIES_SANS_OBJET, sortiesDeLaValidation,
   sortiesQuiRetiennentLaValidation, type DemandeDesSortiesARetenir,
 } from './sortiesDeLaValidation'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation } from './types'
@@ -106,5 +107,81 @@ describe('les sorties qui retiennent la validation', () => {
     const detail = detailDesSortiesARetenir(retenues)
     expect(detail).toContain('un bien que le registre lu ne porte pas, sorti le 01/03/2026')
     expect(detail).toContain('« Échographe », sorti le 01/07/2026 : L’écriture de la sortie n’est pas encore au brouillon')
+  })
+})
+
+// LES SORTIES À REPRENDRE (conception 63, § 10, `sorties-a-reprendre`). Le bien de 12 000 €, amorti sur cinq ans depuis le 1er janvier
+// 2023 et cédé 5 000 € le 1er juillet 2026 : 8 400 € d'amortissements jusqu'à la veille, 1 400 € de plus-value à court terme. Les
+// recettes de 2024 et 2025, 100 000 € et 110 000 € : une moyenne de 105 000 €, l'exonération partielle au taux (126 000 − 105 000) /
+// 36 000 = 7/12 (CGI art. 151 septies, II, 2° et IV ; BOI-BIC-PVMV-40-10-10-30, § 70).
+describe('les sorties à reprendre', () => {
+  const SOUTENUE = {
+    etat: 'lues' as const,
+    conditions: { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2024, 10_000_000], [2025, 11_000_000]]), motif: null },
+  }
+  const gardee = (numerateur: number, denominateur: number, o: Partial<SortieEnBase> = {}): SortieEnBase =>
+    ({ ...SORTIE, exoneration_numerateur: numerateur, exoneration_denominateur: denominateur, ...o })
+  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties)
+  const AUTRE_BIEN = { ...BIEN, id: 'b-2', libelle: 'Fauteuil' } as Immobilisation
+  const AUTRE = { ...SORTIE, id: 's-2', immobilisation_id: 'b-2' }
+
+  it('sans plus et moins-values (les sorties absentes), aucune', () => {
+    expect(sortiesAReprendre(undefined, SOUTENUE)).toEqual([])
+  })
+
+  it('une sortie que la 2035 refuse — le calcul, le bien parti, le désaccord des taux — se reprend, quelles que soient les conditions', () => {
+    const avant = { ...BIEN, date_acquisition: '2026-08-01', date_mise_en_service: '2026-08-01' } as Immobilisation
+    expect(sortiesAReprendre(pmv([SORTIE], [avant]), CONDITIONS_DES_SORTIES_SANS_OBJET)).toEqual([
+      { annee: 2026, libelle: '« Échographe »', raison: 'La sortie, le 01/07/2026, précède l’acquisition du bien, le 01/08/2026.' },
+    ])
+    expect(sortiesAReprendre(pmv([SORTIE], []), SOUTENUE)).toEqual([
+      { annee: 2026, libelle: 'un bien que le registre ne porte plus', raison: 'Le bien de cette sortie n’est plus au registre.' },
+    ])
+    expect(sortiesAReprendre(pmv([gardee(7, 12), AUTRE], [BIEN, AUTRE_BIEN]), SOUTENUE).map((s) => [s.libelle, s.raison])).toEqual([
+      ['« Échographe »', refusDesExonerationsEnDesaccord(2026)], ['« Fauteuil »', refusDesExonerationsEnDesaccord(2026)],
+    ])
+  })
+
+  it('une exonération gardée au taux que l’exercice propose ne se reprend pas — ni une exonération non gardée', () => {
+    expect(sortiesAReprendre(pmv([gardee(7, 12)]), SOUTENUE)).toEqual([])
+    expect(sortiesAReprendre(pmv([gardee(14, 24)]), SOUTENUE)).toEqual([])
+    expect(sortiesAReprendre(pmv([SORTIE]), SOUTENUE)).toEqual([])
+    expect(sortiesAReprendre(pmv([SORTIE]), { etat: 'lues', conditions: { ...SOUTENUE.conditions, debutActivite: null } })).toEqual([])
+  })
+
+  it('gardée à un autre taux, ou que l’exercice ne propose plus : chaque sortie de l’exercice, la raison dite', () => {
+    const autreTaux = sortiesAReprendre(pmv([gardee(1, 2), gardee(1, 2, { id: 's-2', immobilisation_id: 'b-2' })], [BIEN, AUTRE_BIEN]), SOUTENUE)
+    expect(autreTaux.map((s) => s.libelle)).toEqual(['« Échographe »', '« Fauteuil »'])
+    expect(autreTaux[0].raison).toBe('l’exonération de l’article 151 septies est gardée au taux 1/2, et l’exercice la propose au taux 7/12 : corrigez la sortie.')
+    const recente = { etat: 'lues' as const, conditions: { ...SOUTENUE.conditions, debutActivite: '2022-03-01' } }
+    expect(sortiesAReprendre(pmv([gardee(7, 12)]), recente)[0].raison).toBe(
+      'l’exonération de l’article 151 septies est gardée au taux 7/12, et l’exercice ne la propose plus. L’activité, commencée le 01/03/2022, '
+      + 'n’a pas cinq ans au 31/12/2026 : l’article 151 septies ne s’applique pas. Corrigez la sortie.')
+    // Au-delà de 126 000 € de moyenne : aucune exonération.
+    const auDela = { etat: 'lues' as const, conditions: { ...SOUTENUE.conditions, recettes: new Map<number, number | null>([[2024, 12_600_000], [2025, 12_600_000]]) } }
+    expect(sortiesAReprendre(pmv([gardee(7, 12)]), auDela)[0].raison).toMatch(/ne la propose plus\. La moyenne des recettes atteint 126 000 €/)
+    // Une condition qui manque À LA LECTURE tait la proposition : côté fermé, le motif dit.
+    const illisible = { etat: 'lues' as const, conditions: { debutActivite: '2010-01-01', recettes: new Map<number, number | null>(), motif: 'les exercices validés : lecture incomplète' } }
+    expect(sortiesAReprendre(pmv([gardee(7, 12)]), illisible)[0].raison).toMatch(
+      /ne sont pas toutes deux connues : l’exonération ne se calcule pas\. \(À la lecture : les exercices validés : lecture incomplète\.\) Corrigez la sortie\.$/)
+    // Sans objet (le drapeau baissé) : rien que les refus.
+    expect(sortiesAReprendre(pmv([gardee(1, 2)]), CONDITIONS_DES_SORTIES_SANS_OBJET)).toEqual([])
+  })
+
+  it('du dossier : chaque exercice non validé qui porte une sortie ; nul sur une lecture qui n’est pas revenue', () => {
+    expect(sortiesAReprendreDuDossier(null, SOUTENUE, [BIEN], [])).toBeNull()
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), null, [BIEN], [])).toBeNull()
+    expect(sortiesAReprendreDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [])).toEqual([])
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [])).toHaveLength(1)
+    expect(sortiesAReprendreDuDossier(LUES([gardee(1, 2)]), SOUTENUE, [BIEN], [2026])).toEqual([])
+    const enDeuxAns = sortiesAReprendreDuDossier(LUES([gardee(1, 2), { ...SORTIE, id: 's-3', immobilisation_id: 'b-3', date_sortie: '2027-02-01' }]), SOUTENUE, [BIEN], [])
+    expect(enDeuxAns?.map((s) => [s.annee, s.libelle])).toEqual([[2026, '« Échographe »'], [2027, 'un bien que le registre ne porte plus']])
+  })
+
+  it('le message s’accorde et le détail nomme chaque sortie, son exercice et sa raison', () => {
+    expect(formeDuGroupe(1, MESSAGE_DES_SORTIES_A_REPRENDRE)).toMatch(/^sortie du registre .* : la reprendre dans l'onglet Immobilisations/)
+    expect(formeDuGroupe(2, MESSAGE_DES_SORTIES_A_REPRENDRE)).toMatch(/^sorties du registre .* : les reprendre dans l'onglet Immobilisations/)
+    expect(detailDesSortiesAReprendre([])).toBeUndefined()
+    expect(detailDesSortiesAReprendre([{ annee: 2026, libelle: '« Échographe »', raison: 'Donnez le prix.' }])).toBe('« Échographe » (2026) : Donnez le prix.')
   })
 })

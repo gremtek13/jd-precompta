@@ -359,6 +359,8 @@ describe('le rangement des contrôles existants', () => {
       'durees-ecartees-de-leur-nature',
       // SORTIE4 : la sortie d'un bien dont l'écriture n'est pas à jour.
       'sorties-a-ecrire',
+      // Conception 63, § 10 : une sortie que la 2035 ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée.
+      'sorties-a-reprendre',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.
       'vehicules-au-reel-a-reprendre',
     ],

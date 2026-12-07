@@ -57,7 +57,8 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   const [enCours, setEnCours] = useState(false)
 
   const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
-  // SORTIE2-Q1 (B) : l'exonération retenue part avec la sortie ; son refus se dit avant le clic.
+  // SORTIE2-Q1 (B) : l'exonération retenue part avec la sortie ; son refus se dit avant le clic, un choix autre que celui des autres
+  // sorties de l'exercice aussi, sans refuser (`avisDuTaux`).
   const choix = jugement.sortie
     ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions) : null
   const exercice = choix?.exercice ?? null
@@ -216,6 +217,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
             </label>
           )}
           {choix?.refusDuTaux && <p className="muted" data-refus-de-l-exoneration>{choix.refusDuTaux}</p>}
+          {choix?.avisDuTaux && <p className="muted" data-avis-de-l-exoneration>{choix.avisDuTaux}</p>}
         </>
       )}
       <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>

@@ -1,3 +1,4 @@
+import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -37,7 +38,7 @@ afterEach(() => { drapeau.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1667,6 +1668,43 @@ describe('pointsDeLaChecklist — les véhicules aux frais réels à reprendre (
   it('illisibles : le motif dit, sans compte', () => {
     expect(pointDe(donnees({ vehiculesAuReel: { etat: 'illisibles', motif: 'Les véhicules n’ont pas été lus.' } })))
       .toMatchObject({ nb: 1, sansNombre: true, severite: 'attention', label: 'Les véhicules n’ont pas été lus.' })
+  })
+})
+
+// LES SORTIES DU REGISTRE À REPRENDRE (conception 63, § 10) : le même calcul que le préalable de la validation ; absentes (le drapeau
+// baissé), le point compte zéro — rien à l'écran ; lues en partie, il se tait (`lectureIncomplete` le dit) ; un exercice validé ne se
+// réclame plus.
+describe('pointsDeLaChecklist — les sorties du registre à reprendre (conception 63)', () => {
+  const pointDe = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'sorties-a-reprendre')
+  const bien = {
+    id: 'b1', dossier_id: 'd1', piece_id: null, nature_id: null, libelle: 'Échographe', valeur: 12_000, date_acquisition: '2023-01-01',
+    date_mise_en_service: '2023-01-01', duree_annees: 5, created_at: '2023-01-02T09:00:00Z',
+  } as Immobilisation
+  const sortie = {
+    id: 's1', dossier_id: 'd1', immobilisation_id: 'b1', nature: 'cession' as const, date_sortie: '2025-07-01', prix: 9_000,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    exoneration_numerateur: 1, exoneration_denominateur: 2, modifiee_le: '2025-07-02T10:00:00Z',
+  }
+  // Une activité commencée en 2022 : l'exercice ne propose aucune exonération, le taux gardé ne l'est plus.
+  const conditions = { etat: 'lues' as const, conditions: { debutActivite: '2022-03-01', recettes: new Map<number, number | null>(), motif: null } }
+  const lues = { sorties: { etat: 'lues' as const, sorties: [sortie] }, conditionsDesSorties: conditions, immobilisations: [bien] }
+
+  it('absentes : zéro, en erreur, rien à l’écran', () => {
+    expect(pointDe(donnees({}))).toMatchObject({ nb: 0, severite: 'erreur', cible: 'immobilisations' })
+    expect(pointsDeLaChecklist(donnees({}), CONTEXTE).pointsATraiter.map((p) => p.id)).not.toContain('sorties-a-reprendre')
+  })
+
+  it('une exonération gardée que l’exercice ne propose plus : nommée, son année dans le détail ; validé, plus rien', () => {
+    const p = pointDe(donnees(lues))
+    expect(p).toMatchObject({ nb: 1, detail: expect.stringContaining('« Échographe » (2025) : l’exonération de l’article 151 septies est gardée au taux 1/2') })
+    expect(p).not.toHaveProperty('exercice')
+    expect(pointDe(donnees(lues), { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
+  })
+
+  it('lues en partie (les sorties ou leurs conditions) : il se tait', () => {
+    expect(pointDe(donnees({ ...lues, sorties: null }))?.nb).toBe(0)
+    expect(pointDe(donnees({ ...lues, conditionsDesSorties: null }))?.nb).toBe(0)
   })
 })
 

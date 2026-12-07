@@ -21,7 +21,8 @@ import {
 } from './ouvertureEclatee'
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
 import {
-  detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, sortiesDesDotations, sortiesQuiRetiennentLaValidation, type SortiesDeLaValidation,
+  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendre,
+  sortiesDesDotations, sortiesQuiRetiennentLaValidation, type ConditionsDesSorties, type SortiesDeLaValidation,
 } from './sortiesDeLaValidation'
 import { cibleDesPrealablesDeLInventaire } from './inventaireDesControles'
 import { INVENTAIRE_EXPORTE } from './inventaire'
@@ -258,6 +259,11 @@ export interface DonneesDeValidation {
   // les sorties du dossier, lues en entier : une sortie de l'exercice dont l'écriture n'est pas à jour retient la validation
   // (`sorties-a-ecrire`). NULLES tant qu'elles ne sont pas revenues entières : la validation se suspend. Sans valeur par défaut.
   sorties: SortiesDeLaValidation | null
+  // LES CONDITIONS DE L'ARTICLE 151 SEPTIES, lues avec les sorties (conception 63 ; lib/sortiesDeLaValidation.ts, `sorties-a-reprendre`) :
+  // `CONDITIONS_DES_SORTIES_SANS_OBJET` le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé, ou lues (une condition qui manque À LA
+  // LECTURE se dit dans leur motif) : une exonération gardée que l'exercice ne propose plus retient la validation. NULLES tant
+  // qu'elles ne sont pas revenues : la validation se suspend. Sans valeur par défaut.
+  conditionsDesSorties: ConditionsDesSorties | null
 }
 
 /** Ce que la validation reçoit pour les quatre champs d'un BNC en trésorerie : rien, ou les entrées de l'export sans les paiements. */
@@ -585,10 +591,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     ?? (d.inventaire === null ? 'l’inventaire du dossier n’est pas lu en entier' : null)
     ?? (d.conservation === null ? 'la conservation du dossier n’est pas lue' : null)
     ?? (d.sorties === null ? 'les sorties du registre des immobilisations ne sont pas lues en entier' : null)
+    ?? (d.conditionsDesSorties === null ? 'les conditions de l’exonération des sorties du registre ne sont pas lues' : null)
     ?? (releve.etat === 'retenu' ? releve.raison : null)
   if (lectureIncomplete !== null || d.facturesSources === null || d.piecesCitees === null || d.etatsDesVentes === null || d.ventesDeLaChecklist === null
     || d.operationsDeCaisse === null || d.champsBnc === null || d.saisies2035 === null || d.inventaire === null || d.conservation === null
-    || d.sorties === null
+    || d.sorties === null || d.conditionsDesSorties === null
     || releve.etat === 'retenu') {
     prealables.push({
       id: 'lecture-partielle', nb: null, cible: 'cloture', bloquant: true,
@@ -1069,6 +1076,16 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     bloque({
       id: 'vehicules-au-reel-a-reprendre', nb: vehiculesARevoir.length, cible: 'informations',
       message: MESSAGE_DES_VEHICULES_A_REPRENDRE, detail: detailDesVehiculesAReprendre(vehiculesARevoir),
+    })
+    // LES SORTIES DU REGISTRE À REPRENDRE (conception 63, § 10) : une sortie de l'exercice que le module refuse tait CB et CK pour
+    // tout l'exercice ; une exonération de l'article 151 septies gardée que l'exercice ne propose plus serait déduite en CL dont CQ
+    // et figée avec la 2035. Le même calcul que la 2035 (`plusEtMoinsValues`, posé par le moteur sur des sorties lues) ; les sorties
+    // absentes (le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé) n'en portent aucune : rien, la liste d'hier. Des conditions
+    // nulles (pas revenues) suspendent déjà la validation (`lecture-partielle`) : les refus seuls se disent alors.
+    const sortiesARevoir = sortiesAReprendre(d.declaration.plusEtMoinsValues, d.conditionsDesSorties ?? CONDITIONS_DES_SORTIES_SANS_OBJET)
+    bloque({
+      id: 'sorties-a-reprendre', nb: sortiesARevoir.length, cible: 'immobilisations',
+      message: MESSAGE_DES_SORTIES_A_REPRENDRE, detail: detailDesSortiesAReprendre(sortiesARevoir),
     })
   }
 

@@ -209,14 +209,18 @@ describe('SortieDUnBien — l’exonération de l’article 151 septies (SORTIE2
     expect(bouton('Corriger la sortie').disabled).toBe(true)
   })
 
-  it('autre que celle d’une autre sortie de l’exercice, elle se refuse avant le clic', () => {
+  // Le désaccord se disait par un refus : deux sorties de l'exercice ne pouvaient plus changer de choix, ni l'une ni l'autre. Il se
+  // dit sans refuser ; la 2035 les refuse toutes, et `sorties-a-reprendre` retient la validation d'ici là.
+  it('autre que celle d’une autre sortie de l’exercice, elle se dit avant le clic, sans refuser', () => {
     monter({ conditions: PROPOSEE, autres: [{ bien: ORDINATEUR, sortie: SANS_EXONERATION }] })
     saisirLeBofip()
     expect(bouton('Sortir du registre').disabled).toBe(false)
+    expect(document.querySelector('[data-avis-de-l-exoneration]')).toBeNull()
     cocher()
-    expect(document.querySelector('[data-refus-de-l-exoneration]')?.textContent)
-      .toMatch(/^Les sorties de 2023 ne retiennent pas toutes la même exonération/)
-    expect(bouton('Sortir du registre').disabled).toBe(true)
+    expect(document.querySelector('[data-refus-de-l-exoneration]')).toBeNull()
+    expect(document.querySelector('[data-avis-de-l-exoneration]')?.textContent)
+      .toMatch(/^D’autres sorties de 2023 gardent un autre choix de l’exonération/)
+    expect(bouton('Sortir du registre').disabled).toBe(false)
   })
 })
 

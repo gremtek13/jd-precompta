@@ -6,6 +6,7 @@ import {
 } from './sortieDImmobilisationEnBase'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { ConditionsLues } from './sortieDImmobilisationVue'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, type ConditionsDesSorties } from './sortiesDeLaValidation'
 import { supabase } from './supabase'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import type { EcritureBrouillon } from './types'
@@ -99,6 +100,15 @@ export function sortiesPourLesMoteurs(lecture: LectureDesSorties | null, dossier
 export function sortiesPourLesDotations(lecture: LectureDesSorties | null, dossierId: string, ecrituresPrevues: boolean): SortiesDuRegistre | null {
   if (!ecrituresPrevues) return SORTIES_ABSENTES
   return sortiesPourLesMoteurs(lecture, dossierId)
+}
+
+/** Ce que le préalable et le point `sorties-a-reprendre` reçoivent d'une lecture (lib/sortiesDeLaValidation.ts) : les conditions de
+ *  l'article 151 septies lues avec les sorties, sans objet le drapeau baissé, ou rien — une lecture en cours ou illisible. */
+export function conditionsDesSorties(lecture: LectureDesSorties | null, dossierId: string): ConditionsDesSorties | null {
+  if (lecture === null || lecture.dossierId !== dossierId) return null
+  if (lecture.etat === 'absentes') return CONDITIONS_DES_SORTIES_SANS_OBJET
+  if (lecture.etat === 'illisibles') return null
+  return { etat: 'lues', conditions: lecture.conditions }
 }
 
 /** Le motif d'une lecture qui retient la 2035, sinon nul. */

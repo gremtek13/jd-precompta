@@ -27,7 +27,10 @@ import {
 } from './formationProfessionnelleNonSaisie'
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
-import { sortiesDesDotationsHorsDeLaValidation } from './sortiesDeLaValidation'
+import {
+  detailDesSortiesAReprendre, MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendreDuDossier, sortiesDesDotationsHorsDeLaValidation,
+  type ConditionsDesSorties,
+} from './sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
 import { liquidationsDesynchronisees, paiementsTvaDesynchronises, periodesEnRetard } from './liquidationTva'
@@ -305,6 +308,10 @@ export interface DonneesDeLaChecklist {
   // dit, et le point des dotations se tait. Les dotations les reçoivent sous le drapeau de la migration n° 30
   // (`sortiesDesDotationsHorsDeLaValidation`) ; la revue analytique de la Révision, sa 2035. Sans valeur par défaut.
   sorties: SortiesDuRegistre | null
+  // LES CONDITIONS DE L'ARTICLE 151 SEPTIES, lues avec les sorties (conception 63, § 10), pour le point `sorties-a-reprendre` :
+  // sans objet le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé, lues, ou NULLES — pas revenues : le point se tait. Sans valeur
+  // par défaut.
+  conditionsDesSorties: ConditionsDesSorties | null
 }
 
 /** Ce que l'écran sait du dossier et du moment, lu au rendu. */
@@ -598,6 +605,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // Les véhicules aux frais réels que la 2035 d'un exercice non validé ne sait pas calculer, ou dont une part reste à saisir :
   // par le calcul même de la 2035, sur le registre et le cadre 7 lus ici ; nuls sur des véhicules illisibles.
   const vehiculesARevoir = vehiculesAReprendreDuDossier(d.vehiculesAuReel, immobilisations, vehicules, anneesValidees)
+  // Les sorties du registre qu'un exercice non validé ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée : par
+  // le calcul même de la 2035 (`plusEtMoinsValuesPourLa2035`) ; nulles sur des sorties ou des conditions illisibles.
+  const sortiesARevoir = sortiesAReprendreDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees)
   const sansTva = piecesSansTva(validesQuiComptent, assujettiTva)
   const sansCategorie = piecesValideesSansCategorie(piecesValidees, pieceIdsImmobilisees, facturesSources)
   // Une pièce datée après son dépôt n'est pas « en attente » : elle est dans un autre exercice, donc
@@ -1145,6 +1155,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         // chaque véhicule est dans le détail.
         nb: vehiculesARevoir?.length ?? 0, cible: 'informations', severite: 'erreur', detail: detailDesVehiculesAReprendre(vehiculesARevoir ?? []),
       },
+    // Une sortie que la 2035 refuse, ou dont l'exonération gardée n'est plus proposée (conception 63, § 10) : le même calcul que le
+    // préalable `sorties-a-reprendre` de la validation. Illisibles, les sorties se taisent ici (`lectureIncomplete` le dit).
+    {
+      id: 'sorties-a-reprendre', label: MESSAGE_DES_SORTIES_A_REPRENDRE, action: 'Reprendre ces sorties',
+      // Aucun exercice : l'année de chaque sortie est dans le détail.
+      nb: sortiesARevoir?.length ?? 0, cible: 'immobilisations', severite: 'erreur', detail: detailDesSortiesAReprendre(sortiesARevoir ?? []),
+    },
     { id: 'sans-tva', label: 'pièce[s] validée[s] sans TVA renseignée', action: 'Compléter la TVA', nb: sansTva.length, cible: 'ecritures', severite: 'attention' },
     {
       id: 'sans-contrepartie',

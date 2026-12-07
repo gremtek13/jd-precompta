@@ -1,7 +1,12 @@
 import { etatDeLaSortieEcrite, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
+import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
-import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
+import {
+  memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, SORTIES_ABSENTES,
+  type Fraction, type PlusEtMoinsValuesDeLa2035, type SortiesDuRegistre,
+} from './sortieDImmobilisation'
+import { conditionsDe151Septies, type ConditionsLues } from './sortieDImmobilisationVue'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { EcritureBrouillon, Immobilisation, ModeComptable, NatureImmobilisation } from './types'
 
@@ -134,4 +139,78 @@ export function detailDesSortiesARetenir(sorties: readonly SortieARetenir[]): st
     const phrase = s.etat ? phraseDeLaSortieEcrite(s.etat) : 'relisez la page.'
     return `${nom}, sorti le ${formatDate(s.sortie.date_sortie)} : ${phrase}`
   }).join(' ; ')
+}
+
+// ── LES SORTIES À REPRENDRE (conception 63, § 10 ; `sorties-a-reprendre`) ──────────────────────────────────────────────────────
+//
+// Deux cas, sous le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` (les sorties absentes, la 2035 n'en porte aucune : rien, la validation
+// d'hier au caractère près), qui RETIENNENT la validation — une règle d'ÉCRAN, la base ne recalculant pas la 2035 :
+// - une sortie de l'exercice que le module refuse (`plusEtMoinsValuesPourLa2035`, `refus` : le calcul refusé, le bien qui n'est plus
+//   au registre, les exonérations en désaccord) : CB et CK se taisent pour TOUT l'exercice, et la 2035 validée figerait une
+//   plus-value absente ;
+// - une exonération de l'article 151 septies GARDÉE (SORTIE2-Q1 (B)) que la proposition de l'exercice ne soutient plus — calculée
+//   comme l'écran de la sortie la calcule (`propositionDe151Septies`, sur les plus-values nettes de la 2035 et les conditions lues
+//   avec les sorties : le début d'activité, la case AD des deux 2035 validées qui précèdent) : un taux autre, ou plus aucune
+//   proposition (cinq ans non atteints, recettes au-delà du seuil ou non connues, plus de plus-value nette). Une condition qui manque
+//   À LA LECTURE tait la proposition : le taux gardé retient alors la validation aussi, côté fermé, le motif dit.
+// Le MÊME calcul que la 2035 (`d.declaration.plusEtMoinsValues`, que `calculerDeclaration2035` pose sur les sorties lues) ; la Vue
+// d'ensemble le refait pour chaque exercice non validé (`sortiesAReprendreDuDossier`), le point des véhicules pour patron.
+
+/** Ce que le préalable lit en plus des sorties que la 2035 a jugées : les conditions de l'article 151 septies, lues avec elles
+ *  (lib/sortiesDImmobilisationsLecture.ts). `sans_objet` le drapeau `SORTIE_D_IMMOBILISATION_PREVUE` baissé. Sans valeur par défaut. */
+export type ConditionsDesSorties =
+  | { etat: 'sans_objet' }
+  | { etat: 'lues'; conditions: ConditionsLues }
+
+export const CONDITIONS_DES_SORTIES_SANS_OBJET: ConditionsDesSorties = Object.freeze({ etat: 'sans_objet' as const })
+
+/** Une sortie qui retient la validation, son exercice et ce qui la retient. */
+export interface SortieAReprendre {
+  annee: number
+  libelle: string
+  raison: string
+}
+
+const fraction = (t: Fraction) => `${t.numerateur}/${t.denominateur}`
+
+/** Les sorties d'un exercice à reprendre, depuis ses plus et moins-values telles que la 2035 les a calculées (absentes : aucune). */
+export function sortiesAReprendre(pmv: PlusEtMoinsValuesDeLa2035 | undefined, conditions: ConditionsDesSorties): SortieAReprendre[] {
+  if (!pmv) return []
+  const refusees = pmv.refus.map((r) => ({
+    annee: pmv.annee, libelle: r.libelle === '—' ? 'un bien que le registre ne porte plus' : `« ${r.libelle} »`, raison: r.refus,
+  }))
+  if (refusees.length > 0 || pmv.exoneration === null || conditions.etat === 'sans_objet') return refusees
+  const gardee = pmv.exoneration.taux
+  const p = propositionDe151Septies(pmv.annee, pmv.courtTermeNet, pmv.longTermeNet, conditionsDe151Septies(pmv.annee, conditions.conditions))
+  if (p.proposee && memeTaux(p.taux, gardee)) return []
+  const lecture = conditions.conditions.motif ? ` (À la lecture : ${conditions.conditions.motif}.)` : ''
+  const raison = p.proposee
+    ? `l’exonération de l’article 151 septies est gardée au taux ${fraction(gardee)}, et l’exercice la propose au taux ${fraction(p.taux)} : corrigez la sortie.`
+    : `l’exonération de l’article 151 septies est gardée au taux ${fraction(gardee)}, et l’exercice ne la propose plus. ${p.motif}${lecture} Corrigez la sortie.`
+  return pmv.cadreII.map((l) => ({ annee: pmv.annee, libelle: `« ${l.libelle} »`, raison }))
+}
+
+/** Les mêmes, pour chaque exercice non validé qui porte une sortie, sur la lecture de la Vue d'ensemble — par le calcul même de la
+ *  2035 (`plusEtMoinsValuesPourLa2035`). Nul sur des sorties ou des conditions qui ne sont pas revenues entières (le point se tait :
+ *  `lectureIncomplete` le dit) ; aucune, les sorties absentes. */
+export function sortiesAReprendreDuDossier(
+  sorties: SortiesDuRegistre | null,
+  conditions: ConditionsDesSorties | null,
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
+  anneesValidees: readonly number[],
+): SortieAReprendre[] | null {
+  if (sorties === null || conditions === null) return null
+  if (sorties.etat === 'absentes') return []
+  const annees = [...new Set(sorties.sorties.map((s) => anneeDe(s.date_sortie)))].filter((a) => !anneesValidees.includes(a)).sort((a, b) => a - b)
+  return annees.flatMap((a) => sortiesAReprendre(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties), conditions))
+}
+
+/** Le message du préalable et du point (gabarit accordé par son nombre, lib/pluriel.ts). */
+export const MESSAGE_DES_SORTIES_A_REPRENDRE =
+  "sortie[s] du registre des immobilisations que la 2035 ne sait pas calculer, ou dont l'exonération gardée n'est plus celle que l'exercice propose — les cases CB et CK se taisent alors, ou l'exonération déduite n'est plus due : [la reprendre|les reprendre] dans l'onglet Immobilisations avant la validation."
+
+/** Le détail : chaque sortie, son exercice et sa raison. */
+export function detailDesSortiesAReprendre(liste: readonly SortieAReprendre[]): string | undefined {
+  if (liste.length === 0) return undefined
+  return liste.map((s) => `${s.libelle} (${s.annee}) : ${s.raison}`).join(' ; ')
 }

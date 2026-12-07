@@ -2951,6 +2951,26 @@ function rapprochementsCotisationRefuses(
 // partielle tairait alors toute la Checklist). Levé, il les lit, et une dotation du plan continué se juge comme la base l'écrit.
 const CUMUL_REPRIS_PREVU = true
 
+// LES SORTIES DU REGISTRE (conception 63, § 8 ; SORTIE5 ; la migration n° 30, `ecritures_des_sorties`). Un bien sorti — cédé, mis
+// au rebut, repris par l'exploitant — n'a plus de dotation du 31 décembre l'année de sa sortie ni après : l'écriture de sa sortie
+// porte la dotation de cette année, du 1er janvier (ou de la mise en service) à la VEILLE, et `ecrire_dotation_amortissement`,
+// remplacée par la n° 30, refuse celle du 31 décembre. Copié de src/lib/amortissements.ts (`dotationAEcrireAvecSortie`, le dernier
+// paramètre de `dotationsDuRegistre`) et de src/lib/sortieDImmobilisation.ts (`SortiesDuRegistre`, `SORTIES_ABSENTES`).
+//
+// LE DRAPEAU. `ECRITURES_DES_SORTIES_PREVUES` redit ici celui de src/lib/rolesDeLaSortie.ts (le garde rougit s'ils divergent), et se
+// lève avec lui, la n° 30 en production — puis l'assistant se redéploie. Baissé, `points_a_traiter` ne lit pas les sorties (la
+// table et la branche de la base qui refuse la dotation n'y sont peut-être pas, et une lecture refusée tairait la clé des
+// dotations) : les sorties sont absentes (`SORTIES_ABSENTES`), et chaque dotation se juge comme hier, au caractère près. Levé, il
+// lit, au jeton de l'appelant, le bien et la date de chaque sortie — rien d'autre : ni sa nature, ni son prix, ni son motif.
+const ECRITURES_DES_SORTIES_PREVUES = false
+
+// La sortie d'un bien, telle que les dotations la lisent : le bien, le jour. Au plus une par bien (`sorties_d_immobilisations_un_bien`).
+interface SortieDuRegistreRow { immobilisation_id: string; date_sortie: string }
+type SortiesDuRegistre =
+  | { etat: "absentes" }
+  | { etat: "lues"; sorties: readonly SortieDuRegistreRow[] }
+const SORTIES_ABSENTES: SortiesDuRegistre = Object.freeze({ etat: "absentes" as const })
+
 interface ImmobilisationRow {
   id: string; nature_id: string | null; libelle: string; valeur: number
   date_acquisition: string; date_mise_en_service: string | null; duree_annees: number
@@ -3027,6 +3047,15 @@ function dotationAEcrire(bien: Omit<ImmobilisationRow, "id" | "nature_id" | "lib
   return dotationDeLExercice(bien, annee)
 }
 
+// Rien l'année de la sortie ni après — l'écriture de la sortie porte la dotation de l'année jusqu'à la veille, et la compter ici la
+// doublerait ; sans sortie, la dotation d'hier (`dotationAEcrire`), au caractère près. La branche `v_sortie` de la n° 30.
+function dotationAEcrireAvecSortie(
+  bien: Omit<ImmobilisationRow, "id" | "nature_id" | "libelle">, annee: number, ouverture: string | null, dateSortie: string | null,
+): number {
+  if (dateSortie != null && annee >= Number(dateSortie.slice(0, 4))) return 0
+  return dotationAEcrire(bien, annee, ouverture)
+}
+
 function ecritureDeLaDotation(
   bien: Omit<ImmobilisationRow, "id" | "nature_id">, compteImmobilisation: string, annee: number, ouverture: string | null, plan: PlanComptable,
 ) {
@@ -3061,6 +3090,8 @@ type EtatDotation = "a_ecrire" | "a_reecrire" | "a_retirer" | "ecrite" | "valide
 // Chaque exercice du registre — de la mise en service à l'exercice en cours, plus ceux où une dotation est
 // écrite — comparé au brouillon. Un exercice sans dotation ni écriture n'est pas rendu. Un exercice figé par la
 // validation (bloc VALIDATION) est rendu marqué `figee` : sa dotation, écrite ou non, ne bouge plus.
+// Les sorties en DERNIER paramètre, sans défaut : un bien sorti n'a plus de dotation du 31 décembre l'année de sa sortie ni après
+// — celle déjà écrite est « à retirer », validée elle reste `validee` ; absentes, le calcul d'hier.
 function dotationsDuRegistre(
   immobilisations: readonly ImmobilisationRow[],
   natures: readonly NatureRow[],
@@ -3069,8 +3100,10 @@ function dotationsDuRegistre(
   anneeCourante: number,
   frontiere: string | null,
   plan: PlanComptable,
+  sorties: SortiesDuRegistre,
 ): { immobilisation: ImmobilisationRow; annee: number; montant: number; etat: EtatDotation; figee: boolean }[] {
   const natureParId = new Map(natures.map((n) => [n.id, n]))
+  const sortieParBien = new Map(sorties.etat === "lues" ? sorties.sorties.map((s) => [s.immobilisation_id, s.date_sortie]) : [])
   const ecrituresParBien = new Map<string, EcritureDotationRow[]>()
   for (const e of ecritures) {
     if (!e.immobilisation_id) continue
@@ -3085,7 +3118,7 @@ function dotationsDuRegistre(
     for (const e of sesEcritures) annees.add(Number(e.date.slice(0, 4)))
     for (const annee of [...annees].sort((a, b) => a - b)) {
       const presentes = sesEcritures.filter((e) => Number(e.date.slice(0, 4)) === annee)
-      const montant = dotationAEcrire(bien, annee, ouverture)
+      const montant = dotationAEcrireAvecSortie(bien, annee, ouverture, sortieParBien.get(bien.id) ?? null)
       if (montant <= 0 && presentes.length === 0) continue
       const attendues = montant <= 0 ? [] : nature ? ecritureDeLaDotation(bien, nature.compte_immobilisation, annee, ouverture, plan) : null
       let etat: EtatDotation
@@ -4854,6 +4887,25 @@ async function lireLesPartsDuDossier(
   return parts === null ? { motif: "la part d'une pièce n'a pas été relue" } : { parts }
 }
 
+// LES SORTIES DU REGISTRE (bloc AMORTISSEMENT), lues AU JETON DE L'APPELANT, la constante `ECRITURES_DES_SORTIES_PREVUES` levée
+// seulement : le bien, le dossier et le jour de chaque sortie — rien d'autre, ni sa nature, ni son prix, ni son motif. Baissée,
+// rien ne part, et les sorties sont absentes : chaque dotation se juge comme hier. Lue en partie, rendue d'un autre dossier, ou
+// sans le bien ou le jour : illisible — la dotation du 31 décembre d'un bien sorti paraîtrait à écrire, ou à retirer à tort.
+async function lireLesSortiesDuRegistre(
+  appelant: ReturnType<typeof createClient>, dossierId: string,
+): Promise<{ sorties: SortiesDuRegistre } | { motif: string }> {
+  if (!ECRITURES_DES_SORTIES_PREVUES) return { sorties: SORTIES_ABSENTES }
+  const lus = await lireTout<SortieDuRegistreRow & { dossier_id: string }>((debut, fin) =>
+    appelant.from("sorties_d_immobilisations").select("immobilisation_id, dossier_id, date_sortie", { count: "exact" })
+      .eq("dossier_id", dossierId).order("id").range(debut, fin))
+  if (!lus.complete) return { motif: lus.motif ?? "lecture incomplète" }
+  if (lus.lignes.some((l) => l.dossier_id !== dossierId)) return { motif: "une ligne rendue n'est pas de ce dossier" }
+  if (lus.lignes.some((l) => typeof l.immobilisation_id !== "string" || typeof l.date_sortie !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(l.date_sortie))) {
+    return { motif: "une sortie rendue sans son bien ou son jour" }
+  }
+  return { sorties: { etat: "lues", sorties: lus.lignes.map(({ immobilisation_id, date_sortie }) => ({ immobilisation_id, date_sortie })) } }
+}
+
 async function piecesCiteesDuDossier(
   appelant: ReturnType<typeof createClient>, dossierId: string,
 ): Promise<{ citees: PiecesCitees } | { motif: string }> {
@@ -5995,8 +6047,16 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
     const cotisationsRefusees = rapprochementsCotisationRefuses(rReleve.lignes, rCotisations.lignes, modele.mode, frontiere)
     // L'exercice en cours, dans le fuseau du cabinet : sa dotation ne manque pas encore.
     const anneeCourante = Number(aujourdHuiCabinet().slice(0, 4))
-    const dotationsManquantes = dotationsEnDefaut(
-      dotationsDuRegistre(rImmobilisations.lignes, rNatures.lignes, ecrituresTyped, ouverture, anneeCourante, frontiere, plan),
+    // LES SORTIES DU REGISTRE (bloc AMORTISSEMENT), comme la Checklist : lues au jeton de l'appelant, la constante levée
+    // seulement ; baissée, absentes, sans lecture, et chaque dotation se juge comme hier. Illisibles, la clé des dotations se dit
+    // indisponible (`sortiesIllisibles`), jamais un zéro — la dotation du 31 décembre d'un bien sorti y paraîtrait à écrire ; le
+    // reste ne dépend pas d'elles.
+    const lectureDesSorties = await lireLesSortiesDuRegistre(ctx.appelant, dossierId)
+    const sortiesIllisibles = "motif" in lectureDesSorties
+      ? `indisponible : les sorties du registre n'ont pas pu être lues (${lectureDesSorties.motif}) — la dotation du 31 décembre d'un bien sorti y paraîtrait à écrire`
+      : null
+    const dotationsManquantes = "motif" in lectureDesSorties ? [] : dotationsEnDefaut(
+      dotationsDuRegistre(rImmobilisations.lignes, rNatures.lignes, ecrituresTyped, ouverture, anneeCourante, frontiere, plan, lectureDesSorties.sorties),
       anneeCourante,
     )
     // Et le forfait kilométrique d'un exercice fini : son kilométrage de l'exercice en cours n'est pas complet.
@@ -6123,7 +6183,7 @@ async function executerOutil(ctx: OutilContexte, nom: string, input: Record<stri
       rapprochements_d_une_echeance_de_cotisation_qui_ne_peuvent_pas_s_ecrire: cotisationsRefusees.length,
       // Le libellé de la Checklist : la dotation d'un exercice fini qui n'est pas écrite, ou une dotation écrite
       // qui ne suit plus le registre — absente du FEC, ou fausse, pendant que la 2035 la compte en case CH.
-      dotations_aux_amortissements_a_ecrire_ou_qui_ne_suivent_plus_le_registre: dotationsManquantes.length,
+      dotations_aux_amortissements_a_ecrire_ou_qui_ne_suivent_plus_le_registre: sortiesIllisibles ?? dotationsManquantes.length,
       // Le libellé de la Checklist : le forfait d'un exercice fini qui n'est pas écrit, ou un forfait écrit qui ne
       // suit plus le cadre 7 — absent du FEC, ou faux, pendant que la 2035 le compte en case BJ.
       forfaits_kilometriques_a_ecrire_ou_qui_ne_suivent_plus_le_cadre_7: forfaitsManquants.length,
@@ -6464,7 +6524,7 @@ Règles impératives :
 - Une ÉCHÉANCE D'EMPRUNT rapprochée s'écrit face au ${plan.banque}, sans pièce, sur trois comptes : le capital remboursé au ${plan.emprunt} (une dette qui diminue — ni charge ni recette), les intérêts au ${plan.interets_emprunt} et l'assurance au ${plan.assurance_emprunt}, qui comptent dans la 2035 à la date du prélèvement. Le DÉBLOCAGE d'un emprunt crédite le ${plan.emprunt} face au ${plan.banque} : ce n'est pas une recette. Rien de cela n'est une anomalie.${PART_NON_DEDUCTIBLE_PREVUE ? `
 - Une pièce de dépense peut porter une PART PERSONNELLE — des repas pris sur le lieu d'exercice, dont seuls les frais supplémentaires se déduisent, ou une dépense à usage mixte, dont seule la part professionnelle est une charge. ${dossierRow.mode_comptable === "engagement" ? "Dans ce dossier en engagement, une telle pièce ne s'écrit pas encore : elle attend que l'écriture de sa facture sache porter la part, et l'onglet Écritures la nomme ; ce n'est pas une anomalie à régénérer." : `Son écriture porte la charge déductible seule au compte de sa catégorie, la TVA de la part professionnelle seule, et la part personnelle, TVA comprise, au ${plan.exploitant} Compte de l'exploitant (un prélèvement, ni charge ni recette), à chaque date de paiement ; seule la charge déductible compte dans la 2035. Ce n'est pas une anomalie.`}` : ""}
 - La facture d'un BIEN IMMOBILISÉ (inscrit au registre des immobilisations) s'écrit sur le compte d'immobilisation de sa nature (classe 2 : 218300, 215400…), pas en charge, sa TVA au ${plan.tva_immobilisations} : c'est son acquisition, qui ne compte pas dans la 2035 — le bien y compte par ses dotations. Celle d'un bien acquis avant l'ouverture d'un dossier repris ne s'écrit pas : la balance reprise porte déjà sa valeur. Rien de cela n'est une anomalie.
-- Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le ${plan.dotations_amortissements} au débit, le compte d'amortissement du bien (28…) au crédit, au journal des opérations diverses, avec le tableau d'amortissement du bien pour justificatif. Elle compte prorata temporis depuis la mise en service du bien, en case CH de la 2035.${CUMUL_REPRIS_PREVU ? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan." : ""} Ce n'est pas une anomalie.
+- Une DOTATION AUX AMORTISSEMENTS s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : le ${plan.dotations_amortissements} au débit, le compte d'amortissement du bien (28…) au crédit, au journal des opérations diverses, avec le tableau d'amortissement du bien pour justificatif. Elle compte prorata temporis depuis la mise en service du bien, en case CH de la 2035.${CUMUL_REPRIS_PREVU ? " Celle d'un bien repris qui porte le cumul de son ancien tableau d'amortissement continue depuis lui : la valeur nette restante répartie sur la durée qui reste du plan." : ""}${ECRITURES_DES_SORTIES_PREVUES ? " Un bien sorti du registre (cédé, mis au rebut, repris par l'exploitant) n'a plus de dotation au 31 décembre l'année de sa sortie ni après : l'écriture de sa sortie porte la dotation de cette année, jusqu'à la veille." : ""} Ce n'est pas une anomalie.
 - Le FORFAIT KILOMÉTRIQUE d'un véhicule du cadre 7 s'écrit au 31 décembre de son exercice, sans pièce ni mouvement : l'indemnité du barème au débit du ${plan.indemnites_kilometriques}, au crédit du compte du dirigeant — ${dossierRow.mode_comptable === "engagement" ? dossierRow.compte_notes_de_frais : `${plan.exploitant} Compte de l'exploitant`} —, au journal des opérations diverses, avec le barème kilométrique de l'année pour justificatif. Il compte en case BJ de la 2035, et les frais de ce véhicule ne figurent alors à aucun autre poste. Ce n'est pas une anomalie.
 - Une DÉCLARATION DE TVA enregistrée s'écrit au dernier jour de sa période, sans pièce ni mouvement, au journal des opérations diverses : sa LIQUIDATION retire la TVA collectée (${plan.tva_collectee}) et déductible (${plan.tva_deductible}, ${plan.tva_immobilisations}) de la période, porte la TVA à payer au ${plan.tva_a_decaisser} TVA à décaisser — un crédit reporté au ${plan.credit_tva_a_reporter}, un remboursement demandé au ${plan.remboursement_tva_demande} — et l'arrondi à l'euro de la CA3 au ${plan.arrondi_charge} ou au ${plan.arrondi_produit}. Son PRÉLÈVEMENT, rapproché de la déclaration, débite le ${plan.tva_a_decaisser} face au ${plan.banque} ; le REMBOURSEMENT d'un crédit par le Trésor crédite le ${plan.remboursement_tva_demande} : ni charge ni recette, et rien de cela n'est une anomalie. Une période terminée dont la déclaration n'est pas enregistrée garde sa TVA aux comptes 4457 et 4456 : c'est un point à traiter.
 - Une ÉCRITURE LIBRE DE L'EXPERT-COMPTABLE (onglet Écritures, journal des opérations diverses, numérotée « EL<exercice>-<rang> ») est une décision qu'il passe lui-même, sans pièce ni mouvement du relevé : son justificatif est l'état des écritures libres de l'exercice et, quand elle en cite une, sa pièce — ce n'est pas une anomalie, ni une écriture rattachée à rien. Ses lignes sont dans la balance comme toutes les autres${dossierRow.mode_comptable === "engagement" ? "" : " ; une ligne de charge ou de produit compte dans la 2035 sous le poste que l'expert a choisi, à sa date, ou reste hors de la 2035 s'il l'en a sortie"}. Son libellé et son motif, saisis par l'expert, ne te sont pas transmis : ne les demande pas, ne les devine pas, nomme-la par son numéro (lister_ecritures_libres la décrit). Tu n'en écris jamais une : propose-la, l'expert la passe.
