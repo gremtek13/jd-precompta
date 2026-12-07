@@ -387,7 +387,6 @@ production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écra
 
 | Ce qui vient | Où il attend |
 |---|---|
-| La sortie d'une immobilisation, sa plus ou moins-value et ses écritures | `SORTIE_D_IMMOBILISATION_PREVUE` et `ECRITURES_DES_SORTIES_PREVUES` baissés, migrations préparées |
 | Les déductions du médecin conventionné de secteur I (2 %, groupe III, 3 %) | La saisie dans Clôture (un médecin), levée ; dans la 2035 (MEDS4), après la loi de finances pour 2026 lue (MEDS1-Q1 (A)) |
 | Les cases de la SCM et de l'établissement (CD, CG, BE, CM) saisies par le cabinet | `CASES_SCM_ET_ETABLISSEMENT_PREVUES` baissé |
 | Les autres saisies de la 2035 (CC, CL, DE…) à l'écran | `SAISIES_2035_EXPORTEES` baissé (2035S3-Q3) |
@@ -410,6 +409,7 @@ drapeau levé, et le script n'en porte aucune trace. Elles ne se montrent qu'en 
 | Les déductions du médecin et les catégories couvertes par les 2 % (300, 304) | pas sur ce dossier : le praticien est kinésithérapeute |
 | Le journal des exports (298) | un export ACD fait en séance, puis un second : « déjà exportée le … » |
 | La nature « taxable » d'une recette et les seuils propres (307, 310) | sans effet ici ; la carte des catégories d'un dossier exonéré |
+| La sortie d'une immobilisation, sa plus ou moins-value et ses écritures (301, 312 à 314) | la sortie d'un bien du registre saisie en séance, puis son écriture et la 2035 de Clôture |
 
 ## Ce que le jeu de données ne montre pas encore
 

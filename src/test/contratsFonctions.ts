@@ -219,10 +219,12 @@ const corpsDe = (r: Resultat) => (r.json && typeof r.json === 'object' ? r.json 
 // en production, 27/11/2026) — plus étroite que le service, et fermée sur le dossier comme les autres.
 // Au jeton de l'appelant, l'assistant ne lit que deux choses pour ses contrôles : les comptes bancaires du dossier (MCB5), et la
 // part personnelle de ses pièces validées (PARTND, point 5 : `lireLesPartsDuDossier`, la constante levée), par ces deux filtres
-// seuls — le dossier, que la règle de chaque juge exige vérifié, et le statut.
+// seuls — le dossier, que la règle de chaque juge exige vérifié, et le statut. Et, depuis le 07/12/2026, les sorties du registre
+// (`lireLesSortiesDuRegistre`, la jumelle `ECRITURES_DES_SORTIES_PREVUES` levée), par le dossier seul.
 const luParLeServiceOuLesComptes = (e: { table: string; role: string; filtres: string[] }) =>
   e.role === 'service' || (e.role === 'authentifie' && (e.table === 'comptes_bancaires'
-    || (e.table === 'pieces' && e.filtres.length === 2 && e.filtres[1] === 'eq statut validee' && e.filtres[0].startsWith('eq dossier_id '))))
+    || (e.table === 'pieces' && e.filtres.length === 2 && e.filtres[1] === 'eq statut validee' && e.filtres[0].startsWith('eq dossier_id '))
+    || (e.table === 'sorties_d_immobilisations' && e.filtres.length === 1 && e.filtres[0].startsWith('eq dossier_id '))))
 /**
  * Une lecture du plafond du cabinet, que la fonction relit elle-même avant chaque appel de plus au modèle (ASSIST2-Q1), et non un
  * outil : les seuils du cabinet du dossier, par son identifiant, et son journal de consommation, par cabinet — au rôle du service.

@@ -1638,3 +1638,18 @@ sans lui : les 33 objets de la n° 26) ; le socle, côté dépôt, 86 `12bb2d7b2
 `rls.sql` n'ont pas été rejoués lors du rangement (à jouer par la session principale). Leurs retours restent dans
 `supabase/preparees/retour/`, à coller (celui de la 311 refusé tant qu'une ligne porte une remise, celui de la 310 tant qu'une
 catégorie porte « taxable »).
+
+**La sortie d'un bien : `20261207182648_sorties_d_immobilisations` (301, la préparée 26, par l'outil), `20261210150000_ecritures_des_sorties`
+(312, la préparée 30, collée par le cabinet), `20261210150457_sorties_a_la_validation` (313, la 33, par l'outil) et
+`20261210150542_biens_sortis_figes` (314, la 34, par l'outil).** La 26, en production depuis le 07/12/2026, avait son fichier gardé hors
+de l'export jusqu'à la levée des sorties ; elle y entre avec les trois autres, textes inchangés à l'octet. La 30 a été collée le
+10/12/2026 dans l'éditeur SQL avec sa ligne d'historique (SORTIE3-migration (A)), sous la version fixée dans son bloc ; la 33 puis la 34
+par `apply_migration` le même jour, sur le message du cabinet, l'outil leur donnant l'heure du moment (les fichiers, rangés d'abord sous
+des versions provisoires, `20261210160000` et `20261210170000`, sont renommés à celles-ci, contenu inchangé). Empreintes des lignes
+d'historique égales aux fichiers : `20e08451e73bbfa95cbc18a5aa67650c` (36 408 octets), `16090980aff77316180e64a76c79d1ee`,
+`708f23046e56eb74e9027a688fb367a6`. Le socle se régénère avec la 30 (la colonne `ecritures_brouillon.sortie_id`, sa clé, ses contraintes,
+son index). Relevés en production le 10/12/2026, en lecture seule, et égaux au dépôt, la 301 comprise pour la première fois : la dérive,
+314 fichiers et 314 migrations, `78e75b07581347ecc26464212119c24b` ; le socle, 87 instructions, `b37609403224202e902926e05434c95e` ;
+l'inventaire, 4 248 objets, `9cc83366fb4e8f07ff1b7ddfd356c5cd`. Leurs essais et `rls.sql` n'ont pas été rejoués en production (justes
+sur une copie de `copie_a_293` portée à 311 puis à 314, RLSPREM-Q1 ouverte). Leurs quatre retours restent dans
+`supabase/preparees/retour/`, à rejouer à rebours (34, 33, 30, 26), celui de la 30 refusé tant que la 33 est en base.

@@ -25,10 +25,11 @@ const PREPAREES = fichiersPrepares()
 const SOURCES = [...fichiersDuSchema(), ...PREPAREES]
 const RETOURS = new URL('../../supabase/preparees/retour/', import.meta.url)
 
+/** Une migration des sorties : parmi les préparées, ou dans l'export une fois rangée (07/12/2026) — à un seul des deux endroits. */
 function preparee(nom: string): string {
-  const f = PREPAREES.find((p) => p.chemin.endsWith(`_${nom}.sql`))
-  if (!f) throw new Error(`La préparée ${nom} est introuvable.`)
-  return f.texte
+  const f = SOURCES.filter((p) => new RegExp(`(^|/)\\d{14}_${nom}\\.sql$`).test(p.chemin))
+  if (f.length !== 1) throw new Error(`La migration ${nom} est introuvable, ou à deux endroits (${f.length}).`)
+  return f[0].texte
 }
 
 function retour(nom: string): string {

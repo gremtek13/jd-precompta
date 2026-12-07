@@ -24,6 +24,7 @@ import { ROLE_DU_PERSONNEL } from './notesDeFrais'
 import { PLAN_PAR_DEFAUT, ROLES_COMPTABLES, planDeLaReponse, type PlanComptable } from './planComptable'
 import { ROLES_DU_CHANGE } from './rolesDuChange'
 import { ROLE_AUTRES_IMPOTS } from './autresImpotsDesCotisations'
+import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 import { estParLeReleve, type PaiementDePiece } from './rattachement'
 import type { Categorie, EcritureBrouillon } from './types'
 import type { ModeleComptable } from './engagement'
@@ -185,8 +186,10 @@ describe('la lecture du plan et les deux rôles du change', () => {
   const ligne = (role: string, compte: string, libelle: string | null = 'x', prefixe: string | null = null) =>
     ({ role, compte, libelle, prefixe_auxiliaire: prefixe })
   // Le catalogue de la base sans les deux rôles du change : celui de l'application et, depuis le 19/11/2026 (EXP58-Q6, en
-  // production, son drapeau levé), le rôle des autres impôts, que la lecture exige.
-  const catalogue = [...ROLES_COMPTABLES, ROLE_AUTRES_IMPOTS].map((r) => ligne(r.role, r.compteDefaut, r.libelleDefaut, r.prefixeAuxiliaireDefaut))
+  // production, son drapeau levé), le rôle des autres impôts, que la lecture exige ; depuis le 07/12/2026 (la n° 30 rangée,
+  // `ECRITURES_DES_SORTIES_PREVUES` levé), les trois rôles de la sortie d'une immobilisation, exigés de même.
+  const catalogue = [...ROLES_COMPTABLES, ROLE_AUTRES_IMPOTS, ...ROLES_DE_LA_SORTIE]
+    .map((r) => ligne(r.role, r.compteDefaut, r.libelleDefaut, r.prefixeAuxiliaireDefaut))
   const avecChange = (pertes = '656000', gains = '756000') => [...catalogue, ligne('pertes_de_change', pertes), ligne('gains_de_change', gains)]
 
   it('drapeau baissé : ignorés, présents ou non — la lecture d’hier', () => {

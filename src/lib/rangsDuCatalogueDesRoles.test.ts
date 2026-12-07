@@ -105,7 +105,7 @@ describe('le catalogue des rôles', () => {
   })
 
   it('le défaut planté : la n° 30 à ses rangs d’abord choisis (360 à 380) heurte INV2', () => {
-    const plante = TOUT.map((f) => f.fichier.endsWith('20261205000000_ecritures_des_sorties.sql')
+    const plante = TOUT.map((f) => /\d{14}_ecritures_des_sorties\.sql$/.test(f.fichier)
       ? { ...f, texte: f.texte.replace(', null, 700)', ', null, 360)').replace(', null, 710)', ', null, 370)').replace(', null, 720);', ', null, 380);') }
       : f)
     expect(plante.some((f, i) => f.texte !== TOUT[i].texte)).toBe(true)

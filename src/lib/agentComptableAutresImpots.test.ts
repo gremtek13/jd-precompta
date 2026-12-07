@@ -8,6 +8,7 @@ import type { CotisationDeclaree, LigneBancaire, ModeComptable } from './types'
 import { avecLePlanEtLaBanqueDuRole, blocDesBanques } from '../test/copieAuPlan'
 import { LIBELLES_PAR_DEFAUT } from '../test/modeles'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
+import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 
 // L'ASSISTANT RECOPIE LA PART « AUTRES IMPÔTS » D'UNE ÉCHÉANCE (EXP58-Q6) : derrière sa constante
 // `AUTRES_IMPOTS_DES_COTISATIONS_PREVUS` (en tête du bloc COTISATION), levée comme le drapeau de src/lib depuis la migration
@@ -51,7 +52,8 @@ function copie(levee: boolean, plan: PlanComptable): Copie {
 }
 
 function planDeLaCopie(levee: boolean): (r: { data: unknown; error: unknown }) => { plan: PlanComptable | null; motif: string | null } {
-  const bloc = `const ECARTS_DE_REGLEMENT_PREVUS = true\nconst AUTRES_IMPOTS_DES_COTISATIONS_PREVUS = ${levee}\n${bornes('PLAN DU DOSSIER')}`
+  const bloc = `const ECARTS_DE_REGLEMENT_PREVUS = true\nconst AUTRES_IMPOTS_DES_COTISATIONS_PREVUS = ${levee}\n`
+    + `const ECRITURES_DES_SORTIES_PREVUES = ${ECRITURES_DES_SORTIES_PREVUES}\n${bornes('PLAN DU DOSSIER')}`
   const js = ts.transpileModule(bloc, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
   return new Function(`${js}\nreturn planDeLaReponse`)()
 }

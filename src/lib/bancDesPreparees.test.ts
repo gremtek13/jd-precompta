@@ -55,6 +55,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // préparées ; 40 et 41 rangées (308, 309, par l'outil, 09/12/2026), retirées du tableau et de la chaîne : restent les
     // quatorze de la chaîne (26 comprise) et e7a. Puis 43 préparée ; 42 et 43 rangées (310, 311, collées par le cabinet,
     // 10/12/2026), retirées du tableau et de la chaîne : restent les treize de la chaîne (26 comprise) et e7a.
+    // Puis les quatre des sorties d'un bien (26, 30, 33, 34) rangées avec leur application : restent les neuf de la chaîne et
+    // e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

@@ -84,8 +84,9 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     // (275) rangés dans l'export ; restent deux d'e7a, quatre de B1, un de PC6 et trois d'INV3 (relevé le jour même). Onze le
     // même jour : celui d'ODA-Q1 (ci-dessous) ; puis dix, celui-ci rangé dans l'export (277, par l'outil, le même jour). Six le
     // 03/12/2026 : les quatre de B1 (`trois_cases_de_l_acces`, 285, par l'outil) rangés dans l'export ; restent deux d'e7a, un
-    // de PC6 et trois d'INV3.
-    expect(liste.length).toBeGreaterThanOrEqual(6)
+    // de PC6 et trois d'INV3. Cinq depuis le 07/12/2026 : PC6 rangée (294), puis celui de la n° 30 (`ecritures_des_sorties`,
+    // `ecrire_dotation_amortissement`) entré et rangé dans l'export avec son application ; restent deux d'e7a et trois d'INV3.
+    expect(liste.length).toBeGreaterThanOrEqual(5)
     const inv3 = liste.filter((r) => r.migration === 'validation_de_l_inventaire').map((r) => `${r.fonction}:${r.verifiee}`).sort()
     expect(inv3).toEqual(['empreinte_exercice_forme_2:true', 'fichier_fige:true', 'valider_exercice:true'])
     // Le corps de production depuis le 25/11/2026 : celui de `codes_des_clients` (EXP58-Q2, 253), sur lequel INV3 a été reprise
@@ -114,9 +115,11 @@ describe('une migration préparée qui remplace une fonction en vérifie le corp
     expect(liste.filter((r) => r.migration === 'transmission_d_ailleurs_introuvable')).toEqual([])
     expect(liste.filter((r) => r.fonction === 'abandonner_transmission')).toEqual([])
     // `trois_cases_de_l_acces` (B1, en production depuis le 03/12/2026, 285, par l'outil) : rangée de même, ses quatre
-    // remplacements sortent de la liste ; le plancher redescend à six.
+    // remplacements sortent de la liste ; le plancher redescend à six. `ecritures_des_sorties` (la n° 30, en production le
+    // 07/12/2026) : rangée de même, son remplacement d'`ecrire_dotation_amortissement` sort de la liste ; le plancher à cinq.
     expect(liste.filter((r) => r.migration === 'trois_cases_de_l_acces')).toEqual([])
-    expect(liste.length).toBeGreaterThanOrEqual(6)
+    expect(liste.filter((r) => r.migration === 'ecritures_des_sorties')).toEqual([])
+    expect(liste.length).toBeGreaterThanOrEqual(5)
   })
 
   it('le scanner voit un défaut planté : sans l’empreinte, en commentaire seulement, ou celle d’un corps d’hier', () => {

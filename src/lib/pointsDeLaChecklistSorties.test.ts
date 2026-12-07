@@ -12,9 +12,9 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { bien, ecritureEquilibree, nature } from '../test/revision'
 
 // LE POINT DES DOTATIONS DEVANT UN BIEN SORTI (conception 63, SORTIE6). La Vue d'ensemble reçoit les sorties de sa lecture
-// (lib/checklistLecture.ts) et les passe aux dotations sous le drapeau de la migration n° 30, joué ici par un accesseur : son état
-// d'aujourd'hui (baissé) par défaut — la dotation d'hier, réclamée —, levé, la dotation du 31 décembre d'un bien vendu ne se
-// réclame plus, et des sorties illisibles taisent le point.
+// (lib/checklistLecture.ts) et les passe aux dotations sous le drapeau de la migration n° 30, joué ici par un accesseur, dans ses
+// deux états : baissé (l'état d'avant la migration, que le code garde) — la dotation d'hier, réclamée —, levé (le drapeau du jour
+// depuis le 07/12/2026), la dotation du 31 décembre d'un bien vendu ne se réclame plus, et des sorties illisibles taisent le point.
 const drapeau = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('./rolesDeLaSortie', async (original) => {
   const module = await original<typeof import('./rolesDeLaSortie')>()
@@ -61,6 +61,7 @@ const pointDesDotations = (sorties: SortiesDuRegistre | null) =>
 
 describe('le point des dotations et les sorties du registre (SORTIE6)', () => {
   it('le drapeau de la migration n° 30 baissé : la dotation 2026 se réclame, quoi qu’on ait lu — la base l’écrit encore entière', () => {
+    drapeau.leve = false
     for (const sorties of [SORTIES_ABSENTES, LUES, null]) {
       expect(pointDesDotations(sorties), JSON.stringify(sorties)).toMatchObject({ nb: 1, detail: 'Exercice : 2026.' })
     }

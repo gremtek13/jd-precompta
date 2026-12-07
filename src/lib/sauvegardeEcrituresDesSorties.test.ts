@@ -10,8 +10,11 @@ import {
 // `ecritures_brouillon.sortie_id` de la migration préparée n° 30, et sa clé vers la sortie, en cascade. Le drapeau baissé, le graphe
 // du jour n'en dit rien (la colonne n'est pas en base) ; le graphe prévu est déjà juste, confronté au texte de la migration.
 
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_ecritures_des_sorties\.sql$/.test(n))!, 'utf8')
+// La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (07/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION = ['../../supabase/schema/', '../../supabase/preparees/'].map((d) => new URL(d, import.meta.url).pathname)
+  .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_ecritures_des_sorties\.sql$/.test(n)).map((n) => d + n))
+const MIGRATION = readFileSync(LA_MIGRATION[0], 'utf8')
 const SOURCE = { enfant: 'ecritures_brouillon', colonne: 'sortie_id' } as const
 const estLaSource = (r: { enfant: string; colonne: string }) => r.enfant === SOURCE.enfant && r.colonne === SOURCE.colonne
 
@@ -25,7 +28,8 @@ describe('le filtre du graphe, côté écritures des sorties', () => {
   })
 
   it('le graphe du jour suit le drapeau', () => {
-    expect(ECRITURES_DES_SORTIES_PREVUES).toBe(false)
+    expect(ECRITURES_DES_SORTIES_PREVUES).toBe(true)
+    expect(LA_MIGRATION).toHaveLength(1)
     expect(RELATIONS.some(estLaSource)).toBe(ECRITURES_DES_SORTIES_PREVUES)
     expect(RELATIONS_PREVUES.filter(estLaSource)).toHaveLength(1)
   })

@@ -112,11 +112,17 @@ const consigneDe = (x: Rendu) => {
 // la phrase de la consigne sur la part personnelle d'une pièce (146 fois), `part_personnelle: null` sur chaque pièce que
 // `lister_pieces` rend (456 fois ; PARTNDIA-Q2 (A)), et `pieces_retenues_par_leur_part` à zéro dans `points_a_traiter` (72 fois ;
 // PARTNDIA-Q3 (A)) — le monde fictif ne porte aucune part. Les deux états se jouent dans agentComptablePartsPersonnelles.test.ts.
+// Les quatre relevées de nouveau le 07/12/2026 (la sortie d'un bien, ses quatre migrations en production : `ECRITURES_DES_SORTIES_PREVUES`
+// levé dans l'assistant). La source à la constante baissée rendait les quatre empreintes d'avant (f3557425…, 9c6589f0…, 7718795b…,
+// 0d1b0542…), à l'identique : les trois rôles de la sortie que le faux `plan_du_dossier` rend de plus ne changent rien. Levée, 80 des
+// 124 rendus changent, et d'une chose seule, voulue : la phrase de la consigne sur la dotation d'un bien sorti du registre (146 fois) ;
+// aucun statut, aucune réponse, aucun résultat d'outil — le monde fictif ne porte aucune sortie, et la lecture des sorties au jeton de
+// l'appelant (bloc AMORTISSEMENT) n'y change rien. Les deux états de la lecture se jouent dans agentComptableAmortissement.test.ts.
 const EMPREINTES = {
-  bnc: 'f35574254d41ecf2733b2716cde58d60d4dd62cdc140069901a830da0940754c',
-  societe: '9c6589f0ffe3d8d04d907eae8d9e2f0fb4dd701697ed5ae78fb23fe59677580a',
-  consigneBnc: '7718795b47749f4fc911c7b1de3c499c23eaf1718b805f3e300f23dd81e8639f',
-  consigneSociete: '0d1b0542da02081e7a8fb16b11c050e5395a8dd4a05731d0c47b293b62b877ea',
+  bnc: '10cf91b7182bb283d7446cb56bb642fb0d06de9f8b372ac2197cc9ac07cd883f',
+  societe: 'd538ee38fe3fe74469583830d7395a4dff21b90a4422dd24ea9ec0e4a166597f',
+  consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
+  consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }
 
 describe('agent-comptable ferme le dossier dont le plan ne se lit pas, avant toute dépense', () => {

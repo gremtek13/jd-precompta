@@ -53,8 +53,10 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
   })
 
   it('le relevé part de TOUTES les préparées et n’est pas aveugle (plancher)', () => {
+    // Dix fichiers et 55 définitions depuis que les quatre migrations de la sortie d'un bien (26, 30, 33, 34) sont rangées dans
+    // l'export avec leur application : leurs refus vivent désormais au registre de l'export.
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
-    expect(definitions.length).toBeGreaterThanOrEqual(60)
+    expect(definitions.length).toBeGreaterThanOrEqual(55)
     // Plus aucune préparée ne tutoie depuis que la 42 (RL1) est rangée dans l'export (311) ; le scanner mord toujours (plus bas).
     expect(tutoyants.map((t) => t.fonction)).toEqual([])
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)

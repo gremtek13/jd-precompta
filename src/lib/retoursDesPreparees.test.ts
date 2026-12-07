@@ -1,3 +1,4 @@
+import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   type Dependance,
@@ -27,6 +28,27 @@ const PREPAREES = prepareesDuTableau(TABLEAU)
 const RELEVE = dependances(PREPAREES)
 const cle = (d: Pick<Dependance, 'a' | 'b'>) => `${d.a}←${d.b}`
 
+// LES QUATRE MIGRATIONS DE LA SORTIE D'UN BIEN, RANGÉES DANS L'EXPORT AVEC LEUR APPLICATION (07/12/2026) : sorties du tableau du
+// banc, leurs retours restent sous supabase/preparees/retour/ — le chemin d'un retour arrière, à rebours (34, 33, 30, 26). Leur chaîne
+// se relève donc encore, sur leurs textes de l'export (cherchés par leur nom : la version provisoire se renomme à celle de la ligne
+// d'historique) et leurs retours, avec les préparées qui restent : chaque retour se refuse tant qu'une migration qui dépend de la
+// sienne est en base.
+const LES_SORTIES = [
+  { no: '26', nom: 'sorties_d_immobilisations', retour: '20261204220100_retour_sorties_d_immobilisations.sql', apres: [] },
+  { no: '30', nom: 'ecritures_des_sorties', retour: '20261205000100_retour_ecritures_des_sorties.sql', apres: ['26'] },
+  { no: '33', nom: 'sorties_a_la_validation', retour: '20261205020100_retour_sorties_a_la_validation.sql', apres: ['26', '30'] },
+  { no: '34', nom: 'biens_sortis_figes', retour: '20261205030100_retour_biens_sortis_figes.sql', apres: ['26'] },
+] as const
+const EXPORT = new URL('../../supabase/schema/', import.meta.url).pathname
+const RANGEES = LES_SORTIES.map((s) => ({
+  no: s.no, apres: [...s.apres] as string[], retour: textePrepare(`retour/${s.retour}`),
+  fichiers: readdirSync(EXPORT).filter((n) => new RegExp(`^\\d{14}_${s.nom}\\.sql$`).test(n)),
+}))
+const SORTIES_RANGEES: PrepareeLue[] = RANGEES.map((r) => ({ no: r.no, apres: r.apres, retour: r.retour, texte: readFileSync(EXPORT + r.fichiers[0], 'utf8') }))
+const AVEC_LES_SORTIES = [...PREPAREES, ...SORTIES_RANGEES]
+const DES_SORTIES = (d: Pick<Dependance, 'a' | 'b'>) => LES_SORTIES.some((s) => s.no === d.a || s.no === d.b)
+const RELEVE_DES_SORTIES = dependances(AVEC_LES_SORTIES).filter(DES_SORTIES)
+
 /** Les dépendances que la garde du retour de A ne juge pas, chacune sa raison ; leur nombre est épinglé plus bas. */
 const EXCEPTIONS: Record<string, string> = {
   '16←17': 'INV3 ne lit INV4 — `provisions`, `provision_id`, `provision_cible_precedente` — que sous '
@@ -41,18 +63,18 @@ function fautes(releve: Dependance[]): Record<string, string[]> {
   return Object.fromEntries(releve.filter((d) => d.forme === null && !(cle(d) in EXCEPTIONS)).map((d) => [cle(d), d.manquants]))
 }
 
-/** Le relevé, une préparée du tableau remplacée par un autre texte (un défaut planté). */
-function releveAvec(no: string, change: Partial<Pick<PrepareeLue, 'texte' | 'retour'>>): Dependance[] {
-  const avant = PREPAREES.find((p) => p.no === no)
+/** Le relevé, une préparée du tableau (ou des sorties rangées) remplacée par un autre texte (un défaut planté). */
+function releveAvec(no: string, change: Partial<Pick<PrepareeLue, 'texte' | 'retour'>>, base: PrepareeLue[] = PREPAREES): Dependance[] {
+  const avant = base.find((p) => p.no === no)
   if (!avant) throw new Error(`La préparée ${no} n’est pas au tableau.`)
   const apres = { ...avant, ...change }
   expect(apres.texte + apres.retour, 'le défaut est planté').not.toBe(avant.texte + avant.retour)
-  return dependances(PREPAREES.map((p) => (p.no === no ? apres : p)))
+  return dependances(base.map((p) => (p.no === no ? apres : p)))
 }
 
 const R13 = PREPAREES.find((p) => p.no === '13')!.retour
-const R26 = PREPAREES.find((p) => p.no === '26')!.retour
-const R30 = PREPAREES.find((p) => p.no === '30')!.retour
+const R26 = SORTIES_RANGEES.find((p) => p.no === '26')!.retour
+const R30 = SORTIES_RANGEES.find((p) => p.no === '30')!.retour
 const LIA2 = PREPAREES.find((p) => p.no === '14')!.texte
 const FONCTIONS_D_INV3 = ['public.garder_inventaires_declares()', 'public.declarer_inventaire(uuid,integer)',
   'public.retirer_declaration_inventaire(uuid)', 'public.inventaire_a_jour(uuid)', 'public.inventaire_extourne_entiere(uuid)',
@@ -68,13 +90,14 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     // Dix-huit le 06/12/2026 ; seize depuis que le journal des exports (32, 298) et PARTND (27, 299) sont rangés dans l'export (07/12/2026) ;
     // quinze depuis les déductions du médecin (31, 300), le même jour ; vingt avec 35 à 39, préparées ; dix-sept depuis que 36,
     // 37 et 38 sont rangées (302 à 304, 08/12/2026) ; quinze depuis que 40 et 41 le sont (308, 309, 09/12/2026) ;
-    // quatorze depuis que 42 et 43 le sont (310, 311, collées, 10/12/2026).
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(14)
+    // quatorze depuis que 42 et 43 le sont (310, 311, collées, 10/12/2026) ; dix depuis les quatre des sorties (26, 30, 33, 34),
+    // rangées avec leur application, dont la chaîne se relève à part (plus bas).
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
     const trouvees = RELEVE.map(cle)
     // Les dépendances que la relecture a établies : un relevé qui en perdrait une serait aveugle, non juste.
-    for (const c of ['13←16', '13←17', '16←17', '26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)
+    for (const c of ['13←16', '13←17', '16←17']) expect(trouvees, c).toContain(c)
     if (TABLEAU.preparees.some((p) => p.no === '24') && TABLEAU.preparees.some((p) => p.no === '25')) expect(trouvees).toContain('24←25')
-    expect(trouvees.length).toBeGreaterThanOrEqual(7)
+    expect(trouvees.length).toBeGreaterThanOrEqual(3)
     // Chaque dépendance dit ce qu'elle cite, définition par définition.
     for (const d of RELEVE) expect(d.citations.length, cle(d)).toBeGreaterThan(0)
   })
@@ -133,12 +156,25 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     expect(fautes(releveAvec('13', { retour: apres }))).toEqual({ '13←16': pasEnTete, '13←17': pasEnTete })
   })
 
+  it('les sorties rangées : chacune une fois dans l’export, hors du tableau ; leur chaîne relevée, chaque retour gardé', () => {
+    for (const r of RANGEES) expect(r.fichiers, r.no).toHaveLength(1)
+    for (const s of LES_SORTIES) expect(TABLEAU.preparees.some((p) => p.no === s.no || p.fichier.endsWith(`_${s.nom}.sql`)), s.no).toBe(false)
+    const trouvees = RELEVE_DES_SORTIES.map(cle)
+    for (const c of ['26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)
+    expect(fautes(RELEVE_DES_SORTIES)).toEqual({})
+    // « Après » de chacune dit exactement les dépendances relevées entre elles : l'ordre de leur application, et de leurs retours à rebours.
+    for (const s of SORTIES_RANGEES) {
+      const relevees = RELEVE_DES_SORTIES.filter((d) => d.b === s.no && LES_SORTIES.some((x) => x.no === d.a)).map((d) => d.a).sort()
+      expect([...s.apres].sort(), `« Après » de ${s.no}`).toEqual(relevees)
+    }
+  })
+
   it('la chaîne des sorties : une présence retirée de la liste de 26, ou testée à l’envers dans 30, se voit', () => {
     const sansLaGardeB = R26.replace("      ('biens_sortis_figes', 'public.garder_bien_sorti()'),\n", '')
-    expect(fautes(releveAvec('26', { retour: sansLaGardeB }))).toEqual({ '26←34': ['public.garder_bien_sorti()'] })
+    expect(fautes(releveAvec('26', { retour: sansLaGardeB }, AVEC_LES_SORTIES).filter(DES_SORTIES))).toEqual({ '26←34': ['public.garder_bien_sorti()'] })
     const presence = "to_regprocedure('public.garder_sorties_a_la_validation()') is not null"
     for (const faux of ['false', presence.replace('is not null', 'is null'), `${presence} and false`]) {
-      expect(fautes(releveAvec('30', { retour: R30.replace(presence, faux) })), faux).toEqual({ '30←33': ['public.garder_sorties_a_la_validation()'] })
+      expect(fautes(releveAvec('30', { retour: R30.replace(presence, faux) }, AVEC_LES_SORTIES).filter(DES_SORTIES)), faux).toEqual({ '30←33': ['public.garder_sorties_a_la_validation()'] })
     }
   })
 

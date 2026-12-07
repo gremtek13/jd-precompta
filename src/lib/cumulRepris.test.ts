@@ -27,6 +27,10 @@ const RETOUR = leFichier(/^\d{14}_retour_cumul_repris_des_biens\.sql$/, ['../../
 const ESSAI = readFileSync(new URL('../../supabase/essais/cumulReprisDesBiens.sql', import.meta.url), 'utf8')
 const EXPORTEE = readdirSync(new URL('../../supabase/schema/', import.meta.url).pathname)
   .some((f) => /^\d{14}_cumul_repris_des_biens\.sql$/.test(f))
+// Sa version dans l'export (celle de sa ligne d'historique) ; préparée, aucune — tout l'export la précède alors.
+const VERSION_DU_CUMUL = readdirSync(new URL('../../supabase/schema/', import.meta.url).pathname)
+  .find((f) => /^\d{14}_cumul_repris_des_biens\.sql$/.test(f))?.slice(0, 14) ?? '99999999999999'
+const versionDuFichier = (chemin: string) => (chemin.split('/').pop() ?? '').slice(0, 14)
 const md5 = (texte: string) => createHash('md5').update(texte, 'utf8').digest('hex')
 /** Le corps d'une fonction tel que la base le garde (`prosrc`) : entre ses deux délimiteurs `$$` — ou jusqu'à la fin, pour
  *  une définition de l'export (`derniereDefinitionSql` en écarte le délimiteur fermant). */
@@ -160,9 +164,10 @@ describe('la migration cumul_repris_des_biens, son retour et son essai', () => {
   })
 
   it('remplace ecrire_dotation_amortissement depuis le corps exporté, et ne change que la dotation attendue', () => {
-    // La définition d'AVANT la migration : une fois collée, son fichier entre dans l'export, et la dernière définition serait
-    // la sienne (la levée simulée du 18/11/2026 l'a montré) — il est donc écarté, ce qui ne change rien tant qu'elle est préparée.
-    const avant = corps(derniereDefinitionSql('ecrire_dotation_amortissement', (f) => !/_cumul_repris_des_biens\.sql$/.test(f.chemin)),
+    // La définition d'AVANT la migration : celle des fichiers de l'export qui la PRÉCÈDENT dans l'ordre des versions. Une fois
+    // collée, son fichier entre dans l'export, et la dernière définition serait la sienne (la levée simulée du 18/11/2026 l'a
+    // montré) ; depuis le 07/12/2026, la n° 30 (`ecritures_des_sorties`, rangée après elle) la remplace à son tour.
+    const avant = corps(derniereDefinitionSql('ecrire_dotation_amortissement', (f) => versionDuFichier(f.chemin) < VERSION_DU_CUMUL),
       'ecrire_dotation_amortissement(')
     const apres = corps(MIGRATION, 'ecrire_dotation_amortissement(')
     // La garde de tête nomme le corps exporté ; le retour le rend, et sa garde de fin le vérifie.

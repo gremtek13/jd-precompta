@@ -8,7 +8,8 @@ import {
 import type { ModeComptable } from './types'
 import { LIBELLES_PAR_DEFAUT, planLuDe } from '../test/modeles'
 import { ROLES_DU_CHANGE } from './rolesDuChange'
-import { autresImpotsAuDefaut, changeAuDefaut } from '../test/rolesDeLaBase'
+import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
+import { autresImpotsAuDefaut, changeAuDefaut, sortieAuDefaut } from '../test/rolesDeLaBase'
 import { ROLE_AUTRES_IMPOTS } from './autresImpotsDesCotisations'
 
 // Le drapeau du change (ligne 31, lib/rolesDuChange.ts), joué par un accesseur : sans demande, l'état réel.
@@ -17,7 +18,13 @@ vi.mock('./rolesDuChange', async (original) => {
   const vrai = await original<typeof import('./rolesDuChange')>()
   return { ...vrai, get ECARTS_DE_REGLEMENT_PREVUS() { return drapeauDuChange.leve ?? vrai.ECARTS_DE_REGLEMENT_PREVUS } }
 })
-afterEach(() => { drapeauDuChange.leve = undefined })
+// Celui des écritures de la sortie d'une immobilisation (SORTIE3, lib/rolesDeLaSortie.ts), de même.
+const drapeauDesSorties = vi.hoisted(() => ({ leve: undefined as boolean | undefined }))
+vi.mock('./rolesDeLaSortie', async (original) => {
+  const vrai = await original<typeof import('./rolesDeLaSortie')>()
+  return { ...vrai, get ECRITURES_DES_SORTIES_PREVUES() { return drapeauDesSorties.leve ?? vrai.ECRITURES_DES_SORTIES_PREVUES } }
+})
+afterEach(() => { drapeauDuChange.leve = undefined; drapeauDesSorties.leve = undefined })
 
 // L'ASSISTANT LIT LE PLAN DU DOSSIER (ligne 43, étape PC3b). `agent-comptable` est auto-portée : elle recopie entre les
 // bornes `── DÉBUT/FIN PLAN DU DOSSIER` le catalogue des rôles (la clé, les racines, le rôle de tiers — jamais un compte
@@ -31,6 +38,7 @@ afterEach(() => { drapeauDuChange.leve = undefined })
 interface Copie {
   ROLES_DU_PLAN: readonly { role: string; racines: readonly string[]; deTiers: boolean }[]
   ROLES_DU_CHANGE: readonly { role: string; racines: readonly string[] }[]
+  ROLES_DE_LA_SORTIE: readonly { role: string; racines: readonly string[] }[]
   planDeLaReponse: (r: { data: unknown; error: unknown }) => LectureDuPlan
   modeleDuDossier: (d: { mode_comptable: ModeComptable; compte_notes_de_frais: string }, planLu: LectureDuPlan) => ModeleDuDossier
 }
@@ -57,21 +65,36 @@ function constanteDesAutresImpots(source: string): boolean {
   return trouvees[0][1] === 'true'
 }
 
-/** Le bloc, les constantes du change et des autres impôts de la source jointes en tête — ou réécrites dans l'état demandé. */
-function extraire(source: string, change: boolean = constanteDuChange(source), autresImpots: boolean = constanteDesAutresImpots(source)): Copie {
+// La constante des écritures des sorties de l'assistant (SORTIE3) : déclarée en tête du bloc AMORTISSEMENT, hors des bornes de ce
+// bloc-ci, qui la lit depuis le 07/12/2026 (les trois rôles de la sortie d'une immobilisation). Une ligne exactement.
+const LIGNE_DES_SORTIES = /^const ECRITURES_DES_SORTIES_PREVUES = (true|false)$/gm
+function constanteDesSorties(source: string): boolean {
+  const trouvees = [...source.matchAll(LIGNE_DES_SORTIES)]
+  expect(trouvees.length, 'la constante `ECRITURES_DES_SORTIES_PREVUES` de l’assistant est introuvable, ambiguë ou d’une autre forme').toBe(1)
+  return trouvees[0][1] === 'true'
+}
+
+/** Le bloc, les constantes du change, des autres impôts et des sorties de la source jointes en tête — ou réécrites dans l'état
+ *  demandé. */
+function extraire(
+  source: string, change: boolean = constanteDuChange(source), autresImpots: boolean = constanteDesAutresImpots(source),
+  sorties: boolean = constanteDesSorties(source),
+): Copie {
   const debut = source.indexOf('// ── DÉBUT PLAN DU DOSSIER')
   const fin = source.indexOf('// ── FIN PLAN DU DOSSIER')
   expect(debut, 'bornes du bloc PLAN DU DOSSIER introuvables — garde-fou à remettre à jour').toBeGreaterThan(-1)
   expect(fin).toBeGreaterThan(debut)
-  const bloc = `const ECARTS_DE_REGLEMENT_PREVUS = ${change}\nconst AUTRES_IMPOTS_DES_COTISATIONS_PREVUS = ${autresImpots}\n${source.slice(debut, fin)}`
+  const bloc = `const ECARTS_DE_REGLEMENT_PREVUS = ${change}\nconst AUTRES_IMPOTS_DES_COTISATIONS_PREVUS = ${autresImpots}\n`
+    + `const ECRITURES_DES_SORTIES_PREVUES = ${sorties}\n${source.slice(debut, fin)}`
   const js = ts.transpileModule(bloc, { compilerOptions: { target: ts.ScriptTarget.ES2022 } }).outputText
-  return new Function(`${js}\nreturn { ROLES_DU_PLAN, ROLES_DU_CHANGE, planDeLaReponse, modeleDuDossier }`)() as Copie
+  return new Function(`${js}\nreturn { ROLES_DU_PLAN, ROLES_DU_CHANGE, ROLES_DE_LA_SORTIE, planDeLaReponse, modeleDuDossier }`)() as Copie
 }
 
 const deployee = extraire(sourceDeployee())
 
 /** La réponse de `plan_du_dossier` pour un plan : une ligne par rôle du catalogue, dans son ordre, comme la base la rend —
- *  et, depuis la migration `autres_impots_des_cotisations` (19/11/2026, EXP58-Q6), le rôle des autres impôts, à son défaut. */
+ *  et, depuis la migration `autres_impots_des_cotisations` (19/11/2026, EXP58-Q6), le rôle des autres impôts, à son défaut ;
+ *  depuis `ecritures_des_sorties` (n° 30, 07/12/2026), les trois rôles de la sortie d'une immobilisation, à leur défaut. */
 function reponse(plan: PlanComptable, prefixes: Readonly<Record<string, string>>): { data: unknown; error: unknown } {
   return {
     data: [
@@ -80,6 +103,7 @@ function reponse(plan: PlanComptable, prefixes: Readonly<Record<string, string>>
         prefixe_auxiliaire: r.prefixeAuxiliaireDefaut === null ? null : prefixes[r.role], origine: 'application',
       })),
       { role: ROLE_AUTRES_IMPOTS.role, compte: ROLE_AUTRES_IMPOTS.compteDefaut, libelle: ROLE_AUTRES_IMPOTS.libelleDefaut, prefixe_auxiliaire: null, origine: 'application' },
+      ...ROLES_DE_LA_SORTIE.map((r) => ({ role: r.role, compte: r.compteDefaut, libelle: r.libelleDefaut, prefixe_auxiliaire: null, origine: 'application' })),
     ],
     error: null,
   }
@@ -92,7 +116,7 @@ function reponseDeLaBase(plan: PlanComptable, prefixes: Readonly<Record<string, 
   }))], error: null }
 }
 /** Le plan que la lecture rend : le drapeau du change levé, ses deux comptes en plus ; celui des autres impôts levé, le sien. */
-const avecLeChange = (plan: PlanComptable): PlanComptable => ({ ...plan, ...changeAuDefaut(), ...autresImpotsAuDefaut() })
+const avecLeChange = (plan: PlanComptable): PlanComptable => ({ ...plan, ...changeAuDefaut(), ...autresImpotsAuDefaut(), ...sortieAuDefaut() })
 const SANS_CHANGE = reponse(PLAN_PAR_DEFAUT, PREFIXES_DU_CATALOGUE)
 const JUSTE = reponseDeLaBase(PLAN_PAR_DEFAUT, PREFIXES_DU_CATALOGUE)
 const DECALEE = reponseDeLaBase(PLAN_DECALE, PREFIXES_DECALES)
@@ -293,5 +317,61 @@ describe('agent-comptable / bloc PLAN DU DOSSIER et les deux rôles du change (l
     expect.soft(source.split(oubli).length - 1).toBe(1)
     const sansExigence = extraire(source.replace(oubli, 'const duChange = ECARTS_DE_REGLEMENT_PREVUS ? [] : []'), true)
     expect(sansExigence.planDeLaReponse(SANS_CHANGE)).not.toEqual(planDeLaReponse(SANS_CHANGE))
+  })
+})
+
+// LES TROIS RÔLES DE LA SORTIE D'UNE IMMOBILISATION (SORTIE3, la migration n° 30) : la constante de l'assistant suit
+// `ECRITURES_DES_SORTIES_PREVUES` de src/lib/rolesDeLaSortie.ts, et dans CHACUN des deux états — l'application par l'accesseur,
+// la copie par sa constante réécrite —, chaque réponse se lit de même, celles qui les portent hors de leurs racines comprises.
+describe('agent-comptable / bloc PLAN DU DOSSIER et les trois rôles de la sortie d’une immobilisation (SORTIE3)', () => {
+  const sansSortie = avec(JUSTE, (ls) => ls.filter((l) => !ROLES_DE_LA_SORTIE.some((r) => r.role === l.role)))
+  const REPONSES_DE_LA_SORTIE: [string, { data: unknown; error: unknown }][] = [
+    ['avec les trois rôles, à leur défaut', JUSTE],
+    ['sans les trois rôles', sansSortie],
+    ['sans la créance sur cession', avec(JUSTE, (ls) => ls.filter((l) => l.role !== 'creances_sur_cessions'))],
+    ['une valeur cédée hors de sa racine', avec(JUSTE, changer('valeur_des_immobilisations_cedees', { compte: '675000' }))],
+    ['un produit de cinq chiffres', avec(JUSTE, changer('produits_des_cessions', { compte: '75700' }))],
+    ['une créance sous un sous-compte', avec(JUSTE, changer('creances_sur_cessions', { compte: '462100' }))],
+    ['un préfixe sur une créance', avec(JUSTE, changer('creances_sur_cessions', { prefixe_auxiliaire: 'CS' }))],
+    ...REPONSES,
+  ]
+
+  it('la constante de l’assistant est dans l’état du drapeau de l’application', async () => {
+    const { ECRITURES_DES_SORTIES_PREVUES } = await import('./rolesDeLaSortie')
+    expect(constanteDesSorties(sourceDeployee()),
+      'la constante `ECRITURES_DES_SORTIES_PREVUES` de l’assistant et celle de src/lib/rolesDeLaSortie.ts ne sont pas dans le même état : les lever ensemble, puis redéployer l’assistant')
+      .toBe(ECRITURES_DES_SORTIES_PREVUES)
+  })
+
+  it('recopie les trois rôles et leurs racines', () => {
+    expect(deployee.ROLES_DE_LA_SORTIE.map((r) => ({ role: r.role, racines: [...r.racines] })))
+      .toEqual(ROLES_DE_LA_SORTIE.map((r) => ({ role: r.role, racines: [...r.racines] })))
+  })
+
+  for (const leve of [false, true]) {
+    it(`lit chaque réponse comme src/lib, le drapeau ${leve ? 'levé' : 'baissé'}`, () => {
+      drapeauDesSorties.leve = leve
+      const copie = extraire(sourceDeployee(), undefined, undefined, leve)
+      for (const [nom, r] of REPONSES_DE_LA_SORTIE) expect(copie.planDeLaReponse(r), nom).toEqual(planDeLaReponse(r))
+      // Le témoin : levé, les trois rôles se lisent au plan, et leur absence est un motif ; baissé, ils sont ignorés.
+      const lu = planDeLaReponse(avec(JUSTE, changer('creances_sur_cessions', { compte: '462100' })))
+      expect(lu.plan?.creances_sur_cessions).toBe(leve ? '462100' : undefined)
+      expect(planDeLaReponse(sansSortie).motif === null).toBe(!leve)
+    })
+  }
+
+  it('attrape une copie qui ne juge plus la racine d’un rôle de la sortie, ou qui ne les exige plus', () => {
+    drapeauDesSorties.leve = true
+    const source = sourceDeployee()
+    const racine = '{ role: "valeur_des_immobilisations_cedees", racines: ["657"] }'
+    // Souples comme celui de `planter` : une ancre absente met le test en faute sans lever (derivesPlanteesDansLesFermetures).
+    expect.soft(source.split(racine).length - 1).toBe(1)
+    const horsRacine = avec(JUSTE, changer('valeur_des_immobilisations_cedees', { compte: '675000' }))
+    const derivee = extraire(source.replace(racine, '{ role: "valeur_des_immobilisations_cedees", racines: ["6"] }'), undefined, undefined, true)
+    expect(derivee.planDeLaReponse(horsRacine)).not.toEqual(planDeLaReponse(horsRacine))
+    const oubli = 'const deLaSortie = ECRITURES_DES_SORTIES_PREVUES ? ROLES_DE_LA_SORTIE : []'
+    expect.soft(source.split(oubli).length - 1).toBe(1)
+    const sansExigence = extraire(source.replace(oubli, 'const deLaSortie = ECRITURES_DES_SORTIES_PREVUES ? [] : []'), undefined, undefined, true)
+    expect(sansExigence.planDeLaReponse(sansSortie)).not.toEqual(planDeLaReponse(sansSortie))
   })
 })

@@ -349,7 +349,9 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // l'outil) rangés dans l'export ; puis 21 : la garde de tête d'ACCES1 (293, par l'outil) rangée à son tour. Puis 24 :
     // NDFREF et B6a préparées ; puis 23 : la garde de tête de PC6 (294, collée le 04/12/2026) rangée dans l'export. La garde de
     // tête de B6a (296, collée) rangée à son tour : le plancher reste à 23, les préparées du 04 et du 05/12/2026 l'excédant.
-    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(23)
+    // Puis 21 : les blocs des quatre migrations de la sortie d'un bien (26, 30, 33, 34) rangés dans l'export avec leur
+    // application, les préparées qui l'excédaient rangées avant elles (302 à 311).
+    expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(21)
   })
 
   it('aucune préparée ne crée dans un bloc un objet hors des cas nommés', () => {

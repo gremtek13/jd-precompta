@@ -5,8 +5,8 @@ import type { ModeComptable } from './types'
 
 // LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (conception 63, § 8 et § 9 ; SORTIE-Q9 (A) : au FEC dès la sortie, sous des
 // rôles neufs). Un module PUR, en centimes entiers : il compose l'écriture que `ecrire_sortie_d_immobilisation` (la migration
-// préparée n° 30, supabase/preparees/20261205000000_ecritures_des_sorties.sql) recompose en entiers et compare en multiensemble ;
-// il ne lit rien et n'écrit rien. Rien ne le branche encore : la fonction n'est pas en base (`ECRITURES_DES_SORTIES_PREVUES`).
+// n° 30, `ecritures_des_sorties`, rangée dans l'export, supabase/schema/) recompose en entiers et compare en multiensemble ;
+// il ne lit rien et n'écrit rien. Ses appelants ne le jouent que la fonction en base (`ECRITURES_DES_SORTIES_PREVUES` levé).
 //
 // LA RÈGLE, ses sources publiques :
 // - PCG (règlement ANC n° 2014-03 modifié par le n° 2022-06, exercices ouverts depuis le 1er janvier 2025), commentaire de la classe
