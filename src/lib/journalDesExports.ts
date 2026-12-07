@@ -14,7 +14,7 @@ import type { ExportVersUnLogiciel } from './types'
 // même logiciel (un jour commun suffit), et « une écriture de cette période a changé depuis » quand les lignes du FEC
 // d'aujourd'hui, sur les jours de l'export noté, n'ont plus son empreinte.
 //
-// L'EMPREINTE DES LIGNES (la recommandation (A) d'EXPPER-Q3, question ouverte : une empreinte de la période, jamais une par
+// L'EMPREINTE DES LIGNES (EXPPER-Q3 (A), tranchée par le cabinet le 04/12/2026 : une empreinte de la période, jamais une par
 // écriture) : le SHA-256 des lignes du FEC
 // RÉGLEMENTAIRE — celui que « Exporter FEC » télécharge, avant tout remplacement de caractère et indépendant des réglages du
 // profil — dont EcritureDate tombe dans la période, celles du journal des à-nouveaux écartées comme l'export les écarte
