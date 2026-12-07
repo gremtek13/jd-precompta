@@ -10,6 +10,7 @@
 // dit (comme `recuperationMotDePasse.ts`), et de ce qui part.
 import { CE_QUE_DONNE_UN_ACCES, libellesDesCases } from './droitsAcces'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
+import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
@@ -242,25 +243,34 @@ const CE_QUE_DONNE_LE_ROLE: Readonly<Record<RoleCabinetAdmin, string>> = {
 // sienne (`NOTES_DE_FRAIS_PREVUES`, étape B8) ; « Mes lettres de mission » (selon la case « Documents ») avec la sienne
 // (`lettres_du_client`, `DRAPEAU_DES_LETTRES_DU_CLIENT`, étape LM6) ; « Ma trésorerie » (selon la case « Banque ») avec son
 // drapeau (`TRESORERIE_A_90_JOURS_OFFERTE`, étape C8, sans migration).
+//
+// B6c (`LECTURES_DU_CLIENT_RESSERREES`) : « Mes informations », « Mon échéancier » et « Mes demandes » tiennent à la case
+// « Dossier » (`ROUTES_DU_DOSSIER_ENTIER`) ; elles ne sont plus de tout accès. `caseDossier` dit ce que l'appelant sait des accès
+// de la personne : `true`, tous la portent (les trois écrans se nomment hors des cases, comme hier) ; `false`, aucun ne la porte
+// (ils ne se nomment pas) ; `null`, la case n'est pas lue, ou diffère d'un accès à l'autre (ils se nomment parmi les écrans
+// « selon les cases »). Le drapeau baissé, la phrase d'hier, quelle que soit la valeur.
 export function ceQuePerdLeClientSelon(
   comptesEnBase: boolean, documentsEnBase: boolean, achatsEnBase: boolean, fraisEnBase: boolean, lettresEnBase: boolean,
-  tresorerieOfferte: boolean,
+  tresorerieOfferte: boolean, caseDossier: boolean | null, lecturesResserrees: boolean,
 ): string {
-  const selonLesCases = ['« Mes ventes »', '« Ma banque »', '« Mon analyse »', ...(tresorerieOfferte ? ['« Ma trésorerie »'] : []), '« Ma caisse »',
+  const horsDesCases = !lecturesResserrees || caseDossier === true
+  const dossierSelonLaCase = lecturesResserrees && caseDossier === null
+  const selonLesCases = [...(dossierSelonLaCase ? ['« Mes informations »', '« Mon échéancier »', ...(documentsEnBase ? ['« Mes demandes »'] : [])] : []),
+    '« Mes ventes »', '« Ma banque »', '« Mon analyse »', ...(tresorerieOfferte ? ['« Ma trésorerie »'] : []), '« Ma caisse »',
     ...(comptesEnBase ? ['« Mes comptes »'] : []), ...(documentsEnBase ? ['« Mes documents »'] : []),
     ...(lettresEnBase ? ['« Mes lettres de mission »'] : []),
     ...(achatsEnBase ? ['« Mes achats »'] : []), ...(fraisEnBase ? ['« Mes notes de frais »'] : [])]
   return "Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
     + "la personne perd son espace client — l'accueil, « Mes pièces » (le dépôt de ses pièces et de ses documents, ses "
-    + "réponses à vos précisions), « Mes informations », « Ma simulation », « Mon échéancier »"
-    + (documentsEnBase ? ', « Mes demandes »' : '')
+    + 'réponses à vos précisions), '
+    + (horsDesCases ? '« Mes informations », « Ma simulation », « Mon échéancier »' + (documentsEnBase ? ', « Mes demandes »' : '') : '« Ma simulation »')
     + ' et, selon les cases de ses accès, '
     + `${selonLesCases.slice(0, -1).join(', ')} et ${selonLesCases[selonLesCases.length - 1]} —, pour chacune de ses sociétés.`
 }
 
 export const CE_QUE_PERD_LE_CLIENT = ceQuePerdLeClientSelon(
   SITUATIONS_PUBLIEES_EXPORTEES, DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES,
-  lettresDuClientPrevues(), TRESORERIE_A_90_JOURS_OFFERTE)
+  lettresDuClientPrevues(), TRESORERIE_A_90_JOURS_OFFERTE, null, LECTURES_DU_CLIENT_RESSERREES)
 
 /** Ce qui reste : ses accès, en base, que l'application lui rouvre dès qu'il n'a plus de ligne d'équipe. */
 export const CE_QUI_RESTE_AU_CLIENT = "Ses accès restent dans l'onglet Accès de ses dossiers : la retirer de l'équipe "

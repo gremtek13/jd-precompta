@@ -59739,3 +59739,6 @@ gzip) : ouvrir un dossier coûtait 1 304 Kio au-delà de l'entrée (le morceau `
 198 pour la Vue d'ensemble ; l'entrée passe de 403 à 417 Kio (des modules communs sortis en petits morceaux, moins bien compressés),
 le tout de 1 983 à 2 102 Kio, en 253 morceaux au lieu de 106. Les tests qui montent la page chargent les onglets d'avance
 (`src/test/ongletsDuDossier.ts`) ; `DossierDetail.test.tsx` garde l'attente et l'avis dans l'onglet (deux mutations mordues).
+
+### 07/12/2026 — LA CONFIRMATION D'ENTRÉE DANS L'ÉQUIPE APRÈS B6C (SANS MIGRATION)
+`ceQuePerdLeClientSelon` range « Mes informations », « Mon échéancier » et « Mes demandes » hors des cases seulement si l'accès porte « Dossier » : deux paramètres obligatoires, `caseDossier` (`true` tous, `false` aucun, `null` non lue ou différente d'un accès à l'autre) et `lecturesResserrees` (baissé, la phrase d'hier). La page n'a aucune lecture des accès de la personne (le 409 de `create-team-member` ne porte que le marqueur) : `CE_QUE_PERD_LE_CLIENT` passe `null`, les trois écrans se nomment « selon les cases ». Aucune copie dans l'Edge Function ; rien à redéployer.

@@ -14,6 +14,7 @@ import { lettresDuClientPrevues } from './lettresDuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { TRESORERIE_A_90_JOURS_OFFERTE } from './tresorerieClient'
+import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
 import { extraireErreurFonction } from './invokeErreur'
 
 // CE QUE L'ÉCRAN DIT APRÈS UNE CRÉATION, selon ce que la fonction a fait du compte (décision du cabinet du 10/10/2026 :
@@ -275,7 +276,7 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
         + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre.",
     ])
     // Le drapeau baissé (l'état d'avant C4a), mot pour mot ; levé, « Mes comptes » s'y ajoute (le cas qui suit le vérifie).
-    expect(ceQuePerdLeClientSelon(false, false, false, false, false, false)).toBe("Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
+    expect(ceQuePerdLeClientSelon(false, false, false, false, false, false, true, false)).toBe("Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
       + "la personne perd son espace client — l'accueil, « Mes pièces » (le dépôt de ses pièces et de ses documents, ses "
       + "réponses à vos précisions), « Mes informations », « Ma simulation », « Mon échéancier » et, selon les cases de ses "
       + 'accès, « Mes ventes », « Ma banque », « Mon analyse » et « Ma caisse » —, pour chacune de ses sociétés.')
@@ -312,20 +313,43 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
       const nom = layout.match(new RegExp(`\\{ to: '${chemin}', titre: '([^']+)'`))?.[1]
       expect(nom, chemin).toBeDefined()
       const dit = nom === 'Accueil' ? "l'accueil" : `« ${nom} »`
-      expect(ceQuePerdLeClientSelon(true, true, true, true, true, true), chemin).toContain(dit)
+      expect(ceQuePerdLeClientSelon(true, true, true, true, true, true, true, true), chemin).toContain(dit)
       const [comptes, documents, achats, frais, lettres] = avecSaMigration[chemin] ?? [false, false, false, false, false]
-      expect(ceQuePerdLeClientSelon(comptes, documents, achats, frais, lettres, avecSonDrapeau.has(chemin)), chemin).toContain(dit)
+      expect(ceQuePerdLeClientSelon(comptes, documents, achats, frais, lettres, avecSonDrapeau.has(chemin), true, true), chemin).toContain(dit)
       if (chemin in avecSaMigration || avecSonDrapeau.has(chemin)) {
-        expect(ceQuePerdLeClientSelon(false, false, false, false, false, false), chemin).not.toContain(dit)
+        expect(ceQuePerdLeClientSelon(false, false, false, false, false, false, true, true), chemin).not.toContain(dit)
       }
     }
-    expect(ceQuePerdLeClientSelon(true, true, true, true, true, true)).toContain('« Mon échéancier », « Mes demandes » et, selon les cases de ses accès, '
+    expect(ceQuePerdLeClientSelon(true, true, true, true, true, true, true, true)).toContain('« Mon échéancier », « Mes demandes » et, selon les cases de ses accès, '
       + '« Mes ventes », « Ma banque », « Mon analyse », « Ma trésorerie », « Ma caisse », « Mes comptes », « Mes documents », « Mes lettres de mission », '
       + '« Mes achats » et « Mes notes de frais » —')
     expect(CE_QUE_PERD_LE_CLIENT).toBe(ceQuePerdLeClientSelon(
       SITUATIONS_PUBLIEES_EXPORTEES, DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES, lettresDuClientPrevues(),
-      TRESORERIE_A_90_JOURS_OFFERTE))
+      TRESORERIE_A_90_JOURS_OFFERTE, null, LECTURES_DU_CLIENT_RESSERREES))
   })
+
+  // B6c : « Mes informations », « Mon échéancier » et « Mes demandes » tiennent à la case « Dossier » (ROUTES_DU_DOSSIER_ENTIER).
+  it('les trois écrans du dossier entier ne se nomment hors des cases que si l’accès porte « Dossier »', () => {
+    const trois = ['« Mes informations »', '« Mon échéancier »', '« Mes demandes »']
+    const phrase = (dossier: boolean | null, resserrees: boolean) =>
+      ceQuePerdLeClientSelon(true, true, true, true, true, true, dossier, resserrees)
+    const avant_apres = (t: string) => t.split(' et, selon les cases de ses accès, ') as [string, string]
+    // Le drapeau baissé : la phrase d'hier, quelle que soit la case.
+    expect(phrase(false, false)).toBe(phrase(true, false))
+    expect(phrase(null, false)).toBe(phrase(true, false))
+    // Levé, avec la case : hors des cases, comme hier.
+    const [horsAvec, selonAvec] = avant_apres(phrase(true, true))
+    for (const t of trois) { expect(horsAvec).toContain(t); expect(selonAvec).not.toContain(t) }
+    // Levé, sans la case : nulle part.
+    for (const t of trois) expect(phrase(false, true)).not.toContain(t)
+    expect(phrase(false, true)).toContain('« Ma simulation »')
+    // Levé, case non lue ou différente d'un accès à l'autre : parmi les écrans « selon les cases », jamais hors d'eux.
+    const [horsNul, selonNul] = avant_apres(phrase(null, true))
+    for (const t of trois) { expect(horsNul).not.toContain(t); expect(selonNul).toContain(t) }
+    // Sans « Mes demandes » en base (B3a), l'écran ne se nomme ni d'un côté ni de l'autre.
+    expect(ceQuePerdLeClientSelon(true, false, true, true, true, true, null, true)).not.toContain('« Mes demandes »')
+  })
+
 
   it('le champ et le marqueur sont ceux que la fonction lit et écrit', () => {
     expect(source.match(/payload\.entreeConfirmee\b/g)).toHaveLength(1)
