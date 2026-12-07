@@ -36,6 +36,7 @@ import { CHAMPS_BNC_EXPORTES } from '../../lib/champsBncDuFec'
 import { lireLesChampsBnc, type LectureDesChampsBnc } from '../../lib/champsBncLecture'
 import { etatsDesLettragesManuels, lettrages, lettragesDesFactures, phraseDuLettrage, piecesLettreesALaMain, type LettrageDeLigne } from '../../lib/lettrage'
 import { estFigee } from '../../lib/validationExercice'
+import { refusDeLaNoteRembourseeAvecSaPart } from '../../lib/noteDeFraisEnTresorerie'
 import { lireTout } from '../../lib/lectureComplete'
 import { lireLesSoldesReportes } from '../../lib/soldesReportesLecture'
 import { absenceFec, genererPisteAuditCsv, nomFichierPisteAudit, pisteAudit, rupturesPisteAudit } from '../../lib/pisteAudit'
@@ -1035,7 +1036,9 @@ export default function EcrituresTab({
       return
     }
     // Une pièce que sa part personnelle retient (conception 64, § 8, point 3) : rien ne se retire ni ne s'écrit.
+    // PARTNDF-Q1 (A) : la note de l'exploitant à part qu'un ancien rapprochement fait payer par le relevé, retenue de même.
     const refusDeLaPart = refusDeLaPartPersonnelle(piece, parts, assujettiTva, modele)
+      ?? refusDeLaNoteRembourseeAvecSaPart(piece, paiements.get(piece.id) ?? [], parts, assujettiTva, modele.mode)
     if (refusDeLaPart !== null) {
       setError(refusDeLaPart)
       return

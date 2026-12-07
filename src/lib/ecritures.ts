@@ -16,6 +16,7 @@ import { dateLocaleDe } from './format'
 import { exemplaireDUneSource, type FacturesSources } from './facturesSources'
 import { libelleDUnePiece, type PieceLibellee } from './libellesDesVentes'
 import { PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
+import { refusDeLaNoteRembourseeAvecSaPart } from './noteDeFraisEnTresorerie'
 import type { ANouveau, Categorie, CompteNotesDeFrais, EcritureBrouillon, Piece } from './types'
 
 // Suggestions de compte PCG / poste 2035 par catégorie de dépense — un point de départ à
@@ -929,7 +930,10 @@ export function ecrituresAGenerer(
       generation.banquesInconnues.push({ piece, refus })
       continue
     }
+    // PARTNDF-Q1 (A) : la note de frais de l'exploitant qui porte une part et qu'un ancien rapprochement fait payer par le relevé
+    // est retenue comme une part qui ne se partage pas (`refusDeLaNoteRembourseeAvecSaPart`, lib/noteDeFraisEnTresorerie.ts).
     const refusDeLaPart = refusDeLaPartPersonnelle(piece, parts, assujettiTva, modele)
+      ?? refusDeLaNoteRembourseeAvecSaPart(piece, paiementsDeLaPiece, parts, assujettiTva, modele.mode)
     if (refusDeLaPart !== null) {
       generation.partsRetenues.push({ piece, refus: refusDeLaPart })
       continue

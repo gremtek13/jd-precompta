@@ -531,6 +531,35 @@ describe('EcrituresTab — la note de frais en trésorerie', () => {
     await waitFor(() => expect(faux.insertions).toHaveLength(1))
     expect(faux.insertions[0].lignes.map((l) => [l.compte, l.sens, l.montant])).toEqual([['606100', 'debit', 40], ['108000', 'credit', 40]])
   })
+
+  // PARTNDF-Q1 (A) : la note qui porte une part personnelle et qu'un ancien rapprochement fait payer par le relevé ne s'écrit
+  // pas — son écriture ne s'équilibrerait pas au FEC ; la génération la nomme sous « Générer », avec le remède, et
+  // « Régénérer » ne retire ni n'écrit rien.
+  const rapprochee = () => paiement({ id: 'l-remb', piece_id: 'p-note', montant: -40, libelle: 'VIR REMBOURSEMENT' })
+
+  it('retient la note à part rapprochée d’un remboursement, et la nomme sous « Générer » avec le remède', async () => {
+    poser({ pieces: [note({ part_personnelle_centimes: 1000 })], lignes_bancaires: [rapprochee()] })
+    monter()
+    const phrase = await screen.findByText(/retenue par sa part personnelle/)
+    expect(phrase.textContent).toMatch(/La note de frais de l’exploitant du 10\/03\/2025 \(40,00\s€\) porte une part personnelle/)
+    expect(phrase.textContent).toContain('le mouvement du 12/03/2025')
+    expect(phrase.textContent).toContain('annulez le rapprochement, puis classez le mouvement en mouvement personnel')
+    expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull()
+    expect(faux.insertions).toHaveLength(0)
+  })
+
+  it('« Régénérer » dit la même raison et ne retire rien de l’écriture d’avant', async () => {
+    poser({
+      pieces: [note({ part_personnelle_centimes: 1000 })], lignes_bancaires: [rapprochee()],
+      ecritures_brouillon: [ecriture({ piece_id: 'p-note', montant: 40, libelle: 'RESTAURANT' })],
+    })
+    monter()
+    const regenerer = await screen.findByRole('button', { name: 'Régénérer' })
+    await act(async () => { regenerer.click() })
+    await screen.findByText(/annulez le rapprochement, puis classez le mouvement en mouvement personnel/)
+    expect(faux.suppressions).toHaveLength(0)
+    expect(faux.insertions).toHaveLength(0)
+  })
 })
 
 // L'ÉCRITURE D'ACQUISITION (ligne 26.6, étape b) : la facture d'un bien s'écrit sur le compte d'immobilisation
