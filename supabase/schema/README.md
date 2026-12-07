@@ -1579,3 +1579,11 @@ Deux choses que ces fichiers ne recréent pas, et qu'il faut avoir sous la main 
 
 Le reste est dans `PLAN_DE_REPRISE.md`.
 APPLIQUÉE le 07/12/2026 sous `20261207140015` : la ligne d'historique `47d5231b…`, les deux corps `583d41f8…` et `1c9ca2c7…`, la table vide ; relevés en production et égaux au dépôt : la dérive, 298 fichiers, `e0ca6908aa9f4321949d2cad8254cd49` ; l'inventaire, 4 052 objets, `b24436deb2e773131a39651200f98b25` ; le socle non rejoué (aucune de ses tables touchée).
+
+**Par l'outil, `20261207144325_part_personnelle_des_pieces` (299, PARTND)** — appliquée le 07/12/2026 sur l'accord du cabinet
+(PARTND-migration (A)), texte inchangé à l'octet (une instruction, `986b85fd611f3a6719e1c303765bc37c`, l'empreinte du fichier
+préparé et de la ligne d'historique). Neuf colonnes nulles de `pieces`, la contrainte `pieces_part_personnelle`, la garde
+`garder_part_personnelle` et trois fonctions aux droits de l'appelant ; rien ne se retire. Relevés en production et égaux au
+dépôt : la dérive, 299 fichiers, `44142b859608117ad2eb8467ecda237c` ; l'inventaire, 4 067 objets,
+`04a8cb4530d86fdb65174a1e5f94694b` (quinze de plus) ; le socle non rejoué (86 `4936b53e…` côté dépôt, inchangé). Son retour reste
+dans `supabase/preparees/retour/` (destructif, à coller, refusé tant qu'une pièce porte une part).
