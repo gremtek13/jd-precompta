@@ -130,7 +130,11 @@ describe('le bouton du paquet d’archive', () => {
     const importent = (module: RegExp) => fichiers.filter((f) => module.test(readFileSync(f, 'utf8'))).sort()
     expect(importent(/from '\.\/PaquetDArchiveBouton'/)).toEqual(['src/pages/dossier/EcrituresTab.tsx'])
     // Chargé à sa première visite depuis le 07/12/2026 (`lazy(() => import(…))`) : l'import dynamique compte comme l'autre.
-    expect(importent(/(from |import\()'[./]*(dossier\/)?EcrituresTab'/)).toEqual(['src/pages/DossierDetail.tsx'])
+    // L'import vit dans la seule table des chargeurs, que la page du dossier et le préchargement de sa route lisent.
+    expect(importent(/(from |import\()'[./]*(dossier\/)?EcrituresTab'/)).toEqual(['src/pages/dossier/chargeursDesOnglets.ts'])
+    expect(importent(/from '[./]*(dossier\/)?chargeursDesOnglets'/)).toEqual([
+      'src/pages/DossierDetail.tsx', 'src/pages/dossier/PrechargementDeLOnglet.tsx',
+    ])
     // Aucun écran de l'espace client n'importe la lecture ni la fabrication ; l'onglet Écritures compte, avant le clic, les
     // pièces citées sans empreinte de dépôt (INAL3-Q1).
     // « Le FEC avec sa description » (lib pure, son bouton dans l'onglet Écritures seul) en reprend le nom de la documentation
