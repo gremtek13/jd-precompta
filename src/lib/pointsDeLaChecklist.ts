@@ -98,6 +98,7 @@ import {
   cibleDesIndemnitesJournalieres, detailDesIndemnitesJournalieres, indemnitesJournalieresAVerifier, LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER,
 } from './indemnitesJournalieresDUneAld'
 import { detailDesTerrainsAmortis, LIBELLE_TERRAINS_AMORTIS, terrainsAmortis } from './terrainAmorti'
+import { detailDesDureesEcarteesDeLeurNature, dureesEcarteesDeLeurNature, LIBELLE_DUREES_ECARTEES_DE_LEUR_NATURE } from './dureeEcarteeDeSaNature'
 import {
   assurancesVieAConfirmer, assurancesVieEnCharge, cibleDesAssurancesVie, detailDesAssurancesVieAConfirmer, detailDesAssurancesVieEnCharge,
   LIBELLE_ASSURANCES_VIE_A_CONFIRMER, LIBELLE_ASSURANCES_VIE_EN_CHARGE,
@@ -1524,6 +1525,18 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'terrains-amortis', label: LIBELLE_TERRAINS_AMORTIS, action: 'Voir le registre',
         nb: terrains.length, cible: 'immobilisations' as const, severite: 'attention' as const,
         detail: detailDesTerrainsAmortis(terrains),
+      }]
+    })(),
+    // ── UNE DURÉE D'AMORTISSEMENT ÉCARTÉE DE SA NATURE (AMT-009, comparaison n° 4 ; IMMO5-Q1 (A) ; lib/dureeEcarteeDeSaNature.ts) :
+    // un bien dont la durée s'écarte de plus de 20 % de celle de sa nature (BOI-BIC-AMT-10-40-10, § 40), la nature seule référence.
+    // Une attention, jamais un préalable, vers Immobilisations, sans exercice ; muette sur un registre ou des natures lus en partie.
+    ...(() => {
+      const biens = entreesDeLaRepriseDesBiensIncompletes !== null ? []
+        : dureesEcarteesDeLeurNature({ biens: immobilisations, natures, frontiere })
+      return [{
+        id: 'durees-ecartees-de-leur-nature', label: LIBELLE_DUREES_ECARTEES_DE_LEUR_NATURE, action: 'Voir le registre',
+        nb: biens.length, cible: 'immobilisations' as const, severite: 'attention' as const,
+        detail: detailDesDureesEcarteesDeLeurNature(biens),
       }]
     })(),
   ]

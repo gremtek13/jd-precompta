@@ -205,6 +205,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'indemnites-journalieres-a-verifier': 'recettes',
   // Un terrain que le registre amortit (AMT-003).
   'terrains-amortis': 'immobilisations',
+  // Une durée d'amortissement écartée de plus de 20 % de celle de sa nature (AMT-009, IMMO5-Q1).
+  'durees-ecartees-de-leur-nature': 'immobilisations',
   // Une assurance-vie classée en charge (BNC-066) : un classement de charge à revoir, au cycle des dépenses.
   'assurances-vie-en-charge': 'depenses',
   'assurances-vie-a-confirmer': 'depenses',

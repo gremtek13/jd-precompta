@@ -141,7 +141,9 @@ const ATTENDUES = {
   // Relevée de nouveau le 07/12/2026 (ASSVIE-Q1 (B)) : le point `assurances-vie-a-confirmer` (lib/assurancesVieEnCharge.ts) entre en
   // fin de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (0b6d7276…) : rien d'autre n'a changé, MANQUE3-Q1 (B)
   // compris (aucun forfait post-stationnement dans l'année tirée).
-  checklist: 'c70c792f8d9acb2ba23ba0ccdbfd35b553af9523b00d0079434b45ef858cdf4c',
+  // Relevée de nouveau le 07/12/2026 (IMMO5-Q1 (A)) : le point `durees-ecartees-de-leur-nature` (lib/dureeEcarteeDeSaNature.ts) entre
+  // en fin de liste. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (c70c792f…) : rien d'autre n'a changé.
+  checklist: '2e8172cf8f7ceff1fe46124fd6ea7ede6a602b22494d136d167707addda95421',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
