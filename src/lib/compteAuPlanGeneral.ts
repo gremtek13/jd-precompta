@@ -1,6 +1,7 @@
 // LE NUMÉRO D'UN COMPTE SAISI CONFRONTÉ AU PLAN COMPTABLE GÉNÉRAL (LPF-014, comparaison n° 7, rang 03). Module pur, sans
 // lecture ni écriture : il AVERTIT, il ne refuse rien — la base n'en refuse rien non plus, et une subdivision ouverte par
-// le dossier reste permise (ci-dessous).
+// le dossier reste permise (ci-dessous). La préparée 37 (PCG3-Q4 (A), en fin de module) fera refuser par la base les seuls
+// comptes d'écriture dont les trois premiers caractères ne sont pas des chiffres d'une classe 1 à 8.
 //
 // LA RÈGLE, LUE. LPF, art. A47 A-1, VII, 1°, champ 5 (CompteNum) : « Le numéro de compte, dont les trois premiers
 // caractères doivent correspondre à des chiffres respectant les normes du plan comptable français » (Légifrance, lu le
@@ -28,6 +29,8 @@
 // Ce qui ne répond à rien : une racine dont les deux premiers chiffres ne sont pas un compte du cadre (19, 24, 25, 30, 54
 // à 57, 73, 79 : « - » dans l'art. 1111-1) ; une classe 0 ou 9, que le plan général n'a pas ; la classe 8 (« comptes
 // spéciaux qui n'ont pas leur place dans les classes 1 à 7 ») existe, mais aucune écriture de l'application ne s'y range.
+
+import { accorder } from './pluriel'
 
 /** Les comptes à trois chiffres de l'art. 1121-1 (PCG consolidé au 1er janvier 2026), dans l'ordre du plan. */
 const RELEVE_DES_RACINES =
@@ -126,4 +129,54 @@ export function phraseDesComptesHorsDuPlan(comptes: readonly string[]): string |
   const liste = comptes.map((c) => c === '' ? '(vide)' : c).join(', ')
   return `Comptes hors du plan général : ${liste}. Leurs trois premiers chiffres ne sont pas un compte du ${SOURCE_DE_LA_LISTE}`
     + ' ; le FEC part tel quel, à vérifier (LPF, art. A47 A-1).'
+}
+
+// ── CE QUE LA BASE REFUSERA (PCG3-Q4 (A), tranchée le 07/12/2026 : « refuser en base les non-chiffres et les classes 0 et 9 ») ──
+// La migration préparée `compte_au_plan_general` (supabase/preparees/20261207210000_compte_au_plan_general.sql, la préparée
+// 37), PAS APPLIQUÉE : la contrainte `ecritures_brouillon_compte_au_plan_general` sur le compte de chaque ligne du brouillon,
+// où passe toute ligne du FEC. Elle ne refuse que ce qu'aucune lecture du plan ne sauve : des trois premiers caractères qui ne
+// sont pas des chiffres (LPF, art. A47 A-1, VII, 1°, champ 5), une classe 0 ou 9, que le cadre n'a pas (PCG, art. 1111-1) ;
+// la classe 8 passe (le cadre l'a), une racine absente de la liste aussi (art. 1131-1 : une subdivision) — l'avertissement
+// d'en haut les dit. La forme se juge sur le texte TEL QU'IL PART, jamais sur la saisie nettoyée : la base juge ce qu'elle
+// garde. compteAuPlanGeneralEnBase.test.ts confronte la forme, le nom et les mots au texte de la migration.
+
+/** Baissé jusqu'à la migration ; levé dans le même commit que son fichier rangé dans supabase/schema/. */
+export const COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU = false
+
+/** La contrainte que la migration pose, et la forme qu'elle admet (son motif POSIX, recopié à l'identique). */
+export const CONTRAINTE_DU_COMPTE_EN_BASE = 'ecritures_brouillon_compte_au_plan_general'
+export const FORME_ADMISE_PAR_LA_BASE = '^[1-8][0-9]{2}'
+const FORME_ADMISE = new RegExp(FORME_ADMISE_PAR_LA_BASE)
+
+/**
+ * Le refus de la base, dit avant le clic, ou nul : le compte d'une ligne du brouillon tel qu'il part. Des chiffres ASCII
+ * seulement (le `[0-9]` de la base) : un chiffre d'une autre écriture se refuse comme une lettre.
+ */
+export function refusDuCompteParLaBase(compte: string): string | null {
+  if (FORME_ADMISE.test(compte)) return null
+  return `Le compte « ${compte} » ne commence pas par trois chiffres d’une classe 1 à 8 : la base le refuse (LPF, art. A47 A-1 ;`
+    + ' PCG, art. 1111-1, qui n’a ni classe 0 ni classe 9).'
+}
+
+/**
+ * Le refus d'une restauration, avant la première écriture, sous la migration : les lignes du brouillon que la sauvegarde
+ * porte et que la base refuserait de réinsérer — sans quoi la restauration s'arrêterait à elles, le dossier à moitié écrit.
+ * Vide quand la migration n'est pas en base, ou quand toutes répondent.
+ */
+export function refusDesComptesALaRestauration(
+  contenu: Readonly<Record<string, readonly unknown[] | undefined>>, migrationEnBase: boolean,
+): string[] {
+  if (!migrationEnBase) return []
+  const refuses = new Set<string>()
+  let lignes = 0
+  for (const ligne of contenu.ecritures_brouillon ?? []) {
+    const compte = (ligne as { compte?: unknown } | null)?.compte
+    if (typeof compte === 'string' && FORME_ADMISE.test(compte)) continue
+    lignes += 1
+    refuses.add(typeof compte === 'string' ? compte : String(compte))
+  }
+  if (lignes === 0) return []
+  return [`La sauvegarde porte ${accorder(lignes, 'ligne')} du brouillon dont le compte ne commence pas par trois chiffres d’une`
+    + ` classe 1 à 8 (${[...refuses].map((c) => `« ${c} »`).join(', ')}) : la base ne les réinsère plus (PCG3-Q4). La`
+    + ' restauration s’arrêterait à elles, le dossier à moitié écrit ; elle se refuse donc avant toute écriture.']
 }
