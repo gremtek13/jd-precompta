@@ -183,6 +183,28 @@ describe('FactureAvoirModal — l’avoir passe par la base, d’un seul tenant'
   })
 })
 
+describe('FactureAvoirModal — le mandat de facturation (OEC9-Q4 (C))', () => {
+  it('le cabinet sans lettre qui porte le mandat : l’avis sous la date, à ses mots, et l’avoir reste offert', async () => {
+    faux.lignes = UNE_LIGNE
+    faux.lectureLignesRefusee = false
+    render(
+      <FactureAvoirModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]}
+        {...quiCree('cabinet')} missionsDuDossier={{ etat: 'lue', dossierClientId: 'd1', lettres: [] }}
+        dossierId="d1" factureOrigine={factureOrigine} credite={0} reglageDesVentes={NON_BASCULE} onClose={() => {}} onCreated={() => {}}
+      />,
+    )
+    await screen.findByDisplayValue(UNE_LIGNE[0].designation)
+    const avis = document.querySelector('[data-avis="mandat-de-facturation"]')
+    expect(avis?.textContent).toMatch(/Facturation au nom et pour le compte du client.*L’avoir se valide quand même\.$/)
+    expect(screen.getByRole('button', { name: "Valider l'avoir" })).toBeTruthy()
+  })
+
+  it('au client : aucun avis du mandat', async () => {
+    await monter({ espace: 'client' })
+    expect(document.querySelector('[data-avis="mandat-de-facturation"]')).toBeNull()
+  })
+})
+
 describe('FactureAvoirModal — ce que la base refuserait se dit avant le clic', () => {
   it('une facture déjà créditée en entier refuse l’avoir, sans rien envoyer', async () => {
     const bouton = await monter({ credite: 120 })

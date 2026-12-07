@@ -10,7 +10,7 @@ import { SIRET_VENDEUR, TVA_VENDEUR } from './facturesCii'
 // cabinet imprime comme mandataire. `quiCree` : ce que l'onglet passe à la fenêtre d'un avoir (le client n'y passe aucun nom).
 export const CABINET_DU_DOSSIER: LectureDuMandataire = { etat: 'lu', nom: 'Cabinet Fictif & Associés' }
 export const quiCree = (espace: 'cabinet' | 'client') =>
-  espace === 'cabinet' ? { espace, mandataire: CABINET_DU_DOSSIER } as const : { espace } as const
+  espace === 'cabinet' ? { espace, mandataire: CABINET_DU_DOSSIER, missionsDuDossier: null } as const : { espace } as const
 
 export const IBAN_ESSAI = 'FR7699999000010000000000600'
 export const BIC_ESSAI = 'ESSAFR10'

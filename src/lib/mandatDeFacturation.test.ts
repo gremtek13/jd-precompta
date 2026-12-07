@@ -15,7 +15,7 @@ const lettre = (p: Partial<LettreSansMontant> = {}): LettreSansMontant => ({
 })
 const lue = (lettres: LettreSansMontant[]): LectureDesMissions => ({ etat: 'lue', dossierClientId: A, lettres })
 const avis = (missions: LectureDesMissions | null, dateEmission = '2026-03-10', mandataire: LectureDuMandataire | null = LU) =>
-  avisDuMandatDeFacturation({ mandataire, missions, dossierId: A, dateEmission })
+  avisDuMandatDeFacturation({ mandataire, missions, dossierId: A, dateEmission, piece: 'facture' })
 
 describe('le mandat de facturation à la validation par le cabinet', () => {
   it('une lettre en vigueur à la date d’émission qui porte la mission : rien', () => {
@@ -64,5 +64,10 @@ describe('le mandat de facturation à la validation par le cabinet', () => {
     expect(avis(lue([]), '2026-03-10', { etat: 'sans_mandat' })).toBeNull()
     expect(avis(lue([]), '2026-03-10', { etat: 'illisible', motif: 'x' })).toBeNull()
     expect(avis(lue([]), '2026-03-10', null)).toBeNull()
+  })
+  it('l’avoir reçoit le même avis, à ses mots (OEC9-Q4 (C))', () => {
+    const texte = avisDuMandatDeFacturation({ mandataire: LU, missions: lue([]), dossierId: A, dateEmission: '2026-03-10', piece: 'avoir' })
+    expect(texte).toMatch(/^Aucune lettre de mission en vigueur le 10\/03\/2026 .* L’avoir se valide quand même\.$/)
+    expect(avisDuMandatDeFacturation({ mandataire: LU, missions: null, dossierId: A, dateEmission: '2026-03-10', piece: 'avoir' })).toBeNull()
   })
 })

@@ -435,7 +435,7 @@ export default function FactureFormModal(props: Props) {
   // vigueur à la date d'émission ne porte la mission qui facture au nom du client. Un avis sous la date et un paragraphe de la
   // confirmation ; jamais un refus.
   const avisDuMandat = props.espace === 'cabinet'
-    ? avisDuMandatDeFacturation({ mandataire: props.mandataire, missions: props.missionsDuDossier, dossierId, dateEmission })
+    ? avisDuMandatDeFacturation({ mandataire: props.mandataire, missions: props.missionsDuDossier, dossierId, dateEmission, piece: 'facture' })
     : null
   // La facture s'émet dès la réalisation de l'opération (CGI, art. 289, I-3 ; C. com., art. L441-9 ; lib/delaiDeFacturation.ts,
   // FAC-007) : un avis sous la date de l'opération, jamais un refus. Muet sur une facture d'acompte, ou tant qu'on ne sait pas
