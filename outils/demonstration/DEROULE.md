@@ -63,8 +63,10 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
     crédits de novembre et de décembre soient classés, ce que la séance ne fait pas. La montrer « en attente », et dire
     pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
-  contrôle, cases « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas pendant la
-  séance. Les trois dernières ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). La case « Caisse » et la
+  contrôle, cases « Dossier », « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas
+  pendant la séance. « Dossier » d'abord (B6, 06/12/2026) : un accès neuf naît sans elle, « Banque » et « Achats » la supposent
+  (l'onglet le dit avant le clic), et sans elle le praticien ne lit que ses propres dépôts, pas les pièces du dossier.
+  « Documents », « Achats » et « Notes de frais » ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). La case « Caisse » et la
   nature des recettes sont une question posée au cabinet, en attente de la réponse à DEMOCLI-Q1 ; le parcours du téléphone,
   geste par geste, est dans `DEROULE-CLIENT.md`.
 - Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
@@ -87,7 +89,7 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
   télécharge pas ici (aucune pièce n'a de fichier : le paquet refuse un original illisible). Le super-administrateur seul le
   retire — d'où l'intérêt de coller le script pour le cabinet dont le chef est aussi le super-administrateur. Puis recoller `demonstration.sql` (README.md, « Le script à coller ») et
   recréer l'accès client de démonstration, que la suppression emporte : son adresse, déjà un compte, se rattache après une
-  confirmation qui la nomme.
+  confirmation qui la nomme ; l'accès recréé est neuf, donc sans « Dossier » : recocher les six cases, « Dossier » d'abord.
 
 ## 1. Précomptabilité (sept minutes)
 
