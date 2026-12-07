@@ -1,6 +1,6 @@
 // LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I, EN BASE (conception 67, § 6, MEDS2). La migration
 // `deductions_du_medecin` (supabase/preparees/20261205010000_deductions_du_medecin.sql, PRÉPARÉE le 04/12/2026, pas appliquée — la
-// préparée 31, sur la recommandation (A) de MEDS1-Q8, que le cabinet n'a pas tranchée) pose la table où le cabinet déclare, par
+// préparée 31 ; MEDS1-Q8 (A), MEDS2-migration (A) et MEDS2-Q1 à Q3 (A), MEDS2-Q4 (B), tranchées le 07/12/2026) pose la table où le cabinet déclare, par
 // dossier et par exercice, les conditions des cases DF, DG et DH de la 2035-B : le secteur, la catégorie du barème du groupe III,
 // l'option des 2 % et la date de sa saisie (tenue par la base), les honoraires conventionnels du relevé SNIR, le dépôt de la 2035.
 // Sa policy est celle du cabinet, sans branche client ; sa garde fige la ligne d'une année validée ou figée. Les déductions se

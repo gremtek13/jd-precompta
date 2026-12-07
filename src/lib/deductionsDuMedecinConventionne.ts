@@ -30,7 +30,7 @@ export type CategorieDuGroupeIII =
   | 'omnipraticien'
   | 'specialiste_medical'
   // Imprimé « Chirurgiens et spécialistes médicaux » au barème ; le § 20 de BOI-BNC-SECT-40 nomme « chirurgiens, spécialistes
-  // chirurgicaux ». Lecture retenue sous réserve (MEDS1-Q4).
+  // chirurgicaux ». Lecture retenue par le cabinet le 07/12/2026 (MEDS1-Q4 (A)), la catégorie qu'il choisit.
   | 'chirurgien'
   | 'electroradiologiste_qualifie'
 

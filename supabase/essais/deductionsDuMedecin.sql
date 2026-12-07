@@ -12,6 +12,10 @@
 --      valeur des trois listes, la change et la retire ; la date de la saisie de l'option tenue par la base (nulle sans option,
 --      celle qui est dite à la pose, l'instant de chaque changement de l'option, et rien d'autre ne la déplace) ; `modifiee_le`
 --      tenue par la base ; le client ne la pose pas (la porte, 42501), ne la voit, ne la change ni ne la retire ;
+--   6. MEDS2-Q4 (B), tranchée le 07/12/2026 : l'auteur, la création, `modifiee_le` et la date de l'option tenus par la base —
+--      le membre d'équipe des essais (outils/membre-d-essai/, pas super-administrateur, assigné à DA dans la transaction) les
+--      dit, la base les remplace ; le chef, super-administrateur (la restauration), les redit à l'insertion, gardés ; une
+--      modification ne déplace ni l'auteur ni la création, pas même celle du super-administrateur ;
 --   3. LES REFUS DE LA GARDE : une ligne qui change de dossier ou d'année ;
 --   4. LES CONTRAINTES DE LIGNE, chacune sous son nom : une seconde ligne de la même année, une année hors de 2023 à 2100, un
 --      secteur, une catégorie ou un dépôt hors de leur liste, des honoraires négatifs ou au-delà de 999 999 999 999 centimes ;
@@ -29,6 +33,8 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  -- Le membre d'équipe des essais (ESSAIS-Q1), qui n'est pas super-administrateur : la base impose ce qu'il dit des traces.
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   da constant text := 'c0e31000-0000-4000-8000-0000000000d1';
   ds constant text := 'c0e31000-0000-4000-8000-0000000000d2';
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
@@ -44,6 +50,9 @@ declare
   -- La ligne de 2026 dont l'option {O} est dite AVEC sa date (la forme d'une restauration).
   datee constant text := $q$insert into deductions_du_medecin (dossier_id, annee, option_2_pourcent, option_2_pourcent_saisie_le,
     honoraires_conventionnels_centimes) values ('{DA}', 2026, {O}, '2001-02-03 04:05:06+00', 2500000);$q$;
+  -- La même, posée sous la session du super-administrateur (le chef) : la forme d'une restauration, qui garde la date (MEDS2-Q4 (B)).
+  restauree constant text := $q$select set_config('request.jwt.claims', '{"sub": "{CHEF}", "role": "authenticated"}', true);$q$
+    || datee || $q$ select set_config('request.jwt.claims', '', true);$q$;
   de_da constant text := $q$ from deductions_du_medecin where dossier_id = '{DA}')$q$;
   e record; v_code text; v_msg text; v_obs text; v_textes text[];
   verdicts jsonb := '[]'::jsonb;
@@ -58,6 +67,7 @@ begin
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values
       (da::uuid, 'ESSAI DEDUCTIONS DA', cabinet, 'tresorerie', '455000'),
       (ds::uuid, 'ESSAI DEDUCTIONS DS', cabinet, 'tresorerie', '455000');
+    insert into dossier_assignations (dossier_id, user_id) values (da::uuid, membre::uuid);
 
     -- Une étape : {rang, étape, ce que le PROPRIÉTAIRE pose d'abord, qui fait le geste (`chef` ou `client` sous la RLS,
     -- `proprio` hors d'elle), le geste, ce qu'on relit, le code attendu (`OK` : accepté) et ce qu'on relit, ou les mots du refus
@@ -104,11 +114,11 @@ begin
       (5, '2d. l''option non dite : sa date reste nulle, même dite',
         null, 'chef', replace(datee, '{O}', 'null'),
         $q$(select (option_2_pourcent_saisie_le is null)::text$q$ || de_da, 'OK', 'true'),
-      (6, '2e. l''option dite avec sa date (la forme d''une restauration) : la date est gardée',
+      (6, '2e. le super-administrateur (le chef : la restauration) dit l''option avec sa date : la date est gardée (MEDS2-Q4 (B))',
         null, 'chef', replace(datee, '{O}', 'false'),
         $q$(select option_2_pourcent::text || ' ' || (option_2_pourcent_saisie_le = '2001-02-03 04:05:06+00')::text$q$ || de_da, 'OK', 'false true'),
       (7, '2f. une autre donnée change, l''option non : sa date ne bouge pas, même dite',
-        replace(datee, '{O}', 'true'), 'chef',
+        replace(restauree, '{O}', 'true'), 'chef',
         $q$update deductions_du_medecin set honoraires_conventionnels_centimes = 100, option_2_pourcent_saisie_le = '2010-01-01' where dossier_id = '{DA}';$q$,
         $q$(select (option_2_pourcent_saisie_le = '2001-02-03 04:05:06+00')::text || ' ' || honoraires_conventionnels_centimes$q$ || de_da, 'OK', 'true 100'),
       (8, '2g. l''option change : la base la date de l''instant',
@@ -200,7 +210,29 @@ begin
                  || 'from exercices_valides where dossier_id = ''{DA}''';
              end if; end $p$;$q$,
         'proprio', $q$delete from dossiers where id = '{DA}';$q$,
-        $q$(select count(*)::text$q$ || de_da, 'OK', '0')
+        $q$(select count(*)::text$q$ || de_da, 'OK', '0'),
+      (33, '6. le membre de l''équipe (pas super-administrateur) dit la date de l''option, l''auteur, la création et la modification : la base les remplace',
+        null, 'membre', $q$insert into deductions_du_medecin (dossier_id, annee, option_2_pourcent, option_2_pourcent_saisie_le, cree_par, cree_le,
+          modifiee_le) values ('{DA}', 2026, true, '2001-02-03 04:05:06+00', '{CHEF}', '2001-02-03 04:05:06+00', '2001-02-03 04:05:06+00');$q$,
+        $q$(select (option_2_pourcent_saisie_le = now())::text || ' ' || (cree_par = '{MEMBRE}')::text || ' ' || (cree_le = now())::text
+             || ' ' || (modifiee_le = now())::text$q$ || de_da, 'OK', 'true true true true'),
+      (34, '6b. le super-administrateur (le chef : la restauration) les redit : gardés',
+        null, 'chef', $q$insert into deductions_du_medecin (dossier_id, annee, option_2_pourcent, option_2_pourcent_saisie_le, cree_par, cree_le,
+          modifiee_le) values ('{DA}', 2026, true, '2001-02-03 04:05:06+00', '{MEMBRE}', '2001-02-03 04:05:06+00', '2001-02-03 04:05:06+00');$q$,
+        $q$(select (option_2_pourcent_saisie_le = '2001-02-03 04:05:06+00')::text || ' ' || (cree_par = '{MEMBRE}')::text
+             || ' ' || (cree_le = '2001-02-03 04:05:06+00')::text || ' ' || (modifiee_le = '2001-02-03 04:05:06+00')::text$q$ || de_da,
+        'OK', 'true true true true'),
+      (35, '6c. le super-administrateur la modifie : ni l''auteur ni la création ne bougent, la modification avance',
+        replace(restauree, '{O}', 'true'), 'chef',
+        $q$update deductions_du_medecin set cree_par = '{MEMBRE}', cree_le = '2000-01-01', modifiee_le = '2000-01-01' where dossier_id = '{DA}';$q$,
+        $q$(select (cree_par = '{CHEF}')::text || ' ' || (cree_le = now())::text || ' ' || (modifiee_le = now())::text$q$ || de_da,
+        'OK', 'true true true'),
+      (36, '6d. le membre de l''équipe la modifie : ni l''auteur ni la création ne bougent, la modification avance',
+        replace(ligne, '{A}', '2026'), 'membre',
+        $q$update deductions_du_medecin set cree_par = '{MEMBRE}', cree_le = '2000-01-01', modifiee_le = '2000-01-01',
+             honoraires_conventionnels_centimes = 1 where dossier_id = '{DA}';$q$,
+        $q$(select (cree_par is null)::text || ' ' || (cree_le = now())::text || ' ' || (modifiee_le = now())::text || ' '
+             || honoraires_conventionnels_centimes$q$ || de_da, 'OK', 'true true true 1')
     ) as v(rang, etape, pose, qui, geste, relu, code, attendu) order by rang
     loop
       v_code := 'OK';
@@ -210,16 +242,16 @@ begin
         v_textes := array[e.pose, e.geste, e.relu, e.attendu];
         for i in 1 .. 4 loop
           if v_textes[i] is null then continue; end if;
-          v_textes[i] := replace(replace(replace(v_textes[i], '{DA}', da), '{DS}', ds), '{CHEF}', chef);
+          v_textes[i] := replace(replace(replace(replace(v_textes[i], '{DA}', da), '{DS}', ds), '{CHEF}', chef), '{MEMBRE}', membre);
         end loop;
         if v_textes[1] is not null then
           execute v_textes[1];
         end if;
         begin
           if v_textes[2] is not null then
-            if e.qui in ('chef', 'client') then
+            if e.qui in ('chef', 'client', 'membre') then
               execute 'set local role authenticated';
-              perform set_config('request.jwt.claims', json_build_object('sub', case e.qui when 'chef' then chef else client end,
+              perform set_config('request.jwt.claims', json_build_object('sub', case e.qui when 'chef' then chef when 'membre' then membre else client end,
                 'role', 'authenticated')::text, true);
             end if;
             execute v_textes[2];

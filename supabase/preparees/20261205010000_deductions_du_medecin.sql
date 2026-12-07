@@ -1,6 +1,7 @@
 -- LES DONNÉES DES DÉDUCTIONS DU MÉDECIN CONVENTIONNÉ DE SECTEUR I, EN BASE (conception 67, § 6, MEDS2) — PRÉPARÉE le 04/12/2026,
--- PAS APPLIQUÉE : elle suit la recommandation (A) de MEDS1-Q8, que le cabinet n'a pas tranchée. Par l'outil : elle ne contient
--- aucune suppression. Rien de ce qui existe ne change : une table, sa policy, deux déclencheurs (sa garde et la porte d'accès),
+-- PAS APPLIQUÉE : MEDS1-Q8 (A) et MEDS2-migration (A), tranchées le 07/12/2026 (l'appliquer avec la sauvegarde et la lecture),
+-- comme MEDS2-Q1 à Q3 (A) ; MEDS2-Q4 (B) le même jour : la garde impose l'auteur et les dates de la ligne, sauf à l'insertion du
+-- super-administrateur (la restauration). Par l'outil : elle ne contient aucune suppression. Rien de ce qui existe ne change : une table, sa policy, deux déclencheurs (sa garde et la porte d'accès),
 -- une fonction, et, sous condition, la restrictive `deux_facteurs` s'ajoutent ; aucune ligne, aucune colonne ni aucun objet
 -- existant ne se retire ni ne change. Son retour : supabase/preparees/retour/20261205010100_retour_deductions_du_medecin.sql. Son
 -- essai : supabase/essais/deductionsDuMedecin.sql (une réplique, une transaction) ; puis rls.sql. Le drapeau :
@@ -17,8 +18,10 @@
 -- propres mots (« … manque »), jamais un défaut : le secteur, la catégorie, l'option des 2 %, les honoraires conventionnels (en
 -- centimes entiers, comme `saisies_2035`) et le dépôt de la 2035 ; et la date de la saisie de l'option
 -- (`option_2_pourcent_saisie_le`), tenue par la base : l'option se prend « a priori, au 1er janvier de l'année » (§ 130), la base
--- date chaque changement de l'option sans le juger (hypothèse H8 de la conception). À la pose, une date dite est gardée (la
--- restauration la redonne), comme `cree_le` ; ensuite, seul un changement de l'option la remplace.
+-- date chaque changement de l'option sans le juger (hypothèse H8 de la conception ; MEDS3-Q4 (A) : l'écran la montre sans la
+-- juger). À la pose, la base la date de l'instant, comme `cree_le`, `modifiee_le` et l'auteur (`cree_par`) : une date dite n'est
+-- gardée qu'à l'insertion du super-administrateur, la restauration qui la redonne (MEDS2-Q4 (B)) ; ensuite, seul un changement de
+-- l'option la remplace, et une modification ne déplace ni l'auteur ni la création.
 -- CE QU'ELLE NE GARDE PAS, ce que le module lit d'ailleurs : l'année (la clé de la ligne) ; le régime (une ligne ne sert qu'à la
 -- 2035, qui EST la déclaration contrôlée : MEDS4 passera `declaration_controlee`) ; le mode d'exercice (la forme juridique du
 -- dossier, MEDS2-Q2) ; les frais que couvrent les 2 % inscrits en charges (MEDS3, lus des écritures, MEDS1-Q9) ; les recettes
@@ -37,8 +40,8 @@
 --      les 2 % (MEDS5), et passerait alors par une fonction, présentée au cabinet avant d'être appliquée.
 --   3. La garde `garder_deductions_du_medecin` (security definer, aucun rôle de session ne l'exécute) : sous le verrou PARTAGÉ de
 --      la validation, la ligne d'une année validée ou figée (au plus tard la frontière) ne se pose, ne change ni ne se retire, pour
---      tout auteur, la suppression du dossier exceptée ; une ligne ne change ni de dossier ni d'année ; la date de la saisie de
---      l'option et `modifiee_le` tenues par la base.
+--      tout auteur, la suppression du dossier exceptée ; une ligne ne change ni de dossier ni d'année ; l'auteur, la création,
+--      `modifiee_le` et la date de la saisie de l'option tenus par la base, sauf à l'insertion du super-administrateur (MEDS2-Q4 (B)).
 --   4. La porte d'accès devant les gardes, EN CLAIR (GARDES-Q1, en production depuis le 15/11/2026), et la restrictive
 --      `deux_facteurs` si `deux_facteurs_satisfaits()` est déjà en base.
 --
@@ -61,14 +64,15 @@ begin
     raise exception 'deductions_du_medecin : la porte d''accès devant les gardes (acces_avant_les_gardes) manque : relire la base.';
   end if;
   -- Les fonctions qu'elle appelle, à l'empreinte de leur corps (les retours chariot écartés), relevées le 04/12/2026 sur une copie
-  -- de réplique égale à la production (294).
+  -- de réplique égale à la production (294), et `is_super_admin()` le 07/12/2026, en production (299) ; les six d'abord, inchangées.
   for v_f in select x.f from (values
       ('admin_du_dossier(uuid)', '30e9b7246cb939741fe58f4ffc27adf4'),
       ('cle_validation(uuid)', 'bcbb03363036aa6aa037c0b829e3382f'),
       ('frontiere_validation(uuid)', '24a04846471ec5e8cdbae6f3b9f4a2e8'),
       ('exercice_fige(uuid, integer)', 'b70cbdd4a870f5e17e8e4c6851506bdc'),
       ('retour_declencheur(text, anyelement, anyelement)', 'bc80cac6efe46d15f86d1820eb56c47e'),
-      ('acces_avant_les_gardes()', 'a9296ffcbe160a66a6c377a1e97cdde8')) as x(f, empreinte)
+      ('acces_avant_les_gardes()', 'a9296ffcbe160a66a6c377a1e97cdde8'),
+      ('is_super_admin()', 'a9159138778422a43ba8d8c21240c9bb')) as x(f, empreinte)
     where (select md5(replace(p.prosrc, chr(13) || chr(10), chr(10))) from pg_proc p where p.oid = to_regprocedure('public.' || x.f))
           is distinct from x.empreinte
   loop
@@ -97,7 +101,7 @@ create table public.deductions_du_medecin (
   -- BOI-BNC-SECT-40, § 1, § 30, § 100 : le secteur I (droit à dépassement compris), le secteur II, le non conventionné.
   constraint deductions_du_medecin_secteur check (secteur is null
     or secteur = any (array['secteur_1', 'secteur_2', 'non_conventionne'])),
-  -- BOI-BAREME-000025 : les quatre barèmes du groupe III (la troisième catégorie lue sous réserve, MEDS1-Q4).
+  -- BOI-BAREME-000025 : les quatre barèmes du groupe III (la troisième lue « chirurgiens et spécialistes chirurgicaux », MEDS1-Q4 (A)).
   constraint deductions_du_medecin_categorie check (categorie is null
     or categorie = any (array['omnipraticien', 'specialiste_medical', 'chirurgien', 'electroradiologiste_qualifie'])),
   -- Le total des honoraires conventionnels de l'année, en centimes entiers (la borne de `saisies_2035_centimes`).
@@ -111,7 +115,7 @@ alter table public.deductions_du_medecin enable row level security;
 comment on table public.deductions_du_medecin is
   'Conception 67 (MEDS2) : par dossier et par exercice, ce que le cabinet déclare des conditions des déductions du médecin conventionné de secteur I (cases DF, DG, DH de la 2035-B) — le secteur, la catégorie du barème du groupe III, l''option des 2 % et la date de sa saisie, les honoraires conventionnels du relevé SNIR, le dépôt de la 2035. Les déductions se calculent (src/lib/deductionsDuMedecinConventionne.ts), elles ne se rangent pas. Aucune branche client. Figée par la validation de son exercice.';
 comment on column public.deductions_du_medecin.option_2_pourcent_saisie_le is
-  'Tenue par la base : l''instant où l''option des 2 % a été dite ou changée pour la dernière fois (BOI-BNC-SECT-40, § 130 : une option a priori, au 1er janvier) ; nulle sans option dite. À la pose, une date dite est gardée (la restauration).';
+  'Tenue par la base : l''instant où l''option des 2 % a été dite ou changée pour la dernière fois (BOI-BNC-SECT-40, § 130 : une option a priori, au 1er janvier) ; nulle sans option dite. Une date dite n''est gardée qu''à l''insertion du super-administrateur (la restauration, MEDS2-Q4 (B)).';
 comment on column public.deductions_du_medecin.honoraires_conventionnels_centimes is
   'Le total des honoraires conventionnels de l''année, du relevé SNIR, en centimes : l''assiette du groupe III et des 3 % (BOI-BNC-SECT-40, § 160 ; dépassements DE et DP exclus, MEDS1-Q3) ; nul tant qu''il n''est pas dit.';
 
@@ -123,6 +127,7 @@ create function public.garder_deductions_du_medecin() returns trigger
 language plpgsql security definer set search_path = public as $$
 declare
   v_frontiere date;
+  v_restauration boolean;
 begin
   if tg_op <> 'INSERT' then
     -- La suppression du dossier emporte tout (la cascade) : rien à juger.
@@ -152,8 +157,21 @@ begin
     raise exception '% : les données des déductions du médecin ne s''y saisissent plus.',
       public.exercice_fige(new.dossier_id, new.annee) using errcode = '23514';
   end if;
-  -- La date de la saisie de l'option des 2 % : nulle sans option ; à la pose, celle qui est dite (la restauration), sinon
-  -- l'instant ; ensuite, l'instant de chaque changement de l'option, et rien d'autre ne la déplace.
+  -- MEDS2-Q4 (B), tranchée le 07/12/2026 : l'auteur, la création, la dernière modification et la date de la saisie de l'option
+  -- sont tenus par la base pour tout auteur ; seule l'insertion du super-administrateur (la restauration) redonne ceux qu'elle a
+  -- lus. Une modification ne déplace ni l'auteur ni la création, pas même celle du super-administrateur.
+  v_restauration := tg_op = 'INSERT' and public.is_super_admin();
+  if tg_op = 'UPDATE' then
+    new.cree_par := old.cree_par;
+    new.cree_le := old.cree_le;
+    new.modifiee_le := now();
+  elsif not v_restauration then
+    new.cree_par := auth.uid();
+    new.cree_le := now();
+    new.modifiee_le := now();
+  end if;
+  -- La date de la saisie de l'option des 2 % : nulle sans option ; à la pose, l'instant (à la restauration, celle qu'elle
+  -- redit) ; ensuite, l'instant de chaque changement de l'option, et rien d'autre ne la déplace.
   if new.option_2_pourcent is null then
     new.option_2_pourcent_saisie_le := null;
   elsif tg_op = 'UPDATE' then
@@ -162,11 +180,8 @@ begin
     else
       new.option_2_pourcent_saisie_le := old.option_2_pourcent_saisie_le;
     end if;
-  elsif new.option_2_pourcent_saisie_le is null then
+  elsif not v_restauration or new.option_2_pourcent_saisie_le is null then
     new.option_2_pourcent_saisie_le := now();
-  end if;
-  if tg_op = 'UPDATE' then
-    new.modifiee_le := now();
   end if;
   return new;
 end;
@@ -175,7 +190,7 @@ create trigger deductions_du_medecin_garde before insert or update or delete on 
   for each row execute function public.garder_deductions_du_medecin();
 revoke execute on function public.garder_deductions_du_medecin() from public, anon, authenticated;
 comment on function public.garder_deductions_du_medecin() is
-  'Conception 67 (MEDS2) : la ligne d''une année validée ou figée ne se pose, ne change ni ne se retire ; une ligne ne change ni de dossier ni d''année ; la date de la saisie de l''option des 2 % et modifiee_le tenues par la base.';
+  'Conception 67 (MEDS2) : la ligne d''une année validée ou figée ne se pose, ne change ni ne se retire ; une ligne ne change ni de dossier ni d''année ; l''auteur, la création, modifiee_le et la date de la saisie de l''option des 2 % tenus par la base, sauf à l''insertion du super-administrateur (la restauration, MEDS2-Q4 (B)).';
 
 -- ══ 3. La double authentification exigée, si elle est déjà en base ══
 do $deux_facteurs$
