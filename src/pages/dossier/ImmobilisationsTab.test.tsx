@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImmobilisationsTab from './ImmobilisationsTab'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
+import { phraseDuLocalEtDuMateriel } from '../../lib/localEtMaterielProfessionnels'
 import type { Categorie, EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from '../../lib/types'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { NON_VALIDEE } from '../../test/ecritures'
@@ -825,6 +826,22 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
     await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
     expect(screen.queryByText(/Une subvention d’équipement/)).toBeNull()
+  })
+
+  // FRA-029 et FRA-033 (lib/localEtMaterielProfessionnels.ts) : le local, le matériel loué et l'entretien, sous la subvention.
+  it('dit le local du propriétaire, le matériel loué et l’entretien, sous la subvention d’équipement', async () => {
+    poser([], { pieces: [candidate] })
+    monter()
+    const phrase = await screen.findByText(phraseDuLocalEtDuMateriel('tresorerie')!)
+    expect(phrase.tagName).toBe('P')
+    expect(phrase.previousElementSibling!.textContent).toBe(phraseDesSubventionsDEquipement('tresorerie'))
+  })
+
+  it('tait le local et le matériel en engagement', async () => {
+    poser([], { pieces: [candidate] })
+    render(<AvecExercicesValides annees={[]}><ImmobilisationsTab dossierId="dossier-de-test" assujettiTva={false} plan={PLAN_PAR_DEFAUT} mode="engagement" /></AvecExercicesValides>)
+    await screen.findByText(PHRASE_DE_L_INSCRIPTION_AU_REGISTRE)
+    expect(screen.queryByText(/Un local professionnel dont le praticien est propriétaire/)).toBeNull()
   })
 
   it('demande la nature avant d’enregistrer : c’est elle qui donne le compte d’amortissement', async () => {
