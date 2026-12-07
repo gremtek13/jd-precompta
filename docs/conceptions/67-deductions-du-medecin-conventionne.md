@@ -103,6 +103,26 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
 2. **MEDS3, les frais couverts** (MEDS1-Q9) : une marque « couvert par les 2 % » sur les catégories du dossier ; en option, une
    écriture sous elle est une attention de la Vue d'ensemble et des préalables (la règle du § 130) ; l'adhérent les range au
    compte de l'exploitant (§ 140).
+   - **La base** : la préparée 36 (`categories_couvertes_par_les_2_pourcent`, 07/12/2026), le cabinet seul, une catégorie du dossier
+     seulement ; `CATEGORIES_COUVERTES_PREVUES` baissé.
+   - **L'écran, derrière ce drapeau (07/12/2026, sans migration)** : la lecture (`lib/categoriesCouvertesLecture.ts` : les catégories
+     du dossier et les communes, les marques, en entier ; les pièces hors des ventes et les débits du relevé de l'exercice classés
+     sous une catégorie, à part) ; la liste au bas de la section des déductions du médecin (Clôture, `CategoriesCouvertes.tsx`) :
+     une case par catégorie de dépense (compte de la classe 6), une commune dite sous le refus de la garde (`refusDeLaPose`), sans
+     case ; poser (une insertion, ni auteur ni date) et retirer (une suppression qui lit sa ligne), confirmés, sous verrou, aucun
+     geste sur une lecture partielle. L'attention du renoncement (§ 130, `attentionDuRenoncement`, lib/categoriesCouvertesVue.ts) :
+     l'option des 2 % choisie pour l'année ET des dépenses DATÉES de l'année classées sous une catégorie marquée — une attention de
+     la section seulement, pas de la Vue d'ensemble ni des préalables, et la date de la pièce, pas celle de son paiement : la somme
+     des frais couverts inscrits en charges, qui ferait tomber DF, reste à MEDS4. Le plan de sauvegarde (`auPlanDesCategoriesCouvertes`,
+     juste avant `documents_divers`) et son bloc conditionnel dans `restauration.sql`, confrontés par `sauvegardeCategoriesCouvertes.test.ts`
+     et `restaurationEssai.test.ts`. Le jour du collage, lever le drapeau suffit ; le bloc de `restauration.sql` se rejoue alors sur
+     une réplique qui porte la table.
+   - **MEDS2-Q1 (A), à l'écran (07/12/2026)** : la lecture de la section lit aussi le volet social du dossier (`volet_social_pamc`, en
+     entier ; illisible, la proposition se tait et le dit, sans retenir de geste) ; la saisie PROPOSE le secteur (la profession
+     `medecin_secteur_1` ou `_2`) et les honoraires conventionnels DSAV − DSAW (MEDS1-Q3 (A)) par « Reprendre du volet social », qui
+     remplit le formulaire sans rien écrire ; une valeur gardée qui s'en écarte se dit en attention, jamais un refus
+     (`lib/deductionsDuVoletSocial.ts`). Rien de deviné : une autre profession ne propose rien, des dépassements non dits ne
+     proposent pas d'honoraires.
 3. **MEDS4, la 2035** : DF, DG, DH proposés dans la carte « Saisies du cabinet » (Clôture), écrits au clic par
    `enregistrer_saisies_2035`, jamais seuls ; CL au moins égal à leur somme (la règle `cases-dont-incoherentes`) ; le revenu brut
    social les lit déjà par `DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL` (DG, DH) ; le moteur de la 2035 (`lib/declaration2035*`,

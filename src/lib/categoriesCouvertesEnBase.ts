@@ -11,10 +11,13 @@
 
 /**
  * Baissé tant que la migration n'est pas appliquée : rien ne lit ni n'écrit la table (la lire avant la migration ferait échouer
- * toute sauvegarde), et rien n'est offert à l'écran. Levé avec elle (COUV-migration, au cabinet) et dans le même commit : la
- * table au plan de sauvegarde (son bloc dans supabase/essais/restauration.sql), sa lecture, la marque à l'écran sur les
- * catégories de dépense du dossier. La somme des frais couverts inscrits en charges, l'attention du renoncement (§ 130) et DF dans
- * la 2035 attendent MEDS4, qui attend la loi de finances pour 2026 promulguée (MEDS1-Q1 (A)).
+ * toute sauvegarde), et rien n'est offert à l'écran. Levé avec elle (COUV-migration, au cabinet) et dans le même commit, il
+ * ouvre ce qui est déjà écrit derrière lui (07/12/2026) : la table au plan de sauvegarde (`auPlanDesCategoriesCouvertes`, son
+ * bloc dans supabase/essais/restauration.sql), sa lecture (lib/categoriesCouvertesLecture.ts), la marque à l'écran sur les
+ * catégories de dépense du dossier (pages/dossier/CategoriesCouvertes.tsx) et l'attention du renoncement (§ 130) dans la
+ * section, une dépense datée de l'année sous une catégorie marquée, l'option choisie (lib/categoriesCouvertesVue.ts). La somme des
+ * frais couverts inscrits en charges, l'attention de la Vue d'ensemble et des préalables, et DF dans la 2035 attendent MEDS4, qui
+ * attend la loi de finances pour 2026 promulguée (MEDS1-Q1 (A)).
  */
 export const CATEGORIES_COUVERTES_PREVUES = false
 

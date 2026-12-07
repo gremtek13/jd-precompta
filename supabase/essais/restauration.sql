@@ -1482,6 +1482,25 @@ begin
   end if;
 end $$;
 
+-- ══ Les catégories couvertes par les 2 % (conception 67, MEDS3) ══ Au plan du code quand `CATEGORIES_COUVERTES_PREVUES` est levé —
+-- c'est-à-dire quand leur migration (`categories_couvertes_par_les_2_pourcent`, la préparée 36) est en base : le script met leur
+-- table juste AVANT `documents_divers` (ORDRE_RESTAURATION_PREVU : après le dossier et les catégories qu'elle cite), cette table et
+-- celles qui la suivent reculant d'un rang ; son chemin (`direct`) ; aucune vague. Placée devant une ancre qu'aucun autre bloc ne
+-- déplace, l'ordre de jeu des blocs ne change pas sa place. Absente de la base, rien n'entre : le plan est celui d'hier.
+-- restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.categories_couvertes_par_les_2_pourcent') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'documents_divers';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'categories_couvertes_par_les_2_pourcent');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('categories_couvertes_par_les_2_pourcent','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un
