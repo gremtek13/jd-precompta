@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
+import { RienEncoreCetteAnnee } from '../components/RienEncoreCetteAnnee'
+import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
@@ -255,6 +257,15 @@ export default function ClientCaisse() {
     const premiere = Math.min(anneeEnCours - 1, annee, ...lues)
     return Array.from({ length: anneeEnCours - premiere + 1 }, (_, i) => anneeEnCours - i)
   })()
+  const changerDAnnee = (a: number) => {
+    setAnnee(a); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setLignesDuMois(MOIS_VIDE())
+    setMessage(null)
+  }
+  // CLI6-Q1 (B) : l'année en cours gardée ; sans aucune opération (lues en entier), elle le dit et mène à l'année d'avant.
+  const operationsEntieres = entiere ? entiere.operations.lignes : null
+  const porte = (a: number) => operationsEntieres !== null && operationsEntieres.some((o) => o.date.startsWith(`${a}-`))
+  const retourVers = operationsEntieres === null ? null
+    : anneeVersLaquelleRevenir({ annee, anneeEnCours, vide: !porte(annee), anneePrecedentePorteDesDonnees: porte(annee - 1) })
   const moisAffiche = mois ?? (annee === anneeEnCours ? Number(aujourdhui.slice(5, 7)) : 12)
   const prefixeDuMois = `${annee}-${String(moisAffiche).padStart(2, '0')}`
   const finDuMois = `${prefixeDuMois}-31`
@@ -274,10 +285,7 @@ export default function ClientCaisse() {
             id="caisse-annee"
             value={String(annee)}
             disabled={enCours}
-            onChange={(e) => {
-              setAnnee(Number(e.target.value)); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setLignesDuMois(MOIS_VIDE())
-              setMessage(null)
-            }}
+            onChange={(e) => changerDAnnee(Number(e.target.value))}
           >
             {anneesOffertes.map((a) => <option key={a} value={String(a)}>{a}</option>)}
           </select>
@@ -289,6 +297,10 @@ export default function ClientCaisse() {
           </select>
         </div>
       </div>
+
+      {retourVers !== null && (
+        <RienEncoreCetteAnnee annee={annee} vers={retourVers} aller={changerDAnnee} desactive={enCours} />
+      )}
 
       {lue === null ? (
         <p className="muted">Chargement…</p>

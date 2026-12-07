@@ -53,6 +53,8 @@ import {
 } from '../lib/assuranceMaladieDansMaBanque'
 import { typo } from '../lib/typographie'
 import { accorderLeGroupe } from '../lib/pluriel'
+import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
+import { RienEncoreCetteAnnee } from '../components/RienEncoreCetteAnnee'
 
 // « MA BANQUE » (espace client, étape P9 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT DEVIENT LE LOGICIEL DE GESTION DU
 // CLIENT : LA CONCEPTION », §2.5 et §6). L'écran du client qui porte la case « Banque » sur la société AFFICHÉE : les
@@ -822,7 +824,17 @@ function MonAnnee({ lecture }: { lecture: Lecture }) {
           </div>
         )}
       </div>
-      {a === null ? <p className="muted" style={{ margin: 0 }}>{typo(ANALYSE_SANS_RELEVE)}</p> : <DetailDeLAnnee a={a} />}
+      {a === null ? <p className="muted" style={{ margin: 0 }}>{typo(ANALYSE_SANS_RELEVE)}</p> : (() => {
+        // CLI6-Q1 (B) : l'année en cours gardée ; aucun mois couvert, elle le dit et mène à l'année d'avant qui en porte.
+        const vers = anneeVersLaquelleRevenir({
+          annee: a.annee, anneeEnCours: Number(aujourdHui.slice(0, 4)), vide: !a.mois.some(seCompte),
+          anneePrecedentePorteDesDonnees: source.etat === 'lue' && source.annees.includes(a.annee - 1)
+            && anneeDeMaBanque(source, a.annee - 1, aujourdHui).mois.some(seCompte),
+        })
+        return vers !== null
+          ? <RienEncoreCetteAnnee annee={a.annee} vers={vers} aller={setChoixAnnee} desactive={false} />
+          : <DetailDeLAnnee a={a} />
+      })()}
       {/* Clée par compte : un autre compte analysé repart des années cochées et de la mesure par défaut. La société, elle,
           remonte tout l'écran (`<Outlet key>` de la coque). */}
       {source.etat === 'lue' && <ComparerLesAnnees key={choisi?.compte.id ?? 'un'} source={source} aujourdHui={aujourdHui} />}

@@ -225,6 +225,11 @@ export function anneesDesVentes(factures: readonly Pick<FactureEmise, 'statut' |
   return [...annees].sort((a, b) => b - a)
 }
 
+/** L'année porte-t-elle un document validé ? À n'appeler que sur des factures lues en entier (CLI6-Q1). */
+export function aDesVentesEn(factures: readonly Pick<FactureEmise, 'statut' | 'date_emission'>[], annee: number): boolean {
+  return factures.some((f) => compte(f) && f.date_emission.slice(0, 4) === String(annee))
+}
+
 const enAnnee = (annee: number) => (f: Pick<FactureEmise, 'date_emission'>) => f.date_emission.slice(0, 4) === String(annee)
 
 // Du plus fort au plus faible, puis par libellé, puis par clé : un ordre TOTAL, le même à chaque rendu.
