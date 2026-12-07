@@ -1,7 +1,8 @@
 import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, formatMoney } from './format'
 import {
-  LIBELLES_DES_SORTIES, plusEtMoinsValuesPourLa2035, propositionDe151Septies, sortieDUnBien, type ConditionsDe151Septies,
+  LIBELLES_DES_SORTIES, memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, refusDesExonerationsEnDesaccord, sortieDUnBien,
+  tauxRetenuDeLaSortie, type ConditionsDe151Septies,
   type Fraction, type NatureDeLaSortie, type PlusEtMoinsValuesDeLa2035, type PropositionDe151Septies, type SortieAJuger,
   type SortieDUnBien,
 } from './sortieDImmobilisation'
@@ -17,7 +18,8 @@ import { dateFigee } from './validationExercice'
 // - SORTIE-Q1 (A), le jour de la sortie n'est pas amorti : `rangDeLaVeille` (lib/sortieDImmobilisation.ts) ;
 // - SORTIE-Q2 (A), Q3 (A), Q4 (A), Q5 (A) : le module (`sortieDUnBien`, `amortissementsDeduits`) ;
 // - SORTIE-Q6 (A) et Q7 (A), les conditions de 151 septies lues (le début d'activité, la case AD validée) : `conditionsDe151Septies` ;
-// - SORTIE-Q8 (B), l'exonération choisie se garde en CQ dans les saisies de la 2035 : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
+// - SORTIE2-Q1 (B), qui remplace SORTIE-Q8 (B) : l'exonération retenue se garde avec la sortie, son taux (`tauxDeLaSaisie`), la même
+//   pour toutes les sorties de l'exercice (`exerciceEtProposition`), et la 2035 l'applique : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
 // - SORTIE-Q9 (A), les écritures au FEC sous des rôles neufs, attendent leur migration : `PHRASE_DES_ECRITURES` ;
 // - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT`.
 
@@ -43,10 +45,13 @@ export interface SaisieDeLaSortie {
   anneesSousBareme: string
   /** Vide : non dite. */
   deduitsDuCumulRepris: string
+  /** SORTIE2-Q1 (B) : l'exonération de l'article 151 septies retenue, au taux que les conditions donnent. */
+  exonerationRetenue: boolean
 }
 
 export const SAISIE_DE_SORTIE_VIDE: SaisieDeLaSortie = {
   nature: 'cession', date: '', prix: '', quotePart: '', baseDeductible: '', anneesSousBareme: '', deduitsDuCumulRepris: '',
+  exonerationRetenue: false,
 }
 
 const enEurosSaisis = (centimes: number) => (centimes / 100).toFixed(2).replace('.', ',')
@@ -60,6 +65,7 @@ export function saisieDeLaSortieEnBase(l: SortieEnBase): SaisieDeLaSortie {
     baseDeductible: l.base_deductible == null ? '' : enEurosSaisis(Math.round(l.base_deductible * 100)),
     anneesSousBareme: l.annees_sous_bareme.join(', '),
     deduitsDuCumulRepris: l.deduits_du_cumul_repris == null ? '' : enEurosSaisis(Math.round(l.deduits_du_cumul_repris * 100)),
+    exonerationRetenue: l.exoneration_numerateur != null,
   }
 }
 
@@ -153,23 +159,24 @@ export function jugerLaSaisie(
   return { sortie, calcul: jugement.sortie, refus: null }
 }
 
-/** Les colonnes qu'une sortie jugée écrit (la table, ses montants en euros). */
-export function colonnesDeLaSortie(s: SortieAJuger): Omit<SortieEnBase, 'id' | 'dossier_id' | 'immobilisation_id' | 'modifiee_le'> {
+/** Les colonnes qu'une sortie jugée écrit (la table, ses montants en euros), et le taux de l'exonération retenue (nul : non retenue). */
+export function colonnesDeLaSortie(s: SortieAJuger, exoneration: Fraction | null): Omit<SortieEnBase, 'id' | 'dossier_id' | 'immobilisation_id' | 'modifiee_le'> {
   return {
     nature: s.nature, date_sortie: s.date, prix: s.prixCentimes! / 100,
     quote_part_numerateur: s.quotePart.numerateur, quote_part_denominateur: s.quotePart.denominateur,
     base_deductible: s.baseDeductibleCentimes == null ? null : s.baseDeductibleCentimes / 100,
     annees_sous_bareme: [...s.anneesSousBareme],
     deduits_du_cumul_repris: s.deduitsDuCumulReprisCentimes == null ? null : s.deduitsDuCumulReprisCentimes / 100,
+    exoneration_numerateur: exoneration?.numerateur ?? null, exoneration_denominateur: exoneration?.denominateur ?? null,
   }
 }
 
 /** Les plus et moins-values de l'exercice de la sortie saisie, les autres sorties du dossier comprises (elle remplace la sienne). */
 export function exerciceAvecLaSaisie(
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
-  sorties: readonly SortieEnBase[], bienId: string, dossierId: string, s: SortieAJuger,
+  sorties: readonly SortieEnBase[], bienId: string, dossierId: string, s: SortieAJuger, exoneration: Fraction | null,
 ): PlusEtMoinsValuesDeLa2035 {
-  const saisie: SortieEnBase = { id: 'saisie', dossier_id: dossierId, immobilisation_id: bienId, ...colonnesDeLaSortie(s), modifiee_le: '' }
+  const saisie: SortieEnBase = { id: 'saisie', dossier_id: dossierId, immobilisation_id: bienId, ...colonnesDeLaSortie(s, exoneration), modifiee_le: '' }
   return plusEtMoinsValuesPourLa2035(anneeDe(s.date), immobilisations, [...sorties.filter((l) => l.immobilisation_id !== bienId), saisie])
 }
 
@@ -184,10 +191,33 @@ export function propositionDeLExercice(e: PlusEtMoinsValuesDeLa2035, c: Conditio
 
 const euros = (centimes: number) => formatMoney(centimes / 100)
 
-// SORTIE-Q8 (B) : le choix se garde en CQ (un « dont » de CL) dans les saisies de la 2035, figé avec elle.
+// SORTIE2-Q1 (B) : le choix se garde avec la sortie, figé avec elle ; la 2035 l'applique.
 export const PHRASE_DU_CHOIX_DE_L_EXONERATION =
-  'Une proposition seulement : l’exonération est un choix du déclarant. Retenue, sa part à court terme se saisit en CQ (et dans le '
-  + 'total de CL) parmi les saisies de la 2035 ; sa part à long terme, en page 1 de la 2035-SD.'
+  'Une proposition seulement : l’exonération est un choix du déclarant, gardé avec la sortie, le même pour toutes les sorties de '
+  + 'l’exercice. Retenue, sa part à court terme se déduit en CL dont CQ et revient au revenu brut social par DE ; sa part à long '
+  + 'terme va en page 1 de la 2035-SD, que l’application n’imprime pas encore.'
+
+export const REFUS_DE_L_EXONERATION_NON_PROPOSEE =
+  'L’exonération de l’article 151 septies n’est pas proposée pour cet exercice : décochez-la pour enregistrer la sortie.'
+
+/** L'exercice de la saisie, la proposition (calculée sur les plus-values nettes, quel que soit le choix gardé des autres sorties), le
+ *  taux qui partira et ce qui le refuse avant le clic : une exonération cochée sans proposition, ou un choix autre que celui des
+ *  autres sorties de l'exercice (la 2035 les refuserait toutes). */
+export function exerciceEtProposition(
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[], sorties: readonly SortieEnBase[], bienId: string,
+  dossierId: string, s: SortieAJuger, retenue: boolean, conditions: ConditionsLues,
+): { exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; taux: Fraction | null; refusDuTaux: string | null } {
+  const sansChoix = sorties.map((l) => ({ ...l, exoneration_numerateur: null, exoneration_denominateur: null }))
+  const pourProposer = exerciceAvecLaSaisie(immobilisations, sansChoix, bienId, dossierId, s, null)
+  const proposition = pourProposer.refus.length === 0 ? propositionDeLExercice(pourProposer, conditions) : null
+  const taux = retenue && proposition?.proposee ? proposition.taux : null
+  const exercice = exerciceAvecLaSaisie(immobilisations, sorties, bienId, dossierId, s, taux)
+  const desaccord = refusDesExonerationsEnDesaccord(exercice.annee)
+  const autres = sorties.filter((l) => l.immobilisation_id !== bienId && anneeDe(l.date_sortie) === exercice.annee)
+  const refusDuTaux = retenue && !proposition?.proposee ? REFUS_DE_L_EXONERATION_NON_PROPOSEE
+    : autres.some((l) => !memeTaux(tauxRetenuDeLaSortie(l), taux)) ? desaccord : null
+  return { exercice, proposition, taux, refusDuTaux }
+}
 
 /** La proposition de l'article 151 septies, dite ; jamais appliquée. */
 export function phraseDeLaProposition(p: PropositionDe151Septies, motifDeLecture: string | null): string {

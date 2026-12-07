@@ -5,8 +5,8 @@ import { formatDate } from '../../lib/format'
 import { LIBELLES_DES_SORTIES, type NatureDeLaSortie } from '../../lib/sortieDImmobilisation'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import {
-  colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceAvecLaSaisie, jugerLaSaisie, lignesDuCalcul,
-  PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport, propositionDeLExercice,
+  colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceEtProposition, jugerLaSaisie, lignesDuCalcul,
+  PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport,
   refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
 } from '../../lib/sortieDImmobilisationVue'
 import type { Immobilisation } from '../../lib/types'
@@ -57,19 +57,22 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   const [enCours, setEnCours] = useState(false)
 
   const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
-  const exercice = jugement.sortie ? exerciceAvecLaSaisie(immobilisations, sorties, bien.id, dossierId, jugement.sortie) : null
+  // SORTIE2-Q1 (B) : l'exonération retenue part avec la sortie ; son refus se dit avant le clic.
+  const choix = jugement.sortie
+    ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions) : null
+  const exercice = choix?.exercice ?? null
   const gardee = sortie ? refusDeLaSortieGardee(sortie, anneesValidees) : { corriger: null, retirer: null }
   const changer = (champ: keyof SaisieDeLaSortie) => (valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
-    if (sortieEnCours.current || gestesRetenus || !jugement.sortie || gardee.corriger) return
+    if (sortieEnCours.current || gestesRetenus || !jugement.sortie || !choix || choix.refusDuTaux || gardee.corriger) return
     if (!window.confirm(confirmationDeLaSortie(bien.libelle, jugement.calcul, sortie !== null))) return
     sortieEnCours.current = true
     setEnCours(true)
     setMessage(null)
     try {
-      const colonnes = colonnesDeLaSortie(jugement.sortie)
+      const colonnes = colonnesDeLaSortie(jugement.sortie, choix.taux)
       const { data, error } = sortie
         ? await supabase.from('sorties_d_immobilisations').update(colonnes)
           .eq('id', sortie.id).eq('dossier_id', dossierId).eq('modifiee_le', sortie.modifiee_le).select('id').maybeSingle()
@@ -138,7 +141,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   }
 
   const gesteDeLEcriture = ecriture ? libelleDuGesteDeLaSortie(ecriture) : null
-  const proposition = exercice && exercice.refus.length === 0 ? propositionDeLExercice(exercice, conditions) : null
+  const proposition = choix?.proposition ?? null
   return (
     <form onSubmit={enregistrer} aria-label={`Sortie du registre de ${bien.libelle}`}>
       <h4 style={{ marginTop: 0 }}>
@@ -205,6 +208,14 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
           )}
           {exercice && exercice.refus.length === 0 && <p>{phraseDuReport(exercice)}</p>}
           {proposition && <p className="muted">{phraseDeLaProposition(proposition, conditions.motif)}</p>}
+          {(proposition?.proposee || saisie.exonerationRetenue) && (
+            <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
+              <input type="checkbox" checked={saisie.exonerationRetenue}
+                onChange={(e) => setSaisie({ ...saisie, exonerationRetenue: e.target.checked })} />
+              Retenir l’exonération de l’article 151 septies{proposition?.proposee ? ` (${proposition.taux.numerateur}/${proposition.taux.denominateur})` : ''}
+            </label>
+          )}
+          {choix?.refusDuTaux && <p className="muted" data-refus-de-l-exoneration>{choix.refusDuTaux}</p>}
         </>
       )}
       <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>
@@ -217,7 +228,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
       {message && <p className="error-text" role="alert">{message}</p>}
       <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
         {!gestesRetenus && !gardee.corriger && (
-          <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || jugement.refus !== null}>
+          <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || jugement.refus !== null || Boolean(choix?.refusDuTaux)}>
             {enCours ? 'Enregistrement…' : sortie ? 'Corriger la sortie' : 'Sortir du registre'}
           </button>
         )}

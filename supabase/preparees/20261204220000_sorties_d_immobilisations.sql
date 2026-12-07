@@ -18,7 +18,11 @@
 --      d'un retrait, ce que rapporte un rebut, 0 sinon), et ce que le partage court terme / long terme demande et que le registre
 --      ne tient pas : la quote-part professionnelle (une fraction), la base amortissable admise d'un véhicule plafonné, les années
 --      sous le barème kilométrique, la part déduite d'un cumul repris (EXP58-Q5). Aucun de ces champs n'a de défaut : le cabinet
---      les dit. La plus-value ne s'y range pas : elle se CALCULE (le module), comme la dotation.
+--      les dit. La plus-value ne s'y range pas : elle se CALCULE (le module), comme la dotation. Et, depuis le 07/12/2026
+--      (SORTIE2-Q1 (B), qui remplace SORTIE-Q8 (B) : l'écran des saisies de la 2035 reste fermé et n'a aucun code pour la part
+--      exonérée à long terme de la page 1 de la 2035-SD), l'exonération de l'article 151 septies RETENUE par le cabinet : son taux,
+--      une fraction (nulle, non retenue) ; le module la propose, jamais ne la choisit, et la 2035 l'applique aux plus-values
+--      nettes de l'exercice. Elle se fige avec la sortie, par la même garde.
 --   2. Une policy `for all to authenticated` sur `admin_du_dossier` : le cabinet du dossier, aucune branche client.
 --   3. La garde `garder_sorties_d_immobilisations` (security definer, aucun rôle de session ne l'exécute) : sous le verrou
 --      PARTAGÉ de la validation, une sortie datée d'un exercice validé (au plus tard la frontière) ne se pose, ne change ni ne
@@ -33,7 +37,7 @@
 --
 -- CE QU'ELLE NE FAIT PAS (les lots suivants, conception 63, § 6) : l'écriture comptable de la sortie (le bien et son
 -- amortissement soldés, la valeur nette et le prix), l'arrêt des dotations du registre à la sortie, la 2035 et la 2035-SD
--- (CB, CK, CL dont CQ, le cadre II, la page 1), l'empreinte de la validation (la forme 2 ne scelle pas encore la sortie : la garde
+-- (CB, CK, CL dont CQ, le cadre II, la page 1 — la colonne de l'exonération ne fait que garder le choix), l'empreinte de la validation (la forme 2 ne scelle pas encore la sortie : la garde
 -- de la table la fige seule), le plan de sauvegarde (derrière le même drapeau), l'écran.
 
 do $garde$
@@ -83,6 +87,8 @@ create table public.sorties_d_immobilisations (
   base_deductible numeric(14, 2),
   annees_sous_bareme integer[] not null,
   deduits_du_cumul_repris numeric(14, 2),
+  exoneration_numerateur integer,
+  exoneration_denominateur integer,
   cree_par uuid default auth.uid(),
   cree_le timestamptz not null default now(),
   modifiee_le timestamptz not null default now(),
@@ -95,7 +101,13 @@ create table public.sorties_d_immobilisations (
     and quote_part_denominateur <= 10000),
   constraint sorties_d_immobilisations_base check (base_deductible is null or base_deductible > 0),
   constraint sorties_d_immobilisations_bareme check (array_position(annees_sous_bareme, null) is null),
-  constraint sorties_d_immobilisations_deduits check (deduits_du_cumul_repris is null or deduits_du_cumul_repris >= 0)
+  constraint sorties_d_immobilisations_deduits check (deduits_du_cumul_repris is null or deduits_du_cumul_repris >= 0),
+  -- SORTIE2-Q1 (B) : le taux retenu de l'article 151 septies, les deux termes ensemble ou aucun ; plus que rien et au plus le tout ;
+  -- le dénominateur au plus celui du taux partiel avant réduction, deux fois 36 000 € en centimes (BOI-BIC-PVMV-40-10-10-30, § 70).
+  constraint sorties_d_immobilisations_exoneration check (
+    (exoneration_numerateur is null) = (exoneration_denominateur is null)
+    and (exoneration_numerateur is null or (exoneration_numerateur > 0 and exoneration_denominateur > 0
+      and exoneration_numerateur <= exoneration_denominateur and exoneration_denominateur <= 7200000)))
 );
 create index sorties_d_immobilisations_dossier on public.sorties_d_immobilisations (dossier_id, date_sortie);
 alter table public.sorties_d_immobilisations enable row level security;
@@ -109,6 +121,8 @@ comment on column public.sorties_d_immobilisations.annees_sous_bareme is
   'Les années où le barème kilométrique a couvert l''amortissement du bien (BOI-BNC-BASE-40-60-40-20, § 530) : réputé déduit (conception 63, H3).';
 comment on column public.sorties_d_immobilisations.deduits_du_cumul_repris is
   'La part déduite du cumul repris (EXP58-Q5) quand l''amortissement était limité, mixte ou sous le barème ; nulle sinon.';
+comment on column public.sorties_d_immobilisations.exoneration_numerateur is
+  'SORTIE2-Q1 (B) : l''exonération de l''article 151 septies retenue par le cabinet, son taux (exoneration_numerateur / exoneration_denominateur : 1/1 totale, sinon partielle) ; nulle, non retenue. La même pour toutes les sorties d''un exercice : la 2035 l''applique à ses plus-values nettes.';
 
 create policy sorties_d_immobilisations_cabinet on public.sorties_d_immobilisations
   for all to authenticated using (public.admin_du_dossier(dossier_id)) with check (public.admin_du_dossier(dossier_id));

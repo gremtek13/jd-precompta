@@ -48,7 +48,7 @@ const bareme = (o: Partial<VehiculeDossier> = {}): VehiculeDossier => ({
 
 const sortie = (o: Partial<SortieEnBase> = {}): SortieEnBase => ({
   id: 's1', dossier_id: 'd1', immobilisation_id: 'b1', nature: 'cession', date_sortie: '2025-06-01', prix: 15000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2025-06-02T10:00:00Z', ...o,
 })
 

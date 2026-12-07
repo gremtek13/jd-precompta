@@ -297,8 +297,12 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // table qu'elle crée.
     // Trente et un rendus comparés le 05/12/2026 : celui du filet différé de SORTIE8 (`sorties_a_la_validation`, la préparée 33)
     // et les deux déclencheurs des biens sortis de SORTIE9 (`biens_sortis_figes`, la préparée 34), relus par leurs gardes de fin.
+    // Vingt-six contraintes de paire le 07/12/2026 (vingt-trois relevées avant : la n° 30, SORTIE3, posait déjà les trois
+    // siennes envers INV2, LIA2 et AFF2) : INV2, LIA2 et AFF2 posent chacune la paire envers `sortie_id` quand la n° 30 les
+    // précède en base — elle peut désormais se coller avant elles, la sortie d'un bien étant d'un BNC —, au nom et au texte
+    // que la n° 30 pose quand elle vient après.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 55, paire: 23, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 55, paire: 26, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(31)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis

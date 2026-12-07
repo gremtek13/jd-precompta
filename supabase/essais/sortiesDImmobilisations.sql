@@ -13,7 +13,8 @@
 --   3. LES REFUS : un bien d'un autre dossier, un bien sans nature (06/12/2026 : la n° 34 fige ensuite la nature, et l'écriture de
 --      la sortie en tire ses comptes), une sortie avant l'acquisition ou au jour du cumul repris, une part déduite sans
 --      cumul repris ou plus grande que lui, des années sous le barème hors de la détention ou en double, un bien qui change, une
---      seconde sortie du même bien, une quote-part au-delà du tout — chacun à ses mots ou sous le nom de sa contrainte ;
+--      seconde sortie du même bien, une quote-part au-delà du tout, un taux d'exonération sans ses deux termes ou au-delà du tout
+--      (SORTIE2-Q1 (B), 07/12/2026) — chacun à ses mots ou sous le nom de sa contrainte ;
 --   4. LE FIGEMENT : un exercice 2025 validé — une sortie de 2025 ne se pose, ne change ni ne se retire plus, au chef comme au
 --      propriétaire hors de la RLS, ni par le retrait de son bien (la cascade) ; une sortie de 2026 change encore ; la suppression
 --      du dossier emporte tout.
@@ -90,8 +91,10 @@ begin
         'OK', 'id uuid true true, dossier_id uuid true false, immobilisation_id uuid true false, nature text true false, date_sortie date true false, '
           || 'prix numeric(14,2) true false, quote_part_numerateur integer true false, quote_part_denominateur integer true false, '
           || 'base_deductible numeric(14,2) false false, annees_sous_bareme integer[] true false, deduits_du_cumul_repris numeric(14,2) false false, '
+          || 'exoneration_numerateur integer false false, exoneration_denominateur integer false false, '
           || 'cree_par uuid false true, cree_le timestamp with time zone true true, modifiee_le timestamp with time zone true true'
           || ' | sorties_d_immobilisations_bareme,sorties_d_immobilisations_base,sorties_d_immobilisations_deduits,sorties_d_immobilisations_dossier_id_fkey,'
+          || 'sorties_d_immobilisations_exoneration,'
           || 'sorties_d_immobilisations_immobilisation_id_fkey,sorties_d_immobilisations_nature,sorties_d_immobilisations_pkey,sorties_d_immobilisations_prix,'
           || 'sorties_d_immobilisations_quote_part,sorties_d_immobilisations_un_bien'
           || ' | sorties_d_immobilisations_cabinet * true admin_du_dossier(dossier_id) authenticated'
@@ -147,6 +150,18 @@ begin
       (16, '3j. une seconde sortie du même bien : refusée',
         replace(sortie_de, '{A}', '2026'), 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-07-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null'),
         null, '23505', 'duplicate key value violates unique constraint "sorties_d_immobilisations_un_bien"%'),
+      (26, '3m. l''exonération retenue, son taux (SORTIE2-Q1 (B)) : acceptée',
+        null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-06-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null')
+          || $q$ update sorties_d_immobilisations set exoneration_numerateur = 13, exoneration_denominateur = 18 where immobilisation_id = '{BR}';$q$,
+        $q$(select exoneration_numerateur || '/' || exoneration_denominateur from sorties_d_immobilisations where immobilisation_id = '{BR}')$q$, 'OK', '13/18'),
+      (27, '3n. un taux sans son dénominateur : refusé',
+        null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-06-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null')
+          || $q$ update sorties_d_immobilisations set exoneration_numerateur = 1 where immobilisation_id = '{BR}';$q$,
+        null, '23514', 'new row for relation "sorties_d_immobilisations" violates check constraint "sorties_d_immobilisations_exoneration"%'),
+      (28, '3o. … ou au-delà du tout',
+        null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-06-01'''), '{QP}', '1, 1'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null')
+          || $q$ update sorties_d_immobilisations set exoneration_numerateur = 2, exoneration_denominateur = 1 where immobilisation_id = '{BR}';$q$,
+        null, '23514', 'new row for relation "sorties_d_immobilisations" violates check constraint "sorties_d_immobilisations_exoneration"%'),
       (17, '3k. une quote-part au-delà du tout : refusée',
         null, 'chef', replace(replace(replace(replace(replace(inserer, '{BIEN}', quote_literal(br)), '{DATE}', '''2026-06-01'''), '{QP}', '4, 3'), '{BAREME}', '''{}'''), '{DEDUITS}', 'null'),
         null, '23514', 'new row for relation "sorties_d_immobilisations" violates check constraint "sorties_d_immobilisations_quote_part"%'),

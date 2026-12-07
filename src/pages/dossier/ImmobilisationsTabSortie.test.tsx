@@ -63,7 +63,7 @@ const AUTRE: Immobilisation = { ...BIEN, id: 'i-2', libelle: 'Imprimante', piece
 // Le bien sorti le 01/03/2026 : la forme exacte que la base écrit (`sortieDeLaLigne`).
 const SORTIE = {
   id: 's-1', dossier_id: 'dossier-de-test', immobilisation_id: 'i-1', nature: 'cession', date_sortie: '2026-03-01', prix: 9000,
-  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+  quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
   modifiee_le: '2026-03-02T10:00:00Z',
 }
 const ligneDuBien = (libelle: string) => within(screen.getByRole('table', { name: 'Registre des immobilisations' })).getByText(libelle).closest('tr') as HTMLElement

@@ -3039,7 +3039,7 @@ describe('prealablesDeValidation — les sorties du registre', () => {
   } as Immobilisation
   const SORTIE_2025 = {
     id: 's-1', dossier_id: 'd1', immobilisation_id: 'b-s', nature: 'mise_au_rebut' as const, date_sortie: '2025-07-01', prix: 0,
-    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null, exoneration_denominateur: null,
     modifiee_le: '2025-07-02T10:00:00Z',
   }
   const avecLesSorties = (o: Surcharges = {}) => donnees({

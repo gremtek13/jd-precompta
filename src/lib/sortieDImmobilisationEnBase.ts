@@ -48,6 +48,10 @@ export interface SortieEnBase {
   base_deductible: number | null
   annees_sous_bareme: number[]
   deduits_du_cumul_repris: number | null
+  /** SORTIE2-Q1 (B) : le taux de l'exonération de l'article 151 septies retenue par le cabinet (les deux termes, ou aucun : non
+   *  retenue). La 2035 l'applique aux plus-values nettes de l'exercice (`plusEtMoinsValuesPourLa2035`). */
+  exoneration_numerateur: number | null
+  exoneration_denominateur: number | null
   /** Tenue par la garde : la version qu'une correction retient (lib/versionLue.ts). */
   modifiee_le: string
 }
@@ -55,9 +59,20 @@ export interface SortieEnBase {
 /** Les colonnes lues, nommées : rien de plus que ce que l'écran et les moteurs demandent. */
 export const COLONNES_DES_SORTIES =
   'id, dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur, quote_part_denominateur, base_deductible, '
-  + 'annees_sous_bareme, deduits_du_cumul_repris, modifiee_le'
+  + 'annees_sous_bareme, deduits_du_cumul_repris, exoneration_numerateur, exoneration_denominateur, modifiee_le'
 
 const NATURES: readonly string[] = ['cession', 'mise_au_rebut', 'retrait']
+
+/** La contrainte `sorties_d_immobilisations_exoneration` : le dénominateur du taux partiel avant réduction, deux fois 36 000 € en
+ *  centimes, au plus (BOI-BIC-PVMV-40-10-10-30, § 70). */
+export const DENOMINATEUR_MAXIMAL_DE_L_EXONERATION = 7_200_000
+
+/** Le taux retenu tel que la contrainte de la table le tient : les deux termes ou aucun, plus que rien et au plus le tout. */
+export function exonerationValide(numerateur: unknown, denominateur: unknown): boolean {
+  if (numerateur == null && denominateur == null) return true
+  return Number.isSafeInteger(numerateur) && Number.isSafeInteger(denominateur) && (numerateur as number) > 0
+    && (numerateur as number) <= (denominateur as number) && (denominateur as number) <= DENOMINATEUR_MAXIMAL_DE_L_EXONERATION
+}
 const estUnMontant = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v) && v >= 0
 // PostgREST rend un numeric en nombre ; une chaîne décimale exacte se relit aussi (un autre client, une restauration).
 const montant = (v: unknown): number | undefined =>
@@ -75,13 +90,17 @@ export function sortieDeLaLigne(l: unknown, dossierId: string): SortieEnBase | n
     || typeof r.nature !== 'string' || !NATURES.includes(r.nature) || typeof r.date_sortie !== 'string'
     || !/^\d{4}-\d{2}-\d{2}$/.test(r.date_sortie) || prix === undefined || base === undefined || deduits === undefined
     || !Number.isSafeInteger(r.quote_part_numerateur) || !Number.isSafeInteger(r.quote_part_denominateur)
-    || !Array.isArray(annees) || !annees.every((a) => Number.isSafeInteger(a)) || typeof r.modifiee_le !== 'string') {
+    || !Array.isArray(annees) || !annees.every((a) => Number.isSafeInteger(a)) || typeof r.modifiee_le !== 'string'
+    || !exonerationValide(r.exoneration_numerateur, r.exoneration_denominateur)) {
     return null
   }
   return {
     id: r.id, dossier_id: dossierId, immobilisation_id: r.immobilisation_id, nature: r.nature as NatureDeLaSortieEnBase,
     date_sortie: r.date_sortie, prix, quote_part_numerateur: r.quote_part_numerateur as number,
     quote_part_denominateur: r.quote_part_denominateur as number, base_deductible: base, annees_sous_bareme: annees as number[],
-    deduits_du_cumul_repris: deduits, modifiee_le: r.modifiee_le,
+    deduits_du_cumul_repris: deduits,
+    exoneration_numerateur: r.exoneration_numerateur == null ? null : r.exoneration_numerateur as number,
+    exoneration_denominateur: r.exoneration_denominateur == null ? null : r.exoneration_denominateur as number,
+    modifiee_le: r.modifiee_le,
   }
 }
