@@ -1609,6 +1609,26 @@ describe('ClotureTab — l’annexe 2035-E', () => {
     expect(phrase.textContent!.replace(/\s/g, ' ')).toContain('Le poste « Petit outillage » compte 650,50 € en 2025.')
   })
 
+  it('le début d’activité connu : la phrase du mobilier se tait au-delà de l’année qui suit le début (RELU55-Q2 (A))', async () => {
+    poser()
+    const OUTILLAGE = { ...CATEGORIE, id: 'cat-outillage', code: 'petit_outillage', libelle: 'Petit outillage', compte_comptable: '606300', poste_2035: 'Petit outillage' }
+    faux.parTable.categories = [CATEGORIE, OUTILLAGE]
+    faux.parTable.pieces = [{ ...PIECE, id: 'p-bureau', montant_ttc: 800, categorie_id: 'cat-outillage' }]
+    faux.debutActivite = '2019-09-01'
+    try {
+      const vue = monter(2025, false)
+      await screen.findByText(/Report sur la déclaration des revenus 2025/)
+      await act(async () => {})
+      expect(screen.queryByText(/ni l’équipement initial en mobilier/)).toBeNull()
+      vue.unmount()
+      faux.debutActivite = '2024-10-01'
+      monter(2025, false)
+      expect((await screen.findByText(/ni l’équipement initial en mobilier/)).textContent).toContain('800,00')
+    } finally {
+      faux.debutActivite = null
+    }
+  })
+
   // Relecture du 05/12/2026 : sur une lecture partielle, la phrase disait un montant du poste tiré d'une partie des pièces.
   it('ne dit pas le petit outillage d’un exercice quand les pièces sont lues en partie', async () => {
     poser({ pieces: 2 })
