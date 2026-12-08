@@ -20,7 +20,13 @@ import { amortissementCumuleCentimes, rang360, type BienAmortissable } from './a
 //     réintégration sur la ligne « Divers » au prorata du temps de disposition, « un mois en cours étant compté pour un mois
 //     entier » (la règle du BNC ; le BIC compte en jours, BOI-BIC-AMT-20-40-50, § 300) ;
 //   - BOI-BNC-BASE-30-20 (02/11/2016), § 80 à § 100 : à la cession, les amortissements linéaires sur le prix entier ; le
-//     véhicule mixte réduit ENSUITE à sa part professionnelle (l'ordre : le plafond, puis la part — conception 65, H2).
+//     véhicule mixte réduit ENSUITE à sa part professionnelle (l'ordre : le plafond, puis la part — conception 65, H2) ;
+//   - lus le 08/12/2026 pour le montant des loyers (VEHLOC2-Q1 (B), `montantDesLoyers`) : CGI, ann. II, art. 206 (Légifrance,
+//     version en vigueur depuis le 08/07/2024, décret n° 2024-711 du 05/07/2024), I et II — le coefficient de déduction est le
+//     produit des coefficients d'assujettissement (la proportion d'utilisation pour des opérations imposables), de taxation et
+//     d'admission —, IV-2-6° — le coefficient d'admission est nul pour les véhicules conçus pour transporter des personnes ou à
+//     usages mixtes, hors des exceptions a à g — et 10° — nul aussi pour la location de ces biens ; BOI-TVA-DED-30-30-20
+//     (23/07/2025), § 35 (un véhicule de catégorie N n'est pas exclu) et § 36 (un pick-up l'est dès deux rangs de places assises).
 //
 // CE QUE LE MODULE TAIT, et dit : un véhicule acquis avant 2017 (la notice seule en donne le tableau, sans les conditions de
 // date de l'ancien texte), mis en circulation avant le 2 juin 2004, au taux de CO2 ou à la norme non dits, ou dont la norme
@@ -268,7 +274,8 @@ export function partDuLoyerDeLAnnee(annuelleCentimes: number, mois: number): num
 }
 
 /** Les loyers de l'année partagés : la part hors du plafond (entière, quel que soit l'usage), puis, sur le reste, la part
- *  professionnelle déductible et la part personnelle (le même ordre que la dotation, conception 65, H2). */
+ *  professionnelle déductible et la part personnelle (le même ordre que la dotation, conception 65, H2). Les loyers sont ceux
+ *  que leurs pièces retiennent en charge (`montantDesLoyers`) : le calcul ne les convertit pas. */
 export function partsDuLoyer(loyersCentimes: number, horsPlafondCentimes: number, partPro: FractionProfessionnelle):
   { horsPlafond: number; partPersonnelle: number; deductible: number } | { refus: string } {
   if (!Number.isSafeInteger(loyersCentimes) || !Number.isSafeInteger(horsPlafondCentimes) || horsPlafondCentimes < 0) {
@@ -278,4 +285,22 @@ export function partsDuLoyer(loyersCentimes: number, horsPlafondCentimes: number
   const parts = partsSelonLaFraction(loyersCentimes - horsPlafondCentimes, partPro)
   if ('refus' in parts) return parts
   return { horsPlafond: horsPlafondCentimes, ...parts }
+}
+
+/** Le montant des loyers de l'année qu'une location tient (VEHLOC2-Q1 (B), tranchée par le cabinet le 08/12/2026 : « hors taxe
+ *  quand le dossier est redevable et que la TVA des loyers se déduit ; TTC sinon ») : celui que ses pièces de loyer retiennent
+ *  en charge (lib/montantRetenu.ts), pour que la part personnelle se tire de la base même de la charge qu'elle corrige.
+ *  - Une voiture particulière : `ttc`. La TVA de sa location ne se déduit pas (CGI, ann. II, art. 206, IV-2-6° et 10° :
+ *    coefficient d'admission nul ; ses exceptions a à g — la revente, la location par le loueur, l'enseignement de la conduite,
+ *    le transport public… — ne visent pas la voiture d'un praticien),
+ *    et la part non déductible de l'art. 39, 4 se calcule TVA comprise (BOI-BIC-AMT-20-40-50, § 280 et § 300).
+ *  - Hors du plafond : `selon_la_deduction` — hors taxe quand le dossier est redevable et déduit la TVA de ces loyers (un
+ *    utilitaire de catégorie N, BOI-TVA-DED-30-30-20, § 35), TTC sinon (un pick-up à deux rangs de places assises, § 36 ; un
+ *    dossier exonéré ou en franchise).
+ *  La base ne le sait pas sûrement : rien ne lie une pièce de loyer à sa ligne, et le genre ne dit pas la catégorie du véhicule.
+ *  Le libellé le dit donc au cabinet, sans colonne de plus, et le calcul (`partsDuLoyer`) est le même. */
+export type MontantDesLoyers = 'ttc' | 'selon_la_deduction'
+
+export function montantDesLoyers(genre: GenreFiscal): MontantDesLoyers {
+  return genre === 'voiture_particuliere' ? 'ttc' : 'selon_la_deduction'
 }

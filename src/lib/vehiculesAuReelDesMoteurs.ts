@@ -90,7 +90,8 @@ export interface VehiculeAReprendre {
 
 const MOTS_DES_PARTS_A_SAISIR = {
   loyer_non_deductible: 'la part annuelle non déductible du loyer, que le bailleur communique, est à saisir',
-  loyers_de_l_annee: 'les loyers TTC de l’année sont à saisir sur la ligne du véhicule : leur part personnelle s’en tire',
+  loyers_de_l_annee: 'les loyers de l’année, au montant que leurs pièces retiennent en charge (TTC pour une voiture particulière), '
+    + 'sont à saisir sur la ligne du véhicule : leur part personnelle s’en tire',
 } as const
 
 /** Les véhicules de l'exercice que le calcul refuse ou dont une part reste à saisir : tant qu'il en reste un, CC ne reçoit rien

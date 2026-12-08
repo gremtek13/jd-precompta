@@ -4,6 +4,7 @@ import {
   baseAdmise,
   fractionDesKilometres,
   moisDeDisposition,
+  montantDesLoyers,
   partAnnuelleDuLoyer,
   partDuLoyerDeLAnnee,
   partsDeLaDotation,
@@ -224,6 +225,15 @@ describe('le loyer d’un véhicule loué (CGI art. 39, 4, 2°)', () => {
     expect(partsDuLoyer(900000, 136500, { numerateur: 3, denominateur: 4 }))
       .toEqual({ horsPlafond: 136500, partPersonnelle: 190875, deductible: 572625 })
     expect(partsDuLoyer(100000, 136500, TOUT)).toHaveProperty('refus')
+  })
+
+  it('VEHLOC2-Q1 (B) : les loyers se tiennent au montant que leurs pièces retiennent en charge — TTC pour une voiture particulière', () => {
+    // CGI, ann. II, art. 206, IV-2-6° et 10° : la TVA de la location d'une voiture particulière ne se déduit pas ; hors du plafond,
+    // hors taxe ou TTC selon que le dossier déduit la TVA de ces loyers, ce que la base ne sait pas : le libellé le dit.
+    expect(montantDesLoyers('voiture_particuliere')).toBe('ttc')
+    expect(montantDesLoyers('hors_du_plafond')).toBe('selon_la_deduction')
+    // Le calcul ne convertit rien : les mêmes loyers donnent les mêmes parts, quel que soit le montant qu'ils tiennent.
+    expect(partsDuLoyer(600000, 0, { numerateur: 70, denominateur: 100 })).toEqual({ horsPlafond: 0, partPersonnelle: 180000, deductible: 420000 })
   })
 })
 

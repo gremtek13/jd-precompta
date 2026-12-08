@@ -9,8 +9,8 @@ import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { lireLesVehiculesAuReel, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
 import {
-  calculDeLaLigne, confirmationDeLaPose, confirmationDuRetrait, designation, gesteRetenu, jugerLaSaisie, PHRASE_DU_LIBELLE,
-  SAISIE_VIERGE, saisieDeLaLigne, type SaisieDuVehicule, type VehiculeAuReelEnBase,
+  calculDeLaLigne, confirmationDeLaPose, confirmationDuRetrait, designation, gesteRetenu, jugerLaSaisie, libelleDesLoyers, PHRASE_DU_LIBELLE,
+  phraseDesLoyers, SAISIE_VIERGE, saisieDeLaLigne, type SaisieDuVehicule, type VehiculeAuReelEnBase,
 } from '../../lib/vehiculesAuReelVue'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 
@@ -258,9 +258,10 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
                         onChange={(e) => changer({ loyerNonDeductible: e.target.value })} />
                     </label>
                     <label className="field">
-                      Loyers TTC de l’année (€ ; sous un usage mixte, leur part personnelle s’en tire, et les pièces de loyer n’en portent pas)
+                      {libelleDesLoyers(saisie.genre)}
                       <input inputMode="decimal" value={saisie.loyersDeLAnnee} disabled={occupe}
                         onChange={(e) => changer({ loyersDeLAnnee: e.target.value })} />
+                      <span className="muted">{phraseDesLoyers(saisie.genre)}</span>
                     </label>
                   </>
                 )}

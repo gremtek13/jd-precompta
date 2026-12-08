@@ -1,6 +1,7 @@
 -- LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, § 7) — PRÉPARÉE le 04/12/2026, AMENDÉE le 07/12/2026 avant son
 -- application (VEHLOC-Q1 (B), VEH2035-Q1 (A) et VEHCLO-Q1 (A) : les loyers de l'année d'une location ; MEDS2-Q4 (B) : l'auteur et
--- les dates tenus par la base ; VEHPLAF-Q7 (A) : le verrou que la garde du cadre 7 de la préparée 35 prend aussi), PAS APPLIQUÉE.
+-- les dates tenus par la base ; VEHPLAF-Q7 (A) : le verrou que la garde du cadre 7 de la préparée 35 prend aussi), puis le
+-- 08/12/2026 dans ses seuls textes (VEHLOC2-Q1 (B) : les loyers au montant que leurs pièces retiennent en charge), PAS APPLIQUÉE.
 -- Par l'outil : elle ne contient aucune suppression. Rien de ce qui existe ne change : une table, sa policy, deux déclencheurs (sa garde et la
 -- porte d'accès), une fonction, et, sous condition, la restrictive `deux_facteurs` s'ajoutent ; aucune ligne, aucune colonne ni
 -- aucun objet existant ne se retire ni ne change. Son retour : supabase/preparees/retour/20261204232900_retour_vehicules_au_reel.sql.
@@ -18,9 +19,13 @@
 --      d'acquisition et son prix sont ceux du registre, jamais recopiés) ou un véhicule loué (LLD, crédit-bail : aucun bien, un
 --      `libelle` court qui le désigne, ses dates de location, la part annuelle non déductible du loyer que le bailleur communique,
 --      BOI-BIC-AMT-20-40-50, § 280 ; nulle tant qu'elle n'est pas dite — le calcul de la 2035 dira alors « à saisir », jamais un
---      défaut) et ses loyers TTC de l'année (`loyers_de_l_annee`, VEHLOC-Q1 (B) : la part personnelle d'un usage mixte s'en tire,
+--      défaut) et ses loyers de l'année (`loyers_de_l_annee`, VEHLOC-Q1 (B) : la part personnelle d'un usage mixte s'en tire,
 --      `partsDuLoyer`, BOI-BNC-BASE-40-10, § 240 ; nuls tant qu'ils ne sont pas dits, la 2035 dit « à saisir » sous un usage
---      mixte ; les pièces de loyer ne portent alors pas de part, une attention de la Vue d'ensemble le vérifie). Le genre fiscal, la norme et le taux de CO2, la première mise en circulation, la part professionnelle de l'année
+--      mixte ; les pièces de loyer ne portent alors pas de part, une attention de la Vue d'ensemble le vérifie), au montant que
+--      leurs pièces retiennent en charge (VEHLOC2-Q1 (B), `montantDesLoyers`) : TTC pour une voiture particulière, la TVA de sa
+--      location ne se déduisant pas (CGI, ann. II, art. 206, IV-2-6° et 10°) ; hors du plafond, hors taxe quand le dossier est
+--      redevable et déduit la TVA de ces loyers, TTC sinon. La base ne le sait pas sûrement (rien ne lie une pièce de loyer à sa
+--      ligne) : l'écran le dit, la colonne garde ce que le cabinet y saisit, le calcul ne convertit rien. Le genre fiscal, la norme et le taux de CO2, la première mise en circulation, la part professionnelle de l'année
 --      (une fraction EXACTE, 0 < n ≤ d ≤ 1 000 000 : la contrainte que nomme `lib/plafondDuVehicule.ts`). Les contraintes de ligne
 --      refusent ce que le module refuse comme MAL DIT : une part hors de ses bornes, un taux de CO2 hors de 0 à 999 ou sans sa
 --      norme, une norme que la date de première immatriculation contredit (WLTP depuis le 1er mars 2020, CGI art. 39, 4, 1°, a),
@@ -130,8 +135,9 @@ create table public.vehicules_au_reel (
   -- Hors du plafond, rien du loyer n'est non déductible au titre de l'art. 39, 4.
   constraint vehicules_au_reel_loyer check (loyer_non_deductible is null
     or (loyer_non_deductible >= 0 and genre = 'voiture_particuliere')),
-  -- Les loyers TTC de l'année (VEHLOC-Q1 (B)), positifs ou nuls, quel que soit le genre : la part personnelle d'un usage mixte se
-  -- retire aussi des loyers d'un véhicule hors du plafond (BOI-BNC-BASE-40-10, § 240).
+  -- Les loyers de l'année (VEHLOC-Q1 (B)), au montant que leurs pièces retiennent en charge (VEHLOC2-Q1 (B)), positifs ou nuls,
+  -- quel que soit le genre : la part personnelle d'un usage mixte se retire aussi des loyers d'un véhicule hors du plafond
+  -- (BOI-BNC-BASE-40-10, § 240).
   constraint vehicules_au_reel_loyers check (loyers_de_l_annee is null or loyers_de_l_annee >= 0),
   constraint vehicules_au_reel_location check (location_fin is null or location_fin >= location_debut),
   constraint vehicules_au_reel_location_dans_l_annee check (location_debut is null
@@ -146,7 +152,7 @@ comment on column public.vehicules_au_reel.libelle is
 comment on column public.vehicules_au_reel.loyer_non_deductible is
   'Un véhicule loué seulement : la part ANNUELLE du loyer non déductible que communique le bailleur (BOI-BIC-AMT-20-40-50, § 280) ; nulle tant qu''elle n''est pas dite.';
 comment on column public.vehicules_au_reel.loyers_de_l_annee is
-  'Un véhicule loué seulement : les loyers TTC de l''année (VEHLOC-Q1 (B)), d''où se tire la part personnelle d''un usage mixte (BOI-BNC-BASE-40-10, § 240) ; nuls tant qu''ils ne sont pas dits. Les pièces de loyer ne portent pas de part personnelle.';
+  'Un véhicule loué seulement : les loyers de l''année (VEHLOC-Q1 (B)), au montant que leurs pièces retiennent en charge — TTC pour une voiture particulière (CGI, ann. II, art. 206, IV-2-6° et 10°), hors taxe quand le dossier est redevable et déduit la TVA de ces loyers, TTC sinon (VEHLOC2-Q1 (B)) —, d''où se tire la part personnelle d''un usage mixte (BOI-BNC-BASE-40-10, § 240) ; nuls tant qu''ils ne sont pas dits. Les pièces de loyer ne portent pas de part personnelle.';
 
 create policy vehicules_au_reel_cabinet on public.vehicules_au_reel
   for all to authenticated using (public.admin_du_dossier(dossier_id)) with check (public.admin_du_dossier(dossier_id));

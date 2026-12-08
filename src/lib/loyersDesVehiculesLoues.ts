@@ -8,8 +8,9 @@ import type { VehiculeAuReelEnBase } from './vehiculesAuReelVue'
 // 07/12/2026 : « les pièces de loyer ne portent pas de part, une attention le vérifie »).
 //
 // LA RÈGLE. Une dépense à usage mixte ne se déduit que pour sa part professionnelle (BOI-BNC-BASE-40-10, § 240, la source de
-// PARTND). Pour un véhicule loué aux frais réels, la part personnelle des loyers se tire de la LIGNE du véhicule : ses loyers TTC
-// de l'année (`vehicules_au_reel.loyers_de_l_annee`, la préparée 28 amendée), la part non déductible de l'art. 39, 4 du CGI ôtée
+// PARTND). Pour un véhicule loué aux frais réels, la part personnelle des loyers se tire de la LIGNE du véhicule : ses loyers de
+// l'année (`vehicules_au_reel.loyers_de_l_annee`, la préparée 28 amendée), au montant que leurs pièces retiennent en charge (TTC
+// pour une voiture particulière, VEHLOC2-Q1 (B)), la part non déductible de l'art. 39, 4 du CGI ôtée
 // d'abord, et la case CC la réintègre (lib/vehiculesAuReelDeLa2035.ts). Une pièce de loyer qui porterait AUSSI sa part personnelle
 // (`pieces.part_personnelle_centimes`, PARTND) la retirerait une seconde fois de la charge.
 //
@@ -72,7 +73,7 @@ export function detailDesLoyersAvecUnePart(loyers: readonly LoyerAvecUnePart[]):
   const nommes = loyers.slice(0, LOYERS_NOMMES).map((l) =>
     `la pièce du ${formatDate(l.date)} (${formatMoney(l.partPersonnelle / 100)} de part personnelle, catégorie « ${l.categorie} »)`)
   const reste = loyers.length - nommes.length
-  return 'La part personnelle des loyers d’un véhicule loué aux frais réels se tire des loyers TTC de l’année saisis sur la ligne du '
+  return 'La part personnelle des loyers d’un véhicule loué aux frais réels se tire des loyers de l’année saisis sur la ligne du '
     + 'véhicule (carte Véhicules de l’onglet Informations) et va en CC ; une pièce de loyer qui porte aussi la sienne la retire une '
     + 'seconde fois (BOI-BNC-BASE-40-10, § 240). Si la pièce est un loyer de ce véhicule, retirez sa part ; si elle loue autre chose, '
     + `rien n’est à faire. Vérifiez : ${nommes.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
