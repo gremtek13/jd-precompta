@@ -117,6 +117,7 @@ import {
 import {
   chequesDuPassageDAnnee, detailDesChequesDuPassage, LIBELLE_CHEQUES_DU_PASSAGE, mouvementsCitesParLeRegistre,
 } from './chequesDuPassageDAnnee'
+import { detailDesMontantsInhabituels, LIBELLE_MONTANTS_INHABITUELS, montantsInhabituels } from './montantsInhabituels'
 import {
   caisseNegative, caisseNegativeDite, detailDesOperationsAReprendre, detailDesPaiementsARetirer, detailDesPaiementsDePiecesAValider,
   detailDesRecettesARevoir, detailDesVersementsEnRecette, dossierTientUneCaisse, etatDeLaCaisseLue, mouvementsDAvantLOuverture,
@@ -1369,6 +1370,18 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'cheques-du-passage-d-annee', label: LIBELLE_CHEQUES_DU_PASSAGE, action: 'Voir ces mouvements',
         nb: cheques.length, cible: 'banque' as const, severite: 'attention' as const,
         detail: detailDesChequesDuPassage(cheques), exercice: exerciceDesDates(cheques.map((c) => c.date)),
+      }]
+    })(),
+    // ── LE MONTANT INHABITUEL D'UN MOUVEMENT DU RELEVÉ (OEC9-Q2 (B), OEC9Q2-Q1 (A) ; lib/montantsInhabituels.ts) : au-delà de dix
+    // fois la médiane des mouvements du même sens de son exercice, dès trente mouvements de ce sens. Une attention, jamais un
+    // préalable, aucun soupçon énoncé ; rien dans un exercice validé ; muette sur le relevé ou ses contrôles lus en partie
+    // (`controlesReleves` nul, le signal des ruptures du relevé).
+    ...(() => {
+      const inhabituels = montantsInhabituels({ lignes, releveComplet: controlesReleves !== null, anneesValidees })
+      return [{
+        id: 'montants-inhabituels', label: LIBELLE_MONTANTS_INHABITUELS, action: 'Voir ces mouvements',
+        nb: inhabituels.length, cible: 'banque' as const, severite: 'attention' as const,
+        detail: detailDesMontantsInhabituels(inhabituels), exercice: exerciceDesDates(inhabituels.map((m) => m.date)),
       }]
     })(),
     // ── LES AMENDES CLASSÉES EN CHARGE (BNC-048 ; lib/amendesEnCharge.ts) : un mouvement ou une pièce qui porte la marque d'un avis

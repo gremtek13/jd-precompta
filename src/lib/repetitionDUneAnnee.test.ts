@@ -331,8 +331,11 @@ describe('la répétition d’une année 2025 : la banque, la caisse, la balance
 })
 
 describe('la répétition d’une année 2025 : la Vue d’ensemble et la validation', () => {
-  it('la Checklist n’a aucune erreur, ni aucun point d’attention', () => {
-    expect(p.checklist.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual([])
+  // Sauf le montant inhabituel (OEC9Q2-Q1 (A), 08/12/2026) : le crédit mensuel de 4 000 € de l'année tirée passe dix fois la médiane
+  // des crédits (120 €), chaque mois — la règle telle que le cabinet l'a fixée, qui se reverra sur la répétition (une question au
+  // cabinet : un montant qui revient chaque mois est-il encore « inhabituel » ?).
+  it('la Checklist n’a aucune erreur, ni aucun point d’attention que le montant inhabituel', () => {
+    expect(p.checklist.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual(['attention montants-inhabituels (12)'])
   })
 
   it('les préalables de la validation de l’année complète ne bloquent rien, ni n’avertissent', () => {

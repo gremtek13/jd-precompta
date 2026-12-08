@@ -541,7 +541,8 @@ describe('la seconde passe : douze relevés mensuels, importés l’un après l�
     const p = parcours(b.lignes, b.controlesEnBase(), horlogeDuJour())
     expect(p.checklist.documentsAttendus.filter((x) => x.id === `banque-${ANNEE}`)).toEqual([])
     // Un point « attention », jamais une erreur, qui mène à l'onglet Banque, où la rupture se montre.
-    expect(p.checklist.tousLesPointsATraiter.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual(['attention releves-en-rupture (1)', 'attention exercices-a-clore (1)'])
+    // Le montant inhabituel (OEC9Q2-Q1 (A)) : les douze crédits mensuels de 4 000 € de l'année tirée (repetitionDUneAnnee.test.ts).
+    expect(p.checklist.tousLesPointsATraiter.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual(['attention releves-en-rupture (1)', 'attention montants-inhabituels (12)', 'attention exercices-a-clore (1)'])
     expect(p.checklist.tousLesPointsATraiter.find((x) => x.id === 'releves-en-rupture')).toMatchObject({
       cible: 'banque', detail: `du 01/08/${ANNEE} au 15/08/${ANNEE}, puis du 01/09/${ANNEE} au 30/09/${ANNEE} : un écart de ${formatMoney(2007.5)}.`,
     })
@@ -574,9 +575,10 @@ describe('la seconde passe : la Vue d’ensemble et la validation de 2025, le 20
     expect(p.checklist.tousLesPointsATraiter.filter((x) => x.nb > 0 && x.severite === 'erreur').map((x) => `${x.id} (${x.nb}) ${x.label}`)).toEqual([])
   })
 
-  // Le 20/11/2026, 2025 n'est pas encore validé : son délai de clôture est passé, et la Vue d'ensemble le dit (DELCLO).
-  it('la Checklist n’a qu’un point d’attention qui tienne à la date du jour : l’exercice 2025 à clore', () => {
-    expect(p.checklist.tousLesPointsATraiter.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual(['attention exercices-a-clore (1)'])
+  // Le 20/11/2026, 2025 n'est pas encore validé : son délai de clôture est passé, et la Vue d'ensemble le dit (DELCLO). Et le montant
+  // inhabituel (OEC9Q2-Q1 (A)) : les douze crédits mensuels de 4 000 € de l'année tirée (repetitionDUneAnnee.test.ts).
+  it('la Checklist n’a qu’un point d’attention qui tienne à la date du jour, l’exercice 2025 à clore, et le montant inhabituel', () => {
+    expect(p.checklist.tousLesPointsATraiter.filter((x) => x.nb > 0).map((x) => `${x.severite} ${x.id} (${x.nb})`)).toEqual(['attention montants-inhabituels (12)', 'attention exercices-a-clore (1)'])
   })
 
   it('ce qui attend 2026 se réclame dans les documents attendus, jamais en erreur ; 2025, complet, ne réclame plus rien', () => {

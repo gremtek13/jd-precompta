@@ -1423,6 +1423,31 @@ describe('pointsDeLaChecklist — les chèques du passage d’année (BNC-027, B
   })
 })
 
+// OEC9Q2-Q1 (A) : un mouvement du relevé au-delà de dix fois la médiane des mouvements du même sens de son exercice, dès trente
+// mouvements de ce sens (lib/montantsInhabituels.ts) ; une attention vers Banque et l'exercice ; muette sur un relevé lu en partie.
+describe('pointsDeLaChecklist — le montant inhabituel d’un mouvement du relevé (OEC9Q2-Q1)', () => {
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'montants-inhabituels')
+  const lignes = [
+    ...Array.from({ length: 30 }, (_, i) => ligne({ id: `d${i}`, date: '2026-03-02', montant: -40 })),
+    ligne({ id: 'gros', date: '2026-06-10', libelle: 'VIR NOM FICTIF', montant: -2_000 }),
+  ]
+
+  it('nomme le mouvement, en attention, vers Banque et son exercice, sans le libellé de la banque', () => {
+    const p = point(donnees({ lignes }))
+    expect(p).toMatchObject({ nb: 1, severite: 'attention', cible: 'banque', exercice: 2026, action: 'Voir ces mouvements' })
+    expect(p?.detail).toMatch(/le débit du 10\/06\/2026/)
+    expect(p?.detail).not.toContain('NOM FICTIF')
+  })
+
+  it('se tait sous trente mouvements du sens, sur un relevé lu en partie, dans un exercice validé', () => {
+    expect(point(donnees({ lignes: lignes.slice(2) }))?.nb).toBe(0)
+    expect(point(donnees({ lignes, controlesReleves: null }))?.nb).toBe(0)
+    expect(point(donnees({ lignes }), { ...CONTEXTE, anneesValidees: [2026] })?.nb).toBe(0)
+    expect(point(donnees({}))).toMatchObject({ nb: 0, severite: 'attention' })
+  })
+})
+
 // DAS2 : le point de l'an dernier, et son silence quand les CATÉGORIES (ou les pièces) ne sont pas lues en entier — une catégorie
 // non lue ferait manquer le poste d'une pièce d'honoraires, donc un bénéficiaire : le point se tait plutôt que de compter moins.
 describe('la DAS2 de l’an dernier', () => {

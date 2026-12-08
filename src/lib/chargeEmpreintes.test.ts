@@ -152,7 +152,9 @@ const ATTENDUES = {
   // Relevée de nouveau le 08/12/2026 (SORTIE2Q1-Q2 (A)) : le point `exonerations-non-retenues` (lib/sortiesDeLaValidation.ts), à zéro
   // les sorties absentes, entre après `sorties-a-reprendre`. Ce point retiré des listes du rendu, l'empreinte d'avant revient à
   // l'octet (58d26a00…) : rien d'autre n'a changé.
-  checklist: 'c8639737debe4c749340884ec2929479ca5429582dbb9de6e92796628559aa73',
+  // Et le même jour (OEC9Q2-Q1 (A)) : le point `montants-inhabituels` (lib/montantsInhabituels.ts) entre après les chèques du passage
+  // d'année. Ce point retiré des listes du rendu, l'empreinte d'avant revient à l'octet (c8639737…) : rien d'autre n'a changé.
+  checklist: '7083aa8c6fe7a03560d938be7cf1ddaab7a770b452f50f6404146c01e748f762',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
