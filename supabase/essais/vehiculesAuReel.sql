@@ -20,8 +20,9 @@
 --   5. LE FIGEMENT : un exercice 2025 validé — une ligne de 2025 ne se pose, ne change ni ne se retire plus, au chef comme au
 --      propriétaire hors de la RLS, ni par le retrait de son bien (la cascade) ; 2024, figée par la validation de 2025, non plus ;
 --      une ligne de 2026 change encore, sans passer en 2025 ; la suppression du dossier emporte tout ;
---   6. LES LOYERS DE L'ANNÉE (VEHLOC-Q1 (B), l'amendement du 07/12/2026) : une location les porte, hors du plafond aussi ; négatifs
---      ou sur un bien du registre, refusés sous leur contrainte ;
+--   6. LES LOYERS DE L'ANNÉE (VEHLOC-Q1 (B), l'amendement du 07/12/2026 ; au montant que leurs pièces retiennent en charge,
+--      VEHLOC2-Q1 (B), que la base ne convertit pas) : une location les porte, hors du plafond aussi ; négatifs ou sur un bien du
+--      registre, refusés sous leur contrainte ;
 --   7. MEDS2-Q4 (B) : l'auteur, la création et `modifiee_le` tenus par la base — le membre d'équipe des essais
 --      (outils/membre-d-essai/, pas super-administrateur, assigné à DA dans la transaction) les dit, la base les remplace ; le chef,
 --      super-administrateur (la restauration), les redit à l'insertion, gardés ; une modification, du chef comme du membre, ne
@@ -284,7 +285,7 @@ begin
              end if; end $p$;$q$,
         'proprio', $q$delete from dossiers where id = '{DA}';$q$,
         $q$(select count(*)::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '0'),
-      (48, '6. une location à usage mixte porte ses loyers TTC de l''année (VEHLOC-Q1 (B)) : acceptée',
+      (48, '6. une location à usage mixte porte ses loyers de l''année, au montant retenu en charge (VEHLOC-Q1 (B), VEHLOC2-Q1 (B)) : acceptée',
         null, 'chef', replace(replace(loyers, '{G}', 'voiture_particuliere'), '{L}', '6000'),
         $q$(select loyers_de_l_annee::text from vehicules_au_reel where dossier_id = '{DA}')$q$, 'OK', '6000.00'),
       (49, '6b. … hors du plafond aussi (la part personnelle d''un usage mixte)',

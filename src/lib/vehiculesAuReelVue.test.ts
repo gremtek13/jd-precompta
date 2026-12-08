@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CONTRAINTES_DES_VEHICULES_AU_REEL, REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL } from './vehiculesAuReelEnBase'
 import {
   calculDeLaLigne, COLONNES_DES_VEHICULES_AU_REEL, confirmationDeLaPose, confirmationDuRetrait, gesteRetenu, jugerLaSaisie,
-  SAISIE_VIERGE, saisieDeLaLigne, vehiculeDeLaLigne, type BienDuRegistre, type ContexteDeLaSaisie, type SaisieDuVehicule,
+  libelleDesLoyers, phraseDesLoyers, SAISIE_VIERGE, saisieDeLaLigne, vehiculeDeLaLigne, type BienDuRegistre, type ContexteDeLaSaisie, type SaisieDuVehicule,
   type SourceDuRefus, type VehiculeAuReelEnBase,
 } from './vehiculesAuReelVue'
 
@@ -180,7 +180,7 @@ describe('le calcul de l’année', () => {
   })
 })
 
-describe('VEHLOC-Q1 (B) : les loyers TTC de l’année', () => {
+describe('VEHLOC-Q1 (B) : les loyers de l’année', () => {
   it('se saisissent pour une location, au centime ; vides, ils ne sont pas dits', () => {
     expect(jugerLaSaisie(location({ loyersDeLAnnee: '6 000,50' }), contexte())).toMatchObject({ ok: true, ligne: { loyers_de_l_annee: 6000.5 } })
     expect(jugerLaSaisie(location({ loyersDeLAnnee: '' }), contexte())).toMatchObject({ ok: true, ligne: { loyers_de_l_annee: null } })
@@ -202,5 +202,36 @@ describe('VEHLOC-Q1 (B) : les loyers TTC de l’année', () => {
 
   it('« Modifier » les remet dans le champ', () => {
     expect(saisieDeLaLigne(ligne({ immobilisation_id: null, libelle: 'L', location_debut: '2026-01-01', loyers_de_l_annee: 6000.5 })).loyersDeLAnnee).toBe('6000,50')
+  })
+})
+
+describe('VEHLOC2-Q1 (B) : le montant des loyers, celui que leurs pièces retiennent en charge, dit selon le genre', () => {
+  it('une voiture particulière : TTC, la TVA de sa location ne se déduisant pas', () => {
+    expect(libelleDesLoyers('voiture_particuliere')).toBe('Loyers TTC de l’année (€)')
+    expect(phraseDesLoyers('voiture_particuliere')).toContain('CGI, ann. II, art. 206, IV-2-6° et 10°')
+    expect(phraseDesLoyers('voiture_particuliere')).toContain('les pièces de loyer n’en portent pas')
+  })
+
+  it('hors du plafond : hors taxe quand le dossier déduit leur TVA, TTC sinon — la base ne le sait pas, le champ le dit', () => {
+    expect(libelleDesLoyers('hors_du_plafond')).toBe('Loyers de l’année, au montant retenu en charge (€)')
+    const phrase = phraseDesLoyers('hors_du_plafond')
+    expect(phrase).toContain('Hors taxe quand le dossier est redevable et déduit leur TVA')
+    expect(phrase).toContain('BOI-TVA-DED-30-30-20, § 35')
+    expect(phrase).toContain('TTC sinon')
+  })
+
+  it('le calcul est le même, et ses phrases disent le montant que la ligne tient', () => {
+    const loue = ligne({
+      immobilisation_id: null, libelle: 'LLD n° 1', location_debut: '2026-01-01', location_fin: null, genre: 'hors_du_plafond',
+      norme_co2: null, co2: null, premiere_mise_en_circulation: null, loyers_de_l_annee: 6000, part_pro_numerateur: 70, part_pro_denominateur: 100,
+    })
+    const c = calculDeLaLigne(loue, [], null)
+    expect(c).toMatchObject({ sorte: 'location', loyerDeLAnnee: 0, partPersonnelleDesLoyers: 180_000 })
+    expect(c.phrases.join(' ')).toContain('de loyers au montant retenu en charge, part professionnelle')
+    expect(c.phrases.join(' ')).not.toContain('TTC')
+    const sans = calculDeLaLigne({ ...loue, loyers_de_l_annee: null }, [], null)
+    expect(sans.phrases.join(' ')).toContain('les loyers de 2026 (au montant retenu en charge) sont à saisir')
+    const vp = calculDeLaLigne({ ...loue, genre: 'voiture_particuliere', loyer_non_deductible: 1200, loyers_de_l_annee: null }, [], null)
+    expect(vp.phrases.join(' ')).toContain('les loyers TTC de 2026 sont à saisir')
   })
 })

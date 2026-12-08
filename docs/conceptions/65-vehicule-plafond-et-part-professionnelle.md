@@ -147,6 +147,10 @@ validée, et l'empreinte en forme 2 scelle la ligne) ; la table `vehicules` du b
 - H7 — le moteur compte le jour de mise en service (21 jours en décembre pour une acquisition du 10 ; le BOFiP § 90 en
   compte 20) : la convention du moteur, inchangée (VEHPLAF-Q6).
 - H8 — une batterie ou un équipement GPL facturés à part est un bien à part, hors du plafond (§ 35).
+- H9 — les loyers d'une location se tiennent au montant que leurs pièces retiennent en charge (VEHLOC2-Q1 (B), 08/12/2026) : TTC
+  pour une voiture particulière (CGI, ann. II, art. 206, IV-2-6° et 10°) ; hors du plafond, hors taxe quand le dossier est
+  redevable et déduit leur TVA, TTC sinon (BOI-TVA-DED-30-30-20, § 35 et § 36). La base ne le sait pas sûrement : le champ le
+  dit selon le genre, aucune colonne de plus, `partsDuLoyer` ne convertit rien (`montantDesLoyers`).
 
 ## 10. Questions au cabinet
 

@@ -1,8 +1,8 @@
 import type { BienAmortissable } from './amortissements'
 import { formatMoney } from './format'
 import {
-  moisDeDisposition, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule, refusDeLaFraction,
-  type GenreFiscal, type NormeCo2, type PartsDeLaDotation, type PlafondDuVehicule,
+  moisDeDisposition, montantDesLoyers, partDuLoyerDeLAnnee, partsDeLaDotation, partsDuLoyer, PREMIERE_IMMATRICULATION_WLTP, plafondDuVehicule,
+  refusDeLaFraction, type GenreFiscal, type NormeCo2, type PartsDeLaDotation, type PlafondDuVehicule,
 } from './plafondDuVehicule'
 import { exerciceQuiFige } from './validationExercice'
 import { CONTRAINTES_DES_VEHICULES_AU_REEL, LONGUEUR_MAXIMALE_DU_LIBELLE, REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL } from './vehiculesAuReelEnBase'
@@ -34,7 +34,8 @@ export type VehiculeAuReelEnBase = {
   part_pro_numerateur: number
   part_pro_denominateur: number
   loyer_non_deductible: number | null
-  /** Un véhicule loué : les loyers TTC de l'année (VEHLOC-Q1 (B)), d'où se tire la part personnelle d'un usage mixte. */
+  /** Un véhicule loué : les loyers de l'année (VEHLOC-Q1 (B)), au montant que leurs pièces retiennent en charge — TTC pour une
+   *  voiture particulière (VEHLOC2-Q1 (B), `montantDesLoyers`) —, d'où se tire la part personnelle d'un usage mixte. */
   loyers_de_l_annee: number | null
   location_debut: string | null
   location_fin: string | null
@@ -92,7 +93,8 @@ export interface SaisieDuVehicule {
   partDenominateur: string
   /** En euros, virgule ou point ; vide : non dite (la 2035 dira « à saisir »). */
   loyerNonDeductible: string
-  /** Les loyers TTC de l'année, en euros ; vides : non dits (sous un usage mixte, la 2035 dira « à saisir »). */
+  /** Les loyers de l'année au montant retenu en charge (`libelleDesLoyers`), en euros ; vides : non dits (sous un usage mixte, la
+   *  2035 dira « à saisir »). */
   loyersDeLAnnee: string
   locationDebut: string
   locationFin: string
@@ -244,9 +246,10 @@ export function jugerLaSaisie(s: SaisieDuVehicule, c: ContexteDeLaSaisie): Jugem
     if (loyer !== null && s.genre !== 'voiture_particuliere') {
       return refuse('Hors du plafond, rien du loyer n’est non déductible au titre de l’art. 39, 4 : laissez la part vide.', { contrainte: 'vehicules_au_reel_loyer' })
     }
-    // Les loyers TTC de l'année (VEHLOC-Q1 (B)) : vides, la 2035 les dit « à saisir » sous un usage mixte.
+    // Les loyers de l'année (VEHLOC-Q1 (B)), au montant retenu en charge (VEHLOC2-Q1 (B)) : vides, la 2035 les dit « à saisir »
+    // sous un usage mixte.
     const ls = montantSaisi(s.loyersDeLAnnee)
-    if (ls === null) return refuse('Les loyers TTC de l’année sont un montant positif en euros, au centime.', { contrainte: 'vehicules_au_reel_loyers' })
+    if (ls === null) return refuse('Les loyers de l’année sont un montant positif en euros, au centime.', { contrainte: 'vehicules_au_reel_loyers' })
     loyers = ls ?? null
     debut = s.locationDebut
     fin = s.locationFin === '' ? null : s.locationFin
@@ -300,6 +303,31 @@ export function confirmationDuRetrait(l: VehiculeAuReelEnBase, biens: readonly B
     + 'son CO2 et sa norme pour cette année sont perdus.'
 }
 
+// ── Les loyers de l'année : quel montant (VEHLOC2-Q1 (B)) ─────────────────────────────────────────────────────────────────────
+// Celui que les pièces de loyer retiennent en charge (`montantDesLoyers`, lib/plafondDuVehicule.ts, ses sources) : TTC pour une
+// voiture particulière ; hors du plafond, hors taxe ou TTC selon que le dossier déduit la TVA de ces loyers, ce que la base ne sait
+// pas sûrement — le champ le dit, selon le genre choisi, et la colonne garde ce que le cabinet y saisit.
+
+/** Le libellé du champ des loyers, selon le genre choisi. */
+export function libelleDesLoyers(genre: GenreFiscal): string {
+  return montantDesLoyers(genre) === 'ttc' ? 'Loyers TTC de l’année (€)' : 'Loyers de l’année, au montant retenu en charge (€)'
+}
+
+/** La phrase sous le champ des loyers : quel montant, sa source, et ce que la part personnelle en fait. */
+export function phraseDesLoyers(genre: GenreFiscal): string {
+  const montant = montantDesLoyers(genre) === 'ttc'
+    ? 'La TVA de la location d’une voiture particulière ne se déduit pas (CGI, ann. II, art. 206, IV-2-6° et 10°) : ses loyers '
+      + 'comptent TTC.'
+    : 'Hors taxe quand le dossier est redevable et déduit leur TVA (un utilitaire, BOI-TVA-DED-30-30-20, § 35) ; TTC sinon (un '
+      + 'pick-up à deux rangs de places assises, § 36, ou un dossier exonéré ou en franchise).'
+  return `${montant} Sous un usage mixte, leur part personnelle s’en tire, et les pièces de loyer n’en portent pas.`
+}
+
+/** Les loyers d'une année, dits dans une phrase du calcul. */
+function loyersDits(genre: GenreFiscal, annee: number): string {
+  return montantDesLoyers(genre) === 'ttc' ? `les loyers TTC de ${annee}` : `les loyers de ${annee} (au montant retenu en charge)`
+}
+
 /** La phrase sous le libellé d'une location : un texte libre du cabinet, gardé en base. */
 export const PHRASE_DU_LIBELLE = 'Une désignation courte (« Location longue durée n° 1 ») : n’y mettez ni le nom d’une personne ni '
   + 'une immatriculation.'
@@ -335,13 +363,14 @@ export function calculDeLaLigne(l: VehiculeAuReelEnBase, biens: readonly BienDuR
       phrases.push(`Loyer à réintégrer pour ${l.annee} : ${euros(part)} (${mois} mois de disposition sur 12, la part annuelle étant de `
         + `${formatMoney(l.loyer_non_deductible)}, BOI-BNC-BASE-40-60-40-20, § 210).`)
     }
-    // La part personnelle des loyers d'un usage mixte (VEHLOC-Q1 (B)) : sur les loyers TTC de l'année, la part non déductible ôtée
-    // d'abord — `partsDuLoyer`, le calcul même de la 2035 (lib/vehiculesAuReelDeLa2035.ts).
+    // La part personnelle des loyers d'un usage mixte (VEHLOC-Q1 (B)) : sur les loyers de l'année au montant retenu en charge
+    // (VEHLOC2-Q1 (B)), la part non déductible ôtée d'abord — `partsDuLoyer`, le calcul même de la 2035
+    // (lib/vehiculesAuReelDeLa2035.ts).
     let partPersonnelle: number | null = 0
     if (l.part_pro_numerateur !== l.part_pro_denominateur) {
       if (l.loyers_de_l_annee === null) {
         partPersonnelle = null
-        phrases.push(`Usage en partie personnel : les loyers TTC de ${l.annee} sont à saisir, leur part personnelle s’en tire `
+        phrases.push(`Usage en partie personnel : ${loyersDits(l.genre, l.annee)} sont à saisir, leur part personnelle s’en tire `
           + '(BOI-BNC-BASE-40-10, § 240) ; les pièces de loyer n’en portent pas.')
       } else if (horsPlafond === null) {
         partPersonnelle = null
@@ -349,8 +378,9 @@ export function calculDeLaLigne(l: VehiculeAuReelEnBase, biens: readonly BienDuR
         const parts = partsDuLoyer(Math.round(l.loyers_de_l_annee * 100), horsPlafond, fraction)
         if ('refus' in parts) return { sorte: 'illisible', phrases: [...phrases, parts.refus] }
         partPersonnelle = parts.partPersonnelle
+        const montant = montantDesLoyers(l.genre) === 'ttc' ? 'de loyers TTC, la part non déductible ôtée' : 'de loyers au montant retenu en charge'
         phrases.push(`Part personnelle des loyers de ${l.annee} : ${euros(parts.partPersonnelle)} (${formatMoney(l.loyers_de_l_annee)} `
-          + `de loyers TTC, la part non déductible ôtée, part professionnelle ${partDite(l.part_pro_numerateur, l.part_pro_denominateur)} ; `
+          + `${montant}, part professionnelle ${partDite(l.part_pro_numerateur, l.part_pro_denominateur)} ; `
           + 'BOI-BNC-BASE-40-10, § 240) ; les pièces de loyer n’en portent pas.')
       }
     }
