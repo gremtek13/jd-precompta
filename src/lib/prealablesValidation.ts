@@ -21,7 +21,7 @@ import {
 } from './ouvertureEclatee'
 import { MODELES_DE_LA_VALIDATION, prealablesDeLInventaire, type InventaireDeLaValidation } from './inventaireDeLaValidation'
 import {
-  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE, MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendre,
+  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, exonerationsNonRetenues, MESSAGE_DES_EXONERATIONS_NON_RETENUES, MESSAGE_DES_SORTIES_A_ECRIRE, MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendre,
   sortiesDesDotations, sortiesQuiRetiennentLaValidation, type ConditionsDesSorties, type SortiesDeLaValidation,
 } from './sortiesDeLaValidation'
 import { cibleDesPrealablesDeLInventaire } from './inventaireDesControles'
@@ -1087,6 +1087,15 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       id: 'sorties-a-reprendre', nb: sortiesARevoir.length, cible: 'immobilisations',
       message: MESSAGE_DES_SORTIES_A_REPRENDRE, detail: detailDesSortiesAReprendre(sortiesARevoir),
     })
+    // L'EXONÉRATION DE L'ARTICLE 151 SEPTIES PROPOSÉE MAIS NON RETENUE (SORTIE2Q1-Q2 (A)) : un avertissement, jamais un refus — elle
+    // s'applique de plein droit, mais le cabinet peut l'écarter (des conditions que l'application ne juge pas).
+    const nonRetenues = exonerationsNonRetenues(d.declaration.plusEtMoinsValues, d.conditionsDesSorties ?? CONDITIONS_DES_SORTIES_SANS_OBJET)
+    if (nonRetenues.length > 0) {
+      prealables.push({
+        id: 'exonerations-non-retenues', nb: nonRetenues.length, cible: 'immobilisations', bloquant: false,
+        message: MESSAGE_DES_EXONERATIONS_NON_RETENUES, detail: detailDesSortiesAReprendre(nonRetenues),
+      })
+    }
   }
 
   // ── Les anomalies du brouillon, ramenées à l'exercice — les points en erreur de la Checklist. ───────────

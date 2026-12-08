@@ -20,7 +20,9 @@ import { dateFigee } from './validationExercice'
 // - SORTIE-Q6 (A) et Q7 (A), les conditions de 151 septies lues (le début d'activité, la case AD validée) : `conditionsDe151Septies` ;
 // - SORTIE2-Q1 (B), qui remplace SORTIE-Q8 (B) : l'exonération retenue se garde avec la sortie, son taux (`tauxDeLaSaisie`), la même
 //   pour toutes les sorties de l'exercice (`exerciceEtProposition` : un autre choix se dit, la 2035 les refuse toutes et
-//   `sorties-a-reprendre` retient la validation), et la 2035 l'applique : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ;
+//   `sorties-a-reprendre` retient la validation), et la 2035 l'applique : `PHRASE_DU_CHOIX_DE_L_EXONERATION` ; SORTIE2Q1-Q2 (A) : de
+//   plein droit (CGI, art. 151 septies, II), la case est cochée d'emblée au taux proposé, décochable (`exerciceEtProposition`), et
+//   une exonération proposée mais non retenue se dit en attention (lib/sortiesDeLaValidation.ts, `exonerationsNonRetenues`) ;
 // - SORTIE-Q9 (A), les écritures au FEC sous des rôles neufs, attendent leur migration : `PHRASE_DES_ECRITURES` ;
 // - SORTIE-Q10 (A), l'étalement non traité : `PHRASE_DE_L_ETALEMENT`.
 
@@ -46,13 +48,14 @@ export interface SaisieDeLaSortie {
   anneesSousBareme: string
   /** Vide : non dite. */
   deduitsDuCumulRepris: string
-  /** SORTIE2-Q1 (B) : l'exonération de l'article 151 septies retenue, au taux que les conditions donnent. */
-  exonerationRetenue: boolean
+  /** SORTIE2-Q1 (B) : l'exonération de l'article 151 septies retenue, au taux que les conditions donnent. Nulle tant que le cabinet
+   *  n'a pas touché la case : elle suit alors la proposition, cochée d'emblée quand l'exercice la propose (SORTIE2Q1-Q2 (A)). */
+  exonerationRetenue: boolean | null
 }
 
 export const SAISIE_DE_SORTIE_VIDE: SaisieDeLaSortie = {
   nature: 'cession', date: '', prix: '', quotePart: '', baseDeductible: '', anneesSousBareme: '', deduitsDuCumulRepris: '',
-  exonerationRetenue: false,
+  exonerationRetenue: null,
 }
 
 const enEurosSaisis = (centimes: number) => (centimes / 100).toFixed(2).replace('.', ',')
@@ -192,11 +195,14 @@ export function propositionDeLExercice(e: PlusEtMoinsValuesDeLa2035, c: Conditio
 
 const euros = (centimes: number) => formatMoney(centimes / 100)
 
-// SORTIE2-Q1 (B) : le choix se garde avec la sortie, figé avec elle ; la 2035 l'applique.
+// SORTIE2-Q1 (B) : le taux se garde avec la sortie, figé avec elle ; la 2035 l'applique. SORTIE2Q1-Q2 (A) : l'exonération est de
+// plein droit (CGI, art. 151 septies, II : « sont […] exonérées ») — la case cochée d'emblée au taux proposé, décochable, une
+// exonération décochée dite en attention.
 export const PHRASE_DU_CHOIX_DE_L_EXONERATION =
-  'Une proposition seulement : l’exonération est un choix du déclarant, gardé avec la sortie, le même pour toutes les sorties de '
-  + 'l’exercice. Retenue, sa part à court terme se déduit en CL dont CQ et revient au revenu brut social par DE ; sa part à long '
-  + 'terme va en page 1 de la 2035-SD, que l’application n’imprime pas encore.'
+  'L’exonération s’applique de plein droit (CGI, art. 151 septies, II) : la case est cochée d’emblée au taux proposé, gardé avec '
+  + 'la sortie, le même pour toutes les sorties de l’exercice ; décochée, la Vue d’ensemble le signale. Retenue, sa part à court '
+  + 'terme se déduit en CL dont CQ et revient au revenu brut social par DE ; sa part à long terme va en page 1 de la 2035-SD, que '
+  + 'l’application n’imprime pas encore.'
 
 export const REFUS_DE_L_EXONERATION_NON_PROPOSEE =
   'L’exonération de l’article 151 septies n’est pas proposée pour cet exercice : décochez-la pour enregistrer la sortie.'
@@ -207,31 +213,32 @@ export const avisDesExonerationsEnDesaccord = (annee: number) =>
   `D’autres sorties de ${annee} gardent un autre choix de l’exonération de l’article 151 septies : tant qu’elles ne suivent pas `
   + 'celui-ci, la 2035 tait CB et CK et la validation reste retenue (« sorties à reprendre ») — corrigez-les ensuite.'
 
-/** L'exercice de la saisie, la proposition (calculée sur les plus-values nettes, quel que soit le choix gardé des autres sorties), le
- *  taux qui partira, ce qui le refuse avant le clic — une exonération cochée sans proposition — et ce qui se dit sans refuser : un
+/** L'exercice de la saisie, la proposition (calculée sur les plus-values nettes, quel que soit le choix gardé des autres sorties), la
+ *  case telle qu'elle s'affiche (`retenue` : un choix nul suit la proposition, SORTIE2Q1-Q2 (A)), le taux qui partira, ce qui le refuse avant le clic — une exonération cochée sans proposition — et ce qui se dit sans refuser : un
  *  choix autre que celui des autres sorties de l'exercice. Le refuser enfermait le cabinet (deux sorties de l'exercice ne pouvaient
  *  changer de choix ni l'une ni l'autre, ni suivre une proposition qui change) ; la 2035 les refuse toutes d'ici là, et le préalable
  *  `sorties-a-reprendre` retient la validation (lib/sortiesDeLaValidation.ts). */
 export function exerciceEtProposition(
   immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[], sorties: readonly SortieEnBase[], bienId: string,
-  dossierId: string, s: SortieAJuger, retenue: boolean, conditions: ConditionsLues,
+  dossierId: string, s: SortieAJuger, choisie: boolean | null, conditions: ConditionsLues,
 ): {
-  exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; taux: Fraction | null; refusDuTaux: string | null
-  avisDuTaux: string | null
+  exercice: PlusEtMoinsValuesDeLa2035; proposition: PropositionDe151Septies | null; retenue: boolean; taux: Fraction | null
+  refusDuTaux: string | null; avisDuTaux: string | null
 } {
   const sansChoix = sorties.map((l) => ({ ...l, exoneration_numerateur: null, exoneration_denominateur: null }))
   const pourProposer = exerciceAvecLaSaisie(immobilisations, sansChoix, bienId, dossierId, s, null)
   const proposition = pourProposer.refus.length === 0 ? propositionDeLExercice(pourProposer, conditions) : null
+  const retenue = choisie ?? proposition?.proposee === true
   const taux = retenue && proposition?.proposee ? proposition.taux : null
   const exercice = exerciceAvecLaSaisie(immobilisations, sorties, bienId, dossierId, s, taux)
   const autres = sorties.filter((l) => l.immobilisation_id !== bienId && anneeDe(l.date_sortie) === exercice.annee)
   const refusDuTaux = retenue && !proposition?.proposee ? REFUS_DE_L_EXONERATION_NON_PROPOSEE : null
   const avisDuTaux = refusDuTaux === null && autres.some((l) => !memeTaux(tauxRetenuDeLaSortie(l), taux))
     ? avisDesExonerationsEnDesaccord(exercice.annee) : null
-  return { exercice, proposition, taux, refusDuTaux, avisDuTaux }
+  return { exercice, proposition, retenue, taux, refusDuTaux, avisDuTaux }
 }
 
-/** La proposition de l'article 151 septies, dite ; jamais appliquée. */
+/** La proposition de l'article 151 septies, dite ; elle ne s'applique que par la case, gardée avec la sortie. */
 export function phraseDeLaProposition(p: PropositionDe151Septies, motifDeLecture: string | null): string {
   if (!p.proposee) return `Article 151 septies : ${p.motif}${motifDeLecture ? ` (À la lecture : ${motifDeLecture}.)` : ''}`
   const taux = p.totale ? 'en totalité' : `à hauteur de ${p.taux.numerateur}/${p.taux.denominateur}`

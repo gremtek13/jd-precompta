@@ -182,17 +182,31 @@ describe('SortieDUnBien — l’exonération de l’article 151 septies (SORTIE2
   const PROPOSEE: Conditions = { debutActivite: '2010-01-01', recettes: new Map([[2021, 10_000_000], [2022, 10_000_000]]), motif: null }
   const ORDINATEUR: Immobilisation = { ...VEHICULE, id: 'v-2', piece_id: 'piece-2', libelle: 'Ordinateur' }
   const SANS_EXONERATION: SortieEnBase = { ...GARDEE, id: 's-2', immobilisation_id: 'v-2' }
-  const cocher = () => fireEvent.click(screen.getByLabelText(/^Retenir l’exonération de l’article 151 septies \(13\/18\)/))
+  const caseDuTaux = () => screen.getByLabelText(/^Retenir l’exonération de l’article 151 septies \(13\/18\)/) as HTMLInputElement
+  const cocher = () => fireEvent.click(caseDuTaux())
   const bouton = (nom: string) => screen.getByRole('button', { name: nom }) as HTMLButtonElement
 
-  it('proposée, la case se coche, et le taux part avec la sortie', async () => {
+  // SORTIE2Q1-Q2 (A) : de plein droit, la case est cochée d'emblée au taux proposé, sans un clic.
+  it('proposée, la case est cochée d’emblée, et le taux part avec la sortie', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter({ conditions: PROPOSEE })
+    saisirLeBofip()
+    expect(caseDuTaux().checked).toBe(true)
+    expect(screen.queryByText(/choix du déclarant/)).toBeNull()
+    fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
+    await waitFor(() => expect(fermer).toHaveBeenCalledTimes(1))
+    expect(faux.ecrites[0]).toMatchObject({ op: 'insert', valeur: { exoneration_numerateur: 13, exoneration_denominateur: 18 } })
+  })
+
+  it('décochée par le cabinet, la sortie part sans taux', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     monter({ conditions: PROPOSEE })
     saisirLeBofip()
     cocher()
+    expect(caseDuTaux().checked).toBe(false)
     fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
     await waitFor(() => expect(fermer).toHaveBeenCalledTimes(1))
-    expect(faux.ecrites[0]).toMatchObject({ op: 'insert', valeur: { exoneration_numerateur: 13, exoneration_denominateur: 18 } })
+    expect(faux.ecrites[0]).toMatchObject({ op: 'insert', valeur: { exoneration_numerateur: null, exoneration_denominateur: null } })
   })
 
   it('sans proposition, aucune case : la sortie part sans taux', () => {
@@ -214,12 +228,14 @@ describe('SortieDUnBien — l’exonération de l’article 151 septies (SORTIE2
   it('autre que celle d’une autre sortie de l’exercice, elle se dit avant le clic, sans refuser', () => {
     monter({ conditions: PROPOSEE, autres: [{ bien: ORDINATEUR, sortie: SANS_EXONERATION }] })
     saisirLeBofip()
-    expect(bouton('Sortir du registre').disabled).toBe(false)
-    expect(document.querySelector('[data-avis-de-l-exoneration]')).toBeNull()
-    cocher()
+    // Cochée d'emblée (SORTIE2Q1-Q2 (A)) : l'autre sortie, sans exonération, ne la suit pas — l'avis se dit d'emblée.
+    expect(caseDuTaux().checked).toBe(true)
     expect(document.querySelector('[data-refus-de-l-exoneration]')).toBeNull()
     expect(document.querySelector('[data-avis-de-l-exoneration]')?.textContent)
       .toMatch(/^D’autres sorties de 2023 gardent un autre choix de l’exonération/)
+    expect(bouton('Sortir du registre').disabled).toBe(false)
+    cocher()
+    expect(document.querySelector('[data-avis-de-l-exoneration]')).toBeNull()
     expect(bouton('Sortir du registre').disabled).toBe(false)
   })
 })

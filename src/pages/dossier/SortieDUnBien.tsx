@@ -58,7 +58,8 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
 
   const jugement = jugerLaSaisie(bien, saisie, anneesValidees)
   // SORTIE2-Q1 (B) : l'exonération retenue part avec la sortie ; son refus se dit avant le clic, un choix autre que celui des autres
-  // sorties de l'exercice aussi, sans refuser (`avisDuTaux`).
+  // sorties de l'exercice aussi, sans refuser (`avisDuTaux`). La case suit la proposition tant que le cabinet ne l'a pas touchée
+  // (SORTIE2Q1-Q2 (A) : cochée d'emblée au taux proposé, décochable).
   const choix = jugement.sortie
     ? exerciceEtProposition(immobilisations, sorties, bien.id, dossierId, jugement.sortie, saisie.exonerationRetenue, conditions) : null
   const exercice = choix?.exercice ?? null
@@ -209,9 +210,9 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
           )}
           {exercice && exercice.refus.length === 0 && <p>{phraseDuReport(exercice)}</p>}
           {proposition && <p className="muted">{phraseDeLaProposition(proposition, conditions.motif)}</p>}
-          {(proposition?.proposee || saisie.exonerationRetenue) && (
+          {(proposition?.proposee || choix?.retenue) && (
             <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
-              <input type="checkbox" checked={saisie.exonerationRetenue}
+              <input type="checkbox" checked={choix?.retenue ?? false}
                 onChange={(e) => setSaisie({ ...saisie, exonerationRetenue: e.target.checked })} />
               Retenir l’exonération de l’article 151 septies{proposition?.proposee ? ` (${proposition.taux.numerateur}/${proposition.taux.denominateur})` : ''}
             </label>

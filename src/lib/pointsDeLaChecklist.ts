@@ -28,8 +28,8 @@ import {
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import {
-  detailDesSortiesAReprendre, MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendreDuDossier, sortiesDesDotationsHorsDeLaValidation,
-  type ConditionsDesSorties,
+  detailDesSortiesAReprendre, exonerationsNonRetenuesDuDossier, MESSAGE_DES_EXONERATIONS_NON_RETENUES, MESSAGE_DES_SORTIES_A_REPRENDRE,
+  sortiesAReprendreDuDossier, sortiesDesDotationsHorsDeLaValidation, type ConditionsDesSorties,
 } from './sortiesDeLaValidation'
 import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { forfaitsDuCadre7, forfaitsEnDefaut } from './forfaitKilometrique'
@@ -608,6 +608,9 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // Les sorties du registre qu'un exercice non validé ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée : par
   // le calcul même de la 2035 (`plusEtMoinsValuesPourLa2035`) ; nulles sur des sorties ou des conditions illisibles.
   const sortiesARevoir = sortiesAReprendreDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees)
+  // L'exonération de l'article 151 septies proposée mais qu'aucune sortie ne retient (SORTIE2Q1-Q2 (A)) : le même calcul que l'écran
+  // de la sortie ; nulle sur des sorties ou des conditions illisibles.
+  const exonerationsARevoir = exonerationsNonRetenuesDuDossier(d.sorties, d.conditionsDesSorties, immobilisations, anneesValidees)
   const sansTva = piecesSansTva(validesQuiComptent, assujettiTva)
   const sansCategorie = piecesValideesSansCategorie(piecesValidees, pieceIdsImmobilisees, facturesSources)
   // Une pièce datée après son dépôt n'est pas « en attente » : elle est dans un autre exercice, donc
@@ -1161,6 +1164,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'sorties-a-reprendre', label: MESSAGE_DES_SORTIES_A_REPRENDRE, action: 'Reprendre ces sorties',
       // Aucun exercice : l'année de chaque sortie est dans le détail.
       nb: sortiesARevoir?.length ?? 0, cible: 'immobilisations', severite: 'erreur', detail: detailDesSortiesAReprendre(sortiesARevoir ?? []),
+    },
+    // L'exonération de l'article 151 septies proposée mais non retenue (SORTIE2Q1-Q2 (A)) : une attention, jamais un refus — elle
+    // s'applique de plein droit, le cabinet pouvant l'écarter. L'avertissement `exonerations-non-retenues` de la validation la redit.
+    {
+      id: 'exonerations-non-retenues', label: MESSAGE_DES_EXONERATIONS_NON_RETENUES, action: 'Voir ces sorties',
+      // Aucun exercice : l'année de chaque sortie est dans le détail.
+      nb: exonerationsARevoir?.length ?? 0, cible: 'immobilisations', severite: 'attention', detail: detailDesSortiesAReprendre(exonerationsARevoir ?? []),
     },
     { id: 'sans-tva', label: 'pièce[s] validée[s] sans TVA renseignée', action: 'Compléter la TVA', nb: sansTva.length, cible: 'ecritures', severite: 'attention' },
     {
