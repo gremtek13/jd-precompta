@@ -772,7 +772,9 @@ describe('le complément du leurre', () => {
     // Huit le 03/12/2026 : le document du cabinet et sa lecture (B2, 286, par l'outil) rangés dans l'export, garnis sans
     // condition désormais. Six le 04/12/2026 : le paquet téléchargé et la conservation (INAL5, 291, collée) de même. Sept le
     // même jour : le journal des exports vers un logiciel (EXP-Q3 (A), préparée), dont le logiciel se borne par une fonction.
-    expect(r.conditionnees).toBeGreaterThanOrEqual(7)
+    // Six le 08/12/2026 : le véhicule aux frais réels (préparée 28) rangé dans l'export avec la 35, garni sans condition
+    // désormais, comme le journal des exports et les déductions du médecin le 07/12/2026.
+    expect(r.conditionnees).toBeGreaterThanOrEqual(6)
   })
 
   it('le relevé voit un défaut planté', () => {

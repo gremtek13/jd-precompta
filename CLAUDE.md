@@ -1628,12 +1628,16 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `Intl.NumberFormat('fr-FR')` casse pdf-lib ; pdf.js vide son tampon (`slice(0)`).
 - **Le véhicule de tourisme aux frais réels** (rangs 03 et 04) : `lib/plafondDuVehicule.ts`, pur — le plafond
   de l'art. 39, 4 (CO2, WLTP), la dotation hors du plafond puis la part personnelle, le loyer → « 65 : LE VÉHICULE AUX FRAIS RÉELS, LE PLAFOND ET LA PART PROFESSIONNELLE ».
-  La préparée 28 `vehicules_au_reel` (un bien du registre ou une location, par année ; aucune branche client ; l'année validée
-  ou au barème refusée ; amendée le 07/12/2026 : les loyers TTC de l'année d'une location, d'où se tire la part personnelle d'un usage mixte, VEHLOC-Q1 (B) ; l'auteur et les dates tenus par la garde, MEDS2-Q4 (B)) et la 35 `bareme_hors_des_vehicules_au_reel` (le refus inverse sur `vehicules`, VEHPLAF-Q7 (A), VEHPLAF7-migration au cabinet) ; `VEHICULES_AU_REEL_PREVUS` baissé jusqu'aux deux → « VEH1 : LE VÉHICULE AUX FRAIS RÉELS, EN BASE », « VEHLOC-Q1 : LES LOYERS DE L'ANNÉE ET LE REFUS INVERSE (PRÉPARÉES 28 ET 35) ».
-  Sous le même drapeau, l'écran (`VehiculesAuReel.tsx`, sous la carte Véhicules), sa lecture, sa vue et le plan de sauvegarde
-  (`restauration.sql` compris) → « VEH2 : LE VÉHICULE AUX FRAIS RÉELS À L'ÉCRAN ET AU PLAN DE SAUVEGARDE ».
-  La 2035 branchée, dernier paramètre des deux formes, absent partout (`lib/vehiculesAuReelDeLa2035.ts` : ajouté à CC, tu dès qu'un véhicule est refusé ou à saisir ; VEH2035-Q1 à Q3) → « VEH2035 ».
-  Passée à Clôture et à la revue (`lib/vehiculesAuReelDesMoteurs.ts`, illisible = pas de 2035, dite), `vehicules-au-reel-a-reprendre` retient la validation et se dit dans la Vue d'ensemble, CC dit sa part → « VEHCLO ». Une location à usage mixte : la part personnelle des loyers se tire de la ligne, une pièce de location qui porte une part se dit en attention (`loyers-de-vehicules-avec-une-part`), VEHLOC2-Q1 au cabinet → « DEDMED ET VEHLOC : LE BARÈME DU MÉDECIN CONFRONTÉ, LA LOCATION À USAGE MIXTE RENDUE AU CABINET » (DH, DF, DG du médecin confrontés au BOI, trois cas au test).
+  `vehicules_au_reel` (préparée 28 : un bien du registre ou une location, par année ; aucune branche client ; l'année validée
+  ou au barème refusée ; les loyers de l'année au montant que leurs pièces retiennent en charge, TTC pour une voiture particulière,
+  `montantDesLoyers`, VEHLOC-Q1 (B), VEHLOC2-Q1 (B) ; l'auteur et les dates tenus par la garde, MEDS2-Q4 (B)) et la 35
+  `bareme_hors_des_vehicules_au_reel` (le refus inverse sur `vehicules`, VEHPLAF-Q7 (A)) en production depuis le 08/12/2026 (305 et
+  306, par l'outil, VEHPLAF7-migration (A)), `VEHICULES_AU_REEL_PREVUS` levé : l'écran (`VehiculesAuReel.tsx`, sous la carte
+  Véhicules), sa lecture et le plan de sauvegarde ; la 2035, dernier paramètre des deux formes (ajouté à CC, tu dès qu'un véhicule
+  est refusé ou à saisir) ; Clôture, la revue et la Vue d'ensemble (`vehicules-au-reel-a-reprendre` retient la validation ; illisible,
+  pas de 2035, dite), qui ne passent aux moteurs que les lignes et les sorties, le registre étant le leur (VEHREG) ; une pièce de
+  location qui porte une part se dit en attention (`loyers-de-vehicules-avec-une-part`) → « VEH1 », « VEH2 », « VEH2035 », « VEHCLO »,
+  « VEHLOC-Q1 », « DEDMED ET VEHLOC », « VEHLOC2-Q1 (B), VEHREG ET LA LEVÉE DU VÉHICULE AUX FRAIS RÉELS ».
 - **Barème kilométrique** saisi par millésime, à TROIS endroits → « Le barème kilométrique est saisi ». **Cotisations
   Urssaf** testées contre le moteur de l'Urssaf → « L'ESTIMATION DES COTISATIONS URSSAF ». **Dotations** : le cumul
   s'arrondit, pas l'annuité ; le compte d'amortissement est 28 + le compte du bien sans son 2 ni ses zéros de fin, à six

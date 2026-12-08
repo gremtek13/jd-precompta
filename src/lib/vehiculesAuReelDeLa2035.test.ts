@@ -63,9 +63,9 @@ const declarer = (
 
 const SAISIE_CC: Saisie2035 = { code: 'CC', centimes: 10_000, noteAnnexe: 'Quote-part personnelle du loyer du domicile' }
 
-describe('drapeau baissé, véhicules absents : la 2035 d’hier', () => {
-  it('le drapeau de la préparée 28 est baissé : aucun appelant ne lit encore la table', () => {
-    expect(VEHICULES_AU_REEL_PREVUS).toBe(false)
+describe('véhicules absents (l’état du drapeau baissé, que la 2035 reçoit encore en paramètre) : la 2035 d’hier', () => {
+  it('le drapeau de la préparée 28 est levé (VEHPLAF7-migration (A), 08/12/2026) : les appelants lisent la table', () => {
+    expect(VEHICULES_AU_REEL_PREVUS).toBe(true)
   })
 
   it('le paramètre est obligatoire : un appel qui l’omet ne compile pas', () => {

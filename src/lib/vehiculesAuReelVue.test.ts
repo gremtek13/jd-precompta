@@ -10,8 +10,11 @@ import {
 // LA VUE DU VÉHICULE AUX FRAIS RÉELS (conception 65, § 8, point 3) : les colonnes lues contre la préparée 28, chaque refus de la garde
 // et chaque contrainte de ligne dits avant le clic sur la saisie telle qu'elle part, et ce que le module calcule pour l'année.
 
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_vehicules_au_reel\.sql$/.test(n))!, 'utf8')
+// La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (VEHPLAF7-migration (A), 08/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION = ['../../supabase/schema/', '../../supabase/preparees/'].map((d) => new URL(d, import.meta.url).pathname)
+  .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_vehicules_au_reel\.sql$/.test(n)).map((n) => d + n))
+const MIGRATION = readFileSync(LA_MIGRATION[0], 'utf8')
 
 const bien = (b: Partial<BienDuRegistre> = {}): BienDuRegistre => ({
   id: 'b1', libelle: 'Voiture du cabinet', valeur: 30000, date_acquisition: '2025-01-01', date_mise_en_service: null, duree_annees: 5,

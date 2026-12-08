@@ -39,16 +39,26 @@ const lue = (...lignes: VehiculeAuReelEnBase[]): LectureDesVehiculesAuReel => ({
 })
 const illisible: LectureDesVehiculesAuReel = { dossierId: 'd1', etat: 'illisibles', motif: 'les véhicules : lecture incomplète' }
 
-describe('baissé : l’application d’aujourd’hui', () => {
-  it('le drapeau de la préparée 28 est baissé', () => { expect(VEHICULES_AU_REEL_PREVUS).toBe(false) })
+describe('le drapeau levé (08/12/2026) : les fonctions liées suivent la constante', () => {
+  it('le drapeau de la préparée 28 est levé, et chaque fonction liée rend ce que sa forme « selon » rend levée', () => {
+    expect(VEHICULES_AU_REEL_PREVUS).toBe(true)
+    for (const l of [null, lue(auReel()), illisible, { dossierId: 'autre', etat: 'absents' } as const]) {
+      expect(vehiculesAuReelPourLesMoteurs(l, 'd1')).toEqual(vehiculesAuReelPourLesMoteursSelon(l, 'd1', true))
+      expect(motifDesVehiculesAuReel(l)).toBe(motifDesVehiculesAuReelSelon(l, true))
+    }
+    expect(vehiculesAuReelDesControles(lue(auReel()))).toEqual(vehiculesAuReelDesControlesSelon(lue(auReel()), true))
+    expect(vehiculesAuReelDesControles(illisible)).toEqual(vehiculesAuReelDesControlesSelon(illisible, true))
+  })
+})
 
+describe('baissé : l’application d’avant la levée, que rejouent les formes « selon »', () => {
   it('l’absence, la même constante, quoi que la lecture rende et avant son retour ; aucun motif', () => {
     for (const l of [null, lue(auReel()), illisible, { dossierId: 'autre', etat: 'absents' } as const]) {
-      expect(vehiculesAuReelPourLesMoteurs(l, 'd1')).toBe(VEHICULES_AU_REEL_ABSENTS)
-      expect(motifDesVehiculesAuReel(l)).toBeNull()
+      expect(vehiculesAuReelPourLesMoteursSelon(l, 'd1', false)).toBe(VEHICULES_AU_REEL_ABSENTS)
+      expect(motifDesVehiculesAuReelSelon(l, false)).toBeNull()
     }
-    expect(vehiculesAuReelDesControles(lue(auReel()))).toBe(VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS)
-    expect(vehiculesAuReelDesControles(illisible)).toBe(VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS)
+    expect(vehiculesAuReelDesControlesSelon(lue(auReel()), false)).toBe(VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS)
+    expect(vehiculesAuReelDesControlesSelon(illisible, false)).toBe(VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS)
     expect(vehiculesAuReelDeLaRevue(VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS)).toBe(VEHICULES_AU_REEL_ABSENTS)
   })
 

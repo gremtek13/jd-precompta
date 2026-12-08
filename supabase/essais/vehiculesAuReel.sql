@@ -1,8 +1,8 @@
--- LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65 ; la migration préparée `vehicules_au_reel`,
--- supabase/preparees/20261204232800_vehicules_au_reel.sql). Le récit : HISTORIQUE.md, « 04/12/2026 — LE VÉHICULE AUX FRAIS
--- RÉELS, EN BASE (PRÉPARÉE 28) ». À rejouer après toute migration qui touche `vehicules_au_reel`, sa garde, `immobilisations`,
--- `vehicules` (le cadre 7), `frontiere_validation`, `exercice_fige` ou la porte d'accès. SANS LA MIGRATION (la table absente du
--- catalogue), il se dit EN ATTENTE.
+-- LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65 ; la migration `vehicules_au_reel`, préparée puis appliquée avec
+-- le refus inverse de la 35 le jour de la levée, supabase/schema/…_vehicules_au_reel.sql). Le récit : HISTORIQUE.md,
+-- « 04/12/2026 — LE VÉHICULE AUX FRAIS RÉELS, EN BASE (PRÉPARÉE 28) ». À rejouer après toute migration qui touche
+-- `vehicules_au_reel`, sa garde, `immobilisations`, `vehicules` (le cadre 7), `frontiere_validation`, `exercice_fige` ou la porte
+-- d'accès. SANS LA MIGRATION (la table absente du catalogue), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : les colonnes (type, nullité, défaut), les contraintes, la policy du cabinet (`to authenticated`), les

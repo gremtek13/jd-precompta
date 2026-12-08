@@ -2802,3 +2802,37 @@ export interface DeductionsDuMedecin {
   cree_le: string
   modifiee_le: string
 }
+
+// LES VÉHICULES DE TOURISME AUX FRAIS RÉELS (conception 65, VEH1 ; migration `vehicules_au_reel`, la préparée 28, et le refus
+// inverse de la 35 sur `vehicules`, appliquées le jour de la levée — lib/vehiculesAuReelEnBase.ts, `VEHICULES_AU_REEL_PREVUS`,
+// levé). Une ligne par véhicule et par année : un bien du registre (`immobilisation_id`) ou un véhicule loué (`libelle`, ses dates,
+// la part annuelle du loyer non déductible, ses loyers de l'année) ; lue et écrite par le cabinet du dossier, jamais par un client ;
+// figée par la validation de son année. L'écran en lit le sous-ensemble `VehiculeAuReelEnBase` (lib/vehiculesAuReelVue.ts), sans
+// l'auteur ni la création.
+export interface VehiculeAuReel {
+  id: string
+  dossier_id: string
+  /** De 2000 à 2100. */
+  annee: number
+  immobilisation_id: string | null
+  /** Une location seulement : une désignation courte, 80 caractères au plus, sur une ligne. */
+  libelle: string | null
+  genre: 'voiture_particuliere' | 'hors_du_plafond'
+  norme_co2: 'wltp' | 'nedc' | null
+  /** De 0 à 999 g/km, avec sa norme. */
+  co2: number | null
+  premiere_mise_en_circulation: string | null
+  /** La part professionnelle de l'année, une fraction exacte : 0 < numérateur ≤ dénominateur ≤ 1 000 000. */
+  part_pro_numerateur: number
+  part_pro_denominateur: number
+  /** Une voiture particulière louée : la part ANNUELLE du loyer non déductible que communique le bailleur, en euros. */
+  loyer_non_deductible: number | null
+  /** Une location : ses loyers de l'année, en euros, au montant que leurs pièces retiennent en charge (VEHLOC2-Q1 (B)). */
+  loyers_de_l_annee: number | null
+  location_debut: string | null
+  location_fin: string | null
+  /** Tenus par la base (MEDS2-Q4 (B)), sauf à l'insertion du super-administrateur (la restauration). */
+  cree_par: string | null
+  cree_le: string
+  modifiee_le: string
+}
