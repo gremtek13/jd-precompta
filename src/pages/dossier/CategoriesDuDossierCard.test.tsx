@@ -18,6 +18,10 @@ vi.mock('../../lib/categoriesDuDossierLecture', () => ({
   modifierLaCategorie: lecture.modifier, supprimerLaCategorie: lecture.supprimer,
 }))
 
+// La section des natures de recette (NaturesDeRecette.tsx), montée sous la carte, écrit par le client : son drapeau
+// `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé, elle ne rend ni ne lit rien, et son propre test l'éprouve levé.
+vi.mock('../../lib/supabase', () => ({ supabase: {} }))
+
 const commune = (c: Partial<Categorie>): Categorie => ({
   id: 'c1', dossier_id: null, code: 'loyer', libelle: 'Loyer', ordre: 0, compte_comptable: '613200', poste_2035: 'Loyers et charges locatives', ...c,
 })

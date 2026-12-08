@@ -50,6 +50,7 @@ import { SORTIE_D_IMMOBILISATION_PREVUE, TABLES_DES_SORTIES_D_IMMOBILISATIONS } 
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
 import {
   CHEMINS_DOSSIER,
   CHEMINS_DOSSIER_PREVUS,
@@ -1530,9 +1531,34 @@ function blocDesCategoriesCouvertes(texte: string): BlocDesVehiculesAuReel {
   }
 }
 
-const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(
+// LA CASE « PROFESSION À SEUILS PROPRES » ET LES NATURES DE RECETTE (TVA4-Q1 (A), la préparée 39) : un bloc à part, du même
+// gabarit, met leurs DEUX tables juste AVANT `sous_dossiers`, une ancre qu'aucun autre bloc ne déplace — la case au rang de
+// l'ancre, les natures au suivant, l'ancre et la suite reculant de deux rangs ; leurs chemins directs ; aucune vague.
+const MARQUE_DES_NATURES_DE_RECETTE = '-- ══ La case « profession à seuils propres » et les natures de recette (TVA4-Q1, préparée 39) ══'
+
+function blocDesNaturesDeRecette(texte: string): BlocDesVehiculesAuReel {
+  const debut = texte.indexOf(MARQUE_DES_NATURES_DE_RECETTE)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  // Les tables dans l'ordre de leurs rangs : `v_rang`, puis `v_rang + 1` ; un rang écrit deux fois, ou sauté, n'est pas lu.
+  const parRang = [...corps.matchAll(/values \(v_rang(?: \+ (\d+))?, '(\w+)'\)/g)].map((m) => ({ rang: Number(m[1] ?? 0), table: m[2] }))
+  const tables = parRang.slice().sort((a, b) => a.rang - b.rang)
+  const suivis = tables.every((t, i) => t.rang === i)
+  return {
+    avant: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables: suivis ? tables.map((t) => t.table) : [],
+    chemins,
+    recule: corps.includes(`set rang = -(rang + ${tables.length}) where rang >= v_rang;`) && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes("if to_regclass('public.natures_de_recette_pour_la_franchise') is not null then"),
+  }
+}
+
+const avecLesBlocs = (texte: string): PlanDeLEssai => avecLesVehiculesAuReel(avecLesVehiculesAuReel(avecLesVehiculesAuReel(
   avecLesVehiculesAuReel(avecLesBlocsSansLesVehicules(texte), blocDesVehiculesAuReel(texte)), blocDesDeductionsDuMedecin(texte)),
-blocDesCategoriesCouvertes(texte))
+blocDesCategoriesCouvertes(texte)), blocDesNaturesDeRecette(texte))
 
 /** Chaque écart entre ce que le script recopie et ce que le code exécute, dit en une phrase. */
 function ecartsAuCode(
@@ -1712,8 +1738,53 @@ describe('l’essai de restauration rejoue le plan du code', () => {
   const courantSansLesCategoriesCouvertes = DEDUCTIONS_DU_MEDECIN_PREVUES
     ? avecLesVehiculesAuReel(courantSansLesDeductions, deductionsDuMedecin) : courantSansLesDeductions
   const categoriesCouvertes = blocDesCategoriesCouvertes(texteDeLEssai)
-  const courant = CATEGORIES_COUVERTES_PREVUES
+  const courantSansLesNaturesDeRecette = CATEGORIES_COUVERTES_PREVUES
     ? avecLesVehiculesAuReel(courantSansLesCategoriesCouvertes, categoriesCouvertes) : courantSansLesCategoriesCouvertes
+  const naturesDeRecette = blocDesNaturesDeRecette(texteDeLEssai)
+  const courant = NATURES_ET_SEUILS_PROPRES_PREVUS
+    ? avecLesVehiculesAuReel(courantSansLesNaturesDeRecette, naturesDeRecette) : courantSansLesNaturesDeRecette
+
+  it('le bloc des natures de recette : ses deux tables, avant `sous_dossiers`, la case d’abord, conditionné, leurs chemins (TVA4-Q1)', () => {
+    expect(naturesDeRecette).toEqual({
+      avant: 'sous_dossiers', tables: [...TABLES_DES_NATURES_ET_SEUILS_PROPRES], recule: true, conditionne: true,
+      chemins: {
+        professions_a_seuils_propres: { acces: 'direct', parent: null, colonne: null },
+        natures_de_recette_pour_la_franchise: { acces: 'direct', parent: null, colonne: null },
+      },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('sous_dossiers')
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang - 2, rang)).toEqual([...TABLES_DES_NATURES_ET_SEUILS_PROPRES])
+    expect(texteDeLEssai.indexOf(MARQUE_DES_NATURES_DE_RECETTE)).toBeGreaterThan(0)
+    expect(texteDeLEssai.indexOf(MARQUE_DES_NATURES_DE_RECETTE)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(texteDeLEssai.indexOf(MARQUE_DES_NATURES_DE_RECETTE))
+      .toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    for (const t of TABLES_DES_NATURES_ET_SEUILS_PROPRES) expect(courant.ordre.some((o) => o.table === t), t).toBe(NATURES_ET_SEUILS_PROPRES_PREVUS)
+    // Le plan prévu que le script joue, ses blocs tous pris, est celui du code.
+    expect(ecartsAuCode(avecLesBlocs(texteDeLEssai), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).not.toMatch(/professions_a_seuils_propres|natures_de_recette_pour_la_franchise/)
+    const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.natures_de_recette_pour_la_franchise') is not null then", 'if false then')
+    expect(blocDesNaturesDeRecette(sansLeBloc).conditionne).toBe(false)
+    const debut = texteDeLEssai.indexOf(MARQUE_DES_NATURES_DE_RECETTE)
+    const oublie = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(texteDeLEssai.indexOf('end $$;', debut) + 'end $$;'.length)
+    expect(ecartsAuCode(avecLesBlocs(oublie), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('natures_de_recette_pour_la_franchise')
+    const ailleurs = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace("where o.table_nom = 'sous_dossiers';", "where o.table_nom = 'vehicules';")
+    expect(blocDesNaturesDeRecette(ailleurs).avant).toBe('vehicules')
+    expect(ecartsAuCode(avecLesBlocs(ailleurs), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+    // Les deux tables inversées : la place prévue n'est plus celle du code.
+    const inversees = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(debut)
+      .replace("values (v_rang, 'professions_a_seuils_propres')", "values (v_rang, 'X')")
+      .replace("values (v_rang + 1, 'natures_de_recette_pour_la_franchise')", "values (v_rang, 'natures_de_recette_pour_la_franchise')")
+      .replace("values (v_rang, 'X')", "values (v_rang + 1, 'professions_a_seuils_propres')")
+    expect(blocDesNaturesDeRecette(inversees).tables).toEqual(['natures_de_recette_pour_la_franchise', 'professions_a_seuils_propres'])
+    expect(ecartsAuCode(avecLesBlocs(inversees), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+      TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n')).toContain('_ordre diffère')
+    const reculDUn = texteDeLEssai.slice(0, debut)
+      + texteDeLEssai.slice(debut).replace('set rang = -(rang + 2) where rang >= v_rang;', 'set rang = -(rang + 1) where rang >= v_rang;')
+    expect(blocDesNaturesDeRecette(reculDUn).recule).toBe(false)
+  })
 
   it('le bloc des catégories couvertes par les 2 % : sa table, avant `documents_divers`, conditionné, son chemin (conception 67, MEDS3)', () => {
     expect(categoriesCouvertes).toEqual({
@@ -2494,6 +2565,7 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(t)
       && !(TABLES_DES_DEDUCTIONS_DU_MEDECIN as readonly string[]).includes(t)
       && !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(t)
+      && !(TABLES_DES_NATURES_ET_SEUILS_PROPRES as readonly string[]).includes(t)
     const vaguesSansLesBlocs = TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES.filter((a) => horsDesBlocs(a.table))
     const ordreSansLesBlocs = ORDRE_RESTAURATION_PREVU.filter(horsDesBlocs)
     const cheminsSansLesBlocs = Object.fromEntries(Object.entries(CHEMINS_DOSSIER_PREVUS).filter(([table]) => horsDesBlocs(table)))

@@ -56,9 +56,12 @@ import type { ModeComptable, StatutTva } from './types'
 // la recodification dans le CIBS est faite à droit constant (BOI-RES-TVA-000253-20261007, § 3.1), comme pour lib/seuilsDeLaFranchise.ts.
 //
 // LE DRAPEAU BAISSÉ, RIEN NE CHANGE À L'OCTET : `jugerLaFranchiseParNature` rend le jugement d'aujourd'hui (`jugerLaFranchise`, sur
-// le chiffre que lib/seuilsDeLaFranchiseLecture.ts calcule aujourd'hui), quelles que soient les natures passées. Rien ne l'appelle
-// encore : la lecture des deux tables, leur plan de sauvegarde, l'écran (la case, la nature d'une catégorie) et le branchement du
-// point de la Vue d'ensemble viennent avec la migration.
+// le chiffre que lib/seuilsDeLaFranchiseLecture.ts calcule aujourd'hui), quelles que soient les natures passées. Écrits derrière le
+// même drapeau (08/12/2026, TVA4Q1-migration (B) : tout écrit avant de l'appliquer) : la lecture des deux tables
+// (lib/naturesDeRecetteLecture.ts), leur plan de sauvegarde (lib/sauvegarde.ts, son bloc dans supabase/essais/restauration.sql),
+// les deux écrans (pages/dossier/SeuilsPropresDeLaFranchise.tsx, la case dans l'onglet TVA ; pages/dossier/NaturesDeRecette.tsx,
+// la nature sous la carte des catégories du dossier ; leurs mots dans lib/naturesDeRecetteVue.ts) et le branchement du point de la
+// Vue d'ensemble (`FranchiseParNatureLue`, lue par lib/franchiseParNatureLecture.ts, jugée dans lib/pointsDeLaChecklist.ts).
 //
 // PUR : ni base, ni réseau, ni horloge ; muet sur une lecture partielle (le motif).
 
@@ -139,6 +142,17 @@ export interface EntreesParNature {
   anneesValidees: readonly number[]
   /** Nulles : rien n'a été lu (un dossier qui n'est pas en franchise, ou la lecture pas encore revenue). */
   recettes: RecettesDeLaFranchise | null
+  natures: NaturesDeLaFranchise
+}
+
+/**
+ * Les entrées du point de la Vue d'ensemble le drapeau levé (lib/franchiseParNatureLecture.ts) : les recettes avant leur réduction
+ * et les natures, lues pour un même dossier. Le drapeau baissé, la Vue d'ensemble lit `SourcesDeLaFranchise`, comme hier.
+ */
+export interface FranchiseParNatureLue {
+  etat: 'par_nature'
+  dossierId: string
+  recettes: RecettesDeLaFranchise
   natures: NaturesDeLaFranchise
 }
 

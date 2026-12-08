@@ -42,6 +42,7 @@ import { ECRITURES_DES_SORTIES_PREVUES } from './rolesDeLaSortie'
 import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehiculesAuReelEnBase'
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
 import { EXERCICES_DECALES_PREVUS, TABLES_DES_EXERCICES } from './exercices'
 import { AFFECTATION_PREVUE, TABLES_DE_L_AFFECTATION } from './affectationDuResultat'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
@@ -768,6 +769,22 @@ export function auPlanDesCategoriesCouvertes(table: string, prevues: boolean): b
   return prevues || !(TABLES_DES_CATEGORIES_COUVERTES as readonly string[]).includes(table)
 }
 
+// LA CASE « PROFESSION À SEUILS PROPRES » ET LES NATURES DE RECETTE (TVA4-Q1 (A), TVA3-Q1 (A) ; migration
+// `natures_de_recette_et_seuils_propres`, la préparée 39, PAS APPLIQUÉE) : une ligne par dossier qui porte la case (sa clé, le
+// dossier), une ligne par catégorie dont le cabinet dit la nature pour ce dossier. Sous le drapeau de la migration
+// (`NATURES_ET_SEUILS_PROPRES_PREVUS`, src/lib/franchiseParNature.ts), baissé : la production n'a pas les tables, et les lire ferait
+// échouer toute sauvegarde. Leurs relations : le dossier, et la catégorie des natures — du dossier ou COMMUNE, que l'export porte
+// (`partage`) —, en cascade. Leur rang : juste avant `sous_dossiers` (une ancre qu'aucun bloc de l'essai de restauration ne
+// déplace), après le dossier et les catégories ; ni l'une ni l'autre n'appartient à un exercice, aucune garde de validation ne
+// les refuse. `pose_par` et `pose_le` redonnés par la restauration (l'insertion du super-administrateur, que les deux gardes
+// laissent passer). Leurs chemins, directs ; la clé de la case, son dossier ; aucune vague. sauvegardeNaturesDeRecette.test.ts
+// éprouve le plan prévu et le plan du jour.
+
+/** Une table au plan, côté natures de recette : toutes, sauf les deux de la migration tant qu'elle n'est pas en base. */
+export function auPlanDesNaturesDeRecette(table: string, prevus: boolean): boolean {
+  return prevus || !(TABLES_DES_NATURES_ET_SEUILS_PROPRES as readonly string[]).includes(table)
+}
+
 /** Une relation au graphe du jour, côté stocks : celle du brouillon vers un stock attend la migration, comme la table. */
 export function auGrapheDesStocks(r: Pick<Relation, 'enfant' | 'parent'>, prevus: boolean): boolean {
   const tables = TABLES_DES_STOCKS as readonly string[]
@@ -959,6 +976,7 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesVehiculesAuReel(table, VEHICULES_AU_REEL_PREVUS)
     && auPlanDesDeductionsDuMedecin(table, DEDUCTIONS_DU_MEDECIN_PREVUES)
     && auPlanDesCategoriesCouvertes(table, CATEGORIES_COUVERTES_PREVUES)
+    && auPlanDesNaturesDeRecette(table, NATURES_ET_SEUILS_PROPRES_PREVUS)
     && auPlanDesExercices(table, EXERCICES_DECALES_PREVUS)
     && auPlanDeLAffectation(table, AFFECTATION_PREVUE)
     && auPlanDesOptionsDesCabinets(table, OPTIONS_DES_CABINETS_EN_BASE)
@@ -1370,6 +1388,11 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   // le dossier et la catégorie marquée, en cascade.
   { enfant: 'categories_couvertes_par_les_2_pourcent', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'categories_couvertes_par_les_2_pourcent', parent: 'categories', colonne: 'categorie_id', aLaSuppression: 'cascade' },
+  // La case « profession à seuils propres » et les natures de recette (TVA4-Q1 (A), TVA3-Q1 (A) ; migration
+  // `natures_de_recette_et_seuils_propres`, préparée) : le dossier, et la catégorie d'une nature, en cascade.
+  { enfant: 'professions_a_seuils_propres', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'natures_de_recette_pour_la_franchise', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'natures_de_recette_pour_la_franchise', parent: 'categories', colonne: 'categorie_id', aLaSuppression: 'cascade' },
   // L'affectation du résultat (lignes 33 et 45, AFF2 ; migration `affectation_du_resultat`, préparée) : la décision et sa
   // répartition partent avec leur dossier ; la ligne du brouillon vers sa décision, sans action.
   { enfant: 'affectations_du_resultat', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1670,6 +1693,10 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   'exports_vers_un_logiciel',
   'regles_bancaires_ignorees',
   'soldes_reportes',
+  // La case « profession à seuils propres » et les natures de recette (TVA4-Q1 (A), préparée) : juste avant `sous_dossiers` — une
+  // ancre qu'aucun autre bloc de l'essai de restauration ne déplace —, après le dossier et les catégories qu'elles citent.
+  'professions_a_seuils_propres',
+  'natures_de_recette_pour_la_franchise',
   'sous_dossiers',
   'superpdp_credentials',
   'vehicules',
@@ -2055,6 +2082,7 @@ export const CLES_PRIMAIRES_PREVUES: Readonly<Record<string, readonly string[]>>
   pieces_hors_de_france_taux: ['fiche_id', 'code_tva', 'taux'],
   plan_comptable_dossier: ['dossier_id', 'role'],
   previsionnels_bancaires: ['dossier_id'],
+  professions_a_seuils_propres: ['dossier_id'],
   roles_comptables: ['role'],
   super_admins: ['user_id'],
   superpdp_credentials: ['dossier_id'],
@@ -2311,6 +2339,8 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   vehicules_au_reel: { acces: 'direct' },
   deductions_du_medecin: { acces: 'direct' },
   categories_couvertes_par_les_2_pourcent: { acces: 'direct' },
+  professions_a_seuils_propres: { acces: 'direct' },
+  natures_de_recette_pour_la_franchise: { acces: 'direct' },
   exercices: { acces: 'direct' },
   affectations_du_resultat: { acces: 'direct' },
   lignes_d_affectation: { acces: 'direct' },

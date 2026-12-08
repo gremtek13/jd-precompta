@@ -41,6 +41,10 @@ import { accorder, accorderLeGroupe, formeDuGroupe } from './pluriel'
 import {
   detailDeLaFranchise, jugerLaFranchise, LIBELLE_DE_LA_FRANCHISE_DEPASSEE, nombreDeConstats, type SourcesDeLaFranchise,
 } from './seuilsDeLaFranchise'
+import {
+  detailParNature, jugerLaFranchiseParNatureSelon, NATURES_ET_SEUILS_PROPRES_PREVUS, nombreDeConstatsParNature,
+  type FranchiseParNatureLue,
+} from './franchiseParNature'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -294,7 +298,9 @@ export interface DonneesDeLaChecklist {
   facturesHorsPlateforme: RechercheHorsPlateforme | null
   // LES RECETTES QUE LA FRANCHISE EN BASE CONFRONTE À SES SEUILS (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts), lues par la Vue
   // d'ensemble pour un dossier en franchise seulement (lib/seuilsDeLaFranchiseLecture.ts) ; nulles ailleurs, et dans la révision.
-  franchise: SourcesDeLaFranchise | null
+  // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A), TVA3-Q1 (A)), la Vue d'ensemble lit à la place les recettes
+  // avant leur réduction et les natures du dossier (`par_nature`, lib/franchiseParNatureLecture.ts), jugées par nature de recette.
+  franchise: SourcesDeLaFranchise | FranchiseParNatureLue | null
   // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A) ; lib/ecrituresLibresLecture.ts), pour le seul point
   // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
   // et le point se tait. Sans valeur par défaut.
@@ -1336,7 +1342,19 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // LE DÉPASSEMENT DES SEUILS DE LA FRANCHISE EN BASE (TVA-179 à TVA-182 ; lib/seuilsDeLaFranchise.ts) : une attention, jamais un
     // préalable — le statut de TVA se change dans l'onglet TVA, par le cabinet. Muette hors de la franchise, sur une lecture
     // partielle, et pour une année validée ; elle ne dit jamais « sous les seuils ».
+    // Lue par nature de recette (le drapeau levé) : le jugement de lib/franchiseParNature.ts, au drapeau passé ici ; ses natures
+    // absentes ou le drapeau baissé, il rend celui d'hier à l'octet. Lue comme hier : le jugement d'hier, inchangé.
     ...(() => {
+      if (d.franchise !== null && d.franchise.etat === 'par_nature') {
+        const parNature = jugerLaFranchiseParNatureSelon({
+          statut: statutTva, mode: modele.mode, aujourdHui, anneesValidees, recettes: d.franchise.recettes, natures: d.franchise.natures,
+        }, NATURES_ET_SEUILS_PROPRES_PREVUS)
+        return [{
+          id: 'franchise-en-base-depassee', label: LIBELLE_DE_LA_FRANCHISE_DEPASSEE, action: 'Revoir le statut de TVA',
+          nb: nombreDeConstatsParNature(parNature), cible: 'tva' as const, severite: 'attention' as const,
+          detail: detailParNature(parNature),
+        }]
+      }
       const franchise = jugerLaFranchise({ statut: statutTva, mode: modele.mode, aujourdHui, anneesValidees, sources: d.franchise })
       return [{
         id: 'franchise-en-base-depassee', label: LIBELLE_DE_LA_FRANCHISE_DEPASSEE, action: 'Revoir le statut de TVA',
