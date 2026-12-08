@@ -302,6 +302,8 @@ describe('le rangement des contrôles existants', () => {
       'banque-partagee-retenue',
       // BNC-027 et BNC-136 (04/12/2026) : les chèques du relevé passés dans les premiers jours de janvier.
       'cheques-du-passage-d-annee',
+      // OEC9Q2-Q1 (A) (08/12/2026) : un mouvement du relevé au montant peu courant pour le dossier.
+      'montants-inhabituels',
     ],
     // Étape VF5f : l'encaissement d'une facture qui attend son mouvement du relevé, au registre des ventes.
     recettes: [

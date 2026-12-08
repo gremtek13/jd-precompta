@@ -132,8 +132,11 @@ describe.each(GRAINES)('la répétition tirée de 2025 (graine %i)', (graine) =>
     expect(base.validation.validable).toBe(true)
   })
 
+  // Hors du montant inhabituel (OEC9Q2-Q1 (A), 08/12/2026), une attention qui ne réclame aucun geste : l'année tirée porte des
+  // montants qui passent dix fois la médiane de leur sens (un débit de la graine 20251231 ; dix-huit crédits de la graine 7), la règle
+  // telle que le cabinet l'a fixée, à revoir sur la répétition.
   it('la Vue d’ensemble de l’année faite ne réclame rien', () => {
-    expect(signales(p().base)).toEqual([])
+    expect(signales(p().base).filter((s) => !s.startsWith('attention montants-inhabituels ('))).toEqual([])
   })
 
   it('l’instantané que la validation fige se relit, redonne la 2035 recalculée case par case, et ses postes en sont la somme', () => {
