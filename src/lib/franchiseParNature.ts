@@ -47,7 +47,8 @@ import type { ModeComptable, StatutTva } from './types'
 // privées des recettes des catégories marquées (`sourcesHorsDesCategories`) — comme les soins remboursés de TVA-186. Ce qui porte
 // une catégorie se sépare : une pièce de vente, une recette affectée du relevé, une part ventilée, une recette de caisse. Ce qui
 // n'en porte pas ne se sépare pas et compte avec les autres opérations, jamais comme exonéré : les ventes facturées d'un dossier
-// basculé, les écritures libres de l'expert-comptable ; la phrase le dit.
+// basculé, les écritures libres de l'expert-comptable ; la phrase le dit, et qu'un dépassement peut s'y annoncer à tort
+// (`RESERVE_DES_RECETTES_SANS_CATEGORIE`, TVA4Q1-Q3 (A)).
 //
 // L'ANNÉE 2025 N'EST PAS DANS LA TABLE DU I BIS : l'article a changé le 1er mars 2025, et ses plafonds de 2025 ne se disent pas
 // d'une seule ligne. L'année 2025 ne se juge pas aux seuils propres, et la phrase le dit (`anneesNonJugees`) ; 2026 se juge, son
@@ -428,8 +429,14 @@ export function reserveDesSeuilsPropres(s: SeuilsDuIBis): string {
     + `${formatMoney(s.activitePropre.majore)} l’année en cours, toutes les autres (catégories sans nature, ventes facturées, `
     + `écritures libres) à ${formatMoney(s.autres.base)} et ${formatMoney(s.autres.majore)}. Recettes encaissées, comptées comme `
     + `l’onglet Estimation, hors des catégories dites exonérées : à confronter au chiffre d’affaires de l’art. 293 D du CGI, qui `
-    + `exclut aussi les cessions de biens d’investissement.`
+    + `exclut aussi les cessions de biens d’investissement. ${RESERVE_DES_RECETTES_SANS_CATEGORIE}`
 }
+
+/** TVA4Q1-Q3 (A), réponse du cabinet du 08/12/2026 : garder les recettes sans catégorie aux autres opérations, et le dire dans le
+ *  texte du point — elles peuvent y annoncer un dépassement à tort. */
+export const RESERVE_DES_RECETTES_SANS_CATEGORIE = 'Les ventes facturées et les écritures libres ne portent pas de catégorie : '
+  + 'elles se jugent aux seuils des autres opérations, même celles de l’activité propre, et peuvent y faire annoncer un dépassement '
+  + 'à tort — à vérifier, pour un dossier dont les ventes passent par ses factures.'
 
 export const RESERVE_SANS_ACTIVITE_PROPRE = 'Aucune catégorie n’est dite « activité propre » : toutes les recettes se jugent aux '
   + 'seuils des autres opérations.'

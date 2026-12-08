@@ -7,7 +7,7 @@ import {
   CONTRAINTES_DES_NATURES, NATURES_ABSENTES, NATURES_DE_RECETTE, NATURES_ET_SEUILS_PROPRES_PREVUS, REFUS_DES_GARDES_DES_NATURES,
   RESERVE_SANS_ACTIVITE_PROPRE, RESERVES_DES_NATURES, SEUILS_DU_I_BIS, TABLES_DES_NATURES_ET_SEUILS_PROPRES, chiffresParNature,
   detailParNature, exerciceParNature, jugerLaFranchiseParNature, jugerLaFranchiseParNatureSelon, nombreDeConstatsParNature,
-  reserveDesAnneesNonJugees, reserveDesSeuilsPropres, sourcesHorsDesCategories, type EntreesParNature, type NatureDeRecette,
+  reserveDesAnneesNonJugees, RESERVE_DES_RECETTES_SANS_CATEGORIE, reserveDesSeuilsPropres, sourcesHorsDesCategories, type EntreesParNature, type NatureDeRecette,
   type NaturesDeLaFranchise, type RecettesDeLaFranchise,
 } from './franchiseParNature'
 import type { SourcesDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
@@ -92,6 +92,9 @@ describe('les plafonds de l’art. 293 B, I bis', () => {
     const r = reserveDesSeuilsPropres(SEUILS_DU_I_BIS[2026])
     for (const n of [50_000, 55_000, 35_000, 38_500]) expect(r).toContain(formatMoney(n))
     expect(r).toMatch(/BOI-TVA-DECLA-40-10-10, § 140/)
+    // TVA4Q1-Q3 (A) : les recettes sans catégorie, jugées aux autres opérations, le disent — un dépassement peut s'annoncer à tort.
+    expect(r).toContain(RESERVE_DES_RECETTES_SANS_CATEGORIE)
+    expect(RESERVE_DES_RECETTES_SANS_CATEGORIE).toMatch(/ventes facturées et les écritures libres.*à tort/)
   })
 })
 
