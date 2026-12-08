@@ -12,8 +12,11 @@ import {
 // table absente et échouerait —, et le plan PRÉVU est déjà juste, confronté aux clés de la migration, pour que lever le drapeau suffise.
 
 const TABLES: readonly string[] = TABLES_DES_VEHICULES_AU_REEL
-const dossier = new URL('../../supabase/preparees/', import.meta.url).pathname
-const MIGRATION = readFileSync(dossier + readdirSync(dossier).find((n) => /^\d{14}_vehicules_au_reel\.sql$/.test(n))!, 'utf8')
+// La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
+// d'historique (VEHPLAF7-migration (A), 08/12/2026) : on la cherche aux deux endroits, et elle n'est qu'à un.
+const LA_MIGRATION = ['../../supabase/schema/', '../../supabase/preparees/'].map((d) => new URL(d, import.meta.url).pathname)
+  .flatMap((d) => readdirSync(d).filter((n) => /^\d{14}_vehicules_au_reel\.sql$/.test(n)).map((n) => d + n))
+const MIGRATION = readFileSync(LA_MIGRATION[0], 'utf8')
 
 /** Les clés étrangères de la table de la migration, à leur action : `colonne → parent (action)`. */
 function clesDeLaTable(table: string): string[] {

@@ -1,5 +1,6 @@
 // LE VÉHICULE DE TOURISME AUX FRAIS RÉELS, EN BASE (conception 65, § 7). La migration `vehicules_au_reel`
-// (supabase/preparees/20261204232800_vehicules_au_reel.sql, PRÉPARÉE le 04/12/2026, pas appliquée — la préparée 28) pose la
+// (supabase/schema/…_vehicules_au_reel.sql, préparée le 04/12/2026, appliquée avec la préparée 35 le jour de la levée — la
+// préparée 28 ; VEHPLAF7-migration (A), 08/12/2026) pose la
 // table des véhicules aux frais réels — une ligne par véhicule et par année, un bien du registre ou un véhicule loué —, sa policy
 // du cabinet et sa garde : la ligne d'une année validée ou figée ne se pose, ne change ni ne se retire ; le bien est du dossier et
 // acquis au plus tard dans l'année ; une année tenue au barème kilométrique se refuse. Le plafond de l'art. 39, 4 et les parts
@@ -9,13 +10,15 @@
 // supabase/essais/vehiculesAuReel.sql).
 
 /**
- * Baissé : aucun écran ne lit ni n'écrit un véhicule aux frais réels, la sauvegarde ne le lit pas (la lire avant la migration
- * ferait échouer toute sauvegarde), et la 2035, branchée (lib/vehiculesAuReelDeLa2035.ts), ne reçoit que leur absence
- * (`VEHICULES_AU_REEL_ABSENTS`). Il se lève avec l'écran et le plan de sauvegarde, le jour du collage de la migration, une fois la
- * lecture passée aux appelants de la 2035 (conception 65, § 8 ; vehiculesAuReelAppelants.test.ts le retient tant qu'un appel
- * passe l'absence en dur).
+ * Levé avec les deux migrations (VEHPLAF7-migration (A), 08/12/2026 : `vehicules_au_reel`, la préparée 28, puis
+ * `bareme_hors_des_vehicules_au_reel`, la 35, le refus inverse sur `vehicules`) : la section de la carte Véhicules
+ * (`VehiculesAuReel.tsx`), sa lecture, la table au plan de sauvegarde (son bloc dans supabase/essais/restauration.sql), et la 2035
+ * qui reçoit les véhicules lus — CC, `vehicules-au-reel-a-reprendre` qui retient la validation (lib/vehiculesAuReelDesMoteurs.ts).
+ * Baissé, rien ne les lisait (les lire avant la migration ferait échouer toute sauvegarde) et la 2035 ne recevait que leur absence
+ * (`VEHICULES_AU_REEL_ABSENTS`) : l'état que rejouent les fonctions qui prennent le drapeau en paramètre. Aucun appelant de la 2035
+ * ne passe l'absence en dur (vehiculesAuReelAppelants.test.ts).
  */
-export const VEHICULES_AU_REEL_PREVUS = false
+export const VEHICULES_AU_REEL_PREVUS = true
 
 /** Les refus de la garde `garder_vehicules_au_reel` (23514), mot pour mot ; `%` y tient la place de l'exercice figé. */
 export const REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL = {

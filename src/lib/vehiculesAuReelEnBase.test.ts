@@ -11,7 +11,13 @@ import {
 // la base fait de la garde, l'essai le joue : supabase/essais/vehiculesAuReel.sql.
 const RACINE = process.cwd()
 const NOM = 'vehicules_au_reel'
-const MIGRATION = readFileSync(resolve(RACINE, `supabase/preparees/20261204232800_${NOM}.sql`), 'utf8')
+// Les deux migrations vivent dans `supabase/preparees/` tant qu'elles ne sont pas appliquées, puis dans l'export sous la version de
+// leur ligne d'historique (VEHPLAF7-migration (A), 08/12/2026) : on les cherche aux deux endroits, et chacune n'est qu'à un.
+const trouver = (nom: string) => ['supabase/schema', 'supabase/preparees'].flatMap((d) => readdirSync(resolve(RACINE, d))
+  .filter((n) => new RegExp(`^\\d{14}_${nom}\\.sql$`).test(n)).map((n) => `${d}/${n}`))
+const LA_MIGRATION = trouver(NOM)
+const LE_REFUS_INVERSE = trouver('bareme_hors_des_vehicules_au_reel')
+const MIGRATION = readFileSync(resolve(RACINE, LA_MIGRATION[0]), 'utf8')
 const RETOUR = readFileSync(resolve(RACINE, `supabase/preparees/retour/20261204232900_retour_${NOM}.sql`), 'utf8')
 const MODULE = readFileSync(resolve(RACINE, 'src/lib/vehiculesAuReelEnBase.ts'), 'utf8')
 const ESSAI = readFileSync(resolve(RACINE, 'supabase/essais/vehiculesAuReel.sql'), 'utf8')
@@ -20,10 +26,17 @@ const enSql = (texte: string) => texte.replace(/'/g, "''")
 const TABLE = MIGRATION.slice(MIGRATION.search(/create table public\.vehicules_au_reel \(/i), MIGRATION.search(/create index vehicules_au_reel_dossier/i))
 
 describe('le véhicule aux frais réels, en base : le drapeau', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export, et la préparée, son retour et son essai sont là', () => {
+  it('se lève avec les deux migrations dans l’export (08/12/2026), qui ne sont plus préparées ; leurs retours et l’essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(VEHICULES_AU_REEL_PREVUS).toBe(exportee)
-    expect(VEHICULES_AU_REEL_PREVUS).toBe(false)
+    expect(VEHICULES_AU_REEL_PREVUS).toBe(true)
+    for (const m of [LA_MIGRATION, LE_REFUS_INVERSE]) {
+      expect(m).toHaveLength(1)
+      expect(m[0]).toMatch(/^supabase\/schema\//)
+    }
+    // Le refus inverse suit la table qu'il lit : rangé après elle.
+    expect(LE_REFUS_INVERSE[0].slice(16, 30) > LA_MIGRATION[0].slice(16, 30)).toBe(true)
+    expect(existsSync(resolve(RACINE, 'supabase/preparees/retour/20261207170100_retour_bareme_hors_des_vehicules_au_reel.sql'))).toBe(true)
     expect(RETOUR).toMatch(/drop table public\.vehicules_au_reel;/i)
     expect(RETOUR).toMatch(/drop function public\.garder_vehicules_au_reel\(\);/i)
     expect(existsSync(resolve(RACINE, 'supabase/essais/vehiculesAuReel.sql'))).toBe(true)
@@ -85,7 +98,7 @@ describe('le véhicule aux frais réels, en base : les contraintes de ligne', ()
 
 describe('le refus inverse de la préparée 35 (VEHPLAF-Q7 (A))', () => {
   it('se dit mot pour mot, sous le code 23514', () => {
-    const texte = readFileSync(new URL('../../supabase/preparees/20261207170000_bareme_hors_des_vehicules_au_reel.sql', import.meta.url), 'utf8')
+    const texte = readFileSync(resolve(RACINE, LE_REFUS_INVERSE[0]), 'utf8')
     expect(texte).toContain(`raise exception '${REFUS_DU_BAREME_SOUS_LES_FRAIS_REELS.replaceAll("'", "''")}' using errcode = '23514'`)
   })
 })
