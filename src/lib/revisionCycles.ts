@@ -320,6 +320,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'sorties-a-ecrire': 'immobilisations',
   // Une sortie que la 2035 ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée (conception 63, § 10).
   'sorties-a-reprendre': 'immobilisations',
+  // L'exonération de l'article 151 septies proposée mais qu'aucune sortie ne retient (SORTIE2Q1-Q2 (A)).
+  'exonerations-non-retenues': 'immobilisations',
   'vehicule-amorti-sous-bareme': 'immobilisations',
   // Un véhicule aux frais réels refusé ou à saisir (conception 65) : le plafond de l'art. 39, 4 de la dotation d'un bien du registre.
   'vehicules-au-reel-a-reprendre': 'immobilisations',

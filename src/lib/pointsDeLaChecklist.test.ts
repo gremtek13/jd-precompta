@@ -1706,6 +1706,32 @@ describe('pointsDeLaChecklist — les sorties du registre à reprendre (concepti
     expect(pointDe(donnees({ ...lues, sorties: null }))?.nb).toBe(0)
     expect(pointDe(donnees({ ...lues, conditionsDesSorties: null }))?.nb).toBe(0)
   })
+
+  // SORTIE2Q1-Q2 (A), 08/12/2026 : l'exonération proposée mais qu'aucune sortie ne retient, une attention ; décochée, jamais un refus.
+  describe('l’exonération proposée mais non retenue', () => {
+    const attention = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+      pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'exonerations-non-retenues')
+    const soutenue = { etat: 'lues' as const, conditions: { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2023, 5_000_000], [2024, 5_000_000]]), motif: null } }
+    const decochee = { ...lues, sorties: { etat: 'lues' as const, sorties: [{ ...sortie, exoneration_numerateur: null, exoneration_denominateur: null }] }, conditionsDesSorties: soutenue }
+
+    it('absentes : zéro, en attention, rien à l’écran', () => {
+      expect(attention(donnees({}))).toMatchObject({ nb: 0, severite: 'attention', cible: 'immobilisations' })
+    })
+
+    it('proposée et décochée : nommée, son année dans le détail, en attention ; retenue ou validé, plus rien', () => {
+      const p = attention(donnees(decochee))
+      expect(p).toMatchObject({ nb: 1, severite: 'attention', detail: expect.stringContaining('« Échographe » (2025) : l’exercice remplit les conditions d’une exonération totale') })
+      expect(p).not.toHaveProperty('exercice')
+      expect(pointDe(donnees(decochee))?.nb).toBe(0)
+      expect(attention(donnees({ ...decochee, sorties: { etat: 'lues' as const, sorties: [{ ...sortie, exoneration_numerateur: 1, exoneration_denominateur: 1 }] } }))?.nb).toBe(0)
+      expect(attention(donnees(decochee), { ...CONTEXTE, anneesValidees: [2025] })?.nb).toBe(0)
+    })
+
+    it('lues en partie : elle se tait', () => {
+      expect(attention(donnees({ ...decochee, sorties: null }))?.nb).toBe(0)
+      expect(attention(donnees({ ...decochee, conditionsDesSorties: null }))?.nb).toBe(0)
+    })
+  })
 })
 
 // Comparaison n° 7, PCG-104 : un exercice écrit et non validé dont la clôture doit se faire avant la fin de l'exercice suivant

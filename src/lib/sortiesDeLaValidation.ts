@@ -214,3 +214,42 @@ export function detailDesSortiesAReprendre(liste: readonly SortieAReprendre[]): 
   if (liste.length === 0) return undefined
   return liste.map((s) => `${s.libelle} (${s.annee}) : ${s.raison}`).join(' ; ')
 }
+
+// ── L'EXONÉRATION PROPOSÉE MAIS NON RETENUE (SORTIE2Q1-Q2 (A) ; `exonerations-non-retenues`) ─────────────────────────────────
+//
+// L'exonération de l'article 151 septies s'applique de plein droit (CGI, art. 151 septies, II : les plus-values « sont […]
+// exonérées ») : l'écran de la sortie coche d'emblée la case au taux proposé, et le cabinet peut la décocher — l'application ne juge
+// pas tout (l'exercice « à titre professionnel », un autre régime choisi). Un exercice dont l'exonération est proposée et qu'aucune
+// sortie ne retient se DIT : une ATTENTION de la Vue d'ensemble et un avertissement de la validation, jamais un refus (option (A) :
+// la (B), qui la retenait, n'a pas été choisie). Par le calcul même de l'écran (`propositionDe151Septies` sur les plus-values nettes
+// de la 2035 et les conditions lues avec les sorties) ; muette sur un exercice que `sorties-a-reprendre` dit déjà (une sortie
+// refusée, des choix en désaccord), sur une proposition tue par une condition manquante, et les sorties absentes.
+
+/** Les sorties d'un exercice dont l'exonération est proposée mais non retenue, une par ligne du cadre II (absentes : aucune). */
+export function exonerationsNonRetenues(pmv: PlusEtMoinsValuesDeLa2035 | undefined, conditions: ConditionsDesSorties): SortieAReprendre[] {
+  if (!pmv || conditions.etat === 'sans_objet' || pmv.refus.length > 0 || pmv.exoneration !== null) return []
+  const p = propositionDe151Septies(pmv.annee, pmv.courtTermeNet, pmv.longTermeNet, conditionsDe151Septies(pmv.annee, conditions.conditions))
+  if (!p.proposee) return []
+  const raison = `l’exercice remplit les conditions d’une exonération ${p.totale ? 'totale' : `au taux ${fraction(p.taux)}`} de `
+    + `l’article 151 septies, et aucune sortie de ${pmv.annee} ne la retient.`
+  return pmv.cadreII.map((l) => ({ annee: pmv.annee, libelle: `« ${l.libelle} »`, raison }))
+}
+
+/** Les mêmes, pour chaque exercice non validé qui porte une sortie, sur la lecture de la Vue d'ensemble ; nul sur des sorties ou des
+ *  conditions qui ne sont pas revenues entières (le point se tait) ; aucune, les sorties absentes. */
+export function exonerationsNonRetenuesDuDossier(
+  sorties: SortiesDuRegistre | null,
+  conditions: ConditionsDesSorties | null,
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
+  anneesValidees: readonly number[],
+): SortieAReprendre[] | null {
+  if (sorties === null || conditions === null) return null
+  if (sorties.etat === 'absentes') return []
+  const annees = [...new Set(sorties.sorties.map((s) => anneeDe(s.date_sortie)))].filter((a) => !anneesValidees.includes(a)).sort((a, b) => a - b)
+  return annees.flatMap((a) => exonerationsNonRetenues(plusEtMoinsValuesPourLa2035(a, immobilisations, sorties.sorties), conditions))
+}
+
+/** Le message de l'attention et de l'avertissement (gabarit accordé par son nombre, lib/pluriel.ts) : des mots neutres, la règle et
+ *  le geste, jamais un refus. */
+export const MESSAGE_DES_EXONERATIONS_NON_RETENUES =
+  "sortie[s] du registre dont l'exonération de l'article 151 septies, proposée par l'exercice, n'est pas retenue — elle s'applique de plein droit (CGI, art. 151 septies, II) : la cocher dans l'onglet Immobilisations, sauf si ses conditions ne sont pas réunies (une activité qui n'est pas exercée à titre professionnel, un autre régime choisi)."

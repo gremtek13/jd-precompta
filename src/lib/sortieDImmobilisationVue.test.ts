@@ -12,7 +12,7 @@ import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, S
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
   centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
-  REFUS_DE_L_EXONERATION_NON_PROPOSEE,
+  PHRASE_DU_CHOIX_DE_L_EXONERATION, REFUS_DE_L_EXONERATION_NON_PROPOSEE, saisieDeLaSortieEnBase,
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
 import type { Immobilisation } from './types'
@@ -234,5 +234,28 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
     expect(exerciceEtProposition([VEHICULE, autreBien], [autre], 'v-1', 'd1', j.sortie, true, sansConditions)).toMatchObject({
       refusDuTaux: REFUS_DE_L_EXONERATION_NON_PROPOSEE, avisDuTaux: null,
     })
+  })
+
+  // SORTIE2Q1-Q2 (A), 08/12/2026 : de plein droit, la case suit la proposition tant que le cabinet ne l'a pas touchée — cochée
+  // d'emblée au taux proposé, décochable ; sans proposition, décochée, sans refus.
+  it('la case non touchée suit la proposition : cochée au taux proposé, décochée sans proposition ; un choix du cabinet l’emporte', () => {
+    const j = jugerLaSaisie(VEHICULE, saisie(), [])
+    if (j.refus !== null) throw new Error(j.refus)
+    expect(SAISIE_DE_SORTIE_VIDE.exonerationRetenue).toBeNull()
+    const conditions = { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2021, 5_000_000], [2022, 5_000_000]]), motif: null }
+    const sansConditions = { debutActivite: null, recettes: new Map<number, number | null>(), motif: null }
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, conditions))
+      .toMatchObject({ retenue: true, taux: { numerateur: 1, denominateur: 1 }, refusDuTaux: null })
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, null, sansConditions))
+      .toMatchObject({ retenue: false, taux: null, refusDuTaux: null })
+    expect(exerciceEtProposition([VEHICULE], [], 'v-1', 'd1', j.sortie, false, conditions)).toMatchObject({ retenue: false, taux: null })
+    // Une sortie gardée sans exonération se rouvre décochée : le choix gardé, pas la proposition.
+    expect(saisieDeLaSortieEnBase(SORTIE_DU_BOFIP).exonerationRetenue).toBe(false)
+  })
+
+  it('la phrase de la proposition ne dit plus « un choix du déclarant » : de plein droit, décochable, signalée', () => {
+    expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).not.toMatch(/choix du déclarant|Une proposition seulement/)
+    expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).toMatch(/de plein droit \(CGI, art\. 151 septies, II\)/)
+    expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).toMatch(/cochée d’emblée au taux proposé/)
   })
 })

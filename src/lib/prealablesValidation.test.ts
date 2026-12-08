@@ -1328,6 +1328,13 @@ describe('prealablesDeValidation — la 2035 que la validation figerait', () => 
     expect(ids(avec(auTaux, soutenue))).not.toContain('sorties-a-reprendre')
     // Sans refus ni exonération gardée : rien, quelle que soit la proposition.
     expect(ids(avec(pmv({ courtTermeNet: 100_000, cadreII: [ligne] }), soutenue))).not.toContain('sorties-a-reprendre')
+    // SORTIE2Q1-Q2 (A) : proposée mais non retenue, un avertissement, jamais un refus ; retenue au taux proposé, ou non proposée, rien.
+    const nonRetenue = prealable(avec(pmv({ courtTermeNet: 100_000, cadreII: [ligne] }), soutenue), 'exonerations-non-retenues')
+    expect(nonRetenue).toMatchObject({ bloquant: false, nb: 1, cible: 'immobilisations' })
+    expect(nonRetenue?.detail).toBe('« Échographe » (2025) : l’exercice remplit les conditions d’une exonération au taux 7/12 de l’article 151 septies, et aucune sortie de 2025 ne la retient.')
+    expect(ids(avec(auTaux, soutenue))).not.toContain('exonerations-non-retenues')
+    expect(ids(avec(pmv({ courtTermeNet: 100_000, cadreII: [ligne] }), recente))).not.toContain('exonerations-non-retenues')
+    expect(ids(avec(pmv({ courtTermeNet: 100_000, cadreII: [ligne] })))).not.toContain('exonerations-non-retenues')
     // Les conditions pas revenues : la validation se suspend.
     expect(ids(avec(auTaux, null))).toContain('lecture-partielle')
   })

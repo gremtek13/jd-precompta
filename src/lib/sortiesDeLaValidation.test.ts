@@ -5,7 +5,8 @@ import { formeDuGroupe } from './pluriel'
 import { plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, sortieAJugerDeLaLigne, SORTIES_ABSENTES } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, MESSAGE_DES_SORTIES_A_ECRIRE,
+  CONDITIONS_DES_SORTIES_SANS_OBJET, detailDesSortiesAReprendre, detailDesSortiesARetenir, exonerationsNonRetenues,
+  exonerationsNonRetenuesDuDossier, MESSAGE_DES_EXONERATIONS_NON_RETENUES, MESSAGE_DES_SORTIES_A_ECRIRE,
   MESSAGE_DES_SORTIES_A_REPRENDRE, sortiesAReprendre, sortiesAReprendreDuDossier, SORTIES_SANS_OBJET, sortiesDeLaValidation,
   sortiesQuiRetiennentLaValidation, type DemandeDesSortiesARetenir,
 } from './sortiesDeLaValidation'
@@ -183,5 +184,60 @@ describe('les sorties à reprendre', () => {
     expect(formeDuGroupe(2, MESSAGE_DES_SORTIES_A_REPRENDRE)).toMatch(/^sorties du registre .* : les reprendre dans l'onglet Immobilisations/)
     expect(detailDesSortiesAReprendre([])).toBeUndefined()
     expect(detailDesSortiesAReprendre([{ annee: 2026, libelle: '« Échographe »', raison: 'Donnez le prix.' }])).toBe('« Échographe » (2026) : Donnez le prix.')
+  })
+})
+
+// SORTIE2Q1-Q2 (A), réponse du cabinet du 08/12/2026 : l'exonération de l'article 151 septies s'applique de plein droit ; proposée
+// et qu'aucune sortie de l'exercice ne retient, elle se dit en attention — jamais un refus.
+describe('l’exonération proposée mais non retenue', () => {
+  const SOUTENUE = {
+    etat: 'lues' as const,
+    conditions: { debutActivite: '2010-01-01', recettes: new Map<number, number | null>([[2024, 10_000_000], [2025, 11_000_000]]), motif: null },
+  }
+  const gardee = (numerateur: number, denominateur: number, o: Partial<SortieEnBase> = {}): SortieEnBase =>
+    ({ ...SORTIE, exoneration_numerateur: numerateur, exoneration_denominateur: denominateur, ...o })
+  const pmv = (sorties: readonly SortieEnBase[], biens: readonly Immobilisation[] = [BIEN]) => plusEtMoinsValuesPourLa2035(2026, biens, sorties)
+  const AUTRE_BIEN = { ...BIEN, id: 'b-2', libelle: 'Fauteuil' } as Immobilisation
+
+  it('proposée et décochée : chaque sortie de l’exercice, le taux dit', () => {
+    // Recettes de 100 000 € et 110 000 € : (2 × 126 000 − 210 000) / (2 × 36 000) = 7/12.
+    expect(exonerationsNonRetenues(pmv([SORTIE]), SOUTENUE)).toEqual([{
+      annee: 2026, libelle: '« Échographe »',
+      raison: 'l’exercice remplit les conditions d’une exonération au taux 7/12 de l’article 151 septies, et aucune sortie de 2026 ne la retient.',
+    }])
+    const totale = { etat: 'lues' as const, conditions: { ...SOUTENUE.conditions, recettes: new Map<number, number | null>([[2024, 5_000_000], [2025, 5_000_000]]) } }
+    expect(exonerationsNonRetenues(pmv([SORTIE, { ...SORTIE, id: 's-2', immobilisation_id: 'b-2' }], [BIEN, AUTRE_BIEN]), totale).map((s) => [s.libelle, s.raison]))
+      .toEqual([
+        ['« Échographe »', 'l’exercice remplit les conditions d’une exonération totale de l’article 151 septies, et aucune sortie de 2026 ne la retient.'],
+        ['« Fauteuil »', 'l’exercice remplit les conditions d’une exonération totale de l’article 151 septies, et aucune sortie de 2026 ne la retient.'],
+      ])
+  })
+
+  it('retenue, non proposée, tue à la lecture, déjà à reprendre, ou sans objet : rien', () => {
+    expect(exonerationsNonRetenues(pmv([gardee(7, 12)]), SOUTENUE)).toEqual([])
+    // Retenue à un autre taux : `sorties-a-reprendre` le dit, pas cette attention.
+    expect(exonerationsNonRetenues(pmv([gardee(1, 2)]), SOUTENUE)).toEqual([])
+    expect(exonerationsNonRetenues(pmv([SORTIE]), { etat: 'lues', conditions: { ...SOUTENUE.conditions, debutActivite: '2022-03-01' } })).toEqual([])
+    expect(exonerationsNonRetenues(pmv([SORTIE]), { etat: 'lues', conditions: { debutActivite: '2010-01-01', recettes: new Map(), motif: 'lecture incomplète' } })).toEqual([])
+    // Des choix en désaccord : la 2035 refuse, `sorties-a-reprendre` le dit.
+    expect(exonerationsNonRetenues(pmv([gardee(7, 12), { ...SORTIE, id: 's-2', immobilisation_id: 'b-2' }], [BIEN, AUTRE_BIEN]), SOUTENUE)).toEqual([])
+    expect(exonerationsNonRetenues(pmv([SORTIE]), CONDITIONS_DES_SORTIES_SANS_OBJET)).toEqual([])
+    expect(exonerationsNonRetenues(undefined, SOUTENUE)).toEqual([])
+    // Une moins-value nette : rien à exonérer.
+    expect(exonerationsNonRetenues(pmv([{ ...SORTIE, prix: 100 }]), SOUTENUE)).toEqual([])
+  })
+
+  it('du dossier : les exercices non validés ; nul sur une lecture qui n’est pas revenue', () => {
+    expect(exonerationsNonRetenuesDuDossier(null, SOUTENUE, [BIEN], [])).toBeNull()
+    expect(exonerationsNonRetenuesDuDossier(LUES(), null, [BIEN], [])).toBeNull()
+    expect(exonerationsNonRetenuesDuDossier(SORTIES_ABSENTES, SOUTENUE, [BIEN], [])).toEqual([])
+    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [])).toHaveLength(1)
+    expect(exonerationsNonRetenuesDuDossier(LUES(), SOUTENUE, [BIEN], [2026])).toEqual([])
+  })
+
+  it('le message : la règle et le geste, jamais un refus ni un soupçon', () => {
+    expect(formeDuGroupe(1, MESSAGE_DES_EXONERATIONS_NON_RETENUES)).toMatch(/^sortie du registre dont l'exonération .* de plein droit/)
+    expect(formeDuGroupe(2, MESSAGE_DES_EXONERATIONS_NON_RETENUES)).toMatch(/^sorties du registre/)
+    expect(MESSAGE_DES_EXONERATIONS_NON_RETENUES).not.toMatch(/avant la validation|retient|choix du déclarant/)
   })
 })

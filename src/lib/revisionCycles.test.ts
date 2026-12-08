@@ -361,6 +361,8 @@ describe('le rangement des contrôles existants', () => {
       'sorties-a-ecrire',
       // Conception 63, § 10 : une sortie que la 2035 ne sait pas calculer, ou dont l'exonération gardée n'est plus proposée.
       'sorties-a-reprendre',
+      // SORTIE2Q1-Q2 (A) (08/12/2026) : l'exonération de l'article 151 septies proposée mais non retenue.
+      'exonerations-non-retenues',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.
       'vehicules-au-reel-a-reprendre',
     ],
