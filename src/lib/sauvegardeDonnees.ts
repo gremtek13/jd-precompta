@@ -495,7 +495,8 @@ export async function restaurerSauvegarde(
   // refuserait dans un dossier qu'elle ne désigne pas encore — la restauration s'arrêterait à eux, le dossier à moitié écrit.
   refus.push(...refusDesHonorairesALaRestauration(contenu, HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS))
   // Les lignes du brouillon dont le compte ne commence pas par trois chiffres d'une classe 1 à 8, que la base ne réinsère
-  // plus sous la préparée 37 (PCG3-Q4) : refusées ici, avant toute écriture, plutôt qu'au milieu du dossier.
+  // plus depuis `compte_au_plan_general` (PCG3-Q4, 302, 08/12/2026) : refusées ici, avant toute écriture, plutôt qu'au milieu
+  // du dossier.
   refus.push(...refusDesComptesALaRestauration(contenu, COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU))
 
   // Le refus qui compte le plus. Un lien perdu sur une colonne nullable peut être « corrigé » en y

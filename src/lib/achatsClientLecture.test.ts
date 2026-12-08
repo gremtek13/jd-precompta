@@ -3,12 +3,17 @@ import { lireLAchatDeLaPiece, lireMesAchats } from './achatsClientLecture'
 
 // Ce que les écrans des achats du client lisent (étape B5) : RIEN, drapeau baissé (les tables et les colonnes n'existent pas
 // avant la migration) ; levé, la case « Achats » relue à la base, seul `true` accorde ; une ligne d'un autre dossier rend la
-// lecture incomplète ; la pièce de la fiche relue une fois, sinon rien ne s'en dit ; rien ne rejette.
+// lecture incomplète ; la pièce de la fiche relue une fois, sinon rien ne s'en dit ; rien ne rejette. Les factures que le
+// relevé règle (ACHREG-Q2 (B), 303) : sous leur drapeau, levé avec la migration, et baissé comme avant elle, jamais devinées.
 
 const faux = vi.hoisted(() => ({
   drapeau: true,
+  drapeauReglees: true,
   tables: {} as Record<string, Record<string, unknown>[]>,
   droits: { data: { achats: true } as unknown, error: null as unknown },
+  reglees: { data: [] as unknown, error: null as unknown },
+  regleesLevent: false,
+  appels: [] as { nom: string; args: unknown }[],
   lues: [] as string[],
   filtres: [] as string[],
 }))
@@ -16,6 +21,10 @@ const faux = vi.hoisted(() => ({
 vi.mock('./achatsClient', async (original) => ({
   ...await original<typeof import('./achatsClient')>(),
   get ACHATS_DU_CLIENT_PREVUS() { return faux.drapeau },
+}))
+vi.mock('./achatsReglesParLeReleve', async (original) => ({
+  ...await original<typeof import('./achatsReglesParLeReleve')>(),
+  get ACHATS_REGLES_PAR_LE_RELEVE_PREVUS() { return faux.drapeauReglees },
 }))
 vi.mock('./supabase', () => {
   const requete = (table: string) => {
@@ -30,11 +39,19 @@ vi.mock('./supabase', () => {
     }
     return r
   }
-  return { supabase: { from: requete, rpc: (nom: string) => { faux.lues.push(`rpc:${nom}`); return Promise.resolve(faux.droits) } } }
+  const rpc = (nom: string, args: unknown) => {
+    faux.lues.push(`rpc:${nom}`)
+    faux.appels.push({ nom, args })
+    if (nom !== 'achats_regles_par_le_releve') return Promise.resolve(faux.droits)
+    if (faux.regleesLevent) throw new Error('réseau coupé')
+    return Promise.resolve(faux.reglees)
+  }
+  return { supabase: { from: requete, rpc } }
 })
 
 afterEach(() => {
-  faux.drapeau = true; faux.tables = {}; faux.droits = { data: { achats: true }, error: null }; faux.lues = []; faux.filtres = []
+  faux.drapeau = true; faux.drapeauReglees = true; faux.tables = {}; faux.droits = { data: { achats: true }, error: null }
+  faux.reglees = { data: [], error: null }; faux.regleesLevent = false; faux.appels = []; faux.lues = []; faux.filtres = []
 })
 
 describe('drapeau baissé', () => {
@@ -63,6 +80,37 @@ describe('« Mes achats » : la case relue à la base', () => {
     faux.tables.paiements_declares = [{ id: 'x', dossier_id: 'd2' }]
     const lu = await lireMesAchats('d1', 'u1')
     expect(lu.etat === 'lus' && lu.paiements.complete).toBe(false)
+  })
+})
+
+describe('« Mes achats » : les factures que le relevé règle (ACHREG-Q2 (B), 303)', () => {
+  const ID = 'c0e38000-0000-4000-8000-0000000000e1'
+  const regleesDe = async () => {
+    const lu = await lireMesAchats('d1', 'u1')
+    if (lu.etat !== 'lus') throw new Error(`lecture ${lu.etat}`)
+    return lu.regleesParLeReleve
+  }
+
+  it('drapeau levé : la fonction est appelée sur le dossier lu, et seuls des identifiants se croient', async () => {
+    faux.reglees = { data: [ID], error: null }
+    const lus = await regleesDe()
+    expect(lus.etat === 'lus' && [...lus.ids]).toEqual([ID])
+    expect(faux.appels).toEqual(expect.arrayContaining([{ nom: 'achats_regles_par_le_releve', args: { p_dossier_id: 'd1' } }]))
+  })
+
+  it('drapeau levé : un refus, une autre forme ou une requête qui lève se rendent illisibles, avec leur motif', async () => {
+    faux.reglees = { data: null, error: { message: 'Accès refusé à ce dossier.' } }
+    expect(await regleesDe()).toEqual({ etat: 'illisibles', motif: 'Accès refusé à ce dossier.' })
+    faux.reglees = { data: [{ id: ID }], error: null }
+    expect(await regleesDe()).toEqual({ etat: 'illisibles', motif: 'la réponse n’a pas la forme attendue' })
+    faux.regleesLevent = true
+    expect((await regleesDe()).etat).toBe('illisibles')
+  })
+
+  it('drapeau baissé, comme avant la migration : rien n’est demandé', async () => {
+    faux.drapeauReglees = false
+    expect(await regleesDe()).toEqual({ etat: 'non_demandes' })
+    expect(faux.lues).not.toContain('rpc:achats_regles_par_le_releve')
   })
 })
 

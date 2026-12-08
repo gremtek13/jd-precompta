@@ -1057,7 +1057,8 @@ export const CE_QUE_LA_CASE_ACHATS_OUVRE_DES_NOTES = 'Elle lui ouvre aussi les n
 
 /**
  * Ce que dit la case « Achats » une fois sa migration en base, les notes de frais selon la leur, et ce que le relevé règle
- * selon la préparée 38 (ACHREG-Q2 (B), `achats_regles_par_le_releve`), avant les notes.
+ * selon la sienne (ACHREG-Q2 (B), `achats_regles_par_le_releve`, la préparée 38, en production depuis le 08/12/2026, 303),
+ * avant les notes. droitsAcces.test.ts confronte la phrase du relevé à la fonction de l'export.
  */
 export function ceQueDitLaCaseAchatsSelon(fraisEnBase: boolean, regleesEnBase: boolean): string {
   const { libelle, ouvrira } = definitionDe('achats')

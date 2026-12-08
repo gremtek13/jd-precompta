@@ -1,8 +1,8 @@
--- LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 % DU MÉDECIN, EN BASE (conception 67, MEDS3 ; MEDS1-Q9 (A) ; la migration préparée
--- `categories_couvertes_par_les_2_pourcent`, supabase/preparees/20261207200000_categories_couvertes_par_les_2_pourcent.sql, la
--- préparée 36). À rejouer après toute migration qui touche cette table, sa garde, `categories` et sa garde
--- (`garder_categorie_du_dossier`), `admin_du_dossier` ou la porte d'accès. SANS LA MIGRATION (la table absente du catalogue), il
--- se dit EN ATTENTE.
+-- LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 % DU MÉDECIN, EN BASE (conception 67, MEDS3 ; MEDS1-Q9 (A) ; la migration
+-- `categories_couvertes_par_les_2_pourcent`, la préparée 36, en production depuis le 08/12/2026 :
+-- supabase/schema/20261208052947_categories_couvertes_par_les_2_pourcent.sql). À rejouer après toute migration qui touche cette
+-- table, sa garde, `categories` et sa garde (`garder_categorie_du_dossier`), `admin_du_dossier` ou la porte d'accès. SANS LA
+-- MIGRATION (la table absente du catalogue), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : les colonnes (type, nullité, défaut), les contraintes, l'index du dossier, la policy du cabinet

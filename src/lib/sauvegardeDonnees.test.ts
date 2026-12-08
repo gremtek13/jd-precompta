@@ -470,7 +470,9 @@ describe('restauration', () => {
       { id: 'p2', dossier_id: DOSSIER, categorie_id: null, montant_ttc: 45 },
     ]
     base.tables.lignes_bancaires = [{ id: 'l1', dossier_id: DOSSIER, piece_id: 'p1', montant: -120 }]
-    base.tables.ecritures_brouillon = [{ id: 'e1', dossier_id: DOSSIER, piece_id: 'p1', ligne_bancaire_id: 'l1' }]
+    // Le compte d'une ligne du brouillon, comme la base le tient (NOT NULL, et depuis `compte_au_plan_general`, 302, trois chiffres
+    // d'une classe 1 à 8) : sans lui, la restauration se refuserait d'avance (`refusDesComptesALaRestauration`).
+    base.tables.ecritures_brouillon = [{ id: 'e1', dossier_id: DOSSIER, piece_id: 'p1', ligne_bancaire_id: 'l1', compte: '606100' }]
     const sauvegarde = await exporterDossier(DOSSIER)
 
     const categoriesAvant = base.tables.categories

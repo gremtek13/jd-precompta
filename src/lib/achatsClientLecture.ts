@@ -34,7 +34,7 @@ export type MesAchatsLus =
   | {
     dossierId: string; etat: 'lus'
     pieces: LectureComplete<AchatDuClient>; paiements: LectureComplete<PaiementDeclare>; vues: LectureComplete<PieceVue>
-    // ACHREG-Q2 (B), la préparée 38 : ce que le relevé règle, demandé sous son drapeau seulement.
+    // ACHREG-Q2 (B), la préparée 38, en production depuis le 08/12/2026 (303) : ce que le relevé règle, sous son drapeau.
     regleesParLeReleve: AchatsReglesLus
   }
 
@@ -75,9 +75,10 @@ export async function lireMesAchats(dossierId: string, moi: string): Promise<Mes
   }
 }
 
-// LES FACTURES D'ACHAT QUE LE RELEVÉ RÈGLE (ACHREG-Q2 (B), la préparée 38, lib/achatsReglesParLeReleve.ts) : rien n'est demandé
-// drapeau baissé — la fonction n'existe pas avant la migration. Ne rejette jamais : un refus, une requête qui lève ou une
-// réponse d'une autre forme se rendent illisibles, avec leur motif, et l'écran garde les gestes d'hier.
+// LES FACTURES D'ACHAT QUE LE RELEVÉ RÈGLE (ACHREG-Q2 (B), la préparée 38, en production depuis le 08/12/2026, 303 ;
+// lib/achatsReglesParLeReleve.ts) : le drapeau baissé d'avant la migration ne demandait rien — la fonction n'existait pas. Ne
+// rejette jamais : un refus, une requête qui lève ou une réponse d'une autre forme se rendent illisibles, avec leur motif, et
+// l'écran garde les gestes d'hier.
 async function lireAchatsReglesParLeReleve(dossierId: string): Promise<AchatsReglesLus> {
   if (!ACHATS_REGLES_PAR_LE_RELEVE_PREVUS) return { etat: 'non_demandes' }
   try {

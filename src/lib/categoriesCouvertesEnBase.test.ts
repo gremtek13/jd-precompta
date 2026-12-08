@@ -6,8 +6,8 @@ import {
   TABLES_DES_CATEGORIES_COUVERTES, refusDeLaPose,
 } from './categoriesCouvertesEnBase'
 
-// LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 %, EN BASE (conception 67, MEDS3, MEDS1-Q9 (A) ; la préparée 36) : le drapeau, la
-// pureté du module, ses mots confrontés au texte de la migration préparée et à son essai, la forme de la table, et le refus que
+// LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 %, EN BASE (conception 67, MEDS3, MEDS1-Q9 (A) ; la préparée 36, 304) : le drapeau,
+// la pureté du module, ses mots confrontés au texte de la migration et à son essai, la forme de la table, et le refus que
 // l'écran redira avant le clic. Ce que la base fait de la garde, l'essai le joue : supabase/essais/categoriesCouvertesParLes2Pourcent.sql.
 const RACINE = process.cwd()
 const NOM = 'categories_couvertes_par_les_2_pourcent'
@@ -27,11 +27,11 @@ const TABLE = MIGRATION.slice(MIGRATION.search(new RegExp(`create table public\\
   MIGRATION.search(new RegExp(`alter table public\\.${NOM} enable`, 'i')))
 
 describe('les catégories couvertes par les 2 %, en base : le drapeau', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export ; son retour et son essai sont là', () => {
+  it('se lève avec la migration dans l’export (304, 08/12/2026), qui n’est plus préparée ; son retour et son essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(CATEGORIES_COUVERTES_PREVUES).toBe(exportee)
-    expect(CATEGORIES_COUVERTES_PREVUES).toBe(false)
-    expect(LA_MIGRATION).toEqual([`supabase/preparees/20261207200000_${NOM}.sql`])
+    expect(CATEGORIES_COUVERTES_PREVUES).toBe(true)
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261208052947_${NOM}.sql`])
     expect(RETOUR).toMatch(new RegExp(`drop table public\\.${NOM};`, 'i'))
     expect(RETOUR).toMatch(/drop function public\.garder_categories_couvertes_par_les_2_pourcent\(\);/i)
     expect(existsSync(resolve(RACINE, 'supabase/essais/categoriesCouvertesParLes2Pourcent.sql'))).toBe(true)

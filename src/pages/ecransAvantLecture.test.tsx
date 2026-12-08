@@ -793,8 +793,8 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + 'ne rend ni ne lit rien ; levé, son propre test (DeductionsDuMedecin.test.tsx) éprouve « Chargement… » avant la lecture, aucun '
     + 'geste sur une lecture ratée ou une année figée, un seul envoi pour deux clics ; n’écrit que sur « Enregistrer les données », '
     + '« Enregistrer les changements » et « Retirer »',
-  'pages/dossier/CategoriesCouvertes.tsx': 'drapeau `CATEGORIES_COUVERTES_PREVUES` baissé : la section des déductions du médecin la '
-    + 'monte avec le drapeau, et elle ne rend ni ne lit rien ; levé, son propre test (CategoriesCouvertes.test.tsx) éprouve '
+  'pages/dossier/CategoriesCouvertes.tsx': 'la section des déductions du médecin la monte avec le drapeau `CATEGORIES_COUVERTES_PREVUES` '
+    + '(levé avec sa migration, 304 ; baissé, elle ne rend ni ne lit rien) ; son propre test (CategoriesCouvertes.test.tsx) éprouve '
     + '« Chargement… » avant la lecture, aucune case sur une lecture ratée, un seul envoi pour deux clics ; n’écrit qu’au clic '
     + 'd’une case, après une confirmation',
   'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
@@ -907,7 +907,7 @@ const PHRASES_FIXES: { ecran: string; texte: string; fois: number; raison: strin
   },
   {
     ecran: 'AccesTab', texte: ceQueDitLaCaseAchatsSelon(true, ACHATS_REGLES_PAR_LE_RELEVE_PREVUS), fois: 1,
-    raison: 'ce que la case « Achats » ouvre, notes de frais comprises (sous ACHATS_DU_CLIENT_PREVUS et NOTES_DE_FRAIS_PREVUES, levés le 03/12/2026), et ce que le relevé règle sous ACHATS_REGLES_PAR_LE_RELEVE_PREVUS (la préparée 38), pas ce qui a été lu',
+    raison: 'ce que la case « Achats » ouvre, notes de frais comprises (sous ACHATS_DU_CLIENT_PREVUS et NOTES_DE_FRAIS_PREVUES, levés le 03/12/2026), et ce que le relevé règle sous ACHATS_REGLES_PAR_LE_RELEVE_PREVUS (levé le 08/12/2026, 303), pas ce qui a été lu',
   },
   {
     ecran: 'AccesTab', texte: ceQueDitLaCaseFrais(), fois: 1,
@@ -1302,6 +1302,9 @@ const LECTURES_PAR_FONCTION = new Set([
 // lectures (`stable`), qui n'écrivent rien.
 // Et le doublon au dépôt (`doublon_au_depot`, B6a, rangée dans l'export sous 296), que le dépôt du client demande avant tout
 // envoi depuis que `CASE_DOSSIER_PREVUE` est levé (lib/depot.ts) : une lecture (`stable`), qui n'écrit rien.
+// Et les factures d'achat que le relevé règle (`achats_regles_par_le_releve`, ACHREG-Q2 (B), rangée dans l'export sous 303), que
+// « Mes achats » lit avec ses achats depuis que `ACHATS_REGLES_PAR_LE_RELEVE_PREVUS` est levé : une lecture (`stable`), qui
+// n'écrit rien.
 const LECTURES_PAR_RPC = new Set([
   'rpc:couverture_du_releve', 'rpc:droits_sur_le_dossier', 'rpc:plan_du_dossier', 'rpc:pieces_jointes_ecartees_du_client',
   'rpc:etat_facture_electronique', 'rpc:dernier_changement_de_rib', 'rpc:dossiers_au_rib_a_confirmer',
@@ -1310,7 +1313,7 @@ const LECTURES_PAR_RPC = new Set([
   'rpc:modele_du_cabinet',
   'rpc:lettres_de_mission_du_client', 'rpc:modules_ouverts_du_dossier', 'rpc:plafonds_de_l_assistant',
   'rpc:consommation_de_l_assistant', 'rpc:empreintes_des_lots_purgeables', 'rpc:conversations_de_l_assistant_purgeables',
-  'rpc:doublon_au_depot',
+  'rpc:doublon_au_depot', 'rpc:achats_regles_par_le_releve',
 ])
 
 // Ce qui referme ce qu'un geste a ouvert : tenté en dernier, sinon le formulaire disparaît avant d'être soumis.

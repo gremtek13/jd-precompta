@@ -48,7 +48,9 @@ describe('le tableau du banc des migrations préparées', () => {
     // Puis B6c rangée (297, par l'outil, 06/12/2026), retirée du tableau (25) et de la chaîne : restent les dix-sept de la chaîne
     // et e7a. Puis le journal des exports rangé (298, par l'outil, 07/12/2026), retiré du tableau (32) et de la chaîne : restent
     // les seize de la chaîne et e7a. Puis PARTND (27, 299) et les déductions du médecin (31, 300, par l'outil, 07/12/2026)
-    // rangées, retirées du tableau et de la chaîne : restent les quatorze de la chaîne et e7a.
+    // rangées, retirées du tableau et de la chaîne : restent les quatorze de la chaîne et e7a. Puis 35 à 39 préparées ; 36, 37
+    // et 38 rangées (302 à 304, par l'outil, 08/12/2026), retirées du tableau et de la chaîne : restent les seize de la chaîne
+    // (26 comprise, en production depuis 301, son fichier gardé ici jusqu'à la levée des sorties) et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

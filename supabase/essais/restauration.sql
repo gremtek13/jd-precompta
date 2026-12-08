@@ -416,6 +416,11 @@
 -- 04/12/2026, SORTIE7 : la même copie portée de `plan_depuis_la_balance` et des préparées 26 et 30, la cession du bien écrite par
 -- `ecrire_sortie_d_immobilisation` et 2018 validé par `valider_exercice` : IDENTIQUE (122 tables, 32 lignes dont la sortie, ses cinq
 -- lignes validées et l'exercice). Les déclencheurs, que ce script ne porte pas : HISTORIQUE.md, « SORTIE7 ».
+-- 08/12/2026, MEDS3 : `categories_couvertes_par_les_2_pourcent` (en production depuis le 08/12/2026, 304, par l'outil) entre au plan
+-- (le bloc « Les catégories couvertes par les 2 % », ci-dessous). Sur une copie de `copie_a_293` portée à 304 par les fichiers de
+-- l'export et celui de la n° 26 (la dérive, le socle et l'inventaire de la production) : IDENTIQUE (125 tables, 20 lignes) ; une
+-- catégorie de `test` et sa marque semées, la marque sous la session du super-administrateur (son auteur et sa date dits), IDENTIQUE
+-- (125 tables, 22 lignes dont les deux).
 \set ON_ERROR_STOP on
 drop schema if exists essai_restauration cascade;
 create schema essai_restauration;

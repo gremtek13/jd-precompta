@@ -1,7 +1,8 @@
 // LE NUMÉRO D'UN COMPTE SAISI CONFRONTÉ AU PLAN COMPTABLE GÉNÉRAL (LPF-014, comparaison n° 7, rang 03). Module pur, sans
 // lecture ni écriture : il AVERTIT, il ne refuse rien — la base n'en refuse rien non plus, et une subdivision ouverte par
-// le dossier reste permise (ci-dessous). La préparée 37 (PCG3-Q4 (A), en fin de module) fera refuser par la base les seuls
-// comptes d'écriture dont les trois premiers caractères ne sont pas des chiffres d'une classe 1 à 8.
+// le dossier reste permise (ci-dessous). Depuis le 08/12/2026, la migration `compte_au_plan_general` (PCG3-Q4 (A), la préparée
+// 37, 302 ; en fin de module) fait refuser par la base les seuls comptes d'écriture dont les trois premiers caractères ne sont
+// pas des chiffres d'une classe 1 à 8.
 //
 // LA RÈGLE, LUE. LPF, art. A47 A-1, VII, 1°, champ 5 (CompteNum) : « Le numéro de compte, dont les trois premiers
 // caractères doivent correspondre à des chiffres respectant les normes du plan comptable français » (Légifrance, lu le
@@ -131,17 +132,21 @@ export function phraseDesComptesHorsDuPlan(comptes: readonly string[]): string |
     + ' ; le FEC part tel quel, à vérifier (LPF, art. A47 A-1).'
 }
 
-// ── CE QUE LA BASE REFUSERA (PCG3-Q4 (A), tranchée le 07/12/2026 : « refuser en base les non-chiffres et les classes 0 et 9 ») ──
-// La migration préparée `compte_au_plan_general` (supabase/preparees/20261207210000_compte_au_plan_general.sql, la préparée
-// 37), PAS APPLIQUÉE : la contrainte `ecritures_brouillon_compte_au_plan_general` sur le compte de chaque ligne du brouillon,
-// où passe toute ligne du FEC. Elle ne refuse que ce qu'aucune lecture du plan ne sauve : des trois premiers caractères qui ne
+// ── CE QUE LA BASE REFUSE (PCG3-Q4 (A), tranchée le 07/12/2026 : « refuser en base les non-chiffres et les classes 0 et 9 ») ──
+// La migration `compte_au_plan_general` (supabase/schema/20261208052821_compte_au_plan_general.sql, la préparée 37, appliquée
+// par l'outil le 08/12/2026 sur PCG3Q4-migration (A), 302) : la contrainte `ecritures_brouillon_compte_au_plan_general` sur le
+// compte de chaque ligne du brouillon, où passe toute ligne du FEC. Elle ne refuse que ce qu'aucune lecture du plan ne sauve : des trois premiers caractères qui ne
 // sont pas des chiffres (LPF, art. A47 A-1, VII, 1°, champ 5), une classe 0 ou 9, que le cadre n'a pas (PCG, art. 1111-1) ;
 // la classe 8 passe (le cadre l'a), une racine absente de la liste aussi (art. 1131-1 : une subdivision) — l'avertissement
 // d'en haut les dit. La forme se juge sur le texte TEL QU'IL PART, jamais sur la saisie nettoyée : la base juge ce qu'elle
 // garde. compteAuPlanGeneralEnBase.test.ts confronte la forme, le nom et les mots au texte de la migration.
 
-/** Baissé jusqu'à la migration ; levé dans le même commit que son fichier rangé dans supabase/schema/. */
-export const COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU = false
+/**
+ * Levé avec la migration (302, 08/12/2026), dans le commit qui range son fichier dans supabase/schema/ : la restauration refuse
+ * d'avance, avant toute écriture, une sauvegarde dont une ligne du brouillon porte un compte que la base ne réinsère plus.
+ * Baissé, elle ne refusait rien de tel : l'état que rejoue `refusDesComptesALaRestauration`, qui prend le drapeau en paramètre.
+ */
+export const COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU = true
 
 /** La contrainte que la migration pose, et la forme qu'elle admet (son motif POSIX, recopié à l'identique). */
 export const CONTRAINTE_DU_COMPTE_EN_BASE = 'ecritures_brouillon_compte_au_plan_general'

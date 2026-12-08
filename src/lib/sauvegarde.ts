@@ -755,9 +755,9 @@ export function auPlanDesDeductionsDuMedecin(table: string, prevues: boolean): b
 }
 
 // LES CATÉGORIES DU DOSSIER QUE COUVRENT LES 2 % DU MÉDECIN (conception 67, § 6, point 2, MEDS3 ; migration
-// `categories_couvertes_par_les_2_pourcent`, la préparée 36, PAS APPLIQUÉE) : une ligne par catégorie marquée. Sous le drapeau de
-// la migration (`CATEGORIES_COUVERTES_PREVUES`, src/lib/categoriesCouvertesEnBase.ts), baissé : la production n'a pas la table, et
-// la lire ferait échouer toute sauvegarde. Ses relations : le dossier et la catégorie, en cascade. Son rang : juste avant
+// `categories_couvertes_par_les_2_pourcent`, la préparée 36, en production depuis le 08/12/2026, 304) : une ligne par catégorie
+// marquée. Sous le drapeau de la migration (`CATEGORIES_COUVERTES_PREVUES`, src/lib/categoriesCouvertesEnBase.ts), levé avec
+// elle ; baissé, la table restait hors du plan, que sa lecture aurait fait échouer. Ses relations : le dossier et la catégorie, en cascade. Son rang : juste avant
 // `documents_divers` (une ancre qu'aucun bloc de l'essai de restauration ne déplace), après les catégories qu'elle cite ; la marque
 // n'appartient à aucun exercice (COUV-Q1), aucune garde de validation ne la refuse. `cree_par` et `cree_le` redonnés par la
 // restauration (l'insertion du super-administrateur, que la garde laisse passer). Son chemin, direct ; sa clé, la commune ; aucune

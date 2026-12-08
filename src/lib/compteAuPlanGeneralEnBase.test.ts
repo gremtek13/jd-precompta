@@ -6,7 +6,7 @@ import {
   refusDesComptesALaRestauration, refusDuCompteParLaBase,
 } from './compteAuPlanGeneral'
 
-// LES TROIS PREMIERS CARACTÈRES D'UN COMPTE D'ÉCRITURE, EN BASE (PCG3-Q4 (A) ; la préparée 37) : le drapeau, la forme et le nom
+// LES TROIS PREMIERS CARACTÈRES D'UN COMPTE D'ÉCRITURE, EN BASE (PCG3-Q4 (A) ; la préparée 37, 302) : le drapeau, la forme et le nom
 // que le module redit confrontés au texte de la migration, de son retour et de son essai, et le refus dit avant le clic jugé
 // sur une batterie, contre l'avertissement d'hier. Ce que la base fait de la contrainte, l'essai le joue :
 // supabase/essais/compteAuPlanGeneral.sql.
@@ -22,11 +22,11 @@ const SAUVEGARDE = readFileSync(resolve(RACINE, 'src/lib/sauvegardeDonnees.ts'),
 const sansCommentaires = (sql: string) => sql.replace(/--.*$/gm, '')
 
 describe('le compte d’une ligne du brouillon, en base : le drapeau et les fichiers', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export ; son retour et son essai sont là', () => {
+  it('se lève avec la migration dans l’export (302, 08/12/2026), qui n’est plus préparée ; son retour et son essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU).toBe(exportee)
-    expect(COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU).toBe(false)
-    expect(LA_MIGRATION).toEqual([`supabase/preparees/20261207210000_${NOM}.sql`])
+    expect(COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU).toBe(true)
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261208052821_${NOM}.sql`])
     expect(existsSync(resolve(RACINE, 'supabase/essais/compteAuPlanGeneral.sql'))).toBe(true)
   })
 
