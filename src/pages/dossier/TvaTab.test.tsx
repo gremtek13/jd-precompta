@@ -17,6 +17,11 @@ import { SIRET_VENDEUR, TVA_VENDEUR } from '../../test/facturesCii'
 import { regime as regimeDEreporting } from '../../test/ereportingEcran'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, type PlanComptable } from '../../lib/planComptable'
 import { encaissementVendu, factureVendue, ligneVendue } from '../../test/ventesFacturees'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
+
+// La carte des seuils propres de la franchise (SeuilsPropresDeLaFranchise.tsx), montée sous le statut, lit sa case et les natures
+// du dossier, le drapeau de la préparée 39 levé, quel que soit le statut (hors de la franchise, elle se dit sans effet).
+const TABLES_DE_LA_CASE = NATURES_ET_SEUILS_PROPRES_PREVUS ? ['professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise'] : []
 
 // LE CALCUL EST DANS lib/declarationTva.ts ET lib/liquidationTva.ts, ET SE TESTE LÀ. Ce qui se joue ici est ce
 // qu'aucun test des modules ne peut voir : l'écran montre les cases de la bonne période, reprend le crédit de la
@@ -355,7 +360,7 @@ describe('l’onglet TVA', () => {
   it('ne lit rien de la CA3 et le dit, sur un dossier qui n’est pas assujetti : seule la carte de l’e-reporting lit ses régimes', async () => {
     await afficher({ assujetti: false })
     expect(screen.getByText('Déclaration de TVA')).toBeTruthy()
-    expect(faux.tablesLues).toEqual(['regimes_ereporting'])
+    expect(faux.tablesLues).toEqual([...TABLES_DE_LA_CASE, 'regimes_ereporting'])
   })
 
   // LE TEXTE FAUX NE REVIENT PAS (ligne 28.5, étape e1) : l'onglet disait d'un franchisé ou d'un exonéré qu'il « n’a pas de
@@ -375,7 +380,7 @@ describe('l’onglet TVA', () => {
     expect(screen.getByText('Transmettre ses achats à l’étranger (e-reporting)')).toBeTruthy()
     // Et la carte de l'e-reporting, dans cette branche aussi, lit ses régimes — rien de la CA3.
     expect(screen.getByRole('heading', { name: 'E-reporting' })).toBeTruthy()
-    expect(faux.tablesLues).toEqual(['regimes_ereporting'])
+    expect(faux.tablesLues).toEqual([...TABLES_DE_LA_CASE, 'regimes_ereporting'])
   })
 
   // LE STATUT DE TVA SE RÈGLE ICI (ligne 28.5) — le badge « TVA » de l'en-tête y mène. Changé, il change l'onglet

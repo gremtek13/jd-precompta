@@ -37,11 +37,12 @@ const sansCommentaires = (sql: string) => sql.replace(/--.*$/gm, '')
 const enSql = (texte: string) => texte.replace(/'/g, "''")
 
 describe('les natures de recette et les seuils propres : le drapeau et les fichiers', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export ; son retour et son essai sont là', () => {
+  it('levé avec la migration rangée dans l’export, une seule fois ; son retour et son essai sont là', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(exportee)
-    expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(false)
-    expect(LA_MIGRATION).toEqual([`supabase/preparees/20261208090000_${NOM}.sql`])
+    expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(true)
+    expect(LA_MIGRATION).toHaveLength(1)
+    expect(LA_MIGRATION[0]).toMatch(new RegExp(`^supabase/schema/\\d{14}_${NOM}\\.sql$`))
     expect(existsSync(resolve(RACINE, 'supabase/essais/naturesDeRecetteEtSeuilsPropres.sql'))).toBe(true)
   })
 
@@ -229,7 +230,7 @@ describe('le drapeau baissé : le jugement d’aujourd’hui, à l’octet', () 
       { nature: 'en_cours_d_annee', annee: 2026, date: '2026-09-10', centimes: 5_000_000, seuil: 41_250, jusquAu: '2026-12-04', depuis: 2_500_000 },
     ] })
     expect(jugerLaFranchiseParNatureSelon(entrees({ recettes: r, natures: toutes }), false)).toEqual(aujourdhui)
-    expect(jugerLaFranchiseParNature(entrees({ recettes: r, natures: toutes }))).toEqual(aujourdhui)
+    expect(jugerLaFranchiseParNature(entrees({ recettes: r, natures: toutes }))).toEqual(jugerLaFranchiseParNatureSelon(entrees({ recettes: r, natures: toutes }), NATURES_ET_SEUILS_PROPRES_PREVUS))
     expect(detailParNature(jugerLaFranchiseParNatureSelon(entrees({ recettes: r, natures: toutes }), false))).toBe(detailDeLaFranchise(aujourdhui))
   })
 

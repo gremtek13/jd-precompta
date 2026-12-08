@@ -1,21 +1,472 @@
-# COMPARAISON N° 3 DU RÉFÉRENTIEL À L'APPLICATION — PARTIELLE : les seules règles TVA-178 à TVA-187 de la franchise en base (docs/referentiel/regles-comptables-france-2-tva.txt), au commit ecd8e31b.
-# Établie le 04/12/2026, avec le lot qui ferme TVA-179 à TVA-182 (lib/seuilsDeLaFranchise.ts), mise à jour le même jour (TVA-180, TVA-185 : 2027 ; TVA-187 : l'année du début ; TVA-186, en partie : les soins remboursés par l'assurance maladie) ; les 416 autres règles TVA-… ne sont pas comparées ici.
-# Décompte (04/12/2026, dix règles) : couverte 1, dite 8, à la main 1. Aucune ne passe à « couverte » ce jour : TVA-186 avance dans son état.
-# Format : celui de la comparaison n° 1 — IDENTIFIANT | état | où dans l'application | ce qui manque. États : couverte, dite, à la main, hors périmètre, à vérifier ; une règle tenue EN PARTIE prend l'état de sa partie manquante.
-# Source relue le 04/12/2026 sur Légifrance : CGI, art. 293 B (version en vigueur depuis le 01/03/2025, lois n° 2025-127, art. 32, et n° 2025-1044, art. 1) et art. 293 D ; tous deux abrogés au 01/01/2027 par l'ordonnance n° 2025-1247 du 17/12/2025 (la TVA recodifiée dans le code des impositions sur les biens et services), l'article qui les remplace non lu ; BOFiP relu le 04/12/2026 : BOI-RES-TVA-000253-20261007 (recodification à droit constant) et BOI-TVA-DECLA-40-10-10-20260701 (§ 130, § 285 à § 295).
-# À PRODUIRE D'ABORD — les règles « dites » ou « à la main » de la franchise en base, classées par ce qu’elles pèseraient pour un praticien de santé libéral (une activité non exonérée à côté des soins : expertise, formation, enseignement) et pour la facturation d’un petit prestataire de services (rang | règles | fréquence | pourquoi | ce que cela demande).
+# COMPARAISON N° 3 DU RÉFÉRENTIEL À L'APPLICATION — LA TVA : les 426 règles TVA-001 à TVA-426 (docs/referentiel/regles-comptables-france-2-tva.txt), au commit 0465f343.
+# Établie le 04/12/2026 pour les seules règles TVA-178 à TVA-187 de la franchise en base (au commit ecd8e31b, avec le lot qui ferme TVA-179 à TVA-182, lib/seuilsDeLaFranchise.ts, puis TVA-180, TVA-185, TVA-187 et TVA-186 en partie le même jour) ; étendue le 08/12/2026 aux 426 règles, au commit 0465f343. Mesure : un praticien de santé en BNC tenu en trésorerie (le MVP), puis un petit prestataire redevable ou en franchise qui tient sa CA3 dans l'application ; la grande entreprise, le négoce et l'import-export de biens, les régimes sectoriels (agricole, immobilier, agences de voyages, biens d'occasion, tabacs, carburants…) sont « hors périmètre », en une phrase qui dit pourquoi.
+# Décompte (426 règles, recompté PAR SCRIPT sur les lignes le 08/12/2026) : couverte 79 ; dite 54 ; à la main 70 ; hors périmètre 209 ; préparée 9 ; à vérifier 5.
+# Par domaine (les 37 domaines du référentiel regroupés en douze) — 01 champ d'application et territorialité (TVA-001 à TVA-056, 56) : couverte 5, dite 2, à la main 9, hors périmètre 34, préparée 4, à vérifier 2 ; 02 fait générateur et exigibilité (TVA-057 à TVA-074, 18) : couverte 7, dite 2, à la main 4, hors périmètre 5 ; 03 base d'imposition (TVA-075 à TVA-097, 23) : couverte 7, dite 1, à la main 8, hors périmètre 6, à vérifier 1 ; 04 taux (TVA-098 à TVA-131, 34) : couverte 4, dite 1, hors périmètre 29 ; 05 exonérations et professions de santé (TVA-132 à TVA-177, 46) : couverte 10, dite 3, à la main 10, hors périmètre 22, préparée 1 ; 06 franchise en base et micro-entrepreneurs (TVA-178 à TVA-199, 22) : couverte 5, dite 8, à la main 4, hors périmètre 3, préparée 2 ; 07 déduction, exclusions, livraisons à soi-même, régularisations et crédit (TVA-200 à TVA-249, 50) : couverte 12, dite 15, à la main 14, hors périmètre 9 ; 08 régimes et déclarations (TVA-250 à TVA-278, 29) : couverte 4, dite 6, à la main 14, hors périmètre 5 ; 09 autoliquidation et échanges internationaux (TVA-279 à TVA-322, 44) : couverte 2, dite 4, à la main 3, hors périmètre 34, préparée 1 ; 10 immeubles, régimes particuliers, groupe, outre-mer et Corse (TVA-323 à TVA-358, 36) : couverte 2, à la main 1, hors périmètre 33 ; 11 facturation, facture électronique et e-reporting (TVA-359 à TVA-393, 35) : couverte 13, dite 11, à la main 1, hors périmètre 8, préparée 1, à vérifier 1 ; 12 sanctions, prescription, comptabilisation et option (TVA-394 à TVA-426, 33) : couverte 8, dite 1, à la main 2, hors périmètre 21, à vérifier 1.
+# La commande du décompte (depuis la racine du dépôt) : grep -E '^TVA-[0-9]{3} \| ' docs/referentiel/comparaison-3-tva.txt | awk -F' [|] ' '{n=substr($1,5)+0; d=(n<=56)?"01":(n<=74)?"02":(n<=97)?"03":(n<=131)?"04":(n<=177)?"05":(n<=199)?"06":(n<=249)?"07":(n<=278)?"08":(n<=322)?"09":(n<=358)?"10":(n<=393)?"11":"12"; t[$2]++; c[d" | "$2]++} END{for(k in t) print "total | " k " | " t[k]; for(k in c) print k " | " c[k]}' | sort
+# Format : celui des comparaisons n° 1 et n° 2 — IDENTIFIANT | état | où dans l'application | ce qui manque. États : couverte (appliquée ou calculée), dite (non calculée, dite à l'écran ou laissée « à saisir »), à la main (rien, et rien ne le dit), hors périmètre, préparée (derrière un drapeau baissé ou une migration non appliquée), à vérifier (non tranché à la lecture). Une règle tenue EN PARTIE prend l'état de sa partie manquante ; sous « couverte », un dernier champ non vide dit une LIMITE connue, pas un manque de la règle (la convention de la comparaison n° 2) ; « jugement du cabinet » marque une règle de qualification que rien ne calcule (qualifier une opération ou une dépense reste son geste).
+# Avertissement : comparaison par LECTURE du code, pas par exécution ; aucun test joué, aucune base consultée ; « couverte » dit qu'un module porte la règle, pas qu'un chiffre a été recalculé, et le référentiel lui-même porte des « (à vérifier) » non relus. Chaque « où » cite un fichier lu ou retrouvé par grep dans src/, supabase/schema/ ou supabase/preparees/ ; « — » quand rien n'a été trouvé. Les règles de la facturation et de la facture électronique (TVA-359 à TVA-393) reprennent l'état que la comparaison n° 2 donne à la règle FAC-, FE- ou ERP- qui leur répond, citée ; celles des déclarations (TVA-255, TVA-258, TVA-262, TVA-266, TVA-270, TVA-271, TVA-277), celui de la comparaison n° 5, sauf TVA-262, dite ici parce que l'onglet TVA la nomme. Les normes AFNOR n'ont pas été ouvertes.
+# Source relue le 04/12/2026 sur Légifrance pour la franchise : CGI, art. 293 B (version en vigueur depuis le 01/03/2025, lois n° 2025-127, art. 32, et n° 2025-1044, art. 1) et art. 293 D ; tous deux abrogés au 01/01/2027 par l'ordonnance n° 2025-1247 du 17/12/2025 (la TVA recodifiée dans le code des impositions sur les biens et services), l'article qui les remplace non lu ; BOFiP relu le 04/12/2026 : BOI-RES-TVA-000253-20261007 (recodification à droit constant) et BOI-TVA-DECLA-40-10-10-20260701 (§ 130, § 285 à § 295). Aucune autre source n'a été rouverte le 08/12/2026 : les sources des 416 autres règles sont celles du référentiel, et celles que les modules cités portent en tête.
+# Changé le 08/12/2026 dans les dix lignes du 04/12/2026 : TVA-184 et TVA-186 passent de « dite » à « préparée » — la préparée 39 (`natures_de_recette_et_seuils_propres`, supabase/preparees/20261208090000_natures_de_recette_et_seuils_propres.sql), son module src/lib/franchiseParNature.ts, sa lecture, son plan de sauvegarde, ses deux écrans et le branchement du point sont écrits derrière `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé (TVA4-Q1 (A), TVA3-Q1 (A), TVA4Q1-migration au cabinet). Les huit autres sont inchangées. Le véhicule aux frais réels, ouvert, ne touche aucune règle de TVA : il ne sert que la 2035 (TVA-213 le cite).
+#
+# À PRODUIRE D'ABORD — TOUTE LA TVA (08/12/2026) : les quinze manques (« à la main » ou « dite », et une migration prête) qui pèseraient le plus pour un praticien de santé en BNC, puis pour un petit prestataire redevable ou en franchise, classés (rang | règles | fréquence | pourquoi | ce que cela demande). Rien n'est codé.
+01 | TVA-169, TVA-184, TVA-186 | courant | La franchise d'un praticien qui a aussi une activité taxable se juge encore sur toutes ses recettes, soins compris (seuls les soins associés à l'assurance maladie sortent du cumul) : le point peut annoncer un dépassement qui n'existe pas. Tout est écrit. | Appliquer la préparée 39 et lever `NATURES_ET_SEUILS_PROPRES_PREVUS` dans le même commit (TVA4Q1-migration, la décision du cabinet), puis rejouer le banc des préparées et les trois contrôles de l'export.
+02 | TVA-279, TVA-280, TVA-172, TVA-192, TVA-066, TVA-274, TVA-421 | courant | Un logiciel, de la publicité en ligne ou une formation achetés à un prestataire établi hors de France : la TVA est due par le dossier, même exonéré ou en franchise, et l'application ne fait que le dire. | Un module qui tire de la fiche « hors de France » déjà saisie (src/lib/piecesHorsDeFrance.ts : la nature de l'achat, l'autoliquidation, la ventilation par taux) les lignes A3, B2 et B4, la TVA due et la TVA déductible de la CA3 d'un redevable, et pour un exonéré ou un franchisé une CA3 qui ne porte que cette taxe (sans déduction) ; l'écriture 4452 / 44566 au brouillon et dans la liquidation (une migration, les rôles du plan) ; une question au cabinet sur la CA3 d'un non-redevable.
+03 | TVA-164, TVA-165, TVA-166, TVA-168, TVA-170, TVA-171, TVA-175, TVA-149 | courant | Un praticien exonéré qui fait aussi des expertises, des actes esthétiques non remboursés, des ventes de produits, ou qui touche une redevance de collaboration ou un loyer de cabinet équipé : ces recettes sont taxables, et rien ne les sépare des soins, ni dans la CA3 ni dans la franchise. | Après la préparée 39, la nature d'une catégorie de recette étendue à « taxable » (une seconde migration) et lue par la CA3 d'un redevable partiel ; une attention de la Vue d'ensemble sur une catégorie dont le libellé nomme une expertise, une redevance ou un loyer, rangée avec les soins ; une question au cabinet (la liste des libellés).
+04 | TVA-013, TVA-206 à TVA-212, TVA-162, TVA-417 | occasionnel | Un praticien redevable en partie (des soins exonérés et une activité taxée) déduit aujourd'hui toute la TVA de ses dépenses communes : l'écran le dit, la CA3 la déduit quand même. | Un module du coefficient de taxation (provisoire, puis définitif avant le 25 avril, arrondi au centième par excès), une saisie par dossier et par année (une migration), la CA3 qui l'applique en ligne 20 et la part non déductible portée en charge (src/lib/montantRetenu.ts) ; une question au cabinet : un coefficient unique (TVA-212) ou par dépense.
+05 | TVA-213, TVA-216, TVA-217, TVA-220, TVA-221, TVA-223, TVA-226 | courant | Un prestataire redevable déduit la TVA de sa voiture particulière, de son entretien, de tout son carburant, de ses billets de train et de ses cadeaux : la CA3 sur-déduit, et l'écran ne fait que le lister. | Une propriété de la catégorie de dépense (« TVA non déductible », « 80 % ») — une migration sur les catégories communes et du dossier —, lue par la CA3 et par les écritures (le reste en charge), et une attention sur une pièce dont la catégorie la porte ; les cadeaux comptés par bénéficiaire restent au cabinet.
+06 | TVA-154, TVA-330, TVA-149 | courant | La SCM de praticiens et le cabinet partagé : l'exonération des services de la SCM tient à des conditions (membres exonérés, remboursement exact, 20 % au plus), et la sous-location d'un cabinet équipé est taxable de plein droit ; rien n'en dit rien. | Une attention qui part d'une recette de loyer ou de refacturation de frais d'un dossier exonéré ; une question au cabinet (tenir ou non une SCM comme un dossier).
+07 | TVA-176 | courant | La taxe sur les salaires d'un employeur redevable en partie (moins de 90 % de son chiffre d'affaires taxé) n'est pas signalée : seul un dossier exonéré l'est. | Étendre src/lib/taxeSurLesSalaires.ts au redevable dont la CA3 de l'année porte des recettes en E2, par le rapport des recettes taxées à toutes ; sans migration.
+08 | TVA-250 à TVA-258, TVA-262 | occasionnel | Un petit prestataire au régime simplifié en 2026 doit sa dernière CA12 au 4 mai 2027 et ses acomptes : l'onglet TVA nomme la CA12, rien ne la prépare ni ne la met au calendrier. | Une périodicité « annuelle » à `tva_periodicite` (une migration), la CA12 tirée du même moteur que la CA3 sur l'année (un module), l'échéance du 4 mai 2027 au calendrier (comparaison n° 5, rang 05).
+09 | TVA-194, TVA-195, TVA-233, TVA-234, TVA-190 | occasionnel | À la sortie de la franchise (que le point dit déjà, au jour près), la TVA des immobilisations de moins de cinq ans se récupère par cinquièmes restants ; à l'entrée, elle se reverse ; l'option pour la TVA engage deux ans. Rien ne le dit. | Une attention sous le point de la franchise qui liste, du registre (date d'acquisition, pièce, TVA lue), les biens encore dans leur période et la fraction en jeu (un module, sans migration) ; la date d'une option pour la TVA en base (une migration), plus tard.
+10 | TVA-264, TVA-260 | occasionnel | La périodicité de la CA3 est choisie par le cabinet et jamais confrontée au seuil (4 000 € de TVA annuelle jusqu'en 2026, 1 000 000 € de chiffre d'affaires en 2027). | Une attention de la Vue d'ensemble qui confronte la périodicité à la TVA nette de l'année précédente et au chiffre d'affaires ; sans migration.
+11 | TVA-019, TVA-234 | occasionnel | La cession d'un bien dont la TVA a été déduite est taxable, et celle d'un bien qui ne l'a pas été régularise : la sortie d'un bien (en production) n'en dit rien. | Une phrase de l'écran de la sortie (src/lib/sortieDImmobilisationVue.ts), sous le statut du dossier et la TVA lue sur la pièce d'acquisition ; sans migration.
+12 | TVA-067 | courant | Une recette payée par chèque compte dans la CA3 au jour de son crédit au relevé, non au jour de sa réception : à la fin d'un mois ou d'un trimestre, elle change de déclaration. | Étendre src/lib/chequesDuPassageDAnnee.ts à la fin de chaque période de TVA d'un redevable (une attention de l'onglet TVA), le mode de règlement posé d'abord, sinon le libellé ; sans migration.
+13 | TVA-201, TVA-203 | occasionnel | Une TVA portée à tort par un fournisseur (un franchisé qui facture de la TVA, une facture qui n'est pas au nom du dossier) se déduit telle qu'elle est lue. | Une attention sur une pièce d'achat dont le texte lu porte la mention de la franchise (art. 293 B) et un montant de TVA ; sans migration.
+14 | TVA-078, TVA-079 | occasionnel | Des débours refacturés à l'euro et des frais qui suivent la prestation principale ne se distinguent pas sur une facture d'un redevable : la ligne à 0 % est refusée sans article. | Le motif par ligne (la réponse (B) d'A7C-Q1, attendue avec e7) : une migration sur les lignes de facture et la garde de la validation.
+15 | TVA-300, TVA-425, TVA-305, TVA-308 | occasionnel | Un exonéré ou un franchisé qui achète du matériel dans l'Union doit la TVA au-delà de 10 000 € par an ; un prestataire qui facture un client de l'Union vérifie son numéro (VIES) et dépose la déclaration européenne de services. Rien n'en dit rien. | Un cumul des achats dans l'Union d'un non-redevable, tiré des fiches « hors de France », en attention ; le reste avec e7 (la facture internationale, préparée).
+#
+# À PRODUIRE D'ABORD — LA FRANCHISE EN BASE (04/12/2026, mis à jour le 08/12/2026) : les règles « dites » ou « à la main » de la franchise, classées par ce qu’elles pèseraient pour un praticien de santé libéral (une activité non exonérée à côté des soins : expertise, formation, enseignement) et pour la facturation d’un petit prestataire de services (rang | règles | fréquence | pourquoi | ce que cela demande).
 01 | TVA-181, TVA-182 | occasionnel | Passer 41 250 € en cours d’année rend la TVA due dès ce jour : le prestataire qui ne le voit pas facture des mois sans TVA. — DIT depuis le 04/12/2026 (le jour, le cumul qui le passe et les recettes encaissées depuis, au centime, point `franchise-en-base-depassee`). | Rien de plus sans la date d’exécution des prestations encaissées (BOI-TVA-DECLA-40-10-20, § 160), que l’application ne tient pas ; la TVA due ne se calcule pas, le statut reste au cabinet.
-02 | TVA-186 | courant | Le praticien de santé en franchise pour son activité non exonérée : ses soins exonérés comptent aujourd’hui dans le cumul, et le point peut dire un dépassement qui n’existe pas (art. 293 D, I). — EN PARTIE depuis le 04/12/2026 : les crédits associés à des paiements de l’assurance maladie et les pièces qu’ils paient sont retirés du cumul (lib/soinsRemboursesDeLaFranchise.ts). | Pour les autres soins (la part du patient, une complémentaire non associée) : la nature exonérée d’une recette (une propriété de la catégorie, une migration) — TVA3-Q1 au cabinet.
+02 | TVA-186 | courant | Le praticien de santé en franchise pour son activité non exonérée : ses soins exonérés comptent aujourd’hui dans le cumul, et le point peut dire un dépassement qui n’existe pas (art. 293 D, I). — EN PARTIE depuis le 04/12/2026 : les crédits associés à des paiements de l’assurance maladie et les pièces qu’ils paient sont retirés du cumul (lib/soinsRemboursesDeLaFranchise.ts). — PRÉPARÉE le 08/12/2026 : la nature `exoneree` d’une catégorie de recette (TVA3-Q1 (A)), la préparée 39, src/lib/franchiseParNature.ts, derrière `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé. | Appliquer la préparée 39 (TVA4Q1-migration, au cabinet) et lever le drapeau.
 03 | TVA-178, TVA-179, TVA-183 | occasionnel | Le prestataire qui vend aussi des biens (livres, produits) : la part des services ne se sépare pas, les seuils de 37 500 € et 85 000 € ne se jugent pas ensemble. | La part des biens par recette ou par catégorie (une migration), puis les deux seuils jugés ensemble.
-04 | TVA-184 | occasionnel | Avocats, auteurs, artistes-interprètes : leurs seuils propres (art. 293 B, I bis) ne se calculent pas, le point peut parler à tort. | Le NAF ne suffit pas (relu le 04/12/2026 : 69.10Z couvre aussi notaires et commissaires de justice, et les « autres activités » se jugent à part, 35 000 € et 38 500 €) : la profession et la part de l’activité réglementée, une case et une nature de recette — TVA4-Q1 au cabinet.
+04 | TVA-184 | occasionnel | Avocats, auteurs, artistes-interprètes : leurs seuils propres (art. 293 B, I bis) ne se calculent pas, le point peut parler à tort. — PRÉPARÉE le 08/12/2026 : la case « profession à seuils propres » et la nature `activite_propre` (TVA4-Q1 (A)), les seuils du I bis par colonne, la préparée 39, src/lib/franchiseParNature.ts, derrière le même drapeau ; 2025 non jugée. | Appliquer la préparée 39 et lever le drapeau (rang 01 de la liste de toute la TVA).
 05 | TVA-187, TVA-180 | rare | L’activité saisonnière (que le prorata ne vise pas, § 285) et les seuils de 2028, absents de la table. | Une case « saisonnière » (une migration) ; la table relue quand la loi de finances pour 2028 paraît.
+#
+# ── Champ d'application (TVA-001 à TVA-025) et territorialité (TVA-026 à TVA-056) ──
+TVA-001 | couverte | src/lib/statutTva.ts (`STATUTS_TVA` : redevable, franchise en base, exonéré ; `statut_tva` en base, supabase/schema/20261007082056_statut_tva_du_dossier.sql) ; src/lib/declarationTva.ts (la CA3 d'un redevable) | Limite : qualifier une opération (à titre onéreux, par un assujetti agissant en tant que tel) reste le jugement du cabinet.
+TVA-002 | couverte | src/lib/statutTva.ts (en tête : la franchise n'est pas une exonération ; un franchisé ou un exonéré reste un assujetti qui reçoit ses factures électroniques et déclare ses achats à l'étranger, `obligationsFacturationElectronique`) |
+TVA-003 | hors périmètre | — | Un salarié n'est pas un dossier : rien à tenir.
+TVA-004 | à la main | src/lib/tvaDuReleve.ts : une recette du relevé d'un redevable prend un taux choisi, ou « exonérée », versée en E2 (src/lib/declarationTva.ts) | Le hors champ (subvention non liée au prix, don, indemnité qui répare un préjudice) ne se distingue pas de l'exonéré : jugement du cabinet, et rien ne le dit.
+TVA-005 | couverte | src/lib/mentionsFacture.ts (`nature_operation` : biens, services ou mixte, figée à la validation) ; src/lib/ventesFacturees.ts (un bien compte à sa livraison) | Limite : une pièce de vente déposée hors des factures de l'application compte comme une prestation de services (TVA-057).
+TVA-006 | hors périmètre | — | Location-vente et vente à tempérament : négoce de biens.
+TVA-007 | couverte | src/lib/declarationTva.ts (en tête : une recette est une prestation de services, exigible à l'encaissement) ; src/lib/mentionsFacture.ts (`nature_operation`) |
+TVA-008 | hors périmètre | — | Commissionnaire opaque : intermédiaires et plateformes.
+TVA-009 | hors périmètre | — | Intermédiaire transparent imposé sur sa commission : intermédiaires ; les débours d'un praticien relèvent de TVA-078.
+TVA-010 | hors périmètre | — | Plateformes en ligne.
+TVA-011 | hors périmètre | — | Personnes morales de droit public.
+TVA-012 | hors périmètre | — | Holdings.
+TVA-013 | dite | src/lib/statutTva.ts (un redevable dont une partie de l'activité est exonérée porte l'article de son exonération) ; pages/dossier/TvaTab.tsx (une CA3 qui porte des recettes en E2 dit que le coefficient de déduction n'est pas appliqué) | L'assujettissement partiel (des opérations hors champ) n'est ni connu ni dit ; le coefficient : TVA-206.
+TVA-014 | à la main | — | La cession d'un cabinet en transmission d'universalité (art. 257 bis) n'est connue d'aucun module : ni la dispense, ni la reprise des régularisations du cédant (TVA-240).
+TVA-015 | dite | pages/dossier/TvaTab.tsx (« Ce que ce calcul ne fait pas » : l'autoliquidation, lignes A3, B2 et B4) ; src/lib/statutTva.ts (`declarationDuNonRedevable`) | L'acquisition intracommunautaire ne se déclare pas ; un bien acheté dans l'Union sans TVA n'est dit que s'il est en devise (`achatsEnDeviseSansTva`).
+TVA-016 | hors périmètre | — | Importations de biens : import-export.
+TVA-017 | à la main | — | Le prélèvement d'un bien pour des besoins privés ou son affectation à un secteur exonéré n'est connu d'aucun module.
+TVA-018 | à la main | src/lib/partsPersonnellesDesMoteurs.ts : la part personnelle d'une pièce ne déduit que la TVA de sa part professionnelle (src/lib/declarationTva.ts, PARTND) | L'utilisation privée ultérieure d'un bien dont la TVA a été déduite en entier n'est ni taxée ni dite.
+TVA-019 | à la main | src/lib/sortieDImmobilisation.ts (la sortie d'un bien et son prix, sans TVA) | La TVA de la cession d'un bien qui a ouvert droit à déduction n'est ni calculée ni dite.
+TVA-020 | hors périmètre | — | Bons à usage unique ou multiple : commerces.
+TVA-021 | à la main | — | Indemnité taxable ou hors champ : jugement du cabinet, rien ne le dit.
+TVA-022 | à vérifier | src/lib/relances.ts : les pénalités d'une facture en retard se calculent et se montrent, jamais facturées (C5) | Non lu : qu'elles se montrent sans TVA ; une pénalité reçue au relevé prend le taux que le cabinet choisit.
+TVA-023 | hors périmètre | — | Intérêts de paiement différé : négoce de biens.
+TVA-024 | hors périmètre | — | Siège et succursale : sociétés internationales.
+TVA-025 | hors périmètre | — | Mandats sociaux : sociétés.
+TVA-026 | à vérifier | src/lib/piecesHorsDeFrance.ts et src/lib/factureInternationale.ts (`PAYS_QUI_NE_SONT_PAS_ETRANGERS` : la France, Monaco et l'outre-mer français) | Monaco est bien du territoire ; l'outre-mer y est rangé avec la France alors que les DOM sont des territoires d'exportation (TVA-322) : à confronter aux spécifications de l'e-reporting.
+TVA-027 | hors périmètre | src/lib/factureInternationale.ts (E7A-Q4 : l'Irlande du Nord lue hors de l'Union, limite connue) | Le préfixe XI ne vaut que pour des biens : négoce.
+TVA-028 | hors périmètre | src/lib/factureInternationale.ts (E7A-Q4 : un territoire exclu d'un État membre lu comme son État) | Territoires tiers : négoce de biens.
+TVA-029 | hors périmètre | — | Lieu d'une livraison de biens : négoce.
+TVA-030 | hors périmètre | — | Biens installés ou montés : industrie.
+TVA-031 | hors périmètre | — | Livraison à bord : transporteurs.
+TVA-032 | hors périmètre | — | Énergie.
+TVA-033 | hors périmètre | — | Ventes à distance de biens : vente en ligne.
+TVA-034 | hors périmètre | — | Ventes à distance sous le seuil : vente en ligne.
+TVA-035 | hors périmètre | — | Ventes à distance de biens importés.
+TVA-036 | hors périmètre | — | Livraison d'un immeuble : immobilier.
+TVA-037 | hors périmètre | — | Lieu d'une acquisition intracommunautaire : négoce de biens.
+TVA-038 | préparée | src/lib/factureInternationale.ts (régimes `autoliquidation_ue` et `prestation_hors_ue`), drapeau `FACTURE_INTERNATIONALE_EXPORTEE` baissé, supabase/preparees/20261107120000_facture_internationale.sql non appliquée | Aujourd'hui toute facture émise est française, TVA comprise (comparaison n° 2, FAC-011).
+TVA-039 | couverte | toute facture émise se taxe en France (src/lib/montantsFacture.ts, src/lib/factureCii.ts) ; le régime `taxable_en_france` préparé (src/lib/factureInternationale.ts) |
+TVA-040 | préparée | src/lib/factureInternationale.ts (le numéro de TVA du preneur figé, sa forme jugée), drapeau baissé | Rien avant la migration `facture_internationale`.
+TVA-041 | hors périmètre | — | Services se rattachant à un immeuble : bâtiment, immobilier.
+TVA-042 | hors périmètre | — | Transport de passagers.
+TVA-043 | hors périmètre | — | Loueurs de véhicules.
+TVA-044 | hors périmètre | — | Loueurs de véhicules.
+TVA-045 | à la main | — | Une formation donnée par un praticien à des particuliers hors de France se facturerait avec la TVA française : rare, et rien ne le dit.
+TVA-046 | à la main | — | Le droit d'accès à une manifestation entre assujettis n'a pas de régime.
+TVA-047 | à la main | — | La formation ou la conférence en ligne, au lieu du preneur, n'a pas de régime.
+TVA-048 | hors périmètre | — | Restauration.
+TVA-049 | hors périmètre | — | Transport de biens.
+TVA-050 | hors périmètre | — | Travaux sur biens meubles : réparateurs.
+TVA-051 | hors périmètre | — | Intermédiaires.
+TVA-052 | hors périmètre | — | Agences de voyages.
+TVA-053 | préparée | src/lib/factureInternationale.ts (régime `prestation_hors_ue`), drapeau baissé | Rien avant la migration `facture_internationale`.
+TVA-054 | hors périmètre | — | Services électroniques de l'article 259 D : aucun dossier de ce genre (comparaison n° 2, FAC-033).
+TVA-055 | hors périmètre | — | Utilisation effective : loueurs.
+TVA-056 | préparée | src/lib/factureInternationale.ts (régime `autoliquidation_ue` : la mention « Autoliquidation », le numéro de TVA du preneur, la catégorie AE du CII), drapeau baissé | Comparaison n° 2, FAC-024.
+# ── Fait générateur et exigibilité (TVA-057 à TVA-074) ──
+TVA-057 | couverte | src/lib/ventesFacturees.ts (une facture source de biens compte à sa livraison) ; src/lib/declarationTva.ts | Limite : une pièce de vente déposée hors des factures de l'application compte toujours comme une prestation de services, à son encaissement.
+TVA-058 | couverte | src/lib/ventesFacturees.ts (l'acompte d'un bien perçu avant sa livraison, à sa perception) ; l'acompte d'un devis de biens refusé (comparaison n° 2, FAC-003) | Limite : celle de TVA-057.
+TVA-059 | couverte | src/lib/declarationTva.ts (`partsExigibles` : une recette à la date du paiement qui la règle, la part payée seulement) ; src/lib/ventesFacturees.ts (chaque encaissement) ; src/lib/recettesDeCaisse.ts (le jour des espèces) |
+TVA-060 | couverte | src/lib/declarationTva.ts (`surDebits` : une recette à la date de sa facture, les recettes du relevé écartées et dites) ; `option_debits` figée à la validation d'une facture (src/lib/ventesFacturees.ts) |
+TVA-061 | hors périmètre | — | Travaux immobiliers : bâtiment.
+TVA-062 | à la main | — | Le fait générateur d'une prestation à exécution échelonnée (l'expiration de chaque période) n'est pas tenu : sans effet sur l'exigibilité à l'encaissement, il compte sur option pour les débits et au changement de taux.
+TVA-063 | dite | pages/dossier/TvaTab.tsx (l'autoliquidation n'est pas préparée) | L'exigibilité au 15 du mois suivant d'une acquisition intracommunautaire n'est pas calculée.
+TVA-064 | hors périmètre | — | Livraisons intracommunautaires : vendeurs de biens.
+TVA-065 | hors périmètre | — | Importations.
+TVA-066 | dite | pages/dossier/TvaTab.tsx et src/lib/statutTva.ts (`declarationDuNonRedevable` : l'autoliquidation d'un service acheté hors de France n'est pas préparée) | L'exigibilité (fait générateur, acompte) n'est pas tenue ; src/lib/piecesHorsDeFrance.ts saisit la date de livraison ou la période pour l'e-reporting seulement.
+TVA-067 | à la main | src/lib/declarationTva.ts : une pièce compte au jour du mouvement du relevé qui la paie ; src/lib/ventesFacturees.ts : au jour du registre (la remise d'un chèque) ; src/lib/chequesDuPassageDAnnee.ts : un chèque passé au relevé du 1er au 15 janvier se dit, pour la 2035 | Une pièce payée par chèque compte dans la CA3 au jour de son crédit, non de la réception du chèque ; rien ne le dit à la fin d'une période de TVA.
+TVA-068 | hors périmètre | — | Affacturage.
+TVA-069 | couverte | src/lib/encaissementsFactures.ts (un encaissement par compensation, sans mouvement, au compte que le cabinet choisit) | Limite : pour une facture source de sa vente seulement.
+TVA-070 | à la main | — | La livraison à soi-même n'est connue d'aucun module (TVA-017).
+TVA-071 | à la main | — | Un changement de taux n'est pas daté : une ligne prend le taux que la facture ou le cabinet lui donne.
+TVA-072 | couverte | src/lib/declarationTva.ts (en tête : une dépense déduit sa TVA au paiement, jamais trop tôt, sauf un bien payé avant d'être livré) | Limite : un bien payé après sa livraison se déduit plus tard que possible, ce que la loi admet (TVA-202).
+TVA-073 | couverte | src/lib/mentionsFacture.ts et src/lib/factureCii.ts : l'option figée sur la facture et sa mention (comparaison n° 2, FAC-040) | Limite : la demande écrite au service des impôts et sa date d'effet restent au cabinet ; l'option du dossier n'est pas datée.
+TVA-074 | hors périmètre | — | Bâtiment.
+# ── Base d'imposition (TVA-075 à TVA-097) ──
+TVA-075 | couverte | src/lib/montantsFacture.ts (`calculerLigne` : la base hors taxe de chaque ligne) ; src/lib/tvaDuReleve.ts (une recette du relevé, sa TVA en dedans) | Limite : la subvention complément de prix relève de TVA-086.
+TVA-076 | à la main | — | Les frais accessoires facturés suivent la ligne que le cabinet saisit ; rien ne juge qu'ils entrent dans la base.
+TVA-077 | couverte | src/lib/remisesDeLaFacture.ts (une ligne négative qui ne se nomme pas remise, rabais, ristourne, escompte ou réduction se dit, FAC-037) ; src/lib/declarationTva.ts (un avoir en B5 et 21) | Limite : l'escompte de caisse n'a pas de forme à lui.
+TVA-078 | dite | src/lib/validationDeLaFacture.ts (`REFUS_LIGNE_A_ZERO` : des débours payés au nom et pour le compte du client restent hors de la facture) ; src/lib/deboursEtRetrocessions.ts (les débours dans la 2035) | Une ligne de débours ne se porte pas sur la facture d'un redevable sans motif par ligne (la réponse (B) d'A7C-Q1, avec e7) ; les quatre conditions ne se jugent pas.
+TVA-079 | à la main | — | Des frais refacturés prennent le taux que le cabinet donne à leur ligne ; rien ne dit qu'ils suivent la prestation principale.
+TVA-080 | hors périmètre | — | Emballages consignés : négoce de boissons.
+TVA-081 | hors périmètre | — | Échange de biens : négoce.
+TVA-082 | à la main | — | La base d'un prélèvement ou d'une livraison à soi-même : TVA-017.
+TVA-083 | hors périmètre | — | Importations.
+TVA-084 | à vérifier | src/lib/devises.ts (le taux de la BCE figé sur la pièce, à sa date ou avant) ; Edge Function `taux-change-bce` ; une facture émise est en euros (comparaison n° 2, FAC-163) | Non vérifié : que la date du taux soit celle de l'exigibilité (comparaison n° 2, FAC-164).
+TVA-085 | hors périmètre | — | Parties liées : groupes de sociétés.
+TVA-086 | à la main | src/lib/subventionsDEquipement.ts (la subvention d'équipement d'un praticien, dite pour la 2035) | Subvention complément de prix ou de fonctionnement : jugement du cabinet ; rien n'en dit la TVA.
+TVA-087 | couverte | src/lib/factures.ts (l'avoir cite sa facture) ; src/lib/declarationTva.ts (un avoir consenti en B5 et 21 ; un remboursement versé à un client depuis le relevé aussi) | Limite : la facture rectificative n'a pas de forme à elle ; à l'encaissement, un impayé n'a jamais rendu la TVA exigible.
+TVA-088 | à la main | — | La liquidation judiciaire d'un client n'est connue d'aucun module ; sans objet pour une prestation exigible à l'encaissement.
+TVA-089 | à la main | src/lib/factures.ts (comparaison n° 2, FAC-083) | L'avoir « net de taxe » et sa mention n'existent pas.
+TVA-090 | hors périmètre | — | Vol de recettes : commerces.
+TVA-091 | couverte | src/lib/declarationTva.ts (`CasesCa3` en euros entiers, chaque ligne arrondie) ; src/lib/liquidationTva.ts (l'écart d'arrondi au 658000 ou au 758000, dix euros au plus) |
+TVA-092 | couverte | src/lib/montantsFacture.ts (`calculerLigne`, la TVA ligne par ligne au centime) ; `centimes_ligne_facture` et la garde `montants_et_taux_a_la_validation` en base |
+TVA-093 | couverte | src/lib/tvaDuReleve.ts (une recette encaissée sans facture : TTC × taux / (100 + taux), au centime) | Limite : une facture se saisit au prix unitaire hors taxe.
+TVA-094 | à la main | — | Opération unique ou élément accessoire : jugement du cabinet.
+TVA-095 | à la main | — | Une offre composite prend les taux que le cabinet donne à ses lignes.
+TVA-096 | couverte | src/lib/declarationTva.ts (chaque taux sur sa ligne : 08, 09, 9B, 10) | Limite : la règle ne mord pas, les taux étant toujours distingués.
+TVA-097 | hors périmètre | — | Pourboires : restauration, coiffure.
+# ── Taux (TVA-098 à TVA-131) ──
+TVA-098 | couverte | src/lib/declarationTva.ts (`TAUX_RECONNUS` : 20 % en ligne 08) ; src/lib/tvaDuReleve.ts (20 % proposé à une recette du relevé) |
+TVA-099 | couverte | src/lib/declarationTva.ts (10 % en ligne 9B) ; src/lib/tvaDuReleve.ts |
+TVA-100 | couverte | src/lib/declarationTva.ts (5,5 % en ligne 09) ; src/lib/tvaDuReleve.ts |
+TVA-101 | dite | src/lib/declarationTva.ts (`TAUX_A_PLACER` : une pièce à 2,1 % est écartée, « taux à placer ») ; pages/dossier/TvaTab.tsx (« Les taux particuliers : 2,1 % ») | Sa ligne (T6, 11 ou T4) se reporte à la main.
+TVA-102 | hors périmètre | — | Produits alimentaires : commerce alimentaire ; à l'achat, la TVA se lit sur la pièce.
+TVA-103 | hors périmètre | — | Confiserie, chocolats : commerce alimentaire.
+TVA-104 | hors périmètre | — | Boissons alcooliques : restauration, cavistes.
+TVA-105 | hors périmètre | — | Restauration sur place et à emporter.
+TVA-106 | hors périmètre | — | Produits alimentaires emballés : restauration rapide.
+TVA-107 | hors périmètre | — | Hébergement.
+TVA-108 | hors périmètre | — | Transport de voyageurs ; à l'achat, la TVA se lit sur la pièce.
+TVA-109 | hors périmètre | — | Travaux dans les logements : bâtiment.
+TVA-110 | hors périmètre | — | Rénovation énergétique : bâtiment.
+TVA-111 | hors périmètre | — | Chaudières : chauffagistes.
+TVA-112 | hors périmètre | — | Mention du client pour des travaux : bâtiment.
+TVA-113 | hors périmètre | — | Travaux concourant à un immeuble neuf : bâtiment.
+TVA-114 | hors périmètre | — | Livres : librairie, édition.
+TVA-115 | hors périmètre | — | Presse.
+TVA-116 | hors périmètre | — | Médicaments : pharmacie.
+TVA-117 | hors périmètre | — | Appareillages et protections : pharmacie, matériel médical.
+TVA-118 | hors périmètre | — | Réseaux de chaleur.
+TVA-119 | hors périmètre | — | Abonnements d'énergie : le taux du fournisseur, lu sur la pièce à l'achat.
+TVA-120 | hors périmètre | — | Restauration collective.
+TVA-121 | hors périmètre | — | Spectacles et sport.
+TVA-122 | hors périmètre | — | Spectacles.
+TVA-123 | hors périmètre | — | Musées, foires et salons.
+TVA-124 | hors périmètre | — | Droits d'auteur : auteurs et artistes ; une ligne à 10 % se range en 9B si le cabinet la saisit.
+TVA-125 | hors périmètre | — | Œuvres d'art : galeries, artistes.
+TVA-126 | hors périmètre | — | Produits agricoles : agriculture.
+TVA-127 | hors périmètre | — | Logement social : bailleurs sociaux.
+TVA-128 | hors périmètre | — | Panneaux photovoltaïques : installateurs.
+TVA-129 | hors périmètre | — | Activités équestres.
+TVA-130 | hors périmètre | — | Animaux de boucherie : agriculture.
+TVA-131 | couverte | le taux normal (TVA-098) ; les soins vétérinaires et les prestations juridiques ne sont pas parmi les articles d'exonération proposés (src/lib/statutTva.ts, `EXONERATIONS`) | Limite : le statut de TVA du dossier reste le choix du cabinet.
+# ── Exonérations (TVA-132 à TVA-163) et professions de santé (TVA-164 à TVA-177) ──
+TVA-132 | couverte | src/lib/statutTva.ts (`EXONERATIONS` : `cgi_261_4_1`, sa mention et son motif VATEX) ; src/lib/montantRetenu.ts (un exonéré compte le TTC et ne déduit rien) |
+TVA-133 | couverte | src/lib/statutTva.ts (le même article, 261, 4, 1°) | Limite : le titre du psychologue, de l'ostéopathe ou du chiropracteur ne se vérifie pas (jugement du cabinet).
+TVA-134 | couverte | src/lib/statutTva.ts (le même article) | Limite : les laboratoires et les prothésistes ne sont pas des dossiers de la mesure.
+TVA-135 | hors périmètre | — | Établissements de santé privés.
+TVA-136 | hors périmètre | — | Transport sanitaire : entreprises de transport ; l'article 261, 4, 3° n'est pas proposé et se saisit à la main sur la facture.
+TVA-137 | hors périmètre | — | Organes, sang, lait : établissements de santé.
+TVA-138 | couverte | src/lib/statutTva.ts (`cgi_261_4_4_a`) | Limite : l'attestation 3511 de l'organisme de formation n'est pas tenue.
+TVA-139 | couverte | src/lib/statutTva.ts (`cgi_261_4_4_a`) | Limite : la reconnaissance de l'établissement reste au cabinet.
+TVA-140 | couverte | src/lib/statutTva.ts (`cgi_261_4_4_b`) | Limite : les conditions (personne physique, sans salarié, payée par ses élèves) ne se jugent pas.
+TVA-141 | hors périmètre | — | Organismes sans but lucratif.
+TVA-142 | hors périmètre | — | Manifestations de bienfaisance : associations.
+TVA-143 | hors périmètre | — | Activités lucratives accessoires : associations.
+TVA-144 | couverte | src/lib/statutTva.ts (`cgi_261_c_2`) | Limite : courtiers et intermédiaires d'assurance, hors du MVP.
+TVA-145 | hors périmètre | — | Opérations bancaires et financières : banques.
+TVA-146 | hors périmètre | — | Locations de logements nus et de biens agricoles : bailleurs.
+TVA-147 | hors périmètre | — | Locations de locaux nus : bailleurs ; la sous-location d'un cabinet par un praticien relève de TVA-330.
+TVA-148 | hors périmètre | — | Meublés et para-hôtellerie.
+TVA-149 | à la main | src/lib/periodesEreporting.ts (en commentaire seulement : des locaux aménagés loués, même à des confrères, sont taxables) | Rien ne dit au cabinet qu'un praticien qui loue son cabinet équipé à un confrère réalise une opération taxable de plein droit, ni ne la sépare de ses soins.
+TVA-150 | hors périmètre | — | Livraison d'un immeuble de plus de cinq ans : immobilier.
+TVA-151 | hors périmètre | — | Terrains : immobilier.
+TVA-152 | hors périmètre | — | Jeux.
+TVA-153 | hors périmètre | — | Service postal.
+TVA-154 | à la main | — (les cases de la SCM dans la 2035, CD et CM, préparées : supabase/preparees/20261204235500_cases_scm_et_etablissement.sql) | L'exonération des services d'une SCM à ses membres (art. 261 B : membres exonérés, remboursement exact, 20 % au plus de recettes taxables) ne se juge ni ne se dit.
+TVA-155 | hors périmètre | — | Services à la personne d'associations agréées, crèches.
+TVA-156 | hors périmètre | src/lib/factureInternationale.ts (régime `exportation`, préparé) | Exportations de biens : import-export.
+TVA-157 | hors périmètre | src/lib/factureInternationale.ts (régime `livraison_intracommunautaire`, préparé) | Livraisons intracommunautaires de biens : négoce.
+TVA-158 | hors périmètre | — | Transport maritime et aérien.
+TVA-159 | hors périmètre | — | Détaxe : commerces de détail.
+TVA-160 | hors périmètre | — | Achats en franchise : exportateurs.
+TVA-161 | hors périmètre | — | Or d'investissement.
+TVA-162 | couverte | src/lib/montantRetenu.ts (`tvaVentilee` : rien pour un exonéré) ; src/lib/declarationTva.ts | Limite : un redevable en partie exonéré déduit toute la TVA de ses dépenses communes, ce que l'écran dit (TVA-206).
+TVA-163 | hors périmètre | — | Dons d'invendus : commerces, industrie.
+TVA-164 | à la main | src/lib/statutTva.ts (le statut et l'article valent pour toutes les recettes du dossier) | La finalité thérapeutique d'un acte : jugement du cabinet ; une recette taxable d'un dossier exonéré n'a pas de taux à elle.
+TVA-165 | à la main | — | Un acte esthétique non remboursé n'est pas séparé des soins : jugement du cabinet, et rien ne le dit.
+TVA-166 | à la main | src/lib/periodesEreporting.ts (en commentaire seulement, une expertise parmi les opérations taxables d'un exonéré) | Rien ne dit au cabinet qu'une expertise est taxable, ni ne la sépare des soins dans la CA3 ou dans la franchise.
+TVA-167 | couverte | le statut exonéré du remplaçant vaut pour toutes ses recettes (src/lib/statutTva.ts, src/lib/montantRetenu.ts) ; src/lib/deboursEtRetrocessions.ts (la rétrocession dans la 2035) |
+TVA-168 | dite | src/lib/statutTva.ts (`obligationsFacturationElectronique` : « la redevance que lui verse un collaborateur, par exemple » parmi les opérations taxables d'un exonéré, qui appellent une facture électronique) | Ni la TVA de la redevance ni sa place dans la CA3 d'un redevable partiel ne se calculent.
+TVA-169 | préparée | src/lib/soinsRemboursesDeLaFranchise.ts (en production : les crédits associés à l'assurance maladie et les pièces qu'ils paient hors du cumul) ; src/lib/franchiseParNature.ts (la nature `exoneree` d'une catégorie de recette hors du cumul), drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé, la préparée 39 non appliquée | Le reste des soins (la part du patient, une complémentaire non associée) ne sort du cumul qu'avec la migration.
+TVA-170 | à la main | — | Une pratique non réglementée prend le statut que le cabinet choisit ; rien ne dit qu'elle est taxable.
+TVA-171 | à la main | — | Une vente de produits par un praticien exonéré n'a pas de taux à elle ; rien ne la sépare des soins.
+TVA-172 | dite | src/lib/statutTva.ts (`declarationDuNonRedevable` : l'autoliquidation d'un service acheté hors de France, dite à un exonéré, « l'application ne prépare pas encore cette déclaration ») ; src/lib/piecesHorsDeFrance.ts (la fiche, pour l'e-reporting) | La TVA autoliquidée et sa déclaration ne se préparent pas.
+TVA-173 | à la main | src/lib/statutTva.ts (l'article 261, 4, 1° proposé sans condition de profession) | Rien n'empêche de poser l'exonération des soins sur un dossier de vétérinaire.
+TVA-174 | à la main | — | La télémédecine suit le statut du dossier ; la mise à disposition d'une plateforme n'est pas distinguée.
+TVA-175 | à la main | src/lib/aidesDeLAssuranceMaladie.ts (une aide de l'assurance maladie dite recette de la 2035) | Sa place hors du champ de la TVA, et hors du seuil de la franchise, ne se dit pas ; la doctrine est « à vérifier » dans le référentiel.
+TVA-176 | dite | src/lib/taxeSurLesSalaires.ts (`taxe-sur-les-salaires-a-examiner` : un dossier exonéré qui verse des salaires) ; src/lib/echeancesFiscales.ts (la 2502-SD au calendrier du cabinet) | Un redevable dont moins de 90 % du chiffre d'affaires est taxé (une activité mixte) n'est pas visé ; aucun calcul de la taxe.
+TVA-177 | couverte | src/lib/statutTva.ts (`mentionTva`, `motifExoneration`) ; src/lib/validationDeLaFacture.ts (la mention exigée au caractère près ; une ligne à 0 % d'un redevable sans article refusée) |
+# ── Franchise en base (TVA-178 à TVA-196) et micro-entrepreneurs (TVA-197 à TVA-199) ──
 TVA-178 | dite | src/lib/seuilsDeLaFranchise.ts : en engagement, les recettes jugées contre 85 000 € (l'année précédente) ; point `franchise-en-base-depassee` de la Vue d'ensemble | En trésorerie (un BNC), toutes les recettes comptent comme des services (37 500 €) : des ventes de biens ne se séparent pas, et le détail du point le dit.
 TVA-179 | dite | src/lib/seuilsDeLaFranchise.ts : en trésorerie, les recettes de l'année précédente jugées contre 37 500 € ; la franchise dite perdue au 1er janvier | En engagement, la part des services ne se sépare pas : seuls les seuils de l'ensemble se jugent, et le détail le dit.
 TVA-180 | dite | src/lib/seuilsDeLaFranchise.ts (`SEUILS_DE_LA_FRANCHISE` : 93 500 € et 41 250 € de 2025 à 2027 ; 2027 ajouté le 04/12/2026, la recodification dans le CIBS étant faite à droit constant, BOI-RES-TVA-000253-20261007, § 3.1) | Même réserve que TVA-178 et TVA-179 sur la part des services ; 2028 n'est pas dans la table.
 TVA-181 | dite | src/lib/seuilsDeLaFranchise.ts (`premierJourAuDela`) : le premier jour où le cumul depuis le 1er janvier excède le seuil majoré, la TVA dite due à compter de ce jour ; depuis le 04/12/2026, le cumul de ce jour et les recettes encaissées du jour inclus à aujourd'hui (au 31 décembre d'une année close), au centime, par la même lecture (BOI-TVA-DECLA-40-10-10-20260701, § 130 ; BOI-TVA-DECLA-40-10-20-20260701, § 160 à § 180, § 310) | Le statut de TVA ne change pas seul (le cabinet, dans l'onglet TVA), et la TVA due depuis ce jour ne se calcule pas : les encaissements de prestations rendues avant ce jour ne sont pas soumis (§ 160), et l'application ne sait pas la date d'exécution — la phrase le rappelle ; les factures rectificatives (§ 170) et la lettre au service (§ 310) restent au cabinet ; un cumul qui excède au milieu d'un mois puis repasse sous le seuil avant sa fin ne se voit pas.
 TVA-182 | dite | src/lib/seuilsDeLaFranchise.ts : le seuil de base excédé sans le seuil majoré se dit pour l'année suivante, au 1er janvier ; le seuil majoré excédé, le jour et les recettes encaissées depuis (TVA-181) | Mêmes réserves que TVA-181.
 TVA-183 | à la main | — | L'activité mixte demande la part des services dans les recettes, que l'application ne tient pas.
-TVA-184 | dite | le détail du point le rappelle (art. 293 B, I bis) | Les seuils des avocats, auteurs et artistes-interprètes ne se calculent pas : le point peut parler à tort entre 37 500 € et 50 000 €.
+TVA-184 | préparée | src/lib/franchiseParNature.ts (la case « profession à seuils propres » et la nature `activite_propre` d'une catégorie ; les seuils du I bis par colonne, 50 000 € / 55 000 € et 35 000 € / 38 500 €), drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé, supabase/preparees/20261208090000_natures_de_recette_et_seuils_propres.sql non appliquée (la préparée 39) ; aujourd'hui, le détail du point le rappelle (art. 293 B, I bis) | Tant que la migration n'est pas en base, ces professions se jugent aux seuils généraux et le point peut parler à tort ; 2025 ne se juge pas aux seuils propres (`anneesNonJugees`).
 TVA-185 | couverte | la table des seuils relue sur Légifrance le 04/12/2026 : la loi n° 2025-1044 a rétabli 85 000 € / 37 500 € et 93 500 € / 41 250 € depuis le 01/03/2025 ; 2027 relu sur le BOFiP le 04/12/2026 (BOI-RES-TVA-000253-20261007, § 1.1, § 2.1, § 3.1 : recodification à droit constant au 01/01/2027 ; BOI-TVA-DECLA-40-10-10-20260701, § 130 : un chiffre d'affaires de 2026 au-delà de 37 500 € retire la franchise au 01/01/2027) | Le numéro de l'article du CIBS qui reprend l'art. 293 B n'est pas lu ; la phrase cite l'art. 293 B, que le rescrit fait valoir (FRANCHISE-Q1 levée).
-TVA-186 | dite | les recettes sont celles de l'onglet Estimation (encaissées) ; le détail du point dit l'écart avec l'art. 293 D ; depuis le 04/12/2026, les mouvements associés à des paiements de l'assurance maladie (NOE5) et les pièces de vente qu'ils paient sont retirés du cumul, des soins exonérés (CGI, art. 261, 4, 1° ; BOI-TVA-DECLA-40-10-10-20260701, § 230), le montant retiré dit dans la phrase (lib/soinsRemboursesDeLaFranchise.ts) | Les autres soins (la part du patient, une complémentaire non associée), les cessions de biens d'investissement (§ 200) et les opérations financières accessoires (§ 230) ne se séparent pas : TVA3-Q1.
+TVA-186 | préparée | les recettes sont celles de l'onglet Estimation (encaissées) ; le détail du point dit l'écart avec l'art. 293 D ; depuis le 04/12/2026, les mouvements associés à des paiements de l'assurance maladie (NOE5) et les pièces de vente qu'ils paient sont retirés du cumul, des soins exonérés (CGI, art. 261, 4, 1° ; BOI-TVA-DECLA-40-10-10-20260701, § 230), le montant retiré dit dans la phrase (lib/soinsRemboursesDeLaFranchise.ts) ; depuis le 08/12/2026, préparée : la nature `exoneree` d'une catégorie de recette retirée du cumul (src/lib/franchiseParNature.ts, la préparée 39, drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` baissé) | Avant la migration, les autres soins (la part du patient, une complémentaire non associée) comptent ; après elle, les cessions de biens d'investissement (§ 200), les opérations financières accessoires (§ 230) et les recettes sans catégorie (ventes facturées d'un dossier basculé, écritures libres : `RESERVE_DES_RECETTES_SANS_CATEGORIE`) ne se séparent toujours pas.
 TVA-187 | dite | src/lib/seuilsDeLaFranchise.ts (`prorataDuSeuil`, 04/12/2026 ; BOI-TVA-DECLA-40-10-10-20260701, § 285 à § 295) : le début d'activité de l'onglet Cotisations lu avec les recettes ; l'année de création, le seuil majoré ajusté aux jours d'activité sur 365 ; l'année suivante, le seuil de base ajusté juge l'année de création | L'activité saisonnière ou intermittente (que l'ajustement ne vise pas, § 285) n'est pas connue : la phrase le dit ; un début non saisi ou illisible laisse les seuils entiers, et la phrase le dit.
+TVA-188 | couverte | src/lib/statutTva.ts (`MENTION_FRANCHISE`, `VATEX_FRANCHISE`, `refusTauxPositif`) ; src/lib/validationDeLaFacture.ts (la mention exigée) |
+TVA-189 | couverte | src/lib/montantRetenu.ts (un franchisé compte le TTC et ne déduit rien) ; src/lib/statutTva.ts (`refusTauxPositif` : une ligne taxée d'un franchisé refusée, art. 283, 3) |
+TVA-190 | à la main | src/lib/statutTva.ts (le statut se change dans l'onglet TVA) | L'option pour le paiement de la TVA n'est pas datée : ni son effet au premier jour du mois, ni ses deux années, ni sa reconduction.
+TVA-191 | hors périmètre | — | Opérations immobilières et moyens de transport neufs livrés dans l'Union.
+TVA-192 | dite | src/lib/statutTva.ts (`declarationDuNonRedevable` : l'autoliquidation d'un service acheté hors de France, dite à un franchisé) | Le seuil de 10 000 € des acquisitions intracommunautaires n'est pas dit (TVA-300), et rien ne se prépare.
+TVA-193 | hors périmètre | — | Franchise transfrontalière : petites entreprises qui vendent dans un autre État membre, aucun dossier de ce genre.
+TVA-194 | à la main | src/lib/seuilsDeLaFranchise.ts (le dépassement dit, au jour près) | La déduction de la TVA des stocks et des immobilisations en cours d'utilisation à la sortie de la franchise (par cinquièmes ou vingtièmes restants) n'est ni calculée ni dite ; le registre porte pourtant la date d'acquisition et la pièce de chaque bien.
+TVA-195 | à la main | — | Le reversement à l'entrée en franchise n'est ni calculé ni dit.
+TVA-196 | hors périmètre | — | Seuils des DOM : aucun dossier hors de la métropole.
+TVA-197 | couverte | src/lib/regimeSpecialBnc.ts (le seuil du micro-BNC, une attention) et src/lib/seuilsDeLaFranchise.ts (les seuils de la franchise, une autre) : deux jugements indépendants |
+TVA-198 | couverte | src/lib/regimeSpecialBnc.ts (les recettes hors taxes pour un assujetti, comme l'onglet Estimation) |
+TVA-199 | dite | src/lib/seuilsDeLaFranchise.ts (le jour du dépassement du seuil majoré et les recettes encaissées depuis) ; src/lib/statutTva.ts (`numero_tva_attribue`) | Le changement de statut et la demande du numéro restent au cabinet ; la TVA due depuis ce jour ne se calcule pas (TVA-181).
+# ── Déduction (TVA-200 à TVA-205), coefficient (TVA-206 à TVA-212), exclusions (TVA-213 à TVA-228), livraisons à soi-même (TVA-229 à TVA-231), régularisations (TVA-232 à TVA-240), crédit et remboursement (TVA-241 à TVA-249) ──
+TVA-200 | couverte | src/lib/declarationTva.ts (lignes 19 et 20, de la TVA lue sur les pièces payées) ; src/lib/montantRetenu.ts (`tvaVentilee`, `compteDeTva`) ; src/lib/liquidationTva.ts |
+TVA-201 | à la main | — | Rien ne vérifie que la facture d'achat est au nom du dossier ni qu'elle mentionne la TVA : la TVA lue se déduit.
+TVA-202 | couverte | src/lib/declarationTva.ts (une dépense déduit au paiement : jamais trop tôt, parfois plus tard, ce que l'article admet) ; pages/dossier/TvaTab.tsx (une pièce changée depuis le dépôt : « à régulariser sur une déclaration suivante ») | Limite : le délai du 31 décembre de la deuxième année n'est pas jugé.
+TVA-203 | à la main | — | Une TVA facturée à tort (par un fournisseur en franchise, à un taux erroné) se déduit telle qu'elle est lue.
+TVA-204 | couverte | src/lib/partsPersonnellesDesMoteurs.ts (la part personnelle d'une pièce : seule la TVA de sa part professionnelle se déduit, src/lib/declarationTva.ts) | Limite : que la dépense serve les opérations imposables reste le jugement du cabinet.
+TVA-205 | couverte | src/lib/declarationTva.ts (la TVA des frais généraux en ligne 20, en entier) | Limite : les exclusions ne s'appliquent pas (TVA-213 et suivantes).
+TVA-206 | dite | pages/dossier/TvaTab.tsx (une CA3 qui porte des recettes en E2 dit que la TVA des dépenses communes n'est déductible qu'en partie, ce que le calcul n'applique pas ; « Ce que ce calcul ne fait pas ») ; src/lib/declarationTva.ts (en tête) | Aucun coefficient ne se calcule ni ne se saisit.
+TVA-207 | dite | comme TVA-206 | Le coefficient d'assujettissement n'est pas tenu.
+TVA-208 | dite | comme TVA-206 | Le coefficient de taxation n'est pas calculé, ni le rapport des recettes ouvrant droit à toutes.
+TVA-209 | dite | comme TVA-206 | Ni les exclusions du rapport ni l'arrondi au centième par excès.
+TVA-210 | dite | comme TVA-206 | Ni coefficient provisoire ni coefficient définitif avant le 25 avril.
+TVA-211 | à la main | — | Les secteurs distincts d'activité ne se tiennent pas, et rien ne les dit.
+TVA-212 | dite | comme TVA-206 | L'option pour un coefficient unique n'est pas offerte.
+TVA-213 | dite | pages/dossier/TvaTab.tsx (« Ce que ce calcul ne fait pas » : le véhicule de tourisme et son entretien) ; src/lib/vehiculesAuReelVue.ts et src/lib/plafondDuVehicule.ts (la TVA de la location d'une voiture particulière ne se déduit pas, pour la 2035 aux frais réels) | La CA3 déduit la TVA lue sur l'achat, l'entretien ou la location d'une voiture particulière ; rien ne l'écarte.
+TVA-214 | hors périmètre | — | Taxis, VTC, auto-écoles, loueurs.
+TVA-215 | à la main | — | Utilitaire ou voiture de tourisme : jugement du cabinet ; la CA3 déduit tout (TVA-213).
+TVA-216 | dite | pages/dossier/TvaTab.tsx (« la part du carburant qui n'est pas déductible ») | Les 80 % ne s'appliquent pas : la TVA lue se déduit en entier.
+TVA-217 | dite | comme TVA-216 | Les 80 % ne s'appliquent pas à l'essence.
+TVA-218 | couverte | src/lib/declarationTva.ts : la TVA lue se déduit en entier, ce que la règle admet pour le GPL, le GNV et l'électricité de recharge | Limite : ces énergies ne sont pas distinguées du gazole et de l'essence (TVA-216).
+TVA-219 | couverte | src/lib/declarationTva.ts : la TVA des péages et du stationnement se déduit en entier | Limite : le référentiel porte un « à vérifier » sur le stationnement.
+TVA-220 | à la main | — | La TVA d'un billet de train, d'avion ou de taxi se déduit telle qu'elle est lue ; « Ce que ce calcul ne fait pas » ne la nomme pas.
+TVA-221 | dite | pages/dossier/TvaTab.tsx (« Ce que ce calcul ne fait pas » : le logement) | La TVA de l'hébergement du dirigeant se déduit telle qu'elle est lue.
+TVA-222 | couverte | src/lib/declarationTva.ts (la TVA des repas déduite, celle de leur part personnelle retirée : src/lib/partsPersonnellesDesMoteurs.ts, l'hypothèse H5 de la conception 64) | Limite : H5 (la TVA à proportion de la part déductible) n'est tranchée par aucun texte trouvé.
+TVA-223 | dite | pages/dossier/TvaTab.tsx (le véhicule de tourisme « et son entretien ») | Comme TVA-213 ; les autres biens exclus n'ont pas de services exclus dits.
+TVA-224 | à la main | src/lib/partsPersonnellesDesMoteurs.ts (une part personnelle se saisit) | Un bien privé à plus de 90 % garde la TVA de sa part professionnelle ; rien ne l'écarte en entier.
+TVA-225 | couverte | src/lib/declarationTva.ts : la TVA lue se déduit | Limite : le référentiel porte la règle « à vérifier ».
+TVA-226 | dite | pages/dossier/TvaTab.tsx (« cadeaux au-delà de 73 € TTC ») | Rien ne compte les cadeaux par bénéficiaire ; la TVA lue se déduit.
+TVA-227 | hors périmètre | — | Échantillons et matériel publicitaire : négoce.
+TVA-228 | hors périmètre | — | Cadeau prélevé sur un stock : négoce.
+TVA-229 | à la main | — | La livraison à soi-même d'un redevable partiel n'est connue d'aucun module (rare).
+TVA-230 | hors périmètre | — | Immeubles neufs : promoteurs.
+TVA-231 | hors périmètre | — | Logements sociaux.
+TVA-232 | à la main | — | Aucun coefficient (TVA-206), aucune régularisation annuelle.
+TVA-233 | à la main | src/lib/amortissements.ts (le registre porte la date d'acquisition et la pièce de chaque bien) | La période de régularisation de cinq ou vingt ans n'est tenue nulle part.
+TVA-234 | à la main | src/lib/sortieDImmobilisation.ts (la sortie d'un bien) ; src/lib/seuilsDeLaFranchise.ts (le dépassement) | La régularisation globale à une cession non taxée, à la cessation ou à un changement de statut n'est ni calculée ni dite.
+TVA-235 | à la main | — | La déduction complémentaire à la cession taxée d'un bien partiellement déduit : rare, rien ne la connaît.
+TVA-236 | à la main | — | Le reversement de la TVA d'un bien disparu, prélevé ou affecté à une opération sans droit n'est pas connu.
+TVA-237 | couverte | aucun reversement n'est écrit par l'application | Limite : la règle tient d'elle-même ; son pendant (TVA-236) n'est pas tenu.
+TVA-238 | couverte | src/lib/declarationTva.ts (un avoir reçu d'un fournisseur en ligne 15, TVA antérieurement déduite à reverser) |
+TVA-239 | dite | pages/dossier/TvaTab.tsx (une pièce changée depuis le dépôt : « à régulariser sur une déclaration suivante (ligne 5B si le calcul a augmenté, 2C s'il a baissé) » ; « Ce que ce calcul ne fait pas » : la régularisation d'une période déjà déposée) | Les lignes 5B et 2C ne se remplissent pas ; le seuil d'une déclaration rectificative n'est pas dit.
+TVA-240 | à la main | — | Transmission d'universalité : TVA-014.
+TVA-241 | couverte | src/lib/declarationTva.ts (ligne 22, le crédit de la déclaration précédente ; ligne 27, le crédit à reporter) ; src/lib/liquidationTva.ts (le 445670) |
+TVA-242 | dite | src/lib/liquidationTva.ts (`seuilRemboursement` : 150 € au titre du 31 décembre) ; pages/dossier/TvaTab.tsx (le seuil dit sous la ligne 26 ; le formulaire 3519 se dépose à part) | Une demande plus petite n'est pas refusée : l'administration juge.
+TVA-243 | dite | src/lib/liquidationTva.ts (`seuilRemboursement` : 760 € en cours d'année) ; pages/dossier/TvaTab.tsx | Comme TVA-242.
+TVA-244 | à la main | — | Le régime simplifié n'est pas tenu (TVA-250) ; sa dernière année est 2026.
+TVA-245 | couverte | src/lib/declarationTva.ts (ligne 27 = ligne 25 − ligne 26) ; src/lib/liquidationTva.ts (le remboursement demandé au 445830) |
+TVA-246 | hors périmètre | — | Remboursement à un assujetti d'un autre État membre.
+TVA-247 | hors périmètre | — | Remboursement à un assujetti établi hors de l'Union.
+TVA-248 | hors périmètre | — | Intérêts moratoires : procédure.
+TVA-249 | hors périmètre | — | Consolidation du paiement : groupes.
+# ── Régimes d'imposition (TVA-250 à TVA-269) et déclarations (TVA-270 à TVA-278) ──
+TVA-250 | à la main | src/lib/statutTva.ts (franchise, redevable) ; `tva_periodicite` mensuelle ou trimestrielle (src/lib/types.ts) | Le régime simplifié de 2026 ne se dit pas en base (comparaison n° 5, TVA-258) ; le « mini-réel » se tient comme le réel normal.
+TVA-251 | à la main | — | Les seuils du régime simplifié ne se jugent pas : le régime n'est pas tenu.
+TVA-252 | à la main | — | Comme TVA-251.
+TVA-253 | à la main | — | L'exclusion du régime simplifié au-delà de 15 000 € de TVA ne se juge pas.
+TVA-254 | hors périmètre | — | Entreprises nouvelles du bâtiment.
+TVA-255 | à la main | — | Comparaison n° 5 : les acomptes de juillet et de décembre du régime simplifié, ni dates ni montants.
+TVA-256 | à la main | — | Comme TVA-255.
+TVA-257 | à la main | — | Comme TVA-255.
+TVA-258 | à la main | src/lib/pointsDeLaChecklist.ts (le détail d'une CA3 en retard dit qu'une CA12 n'est pas préparée) | Comparaison n° 5 : le régime simplifié ne se dit pas en base, aucune CA12 au calendrier.
+TVA-259 | couverte | src/lib/declarationTva.ts (en tête : une seule déclaration à partir de 2027, la CA3) |
+TVA-260 | à la main | src/lib/declarationTva.ts (en tête : la CA3 trimestrielle sous 1 000 000 €) ; `tva_periodicite` choisie par le cabinet | Le seuil n'est pas jugé : rien ne dit qu'une périodicité ne convient plus.
+TVA-261 | hors périmètre | — | Au-delà de 1 100 000 € de chiffre d'affaires : hors de la mesure.
+TVA-262 | dite | pages/dossier/TvaTab.tsx (« La dernière CA12 (régime simplifié, exercice 2026), à déposer au plus tard le 4 mai 2027 ») | Elle ne se prépare pas et n'est pas au calendrier (comparaison n° 5, qui la tient « à la main » pour le calendrier).
+TVA-263 | à la main | — | L'acompte de juillet 2027 d'un exercice décalé n'est pas connu.
+TVA-264 | à la main | `tva_periodicite` choisie par le cabinet (src/lib/types.ts) | Le seuil de 4 000 € de TVA annuelle qui ouvre la déclaration trimestrielle jusqu'en 2026 n'est pas jugé.
+TVA-265 | à la main | — | L'option pour le réel normal n'est pas datée (rare dans la mesure).
+TVA-266 | à la main | src/lib/declarationTva.ts (la CA3 préparée) | Comparaison n° 5 : la télédéclaration et le télépaiement restent hors de l'application (ligne 28 : partenaire EDI choisi, rien d'écrit).
+TVA-267 | hors périmètre | — | Acomptes provisionnels des congés payés : réel normal mensuel des entreprises qui ferment.
+TVA-268 | hors périmètre | — | Exploitants agricoles.
+TVA-269 | hors périmètre | — | Exploitants agricoles.
+TVA-270 | dite | src/lib/pointsDeLaChecklist.ts (une CA3 en retard, ou déposée sans être enregistrée) ; pages/dossier/TvaTab.tsx (la déclaration « néant » : la case 0010) | Comparaison n° 5.
+TVA-271 | dite | src/lib/echeancierClient.ts (`echeancesTva`) ; src/lib/ca3AuCalendrierDuCabinet.ts (le mois de dépôt au calendrier du cabinet) | Le jour limite (CGI, ann. IV, art. 39) ne se calcule pas (comparaison n° 5).
+TVA-272 | dite | src/lib/declarationTva.ts (les lignes 08, 09, 9B, 10 et E2, F8 et B5) ; pages/dossier/TvaTab.tsx (l'autoliquidation à l'achat, lignes A3, B2 et B4, n'est pas préparée) | Les opérations autoliquidées à l'achat ne se remplissent pas ; les exportations et livraisons intracommunautaires non plus (hors de la mesure).
+TVA-273 | couverte | src/lib/declarationTva.ts (ligne 19 pour la facture d'un bien inscrit au registre, ligne 20 sinon ; `pieceIdsImmobilisees`) ; src/lib/montantRetenu.ts (`compteDeTva` : le 445620) |
+TVA-274 | dite | pages/dossier/TvaTab.tsx (« Ce que ce calcul ne fait pas » : l'autoliquidation) | Ni la base ni la TVA autoliquidées ne se déclarent.
+TVA-275 | dite | pages/dossier/TvaTab.tsx (« Les taxes assimilées (ligne 29, annexe 3310-A) ») | Les annexes 3310 A et 3310 ter ne se préparent pas.
+TVA-276 | couverte | src/lib/declarationTva.ts (la CA3 tirée des centimes du brouillon) ; src/lib/liquidationTva.ts (l'écart entre les comptes de TVA et la déclaration ne dépasse pas l'arrondi) ; pages/dossier/TvaTab.tsx (une pièce changée depuis le dépôt) | Limite : aucun état trouvé ne rapproche le chiffre d'affaires déclaré de l'année du chiffre de la 2035.
+TVA-277 | à la main | — | Comparaison n° 5 : aucune date de cessation en base.
+TVA-278 | couverte | src/lib/declarationTva.ts (en tête : l'exigibilité, décidée là et nulle part ailleurs) |
+# ── Autoliquidation (TVA-279 à TVA-292), opérations intracommunautaires (TVA-293 à TVA-305), états récapitulatifs (TVA-306 à TVA-309), guichet unique (TVA-310 à TVA-316), importations et exportations (TVA-317 à TVA-322) ──
+TVA-279 | dite | src/lib/statutTva.ts (`declarationDuNonRedevable`) ; pages/dossier/TvaTab.tsx (`achatsEnDeviseSansTva` : un achat en devise sans TVA dit « à autoliquider ») ; src/lib/piecesHorsDeFrance.ts (la fiche porte l'autoliquidation, pour l'e-reporting) | La TVA autoliquidée ne se calcule pas et n'entre pas dans la CA3.
+TVA-280 | dite | comme TVA-279 | Comme TVA-279.
+TVA-281 | dite | pages/dossier/TvaTab.tsx (« Ce que ce calcul ne fait pas » : ligne B2) | L'acquisition intracommunautaire n'entre pas dans la CA3 ; un bien acheté dans l'Union en euros sans TVA n'est dit nulle part.
+TVA-282 | hors périmètre | — | Autoliquidation à l'importation : importateurs.
+TVA-283 | hors périmètre | src/lib/factureInternationale.ts n'a aucun régime d'autoliquidation interne | Sous-traitance du bâtiment.
+TVA-284 | hors périmètre | — | Déchets et matières de récupération.
+TVA-285 | hors périmètre | — | Gaz et électricité : énergie.
+TVA-286 | hors périmètre | — | Quotas, garanties d'origine, télécommunications.
+TVA-287 | hors périmètre | — | Or.
+TVA-288 | préparée | src/lib/factureInternationale.ts (régime `autoliquidation_ue`, la mention « Autoliquidation »), drapeau baissé | Comparaison n° 2, FAC-042 : l'autoliquidation interne n'a aucun régime.
+TVA-289 | hors périmètre | — | Sanction : rien à tenir ; l'autoliquidation elle-même relève de TVA-279.
+TVA-290 | hors périmètre | — | Représentant fiscal : entreprises étrangères.
+TVA-291 | couverte | src/lib/statutTva.ts (`refusTauxPositif` : une ligne taxée d'un dossier qui ne facture pas de TVA se refuse, art. 283, 3) |
+TVA-292 | hors périmètre | — | Fraude carrousel : négoce.
+TVA-293 | hors périmètre | src/lib/factureInternationale.ts (régime `livraison_intracommunautaire`, préparé) | Livraisons intracommunautaires de biens : négoce.
+TVA-294 | hors périmètre | — | Preuve du transport : négoce.
+TVA-295 | hors périmètre | — | Transferts de stocks.
+TVA-296 | hors périmètre | — | Stocks sous contrat de dépôt.
+TVA-297 | hors périmètre | — | Ventes en chaîne.
+TVA-298 | hors périmètre | — | Opérations triangulaires.
+TVA-299 | hors périmètre | — | Acquisitions exonérées : négoce.
+TVA-300 | à la main | src/lib/periodesEreporting.ts (en commentaire : le seuil du régime dérogatoire, « point non relu de la conception ») | Le seuil de 10 000 € des acquisitions d'un exonéré ou d'un franchisé n'est ni compté ni dit.
+TVA-301 | hors périmètre | — | Moyens de transport neufs.
+TVA-302 | hors périmètre | — | Produits soumis à accises.
+TVA-303 | couverte | src/lib/mentionsFigees.ts (`numeroTvaImprime`) et `numero_tva_du_vendeur` en base : FR, la clé et le SIREN ; src/lib/factureCii.ts |
+TVA-304 | dite | src/lib/statutTva.ts (`numero_tva_attribue` d'un franchisé ou d'un exonéré ; l'achat d'un service à l'étranger le lui fait demander, BOI-TVA-DECLA-20-10-20, § 40) | La demande reste au cabinet.
+TVA-305 | à la main | src/lib/propositionsHorsDeFrance.ts (la structure d'un numéro reconnue, jamais sa validité) ; src/lib/factureInternationale.ts (la forme du numéro, préparée) | Aucun appel à VIES : la validité du numéro du client ne se vérifie pas.
+TVA-306 | hors périmètre | — | État récapitulatif des livraisons intracommunautaires de biens.
+TVA-307 | hors périmètre | — | Enquête EMEBI : négoce de biens.
+TVA-308 | à la main | — | La déclaration européenne de services d'un prestataire qui facture un preneur d'un autre État membre ne se prépare pas, même avec e7a.
+TVA-309 | hors périmètre | — | Sanction : rien à tenir.
+TVA-310 | hors périmètre | — | Guichet unique (OSS) : vente en ligne transfrontalière à des particuliers.
+TVA-311 | hors périmètre | — | Guichet unique : vente en ligne.
+TVA-312 | hors périmètre | — | Guichet à l'importation (IOSS).
+TVA-313 | hors périmètre | — | Régime non-Union : assujettis non établis.
+TVA-314 | hors périmètre | — | Registres du guichet unique.
+TVA-315 | hors périmètre | — | Petits envois importés.
+TVA-316 | hors périmètre | — | Plateformes.
+TVA-317 | hors périmètre | — | Exportations : import-export.
+TVA-318 | hors périmètre | — | Importateurs.
+TVA-319 | hors périmètre | — | Importations exonérées.
+TVA-320 | hors périmètre | — | Régimes douaniers suspensifs.
+TVA-321 | hors périmètre | — | Transporteurs, transitaires.
+TVA-322 | hors périmètre | — | Négoce avec l'outre-mer ; voir TVA-026.
+# ── Immeubles (TVA-323 à TVA-331), régimes particuliers (TVA-332 à TVA-341), groupe TVA (TVA-342 à TVA-344), DOM (TVA-345 à TVA-352) et Corse (TVA-353 à TVA-358) ──
+TVA-323 | hors périmètre | — | Terrains à bâtir : immobilier.
+TVA-324 | hors périmètre | — | Immeubles neufs : promoteurs.
+TVA-325 | hors périmètre | — | Option des bailleurs de locaux nus : SCI.
+TVA-326 | hors périmètre | — | Option sur une cession d'immeuble : SCI.
+TVA-327 | hors périmètre | — | Cession d'un immeuble loué : SCI.
+TVA-328 | hors périmètre | — | Marge des marchands de biens.
+TVA-329 | hors périmètre | — | Vente en l'état futur d'achèvement.
+TVA-330 | à la main | — | La sous-location d'un cabinet ou une domiciliation par un praticien (locaux nus : sur option ; équipés : de plein droit) n'est ni séparée de ses soins ni dite (TVA-149).
+TVA-331 | hors périmètre | — | Immeubles professionnels en propriété : vingt ans de régularisation, aucun dossier de la mesure.
+TVA-332 | hors périmètre | — | Régime de la marge : biens d'occasion.
+TVA-333 | hors périmètre | — | Mention de la marge (comparaison n° 2, FAC-045).
+TVA-334 | hors périmètre | — | Calcul de la marge.
+TVA-335 | hors périmètre | — | Œuvres d'art : galeries.
+TVA-336 | hors périmètre | — | Agences de voyages (comparaison n° 2, FAC-044).
+TVA-337 | hors périmètre | — | Retenue de TVA sur les droits d'auteur : auteurs.
+TVA-338 | hors périmètre | — | Déduction forfaitaire des auteurs.
+TVA-339 | hors périmètre | — | Tabacs.
+TVA-340 | hors périmètre | — | Produits pétroliers.
+TVA-341 | hors périmètre | — | Vente directe.
+TVA-342 | hors périmètre | — | Assujetti unique : groupes (comparaison n° 2, FAC-026).
+TVA-343 | hors périmètre | — | Assujetti unique : groupes.
+TVA-344 | hors périmètre | — | Consolidation du paiement : groupes.
+TVA-345 | couverte | src/lib/declarationTva.ts (8,5 % en ligne 10) | Limite : 2,1 % des DOM se place à la main (TVA-101) ; aucun dossier hors de la métropole.
+TVA-346 | hors périmètre | — | Taux particuliers des DOM : opérations sectorielles.
+TVA-347 | hors périmètre | — | Guyane et Mayotte : aucun dossier de ce genre.
+TVA-348 | hors périmètre | — | Marché unique Guadeloupe-Martinique : négoce.
+TVA-349 | hors périmètre | — | Exonérations propres aux DOM.
+TVA-350 | hors périmètre | — | Services rendus à un preneur d'un DOM : rare, aucun dossier de ce genre.
+TVA-351 | hors périmètre | — | Octroi de mer.
+TVA-352 | hors périmètre | — | Collectivités d'outre-mer hors du territoire : négoce.
+TVA-353 | couverte | le taux normal de 20 % (TVA-098) | Limite : les taux particuliers de Corse ne se rangent pas, et l'écran le dit (pages/dossier/TvaTab.tsx).
+TVA-354 | hors périmètre | pages/dossier/TvaTab.tsx (« la Corse » parmi ce que le calcul ne fait pas) | 0,90 % : opérations sectorielles.
+TVA-355 | hors périmètre | pages/dossier/TvaTab.tsx (comme TVA-354) | 2,10 % en Corse : alimentation, livres, hébergement.
+TVA-356 | hors périmètre | pages/dossier/TvaTab.tsx (le 10 % d'un dossier corse porté en 9B) | 10 % en Corse : travaux, matériels agricoles, restauration.
+TVA-357 | hors périmètre | — | 13 % : produits pétroliers.
+TVA-358 | hors périmètre | — | Transports vers la Corse.
+# ── Facturation : mentions de TVA (TVA-359 à TVA-374), facture électronique (TVA-375 à TVA-380), e-reporting (TVA-381 à TVA-393) ──
+TVA-359 | couverte | src/lib/factures.ts et `enregistrer_facture` : factures, avoirs et factures d'acompte (comparaison n° 2, FAC-001 à FAC-003) | Limite : rien ne réclame une facture qui n'a pas été commencée (FAC-014).
+TVA-360 | dite | src/lib/delaiDeFacturation.ts (une facture datée après son opération et un brouillon dont l'opération est réalisée, dits ; comparaison n° 2, FAC-007, FAC-014) | La facture périodique et sa fin de mois ne se jugent pas (comparaison n° 2, FAC-016).
+TVA-361 | à la main | — | Comparaison n° 2, FAC-015 : le 15 du mois suivant n'est connu d'aucun module.
+TVA-362 | couverte | src/lib/mentionsFigees.ts, src/lib/mentionsFacture.ts, src/lib/montantsFacture.ts, src/lib/numerotationContinue.ts (comparaison n° 2, FAC-027 à FAC-039) |
+TVA-363 | préparée | src/lib/factureInternationale.ts (le numéro de TVA du client figé), drapeau baissé (comparaison n° 2, FAC-023, FAC-024) | Rien avant la migration `facture_internationale`.
+TVA-364 | couverte | le numéro de TVA et la mention d'exonération toujours imprimés : la dispense n'est pas employée (comparaison n° 2, FAC-054) |
+TVA-365 | couverte | src/lib/statutTva.ts (`motifExoneration`) ; src/lib/validationDeLaFacture.ts (comparaison n° 2, FAC-041) |
+TVA-366 | couverte | src/lib/mentionsFacture.ts (`tiers_siren`, `livraison_adresse`, `nature_operation`) ; `option_debits` et sa mention (src/lib/factureCii.ts) | Limite : le SIREN du client et la nature ne sont exigés qu'à la transmission (comparaison n° 2, FAC-020, FAC-036).
+TVA-367 | hors périmètre | — | L'autofacturation n'existe pas dans l'application (comparaison n° 2, FAC-043).
+TVA-368 | couverte | une facture validée figée en base, l'avoir qui la cite (src/lib/factures.ts ; comparaison n° 2, FAC-080, FAC-081) | Limite : la facture rectificative n'a pas de forme à elle.
+TVA-369 | couverte | RGPD.md § 5 (dix ans retenus) ; la facture figée, le fichier d'une pièce figée (comparaison n° 2, FAC-109, FAC-110) |
+TVA-370 | à vérifier | src/lib/pisteAudit.ts ; l'empreinte du CII transmis (`transmissions_factures.sha256`) | Comparaison n° 2, FE-093 : rien ne présente le chemin de révision comme la piste d'audit fiable des factures.
+TVA-371 | hors périmètre | — | Sanction : rien à tenir (comparaison n° 2, FAC-161).
+TVA-372 | hors périmètre | — | Sanction : rien à tenir (comparaison n° 2, FAC-158, FAC-159).
+TVA-373 | dite | src/lib/caisseDUnRedevable.ts (`caisse-d-un-dossier-redevable`) ; la case « Caisse » refusée à un redevable (comparaison n° 2, ERP-001) | L'application n'est pas un logiciel de caisse certifié : la règle est dite, rien de plus.
+TVA-374 | dite | src/lib/noteAuParticulier.ts (comparaison n° 2, FAC-096) | Un avis, jamais un refus.
+TVA-375 | couverte | Edge Function `plateforme-agreee`, src/lib/receptionPlateforme.ts ; src/lib/statutTva.ts (`DEBUT_RECEPTION`) (comparaison n° 2, FE-001) | Limite : aucune plateforme réelle n'a encore été appelée.
+TVA-376 | couverte | src/lib/statutTva.ts (`DEBUT_EMISSION_PME`) ; src/lib/factureCii.ts (comparaison n° 2, FE-003) | Limite : une ETI ou une grande entreprise ne se distingue pas (FE-002) ; l'essai réel de l'émission reste à faire.
+TVA-377 | couverte | src/lib/factureCii.ts (`refusEmission`) (comparaison n° 2, FE-011) |
+TVA-378 | couverte | src/lib/factureCii.ts ; src/lib/periodesEreporting.ts (comparaison n° 2, FE-012) |
+TVA-379 | couverte | src/lib/factureCii.ts (l'émission en CII) (comparaison n° 2, FE-050) | Limite : ni UBL ni Factur-X à l'émission.
+TVA-380 | dite | src/lib/cdarEncaissee.ts et src/lib/encaissementsFactures.ts (le statut « Encaissée » en module, sa déclaration hors application) ; src/lib/cdarRecu.ts (les statuts reçus) (comparaison n° 2, FE-057) | L'étape d6 reste : aucune Edge Function n'envoie le statut.
+TVA-381 | dite | src/lib/ereporting.ts (`declarationDesVentes`, `declarationDesAchats`) ; src/lib/declarationsEreporting.ts (comparaison n° 2, FE-067, FE-068) | Rien ne se transmet ; les recettes sans facture (e8) viennent après le MVP.
+TVA-382 | dite | src/lib/periodesEreporting.ts (`obligationsEreporting`) ; src/lib/ereporting.ts (`declarationDesPaiements`) (comparaison n° 2, FE-080) | Rien ne se transmet.
+TVA-383 | couverte | src/lib/periodesEreporting.ts (`DEBUT_EREPORTING_PME`) (comparaison n° 2, FE-004) |
+TVA-384 | dite | src/lib/periodesEreporting.ts (la décade du réel normal mensuel) (comparaison n° 2, FE-076) | Rien ne se transmet.
+TVA-385 | dite | src/lib/periodesEreporting.ts (chaque mois au réel normal trimestriel ; le régime simplifié écarté, supprimé avant que l'e-reporting des PME commence) (comparaison n° 2, FE-077, FE-078) | Rien ne se transmet.
+TVA-386 | dite | src/lib/periodesEreporting.ts (le bimestre civil en franchise) (comparaison n° 2, FE-079) | Le référentiel porte les délais « à vérifier ».
+TVA-387 | dite | src/lib/ereporting.ts (les ventes à un particulier en totaux par jour) (comparaison n° 2, FE-071) | Rien ne se transmet.
+TVA-388 | dite | src/lib/regimesEreporting.ts (le régime d'e-reporting confirmé et daté, en base) | Rien ne se déclare à la plateforme.
+TVA-389 | hors périmètre | — | Sanction : rien à tenir (comparaison n° 2, FE-087).
+TVA-390 | hors périmètre | — | Sanction : rien à tenir (comparaison n° 2, FE-090).
+TVA-391 | hors périmètre | — | Sanction : rien à tenir (comparaison n° 2, FE-089) ; la réception elle-même relève de TVA-375.
+TVA-392 | hors périmètre | — | Sanction (comparaison n° 2, FE-092).
+TVA-393 | hors périmètre | — | Obligation et sanction d'une plateforme agréée (comparaison n° 2, FE-088).
+# ── Sanctions (TVA-394 à TVA-404), prescription (TVA-405 à TVA-414), comptabilisation (TVA-415 à TVA-423), option (TVA-424 à TVA-426) ──
+TVA-394 | hors périmètre | — | Sanction : rien à tenir.
+TVA-395 | hors périmètre | — | Sanction : rien à tenir ; une CA3 en retard se dit (TVA-270).
+TVA-396 | hors périmètre | — | Sanction : rien à tenir.
+TVA-397 | hors périmètre | — | Sanction : rien à tenir.
+TVA-398 | hors périmètre | — | Sanction : rien à tenir.
+TVA-399 | hors périmètre | — | Sanction : rien à tenir.
+TVA-400 | hors périmètre | — | Remise gracieuse : procédure.
+TVA-401 | hors périmètre | — | Taxation d'office : procédure.
+TVA-402 | hors périmètre | — | Sanction : rien à tenir.
+TVA-403 | hors périmètre | — | Délit : rien à tenir.
+TVA-404 | hors périmètre | — | Sanction : rien à tenir.
+TVA-405 | hors périmètre | — | Droit de reprise : procédure ; la conservation relève de TVA-410.
+TVA-406 | hors périmètre | — | Droit de reprise : procédure.
+TVA-407 | hors périmètre | — | Droit de reprise : procédure.
+TVA-408 | hors périmètre | — | Réclamation : procédure.
+TVA-409 | hors périmètre | — | Contrôle d'un crédit reporté : procédure.
+TVA-410 | couverte | RGPD.md § 5 (dix ans) ; src/lib/departDuClient.ts (la conservation posée par le chef) ; rien ne se purge seul |
+TVA-411 | couverte | src/lib/fec.ts (comparaison n° 1, LPF-007) |
+TVA-412 | hors périmètre | — | Droit d'enquête : procédure.
+TVA-413 | hors périmètre | — | Instruction d'une demande de remboursement : procédure.
+TVA-414 | hors périmètre | — | Contrôle du logiciel de caisse : l'application n'en est pas un (TVA-373).
+TVA-415 | couverte | src/lib/montantRetenu.ts (le hors taxe pour un redevable) ; src/lib/ecritures.ts (la TVA aux comptes 445660, 445620 et 445710 du plan, src/lib/planComptable.ts) |
+TVA-416 | couverte | src/lib/montantRetenu.ts (le TTC pour un exonéré ou un franchisé) ; src/lib/amortissements.ts (la valeur d'un bien, TTC pour un non-redevable) |
+TVA-417 | à la main | — | Aucun coefficient (TVA-206) : rien n'incorpore une TVA non déductible au coût.
+TVA-418 | couverte | src/lib/declarationTva.ts (chaque taux à sa ligne) ; src/lib/recettesDeCaisse.ts (une recette de caisse porte l'ensemble de son jour) |
+TVA-419 | couverte | src/lib/liquidationTva.ts (l'écriture de liquidation : 445510 à décaisser, 445670 crédit à reporter, 445830 remboursement demandé) |
+TVA-420 | à vérifier | src/lib/ecrituresVentesFacturees.ts (la TVA d'une vente facturée en engagement au 445800 jusqu'à son exigibilité) | Non lu : le sort de la TVA d'une pièce de vente d'un dossier en engagement, que src/lib/engagement.ts porte au 445710 à la date de la facture, face à une CA3 qui la compte à l'encaissement.
+TVA-421 | dite | pages/dossier/TvaTab.tsx (l'autoliquidation n'est pas préparée) | Aucune écriture d'autoliquidation.
+TVA-422 | couverte | src/lib/montantRetenu.ts (en tête : le hors taxe appliqué à un dossier redevable) | Limite : la tenue toutes taxes comprises d'un redevable n'est pas offerte.
+TVA-423 | couverte | comparaison n° 7 : la TVA sur ses lignes et ses comptes (src/lib/ecritures.ts, src/lib/liquidationTva.ts) |
+TVA-424 | hors périmètre | — | Options des bailleurs agricoles, collectivités et banques.
+TVA-425 | à la main | — | L'option d'un exonéré ou d'un franchisé pour taxer ses acquisitions intracommunautaires n'est pas connue (TVA-300).
+TVA-426 | hors périmètre | — | Exploitants agricoles.

@@ -39,7 +39,7 @@ vi.mock('./paiementParLaCaisse', async (original) => {
   const module = await original<typeof import('./paiementParLaCaisse')>()
   return { ...module, get PAIEMENT_PAR_LA_CAISSE_EXPORTE() { return drapeau.leve ?? module.PAIEMENT_PAR_LA_CAISSE_EXPORTE } }
 })
-// Le drapeau des natures de recette (préparée 39, TVA4-Q1 (A)), joué de même : baissé aujourd'hui, levé en simulation.
+// Le drapeau des natures de recette (préparée 39, TVA4-Q1 (A)), joué de même : levé avec la migration, baissé pour l'état d'hier.
 const drapeauDesNatures = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('./franchiseParNature', async (original) => {
   const module = await original<typeof import('./franchiseParNature')>()
@@ -1692,12 +1692,13 @@ describe('pointsDeLaChecklist — la franchise en base jugée par nature de rece
   }
   const hier = commeHier(lignes)
 
-  it('le drapeau est baissé aujourd’hui ; le chemin d’hier dit le dépassement de 2025', () => {
-    expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(false)
+  it('le drapeau est levé avec la migration ; le chemin d’hier dit le dépassement de 2025', () => {
+    expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(true)
     expect(hier).toMatchObject({ nb: 2, severite: 'attention', cible: 'tva' })
   })
 
   it('les natures absentes, ou le drapeau baissé, rendent le point d’hier à l’octet', () => {
+    drapeauDesNatures.leve = false
     expect(JSON.stringify(point(parNature(NATURES_ABSENTES)))).toBe(JSON.stringify(hier))
     expect(JSON.stringify(point(parNature(exonerees)))).toBe(JSON.stringify(hier))
     expect(JSON.stringify(point(parNature(avocat)))).toBe(JSON.stringify(hier))

@@ -1,5 +1,5 @@
 -- LA FRANCHISE EN BASE PAR NATURE DE RECETTE ET LES SEUILS PROPRES DE L'ART. 293 B, I BIS, EN BASE (TVA4-Q1 (A), TVA3-Q1 (A) ; la
--- migration préparée `natures_de_recette_et_seuils_propres`, supabase/preparees/20261208090000_natures_de_recette_et_seuils_propres.sql,
+-- migration `natures_de_recette_et_seuils_propres`, supabase/schema/20261208100203_natures_de_recette_et_seuils_propres.sql,
 -- la préparée 39). À rejouer après toute migration qui touche ces deux tables, leurs gardes, `categories` et sa garde
 -- (`garder_categorie_du_dossier`), `admin_du_dossier` ou la porte d'accès. SANS LA MIGRATION (les tables absentes du catalogue), il
 -- se dit EN ATTENTE.
