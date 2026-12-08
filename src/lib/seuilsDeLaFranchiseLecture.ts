@@ -7,6 +7,7 @@ import {
   chiffresDeLaFranchise, mouvementsDesSoinsRembourses, type AssociationsDeLaFranchise,
 } from './soinsRemboursesDeLaFranchise'
 import { supabase } from './supabase'
+import type { RecettesDeLaFranchise } from './franchiseParNature'
 import type { ModeComptable } from './types'
 
 // Les associations des paiements de l'assurance maladie aux mouvements du relevé (NOE5), lues en entier : les mouvements
@@ -37,6 +38,22 @@ async function lireLesAssociations(dossierId: string): Promise<AssociationsDeLaF
 export async function lireLesSourcesDeLaFranchise(
   dossierId: string, assujettiTva: boolean, mode: ModeComptable,
 ): Promise<SourcesDeLaFranchise> {
+  const recettes = await lireLesRecettesDeLaFranchise(dossierId, assujettiTva)
+  if (recettes.etat === 'illisible') return recettes
+  const chiffre = chiffresDeLaFranchise(recettes.sources, recettes.mouvementsDesSoins, assujettiTva, mode)
+  if (!chiffre.ok) return { etat: 'illisible', dossierId, motif: chiffre.motif }
+  return {
+    etat: 'lues', dossierId, chiffreDAffaires: chiffre.chiffreDAffaires, soinsRembourses: chiffre.soinsRembourses,
+    debutActivite: recettes.debutActivite,
+  }
+}
+
+/**
+ * Les recettes AVANT leur réduction en cumul : ce que `lireLesSourcesDeLaFranchise` lit, et ce que le jugement par nature de
+ * recette (lib/franchiseParNature.ts, TVA4-Q1 (A)) partage par catégorie. Les mêmes lectures, dans le même ordre de leurs refus :
+ * les sources lues en partie, puis les associations des soins. Ne rejette jamais.
+ */
+export async function lireLesRecettesDeLaFranchise(dossierId: string, assujettiTva: boolean): Promise<RecettesDeLaFranchise> {
   const [lues, parametres, associations] = await Promise.all([
     lireLesSourcesDuChiffreDAffaires(dossierId), lireLesParametresDesCotisations(dossierId), lireLesAssociations(dossierId),
   ])
@@ -44,10 +61,8 @@ export async function lireLesSourcesDeLaFranchise(
   // Des associations lues en partie : le point se tait (un mouvement de soins non retiré pourrait faire dire un dépassement).
   const mouvements = mouvementsDesSoinsRembourses(dossierId, associations)
   if (!mouvements.ok) return { etat: 'illisible', dossierId, motif: mouvements.motif }
-  const chiffre = chiffresDeLaFranchise(lues.sources, mouvements.mouvements, assujettiTva, mode)
-  if (!chiffre.ok) return { etat: 'illisible', dossierId, motif: chiffre.motif }
   return {
-    etat: 'lues', dossierId, chiffreDAffaires: chiffre.chiffreDAffaires, soinsRembourses: chiffre.soinsRembourses,
+    etat: 'lues', dossierId, sources: lues.sources, mouvementsDesSoins: mouvements.mouvements, assujettiTva,
     debutActivite: debutLu(dossierId, parametres),
   }
 }

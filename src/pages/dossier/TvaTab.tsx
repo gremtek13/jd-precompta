@@ -62,6 +62,8 @@ import type {
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import BrouillonBanner from '../../components/BrouillonBanner'
 import StatutTvaCard, { FacturationElectroniqueCard, type ModificationStatutTva } from './StatutTvaCard'
+import SeuilsPropresDeLaFranchise from './SeuilsPropresDeLaFranchise'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import EreportingCard from './EreportingCard'
 import { accorderLeGroupe, forme } from '../../lib/pluriel'
 import { partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
@@ -393,7 +395,10 @@ export default function TvaTab({
     }
   }
 
+  // La case « profession à seuils propres » (TVA4-Q1 (A)) suit la carte du statut, derrière NATURES_ET_SEUILS_PROPRES_PREVUS :
+  // baissé, elle ne rend ni ne lit rien.
   const statut = (
+    <>
     <StatutTvaCard
       dossierId={dossierId}
       statut={statutTva}
@@ -407,6 +412,8 @@ export default function TvaTab({
         onStatutUpdated(modification)
       }}
     />
+    <SeuilsPropresDeLaFranchise dossierId={dossierId} statut={statutTva} prevus={NATURES_ET_SEUILS_PROPRES_PREVUS} />
+    </>
   )
   // L'information sur l'obligation de facture électronique est du SOCLE (OPT3-Q2 (A), 19/11/2026) : elle dit ce que le statut fait
   // devoir au dossier, quel que soit le logiciel qui l'émettra ; seule la carte de l'e-reporting (sa déclaration, son fichier)

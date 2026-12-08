@@ -5,7 +5,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { MESSAGE_PIECES_SANS_EMPREINTE } from './empreinteDeDepot'
 import { formeDuGroupe } from './pluriel'
-import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
+import {
+  NATURES_ABSENTES, NATURES_ET_SEUILS_PROPRES_PREVUS, RESERVE_DES_RECETTES_SANS_CATEGORIE, type FranchiseParNatureLue,
+  type NaturesDeLaFranchise, type RecettesDeLaFranchise,
+} from './franchiseParNature'
+import type { SourcesDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
+import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
+import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
 import { piecesPasEncoreAttendues, pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation, InformationsDossier, LigneBancaire, NatureImmobilisation, OperationCaisse,
@@ -33,7 +39,13 @@ vi.mock('./paiementParLaCaisse', async (original) => {
   const module = await original<typeof import('./paiementParLaCaisse')>()
   return { ...module, get PAIEMENT_PAR_LA_CAISSE_EXPORTE() { return drapeau.leve ?? module.PAIEMENT_PAR_LA_CAISSE_EXPORTE } }
 })
-afterEach(() => { drapeau.leve = null })
+// Le drapeau des natures de recette (préparée 39, TVA4-Q1 (A)), joué de même : baissé aujourd'hui, levé en simulation.
+const drapeauDesNatures = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./franchiseParNature', async (original) => {
+  const module = await original<typeof import('./franchiseParNature')>()
+  return { ...module, get NATURES_ET_SEUILS_PROPRES_PREVUS() { return drapeauDesNatures.leve ?? module.NATURES_ET_SEUILS_PROPRES_PREVUS } }
+})
+afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null })
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
@@ -1628,6 +1640,87 @@ describe('pointsDeLaChecklist — les seuils de la franchise en base (TVA-179 à
     expect(nb(donnees({ franchise: recettes }), CONTEXTE)).toBe(0)
     expect(nb(donnees({}), enFranchise)).toBe(0)
     expect(nb(donnees({ franchise: { etat: 'illisible', dossierId: 'd1', motif: 'coupée' } }), enFranchise)).toBe(0)
+  })
+})
+
+// TVA4-Q1 (A), TVA3-Q1 (A) : le même point lu par nature de recette (lib/franchiseParNatureLecture.ts). Ses natures absentes, ou le
+// drapeau de la préparée 39 baissé, le point est celui d'hier à l'octet (le jugement sur les chiffres que la lecture d'hier en tire) ;
+// le drapeau levé en simulation, les natures lues le changent, et le détail le dit par nature.
+describe('pointsDeLaChecklist — la franchise en base jugée par nature de recette (TVA4-Q1, préparée 39)', () => {
+  const HONORAIRES: Categorie = {
+    id: 'c-hon', dossier_id: 'd1', code: 'hon', libelle: 'Honoraires', ordre: 1, compte_comptable: '706000', poste_2035: 'Recettes',
+  }
+  const EXONEREES: Categorie = {
+    id: 'c-exo', dossier_id: 'd1', code: 'exo', libelle: 'Exonérées', ordre: 2, compte_comptable: '706200', poste_2035: 'Recettes',
+  }
+  // 2025 : 36 000 € d'honoraires et 12 000 € exonérés ; le cumul passe le seuil majoré d'hier (dit en 2025 et pour 2026), pas sans
+  // les exonérées. 2026 : 60 000 € d'honoraires, au-delà des seuils propres de l'activité d'un avocat.
+  const lignes = [
+    ligne({ id: 'h', date: '2025-03-01', montant: 36_000, statut: 'rapprochee', categorie_id: HONORAIRES.id }),
+    ligne({ id: 'x', date: '2025-04-01', montant: 12_000, statut: 'rapprochee', categorie_id: EXONEREES.id }),
+  ]
+  const de2026 = ligne({ id: 'h26', date: '2026-06-01', montant: 60_000, statut: 'rapprochee', categorie_id: HONORAIRES.id })
+  const sourcesDe = (l: LigneBancaire[]): SourcesDuChiffreDAffaires => ({
+    dossierId: 'd1', piecesDeVente: [], lignes: l, ventilations: [], reglements: [], categories: [HONORAIRES, EXONEREES],
+    ventesFacturees: ventesFactureesVides('d1'), encaissees: [],
+    caisse: { dossierId: 'd1', enBase: false, lignes: [], complete: false, motif: 'la caisse n’est pas en base' },
+    ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+  })
+  const recettesDe = (l: LigneBancaire[]): RecettesDeLaFranchise => ({
+    etat: 'lues', dossierId: 'd1', sources: sourcesDe(l), mouvementsDesSoins: new Set(), assujettiTva: false, debutActivite: { etat: 'lu', date: null },
+  })
+  const recettes = recettesDe(lignes)
+  const parNature = (natures: NaturesDeLaFranchise, r: RecettesDeLaFranchise = recettes): FranchiseParNatureLue =>
+    ({ etat: 'par_nature', dossierId: 'd1', recettes: r, natures })
+  const exonerees: NaturesDeLaFranchise = {
+    etat: 'lues', dossierId: 'd1', seuilsPropres: false, natures: [{ dossier_id: 'd1', categorie_id: EXONEREES.id, nature: 'exoneree' }],
+  }
+  const avocat: NaturesDeLaFranchise = {
+    etat: 'lues', dossierId: 'd1', seuilsPropres: true, natures: [{ dossier_id: 'd1', categorie_id: HONORAIRES.id, nature: 'activite_propre' }],
+  }
+  const enFranchise: ContexteDeLaChecklist = { ...CONTEXTE, assujettiTva: false, statutTva: 'franchise' }
+  const point = (f: DonneesDeLaChecklist['franchise']) =>
+    pointsDeLaChecklist(donnees({ franchise: f }), enFranchise).tousLesPointsATraiter.find((x) => x.id === 'franchise-en-base-depassee')
+  // Le chemin d'hier : la lecture d'hier (lib/seuilsDeLaFranchiseLecture.ts) rend ces chiffres, que le point juge.
+  const commeHier = (l: LigneBancaire[]) => {
+    const chiffres = chiffresDeLaFranchise(sourcesDe(l), new Set(), false, 'tresorerie')
+    if (!chiffres.ok) throw new Error(chiffres.motif)
+    return point({
+      etat: 'lues', dossierId: 'd1', chiffreDAffaires: chiffres.chiffreDAffaires, soinsRembourses: chiffres.soinsRembourses,
+      debutActivite: { etat: 'lu', date: null },
+    })
+  }
+  const hier = commeHier(lignes)
+
+  it('le drapeau est baissé aujourd’hui ; le chemin d’hier dit le dépassement de 2025', () => {
+    expect(NATURES_ET_SEUILS_PROPRES_PREVUS).toBe(false)
+    expect(hier).toMatchObject({ nb: 2, severite: 'attention', cible: 'tva' })
+  })
+
+  it('les natures absentes, ou le drapeau baissé, rendent le point d’hier à l’octet', () => {
+    expect(JSON.stringify(point(parNature(NATURES_ABSENTES)))).toBe(JSON.stringify(hier))
+    expect(JSON.stringify(point(parNature(exonerees)))).toBe(JSON.stringify(hier))
+    expect(JSON.stringify(point(parNature(avocat)))).toBe(JSON.stringify(hier))
+    const avec2026 = [...lignes, de2026]
+    expect(JSON.stringify(point(parNature(avocat, recettesDe(avec2026))))).toBe(JSON.stringify(commeHier(avec2026)))
+    drapeauDesNatures.leve = true
+    expect(JSON.stringify(point(parNature(NATURES_ABSENTES)))).toBe(JSON.stringify(hier))
+  })
+
+  it('levé en simulation : les exonérées hors du cumul, le point se tait ; les seuils propres disent leur détail par nature', () => {
+    drapeauDesNatures.leve = true
+    expect(point(parNature(exonerees))?.nb).toBe(0)
+    const avec2026 = [...lignes, de2026]
+    const propre = point(parNature(avocat, recettesDe(avec2026)))
+    expect(propre).toMatchObject({ nb: 1, severite: 'attention', cible: 'tva', action: hier?.action })
+    expect(propre?.detail).not.toBe(commeHier(avec2026)?.detail)
+    expect(propre?.detail).toContain(RESERVE_DES_RECETTES_SANS_CATEGORIE)
+  })
+
+  it('levé en simulation, des natures lues en partie : le point se tait', () => {
+    drapeauDesNatures.leve = true
+    expect(point(parNature({ etat: 'illisibles', dossierId: 'd1', motif: 'coupée' }))?.nb).toBe(0)
+    expect(point(parNature({ ...exonerees, dossierId: 'd2' }))?.nb).toBe(0)
   })
 })
 

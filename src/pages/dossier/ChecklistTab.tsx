@@ -25,6 +25,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { reserveCloturesInconnues } from '../../lib/resteAEnvoyer'
 import { lireLaChecklist, type LectureDeLaChecklist } from '../../lib/checklistLecture'
 import { lireLesSourcesDeLaFranchise } from '../../lib/seuilsDeLaFranchiseLecture'
+import { lireLaFranchiseParNature } from '../../lib/franchiseParNatureLecture'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { pointsDeLaChecklist, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -161,9 +163,13 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     // lues avec le reste, pour ce dossier seul ; un autre statut ne lit rien de plus. En franchise, le dossier n'est pas assujetti
     // (`assujetti_tva` est déduit du statut en base) : ses recettes se comptent sans TVA. Seul le passage en franchise ou hors d'elle
     // relit — un autre changement de statut recalcule les points sans relecture.
+    // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A)), les recettes avant leur réduction et la case et les natures
+    // du dossier, jugées par nature de recette ; baissé, la lecture d'hier, seule.
     const [lue, franchise] = await Promise.all([
       lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
-      enFranchise ? lireLesSourcesDeLaFranchise(dossierId, false, modele.mode) : Promise.resolve(null),
+      !enFranchise ? Promise.resolve(null)
+        : NATURES_ET_SEUILS_PROPRES_PREVUS ? lireLaFranchiseParNature(dossierId, false)
+          : lireLesSourcesDeLaFranchise(dossierId, false, modele.mode),
     ])
     if (!courante()) return
     setLecture({ ...lue, franchise: franchise !== null && franchise.dossierId === dossierId ? franchise : null })

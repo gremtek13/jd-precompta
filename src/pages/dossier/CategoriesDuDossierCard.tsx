@@ -9,6 +9,8 @@ import {
 } from '../../lib/categoriesDuDossierLecture'
 import type { PlanComptable } from '../../lib/planComptable'
 import type { Categorie } from '../../lib/types'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
+import NaturesDeRecette from './NaturesDeRecette'
 
 // LES CATÉGORIES DU DOSSIER (ligne 43, étape PC7), derrière `CATEGORIES_DU_DOSSIER_PREVUES` — baissé, rien ne s'affiche.
 // Le cabinet crée, modifie et supprime les catégories PROPRES au dossier ; les communes se montrent et disent qui les
@@ -207,6 +209,10 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
           <ul>{communes.map((c) => <li key={c.id}>{c.libelle} — {c.compte_comptable ?? 'sans compte'} — {c.poste_2035 ?? 'sans poste'}</li>)}</ul>
         </details>
       )}
+
+      {/* La nature d'une catégorie de recette pour la franchise en base (TVA4-Q1 (A), TVA3-Q1 (A)), derrière
+          NATURES_ET_SEUILS_PROPRES_PREVUS ; relue à chaque catégorie créée, modifiée ou supprimée ici. */}
+      <NaturesDeRecette key={version} dossierId={dossierId} prevus={NATURES_ET_SEUILS_PROPRES_PREVUS} />
     </div>
   )
 }

@@ -797,6 +797,14 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
     + '(levé avec sa migration, 304 ; baissé, elle ne rend ni ne lit rien) ; son propre test (CategoriesCouvertes.test.tsx) éprouve '
     + '« Chargement… » avant la lecture, aucune case sur une lecture ratée, un seul envoi pour deux clics ; n’écrit qu’au clic '
     + 'd’une case, après une confirmation',
+  'pages/dossier/SeuilsPropresDeLaFranchise.tsx': 'l’onglet TVA la monte avec le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` '
+    + '(baissé jusqu’à la préparée 39 ; baissé, elle ne rend ni ne lit rien) ; son propre test (SeuilsPropresDeLaFranchise.test.tsx) '
+    + 'éprouve « Chargement… » avant la lecture, aucune case sur une lecture ratée, un seul envoi pour deux clics ; n’écrit qu’au clic '
+    + 'de la case, après une confirmation',
+  'pages/dossier/NaturesDeRecette.tsx': 'la carte des catégories du dossier la monte avec le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` '
+    + '(baissé jusqu’à la préparée 39 ; baissé, elle ne rend ni ne lit rien) ; son propre test (NaturesDeRecette.test.tsx) éprouve '
+    + '« Chargement… » avant la lecture, aucun choix sur une lecture ratée, un seul envoi pour deux changements ; n’écrit qu’au '
+    + 'changement d’une nature, après une confirmation',
   'pages/dossier/PremiereAnneeTenueCard.tsx': 'drapeau `PREMIERE_ANNEE_TENUE_PREVUE` baissé : InformationsTab ne la monte pas ; levé, elle '
     + 'ne lit rien — elle reçoit la première année et la version du dossier lus par la page (DossierDetail), et ne se monte pas quand '
     + 'cette lecture ne portait pas la colonne ; son test (PremiereAnneeTenueCard.test.tsx) éprouve le refus avant le clic, un seul '

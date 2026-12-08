@@ -1506,6 +1506,28 @@ begin
   end if;
 end $$;
 
+-- ══ La case « profession à seuils propres » et les natures de recette (TVA4-Q1, préparée 39) ══ Au plan du code quand
+-- `NATURES_ET_SEUILS_PROPRES_PREVUS` est levé — c'est-à-dire quand leur migration (`natures_de_recette_et_seuils_propres`, la
+-- préparée 39) est en base : le script met leurs deux tables juste AVANT `sous_dossiers` (ORDRE_RESTAURATION_PREVU : après le
+-- dossier et les catégories qu'elles citent), la case d'abord, `sous_dossiers` et les tables qui la suivent reculant de deux rangs ;
+-- leurs chemins (`direct`) ; aucune vague. Placées devant une ancre qu'aucun autre bloc ne déplace, l'ordre de jeu des blocs ne
+-- change pas leur place. Absentes de la base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc
+-- au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.natures_de_recette_pour_la_franchise') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'sous_dossiers';
+    update essai_restauration._ordre set rang = -(rang + 2) where rang >= v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang, 'professions_a_seuils_propres');
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'natures_de_recette_pour_la_franchise');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('professions_a_seuils_propres','direct',null,null),
+     ('natures_de_recette_pour_la_franchise','direct',null,null);
+  end if;
+end $$;
+
 -- ══ Les options des cabinets (conception 56, OPT1) ══ Au plan du code quand `OPTIONS_DES_CABINETS_PREVUES` est levé —
 -- c'est-à-dire quand leur migration est en base : le script met leur table juste après `copies_des_fichiers`
 -- (ORDRE_RESTAURATION_PREVU : une table du cabinet, hors de l'export d'un dossier), les tables qui suivent reculant d'un

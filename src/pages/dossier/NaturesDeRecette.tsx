@@ -1,0 +1,158 @@
+import { useEffect, useRef, useState } from 'react'
+import { supabase } from '../../lib/supabase'
+import { messageErreur } from '../../lib/messageErreur'
+import { useDerniereLecture } from '../../lib/derniereLecture'
+import { useFocusApresGeste } from '../../lib/focusApresGeste'
+import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { lireLesNaturesDeRecette, type LectureDesNaturesDeRecette } from '../../lib/naturesDeRecetteLecture'
+import {
+  confirmationDuChoix, gesteDuChoix, LIBELLES_DES_NATURES, lignesDesNatures, messageDuGeste, naturesSansCategorie, refusDuChoix,
+  type ChoixDeNature, type LigneDesNatures,
+} from '../../lib/naturesDeRecetteVue'
+import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
+
+// LA NATURE D'UNE CATÉGORIE DE RECETTE POUR LA FRANCHISE EN BASE (TVA3-Q1 (A), TVA4-Q1 (A) ; la migration
+// `natures_de_recette_et_seuils_propres`, la préparée 39, PAS APPLIQUÉE), côté cabinet, sous la carte des catégories du dossier
+// (onglet Informations). Montée sous `NATURES_ET_SEUILS_PROPRES_PREVUS` (ce composant reçoit le drapeau et, baissé, ne rend ni ne
+// lit rien). Une liste des catégories de recette — du dossier et communes (une commune se marque pour ce dossier seul) —, chacune
+// avec son choix : sans nature, exonérée, activité propre (avec la case « profession à seuils propres » seulement). Trois gestes —
+// poser (une insertion qui lit sa ligne), changer (une mise à jour qui retient la nature lue et lit sa ligne), retirer (une
+// suppression qui lit la ligne retirée) —, chacun sous le verrou `natureEnCours` posé avant le `try` et relâché après la
+// relecture, son erreur lue et dite ; un choix refusé se dit avant le clic, sur la lecture entière ; aucun geste sur une lecture
+// partielle. Aucune branche client. La règle et les mots : lib/naturesDeRecetteVue.ts.
+
+interface Props {
+  dossierId: string
+  /** Le drapeau de la migration (`NATURES_ET_SEUILS_PROPRES_PREVUS`), que la carte passe : baissé, rien ne se lit ni ne s'affiche. */
+  prevus: boolean
+}
+
+export default function NaturesDeRecette(props: Props) {
+  return props.prevus ? <ListeDesNatures key={props.dossierId} {...props} /> : null
+}
+
+function ListeDesNatures({ dossierId }: Props) {
+  const [lecture, setLecture] = useState<LectureDesNaturesDeRecette | null>(null)
+  const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
+  const natureEnCours = useRef(false)
+  const [occupe, setOccupe] = useState(false)
+  const commencer = useDerniereLecture()
+  const conteneur = useFocusApresGeste<HTMLDivElement>(occupe)
+
+  useEffect(() => {
+    const courante = commencer()
+    void lireLesNaturesDeRecette(dossierId, true).then((l) => { if (courante()) setLecture(l) })
+  }, [commencer, dossierId])
+
+  async function relire() {
+    const courante = commencer()
+    const lue = await lireLesNaturesDeRecette(dossierId, true)
+    if (courante()) setLecture(lue)
+  }
+
+  const lues = lecture !== null && lecture.dossierId === dossierId && lecture.etat === 'lues' && lecture.categories !== null
+    ? { ...lecture, categories: lecture.categories } : null
+
+  async function choisir(ligne: LigneDesNatures, choisie: ChoixDeNature) {
+    if (natureEnCours.current) return
+    if (lues === null) return
+    const actuelle = ligne.nature?.nature ?? null
+    // Le refus de la garde, de la contrainte et de l'écran, redit sur la lecture entière, au moment du clic.
+    const refus = refusDuChoix(dossierId, ligne.categorie, actuelle, choisie, lues.seuilsPropres !== null,
+      new Set(lues.natures.map((n) => n.categorie_id)))
+    if (refus !== null) { setMessage({ genre: 'erreur', texte: refus }); return }
+    if (!window.confirm(confirmationDuChoix(ligne.categorie, actuelle, choisie))) return
+    const geste = gesteDuChoix(actuelle, choisie)
+    natureEnCours.current = true
+    setOccupe(true)
+    setMessage(null)
+    try {
+      // Ni l'auteur ni la date de la pose : la base les tient (la garde) ; une nature changée est une pose nouvelle.
+      const { data, error } = geste === 'poser'
+        ? await supabase.from('natures_de_recette_pour_la_franchise')
+          .insert({ dossier_id: dossierId, categorie_id: ligne.categorie.id, nature: choisie }).select('id').maybeSingle()
+        : geste === 'changer'
+          // La nature lue retenue : changée depuis, la base ne rend aucune ligne, et l'écran le dit.
+          ? await supabase.from('natures_de_recette_pour_la_franchise')
+            .update({ nature: choisie }).eq('id', ligne.nature!.id).eq('nature', actuelle!).select('id').maybeSingle()
+          : await supabase.from('natures_de_recette_pour_la_franchise')
+            .delete().eq('id', ligne.nature!.id).select('id').maybeSingle()
+      const refusDeLaBase = error ?? (data === null
+        ? (geste === 'retirer' ? AUCUNE_LIGNE_RETIREE : { message: 'la nature a changé depuis, ou la base a refusé de l’écrire' })
+        : null)
+      setMessage(refusDeLaBase
+        ? { genre: 'erreur', texte: `La nature n’est pas ${geste === 'retirer' ? 'retirée' : 'posée'} : ${messageErreur(refusDeLaBase, 'refus de la base.')}` }
+        : { genre: 'ok', texte: messageDuGeste(ligne.categorie, geste, choisie) })
+      await relire()
+    } finally {
+      natureEnCours.current = false
+      setOccupe(false)
+    }
+  }
+
+  if (lecture === null || lecture.dossierId !== dossierId) {
+    return <p className="muted" style={{ margin: '8px 0 0' }}>Chargement…</p>
+  }
+  if (lecture.etat === 'absentes') return null
+  if (lues === null) {
+    return (
+      <div style={{ marginTop: 14 }}>
+        <BandeauLecturePartielle quoi="Les natures de recette" accord="lues"
+          motif={lecture.etat === 'illisibles' ? lecture.motif : 'lecture incomplète'}
+          consequence="Aucune nature ne se pose, ne se change ni ne se retire d’ici, et le point de la franchise de la Vue d’ensemble se tait." />
+      </div>
+    )
+  }
+
+  const lignes = lignesDesNatures(dossierId, lues.categories, lues.natures, lues.seuilsPropres !== null)
+  const orphelines = naturesSansCategorie(lues.categories, lues.natures)
+
+  return (
+    <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--color-border)' }} aria-label="Natures de recette" ref={conteneur}>
+      <h4 style={{ margin: '0 0 6px' }}>Natures de recette, pour la franchise en base</h4>
+      <p className="muted" style={{ margin: '2px 0', fontSize: '0.85rem' }}>
+        Pour un dossier en franchise en base : une catégorie « exonérée » sort ses recettes du cumul confronté aux seuils (art. 293 D,
+        I du CGI) ; « activité propre » les juge aux seuils propres de l’art. 293 B, I bis, avec la case « profession à seuils
+        propres » de l’onglet TVA. Une catégorie commune se marque pour ce dossier seul. Les ventes facturées et les écritures libres
+        ne portent pas de catégorie : elles comptent avec les recettes sans nature.
+        {lues.seuilsPropres === null ? ' La case « profession à seuils propres » n’est pas cochée : « activité propre » ne s’offre pas.' : ''}
+      </p>
+      {lignes.length === 0 ? (
+        <p className="muted" style={{ margin: '4px 0' }}>Aucune catégorie de recette (compte de la classe 7) n’est lue pour ce dossier.</p>
+      ) : (
+        <ul style={{ margin: '4px 0', paddingLeft: 0, listStyle: 'none' }}>
+          {lignes.map((l) => {
+            const valeur: ChoixDeNature = l.nature?.nature ?? ''
+            const id = `nature-${l.categorie.id}`
+            return (
+              <li key={l.categorie.id} style={{ margin: '4px 0', display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                <label htmlFor={id}>
+                  {l.categorie.libelle}{l.categorie.compte_comptable === null ? '' : ` (${l.categorie.compte_comptable})`}
+                  {l.categorie.dossier_id === null ? ' — commune' : ''}
+                </label>
+                <select id={id} value={valeur} disabled={occupe}
+                  onChange={(e) => { void choisir(l, e.target.value as ChoixDeNature) }}>
+                  {(Object.keys(LIBELLES_DES_NATURES) as ChoixDeNature[]).map((choix) => (
+                    <option key={choix} value={choix} disabled={choix !== valeur && l.refus[choix] !== null}
+                      title={choix !== valeur ? l.refus[choix] ?? undefined : undefined}>
+                      {LIBELLES_DES_NATURES[choix]}
+                    </option>
+                  ))}
+                </select>
+                {l.horsDesRecettes && (
+                  <span className="muted">Cette catégorie n’est plus une recette : sa nature se retire, rien ne se pose.</span>
+                )}
+              </li>
+            )
+          })}
+        </ul>
+      )}
+      {orphelines.length > 0 && (
+        <p className="muted" style={{ margin: '2px 0' }}>Une nature cite une catégorie que la lecture ne rend pas : relisez la page.</p>
+      )}
+      {message !== null && (message.genre === 'ok'
+        ? <p role="status" style={{ margin: '4px 0' }} data-focus-apres-geste="">{message.texte}</p>
+        : <p className="error-text" role="alert" data-focus-apres-geste="">{message.texte}</p>)}
+    </div>
+  )
+}
