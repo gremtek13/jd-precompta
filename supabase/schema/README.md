@@ -1589,3 +1589,18 @@ dépôt : la dérive, 299 fichiers, `44142b859608117ad2eb8467ecda237c` ; l'inven
 dans `supabase/preparees/retour/` (destructif, à coller, refusé tant qu'une pièce porte une part).
 
 **Par l'outil, `20261207154518_deductions_du_medecin` (300, MEDS2)** — appliquée le 07/12/2026 sur l'accord du cabinet (MEDS2-migration (A)), texte inchangé à l'octet (`0e4e43292143edf924ef60c291acfead`, l'empreinte du fichier préparé et de la ligne d'historique). Une table, sa policy du cabinet, sa garde et la porte ; rien ne se retire. Relevés en production et égaux au dépôt : la dérive, 300 fichiers, `ed87dd01aaa4c1cfbddb29e76ae00c18` ; l'inventaire, 4 092 objets, `45a8ea98fdfc77acbcbc3f3371e3514d` ; le socle non rejoué. Son retour reste dans `supabase/preparees/retour/` (destructif, à coller, refusé tant qu'une ligne existe).
+
+**Par l'outil, `20261208052821_compte_au_plan_general` (302, PCG3-Q4), `20261208052854_achats_regles_par_le_releve` (303, ACHREG-Q2)
+et `20261208052947_categories_couvertes_par_les_2_pourcent` (304, MEDS3)** — appliquées le 08/12/2026 sur l'accord du cabinet
+(PCG3Q4-migration, ACHREGQ2-migration et COUV-migration (A)), textes inchangés à l'octet (`2a765cbf54069ec99cd4ac6042f7e562`,
+`5676d5e77dcd360408a12a0a8ff5b01c`, `720a737741abbb2c8839216202f6818c` : l'empreinte du fichier préparé et de la ligne
+d'historique). 302 : la contrainte `ecritures_brouillon_compte_au_plan_general` sur une table du socle, que
+`socle/1_tables_sans_migration.sql` porte désormais (son retour la lui retirerait aussi) ; 303 : une fonction `security definer`
+qui ne rend que des identifiants de pièces ; 304 : une table, sa policy du cabinet, sa garde et la porte. Rien ne se retire.
+L'export n'a toujours pas le fichier de la 301 (`sorties_d_immobilisations`, `20261207182648`), gardé dans `supabase/preparees/`
+jusqu'à la levée des sorties. Relevés en production et égaux au dépôt : la dérive sans elle, 303 fichiers et 303 migrations,
+`06db0873f0a012b9ddd3e9fe2a0d207f` (son fichier compté sous sa version, 304 et 304, `e8771f6a128b992d0d7f341fe1a9d418`) ; le
+socle, 86 instructions, `12bb2d7b2eae7ab9f38461ec5f62019b` ; l'inventaire, 4 109 objets, `7fed31607c8d5d0b82343205b697a520` côté
+dépôt, et 4 142, `00d078f7c4e2a8519148d5d8f1089409`, la valeur de la production, avec le fichier de la 301 (ses 33 objets). Les
+mêmes valeurs sur une copie de `copie_a_293` portée à 304 par ces fichiers. Leurs trois retours restent dans
+`supabase/preparees/retour/`, à coller (304, destructif, refusé tant qu'une marque existe).

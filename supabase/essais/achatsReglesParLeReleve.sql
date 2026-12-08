@@ -1,5 +1,5 @@
--- LES FACTURES D'ACHAT RÉGLÉES PAR LE RELEVÉ, DITES AU CLIENT « ACHATS » (ACHREG-Q2 (B) ; la migration préparée
--- `achats_regles_par_le_releve`, supabase/preparees/20261207220000_achats_regles_par_le_releve.sql, la préparée 38). À rejouer
+-- LES FACTURES D'ACHAT RÉGLÉES PAR LE RELEVÉ, DITES AU CLIENT « ACHATS » (ACHREG-Q2 (B) ; la migration `achats_regles_par_le_releve`,
+-- la préparée 38, en production depuis le 08/12/2026 : supabase/schema/20261208052854_achats_regles_par_le_releve.sql). À rejouer
 -- après toute migration qui touche la fonction, `client_du_dossier`, `memberships` (ses cases), `lignes_bancaires`,
 -- `reglements_groupes` ou `pieces` (leurs colonnes, leurs gardes). SANS LA MIGRATION (la fonction absente du catalogue), il se
 -- dit EN ATTENTE.

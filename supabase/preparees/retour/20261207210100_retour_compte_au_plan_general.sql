@@ -1,4 +1,4 @@
--- RETOUR DE 20261207210000_compte_au_plan_general (PCG3-Q4 (A), la préparée 37) — À COLLER (le mot qui retire la contrainte
+-- RETOUR DE 20261208052821_compte_au_plan_general (PCG3-Q4 (A), la préparée 37) — À COLLER (le mot qui retire la contrainte
 -- retient l'outil), et seulement sur l'accord du cabinet : il retire la contrainte `ecritures_brouillon_compte_au_plan_general`
 -- et rien d'autre ; aucune ligne n'est touchée. Ce qu'il rend : la base d'avant, où le compte d'une ligne du brouillon ne se
 -- juge pas (un compte saisi l'est toujours là où il entre, plus strictement). Baisser d'abord `COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU`

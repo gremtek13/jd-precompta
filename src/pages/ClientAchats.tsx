@@ -236,8 +236,8 @@ export default function ClientAchats() {
           <BandeauLecturePartielle quoi="Tes visites" accord="lues" technique={false} motif={entiere.vues.motif}
             consequence="Rien ne se dit « nouveau » aujourd’hui. Recharge la page." />
           {vuesNonMarquees !== null && <p className="muted" role="status">{vuesNonMarquees}</p>}
-          {/* ACHREG-Q2 (B), la préparée 38 : ce que le relevé règle, lu sous son drapeau ; illisible, une ligne, et les gestes
-              d'hier. Drapeau baissé, rien n'est demandé (`non_demandes`) et rien ne change. */}
+          {/* ACHREG-Q2 (B), la préparée 38, en production depuis le 08/12/2026 (303) : ce que le relevé règle, lu sous son
+              drapeau ; illisible, une ligne, et les gestes d'hier. Drapeau baissé, rien n'est demandé (`non_demandes`). */}
           {entiere.regleesParLeReleve.etat === 'illisibles' && <p className="muted" role="status">{ACHATS_REGLES_ILLISIBLES}</p>}
           <ul style={{ listStyle: 'none', padding: 0, margin: 0, display: 'grid', gap: 10 }}>
             {dits.map(({ piece, etat, declarees, retirees }) => {

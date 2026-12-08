@@ -1510,7 +1510,7 @@ function blocDesDeductionsDuMedecin(texte: string): BlocDesVehiculesAuReel {
   }
 }
 
-// LES CATÉGORIES COUVERTES PAR LES 2 % (conception 67, MEDS3, la préparée 36) : un bloc à part, du même gabarit, met leur table
+// LES CATÉGORIES COUVERTES PAR LES 2 % (conception 67, MEDS3, la préparée 36, 304) : un bloc à part, du même gabarit, met leur table
 // juste AVANT `documents_divers`, une ancre qu'aucun autre bloc ne déplace ; son chemin direct ; aucune vague.
 const MARQUE_DES_CATEGORIES_COUVERTES = '-- ══ Les catégories couvertes par les 2 % (conception 67, MEDS3) ══'
 

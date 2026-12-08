@@ -104,7 +104,7 @@ catégorie hors des quatre (biologiste…), une année hors de 2023 à 2026, un 
    écriture sous elle est une attention de la Vue d'ensemble et des préalables (la règle du § 130) ; l'adhérent les range au
    compte de l'exploitant (§ 140).
    - **La base** : la préparée 36 (`categories_couvertes_par_les_2_pourcent`, 07/12/2026), le cabinet seul, une catégorie du dossier
-     seulement ; `CATEGORIES_COUVERTES_PREVUES` baissé.
+     seulement ; en production depuis le 08/12/2026 (304, par l'outil, COUV-migration (A)), `CATEGORIES_COUVERTES_PREVUES` levé.
    - **L'écran, derrière ce drapeau (07/12/2026, sans migration)** : la lecture (`lib/categoriesCouvertesLecture.ts` : les catégories
      du dossier et les communes, les marques, en entier ; les pièces hors des ventes et les débits du relevé de l'exercice classés
      sous une catégorie, à part) ; la liste au bas de la section des déductions du médecin (Clôture, `CategoriesCouvertes.tsx`) :

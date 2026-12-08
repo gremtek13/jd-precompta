@@ -8,9 +8,9 @@ import {
 } from './sauvegarde'
 
 // LES CATÉGORIES COUVERTES PAR LES 2 % AU PLAN DE SAUVEGARDE (conception 67, § 6, point 2, MEDS3). Leur migration,
-// `categories_couvertes_par_les_2_pourcent` (la préparée 36), n'est pas appliquée : tant que la base ne la porte pas, le plan
-// effectif ne dit RIEN de sa table — une sauvegarde lirait une table absente et échouerait —, et le plan PRÉVU est déjà juste,
-// confronté aux clés de la migration, pour que lever le drapeau suffise.
+// `categories_couvertes_par_les_2_pourcent` (la préparée 36), est en production depuis le 08/12/2026 (304), son drapeau levé :
+// le plan effectif porte sa table. Baissé, il n'en disait RIEN — une sauvegarde aurait lu une table absente et échoué —, l'état
+// que rejoue `auPlanDesCategoriesCouvertes` sous ses deux valeurs ; le plan PRÉVU, confronté aux clés de la migration.
 
 const TABLES: readonly string[] = TABLES_DES_CATEGORIES_COUVERTES
 // La migration vit dans `supabase/preparees/` tant qu'elle n'est pas appliquée, puis dans l'export sous la version de sa ligne
@@ -43,7 +43,7 @@ describe('le filtre du plan, côté catégories couvertes par les 2 %', () => {
     }
   })
 
-  it('drapeau baissé, le plan effectif ne nomme la table nulle part', () => {
+  it('le plan effectif ne nomme la table que le drapeau levé (baissé, nulle part)', () => {
     const nommees = new Set([
       ...RELATIONS.flatMap((r) => [r.enfant, r.parent]), ...ORDRE_RESTAURATION, ...Object.keys(CHEMINS_DOSSIER),
       ...TABLES_AUTO_REFERENCEES_PAR_VAGUES.map((a) => a.table), ...Object.keys(CLES_PRIMAIRES),

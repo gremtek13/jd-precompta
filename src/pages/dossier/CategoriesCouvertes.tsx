@@ -13,8 +13,8 @@ import { refusDeLaPose } from '../../lib/categoriesCouvertesEnBase'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 
 // LA MARQUE « COUVERT PAR LES 2 % » D'UNE CATÉGORIE DU DOSSIER (conception 67, § 6, point 2, MEDS3 ; MEDS1-Q9 (A)), côté cabinet,
-// dans la section des déductions du médecin de l'onglet Clôture. Montée sous `CATEGORIES_COUVERTES_PREVUES` seulement (baissé : la
-// migration, la préparée 36, n'est pas appliquée ; ce composant reçoit le drapeau et, baissé, ne rend ni ne lit rien). La liste des
+// dans la section des déductions du médecin de l'onglet Clôture. Montée sous `CATEGORIES_COUVERTES_PREVUES` (levé avec la
+// migration, la préparée 36, 304 ; ce composant reçoit le drapeau et, baissé, ne rend ni ne lit rien). La liste des
 // catégories de dépense du dossier, chacune avec sa case ; les communes, dites sous le refus de la garde, sans case. Deux gestes —
 // poser la marque (une insertion), la retirer (une suppression qui lit la ligne retirée) —, chacun sous le verrou `marqueEnCours`
 // posé avant le `try` et relâché après la relecture, son erreur lue et dite ; aucun geste sur une lecture partielle. L'attention du

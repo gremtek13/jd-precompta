@@ -27,7 +27,7 @@ import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { DRAPEAU_DES_LETTRES_DU_CLIENT, lettresDuClientPrevues } from './lettresDuClient'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from './documentsEtDemandes'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
-import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS } from './achatsReglesParLeReleve'
+import { ACHATS_REGLES_PAR_LE_RELEVE_PREVUS, CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE } from './achatsReglesParLeReleve'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE } from './correctionDuPaiement'
 import { BASCULE_OFFERTE } from './basculeDesVentes'
 import { ADRESSES_RECEPTION_EXPORTEES } from './adressesReception'
@@ -2304,6 +2304,26 @@ describe('ce que dit la case « Notes de frais », avec sa migration (B8)', () =
     expect([...tablesDeLaConception].sort()).toEqual([...duScanner].sort())
     // Tout accès ne lit plus que la coque (B6-Q7 (A)).
     expect([...new Set(r.toutAcces.map(nom))].sort()).toEqual(['cabinets', 'dossiers', 'exercices_clotures'])
+  })
+
+  it('« Achats » dit ce que le relevé règle, comme la fonction de l’export le rend (ACHREG-Q2 (B), 303)', () => {
+    const fichier = readdirSync(schema).find((n) => /^\d{14}_achats_regles_par_le_releve\.sql$/.test(n))
+    expect(fichier).toBe('20261208052854_achats_regles_par_le_releve.sql')
+    const code = readFileSync(resolve(schema, fichier!), 'utf8').replace(/--.*$/gm, '')
+    expect(ACHATS_REGLES_PAR_LE_RELEVE_PREVUS).toBe(true)
+    expect(ceQueDitLaCaseAchats()).toContain(CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE)
+    // Ce que la phrase promet : un oui ou un non par facture d'achat, au client « Achats » sur un accès « Dossier », jamais un
+    // montant, une date, un libellé ni un compte de la banque — la fonction ne rend qu'un tableau d'identifiants de pièces.
+    expect(code).toContain('create function public.achats_regles_par_le_releve(p_dossier_id uuid) returns uuid[]')
+    expect(code).toContain('grant execute on function public.achats_regles_par_le_releve(uuid) to authenticated;')
+    expect(code).toContain("public.client_du_dossier(p_dossier_id, 'achats')")
+    expect(code).toContain("public.client_du_dossier(p_dossier_id, 'dossier')")
+    expect(code).toContain('select array_agg(p.id order by p.id)')
+    expect(code).toContain("p.type_piece = 'achat'")
+    expect(CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE).toContain('de chaque facture d’achat, si votre rapprochement du relevé l’a réglée')
+    expect(CE_QUE_LA_CASE_ACHATS_OUVRE_DU_RELEVE).toContain('jamais un montant, une date, un libellé ni un compte de la banque')
+    // « Achats » suppose « Dossier » sur le même accès (B6a) : la phrase de la case n'a rien à dire de plus.
+    expect(CASES_QUI_SUPPOSENT_LE_DOSSIER).toContain('achats')
   })
 
   it('« Achats » dit aussi les notes du dossier, sous les deux états de la migration', () => {

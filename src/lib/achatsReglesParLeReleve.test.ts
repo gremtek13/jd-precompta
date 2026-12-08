@@ -9,7 +9,7 @@ import {
 import { SEUIL_ALIGNEMENT_PLAFOND_EUR, SEUIL_ALIGNEMENT_RELATIF } from './alignementBanque'
 import { partsDesPaiements } from './rattachement'
 
-// LES FACTURES D'ACHAT RÉGLÉES PAR LE RELEVÉ, DITES AU CLIENT « ACHATS » (ACHREG-Q2 (B) ; la préparée 38) : le drapeau, la
+// LES FACTURES D'ACHAT RÉGLÉES PAR LE RELEVÉ, DITES AU CLIENT « ACHATS » (ACHREG-Q2 (B) ; la préparée 38, 303) : le drapeau, la
 // pureté du module, la fonction de la migration confrontée à ce que le module redit (son nom, son refus, ses droits, ce
 // qu'elle rend) et à la règle de l'application (`partsDesPaiements`, l'écart d'alignement), rejouée en centimes sur une
 // batterie. Ce que la base en fait, l'essai le joue : supabase/essais/achatsReglesParLeReleve.sql.
@@ -28,11 +28,11 @@ const DEBUT = CODE.search(new RegExp(`create function public\\.${NOM}\\(`, 'i'))
 const CORPS = CODE.slice(DEBUT, CODE.indexOf('$$;', DEBUT))
 
 describe('les achats réglés par le relevé : le drapeau et les fichiers', () => {
-  it('reste baissé tant que la migration n’est pas dans l’export ; son retour et son essai sont là', () => {
+  it('se lève avec la migration dans l’export (303, 08/12/2026), qui n’est plus préparée ; son retour et son essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(ACHATS_REGLES_PAR_LE_RELEVE_PREVUS).toBe(exportee)
-    expect(ACHATS_REGLES_PAR_LE_RELEVE_PREVUS).toBe(false)
-    expect(LA_MIGRATION).toEqual([`supabase/preparees/20261207220000_${NOM}.sql`])
+    expect(ACHATS_REGLES_PAR_LE_RELEVE_PREVUS).toBe(true)
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261208052854_${NOM}.sql`])
     expect(existsSync(resolve(RACINE, 'supabase/essais/achatsReglesParLeReleve.sql'))).toBe(true)
     expect(FONCTION_DES_ACHATS_REGLES).toBe(NOM)
   })

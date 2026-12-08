@@ -79,8 +79,8 @@ const PORTES_DECLAREES: Record<string, { nature: Nature; raison: string }> = {
   'rpc:achats_regles_par_le_releve': {
     nature: 'lecture',
     raison: 'Les factures d’achat que le relevé règle, un identifiant par facture, rien de la banque (fonction `stable`, `security '
-      + 'definer`, sans écriture ; migration préparée `achats_regles_par_le_releve`, ACHREG-Q2 (B)), lue avec « Mes achats » — '
-      + 'derrière `ACHATS_REGLES_PAR_LE_RELEVE_PREVUS`.',
+      + 'definer`, sans écriture ; migration `achats_regles_par_le_releve`, ACHREG-Q2 (B), en production depuis le 08/12/2026), '
+      + 'lue avec « Mes achats » sous `ACHATS_REGLES_PAR_LE_RELEVE_PREVUS`.',
   },
   'rpc:droits_sur_le_dossier': {
     nature: 'lecture',

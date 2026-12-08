@@ -1,7 +1,7 @@
--- LES TROIS PREMIERS CARACTÈRES D'UN COMPTE D'ÉCRITURE, EN BASE (PCG3-Q4 (A) ; la migration préparée `compte_au_plan_general`,
--- supabase/preparees/20261207210000_compte_au_plan_general.sql, la préparée 37). À rejouer après toute migration qui touche
--- `ecritures_brouillon`, ses contraintes ou ses gardes. SANS LA MIGRATION (la contrainte absente du catalogue), il se dit EN
--- ATTENTE.
+-- LES TROIS PREMIERS CARACTÈRES D'UN COMPTE D'ÉCRITURE, EN BASE (PCG3-Q4 (A) ; la migration `compte_au_plan_general`, la préparée
+-- 37, en production depuis le 08/12/2026 : supabase/schema/20261208052821_compte_au_plan_general.sql). À rejouer après toute
+-- migration qui touche `ecritures_brouillon`, ses contraintes ou ses gardes. SANS LA MIGRATION (la contrainte absente du
+-- catalogue), il se dit EN ATTENTE.
 --
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE : la contrainte, de ligne, validée, telle que le catalogue la rend ;

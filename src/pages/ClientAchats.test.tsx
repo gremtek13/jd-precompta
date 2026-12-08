@@ -5,6 +5,7 @@ import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_ACHATS, type PaiementDeclare } from '../lib/achatsClient'
 import { AVOIR_SANS_GESTE, PAYEE_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuClient } from '../lib/achatsClientVue'
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
+import { ACHATS_REGLES_ILLISIBLES, REGLEE_PAR_LE_RELEVE } from '../lib/achatsReglesParLeReleve'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
 
 // « Mes achats » (étape B5), sous la case « Achats » : la lecture est mockée ; la base, par `rpc`. L'écran garde : rien avant
@@ -177,6 +178,32 @@ describe('« Mes achats »', () => {
     const enPartie = await carte('en-partie.pdf')
     expect(within(enPartie).getByRole('button', { name: 'J’ai payé' })).toBeTruthy()
     expect(within(enPartie).queryByText(PAYEE_SANS_GESTE)).toBeNull()
+  })
+
+  it('le relevé règle la facture : plus de « J’ai payé », la phrase le dit ; illisible, une ligne et les gestes d’hier (ACHREG-Q2 (B), 303)', async () => {
+    // La lecture rendue telle que lib/achatsClientLecture.ts la rend drapeau levé (achatsClientLecture.test.ts joue les deux
+    // états) : les identifiants que la fonction a dits, ou « illisibles » avec un motif que l'écran ne recopie pas.
+    faux.lecture = lecture([piece({}), piece({ id: 'p2', nom_fichier: 'non-reglee.pdf' })], [], ['p1', 'p2'],
+      { regleesParLeReleve: { etat: 'lus', ids: new Set(['p1']) } })
+    const premier = render(<ClientAchats />)
+    const reglee = await carte('facture-octobre.pdf')
+    expect(within(reglee).getByText(REGLEE_PAR_LE_RELEVE)).toBeTruthy()
+    expect(within(reglee).queryByRole('button', { name: 'J’ai payé' })).toBeNull()
+    expect(within(reglee).getByRole('button', { name: 'Fixer l’échéance' })).toBeTruthy()
+    const autre = await carte('non-reglee.pdf')
+    expect(within(autre).getByRole('button', { name: 'J’ai payé' })).toBeTruthy()
+    expect(within(autre).queryByText(REGLEE_PAR_LE_RELEVE)).toBeNull()
+    expect(screen.queryByText(ACHATS_REGLES_ILLISIBLES)).toBeNull()
+    expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
+    premier.unmount()
+    faux.lecture = lecture([piece({})], [], ['p1'], { regleesParLeReleve: { etat: 'illisibles', motif: 'Accès refusé à ce dossier.' } })
+    render(<ClientAchats />)
+    const c = await carte('facture-octobre.pdf')
+    expect(screen.getByText(ACHATS_REGLES_ILLISIBLES).getAttribute('role')).toBe('status')
+    expect(within(c).getByRole('button', { name: 'J’ai payé' })).toBeTruthy()
+    expect(within(c).queryByText(REGLEE_PAR_LE_RELEVE)).toBeNull()
+    expect(globalThis.document.body.textContent).not.toContain('Accès refusé')
+    expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
   })
 
   it('un avoir (montant négatif) n’offre ni « J’ai payé » ni l’échéance, la phrase le dit ; sa déclaration d’avant se retire encore', async () => {
