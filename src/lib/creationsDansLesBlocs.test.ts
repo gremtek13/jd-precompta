@@ -307,9 +307,11 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // siennes envers INV2, LIA2 et AFF2) : INV2, LIA2 et AFF2 posent chacune la paire envers `sortie_id` quand la n° 30 les
     // précède en base — elle peut désormais se coller avant elles, la sortie d'un bien étant d'un BNC —, au nom et au texte
     // que la n° 30 pose quand elle vient après.
+    // Trente-trois rendus comparés le 08/12/2026 : les deux déclencheurs du registre sans part (`registre_sans_part_personnelle`,
+    // PARTNDR-Q1, la préparée 40), relus par sa garde de fin.
     const tout = releve([...SCHEMA, ...PREPAREES])
     expect(tout.cas).toEqual({ restrictive: 58, paire: 26, balayage: 1, porteDesPreparees: 10 })
-    expect(tout.verifications).toBe(31)
+    expect(tout.verifications).toBe(33)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
     // 32, les cinq blocs de MCB5g (258 : sa garde, la paire de ses sœurs, sa garde de fin ; 259 : sa garde et sa garde de fin)

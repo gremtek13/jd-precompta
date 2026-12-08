@@ -4,6 +4,7 @@ import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
 import { HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS, refusDesHonorairesALaRestauration } from './honorairesALaRestauration'
 import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } from './compteAuPlanGeneral'
+import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from './registreSansPartPersonnelle'
 import {
   categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes, type LectureDesCategoriesCommunes,
 } from './categoriesCommunesALaRestauration'
@@ -498,6 +499,10 @@ export async function restaurerSauvegarde(
   // plus depuis `compte_au_plan_general` (PCG3-Q4, 302, 08/12/2026) : refusées ici, avant toute écriture, plutôt qu'au milieu
   // du dossier.
   refus.push(...refusDesComptesALaRestauration(contenu, COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU))
+  // Les biens du registre qui citent une pièce portant une part personnelle, que la base ne réinsère plus sous
+  // `registre_sans_part_personnelle` (PARTNDR-Q1, la préparée n° 40 ; son drapeau baissé jusqu'à son application) : refusés
+  // ici, avant toute écriture — une sauvegarde prise avant la garde peut porter un tel couple, écrit sans l'écran.
+  refus.push(...refusDesPairesALaRestauration(contenu, REGISTRE_SANS_PART_EN_BASE_PREVU))
 
   // Le refus qui compte le plus. Un lien perdu sur une colonne nullable peut être « corrigé » en y
   // mettant NULL, et la restauration aboutit — en ayant défait le rapprochement bancaire ou orphelin

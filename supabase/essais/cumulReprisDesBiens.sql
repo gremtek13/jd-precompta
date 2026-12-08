@@ -107,14 +107,14 @@ begin
                                           || ' ' || p.proname || ' ' || p.prosecdef::text, ' ; ' order by t.tgname)
                          from pg_trigger t join pg_proc p on p.oid = t.tgfoid
                         where t.tgrelid = 'public.immobilisations'::regclass and not t.tgisinternal and t.tgname <> '_acces_avant_les_gardes'
-                          -- les gardes des citations (CATDOS-Q1, CATDOS2-Q1, préparées) et celles des biens sortis (SORTIE9, la préparée
-                          -- n° 34), à part : leurs noms ci-dessous
+                          -- les gardes des citations (CATDOS-Q1, CATDOS2-Q1, préparées), celles des biens sortis (SORTIE9, la préparée
+                          -- n° 34) et celle du registre sans part (PARTNDR-Q1, la préparée n° 40), à part : leurs noms ci-dessous
                           and p.proname not in ('garder_citation_dans_son_dossier', 'garder_citation_entre_dossiers', 'garder_dossier_d_un_objet_cite_entre_dossiers',
-                                                'garder_bien_sorti_valide', 'garder_bien_sorti'))
+                                                'garder_bien_sorti_valide', 'garder_bien_sorti', 'garder_piece_du_registre_sans_part'))
            || ' | ' || coalesce((select string_agg(t.tgname || ' ' || p.proname, ' ; ' order by t.tgname collate "C") from pg_trigger t join pg_proc p on p.oid = t.tgfoid
                          where t.tgrelid = 'public.immobilisations'::regclass and not t.tgisinternal
                            and p.proname in ('garder_citation_dans_son_dossier', 'garder_citation_entre_dossiers', 'garder_dossier_d_un_objet_cite_entre_dossiers',
-                                             'garder_bien_sorti_valide', 'garder_bien_sorti')), 'aucune')
+                                             'garder_bien_sorti_valide', 'garder_bien_sorti', 'garder_piece_du_registre_sans_part')), 'aucune')
            || ' | ' || (has_function_privilege('authenticated', 'public.garder_cumul_repris()', 'execute')
                         or has_function_privilege('anon', 'public.garder_cumul_repris()', 'execute'))::text
            || ' | ' || (select string_agg(p.proname || '=' || md5(replace(p.prosrc, chr(13), '')), ',' order by p.proname) from pg_proc p
@@ -127,11 +127,12 @@ begin
           || ' ; immobilisations_cumul_repris_date CHECK ((((cumul_repris IS NULL) = (cumul_repris_au IS NULL)) AND ((cumul_repris_au IS NULL) OR ((EXTRACT(month FROM cumul_repris_au) = (12)::numeric) AND (EXTRACT(day FROM cumul_repris_au) = (31)::numeric) AND (cumul_repris_au >= date_acquisition)))))'
           || ' ; immobilisations_cumul_repris_plan CHECK (((cumul_repris IS NULL) OR (cumul_repris_au IS NULL) OR (((cumul_repris = (0)::numeric) OR (cumul_repris_au >= COALESCE(date_mise_en_service, date_acquisition))) AND ((cumul_repris = valeur) OR ((((((EXTRACT(year FROM COALESCE(date_mise_en_service, date_acquisition)) * (360)::numeric) + ((EXTRACT(month FROM COALESCE(date_mise_en_service, date_acquisition)) - (1)::numeric) * (30)::numeric)) + LEAST(EXTRACT(day FROM COALESCE(date_mise_en_service, date_acquisition)), (30)::numeric)) - (1)::numeric) + ((360 * duree_annees))::numeric) >= ((EXTRACT(year FROM cumul_repris_au) * (360)::numeric) + (361)::numeric))))))'
           || ' | immobilisations_figees_par_la_validation 31 toute O garder_bien_valide true ; immobilisations_garde_du_cumul_repris 23 toute O garder_cumul_repris true'
-          -- les gardes des citations et des biens sortis, attendues si leur fonction est en base, après celles d'hier (leur nom)
+          -- les gardes des citations, des biens sortis et du registre sans part, attendues si leur fonction est en base, après celles d'hier (leur nom)
           || ' | ' || coalesce(nullif(concat_ws(' ; ',
                case when to_regprocedure('public.garder_bien_sorti_valide()') is not null then 'immobilisations_sortie_figee_par_la_validation garder_bien_sorti_valide' end,
                case when to_regprocedure('public.garder_citation_dans_son_dossier()') is not null then 'immobilisations_tient_sa_citation_nature garder_citation_dans_son_dossier' end,
                case when to_regprocedure('public.garder_citation_entre_dossiers()') is not null then 'immobilisations_tient_sa_citation_piece garder_citation_entre_dossiers' end,
+               case when to_regprocedure('public.garder_piece_du_registre_sans_part()') is not null then 'immobilisations_tient_sa_piece_sans_part garder_piece_du_registre_sans_part' end,
                case when to_regprocedure('public.garder_bien_sorti()') is not null then 'immobilisations_tient_sa_sortie garder_bien_sorti' end,
                case when to_regprocedure('public.garder_dossier_d_un_objet_cite_entre_dossiers()') is not null then 'immobilisations_vers_un_autre_dossier garder_dossier_d_un_objet_cite_entre_dossiers' end), ''), 'aucune')
           || ' | false'

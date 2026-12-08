@@ -1,6 +1,7 @@
 import { act, render, screen, within, fireEvent, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import ImmobilisationsTab, { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from './ImmobilisationsTab'
+import ImmobilisationsTab from './ImmobilisationsTab'
+import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
 import { PHRASE_DE_L_INSCRIPTION_AU_REGISTRE } from '../../lib/inscriptionAuRegistre'
 import { phraseDesSubventionsDEquipement } from '../../lib/subventionsDEquipement'
 import { phraseDuLocalEtDuMateriel } from '../../lib/localEtMaterielProfessionnels'
@@ -867,6 +868,19 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Enregistrer comme immobilisation' }))
     await screen.findByText('Cette pièce a déjà été enregistrée comme immobilisation.')
     expect(screen.queryByText(/duplicate key value/)).toBeNull()
+  })
+
+  // PARTNDR-Q1 (la préparée n° 40) : une part posée sur la pièce entre la lecture de l'écran et le clic — l'écran ne la voit pas,
+  // la base refuse l'inscription (23514) sous les mots que l'écran dit d'une candidate à part ; ils s'affichent tels quels.
+  it('dit tel quel le refus de la base quand une part a été posée depuis la lecture', async () => {
+    poser([], { pieces: [candidate] })
+    faux.refusInsertion = { code: '23514', message: MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE, details: null, hint: null }
+    monter()
+    await choisirNature()
+
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer comme immobilisation' }))
+    await screen.findByText(MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE)
+    expect(faux.inserees).toHaveLength(1)
   })
 
   // LA VALEUR QUI S'AMORTIT (voir lib/montantRetenu.ts) : hors taxes pour un assujetti, qui récupère la TVA,

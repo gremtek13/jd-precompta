@@ -36,6 +36,7 @@ import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatD
 import { dotationDeLExerciceAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
+import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
 
 const DUREE_DEFAUT_ANNEES = 5
 const COMPTE_IMMOBILISATION_DEFAUT = '218000'
@@ -94,8 +95,6 @@ const BIEN_REPRIS_VIDE: BienEnEdition = {
 // jusqu'au 01/10/2026 l'annuité pleine dès l'acquisition, sous une réserve qui disait de la reprendre.
 // `plan` : le plan comptable du dossier (lib/planComptable.ts) — chaque dotation se compose sur son compte des dotations.
 // `mode` : le modèle comptable du dossier — l'écriture d'une sortie porte le prix au 462 en engagement, rien en trésorerie (SORTIE3).
-export const MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE =
-  'Cette pièce porte une part personnelle : retirez-la dans la fiche de la pièce (« Part non déductible ») avant de l’inscrire au registre.'
 
 export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable }) {
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
@@ -255,7 +254,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // UNE CANDIDATE QUI PORTE UNE PART PERSONNELLE (conception 64) reste montrée et dit pourquoi elle ne s'inscrit pas : la part
   // se retire de la charge, et un bien ne compte pas en charge — l'inscrire laisserait la part amortie avec lui, la part
   // retranchée d'une charge qui n'existe plus. La base refuse le geste inverse (une part sur un bien du registre) ; celui-ci,
-  // l'écran seul le refuse (PARTND, la relecture adverse du 07/12/2026).
+  // l'écran seul le refuse (PARTND, la relecture adverse du 07/12/2026) jusqu'à la préparée n° 40, `registre_sans_part_personnelle`
+  // (PARTNDR-Q1 (A)), qui le refuse en base sous les mêmes mots (lib/registreSansPartPersonnelle.ts) : une part posée entre la
+  // lecture et le clic y fait refuser l'inscription, son message dit tel quel par `messageErreur`.
   const refusCandidate = (p: Piece): string | null => {
     const fige = dateFigee(dateDAcquisition(p), anneesValidees)
     if (fige) return `${fige} : un bien acquis dans cet exercice ne s’inscrit plus au registre.`

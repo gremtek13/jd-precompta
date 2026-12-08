@@ -129,7 +129,9 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
    la part calculée avant le clic, l'arrondi dit, « Retirer » ; refusé et dit pour une pièce figée ou immobilisée.
 5. (Fait le 04/12/2026 : ci-dessous.) L'assistant : lire la part sur la pièce (jamais les montants des repas).
 6. Une pièce qui porte une part ne devrait pas entrer au registre des immobilisations : la fonction refuse aujourd'hui de poser
-   une part sur un bien, pas d'immobiliser une pièce qui en porte une — une garde à ajouter, ou un refus de l'écran.
+   une part sur un bien, pas d'immobiliser une pièce qui en porte une — une garde à ajouter, ou un refus de l'écran. (L'écran
+   le refuse avant le clic depuis le 07/12/2026 ; la garde en base, la préparée n° 40 `registre_sans_part_personnelle`, le
+   08/12/2026, PARTNDR-Q1 (A), qui ferme aussi la course de la pose sous le verrou de la pièce.)
 7. La sauvegarde : les colonnes partent avec la ligne ; la restauration passe par le super-administrateur, la contrainte
    juge la part ; à éprouver par `restauration.sql` au branchement.
 
