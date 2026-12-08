@@ -22,6 +22,25 @@ export const NOTES_DE_FRAIS_PREVUES: boolean = true
  *  `confirmationDuRefus(…, false)` garde éprouvé (notesDeFraisVue.test.ts). */
 export const REFUS_LIBERE_LE_JUSTIFICATIF_PREVU: boolean = true
 
+/** Une note dit-elle au nom de qui est son justificatif (MANQ2-Q2 (A), tranchée par le cabinet ; la migration PRÉPARÉE n° 41,
+ *  supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql : la colonne `justificatif_au_nom_de` et la forme
+ *  à quinze paramètres d'`enregistrer_note_de_frais`) ? Pas encore : la migration n'est pas appliquée, le drapeau baissé. Baissé,
+ *  aucun écran ne lit la colonne ni n'appelle la forme à quinze paramètres — les écrans d'hier, à l'octet. Il se lève avec la
+ *  migration, dans le commit qui range son fichier dans l'export (notesDeFrais.test.ts le tient à l'export). */
+export const JUSTIFICATIF_AU_NOM_DE_PREVU: boolean = false
+
+/** Au nom de qui est le justificatif d'une note : la liste fermée de la contrainte `notes_de_frais_justificatif_au_nom_de` —
+ *  « entreprise », une facture au nom de l'entreprise (une facture électronique que la plateforme de réception du client
+ *  reçoit aussi, dès que son émetteur l'émet ainsi : CGI, art. 289 bis) ; « beneficiaire », un ticket, ou une facture au nom
+ *  du bénéficiaire de la note (son auteur, ou le salarié qu'il saisit). Nul : rien n'en est dit. Des kilomètres n'en disent
+ *  jamais rien (la contrainte `notes_de_frais_justificatif_des_kilometres`). */
+export const JUSTIFICATIFS_AU_NOM_DE = ['entreprise', 'beneficiaire'] as const
+export type JustificatifAuNomDe = (typeof JUSTIFICATIFS_AU_NOM_DE)[number]
+
+/** Le refus d'une autre valeur, sous les mots de la forme à quinze paramètres (la préparée n° 41), au caractère près ; à part
+ *  de `REFUS_DES_NOTES`, que notesDeFrais.test.ts confronte au texte de B7. */
+export const REFUS_DU_JUSTIFICATIF_AU_NOM_DE = "Le justificatif se dit au nom de l'entreprise ou au nom du bénéficiaire de la note, ou ne se dit pas."
+
 /** La table de la migration. */
 export const TABLES_DES_NOTES_DE_FRAIS = ['notes_de_frais'] as const
 
@@ -112,6 +131,8 @@ export interface SaisieDeNote {
   pieceId: string | null
   distanceKm: number | null
   vehicule: { type: string | null; puissanceFiscale: number | null; electrique: boolean | null } | null
+  /** Au nom de qui est le justificatif (MANQ2-Q2 (A)) ; absent ou nul, rien n'en est dit — la saisie de la forme d'hier. */
+  justificatifAuNomDe?: string | null
 }
 
 /** Ce que l'écran sait du justificatif choisi, d'une liste lue en entier ; null quand il n'en choisit aucun. */
@@ -129,12 +150,15 @@ const uneLigne = (t: string, max: number) => sansEspacesAuxBords(t) !== '' && t.
 /**
  * Le premier refus de `enregistrer_note_de_frais` que la saisie rencontrerait, sous ses mots, ou null — dans l'ordre de la
  * fonction, après l'accès, la note existante et sa version, que l'écran juge sur ce qu'il a lu : le salarié (la case
- * « Achats »), la date (au jour de Paris), la nature, le motif, puis les kilomètres ou la dépense, puis le justificatif.
+ * « Achats »), la date (au jour de Paris), la nature, le motif, puis les kilomètres ou la dépense, puis au nom de qui est le
+ * justificatif (la forme à quinze paramètres, MANQ2-Q2 (A) : des kilomètres qui en disent quelque chose sous le refus d'un
+ * justificatif cité, une valeur hors de la liste après la dépense), puis le justificatif.
  */
 export function refusDeLaSaisie(
   saisie: SaisieDeNote, contexte: { aujourdHui: string; achats: boolean; justificatif: EtatDuJustificatif | null },
 ): string | null {
   const R = REFUS_DES_NOTES
+  const auNomDe = saisie.justificatifAuNomDe ?? null
   if (saisie.beneficiaireSalarie !== null) {
     if (!contexte.achats) return R.salarieSansAchats
     const nom = saisie.beneficiaireSalarie
@@ -154,7 +178,7 @@ export function refusDeLaSaisie(
       return R.vehicule
     }
     if ((saisie.montantTva ?? 0) !== 0) return R.tvaDesKilometres
-    if (saisie.pieceId !== null) return R.justificatifDesKilometres
+    if (saisie.pieceId !== null || auNomDe !== null) return R.justificatifDesKilometres
     const centimes = centimesDesKilometres(date, d, { type: v.type as TypeVehicule, puissanceFiscale: v.puissanceFiscale, electrique: v.electrique })
     if (centimes === null) return R.baremeAbsent(annee)
     const m = saisie.montantTtc
@@ -169,6 +193,7 @@ export function refusDeLaSaisie(
     const t = saisie.montantTva
     if (t !== null && (!Number.isFinite(t) || t < 0 || t >= m || !auCentimePres(t))) return R.tva
   }
+  if (auNomDe !== null && !(JUSTIFICATIFS_AU_NOM_DE as readonly string[]).includes(auNomDe)) return REFUS_DU_JUSTIFICATIF_AU_NOM_DE
   if (saisie.pieceId !== null) {
     const j = contexte.justificatif
     if (j === null || !j.deposeParLAuteurDansCeDossier) return R.justificatifDeLAuteur

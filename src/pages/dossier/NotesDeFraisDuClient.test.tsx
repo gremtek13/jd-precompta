@@ -17,6 +17,7 @@ import {
 
 const faux = vi.hoisted(() => ({
   leve: true,
+  justificatif: false,
   lecture: null as NotesDeFraisDuDossierLues | null,
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
@@ -25,7 +26,11 @@ const faux = vi.hoisted(() => ({
 
 vi.mock('../../lib/notesDeFrais', async (original) => {
   const vrai = await original<typeof import('../../lib/notesDeFrais')>()
-  return { ...vrai, get NOTES_DE_FRAIS_PREVUES() { return faux.leve } }
+  return {
+    ...vrai,
+    get NOTES_DE_FRAIS_PREVUES() { return faux.leve },
+    get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
+  }
 })
 vi.mock('../../lib/supabase', () => ({
   supabase: {
@@ -41,7 +46,10 @@ vi.mock('../../lib/notesDeFraisLecture', () => ({
 
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
-afterEach(() => { faux.leve = true; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []; vi.restoreAllMocks() })
+afterEach(() => {
+  faux.leve = true; faux.justificatif = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  vi.restoreAllMocks()
+})
 
 const note = (n: Partial<NoteDeFrais>): NoteDeFrais => ({
   id: 'n1', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-02', nature: 'repas',
@@ -197,5 +205,48 @@ describe('le type du justificatif d’une note (lot L3)', () => {
     const e = await carte('Repas du 02/11/2026')
     expect(within(e).getByText(PHRASE_POUR_QUI_INCONNU)).toBeTruthy()
     expect(within(e).queryByText('Justificatif à ranger')).toBeNull()
+  })
+})
+
+// MANQ2-Q2 (A) : ce que la note dit de son justificatif, et l'attention d'une note qui le dit au nom de l'entreprise — sous le
+// drapeau de la préparée n° 41 seul ; rien ne se refuse, aucun geste de plus.
+describe('au nom de qui est le justificatif, côté cabinet (MANQ2-Q2 (A))', () => {
+  const lesNotes = () => [
+    note({ id: 'ne', motif: 'Déjeuner fictif E', justificatif_au_nom_de: 'entreprise' }),
+    note({ id: 'nb', motif: 'Déjeuner fictif B', date_depense: '2026-11-03', justificatif_au_nom_de: 'beneficiaire' }),
+    note({ id: 'nr', motif: 'Déjeuner fictif R', date_depense: '2026-11-04', etat: 'refusee', refusee_le: '2026-11-05T10:00:00Z',
+      motif_refus: 'Hors activité', justificatif_au_nom_de: 'entreprise' }),
+    note({ id: 'nn', motif: 'Déjeuner fictif N', date_depense: '2026-11-05', justificatif_au_nom_de: null }),
+  ]
+
+  it('baissé : rien n’en est dit', async () => {
+    faux.lecture = lecture(lesNotes())
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    await carte('Repas du 02/11/2026')
+    expect(screen.queryByText(/Le client dit ce justificatif/)).toBeNull()
+    expect(screen.queryByText(/Le client n’a pas dit/)).toBeNull()
+    expect(screen.queryByRole('note', { name: 'Une facture au nom de l’entreprise' })).toBeNull()
+  })
+
+  it('levé : chaque note dit ce qu’elle en dit ; l’attention sur la seule note en cours qui le dit au nom de l’entreprise', async () => {
+    faux.justificatif = true
+    faux.lecture = lecture(lesNotes())
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    const e = await carte('Repas du 02/11/2026')
+    expect(within(e).getByText('Le client dit ce justificatif une facture au nom de l’entreprise.')).toBeTruthy()
+    const attention = within(e).getByRole('note', { name: 'Une facture au nom de l’entreprise' })
+    expect(attention.textContent).toContain('art. 289 bis')
+    expect(attention.textContent).toContain('elle ne se compte qu’une fois')
+    const b = await carte('Repas du 03/11/2026')
+    expect(within(b).getByText(/au nom du bénéficiaire de la note/)).toBeTruthy()
+    expect(within(b).queryByRole('note', { name: 'Une facture au nom de l’entreprise' })).toBeNull()
+    const r = await carte('Repas du 04/11/2026')
+    expect(within(r).getByText('Le client dit ce justificatif une facture au nom de l’entreprise.')).toBeTruthy()
+    expect(within(r).queryByRole('note', { name: 'Une facture au nom de l’entreprise' })).toBeNull()
+    const n = await carte('Repas du 05/11/2026')
+    expect(within(n).getByText('Le client n’a pas dit au nom de qui est ce justificatif.')).toBeTruthy()
+    // Rien de plus à décider : les gestes d'une note soumise, et eux seuls.
+    expect(within(e).getAllByRole('button').map((x) => x.textContent)).toEqual(['Approuver', 'Refuser'])
+    expect(faux.appels).toEqual([])
   })
 })

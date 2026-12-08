@@ -356,11 +356,14 @@ begin
             or (p.policyname = 'notes_de_frais_lecture_auteur' and p.qual = '((auteur = ( SELECT auth.uid() AS uid)) AND client_du_dossier(dossier_id, ''frais''::text))')
             or (p.policyname = 'notes_de_frais_lecture_achats' and p.qual = '((etat <> ALL (ARRAY[''brouillon''::text, ''retiree''::text])) AND client_du_dossier(dossier_id, ''achats''::text))'))) = 3,
       'observe', 'relu au catalogue');
-    verdicts := verdicts || jsonb_build_object('rang', 92, 'etape', '92. les six fonctions à authenticated, ni à l''anonyme ; les deux gardes à personne ; leurs déclencheurs',
+    -- La seconde forme d'enregistrer_note_de_frais, à quinze paramètres (la préparée justificatif_au_nom_de_l_entreprise, MANQ2-Q2 (A)),
+    -- se compte avec la première quand elle est en base ; justificatifAuNomDeLEntreprise.sql la juge.
+    verdicts := verdicts || jsonb_build_object('rang', 92, 'etape', '92. les six fonctions (et la seconde forme d''enregistrer_note_de_frais, sous sa migration) à authenticated, ni à l''anonyme ; les deux gardes à personne ; leurs déclencheurs',
       'ok', (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace and p.prosecdef
                and p.proname in ('enregistrer_note_de_frais', 'soumettre_note_de_frais', 'retirer_note_de_frais',
                                  'approuver_note_de_frais', 'refuser_note_de_frais', 'rembourser_note_de_frais')
-               and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute')) = 6
+               and has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'))
+            = case when to_regprocedure('public.enregistrer_note_de_frais(uuid, uuid, integer, date, text, text, numeric, numeric, text, uuid, integer, text, integer, boolean, text)') is null then 6 else 7 end
         and (select count(*) from pg_proc p where p.pronamespace = 'public'::regnamespace
                and p.proname in ('garder_note_de_frais', 'garder_piece_d_une_note_de_frais')
                and not p.prosecdef and not has_function_privilege('authenticated', p.oid, 'execute')

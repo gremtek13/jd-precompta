@@ -6,11 +6,14 @@ import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from '../lib/droitsAcces'
-import { NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, TYPES_DE_VEHICULE } from '../lib/notesDeFrais'
+import {
+  JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, TYPES_DE_VEHICULE,
+} from '../lib/notesDeFrais'
 import type { TypeVehicule } from '../lib/baremeKilometrique'
 import {
-  confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus, confirmationDuRemboursement, confirmationDuRetrait,
-  cumulDesKilometres, detailDesKilometres, etatDuJustificatif, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote,
+  choixDuJustificatifAuNomDe, confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus,
+  confirmationDuRemboursement, confirmationDuRetrait, cumulDesKilometres, detailDesKilometres, etatDuJustificatif,
+  FACTURE_A_TON_ACTIVITE, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifAuNomDeDitAuClient,
   justificatifsCitables, LIBELLES_DES_NATURES, LIBELLES_DES_VEHICULES, montantDesKilometres, MOTS_DE_L_ETAT, NATURES_PROPOSEES,
   notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote, personneDiteAuClient, PRESENTATION_DE_MES_NOTES_DE_FRAIS,
   AUCUNE_NOTE_A_DECIDER, refusDeLaSoumission, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, saisieDuFormulaire, saisieOuverte,
@@ -33,6 +36,11 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/Deci
 // LES CASES SE LISENT DEUX FOIS (lib/notesDeFraisLecture.ts) : à la connexion pour la route, puis à la BASE avec les notes.
 // RIEN N'EST AFFIRMÉ NI OFFERT SUR UNE LECTURE ABSENTE, EN COURS OU PARTIELLE : les notes et les pièces lues en entier, sinon
 // aucune note ne s'affiche et aucun geste ne s'offre. Jamais une catégorie, un compte ni une écriture.
+//
+// MANQ2-Q2 (A) (la préparée n° 41), sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seul : la note d'une dépense dit, au choix de son auteur,
+// si son justificatif est une facture à son activité ou un ticket (ou une facture à lui comme particulier, ou au nom du salarié) ;
+// rien ne se refuse, et « Non précisé » reste offert. Baissé, ni le choix ni sa ligne, et l'enregistrement part à quatorze
+// paramètres, comme hier.
 
 const BADGE: Readonly<Record<NoteDeFrais['etat'], string>> = {
   brouillon: 'badge-neutral', soumise: 'badge-warning', approuvee: 'badge-ok', refusee: 'badge-danger', remboursee: 'badge-ok',
@@ -102,7 +110,8 @@ export default function ClientNotesDeFrais() {
   function enregistrer(f: FormulaireDeNote) {
     if (!dossierId) return
     const cle = f.noteId ?? NOUVELLE
-    void agir(cle, 'enregistrer_note_de_frais', parametresDeLEnregistrement(dossierId, f, saisieDuFormulaire(f)),
+    void agir(cle, 'enregistrer_note_de_frais',
+      parametresDeLEnregistrement(dossierId, f, saisieDuFormulaire(f), JUSTIFICATIF_AU_NOM_DE_PREVU),
       'Ton brouillon est enregistré : soumets-le quand il est prêt.', 'Ton brouillon n’est pas enregistré', () => setFormulaire(null))
   }
 
@@ -193,6 +202,7 @@ export default function ClientNotesDeFrais() {
                 const refusSoumission = gestes.soumettre ? refusDeLaSoumission(n, pieces) : null
                 const kilometres = detailDesKilometres(n)
                 const signal = signalDeLaNote(n, lesNotes, 'client')
+                const auNomDe = JUSTIFICATIF_AU_NOM_DE_PREVU ? justificatifAuNomDeDitAuClient(n) : null
                 return (
                   <li key={n.id} className="card" aria-label={`Note « ${LIBELLES_DES_NATURES[n.nature]} du ${formatDate(n.date_depense)} »`}>
                     <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
@@ -210,6 +220,7 @@ export default function ClientNotesDeFrais() {
                         Justificatif : {justificatif !== null ? <span className="nom-fichier">{justificatif.nom_fichier}</span> : 'une pièce du dossier'}
                       </p>
                     )}
+                    {auNomDe !== null && <p className="muted" style={{ margin: '4px 0' }}>{auNomDe}</p>}
                     {passagesDeLaNote(n).length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{passagesDeLaNote(n).join(' · ')}</p>}
                     {signal !== null && <p className="muted" role="note" style={{ margin: '4px 0' }}>{signal}</p>}
                     {enModification !== null ? (
@@ -375,7 +386,19 @@ function FormulaireDeLaNote({ f, lesNotes, pieces, moi, dossierId, achats, aujou
               ))}
             </select>
           </label>
+          {JUSTIFICATIF_AU_NOM_DE_PREVU && (
+            <label className="field" style={{ flex: '1 1 260px' }}>
+              Ce justificatif est
+              <select value={f.justificatifAuNomDe} disabled={occupe}
+                onChange={(e) => changer({ ...f, justificatifAuNomDe: e.target.value as FormulaireDeNote['justificatifAuNomDe'] })}>
+                {choixDuJustificatifAuNomDe(f.pourUnSalarie).map((c) => <option key={c.valeur} value={c.valeur}>{c.libelle}</option>)}
+              </select>
+            </label>
+          )}
         </div>
+      )}
+      {JUSTIFICATIF_AU_NOM_DE_PREVU && !kilometres && f.justificatifAuNomDe === 'entreprise' && (
+        <p className="muted" role="note" style={{ margin: '4px 0' }}>{FACTURE_A_TON_ACTIVITE}</p>
       )}
       {!kilometres && citables.length === 0 && (
         <p className="muted" style={{ margin: '4px 0' }}>

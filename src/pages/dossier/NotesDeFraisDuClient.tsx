@@ -3,11 +3,11 @@ import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
-import { NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
+import { JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
 import {
-  confirmationDeLApprobation, confirmationDuRefus, confirmationDuRemboursement, detailDesKilometres, gestesDeLaNote,
-  LIBELLES_DES_NATURES, MOTS_DE_L_ETAT, notesAMontrer, passagesDeLaNote, personneDiteAuCabinet, signalDeLaNote,
-  type NoteDeFrais,
+  attentionDuJustificatifAuNomDe, confirmationDeLApprobation, confirmationDuRefus, confirmationDuRemboursement,
+  detailDesKilometres, gestesDeLaNote, justificatifAuNomDeDitAuCabinet, LIBELLES_DES_NATURES, MOTS_DE_L_ETAT, notesAMontrer,
+  passagesDeLaNote, personneDiteAuCabinet, signalDeLaNote, type NoteDeFrais,
 } from '../../lib/notesDeFraisVue'
 import { lireLesNotesDeFraisDuDossier, type NotesDeFraisDuDossierLues } from '../../lib/notesDeFraisLecture'
 import {
@@ -31,6 +31,11 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../../components/D
 // l'exploitant ; « Achat » pour celle d'un salarié, qui compte à son remboursement — et signale une pièce rangée autrement,
 // sans rien changer : le cabinet décide en validant la pièce. `mode` : le modèle comptable que la page a lu, sans défaut (null :
 // il ne s'est pas relu, et le type ne se dit pas).
+//
+// MANQ2-Q2 (A) (la préparée n° 41), sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seul : la section dit ce que la note dit de son
+// justificatif — au nom de l'entreprise, au nom du bénéficiaire, ou rien —, et, d'une note qui le dit au nom de l'entreprise, une
+// attention : la même facture peut arriver par la plateforme de réception du client (FE-109 ; CGI, art. 289 bis). Rien ne se
+// refuse ni ne s'écrit ; le cabinet ne saisit pas de note (B7).
 
 const BADGE: Readonly<Record<NoteDeFrais['etat'], string>> = {
   brouillon: 'badge-neutral', soumise: 'badge-warning', approuvee: 'badge-ok', refusee: 'badge-danger', remboursee: 'badge-ok',
@@ -140,6 +145,8 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                   const signal = signalDeLaNote(n, lesNotes, 'cabinet')
                   const rangement = rangementDuJustificatif(n, justificatif, achats, mode)
                   const suite = suiteDuRemboursement(pourQuiEstLaNote(n, achats), mode)
+                  const auNomDe = JUSTIFICATIF_AU_NOM_DE_PREVU ? justificatifAuNomDeDitAuCabinet(n) : null
+                  const attention = JUSTIFICATIF_AU_NOM_DE_PREVU ? attentionDuJustificatifAuNomDe(n) : null
                   return (
                     <li key={n.id} aria-label={`Note « ${LIBELLES_DES_NATURES[n.nature]} du ${formatDate(n.date_depense)} »`}
                       style={{ borderTop: '1px solid var(--color-border)', paddingTop: 8 }}>
@@ -159,6 +166,13 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
                             ? <><span className="nom-fichier">{justificatif.nom_fichier}</span>{justificatif.statut === 'a_valider' ? ' (à valider)' : ''}</>
                             : 'une pièce du dossier qui ne s’est pas relue'}
                         </p>
+                      )}
+                      {auNomDe !== null && <p className="muted" style={{ margin: '4px 0' }}>{auNomDe}</p>}
+                      {attention !== null && (
+                        <div role="note" aria-label="Une facture au nom de l’entreprise" style={{ margin: '4px 0' }}>
+                          <span className="badge badge-warning">Peut arriver par la plateforme</span>
+                          <p className="muted" style={{ margin: '2px 0' }}>{attention}</p>
+                        </div>
                       )}
                       {passagesDeLaNote(n).length > 0 && <p className="muted" style={{ margin: '4px 0' }}>{passagesDeLaNote(n).join(' · ')}</p>}
                       {signal !== null && <p className="muted" role="note" style={{ margin: '4px 0' }}>{signal}</p>}
