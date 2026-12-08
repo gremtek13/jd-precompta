@@ -3,6 +3,7 @@ import type { MouvementBancaire } from './affectationBanque'
 import { caseDuPoste } from './cases2035'
 import {
   cibleDesIndemnitesJournalieres, detailDesIndemnitesJournalieres, indemnitesJournalieresAVerifier, INDEMNITES_NOMMEES,
+  PHRASE_DU_CONTRAT_MADELIN,
   LIBELLE_INDEMNITES_JOURNALIERES_A_VERIFIER, POSTE_DES_INDEMNITES_JOURNALIERES, type PieceDeLIndemnite,
 } from './indemnitesJournalieresDUneAld'
 import { accorderLeGroupe } from './pluriel'
@@ -88,6 +89,10 @@ describe('indemnitesJournalieresAVerifier', () => {
     expect(detail).toContain('affection de longue durée')
     expect(detail).toMatch(/le mouvement du 10\/03\/2026 \(1\s240,00\s€, catégorie « Indemnités journalières »\)/)
     expect(detail).not.toMatch(/CPAM|DUPONT/)
+    // COTIS6Q1-Q1 (B) : le contrat Madelin, imposable même à déduction plafonnée — et rien d'un contrat non déduit, sans source.
+    expect(detail).toContain(PHRASE_DU_CONTRAT_MADELIN)
+    expect(PHRASE_DU_CONTRAT_MADELIN).toContain('BOI-BNC-BASE-40-60-50-30, § 10')
+    expect(detail).not.toMatch(/non déduit|pas été déduit/)
     expect(detailDesIndemnitesJournalieres([])).toBeUndefined()
     const beaucoup = cherche({ lignes: Array.from({ length: INDEMNITES_NOMMEES + 2 }, (_, i) => mouvement({ id: `m${i}` })) })
     expect(detailDesIndemnitesJournalieres(beaucoup)).toContain('et 2 de plus')
