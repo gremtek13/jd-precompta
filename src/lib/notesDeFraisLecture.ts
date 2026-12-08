@@ -1,7 +1,7 @@
 import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
-import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
+import { JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
 import type { NoteDeFrais, PieceDeLAuteur } from './notesDeFraisVue'
 import type { TypePiece } from './types'
 import { NOTES_DE_FRAIS_SANS_OBJET, type NotesDeFraisDesControles } from './notesDeFraisEnComptabilite'
@@ -12,6 +12,16 @@ import { NOTES_DE_FRAIS_SANS_OBJET, type NotesDeFraisDesControles } from './note
 // migration, la table n'existe pas.
 
 const COLONNES_NOTE = 'id, dossier_id, auteur, beneficiaire_salarie, date_depense, nature, motif, montant_ttc, montant_tva, distance_km, vehicule_type, puissance_fiscale, electrique, piece_id, etat, version, cree_le, soumise_le, approuvee_le, refusee_le, motif_refus, remboursee_le, date_remboursement, moyen_remboursement'
+
+const COLONNES_NOTE_ET_SON_JUSTIFICATIF = 'id, dossier_id, auteur, beneficiaire_salarie, date_depense, nature, motif, montant_ttc, montant_tva, distance_km, vehicule_type, puissance_fiscale, electrique, piece_id, etat, version, cree_le, soumise_le, approuvee_le, refusee_le, motif_refus, remboursee_le, date_remboursement, moyen_remboursement, justificatif_au_nom_de'
+
+/** Les colonnes lues d'une note : celles de B7, plus `justificatif_au_nom_de` sous son drapeau seul (MANQ2-Q2 (A), la préparée
+ *  n° 41) — la nommer avant sa migration ferait refuser toute la lecture par PostgREST. `justificatifEnBase` sans défaut. Le
+ *  type annoncé est la forme la plus large : la colonne absente de la ligne se lit absente (`justificatif_au_nom_de` facultatif
+ *  dans `NoteDeFrais`). */
+export function colonnesDeLaNote(justificatifEnBase: boolean): typeof COLONNES_NOTE_ET_SON_JUSTIFICATIF {
+  return (justificatifEnBase ? COLONNES_NOTE_ET_SON_JUSTIFICATIF : COLONNES_NOTE) as typeof COLONNES_NOTE_ET_SON_JUSTIFICATIF
+}
 const COLONNES_PIECE = 'id, dossier_id, nom_fichier, statut, uploaded_by, date_piece, montant_ttc, created_at'
 
 const echec = <T>(motif: string): LectureComplete<T> => ({ lignes: [], complete: false, motif })
@@ -44,7 +54,7 @@ export async function lireMesNotesDeFrais(dossierId: string, moi: string): Promi
     const [droits, lesNotes, pieces] = await Promise.all([
       supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId }),
       lireTout<NoteDeFrais>((debut, fin) =>
-        supabase.from('notes_de_frais').select(COLONNES_NOTE, { count: 'exact' })
+        supabase.from('notes_de_frais').select(colonnesDeLaNote(JUSTIFICATIF_AU_NOM_DE_PREVU), { count: 'exact' })
           .eq('dossier_id', dossierId).order('cree_le').order('id').range(debut, fin)),
       lireTout<PieceDeLAuteur>((debut, fin) =>
         supabase.from('pieces').select(COLONNES_PIECE, { count: 'exact' })
@@ -119,7 +129,7 @@ export async function lireLesNotesDeFraisDuDossier(dossierId: string): Promise<N
   const acces = await lireLesAcces(dossierId)
   try {
     const lues = await lireTout<NoteDeFrais>((debut, fin) =>
-      supabase.from('notes_de_frais').select(COLONNES_NOTE, { count: 'exact' })
+      supabase.from('notes_de_frais').select(colonnesDeLaNote(JUSTIFICATIF_AU_NOM_DE_PREVU), { count: 'exact' })
         .eq('dossier_id', dossierId).order('cree_le').order('id').range(debut, fin))
     const lesNotes = lues.complete ? duDossier(lues, dossierId) : lues
     if (!lesNotes.complete) return { dossierId, lesNotes, justificatifs: echec(lesNotes.motif ?? 'les notes de frais n’ont pas été lues'), acces }

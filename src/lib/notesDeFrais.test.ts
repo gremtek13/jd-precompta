@@ -4,12 +4,12 @@ import { describe, expect, it } from 'vitest'
 import { indemniteKilometriqueCentimes } from './baremeKilometrique'
 import { racinesDuDirigeantNonAssocieSelon } from './dirigeantAu468'
 import {
-  centimesDesKilometres, depassementDeLaPremiereTranche, ETATS_DES_NOTES, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS,
-  NOTES_DE_FRAIS_PREVUES, REFUS_DES_NOTES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, ROLE_DU_PERSONNEL, type SaisieDeNote,
-  TABLES_DES_NOTES_DE_FRAIS,
+  centimesDesKilometres, depassementDeLaPremiereTranche, ETATS_DES_NOTES, JUSTIFICATIF_AU_NOM_DE_PREVU, JUSTIFICATIFS_AU_NOM_DE,
+  MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS, NOTES_DE_FRAIS_PREVUES, REFUS_DES_NOTES, REFUS_DU_JUSTIFICATIF_AU_NOM_DE,
+  REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie, ROLE_DU_PERSONNEL, type SaisieDeNote, TABLES_DES_NOTES_DE_FRAIS,
 } from './notesDeFrais'
 import { ROLES_COMPTABLES } from './planComptable'
-import { motifDeDefinition } from '../test/schema'
+import { migrationRangee, motifDeDefinition } from '../test/schema'
 
 // LES NOTES DE FRAIS (ligne 51.5, B7) : le module confronté au texte de la migration (en production depuis le 03/12/2026), à
 // son essai et à celui du plan comptable — les mots et l'ordre des refus, les listes fermées, le rôle du personnel et
@@ -210,5 +210,120 @@ describe('le rôle du personnel au catalogue (MEG2-Q7, B7-Q4)', () => {
       expect(createHash('md5').update(texte, 'utf8').digest('hex'), nom).toBe(epinglee)
     }
     expect(ESSAI_DU_PLAN).toContain("m.name = 'notes_de_frais'")
+  })
+})
+
+// MANQ2-Q2 (A) — LA PRÉPARÉE N° 41 (`justificatif_au_nom_de_l_entreprise`) : une colonne de la note, une liste fermée de deux
+// valeurs, nulle quand rien n'en est dit ; une SECONDE forme d'`enregistrer_note_de_frais`, à quinze paramètres, qui est celle
+// de B7 aux seuls remplacements nommés ci-dessous — la forme à quatorze reste, son empreinte vérifiée en tête et en fin.
+const NOM_41 = '20261208110000_justificatif_au_nom_de_l_entreprise.sql'
+const PREPAREE_41 = readFileSync(new URL(NOM_41, PREPAREES), 'utf8')
+const RETOUR_41 = readFileSync(new URL('retour/20261208110100_retour_justificatif_au_nom_de_l_entreprise.sql', PREPAREES), 'utf8')
+const ESSAI_41 = readFileSync(new URL('supabase/essais/justificatifAuNomDeLEntreprise.sql', RACINE), 'utf8')
+const SIGNATURE_15 = 'public.enregistrer_note_de_frais(uuid, uuid, integer, date, text, text, numeric, numeric, text, uuid, integer, text, integer, boolean, text)'
+
+/** La forme à quinze paramètres, telle que la préparée l'écrit : de son `create function` à la fin de son corps. */
+function corpsA15(): string {
+  const debut = PREPAREE_41.search(/create function public\.enregistrer_note_de_frais\(/i)
+  expect(debut).toBeGreaterThanOrEqual(0)
+  return PREPAREE_41.slice(debut, PREPAREE_41.indexOf('\n$$;', debut))
+}
+
+/** Les remplacements qui font de la forme de B7 celle à quinze paramètres, et eux seuls (scratchpad : composer.py). */
+const REMPLACEMENTS_41: readonly (readonly [string, string])[] = [
+  ['p_distance_km integer, p_vehicule_type text, p_puissance_fiscale integer, p_electrique boolean)\n  returns public.notes_de_frais',
+    'p_distance_km integer, p_vehicule_type text, p_puissance_fiscale integer, p_electrique boolean,\n  p_justificatif_au_nom_de text)\n  returns public.notes_de_frais'],
+  ["    if p_piece_id is not null then\n      raise exception 'Des kilomètres ne citent pas de justificatif",
+    "    if p_piece_id is not null or p_justificatif_au_nom_de is not null then\n      raise exception 'Des kilomètres ne citent pas de justificatif"],
+  ['  end if;\n  -- 6. Le justificatif : une pièce',
+    "  end if;\n"
+    + "  -- 5 bis (MANQ2-Q2 (A)). Au nom de qui est le justificatif : une facture au nom de l'entreprise (« entreprise »), ou un ticket —\n"
+    + "  --    ou une facture — au nom du bénéficiaire de la note (« beneficiaire ») ; nul, rien n'en est dit. Des kilomètres n'en disent\n"
+    + "  --    rien (ci-dessus, sous le refus d'un justificatif cité) ; une autre valeur se refuse ici, avant le jugement de la pièce.\n"
+    + "  if p_justificatif_au_nom_de is not null and p_justificatif_au_nom_de not in ('entreprise', 'beneficiaire') then\n"
+    + `    raise exception '${enSql(REFUS_DU_JUSTIFICATIF_AU_NOM_DE)}'\n`
+    + "      using errcode = '22023';\n"
+    + '  end if;\n'
+    + '  -- 6. Le justificatif : une pièce'],
+  ['montant_tva, distance_km, vehicule_type, puissance_fiscale, electrique, piece_id)',
+    'montant_tva, distance_km, vehicule_type, puissance_fiscale, electrique, piece_id,\n                                       justificatif_au_nom_de)'],
+  ['p_distance_km, p_vehicule_type, p_puissance_fiscale, p_electrique, p_piece_id)',
+    'p_distance_km, p_vehicule_type, p_puissance_fiscale, p_electrique, p_piece_id,\n            p_justificatif_au_nom_de)'],
+  ['           piece_id = p_piece_id, version = version + 1, modifiee_le = now()',
+    '           piece_id = p_piece_id, justificatif_au_nom_de = p_justificatif_au_nom_de, version = version + 1,\n           modifiee_le = now()'],
+]
+
+describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41)', () => {
+  it('le drapeau suit l’export, et il est baissé', () => {
+    expect(JUSTIFICATIF_AU_NOM_DE_PREVU).toBe(migrationRangee('justificatif_au_nom_de_l_entreprise'))
+    expect(JUSTIFICATIF_AU_NOM_DE_PREVU).toBe(false)
+  })
+
+  it('la colonne, nulle permise, et ses deux contraintes : la liste fermée du module, rien pour des kilomètres', () => {
+    expect(PREPAREE_41).toContain('  add column justificatif_au_nom_de text,\n')
+    const m = /add constraint notes_de_frais_justificatif_au_nom_de check \(justificatif_au_nom_de in \(([^)]*)\)\)/.exec(PREPAREE_41)
+    expect(m).not.toBeNull()
+    expect([...m![1].matchAll(/'([a-z_]+)'/g)].map((x) => x[1])).toEqual([...JUSTIFICATIFS_AU_NOM_DE])
+    expect(PREPAREE_41).toContain("add constraint notes_de_frais_justificatif_des_kilometres check (nature <> 'kilometres' or justificatif_au_nom_de is null);")
+    expect(PREPAREE_41).not.toMatch(/justificatif_au_nom_de text not null/i)
+  })
+
+  it('la forme à quinze paramètres est celle de B7 aux seuls remplacements nommés', () => {
+    let texte = corpsA15()
+    for (const [avant, apres] of REMPLACEMENTS_41) {
+      expect(texte.split(apres).length - 1, apres.slice(0, 60)).toBe(1)
+      texte = texte.replace(apres, avant)
+    }
+    expect(texte).toBe(corps('enregistrer_note_de_frais'))
+  })
+
+  it('la garde nomme l’empreinte de la forme à quatorze en production, en tête et en fin ; la forme à quinze n’a aucun défaut', () => {
+    const b7 = corps('enregistrer_note_de_frais')
+    const prosrc = `${b7.slice(b7.indexOf('$$') + 2)}\n`
+    const empreinte = createHash('md5').update(prosrc, 'utf8').digest('hex')
+    expect(empreinte).toBe('d4cbde011d0ee3057438f39ef39be72c')
+    expect(PREPAREE_41.split(empreinte).length - 1).toBe(2)
+    expect(corpsA15()).not.toMatch(/\bdefault\b/i)
+    expect(PREPAREE_41).toContain(`revoke execute on function ${SIGNATURE_15} from public, anon;`)
+    expect(PREPAREE_41).toContain(`grant execute on function ${SIGNATURE_15} to authenticated;`)
+    expect(PREPAREE_41).not.toMatch(/create\s+or\s+replace/i)
+    expect(PREPAREE_41).not.toMatch(/\b(drop|truncate|delete\s+from)\b/i)
+    expect(PREPAREE_41).not.toMatch(/\bcreate\s+policy\b|\bgrant\s+(select|insert|update|delete)\b/i)
+  })
+
+  it('ses refus : le mot du module, à sa place dans l’ordre de la forme à quinze, et dans l’essai', () => {
+    const R = REFUS_DES_NOTES
+    expect(PREPAREE_41).toContain(enSql(REFUS_DU_JUSTIFICATIF_AU_NOM_DE))
+    expect(ESSAI_41).toContain(enSql(REFUS_DU_JUSTIFICATIF_AU_NOM_DE))
+    const texte = corpsA15()
+    const ordre = [R.tvaDesKilometres, R.justificatifDesKilometres, R.pasUnVehicule, R.ttc, R.tva, REFUS_DU_JUSTIFICATIF_AU_NOM_DE,
+      R.justificatifDeLAuteur, R.justificatifValide, R.justificatifCite]
+    const rangs = ordre.map((m) => texte.indexOf(enSql(m)))
+    for (const [i, r] of rangs.entries()) expect(r, ordre[i]).toBeGreaterThanOrEqual(0)
+    expect([...rangs].sort((a, b) => a - b)).toEqual(rangs)
+  })
+
+  it('le retour, à coller, ne retire que ce que la préparée a posé', () => {
+    const sans = RETOUR_41.replace(/--[^\n]*/g, '')
+    // Un `drop function` court jusqu'au point-virgule (sa signature porte des virgules) ; un retrait de l'`alter table`, jusqu'à
+    // sa virgule.
+    expect([...sans.matchAll(/\bdrop\s+(function\s+[^;]+|\w+\s+[^,;\n]+)/gi)].map((m) => m[1].trim())).toEqual([
+      `function ${SIGNATURE_15}`,
+      'constraint notes_de_frais_justificatif_des_kilometres',
+      'constraint notes_de_frais_justificatif_au_nom_de',
+      'column justificatif_au_nom_de',
+    ])
+  })
+
+  it('la saisie : nulle ou l’une des deux valeurs passe ; une autre se refuse après le montant, avant le justificatif', () => {
+    const R = REFUS_DES_NOTES
+    expect(refusDeLaSaisie({ ...SAISIE, justificatifAuNomDe: null }, CONTEXTE)).toBeNull()
+    expect(refusDeLaSaisie({ ...SAISIE, justificatifAuNomDe: 'entreprise' }, CONTEXTE)).toBeNull()
+    expect(refusDeLaSaisie({ ...SAISIE, justificatifAuNomDe: 'beneficiaire' }, CONTEXTE)).toBeNull()
+    expect(refusDeLaSaisie({ ...SAISIE, justificatifAuNomDe: 'salarie' }, CONTEXTE)).toBe(REFUS_DU_JUSTIFICATIF_AU_NOM_DE)
+    expect(refusDeLaSaisie({ ...SAISIE, montantTtc: 24.505, justificatifAuNomDe: 'salarie' }, CONTEXTE)).toBe(R.ttc)
+    expect(refusDeLaSaisie({ ...SAISIE, pieceId: 'p', justificatifAuNomDe: 'salarie' }, CONTEXTE)).toBe(REFUS_DU_JUSTIFICATIF_AU_NOM_DE)
+    expect(refusDeLaSaisie({ ...KM, justificatifAuNomDe: 'entreprise' }, CONTEXTE)).toBe(R.justificatifDesKilometres)
+    expect(refusDeLaSaisie({ ...KM, justificatifAuNomDe: null }, CONTEXTE)).toBeNull()
   })
 })

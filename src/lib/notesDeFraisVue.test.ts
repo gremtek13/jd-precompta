@@ -2,8 +2,10 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { motsDuCabinet } from './espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS, LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from './droitsAcces'
-import { REFUS_DES_NOTES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie } from './notesDeFrais'
+import { JUSTIFICATIFS_AU_NOM_DE, REFUS_DES_NOTES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU, refusDeLaSaisie } from './notesDeFrais'
 import {
+  attentionDuJustificatifAuNomDe, choixDuJustificatifAuNomDe, FACTURE_A_TON_ACTIVITE, justificatifAuNomDeDitAuCabinet,
+  justificatifAuNomDeDitAuClient,
   confirmationDeLApprobation, confirmationDeLaSoumission, confirmationDuRefus, confirmationDuRemboursement, confirmationDuRetrait,
   cumulDesKilometres, etatDuJustificatif, formulaireDeLaNote, formulaireNeuf, gestesDeLaNote, justificatifsCitables,
   mesNotesDeFraisOuvertes, saisieOuverte, SANS_LA_SAISIE, AUCUNE_NOTE_A_DECIDER, montantDesKilometres, notesAMontrer, parametresDeLEnregistrement, passagesDeLaNote,
@@ -18,6 +20,8 @@ import {
 
 const SCHEMA = new URL('../../supabase/schema/', import.meta.url)
 const MIGRATION = readFileSync(new URL(readdirSync(SCHEMA).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!, SCHEMA), 'utf8')
+// MANQ2-Q2 (A) : la préparée n° 41, qui ajoute la forme à quinze paramètres.
+const PREPAREE_41 = readFileSync(new URL('../../supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql', import.meta.url), 'utf8')
 
 const note = (n: Partial<NoteDeFrais>): NoteDeFrais => ({
   id: 'n1', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-02', nature: 'repas',
@@ -111,10 +115,25 @@ describe('le formulaire, tel qu’il part', () => {
     const entete = /create function public\.enregistrer_note_de_frais\(([^)]*)\)/i.exec(MIGRATION)![1]
     const noms = [...entete.matchAll(/\b(p_[a-z_]+)\s/g)].map((m) => m[1])
     const f = formulaireDeLaNote(note({ version: 4 }))
-    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f))
+    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), false)
     expect(Object.keys(p)).toEqual(noms)
     expect(p).toMatchObject({ p_note_id: 'n1', p_version_lue: 4, p_montant_ttc: 24.5, p_montant_tva: 2.23, p_piece_id: 'p1' })
     expect(formulaireDeLaNote(km({})).ttc).toBe('')
+  })
+
+  it('le justificatif dit en base (MANQ2-Q2 (A)) : les quinze paramètres de la forme de la préparée n° 41, dans son ordre', () => {
+    const entete = /create function public\.enregistrer_note_de_frais\(([^)]*)\)/i.exec(PREPAREE_41)![1]
+    const noms = [...entete.matchAll(/\b(p_[a-z_]+)\s/g)].map((m) => m[1])
+    expect(noms).toHaveLength(15)
+    const f = formulaireDeLaNote(note({ version: 4, justificatif_au_nom_de: 'entreprise' }))
+    const p = parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), true)
+    expect(Object.keys(p)).toEqual(noms)
+    expect(p.p_justificatif_au_nom_de).toBe('entreprise')
+    // Rien n'en est dit : le paramètre part nul, et la forme à quinze le garde nul.
+    const neuf = formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '10' })
+    expect(parametresDeLEnregistrement('d1', neuf, saisieDuFormulaire(neuf), true).p_justificatif_au_nom_de).toBeNull()
+    // Le drapeau baissé : la forme de B7, à l'octet — la valeur saisie ne part pas.
+    expect(parametresDeLEnregistrement('d1', f, saisieDuFormulaire(f), false)).not.toHaveProperty('p_justificatif_au_nom_de')
   })
 })
 
@@ -227,5 +246,82 @@ describe('les mots', () => {
   it('un brouillon retiré ne se montre plus ; les plus récentes d’abord', () => {
     const notes = [note({ id: 'a', date_depense: '2026-10-01' }), note({ id: 'b', etat: 'retiree', piece_id: null }), note({ id: 'c', date_depense: '2026-11-05' })]
     expect(notesAMontrer(notes).map((n) => n.id)).toEqual(['c', 'a'])
+  })
+})
+
+describe('au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109)', () => {
+  it('le formulaire : vide d’emblée, relu de la note, et nul pour des kilomètres, tel qu’il part', () => {
+    expect(formulaireNeuf('2026-11-11').justificatifAuNomDe).toBe('')
+    expect(formulaireDeLaNote(note({})).justificatifAuNomDe).toBe('')
+    expect(formulaireDeLaNote(note({ justificatif_au_nom_de: null })).justificatifAuNomDe).toBe('')
+    expect(formulaireDeLaNote(note({ justificatif_au_nom_de: 'beneficiaire' })).justificatifAuNomDe).toBe('beneficiaire')
+    const f = formulaire({ nature: 'repas', motif: 'Déjeuner', ttc: '10' })
+    expect(saisieDuFormulaire(f).justificatifAuNomDe).toBeNull()
+    expect(saisieDuFormulaire({ ...f, justificatifAuNomDe: 'entreprise' }).justificatifAuNomDe).toBe('entreprise')
+    const k = formulaire({ nature: 'kilometres', motif: 'Visite', distance: '45', vehicule: 'voiture', puissance: '3', electrique: 'non' })
+    expect(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }).justificatifAuNomDe).toBeNull()
+    expect(refusDeLaSaisie(saisieDuFormulaire({ ...k, justificatifAuNomDe: 'entreprise' }),
+      { aujourdHui: '2026-11-11', achats: false, justificatif: null })).toBeNull()
+  })
+
+  it('les choix du client : « Non précisé » d’abord, puis les deux valeurs de la base, dans son ordre', () => {
+    for (const salarie of [false, true]) {
+      const choix = choixDuJustificatifAuNomDe(salarie)
+      expect(choix.map((c) => c.valeur)).toEqual(['', ...JUSTIFICATIFS_AU_NOM_DE])
+      expect(choix[0].libelle).toBe('Non précisé')
+    }
+    expect(choixDuJustificatifAuNomDe(true)[2].libelle).toContain('au nom du salarié')
+    expect(choixDuJustificatifAuNomDe(false)[2].libelle).toContain('à toi comme particulier')
+  })
+
+  it('ce que la note dit, au client : rien pour des kilomètres ni d’une note qui ne dit rien', () => {
+    expect(justificatifAuNomDeDitAuClient(note({}))).toBeNull()
+    expect(justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: null }))).toBeNull()
+    expect(justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'entreprise' }))).toBe('Ce justificatif est une facture à ton activité.')
+    expect(justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'beneficiaire' }))).toContain('à toi comme particulier')
+    expect(justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'beneficiaire', beneficiaire_salarie: 'Salarié fictif' })))
+      .toContain('au nom du salarié')
+    expect(justificatifAuNomDeDitAuClient(km({ justificatif_au_nom_de: 'entreprise' }))).toBeNull()
+  })
+
+  it('ce que la note dit, au cabinet : aussi qu’elle n’en dit rien ; rien pour des kilomètres', () => {
+    expect(justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: 'entreprise' }))).toBe('Le client dit ce justificatif une facture au nom de l’entreprise.')
+    expect(justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: 'beneficiaire' }))).toContain('au nom du bénéficiaire de la note')
+    expect(justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: null }))).toBe('Le client n’a pas dit au nom de qui est ce justificatif.')
+    expect(justificatifAuNomDeDitAuCabinet(km({}))).toBeNull()
+  })
+
+  it('l’attention du cabinet : une note soumise, approuvée ou remboursée qui le dit au nom de l’entreprise, et elle seule', () => {
+    for (const etat of ['soumise', 'approuvee', 'remboursee'] as const) {
+      const a = attentionDuJustificatifAuNomDe(note({ etat, justificatif_au_nom_de: 'entreprise' }))
+      expect(a, etat).toContain('art. 289 bis')
+      expect(a, etat).toContain('1er septembre 2027')
+      expect(a, etat).toContain('elle ne se compte qu’une fois')
+    }
+    for (const etat of ['brouillon', 'refusee', 'retiree'] as const) {
+      expect(attentionDuJustificatifAuNomDe(note({ etat, justificatif_au_nom_de: 'entreprise' })), etat).toBeNull()
+    }
+    expect(attentionDuJustificatifAuNomDe(note({ etat: 'soumise', justificatif_au_nom_de: 'beneficiaire' }))).toBeNull()
+    expect(attentionDuJustificatifAuNomDe(note({ etat: 'soumise', justificatif_au_nom_de: null }))).toBeNull()
+    expect(attentionDuJustificatifAuNomDe(note({ etat: 'soumise' }))).toBeNull()
+    expect(attentionDuJustificatifAuNomDe(km({ etat: 'soumise', justificatif_au_nom_de: 'entreprise' }))).toBeNull()
+  })
+
+  it('les mots du client n’ont pas ceux du cabinet ; ceux du cabinet ne tutoient pas', () => {
+    const auClient = [
+      ...choixDuJustificatifAuNomDe(false).map((c) => c.libelle), ...choixDuJustificatifAuNomDe(true).map((c) => c.libelle),
+      FACTURE_A_TON_ACTIVITE,
+      justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'entreprise' }))!,
+      justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'beneficiaire' }))!,
+      justificatifAuNomDeDitAuClient(note({ justificatif_au_nom_de: 'beneficiaire', beneficiaire_salarie: 'Salarié fictif' }))!,
+    ]
+    expect(auClient.flatMap(motsDuCabinet)).toEqual([])
+    const auCabinet = [
+      justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: 'entreprise' }))!,
+      justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: 'beneficiaire' }))!,
+      justificatifAuNomDeDitAuCabinet(note({ justificatif_au_nom_de: null }))!,
+      attentionDuJustificatifAuNomDe(note({ etat: 'soumise', justificatif_au_nom_de: 'entreprise' }))!,
+    ]
+    for (const texte of auCabinet) expect(texte).not.toMatch(/(?<![\p{L}])(tu|toi|ton|ta|tes|te)(?![\p{L}])/iu)
   })
 })

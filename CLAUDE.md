@@ -1161,7 +1161,8 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
     la fiche d'une pièce d'achat) → « B5 : LES ACHATS DU CLIENT, À L'ÉCRAN » ; B7 en production depuis le 03/12/2026 (288, `notes_de_frais`,
     le rôle `personnel` au 421000, `NOTES_DE_FRAIS_PREVUES` levé ; B7-Q1 à Q4 ; le refus d'une note libère son justificatif, en production depuis
     le 04/12/2026, 295, par l'outil, `refus_libere_le_justificatif`, `REFUS_LIBERE_LE_JUSTIFICATIF_PREVU` levé, NDFREF-Q1 (A) → « NDFREF EN PRODUCTION (295) »), ses écrans (B8) sous le même drapeau, la case
-    dite par l'onglet Accès → « B7 : LES NOTES DE FRAIS, EN BASE », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) » ;
+    dite par l'onglet Accès → « B7 : LES NOTES DE FRAIS, EN BASE », « CINQ MIGRATIONS EN PRODUCTION (285 À 289) » ; la note dit si son justificatif est une facture au nom de l'entreprise ou un ticket au nom
+    du bénéficiaire, au choix de son auteur, et le cabinet en lit une attention, rien refusé (MANQ2-Q2 (A), FE-109 : la préparée 41, `notes_de_frais.justificatif_au_nom_de` et une seconde forme d'`enregistrer_note_de_frais` à quinze paramètres, `JUSTIFICATIF_AU_NOM_DE_PREVU` baissé) → « 08/12/2026 — MANQ2-Q2 (A) » ;
     « LE RAPPROCHEMENT PROPOSÉ PAR L'ENCAISSEMENT (C6, LIGNE 51.5) »,
     « TROIS CASES DE PLUS : « ACHATS », « NOTES DE FRAIS », « DOCUMENTS » (B1, LIGNE 51.5) ».
   - Du premier groupe, faits : A1 à A6 (sauf ce qui suit). Restent, dans l'ordre recommandé : A4B3-Q6 (la ligne

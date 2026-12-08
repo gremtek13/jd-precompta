@@ -158,9 +158,12 @@ create table public.operations_inventaire (
   constraint operations_inventaire_exercice check (exercice >= 2000 and exercice <= 2100),
   constraint operations_inventaire_nature check (
     nature = any (array['cca', 'pca', 'fnp', 'fae', 'charge_a_payer', 'produit_a_recevoir', 'provision'])),
-  -- La classe du compte de résultat suit la nature ; celle d'une provision, sa contrainte à elle (INV4).
+  -- La classe du compte de résultat suit la nature ; celle d'une provision, sa contrainte à elle (INV4). Les deux comptes, des
+  -- chiffres d'une classe 1 à 8, trois au moins : la forme que la base exige de tout compte du brouillon, où leurs écritures
+  -- vont (`ecritures_brouillon_compte_au_plan_general`, en production depuis le 08/12/2026, 302, PCG3-Q4 (A) ; alignée le
+  -- 08/12/2026) — une ligne réinsérée par la restauration ne passe plus une classe 0 ou 9 que le brouillon refuserait.
   constraint operations_inventaire_comptes check (
-    compte_resultat ~ '^[0-9]{3,}$' and compte_regularisation ~ '^[0-9]{3,}$'
+    compte_resultat ~ '^[1-8][0-9]{2,}$' and compte_regularisation ~ '^[1-8][0-9]{2,}$'
     and (nature = 'provision'
          or (nature = any (array['cca', 'fnp', 'charge_a_payer']) and left(compte_resultat, 1) = '6')
          or (nature = any (array['pca', 'fae', 'produit_a_recevoir']) and left(compte_resultat, 1) = '7'))),

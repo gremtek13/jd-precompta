@@ -329,6 +329,14 @@ begin
   perform pg_temp.verdict('IV-E1. le membre n''insère pas de régularisation en direct (la RLS)', issue, issue like '42501 %');
   issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, cree_par) values (%L, 2025, ''cca'', ''616000'', ''486000'', 100, ''restauration'', %L) returning id::text', da, chef));
   perform pg_temp.verdict('IV-E2. le super-administrateur réinsère (la porte de la restauration, le contrôle positif)', issue, issue like 'OK %');
+  -- La forme des deux comptes (08/12/2026) : des chiffres d'une classe 1 à 8, comme tout compte du brouillon (302) ; la
+  -- restauration ne réinsère pas une classe 9 ni une classe 0, que les fonctions ne composent jamais.
+  issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, cree_par) values (%L, 2025, ''cca'', ''616000'', ''986000'', 100, ''restauration'', %L) returning id::text', da, chef));
+  perform pg_temp.verdict('IV-E2b. la restauration ne réinsère pas un compte de régularisation de la classe 9 (23514)', issue,
+    issue = '23514 new row for relation "operations_inventaire" violates check constraint "operations_inventaire_comptes"');
+  issue := pg_temp.tente(chef, format('insert into operations_inventaire (dossier_id, exercice, nature, compte_resultat, compte_regularisation, montant_centimes, objet, cree_par) values (%L, 2025, ''cca'', ''616000'', ''086000'', 100, ''restauration'', %L) returning id::text', da, chef));
+  perform pg_temp.verdict('IV-E2c. ni de la classe 0 (23514)', issue,
+    issue = '23514 new row for relation "operations_inventaire" violates check constraint "operations_inventaire_comptes"');
   issue := pg_temp.tente(membre, format('with t as (update operations_inventaire set objet = ''réécrit'' where id = %L returning 1) select count(*)::text from t', id_cca));
   perform pg_temp.verdict('IV-E3. le membre ne réécrit pas une régularisation en direct (aucune policy : rien ne change)', issue, issue = 'OK 0');
   begin

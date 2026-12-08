@@ -3,7 +3,9 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import ClientNotesDeFrais from './ClientNotesDeFrais'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_NOTES } from '../lib/notesDeFrais'
-import { AUCUNE_NOTE_A_DECIDER, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, type NoteDeFrais, type PieceDeLAuteur } from '../lib/notesDeFraisVue'
+import {
+  AUCUNE_NOTE_A_DECIDER, FACTURE_A_TON_ACTIVITE, SANS_LA_CASE_FRAIS, SANS_LA_SAISIE, type NoteDeFrais, type PieceDeLAuteur,
+} from '../lib/notesDeFraisVue'
 import type { MesNotesDeFraisLues } from '../lib/notesDeFraisLecture'
 
 // « Mes notes de frais » (étape B8), sous la case « Notes de frais » : la lecture est mockée ; la base, par `rpc` ; le drapeau
@@ -15,6 +17,7 @@ import type { MesNotesDeFraisLues } from '../lib/notesDeFraisLecture'
 
 const faux = vi.hoisted(() => ({
   leve: true,
+  justificatif: false,
   lecture: null as MesNotesDeFraisLues | null,
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
@@ -24,7 +27,11 @@ const faux = vi.hoisted(() => ({
 
 vi.mock('../lib/notesDeFrais', async (original) => {
   const vrai = await original<typeof import('../lib/notesDeFrais')>()
-  return { ...vrai, get NOTES_DE_FRAIS_PREVUES() { return faux.leve } }
+  return {
+    ...vrai,
+    get NOTES_DE_FRAIS_PREVUES() { return faux.leve },
+    get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
+  }
 })
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ dossierActifId: 'd1', session: { user: { id: 'u1' } } }) }))
 vi.mock('../lib/supabase', () => ({
@@ -42,7 +49,8 @@ vi.mock('../lib/notesDeFraisLecture', () => ({
 beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2026-11-11T10:00:00Z')) })
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
-  faux.leve = true; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []; faux.erreur = null
+  faux.leve = true; faux.justificatif = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  faux.erreur = null
   vi.restoreAllMocks()
 })
 
@@ -124,6 +132,57 @@ describe('« Mes notes de frais »', () => {
     expect(await screen.findByText('Ton brouillon est enregistré : soumets-le quand il est prêt.')).toBeTruthy()
     expect(await carte('Repas du 11/11/2026')).toBeTruthy()
     expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('MANQ2-Q2 (A) : au nom de qui est le justificatif — rien sous son drapeau baissé ; levé, le choix, ce qu’il part, ce que la note dit', async () => {
+    faux.lecture = lecture([note({ id: 'n7', etat: 'soumise', soumise_le: '2026-11-03T10:00:00Z', justificatif_au_nom_de: 'entreprise' })],
+      [piece({}), piece({ id: 'p2', nom_fichier: 'facture-fictive.pdf' })])
+    const baisse = render(<ClientNotesDeFrais />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle note' }))
+    expect(within(screen.getByLabelText('Nouvelle note de frais')).queryByLabelText('Ce justificatif est')).toBeNull()
+    expect(screen.queryByText('Ce justificatif est une facture à ton activité.')).toBeNull()
+    baisse.unmount()
+    faux.justificatif = true
+    render(<ClientNotesDeFrais />)
+    expect(await screen.findByText('Ce justificatif est une facture à ton activité.')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle note' }))
+    const f = screen.getByLabelText('Nouvelle note de frais')
+    const choix = within(f).getByLabelText('Ce justificatif est') as HTMLSelectElement
+    expect([...choix.options].map((o) => o.value)).toEqual(['', 'entreprise', 'beneficiaire'])
+    expect(choix.value).toBe('')
+    expect(within(f).queryByText(FACTURE_A_TON_ACTIVITE)).toBeNull()
+    fireEvent.change(within(f).getByLabelText('Nature'), { target: { value: 'repas' } })
+    fireEvent.change(within(f).getByLabelText('Motif'), { target: { value: 'Déjeuner client fictif' } })
+    fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '30,50' } })
+    fireEvent.change(within(f).getByLabelText('Justificatif'), { target: { value: 'p2' } })
+    fireEvent.change(choix, { target: { value: 'entreprise' } })
+    expect(within(f).getByText(FACTURE_A_TON_ACTIVITE)).toBeTruthy()
+    // Rien ne se refuse : le choix n'est qu'une précision, et la note part avec lui, en quinzième paramètre.
+    act(() => { fireEvent.click(within(f).getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect(faux.appels).toHaveLength(1)
+    expect(Object.keys(faux.appels[0].args)).toHaveLength(15)
+    expect(faux.appels[0].args).toMatchObject({ p_piece_id: 'p2', p_justificatif_au_nom_de: 'entreprise' })
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('MANQ2-Q2 (A) : des kilomètres n’offrent pas le choix, et la note part sans lui, même choisi avant', async () => {
+    faux.justificatif = true
+    faux.lecture = lecture([], [piece({})])
+    render(<ClientNotesDeFrais />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle note' }))
+    const f = screen.getByLabelText('Nouvelle note de frais')
+    fireEvent.change(within(f).getByLabelText('Ce justificatif est'), { target: { value: 'entreprise' } })
+    fireEvent.change(within(f).getByLabelText('Nature'), { target: { value: 'kilometres' } })
+    expect(within(f).queryByLabelText('Ce justificatif est')).toBeNull()
+    expect(within(f).queryByText(FACTURE_A_TON_ACTIVITE)).toBeNull()
+    fireEvent.change(within(f).getByLabelText('Motif'), { target: { value: 'Rendez-vous fictif' } })
+    fireEvent.change(within(f).getByLabelText('Distance (km)'), { target: { value: '45' } })
+    fireEvent.change(within(f).getByLabelText('Véhicule'), { target: { value: 'voiture' } })
+    fireEvent.change(within(f).getByLabelText('Puissance fiscale (CV)'), { target: { value: '3' } })
+    fireEvent.change(within(f).getByLabelText('Électrique'), { target: { value: 'non' } })
+    act(() => { fireEvent.click(within(f).getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect(faux.appels[0].args).toMatchObject({ p_nature: 'kilometres', p_piece_id: null, p_justificatif_au_nom_de: null })
   })
 
   it('des kilomètres : le montant du barème, sans TVA ni justificatif ; le signal de la première tranche', async () => {

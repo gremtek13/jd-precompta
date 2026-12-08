@@ -2,7 +2,8 @@ import { formatDate, formatMoney } from './format'
 import { baremeDeLAnnee, type TypeVehicule } from './baremeKilometrique'
 import {
   centimesDesKilometres, depassementDeLaPremiereTranche, MOYENS_DE_REMBOURSEMENT, NATURES_DE_FRAIS, REFUS_DES_NOTES,
-  TYPES_DE_VEHICULE, type EtatDeNote, type EtatDuJustificatif, type MoyenDeRemboursement, type NatureDeFrais, type SaisieDeNote,
+  TYPES_DE_VEHICULE, type EtatDeNote, type EtatDuJustificatif, type JustificatifAuNomDe, type MoyenDeRemboursement,
+  type NatureDeFrais, type SaisieDeNote,
 } from './notesDeFrais'
 
 // LES NOTES DE FRAIS, À L'ÉCRAN : LA RÈGLE ET LES MOTS (espace client, ligne 51.5, étape B8 ; la base : B7, `notes_de_frais`,
@@ -85,6 +86,9 @@ export interface NoteDeFrais {
   remboursee_le: string | null
   date_remboursement: string | null
   moyen_remboursement: MoyenDeRemboursement | null
+  /** Au nom de qui est le justificatif (MANQ2-Q2 (A), la préparée n° 41) : lue sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seulement ;
+   *  absente le drapeau baissé (la colonne n'existe pas), nulle quand la note n'en dit rien. */
+  justificatif_au_nom_de?: JustificatifAuNomDe | null
 }
 
 /** Une pièce que l'auteur a déposée dans le dossier : ce que la liste des justificatifs en dit. */
@@ -152,12 +156,15 @@ export interface FormulaireDeNote {
   vehicule: string
   puissance: string
   electrique: '' | 'oui' | 'non'
+  /** Au nom de qui est le justificatif (MANQ2-Q2 (A)) ; vide : rien n'en est dit. Le formulaire ne l'offre que sous
+   *  `JUSTIFICATIF_AU_NOM_DE_PREVU` ; baissé, il reste vide et la saisie part sans lui. */
+  justificatifAuNomDe: '' | JustificatifAuNomDe
 }
 
 export function formulaireNeuf(aujourdhui: string): FormulaireDeNote {
   return {
     noteId: null, versionLue: null, pourUnSalarie: false, salarie: '', date: aujourdhui, nature: '', motif: '', ttc: '', tva: '',
-    pieceId: '', distance: '', vehicule: '', puissance: '', electrique: '',
+    pieceId: '', distance: '', vehicule: '', puissance: '', electrique: '', justificatifAuNomDe: '',
   }
 }
 
@@ -172,6 +179,7 @@ export function formulaireDeLaNote(n: NoteDeFrais): FormulaireDeNote {
     distance: n.distance_km === null ? '' : String(n.distance_km), vehicule: n.vehicule_type ?? '',
     puissance: n.puissance_fiscale === null ? '' : String(n.puissance_fiscale),
     electrique: n.electrique === null ? '' : n.electrique ? 'oui' : 'non',
+    justificatifAuNomDe: n.justificatif_au_nom_de ?? '',
   }
 }
 
@@ -207,7 +215,8 @@ export function montantDesKilometres(f: FormulaireDeNote): number | null {
 
 /**
  * La saisie TELLE QU'ELLE PART vers `enregistrer_note_de_frais` : pour des kilomètres, le montant du barème, ni TVA ni
- * justificatif ; sinon, ni distance ni véhicule — un champ devenu sans objet part nul, dans la même écriture.
+ * justificatif, ni rien qui dise au nom de qui il est ; sinon, ni distance ni véhicule — un champ devenu sans objet part nul,
+ * dans la même écriture.
  */
 export function saisieDuFormulaire(f: FormulaireDeNote): SaisieDeNote {
   const kilometres = f.nature === 'kilometres'
@@ -226,17 +235,74 @@ export function saisieDuFormulaire(f: FormulaireDeNote): SaisieDeNote {
         electrique: f.electrique === '' ? null : f.electrique === 'oui',
       }
       : null,
+    justificatifAuNomDe: kilometres || f.justificatifAuNomDe === '' ? null : f.justificatifAuNomDe,
   }
 }
 
-/** Les paramètres de `enregistrer_note_de_frais`, tirés de la saisie telle qu'elle part. */
-export function parametresDeLEnregistrement(dossierId: string, f: FormulaireDeNote, s: SaisieDeNote): Record<string, unknown> {
+/** Les paramètres de `enregistrer_note_de_frais`, tirés de la saisie telle qu'elle part. `justificatifEnBase` —
+ *  `JUSTIFICATIF_AU_NOM_DE_PREVU` (lib/notesDeFrais.ts), sans défaut — : levé, le quinzième paramètre part, et PostgREST appelle
+ *  la forme à quinze paramètres (la préparée n° 41) ; baissé, les quatorze d'hier, la forme de B7, à l'octet. */
+export function parametresDeLEnregistrement(
+  dossierId: string, f: FormulaireDeNote, s: SaisieDeNote, justificatifEnBase: boolean,
+): Record<string, unknown> {
   return {
     p_dossier_id: dossierId, p_note_id: f.noteId, p_version_lue: f.versionLue, p_date: s.dateDepense, p_nature: s.nature,
     p_motif: s.motif, p_montant_ttc: s.montantTtc, p_montant_tva: s.montantTva, p_beneficiaire_salarie: s.beneficiaireSalarie,
     p_piece_id: s.pieceId, p_distance_km: s.distanceKm, p_vehicule_type: s.vehicule?.type ?? null,
     p_puissance_fiscale: s.vehicule?.puissanceFiscale ?? null, p_electrique: s.vehicule?.electrique ?? null,
+    ...(justificatifEnBase ? { p_justificatif_au_nom_de: s.justificatifAuNomDe ?? null } : {}),
   }
+}
+
+// ── Au nom de qui est le justificatif (MANQ2-Q2 (A), FE-109) ────────────────────────────────────────────────────────────────
+// Une facture au nom de l'ENTREPRISE, d'un fournisseur établi en France, est une facture électronique que la plateforme de
+// réception du client reçoit aussi, dès que ce fournisseur l'émet ainsi — il y est tenu au plus tard le 1er septembre 2027
+// (CGI, art. 289 bis ; loi n° 2023-1322, art. 91). Un ticket, ou une facture au nom d'une personne, relève des données de
+// transaction du vendeur (art. 290) : rien n'arrive par la plateforme. La note le dit, au choix de son auteur ; le cabinet le
+// lit, et le signale d'une note qui le dit au nom de l'entreprise — la même dépense pourrait entrer deux fois. Rien ne se refuse.
+
+/** Ce que le client choisit, sous « Ce justificatif est » : rien, une facture à son activité, ou un ticket — ou une facture à
+ *  lui comme particulier, ou au nom du salarié qu'il saisit. */
+export function choixDuJustificatifAuNomDe(pourUnSalarie: boolean): { valeur: '' | JustificatifAuNomDe; libelle: string }[] {
+  return [
+    { valeur: '', libelle: 'Non précisé' },
+    { valeur: 'entreprise', libelle: 'Une facture à ton activité (son nom ou son numéro SIREN y figure)' },
+    { valeur: 'beneficiaire', libelle: pourUnSalarie ? 'Un ticket, ou une facture au nom du salarié' : 'Un ticket, ou une facture à toi comme particulier' },
+  ]
+}
+
+/** Dit au client, sous le choix « une facture à ton activité ». */
+export const FACTURE_A_TON_ACTIVITE = 'Une facture à ton activité peut aussi arriver par ta plateforme de facturation électronique : '
+  + 'ton cabinet ne la comptera qu’une fois.'
+
+/** Ce que la note dit de son justificatif, au client ; nul quand elle n'en dit rien, et pour des kilomètres. */
+export function justificatifAuNomDeDitAuClient(n: Pick<NoteDeFrais, 'nature' | 'beneficiaire_salarie' | 'justificatif_au_nom_de'>): string | null {
+  if (n.nature === 'kilometres' || n.justificatif_au_nom_de == null) return null
+  if (n.justificatif_au_nom_de === 'entreprise') return 'Ce justificatif est une facture à ton activité.'
+  return n.beneficiaire_salarie !== null
+    ? 'Ce justificatif est un ticket, ou une facture au nom du salarié.'
+    : 'Ce justificatif est un ticket, ou une facture à toi comme particulier.'
+}
+
+/** Ce que la note dit de son justificatif, au cabinet — « n'en dit rien » aussi ; nul pour des kilomètres. */
+export function justificatifAuNomDeDitAuCabinet(n: Pick<NoteDeFrais, 'nature' | 'justificatif_au_nom_de'>): string | null {
+  if (n.nature === 'kilometres') return null
+  if (n.justificatif_au_nom_de === 'entreprise') return 'Le client dit ce justificatif une facture au nom de l’entreprise.'
+  if (n.justificatif_au_nom_de === 'beneficiaire') {
+    return 'Le client dit ce justificatif un ticket, ou une facture au nom du bénéficiaire de la note.'
+  }
+  return 'Le client n’a pas dit au nom de qui est ce justificatif.'
+}
+
+/** L'attention du cabinet devant une note soumise, approuvée ou remboursée qui dit son justificatif au nom de l'entreprise : la
+ *  facture peut entrer aussi par la plateforme de réception. Nul sinon — une note refusée ne compte pas. Rien ne se refuse. */
+export function attentionDuJustificatifAuNomDe(n: Pick<NoteDeFrais, 'nature' | 'etat' | 'justificatif_au_nom_de'>): string | null {
+  if (n.nature === 'kilometres' || n.justificatif_au_nom_de !== 'entreprise') return null
+  if (n.etat !== 'soumise' && n.etat !== 'approuvee' && n.etat !== 'remboursee') return null
+  return 'Une facture au nom de l’entreprise, d’un fournisseur établi en France, arrive aussi par la plateforme de réception du '
+    + 'client dès que ce fournisseur l’émet sous forme électronique — il y est tenu au plus tard le 1er septembre 2027 (CGI, '
+    + 'art. 289 bis). La même dépense peut alors entrer deux fois, par cette note et par la facture reçue : elle ne se compte '
+    + 'qu’une fois.'
 }
 
 // ── Les kilomètres de l'année et la première tranche (B7-Q3) ─────────────────────────────────────────────────────────────

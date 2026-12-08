@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
-  lireLesNotesDeFraisDesControles, lireLesNotesDeFraisDuDossier, lireMesNotesDeFrais, notesDeFraisDesControles,
+  colonnesDeLaNote, lireLesNotesDeFraisDesControles, lireLesNotesDeFraisDuDossier, lireMesNotesDeFrais, notesDeFraisDesControles,
 } from './notesDeFraisLecture'
 
 // Ce que « Mes notes de frais » lit (étape B8) : RIEN, drapeau baissé (la table n'existe pas avant B7) ; levé, les cases
@@ -9,6 +9,7 @@ import {
 
 const faux = vi.hoisted(() => ({
   drapeau: true,
+  justificatif: false,
   droits: { data: { frais: true, achats: false } as unknown, error: null as unknown },
   lues: [] as string[],
   colonnes: [] as string[],
@@ -19,6 +20,7 @@ const faux = vi.hoisted(() => ({
 vi.mock('./notesDeFrais', async (original) => ({
   ...await original<typeof import('./notesDeFrais')>(),
   get NOTES_DE_FRAIS_PREVUES() { return faux.drapeau },
+  get JUSTIFICATIF_AU_NOM_DE_PREVU() { return faux.justificatif },
 }))
 vi.mock('./supabase', () => {
   const requete = (table: string) => {
@@ -38,7 +40,8 @@ vi.mock('./supabase', () => {
 })
 
 afterEach(() => {
-  faux.drapeau = true; faux.droits = { data: { frais: true, achats: false }, error: null }; faux.lues = []; faux.colonnes = []
+  faux.drapeau = true; faux.justificatif = false; faux.droits = { data: { frais: true, achats: false }, error: null }; faux.lues = []
+  faux.colonnes = []
   faux.refuser = null; faux.lever = null
 })
 
@@ -101,5 +104,23 @@ describe('« Mes notes de frais » : les cases relues à la base', () => {
     expect(await lireMesNotesDeFrais('d1', 'u1')).toEqual({ dossierId: 'd1', etat: 'sans_frais' })
     faux.droits = { data: { frais: false, achats: false }, error: null }
     expect(await lireMesNotesDeFrais('d1', 'u1')).toEqual({ dossierId: 'd1', etat: 'sans_frais' })
+  })
+})
+
+// MANQ2-Q2 (A) : `justificatif_au_nom_de` n'est nommé que sous son drapeau (la préparée n° 41) — avant sa migration, PostgREST
+// refuserait toute la lecture des notes pour une colonne inconnue.
+describe('la colonne du justificatif au nom de l’entreprise, sous son drapeau seul', () => {
+  it('baissé : les colonnes de B7, aux deux lectures ; levé : la colonne en plus, aux deux', async () => {
+    expect(colonnesDeLaNote(false)).not.toContain('justificatif_au_nom_de')
+    expect(colonnesDeLaNote(true)).toBe(`${colonnesDeLaNote(false)}, justificatif_au_nom_de`)
+    await lireMesNotesDeFrais('d1', 'u1')
+    await lireLesNotesDeFraisDuDossier('d1')
+    const notes = () => faux.colonnes.filter((c) => c.startsWith('notes_de_frais: '))
+    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(false)}`, `notes_de_frais: ${colonnesDeLaNote(false)}`])
+    faux.colonnes = []
+    faux.justificatif = true
+    await lireMesNotesDeFrais('d1', 'u1')
+    await lireLesNotesDeFraisDuDossier('d1')
+    expect(notes()).toEqual([`notes_de_frais: ${colonnesDeLaNote(true)}`, `notes_de_frais: ${colonnesDeLaNote(true)}`])
   })
 })
