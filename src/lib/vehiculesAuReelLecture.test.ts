@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { LectureDesSorties } from './sortiesDImmobilisationsLecture'
-import { COLONNES_DU_REGISTRE, lireLesVehiculesAuReelSelon } from './vehiculesAuReelLecture'
+import { COLONNES_DU_REGISTRE, lireLesVehiculesAuReelSelon, lireLesVehiculesDesMoteursSelon } from './vehiculesAuReelLecture'
 import { COLONNES_DES_VEHICULES_AU_REEL } from './vehiculesAuReelVue'
 
 // LA LECTURE DES VÉHICULES AUX FRAIS RÉELS : drapeau baissé, aucun appel ; levé, les lignes et le registre lus en entier sous leurs
@@ -89,5 +89,39 @@ describe('la lecture des véhicules aux frais réels', () => {
       .toMatchObject({ etat: 'illisibles', motif: 'les sorties du registre : refus' })
     expect(await lireLesVehiculesAuReelSelon('d1', true, () => Promise.resolve({ ...lues, dossierId: 'd2' })))
       .toMatchObject({ etat: 'illisibles', motif: 'les sorties du registre d’un autre dossier' })
+  })
+})
+
+// LA LECTURE DES MOTEURS (08/12/2026, trouvé en levant le drapeau) : la Vue d'ensemble et Clôture lisent le registre pour leur 2035, et
+// l'onglet Révision le leur partage ; la lecture de leurs véhicules ne le relit pas, et un registre lu en partie ne rend pas leurs
+// véhicules illisibles — c'est leur propre lecture du registre qui le dit et retient la 2035, comme hier.
+describe('la lecture des véhicules pour les moteurs', () => {
+  it('drapeau baissé : « absents », sans aucun appel', async () => {
+    expect(await lireLesVehiculesDesMoteursSelon('d1', false, sortiesAbsentes)).toEqual({ dossierId: 'd1', etat: 'absents' })
+    expect(faux.appels).toEqual([])
+    expect(sortiesDemandees).toBe(0)
+  })
+
+  it('levé : les lignes et les sorties reçues, jamais le registre — même lu en partie, il ne la rend pas illisible', async () => {
+    faux.tables = { vehicules_au_reel: { lignes: [ligne] }, immobilisations: { lignes: [bien], count: 3 } }
+    expect(await lireLesVehiculesDesMoteursSelon('d1', true, sortiesAbsentes))
+      .toEqual({ dossierId: 'd1', etat: 'lus', lignes: [ligne], sortiesDuRegistre: { etat: 'absentes' } })
+    expect(faux.appels).toEqual([{ table: 'vehicules_au_reel', colonnes: COLONNES_DES_VEHICULES_AU_REEL }])
+    expect(sortiesDemandees).toBe(1)
+  })
+
+  it('les véhicules lus en partie, ratés ou d’une autre forme, les sorties illisibles ou d’un autre dossier : illisible', async () => {
+    faux.tables = { vehicules_au_reel: { lignes: [ligne], count: 2 } }
+    expect(await lireLesVehiculesDesMoteursSelon('d1', true, sortiesAbsentes)).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('les véhicules') })
+    faux.tables = { vehicules_au_reel: { lignes: [], erreur: { message: 'refus' } } }
+    expect((await lireLesVehiculesDesMoteursSelon('d1', true, sortiesAbsentes)).etat).toBe('illisibles')
+    faux.tables = { vehicules_au_reel: { lignes: [{ ...ligne, genre: 'autre' }] } }
+    expect(await lireLesVehiculesDesMoteursSelon('d1', true, sortiesAbsentes)).toMatchObject({ etat: 'illisibles', motif: 'une ligne n’a pas la forme que la base écrit' })
+    faux.tables = { vehicules_au_reel: { lignes: [ligne] } }
+    expect(await lireLesVehiculesDesMoteursSelon('d1', true, () => Promise.resolve({ dossierId: 'd1', etat: 'illisibles', motif: 'refus' })))
+      .toEqual({ dossierId: 'd1', etat: 'illisibles', motif: 'les sorties du registre : refus' })
+    expect(await lireLesVehiculesDesMoteursSelon('d1', true, () => Promise.resolve({ dossierId: 'd2', etat: 'absentes' })))
+      .toEqual({ dossierId: 'd1', etat: 'illisibles', motif: 'les sorties du registre d’un autre dossier' })
+    expect(faux.appels.map((a) => a.table)).not.toContain('immobilisations')
   })
 })

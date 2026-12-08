@@ -7,7 +7,7 @@ import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AUCUNE_LIGNE_RETIREE, retenirLaVersionLue } from '../../lib/versionLue'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
-import { lireLesVehiculesAuReel, type LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
+import { lireLesVehiculesAuReel, type LectureDeLaSectionDesVehicules } from '../../lib/vehiculesAuReelLecture'
 import {
   calculDeLaLigne, confirmationDeLaPose, confirmationDuRetrait, designation, gesteRetenu, jugerLaSaisie, libelleDesLoyers, PHRASE_DU_LIBELLE,
   phraseDesLoyers, SAISIE_VIERGE, saisieDeLaLigne, type SaisieDuVehicule, type VehiculeAuReelEnBase,
@@ -44,7 +44,7 @@ export default function VehiculesAuReel(props: Props) {
 function SectionDuReel({ dossierId, auBareme }: Props) {
   const { annee } = useAnnee()
   const { anneesValidees } = useExercicesValides()
-  const [lecture, setLecture] = useState<LectureDesVehiculesAuReel | null>(null)
+  const [lecture, setLecture] = useState<LectureDeLaSectionDesVehicules | null>(null)
   const [saisie, setSaisie] = useState<SaisieDuVehicule>(SAISIE_VIERGE)
   const [remplaceId, setRemplaceId] = useState<string | null>(null)
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
