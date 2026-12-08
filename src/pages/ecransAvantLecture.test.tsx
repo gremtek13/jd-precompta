@@ -1617,6 +1617,9 @@ describe('l’ouverture du dossier au compte : aucun onglet, donc aucun geste, a
 // formulaire, ni validation, ni revue ne s'offre avant elles, et aucun geste tenté n'écrit. Revenues, l'écran se lève.
 describe('les ventes facturées : ni 2035 ni geste avant leur retour', () => {
   const TABLES_DES_VENTES = ['factures_emises', 'facture_lignes', 'encaissements_factures', 'encaissements_factures_taux']
+  // Ce qu'une carte écrit sur sa propre lecture, revenue, sans rien tirer des ventes facturées : la case « profession à seuils
+  // propres » de l'onglet TVA (SeuilsPropresDeLaFranchise.tsx, sous le drapeau de la préparée 39), cochée après une confirmation.
+  const SANS_LES_VENTES: Record<string, string[]> = { TvaTab: ['professions_a_seuils_propres insert'] }
 
   beforeAll(() => {
     vi.spyOn(window, 'confirm').mockImplementation(() => true)
@@ -1650,7 +1653,7 @@ describe('les ventes facturées : ni 2035 ni geste avant leur retour', () => {
       }
       // Ce que l'écran admet sans aucune liste (ECRITURES_SANS_LISTE) — le régime de TVA, une propriété du dossier reçue
       // de la page — ne dépend pas plus des ventes facturées que du reste.
-      const admises = new Set(ECRITURES_SANS_LISTE.filter((x) => x.ecran === nom).flatMap((x) => x.ecritures))
+      const admises = new Set([...ECRITURES_SANS_LISTE.filter((x) => x.ecran === nom).flatMap((x) => x.ecritures), ...(SANS_LES_VENTES[nom] ?? [])])
       expect(etat.ecritures.filter((e) => !LECTURES_PAR_RPC.has(e) && !LECTURES_PAR_FONCTION.has(e) && !admises.has(e)), 'une écriture avant les ventes facturées').toEqual([])
       await act(async () => { libererRetenues() })
       await laisserPasser()

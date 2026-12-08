@@ -11,6 +11,7 @@ import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { InformationsDossier, Piece } from '../../lib/types'
 import { SANS_FACTURE_SOURCE } from '../../test/ventesFacturees'
+import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 
 // LES POINTS DE LA VUE D'ENSEMBLE SUIVENT LEURS DONNÉES, ET SEULEMENT ELLES (le banc de charge, 27/11/2026 ;
@@ -34,6 +35,38 @@ vi.mock('../../lib/seuilsDeLaFranchiseLecture', () => ({
     return Promise.resolve({ etat: 'lues', dossierId: args[0], chiffreDAffaires: (debut: string, fin: string) => (debut <= '2026-08-03' && fin >= '2026-08-03' ? 4_200_000 : 0), debutActivite: { etat: 'lu', date: null }, soinsRembourses: () => 0 })
   },
 }))
+// Le drapeau des natures de recette levé (préparée 39), l'écran lit la franchise par nature : les mêmes 42 000 €, en une recette du
+// relevé rangée sous une catégorie de recette, aucune case ni nature posée (le jugement d'hier, à l'octet).
+vi.mock('../../lib/franchiseParNatureLecture', async () => {
+  const { ventesFactureesVides } = await import('../../test/ventesFacturees')
+  const { ECRITURES_LIBRES_ABSENTES: absentes } = await import('../../lib/ecrituresLibresDesExports')
+  return {
+    lireLaFranchiseParNature: (...args: unknown[]) => {
+      etat.recettes.push(args)
+      const dossierId = args[0] as string
+      const categorie = { id: 'c-rec', dossier_id: dossierId, code: 'rec', libelle: 'Recettes', ordre: 1, compte_comptable: '706000', poste_2035: 'Recettes' }
+      const ligne = {
+        id: 'l-rec', dossier_id: dossierId, compte_bancaire_id: 'cb', date: '2026-08-03', libelle: 'VIR', montant: 42_000, statut: 'rapprochee',
+        piece_id: null, cotisation_id: null, categorie_id: 'c-rec', taux_tva: null, prelevement_personnel: false, source_fichier: null,
+        libelle_brut: null, emprunt_id: null, emprunt_echeance: null, emprunt_interets: null, emprunt_assurance: null, ventilee: false,
+        reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, id_externe: null, created_at: '2026-08-03T09:00:00Z',
+        encaissements_de_factures: false,
+      }
+      return Promise.resolve({
+        etat: 'par_nature', dossierId,
+        recettes: {
+          etat: 'lues', dossierId, mouvementsDesSoins: new Set(), assujettiTva: false, debutActivite: { etat: 'lu', date: null },
+          sources: {
+            dossierId, piecesDeVente: [], lignes: [ligne], ventilations: [], reglements: [], categories: [categorie],
+            ventesFacturees: ventesFactureesVides(dossierId), encaissees: [],
+            caisse: { dossierId, enBase: false, lignes: [], complete: false, motif: 'la caisse n’est pas en base' }, ecrituresLibres: absentes,
+          },
+        },
+        natures: { etat: 'lues', dossierId, seuilsPropres: false, natures: [] },
+      })
+    },
+  }
+})
 vi.mock('../../lib/pointsDeLaChecklist', async (original) => {
   const vrai = await original<typeof import('../../lib/pointsDeLaChecklist')>()
   return {
@@ -179,7 +212,7 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     expect(await screen.findByText(/seuil de la franchise en base dépassé/)).toBeTruthy()
     // TVA-181, TVA-182 : le détail dit le jour du dépassement et les recettes encaissées depuis, au centime.
     expect(screen.getByText(/Recettes encaissées du 03\/08\/2026 au 04\/12\/2026 inclus : 42\s000,00\s€ ; celles de prestations rendues avant le 03\/08\/2026/u)).toBeTruthy()
-    expect(etat.recettes).toEqual([[D, false, 'tresorerie']])
+    expect(etat.recettes).toEqual([NATURES_ET_SEUILS_PROPRES_PREVUS ? [D, false] : [D, false, 'tresorerie']])
     expect(etat.lectures).toBe(2)
   })
 })

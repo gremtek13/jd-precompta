@@ -9,9 +9,9 @@ import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
 import type { ModeComptable, StatutTva } from './types'
 
 // LA FRANCHISE EN BASE PAR NATURE DE RECETTE, ET LES SEUILS PROPRES DES AVOCATS, AUTEURS ET ARTISTES-INTERPRÈTES (référentiel,
-// TVA-184 et TVA-186 ; TVA4-Q1 (A) et TVA3-Q1 (A), tranchées le 07/12/2026 ; la migration préparée
-// `natures_de_recette_et_seuils_propres`, supabase/preparees/20261208090000_natures_de_recette_et_seuils_propres.sql, la préparée
-// 39, PAS APPLIQUÉE). Le point de la Vue d'ensemble (lib/seuilsDeLaFranchise.ts) jugeait toutes les recettes encaissées aux seuils
+// TVA-184 et TVA-186 ; TVA4-Q1 (A) et TVA3-Q1 (A), tranchées le 07/12/2026 ; la migration
+// `natures_de_recette_et_seuils_propres`, supabase/schema/20261208100203_natures_de_recette_et_seuils_propres.sql, la préparée
+// 39, en production depuis le 08/12/2026, 307). Le point de la Vue d'ensemble (lib/seuilsDeLaFranchise.ts) jugeait toutes les recettes encaissées aux seuils
 // généraux de l'art. 293 B, I : un praticien qui a aussi des recettes exonérées les voyait comptées, et un avocat, un auteur ou un
 // artiste-interprète, dont les seuils sont autres, pouvait lire un dépassement qui n'existe pas (ou ne pas lire le sien).
 //
@@ -66,11 +66,11 @@ import type { ModeComptable, StatutTva } from './types'
 // PUR : ni base, ni réseau, ni horloge ; muet sur une lecture partielle (le motif).
 
 /**
- * Baissé tant que la migration n'est pas appliquée : les deux tables ne sont pas en base, rien ne les lit, et le jugement est
- * celui d'aujourd'hui. Levé avec elle (TVA4Q1-migration, au cabinet), dans le même commit que la lecture, le plan de sauvegarde
- * et l'écran.
+ * Levé avec la migration `natures_de_recette_et_seuils_propres` (la préparée 39, rangée dans supabase/schema/, TVA4Q1-migration (B)) :
+ * la lecture, le plan de sauvegarde, l'écran et le point lisent les deux tables. Baissé, rien ne les lit et le jugement est celui
+ * d'hier — l'état que les formes « selon » gardent éprouvé (`jugerLaFranchiseParNatureSelon`, `lireLesNaturesDeRecetteSelon`).
  */
-export const NATURES_ET_SEUILS_PROPRES_PREVUS = false
+export const NATURES_ET_SEUILS_PROPRES_PREVUS = true
 
 /** Les deux tables de la migration : la case d'un dossier, la nature d'une catégorie pour un dossier. */
 export const TABLES_DES_NATURES_ET_SEUILS_PROPRES = ['professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise'] as const
