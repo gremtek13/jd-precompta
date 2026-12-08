@@ -35,9 +35,9 @@ const bareme = (o: Partial<VehiculeDossier> = {}): VehiculeDossier => ({
   amortissements_a_reintegrer: null, created_at: '2024-01-05T10:00:00Z', updated_at: '2024-01-05T10:00:00Z', ...o,
 })
 const lue = (...lignes: VehiculeAuReelEnBase[]): LectureDesVehiculesAuReel => ({
-  dossierId: 'd1', etat: 'lus', lignes, biens: [], sorties: new Map(), sortiesDuRegistre: SORTIES_ABSENTES,
+  dossierId: 'd1', etat: 'lus', lignes, sortiesDuRegistre: SORTIES_ABSENTES,
 })
-const illisible: LectureDesVehiculesAuReel = { dossierId: 'd1', etat: 'illisibles', motif: 'le registre : lecture incomplète' }
+const illisible: LectureDesVehiculesAuReel = { dossierId: 'd1', etat: 'illisibles', motif: 'les véhicules : lecture incomplète' }
 
 describe('baissé : l’application d’aujourd’hui', () => {
   it('le drapeau de la préparée 28 est baissé', () => { expect(VEHICULES_AU_REEL_PREVUS).toBe(false) })
@@ -66,7 +66,7 @@ describe('levé : lus en entier pour ce dossier, sinon rien', () => {
     expect(vehiculesAuReelPourLesMoteursSelon(null, 'd1', true)).toBeNull()
     expect(vehiculesAuReelPourLesMoteursSelon(lue(auReel()), 'd2', true)).toBeNull()
     expect(vehiculesAuReelPourLesMoteursSelon(illisible, 'd1', true)).toBeNull()
-    expect(motifDesVehiculesAuReelSelon(illisible, true)).toBe(`${MOTIF_DES_VEHICULES_AU_REEL} (le registre : lecture incomplète)`)
+    expect(motifDesVehiculesAuReelSelon(illisible, true)).toBe(`${MOTIF_DES_VEHICULES_AU_REEL} (les véhicules : lecture incomplète)`)
     expect(motifDesVehiculesAuReelSelon(lue(auReel()), true)).toBeNull()
     expect(motifDesVehiculesAuReelSelon(illisible, false)).toBeNull()
   })
@@ -74,7 +74,7 @@ describe('levé : lus en entier pour ce dossier, sinon rien', () => {
   it('la lecture de la Vue d’ensemble : lus avec leurs sorties, illisibles dits ; la revue n’a rien d’illisible', () => {
     expect(vehiculesAuReelDesControlesSelon(lue(auReel()), true)).toEqual({ etat: 'lus', vehicules: [auReel()], sorties: SORTIES_ABSENTES })
     const c = vehiculesAuReelDesControlesSelon(illisible, true)
-    expect(c).toEqual({ etat: 'illisibles', motif: `${MOTIF_DES_VEHICULES_AU_REEL} (le registre : lecture incomplète)` })
+    expect(c).toEqual({ etat: 'illisibles', motif: `${MOTIF_DES_VEHICULES_AU_REEL} (les véhicules : lecture incomplète)` })
     expect(vehiculesAuReelDeLaRevue(c)).toBeNull()
     expect(vehiculesAuReelDeLaRevue({ etat: 'lus', vehicules: [auReel()], sorties: SORTIES_ABSENTES })).toEqual({ etat: 'lus', vehicules: [auReel()] })
   })

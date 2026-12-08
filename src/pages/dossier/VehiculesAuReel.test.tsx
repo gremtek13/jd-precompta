@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import VehiculesAuReel from './VehiculesAuReel'
 import { REFUS_DE_LA_GARDE_DES_VEHICULES_AU_REEL } from '../../lib/vehiculesAuReelEnBase'
-import type { LectureDesVehiculesAuReel } from '../../lib/vehiculesAuReelLecture'
+import type { LectureDeLaSectionDesVehicules } from '../../lib/vehiculesAuReelLecture'
 import type { VehiculeAuReelEnBase } from '../../lib/vehiculesAuReelVue'
 import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 
@@ -14,7 +14,7 @@ import { SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 // ligne rendue nulle dite, le retrait qui lit la ligne retirée.
 
 const faux = vi.hoisted(() => ({
-  lecture: null as LectureDesVehiculesAuReel | null,
+  lecture: null as LectureDeLaSectionDesVehicules | null,
   lectures: 0,
   annee: 2026 as number | null,
   validees: [] as number[],
@@ -62,7 +62,7 @@ const ligne: VehiculeAuReelEnBase = {
   co2: 130, premiere_mise_en_circulation: '2024-06-01', part_pro_numerateur: 70, part_pro_denominateur: 100,
   loyer_non_deductible: null, loyers_de_l_annee: null, location_debut: null, location_fin: null, modifiee_le: '2026-02-01T10:00:00+00:00',
 }
-const lus = (lignes: VehiculeAuReelEnBase[] = []): LectureDesVehiculesAuReel =>
+const lus = (lignes: VehiculeAuReelEnBase[] = []): LectureDeLaSectionDesVehicules =>
   ({ dossierId: 'd1', etat: 'lus', lignes, biens: [bien], sorties: new Map(), sortiesDuRegistre: SORTIES_ABSENTES })
 const monter = (prevus = true, auBareme: boolean | null = false) =>
   render(<VehiculesAuReel dossierId="d1" prevus={prevus} auBareme={auBareme} />)
