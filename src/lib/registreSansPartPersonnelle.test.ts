@@ -26,7 +26,7 @@ const enSql = (texte: string) => texte.replace(/'/g, "''")
 /** Le corps d'une fonction de la migration, de son `create function` à la fin de son corps. */
 const corps = (fonction: string) => {
   const code = sansCommentaires(MIGRATION)
-  const debut = code.indexOf(`create function public.${fonction}()`)
+  const debut = code.search(new RegExp(`create function public\\.${fonction}\\(\\)`, 'i'))
   expect(debut, fonction).toBeGreaterThan(-1)
   return code.slice(debut, code.indexOf('$$;', code.indexOf('$$', debut) + 2))
 }
@@ -42,8 +42,8 @@ describe('le registre sans part personnelle, en base : le drapeau et les fichier
 
   it('la migration pose deux gardes, chacune sous le refus que l’écran dit, et n’en remplace aucune', () => {
     const code = sansCommentaires(MIGRATION)
-    expect(code.match(/create function/g)).toHaveLength(2)
-    expect(code.match(/create trigger/g)).toHaveLength(2)
+    expect(code.match(/create function/gi)).toHaveLength(2)
+    expect(code.match(/^create trigger/gim)).toHaveLength(2)
     expect(code).not.toMatch(/create or replace/i)
     // Le côté du registre : l'inscription d'une pièce, ou un bien qui change de pièce ; la pièce lue sous son verrou partagé, qui
     // attend une pose en cours (la course de 299 fermée).
