@@ -62,5 +62,7 @@ describe('le mobilier sous le seuil des 500 € (FRA-060, FRA-061)', () => {
     expect(exercicesDuMobilierAExaminer(trois, '2025-09-14').map((x) => x.annee)).toEqual([2025, 2026])
     expect(exercicesDuMobilierAExaminer(trois, '2019-03-01')).toEqual([])
     expect(exercicesDuMobilierAExaminer(trois, null).map((x) => x.annee)).toEqual([2025, 2026, 2027])
+    // RELU55Q2-Q1 (A), 08/12/2026 : chaque année tant que la date manque — une date illisible ne vaut pas mieux qu'une absente.
+    expect(exercicesDuMobilierAExaminer(trois, '2025').map((x) => x.annee)).toEqual([2025, 2026, 2027])
   })
 })
