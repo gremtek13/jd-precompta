@@ -1,7 +1,7 @@
 import { beforeAll, describe, expect, it } from 'vitest'
-import { fichiersPrepares } from '../test/schema'
+import { derniereDefinitionSql, fichiersPrepares } from '../test/schema'
 import {
-  IMPERATIFS, RENOMMES, TUTOIEMENT, dernieresDefinitions, juger, lire,
+  IMPERATIFS, RENOMMES, TUTOIEMENT, dernieresDefinitions, juger, lire, litteraux,
   type Definition, type Exception, type Trouvaille,
 } from '../test/refusDeLaBase'
 
@@ -18,12 +18,18 @@ import {
 // de l'écran, des essais et des retours. La forme à neuf de `changer_droits_acces` (B6a) en était une jusqu'à son collage (296) :
 // rangée dans l'export, son refus est gardé par registreDesRefusDeLaBase.test.ts, et plus aucune préparée ne la redéfinit. De même
 // `repondre_a_la_demande`, que B6c reprenait au mot près (le client seul l'appelle, et le client se tutoie) jusqu'à son
-// application (297) : ses deux exceptions sont tombées avec elle.
+// application (297) : ses deux exceptions sont tombées avec elle. La préparée 42 (RL1, 08/12/2026) en porte une de nouveau :
+// `garder_montants_a_la_validation`, reprise pour lire les lignes nettes de leur remise, redit son refus d'hier au mot près.
 
 const MEME_TEXTE = 'même texte que la production : repris avec la migration du registre'
 const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la production, repris avec la migration du registre'
 
-const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = []
+// Le « change son statut de TVA » de `garder_montants_a_la_validation` (FACT2-Q2, en production depuis 278) : la préparée 42 (RL1)
+// remplace la fonction pour lire les lignes nettes de leur remise, et redit ce refus mot pour mot (le test plus bas le confronte
+// à l'export) ; il tombe avec la migration du registre, ou se range dans l'export avec la 42.
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
+  { fonction: 'garder_montants_a_la_validation', extrait: ': change', nombre: 1, raison: MEME_TEXTE },
+]
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
@@ -50,8 +56,9 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
   it('le relevé part de TOUTES les préparées et n’est pas aveugle (plancher)', () => {
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
     expect(definitions.length).toBeGreaterThanOrEqual(60)
-    // Le tutoiement se voit dans une préparée (le scanner n'est pas aveugle : le défaut planté plus bas), et aucune n'en porte.
-    expect(tutoyants).toEqual([])
+    // La préparée 42 (RL1) reprend `garder_montants_a_la_validation` : sa fonction est lue, son tutoiement aussi — le seul.
+    expect(definitions.some((d) => d.fonction === 'garder_montants_a_la_validation')).toBe(true)
+    expect(tutoyants.map((t) => t.fonction)).toEqual(['garder_montants_a_la_validation'])
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)
     // L'inventaire est lu (ses six fonctions, dans leurs trois préparées) : son refus en trésorerie n'échappe pas au relevé.
     for (const f of ['enregistrer_operation_inventaire', 'retirer_operation_inventaire', 'enregistrer_provision', 'retirer_provision',
@@ -75,6 +82,13 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
         expect(e.nombre, e.extrait).toBeGreaterThan(0)
       }
     }
+  })
+
+  it('l’exception de tutoiement redit la production mot pour mot (elle suit l’export, jamais seule)', () => {
+    const production = litteraux(derniereDefinitionSql('garder_montants_a_la_validation'))
+    const reprises = tutoyants.filter((t) => t.fonction === 'garder_montants_a_la_validation').map((t) => t.chaine)
+    expect(reprises).toHaveLength(1)
+    for (const chaine of reprises) expect(production).toContain(chaine)
   })
 
   it('la forme à neuf de `changer_droits_acces` a quitté les préparées (B6a rangée dans l’export, 296)', () => {
