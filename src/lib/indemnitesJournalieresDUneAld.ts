@@ -18,8 +18,8 @@ import { partsDesVentilations } from './ventilationBanque'
 // l'indemnité d'une affection de longue durée, que ni le relevé ni la catégorie ne disent, et le bénéfice est surévalué d'autant.
 // Ce module ne change AUCUN calcul (rien n'établit qu'une indemnité est celle d'une affection de longue durée, et l'application ne
 // devine pas) : il NOMME les indemnités journalières que la 2035 compte, une fois par élément, pour que le cabinet pose la question
-// au praticien. Une attention, jamais un préalable, sans seuil de montant (COTIS6-Q1, ouverte : la recommandation (A) de la fiche,
-// toute indemnité ; une affection de longue durée n'a pas de montant à elle).
+// au praticien. Une attention, jamais un préalable, sans seuil de montant (COTIS6-Q1 (A) : toute indemnité ; une affection de longue
+// durée n'a pas de montant à elle). Le détail dit aussi qu'une indemnité d'un contrat Madelin reste imposable (COTIS6Q1-Q1 (B)).
 //
 // CE QUI EST NOMMÉ : un mouvement AFFECTÉ à une catégorie de produit (classe 7) au poste « Indemnités journalières », ou VENTILÉ avec
 // une part sur l'une d'elles (un par mouvement) ; une pièce validée qui compte, sous une telle catégorie (l'appelant l'a choisie).
@@ -99,6 +99,11 @@ export function cibleDesIndemnitesJournalieres(indemnites: readonly IndemniteJou
   return indemnites.some((i) => i.sorte === 'mouvement') ? 'banque' : 'pieces'
 }
 
+/** COTIS6Q1-Q1 (B), réponse du cabinet du 08/12/2026 : ce que le BOFiP établit pour un contrat Madelin, et rien de plus — la seconde
+ *  exception de la fiche COTIS6-Q1 (un contrat facultatif dont les primes n'ont pas été déduites) n'a aucune source publique. */
+export const PHRASE_DU_CONTRAT_MADELIN = 'Les indemnités versées par un contrat d’assurance de groupe « Madelin » restent '
+  + 'imposables, même si la déduction de ses primes a été plafonnée (BOI-BNC-BASE-40-60-50-30, § 10).'
+
 /** La ligne sous le libellé : la règle, la question à poser, et les premières, sans libellé de banque, tiers ni nom de fichier. */
 export function detailDesIndemnitesJournalieres(indemnites: readonly IndemniteJournaliere[]): string | undefined {
   if (indemnites.length === 0) return undefined
@@ -113,5 +118,5 @@ export function detailDesIndemnitesJournalieres(indemnites: readonly IndemniteJo
     + 'une thérapeutique particulièrement coûteuse (affection de longue durée) ne sont pas prises en compte pour le revenu imposable '
     + '(CGI, art. 154 bis A ; notice 2035, renvoi 5) ; la 2035 les compte ici en gains divers (AF). Demandez au praticien si une '
     + 'indemnité relève d’une affection de longue durée : elle se classe alors hors des recettes, au compte de l’exploitant. '
-    + `Vérifiez : ${nommees.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
+    + `${PHRASE_DU_CONTRAT_MADELIN} Vérifiez : ${nommees.join(' ; ')}${reste > 0 ? ` ; et ${reste} de plus` : ''}.`
 }
