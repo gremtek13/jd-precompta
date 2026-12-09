@@ -16,6 +16,10 @@
       "sha256": "694670218675a3cf01b84a391d1a6bb8d54d11f9b474ea9b6695527e67080b5b",
       "avertissements": []
     },
+    "avoir-remise-par-ligne.xml": {
+      "sha256": "b5655dc4dbe4e0f1044547df9e97763bfae521a15508dec8149802795f4edecf",
+      "avertissements": []
+    },
     "avoir.xml": {
       "sha256": "7f2f6e167dd86700b7041ef75c069e0ead66f76570082a0141f94c33fc3f72bb",
       "avertissements": []
@@ -42,6 +46,10 @@
     },
     "figee-prelevement.xml": {
       "sha256": "ebe6af719a0b4c079cfc16cc8f9007849ee305f4fa299336e89fcc5332969faa",
+      "avertissements": []
+    },
+    "figee-remise-par-ligne.xml": {
+      "sha256": "23eb59d1734151e81434b586811c3da73ceda14886412d65d9c10daa5784ac81",
       "avertissements": []
     },
     "finale-deux-acomptes.xml": {

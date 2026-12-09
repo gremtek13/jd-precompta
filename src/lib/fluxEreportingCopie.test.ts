@@ -24,18 +24,20 @@ import type { DonneesFrr, FuseauFrr } from './fluxEreporting'
 //
 // Et le garde mord : des défauts plantés le font tomber.
 
-type Nom = 'montantsFacture' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii' | 'fluxEreporting'
+type Nom = 'montantsFacture' | 'remiseParLigne' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii' | 'fluxEreporting'
 
 const lib = (fichier: string) => readFileSync(new URL(fichier, import.meta.url), 'utf8')
 const SOURCES: Record<Nom, string> = {
   montantsFacture: lib('./montantsFacture.ts'),
+  // Le net d'une ligne remisée (RL4), que le générateur appelle.
+  remiseParLigne: lib('./remiseParLigne.ts'),
   statutTva: lib('./statutTva.ts'),
   nomDeLEmetteur: lib('./nomDeLEmetteur.ts'),
   factureCii: lib('./factureCii.ts'),
   fluxEreporting: lib('./fluxEreporting.ts'),
 }
 // L'ordre de la fonction : chaque bloc après ceux qu'il lit.
-const ORDRE: Nom[] = ['montantsFacture', 'statutTva', 'nomDeLEmetteur', 'factureCii', 'fluxEreporting']
+const ORDRE: Nom[] = ['montantsFacture', 'remiseParLigne', 'statutTva', 'nomDeLEmetteur', 'factureCii', 'fluxEreporting']
 
 const debut = (nom: Nom) => `// ── DÉBUT COPIE ${nom} ─`
 const fin = (nom: Nom) => `// ── FIN COPIE ${nom} ─`
@@ -200,7 +202,7 @@ describe('le bloc du fichier se recopie tel quel', () => {
   })
 
   it('plateforme-agreee porte déjà les trois blocs de la facture électronique, et aucun nom du nouveau bloc', () => {
-    for (const n of ['montantsFacture', 'statutTva', 'factureCii'] as const) expect(PLATEFORME_AGREEE, n).toContain(debut(n))
+    for (const n of ['montantsFacture', 'remiseParLigne', 'statutTva', 'factureCii'] as const) expect(PLATEFORME_AGREEE, n).toContain(debut(n))
     expect(PLATEFORME_AGREEE).not.toContain(debut('fluxEreporting'))
     expect(collisions(ORIGINE.fluxEreporting, PLATEFORME_AGREEE)).toEqual([])
   })

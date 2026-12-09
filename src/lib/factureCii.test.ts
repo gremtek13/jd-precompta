@@ -55,6 +55,7 @@ import {
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { lireFactureXml } from './factureElectronique'
 import { ceQueLaFactureImprime } from './mentionsFigeesVue'
+import { centimesDeLaLigneRemisee } from './remiseParLigne'
 import type { FactureEmise, StatutTva } from './types'
 
 // Depuis la racine du dépôt, d'où la suite se lance : sous jsdom, import.meta.url n'est pas une adresse de fichier.
@@ -765,6 +766,99 @@ describe('une facture qui a figé ses mentions transmet ce qu’elle a figé, un
     expect(x).toContain('<ram:SellerAssignedID>CONS-H</ram:SellerAssignedID>')
     expect(x).toContain('unitCode="HUR">7.5<')
     expect(x).toContain('unitCode="C62">2<')
+  })
+})
+
+// ── La remise d'une ligne (RL4, MANQ2-Q3 (A) ; docs/conceptions/68-remise-par-ligne.md) ─────────────────────────────────
+
+describe('la remise d’une ligne part en BG-27, son net en BT-131 ; une ligne sans remise, à l’octet comme hier', () => {
+  const REMISEES = ['figee-remise-par-ligne', 'avoir-remise-par-ligne']
+  const SANS_REMISE = EXEMPLES.filter((e) => !REMISEES.includes(e.nom))
+
+  it('plancher : les quatorze exemples d’avant RL4 ne portent aucune remise, les deux neufs en portent', () => {
+    expect(SANS_REMISE).toHaveLength(14)
+    for (const e of SANS_REMISE) expect(e.donnees.lignes.every((l) => l.remise_centimes == null), e.nom).toBe(true)
+    for (const nom of REMISEES) expect(EXEMPLES.find((e) => e.nom === nom)!.donnees.lignes.some((l) => l.remise_centimes != null), nom).toBe(true)
+  })
+
+  it.each(SANS_REMISE)('$nom : une remise nulle ou absente, lue ou non, laisse le fichier figé à l’octet près', (e) => {
+    const fige = readFileSync(`${DOSSIER_EXEMPLES}${e.nom}.xml`, 'utf8')
+    for (const sans of [{ remise_centimes: null, remise_motif: null }, { remise_centimes: undefined, remise_motif: undefined }, {}]) {
+      const x = xmlDe({ ...e.donnees, lignes: e.donnees.lignes.map((l) => ({ ...l, ...sans })) })
+      expect(x).toBe(fige)
+      expect(x).not.toContain('SpecifiedTradeAllowanceCharge')
+    }
+  })
+
+  it('BG-27 de chaque ligne remisée, dans l’ordre du schéma : l’indicateur « faux », BT-136, BT-139, puis BT-131 net', () => {
+    const x = xmlDe(EXEMPLES.find((e) => e.nom === 'figee-remise-par-ligne')!.donnees)
+    const bloc = (montant: string, motif: string, net: string) => '        </ram:ApplicableTradeTax>\n'
+      + '        <ram:SpecifiedTradeAllowanceCharge>\n'
+      + '          <ram:ChargeIndicator>\n            <udt:Indicator>false</udt:Indicator>\n          </ram:ChargeIndicator>\n'
+      + `          <ram:ActualAmount>${montant}</ram:ActualAmount>\n          <ram:Reason>${motif}</ram:Reason>\n`
+      + '        </ram:SpecifiedTradeAllowanceCharge>\n'
+      + `        <ram:SpecifiedTradeSettlementLineMonetarySummation>\n          <ram:LineTotalAmount>${net}</ram:LineTotalAmount>\n`
+    expect(x).toContain(bloc('100.00', 'Remise de fidélité : 10 % arrondis', '899.99'))
+    expect(x).toContain(bloc('24.50', 'Geste commercial', '215.50'))
+    // La ligne offerte en entier : un net nul.
+    expect(x).toContain(bloc('80.00', 'Séance offerte', '0.00'))
+    // La ligne sans remise : rien entre sa taxe et son total.
+    expect(x).toContain('</ram:ApplicableTradeTax>\n        <ram:SpecifiedTradeSettlementLineMonetarySummation>\n          <ram:LineTotalAmount>50.00<')
+    expect(x.match(/<ram:SpecifiedTradeAllowanceCharge>/g)).toHaveLength(3)
+    // Ni base, ni pourcentage, ni code (RL-Q1, RL-Q2) ; la quantité et le prix restent ceux du brut.
+    for (const b of x.match(/<ram:SpecifiedTradeAllowanceCharge>[\s\S]*?<\/ram:SpecifiedTradeAllowanceCharge>/g) ?? []) {
+      expect(b).not.toMatch(/CalculationPercent|BasisAmount|ReasonCode|CategoryTradeTax/)
+    }
+    expect(x).toContain('<ram:ChargeAmount>333.33</ram:ChargeAmount>')
+    expect(x).toContain('unitCode="MON">3<')
+  })
+
+  it('le net et la TVA de chaque ligne sont ceux de centimesDeLaLigneRemisee, sur les valeurs enregistrées ; la ventilation, leur somme', () => {
+    for (const nom of REMISEES) {
+      const e = EXEMPLES.find((x) => x.nom === nom)!.donnees
+      const avoir = e.facture.type === 'avoir'
+      const m = montantsDuDocument(e.facture, e.lignes, null)
+      e.lignes.forEach((l, i) => {
+        const c = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, avoir, l.remise_centimes ?? null)
+        expect([m.lignes[i].htCentimes, m.lignes[i].tvaCentimes], `${nom} ${i}`).toEqual([c.ht, c.tva])
+        expect(m.lignes[i].remise, `${nom} ${i}`).toEqual(l.remise_centimes == null ? null : { centimes: l.remise_centimes, motif: l.remise_motif })
+      })
+      for (const g of m.groupes) {
+        const deCeTaux = m.lignes.filter((l) => l.taux === g.taux)
+        expect(g.baseCentimes).toBe(deCeTaux.reduce((s, l) => s + l.htCentimes, 0))
+      }
+      expect(m.htCentimes).toBe(m.lignes.reduce((s, l) => s + l.htCentimes, 0))
+    }
+  })
+
+  it('l’avoir d’une ligne remisée transmet la remise et le net positifs, comme BT-136 et le type 381', () => {
+    const x = xmlDe(EXEMPLES.find((e) => e.nom === 'avoir-remise-par-ligne')!.donnees)
+    expect(x).toContain('<ram:TypeCode>381</ram:TypeCode>')
+    expect(x).toContain('<ram:ActualAmount>100.00</ram:ActualAmount>')
+    expect(x).toContain('<ram:LineTotalAmount>899.99</ram:LineTotalAmount>')
+    expect(x).toContain('unitCode="C62">3<')
+    expect(x).not.toMatch(/>-\d/)
+  })
+
+  it('une remise lue d’une autre forme ne part pas : ni un montant qui n’est pas un entier sûr, ni un en-tête qui ne s’y retrouve pas', () => {
+    const base = EXEMPLES.find((e) => e.nom === 'figee-remise-par-ligne')!.donnees
+    for (const r of [1.5, -5, Number.NaN, 2 ** 53]) {
+      const lignes = base.lignes.map((l, i) => (i === 0 ? { ...l, remise_centimes: r } : l))
+      const refus = refusEmission({ ...base, lignes })
+      expect(refus, String(r)).toContain('Ligne 1 : le montant de sa remise n’est pas un nombre entier de centimes, d’un centime au moins.')
+      expect(factureCii({ ...base, lignes }).xml, String(r)).toBeNull()
+    }
+    // La remise perdue en route (une lecture qui ne la nomme pas) : les lignes brutes ne font pas l'en-tête net.
+    const sansLaRemise = base.lignes.map((l) => ({ ...l, remise_centimes: null, remise_motif: null }))
+    expect(refusEmission({ ...base, lignes: sansLaRemise }))
+      .toEqual(['Les montants enregistrés de la facture ne se retrouvent pas dans ses lignes : elle ne peut pas être transmise telle quelle.'])
+  })
+
+  it('le motif part sur une ligne, échappé, et un motif que l’écriture viderait ne part pas', () => {
+    const l = (motif: string) => [ligne({ remise_centimes: 500, remise_motif: motif })]
+    expect(xmlDe(donnees({ lignes: l('Remise « fidélité » & <client>\nfidèle') })))
+      .toContain('<ram:Reason>Remise « fidélité » &amp; &lt;client&gt; fidèle</ram:Reason>')
+    expect(refusEmission(donnees({ lignes: l(String.fromCharCode(1)) }))).toEqual(['Ligne 1 : le motif de sa remise manque.'])
   })
 })
 

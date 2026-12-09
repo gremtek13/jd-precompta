@@ -9,6 +9,8 @@ import { ACOMPTES_PREVUS } from './devis'
 import * as montants from './montantsFacture'
 import * as statut from './statutTva'
 import * as emetteur from './nomDeLEmetteur'
+import * as remise from './remiseParLigne'
+import { REMISES_DES_LIGNES_PREVUES } from './remiseParLigne'
 import type { ArticleExoneration, FactureEmise, FactureLigne, StatutTva } from './types'
 
 // LES FONCTIONS QUI TRANSMETTENT UNE FACTURE (superpdp-emit, plateforme-agreee) RECOPIENT TROIS BLOCS DE
@@ -25,7 +27,7 @@ import type { ArticleExoneration, FactureEmise, FactureLigne, StatutTva } from '
 //   3. La fonction s'en SERT-elle ? Un générateur parfait que le gestionnaire n'appelle plus garde du code mort.
 //   4. Le garde mord-il ? Des défauts PLANTÉS dans une source synthétique doivent le faire tomber.
 
-type Nom = 'montantsFacture' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii'
+type Nom = 'montantsFacture' | 'remiseParLigne' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii'
 interface Bloc {
   nom: Nom
   source: string
@@ -39,6 +41,8 @@ interface Bloc {
 const lib = (fichier: string) => readFileSync(new URL(fichier, import.meta.url), 'utf8')
 const BLOCS: Bloc[] = [
   { nom: 'montantsFacture', source: lib('./montantsFacture.ts'), pieces: /\bcalculerLigne\b/, types: [] },
+  // Le net d'une ligne remisée et sa TVA (RL4) : le générateur les prend là, jamais ailleurs ; il appelle `calculerLigne`.
+  { nom: 'remiseParLigne', source: lib('./remiseParLigne.ts'), pieces: /\bcentimesDeLaLigneRemisee\b/, types: [] },
   {
     nom: 'statutTva', source: lib('./statutTva.ts'),
     pieces: /\b(?:exonerationDe|motifExoneration|refusTauxPositif|EXONERATIONS|VATEX_FRANCHISE)\b/,
@@ -77,8 +81,9 @@ const porte = (source: string, b: Bloc) => source.includes(debut(b.nom)) || b.pi
 /** Les blocs d'une source, dans l'ordre du fichier, après avoir vérifié l'identité, la dépendance et les types. */
 function controler(source: string, ou: string): string[] {
   const portes = BLOCS.filter((b) => porte(source, b))
+  if (portes.some((b) => b.nom === 'remiseParLigne')) expect(portes.map((b) => b.nom), `${ou} : la remise sans le bloc montantsFacture`).toContain('montantsFacture')
   if (portes.some((b) => b.nom === 'factureCii')) {
-    for (const n of ['montantsFacture', 'statutTva', 'nomDeLEmetteur']) expect(portes.map((b) => b.nom), `${ou} : le générateur sans le bloc ${n}`).toContain(n)
+    for (const n of ['montantsFacture', 'remiseParLigne', 'statutTva', 'nomDeLEmetteur']) expect(portes.map((b) => b.nom), `${ou} : le générateur sans le bloc ${n}`).toContain(n)
   }
   const blocs = portes
     .map((b) => {
@@ -99,8 +104,8 @@ function horsDesBlocs(source: string, blocs: string[]): string {
   return blocs.reduce((s, b) => s.replace(b, ''), source)
 }
 
-type Execute = typeof montants & typeof statut & typeof emetteur & typeof cii
-const ORIGINAUX = { ...montants, ...statut, ...emetteur, ...cii } as Execute
+type Execute = typeof montants & typeof remise & typeof statut & typeof emetteur & typeof cii
+const ORIGINAUX = { ...montants, ...remise, ...statut, ...emetteur, ...cii } as Execute
 
 /** Les blocs SEULS, transpilés et exécutés : tout nom qu'ils emprunteraient au reste d'un fichier lèverait. */
 function executer(blocs: string[]): Execute {
@@ -124,8 +129,8 @@ const DECLARATIONS = ['StatutTva', 'ArticleExoneration', 'NatureOperation'].map(
 // hors de lui — le défaut planté du dernier garde.
 const EMPRUNTE = ORIGINE.factureCii.replace("PROFIL_EN16931 = 'urn:cen.eu:en16931:2017'", "PROFIL_EN16931 = formatDate('urn:cen.eu:en16931:2017')")
 const COMPILES = {
-  blocs: [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii].join('\n'),
-  emprunte: [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, EMPRUNTE].join('\n'),
+  blocs: [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.remiseParLigne, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii].join('\n'),
+  emprunte: [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.remiseParLigne, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, EMPRUNTE].join('\n'),
 }
 
 // La compilation se paye UNE fois par fichier, ici : elle relit et vérifie la bibliothèque standard, et refaite dans
@@ -153,6 +158,8 @@ const LIGNES: [number, number, number][] = [
 // les lignes à 20 % d'hier ne le faisaient que par l'arrondi binaire, que la correction de la facture a ôté. À 10 %,
 // 5,5 % et 2,1 %, si.
 const DEMI_CENTIME: [number, number, number][] = [[1, 0.045, 10], [1, 0.091, 5.5], [1, 0.235, 2.1], [1, 1.191, 2.1], [-1, 0.045, 10]]
+// Des remises (RL4) : nulle, au centime, entières, jusqu'au brut et au-delà, et ce qui n'est pas un nombre entier sûr.
+const REMISES: (number | null)[] = [null, 0, 1, 50, 2450, 10000, 99999, 100000, -1, 1.5, 2 ** 53, Number.NaN]
 const STATUTS: (StatutTva | null)[] = [null, 'redevable', 'franchise', 'exonere']
 const ARTICLES: (ArticleExoneration | null)[] = [null, ...statut.EXONERATIONS.map((e) => e.code)]
 const TAUX = [0, 2.1, 5.5, 8.5, 10, 20, -1]
@@ -178,6 +185,8 @@ const essai = (f: () => unknown) => {
 
 const EPREUVES: Record<string, (m: Execute) => unknown> = {
   calculerLigne: (m) => [...LIGNES, ...DEMI_CENTIME].map(([q, p, t]) => m.calculerLigne(q, p, t)),
+  centimesDeLaLigneRemisee: (m) => [...LIGNES, ...DEMI_CENTIME].flatMap(([q, p, t]) => [false, true].flatMap((avoir) =>
+    REMISES.map((r) => m.centimesDeLaLigneRemisee(q, p, t, avoir, r)))),
   EXONERATIONS: (m) => m.EXONERATIONS,
   exonerationDe: (m) => ARTICLES.map((a) => m.exonerationDe(a)),
   MENTION_FRANCHISE: (m) => m.MENTION_FRANCHISE,
@@ -392,6 +401,32 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
     },
   )
 
+  // La remise d'une ligne (RL4) : ses deux colonnes ne sont pas en base (préparée n° 42). Une fonction qui transmet une facture
+  // ne les nomme que par sa constante, levée avec `REMISES_DES_LIGNES_PREVUES` ; levée, la lecture des lignes les porte, et le
+  // générateur reçoit la remise de chaque ligne. Le garde part de TOUTES les fonctions.
+  it('plancher : la constante REMISES_DES_LIGNES_EN_BASE vit dans les deux fonctions qui transmettent une facture, et nulle part ailleurs', () => {
+    expect(FONCTIONS.filter((f) => sourceDe(f).includes('REMISES_DES_LIGNES_EN_BASE')).sort()).toEqual(['plateforme-agreee', 'superpdp-emit'])
+    expect(FONCTIONS.filter((f) => porte(sourceDe(f), GENERATEUR)).sort()).toEqual(['plateforme-agreee', 'superpdp-emit'])
+  })
+
+  it.each(['superpdp-emit', 'plateforme-agreee'])(
+    '%s : les lignes se lisent par COLONNES_DES_LIGNES, qui nomme la remise sous REMISES_DES_LIGNES_EN_BASE, liée à REMISES_DES_LIGNES_PREVUES',
+    (fonction) => {
+      const source = sourceDe(fonction)
+      const code = horsDesBlocs(source, controler(source, fonction))
+      const constante = /^const REMISES_DES_LIGNES_EN_BASE = (true|false)$/m.exec(code)
+      expect(constante, `${fonction} : la constante introuvable`).not.toBeNull()
+      expect((constante as RegExpExecArray)[1] === 'true').toBe(REMISES_DES_LIGNES_PREVUES)
+      expect(code.match(/REMISES_DES_LIGNES_EN_BASE/g), `${fonction} : la constante lue hors de la liste des colonnes`).toHaveLength(2)
+      expect(code).toContain('const COLONNES_DES_LIGNES = "ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference"\n'
+        + '  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")\n')
+      // La seule lecture des lignes du générateur passe par cette liste ; aucune autre ne nomme la remise.
+      expect(code.match(/\.select\(COLONNES_DES_LIGNES\)/g), `${fonction} : la lecture des lignes`).toHaveLength(1)
+      expect(code.match(/remise_centimes|remise_motif/g), `${fonction} : la remise nommée hors de la liste`).toHaveLength(2)
+      expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
+    },
+  )
+
   it('superpdp-emit ne garde rien de l’ancien chemin (JSON de Super PDP, conversion, copies d’avant)', () => {
     const source = sourceDe('superpdp-emit')
     for (const reste of ['construireEnInvoice', '/invoices/convert', 'calculerLigneMontants', '── DÉBUT STATUT TVA', 'motifDeLaFacture']) {
@@ -406,7 +441,7 @@ describe('les blocs de src/lib', () => {
   })
 
   it('exécutés seuls, rendent ce que rendent les modules', () => {
-    const blocs = [ORIGINE.montantsFacture, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii]
+    const blocs = [ORIGINE.montantsFacture, ORIGINE.remiseParLigne, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii]
     comparer(executer(blocs), 'src/lib', blocs)
   })
 
@@ -428,7 +463,7 @@ describe('les blocs de src/lib', () => {
 // ── Le garde mord : des défauts plantés dans une source qui, sans eux, passe ────────────────────────────────────
 const GESTIONNAIRE = 'Deno.serve(() => { const d = donneesDeLaFacture(f, l, s, o, j); const refus = refusEmission(d); '
   + 'const r = factureCii(d); return refus ?? r })'
-const SYNTHETIQUE = [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii, GESTIONNAIRE].join('\n')
+const SYNTHETIQUE = [DECLARATIONS, ORIGINE.montantsFacture, ORIGINE.remiseParLigne, ORIGINE.statutTva, ORIGINE.nomDeLEmetteur, ORIGINE.factureCii, GESTIONNAIRE].join('\n')
 
 function tout(source: string) {
   const blocs = controler(source, 'synthétique')
@@ -464,6 +499,16 @@ describe('le garde mord sur un défaut planté', () => {
 
   it('le générateur sans le bloc des montants', () => {
     expect(echoue(() => tout(SYNTHETIQUE.replace(ORIGINE.montantsFacture, '')))).toBe(true)
+  })
+
+  it('le générateur sans le bloc de la remise (RL4)', () => {
+    expect(echoue(() => tout(SYNTHETIQUE.replace(ORIGINE.remiseParLigne, '')))).toBe(true)
+  })
+
+  it('la remise qui dérive (la TVA du brut gardée sur une ligne remisée) : les épreuves le voient', () => {
+    const derive = ORIGINE.remiseParLigne.replace('tva: sansZeroNegatif(tvaDuHt(net, tauxTva))', 'tva: sansZeroNegatif(sens * Math.round(c.montant_tva * 100))')
+    expect(derive).not.toBe(ORIGINE.remiseParLigne)
+    expect(echoue(() => comparer(executer([ORIGINE.montantsFacture, derive]), 'dérive', [ORIGINE.montantsFacture, derive]))).toBe(true)
   })
 
   it('le générateur sans le bloc du nom de l’émetteur (FACT-Q5)', () => {

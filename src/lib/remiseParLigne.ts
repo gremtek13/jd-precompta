@@ -11,7 +11,8 @@ import { calculerLigne, type LigneCalculee } from './montantsFacture'
 // remiseParLigneBatterie.test.ts (le calcul, sur des milliers de lignes que la base a jugées). Depuis RL2, RL3 et RL5
 // (09/12/2026), le formulaire, l'avoir, l'aperçu, le PDF figé et les lectures qui recalculent une ligne le lisent, derrière le
 // drapeau : baissé, aucune lecture ne nomme les deux colonnes et aucun écran n'offre de remise — une ligne sans remise se
-// calcule ici exactement comme hier. La facture électronique (RL4) reste à brancher.
+// calcule ici exactement comme hier. La facture électronique (factureCii.ts, RL4) appelle `centimesDeLaLigneRemisee` par le bloc copié
+// plus bas, pour une ligne qui porte une remise.
 //
 // LE SENS. La remise est POSITIVE dans le sens du document — celui de `centimes_ligne_facture`, où un avoir, dont les lignes
 // s'enregistrent en quantités négatives, se relit en montants positifs —, comme BT-136. Elle se retranche du HT brut de la ligne
@@ -26,12 +27,6 @@ export const REMISE_MAXIMALE_CENTIMES = 9_000_000_000_000_000
 
 /** Le plus long motif : la règle de la référence d'une ligne. */
 export const LONGUEUR_MAXIMALE_DU_MOTIF = 100
-
-/** Le HT et la TVA d'une ligne, en centimes entiers. */
-export interface CentimesDeLigne {
-  ht: number
-  tva: number
-}
 
 /** Ce qu'une ligne porte pour son calcul : la remise est absente ou nulle sur une ligne sans remise. */
 export interface LigneRemisable {
@@ -56,6 +51,18 @@ export interface ContexteDesRemises {
   chaineDUnDevis: boolean
   /** Une facture reprise de l'ancien logiciel (`statut = 'importee'`). */
   reprise: boolean
+}
+
+// ── DÉBUT COPIE remiseParLigne ───────────────────────────────────────────────────────────────────────────────────────
+// Ce bloc est recopié AU CARACTÈRE PRÈS dans les Edge Functions qui transmettent une facture (superpdp-emit,
+// plateforme-agreee), après celui de montantsFacture.ts dont il appelle `calculerLigne` : le générateur de la facture
+// électronique (factureCii.ts) y prend le net d'une ligne remisée (BT-131) et sa TVA, le calcul même de la base
+// (`centimes_ligne_remisee`), jamais un autre (RL4). `copiesFacturation.test.ts` compare chaque copie à celui-ci et l'exécute.
+
+/** Le HT et la TVA d'une ligne, en centimes entiers. */
+export interface CentimesDeLigne {
+  ht: number
+  tva: number
 }
 
 // Un zéro négatif (le sens d'un avoir appliqué à zéro) se rend comme zéro.
@@ -94,6 +101,7 @@ export function centimesDeLaLigneRemisee(
   const net = brut - remiseCentimes
   return { ht: sansZeroNegatif(net), tva: sansZeroNegatif(tvaDuHt(net, tauxTva)) }
 }
+// ── FIN COPIE remiseParLigne ─────────────────────────────────────────────────────────────────────────────────────────
 
 /** Le HT brut d'une ligne, en centimes, dans le sens du document : celui sur lequel la remise se juge. */
 export function brutDuDocument(ligne: Pick<LigneRemisable, 'quantite' | 'prix_unitaire_ht' | 'taux_tva'>, avoir: boolean): number {

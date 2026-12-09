@@ -156,7 +156,7 @@ describe('les mots et le calcul, ceux de la préparée n° 42', () => {
     expect(texte).toContain('from public.centimes_ligne_facture(p_quantite, p_prix_unitaire_ht, p_taux_tva, p_avoir) c')
   })
 
-  it('le drapeau est baissé, et seuls les appelants de RL2, RL3 et RL5 importent le module (la facture électronique attend RL4)', () => {
+  it('le drapeau est baissé, et seuls les appelants de RL2, RL3 et RL5 importent le module et le générateur de la facture électronique (RL4)', () => {
     expect(REMISES_DES_LIGNES_PREVUES).toBe(false)
     const racine = new URL('../', import.meta.url).pathname
     const appelants: string[] = []
@@ -172,7 +172,7 @@ describe('les mots et le calcul, ceux de la préparée n° 42', () => {
     const nommes = appelants.map((c) => c.slice(racine.length).replace(/^\//, '')).sort()
     expect(nommes).toEqual([
       'lib/analyseClient.ts', 'lib/analyseClientLecture.ts', 'lib/ecrituresVentesFactureesLecture.ts', 'lib/ereportingLecture.ts',
-      'lib/factures.ts', 'lib/montantsNetsDuDocument.ts', 'lib/pdfFactureFigee.ts', 'lib/ventesFactureesLecture.ts',
+      'lib/factureCii.ts', 'lib/factures.ts', 'lib/montantsNetsDuDocument.ts', 'lib/pdfFactureFigee.ts', 'lib/ventesFactureesLecture.ts',
       'lib/ventesLecture.ts', 'pages/dossier/EncaissementsFactureModal.tsx', 'pages/dossier/FactureApercu.tsx',
       'pages/dossier/FactureAvoirModal.tsx', 'pages/dossier/FactureFormModal.tsx',
     ])

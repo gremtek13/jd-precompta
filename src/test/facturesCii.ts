@@ -7,6 +7,7 @@ import {
   donneesDeLaFacture, SANS_ACOMPTE_CII, type AcompteCii, type DonneesCii, type DossierCii, type LigneCii, type VendeurCii,
 } from '../lib/factureCii'
 import { calculerTotaux } from '../lib/montantsFacture'
+import { totauxRemises } from '../lib/remiseParLigne'
 import type { FactureEmise } from '../lib/types'
 import { MENTIONS_VIDES } from './factures'
 
@@ -36,11 +37,16 @@ export function ligne(o: Partial<LigneCii> = {}): LigneCii {
 
 // La facture telle que la base la garde. Son en-tête est calculé comme l'application le calcule : le total des lignes
 // d'une facture, ou, pour un avoir, l'opposé du total des lignes qu'il crédite (creerAvoir) — ses lignes étant stockées
-// négatives, on les remet dans le sens du crédit avant de les totaliser.
+// négatives, on les remet dans le sens du crédit avant de les totaliser. Une facture dont une ligne porte sa remise (RL4) a
+// l'en-tête que la base attend d'elle (`garder_montants_a_la_validation` de la préparée n° 42) : la somme des lignes NETTES,
+// par le module de la remise (`totauxRemises`, déjà dans le sens enregistré).
 export function facture(lignes: LigneCii[], o: Partial<FactureEmise> = {}): FactureEmise {
   const avoir = o.type === 'avoir'
-  const t = calculerTotaux(lignes.map((l) => ({ ...l, quantite: avoir ? -l.quantite : l.quantite })))
-  const signe = (n: number) => (avoir && n !== 0 ? -n : n)
+  const remisee = lignes.some((l) => l.remise_centimes != null)
+  const t = remisee
+    ? totauxRemises(lignes, avoir)
+    : calculerTotaux(lignes.map((l) => ({ ...l, quantite: avoir ? -l.quantite : l.quantite })))
+  const signe = (n: number) => (avoir && n !== 0 && !remisee ? -n : n)
   return {
     id: 'f1',
     dossier_id: 'd1',
@@ -519,6 +525,73 @@ export const EXEMPLES: Exemple[] = [
     ttc: 180,
     ventilation: [['S', 20, 150, 30, null]],
   },
+  {
+    // Une facture figée dont trois lignes portent leur remise (RL4, MANQ2-Q3 (A)) : chacune part en BG-27 (BT-136 le montant,
+    // BT-139 le motif), son montant (BT-131) est le net, sa TVA calculée sur le net ; la troisième est offerte en entier (net
+    // nul) ; la quatrième n'en porte pas. À deux taux : la base de chacun est la somme des nets (BR-S-08), le total des
+    // lignes aussi (BR-CO-10). Calculé à la main : 3 × 333,33 = 999,99 − 100,00 = 899,99 (TVA 180,00) ; 2 × 120 = 240,00 −
+    // 24,50 = 215,50 (TVA 21,55) ; 80,00 − 80,00 = 0 ; 50,00 (TVA 10,00). À 20 % : 949,99 et 190,00 (949,99 × 20 % = 190,00) ;
+    // à 10 % : 215,50 et 21,55.
+    nom: 'figee-remise-par-ligne',
+    donnees: donneesFigees({
+      lignes: [
+        ligne({ ordre: 1, designation: 'Accompagnement mensuel', quantite: 3, prix_unitaire_ht: 333.33, unite: 'MON', reference: 'ACC-M', remise_centimes: 10000, remise_motif: 'Remise de fidélité : 10 % arrondis' }),
+        ligne({ ordre: 2, designation: 'Travaux d’aménagement du local', quantite: 2, prix_unitaire_ht: 120, taux_tva: 10, unite: 'C62', reference: null, remise_centimes: 2450, remise_motif: 'Geste commercial' }),
+        ligne({ ordre: 3, designation: 'Séance de lancement', quantite: 1, prix_unitaire_ht: 80, unite: 'HUR', reference: null, remise_centimes: 8000, remise_motif: 'Séance offerte' }),
+        ligne({ ordre: 4, designation: 'Frais de dossier', quantite: 1, prix_unitaire_ht: 50, unite: 'C62', reference: null, remise_centimes: null, remise_motif: null }),
+      ],
+      facture: {
+        numero: 'F2026-0041',
+        nature_operation: 'mixte',
+        tiers_siret: SIRET_CLIENT,
+        statut_tva: 'redevable',
+        article_exoneration: null,
+        numero_tva_attribue: false,
+        numero_tva_imprime: TVA_VENDEUR,
+        moyen_prefere: 'virement',
+        escompte: null,
+        penalites: 'Pénalités de retard : trois fois le taux d’intérêt légal.',
+        iban_imprime: IBAN_FICTIF,
+        bic_imprime: BIC_FICTIF,
+        titulaire_imprime: null,
+      },
+    }),
+    numero: 'F2026-0041',
+    nature: 'facture',
+    acheteur: SIREN_CLIENT,
+    ht: 1165.49,
+    tva: 211.55,
+    ttc: 1377.04,
+    ventilation: [['S', 20, 949.99, 190, null], ['S', 10, 215.5, 21.55, null]],
+  },
+  {
+    // L'avoir de la première ligne de « figee-remise-par-ligne », créditée en entier avec sa remise (RL-Q4 (A)) : la base garde
+    // ses quantités négatives et la remise POSITIVE, dans le sens du document, comme BT-136. 999,99 − 100,00 = 899,99, TVA
+    // 180,00. Assemblé sans mentions figées : la remise part d'elle-même, quel que soit `mentions_figees` — c'est un montant,
+    // non une mention.
+    nom: 'avoir-remise-par-ligne',
+    donnees: donnees({
+      lignes: [
+        ligne({ designation: 'Accompagnement mensuel', quantite: -3, prix_unitaire_ht: 333.33, unite: 'MON', reference: 'ACC-M', remise_centimes: 10000, remise_motif: 'Remise de fidélité : 10 % arrondis' }),
+      ],
+      facture: {
+        type: 'avoir',
+        numero: 'A2026-0009',
+        facture_origine_id: 'f-origine',
+        date_emission: '2026-10-05',
+        date_echeance: null,
+        tiers_siret: SIRET_CLIENT,
+      },
+      origine: { numero: 'F2026-0041', date_emission: '2026-09-15' },
+    }),
+    numero: 'A2026-0009',
+    nature: 'avoir',
+    acheteur: SIREN_CLIENT,
+    ht: 899.99,
+    tva: 180,
+    ttc: 1079.99,
+    ventilation: [['S', 20, 899.99, 180, null]],
+  },
 ]
 
 // Chaque faute, seule, et le refus qu'elle doit rendre, et lui seul (voir factureCii.test.ts).
@@ -565,6 +638,22 @@ export const CAS_DE_REFUS: [string, Cas, string][] = [
   ['aucune ligne', { lignes: [] }, 'La facture n’a aucune ligne.'],
   // Sans ligne, rien ne demande le numéro de TVA du dossier (BR-S-02, BR-E-02 et G1.47 partent des lignes).
   ['aucune ligne, sans numéro de TVA', { lignes: [], vendeur: { numeroTva: null } }, 'La facture n’a aucune ligne.'],
+  // La remise d'une ligne (RL4) : ce que la base refuse déjà ne part pas non plus s'il se lisait. L'en-tête est celui que la base
+  // attendrait (la somme des nets) : la faute de la remise est la seule.
+  ['une remise sans motif', { lignes: [ligne({ remise_centimes: 1000, remise_motif: null })] }, 'Ligne 1 : le motif de sa remise manque.'],
+  ['une remise au motif blanc', { lignes: [ligne({ remise_centimes: 1000, remise_motif: '   ' })] }, 'Ligne 1 : le motif de sa remise manque.'],
+  ['un motif sans remise', { lignes: [ligne({ remise_centimes: null, remise_motif: 'Geste commercial' })] }, 'Ligne 1 : un motif de remise sans montant de remise.'],
+  ['une remise nulle', { lignes: [ligne({ remise_centimes: 0, remise_motif: 'Rien' })] }, 'Ligne 1 : le montant de sa remise n’est pas un nombre entier de centimes'],
+  [
+    'une remise au-delà du brut de sa ligne',
+    { lignes: [ligne({ remise_centimes: 10001, remise_motif: 'Trop' }), ligne({ ordre: 2 })] },
+    'Ligne 1 : sa remise (100,01 €) dépasse son montant hors taxes (100,00 €).',
+  ],
+  [
+    'une remise sur une ligne de réduction',
+    { lignes: [ligne(), ligne({ ordre: 2, prix_unitaire_ht: -10, remise_centimes: 100, remise_motif: 'Sur une réduction' })] },
+    'Ligne 2 : une remise ne se porte que sur une ligne d’un montant positif.',
+  ],
   ['une ligne sans désignation', { lignes: [ligne({ designation: ' ' })] }, 'Ligne 1 : sa désignation manque.'],
   ['une quantité à cinq décimales', { lignes: [ligne({ quantite: 1.23456 })] }, 'Ligne 1 : la quantité ne s’écrit pas avec quatre décimales au plus.'],
   ['un prix à sept décimales', { lignes: [ligne({ prix_unitaire_ht: 10.1234567 })] }, 'Ligne 1 : le prix ne s’écrit pas avec six décimales au plus.'],
