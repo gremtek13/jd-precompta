@@ -228,7 +228,12 @@ function drapeauDesMentionsIllisible(f: { mentions_figees?: unknown }): string |
     ? null
     : "Le nom que la facture imprime pour son émetteur n'a pas pu être lu : l'e-mail n'a pas été envoyé. Réessayer dans un instant."
 }
-interface LigneRow { designation: string; quantite: number; prix_unitaire_ht: number; taux_tva: number }
+// Une ligne d'une facture ou d'un devis telle que l'e-mail la lit ; la remise et son motif, sur une facture seulement, et
+// seulement sous REMISES_DES_LIGNES_EN_BASE (absents, aucune remise : la ligne d'hier).
+interface LigneRow {
+  designation: string; quantite: number; prix_unitaire_ht: number; taux_tva: number
+  remise_centimes?: number | null; remise_motif?: string | null
+}
 
 // L'ACOMPTE D'UN DEVIS (P5b4c) : l'e-mail d'une facture d'acompte dit « Facture d'acompte F… », et celui de l'avoir d'un
 // acompte, qu'il crédite une facture d'acompte. La marque vit dans une colonne que la migration `acomptes_des_devis` pose,
@@ -237,6 +242,19 @@ interface LigneRow { designation: string; quantite: number; prix_unitaire_ht: nu
 // encore (`acomptesBaisses`, src/test/fonctionsEdge.ts). Cette constante suit `ACOMPTES_PREVUS` (src/lib/devis.ts) :
 // `copiesFacturation.test.ts` les lie, comme dans superpdp-emit et plateforme-agreee.
 const ACOMPTES_EN_BASE = true
+
+// LA REMISE D'UNE LIGNE (RL5 bis, MANQ2-Q3 (A)) : son montant et son motif vivent dans deux colonnes de `facture_lignes` que
+// la migration PRÉPARÉE n° 42 (`remises_des_lignes`) pose, pas encore appliquée : la constante est baissée, et aucune lecture
+// des lignes ne les nomme — l'e-mail d'une facture et le reste dû d'une relance lisent alors chaque ligne sans remise, au
+// caractère près ceux d'aujourd'hui. Levée avec `REMISES_DES_LIGNES_PREVUES` (src/lib/remiseParLigne.ts), comme dans
+// superpdp-emit et plateforme-agreee (`copiesFacturation.test.ts` les lie), le jour où la 42 est collée : la fonction se
+// redéploie alors, et le HT de chaque ligne de l'e-mail comme le reste dû se comptent nets de la remise, par le bloc
+// remiseParLigne — le calcul de la base (`centimes_ligne_remisee`), jamais un autre.
+const REMISES_DES_LIGNES_EN_BASE = false
+const COLONNES_DES_LIGNES = "designation, quantite, prix_unitaire_ht, taux_tva"
+  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")
+const COLONNES_DU_RESTE_DU = "quantite, prix_unitaire_ht, taux_tva"
+  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes" : "")
 
 interface AcompteDeLEmail {
   // La facture est une facture d'acompte.
@@ -393,17 +411,69 @@ export function calculerLigne(quantite: number, prixUnitaireHt: number, tauxTva:
 }
 // ── FIN COPIE montantsFacture ────────────────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE remiseParLigne ───────────────────────────────────────────────────────────────────────────────────────
+// Ce bloc est recopié AU CARACTÈRE PRÈS dans les Edge Functions qui transmettent une facture (superpdp-emit,
+// plateforme-agreee), après celui de montantsFacture.ts dont il appelle `calculerLigne` : le générateur de la facture
+// électronique (factureCii.ts) y prend le net d'une ligne remisée (BT-131) et sa TVA, le calcul même de la base
+// (`centimes_ligne_remisee`), jamais un autre (RL4). `copiesFacturation.test.ts` compare chaque copie à celui-ci et l'exécute.
+
+/** Le HT et la TVA d'une ligne, en centimes entiers. */
+export interface CentimesDeLigne {
+  ht: number
+  tva: number
+}
+
+// Un zéro négatif (le sens d'un avoir appliqué à zéro) se rend comme zéro.
+const sansZeroNegatif = (x: number): number => (x === 0 ? 0 : x)
+
+// La TVA d'un HT en centimes, sur le décimal exact : `calculerLigne` d'une quantité égale au HT en euros, au prix d'un euro, rend
+// `round(HT × taux × 0,01)` — le calcul même de la base, le demi éloigné de zéro. `String` écrit un nombre de centimes divisé
+// par cent sous son décimal exact à deux chiffres (« 16.03 ») : `calculerLigne` le lit tel quel, en entiers.
+function tvaDuHt(htCentimes: number, tauxTva: number): number {
+  return Math.round(calculerLigne(htCentimes / 100, 1, tauxTva).montant_tva * 100)
+}
+
+/**
+ * Le HT et la TVA d'une ligne, en centimes, dans le SENS DU DOCUMENT, nets de sa remise : la jumelle de `centimes_ligne_remisee`.
+ * Sans remise (nulle), ceux de `centimes_ligne_facture` — le calcul d'hier, au centime près. Une valeur qui n'est pas un nombre
+ * fini, ou une remise qui n'est pas un entier sûr, ne fait pas un montant.
+ */
+export function centimesDeLaLigneRemisee(
+  quantite: number,
+  prixUnitaireHt: number,
+  tauxTva: number,
+  avoir: boolean,
+  remiseCentimes: number | null,
+): CentimesDeLigne {
+  const c = calculerLigne(quantite, prixUnitaireHt, tauxTva)
+  if (Number.isNaN(c.montant_ht) || (remiseCentimes !== null && !Number.isSafeInteger(remiseCentimes))) {
+    return { ht: Number.NaN, tva: Number.NaN }
+  }
+  const sens = avoir ? -1 : 1
+  // Le brut dans le sens du document : l'arrondi éloigne le demi de zéro dans les deux sens, l'opposé d'un montant arrondi est
+  // l'arrondi de l'opposé (la règle de `centimes_ligne_facture`, qui retourne la quantité d'un avoir avant d'arrondir).
+  const brut = sens * Math.round(c.montant_ht * 100)
+  if (remiseCentimes === null) {
+    return { ht: sansZeroNegatif(brut), tva: sansZeroNegatif(sens * Math.round(c.montant_tva * 100)) }
+  }
+  const net = brut - remiseCentimes
+  return { ht: sansZeroNegatif(net), tva: sansZeroNegatif(tvaDuHt(net, tauxTva)) }
+}
+// ── FIN COPIE remiseParLigne ─────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT COPIE resteDuDeLaFacture ───────────────────────────────────────────────────────────────────────────────────
 // Ce bloc est recopié AU CARACTÈRE PRÈS dans send-email, qui relit le reste dû avant de relancer (C5-Q4, « oui » du
 // cabinet du 08/11/2026) : une facture soldée ne se relance pas, et l'e-mail dit ce qu'il en reste dû. Il lit
-// `calculerLigne`, du bloc montantsFacture que send-email recopie aussi. resteDuDeLaFactureCopie.test.ts compare la
-// copie à celui-ci, l'exécute seule avec ce bloc-là, et confronte les deux au calcul de l'onglet Factures
-// (`resteAEncaisser`, moins `dejaCredite`), sur une batterie.
-/** Une ligne de la facture, telle que la base la garde. */
+// `centimesDeLaLigneRemisee`, du bloc remiseParLigne (qui lit lui-même `calculerLigne`, du bloc montantsFacture), que
+// send-email recopie aussi. resteDuDeLaFactureCopie.test.ts compare la copie à celui-ci, l'exécute seule avec ces deux
+// blocs-là, et confronte les deux au calcul de l'onglet Factures (`resteAEncaisser`, moins `dejaCredite`), sur une
+// batterie dont des lignes portent une remise (RL5 bis, 09/12/2026).
+/** Une ligne de la facture, telle que la base la garde ; sa remise, quand la lecture l'a rendue (nulle ou absente : aucune). */
 export interface LigneDuReste {
   quantite: number
   prix_unitaire_ht: number
   taux_tva: number
+  remise_centimes?: number | null
 }
 
 /** Un encaissement du registre de la facture : les contre-passations y sont, en négatif. */
@@ -424,7 +494,8 @@ export interface ResteDuDeLaFacture {
 
 /**
  * Le TTC d'une facture et ce qu'il en reste dû — ni encaissé ni crédité par un avoir —, en centimes entiers : le TTC de
- * chaque ligne au centime (le HT, puis la TVA sur ce HT), moins les encaissements non retirés, NETS des contre-passations,
+ * chaque ligne au centime (le HT net de sa remise, puis la TVA sur ce net — le calcul de la base, `centimes_ligne_remisee` ;
+ * sans remise, celui d'hier), moins les encaissements non retirés, NETS des contre-passations,
  * moins ce que les avoirs ont crédité. Null si une valeur n'est pas un nombre fini : rien ne s'en affirme.
  */
 export function resteDuDeLaFacture(
@@ -434,9 +505,10 @@ export function resteDuDeLaFacture(
 ): ResteDuDeLaFacture | null {
   let ttcCentimes = 0
   for (const l of lignes) {
-    const c = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva)
-    if (!Number.isFinite(c.montant_ht) || !Number.isFinite(c.montant_tva)) return null
-    ttcCentimes += Math.round(c.montant_ht * 100) + Math.round(c.montant_tva * 100)
+    // Une facture relancée n'est jamais un avoir : le sens du document est celui qu'elle enregistre.
+    const c = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, false, l.remise_centimes ?? null)
+    if (!Number.isFinite(c.ht) || !Number.isFinite(c.tva)) return null
+    ttcCentimes += c.ht + c.tva
   }
   let encaisseCentimes = 0
   for (const e of encaissements) {
@@ -511,7 +583,7 @@ async function lireLeResteDu(
 ): Promise<{ reste: ResteDuDeLaFacture } | { statut: number; message: string }> {
   const fin = BORNE_DU_RESTE_DU - 1
   const [lignes, encaissements, avoirs] = await Promise.all([
-    admin.from("facture_lignes").select("quantite, prix_unitaire_ht, taux_tva", { count: "exact" })
+    admin.from("facture_lignes").select(COLONNES_DU_RESTE_DU, { count: "exact" })
       .eq("facture_id", f.id).order("id").range(0, fin),
     admin.from("encaissements_factures").select("montant, retire_le", { count: "exact" })
       .eq("dossier_id", dossierId).eq("facture_id", f.id).order("id").range(0, fin),
@@ -570,6 +642,13 @@ function construireEmailRelanceFacture(
   return { objet: `Relance — facture ${f.numero} — ${emetteur}`, html }
 }
 
+// Le HT net d'une ligne remisée, en euros, dans le sens que la facture enregistre (celui de son en-tête : négatif pour un
+// avoir) : le net du bloc `remiseParLigne`, dans le sens du document, retourné pour un avoir ; un net nul se dit zéro.
+function htNetDeLaLigne(l: LigneRow, avoir: boolean, remise: number): number {
+  const net = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, avoir, remise).ht
+  return net === 0 ? 0 : (avoir ? -net : net) / 100
+}
+
 function construireEmailFacture(
   facture: FactureRow, lignes: LigneRow[], messagePerso: string | null, acompte: AcompteDeLEmail, origine: OrigineDeLAvoir | null,
   recue: boolean,
@@ -587,9 +666,13 @@ function construireEmailFacture(
     // Le HT de la ligne tel que la facture le porte (le bloc `montantsFacture`, le calcul de l'application et de la base) :
     // calculé ici à part, en virgule flottante et le demi vers +∞, l'e-mail disait d'une ligne de 16,025 € qu'elle en
     // valait 16,02, et d'une ligne d'avoir à −0,125 € qu'elle en valait −0,12 : un centime d'écart avec la facture qu'il
-    // détaille.
-    const ht = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva).montant_ht
-    return `<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;">${echapper(l.designation)}</td><td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;">${l.quantite}</td><td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;">${formaterMontant(ht)}</td></tr>`
+    // détaille. Une ligne qui porte sa remise (RL5 bis) : son HT NET, dans le sens que la facture enregistre (négatif pour
+    // un avoir), par le bloc `remiseParLigne`, et sous sa désignation la remise et son motif, comme l'aperçu les imprime
+    // (RL-Q5 (A)). Sans remise — toujours, tant que REMISES_DES_LIGNES_EN_BASE est baissée —, la ligne d'hier.
+    const remise = l.remise_centimes ?? null
+    const ht = remise === null ? calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva).montant_ht : htNetDeLaLigne(l, facture.type === "avoir", remise)
+    const sousLaLigne = remise === null ? "" : `<div style="font-size:0.85em;color:#666;">Remise (${echapper(l.remise_motif ?? "")}) : −&nbsp;${formaterMontant(remise / 100)}</div>`
+    return `<tr><td style="padding:4px 8px;border-bottom:1px solid #eee;">${echapper(l.designation)}${sousLaLigne}</td><td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;">${l.quantite}</td><td style="padding:4px 8px;border-bottom:1px solid #eee;text-align:right;">${formaterMontant(ht)}</td></tr>`
   }).join("")
   const html = `
     <div style="font-family:sans-serif;color:#222;max-width:560px;">
@@ -1017,7 +1100,7 @@ Deno.serve(async (req: Request) => {
     // possible.
     const { data: lignesData, error: lignesError } = await admin
       .from("facture_lignes")
-      .select("designation, quantite, prix_unitaire_ht, taux_tva")
+      .select(COLONNES_DES_LIGNES)
       .eq("facture_id", factureId)
       .order("ordre")
     if (lignesError) {

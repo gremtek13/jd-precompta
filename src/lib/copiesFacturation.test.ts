@@ -76,7 +76,10 @@ function membreDroit(source: string, type: string): string | null {
   return new RegExp(`^(?:export )?type ${type} = (.+)$`, 'm').exec(source)?.[1].trim() ?? null
 }
 
-const porte = (source: string, b: Bloc) => source.includes(debut(b.nom)) || b.pieces.test(source)
+// Les pièces d'un bloc se cherchent hors des AUTRES blocs recopiés tels quels : le bloc remiseParLigne nomme « factureCii.ts »
+// dans son commentaire, et send-email, qui le porte (RL5 bis), ne porte pas le générateur pour autant.
+const porte = (source: string, b: Bloc) => source.includes(debut(b.nom))
+  || b.pieces.test(BLOCS.filter((x) => x.nom !== b.nom).reduce((s, x) => s.replace(ORIGINE[x.nom], ''), source))
 
 /** Les blocs d'une source, dans l'ordre du fichier, après avoir vérifié l'identité, la dépendance et les types. */
 function controler(source: string, ou: string): string[] {
@@ -283,13 +286,6 @@ const LUES_PAR_LE_GENERATEUR: Record<keyof FactureEnBase, true> = {
 // numéro de TVA verrait ses factures refusées par la fonction alors que l'écran les dit transmissibles.
 const LUES_DU_DOSSIER: Record<keyof DossierCii, true> = { statut_tva: true, article_exoneration: true, numero_tva_attribue: true }
 
-/** Les colonnes des lignes d'une facture que send-email lit : le taux en est, que `calculerLigne` reçoit. */
-function colonnesDeLaLigne(code: string): string[] {
-  const m = /\.from\("facture_lignes"\)\s*\.select\("([^"]*)"\)/.exec(code)
-  expect(m, 'send-email : la lecture des lignes introuvable').not.toBeNull()
-  return (m as RegExpExecArray)[1].split(',').map((c) => c.trim())
-}
-
 /** Les colonnes d'un `const NOM = "…" + "…"`, telles que la fonction les passe à `.select(`. */
 function colonnesDe(source: string, nom: string, ou: string): string[] {
   const m = new RegExp(`^const ${nom} = ((?:"[^"]*"\\s*\\+\\s*)*"[^"]*")`, 'm').exec(source)
@@ -327,14 +323,17 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
     expect(FONCTIONS.filter((f) => porte(sourceDe(f), GENERATEUR))).toEqual(expect.arrayContaining(['plateforme-agreee', 'superpdp-emit']))
   })
 
-  it('plancher : send-email porte le bloc des montants et celui du nom de l’émetteur, pas le générateur, et le HT de chaque ligne de l’e-mail en vient', () => {
+  it('plancher : send-email porte les blocs des montants, de la remise et du nom de l’émetteur, pas le générateur, et le HT de chaque ligne de l’e-mail en vient', () => {
     const source = sourceDe('send-email')
-    expect(BLOCS.filter((b) => porte(source, b)).map((b) => b.nom)).toEqual(['montantsFacture', 'nomDeLEmetteur'])
+    expect(BLOCS.filter((b) => porte(source, b)).map((b) => b.nom)).toEqual(['montantsFacture', 'remiseParLigne', 'nomDeLEmetteur'])
     const code = horsDesBlocs(source, controler(source, 'send-email'))
-    expect(code).toContain('const ht = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva).montant_ht')
+    // La facture (RL5 bis) : sans remise, le HT d'hier ; remisée, le net du bloc remiseParLigne. Le devis : le HT d'hier.
+    expect(code).toContain('const ht = remise === null ? calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva).montant_ht : htNetDeLaLigne(l, facture.type === "avoir", remise)')
+    expect(code).toContain('  const net = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, avoir, remise).ht\n')
+    expect(code).toContain('    const ht = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva).montant_ht\n')
     // Plus aucun HT calculé à part, en virgule flottante : c'était l'écart d'un centime avec la facture.
     expect(code).not.toMatch(/Math\.round\(\s*l\.quantite\s*\*/)
-    expect(colonnesDeLaLigne(code)).toContain('taux_tva')
+    expect(colonnesDe(source, 'COLONNES_DES_LIGNES', 'send-email')).toContain('taux_tva')
   })
 
   it.each(PORTEUSES)('%s : les blocs au caractère près, exécutés seuls dans son ordre, et le générateur appelé', (fonction) => {
@@ -404,8 +403,8 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
   // La remise d'une ligne (RL4) : ses deux colonnes ne sont pas en base (préparée n° 42). Une fonction qui transmet une facture
   // ne les nomme que par sa constante, levée avec `REMISES_DES_LIGNES_PREVUES` ; levée, la lecture des lignes les porte, et le
   // générateur reçoit la remise de chaque ligne. Le garde part de TOUTES les fonctions.
-  it('plancher : la constante REMISES_DES_LIGNES_EN_BASE vit dans les deux fonctions qui transmettent une facture, et nulle part ailleurs', () => {
-    expect(FONCTIONS.filter((f) => sourceDe(f).includes('REMISES_DES_LIGNES_EN_BASE')).sort()).toEqual(['plateforme-agreee', 'superpdp-emit'])
+  it('plancher : la constante REMISES_DES_LIGNES_EN_BASE vit dans les deux fonctions qui transmettent une facture et dans send-email (RL5 bis), et nulle part ailleurs', () => {
+    expect(FONCTIONS.filter((f) => sourceDe(f).includes('REMISES_DES_LIGNES_EN_BASE')).sort()).toEqual(['plateforme-agreee', 'send-email', 'superpdp-emit'])
     expect(FONCTIONS.filter((f) => porte(sourceDe(f), GENERATEUR)).sort()).toEqual(['plateforme-agreee', 'superpdp-emit'])
   })
 
@@ -426,6 +425,39 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
       expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
     },
   )
+
+  // send-email (RL5 bis) : l'e-mail d'une facture et le reste dû d'une relance lisent la remise sous la même constante, liée
+  // à `REMISES_DES_LIGNES_PREVUES`. Baissée, ses deux listes valent AU CARACTÈRE PRÈS les deux lectures d'hier — rien de neuf
+  // n'est demandé à la base, et sans remise lue chaque ligne se calcule comme hier.
+  it('send-email : les lignes se lisent par COLONNES_DES_LIGNES et COLONNES_DU_RESTE_DU, qui ne nomment la remise que sous REMISES_DES_LIGNES_EN_BASE ; baissée, les lectures d’hier', () => {
+    const source = sourceDe('send-email')
+    const code = horsDesBlocs(source, controler(source, 'send-email'))
+    const constante = /^const REMISES_DES_LIGNES_EN_BASE = (true|false)$/m.exec(code)
+    expect(constante, 'send-email : la constante introuvable').not.toBeNull()
+    expect((constante as RegExpExecArray)[1] === 'true').toBe(REMISES_DES_LIGNES_PREVUES)
+    // Hors des commentaires : posée une fois, lue par les deux listes seulement.
+    const sansCommentaires = code.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')
+    expect(sansCommentaires.match(/REMISES_DES_LIGNES_EN_BASE/g), 'send-email : la constante lue hors des deux listes').toHaveLength(3)
+    expect(code).toContain('const COLONNES_DES_LIGNES = "designation, quantite, prix_unitaire_ht, taux_tva"\n'
+      + '  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")\n')
+    expect(code).toContain('const COLONNES_DU_RESTE_DU = "quantite, prix_unitaire_ht, taux_tva"\n'
+      + '  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes" : "")\n')
+    // Chaque lecture des lignes passe par sa liste ; aucune n'écrit plus ses colonnes en dur, ni ne nomme la remise.
+    expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
+    expect(code).toMatch(/\.from\("facture_lignes"\)\.select\(COLONNES_DU_RESTE_DU, \{ count: "exact" \}\)/)
+    expect(code).not.toMatch(/\.from\("facture_lignes"\)\s*\.select\("/)
+    expect(code).not.toMatch(/\.select\("[^"]*remise/)
+    // Ce que les listes valent, la constante baissée puis levée : baissée, les deux lectures d'avant RL5 bis, à l'octet.
+    const valeur = (nom: string, levee: boolean): string => {
+      const m = new RegExp(`^const ${nom} = ("[^"]*"\\n  \\+ \\(REMISES_DES_LIGNES_EN_BASE \\? "[^"]*" : ""\\))$`, 'm').exec(code)
+      expect(m, `send-email : la liste ${nom} introuvable`).not.toBeNull()
+      return new Function('REMISES_DES_LIGNES_EN_BASE', `return ${(m as RegExpExecArray)[1]}`)(levee) as string
+    }
+    expect(valeur('COLONNES_DES_LIGNES', false)).toBe('designation, quantite, prix_unitaire_ht, taux_tva')
+    expect(valeur('COLONNES_DU_RESTE_DU', false)).toBe('quantite, prix_unitaire_ht, taux_tva')
+    expect(valeur('COLONNES_DES_LIGNES', true)).toBe('designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes, remise_motif')
+    expect(valeur('COLONNES_DU_RESTE_DU', true)).toBe('quantite, prix_unitaire_ht, taux_tva, remise_centimes')
+  })
 
   it('superpdp-emit ne garde rien de l’ancien chemin (JSON de Super PDP, conversion, copies d’avant)', () => {
     const source = sourceDe('superpdp-emit')

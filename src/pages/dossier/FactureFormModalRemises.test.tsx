@@ -1,10 +1,10 @@
 import { CABINET_DU_DOSSIER } from '../../test/mentionsFigees'
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
-import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
+import { SANS_ACOMPTE, acompteDeLaFacture, type AcompteDeLaFacture } from '../../lib/acomptesDesFactures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureFormModal from './FactureFormModal'
 import { NON_BASCULE } from '../../test/factures'
-import { MOTS_DES_REMISES } from '../../lib/remiseParLigne'
+import { MOTS_DES_REMISES, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS } from '../../lib/remiseParLigne'
 
 // LA REMISE D'UNE LIGNE DANS LE FORMULAIRE D'UNE FACTURE (RL3, docs/conceptions/68-remise-par-ligne.md). Le drapeau
 // `REMISES_DES_LIGNES_PREVUES` joue ses deux états : baissé, aucune colonne et la ligne d'hier au caractère près ; levé, la
@@ -38,10 +38,20 @@ vi.mock('../../lib/supabase', () => ({
   },
 }))
 
-function monter() {
+// Une facture tirée d'un devis SANS acompte (RL5 bis) : son seul lien de `devis_factures` porte le rôle « finale », et la lecture
+// des acomptes la dit « finale » — ce que la garde `garder_remises_des_lignes` refuse (« un lien de devis_factures la cite »).
+const TIREE_D_UN_DEVIS: AcompteDeLaFacture = acompteDeLaFacture({
+  dossierId: 'd1', etat: 'lue', mode: 'tresorerie',
+  devis: [{ id: 'dv1', numero: 'D2026-0001', lignes: [{ designation: 'Mission', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }] }],
+  liens: [{ id: 'l1', devis_id: 'dv1', facture_id: 'ff1', cree_le: '2026-10-20T08:00:00Z', role: 'finale' }],
+  factures: [{ id: 'ff1', numero: null, statut: 'brouillon', type: 'facture', date_emission: '2026-10-20', montant_ttc: 1200, acompte: false, facture_origine_id: null }],
+  lignes: [], versements: [], lignesDesFinales: [],
+}, 'ff1')
+
+function monter(acompte: AcompteDeLaFacture = SANS_ACOMPTE) {
   faux.appels = []
   render(
-    <FactureFormModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]} reglageDesVentes={NON_BASCULE} espace="cabinet"
+    <FactureFormModal acompte={acompte} modelesDeNumerotation={null} facturesDeLaSerie={[]} reglageDesVentes={NON_BASCULE} espace="cabinet"
       dossierId="d1" dossierNom="Cabinet de test" dossierSiret={null} dossierAdresse={null} statutTva="redevable" articleExoneration={null}
       numeroTvaAttribue={false} tvaSurDebits={false} facture={null}
       onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={null} onClose={() => {}} onSaved={() => {}}
@@ -116,5 +126,35 @@ describe('FactureFormModal — la remise d’une ligne, drapeau levé', () => {
     fireEvent.change(motif(), { target: { value: 'Erreur' } })
     expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.depasse(1, '100,00', '99,99'))
     expect(valider().disabled).toBe(true)
+  })
+})
+
+describe('FactureFormModal — la remise d’une ligne sur la chaîne d’un devis (RL5 bis)', () => {
+  it('une facture tirée d’un devis sans acompte se lit « finale » : son lien de devis_factures la désigne', () => {
+    expect(TIREE_D_UN_DEVIS.etat).toBe('finale')
+  })
+
+  it('les mots de l’avis sont ceux du refus de la base, sans le numéro d’une ligne', () => {
+    expect(REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS.endsWith(MOTS_DES_REMISES.devis(1).replace('Ligne 1 : ', ''))).toBe(true)
+  })
+
+  it('drapeau levé : ni colonne « Remise » ni saisie, l’avis dit pourquoi avant tout clic', () => {
+    drapeau.remises = true
+    monter(TIREE_D_UN_DEVIS)
+    expect(screen.queryByLabelText('Remise, ligne 1')).toBeNull()
+    expect(document.querySelector('[data-remise-hors-du-devis]')?.textContent).toBe(REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS)
+  })
+
+  it('drapeau levé, une facture hors d’un devis : la colonne, et aucun avis', () => {
+    drapeau.remises = true
+    monter()
+    expect(remise()).toBeTruthy()
+    expect(document.querySelector('[data-remise-hors-du-devis]')).toBeNull()
+  })
+
+  it('drapeau baissé, la même facture tirée d’un devis : aucun avis, comme hier', () => {
+    monter(TIREE_D_UN_DEVIS)
+    expect(document.querySelector('[data-remise-hors-du-devis]')).toBeNull()
+    expect(screen.queryByLabelText('Remise, ligne 1')).toBeNull()
   })
 })

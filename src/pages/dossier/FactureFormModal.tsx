@@ -27,7 +27,7 @@ import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import { avisDesRemises } from '../../lib/remisesDeLaFacture'
 import {
-  REMISES_DES_LIGNES_PREVUES, SAISIE_SANS_REMISE, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemises, remiseDeLaSaisie,
+  REMISES_DES_LIGNES_PREVUES, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS, SAISIE_SANS_REMISE, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemises, remiseDeLaSaisie,
   saisieDeLaRemiseLue, totauxRemises, type RemiseDeLaLigne, type SaisieDeRemise,
 } from '../../lib/remiseParLigne'
 import {
@@ -401,7 +401,8 @@ export default function FactureFormModal(props: Props) {
   const lignesEcartees = saisies.ecartees
   // LA REMISE D'UNE LIGNE (RL3 ; MANQ2-Q3 (A), docs/conceptions/68-remise-par-ligne.md) : offerte le drapeau levé, sur une facture
   // qui n'est ni un acompte ni une finale (RL-Q3 (A) : la chaîne d'un devis n'en porte pas encore ; tant qu'on ne sait pas, non
-  // plus). Chaque ligne qui part porte sa remise TELLE QU'ELLE PART — un pourcentage converti en montant sur son brut (RL-Q1 (A)),
+  // plus). Une facture tirée d'un devis SANS acompte est une « finale » pour `acompteDeLaFacture` (son lien de `devis_factures`
+  // porte le rôle « finale ») : la colonne ne s'y offre pas non plus, et le formulaire dit pourquoi (RL5 bis). Chaque ligne qui part porte sa remise TELLE QU'ELLE PART — un pourcentage converti en montant sur son brut (RL-Q1 (A)),
   // un motif sans ses blancs de bord —, ou le refus de l'écran quand sa saisie ne fait pas un montant ; une reprise d'acompte n'en
   // porte jamais. Drapeau baissé : aucune, et les totaux d'hier, `calculerTotaux`.
   const remisesOffertes = REMISES_DES_LIGNES_PREVUES && acompte.etat === 'sans'
@@ -1594,6 +1595,11 @@ export default function FactureFormModal(props: Props) {
                   Facture finale du devis {acompte.devis.numero ?? ''} : les lignes « Reprise de l’acompte … » se posent par la base, au
                   signe opposé de l’acompte ; elles ne se retouchent ni ne se retirent.
                 </p>
+              )}
+              {/* La remise d'une ligne sur la chaîne d'un devis (RL5 bis ; RL-Q3 (A)) : la colonne n'est pas offerte, la base la
+                  refuserait (`garder_remises_des_lignes`) ; le formulaire le dit, aux mots de la base. Drapeau baissé : rien. */}
+              {REMISES_DES_LIGNES_PREVUES && (acompte.etat === 'acompte' || acompte.etat === 'finale') && (
+                <p className="muted" style={{ marginTop: 8 }} data-remise-hors-du-devis>{REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS}</p>
               )}
               {lignesEcartees > 0 && (
                 <p className="muted" style={{ marginTop: 8 }}>
