@@ -1,6 +1,7 @@
 import { libelleDuMois, type SoldeLu } from './banqueClient'
 import { resteAEncaisser } from './encaissementsFactures'
-import { calculerLigne, dejaCredite } from './montantsFacture'
+import { dejaCredite } from './montantsFacture'
+import { montantsEnregistres } from './remiseParLigne'
 import { dernierJourDuMois } from './format'
 import { champCsv } from './pisteAudit'
 import { retardDeLaFacture } from './relances'
@@ -36,11 +37,14 @@ export function monAnalyseOuverte(mesVentes: boolean, maBanque: boolean): boolea
 // ── Ce que la page lit ─────────────────────────────────────────────────────────────────────────────────────────────────
 /** La provenance d'une ligne de facture (étape A7a) : l'article qui l'a pré-remplie, ou l'acompte qu'elle reprend. */
 export type LigneDeProvenance = Pick<FactureLigne,
-  'id' | 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'reprise_facture_id'>
+  'id' | 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'reprise_facture_id' | 'remise_centimes'>
   & { article_id: string | null; reference: string | null }
 
 export const COLONNES_DE_LA_PROVENANCE =
   'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, article_id, reference, reprise_facture_id, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)'
+// La remise d'une ligne (RL5 ; `REMISES_DES_LIGNES_PREVUES` levé seulement) : le chiffre par article se compte net d'elle.
+export const COLONNES_DE_LA_PROVENANCE_REMISES =
+  'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, article_id, reference, reprise_facture_id, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)'
 
 export type ControleDuSolde = Pick<ControleReleveBancaire, 'id' | 'solde_final' | 'coherent' | 'periode_fin' | 'created_at'>
 export const COLONNES_DU_CONTROLE = 'id, solde_final, coherent, periode_fin, created_at'
@@ -286,7 +290,8 @@ export function parArticle(
     }
     e.documentsVus.add(f.id)
     e.documents = e.documentsVus.size
-    e.centimes += centimes(calculerLigne(l.quantite, l.prix_unitaire_ht, 0).montant_ht)
+    // Le HT de la ligne, net de sa remise (RL5) ; sans remise, celui de `calculerLigne`, au centime près.
+    e.centimes += centimes(montantsEnregistres({ ...l, taux_tva: 0 }, f.type === 'avoir').montant_ht)
     parCle.set(cle, e)
   }
   const lignes = trier([...parCle.values()].map(({ cle, libelle, detail, documents, centimes: c }) => ({ cle, libelle, detail, documents, centimes: c })))

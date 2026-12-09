@@ -8,8 +8,10 @@ import { calculerLigne, type LigneCalculee } from './montantsFacture'
 // La base fait ce calcul et ces refus — migration PRÉPARÉE n° 42, `remises_des_lignes`, pas appliquée : `centimes_ligne_remisee`
 // (le calcul), `enregistrer_facture` (la forme de la saisie) et la garde `garder_remises_des_lignes` (sur quelle ligne, jusqu'où).
 // Ce module en est la jumelle, confrontée par remiseParLigne.test.ts (les mots, au texte de la préparée) et par
-// remiseParLigneBatterie.test.ts (le calcul, sur des milliers de lignes que la base a jugées). RIEN ne l'appelle encore : le
-// formulaire, l'avoir, l'aperçu, la facture électronique et les lectures le brancheront derrière le drapeau (RL2 à RL5).
+// remiseParLigneBatterie.test.ts (le calcul, sur des milliers de lignes que la base a jugées). Depuis RL2, RL3 et RL5
+// (09/12/2026), le formulaire, l'avoir, l'aperçu, le PDF figé et les lectures qui recalculent une ligne le lisent, derrière le
+// drapeau : baissé, aucune lecture ne nomme les deux colonnes et aucun écran n'offre de remise — une ligne sans remise se
+// calcule ici exactement comme hier. La facture électronique (RL4) reste à brancher.
 //
 // LE SENS. La remise est POSITIVE dans le sens du document — celui de `centimes_ligne_facture`, où un avoir, dont les lignes
 // s'enregistrent en quantités négatives, se relit en montants positifs —, comme BT-136. Elle se retranche du HT brut de la ligne
@@ -208,4 +210,159 @@ export function refusDesRemises(lignes: readonly LigneDeRemiseSaisie[], contexte
     if (refus) return refus
   }
   return null
+}
+
+// ── LA SAISIE D'UNE REMISE (RL3, 09/12/2026 ; RL-Q1 (A) : le montant seul se garde, le pourcentage n'est qu'une aide) ─────────
+
+/** Ce qu'une ligne porte d'une remise : une ligne sans remise porte deux nuls. */
+export interface RemiseDeLaLigne {
+  remise_centimes: number | null
+  remise_motif: string | null
+}
+
+export const SANS_REMISE: RemiseDeLaLigne = Object.freeze({ remise_centimes: null, remise_motif: null })
+
+/** Vrai quand la ligne porte une remise. */
+export function lignePorteUneRemise(l: { remise_centimes?: number | null }): boolean {
+  return l.remise_centimes !== null && l.remise_centimes !== undefined
+}
+
+/**
+ * Vrai quand une ligne LUE, le drapeau levé, ne porte pas la colonne `remise_centimes` : la base l'a toujours, nulle ou non ;
+ * absente, la lecture n'a pas dit la remise, et un calcul la lirait « sans remise » — une colonne absente n'est pas nulle.
+ */
+export function remiseNonRendue(lignes: readonly object[]): boolean {
+  // `undefined` : la clé absente, ou présente sans valeur — la base rend une remise nulle en `null`, jamais en `undefined`.
+  return lignes.some((l) => (l as { remise_centimes?: unknown }).remise_centimes === undefined)
+}
+
+/** Le motif dit quand une lecture n'a pas rendu la remise d'une ligne. */
+export const REMISE_NON_LUE = 'la remise d’une ligne n’est pas lue'
+
+// Un décimal positif écrit en clair (le point ou la virgule), sans signe ni exposant ; null sinon. Le numérateur et la puissance
+// de dix qui le divise, en entiers longs.
+function decimalPositif(texte: string): { n: bigint; d: bigint } | null {
+  const m = /^(\d+)(?:[.,](\d+))?$/.exec(texte.trim())
+  if (!m) return null
+  const fraction = m[2] ?? ''
+  return { n: BigInt(m[1] + fraction), d: 10n ** BigInt(fraction.length) }
+}
+
+// Un nombre fini du navigateur écrit en décimal exact : `String` l'écrit sous sa forme la plus courte, l'exposant compris.
+function fractionDuNombre(x: number): { n: bigint; d: bigint } | null {
+  if (!Number.isFinite(x)) return null
+  const [mantisse, exposant = '0'] = String(Math.abs(x)).split('e')
+  const [entiere, fraction = ''] = mantisse.split('.')
+  const puissance = Number(exposant) - fraction.length
+  const n = BigInt(entiere + fraction) * (puissance > 0 ? 10n ** BigInt(puissance) : 1n)
+  const d = puissance < 0 ? 10n ** BigInt(-puissance) : 1n
+  return { n: x < 0 ? -n : n, d }
+}
+
+// n / d arrondi à l'entier, le demi éloigné de zéro (la règle de `round(numeric)`) ; d strictement positif.
+function arrondiDuQuotient(n: bigint, d: bigint): number {
+  const absolu = n < 0n ? -n : n
+  const q = (2n * absolu + d) / (2n * d)
+  return Number(n < 0n ? -q : q)
+}
+
+/**
+ * La remise qu'un pourcentage donne d'un brut, en centimes : `round(brut × pourcentage / 100)`, le demi éloigné de zéro, sur
+ * les décimaux exacts. Le pourcentage est une AIDE de saisie (RL-Q1 (A)) : l'écran montre ce montant avant le clic, et n'envoie
+ * que lui. NaN pour un brut qui n'est pas un entier sûr ou un pourcentage qui n'est pas un nombre fini.
+ */
+export function remiseDuPourcentage(brutCentimes: number, pourcentage: number): number {
+  const p = fractionDuNombre(pourcentage)
+  if (!Number.isSafeInteger(brutCentimes) || p === null) return Number.NaN
+  return sansZeroNegatif(arrondiDuQuotient(BigInt(brutCentimes) * p.n, p.d * 100n))
+}
+
+/**
+ * La remise d'une ligne d'avoir créditée EN PARTIE (RL-Q4 (A)) : celle de la ligne de la facture, au prorata de la quantité
+ * créditée, arrondie au centime (le demi éloigné de zéro) — la proposition que l'écran MONTRE et laisse modifier. La quantité
+ * entière rend la remise entière, au centime près ; NaN sur une valeur qui ne fait pas un nombre.
+ */
+export function remiseAuProrata(remiseCentimes: number, quantiteCreditee: number, quantiteDeLaFacture: number): number {
+  const q = fractionDuNombre(quantiteCreditee)
+  const o = fractionDuNombre(quantiteDeLaFacture)
+  if (!Number.isSafeInteger(remiseCentimes) || q === null || o === null || o.n === 0n) return Number.NaN
+  // remise × (q.n / q.d) / (o.n / o.d) = remise × q.n × o.d / (q.d × o.n)
+  const n = BigInt(remiseCentimes) * q.n * o.d
+  const d = q.d * o.n
+  return sansZeroNegatif(d < 0n ? arrondiDuQuotient(-n, -d) : arrondiDuQuotient(n, d))
+}
+
+/** L'unité dans laquelle une remise se saisit : un montant en euros, ou un pourcentage du HT de la ligne (une aide). */
+export type RemiseSaisieEn = 'euros' | 'pourcentage'
+
+/** Ce que l'écran saisit d'une remise, tel que les champs le portent. */
+export interface SaisieDeRemise {
+  valeur: string
+  en: RemiseSaisieEn
+  motif: string
+}
+
+export const SAISIE_SANS_REMISE: SaisieDeRemise = Object.freeze({ valeur: '', en: 'euros', motif: '' })
+
+/** Les mots de l'écran, avant la base, pour une saisie qui ne fait pas un montant. */
+export const MOTS_DE_LA_SAISIE = {
+  euros: (ligne: number) => `Ligne ${ligne} : la remise s’écrit en euros, au centime près (par exemple 12,50).`,
+  pourcentage: (ligne: number) => `Ligne ${ligne} : le pourcentage de remise s’écrit comme un nombre, de plus de 0 à 100.`,
+} as const
+
+/** La saisie d'une remise lue d'une ligne enregistrée : le montant en euros, le motif tel quel. */
+export function saisieDeLaRemiseLue(l: { remise_centimes?: number | null; remise_motif?: string | null }): SaisieDeRemise {
+  if (!lignePorteUneRemise(l)) return l.remise_motif ? { ...SAISIE_SANS_REMISE, motif: l.remise_motif } : SAISIE_SANS_REMISE
+  return { valeur: enEuros(l.remise_centimes as number).replace(',', '.'), en: 'euros', motif: l.remise_motif ?? '' }
+}
+
+/**
+ * La remise TELLE QU'ELLE PART d'une saisie, ou le refus de l'écran quand la saisie ne fait pas un montant. Le motif part sans
+ * les blancs de ses bords ; un champ vide part nul. Un pourcentage se convertit sur le HT BRUT de la ligne dans le sens du
+ * document ; sur une ligne dont ce brut n'est pas positif, il ne fait pas de montant, et la base le dirait sous ses mots.
+ * `ligne` : le numéro de la ligne parmi celles qui partent, à partir de 1, comme la base les nomme.
+ */
+export function remiseDeLaSaisie(
+  saisie: SaisieDeRemise,
+  ligne: Pick<LigneRemisable, 'quantite' | 'prix_unitaire_ht' | 'taux_tva'>,
+  avoir: boolean,
+  numero: number,
+): { remise: RemiseDeLaLigne } | { refus: string } {
+  const motif = saisie.motif.replace(/^[ \t\n\r]+|[ \t\n\r]+$/g, '')
+  const remiseMotif = motif === '' ? null : motif
+  const valeur = saisie.valeur.trim()
+  if (valeur === '') return { remise: { remise_centimes: null, remise_motif: remiseMotif } }
+  const d = decimalPositif(valeur)
+  if (saisie.en === 'euros') {
+    if (d === null || d.d > 100n) return { refus: MOTS_DE_LA_SAISIE.euros(numero) }
+    const centimes = Number((d.n * 100n) / d.d)
+    if (!Number.isSafeInteger(centimes)) return { refus: MOTS_DE_LA_SAISIE.euros(numero) }
+    return { remise: { remise_centimes: centimes, remise_motif: remiseMotif } }
+  }
+  if (d === null || d.n === 0n || d.n > 100n * d.d) return { refus: MOTS_DE_LA_SAISIE.pourcentage(numero) }
+  const brut = brutDuDocument(ligne, avoir)
+  if (!(brut > 0)) return { refus: MOTS_DES_REMISES.brutNonPositif(numero) }
+  return { remise: { remise_centimes: arrondiDuQuotient(BigInt(brut) * d.n, d.d * 100n), remise_motif: remiseMotif } }
+}
+
+/** Les clés de la remise qu'une ligne envoie à `enregistrer_facture` : aucune sans remise ni motif (la ligne d'hier, au caractère près). */
+export function clesDeLaRemise(r: RemiseDeLaLigne): Partial<RemiseDeLaLigne> {
+  return r.remise_centimes === null && r.remise_motif === null ? {} : { remise_centimes: r.remise_centimes, remise_motif: r.remise_motif }
+}
+
+/** Ce que l'aperçu et le PDF figé impriment sous une ligne remisée (RL-Q5 (A)) ; null sans remise. Le montant, en euros. */
+// Le champ se nomme `raison` : `{x.motif}` est, pour motifsDesLecturesAuClient.test.ts, le message d'une lecture ratée.
+export function phraseDeLaRemise(l: { remise_centimes?: number | null; remise_motif?: string | null }): { raison: string; euros: number } | null {
+  if (!lignePorteUneRemise(l)) return null
+  return { raison: l.remise_motif ?? '', euros: (l.remise_centimes as number) / 100 }
+}
+
+/**
+ * Une lecture de lignes dont la remise doit être dite : le drapeau levé (`remisesLues`, que l'appelant lit à l'appel), une ligne
+ * rendue sans la colonne rend la lecture INCOMPLÈTE, sous `REMISE_NON_LUE` — rien ne se calcule d'une vente comptée brute.
+ */
+export function lectureAvecSaRemise<T extends object>(
+  lu: { lignes: T[]; complete: boolean; motif: string | null }, remisesLues: boolean,
+): { lignes: T[]; complete: boolean; motif: string | null } {
+  return remisesLues && lu.complete && remiseNonRendue(lu.lignes) ? { ...lu, complete: false, motif: REMISE_NON_LUE } : lu
 }

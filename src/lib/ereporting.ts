@@ -1,5 +1,6 @@
 import { centimesExacts, euroCommeLaBase, remplirModele, tauxCommeLaBase } from './encaissementsFactures'
-import { cadreDeFacturation, montantsDuDocument, numeroTvaFrancais, sirenDe, sirenValide } from './factureCii'
+import { cadreDeFacturation, numeroTvaFrancais, sirenDe, sirenValide } from './factureCii'
+import { montantsNetsDuDocument } from './montantsNetsDuDocument'
 import { ajouterJours, formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
 import {
@@ -123,7 +124,7 @@ export type FactureLue = Pick<FactureEmise,
   'id' | 'dossier_id' | 'statut' | 'type' | 'date_emission' | 'montant_ht' | 'montant_tva' | 'montant_ttc' | 'type_client'
   | 'nature_operation' | 'option_debits' | 'date_prestation' | 'periode_fin'>
 
-export type LigneLue = Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva'>
+export type LigneLue = Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva' | 'remise_centimes'>
 
 export type EncaissementLu = Pick<EncaissementFacture,
   'id' | 'dossier_id' | 'facture_id' | 'date_encaissement' | 'montant' | 'annule_id' | 'retire_le'>
@@ -790,7 +791,7 @@ interface GroupeDeVente {
  * retrouve dans les lignes.
  */
 function ventilationDeLaVente(f: FactureLue, lignes: readonly LigneLue[]): { groupes: GroupeDeVente[]; coherente: boolean } {
-  const m = montantsDuDocument(f, lignes.filter((l) => l.facture_id === f.id), null)
+  const m = montantsNetsDuDocument(f, lignes.filter((l) => l.facture_id === f.id))
   const signe = f.type === 'avoir' ? -1 : 1
   const coherente = centimesExacts(f.montant_ht) === signe * m.htCentimes && centimesExacts(f.montant_tva) === signe * m.tvaCentimes
     && centimesExacts(f.montant_ttc) === signe * m.ttcCentimes

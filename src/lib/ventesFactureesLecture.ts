@@ -8,6 +8,7 @@ import { FACTURES_IMPORTEES_PREVUES } from './facturesImportees'
 import { estUneVente, etatsDesVentes } from './facturesReprises'
 import { AUCUNE_PIECE_CITEE, type PiecesCitees } from './facturesSources'
 import { PIECE_D_UNE_FACTURE_REPRISE_PREVUE } from './pieceDUneFactureReprise'
+import { REMISES_DES_LIGNES_PREVUES, REMISE_NON_LUE, remiseNonRendue } from './remiseParLigne'
 import {
   SANS_ACOMPTE, ventesFacturees, type AcomptesDesVentes, type EncaissementVendu, type FactureVendue, type PartVendue,
   type RepriseDAcompte, type RepriseVendue, type VentesFacturees,
@@ -63,6 +64,12 @@ export const COLONNES_FACTURES_ACOMPTES =
   'id, dossier_id, statut, type, numero, date_emission, tiers_nom, facture_origine_id, source_de_la_vente, nature_operation, option_debits, date_prestation, acompte'
 export const COLONNES_LIGNES_ACOMPTES =
   'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, reprise_facture_id, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)'
+// La remise d'une ligne (RL5 ; migration `remises_des_lignes`, préparée n° 42) : nommée `REMISES_DES_LIGNES_PREVUES` levé
+// SEULEMENT, comme les colonnes de l'acompte ; les montants d'un document se comptent alors nets d'elle (lib/montantsNetsDuDocument.ts).
+export const COLONNES_LIGNES_REMISES =
+  'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)'
+export const COLONNES_LIGNES_ACOMPTES_REMISES =
+  'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, reprise_facture_id, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)'
 export const COLONNES_EXEMPLAIRES = 'id, dossier_id, facture_id, statut, type_piece'
 // Les factures reprises (étape A8c, le drapeau `FACTURES_IMPORTEES_PREVUES` levé) : leur ligne de `factures_importees`, et
 // la TVA déclarée de chaque document repris, qui dit la règle de ses montants par taux.
@@ -200,6 +207,7 @@ export function acomptesDesLignesLues(
 export async function lireLesVentesFacturees(dossierId: string): Promise<LectureVentesFacturees> {
   try {
     const acomptesLus = ACOMPTES_PREVUS
+    const remisesLues = REMISES_DES_LIGNES_PREVUES
     const [factures, lignes, encaissements, parts] = await Promise.all([
       lireTout<FactureLue>((debut, fin) => {
         const q = (acomptesLus
@@ -212,8 +220,12 @@ export async function lireLesVentesFacturees(dossierId: string): Promise<Lecture
       }),
       lireTout<LigneLue>((debut, fin) =>
         (acomptesLus
-          ? supabase.from('facture_lignes').select(COLONNES_LIGNES_ACOMPTES, { count: 'exact' })
-          : supabase.from('facture_lignes').select(COLONNES_LIGNES, { count: 'exact' }))
+          ? (remisesLues
+            ? supabase.from('facture_lignes').select(COLONNES_LIGNES_ACOMPTES_REMISES, { count: 'exact' })
+            : supabase.from('facture_lignes').select(COLONNES_LIGNES_ACOMPTES, { count: 'exact' }))
+          : (remisesLues
+            ? supabase.from('facture_lignes').select(COLONNES_LIGNES_REMISES, { count: 'exact' })
+            : supabase.from('facture_lignes').select(COLONNES_LIGNES, { count: 'exact' })))
           .eq('factures_emises.dossier_id', dossierId).eq('factures_emises.source_de_la_vente', true)
           .order('facture_id').order('ordre').order('id').range(debut, fin),
       ),
@@ -242,6 +254,8 @@ export async function lireLesVentesFacturees(dossierId: string): Promise<Lecture
     // Le drapeau levé, chaque ligne rendue DIT sa marque : une colonne absente n'est pas « pas un acompte ».
     const acomptes = acomptesDesLignesLues(acomptesLus, factures.lignes, lignes.lignes)
     if (typeof acomptes === 'string') return { dossierId, etat: 'incomplete', motif: acomptes }
+    // De même pour la remise : absente, la vente se compterait brute.
+    if (remisesLues && remiseNonRendue(lignes.lignes)) return { dossierId, etat: 'incomplete', motif: `${NOMS_DES_LECTURES[1]} : ${REMISE_NON_LUE}` }
     // Les factures reprises, le drapeau levé seulement (A8c) : la table n'existe pas avant la migration.
     let reprises: readonly RepriseVendue[] = []
     if (FACTURES_IMPORTEES_PREVUES) {
@@ -275,8 +289,11 @@ export async function lireLesVentesFacturees(dossierId: string): Promise<Lecture
       ventes: ventesFacturees({
         dossierId,
         factures: factures.lignes,
-        lignes: lignes.lignes.map(({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva }) =>
-          ({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva })),
+        // La remise (RL5), le drapeau levé seulement : baissé, la ligne d'hier, sans la clé.
+        lignes: lignes.lignes.map(({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes }) =>
+          (remisesLues
+            ? { facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes }
+            : { facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva })),
         encaissements: encaissements.lignes,
         parts: parts.lignes,
         acomptes,

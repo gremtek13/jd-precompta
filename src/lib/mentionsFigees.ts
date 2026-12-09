@@ -196,6 +196,9 @@ export const TEXTES_DE_LA_LIGNE = [
   { cle: 'reference', libelle: 'la référence' },
 ] as const
 
+/** Le motif de la remise d'une ligne (RL3), que la préparée n° 42 juge après la référence : hors de la liste d'hier, que l'export confronte. */
+export const TEXTE_DU_MOTIF_DE_LA_REMISE = { cle: 'remise_motif', libelle: 'le motif de la remise' } as const
+
 type CleDUnTexteGarde = Extract<(typeof TEXTES_DE_L_EN_TETE)[number], { garde: true }>['cle']
 
 /** Ce qu'`enregistrer_facture` juge des textes, après les avoir écrits. */
@@ -241,6 +244,10 @@ export function refusDesTextesDeLaFacture(t: TextesAJuger): RefusMentionsFigees 
       const r = jugeTexte(texteDuJson(champ(ligne, cle)), `${libelle} de la ligne ${i + 1}`)
       if (r) return r
     }
+    // Le motif de sa remise, après sa référence (RL3 ; la préparée n° 42 le lit au même rang) : une ligne n'en porte que le
+    // drapeau `REMISES_DES_LIGNES_PREVUES` levé — drapeau baissé, la clé n'est jamais là, et rien ne change.
+    const motif = jugeTexte(texteDuJson(champ(ligne, TEXTE_DU_MOTIF_DE_LA_REMISE.cle)), `${TEXTE_DU_MOTIF_DE_LA_REMISE.libelle} de la ligne ${i + 1}`)
+    if (motif) return motif
   }
   return jugeTexte(texteDuJson(champ(facture, 'mentions_legales')), 'la mention légale')
 }

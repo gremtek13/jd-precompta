@@ -28,9 +28,14 @@ const faux = vi.hoisted(() => ({
 }))
 
 // Le drapeau de l'acompte d'un devis (étape P5b3), baissé par défaut comme dans src/lib/devis.ts : ses deux états se jouent.
-const drapeau = vi.hoisted(() => ({ acomptes: false, reprises: false }))
+const drapeau = vi.hoisted(() => ({ acomptes: false, reprises: false, remises: false }))
 // Le drapeau des factures reprises (étape A8c), baissé comme dans src/lib/facturesImportees.ts : ses deux états se jouent.
 vi.mock('./facturesImportees', () => ({ get FACTURES_IMPORTEES_PREVUES() { return drapeau.reprises } }))
+// Le drapeau de la remise d'une ligne (RL5), baissé comme dans src/lib/remiseParLigne.ts : ses deux états se jouent.
+vi.mock('./remiseParLigne', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('./remiseParLigne')>()
+  return { ...vrai, get REMISES_DES_LIGNES_PREVUES() { return drapeau.remises } }
+})
 vi.mock('./devis', async (importOriginal) => {
   const vrai = await importOriginal<typeof import('./devis')>()
   return { ...vrai, get ACOMPTES_PREVUS() { return drapeau.acomptes } }
@@ -128,6 +133,7 @@ beforeEach(() => {
   // Levé, comme en production depuis la migration ; l'état d'avant se joue par ses cas, le drapeau baissé.
   drapeau.acomptes = true
   drapeau.reprises = false
+  drapeau.remises = false
   faux.plafond = Infinity
   faux.muetApres = {}
   faux.refus = {}
@@ -409,3 +415,32 @@ describe('les factures reprises (étape A8c), dans les deux états de `FACTURES_
   })
 })
 
+describe('la remise d’une ligne (RL5), sous son drapeau', () => {
+  const LIGNES_DE_F1 = [{ facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }]
+  const attendues = (lignes: typeof LIGNES_DE_F1 | (typeof LIGNES_DE_F1[number] & { remise_centimes: number | null })[]) =>
+    ventesFacturees({ piecesCitees: AUCUNE_PIECE_CITEE, acomptes: SANS_ACOMPTE, dossierId: 'd1', factures: [facture()], lignes, encaissements: ENCAISSEMENTS, parts: PARTS })
+
+  it('baissé : la colonne n’est pas nommée, et les ventes se comptent comme hier', async () => {
+    const v = lue(await lireLesVentesFacturees('d1'))
+    expect(faux.demandes.some((d) => d.includes('remise'))).toBe(false)
+    expect(v).toEqual(attendues(LIGNES_DE_F1))
+  })
+
+  it('levé : la colonne est lue, et une ligne remisée se compte nette de sa remise', async () => {
+    drapeau.remises = true
+    faux.tables.facture_lignes = faux.tables.facture_lignes.map((l) => (l.id === 'l1' ? { ...l, remise_centimes: 1000 } : { ...l, remise_centimes: null }))
+    const v = lue(await lireLesVentesFacturees('d1'))
+    expect(faux.demandes[1]).toBe(
+      'facture_lignes: id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, reprise_facture_id, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)')
+    const remisees = LIGNES_DE_F1.map((l) => ({ ...l, remise_centimes: 1000 }))
+    expect(v).toEqual(attendues(remisees))
+    expect(v).not.toEqual(attendues(LIGNES_DE_F1))
+  })
+
+  it('levé : une ligne rendue sans sa remise rend la lecture incomplète, jamais comptée brute', async () => {
+    drapeau.remises = true
+    const l = await lireLesVentesFacturees('d1')
+    expect(l.etat).toBe('incomplete')
+    expect(l.etat === 'incomplete' && l.motif).toMatch(/la remise d’une ligne n’est pas lue$/)
+  })
+})

@@ -1,3 +1,4 @@
+import { fichiersPrepares } from '../test/schema'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { AVOIR_NE_PRECEDE_PAS, REFUS_AVOIR_D_UNE_REPRISE } from './encaissementsDesReprises'
@@ -703,6 +704,15 @@ describe('refusDesTextesDeLaFacture (A7-Q3)', () => {
     expect(juger({ ...facture, livraison_ville: null }, [ligne()], false, { livraison_ville: `ESSAI ${IBAN}` })).toBeNull()
     // Le nom du client ne se garde pas : la mise à jour l'écrit de la saisie, nul quand elle ne le porte pas.
     expect(juger({ emetteur_nom: 'ESSAI' }, [ligne()], false, { tiers_nom: IBAN } as Record<string, string>)).toBeNull()
+  })
+
+  it('le motif de la remise d’une ligne (RL3), après sa référence, comme la préparée n° 42 le juge au rang 3', () => {
+    expect(juger(facture, [ligne({ remise_centimes: 100, remise_motif: `Geste ${IBAN}` })])).toBe('Un IBAN figure dans le motif de la remise de la ligne 1')
+    expect(juger(facture, [ligne({ reference: IBAN, remise_motif: IBAN })])).toBe('Un IBAN figure dans la référence de la ligne 1')
+    expect(juger(facture, [ligne({ remise_motif: IBAN }), ligne({ designation: IBAN })])).toBe('Un IBAN figure dans le motif de la remise de la ligne 1')
+    expect(juger(facture, [ligne({ remise_centimes: 100, remise_motif: 'Fidélité' })])).toBeNull()
+    const texte = fichiersPrepares().find((f) => f.chemin.endsWith('_remises_des_lignes.sql'))!.texte.replace(/\s+/g, ' ')
+    expect(texte).toContain("(3, 'le motif de la remise', l.remise_motif)")
   })
 
   it('la saisie telle que la base la lit : un nombre, un objet, une saisie qui n’est pas un objet', () => {

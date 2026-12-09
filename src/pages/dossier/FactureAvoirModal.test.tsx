@@ -20,6 +20,12 @@ import { PHRASE_DE_RETARD } from '../../lib/mentionsFacture'
 vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
   ...(await importOriginal<typeof import('../../lib/mentionsFigees')>()), MENTIONS_FIGEES_EXPORTEES: false,
 }))
+// La remise d'une ligne (RL3), baissée comme dans src/lib/remiseParLigne.ts : ses deux états se jouent (le dernier bloc).
+const drapeauDesRemises = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/remiseParLigne', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../../lib/remiseParLigne')>()),
+  get REMISES_DES_LIGNES_PREVUES() { return drapeauDesRemises.leve },
+}))
 
 
 // L'AVOIR S'ENREGISTRE D'UN SEUL TENANT PAR LA BASE (ligne 28.5, étape c ; migration mentions_de_la_facture).
@@ -461,5 +467,42 @@ describe('la retenue de l’avoir d’une facture reprise illisible, dite à cha
     if (espace === 'client') expect(retenue.getAttribute('title')).toBe('motif de la base')
     else expect(retenue.getAttribute('title')).toBeNull()
     expect(bouton.disabled).toBe(true)
+  })
+})
+
+// LA REMISE D'UNE LIGNE REPRISE PAR L'AVOIR (RL-Q4 (A)) : entière quand la ligne l'est, au prorata d'une quantité créditée en
+// partie, montrée et modifiable ; le drapeau baissé, rien ne la lit ni ne la renvoie.
+describe('FactureAvoirModal — la remise d’une ligne reprise (RL3)', () => {
+  const REMISEE = [{ designation: 'Séance', quantite: 3, prix_unitaire_ht: 60, taux_tva: 20, remise_centimes: 1500, remise_motif: 'Fidélité' }]
+  const origine = { ...factureOrigine, montant_ht: 165, montant_tva: 33, montant_ttc: 198 }
+  afterEach(() => { drapeauDesRemises.leve = false })
+
+  it('baissé : aucune colonne, et la ligne part sans clé de remise, comme hier', async () => {
+    // La base d'aujourd'hui n'a pas la colonne : la remise n'est ni lue ni comptée, l'avoir crédite le brut, comme hier.
+    const bouton = await monter({ lignes: REMISEE, origine: { ...factureOrigine, montant_ht: 180, montant_tva: 36, montant_ttc: 216 } })
+    expect(screen.queryByText('Remise reprise')).toBeNull()
+    fireEvent.change(document.querySelector('#avoir-motif')!, { target: { value: 'Annulation' } })
+    await act(async () => { bouton.click() })
+    const params = faux.appelsRpc[0].params as { p_lignes: unknown[] }
+    expect(params.p_lignes).toEqual([{ designation: 'Séance', quantite: -3, prix_unitaire_ht: 60, taux_tva: 20 }])
+  })
+
+  it('levé : la remise reprise entière, puis au prorata d’une quantité créditée en partie, et les totaux nets', async () => {
+    drapeauDesRemises.leve = true
+    const bouton = await monter({ lignes: REMISEE, origine })
+    expect(screen.getByText('Remise reprise')).toBeTruthy()
+    const montant = screen.getByLabelText('Remise reprise en euros, ligne 1') as HTMLInputElement
+    expect(montant.value).toBe('15.00')
+    fireEvent.change(document.querySelectorAll('tbody tr')[0].querySelectorAll('input')[1], { target: { value: '1' } })
+    // 15,00 € × 1/3 : 5,00 €.
+    expect(montant.value).toBe('5.00')
+    fireEvent.change(document.querySelector('#avoir-motif')!, { target: { value: 'Une séance annulée' } })
+    await act(async () => { bouton.click() })
+    const params = faux.appelsRpc[0].params as { p_facture: Record<string, unknown>; p_lignes: unknown[] }
+    expect(params.p_lignes).toEqual([
+      { designation: 'Séance', quantite: -1, prix_unitaire_ht: 60, taux_tva: 20, remise_centimes: 500, remise_motif: 'Fidélité' },
+    ])
+    // 60,00 − 5,00 = 55,00 € HT ; TVA 11,00 € ; en négatif.
+    expect(params.p_facture).toMatchObject({ montant_ht: -55, montant_tva: -11, montant_ttc: -66 })
   })
 })

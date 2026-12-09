@@ -11,7 +11,8 @@ import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import type { EcritureBrouillon } from './types'
 import { FACTURES_IMPORTEES_PREVUES } from './facturesImportees'
 import type { PartVendue, RepriseVendue } from './ventesFacturees'
-import { COLONNES_LIGNES, COLONNES_PARTS, lireLesPiecesCitees, lireLesReprisesDuDossier } from './ventesFactureesLecture'
+import { COLONNES_LIGNES, COLONNES_LIGNES_REMISES, COLONNES_PARTS, lireLesPiecesCitees, lireLesReprisesDuDossier } from './ventesFactureesLecture'
+import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from './remiseParLigne'
 
 // CE QUE L'ONGLET ÉCRITURES LIT DES VENTES FACTURÉES D'UN DOSSIER QUI A BASCULÉ (ligne 28.6, chantier EC-Q3, étape VF4c1 ;
 // le module pur est lib/ecrituresVentesFactureesEcran.ts). À part de lib/ventesFactureesLecture.ts, qui rend le CALCUL des
@@ -77,10 +78,13 @@ export async function lireLesSourcesDesEcrituresDeVente(dossierId: string): Prom
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
       lireTout<LigneLue>((debut, fin) =>
-        supabase.from('facture_lignes').select(COLONNES_LIGNES, { count: 'exact' })
+        // La remise d'une ligne (RL5), nommée le drapeau levé seulement : les écritures attendues se composent du net.
+        (REMISES_DES_LIGNES_PREVUES
+          ? supabase.from('facture_lignes').select(COLONNES_LIGNES_REMISES, { count: 'exact' })
+          : supabase.from('facture_lignes').select(COLONNES_LIGNES, { count: 'exact' }))
           .eq('factures_emises.dossier_id', dossierId).eq('factures_emises.source_de_la_vente', true)
           .order('facture_id').order('ordre').order('id').range(debut, fin),
-      ),
+      ).then((lu) => lectureAvecSaRemise(lu, REMISES_DES_LIGNES_PREVUES)),
       lireTout<EncaissementDesEcritures>((debut, fin) =>
         supabase.from('encaissements_factures').select(COLONNES_ENCAISSEMENTS_ECRITURES, { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
@@ -135,8 +139,9 @@ export async function lireLesSourcesDesEcrituresDeVente(dossierId: string): Prom
       sources: {
         dossierId,
         factures: factures.lignes,
-        lignes: lignes.lignes.map(({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva }) =>
-          ({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva })),
+        // La remise ne part que lue : drapeau baissé, la ligne d'hier, clé pour clé.
+        lignes: lignes.lignes.map(({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes }) =>
+          ({ facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, ...(remise_centimes !== undefined ? { remise_centimes } : {}) })),
         encaissements: encaissements.lignes,
         parts: parts.lignes,
         mouvements: mouvements.lignes,

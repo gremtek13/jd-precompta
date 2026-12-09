@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
+import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from '../../lib/remiseParLigne'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
@@ -274,11 +275,15 @@ async function lireDonnees(
   ])
   // Les lignes de la facture ET de ses avoirs, une fois ceux-ci lus : celles des avoirs portent le plafond net d'une facture
   // source (étape VF5b). Celles de la facture toujours, même si la lecture de ses avoirs n'est pas revenue en entier.
+  // Leur remise (RL5), nommée `REMISES_DES_LIGNES_PREVUES` levé seulement : le reste à encaisser se compte net d'elle, et une
+  // ligne rendue sans elle rend la lecture incomplète.
   const lignes = await lireTout<LigneLue>((debut, fin) =>
-    supabase.from('facture_lignes').select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva', { count: 'exact' })
+    (REMISES_DES_LIGNES_PREVUES
+      ? supabase.from('facture_lignes').select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes', { count: 'exact' })
+      : supabase.from('facture_lignes').select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva', { count: 'exact' }))
       .in('facture_id', [...new Set([factureId, ...factures.lignes.map((f) => f.id)])])
       .order('facture_id').order('ordre').order('id').range(debut, fin),
-  )
+  ).then((lu) => lectureAvecSaRemise(lu, REMISES_DES_LIGNES_PREVUES))
 
   // Ce que porte une facture REPRISE (A8C-Q1), une fois la facture lue : la fonction de la base, au cabinet comme au client
   // « Ventes » — le registre des reprises ne s'ouvre qu'au cabinet. Le drapeau baissé, rien n'est demandé.
