@@ -166,6 +166,15 @@ export const MOTS_DES_REMISES = {
     `Ligne ${ligne} : la remise de ${remise} € dépasse le montant hors taxes de la ligne, ${brut} €.`,
 } as const
 
+/**
+ * Ce que le formulaire d'une facture d'acompte ou d'une facture tirée d'un devis dit à la place de la colonne « Remise », qu'il
+ * n'offre pas (RL-Q3 (A) ; RL5 bis) : la garde `garder_remises_des_lignes` refuserait toute remise sur la chaîne d'un devis —
+ * l'acompte, la facture dont un lien de `devis_factures` dit qu'elle en est tirée (avec ou sans acompte), et leurs avoirs.
+ * Les mots de la base (`MOTS_DES_REMISES.devis`), sans le numéro d'une ligne.
+ */
+export const REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS =
+  'Pas de colonne « Remise » ici : une facture d’acompte, une facture tirée d’un devis et leurs avoirs ne portent pas encore de remise par ligne.'
+
 const BLANCS_DU_BOUT = /^[ \t\n\r]|[ \t\n\r]$/
 
 const posee = (x: unknown): boolean => x !== null && x !== undefined

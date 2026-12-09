@@ -1736,7 +1736,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   jamais refusée (`lib/remisesDeLaFacture.ts`) → « FAC-037 ET FAC-060 ».
 - **La remise d'une ligne** (MANQ2-Q3 (A), conception 68) : un montant et son motif, le net portant la TVA (EN 16931, BG-27), figés à la validation ; RL1 en
   module (`lib/remiseParLigne.ts`, `REMISES_DES_LIGNES_PREVUES` baissé) et la préparée 42 (`remises_des_lignes`, à coller) ; RL-Q1 à Q7 tranchées (A) ; RL2 à RL5 branchés derrière le drapeau (le formulaire, l'avoir au prorata,
-  l'aperçu et le PDF, les lectures par `lectureAvecSaRemise` et `montantsNetsDuDocument`, le CII : BG-27, BT-131 net, bloc `remiseParLigne` copié, `REMISES_DES_LIGNES_EN_BASE` des deux fonctions), baissé tout comme hier ; restent les relances, RL6, RL7 → « 08/12/2026 — RL1 », « 09/12/2026 — RL2, RL3 ET RL5 », « 09/12/2026 — RL4 ».
+  l'aperçu et le PDF, les lectures par `lectureAvecSaRemise` et `montantsNetsDuDocument`, le CII : BG-27, BT-131 net, bloc `remiseParLigne` copié, `REMISES_DES_LIGNES_EN_BASE` des trois fonctions, `send-email` comprise : relance et e-mail au net, RL5 bis), baissé tout comme hier ; restent RL6 (la levée, les trois fonctions redéployées), RL7 → « 08/12/2026 — RL1 », « 09/12/2026 — RL2, RL3 ET RL5 », « 09/12/2026 — RL4 », « RL5 BIS ».
 - **Le générateur CII** refuse avant le clic → « LA FACTURE ÉLECTRONIQUE S'ÉCRIT EN CII ». Depuis A7c (06/11/2026),
   une facture figée lui donne ses seules valeurs figées — TVA, unité et référence des lignes, bon de commande, RIB
   (BG-16 sous le moyen préféré, le code 1 sans moyen), conditions de paiement de `conditionsFigees`, celles du papier, le nom du vendeur (BT-27) par

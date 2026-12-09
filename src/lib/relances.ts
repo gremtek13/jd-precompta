@@ -1,5 +1,5 @@
 import { dateAParis } from './format'
-import { calculerLigne } from './montantsFacture'
+import { centimesDeLaLigneRemisee } from './remiseParLigne'
 import type { TypeClient } from './types'
 
 // RELANCER SES CLIENTS (espace client, étape C5 de la ligne 51.5 ; MEG3-Q3, « oui » du cabinet) — la règle et les mots,
@@ -110,14 +110,16 @@ export function retardDeLaFacture(
 // ── DÉBUT COPIE resteDuDeLaFacture ───────────────────────────────────────────────────────────────────────────────────
 // Ce bloc est recopié AU CARACTÈRE PRÈS dans send-email, qui relit le reste dû avant de relancer (C5-Q4, « oui » du
 // cabinet du 08/11/2026) : une facture soldée ne se relance pas, et l'e-mail dit ce qu'il en reste dû. Il lit
-// `calculerLigne`, du bloc montantsFacture que send-email recopie aussi. resteDuDeLaFactureCopie.test.ts compare la
-// copie à celui-ci, l'exécute seule avec ce bloc-là, et confronte les deux au calcul de l'onglet Factures
-// (`resteAEncaisser`, moins `dejaCredite`), sur une batterie.
-/** Une ligne de la facture, telle que la base la garde. */
+// `centimesDeLaLigneRemisee`, du bloc remiseParLigne (qui lit lui-même `calculerLigne`, du bloc montantsFacture), que
+// send-email recopie aussi. resteDuDeLaFactureCopie.test.ts compare la copie à celui-ci, l'exécute seule avec ces deux
+// blocs-là, et confronte les deux au calcul de l'onglet Factures (`resteAEncaisser`, moins `dejaCredite`), sur une
+// batterie dont des lignes portent une remise (RL5 bis, 09/12/2026).
+/** Une ligne de la facture, telle que la base la garde ; sa remise, quand la lecture l'a rendue (nulle ou absente : aucune). */
 export interface LigneDuReste {
   quantite: number
   prix_unitaire_ht: number
   taux_tva: number
+  remise_centimes?: number | null
 }
 
 /** Un encaissement du registre de la facture : les contre-passations y sont, en négatif. */
@@ -138,7 +140,8 @@ export interface ResteDuDeLaFacture {
 
 /**
  * Le TTC d'une facture et ce qu'il en reste dû — ni encaissé ni crédité par un avoir —, en centimes entiers : le TTC de
- * chaque ligne au centime (le HT, puis la TVA sur ce HT), moins les encaissements non retirés, NETS des contre-passations,
+ * chaque ligne au centime (le HT net de sa remise, puis la TVA sur ce net — le calcul de la base, `centimes_ligne_remisee` ;
+ * sans remise, celui d'hier), moins les encaissements non retirés, NETS des contre-passations,
  * moins ce que les avoirs ont crédité. Null si une valeur n'est pas un nombre fini : rien ne s'en affirme.
  */
 export function resteDuDeLaFacture(
@@ -148,9 +151,10 @@ export function resteDuDeLaFacture(
 ): ResteDuDeLaFacture | null {
   let ttcCentimes = 0
   for (const l of lignes) {
-    const c = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva)
-    if (!Number.isFinite(c.montant_ht) || !Number.isFinite(c.montant_tva)) return null
-    ttcCentimes += Math.round(c.montant_ht * 100) + Math.round(c.montant_tva * 100)
+    // Une facture relancée n'est jamais un avoir : le sens du document est celui qu'elle enregistre.
+    const c = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, false, l.remise_centimes ?? null)
+    if (!Number.isFinite(c.ht) || !Number.isFinite(c.tva)) return null
+    ttcCentimes += c.ht + c.tva
   }
   let encaisseCentimes = 0
   for (const e of encaissements) {

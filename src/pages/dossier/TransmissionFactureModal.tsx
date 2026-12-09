@@ -11,6 +11,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import { extraireErreurFonction } from '../../lib/invokeErreur'
 import { messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
+import { REMISES_DES_LIGNES_PREVUES, REMISE_NON_LUE, remiseNonRendue } from '../../lib/remiseParLigne'
 import { badgeClasseStatutSuperpdp, libelleStatutSuperpdp } from '../../lib/superpdpStatuts'
 import {
   ETATS_TRANSMISSION, REGLE_AVOIR_INTERNE, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP, abandonnable,
@@ -187,12 +188,20 @@ export default function TransmissionFactureModal(props: Props) {
   useEffect(() => {
     // La fenêtre est clée par facture ; le drapeau couvre sa fermeture pendant la lecture (audit des courses du 28/11/2026).
     let annule = false
-    supabase.from('facture_lignes').select('ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference')
-      .eq('facture_id', facture.id).order('ordre')
+    // La remise de chaque ligne (RL5 bis ; lib/remiseParLigne.ts), nommée `REMISES_DES_LIGNES_PREVUES` levé seulement : le
+    // jugement d'avant le clic (`refusDuCii`) est celui des fonctions qui transmettent, qui la lisent sous leur constante
+    // jumelle. Une ligne rendue sans elle ne se juge pas : l'en-tête, net, ne se retrouverait pas dans des lignes brutes.
+    // Une liste que le drapeau compose n'est pas un littéral : le client ne type plus la ligne rendue (d'où la conversion plus
+    // bas), mais la lecture reste UNE `.select`, comptée une fois par `lecturesPaginees.test.ts`.
+    const colonnes = 'ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference'
+      + (REMISES_DES_LIGNES_PREVUES ? ', remise_centimes, remise_motif' : '')
+    supabase.from('facture_lignes').select(colonnes).eq('facture_id', facture.id).order('ordre')
       .then(({ data, error }) => {
         if (annule) return
         if (error) setLectureRatee(motifDeLaLecture('Les lignes de la facture n’ont pas pu être lues', error))
-        else setLignes((data ?? []) as LigneCii[])
+        else if (REMISES_DES_LIGNES_PREVUES && remiseNonRendue(data ?? [])) {
+          setLectureRatee(motifDeLaLecture('Les lignes de la facture n’ont pas pu être lues', REMISE_NON_LUE))
+        } else setLignes((data ?? []) as unknown as LigneCii[])
       })
     if (facture.type === 'avoir' && facture.facture_origine_id) {
       const origineId = facture.facture_origine_id

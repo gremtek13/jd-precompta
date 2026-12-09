@@ -4,8 +4,8 @@ Réponse du cabinet MANQ2-Q3 (A) : « une colonne de remise sur les lignes d'une
 la facture électronique (une migration) ». Lot du 08/12/2026 : cette conception, puis RL1 — le module pur
 (`src/lib/remiseParLigne.ts`, ses tests, sa batterie jugée par la base) et la migration PRÉPARÉE n° 42
 (`supabase/preparees/20261208120000_remises_des_lignes.sql`, son retour, son essai), derrière `REMISES_DES_LIGNES_PREVUES`
-BAISSÉ. Le 09/12/2026, RL2, RL3 et RL5 branchés derrière le même drapeau, baissé (§ 8) ; restent RL4 (la facture électronique),
-RL6 et RL7.
+BAISSÉ. Le 09/12/2026, RL2 à RL5 branchés derrière le même drapeau, baissé (§ 8), le reste dû d'une relance et l'e-mail d'une
+facture compris (RL5 bis) ; restent RL6 et RL7.
 
 ## 0. Ce qui existe aujourd'hui
 
@@ -181,14 +181,17 @@ Une facture SANS remise ne change en rien : mêmes centimes, même en-tête, mê
   remisée à l'identique : rien n'y change ; chaque lecture de lignes ne nomme la colonne que le drapeau levé, et une ligne rendue
   sans elle rend la lecture incomplète (`lectureAvecSaRemise`).
 - **RL3** (fait le 09/12/2026) : le formulaire, l'avoir, l'aperçu et le PDF figé ; `calculerTotaux` remplacé par `totauxRemises` là où une ligne peut
-  porter une remise ; les refus dits avant le clic. Le formulaire n'offre la colonne ni sur un acompte ni sur une finale ; une
-  facture tirée d'un devis sans acompte, que l'écran ne distingue pas, se refuse au clic sous les mots de la base. Le motif d'une
+  porter une remise ; les refus dits avant le clic. Le formulaire n'offre la colonne ni sur un acompte ni sur une finale — une
+  facture tirée d'un devis sans acompte en est une, par son lien de `devis_factures` au rôle « finale » — et le dit, aux mots de la
+  base (`REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS`, RL5 bis). Le motif d'une
   remise se juge comme un texte imprimé (aucun IBAN, au rang 3 de la ligne, comme la préparée).
-- **RL4** : la facture électronique (BG-27, BT-131) dans le bloc copié et ses trois copies, validée par les instruments
+- **RL4** (fait le 09/12/2026) : la facture électronique (BG-27, BT-131) dans le bloc copié et ses trois copies, validée par les instruments
   officiels (`outils/facturation/valider.mjs`), les Edge Functions redéployées après la levée.
-- **RL5** (fait le 09/12/2026, sauf les relances) : les lectures TypeScript qui recalculent une ligne (ventes facturées,
+- **RL5** (fait le 09/12/2026) : les lectures TypeScript qui recalculent une ligne (ventes facturées,
   e-reporting, écritures, analyse, encaissements à l'écran), par `montantsNetsDuDocument` (`montantsDuDocument` lui-même sans
-  remise). Le reste dû d'une relance (`resteDuDeLaFacture`) est copié dans `send-email` : il suit avec RL4 ou RL6.
+  remise). RL5 bis : le reste dû d'une relance (`resteDuDeLaFacture`, copié dans `send-email`) et le HT par ligne de l'e-mail
+  d'une facture comptent le net par le bloc `remiseParLigne` copié, sous `REMISES_DES_LIGNES_EN_BASE` baissé (les colonnes de
+  remise jamais lues) ; le jugement du CII avant le clic (`TransmissionFactureModal`) lit la remise, le drapeau levé.
 - **RL6** : la mise en production (le collage, l'essai, `rls.sql`, les trois contrôles de l'export, le drapeau levé).
 - **RL7** (après le MVP) : la remise sur un devis, reprise par son acompte et sa facture finale.
 
