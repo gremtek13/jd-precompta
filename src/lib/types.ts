@@ -1593,6 +1593,13 @@ export interface FactureLigne {
   // suppression : la facture reprise est validée, et ne part qu'avec son dossier. Écrite par `facturer_devis` et
   // `enregistrer_facture` seules, figée avec la facture (la garde `garder_lignes_d_acompte`).
   reprise_facture_id: string | null
+  // LA REMISE DE LA LIGNE (MANQ2-Q3 (A), RL2 ; migration `remises_des_lignes`, préparée n° 42, PAS appliquée ; lib/remiseParLigne.ts) :
+  // un nombre entier de centimes, strictement positif dans le sens du document, et son motif, nuls ensemble ou posés ensemble ; le
+  // HT de la ligne en est net, sa TVA se calcule sur le net. Écrites par `enregistrer_facture`, figées avec la facture.
+  // FACULTATIVES : la production ne les a pas, une lecture ne les nomme que `REMISES_DES_LIGNES_PREVUES` levé, et une sauvegarde
+  // d'avant ne les porte pas.
+  remise_centimes?: number | null
+  remise_motif?: string | null
 }
 
 // Un encaissement d'une facture émise validée (`encaissements_factures`, ligne 28.5, étape d1), ou l'ANNULATION d'un

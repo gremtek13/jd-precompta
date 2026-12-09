@@ -3,7 +3,8 @@ import { libelleExploitable, tiersConfirmeParBanque } from './appariementBanque'
 import {
   REFUS_ENCAISSEMENT_D_UNE_REPRISE, refusAvecLesNeufs, type CleRefusEncaissementDUneReprise,
 } from './encaissementsDesReprises'
-import { montantsDuDocument, TAUX_ADMIS } from './factureCii'
+import { TAUX_ADMIS } from './factureCii'
+import { montantsNetsDuDocument } from './montantsNetsDuDocument'
 import { FACTURES_IMPORTEES_PREVUES } from './facturesImportees'
 import {
   encaisseAvantLaRepriseCentimes, recuARepartirEntreLesTaux, recuParLaPieceCiteePrevu, REFUS_ENCAISSEMENT_DE_LA_PIECE_CITEE,
@@ -93,7 +94,8 @@ export type FacturePourEncaissement = Pick<FactureEmise,
   | 'montant_ttc' | 'superpdp_invoice_id' | 'tiers_nom' | 'source_de_la_vente'>
 
 /** Une ligne de facture : son `facture_id` la rattache, et le module ne garde que celles de SA facture. */
-export type LigneDeFacture = Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva'>
+// Sa remise (RL5), quand la lecture l'a rendue (`REMISES_DES_LIGNES_PREVUES` levé) : le calcul la retranche, comme la base.
+export type LigneDeFacture = Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva' | 'remise_centimes'>
 
 /** Une transmission de la facture : son canal dit si son flux est l'identifiant de Super PDP (lib/ventesJumelles.ts). */
 export type TransmissionLue = Pick<TransmissionFacture, 'facture_id' | 'canal' | 'etat' | 'hote' | 'flux_id'>
@@ -341,7 +343,7 @@ export interface TtcDuTaux {
  * une table relevée en base (encaissementsBase.test.ts). Du taux le plus fort au plus faible.
  */
 export function ttcParTaux(facture: Pick<FactureEmise, 'id' | 'type'>, lignes: readonly LigneDeFacture[]): TtcDuTaux[] {
-  return montantsDuDocument(facture, lignes.filter((l) => l.facture_id === facture.id), null).groupes
+  return montantsNetsDuDocument(facture, lignes.filter((l) => l.facture_id === facture.id)).groupes
     .map((g) => ({ taux: g.taux, ttcCentimes: g.baseCentimes + g.tvaCentimes }))
 }
 
@@ -373,7 +375,7 @@ function tvaArrondieDuTaux(baseCentimes: number, taux: number): number {
  * ligne. Du taux le plus fort au plus faible.
  */
 export function montantsParTauxDuDocument(doc: DocumentParTaux, lignes: readonly LigneDeFacture[]): MontantsDuTauxDuDocument[] {
-  const groupes = montantsDuDocument(doc, lignes.filter((l) => l.facture_id === doc.id), null).groupes
+  const groupes = montantsNetsDuDocument(doc, lignes.filter((l) => l.facture_id === doc.id)).groupes
   const ligneALigne = groupes.map((g) =>
     ({ taux: g.taux, baseCentimes: g.baseCentimes, tvaCentimes: g.tvaCentimes, ttcCentimes: g.baseCentimes + g.tvaCentimes }))
   if (!estUneFactureReprise(doc)) return ligneALigne

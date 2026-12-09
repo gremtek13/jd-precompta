@@ -3,8 +3,9 @@ import { describe, expect, it } from 'vitest'
 import { fichiersPrepares } from '../test/schema'
 import { calculerLigne, calculerTotaux } from './montantsFacture'
 import {
-  MOTS_DES_REMISES, REMISES_DES_LIGNES_PREVUES, brutDuDocument, centimesDeLaLigneRemisee, montantsEnregistres, refusDesRemises,
-  totauxRemises, type ContexteDesRemises,
+  MOTS_DE_LA_SAISIE, MOTS_DES_REMISES, REMISE_NON_LUE, REMISES_DES_LIGNES_PREVUES, SAISIE_SANS_REMISE, brutDuDocument,
+  centimesDeLaLigneRemisee, clesDeLaRemise, lectureAvecSaRemise, montantsEnregistres, phraseDeLaRemise, refusDesRemises,
+  remiseAuProrata, remiseDeLaSaisie, remiseDuPourcentage, saisieDeLaRemiseLue, totauxRemises, type ContexteDesRemises,
 } from './remiseParLigne'
 
 // LA REMISE PAR LIGNE, LE MODULE (RL1, docs/conceptions/68-remise-par-ligne.md) : le calcul sur des cas nommés, les refus dans
@@ -155,7 +156,7 @@ describe('les mots et le calcul, ceux de la préparée n° 42', () => {
     expect(texte).toContain('from public.centimes_ligne_facture(p_quantite, p_prix_unitaire_ht, p_taux_tva, p_avoir) c')
   })
 
-  it('le drapeau est baissé, et rien hors des tests n’importe encore le module', () => {
+  it('le drapeau est baissé, et seuls les appelants de RL2, RL3 et RL5 importent le module (la facture électronique attend RL4)', () => {
     expect(REMISES_DES_LIGNES_PREVUES).toBe(false)
     const racine = new URL('../', import.meta.url).pathname
     const appelants: string[] = []
@@ -168,6 +169,98 @@ describe('les mots et le calcul, ceux de la préparée n° 42', () => {
       }
     }
     parcourir(racine.replace(/\/$/, ''))
-    expect(appelants).toEqual([])
+    const nommes = appelants.map((c) => c.slice(racine.length).replace(/^\//, '')).sort()
+    expect(nommes).toEqual([
+      'lib/analyseClient.ts', 'lib/analyseClientLecture.ts', 'lib/ecrituresVentesFactureesLecture.ts', 'lib/ereportingLecture.ts',
+      'lib/factures.ts', 'lib/montantsNetsDuDocument.ts', 'lib/pdfFactureFigee.ts', 'lib/ventesFactureesLecture.ts',
+      'lib/ventesLecture.ts', 'pages/dossier/EncaissementsFactureModal.tsx', 'pages/dossier/FactureApercu.tsx',
+      'pages/dossier/FactureAvoirModal.tsx', 'pages/dossier/FactureFormModal.tsx',
+    ])
+  })
+})
+
+describe('la saisie d’une remise (RL3 ; RL-Q1 (A) : le montant seul se garde, le pourcentage n’est qu’une aide)', () => {
+  const LIGNE = { quantite: 3, prix_unitaire_ht: 33.33, taux_tva: 20 }
+
+  it('le pourcentage se compte sur le brut, arrondi au centime, le demi éloigné de zéro, sur les décimaux exacts', () => {
+    expect(remiseDuPourcentage(9999, 10)).toBe(1000) // 999,9 → 1000
+    expect(remiseDuPourcentage(10_000, 12.5)).toBe(1250)
+    expect(remiseDuPourcentage(1005, 50)).toBe(503) // 502,5 → 503
+    expect(remiseDuPourcentage(10_000, 0.1)).toBe(10) // 0,1 n’est pas 0,1000000000000000055…
+    expect(remiseDuPourcentage(10_000, 100)).toBe(10_000)
+    expect(remiseDuPourcentage(10.5, 10)).toBeNaN()
+    expect(remiseDuPourcentage(10_000, Number.NaN)).toBeNaN()
+  })
+
+  it('l’avoir crédité en partie propose la remise au prorata ; entier, la remise entière (RL-Q4 (A))', () => {
+    expect(remiseAuProrata(1000, 3, 3)).toBe(1000)
+    expect(remiseAuProrata(1000, 1, 3)).toBe(333)
+    expect(remiseAuProrata(1000, 2, 3)).toBe(667)
+    expect(remiseAuProrata(1001, 0.5, 1)).toBe(501) // 500,5 → 501
+    expect(remiseAuProrata(1000, -1, 3)).toBe(-333) // la quantité négative d’un avoir tel que la base le range
+    expect(remiseAuProrata(1000, 1, 0)).toBeNaN()
+  })
+
+  it('un montant en euros part en centimes, au centime près ; au-delà, l’écran le refuse avant la base', () => {
+    expect(remiseDeLaSaisie({ valeur: '12,50', en: 'euros', motif: ' fidélité ' }, LIGNE, false, 1))
+      .toEqual({ remise: { remise_centimes: 1250, remise_motif: 'fidélité' } })
+    expect(remiseDeLaSaisie({ valeur: '12.505', en: 'euros', motif: 'x' }, LIGNE, false, 2)).toEqual({ refus: MOTS_DE_LA_SAISIE.euros(2) })
+    expect(remiseDeLaSaisie({ valeur: '-3', en: 'euros', motif: 'x' }, LIGNE, false, 1)).toEqual({ refus: MOTS_DE_LA_SAISIE.euros(1) })
+    expect(remiseDeLaSaisie({ valeur: '1e3', en: 'euros', motif: 'x' }, LIGNE, false, 1)).toEqual({ refus: MOTS_DE_LA_SAISIE.euros(1) })
+  })
+
+  it('un pourcentage part en MONTANT, calculé sur le brut de la ligne dans le sens du document', () => {
+    // brut : 3 × 33,33 = 99,99 € ; 10 % = 10,00 € (999,9 centimes, arrondi).
+    expect(remiseDeLaSaisie({ valeur: '10', en: 'pourcentage', motif: 'remise' }, LIGNE, false, 1))
+      .toEqual({ remise: { remise_centimes: 1000, remise_motif: 'remise' } })
+    // L’avoir range des quantités négatives : son brut se lit positif.
+    expect(remiseDeLaSaisie({ valeur: '10', en: 'pourcentage', motif: 'remise' }, { ...LIGNE, quantite: -3 }, true, 1))
+      .toEqual({ remise: { remise_centimes: 1000, remise_motif: 'remise' } })
+    expect(remiseDeLaSaisie({ valeur: '0', en: 'pourcentage', motif: 'x' }, LIGNE, false, 1)).toEqual({ refus: MOTS_DE_LA_SAISIE.pourcentage(1) })
+    expect(remiseDeLaSaisie({ valeur: '100,01', en: 'pourcentage', motif: 'x' }, LIGNE, false, 1)).toEqual({ refus: MOTS_DE_LA_SAISIE.pourcentage(1) })
+    expect(remiseDeLaSaisie({ valeur: '10', en: 'pourcentage', motif: 'x' }, { ...LIGNE, prix_unitaire_ht: -5 }, false, 4))
+      .toEqual({ refus: MOTS_DES_REMISES.brutNonPositif(4) })
+  })
+
+  it('un champ vide part nul ; le motif seul part pour que la base dise « l’un sans l’autre »', () => {
+    expect(remiseDeLaSaisie(SAISIE_SANS_REMISE, LIGNE, false, 1)).toEqual({ remise: { remise_centimes: null, remise_motif: null } })
+    const motifSeul = remiseDeLaSaisie({ valeur: '', en: 'euros', motif: 'oubli' }, LIGNE, false, 1)
+    expect(motifSeul).toEqual({ remise: { remise_centimes: null, remise_motif: 'oubli' } })
+    if (!('remise' in motifSeul)) throw new Error('attendu')
+    expect(refusDesRemises([{ ...LIGNE, ...motifSeul.remise }], FACTURE)).toBe(MOTS_DES_REMISES.ensemble(1))
+  })
+
+  it('sans remise ni motif, AUCUNE clé ne part : la ligne d’hier, au caractère près', () => {
+    expect(clesDeLaRemise({ remise_centimes: null, remise_motif: null })).toEqual({})
+    expect(clesDeLaRemise({ remise_centimes: 150, remise_motif: 'geste' })).toEqual({ remise_centimes: 150, remise_motif: 'geste' })
+    expect(JSON.stringify({ a: 1, ...clesDeLaRemise({ remise_centimes: null, remise_motif: null }) })).toBe('{"a":1}')
+  })
+
+  it('une remise enregistrée se relit en euros ; l’aperçu en dit le motif et le montant, rien sans elle (RL-Q5 (A))', () => {
+    expect(saisieDeLaRemiseLue({ remise_centimes: 1250, remise_motif: 'fidélité' })).toEqual({ valeur: '12.50', en: 'euros', motif: 'fidélité' })
+    expect(saisieDeLaRemiseLue({})).toBe(SAISIE_SANS_REMISE)
+    expect(phraseDeLaRemise({ remise_centimes: 1250, remise_motif: 'fidélité' })).toEqual({ raison: 'fidélité', euros: 12.5 })
+    expect(phraseDeLaRemise({ remise_centimes: null, remise_motif: null })).toBeNull()
+    expect(phraseDeLaRemise({})).toBeNull()
+  })
+})
+
+describe('une lecture de lignes dont la remise doit être dite (RL5 : une colonne absente n’est pas nulle)', () => {
+  const lu = (lignes: object[]) => ({ lignes, complete: true, motif: null })
+
+  it('le drapeau baissé, la lecture d’hier passe telle quelle, même sans la colonne', () => {
+    const l = lu([{ id: 'a' }])
+    expect(lectureAvecSaRemise(l, false)).toBe(l)
+  })
+
+  it('le drapeau levé, une ligne rendue sans `remise_centimes` rend la lecture incomplète ; nulle, elle est dite', () => {
+    expect(lectureAvecSaRemise(lu([{ id: 'a', remise_centimes: null }]), true).complete).toBe(true)
+    expect(lectureAvecSaRemise(lu([{ id: 'a', remise_centimes: null }, { id: 'b' }]), true))
+      .toEqual({ lignes: [{ id: 'a', remise_centimes: null }, { id: 'b' }], complete: false, motif: REMISE_NON_LUE })
+  })
+
+  it('une lecture déjà partielle garde son motif', () => {
+    const partielle = { lignes: [{ id: 'b' }], complete: false, motif: 'coupée' }
+    expect(lectureAvecSaRemise(partielle, true)).toBe(partielle)
   })
 })

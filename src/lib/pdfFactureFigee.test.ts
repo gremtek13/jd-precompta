@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { factureFigee } from '../test/mentionsFigees'
 import { contenuDeLaFactureFigee, instantDeLaCopie, titreDeLaCopie } from './pdfFactureFigee'
-import { pdfDeLaLettre, pdfDesBlocs } from './pdfLettreDeMission'
+import { enWinAnsi, pdfDeLaLettre, pdfDesBlocs } from './pdfLettreDeMission'
 import type { FactureLigne } from './types'
 
 // LA COPIE D'UNE FACTURE FIGÉE (ligne 47, LM8 ; LM8-Q3 (A)) : ses blocs se tirent des SEULES valeurs figées — l'émetteur figé,
@@ -59,5 +59,26 @@ describe('le PDF', () => {
     const lettre = await pdfDeLaLettre(blocs, { empreinte: 'abc', instant: '2027-01-01T00:00:00Z' })
     const commune = await pdfDesBlocs(blocs, { titre: 'Lettre de mission', pied: 'Empreinte du contenu : abc', instant: '2027-01-01T00:00:00Z' })
     expect(Buffer.from(lettre).equals(Buffer.from(commune))).toBe(true)
+  })
+})
+
+// LA REMISE D'UNE LIGNE (RL3 ; RL-Q5 (A)) : sous la ligne, une ligne « Remise » et son motif, le HT et le TTC nets ; aucune sans
+// remise, la copie d'hier au caractère près. Le tiret moyen, que Helvetica (WinAnsi) connaît, au lieu du signe moins.
+describe('la remise d’une ligne dans la copie', () => {
+  it('une ligne remisée imprime sa remise sous elle, et ses montants nets', () => {
+    const t = texte(contenuDeLaFactureFigee(factureFigee(), [ligne({ quantite: 3, prix_unitaire_ht: 60, remise_centimes: 1500, remise_motif: 'Fidélité' })], null))
+    expect(t).toContain('Remise (Fidélité) : –\u00a015,00')
+    // Le tiret passe tel quel dans la police du PDF (l'insécable y devient une espace) ; le signe moins y deviendrait « ? ».
+    expect(enWinAnsi('Remise (Fidélité) : –\u00a015,00')).toBe('Remise (Fidélité) : – 15,00')
+    expect(enWinAnsi('−')).toBe('?')
+    expect(t).toMatch(/Total HT 165,00\s€ — Total TTC 198,00\s€/)
+  })
+
+  it('sans remise, ni ligne « Remise » ni montant changé, et le PDF se rend', async () => {
+    const t = texte(contenuDeLaFactureFigee(factureFigee(), [ligne({ remise_centimes: null, remise_motif: null })], null))
+    expect(t).not.toContain('Remise (')
+    expect(t).toMatch(/Total HT 100,00\s€ — Total TTC 120,00\s€/)
+    const blocs = contenuDeLaFactureFigee(factureFigee(), [ligne({ quantite: 3, prix_unitaire_ht: 60, remise_centimes: 1500, remise_motif: 'Fidélité' })], null)
+    expect((await pdfDesBlocs(blocs!, { titre: 'Facture', pied: 'pied', instant: instantDeLaCopie(factureFigee()) })).byteLength).toBeGreaterThan(0)
   })
 })

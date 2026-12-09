@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
-import { calculerLigne } from '../../lib/factures'
+import { montantsEnregistres, phraseDeLaRemise } from '../../lib/remiseParLigne'
 import { mentionsImprimees, numeroTvaImprime, type DossierCii } from '../../lib/factureCii'
 import { formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import type { FactureEmise, FactureLigne } from '../../lib/types'
@@ -230,12 +230,17 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
                 <tr><td colSpan={colonnes} className="muted">Chargement…</td></tr>
               ) : (
                 lignes.map((l) => {
-                  const c = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva)
+                  // Le HT et le TTC nets de la remise de la ligne (RL3, RL-Q5 (A)) ; sans remise, ceux de `calculerLigne`, au centime près.
+                  const c = montantsEnregistres(l, facture.type === 'avoir')
+                  const remise = phraseDeLaRemise(l)
                   return (
                     <tr key={l.id}>
                       <td>
                         {l.designation}
                         {figee && l.reference && <div className="muted">Réf. {l.reference}</div>}
+                        {/* Sous la ligne, la remise et son motif ; la colonne du HT porte le net (RL-Q5 (A)). Aucune ligne n'en porte
+                            le drapeau baissé : la lecture `*` ne rend pas une colonne que la base n'a pas. */}
+                        {remise && <div className="muted" data-remise>Remise ({remise.raison}) : −{'\u00a0'}{formatMoney(remise.euros)}</div>}
                       </td>
                       <td data-libelle="Qté">{l.quantite}</td>
                       {avecUnite && <td data-libelle="Unité">{uniteImprimee(l)}</td>}

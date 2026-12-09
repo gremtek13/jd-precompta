@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from './remiseParLigne'
 import { lireTout, type LectureComplete } from './lectureComplete'
 import type { EncaissementLu, LigneLue, PartLue, TexteDePiece } from './ereporting'
 import type { FactureDeLEcran, PieceDeLEcran, SourcesEreporting } from './ereportingEcran'
@@ -87,11 +88,15 @@ export async function lireLEreporting(dossierId: string): Promise<LectureDeLErep
     ),
     // Les lignes de TOUTES les factures du dossier, par leur facture (la table n'a pas de dossier) : le contenu des ventes
     // refait les montants depuis elles.
+    // La remise d'une ligne (RL5), nommée `REMISES_DES_LIGNES_PREVUES` levé seulement : le contenu se compte net d'elle.
     lireTout<LigneLue>((debut, fin) =>
-      supabase.from('facture_lignes')
-        .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' })
+      (REMISES_DES_LIGNES_PREVUES
+        ? supabase.from('facture_lignes')
+          .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' })
+        : supabase.from('facture_lignes')
+          .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' }))
         .eq('factures_emises.dossier_id', dossierId).order('facture_id').order('ordre').order('id').range(debut, fin),
-    ),
+    ).then((lu) => lectureAvecSaRemise(lu, REMISES_DES_LIGNES_PREVUES)),
     // Le registre ENTIER des encaissements, retirés et contre-passations compris : c'est le contenu des paiements qui décide
     // de ce qui compte.
     lireTout<EncaissementLu>((debut, fin) =>

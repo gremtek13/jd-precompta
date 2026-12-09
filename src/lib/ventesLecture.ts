@@ -1,4 +1,5 @@
 import { supabase } from './supabase'
+import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from './remiseParLigne'
 import { lireTout } from './lectureComplete'
 import type { DeclarationLue, EvenementSuperpdpLu, LigneDeFacture, PartLue } from './encaissementsFactures'
 import { COLONNES_STATUT_LU, type StatutLu } from './statutsLus'
@@ -29,12 +30,17 @@ export async function lireLesVentesDuDossier(dossierId: string): Promise<ListesD
   // leur auteur et leur enregistrement, que la liste des règlements dit (étape A3) sans relire le registre. Puis les
   // déclarations du dossier, échouées et rejetées comprises, et l'historique de Super PDP de ses factures (par leur
   // facture, comme les lignes) : `pastilleDeclaration` décide lui-même de ce qui est déclaré, et de ce qui ne le sera pas.
+  const remisesLues = REMISES_DES_LIGNES_PREVUES
   const [lignes, encaisses, parts, declares, evenements, statuts] = await Promise.all([
+    // La remise d'une ligne (RL5), nommée `REMISES_DES_LIGNES_PREVUES` levé seulement : le reste à encaisser se compte net d'elle.
     lireTout<LigneDeFacture & { id: string }>((debut, fin) =>
-      supabase.from('facture_lignes')
-        .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' })
+      (remisesLues
+        ? supabase.from('facture_lignes')
+          .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' })
+        : supabase.from('facture_lignes')
+          .select('id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)', { count: 'exact' }))
         .eq('factures_emises.dossier_id', dossierId).order('facture_id').order('ordre').order('id').range(debut, fin),
-    ),
+    ).then((lu) => lectureAvecSaRemise(lu, remisesLues)),
     lireTout<EncaissementDesVentes>((debut, fin) =>
       supabase.from('encaissements_factures')
         .select('id, dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, annule_id, cree_par, cree_le, retire_le', { count: 'exact' })

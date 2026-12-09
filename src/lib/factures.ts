@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { formatDate, formatMoney } from './format'
-import { calculerTotaux, dejaCredite } from './montantsFacture'
+import { dejaCredite } from './montantsFacture'
+import { clesDeLaRemise, totauxRemises } from './remiseParLigne'
 import { crediteDeLOrigine, refusDeLaReprise, type LectureDeLaRepriseDeLOrigine } from './avoirDUneFactureReprise'
 import { estUneVente } from './facturesReprises'
 
@@ -41,6 +42,10 @@ export interface LigneAEnregistrer {
   quantite: number
   prix_unitaire_ht: number
   taux_tva: number
+  // La remise de la ligne et son motif (RL3 ; lib/remiseParLigne.ts), quand l'écran l'offre (`REMISES_DES_LIGNES_PREVUES` levé) :
+  // absents, la ligne d'hier, au caractère près.
+  remise_centimes?: number | null
+  remise_motif?: string | null
 }
 
 // Ce qui part d'une saisie : une ligne porte une désignation et une quantité positive. Une ligne qui n'en porte pas est
@@ -125,7 +130,9 @@ export function refusAvoir(
   const refusDeLaFactureReprise = refusDeLaReprise(origine, dateEmission, reprise)
   if (refusDeLaFactureReprise !== null) return refusDeLaFactureReprise
   if (lignes.some((l) => !(l.quantite > 0))) return 'Chaque ligne créditée porte une quantité positive.'
-  const montant = centimes(calculerTotaux(lignes).montant_ttc)
+  // Net des remises reprises (RL-Q4) ; sans remise, `calculerTotaux` au centime près. Les lignes créditées, quantités positives :
+  // leur brut est celui du document de l'avoir, relu en positif.
+  const montant = centimes(totauxRemises(lignes, false).montant_ttc)
   if (montant <= 0) return 'Un avoir crédite un montant : son total TTC doit être positif.'
   const dejaCrediteEnTout = crediteDeLOrigine(origine, credite, reprise)
   if (dejaCrediteEnTout !== null) {
@@ -151,7 +158,8 @@ export function avoirQuiPart(
   origineId: string,
   avoir: { dateEmission: string; motif: string; mentionsLegales: string; lignes: LigneDAvoir[] },
 ): { entete: Record<string, unknown>; lignes: Record<string, unknown>[] } {
-  const totaux = calculerTotaux(avoir.lignes)
+  // Le total des lignes nettes de leur remise (RL3) : sans remise, `calculerTotaux` au centime près.
+  const totaux = totauxRemises(avoir.lignes, false)
   return {
     entete: {
       type: 'avoir',
@@ -170,6 +178,8 @@ export function avoirQuiPart(
       ...(l.reference !== undefined ? { reference: l.reference } : {}),
       ...(l.nature !== undefined ? { nature: l.nature } : {}),
       ...(l.reprise_facture_id != null ? { reprise_facture_id: l.reprise_facture_id } : {}),
+      // La remise reprise (RL-Q4 (A)) : aucune clé sans remise ni motif.
+      ...clesDeLaRemise({ remise_centimes: l.remise_centimes ?? null, remise_motif: l.remise_motif ?? null }),
     })),
   }
 }

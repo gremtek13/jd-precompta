@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { COLONNES_DE_LA_PROVENANCE, COLONNES_DU_CONTROLE, type ControleDuSolde, type LigneDeProvenance } from './analyseClient'
+import { COLONNES_DE_LA_PROVENANCE, COLONNES_DE_LA_PROVENANCE_REMISES, COLONNES_DU_CONTROLE, type ControleDuSolde, type LigneDeProvenance } from './analyseClient'
+import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from './remiseParLigne'
 import { lireLeDroitCaisse } from './caisseClientLecture'
 import { lireLesDroitsVentes } from './espaceVentes'
 import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
@@ -58,8 +59,11 @@ async function lireLesVentes(dossierId: string): Promise<VentesDeLAnalyse> {
     const [listes, provenance] = await Promise.all([
       lireLesVentesDuDossier(dossierId),
       lireTout<LigneDeProvenance>((debut, fin) =>
-        supabase.from('facture_lignes').select(COLONNES_DE_LA_PROVENANCE, { count: 'exact' })
-          .eq('factures_emises.dossier_id', dossierId).order('facture_id').order('ordre').order('id').range(debut, fin)),
+        (REMISES_DES_LIGNES_PREVUES
+          ? supabase.from('facture_lignes').select(COLONNES_DE_LA_PROVENANCE_REMISES, { count: 'exact' })
+          : supabase.from('facture_lignes').select(COLONNES_DE_LA_PROVENANCE, { count: 'exact' }))
+          .eq('factures_emises.dossier_id', dossierId).order('facture_id').order('ordre').order('id').range(debut, fin))
+        .then((lu) => lectureAvecSaRemise(lu, REMISES_DES_LIGNES_PREVUES)),
     ])
     // Une provenance lue en partie ne porte aucune ligne : l'état par article se tait sur son motif (lib/analyseClient.ts).
     return { etat: 'lue', listes, provenance: provenance.complete ? provenance : { ...provenance, lignes: [] } }

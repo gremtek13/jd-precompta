@@ -1,4 +1,4 @@
-import { montantsDuDocument } from './factureCii'
+import { montantsNetsDuDocument } from './montantsNetsDuDocument'
 import { centimesExacts, montantsParTauxDuDocument, type LigneDeFacture } from './encaissementsFactures'
 import { estUneFactureReprise, estUneVente } from './facturesReprises'
 import { exemplaireDUneSource, type PiecesCitees } from './facturesSources'
@@ -328,7 +328,7 @@ interface MontantsDuTaux {
 function parTaux(document: FactureVendue, lignesDe: LignesDuDocument): Map<number, MontantsDuTaux> {
   const m = new Map<number, MontantsDuTaux>()
   // Une copie, comme le filtre en rendait une : l'index ne se prête à personne.
-  for (const g of montantsDuDocument(document, [...lignesDe(document.id)], null).groupes) {
+  for (const g of montantsNetsDuDocument(document, lignesDe(document.id)).groupes) {
     const actuel = m.get(g.taux) ?? { base: 0, tva: 0 }
     m.set(g.taux, { base: actuel.base + g.baseCentimes, tva: actuel.tva + g.tvaCentimes })
   }

@@ -1,4 +1,4 @@
-import { calculerLigne } from './montantsFacture'
+import { montantsEnregistres, phraseDeLaRemise } from './remiseParLigne'
 import { formatDate, formatMoney, formaterPrixUnitaire } from './format'
 import { ceQueLaFactureImprime, tauxImprime, uniteImprimee } from './mentionsFigeesVue'
 import { ceQueLaFactureInternationaleImprime } from './factureInternationaleVue'
@@ -56,12 +56,19 @@ export function contenuDeLaFactureFigee(
   if (figee.mentions.length > 0) blocs.push({ genre: 'texte', texte: figee.mentions.map((m) => `${m.libelle} : ${m.texte}`).join('\n') })
   blocs.push({ genre: 'intertitre', texte: 'Désignation' })
   for (const l of lignes) {
-    const c = calculerLigne(l.quantite, l.prix_unitaire_ht, l.taux_tva)
+    // Nets de la remise de la ligne (RL3) ; sans remise, ceux de `calculerLigne`, au centime près : la copie d'hier, à l'octet.
+    const c = montantsEnregistres(l, f.type === 'avoir')
+    const remise = phraseDeLaRemise(l)
     const detail = [
       `Qté ${l.quantite}`, avecUnite ? uniteImprimee(l) : null, `PU HT ${formaterPrixUnitaire(l.prix_unitaire_ht)}`,
       `TVA ${tauxImprime(l.taux_tva)}`, `Total HT ${formatMoney(c.montant_ht)}`, `Total TTC ${formatMoney(c.montant_ttc)}`,
     ].filter((x): x is string => x !== null && x.trim() !== '').join(' — ')
-    blocs.push({ genre: 'texte', texte: texte(l.designation, l.reference ? `Réf. ${l.reference}` : null, detail) })
+    // Sous la ligne, la remise et son motif (RL-Q5 (A)) ; aucune ligne sans remise.
+    blocs.push({ genre: 'texte', texte: texte(
+      l.designation, l.reference ? `Réf. ${l.reference}` : null, detail,
+      // Le tiret moyen : Helvetica ne connaît pas le signe moins (U+2212), que `enWinAnsi` ferait « ? ».
+      remise ? `Remise (${remise.raison}) : –\u00a0${formatMoney(remise.euros)}` : null,
+    ) })
   }
   blocs.push({ genre: 'intertitre', texte: 'Totaux' })
   blocs.push({ genre: 'texte', texte: texte(

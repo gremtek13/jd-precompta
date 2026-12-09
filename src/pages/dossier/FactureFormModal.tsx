@@ -27,6 +27,10 @@ import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import { avisDesRemises } from '../../lib/remisesDeLaFacture'
 import {
+  REMISES_DES_LIGNES_PREVUES, SAISIE_SANS_REMISE, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemises, remiseDeLaSaisie,
+  saisieDeLaRemiseLue, totauxRemises, type RemiseDeLaLigne, type SaisieDeRemise,
+} from '../../lib/remiseParLigne'
+import {
   ceQueLeChoixDeContactRemplace, choixDeContact, clientEnSaisie, confirmationDuChoixDeContact, contactDeLaProvenance, contactsEnCours,
   echeanceARecalculer, infoDesSoinsDansLaFacture, mentionsAvecLeClient, peutEnregistrerCommeContact, phraseDeLEcheanceARecalculer,
   phraseDuFichierVide, refusDesSoinsDuClient, saisieDuClient, suiviDeLEcheance, type ChoixDeContact, type SuiviDeLEcheance,
@@ -85,6 +89,9 @@ interface LigneEdit extends ProvenanceDeLigne {
   taux_tva: string
   // La facture d'acompte que la ligne d'une finale reprend (étape P5b5b) : la ligne ne se retouche ni ne se retire.
   reprise_facture_id?: string
+  // La remise de la ligne telle que ses champs la portent (RL3 ; lib/remiseParLigne.ts) : offerte `REMISES_DES_LIGNES_PREVUES` levé
+  // seulement, et vide ailleurs.
+  remise: SaisieDeRemise
 }
 
 // Une ligne d'un brouillon d'acompte TELLE QUE LA BASE L'A ÉCRITE (étape P5b5b) : elle repart telle quelle, la base refusant
@@ -126,7 +133,10 @@ const CONSEQUENCE_ARTICLES_PARTIELS = 'Aucun article ne peut donc être choisi n
 // Le taux d'une ligne neuve suit le statut de TVA du dossier : 20 % pour un redevable, qui facture la TVA, 0 % pour
 // les autres. Une ligne d'un redevable à 0 % par défaut partait chez la plateforme avec le motif de la franchise.
 function ligneVide(statut: StatutTva | null, cle: string): LigneEdit {
-  return { cle, designation: '', quantite: '1', prix_unitaire_ht: '', taux_tva: statut === 'redevable' ? '20' : '0', ...PROVENANCE_VIDE }
+  return {
+    cle, designation: '', quantite: '1', prix_unitaire_ht: '', taux_tva: statut === 'redevable' ? '20' : '0', ...PROVENANCE_VIDE,
+    remise: SAISIE_SANS_REMISE,
+  }
 }
 
 // QUI RÉDIGE LA FACTURE (espace client, étape P4a) : le cabinet, qui peut aussi enregistrer l'adresse de l'émetteur comme
@@ -294,6 +304,8 @@ export default function FactureFormModal(props: Props) {
         ? l.map((x) => ({
           id: x.id, cle: x.id, designation: x.designation, quantite: String(x.quantite), prix_unitaire_ht: String(x.prix_unitaire_ht),
           taux_tva: String(x.taux_tva), ...(MENTIONS_FIGEES_EXPORTEES ? provenanceDeLaLigneLue(x) : PROVENANCE_VIDE),
+          // La remise d'un brouillon (RL3), en euros : le pourcentage n'a jamais été gardé (RL-Q1 (A)).
+          remise: REMISES_DES_LIGNES_PREVUES ? saisieDeLaRemiseLue(x) : SAISIE_SANS_REMISE,
           ...(ACOMPTES_PREVUS && typeof (x as { reprise_facture_id?: unknown }).reprise_facture_id === 'string'
             ? { reprise_facture_id: (x as { reprise_facture_id?: unknown }).reprise_facture_id as string } : {}),
         }))
@@ -387,12 +399,29 @@ export default function FactureFormModal(props: Props) {
   const saisies = lignesSaisies(lignesNumeriques.filter((l) => !estReprise(l)))
   const lignesValides = lignesNumeriques.filter((l) => estReprise(l) || saisies.valides.includes(l))
   const lignesEcartees = saisies.ecartees
-  const totaux = calculerTotaux(lignesValides)
+  // LA REMISE D'UNE LIGNE (RL3 ; MANQ2-Q3 (A), docs/conceptions/68-remise-par-ligne.md) : offerte le drapeau levé, sur une facture
+  // qui n'est ni un acompte ni une finale (RL-Q3 (A) : la chaîne d'un devis n'en porte pas encore ; tant qu'on ne sait pas, non
+  // plus). Chaque ligne qui part porte sa remise TELLE QU'ELLE PART — un pourcentage converti en montant sur son brut (RL-Q1 (A)),
+  // un motif sans ses blancs de bord —, ou le refus de l'écran quand sa saisie ne fait pas un montant ; une reprise d'acompte n'en
+  // porte jamais. Drapeau baissé : aucune, et les totaux d'hier, `calculerTotaux`.
+  const remisesOffertes = REMISES_DES_LIGNES_PREVUES && acompte.etat === 'sans'
+  const remisesSaisies = lignesValides.map((l, i) => {
+    const saisie = lignes.find((x) => x.cle === l.cle)?.remise ?? SAISIE_SANS_REMISE
+    return remisesOffertes && !estReprise(l) ? remiseDeLaSaisie(saisie, l, false, i + 1) : { remise: SANS_REMISE }
+  })
+  const remisesQuiPartent: RemiseDeLaLigne[] = remisesSaisies.map((r) => ('remise' in r ? r.remise : SANS_REMISE))
+  const totaux = remisesOffertes
+    ? totauxRemises(lignesValides.map((l, i) => ({ ...l, ...remisesQuiPartent[i] })), false)
+    : calculerTotaux(lignesValides)
   // Les lignes TELLES QU'ELLES PARTENT : les quatre champs d'hier et, depuis l'étape A7b, leur unité, leur référence (sans les
   // blancs de ses bords), leur nature et l'article d'où elles viennent — un champ vide part nul.
   // Celles d'un brouillon d'acompte, TELLES QUE LUES (étape P5b5b) ; une reprise d'une finale porte l'acompte qu'elle reprend.
-  const lignesQuiPartent = acompte.etat === 'acompte' && lignesDAcompte ? lignesDAcompte : lignesValides.map((l) => {
-    const ligne = { designation: l.designation, quantite: l.quantite, prix_unitaire_ht: l.prix_unitaire_ht, taux_tva: l.taux_tva }
+  const lignesQuiPartent = acompte.etat === 'acompte' && lignesDAcompte ? lignesDAcompte : lignesValides.map((l, i) => {
+    // La remise part avec la ligne, ses deux clés ou aucune (RL3) : drapeau baissé, la ligne d'hier, au caractère près.
+    const ligne = {
+      designation: l.designation, quantite: l.quantite, prix_unitaire_ht: l.prix_unitaire_ht, taux_tva: l.taux_tva,
+      ...clesDeLaRemise(remisesQuiPartent[i]),
+    }
     const reprise = l.reprise_facture_id ? { reprise_facture_id: l.reprise_facture_id } : {}
     if (!MENTIONS_FIGEES_EXPORTEES) return { ...ligne, ...reprise }
     return { ...ligne, ...provenanceQuiPart(lignes.find((x) => x.cle === l.cle) ?? PROVENANCE_VIDE, provenance[l.cle] ?? null), ...reprise }
@@ -402,6 +431,13 @@ export default function FactureFormModal(props: Props) {
   const refusDeLAcompte = acompte.etat === 'acompte' ? refusDeLaValidationDeLAcompte(acompte, lignesQuiPartent)
     : acompte.etat === 'finale' ? refusDeLaValidationDeLaFinale(acompte, lignesQuiPartent) : null
   const lignesFigees = acompte.etat === 'acompte'
+  // CE QUE LA BASE REFUSERAIT DES REMISES (RL3 ; `enregistrer_facture` et la garde `garder_remises_des_lignes`, préparée n° 42),
+  // au brouillon comme à la validation : d'abord une saisie qui ne fait pas un montant (les mots de l'écran), puis les refus de la
+  // base dans son ordre et sous ses mots, sur les lignes TELLES QU'ELLES PARTENT, numérotées comme elle les nomme.
+  const refusDeLaRemise = remisesOffertes
+    ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
+      ?? refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: false, reprise: false }))
+    : null
 
   // CE QUE LE STATUT DE TVA DU DOSSIER DIT DE CETTE FACTURE, avant le clic (lib/statutTva.ts).
   // Une ligne taxée sur un dossier qui ne facture pas de TVA la rend due du seul fait de l'avoir facturée (CGI,
@@ -1005,6 +1041,11 @@ export default function FactureFormModal(props: Props) {
       setError(refusDuStatut.message)
       return
     }
+    // Seconde ceinture : les deux boutons sont déjà grisés sur un refus d'une remise (RL3), dit avant le clic sous les lignes.
+    if (refusDeLaRemise) {
+      setError(refusDeLaRemise)
+      return
+    }
     // Les boutons sont déjà grisés : la base refuserait la saisie, et son message ne dirait pas quel champ corriger.
     if (refusMentions.length > 0) {
       setError(refusMentions[0])
@@ -1448,13 +1489,19 @@ export default function FactureFormModal(props: Props) {
                 <table className="table-empilable table-empilable-en-carte">
                   <thead>
                     <tr>
-                      <th>Désignation</th><th>Qté</th><th>PU HT</th><th>TVA %</th><th>Montant TTC</th>
+                      <th>Désignation</th><th>Qté</th><th>PU HT</th><th>TVA %</th>{remisesOffertes && <th>Remise</th>}<th>Montant TTC</th>
                       {MENTIONS_FIGEES_EXPORTEES && <th>Unité, référence, nature</th>}<th></th>
                     </tr>
                   </thead>
                   <tbody>
                     {lignes.map((l, i) => {
-                      const c = calculerLigne(parseFloat(l.quantite) || 0, parseFloat(l.prix_unitaire_ht) || 0, parseFloat(l.taux_tva) || 0)
+                      // Le TTC de la ligne, net de sa remise quand elle en porte une qui part (RL3) ; sans remise, celui d'hier.
+                      const partante = lignesValides.findIndex((x) => x.cle === l.cle)
+                      const remiseDeLaLigne = partante >= 0 ? remisesQuiPartent[partante] : SANS_REMISE
+                      const brute = { quantite: parseFloat(l.quantite) || 0, prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0, taux_tva: parseFloat(l.taux_tva) || 0 }
+                      const c = remiseDeLaLigne.remise_centimes !== null
+                        ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
+                        : calculerLigne(brute.quantite, brute.prix_unitaire_ht, brute.taux_tva)
                       // Une ligne d'acompte, ou la reprise d'un acompte par une finale (étape P5b5b) : montrée, pas retouchée.
                       const figee = lignesFigees || (acompte.etat === 'finale' && l.reprise_facture_id != null)
                       return (
@@ -1471,6 +1518,37 @@ export default function FactureFormModal(props: Props) {
                           <td data-libelle="Qté"><input type="number" step="0.01" value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
                           <td data-libelle="PU HT"><input type="number" step="any" value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
                           <td data-libelle="TVA %"><input type="number" step="0.1" value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
+                          {/* LA REMISE DE LA LIGNE (RL3) : un montant, ou un pourcentage du HT de la ligne dont le montant se montre avant
+                              le clic (RL-Q1 (A) : seul le montant part), et son motif, obligatoire (RL-Q2 (A)). Un seul enfant, comme la
+                              désignation. */}
+                          {remisesOffertes && (
+                            <td data-libelle="Remise">
+                              <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 auto', minWidth: 0 }}>
+                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', alignItems: 'center' }}>
+                                  <input
+                                    aria-label={`Remise, ligne ${i + 1}`} type="number" step="any" min="0" value={l.remise.valeur} disabled={figee}
+                                    onChange={(e) => majLigne(i, { remise: { ...l.remise, valeur: e.target.value } })} style={{ width: 85 }}
+                                  />
+                                  <select
+                                    aria-label={`Remise en, ligne ${i + 1}`} value={l.remise.en} disabled={figee}
+                                    onChange={(e) => majLigne(i, { remise: { ...l.remise, en: e.target.value as SaisieDeRemise['en'] } })}
+                                  >
+                                    <option value="euros">€</option>
+                                    <option value="pourcentage">%</option>
+                                  </select>
+                                </div>
+                                {l.remise.en === 'pourcentage' && remiseDeLaLigne.remise_centimes !== null && (
+                                  <span className="muted" data-remise-calculee style={{ fontSize: '0.8rem' }}>
+                                    soit {formatMoney(remiseDeLaLigne.remise_centimes / 100)}
+                                  </span>
+                                )}
+                                <input
+                                  aria-label={`Motif de la remise, ligne ${i + 1}`} placeholder="Motif de la remise" value={l.remise.motif} disabled={figee}
+                                  onChange={(e) => majLigne(i, { remise: { ...l.remise, motif: e.target.value } })} style={{ width: 160, maxWidth: '100%' }}
+                                />
+                              </div>
+                            </td>
+                          )}
                           <td data-libelle="Montant TTC">{formatMoney(c.montant_ttc)}</td>
                           {/* L'unité, la référence et la nature de la ligne (étape A7b), APRÈS les champs d'hier : ce qu'un article apporte,
                               modifiable ; une ligne saisie à la main les choisit. Un seul enfant, comme la désignation. */}
@@ -1525,6 +1603,7 @@ export default function FactureFormModal(props: Props) {
                   une ligne porte une désignation et une quantité positive.
                 </p>
               )}
+              {refusDeLaRemise && <p className="error-text" role="alert" data-refus="remise" style={{ marginTop: 8 }}>{pourLEspace(espace, refusDeLaRemise)}</p>}
               {avisDesReductions && (
                 <p className="alerte-tva" role="status" data-avis="remises" style={{ marginTop: 8 }}>{pourLEspace(espace, avisDesReductions)}</p>
               )}
@@ -1650,10 +1729,10 @@ export default function FactureFormModal(props: Props) {
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-outline" onClick={onClose} disabled={!!saving}>Annuler</button>
-              <button type="submit" className="btn btn-outline" disabled={!!saving || articleOccupe || contactOccupe || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
+              <button type="submit" className="btn btn-outline" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
                 {saving === 'brouillon' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
+              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
                 {saving === 'validation' ? 'Validation…' : 'Valider la facture'}
               </button>
             </div>

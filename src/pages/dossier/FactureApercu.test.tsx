@@ -176,3 +176,23 @@ describe('FactureApercu — le prix unitaire, jamais arrondi en silence', () => 
     expect(ligne.querySelector('td[data-libelle="Total TTC"]')?.textContent).toBe(formatMoney(123.46))
   })
 })
+
+// LA REMISE D'UNE LIGNE À L'APERÇU (RL3 ; RL-Q5 (A)) : sous la ligne remisée, « Remise (motif) » et son montant, la colonne du HT
+// portant le net ; une ligne sans remise s'imprime comme hier, sans rien sous elle. Données FICTIVES.
+describe('FactureApercu — la remise d’une ligne', () => {
+  it('une ligne remisée imprime sa remise et son motif sous la désignation, et son HT net', async () => {
+    faux.lignes = [{ ...faux.uneLigne, quantite: 3, prix_unitaire_ht: 60, remise_centimes: 1500, remise_motif: 'Fidélité' }]
+    render(<FactureApercu espace="cabinet" facture={validee({ montant_ht: 165, montant_tva: 33, montant_ttc: 198 })} dossier={REDEVABLE} onClose={() => {}} />)
+    await screen.findByText('Mission de conseil')
+    const remise = document.querySelector('[data-remise]')
+    expect(remise?.textContent).toBe(`Remise (Fidélité) : − ${formatMoney(15)}`)
+    expect(document.body.textContent).toContain(formatMoney(165))
+  })
+
+  it('une ligne sans remise n’imprime rien sous elle', async () => {
+    faux.lignes = [{ ...faux.uneLigne, remise_centimes: null, remise_motif: null }]
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    await screen.findByText('Mission de conseil')
+    expect(document.querySelector('[data-remise]')).toBeNull()
+  })
+})
