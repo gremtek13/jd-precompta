@@ -7,7 +7,8 @@
 -- Ce qui se prouve ici, et ne se relit pas :
 --   1. LE CATALOGUE des deux tables : les colonnes (type, nullité, défaut), les contraintes, les index, la policy du cabinet
 --      (`to authenticated`), les déclencheurs — la porte d'abord, la garde security definer à l'insertion et à la mise à jour —,
---      la garde qu'aucun rôle de session n'exécute ;
+--      la garde qu'aucun rôle de session n'exécute ; la contrainte des natures lue telle que la 307 l'a posée, ou telle que la
+--      préparée 43 (`nature_taxable_des_recettes`, TVACMP-Q1) l'élargit à « taxable », que natureTaxableDesRecettes.sql éprouve ;
 --   2. LA CASE : le cabinet la coche ; le membre d'équipe des essais (outils/membre-d-essai/, pas super-administrateur, assigné à DA
 --      dans la transaction) aussi, l'auteur et la date imposés par la base ; le chef, super-administrateur (la restauration), les
 --      redit à l'insertion, gardés ; une modification ne les déplace pas ; elle ne passe pas à un autre dossier ; une seule par dossier ;
@@ -110,8 +111,10 @@ begin
         null, 'proprio', null,
         $q$(select string_agg(a.attname || ' ' || format_type(a.atttypid, a.atttypmod) || ' ' || a.attnotnull::text || ' ' || a.atthasdef::text, ', ' order by a.attnum)
              from pg_attribute a where a.attrelid = 'public.natures_de_recette_pour_la_franchise'::regclass and a.attnum > 0 and not a.attisdropped)
-           || ' | ' || (select string_agg(c.conname || ' ' || pg_get_constraintdef(c.oid), ',' order by c.conname collate "C") from pg_constraint c
-                         where c.conrelid = 'public.natures_de_recette_pour_la_franchise'::regclass)
+           || ' | ' || (select string_agg(c.conname || ' ' || replace(pg_get_constraintdef(c.oid),
+                                            'CHECK ((nature = ANY (ARRAY[''exoneree''::text, ''activite_propre''::text, ''taxable''::text])))',
+                                            'CHECK ((nature = ANY (ARRAY[''exoneree''::text, ''activite_propre''::text])))'), ',' order by c.conname collate "C")
+                         from pg_constraint c where c.conrelid = 'public.natures_de_recette_pour_la_franchise'::regclass)
            || ' | ' || (select string_agg(i.indexrelid::regclass::text, ',' order by i.indexrelid::regclass::text collate "C") from pg_index i
                          where i.indrelid = 'public.natures_de_recette_pour_la_franchise'::regclass)
            || ' | ' || (select string_agg(p.polname || ' ' || p.polcmd::text || ' ' || p.polpermissive::text || ' ' || pg_get_expr(p.polqual, p.polrelid)
@@ -186,7 +189,7 @@ begin
         replace(replace(nature, '{C}', '{CA}'), '{N}', 'exoneree'), 'proprio',
         $q$update natures_de_recette_pour_la_franchise set dossier_id = '{DS}', categorie_id = '{CS}' where dossier_id = '{DA}';$q$,
         null, '23514', refus_passage),
-      (18, '3j. une nature hors des deux se refuse, sous le nom de la contrainte',
+      (18, '3j. une nature hors de la liste se refuse, sous le nom de la contrainte',
         null, 'chef', replace(replace(nature, '{C}', '{CA}'), '{N}', 'autre'),
         null, '23514', 'new row for relation "natures_de_recette_pour_la_franchise" violates check constraint "natures_de_recette_pour_la_franchise_nature"%'),
       (19, '3k. une seconde nature de la même catégorie dans le dossier',

@@ -29,6 +29,7 @@ import { lireLaFranchiseParNature } from '../../lib/franchiseParNatureLecture'
 import { lireFichesHorsDeFrance } from '../../lib/piecesHorsDeFranceLecture'
 import type { FichesDeLAutoliquidation } from '../../lib/autoliquidationHorsDeFrance'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
+import { franchiseALire, NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
 import { pointsDeLaChecklist, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -157,7 +158,9 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
-  const enFranchise = statutTva === 'franchise'
+  // En franchise, comme hier ; exonéré, le drapeau de la préparée 43 levé (TVACMP-Q1 (A), lib/franchiseDesRecettesTaxables.ts) :
+  // les recettes et les natures du dossier, que le point des recettes taxables juge. Baissé, un dossier exonéré ne lit rien de plus.
+  const luePourLaFranchise = franchiseALire(statutTva, NATURES_ET_SEUILS_PROPRES_PREVUS, NATURE_TAXABLE_PREVUE)
   async function load() {
     const courante = commencerLecture()
     setLoading(true)
@@ -169,7 +172,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     // du dossier, jugées par nature de recette ; baissé, la lecture d'hier, seule.
     const [lue, franchise, fiches] = await Promise.all([
       lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
-      !enFranchise ? Promise.resolve(null)
+      !luePourLaFranchise ? Promise.resolve(null)
         : NATURES_ET_SEUILS_PROPRES_PREVUS ? lireLaFranchiseParNature(dossierId, false)
           : lireLesSourcesDeLaFranchise(dossierId, false, modele.mode),
       // Les fiches des achats hors de France (TVACMP-Q2 (B)), lues quel que soit le statut : le point ne parle que d'un dossier
@@ -183,7 +186,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     setLoading(false)
   }
 
-  useEffect(() => { load() }, [dossierId, ventesParLesFactures, modele.plan, enFranchise, modele.mode])
+  useEffect(() => { load() }, [dossierId, ventesParLesFactures, modele.plan, luePourLaFranchise, modele.mode])
 
   async function toggleJustificatif(champ: 'justificatif_tickets_restaurant_recu' | 'justificatif_cheques_vacances_recu') {
     const info = lecture?.info

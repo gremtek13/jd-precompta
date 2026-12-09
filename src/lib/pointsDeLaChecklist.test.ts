@@ -10,6 +10,7 @@ import {
   type NaturesDeLaFranchise, type RecettesDeLaFranchise,
 } from './franchiseParNature'
 import type { SourcesDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
+import { NATURE_TAXABLE_PREVUE, RESERVE_DES_RECETTES_TAXABLES } from './franchiseDesRecettesTaxables'
 import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
 import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
 import { piecesPasEncoreAttendues, pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
@@ -45,7 +46,13 @@ vi.mock('./franchiseParNature', async (original) => {
   const module = await original<typeof import('./franchiseParNature')>()
   return { ...module, get NATURES_ET_SEUILS_PROPRES_PREVUS() { return drapeauDesNatures.leve ?? module.NATURES_ET_SEUILS_PROPRES_PREVUS } }
 })
-afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null })
+// Le drapeau de la nature « taxable » (préparée 43, TVACMP-Q1 (A)), joué de même : baissé aujourd'hui, levé en simulation.
+const drapeauTaxable = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./franchiseDesRecettesTaxables', async (original) => {
+  const module = await original<typeof import('./franchiseDesRecettesTaxables')>()
+  return { ...module, get NATURE_TAXABLE_PREVUE() { return drapeauTaxable.leve ?? module.NATURE_TAXABLE_PREVUE } }
+})
+afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null })
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
@@ -1722,6 +1729,78 @@ describe('pointsDeLaChecklist — la franchise en base jugée par nature de rece
     drapeauDesNatures.leve = true
     expect(point(parNature({ etat: 'illisibles', dossierId: 'd1', motif: 'coupée' }))?.nb).toBe(0)
     expect(point(parNature({ ...exonerees, dossierId: 'd2' }))?.nb).toBe(0)
+  })
+})
+
+// TVACMP-Q1 (A), la préparée 43 : les recettes des catégories « taxable » d'un dossier exonéré, confrontées aux seuils de la franchise
+// (lib/franchiseDesRecettesTaxables.ts). Le drapeau baissé (le vrai), aucun point — la liste d'hier ; levé en simulation, une attention
+// du paramétrage, vers l'onglet TVA, muette sans catégorie « taxable », sur une lecture partielle et hors d'un dossier exonéré.
+describe('pointsDeLaChecklist — les recettes taxables d’un dossier exonéré (TVACMP-Q1, préparée 43)', () => {
+  const SOINS: Categorie = {
+    id: 'c-soins', dossier_id: 'd1', code: 'soins', libelle: 'Soins', ordre: 1, compte_comptable: '706000', poste_2035: 'Recettes',
+  }
+  const EXPERTISES: Categorie = {
+    id: 'c-exp', dossier_id: 'd1', code: 'exp', libelle: 'Expertises', ordre: 2, compte_comptable: '706100', poste_2035: 'Recettes',
+  }
+  // 2026 : 80 000 € de soins ; 30 000 € d'expertises en mars et 12 000 € le 03/08 — leur cumul passe 41 250 € ce jour-là.
+  const lignes = [
+    ligne({ id: 's', date: '2026-02-01', montant: 80_000, statut: 'rapprochee', categorie_id: SOINS.id }),
+    ligne({ id: 'e1', date: '2026-03-01', montant: 30_000, statut: 'rapprochee', categorie_id: EXPERTISES.id }),
+    ligne({ id: 'e2', date: '2026-08-03', montant: 12_000, statut: 'rapprochee', categorie_id: EXPERTISES.id }),
+  ]
+  const recettes: RecettesDeLaFranchise = {
+    etat: 'lues', dossierId: 'd1', mouvementsDesSoins: new Set(), assujettiTva: false, debutActivite: { etat: 'lu', date: null },
+    sources: {
+      dossierId: 'd1', piecesDeVente: [], lignes, ventilations: [], reglements: [], categories: [SOINS, EXPERTISES],
+      ventesFacturees: ventesFactureesVides('d1'), encaissees: [],
+      caisse: { dossierId: 'd1', enBase: false, lignes: [], complete: false, motif: 'la caisse n’est pas en base' },
+      ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
+    },
+  }
+  const taxables: NaturesDeLaFranchise = {
+    etat: 'lues', dossierId: 'd1', seuilsPropres: false, natures: [{ dossier_id: 'd1', categorie_id: EXPERTISES.id, nature: 'taxable' }],
+  }
+  const parNature = (natures: NaturesDeLaFranchise): FranchiseParNatureLue => ({ etat: 'par_nature', dossierId: 'd1', recettes, natures })
+  const EXONERE: ContexteDeLaChecklist = { ...CONTEXTE, assujettiTva: false, statutTva: 'exonere' }
+  const ID = 'franchise-des-recettes-taxables-depassee'
+  const points = (f: DonneesDeLaChecklist['franchise'], c: ContexteDeLaChecklist = EXONERE) => pointsDeLaChecklist(donnees({ franchise: f }), c)
+
+  it('le drapeau est baissé : aucun point, la liste d’hier', () => {
+    expect(NATURE_TAXABLE_PREVUE).toBe(false)
+    const baisse = points(parNature(taxables))
+    expect(baisse.tousLesPointsATraiter.find((x) => x.id === ID)).toBeUndefined()
+    // Les mêmes points, les mêmes mots, qu'une Vue d'ensemble d'hier sans les natures ni les recettes.
+    expect(JSON.stringify(baisse.tousLesPointsATraiter)).toBe(JSON.stringify(points(null).tousLesPointsATraiter))
+  })
+
+  it('levé en simulation : le dépassement des recettes taxables, en attention, dans le paramétrage, vers l’onglet TVA', () => {
+    drapeauTaxable.leve = true
+    const p = points(parNature(taxables))
+    expect(p.pointsParametrage.find((x) => x.id === ID)).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'tva', action: 'Voir le statut de TVA',
+      label: 'seuil de la franchise en base dépassé par les recettes dites taxables — leur TVA est à examiner',
+    })
+    const detail = p.tousLesPointsATraiter.find((x) => x.id === ID)?.detail
+    expect(detail).toMatch(/^Recettes taxables de 2026 : le cumul depuis le 1er janvier passe au-delà du seuil de 41\s250,00\s€ le 03\/08\/2026/)
+    expect(detail).toContain(RESERVE_DES_RECETTES_TAXABLES)
+    // Les soins ne comptent pas : 42 000 €, jamais 122 000 €.
+    expect(detail).toMatch(/\(42\s000,00\s€\)/)
+    // Le point de la franchise d'un dossier en franchise reste muet pour un exonéré.
+    expect(p.tousLesPointsATraiter.find((x) => x.id === 'franchise-en-base-depassee')?.nb).toBe(0)
+  })
+
+  it('levé en simulation : muet sans catégorie « taxable », sur des natures lues en partie, hors d’un dossier exonéré, sans lecture', () => {
+    drapeauTaxable.leve = true
+    const nb = (f: DonneesDeLaChecklist['franchise'], c: ContexteDeLaChecklist = EXONERE) => points(f, c).tousLesPointsATraiter.find((x) => x.id === ID)?.nb
+    expect(nb(parNature({ ...taxables, natures: [] }))).toBe(0)
+    expect(nb(parNature({ etat: 'illisibles', dossierId: 'd1', motif: 'coupée' }))).toBe(0)
+    expect(nb(parNature({ ...taxables, dossierId: 'd2' }))).toBe(0)
+    expect(nb(parNature(taxables), { ...EXONERE, statutTva: 'franchise' })).toBe(0)
+    expect(nb(parNature(taxables), { ...EXONERE, statutTva: 'redevable', assujettiTva: true })).toBe(0)
+    expect(nb(null)).toBe(0)
+    expect(nb({ etat: 'par_nature', dossierId: 'd1', recettes: { etat: 'illisible', dossierId: 'd1', motif: 'coupée' }, natures: taxables })).toBe(0)
+    // Une année validée ne se dit plus.
+    expect(nb(parNature(taxables), { ...EXONERE, anneesValidees: [2026] })).toBe(0)
   })
 })
 

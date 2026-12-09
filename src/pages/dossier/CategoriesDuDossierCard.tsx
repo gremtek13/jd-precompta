@@ -10,6 +10,7 @@ import {
 import type { PlanComptable } from '../../lib/planComptable'
 import type { Categorie } from '../../lib/types'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
+import { NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
 import NaturesDeRecette from './NaturesDeRecette'
 
 // LES CATÉGORIES DU DOSSIER (ligne 43, étape PC7), derrière `CATEGORIES_DU_DOSSIER_PREVUES` — baissé, rien ne s'affiche.
@@ -211,8 +212,9 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
       )}
 
       {/* La nature d'une catégorie de recette pour la franchise en base (TVA4-Q1 (A), TVA3-Q1 (A)), derrière
-          NATURES_ET_SEUILS_PROPRES_PREVUS ; relue à chaque catégorie créée, modifiée ou supprimée ici. */}
-      <NaturesDeRecette key={version} dossierId={dossierId} prevus={NATURES_ET_SEUILS_PROPRES_PREVUS} />
+          NATURES_ET_SEUILS_PROPRES_PREVUS ; « taxable » derrière NATURE_TAXABLE_PREVUE (TVACMP-Q1 (A), la préparée 43) ; relue à
+          chaque catégorie créée, modifiée ou supprimée ici. */}
+      <NaturesDeRecette key={version} dossierId={dossierId} prevus={NATURES_ET_SEUILS_PROPRES_PREVUS} taxablePrevue={NATURE_TAXABLE_PREVUE} />
     </div>
   )
 }

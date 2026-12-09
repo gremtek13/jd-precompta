@@ -75,9 +75,12 @@ export const NATURES_ET_SEUILS_PROPRES_PREVUS = true
 /** Les deux tables de la migration : la case d'un dossier, la nature d'une catégorie pour un dossier. */
 export const TABLES_DES_NATURES_ET_SEUILS_PROPRES = ['professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise'] as const
 
-/** Les natures qu'une catégorie de recette peut porter (la contrainte `natures_de_recette_pour_la_franchise_nature`). */
+/** Les natures qu'une catégorie de recette peut porter (la contrainte `natures_de_recette_pour_la_franchise_nature`, telle que la 307
+ *  l'a posée). La préparée 43 (`nature_taxable_des_recettes`, TVACMP-Q1 (A)) y ajoute « taxable », que lib/franchiseDesRecettesTaxables.ts
+ *  porte derrière son drapeau : le type l'admet (une ligne lue la porte, le drapeau levé), cette liste ne la nomme pas — le jugement
+ *  d'un dossier en franchise ne la lit pas (toutes ses recettes y comptent déjà), et la lecture ne l'admet qu'au drapeau. */
 export const NATURES_DE_RECETTE = ['exoneree', 'activite_propre'] as const
-export type NatureDeRecette = (typeof NATURES_DE_RECETTE)[number]
+export type NatureDeRecette = (typeof NATURES_DE_RECETTE)[number] | 'taxable'
 
 /** Les refus des deux gardes de la migration (23514), mot pour mot : l'écran les redira avant le clic. */
 export const REFUS_DES_GARDES_DES_NATURES = {
