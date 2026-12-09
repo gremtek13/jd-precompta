@@ -1,6 +1,6 @@
 -- UNE PIÈCE QUI PORTE UNE PART PERSONNELLE N'ENTRE PAS AU REGISTRE DES IMMOBILISATIONS, EN BASE (conception 64, § 8, point 6 ;
--- PARTNDR-Q1 (A) ; la migration préparée n° 40 `registre_sans_part_personnelle`,
--- supabase/preparees/20261208100000_registre_sans_part_personnelle.sql). Le récit : HISTORIQUE.md, « 08/12/2026 — PARTNDR : LE
+-- PARTNDR-Q1 (A) ; la migration n° 40 `registre_sans_part_personnelle`, en production depuis le 09/12/2026, 308 :
+-- supabase/schema/20261209124107_registre_sans_part_personnelle.sql). Le récit : HISTORIQUE.md, « 08/12/2026 — PARTNDR : LE
 -- REGISTRE SANS PART PERSONNELLE, EN BASE (PRÉPARÉE 40) ». À rejouer après toute migration qui touche ses deux gardes, la porte
 -- d'accès devant les gardes, la garde des citations du registre, la garde de la part ou ses fonctions de pose, ou la RLS de
 -- `pieces` et d'`immobilisations`. SANS LA MIGRATION (sa garde `garder_piece_du_registre_sans_part` absente du catalogue), il se

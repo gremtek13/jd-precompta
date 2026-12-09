@@ -20,8 +20,8 @@ import {
 
 const SCHEMA = new URL('../../supabase/schema/', import.meta.url)
 const MIGRATION = readFileSync(new URL(readdirSync(SCHEMA).find((n) => /^\d{14}_notes_de_frais\.sql$/.test(n))!, SCHEMA), 'utf8')
-// MANQ2-Q2 (A) : la préparée n° 41, qui ajoute la forme à quinze paramètres.
-const PREPAREE_41 = readFileSync(new URL('../../supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql', import.meta.url), 'utf8')
+// MANQ2-Q2 (A) : la préparée n° 41 (309, en production depuis le 09/12/2026), qui ajoute la forme à quinze paramètres.
+const PREPAREE_41 = readFileSync(new URL('../../supabase/schema/20261209124216_justificatif_au_nom_de_l_entreprise.sql', import.meta.url), 'utf8')
 
 const note = (n: Partial<NoteDeFrais>): NoteDeFrais => ({
   id: 'n1', dossier_id: 'd1', auteur: 'u1', beneficiaire_salarie: null, date_depense: '2026-11-02', nature: 'repas',

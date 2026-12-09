@@ -32,7 +32,7 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../../components/D
 // sans rien changer : le cabinet décide en validant la pièce. `mode` : le modèle comptable que la page a lu, sans défaut (null :
 // il ne s'est pas relu, et le type ne se dit pas).
 //
-// MANQ2-Q2 (A) (la préparée n° 41), sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seul : la section dit ce que la note dit de son
+// MANQ2-Q2 (A) (la préparée n° 41, en production depuis le 09/12/2026, 309), sous `JUSTIFICATIF_AU_NOM_DE_PREVU`, levé : la section dit ce que la note dit de son
 // justificatif — au nom de l'entreprise, au nom du bénéficiaire, ou rien —, et, d'une note qui le dit au nom de l'entreprise, une
 // attention : la même facture peut arriver par la plateforme de réception du client (FE-109 ; CGI, art. 289 bis). Rien ne se
 // refuse ni ne s'écrit ; le cabinet ne saisit pas de note (B7).

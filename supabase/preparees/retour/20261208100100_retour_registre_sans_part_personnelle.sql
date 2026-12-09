@@ -1,4 +1,4 @@
--- LE RETOUR DE LA MIGRATION n° 40, `registre_sans_part_personnelle` (supabase/preparees/20261208100000_registre_sans_part_personnelle.sql).
+-- LE RETOUR DE LA MIGRATION n° 40, `registre_sans_part_personnelle` (supabase/schema/20261209124107_registre_sans_part_personnelle.sql, 308).
 -- À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire les deux déclencheurs du registre sans part et
 -- leurs fonctions, rien d'autre — ni table, ni colonne, ni donnée. Ce qu'il rend : la base d'avant, où les fonctions de pose
 -- refusent seules une part sur une pièce au registre (leur lecture, sans verrou), et où seul l'écran (`refusCandidate` d'Immobilisations)

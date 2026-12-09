@@ -500,7 +500,7 @@ export async function restaurerSauvegarde(
   // du dossier.
   refus.push(...refusDesComptesALaRestauration(contenu, COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU))
   // Les biens du registre qui citent une pièce portant une part personnelle, que la base ne réinsère plus sous
-  // `registre_sans_part_personnelle` (PARTNDR-Q1, la préparée n° 40 ; son drapeau baissé jusqu'à son application) : refusés
+  // `registre_sans_part_personnelle` (PARTNDR-Q1, la préparée n° 40, en production depuis le 09/12/2026, 308 ; son drapeau levé) : refusés
   // ici, avant toute écriture — une sauvegarde prise avant la garde peut porter un tel couple, écrit sans l'écran.
   refus.push(...refusDesPairesALaRestauration(contenu, REGISTRE_SANS_PART_EN_BASE_PREVU))
 

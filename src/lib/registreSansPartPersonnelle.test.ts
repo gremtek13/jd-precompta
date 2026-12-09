@@ -6,7 +6,7 @@ import {
   MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE, REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration,
 } from './registreSansPartPersonnelle'
 
-// LE REGISTRE SANS PART PERSONNELLE, EN BASE (PARTNDR-Q1 (A), la préparée n° 40) : le drapeau suit le fichier de la migration ; les
+// LE REGISTRE SANS PART PERSONNELLE, EN BASE (PARTNDR-Q1 (A), la préparée n° 40, 308) : le drapeau suit le fichier de la migration ; les
 // deux refus que l'écran dit avant le clic sont, mot pour mot, ceux de ses deux déclencheurs ; la restauration consulte son refus
 // avant toute écriture, sous le drapeau. Ce que la base fait des deux gardes, l'essai le joue :
 // supabase/essais/registreSansPartPersonnelle.sql.
@@ -32,11 +32,11 @@ const corps = (fonction: string) => {
 }
 
 describe('le registre sans part personnelle, en base : le drapeau et les fichiers', () => {
-  it('reste baissé tant que la migration est préparée ; il se lève avec elle dans l’export', () => {
+  it('se lève avec la migration dans l’export (308, 09/12/2026), qui n’est plus préparée ; son retour et son essai restent', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(REGISTRE_SANS_PART_EN_BASE_PREVU).toBe(exportee)
-    expect(REGISTRE_SANS_PART_EN_BASE_PREVU).toBe(false)
-    expect(LA_MIGRATION).toEqual([`supabase/preparees/20261208100000_${NOM}.sql`])
+    expect(REGISTRE_SANS_PART_EN_BASE_PREVU).toBe(true)
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261209124107_${NOM}.sql`])
     expect(existsSync(resolve(RACINE, 'supabase/essais/registreSansPartPersonnelle.sql'))).toBe(true)
   })
 

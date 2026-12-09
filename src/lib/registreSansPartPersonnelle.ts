@@ -2,21 +2,22 @@
 // Une part personnelle se retranche d'une CHARGE (les repas, BOI-BNC-BASE-40-60-60, § 170 ; l'usage mixte, BOI-BNC-BASE-40-10,
 // § 240) ; un bien inscrit au registre ne compte pas en charge, il s'amortit (conception 64, § 8, point 6). La migration de la part
 // (`part_personnelle_des_pieces`, 299) refuse de poser une part sur une pièce du registre ; le geste inverse — inscrire au registre
-// une pièce qui porte une part — l'écran seul le refusait avant le clic (`refusCandidate` d'ImmobilisationsTab). La préparée n° 40,
-// `registre_sans_part_personnelle` (supabase/preparees/20261208100000_registre_sans_part_personnelle.sql), le refuse en base pour
-// tout auteur (23514), et ferme la course de 299 — une part posée pendant que la pièce s'inscrit — sous le verrou de la pièce.
+// une pièce qui porte une part — l'écran seul le refusait avant le clic (`refusCandidate` d'ImmobilisationsTab). Depuis le 09/12/2026,
+// la migration `registre_sans_part_personnelle` (la préparée n° 40, appliquée par l'outil sur PARTNDR-migration (A), 308 :
+// supabase/schema/20261209124107_registre_sans_part_personnelle.sql) le refuse en base pour tout auteur (23514), et ferme la course
+// de 299 — une part posée pendant que la pièce s'inscrit — sous le verrou de la pièce.
 // Les mots ci-dessous sont ceux de ses deux déclencheurs ; registreSansPartPersonnelle.test.ts les confronte à son texte, et
 // l'essai supabase/essais/registreSansPartPersonnelle.sql rejoue ce que la base en fait.
 
 import { accorderLeGroupe, forme, formeDuGroupe } from './pluriel'
 
 /**
- * Baissé tant que la migration n'est pas en base ; levé dans le commit qui range son fichier dans supabase/schema/. Levé, la
- * restauration refuse d'avance, avant toute écriture, une sauvegarde dont un bien du registre cite une pièce qui porte une part
- * personnelle — que la base ne réinsère plus. Baissé, rien de tel : l'état que rejoue `refusDesPairesALaRestauration`, qui prend
- * le drapeau en paramètre. L'écran, lui, refuse l'inscription avant le clic dans les deux états, sous les mêmes mots.
+ * Levé avec la migration (308, 09/12/2026), dans le commit qui range son fichier dans supabase/schema/ : la restauration refuse
+ * d'avance, avant toute écriture, une sauvegarde dont un bien du registre cite une pièce qui porte une part personnelle — que la
+ * base ne réinsère plus. Baissé, rien de tel : l'état que rejoue `refusDesPairesALaRestauration`, qui prend le drapeau en
+ * paramètre. L'écran, lui, refuse l'inscription avant le clic dans les deux états, sous les mêmes mots.
  */
-export const REGISTRE_SANS_PART_EN_BASE_PREVU = false
+export const REGISTRE_SANS_PART_EN_BASE_PREVU = true
 
 /** Le refus d'une inscription au registre : l'écran avant le clic, et la base (le déclencheur du registre, 23514). */
 export const MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE =

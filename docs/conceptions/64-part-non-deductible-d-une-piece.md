@@ -131,7 +131,8 @@ annuel et par véhicule, mieux tenu sur le véhicule que sur chaque pièce de ca
 6. Une pièce qui porte une part ne devrait pas entrer au registre des immobilisations : la fonction refuse aujourd'hui de poser
    une part sur un bien, pas d'immobiliser une pièce qui en porte une — une garde à ajouter, ou un refus de l'écran. (L'écran
    le refuse avant le clic depuis le 07/12/2026 ; la garde en base, la préparée n° 40 `registre_sans_part_personnelle`, le
-   08/12/2026, PARTNDR-Q1 (A), qui ferme aussi la course de la pose sous le verrou de la pièce.)
+   08/12/2026, PARTNDR-Q1 (A), qui ferme aussi la course de la pose sous le verrou de la pièce ; en production depuis le
+   09/12/2026, 308.)
 7. La sauvegarde : les colonnes partent avec la ligne ; la restauration passe par le super-administrateur, la contrainte
    juge la part ; à éprouver par `restauration.sql` au branchement.
 

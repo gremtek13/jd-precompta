@@ -1,5 +1,5 @@
 -- LE JUSTIFICATIF D'UNE NOTE DE FRAIS DIT AU NOM DE L'ENTREPRISE OU DE SON BÉNÉFICIAIRE (MANQ2-Q2 (A), 08/12/2026 ; la migration
--- préparée supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql, n° 41). Le récit : HISTORIQUE.md,
+-- n° 41, en production depuis le 09/12/2026, 309 : supabase/schema/20261209124216_justificatif_au_nom_de_l_entreprise.sql). Le récit : HISTORIQUE.md,
 -- « 08/12/2026 — MANQ2-Q2 (A) : LE JUSTIFICATIF D'UNE NOTE DE FRAIS AU NOM DE L'ENTREPRISE (PRÉPARÉE, PAS APPLIQUÉE) ». À rejouer
 -- après toute migration qui touche `notes_de_frais`, sa garde ou `enregistrer_note_de_frais` ; notesDeFrais.sql et
 -- refusLibereLeJustificatif.sql jugent le reste des notes.

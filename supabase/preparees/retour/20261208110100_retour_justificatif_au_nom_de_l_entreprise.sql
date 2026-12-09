@@ -1,5 +1,5 @@
 -- LE RETOUR DE LA MIGRATION n° 41, `justificatif_au_nom_de_l_entreprise` (MANQ2-Q2 (A) ;
--- supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql).
+-- supabase/schema/20261209124216_justificatif_au_nom_de_l_entreprise.sql, 309).
 -- DESTRUCTIF — À COLLER, et seulement sur l'accord du cabinet (le mot qui retire retient l'outil) : il retire la forme à quinze
 -- paramètres d'`enregistrer_note_de_frais`, les deux contraintes et la colonne `notes_de_frais.justificatif_au_nom_de`, AVEC CE
 -- QUE CHAQUE NOTE EN DIT (« entreprise », « beneficiaire »). Rien d'autre : les notes restent, leurs montants, leurs pièces et
