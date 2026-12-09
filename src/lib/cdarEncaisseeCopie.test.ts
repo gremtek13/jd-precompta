@@ -22,11 +22,13 @@ import * as encaissements from './encaissementsFactures'
 //
 // Et le garde mord : des défauts plantés le font tomber.
 
-type Nom = 'montantsFacture' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii' | 'centimesExacts' | 'cdarEncaissee'
+type Nom = 'montantsFacture' | 'remiseParLigne' | 'statutTva' | 'nomDeLEmetteur' | 'factureCii' | 'centimesExacts' | 'cdarEncaissee'
 
 const lib = (fichier: string) => readFileSync(new URL(fichier, import.meta.url), 'utf8')
 const SOURCES: Record<Nom, string> = {
   montantsFacture: lib('./montantsFacture.ts'),
+  // Le net d'une ligne remisée (RL4), que le générateur appelle.
+  remiseParLigne: lib('./remiseParLigne.ts'),
   statutTva: lib('./statutTva.ts'),
   nomDeLEmetteur: lib('./nomDeLEmetteur.ts'),
   factureCii: lib('./factureCii.ts'),
@@ -34,7 +36,7 @@ const SOURCES: Record<Nom, string> = {
   cdarEncaissee: lib('./cdarEncaissee.ts'),
 }
 // L'ordre d'une fonction : chaque bloc après ceux qu'il lit.
-const ORDRE: Nom[] = ['montantsFacture', 'statutTva', 'nomDeLEmetteur', 'factureCii', 'centimesExacts', 'cdarEncaissee']
+const ORDRE: Nom[] = ['montantsFacture', 'remiseParLigne', 'statutTva', 'nomDeLEmetteur', 'factureCii', 'centimesExacts', 'cdarEncaissee']
 
 const debut = (nom: Nom) => `// ── DÉBUT COPIE ${nom} ─`
 const fin = (nom: Nom) => `// ── FIN COPIE ${nom} ─`
@@ -186,7 +188,7 @@ describe('le bloc du message se recopie tel quel', () => {
 
   it.each(FONCTIONS)('%s : porte déjà les trois blocs de la facture électronique, et aucun nom du nouveau bloc', (fonction) => {
     const source = sourceDe(fonction)
-    for (const n of ['montantsFacture', 'statutTva', 'factureCii'] as const) expect(source, `${fonction} : ${n}`).toContain(debut(n))
+    for (const n of ['montantsFacture', 'remiseParLigne', 'statutTva', 'factureCii'] as const) expect(source, `${fonction} : ${n}`).toContain(debut(n))
     expect(collisions(ORIGINE.cdarEncaissee + ORIGINE.centimesExacts, source)).toEqual([])
   })
 })

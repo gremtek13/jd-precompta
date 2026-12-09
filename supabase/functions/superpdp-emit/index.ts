@@ -84,6 +84,16 @@ interface InvoiceEvent { id: number; status_code: string; status_text: string; c
 // (src/lib/devis.ts) : `copiesFacturation.test.ts` les lie.
 const ACOMPTES_EN_BASE = true
 
+// LA REMISE D'UNE LIGNE (RL4, MANQ2-Q3 (A)) : son montant et son motif vivent dans deux colonnes de `facture_lignes` que la
+// migration PRÉPARÉE n° 42 (`remises_des_lignes`) pose, pas encore appliquée : la constante est baissée, et la lecture des
+// lignes ne les nomme pas — le générateur lit alors chaque ligne sans remise, son fichier d'aujourd'hui. Levée avec
+// `REMISES_DES_LIGNES_PREVUES` (src/lib/remiseParLigne.ts), que `copiesFacturation.test.ts` lui lie, le jour où la 42 est
+// collée : la fonction se redéploie alors. Une ligne remisée lue sans sa remise ne partirait pas : son en-tête, net, ne se
+// retrouverait pas dans des lignes brutes (`refusEmission`).
+const REMISES_DES_LIGNES_EN_BASE = false
+const COLONNES_DES_LIGNES = "ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference"
+  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")
+
 // La marque d'acompte de la facture et la date de son versement, celle de la facture qu'un avoir corrige, les reprises de
 // ses lignes et les factures d'acompte qu'elles citent, relues une à une : un échec de lecture rend son message, et une
 // valeur qui manque est illisible, jamais un « non » (`acompteLu`, puis `refusEmission`).
@@ -278,6 +288,56 @@ export function calculerLigne(quantite: number, prixUnitaireHt: number, tauxTva:
 }
 // ── FIN COPIE montantsFacture ────────────────────────────────────────────────────────────────────────────────────────
 
+// ── DÉBUT COPIE remiseParLigne ───────────────────────────────────────────────────────────────────────────────────────
+// Ce bloc est recopié AU CARACTÈRE PRÈS dans les Edge Functions qui transmettent une facture (superpdp-emit,
+// plateforme-agreee), après celui de montantsFacture.ts dont il appelle `calculerLigne` : le générateur de la facture
+// électronique (factureCii.ts) y prend le net d'une ligne remisée (BT-131) et sa TVA, le calcul même de la base
+// (`centimes_ligne_remisee`), jamais un autre (RL4). `copiesFacturation.test.ts` compare chaque copie à celui-ci et l'exécute.
+
+/** Le HT et la TVA d'une ligne, en centimes entiers. */
+export interface CentimesDeLigne {
+  ht: number
+  tva: number
+}
+
+// Un zéro négatif (le sens d'un avoir appliqué à zéro) se rend comme zéro.
+const sansZeroNegatif = (x: number): number => (x === 0 ? 0 : x)
+
+// La TVA d'un HT en centimes, sur le décimal exact : `calculerLigne` d'une quantité égale au HT en euros, au prix d'un euro, rend
+// `round(HT × taux × 0,01)` — le calcul même de la base, le demi éloigné de zéro. `String` écrit un nombre de centimes divisé
+// par cent sous son décimal exact à deux chiffres (« 16.03 ») : `calculerLigne` le lit tel quel, en entiers.
+function tvaDuHt(htCentimes: number, tauxTva: number): number {
+  return Math.round(calculerLigne(htCentimes / 100, 1, tauxTva).montant_tva * 100)
+}
+
+/**
+ * Le HT et la TVA d'une ligne, en centimes, dans le SENS DU DOCUMENT, nets de sa remise : la jumelle de `centimes_ligne_remisee`.
+ * Sans remise (nulle), ceux de `centimes_ligne_facture` — le calcul d'hier, au centime près. Une valeur qui n'est pas un nombre
+ * fini, ou une remise qui n'est pas un entier sûr, ne fait pas un montant.
+ */
+export function centimesDeLaLigneRemisee(
+  quantite: number,
+  prixUnitaireHt: number,
+  tauxTva: number,
+  avoir: boolean,
+  remiseCentimes: number | null,
+): CentimesDeLigne {
+  const c = calculerLigne(quantite, prixUnitaireHt, tauxTva)
+  if (Number.isNaN(c.montant_ht) || (remiseCentimes !== null && !Number.isSafeInteger(remiseCentimes))) {
+    return { ht: Number.NaN, tva: Number.NaN }
+  }
+  const sens = avoir ? -1 : 1
+  // Le brut dans le sens du document : l'arrondi éloigne le demi de zéro dans les deux sens, l'opposé d'un montant arrondi est
+  // l'arrondi de l'opposé (la règle de `centimes_ligne_facture`, qui retourne la quantité d'un avoir avant d'arrondir).
+  const brut = sens * Math.round(c.montant_ht * 100)
+  if (remiseCentimes === null) {
+    return { ht: sansZeroNegatif(brut), tva: sansZeroNegatif(sens * Math.round(c.montant_tva * 100)) }
+  }
+  const net = brut - remiseCentimes
+  return { ht: sansZeroNegatif(net), tva: sansZeroNegatif(tvaDuHt(net, tauxTva)) }
+}
+// ── FIN COPIE remiseParLigne ─────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT COPIE statutTva ────────────────────────────────────────────────────────────────────────────────────────────
 // Ce bloc est recopié AU CARACTÈRE PRÈS dans les Edge Functions qui transmettent une facture (superpdp-emit,
 // plateforme-agreee) : le générateur de la facture électronique, qu'elles recopient aussi, en tire le motif d'une
@@ -406,7 +466,7 @@ export function nomDeLEmetteur(f: EmetteurDeLaFacture): string | null {
 
 // ── DÉBUT COPIE factureCii ───────────────────────────────────────────────────────────────────────────────────────────
 // Ce bloc est recopié AU CARACTÈRE PRÈS dans les Edge Functions qui transmettent une facture (superpdp-emit,
-// plateforme-agreee), après ceux de montantsFacture.ts et de statutTva.ts : elles sont auto-portées, et ce qu'elles
+// plateforme-agreee), après ceux de montantsFacture.ts, de remiseParLigne.ts et de statutTva.ts : elles sont auto-portées, et ce qu'elles
 // transmettent doit être le fichier que les tests de ce module ont passé au validateur officiel. Il ne nomme rien
 // d'autre hors de lui que trois types, que chaque fonction déclare comme types.ts les déclare (StatutTva,
 // ArticleExoneration, NatureOperation). `copiesFacturation.test.ts` compare chaque copie à celui-ci et l'exécute.
@@ -468,6 +528,13 @@ export interface LigneCii {
   // figé ses mentions (`mentions_figees`) ; nulles, ou absentes d'une lecture d'avant, elles ne changent rien.
   unite?: string | null
   reference?: string | null
+  // La remise de la ligne (MANQ2-Q3 (A), RL4 ; docs/conceptions/68-remise-par-ligne.md) : un nombre entier de centimes,
+  // positif dans le sens du document, et son motif, que la base pose ensemble et fige avec la facture (préparée n° 42,
+  // `remises_des_lignes`). FACULTATIVES : nulles, ou absentes d'une lecture qui ne les nomme pas, aucune remise — et la ligne
+  // s'écrit à l'octet près comme hier. Posées, la ligne porte son BG-27 et son net (BT-131), calculé par
+  // `centimesDeLaLigneRemisee` (bloc remiseParLigne), jamais autrement.
+  remise_centimes?: number | null
+  remise_motif?: string | null
 }
 
 // La facture (`factures_emises`), telle que le générateur la lit : les colonnes dont il se sert, sous leurs types en
@@ -747,8 +814,11 @@ export interface LigneDocument {
   prix: number
   taux: number
   categorie: CategorieTva
+  // Le montant NET de la ligne (BT-131), et sa TVA : nets de la remise de la ligne quand elle en porte une.
   htCentimes: number
   tvaCentimes: number
+  // La remise de la ligne (BG-27 : BT-136 son montant, positif ; BT-139 son motif), ou nulle.
+  remise: { centimes: number; motif: string } | null
 }
 
 export interface GroupeTva {
@@ -773,6 +843,12 @@ const centimes = (euros: number) => Math.round(euros * 100)
 // La ligne dans le sens du document. Le prix d'une ligne de la norme n'est jamais négatif (règle BR-27, G1.16) : une
 // remise saisie avec un prix négatif se transmet avec une quantité négative, au même produit — donc au même montant,
 // au bit près, puisque le produit de deux flottants ne dépend pas de leurs signes.
+//
+// UNE LIGNE QUI PORTE SA REMISE (RL4) : sa quantité et son prix restent ceux du brut (BT-129, BT-146), sa remise part en
+// BG-27, et son montant (BT-131) est le NET — « quantité × prix net, moins les remises de ligne » (EN 16931-1, BT-131) —, sa
+// TVA calculée sur ce net (CGI, art. 267, II). Les deux viennent de `centimesDeLaLigneRemisee` sur les valeurs ENREGISTRÉES
+// de la ligne, le calcul de `centimes_ligne_remisee` qui a fait l'en-tête : la base de chaque taux est la somme des nets
+// (BR-S-08, BR-E-08), le total des lignes aussi (BR-CO-10). Une ligne sans remise se calcule comme hier, par le même chemin.
 export function montantsDuDocument(facture: Pick<FactureCii, 'type'>, lignes: LigneCii[], motif: { code: string; texte: string } | null): MontantsDocument {
   const sens = facture.type === 'avoir' ? -1 : 1
   const triees = [...lignes].sort((a, b) => a.ordre - b.ordre)
@@ -783,7 +859,18 @@ export function montantsDuDocument(facture: Pick<FactureCii, 'type'>, lignes: Li
       quantite = -quantite
       prix = -prix
     }
-    const c = calculerLigne(quantite, prix, l.taux_tva)
+    const remise = l.remise_centimes ?? null
+    let htCentimes: number
+    let tvaCentimes: number
+    if (remise === null) {
+      const c = calculerLigne(quantite, prix, l.taux_tva)
+      htCentimes = centimes(c.montant_ht)
+      tvaCentimes = centimes(c.montant_tva)
+    } else {
+      const c = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, facture.type === 'avoir', remise)
+      htCentimes = c.ht
+      tvaCentimes = c.tva
+    }
     return {
       numero: i + 1,
       libelle: l.designation,
@@ -791,8 +878,9 @@ export function montantsDuDocument(facture: Pick<FactureCii, 'type'>, lignes: Li
       prix,
       taux: l.taux_tva,
       categorie: l.taux_tva > 0 ? 'S' : 'E',
-      htCentimes: centimes(c.montant_ht),
-      tvaCentimes: centimes(c.montant_tva),
+      htCentimes,
+      tvaCentimes,
+      remise: remise === null ? null : { centimes: remise, motif: l.remise_motif ?? '' },
     }
   })
   const groupes: GroupeTva[] = []
@@ -936,6 +1024,7 @@ export function refusEmission(d: DonneesCii): string[] {
     if (videAlEcriture(l.designation)) refus.push(`Ligne ${n} : sa désignation manque.`)
     if (decimal(l.quantite, 4) == null) refus.push(`Ligne ${n} : la quantité ne s’écrit pas avec quatre décimales au plus.`)
     if (decimal(Math.abs(l.prix_unitaire_ht), 6) == null) refus.push(`Ligne ${n} : le prix ne s’écrit pas avec six décimales au plus.`)
+    for (const r of refusDeLaRemise(f, l)) refus.push(`Ligne ${n} : ${r}`)
     if (!TAUX_ADMIS.includes(l.taux_tva)) {
       refus.push(`Ligne ${n} : le taux de ${String(l.taux_tva).replace('.', ',')} % n’est pas un taux de TVA admis.`)
     } else if (l.taux_tva > 0) {
@@ -1007,6 +1096,25 @@ export function refusEmission(d: DonneesCii): string[] {
   if (f.date_prestation && !anneeAdmise(f.date_prestation)) refus.push(`La date de la livraison ou de la prestation n’est pas une date admise ${BORNES}.`)
 
   for (const r of refusDeLAcompte(d, triees)) refus.push(r)
+  return refus
+}
+
+// Ce que la remise d'une ligne empêche de transmettre (RL4). La base la juge déjà à l'enregistrement (préparée n° 42 :
+// `enregistrer_facture`, la garde `garder_remises_des_lignes`) ; le générateur ne transmet pas pour autant ce qu'il lirait
+// d'une autre forme : une remise de ligne a son montant (BR-41), en deux décimales au plus (BR-DEC-24 : un nombre entier de
+// centimes), et un motif (BR-42) — celui que la facture imprime, sans code (RL-Q2 (A)) —, qui ne s'écrit pas vide ; elle ne se
+// porte que sur une ligne au brut positif, qu'elle ne dépasse pas (le net va de zéro au brut : BR-27, un prix net jamais
+// négatif, et la remise attachée à SA ligne, docs/conceptions/68-remise-par-ligne.md, § 3).
+function refusDeLaRemise(f: Pick<FactureCii, 'type'>, l: LigneCii): string[] {
+  const remise = l.remise_centimes ?? null
+  const motif = l.remise_motif ?? null
+  if (remise === null) return motif === null ? [] : ['un motif de remise sans montant de remise.']
+  if (!Number.isSafeInteger(remise) || remise < 1) return ['le montant de sa remise n’est pas un nombre entier de centimes, d’un centime au moins.']
+  const refus: string[] = []
+  if (videAlEcriture(motif)) refus.push('le motif de sa remise manque.')
+  const brut = centimesDeLaLigneRemisee(l.quantite, l.prix_unitaire_ht, l.taux_tva, f.type === 'avoir', null).ht
+  if (!(brut > 0)) refus.push('une remise ne se porte que sur une ligne d’un montant positif.')
+  else if (remise > brut) refus.push(`sa remise (${montant(remise).replace('.', ',')} €) dépasse son montant hors taxes (${montant(brut).replace('.', ',')} €).`)
   return refus
 }
 
@@ -1232,6 +1340,17 @@ export function factureCii(d: DonneesCii): ResultatCii {
         el('ram:CategoryCode', l.categorie),
         el('ram:RateApplicablePercent', decimal(l.taux, 2) as string),
       ]),
+      // La remise de la ligne (BG-27), à sa place dans le schéma CII D16B (LineTradeSettlementType : après la taxe et la
+      // période, avant le total de la ligne) : un indicateur « faux » (une remise, non des frais, BG-28), son montant
+      // (BT-136, `ActualAmount`) et son motif en texte (BT-139, `Reason`) ; ni base ni pourcentage (BT-137, BT-138 : RL-Q1
+      // (A), le montant seul gardé), ni code (BT-140 : RL-Q2 (A)). Absente, rien n'est écrit : le fichier d'hier.
+      l.remise
+        ? el('ram:SpecifiedTradeAllowanceCharge', [
+          el('ram:ChargeIndicator', [el('udt:Indicator', 'false')]),
+          el('ram:ActualAmount', montant(l.remise.centimes)),
+          el('ram:Reason', uneLigne(l.remise.motif)),
+        ])
+        : null,
       el('ram:SpecifiedTradeSettlementLineMonetarySummation', [el('ram:LineTotalAmount', montant(l.htCentimes))]),
     ]),
   ]))
@@ -1700,7 +1819,7 @@ Deno.serve(async (req: Request) => {
     }
     const { data: lignesData, error: lignesError } = await admin
       .from("facture_lignes")
-      .select("ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference")
+      .select(COLONNES_DES_LIGNES)
       .eq("facture_id", factureId)
       .order("ordre")
     if (lignesError) {
