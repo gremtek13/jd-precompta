@@ -26,6 +26,8 @@ import { reserveCloturesInconnues } from '../../lib/resteAEnvoyer'
 import { lireLaChecklist, type LectureDeLaChecklist } from '../../lib/checklistLecture'
 import { lireLesSourcesDeLaFranchise } from '../../lib/seuilsDeLaFranchiseLecture'
 import { lireLaFranchiseParNature } from '../../lib/franchiseParNatureLecture'
+import { lireFichesHorsDeFrance } from '../../lib/piecesHorsDeFranceLecture'
+import type { FichesDeLAutoliquidation } from '../../lib/autoliquidationHorsDeFrance'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { pointsDeLaChecklist, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
@@ -165,14 +167,19 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     // relit — un autre changement de statut recalcule les points sans relecture.
     // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A)), les recettes avant leur réduction et la case et les natures
     // du dossier, jugées par nature de recette ; baissé, la lecture d'hier, seule.
-    const [lue, franchise] = await Promise.all([
+    const [lue, franchise, fiches] = await Promise.all([
       lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
       !enFranchise ? Promise.resolve(null)
         : NATURES_ET_SEUILS_PROPRES_PREVUS ? lireLaFranchiseParNature(dossierId, false)
           : lireLesSourcesDeLaFranchise(dossierId, false, modele.mode),
+      // Les fiches des achats hors de France (TVACMP-Q2 (B)), lues quel que soit le statut : le point ne parle que d'un dossier
+      // exonéré ou en franchise, et un statut changé dans l'onglet TVA recalcule les points sans relecture. Refusée ou partielle, la
+      // lecture revient avec son motif, et le point dit qu'il ne sait pas.
+      lireFichesHorsDeFrance(dossierId),
     ])
     if (!courante()) return
-    setLecture({ ...lue, franchise: franchise !== null && franchise.dossierId === dossierId ? franchise : null })
+    const fichesHorsDeFrance: FichesDeLAutoliquidation = fiches.motif !== null ? { etat: 'partielles', motif: fiches.motif } : { etat: 'lues', fiches: fiches.fiches }
+    setLecture({ ...lue, franchise: franchise !== null && franchise.dossierId === dossierId ? franchise : null, fichesHorsDeFrance })
     setLoading(false)
   }
 

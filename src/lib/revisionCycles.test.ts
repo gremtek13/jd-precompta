@@ -379,7 +379,9 @@ describe('le rangement des contrôles existants', () => {
       // TS-001 à TS-003 (04/12/2026) : des salaires versés par un dossier exonéré de TVA.
       'taxe-sur-les-salaires-a-examiner',
     ],
-    tva: ['statut-tva', 'liquidations-tva-perimees', 'paiements-tva-perimes', 'periodes-tva-non-declarees'],
+    tva: ['statut-tva', 'liquidations-tva-perimees', 'paiements-tva-perimes', 'periodes-tva-non-declarees',
+      // TVACMP-Q3 (B) (09/12/2026) : une pièce dont la TVA est peut-être exclue du droit à déduction.
+      'tva-exclue-du-droit-a-deduction'],
     capitaux: ['virements-sans-ecriture'],
     tiers: ['lettrages-qui-ne-tiennent-plus'],
     stocks: [],
