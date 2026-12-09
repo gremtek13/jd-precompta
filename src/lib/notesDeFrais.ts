@@ -22,12 +22,13 @@ export const NOTES_DE_FRAIS_PREVUES: boolean = true
  *  `confirmationDuRefus(…, false)` garde éprouvé (notesDeFraisVue.test.ts). */
 export const REFUS_LIBERE_LE_JUSTIFICATIF_PREVU: boolean = true
 
-/** Une note dit-elle au nom de qui est son justificatif (MANQ2-Q2 (A), tranchée par le cabinet ; la migration PRÉPARÉE n° 41,
- *  supabase/preparees/20261208110000_justificatif_au_nom_de_l_entreprise.sql : la colonne `justificatif_au_nom_de` et la forme
- *  à quinze paramètres d'`enregistrer_note_de_frais`) ? Pas encore : la migration n'est pas appliquée, le drapeau baissé. Baissé,
- *  aucun écran ne lit la colonne ni n'appelle la forme à quinze paramètres — les écrans d'hier, à l'octet. Il se lève avec la
- *  migration, dans le commit qui range son fichier dans l'export (notesDeFrais.test.ts le tient à l'export). */
-export const JUSTIFICATIF_AU_NOM_DE_PREVU: boolean = false
+/** Une note dit-elle au nom de qui est son justificatif (MANQ2-Q2 (A), tranchée par le cabinet ; la migration n° 41,
+ *  supabase/schema/20261209124216_justificatif_au_nom_de_l_entreprise.sql : la colonne `justificatif_au_nom_de` et la forme
+ *  à quinze paramètres d'`enregistrer_note_de_frais`) ? Oui : en production depuis le 09/12/2026 (309, par l'outil, sur
+ *  MANQ2Q2-migration (A)), le drapeau levé dans le commit qui range son fichier dans l'export (notesDeFrais.test.ts le tient à
+ *  l'export). Baissé, aucun écran ne lisait la colonne ni n'appelait la forme à quinze paramètres — l'état d'avant, que les
+ *  tests des écrans et de la lecture gardent éprouvé par leur accesseur. La forme à quatorze reste en base. */
+export const JUSTIFICATIF_AU_NOM_DE_PREVU: boolean = true
 
 /** Au nom de qui est le justificatif d'une note : la liste fermée de la contrainte `notes_de_frais_justificatif_au_nom_de` —
  *  « entreprise », une facture au nom de l'entreprise (une facture électronique que la plateforme de réception du client

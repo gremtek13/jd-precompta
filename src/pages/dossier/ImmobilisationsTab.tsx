@@ -254,8 +254,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // UNE CANDIDATE QUI PORTE UNE PART PERSONNELLE (conception 64) reste montrée et dit pourquoi elle ne s'inscrit pas : la part
   // se retire de la charge, et un bien ne compte pas en charge — l'inscrire laisserait la part amortie avec lui, la part
   // retranchée d'une charge qui n'existe plus. La base refuse le geste inverse (une part sur un bien du registre) ; celui-ci,
-  // l'écran seul le refuse (PARTND, la relecture adverse du 07/12/2026) jusqu'à la préparée n° 40, `registre_sans_part_personnelle`
-  // (PARTNDR-Q1 (A)), qui le refuse en base sous les mêmes mots (lib/registreSansPartPersonnelle.ts) : une part posée entre la
+  // l'écran le refuse (PARTND, la relecture adverse du 07/12/2026), et depuis le 09/12/2026 la migration `registre_sans_part_personnelle`
+  // (PARTNDR-Q1 (A), la préparée n° 40, 308) aussi, en base, sous les mêmes mots (lib/registreSansPartPersonnelle.ts) : une part posée entre la
   // lecture et le clic y fait refuser l'inscription, son message dit tel quel par `messageErreur`.
   const refusCandidate = (p: Piece): string | null => {
     const fige = dateFigee(dateDAcquisition(p), anneesValidees)

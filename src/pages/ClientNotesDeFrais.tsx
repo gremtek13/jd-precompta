@@ -37,7 +37,7 @@ import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/Deci
 // RIEN N'EST AFFIRMÉ NI OFFERT SUR UNE LECTURE ABSENTE, EN COURS OU PARTIELLE : les notes et les pièces lues en entier, sinon
 // aucune note ne s'affiche et aucun geste ne s'offre. Jamais une catégorie, un compte ni une écriture.
 //
-// MANQ2-Q2 (A) (la préparée n° 41), sous `JUSTIFICATIF_AU_NOM_DE_PREVU` seul : la note d'une dépense dit, au choix de son auteur,
+// MANQ2-Q2 (A) (la préparée n° 41, en production depuis le 09/12/2026, 309), sous `JUSTIFICATIF_AU_NOM_DE_PREVU`, levé : la note d'une dépense dit, au choix de son auteur,
 // si son justificatif est une facture à son activité ou un ticket (ou une facture à lui comme particulier, ou au nom du salarié) ;
 // rien ne se refuse, et « Non précisé » reste offert. Baissé, ni le choix ni sa ligne, et l'enregistrement part à quatorze
 // paramètres, comme hier.

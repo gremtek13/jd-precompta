@@ -213,11 +213,12 @@ describe('le rôle du personnel au catalogue (MEG2-Q7, B7-Q4)', () => {
   })
 })
 
-// MANQ2-Q2 (A) — LA PRÉPARÉE N° 41 (`justificatif_au_nom_de_l_entreprise`) : une colonne de la note, une liste fermée de deux
+// MANQ2-Q2 (A) — LA PRÉPARÉE N° 41 (`justificatif_au_nom_de_l_entreprise`, en production depuis le 09/12/2026, 309, son fichier
+// rangé dans l'export sous sa version) : une colonne de la note, une liste fermée de deux
 // valeurs, nulle quand rien n'en est dit ; une SECONDE forme d'`enregistrer_note_de_frais`, à quinze paramètres, qui est celle
 // de B7 aux seuls remplacements nommés ci-dessous — la forme à quatorze reste, son empreinte vérifiée en tête et en fin.
-const NOM_41 = '20261208110000_justificatif_au_nom_de_l_entreprise.sql'
-const PREPAREE_41 = readFileSync(new URL(NOM_41, PREPAREES), 'utf8')
+const NOM_41 = '20261209124216_justificatif_au_nom_de_l_entreprise.sql'
+const PREPAREE_41 = readFileSync(new URL(NOM_41, SCHEMA), 'utf8')
 const RETOUR_41 = readFileSync(new URL('retour/20261208110100_retour_justificatif_au_nom_de_l_entreprise.sql', PREPAREES), 'utf8')
 const ESSAI_41 = readFileSync(new URL('supabase/essais/justificatifAuNomDeLEntreprise.sql', RACINE), 'utf8')
 const SIGNATURE_15 = 'public.enregistrer_note_de_frais(uuid, uuid, integer, date, text, text, numeric, numeric, text, uuid, integer, text, integer, boolean, text)'
@@ -253,10 +254,11 @@ const REMPLACEMENTS_41: readonly (readonly [string, string])[] = [
     '           piece_id = p_piece_id, justificatif_au_nom_de = p_justificatif_au_nom_de, version = version + 1,\n           modifiee_le = now()'],
 ]
 
-describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41)', () => {
-  it('le drapeau suit l’export, et il est baissé', () => {
+describe('MANQ2-Q2 (A) : au nom de qui est le justificatif (préparée n° 41, 309)', () => {
+  it('le drapeau suit l’export, et il est levé (309, 09/12/2026) ; la migration n’est plus préparée', () => {
     expect(JUSTIFICATIF_AU_NOM_DE_PREVU).toBe(migrationRangee('justificatif_au_nom_de_l_entreprise'))
-    expect(JUSTIFICATIF_AU_NOM_DE_PREVU).toBe(false)
+    expect(JUSTIFICATIF_AU_NOM_DE_PREVU).toBe(true)
+    expect(readdirSync(PREPAREES).filter((n) => n.endsWith('_justificatif_au_nom_de_l_entreprise.sql'))).toEqual([])
   })
 
   it('la colonne, nulle permise, et ses deux contraintes : la liste fermée du module, rien pour des kilomètres', () => {
