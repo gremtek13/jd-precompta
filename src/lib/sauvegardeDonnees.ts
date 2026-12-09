@@ -5,6 +5,7 @@ import { ORIGINAUX_DES_IMPORTS_PREVUS } from './bornesStockage'
 import { HONORAIRES_RESTAURES_AVANT_LA_DESIGNATION_PREVUS, refusDesHonorairesALaRestauration } from './honorairesALaRestauration'
 import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } from './compteAuPlanGeneral'
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from './registreSansPartPersonnelle'
+import { NATURE_TAXABLE_PREVUE, refusDesNaturesTaxablesALaRestauration } from './franchiseDesRecettesTaxables'
 import {
   categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes, type LectureDesCategoriesCommunes,
 } from './categoriesCommunesALaRestauration'
@@ -503,6 +504,10 @@ export async function restaurerSauvegarde(
   // `registre_sans_part_personnelle` (PARTNDR-Q1, la préparée n° 40, en production depuis le 09/12/2026, 308 ; son drapeau levé) : refusés
   // ici, avant toute écriture — une sauvegarde prise avant la garde peut porter un tel couple, écrit sans l'écran.
   refus.push(...refusDesPairesALaRestauration(contenu, REGISTRE_SANS_PART_EN_BASE_PREVU))
+  // Les natures « taxable » d'une catégorie de recette (TVACMP-Q1 (A)), que la base d'arrivée refuse sans la migration
+  // `nature_taxable_des_recettes` (la préparée 43, son drapeau baissé) : refusées ici, avant toute écriture, plutôt qu'à la
+  // contrainte de la table, le dossier à moitié écrit. La migration en base, rien.
+  refus.push(...refusDesNaturesTaxablesALaRestauration(contenu, NATURE_TAXABLE_PREVUE))
 
   // Le refus qui compte le plus. Un lien perdu sur une colonne nullable peut être « corrigé » en y
   // mettant NULL, et la restauration aboutit — en ayant défait le rapprochement bancaire ou orphelin

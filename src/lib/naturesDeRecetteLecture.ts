@@ -1,5 +1,6 @@
 import { categorieDeLaLigne, COLONNES_DES_CATEGORIES, type CategorieDeLaListe } from './categoriesCouvertesVue'
 import { NATURES_ABSENTES, NATURES_ET_SEUILS_PROPRES_PREVUS, type NaturesDeLaFranchise } from './franchiseParNature'
+import { NATURE_TAXABLE_PREVUE } from './franchiseDesRecettesTaxables'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import {
@@ -13,7 +14,9 @@ import { supabase } from './supabase'
 // ferait échouer l'écran et la Vue d'ensemble. Lues en entier par `lireTout` (tri total, terminé par la clé primaire), sous des
 // colonnes nommées : la case du dossier (une ligne au plus, sa clé est le dossier), ses natures et, pour la liste de la carte des
 // catégories, les catégories du dossier ET les communes (une commune se marque pour ce dossier). Une lecture partielle, ratée ou
-// d'une autre forme rend tout illisible : aucun geste, et le point de la Vue d'ensemble se tait.
+// d'une autre forme rend tout illisible : aucun geste, et le point de la Vue d'ensemble se tait. La nature « taxable » (TVACMP-Q1 (A),
+// la préparée 43) n'est une forme que la base écrit que le drapeau `NATURE_TAXABLE_PREVUE` levé : baissé, une ligne qui la porte
+// rend la lecture illisible, du côté fermé.
 
 export type LectureDesNaturesDeRecette =
   | { dossierId: string; etat: 'absentes' }
@@ -57,7 +60,7 @@ export async function lireLesNaturesDeRecetteSelon(
       return { dossierId, etat: 'illisibles', motif: `les catégories : ${categories.motif ?? 'lecture incomplète'}` }
     }
     const laCase = cases.lignes.map((l) => caseDeLaLigne(l, dossierId))
-    const lesNatures = natures.lignes.map((l) => natureDeLaLigne(l, dossierId))
+    const lesNatures = natures.lignes.map((l) => natureDeLaLigne(l, dossierId, NATURE_TAXABLE_PREVUE))
     const lesCategories = categories === null ? null : categories.lignes.map((l) => categorieDeLaLigne(l, dossierId))
     if (laCase.length > 1 || laCase.some((c) => c === null)) {
       return { dossierId, etat: 'illisibles', motif: 'la case n’a pas la forme que la base écrit' }

@@ -229,8 +229,9 @@ function euros(n: number): string {
   return formatMoney(n)
 }
 
-/** Le seuil tel que la phrase le dit : entier, ou ajusté à l'année du début d'activité, au centime. */
-function seuilDit(c: ConstatDeLaFranchise): string {
+/** Le seuil tel que la phrase le dit : entier, ou ajusté à l'année du début d'activité, au centime. Partagé avec les recettes
+ *  taxables d'un dossier exonéré (lib/franchiseDesRecettesTaxables.ts), qui le disent mot pour mot. */
+export function seuilDit(c: ConstatDeLaFranchise): string {
   if (!c.prorata) return `du seuil de ${euros(c.seuil)}`
   return `du seuil de ${formatMoney(c.prorata.seuilCentimes / 100)} (${euros(c.seuil)} ajusté aux ${c.prorata.jours} jours `
     + `d’activité depuis le début du ${formatDate(c.prorata.debut)}, art. 293 D, III du CGI)`

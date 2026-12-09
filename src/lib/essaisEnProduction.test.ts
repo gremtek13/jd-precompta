@@ -642,7 +642,10 @@ describe('les essais de la base, rejoués en production', () => {
     // `identifiantDuFichierEreporting`, préparées, pas appliquées.
     // Vingt le 08/12/2026 : `remisesDesLignes` (RL1, `remises_des_lignes`, préparée 42) entré dans la famille « apres », après sa
     // migration préparée ; 62 verdicts justes sur une copie de la réplique à 307 munie d'elle, sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(20)
+    // Vingt et un le 09/12/2026 : `natureTaxableDesRecettes` (TVACMP-Q1 (A), `nature_taxable_des_recettes`, préparée 43) entré dans la
+    // famille « apres », après sa migration préparée ; 17 verdicts justes sur une copie de la réplique à 309 munie d'elle (13
+    // mutations sur 13 qui mordent), sa ligne « EN ATTENTE » seule sans elle, SÛR au banc du leurre.
+    expect(cas.length).toBe(21)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

@@ -6,9 +6,13 @@ import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
 import { lireLesNaturesDeRecette, type LectureDesNaturesDeRecette } from '../../lib/naturesDeRecetteLecture'
 import {
-  confirmationDuChoix, gesteDuChoix, LIBELLES_DES_NATURES, lignesDesNatures, messageDuGeste, naturesSansCategorie, refusDuChoix,
-  type ChoixDeNature, type LigneDesNatures,
+  choixDesNatures, confirmationDuChoix, gesteDuChoix, LIBELLES_DES_NATURES, lignesDesNatures, messageDuGeste, naturesSansCategorie,
+  phraseDeLaNatureTaxable, refusDuChoix, type ChoixDeNature, type LigneDesNatures,
 } from '../../lib/naturesDeRecetteVue'
+import {
+  NATURE_TAXABLE, noteDeLaNatureTaxable, STATUT_SANS_OBJET, type StatutPourLaNatureTaxable,
+} from '../../lib/franchiseDesRecettesTaxables'
+import { lireLeStatutPourLaNatureTaxable } from '../../lib/franchiseDesRecettesTaxablesLecture'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 
 // LA NATURE D'UNE CATÉGORIE DE RECETTE POUR LA FRANCHISE EN BASE (TVA3-Q1 (A), TVA4-Q1 (A) ; la migration
@@ -20,19 +24,40 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // suppression qui lit la ligne retirée) —, chacun sous le verrou `natureEnCours` posé avant le `try` et relâché après la
 // relecture, son erreur lue et dite ; un choix refusé se dit avant le clic, sur la lecture entière ; aucun geste sur une lecture
 // partielle. Aucune branche client. La règle et les mots : lib/naturesDeRecetteVue.ts.
+// La nature « taxable » d'un dossier exonéré (TVACMP-Q1 (A), la préparée 43, PAS APPLIQUÉE) : sous `NATURE_TAXABLE_PREVUE`, que la
+// carte passe (`taxablePrevue`). Levé, le statut de TVA du dossier se lit avec les natures, dans la même lecture
+// (lib/franchiseDesRecettesTaxablesLecture.ts), et « taxable » s'offre dans un dossier exonéré, refusée ailleurs avec sa raison ;
+// baissé, ni le statut ne se lit, ni « taxable » ne s'offre ou ne se dit — l'écran d'hier.
 
 interface Props {
   dossierId: string
   /** Le drapeau de la migration (`NATURES_ET_SEUILS_PROPRES_PREVUS`), que la carte passe : baissé, rien ne se lit ni ne s'affiche. */
   prevus: boolean
+  /** Le drapeau de la nature « taxable » (`NATURE_TAXABLE_PREVUE`, la préparée 43), que la carte passe : baissé, l'écran d'hier. */
+  taxablePrevue: boolean
+}
+
+/** Ce que la liste lit : les natures et, le drapeau de « taxable » levé, le statut de TVA du dossier. */
+interface LectureDeLaListe {
+  natures: LectureDesNaturesDeRecette
+  statut: StatutPourLaNatureTaxable
+}
+
+/** Les deux lectures, ensemble ; ne rejette jamais (chacune rend son motif). */
+async function lireLaListe(dossierId: string, taxablePrevue: boolean): Promise<LectureDeLaListe> {
+  const [natures, statut] = await Promise.all([
+    lireLesNaturesDeRecette(dossierId, true),
+    taxablePrevue ? lireLeStatutPourLaNatureTaxable(dossierId) : Promise.resolve(STATUT_SANS_OBJET),
+  ])
+  return { natures, statut }
 }
 
 export default function NaturesDeRecette(props: Props) {
   return props.prevus ? <ListeDesNatures key={props.dossierId} {...props} /> : null
 }
 
-function ListeDesNatures({ dossierId }: Props) {
-  const [lecture, setLecture] = useState<LectureDesNaturesDeRecette | null>(null)
+function ListeDesNatures({ dossierId, taxablePrevue }: Props) {
+  const [lecture, setLecture] = useState<LectureDeLaListe | null>(null)
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
   const natureEnCours = useRef(false)
   const [occupe, setOccupe] = useState(false)
@@ -41,17 +66,19 @@ function ListeDesNatures({ dossierId }: Props) {
 
   useEffect(() => {
     const courante = commencer()
-    void lireLesNaturesDeRecette(dossierId, true).then((l) => { if (courante()) setLecture(l) })
-  }, [commencer, dossierId])
+    void lireLaListe(dossierId, taxablePrevue).then((l) => { if (courante()) setLecture(l) })
+  }, [commencer, dossierId, taxablePrevue])
 
   async function relire() {
     const courante = commencer()
-    const lue = await lireLesNaturesDeRecette(dossierId, true)
+    const lue = await lireLaListe(dossierId, taxablePrevue)
     if (courante()) setLecture(lue)
   }
 
-  const lues = lecture !== null && lecture.dossierId === dossierId && lecture.etat === 'lues' && lecture.categories !== null
-    ? { ...lecture, categories: lecture.categories } : null
+  const natures = lecture?.natures ?? null
+  const lues = natures !== null && natures.dossierId === dossierId && natures.etat === 'lues' && natures.categories !== null
+    ? { ...natures, categories: natures.categories } : null
+  const statut = lecture?.statut ?? STATUT_SANS_OBJET
 
   async function choisir(ligne: LigneDesNatures, choisie: ChoixDeNature) {
     if (natureEnCours.current) return
@@ -59,7 +86,7 @@ function ListeDesNatures({ dossierId }: Props) {
     const actuelle = ligne.nature?.nature ?? null
     // Le refus de la garde, de la contrainte et de l'écran, redit sur la lecture entière, au moment du clic.
     const refus = refusDuChoix(dossierId, ligne.categorie, actuelle, choisie, lues.seuilsPropres !== null,
-      new Set(lues.natures.map((n) => n.categorie_id)))
+      new Set(lues.natures.map((n) => n.categorie_id)), statut)
     if (refus !== null) { setMessage({ genre: 'erreur', texte: refus }); return }
     if (!window.confirm(confirmationDuChoix(ligne.categorie, actuelle, choisie))) return
     const geste = gesteDuChoix(actuelle, choisie)
@@ -90,22 +117,23 @@ function ListeDesNatures({ dossierId }: Props) {
     }
   }
 
-  if (lecture === null || lecture.dossierId !== dossierId) {
+  if (natures === null || natures.dossierId !== dossierId) {
     return <p className="muted" style={{ margin: '8px 0 0' }}>Chargement…</p>
   }
-  if (lecture.etat === 'absentes') return null
+  if (natures.etat === 'absentes') return null
   if (lues === null) {
     return (
       <div style={{ marginTop: 14 }}>
         <BandeauLecturePartielle quoi="Les natures de recette" accord="lues"
-          motif={lecture.etat === 'illisibles' ? lecture.motif : 'lecture incomplète'}
+          motif={natures.etat === 'illisibles' ? natures.motif : 'lecture incomplète'}
           consequence="Aucune nature ne se pose, ne se change ni ne se retire d’ici, et le point de la franchise de la Vue d’ensemble se tait." />
       </div>
     )
   }
 
-  const lignes = lignesDesNatures(dossierId, lues.categories, lues.natures, lues.seuilsPropres !== null)
+  const lignes = lignesDesNatures(dossierId, lues.categories, lues.natures, lues.seuilsPropres !== null, statut)
   const orphelines = naturesSansCategorie(lues.categories, lues.natures)
+  const noteTaxable = noteDeLaNatureTaxable(statut)
 
   return (
     <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid var(--color-border)' }} aria-label="Natures de recette" ref={conteneur}>
@@ -116,6 +144,7 @@ function ListeDesNatures({ dossierId }: Props) {
         propres » de l’onglet TVA. Une catégorie commune se marque pour ce dossier seul. Les ventes facturées et les écritures libres
         ne portent pas de catégorie : elles comptent avec les recettes sans nature.
         {lues.seuilsPropres === null ? ' La case « profession à seuils propres » n’est pas cochée : « activité propre » ne s’offre pas.' : ''}
+        {phraseDeLaNatureTaxable(statut)}
       </p>
       {lignes.length === 0 ? (
         <p className="muted" style={{ margin: '4px 0' }}>Aucune catégorie de recette (compte de la classe 7) n’est lue pour ce dossier.</p>
@@ -132,8 +161,8 @@ function ListeDesNatures({ dossierId }: Props) {
                 </label>
                 <select id={id} value={valeur} disabled={occupe}
                   onChange={(e) => { void choisir(l, e.target.value as ChoixDeNature) }}>
-                  {(Object.keys(LIBELLES_DES_NATURES) as ChoixDeNature[]).map((choix) => (
-                    <option key={choix} value={choix} disabled={choix !== valeur && l.refus[choix] !== null}
+                  {choixDesNatures(statut).map((choix) => (
+                    <option key={choix} value={choix} disabled={choix !== valeur && (l.refus[choix] ?? null) !== null}
                       title={choix !== valeur ? l.refus[choix] ?? undefined : undefined}>
                       {LIBELLES_DES_NATURES[choix]}
                     </option>
@@ -142,6 +171,7 @@ function ListeDesNatures({ dossierId }: Props) {
                 {l.horsDesRecettes && (
                   <span className="muted">Cette catégorie n’est plus une recette : sa nature se retire, rien ne se pose.</span>
                 )}
+                {l.nature?.nature === NATURE_TAXABLE && noteTaxable !== null && <span className="muted">{noteTaxable}</span>}
               </li>
             )
           })}

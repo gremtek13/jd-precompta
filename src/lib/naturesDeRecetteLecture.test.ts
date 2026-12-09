@@ -8,10 +8,12 @@ import { COLONNES_DE_LA_CASE, COLONNES_DES_NATURES } from './naturesDeRecetteVue
 // LA LECTURE DE LA CASE « PROFESSION À SEUILS PROPRES » ET DES NATURES DE RECETTE (TVA4-Q1 (A), TVA3-Q1 (A)) : drapeau baissé (le
 // vrai, puis forcé dans ses deux états), aucun appel ; levé, la case, les natures et, sur demande, les catégories du dossier et
 // communes, en entier, sous leurs colonnes nommées ; une lecture partielle, refusée, d'une autre forme ou en double rend tout
-// illisible ; ce que le point de la Vue d'ensemble en reçoit. Données FICTIVES.
+// illisible ; ce que le point de la Vue d'ensemble en reçoit. La nature « taxable » (TVACMP-Q1 (A), la préparée 43) : son drapeau
+// baissé (le vrai), une ligne qui la porte rend tout illisible ; forcé levé, elle se lit et le point la reçoit. Données FICTIVES.
 
 const faux = vi.hoisted(() => ({
   prevus: false,
+  taxable: null as boolean | null,
   tables: {} as Record<string, { lignes: unknown[]; count?: number; erreur?: unknown }>,
   appels: [] as { table: string; colonnes: string; filtres: string[]; ordres: string[] }[],
 }))
@@ -19,6 +21,11 @@ const faux = vi.hoisted(() => ({
 vi.mock('./franchiseParNature', async (original) => {
   const reel = await original<typeof import('./franchiseParNature')>()
   return { ...reel, get NATURES_ET_SEUILS_PROPRES_PREVUS() { return faux.prevus } }
+})
+
+vi.mock('./franchiseDesRecettesTaxables', async (original) => {
+  const reel = await original<typeof import('./franchiseDesRecettesTaxables')>()
+  return { ...reel, get NATURE_TAXABLE_PREVUE() { return faux.taxable ?? reel.NATURE_TAXABLE_PREVUE } }
 })
 
 vi.mock('./supabase', () => ({
@@ -42,7 +49,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-afterEach(() => { faux.tables = {}; faux.appels = []; faux.prevus = false })
+afterEach(() => { faux.tables = {}; faux.appels = []; faux.prevus = false; faux.taxable = null })
 
 const laCase = { dossier_id: 'd1', pose_par: 'u1', pose_le: '2026-12-08T09:00:00+00:00' }
 const nature = { id: 'n1', dossier_id: 'd1', categorie_id: 'c0', nature: 'exoneree', pose_par: 'u1', pose_le: '2026-12-08T09:00:00+00:00' }
@@ -112,5 +119,22 @@ describe('la lecture des natures de recette', () => {
       expect(l.etat, JSON.stringify(tables)).toBe('illisibles')
       expect(naturesDeLaFranchise(l).etat, JSON.stringify(tables)).toBe('illisibles')
     }
+  })
+
+  it('la nature « taxable » : illisible le drapeau de la préparée 43 baissé (le vrai) ; forcé levé, lue, et le point la reçoit', async () => {
+    faux.tables = { natures_de_recette_pour_la_franchise: { lignes: [{ ...nature, nature: 'taxable' }] } }
+    expect((await lireLesNaturesDeRecetteSelon('d1', true, false)).etat).toBe('illisibles')
+    faux.taxable = true
+    const l = await lireLesNaturesDeRecetteSelon('d1', true, false)
+    expect(l).toEqual({
+      dossierId: 'd1', etat: 'lues', seuilsPropres: null, categories: null,
+      natures: [{ id: 'n1', dossier_id: 'd1', categorie_id: 'c0', nature: 'taxable', pose_le: nature.pose_le }],
+    })
+    expect(naturesDeLaFranchise(l)).toEqual({
+      etat: 'lues', dossierId: 'd1', seuilsPropres: false, natures: [{ dossier_id: 'd1', categorie_id: 'c0', nature: 'taxable' }],
+    })
+    // Levé, une nature inconnue reste illisible.
+    faux.tables = { natures_de_recette_pour_la_franchise: { lignes: [{ ...nature, nature: 'autre' }] } }
+    expect((await lireLesNaturesDeRecetteSelon('d1', true, false)).etat).toBe('illisibles')
   })
 })

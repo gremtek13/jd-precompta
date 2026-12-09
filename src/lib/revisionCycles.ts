@@ -415,6 +415,10 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // TVA-179 à TVA-182 : la Vue d'ensemble seule lit les recettes d'un dossier en franchise pour les confronter aux seuils.
   'franchise-en-base-depassee': 'le statut de TVA du dossier face aux seuils de la franchise en base, pas le contrôle d’un '
     + 'compte : la Vue d’ensemble seule le juge, sur les recettes de l’onglet Estimation ; le statut se change dans l’onglet TVA',
+  // TVACMP-Q1 (A) : la Vue d'ensemble seule lit les recettes des catégories « taxable » d'un dossier exonéré (la préparée 43).
+  'franchise-des-recettes-taxables-depassee': 'les recettes taxables d’un dossier exonéré face aux seuils de la franchise en base, '
+    + 'pas le contrôle d’un compte : la Vue d’ensemble seule les juge, sur les recettes de l’onglet Estimation et la nature de '
+    + 'leurs catégories',
   // TVACMP-Q2 (B) : la Vue d'ensemble seule lit les fiches des achats hors de France d'un dossier exonéré ou en franchise.
   'autoliquidation-hors-de-france': 'une déclaration que le dossier doit (la TVA d’un service acheté hors de France, autoliquidée), '
     + 'pas le contrôle d’un compte : la Vue d’ensemble seule lit les fiches des achats hors de France, et rien ne s’écrit',

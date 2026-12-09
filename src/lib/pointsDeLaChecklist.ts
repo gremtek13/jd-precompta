@@ -42,9 +42,13 @@ import {
   detailDeLaFranchise, jugerLaFranchise, LIBELLE_DE_LA_FRANCHISE_DEPASSEE, nombreDeConstats, type SourcesDeLaFranchise,
 } from './seuilsDeLaFranchise'
 import {
-  detailParNature, jugerLaFranchiseParNatureSelon, NATURES_ET_SEUILS_PROPRES_PREVUS, nombreDeConstatsParNature,
+  detailParNature, jugerLaFranchiseParNatureSelon, NATURES_ABSENTES, NATURES_ET_SEUILS_PROPRES_PREVUS, nombreDeConstatsParNature,
   type FranchiseParNatureLue,
 } from './franchiseParNature'
+import {
+  detailDesRecettesTaxables, jugerLesRecettesTaxablesSelon, LIBELLE_DES_RECETTES_TAXABLES, NATURE_TAXABLE_PREVUE,
+  nombreDeConstatsTaxables,
+} from './franchiseDesRecettesTaxables'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -1371,6 +1375,22 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         detail: detailDeLaFranchise(franchise),
       }]
     })(),
+    // LES RECETTES TAXABLES D'UN DOSSIER EXONÉRÉ (TVACMP-Q1 (A) ; lib/franchiseDesRecettesTaxables.ts) : les catégories dites
+    // « taxable » confrontées aux seuils de la franchise en base, une attention, jamais un préalable. Sous le drapeau de la migration
+    // préparée 43 : baissé, aucun point — la liste d'hier à l'octet (son empreinte compte aussi les points à zéro). Muette hors d'un
+    // dossier exonéré, sans catégorie « taxable », sur une lecture partielle, et pour une année validée ; jamais « sous les seuils ».
+    ...(NATURE_TAXABLE_PREVUE ? (() => {
+      const parNature = d.franchise !== null && d.franchise.etat === 'par_nature' ? d.franchise : null
+      const taxables = jugerLesRecettesTaxablesSelon({
+        statut: statutTva, mode: modele.mode, aujourdHui, anneesValidees,
+        recettes: parNature?.recettes ?? null, natures: parNature?.natures ?? NATURES_ABSENTES,
+      }, NATURE_TAXABLE_PREVUE)
+      return [{
+        id: 'franchise-des-recettes-taxables-depassee', label: LIBELLE_DES_RECETTES_TAXABLES, action: 'Voir le statut de TVA',
+        nb: nombreDeConstatsTaxables(taxables), cible: 'tva' as const, severite: 'attention' as const,
+        detail: detailDesRecettesTaxables(taxables),
+      }]
+    })() : []),
     // ── LA DAS2 DE L'AN DERNIER (lib/etatDas2.ts) : une attention, la plus basse, tant que la date limite retenue n'est pas
     // passée et que les versements de l'année précédente portent un bénéficiaire au-delà du seuil. Muette sur des pièces, des
     // paiements, une caisse ou des CATÉGORIES lus en partie : elle n'affirme rien qu'elle n'a pas lu. Bloc isolé, en fin de liste.
@@ -1667,7 +1687,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // courant du cabinet (à traiter au fil de l'eau), documents attendus (dépend du client, voir `items`
   // plus bas). Un déséquilibre ou une désynchronisation reste plus urgent qu'une case de paramétrage,
   // d'où la sévérité conservée à l'intérieur du groupe "Travail à effectuer".
-  const IDS_PARAMETRAGE = new Set(['statut-tva', 'franchise-en-base-depassee', 'comptes-manquants', 'postes-manquants', 'comptes-sur-plusieurs-postes'])
+  const IDS_PARAMETRAGE = new Set(['statut-tva', 'franchise-en-base-depassee', 'franchise-des-recettes-taxables-depassee', 'comptes-manquants', 'postes-manquants', 'comptes-sur-plusieurs-postes'])
   const pointsParametrage = pointsATraiter.filter((p) => IDS_PARAMETRAGE.has(p.id))
   const pointsTravail = pointsATraiter.filter((p) => !IDS_PARAMETRAGE.has(p.id))
 
