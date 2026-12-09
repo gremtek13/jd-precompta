@@ -93,6 +93,11 @@ import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
 import { detailDeLaCaisseDUnRedevable, joursDeRecettesDUnRedevable, LIBELLE_CAISSE_D_UN_REDEVABLE } from './caisseDUnRedevable'
 import {
+  achatsAAutoliquider, detailDesAchatsAAutoliquider, LIBELLE_AUTOLIQUIDATION_HORS_DE_FRANCE, libelleDesFichesPartielles,
+  type FichesDeLAutoliquidation,
+} from './autoliquidationHorsDeFrance'
+import { detailDesPiecesAExclusionProbable, LIBELLE_TVA_EXCLUE_DU_DROIT_A_DEDUCTION, piecesAExclusionProbable } from './tvaExclueDuDroitADeduction'
+import {
   AUCUNE_PIECE_CITEE, exemplairesDesSources, horsDesExemplairesDesSources, marquerLesPiecesCitees, resteRegleParSaReprise,
   type FacturesSources,
 } from './facturesSources'
@@ -301,6 +306,10 @@ export interface DonneesDeLaChecklist {
   // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A), TVA3-Q1 (A)), la Vue d'ensemble lit à la place les recettes
   // avant leur réduction et les natures du dossier (`par_nature`, lib/franchiseParNatureLecture.ts), jugées par nature de recette.
   franchise: SourcesDeLaFranchise | FranchiseParNatureLue | null
+  // LES FICHES « FOURNISSEUR ÉTABLI HORS DE FRANCE » DU DOSSIER (TVACMP-Q2 (B) ; lib/autoliquidationHorsDeFrance.ts), pour le seul point
+  // `autoliquidation-hors-de-france` : lues par la Vue d'ensemble seule (lib/piecesHorsDeFranceLecture.ts), quel que soit le statut —
+  // le point ne parle que d'un dossier exonéré ou en franchise ; nulles dans la révision. Lues en partie, le point dit son silence.
+  fichesHorsDeFrance: FichesDeLAutoliquidation | null
   // LES ÉCRITURES LIBRES DE L'EXPERT-COMPTABLE (REL2035-Q3 (A) ; lib/ecrituresLibresLecture.ts), pour le seul point
   // `comptes-sur-plusieurs-postes` : absentes (le drapeau baissé), lues en entier, ou NULLES — une lecture qui n'est pas entière,
   // et le point se tait. Sans valeur par défaut.
@@ -1557,6 +1566,40 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
         id: 'caisse-d-un-dossier-redevable', label: LIBELLE_CAISSE_D_UN_REDEVABLE, action: 'Voir la caisse',
         nb: jours.length, cible: 'caisse' as const, severite: 'attention' as const,
         detail: detailDeLaCaisseDUnRedevable(jours),
+      }]
+    })(),
+    // ── L'AUTOLIQUIDATION D'UN SERVICE ACHETÉ HORS DE FRANCE (TVACMP-Q2 (B) ; lib/autoliquidationHorsDeFrance.ts) : la fiche courante
+    // d'un achat de services que le dossier autoliquide, dans un dossier exonéré ou en franchise, et sa TVA au taux normal quand
+    // elle se chiffre (CGI, art. 283, 2 ; BOI-TVA-DECLA-20-10-20, § 40). Une attention, jamais un préalable, sans écriture ; rien
+    // d'un exercice validé. Les fiches lues en partie, le point dit qu'il ne sait pas, sans nombre.
+    ...(() => {
+      if (d.fichesHorsDeFrance !== null && d.fichesHorsDeFrance.etat === 'partielles'
+        && (statutTva === 'exonere' || statutTva === 'franchise')) {
+        return [{
+          id: 'autoliquidation-hors-de-france', label: libelleDesFichesPartielles(d.fichesHorsDeFrance.motif), action: 'Voir les pièces',
+          nb: 1, sansNombre: true, cible: 'pieces' as const, severite: 'attention' as const,
+        }]
+      }
+      const achats = achatsAAutoliquider({
+        statut: statutTva, fiches: d.fichesHorsDeFrance, pieces: [...validesQuiComptent, ...aValiderQuiComptent], frontiere,
+      })
+      return [{
+        id: 'autoliquidation-hors-de-france', label: LIBELLE_AUTOLIQUIDATION_HORS_DE_FRANCE, action: 'Voir ces pièces',
+        nb: achats.length, cible: 'pieces' as const, severite: 'attention' as const,
+        detail: detailDesAchatsAAutoliquider(achats), exercice: exerciceDesDates(achats.map((a) => a.date)),
+      }]
+    })(),
+    // ── LA TVA PEUT-ÊTRE EXCLUE DU DROIT À DÉDUCTION (TVACMP-Q3 (B) ; lib/tvaExclueDuDroitADeduction.ts) : une pièce d'un dossier
+    // redevable qui porte une TVA et dont la catégorie, le tiers ou le nom du fichier porte un mot d'une exclusion (CGI, ann. II,
+    // art. 206, IV-2 ; art. 298, 4). La CA3 n'est pas changée. Une attention, jamais un préalable ; rien d'un exercice validé ; les
+    // immobilisées comprises (la TVA d'une voiture se déduirait en ligne 19). Lue en partie, la Vue d'ensemble le dit
+    // (`lectureIncomplete`), comme pour les amendes.
+    ...(() => {
+      const pieces = piecesAExclusionProbable({ statut: statutTva, pieces: validesQuiComptent, categories, frontiere })
+      return [{
+        id: 'tva-exclue-du-droit-a-deduction', label: LIBELLE_TVA_EXCLUE_DU_DROIT_A_DEDUCTION, action: 'Voir ces pièces',
+        nb: pieces.length, cible: 'pieces' as const, severite: 'attention' as const,
+        detail: detailDesPiecesAExclusionProbable(pieces), exercice: exerciceDesDates(pieces.map((p) => p.date)),
       }]
     })(),
     // ── LES IMPÔTS PERSONNELS CLASSÉS EN CHARGE (NOT-084, comparaison n° 8 ; lib/impotsPersonnelsEnCharge.ts) : un mouvement ou une

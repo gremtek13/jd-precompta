@@ -23,7 +23,7 @@ import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 const D = 'dossier-de-test'
 
 // `infoEnBase` : la ligne des informations en base, que la coche met à jour — distincte de la lecture que l'écran reçoit.
-const etat = vi.hoisted(() => ({ lecture: null as unknown, lectures: 0, calculs: 0, majs: [] as unknown[], infoEnBase: null as Record<string, unknown> | null, recettes: [] as unknown[] }))
+const etat = vi.hoisted(() => ({ lecture: null as unknown, lectures: 0, calculs: 0, majs: [] as unknown[], infoEnBase: null as Record<string, unknown> | null, recettes: [] as unknown[], fiches: [] as unknown[], lectureDesFiches: null as unknown }))
 
 vi.mock('../../lib/checklistLecture', () => ({
   lireLaChecklist: () => { etat.lectures++; return Promise.resolve(etat.lecture) },
@@ -67,6 +67,13 @@ vi.mock('../../lib/franchiseParNatureLecture', async () => {
     },
   }
 })
+// Les fiches des achats hors de France (TVACMP-Q2 (B)) : lues avec le reste, quel que soit le statut ; aucune d'emblée.
+vi.mock('../../lib/piecesHorsDeFranceLecture', () => ({
+  lireFichesHorsDeFrance: (...args: unknown[]) => {
+    etat.fiches.push(args)
+    return Promise.resolve(etat.lectureDesFiches ?? { fiches: [], taux: [], motif: null })
+  },
+}))
 vi.mock('../../lib/pointsDeLaChecklist', async (original) => {
   const vrai = await original<typeof import('../../lib/pointsDeLaChecklist')>()
   return {
@@ -102,7 +109,7 @@ vi.mock('../../lib/supabase', () => ({
     }),
   },
 }))
-afterEach(() => { cleanup(); etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = [] })
+afterEach(() => { cleanup(); etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = []; etat.fiches = []; etat.lectureDesFiches = null })
 
 function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
   return {
@@ -123,7 +130,7 @@ const INFO: InformationsDossier = {
 
 function lecture(o: Partial<LectureDeLaChecklist>): LectureDeLaChecklist {
   return {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [],
     comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [], natures: [], categories: [], ecritures: [],
     emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false,
@@ -214,5 +221,28 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     expect(screen.getByText(/Recettes encaissées du 03\/08\/2026 au 04\/12\/2026 inclus : 42\s000,00\s€ ; celles de prestations rendues avant le 03\/08\/2026/u)).toBeTruthy()
     expect(etat.recettes).toEqual([NATURES_ET_SEUILS_PROPRES_PREVUS ? [D, false] : [D, false, 'tresorerie']])
     expect(etat.lectures).toBe(2)
+  })
+
+  // TVACMP-Q2 (B) : un dossier exonéré lit ses fiches des achats hors de France, et la Vue d'ensemble dit le service à autoliquider,
+  // avec sa TVA au taux normal ; les fiches se lisent quel que soit le statut, et le point le suit sans relecture.
+  it('les fiches hors de France se lisent une fois ; le point se tait sous un statut à préciser et parle, sans relecture, exonéré', async () => {
+    etat.lecture = lecture({ piecesValidees: [piece({ id: 'x', montant_ttc: 50 })] })
+    etat.lectureDesFiches = {
+      fiches: [{
+        id: 'f1', dossier_id: D, piece_id: 'x', remplace_id: null, numero: 'INV-1', date_facture: '2026-03-02', type_document: '380',
+        facture_origine_numero: null, facture_origine_date: null, devise: 'EUR', pays: 'IE', schema_identifiant: '0223',
+        identifiant: 'IE0000000T', nature: 'services', autoliquidation: true, date_operation: null, periode_debut: null, periode_fin: null,
+        cree_par: null, cree_le: '2026-03-03T10:00:00Z', retire_le: null, retire_par: null,
+      }],
+      taux: [], motif: null,
+    }
+    const { rerender } = render(arbre(null))
+    await screen.findByText(/Paramétrage/)
+    expect(screen.queryByText(/achat de services à un fournisseur établi hors de France/)).toBeNull()
+    rerender(arbre('exonere'))
+    expect(screen.getByText(/achat de services à un fournisseur établi hors de France/)).toBeTruthy()
+    expect(screen.getByText(/TVA de 10,00\s€ au taux normal/u)).toBeTruthy()
+    expect(etat.fiches).toEqual([[D]])
+    expect(etat.lectures).toBe(1)
   })
 })

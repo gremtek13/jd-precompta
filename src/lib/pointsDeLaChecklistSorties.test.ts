@@ -33,7 +33,7 @@ const LUES: SortiesDuRegistre = { etat: 'lues', sorties: [sortie] }
 
 function donnees(sorties: SortiesDuRegistre | null): DonneesDeLaChecklist {
   return {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
+    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
     ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS,
     // Les conditions de 151 septies, lues avec les sorties : aucune exonération gardée ici, rien à reprendre.
     conditionsDesSorties: sorties === null ? null : CONDITIONS_DES_SORTIES_SANS_OBJET,

@@ -50,7 +50,7 @@ afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null })
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
       notesDeFrais: { etat: 'sans_objet' as const },
-      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+      bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
@@ -1973,5 +1973,58 @@ describe('pointsDeLaChecklist — la durée écartée de sa nature (IMMO5-Q1)', 
   it('muette sur un registre lu en partie et sur un bien acquis dans un exercice validé', () => {
     expect(point({ ...registre, entreesDeLaRepriseDesBiensIncompletes: 'le registre : 1 lu sur 2' })?.nb).toBe(0)
     expect(point(registre, { ...CONTEXTE, anneesValidees: [2026], frontiere: '2026-12-31' })?.nb).toBe(0)
+  })
+})
+
+// TVACMP-Q2 (B) et TVACMP-Q3 (B) (09/12/2026) : deux attentions de la TVA, sans écriture ni CA3 changée. Données FICTIVES : un
+// abonnement à un logiciel facturé d'Irlande, un plein de carburant.
+describe('pointsDeLaChecklist : l’autoliquidation d’un service hors de France et la TVA exclue du droit à déduction', () => {
+  const CARBURANT: Categorie = { id: 'c-carb', dossier_id: null, code: 'carburant_deplacements', libelle: 'Carburant / déplacements', ordre: 4, compte_comptable: '625100', poste_2035: 'Autres frais de déplacements' }
+  const piece = (o: Partial<Piece> = {}): Piece => ({
+    id: 'x', dossier_id: 'd1', uploaded_by: null, source: 'upload', storage_path: 'd1/x.pdf', nom_fichier: 'x.pdf', storage_hash: null,
+    date_piece: '2026-03-10', tiers: null, montant_ht: 100, montant_tva: null, montant_ttc: 100, devise: 'EUR', montant_devise: null,
+    taux_change: null, conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat', statut: 'validee',
+    confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null, identite_numero: null,
+    identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, part_personnelle_centimes: null, vente_hors_des_factures: false,
+    created_at: '2026-03-10T09:00:00Z', updated_at: '2026-03-10T09:00:00Z', ...o,
+  })
+  const fiche = {
+    id: 'f1', piece_id: 'x', remplace_id: null, retire_le: null, type_document: '380', pays: 'IE', nature: 'services' as const, autoliquidation: true,
+  }
+  const point = (d: Partial<DonneesDeLaChecklist>, id: string, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(donnees(d), c).tousLesPointsATraiter.find((p) => p.id === id)
+
+  it('autoliquidation-hors-de-france : une attention vers les pièces, chiffrée au taux normal, muette hors de son statut', () => {
+    const exonere = { ...CONTEXTE, assujettiTva: false, statutTva: 'exonere' as const }
+    const d = { piecesValidees: [piece()], fichesHorsDeFrance: { etat: 'lues' as const, fiches: [fiche] } }
+    const p = point(d, 'autoliquidation-hors-de-france', exonere)!
+    expect([p.nb, p.cible, p.severite, p.exercice, p.sansNombre]).toEqual([1, 'pieces', 'attention', 2026, undefined])
+    expect(p.detail!.replace(/[  ]/g, ' ')).toContain('TVA de 20,00 € au taux normal')
+    expect(point(d, 'autoliquidation-hors-de-france', { ...exonere, statutTva: 'franchise' })?.nb).toBe(1)
+    // Une pièce à valider aussi : la TVA est due que la pièce soit validée ou non.
+    expect(point({ ...d, piecesValidees: [], piecesAValider: [piece({ statut: 'a_valider' })] }, 'autoliquidation-hors-de-france', exonere)?.nb).toBe(1)
+    expect(point(d, 'autoliquidation-hors-de-france')?.nb).toBe(0)
+    expect(point({ ...d, fichesHorsDeFrance: null }, 'autoliquidation-hors-de-france', exonere)?.nb).toBe(0)
+    expect(point(d, 'autoliquidation-hors-de-france', { ...exonere, frontiere: '2026-12-31' })?.nb).toBe(0)
+  })
+
+  it('autoliquidation-hors-de-france : des fiches lues en partie se disent, sans nombre, jamais « rien »', () => {
+    const exonere = { ...CONTEXTE, assujettiTva: false, statutTva: 'exonere' as const }
+    const d = { piecesValidees: [piece()], fichesHorsDeFrance: { etat: 'partielles' as const, motif: '1 ligne lue sur 2' } }
+    const p = point(d, 'autoliquidation-hors-de-france', exonere)!
+    expect([p.nb, p.sansNombre, p.severite]).toEqual([1, true, 'attention'])
+    expect(p.label).toContain('1 ligne lue sur 2')
+    // Un redevable ne lit pas les fiches : rien à dire.
+    expect(point(d, 'autoliquidation-hors-de-france')?.nb).toBe(0)
+  })
+
+  it('tva-exclue-du-droit-a-deduction : une attention d’un dossier redevable, la CA3 intacte, muette ailleurs', () => {
+    const d = { piecesValidees: [piece({ categorie_id: 'c-carb', montant_tva: 16.67, montant_ttc: 100, montant_ht: 83.33 })], categories: [CARBURANT] }
+    const p = point(d, 'tva-exclue-du-droit-a-deduction')!
+    expect([p.nb, p.cible, p.severite, p.exercice]).toEqual([1, 'pieces', 'attention', 2026])
+    expect(p.detail).toContain('80 %')
+    expect(point(d, 'tva-exclue-du-droit-a-deduction', { ...CONTEXTE, statutTva: 'exonere', assujettiTva: false })?.nb).toBe(0)
+    expect(point(d, 'tva-exclue-du-droit-a-deduction', { ...CONTEXTE, frontiere: '2026-12-31' })?.nb).toBe(0)
+    expect(point({ ...d, piecesValidees: [piece({ categorie_id: 'c-carb' })] }, 'tva-exclue-du-droit-a-deduction')?.nb).toBe(0)
   })
 })

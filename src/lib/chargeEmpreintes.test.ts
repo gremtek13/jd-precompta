@@ -154,7 +154,11 @@ const ATTENDUES = {
   // l'octet (58d26a00…) : rien d'autre n'a changé.
   // Et le même jour (OEC9Q2-Q1 (A)) : le point `montants-inhabituels` (lib/montantsInhabituels.ts) entre après les chèques du passage
   // d'année. Ce point retiré des listes du rendu, l'empreinte d'avant revient à l'octet (c8639737…) : rien d'autre n'a changé.
-  checklist: '7083aa8c6fe7a03560d938be7cf1ddaab7a770b452f50f6404146c01e748f762',
+  // Relevée de nouveau le 09/12/2026 (TVACMP-Q2 (B), TVACMP-Q3 (B)) : les points `autoliquidation-hors-de-france`
+  // (lib/autoliquidationHorsDeFrance.ts) et `tva-exclue-du-droit-a-deduction` (lib/tvaExclueDuDroitADeduction.ts), à zéro (statut
+  // non lu, fiches absentes), entrent après la caisse d'un dossier redevable. Les deux retirés du rendu, l'empreinte d'avant revient
+  // à l'octet (7083aa8c…) : rien d'autre n'a changé.
+  checklist: '62926f4240986ac0679bff5146adc2504ba4a84145a21a03d2bf82ca72e636be',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -282,7 +286,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
       entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
-      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
+      assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`,

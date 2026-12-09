@@ -351,6 +351,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'liquidations-tva-perimees': 'tva',
   'paiements-tva-perimes': 'tva',
   'periodes-tva-non-declarees': 'tva',
+  // Une pièce d'un dossier redevable dont la TVA est peut-être exclue du droit à déduction (TVACMP-Q3 (B), 09/12/2026).
+  'tva-exclue-du-droit-a-deduction': 'tva',
   // L'exploitant et les capitaux.
   'virements-sans-ecriture': 'capitaux',
   // Les tiers.
@@ -413,6 +415,9 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // TVA-179 à TVA-182 : la Vue d'ensemble seule lit les recettes d'un dossier en franchise pour les confronter aux seuils.
   'franchise-en-base-depassee': 'le statut de TVA du dossier face aux seuils de la franchise en base, pas le contrôle d’un '
     + 'compte : la Vue d’ensemble seule le juge, sur les recettes de l’onglet Estimation ; le statut se change dans l’onglet TVA',
+  // TVACMP-Q2 (B) : la Vue d'ensemble seule lit les fiches des achats hors de France d'un dossier exonéré ou en franchise.
+  'autoliquidation-hors-de-france': 'une déclaration que le dossier doit (la TVA d’un service acheté hors de France, autoliquidée), '
+    + 'pas le contrôle d’un compte : la Vue d’ensemble seule lit les fiches des achats hors de France, et rien ne s’écrit',
   // L'état préparatoire de la DAS2 (lib/etatDas2.ts) : un rappel déclaratif sur l'année d'avant, jamais un solde à revoir.
   'das2-a-deposer': 'un rappel de déclaration (la DAS2 de l’année d’avant), pas le contrôle d’un compte : l’état '
     + 'préparatoire est dans l’onglet Clôture',

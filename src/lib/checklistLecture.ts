@@ -243,6 +243,8 @@ export async function lireLaChecklist(
     conditionsDesSorties: conditionsDesSorties(lectureDesSorties, dossierId),
     // Les bordereaux déjà déposés (BOR6T-Q2 (A)) ne se cherchent qu'au clic du cabinet, dans la Vue d'ensemble : jamais ici.
     bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null,
+    // Les fiches des achats hors de France (TVACMP-Q2 (B)) : lues par la Vue d'ensemble seule (pages/dossier/ChecklistTab.tsx).
+    fichesHorsDeFrance: null,
     piecesValidees: lectureValidees.lignes,
     piecesAValider: lectureAValider.lignes,
     cotisations: lectureCotisations.lignes,
