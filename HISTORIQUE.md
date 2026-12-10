@@ -59967,3 +59967,23 @@ Pourquoi la 33 et la 34 ont attendu 15 h UTC : la version de la 30 était écrit
 Rangement : la 26 (301, son fichier gardé depuis le 07/12/2026 jusqu'à cette levée) et les trois entrent dans `supabase/schema/`, la 33 et la 34 renommées de leurs versions provisoires (`20261210160000`, `20261210170000`) à celles de l'outil, contenu inchangé (aucune référence à ces noms ailleurs dans le dépôt) ; le tableau du banc garde dix préparées, les neuf de la chaîne et e7a. Drapeaux levés : `SORTIE_D_IMMOBILISATION_PREVUE`, `ECRITURES_DES_SORTIES_PREVUES` et sa copie dans `agent-comptable` (à redéployer après la fusion : v76, au commit de la fusion).
 Contrôles relevés en production, en lecture seule, égaux au dépôt, la 301 comprise pour la première fois : dérive 314 et 314, `78e75b07581347ecc26464212119c24b` (l'empreinte `8562d440…` du banc était celle des versions provisoires) ; socle 87 `b37609403224202e902926e05434c95e` (la colonne `sortie_id` du brouillon) ; inventaire 4 248 `9cc83366fb4e8f07ff1b7ddfd356c5cd`.
 Non vérifié : les essais des quatre migrations et `rls.sql` rejoués en production (RLSPREM-Q1 ouverte : l'accès d'essai à `test` fausse six contrôles) ; le banc du leurre ; un premier geste réel à l'écran (une sortie écrite, puis une validation qui la juge).
+
+### 10/12/2026 — DAS2-Q2 ET DAS2-Q5
+
+DAS2-Q5 (B) était déjà écrit le 07/12/2026 : `piecesAValiderSousLaDas2` compte les pièces « à valider » sous les catégories de la
+DAS2, datées de l'année, et la carte de Clôture les dit en une ligne (`phraseDesPiecesAValiderDas2`, `data-testid="das2-a-valider"`),
+jamais comptées, muette sur une lecture partielle ; rien de plus ici. L'export CSV ne porte pas cette ligne.
+DAS2-Q2 (B), « une colonne à elles, après confirmation par une source publique » : la condition n'est pas remplie, la colonne n'est
+pas écrite. Lu le 10/12/2026 : BOI-BNC-SECT-70-30 (12/09/2012) § 20, des loyers payés par le collaborateur, qui « ne sauraient, en
+aucune façon, s'analyser en des rétrocessions d'honoraires », § 10, des recettes commerciales du titulaire ; BOI-BIC-DECLA-30-70-20
+(12/02/2025) ne nomme ni loyer ni redevance de collaboration, § 270 visant les actes non commerciaux, § 290 écartant des sommes de
+relations commerciales ; ACTU-2014-00236 les dit rétrocessions pour la CVAE seule. Deux sites de vulgarisation se contredisent (les
+déclarer au-delà de 2 400 € ; ne pas les déclarer), aucun n'est une source publique. Le commentaire de `lib/etatDas2.ts` cite ces
+lectures ; DAS2Q2-Q1 au cabinet : les laisser hors de l'état (la doctrine BNC), ou les signaler « à vérifier » sans les compter.
+
+### 10/12/2026 — L'ASSISTANT REDÉPLOYÉ (V76) APRÈS LES SORTIES D'UN BIEN
+
+La demande n° 525 fusionnée (`89c7ca6c`), `agent-comptable` est redéployée par sa ligne d'import à ce commit (v76, `verify_jwt` à
+`false` comme `config.toml`) : sa copie lit les trois rôles de la sortie d'un bien, `ECRITURES_DES_SORTIES_PREVUES` levé. `allerretour.py`
+rejoué : la copie déployée importe le fichier du dépôt à ce commit, identique (6 747 lignes) ; sans session, la fonction rend 401.
+Non vérifié : une question réelle posée à l'assistant sur un dossier qui porte une sortie.
