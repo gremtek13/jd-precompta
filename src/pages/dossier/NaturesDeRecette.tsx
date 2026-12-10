@@ -159,7 +159,7 @@ function ListeDesNatures({ dossierId, taxablePrevue }: Props) {
                   {l.categorie.libelle}{l.categorie.compte_comptable === null ? '' : ` (${l.categorie.compte_comptable})`}
                   {l.categorie.dossier_id === null ? ' — commune' : ''}
                 </label>
-                <select id={id} value={valeur} disabled={occupe}
+                <select id={id} value={valeur} disabled={occupe} style={{ maxWidth: '100%' }}
                   onChange={(e) => { void choisir(l, e.target.value as ChoixDeNature) }}>
                   {choixDesNatures(statut).map((choix) => (
                     <option key={choix} value={choix} disabled={choix !== valeur && (l.refus[choix] ?? null) !== null}

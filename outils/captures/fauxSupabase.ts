@@ -1053,7 +1053,7 @@ const FACTURES_D1: FactureEmise[] = [
 ]
 
 const lignesDeFacture = (factureId: string, lignes: LigneSaisie[]): FactureLigne[] =>
-  lignes.map((l, i) => ({ id: `${factureId}-l${i + 1}`, facture_id: factureId, ordre: i + 1, reprise_facture_id: null, ...l }))
+  lignes.map((l, i) => ({ id: `${factureId}-l${i + 1}`, facture_id: factureId, ordre: i + 1, reprise_facture_id: null, remise_centimes: null, remise_motif: null, ...l }))
 
 const LIGNES_DES_FACTURES_D1: FactureLigne[] = [
   ...lignesDeFacture('f14', LIGNES_BROUILLON),
@@ -3217,7 +3217,9 @@ const TABLES: Record<string, Ligne[]> = {
   facture_lignes: [
     ...LIGNES_FIGEES_D1, ...LIGNES_DES_FACTURES_D1, ...LIGNES_DES_FACTURES_D7, ...LIGNES_DE_F8, ...LIGNES_DE_F9, ...(SANS_FACTURE_2027 ? [] : lignesDeFacture(ER.V1, LIGNES_E1)),
     ...LIGNES_DES_FACTURES_D12,
-  ].map((l) => ({ ...l })),
+    // Depuis le 10/12/2026 (RL2, `remises_des_lignes` en production), l'écran lit la remise de chaque ligne et se ferme devant une
+    // colonne absente : aucune ligne du banc n'est remisée, la colonne est donc posée nulle.
+  ].map((l) => ({ remise_centimes: null, remise_motif: null, ...l })),
   statuts_factures_recus: STATUTS_D7.map((s) => ({ ...s })),
   transmissions_factures: [...TRANSMISSIONS_D1, ...TRANSMISSIONS_D7].map((t) => ({ ...t })),
   facture_superpdp_events: EVENEMENTS_SUPERPDP_D1.map((e) => ({ ...e })),
