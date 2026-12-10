@@ -46,7 +46,8 @@ vi.mock('./franchiseParNature', async (original) => {
   const module = await original<typeof import('./franchiseParNature')>()
   return { ...module, get NATURES_ET_SEUILS_PROPRES_PREVUS() { return drapeauDesNatures.leve ?? module.NATURES_ET_SEUILS_PROPRES_PREVUS } }
 })
-// Le drapeau de la nature « taxable » (préparée 43, TVACMP-Q1 (A)), joué de même : baissé aujourd'hui, levé en simulation.
+// Le drapeau de la nature « taxable » (préparée 43, TVACMP-Q1 (A), en production depuis le 10/12/2026, 310), joué de même : levé
+// avec la migration, baissé pour l'état d'hier.
 const drapeauTaxable = vi.hoisted(() => ({ leve: null as boolean | null }))
 vi.mock('./franchiseDesRecettesTaxables', async (original) => {
   const module = await original<typeof import('./franchiseDesRecettesTaxables')>()
@@ -1765,8 +1766,9 @@ describe('pointsDeLaChecklist — les recettes taxables d’un dossier exonéré
   const ID = 'franchise-des-recettes-taxables-depassee'
   const points = (f: DonneesDeLaChecklist['franchise'], c: ContexteDeLaChecklist = EXONERE) => pointsDeLaChecklist(donnees({ franchise: f }), c)
 
-  it('le drapeau est baissé : aucun point, la liste d’hier', () => {
-    expect(NATURE_TAXABLE_PREVUE).toBe(false)
+  it('le drapeau, levé avec la migration (310), passé baissé : aucun point, la liste d’hier', () => {
+    expect(NATURE_TAXABLE_PREVUE).toBe(true)
+    drapeauTaxable.leve = false
     const baisse = points(parNature(taxables))
     expect(baisse.tousLesPointsATraiter.find((x) => x.id === ID)).toBeUndefined()
     // Les mêmes points, les mêmes mots, qu'une Vue d'ensemble d'hier sans les natures ni les recettes.

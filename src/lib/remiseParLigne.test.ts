@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fichiersPrepares } from '../test/schema'
+import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 import { calculerLigne, calculerTotaux } from './montantsFacture'
 import {
   MOTS_DE_LA_SAISIE, MOTS_DES_REMISES, REMISE_NON_LUE, REMISES_DES_LIGNES_PREVUES, SAISIE_SANS_REMISE, brutDuDocument,
@@ -12,7 +12,8 @@ import {
 // l'ordre de la base, et leurs mots confrontés au texte de la migration préparée n° 42. Le calcul sur des milliers de lignes
 // jugées par la base : remiseParLigneBatterie.test.ts. Données FICTIVES.
 
-const PREPAREE = fichiersPrepares().find((f) => f.chemin.endsWith('_remises_des_lignes.sql'))
+// La migration, en production depuis le 10/12/2026 (311, collée), rangée dans l'export ; plus aucune parmi les préparées.
+const PREPAREE = fichiersDuSchema().find((f) => /\/\d{14}_remises_des_lignes\.sql$/.test(f.chemin))
 const centimes = (x: number) => Math.round(x * 100)
 const FACTURE: ContexteDesRemises = { avoir: false, chaineDUnDevis: false, reprise: false }
 const AVOIR: ContexteDesRemises = { ...FACTURE, avoir: true }
@@ -136,9 +137,11 @@ describe('les refus, dans l’ordre de la base et sous ses mots', () => {
   })
 })
 
-describe('les mots et le calcul, ceux de la préparée n° 42', () => {
-  it('la préparée existe, et chaque refus du module y est écrit mot pour mot (les numéros et montants en « % »)', () => {
+describe('les mots et le calcul, ceux de la préparée n° 42 (311)', () => {
+  it('la migration est dans l’export, une seule fois, et plus parmi les préparées ; et chaque refus du module y est écrit mot pour mot (les numéros et montants en « % »)', () => {
     expect(PREPAREE).toBeDefined()
+    expect(PREPAREE!.chemin).toBe('supabase/schema/20261210100000_remises_des_lignes.sql')
+    expect(fichiersPrepares().filter((f) => f.chemin.endsWith('_remises_des_lignes.sql'))).toEqual([])
     const texte = PREPAREE!.texte
     const formes = [
       MOTS_DES_REMISES.montant('%'), MOTS_DES_REMISES.motif('%'), MOTS_DES_REMISES.ensemble('%'), MOTS_DES_REMISES.reprise('%'),
@@ -156,8 +159,8 @@ describe('les mots et le calcul, ceux de la préparée n° 42', () => {
     expect(texte).toContain('from public.centimes_ligne_facture(p_quantite, p_prix_unitaire_ht, p_taux_tva, p_avoir) c')
   })
 
-  it('le drapeau est baissé, et seuls les appelants de RL2, RL3, RL5 et RL5 bis importent le module et le générateur de la facture électronique (RL4)', () => {
-    expect(REMISES_DES_LIGNES_PREVUES).toBe(false)
+  it('le drapeau est levé (311), et seuls les appelants de RL2, RL3, RL5 et RL5 bis importent le module et le générateur de la facture électronique (RL4)', () => {
+    expect(REMISES_DES_LIGNES_PREVUES).toBe(true)
     const racine = new URL('../', import.meta.url).pathname
     const appelants: string[] = []
     const parcourir = (dossier: string) => {

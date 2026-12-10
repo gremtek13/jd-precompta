@@ -180,7 +180,7 @@ function poser() {
     }],
     factures_emises: factures,
     facture_lignes: factures.map((f, i) => ({
-      id: `fl${i}`, facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: f.montant_ht, taux_tva: 0,
+      id: `fl${i}`, facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: f.montant_ht, taux_tva: 0, remise_centimes: null,
     })),
     encaissements_factures: [{
       id: 'e2', facture_id: 'f2', montant: 300, ligne_bancaire_id: null, dossier_id: D, date_encaissement: '2026-06-01',

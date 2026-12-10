@@ -1,4 +1,3 @@
-import { fichiersPrepares } from '../test/schema'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { AVOIR_NE_PRECEDE_PAS, REFUS_AVOIR_D_UNE_REPRISE } from './encaissementsDesReprises'
@@ -7,7 +6,7 @@ import { NATURES_ARTICLE, UNITES_ARTICLE } from './articles'
 import { numeroTvaImprime } from './factureCii'
 import {
   MENTIONS_FIGEES_EXPORTEES, NATURES_DE_LIGNE, REFERENCE_DE_LIGNE_MAX, REFUS_DE_LA_PROVENANCE, REFUS_DE_LA_VALIDATION_FIGEE,
-  REFUS_DES_TEXTES, TEXTES_DE_LA_LIGNE, TEXTES_DE_L_EN_TETE, TEXTES_FIGES_A_LA_VALIDATION, UNITES_DE_LIGNE, adresseNette,
+  REFUS_DES_TEXTES, TEXTES_DE_LA_LIGNE, TEXTES_DE_L_EN_TETE, TEXTE_DU_MOTIF_DE_LA_REMISE, TEXTES_FIGES_A_LA_VALIDATION, UNITES_DE_LIGNE, adresseNette,
   denominationAbsente, mentionsAFiger, porteLaMentionEI, refusDeLaProvenance, refusDeLaValidationFigee, refusDesTextesDeLaFacture,
   siretSansBlancs,
   type EntreeDesMentions, type MentionsDeLOrigine, type ValidationAJuger, type VersionAFiger,
@@ -68,6 +67,11 @@ const POSEE = MIGRATION.texte === '' ? '' : definitionsSql('enregistrer_facture'
 // acompte), huit à la validation (le devis, le cumul, la facture finale) ; aucun de mentions_figees retiré.
 const AJOUTES_PAR_LES_ACOMPTES = 16
 const AJOUTES_A_LA_PROVENANCE = 6
+// Les refus que `remises_des_lignes` (RL1, la préparée 42, en production depuis le 10/12/2026, 311) ajoute, relevés le 10/12/2026 :
+// trois, tous dans la provenance, après la nature d'une ligne et avant le contact (le montant, le motif, l'un avec l'autre) ; leurs
+// mots sont ceux du module de la remise, que remiseParLigne.test.ts confronte. Aucun d'hier n'est retiré ni déplacé.
+const AJOUTES_PAR_LES_REMISES = 3
+const estDUneRemise = (message: string) => /\bla remise\b|\bune remise\b/.test(message)
 // Le texte entre deux bornes, la première comprise ; des bornes introuvables font échouer le test qui les cherche.
 const entre = (texte: string, debut: string, fin: string) => {
   const i = texte.indexOf(debut)
@@ -151,7 +155,7 @@ describe('les refus neufs d’enregistrer_facture, confrontés à son texte', ()
     let k = 0
     for (const refus of enVigueur) if (refus === posee[k]) k++
     expect(k, 'les refus de mentions_figees, sous-suite de la version en vigueur').toBe(posee.length)
-    expect(enVigueur.length - posee.length).toBe(AJOUTES_PAR_LES_ACOMPTES + REFUS_AVOIR_D_UNE_REPRISE.length)
+    expect(enVigueur.length - posee.length).toBe(AJOUTES_PAR_LES_ACOMPTES + REFUS_AVOIR_D_UNE_REPRISE.length + AJOUTES_PAR_LES_REMISES)
     const rangDeLAvoir = enVigueur.indexOf(`22023 ${AVOIR_NE_PRECEDE_PAS}`)
     expect(rangDeLAvoir).toBeGreaterThan(0)
     REFUS_AVOIR_D_UNE_REPRISE.forEach((r, i) => expect(enVigueur[rangDeLAvoir + 1 + i], r.cle).toBe(`22023 ${r.modele}`))
@@ -161,12 +165,18 @@ describe('les refus neufs d’enregistrer_facture, confrontés à son texte', ()
   it('la provenance : les mêmes refus, dans l’ordre du module, la ligne en valeur', () => {
     expect(REFUS_DE_LA_PROVENANCE.map((r) => r.cle)).toEqual([...PROV])
     // Les refus d'A7 d'abord ; acomptes_des_devis en ajoute six après eux, dans le même bloc (attendu repris le 10/11/2026).
+    // Ceux de la remise d'une ligne (311) entrent après la nature, avant le contact : mis à part, par leur rang, pour les trois listes.
     const a7 = REFUS_DE_LA_PROVENANCE.length
-    expect(messagesSql(PROVENANCE())).toHaveLength(a7 + AJOUTES_A_LA_PROVENANCE)
-    expect(messagesSql(PROVENANCE()).slice(0, a7)).toEqual(REFUS_DE_LA_PROVENANCE.map((r) => r.modele))
-    expect(codesSql(PROVENANCE()).slice(0, a7)).toEqual(REFUS_DE_LA_PROVENANCE.map((r) => r.code))
-    expect(valeursSql(PROVENANCE()).slice(0, a7)).toEqual(['v_ligne.ord', 'v_ligne.ord', 'v_ligne.ord', '', 'v_ligne.ord'])
-    REFUS_DE_LA_PROVENANCE.forEach((r, i) => expect(r.modele.split('%').length - 1, r.cle).toBe(valeursSql(PROVENANCE())[i] ? 1 : 0))
+    const tous = messagesSql(PROVENANCE())
+    const garde = tous.map((m) => !estDUneRemise(m))
+    const hors = <T,>(l: T[]) => l.filter((_, i) => garde[i])
+    expect(tous.filter(estDUneRemise)).toHaveLength(AJOUTES_PAR_LES_REMISES)
+    expect(tous.findIndex(estDUneRemise)).toBe(3)
+    expect(tous).toHaveLength(a7 + AJOUTES_A_LA_PROVENANCE + AJOUTES_PAR_LES_REMISES)
+    expect(hors(tous).slice(0, a7)).toEqual(REFUS_DE_LA_PROVENANCE.map((r) => r.modele))
+    expect(hors(codesSql(PROVENANCE())).slice(0, a7)).toEqual(REFUS_DE_LA_PROVENANCE.map((r) => r.code))
+    expect(hors(valeursSql(PROVENANCE())).slice(0, a7)).toEqual(['v_ligne.ord', 'v_ligne.ord', 'v_ligne.ord', '', 'v_ligne.ord'])
+    REFUS_DE_LA_PROVENANCE.forEach((r, i) => expect(r.modele.split('%').length - 1, r.cle).toBe(hors(valeursSql(PROVENANCE()))[i] ? 1 : 0))
     // Le rang dit l'ordre des passes : les formes des lignes, le contact, les articles.
     expect(REFUS_DE_LA_PROVENANCE.map((r) => r.rang)).toEqual([1, 1, 1, 2, 3])
   })
@@ -241,9 +251,10 @@ describe('les refus neufs d’enregistrer_facture, confrontés à son texte', ()
     const entete = [...TEXTES().matchAll(/\((\d+), '((?:[^']|'')*)', f\.(\w+)\)/g)].map((m) => ({ rang: Number(m[1]), libelle: chaineSql(m[2]), cle: m[3] }))
     expect(entete).toEqual(TEXTES_DE_L_EN_TETE.map(({ rang, libelle, cle }) => ({ rang, libelle, cle })))
     expect(TEXTES()).toContain("where f.id = v_id and (v_type <> 'avoir' or x.rang = 13)")
-    expect(TEXTES()).toContain("select 12, l.ordre * 2 + y.rang, y.quoi || ' de la ligne ' || (l.ordre + 1), y.valeur")
+    // Trois textes par ligne depuis `remises_des_lignes` (311) : le motif de la remise après la référence.
+    expect(TEXTES()).toContain("select 12, l.ordre * 3 + y.rang, y.quoi || ' de la ligne ' || (l.ordre + 1), y.valeur")
     const ligne = [...TEXTES().matchAll(/\((\d), '((?:[^']|'')*)', l\.(\w+)\)/g)].map((m) => ({ cle: m[3], libelle: chaineSql(m[2]) }))
-    expect(ligne).toEqual(TEXTES_DE_LA_LIGNE.map(({ cle, libelle }) => ({ cle, libelle })))
+    expect(ligne).toEqual([...TEXTES_DE_LA_LIGNE, TEXTE_DU_MOTIF_DE_LA_REMISE].map(({ cle, libelle }) => ({ cle, libelle })))
     // Ce que la base garde d'un brouillon quand l'appel ne nomme pas la clé : les champs `?` de la mise à jour, ceux du module.
     const gardes = [...FONCTION.matchAll(/ {6}(\w+) = case when p_facture \? '(\w+)'/g)].map((m) => m[1])
     expect(TEXTES_DE_L_EN_TETE.filter((t) => t.garde).map((t) => t.cle).every((c) => gardes.includes(c))).toBe(true)
@@ -706,12 +717,12 @@ describe('refusDesTextesDeLaFacture (A7-Q3)', () => {
     expect(juger({ emetteur_nom: 'ESSAI' }, [ligne()], false, { tiers_nom: IBAN } as Record<string, string>)).toBeNull()
   })
 
-  it('le motif de la remise d’une ligne (RL3), après sa référence, comme la préparée n° 42 le juge au rang 3', () => {
+  it('le motif de la remise d’une ligne (RL3), après sa référence, comme la 311 (la préparée n° 42) le juge au rang 3', () => {
     expect(juger(facture, [ligne({ remise_centimes: 100, remise_motif: `Geste ${IBAN}` })])).toBe('Un IBAN figure dans le motif de la remise de la ligne 1')
     expect(juger(facture, [ligne({ reference: IBAN, remise_motif: IBAN })])).toBe('Un IBAN figure dans la référence de la ligne 1')
     expect(juger(facture, [ligne({ remise_motif: IBAN }), ligne({ designation: IBAN })])).toBe('Un IBAN figure dans le motif de la remise de la ligne 1')
     expect(juger(facture, [ligne({ remise_centimes: 100, remise_motif: 'Fidélité' })])).toBeNull()
-    const texte = fichiersPrepares().find((f) => f.chemin.endsWith('_remises_des_lignes.sql'))!.texte.replace(/\s+/g, ' ')
+    const texte = fichiersDuSchema().find((f) => f.chemin.endsWith('_remises_des_lignes.sql'))!.texte.replace(/\s+/g, ' ')
     expect(texte).toContain("(3, 'le motif de la remise', l.remise_motif)")
   })
 

@@ -114,7 +114,7 @@ vi.mock('../../lib/supabase', async () => {
 
 // ── Le jeu d'essai ───────────────────────────────────────────────────────────────────────────────────────────────────
 const HOTE = 'flux.plateforme-fictive.fr'
-const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }
+const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null }
 
 const facture = (o: Partial<FactureEmise> = {}): FactureEmise => factureCii([LIGNE], {
   numero: 'F2027-0001', date_emission: '2027-10-01', date_echeance: '2027-10-31', option_debits: false, ...o,

@@ -645,7 +645,10 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt et un le 09/12/2026 : `natureTaxableDesRecettes` (TVACMP-Q1 (A), `nature_taxable_des_recettes`, préparée 43) entré dans la
     // famille « apres », après sa migration préparée ; 17 verdicts justes sur une copie de la réplique à 309 munie d'elle (13
     // mutations sur 13 qui mordent), sa ligne « EN ATTENTE » seule sans elle, SÛR au banc du leurre.
-    expect(cas.length).toBe(21)
+    // Dix-neuf le 10/12/2026 : `remisesDesLignes` et `natureTaxableDesRecettes` sortis, leurs migrations en production (311 et 310,
+    // collées par le cabinet) ; aucun ne cherche un semis ni le super-utilisateur, ils se jouent comme des essais de la production.
+    // Restent « apres » : `factureInternationale` (e7a) et `identifiantDuFichierEreporting`, préparées, pas appliquées.
+    expect(cas.length).toBe(19)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

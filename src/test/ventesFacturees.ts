@@ -69,9 +69,10 @@ export function factureVendue(o: Partial<FactureDesVentesEcrites> = {}): Facture
   }
 }
 
-/** Une ligne de facture : son hors taxe et son taux (un avoir la porte en quantité négative). */
+/** Une ligne de facture : son hors taxe et son taux (un avoir la porte en quantité négative) ; sans remise, nulle comme la base la
+ *  rend depuis `remises_des_lignes` (311). */
 export function ligneVendue(factureId: string, ht: number, taux: number, ordre = 1): LigneDeFacture {
-  return { facture_id: factureId, ordre, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: taux }
+  return { facture_id: factureId, ordre, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: taux, remise_centimes: null }
 }
 
 /** Un encaissement du registre, et sa part au taux donné pour tout son montant. */

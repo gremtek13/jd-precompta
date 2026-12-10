@@ -63,21 +63,23 @@ describe('la dernière définition d’une fonction, capitales comprises', () =>
     expect(() => finDuCorps('create function public.h() as $a$ select 1', 0, 'h')).toThrow(/ne se referme pas/)
   })
 
-  it('dans le schéma exporté, enregistrer_facture est celle de dossier_du_cabinet (LM1), en entier', () => {
+  it('dans le schéma exporté, enregistrer_facture est celle de remises_des_lignes (RL1, 311), en entier', () => {
     const definitions = definitionsSql('enregistrer_facture', fichiersDuSchema())
-    expect(definitions.at(-1)?.chemin).toMatch(/_dossier_du_cabinet\.sql$/)
-    expect(definitions.at(-2)?.chemin).toMatch(/_factures_reprises_encaissements\.sql$/)
+    // Depuis le 10/12/2026 : `remises_des_lignes` (311, collée), recopiée de `pg_get_functiondef` comme LM1 avant elle.
+    expect(definitions.at(-1)?.chemin).toMatch(/_remises_des_lignes\.sql$/)
+    expect(definitions.at(-2)?.chemin).toMatch(/_dossier_du_cabinet\.sql$/)
+    expect(definitions.at(-3)?.chemin).toMatch(/_factures_reprises_encaissements\.sql$/)
     // Celle d'avant encore, en capitales (acomptes_des_devis, recopiée de `pg_get_functiondef`) : le motif la lit aussi.
-    expect(definitions.at(-3)?.chemin).toMatch(/_acomptes_des_devis\.sql$/)
-    expect(definitions.at(-3)?.definition).toMatch(/^CREATE OR REPLACE FUNCTION public\.enregistrer_facture\(/)
+    expect(definitions.at(-4)?.chemin).toMatch(/_acomptes_des_devis\.sql$/)
+    expect(definitions.at(-4)?.definition).toMatch(/^CREATE OR REPLACE FUNCTION public\.enregistrer_facture\(/)
     const derniere = derniereDefinitionSql('enregistrer_facture')
-    // Le corps, de `as $$` à son délimiteur fermant : 50 190 caractères, md5 a5e2f40e… — ceux de `prosrc` en production,
-    // relevés le 12/11/2026 après la séance de collage par `select md5(prosrc), length(prosrc) from pg_proc` (49 957 et
-    // 38dda448… le 10/11/2026, avant LM1).
-    // LM1 la recopie de `pg_get_functiondef` : son corps s'ouvre par `AS $function$`.
+    // Le corps, de `as $$` à son délimiteur fermant : 52 498 caractères, md5 07cc68ea… — ceux de `prosrc` en production,
+    // relevés le 10/12/2026 après le collage de `remises_des_lignes` par `select md5(prosrc), length(prosrc) from pg_proc`
+    // (50 190 et a5e2f40e… le 12/11/2026, après LM1 ; 49 957 et 38dda448… le 10/11/2026, avant LM1).
+    // LM1, puis RL1, la recopient de `pg_get_functiondef` : son corps s'ouvre par `AS $function$`.
     const corps = derniere.slice(indiceSql(derniere, 'as $function$') + 'as $function$'.length)
-    expect(corps).toHaveLength(50190)
-    expect(createHash('md5').update(corps).digest('hex')).toBe('a5e2f40e4fe36453bd39aa46baa91f07')
+    expect(corps).toHaveLength(52498)
+    expect(createHash('md5').update(corps).digest('hex')).toBe('07cc68ea0b2bf9e719ffc3bc4e4c1931')
   })
 
   describe('le schéma réel, fonction par fonction', () => {

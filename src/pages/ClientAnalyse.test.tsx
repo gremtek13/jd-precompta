@@ -91,9 +91,9 @@ function poser() {
       { ...FACTURE, id: 'fx', dossier_id: 'd2', date_emission: '2026-11-02', date_echeance: null, montant_ht: 9999, montant_ttc: 9999 },
     ],
     facture_lignes: [
-      { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, article_id: 'art-1', reference: 'SEA', reprise_facture_id: null, 'factures_emises.dossier_id': 'd1' },
-      { id: 'l0', facture_id: 'f0', ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: 400, taux_tva: 20, article_id: 'art-1', reference: null, reprise_facture_id: null, 'factures_emises.dossier_id': 'd1' },
-      { id: 'lx', facture_id: 'fx', ordre: 1, designation: 'Autre', quantite: 1, prix_unitaire_ht: 9999, taux_tva: 0, article_id: null, reference: null, reprise_facture_id: null, 'factures_emises.dossier_id': 'd2' },
+      { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null, article_id: 'art-1', reference: 'SEA', reprise_facture_id: null, 'factures_emises.dossier_id': 'd1' },
+      { id: 'l0', facture_id: 'f0', ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: 400, taux_tva: 20, remise_centimes: null, article_id: 'art-1', reference: null, reprise_facture_id: null, 'factures_emises.dossier_id': 'd1' },
+      { id: 'lx', facture_id: 'fx', ordre: 1, designation: 'Autre', quantite: 1, prix_unitaire_ht: 9999, taux_tva: 0, remise_centimes: null, article_id: null, reference: null, reprise_facture_id: null, 'factures_emises.dossier_id': 'd2' },
     ],
     encaissements_factures: [
       { id: 'e0', dossier_id: 'd1', facture_id: 'f0', date_encaissement: '2025-11-10', montant: 480, moyen: 'virement', ligne_bancaire_id: null, annule_id: null, cree_par: null, cree_le: '2025-11-10T10:00:00Z', retire_le: null },

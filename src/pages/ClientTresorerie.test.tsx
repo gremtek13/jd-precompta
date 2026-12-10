@@ -88,7 +88,7 @@ const FACTURE = {
   date_emission: '2026-10-01', montant_tva: 0, tiers_nom: 'Atelier Fictif',
 }
 const ligne = (id: string, facture: string, prix: number, dossier = 'd1') => ({
-  id, facture_id: facture, ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: prix, taux_tva: 0, 'factures_emises.dossier_id': dossier,
+  id, facture_id: facture, ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: prix, taux_tva: 0, remise_centimes: null, 'factures_emises.dossier_id': dossier,
 })
 
 function poser() {

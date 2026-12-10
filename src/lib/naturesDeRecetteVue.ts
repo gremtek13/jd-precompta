@@ -17,7 +17,7 @@ import type { CategorieDeLaListe } from './categoriesCouvertesVue'
 //      la nature de la catégorie, l'écran n'offre la pose que sur une recette, et garde le retrait d'une nature posée sur une
 //      catégorie qui n'en est plus une), et les refus de la base redits avant le clic (`refusDuChoix`) ;
 //   3. les confirmations, qui nomment la catégorie, la nature et ce qu'elle change au point de la Vue d'ensemble.
-// La nature « taxable » (TVACMP-Q1 (A), la préparée 43, PAS APPLIQUÉE ; lib/franchiseDesRecettesTaxables.ts) : derrière son drapeau
+// La nature « taxable » (TVACMP-Q1 (A), la préparée 43, en production depuis le 10/12/2026, 310 ; lib/franchiseDesRecettesTaxables.ts) : derrière son drapeau
 // `NATURE_TAXABLE_PREVUE`, que la lecture passe (`taxableAdmise`) et que l'écran traduit en statut (`StatutPourLaNatureTaxable`) ;
 // baissé, ni lue, ni offerte, ni dite — les choix, les refus et les mots d'hier.
 

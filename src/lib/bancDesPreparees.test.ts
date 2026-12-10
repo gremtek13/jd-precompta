@@ -53,7 +53,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // (26 comprise, en production depuis 301, son fichier gardé ici jusqu'à la levée des sorties) et e7a. Puis 40 préparée
     // (PARTNDR-Q1, `registre_sans_part_personnelle`, 08/12/2026), entrée dans la chaîne avant C7 : dix-sept et e7a. Puis 41 et 42
     // préparées ; 40 et 41 rangées (308, 309, par l'outil, 09/12/2026), retirées du tableau et de la chaîne : restent les
-    // quatorze de la chaîne (26 comprise) et e7a.
+    // quatorze de la chaîne (26 comprise) et e7a. Puis 43 préparée ; 42 et 43 rangées (310, 311, collées par le cabinet,
+    // 10/12/2026), retirées du tableau et de la chaîne : restent les treize de la chaîne (26 comprise) et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)

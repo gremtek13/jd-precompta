@@ -505,7 +505,7 @@ export async function restaurerSauvegarde(
   // ici, avant toute écriture — une sauvegarde prise avant la garde peut porter un tel couple, écrit sans l'écran.
   refus.push(...refusDesPairesALaRestauration(contenu, REGISTRE_SANS_PART_EN_BASE_PREVU))
   // Les natures « taxable » d'une catégorie de recette (TVACMP-Q1 (A)), que la base d'arrivée refuse sans la migration
-  // `nature_taxable_des_recettes` (la préparée 43, son drapeau baissé) : refusées ici, avant toute écriture, plutôt qu'à la
+  // `nature_taxable_des_recettes` (la préparée 43, en production depuis 310, son drapeau levé) : refusées ici, avant toute écriture, plutôt qu'à la
   // contrainte de la table, le dossier à moitié écrit. La migration en base, rien.
   refus.push(...refusDesNaturesTaxablesALaRestauration(contenu, NATURE_TAXABLE_PREVUE))
 

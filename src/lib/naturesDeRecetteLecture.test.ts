@@ -8,8 +8,8 @@ import { COLONNES_DE_LA_CASE, COLONNES_DES_NATURES } from './naturesDeRecetteVue
 // LA LECTURE DE LA CASE « PROFESSION À SEUILS PROPRES » ET DES NATURES DE RECETTE (TVA4-Q1 (A), TVA3-Q1 (A)) : drapeau baissé (le
 // vrai, puis forcé dans ses deux états), aucun appel ; levé, la case, les natures et, sur demande, les catégories du dossier et
 // communes, en entier, sous leurs colonnes nommées ; une lecture partielle, refusée, d'une autre forme ou en double rend tout
-// illisible ; ce que le point de la Vue d'ensemble en reçoit. La nature « taxable » (TVACMP-Q1 (A), la préparée 43) : son drapeau
-// baissé (le vrai), une ligne qui la porte rend tout illisible ; forcé levé, elle se lit et le point la reçoit. Données FICTIVES.
+// illisible ; ce que le point de la Vue d'ensemble en reçoit. La nature « taxable » (TVACMP-Q1 (A), la préparée 43, en production
+// depuis 310) : son drapeau passé baissé, une ligne qui la porte rend tout illisible ; levé (le vrai), elle se lit et le point la reçoit. Données FICTIVES.
 
 const faux = vi.hoisted(() => ({
   prevus: false,
@@ -113,6 +113,8 @@ describe('la lecture des natures de recette', () => {
       { categories: { lignes: [commune], count: 2 } },
       { categories: { lignes: [{ ...sienne, dossier_id: 'd2' }] } },
     ]
+    // « taxable » ne s'y lit illisible que le drapeau de la nature passé baissé (l'état d'hier ; levé depuis 310).
+    faux.taxable = false
     for (const tables of cas) {
       faux.tables = tables
       const l = await lireLesNaturesDeRecetteSelon('d1', true, true)
@@ -121,10 +123,11 @@ describe('la lecture des natures de recette', () => {
     }
   })
 
-  it('la nature « taxable » : illisible le drapeau de la préparée 43 baissé (le vrai) ; forcé levé, lue, et le point la reçoit', async () => {
+  it('la nature « taxable » : illisible le drapeau de la préparée 43 passé baissé ; levé (le vrai, 310), lue, et le point la reçoit', async () => {
     faux.tables = { natures_de_recette_pour_la_franchise: { lignes: [{ ...nature, nature: 'taxable' }] } }
+    faux.taxable = false
     expect((await lireLesNaturesDeRecetteSelon('d1', true, false)).etat).toBe('illisibles')
-    faux.taxable = true
+    faux.taxable = null
     const l = await lireLesNaturesDeRecetteSelon('d1', true, false)
     expect(l).toEqual({
       dossierId: 'd1', etat: 'lues', seuilsPropres: null, categories: null,

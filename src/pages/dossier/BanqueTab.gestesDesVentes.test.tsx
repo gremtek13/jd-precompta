@@ -10,7 +10,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import {
   COLONNES_ENCAISSEMENTS_ECRITURES, COLONNES_FACTURES_ECRITURES, COLONNES_MOUVEMENTS_ECRITURES, NOMS_DES_LECTURES_ECRITURES,
 } from '../../lib/ecrituresVentesFactureesLecture'
-import { COLONNES_LIGNES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
+import { COLONNES_LIGNES_REMISES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
 import { REFUS_CLASSEMENT, REFUS_RATTACHEMENT, REFUS_RETRAIT_CLASSEMENT, remplirModele } from '../../lib/encaissementsFactures'
 import { TITRE_CLASSER, TITRE_ENREGISTRER, TITRE_RAPPROCHEMENT_PROPOSE, TITRE_RATTACHER, TITRE_RETIRER } from '../../lib/mouvementsDesVentes'
 import { piece } from '../../test/compositionsAuPlan'
@@ -148,7 +148,7 @@ function mouvement(o: Partial<LigneBancaire> & Pick<LigneBancaire, 'id'>): Ligne
 
 // Une facture SOURCE de sa vente, au taux de 20 %.
 function facture(id: string, numero: string, tiers: string, ht: number): FactureEmise {
-  return factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 20 }], {
+  return factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 20, remise_centimes: null }], {
     id, dossier_id: D, numero, tiers_nom: tiers, date_emission: '2026-05-20', source_de_la_vente: true,
   })
 }
@@ -195,7 +195,7 @@ function poser() {
     factures_emises: factures as unknown as Record<string, unknown>[],
     facture_lignes: factures.map((f, i) => ({
       id: `fl${i + 1}`, facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: f.montant_ht,
-      taux_tva: 20,
+      taux_tva: 20, remise_centimes: null,
     })),
     encaissements_factures: encaissements,
     encaissements_factures_taux: encaissements.map((e) => ({ encaissement_id: e.id, dossier_id: D, taux: 20, montant: e.montant })),
@@ -414,7 +414,7 @@ describe('la caisse (étape C6) : des espèces sans mouvement ne se proposent ni
     const f6 = facture('f6', 'F2026-0019', 'Cabinet Comptant', 100)
     faux.parTable.factures_emises = [...faux.parTable.factures_emises, f6 as unknown as Record<string, unknown>]
     faux.parTable.facture_lignes = [...faux.parTable.facture_lignes, {
-      id: 'fl6', facture_id: 'f6', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20,
+      id: 'fl6', facture_id: 'f6', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null,
     }]
     const e7 = encaissement({ id: 'e7', facture_id: 'f6', montant: 120, moyen: 'especes', date_encaissement: '2026-06-06' })
     faux.parTable.encaissements_factures = [...faux.parTable.encaissements_factures, e7]
@@ -499,7 +499,7 @@ describe('deux clics, puis trois, dans le même act : un seul envoi par geste', 
 describe('des ventes facturées qui ne sont pas lues en entier : aucun geste neuf', () => {
   const lectures: [string, string][] = [
     [`factures_emises|${COLONNES_FACTURES_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[0]],
-    [`facture_lignes|${COLONNES_LIGNES}`, NOMS_DES_LECTURES_ECRITURES[1]],
+    [`facture_lignes|${COLONNES_LIGNES_REMISES}`, NOMS_DES_LECTURES_ECRITURES[1]],
     [`encaissements_factures|${COLONNES_ENCAISSEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[2]],
     [`encaissements_factures_taux|${COLONNES_PARTS}`, NOMS_DES_LECTURES_ECRITURES[3]],
     [`lignes_bancaires|${COLONNES_MOUVEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[4]],
@@ -549,7 +549,7 @@ describe('un dossier qui n’a pas basculé', () => {
 describe('un crédit que l’encaissement d’une facture d’avant la bascule cite (C6)', () => {
   const AVANT = mouvement({ id: 'm-avant', date: '2026-06-07', montant: 240, libelle: 'VIR ANCIEN CLIENT F2025-0099' })
   beforeEach(() => {
-    const f0 = factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 200, taux_tva: 20 }], {
+    const f0 = factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 200, taux_tva: 20, remise_centimes: null }], {
       id: 'f0', dossier_id: D, numero: 'F2025-0099', tiers_nom: 'Ancien Client', date_emission: '2025-12-15', source_de_la_vente: false,
     })
     const e0 = encaissement({
@@ -559,7 +559,7 @@ describe('un crédit que l’encaissement d’une facture d’avant la bascule c
     faux.parTable.lignes_bancaires.push(AVANT as unknown as Record<string, unknown>)
     faux.parTable.factures_emises.push(f0 as unknown as Record<string, unknown>)
     faux.parTable.facture_lignes.push({
-      id: 'fl0', facture_id: 'f0', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 200, taux_tva: 20,
+      id: 'fl0', facture_id: 'f0', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 200, taux_tva: 20, remise_centimes: null,
     })
     faux.parTable.encaissements_factures.push(e0)
     faux.parTable.encaissements_factures_taux.push({ encaissement_id: 'e0', dossier_id: D, taux: 20, montant: 240 })

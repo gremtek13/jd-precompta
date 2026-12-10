@@ -1,4 +1,4 @@
--- LE RETOUR DE LA MIGRATION n° 42, `remises_des_lignes` (supabase/preparees/20261208120000_remises_des_lignes.sql ; RL1,
+-- LE RETOUR DE LA MIGRATION n° 42, `remises_des_lignes` (supabase/schema/20261210100000_remises_des_lignes.sql, 311 ; RL1,
 -- docs/conceptions/68-remise-par-ligne.md). À COLLER, sur l'accord du cabinet (les mots qui retirent retiennent l'outil) : il rend
 -- les corps d'hier de `enregistrer_facture`, `montants_par_taux_facture` et `garder_montants_a_la_validation` (mot pour mot ceux de
 -- la production du 08/12/2026, 307), puis retire la garde des remises et sa fonction, `centimes_ligne_remisee` et les deux colonnes

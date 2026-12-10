@@ -11,8 +11,8 @@ import type { StatutTva } from './types'
 // LES RECETTES TAXABLES D'UN DOSSIER EXONÉRÉ, CONFRONTÉES AUX SEUILS DE LA FRANCHISE EN BASE (référentiel, TVA-164 à TVA-171 ;
 // comparaison n° 3, rang 03 ; TVACMP-Q1 (A), tranchée le 08/12/2026 : « une nature « taxable » de plus pour une catégorie de
 // recette d'un dossier exonéré, comptée contre les seuils de la franchise, et une attention au dépassement » ; la migration
-// PRÉPARÉE n° 43, `nature_taxable_des_recettes`, supabase/preparees/20261209130000_nature_taxable_des_recettes.sql, pas
-// appliquée). Un praticien de santé exonéré (CGI, art. 261, 4, 1°) qui réalise aussi des opérations taxables — une expertise, un
+// n° 43, `nature_taxable_des_recettes`, en production depuis le 10/12/2026, 310, collée par le cabinet, TVACMPQ1-migration (A) :
+// supabase/schema/20261210090100_nature_taxable_des_recettes.sql ; TVACMPQ1-Q1 à Q4 tranchées (A) le 10/12/2026, telles qu'écrites). Un praticien de santé exonéré (CGI, art. 261, 4, 1°) qui réalise aussi des opérations taxables — une expertise, un
 // acte esthétique non remboursé, la redevance que lui verse un collaborateur pour des locaux équipés, la vente de produits — en
 // est redevable dès qu'elles passent les seuils de la franchise en base ; rien ne le disait : le point de la Vue d'ensemble
 // (lib/seuilsDeLaFranchise.ts, lib/franchiseParNature.ts) ne juge qu'un dossier en franchise.
@@ -53,12 +53,12 @@ import type { StatutTva } from './types'
 // lecture illisible, du côté fermé), et la restauration refuse une sauvegarde qui la porte. PUR : ni base, ni réseau, ni horloge.
 
 /**
- * Levé avec la migration `nature_taxable_des_recettes` (la préparée 43, rangée dans supabase/schema/) : la Vue d'ensemble lit les
+ * Levé avec la migration `nature_taxable_des_recettes` (la préparée 43, en production depuis le 10/12/2026, 310, rangée dans supabase/schema/) : la Vue d'ensemble lit les
  * recettes et les natures d'un dossier exonéré et dit le dépassement, l'écran des natures offre « taxable » dans un dossier
  * exonéré, la lecture l'admet, la restauration ne la refuse plus. Baissé, l'état d'hier, que les formes « selon » et les
  * paramètres explicites gardent éprouvé.
  */
-export const NATURE_TAXABLE_PREVUE = false
+export const NATURE_TAXABLE_PREVUE = true
 
 /** La nature que la migration ajoute à la contrainte `natures_de_recette_pour_la_franchise_nature`. */
 export const NATURE_TAXABLE = 'taxable' as const

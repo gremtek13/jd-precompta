@@ -25,6 +25,13 @@ const D = 'dossier-de-test'
 // `infoEnBase` : la ligne des informations en base, que la coche met à jour — distincte de la lecture que l'écran reçoit.
 const etat = vi.hoisted(() => ({ lecture: null as unknown, lectures: 0, calculs: 0, majs: [] as unknown[], infoEnBase: null as Record<string, unknown> | null, recettes: [] as unknown[], fiches: [] as unknown[], lectureDesFiches: null as unknown }))
 
+// Le drapeau de la nature « taxable » (la 43, en production depuis le 10/12/2026, 310), joué dans ses deux états par un accesseur :
+// levé, un dossier exonéré lit ses recettes comme un dossier en franchise, et passer d'un statut qui les lit à un autre relit.
+const drapeauTaxable = vi.hoisted(() => ({ leve: true }))
+vi.mock('../../lib/franchiseDesRecettesTaxables', async (original) => {
+  const vrai = await original<typeof import('../../lib/franchiseDesRecettesTaxables')>()
+  return { ...vrai, get NATURE_TAXABLE_PREVUE() { return drapeauTaxable.leve } }
+})
 vi.mock('../../lib/checklistLecture', () => ({
   lireLaChecklist: () => { etat.lectures++; return Promise.resolve(etat.lecture) },
 }))
@@ -109,7 +116,7 @@ vi.mock('../../lib/supabase', () => ({
     }),
   },
 }))
-afterEach(() => { cleanup(); etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = []; etat.fiches = []; etat.lectureDesFiches = null })
+afterEach(() => { cleanup(); drapeauTaxable.leve = true; etat.lecture = null; etat.lectures = 0; etat.calculs = 0; etat.majs = []; etat.infoEnBase = null; etat.recettes = []; etat.fiches = []; etat.lectureDesFiches = null })
 
 function piece(o: Partial<Piece> & Pick<Piece, 'id'>): Piece {
   return {
@@ -150,7 +157,7 @@ const TRESORERIE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '1
 const AUCUN_EXERCICE_VALIDE = [] as const
 const relire = async () => {}
 
-function arbre(statutTva: 'exonere' | 'franchise' | null = 'exonere') {
+function arbre(statutTva: 'exonere' | 'franchise' | 'redevable' | null = 'exonere') {
   return (
     <ExercicesValidesProvider exercices={AUCUN_EXERCICE_VALIDE} relire={relire}>
       <ChecklistTab
@@ -193,9 +200,12 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
 
   // Un réglage du dossier qui change sans relecture (le statut de TVA, posé dans l'onglet TVA) : les points le suivent au rendu
   // même — une dépendance oubliée du calcul laisserait l'écran sur l'ancien statut.
-  it('un réglage du dossier qui change recalcule les points, sans relecture', async () => {
+  // Le drapeau de la 43 levé, un dossier exonéré lit ses recettes et le quitter relit : le cas part alors d'un dossier redevable,
+  // qui ne les lit pas plus qu'un statut à préciser ; baissé, l'état d'hier, d'un dossier exonéré.
+  it.each([true, false])('un réglage du dossier qui change recalcule les points, sans relecture (nature « taxable » levée : %s)', async (leve) => {
+    drapeauTaxable.leve = leve
     etat.lecture = lecture({})
-    const { rerender } = render(arbre('exonere'))
+    const { rerender } = render(arbre(leve ? 'redevable' : 'exonere'))
     await screen.findByText(/Paramétrage/)
     expect(screen.queryByText(/Statut de TVA à préciser/)).toBeNull()
     rerender(arbre(null))
@@ -205,13 +215,16 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
 
   // TVA-179 à TVA-182 : un dossier en franchise lit ses recettes avec le reste, et la Vue d'ensemble dit le seuil dépassé ; un autre
   // statut ne les lit pas, et passer de l'un à l'autre relit.
-  it('un dossier en franchise lit ses recettes et dit le seuil dépassé ; un autre statut ne les lit pas', async () => {
+  // Le drapeau de la 43 levé, un dossier exonéré lit aussi ses recettes : le cas part alors d'un statut à préciser ; baissé, d'un
+  // dossier exonéré, comme hier.
+  it.each([true, false])('un dossier en franchise lit ses recettes et dit le seuil dépassé ; un autre statut ne les lit pas (nature « taxable » levée : %s)', async (leve) => {
+    drapeauTaxable.leve = leve
     // Le jour fixé : les seuils de 2027 ne sont pas dans la table, et l'essai ne doit pas vieillir.
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date('2026-12-04T10:00:00Z'))
     onTestFinished(() => { vi.useRealTimers() })
     etat.lecture = lecture({})
-    const { rerender } = render(arbre('exonere'))
+    const { rerender } = render(arbre(leve ? null : 'exonere'))
     await screen.findByText(/Paramétrage/)
     expect(etat.recettes).toEqual([])
     expect(screen.queryByText(/seuil de la franchise en base dépassé/)).toBeNull()
@@ -226,6 +239,8 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
   // TVACMP-Q2 (B) : un dossier exonéré lit ses fiches des achats hors de France, et la Vue d'ensemble dit le service à autoliquider,
   // avec sa TVA au taux normal ; les fiches se lisent quel que soit le statut, et le point le suit sans relecture.
   it('les fiches hors de France se lisent une fois ; le point se tait sous un statut à préciser et parle, sans relecture, exonéré', async () => {
+    // Le drapeau de la 43 baissé : passer à exonéré ne relit rien ; levé, voir le cas suivant.
+    drapeauTaxable.leve = false
     etat.lecture = lecture({ piecesValidees: [piece({ id: 'x', montant_ttc: 50 })] })
     etat.lectureDesFiches = {
       fiches: [{
@@ -244,5 +259,29 @@ describe('ChecklistTab — les points suivent leurs données, et seulement elles
     expect(screen.getByText(/TVA de 10,00\s€ au taux normal/u)).toBeTruthy()
     expect(etat.fiches).toEqual([[D]])
     expect(etat.lectures).toBe(1)
+  })
+
+  // Le drapeau de la 43 levé (310) : un dossier exonéré lit ses recettes pour le point des recettes taxables, et passer d'un statut à
+  // préciser à exonéré relit donc, fiches comprises ; le point parle après cette relecture.
+  it('la nature « taxable » levée : passer d’un statut à préciser à exonéré relit, et le point des fiches hors de France parle', async () => {
+    etat.lecture = lecture({ piecesValidees: [piece({ id: 'x', montant_ttc: 50 })] })
+    etat.lectureDesFiches = {
+      fiches: [{
+        id: 'f1', dossier_id: D, piece_id: 'x', remplace_id: null, numero: 'INV-1', date_facture: '2026-03-02', type_document: '380',
+        facture_origine_numero: null, facture_origine_date: null, devise: 'EUR', pays: 'IE', schema_identifiant: '0223',
+        identifiant: 'IE0000000T', nature: 'services', autoliquidation: true, date_operation: null, periode_debut: null, periode_fin: null,
+        cree_par: null, cree_le: '2026-03-03T10:00:00Z', retire_le: null, retire_par: null,
+      }],
+      taux: [], motif: null,
+    }
+    const { rerender } = render(arbre(null))
+    await screen.findByText(/Paramétrage/)
+    expect(screen.queryByText(/achat de services à un fournisseur établi hors de France/)).toBeNull()
+    expect(etat.recettes).toEqual([])
+    rerender(arbre('exonere'))
+    expect(await screen.findByText(/achat de services à un fournisseur établi hors de France/)).toBeTruthy()
+    expect(etat.recettes).toEqual([NATURES_ET_SEUILS_PROPRES_PREVUS ? [D, false] : [D, false, 'tresorerie']])
+    expect(etat.fiches).toEqual([[D], [D]])
+    expect(etat.lectures).toBe(2)
   })
 })

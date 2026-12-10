@@ -148,10 +148,10 @@ const ACOMPTES_EN_BASE = true
 // LA REMISE D'UNE LIGNE (RL4, MANQ2-Q3 (A)) : son montant et son motif vivent dans deux colonnes de `facture_lignes` que la
 // migration PRÉPARÉE n° 42 (`remises_des_lignes`) pose, pas encore appliquée : la constante est baissée, et la lecture des
 // lignes ne les nomme pas — le générateur lit alors chaque ligne sans remise, son fichier d'aujourd'hui. Levée avec
-// `REMISES_DES_LIGNES_PREVUES` (src/lib/remiseParLigne.ts), que `copiesFacturation.test.ts` lui lie, le jour où la 42 est
-// collée : la fonction se redéploie alors. Une ligne remisée lue sans sa remise ne partirait pas : son en-tête, net, ne se
+// `REMISES_DES_LIGNES_PREVUES` (src/lib/remiseParLigne.ts), que `copiesFacturation.test.ts` lui lie : la 42 collée le 10/12/2026
+// (311), levée ; la fonction se redéploie avec elle. Une ligne remisée lue sans sa remise ne partirait pas : son en-tête, net, ne se
 // retrouverait pas dans des lignes brutes (`refusEmission`).
-const REMISES_DES_LIGNES_EN_BASE = false
+const REMISES_DES_LIGNES_EN_BASE = true
 const COLONNES_DES_LIGNES = "ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference"
   + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")
 

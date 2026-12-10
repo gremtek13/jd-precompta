@@ -175,9 +175,9 @@ vi.mock('../../lib/supabase', async () => {
 // La facture de l'essai de d1 : 1 000 € à 20 %, 100 € à 5,5 %, 50 € à 0 % — 1 355,50 € TTC. Des prestations de services
 // à une entreprise, sans option pour les débits, émise après le 01/09/2027 : le statut « Encaissée » est DÛ.
 const LIGNES_CII = [
-  { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 },
-  { ordre: 2, designation: 'Ouvrage', quantite: 1, prix_unitaire_ht: 100, taux_tva: 5.5 },
-  { ordre: 3, designation: 'Débours', quantite: 1, prix_unitaire_ht: 50, taux_tva: 0 },
+  { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null },
+  { ordre: 2, designation: 'Ouvrage', quantite: 1, prix_unitaire_ht: 100, taux_tva: 5.5, remise_centimes: null },
+  { ordre: 3, designation: 'Débours', quantite: 1, prix_unitaire_ht: 50, taux_tva: 0, remise_centimes: null },
 ]
 const facture = (o: Partial<FactureEmise> = {}): FactureEmise => factureCii(LIGNES_CII, {
   numero: 'F2027-0042', date_emission: '2027-10-01', option_debits: false, ...o,
@@ -1417,7 +1417,7 @@ const AVOIR = facture({
   id: 'a1', numero: 'A2027-0001', type: 'avoir', facture_origine_id: 'f1', montant_ht: -100, montant_tva: -20, montant_ttc: -120,
   source_de_la_vente: true,
 })
-const LIGNE_AVOIR = { id: 'la1', facture_id: 'a1', ordre: 1, designation: 'Remise', quantite: -1, prix_unitaire_ht: 100, taux_tva: 20 }
+const LIGNE_AVOIR = { id: 'la1', facture_id: 'a1', ordre: 1, designation: 'Remise', quantite: -1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null }
 const NON_SOURCE = facture({ id: 'f2', numero: 'F2027-0043' })
 
 describe('EncaissementsFactureModal — une facture source de sa vente : ce qui se dit avant le clic (étape VF5b)', () => {

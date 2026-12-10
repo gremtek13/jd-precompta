@@ -117,10 +117,10 @@ const CABINET = 'u-cabinet'
 const ANCIEN = 'u-ancien'
 
 const ligneDeFacture = (id: string): FactureLigne => ({
-  id: `l-${id}`, facture_id: id, ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, reprise_facture_id: null,
+  id: `l-${id}`, facture_id: id, ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null, reprise_facture_id: null,
 })
 
-const facture = (o: Partial<FactureEmise>): FactureEmise => factureCii([{ ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }], {
+const facture = (o: Partial<FactureEmise>): FactureEmise => factureCii([{ ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null }], {
   dossier_id: 'd1', date_emission: '2027-10-01', date_echeance: '2027-10-31', option_debits: false, ...o,
 })
 

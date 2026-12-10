@@ -78,7 +78,7 @@ vi.mock('../../lib/supabase', async () => {
 
 // Une facture de 500 € HT validée, échue le 15/10/2026 (20 jours de retard au 04/11) ; une seconde échue le 15/12/2026.
 const base = (id: string, numero: string, echeance: string) => ({
-  ...factureCii([{ ordre: 0, designation: 'x', taux_tva: 20, quantite: 1, prix_unitaire_ht: 500 }], {
+  ...factureCii([{ ordre: 0, designation: 'x', taux_tva: 20, remise_centimes: null, quantite: 1, prix_unitaire_ht: 500 }], {
     id, numero, date_emission: '2026-09-15', date_echeance: echeance, emetteur_nom: 'Atelier fictif',
     emetteur_adresse: '1 rue Fictive', tiers_nom: 'Client Fictif SAS', tiers_email: 'client@exemple.test',
   }),
@@ -87,7 +87,7 @@ const base = (id: string, numero: string, echeance: string) => ({
 const EN_RETARD = () => base('f1', 'F2026-0001', '2026-10-15')
 const A_JOUR = () => base('f2', 'F2026-0002', '2026-12-15')
 const ligne = (id: string, factureId: string) => ({
-  id, facture_id: factureId, ordre: 0, designation: 'Conseil fictif', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20,
+  id, facture_id: factureId, ordre: 0, designation: 'Conseil fictif', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20, remise_centimes: null,
   unite: 'C62', reference: null, article_id: null, nature: null, reprise_facture_id: null,
 })
 

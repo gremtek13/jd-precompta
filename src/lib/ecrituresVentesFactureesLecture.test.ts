@@ -100,7 +100,7 @@ const facture = (o: Partial<FactureDesEcritures> = {}): FactureDesEcritures => (
   option_debits: false, date_prestation: null, montant_ttc: 120, ...o,
 })
 const ligne = (o: Partial<LigneDeFacture & { id: string }> = {}) => ({
-  id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, ...o,
+  id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null, ...o,
 })
 const encaissement = (o: Partial<EncaissementDesEcritures> = {}): EncaissementDesEcritures => ({
   id: 'e1', dossier_id: 'd1', facture_id: 'f1', date_encaissement: '2027-02-01', montant: 120, moyen: 'compensation',
@@ -179,7 +179,7 @@ describe('lireLesSourcesDesEcrituresDeVente', () => {
     expect(s.factures.map((f) => f.id)).toEqual(['f1', 'f-hier', 'f-brouillon'])
     expect(s.factures[0]).toEqual(facture())
     // Les lignes des seules factures sources.
-    expect(s.lignes).toEqual([{ facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }])
+    expect(s.lignes).toEqual([{ facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null }])
     // Le registre entier, retirés compris, avec le compte de contrepartie.
     expect(s.encaissements.map((e) => [e.id, e.compte_contrepartie, e.retire_le])).toEqual([
       ['e1', '467100', null], ['e2', null, '2027-02-04T10:00:00Z'],
@@ -191,7 +191,8 @@ describe('lireLesSourcesDesEcrituresDeVente', () => {
     expect(s.exemplaires).toEqual([{ id: 'p-hier', dossier_id: 'd1', facture_id: 'f-hier', statut: 'a_valider', type_piece: 'vente' }])
     expect(faux.demandes).toEqual([
       'factures_emises: id, dossier_id, statut, type, numero, date_emission, tiers_nom, tiers_siret, facture_origine_id, source_de_la_vente, nature_operation, option_debits, date_prestation, montant_ttc',
-      'facture_lignes: id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)',
+      // La remise d’une ligne, nommée depuis la 42 en production (311, `REMISES_DES_LIGNES_PREVUES` levé).
+      'facture_lignes: id, facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id, source_de_la_vente)',
       'encaissements_factures: id, dossier_id, facture_id, date_encaissement, montant, moyen, ligne_bancaire_id, annule_id, cree_le, retire_le, compte_contrepartie, cree_par',
       'encaissements_factures_taux: encaissement_id, dossier_id, taux, montant',
       // Le compte bancaire de chaque mouvement, le drapeau levé seulement (MCB5 : la jambe de banque au 512 de son compte).

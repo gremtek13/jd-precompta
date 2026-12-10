@@ -24,7 +24,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 // suppression qui lit la ligne retirée) —, chacun sous le verrou `natureEnCours` posé avant le `try` et relâché après la
 // relecture, son erreur lue et dite ; un choix refusé se dit avant le clic, sur la lecture entière ; aucun geste sur une lecture
 // partielle. Aucune branche client. La règle et les mots : lib/naturesDeRecetteVue.ts.
-// La nature « taxable » d'un dossier exonéré (TVACMP-Q1 (A), la préparée 43, PAS APPLIQUÉE) : sous `NATURE_TAXABLE_PREVUE`, que la
+// La nature « taxable » d'un dossier exonéré (TVACMP-Q1 (A), la préparée 43, en production depuis le 10/12/2026, 310) : sous `NATURE_TAXABLE_PREVUE`, que la
 // carte passe (`taxablePrevue`). Levé, le statut de TVA du dossier se lit avec les natures, dans la même lecture
 // (lib/franchiseDesRecettesTaxablesLecture.ts), et « taxable » s'offre dans un dossier exonéré, refusée ailleurs avec sa raison ;
 // baissé, ni le statut ne se lit, ni « taxable » ne s'offre ou ne se dit — l'écran d'hier.

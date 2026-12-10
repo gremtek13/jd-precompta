@@ -3040,8 +3040,8 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
     })
     faux.parTable.factures_emises = [facture('fs1', 'F2026-0031', 600), facture('fs2', 'F2026-0032', 300)]
     faux.parTable.facture_lignes = [
-      { id: 'l-fs1', facture_id: 'fs1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20 },
-      { id: 'l-fs2', facture_id: 'fs2', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 250, taux_tva: 20 },
+      { id: 'l-fs1', facture_id: 'fs1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20, remise_centimes: null },
+      { id: 'l-fs2', facture_id: 'fs2', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 250, taux_tva: 20, remise_centimes: null },
     ]
     const encaissement = (id: string, facture_id: string, montant: number, moyen: string, ligne_bancaire_id: string | null) => ({
       id, dossier_id: D, facture_id, date_encaissement: '2026-09-21', montant, moyen, ligne_bancaire_id, annule_id: null,
@@ -3101,7 +3101,10 @@ describe('ChecklistTab — les ventes facturées d’un dossier qui a basculé (
 
   it('un dossier qui n’a pas basculé ne lit pas ses ventes facturées, et rien ne change', async () => {
     poserLesVentes()
-    monter()
+    // Le statut à préciser : depuis la 43 en production (310, `NATURE_TAXABLE_PREVUE` levé), un dossier exonéré lit ses recettes pour
+    // le point des recettes taxables, ventes facturées comprises, comme un dossier en franchise (lib/franchiseDesRecettesTaxables.ts) ;
+    // ce cas garde la lecture de la Vue d'ensemble seule.
+    monter(false, TRESORERIE, [], 'trimestrielle', null)
     expect((await screen.findByText(NON_RAPPROCHEES)).textContent).toMatch(/^2 /)
     expect(screen.queryByText(RESERVES)).toBeNull()
     expect(screen.queryByText(SANS_MOUVEMENT)).toBeNull()

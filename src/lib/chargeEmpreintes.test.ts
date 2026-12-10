@@ -158,7 +158,10 @@ const ATTENDUES = {
   // (lib/autoliquidationHorsDeFrance.ts) et `tva-exclue-du-droit-a-deduction` (lib/tvaExclueDuDroitADeduction.ts), à zéro (statut
   // non lu, fiches absentes), entrent après la caisse d'un dossier redevable. Les deux retirés du rendu, l'empreinte d'avant revient
   // à l'octet (7083aa8c…) : rien d'autre n'a changé.
-  checklist: '62926f4240986ac0679bff5146adc2504ba4a84145a21a03d2bf82ca72e636be',
+  // Et le 10/12/2026 (`nature_taxable_des_recettes` en production, 310) : `NATURE_TAXABLE_PREVUE` levé, le point
+  // `franchise-des-recettes-taxables-depassee` entre dans la liste de tous les points, à zéro sur le dossier du banc. Le drapeau
+  // remis baissé, l'empreinte d'avant revient à l'octet (62926f42…) : rien d'autre n'a changé.
+  checklist: '69cd21c03a9a9be2e978abcb9a721bed9f91efd7c7434c184d06fd975c844824',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….

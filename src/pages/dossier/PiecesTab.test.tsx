@@ -939,7 +939,7 @@ describe('PiecesTab — l’exemplaire qu’un virement mixte paie', () => {
     ])
     faux.parTable.factures_emises = [FACTURE, { ...FACTURE, id: 'f-avant', numero: 'F2025-0042', source_de_la_vente: false }]
     faux.parTable.facture_lignes = [{
-      id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20,
+      id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null,
       reprise_facture_id: null,
     }]
     faux.parTable.encaissements_factures = [encaissement('e1', 'f1', 120), encaissement('ea', 'f-avant', 60)]

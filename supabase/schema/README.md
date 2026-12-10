@@ -1623,3 +1623,18 @@ mêmes valeurs sur une copie de `copie_a_293` portée à 309 par ces fichiers, o
 0 en faute) et `rls.sql` 0 en faute (346 invariants, 1 629 vérifications, 216 mutations sur 216, 7 EN ATTENTE). Leurs retours
 restent dans `supabase/preparees/retour/`, à coller (celui de la 309, destructif : il efface ce que chaque note dit de son
 justificatif).
+
+**Collées par le cabinet, `20261210090100_nature_taxable_des_recettes` (310, la préparée 43) et `20261210100000_remises_des_lignes`
+(311, la préparée 42).** Collées le 10/12/2026 dans l'éditeur SQL, sur l'accord du cabinet (TVACMPQ1-migration (A), RL-migration (A)),
+chacune avec sa ligne d'historique ; textes inchangés à l'octet (`d0b97af1be2dc7adc37db82e8fae0cbc` et `3c1e589559ca38855fd6ca64e825c6e1` :
+l'empreinte du fichier préparé et celle de la ligne d'historique, fins de ligne ramenées à `\n`). 310 : la contrainte des natures de
+recette élargie à `taxable` et le commentaire de la table récrit ; ni table, ni colonne, ni fonction. 311 : les colonnes
+`facture_lignes.remise_centimes` et `remise_motif` et leurs contraintes, `centimes_ligne_remisee`, la garde des remises et son
+déclencheur, et les corps neufs d'`enregistrer_facture`, `montants_par_taux_facture` et `garder_montants_a_la_validation`. Aucune ne
+touche le socle. Relevés en production le 10/12/2026, en lecture seule, et égaux au dépôt : la dérive hors de la 301 (dont le fichier
+attend la levée des sorties), 310 fichiers et 310 migrations, `6500893b000f1a2518f54556a4b8b82f` ; l'inventaire, 4 228 objets en
+base, `e18b8b66c39934168dd8d2a9071e718f`, égal à l'export augmenté du fichier de la 301 (4 195 `8d4543e27702b2a6da880967767964c0`
+sans lui : les 33 objets de la n° 26) ; le socle, côté dépôt, 86 `12bb2d7b2eae7ab9f38461ec5f62019b`, inchangé. Leurs essais et
+`rls.sql` n'ont pas été rejoués lors du rangement (à jouer par la session principale). Leurs retours restent dans
+`supabase/preparees/retour/`, à coller (celui de la 311 refusé tant qu'une ligne porte une remise, celui de la 310 tant qu'une
+catégorie porte « taxable »).

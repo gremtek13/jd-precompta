@@ -161,7 +161,7 @@ vi.mock('../../lib/supabase', async () => {
 
 // ── Le jeu d'essai ───────────────────────────────────────────────────────────────────────────────────────────────────
 const HOTE = 'flux.plateforme-fictive.fr'
-const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }
+const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null }
 
 // Une facture validée de prestations de services à une entreprise, sans option pour les débits, émise après le
 // 01/09/2027 : son statut « Encaissée » est DÛ.

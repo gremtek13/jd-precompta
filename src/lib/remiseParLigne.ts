@@ -5,7 +5,7 @@ import { calculerLigne, type LigneCalculee } from './montantsFacture'
 // art. 267, II), la facture l'imprime (CGI, ann. II, art. 242 nonies A, I-9° ; C. com., art. L441-9, I) et la facture
 // électronique la transmet en remise de ligne (EN 16931, BG-27 : BT-136 le montant, BT-139 le motif ; BT-131 le net).
 //
-// La base fait ce calcul et ces refus — migration PRÉPARÉE n° 42, `remises_des_lignes`, pas appliquée : `centimes_ligne_remisee`
+// La base fait ce calcul et ces refus — migration n° 42, `remises_des_lignes`, en production depuis le 10/12/2026 (311) : `centimes_ligne_remisee`
 // (le calcul), `enregistrer_facture` (la forme de la saisie) et la garde `garder_remises_des_lignes` (sur quelle ligne, jusqu'où).
 // Ce module en est la jumelle, confrontée par remiseParLigne.test.ts (les mots, au texte de la préparée) et par
 // remiseParLigneBatterie.test.ts (le calcul, sur des milliers de lignes que la base a jugées). Depuis RL2, RL3 et RL5
@@ -19,8 +19,10 @@ import { calculerLigne, type LigneCalculee } from './montantsFacture'
 // dans ce sens ; dans le sens enregistré (celui de l'en-tête, négatif pour un avoir), le HT d'une ligne d'avoir remisée vaut
 // −(brut − remise).
 
-/** La migration `remises_des_lignes` (préparée n° 42) n'est pas en base : aucune lecture ni écriture d'une remise de ligne. */
-export const REMISES_DES_LIGNES_PREVUES = false
+/** La migration `remises_des_lignes` (préparée n° 42), en production depuis le 10/12/2026 (311, collée ; RL-migration (A)) : levé, la
+ *  remise d'une ligne se lit, se saisit et s'écrit. Baissé, l'état d'hier (aucune lecture ni écriture d'une remise), que les tests
+ *  jouent encore par leurs accesseurs tant que son code existe. */
+export const REMISES_DES_LIGNES_PREVUES = true
 
 /** Le plus grand montant de remise que la base reçoit, en centimes (sous 2⁵³ : un nombre du navigateur le tient exactement). */
 export const REMISE_MAXIMALE_CENTIMES = 9_000_000_000_000_000

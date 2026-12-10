@@ -60,6 +60,8 @@ beforeEach(() => {
     { id: `${t}-3`, dossier_id: 'd2', facture_id: 'f2' },
   ]]))
   faux.tables.factures_emises = [{ id: 'f1', dossier_id: 'd1' }, { id: 'f1b', dossier_id: 'd1' }, { id: 'f2', dossier_id: 'd2' }]
+  // La remise de chaque ligne, nulle comme la base la rend depuis `remises_des_lignes` (311) : la lecture la demande, drapeau levé.
+  faux.tables.facture_lignes = faux.tables.facture_lignes.map((l) => ({ ...l, remise_centimes: null }))
 })
 
 describe('lireLesVentesDuDossier', () => {

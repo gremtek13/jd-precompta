@@ -1268,7 +1268,7 @@ describe('RevisionTab, revue analytique — les ventes facturées', () => {
       date_prestation: null, acompte: false,
     }]
     faux.tables.facture_lignes = [{
-      id: 'lfs', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20,
+      id: 'lfs', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null,
       reprise_facture_id: null,
     }]
     faux.tables.encaissements_factures = [{
@@ -1321,7 +1321,7 @@ describe('RevisionTab, revue analytique — les ventes facturées', () => {
       tiers_nom: 'CLIENT D’AVANT', facture_origine_id: null, source_de_la_vente: false, nature_operation: 'services', option_debits: false,
       date_prestation: null,
     })
-    faux.tables.facture_lignes.push({ id: 'lfa', facture_id: 'fa', ordre: 1, designation: 'Prestation d’avant', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 })
+    faux.tables.facture_lignes.push({ id: 'lfa', facture_id: 'fa', ordre: 1, designation: 'Prestation d’avant', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null })
     faux.tables.encaissements_factures = [
       {
         id: 'enc', dossier_id: DOSSIER, facture_id: 'fs', date_encaissement: '2025-05-10', montant: 1200, moyen: 'virement',
