@@ -2539,6 +2539,25 @@ export const VISITES = [
       await page.getByRole('menuitem', { name: 'Encaissements', exact: true }).waitFor({ timeout: 10000 })
     },
   },
+  // LA REMISE D'UNE LIGNE (RL3 à RL5 ; `remises_des_lignes` en production depuis le 10/12/2026), sur l'atelier (d7) : l'aperçu de F2026-0031,
+  // dont la première ligne porte une remise et son motif sous sa désignation et le HT net dans sa colonne, puis le formulaire d'un
+  // brouillon de la même forme, sa colonne « Remise » et l'avis qui la suit.
+  {
+    dossier: 'd7', onglet: 'factures', nom: 'factures/apercu-remise', fenetre: FENETRE_FACTURE,
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await boutonDeFacture(page, 'F2026-0031', 'Aperçu').click()
+      await page.locator('[data-remise]').first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    dossier: 'd7', onglet: 'factures', nom: 'factures/formulaire-remise', fenetre: FENETRE_FACTURE,
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await page.locator('tr', { hasText: 'Brasserie des Monts' }).first().click()
+      await page.getByLabel('Remise, ligne 1').first().waitFor({ timeout: 10000 })
+    },
+  },
   // Les drapeaux du 04/12/2026 AVANT le lot 51 : `lot51/das2-a-deposer` fixe l'horloge de la page au 15/02/2027, et rien ne la
   // rend — après lui, l'exercice en cours est 2027, et le véhicule de 2026 de d7 ne se montre plus.
   ...VISITES_DES_DRAPEAUX_DU_4_DECEMBRE,

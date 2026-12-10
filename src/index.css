@@ -234,6 +234,9 @@ label.field input, label.field select, label.field textarea { font-weight: 400; 
    Une rangée qui tient déjà ne change pas : on ne passe à la ligne qu'à la largeur minimale des champs. */
 .field-row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .field-row .field { flex: 1; }
+/* Une liste déroulante aux options longues (« CARCDSF (chirurgiens-dentistes…) ») ne pousse pas la rangée hors du panneau : elle se rétrécit
+   à son champ, qui passe à la ligne comme les autres (banc, 768 px, onglet Cotisations). */
+.field-row .field select { width: 100%; min-width: 0; }
 /* Un bouton au bout d'une rangée de champs, aligné sur leur BAS plutôt que sur leur libellé. Une classe et
    non un `alignItems` en ligne : sur téléphone la rangée devient une colonne, où `flex-end` calerait les
    champs à DROITE, à la largeur de leur contenu — le style en ligne l'emporterait sur la règle mobile. */
