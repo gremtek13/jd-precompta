@@ -231,10 +231,11 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
    (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
    attendent encore leur paiement (DEMO2-Q4), les écarts entre la
-   2035 et les écritures, les dotations à écrire. Parmi les écarts, la sortie de la table (6.8) : la concordance ne reconnaît pas
-   encore l'écriture d'une sortie — ses deux lignes de charge s'y disent « sans justificatif », et la dotation de la table « sans
-   écriture » ; un reste connu de l'application (la concordance est l'un des moteurs que les sorties n'ont pas encore rejoints),
-   à dire si l'interlocuteur ouvre la carte, jamais à corriger en séance ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
+   2035 et les écritures, les dotations à écrire. La sortie de la table (6.8) ne fait plus d'écart : la concordance lit les sorties du
+   registre (10/12/2026) et la carte « Concordance avec les écritures » la dit à part, « Mise au rebut — Table fictive reprise
+   (15/10/2026) : -328,83 € » — la valeur nette passée au 657000, dont la 2035 ne compte que la dotation arrêtée à la veille, le résultat du
+   bien allant en CK. Restent deux écarts, voulus : la dotation de « Appareil fictif » (616,33 €, « sans écriture », les dotations de 2026
+   n'étant pas écrites) et la pièce Pharmadémo du 20/11/2026 (197,62 €, qui attend son paiement) ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
    médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 171 € (revenu brut social 40 771 € moins
