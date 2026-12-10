@@ -227,7 +227,15 @@ const RELEVE = (cloture) => 'Date;Libellé;Débit;Crédit\n'
 
 // La fiche d'un mouvement, ouverte par un clic sur sa ligne (sur téléphone aussi : la ligne repliée en fiche reste cliquable).
 async function ouvrirLeMouvement(page, libelle, { tous = false } = {}) {
-  if (tous) await page.getByRole('button', { name: 'Tous', exact: true }).first().click()
+  if (tous) {
+    // Sur téléphone, la fiche d'un mouvement flotte par-dessus la liste et reste ouverte d'un onglet à l'autre : le filtre « Tous »
+    // est dessous, atteint par le chemin réel — fermer la carte (« Fermer le panneau »), comme le ferait le cabinet.
+    if (telephone) {
+      const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true }).first()
+      if (await fermer.isVisible()) await fermer.click()
+    }
+    await page.getByRole('button', { name: 'Tous', exact: true }).first().click()
+  }
   await page.locator('tr.clickable', { hasText: libelle }).first().click()
   const fiche = page.locator('.fiche-mouvement').first()
   await fiche.getByText(libelle).first().waitFor({ timeout: 10000 })
