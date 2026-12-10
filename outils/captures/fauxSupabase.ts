@@ -26,6 +26,7 @@ import { COLONNE_DE_VERSION, TABLES_A_VERSION_TENUE } from '../../src/lib/versio
 import { ecritureDuForfait } from '../../src/lib/forfaitKilometrique'
 import { aPayerDe, declarationDeLaCa3, ecritureDeLaLiquidation, ecritureDuPaiementTva } from '../../src/lib/liquidationTva'
 import { calculerTotaux } from '../../src/lib/montantsFacture'
+import { totauxRemises } from '../../src/lib/remiseParLigne'
 import { lignesDeLaFinale, preparerAcompte, type AcompteValide, type DemandeAcompte, type LigneDuDevisPourAcompte } from '../../src/lib/acompteDevis'
 import { repartitionProposee, ttcParTaux } from '../../src/lib/encaissementsFactures'
 import { partsDuReleve } from '../../src/lib/partsDuReleve'
@@ -971,7 +972,7 @@ const ECRITURES_D10 = ecrituresDe(SOURCES_D10)
 // une transmission datée d'avant MAINTENANT est abandonnable le jour où le banc tourne, quel qu'il soit.
 const avantMaintenant = (minutes: number) => new Date(Date.parse(MAINTENANT) - minutes * 60_000).toISOString()
 
-type LigneSaisie = Pick<FactureLigne, 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva'>
+type LigneSaisie = Pick<FactureLigne, 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva'> & Partial<Pick<FactureLigne, 'remise_centimes' | 'remise_motif'>>
 
 const LIGNES_F12: LigneSaisie[] = [{
   designation: 'Soins infirmiers à domicile — tournées du matin et du soir auprès des patients du service, du 1er au 31 août 2026 (marché 2026-SSIAD-07)',
@@ -1132,6 +1133,31 @@ const FACTURES_D7: FactureEmise[] = [{
 }]
 
 const LIGNES_DES_FACTURES_D7: FactureLigne[] = lignesDeFacture('f7', LIGNES_F7)
+
+// LA REMISE D'UNE LIGNE (RL2 à RL5, `remises_des_lignes` en production depuis le 10/12/2026) : une facture de l'atelier dont la première
+// ligne porte une remise de 195,00 € et son motif, sous la désignation, la seconde n'en portant pas — l'aperçu imprime la remise sous la
+// ligne et le HT net dans la colonne ; les totaux (1 853,00 € HT, 356,39 € de TVA) se tirent des lignes NETTES, par le module de l'application.
+// Puis un brouillon de la même forme, dont le formulaire montre la colonne « Remise ». Fictifs.
+const LIGNES_REMISEES: LigneSaisie[] = [
+  {
+    designation: 'Mission de conseil — audit des processus de facturation, du 5 au 9 octobre 2026',
+    quantite: 3, prix_unitaire_ht: 650, taux_tva: 20, remise_centimes: 19500, remise_motif: 'Fidélité — contrat annuel',
+  },
+  { designation: 'Livret de synthèse remis aux participants — quatre exemplaires imprimés', quantite: 4, prix_unitaire_ht: 24.5, taux_tva: 5.5 },
+]
+const totauxDesRemises = (lignes: LigneSaisie[]) => totauxRemises(lignes.map((l) => ({ ...l, remise_centimes: l.remise_centimes ?? null, remise_motif: l.remise_motif ?? null })), false)
+const FACTURE_REMISEE: FactureEmise = {
+  ...FACTURES_D7[0], id: 'f7r', numero: 'F2026-0031', date_emission: '2026-10-12', date_echeance: '2026-11-12',
+  tiers_nom: 'Imprimerie du Rhône SAS', tiers_adresse: '8 quai des Teinturiers\n69002 Lyon', tiers_siret: '44412345600019',
+  ...totauxDesRemises(LIGNES_REMISEES), tiers_siren: '444123456', tiers_adresse_electronique: '444123456',
+  created_at: '2026-10-12T09:20:00Z', validated_at: '2026-10-12T09:41:00Z', date_prestation: '2026-10-09',
+}
+const BROUILLON_REMISE: FactureEmise = {
+  ...FACTURE_REMISEE, id: 'f7b', numero: null, statut: 'brouillon', date_emission: '2026-10-14', date_echeance: null,
+  tiers_nom: 'Brasserie des Monts SARL', tiers_siret: '66612345800015', tiers_siren: '666123458', tiers_adresse_electronique: '666123458',
+  valide_par: null, validated_at: null,
+}
+const LIGNES_DES_REMISES: FactureLigne[] = [...lignesDeFacture('f7r', LIGNES_REMISEES), ...lignesDeFacture('f7b', LIGNES_REMISEES)]
 
 // LES ENCAISSEMENTS DE CETTE FACTURE (ligne 28.5, étape d3) : un virement de 1 000,00 € — la facture est « Encaissée en
 // partie » —, et un chèque de 500,00 € RETIRÉ, que la fenêtre montre marqué, sans bouton. Aucun ne cite de mouvement :
@@ -3213,12 +3239,12 @@ const TABLES: Record<string, Ligne[]> = {
     }
   }),
   devis_factures: [],
-  factures_emises: [FACTURE_FIGEE_D1, ...FACTURES_D1, ...FACTURES_D7, FACTURE_F8, FACTURE_F9, ...(SANS_FACTURE_2027 ? [] : [FACTURE_E1]), ...FACTURES_D12].map((f) => ({ ...f })),
+  factures_emises: [FACTURE_FIGEE_D1, ...FACTURES_D1, ...FACTURES_D7, FACTURE_REMISEE, BROUILLON_REMISE, FACTURE_F8, FACTURE_F9, ...(SANS_FACTURE_2027 ? [] : [FACTURE_E1]), ...FACTURES_D12].map((f) => ({ ...f })),
   facture_lignes: [
-    ...LIGNES_FIGEES_D1, ...LIGNES_DES_FACTURES_D1, ...LIGNES_DES_FACTURES_D7, ...LIGNES_DE_F8, ...LIGNES_DE_F9, ...(SANS_FACTURE_2027 ? [] : lignesDeFacture(ER.V1, LIGNES_E1)),
+    ...LIGNES_FIGEES_D1, ...LIGNES_DES_FACTURES_D1, ...LIGNES_DES_FACTURES_D7, ...LIGNES_DES_REMISES, ...LIGNES_DE_F8, ...LIGNES_DE_F9, ...(SANS_FACTURE_2027 ? [] : lignesDeFacture(ER.V1, LIGNES_E1)),
     ...LIGNES_DES_FACTURES_D12,
     // Depuis le 10/12/2026 (RL2, `remises_des_lignes` en production), l'écran lit la remise de chaque ligne et se ferme devant une
-    // colonne absente : aucune ligne du banc n'est remisée, la colonne est donc posée nulle.
+    // colonne absente : seules les lignes de `LIGNES_DES_REMISES` sont remisées, la colonne est posée nulle sur les autres.
   ].map((l) => ({ remise_centimes: null, remise_motif: null, ...l })),
   statuts_factures_recus: STATUTS_D7.map((s) => ({ ...s })),
   transmissions_factures: [...TRANSMISSIONS_D1, ...TRANSMISSIONS_D7].map((t) => ({ ...t })),
