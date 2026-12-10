@@ -60026,3 +60026,9 @@ dernière rangée du corps. (3) `.badge-sans-coupure` sur « Sorti le … ». (4
 (`etatDeLaSortieEcrite.test.ts`). (5) Une minuscule après « : » dans la phrase de l'article 151 septies (la phrase n'est pas une copie d'un texte
 SQL). (6) `gestes.mjs` : « Sortir ce bien », « Écrire la sortie », « Retirer la sortie » ; le faux sert `ecrire_sortie_d_immobilisation` et
 date `modifiee_le` à l'insertion. Non vérifié : un refus de la base (aucun geste ne le joue).
+
+### 10/12/2026 — Deux fautes du banc d'écran sur `main`, toutes deux du banc
+`gestes.mjs 1440` : `gestes/client-facture` attendait « F2026-0010 ». Le faux numérote au plus fort numéro servi + 1 (`numeroDuBanc`) ; la facture `f7r` (F2026-0031, la remise d'une ligne, commit 33bedea9) a porté le plus fort du dossier d7 à 31 : la suivante est F2026-0032, attendue désormais, avec sa raison en commentaire.
+`fenetres.mjs`, passe complète : `factures/formulaire-remise` jugée en faute (focus rendu au document, ouvreur relevé « Aperçu »), jouée seule sans faute. Cause : le relevé de l'ouvreur gardait le dernier élément focalisable cliqué ; la visite ouvre le formulaire par un clic sur la ligne d'un tableau (non focalisable), et `goto` d'un même document ne changeant que le fragment ne recharge pas la page, d'où l'« Aperçu » de la visite d'avant. Le relevé met désormais l'ouvreur à nul sur tout `pointerdown` hors d'un élément focalisable ; seule, la visite se note « ouvreur non relevé », comme les autres ouvertures par ligne.
+Aucun défaut de l'application ni du faux autre que ce numéro attendu ; le contrôle (focus dans la fenêtre, Tab, Échap, retour à l'ouvreur) n'est pas affaibli, une visite n'est pas sautée.
+Avant : gestes 1 faute ; fenêtres 1 faute sur 66. Après : gestes 84 joués, 0 faute ; fenêtres 0 faute sur 66.

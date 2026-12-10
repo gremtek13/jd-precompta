@@ -61,8 +61,9 @@ await contexte.addInitScript(() => {
   const DIALOGUE = '[role="dialog"], [role="alertdialog"]'
   let dernier = null
   const noter = (e) => {
-    const cible = e.target instanceof Element ? e.target.closest(FOCALISABLE) : null
-    if (cible) dernier = cible
+    // Un clic sur ce qui ne se focalise pas (la ligne d'un tableau) efface l'ouvreur : sinon celui d'une visite d'avant, resté dans
+    // la page (un `goto` qui ne change que le fragment ne la recharge pas), passerait pour l'ouvreur de cette fenêtre-ci.
+    dernier = e.target instanceof Element ? e.target.closest(FOCALISABLE) : null
   }
   document.addEventListener('pointerdown', noter, true)
   document.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') noter(e) }, true)
