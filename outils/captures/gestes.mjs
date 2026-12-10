@@ -1112,7 +1112,8 @@ const GESTES = [
       await page.locator('td[data-libelle="PU HT"] input').first().waitFor({ timeout: 10000 })
       const n = (await journal(page)).length
       await doubleClic(page.getByRole('button', { name: 'Valider la facture', exact: true }))
-      await ligneDeFacture(page, 'Cabinet Fictif Durand').getByText('F2026-0010').waitFor({ timeout: 10000 })
+      // La série du client part de sa plus forte facture servie par le faux (F2026-0031, `f7r`, la remise d'une ligne) : la suivante.
+      await ligneDeFacture(page, 'Cabinet Fictif Durand').getByText('F2026-0032').waitFor({ timeout: 10000 })
       await uneSeuleFois(page, n, 'rpc enregistrer_facture')
       if (alertes.length === 0) throw new Error('la validation du client part sans confirmation')
     },
