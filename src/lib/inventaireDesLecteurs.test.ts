@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import type { BanquesDuDossier } from './banqueDuMouvement'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { calculerDeclaration2035 } from './declaration2035'
 import { analyserEcritures, ecrituresSansObjet } from './ecritures'
@@ -175,7 +175,7 @@ describe('la concordance de la 2035 ne se calcule qu’en trésorerie, où la ba
       PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     const c = concordance2035(declaration, [...CONSTATATIONS], {
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set(),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(false)
     expect(c.ecarts.length).toBeGreaterThan(0)
   })

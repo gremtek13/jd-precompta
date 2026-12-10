@@ -4,7 +4,7 @@ import { ecritureDuMouvement } from './affectationBanque'
 import { paiementNet, soldeDesPaiements } from './alignementBanque'
 import { calculerDeclaration2035 } from './declaration2035'
 import { CASES_2035, casesNegatives, valeursDesCases } from './cases2035'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerCa3, type DonneesTva } from './declarationTva'
 import { lignesPourPiece, type LigneAGenerer } from './ecritures'
 import type { ModeleComptable } from './engagement'
@@ -61,7 +61,7 @@ const brouillon = (
 const concordance = (d: ReturnType<typeof exonere>, ecritures: EcritureBrouillon[], pieces: Piece[] = []) => concordance2035(
   d, ecritures,
   { piecesValidees: new Set(pieces.map((p) => p.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-  null,
+  null, SORTIES_ABSENTES_DE_LA_CONCORDANCE,
 )
 
 describe('relecture — les honoraires rétrocédés (ligne 3, AC) et les débours (ligne 2, AB)', () => {

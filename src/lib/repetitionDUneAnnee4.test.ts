@@ -46,7 +46,7 @@ import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { mouvementsDeCloture, ouvertureDeLExercice, soldesAReporter } from './reportDesSoldes'
 import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser } from './ecritures'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { mouvementsClassesParEncaissements } from './ecrituresVentesFactureesEcran'
 import { CHAMPS_BNC_NON_EXPORTES, numeroterFec } from './fec'
 import { defautsDeNumerotation } from './validationExercice'
@@ -807,7 +807,7 @@ describe.each(GRAINES)('la frontière de l’exercice, sur l’année tirée (gr
     const concordance = concordance2035(d2025SansJanvier, [...k.brouillon, ...brouillon], {
       piecesValidees: new Set(pieces.map((p) => p.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
       mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(releve2025),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(concordance.concorde).toBe(false)
     expect(concordance.ecarts.map((x) => `${x.source?.type} ${x.source && 'id' in x.source ? x.source.id : '—'} ${x.motif}`).sort())
       .toEqual([`piece ${carte.id} piece_sans_paiement`, `piece ${cheque.id} piece_sans_paiement`].sort())

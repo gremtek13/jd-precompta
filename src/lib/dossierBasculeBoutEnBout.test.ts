@@ -2,7 +2,7 @@ import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerCa3, type DeclarationCa3 } from './declarationTva'
 import { calculerDeclaration2035, type EcrituresDesVentesDeLa2035 } from './declaration2035'
 import { fraisDesMouvements } from './ecrituresVentesFacturees'
@@ -71,7 +71,7 @@ describe.each(PLANS)('un dossier basculé, de bout en bout — %s', (_, plan) =>
     expect([...new Set(declaration.contributions.map((c) => c.compte))]).toEqual([plan.prestations_de_services])
     const c = concordance2035(declaration, brouillon, {
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts).toEqual([])
     expect(c.concorde).toBe(true)
     expect(c.ecritures).toEqual({ recettes: 183.33, depenses: 0, resultat: 183.33 })
@@ -106,7 +106,7 @@ describe.each(PLANS)('un dossier basculé, de bout en bout — %s', (_, plan) =>
     const declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: composition(sources, 'tresorerie', plan) }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
     const c = concordance2035(declaration, sansE2, {
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts.map((e) => [e.cle, e.motif])).toEqual([['encaissement:e2', 'vente_facturee_non_ecrite']])
     const ca3 = calculerCa3({ pieces: [], paiements: paiementsDesPieces([], [], [], []), pieceIdsImmobilisees: new Set(), releve: [], ventesFacturees: ventes, caisse: CAISSE_ABSENTE, partsPersonnelles: PARTS_PERSONNELLES_ABSENTES }, Q4, false, 0, 0)
     expect(enregistrement(ca3, etats)).toMatch(/l’encaissement du 21\/11\/2025 de la facture F2025-0002 .*\(à écrire\)/)
@@ -152,7 +152,7 @@ describe.each(PLANS)('les frais d’un mouvement d’encaissements, de bout en b
     expect(declaration.totalDepenses).toBe(4)
     const conc = concordance2035(declaration, brouillon, {
       piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(conc.ecarts).toEqual([])
     expect(conc.ecritures).toEqual({ recettes: 183.33, depenses: 4, resultat: 179.33 })
   })
@@ -247,7 +247,7 @@ describe.each(PLANS)('composer, écrire, numéroter : la demande de validation d
       declaration = calculerDeclaration2035(2025, [], [], [], [], [], true, paiementsDesPieces([], [], [], []), [], [], plan, ventes, { etat: 'composees', composition: c }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
       concordance = concordance2035(declaration, brouillon, {
         piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(sources.mouvements),
-      }, null)
+      }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     }
     const etat = prealablesDeValidation(ouvert({ declaration, concordance }))
     return { c, brouillon, lignes, etat, ouvert }

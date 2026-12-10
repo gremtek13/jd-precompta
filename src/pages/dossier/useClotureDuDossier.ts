@@ -13,7 +13,7 @@ import {
   incoherencesDesCases, partDeBKDesEcrituresLibres, partDeBKSansNature, valeursDesCases } from '../../lib/cases2035'
 import {
   type CarburantSousLeBareme, type DoublonFraisVehicule, type IncoherenceCase, type PosteNonRattache } from '../../lib/cases2035'
-import { comptesPartagesEntreCases, concordance2035 } from '../../lib/concordance2035'
+import { comptesPartagesEntreCases, concordance2035, sortiesDeLaConcordance } from '../../lib/concordance2035'
 import { immobilisationsSansJustificatif } from '../../lib/controles'
 import { lireAnneesCloturees } from '../../lib/clotureExercice'
 import { anneesDesRattachements, paiementsDesPieces, rattachements } from '../../lib/rattachement'
@@ -821,9 +821,12 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // classent, lus avec tous les mouvements, disent qu'une écriture de frais que la 2035 ne compte plus est à reprendre.
     const idsPiecesValidees = new Set(piecesValidees.map((p) => p.id))
     const mouvementsDesVentesFacturees = mouvementsClassesParEncaissements(toutesLesLignes)
-    const concordances = new Map(declarations.map((d) => [d.annee, {
+    // Et les sorties du registre que la 2035 a reçues (conception 63) : l'écriture d'une sortie s'y rapproche de la dotation de son
+    // bien, la valeur nette et le prix qu'elle porte en plus dits à part. Aucune 2035 sans elles (`declarations` vide).
+    const concordances = new Map(sorties === null ? [] : declarations.map((d) => [d.annee, {
       concordance: concordance2035(d, ecritures, {
-        piecesValidees: idsPiecesValidees, piecesImmobilisees: pieceIdsImmobilisees, mouvementsDesVentesFacturees }, ouverture),
+        piecesValidees: idsPiecesValidees, piecesImmobilisees: pieceIdsImmobilisees, mouvementsDesVentesFacturees }, ouverture,
+      sortiesDeLaConcordance(sorties, immobilisations, modele.plan)),
       comptesPartages: comptesPartagesEntreCases(d) }]))
 
     // UNE CASE NÉGATIVE NE SE DÉPOSE PAS : un poste que ses remboursements font passer sous zéro garde son signe,

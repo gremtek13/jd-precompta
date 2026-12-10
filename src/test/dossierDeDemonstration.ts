@@ -35,7 +35,7 @@ import { banqueDesLecteurs, banquesDuDossier } from '../lib/banqueDuMouvement'
 import { ecritureDeLOperation } from '../lib/caisse'
 import { valeursDesCases } from '../lib/cases2035'
 import { ecritureDuCompteDeBilan } from '../lib/compteDeBilan'
-import { concordance2035, type Concordance2035 } from '../lib/concordance2035'
+import { concordance2035, type Concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../lib/concordance2035'
 import { operationsDeCaisseDuDossier, operationsPourLesControles } from '../lib/controlesDeLaCaisse'
 import { cotisationsComptees, ecritureDeLaCotisation } from '../lib/cotisationRapprochee'
 import { calculerDeclaration2035, type Declaration2035 } from '../lib/declaration2035'
@@ -501,7 +501,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
   const concordance2025 = concordance2035(declaration2025, ecritures.filter((e) => e.date.startsWith('2025-')), {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignes),
-  }, null)
+  }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
 
   const banque = banqueDesLecteurs(PLAN, banques)
   const checklist = pointsDeLaChecklist({

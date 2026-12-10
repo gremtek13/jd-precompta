@@ -21,7 +21,7 @@ import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { valeursDesCases } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
-import { concordance2035 } from '../../src/lib/concordance2035'
+import { concordance2035, sortiesDeLaConcordance } from '../../src/lib/concordance2035'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
@@ -174,7 +174,7 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null)
+  }, null, sortiesDeLaConcordance(sortiesDuDossier(lu), lu.immobilisations, PLAN_DU_DOSSIER))
   // L'émetteur que la facture a figé (le SIRET du dossier depuis DEMO-DONNEES), lu tel quel, comme la Checklist le lit.
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: (f as { emetteur_siret?: string | null }).emetteur_siret ?? null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({

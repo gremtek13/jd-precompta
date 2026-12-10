@@ -11,7 +11,7 @@ import {
 } from './prealablesValidation'
 import { calculerDeclaration2035, type Declaration2035 } from './declaration2035'
 import { incoherencesDesCases, valeursDesCases } from './cases2035'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { ecritureDuPaiementPersonnel } from './cotisationPersonnelle'
 import { cotisationsComptees } from './cotisationRapprochee'
 import { paiementsDesPieces, type PartEncaissee } from './rattachement'
@@ -201,7 +201,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
   const concordance = concordance2035(
     declaration, base.ecritures,
     { piecesValidees: new Set(base.piecesValidees.map((p) => p.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-    ouverture,
+    ouverture, SORTIES_ABSENTES_DE_LA_CONCORDANCE,
   )
   return { ...base, declaration, concordance }
 }
@@ -1235,7 +1235,7 @@ describe('prealablesDeValidation — une échéance payée depuis le compte pers
     const concordance = concordance2035(
       declaration, d.ecritures,
       { piecesValidees: new Set(d.piecesValidees.map((p) => p.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-      null,
+      null, SORTIES_ABSENTES_DE_LA_CONCORDANCE,
     )
     return { ...d, declaration, concordance }
   }
@@ -1898,7 +1898,7 @@ describe('prealablesDeValidation — les ventes facturées d’un dossier bascul
     const concordance = concordance2035(declaration, base.ecritures, {
       piecesValidees: new Set(), piecesImmobilisees: new Set(),
       mouvementsDesVentesFacturees: new Set(sources.mouvements.filter((m) => m.encaissements_de_factures).map((m) => m.id)),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     return { ...base, declaration, concordance }
   }
   const bloquants = (d: DonneesDeValidation) => prealablesDeValidation(d).prealables.filter((p) => p.bloquant).map((p) => p.id)
