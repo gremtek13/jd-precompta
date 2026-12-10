@@ -3499,7 +3499,7 @@ function gabaritDe(table: string): Ligne {
   if (!modele) return {}
   const maintenant = new Date().toISOString()
   return Object.fromEntries(Object.entries(modele).map(([k, v]) => [
-    k, typeof v === 'boolean' ? false : ['created_at', 'updated_at', 'cree_le'].includes(k) ? maintenant : null,
+    k, typeof v === 'boolean' ? false : ['created_at', 'updated_at', 'cree_le', 'modifiee_le'].includes(k) ? maintenant : null,
   ]))
 }
 function ligneNeuve(table: string, valeurs: Ligne): Ligne {
@@ -3639,6 +3639,16 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
       const date = `${args.p_annee}-12-31`
       const neuves = lignesDuBrouillonDe(bien.dossier_id, date, args.p_ecritures, { immobilisation_id: bien.id })
       TABLES.ecritures_brouillon = [...brouillon().filter((b) => !(b.immobilisation_id === bien.id && b.date === date && b.piece_id == null)), ...neuves]
+      data = null
+      break
+    }
+    // L'ÉCRITURE DE LA SORTIE D'UN BIEN (SORTIE3), d'après `ecrire_sortie_d_immobilisation` : celle d'hier de la même sortie remplacée
+    // par ce que l'écran compose, au jour de la sortie, sans pièce ni mouvement ; une liste vide la retire. Jamais ses vérifications.
+    case 'ecrire_sortie_d_immobilisation': {
+      const sortie = (TABLES.sorties_d_immobilisations ?? []).find((x) => x.id === args.p_sortie_id)
+      if (!sortie) return null
+      const neuves = lignesDuBrouillonDe(sortie.dossier_id, sortie.date_sortie, args.p_ecritures, { sortie_id: sortie.id })
+      TABLES.ecritures_brouillon = [...brouillon().filter((b) => b.sortie_id !== sortie.id), ...neuves]
       data = null
       break
     }

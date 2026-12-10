@@ -2,6 +2,7 @@ import { ecritureDeLaSortie, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, type ComptesDeLaS
 import { centimesExacts } from './encaissementsFactures'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
+import { accorderLeGroupe, formeDuGroupe } from './pluriel'
 import { sortieAJugerDeLaLigne } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { EcritureBrouillon, Immobilisation, ModeComptable } from './types'
@@ -142,7 +143,7 @@ export function libelleDuGesteDeLaSortie(e: EtatDeLaSortieEcrite): string | null
 /** La phrase de l'état, sous le calcul de la sortie. */
 export function phraseDeLaSortieEcrite(e: EtatDeLaSortieEcrite): string {
   switch (e.etat) {
-    case 'a_ecrire': return `L’écriture de la sortie n’est pas encore au brouillon : ${e.lignes.length} ligne(s) au journal des opérations diverses, datée(s) du jour de la sortie.`
+    case 'a_ecrire': return `L’écriture de la sortie n’est pas encore au brouillon : ${accorderLeGroupe(e.lignes.length, 'ligne[s]')} au journal des opérations diverses, ${formeDuGroupe(e.lignes.length, 'datée[s]')} du jour de la sortie.`
     case 'a_reecrire': return 'L’écriture de la sortie au brouillon ne correspond plus au bien ou à la sortie, qui ont changé depuis : réécrivez-la.'
     case 'a_retirer': return 'La sortie précède l’ouverture du dossier, ou son bien n’attend plus d’écriture : celle du brouillon est à retirer.'
     case 'a_jour': return 'L’écriture de la sortie est au brouillon, à jour.'

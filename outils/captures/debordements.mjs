@@ -767,10 +767,11 @@ const VISITES_DU_LOT_50 = [
 // cabinet infirmier ce qui les fait paraître, puis se retire. Le point de la DAS2 ne se dit qu'avant la date limite des versements de
 // l'an dernier : sa visite, la DERNIÈRE du groupe, fige l'horloge au 15 février 2027 — juste avant les visites de l'e-reporting, qui
 // posent la leur. Placées après le menu de ligne des factures, avant l'e-reporting.
-// LES ÉCRANS DERRIÈRE LES DRAPEAUX DES MIGRATIONS PRÉPARÉES DU 04/12/2026, éprouvés au banc avant leur levée : chaque visite ne se
-// joue que servie avec son drapeau (`BANC_DRAPEAUX=SORTIE_D_IMMOBILISATION_PREVUE,ECRITURES_DES_SORTIES_PREVUES,VEHICULES_AU_REEL_PREVUS,
-// PART_NON_DEDUCTIBLE_PREVUE,DEDUCTIONS_DU_MEDECIN_PREVUES,CASES_SCM_ET_ETABLISSEMENT_PREVUES,SAISIES_2035_EXPORTEES`),
-// sinon « non jouée (drapeau baissé) », hors du total ; celle du journal des exports se joue toujours depuis que son drapeau est levé
+// LES ÉCRANS DERRIÈRE LES DRAPEAUX DES MIGRATIONS PRÉPARÉES DU 04/12/2026, éprouvés au banc avant leur levée : la sortie d'un bien, le
+// véhicule aux frais réels, la part non déductible et les déductions du médecin sont LEVÉS dans `src/` (10/12/2026) : leurs visites se
+// jouent servi nu, sans `drapeau:` ; seules celles dont la constante est encore baissée (les cases CD et CG, `CASES_SCM_ET_ETABLISSEMENT_PREVUES`,
+// et les saisies de la 2035, `SAISIES_2035_EXPORTEES`) ne se jouent que servies avec leur drapeau (`BANC_DRAPEAUX=…`), sinon « non jouée
+// (drapeau baissé) », hors du total ; celle du journal des exports se joue toujours depuis que son drapeau est levé
 // (`JOURNAL_DES_EXPORTS_PREVU`, 07/12/2026, sa migration en production, 298). Le faux Supabase sert leurs tables sous le même drapeau : la sortie du scooter de
 // tournée (d1), la berline louée de l'atelier aux frais réels (d7), la part d'usage personnel de l'abonnement téléphonique (p1), la
 // généraliste d13 et ses déductions, les cases CD et CG, un export ACD noté.
@@ -785,7 +786,7 @@ async function sortieOuverte(page, libelle, bouton) {
 
 const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
   {
-    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortie-d-un-bien', drapeau: 'SORTIE_D_IMMOBILISATION_PREVUE',
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortie-d-un-bien',
     apres: async (page) => {
       await sortieOuverte(page, 'Scooter de tournée', 'Sortie')
       const calcul = page.getByRole('table', { name: 'Calcul de la sortie de Scooter de tournée' })
@@ -794,7 +795,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortir-un-bien', drapeau: 'SORTIE_D_IMMOBILISATION_PREVUE',
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/sortir-un-bien',
     apres: async (page) => {
       await sortieOuverte(page, 'Fauteuil de soins', 'Sortir ce bien')
       const date = page.getByLabel(/^Date de sortie/)
@@ -805,7 +806,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/ecriture-de-la-sortie', drapeau: 'ECRITURES_DES_SORTIES_PREVUES',
+    dossier: 'd1', onglet: 'immobilisations', nom: 'drapeaux/ecriture-de-la-sortie',
     apres: async (page) => {
       await sortieOuverte(page, 'Scooter de tournée', 'Sortie')
       const phrase = page.locator('[data-ecriture-de-la-sortie]')
@@ -814,7 +815,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd7', onglet: 'informations', nom: 'drapeaux/vehicules-au-reel', drapeau: 'VEHICULES_AU_REEL_PREVUS',
+    dossier: 'd7', onglet: 'informations', nom: 'drapeaux/vehicules-au-reel',
     apres: async (page) => {
       const titre = page.getByText(/^Véhicules aux frais réels \(plafond/).first()
       await titre.waitFor({ timeout: 20000 })
@@ -823,7 +824,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd7', onglet: 'cloture', nom: 'drapeaux/vehicules-de-la-case-cc', drapeau: 'VEHICULES_AU_REEL_PREVUS',
+    dossier: 'd7', onglet: 'cloture', nom: 'drapeaux/vehicules-de-la-case-cc',
     apres: async (page) => {
       const ligne = page.getByText(/^Berline en location longue durée :/).first()
       await ligne.waitFor({ timeout: 20000 })
@@ -831,7 +832,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/part-non-deductible', drapeau: 'PART_NON_DEDUCTIBLE_PREVUE',
+    dossier: 'd1', onglet: 'pieces', nom: 'drapeaux/part-non-deductible',
     apres: async (page) => {
       const fermer = page.getByRole('button', { name: 'Fermer le panneau', exact: true })
       if (await fermer.count()) await fermer.first().click()
@@ -842,7 +843,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin', drapeau: 'DEDUCTIONS_DU_MEDECIN_PREVUES',
+    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin',
     apres: async (page) => {
       const titre = page.getByText(/^Déductions du médecin conventionné — 2026/).first()
       await titre.waitFor({ timeout: 20000 })
@@ -850,7 +851,7 @@ const VISITES_DES_DRAPEAUX_DU_4_DECEMBRE = [
     },
   },
   {
-    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin-modifier', drapeau: 'DEDUCTIONS_DU_MEDECIN_PREVUES',
+    dossier: 'd13', onglet: 'cloture', nom: 'drapeaux/deductions-du-medecin-modifier',
     apres: async (page) => {
       const titre = page.getByText(/^Déductions du médecin conventionné — 2026/).first()
       await titre.waitFor({ timeout: 20000 })

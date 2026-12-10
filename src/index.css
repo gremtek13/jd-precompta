@@ -286,6 +286,7 @@ summary { font-size: 0.875rem; cursor: pointer; }
      sombre, où un aplat pâle seul se fond dans la carte. */
   box-shadow: inset 0 0 0 1px color-mix(in srgb, currentColor 18%, transparent);
 }
+.badge-sans-coupure { white-space: nowrap; }
 .badge-warning { background: var(--color-warning-light); color: var(--color-warning); }
 .badge-ok { background: var(--color-primary-light); color: var(--color-primary); }
 .badge-neutral { background: var(--color-neutral-bg); color: var(--color-neutral-text); }
@@ -361,7 +362,9 @@ th[aria-sort="descending"] .tri-en-tete::after { content: '▼'; content: '▼' 
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-xs);
 }
 .tri-replie select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-tr:last-child td { border-bottom: none; }
+/* La dernière rangée n'a pas de filet — la sienne seule : `>` et non un descendant, car une fiche posée dans une cellule de cette
+   rangée (la sortie d'un bien, sous la ligne du registre) porte ses propres tableaux, dont les filets disparaissaient. */
+tr:last-child > td, tbody tr:last-child > th { border-bottom: none; }
 tbody tr { transition: background-color var(--duree) var(--ease); }
 tbody tr:hover { background: var(--color-surface-2); }
 tr.clickable { cursor: pointer; }

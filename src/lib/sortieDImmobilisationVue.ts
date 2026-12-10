@@ -240,7 +240,8 @@ export function exerciceEtProposition(
 
 /** La proposition de l'article 151 septies, dite ; elle ne s'applique que par la case, gardée avec la sortie. */
 export function phraseDeLaProposition(p: PropositionDe151Septies, motifDeLecture: string | null): string {
-  if (!p.proposee) return `Article 151 septies : ${p.motif}${motifDeLecture ? ` (À la lecture : ${motifDeLecture}.)` : ''}`
+  // Une minuscule après les deux-points, sauf nom propre : les motifs sont des phrases, qu'aucun ne commence par un nom propre.
+  if (!p.proposee) return `Article 151 septies : ${p.motif.charAt(0).toLowerCase()}${p.motif.slice(1)}${motifDeLecture ? ` (à la lecture : ${motifDeLecture}.)` : ''}`
   const taux = p.totale ? 'en totalité' : `à hauteur de ${p.taux.numerateur}/${p.taux.denominateur}`
   return `Article 151 septies : l’exercice remplit les conditions d’une exonération ${taux} — ${euros(p.courtTermeExonere)} à court `
     + `terme, ${euros(p.longTermeExonere)} à long terme. ${PHRASE_DU_CHOIX_DE_L_EXONERATION}`
