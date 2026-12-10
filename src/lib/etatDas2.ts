@@ -40,7 +40,14 @@
 //   - les postes : les honoraires rétrocédés (case AC) et les honoraires ne constituant pas des rétrocessions (ligne 21, sous BH).
 //     Aucune catégorie de l'application ne distingue les commissions ni les courtages : ils ne sont pas cherchés, et l'écran le
 //     dit. Les redevances de collaboration (BW) restent dehors : le référentiel les range dans les sommes à déclarer avec un
-//     point d'interrogation (GRP-051), quand la doctrine les dit des loyers (GRP-042) — une question au cabinet ;
+//     point d'interrogation (GRP-051), quand la doctrine les dit des loyers (GRP-042). DAS2-Q2 (B), réponse du cabinet : une
+//     colonne à elles « après confirmation par une source publique ». Relu le 10/12/2026, aucune ne la donne :
+//     BOI-BNC-SECT-70-30 (12/09/2012) § 20, côté collaborateur, « des loyers versés en contrepartie » des locaux, du matériel et
+//     d'une partie de la clientèle, qui « ne sauraient, en aucune façon, s'analyser en des rétrocessions d'honoraires », et § 10,
+//     côté titulaire, des « recettes commerciales » ; BOI-BIC-DECLA-30-70-20 (12/02/2025) § 270 vise les rémunérations d'actes
+//     non commerciaux et § 290 écarte des sommes de relations commerciales, sans nommer ni loyer ni redevance de collaboration ;
+//     seule l'actualité ACTU-2014-00236 les dit « rétrocessions d'honoraires », pour la CVAE seule (CGI, art. 1586 sexies). La
+//     colonne n'est donc pas écrite : une question au cabinet (DAS2Q2-Q1) ;
 //   - la date limite retenue est la plus prudente des deux dates de la tolérance : le deuxième jour ouvré qui suit le 1er mai
 //     (la date de la 2035 sans ses quinze jours de télédéclaration), le principe restant janvier [B400].
 //
