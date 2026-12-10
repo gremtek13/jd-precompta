@@ -648,7 +648,10 @@ describe('les essais de la base, rejoués en production', () => {
     // Dix-neuf le 10/12/2026 : `remisesDesLignes` et `natureTaxableDesRecettes` sortis, leurs migrations en production (311 et 310,
     // collées par le cabinet) ; aucun ne cherche un semis ni le super-utilisateur, ils se jouent comme des essais de la production.
     // Restent « apres » : `factureInternationale` (e7a) et `identifiantDuFichierEreporting`, préparées, pas appliquées.
-    expect(cas.length).toBe(19)
+    // Vingt le 10/12/2026 : `factureDejaPayee` (MANQ2-Q1 (A), `facture_deja_payee`, préparée 44) entré dans la famille « apres »,
+    // après sa migration préparée ; 26 verdicts justes sur une copie de la réplique à 314 munie d'elle (8 mutations sur 8 qui
+    // mordent), sa ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(20)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

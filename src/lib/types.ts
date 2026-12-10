@@ -1438,6 +1438,12 @@ export interface FactureEmise {
   client_pays?: string | null
   client_numero_tva?: string | null
   regime_international?: RegimeInternational | null
+  // LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION (MANQ2-Q1 (A) ; migration `facture_deja_payee`, PRÉPARÉE n° 44, PAS APPLIQUÉE ;
+  // `FACTURE_DEJA_PAYEE_PREVUE`, lib/factureDejaPayee.ts) : la case que coche celui qui valide, figée avec la facture ; vraie,
+  // la facture électronique part sous le cadre B2, S2 ou M2. Jamais sur un avoir (`factures_emises_deja_payee_d_une_facture`).
+  // NOT NULL, défaut faux en base ; facultative ici tant que la migration n'y est pas : absente, la facture ne s'est pas dite
+  // déjà payée.
+  deja_payee?: boolean
 }
 
 // Le régime de l'opération d'une facture à un client établi hors de France (étape e7a) : une VALEUR, d'où l'application

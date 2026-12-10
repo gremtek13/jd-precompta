@@ -11,6 +11,7 @@ import * as statut from './statutTva'
 import * as emetteur from './nomDeLEmetteur'
 import * as remise from './remiseParLigne'
 import { REMISES_DES_LIGNES_PREVUES } from './remiseParLigne'
+import { FACTURE_DEJA_PAYEE_PREVUE } from './factureDejaPayee'
 import type { ArticleExoneration, FactureEmise, FactureLigne, StatutTva } from './types'
 
 // LES FONCTIONS QUI TRANSMETTENT UNE FACTURE (superpdp-emit, plateforme-agreee) RECOPIENT TROIS BLOCS DE
@@ -108,6 +109,8 @@ function horsDesBlocs(source: string, blocs: string[]): string {
 }
 
 type Execute = typeof montants & typeof remise & typeof statut & typeof emetteur & typeof cii
+/** Un exemple coché « déjà payée » (MANQ2-Q1 (A)), le reste inchangé. */
+const dejaPayee = (d: (typeof EXEMPLES)[number]['donnees']) => ({ ...d, facture: { ...d.facture, deja_payee: true } })
 const ORIGINAUX = { ...montants, ...remise, ...statut, ...emetteur, ...cii } as Execute
 
 /** Les blocs SEULS, transpilés et exécutés : tout nom qu'ils emprunteraient au reste d'un fichier lèverait. */
@@ -210,8 +213,12 @@ const EPREUVES: Record<string, (m: Execute) => unknown> = {
   decimal: (m) => ([[1.005, 2], [12.5, 0], [0.000001, 6], [-3.14159, 4], [1e21, 2], [Number.NaN, 2], [Infinity, 2], [-0, 2]] as const)
     .map(([x, d]) => m.decimal(x, d)),
   numeroAdmis: (m) => ['F2026-0001', ' F1', 'F1 ', 'F 1', 'F  1', 'x'.repeat(35), 'x'.repeat(36), 'A2026-0001', ''].map((n) => m.numeroAdmis(n)),
-  refusEmission: (m) => [...EXEMPLES.map((e) => m.refusEmission(e.donnees)), ...CAS_DE_REFUS.map(([, c]) => m.refusEmission(donnees(c)))],
+  // Chaque exemple aussi coché « déjà payée » (MANQ2-Q1 (A)) : le cadre B2, S2 ou M2, ou le refus d'un avoir et d'une finale.
+  refusEmission: (m) => [...EXEMPLES.map((e) => m.refusEmission(e.donnees)), ...CAS_DE_REFUS.map(([, c]) => m.refusEmission(donnees(c))),
+    ...EXEMPLES.map((e) => m.refusEmission(dejaPayee(e.donnees)))],
   cadreDeFacturation: (m) => (['biens', 'services', 'mixte'] as const).map((n) => m.cadreDeFacturation(n)),
+  cadreDUneFactureDejaPayee: (m) => (['biens', 'services', 'mixte'] as const).map((n) => m.cadreDUneFactureDejaPayee(n)),
+  REFUS_DE_LA_CASE_DEJA_PAYEE: (m) => m.REFUS_DE_LA_CASE_DEJA_PAYEE,
   // Les deux premiers exemples sont d'avant A7 ; les exemples « figee-… » ont figé leurs mentions, que le dossier ne change pas.
   // La dénomination figée (FACT-Q5) : présente, blanche ou absente, sur une facture d'avant comme sur une figée.
   donneesDeLaFacture: (m) => [...EXEMPLES.slice(0, 2), ...EXEMPLES.filter((x) => x.nom.startsWith('figee-'))].flatMap((e) => STATUTS.flatMap((s) => IDENTIFIANTS.flatMap((siret) =>
@@ -221,7 +228,8 @@ const EPREUVES: Record<string, (m: Execute) => unknown> = {
       e.donnees.origine, cii.SANS_ACOMPTE_CII, '2026-10-08')))))),
   nomDeLEmetteur: (m) => [true, false, undefined].flatMap((mentions_figees) => DENOMINATIONS.flatMap((denomination_imprimee) =>
     ['nom-interne', null].map((emetteur_nom) => m.nomDeLEmetteur({ mentions_figees, denomination_imprimee, emetteur_nom })))),
-  factureCii: (m) => [...EXEMPLES.map((e) => m.factureCii(e.donnees)), ...CAS_DE_REFUS.map(([, c]) => m.factureCii(donnees(c)))],
+  factureCii: (m) => [...EXEMPLES.map((e) => m.factureCii(e.donnees)), ...CAS_DE_REFUS.map(([, c]) => m.factureCii(donnees(c))),
+    ...EXEMPLES.map((e) => m.factureCii(dejaPayee(e.donnees)))],
   SANS_ACOMPTE_CII: (m) => m.SANS_ACOMPTE_CII,
   INDEMNITE_DE_RECOUVREMENT: (m) => m.INDEMNITE_DE_RECOUVREMENT,
   MOYENS_DE_PAIEMENT_CII: (m) => m.MOYENS_DE_PAIEMENT_CII,
@@ -280,7 +288,14 @@ const LUES_PAR_LE_GENERATEUR: Record<keyof FactureEnBase, true> = {
   // de TVA du dossier d'aujourd'hui, et ni le RIB ni les conditions de paiement que le papier imprime.
   mentions_figees: true, statut_tva: true, article_exoneration: true, numero_tva_attribue: true, numero_tva_imprime: true,
   moyen_prefere: true, escompte: true, penalites: true, iban_imprime: true, bic_imprime: true, titulaire_imprime: true,
+  // La case « déjà payée » (MANQ2-Q1 (A)) : sans elle, une facture cochée partirait sous le cadre d'hier (S1 au lieu de S2). Sa
+  // colonne n'est pas en base (préparée n° 44) : la fonction ne la lit que sous sa constante (`LUES_SOUS_UNE_CONSTANTE`).
+  deja_payee: true,
 }
+
+// Les colonnes que le générateur lit et qu'une préparée pose : la fonction ne les nomme que sous la constante qui suit le drapeau
+// de leur migration, et le garde qui suit la juge à part.
+const LUES_SOUS_UNE_CONSTANTE: Readonly<Record<string, string>> = { deja_payee: 'FACTURE_DEJA_PAYEE_EN_BASE' }
 
 // De même les colonnes du DOSSIER que le générateur lit : sans `numero_tva_attribue`, un dossier en franchise qui a un
 // numéro de TVA verrait ses factures refusées par la fonction alors que l'écran les dit transmissibles.
@@ -300,7 +315,9 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
       const source = sourceDe(fonction)
       expect(source, fonction).toContain('.select(COLONNES_FACTURE)')
       const lues = colonnesDe(source, 'COLONNES_FACTURE', fonction)
-      for (const c of Object.keys(LUES_PAR_LE_GENERATEUR)) expect(lues, `${fonction} : ${c}`).toContain(c)
+      for (const c of Object.keys(LUES_PAR_LE_GENERATEUR)) {
+        if (!(c in LUES_SOUS_UNE_CONSTANTE)) expect(lues, `${fonction} : ${c}`).toContain(c)
+      }
       // Les notes ne figurent pas sur la facture — le client qui porte la case « Ventes » les lit, l'acheteur jamais : la
       // fonction qui transmet ne les lit même pas.
       expect(lues).not.toContain('notes')
@@ -423,6 +440,39 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
       expect(code.match(/\.select\(COLONNES_DES_LIGNES\)/g), `${fonction} : la lecture des lignes`).toHaveLength(1)
       expect(code.match(/remise_centimes|remise_motif/g), `${fonction} : la remise nommée hors de la liste`).toHaveLength(2)
       expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
+    },
+  )
+
+  // La case « déjà payée » (MANQ2-Q1 (A)) : sa colonne n'est pas en base (préparée n° 44). Les deux fonctions qui transmettent une
+  // facture ne la nomment que par leur constante, levée avec `FACTURE_DEJA_PAYEE_PREVUE` ; baissée, leur lecture de la facture est
+  // celle d'hier AU CARACTÈRE PRÈS, et le générateur lit toute facture sans la case. Le garde part de TOUTES les fonctions.
+  it('plancher : la constante FACTURE_DEJA_PAYEE_EN_BASE vit dans les deux fonctions qui transmettent une facture, et nulle part ailleurs', () => {
+    expect(FONCTIONS.filter((f) => sourceDe(f).includes('FACTURE_DEJA_PAYEE_EN_BASE')).sort()).toEqual(['plateforme-agreee', 'superpdp-emit'])
+    expect(Object.values(LUES_SOUS_UNE_CONSTANTE)).toEqual(['FACTURE_DEJA_PAYEE_EN_BASE'])
+  })
+
+  it.each(['superpdp-emit', 'plateforme-agreee'])(
+    '%s : la facture se lit par COLONNES_FACTURE, qui nomme la case « déjà payée » sous FACTURE_DEJA_PAYEE_EN_BASE, liée à FACTURE_DEJA_PAYEE_PREVUE ; baissée, la lecture d’hier',
+    (fonction) => {
+      const source = sourceDe(fonction)
+      const code = horsDesBlocs(source, controler(source, fonction))
+      const constante = /^const FACTURE_DEJA_PAYEE_EN_BASE = (true|false)$/m.exec(code)
+      expect(constante, `${fonction} : la constante introuvable`).not.toBeNull()
+      expect((constante as RegExpExecArray)[1] === 'true').toBe(FACTURE_DEJA_PAYEE_PREVUE)
+      // Hors des commentaires : posée une fois, lue par la liste des colonnes seulement ; la colonne nommée là seulement.
+      const sansCommentaires = code.split('\n').filter((l) => !/^\s*\/\//.test(l)).join('\n')
+      expect(sansCommentaires.match(/FACTURE_DEJA_PAYEE_EN_BASE/g), `${fonction} : la constante lue hors de la liste`).toHaveLength(2)
+      expect(sansCommentaires.match(/deja_payee/g), `${fonction} : la case nommée hors de la liste`).toHaveLength(1)
+      expect(code).toContain('  "denomination_imprimee"\n  + (FACTURE_DEJA_PAYEE_EN_BASE ? ", deja_payee" : "")\n')
+      expect(code.match(/\.select\(COLONNES_FACTURE\)/g)?.length, `${fonction} : la lecture de la facture`).toBeGreaterThan(0)
+      // Ce que la liste vaut, la constante baissée puis levée : baissée, les colonnes que le garde d'en haut lit, et rien d'autre.
+      const m = /^const COLONNES_FACTURE = ((?:"[^"]*"\s*\+\s*)*"[^"]*"\n  \+ \(FACTURE_DEJA_PAYEE_EN_BASE \? "[^"]*" : ""\))$/m.exec(code)
+      expect(m, `${fonction} : la liste COLONNES_FACTURE introuvable`).not.toBeNull()
+      const valeur = (levee: boolean) => new Function('FACTURE_DEJA_PAYEE_EN_BASE', `return ${(m as RegExpExecArray)[1]}`)(levee) as string
+      const hier = colonnesDe(source, 'COLONNES_FACTURE', fonction).join(', ')
+      expect(valeur(false)).toBe(hier)
+      expect(valeur(true)).toBe(`${hier}, deja_payee`)
+      expect(hier).not.toContain('deja_payee')
     },
   )
 

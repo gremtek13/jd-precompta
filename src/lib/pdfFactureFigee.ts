@@ -3,6 +3,7 @@ import { formatDate, formatMoney, formaterPrixUnitaire } from './format'
 import { ceQueLaFactureImprime, tauxImprime, uniteImprimee } from './mentionsFigeesVue'
 import { ceQueLaFactureInternationaleImprime } from './factureInternationaleVue'
 import type { BlocDuPdf } from './lettresDeMissionVue'
+import { FACTURE_DEJA_PAYEE_PREVUE, mentionDeLaFactureDejaPayee } from './factureDejaPayee'
 import type { FactureEmise, FactureLigne } from './types'
 
 // LA COPIE D'UNE FACTURE FIGÉE, EN PDF (ligne 47, LM8 ; LM8-Q3 (A) : le PDF déposé chez le client est PRODUIT par
@@ -73,6 +74,8 @@ export function contenuDeLaFactureFigee(
   blocs.push({ genre: 'intertitre', texte: 'Totaux' })
   blocs.push({ genre: 'texte', texte: texte(
     `Total HT : ${formatMoney(f.montant_ht)}`, `Total TVA : ${formatMoney(f.montant_tva)}`, `Total TTC : ${formatMoney(f.montant_ttc)}`,
+    // La facture déjà payée à son émission (MANQ2-Q1 (A), MANQ2Q1-Q3 (A)), comme l'aperçu : sous les totaux ; rien sinon.
+    FACTURE_DEJA_PAYEE_PREVUE ? mentionDeLaFactureDejaPayee(f) : null,
   ) })
   if (figee.conditions.length > 0) blocs.push({ genre: 'texte', texte: figee.conditions.join('\n') })
   if (figee.rib) {

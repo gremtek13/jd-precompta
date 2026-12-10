@@ -35,6 +35,7 @@ import {
   conditionsFigees,
   MOYENS_DE_PAIEMENT_CII,
   cadreDeFacturation,
+  cadreDUneFactureDejaPayee,
   decimal,
   donneesDeLaFacture,
   factureCii,
@@ -45,6 +46,7 @@ import {
   refusDuDestinataire,
   numeroTvaFrancais,
   refusEmission,
+  REFUS_DE_LA_CASE_DEJA_PAYEE,
   sirenDe,
   SANS_ACOMPTE_CII,
   sirenValide,
@@ -53,7 +55,7 @@ import {
   type DonneesCii,
 } from './factureCii'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
-import { lireFactureXml } from './factureElectronique'
+import { lireFactureXml, lireFactureXmlDetaillee } from './factureElectronique'
 import { ceQueLaFactureImprime } from './mentionsFigeesVue'
 import { centimesDeLaLigneRemisee } from './remiseParLigne'
 import type { FactureEmise, StatutTva } from './types'
@@ -176,6 +178,47 @@ describe('ce que le XML porte', () => {
       acompte: { reprises: FINALE.acompte.reprises.slice(0, 2), acomptesRepris: FINALE.acompte.acomptesRepris.slice(0, 1) },
     })
     expect(xmlDe(un)).toContain('<ram:Description>Facture définitive après l’acompte F2026-0021 du 01/09/2026, repris en déduction.</ram:Description>')
+  })
+
+  // La facture déjà payée à son émission (MANQ2-Q1 (A), préparée n° 44) : annexe 7 v1.9, G1.02 — « Dépôt d'une facture de bien
+  // [de prestation de service, double] déjà payée » : B2, S2, M2. La case ne change que le cadre (BT-113 et BT-115 attendent
+  // MANQ2Q1-Q1) ; décochée, nulle ou absente, le document d'hier, à l'octet.
+  it('la facture déjà payée : B2, S2 ou M2 selon la nature, et rien d’autre ; décochée, nulle ou absente, le document d’hier', () => {
+    expect([cadreDUneFactureDejaPayee('biens'), cadreDUneFactureDejaPayee('services'), cadreDUneFactureDejaPayee('mixte')]).toEqual(['B2', 'S2', 'M2'])
+    const vus: string[] = []
+    for (const nom of ['services-debits', 'biens-livraison', 'mixte-organisme-public', 'acompte', 'figee-entreprise', 'figee-remise-par-ligne']) {
+      const e = EXEMPLES.find((z) => z.nom === nom)!.donnees
+      const hier = xmlDe(e)
+      expect(xmlDe({ ...e, facture: { ...e.facture, deja_payee: false } }), nom).toBe(hier)
+      expect(xmlDe({ ...e, facture: { ...e.facture, deja_payee: null } }), nom).toBe(hier)
+      const payee = { ...e, facture: { ...e.facture, deja_payee: true } }
+      expect(refusEmission(payee), nom).toEqual([])
+      const x = xmlDe(payee)
+      const avant = enTete(hier).cadre as string
+      const apres = enTete(x).cadre as string
+      expect(apres, nom).toBe(`${avant[0]}2`)
+      // Le seul changement : la valeur de BT-23 — le type (380, 386 pour l'acompte), les montants, l'échéance restent.
+      expect(x.replace(`<ram:ID>${apres}</ram:ID>`, `<ram:ID>${avant}</ram:ID>`), nom).toBe(hier)
+      // Relu par la lecture des factures reçues, comme la plateforme de l'acheteur le lirait.
+      const relue = lireFactureXmlDetaillee(x)
+      expect('detail' in relue ? relue.detail.cadre : relue.refus, nom).toBe(apres)
+      vus.push(apres)
+    }
+    expect([...new Set(vus)].sort()).toEqual(['B2', 'M2', 'S2'])
+  })
+
+  it('la case sur un avoir, ou sur la finale qui reprend un acompte : rien ne part, sous les mots de la base', () => {
+    for (const nom of ['avoir', 'avoir-acompte', 'avoir-remise-par-ligne']) {
+      const e = EXEMPLES.find((z) => z.nom === nom)!.donnees
+      const d = { ...e, facture: { ...e.facture, deja_payee: true } }
+      expect(refusEmission(d), nom).toEqual([REFUS_DE_LA_CASE_DEJA_PAYEE.avoir])
+      expect(factureCii(d).xml, nom).toBeNull()
+    }
+    const finale = EXEMPLES.find((z) => z.nom === 'finale-deux-acomptes')!.donnees
+    const d = { ...finale, facture: { ...finale.facture, deja_payee: true } }
+    expect(refusEmission(d)).toEqual([REFUS_DE_LA_CASE_DEJA_PAYEE.reprise])
+    expect(factureCii(d).xml).toBeNull()
+    expect(xmlDe({ ...finale, facture: { ...finale.facture, deja_payee: false } })).toBe(xmlDe(finale))
   })
 
   it('l’avoir d’une facture d’acompte : 503 sous le cadre 1, qui cite l’acompte', () => {
