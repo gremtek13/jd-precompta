@@ -64,7 +64,14 @@ d'où la facture M2026-0048 du 30/11/2026, due le 29/01/2027 ; l'autre en attent
 au 12/01/2027, raccordé au solde du 31/12/2026 (23 144,97 €), portant « REMISE CHEQUES N 12 » le 05/01/2027, à importer en
 séance. Le relevé de décembre (`fichiers/`) sépare les deux parts de l'assurance maladie : la CPAM ne verse que l'obligatoire, une
 mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (A)) ; le solde de fin d'année est inchangé. Joué
-à l'écran : `outils/captures/demonstration.mjs` (DEROULE.md, dernière section).
+à l'écran : `outils/captures/demonstration.mjs` (DEROULE.md, dernière section). Ajoutés le 10/12/2026 (DEMO-1210G, `annees.mts`
+et les étapes 4h2, 4n et 4o du script ; DEROULE.md, 6.8), en 2026 seulement : la part personnelle de la facture d'énergie du
+06/02/2026 (usage mixte, 75 % professionnels, `poser_part_d_usage_mixte`, avant « Générer ») ; la facture M2026-0049 à
+l'entreprise cliente, une ligne remisée de 24 € et son motif ; la mise au rebut de la table reprise le 15/10/2026 (une ligne de
+`sorties_d_immobilisations` à identifiant fixe, puis `ecrire_sortie_d_immobilisation`). **Un script s'écrit pour un schéma** :
+celui généré sur une base à 311 migrations échouait sur une base à 314 (`demo_retrouver` reconnaît les lignes du brouillon par toutes
+leurs colonnes, et la 312 en ajoute une, `sortie_id`) ; toute colonne neuve d'une table capturée demande de le régénérer avant
+de le coller.
 
 **Ce qu'il ne porte pas** : aucun fichier de pièce (le script n'écrit que la base ; « Aperçu indisponible. », dit en séance —
 DEMO-Q1 (A)), aucun accès client, aucune connexion de banque ni de plateforme. **La clé d'un fichier absent** : chaque pièce a

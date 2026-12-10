@@ -96,11 +96,14 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 1. **Tableau de bord du cabinet** (accueil) : le dossier « Démonstration » parmi les dossiers ; dire « chaque dossier montre ce
    qui l'attend ». S'il y a la ligne de l'alerte du chiffre d'affaires, la montrer d'un mot (on y revient en 2.4).
 2. **Vue d'ensemble** du dossier : la ligne de l'alerte (en attente du relevé de décembre), les tuiles (deux pièces à valider,
-   la trésorerie du brouillon, 21 anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
-   Démo du 02/08/2026, 217,86 €), les deux dotations aux amortissements de 2026 à écrire, la pièce de Pharmadémo validée qu'aucun
+   la trésorerie du brouillon, 23 anomalies), puis « Travail à effectuer » — le doublon probable (deux pièces de Hygiène Plus
+   Démo du 02/08/2026, 217,86 €), les dotations aux amortissements de 2026 à écrire — une seule, celle de « Appareil fictif » : la
+   « Table fictive reprise », mise au rebut le 15/10/2026, porte la sienne dans l'écriture de sa sortie (6.8) —, la pièce de Pharmadémo validée qu'aucun
    paiement ne règle encore (« Rapprocher son paiement » : c'est le débit de l'étape 3), les trois lignes bancaires non
    rapprochées, et les trois attentions des données ajoutées (DEMO3, 6.2 : la DAS2 des versements de 2026, l'amende, les onze
-   versements à l'assurance-vie, qui font 13 des 21 anomalies), enfin la contribution à la formation professionnelle restée
+   versements à l'assurance-vie, qui font 13 des 23 anomalies), les trois crédits d'un montant peu courant (plus de dix fois la
+   médiane des crédits de 2026 : ceux du 12/02, du 16/05 et du 18/11/2026, des virements de la CPAM ; un
+   repère, rien de plus, OEC9Q2-Q1, entré le 08/12/2026), enfin la contribution à la formation professionnelle restée
    probablement en BK (les deux échéances de l'Urssaf de novembre 2026 sans part « autres impôts » : à saisir dans Cotisations,
    SOC-043) — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
@@ -156,7 +159,9 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    « Facture établie par <cabinet> au nom et pour le compte de <nom légal> », le mandat de facturation imprimé sur une facture que le cabinet
    valide, que la confirmation nomme avant le clic (P4) ; **D2026-0002** du 26/11/2026
    (720,00 €, valable jusqu'au 31/01/2027), en attente de réponse. Dire : « le devis accepté devient la facture d'un clic ; ses
-   mentions sont celles d'une facture entre professionnels ». Dans le FEC de 2026, la facture d'une entreprise porte en IdClient
+   mentions sont celles d'une facture entre professionnels ». **Une ligne remisée** (6.8) : **M2026-0049** du 30/11/2026, à la
+   même entreprise, hors de tout devis — 4 séances à 60,00 €, une remise de 24,00 € et son motif, « Remise de fidélité, 10 % »,
+   sur la ligne ; le total est le net, **216,00 €** ; échue le 29/01/2027, ni payée ni en retard le jour de la séance. Dans le FEC de 2026, la facture d'une entreprise porte en IdClient
    le code de sa fiche (EXP58-Q2), quand elle sera encaissée.
 2. **Plateforme agréée** : dans la **Vue d'ensemble** (pas dans « Informations du dossier »), l'encart « Facture
    électronique » : « À compléter : 2 points » — sous « Ce qui manque » : « Aucune plateforme de réception reliée (plateforme agréée ou Super PDP). » et
@@ -226,11 +231,14 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
 3. **Clôture**, exercice **2026**, carte « Avant de valider » : les préalables, dits avant le clic — les mouvements à traiter
    (ceux de décembre compris), les deux pièces à valider, les six PDF déposés s'ils sont encore sans date, les pièces validées qui
    attendent encore leur paiement (DEMO2-Q4), les écarts entre la
-   2035 et les écritures, les dotations à écrire ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
+   2035 et les écritures, les dotations à écrire. Parmi les écarts, la sortie de la table (6.8) : la concordance ne reconnaît pas
+   encore l'écriture d'une sortie — ses deux lignes de charge s'y disent « sans justificatif », et la dotation de la table « sans
+   écriture » ; un reste connu de l'application (la concordance est l'un des moteurs que les sorties n'ont pas encore rejoints),
+   à dire si l'interlocuteur ouvre la carte, jamais à corriger en séance ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
-   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 208 € (revenu brut social 40 821 € moins
-   l'abattement de 26 %), **3 421 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 119 €** (chiffres du
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 171 € (revenu brut social 40 771 € moins
+   l'abattement de 26 %), **3 418 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 112 €** (chiffres du
    banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (98 €) vient de ce que les
    honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (question DEMO4-Q1). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
@@ -359,6 +367,25 @@ en montre réellement.
    aucun solde n'est encore revu ni aucun cycle conclu (le script n'en écrit pas) ; montrer l'état, puis une décision prise en
    direct sur un solde, si le temps le permet. Dire : « une preuve est proposée ; elle dit ce qu'elle n'établit pas ».
 
+8. **Trois fonctions du 07 au 10/12/2026, dans ce dossier** (DEMO-1210G, le script régénéré le 10/12/2026 ; en 2026 seulement,
+   2025 validé n'en change pas).
+   - **La remise d'une ligne de facture** (311 ; Factures émises, 2026) : **M2026-0049** (2.1), sa ligne « Séances de
+     masso-kinésithérapie sur site, complément de novembre 2026 », 4 × 60,00 €, **remise 24,00 €**, motif « Remise de fidélité,
+     10 % », figés à la validation ; l'aperçu imprime le brut, la remise, son motif et le net, le total **216,00 €**. Dire : « la
+     remise se porte sur la ligne, avec sa raison ; la facture et sa version électronique portent le net ».
+   - **La part non déductible d'une pièce** (299 ; Justificatifs, 2026, la fiche de la facture d'**Énergie Imaginaire** du
+     06/02/2026, 378,80 €, payée au relevé) : « Dépense à usage mixte », **75 %** professionnels : **284,10 €** déductibles,
+     **94,70 €** personnels. Son écriture (Écritures, 2026) : 606100 au débit pour 284,10 €, **108000** (l'exploitant) pour
+     94,70 €, la banque au crédit pour 378,80 € ; la 2035 de 2026 (Clôture) déduit 94,70 € de moins en BA. Dire : « la part
+     personnelle ne sort pas du relevé ; elle ne se déduit pas ».
+   - **La sortie d'une immobilisation** (301, 312 à 314 ; Immobilisations, 2026) : la « **Table fictive reprise** » (acquise le
+     01/03/2022, 4 352,14 €) **mise au rebut le 15/10/2026**, sans prix ; son écriture **à jour** — le complément de dotation
+     jusqu'à la veille (681100, **686,67 €**), l'amortissement repris (281540, 4 023,31 €), la valeur nette au **657000**
+     (**328,83 €**), le bien soldé (215400, 4 352,14 €). La 2035 de 2026 : CH arrêtée à la veille (**1 303 €** au lieu de
+     1 487 €), la moins-value à court terme reportée en **CK** (**328,83 €**) ; « Avant de valider » ne retient aucune sortie.
+     La 2035 de 2026 en change : CH, CK et la part de BA font baisser le revenu brut social de 50 € (l'estimation de 3.3). Dire :
+     « la sortie arrête la dotation à la veille et dit sa moins-value ; l'écriture se compose, la base la vérifie ».
+
 ## Ce qui N'EST PAS montrable aujourd'hui, et ce qui le débloquerait
 
 | Ce qui manque | Pourquoi | Ce qui le débloquerait |
@@ -398,24 +425,23 @@ production (relevé le 04/12/2026 dans `src/lib`) : rien ne se montre à l'écra
 
 ## En ligne, mais absent de ce dossier
 
-Relevé le 10/12/2026 (la base à 311 migrations, le script reprouvé tel quel) : ces fonctions sont en production, leur
-drapeau levé, et le script n'en porte aucune trace. Elles ne se montrent qu'en direct, par un geste fait en séance.
+Relevé le 10/12/2026 (la base à 314 migrations, le script régénéré) : ces fonctions sont en production, leur drapeau levé, et
+le script n'en porte aucune trace. Elles ne se montrent qu'en direct, par un geste fait en séance. La remise d'une ligne, la part
+non déductible et la sortie d'un bien, d'abord ici, sont entrées dans le dossier le même jour (6.8).
 
 | Ce qui est en ligne | Comment le montrer |
 |---|---|
-| La remise d'une ligne de facture (311) | une facture nouvelle, une ligne remisée avec son motif ; l'aperçu imprime le net |
-| La part non déductible d'une pièce (299) | la fiche d'une pièce de repas ou d'usage mixte, puis la 2035 de Clôture |
 | Le véhicule aux frais réels (305, 306) | pas sur ce dossier : il est au barème kilométrique, que la base refuse de mêler au réel |
 | Les déductions du médecin et les catégories couvertes par les 2 % (300, 304) | pas sur ce dossier : le praticien est kinésithérapeute |
 | Le journal des exports (298) | un export ACD fait en séance, puis un second : « déjà exportée le … » |
 | La nature « taxable » d'une recette et les seuils propres (307, 310) | sans effet ici ; la carte des catégories d'un dossier exonéré |
-| La sortie d'une immobilisation, sa plus ou moins-value et ses écritures (301, 312 à 314) | la sortie d'un bien du registre saisie en séance, puis son écriture et la 2035 de Clôture |
 
 ## Ce que le jeu de données ne montre pas encore
 
 Ce que le parcours ne fait pas paraître **sur ce dossier**, et la donnée fictive qui le ferait paraître. Entrés le 04/12/2026
 (DEMO3, `script.mts` régénéré) : les honoraires de la DAS2, l'amende, l'assurance-vie, le relevé de janvier 2027 et ses chèques
-(6.2, 6.3), l'entreprise cliente, ses deux devis et la facture tirée (2.1). Ce qui reste ci-dessous est une proposition :
+(6.2, 6.3), l'entreprise cliente, ses deux devis et la facture tirée (2.1) ; le 10/12/2026 (DEMO-1210G), la facture remisée,
+la part non déductible d'une pièce et la sortie d'un bien (6.8). Ce qui reste ci-dessous est une proposition :
 l'ajouter, c'est régénérer le script (sa preuve, son empreinte, et les chiffres que `src/lib/derouleDeLaDemonstration.test.ts`
 confronte à ce texte), puis un nouveau collage du cabinet — à décider.
 

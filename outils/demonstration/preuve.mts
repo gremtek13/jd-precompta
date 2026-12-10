@@ -29,11 +29,16 @@ import { ECRITURES_LIBRES_ABSENTES } from '../../src/lib/ecrituresLibresDesExpor
 import { decoderLeFichier, decouperLeFichier, tableauDuFichier } from '../../src/lib/contactsImportFichier'
 import { importAEnvoyer, lireLesPaiements } from '../../src/lib/paiementsAssuranceMaladie'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
-import { DOSSIER, ecranDeValidation, lireLeDossier, type Lu } from './commun.mts'
+import { DOSSIER, PLAN_DU_DOSSIER, declarationDe, ecranDeValidation, lireLeDossier, type Lu } from './commun.mts'
+import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
+import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
+import { totauxRemises } from '../../src/lib/remiseParLigne'
+import { etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
+import { dotationDeLExercice } from '../../src/lib/amortissements'
 import { PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
 import { referenceDUnePiece } from '../../src/lib/fec'
-import { arrondirPourFormulaire } from '../../src/lib/cases2035'
+import { arrondirPourFormulaire, valeursDesCases } from '../../src/lib/cases2035'
 import { estimerCotisationsUrssaf, recettesBrutesRetenues, type EntreeEstimation } from '../../src/lib/voletSocialPamc'
 import { estimerLaRetraiteAffichee } from '../../src/lib/retraiteAffichee'
 import type { FactureEmise, LigneBancaire, VoletSocialPamc } from '../../src/lib/types'
@@ -42,8 +47,7 @@ import { calculerEtatDas2 } from '../../src/lib/etatDas2'
 import { amendesEnCharge } from '../../src/lib/amendesEnCharge'
 import { assurancesVieEnCharge } from '../../src/lib/assurancesVieEnCharge'
 import { chequesDuPassageDAnnee } from '../../src/lib/chequesDuPassageDAnnee'
-import { DEVIS_DE_2026, ENTREPRISE_CLIENTE, HONORAIRES_DE_2026 } from './annees.mts'
-import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
+import { DEVIS_DE_2026, ENTREPRISE_CLIENTE, FACTURE_REMISEE_DE_2026, HONORAIRES_DE_2026, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026 } from './annees.mts'
 
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
 if (!adresse) throw new Error('Donnez l’adresse d’une réplique neuve.')
@@ -153,7 +157,7 @@ writeFileSync(`${tmpdir()}/demonstration-fec-2025.txt`, fec)
 {
   const m = e25.m
   const aComptabiliser = piecesAComptabiliser(m.validees, lu.categories, m.acquisitions, m.ventes.sources)
-  const analyse = analyserEcritures(lu.brouillon, aComptabiliser, false, m.paiements, MODELE, m.frontiere, exemplairesDesSources(m.validees, m.ventes.sources), m.banques, PARTS_PERSONNELLES_ABSENTES)
+  const analyse = analyserEcritures(lu.brouillon, aComptabiliser, false, m.paiements, MODELE, m.frontiere, exemplairesDesSources(m.validees, m.ventes.sources), m.banques, m.partsPersonnelles)
   const mouvementsDesVentes = mouvementsClassesParEncaissements(lu.lignes)
   const ruptures = rupturesPisteAudit(lu.brouillon.filter((e) => !ligneDUneVenteFacturee(e, mouvementsDesVentes)), idsMouvementsJustifiesParLeReleve(lu.lignes), PLAN, m.banques)
   console.log(`4b. l'onglet Écritures (frontière ${m.frontiere}) : ${analyse.piecesDesynchronisees.length} pièce(s) à régénérer, ${analyse.groupesDesequilibres.length} groupe(s) déséquilibré(s), `
@@ -240,6 +244,54 @@ console.log(`   paiements de l'assurance maladie non associés : ${sous(CHEF, `s
     + `devis : ${sous(CHEF, `select string_agg(numero || ' du ' || date_emission || ' ' || montant_ttc || ' € ' || coalesce(reponse, 'en attente') || coalesce(' (facture ' || (select f.numero || ' du ' || f.date_emission || ', échue le ' || f.date_echeance from devis_factures df join factures_emises f on f.id = df.facture_id where df.devis_id = d.id) || ')', ''), ' ; ' order by date_emission) from devis d where dossier_id = '${DOSSIER}'`)}`)
   const tiree = sous(CHEF, `select f.statut || '|' || f.date_emission || '|' || f.type_client || '|' || f.tiers_siren from devis_factures df join factures_emises f on f.id = df.facture_id join devis d on d.id = df.devis_id where d.dossier_id = '${DOSSIER}' and d.date_emission = '${DEVIS_DE_2026.accepte.date}'`)
   if (tiree !== `validee|${DEVIS_DE_2026.accepte.facture.date}|assujetti|${e.siren}`) throw new Error(`La facture tirée du devis accepté n'est pas celle attendue : ${tiree}`)
+}
+
+// ── 6c. Les trois fonctions montrées en 2026 (DEMO-1210G, 10/12/2026) : la facture remisée, la part personnelle d'une pièce, la
+// sortie d'un bien — relues sous le chef, jugées par les modules des écrans.
+{
+  // La facture remisée : sa ligne porte la remise et son motif, figés ; l'en-tête est la somme des lignes NETTES.
+  const F = FACTURE_REMISEE_DE_2026
+  const f = JSON.parse(sous(CHEF, `select row_to_json(x)::text from (select f.numero, f.statut, f.montant_ht::float8 as ht, f.montant_tva::float8 as tva, f.montant_ttc::float8 as ttc, json_agg(json_build_object('quantite', l.quantite::float8, 'prix_unitaire_ht', l.prix_unitaire_ht::float8, 'taux_tva', l.taux_tva::float8, 'remise_centimes', l.remise_centimes, 'remise_motif', l.remise_motif) order by l.ordre) as lignes from factures_emises f join facture_lignes l on l.facture_id = f.id where f.dossier_id = '${DOSSIER}' and f.date_emission = '${F.date}' and exists (select 1 from facture_lignes r where r.facture_id = f.id and r.remise_centimes is not null) group by f.id) x`)) as { numero: string; statut: string; ht: number; tva: number; ttc: number; lignes: { quantite: number; prix_unitaire_ht: number; taux_tva: number; remise_centimes: number | null; remise_motif: string | null }[] }
+  const nets = totauxRemises(f.lignes, false)
+  console.log(`6c. la facture remisée ${f.numero} (${f.statut}) : ${f.lignes.map((l) => `${l.quantite} × ${l.prix_unitaire_ht} €, remise ${(l.remise_centimes ?? 0) / 100} € (« ${l.remise_motif} »)`).join(' ; ')} ; en-tête ${f.ht} € HT, ${f.tva} € TVA, ${f.ttc} € TTC ; lignes nettes ${nets.montant_ht} / ${nets.montant_tva} / ${nets.montant_ttc}`)
+  if (f.statut !== 'validee' || f.ht !== nets.montant_ht || f.ttc !== nets.montant_ttc || f.lignes[0].remise_centimes !== F.ligne.remise_centimes || f.lignes[0].remise_motif !== F.ligne.remise_motif || f.ttc !== 216) {
+    throw new Error('La facture remisée n’est pas celle attendue : validée, sa remise figée, l’en-tête net.')
+  }
+  // La part personnelle : l'écriture de la pièce la porte au compte de l'exploitant, la 2035 de 2026 ne déduit que la charge.
+  const P = PART_D_USAGE_MIXTE_DE_2026
+  const piece = lu.pieces.find((x) => x.id === P.piece)!
+  const ecriture = lu.brouillon.filter((e) => e.piece_id === P.piece).map((e) => `${e.compte} ${e.sens} ${e.montant}`).sort()
+  const sansPart = valeursDesCases(declarationDe(2026, lu, e26.m, PARTS_PERSONNELLES_ABSENTES), AUCUNE_SAISIE_2035).valeurs
+  const ecart = Math.round(((sansPart.get('BA') ?? 0) - (e26.valeurs.get('BA') ?? 0)) * 100)
+  console.log(`   la part personnelle de la pièce du ${piece.date_piece} (${piece.tiers}, ${piece.montant_ttc} €) : ${piece.part_personnelle_raison}, ${piece.usage_pro_numerateur}/${piece.usage_pro_denominateur} professionnels, ${(piece.part_personnelle_centimes ?? 0) / 100} € personnels ; `
+    + `son écriture : ${ecriture.join(' ; ')} ; la 2035 de 2026, BA ${e26.valeurs.get('BA')} (sans la part ${sansPart.get('BA')}, ${ecart / 100} € de moins)`)
+  if (piece.part_personnelle_centimes !== 9470 || ecart !== 9470 || !ecriture.includes('108000 debit 94.7') || !ecriture.includes('606100 debit 284.1')) {
+    throw new Error('La part personnelle n’est pas retranchée de la 2035 de 2026, ou l’écriture ne la porte pas à l’exploitant.')
+  }
+  // La sortie : son écriture à jour, la dotation de 2026 arrêtée à la veille (CH), la moins-value à court terme reportée en CK ; le
+  // préalable `sorties-a-ecrire` muet, une seule dotation de 2026 restant à écrire (celle du bien qui reste).
+  const S = SORTIE_DE_2026
+  const sortie = lu.sorties.find((x) => x.id === S.id)!
+  const bien = lu.immobilisations.find((i) => i.id === S.bien)!
+  const etat = etatDeLaSortieEcrite({
+    sortie, bien, compteImmobilisation: lu.natures.find((n) => n.id === bien.nature_id)?.compte_immobilisation ?? null, mode: MODELE.mode,
+    ouverture: lu.aNouveaux.map((a) => a.date).sort()[0] ?? null, aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER,
+    lignesDesSorties: lu.brouillon.filter((e) => e.sortie_id === sortie.id), dotationsDuBien: lu.brouillon.filter((e) => e.immobilisation_id === bien.id),
+  })
+  const pmv = e26.declaration.plusEtMoinsValues
+  const dotationsEntieres = lu.immobilisations.reduce((t, i) => t + dotationDeLExercice(i, 2026), 0)
+  const prealables = e26.etat.prealables.map((x) => x.id)
+  console.log(`   la sortie du ${sortie.date_sortie} (${bien.libelle}, ${sortie.nature}) : l'écriture ${etat.etat} (${lu.brouillon.filter((e) => e.sortie_id === sortie.id).map((e) => `${e.compte} ${e.sens} ${e.montant}`).join(' ; ')}) ; `
+    + `CH ${e26.valeurs.get('CH')} (les dotations entières de 2026 feraient ${Math.round(dotationsEntieres)}) ; court terme net ${pmv?.courtTermeNet}, long terme net ${pmv?.longTermeNet}, report ${pmv?.report2035B ? `${pmv.report2035B.case} ${pmv.report2035B.montant}` : 'aucun'}, CK ${e26.valeurs.get('CK')}, CB ${e26.valeurs.get('CB') ?? '—'} ; `
+    + `sorties-a-ecrire : ${prealables.includes('sorties-a-ecrire') ? 'DIT' : 'muet'}`)
+  // CH : la dotation entière du bien qui reste, et celle du bien sorti jusqu'à la veille de sa sortie, celle que son écriture porte.
+  const autre = lu.immobilisations.filter((i) => i.id !== bien.id).reduce((t, i) => t + dotationDeLExercice(i, 2026), 0)
+  const jusquALaVeille = lu.brouillon.filter((e) => e.sortie_id === sortie.id && e.compte.startsWith('68')).reduce((t, e) => t + Number(e.montant), 0)
+  console.log(`   CH attendue : ${autre} (le bien qui reste) + ${jusquALaVeille} (le bien sorti, jusqu'à la veille) ; concordance de 2026 : ${e26.concordance.concorde ? 'concorde' : `${e26.concordance.ecarts.length} écart(s) — ${e26.concordance.ecarts.map((x) => `${x.libelle} ${x.date} 2035 ${x.declaration} / écritures ${x.ecritures} (${x.motif})`).join(' | ')}`}`)
+  if (etat.etat !== 'a_jour' || pmv?.report2035B?.case !== 'CK' || prealables.includes('sorties-a-ecrire') || prealables.includes('sorties-a-reprendre') || pmv.refus.length > 0
+    || Math.round((e26.valeurs.get('CH') ?? 0)) !== Math.round(autre + jusquALaVeille) || Math.round((e26.valeurs.get('CK') ?? 0) * 100) !== 32883) {
+    throw new Error('La sortie n’est pas à jour, ou la 2035 de 2026 ne la compte pas en moins-value à court terme.')
+  }
 }
 
 // ── 7. Les fichiers d'une démonstration en direct, relus par les modules d'import ─────────────────────────────────────

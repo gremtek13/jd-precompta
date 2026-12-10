@@ -1,13 +1,18 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
-import { PLAN, composer, type Composition } from '../test/repetitionTiree'
-import { anneeDe2025, annee2026, libelleDeBanque, AMENDE_DE_2026, ASSURANCE, AUTRE_POUR_L_AMENDE, HONORAIRES, JANVIER_2027, type Annee2026 } from '../../outils/demonstration/annees.mts'
+import { NATURE_MATERIEL, PLAN, composer, type Composition } from '../test/repetitionTiree'
+import { R, anneeDe2025, annee2026, libelleDeBanque, AMENDE_DE_2026, ASSURANCE, AUTRE_POUR_L_AMENDE, FACTURE_REMISEE_DE_2026, HONORAIRES, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type Annee2026 } from '../../outils/demonstration/annees.mts'
 import { PIECES_DE_DECEMBRE } from '../../outils/demonstration/fichiers.mts'
 import { FICHIER_DES_BORDEREAUX } from '../../outils/demonstration/bordereaux.mts'
 import { banquesDuDossier } from './banqueDuMouvement'
 import { affichageDesSources, etatsDesVentesFacturees, RIEN_DE_DEPLIE } from './ecrituresVentesFactureesEcran'
 import { dotationDeLExercice } from './amortissements'
+import { totauxRemises } from './remiseParLigne'
+import { jugerLUsageMixte, type PieceEtSaPart } from './partNonDeductibleVue'
+import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, jugerLaSaisie } from './sortieDImmobilisationVue'
+import { etatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
+import { ROLES_DE_LA_SORTIE } from './rolesDeLaSortie'
 import { doublonsProbables } from './doublonsProbables'
 import { signauxDeLaProposition } from './banqueCabinet'
 import { decoderReleve } from './releveOfxQif'
@@ -118,11 +123,17 @@ describe('l’exercice 2026 du déroulé, sur l’année que le script tire (san
     expect([p.a, p.b].find((x) => x.statut === 'validee')?.nom_fichier).toBe(nomCite)
   })
 
-  it('les deux dotations aux amortissements de 2026 à écrire (1.2)', () => {
-    const n = nombre(dit(/les (\S+) dotations aux amortissements de 2026/)[1])
+  it('la dotation aux amortissements de 2026 à écrire, l’autre bien sorti en 2026 (1.2, 6.8)', () => {
+    const m = dit(/les dotations aux amortissements de 2026 à écrire — (\S+) seule, celle de « ([^»]+) » : la « ([^»]+) », mise au rebut le (\d\d)\/(\d\d)\/(\d{4})/)
     const biens = anneeDe2025().immobilisations
-    expect(biens.filter((b) => dotationDeLExercice(b, 2026) > 0)).toHaveLength(n)
-    expect(biens).toHaveLength(n)
+    // DEMO-1210G : le bien sorti en 2026 n'a plus de dotation du 31/12 à écrire (elle est dans l'écriture de sa sortie).
+    const sorti = biens.find((b) => R(b.id) === SORTIE_DE_2026.bien)!
+    expect(sorti.libelle).toBe(SORTIE_DE_2026.libelle)
+    expect(m[3]).toBe(SORTIE_DE_2026.libelle)
+    expect(iso(m[4], m[5], m[6])).toBe(SORTIE_DE_2026.date)
+    const aEcrire = biens.filter((b) => b !== sorti && dotationDeLExercice(b, 2026) > 0)
+    expect(aEcrire).toHaveLength(nombre(m[1]))
+    expect(aEcrire.map((b) => b.libelle)).toEqual([m[2]])
   })
 
   it('le débit de Pharmadémo du 21/11 et sa pièce proposée, avec ses trois signaux (1.3)', () => {
@@ -239,6 +250,44 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
     const r = dit(/la remise de chèques du (\d\d)\/(\d\d)\/(\d{4}) \(« (REMISE CHEQUES N\s+12) », (\d+) €\)/)
     expect(csv).toContain(`${r[1]}/${r[2]}/${r[3]};${r[4]};;${eur(centimes(r[5]))}`)
     expect(JANVIER_2027.mouvements.filter((x) => x.libelle === r[4])).toHaveLength(1)
+  })
+})
+
+// LES TROIS FONCTIONS DU 07 AU 10/12/2026, DANS LE DOSSIER (DEMO-1210G, 10/12/2026 ; 6.8) : la facture remisée, la part non
+// déductible d'une pièce et la sortie d'un bien, recalculées par les modules des écrans sur ce que le script joue (annees.mts) —
+// la 2035 de 2026 et sa concordance, qui demandent la base, se prouvent par preuve.mts et le banc.
+describe('les trois fonctions du 07 au 10/12/2026 dans le dossier (6.8)', () => {
+  it('la facture remisée : la remise, son motif et le net', () => {
+    const m = dit(/\*\*remise ([\d ]+,\d\d) €\*\*, motif « ([^»]+) », figés à la validation ; l’aperçu imprime le brut, la remise, son motif et le net, le total \*\*([\d ]+,\d\d) €\*\*/)
+    const F = FACTURE_REMISEE_DE_2026
+    expect(centimes(m[1])).toBe(F.ligne.remise_centimes)
+    expect(m[2]).toBe(F.ligne.remise_motif)
+    expect(centimes(m[3])).toBe(Math.round(totauxRemises([F.ligne], false).montant_ttc * 100))
+    expect(dit(/\*\*(M2026-\d{4})\*\* du (\d\d)\/(\d\d)\/(\d{4}), à la\s+même entreprise/).slice(2, 5)).toEqual([F.date.slice(8), F.date.slice(5, 7), F.date.slice(0, 4)])
+  })
+  it('la part d’usage mixte de la facture d’énergie : déductible et personnelle', () => {
+    const m = dit(/\*\*(\d+) %\*\* professionnels : \*\*([\d ]+,\d\d) €\*\* déductibles,\s+\*\*([\d ]+,\d\d) €\*\* personnels/)
+    const P = PART_D_USAGE_MIXTE_DE_2026
+    const piece = a26.pieces.find((p) => R(p.id) === P.piece)!
+    expect(piece.date_piece).toBe(P.date)
+    expect(m[1]).toBe(P.pourcentage)
+    const part = jugerLUsageMixte({ ...piece, part_personnelle_raison: null, part_personnelle_centimes: null, repas_nombre: null, repas_valeur_domicile_centimes: null, repas_limite_centimes: null, usage_pro_numerateur: null, usage_pro_denominateur: null, part_personnelle_posee_par: null, part_personnelle_posee_le: null } as PieceEtSaPart, P.pourcentage)
+    if (!part.ok) throw new Error(part.refus)
+    expect([part.deductibleCentimes, part.personnelleCentimes]).toEqual([centimes(m[2]), centimes(m[3])])
+  })
+  it('la mise au rebut de la table reprise : l’écriture de sa sortie', () => {
+    const S = SORTIE_DE_2026
+    const bien = anneeDe2025().immobilisations.find((b) => R(b.id) === S.bien)!
+    const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [2025])
+    if (!jugement.sortie) throw new Error('la sortie se refuse')
+    const sortie = { id: S.id, dossier_id: 'd', immobilisation_id: bien.id, modifiee_le: '2026-12-10T00:00:00Z', ...colonnesDeLaSortie(jugement.sortie, null) }
+    const plan = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) }
+    const etat = etatDeLaSortieEcrite({ sortie, bien, compteImmobilisation: NATURE_MATERIEL.compte_immobilisation, mode: 'tresorerie', ouverture: '2025-01-01', aujourdhui: '2026-12-15', plan, lignesDesSorties: [], dotationsDuBien: [] })
+    if (etat.etat !== 'a_ecrire') throw new Error(`l'écriture de la sortie : ${etat.etat}`)
+    const montant = (compte: string, sens: string) => Math.round(etat.lignes.filter((l) => l.compte === compte && l.sens === sens).reduce((t, l) => t + l.montant, 0) * 100)
+    const m = dit(/jusqu’à la veille \(681100, \*\*([\d ]+,\d\d) €\*\*\), l’amortissement repris \(281540, ([\d ]+,\d\d) €\), la valeur nette au \*\*657000\*\*\s+\(\*\*([\d ]+,\d\d) €\*\*\), le bien soldé \(215400, ([\d ]+,\d\d) €\)/)
+    expect([montant('681100', 'debit'), montant('281540', 'debit'), montant('657000', 'debit'), montant('215400', 'credit')]).toEqual(m.slice(1, 5).map(centimes))
+    expect(dit(/la moins-value à court terme reportée en \*\*CK\*\* \(\*\*([\d ]+,\d\d) €\*\*\)/)[1]).toBe(m[3])
   })
 })
 
