@@ -60015,3 +60015,14 @@ Sur une copie de `copie_a_293` portée à 314 (dérive `78e75b07…`, celle de l
 Un défaut trouvé au premier banc : le contrôle 0a de `mentionsFigees.sql`, l'inventaire des colonnes de `factures_emises`, ignorait la colonne neuve ; il la compte sous condition de la contrainte de la 44, comme il le fait d'e7a.
 Les questions MANQ2Q1-Q1 à Q5 (conception, § 5) : BT-113 et BT-115 d'une facture déjà payée ((B), le drapeau attendant la réponse et un essai sur le bac à sable de Super PDP), la facture d'acompte ((A)), la mention imprimée ((A)), l'échéance ((A)), une facture déjà payée sans encaissement au registre en attention ((A)).
 Non vérifié : un dépôt réel sous B2, S2 ou M2 (les règles G1 de la DGFiP ne se jugent que chez la plateforme) ; le validateur EN 16931, non rejoué sur un exemple coché — seul BT-23 y change d'un exemple validé, un texte que la norme ne borne pas ; un geste réel à l'écran.
+### 10/12/2026 — LA SORTIE D'UN BIEN RELUE AU BANC : SIX RETOUCHES (LOT 1210K)
+
+Une vérification visuelle (drapeaux de la sortie levés) a relevé six points, corrigés à leur cause. (1) Huit visites de `debordements.mjs`
+portaient `drapeau:` pour des constantes levées (sortie d'un bien, véhicule aux frais réels, part non déductible, déductions du médecin) :
+servi nu, le banc les disait « non jouée » ; elles se jouent, restent cinq non jouées (saisies de la 2035 ×3, cases CD et CG, dû contre payé),
+dont la constante est baissée. (2) Les filets du tableau « Calcul de la sortie » s'arrêtaient à la colonne du libellé : la fiche vit dans une
+cellule de la dernière rangée du registre, que `tr:last-child td` (descendant) atteignait ; devenu `tr:last-child > td`, avec le `th` de la
+dernière rangée du corps. (3) `.badge-sans-coupure` sur « Sorti le … ». (4) `lignes … datées` accordé par `lib/pluriel.ts`
+(`etatDeLaSortieEcrite.test.ts`). (5) Une minuscule après « : » dans la phrase de l'article 151 septies (la phrase n'est pas une copie d'un texte
+SQL). (6) `gestes.mjs` : « Sortir ce bien », « Écrire la sortie », « Retirer la sortie » ; le faux sert `ecrire_sortie_d_immobilisation` et
+date `modifiee_le` à l'insertion. Non vérifié : un refus de la base (aucun geste ne le joue).

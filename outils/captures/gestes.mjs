@@ -47,7 +47,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, SECTION_LIBRE } from './ecrituresLibres.mjs'
+import { BASE_DU_BANC, ecritureLibrePassee, ecritureLibreRetiree, panneauFerme, SECTION_LIBRE } from './ecrituresLibres.mjs'
 import { mesurerLesBoutons, mesurerLesDebordements } from './mesures.mjs'
 import { bordereauFictifEnPdf } from '../../src/test/bordereauFictif.ts'
 import { gesteDeLigne } from './menuDeLigne.mjs'
@@ -246,6 +246,9 @@ async function uneSeuleFois(page, depuis, quoi) {
   const parties = (await journal(page)).slice(depuis).filter((e) => e === quoi).length
   if (parties !== 1) throw new Error(`« ${quoi} » est partie ${parties} fois pour un double clic (le verrou du geste ne l’a pas arrêtée)`)
 }
+
+// La ligne du registre d'un bien (qui porte les boutons de sortie ; le tableau des dotations nomme aussi le bien).
+const ligneDuBien = (page, libelle) => page.locator('tr', { hasText: libelle })
 
 const GESTES = [
   {
@@ -1338,6 +1341,45 @@ const GESTES = [
       await bouton.click()
       await refusDit(page, alertes)
       await reclicable(bouton)
+    },
+  },
+  // LA SORTIE D'UN BIEN DU REGISTRE (conception 63, onglet Immobilisations, drapeaux levés le 10/12/2026) : « Sortir ce bien » (la saisie jugée,
+  // puis « Sortir du registre »), « Écrire la sortie » (l'écriture au brouillon, à jour), « Retirer la sortie ». L'effet seul : le faux
+  // applique l'insertion, la suppression et `ecrire_sortie_d_immobilisation` ; la garde de l'exercice et le refus de la base se jouent ailleurs.
+  {
+    nom: 'gestes/sortir-un-bien', chemin: '#/dossiers/d1/immobilisations', ecrit: true,
+    jouer: async (page) => {
+      await panneauFerme(page)
+      await ligneDuBien(page, 'Fauteuil de soins').getByRole('button', { name: 'Sortir ce bien', exact: true }).first().click()
+      await page.getByLabel(/^Date de sortie/).fill('2026-09-01')
+      await page.getByLabel(/^Prix de cession/).fill('1200')
+      await page.getByRole('table', { name: 'Calcul de la sortie de Fauteuil de soins' }).waitFor({ timeout: 10000 })
+      await doubleClic(page.getByRole('button', { name: 'Sortir du registre', exact: true }))
+      await ligneDuBien(page, 'Fauteuil de soins').getByText('Sorti le 01/09/2026').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'insert sorties_d_immobilisations')
+    },
+  },
+  {
+    nom: 'gestes/ecrire-la-sortie', chemin: '#/dossiers/d1/immobilisations', ecrit: true,
+    jouer: async (page) => {
+      await panneauFerme(page)
+      await ligneDuBien(page, 'Scooter de tournée').getByRole('button', { name: 'Sortie', exact: true }).first().click()
+      const phrase = page.locator('[data-ecriture-de-la-sortie]')
+      await phrase.getByText(/n’est pas encore au brouillon/).waitFor({ timeout: 10000 })
+      const n = (await journal(page)).length
+      await doubleClic(page.getByRole('button', { name: 'Écrire la sortie', exact: true }))
+      await phrase.getByText('L’écriture de la sortie est au brouillon, à jour.').waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, n, 'rpc ecrire_sortie_d_immobilisation')
+    },
+  },
+  {
+    nom: 'gestes/retirer-la-sortie', chemin: '#/dossiers/d1/immobilisations', ecrit: true,
+    jouer: async (page) => {
+      await panneauFerme(page)
+      await ligneDuBien(page, 'Scooter de tournée').getByRole('button', { name: 'Sortie', exact: true }).first().click()
+      await doubleClic(page.getByRole('button', { name: 'Retirer la sortie', exact: true }))
+      await ligneDuBien(page, 'Scooter de tournée').getByRole('button', { name: 'Sortir ce bien', exact: true }).first().waitFor({ timeout: 10000 })
+      await uneSeuleFois(page, 0, 'delete sorties_d_immobilisations')
     },
   },
   // LE CHEMIN DE L'ÉCHEC (levier `banc-ecritures-refus`) : l'écriture du geste rendue en erreur, comme une fonction de la base qui

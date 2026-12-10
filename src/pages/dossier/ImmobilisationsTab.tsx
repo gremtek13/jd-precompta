@@ -1108,7 +1108,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                           )}
                           {/* La sortie du registre (conception 63), le drapeau levé seulement. */}
                           {SORTIE_D_IMMOBILISATION_PREVUE && sortieDuBien(i.id) && (
-                            <span className="badge badge-neutral" style={{ marginLeft: 8 }}>Sorti le {formatDate(sortieDuBien(i.id)!.date_sortie)}</span>
+                            <span className="badge badge-neutral badge-sans-coupure" style={{ marginLeft: 8 }}>Sorti le {formatDate(sortieDuBien(i.id)!.date_sortie)}</span>
                           )}
                         </div>
                       </td>

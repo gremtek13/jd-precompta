@@ -11,7 +11,7 @@ import { ventesFactureesVides } from '../test/ventesFacturees'
 import { ENTIER, plusEtMoinsValuesPourLa2035, refusDesExonerationsEnDesaccord, SORTIES_ABSENTES, type SortieAJuger } from './sortieDImmobilisation'
 import { REFUS_DE_LA_GARDE_DES_SORTIES, type SortieEnBase } from './sortieDImmobilisationEnBase'
 import {
-  centimesSaisis, colonnesDeLaSortie, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
+  centimesSaisis, colonnesDeLaSortie, phraseDeLaProposition, exerciceAvecLaSaisie, avisDesExonerationsEnDesaccord, exerciceEtProposition, jugerLaSaisie, phraseDuReport, quotePartSaisie,
   PHRASE_DU_CHOIX_DE_L_EXONERATION, REFUS_DE_L_EXONERATION_NON_PROPOSEE, saisieDeLaSortieEnBase,
   refusDeLaGardeAvantLeClic, refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, type SaisieDeLaSortie,
 } from './sortieDImmobilisationVue'
@@ -261,5 +261,14 @@ describe('l’exonération retenue avec la sortie (SORTIE2-Q1 (B))', () => {
     expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).not.toMatch(/choix du déclarant|Une proposition seulement/)
     expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).toMatch(/de plein droit \(CGI, art\. 151 septies, II\)/)
     expect(PHRASE_DU_CHOIX_DE_L_EXONERATION).toMatch(/cochée d’emblée au taux proposé/)
+  })
+})
+
+describe('la proposition de l’article 151 septies, une minuscule après les deux-points', () => {
+  it('le motif d’une exonération non proposée s’enchaîne en minuscule, la lecture entre parenthèses aussi', () => {
+    const p = { proposee: false as const, motif: 'Aucune plus-value nette : rien à exonérer.' }
+    expect(phraseDeLaProposition(p, null)).toBe('Article 151 septies : aucune plus-value nette : rien à exonérer.')
+    expect(phraseDeLaProposition(p, 'les exercices validés : lecture incomplète'))
+      .toBe('Article 151 septies : aucune plus-value nette : rien à exonérer. (à la lecture : les exercices validés : lecture incomplète.)')
   })
 })
