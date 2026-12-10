@@ -47,7 +47,7 @@ import { aPayerDe, ecritureDuPaiementTva, parametresEnregistrement, refusEnregis
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { arrondirPourFormulaire, valeursDesCases } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
-import { concordance2035 } from '../../src/lib/concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
@@ -419,7 +419,7 @@ const declaration = calculerDeclaration2035(ANNEE, validees, lu.categories, [], 
 const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
 const concordance = concordance2035(declaration, lu.brouillon, {
   piecesValidees: new Set(validees.map((x) => x.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-}, null)
+}, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
 console.log(`9. la 2035 : ${['AA', 'AD', 'AG', 'BA', 'BB', 'BM', 'BR', 'CP', 'CR'].map((k) => `${k} ${valeurs.get(k) ?? 0}`).join(', ')}`)
 console.log(`  la concordance 2035 / écritures : ${JSON.stringify(concordance).slice(0, 600)}`)
 // Un dossier qui n'a pas basculé : ses sources des ventes lues en entier, sans facture (la lecture de Clôture).

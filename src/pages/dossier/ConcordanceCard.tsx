@@ -89,6 +89,17 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
               déductible entre dans la 2035. Elle sépare les deux résultats par construction.
             </p>
           )}
+          {/* LES SORTIES DU REGISTRE À JOUR (conception 63) : leur écriture porte la valeur nette au 657 et, pour un retrait, la
+              valeur vénale au 757, que la 2035 ne range pas dans ses lignes — le résultat de chaque bien va en CB ou CK. Comme la
+              CSG déductible, elles séparent les deux résultats par construction. Absentes les sorties non lues : la carte d'hier. */}
+          {(c.sortiesDitesAPart?.length ?? 0) > 0 && (
+            <p className="muted" style={{ marginBottom: 0 }}>
+              {c.sortiesDitesAPart!.map((s) => `${s.libelle} (${formatDate(s.date)}) : ${formatMoney(s.effet)}`).join(' ; ')}.{' '}
+              L’écriture de la sortie porte la valeur nette du bien et, pour une reprise dans le patrimoine privé, sa valeur vénale,
+              que la 2035 ne compte pas dans ses lignes : le résultat du bien, à sa quote-part, va en plus ou moins-value (CB ou CK).
+              Ce n’est pas un écart : elles séparent les deux résultats par construction.
+            </p>
+          )}
           {c.ecarts.length > 0 && !figePar && <Ecarts concordance={c} />}
           {/* LES ÉCARTS DÉCLARÉS (EL4, EL-Q6 (A)) : les écritures libres que l'expert-comptable a mises hors de la 2035, à part
               des écarts à corriger — voulus, chiffrés, nommés par leur référence et leur libellé ; ils ne retiennent pas la

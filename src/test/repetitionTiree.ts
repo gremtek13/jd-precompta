@@ -36,7 +36,7 @@ import { decoderReleve, lireReleveOfxQif, REGLAGE_OFX_QIF } from '../lib/releveO
 import { controlerSolde, type ControleSolde } from '../lib/soldeReleve'
 import { cotisationsComptees, ecritureDeLaCotisation } from '../lib/cotisationRapprochee'
 import { ecritureDuPaiementPersonnel } from '../lib/cotisationPersonnelle'
-import { concordance2035, type Concordance2035 } from '../lib/concordance2035'
+import { concordance2035, type Concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../lib/concordance2035'
 import { calculerDeclaration2035, type Declaration2035 } from '../lib/declaration2035'
 import { valeursDesCases } from '../lib/cases2035'
 import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser, type LigneBalance } from '../lib/ecritures'
@@ -590,7 +590,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
     piecesValidees: new Set(piecesValidees.map((x) => x.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignesMelangees),
   }
-  const concordance = concordance2035(declaration, brouillonMelange, contexteConcordance, null)
+  const concordance = concordance2035(declaration, brouillonMelange, contexteConcordance, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDesSources = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
   const facturesEmises = factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const controlesReleves: ControleReleveBancaire[] = [...releve.controles].map(([nom, k], i) => ({

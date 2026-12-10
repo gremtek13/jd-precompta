@@ -2,7 +2,7 @@ import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
 import { ecritureDuMouvement } from './affectationBanque'
 import { ecritureDeLaDotation } from './amortissements'
-import { comptesPartagesEntreCases, concordance2035, ouAgir, phraseDeLEcart, type EcartDeSource } from './concordance2035'
+import { comptesPartagesEntreCases, concordance2035, ouAgir, phraseDeLEcart, type EcartDeSource, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { ecritureDuPaiementPersonnel } from './cotisationPersonnelle'
 import { cotisationsComptees, ecritureDeLaCotisation } from './cotisationRapprochee'
 import { calculerDeclaration2035, type EcrituresDesVentesDeLa2035 } from './declaration2035'
@@ -159,7 +159,7 @@ function concordance(d: Dossier, o: {
       piecesImmobilisees: new Set(immobilisations.map((i) => i.piece_id).filter((id): id is string => !!id)),
       mouvementsDesVentesFacturees: o.mouvementsDesVentes ?? new Set(),
     },
-    o.ouverture ?? null,
+    o.ouverture ?? null, SORTIES_ABSENTES_DE_LA_CONCORDANCE,
   )
 }
 

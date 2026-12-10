@@ -6,6 +6,10 @@ import { nomDuVehicule } from './forfaitKilometrique'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { libelleDeLaRecette } from './recettesDeCaisse'
 import { dateDeLExtourne, nomDeLEcritureLibre } from './ecrituresLibresDeLa2035'
+import { amortissementCumuleCentimes, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
+import type { PlanComptable } from './planComptable'
+import { LIBELLES_DES_SORTIES, refusDeLaSortie, sortieAJugerDeLaLigne, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { EcritureBrouillon } from './types'
 
 // LA 2035 SE RETROUVE-T-ELLE DANS LES ÉCRITURES ? (ligne 26.6 de la feuille de route, étape c)
@@ -53,6 +57,25 @@ import type { EcritureBrouillon } from './types'
 // par l'expert (EL-Q6 (A)) : rangé à part (`ecartsDeclares`, motif `ecriture_libre_hors_2035`), chiffré, nommé par la référence
 // et le libellé de l'écriture, et `concorde` se juge HORS de lui. Tout autre écart d'une écriture libre reste un écart.
 //
+// ET LA SORTIE D'UN BIEN DU REGISTRE (conception 63, § 8 et § 9 ; lib/ecrituresDeLaSortie.ts) : son écriture, datée du jour de la
+// sortie, désigne la sortie (`sortie_id`) et porte, en comptes de résultat, le complément de dotation jusqu'à la veille au compte des
+// dotations, la valeur nette du bien ENTIER au 657 et, pour une reprise dans le patrimoine privé seule (en trésorerie), la valeur
+// vénale au 757. La 2035 compte le complément en CH, sous la dotation du bien (`dotationDeLExerciceAvecSortie`), et porte le reste
+// à part de ses lignes : le résultat du bien (prix moins valeur nette), à sa quote-part, partagé entre le court et le long terme et
+// compensé entre les biens de l'exercice, en CB ou CK (`plusEtMoinsValues`). La concordance ne refait pas ce partage : par sortie,
+// elle rapproche la dotation de la 2035 de la ligne des dotations de l'écriture, et attend en plus, compte par compte, la valeur
+// nette au 657 et la valeur vénale au 757 que la composition écrit — le BRUT du bien, jamais un net compensé entre deux biens
+// (conception 63, § 9 : « par sortie, le résultat (prix − valeur nette, le bien entier) contre 757 − 657 ; le partage court / long
+// terme et la quote-part restent à la 2035 seule »). À jour, la sortie est DITE à part (`sortiesDitesAPart`, son effet sur le
+// résultat des écritures), comme la CSG déductible : elle sépare les deux résultats par construction. Manquante ou périmée, un écart
+// nommé par le bien et le jour, qui envoie à l'onglet Immobilisations, où l'écriture se passe. Une dotation du 31 décembre écrite
+// l'année de la sortie ou après est un écart à elle (`dotation_apres_la_sortie`).
+// EN TRÉSORERIE, LE PRIX D'UNE CESSION OU D'UN REBUT n'est pas dans l'écriture de la sortie : il entre au crédit du relevé, classé au
+// 757 (SORTIE3-Q3). La 2035 ne le compte pas en recette (il est dans la plus-value) : classé sous une catégorie sans poste, il reste
+// un écart nommé (`prix_de_cession_encaisse`) — ni la 2035 ni la validation ne le rangent encore à part, une question au cabinet ;
+// sous une catégorie qui a un poste, la 2035 le compterait deux fois, en recette et dans la plus-value (`prix_de_cession_en_recette`).
+// LA 2035 D'ENGAGEMENT n'est pas produite, la concordance non plus : le 462 n'y entre pas.
+//
 // CE QUI N'EST PAS UN ÉCART, PAR CONSTRUCTION : la CSG déductible (case BV). La CSG-CRDS passe entière au
 // 108000, hors résultat, et seule sa part déductible entre en BV — la présentation relevée sur la 2035 déposée
 // par le cabinet. Elle est dite à part : le résultat du FEC dépasse celui de la 2035 de son montant.
@@ -69,7 +92,7 @@ import type { EcritureBrouillon } from './types'
 // paiement, elle n'a pas d'écriture.
 export type ReferenceEcriture = {
   type: 'piece' | 'mouvement' | 'bien' | 'vehicule' | 'cotisation' | 'declaration' | 'encaissement' | 'facture' | 'caisse' | 'libre'
-    | 'ecriture'
+    | 'sortie' | 'ecriture'
   id: string
 }
 
@@ -117,6 +140,17 @@ export type MotifEcart =
   // de sa catégorie —, à régénérer ; et la pièce dont la part ne se partage pas, que la 2035 ne compte pas.
   | 'part_personnelle_a_regenerer'
   | 'part_personnelle_non_partagee'
+  // La sortie d'un bien du registre (conception 63) : son écriture manque (`sortie_a_ecrire`), ou ne porte plus ce que la 2035 et
+  // la composition attendent (`sortie_a_reecrire`), ou ne se compose pas (`sortie_refusee` : l'onglet Immobilisations dit pourquoi).
+  | 'sortie_a_ecrire'
+  | 'sortie_a_reecrire'
+  | 'sortie_refusee'
+  // Une dotation du 31 décembre d'un bien sorti du registre, l'année de sa sortie ou après : la 2035 ne la compte plus.
+  | 'dotation_apres_la_sortie'
+  // Le prix d'une cession encaissé au relevé et classé au 757 (trésorerie) : la 2035 ne le compte pas en recette.
+  | 'prix_de_cession_encaisse'
+  // ... la 2035 le compte en recette : deux fois, avec la plus-value.
+  | 'prix_de_cession_en_recette'
   // Les deux, mais pas le même montant.
   | 'montant_different'
   // Le même montant, sur un autre compte.
@@ -170,9 +204,80 @@ export interface Concordance2035 {
   // `ecriture_libre_hors_2035`. PRÉSENT SEULEMENT QUAND LA 2035 A LU LES ÉCRITURES LIBRES (`exclusions.ecrituresLibresHorsDeLa2035`),
   // vide compris ; ABSENT sinon (le drapeau baissé) : la concordance d'hier, au caractère près.
   ecartsDeclares?: EcartDeSource[]
+  // LES SORTIES DU REGISTRE DE L'EXERCICE DONT L'ÉCRITURE EST À JOUR (conception 63) : ce que chacune porte au résultat des écritures
+  // en plus des lignes de la 2035 (la valeur vénale d'un retrait moins la valeur nette), que la 2035 porte en CB ou CK. PRÉSENTES
+  // SEULEMENT QUAND LA CONCORDANCE A REÇU LES SORTIES (`lues`), vides comprises ; ABSENTES sinon : la concordance d'hier.
+  sortiesDitesAPart?: SortieDiteAPart[]
   // Vrai quand aucune source ne diffère, HORS DES ÉCARTS DÉCLARÉS : les deux résultats ne s'écartent alors que de la CSG
   // déductible et de ce que l'expert a déclaré.
   concorde: boolean
+}
+
+export interface SortieDiteAPart {
+  cle: string
+  sortieId: string
+  libelle: string
+  date: string
+  // L'effet sur le résultat des écritures de ce qu'elles portent hors des lignes de la 2035, en euros : négatif pour la valeur nette
+  // d'un bien mis au rebut ou cédé, la valeur vénale d'un retrait déduite.
+  effet: number
+}
+
+// CE QUE LA CONCORDANCE REÇOIT DES SORTIES DU REGISTRE, en DERNIER paramètre OBLIGATOIRE : leur absence (le drapeau baissé : la
+// concordance d'hier, au caractère près), ou les sorties du dossier LUES EN ENTIER — celles que la 2035 a reçues —, le registre où
+// trouver leurs biens, et les deux comptes du plan où l'écriture porte la valeur nette et le prix (nuls : un plan qui ne les porte
+// pas, et aucune sortie ne concorde). Une lecture partielle ne se passe pas : la 2035 ne se calcule pas, la concordance non plus.
+export type SortiesDeLaConcordance =
+  | { etat: 'absentes' }
+  | {
+    etat: 'lues'
+    sorties: readonly SortieEnBase[]
+    immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[]
+    comptes: { valeurNette: string | null; produits: string | null }
+  }
+
+export const SORTIES_ABSENTES_DE_LA_CONCORDANCE: SortiesDeLaConcordance = Object.freeze({ etat: 'absentes' as const })
+
+/** Les sorties de la concordance, tirées de celles que la 2035 a reçues, du registre et du plan du dossier. */
+export function sortiesDeLaConcordance(
+  sorties: SortiesDuRegistre,
+  immobilisations: readonly (BienAmortissable & { id: string; libelle: string })[],
+  plan: PlanComptable,
+): SortiesDeLaConcordance {
+  if (sorties.etat === 'absentes') return SORTIES_ABSENTES_DE_LA_CONCORDANCE
+  return {
+    etat: 'lues', sorties: sorties.sorties, immobilisations,
+    comptes: { valeurNette: plan.valeur_des_immobilisations_cedees ?? null, produits: plan.produits_des_cessions ?? null },
+  }
+}
+
+/**
+ * Ce que l'écriture d'une sortie porte en comptes de résultat EN PLUS de la dotation que la 2035 compte, en centimes, par compte :
+ * la valeur nette du bien entier au 657 (débit, un effet négatif) et, pour un retrait, la valeur vénale au 757 (crédit). La règle de
+ * `ecritureDeLaSortie` en trésorerie (lib/ecrituresDeLaSortie.ts : les amortissements pratiqués jusqu'à la veille, le moteur du
+ * registre), confrontée à elle par concordance2035Sorties.test.ts. Nulle quand la sortie ne se compose pas (ses refus, un cumul
+ * repris sans sa date, un compte du plan qui manque) ; vide pour une sortie d'avant l'ouverture, dans les à-nouveaux.
+ */
+export function horsDesLignesDeLaSortie(
+  sortie: SortieEnBase, bien: BienAmortissable, ouverture: string | null, comptes: { valeurNette: string | null; produits: string | null },
+): Map<string, number> | null {
+  const aJuger = sortieAJugerDeLaLigne(bien, sortie)
+  if (refusDeLaSortie(aJuger) !== null) return null
+  if (ouverture != null && sortie.date_sortie < ouverture) return new Map()
+  if (refusDuCumulRepris(bien, ouverture) !== null) return null
+  const valeur = BigInt(Math.round(bien.valeur * 100))
+  const nette = Number(valeur - amortissementCumuleCentimes(bien, rang360(sortie.date_sortie) - 1))
+  const prix = sortie.nature === 'retrait' ? aJuger.prixCentimes! : 0
+  const attendu = new Map<string, number>()
+  if (nette > 0) {
+    if (comptes.valeurNette === null) return null
+    attendu.set(comptes.valeurNette, -nette)
+  }
+  if (prix > 0) {
+    if (comptes.produits === null) return null
+    attendu.set(comptes.produits, (attendu.get(comptes.produits) ?? 0) + prix)
+  }
+  return attendu
 }
 
 const RESULTAT = /^[67]/
@@ -199,9 +304,12 @@ function cleDeSource(s: SourceDeclaration): string {
   }
 }
 
-function referenceDeLEcriture(e: EcritureBrouillon): ReferenceEcriture {
+function referenceDeLEcriture(e: EcritureBrouillon, sortiesLues: boolean): ReferenceEcriture {
   // Une écriture libre (EL2) : aucune autre source ne l'accompagne (`ecritures_brouillon_libre_sans_autre_source`).
   if (e.ecriture_libre_id) return { type: 'libre', id: e.ecriture_libre_id }
+  // L'écriture d'une sortie (conception 63) : aucune autre source ne l'accompagne non plus. Les sorties absentes (le drapeau
+  // baissé), la colonne n'est pas lue : la concordance d'hier.
+  if (sortiesLues && e.sortie_id) return { type: 'sortie', id: e.sortie_id }
   if (e.piece_id) return { type: 'piece', id: e.piece_id }
   // Une opération de caisse (étape C3a) : aucune autre source ne l'accompagne (la contrainte
   // `ecritures_brouillon_caisse_sans_autre_source`), sauf la pièce que la caisse paie, dont la ligne est au compte de la
@@ -277,6 +385,11 @@ interface Groupe {
   // L'effet sur le résultat des lignes d'une écriture libre hors de la 2035, par compte (EL4).
   horsDeLa2035: Map<string, number>
   premiereEcriture: EcritureBrouillon | null
+  // La sortie d'un groupe d'une écriture de sortie, et ce que son écriture porte en plus de la 2035 dans l'exercice (nul : ne se
+  // compose pas ; vide : rien d'attendu cet exercice).
+  sortie?: SortieEnBase
+  bienDeLaSortie?: (BienAmortissable & { id: string; libelle: string }) | null
+  attenduDeLaSortie?: Map<string, number> | null
 }
 
 // Ce qui explique qu'une écriture de l'exercice ne soit pas comptée par la 2035 : les pièces validées, les factures des
@@ -297,8 +410,10 @@ export function concordance2035(
   ecritures: readonly EcritureBrouillon[],
   contexte: ContexteDeLaConcordance,
   ouverture: string | null,
+  sorties: SortiesDeLaConcordance,
 ): Concordance2035 {
   const annee = declaration.annee
+  const lues = sorties.etat === 'lues' ? sorties : null
   const centimesCsg = declaration.contributions
     .filter((c) => c.source.type === 'csg')
     .reduce((s, c) => s + c.centimes, 0)
@@ -313,6 +428,18 @@ export function concordance2035(
     }
   }
 
+  // LES SORTIES : celle de chaque bien, et celles de l'exercice, dont la dotation de la 2035 rejoint l'écriture de la sortie.
+  const sortieParId = new Map((lues?.sorties ?? []).map((s) => [s.id, s]))
+  const sortieParBien = new Map((lues?.sorties ?? []).map((s) => [s.immobilisation_id, s]))
+  const sortieDeLExercice = (bienId: string) => {
+    const s = sortieParBien.get(bienId)
+    return s !== undefined && anneeDe(s.date_sortie) === annee ? s : null
+  }
+  const cleDeLaContribution = (s: SourceDeclaration) => {
+    const sortie = s.type === 'bien' ? sortieDeLExercice(s.id) : null
+    return sortie ? { cle: `sortie:${sortie.id}`, reference: { type: 'sortie', id: sortie.id } as ReferenceEcriture }
+      : { cle: cleDeSource(s), reference: referenceDeSource(s) }
+  }
   const groupes = new Map<string, Groupe>()
   const groupe = (cle: string, reference: ReferenceEcriture, source: SourceDeclaration | null): Groupe => {
     let g = groupes.get(cle)
@@ -326,7 +453,8 @@ export function concordance2035(
 
   for (const c of declaration.contributions) {
     if (c.source.type === 'csg') continue
-    const g = groupe(cleDeSource(c.source), referenceDeSource(c.source), c.source)
+    const { cle, reference } = cleDeLaContribution(c.source)
+    const g = groupe(cle, reference, c.source)
     g.declaration.set(c.compte, (g.declaration.get(c.compte) ?? 0) + effetDeContribution(c))
   }
   // Les lignes hors de la 2035 (EL-Q6 (A)) : leur effet sur le résultat — une recette l'augmente, une dépense le diminue —, sous
@@ -360,7 +488,7 @@ export function concordance2035(
   const exercicesParCle = new Map<string, Set<number>>()
   for (const e of ecritures) {
     if (!RESULTAT.test(e.compte)) continue
-    const reference = referenceDeLEcriture(e)
+    const reference = referenceDeLEcriture(e, lues !== null)
     const cle = cleDeReference(reference)
     const exercice = anneeDe(e.date)
     if (exercice !== annee) {
@@ -379,6 +507,25 @@ export function concordance2035(
     g.premiereEcriture ??= e
   }
 
+  // Chaque sortie de l'exercice, et chaque sortie qu'une écriture de l'exercice désigne : ce que son écriture porte en plus de la
+  // 2035 cet exercice — rien pour une sortie d'un autre exercice, dont l'écriture n'a rien à faire ici.
+  if (lues) {
+    for (const s of lues.sorties) {
+      if (anneeDe(s.date_sortie) === annee) groupe(`sortie:${s.id}`, { type: 'sortie', id: s.id }, null)
+    }
+    for (const g of groupes.values()) {
+      if (g.reference.type !== 'sortie') continue
+      const s = sortieParId.get(g.reference.id)
+      if (s === undefined) { g.attenduDeLaSortie = null; continue }
+      const bien = lues.immobilisations.find((i) => i.id === s.immobilisation_id) ?? null
+      g.sortie = s
+      g.bienDeLaSortie = bien
+      g.attenduDeLaSortie = anneeDe(s.date_sortie) !== annee ? new Map()
+        : bien === null ? null : horsDesLignesDeLaSortie(s, bien, ouverture, lues.comptes)
+    }
+  }
+  const produits = lues?.comptes.produits ?? null
+
   const exclusions = declaration.exclusions
   const piecesSansDate = new Set(exclusions.sansDate.map((p) => p.id))
   const piecesSansPoste = new Set(exclusions.sansPoste.map((p) => p.id))
@@ -392,10 +539,52 @@ export function concordance2035(
 
   const ecarts: EcartDeSource[] = []
   const ecartsDeclares: EcartDeSource[] = []
+  const sortiesDitesAPart: SortieDiteAPart[] = []
   for (const [cle, g] of groupes) {
     const declare = new Map([...g.declaration].filter(([, v]) => v !== 0))
     const ecrit = new Map([...g.ecritures].filter(([, v]) => v !== 0))
     const comptes = new Set<string | null>([...declare.keys(), ...ecrit.keys()])
+    // UNE SORTIE : compte par compte, la dotation que la 2035 compte et ce que la composition porte en plus font ce qui est écrit.
+    if (g.reference.type === 'sortie') {
+      const attendu = g.attenduDeLaSortie ?? null
+      const totalEcrit = [...ecrit.values()].reduce((t, v) => t + v, 0)
+      const attenduTotal = [...(attendu ?? new Map<string, number>()).values()].reduce((t, v) => t + v, 0)
+      const ajour = attendu !== null && [...new Set<string | null>([...comptes, ...attendu.keys()])]
+        .every((compte) => compte !== null && (declare.get(compte) ?? 0) + (attendu.get(compte) ?? 0) === (ecrit.get(compte) ?? 0))
+      if (ajour) {
+        if (g.sortie && attendu.size > 0) {
+          sortiesDitesAPart.push({ cle, sortieId: g.sortie.id, ...identiteDeLaSortie(g.sortie, g.bienDeLaSortie ?? null), effet: attenduTotal / 100 })
+        }
+        continue
+      }
+      const totalDeclare = [...declare.values()].reduce((t, v) => t + v, 0)
+      const autresExercices = [...(exercicesParCle.get(cle) ?? [])].sort((a, b) => a - b)
+      const motif: MotifEcart = attendu === null ? 'sortie_refusee'
+        : ecrit.size === 0 && autresExercices.length === 0 ? 'sortie_a_ecrire' : 'sortie_a_reecrire'
+      ecarts.push({
+        cle, source: g.source, reference: g.reference,
+        ...(g.sortie ? identiteDeLaSortie(g.sortie, g.bienDeLaSortie ?? null)
+          : { libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? null }),
+        // La 2035 attend, en effet sur le résultat des écritures, sa dotation et ce que la composition porte en plus.
+        declaration: (totalDeclare + attenduTotal) / 100, ecritures: totalEcrit / 100,
+        comptesDeclaration: [...new Set([...declare.keys(), ...(attendu?.keys() ?? [])])], comptesEcritures: [...ecrit.keys()],
+        autresExercices, motif,
+      })
+      continue
+    }
+    // LE PRIX D'UNE CESSION COMPTÉ EN RECETTE : écrit au 757, la 2035 le compte aussi dans la plus-value de la sortie.
+    if (produits !== null && declare.has(produits)) {
+      const totalDeclare = [...declare.values()].reduce((t, v) => t + v, 0)
+      const totalEcrit = [...ecrit.values()].reduce((t, v) => t + v, 0)
+      ecarts.push({
+        cle, source: g.source, reference: g.reference,
+        ...(g.source ? libelleDeSource(g.source) : { libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? null }),
+        declaration: totalDeclare / 100, ecritures: totalEcrit / 100,
+        comptesDeclaration: [...declare.keys()], comptesEcritures: [...ecrit.keys()],
+        autresExercices: [], motif: 'prix_de_cession_en_recette',
+      })
+      continue
+    }
     const concorde = [...comptes].every((compte) => (declare.get(compte) ?? 0) === (compte === null ? 0 : ecrit.get(compte) ?? 0))
     if (concorde) continue
     // UN ÉCART DÉCLARÉ : compte par compte, ce que la 2035 compte et ce que l'expert a mis hors d'elle font exactement ce qui
@@ -427,7 +616,8 @@ export function concordance2035(
     const motif = ecritureDHier ? 'part_personnelle_a_regenerer' : motifDeLEcart({
       g, cle, declare, ecrit, totalDeclare, totalEcrit, autresExercices,
       contexte, piecesSansDate, piecesSansPoste, piecesSansMontant, mouvementsSansPoste, mouvementsHorsResultat, fraisSansPoste,
-      recettesDeCaisseSansPoste, piecesSansAucunPaiement, piecesPartNonPartagee,
+      recettesDeCaisseSansPoste, piecesSansAucunPaiement, piecesPartNonPartagee, produits,
+      bienSorti: (id: string) => { const s = sortieParBien.get(id); return s !== undefined && s.date_sortie <= `${annee}-12-31` },
     })
     const identite = g.source ? libelleDeSource(g.source)
       : { libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? null }
@@ -451,8 +641,24 @@ export function concordance2035(
     csgDeductible: centimesCsg / 100,
     ecarts,
     ...(horsDeLa2035 !== undefined ? { ecartsDeclares } : {}),
+    ...(lues ? { sortiesDitesAPart: sortiesDitesAPart.sort((a, b) => a.date.localeCompare(b.date) || a.cle.localeCompare(b.cle)) } : {}),
     concorde: ecarts.length === 0,
   }
+}
+
+// Une sortie se nomme par sa nature et son bien, sous son jour.
+function identiteDeLaSortie(s: SortieEnBase, bien: { libelle: string } | null): { libelle: string; date: string } {
+  return { libelle: `${LIBELLES_DES_SORTIES[s.nature]} — ${bien?.libelle ?? 'bien absent du registre'}`, date: s.date_sortie }
+}
+
+/**
+ * Ce que les sorties dites à part font au résultat des écritures (conception 63) : leur nombre et la somme de leurs effets, en
+ * euros (négatif : les écritures sont en dessous de la 2035). Nul quand la concordance n'en a pas.
+ */
+export function effetDesSortiesDitesAPart(c: Pick<Concordance2035, 'sortiesDitesAPart'>): { sorties: number; resultat: number } | null {
+  const dites = c.sortiesDitesAPart ?? []
+  if (dites.length === 0) return null
+  return { sorties: dites.length, resultat: dites.reduce((t, s) => t + Math.round(s.effet * 100), 0) / 100 }
 }
 
 /**
@@ -485,8 +691,17 @@ function motifDeLEcart(x: {
   recettesDeCaisseSansPoste: ReadonlySet<string>
   piecesSansAucunPaiement: ReadonlySet<string>
   piecesPartNonPartagee: ReadonlySet<string>
+  // Le compte du plan où s'écrit le prix d'une cession (757) ; nul, les sorties absentes ou le plan sans lui.
+  produits: string | null
+  // Vrai pour un bien sorti du registre au plus tard le 31 décembre de l'exercice.
+  bienSorti: (id: string) => boolean
 }): MotifEcart {
   const { g, declare, ecrit } = x
+  // UNE DOTATION D'UN BIEN SORTI, que la 2035 ne compte plus : l'écriture de la sortie porte la dotation jusqu'à la veille.
+  if (g.reference.type === 'bien' && declare.size === 0 && x.bienSorti(g.reference.id)) return 'dotation_apres_la_sortie'
+  // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, au 757, que la 2035 ne compte pas : il est dans la plus ou moins-value.
+  if (g.reference.type === 'mouvement' && declare.size === 0 && x.produits !== null && ecrit.size > 0
+    && [...ecrit.keys()].every((c) => c === x.produits)) return 'prix_de_cession_encaisse'
   // UNE RECETTE DE CAISSE, avant les motifs d'une pièce : son écriture ne se régénère pas, elle s'écrit avec l'opération.
   // Écrite et sans poste dans la 2035 : c'est la catégorie qui se règle, comme pour un mouvement. Sinon, à reprendre.
   if (g.source?.type === 'caisse' || g.reference.type === 'caisse') {
@@ -571,6 +786,12 @@ export const LIBELLES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
   ecriture_libre_hors_2035: 'écriture libre hors de la 2035',
   part_personnelle_a_regenerer: 'part personnelle à régénérer',
   part_personnelle_non_partagee: 'part personnelle qui ne se partage pas',
+  sortie_a_ecrire: 'sortie d’un bien à écrire',
+  sortie_a_reecrire: 'sortie d’un bien à réécrire',
+  sortie_refusee: 'sortie d’un bien qui ne s’écrit pas',
+  dotation_apres_la_sortie: 'dotation d’un bien sorti',
+  prix_de_cession_encaisse: 'prix de cession encaissé',
+  prix_de_cession_en_recette: 'prix de cession compté en recette',
   montant_different: 'montant différent',
   compte_different: 'compte différent',
   piece_non_validee: 'pièce non validée',
@@ -637,6 +858,18 @@ export function phraseDeLEcart(e: EcartDeSource): string {
       return `La part personnelle de la pièce n’est pas une charge : la 2035 compte ${formatMoney(Math.abs(e.declaration))}, son écriture ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, composée avant la part. À régénérer : la part ira au compte de l’exploitant.`
     case 'part_personnelle_non_partagee':
       return `Son écriture porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}, que la 2035 ne compte pas : la part personnelle de la pièce ne se partage pas (son hors taxe et sa TVA ne font pas son TTC). Corrigez les montants de la pièce.`
+    case 'sortie_a_ecrire':
+      return `La 2035 compte la sortie de ce bien (${formatMoney(Math.abs(e.declaration))} au résultat : la dotation jusqu’à la veille, et la valeur nette ou le prix que l’écriture porte au ${e.comptesDeclaration.join(', ')}), aucune écriture de l’exercice ne la porte : « Écrire la sortie » dans sa fiche — une sortie à venir s’écrit le jour venu.`
+    case 'sortie_a_reecrire':
+      return `L’écriture de la sortie porte ${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ') || 'aucun compte de résultat'}, la 2035 et la composition ${formatMoney(Math.abs(e.declaration))} au ${comptes(e.comptesDeclaration)} : le bien, la sortie ou le plan ont changé depuis — « Réécrire la sortie » dans sa fiche.`
+    case 'sortie_refusee':
+      return 'L’écriture de cette sortie ne se compose pas (sa fiche dit pourquoi : la nature du bien, un cumul repris, un compte du plan) : la 2035 la compte, rien ne la porte au FEC tant que ce n’est pas réglé.'
+    case 'dotation_apres_la_sortie':
+      return `Une dotation du 31 décembre de ce bien (${formatMoney(Math.abs(e.ecritures))}), que la 2035 ne compte plus : il est sorti du registre, l’écriture de la sortie porte la dotation de son année jusqu’à la veille, et aucune ne court après. À retirer.`
+    case 'prix_de_cession_encaisse':
+      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). La validation ne sait pas encore le ranger à part : il la retient, comme une catégorie sans poste.`
+    case 'prix_de_cession_en_recette':
+      return `Le prix d’une cession, écrit au ${comptes(e.comptesDeclaration)}, compte en recette dans la 2035 (${formatMoney(Math.abs(e.declaration))}) alors qu’il est déjà dans la plus ou moins-value de la sortie (CB ou CK) : deux fois. Sa catégorie ne doit pas porter de poste de recette.`
     case 'montant_different':
       return `L’écriture porte ${formatMoney(Math.abs(e.ecritures))}, la 2035 ${formatMoney(Math.abs(e.declaration))} : à régénérer ou à réécrire.`
     case 'compte_different':
@@ -685,6 +918,12 @@ export function ouAgir(e: EcartDeSource): string {
   // La part personnelle d'une pièce qui ne se partage pas se règle dans sa fiche (conception 64), ses montants aussi ; l'écriture
   // composée avant la part se régénère dans Écritures (la règle de toute pièce, plus bas).
   if (e.motif === 'part_personnelle_non_partagee') return 'Justificatifs — fiche de la pièce'
+  // La sortie d'un bien s'écrit, se réécrit et se reprend dans sa fiche, et la dotation d'un bien sorti se retire, dans l'onglet
+  // Immobilisations ; le prix d'une cession encaissé se classe dans Banque.
+  if (e.motif === 'sortie_a_ecrire' || e.motif === 'sortie_a_reecrire' || e.motif === 'sortie_refusee' || e.motif === 'dotation_apres_la_sortie') {
+    return 'Immobilisations'
+  }
+  if (e.motif === 'prix_de_cession_encaisse' || e.motif === 'prix_de_cession_en_recette') return 'Banque'
   if (e.motif === 'ecriture_libre_hors_2035' || e.reference.type === 'libre') return 'Écritures — Écritures de l’expert-comptable'
   switch (e.source?.type ?? e.reference.type) {
     case 'piece':

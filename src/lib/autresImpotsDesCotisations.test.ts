@@ -7,7 +7,7 @@ import { posteDuFormulaire, valeursDesCases } from './cases2035'
 import { natOpDeLaLigne } from './champsBncDuFec'
 import { libelleCompteTenu } from './comptes'
 import { formatMoney as euros } from './format'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import {
   confirmationPaiementPersonnel, ecritureDuPaiementPersonnel, refusPaiementPersonnelSelon, REFUS_PAIEMENT_PERSONNEL,
 } from './cotisationPersonnelle'
@@ -302,11 +302,11 @@ describe('drapeau levé : la 2035, la concordance, le FEC, la situation', () => 
     lever()
     const contexte = { piecesValidees: new Set<string>(), piecesImmobilisees: new Set<string>(), mouvementsDesVentesFacturees: new Set<string>() }
     const quatre = ecrite(mouvement(), ecritureDeLaCotisation(mouvement(), cotisation(), 'tresorerie', AVEC_LE_ROLE))
-    expect(concordance2035(declaration(), quatre, contexte, null).concorde).toBe(true)
+    expect(concordance2035(declaration(), quatre, contexte, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE).concorde).toBe(true)
     baisser()
     const trois = ecrite(mouvement(), ecritureDeLaCotisation(mouvement(), cotisation(), 'tresorerie', AVEC_LE_ROLE))
     lever()
-    const c = concordance2035(declaration(), trois, contexte, null)
+    const c = concordance2035(declaration(), trois, contexte, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(false)
     expect(c.ecarts).toHaveLength(1)
   })

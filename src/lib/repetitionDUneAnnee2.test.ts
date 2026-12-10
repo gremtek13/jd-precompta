@@ -27,7 +27,7 @@ import { controlerSolde, phraseDesSoldes, type ControleSolde } from './soldeRele
 import { relevesAuTrenteEtUn } from './releveAuTrenteEtUn'
 import { controleDuFichier, PHRASE_FICHIER_SANS_SOLDES, phraseDeLaSuiteDuFichier } from './suiteDesReleves'
 import { cotisationsComptees, ecritureDeLaCotisation } from './cotisationRapprochee'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerDeclaration2035 } from './declaration2035'
 import { ecrituresAGenerer, piecesAComptabiliser } from './ecritures'
 import { ecritureDuMouvement } from './affectationBanque'
@@ -325,7 +325,7 @@ function parcours(enBase: readonly LigneEnBase[], controles: ControleReleveBanca
   const concordance = concordance2035(declaration, brouillon, {
     piecesValidees: new Set(PIECES.map((x) => x.id)), piecesImmobilisees: new Set(IMMOBILISATIONS.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignes),
-  }, null)
+  }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDesSources = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
   const facturesEmises = factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const frontiere = frontiereDeValidation(v.anneesValidees)

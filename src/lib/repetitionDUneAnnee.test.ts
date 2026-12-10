@@ -16,7 +16,7 @@ import { lireReleveOfxQif, REGLAGE_OFX_QIF } from './releveOfxQif'
 import { controlerSolde, type ControleSolde } from './soldeReleve'
 import { soldesDeLaCaisse, ecritureDeLOperation, type EtatDeLaCaisse } from './caisse'
 import { cotisationsComptees, ecritureDeLaCotisation } from './cotisationRapprochee'
-import { concordance2035, type Concordance2035 } from './concordance2035'
+import { concordance2035, type Concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerDeclaration2035, type Declaration2035 } from './declaration2035'
 import { valeursDesCases } from './cases2035'
 import { calculerBalance, ecrituresAGenerer, piecesAComptabiliser } from './ecritures'
@@ -219,7 +219,7 @@ beforeAll(() => {
     piecesValidees: new Set(PIECES.map((x) => x.id)), piecesImmobilisees: new Set(IMMOBILISATIONS.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lignes),
   }
-  const concordance = concordance2035(declaration, brouillon, contexteConcordance, null)
+  const concordance = concordance2035(declaration, brouillon, contexteConcordance, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDesSources = { dossierId: D, etat: 'lue' as const, sources: sourcesEcritures }
   const facturesEmises = factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const controlesReleves: ControleReleveBancaire[] = controle ? [{

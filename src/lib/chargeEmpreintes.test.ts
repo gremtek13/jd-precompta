@@ -4,7 +4,7 @@ import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { candidatsPieces, candidatsPiecesDesMouvements, planRapprochementAutomatique } from './appariementBanque'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from './recettesDeCaisse'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { operationsDeCaisseDuDossier, operationsPourLesControles } from './controlesDeLaCaisse'
 import type { LectureDesControles } from './controlesAssuranceMaladie'
 import { cotisationsComptees } from './cotisationRapprochee'
@@ -250,7 +250,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
   const concordance = concordance2035(declaration, brouillon, {
     piecesValidees: new Set(a.pieces.map((p) => p.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(a.lignes),
-  }, null)
+  }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDuReleve = { dossierId: D, etat: 'lue' as const, sources: a.sourcesEcritures }
   const luControles: LectureDesControles = {
     etat: 'lus', imports: { lignes: a.importsAm, complete: true, motif: null },

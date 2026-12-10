@@ -3,7 +3,7 @@ import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { calculerDeclaration2035 } from './declaration2035'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { COMPTE_BANQUE } from './comptes'
 import { ecritureDeLOperation } from './caisse'
 import type { ContexteDeLaCaisse, DonneesDeLaCaisse } from './caisseEcran'
@@ -124,7 +124,7 @@ function donnees(o: Surcharges = {}): DonneesDeValidation {
   const concordance = concordance2035(
     declaration, base.ecritures,
     { piecesValidees: new Set(base.piecesValidees.map((p) => p.id)), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
-    null,
+    null, SORTIES_ABSENTES_DE_LA_CONCORDANCE,
   )
   return { ...base, declaration, concordance }
 }

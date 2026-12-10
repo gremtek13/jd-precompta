@@ -2,7 +2,7 @@ import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import { describe, expect, it } from 'vitest'
 import { ecritureDeLOperation } from './caisse'
 import { arrondirPourFormulaire, repartirEnCases, valeursDesCases } from './cases2035'
-import { concordance2035, LIBELLES_MOTIFS, ouAgir, phraseDeLEcart } from './concordance2035'
+import { concordance2035, LIBELLES_MOTIFS, ouAgir, phraseDeLEcart, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerDeclaration2035, type Declaration2035 } from './declaration2035'
 import { calculerCa3, comparerDeclarations, type DonneesTva } from './declarationTva'
 import { projectionAnnuelle, RECETTES_FACTUREES_NON_COMPTEES, totauxPourAnnee } from './estimation'
@@ -241,7 +241,7 @@ describe('la concordance', () => {
       operation({ id: 'r3', montant: 33.33, taux_tva: 5.5, categorie_id: PRODUITS_FINANCIERS.id }),
     ]
     const d = declaration2035(2026, caisseDe(ops, true), true)
-    const c = concordance2035(d, ops.flatMap((o) => brouillonDe(o, CATEGORIES, true)), CONTEXTE, null)
+    const c = concordance2035(d, ops.flatMap((o) => brouillonDe(o, CATEGORIES, true)), CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts).toEqual([])
     expect(c.concorde).toBe(true)
     expect(c.ecritures.resultat).toBe(d.resultat)
@@ -250,14 +250,14 @@ describe('la concordance', () => {
   it('une écriture qui manque ou qui ne suit plus l’opération : à reprendre, dans la caisse', () => {
     const op = operation({ id: 'r1', montant: 100 })
     const d = declaration2035(2026, caisseDe([op]))
-    const manque = concordance2035(d, [], CONTEXTE, null).ecarts
+    const manque = concordance2035(d, [], CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE).ecarts
     expect(manque.map((e) => [e.cle, e.motif, e.reference])).toEqual([['caisse:r1', 'caisse_a_reprendre', { type: 'caisse', id: 'r1' }]])
     expect(phraseDeLEcart(manque[0])).toMatch(/aucune écriture de l’exercice ne la porte : son écriture s’écrit avec l’opération/)
     expect(ouAgir(manque[0])).toBe('Caisse')
     expect(manque[0].libelle).toBe('Recettes en espèces du 12/03/2026 — Honoraires')
     // Sur un autre compte (la catégorie a changé de compte de produit depuis) : à reprendre aussi, jamais « régénérer ».
     const autreCompte = brouillonDe(op).map((e) => (e.compte === '706000' ? { ...e, compte: '708000' } : e))
-    const ecart = concordance2035(d, autreCompte, CONTEXTE, null).ecarts
+    const ecart = concordance2035(d, autreCompte, CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE).ecarts
     expect(ecart.map((e) => e.motif)).toEqual(['caisse_a_reprendre'])
     expect(phraseDeLEcart(ecart[0])).toMatch(/n’est plus celle de l’opération/)
     expect(LIBELLES_MOTIFS.caisse_a_reprendre).toBe('recette de caisse à reprendre')
@@ -268,7 +268,7 @@ describe('la concordance', () => {
     const devenue = operation({ id: 'r2', categorie_id: HONORAIRES.id })
     const categoriesDApres = CATEGORIES.map((c) => (c.id === HONORAIRES.id ? { ...c, compte_comptable: '604000' } : c))
     const d = declaration2035(2026, caisseDe([sansPoste, devenue], false, categoriesDApres), false, categoriesDApres)
-    const ecarts = concordance2035(d, [...brouillonDe(sansPoste), ...brouillonDe(devenue)], CONTEXTE, null).ecarts
+    const ecarts = concordance2035(d, [...brouillonDe(sansPoste), ...brouillonDe(devenue)], CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE).ecarts
     expect(Object.fromEntries(ecarts.map((e) => [e.cle, e.motif]))).toEqual({ 'caisse:r1': 'sans_poste', 'caisse:r2': 'caisse_a_reprendre' })
     const r2 = ecarts.find((e) => e.cle === 'caisse:r2')!
     expect(phraseDeLEcart(r2)).toMatch(/que la 2035 ne compte pas : sa catégorie n’est plus une catégorie de produit/)
@@ -279,7 +279,7 @@ describe('la concordance', () => {
     // Une contrepartie au 530000 désigne la pièce et l'opération : hors résultat, elle ne touche pas la concordance.
     const c = concordance2035(declaration2035(2026, caisseDe([])), [
       ecriture({ id: 'x', piece_id: 'p1', operation_caisse_id: 'q1', compte: '530000', sens: 'credit', montant: 30, date: '2026-03-01' }),
-    ], CONTEXTE, null)
+    ], CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts).toEqual([])
   })
 })
@@ -465,7 +465,7 @@ describe('au hasard', () => {
         .reduce((s, e) => s + (e.sens === 'credit' ? 1 : -1) * Math.round(e.montant * 100), 0)
       const contribue = d.contributions.reduce((s, c) => s + c.centimes, 0)
       if (contribue !== produitEcrit) throw new Error(`cas ${cas} : la 2035 compte ${contribue}, les écritures ${produitEcrit}`)
-      const c = concordance2035(d, brouillon, CONTEXTE, null)
+      const c = concordance2035(d, brouillon, CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
       if (!c.concorde) throw new Error(`cas ${cas} : ${JSON.stringify(c.ecarts.map((e) => [e.cle, e.motif]))}`)
       if (assujetti) {
         const ca3 = calculerCa3({

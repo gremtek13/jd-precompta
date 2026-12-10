@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { concordance2035, effetDesEcartsDeclares, ouAgir, phraseDeLEcart } from './concordance2035'
+import { concordance2035, effetDesEcartsDeclares, ouAgir, phraseDeLEcart, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerDeclaration2035, type Declaration2035 } from './declaration2035'
 import {
   ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports, type EcrituresLibresDesExports, type LigneEnBaseDEcritureLibre,
@@ -164,7 +164,7 @@ describe('EL4 — la concordance : comptée par construction, hors de la 2035 un
   const brouillon = TOUTES.flatMap((e) => auBrouillon(e))
 
   it('2025 : concorde hors des écarts déclarés, la charge rattachée à part, chiffrée et nommée', () => {
-    const c = concordance2035(declarer(2025, lues(TOUTES)), brouillon, SANS_CONTEXTE, null)
+    const c = concordance2035(declarer(2025, lues(TOUTES)), brouillon, SANS_CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts).toEqual([])
     expect(c.concorde).toBe(true)
     expect(c.ecartsDeclares?.map((e) => [e.cle, e.motif, e.declaration, e.ecritures, e.libelle, e.date])).toEqual([
@@ -178,7 +178,7 @@ describe('EL4 — la concordance : comptée par construction, hors de la 2035 un
   })
 
   it('2026 : l’extourne de la charge rattachée est déclarée, celle de la dépense comptée concorde', () => {
-    const c = concordance2035(declarer(2026, lues(TOUTES)), brouillon, SANS_CONTEXTE, null)
+    const c = concordance2035(declarer(2026, lues(TOUTES)), brouillon, SANS_CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(true)
     expect(c.ecartsDeclares?.map((e) => [e.cle, e.ecritures, e.libelle])).toEqual([
       ['libre:el-rattachee', 30, 'Écriture libre EL2025-0003 (extourne) — Facture d’entretien de décembre'],
@@ -187,7 +187,7 @@ describe('EL4 — la concordance : comptée par construction, hors de la 2035 un
 
   it('une ligne comptée qui manque au brouillon reste un écart, et retient', () => {
     const sansDepense = brouillon.filter((b) => !(b.ecriture_libre_id === 'el-depense' && b.compte === '606100'))
-    const c = concordance2035(declarer(2025, lues(TOUTES)), sansDepense, SANS_CONTEXTE, null)
+    const c = concordance2035(declarer(2025, lues(TOUTES)), sansDepense, SANS_CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(false)
     expect(c.ecarts.map((e) => [e.cle, e.motif])).toEqual([['libre:el-depense', 'sans_ecriture']])
   })
@@ -197,7 +197,7 @@ describe('EL4 — la concordance : comptée par construction, hors de la 2035 un
       ...TOUTES.filter((e) => e !== RATTACHEE).flatMap((e) => auBrouillon(e)),
       ...auBrouillon(RATTACHEE, { centimes: (l) => (l.compte === '615000' ? 4000 : l.centimes) }),
     ]
-    const c = concordance2035(declarer(2025, lues(TOUTES)), faux, SANS_CONTEXTE, null)
+    const c = concordance2035(declarer(2025, lues(TOUTES)), faux, SANS_CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(false)
     expect(c.ecarts.map((e) => e.cle)).toEqual(['libre:el-rattachee'])
     expect(c.ecartsDeclares).toEqual([])
@@ -205,7 +205,7 @@ describe('EL4 — la concordance : comptée par construction, hors de la 2035 un
   })
 
   it('écritures absentes : aucune liste d’écarts déclarés, la concordance d’hier', () => {
-    const c = concordance2035(declarer(2025, ECRITURES_LIBRES_ABSENTES), [], SANS_CONTEXTE, null)
+    const c = concordance2035(declarer(2025, ECRITURES_LIBRES_ABSENTES), [], SANS_CONTEXTE, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect('ecartsDeclares' in c).toBe(false)
     expect(effetDesEcartsDeclares(c)).toBeNull()
   })

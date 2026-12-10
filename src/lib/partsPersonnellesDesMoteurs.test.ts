@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { arrondirPourFormulaire, valeursDesCases } from './cases2035'
-import { concordance2035, ouAgir, phraseDeLEcart } from './concordance2035'
+import { concordance2035, ouAgir, phraseDeLEcart, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerDeclaration2035 } from './declaration2035'
 import { calculerCa3, type DonneesTva } from './declarationTva'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
@@ -266,7 +266,7 @@ describe('la concordance : l’écriture partagée concorde, celle d’hier est 
     .map((l, i) => ecriture({ ...l, id: `e-${i}`, ligne_bancaire_id: l.ligne_bancaire_id ?? null }))
 
   it('l’écriture d’hier : un écart « à régénérer », qui retient la validation, sans écart déclaré', () => {
-    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), ecritures, CONTEXTE(['p-achat']), null)
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), ecritures, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts.map((e) => [e.motif, e.declaration, e.ecritures])).toEqual([['part_personnelle_a_regenerer', -15.9, -25]])
     expect(c.concorde).toBe(false)
     expect(c).not.toHaveProperty('ecartsDeclares')
@@ -277,19 +277,19 @@ describe('la concordance : l’écriture partagée concorde, celle d’hier est 
   it('l’écriture partagée : la source concorde, rien à dire', () => {
     const lignes = partagees(lues([repas]))
     expect(lignes.map((l) => [l.compte, l.sens, l.montant])).toEqual([['606100', 'debit', 15.9], ['108000', 'debit', 9.1], ['512000', 'credit', 25]])
-    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), lignes, CONTEXTE(['p-achat']), null)
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), lignes, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts).toEqual([])
     expect(c.concorde).toBe(true)
   })
 
   it('une écriture qui diffère autrement suit les motifs de toute pièce', () => {
     const autre = [ecriture({ montant: 20 }), ecriture({ id: 'e-2', compte: '512000', sens: 'credit', montant: 20 })]
-    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), autre, CONTEXTE(['p-achat']), null)
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, lues([repas])), autre, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts.map((e) => e.motif)).toEqual(['montant_different'])
   })
 
   it('drapeau baissé : la concordance d’hier, sans écart', () => {
-    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, PARTS_PERSONNELLES_ABSENTES), ecritures, CONTEXTE(['p-achat']), null)
+    const c = concordance2035(d2035(2026, [repas], PAYE_LE_12_MARS, PARTS_PERSONNELLES_ABSENTES), ecritures, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.concorde).toBe(true)
     expect(c).not.toHaveProperty('ecartsDeclares')
     expect(partagees(PARTS_PERSONNELLES_ABSENTES).map((l) => [l.compte, l.montant])).toEqual([['606100', 25], ['512000', 25]])
@@ -298,7 +298,7 @@ describe('la concordance : l’écriture partagée concorde, celle d’hier est 
   it('une part qui ne se partage pas reste un écart, sous son motif', () => {
     const faux = piece({ montant_ht: 100, montant_tva: 19, montant_ttc: 120, part_personnelle_centimes: 3000 })
     const ecrites = [ecriture({ montant: 100 }), ecriture({ id: 'e-2', compte: '445660', montant: 19 })]
-    const c = concordance2035(d2035(2026, [faux], releve([mouvement({ montant: -120 })]), lues([faux]), true), ecrites, CONTEXTE(['p-achat']), null)
+    const c = concordance2035(d2035(2026, [faux], releve([mouvement({ montant: -120 })]), lues([faux]), true), ecrites, CONTEXTE(['p-achat']), null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(c.ecarts.map((e) => e.motif)).toEqual(['part_personnelle_non_partagee'])
     expect(c.concorde).toBe(false)
   })

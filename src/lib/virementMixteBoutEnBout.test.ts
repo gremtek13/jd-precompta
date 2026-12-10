@@ -1,6 +1,6 @@
 import { AUCUNE_PIECE_CITEE } from './facturesSources'
 import { describe, expect, it } from 'vitest'
-import { concordance2035 } from './concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from './concordance2035'
 import { calculerCa3 } from './declarationTva'
 import { calculerDeclaration2035, type EcrituresDesVentesDeLa2035 } from './declaration2035'
 import { lignesPourPiece } from './ecritures'
@@ -128,7 +128,7 @@ describe.each(PLANS)('le virement mixte, de bout en bout — %s', (_, plan) => {
     expect(declaration(2025).totalRecettes).toBe(0)
     const conc = concordance2035(d2026, brouillon, {
       piecesValidees: new Set([EXEMPLAIRE.id]), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(s.mouvements),
-    }, null)
+    }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     expect(conc.ecarts).toEqual([])
     expect(conc.concorde).toBe(true)
   })

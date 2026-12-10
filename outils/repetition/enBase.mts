@@ -68,7 +68,7 @@ import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { valeursDesCases, arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
-import { concordance2035 } from '../../src/lib/concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
 import { prealablesDeValidation, type ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
@@ -522,7 +522,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null)
+  }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDesSources = { dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({

@@ -25,7 +25,7 @@ import { bilanDeLExercice } from '../../src/lib/bilan'
 import { soldesDeLaCaisse, premierJourNegatif, type EtatDeLaCaisse } from '../../src/lib/caisse'
 import { caisseRejouee, type JourDeLaCaisseDuClient } from '../../src/lib/caisseClient'
 import { repriseEtReleveDeBanque } from '../../src/lib/caisseEcran'
-import { concordance2035 } from '../../src/lib/concordance2035'
+import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
 import { controlesDeLAssuranceMaladie, retenusDeLaChecklist, type LectureDesControles } from '../../src/lib/controlesAssuranceMaladie'
 import { operationsDeCaisseDuDossier, operationsPourLesControles, versementsDEspecesHorsDesLots } from '../../src/lib/controlesDeLaCaisse'
 import { cotisationsComptees } from '../../src/lib/cotisationRapprochee'
@@ -200,8 +200,8 @@ function mesurer(k: number): Map<string, number | string> {
       piecesValidees: new Set(a.pieces.map((p) => p.id)), piecesImmobilisees: new Set(a.immobilisations.map((i) => i.piece_id ?? '')),
       mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(a.lignes),
     }
-    t('concordance 2035 ↔ écritures', () => concordance2035(declaration, brouillon, contexteConcordance, null))
-    const concordance = concordance2035(declaration, brouillon, contexteConcordance, null)
+    t('concordance 2035 ↔ écritures', () => concordance2035(declaration, brouillon, contexteConcordance, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE))
+    const concordance = concordance2035(declaration, brouillon, contexteConcordance, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
     t('situation intermédiaire', () => calculerSituationIntermediaire(a.pieces, CATEGORIES, a.immobilisations, comptees, `${ANNEE}-01-01`, `${ANNEE}-10-31`, assujetti, paiements, MODELE.mode, parts, ventes, PLAN, pourLa2035.ecritures, recettesDeCaisse, a.libres, PARTS_PERSONNELLES_ABSENTES))
     t('ventes facturées', () => ventesFacturees(sourcesVentes), (r) => `${r.parts.length} parts, ${r.ecartees.length} écartées`)
     const etatsDesVentes = () => etatsDesVentesFacturees({ sources: sourcesEcritures, brouillon, mode: MODELE.mode, plan: PLAN, banques: BANQUES, anneesValidees: [], ventesParLesFactures: true })
