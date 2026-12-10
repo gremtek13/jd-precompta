@@ -73,6 +73,9 @@ import {
 } from '../../lib/mentionsFacture'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { avisDuMandatDeFacturation } from '../../lib/mandatDeFacturation'
+import {
+  FACTURE_DEJA_PAYEE_PREVUE, caseDejaPayeeOfferte, champDeLaCaseDejaPayee, confirmationDeLaCaseDejaPayee, phraseDeLaCaseDejaPayee,
+} from '../../lib/factureDejaPayee'
 import type { LectureDesMissions } from '../../lib/lettresDeMissionVue'
 import { useFocusDeLaFenetre, useFocusRenduALaFermeture } from '../../lib/focusApresGeste'
 
@@ -211,6 +214,8 @@ export default function FactureFormModal(props: Props) {
   // et retiendrait la validation dès l'ouverture du formulaire.
   const [dateEmission, setDateEmission] = useState(facture?.date_emission ?? aujourdHuiAParis())
   const [dateEcheance, setDateEcheance] = useState(facture?.date_echeance ?? '')
+  // La case « déjà payée » (MANQ2-Q1 (A)) : celle que le brouillon porte ; décochée pour une facture neuve.
+  const [dejaPayee, setDejaPayee] = useState(facture?.deja_payee === true)
   const [notes, setNotes] = useState(facture?.notes ?? '')
   // La mention légale SAISIE ; nulle tant qu'on n'y a pas touché (et d'un brouillon qui n'en a pas) : elle se déduit, plus bas.
   const [mentionsLegalesSaisies, setMentionsLegales] = useState<string | null>(facture?.mentions_legales ?? null)
@@ -267,7 +272,7 @@ export default function FactureFormModal(props: Props) {
   // Ce que le choix a retenu de l'échéance (le délai du contact, la date d'émission d'alors) : la date d'émission qui change ensuite
   // le DIT, elle ne recalcule rien d'elle-même.
   const [suiviEcheance, setSuiviEcheance] = useState<SuiviDeLEcheance | null>(null)
-  const factureAChange = useSaisieModifiee({ tiersNom, tiersAdresse, tiersSiret, dateEmission, dateEcheance, texteLibre: notes, mentionsLegalesSaisies, emetteurAdresse, enregistrerAdresseDossier, mentions, lignes, contactChoisi, international }, !chargementLignes && lignesIllisibles === null)
+  const factureAChange = useSaisieModifiee({ tiersNom, tiersAdresse, tiersSiret, dateEmission, dateEcheance, texteLibre: notes, mentionsLegalesSaisies, emetteurAdresse, enregistrerAdresseDossier, mentions, lignes, contactChoisi, international, dejaPayee }, !chargementLignes && lignesIllisibles === null)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -427,6 +432,12 @@ export default function FactureFormModal(props: Props) {
     if (!MENTIONS_FIGEES_EXPORTEES) return { ...ligne, ...reprise }
     return { ...ligne, ...provenanceQuiPart(lignes.find((x) => x.cle === l.cle) ?? PROVENANCE_VIDE, provenance[l.cle] ?? null), ...reprise }
   })
+  // LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION (MANQ2-Q1 (A) ; lib/factureDejaPayee.ts, préparée n° 44) : la case s'offre, le drapeau
+  // levé, là seulement où la base l'accepte — une facture dont aucune ligne TELLE QU'ELLE PART ne reprend un acompte, une facture
+  // d'acompte comprise ; sa clé part toujours, fausse quand elle ne s'offre pas (un brouillon qui la portait la perd, comme un champ
+  // caché). Drapeau baissé : ni case ni clé, l'en-tête d'hier.
+  const caseDejaPayee = FACTURE_DEJA_PAYEE_PREVUE && caseDejaPayeeOfferte('facture', lignesQuiPartent)
+  const champDejaPayee: { deja_payee?: boolean } = FACTURE_DEJA_PAYEE_PREVUE ? champDeLaCaseDejaPayee(caseDejaPayee, dejaPayee) : {}
   // CE QUE LA VALIDATION D'UN ACOMPTE OU D'UNE FINALE REFUSERAIT (étape P5b5b ; P5B2-Q3) : les refus d'`enregistrer_facture`
   // remplacée, sur les lignes telles qu'elles partent, après ceux d'hier ; et la phrase qui nomme ce qui part.
   const refusDeLAcompte = acompte.etat === 'acompte' ? refusDeLaValidationDeLAcompte(acompte, lignesQuiPartent)
@@ -554,6 +565,8 @@ export default function FactureFormModal(props: Props) {
     ...(MENTIONS_FIGEES_EXPORTEES ? { contact_id: contactChoisi } : {}),
     // Les trois colonnes d'e7a : aucune clé drapeau baissé, les trois toujours levé (un champ caché repart à nul).
     ...champsInternationaux(qp),
+    // La case « déjà payée » (MANQ2-Q1 (A)) : aucune clé drapeau baissé, toujours levé.
+    ...champDejaPayee,
   }
   // L'ADRESSE DU CLIENT (JJ-Q4 ; le rang 19, le déclencheur qui suit la garde des factures ; lib/validationDeLaFacture.ts) :
   // une facture à une entreprise ou à un organisme public, sans l'adresse de son client, jugée sur l'en-tête TEL QU'IL PART,
@@ -1108,7 +1121,10 @@ export default function FactureFormModal(props: Props) {
       ? pourLEspace(espace, confirmationDesMentions(jugementMentions.mentions, entete.emetteur_nom, false))
       : null
     const mandatTexte = statutCible === 'validee' ? avisDuMandat : null
-    const figerTexte = [figerMentions, figerInter == null ? null : pourLEspace(espace, figerInter), mandatTexte]
+    // La case « déjà payée » cochée (MANQ2-Q1 (A)) : le cadre où la facture partira, et qu'elle se fige.
+    const dejaPayeeTexte = statutCible === 'validee' ? confirmationDeLaCaseDejaPayee(champDejaPayee.deja_payee === true, mentions.nature) : null
+    const figerTexte = [figerMentions, figerInter == null ? null : pourLEspace(espace, figerInter), mandatTexte,
+      dejaPayeeTexte == null ? null : pourLEspace(espace, dejaPayeeTexte)]
       .filter((t) => t != null).join('\n\n')
     const figer = figerTexte ? `\n\n${figerTexte}` : ''
     const tete = deLAcompte ? `${pourLEspace(espace, deLAcompte)}\n\n` : ''
@@ -1436,6 +1452,17 @@ export default function FactureFormModal(props: Props) {
             )}
             {avisDeLaNote && (
               <p className="alerte-tva" role="status" data-avis="note-au-particulier" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLaNote)}</p>
+            )}
+            {/* La facture déjà payée à son émission (MANQ2-Q1 (A)) : offerte le drapeau levé, là où la base l'accepte ; la phrase dit
+                le cadre qu'elle donne et ce qu'elle n'écrit pas, avant le clic. */}
+            {caseDejaPayee && (
+              <div className="field" data-case="deja-payee">
+                <label style={{ display: 'flex', alignItems: 'center', gap: 6, fontWeight: 400 }}>
+                  <input id="deja-payee" type="checkbox" checked={dejaPayee} onChange={(e) => setDejaPayee(e.target.checked)} />
+                  Facture déjà payée à son émission
+                </label>
+                <p className="muted" style={{ marginTop: 4, marginBottom: 12 }}>{pourLEspace(espace, phraseDeLaCaseDejaPayee(mentions.nature))}</p>
+              </div>
             )}
             {livraisonOuverte(mentions.nature) && (
               <div className="field">

@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { factureFigee } from '../test/mentionsFigees'
+import { MENTION_DE_LA_FACTURE_DEJA_PAYEE } from './factureDejaPayee'
 import { contenuDeLaFactureFigee, instantDeLaCopie, titreDeLaCopie } from './pdfFactureFigee'
 import { enWinAnsi, pdfDeLaLettre, pdfDesBlocs } from './pdfLettreDeMission'
 import type { FactureLigne } from './types'
@@ -13,6 +14,14 @@ const ligne = (p: Partial<FactureLigne> = {}): FactureLigne => ({
   prix_unitaire_ht: 100, taux_tva: 20, unite: null, reference: null, ...p,
 } as FactureLigne)
 const texte = (blocs: { texte: string }[] | null) => (blocs ?? []).map((b) => b.texte).join('\n')
+
+// Le drapeau de la facture déjà payée (MANQ2-Q1 (A), préparée n° 44) joue ses deux états ; baissé — sa valeur — partout ailleurs.
+const drapeau = vi.hoisted(() => ({ dejaPayee: false }))
+vi.mock('./factureDejaPayee', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./factureDejaPayee')>()),
+  get FACTURE_DEJA_PAYEE_PREVUE() { return drapeau.dejaPayee },
+}))
+afterEach(() => { drapeau.dejaPayee = false })
 
 describe('les blocs de la copie', () => {
   it('se tirent des valeurs figées : le nom légal figé, le numéro de TVA écrit par la base, les lignes et les totaux', () => {
@@ -37,6 +46,19 @@ describe('les blocs de la copie', () => {
     const blocs = contenuDeLaFactureFigee(avoir, [ligne()], 'F2027-0001')
     expect(blocs?.[0].texte).toBe('AVOIR A2027-0001')
     expect(texte(blocs)).toContain('En référence à la facture F2027-0001')
+  })
+
+  it('la facture déjà payée (MANQ2-Q1 (A)) : drapeau baissé, les blocs d’hier ; levé, la mention sous ses totaux, jamais sur une autre', () => {
+    const hier = contenuDeLaFactureFigee(factureFigee(), [ligne()], null)
+    expect(contenuDeLaFactureFigee(factureFigee({ deja_payee: true }), [ligne()], null)).toEqual(hier)
+    expect(texte(hier)).not.toContain(MENTION_DE_LA_FACTURE_DEJA_PAYEE)
+    drapeau.dejaPayee = true
+    expect(contenuDeLaFactureFigee(factureFigee(), [ligne()], null)).toEqual(hier)
+    expect(contenuDeLaFactureFigee(factureFigee({ deja_payee: false }), [ligne()], null)).toEqual(hier)
+    const payee = contenuDeLaFactureFigee(factureFigee({ deja_payee: true }), [ligne()], null)!
+    const totaux = payee.findIndex((b) => b.texte === 'Totaux')
+    expect(payee[totaux + 1].texte).toBe(`${hier![totaux + 1].texte}\n${MENTION_DE_LA_FACTURE_DEJA_PAYEE}`)
+    expect(payee.filter((_, i) => i !== totaux + 1)).toEqual(hier!.filter((_, i) => i !== totaux + 1))
   })
 
   it('le titre et l’instant de la copie', () => {

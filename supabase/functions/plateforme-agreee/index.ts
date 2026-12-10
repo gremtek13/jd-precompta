@@ -127,6 +127,14 @@ const COLONNES = "dossier_id, nom, url_flux, url_jeton, client_id, client_secret
 const AUTEUR_DES_CONNEXIONS_EN_BASE = true
 const COLONNES_DE_L_AUTEUR = ", ecrite_par, ecrite_le"
 const COLONNES_LUES = AUTEUR_DES_CONNEXIONS_EN_BASE ? COLONNES + COLONNES_DE_L_AUTEUR : COLONNES
+// LA CASE « DÉJÀ PAYÉE » (MANQ2-Q1 (A)) : elle vit dans une colonne de `factures_emises` que la migration PRÉPARÉE n° 44
+// (`facture_deja_payee`) pose, pas encore appliquée : la constante est baissée, et la lecture de la facture ne la nomme pas — le
+// générateur lit alors toute facture sans la case, sous le cadre d'hier (B1, S1, M1 ; B4, S4, M4 après acompte). Levée avec
+// `FACTURE_DEJA_PAYEE_PREVUE` (src/lib/factureDejaPayee.ts), que `copiesFacturation.test.ts` lui lie, la migration en base : la
+// fonction se redéploie avec elle — non redéployée, une facture cochée partirait sous le cadre d'hier. Elle se baisse, la
+// fonction redéployée, AVANT tout retour de la migration (elle lirait une colonne absente).
+const FACTURE_DEJA_PAYEE_EN_BASE = false
+
 // Une facture à transmettre, telle que le générateur la lit, avec l'émetteur qu'elle a figé et la facture qu'un avoir
 // corrige.
 const COLONNES_FACTURE = "id, numero, statut, type, facture_origine_id, date_emission, date_echeance, tiers_nom, tiers_adresse, " +
@@ -136,6 +144,7 @@ const COLONNES_FACTURE = "id, numero, statut, type, facture_origine_id, date_emi
   "emetteur_siret, emetteur_adresse, superpdp_invoice_id, mentions_figees, statut_tva, article_exoneration, " +
   "numero_tva_attribue, numero_tva_imprime, moyen_prefere, escompte, penalites, iban_imprime, bic_imprime, titulaire_imprime, " +
   "denomination_imprimee"
+  + (FACTURE_DEJA_PAYEE_EN_BASE ? ", deja_payee" : "")
 const COLONNES_TRANSMISSION = "id, facture_id, canal, hote, flux_id, sha256, etat, detail, cree_le, maj_le"
 
 // L'ACOMPTE D'UN DEVIS (P5b4a) : la marque d'acompte d'une facture et les reprises de ses lignes vivent dans des colonnes
@@ -1916,6 +1925,11 @@ export interface FactureCii {
   // La dénomination que la facture a figée (A7a), que le papier imprime pour l'émetteur : le nom du vendeur (BT-27) d'une
   // facture figée depuis FACT-Q5, par la règle de l'aperçu et de l'e-mail (`nomDeLEmetteur`, bloc copié à côté de celui-ci).
   denomination_imprimee?: string | null
+  // LA CASE « DÉJÀ PAYÉE » (MANQ2-Q1 (A) ; migration n° 44 `facture_deja_payee`, préparée, pas appliquée) : vraie, la facture
+  // est payée à son émission, et elle part sous le cadre B2, S2 ou M2 (`CADRES_DEJA_PAYEE`). FACULTATIVE : une lecture qui ne
+  // la porte pas — les fonctions ne la nomment que sous `FACTURE_DEJA_PAYEE_EN_BASE` — n'a rien dit, et la facture part sous
+  // le cadre d'hier, à l'octet près.
+  deja_payee?: boolean | null
 }
 
 // ── Ce que la facture a figé : ses conditions de paiement (étape A7c) ───────────────────────────────────────────────
@@ -2426,7 +2440,24 @@ export function refusEmission(d: DonneesCii): string[] {
   if (f.date_prestation && !anneeAdmise(f.date_prestation)) refus.push(`La date de la livraison ou de la prestation n’est pas une date admise ${BORNES}.`)
 
   for (const r of refusDeLAcompte(d, triees)) refus.push(r)
+  const dejaPayee = refusDeLaCaseDejaPayee(d)
+  if (dejaPayee) refus.push(dejaPayee)
   return refus
+}
+
+// Les deux refus que la base oppose à la case « déjà payée » (`enregistrer_facture`, préparée n° 44), mot pour mot : une
+// facture qui les porterait ne viendrait que d'une écriture que la base aurait refusée, et le générateur ne lui choisit pas de
+// cadre. lib/factureDejaPayee.ts les redit à l'écran, avant le clic.
+export const REFUS_DE_LA_CASE_DEJA_PAYEE = Object.freeze({
+  avoir: 'Un avoir ne se dit pas déjà payé : la case « déjà payée » est celle d’une facture.',
+  reprise: 'Une facture qui reprend un acompte part sous le cadre « après acompte » (B4, S4 ou M4) : elle ne se dit pas déjà payée, '
+    + 'aucun cadre de facturation ne disant les deux (DGFiP, règle G1.02).',
+})
+
+function refusDeLaCaseDejaPayee(d: DonneesCii): string | null {
+  if (d.facture.deja_payee !== true) return null
+  if (d.facture.type === 'avoir') return REFUS_DE_LA_CASE_DEJA_PAYEE.avoir
+  return d.acompte.reprises.length > 0 ? REFUS_DE_LA_CASE_DEJA_PAYEE.reprise : null
 }
 
 // Ce que la remise d'une ligne empêche de transmettre (RL4). La base la juge déjà à l'enregistrement (préparée n° 42 :
@@ -2566,12 +2597,19 @@ function adresseCii(nom: string, adresse: AdresseStructuree, pays: string): Noeu
 const CADRES: Record<NatureOperation, string> = { biens: 'B1', services: 'S1', mixte: 'M1' }
 // La facture définitive après acompte (G1.02) ; ni la facture d'acompte (386) ni son avoir (503) n'y vont (G1.60).
 const CADRES_APRES_ACOMPTE: Record<NatureOperation, string> = { biens: 'B4', services: 'S4', mixte: 'M4' }
+// La facture déjà payée (G1.02 : « Dépôt d'une facture de bien […], de prestation de service […], double déjà payée ») : celle
+// dont la case est cochée (MANQ2-Q1 (A)) ; jamais un avoir, ni la finale qui reprend un acompte (`refusDeLaCaseDejaPayee`).
+const CADRES_DEJA_PAYEE: Record<NatureOperation, string> = { biens: 'B2', services: 'S2', mixte: 'M2' }
 
 // Le cadre de facturation (BT-23, règle G1.02) : le dépôt d'une facture de biens, de services, ou des deux. La facture
-// définitive après acompte prend B4, S4 ou M4 (`CADRES_APRES_ACOMPTE`) ; les cadres « déjà payée », de sous-traitance ou
-// de cotraitance ne sont pas modélisés.
+// définitive après acompte prend B4, S4 ou M4 (`CADRES_APRES_ACOMPTE`), la facture déjà payée B2, S2 ou M2
+// (`cadreDUneFactureDejaPayee`) ; les cadres de sous-traitance ou de cotraitance ne sont pas modélisés.
 export function cadreDeFacturation(nature: NatureOperation): string {
   return CADRES[nature]
+}
+
+export function cadreDUneFactureDejaPayee(nature: NatureOperation): string {
+  return CADRES_DEJA_PAYEE[nature]
 }
 
 // L'option pour la TVA sur les débits ne vise que les prestations de services : sur une facture de biens seuls, elle
@@ -2607,7 +2645,9 @@ export function factureCii(d: DonneesCii): ResultatCii {
   const finale = f.type === 'facture' && a.reprises.length > 0
   const codeType = f.type === 'avoir' ? (a.origineAcompte === true ? '503' : '381') : estAcompte ? '386' : '380'
   const nature = f.nature_operation as NatureOperation
-  const cadre = finale ? CADRES_APRES_ACOMPTE[nature] : cadreDeFacturation(nature)
+  // La case « déjà payée » (MANQ2-Q1 (A)) ne change que le cadre : ni le montant payé (BT-113) ni le net à payer (BT-115),
+  // que MANQ2Q1-Q1 n'a pas tranchés ; fausse ou absente, le document d'hier.
+  const cadre = finale ? CADRES_APRES_ACOMPTE[nature] : f.deja_payee === true ? cadreDUneFactureDejaPayee(nature) : cadreDeFacturation(nature)
   // BT-9 : la date du versement d'un acompte, quand elle diffère de celle de la facture ; sinon l'échéance.
   const versement = estAcompte && a.dateVersement && a.dateVersement !== f.date_emission ? a.dateVersement : null
   const echeance = f.type === 'facture' ? versement ?? f.date_echeance : null

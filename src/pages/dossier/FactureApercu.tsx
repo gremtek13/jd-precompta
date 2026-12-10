@@ -16,6 +16,7 @@ import { acompteSansLecture, lireLAcompteDeLaFacture } from '../../lib/acompteDe
 import { ceQueLAcompteImprime, type LectureAcompte } from '../../lib/acompteDeLaFactureVue'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import type { EspaceVentes } from '../../lib/espaceVentes'
+import { FACTURE_DEJA_PAYEE_PREVUE, mentionDeLaFactureDejaPayee } from '../../lib/factureDejaPayee'
 
 // Aperçu imprimable d'une facture validée — pas de génération PDF côté serveur pour l'instant (voir
 // discussion sur la transmission via une plateforme agréée, pas encore branchée) : la boîte de
@@ -72,6 +73,7 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
   // Le client établi hors de France (étape e7b) : de ses seules colonnes figées, la mention de son régime comprise ; nul pour une
   // facture d'avant, un brouillon, ou drapeau baissé — l'aperçu d'hier.
   const international = ceQueLaFactureInternationaleImprime(facture)
+  const mentionDejaPayee = FACTURE_DEJA_PAYEE_PREVUE ? mentionDeLaFactureDejaPayee(facture) : null
 
   // LE LOGO FIGÉ, relu dans le seau des ventes et montré seulement APRÈS que son empreinte recalculée a été trouvée égale à
   // celle que la facture a figée (lib/logoDesFacturesLecture.ts). L'image est une URL d'objet créée avec la réponse et
@@ -262,6 +264,9 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="muted">Total HT</span><span>{formatMoney(facture.montant_ht)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between' }}><span className="muted">Total TVA</span><span>{formatMoney(facture.montant_tva)}</span></div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontWeight: 700, marginTop: 4 }}><span>Total TTC</span><span>{formatMoney(facture.montant_ttc)}</span></div>
+            {/* La facture déjà payée à son émission (MANQ2-Q1 (A), MANQ2Q1-Q3 (A)) : sa case, figée avec elle, imprimée sous les
+                totaux ; rien le drapeau baissé ni sur une autre facture. */}
+            {mentionDejaPayee && <div className="muted" data-mention="deja-payee" style={{ marginTop: 4 }}>{mentionDejaPayee}</div>}
           </div>
         </div>
 
