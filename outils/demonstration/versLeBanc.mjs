@@ -28,6 +28,8 @@ const TABLES = [
   'vehicules', 'volet_social_pamc',
   // DEMO3 (04/12/2026) : l'entreprise cliente, ses devis et la facture tirée du devis accepté.
   'contacts', 'contacts_numerotation', 'devis', 'devis_factures', 'devis_numerotation',
+  // DEMO-1210G (10/12/2026) : la mise au rebut de la table reprise, en 2026.
+  'sorties_d_immobilisations',
 ]
 
 function requete(sql) {

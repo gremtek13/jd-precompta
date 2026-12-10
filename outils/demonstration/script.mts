@@ -45,9 +45,13 @@ import { numeroterFec, referenceDUnePiece } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExercice'
 import { pdfDUneFacture, PIECES_DE_DECEMBRE } from './fichiers.mts'
 import { FICHIER_DES_BORDEREAUX, lotsDeLExport, pdfDesBordereaux } from './bordereaux.mts'
-import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PREFIXE, champsDuFec, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
-import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, COMMUNES_AJOUTEES, DEVIS_DE_2026, ENTREPRISE_CLIENTE, JANVIER_2027, type FactureDemo } from './annees.mts'
+import { COMPTE_BANCAIRE, DOSSIER, NOM_DU_DOSSIER, PLAN_DU_DOSSIER, PREFIXE, champsDuFec, conditionsDuDossier, ecranDeValidation, lireLeDossier, moteurs, type Lu } from './commun.mts'
+import { GRAINE_2025, GRAINE_2026, R, anneeDe2025, annee2026, COMMUNES_AJOUTEES, DEVIS_DE_2026, ENTREPRISE_CLIENTE, FACTURE_REMISEE_DE_2026, JANVIER_2027, PART_D_USAGE_MIXTE_DE_2026, SORTIE_DE_2026, type FactureDemo } from './annees.mts'
 import { mentionsLegalesParDefaut } from '../../src/lib/factures'
+import { jugerLUsageMixte, type PieceEtSaPart } from '../../src/lib/partNonDeductibleVue'
+import { SAISIE_DE_SORTIE_VIDE, colonnesDeLaSortie, exerciceEtProposition, jugerLaSaisie } from '../../src/lib/sortieDImmobilisationVue'
+import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
+import { totauxRemises } from '../../src/lib/remiseParLigne'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const adresse = process.argv.slice(2).find((a) => !a.startsWith('--'))
@@ -543,6 +547,21 @@ jouer('4g. le paiement personnel d’une échéance, l’import de l’assurance
 capturer('paiements_assurance_maladie')
 jouer('4h. les associations de 2026, sauf le crédit laissé', gestesDesAssociations(lignes26.filter((l) => !laisses.has(l.id)).flatMap((l) =>
   mouvementDe.get(l.id)!.paiementsAm.map((id) => ({ paiement: a26.paiementsAm.find((p) => p.id === id)!, ligne: l.id })))))
+// ── 4h2. La part personnelle d'une pièce de 2026 (DEMO-1210G, 10/12/2026 ; migration 299, lib/partNonDeductible.ts) : une facture
+// d'énergie payée au relevé, à usage mixte, sa part professionnelle saisie en pourcentage comme la fiche de la pièce la saisit
+// (PartNonDeductibleDeLaPiece.tsx, `jugerLUsageMixte`), posée par `poser_part_d_usage_mixte` seule, AVANT « Générer » : l'écriture
+// de la pièce porte la charge déductible, et la part au compte de l'exploitant ; la 2035 de 2026 ne déduit que la première.
+{
+  const p = lire().pieces.find((x) => x.id === PART_D_USAGE_MIXTE_DE_2026.piece)
+  if (!p || p.statut !== 'validee' || p.date_piece !== PART_D_USAGE_MIXTE_DE_2026.date) throw new Error('La pièce à usage mixte de 2026 n’est pas celle attendue.')
+  const j = jugerLUsageMixte(p as PieceEtSaPart, PART_D_USAGE_MIXTE_DE_2026.pourcentage)
+  if (!j.ok || j.appel.fonction !== 'poser_part_d_usage_mixte') throw new Error(`La part d'usage mixte se refuse : ${j.ok ? j.appel.fonction : j.refus}`)
+  const a = j.appel.args
+  console.log(`4h2. la part personnelle de la pièce du ${p.date_piece} (${p.tiers}, ${p.montant_ttc} €) : ${PART_D_USAGE_MIXTE_DE_2026.pourcentage} % professionnels, ${j.deductibleCentimes / 100} € déductibles, ${j.personnelleCentimes / 100} € personnels`)
+  jouer('4h2. la part personnelle d’une pièce de 2026 (usage mixte)', [
+    { tag: 'part d’usage mixte', sql: `select poser_part_d_usage_mixte('${a.p_piece_id}', ${a.p_numerateur}, ${a.p_denominateur}, ${a.p_part_centimes})` },
+  ])
+}
 const pieceDuRapprochementPropose = R((mouvementDe.get(achatLaisse.id)!.classement as { pieceId: string }).pieceId)
 jouer('4i. « Générer les écritures » des pièces de 2026', gestesDuGenerer(new Set([pieceDuRapprochementPropose])))
 jouer('4j. « Écrire » les ventes facturées de 2026', gestesDesVentes([ANNEE]))
@@ -605,6 +624,55 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
     { tag: 'facture tirée, validée', sql: `select enregistrer_facture('${DOSSIER}', ${facture}, ${js({ type: 'facture', ...client, ...montants(a.ligne), date_emission: a.facture.date, date_echeance: a.facture.echeance, mentions_legales: mentions, emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: ADRESSE_DU_DOSSIER })} || jsonb_build_object('contact_id', ${contact}), ${js([a.ligne])}, true)` },
     devis(DEVIS_DE_2026.enAttente),
   ])
+}
+
+// ── 4n. Une facture dont une ligne porte une remise (DEMO-1210G, 10/12/2026 ; migration 311, lib/remiseParLigne.ts) : à
+// l'entreprise cliente, par le formulaire (`enregistrer_facture`, validée à sa date) — la remise et son motif sur la ligne,
+// l'en-tête la somme des lignes NETTES (`totauxRemises`, ce que la garde des montants attend au centime). Hors de la chaîne d'un
+// devis (une remise s'y refuse, RL-Q3), elle part de la fiche du client. Échue le 29/01/2027 : ni en retard ni encaissée.
+{
+  const E = ENTREPRISE_CLIENTE
+  const F = FACTURE_REMISEE_DE_2026
+  const contact = `(select c.id from contacts c where c.dossier_id = '${DOSSIER}' and c.nom = ${lit(E.nom)})`
+  const client = { tiers_nom: E.nom, type_client: 'assujetti', tiers_siren: E.siren, tiers_siret: null, tiers_adresse: E.adresse, tiers_email: null, tiers_adresse_electronique: null, code_service: null, numero_engagement: null, nature_operation: 'services' }
+  const totaux = totauxRemises([F.ligne], false)
+  console.log(`4n. la facture remisée : brut ${F.ligne.quantite * F.ligne.prix_unitaire_ht} €, remise ${F.ligne.remise_centimes / 100} € (« ${F.ligne.remise_motif} »), net ${totaux.montant_ht} € HT, ${totaux.montant_ttc} € TTC`)
+  jouer('4n. une facture à l’entreprise cliente, une ligne remisée', [
+    { tag: 'facture remisée, validée', sql: `select enregistrer_facture('${DOSSIER}', null, ${js({ type: 'facture', ...client, ...totaux, date_emission: F.date, date_echeance: F.echeance, mentions_legales: mentionsLegalesParDefaut('exonere', 'cgi_261_4_1', false), emetteur_nom: NOM_DU_DOSSIER, emetteur_siret: SIRET_DU_DOSSIER, emetteur_adresse: ADRESSE_DU_DOSSIER })} || jsonb_build_object('contact_id', ${contact}), ${js([F.ligne])}, true)` },
+  ])
+}
+
+// ── 4o. La sortie d'un bien du registre (DEMO-1210G, 10/12/2026 ; migrations 301 et 312 à 314, lib/sortieDImmobilisationVue.ts,
+// lib/etatDeLaSortieEcrite.ts) : la table reprise de 2022, mise au rebut en 2026 (aucun prix), saisie comme la fenêtre « Sortie du
+// bien » la juge (`jugerLaSaisie`, `exerciceEtProposition` : une moins-value n'appelle aucune exonération) et l'enregistre (une
+// insertion directe, sous la RLS et la garde des sorties), puis « Écrire la sortie » (`ecrire_sortie_d_immobilisation`, l'écriture
+// composée par `etatDeLaSortieEcrite`) : le complément de dotation jusqu'à la veille, l'amortissement repris, la valeur nette au
+// 657. Rien de 2025 n'en change : la dotation de 2025 du bien reste écrite et validée.
+{
+  const S = SORTIE_DE_2026
+  const lu = lire()
+  const bien = lu.immobilisations.find((i) => i.id === S.bien)
+  if (!bien || bien.libelle !== S.libelle) throw new Error('Le bien à sortir n’est pas celui attendu.')
+  const jugement = jugerLaSaisie(bien, { ...SAISIE_DE_SORTIE_VIDE, nature: S.nature, date: S.date, prix: '0' }, [ANNEE])
+  if (!jugement.sortie) throw new Error(`La sortie se refuse : ${JSON.stringify(jugement).slice(0, 300)}`)
+  const choix = exerciceEtProposition(lu.immobilisations, lu.sorties, bien.id, DOSSIER, jugement.sortie, null, conditionsDuDossier(lu))
+  if (choix.refusDuTaux || choix.taux !== null) throw new Error(`La sortie appelle une exonération : ${JSON.stringify(choix.proposition)}`)
+  const ligne = { id: S.id, dossier_id: DOSSIER, immobilisation_id: bien.id, ...colonnesDeLaSortie(jugement.sortie, choix.taux) }
+  jouer('4o. la mise au rebut d’un bien du registre', [
+    { tag: 'sortie du bien', sql: `insert into sorties_d_immobilisations (${colonnes([ligne])}) select ${colonnes([ligne])} from json_populate_record(null::sorties_d_immobilisations, ${js(ligne)}::json)`, attendu: 1 },
+  ])
+  const apres = lire()
+  const sortie = apres.sorties.find((x) => x.id === S.id)!
+  const ouverture = apres.aNouveaux.map((a) => a.date).sort()[0] ?? null
+  const etat = etatDeLaSortieEcrite({
+    sortie, bien, compteImmobilisation: apres.natures.find((n) => n.id === bien.nature_id)?.compte_immobilisation ?? null, mode: MODELE.mode,
+    ouverture, aujourdhui: '2026-12-15', plan: PLAN_DU_DOSSIER, lignesDesSorties: apres.brouillon.filter((e) => e.sortie_id === sortie.id),
+    dotationsDuBien: apres.brouillon.filter((e) => e.immobilisation_id === bien.id),
+  })
+  const lignes = ecrituresAEnvoyer(etat)
+  if (etat.etat !== 'a_ecrire' || lignes === null) throw new Error(`L'écriture de la sortie n'est pas à écrire : ${JSON.stringify(etat)}`)
+  console.log(`4o. la sortie du ${S.date} (${S.libelle}) : ${lignes.map((l) => `${l.compte} ${l.sens} ${l.montant}`).join(' ; ')}`)
+  jouer('4o. « Écrire la sortie »', [{ tag: 'écriture de la sortie', sql: `select ecrire_sortie_d_immobilisation('${S.id}', ${js(lignes)})` }])
 }
 
 // ── 5. Le script ──────────────────────────────────────────────────────────────────────────────────────────────────────

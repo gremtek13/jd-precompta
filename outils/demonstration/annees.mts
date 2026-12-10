@@ -81,6 +81,19 @@ export const DEVIS_DE_2026 = {
   enAttente: { date: '2026-11-26', validite: '2027-01-31', objet: 'Séances sur site, premier trimestre 2027',
     ligne: { designation: 'Séances de masso-kinésithérapie sur site, premier trimestre 2027', quantite: 12, prix_unitaire_ht: 60, taux_tva: 0 } },
 } as const
+/** CE QUE LE DOSSIER MONTRE DES TROIS FONCTIONS DU 07 AU 10/12/2026 (DEMO-1210G, 10/12/2026), en 2026 seulement — 2025 validé
+ *  n'en change pas à l'octet :
+ *  - la PART PERSONNELLE d'une pièce (299, lib/partNonDeductible.ts) : la facture d'énergie du 06/02/2026, payée au relevé, à
+ *    usage mixte, 75 % professionnels (BOI-BNC-BASE-40-10, § 240) ;
+ *  - une LIGNE REMISÉE (311, lib/remiseParLigne.ts) : une facture à l'entreprise cliente, hors de la chaîne d'un devis, sa remise
+ *    et son motif sur la ligne (CGI, ann. II, art. 242 nonies A, I-9° ; EN 16931, BG-27) ;
+ *  - la SORTIE d'un bien (301, 312 à 314) : la table reprise de 2022, mise au rebut le 15/10/2026, sans prix. */
+export const PART_D_USAGE_MIXTE_DE_2026 = { piece: `${PREFIXE}001-000001000019`, date: '2026-02-06', pourcentage: '75' } as const
+export const FACTURE_REMISEE_DE_2026 = { date: '2026-11-30', echeance: '2027-01-29',
+  ligne: { designation: 'Séances de masso-kinésithérapie sur site, complément de novembre 2026', quantite: 4, prix_unitaire_ht: 60, taux_tva: 0,
+    remise_centimes: 2400, remise_motif: 'Remise de fidélité, 10 %' } } as const
+export const SORTIE_DE_2026 = { id: `${PREFIXE}063-000000000001`, bien: `${PREFIXE}007-000000000002`, libelle: 'Table fictive reprise',
+  nature: 'mise_au_rebut', date: '2026-10-15' } as const
 /** LE RELEVÉ DE JANVIER 2027 (un fichier importé en séance, jamais par le script) : du 01/01 au 12/01/2027, raccordé au solde du
  *  31/12/2026 ; la remise de chèques du 05/01 que la Vue d'ensemble de 2027 nomme (lib/chequesDuPassageDAnnee.ts). */
 export const JANVIER_2027 = { au: '2027-01-12', mouvements: [

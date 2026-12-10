@@ -36,7 +36,6 @@ import type { FactureDuClient } from '../../src/lib/champsBncDuFec'
 import { acquisitionsDesBiens } from '../../src/lib/amortissements'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { DOSSIER, lireLeDossier, moteurs } from '../demonstration/commun.mts'
-import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 
 const [adresse, sortie] = process.argv.slice(2)
 if (!adresse || !sortie) throw new Error('Usage : node outils/fec/lancer.mjs demonstration <adresse de la réplique> <dossier de sortie hors du dépôt>')
@@ -142,7 +141,7 @@ const piste = genererPisteAuditCsv(citerLesPaiementsDansLaPiste(pisteAudit(ecrit
   ouverture: lu.aNouveaux[0]?.date ?? null, immobilisations: lu.immobilisations, factures: m.validees, vehicules: lu.vehicules,
   ventes: { ...ventesDesExports, exemplaires: [], transmissions: [], piecesCitees: AUCUNE_PIECE_CITEE },
   caisse: m.operationsDeCaisse, plan: PLAN, banques: m.banques, ecrituresLibres: ECRITURES_LIBRES_ABSENTES,
-}, PARTS_PERSONNELLES_ABSENTES), ecrituresFiltrees, citations))
+}, m.partsPersonnelles), ecrituresFiltrees, citations))
 ecrire(`piste-audit-${ANNEE}.csv`, piste)
 
 // ── Le PDF de la 2035 validée (PaquetDArchiveBouton.tsx) ─────────────────────────────────────────────────────────────────
