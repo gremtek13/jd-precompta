@@ -267,9 +267,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // sorties) ; puis `compte_au_plan_general`, `achats_regles_par_le_releve` et `categories_couvertes_par_les_2_pourcent` (302
     // à 304, par l'outil, le 08/12/2026) rangées : 17 préparées, l'export à 303 fichiers ; puis 305 à 307 rangées ; puis
     // `registre_sans_part_personnelle` et `justificatif_au_nom_de_l_entreprise` (308, 309, par l'outil, le 09/12/2026) rangées :
-    // 15 préparées, l'export à 308 fichiers (le fichier de la 301 toujours parmi les préparées).
+    // 15 préparées, l'export à 308 fichiers (le fichier de la 301 toujours parmi les préparées) ; puis `nature_taxable_des_recettes`
+    // et `remises_des_lignes` (310, 311, collées par le cabinet le 10/12/2026) rangées : 14 préparées, l'export à 310 fichiers.
     expect(PREPAREES.length).toBeGreaterThanOrEqual(10)
-    expect(SCHEMA.length).toBeGreaterThanOrEqual(308)
+    expect(SCHEMA.length).toBeGreaterThanOrEqual(310)
     // Relevé le 22/11/2026, l'export et les préparées RÉUNIS (une préparée rangée dans l'export au collage ne change rien) :
     // 220 blocs ; quarante-quatre restrictives sous condition (vingt-six dans l'export, dix-huit dans onze préparées), vingt
     // contraintes de paire (MCB5g, INV2, LIA2, AFF2, EL2 : quatre chacune), la boucle de la double authentification, le bloc

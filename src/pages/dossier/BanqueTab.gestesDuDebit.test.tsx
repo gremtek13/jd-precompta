@@ -11,7 +11,7 @@ import {
   COLONNES_ENCAISSEMENTS_ECRITURES, COLONNES_FACTURES_ECRITURES, COLONNES_MOUVEMENTS_ECRITURES, NOMS_DES_LECTURES_ECRITURES,
 } from '../../lib/ecrituresVentesFactureesLecture'
 import { COLONNES_DECLARATIONS_DU_RELEVE, NOM_DES_DECLARATIONS_DU_RELEVE } from '../../lib/ventesDuReleveLecture'
-import { COLONNES_LIGNES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
+import { COLONNES_LIGNES_REMISES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
 import { REFUS_CLASSEMENT, REFUS_RETRAIT_CLASSEMENT, remplirModele } from '../../lib/encaissementsFactures'
 import { LIBELLE_MOTIF_CONTRE_PASSATION } from '../../lib/droitsAcces'
 import {
@@ -149,7 +149,7 @@ function mouvement(o: Partial<LigneBancaire> & Pick<LigneBancaire, 'id'>): Ligne
 
 // Une facture SOURCE de sa vente, au taux de 20 %.
 function facture(id: string, numero: string, tiers: string, ht: number): FactureEmise {
-  return factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 20 }], {
+  return factureCii([{ ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 20, remise_centimes: null }], {
     id, dossier_id: D, numero, tiers_nom: tiers, date_emission: '2026-05-20', source_de_la_vente: true,
   })
 }
@@ -207,7 +207,7 @@ function poser() {
     factures_emises: factures as unknown as Record<string, unknown>[],
     facture_lignes: factures.map((f, i) => ({
       id: `fl${i + 1}`, facture_id: f.id, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: f.montant_ht,
-      taux_tva: 20,
+      taux_tva: 20, remise_centimes: null,
     })),
     encaissements_factures: encaissements,
     encaissements_factures_taux: encaissements.map((e) => ({ encaissement_id: e.id, dossier_id: D, taux: 20, montant: e.montant })),
@@ -555,7 +555,7 @@ describe('deux clics, puis trois, dans le même act : un seul envoi par geste', 
 describe('des ventes facturées ou des déclarations qui ne sont pas lues en entier : aucun geste neuf', () => {
   const lectures: [string, string][] = [
     [`factures_emises|${COLONNES_FACTURES_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[0]],
-    [`facture_lignes|${COLONNES_LIGNES}`, NOMS_DES_LECTURES_ECRITURES[1]],
+    [`facture_lignes|${COLONNES_LIGNES_REMISES}`, NOMS_DES_LECTURES_ECRITURES[1]],
     [`encaissements_factures|${COLONNES_ENCAISSEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[2]],
     [`encaissements_factures_taux|${COLONNES_PARTS}`, NOMS_DES_LECTURES_ECRITURES[3]],
     [`lignes_bancaires|${COLONNES_MOUVEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[4]],

@@ -5,7 +5,8 @@ la facture électronique (une migration) ». Lot du 08/12/2026 : cette conceptio
 (`src/lib/remiseParLigne.ts`, ses tests, sa batterie jugée par la base) et la migration PRÉPARÉE n° 42
 (`supabase/preparees/20261208120000_remises_des_lignes.sql`, son retour, son essai), derrière `REMISES_DES_LIGNES_PREVUES`
 BAISSÉ. Le 09/12/2026, RL2 à RL5 branchés derrière le même drapeau, baissé (§ 8), le reste dû d'une relance et l'e-mail d'une
-facture compris (RL5 bis) ; restent RL6 et RL7.
+facture compris (RL5 bis). Le 10/12/2026, la 42 en production (311, collée, rangée sous
+`supabase/schema/20261210100000_remises_des_lignes.sql`) et le drapeau levé ; restent de RL6 le redéploiement des trois fonctions, et RL7.
 
 ## 0. Ce qui existe aujourd'hui
 
@@ -193,6 +194,10 @@ Une facture SANS remise ne change en rien : mêmes centimes, même en-tête, mê
   d'une facture comptent le net par le bloc `remiseParLigne` copié, sous `REMISES_DES_LIGNES_EN_BASE` baissé (les colonnes de
   remise jamais lues) ; le jugement du CII avant le clic (`TransmissionFactureModal`) lit la remise, le drapeau levé.
 - **RL6** : la mise en production (le collage, l'essai, `rls.sql`, les trois contrôles de l'export, le drapeau levé).
+  Fait le 10/12/2026 sauf le redéploiement : la 42 collée par le cabinet (311, `20261210100000_remises_des_lignes`, RL-migration (A), md5
+  `3c1e5895…` égal à la ligne d'historique), son fichier rangé dans `supabase/schema/`, `REMISES_DES_LIGNES_PREVUES` et
+  `REMISES_DES_LIGNES_EN_BASE` des trois fonctions levés, la dérive et l'inventaire de l'export égaux à la production. Reste :
+  `send-email`, `superpdp-emit` et `plateforme-agreee` redéployées avec leur constante levée (la session principale, après la fusion).
 - **RL7** (après le MVP) : la remise sur un devis, reprise par son acompte et sa facture finale.
 
 ## 9. Les questions au cabinet

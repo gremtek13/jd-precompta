@@ -50,7 +50,7 @@ const faux = vi.hoisted(() => ({
   // INCOMPLÈTE (lib/lectureComplete.ts).
   compteAnnonce: null as number | null,
   // Les lignes que la fenêtre de l'avoir lit sur la facture d'origine.
-  lignes: [{ designation: 'Séance', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }],
+  lignes: [{ designation: 'Séance', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null }],
   // Les transmissions du dossier (ligne 28.5, étape c4), et le refus de leur lecture, à part de celui des factures.
   transmissions: [] as TransmissionFacture[],
   refusTransmissions: null as string | null,
@@ -688,7 +688,7 @@ describe('FacturesTab — la transmission de chaque facture', () => {
 // `resteAEncaisser` ; rien quand le statut « Encaissée » est sans objet, et rien du tout sur une lecture incomplète.
 describe('FacturesTab — l’encaissement de chaque facture', () => {
   const ligneDe = (factureId: string, prix = 1000): FactureLigne => ({
-    id: `l-${factureId}`, facture_id: factureId, ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: prix, taux_tva: 20, reprise_facture_id: null,
+    id: `l-${factureId}`, facture_id: factureId, ordre: 1, designation: 'Séance', quantite: 1, prix_unitaire_ht: prix, taux_tva: 20, remise_centimes: null, reprise_facture_id: null,
   })
   const encaisse = (factureId: string, montant: number, o: Partial<EncaissementFacture> = {}): EncaissementFacture => ({
     id: `e-${factureId}`, dossier_id: 'dossier-de-test', facture_id: factureId, date_encaissement: '2026-03-20', montant,
@@ -769,7 +769,7 @@ describe('FacturesTab — la déclaration des encaissements de chaque facture', 
     date_emission: '2027-10-01', type_client: 'assujetti', nature_operation: 'services', option_debits: false, ...o,
   })
   const ligneDe = (factureId: string): FactureLigne => ({
-    id: `l-${factureId}`, facture_id: factureId, ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, reprise_facture_id: null,
+    id: `l-${factureId}`, facture_id: factureId, ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null, reprise_facture_id: null,
   })
   const encaisse = (factureId: string, date: string, o: Partial<EncaissementFacture> = {}): EncaissementFacture => ({
     id: `e-${factureId}`, dossier_id: 'dossier-de-test', facture_id: factureId, date_encaissement: date, montant: 600,

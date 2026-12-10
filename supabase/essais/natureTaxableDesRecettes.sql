@@ -1,8 +1,9 @@
--- LA NATURE « TAXABLE » D'UNE CATÉGORIE DE RECETTE, ÉPROUVÉE EN BASE (TVACMP-Q1 (A), 09/12/2026 ; la migration PRÉPARÉE n° 43,
--- `nature_taxable_des_recettes`, supabase/preparees/20261209130000_nature_taxable_des_recettes.sql, pas appliquée ; son retour :
+-- LA NATURE « TAXABLE » D'UNE CATÉGORIE DE RECETTE, ÉPROUVÉE EN BASE (TVACMP-Q1 (A), 09/12/2026 ; la migration n° 43,
+-- `nature_taxable_des_recettes`, en production depuis le 10/12/2026 (310, collée) :
+-- supabase/schema/20261210090100_nature_taxable_des_recettes.sql ; son retour :
 -- supabase/preparees/retour/). À rejouer après toute migration qui touche `natures_de_recette_pour_la_franchise`, sa contrainte, sa
 -- garde (`garder_natures_de_recette_pour_la_franchise`), `admin_du_dossier`, `dossiers.statut_tva` ou la porte d'accès. Le module qui
--- lit la nature : src/lib/franchiseDesRecettesTaxables.ts (`NATURE_TAXABLE_PREVUE`, baissé). SANS LA MIGRATION (la contrainte des
+-- lit la nature : src/lib/franchiseDesRecettesTaxables.ts (`NATURE_TAXABLE_PREVUE`, levé). SANS LA MIGRATION (la contrainte des
 -- natures sans « taxable » ET le commentaire de la table d'avant elle), il se dit EN ATTENTE et n'écrit rien. Deux marques plutôt
 -- qu'une : la contrainte retirée seule, la migration en base (son commentaire), l'essai se joue et le dit en faute — il ne
 -- prend pas pour « pas encore appliquée » ce qu'il éprouve.

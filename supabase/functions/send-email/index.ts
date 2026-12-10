@@ -247,10 +247,10 @@ const ACOMPTES_EN_BASE = true
 // la migration PRÉPARÉE n° 42 (`remises_des_lignes`) pose, pas encore appliquée : la constante est baissée, et aucune lecture
 // des lignes ne les nomme — l'e-mail d'une facture et le reste dû d'une relance lisent alors chaque ligne sans remise, au
 // caractère près ceux d'aujourd'hui. Levée avec `REMISES_DES_LIGNES_PREVUES` (src/lib/remiseParLigne.ts), comme dans
-// superpdp-emit et plateforme-agreee (`copiesFacturation.test.ts` les lie), le jour où la 42 est collée : la fonction se
-// redéploie alors, et le HT de chaque ligne de l'e-mail comme le reste dû se comptent nets de la remise, par le bloc
+// superpdp-emit et plateforme-agreee (`copiesFacturation.test.ts` les lie) : la 42 collée le 10/12/2026 (311), levée ; la
+// fonction se redéploie avec elle, et le HT de chaque ligne de l'e-mail comme le reste dû se comptent nets de la remise, par le bloc
 // remiseParLigne — le calcul de la base (`centimes_ligne_remisee`), jamais un autre.
-const REMISES_DES_LIGNES_EN_BASE = false
+const REMISES_DES_LIGNES_EN_BASE = true
 const COLONNES_DES_LIGNES = "designation, quantite, prix_unitaire_ht, taux_tva"
   + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")
 const COLONNES_DU_RESTE_DU = "quantite, prix_unitaire_ht, taux_tva"

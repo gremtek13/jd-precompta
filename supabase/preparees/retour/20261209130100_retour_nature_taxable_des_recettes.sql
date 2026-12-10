@@ -1,4 +1,4 @@
--- LE RETOUR DE LA MIGRATION n° 43, `nature_taxable_des_recettes` (supabase/preparees/20261209130000_nature_taxable_des_recettes.sql ;
+-- LE RETOUR DE LA MIGRATION n° 43, `nature_taxable_des_recettes` (supabase/schema/20261210090100_nature_taxable_des_recettes.sql, 310 ;
 -- TVACMP-Q1 (A)). À COLLER, sur l'accord du cabinet (le mot qui retire retient l'outil) : la contrainte des natures rendue telle que
 -- la 307 l'a posée (`exoneree`, `activite_propre`), et le commentaire de la table d'hier, mot pour mot (md5 53aa21d9…, celui de la
 -- production du 09/12/2026, 309). Il NE SE JOUE PAS tant qu'une catégorie porte la nature « taxable » : la contrainte rendue la

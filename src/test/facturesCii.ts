@@ -32,7 +32,8 @@ export function vendeur(o: Partial<VendeurCii> = {}): VendeurCii {
 }
 
 export function ligne(o: Partial<LigneCii> = {}): LigneCii {
-  return { ordre: 1, designation: 'Prestation de conseil', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, ...o }
+  // Sans remise, nulle comme la base la rend depuis `remises_des_lignes` (311) ; une ligne d'avant la 42 l'ôte elle-même.
+  return { ordre: 1, designation: 'Prestation de conseil', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null, ...o }
 }
 
 // La facture telle que la base la garde. Son en-tête est calculé comme l'application le calcule : le total des lignes
@@ -136,7 +137,7 @@ const LIGNES_DU_DEVIS = [
 const ETAT = { accepte: true, finaleActive: false, acompteEnBrouillon: false, mode: 'tresorerie' as const }
 
 function lignesCii(lignes: readonly LigneTiree[]): LigneCii[] {
-  return lignes.map((l, i) => ({ ordre: i + 1, designation: l.designation, quantite: l.quantite, prix_unitaire_ht: l.prix_unitaire_ht, taux_tva: l.taux_tva }))
+  return lignes.map((l, i) => ({ ordre: i + 1, designation: l.designation, quantite: l.quantite, prix_unitaire_ht: l.prix_unitaire_ht, taux_tva: l.taux_tva, remise_centimes: null }))
 }
 
 function acompteTire(demande: DemandeAcompte, valides: AcompteValide[]): LigneTiree[] {

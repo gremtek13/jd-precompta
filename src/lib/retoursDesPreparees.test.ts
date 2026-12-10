@@ -67,8 +67,9 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     expect(PREPAREES.length).toBe(TABLEAU.preparees.length)
     // Dix-huit le 06/12/2026 ; seize depuis que le journal des exports (32, 298) et PARTND (27, 299) sont rangés dans l'export (07/12/2026) ;
     // quinze depuis les déductions du médecin (31, 300), le même jour ; vingt avec 35 à 39, préparées ; dix-sept depuis que 36,
-    // 37 et 38 sont rangées (302 à 304, 08/12/2026) ; quinze depuis que 40 et 41 le sont (308, 309, 09/12/2026).
-    expect(PREPAREES.length).toBeGreaterThanOrEqual(15)
+    // 37 et 38 sont rangées (302 à 304, 08/12/2026) ; quinze depuis que 40 et 41 le sont (308, 309, 09/12/2026) ;
+    // quatorze depuis que 42 et 43 le sont (310, 311, collées, 10/12/2026).
+    expect(PREPAREES.length).toBeGreaterThanOrEqual(14)
     const trouvees = RELEVE.map(cle)
     // Les dépendances que la relecture a établies : un relevé qui en perdrait une serait aveugle, non juste.
     for (const c of ['13←16', '13←17', '16←17', '26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)

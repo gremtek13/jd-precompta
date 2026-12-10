@@ -1,7 +1,7 @@
 -- LA REMISE PAR LIGNE D'UNE FACTURE, ÉPROUVÉE EN BASE (RL1, 08/12/2026) — à rejouer par `execute_sql` après toute migration
 -- qui touche `facture_lignes`, ses déclencheurs, `enregistrer_facture`, `centimes_ligne_facture`, `centimes_ligne_remisee`,
--- `montants_par_taux_facture` ou la garde des montants à la validation. La migration, PRÉPARÉE, pas appliquée :
--- supabase/preparees/20261208120000_remises_des_lignes.sql (son retour : supabase/preparees/retour/) ; le module qui redit
+-- `montants_par_taux_facture` ou la garde des montants à la validation. La migration, en production depuis le
+-- 10/12/2026 (311, collée) : supabase/schema/20261210100000_remises_des_lignes.sql (son retour : supabase/preparees/retour/) ; le module qui redit
 -- son calcul et ses refus : src/lib/remiseParLigne.ts, confronté par src/lib/remiseParLigne.test.ts ; sa batterie de calcul :
 -- supabase/essais/batterieDesRemises.mjs ; la conception : docs/conceptions/68-remise-par-ligne.md ; le récit : HISTORIQUE.md,
 -- « 08/12/2026 — RL1 : LA REMISE PAR LIGNE, LE MODULE ET LA PRÉPARÉE 42 ».

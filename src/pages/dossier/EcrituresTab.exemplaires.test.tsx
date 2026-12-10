@@ -92,7 +92,7 @@ const facture = (o: Record<string, unknown> = {}) => ({
   tiers_nom: 'Client fictif', facture_origine_id: null, source_de_la_vente: true, nature_operation: 'services',
   option_debits: false, date_prestation: null, montant_ttc: 120, ...o,
 })
-const ligneFacture = { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }
+const ligneFacture = { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null }
 // La pièce de vente désignée exemplaire de la facture F2025-0001 (`pieces.facture_id`, étape VF1).
 const piece = (o: Record<string, unknown> = {}) => ({
   id: 'v1', dossier_id: D, nom_fichier: 'F2025-0001.pdf', statut: 'validee', part_personnelle_centimes: null, type_piece: 'vente', date_piece: '2025-11-10',

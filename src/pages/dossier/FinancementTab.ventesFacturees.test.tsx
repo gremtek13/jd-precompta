@@ -108,7 +108,7 @@ const FACTURE_SOURCE = {
   date_prestation: null, acompte: false,
 }
 const LIGNE = {
-  id: 'l1', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20,
+  id: 'l1', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null,
   reprise_facture_id: null,
 }
 const ENCAISSEMENT = {

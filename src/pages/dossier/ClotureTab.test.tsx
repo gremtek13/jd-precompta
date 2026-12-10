@@ -3639,7 +3639,7 @@ describe('ClotureTab — les ventes facturées', () => {
     date_prestation: null, emetteur_siret: '12345678900012', superpdp_invoice_id: null, tiers_siret: null, acompte: false,
   }
   const LIGNE_FS = {
-    id: 'lfs', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20,
+    id: 'lfs', facture_id: 'fs', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null,
     reprise_facture_id: null,
   }
   const ENCAISSEMENT = {

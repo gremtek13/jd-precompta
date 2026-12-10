@@ -9,7 +9,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import {
   COLONNES_ENCAISSEMENTS_ECRITURES, COLONNES_FACTURES_ECRITURES, COLONNES_MOUVEMENTS_ECRITURES, NOMS_DES_LECTURES_ECRITURES,
 } from '../../lib/ecrituresVentesFactureesLecture'
-import { COLONNES_LIGNES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
+import { COLONNES_LIGNES_REMISES, COLONNES_PARTS } from '../../lib/ventesFactureesLecture'
 import { REFUS_GARDE_MOUVEMENTS } from '../../lib/encaissementsFactures'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 
@@ -180,8 +180,8 @@ function poser() {
     }],
     factures_emises: [facture('f1', 'F2026-0014'), facture('f2', 'F2026-0015')],
     facture_lignes: [
-      { id: 'fl1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20 },
-      { id: 'fl2', facture_id: 'f2', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20 },
+      { id: 'fl1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20, remise_centimes: null },
+      { id: 'fl2', facture_id: 'f2', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 500, taux_tva: 20, remise_centimes: null },
     ],
     encaissements_factures: [
       encaissement({ id: 'e1', facture_id: 'f1', montant: 600, ligne_bancaire_id: 'm-res', cree_par: 'client-1' }),
@@ -287,7 +287,7 @@ describe('un dossier basculé, ses ventes facturées lues en entier', () => {
     rendre()
     await ligneDuReleve('VIR SARL HORIZON F2026-0014')
     for (const cle of [
-      `factures_emises|${COLONNES_FACTURES_ECRITURES}`, `facture_lignes|${COLONNES_LIGNES}`,
+      `factures_emises|${COLONNES_FACTURES_ECRITURES}`, `facture_lignes|${COLONNES_LIGNES_REMISES}`,
       `encaissements_factures|${COLONNES_ENCAISSEMENTS_ECRITURES}`, `encaissements_factures_taux|${COLONNES_PARTS}`,
       `lignes_bancaires|${COLONNES_MOUVEMENTS_ECRITURES}`,
     ]) expect(faux.demandes, cle).toContain(cle)
@@ -362,7 +362,7 @@ describe('un dossier basculé, ses ventes facturées lues en entier', () => {
 describe('ses ventes facturées lues en partie : un bandeau, la fiche et les lots retenus', () => {
   const lectures: [string, string][] = [
     [`factures_emises|${COLONNES_FACTURES_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[0]],
-    [`facture_lignes|${COLONNES_LIGNES}`, NOMS_DES_LECTURES_ECRITURES[1]],
+    [`facture_lignes|${COLONNES_LIGNES_REMISES}`, NOMS_DES_LECTURES_ECRITURES[1]],
     [`encaissements_factures|${COLONNES_ENCAISSEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[2]],
     [`encaissements_factures_taux|${COLONNES_PARTS}`, NOMS_DES_LECTURES_ECRITURES[3]],
     [`lignes_bancaires|${COLONNES_MOUVEMENTS_ECRITURES}`, NOMS_DES_LECTURES_ECRITURES[4]],

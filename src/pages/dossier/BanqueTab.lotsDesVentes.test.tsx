@@ -186,7 +186,7 @@ function poser() {
       facture('f1', 'F2026-0014', 600), facture('f2', 'F2026-0015', 480), facture('f3', 'F2026-0016', 250), facture('f4', 'F2026-0017', 120),
     ],
     facture_lignes: [['f1', 500], ['f2', 400], ['f3', 250], ['f4', 120]].map(([f, ht], i) => ({
-      id: `fl${i}`, facture_id: f, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 0,
+      id: `fl${i}`, facture_id: f, ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: ht, taux_tva: 0, remise_centimes: null,
     })),
     encaissements_factures: [
       encaissement('e1', 'f1', 600, 'm-res-auto'), encaissement('e2', 'f2', 480, 'm-cls'),
@@ -446,7 +446,7 @@ describe('un dossier qui tient une caisse : un versement d’espèces n’entre 
   const especesDeF5 = (o: Record<string, unknown> = {}) => {
     faux.parTable.factures_emises = [...faux.parTable.factures_emises, facture('f5', 'F2026-0018', 40)]
     faux.parTable.facture_lignes = [...faux.parTable.facture_lignes, {
-      id: 'fl5', facture_id: 'f5', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 40, taux_tva: 0,
+      id: 'fl5', facture_id: 'f5', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 40, taux_tva: 0, remise_centimes: null,
     }]
     faux.parTable.encaissements_factures = [...faux.parTable.encaissements_factures, {
       ...encaissement('e5', 'f5', 40, 'aucun'), ligne_bancaire_id: null, moyen: 'especes', ...o,

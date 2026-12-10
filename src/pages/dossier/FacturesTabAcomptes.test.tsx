@@ -126,7 +126,7 @@ const DEVIS = [
   { id: 'dv2', dossier_id: 'd1', numero: 'D2026-0002', lignes: [{ designation: 'Audit fictif', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }] },
 ]
 const ligne = (id: string, factureId: string, ordre: number, designation: string, quantite: number, prix: number, reprise: string | null = null) => ({
-  id, facture_id: factureId, ordre, designation, quantite, prix_unitaire_ht: prix, taux_tva: 20, unite: 'C62', reference: null,
+  id, facture_id: factureId, ordre, designation, quantite, prix_unitaire_ht: prix, taux_tva: 20, remise_centimes: null, unite: 'C62', reference: null,
   article_id: null, nature: null, reprise_facture_id: reprise,
 })
 const base = (id: string, lignes: { quantite: number; prix_unitaire_ht: number }[], p: Record<string, unknown>) => ({
@@ -266,13 +266,16 @@ async function ouvrirLeBrouillon(montant: string) {
 const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: string; avoir: string }> = {
   cabinet: {
     liste: 'c085310777c34c6b12da241847e8b1ee50f5e6e35abe033ee5bcdd2586a19df0',
-    formulaire: '27b138748311226a64f91c72fd2c72d2e274185276b9bd46089b2e17b1e11b32',
+    // Relevée le 10/12/2026 : la 42 en production (311), `REMISES_DES_LIGNES_PREVUES` levé, le formulaire porte la remise de chaque
+    // ligne (RL2) ; le drapeau des remises baissé, l'empreinte d'avant (27b13874…) revient.
+    formulaire: '7ad65136c4ff04906f08cfcbd48110161a6b134e3d7281743c4c5f45d3618e9e',
     avoir: '9b66d27763924961036c50cf30c845da56cc20e141a2c7582783ccd5a54e2af1',
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',
     // Relevée le 05/12/2026 (VOC-Q1, suite) : le formulaire du client dit « non soumis à la TVA » là où il disait « non-assujetti », et son champ d'adresse électronique nomme « l'adresse que ton client t'a donnée ».
-    formulaire: 'c481f8b3462024db42c011a657cf890a61d8d40193bcf4f7ffff65fd56b65779',
+    // Relevée le 10/12/2026, de même (la remise de chaque ligne, RL2) ; le drapeau des remises baissé, c481f8b3… revient.
+    formulaire: '22bed7cee3e4419ff04a14db73d406249b60b431c74114e63f023b1fc5b22f76',
     avoir: 'e985f8065004abb941993a08fe0410115f634a0bc565e56c3498004a18a78cd3',
   },
 }

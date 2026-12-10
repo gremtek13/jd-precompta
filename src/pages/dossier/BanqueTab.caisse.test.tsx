@@ -423,7 +423,7 @@ describe('un dossier basculé : les espèces des factures sources entrent dans l
   }
   const baser = () => {
     faux.parTable.factures_emises = [FACTURE]
-    faux.parTable.facture_lignes = [{ id: 'fl1', facture_id: 'f1', ordre: 1, designation: 'Prestation', quantite: 1, prix_unitaire_ht: 30, taux_tva: 0 }]
+    faux.parTable.facture_lignes = [{ id: 'fl1', facture_id: 'f1', ordre: 1, designation: 'Prestation', quantite: 1, prix_unitaire_ht: 30, taux_tva: 0, remise_centimes: null }]
     faux.parTable.encaissements_factures = [ESPECES]
     faux.parTable.encaissements_factures_taux = [{ encaissement_id: 'e1', dossier_id: D, taux: 0, montant: 30 }]
   }

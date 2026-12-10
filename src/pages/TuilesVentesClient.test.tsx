@@ -130,7 +130,7 @@ vi.mock('./SoldeAccueil', () => ({ default: () => null }))
 
 // ── Le jeu d'essai ───────────────────────────────────────────────────────────────────────────────────────────────────
 const HOTE = 'flux.plateforme-fictive.fr'
-const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }
+const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20, remise_centimes: null }
 
 // Des prestations de services à une entreprise, sans option pour les débits, émises après le 01/09/2027 : le statut
 // « Encaissée » est DÛ.

@@ -631,6 +631,10 @@ describe('ventes_facturees_de_l_exercice : ce que l’assistant demande à la ba
   it('appelle une chaîne de fonctions que le relevé du catalogue a jugée, la sienne comprise', () => {
     expect(chaineDe(FONCTION)).toEqual([
       'centimes_ligne_facture',
+      // RL1 (`remises_des_lignes`, en production depuis le 10/12/2026, 311) : `montants_par_taux_facture` compte chaque ligne nette
+      // de sa remise. Relevée au catalogue de la production le 10/12/2026 : `security invoker`, `immutable`, `search_path=public`,
+      // exécutable par le rôle du service (retirée à `public`, `anon` et `authenticated`).
+      'centimes_ligne_remisee',
       // MCB5 (`jambe_de_banque_par_compte`, en production depuis le 12/11/2026) : la banque du mouvement. Relevée au catalogue
       // de la production le 12/11/2026 : `security invoker`, `stable`, `search_path=public`, exécutable par le rôle du service.
       'compte_de_banque_du_mouvement',

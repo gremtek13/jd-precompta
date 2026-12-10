@@ -40,11 +40,11 @@ const sansCommentaires = (sql: string) => sql.replace(/--.*$/gm, '')
 const liste = (natures: readonly string[]) => `check (nature in (${natures.map((n) => `'${n}'`).join(', ')}))`
 
 describe('la nature « taxable » : le drapeau et les fichiers', () => {
-  it('baissé tant que la migration n’est que préparée, une seule fois ; son retour et son essai sont là', () => {
+  it('levé avec la migration rangée dans l’export (310, collée le 10/12/2026), une seule fois ; son retour et son essai sont là', () => {
     const exportee = readdirSync(resolve(RACINE, 'supabase/schema')).some((f) => new RegExp(`^\\d{14}_${NOM}\\.sql$`).test(f))
     expect(NATURE_TAXABLE_PREVUE).toBe(exportee)
-    expect(NATURE_TAXABLE_PREVUE).toBe(false)
-    expect(LA_MIGRATION).toEqual(['supabase/preparees/20261209130000_nature_taxable_des_recettes.sql'])
+    expect(NATURE_TAXABLE_PREVUE).toBe(true)
+    expect(LA_MIGRATION).toEqual(['supabase/schema/20261210090100_nature_taxable_des_recettes.sql'])
     expect(existsSync(resolve(RACINE, 'supabase/essais/natureTaxableDesRecettes.sql'))).toBe(true)
   })
 
@@ -144,8 +144,8 @@ const ANNEE_2026 = [
 describe('le jugement : sans objet, illisible', () => {
   const r = recettes(sources({ lignes: ANNEE_2026 }))
 
-  it('le drapeau baissé (le vrai, puis passé) : sans objet, quelles que soient les entrées', () => {
-    expect(jugerLesRecettesTaxables(entrees({ recettes: r, natures: TAXABLES }))).toEqual({ etat: 'sans_objet' })
+  it('le drapeau baissé (passé, l’état d’hier) : sans objet, quelles que soient les entrées ; levé (le vrai), jugé', () => {
+    expect(jugerLesRecettesTaxables(entrees({ recettes: r, natures: TAXABLES }))).toEqual(juger({ recettes: r, natures: TAXABLES }))
     expect(jugerLesRecettesTaxablesSelon(entrees({ recettes: r, natures: TAXABLES }), false)).toEqual({ etat: 'sans_objet' })
   })
 

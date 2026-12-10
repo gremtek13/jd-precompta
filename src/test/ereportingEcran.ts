@@ -87,8 +87,9 @@ export function facture(o: Partial<FactureDeLEcran> = {}): FactureDeLEcran {
   }
 }
 
-export function ligne(o: Partial<FactureLigne> = {}): Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva'> {
-  return { facture_id: V1, ordre: 0, designation: 'Séance', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, ...o }
+export function ligne(o: Partial<FactureLigne> = {}): Pick<FactureLigne, 'facture_id' | 'ordre' | 'designation' | 'quantite' | 'prix_unitaire_ht' | 'taux_tva' | 'remise_centimes'> {
+  // Sans remise, nulle comme la base la rend depuis `remises_des_lignes` (311).
+  return { facture_id: V1, ordre: 0, designation: 'Séance', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null, ...o }
 }
 
 export function encaissement(o: Partial<Pick<EncaissementFacture, 'id' | 'dossier_id' | 'facture_id' | 'date_encaissement' | 'montant' | 'annule_id' | 'retire_le'>> = {}) {

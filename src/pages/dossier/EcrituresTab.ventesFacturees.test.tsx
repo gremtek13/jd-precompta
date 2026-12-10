@@ -131,7 +131,7 @@ const facture = (o: Record<string, unknown> = {}) => ({
   tiers_nom: 'Client fictif', tiers_siret: null, facture_origine_id: null, source_de_la_vente: true, nature_operation: 'services',
   option_debits: false, date_prestation: null, montant_ttc: 120, ...o,
 })
-const ligneFacture = { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }
+const ligneFacture = { id: 'l1', facture_id: 'f1', ordre: 1, designation: 'Prestation fictive', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20, remise_centimes: null }
 const encaissement = (o: Record<string, unknown> = {}) => ({
   id: 'e1', dossier_id: D, facture_id: 'f1', date_encaissement: '2025-11-20', montant: 120, moyen: 'virement',
   ligne_bancaire_id: 'm1', annule_id: null, cree_le: '2025-11-20T10:00:00Z', retire_le: null, compte_contrepartie: null, ...o,
