@@ -8,7 +8,7 @@ import {
 import { pdfDesBlocs } from './pdfLettreDeMission'
 import type { BlocDuPdf } from './lettresDeMissionVue'
 import { referenceDeLInventaire } from './pieceDeLInventaire'
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import type { OperationInventaire } from './types'
 import { accorder } from './pluriel'
 
@@ -144,12 +144,13 @@ const ENTETE_DU_CSV = [
   'Écritures', 'Calcul', 'Justification', 'Saisie le', 'Écritures à jour',
 ] as const
 
-const montantDuCsv = (c: number | null) => (c === null ? '' : texteDesCentimes(c))
+const montantDuCsv = (c: number | null): CelluleCsv => (c === null ? '' : nombreCsv(texteDesCentimes(c)))
 
-/** Le CSV de l'état : un BOM UTF-8, le point-virgule, chaque champ par `champCsv`, des montants à virgule décimale sans symbole
- *  qu'un tableur lit comme des nombres. */
+/** Le CSV de l'état : un BOM UTF-8, le point-virgule, chaque cellule par `ligneCsvPourTableur` (un objet ou une justification qui
+ *  commencerait comme une formule est neutralisé), des montants à virgule décimale sans symbole, déclarés `nombreCsv`, qu'un
+ *  tableur lit comme des nombres. */
 export function csvDeLEtat(e: EtatDInventaire): string {
-  const lignes: (readonly string[])[] = [
+  const lignes: (readonly CelluleCsv[])[] = [
     ENTETE_DU_CSV,
     ...e.lignes.map((l) => [
       String(e.exercice), l.nature, l.objet, l.compteDeResultat ?? '', l.compteDeBilan, montantDuCsv(l.montantCentimes),
@@ -157,7 +158,7 @@ export function csvDeLEtat(e: EtatDInventaire): string {
       l.aJour ? 'oui' : 'non',
     ]),
   ]
-  return '﻿' + lignes.map((c) => c.map(champCsv).join(';')).join('\r\n')
+  return '﻿' + lignes.map(ligneCsvPourTableur).join('\r\n')
 }
 
 // ── Le PDF ───────────────────────────────────────────────────────────────────────────────────────────────────────────────

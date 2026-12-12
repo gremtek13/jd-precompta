@@ -28,8 +28,9 @@ import { CODE_DU_JOURNAL_DU_LOGICIEL } from './reglagesDExport'
 // partie, d'après la documentation publique d'un éditeur ; ce qu'elle ne dit pas reste à choisir. Rien ne se garde en base
 // (la table des réglages ne connaît qu'ACD, `logiciels_d_export()`).
 //
-// Pourquoi pas `champCsv` (lib/pisteAudit.ts) : il ne connaît que le point-virgule, rogne les blancs et remplace les sauts de
-// ligne — il changerait un texte en silence. Ici, le séparateur est un réglage, et un texte ne change jamais : il s'entoure de
+// Pourquoi pas `champCsvPourTableur` (lib/csvPourTableur.ts) : il ne connaît que le point-virgule, rogne les blancs, remplace les
+// sauts de ligne et préfixe d'une apostrophe un texte qui commence comme une formule — il changerait un texte en silence, et le
+// logiciel qui importe le fichier garderait l'apostrophe. Ici, le séparateur est un réglage, et un texte ne change jamais : il s'entoure de
 // guillemets (doublés à l'intérieur, la règle de la RFC 4180), ou, « jamais » choisi, se refuse s'il porte le séparateur.
 //
 // Pur, sans `supabase.ts`.

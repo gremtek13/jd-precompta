@@ -241,6 +241,15 @@ describe('l’aller-retour : la fiche passée par l’import rend ce que la sais
     expect(lignes[0].envoyee.nom).toBe('"Quoi ?" ; fictif')
   })
 
+  // CWE-1236 : la fiche est un fichier FIDÈLE (csvPourTableur.test.ts la nomme), que l'import relit. Un nom « =… » y part tel
+  // quel — un tableur qui ouvrirait la fiche y verrait une formule —, et revient tel quel : l'apostrophe d'OWASP entrerait dans le
+  // nom à l'import. Ce test fixe l'état, il ne l'approuve pas (la proposition : le rapport du 12/12/2026, HISTORIQUE.md).
+  it('un nom « =… » part tel quel et revient tel quel : la fiche ne neutralise rien (fichier fidèle)', () => {
+    const c = contact({ nom: "=cmd|' /C calc'!A0" })
+    expect(ficheDuContactCsv(c).split('\r\n')[1].startsWith("=cmd|' /C calc'!A0;")).toBe(true)
+    expect(allerRetour(c).lignes[0].envoyee.nom).toBe("=cmd|' /C calc'!A0")
+  })
+
   it('les contacts d’essai du dépôt reviennent tous : leurs fiches ne se ressemblent pas, leurs retours sont ceux de leur saisie', () => {
     const contacts = [
       contact(),

@@ -3,7 +3,8 @@ import { contrePassationDe, origineDe } from './contrePassationDesEcrituresLibre
 import { classeDeResultat, type ModeComptableDeLEcriture } from './ecritureLibre'
 import { dateAParis, formatDate } from './format'
 import type { BlocDuPdf } from './lettresDeMissionVue'
-import { champCsv, designationDUnePiece, sha256DeLaPiece } from './pisteAudit'
+import { designationDUnePiece, sha256DeLaPiece } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv } from './csvPourTableur'
 import { pdfDesBlocs } from './pdfLettreDeMission'
 import type { Piece } from './types'
 
@@ -139,16 +140,17 @@ export function colonnesDeLEtat(contrePassation: boolean): readonly string[] {
   return [...COLONNES_DE_L_ETAT.slice(0, rang), COLONNE_DE_LA_CONTRE_PASSATION_DANS_L_ETAT, ...COLONNES_DE_L_ETAT.slice(rang)]
 }
 
-/** Le CSV de l'état : point-virgule, virgule décimale, chaque texte par `champCsv`, BOM UTF-8 et fins de ligne CRLF — la règle
- *  du premier export CSV de l'application (la piste d'audit). `contrePassation` : la lecture porte le lien (celui du contexte). */
+/** Le CSV de l'état : point-virgule, virgule décimale, chaque cellule par `ligneCsvPourTableur` (un texte qui commencerait comme
+ *  une formule est neutralisé, les montants `nombreCsv` restent des nombres), BOM UTF-8 et fins de ligne CRLF — la règle du premier
+ *  export CSV de l'application (la piste d'audit). `contrePassation` : la lecture porte le lien (celui du contexte). */
 export function genererEtatDesEcrituresLibresCsv(lignes: readonly LigneDeLEtat[], contrePassation: boolean): string {
-  const corps = lignes.map((l) => [
-    l.reference, formatDate(l.date), champCsv(l.libelle), champCsv(l.motif), l.compte, champCsv(l.compteLib),
-    l.debitCentimes === 0 ? '' : montantDeLEtat(l.debitCentimes), l.creditCentimes === 0 ? '' : montantDeLEtat(l.creditCentimes),
-    champCsv(l.effetSur2035), l.extourne ? 'oui' : 'non', ...(contrePassation ? [champCsv(l.contrePassation)] : []),
-    String(l.version), champCsv(l.auteur), champCsv(l.instant), champCsv(l.pieceCitee), l.pieceEmpreinte,
-  ].join(';'))
-  return '﻿' + [colonnesDeLEtat(contrePassation).join(';'), ...corps].join('\r\n')
+  const corps = lignes.map((l) => ligneCsvPourTableur([
+    l.reference, formatDate(l.date), l.libelle, l.motif, l.compte, l.compteLib,
+    l.debitCentimes === 0 ? '' : nombreCsv(montantDeLEtat(l.debitCentimes)), l.creditCentimes === 0 ? '' : nombreCsv(montantDeLEtat(l.creditCentimes)),
+    l.effetSur2035, l.extourne ? 'oui' : 'non', ...(contrePassation ? [l.contrePassation] : []),
+    String(l.version), l.auteur, l.instant, l.pieceCitee, l.pieceEmpreinte,
+  ]))
+  return '﻿' + [ligneCsvPourTableur(colonnesDeLEtat(contrePassation)), ...corps].join('\r\n')
 }
 
 /** Le nom du fichier : l'exercice seul, jamais un nom de personne. */

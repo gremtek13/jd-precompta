@@ -247,6 +247,32 @@ describe('remplirZipDossier', () => {
     expect(f['Résumé par catégorie'][1]).toEqual(['Achats fournisseurs', 0.3])
   })
 
+  // CWE-1236 (lib/csvPourTableur.ts) : un tiers lu par l'OCR ou un nom de fichier déposé sont écrits par d'autres. exceljs écrit
+  // une chaîne en TEXTE (une chaîne partagée, `t="s"`), jamais en formule : seule une valeur `{ formula }` en ferait une. Le
+  // classeur relu le prouve, cellule par cellule, et son XML ne porte aucun élément `<f>`.
+  it('une chaîne « =… », « +… », « @… » ou « -… » s’écrit en texte dans le classeur, jamais en formule', async () => {
+    const hostiles = ['=HYPERLINK("https://exemple.invalid";"x")', "=cmd|' /C calc'!A0", '+1+1', '@SUM(1)', '-2+3']
+    etat.pieces.data = hostiles.map((h, i) => piece({ id: `h${i}`, storage_path: `d1/h${i}.pdf`, tiers: h }))
+    etat.pieces.data.push(piece({ id: 'att', storage_path: 'd1/att.pdf', statut: 'a_valider', tiers: '=1+1', nom_fichier: '=2+2.pdf' }))
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const wb = new ExcelJS.Workbook()
+    await wb.xlsx.load(await resultat.excelBlob.arrayBuffer())
+    const lues: string[] = []
+    wb.eachSheet((feuille) => feuille.eachRow((row) => row.eachCell((cellule) => {
+      expect(cellule.type, `${feuille.name}!${cellule.address}`).not.toBe(ExcelJS.ValueType.Formula)
+      expect(cellule.formula, `${feuille.name}!${cellule.address}`).toBeUndefined()
+      if (typeof cellule.value === 'string' && /^[=+@-]/.test(cellule.value)) {
+        expect(cellule.type).toBe(ExcelJS.ValueType.String)
+        lues.push(cellule.value)
+      }
+    })))
+    expect(lues).toEqual(expect.arrayContaining([...hostiles, '=1+1', '=2+2.pdf']))
+    const xml = await JSZip.loadAsync(await resultat.excelBlob.arrayBuffer())
+    const feuillesXml = Object.keys(xml.files).filter((f) => /^xl\/worksheets\/sheet\d+\.xml$/.test(f))
+    expect(feuillesXml.length).toBeGreaterThanOrEqual(2)
+    for (const f of feuillesXml) expect(await xml.file(f)!.async('string'), f).not.toMatch(/<f[ >]/)
+  })
+
   it('n’ajoute pas la feuille des manquantes quand tout est là', async () => {
     etat.pieces.data = [piece({ id: 'ok', storage_path: 'd1/ok.pdf' })]
     const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')

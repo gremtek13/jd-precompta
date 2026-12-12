@@ -6,6 +6,7 @@ import {
   nomFichierPisteAudit,
   pisteAudit,
   rupturesPisteAudit,
+  type LignePisteAudit,
   type RegistreAudit,
 } from './pisteAudit'
 import { CHAMPS_BNC_NON_EXPORTES, genererFec, referenceDUnePiece } from './fec'
@@ -790,5 +791,36 @@ describe('nomFichierPisteAudit', () => {
 
   it('ne laisse ni tiret de tête ni tiret de queue', () => {
     expect(nomFichierPisteAudit('  Dupont  ', 2025)).toBe('piste-audit-dupont-2025.csv')
+  })
+})
+
+// LE CSV NE PORTE AUCUNE FORMULE (CWE-1236, lib/csvPourTableur.ts) : le libellé de banque d'un débit est écrit par un TIERS,
+// le tiers d'une pièce est lu par l'OCR, le nom du fichier vient de qui dépose. Les montants de l'application restent des nombres.
+describe('genererPisteAuditCsv — aucune formule', () => {
+  const ligne = (o: Partial<LignePisteAudit>): LignePisteAudit => ({
+    ecritureId: 'e1', date: '2026-03-10', compte: '606000', libelle: 'Achat', debit: 12.5, credit: 0,
+    pieceId: 'p1', pieceTiers: 'EDF', pieceDate: '2026-03-09', pieceMontantTtc: 12.5, pieceFichier: 'facture.pdf',
+    pieceEmpreinte: 'ab'.repeat(32), mouvementDate: '2026-03-10', mouvementLibelle: 'PRLV EDF', mouvementMontant: -12.5, manque: [],
+    ...o,
+  })
+
+  it('neutralise le libellé de banque, le tiers, le fichier et le libellé hostiles ; garde le montant négatif en nombre', () => {
+    const csv = genererPisteAuditCsv([ligne({
+      libelle: '@SUM(1)', pieceTiers: '=HYPERLINK("https://exemple.invalid";"x")', pieceFichier: '+1+1.pdf',
+      mouvementLibelle: "=cmd|' /C calc'!A0",
+    })])
+    const rang = csv.split('\r\n')[1]
+    expect(rang).toBe(`2026-03-10;606000;"'@SUM(1)";12,50;0,00;"'=HYPERLINK(""https://exemple.invalid"";""x"")";2026-03-09;12,50;`
+      + `"'+1+1.pdf";${'ab'.repeat(32)};2026-03-10;"'=cmd|' /C calc'!A0";-12,50;`)
+  })
+
+  it('un libellé de banque « -12,50 » est un texte neutralisé, le montant -12,50 du mouvement un nombre', () => {
+    const rang = genererPisteAuditCsv([ligne({ mouvementLibelle: '-12,50' })]).split('\r\n')[1]
+    expect(rang.split(';').slice(11, 13)).toEqual([`"'-12,50"`, '-12,50'])
+  })
+
+  it('une piste innocente sort à l’octet près comme hier', () => {
+    expect(genererPisteAuditCsv([ligne({})]).split('\r\n')[1])
+      .toBe(`2026-03-10;606000;Achat;12,50;0,00;EDF;2026-03-09;12,50;facture.pdf;${'ab'.repeat(32)};2026-03-10;PRLV EDF;-12,50;`)
   })
 })

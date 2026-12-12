@@ -57,7 +57,7 @@ import { centimesParDateSelon, type PaiementsDesPieces } from './rattachement'
 import { clePoste, caseDuPoste } from './cases2035'
 import { ajouterJours, cleFournisseur, formatMoney, motsDIdentite } from './format'
 import { deuxiemeJourOuvreApresLePremierMai, euros, type EcheanceFiscale } from './echeancesFiscales'
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import { phraseCourteDesSanctionsDeLaDas2 } from './sanctionsDeLaDas2'
 import type { Categorie, Piece } from './types'
 
@@ -385,19 +385,22 @@ export function phraseDuMemeBeneficiaire(b: BeneficiaireDas2): string | null {
 export function etatDas2EnCsv(etat: Extract<EtatDas2, { etat: 'calcule' }>): string {
   const enTete = ['Statut', 'Clé du bénéficiaire', 'Noms lus', 'Rétrocessions TTC', 'Honoraires TTC', 'Total TTC versé', 'SIREN lu', 'À saisir',
     'Peut-être le même bénéficiaire']
-  const ligne = (statut: string, b: BeneficiaireDas2) => [
-    statut, b.cle, b.noms.join(' / '), enEurosCsv(b.retrocessionsCentimes), enEurosCsv(b.honorairesCentimes), enEurosCsv(b.totalCentimes),
+  // Les montants déclarés `nombreCsv` restent des nombres ; tout texte (un nom lu par l'OCR, une clé) passe par
+  // `ligneCsvPourTableur`, qui neutralise ce qui commencerait comme une formule.
+  const eurosCsv = (centimes: number): CelluleCsv => nombreCsv(enEurosCsv(centimes))
+  const ligne = (statut: string, b: BeneficiaireDas2): CelluleCsv[] => [
+    statut, b.cle, b.noms.join(' / '), eurosCsv(b.retrocessionsCentimes), eurosCsv(b.honorairesCentimes), eurosCsv(b.totalCentimes),
     b.sirenLu ?? '', b.aSaisir.join(', '), b.peutEtreLeMeme.map((x) => enMotsDuMeme(x, (c) => `${enEurosCsv(c)} €`)).join(' ; '),
   ]
-  const lignes = [
+  const lignes: CelluleCsv[][] = [
     ...etat.aDeclarer.map((b) => ligne('À déclarer', b)),
     ...etat.pourMemoire.map((b) => ligne('Pour mémoire', b)),
     ...etat.sansBeneficiaire.map((x) => [
-      'Sans bénéficiaire lu', '', x.tiers ?? '', x.nature === 'retrocessions' ? enEurosCsv(x.centimes) : enEurosCsv(0),
-      x.nature === 'honoraires' ? enEurosCsv(x.centimes) : enEurosCsv(0), enEurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET', '',
+      'Sans bénéficiaire lu', '', x.tiers ?? '', x.nature === 'retrocessions' ? eurosCsv(x.centimes) : eurosCsv(0),
+      x.nature === 'honoraires' ? eurosCsv(x.centimes) : eurosCsv(0), eurosCsv(x.centimes), '', 'nom, profession, adresse, SIRET', '',
     ]),
   ]
-  return '\uFEFF' + [enTete, ...lignes].map((l) => l.map(champCsv).join(';')).join('\r\n') + '\r\n'
+  return '\uFEFF' + [enTete, ...lignes].map(ligneCsvPourTableur).join('\r\n') + '\r\n'
 }
 
 // ── L'attention de la Vue d'ensemble ─────────────────────────────────────────────────────────────────────────────────

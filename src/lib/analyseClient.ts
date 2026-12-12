@@ -3,7 +3,7 @@ import { resteAEncaisser } from './encaissementsFactures'
 import { dejaCredite } from './montantsFacture'
 import { montantsEnregistres } from './remiseParLigne'
 import { dernierJourDuMois } from './format'
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import { retardDeLaFacture } from './relances'
 import type { ListesDesVentes } from './tuilesVentes'
 import type { ControleReleveBancaire, FactureEmise, FactureLigne } from './types'
@@ -317,9 +317,10 @@ export function parMois(listes: Pick<ListesDesVentes, 'factures' | 'facturesInco
 
 // ── L'export ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Comme les autres exports de l'application (lib/reglements.ts, la piste d'audit) : BOM UTF-8, point-virgule, chaque champ
-// par `champCsv`, des montants à virgule décimale sans symbole qu'un tableur lit comme des nombres.
-const montantCsv = (c: number): string => (c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2).replace('.', ',')
-const enCsv = (lignes: readonly (readonly string[])[]) => '﻿' + lignes.map((c) => c.map(champCsv).join(';')).join('\r\n')
+// par `ligneCsvPourTableur` (un nom de client ou d'article qui commencerait comme une formule est neutralisé), des montants
+// à virgule décimale sans symbole, déclarés `nombreCsv`, qu'un tableur lit comme des nombres.
+const montantCsv = (c: number): CelluleCsv => nombreCsv((c < 0 ? '-' : '') + (Math.abs(c) / 100).toFixed(2).replace('.', ','))
+const enCsv = (lignes: readonly (readonly CelluleCsv[])[]) => '﻿' + lignes.map(ligneCsvPourTableur).join('\r\n')
 
 /** Un état par client ou par article, en CSV. */
 export function csvDeLEtat(nature: 'client' | 'article', annee: number, etat: Extract<EtatDeSynthese, { etat: 'lu' }>): string {

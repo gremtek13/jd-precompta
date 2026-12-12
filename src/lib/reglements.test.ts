@@ -357,6 +357,13 @@ describe('csvDesReglements — les lignes données, en CSV', () => {
     expect(rangs).toContain('2027-10-04;F-f1;Alpha SAS;Encaissement;Chèque;200,00;;;Retiré')
   })
 
+  it('aucune formule : un nom de client « =… » est neutralisé, la contre-passation reste un nombre négatif (CWE-1236)', () => {
+    const l = lues().map((x) => ({ ...x, client: "=cmd|' /C calc'!A0" }))
+    const rangs = csvDesReglements(l, 'cabinet').slice(1).split('\r\n')
+    expect(rangs).toContain(`2027-10-12;F-f1;"'=cmd|' /C calc'!A0";Contre-passation;Virement;-600,00;;Déclaration en retard — sur ${HOTE}, au plus tard le 10/11/2027;Actif`)
+    expect(rangs.slice(1).every((r) => r.split(';')[2] === `"'=cmd|' /C calc'!A0"`)).toBe(true)
+  })
+
   it('sans « Banque », le mouvement se dit sans être nommé ; et l’export suit les lignes qu’on lui donne', () => {
     const l = lues({ mouvements: { etat: 'hors_acces' }, acces: ACCES_SANS_OBJET })
     const csv = csvDesReglements(l.filter((x) => x.id === 'e1'), 'client')
