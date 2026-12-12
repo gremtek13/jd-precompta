@@ -123,7 +123,7 @@ export function refusAvoir(
   if (origine.type !== 'facture' || !estUneVente(origine)) {
     return 'Un avoir corrige une facture validée, jamais un brouillon ni un autre avoir.'
   }
-  if (!dateEmission) return "Indique la date d'émission de l'avoir."
+  if (!dateEmission) return "Indiquez la date d'émission de l'avoir."
   if (dateEmission < origine.date_emission) {
     return `Un avoir ne précède pas la facture qu'il corrige (émise le ${formatDate(origine.date_emission)}).`
   }

@@ -9,7 +9,7 @@ import { REFUS_DE_LA_PROVENANCE, REFUS_DE_LA_VALIDATION_FIGEE, mentionsAFiger } 
 import { MODELE_IBAN_DANS_UN_TEXTE } from './parametresFacturation'
 import { PHRASE_DE_RETARD } from './mentionsFacture'
 import { MENTION_FRANCHISE } from './statutTva'
-import { motsDuCabinet } from './espaceVentes'
+import { motsDuCabinet, pourLEspace } from './espaceVentes'
 import { formatMoney } from './format'
 import { article } from '../test/articles'
 import { versionParametres } from '../test/parametresFacturation'
@@ -110,7 +110,7 @@ describe('le jugement de la saisie, dans l’ordre de la base', () => {
     expect(jugementDesMentions(saisie({ lecture: null }))).toMatchObject({ retenue: RETENUE_EN_LECTURE, mentions: null, refusDeLaValidation: null })
     // Au client, le motif de la base sort de la phrase pour l'infobulle ; au cabinet, il reste dans la phrase (PRAT-Q1 (A), 02/12/2026).
     const motif = 'permission denied for table dossiers'
-    expect(jugementDesMentions(saisie({ lecture: { etat: 'illisible', motif } }))).toMatchObject({ retenue: retenueIllisible(null), motifDeLaRetenue: motif })
+    expect(jugementDesMentions(saisie({ lecture: { etat: 'illisible', motif } }))).toMatchObject({ retenue: pourLEspace('client', retenueIllisible(null)), motifDeLaRetenue: motif })
     expect(retenueIllisible(null)).not.toContain('permission')
     expect(jugementDesMentions(saisie({ espace: 'cabinet', lecture: { etat: 'illisible', motif } }))).toMatchObject({ retenue: retenueIllisible(motif), motifDeLaRetenue: motif })
     expect(retenueIllisible(motif)).toContain(`(${motif})`)
@@ -163,7 +163,12 @@ describe('le jugement de la saisie, dans l’ordre de la base', () => {
   })
 
   it('chez le client, aucun mot du cabinet dans ce qui retient', () => {
-    for (const t of [RETENUE_EN_LECTURE, retenueIllisible('motif'), RETENUE_CHAINE_ROMPUE]) expect(motsDuCabinet(t), t).toEqual([])
+    // Le jugement les dit par `pourLEspace` : le cabinet les lit vouvoyées, le client tutoyées (NEUF4-Q1 (A)).
+    for (const t of [RETENUE_EN_LECTURE, retenueIllisible('motif'), RETENUE_CHAINE_ROMPUE, REFUS_SANS_PENALITES]) {
+      expect(motsDuCabinet(pourLEspace('client', t)), t).toEqual([])
+    }
+    expect(pourLEspace('client', retenueIllisible('motif'))).toMatch(/Rouvre la facture pour relire\.$/)
+    expect(retenueIllisible('motif')).toMatch(/Rouvrez la facture pour relire\.$/)
   })
 })
 

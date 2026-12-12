@@ -350,7 +350,7 @@ describe('FactureFormModal — le statut de TVA à préciser et l’article manq
     expect((valider() as HTMLButtonElement).disabled).toBe(true)
     // La même chose, une fois : l'alerte d'hier sous les mentions se tait devant le refus.
     expect(screen.queryAllByText(/Ton cabinet doit d’abord préciser ton statut de TVA : la mention de TVA de la facture en dépend/)).toHaveLength(0)
-    expect(screen.queryAllByText(/saisis la mention de la facture/)).toHaveLength(0)
+    expect(screen.queryAllByText(/saisis(sez)? la mention de la facture/)).toHaveLength(0)
     // Les mots du client : ni onglet, ni « le dossier » du cabinet, ni avis du cabinet.
     expect(alertes().join(' ')).not.toMatch(/onglet|du dossier|accès « Ventes »/)
     expect(screen.queryAllByRole('note').map((n) => n.textContent)).not.toContainEqual(expect.stringMatching(/Le cabinet valide encore/))
@@ -374,7 +374,7 @@ describe('FactureFormModal — le statut de TVA à préciser et l’article manq
     [null, null, 'Le cabinet valide encore cette facture ; un accès « Ventes » ne la validerait pas tant que le statut de TVA du dossier est à préciser.',
       /Le statut de TVA du dossier est à préciser \(onglet TVA du dossier\)/],
     ['exonere', null, 'Le cabinet valide encore cette facture ; un accès « Ventes » ne la validerait pas tant que l’article d’exonération du dossier n’est pas choisi.',
-      /Le dossier est exonéré sans article d’exonération : saisis la mention de la facture/],
+      /Le dossier est exonéré sans article d’exonération : saisissez la mention de la facture/],
   ] as const)('le cabinet, statut %s, article %s : il valide encore, et l’avis le dit', async (statut, article, avis, alerte) => {
     monterDans('cabinet', statut, article)
     expect(screen.getAllByRole('note').map((n) => n.textContent)).toContain(avis)
@@ -392,6 +392,30 @@ describe('FactureFormModal — le statut de TVA à préciser et l’article manq
       expect(screen.queryAllByRole('note').map((n) => n.textContent)).not.toContainEqual(expect.stringMatching(/Le cabinet valide encore/))
       cleanup()
     }
+  })
+
+  // La relecture du parcours du praticien (12/12/2026) : les refus partagés du formulaire tutoyaient le cabinet, que le scanner
+  // du registre ne voit pas (il ne lit que les pronoms). Le cabinet se vouvoie, le client se tutoie (NEUF4-Q1 (A)).
+  it.each([
+    ['cabinet', /: ajoutez-la aux mentions légales\.$/, /ajoute-la/],
+    ['client', /: ajoute-la aux mentions légales\.$/, /ajoutez-la|onglet|du dossier/],
+  ] as const)('la mention de TVA effacée, dans l’espace « %s » : le refus parle à qui le lit', (espace, attendu, interdit) => {
+    monterDans(espace, 'exonere', 'cgi_261_4_1')
+    fireEvent.change(document.querySelector('#mentions')!, { target: { value: '' } })
+    const refus = alertes().filter((t) => /ne se valide pas sans la mention/.test(t))
+    expect(refus).toHaveLength(1)
+    expect(refus[0]).toMatch(attendu)
+    expect(refus[0]).not.toMatch(interdit)
+    expect((valider() as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  it.each([
+    ['cabinet', /qui n’est pas le statut de TVA du dossier : retirez-la\./],
+    ['client', /qui n’est pas ton statut de TVA : retire-la\./],
+  ] as const)('la franchise citée hors du statut, dans l’espace « %s »', (espace, attendu) => {
+    monterDans(espace, 'exonere', 'cgi_261_4_1')
+    fireEvent.change(document.querySelector('#mentions')!, { target: { value: 'Exonération de TVA, art. 261, 4, 1° du CGI.\nTVA non applicable, art. 293 B du CGI.' } })
+    expect(screen.getByText(attendu)).toBeTruthy()
   })
 })
 

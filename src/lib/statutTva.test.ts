@@ -369,7 +369,7 @@ describe('declarationDuNonRedevable — ce que l’onglet TVA dit quand il ne pr
 describe('ce qui retient la validation d’une facture pour sa mention de TVA', () => {
   it('la mention attendue absente ; la franchise citée hors de son statut ; rien sinon', () => {
     expect(refusDeLaMentionTva('Exonération de TVA, art. 261, 4, 1° du CGI.', false))
-      .toBe('La facture ne se valide pas sans la mention « Exonération de TVA, art. 261, 4, 1° du CGI. » (CGI, ann. II, art. 242 nonies A) : ajoute-la aux mentions légales.')
+      .toBe('La facture ne se valide pas sans la mention « Exonération de TVA, art. 261, 4, 1° du CGI. » (CGI, ann. II, art. 242 nonies A) : ajoutez-la aux mentions légales.')
     expect(refusDeLaMentionTva(null, true)).toMatch(/^La facture ne se valide pas avec la mention de la franchise en base \(« TVA non applicable, art\. 293 B du CGI\. »\)/)
     // L'absente d'abord : c'est elle qu'il faut ajouter.
     expect(refusDeLaMentionTva('X', true)).toMatch(/sans la mention « X »/)

@@ -44,7 +44,7 @@ import {
 } from '../../lib/factureInternationaleVue'
 import {
   ADRESSE_DU_CLIENT_EXIGEE, avisDuStatutDeTva, refusDeLAdresseDuClient, refusDeLaDateDEmission, refusDeLaLigneAZero,
-  refusDuStatutDeTva, refusDuTotalNegatif, type FactureDeLaSerie, type ModeleDeLaSerie,
+  refusDuStatutDeTva, refusDuTotalNegatif, refusSansDateDEmission, type FactureDeLaSerie, type ModeleDeLaSerie,
 } from '../../lib/validationDeLaFacture'
 import { chronologieDuDossierAvantLeClic } from '../../lib/signeEtChronologieALaValidation'
 import {
@@ -524,6 +524,10 @@ export default function FactureFormModal(props: Props) {
   // du client, une date d'avant la plus récente facture validée du dossier, toutes séries confondues — l'AUTEUR, jamais la
   // série (le dossier du cabinet n'y entre pas). Muette sur une liste non lue, et tant que sa migration n'est pas en base.
   }) ?? chronologieDuDossierAvantLeClic({ espace, dateEmission, factures: facturesDeLaSerie })
+  // LA DATE VIDÉE (relecture adverse du 12/12/2026 ; lib/validationDeLaFacture.ts) : le sélecteur d'un téléphone s'efface d'un
+  // geste, et « Valider la facture » passe outre `required` — la base daterait la facture du jour de son serveur. Une règle
+  // d'écran, avant les refus de la date ; le brouillon reste sous `required`.
+  const refusSansDate = refusSansDateDEmission(dateEmission)
 
   function ajouterMention(mention: string) {
     // Sur ce que le champ montre : la saisie, ou la mention proposée.
@@ -1034,7 +1038,9 @@ export default function FactureFormModal(props: Props) {
       return
     }
     if (lignesValides.length === 0) {
-      setError('Ajoute au moins une ligne avec une désignation et une quantité.')
+      // Le cabinet se vouvoie, le client se tutoie (NEUF4-Q1 (A)).
+      setError(espace === 'client' ? 'Ajoute au moins une ligne avec une désignation et une quantité.'
+        : 'Ajoutez au moins une ligne avec une désignation et une quantité.')
       return
     }
     // Seconde ceinture : le bouton de validation est déjà grisé sur ce refus.
@@ -1075,7 +1081,11 @@ export default function FactureFormModal(props: Props) {
       setError(refusFigeValidation)
       return
     }
-    // Seconde ceinture : le bouton de validation est déjà grisé sur un refus de la date, dit avant le clic.
+    // Seconde ceinture : le bouton de validation est déjà grisé sur une date vidée, puis sur un refus de la date, dits avant le clic.
+    if (statutCible === 'validee' && refusSansDate) {
+      setError(refusSansDate)
+      return
+    }
     if (statutCible === 'validee' && refusDeLaDate) {
       setError(refusDeLaDate.message)
       return
@@ -1200,7 +1210,7 @@ export default function FactureFormModal(props: Props) {
             <p className="error-text" title={motifSelonLEspace(espace, lignesIllisibles).infobulle}>
               {motifSelonLEspace(espace, lignesIllisibles).texte} Le formulaire reste fermé : l'enregistrement remplace les lignes de
               la facture, donc ouvrir ce brouillon sans les avoir lues reviendrait à les effacer.
-              Réessaie — la facture, elle, n'est pas touchée.
+              {espace === 'client' ? 'Réessaie' : 'Réessayez'} — la facture, elle, n'est pas touchée.
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-outline" onClick={onClose}>Fermer</button>
@@ -1277,8 +1287,8 @@ export default function FactureFormModal(props: Props) {
               : 'echec' in contactsCourants
                 ? (
                   <p className="error-text" style={{ marginTop: 0 }} title={lectureRatee('clients', contactsCourants.echec).infobulle}>
-                    {lectureRatee('clients', contactsCourants.echec).texte} Aucun client ne peut être choisi ni enregistré d’ici ; rouvre la
-                    facture pour les relire.
+                    {lectureRatee('clients', contactsCourants.echec).texte} Aucun client ne peut être choisi ni enregistré d’ici ;
+                    {espace === 'client' ? ' rouvre' : ' rouvrez'} la facture pour les relire.
                   </p>
                 )
                 : (
@@ -1645,8 +1655,8 @@ export default function FactureFormModal(props: Props) {
                 : 'echec' in courante
                   ? (
                     <p className="error-text" style={{ marginTop: 8 }} title={lectureRatee('articles', courante.echec).infobulle}>
-                      {lectureRatee('articles', courante.echec).texte} Aucun article ne peut être choisi ni enregistré d’ici ; rouvre la
-                      facture pour les relire.
+                      {lectureRatee('articles', courante.echec).texte} Aucun article ne peut être choisi ni enregistré d’ici ;
+                      {espace === 'client' ? ' rouvre' : ' rouvrez'} la facture pour les relire.
                     </p>
                   )
                   : (
@@ -1672,8 +1682,8 @@ export default function FactureFormModal(props: Props) {
                   {espace === 'client'
                     ? 'Une ligne à 0 % : pour une société redevable, l’exonération se justifie par son article. Ton cabinet '
                       + 'doit le préciser, ou corrige le taux — sans lui, la facture ne peut pas être transmise à une plateforme.'
-                    : 'Une ligne à 0 % : sur un dossier redevable, l’exonération se justifie par son article. Choisis-le dans '
-                      + 'l’onglet TVA du dossier, ou corrige le taux — sans lui, la facture ne peut pas être transmise à une '
+                    : 'Une ligne à 0 % : sur un dossier redevable, l’exonération se justifie par son article. Choisissez-le dans '
+                      + 'l’onglet TVA du dossier, ou corrigez le taux — sans lui, la facture ne peut pas être transmise à une '
                       + 'plateforme.'}
                 </p>
               )}
@@ -1703,8 +1713,9 @@ export default function FactureFormModal(props: Props) {
               )}
               {franchiseHorsStatut && (
                 <p className="alerte-tva" style={{ marginTop: 8 }}>
-                  Les mentions citent la franchise en base (« {MENTION_FRANCHISE} »), qui n’est pas le statut de TVA du
-                  dossier : retire-la.
+                  {espace === 'client'
+                    ? <>Les mentions citent la franchise en base (« {MENTION_FRANCHISE} »), qui n’est pas ton statut de TVA : retire-la.</>
+                    : <>Les mentions citent la franchise en base (« {MENTION_FRANCHISE} »), qui n’est pas le statut de TVA du dossier : retirez-la.</>}
                 </p>
               )}
             </div>
@@ -1736,7 +1747,8 @@ export default function FactureFormModal(props: Props) {
                   {apercu.refus.map((r) => <li key={r}>{pourLEspace(espace, r)}</li>)}
                   {apercu.ailleurs > 0 && <li>régler la TVA, comme le formulaire le signale plus haut.</li>}
                 </ul>
-                Une facture validée ne se corrige plus que par un avoir : complète-la avant de la valider si elle doit partir ainsi.
+                Une facture validée ne se corrige plus que par un avoir : {espace === 'client' ? 'complète-la' : 'complétez-la'} avant de la
+                valider si elle doit partir ainsi.
               </div>
             )}
 
@@ -1750,6 +1762,7 @@ export default function FactureFormModal(props: Props) {
             {refusConformite && <p className="error-text" role="alert">{pourLEspace(espace, refusConformite)}</p>}
             {refusDeLAcompte && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLAcompte)}</p>}
             {refusDuStatut && <p className="error-text" role="alert">{pourLEspace(espace, refusDuStatut.message)}</p>}
+            {refusSansDate && <p className="error-text" role="alert">{pourLEspace(espace, refusSansDate)}</p>}
             {refusDeLaDate && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaDate.message)}</p>}
             {refusDeLAdresse && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLAdresse.message)}</p>}
             {refusDeLaLigne && <p className="error-text" role="alert">{pourLEspace(espace, refusDeLaLigne.message)}</p>}
@@ -1765,7 +1778,7 @@ export default function FactureFormModal(props: Props) {
               <button type="submit" className="btn btn-outline" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
                 {saving === 'brouillon' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
+              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusSansDate != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
                 {saving === 'validation' ? 'Validation…' : 'Valider la facture'}
               </button>
             </div>

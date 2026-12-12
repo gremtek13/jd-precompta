@@ -269,7 +269,9 @@ const RENDU_D_HIER: Record<'cabinet' | 'client', { liste: string; formulaire: st
     // Relevée le 10/12/2026 : la 42 en production (311), `REMISES_DES_LIGNES_PREVUES` levé, le formulaire porte la remise de chaque
     // ligne (RL2) ; le drapeau des remises baissé, l'empreinte d'avant (27b13874…) revient.
     formulaire: '7ad65136c4ff04906f08cfcbd48110161a6b134e3d7281743c4c5f45d3618e9e',
-    avoir: '9b66d27763924961036c50cf30c845da56cc20e141a2c7582783ccd5a54e2af1',
+    // Relevée le 12/12/2026 : l'avoir du cabinet vouvoie (« réduisez une quantité ou retirez une ligne », NEUF4-Q1 (A)) ; celui du client
+    // reste tutoyé, son empreinte inchangée.
+    avoir: '14d6719da623cb45b81f1878b921b7ff2e4776ceb09946aced8cfbcdde04b65f',
   },
   client: {
     liste: 'd67970cc99429dfac3245cc99e8f9525587daad5461f8a2734f6e6cba30235be',

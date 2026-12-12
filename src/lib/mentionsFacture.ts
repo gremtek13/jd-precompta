@@ -162,9 +162,9 @@ export function refusDesMentions(s: SaisieMentions, siret: string, document: Doc
   if (m.numero_engagement != null && m.numero_engagement.length > LONGUEUR_NUMERO_ENGAGEMENT) {
     refus.push(`${libelleDuBonDeCommande(s.typeClient)} tient en ${LONGUEUR_NUMERO_ENGAGEMENT} caractères au plus.`)
   }
-  if (s.prestation === 'date' && m.date_prestation == null) refus.push('Indique la date de la livraison ou de la prestation.')
+  if (s.prestation === 'date' && m.date_prestation == null) refus.push('Indiquez la date de la livraison ou de la prestation.')
   if (s.prestation === 'periode') {
-    if (m.periode_debut == null || m.periode_fin == null) refus.push('Indique le début et la fin de la période.')
+    if (m.periode_debut == null || m.periode_fin == null) refus.push('Indiquez le début et la fin de la période.')
     else if (m.periode_fin < m.periode_debut) refus.push('La période finit avant de commencer.')
   }
   if (s.livraisonAilleurs && livraisonOuverte(s.nature)) {
