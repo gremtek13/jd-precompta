@@ -85,6 +85,59 @@ describe('ValidationExerciceCard', () => {
     expect(onNavigate).toHaveBeenCalledWith('banque')
     expect((screen.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
   })
+
+  // Banque et Justificatifs filtrent sur l'exercice de l'en-tête : un préalable dont les éléments sont d'un autre exercice
+  // (un mouvement d'avant l'ouverture, une pièce sans date) y règle l'en-tête AVANT d'y mener, sinon l'onglet ne les montre
+  // pas (relecture adverse du 12/12/2026).
+  it('règle l’exercice de l’en-tête où les éléments d’un préalable se voient, puis mène à l’onglet', () => {
+    const appels: string[] = []
+    const etat: EtatDeValidation = {
+      validable: false, numerotation: null, report: null, fecSansChampsBnc: false,
+      prealables: [
+        { id: 'mouvements-a-traiter', nb: null, cible: 'banque', bloquant: true, exerciceDeLaCible: 2024, message: 'Des mouvements antérieurs restent à traiter.' },
+        { id: 'pieces-sans-date', nb: 1, cible: 'pieces', bloquant: true, exerciceDeLaCible: 'toutes', message: 'pièce sans date.' },
+      ],
+    }
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}}
+        onNavigate={(t) => appels.push(`onglet ${t}`)} onChoisirExercice={(a) => appels.push(`exercice ${a}`)}
+      />,
+    )
+    fireEvent.click(within(screen.getByText(/antérieurs restent/).closest('li') as HTMLElement).getByRole('button', { name: 'Banque' }))
+    fireEvent.click(within(screen.getByText(/sans date/).closest('li') as HTMLElement).getByRole('button', { name: 'Justificatifs' }))
+    expect(appels).toEqual(['exercice 2024', 'onglet banque', 'exercice toutes', 'onglet pieces'])
+  })
+
+  // LA CONFIRMATION NOMME CE QUI SE FIGE (relecture adverse du 12/12/2026) : la frontière de la validation fige aussi, par les
+  // gardes de leurs tables, les opérations de la caisse, les déclarations de TVA, les encaissements des factures, les écritures
+  // libres, les sorties du registre, les véhicules aux frais réels, les saisies de la 2035 et de la 2035-E, les déductions du
+  // médecin et les paramètres des cotisations — la confirmation et la carte de l'exercice validé n'en disaient rien.
+  const FIGES = [
+    /les opérations de la caisse/, /les déclarations de TVA/, /les encaissements des factures/, /les écritures libres/,
+    /les sorties du registre/, /les véhicules aux frais réels/, /les saisies de la 2035 et de la 2035-E/, /les déductions du médecin/,
+    /les paramètres des cotisations/,
+  ]
+  it('nomme dans la confirmation tout ce que la validation fige', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef onValide={async () => {}}
+      />,
+    )
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    for (const fige of FIGES) expect(confirmer.mock.calls[0][0]).toMatch(fige)
+    confirmer.mockRestore()
+  })
+
+  it('le redit sur la carte d’un exercice validé', () => {
+    const { container } = render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={null} estChef onValide={async () => {}}
+      />,
+    )
+    for (const fige of FIGES) expect(container.textContent).toMatch(fige)
+  })
 })
 
 // LE REPORT DES SOLDES (ligne 34) : la validation écrit l'ouverture de l'exercice suivant dans le même clic. La carte la
