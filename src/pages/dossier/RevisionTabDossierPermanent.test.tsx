@@ -262,7 +262,7 @@ describe('RevisionTab, dossier permanent — rien avant d’avoir lu, rien sur u
     faux.refusees.add('dossier_permanent')
     rendre()
     await attendreLaSection()
-    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
+    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*code inconnu\)/)).toBeDefined()
     expect(within(section()).getByText(/ne dit rien d’une lecture incomplète/)).toBeDefined()
     expect(within(section()).queryByRole('button')).toBeNull()
     expect(within(section()).queryByText('Lettre de mission')).toBeNull()
@@ -524,6 +524,46 @@ describe('RevisionTab, dossier permanent — consigner une entrée', () => {
     expect(texte(ligneDe('Lettre de mission 2026'))).toContain('consignée le 15/03/2026, par vous')
     // Elle vaut 2026 : l'information sur 2025 la dit hors de l'exercice regardé.
     expect(texte(ligneDe('Lettre de mission 2026'))).toContain('ne couvre pas 2025')
+  })
+
+  // Relecture adverse de la révision (12/12/2026) : une entrée NEUVE (aucune version à remplacer) ne se refuse pas en double. Une réponse
+  // perdue après l'écriture laissait le panneau ouvert sur sa saisie : un second clic, sur le dossier relu qui montrait déjà l'entrée,
+  // la consignait une seconde fois.
+  it('une réponse perdue APRÈS l’écriture d’une entrée neuve : le dossier relu la montre, le panneau se ferme, aucune seconde entrée ne part', async () => {
+    dossier2025([])
+    faux.reponseRpc = async (nom, args) => {
+      await rpcCommeLaBase(nom, args)
+      return { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    }
+    rendre()
+    await attendreLaSection()
+    await ouvrirLaConsignation()
+    saisir('bail', 'Bail du cabinet', 'Un bail fictif.')
+    await act(async () => { bontonDeLaSaisie().click() })
+    expect(faux.appels.filter((a) => a.nom === 'consigner_au_dossier_permanent')).toHaveLength(1)
+    expect(screen.queryByRole('complementary', { name: 'Panneau contextuel' })?.textContent ?? '').not.toContain('Consigner l’entrée')
+    expect(texte(ligneDe('Bail du cabinet'))).toContain('consignée le 15/03/2026')
+    expect(document.body.textContent).not.toMatch(/Failed to fetch/)
+  })
+
+  it('une réponse perdue AVANT l’écriture : le panneau garde la saisie, la coupure se dit, et un nouvel essai part', async () => {
+    dossier2025([])
+    let perdue = true
+    faux.reponseRpc = async (nom, args) => {
+      if (perdue) { perdue = false; return { data: null, error: { message: 'TypeError: Load failed' } } }
+      return rpcCommeLaBase(nom, args)
+    }
+    rendre()
+    await attendreLaSection()
+    await ouvrirLaConsignation()
+    saisir('bail', 'Bail du cabinet', 'Un bail fictif.')
+    await act(async () => { bontonDeLaSaisie().click() })
+    expect(texte(volet())).toContain('connexion à internet s’est coupée')
+    expect(texte(volet())).not.toMatch(/Load failed/)
+    expect(texte(volet())).toContain('Consigner l’entrée')
+    await act(async () => { bontonDeLaSaisie().click() })
+    expect(faux.appels.filter((a) => a.nom === 'consigner_au_dossier_permanent')).toHaveLength(2)
+    expect(texte(ligneDe('Bail du cabinet'))).toContain('consignée le 15/03/2026')
   })
 
   it('cite une pièce ou un document du dossier choisi dans la liste lue, et l’état de la citation se lit aussitôt', async () => {

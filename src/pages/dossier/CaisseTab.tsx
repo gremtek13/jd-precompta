@@ -19,6 +19,7 @@ import type { ModeleComptable } from '../../lib/engagement'
 import { anneeDe, aujourdHuiAParis, formatDate } from '../../lib/format'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from '../../lib/correctionDuPaiement'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from '../../lib/paiementParLaCaisse'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { supabase } from '../../lib/supabase'
 import type { Categorie, OperationCaisse } from '../../lib/types'
@@ -137,6 +138,10 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
     try {
       const erreur = await appel()
       if (erreur != null) {
+        // Une réponse perdue (relecture adverse du 12/12/2026) : la saisie se vide comme après un succès — gardée, le bouton
+        // restait offert, et un second clic saisissait l'opération une seconde fois si la base avait écrit le premier, la
+        // caisse relue la montrant déjà. Un nouvel essai se ressaisit, la caisse sous les yeux. Un refus rendu garde la saisie.
+        if (estUneCoupureDuReseau(erreur)) apres?.()
         setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
       } else {
         apres?.()
