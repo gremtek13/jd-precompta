@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import EcrituresLibresSection from './EcrituresLibresSection'
+import { MORCEAU_NON_CHARGE } from '../../lib/coupureDuReseau'
 import type { LectureDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import type { EcritureLibreDeLEtat } from '../../lib/ecrituresLibresDesExports'
 import type { Piece } from '../../lib/types'
@@ -30,11 +31,21 @@ const faux = vi.hoisted(() => ({
   telecharges: [] as { nom: string; contenu: string }[],
   // La 2035 que la lecture de Clôture rend au formulaire de la contre-passation (REPBASE2-Q1 (A)).
   la2035: { etat: 'en_cours' } as La2035DeLaContrePassation,
+  // Le PDF de l'état : le vrai, sauf quand un cas pose son échec (pdf-lib, chargé à la demande, qui n'a pas pu se charger).
+  echecDuPdf: null as Error | null,
+  pdfs: 0,
 }))
 vi.mock('./useClotureDuDossier', () => ({ useClotureDuDossier: () => ({ la2035DeLaContrePassation: faux.la2035 }) }))
 vi.mock('../../lib/fec', async (original) => {
   const m = await original<typeof import('../../lib/fec')>()
   return { ...m, telechargerTexte: (nom: string, contenu: string) => { faux.telecharges.push({ nom, contenu }) } }
+})
+vi.mock('../../lib/etatDesEcrituresLibres', async (original) => {
+  const m = await original<typeof import('../../lib/etatDesEcrituresLibres')>()
+  return {
+    ...m,
+    pdfDeLEtat: (...args: Parameters<typeof m.pdfDeLEtat>) => ++faux.pdfs && faux.echecDuPdf ? Promise.reject(faux.echecDuPdf) : m.pdfDeLEtat(...args),
+  }
 })
 vi.mock('../../lib/contrePassationDesEcrituresLibres', async (original) => {
   const m = await original<typeof import('../../lib/contrePassationDesEcrituresLibres')>()
@@ -113,6 +124,8 @@ beforeEach(() => {
   faux.tables = []
   faux.contrePassation = false
   faux.telecharges = []
+  faux.echecDuPdf = null
+  faux.pdfs = 0
   relire.mockClear()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -232,6 +245,49 @@ describe('EcrituresLibresSection (EL5)', () => {
       await new Promise((r) => setTimeout(r, 5))
     })
     expect(screen.getByText(/Accès refusé à ce dossier/)).toBeDefined()
+  })
+
+  // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : la base a pu passer l'écriture sans que la réponse revienne. L'écran
+  // disait « L’écriture n’a pas été passée : La connexion … a peut-être abouti » — un constat que la suite contredit, et qui
+  // invitait à la passer une seconde fois.
+  it('une réponse perdue : « peut-être passée », jamais « n’a pas été passée », ni l’anglais du navigateur ; la liste relue', async () => {
+    faux.erreur = { message: 'TypeError: Load failed' }
+    monter(LUES)
+    remplirUneEcritureEquilibree()
+    await act(async () => {
+      fireEvent.click(screen.getByText('Passer l’écriture'))
+      await new Promise((r) => setTimeout(r, 5))
+    })
+    expect(screen.getByText(/La connexion à internet s’est coupée avant la réponse : l’écriture est peut-être passée\./)).toBeDefined()
+    expect(screen.queryByText(/n’a pas été passée|Load failed/)).toBeNull()
+    expect(relire).toHaveBeenCalledTimes(1)
+  })
+
+  it('un retrait dont la réponse se perd : « peut-être retirée », jamais « n’a pas été retirée »', async () => {
+    faux.erreur = { message: 'TypeError: Failed to fetch' }
+    monter(LUES)
+    await act(async () => {
+      fireEvent.click(screen.getByText('Retirer'))
+      await new Promise((r) => setTimeout(r, 5))
+    })
+    expect(screen.getByText(/La connexion à internet s’est coupée avant la réponse : l’écriture est peut-être retirée\./)).toBeDefined()
+    expect(screen.queryByText(/n’a pas été retirée|Failed to fetch/)).toBeNull()
+  })
+
+  // Le PDF de l'état passe par pdf-lib, chargé à la demande : son chargement raté (réseau coupé, application republiée) restait
+  // une promesse rejetée sans un mot à l'écran.
+  it('le PDF de l’état dont pdf-lib ne se charge pas : la phrase du morceau, en français ; deux clics, un seul essai', async () => {
+    faux.echecDuPdf = new TypeError('Failed to fetch dynamically imported module: https://compta.example/assets/pdf-lib.js')
+    monter(LUES)
+    const bouton = screen.getByText('État des écritures libres (PDF)')
+    await act(async () => {
+      fireEvent.click(bouton)
+      fireEvent.click(bouton)
+      await new Promise((r) => setTimeout(r, 5))
+    })
+    expect(screen.getByText(MORCEAU_NON_CHARGE)).toBeDefined()
+    expect(screen.queryByText(/dynamically imported/)).toBeNull()
+    expect(faux.pdfs).toBe(1)
   })
 
   it('le retrait : sa fonction seule, contre la version lue, un seul appel pour deux clics', async () => {

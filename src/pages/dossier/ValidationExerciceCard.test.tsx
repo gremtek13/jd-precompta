@@ -7,6 +7,7 @@ import type { DemandeDeValidation } from '../../lib/validationExercice'
 import type { ReportDesSoldes } from '../../lib/reportDesSoldes'
 import { exerciceValide } from '../../test/exerciceValide'
 import { formatMoney } from '../../lib/format'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LA CARTE SEULE, sur ce que Clôture ne peut pas montrer : son verrou tenu jusqu'à la fin de la relecture, et les
 // renvois de ses préalables. Le câblage dans Clôture — ce qui part à la base, l'exercice validé relu — est gardé
@@ -79,6 +80,27 @@ describe('ValidationExerciceCard', () => {
   })
 
   // Une relecture qui lève après un succès ne laisse jamais croire que la validation a échoué.
+  // UNE CONNEXION COUPÉE pendant la validation (relecture adverse du 12/12/2026) : la base a pu valider sans que la réponse
+  // revienne. La carte ne dit ni l'anglais du navigateur ni « n'a pas pu être validé », et l'écran se relit — il montrera
+  // l'exercice validé s'il l'est.
+  it('une réponse perdue : la coupure dite en français, l’issue inconnue, l’écran relu', async () => {
+    faux.appels = []
+    faux.refus = { message: 'TypeError: Load failed' }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRefus = vi.fn(async (_message: string) => {})
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef
+        onValide={async () => {}} onRefus={onRefus}
+      />,
+    )
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    expect(onRefus).toHaveBeenCalledWith(COUPURE_AVANT_LA_REPONSE)
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
+    expect(screen.queryByText(/Load failed|n'a pas pu être validé/)).toBeNull()
+    faux.refus = null
+  })
+
   it('dit l’exercice validé quand la relecture qui suit sa validation lève', async () => {
     faux.appels = []
     faux.refus = null

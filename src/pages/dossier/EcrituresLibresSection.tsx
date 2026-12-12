@@ -10,6 +10,8 @@ import {
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { telechargerTexte } from '../../lib/fec'
 import { telechargerUnPdf } from '../../lib/apercu'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { messageErreur } from '../../lib/messageErreur'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
 import BlanchissageADomicile from './BlanchissageADomicile'
@@ -57,6 +59,13 @@ import type { Categorie, Piece } from '../../lib/types'
 // Les refus de la date d'une contre-passation : sous eux, la case négative ne se dit pas (relecture adverse du 01/12/2026).
 const DATE_REFUSEE: ReadonlySet<string> = new Set(['dateIllisible', 'dateFigee', 'avantLOuverture', 'dateAVenir'])
 
+// UN GESTE DONT LA RÉPONSE SE PERD (relecture adverse du 12/12/2026) : la lecture rend le refus de la base, ou, sur une connexion
+// coupée, la phrase française de `messageErreur` — qui dit l'issue inconnue. « L’écriture n’a pas été passée : » devant elle
+// affirmait un échec peut-être faux, et invitait à passer l'écriture une seconde fois.
+function refusDuGeste(refusDeLaBase: string, geste: 'passée' | 'retirée' | 'contre-passée'): string {
+  return gesteDuCabinetCoupe(refusDeLaBase, `l’écriture est peut-être ${geste}`) ?? `L’écriture n’a pas été ${geste} : ${refusDeLaBase}`
+}
+
 export default function EcrituresLibresSection({
   dossierId, annee, mode, lecture, frontiere, ouverture, categories, pieces, piecesIncompletes, relecture, relire, reglagesDeLa2035,
   compteDeLExploitant,
@@ -92,6 +101,8 @@ export default function EcrituresLibresSection({
   // La contre-passation en saisie (EL7) : l'écriture visée et la saisie, telle qu'elle partira.
   const [contrePassation, setContrePassation] = useState<{ id: string; saisie: SaisieDeContrePassation } | null>(null)
   const contrePassationEnCours = useRef(false)
+  // Le PDF de l'état : pdf-lib se charge à la demande, et deux clics du même rendu ne le fabriquent qu'une fois.
+  const pdfEnCours = useRef(false)
   // L'évaluation du blanchissage à domicile ouverte (BNC-067) : elle ne fait que remplir le formulaire.
   const [blanchissage, setBlanchissage] = useState(false)
 
@@ -145,7 +156,7 @@ export default function EcrituresLibresSection({
       const refusDeLaBase = await enregistrerEcritureLibre(
         dossierId, ecritureLibrePourLaBase(s, formulaire.id, formulaire.pieceCiteeId), proposees, formulaire.versionLue,
       )
-      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: `L’écriture n’a pas été passée : ${refusDeLaBase}` })
+      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: refusDuGeste(refusDeLaBase, 'passée') })
       else {
         setFormulaire(null)
         setMessage({ genre: 'ok', texte: 'Écriture libre passée.' })
@@ -169,7 +180,7 @@ export default function EcrituresLibresSection({
     setMessage(null)
     try {
       const refusDeLaBase = await retirerEcritureLibre(e.id, e.version)
-      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: `L’écriture n’a pas été retirée : ${refusDeLaBase}` })
+      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: refusDuGeste(refusDeLaBase, 'retirée') })
       else {
         if (formulaire?.id === e.id) setFormulaire(null)
         setMessage({ genre: 'ok', texte: `Écriture libre ${referenceDeLEcritureLibre(e)} retirée.` })
@@ -199,7 +210,7 @@ export default function EcrituresLibresSection({
     setMessage(null)
     try {
       const refusDeLaBase = await contrePasserEcritureLibre(visee.id, visee.version, contrePassationPourLaBase(contrePassation.saisie), proposees)
-      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: `L’écriture n’a pas été contre-passée : ${refusDeLaBase}` })
+      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: refusDuGeste(refusDeLaBase, 'contre-passée') })
       else {
         setContrePassation(null)
         setMessage({ genre: 'ok', texte: `Écriture libre ${referenceDeLEcritureLibre(visee)} contre-passée.` })
@@ -224,10 +235,19 @@ export default function EcrituresLibresSection({
       genererEtatDesEcrituresLibresCsv(lignesDeLEtat(toutes, exercice, contexteDeLEtat), contexteDeLEtat.contrePassation))
   }
   async function telechargerPdf() {
-    if (exercice === null || etatRetenu) return
-    const octets = await pdfDeLEtat(toutes, exercice, contexteDeLEtat)
-    const r = telechargerUnPdf(octets, nomDuFichierDeLEtat(exercice, 'pdf'))
-    if (!r.ok) setMessage({ genre: 'erreur', texte: r.message })
+    if (exercice === null || etatRetenu || pdfEnCours.current) return
+    pdfEnCours.current = true
+    try {
+      const octets = await pdfDeLEtat(toutes, exercice, contexteDeLEtat)
+      const r = telechargerUnPdf(octets, nomDuFichierDeLEtat(exercice, 'pdf'))
+      if (!r.ok) setMessage({ genre: 'erreur', texte: r.message })
+    } catch (e) {
+      // pdf-lib qui n'a pas pu se charger (relecture adverse du 12/12/2026) : la phrase du morceau, jamais une promesse rejetée
+      // sans un mot.
+      setMessage({ genre: 'erreur', texte: messageErreur(e, 'Le PDF de l’état n’a pas pu se fabriquer.') })
+    } finally {
+      pdfEnCours.current = false
+    }
   }
 
   const postesDe = (compte: string) => classeDeResultat(compte) === 7 ? POSTES_DES_RECETTES : POSTES_DES_DEPENSES

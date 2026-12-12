@@ -76,6 +76,7 @@ import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { useAuth } from '../../context/AuthContext'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { CATEGORIE_NON_MODIFIEE, categorieCommuneNonReglable, categorieReglableIci } from '../../lib/categoriesCommunes'
 import { CLASSES_DES_CATEGORIES_COMMUNES_PREVUES, CLASSES_DES_CATEGORIES_PREVUES, refusDuCompteDUneCategorie } from '../../lib/categoriesDuDossier'
 import {
@@ -653,7 +654,12 @@ export default function EcrituresTab({
       await load()
       setBilanGeneration({ dossierId: dossierDuGeste, texte: bilanDeLaGeneration(generation) })
     } catch (err) {
-      setError(messageErreur(err))
+      // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : l'insertion a pu aboutir sans que sa réponse revienne. L'écran
+      // se relit AVANT de relâcher le verrou — sans quoi `enAttente` porterait encore les pièces peut-être écrites, et un second
+      // clic doublerait leurs écritures ; relu sans réseau, le brouillon se dit incomplet et retient le bouton.
+      const coupe = gesteDuCabinetCoupe(err, 'les écritures sont peut-être générées')
+      setError(coupe ?? messageErreur(err))
+      if (coupe !== null) await load()
     } finally {
       generationEnCours.current = false
       setGenerating(false)
@@ -1107,13 +1113,21 @@ export default function EcrituresTab({
         const { error: insertError } = await supabase.from('ecritures_brouillon').insert(lignes)
         if (insertError) throw insertError
       }
-      load()
+      // Relu AVANT de relâcher le verrou de la pièce (relecture adverse du 12/12/2026), comme la génération.
+      await load()
     } catch (err) {
+      // Une connexion coupée (relecture adverse du 12/12/2026) : la requête a pu aboutir sans que sa réponse revienne — la
+      // nouvelle écriture est peut-être en base, l'ancienne peut-être retirée. Jamais « n’a pas pu », jamais l'anglais du
+      // navigateur ; l'écran se relit dans les deux cas.
+      const coupure = estUneCoupureDuReseau(err)
       if (retiree) {
-        setError(`L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${messageErreur(err, 'l’écriture a été refusée.')} L’écran est relu : relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.`)
-        load()
+        setError(coupure
+          ? 'L’écriture d’avant de cette pièce est retirée ; la connexion à internet s’est coupée avant la réponse sur la nouvelle : elle est peut-être écrite. L’écran est relu : une fois le réseau revenu, relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.'
+          : `L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${messageErreur(err, 'l’écriture a été refusée.')} L’écran est relu : relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.`)
+        await load()
       } else {
-        setError(messageErreur(err))
+        setError(gesteDuCabinetCoupe(err, 'l’écriture d’avant de cette pièce est peut-être retirée') ?? messageErreur(err))
+        if (coupure) await load()
       }
     } finally {
       regenerationsEnCours.current.delete(piece.id)

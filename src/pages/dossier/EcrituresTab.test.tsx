@@ -48,6 +48,9 @@ const faux = vi.hoisted(() => ({
   refusSuppression: null as string | null,
   // Une insertion refusée par la base : rien n'est inséré, l'échec se lit dans `{ error }` (relecture du 12/12/2026).
   refusInsertion: null as string | null,
+  // Une insertion que la base APPLIQUE, mais dont la réponse se perd (connexion coupée) : l'écran reçoit l'erreur du navigateur,
+  // telle que supabase-js la porte, alors que les lignes sont en base (relecture adverse du 12/12/2026).
+  coupureApresInsertion: false,
   // Même panne que `muetApres`, sur UNE table seulement : c'est ce qui sépare « le brouillon a
   // manqué » de « tout a manqué », et la génération ne se trompe que dans le premier cas.
   muetParTable: {} as Record<string, number>,
@@ -183,6 +186,9 @@ vi.mock('../../lib/supabase', async () => {
               }))]
               if (faux.retenirApresInsertion) {
                 faux.retenue = new Promise<void>((r) => { faux.relacher = r })
+              }
+              if (faux.coupureApresInsertion) {
+                return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }, count: 0 }).then(suite)
               }
               return Promise.resolve({ data: null, error: null, count: 0 }).then(suite)
             }
@@ -356,6 +362,7 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.muetApres = null
   faux.refusSuppression = null
   faux.refusInsertion = null
+  faux.coupureApresInsertion = false
   faux.muetParTable = {}
   faux.insertions = []
   faux.retenirApresInsertion = false
@@ -4078,6 +4085,40 @@ describe('EcrituresTab — relecture adverse de l’écran (12/12/2026)', () => 
     await screen.findByText(/suppression refusée par la base/)
     expect(screen.queryByText(/est retirée/)).toBeNull()
     expect(faux.insertions).toHaveLength(0)
+  })
+
+  // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : l'insertion a abouti en base, sa réponse s'est perdue. L'écran ne
+  // se relisait pas : « Générer » restait offert sur les mêmes pièces, et un second clic doublait leurs écritures.
+  it('« Générer » dont la réponse se perd : la coupure dite en français, l’écran relu, aucun second jeu d’écritures', async () => {
+    poser({ pieces: [piece()], lignes_bancaires: [paiement()] })
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    faux.coupureApresInsertion = true
+    await act(async () => { bouton.click() })
+    await screen.findByText(/La connexion à internet s’est coupée avant la réponse : les écritures sont peut-être générées\./)
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull())
+    faux.coupureApresInsertion = false
+    const encore = screen.getByRole('button', { name: /Générer les écritures manquantes/ })
+    await act(async () => { encore.click() })
+    expect(faux.insertions).toHaveLength(1)
+  })
+
+  it('« Régénérer » dont l’écriture neuve se perd en route : ni « n’a pas pu s’écrire », ni l’anglais ; l’écran relu', async () => {
+    poser({
+      pieces: [piece()], lignes_bancaires: [paiement()],
+      ecritures_brouillon: [ecriture({ id: 'e1', montant: 100 }), ecriture({ id: 'e2', compte: '512000', sens: 'credit', montant: 100 })],
+    })
+    monter()
+    await screen.findByText('1 à régénérer')
+    faux.coupureApresInsertion = true
+    await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
+    await screen.findByText(/L’écriture d’avant de cette pièce est retirée ; la connexion à internet s’est coupée avant la réponse sur la nouvelle : elle est peut-être écrite\./)
+    expect(screen.queryByText(/n’a pas pu s’écrire/)).toBeNull()
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+    // Relu : la nouvelle écriture, bien en base, ne se dit plus « à régénérer », et rien n'est à générer.
+    await waitFor(() => expect(screen.queryByText('1 à régénérer')).toBeNull())
+    expect(screen.queryByRole('button', { name: /Générer les écritures manquantes \(1\)/ })).toBeNull()
   })
 
   it('deux clics sur « Exporter la piste d’audit » dans le même rendu ne téléchargent qu’un fichier', async () => {
