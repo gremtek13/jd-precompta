@@ -106,6 +106,7 @@ const HORS_D_UN_FICHIER: Readonly<Record<string, { raison: string; marques: numb
   'src/lib/cdarRecu.ts': { raison: 'la marque d’ordre d’un message CDAR reçu, retirée à la lecture ; les morceaux d’un texte informatif reçu, joints sur une ligne rangée en base', marques: 2 },
   'src/lib/compteAuPlanGeneral.ts': { raison: 'la marque d’ordre d’un fichier lu, retirée', marques: 1 },
   'src/lib/releveOfxQif.ts': { raison: 'la marque d’ordre d’un relevé OFX ou QIF lu, retirée', marques: 2 },
+  'src/lib/bordereauDeTeletransmission.ts': { raison: 'la marque d’ordre parmi les caractères invisibles ôtés du texte LU d’un bordereau, jamais écrite', marques: 1 },
   'src/lib/paquetDArchive.ts': { raison: 'la marque d’ordre de la piste d’audit, retirée pour juger qu’elle n’est pas vide', marques: 1 },
 }
 

@@ -161,7 +161,10 @@ const ATTENDUES = {
   // Et le 10/12/2026 (`nature_taxable_des_recettes` en production, 310) : `NATURE_TAXABLE_PREVUE` levé, le point
   // `franchise-des-recettes-taxables-depassee` entre dans la liste de tous les points, à zéro sur le dossier du banc. Le drapeau
   // remis baissé, l'empreinte d'avant revient à l'octet (62926f42…) : rien d'autre n'a changé.
-  checklist: '69cd21c03a9a9be2e978abcb9a721bed9f91efd7c7434c184d06fd975c844824',
+  // Et le 12/12/2026 : le paramétrage d'un dossier neuf entre dans les points de la Vue d'ensemble
+  // (`pointsDuParametrageDUnDossierNeuf`, cinq attentions sur ce qui a été lu), le dossier du banc en portant ; l'empreinte d'avant
+  // était 69cd21c0….
+  checklist: 'a056e849eb91a123f436087940e377775db0e5f2f3af7af03d011c4ed56c41b8',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
