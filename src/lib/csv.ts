@@ -19,7 +19,7 @@ export function separateurDuCsv(text: string): SeparateurCsv {
   let meilleur: SeparateurCsv = ';'
   let meilleurScore: [number, number] = [-1, -1]
   for (const s of SEPARATEURS) {
-    const rows = decouper(text, s, 30)
+    const rows = decouperAvecEtat(text, s, 30, true).rows
     const operations = rows.filter((r) => {
       const date = r.findIndex((c) => isFullDate(c))
       return date !== -1 && r.some((c, i) => i !== date && isFullMontant(c.trim()))
@@ -36,7 +36,7 @@ export function separateurDuCsv(text: string): SeparateurCsv {
   // ne tient pas — une balance « Compte;Libellé;Débit;Crédit;Lettrage » dont certaines lignes omettent la dernière colonne
   // porte une virgule décimale par ligne, plus régulière que ses points-virgules, et se lisait à la virgule (aucun compte
   // lu). La règle d'avant y revient : le point-virgule dès qu'il en paraît un, compté hors guillemets.
-  if (meilleurScore[0] === 0 && decouper(text, ';', 30).some((r) => r.length > 1)) return ';'
+  if (meilleurScore[0] === 0 && decouperAvecEtat(text, ';', 30, true).rows.some((r) => r.length > 1)) return ';'
   return meilleur
 }
 
@@ -48,10 +48,25 @@ export function parseCsv(text: string): string[][] {
 
 // Le découpage lui-même ; `maxLignes` arrête la lecture tôt, pour juger d'un séparateur sur le début du fichier.
 function decouper(text: string, delimiter: SeparateurCsv, maxLignes = Infinity): string[][] {
+  return decouperAvecEtat(text, delimiter, maxLignes).rows
+}
+
+// Un guillemet n'ouvre une chaîne qu'en TÊTE d'un champ (seuls des blancs avant lui) : au milieu d'un champ qui n'en est pas
+// entouré, il est un caractère du libellé (RFC 4180, § 2, points 5 à 7). Relecture adverse du 12/12/2026 : « CB ECRAN 27"
+// DARTY » ouvrait une chaîne jusqu'au guillemet suivant, et toutes les lignes d'entre les deux fondaient dans un seul
+// libellé — leurs opérations disparaissaient sans être comptées, et le montant de la dernière entrait à la date de la
+// première. `guillemetOuvert` : le texte finit dans une chaîne jamais fermée (`refusDuDecoupage`).
+// `pourLeSeparateur` : le choix du séparateur (`separateurDuCsv`) lit comme hier, un guillemet ouvrant une chaîne où qu'il soit
+// — sous un mauvais séparateur, le guillemet de tête d'un champ tombe au milieu d'une cellule, et c'est ce qui y cache le
+// séparateur essayé (« a,"b;c",d » essayé au point-virgule) ; le découpage lui-même suit la règle de la tête du champ.
+function decouperAvecEtat(
+  text: string, delimiter: SeparateurCsv, maxLignes = Infinity, pourLeSeparateur = false,
+): { rows: string[][]; guillemetOuvert: boolean } {
   const rows: string[][] = []
   let row: string[] = []
   let field = ''
   let inQuotes = false
+  let dejaEntreGuillemets = false
 
   for (let i = 0; i < text.length && rows.length < maxLignes; i++) {
     const c = text[i]
@@ -69,26 +84,65 @@ function decouper(text: string, delimiter: SeparateurCsv, maxLignes = Infinity):
       continue
     }
 
-    if (c === '"') {
+    if (c === '"' && (pourLeSeparateur || (!dejaEntreGuillemets && field.trim() === ''))) {
       inQuotes = true
+      dejaEntreGuillemets = true
     } else if (c === delimiter) {
       row.push(field)
       field = ''
+      dejaEntreGuillemets = false
     } else if (c === '\n' || c === '\r') {
       if (c === '\r' && text[i + 1] === '\n') i++
       row.push(field)
       if (row.some((f) => f.trim() !== '')) rows.push(row)
       row = []
       field = ''
+      dejaEntreGuillemets = false
     } else {
       field += c
     }
   }
+  const guillemetOuvert = inQuotes && rows.length < maxLignes
   if (rows.length < maxLignes && (field !== '' || row.length > 0)) {
     row.push(field)
     if (row.some((f) => f.trim() !== '')) rows.push(row)
   }
-  return rows
+  return { rows, guillemetOuvert }
+}
+
+// Le refus d'un fichier que le découpage ne lit pas sans perdre d'opérations, dit avant tout aperçu (relecture adverse du
+// 12/12/2026), ou `null` :
+//   - un guillemet qui ouvre un champ et n'est jamais fermé : tout ce qui le suit, lignes comprises, tiendrait dans ce champ,
+//     et les opérations de la suite du fichier disparaîtraient ;
+//   - un fichier à virgules dont les montants portent une virgule décimale sans guillemets (« 05/01/2026,CB,-12,50 ») :
+//     coupé à la virgule, chaque montant devient deux cellules, « -12 » et « 50 », et entrerait à l'euro, ses centimes perdus,
+//     sans écart ni doute. Le signe : une ligne datée où un nombre entier est suivi d'une cellule d'un ou deux chiffres seuls,
+//     sur plus de lignes que n'en portent un vrai montant à décimales — un export au point décimal (« -12.50 ») n'est pas
+//     touché, ni des montants entre guillemets.
+// Le cabinet exporte de nouveau le relevé (au point-virgule), ou l'importe en OFX.
+export function refusDuDecoupage(text: string): string | null {
+  const separateur = separateurDuCsv(text)
+  const { rows, guillemetOuvert } = decouperAvecEtat(text, separateur)
+  if (guillemetOuvert) {
+    return 'Un guillemet ouvre un champ du fichier et n’est jamais fermé : tout ce qui le suit tiendrait dans ce champ, et les '
+      + 'opérations de la fin du fichier ne s’importeraient pas. Exportez de nouveau le relevé depuis la banque, ou importez-le en OFX.'
+  }
+  if (separateur !== ',') return null
+  const fragment = (c: string) => /^\d{1,2}[)\-\u2212]?$/.test(c.trim().replace(/\s*(€|eur)$/i, ''))
+  const entier = (c: string) => !isFullDate(c) && /^[(+\-\u2212]?\s*\d[\d\s\u00a0\u202f.]*$/.test(c.trim())
+  const aDecimales = (c: string) => !isFullDate(c) && parseMontantBancaire(c.trim()) !== null
+    && /[.,]\d{1,2}[)\-\u2212]?$/.test(c.trim().replace(/\s*(€|eur)$/i, ''))
+  let coupees = 0
+  let decimales = 0
+  for (const r of rows) {
+    if (!r.some((c) => isFullDate(c))) continue
+    if (r.some((c, i) => i + 1 < r.length && entier(c) && fragment(r[i + 1]))) coupees++
+    if (r.some(aDecimales)) decimales++
+  }
+  if (coupees === 0 || coupees <= decimales) return null
+  return 'Le fichier est séparé par des virgules, et ses montants portent une virgule décimale sans guillemets : chaque montant '
+    + 'serait coupé en deux cellules (« -12 » et « 50 » pour « -12,50 ») et entrerait sans ses centimes. Exportez de nouveau le '
+    + 'relevé avec le point-virgule comme séparateur, ou importez-le en OFX.'
 }
 
 // Un montant bancaire tel qu'il sort d'un export de banque : "1 234,56", "-45,20", "1.234,56",

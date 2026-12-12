@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   dateDeLaCellule, dateUniverselleAuJourDeParis, detectColumnMapping, enTeteEnHeureLocale, enTeteEnTempsUniversel, jourUniversel,
-  libelleDeLigne, parseCsv, parseDateBancaire, parseMontantBancaire,
+  libelleDeLigne, parseCsv, parseDateBancaire, parseMontantBancaire, refusDuDecoupage,
 } from './csv'
 
 describe('parseMontantBancaire', () => {
@@ -276,5 +276,48 @@ describe('dateUniverselleAuJourDeParis', () => {
     expect(enTeteEnTempsUniversel('Bitcoin')).toBe(false)
     expect(enTeteEnHeureLocale('settlement_date_local')).toBe(true)
     expect(enTeteEnHeureLocale('Date')).toBe(false)
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : le découpage d'un fichier qui perdait des opérations sans rien dire.
+describe('le découpage d’un relevé : un guillemet ou une virgule qui avalent des opérations', () => {
+  it('un guillemet au milieu d’un champ non entouré de guillemets est un caractère du libellé', () => {
+    // « CB ECRAN 27" DARTY » ouvrait une chaîne entre guillemets jusqu'au guillemet suivant : les lignes d'entre les deux
+    // fondaient dans un seul libellé, et leurs opérations disparaissaient sans être comptées.
+    expect(parseCsv('Date;Libellé;Montant\n05/01/2026;CB ECRAN 27" DARTY;-129,90\n06/01/2026;VIR PATIENT;45,00\n'
+      + '07/01/2026;CB PNEU 17" NORAUTO;-60,10\n08/01/2026;CB PHARMACIE;-12,50\n')).toEqual([
+      ['Date', 'Libellé', 'Montant'],
+      ['05/01/2026', 'CB ECRAN 27" DARTY', '-129,90'],
+      ['06/01/2026', 'VIR PATIENT', '45,00'],
+      ['07/01/2026', 'CB PNEU 17" NORAUTO', '-60,10'],
+      ['08/01/2026', 'CB PHARMACIE', '-12,50'],
+    ])
+    // Un guillemet que la banque n'a pas doublé, dans un champ entre guillemets, ne rouvre rien.
+    expect(parseCsv('05/01/2026;"CB 27" ECRAN";-129,90\n06/01/2026;VIR;45,00\n')).toEqual([
+      ['05/01/2026', 'CB 27 ECRAN"', '-129,90'],
+      ['06/01/2026', 'VIR', '45,00'],
+    ])
+    // Les guillemets d'un champ qui les ouvre restent lus comme hier.
+    expect(parseCsv('a;"b;c";"il a dit ""oui"""')).toEqual([['a', 'b;c', 'il a dit "oui"']])
+  })
+
+  it('un guillemet ouvert jamais fermé refuse le fichier', () => {
+    const texte = 'Date;Libellé;Montant\n05/01/2026;"CB DARTY;-129,90\n06/01/2026;VIR PATIENT;45,00\n07/01/2026;PRLV EDF;-60,10\n'
+    expect(refusDuDecoupage(texte)).toMatch(/guillemet/)
+    expect(refusDuDecoupage('Date;Libellé;Montant\n05/01/2026;"CB ""DARTY""";-129,90\n')).toBeNull()
+  })
+
+  it('un fichier à virgules dont les montants portent une virgule décimale sans guillemets se refuse', () => {
+    // Coupé à la virgule, « -12,50 » devenait deux cellules, « -12 » et « 50 » : chaque mouvement entrait à l'euro, les
+    // centimes perdus, sans écart ni doute.
+    expect(refusDuDecoupage('Date,Libellé,Montant\n05/01/2026,CB PHARMACIE,-12,50\n06/01/2026,VIR PATIENT,45,00\n'))
+      .toMatch(/virgule/)
+    expect(refusDuDecoupage('05/01/2026,CB PHARMACIE,-1 234,50\n06/01/2026,VIR PATIENT,45,00\n')).toMatch(/virgule/)
+    expect(refusDuDecoupage('Date,Libellé,Débit,Crédit\n05/01/2026,CB,12,50,\n06/01/2026,VIR,,45,00\n')).toMatch(/virgule/)
+    // Les montants entre guillemets, ou au point décimal, se lisent.
+    expect(refusDuDecoupage('Date,Libellé,Montant\n05/01/2026,CB PHARMACIE,"-12,50"\n06/01/2026,VIR PATIENT,"45,00"\n')).toBeNull()
+    expect(refusDuDecoupage('Date,Description,Amount,Balance\n05/01/2026,CB,-12.50,987.50\n06/01/2026,VIR,45,1032.50\n')).toBeNull()
+    // Le point-virgule ne coupe pas les montants.
+    expect(refusDuDecoupage('Date;Libellé;Montant\n05/01/2026;CB;-12,50\n')).toBeNull()
   })
 })

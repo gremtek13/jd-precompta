@@ -315,6 +315,29 @@ function lireOfx(texte: string, format: FormatOfxQif): LectureOfxQif {
     }
   }
 
+  // Le même identifiant (FITID) sur deux opérations identiques (date, montant, libellé) : la spécification le veut unique dans
+  // le relevé d'un compte, et deux telles opérations sont presque toujours la même, écrite deux fois par la banque — mais une
+  // banque peut aussi réutiliser un identifiant. Rien ne se retire : le cabinet le confronte au relevé de la banque, avant le
+  // clic (relecture adverse du 12/12/2026). Deux opérations identiques sous deux identifiants sont deux opérations (deux
+  // passages à la pharmacie) ; un identifiant réutilisé pour deux opérations différentes ne double rien.
+  const parIdentifiant = new Map<string, string>()
+  const repetees: string[] = []
+  for (const [i, op] of seul.operations.entries()) {
+    const fitid = op.champs.get('FITID')
+    if (!fitid) continue
+    const [date, libelle, montant] = lignes[i]
+    const cle = `${fitid}\u0000${date}\u0000${libelle}\u0000${montant}`
+    const n = parseMontantBancaire(montant)
+    if (parIdentifiant.has(cle)) repetees.push(`${phraseLigne(date, libelle)}${n === null ? '' : ` (${formatMoney(n)})`}`)
+    else parIdentifiant.set(cle, fitid)
+  }
+  if (repetees.length > 0) {
+    doutes.push(`${repetees.length === 1 ? 'Une opération figure' : `${repetees.length} opérations figurent`} deux fois sous le même `
+      + `identifiant (FITID) : ${repetees.join(' ; ')}. La banque ${repetees.length === 1 ? 'l’a' : 'les a'} sans doute `
+      + `écrite${repetees.length === 1 ? '' : 's'} deux fois, et chaque exemplaire s’importerait. Vérifiez sur le relevé de la banque `
+      + 'avant d’importer.')
+  }
+
   // Le solde comptable : ajouté aux lignes sous un libellé de solde, il passe par le mécanisme des soldes d'un CSV.
   let soldeAnnonce: ReleveOfxQifLu['soldeAnnonce'] = null
   if (seul.balamt !== null || seul.dtasof !== null) {
