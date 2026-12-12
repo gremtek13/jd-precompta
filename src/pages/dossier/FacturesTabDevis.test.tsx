@@ -36,6 +36,10 @@ const faux = vi.hoisted(() => ({
   manquantes: {} as Record<string, number>,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   refus: null as { message: string } | null,
+  // Une table qui, après un geste refusé, se relit en partie (le réseau encore coupé à la relecture).
+  partielleApresLeGeste: null as string | null,
+  // Une table dont la lecture lève après un geste refusé : la relecture échoue.
+  leveApresLeGeste: null as string | null,
   drapeau: true,
   // `ACOMPTES_PREVUS` (étape P5b5a) : levé par défaut, comme en production ; baissé par les cas qui éprouvent la vue d'avant
   // l'acompte (« Transformer en facture »), qui reste éprouvée tant que son code existe. Levé, DevisVueAcomptes.test.tsx.
@@ -63,7 +67,11 @@ vi.mock('../../lib/supabase', async () => {
       rpc: async (nom: string, args: Record<string, unknown>) => {
         faux.appels.push({ nom, args })
         await Promise.resolve()
-        if (faux.refus) return { data: null, error: faux.refus }
+        if (faux.refus) {
+          if (faux.partielleApresLeGeste) faux.manquantes[faux.partielleApresLeGeste] = 1
+          if (faux.leveApresLeGeste) faux.leveSur = faux.leveApresLeGeste
+          return { data: null, error: faux.refus }
+        }
         if (nom === 'enregistrer_devis') {
           return { data: [{ devis_id: args.p_devis_id ?? 'dv-neuf', numero: args.p_emettre ? 'D2026-0002' : null }], error: null }
         }
@@ -172,6 +180,8 @@ beforeEach(() => {
   faux.manquantes = {}
   faux.appels = []
   faux.refus = null
+  faux.partielleApresLeGeste = null
+  faux.leveApresLeGeste = null
   faux.tables = {
     // Le dossier, lu avec les devis : l'émetteur que la base posera (A7), et son modèle comptable, que l'état d'acompte
     // d'un devis lit (lib/acomptesDuDevisLecture.ts, `ACOMPTES_PREVUS` levé).
@@ -368,6 +378,51 @@ describe.each(['cabinet', 'client'] as const)('Devis dans l’onglet Factures �
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeTruthy()
     expect(screen.getByRole('alert').textContent).toBe('Le devis D2026-0009 est émis : il ne se modifie plus — il se duplique.')
     expect(faux.lectures.filter((t) => t === 'devis').length).toBe(lectures + 1)
+  })
+
+  // Relecture adverse du câblage des devis (12/12/2026) : le réseau coupé pendant le geste l'est encore à la relecture, qui
+  // revient en partie ; la vue n'offre alors plus la fenêtre, et la phrase de la coupure, écrite dans la fenêtre, se perdait
+  // avec elle — le geste peut-être fait, sans un mot. Elle se dit désormais dans la vue.
+  it('une connexion coupée, la relecture revenue en partie : la fenêtre se retire, la coupure reste dite dans la vue', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = { message: 'TypeError: Load failed' }
+    faux.partielleApresLeGeste = 'devis'
+    await monter(espace)
+    vers('Devis')
+    const tableau = await screen.findByRole('table', { name: 'Devis' })
+    fireEvent.click(within(ligneDe(tableau, 'Brouillon Fictif SARL')).getByRole('button', { name: 'Modifier' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Émettre' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.getByText(/Aucun geste n’est donc offert/)).toBeTruthy()
+    expect(screen.getByRole('alert').textContent).toBe(espace === 'client'
+      ? 'La connexion à internet s’est coupée avant la réponse : ton geste est peut-être enregistré. Vérifie-le une fois le réseau revenu, avant de le refaire.'
+      : 'La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré. Vérifiez-le une fois le réseau revenu, avant de le refaire.')
+  })
+
+  it('une connexion coupée, la relecture en échec : la coupure reste dite au-dessus de l’échec de la lecture', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = { message: 'TypeError: Load failed' }
+    faux.leveApresLeGeste = 'devis'
+    await monter(espace)
+    vers('Devis')
+    const tableau = await screen.findByRole('table', { name: 'Devis' })
+    fireEvent.click(within(ligneDe(tableau, 'Brouillon Fictif SARL')).getByRole('button', { name: 'Supprimer le brouillon' }))
+    await screen.findByText(/devis ne s’affichent pas/)
+    expect(screen.getByRole('alert').textContent).toContain('La connexion à internet s’est coupée avant la réponse')
+  })
+
+  it('une fenêtre fermée à la main après un refus : le refus ne passe pas dans la vue', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = { message: 'Le devis D2026-0009 est émis : il ne se modifie plus — il se duplique.' }
+    await monter(espace)
+    vers('Devis')
+    const tableau = await screen.findByRole('table', { name: 'Devis' })
+    fireEvent.click(within(ligneDe(tableau, 'Brouillon Fictif SARL')).getByRole('button', { name: 'Modifier' }))
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Enregistrer le brouillon' }))
+    expect(await within(screen.getByRole('dialog')).findByRole('alert')).toBeTruthy()
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('la suppression se confirme en nommant le brouillon ; deux clics du même act ne suppriment qu’une fois', async () => {
