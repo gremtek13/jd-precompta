@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatMoney } from '../../lib/format'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -88,7 +89,8 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
         // Ni la date de l'option, ni l'auteur, ni la création : la base les tient (MEDS2-Q4).
         const { error } = await supabase.from('deductions_du_medecin').insert(jugee.ligne)
         setMessage(error
-          ? { genre: 'erreur', texte: `Les données ne sont pas enregistrées : ${messageErreur(error, 'refus de la base.')}` }
+          ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'les données sont peut-être enregistrées')
+            ?? `Les données ne sont pas enregistrées : ${messageErreur(error, 'refus de la base.')}` }
           : { genre: 'ok', texte: `Les données des déductions du médecin de ${annee} sont enregistrées.` })
         if (!error) setSaisie(SAISIE_VIERGE)
       } else {
@@ -97,7 +99,8 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
           supabase.from('deductions_du_medecin').update(jugee.champs).eq('id', remplacee.id), remplacee, ['modifiee_le'],
         ).select('id, modifiee_le').maybeSingle()
         setMessage(error
-          ? { genre: 'erreur', texte: `Les données ne sont pas modifiées : ${messageErreur(error, 'refus de la base.')}` }
+          ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'les données sont peut-être modifiées')
+            ?? `Les données ne sont pas modifiées : ${messageErreur(error, 'refus de la base.')}` }
           : data === null
             ? { genre: 'erreur', texte: 'Les données ne sont pas modifiées : elles ont changé depuis, ou la base l’a refusé. Elles sont relues.' }
             : { genre: 'ok', texte: `Les données des déductions du médecin de ${annee} sont modifiées.` })
@@ -123,7 +126,8 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
       ).select('id').maybeSingle()
       const refus = error ?? (data === null ? AUCUNE_LIGNE_RETIREE : null)
       setMessage(refus
-        ? { genre: 'erreur', texte: `Les données ne sont pas retirées : ${messageErreur(refus, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(refus, 'les données sont peut-être retirées')
+          ?? `Les données ne sont pas retirées : ${messageErreur(refus, 'refus de la base.')}` }
         : { genre: 'ok', texte: `Les données des déductions du médecin de ${annee} sont retirées.` })
       if (!refus) { setSaisie(SAISIE_VIERGE); setEnModification(false) }
       await relire()
@@ -270,7 +274,7 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
             </button>
             {enModification && (
               <button type="button" className="btn btn-secondary btn-sm" disabled={occupe}
-                onClick={() => { setEnModification(false); setSaisie(SAISIE_VIERGE) }}>
+                onClick={() => { setEnModification(false); setSaisie(SAISIE_VIERGE); setMessage(null) }}>
                 Annuler
               </button>
             )}

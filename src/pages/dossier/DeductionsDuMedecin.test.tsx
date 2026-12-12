@@ -179,6 +179,9 @@ describe('les déductions du médecin conventionné dans l’onglet Clôture', (
       ['categorie', 'depot_de_la_2035', 'honoraires_conventionnels_centimes', 'option_2_pourcent', 'secteur'])
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('elles ont changé depuis, ou la base l’a refusé')
+    // « Annuler » abandonne la modification, et le refus qui la concernait avec elle (relecture adverse de la Clôture, 12/12/2026).
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('retirer : la confirmation qui nomme, la version retenue, un envoi pour deux clics, une ligne non rendue dite', async () => {
@@ -193,6 +196,22 @@ describe('les déductions du médecin conventionné dans l’onglet Clôture', (
     expect(faux.ecritures[0]).toMatchObject({ geste: 'delete', filtres: [['id', 'm1'], ['modifiee_le', ligne.modifiee_le]] })
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('déjà retirée')
+  })
+  // Relecture adverse de la Clôture (12/12/2026) : la réponse perdue disait « Les données ne sont pas retirées : … un enregistrement a
+  // peut-être abouti » — un échec affirmé que la phrase de la coupure contredisait.
+  it('retirer parti sans réponse : « peut-être retirées », jamais « ne sont pas retirées », et la section se relit', async () => {
+    faux.lecture = lues([ligne])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    const avant = faux.lectures
+    faux.reponse = { data: null, error: { message: 'TypeError: Load failed' } }
+    fireEvent.click(retirer)
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/les données sont peut-être retirées/)
+    expect(alerte.textContent).not.toMatch(/ne sont pas retirées|Load failed/)
+    expect(faux.lectures).toBe(avant + 1)
   })
   it('le volet social de l’année propose le secteur et les honoraires : « Reprendre du volet social » remplit, n’écrit rien', async () => {
     faux.lecture = lues([], '86.21Z', '1000', { etat: 'lu', annees: [

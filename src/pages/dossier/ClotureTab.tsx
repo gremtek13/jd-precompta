@@ -28,7 +28,7 @@ import { lireLaProfessionDeLExercice } from '../../lib/professionDeLExerciceLect
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
 import { exercicesDuMobilierAExaminer, phraseDuMobilierSousLeSeuil } from '../../lib/mobilierSousLeSeuil'
 import { SAISIES_2035E_ABSENTES, calculer2035E, forfaitKilometriqueDesPostes, type Annexe2035E } from '../../lib/declaration2035E'
-import { cloturerExercice } from '../../lib/clotureExercice'
+import { cloturerExercice, lireAnneesCloturees } from '../../lib/clotureExercice'
 import { compteeASonEcheance } from '../../lib/cotisationRapprochee'
 import { previsionnellesSansPaiement } from '../../lib/previsionnelles'
 import type { ModeleComptable } from '../../lib/engagement'
@@ -375,6 +375,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
       )
     } catch (e) {
       setError(messageErreur(e, "Impossible de clôturer l'exercice."))
+      // La marque a pu être posée avant l'échec — la purge refusée après elle (« Exercice clôturé, mais… »), ou une réponse perdue
+      // (connexion coupée) — : relue sous le verrou (relecture adverse de la Clôture, 12/12/2026), sinon le bouton proposait encore
+      // « Clôturer l’exercice », sa confirmation disant « irréversible » d'un exercice déjà clôturé. Illisible, la liste reste.
+      const relues = await lireAnneesCloturees(dossierId)
+      if (relues.erreur === null) setCloturesConnues(new Set(relues.annees))
     } finally {
       cloturesEnCours.current.delete(annee)
     }

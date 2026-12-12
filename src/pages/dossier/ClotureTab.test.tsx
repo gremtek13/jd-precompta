@@ -72,6 +72,21 @@ vi.mock('../../lib/inventaire', async (original) => {
 })
 afterEach(() => { inventaireDuTest.leve = undefined })
 
+// La clôture qui pose sa marque puis échoue (la purge refusée, ou une réponse perdue) : jouée à la main, la vraie sinon.
+const clotureDuTest = vi.hoisted(() => ({ echec: null as string | null }))
+vi.mock('../../lib/clotureExercice', async (importOriginal) => {
+  const vrai = await importOriginal<typeof import('../../lib/clotureExercice')>()
+  return {
+    ...vrai,
+    cloturerExercice: async (dossierId: string, annee: number) => {
+      if (clotureDuTest.echec === null) return vrai.cloturerExercice(dossierId, annee)
+      faux.parTable.exercices_clotures = [...(faux.parTable.exercices_clotures ?? []), { dossier_id: dossierId, annee }]
+      throw new Error(clotureDuTest.echec)
+    },
+  }
+})
+afterEach(() => { clotureDuTest.echec = null })
+
 const faux = vi.hoisted(() => ({
   parTable: {} as Record<string, unknown[]>,
   // Le rôle de qui regarde : seul le chef du cabinet valide un exercice.
@@ -1132,6 +1147,21 @@ describe('ClotureTab — la confirmation de clôture NOMME ses deux conséquence
     expect(screen.getAllByText('exercice clôturé').length).toBeGreaterThan(0)
     bouton.click()
     expect(confirmations[0]).toMatch(/^Effacer le texte lu des pièces sensibles validées depuis la clôture de l'exercice 2025 \?/)
+    vi.restoreAllMocks()
+  })
+
+  // Relecture adverse de la Clôture (12/12/2026) : la marque posée puis la purge refusée, ou la réponse perdue, laissaient le bouton
+  // « Clôturer l’exercice » — et sa confirmation « irréversible » — sur un exercice déjà clôturé.
+  it('une clôture qui échoue après sa marque relit les exercices clôturés', async () => {
+    poser()
+    clotureDuTest.echec = 'Exercice clôturé, mais la purge du texte OCR a échoué.'
+    vi.spyOn(window, 'confirm').mockImplementation(() => true)
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Clôturer l’exercice/ })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText(/Exercice clôturé, mais la purge du texte OCR a échoué/)).toBeTruthy()
+    expect(await screen.findByRole('button', { name: /Effacer les textes lus devenus inutiles/ })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Clôturer l’exercice/ })).toBeNull()
     vi.restoreAllMocks()
   })
 

@@ -14,6 +14,8 @@ import {
 } from '../../lib/forfaitKilometrique'
 import { compteDuDirigeant } from '../../lib/virementPersonnel'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE, gesteDuCabinetCoupe, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import type { ANouveau, EcritureBrouillon, VehiculeDossier } from '../../lib/types'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -202,7 +204,14 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
     ajoutEnCours.current = true
     try {
       const { error } = await supabase.from('vehicules').insert({ dossier_id: dossierId, annee: exercice })
-      if (error) { setErreur(messageErreur(error, 'Le véhicule n’a pas pu être ajouté.')); return }
+      if (error) {
+        // Parti sans réponse (relecture adverse de la Clôture, 12/12/2026), le véhicule a pu être ajouté : la carte se relit sous le
+        // verrou, sinon un second clic en ajouterait un autre.
+        const coupe = gesteDuCabinetCoupe(error, 'le véhicule est peut-être ajouté')
+        setErreur(coupe ?? messageErreur(error, 'Le véhicule n’a pas pu être ajouté.'))
+        if (coupe) await charger()
+        return
+      }
       setErreur(null)
       await charger()
     } finally {
@@ -325,16 +334,24 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       // Les modifications déjà parties s'achèvent d'abord : un forfait ne s'écrit pas pendant que sa ligne change.
       await fileDesModifications.current
       const echecs: string[] = []
+      // Les forfaits partis sans réponse (connexion coupée) : peut-être écrits, comptés à part, jamais « refusés par la base »
+      // (relecture adverse de la Clôture, 12/12/2026).
+      let coupes = 0
       for (const f of aEcrire) {
         const { error } = await supabase.rpc('ecrire_forfait_kilometrique', {
           p_vehicule_id: f.vehicule.id,
           p_ecritures: f.attendues ?? [],
         })
-        if (error) echecs.push(`${nomDuVehicule(f.vehicule)} (${f.vehicule.annee}) : ${messageErreur(error, 'raison inconnue')}`)
+        if (error && estUneCoupureDuReseau(error)) coupes += 1
+        else if (error) echecs.push(`${nomDuVehicule(f.vehicule)} (${f.vehicule.annee}) : ${messageErreur(error, 'raison inconnue')}`)
       }
-      setErreur(echecs.length > 0
-        ? `Forfaits écrits : ${aEcrire.length - echecs.length} sur ${aEcrire.length}. `
-          + `Refusé${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}`
+      setErreur(echecs.length > 0 || coupes > 0
+        ? `Forfaits écrits : ${aEcrire.length - echecs.length - coupes} sur ${aEcrire.length}.`
+          + (echecs.length > 0 ? ` Refusé${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}` : '')
+          + (coupes > 0
+            ? ` ${accorderLeGroupe(coupes, 'resté[s] sans réponse')} : ${CONNEXION_COUPEE}, `
+              + `${formeDuGroupe(coupes, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; la carte est relue.`
+            : '')
         : null)
       await charger()
     } finally {
