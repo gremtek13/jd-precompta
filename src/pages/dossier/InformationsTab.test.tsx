@@ -51,6 +51,10 @@ const faux = vi.hoisted(() => ({
   lignesRetenues: [] as unknown[],
   refusEnregistrement: null as { message: string; changee: boolean } | null,
   lecturesInformations: 0,
+  // Les montages de la carte Véhicules (relecture adverse du 12/12/2026) : un enregistrement ne remonte pas les cartes voisines.
+  montagesVehicules: 0,
+  // La lecture des informations retenue tant que le cas ne la libère pas.
+  porteLecture: null as Promise<void> | null,
   // Les générations d'archive et les lignes `packs` (SAUV-Q1 (A) : plus aucune ne part d'ici), et les suppressions parties,
   // qui attendent leur porte quand le test la pose — la fenêtre pendant laquelle un second clic arrive.
   generations: 0,
@@ -146,7 +150,11 @@ vi.mock('../../lib/lectureDuFactureAssuranceMaladie', () => ({
   },
 }))
 vi.mock('../../lib/informationsDossier', () => ({
-  chargerInformationsDossier: () => { faux.lecturesInformations += 1; return Promise.resolve(faux.lecture) },
+  chargerInformationsDossier: async () => {
+    faux.lecturesInformations += 1
+    if (faux.porteLecture) await faux.porteLecture
+    return faux.lecture
+  },
   enregistrerInformationsDossier: (_id: string, saisie: unknown, lue: unknown) => {
     faux.enregistrements.push(saisie)
     faux.lignesRetenues.push(lue)
@@ -183,11 +191,15 @@ vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: true })
 // Les cartes voisines font leurs propres lectures et n'ont rien à voir avec ce qu'on garde.
 // La carte Véhicules écrit le forfait kilométrique face au compte du dirigeant que désigne le modèle du dossier
 // (lib/forfaitKilometrique.ts) : doublée pour montrer le modèle qu'elle REÇOIT.
-vi.mock('./VehiculesCard', () => ({
-  default: ({ modele }: { modele: { mode: string; compteNotesDeFrais: string } }) => (
-    <p>Véhicules — {modele.mode} — {modele.compteNotesDeFrais}</p>
-  ),
-}))
+vi.mock('./VehiculesCard', async () => {
+  const { useEffect } = await import('react')
+  return {
+    default: function VehiculesDouble({ modele }: { modele: { mode: string; compteNotesDeFrais: string } }) {
+      useEffect(() => { faux.montagesVehicules += 1 }, [])
+      return <p>Véhicules — {modele.mode} — {modele.compteNotesDeFrais}</p>
+    },
+  }
+})
 // La carte de la sauvegarde a ses propres tests (SauvegardeCard.test.tsx) : doublée pour rendre à l'onglet une sauvegarde
 // téléchargée (SAUV-Q1 (A)), que la confirmation de la suppression rappelle.
 vi.mock('./SauvegardeCard', () => ({
@@ -348,6 +360,7 @@ beforeEach(() => {
   faux.lignesRetenues = []
   faux.refusEnregistrement = null
   faux.lecturesInformations = 0
+  faux.porteLecture = null
   faux.generations = 0
   faux.insertionsPacks = 0
   faux.erreurPack = null
@@ -1327,5 +1340,53 @@ describe('la première année tenue (NEUF3-Q3 (A)) : la carte ne se monte que so
     } finally {
       erreurs.mockRestore()
     }
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 (l'onglet Informations, deuxième écran d'un dossier). Données FICTIVES.
+describe('informations du client : relecture adverse du 12/12/2026', () => {
+  const lue = {
+    id: 'i1', dossier_id: 'd1', vehicule_type: 'aucun' as const, vehicule_libelle: null, jours_travailles_an: 210,
+    tickets_restaurant: false, justificatif_tickets_restaurant_recu: false, cheques_vacances: false,
+    justificatif_cheques_vacances_recu: false, notes: null, updated_at: '2026-11-30T08:00:00.000001+00:00',
+  }
+  function formulaireInformations() {
+    return within(screen.getByLabelText('Véhicule').closest('form') as HTMLElement)
+  }
+
+  it('enregistrées, les informations se relisent sans remonter les cartes voisines (leur saisie en cours resterait)', async () => {
+    faux.lecture = { informations: lue, erreur: null }
+    faux.montagesVehicules = 0
+    monter()
+    await act(async () => {})
+    expect(faux.montagesVehicules).toBe(1)
+    const lecturesAvant = faux.lecturesInformations
+    let liberer = () => {}
+    faux.porteLecture = new Promise<void>((r) => { liberer = () => r() })
+    await act(async () => { formulaireInformations().getByRole('button', { name: /^Enregistrer$/ }).click() })
+    // La relecture pas encore revenue : l'onglet reste affiché, pas « Chargement… ».
+    expect(faux.lecturesInformations).toBe(lecturesAvant + 1)
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    await act(async () => { liberer() })
+    expect(faux.montagesVehicules).toBe(1)
+    expect(screen.getByText('Enregistré ✓')).toBeTruthy()
+  })
+
+  it('deux clics dans le même act : un seul enregistrement', async () => {
+    faux.lecture = { informations: lue, erreur: null }
+    monter()
+    await act(async () => {})
+    const bouton = formulaireInformations().getByRole('button', { name: /^Enregistrer$/ })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.enregistrements).toHaveLength(1)
+  })
+
+  it('la carte renvoie à la Vue d’ensemble, son nom d’aujourd’hui, et ne promet aucun calcul à venir', async () => {
+    monter()
+    await act(async () => {})
+    expect(screen.getByText(/voir la Vue d’ensemble/)).toBeTruthy()
+    expect(screen.queryByText(/Checklist/)).toBeNull()
+    expect(screen.queryByText(/plus tard/)).toBeNull()
+    expect(screen.queryByText(/via Super PDP/)).toBeNull()
   })
 })

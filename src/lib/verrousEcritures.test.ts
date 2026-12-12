@@ -265,8 +265,10 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // `calculerPostesDepuisAppli`, `enregistrerPoste`, sous un même verrou) et `PrevisionnelModal.enregistrer` portent le leur
     // (RETVERS-Q1, 30/11/2026 : le drapeau levé, sans ligne lue, l'enregistrement insère ; lib/versionDesReperes.ts). 10 depuis
     // que `CotisationsTab.attacherDocument` et `detacherDocument` passent par `changerLeRattachement`, sous son verrou (relecture
-    // adverse du 12/12/2026 : ils retiennent le rattachement lu, et un second envoi du même rendu serait refusé après le premier).
-    nombre: 10,
+    // adverse du 12/12/2026 : ils retiennent le rattachement lu, et un second envoi du même rendu serait refusé après le premier). 9
+    // depuis que `ChecklistTab.toggleJustificatif` porte le sien (relecture adverse de la Vue d'ensemble, 12/12/2026 : il retient
+    // la coche lue, et le second clic du même rendu disait « changé depuis la lecture » d'un justificatif qu'il venait de marquer).
+    nombre: 9,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
