@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PiecesJointesEcartees from './PiecesJointesEcartees'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import type { PieceJointeEcartee } from '../../lib/types'
 
 // LES PIÈCES JOINTES ÉCARTÉES À LA RÉCEPTION PAR E-MAIL, EN TÊTE DE L'ONGLET JUSTIFICATIFS (ligne 22.7). Ce que ces cas gardent,
@@ -313,6 +314,18 @@ describe('« Marquer comme vues »', () => {
     )
     expect(faux.lectures).toBe(lecturesAvant + 1)
     expect((screen.getByRole('button', { name: 'Marquer comme vues' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // Relecture adverse de « créer un dossier et le régler » (12/12/2026) : rouge avant, « Elles n’ont pas pu être marquées vues :
+  // La connexion à internet s’est coupée… » — un échec affirmé devant une issue inconnue.
+  it('une connexion coupée : l’issue inconnue, jamais « n’ont pas pu », et la liste relue', async () => {
+    faux.refusRpc = 'TypeError: Load failed'
+    await monter()
+    const lecturesAvant = faux.lectures
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer comme vues' })) })
+    await laisser()
+    expect(screen.getByRole('alert').textContent).toBe(COUPURE_AVANT_LA_REPONSE)
+    expect(faux.lectures).toBe(lecturesAvant + 1)
   })
 
   it('une seule pièce jointe à signaler : « Marquer comme vue », au singulier', async () => {

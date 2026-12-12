@@ -186,14 +186,31 @@ async function viderDossierDuStockage(
   return resultat
 }
 
+/** Le refus d'une ligne que la base n'a pas rendue, le stockage déjà vidé : il le dit, sans rien affirmer d'autre. */
+export const DOSSIER_NON_RETIRE = 'Le dossier n’a pas été supprimé : la base ne l’a pas laissé retirer (seul le chef du cabinet du '
+  + 'dossier le supprime). Ses fichiers ont pu être retirés du stockage avant ce refus : vérifiez ses pièces avant tout autre geste.'
+
+/** Le refus de la suppression lu avant tout retrait (le prédicat de `dossiers_delete`), sinon nul. */
+export const SUPPRESSION_AU_CHEF = 'Seul le chef du cabinet du dossier le supprime : rien n’a été supprimé.'
+
+async function refusDeLAppelant(dossierId: string): Promise<string | null> {
+  const { data: ligne, error } = await supabase.from('dossiers').select('cabinet_id').eq('id', dossierId).maybeSingle()
+  if (error) return `Le dossier n’a pas pu être relu avant sa suppression : rien n’a été supprimé (${messageErreur(error, 'raison inconnue')}).`
+  const cabinetId = (ligne as { cabinet_id?: unknown } | null)?.cabinet_id
+  if (typeof cabinetId !== 'string') return 'Le dossier est introuvable, ou ce compte n’y a pas accès : rien n’a été supprimé.'
+  const { data: chef, error: erreurChef } = await supabase.rpc('est_chef_du_cabinet', { p_cabinet_id: cabinetId })
+  if (erreurChef) return `Le rôle du compte n’a pas pu être lu avant la suppression : rien n’a été supprimé (${messageErreur(erreurChef, 'raison inconnue')}).`
+  return chef === true ? null : SUPPRESSION_AU_CHEF
+}
+
 /**
  * Supprime définitivement un dossier et tout ce qui lui est rattaché — pièces, écritures,
  * immobilisations, accès clients, factures, etc. (cascade en base) — plus ses fichiers de stockage.
  *
  * Irréversible : voir ConfirmationSuppression, qui impose de taper le nom du dossier avant d'appeler
  * cette fonction. La ligne `dossiers` elle-même reste protégée par RLS (dossiers_delete =
- * est_chef_du_cabinet) : un appelant qui n'est pas chef du cabinet propriétaire reçoit une erreur ici,
- * jamais une suppression partielle.
+ * est_chef_du_cabinet) — mais une policy qui écarte une ligne ne lève rien : elle rend ZÉRO ligne. La condition se lit donc
+ * AVANT de vider le stockage (`refusDeLAppelant`), et la ligne retirée se lit (`.select('id')`) : aucune ligne rendue lève.
  *
  * REND le bilan du nettoyage de stockage. L'appelant doit le montrer quand il n'est pas propre — voir
  * `nettoyageAMontrer`.
@@ -228,10 +245,20 @@ export async function supprimerDossierDefinitivement(
     })
     if (refusDuDepart !== null) throw new Error(refusDuDepart)
   }
+  // QUI PEUT RETIRER LA LIGNE, LU AVANT LE STOCKAGE (relecture adverse de « créer un dossier et le régler », 12/12/2026). Le
+  // stockage d'un dossier s'ouvre à tout compte qui le suit (`admin_du_dossier`), sa ligne au seul chef de son cabinet
+  // (`dossiers_delete` = `est_chef_du_cabinet(cabinet_id)`), et une policy qui écarte la ligne ne lève rien : un membre de
+  // l'équipe aurait vidé le stockage, la ligne restée, et l'écran aurait navigué comme sur un succès. Le prédicat même de la
+  // policy se lit ici, par la fonction de la base, sur le cabinet du dossier relu ; un doute lève sans rien retirer.
+  const refus = await refusDeLAppelant(dossierId)
+  if (refus !== null) throw new Error(refus)
   const seaux = seauxDuDossier(LOGO_DES_FACTURES_EXPORTE, DOCUMENTS_ET_DEMANDES_PREVUS)
   const premiers = await Promise.all(seaux.map((seau) => viderDossierDuStockage(seau, dossierId)))
-  const { error } = await supabase.from('dossiers').delete().eq('id', dossierId)
+  // La ligne retirée se lit : zéro ligne rendue (la policy l'a écartée — un rôle changé entre la lecture et ce geste), c'est un
+  // refus, jamais un succès.
+  const { data: retiree, error } = await supabase.from('dossiers').delete().eq('id', dossierId).select('id').maybeSingle()
   if (error) throw error
+  if (!retiree) throw new Error(DOSSIER_NON_RETIRE)
   // LE SECOND PASSAGE (ligne 44, INAL1 : la migration `piece_figee_dans_le_stockage`). Le stockage garde le fichier d'une
   // pièce figée — une écriture validée la cite, ou son bien — et d'une source que la révision cite, tant que sa ligne
   // existe : le premier passage les laisse, sans erreur. La ligne du dossier partie, ses pièces sont parties avec elle, et

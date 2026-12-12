@@ -141,6 +141,24 @@ describe('CotisationsTab — « Modifier » une échéance', () => {
     expect(screen.getByRole('button', { name: 'Écrire cette échéance' })).toBeTruthy()
   })
 
+  // Relecture adverse de « créer un dossier et le régler » (12/12/2026) : rouge avant, « n’a pas pu être réécrite : La connexion
+  // à internet s’est coupée avant la réponse… » — un échec affirmé devant une issue inconnue.
+  it('la réécriture partie sans réponse : l’échéance modifiée, la réécriture peut-être faite, jamais « n’a pas pu »', async () => {
+    faux.cotisations = [cotisation()]
+    faux.lignes = [ligne()]
+    faux.erreursRpc = { rapprocher_cotisation: 'TypeError: Load failed' }
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Modifier')
+    fireEvent.change(within(fenetre()).getByLabelText('dont CSG-CRDS'), { target: { value: '450' } })
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(await screen.findByText(
+      'L’échéance du 20/03/2026 est modifiée, mais la connexion à internet s’est coupée avant la réponse de la réécriture de son '
+      + 'prélèvement du 21/03/2026 : elle est peut-être faite. Relisez la liste une fois le réseau revenu ; « Écrire cette échéance », '
+      + 'ci-dessus, la réécrit au besoin.',
+    )).toBeTruthy()
+    expect(screen.queryByText(/n’a pas pu être réécrite/)).toBeNull()
+  })
+
   it('n’est pas offert sur une échéance figée, ni sur une lecture partielle', async () => {
     faux.cotisations = [cotisation({ id: 'cot-1', echeance: '2025-12-20' }), cotisation({ id: 'cot-2', echeance: '2026-03-20' })]
     monter([2025])

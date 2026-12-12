@@ -8,6 +8,7 @@ import {
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
 import { agirSurLeCompte, lireLesComptes, type PerimetreDesComptes } from '../lib/deuxFacteursExigesAppels'
 import { formatDate } from '../lib/format'
+import { echecDuGeste } from '../lib/messageErreur'
 
 // LA DOUBLE AUTHENTIFICATION DES COMPTES, CÔTÉ CABINET (C7, second temps ; SEC-Q3 et SEC-Q4) : exiger, ne plus exiger,
 // retirer le second facteur d'un appareil perdu, compte par compte. Monté d'une ligne dans l'onglet Équipe et dans
@@ -69,7 +70,8 @@ function ListeDesComptes({ perimetre, cases }: {
     setMessage(null)
     try {
       const issue = await agirSurLeCompte(geste, compte.userId)
-      setMessage(issue.ok ? `${LIBELLES[geste]} : fait pour ${compte.email ?? 'ce compte'}.` : `Rien n’a changé : ${issue.message}`)
+      // Une coupure n'est pas un échec : l'issue est inconnue (`echecDuGeste`), la liste relue la dira.
+      setMessage(issue.ok ? `${LIBELLES[geste]} : fait pour ${compte.email ?? 'ce compte'}.` : echecDuGeste('Rien n’a changé', issue.message))
       setLecture({ cle, valeur: { etat: 'lecture' } })
       setRelecture((n) => n + 1)
     } finally {
