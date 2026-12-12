@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fixerLaDateDeReprise, importerLeLot, lireLEtatDeLImport, retirerLImport } from './importDesFacturesLecture'
-import type { LotPret } from './importDesFacturesVue'
+import type { FichierLu, LotPret } from './importDesFacturesVue'
 
 // CE QUE L'ÉCRAN D'IMPORT DES FACTURES REPRISES LIT ET ÉCRIT (A8d2b). Ce que ces cas gardent : l'état de SON dossier, ses
 // factures, ses lots et leurs factures reprises lus EN ENTIER (une lecture partielle, refusée, d'un autre dossier ou qui
@@ -16,6 +16,8 @@ const faux = vi.hoisted(() => ({
   rendu: { data: null as unknown, error: null as { message: string } | null },
   depots: [] as string[],
   retires: [] as string[][],
+  // Le n-ième dépôt (à partir de 1) que le stockage laisse sans réponse ; 0 : aucun.
+  envoiCoupe: 0,
 }))
 
 vi.mock('./supabase', async () => {
@@ -23,7 +25,7 @@ vi.mock('./supabase', async () => {
   return {
     supabase: {
       rpc: (nom: string, args: Record<string, unknown>) => { faux.rpc.push({ nom, args }); return Promise.resolve(faux.rendu) },
-      storage: { from: () => ({ upload: (chemin: string) => { faux.depots.push(chemin); return Promise.resolve({ error: null }) }, remove: (chemins: string[]) => { faux.retires.push(chemins); return Promise.resolve({ error: null }) } }) },
+      storage: { from: () => ({ upload: (chemin: string) => { faux.depots.push(chemin); return Promise.resolve({ error: faux.depots.length === faux.envoiCoupe ? { message: 'TypeError: Failed to fetch' } : null }) }, remove: (chemins: string[]) => { faux.retires.push(chemins); return Promise.resolve({ data: chemins.map((name) => ({ name })), error: null }) } }) },
       from: (table: string) => {
         const predicats: ((l: Record<string, unknown>) => boolean)[] = []
         let debut = 0
@@ -58,6 +60,7 @@ beforeEach(() => {
   faux.rpc = []
   faux.depots = []
   faux.retires = []
+  faux.envoiCoupe = 0
   faux.rendu = { data: null, error: null }
   faux.tables = {
     dossiers: [
@@ -133,6 +136,30 @@ describe('les gestes', () => {
     expect(faux.rpc).toEqual([{ nom: 'importer_factures', args: { p_dossier_id: 'd1', p_lot: { format: 'cii' }, p_factures: [PRET.factures[0].facture] } }])
     expect(faux.depots).toEqual([])
   })
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : « un original n'a pas pu se déposer » l'affirmait,
+  // alors qu'il a pu arriver. L'original déposé avant lui se retire (aucune ligne ne le désigne) ; le coupé, peut-être arrivé, reste
+  // (une issue inconnue), et l'échec le dit ; la base n'est pas appelée.
+  it('importer, originaux prévus : un original coupé à l’envoi se dit peut-être arrivé, les précédents se retirent, rien d’importé', async () => {
+    const D = '0b5d0d2e-0000-4000-8000-0000000000d1'
+    const xml = (n: string) => new File([`<?xml version="1.0"?><rsm:CrossIndustryInvoice>${n}</rsm:CrossIndustryInvoice>`], `${n}.xml`, { type: 'text/xml' })
+    const lu = (cle: string, sha: string): FichierLu => ({ cle, nom: `${cle}.xml`, taille: 10, fichier: xml(cle), sha256: sha.repeat(64), lecture: { refus: [] }, original: null })
+    const deux: LotPret = { format: 'cii', factures: [PRET.factures[0], { ...PRET.factures[0], cle: 'b' }], noms: ['a.xml', 'b.xml'] }
+    faux.envoiCoupe = 2
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await importerLeLot(D, deux, [lu('a', 'a'), lu('b', 'b')], true)).toEqual({
+        ok: false,
+        erreur: 'La connexion à internet s’est coupée : rien n’a été importé. Faute de réponse, on ne sait pas si le fichier envoyé est '
+          + 'arrivé : s’il l’est, il reste dans le dossier, sans pièce ni document qui le désigne.',
+      })
+      expect(faux.depots).toHaveLength(2)
+      expect(faux.retires).toEqual([[faux.depots[0]]])
+      expect(faux.rpc).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
   it('importer : le refus de la base est rendu tel quel', async () => {
     faux.rendu = { data: null, error: { message: 'Rang 1 du lot : le numéro FA-2 est déjà celui d’une facture de ce dossier.' } }
     expect(await importerLeLot('d1', PRET, [], false)).toEqual({ ok: false, erreur: 'Rang 1 du lot : le numéro FA-2 est déjà celui d’une facture de ce dossier.' })

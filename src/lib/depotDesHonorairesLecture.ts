@@ -114,6 +114,13 @@ export async function deposerChezLeClient(p: {
     const envoi = await supabase.storage.from('pieces').upload(chemin, pret.corps, { contentType: pret.type, upsert: false })
     if (envoi.error) {
       chemin = null
+      // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le PDF a pu arriver
+      // dans le dossier du client sans que sa réponse revienne, et aucune pièce ne le désigne. Rien ne le retire (une issue
+      // inconnue), et l'échec le dit, au lieu de la phrase commune d'une coupure.
+      if (estUneCoupureDuReseau(envoi.error)) {
+        console.error(`[dépôt des honoraires] l'envoi est resté sans réponse : le fichier a peut-être été reçu, sans pièce qui le désigne`)
+        return { ok: false, message: avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, fichierLaisseAuCabinet('envoi_sans_reponse', 1)) }
+      }
       return { ok: false, message: messageErreur(envoi.error, 'le PDF n’a pas pu être déposé dans le dossier du client') }
     }
     fonctionAppelee = true

@@ -18,7 +18,7 @@ import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { messageErreur } from '../../lib/messageErreur'
-import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 // Les taux CSG-CRDS vivaient ici, en dur dans ce composant — donc hors de portée des tests, et
 // invisibles pour le moteur de la 2035, qui déduisait la CSG-CRDS ENTIÈRE. Ils sont désormais au
 // même endroit que le contrôle qui s'en sert (voir `partCsgNonDeductible`) : une règle recopiée
@@ -686,10 +686,15 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
       const path = cleDuFichierDepose(dossierId, Date.now(), pret.type, 'documents')
       const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
-      // Parti sans réponse, l'avis n'est pas enregistré, et son fichier est peut-être au stockage : dit en français.
       if (uploadError) {
-        throw new Error(gesteDuCabinetCoupe(uploadError, 'l’avis n’est pas enregistré, et son fichier est peut-être envoyé')
-          ?? messageErreur(uploadError))
+        // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le fichier a pu
+        // arriver sans que sa réponse revienne, et aucune ligne ne le désigne — « Relisez la liste » renvoyait où il n'est pas.
+        // Rien ne le retire (une issue inconnue), et l'erreur le dit par la phrase commune du dépôt du cabinet.
+        if (estUneCoupureDuReseau(uploadError)) {
+          console.error(`[CotisationsTab] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+          throw new Error(avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, fichierLaisseAuCabinet('envoi_sans_reponse', 1)))
+        }
+        throw new Error(messageErreur(uploadError))
       }
       const { error: insertError } = await supabase.from('documents_divers').insert({
         dossier_id: dossierId,

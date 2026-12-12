@@ -4,6 +4,9 @@ import { empreinteSha256, estUnDoublonDuStockage } from './logoDesFactures'
 import { messageErreur } from './messageErreur'
 import { cheminDuProcesVerbal } from './procesVerbalDAffectation'
 import { retirerFichiers } from './stockage'
+import { refusRenduParLaBase } from './retraitDuDepot'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
+import { avecLeFichierLaisse } from './orphelinDuDepot'
 import { supabase } from './supabase'
 
 // LE DÉPÔT DU PROCÈS-VERBAL SIGNÉ (ligne 45, lot AFF5). Deux gestes, qui ne font pas une transaction : le fichier d'abord, dans
@@ -48,6 +51,17 @@ export async function joindreLeProcesVerbal(
     const { error } = await supabase.rpc('joindre_document_affectation',
       { p_affectation_id: decisionId, p_chemin: chemin, p_empreinte: empreinte })
     if (error) {
+      // LA RÈGLE DU DÉPÔT DU CABINET (DEPOT-CABINET-Q1, relecture du 12/12/2026) : sans refus RENDU par la base — une coupure —,
+      // le document a peut-être été joint, et retirer son fichier laisserait la décision désigner un fichier absent.
+      if (!refusRenduParLaBase(error)) {
+        console.error(`[procès-verbal] la base n'a pas rendu de refus : ${chemin} n'est pas retiré, le document a peut-être été joint`)
+        return {
+          ok: false,
+          message: avecLeFichierLaisse(
+            estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : messageErreur(error, 'Le document n’a pas pu être joint à la décision.'),
+            'faute de réponse, on ne sait pas si le document a été joint à la décision : le fichier envoyé n’a pas été retiré'),
+        }
+      }
       if (!dejaLa) await retirerFichiers('pieces', [chemin], 'procès-verbal d’affectation refusé', dossierId)
       return { ok: false, message: messageErreur(error, 'Le document n’a pas pu être joint à la décision.') }
     }

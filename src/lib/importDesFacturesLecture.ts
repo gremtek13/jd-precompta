@@ -6,6 +6,8 @@ import { sirenDuDossier } from './factureElectronique'
 import { lireFichierDeReprise } from './lectureDesFacturesReprises'
 import { cheminDUnOriginal, preparerOriginalDImport, typeSansParametres, TYPES_DES_ORIGINAUX_D_IMPORT } from './bornesStockage'
 import { retirerFichiers } from './stockage'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { sortDesOriginaux, type FactureDUnLot, type FichierLu, type LectureDeLImport, type LotLu, type LotPret } from './importDesFacturesVue'
 import type { ModeComptable } from './types'
 
@@ -149,7 +151,16 @@ export async function importerLeLot(dossierId: string, pret: LotPret, fichiers: 
       if (!chemin) return echec('Le chemin d’un original n’a pas sa forme : rien n’a été importé.')
       if (!deposes.includes(chemin)) {
         const { error } = await supabase.storage.from('ventes').upload(chemin, original.corps, { contentType: original.type, upsert: false })
-        if (error) return echec(`Un original n’a pas pu se déposer (${messageErreur(error, 'refus du stockage')}) : rien n’a été importé.`)
+        if (error) {
+          // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : l'original a pu
+          // arriver sans que sa réponse revienne — « n'a pas pu se déposer » l'affirmait. Il n'entre pas dans `deposes` : rien ne
+          // le retire (une issue inconnue), et l'échec le dit ; ceux d'avant, sûrement arrivés, se retirent comme d'ordinaire.
+          if (estUneCoupureDuReseau(error)) {
+            console.error(`[import des factures] l'envoi de ${chemin} est resté sans réponse : l'original a peut-être été reçu, sans ligne qui le désigne`)
+            return echec(avecLeFichierLaisse(`${CONNEXION_COUPEE_EN_TETE} : rien n’a été importé`, fichierLaisseAuCabinet('envoi_sans_reponse', 1)))
+          }
+          return echec(`Un original n’a pas pu se déposer (${messageErreur(error, 'refus du stockage')}) : rien n’a été importé.`)
+        }
         deposes.push(chemin)
       }
       factures.push({ ...facture, fichier_sha256: f.sha256, fichier_chemin: chemin })

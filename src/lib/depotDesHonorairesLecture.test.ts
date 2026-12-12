@@ -115,6 +115,25 @@ describe('le clic « Déposer chez le client »', () => {
     expect(faux.retraits).toEqual([])
   })
 
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : le PDF a pu arriver dans le dossier du client
+  // sans que sa réponse revienne. L'échec le dit, rien ne se retire, la base n'est pas appelée.
+  it('un envoi coupé : le PDF peut-être arrivé se dit, rien de retiré, la base pas appelée', async () => {
+    faux.envoiRefuse = { message: 'TypeError: Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const issue = await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })
+      expect(issue).toEqual({
+        ok: false,
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il '
+          + 'reste dans le dossier, sans pièce ni document qui le désigne.',
+      })
+      expect(faux.rpcs).toEqual([])
+      expect(faux.retraits).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
   it('des lignes illisibles, ou une facture qui n’a pas figé ses mentions, ne déposent rien', async () => {
     faux.lignes = { data: [], error: { message: 'refus' } }
     expect((await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })).ok).toBe(false)

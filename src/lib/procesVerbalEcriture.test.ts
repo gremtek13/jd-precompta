@@ -64,10 +64,29 @@ describe('joindreLeProcesVerbal', () => {
 
   it('la fonction refuse : le fichier déposé par cet appel se retire, et le refus de la base se dit', async () => {
     const f = pdf()
-    appels.rpc.mockResolvedValue({ data: null, error: { message: 'Le procès-verbal de cette décision est déjà joint : une version nouvelle de la décision en produit un nouveau.' } })
+    appels.rpc.mockResolvedValue({ data: null, error: { code: 'P0001', message: 'Le procès-verbal de cette décision est déjà joint : une version nouvelle de la décision en produit un nouveau.' } })
     const issue = await joindreLeProcesVerbal(D, A, f, await empreinteSha256(f))
     expect(issue).toEqual({ ok: false, message: 'Le procès-verbal de cette décision est déjà joint : une version nouvelle de la décision en produit un nouveau.' })
     expect(appels.retirer).toHaveBeenCalledWith('pieces', [`${D}/affectations/${A}.pdf`], expect.any(String), D)
+  })
+
+  // LA RÈGLE DU DÉPÔT DU CABINET (DEPOT-CABINET-Q1, relecture du 12/12/2026) : sans refus RENDU par la base — une coupure —, le
+  // document a peut-être été joint ; retirer son fichier laisserait une décision qui désigne un fichier absent. Rien ne se retire,
+  // et l'issue le dit.
+  it('la fonction sans réponse (connexion coupée) : le fichier ne se retire pas, l’issue inconnue se dit', async () => {
+    const f = pdf()
+    appels.rpc.mockResolvedValue({ data: null, error: { code: '', message: 'TypeError: Failed to fetch' } })
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await joindreLeProcesVerbal(D, A, f, await empreinteSha256(f))).toEqual({
+        ok: false,
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le document a été joint à la décision : le '
+          + 'fichier envoyé n’a pas été retiré.',
+      })
+      expect(appels.retirer).not.toHaveBeenCalled()
+    } finally {
+      console_.mockRestore()
+    }
   })
 
   it('un chemin déjà pris par le MÊME fichier (un essai précédent) : joint sans nouveau dépôt, jamais retiré', async () => {

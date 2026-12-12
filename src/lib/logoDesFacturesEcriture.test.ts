@@ -56,6 +56,25 @@ describe('un fichier que le seau refuserait ne part pas', () => {
   })
 })
 
+// UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot), joué par le vrai SDK : le moteur lève « Failed to
+// fetch », le stockage a peut-être rangé le fichier. Le refus ne dit pas le geste « peut-être enregistré » — aucune version n'a été
+// tentée —, il dit le fichier peut-être arrivé, que reposer le même logo reprendra (son nom est son empreinte).
+describe('un envoi coupé au milieu', () => {
+  it('se dit en français : le fichier peut-être arrivé, aucune version qui le désigne, reposer le même le reprend', async () => {
+    monde.reponseDepot = () => { throw new TypeError('Failed to fetch') }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await expect(deposerLeLogo(D, fichier(logoDe()), H)).rejects.toThrow(
+        'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier du logo est arrivé : s’il l’est, aucune '
+        + 'version des paramètres ne le désigne encore, et reposer le même fichier le reprendra.',
+      )
+      expect(monde.envois.map((e) => e.methode)).toEqual(['POST'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+})
+
 describe('un nom déjà pris : le fichier qui y est est relu, jamais cru', () => {
   const doublonEn409 = () => Response.json({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, { status: 409 })
   const doublonEn400 = () => Response.json({ statusCode: '409', error: 'Duplicate', message: 'The resource already exists' }, { status: 400 })
