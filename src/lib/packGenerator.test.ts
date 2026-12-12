@@ -287,13 +287,13 @@ describe('remplirZipDossier', () => {
     // Le refus NOMME ce qui manquait et garde la cause : « permission denied » seul n'aurait dit ni
     // ce qu'on lisait, ni pourquoi un pack ne peut pas sortir quand même.
     await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
-      .rejects.toThrow(/Pack non généré : les catégories.*la base n’a pas rendu la suite de la liste, code inconnu/s)
+      .rejects.toThrow(/Pack non généré : les catégories.*permission denied/s)
   })
 
   it('lève si les pièces ne peuvent pas être lues', async () => {
     etat.pieces = { data: [], error: { message: 'permission denied' } }
     await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
-      .rejects.toThrow(/Pack non généré : les pièces de la période.*la base n’a pas rendu la suite de la liste, code inconnu/s)
+      .rejects.toThrow(/Pack non généré : les pièces de la période.*permission denied/s)
   })
 
   it('garde les deux fichiers quand deux pièces porteraient le même nom', async () => {
@@ -509,7 +509,7 @@ describe('pièces validées sans date', () => {
     etat.pieces.data = [piece({ id: 'ok', storage_path: 'd1/ok.pdf' })]
     etat.sansDate = { data: [], error: { message: 'permission denied' } }
     await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
-      .rejects.toThrow(/Pack non généré : les pièces sans date.*la base n’a pas rendu la suite de la liste, code inconnu/s)
+      .rejects.toThrow(/Pack non généré : les pièces sans date.*permission denied/s)
   })
 })
 

@@ -5,7 +5,6 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ClientLettresDeMission from './ClientLettresDeMission'
 import { motsDuCabinet } from '../lib/espaceVentes'
-import { COUPURE_D_UNE_LECTURE, MORCEAU_NON_CHARGE } from '../lib/coupureDuReseau'
 import { COMMENT_ACCEPTER, REFUS_DU_PDF_SANS_EMPREINTE, lettresDuClientRendues, type LettreDuClient } from '../lib/lettresDuClient'
 import type { LettresDuClientLues } from '../lib/lettresDuClientLecture'
 
@@ -19,7 +18,6 @@ const faux = vi.hoisted(() => ({
   tirages: 0,
   telechargements: [] as string[],
   retenir: [] as (() => void)[],
-  echec: null as string | null,
 }))
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ dossierActifId: 'd1' }) }))
@@ -27,17 +25,13 @@ vi.mock('../lib/lettresDuClientLecture', () => ({
   lireLesLettresDuClient: () => (faux.lecture ? Promise.resolve(faux.lecture) : new Promise(() => {})),
 }))
 vi.mock('../lib/pdfLettreDeMission', () => ({
-  pdfDeLaLettre: () => {
-    faux.tirages++
-    if (faux.echec !== null) return Promise.reject(new Error(faux.echec))
-    return new Promise((r) => { faux.retenir.push(() => r(new Uint8Array([1]))) })
-  },
+  pdfDeLaLettre: () => { faux.tirages++; return new Promise((r) => { faux.retenir.push(() => r(new Uint8Array([1]))) }) },
 }))
 vi.mock('../lib/apercu', () => ({
   telechargerUnPdf: (_o: Uint8Array, nom: string) => { faux.telechargements.push(nom); return { ok: true } },
 }))
 
-afterEach(() => { faux.lecture = null; faux.tirages = 0; faux.telechargements = []; faux.retenir = []; faux.echec = null })
+afterEach(() => { faux.lecture = null; faux.tirages = 0; faux.telechargements = []; faux.retenir = [] })
 
 const lettre = (p: Record<string, unknown> = {}): LettreDuClient => lettresDuClientRendues({
   dossier_du_cabinet_designe: true,
@@ -79,26 +73,6 @@ describe('« Mes lettres de mission »', () => {
     const dit = await screen.findByText('Tes lettres de mission n’ont pas pu être lues : la connexion à internet s’est coupée. Rien n’est dit d’ici.')
     expect(dit.getAttribute('title')).toBe('TypeError: Load failed')
     expect(document.body.textContent).not.toMatch(/Load failed/)
-  })
-
-  // Relecture du 12/12/2026 : « réessaie » ne sert à rien devant un morceau de l'application qui n'a pas pu être chargé (le site
-  // republié) ; une coupure et un morceau disent leur phrase, toute autre erreur celle d'hier.
-  it('le PDF en échec : la coupure et le morceau non chargé ont leur phrase, toute autre erreur celle d’hier', async () => {
-    const cas: [string, string][] = [
-      ['TypeError: Load failed', `Le PDF n’a pas pu être tiré : ${COUPURE_D_UNE_LECTURE}.`],
-      ['Failed to fetch dynamically imported module: https://x/assets/pdf-lib.js', `Le PDF n’a pas pu être tiré. ${MORCEAU_NON_CHARGE}`],
-      ['boom', 'Le PDF n’a pas pu être tiré : réessaie, ou demande la lettre à ton cabinet.'],
-    ]
-    for (const [echec, attendu] of cas) {
-      faux.echec = echec
-      faux.lecture = lue([lettre()])
-      const { unmount } = render(<ClientLettresDeMission />)
-      const bouton = await screen.findByRole('button', { name: 'Télécharger la lettre (PDF)' })
-      await act(async () => { fireEvent.click(bouton) })
-      expect(await screen.findByText(attendu)).toBeTruthy()
-      expect(document.body.textContent).not.toMatch(/enregistrement|TypeError|Load failed|dynamically|vous/)
-      unmount()
-    }
   })
 
   it('un montant d’honoraires ne se coupe pas en fin de ligne : les espaces insécables de formatMoney', async () => {

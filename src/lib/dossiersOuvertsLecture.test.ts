@@ -10,7 +10,7 @@ const faux = vi.hoisted(() => ({
   acces: [] as Record<string, unknown>[],
   // Un serveur qui CESSE de rendre des lignes au-delà de N tout en annonçant le vrai total : une lecture incomplète.
   muetApres: null as number | null,
-  erreurAcces: null as { message: string; code?: string } | null,
+  erreurAcces: null as { message: string } | null,
   leveAcces: null as unknown,
   requetes: [] as string[],
   ouvertures: {} as Record<string, unknown>,
@@ -89,9 +89,9 @@ describe('lireLesAccesDuCompte', () => {
   })
 
   it('un refus : illisibles, avec le message de la base', async () => {
-    faux.erreurAcces = { message: 'permission denied for table memberships', code: '42501' }
+    faux.erreurAcces = { message: 'permission denied for table memberships' }
     expect(await lireLesAccesDuCompte('u-equipe'))
-      .toEqual({ illisibles: 'lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code 42501' })
+      .toEqual({ illisibles: 'lecture interrompue après 0 ligne : permission denied for table memberships' })
   })
 
   it('une requête qui lève tombe du même côté, sans rejeter', async () => {

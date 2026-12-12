@@ -153,9 +153,8 @@ describe('genererExportCabinet', () => {
   it('lève si la liste des dossiers ne peut pas être lue, au lieu d’exporter un ZIP vide', async () => {
     // Un `data` nul est indiscernable d'un cabinet sans dossier : l'export aurait annoncé
     // « 0 dossier » avec assurance, juste avant une suppression de cabinet.
-    etat.dossiers = { data: [], error: Object.assign(new Error('permission denied'), { code: '42501' }) }
-    await expect(genererExportCabinet('c1', 'JD Consult')).rejects.toThrow('la base n’a pas rendu la suite de la liste, code 42501')
-    await expect(genererExportCabinet('c1', 'JD Consult')).rejects.not.toThrow('permission denied')
+    etat.dossiers = { data: [], error: new Error('permission denied') }
+    await expect(genererExportCabinet('c1', 'JD Consult')).rejects.toThrow('permission denied')
   })
 
   it('date le fichier du jour civil et nomme l’archive d’après le cabinet', async () => {

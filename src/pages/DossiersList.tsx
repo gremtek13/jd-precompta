@@ -893,9 +893,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           <div className="field">
             <label htmlFor="siret">SIRET</label>
-            {/* La frappe n'efface que ce qui porte sur le SIRET — son avis, recalculé à chaque frappe — : un refus de la base ou
-                « Saisissez le nom du client. » restent jusqu'au prochain envoi (12/12/2026). */}
-            <input id="siret" value={siret} onChange={(e) => setSiret(e.target.value)} onBlur={detecterNaf}
+            <input id="siret" value={siret} onChange={(e) => { setSiret(e.target.value); setError(null) }} onBlur={detecterNaf}
               aria-describedby={avisDuSiret ? 'siret-avis' : undefined} />
             {avisDuSiret && <span id="siret-avis" className="error-text" style={{ fontSize: '0.82rem' }}>{avisDuSiret}</span>}
             {detectingNaf && <span className="muted" style={{ fontSize: '0.82rem' }}>Détection de la profession…</span>}

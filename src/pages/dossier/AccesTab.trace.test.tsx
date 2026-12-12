@@ -272,8 +272,7 @@ describe('« Droits changés » — la trace lue en partie, refusée ou rompue',
   it('refusée : le motif de la base, aucun volet vide affirmé', async () => {
     faux.mode = 'refus'
     await ouvrir()
-    await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)
-    expect(document.body.textContent).not.toContain('accès refusé')
+    await screen.findByText(/La trace des droits n'a pas pu être lue en entier \(lecture interrompue après 0 ligne : accès refusé\)/)
     expect(screen.queryByText(/aucun changement/i)).toBeNull()
     expect(screen.getAllByText(/rien de lu/).length).toBe(3)
   })

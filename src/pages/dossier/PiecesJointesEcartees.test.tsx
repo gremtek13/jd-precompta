@@ -268,8 +268,7 @@ describe('lue en partie, refusée ou levée : le bandeau, sans compte ni geste',
   it('refusée par la base', async () => {
     faux.refusLecture = 'permission denied for table pieces_jointes_ecartees'
     const vue = await monter()
-    expect(texte(vue)).toContain("n'ont pas pu être lues en entier (lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu)")
-    expect(texte(vue)).not.toContain('permission denied')
+    expect(texte(vue)).toContain("n'ont pas pu être lues en entier (lecture interrompue après 0 ligne : permission denied")
     expect(screen.queryByRole('button')).toBeNull()
   })
 

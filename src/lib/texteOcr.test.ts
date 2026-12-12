@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // des appels à la base, et ce qui se vérifie ici c'est la ligne envoyée — et surtout ce qui n'est
 // PAS envoyé quand il n'y a rien à archiver.
 const reponses = {
-  select: { data: [] as { piece_id: string }[] | null, error: null as { message: string; code?: string } | null },
+  select: { data: [] as { piece_id: string }[] | null, error: null as { message: string } | null },
   single: { data: null as { texte: string } | null },
   upsert: { error: null as { message: string } | null },
   // Plafond du serveur et total annoncé — voir lib/lectureComplete.ts.
@@ -192,11 +192,10 @@ describe('lecture', () => {
     // texte en base » invite à relancer la lecture, « je n'ai pas pu savoir » l'interdit — chaque
     // relecture est un appel Textract facturé sur des documents peut-être déjà lus. L'appelant ne
     // peut faire la différence que si elle lui est dite.
-    reponses.select = { data: null, error: { message: 'permission denied for table piece_textes_ocr', code: '42501' } }
+    reponses.select = { data: null, error: { message: 'permission denied for table piece_textes_ocr' } }
     return piecesAvecTexteOcr('d1').then(({ avecTexte, erreur }) => {
       expect(avecTexte.size).toBe(0)
-      expect(erreur).toContain('la base n’a pas rendu la suite de la liste, code 42501')
-      expect(erreur).not.toContain('permission denied')
+      expect(erreur).toContain('permission denied')
     })
   })
 

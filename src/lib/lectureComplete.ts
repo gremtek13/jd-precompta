@@ -33,8 +33,7 @@ import { COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau } from './coupureDuReseau'
 //    il ne peut plus l'ignorer par omission.
 export interface TrancheLue<T> {
   data: T[] | null
-  // `code` : celui de PostgREST ou de Postgres (« 42501 », « PGRST301 »), seul dit au motif ; le message ne l'est jamais.
-  error: { message: string; code?: unknown } | null
+  error: { message: string } | null
   count: number | null
 }
 
@@ -52,21 +51,6 @@ function accordDe(n: number, mot: string): string {
   return n >= 2 ? `${mot}s` : mot
 }
 
-// UN REFUS DE LA BASE NE SE RECOPIE PAS (12/12/2026). Le motif s'affiche tel quel sur les écrans des deux espaces : le message du
-// moteur (« permission denied for table memberships ») y mettait de l'anglais et le nom d'une table. Le motif dit une phrase
-// française, impersonnelle, et le seul CODE de l'erreur, qui suffit au diagnostic ; un code qui n'en a pas la forme n'est pas
-// recopié. Aucun appelant ne lit le message retiré pour décider (relevé le 12/12/2026) ; la coupure garde sa phrase, que
-// `estUneCoupureDuReseau` reconnaît dans le motif.
-const FORME_D_UN_CODE = /^[A-Za-z0-9_]{1,40}$/
-
-/** La cause d'une tranche refusée, en français : « la base n'a pas rendu la suite de la liste, code 42501 ». */
-function causeDuRefus(error: { code?: unknown }): string {
-  // Le code suit une virgule, jamais une parenthèse : les écrans enchâssent le motif dans la leur (« … n'a pas pu être lue en
-  // entier (lecture interrompue …) »), et une parenthèse dans la parenthèse se lit mal (DossiersList.test.tsx la refuse).
-  const code = typeof error.code === 'string' && FORME_D_UN_CODE.test(error.code) ? `code ${error.code}` : 'code inconnu'
-  return `la base n’a pas rendu la suite de la liste, ${code}`
-}
-
 export async function lireTout<T>(
   tranche: (debut: number, fin: number) => PromiseLike<TrancheLue<T>>,
   taille: number = TAILLE_TRANCHE,
@@ -81,9 +65,9 @@ export async function lireTout<T>(
         lignes,
         complete: false,
         // Une connexion coupée se dit en français, jamais par le message du moteur (« TypeError: Failed to fetch ») : une lecture
-        // n'écrit rien, il suffit de la refaire (12/12/2026). Tout autre refus, par son seul code (`causeDuRefus`).
+        // n'écrit rien, il suffit de la refaire (12/12/2026).
         motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${
-          estUneCoupureDuReseau(error) ? COUPURE_D_UNE_LECTURE : causeDuRefus(error)}`,
+          estUneCoupureDuReseau(error) ? COUPURE_D_UNE_LECTURE : error.message}`,
       }
     }
     if (count != null) annonce = count
