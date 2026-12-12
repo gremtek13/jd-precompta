@@ -29,6 +29,25 @@ export type Role = 'cabinet' | 'client' | null
 // préférence d'affichage, sans conséquence sur les droits d'accès déjà gérés par dossierIds/RLS).
 const CLE_DOSSIER_ACTIF = 'jd-precompta-dossier-actif'
 
+// Relecture adverse du 12/12/2026 : un navigateur qui refuse le stockage (Safari sous « Bloquer tous les cookies » lève une
+// SecurityError dès `localStorage.getItem`) faisait lever la lecture des rôles avant qu'elle les pose — « Chargement… » pour
+// toujours, alors qu'auth-js garde alors la session en mémoire. Une préférence d'affichage illisible ne retient rien.
+function lireDossierActif(): string | null {
+  try {
+    return localStorage.getItem(CLE_DOSSIER_ACTIF)
+  } catch {
+    return null
+  }
+}
+
+function ecrireDossierActif(id: string) {
+  try {
+    localStorage.setItem(CLE_DOSSIER_ACTIF, id)
+  } catch {
+    // Stockage refusé : la société choisie vaut pour cet onglet, en mémoire.
+  }
+}
+
 // Le compte dont la session vient d'un lien « Mot de passe oublié » et qui n'a pas encore choisi son nouveau mot de
 // passe. Gardé dans le navigateur parce que la session, elle, y survit : Safari sur iPhone recharge un onglet laissé
 // en arrière-plan, et sans ce drapeau l'application s'ouvrirait alors sans plus le demander. Partagé entre les onglets,
@@ -97,6 +116,10 @@ interface AuthState {
   // prochaine connexion ou jusqu'à ce que l'écran le congédie.
   avisDuLien: string | null
   oublierAvisDuLien: () => void
+  // Les lectures qui disent QUI est ce compte (l'équipe d'un cabinet, puis les accès d'un client) ont échoué : l'échec reste du
+  // côté fermé (aucun dossier, aucun droit), et l'application ne s'ouvre pas sur un vide qu'elle n'a pas lu (App.tsx) — un
+  // client lisait « Aucun dossier ne t'est encore rattaché », et un membre du cabinet devenait ce client-là.
+  accesIllisibles: boolean
 }
 
 const AuthContext = createContext<AuthState | null>(null)
@@ -113,6 +136,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
   const [estChef, setEstChef] = useState(false)
   const [monCabinetId, setMonCabinetId] = useState<string | null>(null)
+  const [accesIllisibles, setAccesIllisibles] = useState(false)
   // Tant que Supabase n'a pas répondu, `session` vaut null sans vouloir dire « déconnecté ».
   const [sessionConnue, setSessionConnue] = useState(false)
   // L'identifiant pour lequel les rôles ci-dessus ont été lus : `undefined` avant toute lecture, `null`
@@ -222,17 +246,33 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         setIsSuperAdmin(false)
         setEstChef(false)
         setMonCabinetId(null)
+        setAccesIllisibles(false)
         setRolesDe(null)
         return
       }
 
-      const { data: adminRow } = await supabase
+      const { data: adminRow, error: erreurEquipe } = await supabase
         .from('cabinet_admins')
         .select('cabinet_id, role')
         .eq('user_id', userId)
         .maybeSingle()
 
       if (cancelled) return
+
+      // L'équipe illisible : on ne sait pas si ce compte est du cabinet ou un client. Ni l'un ni l'autre ne s'ouvre.
+      if (erreurEquipe) {
+        setRole(null)
+        setDossierIds([])
+        setMesSocietes([])
+        setDossierActifIdState(null)
+        setDroitsDuClient({})
+        setIsSuperAdmin(false)
+        setEstChef(false)
+        setMonCabinetId(null)
+        setAccesIllisibles(true)
+        setRolesDe(cleDesRoles)
+        return
+      }
 
       if (adminRow) {
         const { data: estSuperAdmin } = await supabase.rpc('is_super_admin')
@@ -245,13 +285,14 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         setIsSuperAdmin(!!estSuperAdmin)
         setEstChef(!!estSuperAdmin || adminRow.role === 'comptable_en_chef')
         setMonCabinetId(adminRow.cabinet_id)
+        setAccesIllisibles(false)
         setRolesDe(cleDesRoles)
         return
       }
 
       // Les droits viennent avec les accès, dans la même lecture : une seconde requête pourrait revenir d'un autre état de
       // la base que la première. Lue en échec, la liste est vide, et avec elle les droits — l'échec tombe du côté fermé.
-      const { data: memberships } = await supabase
+      const { data: memberships, error: erreurAcces } = await supabase
         .from('memberships')
         .select(COLONNES_DES_DROITS)
         .eq('user_id', userId)
@@ -277,7 +318,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       // Restaure la société choisie au dernier passage (voir CLE_DOSSIER_ACTIF) si elle est toujours
       // accessible, sinon retombe sur la première — jamais une société qu'un accès révoqué depuis
       // aurait retirée entre-temps.
-      const dossierSauvegarde = localStorage.getItem(CLE_DOSSIER_ACTIF)
+      const dossierSauvegarde = lireDossierActif()
       const dossierActif = dossierSauvegarde && ids.includes(dossierSauvegarde) ? dossierSauvegarde : (ids[0] ?? null)
 
       setRole('client')
@@ -288,6 +329,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       setIsSuperAdmin(false)
       setEstChef(false)
       setMonCabinetId(null)
+      setAccesIllisibles(!!erreurAcces)
       setRolesDe(cleDesRoles)
     }
 
@@ -317,7 +359,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
 
   function setDossierActifId(id: string) {
     setDossierActifIdState(id)
-    localStorage.setItem(CLE_DOSSIER_ACTIF, id)
+    ecrireDossierActif(id)
   }
 
   return (
@@ -325,6 +367,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       value={{
         session, role, dossierIds, mesSocietes, dossierActifId, setDossierActifId, droitsParDossier: droitsDuClient, isSuperAdmin, estChef,
         monCabinetId, loading, signOut, recuperation, terminerRecuperation, avisDuLien, oublierAvisDuLien: () => setAvisDuLien(null),
+        accesIllisibles,
       }}
     >
       {children}

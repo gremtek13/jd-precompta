@@ -250,11 +250,23 @@ export default function ClientHome() {
   useEffect(() => { load() }, [dossierId, portee.etat, moi])
 
   useEffect(() => {
-    setOnboardingVu(localStorage.getItem(CLE_ONBOARDING_VU) === '1')
+    // Un stockage qui lève (Safari sous « Bloquer tous les cookies ») faisait tomber l'accueil (relecture adverse du
+    // 12/12/2026) : illisible, l'aide se montre ; « Compris » la masque pour l'onglet.
+    let vu = false
+    try {
+      vu = localStorage.getItem(CLE_ONBOARDING_VU) === '1'
+    } catch {
+      vu = false
+    }
+    setOnboardingVu(vu)
   }, [])
 
   function masquerOnboarding() {
-    localStorage.setItem(CLE_ONBOARDING_VU, '1')
+    try {
+      localStorage.setItem(CLE_ONBOARDING_VU, '1')
+    } catch {
+      // Non retenu : l'aide reviendra au prochain chargement.
+    }
     setOnboardingVu(true)
   }
 

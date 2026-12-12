@@ -92,7 +92,7 @@ function LienSansEffet({ avis, email, onContinuer, onDeconnexion }: {
 function Gate() {
   const {
     session, role, isSuperAdmin, estChef, loading, signOut,
-    recuperation, terminerRecuperation, avisDuLien, oublierAvisDuLien,
+    recuperation, terminerRecuperation, avisDuLien, oublierAvisDuLien, accesIllisibles,
   } = useAuth()
   // LES MODULES DU CABINET (conception 56, OPT3) : une route d'un module fermé ne se monte pas, et son adresse mène à
   // l'accueil de l'espace (la redirection `*`). Les cases d'un accès client sont masquées par leur module (`useDroitsAffiches`)
@@ -155,6 +155,27 @@ function Gate() {
   if (porteExigee === 'inscription') {
     return <InscriptionExigee espace={espaceDeLaPorte} email={session.user.email ?? null} onDeconnexion={signOut} />
   }
+  // Les accès du compte illisibles (AuthContext) : aucun écran, ni du cabinet ni du client, ne s'ouvre sur un vide qu'il n'a pas
+  // lu. Dit sans tutoyer ni vouvoyer : on ne sait pas, ici, à qui l'on parle. Avant l'attente des modules, qui se lisent
+  // pour une société que des accès illisibles ne désignent pas.
+  if (accesIllisibles) {
+    return (
+      <div className="login-shell">
+        <div className="card login-card">
+          <p className="error-text" role="alert">
+            Les accès de ce compte n’ont pas pu être lus : rien ne s’ouvre sans eux. Recharger la page ; si cela dure, prévenir le cabinet.
+          </p>
+          <button className="btn btn-primary" type="button" onClick={() => window.location.reload()} style={{ width: '100%', marginTop: 12 }}>
+            Recharger la page
+          </button>
+          <button className="btn btn-outline btn-sm" type="button" onClick={signOut} style={{ marginTop: 14 }}>
+            Se déconnecter
+          </button>
+        </div>
+      </div>
+    )
+  }
+
   // Les modules du cabinet pas encore revenus : rien ne s'affiche qui pourrait disparaître (le vide est une affirmation).
   if (role !== null && modules.etat === 'lecture') return <div className="login-shell"><p className="muted">Chargement…</p></div>
   // Après les rôles, pour parler à chacun comme il faut : le cabinet se vouvoie, le client se tutoie.

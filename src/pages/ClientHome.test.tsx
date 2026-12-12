@@ -407,3 +407,21 @@ describe('ClientHome — « Ce qu’il reste à envoyer » ne compte ni ne récl
     expect(screen.getByText('Certains points n’ont pas pu être lus : recharge la page.')).toBeTruthy()
   })
 })
+
+// Relecture adverse du 12/12/2026 (l'arrivée du premier praticien) : un stockage qui lève (Safari sous « Bloquer tous les
+// cookies ») faisait lever l'effet qui lit « Comment ça marche » déjà vu, et l'accueil tombait. Une préférence illisible
+// montre l'aide ; « Compris » la masque pour l'onglet.
+describe('ClientHome — un stockage du navigateur qui lève', () => {
+  afterEach(() => { vi.restoreAllMocks() })
+
+  it('l’accueil s’affiche, l’aide aussi, et « Compris » la masque sans lever', async () => {
+    poser()
+    const insecure = () => { throw new DOMException('The operation is insecure.', 'SecurityError') }
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(insecure)
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(insecure)
+    monter()
+    expect(await screen.findByText('Comment ça marche')).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Compris' }))
+    expect(screen.queryByText('Comment ça marche')).toBeNull()
+  })
+})

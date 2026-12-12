@@ -12,6 +12,8 @@ const faux = vi.hoisted(() => ({
   sessionInitiale: null as null | { access_token: string; user: { id: string; email: string } },
   admins: {} as Record<string, { cabinet_id: string; role: string }>,
   membres: {} as Record<string, string[]>,
+  // Une lecture des rôles en échec (réseau, jeton refusé) : la table nommée rend une erreur, comme PostgREST.
+  lectureEnEchec: null as null | 'cabinet_admins' | 'memberships',
   misesAJour: [] as unknown[],
   deconnexions: 0,
   demandes: [] as unknown[][],
@@ -25,6 +27,7 @@ vi.mock('./lib/supabase', () => {
     let compte = ''
     let ids: string[] = []
     const reponse = () => {
+      if (table === faux.lectureEnEchec) return { data: null, error: { message: 'Failed to fetch' } }
       if (table === 'memberships') return { data: (faux.membres[compte] ?? []).map((d) => ({ dossier_id: d })), error: null }
       if (table === 'dossiers') return { data: ids.map((id) => ({ id, nom: 'Dossier fictif', cabinet_id: 'cab1' })), error: null }
       throw new Error(`lecture inattendue : ${table}`)
@@ -35,6 +38,7 @@ vi.mock('./lib/supabase', () => {
       in: (_colonne: string, valeurs: string[]) => { ids = valeurs; return c },
       maybeSingle: async () => {
         if (table !== 'cabinet_admins') throw new Error(`lecture inattendue : ${table}`)
+        if (faux.lectureEnEchec === 'cabinet_admins') return { data: null, error: { message: 'Failed to fetch' } }
         return { data: faux.admins[compte] ?? null, error: null }
       },
       then: (resolu: (r: unknown) => unknown, rejete: (e: unknown) => unknown) => Promise.resolve().then(reponse).then(resolu, rejete),
@@ -124,6 +128,7 @@ beforeEach(() => {
   faux.sessionInitiale = null
   faux.admins = { [CHEF.id]: { cabinet_id: 'cab1', role: 'comptable_en_chef' } }
   faux.membres = { [CLIENT.id]: ['d1'] }
+  faux.lectureEnEchec = null
   faux.misesAJour = []
   faux.deconnexions = 0
   faux.demandes = []
@@ -200,5 +205,37 @@ describe('App — le lien « Mot de passe oublié »', () => {
     expect(await screen.findByText('Liste des dossiers')).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Choisir un nouveau mot de passe' })).toBeNull()
     expect(window.location.hash).toBe('#/dossiers')
+  })
+})
+
+// Relecture adverse du 12/12/2026 (l'arrivée du premier praticien) : une lecture des accès en échec laissait l'accueil du client
+// dire « Aucun dossier ne t'est encore rattaché — contacte ton cabinet comptable » — le vide affirmé d'une lecture ratée ; et une
+// lecture de l'équipe en échec faisait d'un membre du cabinet un client sans dossier, à qui le même accueil parlait.
+describe('App — les accès du compte illisibles', () => {
+  it('une lecture des accès du client en échec ne s’affirme pas vide : la porte le dit, et aucun écran ne s’ouvre', async () => {
+    faux.lectureEnEchec = 'memberships'
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CLIENT }
+    await charger('/')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/n’ont pas pu être lus/)
+    expect(faux.ecrans).toEqual([])
+    expect(screen.getByRole('button', { name: 'Recharger la page' })).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Se déconnecter' }))
+    await act(async () => {})
+    expect(faux.deconnexions).toBe(1)
+  })
+
+  it('une lecture de l’équipe en échec ne fait pas d’un membre du cabinet un client sans dossier', async () => {
+    faux.lectureEnEchec = 'cabinet_admins'
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CHEF }
+    await charger('/')
+    expect((await screen.findByRole('alert')).textContent).toMatch(/n’ont pas pu être lus/)
+    expect(faux.ecrans).toEqual([])
+  })
+
+  it('lues, rien ne change : l’accueil du client s’ouvre', async () => {
+    faux.sessionInitiale = { access_token: 'jeton-ordinaire', user: CLIENT }
+    await charger('/')
+    expect(await screen.findByText('Accueil du client')).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 })

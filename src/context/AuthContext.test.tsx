@@ -581,3 +581,39 @@ describe('AuthProvider — les droits de chaque accès du client', () => {
     expect(vusDuCabinet.filter((v) => v !== 'cabinet | |')).toEqual([])
   })
 })
+
+// Relecture adverse du 12/12/2026 : un navigateur qui refuse le stockage (Safari sous « Bloquer tous les cookies » lève une
+// SecurityError dès `localStorage.getItem`) laissait la lecture des rôles lever avant de poser ses rôles : « Chargement… »
+// pour toujours, alors qu'auth-js retombe de lui-même sur une session en mémoire. Le choix de la société n'est qu'une
+// préférence d'affichage : illisible, la première société s'affiche.
+describe('AuthProvider — un stockage du navigateur qui lève', () => {
+  function SondeSociete() {
+    const { loading, role, dossierActifId, setDossierActifId } = useAuth()
+    if (loading) return <p>Chargement…</p>
+    return (
+      <>
+        <p>Société : {role} {dossierActifId ?? 'aucune'}</p>
+        <button type="button" onClick={() => setDossierActifId('d2')}>Choisir d2</button>
+      </>
+    )
+  }
+
+  it('la lecture des rôles aboutit, et le choix d’une société ne lève pas', async () => {
+    faux.acces = [
+      { id: 'a1', user_id: 'u3', dossier_id: 'd1', droit_ventes: false, droit_banque: false, droit_caisse: false },
+      { id: 'a2', user_id: 'u3', dossier_id: 'd2', droit_ventes: false, droit_banque: false, droit_caisse: false },
+    ]
+    faux.sessionInitiale = session('u3', 'client@exemple.fr')
+    const lire = vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new DOMException('The operation is insecure.', 'SecurityError') })
+    const ecrire = vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('The operation is insecure.', 'SecurityError') })
+    try {
+      render(<AuthProvider><SondeSociete /></AuthProvider>)
+      expect(await screen.findByText('Société : client d1')).toBeTruthy()
+      fireEvent.click(screen.getByRole('button', { name: 'Choisir d2' }))
+      expect(screen.getByText('Société : client d2')).toBeTruthy()
+    } finally {
+      lire.mockRestore()
+      ecrire.mockRestore()
+    }
+  })
+})

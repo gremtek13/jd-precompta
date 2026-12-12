@@ -20,6 +20,8 @@ const faux = vi.hoisted(() => ({
   chefs: new Set<string>(),
   verifications: [] as string[],
   retenue: null as null | Promise<void>,
+  // Le refus de la vérification suivante (un code faux ou expiré), rendu une fois, comme auth-js le rend : `{ error }`.
+  refus: null as null | { code: string; status: number },
   ecrans: [] as string[],
 }))
 
@@ -52,6 +54,11 @@ vi.mock('./lib/supabase', () => {
           verify: async (p: { factorId: string; code: string }) => {
             faux.verifications.push(`${p.factorId} ${p.code}`)
             if (faux.retenue) await faux.retenue
+            if (faux.refus) {
+              const refus = faux.refus
+              faux.refus = null
+              return { data: null, error: { ...refus, name: 'AuthApiError', message: 'Invalid TOTP code entered' } }
+            }
             const s = faux.session as SessionFausse
             faux.session = { ...s, access_token: jeton('aal2') }
             faux.rappel?.('MFA_CHALLENGE_VERIFIED', faux.session)
@@ -108,6 +115,7 @@ beforeEach(() => {
   faux.chefs = new Set([CHEF.id])
   faux.verifications = []
   faux.retenue = null
+  faux.refus = null
   faux.ecrans = []
   window.location.hash = '#/'
 })
@@ -125,6 +133,24 @@ describe('la porte du second facteur', () => {
     // L'écran consigne sa venue dans un effet, qui peut passer après le texte : se lit sous waitFor (CLAUDE.md, « UN TEST
     // LISAIT SES RENDUS AVANT LEUR EFFET ») ; lu tout de suite, il échouait sous la charge de la suite (verifier, 07/11/2026).
     await waitFor(() => expect(faux.ecrans).toEqual(['liste des dossiers']))
+  })
+
+  // Relecture adverse du 12/12/2026 (le premier praticien) : un code faux ou expiré ne laisse rien entrer, se dit, vide le champ,
+  // et le code suivant — saisi avec une espace, comme l'application l'affiche — part sans elle.
+  it('un code faux se dit et vide le champ ; rien ne s’ouvre ; le code suivant, espacé, ouvre l’application', async () => {
+    faux.chefs = new Set()
+    monter({ access_token: jeton('aal1'), user: { ...CLIENT, factors: [FACTEUR] } })
+    await screen.findByRole('heading', { name: 'Code de vérification' })
+    faux.refus = { code: 'mfa_verification_failed', status: 422 }
+    fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '000000' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier' }))
+    expect((await screen.findByRole('alert')).textContent).toBe('Ce code n’est pas le bon, ou il a expiré : saisis celui que l’application affiche maintenant.')
+    expect(screen.getByLabelText<HTMLInputElement>('Code à six chiffres').value).toBe('')
+    expect(faux.ecrans).toEqual([])
+    fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: ' 123 456 ' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Vérifier' }))
+    expect(await screen.findByText('Accueil du client')).toBeTruthy()
+    expect(faux.verifications).toEqual(['f1 000000', 'f1 123456'])
   })
 
   it('deux clics du même geste ne vérifient qu’une fois ; le client est tutoyé', async () => {
