@@ -181,6 +181,9 @@ export const MOTS_DU_REFUS = {
   ecranDuClient: 'Cette partie de ton espace n’est pas ouverte par ton cabinet.',
   /** Les options illisibles : seul le socle se monte, un bandeau le dit, rien ne s'écrit de ce qui n'a pas été lu. */
   optionsIllisibles: 'Les options du cabinet n’ont pas pu être lues : seul le socle s’affiche.',
+  /** La même lecture ratée, dite au client (relecture adverse du 12/12/2026) : « le socle » et « les options du cabinet » sont
+   *  les mots du cabinet et de l'éditeur ; le praticien, sur un réseau qui se coupe, ne lit que ce qui lui manque et quoi faire. */
+  optionsIllisiblesDuClient: 'Une partie de ton espace n’a pas pu se charger : certaines rubriques peuvent manquer. Recharge la page dans un moment.',
   optionsDuDossierIllisibles: 'Les options du cabinet de ce dossier n’ont pas pu être lues : seul le socle s’affiche dans ce dossier.',
   /** Une Edge Function d'un module fermé refuse en 403 AVANT toute dépense (étage 2). */
   fonctionFermee: 'Ce module n’est pas ouvert au cabinet de ce dossier.',
