@@ -133,7 +133,10 @@ function lesCles(): Cle[] {
   return cles
 }
 
-class Refus extends Error { constructor(readonly erreur: Erreur) { super(erreur.message) } }
+class Refus extends Error {
+  readonly erreur: Erreur
+  constructor(erreur: Erreur) { super(erreur.message); this.erreur = erreur }
+}
 
 /** La liste de colonnes d'un `select`, embarquements compris, en SQL sur l'alias `alias` de `table`. `filtresEmbarques` : les
  *  filtres posés sur une colonne embarquée (`relation.colonne`), par relation. */
@@ -325,8 +328,14 @@ class Requete implements PromiseLike<Reponse> {
 // `rpc` : la fonction de public appelée par ses arguments nommés ; un ensemble (setof, table) rendu en tableau, filtrable,
 // triable et tranché comme une table ; une valeur rendue en valeur.
 class Appel extends Requete {
-  constructor(private readonly fonction: string, private readonly args: Record<string, unknown>, private readonly options?: { count?: string; head?: boolean }) {
+  private readonly fonction: string
+  private readonly args: Record<string, unknown>
+  private readonly options?: { count?: string; head?: boolean }
+  constructor(fonction: string, args: Record<string, unknown>, options?: { count?: string; head?: boolean }) {
     super('rpc')
+    this.fonction = fonction
+    this.args = args
+    this.options = options
     ident(fonction)
     if (options?.count !== undefined && options.count !== 'exact') throw new Error(`postgrestDePoche : compte « ${options.count} » non traduit`)
   }
