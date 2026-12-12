@@ -134,6 +134,13 @@ export default function DevisVue(props: Props) {
   const courante = lecture?.dossierId === dossierId ? lecture : null
   // Drapeau levé, les acomptes se lisent avec les devis : rien ne s'affiche avant eux.
   const acomptesCourants = acomptes?.dossierId === dossierId ? acomptes : null
+  // UNE FENÊTRE DEMANDÉE, que la vue peut ne plus offrir (relecture adverse du câblage des devis, 12/12/2026) : un geste parti
+  // d'une fenêtre sans réponse (connexion coupée) se relit, souvent sous le même réseau coupé ; la relecture revient alors en
+  // partie, ou en échec, et la vue n'offre plus la fenêtre — avec elle se perdait la phrase de la coupure, le geste peut-être
+  // fait sans un mot. Le refus d'une fenêtre encore demandée mais plus montrée se dit dans la vue ; une fenêtre fermée à la main
+  // n'est plus demandée, son refus ne la suit pas.
+  const fenetreDemandee = fenetre != null || reponseA != null || envoiDe != null || acompteDe != null
+  const refusDuGeste = (fenetreMontree: boolean) => erreur ?? (fenetreDemandee && !fenetreMontree ? erreurFenetre : null)
   if (courante == null || (ACOMPTES_PREVUS && acomptesCourants == null)) return <p className="muted">Chargement…</p>
   if (courante.etat === 'echec') {
     // Le motif de la lecture (`motifDeLaLecture`) porte le message de la base dans sa parenthèse finale : repris sous la phrase de
@@ -144,7 +151,14 @@ export default function DevisVue(props: Props) {
     ))
     // Le cabinet se vouvoie, le client se tutoie (NEUF4-Q1 (A)).
     const remede = espace === 'client' ? 'Rouvre cette vue pour les relire.' : 'Rouvrez cette vue pour les relire.'
-    return <p className="error-text" title={dit.infobulle}>{dit.texte} {remede}</p>
+    // Le refus du geste qui a précédé cette relecture, s'il y en a un (aucune fenêtre ne se montre ici).
+    const duGeste = refusDuGeste(false)
+    return (
+      <>
+        {duGeste && <p className="error-text" role="alert">{duGeste}</p>}
+        <p className="error-text" title={dit.infobulle}>{dit.texte} {remede}</p>
+      </>
+    )
   }
 
   const { devis, liens, factures, complete, motif } = courante
@@ -189,6 +203,12 @@ export default function DevisVue(props: Props) {
   const envoi = envoiDe === null ? null : lignes.find(({ d }) => d.id === envoiDe) ?? null
   // La fenêtre de l'acompte, sur le devis relu ; elle se ferme s'il disparaît ou perd son état d'acompte.
   const acompte = acompteDe === null ? null : lignes.find(({ d }) => d.id === acompteDe) ?? null
+  // Une fenêtre se montre-t-elle ? Les conditions mêmes du rendu, plus bas : sinon son refus se dit dans la vue (`refusDuGeste`).
+  const fenetreMontree = (fenetre != null && peutEcrire && emission != null)
+    || (envoi != null && envoiOffert && envoi.d.statut === 'emis')
+    || (acompte != null && acompte.etatA != null && acomptesLus != null && peutEcrire && ACOMPTES_PREVUS)
+    || (reponseA != null && peutEcrire)
+  const refusAffiche = refusDuGeste(fenetreMontree)
   const affiches = lignes.filter(({ d, etat, facture }) =>
     correspondALaRecherche(champsDeRechercheDuDevis(d, etat, facture), recherche))
 
@@ -404,7 +424,7 @@ export default function DevisVue(props: Props) {
         </div>
       )}
 
-      {erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {refusAffiche && <p className="error-text" role="alert">{refusAffiche}</p>}
       {message && <p className="muted" role="status">{message}</p>}
 
       <div className="card table-scroll" style={{ padding: 0 }}>
