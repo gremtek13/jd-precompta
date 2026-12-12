@@ -36,10 +36,25 @@ describe('selectionDeLaValidation', () => {
       piece({ id: 'double' }),
       piece({ id: 'deja', statut: 'validee', date_piece: null, confiance: 'basse' }),
     ], DORMANTE, new Map([['double', [autre]], ['deja', [autre]]]), LUES)
-    expect(r.aValider.map((p) => p.id)).toEqual(['sans-date', 'basse', 'double', 'deja'])
+    // Déjà validée à la lecture : elle ne part pas (relecture du 12/12/2026), elle se compte à part.
+    expect(r.aValider.map((p) => p.id)).toEqual(['sans-date', 'basse', 'double'])
+    expect(r.dejaValidees.map((p) => p.id)).toEqual(['deja'])
     expect(r.aSignaler.map((s) => [s.piece.id, s.motifs.length])).toEqual([['sans-date', 1], ['basse', 1], ['double', 1]])
     expect(r.aSignaler[1].motifs[0].replace(/\s/g, ' ')).toBe('confiance basse de la lecture (4 120,00 €) : un champ est peut-être faux')
     expect(r.aSignaler[2].motifs[0]).toBe('doublon probable de « IMG_3001.jpg »')
+  })
+
+  // RELECTURE DU 12/12/2026 : « Tout sélectionner » sous « Toutes » prend les pièces déjà validées. Elles partaient dans la
+  // mise à jour (qui ne vise que les « à valider »), et l'écran disait ensuite « n'ont pas été validées » ; sans montant ou
+  // refusée par G3, une pièce déjà validée se disait même « reste à valider ». Elle n'est ni envoyée, ni écartée : comptée à part.
+  it('une pièce déjà validée ne part pas et ne s’écarte pas, même sans montant ou devant G3 : elle se compte à part', () => {
+    const r = selectionDeLaValidation([
+      piece({ id: 'a' }), piece({ id: 'deja-vide', statut: 'validee', montant_ttc: null }),
+      piece({ id: 'deja-vente', statut: 'validee', type_piece: 'vente' }), piece({ id: 'vente', type_piece: 'vente' }),
+    ], { etat: 'non_lue', motif: null }, SANS_DOUBLON, LUES)
+    expect(r.aValider.map((p) => p.id)).toEqual(['a'])
+    expect(r.ecartees.map((e) => e.piece.id)).toEqual(['vente'])
+    expect(r.dejaValidees.map((p) => p.id)).toEqual(['deja-vide', 'deja-vente'])
   })
 
   it('la garde G3 écarte après le montant, sous ses mots', () => {
@@ -59,7 +74,8 @@ describe('selectionDeLaValidation — la pièce sans catégorie', () => {
     const r = selectionDeLaValidation([
       sansCat({ id: 'nue', date_piece: null }), piece({ id: 'rangee' }), sansCat({ id: 'deja', statut: 'validee' }),
     ], DORMANTE, SANS_DOUBLON, LUES)
-    expect(r.aValider.map((p) => p.id)).toEqual(['nue', 'rangee', 'deja'])
+    expect(r.aValider.map((p) => p.id)).toEqual(['nue', 'rangee'])
+    expect(r.dejaValidees.map((p) => p.id)).toEqual(['deja'])
     expect(r.ecartees).toEqual([])
     expect(r.aSignaler.map((s) => s.piece.id)).toEqual(['nue'])
     expect(r.aSignaler[0].motifs[0]).toBe('sans catégorie : elle n’entre ni dans la 2035 ni au FEC')

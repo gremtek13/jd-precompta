@@ -64,7 +64,7 @@ import NotesDeFraisDuClient from './NotesDeFraisDuClient'
 import { NOTES_DE_FRAIS_PREVUES } from '../../lib/notesDeFrais'
 import { AUCUNE_FACTURE_SOURCE, type FacturesSources } from '../../lib/facturesSources'
 import { jugeDeLaValidation, resumeDeLaSelection } from '../../lib/lotsDeLaJumelleInversee'
-import { confirmationDeLaSelection, selectionDeLaValidation } from '../../lib/validationDeLaSelection'
+import { confirmationDeLaSelection, phraseDesDejaValidees, selectionDeLaValidation } from '../../lib/validationDeLaSelection'
 import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from '../../lib/doublonsProbables'
 import type { ModeleComptable } from '../../lib/engagement'
 import { lireLaCaisseDuDossier, type LectureDeLaCaisseDuDossier } from '../../lib/caisseDuDossierLecture'
@@ -606,6 +606,11 @@ export default function PiecesTab({
     // refuse) : ce vide-là est une affirmation.
     { piecesDesBiens, sources: sourcesLues ?? (ventesParLesFactures ? null : AUCUNE_FACTURE_SOURCE) })
   const ecartesDeLaSelection = validationDeLaSelection.ecartees
+  // Le nombre du bouton est celui qui part, sur la sélection LUE (relecture du 12/12/2026) : une pièce déjà validée ne part pas,
+  // et un identifiant que la liste relue ne rend plus (supprimé ailleurs) ne se compte pas.
+  const nbSelectionLue = selectionLue.length
+  const nbAValider = validationDeLaSelection.aValider.length
+  const dejaValideesDeLaSelection = phraseDesDejaValidees(validationDeLaSelection.dejaValidees.length)
 
   const moisSuspectParPiece = useMemo(() => {
     const parPiece = new Map<string, string>()
@@ -856,8 +861,11 @@ export default function PiecesTab({
     }
   }
 
+  // Toutes les lignes filtrées cochées, pas « autant de cochées que de lignes » (relecture du 12/12/2026) : trois pièces cochées
+  // sous un autre filtre, puis trois autres lignes affichées, et le bouton disait « Tout désélectionner » sans qu'aucune ne le soit.
+  const toutesCochees = filtered.length > 0 && filtered.every((p) => selected.has(p.id))
   function toggleSelectAll() {
-    if (selected.size === filtered.length && filtered.length > 0) {
+    if (toutesCochees) {
       setSelected(new Set())
     } else {
       setSelected(new Set(filtered.map((p) => p.id)))
@@ -1221,7 +1229,7 @@ export default function PiecesTab({
           <button className="btn btn-outline btn-sm" onClick={createSousDossier}>+ Sous-dossier</button>
           {filtered.length > 0 && (
             <button className="btn btn-outline btn-sm" onClick={toggleSelectAll}>
-              {selected.size === filtered.length ? 'Tout désélectionner' : 'Tout sélectionner'}
+              {toutesCochees ? 'Tout désélectionner' : 'Tout sélectionner'}
             </button>
           )}
         </div>
@@ -1250,19 +1258,19 @@ export default function PiecesTab({
                 : `Relire les documents (${piecesIncompletes.length})`}
             </button>
           )}
-          {selected.size > 0 && (
+          {nbSelectionLue > 0 && (
             <>
               <button
                 className="btn btn-outline btn-sm"
-                disabled={ecartesDeLaSelection.length > 0 && validationDeLaSelection.aValider.length === 0}
+                disabled={nbAValider === 0}
                 onClick={validateSelection}
               >
-                {ecartesDeLaSelection.length === 0
-                  ? `Valider la sélection (${selected.size})`
-                  : `Valider la sélection (${validationDeLaSelection.aValider.length} sur ${selected.size})`}
+                {nbAValider === nbSelectionLue
+                  ? `Valider la sélection (${nbAValider})`
+                  : `Valider la sélection (${nbAValider} sur ${nbSelectionLue})`}
               </button>
               <button className="btn btn-danger btn-sm" disabled={suppression !== null} onClick={deleteSelection}>
-                {suppression ? `Suppression… ${suppression.fait}/${suppression.total}` : `Supprimer la sélection (${selected.size})`}
+                {suppression ? `Suppression… ${suppression.fait}/${suppression.total}` : `Supprimer la sélection (${nbSelectionLue})`}
               </button>
             </>
           )}
@@ -1290,6 +1298,7 @@ export default function PiecesTab({
         </div>
       </div>
 
+      {dejaValideesDeLaSelection !== null && <p className="muted" style={{ margin: '0 0 10px' }}>{dejaValideesDeLaSelection}</p>}
       {/* Ce que « Valider la sélection » n'enverra pas, et pourquoi, sous les mots de la base : dit AVANT le clic. */}
       {ecartesDeLaSelection.length > 0 && (
         <details className="card" style={{ marginBottom: 14 }}>

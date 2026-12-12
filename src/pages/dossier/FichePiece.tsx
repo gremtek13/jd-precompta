@@ -143,9 +143,15 @@ interface Props {
   doublonProbable?: string | null
 }
 
-/** Une mise à jour de la pièce qu'aucune ligne n'a rendue : changée depuis sa lecture, ou écartée par la base. */
+/**
+ * Une mise à jour de la pièce qu'aucune ligne n'a rendue : changée depuis sa lecture, ou écartée par la base. La fiche ouverte
+ * garde la version qu'elle a lue — enregistrer de nouveau d'ici se refuserait encore (relecture du 12/12/2026) : le remède dit
+ * est de la rouvrir, sur la version relue.
+ */
 export const PIECE_CHANGEE_DEPUIS =
-  'La pièce n’a pas été enregistrée : elle a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. La liste est relue : vérifiez la pièce, puis enregistrez de nouveau.'
+  'La pièce n’a pas été enregistrée : elle a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. La liste est relue : '
+  + 'notez votre saisie, fermez cette fiche et rouvrez la pièce pour lire sa version relue, puis enregistrez de nouveau — d’ici, '
+  + 'un nouvel essai se refuserait encore.'
 
 export default function FichePiece({ dossierId, categories, sousDossiers, tiersCategories, tiersCategoriesCabinet, tiersConnus, piece, commentaires: commentairesInitiaux, onClose, onSaved, onCommentaireAjoute, onCommentaireSupprime, navigation, rapprochee = false, onValidee, onModifiee, sansTexteLu = false, figeePar = null, citeePar = null, remplacementRetenu = null, venteEmise = null, horsDeFrance, exemplaire = null, caisse = null, doublonProbable = null }: Props) {
   const fige = piece !== null && figeePar !== null

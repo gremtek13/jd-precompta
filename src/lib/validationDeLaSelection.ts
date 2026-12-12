@@ -63,6 +63,14 @@ function motifSansCategorie(exceptions: ExceptionsDeLaCategorie): string {
 export interface SelectionDeLaValidation<P> extends ValidationEnLot<P> {
   /** Parmi `aValider`, les pièces que la confirmation nomme avant l'envoi. */
   aSignaler: PieceASignaler<P>[]
+  /** Les pièces déjà validées à la lecture : ni envoyées, ni écartées — rien ne part pour elles. */
+  dejaValidees: P[]
+}
+
+/** Ce que l'écran dit des pièces déjà validées de la sélection ; nul quand il n'y en a aucune. */
+export function phraseDesDejaValidees(n: number): string | null {
+  if (n === 0) return null
+  return accorderLeGroupe(n, 'pièce[s] de la sélection [est|sont] déjà validée[s] : rien ne part pour [elle|elles].')
 }
 
 /**
@@ -75,10 +83,14 @@ export function selectionDeLaValidation<P extends Piece>(
   selection: readonly P[], juge: JugeDeLaValidation, doublons: ReadonlyMap<string, readonly PiecePourDoublon[]>,
   exceptions: ExceptionsDeLaCategorie,
 ): SelectionDeLaValidation<P> {
-  const sansMontant = selection.filter((p) => p.montant_ttc == null)
-  const lot = validationEnLot(selection.filter((p) => p.montant_ttc != null), juge)
+  // UNE PIÈCE DÉJÀ VALIDÉE NE PART PAS (relecture du 12/12/2026). « Tout sélectionner » sous « Toutes » la prend : elle était
+  // comptée dans le bouton et envoyée à une mise à jour qui ne vise que les « à valider », puis l'écran la disait « pas
+  // validée » ; sans montant, ou devant G3, il la disait même « reste à valider ». Elle se met à part AVANT tout jugement.
+  const dejaValidees = selection.filter((p) => p.statut !== 'a_valider')
+  const aJuger = selection.filter((p) => p.statut === 'a_valider')
+  const sansMontant = aJuger.filter((p) => p.montant_ttc == null)
+  const lot = validationEnLot(aJuger.filter((p) => p.montant_ttc != null), juge)
   const aSignaler = lot.aValider.flatMap((piece) => {
-    if (piece.statut !== 'a_valider') return []
     const motifs: string[] = []
     // Les exceptions non lues valent « aucune » : la pièce est nommée, la phrase disant ce qui n'a pas pu être écarté.
     if (sansCategorieQuiCompte(piece, exceptions.piecesDesBiens ?? AUCUNE, exceptions.sources ?? AUCUNE)) {
@@ -94,6 +106,7 @@ export function selectionDeLaValidation<P extends Piece>(
     aValider: lot.aValider,
     ecartees: [...sansMontant.map((piece) => ({ piece, raison: RAISON_SANS_MONTANT })), ...lot.ecartees],
     aSignaler,
+    dejaValidees,
   }
 }
 

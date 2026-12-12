@@ -21,6 +21,8 @@ const faux = vi.hoisted(() => ({
   muet: {} as Record<string, number>,
   // Chaque mise à jour qui part : la table, la valeur, les identifiants visés.
   majs: [] as { table: string; valeur: unknown; ids: unknown[] }[],
+  // Posée, une mise à jour attend qu'elle se résolve avant de s'appliquer et de répondre : un enregistrement lent.
+  retenue: null as Promise<void> | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -63,10 +65,13 @@ vi.mock('../../lib/supabase', async () => {
           faux.majs.push({ table, valeur, ids: [...ids] })
           // Le serveur applique la mise à jour : la relecture qui suit la voit.
           // Ses filtres APPLIQUÉS (audit du 28/11/2026) : seules les lignes qu'ils laissent passer s'écrivent, et se rendent.
-          const visees = filtrer(faux.parTable[table] ?? [], predicats)
-          faux.parTable[table] = (faux.parTable[table] ?? []).map((l) => (visees.includes(l) ? { ...l, ...(valeur as object) } : l))
-          const rendues = visees.map((l) => ({ id: l.id }))
-          return Promise.resolve({ data: unique ? (rendues[0] ?? null) : rendues, error: null, count: rendues.length }).then(suite, echec)
+          const appliquer = () => {
+            const visees = filtrer(faux.parTable[table] ?? [], predicats)
+            faux.parTable[table] = (faux.parTable[table] ?? []).map((l) => (visees.includes(l) ? { ...l, ...(valeur as object) } : l))
+            const rendues = visees.map((l) => ({ id: l.id }))
+            return { data: unique ? (rendues[0] ?? null) : rendues, error: null, count: rendues.length }
+          }
+          return (faux.retenue ?? Promise.resolve()).then(appliquer).then(suite, echec)
         }
         if (operation !== 'select' || unique) return Promise.resolve({ data: null, error: null }).then(suite, echec)
         const toutes = filtrer(faux.parTable[table] ?? [], predicats)
@@ -127,6 +132,7 @@ const PIECES = [
 function poser() {
   faux.muet = {}
   faux.majs = []
+  faux.retenue = null
   faux.parTable = {
     pieces: PIECES.map((p) => ({ ...p })) as unknown as Record<string, unknown>[],
     factures_emises: [FACTURE],
@@ -281,6 +287,114 @@ describe('la pièce sans catégorie se nomme avant de partir', () => {
     expect(message).toContain('• ordinateur.pdf — sans catégorie : elle n’entre ni dans la 2035 ni au FEC, sauf si elle justifie un '
       + 'bien du registre, qui n’a pas été lu en entier')
     expect(validees()).toEqual([])
+  })
+})
+
+// RELECTURE DU 12/12/2026 : « Tout sélectionner » sous « Toutes » prend les pièces déjà validées. Le bouton les comptait,
+// la mise à jour les visait, et l'écran disait ensuite qu'elles « n'ont pas été validées […] la base ne l'a pas laissé
+// écrire », en les gardant sélectionnées. Désormais le bouton compte ce qui part, rien de faux ne se dit, la sélection se vide.
+describe('une pièce déjà validée dans la sélection', () => {
+  it('ne se compte pas dans le bouton, ne part pas, ne se dit pas « non validée », et quitte la sélection', async () => {
+    faux.parTable.pieces = faux.parTable.pieces.map((p) => (p.id === 'jumelle' || p.id === 'vente-nue' ? { ...p, statut: 'validee' } : p))
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre(false)
+    await toutSelectionner()
+    const bouton = screen.getByRole('button', { name: 'Valider la sélection (3 sur 5)' })
+    expect(screen.getByText('2 pièces de la sélection sont déjà validées : rien ne part pour elles.')).toBeTruthy()
+    await act(async () => { bouton.click(); bouton.click() })
+    await waitFor(() => expect(validees()).toEqual([['achat', 'exemplaire', 'declaree']]))
+    expect(alerte).not.toHaveBeenCalled()
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Valider la sélection/ })).toBeNull())
+  })
+
+  it('une sélection toute validée : le bouton n’envoie rien et le dit', async () => {
+    faux.parTable.pieces = faux.parTable.pieces.map((p) => ({ ...p, statut: 'validee' }))
+    rendre(false)
+    await toutSelectionner()
+    const bouton = screen.getByRole('button', { name: 'Valider la sélection (0 sur 5)' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    expect(screen.getByText('5 pièces de la sélection sont déjà validées : rien ne part pour elles.')).toBeTruthy()
+  })
+})
+
+// RELECTURE DU 12/12/2026 : « Tout désélectionner » se décidait sur le NOMBRE de cochées, égal à celui des lignes affichées.
+describe('« Tout sélectionner » juge les lignes affichées, pas un nombre', () => {
+  it('deux pièces cochées sous « À valider », puis deux autres affichées sous « Validées » : le bouton propose de les sélectionner', async () => {
+    faux.parTable.pieces = [
+      piece({ id: 'a1', type_piece: 'achat' }), piece({ id: 'a2', type_piece: 'achat' }),
+      piece({ id: 'v1', type_piece: 'achat', statut: 'validee' }), piece({ id: 'v2', type_piece: 'achat', statut: 'validee' }),
+    ] as unknown as Record<string, unknown>[]
+    rendre(false)
+    await act(async () => { (await screen.findByRole('button', { name: 'À valider' })).click() })
+    await toutSelectionner()
+    screen.getByRole('button', { name: 'Tout désélectionner' })
+    await act(async () => { screen.getByRole('button', { name: 'Validées' }).click() })
+    const bouton = screen.getByRole('button', { name: 'Tout sélectionner' })
+    await act(async () => { bouton.click() })
+    // Le geste coche les lignes affichées, et elles seules, comme hier : la sélection est celle qu'on voit.
+    screen.getByRole('button', { name: 'Tout désélectionner' })
+    expect(screen.getByRole('button', { name: 'Valider la sélection (0 sur 2)' })).toBeTruthy()
+  })
+})
+
+// RELECTURE DU 12/12/2026, un cas joué : un enregistrement lent de la fiche A, la fiche B ouverte entre-temps. La réponse de A
+// appelle `onClose` ; la fermeture du volet ne vise que l'ouverture qui l'occupe encore (lib/panneauDroit.ts), et B reste.
+describe('la fiche : une réponse pour une pièce quittée ne ferme pas la fiche courante', () => {
+  it('« Enregistrer sans valider » sur A, B ouverte pendant l’envoi : la fiche de B reste ouverte', async () => {
+    faux.parTable.pieces = [
+      piece({ id: 'pa', type_piece: 'achat', tiers: 'Fournisseur A' }), piece({ id: 'pb', type_piece: 'achat', tiers: 'Fournisseur B' }),
+    ] as unknown as Record<string, unknown>[]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre(false)
+    const ligneA = await screen.findByText('Fournisseur A')
+    await act(async () => { ligneA.click() })
+    const tiers = await screen.findByLabelText(/Tiers|Fournisseur/) as HTMLInputElement
+    const { fireEvent } = await import('@testing-library/react')
+    await act(async () => { fireEvent.change(tiers, { target: { value: 'Fournisseur A corrigé' } }) })
+    let liberer: () => void = () => {}
+    faux.retenue = new Promise<void>((r) => { liberer = r })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer sans valider' }).click() })
+    await act(async () => { screen.getByText('Fournisseur B').click() })
+    await waitFor(() => expect(screen.getByText('Justificatif 2 sur 2')).toBeTruthy())
+    await act(async () => { liberer(); await faux.retenue })
+    await waitFor(() => expect(faux.parTable.pieces.find((p) => p.id === 'pa')?.tiers).toBe('Fournisseur A corrigé'))
+    // La fiche de B est toujours là.
+    await waitFor(() => expect(screen.getByText('Justificatif 2 sur 2')).toBeTruthy())
+  })
+})
+
+// RELECTURE DU 12/12/2026 : la pièce changée ailleurs depuis sa lecture se refuse (rien d'écrasé), et le message disait « la liste
+// est relue : vérifiez la pièce, puis enregistrez de nouveau ». Mais la fiche garde la version qu'elle a lue : enregistrer de
+// nouveau se refusait encore, sans fin. Le message dit le remède qui marche — rouvrir la pièce —, et ce remède marche.
+describe('la fiche d’une pièce changée ailleurs depuis sa lecture', () => {
+  it('se refuse sans rien écraser, se refuse encore tant qu’elle reste ouverte, et s’enregistre une fois rouverte', async () => {
+    faux.parTable.pieces = [
+      piece({ id: 'pa', type_piece: 'achat', tiers: 'Fournisseur A' }), piece({ id: 'pb', type_piece: 'achat', tiers: 'Fournisseur B' }),
+    ] as unknown as Record<string, unknown>[]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const { fireEvent } = await import('@testing-library/react')
+    rendre(false)
+    const ligneA = await screen.findByText('Fournisseur A')
+    await act(async () => { ligneA.click() })
+    const tiers = await screen.findByLabelText(/Tiers|Fournisseur/) as HTMLInputElement
+    // Une autre session corrige la date de la pièce.
+    faux.parTable.pieces = faux.parTable.pieces.map((p) => (p.id === 'pa' ? { ...p, date_piece: '2026-06-03' } : p))
+    await act(async () => { fireEvent.change(tiers, { target: { value: 'Fournisseur A corrigé' } }) })
+    const enregistrer = () => act(async () => { screen.getByRole('button', { name: 'Enregistrer sans valider' }).click() })
+    await enregistrer()
+    const { PIECE_CHANGEE_DEPUIS } = await import('./FichePiece')
+    await waitFor(() => expect(screen.getByText(PIECE_CHANGEE_DEPUIS)).toBeTruthy())
+    expect(PIECE_CHANGEE_DEPUIS).toContain('rouvrez la pièce')
+    await enregistrer()
+    await waitFor(() => expect(faux.majs.filter((m) => m.table === 'pieces')).toHaveLength(2))
+    expect(faux.parTable.pieces.find((p) => p.id === 'pa')).toMatchObject({ tiers: 'Fournisseur A', date_piece: '2026-06-03' })
+    // Rouverte : la fiche lit la version relue, et l'enregistrement passe.
+    await act(async () => { screen.getByText('Fournisseur B').click() })
+    await act(async () => { screen.getAllByText('Fournisseur A')[0].click() })
+    await waitFor(() => expect(screen.getByText(/Justificatif \d sur 2/)).toBeTruthy())
+    await act(async () => { fireEvent.change(screen.getByLabelText(/Tiers|Fournisseur/), { target: { value: 'Fournisseur A corrigé' } }) })
+    await enregistrer()
+    await waitFor(() => expect(faux.parTable.pieces.find((p) => p.id === 'pa')).toMatchObject({ tiers: 'Fournisseur A corrigé', date_piece: '2026-06-03' }))
   })
 })
 
