@@ -195,6 +195,27 @@ describe('StatutTvaCard — choisir le statut de TVA du dossier', () => {
     expect(faux.ecritures).toHaveLength(0)
   })
 
+  // UN STATUT RELU REPART DE LUI (relecture adverse du 12/12/2026) : le choix de la carte s'initialisait une fois, au montage. Le
+  // dossier relu entre-temps (un régime refusé « relu : recommencez », le statut changé ailleurs), « Changer le statut » rouvrait
+  // sur l'ANCIEN statut, déjà marqué « modifié » : un clic sur « Enregistrer », sans rien choisir, le rétablissait. Rouge sur le
+  // code d'avant.
+  it('« Changer le statut » repart du statut reçu, même relu après le montage : rien de choisi, rien à enregistrer', () => {
+    // `monter` remet les faux à zéro (les accès lus d'un dossier exonéré compris) ; la carte se rend ensuite seule, pour changer
+    // ses propriétés comme la page le fait à la relecture.
+    monter('franchise')
+    const propsDuDossierRelu = {
+      dossierId: 'd1', statut: 'exonere' as const, article: 'cgi_261_4_1' as const, numeroTvaAttribue: false, siret: SIRET_VENDEUR,
+      onStatutUpdated: () => {}, versionDuDossier: '2026-11-30T08:00:00Z', onDossierARelire: () => {},
+    }
+    cleanup()
+    const { rerender } = render(<StatutTvaCard {...propsDuDossierRelu} statut="franchise" article={null} />)
+    rerender(<StatutTvaCard {...propsDuDossierRelu} />)
+    fireEvent.click(bouton('Changer le statut'))
+    expect(bouton('Exonéré (art. 261 à 261 E du CGI)').getAttribute('aria-pressed')).toBe('true')
+    expect(enregistrer()).toHaveProperty('disabled', true)
+    expect((screen.getByLabelText('Article de l’exonération') as HTMLSelectElement).value).toBe('cgi_261_4_1')
+  })
+
   it('un refus de la base se dit, l’édition reste ouverte, et un nouvel essai part', async () => {
     const rendus = monter(null)
     faux.refus = 'new row violates row-level security policy'

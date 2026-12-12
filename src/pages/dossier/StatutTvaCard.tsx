@@ -122,11 +122,17 @@ export default function StatutTvaCard({
   const avisCaisse = prevu == null ? null : avisDuStatutSousLaCase(statut, prevu.statut_tva, acces)
   const refuseParLaCaisse = avisCaisse?.etat === 'refuse'
 
-  function annuler() {
+  // Le choix repart de ce que la carte REÇOIT : initialisé au montage seulement, il gardait le statut d'avant une relecture du
+  // dossier, et « Enregistrer », déjà offert, l'aurait rétabli sans que rien soit choisi (relecture adverse du 12/12/2026).
+  function repartirDuStatutRecu() {
     setChoix(statut)
     setArticleChoisi(article)
     setNumeroChoisi(numeroTvaAttribue)
     setErreur(null)
+  }
+
+  function annuler() {
+    repartirDuStatutRecu()
     setEdition(false)
   }
 
@@ -191,7 +197,7 @@ export default function StatutTvaCard({
             </p>
           )}
           <button type="button" className="btn btn-outline btn-sm" style={{ marginTop: 10 }}
-            onClick={() => { setOuverture((n) => n + 1); setEdition(true) }}>
+            onClick={() => { repartirDuStatutRecu(); setOuverture((n) => n + 1); setEdition(true) }}>
             Changer le statut
           </button>
         </>

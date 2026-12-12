@@ -917,7 +917,14 @@ export default function TvaTab({
               </p>
             ))}
 
-            {ca3.neant ? (
+            {ca3.neant && lectureIncomplete ? (
+              // Le vide est une affirmation (relecture adverse du 12/12/2026) : sur une lecture partielle, « néant » dirait de la
+              // période ce que la lecture ne prouve pas — le bandeau du haut dit laquelle manque.
+              <p className="error-text">
+                Aucune case ne porte de montant dans ce qui a pu être lu : une lecture est incomplète, ce n’est pas une
+                déclaration « néant ». Rechargez la page.
+              </p>
+            ) : ca3.neant ? (
               <p><strong>Déclaration « néant »</strong> : aucune case à remplir (cochez la case néant, 0010).</p>
             ) : (
               // Repliée en fiches sous 520 pixels de carte (08/10/2026) : sur téléphone, la colonne du montant — ce qu'on
@@ -1258,7 +1265,11 @@ export default function TvaTab({
                 <thead><tr><th>Compte</th><th>Libellé</th><th>Débit</th><th>Crédit</th></tr></thead>
                 <tbody>
                   {liquidation.length === 0 ? (
-                    <tr><td colSpan={4} className="muted">Rien à liquider : la période ne porte aucune TVA.</td></tr>
+                    <tr><td colSpan={4} className="muted">
+                      {lectureIncomplete
+                        ? 'Aucune TVA à liquider dans ce qui a pu être lu : une lecture est incomplète.'
+                        : 'Rien à liquider : la période ne porte aucune TVA.'}
+                    </td></tr>
                   ) : liquidation.map((l) => (
                     <tr key={l.compte}>
                       <td>{l.compte}</td>
