@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -10,6 +10,9 @@ import PanneauDroit from './PanneauDroit'
 import { signalerMajDossiers } from '../lib/listeDossiers'
 import { usePanneauDroit } from '../lib/panneauDroit'
 import { reponseDesModules } from '../test/modulesDuCabinet'
+import { MOTS_DU_REFUS } from '../lib/modulesDuCabinet'
+import { motsDuCabinet } from '../lib/espaceVentes'
+import { ModulesFournis, type EtatDesModules } from '../context/ModulesOuverts'
 import * as useAuthImporte from '../context/AuthContext'
 import { usePublierLeModeDuDossier } from '../context/ModeDuDossierOuvert'
 
@@ -201,9 +204,11 @@ function EcranAvecPrecedent({ texte }: { texte: string }) {
   )
 }
 
-async function afficher(chemin: string) {
+// `modules` : l'état des modules du cabinet que la coque lit ; sans lui, celui des tests d'écran (src/test/ecrans.ts, tout ouvert).
+async function afficher(chemin: string, modules?: EtatDesModules) {
+  const coque = (enfant: ReactNode) => (modules ? <ModulesFournis etat={modules}>{enfant}</ModulesFournis> : enfant)
   await act(async () => {
-    render(
+    render(coque(
       <MemoryRouter initialEntries={[chemin]}>
         <Routes>
           <Route element={<Layout />}>
@@ -225,7 +230,7 @@ async function afficher(chemin: string) {
           </Route>
         </Routes>
       </MemoryRouter>,
-    )
+    ))
   })
 }
 
@@ -591,6 +596,26 @@ describe('Barre latérale — la navigation du client', () => {
       const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
       expect(within(menu).getByRole('link', { name: /Ma simulation/ })).toBeTruthy()
     })
+  })
+
+  // LES OPTIONS DU CABINET ILLISIBLES (relecture adverse du 12/12/2026) : le praticien, sur un réseau mobile qui se coupe à la
+  // connexion, lisait « Les options du cabinet n’ont pas pu être lues : seul le socle s’affiche. » — les mots de l'éditeur, en
+  // tête de chaque écran, sans lui dire quoi faire. L'état d'une lecture ratée est fourni à la coque.
+  const ILLISIBLES: EtatDesModules = { etat: 'illisibles', ouverts: [], motif: 'TypeError: Failed to fetch' }
+  it('des options illisibles se disent au client à ses mots, jamais « le socle »', async () => {
+    await afficher('/accueil', ILLISIBLES)
+    const ligne = screen.getByText(MOTS_DU_REFUS.optionsIllisiblesDuClient)
+    expect(ligne.getAttribute('role')).toBe('status')
+    expect(screen.queryByText(MOTS_DU_REFUS.optionsIllisibles)).toBeNull()
+    expect(document.querySelector('.main')?.textContent).not.toMatch(/socle|options du cabinet/i)
+    expect(motsDuCabinet(MOTS_DU_REFUS.optionsIllisiblesDuClient)).toEqual([])
+  })
+
+  it('le cabinet, lui, garde sa phrase', async () => {
+    compte.role = 'cabinet'
+    await afficher('/dossiers', ILLISIBLES)
+    expect(screen.getByText(MOTS_DU_REFUS.optionsIllisibles)).toBeTruthy()
+    expect(screen.queryByText(MOTS_DU_REFUS.optionsIllisiblesDuClient)).toBeNull()
   })
 
   it('désigne l’accueil comme l’écran affiché', async () => {

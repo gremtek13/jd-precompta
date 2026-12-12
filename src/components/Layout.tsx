@@ -565,7 +565,12 @@ function Coque() {
             </div>
           )}
           {/* Les options du cabinet illisibles : le socle seul s'affiche, et cette ligne le dit (conception 56, § 2.3). */}
-          {modules.etat === 'illisibles' && <p className="error-text" role="status">{MOTS_DU_REFUS.optionsIllisibles}</p>}
+          {/* Au client, à ses mots : « le socle » et « les options du cabinet » sont ceux de l'éditeur (relecture adverse du 12/12/2026). */}
+          {modules.etat === 'illisibles' && (
+            <p className="error-text" role="status">
+              {role === 'client' ? MOTS_DU_REFUS.optionsIllisiblesDuClient : MOTS_DU_REFUS.optionsIllisibles}
+            </p>
+          )}
           {/* Une société, un montage. Changer de société ne quitte pas l'écran (même route), et un
               écran client resté monté gardait l'état de la précédente : ses réponses dans le
               formulaire de « Mes informations », qu'« Enregistrer » écrivait dans la nouvelle — ou

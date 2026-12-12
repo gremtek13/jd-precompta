@@ -47,6 +47,7 @@ import DerniersEnvoisAccueil, { type EnvoiDeLAccueil } from './DerniersEnvoisAcc
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { salutationDuClient } from '../lib/salutationDuClient'
 import { typo } from '../lib/typographie'
+import { forme } from '../lib/pluriel'
 import { LECTURES_DU_CLIENT_RESSERREES } from '../lib/caseDossier'
 import { filtreDeSesDepots, PHRASE_DE_TES_DEPOTS, phraseDeLaPorteeIllisible, TITRE_DE_TES_DEPOTS } from '../lib/lecturesDuClient'
 import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
@@ -625,7 +626,7 @@ export default function ClientHome() {
                 statut={nbManquant > 0 ? 'warning' : 'ok'}
                 taille={56}
                 epaisseur={6}
-                libelle={`${nbEnvoye} sur ${nbLus} points à jour`}
+                libelle={`${nbEnvoye} sur ${nbLus} ${forme(nbLus, 'point')} à jour`}
               />
             )}
           >

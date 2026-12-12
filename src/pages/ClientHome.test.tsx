@@ -447,6 +447,16 @@ describe('ClientHome — « Ce qu’il reste à envoyer » ne compte ni ne récl
     expect(screen.queryByText(/Ton dossier est à jour/)).toBeNull()
     expect(screen.getByText('Certains points n’ont pas pu être lus : recharge la page.')).toBeTruthy()
   })
+
+  // Relecture adverse du 12/12/2026 : l'anneau d'un seul point lu disait « 0 sur 1 points à jour » (lib/pluriel.ts, `forme`).
+  it('un seul point lu : l’anneau le dit au singulier', async () => {
+    poser({ clotures: [{ annee: 2025 }] })
+    for (const t of ['cotisations_declarees', 'lignes_bancaires']) faux.refusees.add(t)
+    monter()
+    await screen.findByText('Appels de cotisation 2026')
+    expect(screen.getAllByRole('link', { name: 'Envoyer' })).toHaveLength(1)
+    expect(screen.getByRole('img', { name: '0 sur 1 point à jour' })).toBeTruthy()
+  })
 })
 
 // Relecture adverse du 12/12/2026 (l'arrivée du premier praticien) : un stockage qui lève (Safari sous « Bloquer tous les
