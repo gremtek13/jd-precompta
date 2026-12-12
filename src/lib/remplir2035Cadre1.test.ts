@@ -24,7 +24,8 @@ const INSTANT = new Date('2026-12-04T10:00:00Z')
 // sans cadre, ou sans case déduite, le PDF doit rester celui-là, à l'octet près. Relevé de nouveau le 05/12/2026 : la relecture à
 // l'œil a déplacé la nature de l'activité (« Infirmier ») passé le filet de sa cellule (gabarit2035.ts) ; sans activité, le PDF
 // de ce jour est celui d'avant, à l'octet près (f6029eaa…, relevé sur les deux codes), seule l'activité a bougé.
-const HACHE_D_HIER = 'a9fd48d44aff570ca9d05882c4ddfdd4e0b76139b196f5a2f0122d369e8f5aba'
+// Relevée de nouveau le 12/12/2026 : le chiffre de la case étroite du SIRET (page 2) s'écrit à 7,5 points (`tailleDansLaCellule`), seul changement.
+const HACHE_D_HIER = '1a4a20ed4396aa08e54f0249438266e146f47606d225cf8ed1261ca62f66a2fd'
 
 interface Fragment { texte: string; x: number; y: number; largeur: number }
 
