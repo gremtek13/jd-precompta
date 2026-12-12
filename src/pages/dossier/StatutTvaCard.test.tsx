@@ -230,6 +230,19 @@ describe('StatutTvaCard — choisir le statut de TVA du dossier', () => {
     expect(rendus).toEqual([{ statut_tva: 'redevable', article_exoneration: null, assujetti_tva: true, numero_tva_attribue: false }])
   })
 
+  // Relecture adverse de l'onglet TVA (12/12/2026) : la réponse perdue n'est pas un échec. Le statut a pu s'écrire ; la page ne le
+  // tient pas, et la carte disait le message anglais du navigateur sans faire relire le dossier.
+  it('un statut parti sans réponse ne se dit pas « pas enregistré » : l’issue est inconnue, et le dossier se relit', async () => {
+    const rendus = monter(null)
+    faux.refus = 'TypeError: Load failed'
+    fireEvent.click(bouton('Redevable de la TVA'))
+    await act(async () => { enregistrer().click() })
+    expect(screen.getByText(/le statut de TVA est peut-être enregistré/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed|n’a pas pu être enregistré/)).toBeNull()
+    expect(faux.relectures).toBe(1)
+    expect(rendus).toHaveLength(0)
+  })
+
   // VERS-Q2, 30/11/2026 : la version du dossier (`updated_at`, tenue par la base) se retient, et celle que l'écriture rend se garde.
   it('deux enregistrements de suite passent : le second part de la version que le premier a rendue', async () => {
     const rendus = monter('redevable')
