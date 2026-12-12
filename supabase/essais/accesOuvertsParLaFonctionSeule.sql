@@ -108,17 +108,20 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
+        -- L'accès A d'abord, ouvert à un compte qu'aucune équipe ne compte : la préparée 46 (`acces_client_hors_de_l_equipe`,
+        -- ACCEQ) refuse au rôle du service l'accès d'un membre d'une équipe ; un client qui entre ensuite dans l'équipe garde
+        -- son accès (23Q2Q2-Q1).
         perform set_config('request.jwt.claims', '', true);
+        if e.avant = 'OUVRIR_A' then
+          execute replace(replace(replace(ouvrir_a, '{DT}', dt), '{A}', acces_a), '{CLIENT}', client);
+          perform set_config('request.jwt.claims', '', true);
+        end if;
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
         if e.profil = 'chef_simple' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
         elsif e.profil = 'membre' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id) values (dt::uuid, client::uuid);
-        end if;
-        if e.avant = 'OUVRIR_A' then
-          execute replace(replace(replace(ouvrir_a, '{DT}', dt), '{A}', acces_a), '{CLIENT}', client);
-          perform set_config('request.jwt.claims', '', true);
         end if;
         v_req := replace(replace(replace(replace(replace(e.requete, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{CHEF}', chef), '{CLIENT}', client);
         begin
