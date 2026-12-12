@@ -55,7 +55,7 @@ type Controle = (
   autorisation: string | null, apikey: string | null, cleSecrete: string, sessionRattachee: SessionRattachee,
 ) => Promise<boolean>
 type Egalite = (a: string, b: string) => boolean
-type Comptage = { count: number | null; error: { message: string } | null }
+type Comptage = { count: number | null; error: { message: string; code?: string } | null }
 type Rattachement = (comptes: Comptage[]) => boolean
 
 function blocAppelant(source: string): string {
@@ -207,7 +207,7 @@ describe.each(COPIES)('%s — la clé secrète se compare à temps constant', (_
 
 /** Le résultat d'un comptage `head: true`, tel que le client Supabase le rend. */
 const lu = (count: number): Comptage => ({ count, error: null })
-const refuse = (message = 'lecture refusée'): Comptage => ({ count: null, error: { message } })
+const refuse = (message = 'lecture refusée', code?: string): Comptage => ({ count: null, error: { message, ...(code ? { code } : {}) } })
 
 describe.each(COPIES)('%s — une session ne suffit pas, il faut un compte RATTACHÉ', (_slug, source) => {
   const { estRattache } = executer(blocAppelant(source))
@@ -231,8 +231,17 @@ describe.each(COPIES)('%s — une session ne suffit pas, il faut un compte RATTA
 
   it('sans rattachement lu, une lecture en échec LÈVE au lieu de refuser en silence', () => {
     // Refuser ici rendrait 401 — « connectez-vous » à quelqu'un qui l'est, sur une panne de la base.
-    expect(() => estRattache([lu(0), refuse('délai dépassé'), lu(0)])).toThrow(/invérifiable.*délai dépassé/)
+    expect(() => estRattache([lu(0), refuse('délai dépassé', '57014'), lu(0)])).toThrow(/invérifiable/)
     expect(() => estRattache([refuse(), refuse(), refuse()])).toThrow(/invérifiable/)
+  })
+
+  it('le refus dit le code de la base, jamais son message (anglais, il partait à l’écran) — relecture du 12/12/2026', () => {
+    const leve = (comptes: Comptage[]) => { try { estRattache(comptes); return '' } catch (e) { return (e as Error).message } }
+    expect(leve([lu(0), refuse('canceling statement due to statement timeout', '57014'), lu(0)]))
+      .toBe("Rattachement de l'appelant invérifiable (code 57014).")
+    // Un code qui n'en a pas la forme ne passe pas plus que le message.
+    expect(leve([refuse('permission denied', 'refus « Dupont »'), lu(0), lu(0)])).toBe("Rattachement de l'appelant invérifiable (code inconnu).")
+    expect(leve([refuse('permission denied'), lu(0), lu(0)])).toBe("Rattachement de l'appelant invérifiable (code inconnu).")
   })
 
   it('un rattachement lu suffit, même quand une autre lecture a échoué', () => {

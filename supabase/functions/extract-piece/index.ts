@@ -193,6 +193,21 @@ function json(body: unknown, status = 200) {
   })
 }
 
+// CE QUI PART À L'ÉCRAN OU AU JOURNAL QUAND QUELQUE CHOSE LÈVE (relecture adverse du 12/12/2026). Le `catch` de la fonction
+// rendait le message de toute erreur tel quel au navigateur — celui de Textract, de S3 ou de la base, en anglais —, et
+// journalisait l'erreur entière ; celui de la citation rendait et journalisait le message du modèle, qui peut citer le document
+// lu (une valeur de pièce, sur un dossier de santé un nom de patient). Seuls nos propres messages passent désormais : ceux
+// qu'on lève sous `ErreurDeLaLecture`, et ceux des blocs copiés (APPELANT, PAGINATION, CLÉS SUPABASE), reconnus un par un
+// dans le `catch`. Toute autre erreur se dit par son NOM (« UnsupportedDocumentException », « ThrottlingException ») et
+// son statut HTTP quand elle en porte un, jamais par son message.
+class ErreurDeLaLecture extends Error {}
+
+function nomDeLErreur(err: unknown): string {
+  const e = err !== null && typeof err === "object" ? err as { name?: unknown; status?: unknown } : {}
+  const nom = typeof e.name === "string" && /^[A-Za-z][A-Za-z0-9_]{0,60}$/.test(e.name) && e.name !== "Error" ? e.name : "erreur interne"
+  return typeof e.status === "number" && Number.isInteger(e.status) ? `${nom}, statut ${e.status}` : nom
+}
+
 interface TextractBlock {
   BlockType?: string
   Text?: string
@@ -370,8 +385,10 @@ async function citerChamps(texte: string, region: string, delaiMs: number): Prom
       console.error(`[extract-piece] citation des champs — ${erreur}`)
       return { ...vide, erreur }
     }
-    console.error("[extract-piece] citation des champs", err)
-    return { ...vide, erreur: err instanceof Error ? err.message : String(err) }
+    // Le nom et le statut seuls : le message du modèle peut citer le document (voir `ErreurDeLaLecture`).
+    const nom = nomDeLErreur(err)
+    console.error(`[extract-piece] citation des champs — le modèle n'a pas répondu (${nom})`)
+    return { ...vide, erreur: `le modèle de citation n'a pas répondu (${nom})` }
   } finally {
     clearTimeout(minuterie)
   }
@@ -1566,7 +1583,7 @@ async function detecterTextePdfAsync(
 ): Promise<TextractBlock[]> {
   const debutLecture = Date.now()
   const bucket = Deno.env.get("AWS_TEXTRACT_BUCKET")
-  if (!bucket) throw new Error("AWS_TEXTRACT_BUCKET non configuré — lecture multi-pages indisponible.")
+  if (!bucket) throw new ErreurDeLaLecture("AWS_TEXTRACT_BUCKET non configuré — lecture multi-pages indisponible.")
 
   const s3 = new S3Client({
     region,
@@ -1584,7 +1601,7 @@ async function detecterTextePdfAsync(
       new StartDocumentTextDetectionCommand({ DocumentLocation: { S3Object: { Bucket: bucket, Name: key } } }),
     )
     const jobId = start.JobId
-    if (!jobId) throw new Error("Textract n'a pas renvoyé d'identifiant de job.")
+    if (!jobId) throw new ErreurDeLaLecture("Textract n'a pas renvoyé d'identifiant de job.")
 
     // Sondage toutes les 2 s jusqu'à la borne que le gestionnaire a calculée, et NON pendant une
     // durée fixe : ce qui décide n'est pas « combien de temps on accepte d'attendre » mais « combien
@@ -1599,7 +1616,7 @@ async function detecterTextePdfAsync(
     }
 
     if (!page || page.JobStatus !== "SUCCEEDED") {
-      throw new Error(
+      throw new ErreurDeLaLecture(
         page?.JobStatus === "FAILED"
           ? "Textract n'a pas pu lire ce document (illisible ou format non pris en charge)."
           // « Réessaie » tout seul était un mauvais conseil : sur un document réellement long, une
@@ -1632,7 +1649,7 @@ async function detecterTextePdfAsync(
   } finally {
     // Filet de sécurité : même si la suppression échoue, une règle de cycle de vie sur le bucket
     // purge automatiquement le dossier tmp/ après 1 jour (voir configuration du bucket).
-    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })).catch((e) => console.error("Suppression S3 tmp échouée:", e))
+    await s3.send(new DeleteObjectCommand({ Bucket: bucket, Key: key })).catch((e) => console.error(`[extract-piece] retrait du fichier temporaire de S3 échoué (${nomDeLErreur(e)})`))
   }
 }
 
@@ -1689,10 +1706,15 @@ function egaliteConstante(a: string, b: string): boolean {
 // autre lecture a échoué ; sans rattachement lu, une lecture en échec LÈVE plutôt que de refuser en
 // silence — ne pas savoir n'autorise pas une dépense, mais un refus muet ferait passer une panne pour
 // un compte inconnu.
-function estRattache(comptes: { count: number | null; error: { message: string } | null }[]): boolean {
+// Le CODE de la base seul, jamais son message : anglais (« canceling statement due to statement timeout »), il partait tel
+// quel à l'écran par le `catch` d'extract-piece (relecture adverse du 12/12/2026).
+function estRattache(comptes: { count: number | null; error: { code?: unknown } | null }[]): boolean {
   if (comptes.some((c) => !c.error && (c.count ?? 0) > 0)) return true
   const erreur = comptes.find((c) => c.error)?.error
-  if (erreur) throw new Error(`Rattachement de l'appelant invérifiable : ${erreur.message}`)
+  if (erreur) {
+    const code = typeof erreur.code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(erreur.code) ? erreur.code : "inconnu"
+    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)
+  }
   return false
 }
 // ── FIN APPELANT ────────────────────────────────────────────────────────────────────────────────
@@ -1901,7 +1923,18 @@ Deno.serve(async (req: Request) => {
 
     return json(extraireChamps(blocks, lignes, citation))
   } catch (err) {
-    console.error(err)
-    return json({ error: err instanceof Error ? err.message : "Échec de l'extraction automatique." }, 500)
+    // Nos propres messages seuls (voir `ErreurDeLaLecture`) ; toute autre erreur par son nom, à l'écran comme au journal.
+    const nom = nomDeLErreur(err)
+    console.error(`[extract-piece] lecture interrompue (${nom})`)
+    const message = err instanceof Error ? err.message : ""
+    if (
+      err instanceof ErreurDeLaLecture || message === LECTURE_TROP_LONGUE_EN_PAGINANT ||
+      message.startsWith("Rattachement de l'appelant invérifiable") || /^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)
+    ) {
+      return json({ error: message }, 500)
+    }
+    return json({
+      error: `La lecture automatique du document a échoué (${nom}) : elle peut se relancer dans un instant, ou les champs se saisir à la main.`,
+    }, 500)
   }
 })

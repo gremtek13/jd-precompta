@@ -10,6 +10,7 @@ import {
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
   BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
+  RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS, TEXTRACT_EN_ANGLAIS, MODELE_QUI_CITE_LE_DOCUMENT, RETRAIT_DE_S3_REFUSE,
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
@@ -277,6 +278,10 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [[
       '    let citations: unknown = null\n    try {\n      citations = json ? JSON.parse(json) : null\n    } catch {\n      citations = null\n    }\n',
       '    const citations: unknown = json ? JSON.parse(json) : null\n',
+    ], [
+      // Le `catch` de la citation ne journalise plus que le nom de l'erreur (relecture du 12/12/2026) : seconde barrière, tombée aussi.
+      "    console.error(`[extract-piece] citation des champs — le modèle n'a pas répondu (${nom})`)\n",
+      '    console.error("[extract-piece] citation des champs", err)\n',
     ]],
     scenario: 'le modèle rend un JSON illisible : rien du document ne part au journal',
   },
@@ -286,6 +291,32 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'extract-piece', quoi: 'une citation d’une autre forme rendue à la vérification, qui perd toutes les autres',
     remplacements: [['    const verifiees = verifierCitations(enTexte, texte)\n', '    const verifiees = verifierCitations(citations, texte)\n']],
     scenario: 'le modèle rend un montant en nombre et une date en tableau : ces deux champs écartés, les autres citations gardées',
+  },
+  // RELECTURE ADVERSE D'EXTRACT-PIECE (12/12/2026) : le message de la base, d'AWS ou du modèle de nouveau rendu ou journalisé.
+  {
+    slug: 'extract-piece', quoi: 'le rattachement illisible rendu sous le message de la base',
+    remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", "    throw new Error(`Rattachement de l'appelant invérifiable : ${(erreur as { message?: unknown }).message}`)\n"]],
+    scenario: RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le message d’AWS rendu à l’écran',
+    remplacements: [['      err instanceof ErreurDeLaLecture || message', '      err instanceof Error || message']],
+    scenario: TEXTRACT_EN_ANGLAIS,
+  },
+  {
+    slug: 'extract-piece', quoi: 'l’erreur entière de nouveau journalisée',
+    remplacements: [['    console.error(`[extract-piece] lecture interrompue (${nom})`)\n', '    console.error(`[extract-piece] lecture interrompue (${nom})`, err)\n']],
+    scenario: TEXTRACT_EN_ANGLAIS,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le message du modèle rendu à la citation perdue',
+    remplacements: [["    return { ...vide, erreur: `le modèle de citation n'a pas répondu (${nom})` }", "    return { ...vide, erreur: `le modèle de citation n'a pas répondu (${(err as Error).message})` }"]],
+    scenario: MODELE_QUI_CITE_LE_DOCUMENT,
+  },
+  {
+    slug: 'extract-piece', quoi: 'le retrait de S3 journalisé avec son erreur entière',
+    remplacements: [['.catch((e) => console.error(`[extract-piece] retrait du fichier temporaire de S3 échoué (${nomDeLErreur(e)})`))', '.catch((e) => console.error("Suppression S3 tmp échouée:", e))']],
+    scenario: RETRAIT_DE_S3_REFUSE,
   },
   {
     slug: 'proposer-categorie', quoi: 'l’appel au modèle sans son délai',
@@ -1080,7 +1111,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'taux-change-bce', quoi: 'un rattachement illisible pris pour un refus',
-    remplacements: [["  if (erreur) throw new Error(`Rattachement de l'appelant invérifiable : ${erreur.message}`)\n", '']],
+    remplacements: [["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", '']],
     scenario: 'un rattachement illisible : 500 qui le dit, jamais un passage — corps non lu',
   },
   {
@@ -1747,8 +1778,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'taux-change-bce', quoi: 'le rattachement illisible rendu sous le message de la base',
-    remplacements: [['      return json({ erreur: "Rattachement de l\'appelant invérifiable : la base n\'a pas répondu, recommencez dans un instant." }, 500)',
-      '      return json({ erreur: message }, 500)']],
+    // Le bloc APPELANT ne lève plus que sous le code (relecture d'extract-piece, 12/12/2026) : le défaut fait tomber les deux barrières.
+    remplacements: [
+      ['      return json({ erreur: "Rattachement de l\'appelant invérifiable : la base n\'a pas répondu, recommencez dans un instant." }, 500)',
+        '      return json({ erreur: message }, 500)'],
+      ["    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)\n", "    throw new Error(`Rattachement de l'appelant invérifiable : ${(erreur as { message?: unknown }).message}`)\n"],
+    ],
     scenario: RATTACHEMENT_EN_ANGLAIS,
   },
   {

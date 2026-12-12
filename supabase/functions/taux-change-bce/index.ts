@@ -194,10 +194,15 @@ function egaliteConstante(a: string, b: string): boolean {
 // autre lecture a échoué ; sans rattachement lu, une lecture en échec LÈVE plutôt que de refuser en
 // silence — ne pas savoir n'autorise pas une dépense, mais un refus muet ferait passer une panne pour
 // un compte inconnu.
-function estRattache(comptes: { count: number | null; error: { message: string } | null }[]): boolean {
+// Le CODE de la base seul, jamais son message : anglais (« canceling statement due to statement timeout »), il partait tel
+// quel à l'écran par le `catch` d'extract-piece (relecture adverse du 12/12/2026).
+function estRattache(comptes: { count: number | null; error: { code?: unknown } | null }[]): boolean {
   if (comptes.some((c) => !c.error && (c.count ?? 0) > 0)) return true
   const erreur = comptes.find((c) => c.error)?.error
-  if (erreur) throw new Error(`Rattachement de l'appelant invérifiable : ${erreur.message}`)
+  if (erreur) {
+    const code = typeof erreur.code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(erreur.code) ? erreur.code : "inconnu"
+    throw new Error(`Rattachement de l'appelant invérifiable (code ${code}).`)
+  }
   return false
 }
 // ── FIN APPELANT ────────────────────────────────────────────────────────────────────────────────
