@@ -117,6 +117,8 @@ const faux = vi.hoisted(() => ({
   profession: null as string | null | undefined,
   // Une promesse qui retient le remplissage : de quoi cliquer deux fois pendant qu'il court.
   attente2035SD: null as Promise<void> | null,
+  // Un remplissage de la 2035-A/B qui échoue : l'écran dit l'échec et relâche son verrou.
+  echec2035: false,
   // Les mises à jour envoyées, table et valeurs : l'enregistrement d'un poste manquant.
   misesAJour: [] as { table: string; valeurs: unknown }[],
   // Ce que l'écran croit de qui regarde (`useAuth().isSuperAdmin`), et ce qu'en sait la BASE : la policy d'écriture
@@ -245,6 +247,7 @@ vi.mock('../../lib/remplir2035', () => ({
     cadre7: unknown,
     cadre1: unknown,
   ) => {
+    if (faux.echec2035) return Promise.reject(new Error('gabarit introuvable'))
     faux.exercicesRemplis.push(annee)
     faux.cadres7.push(cadre7)
     faux.cadres1.push(cadre1)
@@ -4357,5 +4360,62 @@ describe('ClotureTab — la déclaration 2035-SD', () => {
     await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
     expect(screen.queryByRole('button', { name: /Déclaration 2035-SD/ })).toBeNull()
     faux.formulaire2035SDOffert = true
+  })
+})
+
+// UNE SOURCE DE LA 2035 LUE EN PARTIE NE SE DIT PAS « AUCUNE 2035 » (relecture adverse de l'écran, 12/12/2026). Les sorties du
+// registre, les écritures de l'expert-comptable, la part personnelle des pièces et les véhicules aux frais réels retiennent tout le
+// calcul (`declarations` vide) : l'écran disait alors « Aucune 2035 à préparer pour l'instant », une affirmation du vide sur une
+// lecture partielle. Il dit désormais ce qui n'a pas été lu, comme pour la caisse et les ventes facturées.
+describe('ClotureTab — une source de la 2035 lue en partie', () => {
+  it('les sorties du registre lues en partie : le motif est dit, jamais « Aucune 2035 »', async () => {
+    poser({ sorties_d_immobilisations: 0 })
+    faux.parTable.sorties_d_immobilisations = [{ id: 's1', dossier_id: 'dossier-de-test' }]
+    monter()
+    await screen.findByText(/sorties du registre/)
+    expect(screen.queryByText(/Aucune 2035 à préparer/)).toBeNull()
+    expect(screen.queryByRole('button', { name: /Remplir le formulaire officiel/ })).toBeNull()
+  })
+  // Le PDF de la 2035-A/B : deux clics dans le même `act` n'en produisent qu'un (le verrou), et un échec se dit, le verrou relâché.
+  it('deux clics sur « Remplir le formulaire officiel » ne remplissent qu’une fois ; un échec se dit et se rejoue', async () => {
+    poser()
+    faux.exercicesRemplis = []
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => {
+        fireEvent.click(bouton)
+        fireEvent.click(bouton)
+      })
+      await waitFor(() => expect(faux.exercicesRemplis).toHaveLength(1))
+      faux.echec2035 = true
+      await act(async () => { fireEvent.click(bouton) })
+      await screen.findByText(/Génération du formulaire impossible|gabarit introuvable/)
+      faux.echec2035 = false
+      await act(async () => { fireEvent.click(bouton) })
+      await waitFor(() => expect(faux.exercicesRemplis).toHaveLength(2))
+    } finally {
+      faux.echec2035 = false
+      vi.restoreAllMocks()
+    }
+  })
+
+  // Le bouton, une fois le PDF produit, dit « Régénérer », le mot du reste de l'application (il disait « Regénérer »).
+  it('le formulaire produit, le bouton dit « Régénérer le formulaire », accentué', async () => {
+    poser()
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { fireEvent.click(bouton) })
+      await screen.findByRole('button', { name: /↻ Régénérer le formulaire/ })
+    } finally {
+      vi.restoreAllMocks()
+    }
   })
 })

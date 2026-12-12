@@ -1,3 +1,4 @@
+import { arrondirPourFormulaire } from '../../lib/cases2035'
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import VoletSocialCard from './VoletSocialCard'
@@ -246,6 +247,19 @@ describe('le volet social d’un praticien conventionné', () => {
     saisir(/Profession/, 'auxiliaire_medical')
     saisir(/Honoraires conventionnés/, '80000')
     expect(screen.getByText(/revenu brut social 59 999 €/)).toBeTruthy()
+  })
+
+  // UN EXERCICE VALIDÉ : le volet social part des cases à l'euro que la base garde, comme le report sur la déclaration des revenus
+  // juste au-dessus — jamais d'un nouvel arrondi des cases au centime, qui pourrait ne plus les retrouver (relecture du 12/12/2026).
+  it('un exercice validé : calcule sur le formulaire figé, celui que le report redit', async () => {
+    const valeurs = new Map([['AA', 80_000.4], ['BA', 20_000.6]])
+    const fige = arrondirPourFormulaire(valeurs, 2025)
+    fige.set('DD', 60_123)
+    render(<VoletSocialCard autresImpotsNonRendus={0} dossierId="d" annee={2025} valeurs={valeurs} formulaireValide={fige} blocage={null} />)
+    await act(async () => {})
+    saisir(/Profession/, 'auxiliaire_medical')
+    saisir(/Honoraires conventionnés/, '80000')
+    expect(screen.getByText(/revenu brut social 60 123 €/)).toBeTruthy()
   })
 
   // REL2035-Q1 (A), réponse du cabinet du 28/11/2026 : DD suit le renvoi (26) ; la part « autres impôts » se dit, non nulle seulement.
