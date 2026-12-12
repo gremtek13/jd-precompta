@@ -27,7 +27,7 @@
 //             https://www.boursobank.com/aide-en-ligne/banque/releves-et-documents-bancaires/question/comment-et-sous-quels-formats-puis-je-exporter-mes-mouvements-de-compte-et-de-carte-bancaire-26780
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { colonneDeLaDateDeValeur, detectColumnMapping, estUnSoldeCourant, lignesDeDonnees, parseCsv, parseMontantBancaire, refusDeLaDevise } from './csv'
+import { colonneDeLaDateDeValeur, detectColumnMapping, estUnSoldeCourant, lignesDeDonnees, parseCsv, parseMontantBancaire, refusDeLaDevise, refusDuDecoupage } from './csv'
 import {
   AUCUNE_DECISION, douteDuSens, interpreterReleve, partagerParMultiplicite, phraseDeLOrigineDesSoldes, phraseDesDatesUniverselles,
   phraseDesEcartees, phraseDuSoldeCourant, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, signatureMouvement,
@@ -67,7 +67,7 @@ function commeLEcran(o: Uint8Array, existantes: readonly MouvementSigne[] = []) 
     colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde, colDateValeur: colonneDeLaDateDeValeur(rows),
   }
   const releve = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
-  const refus = refusDesTableauxSuivants(donnees) ?? refusDeLaDevise(rows, donnees) ?? refusDuReglage(reglage)
+  const refus = refusDuDecoupage(texte) ?? refusDesTableauxSuivants(donnees) ?? refusDeLaDevise(rows, donnees) ?? refusDuReglage(reglage)
     ?? refusDesLignesATrancher(releve.aTrancher)
   const { nouvelles, dejaPresentes } = partagerParMultiplicite(releve.operations, existantes)
   return {

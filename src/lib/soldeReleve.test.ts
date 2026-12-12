@@ -67,6 +67,26 @@ describe('lignesDeSolde', () => {
   it('tient un tableau vide', () => {
     expect(lignesDeSolde([], mapping)).toEqual([])
   })
+
+  // Relecture adverse du 12/12/2026 : un débit qui s'arrête après son montant, sans la cellule vide du crédit (« 05/01/2026;CB
+  // PHARMACIE;12,50 » parmi des crédits « 06/01/2026;VIR;;45,00 »), était plus court qu'eux dès que les crédits étaient les
+  // plus nombreux, et pris pour un solde : la dépense ne s'importait pas. Il porte sa date, son libellé et son montant ; ce qui
+  // lui manque, la colonne du crédit, il n'en a pas besoin. Une ligne de solde, elle, n'a pas de libellé (le relevé réel).
+  it('ne prend pas pour un solde un débit qui omet la cellule vide du crédit', () => {
+    const debitCredit: ColumnMapping = { colDate: 0, colLibelle: 1, colMontant: 2, autresMontants: [2, 3], hasHeader: true }
+    expect(lignesDeSolde([
+      ['05/01/2026', 'CB PHARMACIE', '12,50'],
+      ['06/01/2026', 'VIR PATIENT A', '', '45,00'],
+      ['07/01/2026', 'VIR PATIENT B', '', '50,00'],
+      ['08/01/2026', 'VIR PATIENT C', '', '60,00'],
+    ], debitCredit)).toEqual([])
+    // Une ligne plus courte qui n'a pas de libellé reste un solde.
+    expect(lignesDeSolde([
+      ['01/01/2026', '', '1000,00'],
+      ['06/01/2026', 'VIR PATIENT A', '', '45,00'],
+      ['07/01/2026', 'VIR PATIENT B', '', '50,00'],
+    ], { ...debitCredit, colLibelle: 3, colMontant: 1, autresMontants: [1, 2] }).map((l) => l.index)).toEqual([0])
+  })
 })
 
 describe('controlerSolde', () => {

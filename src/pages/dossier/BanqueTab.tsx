@@ -8,7 +8,7 @@ import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
-import { colonneDeLaDateDeValeur, detectColumnMapping, lignesDeDonnees, parseCsv, refusDeLaDevise, type FormatDesMontants } from '../../lib/csv'
+import { colonneDeLaDateDeValeur, detectColumnMapping, lignesDeDonnees, parseCsv, refusDeLaDevise, refusDuDecoupage, type FormatDesMontants } from '../../lib/csv'
 import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDatesDeValeur } from '../../lib/dateDeValeur'
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import {
@@ -3209,6 +3209,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       return
     }
     setOfxQif(null)
+    // Un découpage qui perdrait des opérations sans rien dire (un guillemet jamais fermé, des montants coupés à la virgule) se
+    // refuse avant tout aperçu (`refusDuDecoupage`).
+    const refusDuFichier = refusDuDecoupage(texte)
+    if (refusDuFichier) {
+      setRows(null)
+      setError(refusDuFichier)
+      return
+    }
     const parsed = parseCsv(texte)
     if (parsed.length === 0) {
       setError('Fichier vide ou illisible.')

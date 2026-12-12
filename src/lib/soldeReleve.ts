@@ -100,7 +100,13 @@ export function lignesDeSolde(rows: string[][], mapping: ColumnMapping): LigneDe
   // point-virgule qu'il n'écrit pas après un débit (« …";45,60; » contre « …";;76,00; », OpenFlyers, « Modèle d'import de
   // relevé bancaire CSV Crédit Agricole avec point-virgule ») : quand les crédits étaient les plus nombreux — un praticien
   // payé par ses patients —, chaque débit, plus court d'une cellule vide, était pris pour un solde et ne s'importait pas.
-  const derniereLue = Math.max(mapping.colDate, mapping.colMontant, mapping.colLibelle, ...(mapping.autresMontants ?? []))
+  // Relecture adverse du 12/12/2026 : il lui manque une colonne qu'elle ne peut pas omettre — sa date, son libellé, ou toute
+  // colonne de montants. Un débit qui s'arrête après son montant, sans la cellule vide du crédit (« 05/01/2026;CB;12,50 »
+  // parmi des crédits « 06/01/2026;VIR;;45,00 »), ne manque que d'une colonne dont il n'a pas besoin : sous l'ancienne règle
+  // (une colonne lue au-delà de sa fin), il était pris pour un solde dès que les crédits étaient les plus nombreux.
+  const colonnesDesMontants = [mapping.colMontant, ...(mapping.autresMontants ?? [])]
+  const manqueUneColonneNecessaire = (row: readonly string[]) => row.length <= mapping.colDate || row.length <= mapping.colLibelle
+    || colonnesDesMontants.every((c) => row.length <= c)
 
   const trouvees: LigneDeSolde[] = []
   rows.forEach((row, index) => {
@@ -108,7 +114,7 @@ export function lignesDeSolde(rows: string[][], mapping: ColumnMapping): LigneDe
       trouvees.push({ index, motif: 'libellé de solde' })
       return
     }
-    if (row.length < largeurHabituelle && row.length <= derniereLue) {
+    if (row.length < largeurHabituelle && manqueUneColonneNecessaire(row)) {
       trouvees.push({ index, motif: 'ligne plus courte que les opérations' })
     }
   })

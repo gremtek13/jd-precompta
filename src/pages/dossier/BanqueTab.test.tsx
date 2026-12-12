@@ -6530,6 +6530,34 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
   })
 
+  // Relecture adverse du 12/12/2026 : deux découpages qui perdaient des opérations sans rien dire se refusent avant l'aperçu.
+  it('refuse, sans aperçu, un fichier à virgules dont les montants portent une virgule décimale sans guillemets', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    const texte = 'Date,Libellé,Montant\n02/01/2025,CB PHARMACIE,-45,20\n07/01/2025,VIR CPAM,120,00\n'
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([texte], 'releve.csv', { type: 'text/csv' })] } }) })
+    expect(await screen.findByText(/serait coupé en deux cellules/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
+  })
+  it('refuse, sans aperçu, un fichier dont un guillemet n’est jamais fermé ; un guillemet au milieu d’un libellé se lit', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    const ouvert = 'Date;Libellé;Montant\n02/01/2025;"CB DARTY;-45,20\n07/01/2025;VIR CPAM;120,00\n'
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([ouvert], 'releve.csv', { type: 'text/csv' })] } }) })
+    expect(await screen.findByText(/n’est jamais fermé/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
+    const bouton = await deposer('Date;Libellé;Montant\n02/01/2025;CB ECRAN 27" DARTY;-45,20\n07/01/2025;VIR CPAM;120,00\n'
+      + '08/01/2025;CB PNEU 17" NORAUTO;-60,10\n09/01/2025;CB PHARMACIE;-12,50\n', 4)
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([
+      ['CB ECRAN 27" DARTY', -45.2], ['VIR CPAM', 120], ['CB PNEU 17" NORAUTO', -60.1], ['CB PHARMACIE', -12.5],
+    ])
+  })
+
   // IMPREL-Q2 (A) : un fichier coupé en route, sans fin de ligne ni soldes, dont la dernière ligne est la seule sans décimales.
   const CSV_COUPE = 'Date;Libellé;Montant\n02/01/2025;CB PHARMACIE;-45,20\n03/01/2025;VIR CPAM;120,00\n04/01/2025;CB BOULANGERIE;-12'
   it('avertit d’une dernière ligne sans décimales dans un fichier sans fin de ligne ni soldes, sans refuser (IMPREL-Q2)', async () => {

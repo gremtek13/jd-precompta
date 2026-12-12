@@ -19,7 +19,7 @@ const ENTETE_SGML = (charset = '1252', encodage = 'USASCII') => [
   'COMPRESSION:NONE', 'OLDFILEUID:NONE', 'NEWFILEUID:NONE', '',
 ].join('\r\n')
 
-interface OperationFictive { type: string; date: string; montant: string; nom?: string; memo?: string }
+interface OperationFictive { type: string; date: string; montant: string; nom?: string; memo?: string; fitid?: string }
 
 // Un STMTRS au format SGML (feuilles non fermées), tel que l'exportent les banques françaises en « Money ».
 function stmtrsSgml(operations: readonly OperationFictive[], { devise = 'EUR', solde = '1234.56', au = '20261130' } = {}): string {
@@ -28,7 +28,7 @@ function stmtrsSgml(operations: readonly OperationFictive[], { devise = 'EUR', s
     '<BANKACCTFROM>', '<BANKID>99999', '<BRANCHID>00001', '<ACCTID>00012345678', '<ACCTTYPE>CHECKING', '</BANKACCTFROM>',
     '<BANKTRANLIST>', '<DTSTART>20261101', '<DTEND>20261130',
     ...operations.flatMap((o, i) => [
-      '<STMTTRN>', `<TRNTYPE>${o.type}`, `<DTPOSTED>${o.date}`, `<TRNAMT>${o.montant}`, `<FITID>FICTIF${i}`,
+      '<STMTTRN>', `<TRNTYPE>${o.type}`, `<DTPOSTED>${o.date}`, `<TRNAMT>${o.montant}`, `<FITID>${o.fitid ?? `FICTIF${i}`}`,
       ...(o.nom !== undefined ? [`<NAME>${o.nom}`] : []), ...(o.memo !== undefined ? [`<MEMO>${o.memo}`] : []), '</STMTTRN>',
     ]),
     '</BANKTRANLIST>',
@@ -322,5 +322,24 @@ describe('decoderReleve — l’UTF-16 (IMPREL-Q1)', () => {
   it('laisse l’UTF-8 et le windows-1252 comme hier, sans refus', () => {
     expect(decoderReleve(utf8(csv)).refus).toBeUndefined()
     expect(decoderReleve(octetsWindows1252('Date;Libellé\r\n')).refus).toBeUndefined()
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : l'identifiant d'une opération (FITID) est unique dans le relevé d'un compte (spécification
+// OFX, « Financial Institution Transaction ID »). Deux opérations identiques sous le MÊME identifiant sont presque toujours la
+// même, écrite deux fois par la banque (deux périodes qui se recouvrent dans un même export) : importées toutes deux, elle
+// entrait deux fois, sans rien dire — le dédoublonnage par multiplicité les garde, comme deux passages à la pharmacie.
+describe('un identifiant d’opération (FITID) répété', () => {
+  const pharmacie = { type: 'DEBIT', date: '20261103', montant: '-12.50', nom: 'CB PHARMACIE FICTIVE' }
+  it('dit, avant le clic, deux opérations identiques sous le même identifiant, sans en retirer aucune', () => {
+    const l = lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([
+      { ...pharmacie, fitid: 'F1' }, { ...pharmacie, fitid: 'F1' }, { type: 'CREDIT', date: '20261105', montant: '250.00', nom: 'VIR', fitid: 'F2' },
+    ])])))
+    expect(l.doutes).toEqual([expect.stringMatching(/^Une opération figure deux fois sous le même identifiant \(FITID\) : 03\/11\/2026 « CB PHARMACIE FICTIVE »/)])
+    expect(interpreter(l).operations).toHaveLength(3)
+  })
+  it('se tait sur deux opérations identiques sous deux identifiants, et sur un identifiant que la banque réutilise pour deux opérations différentes', () => {
+    expect(lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([{ ...pharmacie, fitid: 'F1' }, { ...pharmacie, fitid: 'F2' }])]))).doutes).toEqual([])
+    expect(lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([{ ...pharmacie, fitid: '0' }, { ...pharmacie, montant: '-3.10', fitid: '0' }])]))).doutes).toEqual([])
   })
 })

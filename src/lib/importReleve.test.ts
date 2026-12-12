@@ -247,6 +247,20 @@ describe('les exports des banques (fictifs)', () => {
     expect(r.releve.soldes).toEqual([{ date: '2025-03-01', montant: 1000 }, { date: '2025-03-31', montant: 1107.5 }])
   })
 
+  it('un débit qui omet la cellule vide du crédit s’importe, même quand les crédits sont les plus nombreux (12/12/2026)', () => {
+    const r = lire(utf8([
+      'Date;Libellé;Débit;Crédit',
+      '05/01/2026;CB PHARMACIE;12,50',
+      '06/01/2026;VIR PATIENT A;;45,00',
+      '07/01/2026;VIR PATIENT B;;50,00',
+      '08/01/2026;VIR PATIENT C;;60,00',
+    ].join('\n')))
+    expect(r.releve.operations.map((o) => [o.libelle, o.montant])).toEqual([
+      ['CB PHARMACIE', -12.5], ['VIR PATIENT A', 45], ['VIR PATIENT B', 50], ['VIR PATIENT C', 60],
+    ])
+    expect(r.releve.soldes).toEqual([])
+  })
+
   it('une ligne « SOLDE EN VOTRE FAVEUR » en Débit / Crédit est un solde, jamais un crédit', () => {
     const r = lire(utf8([
       'Date;Libellé;Débit;Crédit',
