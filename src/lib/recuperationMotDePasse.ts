@@ -1,4 +1,5 @@
 import { ADRESSE_DE_L_APPLICATION } from './identiteDuProduit'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 
 // « MOT DE PASSE OUBLIÉ » (demande du cabinet du 09/10/2026) : ce que l'écran de connexion demande, ce que le lien de
@@ -263,6 +264,11 @@ function sansReponse(t: ReturnType<typeof traits>): boolean {
   return t.nom === 'AuthRetryableFetchError' && t.statut === 0
 }
 
+// Ou l'exception brute du navigateur (« Failed to fetch », « Load failed ») qu'auth-js n'a pas enveloppée : la même issue inconnue.
+function sansReponseOuCoupee(erreur: unknown): boolean {
+  return sansReponse(traits(erreur)) || estUneCoupureDuReseau(erreur)
+}
+
 // Une panne du service lui-même : une passerelle en amont répond 502 (auth-js), ou 520 à 530 (celles d'un relais) et la requête
 // « à réessayer » porte « Bad Gateway » — que l'écran recopiait (relecture du 12/12/2026). Le 500 n'en est pas : il garde le message
 // du service, qui dit parfois un réglage à lire (un SMTP mal réglé, essai de `messageErreurDuLien`). Hors du bloc copié ci-dessous.
@@ -273,6 +279,17 @@ function serviceIndisponible(t: ReturnType<typeof traits>): boolean {
 const SERVICE_INDISPONIBLE = 'Le service de connexion est momentanément indisponible. Réessayer dans un instant.'
 
 const SANS_REPONSE = "Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer."
+
+// Une demande de lien sans réponse a pu partir : l'e-mail est peut-être déjà dans la boîte, et une seconde demande dans la minute se
+// heurte au débit du service. Dit sans nommer le compte : « peut-être », comme le message d'une demande acceptée (MESSAGE_LIEN_DEMANDE).
+const LIEN_SANS_REPONSE = "Le service de connexion n'a pas répondu : un e-mail est peut-être déjà parti. Regarder la boîte de réception "
+  + '(et les courriers indésirables) avant de redemander un lien ; sinon, vérifier la connexion à Internet, puis réessayer.'
+
+// Un mot de passe envoyé sans réponse a pu être changé : « réessayer » seul laissait croire à un échec, et la personne gardait l'ancien en
+// tête. Le même mot de passe, ressaisi, est alors refusé comme « déjà celui du compte » (`same_password`) : l'écran le prend pour fait
+// (`motDePasseDejaPris`), la phrase le dit d'avance.
+const MOT_DE_PASSE_SANS_REPONSE = "Le service de connexion n'a pas répondu : le mot de passe a peut-être été changé. Réessayer avec le même mot de passe : "
+  + "s'il est déjà celui du compte, l'application s'ouvre ; sinon, vérifier la connexion à Internet avant de renvoyer."
 
 /** Une erreur sans message lisible, dite sans tutoyer ni vouvoyer : l'écran d'avant la connexion sert le cabinet et le client. */
 const RAISON_INCONNUE = 'erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.'
@@ -286,7 +303,7 @@ export function messageErreurDuLien(erreur: unknown): string {
   const t = traits(erreur)
   if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes avant de redemander un lien.'
   if (t.code === 'email_address_invalid') return "Cette adresse e-mail n'est pas valide."
-  if (sansReponse(t)) return SANS_REPONSE
+  if (sansReponseOuCoupee(erreur)) return LIEN_SANS_REPONSE
   if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `Le lien n'a pas pu être demandé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
@@ -301,9 +318,26 @@ export function messageErreurDeConnexion(erreur: unknown): string {
   const t = traits(erreur)
   if (t.code === 'invalid_credentials' || (t.code === null && t.statut === 400)) return 'Adresse e-mail ou mot de passe incorrect.'
   if (tropDeDemandes(t)) return 'Trop de tentatives en peu de temps : patienter quelques minutes, puis réessayer.'
-  if (sansReponse(t)) return SANS_REPONSE
+  if (sansReponseOuCoupee(erreur)) return SANS_REPONSE
   if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `La connexion n'a pas pu se faire : ${messageErreur(erreur, RAISON_INCONNUE)}`
+}
+
+/**
+ * Vrai quand le changement de mot de passe est parti sans que l'on sache s'il a abouti : aucune réponse, ou une passerelle en amont qui
+ * a répondu à la place du service. L'écran retient alors le mot de passe envoyé (`motDePasseDejaPris`).
+ */
+export function changementDeMotDePasseIncertain(erreur: unknown): boolean {
+  return sansReponseOuCoupee(erreur) || serviceIndisponible(traits(erreur))
+}
+
+/**
+ * Vrai quand le service refuse le mot de passe parce que c'est déjà celui du compte (`same_password`), et que ce même mot de passe est
+ * parti plus tôt sans réponse : le premier envoi a abouti, le changement est fait. Un mot de passe jamais envoyé sans réponse garde son
+ * refus (« en choisir un autre »), comme hier.
+ */
+export function motDePasseDejaPris(erreur: unknown, motDePasse: string, envoyesSansReponse: ReadonlySet<string>): boolean {
+  return traits(erreur).code === 'same_password' && envoyesSansReponse.has(motDePasse)
 }
 
 /** L'erreur du changement de mot de passe. */
@@ -324,7 +358,7 @@ export function messageErreurDuMotDePasse(erreur: unknown): string {
     return "La session ouverte par le lien a expiré : se déconnecter, puis redemander un lien depuis l'écran de connexion."
   }
   if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes, puis réessayer.'
-  if (sansReponse(t)) return SANS_REPONSE
+  if (sansReponseOuCoupee(erreur)) return MOT_DE_PASSE_SANS_REPONSE
   if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `Le mot de passe n'a pas pu être changé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
@@ -364,7 +398,7 @@ export function messageErreurDuLienEnvoye(adresse: string, erreur: unknown): str
     return `Le service d'authentification refuse l'adresse ${adresse} comme invalide : aucun lien n'est parti.`
   }
   // Sans réponse, la demande a pu atteindre le service ou non : on ne le sait pas, et l'écran le dit.
-  if (sansReponse(t)) {
+  if (sansReponseOuCoupee(erreur)) {
     return `Le service de connexion n'a pas répondu : on ne sait pas si le lien est parti vers ${adresse}. `
       + 'Vérifiez la connexion à Internet, puis réessayez.'
   }
