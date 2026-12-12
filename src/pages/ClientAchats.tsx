@@ -21,7 +21,7 @@ import {
   phrasesDuBilan, releverMaPlateforme, type BilanDeLaReleve,
 } from '../lib/receptionParLeClient'
 import { accorderLeGroupe } from '../lib/pluriel'
-import { echecDUnGesteDuClient, RELEVE_COUPEE, type GesteDuClient } from '../lib/gesteDuClientCoupe'
+import { echecDUnGesteDuClient, gesteDuClientCoupe, paiementRetrouve, RELEVE_COUPEE, SANS_TRACE_APRES_LA_COUPURE, type GesteDuClient } from '../lib/gesteDuClientCoupe'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 
 // « MES ACHATS » (espace client, ligne 51.5, étape B5 ; la base : B4, `achats_du_client`). L'écran du client qui porte la case
@@ -98,10 +98,11 @@ export default function ClientAchats() {
     return () => { annule = true }
   }, [dossierId, moi])
 
-  async function relire(id: string, compte: string) {
+  async function relire(id: string, compte: string): Promise<MesAchatsLus> {
     const numero = ++derniereLecture.current
     const l = await lireMesAchats(id, compte)
     if (numero === derniereLecture.current) setLecture(l)
+    return l
   }
 
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
@@ -126,13 +127,29 @@ export default function ClientAchats() {
     ecritureEnCours.current = true
     setOccupe(true)
     setMessage(null)
+    // Une déclaration n'a aucune clé que la base dédoublonne : celles d'avant le geste servent à trancher une coupure.
+    const avant = new Set(entiere?.paiements.lignes.map((p) => p.id) ?? [])
+    const montant = montantSaisi(f.montant)
+    let coupee = false
     try {
       const { error } = await supabase.rpc('declarer_paiement_piece', {
-        p_piece_id: f.pieceId, p_date: f.date, p_moyen: f.moyen, p_montant: montantSaisi(f.montant),
+        p_piece_id: f.pieceId, p_date: f.date, p_moyen: f.moyen, p_montant: montant,
       })
-      conclure(f.pieceId, error, 'paiement', 'Ton paiement est déclaré à ton cabinet.', 'Ton paiement n’est pas déclaré')
+      if (error && estUneCoupureDuReseau(error)) coupee = true
+      else conclure(f.pieceId, error, 'paiement', 'Ton paiement est déclaré à ton cabinet.', 'Ton paiement n’est pas déclaré')
     } finally {
-      await relire(dossierId, moi)
+      const relue = await relire(dossierId, moi)
+      // La réponse perdue : le paiement est-il sur la facture ? Oui, c'est fait, et le formulaire se ferme ; non, sur une liste
+      // relue en entier, rien n'est écrit et le formulaire reste ; liste partielle, la phrase de la coupure et aucun geste.
+      if (coupee) {
+        const entiereRelue = relue.etat === 'lus' && relue.pieces.complete && relue.paiements.complete
+        if (entiereRelue && paiementRetrouve(avant, relue.paiements.lignes, moi, { pieceId: f.pieceId, date: f.date, moyen: f.moyen, montant })) {
+          setMessage({ pieceId: f.pieceId, genre: 'ok', texte: 'Ton paiement est déclaré à ton cabinet.' })
+          setFormulaire(null)
+        } else {
+          setMessage({ pieceId: f.pieceId, genre: 'erreur', texte: entiereRelue ? SANS_TRACE_APRES_LA_COUPURE.paiement : gesteDuClientCoupe('paiement') })
+        }
+      }
       ecritureEnCours.current = false
       setOccupe(false)
     }

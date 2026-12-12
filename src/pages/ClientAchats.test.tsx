@@ -7,7 +7,7 @@ import { AVOIR_SANS_GESTE, PAYEE_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuCl
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
 import { ACHATS_REGLES_ILLISIBLES, REGLEE_PAR_LE_RELEVE } from '../lib/achatsReglesParLeReleve'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
-import { gesteDuClientCoupe, RELEVE_COUPEE } from '../lib/gesteDuClientCoupe'
+import { gesteDuClientCoupe, RELEVE_COUPEE, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
 
 // « Mes achats » (étape B5), sous la case « Achats » : la lecture est mockée ; la base, par `rpc`. L'écran garde : rien avant
 // le retour ; aucune facture sur une lecture partielle ; la case retirée en base ; le vide d'une liste entière seulement ; les
@@ -144,7 +144,9 @@ describe('« Mes achats »', () => {
     expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
   })
 
-  it('une connexion coupée pendant « J’ai payé » ne se dit pas « pas déclaré », ni en anglais : le paiement est peut-être parti', async () => {
+  // « J'AI PAYÉ » DONT LA RÉPONSE SE PERD (lot 5, 12/12/2026) : la base ne dédoublonne pas une déclaration, et le formulaire resté
+  // ouvert laissait un second clic la déclarer deux fois. La liste relue tranche.
+  async function declarerCoupe() {
     faux.lecture = lecture([piece({})], [], ['p1'])
     render(<ClientAchats />)
     const c = await carte('facture-octobre.pdf')
@@ -152,9 +154,33 @@ describe('« Mes achats »', () => {
     fireEvent.change(within(c).getByLabelText('Moyen'), { target: { value: 'cheque' } })
     faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
     fireEvent.click(within(c).getByRole('button', { name: 'Déclarer ce paiement' }))
+    return c
+  }
+
+  it('une connexion coupée pendant « J’ai payé » que la liste relue ne retrouve pas : ni « pas déclaré », ni anglais ; le formulaire reste, et le dit', async () => {
+    const c = await declarerCoupe()
     await act(async () => { faux.retenir.forEach((r) => r()) })
-    expect(await screen.findByText(gesteDuClientCoupe('paiement'))).toBeTruthy()
+    expect(await screen.findByText(SANS_TRACE_APRES_LA_COUPURE.paiement)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/Load failed|n’est pas déclaré/)
+    expect((within(c).getByRole('button', { name: 'Déclarer ce paiement' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('une connexion coupée pendant « J’ai payé » que la liste relue retrouve : c’est fait, le formulaire se ferme, aucun second envoi', async () => {
+    const c = await declarerCoupe()
+    faux.lecture = lecture([piece({})], [paiement({ moyen: 'cheque', date_paiement: '2026-11-11', montant: 120.5 })], ['p1'])
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText('Ton paiement est déclaré à ton cabinet.')).toBeTruthy()
+    expect(within(c).queryByRole('button', { name: 'Déclarer ce paiement' })).toBeNull()
+    expect(faux.appels.filter((a) => a.nom === 'declarer_paiement_piece')).toHaveLength(1)
+  })
+
+  it('une connexion coupée pendant « J’ai payé », la liste relue en partie : rien ne tranche, la phrase de la coupure et aucun geste', async () => {
+    await declarerCoupe()
+    faux.lecture = lecture([piece({})], [], ['p1'], { paiements: lue([], false) })
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(/Tes factures d’achat n'ont pas pu être/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Déclarer ce paiement' })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
   })
 
   it('« Relever ma plateforme » coupée par le réseau le dit en français, et que la relève se refait', async () => {
