@@ -113,6 +113,16 @@ export async function lireSauvegarde(texte: string): Promise<SauvegardeDossier> 
     )
   }
 
+  // LA FORME DE CE QUE L'ÉCRAN ET LA RESTAURATION LISENT (relecture adverse du 12/12/2026). L'empreinte ne couvre que le contenu :
+  // un manifeste retouché ou mal écrit, sans `comptes` ou sans `horsPerimetre`, passait la lecture et faisait tomber l'écran de
+  // la restauration sur une erreur de JavaScript, en anglais, au lieu de le refuser ici ; une table du contenu qui n'est pas une
+  // liste de lignes (une chaîne de même longueur que son compte) passait aussi le contrôle des comptes.
+  const malFormes = champsMalFormes(enveloppe.manifeste, enveloppe.contenu)
+  if (malFormes.length > 0) {
+    throw new Error(`Ce fichier n'est pas une sauvegarde lisible : son manifeste ou son contenu est mal formé (${malFormes.join(', ')}). `
+      + 'Le fichier a été modifié ou mal écrit ; il ne se restaure pas.')
+  }
+
   const attendue = enveloppe.empreinte
   const calculee = await empreinte(serialiserCanonique(enveloppe.contenu))
   if (attendue !== calculee) {
@@ -147,4 +157,31 @@ export async function lireSauvegarde(texte: string): Promise<SauvegardeDossier> 
     contenu: enveloppe.contenu,
     ...(enveloppe.fichiers !== undefined ? { fichiers: enveloppe.fichiers } : {}),
   }
+}
+
+const estUnObjet = (v: unknown): v is Record<string, unknown> => v !== null && typeof v === 'object' && !Array.isArray(v)
+const listeDeTextes = (v: unknown): boolean => Array.isArray(v) && v.every((x) => typeof x === 'string')
+
+/** Les champs du manifeste et du contenu qui n'ont pas la forme que la lecture, l'écran et la restauration supposent ; vide sinon. */
+function champsMalFormes(manifeste: unknown, contenu: unknown): string[] {
+  const m = estUnObjet(manifeste) ? manifeste : {}
+  const fautes: string[] = []
+  if (typeof m.dossierId !== 'string' || m.dossierId.trim() === '') fautes.push('« dossierId »')
+  if (typeof m.dossierNom !== 'string') fautes.push('« dossierNom »')
+  if (typeof m.cabinetId !== 'string' || m.cabinetId.trim() === '') fautes.push('« cabinetId »')
+  if (typeof m.faiteLe !== 'string' || Number.isNaN(Date.parse(m.faiteLe))) fautes.push('« faiteLe »')
+  if (!estUnObjet(m.lignesParTable) || !Object.values(m.lignesParTable).every((n) => Number.isSafeInteger(n) && (n as number) >= 0)) {
+    fautes.push('« lignesParTable »')
+  }
+  // Ce que l'écran lit des comptes (`obligatoires`) ; le reste du manifeste que la restauration recalcule du contenu (les
+  // références externes, les liens perdus) n'est pas exigé : une sauvegarde d'avant qui l'écrirait autrement reste lisible.
+  if (!estUnObjet(m.comptes) || !listeDeTextes(m.comptes.obligatoires)) fautes.push('« comptes »')
+  if (!listeDeTextes(m.horsPerimetre)) fautes.push('« horsPerimetre »')
+  if (!estUnObjet(contenu)) fautes.push('le contenu')
+  else {
+    for (const [table, lignes] of Object.entries(contenu)) {
+      if (!Array.isArray(lignes) || !lignes.every(estUnObjet)) fautes.push(`la table « ${table} » du contenu`)
+    }
+  }
+  return fautes
 }

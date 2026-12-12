@@ -1,6 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SauvegardeCard from './SauvegardeCard'
+import { ATTESTATION_COUPEE } from '../../lib/sauvegardesTelechargees'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import type { LogosDuManifeste } from '../../lib/sauvegardeLogos'
 import { AVIS_APRES_LA_SAUVEGARDE, AVIS_AVANT_LA_SAUVEGARDE, type AuteurDeLaSauvegarde } from '../../lib/affectationsHorsDeLaSauvegarde'
 
@@ -134,6 +136,17 @@ describe('la sauvegarde téléchargée, attestée en base (SAUVQ1-Q1 (A))', () =
     expect(faux.telechargements).toBe(1)
     expect(faux.rendues).toHaveLength(1)
     expect(screen.getByText('sauvegarde_Atelier_fictif_2026-10-17.json')).toBeTruthy()
+  })
+
+  // Relecture adverse du 12/12/2026 : coupée avant la réponse, l'attestation disait « sa date n’a pas pu être gardée » suivi de la
+  // phrase de la coupure (« un enregistrement a peut-être abouti ») : deux affirmations contraires dans la même phrase.
+  it('une attestation coupée par le réseau dit l’issue inconnue, jamais « n’a pas pu être gardée »', async () => {
+    faux.attestation = { etat: 'refusee', message: COUPURE_AVANT_LA_REPONSE }
+    await sauvegarder()
+    const dit = await screen.findByTestId('attestation-de-la-sauvegarde')
+    expect(dit.textContent).toBe(ATTESTATION_COUPEE)
+    expect(dit.textContent).not.toMatch(/n’a pas pu être gardée|Failed to fetch/)
+    expect(faux.telechargements).toBe(1)
   })
 
   it('le drapeau baissé (la migration défaite) : rien ne se dit de l’attestation', async () => {

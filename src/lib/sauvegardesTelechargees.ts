@@ -88,6 +88,13 @@ export function raisonDeNePasAttester(s: { restaurable: boolean; logosManquants:
     + 'rappellera que depuis cet onglet ; ailleurs, elle rappellera la dernière sauvegarde complète.'
 }
 
+// UNE ATTESTATION COUPÉE AVANT LA RÉPONSE (relecture adverse du 12/12/2026). La base a pu garder la date sans que la réponse
+// revienne : la carte ne dit pas « n’a pas pu être gardée » (elle le disait, suivi de la phrase de la coupure, contraire), elle dit
+// l'issue inconnue et où la vérifier — la confirmation d'une suppression relit la dernière date gardée.
+export const ATTESTATION_COUPEE =
+  'La sauvegarde est téléchargée ; la connexion à internet s’est coupée avant que la base confirme sa date : elle est peut-être '
+  + 'gardée. La confirmation d’une suppression de ce dossier dira la dernière date gardée en base.'
+
 /** Un nombre de lignes que l'attestation accepte : un entier de 0 à la borne. */
 export function nombreDeLignesAccepte(nbLignes: number): boolean {
   return Number.isInteger(nbLignes) && nbLignes >= 0 && nbLignes <= NB_LIGNES_MAXIMUM

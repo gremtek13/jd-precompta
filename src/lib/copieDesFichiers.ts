@@ -78,8 +78,10 @@ export interface FichierACopier {
   horsDuDossier: boolean
 }
 
-export type PieceDeLaCopie = Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_path' | 'storage_hash' | 'lisible_path'>
-export type DocumentDeLaCopie = Pick<DocumentDivers, 'id' | 'created_at' | 'storage_path' | 'storage_hash'>
+// `nom_fichier` : le nom que le déposant a donné, dont SEULE l'extension sert (`extensionDuFichier`) ; facultatif pour qu'une source
+// qui ne le lit pas retombe sur l'extension du chemin, comme avant le 12/12/2026.
+export type PieceDeLaCopie = Pick<Piece, 'id' | 'date_piece' | 'created_at' | 'storage_path' | 'storage_hash' | 'lisible_path'> & { nom_fichier?: string | null }
+export type DocumentDeLaCopie = Pick<DocumentDivers, 'id' | 'created_at' | 'storage_path' | 'storage_hash'> & { nom_fichier?: string | null }
 export interface OriginalDeLaCopie { id: string; fichier_chemin: string | null; fichier_sha256: string | null }
 export interface DocumentDuCabinetDeLaCopie { id: string; chemin: string; sha256: string; type_mime: string | null }
 
@@ -114,9 +116,23 @@ function empreinteLisible(v: string | null | undefined): string | null {
   return SHA256_HEX.test(e) ? e : null
 }
 
+const EXTENSION = /\.([A-Za-z0-9]{1,5})$/
+
 function extension(chemin: string): string {
-  const m = /\.([A-Za-z0-9]{1,5})$/.exec(chemin)
+  const m = EXTENSION.exec(chemin)
   return m ? m[1].toLowerCase() : 'bin'
+}
+
+// L'EXTENSION DU NOM DÉPOSÉ D'ABORD, comme le pack (lib/packGenerator.ts, `pieceFileName`), relecture adverse du 12/12/2026. Depuis
+// PATIENT-Q2 (A), la clé du stockage tire son extension du TYPE que l'application a décidé (lib/cleDuFichier.ts) : l'original XML
+// d'une facture reçue par une plateforme se range en texte, sous une clé en `.txt`, et la copie le rendait en `.txt` quand le pack
+// le rend en `.xml`. Seule l'extension du nom sert, à la forme d'une extension (1 à 5 lettres ou chiffres : « x./evil » ou
+// « y.pdf:secret » ne passent pas) ; le nom lui-même n'entre jamais dans le ZIP. Sans extension lisible, celle du chemin.
+// Le manifeste ne change pas de forme : il porte le nom de chaque fichier dans le ZIP, et une copie déjà faite s'atteste par
+// l'empreinte de son propre texte.
+export function extensionDuFichier(nomFichier: string | null | undefined, chemin: string): string {
+  const m = EXTENSION.exec(nomFichier ?? '')
+  return m ? m[1].toLowerCase() : extension(chemin)
 }
 
 const EXTENSION_DU_TYPE: Record<string, string> = {
@@ -145,7 +161,7 @@ export function inventaireDuDossier(s: SourcesDuDossier): FichierACopier[] {
   // Les pièces : leur nom est celui du paquet d'archive (la PieceRef, un rang si deux pièces la partagent, dans l'ordre des
   // identifiants).
   for (const p of [...s.pieces].sort((a, b) => a.id.localeCompare(b.id))) {
-    const nom = nommer(`pieces/${referenceDUnePiece(p)}.${extension(p.storage_path)}`)
+    const nom = nommer(`pieces/${referenceDUnePiece(p)}.${extensionDuFichier(p.nom_fichier, p.storage_path)}`)
     fichiers.push({
       nature: 'piece', seau: 'pieces', chemin: p.storage_path, nom, attendue: empreinteLisible(p.storage_hash), ligne: p.id,
       horsDuDossier: hors(p.storage_path),
@@ -161,7 +177,7 @@ export function inventaireDuDossier(s: SourcesDuDossier): FichierACopier[] {
   for (const d of [...s.documents].sort((a, b) => a.id.localeCompare(b.id))) {
     fichiers.push({
       nature: 'document', seau: 'pieces', chemin: d.storage_path,
-      nom: nommer(`documents/${jourCompact(d.created_at)}-${d.id.slice(0, 8)}.${extension(d.storage_path)}`),
+      nom: nommer(`documents/${jourCompact(d.created_at)}-${d.id.slice(0, 8)}.${extensionDuFichier(d.nom_fichier, d.storage_path)}`),
       attendue: empreinteLisible(d.storage_hash), ligne: d.id, horsDuDossier: hors(d.storage_path),
     })
   }
@@ -321,6 +337,17 @@ export function manifesteDeLaCopie(e: EntreesDuManifeste): string {
     '',
   ].join('\n')
 }
+
+// UNE RÉPONSE DE LA BASE PERDUE PAR UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026). L'enregistrement de la copie et son
+// attestation ont pu aboutir sans que la réponse revienne : la carte disait « la copie ne s’est pas enregistrée : » suivi de la
+// phrase de la coupure (« un enregistrement a peut-être abouti »), deux affirmations contraires. Elle dit l'issue inconnue, et
+// où la lire : la carte relit la dernière copie, qui attend son manifeste si elle s'est enregistrée.
+export const ENREGISTREMENT_COUPE =
+  'Le ZIP est parti ; la connexion à internet s’est coupée avant que la base confirme l’enregistrement de la copie : elle est '
+  + 'peut-être enregistrée. Une fois le réseau revenu, si la carte dit qu’elle attend son manifeste, le recharger ; sinon, refaire la copie.'
+export const ATTESTATION_COUPEE =
+  'La connexion à internet s’est coupée avant que la base confirme l’attestation : le manifeste est peut-être reconnu. Une fois le '
+  + 'réseau revenu, la carte relue le dit ; si elle demande encore le manifeste, le recharger.'
 
 // ── Le manifeste rechargé (CFC-Q2 (B)) ─────────────────────────────────────────────────────────────────────────────────
 

@@ -19,6 +19,7 @@
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
 import { FACTURES_ASSURANCE_MALADIE_EN_BASE } from './importDuFactureAssuranceMaladie'
 import { accorder, accorderLeGroupe } from './pluriel'
+import { finDePhrase } from './messageErreur'
 
 /** Le dossier qu'une tentative de restauration a créé puis laissé inachevé. */
 export interface DossierPartiel {
@@ -78,6 +79,15 @@ export function descriptionDuRetrait(partiel: DossierPartiel): string {
   }
   phrases.push('Le fichier de sauvegarde ne change pas : la restauration pourra repartir une fois le dossier retiré.')
   return phrases.join('\n\n')
+}
+
+// UNE RELECTURE IMPOSSIBLE APRÈS UNE RESTAURATION ÉCRITE (relecture adverse du 12/12/2026). `verifierRestauration` relit le
+// dossier entier ; coupée par le réseau ou refusée, elle levait jusque dans le « La restauration a échoué » de l'écran, alors que
+// toutes les lignes étaient écrites : un nouvel essai aurait été refusé (« existe déjà »), sans que rien dise pourquoi.
+/** La restauration écrite en entier, sa relecture impossible : jamais « a échoué », le dossier est en base. */
+export function relectureImpossible(nom: string, ecrites: number, raison: string): string {
+  return `Restauration écrite (${accorderLeGroupe(ecrites, 'ligne[s] réinsérée[s]')}), mais sa relecture n’a pas pu se faire : ${finDePhrase(raison)} `
+    + `Le dossier « ${nom} » est en base : ne relancez pas la restauration, qui serait refusée ; ouvrez le dossier pour le vérifier.`
 }
 
 /** Ce que l'écran dit une fois la ligne du dossier rendue par la base comme supprimée. */
