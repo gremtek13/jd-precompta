@@ -501,7 +501,7 @@ const CONFIG_PA = {
   url_flux: 'https://pa.exemple.fr/afnor', url_jeton: 'https://pa.exemple.fr/oauth2/token', client_id: 'cabinet',
   client_secret: 'secret', organisation_id: 'ORG-1', portee: null,
 }
-const OPTIONS = { delaiMs: 5_000, maxJson: 100_000, maxFichier: 100_000, maxRedirections: 3 }
+const OPTIONS = { delaiMs: 5_000, maxJson: 100_000, maxFichier: 100_000, maxRedirections: 3, echeance: Number.POSITIVE_INFINITY }
 const reponseJson = (statutHttp: number, corps: unknown) =>
   new Response(JSON.stringify(corps), { status: statutHttp, headers: { 'content-type': 'application/json' } })
 

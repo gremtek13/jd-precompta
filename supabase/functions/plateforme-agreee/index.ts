@@ -74,6 +74,13 @@ const MAX_JSON_OCTETS = 2 * 1024 * 1024
 // Le plafond de la lecture d'une pièce (`extract-piece`) : une facture plus lourde se récupère sur la plateforme.
 const MAX_FICHIER_OCTETS = 10 * 1024 * 1024
 const MAX_REDIRECTIONS = 3
+// LE MUR DU RÉSEAU (relecture adverse du 12/12/2026) : chaque appel est borné à 25 s, mais une action en enchaîne plusieurs —
+// le jeton (deux formes), la description, l'original et la version lisible, chacun redirigé jusqu'à trois fois : neuf appels
+// et plus de 200 s au pire, quand la plateforme coupe la fonction à 150 s, sans un mot et en perdant tout — des fichiers
+// déposés sans pièce, une réponse jamais rendue. Aucun appel ne part donc après 120 s, et aucun ne dure au-delà : ce qui reste
+// (les dépôts, l'écriture de la pièce) tient dans les trente secondes d'après. Le relevé des statuts tenait déjà dans ce mur
+// (aucun téléchargement après 95 s, 25 s chacun).
+const MUR_DU_RESEAU_MS = 120_000
 // Le relevé des statuts du cycle de vie (bloc CYCLE DE VIE) fait tout dans l'appel, sous le même mur : la recherche
 // s'arrête à 40 s, aucun téléchargement ne commence après 95 s — chacun dure 25 s au plus —, et cinquante statuts au plus
 // se lisent par appel. Au-delà, le relevé le dit, et le suivant continue. Un statut tient en quelques kilo-octets : un
@@ -708,8 +715,13 @@ async function rechercherFlux<F extends { id: string; mis_a_jour: string }>(
     const reponse = await page(demande)
     const resultats = reponse !== null && typeof reponse === "object" ? reponse.results : undefined
     if (!Array.isArray(resultats)) return fin(n + 1, false, "la plateforme a rendu une page illisible")
+    // Une page plus longue que demandée — une plateforme qui ignore `limit` — ne se lit que jusqu'à la taille demandée : deux
+    // mégaoctets de JSON tiennent des milliers de flux, que l'écran recevrait tous, bien au-delà de ce qu'un import traite
+    // d'un coup (relecture adverse du 12/12/2026). La lecture s'arrête là, incomplète ; ce qui n'est pas lu ne compte pas
+    // dans le point de reprise, qui reste avant la dernière date lue.
+    const lus = resultats.length > bornes.taillePage ? resultats.slice(0, bornes.taillePage) : resultats
     const instantsPage: number[] = []
-    for (const brut of resultats) {
+    for (const brut of lus) {
       const lu = lecture.lire(brut)
       const instant = "flux" in lu ? instantMs(lu.flux.mis_a_jour) : lu.misAJour
       if (instant !== null) {
@@ -727,6 +739,9 @@ async function rechercherFlux<F extends { id: string; mis_a_jour: string }>(
       }
       vus.add(lu.flux.id)
       flux.push(lu.flux)
+    }
+    if (lus.length < resultats.length) {
+      return fin(n + 1, false, `la plateforme rend plus de ${bornes.taillePage} ${lecture.objets} par page : ${lecture.relance} pour la suite`)
     }
     const suite = typeof reponse.nextCursor === "string" && reponse.nextCursor !== "" ? reponse.nextCursor : null
     if (suite === null && resultats.length < bornes.taillePage) return fin(n + 1, true, null)
@@ -864,6 +879,9 @@ interface ReponseJson {
   redirection: boolean
 }
 
+// Un appel qui n'aurait pas une seconde devant lui ne part pas : il ne pourrait que s'interrompre.
+const RESTE_MINIMAL_D_UN_APPEL_MS = 1_000
+
 interface ReponseFichier {
   statut: number
   octets: Uint8Array | null
@@ -888,7 +906,7 @@ async function lireJson(reponse: Response, max: number): Promise<unknown> {
 function clientPlateforme(
   config: ConfigPlateforme,
   recuperer: (url: string, init: RequestInit) => Promise<Response>,
-  options: { delaiMs: number; maxJson: number; maxFichier: number; maxRedirections: number },
+  options: { delaiMs: number; maxJson: number; maxFichier: number; maxRedirections: number; echeance: number },
 ) {
   let jetonObtenu: string | null = null
   // L'organisation, quand une identité sert plusieurs entreprises : banqup publie l'en-tête « Organization-Id ». C'est
@@ -897,9 +915,13 @@ function clientPlateforme(
     ? { "Organization-Id": config.organisation_id }
     : {}
 
+  // `echeance` : l'instant (horloge de la fonction) après lequel plus rien ne part — le mur du réseau ; un appel n'en dépasse
+  // jamais le reste. Passé, l'appel se dit sans réponse, comme une plateforme muette.
   async function envoyer(url: string, init: RequestInit): Promise<Response | null> {
+    const reste = options.echeance - Date.now()
+    if (!(reste >= RESTE_MINIMAL_D_UN_APPEL_MS)) return null
     try {
-      return await recuperer(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(options.delaiMs) })
+      return await recuperer(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(Math.min(options.delaiMs, reste)) })
     } catch {
       return null
     }
@@ -3746,6 +3768,46 @@ export function cheminsRetires(demandes: readonly string[], rendus: readonly str
 }
 // ── FIN COPIE retraitDuDepot ─────────────────────────────────────────────────────────────────────────────────────────
 
+// LA CLÉ D'UN FICHIER DÉPOSÉ NE REPREND PAS SON NOM (PATIENT-Q2 (A)) : l'original et la version lisible d'un achat reçu par
+// `recevoir_achat` se rangent sous `<dossier>/<horodatage>-<aléatoire>.<extension>`, jamais sous le nom que la plateforme
+// donne au flux (le nom d'un fichier choisi par l'émetteur, qui peut nommer une personne) ; le nom reste dans la ligne
+// (`nom_fichier`). Le bloc de src/lib/cleDuFichier.ts, copié au caractère près : cleDuFichierCopie.test.ts compare la copie.
+// ── DÉBUT COPIE cleDuFichier ─────────────────────────────────────────────────────────────────────────────────────────
+/** L'extension d'un fichier du seau des pièces, tirée du type décidé par l'application ; `null` pour un type qu'il n'admet pas. */
+function extensionDuTypeDeLaPiece(type: string): "pdf" | "jpg" | "png" | "csv" | "txt" | null {
+  const sansParametres = type.split(";")[0].trim().toLowerCase()
+  if (sansParametres === "application/pdf") return "pdf"
+  if (sansParametres === "image/jpeg") return "jpg"
+  if (sansParametres === "image/png") return "png"
+  if (sansParametres === "text/csv") return "csv"
+  if (sansParametres === "text/plain") return "txt"
+  return null
+}
+
+/** Trente-deux chiffres hexadécimaux tirés au hasard (128 bits), par le générateur cryptographique de la plateforme. */
+function identifiantAleatoireDuFichier(): string {
+  const octets = new Uint8Array(16)
+  crypto.getRandomValues(octets)
+  return Array.from(octets, (o) => o.toString(16).padStart(2, "0")).join("")
+}
+
+/**
+ * La clé d'un fichier déposé au seau des pièces : `<dossier>/<sous-dossier>/<horodatage>-<aléatoire>.<extension>`, sans le
+ * nom du fichier. `sousDossier` : `documents` pour un avis de cotisation, rien sinon. Un type que le seau n'admet pas LÈVE :
+ * la clé ne se compose qu'après les bornes du seau, qui l'ont déjà refusé.
+ */
+function cleDuFichierDepose(
+  dossierId: string, horodatage: number, type: string, sousDossier: "documents" | null = null,
+  aleatoire: string = identifiantAleatoireDuFichier(),
+): string {
+  const extension = extensionDuTypeDeLaPiece(type)
+  if (extension === null) throw new Error(`Type de fichier sans extension connue pour le seau des pièces : ${type}`)
+  if (!/^[0-9a-f]{32}$/.test(aleatoire)) throw new Error("L'identifiant aléatoire d'un fichier tient en trente-deux chiffres hexadécimaux.")
+  if (!Number.isSafeInteger(horodatage) || horodatage < 0) throw new Error("L'horodatage d'un fichier est un entier positif.")
+  return `${dossierId}/${sousDossier === null ? "" : `${sousDossier}/`}${horodatage}-${aleatoire}.${extension}`
+}
+// ── FIN COPIE cleDuFichier ───────────────────────────────────────────────────────────────────────────────────────────
+
 // ── DÉBUT RÉCEPTION PAR LE CLIENT ────────────────────────────────────────────────────────────────────────────────────
 // La réception des factures d'ACHAT par l'accès « Achats » (espace client, ligne 51.5, étape B4r ; B4-Q1 à B4-Q3, tranchées
 // par le cabinet le 11/11/2026 à la recommandation). Deux actions hors de `QUI_PEUT_QUOI` (`RECEPTION_PAR_LE_CLIENT`) : elles
@@ -3823,13 +3885,6 @@ async function achatsDeLAppelant(
   }
   if (lu === null || typeof lu !== "object" || Array.isArray(lu)) return { illisible: "réponse d'une autre forme" }
   return { achats: (lu as Record<string, unknown>).achats === true }
-}
-
-// Un nom de fichier rendu chemin du seau, à la manière de `slugify` (src/lib/format.ts) : lisible, jamais une clé.
-function nomDeStockage(nom: string): string {
-  const net = nom.normalize("NFD").replace(/\p{M}/gu, "").replace(/[^a-zA-Z0-9.]+/g, "_").replace(/_+/g, "_")
-    .replace(/^_|_$/g, "")
-  return net === "" ? "facture" : net.slice(0, 120)
 }
 
 async function empreinteDe(octets: Uint8Array): Promise<string> {
@@ -4087,8 +4142,9 @@ async function recevoirUnAchat(
   const base = (lu.flux.nom ?? `facture ${flowId}`).trim()
   const nomFichier = base.toLowerCase().endsWith(".xml") ? base : `${base}.xml`
   const horodatage = Date.now()
-  const cheminOriginal = `${c.dossierId}/${horodatage}-${nomDeStockage(nomFichier)}`
-  const cheminLisible = lisible ? `${c.dossierId}/${horodatage}-${nomDeStockage(nomFichier.replace(/\.xml$/i, ""))}-lisible.pdf` : null
+  // La clé ne porte pas le nom du flux (PATIENT-Q2 (A), bloc cleDuFichier) : l'extension suit le type du dépôt.
+  const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")
+  const cheminLisible = lisible ? cleDuFichierDepose(c.dossierId, horodatage, "application/pdf") : null
   const { error: erreurOriginal } = await c.admin.storage.from("pieces").upload(cheminOriginal, new Blob([new Uint8Array(original.octets)], { type: "text/plain; charset=utf-8" }), { upsert: false })
   if (erreurOriginal) return json({ error: `La facture n'a pas pu être déposée (${erreurOriginal.message}).` }, 500)
   if (lisible && cheminLisible) {
@@ -4284,6 +4340,7 @@ Deno.serve(async (req: Request) => {
   // réception par le client emprunte. Rien ne s'ouvre ici.
   const plateformeDe = (connexion: ConnexionLue) => clientPlateforme(connexion, (url, init) => fetch(url, init), {
     delaiMs: DELAI_APPEL_MS, maxJson: MAX_JSON_OCTETS, maxFichier: MAX_FICHIER_OCTETS, maxRedirections: MAX_REDIRECTIONS,
+    echeance: debut + MUR_DU_RESEAU_MS,
   })
   // La réception par l'accès « Achats » (bloc RÉCEPTION PAR LE CLIENT) a sa porte, la case « Achats », lue avant tout le reste.
   if (parLaReception) {

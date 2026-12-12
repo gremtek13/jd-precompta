@@ -3,7 +3,7 @@ import { supabase } from './supabase'
 import { extraireErreurFonction } from './invokeErreur'
 import { messageErreur } from './messageErreur'
 import { lireTout } from './lectureComplete'
-import { slugify } from './format'
+import { cleDuFichierDepose } from './cleDuFichier'
 import { hashFichier } from './extraction'
 import { chargerHashsExistants } from './importFichiers'
 import { enregistrerTexteOcr } from './texteOcr'
@@ -537,11 +537,13 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
 
   const nomFichier = nomDuFichier(flux, facture, original.nature)
   const horodatage = Date.now()
-  const chemin = `${ctx.dossierId}/${horodatage}-${slugify(nomFichier)}`
-  const cheminLisible = lisible ? `${ctx.dossierId}/${horodatage}-${slugify(nomFichier.replace(/\.(xml|pdf)$/i, ''))}-lisible.pdf` : null
   // Un original XML se dépose en TEXTE : ouvert depuis le stockage, il s'affiche tel qu'il est au lieu d'être
   // interprété par le navigateur (une feuille de style XSLT déclarée dedans y serait exécutée).
   const type = original.nature === 'xml' ? 'text/plain; charset=utf-8' : 'application/pdf'
+  // La clé ne porte pas le nom du fichier (PATIENT-Q2 (A), lib/cleDuFichier.ts) : celui d'un flux ou d'un numéro de facture
+  // peut nommer une personne ; il reste dans la ligne (`nom_fichier`). Relecture adverse du 12/12/2026.
+  const chemin = cleDuFichierDepose(ctx.dossierId, horodatage, type)
+  const cheminLisible = lisible ? cleDuFichierDepose(ctx.dossierId, horodatage, 'application/pdf') : null
   // Les bornes du seau des pièces (ligne 22.6), jugées pour les DEUX fichiers avant d'en déposer un : une version lisible
   // refusée après l'original laisserait un original à retirer. Le type est porté par le Blob lui-même — le SDK ignore
   // l'option `contentType` d'un Blob (lib/bornesStockage.ts). Pas définitif : la facture se retentera à la récupération
