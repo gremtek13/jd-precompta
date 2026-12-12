@@ -132,6 +132,19 @@ describe('calculerSituationIntermediaire', () => {
     expect(s.totauxParPoste.find(([p]) => p === 'Cotisations sociales personnelles')?.[1]).toBe(-680)
   })
 
+  it('des cotisations plus remboursées qu’appelées laissent leur poste négatif, comme la 2035', () => {
+    // RELECTURE ADVERSE DU 12/12/2026 : la 2035 garde la ligne 25 négative (declaration2035.test.ts, « des cotisations
+    // plus remboursées qu'appelées »), cet état « à ce jour » la jetait, et le remboursement de l'Urssaf disparaissait
+    // du résultat montré à la banque.
+    const cotisations = [
+      { id: 'a', dossier_id: 'd1', echeance: '2026-02-05', montant_appele: 100, montant_verse: null, montant_csg_crds: null },
+      { id: 'r', dossier_id: 'd1', echeance: '2026-03-05', montant_appele: -400, montant_verse: null, montant_csg_crds: null },
+    ] as CotisationDeclaree[]
+    const s = calculerSituationIntermediaire([], [], [], cotisationsComptees(cotisations, [], 'tresorerie'), '2026-01-01', '2026-06-30', true, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, SANS_BASCULE, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
+    expect(s.totauxParPoste.find(([p]) => p === 'Cotisations sociales personnelles')?.[1]).toBe(300)
+    expect(s.resultat).toBe(300)
+  })
+
   it('compte une échéance prélevée à la date et pour le montant du prélèvement', () => {
     // Une échéance du 28 juin prélevée le 2 juillet, pour 290 € au lieu des 300 appelés : hors d'un état
     // arrêté au 30 juin, dans celui du 31 juillet — la règle de la 2035 (lib/cotisationRapprochee.ts).

@@ -926,7 +926,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
 
   const totalAppele = cotisationsFiltrees.reduce((sum, c) => sum + c.montant_appele, 0)
   const totalVerse = cotisationsFiltrees.reduce((sum, c) => sum + (verseDe(c) ?? 0), 0)
-  const totalCsgDeductible = cotisationsFiltrees.reduce((sum, c) => sum + (csgDeductible(c) ?? 0), 0)
+  // LA PART DÉDUCTIBLE DU TOTAL, arrondie une fois, comme BV (`partCsgNonDeductible`, lib/declaration2035.ts) : la somme des
+  // parts arrondies ligne à ligne s'en écartait de quelques centimes (relecture adverse du 12/12/2026). Le total de CSG-CRDS
+  // s'additionne en centimes entiers, dans le sens de chaque échéance ; une CSG-CRDS non saisie n'y entre pas.
+  const totalCsgDeductible = partDeductible(cotisationsFiltrees.reduce(
+    (centimes, c) => centimes + Math.round((csgDansLeSensDe(montantDeLEcheance(c), c) ?? 0) * 100), 0) / 100)
 
   return (
     <>
