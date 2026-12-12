@@ -351,7 +351,8 @@ describe('l’impression attend la vérification du logo figé', () => {
     await screen.findByAltText('Logo')
     expect(imprimer().disabled).toBe(false)
     expect(document.querySelector('[data-impression-retenue]')).toBeNull()
-    expect(raccourci()).toBe(true)
+    // L'écouteur du raccourci se retire dans le nettoyage d'un effet, qui suit le rendu : il se lit sous `waitFor`.
+    await waitFor(() => expect(raccourci()).toBe(true))
   })
 
   it('une vérification qui échoue ne retient pas l’impression : la facture s’imprime sans logo, sous l’avis qui le dit', async () => {
