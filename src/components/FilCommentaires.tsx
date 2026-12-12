@@ -47,9 +47,11 @@ export default function FilCommentaires(props: ProprietesFil) {
   // Verrou posé avant tout `await` : un double clic écrirait deux fois le même commentaire, et rien
   // ne permettrait ensuite d'en effacer un (pas d'UPDATE, suppression réservée au cabinet).
   const envoiEnCours = useRef(false)
-  // Celui-ci n'est PAS un verrou, et ne doit pas être « corrigé » en `useRef` : une suppression est
-  // idempotente, deux clics retirent la même ligne. C'est l'état visuel qui dit que l'appel est
-  // parti, sans quoi un réseau lent ressemble à un bouton mort.
+  // Le verrou du retrait (relecture du 12/12/2026) : le retrait lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`), et le second
+  // envoi du même rendu, ne la trouvant plus, faisait dire « n'a pas été retiré » d'un commentaire bien parti. L'état
+  // `suppressionEnCours`, lui, n'est que visuel : il dit que l'appel est parti, sans quoi un réseau lent ressemble à un
+  // bouton mort.
+  const retraitEnCours = useRef(false)
   const [suppressionEnCours, setSuppressionEnCours] = useState<string | null>(null)
 
   async function envoyer() {
@@ -73,14 +75,20 @@ export default function FilCommentaires(props: ProprietesFil) {
       + 'remplacera. Pour corriger une précision inexacte, en ajouter une nouvelle vaut mieux : le '
       + 'fil garde alors les deux, avec leur date.',
     )) return
-    setErreur(null)
-    setSuppressionEnCours(commentaire.id)
-    const message = await supprimerCommentaire(commentaire.id)
-    setSuppressionEnCours(null)
-    // L'échec d'une suppression que l'utilisateur vient de confirmer se DIT. Muet, il laisse la
-    // ligne en place sans un mot, et le réflexe — recliquer — rend le même silence.
-    if (message) { setErreur(`Le commentaire n'a pas été retiré : ${message}`); return }
-    props.onSuppression(commentaire.id)
+    if (retraitEnCours.current) return
+    retraitEnCours.current = true
+    try {
+      setErreur(null)
+      setSuppressionEnCours(commentaire.id)
+      const message = await supprimerCommentaire(commentaire.id)
+      setSuppressionEnCours(null)
+      // L'échec d'une suppression que l'utilisateur vient de confirmer se DIT. Muet, il laisse la
+      // ligne en place sans un mot, et le réflexe — recliquer — rend le même silence.
+      if (message) { setErreur(`Le commentaire n'a pas été retiré : ${message}`); return }
+      props.onSuppression(commentaire.id)
+    } finally {
+      retraitEnCours.current = false
+    }
   }
 
   return (

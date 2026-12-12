@@ -465,7 +465,8 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
   // Verrou d'exécution en `useRef` : deux soumissions du même rendu ajoutaient deux fois le même mouvement, compté deux
   // fois dans un solde toujours recalculé depuis l'historique complet (`mouvements_cca` n'a d'unique que son identifiant).
   // La fenêtre RESTE ouverte sur ce qu'elle écrit : le verrou ne se relâche qu'après la relecture du compte, sans quoi un
-  // nouvel envoi partirait pendant qu'elle montre encore la liste et le solde d'avant.
+  // nouvel envoi partirait pendant qu'elle montre encore la liste et le solde d'avant. La suppression d'un mouvement le
+  // partage (voir `supprimer`).
   const ajoutEnCours = useRef(false)
   const mouvementAChange = useSaisieModifiee({ date, type, montant, libelle }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
@@ -507,14 +508,23 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
     // d'obtenir le même silence — le défaut déjà payé sur `SuperPdpModal.retirer()`.
     // Et le solde d'un compte courant est TOUJOURS recalculé depuis l'historique complet : une
     // ligne qu'on croit retirée et qui reste est un solde que le cabinet croit faux.
-    const { data: retire, error: erreurRetrait } = await supabase.from('mouvements_cca').delete().eq('id', m.id).select('id').maybeSingle()
-    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    if (error) {
-      setErreur(messageErreur(error, "Ce mouvement n'a pas pu être supprimé."))
-      return
+    // Sous le verrou de la fenêtre, celui de l'ajout, relâché après la relecture du compte (relecture du 12/12/2026) : le
+    // second envoi du même rendu, ne trouvant plus la ligne, faisait dire un refus d'un mouvement bien parti ; et ajouter
+    // et supprimer ne partent jamais ensemble sur le même solde.
+    if (ajoutEnCours.current) return
+    ajoutEnCours.current = true
+    try {
+      const { data: retire, error: erreurRetrait } = await supabase.from('mouvements_cca').delete().eq('id', m.id).select('id').maybeSingle()
+      const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (error) {
+        setErreur(messageErreur(error, "Ce mouvement n'a pas pu être supprimé."))
+        return
+      }
+      setErreur(null)
+      await onChanged()
+    } finally {
+      ajoutEnCours.current = false
     }
-    setErreur(null)
-    onChanged()
   }
 
   // `mouvements` arrive trié du plus récent au plus ancien (voir load()) — reconstitue le solde
