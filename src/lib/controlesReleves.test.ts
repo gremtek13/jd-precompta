@@ -10,7 +10,7 @@ import type { ControleSolde } from './soldeReleve'
 const etat = {
   appels: [] as { methode: string; table: string; ligne?: Record<string, unknown>; onConflict?: string }[],
   erreurEcriture: null as { message: string } | null,
-  erreurLecture: null as { message: string; code?: string } | null,
+  erreurLecture: null as { message: string } | null,
   lignes: [] as Record<string, unknown>[],
 }
 
@@ -123,13 +123,11 @@ describe('chargerRelevesIncoherents', () => {
     // Le piège déjà rencontré ailleurs dans ce projet : un `data` nul est indiscernable d'un « rien
     // trouvé ». Rendre une liste vide ferait passer une lecture refusée pour un dossier sain — soit
     // exactement le silence que ce contrôle existe pour rompre.
-    etat.erreurLecture = { message: 'permission denied', code: '42501' }
+    etat.erreurLecture = { message: 'permission denied' }
     // Le message porte désormais le motif rendu par `lireTout`, et il doit continuer de citer la
     // cause réelle : un refus RLS qui ressort en « lecture incomplète » sans dire pourquoi
-    // n'apprendrait rien à qui le lit. Depuis le 12/12/2026, la cause est le CODE de l'erreur, jamais
-    // le message du moteur (anglais, et nom de la table).
+    // n'apprendrait rien à qui le lit.
     await expect(chargerRelevesIncoherents('d1')).rejects.toThrow('Lecture des contrôles de relevé incomplète')
-    await expect(chargerRelevesIncoherents('d1')).rejects.toThrow('la base n’a pas rendu la suite de la liste, code 42501')
-    await expect(chargerRelevesIncoherents('d1')).rejects.not.toThrow('permission denied')
+    await expect(chargerRelevesIncoherents('d1')).rejects.toThrow('permission denied')
   })
 })

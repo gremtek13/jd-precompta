@@ -494,8 +494,7 @@ describe('FacturesTab — une lecture refusée', () => {
 
     await screen.findByText('La liste des factures n’a pas pu être lue.')
     expect(screen.queryByText('Aucune facture.')).toBeNull()
-    expect(screen.getByText(/la base n’a pas rendu la suite de la liste, code inconnu/)).toBeTruthy()
-    expect(document.body.textContent).not.toContain('JWT expired')
+    expect(screen.getByText(/JWT expired/)).toBeTruthy()
   })
 
   it("affirme en revanche « Aucune facture » sur un dossier qui n'en a vraiment aucune", async () => {

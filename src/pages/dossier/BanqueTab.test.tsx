@@ -1133,8 +1133,7 @@ describe('BanqueTab — les relevés déjà classés dans Documents', () => {
     reinitialiser()
     faux.erreurReleves = 'refus simulé'
     rendre()
-    expect(await screen.findByText(/Les relevés déjà classés dans Documents n'ont pas pu être lus en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
-    expect(document.body.textContent).not.toContain('refus simulé')
+    expect(await screen.findByText(/Les relevés déjà classés dans Documents n'ont pas pu être lus en entier \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
   })
 
   it('lus en entier, ils se taisent', async () => {

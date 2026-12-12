@@ -213,23 +213,10 @@ describe.each(['agent-comptable', 'superpdp-sync'])('la copie de lireTout dans %
     expect(copie).not.toBe(lireTout)
   })
 
-  // LA CAUSE D'UN REFUS DIVERGE, SEULE ET VOULUE (12/12/2026) : celle de src/ dit le CODE de l'erreur (son motif s'affiche à
-  // l'écran, jamais le message du moteur), les copies des Edge Functions gardent le message (leur motif part au modèle ou au
-  // journal, et aucune n'a été redéployée pour lui). Tout le reste — les lignes, `complete`, le motif jusqu'à « … ligne(s) : »
-  // et tout motif qui n'est pas un refus — se compare à l'identique.
-  const sansLaCauseDuRefus = (l: { lignes: number[]; complete: boolean; motif: string | null }) =>
-    ({ ...l, motif: l.motif?.replace(/^(lecture interrompue après \d+ lignes? : ).+$/s, '$1<cause>') ?? null })
-
   it.each(CAS)('se comporte comme celle de src/ — $nom', async ({ fabrique }) => {
     const attendu = await lireTout<number>(fabrique())
     const obtenu = await copie<number>(fabrique())
-    expect(sansLaCauseDuRefus(obtenu)).toEqual(sansLaCauseDuRefus(attendu))
-  })
-
-  it('la seule divergence est la cause d’un refus : la copie garde le message, src/ le code', async () => {
-    const fabrique = () => serveur([1, 2, 3, 4, 5], 2, { erreurApres: 2 })
-    expect((await copie<number>(fabrique())).motif).toBe('lecture interrompue après 2 lignes : refus du serveur')
-    expect((await lireTout<number>(fabrique())).motif).toBe('lecture interrompue après 2 lignes : la base n’a pas rendu la suite de la liste, code inconnu')
+    expect(obtenu).toEqual(attendu)
   })
 
   it('les deux bornes du bloc encadrent bien la boucle, pas seulement sa signature', () => {

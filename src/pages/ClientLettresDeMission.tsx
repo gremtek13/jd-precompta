@@ -3,8 +3,6 @@ import { useAuth } from '../context/AuthContext'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
 import { telechargerUnPdf } from '../lib/apercu'
-import { COUPURE_D_UNE_LECTURE, MORCEAU_NON_CHARGE, estUneCoupureDuReseau } from '../lib/coupureDuReseau'
-import { estUnMorceauPerime } from '../lib/morceauPerime'
 import { pdfDeLaLettre } from '../lib/pdfLettreDeMission'
 import { LIBELLE_MISSION, libelleDesHonorairesALEcran } from '../lib/lettresDeMissionVue'
 import {
@@ -51,12 +49,8 @@ export default function ClientLettresDeMission() {
       const octets = await pdfDeLaLettre(pdf.blocs, { empreinte: pdf.empreinte, instant: pdf.instant })
       const issue = telechargerUnPdf(octets, pdf.nom)
       if (!issue.ok) setMessage(issue.message)
-    } catch (e) {
-      // Une coupure dit la phrase d'une lecture (le tirage n'écrit rien), un morceau non chargé la sienne : « réessaie » n'y suffit
-      // pas quand le site a été republié (12/12/2026).
-      setMessage(estUnMorceauPerime(e) ? `Le PDF n’a pas pu être tiré. ${MORCEAU_NON_CHARGE}`
-        : estUneCoupureDuReseau(e) ? `Le PDF n’a pas pu être tiré : ${COUPURE_D_UNE_LECTURE}.`
-          : 'Le PDF n’a pas pu être tiré : réessaie, ou demande la lettre à ton cabinet.')
+    } catch {
+      setMessage('Le PDF n’a pas pu être tiré : réessaie, ou demande la lettre à ton cabinet.')
     } finally {
       telechargement.current = false
       setOccupe(false)

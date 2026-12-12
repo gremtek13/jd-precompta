@@ -1,5 +1,4 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { COUPURE_D_UNE_LECTURE, MORCEAU_NON_CHARGE } from '../../lib/coupureDuReseau'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import { motsDuRefus, REFUS_DE_LA_PROPOSITION } from '../../lib/lettresDeMission'
@@ -179,29 +178,6 @@ describe('la carte des lettres de mission', () => {
     expect(pdf.telecharges).toHaveLength(1)
     expect(screen.getByRole('alert').textContent).toMatch(/^Le PDF de la lettre n’a pas pu être tiré/)
     expect((screen.getByRole('button', { name: 'PDF' }) as HTMLButtonElement).disabled).toBe(false)
-  })
-
-  // Relecture du 12/12/2026 : une coupure disait « n’a pas pu être tiré : […] un enregistrement a peut-être abouti […]. Rien n’a été
-  // écrit » — contradictoire. Le PDF n'écrit rien : une coupure dit la phrase d'une lecture, un morceau non chargé la sienne.
-  it('le PDF en échec : la coupure et le morceau non chargé ont leur phrase, sans celle d’un enregistrement', async () => {
-    const p = lettre({ proposee_le: '2026-11-10T09:00:00Z', empreinte: 'a'.repeat(64), clauses: ['sous_traitance'], identite_client: {}, identite_cabinet: {} })
-    etat.lecture = lue({ lettres: [p] })
-    const cas: [string, string][] = [
-      ['TypeError: Load failed', `Le PDF de la lettre n’a pas pu être tiré : ${COUPURE_D_UNE_LECTURE}.`],
-      ['Failed to fetch dynamically imported module: https://x/assets/pdf-lib.js', `Le PDF de la lettre n’a pas pu être tiré. ${MORCEAU_NON_CHARGE}`],
-      ['boom', 'Le PDF de la lettre n’a pas pu être tiré : boom. Rien n’a été écrit ; vous pouvez réessayer.'],
-    ]
-    for (const [echec, attendu] of cas) {
-      pdf.echec = echec
-      const { unmount } = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
-      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'PDF' })) })
-      await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
-      const dit = screen.getByRole('alert').textContent ?? ''
-      expect(dit, echec).toBe(attendu)
-      expect(dit).not.toMatch(/enregistrement|TypeError|Load failed|dynamically/)
-      unmount()
-    }
-    pdf.echec = null
   })
 
   // OEC-037 (comparaison n° 9) : la signature qui suit la date d'effet se dit avant le clic et sur la ligne, sans refus.

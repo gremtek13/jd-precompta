@@ -174,7 +174,7 @@ describe('lireCeQueLaPieceEst — le contexte des gestes', () => {
     // Les exercices validés, refusés ou lus en partie : on ne saurait plus ce qui fige une désignation (VF7e).
     faux.refus = { exercices_valides: 'refusé' }
     expect((await lireCeQueLaPieceEst(D, PIECE)).contexte).toEqual({
-      etat: 'incomplet', motif: 'les exercices validés : lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu',
+      etat: 'incomplet', motif: 'les exercices validés : lecture interrompue après 0 ligne : refusé',
     })
     faux.refus = {}
     faux.muetApres = { exercices_valides: 1 }
