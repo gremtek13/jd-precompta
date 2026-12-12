@@ -245,6 +245,22 @@ describe('AccesTab — la case « Dossier » (B6b)', () => {
 
   // Relecture adverse du 04/12/2026 : l'échec entre les deux gestes n'était éprouvé nulle part — la case du dirigeant
   // refusée, l'écran se taisait-il ? L'accès reste (rien n'est défait), sans la case, et le cabinet lit pourquoi et quoi faire.
+  // Relecture adverse du 12/12/2026 : la case du dirigeant écrite sans réponse revenue (« Load failed ») se disait « n’a pas été
+  // cochée » d'une case peut-être cochée ; elle se dit « peut-être cochée », la liste relue faisant foi.
+  it('le dirigeant : la case sans réponse revenue se dit « peut-être cochée », jamais « n’a pas été cochée »', async () => {
+    faux.refus = 'TypeError: Load failed'
+    ouvrir()
+    await screen.findByText(QUESTION_DU_PROFIL)
+    fireEvent.click(screen.getByRole('radio', { name: /Le dirigeant/ }))
+    fireEvent.change(screen.getByLabelText('Email du client'), { target: { value: 'dirigeant@exemple.fr' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe initial'), { target: { value: 'Abcdefgh1!' } })
+    await soumettre()
+    await waitFor(() => expect(faux.appels.map((a) => a.nom)).toEqual(['create-client-access', 'changer_droits_acces']))
+    expect(await screen.findByText(/sa case « Dossier » est peut-être cochée/)).toBeTruthy()
+    expect(screen.queryByText(/n’a pas été cochée/)).toBeNull()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+  })
+
   it('le dirigeant : la case refusée après la création se dit, l’accès reste sans elle', async () => {
     faux.refus = 'Accès refusé à ce dossier.'
     ouvrir()
