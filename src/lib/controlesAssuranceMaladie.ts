@@ -219,13 +219,18 @@ export function controlesDeLAssuranceMaladie(e: EntreeDesControles): ControlesDe
   // exercice validé, dans la fenêtre du paiement, de son montant ou au libellé de l'assurance maladie : on ne sait pas, on se
   // tait — jamais « aucun crédit » d'un crédit qu'on ne peut plus juger.
   // Le libellé se lit une fois par crédit figé, jamais par paire (un relevé de 3 000 mouvements, des centaines de paiements).
-  const creditsFiges = e.releve.lignes
-    .filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && validees.has(anneeDe(m.date)) && (centimesDuMouvement(m.montant) ?? 0) > 0)
-    .map((m) => ({ date: m.date, centimes: centimesDuMouvement(m.montant), assuranceMaladie: nommeLAssuranceMaladie(libelleExploitable(m)) }))
+  // Les DÉBITS figés aussi (relecture adverse du 12/12/2026) : un paiement négatif, une reprise, se rapproche d'un débit par la
+  // même égalité, et son débit d'un exercice validé ne s'associe plus. Seul un crédit se reconnaît à son libellé.
+  const mouvementsFiges = e.releve.lignes
+    .filter((m) => /^\d{4}-\d{2}-\d{2}$/.test(m.date) && validees.has(anneeDe(m.date)) && (centimesDuMouvement(m.montant) ?? 0) !== 0)
+    .map((m) => {
+      const centimes = centimesDuMouvement(m.montant)
+      return { date: m.date, centimes, assuranceMaladie: (centimes ?? 0) > 0 && nommeLAssuranceMaladie(libelleExploitable(m)) }
+    })
   const verseDansUnExerciceValide = (c: { journee: string; montantCentimes: number }) => {
-    if (creditsFiges.length === 0) return false
+    if (mouvementsFiges.length === 0) return false
     const fin = ajouterJours(c.journee, JOURS_APRES_LA_JOURNEE)
-    return creditsFiges.some((m) => c.journee <= m.date && m.date <= fin && (m.centimes === c.montantCentimes || m.assuranceMaladie))
+    return mouvementsFiges.some((m) => c.journee <= m.date && m.date <= fin && (m.centimes === c.montantCentimes || m.assuranceMaladie))
   }
   const periodes = lu.imports.lignes.map((i) => ({ du: i.periode_du, au: ajouterJours(i.periode_au, JOURS_APRES_LA_JOURNEE) }))
   const dansUnImport = (date: string) => periodes.some((p) => p.du <= date && date <= p.au)
