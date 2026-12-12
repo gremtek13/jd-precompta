@@ -72,12 +72,12 @@ describe('TransmissionFactureModal — une lecture ratée dit d’abord ce qui n
     poserLesTables(tables(), { transmissions_factures: 'permission refusée' })
     monter('cabinet')
     expect(await screen.findByText(
-      /^Les transmissions de la facture n’ont pas pu être lues en entier \(lecture interrompue après 0 ligne : permission refusée\)\. On ne sait donc pas/,
+      /^Les transmissions de la facture n’ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)\. On ne sait donc pas/,
     )).toBeTruthy()
     cleanup()
     monter('client')
     const phrase = await screen.findByText(/^Les transmissions de la facture n’ont pas pu être lues en entier\. On ne sait donc pas/)
-    expect(phrase.getAttribute('title')).toBe('lecture interrompue après 0 ligne : permission refusée')
+    expect(phrase.getAttribute('title')).toBe('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu')
     expect(document.body.textContent).not.toContain('permission refusée')
   })
 

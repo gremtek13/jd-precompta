@@ -460,6 +460,38 @@ describe('DossiersList — le verrou de création d’un dossier', () => {
     await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
     expect(faux.creations).toHaveLength(2)
   })
+
+  // La frappe dans le SIRET n'efface que ce qui porte sur le SIRET (son avis, recalculé à chaque frappe) : un refus de la base ou
+  // « Saisissez le nom du client. » restent jusqu'au prochain envoi (relecture du 12/12/2026).
+  it('taper dans le SIRET n’efface pas le refus de la base, qui reste jusqu’au prochain envoi', async () => {
+    faux.erreurCreation = { message: 'permission denied' }
+    const { bouton } = await monterFormulaireRempli()
+    await act(async () => { bouton.click() })
+    expect(screen.getByText(/permission denied/)).toBeTruthy()
+
+    await act(async () => { fireEvent.change(screen.getByLabelText('SIRET'), { target: { value: '1234' } }) })
+    expect(screen.getByText(/permission denied/)).toBeTruthy()
+    // L'avis du SIRET, lui, suit la frappe.
+    expect(screen.getByText(/celui-ci en a 4/)).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByLabelText('SIRET'), { target: { value: '' } }) })
+    expect(screen.queryByText(/celui-ci en a/)).toBeNull()
+    expect(screen.getByText(/permission denied/)).toBeTruthy()
+
+    // Le prochain envoi, réussi, l'efface et referme le formulaire.
+    faux.erreurCreation = null
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+    expect(screen.queryByText(/permission denied/)).toBeNull()
+  })
+
+  it('taper dans le SIRET n’efface pas « Saisissez le nom du client. »', async () => {
+    const { bouton } = await monterFormulaireRempli()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: '   ' } }) })
+    await act(async () => { bouton.click() })
+    expect(screen.getByText('Saisissez le nom du client.')).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByLabelText('SIRET'), { target: { value: '732829320' } }) })
+    expect(screen.getByText('Saisissez le nom du client.')).toBeTruthy()
+    expect(faux.creations).toHaveLength(0)
+  })
 })
 
 // VUE-Q2 (A) : le tableau de bord réclame l'exercice précédent comme la Vue d'ensemble — ni clos, ni validé —, sous un badge à
@@ -758,7 +790,9 @@ describe('DossiersList — la liste des dossiers refusée se dit sans renvoyer �
     faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé')]
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
     const panne = screen.getByText(/Données indisponibles/)
-    expect(panne.textContent).toContain('permission denied')
+    // Le refus se dit en français, par son code seul : jamais le message du moteur (lireTout, 12/12/2026).
+    expect(panne.textContent).toContain('la base n’a pas rendu la suite de la liste, code inconnu')
+    expect(panne.textContent).not.toContain('permission denied')
     expect(panne.textContent).not.toMatch(/ci-dessous/)
     expect(panne.textContent).not.toMatch(/\([^)]*\(/)
     expect(document.querySelector('.kpi')).toBeNull()
