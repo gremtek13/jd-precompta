@@ -1,4 +1,5 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AssistantDossier, { BoutonAssistant } from './AssistantDossier'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
@@ -34,6 +35,10 @@ const faux = vi.hoisted(() => ({
   // quand elle n'a pas pu noter sa consommation.
   tenue: false,
   nonNotee: false,
+  // L'erreur que `invoke` rend (un statut non-2xx, une connexion perdue), et le corps rendu à la place de la réponse ordinaire.
+  erreurAssistant: null as unknown,
+  donneesAssistant: undefined as unknown,
+  alerteCout: false,
 }))
 
 vi.mock('../../lib/consommationDeLAssistant', async (importOriginal) => {
@@ -70,10 +75,13 @@ vi.mock('../../lib/supabase', () => ({
         faux.appels.push({ nom, body })
         await faux.porteAssistant
         if (faux.refusAssistant) return { data: { error: faux.refusAssistant }, error: null }
+        if (faux.erreurAssistant) return { data: null, error: faux.erreurAssistant }
+        if (faux.donneesAssistant !== undefined) return { data: faux.donneesAssistant, error: null }
         return {
           data: {
             reponse: 'Réponse de l’assistant', outils_utilises: ['lister_pieces'], usage: { tokens_entree: 10, tokens_sortie: 5 },
             ...(faux.nonNotee ? { consommation_non_notee: true } : {}),
+            ...(faux.alerteCout ? { alerte_cout: true, cout_mois_usd: 41.5, limite_alerte_usd: 40 } : {}),
           },
           error: null,
         }
@@ -121,6 +129,9 @@ beforeEach(() => {
   faux.refusAssistant = null
   faux.tenue = false
   faux.nonNotee = false
+  faux.erreurAssistant = null
+  faux.donneesAssistant = undefined
+  faux.alerteCout = false
 })
 
 describe('Assistant — dans le panneau de droite', () => {
@@ -317,5 +328,145 @@ describe('Assistant — le verrou de l’envoi d’une question', () => {
     await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }) })
 
     expect(versLAssistant()).toHaveLength(2)
+  })
+})
+
+// LA RELECTURE ADVERSE DU 12/12/2026 : l'assistant montré en démonstration. Ce que le cabinet lit d'un refus, ce que l'écran
+// envoie, ce qu'il interprète d'une réponse, et où il rend la main.
+describe('Assistant — relecture adverse : refus, bornes, rendu, focus', () => {
+  async function ouvrir(dossierId = 'dA') {
+    const rendu = render(<Page dossierId={dossierId} dossierNom={`Dossier ${dossierId}`} />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    await within(volet()).findByText(dossierId === 'dA' ? 'Question du dossier A' : 'Question du dossier B')
+    return rendu
+  }
+  async function poser(texte = 'Et la TVA ?') {
+    const zone = within(volet()).getByRole('textbox', { name: 'Question' })
+    fireEvent.change(zone, { target: { value: texte } })
+    await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }) })
+    return zone as HTMLTextAreaElement
+  }
+
+  it('SÉCURITÉ : une réponse faite de HTML ou d’un lien `javascript:` s’affiche en texte, jamais interprétée', async () => {
+    const piege = '<img src=x onerror="window.__xss=1"> [cliquer](javascript:alert(1)) <a href="javascript:alert(2)">ici</a>'
+    faux.donneesAssistant = { reponse: piege, outils_utilises: ['<b>gras</b>'] }
+    await ouvrir()
+    await poser()
+    expect(await within(volet()).findByText(piege)).toBeTruthy()
+    expect(volet().querySelector('img, a, b, script')).toBeNull()
+    expect((window as unknown as { __xss?: number }).__xss).toBeUndefined()
+  })
+
+  it('une réponse longue (10 000 caractères, tableau, liste, code) se montre entière, en texte', async () => {
+    const longue = `| Compte | Solde |\n|---|---|\n| 6251 | 1 200 |\n\n- un\n- deux\n\n\`\`\`\nselect 1;\n\`\`\`\n${'x'.repeat(10_000)}`
+    faux.donneesAssistant = { reponse: longue }
+    await ouvrir()
+    await poser()
+    const bloc = await within(volet()).findByText((_, el) => el?.textContent === longue && !el.classList.contains('assistant-message-reponse'))
+    expect(bloc.parentElement?.classList.contains('assistant-message-reponse')).toBe(true)
+  })
+
+  it('un 401 de la passerelle (jeton expiré, sans phrase) dit la session expirée, pas l’anglais du client', async () => {
+    faux.erreurAssistant = new FunctionsHttpError(new Response('{"code":401,"message":"Invalid JWT"}', { status: 401 }))
+    await ouvrir()
+    await poser()
+    expect(await within(volet()).findByText('Votre session a expiré : reconnectez-vous, puis reposez la question.')).toBeTruthy()
+    expect(within(volet()).queryByText(/non-2xx/)).toBeNull()
+  })
+
+  it('le refus d’un plafond atteint (402) dit la phrase de la fonction, dans une alerte', async () => {
+    const phrase = 'Plafond mensuel d’usage de l’agent atteint pour ce cabinet.'
+    faux.erreurAssistant = new FunctionsHttpError(new Response(JSON.stringify({ error: phrase }), { status: 402 }))
+    await ouvrir()
+    await poser()
+    expect((await within(volet()).findByRole('alert')).textContent).toBe(phrase)
+  })
+
+  it('une connexion perdue se dit en français', async () => {
+    faux.erreurAssistant = new FunctionsFetchError(new TypeError('Failed to fetch'))
+    await ouvrir()
+    await poser()
+    expect(await within(volet()).findByText(/L’assistant n’a pas pu être joint/)).toBeTruthy()
+  })
+
+  it('une réponse vide, ou qui n’est pas un texte, se dit sans faire tomber le volet', async () => {
+    faux.donneesAssistant = { reponse: '   ' }
+    await ouvrir()
+    await poser()
+    expect(await within(volet()).findByText('L’assistant n’a rendu aucune réponse : reposez la question.')).toBeTruthy()
+
+    faux.donneesAssistant = { reponse: { texte: 'objet' }, outils_utilises: 'pas une liste' }
+    await poser('Encore ?')
+    expect(within(volet()).getByRole('heading', { name: 'Assistant' })).toBeTruthy()
+    expect(await within(volet()).findByText('L’assistant n’a rendu aucune réponse : reposez la question.')).toBeTruthy()
+    expect(faux.inserts.filter((i) => i.role === 'assistant')).toHaveLength(0)
+  })
+
+  it('une question plus longue que ce que la fonction lit se refuse avant le clic, et rien ne part', async () => {
+    await ouvrir()
+    const zone = within(volet()).getByRole('textbox', { name: 'Question' })
+    fireEvent.change(zone, { target: { value: 'a'.repeat(20_000) } })
+    expect(within(volet()).getByText(/Votre question compte 20\s000 caractères/)).toBeTruthy()
+    expect((within(volet()).getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }); fireEvent.submit(zone.closest('form')!) })
+    expect(faux.appels).toHaveLength(0)
+    expect(faux.inserts).toHaveLength(0)
+  })
+
+  it('le fil envoyé est borné à ce que la fonction lit : vingt tours, 4 000 caractères chacun', async () => {
+    faux.historiques.dA = Array.from({ length: 30 }, (_, i) => ({
+      ...ligne('dA', 'fil-A', `${i}:${'y'.repeat(6_000)}`, i), id: `dA-${i}`, role: i % 2 === 0 ? 'user' as const : 'assistant' as const,
+    }))
+    render(<Page dossierId="dA" dossierNom="Dossier A" />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    await within(volet()).findByText((t) => t.startsWith('29:'))
+    await poser()
+    const historique = faux.appels[0].body.historique as { texte: string }[]
+    expect(historique).toHaveLength(20)
+    expect(historique[0].texte.startsWith('10:')).toBe(true)
+    expect(historique.every((t) => t.texte.length === 4000)).toBe(true)
+  })
+
+  it('la réponse tardive d’un dossier quitté n’entre pas dans le nouveau, et s’écrit dans le sien', async () => {
+    let ouvrirLaPorte = () => {}
+    faux.porteAssistant = new Promise<void>((resolve) => { ouvrirLaPorte = resolve })
+    const { rerender } = await ouvrir('dA')
+    await poser()
+    await act(async () => { rerender(<Page dossierId="dB" dossierNom="Dossier dB" />) })
+    await within(volet()).findByText('Question du dossier B')
+    await act(async () => { ouvrirLaPorte() })
+    expect(within(volet()).queryByText('Réponse de l’assistant')).toBeNull()
+    expect(within(volet()).queryByText('Et la TVA ?')).toBeNull()
+    await waitFor(() => expect(faux.inserts.filter((i) => i.role === 'assistant')).toHaveLength(1))
+    expect(faux.inserts.map((i) => i.dossier_id)).toEqual(['dA', 'dA'])
+    // Le nouveau dossier pose sa question sans attendre l'ancienne.
+    await poser('Et pour B ?')
+    expect(faux.appels[faux.appels.length - 1].body.dossierId).toBe('dB')
+  })
+
+  it('après la réponse, le focus revient au champ de la question', async () => {
+    await ouvrir()
+    const zone = await poser()
+    await within(volet()).findByText('Réponse de l’assistant')
+    await waitFor(() => expect(document.activeElement).toBe(zone))
+  })
+
+  it('le seuil d’alerte ne renvoie pas le cabinet à un écran qu’il n’a pas', async () => {
+    faux.alerteCout = true
+    await ouvrir()
+    await poser()
+    const note = await within(volet()).findByText(/Seuil d'alerte du cabinet atteint/)
+    expect(note.textContent).not.toMatch(/Comptes master/)
+    expect(note.textContent).toMatch(/éditeur de l’application/)
+  })
+
+  it('l’erreur d’une question ne reste pas sous un autre fil choisi dans le menu', async () => {
+    faux.refusAssistant = 'Dossier introuvable.'
+    await ouvrir('dB')
+    await poser()
+    expect(within(volet()).getByText('Dossier introuvable.')).toBeTruthy()
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Ancienne question B/ })) })
+    expect(within(volet()).queryByText('Dossier introuvable.')).toBeNull()
   })
 })
