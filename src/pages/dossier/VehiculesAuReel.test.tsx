@@ -168,6 +168,9 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     expect(faux.ecritures[0].valeurs).toMatchObject({ part_pro_numerateur: 60 })
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('la ligne a changé depuis, ou la base l’a refusé')
+    // « Annuler » abandonne la modification, et le refus qui la concernait avec elle (relecture adverse de la Clôture, 12/12/2026).
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect(screen.queryByRole('alert')).toBeNull()
   })
 
   it('retirer : la confirmation qui nomme, la version retenue, un envoi pour deux clics, une ligne non rendue dite', async () => {
@@ -182,6 +185,22 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     expect(faux.ecritures[0]).toMatchObject({ geste: 'delete', filtres: [['id', 'v1'], ['modifiee_le', ligne.modifiee_le]] })
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('déjà retirée')
+  })
+
+  // Relecture adverse de la Clôture (12/12/2026) : « Le véhicule n’est pas retiré : … a peut-être abouti » se contredisait.
+  it('retirer parti sans réponse : « peut-être retiré », jamais « n’est pas retiré », et la section se relit', async () => {
+    faux.lecture = lus([ligne])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    const avant = faux.lectures
+    faux.reponse = { data: null, error: { message: 'NetworkError when attempting to fetch resource.' } }
+    fireEvent.click(retirer)
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/le véhicule est peut-être retiré/)
+    expect(alerte.textContent).not.toMatch(/n’est pas retiré|NetworkError/)
+    expect(faux.lectures).toBe(avant + 1)
   })
 
   // Relecture adverse du 12/12/2026 : la carte n'apprenait pas qu'un véhicule de l'exercice était aux frais réels, et offrait les

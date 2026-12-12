@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatDate } from '../../lib/format'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -94,7 +95,8 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
       if (remplacee === null) {
         const { error } = await supabase.from('vehicules_au_reel').insert(jugee.ligne)
         setMessage(error
-          ? { genre: 'erreur', texte: `Le véhicule n’est pas posé : ${messageErreur(error, 'refus de la base.')}` }
+          ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'le véhicule est peut-être posé')
+            ?? `Le véhicule n’est pas posé : ${messageErreur(error, 'refus de la base.')}` }
           : { genre: 'ok', texte: `${jugee.designation} est aux frais réels pour ${jugee.ligne.annee}.` })
         if (!error) setSaisie(SAISIE_VIERGE)
       } else {
@@ -110,7 +112,8 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
           supabase.from('vehicules_au_reel').update(champs).eq('id', remplacee.id), remplacee, ['modifiee_le'],
         ).select('id, modifiee_le').maybeSingle()
         setMessage(error
-          ? { genre: 'erreur', texte: `Le véhicule n’est pas modifié : ${messageErreur(error, 'refus de la base.')}` }
+          ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'le véhicule est peut-être modifié')
+            ?? `Le véhicule n’est pas modifié : ${messageErreur(error, 'refus de la base.')}` }
           : data === null
             ? { genre: 'erreur', texte: 'Le véhicule n’est pas modifié : la ligne a changé depuis, ou la base l’a refusé. Elle est relue.' }
             : { genre: 'ok', texte: `${jugee.designation} est modifié pour ${jugee.ligne.annee}.` })
@@ -136,7 +139,8 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
       ).select('id').maybeSingle()
       const refus = error ?? (data === null ? AUCUNE_LIGNE_RETIREE : null)
       setMessage(refus
-        ? { genre: 'erreur', texte: `Le véhicule n’est pas retiré : ${messageErreur(refus, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(refus, 'le véhicule est peut-être retiré')
+          ?? `Le véhicule n’est pas retiré : ${messageErreur(refus, 'refus de la base.')}` }
         : { genre: 'ok', texte: `${designation(ligne.immobilisation_id, ligne.libelle, lus.biens)} n’est plus aux frais réels pour ${ligne.annee}.` })
       if (!refus && remplaceId === ligne.id) { setSaisie(SAISIE_VIERGE); setRemplaceId(null) }
       await relire()
@@ -282,7 +286,7 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
                 </button>
                 {remplace !== null && (
                   <button type="button" className="btn btn-secondary btn-sm" disabled={occupe}
-                    onClick={() => { setRemplaceId(null); setSaisie(SAISIE_VIERGE) }}>
+                    onClick={() => { setRemplaceId(null); setSaisie(SAISIE_VIERGE); setMessage(null) }}>
                     Annuler
                   </button>
                 )}

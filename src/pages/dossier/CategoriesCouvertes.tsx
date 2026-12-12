@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
@@ -69,7 +70,8 @@ function ListeDesCategoriesCouvertes({ dossierId, annee, option }: Props) {
       const { error } = await supabase.from('categories_couvertes_par_les_2_pourcent')
         .insert({ dossier_id: dossierId, categorie_id: categorie.id })
       setMessage(error
-        ? { genre: 'erreur', texte: `La marque n’est pas posée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la marque est peut-être posée')
+          ?? `La marque n’est pas posée : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: `« ${categorie.libelle} » est marquée couvert par les 2 %.` })
       await relire()
     } finally {
@@ -90,7 +92,8 @@ function ListeDesCategoriesCouvertes({ dossierId, annee, option }: Props) {
         .delete().eq('id', marque.id).select('id').maybeSingle()
       const refus = error ?? (data === null ? AUCUNE_LIGNE_RETIREE : null)
       setMessage(refus
-        ? { genre: 'erreur', texte: `La marque n’est pas retirée : ${messageErreur(refus, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(refus, 'la marque est peut-être retirée')
+          ?? `La marque n’est pas retirée : ${messageErreur(refus, 'refus de la base.')}` }
         : { genre: 'ok', texte: `La marque « couvert par les 2 % » de « ${categorie.libelle} » est retirée.` })
       await relire()
     } finally {

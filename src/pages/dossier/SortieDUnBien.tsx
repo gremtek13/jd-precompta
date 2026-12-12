@@ -1,6 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatDate } from '../../lib/format'
 import { LIBELLES_DES_SORTIES, type NatureDeLaSortie } from '../../lib/sortieDImmobilisation'
 import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
@@ -19,7 +20,8 @@ import {
 // `SORTIE_D_IMMOBILISATION_PREVUE` seulement. La règle et les mots vivent dans lib/sortieDImmobilisationVue.ts ; ici, l'affichage et
 // les trois gestes — sortir, corriger, retirer —, chacun sous le verrou `sortieEnCours`, son erreur lue et dite, sa ligne relue
 // (`.select('id').maybeSingle()` : aucune ligne, « changée depuis, ou refusée »), puis la relecture de l'onglet avant de relâcher.
-// Une lecture partielle (`gestesRetenus`) n'offre aucun geste.
+// Une lecture partielle (`gestesRetenus`) n'offre aucun geste. Une réponse perdue (connexion coupée, relecture adverse de la Clôture
+// du 12/12/2026) ne se dit plus « n'a pas été enregistrée » : l'écriture a pu aboutir, la phrase le dit et l'onglet se relit.
 // L'ÉCRITURE DE LA SORTIE (SORTIE3, le branchement) : sous `ECRITURES_DES_SORTIES_PREVUES` seulement — baissé, l'onglet passe
 // `ecriture` nul et rien n'en est dit. Son état et ses mots dans lib/etatDeLaSortieEcrite.ts ; le geste, « Écrire la sortie »
 // (ou la réécrire, ou retirer celle qui n'est plus attendue), appelle `ecrire_sortie_d_immobilisation` seule, sous son verrou
@@ -82,7 +84,10 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         : await supabase.from('sorties_d_immobilisations').insert({ dossier_id: dossierId, immobilisation_id: bien.id, ...colonnes })
           .select('id').maybeSingle()
       if (error) {
-        setMessage(messageErreur(error, sortie ? 'La sortie n’a pas été corrigée.' : 'La sortie n’a pas été enregistrée.'))
+        const coupe = gesteDuCabinetCoupe(error, sortie ? 'la sortie est peut-être corrigée' : 'la sortie est peut-être enregistrée')
+        setMessage(coupe ?? messageErreur(error, sortie ? 'La sortie n’a pas été corrigée.' : 'La sortie n’a pas été enregistrée.'))
+        // Partie sans réponse, l'écriture a pu aboutir : l'onglet se relit sous le verrou, avant tout second envoi.
+        if (coupe) await relire()
         return
       }
       if (!data) {
@@ -107,7 +112,9 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
       const { data, error } = await supabase.from('sorties_d_immobilisations').delete()
         .eq('id', sortie.id).eq('dossier_id', dossierId).eq('modifiee_le', sortie.modifiee_le).select('id').maybeSingle()
       if (error) {
-        setMessage(messageErreur(error, 'La sortie n’a pas été retirée.'))
+        const coupe = gesteDuCabinetCoupe(error, 'la sortie est peut-être retirée')
+        setMessage(coupe ?? messageErreur(error, 'La sortie n’a pas été retirée.'))
+        if (coupe) await relire()
         return
       }
       if (!data) {
@@ -133,7 +140,9 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
     try {
       const { error } = await supabase.rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })
       if (error) {
-        setMessage(messageErreur(error, 'L’écriture de la sortie n’a pas été écrite.'))
+        const coupe = gesteDuCabinetCoupe(error, 'l’écriture de la sortie est peut-être faite')
+        setMessage(coupe ?? messageErreur(error, 'L’écriture de la sortie n’a pas été écrite.'))
+        if (coupe) await relire()
         return
       }
       await relire()

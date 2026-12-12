@@ -50,6 +50,8 @@ const faux = vi.hoisted(() => ({
   relacherMiseAJour: null as (() => void) | null,
   // Le refus de la PROCHAINE mise à jour (une coupure, un délai) : une erreur de la base, pas une ligne changée depuis.
   refusMiseAJour: null as string | null,
+  // L'insertion d'un véhicule partie sans réponse : la base l'a écrit (la ligne entre au faux), la réponse seule se perd.
+  insertCoupe: false,
 }))
 
 // La section des véhicules aux frais réels a son test (VehiculesAuReel.test.tsx) : ici, ce qu'elle dit de l'exercice à la carte,
@@ -109,6 +111,13 @@ vi.mock('../../lib/supabase', async () => {
           select: () => c,
           insert: (v: Record<string, unknown>) => {
             faux.inserts.push(v)
+            if (faux.insertCoupe) {
+              const ecrit: VehiculeDossier = {
+                ...faux.vehicules[0], id: 'v-ecrit', annee: Number(v.annee), modele: 'Écrit sans réponse', km_professionnel: 0,
+              }
+              faux.vehicules = [...faux.vehicules, ecrit]
+              return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' } })
+            }
             return new Promise((resoudre) => { faux.resoudreInsert = () => resoudre({ data: null, error: null }) })
           },
           update: (v: Record<string, unknown>) => { operation = 'update'; valeur = v; faux.modifiees.push(v); return c },
@@ -210,7 +219,7 @@ beforeEach(() => {
   Object.assign(faux, {
     vehicules: [], ecritures: [], aNouveaux: [], inserts: [], resoudreInsert: null, modifiees: [], rpcs: [], refusRpc: {},
     muetApres: {}, retenirLectures: false, relacher: null, retenue: null,
-    versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null, refusMiseAJour: null,
+    versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null, refusMiseAJour: null, insertCoupe: false,
   })
   reel.auReel = null
 })
@@ -686,6 +695,29 @@ describe('le forfait kilométrique de chaque ligne du cadre 7', () => {
     await screen.findByText(
       'Forfaits écrits : 1 sur 2. Refusé par la base : Peugeot 308 (2025) : L’écriture proposée ne correspond pas au forfait 2025 de ce véhicule.',
     )
+  })
+
+  // Relecture adverse de la Clôture (12/12/2026) : un forfait parti sans réponse se disait « Refusé par la base : … », et comptait
+  // pour non écrit, alors que la base a pu l'écrire.
+  it('un forfait parti sans réponse se dit « peut-être », jamais « refusé par la base »', async () => {
+    faux.vehicules = [vehicule(), vehicule({ id: 'v2', modele: 'Clio', km_professionnel: 3000 })]
+    faux.refusRpc = { v1: 'TypeError: Failed to fetch' }
+    monter(2025)
+    const bouton = await screen.findByRole('button', { name: 'Écrire les 2' })
+    await act(async () => { bouton.click() })
+    const phrase = await screen.findByText(/^Forfaits écrits : 1 sur 2\./)
+    expect(phrase.textContent).toMatch(/1 resté sans réponse : la connexion à internet s’est coupée, son écriture est peut-être faite/)
+    expect(phrase.textContent).not.toMatch(/Refusé|Failed to fetch/)
+  })
+
+  it('un véhicule ajouté sans réponse : « peut-être ajouté », et la carte se relit (sinon un second clic en ajoute un autre)', async () => {
+    faux.vehicules = [vehicule()]
+    faux.insertCoupe = true
+    monter(2025)
+    const bouton = await screen.findByRole('button', { name: /Ajouter un véhicule sur 2025/ })
+    await act(async () => { bouton.click() })
+    expect((await screen.findByText(/le véhicule est peut-être ajouté/)).textContent).not.toMatch(/Load failed|n’a pas pu/)
+    expect(await screen.findByDisplayValue('Écrit sans réponse')).toBeDefined()
   })
 
   it('suspend l’écriture sur une lecture partielle, et dit pourquoi', async () => {

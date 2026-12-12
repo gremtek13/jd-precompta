@@ -166,6 +166,21 @@ describe('SortieDUnBien — l’écriture', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('n’est pas de ce dossier')
   })
 
+  // Relecture adverse de la Clôture (12/12/2026) : la réponse perdue disait « Load failed » ou « n’a pas été enregistrée » sans
+  // relire, et le formulaire restait offert sur une sortie peut-être écrite.
+  it('une réponse perdue se dit « peut-être » en français, et l’onglet se relit avant de relâcher', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.rendu = { data: null, error: { message: 'TypeError: Load failed' } }
+    monter()
+    saisirLeBofip()
+    fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/la sortie est peut-être enregistrée/)
+    expect(alerte.textContent).not.toMatch(/Load failed|n’a pas été/)
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(fermer).not.toHaveBeenCalled()
+  })
+
   it('la correction retient la version lue, le retrait aussi', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     monter({ sortie: GARDEE })
@@ -309,6 +324,18 @@ describe('L’écriture de la sortie', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Réécrire la sortie' }))
     expect((await screen.findByRole('alert')).textContent).toContain('ne correspond pas à la sortie de ce bien')
     expect(relire).not.toHaveBeenCalled()
+  })
+
+  it('l’écriture de la sortie partie sans réponse se dit « peut-être » et relit', async () => {
+    drapeau.ecritures = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.rpcRendu = { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_ecrire', lignes: LIGNES } })
+    fireEvent.click(screen.getByRole('button', { name: 'Écrire la sortie' }))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/l’écriture de la sortie est peut-être faite/)
+    expect(alerte.textContent).not.toMatch(/Failed to fetch/)
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
   })
 
   it('« Retirer l’écriture de la sortie » envoie une liste vide', async () => {

@@ -1,5 +1,6 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import AvisDuModuleFerme from '../../components/AvisDuModuleFerme'
 import { useEffect, useRef, useState } from 'react'
@@ -655,7 +656,12 @@ export default function TvaTab({
       // déclaration une seconde fois, la mention « déjà déposée » n'étant pas encore revenue.
       await recharger()
     } catch (err) {
-      setErreur(messageErreur(err, "La déclaration n'a pas pu être enregistrée."))
+      // Partie sans réponse (relecture adverse de la Clôture et de la TVA, 12/12/2026), la déclaration et sa liquidation ont pu
+      // s'écrire : « n'a pas pu » serait faux, et le bouton resterait offert sur une période peut-être déjà déclarée. L'onglet se
+      // relit sous le verrou.
+      const coupe = gesteDuCabinetCoupe(err, 'la déclaration est peut-être enregistrée, avec sa liquidation')
+      setErreur(coupe ?? messageErreur(err, "La déclaration n'a pas pu être enregistrée."))
+      if (coupe) await recharger()
     } finally {
       ecriture.current = false
       setEcritureEnCours(false)
@@ -687,7 +693,9 @@ export default function TvaTab({
       if (error) throw error
       await recharger()
     } catch (err) {
-      setErreur(messageErreur(err, "La déclaration n'a pas pu être retirée."))
+      const coupe = gesteDuCabinetCoupe(err, 'la déclaration est peut-être retirée, avec sa liquidation')
+      setErreur(coupe ?? messageErreur(err, "La déclaration n'a pas pu être retirée."))
+      if (coupe) await recharger()
     } finally {
       ecriture.current = false
       setEcritureEnCours(false)

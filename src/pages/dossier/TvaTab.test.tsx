@@ -657,6 +657,18 @@ describe('l’onglet TVA', () => {
     expect(screen.queryByText('déjà déposée')).toBeNull()
   })
 
+  // Relecture adverse de la Clôture et de la TVA (12/12/2026) : partie sans réponse, la déclaration a pu s'écrire avec sa liquidation ;
+  // l'onglet disait une phrase générale sans se relire, et offrait encore « Enregistrer » sur une période peut-être déclarée.
+  it('une déclaration partie sans réponse se dit « peut-être enregistrée », et l’onglet se relit', async () => {
+    faux.rpcRefuse = 'TypeError: Load failed'
+    await afficher()
+    const avant = faux.lectures
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer comme déposée' }).click() })
+    expect(await screen.findByText(/la déclaration est peut-être enregistrée, avec sa liquidation/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed|n'a pas pu être enregistrée/)).toBeNull()
+    await waitFor(() => expect(faux.lectures).toBeGreaterThan(avant))
+  })
+
   it('refuse avant le clic une période d’un exercice validé', async () => {
     // Un mouvement de 2026 au relevé : l'année est proposée.
     faux.tables.lignes_bancaires = [...faux.tables.lignes_bancaires, paiement('ancienne', -50, '2026-11-05')]

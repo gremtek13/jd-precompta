@@ -118,6 +118,21 @@ describe('la marque « couvert par les 2 % » des catégories du dossier', () =>
     expect((await screen.findByRole('alert')).textContent).toContain('La marque n’est pas posée')
   })
 
+  // Relecture adverse de la Clôture (12/12/2026) : « La marque n’est pas posée : … a peut-être abouti » se contredisait.
+  it('une pose partie sans réponse se dit « peut-être posée », jamais « n’est pas posée », et la liste se relit', async () => {
+    faux.lecture = lue()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    fireEvent.click(await screen.findByRole('checkbox', { name: /^Réceptions/ }))
+    const avant = faux.lectures
+    faux.reponse = { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/la marque est peut-être posée/)
+    expect(alerte.textContent).not.toMatch(/n’est pas posée|Failed to fetch/)
+    expect(faux.lectures).toBe(avant + 1)
+  })
+
   it('retirer : la confirmation qui nomme, la ligne lue, une ligne non rendue dite', async () => {
     faux.lecture = lue()
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
