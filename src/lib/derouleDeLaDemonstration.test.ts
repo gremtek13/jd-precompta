@@ -292,10 +292,13 @@ describe('les trois fonctions du 07 au 10/12/2026 dans le dossier (6.8)', () => 
 })
 
 describe('les fichiers de la partie « en direct », lus par les modules de l’écran', () => {
-  it('le relevé de décembre : « Importer 17 ligne(s) », deux soldes écartés, et réimporté, ses 17 lignes « déjà présentes » (1.4, 0)', () => {
+  it('le relevé de décembre : « Importer 17 ligne(s) », deux soldes écartés, et réimporté, refusé avant le clic (1.4, 0)', () => {
     const bouton = Number(dit(/« Importer (\d+) lignes »/)[1])
     const m = dit(/« (\d+) lignes importées, (\d+) lignes de solde écartées »/)
-    const deja = Number(dit(/ses (\d+) lignes « déjà\s+présentes ignorées »/)[1])
+    // Réimporté, rien n'entre : depuis la relecture du 12/12/2026 (BanqueTab.tsx, `refusDeLaPart`), l'aperçu le dit avant le clic
+    // et « Importer » reste grisé ; la phrase du déroulé est celle de l'écran, au caractère près.
+    const refus = dit(/« (Ce relevé semble déjà importé \(mêmes date, libellé et montant\)\.) »/)[1]
+    expect(apostrophes(readFileSync(new URL('../pages/dossier/BanqueTab.tsx', import.meta.url), 'utf8'))).toContain(refus)
     // Le chemin d'un CSV dans l'onglet Banque (BanqueTab.tsx, `ImportCsv`) : décodé, découpé, ses colonnes reconnues, interprété.
     const { texte } = decoderReleve(lire('releve-2026-12.csv'))
     const rows = parseCsv(texte)
@@ -307,7 +310,9 @@ describe('les fichiers de la partie « en direct », lus par les modules de l’
     expect(lu.operations).toHaveLength(Number(m[1]))
     expect(lu.soldes).toHaveLength(Number(m[2]))
     const lignes = lu.operations.map((o) => ({ date: o.date, libelle: o.libelle, montant: o.montant }))
-    expect(partagerParMultiplicite(lignes, lignes).dejaPresentes).toBe(deja)
+    const part = partagerParMultiplicite(lignes, lignes)
+    expect(part.dejaPresentes).toBe(bouton)
+    expect(part.nouvelles).toHaveLength(0)
     // Ce sont les mouvements de décembre que le script tire, dans l'ordre du relevé.
     expect(lu.operations.map((o) => [o.date, o.libelle, Math.round(o.montant * 100)])).toEqual(a26.decembre.map((x) => [x.date, x.libelle, Math.round(x.montant * 100)]))
   })
