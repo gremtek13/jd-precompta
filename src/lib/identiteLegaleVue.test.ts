@@ -10,6 +10,7 @@ import {
   type IdentiteLue, type SaisieIdentite,
 } from './identiteLegaleVue'
 import { CATEGORIES_JURIDIQUES } from './categoriesJuridiques'
+import { refusDUnGesteDesVentes } from './espaceVentes'
 import { MENTIONS_FIGEES_EXPORTEES } from './mentionsFigees'
 import { CAPITAL_BORNE, DENOMINATION_MAX, REFUS_IDENTITE_LEGALE, RCS_VILLE_MAX } from './parametresFacturation'
 
@@ -357,7 +358,10 @@ describe('le refus de la base, dit sous les mots du module', () => {
       .toBe('violates check constraint "dossiers_autre"')
     expect(refusDeLaBase({}, REPLI)).toBe(REPLI)
     expect(refusDeLaBase(null, REPLI)).toBe(REPLI)
-    expect(refusDeLaBase(new Error('Failed to fetch'), REPLI)).toBe('Failed to fetch')
+    expect(refusDeLaBase(new Error('Délai dépassé'), REPLI)).toBe('Délai dépassé')
+    // Une connexion coupée (12/12/2026) se dit telle, l'identité peut-être écrite : jamais le message du navigateur.
+    expect(refusDeLaBase(new Error('Failed to fetch'), REPLI)).toBe(refusDUnGesteDesVentes(new Error('Failed to fetch'), REPLI))
+    expect(refusDeLaBase({ message: 'TypeError: Load failed' }, REPLI)).toMatch(/^La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré\./)
   })
 
   it('le nom d’une contrainte ne suffit pas : il faut une violation de contrainte de contrôle (23514)', () => {

@@ -679,6 +679,20 @@ describe.each(['cabinet', 'client'] as const)('poser ou changer le logo : le fic
     expect(faux.versions).toHaveLength(2)
   })
 
+  // Une connexion coupée sur la version (12/12/2026) : « TypeError: Load failed » se recopiait dans la phrase du dépôt, alors que
+  // la version a pu s'écrire. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
+  it('un dépôt réussi dont la version part sans réponse (connexion coupée) : la coupure dite, jamais le message du navigateur', async () => {
+    faux.refusRpc = 'TypeError: Load failed'
+    monter(espace)
+    await screen.findByAltText('Logo des factures')
+    await choisir(png(OCTETS_B))
+    await act(async () => { fireEvent.click(bouton('Changer le logo')) })
+    const alerte = (await bloc().findByRole('alert')).textContent ?? ''
+    expect(alerte).not.toMatch(/Load failed/)
+    expect(alerte).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    if (espace === 'client') expect(motsDuCabinet(alerte)).toEqual([])
+  })
+
   it('un dépôt réussi dont la version est refusée : le fichier reste dans le seau, les paramètres ne sont pas enregistrés, et la vue le dit', async () => {
     faux.refusRpc = 'Le logo n’est pas dans le seau des ventes du dossier : le déposer d’abord.'
     monter(espace)

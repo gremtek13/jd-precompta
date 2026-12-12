@@ -3,9 +3,8 @@ import CarteDeFenetre from '../../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { aujourdHuiAParis } from '../../lib/format'
-import { messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
-import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
+import { pourLEspace, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
 import { LIBELLE_PLATEFORME_ADRESSE, LIBELLE_PLATEFORME_ADRESSE_CLIENT } from '../../lib/droitsAcces'
 import { ACCES_EN_COURS, ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { lireLesAccesDuDossier } from '../../lib/auteursVentesLecture'
@@ -93,7 +92,8 @@ export default function AdresseReceptionModal({ espace, dossierId, onClose }: Pr
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
-      setErreur(dire(messageErreur(e, repli)))
+      // Une connexion coupée se dit telle, le geste peut-être fait (`refusDUnGesteDesVentes`), tutoyée au client.
+      setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       await relire()
       declarationEnCours.current = false

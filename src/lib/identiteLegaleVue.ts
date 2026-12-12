@@ -16,6 +16,7 @@ import { siretDuDossierAEnregistrer } from './siretDuDossier'
 import { CATEGORIES_JURIDIQUES, CATEGORIE_ENTREPRENEUR_INDIVIDUEL, categorieJuridique } from './categoriesJuridiques'
 import { formatMoney } from './format'
 import { messageErreur } from './messageErreur'
+import { refusDUnGesteDesVentes } from './espaceVentes'
 import {
   REFUS_IDENTITE_LEGALE, denominationProposee, refusIdentiteLegale, type CleRefusIdentiteLegale,
 } from './parametresFacturation'
@@ -282,7 +283,8 @@ export const IDENTITE_NON_ENREGISTREE =
 
 /**
  * Le refus de la base dit sous les mots du module : une violation de contrainte (23514) qui nomme l'une des cinq de
- * `REFUS_IDENTITE_LEGALE` rend le message du module pour celle-là ; toute autre erreur passe par `messageErreur`.
+ * `REFUS_IDENTITE_LEGALE` rend le message du module pour celle-là ; une connexion coupée se dit telle ; toute autre erreur passe
+ * par `messageErreur`.
  */
 export function refusDeLaBase(erreur: unknown, repli: string): string {
   const message = messageErreur(erreur, '')
@@ -291,5 +293,6 @@ export function refusDeLaBase(erreur: unknown, repli: string): string {
     const refus = REFUS_IDENTITE_LEGALE.find((r) => message.includes(`"${r.contrainte}"`))
     if (refus) return refus.message
   }
-  return messageErreur(erreur, repli)
+  // Une connexion coupée se dit telle : l'identité a pu s'écrire sans que la réponse revienne (`refusDUnGesteDesVentes`).
+  return refusDUnGesteDesVentes(erreur, repli)
 }

@@ -1122,6 +1122,17 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(faux.identitesRendues).toEqual([])
   })
 
+  // Une connexion coupée (relecture adverse, 12/12/2026) : « TypeError: Load failed » se recopiait tel quel, alors que l'identité a pu
+  // s'écrire sans que la réponse revienne. La phrase de `refusDUnGesteDesVentes`, au cabinet.
+  it('une connexion coupée se dit telle, l’identité peut-être enregistrée ; jamais le message du navigateur', async () => {
+    await montee({})
+    faux.erreurIdentite = { message: 'TypeError: Load failed' }
+    await act(async () => { bouton().click() })
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(screen.getByText(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)).toBeTruthy()
+    expect(faux.identitesRendues).toEqual([])
+  })
+
   it('« Enregistrer » est grisé sous un refus dit avant le clic, et ne part pas', async () => {
     await montee({})
     choisirForme(SAS)

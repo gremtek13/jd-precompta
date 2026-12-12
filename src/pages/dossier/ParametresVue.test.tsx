@@ -595,3 +595,30 @@ describe('Paramètres — « Confirmer le RIB »', () => {
     expect((within(ouvert).getByRole('button', { name: 'Confirmer le RIB' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })
+
+// UNE CONNEXION COUPÉE (relecture adverse des écrans des ventes, 12/12/2026) : « TypeError: Load failed » recopié tel quel, alors
+// que la version a pu s'écrire sans que la réponse revienne. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
+describe('Paramètres — un geste parti sans réponse (connexion coupée)', () => {
+  it.each(['cabinet', 'client'] as const)('%s : « Enregistrer » dit la coupure, jamais le message du navigateur', async (espace) => {
+    monter(espace)
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier les paramètres' }))
+    saisir(/^Délai de paiement/, '12')
+    faux.refus.enregistrer_parametres_facturation = 'TypeError: Load failed'
+    await act(async () => { fireEvent.click(enregistrer()) })
+    const alerte = within(fenetre()).getByRole('alert')
+    expect(alerte.textContent).not.toMatch(/Load failed/)
+    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('cabinet : « Confirmer le RIB » dit la coupure', async () => {
+    faux.versions = nues([V1, V2, V3, AUTRE])
+    monter('cabinet')
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer le RIB' }))
+    const dialogue = screen.getByRole('alertdialog')
+    faux.refus.confirmer_rib = 'TypeError: Load failed'
+    await act(async () => { fireEvent.click(within(dialogue).getByRole('button', { name: 'Confirmer le RIB' })) })
+    const alerte = within(screen.getByRole('alertdialog')).getByRole('alert')
+    expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré/)
+  })
+})

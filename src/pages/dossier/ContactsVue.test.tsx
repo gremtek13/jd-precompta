@@ -1307,3 +1307,25 @@ describe('Clients — « Exporter la fiche »', () => {
     expect(faux.telecharges[0].contenu).toBe(ficheDuContactCsv(C8))
   })
 })
+
+// UNE CONNEXION COUPÉE (relecture adverse des écrans des ventes, 12/12/2026) : « TypeError: Load failed » recopié tel quel, alors
+// que le client a pu être rangé sans que la réponse revienne. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
+describe('Clients — un geste parti sans réponse (connexion coupée)', () => {
+  it.each(['cabinet', 'client'] as const)('%s : « Enregistrer » et « Retirer » disent la coupure, jamais le message du navigateur', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf(espace)
+    faux.refus.enregistrer_contact = 'TypeError: Load failed'
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).not.toMatch(/Load failed/)
+    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    fireEvent.click(bouton('Annuler'))
+    faux.refus.retirer_contact = 'NetworkError when attempting to fetch resource.'
+    fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Retirer' }))
+    const retrait = await screen.findByRole('alert')
+    expect(retrait.textContent).not.toMatch(/NetworkError/)
+    expect(retrait.textContent).toMatch(/peut-être enregistré/)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+})

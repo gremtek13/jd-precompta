@@ -463,6 +463,16 @@ describe('Importer des clients — l’import', () => {
     expect(screen.queryByText(/importés\./)).toBeNull()
   })
 
+  // Une connexion coupée (12/12/2026) : « TypeError: Load failed » recopié tel quel, alors que l'import, tout ou rien, a pu se faire.
+  it('un import parti sans réponse (connexion coupée) : la coupure dite, l’import peut-être fait ; jamais le message du navigateur', async () => {
+    await pret()
+    faux.refus.importer_contacts = 'TypeError: Load failed'
+    fireEvent.click(bouton('Importer 2 clients'))
+    expect(await within(fenetre()).findByText(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(screen.queryByText(/importés\./)).toBeNull()
+  })
+
   it('une réponse qui n’est pas un identifiant par ligne : dite, rien de prétendu importé', async () => {
     await pret()
     faux.renduImport = ['un seul']

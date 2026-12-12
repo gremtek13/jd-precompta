@@ -3,9 +3,8 @@ import BarreRecherche from '../../components/BarreRecherche'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { formatDate, formaterPrixUnitaire } from '../../lib/format'
-import { messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
-import { pourLEspace } from '../../lib/espaceVentes'
+import { pourLEspace, refusDUnGesteDesVentes } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { libelleUnite, nomDansUnRefus } from '../../lib/articles'
 import { tauxCommeLaBase } from '../../lib/encaissementsFactures'
@@ -108,7 +107,8 @@ export default function ArticlesVue(props: Props) {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
-      setErreur(messageErreur(e, repli))
+      // Une connexion coupée se dit telle, et le geste peut-être fait (`refusDUnGesteDesVentes`), tutoyée au client.
+      setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       await relire()
       gesteEnCours.current = false
