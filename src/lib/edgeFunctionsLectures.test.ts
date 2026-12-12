@@ -87,12 +87,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
       'connu d’ici, client d’un autre cabinet (23Q2-Q2), ou déjà dans une équipe (23Q2Q2-Q1, la ligne qui décide ' +
       'de la confirmation), ne sont pas dispensées : elles lisent leur erreur, en 500, rien d’écrit',
   },
-  'delete-cabinet': {
-    nombre: 1,
-    raison:
-      'la vérification super-admin, sur la fonction la plus destructrice du projet. Sans réponse, ' +
-      'la suppression est refusée',
-  },
 }
 
 function fonctions(): string[] {

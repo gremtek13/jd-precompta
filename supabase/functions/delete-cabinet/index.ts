@@ -49,6 +49,27 @@ async function dossierDuCabinetANommer(admin: ReturnType<typeof createClient>, c
   }
 }
 
+/** Le code d'une erreur de la base, jamais son message (anglais : « permission denied… »), que l'écran recopierait. */
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
+}
+
+/**
+ * Ce que le super-administrateur doit savoir d'un logo resté : le seau est PUBLIC, et un fichier resté y reste servi par
+ * son adresse. Rien quand tout est parti (relecture adverse du 12/12/2026 : le bilan seul ne se lisait pas à l'écran).
+ */
+function avertissementDesLogos(bilan: BilanDesLogos): string | null {
+  if (bilan.liste === "lue" && bilan.echecs === 0) return null
+  const pourquoi = bilan.liste === "illisible"
+    ? "la liste de ses logos n'a pas pu être lue"
+    : bilan.liste === "incomplete"
+    ? "la liste de ses logos n'a pas pu être lue en entier"
+    : `${bilan.echecs} ${bilan.echecs > 1 ? "logos n'ont pas pu être retirés" : "logo n'a pas pu être retiré"}`
+  return `Le cabinet est supprimé, mais ${pourquoi} : un logo resté dans le seau public « ${SEAU_DES_LOGOS} » reste ` +
+    "accessible par son adresse. Retirez-le depuis le tableau de bord de Supabase (Storage)."
+}
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -214,11 +235,16 @@ Deno.serve(async (req: Request) => {
 
   const admin = createClient(supabaseUrl, cleSecrete)
 
-  const { data: superAdminRow } = await admin
+  const { data: superAdminRow, error: superAdminError } = await admin
     .from("super_admins")
     .select("user_id")
     .eq("user_id", callerData.user.id)
     .maybeSingle()
+  // Une lecture en panne n'est pas un refus de droit : « Réservé aux super-admins » le dirait à tort (relecture adverse
+  // du 12/12/2026). Le côté fermé, et le corps non lu.
+  if (superAdminError) {
+    return json({ error: `Le rôle de super-administrateur n'a pas pu être vérifié (code ${codeDe(superAdminError)}) : recommencez dans un instant.` }, 503)
+  }
   if (!superAdminRow) {
     return json({ error: "Réservé aux super-admins." }, 403)
   }
@@ -251,7 +277,9 @@ Deno.serve(async (req: Request) => {
     return json({ error: "cabinetId doit être un identifiant de cabinet (UUID)." }, 400)
   }
 
-  const { error: deleteError } = await admin.from("cabinets").delete().eq("id", cabinetId)
+  // La ligne retirée se lit : sans elle, le cabinet n'existait plus (une suppression d'un autre onglet), et rien du
+  // stockage ne se touche.
+  const { data: retire, error: deleteError } = await admin.from("cabinets").delete().eq("id", cabinetId).select("id").maybeSingle()
   if (deleteError) {
     // Code Postgres 23503 = violation de contrainte de clé étrangère (voir l'en-tête) : le cabinet a
     // encore au moins un dossier ou un membre d'équipe.
@@ -259,10 +287,14 @@ Deno.serve(async (req: Request) => {
       const reste = "Ce cabinet a encore des dossiers et/ou des membres d'équipe — retirez-les d'abord (voir la fiche du dossier pour le supprimer, ou Équipe pour retirer un membre)."
       return json({ error: `${reste}${await dossierDuCabinetANommer(admin, cabinetId)}` }, 409)
     }
-    return json({ error: `La suppression du cabinet a échoué : ${deleteError.message}` }, 500)
+    return json({ error: `La suppression du cabinet a échoué (code ${codeDe(deleteError)}) : rien n'a été retiré.` }, 500)
+  }
+  if (!retire) {
+    return json({ error: "Ce cabinet n'existe plus : il a déjà été supprimé. Rechargez la liste des cabinets." }, 404)
   }
 
   // La ligne est partie : le logo suit, en meilleur effort, et le bilan se dit sans jamais devenir une erreur HTTP.
   const logos = await retirerLesLogos(admin, cabinetId)
-  return json({ ok: true, logos })
+  const avertissement = avertissementDesLogos(logos)
+  return json(avertissement === null ? { ok: true, logos } : { ok: true, logos, avertissement })
 })

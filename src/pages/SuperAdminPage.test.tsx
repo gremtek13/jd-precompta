@@ -41,6 +41,8 @@ const faux = vi.hoisted(() => ({
   // Les mises à jour de `cabinets` (les plafonds) et la ligne que la base en rend (nulle : écartée, ou changée depuis).
   misesAJour: [] as unknown[],
   ligneRendue: { id: 'c1' } as unknown,
+  // La réponse d'une fonction qui réussit, quand le test la pose (l'avertissement de `delete-cabinet`) ; sinon `{ ok: true }`.
+  reponse: null as Record<string, unknown> | null,
 }))
 
 vi.mock('../lib/consommationDeLAssistant', async (importOriginal) => {
@@ -89,7 +91,7 @@ vi.mock('../lib/supabase', () => ({
         faux.appels.push({ nom, body: options.body })
         await faux.porte
         if (faux.erreur) return { data: null, error: faux.erreur }
-        return faux.refus ? { data: { error: faux.refus }, error: null } : { data: { ok: true }, error: null }
+        return faux.refus ? { data: { error: faux.refus }, error: null } : { data: faux.reponse ?? { ok: true }, error: null }
       },
     },
   },
@@ -114,6 +116,7 @@ beforeEach(() => {
   faux.conversations = []
   faux.misesAJour = []
   faux.ligneRendue = { id: 'c1' }
+  faux.reponse = null
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -373,6 +376,30 @@ describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
     await act(async () => { confirmer.click(); confirmer.click() })
     expect(faux.appels.filter((a) => a.nom === 'delete-cabinet')).toHaveLength(1)
     await liberer()
+  })
+
+  it('un logo resté dans le seau public après la suppression : la fenêtre se ferme, et l’avertissement de la fonction reste affiché', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    const avertissement = 'Le cabinet est supprimé, mais 1 logo n\'a pas pu être retiré : un logo resté dans le seau public « cabinet-logos » reste accessible par son adresse.'
+    faux.reponse = { ok: true, logos: { liste: 'lue', retires: 0, echecs: 1 }, avertissement }
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(screen.queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull()
+    expect(screen.getByText(avertissement)).toBeTruthy()
+  })
+
+  it('une suppression sans rien de resté ne dit aucun avertissement', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.reponse = { ok: true, logos: { liste: 'lue', retires: 1, echecs: 0 } }
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(screen.queryByText(/seau public/)).toBeNull()
   })
 
   it('un plafond que la base n’écrit pas (aucune ligne rendue) ne se dit pas enregistré : la fenêtre reste, et le dit', async () => {

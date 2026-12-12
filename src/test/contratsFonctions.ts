@@ -4924,6 +4924,92 @@ function horsDuPrefixe(m: Monde, cabinetId: string): string[] {
   })
 }
 
+// Relecture adverse du 12/12/2026 : une panne de la lecture des super-administrateurs se disait « Réservé aux super-admins »
+// (un refus de droit, faux) ; un cabinet déjà parti rendait 200 et une liste du stockage pour rien ; le refus de la base
+// remontait en anglais ; et un logo resté dans le seau PUBLIC, toujours servi par son adresse, n'était dit qu'en champs
+// que l'écran ne lisait pas.
+export const LECTURE_DES_SUPER_ADMINS_EN_PANNE = 'la lecture des super-administrateurs tombe en panne : 503 en français, ni corps lu ni écriture'
+export const CABINET_DEJA_PARTI = 'un cabinet qui n’existe plus : 404 en français, aucune liste ni retrait du stockage'
+export const SUPPRESSION_REFUSEE_EN_ANGLAIS = 'la suppression refusée par la base en anglais : 500 en français, le message de la base jamais rendu'
+export const LOGOS_RESTES_DITS = 'des logos restés dans le seau public : 200, et un avertissement en français le dit'
+const REFUS_ANGLAIS_DE_LA_SUPPRESSION = 'permission denied for table cabinets'
+
+function avertissementDe(r: Resultat): unknown {
+  return r.json !== null && typeof r.json === 'object' ? (r.json as { avertissement?: unknown }).avertissement : undefined
+}
+
+const SCENARIOS_DU_CABINET_SUPPRIME_RELU: readonly Scenario[] = [
+  {
+    nom: LECTURE_DES_SUPER_ADMINS_EN_PANNE,
+    preparer: (m) => {
+      m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+      m.pannes.push({ table: 'super_admins', operation: 'select', erreur: { message: 'canceling statement due to statement timeout', code: '57014' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+    attendu: {
+      statut: 503, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+      verifier: (r, m) => [
+        ...sansLeTexteDe('canceling statement')(r),
+        ...(lignes(m, 'cabinets').some((c) => c.id === CABINET_VIDE) ? [] : ['le cabinet a disparu']),
+      ],
+    },
+  },
+  {
+    nom: CABINET_DEJA_PARTI,
+    preparer: poserLogosVoisins,
+    requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+    attendu: {
+      statut: 404, refusEnFrancais: true, depenses: ['écriture delete cabinets'],
+      verifier: (_r, m) => logosVoisinsIntacts(m),
+    },
+  },
+  {
+    nom: SUPPRESSION_REFUSEE_EN_ANGLAIS,
+    preparer: (m) => {
+      m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+      m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
+      m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { message: REFUS_ANGLAIS_DE_LA_SUPPRESSION, code: '42501' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+    attendu: {
+      statut: 500, refusEnFrancais: true, depenses: ['écriture delete cabinets'],
+      verifier: (r, m) => [
+        ...sansLeTexteDe('permission denied')(r),
+        ...(m.fichiers.has(`cabinet-logos/${CABINET_VIDE}/logo-1.png`) ? [] : ['le logo a disparu malgré le refus']),
+      ],
+    },
+  },
+  {
+    nom: LOGOS_RESTES_DITS,
+    preparer: (m) => {
+      m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+      m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
+      m.pannes.push({ stockage: 'remove', erreur: { message: 'délai dépassé' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+    attendu: {
+      statut: 200, depenses: ['écriture delete cabinets', 'stockage list cabinet-logos', 'stockage remove cabinet-logos'],
+      verifier: (r) => {
+        const avertissement = avertissementDe(r)
+        if (typeof avertissement !== 'string') return ['aucun avertissement ne dit le logo resté']
+        return /logo/i.test(avertissement) && !/délai dépassé/.test(avertissement) ? [] : [`avertissement inattendu : ${avertissement.slice(0, 200)}`]
+      },
+    },
+  },
+  {
+    nom: 'super-admin : rien de resté, aucun avertissement',
+    preparer: (m) => {
+      m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+      m.fichiers.set(`cabinet-logos/${CABINET_VIDE}/logo-1.png`, 'logo')
+    },
+    requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+    attendu: {
+      statut: 200, depenses: ['écriture delete cabinets', 'stockage list cabinet-logos', 'stockage remove cabinet-logos'],
+      verifier: (r) => (avertissementDe(r) === undefined ? [] : ['un avertissement sans rien de resté']),
+    },
+  },
+]
+
 const DELETE_CABINET: ContratFonction = {
   slug: 'delete-cabinet',
   navigateur: true,
@@ -5044,6 +5130,7 @@ const DELETE_CABINET: ContratFonction = {
         verifier: (_r, m) => (m.fichiers.has(`cabinet-logos/${CABINET_VIDE}/logo-1.png`) ? [] : ['le logo a disparu malgré la panne']),
       },
     },
+    ...SCENARIOS_DU_CABINET_SUPPRIME_RELU,
     {
       nom: 'sans cabinet : 400',
       requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: {} }),
@@ -8445,6 +8532,71 @@ function connexionBancaire(m: Monde, dossierId: string = D) {
   }]
 }
 
+// LA RELECTURE ADVERSE DU 12/12/2026 (les scénarios que ses défauts plantés désignent, edgeFunctionsHttp.test.ts). Le refus du
+// prestataire recopiait son message, en anglais (« Le prestataire bancaire a répondu 400 : Invalid … ») ; une clé de la bonne forme
+// que WebCrypto refuse rendait le message du moteur ; un refus de la base, le sien ; une page de mouvements se lisait en entier,
+// quelle que soit sa taille.
+export const PRESTATAIRE_EN_ANGLAIS = 'le prestataire refuse sous un message anglais : 502 en français, sans son message'
+export const CLE_QUE_WEBCRYPTO_REFUSE = 'une clé privée de la bonne forme que WebCrypto refuse : 503 en français, sans le message du moteur'
+export const ACCES_EN_PANNE_EN_ANGLAIS = 'le contrôle d’accès en panne sous un message anglais : 503 en français, sans lui'
+export const PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE = 'une page de mouvements sans fin : lue jusqu’à sa borne seulement, 502 en français, rien de rendu'
+const MESSAGE_DU_PRESTATAIRE = 'Invalid request: unknown aspsp country'
+const PANNE_ANGLAISE_DE_L_ACCES = 'canceling statement due to statement timeout'
+/** Un DER de la forme PKCS#8 (SEQUENCE, INTEGER 0, SEQUENCE) que rien ne rend lisible : WebCrypto le refuse. */
+const CLE_DE_LA_BONNE_FORME = `-----BEGIN PRIVATE KEY-----\n${Buffer.from([0x30, 0x0a, 0x02, 0x01, 0x00, 0x30, 0x05, 0, 0, 0, 0, 0]).toString('base64')}\n-----END PRIVATE KEY-----`
+const COMPTE_IMPORTE = { uid: 'uid-du-compte-du-harnais', empreinte: 'empreinte-du-compte', nom: 'Compte courant', devise: 'EUR', iban_fin: '0042' }
+function prestataire(m: Monde, traitant: (chemin: string) => Response) {
+  m.hotes['api.enablebanking.com'] = (requete) => traitant(new URL(requete.url).pathname)
+}
+const SCENARIOS_DE_LA_BANQUE_RELUE: readonly Scenario[] = [
+  {
+    nom: PRESTATAIRE_EN_ANGLAIS,
+    env: () => ({ ENABLE_BANKING_CLE_PRIVEE: clePrivee() }),
+    preparer: (m) => prestataire(m, (chemin) => (chemin === '/application'
+      ? Response.json({ message: MESSAGE_DU_PRESTATAIRE, detail: 'see documentation' }, { status: 400 })
+      : Response.json({ aspsps: [] }))),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'banques', dossierId: D } }),
+    attendu: {
+      statut: 502, refusEnFrancais: true,
+      depenses: ['réseau GET api.enablebanking.com/application', 'réseau GET api.enablebanking.com/aspsps'],
+      verifier: (r) => sansLeTexteDe(MESSAGE_DU_PRESTATAIRE, 'see documentation')(r),
+    },
+  },
+  {
+    nom: CLE_QUE_WEBCRYPTO_REFUSE,
+    env: { ENABLE_BANKING_CLE_PRIVEE: CLE_DE_LA_BONNE_FORME },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'banques', dossierId: D } }),
+    attendu: {
+      statut: 503, refusEnFrancais: true, aucuneDepense: true,
+      verifier: (r) => (/^La clé privée de l'application est illisible/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 120)} »`]),
+    },
+  },
+  {
+    nom: ACCES_EN_PANNE_EN_ANGLAIS,
+    preparer: (m) => { connexionBancaire(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: PANNE_ANGLAISE_DE_L_ACCES, code: '57014' } }) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'statut', dossierId: D } }),
+    attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: (r) => sansLeTexteDe(PANNE_ANGLAISE_DE_L_ACCES)(r) },
+  },
+  {
+    nom: PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
+    env: () => ({ ENABLE_BANKING_CLE_PRIVEE: clePrivee() }),
+    preparer: (m) => {
+      connexionBancaire(m)
+      Object.assign(m.base.connexions_bancaires[0], {
+        comptes: [COMPTE_IMPORTE], compte_uid: COMPTE_IMPORTE.uid, compte_empreinte: COMPTE_IMPORTE.empreinte, valide_jusqu_au: '2099-01-01T00:00:00Z',
+      })
+      m.secrets.push(COMPTE_IMPORTE.uid)
+      prestataire(m, () => new Response(`{"transactions": [], "bourrage": "${'x'.repeat(6 * 1024 * 1024)}"}`, { headers: { 'Content-Type': 'application/json' } }))
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'mouvements', dossierId: D, du: '2026-11-01', au: '2026-11-30' } }),
+    attendu: {
+      statut: 502, refusEnFrancais: true,
+      depenses: [`réseau GET api.enablebanking.com/accounts/${COMPTE_IMPORTE.uid}/transactions`],
+      verifier: (r) => (/trop volumineuse/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 120)} »`]),
+    },
+  },
+]
+
 const BANQUE_CONNEXION: ContratFonction = {
   slug: 'banque-connexion',
   navigateur: true,
@@ -8499,6 +8651,7 @@ const BANQUE_CONNEXION: ContratFonction = {
         depenses: ['réseau GET api.enablebanking.com/application', 'réseau GET api.enablebanking.com/aspsps'],
       },
     },
+    ...SCENARIOS_DE_LA_BANQUE_RELUE,
     ...corpsMalFormes('chef', ['action', 'dossierId']),
   ],
 }
@@ -9458,6 +9611,89 @@ function anonHistorique(m: Monde) {
   m.sessions[JETON_ANON_HISTORIQUE] = 'role-anon-sans-compte'
 }
 const COURS_ENREGISTRE = [`réseau GET ${HOTE_BCE}/service/data/EXR/D.USD.EUR.SP00.A`, 'écriture upsert taux_change_bce']
+const COURS_DEMANDE = [`réseau GET ${HOTE_BCE}/service/data/EXR/D.USD.EUR.SP00.A`]
+
+// LA RELECTURE ADVERSE DU 12/12/2026 (les scénarios que ses défauts plantés désignent, edgeFunctionsHttp.test.ts). L'appel à la
+// BCE n'avait ni délai ni borne : un portail qui ne répond pas menait la requête au mur de la plateforme (150 s), qui la coupe sans
+// réponse lisible, et une réponse sans fin se lisait en entier. Une coupure rendait le message anglais du moteur, en 500 ; une date
+// impossible (« 2026-13-45 ») levait (« Invalid time value », 500) ou partait chez la BCE (« 2026-02-30 ») ; un refus de la base
+// rendait son message anglais.
+export const BCE_MUETTE = 'la BCE ne répond pas : l’appel est abandonné à son délai, 504 en français, rien d’écrit'
+export const BCE_TROP_VOLUMINEUSE = 'la BCE rend une réponse sans fin : lue jusqu’à sa borne seulement, 502 en français, rien d’écrit'
+export const BCE_COUPEE = 'la connexion à la BCE coupée : 502 en français, sans le message du moteur'
+export const DATE_IMPOSSIBLE_POUR_LA_BCE = 'une date impossible (le 45e jour du 13e mois) : 400 en français, rien d’appelé'
+export const RATTACHEMENT_EN_ANGLAIS = 'le rattachement illisible sous un message anglais : 500 qui dit « invérifiable », sans lui'
+export const COURS_REFUSE_PAR_LA_BASE = 'l’enregistrement du cours refusé sous un message anglais : 500 en français, sans lui'
+const CSV_DE_LA_BCE = 'KEY,FREQ,CURRENCY,CURRENCY_DENOM,EXR_TYPE,EXR_SUFFIX,TIME_PERIOD,OBS_VALUE\n'
+  + 'EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-10-05,1.1502\n'
+const MESSAGE_DE_LA_COUPURE = 'error sending request for url: connection reset by peer'
+const REFUS_ANGLAIS_DU_COURS = 'permission denied for table taux_change_bce'
+const SCENARIOS_DE_LA_BCE_RELUE: readonly Scenario[] = [
+  {
+    nom: BCE_MUETTE,
+    preparer: (m) => {
+      m.minuteriesImmediates = true
+      // Le portail n'abandonne que sur le signal de la fonction ; sans lui, sa réponse arrive 200 s plus tard — au-delà du mur.
+      m.hotes[HOTE_BCE] = (requete) => new Promise<Response>((resoudre, rejeter) => {
+        const abandonner = () => rejeter(new DOMException('The signal has been aborted', 'AbortError'))
+        if (requete.signal.aborted) abandonner()
+        else requete.signal.addEventListener('abort', abandonner, { once: true })
+        setTimeout(() => { m.decalageHorloge += 200_000; resoudre(new Response(CSV_DE_LA_BCE)) }, 300)
+      })
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
+    attendu: { statut: 504, refusEnFrancais: true, depenses: COURS_DEMANDE },
+  },
+  {
+    nom: BCE_TROP_VOLUMINEUSE,
+    preparer: (m) => bce(m, () => new Response(`${CSV_DE_LA_BCE}${'EXR.D.USD.EUR.SP00.A,D,USD,EUR,SP00,A,2026-10-02,1.1481\n'.repeat(40_000)}`)),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: COURS_DEMANDE },
+  },
+  {
+    nom: BCE_COUPEE,
+    preparer: (m) => { m.hotes[HOTE_BCE] = () => { throw new TypeError(MESSAGE_DE_LA_COUPURE) } },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: COURS_DEMANDE, verifier: (r) => sansLeTexteDe('connection reset')(r) },
+  },
+  {
+    nom: DATE_IMPOSSIBLE_POUR_LA_BCE,
+    preparer: (m) => bce(m),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...COURS, date: '2026-13-45' } }),
+    attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true },
+  },
+  {
+    nom: 'le 30 février : 400 en français, la BCE n’est pas appelée',
+    preparer: (m) => bce(m),
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...COURS, date: '2026-02-30' } }),
+    attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true },
+  },
+  {
+    nom: COURS_REFUSE_PAR_LA_BASE,
+    preparer: (m) => {
+      bce(m)
+      m.pannes.push({ table: 'taux_change_bce', operation: 'upsert', erreur: { message: REFUS_ANGLAIS_DU_COURS, code: '42501' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: COURS }),
+    attendu: { statut: 500, refusEnFrancais: true, depenses: COURS_ENREGISTRE, verifier: (r) => sansLeTexteDe(REFUS_ANGLAIS_DU_COURS)(r) },
+  },
+  {
+    // Le bloc APPELANT, copié d'`extract-piece`, lève sous le message de la base ; la fonction ne le rend plus.
+    nom: RATTACHEMENT_EN_ANGLAIS,
+    preparer: (m) => {
+      bce(m)
+      m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'canceling statement due to statement timeout', code: '57014' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'inscrit', corps: COURS }),
+    attendu: {
+      statut: 500, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+      verifier: (r) => [
+        ...sansLeTexteDe('canceling statement')(r),
+        ...(/invérifiable/.test(String(corpsDe(r).erreur)) ? [] : [`refus muet : ${r.texte.slice(0, 120)}`]),
+      ],
+    },
+  },
+]
 
 const TAUX_CHANGE_BCE: ContratFonction = {
   slug: 'taux-change-bce',
@@ -9550,6 +9786,7 @@ const TAUX_CHANGE_BCE: ContratFonction = {
     { nom: 'une devise mal écrite : 400, rien d’appelé', requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...COURS, devise: 'usd' } }), attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true } },
     { nom: 'une date mal écrite : 400, rien d’appelé', requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...COURS, date: '05/10/2026' } }), attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true } },
     { nom: 'l’euro vers lui-même : 400', requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...COURS, devise: 'EUR' } }), attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true } },
+    ...SCENARIOS_DE_LA_BCE_RELUE,
     ...corpsMalFormes('chef', ['devise', 'date']),
   ],
 }

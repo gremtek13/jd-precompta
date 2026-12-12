@@ -25,6 +25,56 @@ const JOURS_DE_RECUL = 10
 
 const RACINE_API = "https://data-api.ecb.europa.eu/service/data/EXR"
 
+// La BCE est un service tiers : un appel sans délai tiendrait la fonction jusqu'au mur de la plateforme (150 s), qui
+// coupe sans rien dire, et une réponse sans borne la tiendrait à sa merci (relecture adverse du 12/12/2026). Dix jours
+// de cotations font quelques kilo-octets : un mégaoctet est une borne large.
+const DELAI_BCE_MS = 20_000
+const MAX_REPONSE_BCE_OCTETS = 1_000_000
+
+/** Une date civile qui existe : « 2026-13-45 » ou le 30 février se refusent avant tout appel. */
+function dateCivileValide(date: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false
+  const [annee, mois, jour] = date.split("-").map(Number)
+  const d = new Date(Date.UTC(annee, mois - 1, jour))
+  return d.getUTCFullYear() === annee && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour
+}
+
+/** Le corps d'une réponse, lu jusqu'à `borne` octets : au-delà, le flux s'annule et rien n'est rendu (null). */
+async function lireBorne(reponse: Response, borne: number): Promise<string | null> {
+  const annonce = reponse.headers.get("content-length")
+  if (annonce !== null && /^\d+$/.test(annonce) && Number(annonce) > borne) {
+    await reponse.body?.cancel().catch(() => {})
+    return null
+  }
+  if (reponse.body === null) return ""
+  const lecteur = reponse.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.byteLength
+    if (total > borne) {
+      await lecteur.cancel().catch(() => {})
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.byteLength
+  }
+  return new TextDecoder().decode(octets)
+}
+
+/** Le code d'une erreur de la base, jamais son message (anglais : « permission denied… »). */
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
+}
+
 // LE NAVIGATEUR APPELLE CETTE FONCTION (`src/lib/tauxChange.ts`, `functions.invoke`), et d'une autre origine que la
 // sienne : il demande d'abord la permission (le préflight, une requête OPTIONS), puis ne lit une réponse que si elle
 // porte `Access-Control-Allow-Origin`. Jusqu'au 09/10/2026 la fonction ne répondait ni à l'un ni à l'autre — le
@@ -234,7 +284,7 @@ Deno.serve(async (req: Request) => {
     if (typeof devise !== "string" || !/^[A-Z]{3}$/.test(devise)) {
       return json({ erreur: "devise attendue au format ISO 4217, par exemple USD" }, 400)
     }
-    if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    if (typeof date !== "string" || !dateCivileValide(date)) {
       return json({ erreur: "date attendue au format AAAA-MM-JJ" }, 400)
     }
     if (devise === "EUR") {
@@ -243,7 +293,23 @@ Deno.serve(async (req: Request) => {
 
     const debut = dateMoinsJours(date, JOURS_DE_RECUL)
     const url = `${RACINE_API}/D.${devise}.EUR.SP00.A?startPeriod=${debut}&endPeriod=${date}&format=csvdata`
-    const reponse = await fetch(url, { headers: { accept: "text/csv" } })
+    const controleur = new AbortController()
+    const minuterie = setTimeout(() => controleur.abort(), DELAI_BCE_MS)
+    let reponse: Response
+    let csv: string | null
+    try {
+      reponse = await fetch(url, { headers: { accept: "text/csv" }, signal: controleur.signal })
+      csv = reponse.ok ? await lireBorne(reponse, MAX_REPONSE_BCE_OCTETS) : null
+      if (!reponse.ok) await reponse.body?.cancel().catch(() => {})
+    } catch (e) {
+      // Le message du moteur (« error sending request… », « The signal has been aborted ») ne passe jamais.
+      console.error(`[taux-change-bce] la BCE n'a pas répondu (${(e as { name?: unknown })?.name ?? "?"})`)
+      return controleur.signal.aborted
+        ? json({ erreur: "La BCE n'a pas répondu à temps : recommencez dans un instant.", devise, date }, 504)
+        : json({ erreur: "La BCE n'a pas pu être jointe : recommencez dans un instant.", devise, date }, 502)
+    } finally {
+      clearTimeout(minuterie)
+    }
 
     // 404 sur ce portail veut dire « aucune observation sur la période », pas « service en panne » :
     // c'est le cas d'une devise que la BCE ne cote pas. À distinguer d'une vraie panne, sinon on
@@ -255,7 +321,10 @@ Deno.serve(async (req: Request) => {
       return json({ erreur: `La BCE a répondu ${reponse.status}`, devise, date }, 502)
     }
 
-    const taux = lireCsvBce(await reponse.text(), devise)
+    if (csv === null) {
+      return json({ erreur: "La BCE a rendu une réponse trop volumineuse pour être lue.", devise, date }, 502)
+    }
+    const taux = lireCsvBce(csv, devise)
     if (taux.length === 0) {
       // Zéro ligne n'est pas un succès : soit le format a changé, soit la réponse n'est pas celle
       // qu'on croit. Rendre « pas de taux » ferait enregistrer une pièce non convertie comme si
@@ -266,7 +335,7 @@ Deno.serve(async (req: Request) => {
     const supabase = createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete)
     const { error } = await supabase.from("taux_change_bce").upsert(taux, { onConflict: "date,devise" })
     if (error) {
-      return json({ erreur: `Enregistrement refusé : ${error.message}` }, 500)
+      return json({ erreur: `Les cours n'ont pas pu être enregistrés (code ${codeDe(error)}).` }, 500)
     }
 
     // Le dernier taux publié à la date demandée ou avant — jamais après, sinon on convertirait une
@@ -284,7 +353,14 @@ Deno.serve(async (req: Request) => {
       cotations_enregistrees: taux.length,
     })
   } catch (err) {
-    return json({ erreur: err instanceof Error ? err.message : String(err) }, 500)
+    // Seuls nos propres messages passent : celui du moteur ou de la base est anglais, et l'écran recopie la réponse.
+    const message = err instanceof Error ? err.message : ""
+    console.error(`[taux-change-bce] erreur interne (${(err as { name?: unknown })?.name ?? "?"})`)
+    if (message.startsWith("Rattachement de l'appelant invérifiable")) {
+      return json({ erreur: "Rattachement de l'appelant invérifiable : la base n'a pas répondu, recommencez dans un instant." }, 500)
+    }
+    if (/^SUPABASE_(SECRET|PUBLISHABLE)_KEYS /.test(message)) return json({ erreur: message }, 500)
+    return json({ erreur: "Le cours n'a pas pu être obtenu (erreur interne de la fonction) : recommencez dans un instant." }, 500)
   }
 })
 
