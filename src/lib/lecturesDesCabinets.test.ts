@@ -135,6 +135,64 @@ const LECTURES = [join(RACINE, 'src'), join(RACINE, 'supabase', 'functions')]
   .flatMap(sources)
   .flatMap((f) => lecturesDe(relative(RACINE, f).split('\\').join('/'), readFileSync(f, 'utf8')))
 
+// LES LECTEURS GÉNÉRIQUES ET LES EMBARQUEMENTS PAR UNE CONSTANTE (12/12/2026). Un `.from('cabinets')` littéral n'est pas le seul
+// chemin vers la table : la vérification des références externes de `restaurerSauvegarde` la lisait par `supabase.from(table)
+// .select('*')`, une table VARIABLE que le scanner ci-dessus ne voyait pas, et toute restauration s'arrêtait en 42501 (relevé
+// par la répétition en base, outils/repetition/postgrestDePoche.mts). Ce second scanner part de TOUT appel `.from(` dont
+// l'argument n'est pas un littéral (hors du stockage et des `Array.from`…) : chaque `.select(` de sa chaîne doit nommer ses
+// colonnes sans `*` ; un fichier qui ne le peut pas se déclare, avec sa raison et son nombre d'appels fautifs. Et un
+// embarquement de `cabinets` peut vivre dans une CONSTANTE passée à `.select(COLONNES)` : chaque littéral qui a la forme d'une
+// liste de colonnes est lu, où qu'il soit — `cabinets(…)`, `cabinets!clé(…)`, ou l'embarquement par la colonne de la clé
+// (`cabinet:cabinet_id(…)`, que PostgREST accepte aussi).
+const DEPART_GENERIQUE = /(?<![\w$])((?:[A-Za-z_$][\w$]*\s*\.\s*)*)from\(\s*(?![\s'"`)])/g
+const RECEVEURS_HORS_BASE = /(?:^|\.)\s*(?:storage|Array|Uint8Array|Uint16Array|Buffer|Object)\s*\.\s*$/
+
+interface Generique { fichier: string; ligne: number; argument: string; fautes: string[] }
+
+function lecteursGeneriquesDe(fichier: string, texte: string): Generique[] {
+  const rendu: Generique[] = []
+  for (const m of texte.matchAll(DEPART_GENERIQUE)) {
+    const debut = m.index ?? 0
+    const receveur = m[1] ?? ''
+    if (receveur === '' || RECEVEURS_HORS_BASE.test(receveur) || /\.storage\s*\.\s*$/.test(texte.slice(Math.max(0, debut - 40), debut + receveur.length))) continue
+    const ouvrante = debut + m[0].lastIndexOf('(')
+    const fin = finDesParentheses(texte, ouvrante)
+    if (fin < 0) continue
+    const appels = chaineApres(texte, fin)
+    const fautes = appels.filter((a) => a.methode === 'select').flatMap((a) => {
+      const arg = premierArgument(a.arguments)
+      if (!FORME_LUE.test(arg)) return [`une liste de colonnes que le scanner ne lit pas : ${arg.trim() || '(aucune : `*`)'}`]
+      return (arg.match(new RegExp(LITTERAL, 'g')) ?? []).filter((l) => l.includes('*')).map((l) => `« * » (${l})`)
+    })
+    rendu.push({ fichier, ligne: texte.slice(0, debut).split('\n').length, argument: texte.slice(ouvrante + 1, fin - 1).trim(), fautes })
+  }
+  return rendu
+}
+
+// Les lecteurs génériques qui ne nomment pas leurs colonnes, chacun avec sa raison et son nombre d'appels fautifs, au nombre près.
+// La faute déclarée est dite EN ENTIER : un `select('*')` revenu à la place de la colonne de l'appelant n'est pas couvert.
+const GENERIQUES_DECLARES: readonly { fichier: string; nombre: number; faute: string; raison: string }[] = [
+  { fichier: 'src/lib/sauvegardeDonnees.ts', nombre: 1, faute: 'une liste de colonnes que le scanner ne lit pas : colonnes',
+    raison: '`requeteDeBase(table, colonnes)` : la colonne nommée par chaque appelant, `*` pour les tables d’un dossier, la seule clé pour `cabinets` (sauvegardeDonnees.test.ts le garde par un faux client qui refuse `*` sur `cabinets`, comme la base depuis 245)' },
+]
+
+const GENERIQUES = [join(RACINE, 'src'), join(RACINE, 'supabase', 'functions')]
+  .flatMap(sources)
+  .flatMap((f) => lecteursGeneriquesDe(relative(RACINE, f).split('\\').join('/'), readFileSync(f, 'utf8')))
+
+const LISTE_DE_COLONNES = /^[\sA-Za-z0-9_,:!*().>-]+$/
+const EMBARQUEMENT_DE_CABINETS = /(?:\bcabinets\s*(?:![\w]+)*\s*\(|[\w]+\s*:\s*cabinet_id\s*(?:![\w]+)*\s*\()/
+
+/** Les littéraux d'un texte qui ont la forme d'une liste de colonnes et embarquent `cabinets`. */
+function embarquementsDansLesLitteraux(texte: string): string[] {
+  const rendu: string[] = []
+  for (const l of texte.match(new RegExp(LITTERAL, 'g')) ?? []) {
+    const dedans = l.slice(1, -1)
+    if (LISTE_DE_COLONNES.test(dedans) && EMBARQUEMENT_DE_CABINETS.test(dedans)) rendu.push(dedans.trim())
+  }
+  return rendu
+}
+
 describe('les lectures de `cabinets` (OPT1-Q3)', () => {
   it('le scanner voit chaque lecture du dépôt (le plancher)', () => {
     expect(LECTURES.length).toBeGreaterThanOrEqual(19)
@@ -184,6 +242,47 @@ describe('les lectures de `cabinets` (OPT1-Q3)', () => {
   it('la sauvegarde ne lit pas `cabinets` par son lecteur générique (`*`)', () => {
     // `lireSelonChemin` rend [] pour un chemin « global » : la ligne du cabinet n'entre dans aucune sauvegarde.
     expect(CHEMINS_DOSSIER.cabinets).toEqual({ acces: 'global' })
+  })
+})
+
+describe('les lecteurs à table variable et les embarquements par une constante (12/12/2026)', () => {
+  it('le scanner voit chaque lecteur générique du dépôt (le plancher)', () => {
+    expect(GENERIQUES.length).toBeGreaterThanOrEqual(5)
+    expect(GENERIQUES.map((g) => g.fichier)).toEqual(expect.arrayContaining(['src/lib/sauvegardeDonnees.ts', 'src/lib/depot.ts', 'src/lib/importFichiers.ts']))
+  })
+
+  it('chaque lecteur générique nomme ses colonnes sans `*`, hors des fichiers déclarés, au nombre près', () => {
+    const fautifs = new Map<string, string[]>()
+    for (const g of GENERIQUES) {
+      if (g.fautes.length === 0) continue
+      fautifs.set(g.fichier, [...(fautifs.get(g.fichier) ?? []), ...g.fautes])
+    }
+    for (const e of GENERIQUES_DECLARES) {
+      expect(e.raison.length, e.fichier).toBeGreaterThan(40)
+      expect(fautifs.get(e.fichier) ?? [], `${e.fichier} : ${e.raison}`).toEqual(Array.from({ length: e.nombre }, () => e.faute))
+      fautifs.delete(e.fichier)
+    }
+    expect([...fautifs.entries()]).toEqual([])
+  })
+
+  it('aucun littéral du dépôt n’embarque `cabinets`, même passé par une constante', () => {
+    const trouves = [join(RACINE, 'src'), join(RACINE, 'supabase', 'functions')].flatMap(sources)
+      .flatMap((f) => embarquementsDansLesLitteraux(readFileSync(f, 'utf8')).map((l) => `${relative(RACINE, f)} : ${l}`))
+    expect(trouves).toEqual([])
+  })
+
+  it('les deux scanners mordent sur les défauts plantés', () => {
+    const generique = (t: string) => lecteursGeneriquesDe('plante.ts', t)
+    expect(generique('supabase.from(table).select(\'*\', { count: \'exact\' })')[0].fautes).toEqual(['« * » (\'*\')'])
+    expect(generique('await supabase\n  .from(passe.table)\n  .update({ a: 1 }).eq(\'id\', x).select()')[0].fautes[0]).toMatch(/aucune/)
+    expect(generique('supabase.from(table).select(colonnes)')[0].fautes[0]).toMatch(/ne lit pas/)
+    expect(generique('supabase.from(table).insert(ligne).select(\'id\').single()')[0].fautes).toEqual([])
+    expect(generique('const octets = Uint8Array.from(x); Array.from(y); supabase.storage.from(seau).list()')).toEqual([])
+    expect(embarquementsDansLesLitteraux("const COLONNES = 'id, nom, cabinets(nom, couleur_primaire)'")).toHaveLength(1)
+    expect(embarquementsDansLesLitteraux('const C = `id, dossiers!inner(nom, cabinets!dossiers_cabinet_id_fkey(*))`')).toHaveLength(1)
+    expect(embarquementsDansLesLitteraux("select('id, cabinet:cabinet_id(nom)')")).toHaveLength(1)
+    expect(embarquementsDansLesLitteraux("'une catégorie commune à tous les cabinets (voir plus haut)'")).toEqual([])
+    expect(embarquementsDansLesLitteraux("'id, cabinet_id, nom'")).toEqual([])
   })
 })
 
