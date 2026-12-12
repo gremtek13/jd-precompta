@@ -63,6 +63,9 @@ const GARDEE: SortieEnBase = {
 
 let relire: ReturnType<typeof vi.fn<() => Promise<void>>>
 let fermer: ReturnType<typeof vi.fn<() => void>>
+// Le message qui survit à la relecture, porté par l'onglet au-dessus de la fiche ; et ce qu'il en était dit quand la relecture partait.
+let direDansLOnglet: ReturnType<typeof vi.fn<(message: string | null) => void>>
+let ditAvantLaRelecture: string | null
 type Conditions = { debutActivite: string | null; recettes: Map<number, number>; motif: string | null }
 const monter = (o: {
   sortie?: SortieEnBase | null; anneesValidees?: number[]; gestesRetenus?: string | null; ecriture?: EtatDeLaSortieEcrite | null
@@ -72,7 +75,7 @@ const monter = (o: {
     sorties={[...(o.sortie ? [o.sortie] : []), ...(o.autres ?? []).map((a) => a.sortie)]}
     immobilisations={[VEHICULE, ...(o.autres ?? []).map((a) => a.bien)]}
     conditions={o.conditions ?? { debutActivite: null, recettes: new Map(), motif: null }} anneesValidees={o.anneesValidees ?? []}
-    gestesRetenus={o.gestesRetenus ?? null} relire={relire} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null} />,
+    gestesRetenus={o.gestesRetenus ?? null} relire={relire} direDansLOnglet={direDansLOnglet} fermer={fermer} ecriture={o.ecriture ?? null} ecritureIllisible={null} />,
 )
 const saisir = (libelle: RegExp, valeur: string) => fireEvent.change(screen.getByLabelText(libelle), { target: { value: valeur } })
 const saisirLeBofip = () => {
@@ -89,7 +92,9 @@ beforeEach(() => {
   faux.rendu = { data: { id: 's-1' }, error: null }
   faux.retenue = null
   faux.relacher = null
-  relire = vi.fn(() => Promise.resolve())
+  ditAvantLaRelecture = null
+  direDansLOnglet = vi.fn()
+  relire = vi.fn(() => { ditAvantLaRelecture = direDansLOnglet.mock.calls.at(-1)?.[0] ?? null; return Promise.resolve() })
   fermer = vi.fn()
 })
 afterEach(() => { vi.restoreAllMocks() })
@@ -146,14 +151,16 @@ describe('SortieDUnBien — l’écriture', () => {
     expect(relire).toHaveBeenCalledTimes(1)
   })
 
-  it('aucune ligne rendue : rien n’est écrit, et l’écran le dit sans fermer', async () => {
+  // 12/12/2026 : « Relisez l'onglet », et rien ne relisait. Le message part dans l'onglet AVANT la relecture (la fiche s'y remonte).
+  it('aucune ligne rendue : rien n’est écrit, l’onglet le dit et se relit, sans fermer', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     faux.rendu = { data: null, error: null }
     monter()
     saisirLeBofip()
     fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
-    expect((await screen.findByRole('alert')).textContent).toMatch(/a changé depuis sa lecture, ou la base l’a refusée/)
-    expect(relire).not.toHaveBeenCalled()
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(ditAvantLaRelecture).toMatch(/a changé depuis sa lecture, ou la base l’a refusée : rien n’est écrit\. L’onglet est relu/)
+    expect(direDansLOnglet.mock.calls[0]).toEqual([null])
     expect(fermer).not.toHaveBeenCalled()
   })
 
@@ -174,10 +181,9 @@ describe('SortieDUnBien — l’écriture', () => {
     monter()
     saisirLeBofip()
     fireEvent.submit(screen.getByRole('form', { name: 'Sortie du registre de Véhicule' }))
-    const alerte = await screen.findByRole('alert')
-    expect(alerte.textContent).toMatch(/la sortie est peut-être enregistrée/)
-    expect(alerte.textContent).not.toMatch(/Load failed|n’a pas été/)
     await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(ditAvantLaRelecture).toMatch(/la sortie est peut-être enregistrée/)
+    expect(ditAvantLaRelecture).not.toMatch(/Load failed|n’a pas été/)
     expect(fermer).not.toHaveBeenCalled()
   })
 
@@ -332,10 +338,9 @@ describe('L’écriture de la sortie', () => {
     faux.rpcRendu = { data: null, error: { message: 'TypeError: Failed to fetch' } }
     monter({ sortie: GARDEE, ecriture: { etat: 'a_ecrire', lignes: LIGNES } })
     fireEvent.click(screen.getByRole('button', { name: 'Écrire la sortie' }))
-    const alerte = await screen.findByRole('alert')
-    expect(alerte.textContent).toMatch(/l’écriture de la sortie est peut-être faite/)
-    expect(alerte.textContent).not.toMatch(/Failed to fetch/)
     await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(ditAvantLaRelecture).toMatch(/l’écriture de la sortie est peut-être faite/)
+    expect(ditAvantLaRelecture).not.toMatch(/Failed to fetch/)
   })
 
   it('« Retirer l’écriture de la sortie » envoie une liste vide', async () => {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ImmobilisationsTab from './ImmobilisationsTab'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
@@ -36,8 +36,9 @@ vi.mock('../../lib/supabase', () => {
     const lignes = () => (table === 'immobilisations' ? faux.immobilisations : table === 'natures_immobilisation' ? faux.natures
       : table === 'sorties_d_immobilisations' ? faux.sorties : [])
     const c: Record<string, unknown> = {}
-    for (const m of ['select', 'eq', 'neq', 'is', 'not', 'or', 'in', 'order', 'gte', 'lte', 'gt', 'lt', 'limit', 'filter', 'match']) c[m] = () => c
+    for (const m of ['select', 'insert', 'update', 'delete', 'eq', 'neq', 'is', 'not', 'or', 'in', 'order', 'gte', 'lte', 'gt', 'lt', 'limit', 'filter', 'match']) c[m] = () => c
     c.range = (d: number, f: number) => { debut = d; fin = f; return c }
+    // Une mise à jour ou un retrait de la sortie : aucune ligne rendue, la version lue a changé (le jeu d'essai la change avant le clic).
     c.maybeSingle = () => Promise.resolve({ data: null, error: null })
     c.single = () => Promise.resolve({ data: null, error: null })
     c.then = (ok?: (v: unknown) => unknown, ko?: (e: unknown) => unknown) => table === 'sorties_d_immobilisations' && faux.sortiesEnErreur
@@ -185,5 +186,36 @@ describe('ImmobilisationsTab — les dotations d’un bien sorti (SORTIE5)', () 
     monter()
     await screen.findByRole('table', { name: 'Registre des immobilisations' })
     expect(exercicesDeLaCarte().some((t) => t.includes('2026'))).toBe(true)
+  })
+})
+
+// 12/12/2026 : « La sortie a changé depuis sa lecture » disait « Relisez l'onglet », mais rien ne relisait ; et la fiche, clée par la
+// version de la sortie, aurait perdu son message à la relecture. L'onglet le porte au-dessus de la fiche, et relit sous le verrou.
+describe('ImmobilisationsTab — une sortie changée depuis sa lecture', () => {
+  const ouvrir = async () => {
+    faux.leve = true
+    faux.sorties = [SORTIE]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    fireEvent.click(await within(await screen.findByRole('table', { name: 'Registre des immobilisations' })).findByRole('button', { name: 'Sortie' }))
+    return screen.getByRole('form', { name: 'Sortie du registre de Ordinateur' })
+  }
+
+  it('la correction refusée : l’onglet relit, la fiche se remonte sur la version relue, le message reste dit', async () => {
+    const fiche = await ouvrir()
+    // Une autre session a corrigé la sortie depuis la lecture.
+    faux.sorties = [{ ...SORTIE, date_sortie: '2026-03-04', modifiee_le: '2026-03-05T10:00:00Z' }]
+    fireEvent.click(within(fiche).getByRole('button', { name: 'Corriger la sortie' }))
+    await screen.findByRole('heading', { name: /Sorti le 04\/03\/2026/ })
+    expect(screen.getByRole('alert').textContent).toMatch(/a changé depuis sa lecture, ou la base l’a refusée : rien n’est écrit/)
+    expect(screen.getByRole('alert').textContent).not.toMatch(/Relisez l’onglet/)
+  })
+
+  it('le retrait refusé : la sortie retirée ailleurs, la fiche relue l’offre de nouveau, le message reste dit', async () => {
+    const fiche = await ouvrir()
+    faux.sorties = []
+    fireEvent.click(within(fiche).getByRole('button', { name: 'Retirer la sortie' }))
+    await screen.findByRole('heading', { name: 'Sortir ce bien du registre' })
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/rien n’est retiré/))
   })
 })

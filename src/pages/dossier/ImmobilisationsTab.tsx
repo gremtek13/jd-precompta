@@ -38,6 +38,7 @@ import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatD
 import { compteDeLaNature } from '../../lib/ecrituresDeLaSortie'
 import { dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
+import { avisDuBienReprisEnDouble } from '../../lib/bienReprisDejaAuRegistre'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
 import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
 
@@ -99,6 +100,9 @@ const BIEN_REPRIS_VIDE: BienEnEdition = {
 // `plan` : le plan comptable du dossier (lib/planComptable.ts) — chaque dotation se compose sur son compte des dotations.
 // `mode` : le modèle comptable du dossier — l'écriture d'une sortie porte le prix au 462 en engagement, rien en trésorerie (SORTIE3).
 
+// La suspension d'une inscription — d'une candidate comme d'un bien repris — sur une lecture partielle : une seule phrase.
+const PHRASE_DE_L_INSCRIPTION_SUSPENDUE = 'Inscription suspendue : une lecture est partielle (voir plus haut). Rechargez la page.'
+
 export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode }: { dossierId: string; assujettiTva: boolean; plan: PlanComptable; mode: ModeComptable }) {
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
   // Les catégories du dossier et les communes : le poste d'une pièce dit si elle peut être un bien (lib/candidatesImmobilisation.ts).
@@ -154,6 +158,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // Les écritures des sorties au brouillon (SORTIE3) : le drapeau `ECRITURES_DES_SORTIES_PREVUES` baissé, `absentes`, sans appel.
   const [lectureEcrituresSorties, setLectureEcrituresSorties] = useState<LectureDesEcrituresDesSorties | null>(null)
   const [sortieOuverte, setSortieOuverte] = useState<string | null>(null)
+  // Le message d'un geste de sortie suivi d'une relecture (une sortie changée depuis sa lecture, une réponse perdue) : porté ici, au-dessus
+  // de la fiche, qui se remonte sur la version relue (sa clé suit la version de la sortie) et l'aurait perdu.
+  const [messageDeLaSortie, setMessageDeLaSortie] = useState<{ bienId: string; texte: string } | null>(null)
   const { frontiere, anneesValidees } = useExercicesValides()
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
@@ -343,8 +350,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // carte la propose sans s'alarmer, sans quoi elle serait en alerte toute l'année.
   const enDefaut = dotationsEnDefaut(dotations, anneeCourante)
   const ecritureSuspendue = dotationsIncompletes !== null
-  // Le bien repris se juge sur l'ouverture et s'ajoute au registre : lus en partie l'un ou l'autre, aucun geste.
-  const gesteBienReprisSuspendu = dotationsIncompletes !== null || lectureIncomplete !== null
+  // Le bien repris se juge sur l'ouverture et s'ajoute au registre : lus en partie l'un ou l'autre, aucun geste. Une candidate de même
+  // (relecture du 12/12/2026 : elle restait offerte) : lus en partie, les pièces, le registre ou les catégories laissent paraître
+  // candidate une pièce déjà immobilisée ou rangée sous un poste qui n'est pas un bien — et le geste partait. Une suspension, la même
+  // phrase, pas un bandeau seul (CLAUDE.md, « une lecture partielle ne commande aucune écriture »).
+  const inscriptionSuspendue = dotationsIncompletes !== null || lectureIncomplete !== null
   const dotationsDuBien = (id: string) => dotations.filter((d) => d.immobilisation.id === id)
 
   // La valeur d'un bien qui ne suit plus sa FACTURE : l'acquisition s'écrit au montant de la facture, les
@@ -422,7 +432,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // attendue. Sans lui, le second clic d'un double clic partait aussi ; la base le refusait (23505) et l'écran disait
   // « déjà enregistrée » d'une inscription qui venait de réussir ; et le bouton revenait avant la relecture.
   async function enregistrer(piece: Piece) {
-    if (inscriptionEnCours.current) return
+    // Seconde ceinture : le bouton est grisé, la suspension dite dans la carte.
+    if (inscriptionEnCours.current || inscriptionSuspendue) return
     // Seconde ceinture : le bouton d'une saisie refusée est grisé, sa raison dite sur la ligne.
     const refusSaisie = refusDeLaCandidate(piece)
     if (refusSaisie) {
@@ -579,7 +590,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   // celles de tout bien. Aucun geste sur une lecture partielle : l'ouverture qui le juge en fait partie.
   async function inscrireBienRepris(e: FormEvent) {
     e.preventDefault()
-    if (!bienRepris || bienReprisEnCours.current || gesteBienReprisSuspendu) return
+    if (!bienRepris || bienReprisEnCours.current || inscriptionSuspendue) return
     const refus = refusDuBienRepris(bienRepris)
     if (refus) {
       setError(refus)
@@ -808,7 +819,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         motif={lectureIncomplete}
         consequence={
           'Le tableau d’amortissement et le total des dotations ci-dessous portent donc sur une partie ' +
-          'du dossier, une pièce déjà immobilisée peut réapparaître dans les candidates, et un bien repris ne s’inscrit pas.'
+          'du dossier, une pièce déjà immobilisée peut réapparaître dans les candidates, et ni une candidate ni un bien repris '
+          + 'ne s’inscrivent.'
         }
       />
       <BandeauLecturePartielle
@@ -855,6 +867,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
           {/* FRA-029 et FRA-033 (comparaison n° 8) : le local du propriétaire, le matériel loué, l'entretien et l'amélioration,
               en trésorerie (BOI-BNC-BASE-40-60-30 ; lib/localEtMaterielProfessionnels.ts). */}
           {phraseDuLocalEtDuMateriel(mode) && <p className="muted">{phraseDuLocalEtDuMateriel(mode)}</p>}
+          {inscriptionSuspendue && <p className="error-text">{PHRASE_DE_L_INSCRIPTION_SUSPENDUE}</p>}
           {/* Dans un conteneur qui défile, comme les autres tableaux : avec le panneau de droite ouvert,
               la colonne du bouton débordait du panneau central et passait sous le volet. Et
               `table-formulaire` : une ligne se REMPLIT, donc dans une carte étroite — téléphone, volet
@@ -906,7 +919,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                         <span className="muted" style={{ fontSize: '0.85em' }}>{refusCandidate(p)}</span>
                       ) : (
                         <>
-                          <button className="btn btn-outline btn-sm" disabled={saving !== null || refusDeLaCandidate(p) !== null} onClick={() => enregistrer(p)}>
+                          <button className="btn btn-outline btn-sm" disabled={saving !== null || inscriptionSuspendue || refusDeLaCandidate(p) !== null} onClick={() => enregistrer(p)}>
                             {saving === p.id ? 'Enregistrement…' : 'Enregistrer comme immobilisation'}
                           </button>
                           {refusDeLaCandidate(p) && (
@@ -932,7 +945,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
             {bienRepris === null && (
               <button
                 className="btn btn-outline btn-sm"
-                disabled={gesteBienReprisSuspendu}
+                disabled={inscriptionSuspendue}
                 onClick={() => { setError(null); setBienRepris(BIEN_REPRIS_VIDE) }}
               >
                 Ajouter un bien repris
@@ -948,8 +961,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
               ? `, et le cumul de ses amortissements au ${formatDate(dateDuCumulRepris(ouverture))} : le plan continue depuis lui`
               : ''}. Un bien acquis depuis l’ouverture s’inscrit depuis sa facture, parmi les candidates.
           </p>
-          {gesteBienReprisSuspendu && (
-            <p className="error-text">Inscription suspendue : une lecture est partielle (voir plus haut). Rechargez la page.</p>
+          {inscriptionSuspendue && (
+            <p className="error-text">{PHRASE_DE_L_INSCRIPTION_SUSPENDUE}</p>
           )}
           {bienRepris !== null && (
             <form onSubmit={inscrireBienRepris} aria-label="Ajouter un bien repris">
@@ -1007,8 +1020,13 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
               {refusDuBienRepris(bienRepris) && (
                 <p className="muted">{refusDuBienRepris(bienRepris)}</p>
               )}
+              {/* Un bien de même libellé, valeur et date déjà au registre lu en entier : une attention, jamais un refus (12/12/2026,
+                  lib/bienReprisDejaAuRegistre.ts). Sans pièce, rien ne l'oppose en base, et ses dotations compteraient deux fois. */}
+              {avisDuBienReprisEnDouble(bienRepris, inscriptionSuspendue ? null : immobilisations) && (
+                <p className="muted" data-avis-du-bien-repris-en-double>{avisDuBienReprisEnDouble(bienRepris, inscriptionSuspendue ? null : immobilisations)}</p>
+              )}
               <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
-                <button type="submit" className="btn btn-primary btn-sm" disabled={bienReprisEnregistrement || gesteBienReprisSuspendu || refusDuBienRepris(bienRepris) !== null}>
+                <button type="submit" className="btn btn-primary btn-sm" disabled={bienReprisEnregistrement || inscriptionSuspendue || refusDuBienRepris(bienRepris) !== null}>
                   {bienReprisEnregistrement ? 'Inscription…' : 'Inscrire le bien repris'}
                 </button>
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => setBienRepris(null)}>Annuler</button>
@@ -1192,7 +1210,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                           </button>
                           {SORTIE_D_IMMOBILISATION_PREVUE && sortiesLues && (
                             <button className="btn btn-outline btn-sm" aria-expanded={sortieOuverte === i.id}
-                              onClick={() => setSortieOuverte(sortieOuverte === i.id ? null : i.id)}>
+                              onClick={() => { setMessageDeLaSortie(null); setSortieOuverte(sortieOuverte === i.id ? null : i.id) }}>
                               {sortieDuBien(i.id) ? 'Sortie' : 'Sortir ce bien'}
                             </button>
                           )}
@@ -1291,16 +1309,21 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                         </td>
                       </tr>
                     )}
-                    {SORTIE_D_IMMOBILISATION_PREVUE && sortiesLues && sortieOuverte === i.id && (
+                    {SORTIE_D_IMMOBILISATION_PREVUE && sortieOuverte === i.id && (sortiesLues || messageDeLaSortie?.bienId === i.id) && (
                       <tr>
                         <td colSpan={8}>
-                          <SortieDUnBien
-                            key={`${i.id}-${sortieDuBien(i.id)?.modifiee_le ?? 'nouvelle'}`}
-                            dossierId={dossierId} bien={i} sortie={sortieDuBien(i.id)} sorties={sortiesLues.sorties}
-                            immobilisations={immobilisations} conditions={sortiesLues.conditions} anneesValidees={anneesValidees}
-                            gestesRetenus={gestesDeSortieRetenus} relire={load} fermer={() => setSortieOuverte(null)}
-                            ecriture={ecritureDeLaSortieDuBien(i)} ecritureIllisible={ecrituresDesSortiesIllisibles}
-                          />
+                          {messageDeLaSortie?.bienId === i.id && <p className="error-text" role="alert">{messageDeLaSortie.texte}</p>}
+                          {sortiesLues && (
+                            <SortieDUnBien
+                              key={`${i.id}-${sortieDuBien(i.id)?.modifiee_le ?? 'nouvelle'}`}
+                              dossierId={dossierId} bien={i} sortie={sortieDuBien(i.id)} sorties={sortiesLues.sorties}
+                              immobilisations={immobilisations} conditions={sortiesLues.conditions} anneesValidees={anneesValidees}
+                              gestesRetenus={gestesDeSortieRetenus} relire={load}
+                              direDansLOnglet={(texte) => setMessageDeLaSortie(texte === null ? null : { bienId: i.id, texte })}
+                              fermer={() => { setMessageDeLaSortie(null); setSortieOuverte(null) }}
+                              ecriture={ecritureDeLaSortieDuBien(i)} ecritureIllisible={ecrituresDesSortiesIllisibles}
+                            />
+                          )}
                         </td>
                       </tr>
                     )}

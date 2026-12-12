@@ -26,6 +26,10 @@ import {
 // `ecriture` nul et rien n'en est dit. Son état et ses mots dans lib/etatDeLaSortieEcrite.ts ; le geste, « Écrire la sortie »
 // (ou la réécrire, ou retirer celle qui n'est plus attendue), appelle `ecrire_sortie_d_immobilisation` seule, sous son verrou
 // `ecritureEnCours`, son refus dit avant le clic, son erreur lue et dite, l'onglet relu avant de relâcher.
+// UN MESSAGE SUIVI D'UNE RELECTURE (12/12/2026) : une sortie changée depuis sa lecture (aucune ligne rendue), ou une réponse perdue,
+// se disait dans la fiche avec « Relisez l'onglet », sans que rien relise ; et la fiche, clée par la version de la sortie, se
+// remonte à la relecture et aurait perdu son message. L'onglet le porte au-dessus d'elle (`direDansLOnglet`), et relit sous le verrou :
+// la fiche se remonte sur la version relue, le message encore dit. Les autres refus restent dans la fiche, qui ne se remonte pas.
 
 interface Props {
   dossierId: string
@@ -42,6 +46,8 @@ interface Props {
   /** La relecture de l'onglet, attendue avant de relâcher le verrou. */
   relire: () => Promise<void>
   fermer: () => void
+  /** Le message qui doit survivre à la relecture (la fiche s'y remonte) : l'onglet le dit au-dessus d'elle ; nul l'efface. */
+  direDansLOnglet: (message: string | null) => void
   /** L'état de l'écriture de la sortie gardée, tout ce qui la juge lu en entier ; nul le drapeau baissé, sans sortie gardée, ou
    *  sur une lecture partielle. */
   ecriture: EtatDeLaSortieEcrite | null
@@ -50,8 +56,9 @@ interface Props {
 }
 
 const NATURES: readonly NatureDeLaSortie[] = ['cession', 'mise_au_rebut', 'retrait']
+const PHRASE_DE_LA_RELECTURE = 'L’onglet est relu : la fiche montre la sortie telle qu’elle est maintenant.'
 
-export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, fermer, ecriture, ecritureIllisible }: Props) {
+export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobilisations, conditions, anneesValidees, gestesRetenus, relire, direDansLOnglet, fermer, ecriture, ecritureIllisible }: Props) {
   const [saisie, setSaisie] = useState<SaisieDeLaSortie>(sortie ? saisieDeLaSortieEnBase(sortie) : SAISIE_DE_SORTIE_VIDE)
   const [message, setMessage] = useState<string | null>(null)
   const sortieEnCours = useRef(false)
@@ -68,6 +75,12 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   const gardee = sortie ? refusDeLaSortieGardee(sortie, anneesValidees) : { corriger: null, retirer: null }
   const changer = (champ: keyof SaisieDeLaSortie) => (valeur: string) => setSaisie({ ...saisie, [champ]: valeur })
 
+  // Le message part dans l'onglet AVANT la relecture, attendue sous le verrou du geste : la fiche relue le trouve au-dessus d'elle.
+  async function direEtRelire(texte: string) {
+    direDansLOnglet(texte)
+    await relire()
+  }
+
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
     // Les trois gestes d'un même bien, un à la fois (relecture adverse du 12/12/2026) : ni correction ni retrait sous l'écriture en vol.
@@ -76,6 +89,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
     sortieEnCours.current = true
     setEnCours(true)
     setMessage(null)
+    direDansLOnglet(null)
     try {
       const colonnes = colonnesDeLaSortie(jugement.sortie, choix.taux)
       const { data, error } = sortie
@@ -85,13 +99,13 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
           .select('id').maybeSingle()
       if (error) {
         const coupe = gesteDuCabinetCoupe(error, sortie ? 'la sortie est peut-être corrigée' : 'la sortie est peut-être enregistrée')
-        setMessage(coupe ?? messageErreur(error, sortie ? 'La sortie n’a pas été corrigée.' : 'La sortie n’a pas été enregistrée.'))
-        // Partie sans réponse, l'écriture a pu aboutir : l'onglet se relit sous le verrou, avant tout second envoi.
-        if (coupe) await relire()
+        // Partie sans réponse, l'écriture a pu aboutir : l'onglet le dit et se relit sous le verrou, avant tout second envoi.
+        if (coupe) await direEtRelire(coupe)
+        else setMessage(messageErreur(error, sortie ? 'La sortie n’a pas été corrigée.' : 'La sortie n’a pas été enregistrée.'))
         return
       }
       if (!data) {
-        setMessage('La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est écrit. Relisez l’onglet.')
+        await direEtRelire(`La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est écrit. ${PHRASE_DE_LA_RELECTURE}`)
         return
       }
       await relire()
@@ -108,17 +122,18 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
     sortieEnCours.current = true
     setEnCours(true)
     setMessage(null)
+    direDansLOnglet(null)
     try {
       const { data, error } = await supabase.from('sorties_d_immobilisations').delete()
         .eq('id', sortie.id).eq('dossier_id', dossierId).eq('modifiee_le', sortie.modifiee_le).select('id').maybeSingle()
       if (error) {
         const coupe = gesteDuCabinetCoupe(error, 'la sortie est peut-être retirée')
-        setMessage(coupe ?? messageErreur(error, 'La sortie n’a pas été retirée.'))
-        if (coupe) await relire()
+        if (coupe) await direEtRelire(coupe)
+        else setMessage(messageErreur(error, 'La sortie n’a pas été retirée.'))
         return
       }
       if (!data) {
-        setMessage('La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est retiré. Relisez l’onglet.')
+        await direEtRelire(`La sortie a changé depuis sa lecture, ou la base l’a refusée : rien n’est retiré. ${PHRASE_DE_LA_RELECTURE}`)
         return
       }
       await relire()
@@ -137,12 +152,13 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
     ecritureEnCours.current = true
     setEnCours(true)
     setMessage(null)
+    direDansLOnglet(null)
     try {
       const { error } = await supabase.rpc('ecrire_sortie_d_immobilisation', { p_sortie_id: sortie.id, p_ecritures: lignes })
       if (error) {
         const coupe = gesteDuCabinetCoupe(error, 'l’écriture de la sortie est peut-être faite')
-        setMessage(coupe ?? messageErreur(error, 'L’écriture de la sortie n’a pas été écrite.'))
-        if (coupe) await relire()
+        if (coupe) await direEtRelire(coupe)
+        else setMessage(messageErreur(error, 'L’écriture de la sortie n’a pas été écrite.'))
         return
       }
       await relire()

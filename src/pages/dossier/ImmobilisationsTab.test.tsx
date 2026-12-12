@@ -998,6 +998,28 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     await screen.findByText(/row-level security/)
     expect(screen.queryByText('Cette pièce a déjà été enregistrée comme immobilisation.')).toBeNull()
   })
+
+  // 12/12/2026 : « Ajouter un bien repris » se suspendait sur une lecture partielle, l'inscription d'une candidate restait offerte —
+  // une pièce déjà immobilisée (registre lu en partie) y paraissait encore, et le geste partait. Même phrase, même mécanisme.
+  it.each([
+    ['pieces', { pieces: 1 }],
+    ['immobilisations', { immobilisations: 0 }],
+    ['categories', { categories: 0 }],
+  ])('suspend l’inscription sur une lecture partielle (%s), et le dit', async (_table, muet) => {
+    poser([immobilisation({ id: 'i-9', piece_id: 'piece-9' })], {
+      pieces: [candidate, { ...candidate, id: 'piece-3', tiers: 'AUTRE FOURNISSEUR' }],
+      categories: [{ id: 'c-1', dossier_id: null, code: 'achats', libelle: 'Achats', ordre: 1, compte_comptable: '606100', poste_2035: 'Achats' }],
+    })
+    faux.muetApres = muet
+    monter()
+    await choisirNature()
+    const ligne = within(screen.getByLabelText('Nature de MATÉRIEL MÉDICAL').closest('tr') as HTMLElement)
+    const bouton = ligne.getByRole('button', { name: 'Enregistrer comme immobilisation' })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    within(bouton.closest('.card') as HTMLElement).getByText(/Inscription suspendue : une lecture est partielle \(voir plus haut\)\. Rechargez la page\./)
+    fireEvent.click(bouton)
+    expect(faux.inserees).toHaveLength(0)
+  })
 })
 
 // CE QU'UN EXERCICE VALIDÉ A FIGÉ (ligne 26.6, étape d). Les refus de la base (`garder_bien_valide`, et aucune écriture au
@@ -1318,6 +1340,27 @@ describe('ImmobilisationsTab — ajouter un bien repris, sans pièce', () => {
     const bouton = await screen.findByRole('button', { name: 'Ajouter un bien repris' })
     expect(bouton.hasAttribute('disabled')).toBe(true)
     screen.getByText(/Inscription suspendue : une lecture est partielle/)
+  })
+
+  // 12/12/2026 : sans pièce, rien n'oppose en base un second bien repris au premier, et ses dotations compteraient deux fois en CH.
+  // Le même libellé (sans casse ni blancs de bord), la même valeur et la même date d'acquisition se disent avant le clic, sans refuser.
+  it('avertit, avant le clic et sans refuser, d’un bien de même libellé, valeur et date déjà au registre', async () => {
+    poser([immobilisation({ id: 'i-r', piece_id: null, nature_id: 'n-propre', libelle: 'Fauteuil repris', valeur: 4800, date_acquisition: '2022-03-15', duree_annees: 10 })],
+      { ouverture: OUVERTURE })
+    monter()
+    const f = await ouvrirLeFormulaire()
+    remplir(f)
+    fireEvent.change(f.getByLabelText('Libellé'), { target: { value: '  FAUTEUIL Repris ' } })
+    f.getByText(/Un bien de même libellé, de même valeur et de même date d’acquisition est déjà au registre/)
+    // Une autre date : rien n'est dit.
+    fireEvent.change(f.getByLabelText('Acquisition'), { target: { value: '2022-03-16' } })
+    expect(f.queryByText(/est déjà au registre/)).toBeNull()
+    fireEvent.change(f.getByLabelText('Acquisition'), { target: { value: '2022-03-15' } })
+    f.getByText(/est déjà au registre/)
+    const bouton = f.getByRole('button', { name: 'Inscrire le bien repris' })
+    expect(bouton.hasAttribute('disabled')).toBe(false)
+    fireEvent.click(bouton)
+    await waitFor(() => expect(faux.inserees).toHaveLength(1))
   })
 
   it('ne se propose pas dans un dossier qui n’a pas été repris', async () => {
