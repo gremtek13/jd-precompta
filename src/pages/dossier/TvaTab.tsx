@@ -8,6 +8,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import {
   calculerCa3,
@@ -357,12 +358,44 @@ export default function TvaTab({
   // que le premier l'a changée. Les deux listes se grisent le temps de l'écriture (`regimeEnCours`).
   const ecritureRegime = useRef(false)
   const [regimeEnCours, setRegimeEnCours] = useState(false)
+  // LE RÉGIME À VÉRIFIER (relecture adverse de « créer un dossier et le régler », 12/12/2026). Une connexion coupée perd la réponse
+  // de la mise à jour, pas forcément la mise à jour : la base a peut-être écrit le nouveau régime. Rétablir l'ancien l'affirmait,
+  // garder le nouveau aussi. L'écran ne dit plus ni l'un ni l'autre (les deux listes « à vérifier », grisées), demande la relecture
+  // du dossier à la page, et retient la CA3, son enregistrement et les cartes qui lisent le régime jusqu'à ce qu'elle revienne. Le
+  // retour se reconnaît aux valeurs du dossier : `attendu` est ce que la page tient depuis le geste (le régime choisi, la version
+  // d'avant) ; relu, l'un des trois a changé — la version si la base a écrit, le régime sinon. Une relecture ratée, la page ne se
+  // montre plus (son identité illisible) : aucun geste ne part d'un régime que personne n'a relu.
+  const [regimeARelire, setRegimeARelire] = useState<{
+    attendu: { periodicite: PeriodiciteTva; surDebits: boolean; version: string }
+    choisi: { periodicite: PeriodiciteTva; surDebits: boolean }
+  } | null>(null)
+  const regimeAVerifier = regimeARelire !== null
+
+  useEffect(() => {
+    if (regimeARelire === null) return
+    const { attendu, choisi } = regimeARelire
+    if (periodicite === attendu.periodicite && surDebits === attendu.surDebits && versionDuDossier === attendu.version) return
+    const enregistre = versionDuDossier !== attendu.version && periodicite === choisi.periodicite && surDebits === choisi.surDebits
+    setRegimeARelire(null)
+    if (enregistre) setStatutChange(true)
+    setErreurRegime(enregistre
+      ? 'La réponse s’était perdue : le dossier relu porte le régime choisi, il est enregistré.'
+      : 'La réponse s’était perdue : le dossier relu ne porte pas le régime choisi, qui n’a pas été enregistré. Recommencez si besoin.')
+  }, [regimeARelire, periodicite, surDebits, versionDuDossier])
 
   async function changerRegime(modification: { tva_periodicite?: PeriodiciteTva; tva_sur_debits?: boolean }) {
-    if (ecritureRegime.current) return
+    if (ecritureRegime.current || regimeAVerifier) return
     ecritureRegime.current = true
     setRegimeEnCours(true)
     const avant = { tva_periodicite: periodicite, tva_sur_debits: surDebits }
+    // Ce que la page tient une fois le geste posé (optimiste) : le régime choisi, la version d'avant.
+    const choisi = { periodicite: modification.tva_periodicite ?? periodicite, surDebits: modification.tva_sur_debits ?? surDebits }
+    // Une coupure : ni l'ancien régime ni le nouveau, le dossier relu (voir `regimeARelire`).
+    const issueInconnue = () => {
+      setRegimeARelire({ attendu: { ...choisi, version: versionDuDossier }, choisi })
+      setErreurRegime('La connexion à internet s’est coupée avant la réponse : le régime de TVA a peut-être été enregistré. Il est à vérifier : le dossier se relit, et la CA3 attend qu’il revienne.')
+      onDossierARelire()
+    }
     setErreurRegime(null)
     onRegimeUpdated(modification) // optimiste, annulé si l'enregistrement échoue
     try {
@@ -373,6 +406,10 @@ export default function TvaTab({
         supabase.from('dossiers').update(modification).eq('id', dossierId), { ...avant, updated_at: versionDuDossier },
         colonnesRetenues('dossiers', Object.keys(modification)),
       ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
+      if (error && estUneCoupureDuReseau(error)) {
+        issueInconnue()
+        return
+      }
       if (error || !regle) {
         onRegimeUpdated(avant)
         setErreurRegime(error
@@ -387,6 +424,10 @@ export default function TvaTab({
       else onDossierARelire()
       setStatutChange(true)
     } catch (err) {
+      if (estUneCoupureDuReseau(err)) {
+        issueInconnue()
+        return
+      }
       onRegimeUpdated(avant)
       setErreurRegime(messageErreur(err, "Le régime de TVA n'a pas pu être enregistré."))
     } finally {
@@ -595,7 +636,7 @@ export default function TvaTab({
     ?? lectures.categories ?? lectures.ventilations ?? lectures.ouverture
 
   async function enregistrer() {
-    if (ecriture.current || lectureIncomplete || !creditValide || refus || demande === null) return
+    if (ecriture.current || regimeAVerifier || lectureIncomplete || !creditValide || refus || demande === null) return
     ecriture.current = true
     setEcritureEnCours(true)
     setErreur(null)
@@ -779,10 +820,11 @@ export default function TvaTab({
             <label htmlFor="tva-periodicite">Déclaration CA3</label>
             <select
               id="tva-periodicite"
-              value={periodicite}
-              disabled={regimeEnCours}
+              value={regimeAVerifier ? '' : periodicite}
+              disabled={regimeEnCours || regimeAVerifier}
               onChange={(e) => changerRegime({ tva_periodicite: e.target.value as PeriodiciteTva })}
             >
+              {regimeAVerifier && <option value="" disabled>À vérifier</option>}
               <option value="trimestrielle">Trimestrielle</option>
               <option value="mensuelle">Mensuelle</option>
             </select>
@@ -791,10 +833,11 @@ export default function TvaTab({
             <label htmlFor="tva-exigibilite">TVA des recettes due</label>
             <select
               id="tva-exigibilite"
-              value={surDebits ? 'debits' : 'encaissements'}
-              disabled={regimeEnCours}
+              value={regimeAVerifier ? '' : surDebits ? 'debits' : 'encaissements'}
+              disabled={regimeEnCours || regimeAVerifier}
               onChange={(e) => changerRegime({ tva_sur_debits: e.target.value === 'debits' })}
             >
+              {regimeAVerifier && <option value="" disabled>À vérifier</option>}
               <option value="encaissements">À l’encaissement (prestations de services)</option>
               <option value="debits">Sur les débits (option)</option>
             </select>
@@ -836,7 +879,12 @@ export default function TvaTab({
           </div>
         </div>
 
-        {enAttente ? (
+        {regimeAVerifier ? (
+          // Le régime n'est pas relu : la période proposée et l'exigibilité en dépendent. Ni cases, ni enregistrement.
+          <p className="muted" style={{ marginTop: 16 }}>
+            Le régime de TVA est à vérifier : la CA3 ne se calcule ni ne s’enregistre tant que le dossier n’est pas relu.
+          </p>
+        ) : enAttente ? (
           <div style={{ marginTop: 16 }} aria-busy="true">
             <div className="skeleton skeleton-ligne" style={{ width: '60%' }} />
             <div className="skeleton skeleton-ligne" style={{ width: '40%' }} />
@@ -1392,8 +1440,19 @@ export default function TvaTab({
         )}
       </div>
 
-      {facturationElectronique}
-      {ereporting}
+      {regimeAVerifier ? (
+        // Les deux cartes lisent le régime du dossier (la fréquence proposée, le régime d'e-reporting à confirmer) : elles
+        // attendent qu'il soit relu.
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h3 style={{ marginTop: 0 }}>Facture électronique et e-reporting</h3>
+          <p className="muted" style={{ marginBottom: 0 }}>Le régime de TVA est à vérifier : ces cartes reviennent une fois le dossier relu.</p>
+        </div>
+      ) : (
+        <>
+          {facturationElectronique}
+          {ereporting}
+        </>
+      )}
     </>
   )
 }

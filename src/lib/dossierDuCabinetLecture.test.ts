@@ -62,6 +62,8 @@ vi.mock('./supabase', () => {
   return {
     supabase: {
       from: (table: string) => requete(table),
+      // Le prédicat de `dossiers_delete`, lu avant tout retrait (lib/suppressionDossier.ts) : le chef du cabinet.
+      rpc: async (nom: string) => { faux.appels.push(`rpc ${nom}`); return { data: true, error: null } },
       storage: {
         from: (seau: string) => ({
           list: async () => { faux.appels.push(`list ${seau}`); return { data: [], error: null } },
@@ -106,7 +108,7 @@ describe('le drapeau baissé : rien ne se lit', () => {
   })
   it('la suppression va au stockage comme hier ; le mandataire se lit sans la colonne', async () => {
     await supprimerDossierDefinitivement(DU_CABINET, { superAdministrateur: false })
-    expect(faux.appels[0]).toBe('list pieces')
+    expect(faux.appels.filter((a) => !a.startsWith('select') && !a.startsWith('rpc'))[0]).toBe('list pieces')
     expect(await lireLeMandataire(DU_CABINET)).toEqual({ etat: 'lu', nom: 'Cabinet fictif' })
   })
 })

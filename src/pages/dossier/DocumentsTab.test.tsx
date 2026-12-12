@@ -711,6 +711,18 @@ describe('DocumentsTab — une écriture refusée se dit', () => {
     expect((listeDeCategorie() as HTMLSelectElement).value).toBe('autre')
   })
 
+  // Relecture adverse de « créer un dossier et le régler » (12/12/2026) : une coupure n'est pas un refus. Rouge avant : « La
+  // catégorie du document n’a pas pu être changée : La connexion à internet s’est coupée avant la réponse : … ».
+  it('une connexion coupée pendant le changement de catégorie dit l’issue inconnue, sans affirmer l’échec', async () => {
+    reinitialiser()
+    faux.refusMaj = 'TypeError: Load failed'
+    rendre()
+    await screen.findByText('facture.pdf')
+    await act(async () => { fireEvent.change(listeDeCategorie(), { target: { value: 'attestation' } }) })
+    expect(await screen.findByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(screen.queryByText(/n’a pas pu être changée/)).toBeNull()
+  })
+
   it('un changement de catégorie accepté ne dit rien', async () => {
     reinitialiser()
     rendre()
@@ -1224,6 +1236,19 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
     )).toBeDefined()
     expect(choixDuSousDossier().value).toBe('sd-banque')
     expect(faux.documents[0].sous_dossier_id).toBe('sd-banque')
+  })
+
+  it('une connexion coupée pendant le choix du sous-dossier dit l’issue inconnue, sans affirmer l’échec', async () => {
+    reinitialiser()
+    faux.sousDossiers = [sousDossier('sd-banque', 'Banque'), sousDossier('sd-urssaf', 'Urssaf')]
+    faux.documents = [documentDeTest({ sous_dossier_id: 'sd-banque' })]
+    faux.refusMaj = 'TypeError: Load failed'
+    rendre()
+    fireEvent.click(await screen.findByText('facture.pdf'))
+    await within(volet()).findByLabelText('Sous-dossier')
+    await act(async () => { fireEvent.change(choixDuSousDossier(), { target: { value: 'sd-urssaf' } }) })
+    expect(await within(volet()).findByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(within(volet()).queryByText(/n’a pas pu être changé/)).toBeNull()
   })
 
   it('le choix optimiste s’annule dès le refus, sans attendre la relecture', async () => {

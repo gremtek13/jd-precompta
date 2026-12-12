@@ -351,7 +351,8 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     // Refusé, le choix se DIT : la relecture remet l'ancienne catégorie dans la liste, et sans un mot l'opérateur
     // croirait son choix pris — puis chercherait le document sous la nouvelle.
     setError(erreurCategorie
-      ? `La catégorie du document n’a pas pu être changée : ${finDePhrase(messageErreur(erreurCategorie, 'refus de la base'))}`
+      // Une coupure n'affirme pas l'échec : l'issue est inconnue, la relecture qui suit la dit (`echecDuGeste`).
+      ? finDePhrase(echecDuGeste('La catégorie du document n’a pas pu être changée', erreurCategorie, 'refus de la base'))
       : reclasse ? null : CATEGORIE_DU_DOCUMENT_CHANGEE)
     load()
   }
@@ -385,7 +386,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         setDocuments((liste) => liste.map((d) => (
           d.id === doc.id && d.sous_dossier_id === sousDossierId ? { ...d, sous_dossier_id: avant } : d)))
         setError(erreurMaj
-          ? `Le sous-dossier du document n’a pas pu être changé : ${finDePhrase(messageErreur(erreurMaj, 'refus de la base'))}`
+          ? finDePhrase(echecDuGeste('Le sous-dossier du document n’a pas pu être changé', erreurMaj, 'refus de la base'))
           : 'Le sous-dossier du document n’a pas été changé : la base n’a modifié aucune ligne (le document a peut-être été retiré entre-temps).')
       } else {
         setError(null)

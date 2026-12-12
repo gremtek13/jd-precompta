@@ -26,6 +26,7 @@ vi.mock('../context/AuthContext', () => ({
 
 import DeuxFacteursDesComptes from './DeuxFacteursDesComptes'
 import { CODE_AVANT_D_AFFAIBLIR } from '../lib/deuxFacteursExiges'
+import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 
 const LIGNE = {
   userId: 'u-membre', email: 'membre@essai.invalid', genre: 'membre' as const, aUnFacteur: true, exigeeDepuis: null,
@@ -132,6 +133,24 @@ describe('DeuxFacteursDesComptes', () => {
     const lever = await screen.findByRole('button', { name: 'Ne plus exiger' })
     expect((lever as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByTestId('code-avant-d-affaiblir')).toBeNull()
+  })
+
+  // Relecture adverse de « créer un dossier et le régler » (12/12/2026). Rouge avant : « Rien n’a changé : La connexion à internet
+  // s’est coupée avant la réponse : … un enregistrement a peut-être abouti » — un échec affirmé devant une issue inconnue.
+  it('une connexion coupée : l’issue inconnue, jamais « Rien n’a changé » ; un refus de la base, comme hier', async () => {
+    etat.exporte = true
+    appels.lireLesComptes.mockResolvedValue({ ok: true, valeur: [LIGNE] })
+    appels.agirSurLeCompte.mockResolvedValue({ ok: false, message: COUPURE_AVANT_LA_REPONSE })
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<DeuxFacteursDesComptes perimetre={{ genre: 'equipe', cabinetId: 'cab' }} />)
+    const exiger = await screen.findByRole('button', { name: 'Exiger' })
+    await act(async () => { fireEvent.click(exiger) })
+    expect(screen.getByRole('status').textContent).toBe(COUPURE_AVANT_LA_REPONSE)
+    appels.agirSurLeCompte.mockResolvedValue({ ok: false, message: 'refus de la base.' })
+    const encore = await screen.findByRole('button', { name: 'Exiger' })
+    await act(async () => { fireEvent.click(encore) })
+    expect(screen.getByRole('status').textContent).toBe('Rien n’a changé : refus de la base.')
+    confirmer.mockRestore()
   })
 
   it('un geste refusé à la confirmation ne part pas', async () => {

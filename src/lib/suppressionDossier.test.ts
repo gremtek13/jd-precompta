@@ -29,8 +29,14 @@ const etat = {
   apresLaLigne: 'tout' as 'tout' | 'rien',
   dossierParti: false,
   secondLeve: false,
+  // Le prédicat de `dossiers_delete` (`est_chef_du_cabinet` sur le cabinet du dossier), lu avant tout retrait ; et la policy
+  // qui écarte la ligne sans rien lever (zéro ligne rendue) — un rôle changé entre la lecture et la suppression.
+  chef: true as boolean | 'panne',
+  ligneEcartee: false,
 }
 const journal: { action: string; cible: string }[] = []
+// Ce qui se lit avant tout retrait : le cabinet du dossier, puis le prédicat de `dossiers_delete`.
+const avant: string[] = []
 // Les lectures du stockage, seau et chemin : un seau qu'on ne doit pas lire ne se lit pas.
 const listes: string[] = []
 
@@ -62,19 +68,36 @@ vi.mock('./supabase', () => ({
       select: (colonnes: string) => ({
         eq: (colonne: string) => ({
           maybeSingle: () => {
+            if (table === 'dossiers' && colonnes === 'cabinet_id' && colonne === 'id') {
+              avant.push('select:dossiers')
+              return Promise.resolve({ data: { cabinet_id: 'cabinet-1' }, error: null })
+            }
             if (table !== 'cabinets' || colonnes !== 'id' || colonne !== 'dossier_du_cabinet') throw new Error(`Lecture non attendue : ${table}`)
             return Promise.resolve({ data: null, error: null })
           },
         }),
       }),
       delete: () => ({
-        eq: (_col: string, id: string) => {
-          journal.push({ action: 'delete:dossiers', cible: id })
-          if (!etat.deleteError) etat.dossierParti = true
-          return Promise.resolve({ error: etat.deleteError })
-        },
+        eq: (_col: string, id: string) => ({
+          // La ligne retirée se lit (`.select('id').maybeSingle()`) : zéro ligne quand la policy l'écarte.
+          select: (colonnes: string) => ({
+            maybeSingle: () => {
+              if (colonnes !== 'id') throw new Error(`Colonnes non attendues : ${colonnes}`)
+              journal.push({ action: 'delete:dossiers', cible: id })
+              if (etat.deleteError) return Promise.resolve({ data: null, error: etat.deleteError })
+              if (etat.ligneEcartee) return Promise.resolve({ data: null, error: null })
+              etat.dossierParti = true
+              return Promise.resolve({ data: { id }, error: null })
+            },
+          }),
+        }),
       }),
     }),
+    rpc: (nom: string, args: Record<string, unknown>) => {
+      if (nom !== 'est_chef_du_cabinet' || args.p_cabinet_id !== 'cabinet-1') throw new Error(`Appel non attendu : ${nom}`)
+      avant.push('rpc:est_chef_du_cabinet')
+      return Promise.resolve(etat.chef === 'panne' ? { data: null, error: { message: 'délai dépassé' } } : { data: etat.chef, error: null })
+    },
     storage: {
       from: (bucket: string) => ({
         list: (chemin: string, options: { limit: number; offset: number }) => {
@@ -104,7 +127,7 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-const { supprimerDossierDefinitivement, nettoyageAMontrer, messageNettoyage, PROFONDEUR_MAX } =
+const { supprimerDossierDefinitivement, nettoyageAMontrer, messageNettoyage, PROFONDEUR_MAX, SUPPRESSION_AU_CHEF, DOSSIER_NON_RETIRE } =
   await import('./suppressionDossier')
 const { LOGO_DES_FACTURES_EXPORTE: LOGO_REEL } = await vi.importActual<typeof import('./logoDesFactures')>('./logoDesFactures')
 
@@ -123,8 +146,40 @@ beforeEach(() => {
   etat.apresLaLigne = 'tout'
   etat.dossierParti = false
   etat.secondLeve = false
+  etat.chef = true
+  etat.ligneEcartee = false
   journal.length = 0
+  avant.length = 0
   listes.length = 0
+})
+
+// RELECTURE ADVERSE DE « CRÉER UN DOSSIER ET LE RÉGLER » (12/12/2026). Rouge avant : un compte qui n'est pas chef du cabinet du
+// dossier vidait son stockage (`admin_du_dossier` le lui ouvre), la policy écartait la ligne sans rien lever, et la fonction
+// rendait un bilan propre — l'écran naviguait comme sur un succès.
+describe('la ligne du dossier, que seul le chef du cabinet retire', () => {
+  it('un compte qui n’est pas chef : refusé AVANT tout retrait du stockage', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(3)
+    etat.chef = false
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(SUPPRESSION_AU_CHEF)
+    expect(avant).toEqual(['select:dossiers', 'rpc:est_chef_du_cabinet'])
+    expect(journal).toEqual([])
+    expect(listes).toEqual([])
+  })
+
+  it('un rôle illisible : refusé de même, sans rien retirer', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(3)
+    etat.chef = 'panne'
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(/rien n’a été supprimé/)
+    expect(journal).toEqual([])
+  })
+
+  it('une ligne que la base n’a pas rendue : un refus dit, jamais un bilan de succès', async () => {
+    etat.entrees[`pieces/${D}`] = fichiers(2)
+    etat.ligneEcartee = true
+    await expect(supprimerDossierDefinitivement(D, { superAdministrateur: false })).rejects.toThrow(DOSSIER_NON_RETIRE)
+    // Aucun second passage : la ligne est restée.
+    expect(journal.filter((j) => j.action === 'remove:pieces')).toHaveLength(1)
+  })
 })
 
 describe('nettoyage du stockage à la suppression d’un dossier', () => {

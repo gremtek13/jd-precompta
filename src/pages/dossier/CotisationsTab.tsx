@@ -509,7 +509,14 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         const { error: erreurEcriture } = await supabase.rpc('rapprocher_cotisation', {
           p_ligne_bancaire_id: ligne.id, p_cotisation_id: c.id, p_ecritures: lignesEcriture,
         })
-        if (erreurEcriture) {
+        if (erreurEcriture && estUneCoupureDuReseau(erreurEcriture)) {
+          // Une coupure n'affirme pas l'échec de la réécriture : sa réponse seule a pu se perdre.
+          setErreurGeste(
+            `L’échéance du ${formatDate(jugement.valeurs.echeance)} est modifiée, mais ${CONNEXION_COUPEE} avant la réponse de la `
+            + `réécriture de son prélèvement du ${formatDate(ligne.date)} : elle est peut-être faite. Relisez la liste une fois le `
+            + 'réseau revenu ; « Écrire cette échéance », ci-dessus, la réécrit au besoin.',
+          )
+        } else if (erreurEcriture) {
           setErreurGeste(
             `L’échéance du ${formatDate(jugement.valeurs.echeance)} est modifiée, mais l’écriture de son prélèvement du `
             + `${formatDate(ligne.date)} n’a pas pu être réécrite : ${messageErreur(erreurEcriture, 'raison inconnue')}. `

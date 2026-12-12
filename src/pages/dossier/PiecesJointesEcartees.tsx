@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { LectureComplete } from '../../lib/lectureComplete'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste } from '../../lib/messageErreur'
 import {
   CE_QUE_FAIT_LA_MARQUE, ceQueLeCabinetPeutFaire, libelleDuGeste, phraseDeLaLigneVue, phraseDeLaRaison, quandRecue,
   rangerLesEcarts, refusDeMarquerVues, titreDuSignalement,
@@ -67,7 +67,8 @@ export default function PiecesJointesEcartees({ dossierId }: { dossierId: string
     setEnCours(true)
     try {
       const { error } = await supabase.rpc('marquer_pieces_jointes_vues', { p_dossier_id: dossierId, p_ids: ids })
-      setErreur(error ? `Elles n’ont pas pu être marquées vues : ${messageErreur(error, 'raison inconnue')}` : null)
+      // Une coupure n'affirme pas l'échec (`echecDuGeste`) : la relecture qui suit dit ce que la base porte.
+      setErreur(error ? echecDuGeste('Elles n’ont pas pu être marquées vues', error) : null)
       await relire()
     } finally {
       marquageEnCours.current = false
