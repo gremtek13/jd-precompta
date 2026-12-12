@@ -1133,6 +1133,20 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(faux.identitesRendues).toEqual([])
   })
 
+  // L'écriture a pu aboutir et changer la version du dossier : sans relecture, la page gardait l'ancienne, et l'essai suivant
+  // était refusé « changé depuis » d'une identité qu'il venait d'écrire. Un refus rendu (23505) ne relit rien.
+  it('une connexion coupée fait relire le dossier ; un refus rendu non', async () => {
+    await montee({})
+    faux.relecturesDuDossier = 0
+    faux.erreurIdentite = { code: '23505', message: 'duplicate key value violates unique constraint "dossiers_siret_key"' }
+    await act(async () => { bouton().click() })
+    expect(faux.relecturesDuDossier).toBe(0)
+
+    faux.erreurIdentite = { message: 'TypeError: Load failed' }
+    await act(async () => { bouton().click() })
+    expect(faux.relecturesDuDossier).toBe(1)
+  })
+
   it('« Enregistrer » est grisé sous un refus dit avant le clic, et ne part pas', async () => {
     await montee({})
     choisirForme(SAS)
