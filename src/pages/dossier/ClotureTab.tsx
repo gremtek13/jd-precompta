@@ -620,7 +620,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {piecesSansCategorie.map((p) => (
-              <li key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${formatDate(p.date_piece)})` : ''}</li>
+              <li className="nom-fichier" key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${formatDate(p.date_piece)})` : ''}</li>
             ))}
           </ul>
         </div>
@@ -641,7 +641,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               <tbody>
                 {piecesExclues.map(({ piece: p, raison }) => (
                   <tr key={p.id}>
-                    <td>{p.tiers ?? p.nom_fichier}</td>
+                    <td className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
                     <td className="muted">{typo(raison)}</td>
                     <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>
                       {formatMoney(montantRetenu(p, assujettiTva))}
@@ -752,7 +752,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         </p>
       )}
       {exemplairesNonComptes.length > 0 && (
-        <p className="muted" style={{ marginTop: 0, marginBottom: 12 }}>
+        <p className="muted nom-fichier" style={{ marginTop: 0, marginBottom: 12 }}>
           Exemplaires d’une facture source, que la 2035 ne compte pas — la vente l’est par les encaissements de sa facture
           ({exemplairesNonComptes.length}) : {exemplairesNonComptes.map((p) => p.tiers ?? p.nom_fichier).join(', ')}.
         </p>
@@ -828,7 +828,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   {sansPaiement.map(({ annee, piece: p, montant }) => (
                     <tr key={`${annee}-${p.id}`}>
                       <td data-libelle="Exercice">{annee}</td>
-                      <td data-libelle="Pièce">
+                      <td className="nom-fichier" data-libelle="Pièce">
                         {p.tiers ?? p.nom_fichier}
                         {doublonsDeCloture.parPiece.has(p.id) && (
                           <div className="nom-fichier" style={{ marginTop: 4, fontSize: '0.8rem' }}>
@@ -984,7 +984,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   <tbody>
                     {[...piecesAContresens.values()].map((p) => (
                       <tr key={p.id}>
-                        <td>{p.tiers ?? p.nom_fichier}</td>
+                        <td className="nom-fichier">{p.tiers ?? p.nom_fichier}</td>
                         <td className="muted">{p.type_piece === 'vente' ? 'Vente' : 'Achat'}</td>
                         <td>{categories.find((c) => c.id === p.categorie_id)?.libelle ?? '—'}</td>
                         <td style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>

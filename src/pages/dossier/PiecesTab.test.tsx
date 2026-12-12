@@ -56,12 +56,15 @@ const faux = vi.hoisted(() => ({
   refusRelecturePiece: null as string | null,
   relecturesDeLaPiece: 0,
   relecturesRefusees: 0,
+  // Les tables dont la lecture (un compte, notamment) est refusée par la base : celui des documents qui désignent encore le
+  // fichier d'une pièce supprimée (relecture du 12/12/2026).
+  lecturesRefusees: new Set<string>(),
 }))
 
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatIn, predicatIs, predicatNot } = await import('../../test/filtresPostgrest')
   // Les décisions de la révision et leurs preuves aussi (ligne 41, étape R3) : celles d'un autre dossier ne citent rien ici.
-  const TABLES_FILTREES = new Set(['factures_emises', 'transmissions_factures', 'revision_justifications', 'revision_preuves', 'dossier_permanent', 'ecritures_libres'])
+  const TABLES_FILTREES = new Set(['factures_emises', 'transmissions_factures', 'revision_justifications', 'revision_preuves', 'dossier_permanent', 'ecritures_libres', 'documents_divers'])
   return {
   supabase: {
     from: (table: string) => {
@@ -162,6 +165,9 @@ vi.mock('../../lib/supabase', async () => {
           if (operation === 'update') {
             // Le serveur applique vraiment la mise à jour, pour que la relecture qui suit la voie, et rend les lignes écrites.
             return appliquerMaj().then((rendues) => ({ data: rendues, error: null, count: rendues.length })).then(suite)
+          }
+          if (faux.lecturesRefusees.has(table)) {
+            return Promise.resolve({ data: null as unknown as unknown[], error: { message: 'permission denied' }, count: null as unknown as number }).then(suite)
           }
           const toutes = filtrer(faux.parTable[table] ?? [], predicats)
           const plafond = faux.muetApres[table]
@@ -316,6 +322,7 @@ function poser(pieces: unknown[], commentaires: PieceCommentaire[] = []) {
   faux.refusRelecturePiece = null
   faux.relecturesDeLaPiece = 0
   faux.relecturesRefusees = 0
+  faux.lecturesRefusees = new Set()
   faux.parTable = {
     pieces, categories: [], sous_dossiers: [], tiers_categories: [],
     tiers_categories_cabinet: [], piece_commentaires: commentaires, lignes_bancaires: [],
@@ -2758,5 +2765,64 @@ describe('PiecesTab — une année entière se rend par tranches, la sélection 
     await act(async () => { fireEvent.click(within(volet).getByRole('button', { name: 'Justificatif suivant' })) })
     expect(within(volet).getByRole('heading', { level: 2 }).textContent).toBe('Justificatif 201 sur 250')
     expect(screen.getByText('TIERS 200', { selector: 'td' }).closest('tr')!.className).toContain('ligne-ouverte')
+  })
+})
+
+// LE FICHIER D'UNE PIÈCE QU'UN DOCUMENT DÉSIGNE ENCORE (relecture du 12/12/2026, le cas symétrique de celle du matin) :
+// « C'est une facture » crée la pièce sur le MÊME chemin que le document, puis retire le document ; quand ce retrait échoue,
+// les deux lignes désignent un seul fichier. Supprimer la pièce retirait ce fichier, et le document restait sans lui. Le
+// fichier ne part plus que si aucun document du dossier ne le désigne, compté par la base ; un compte illisible le garde.
+describe('PiecesTab — le fichier qu’un document du dossier désigne encore', () => {
+  const PARTAGE = 'dossier-de-test/document-converti.pdf'
+  const volet = () => screen.getByRole('complementary', { name: 'Panneau contextuel' })
+  const deuxPieces = () => [
+    piece({ id: 'p-nee', tiers: 'NEE', storage_path: PARTAGE }),
+    piece({ id: 'p-seule', tiers: 'SEULE', storage_path: 'dossier-de-test/seule.pdf' }),
+  ]
+  function documentResteSur(dossier = 'dossier-de-test') {
+    faux.parTable.documents_divers = [{ id: 'd-reste', dossier_id: dossier, storage_path: PARTAGE }]
+  }
+  async function toutSupprimer() {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    monter('toutes')
+    fireEvent.click(await screen.findByRole('button', { name: 'Tout sélectionner' }))
+    await act(async () => { screen.getByRole('button', { name: /Supprimer la sélection/ }).click() })
+  }
+
+  it('la sélection garde le fichier qu’un document désigne encore, et retire celui de l’autre pièce', async () => {
+    poser(deuxPieces())
+    documentResteSur()
+    await toutSupprimer()
+    expect(faux.suppressions).toEqual(['p-nee', 'p-seule'])
+    expect(faux.retraits).toEqual([['dossier-de-test/seule.pdf']])
+  })
+
+  it('la fiche garde le fichier qu’un document désigne encore', async () => {
+    poser([piece({ id: 'p-nee', tiers: 'NEE', storage_path: PARTAGE })])
+    documentResteSur()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter('toutes')
+    const cellule = await screen.findByText('NEE', { selector: 'td' })
+    await act(async () => { fireEvent.click(cellule) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Supprimer' })) })
+    await waitFor(() => expect(faux.suppressions).toEqual(['p-nee']))
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('un document d’un autre dossier ne garde rien ici', async () => {
+    poser(deuxPieces())
+    documentResteSur('autre-dossier')
+    await toutSupprimer()
+    expect(faux.retraits).toEqual([[PARTAGE], ['dossier-de-test/seule.pdf']])
+  })
+
+  it('un compte illisible garde le fichier, et le journal le dit', async () => {
+    poser(deuxPieces())
+    faux.lecturesRefusees = new Set(['documents_divers'])
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
+    await toutSupprimer()
+    expect(faux.retraits).toEqual([])
+    expect(journal.mock.calls.map((c) => String(c[0])).filter((m) => m.includes('le fichier reste au stockage'))).toHaveLength(2)
   })
 })

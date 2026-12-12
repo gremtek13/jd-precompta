@@ -13,6 +13,10 @@ const faux = vi.hoisted(() => ({
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   erreurDuDepot: null as unknown,
   erreurDeLaBase: null as unknown,
+  // Les retraits demandés au stockage, et ce qu'il en rend : les noms retirés (le chef du cabinet, que la policy du seau
+  // admet), une liste vide (un membre de l'équipe, qu'elle n'admet pas), ou une erreur.
+  retraits: [] as { seau: string; chemins: string[] }[],
+  retraitRendu: 'retire' as 'retire' | 'rien' | 'erreur',
 }))
 
 vi.mock('./supabase', () => ({
@@ -22,6 +26,11 @@ vi.mock('./supabase', () => ({
         upload: (chemin: string, corps: Blob, options: Record<string, unknown>) => {
           faux.depots.push({ seau, chemin, corps, options })
           return Promise.resolve({ data: faux.erreurDuDepot ? null : { path: chemin }, error: faux.erreurDuDepot })
+        },
+        remove: (chemins: string[]) => {
+          faux.retraits.push({ seau, chemins })
+          if (faux.retraitRendu === 'erreur') return Promise.resolve({ data: null, error: { message: 'stockage indisponible' } })
+          return Promise.resolve({ data: faux.retraitRendu === 'retire' ? chemins.map((name) => ({ name })) : [], error: null })
         },
       }),
     },
@@ -34,7 +43,9 @@ vi.mock('./supabase', () => ({
   },
 }))
 
-afterEach(() => { faux.depots = []; faux.appels = []; faux.erreurDuDepot = null; faux.erreurDeLaBase = null })
+afterEach(() => {
+  faux.depots = []; faux.appels = []; faux.erreurDuDepot = null; faux.erreurDeLaBase = null; faux.retraits = []; faux.retraitRendu = 'retire'
+})
 
 const PDF = new TextEncoder().encode('%PDF-1.7\nun contenu fictif')
 const fichier = (nom: string, octets: Uint8Array<ArrayBuffer> = PDF, type = 'application/pdf') => new File([octets], nom, { type })
@@ -78,6 +89,38 @@ describe('déposer puis publier un document du cabinet', () => {
     faux.erreurDuDepot = null
     faux.erreurDeLaBase = { message: REFUS.fichierInadmis, code: '22023' }
     const publication = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
-    expect(publication).toEqual({ ok: false, message: `Le fichier est déposé, mais le document n’est pas publié : ${REFUS.fichierInadmis}` })
+    expect(publication).toEqual({ ok: false, message: `Le document n’est pas publié : ${REFUS.fichierInadmis}` })
+  })
+})
+
+// LE FICHIER D'UNE PUBLICATION REFUSÉE (relecture du 12/12/2026, DEPOT-CABINET-Q1 (A)) : il restait dans le seau sans ligne. Il se
+// retire sur un refus RENDU par la base seulement, le retrait vérifié sur ce que le stockage rend ; un fichier resté se dit ; une
+// publication sans réponse ne retire rien — le document a peut-être été publié.
+describe('le fichier d’une publication refusée', () => {
+  const refuser = () => { faux.erreurDeLaBase = { message: REFUS.fichierInadmis, code: '22023' } }
+
+  it('un refus rendu par la base retire le fichier déposé, du seau des documents, et rien ne se dit de plus', async () => {
+    refuser()
+    const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
+    expect(faux.retraits).toEqual([{ seau: 'documents-cabinet', chemins: [faux.depots[0].chemin] }])
+    expect(issue).toEqual({ ok: false, message: `Le document n’est pas publié : ${REFUS.fichierInadmis}` })
+  })
+
+  it('un retrait que le stockage ne rend pas (un membre de l’équipe, que la policy du seau n’admet pas) dit le fichier resté', async () => {
+    refuser()
+    faux.retraitRendu = 'rien'
+    const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
+    expect(faux.retraits).toHaveLength(1)
+    expect(issue).toEqual({ ok: false, message: `Le document n’est pas publié : ${REFUS.fichierInadmis} Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne.` })
+    faux.retraitRendu = 'erreur'
+    const erreur = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
+    expect(erreur.ok === false && erreur.message).toContain('Le fichier envoyé n’a pas pu être retiré')
+  })
+
+  it('une publication sans réponse (aucun code) ne retire rien, et le dit', async () => {
+    faux.erreurDeLaBase = { message: 'Failed to fetch' }
+    const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
+    expect(faux.retraits).toEqual([])
+    expect(issue).toEqual({ ok: false, message: 'Le document n’est pas publié : Failed to fetch. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' })
   })
 })

@@ -427,7 +427,7 @@ function CartePiece({ piece, signaux, action }: { piece: Piece; signaux?: Signal
     <div className="carte-rapprochement">
       <div className="carte-rapprochement-entete">
         <div className="carte-rapprochement-titres">
-          <strong>{piece.tiers?.trim() || piece.nom_fichier}</strong>
+          <strong className="nom-fichier">{piece.tiers?.trim() || piece.nom_fichier}</strong>
           <span>{piece.date_piece ? `Pièce du ${formatDate(piece.date_piece)}` : 'Pièce sans date'}</span>
         </div>
         <strong className="carte-rapprochement-montant">{formatMoney(piece.montant_ttc)}</strong>

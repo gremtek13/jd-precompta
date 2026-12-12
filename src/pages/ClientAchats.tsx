@@ -249,7 +249,7 @@ export default function ClientAchats() {
               return (
                 <li key={piece.id} className="card" aria-label={`Facture « ${piece.nom_fichier} »`}>
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
-                    <strong>{piece.tiers ?? piece.nom_fichier}</strong>
+                    <strong className="nom-fichier">{piece.tiers ?? piece.nom_fichier}</strong>
                     {nouvelles?.has(piece.id) && <span className="badge badge-ok">Nouvelle</span>}
                     <span className={`badge ${BADGE[etat]}`}>{MOTS_DE_L_ECHEANCE[etat]}</span>
                   </div>

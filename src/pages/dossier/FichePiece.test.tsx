@@ -152,6 +152,15 @@ vi.mock('../../lib/supabase', () => ({
       if (table === 'piece_textes_ocr') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }) }
       }
+      // Les documents du dossier qui désignent encore un fichier de la pièce supprimée (relecture du 12/12/2026,
+      // lib/fichierEncoreDesigne.ts) : un compte, sans ligne ; aucun ici.
+      if (table === 'documents_divers') {
+        const chaine = {
+          eq: () => chaine,
+          then: (suite: (r: { data: null; error: null; count: number }) => unknown) => Promise.resolve({ data: null, error: null, count: 0 }).then(suite),
+        }
+        return { select: () => chaine }
+      }
       // Volontairement bruyant : une table inattendue doit nommer ce que le test n'avait pas prévu,
       // plutôt que de rendre un objet vide et de faire échouer l'écran loin de la cause.
       throw new Error(`Table non attendue dans ce test : ${table}`)

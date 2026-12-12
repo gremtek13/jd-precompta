@@ -1088,7 +1088,7 @@ function VentesFactureesDeLaSituation({ situation }: { situation: SituationInter
         </p>
       )}
       {exemplaires.length > 0 && (
-        <p className="muted" style={{ marginBottom: 0 }}>
+        <p className="muted nom-fichier" style={{ marginBottom: 0 }}>
           Exemplaires d’une facture source, que la situation ne compte pas — la vente l’est par sa facture
           ({exemplaires.length}) : {exemplaires.map((p) => p.tiers ?? p.nom_fichier).join(', ')}.
         </p>

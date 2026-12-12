@@ -848,7 +848,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
               <tbody>
                 {candidates.map((p) => (
                   <tr key={p.id}>
-                    <td data-libelle="Pièce">{p.tiers ?? p.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{p.tiers ?? p.nom_fichier}</td>
                     <td data-libelle="Montant">{formatMoney(montantRetenu(p, assujettiTva))}</td>
                     <td data-libelle="Nature">
                       <select
