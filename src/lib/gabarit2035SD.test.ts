@@ -51,6 +51,7 @@ const declaration = (o: Partial<Declaration2035SD> = {}, lignes: LigneDesImmobil
   return {
     annee: 2025, benefice: 54321, deficit: 0,
     immobilisations: { lignes, totalGeneral: total, vehiculesSousLeBareme: 0, dotationNette: total, ch: total, concorde: true },
+    plusEtMoinsValuesACourtTerme: { cb: 0, ck: 0 },
     ...o,
   }
 }
@@ -255,7 +256,8 @@ describe('la ligne d’un bien sorti dans l’année', () => {
     const hier = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
     const premiere = (p: typeof plan) => p.inscriptions.find((x) => x.page === 3 && x.y === g.premiereLigne && dans(x, 27.8, 103.8))
     expect(JSON.stringify(premiere(plan))).toBe(JSON.stringify(premiere(hier)))
-    expect(premiere(hier)).toEqual({ page: 3, texte: 'Ordinateur', x: 29.8, y: g.premiereLigne, alignement: 'gauche', taille: 7, largeurMax: 72 })
+    // 12/12/2026 : la colonne « Nature » se coupe au milieu (`coupe`), la clé sur toute ligne ; un nom qui tient s'écrit tel quel.
+    expect(premiere(hier)).toEqual({ page: 3, texte: 'Ordinateur', x: 29.8, y: g.premiereLigne, alignement: 'gauche', taille: 7, largeurMax: 72, coupe: 'milieu' })
   })
 
   it('un nom illisible au PDF : la mention seule', () => {
@@ -279,9 +281,66 @@ describe('la ligne d’un bien sorti dans l’année', () => {
     expect(ajusterALaLargeur({ ...base, largeurMax: undefined, texte: 'x'.repeat(500) }, mesure).texte).toHaveLength(500)
   })
 
+  // 12/12/2026 : vingt biens de même début ne se distinguaient plus. La colonne « Nature » se coupe au milieu ; la mention reste.
+  it('coupé au milieu : la tête et la queue du nom autour de « … », la mention entière ; ce qui tient, tel quel', () => {
+    const base = { page: 3, x: 0, y: 0, alignement: 'gauche' as const, taille: 7, largeurMax: 72, coupe: 'milieu' as const }
+    const noms = Array.from({ length: 20 }, (_, k) => `Fauteuil dentaire ergonomique avec unit et aspiration, cabinet ${k + 1}`)
+    const coupes = noms.map((texte) => ajusterALaLargeur({ ...base, texte }, mesure))
+    for (const r of coupes) {
+      expect(r.taille).toBe(5.5)
+      expect(r.texte).toMatch(/^Fauteuil .* … .*cabinet \d+$/)
+      expect(mesure(r.texte, r.taille)).toBeLessThanOrEqual(72)
+    }
+    expect(new Set(coupes.map((r) => r.texte)).size).toBe(20)
+    // Derrière la mention d'une sortie, le peu qui reste du nom : « … » collé, la mention entière.
+    const sorti = ajusterALaLargeur({ ...base, texte: `${noms[11]}, sorti le 01/03/2026`, garde: ', sorti le 01/03/2026' }, mesure)
+    expect(sorti.texte).toMatch(/^Fa[^…]*…[^…]*12, sorti le 01\/03\/2026$/)
+    expect(mesure(sorti.texte, sorti.taille)).toBeLessThanOrEqual(72)
+    expect(ajusterALaLargeur({ ...base, texte: 'Ordinateur' }, mesure)).toEqual({ texte: 'Ordinateur', taille: 7 })
+  })
+
   it('une mention qui ne tient pas seule se coupe en dernier recours, jamais au-delà de la case', () => {
     const r = ajusterALaLargeur({ page: 3, x: 0, y: 0, alignement: 'gauche', taille: 7, largeurMax: 20, texte: 'Table, sorti le 01/03/2026', garde: ', sorti le 01/03/2026' }, mesure)
     expect(mesure(r.texte, r.taille)).toBeLessThanOrEqual(20)
+  })
+})
+
+// 12/12/2026 (relecture à l'œil) : le cadre II d'une année à sortie, le nom et le SIRET absents, dits « à saisir ».
+describe('les cases dues que l’application ne remplit pas', () => {
+  it('le report du cadre II « à saisir » dans sa case de la colonne 5 quand CB ou CK porte, et la mention de la page 4', () => {
+    for (const pmv of [{ cb: 2833, ck: 0 }, { cb: 0, ck: 412 }]) {
+      const plan = planDeRemplissage2035SD(pages, declaration({ plusEtMoinsValuesACourtTerme: pmv }), ENTETE, [])
+      const report = plan.aSaisir.filter((x) => x.page === 4)
+      expect(report).toHaveLength(1)
+      // La case sous « à court terme 5 », à droite du libellé du report.
+      const libelle = pages[3].fragments.find((f) => f.texte.trim().startsWith('Plus ou moins-value à court terme'))!
+      expect(report[0].y).toBe(libelle.y)
+      expect(report[0].x).toBeGreaterThan(430)
+      expect(report[0].x).toBeLessThan(510)
+      expect(plan.mentionsDeBasDePage.get(4)![0]).toMatch(pmv.cb ? /en CB une plus-value nette à court terme de 2 833 €/ : /en CK une moins-value nette à court terme de 412 €/)
+      expect(plan.libellesSansAncrage).toEqual([])
+    }
+    const sans = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
+    expect(sans.aSaisir.filter((x) => x.page === 4)).toEqual([])
+    expect(sans.mentionsDeBasDePage.has(4)).toBe(false)
+  })
+
+  it('sans nom ni SIRET : « à saisir » à la place de chacun, pages 1, 3 et 4 ; un SIRET mal formé comme absent', () => {
+    for (const siret of [null, '1234']) {
+      const plan = planDeRemplissage2035SD(pages, declaration(), { ...ENTETE, nom: null, siret }, [])
+      for (const page of [1, 3, 4]) expect(plan.aSaisir.filter((x) => x.page === page), `page ${page}`).toHaveLength(2)
+      expect(plan.inscriptions.some((x) => /^\d$/.test(x.texte) && x.page !== 3)).toBe(false)
+      expect(plan.libellesSansAncrage).toEqual([])
+      // Pages 3 et 4 : après la grille du SIRET, jamais sur ses filets.
+      for (const page of [3, 4]) {
+        const grille = grilleDuSiret(pages[page - 1])!
+        const i = plan.aSaisir.find((x) => x.page === page && x.y === grille.y)!
+        expect(i.x).toBeGreaterThan(grille.centres[13])
+        expect(pages[page - 1].filets.some((v) => v.x > i.x && v.x < i.x + 30 && v.y0 < grille.y + 3 && v.y1 > grille.y + 3)).toBe(false)
+      }
+    }
+    // Avec eux, aucun « à saisir » d'identité.
+    expect(planDeRemplissage2035SD(pages, declaration(), ENTETE, []).aSaisir).toEqual([])
   })
 })
 

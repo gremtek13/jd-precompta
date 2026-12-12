@@ -143,6 +143,31 @@ describe('ImmobilisationsTab — un bien sorti ne se modifie ni ne se retire (SO
 })
 
 describe('ImmobilisationsTab — les dotations d’un bien sorti (SORTIE5)', () => {
+  // 12/12/2026 : le tableau d'amortissement d'un bien sorti montrait le plan entier (l'annuité pleine en 2026, des dotations après).
+  it('le tableau d’amortissement d’un bien sorti : arrêté à la veille de la sortie, puis « Sorti le », aucune année après', async () => {
+    faux.leve = true
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    fireEvent.click(within(ligneDuBien('Ordinateur')).getByRole('button', { name: /plan|tableau/i }))
+    const lignes = within(screen.getByRole('table', { name: 'Tableau d’amortissement de Ordinateur' })).getAllByRole('row').slice(1)
+      .map((r) => r.textContent ?? '')
+    // 2025 : six mois de 12 000 € sur cinq ans ; 2026 : deux mois, jusqu'au 28/02 (la 2035, `dotationDeLExerciceAvecSortie`).
+    expect(lignes.map((t) => t.slice(0, 4))).toEqual(['2025', '2026', 'Sort'])
+    expect(lignes[0]).toMatch(/1\s200,00/)
+    expect(lignes[1]).toMatch(/^2026\s*400,00/)
+    expect(lignes[2]).toBe('Sorti le 01/03/2026')
+  })
+
+  it('drapeau baissé : le tableau d’amortissement entier, comme hier', async () => {
+    faux.sorties = [SORTIE]
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    fireEvent.click(within(ligneDuBien('Ordinateur')).getByRole('button', { name: /plan|tableau/i }))
+    const lignes = within(screen.getByRole('table', { name: 'Tableau d’amortissement de Ordinateur' })).getAllByRole('row').slice(1)
+    expect(lignes.map((r) => (r.textContent ?? '').slice(0, 4))).toEqual(['2025', '2026', '2027', '2028', '2029', '2030'])
+  })
+
   it('la migration n° 30 en base : plus de dotation du 31/12 l’année de la sortie ; 2025 reste à écrire', async () => {
     faux.leve = true
     faux.ecrituresLevees = true

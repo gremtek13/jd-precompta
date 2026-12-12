@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import type { BienAmortissable } from './amortissements'
+import { planAmortissement, type BienAmortissable } from './amortissements'
 import {
-  cinqAnsDActivite, deuxAnsApres, ENTIER, plusEtMoinsValuesDeLExercice, propositionDe151Septies, refusDeLaSortie, sortieDUnBien,
+  cinqAnsDActivite, cumulAvecSortieCentimes, dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, deuxAnsApres, ENTIER, plusEtMoinsValuesDeLExercice, propositionDe151Septies, refusDeLaSortie, sortieDUnBien,
   type SortieAJuger, type SortieDUnBien,
 } from './sortieDImmobilisation'
 
@@ -190,5 +190,35 @@ describe('l’exonération de l’article 151 septies se PROPOSE (BOI-BIC-PVMV-4
     expect(propositionDe151Septies(2026, 1, 0, { debutActivite: DEBUT, recettesDesDeuxAnnees: [5_000_000, null] })).toMatchObject({ motif: /recettes/ })
     expect(cinqAnsDActivite('2021-12-31', 2026)).toBe(true)
     expect(cinqAnsDActivite('2022-01-01', 2026)).toBe(false)
+  })
+})
+
+// 12/12/2026 : l'onglet Immobilisations montrait le plan entier d'un bien sorti — l'annuité pleine l'année de la sortie, des
+// dotations après. Le plan qu'il montre s'arrête à la veille de la sortie, la dotation de l'année étant celle de la 2035.
+describe('planAmortissementAvecSortie', () => {
+  it('sans sortie, le plan d’hier ; avec, les années d’avant telles quelles, l’année de sortie à la veille, rien après', () => {
+    const b = bien()
+    expect(planAmortissementAvecSortie(b, null)).toEqual(planAmortissement(b))
+    const plan = planAmortissementAvecSortie(b, '2022-06-01')
+    expect(plan.map((a) => a.annee)).toEqual([2020, 2021, 2022])
+    expect(plan.slice(0, 2)).toEqual(planAmortissement(b).slice(0, 2))
+    // Cinq mois de 2022 (BOI-BNC-BASE-30-20, § 90) : 10 000 / 5 × 5/12 = 833,33.
+    expect(plan[2]).toEqual({ annee: 2022, dotation: 833.33, cumul: 4833.33, valeurNette: 5166.67 })
+    expect(plan[2].dotation).toBe(dotationDeLExerciceAvecSortie(b, 2022, '2022-06-01'))
+    expect(plan[2].cumul * 100).toBe(Number(cumulAvecSortieCentimes(b, '2022-12-31', '2022-06-01')))
+  })
+
+  it('sorti le 1er janvier : l’année de sortie à zéro ; sorti après la fin du plan : le plan entier', () => {
+    const plan = planAmortissementAvecSortie(bien(), '2023-01-01')
+    expect(plan.at(-1)).toEqual({ annee: 2023, dotation: 0, cumul: 6000, valeurNette: 4000 })
+    expect(planAmortissementAvecSortie(bien(), '2030-03-01')).toEqual(planAmortissement(bien()))
+  })
+
+  it('un cumul repris : le plan continue de lui, et s’arrête à la veille de la sortie', () => {
+    const b = bien({ cumul_repris: 4000, cumul_repris_au: '2021-12-31' })
+    const plan = planAmortissementAvecSortie(b, '2023-07-01')
+    expect(plan.map((a) => a.annee)).toEqual([2022, 2023])
+    expect(plan[1].dotation).toBe(dotationDeLExerciceAvecSortie(b, 2023, '2023-07-01'))
+    expect(plan[1].cumul + plan[1].valeurNette).toBeCloseTo(10_000, 6)
   })
 })

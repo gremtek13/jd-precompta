@@ -248,6 +248,12 @@ describe('la récapitulation', () => {
     expect(deficitaire).toMatchObject({ benefice: 0, deficit: 1234 })
   })
 
+  it('reprend CB et CK de la 2035-B, à l’euro, pour le report du cadre II ; absentes, nulles', () => {
+    expect(calculer2035SD(entree({ formulaire: new Map([['CB', 2833], ['CP', 10]]) })).plusEtMoinsValuesACourtTerme).toEqual({ cb: 2833, ck: 0 })
+    expect(calculer2035SD(entree({ formulaire: new Map([['CK', 412]]) })).plusEtMoinsValuesACourtTerme).toEqual({ cb: 0, ck: 412 })
+    expect(calculer2035SD(entree({ formulaire: new Map() })).plusEtMoinsValuesACourtTerme).toEqual({ cb: 0, ck: 0 })
+  })
+
   it('un registre vide : un tableau vide, A et la dotation nette à 0 (rien ne s’imprime), concordant avec CH nulle', () => {
     const t = calculer2035SD(entree({ formulaire: new Map() })).immobilisations
     expect(t).toMatchObject({ lignes: [], totalGeneral: 0, dotationNette: 0, concorde: true })
