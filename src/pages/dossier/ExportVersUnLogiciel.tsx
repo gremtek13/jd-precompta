@@ -1,3 +1,4 @@
+import { telechargerLeBlob } from '../../lib/telechargement'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import type { NumerotationFec } from '../../lib/fec'
 import { comptesHorsDuPlanDuFec, phraseDesComptesHorsDuPlan } from '../../lib/compteAuPlanGeneral'
@@ -1582,12 +1583,5 @@ async function telecharger(nomFichier: string, octets: Uint8Array, type: string)
   if (relu.length !== octets.length || relu.some((o, i) => o !== octets[i])) {
     throw new RangeError('le fichier remis au navigateur ne relit pas ce que l’aperçu a mis en forme.')
   }
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nomFichier
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  telechargerLeBlob(nomFichier, blob)
 }

@@ -1,3 +1,4 @@
+import { telechargerLesOctets } from './telechargement'
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
@@ -78,12 +79,7 @@ export async function ouvrirApercu(seau: string, chemin: string, validiteSeconde
 // que le navigateur bloquerait sans rien dire) ; l'adresse locale se libère après une minute. Une erreur se dit.
 export function telechargerUnPdf(octets: Uint8Array, nom: string): ResultatApercu {
   try {
-    const url = URL.createObjectURL(new Blob([octets as BlobPart], { type: 'application/pdf' }))
-    const lien = document.createElement('a')
-    lien.href = url
-    lien.download = nom
-    lien.click()
-    setTimeout(() => URL.revokeObjectURL(url), 60_000)
+    telechargerLesOctets(nom, octets, 'application/pdf')
     return { ok: true }
   } catch (e) {
     return { ok: false, cause: 'telechargement', message: messageErreur(e,'le PDF n’a pas pu être téléchargé') }

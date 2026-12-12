@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SANS_FACTURE_SOURCE, SANS_EXEMPLAIRE } from '../test/ventesFacturees'
 import {
-  MOTS_DES_ECRITURES_DESEQUILIBREES, analyserEcritures, attendSonPaiement, bilanDeLaGeneration, calculerBalance, ecrituresAGenerer, phraseDesPiecesEnAttenteDePaiement, horsTaxeEtTvaHorsDuTtc, remedeDuDesequilibre, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, analyserEcritures, attendSonPaiement, bilanDeLaGeneration, calculerBalance, phraseDesBanquesInconnues, phraseDesPartsRetenues, ecrituresAGenerer, phraseDesPiecesEnAttenteDePaiement, horsTaxeEtTvaHorsDuTtc, remedeDuDesequilibre, ecrituresSansObjet, ligneContrepartieBanque, ligneContrepartieDirigeant,
   lignesChargeProduitPourPiece, lignesOuvertes, lignesPourPiece, piecesAComptabiliser, soldeCompte,
 } from './ecritures'
 import type { CibleComptable, LigneAGenerer } from './ecritures'
@@ -1854,11 +1854,32 @@ describe('en trésorerie, une pièce validée qu’aucun paiement ne règle atte
   it('le bilan du geste dit ce qui s’est écrit, puis ce qui attend son paiement', () => {
     const p = (id: string) => ({ id }) as Piece
     const ligne = { piece_id: 'p1' } as LigneAGenerer
-    expect(bilanDeLaGeneration({ pieces: [p('p1')], lignes: [ligne, ligne], enAttenteDePaiement: [] }))
+    expect(bilanDeLaGeneration({ pieces: [p('p1')], lignes: [ligne, ligne], enAttenteDePaiement: [], banquesInconnues: [], partsRetenues: [] }))
       .toBe('2 lignes d’écriture générées pour 1 pièce.')
-    expect(bilanDeLaGeneration({ pieces: [p('p1'), p('p2')], lignes: [ligne], enAttenteDePaiement: [p('p3'), p('p4')] }))
+    expect(bilanDeLaGeneration({ pieces: [p('p1'), p('p2')], lignes: [ligne], enAttenteDePaiement: [p('p3'), p('p4')], banquesInconnues: [], partsRetenues: [] }))
       .toBe(`1 ligne d’écriture générée pour 2 pièces. ${phraseDesPiecesEnAttenteDePaiement(2)}`)
-    expect(bilanDeLaGeneration({ pieces: [], lignes: [], enAttenteDePaiement: [p('p3')] }))
+    expect(bilanDeLaGeneration({ pieces: [], lignes: [], enAttenteDePaiement: [p('p3')], banquesInconnues: [], partsRetenues: [] }))
       .toBe(`Aucune écriture générée. ${phraseDesPiecesEnAttenteDePaiement(1)}`)
+  })
+
+  it('le bilan du geste compte aussi les pièces que leur banque ou leur part personnelle retiennent, aux mots des paragraphes', () => {
+    const p = (id: string) => ({ id }) as Piece
+    const ligne = { piece_id: 'p1' } as LigneAGenerer
+    const retenue = (id: string) => ({ piece: p(id), refus: 'raison' })
+    expect(phraseDesBanquesInconnues(0)).toBeNull()
+    expect(phraseDesPartsRetenues(0)).toBeNull()
+    // « ne l’écrit pas », jamais « ne la écrit pas » : le gabarit d'hier élidait mal au singulier.
+    expect(phraseDesBanquesInconnues(1)).toBe('1 pièce sans écriture attend de savoir sur quel compte de banque s’écrit son paiement, et la génération ne l’écrit pas')
+    expect(phraseDesPartsRetenues(1)).toBe('1 pièce sans écriture est retenue par sa part personnelle, et la génération ne l’écrit pas')
+    expect(phraseDesBanquesInconnues(2)).toBe('2 pièces sans écriture attendent de savoir sur quel compte de banque s’écrit leur paiement, et la génération ne les écrit pas')
+    expect(phraseDesPartsRetenues(3)).toBe('3 pièces sans écriture sont retenues par leur part personnelle, et la génération ne les écrit pas')
+    expect(bilanDeLaGeneration({
+      pieces: [p('p1')], lignes: [ligne, ligne], enAttenteDePaiement: [p('p2')],
+      banquesInconnues: [retenue('p3'), retenue('p4')], partsRetenues: [retenue('p5')],
+    })).toBe(`2 lignes d’écriture générées pour 1 pièce. ${phraseDesPiecesEnAttenteDePaiement(1)} `
+      + `${phraseDesBanquesInconnues(2)}. ${phraseDesPartsRetenues(1)}.`)
+    // Rien de retenu : le bilan d'hier, au caractère près.
+    expect(bilanDeLaGeneration({ pieces: [p('p1')], lignes: [ligne], enAttenteDePaiement: [], banquesInconnues: [], partsRetenues: [] }))
+      .toBe('1 ligne d’écriture générée pour 1 pièce.')
   })
 })

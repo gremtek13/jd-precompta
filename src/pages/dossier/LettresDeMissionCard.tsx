@@ -1,3 +1,4 @@
+import { telechargerLesOctets } from '../../lib/telechargement'
 import { useRef, useState } from 'react'
 import {
   CONTINUATION_DES_FORFAITS_PREVUE, LETTRES_DE_MISSION_PREVUES, etatDeLaLettre, motsDuRefus, REFUS_DU_BROUILLON, type Clause, type Mission,
@@ -214,12 +215,7 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
     setPdfEnCours(true)
     try {
       const octets = await pdfDeLaLettre(pdf, { empreinte: lettre.empreinte, instant: lettre.proposee_le })
-      const url = URL.createObjectURL(new Blob([octets as BlobPart], { type: 'application/pdf' }))
-      const lien = document.createElement('a')
-      lien.href = url
-      lien.download = nomDuPdf(lettre)
-      lien.click()
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      telechargerLesOctets(nomDuPdf(lettre), octets, 'application/pdf')
     } finally {
       impression.current = false
       setPdfEnCours(false)

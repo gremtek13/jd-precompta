@@ -1,3 +1,4 @@
+import { telechargerLeBlob } from './telechargement'
 import JSZip from 'jszip'
 import { supabase } from './supabase'
 import { aujourdHuiSql, nomUnique, slugify } from './format'
@@ -6,16 +7,7 @@ import { lireTout } from './lectureComplete'
 import { MODELE_DU_CABINET_PREVU, csvDuModele } from './modeleDuCabinet'
 import { lireLeModeleDuCabinet } from './modeleDuCabinetLecture'
 
-function telechargerBlob(nomFichier: string, blob: Blob) {
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nomFichier
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
-}
+const telechargerBlob = telechargerLeBlob
 
 export interface ResultatExportCabinet {
   nbDossiers: number

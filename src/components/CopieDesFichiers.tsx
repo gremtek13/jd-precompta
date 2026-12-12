@@ -1,3 +1,4 @@
+import { telechargerLeBlob } from '../lib/telechargement'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
@@ -57,16 +58,10 @@ function sortieEnMemoire(nom: string): SortieDeLaCopie {
     plafond: PLAFOND_EN_MEMOIRE,
     ecrire: async (m) => { morceaux.push(new Blob([m as Uint8Array<ArrayBuffer>])) },
     terminer: async () => {
-      const url = URL.createObjectURL(new Blob(morceaux, { type: 'application/zip' }))
+      const zip = new Blob(morceaux, { type: 'application/zip' })
       morceaux = []
-      const a = document.createElement('a')
-      a.href = url
-      a.download = nom
-      document.body.appendChild(a)
-      a.click()
-      document.body.removeChild(a)
-      // Laisser le navigateur prendre le fichier avant de libérer l'adresse.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      // Le navigateur prend le fichier avant que l'adresse se libère (lib/telechargement.ts).
+      telechargerLeBlob(nom, zip)
     },
     abandonner: async () => { morceaux = [] },
   }

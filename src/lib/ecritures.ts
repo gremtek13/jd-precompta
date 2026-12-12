@@ -18,6 +18,7 @@ import { libelleDUnePiece, type PieceLibellee } from './libellesDesVentes'
 import { PARTS_PERSONNELLES_ABSENTES, partageDansLesMoteurs, type PartsPersonnelles } from './partsPersonnellesDesMoteurs'
 import { refusDeLaNoteRembourseeAvecSaPart } from './noteDeFraisEnTresorerie'
 import type { ANouveau, Categorie, CompteNotesDeFrais, EcritureBrouillon, Piece } from './types'
+import { accorder, accorderLeGroupe } from './pluriel'
 
 // Suggestions de compte PCG / poste 2035 par catégorie de dépense — un point de départ à
 // valider ou ajuster par le cabinet (voir "Comptes manquants" dans Écritures, "Postes manquants"
@@ -894,15 +895,37 @@ export function phraseDesPiecesEnAttenteDePaiement(nombre: number): string | nul
       + 'qui suivra leur paiement, rapproché dans Banque ou réglé par la caisse.'
 }
 
+// LES PIÈCES QUE LA BANQUE D'UN PAIEMENT RETIENT (MCB5) ET CELLES QUE LEUR PART PERSONNELLE RETIENT (conception 64), comptées :
+// les mêmes mots sous le bouton, avant le clic (où la première raison suit), et dans le bilan du geste. Nulles sans pièce.
+// « ne l’écrit pas » au singulier : le gabarit d'hier, « ne [la|les] écrit », écrivait « ne la écrit ».
+export function phraseDesBanquesInconnues(nombre: number): string | null {
+  return nombre <= 0 ? null : accorderLeGroupe(nombre,
+    'pièce[s] sans écriture [attend|attendent] de savoir sur quel compte de banque s’écrit [son|leur] paiement, et la génération ne [l’|les ]écrit pas')
+}
+
+export function phraseDesPartsRetenues(nombre: number): string | null {
+  return nombre <= 0 ? null : accorderLeGroupe(nombre,
+    'pièce[s] sans écriture [est|sont] [retenue|retenues] par [sa|leur] part personnelle, et la génération ne [l’|les ]écrit pas')
+}
+
 // LE BILAN DU GESTE « Générer les écritures manquantes », d'après ce que la génération a composé au clic : ce qui s'est écrit,
-// puis ce qui attend son paiement — que le geste n'a pas écrit et qu'un second clic n'écrirait pas davantage.
-export function bilanDeLaGeneration(generation: Pick<GenerationDesEcritures, 'pieces' | 'lignes' | 'enAttenteDePaiement'>): string {
+// puis ce qui attend son paiement, puis ce que la banque d'un paiement ou la part personnelle retient — rien de cela que le geste
+// a écrit, ni qu'un second clic écrirait davantage. Les nombres sont ceux des paragraphes sous le bouton (mêmes phrases).
+export function bilanDeLaGeneration(
+  generation: Pick<GenerationDesEcritures, 'pieces' | 'lignes' | 'enAttenteDePaiement' | 'banquesInconnues' | 'partsRetenues'>,
+): string {
   const n = generation.pieces.length
   const ecrites = n === 0
     ? 'Aucune écriture générée.'
-    : `${generation.lignes.length} ligne${generation.lignes.length > 1 ? 's' : ''} d’écriture générée${generation.lignes.length > 1 ? 's' : ''} pour ${n} pièce${n > 1 ? 's' : ''}.`
-  const attente = phraseDesPiecesEnAttenteDePaiement(generation.enAttenteDePaiement.length)
-  return attente === null ? ecrites : `${ecrites} ${attente}`
+    : `${accorderLeGroupe(generation.lignes.length, 'ligne[s] d’écriture générée[s]')} pour ${accorder(n, 'pièce')}.`
+  const banques = phraseDesBanquesInconnues(generation.banquesInconnues.length)
+  const parts = phraseDesPartsRetenues(generation.partsRetenues.length)
+  return [
+    ecrites,
+    phraseDesPiecesEnAttenteDePaiement(generation.enAttenteDePaiement.length),
+    banques === null ? null : `${banques}.`,
+    parts === null ? null : `${parts}.`,
+  ].filter((p): p is string => p !== null).join(' ')
 }
 
 export function ecrituresAGenerer(
