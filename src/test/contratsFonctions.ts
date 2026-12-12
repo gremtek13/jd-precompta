@@ -5852,6 +5852,20 @@ function factureValidee(m: Monde, valeurs: Record<string, unknown> = {}) {
   Object.assign(dossier, { statut_tva: 'redevable', article_exoneration: null, numero_tva_attribue: false })
 }
 
+// LA REMISE D'UNE LIGNE (RL4, RL5 bis ; revue de sécurité du 12/12/2026) : une ligne de 3 × 40 € HT, remisée de 15,00 €,
+// son motif porteur de balises et d'une esperluette — net 105,00 €, TVA 21,00 €, TTC 126,00 €, l'en-tête que la base attend
+// (`totauxRemises`). Ce que les trois fonctions redéployées le 10/12/2026 en font : l'e-mail dit le net et le motif échappé,
+// la relance le reste dû net, la facture électronique la remise en BG-27 et le net en BT-131.
+const MOTIF_DE_LA_REMISE = 'Geste <b>commercial</b> & fidélité'
+const LIGNE_REMISEE = Object.freeze(ligneDeFacture({
+  designation: 'Séances <fictives> & bilan', quantite: 3, prix_unitaire_ht: 40, remise_centimes: 1500, remise_motif: MOTIF_DE_LA_REMISE,
+}))
+function factureRemisee(m: Monde, valeurs: Record<string, unknown> = {}) {
+  factureValidee(m, valeurs)
+  m.base.factures_emises = [{ ...factureEnBase([{ ...LIGNE_REMISEE }], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A, ...valeurs }]
+  m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...LIGNE_REMISEE }]
+}
+
 /** Ce que la base remplit à la réservation d'une transmission (valeurs par défaut de `transmissions_factures`). */
 function transmissionsReservables(m: Monde) {
   m.defauts.transmissions_factures = () => ({
@@ -6169,6 +6183,44 @@ const SUPERPDP_EMIT: ContratFonction = {
       attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true },
     },
     {
+      nom: 'une ligne remisée : la remise part en BG-27, motif échappé, et le net en BT-131 — le calcul de la base (RL4)',
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureRemisee(m); transmissionsReservables(m)
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => {
+          if (requete.method === 'POST' && new URL(requete.url).pathname === '/v1.beta/invoices') (m.notes.xml ??= []).push(await requete.clone().text())
+          return suite(requete)
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 200,
+        verifier: (_r, m) => {
+          const xml = String(m.notes.xml?.[0] ?? '')
+          return [
+            '<udt:Indicator>false</udt:Indicator>', '<ram:ActualAmount>15.00</ram:ActualAmount>',
+            '<ram:Reason>Geste &lt;b&gt;commercial&lt;/b&gt; &amp; fidélité</ram:Reason>', '<ram:LineTotalAmount>105.00</ram:LineTotalAmount>',
+            '<ram:TaxBasisTotalAmount>105.00</ram:TaxBasisTotalAmount>', '<ram:GrandTotalAmount>126.00</ram:GrandTotalAmount>',
+          ].filter((attendu) => !xml.includes(attendu)).map((attendu) => `le fichier déposé ne porte pas ${attendu}`)
+            .concat(xml.includes('<b>') ? ['le motif part sans être échappé'] : [])
+        },
+      },
+    },
+    // Revue de sécurité du 12/12/2026 : une lecture des identifiants en erreur se disait « non configurés » (400), et le
+    // cabinet allait les ressaisir sur une panne passagère — l'erreur avalée. 503 qui le dit, comme superpdp-credentials.
+    ...(['envoyer', 'actualiser'] as const).map((action): Scenario => ({
+      nom: `${action} : les identifiants illisibles — 503 qui le dit, jamais « non configurés », rien d’appelé`,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m, action === 'actualiser' ? { superpdp_invoice_id: 43 } : {}); transmissionsReservables(m)
+        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION(action) }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/n'ont pas pu être lus \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    })),
+    {
       nom: 'une facture non validée : 422, jugée AVANT tout appel à Super PDP',
       preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); facture(m, {}) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
@@ -6390,6 +6442,47 @@ const SCENARIOS_DU_NOM_ET_DE_L_AVOIR: readonly Scenario[] = [
     preparer: (m) => avoirDUneFacture(m, { numero: null }),
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
+  },
+]
+
+/**
+ * L'e-mail d'un document dont la ligne porte sa remise (RL5 bis ; revue de sécurité du 12/12/2026) : le HT NET de la ligne,
+ * dans le sens que le document enregistre, la remise et son motif sous la désignation, l'un et l'autre ÉCHAPPÉS — jamais une
+ * balise du motif ou de la désignation dans le HTML.
+ */
+const emailDeLaLigneRemisee = (htAttendu: number) => (_r: Resultat, m: Monde): string[] => {
+  const envois = (m.notes.envois ?? []) as { html?: unknown }[]
+  if (envois.length !== 1) return [`${envois.length} envoi(s)`]
+  const html = String(envois[0].html)
+  const fautes = [
+    `${enEuros(htAttendu)}</td>`, 'Séances &lt;fictives&gt; &amp; bilan',
+    `Remise (Geste &lt;b&gt;commercial&lt;/b&gt; &amp; fidélité) : −&nbsp;${enEuros(15)}`,
+  ].filter((attendu) => !html.includes(attendu)).map((attendu) => `l’e-mail ne porte pas ${attendu}`)
+  for (const balise of ['<b>', '<fictives>']) if (html.includes(balise)) fautes.push(`l’e-mail porte la balise ${balise}`)
+  return fautes
+}
+
+const SCENARIOS_DE_LA_REMISE: readonly Scenario[] = [
+  ...(['chef', 'client'] as const).map((personne): Scenario => ({
+    nom: `${personne === 'chef' ? 'le cabinet' : 'client « Ventes »'} : l’e-mail d’une facture remisée dit le HT net de la ligne, la remise et son motif échappés (RL5 bis)`,
+    preparer: (m) => { resendQuiGarde(m); factureRemisee(m); if (personne === 'client') accesDuClient({ ventes: true })(m) },
+    requete: (s) => requeteDe(s, { personne, corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDeLaLigneRemisee(105) },
+  })),
+  {
+    nom: 'l’e-mail d’un avoir remisé dit le HT net de sa ligne en négatif, comme l’avoir l’enregistre (RL5 bis)',
+    preparer: (m) => {
+      avoirDUneFacture(m)
+      const credit = { ...LIGNE_REMISEE, quantite: -3 }
+      m.base.factures_emises[0] = {
+        ...m.base.factures_emises[0],
+        ...factureEnBase([credit], { id: FACTURE, dossier_id: D, numero: 'A2026-0001', type: 'avoir', facture_origine_id: FACTURE_CORRIGEE, date_echeance: null }),
+        ...D_AVANT_A7A,
+      }
+      m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...credit }]
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: emailDeLaLigneRemisee(-105) },
   },
 ]
 
@@ -6713,6 +6806,19 @@ export const SCENARIOS_RELANCES: readonly Scenario[] = [
     avoirDeLaRelance(m, { montant_ht: -50, montant_tva: -10, montant_ttc: -60 })
   }),
   {
+    // RL5 bis (revue de sécurité du 12/12/2026) : le reste dû se compte sur les lignes NETTES de leur remise — compté brut,
+    // il ne retrouvait pas le TTC de l'en-tête (500) ; ici 126 € nets, dont 50 encaissés.
+    nom: 'relance — une facture remisée payée en partie : la relance part, le reste dû compté sur les lignes nettes',
+    preparer: (m) => {
+      factureEnRetard(m); factureRemisee(m, { date_echeance: '2026-10-15' }); encaissementDeLaRelance(m, 50)
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_FACTURE }),
+    attendu: {
+      statut: 200, depenses: ENVOI_RELANCE_JOURNALISE,
+      verifier: (r, m) => [...relanceJournalisee(r, m), ...corpsDeLaRelanceAvec(76)(r, m)],
+    },
+  },
+  {
     nom: 'relance — payée en partie : la relance part, et dit le reste dû et le total',
     preparer: (m) => { factureEnRetard(m); encaissementDeLaRelance(m, 50) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_FACTURE }),
@@ -7035,6 +7141,33 @@ const SEND_EMAIL: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...RELANCE, type: 'facture', factureId: FACTURE } }),
       attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
     },
+    // Revue de sécurité du 12/12/2026 : la facture d'un e-mail se juge comme celle d'une relance — un identifiant de la forme
+    // d'un UUID, jugé avec le corps, avant les droits ; une lecture en erreur n'est pas une facture absente (503, jamais
+    // « Facture introuvable ») ; le dossier illisible non plus (503, jamais « Dossier introuvable »).
+    {
+      nom: 'une facture désignée par un texte qui n’est pas un identifiant : 400, rien de lu',
+      preparer: factureAEnvoyer,
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ENVOI_FACTURE, factureId: 'F2026-0001' } }),
+      attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => jamais(m, 'lecture', 'une lecture') },
+    },
+    {
+      nom: 'la lecture de la facture en panne : 503 qui le dit, jamais « introuvable », rien d’envoyé',
+      preparer: (m) => { factureAEnvoyer(m); m.pannes.push({ table: 'factures_emises', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/La facture n'a pas pu être lue \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    },
+    {
+      nom: 'la lecture du dossier en panne : 503 qui le dit, jamais « introuvable », rien d’envoyé',
+      preparer: (m) => { resendQuiEnvoie(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/Le dossier n'a pas pu être lu \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    },
     {
       nom: 'un destinataire qui n’est pas une adresse : 400',
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...RELANCE, destinataire: 'pas une adresse' } }),
@@ -7218,6 +7351,7 @@ const SEND_EMAIL: ContratFonction = {
       },
     },
     ...SCENARIOS_DU_NOM_ET_DE_L_AVOIR,
+    ...SCENARIOS_DE_LA_REMISE,
     ...SCENARIOS_DE_LA_FACTURE_TRANSMISE,
     ...corpsMalFormes('chef', ['dossierId', 'type', 'destinataire', 'devisId']),
   ],
@@ -7925,6 +8059,30 @@ const PLATEFORME_AGREEE: ContratFonction = {
           ...reserveePar('client')(r, m),
           ...((corpsDe(r).transmission as Record<string, unknown> | undefined)?.etat === 'depose' ? [] : [r.texte]),
         ],
+      },
+    },
+    {
+      // RL4 (revue de sécurité du 12/12/2026) : la remise d'une ligne part en BG-27, son motif échappé, et le net en BT-131.
+      nom: 'une ligne remisée se dépose : la remise en BG-27, motif échappé, et le net en BT-131 (RL4)',
+      preparer: (m) => {
+        connexionPlateforme(m); factureRemisee(m); transmissionsReservables(m)
+        const suite = m.hotes[HOTE_PLATEFORME]
+        m.hotes[HOTE_PLATEFORME] = async (requete) => {
+          if (requete.method === 'POST' && /\/flows$/.test(new URL(requete.url).pathname)) (m.notes.xml ??= []).push(await requete.clone().text())
+          return suite(requete)
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE } }),
+      attendu: {
+        statut: 200,
+        verifier: (_r, m) => {
+          const xml = String(m.notes.xml?.[0] ?? '')
+          return [
+            '<ram:ActualAmount>15.00</ram:ActualAmount>', '<ram:Reason>Geste &lt;b&gt;commercial&lt;/b&gt; &amp; fidélité</ram:Reason>',
+            '<ram:LineTotalAmount>105.00</ram:LineTotalAmount>', '<ram:GrandTotalAmount>126.00</ram:GrandTotalAmount>',
+          ].filter((attendu) => !xml.includes(attendu)).map((attendu) => `le fichier déposé ne porte pas ${attendu}`)
+            .concat(xml.includes('<b>') ? ['le motif part sans être échappé'] : [])
+        },
       },
     },
     {

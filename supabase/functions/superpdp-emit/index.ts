@@ -1841,11 +1841,16 @@ Deno.serve(async (req: Request) => {
   }
   const facture = factureData as FactureLue
 
-  const { data: creds } = await admin
+  // Une lecture en erreur n'est pas une absence (revue de sécurité du 12/12/2026) : « non configurés » ferait ressaisir des
+  // identifiants sur une panne passagère. 503 qui le dit, comme superpdp-credentials ; le secret ne se cite jamais.
+  const { data: creds, error: erreurCreds } = await admin
     .from("superpdp_credentials")
     .select("client_id, client_secret")
     .eq("dossier_id", dossierId)
     .maybeSingle()
+  if (erreurCreds) {
+    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${erreurCreds.message}).` }, 503)
+  }
   if (!creds) {
     return json({ error: "Identifiants Super PDP non configurés pour ce dossier." }, 400)
   }
