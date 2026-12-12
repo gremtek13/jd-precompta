@@ -20,6 +20,11 @@ export const faux = {
   muetApres: {} as Record<string, number>,
   misesAJour: [] as { valeur: Record<string, unknown>; filtres: string[] }[],
   erreurMiseAJour: null as string | null,
+  // Vrai : la mise à jour est APPLIQUÉE avant que l'erreur ne soit rendue (une réponse perdue, pas un refus) — la connexion coupée
+  // après l'écriture (relecture adverse du 12/12/2026).
+  reponsePerdue: false,
+  // Vrai : la PROCHAINE lecture d'une seule échéance (`.maybeSingle()`) ne revient pas — la connexion toujours coupée ; retombé à faux.
+  lectureUniqueCoupee: false,
   // Ce qu'une autre session change en base juste après une mise à jour appliquée (relecture adverse du 12/12/2026).
   apresMiseAJour: null as (() => void) | null,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
@@ -35,6 +40,8 @@ export function reinitialiser() {
   faux.muetApres = {}
   faux.misesAJour = []
   faux.erreurMiseAJour = null
+  faux.reponsePerdue = false
+  faux.lectureUniqueCoupee = false
   faux.apresMiseAJour = null
   faux.rpcs = []
   faux.erreursRpc = {}
@@ -101,7 +108,7 @@ export function supabaseFaux() {
           if (operation === 'insert') return Promise.resolve({ data: null, error: null }).then(suite)
           if (operation === 'update') {
             faux.misesAJour.push({ valeur: valeurMaj, filtres })
-            if (faux.erreurMiseAJour) return Promise.resolve({ data: null, error: { message: faux.erreurMiseAJour } }).then(suite)
+            if (faux.erreurMiseAJour && !faux.reponsePerdue) return Promise.resolve({ data: null, error: { message: faux.erreurMiseAJour } }).then(suite)
             // La table visée : une échéance, ou le rattachement d'un avis (`documents_divers`).
             const rendues: { id: string }[] = []
             if (table === 'documents_divers') {
@@ -114,6 +121,7 @@ export function supabaseFaux() {
               rendues.push(...visees.map((x) => ({ id: x.id })))
             }
             faux.apresMiseAJour?.()
+            if (faux.erreurMiseAJour) return Promise.resolve({ data: null, error: { message: faux.erreurMiseAJour } }).then(suite)
             return Promise.resolve({ data: unSeul ? rendues[0] ?? null : rendues, error: null }).then(suite)
           }
           const source: readonly object[] =
@@ -134,6 +142,10 @@ export function supabaseFaux() {
           })
           const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
           // `.maybeSingle()` sur une lecture : la ligne, ou rien.
+          if (unSeul && faux.lectureUniqueCoupee) {
+            faux.lectureUniqueCoupee = false
+            return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' } }).then(suite)
+          }
           if (unSeul) return Promise.resolve({ data: rendu[0] ?? null, error: null }).then(suite)
           return Promise.resolve({ data: rendu, error: null, count: toutes.length }).then(suite)
         },

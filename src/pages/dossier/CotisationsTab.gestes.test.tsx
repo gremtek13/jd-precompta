@@ -264,13 +264,45 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     expect(faux.cotisations).toHaveLength(2)
   })
 
-  it('la gardée partie sans réponse : la phrase dit qu’elle porte peut-être la somme, et comment finir', async () => {
+  // RELECTURE ADVERSE DU 12/12/2026 (lot 5) : la mise à jour de la gardée partie sans réponse a pu s'écrire. La fenêtre restait
+  // ouverte sur la même paire : le clic suivant, jugé sur la gardée relue (déjà à la somme), la sommait une SECONDE fois — et retirait
+  // l'autre —, une cotisation comptée deux fois en BK. L'onglet relit donc la gardée : à la somme, il finit le geste ; inchangée, il le
+  // dit net et laisse recommencer ; illisible ou autrement changée, il ferme la fenêtre et dit l'incertitude.
+  it('la gardée partie sans réponse, ÉCRITE : la relecture le voit, le geste se finit — jamais une seconde somme', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    faux.erreurMiseAJour = 'TypeError: Failed to fetch'
+    faux.reponsePerdue = true
+    await ouvrirEtChoisir()
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    await waitFor(() => expect(screen.queryByText('15/03/2026')).toBeNull())
+    expect(faux.misesAJour).toHaveLength(1)
+    expect(faux.rpcs).toEqual([{ nom: 'supprimer_echeance_cotisation', args: { p_cotisation_id: 'cot-2' } }])
+    expect(faux.cotisations.map((c) => c.montant_appele)).toEqual([2000])
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('la gardée partie sans réponse, NON écrite : la relecture le dit net, et la fenêtre laisse recommencer', async () => {
     faux.cotisations = [mensualite, regularisation]
     faux.erreurMiseAJour = 'TypeError: Failed to fetch'
     await ouvrirEtChoisir()
     await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
-    expect(await within(fenetre()).findByText(/^La connexion à internet s’est coupée avant la réponse : l’échéance du 20\/03\/2026 porte peut-être déjà la somme des deux ; si c’est le cas, retirez celle du 15\/03\/2026\./)).toBeTruthy()
-    expect(fenetre().textContent).not.toMatch(/Failed to fetch|Rien n’a été réuni/)
+    const phrase = await within(fenetre()).findByText(/^Rien n’a été réuni : la connexion à internet s’est coupée avant la réponse, mais la relecture montre que l’échéance du 20\/03\/2026 n’a pas changé/)
+    expect(phrase.textContent).not.toMatch(/Failed to fetch/)
+    expect(faux.rpcs).toEqual([])
+    expect(faux.cotisations.map((c) => c.montant_appele)).toEqual([800, 1200])
+  })
+
+  it('la gardée partie sans réponse, la relecture coupée aussi : la phrase dit qu’elle porte peut-être la somme, et la fenêtre se ferme', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    faux.erreurMiseAJour = 'TypeError: Failed to fetch'
+    faux.reponsePerdue = true
+    // La relecture de la gardée, juste après la mise à jour, ne revient pas non plus.
+    faux.apresMiseAJour = () => { faux.lectureUniqueCoupee = true }
+    await ouvrirEtChoisir()
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    expect(await screen.findByText(/^La connexion à internet s’est coupée avant la réponse : l’échéance du 20\/03\/2026 porte peut-être déjà la somme des deux ; si c’est le cas, retirez celle du 15\/03\/2026\./)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Failed to fetch|Rien n’a été réuni/)
+    expect(screen.queryByRole('dialog')).toBeNull()
     expect(faux.rpcs).toEqual([])
   })
 

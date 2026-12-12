@@ -1486,23 +1486,60 @@ describe('CotisationsTab — relecture adverse du 12/12/2026', () => {
     created_at: '2026-03-01T09:00:00Z', ...o,
   })
 
-  it('une échéance saisie dont la réponse se perd : dite peut-être enregistrée, en français, et la liste relue', async () => {
-    faux.erreurInsertion = { message: COUPURE }
-    // L'insertion est arrivée en base : seule sa réponse s'est perdue.
-    faux.surInsertion = () => { faux.cotisations.push(cotisation({ id: 'cot-arrivee', echeance: '2026-06-05' })) }
-    monter()
+  // Une échéance saisie dont la réponse se perd : le formulaire garde ses valeurs et « Ajouter » reste offert. Un second clic, sur ce
+  // que la liste d'avant montrait, la créait DEUX fois (aucune unicité en base : deux fois en case BK). La relecture tranche.
+  async function saisirEtAjouter() {
     await screen.findByText(/Ajouter une échéance/)
     await act(async () => {
       fireEvent.change(screen.getByLabelText('Échéance'), { target: { value: '2026-06-05' } })
       fireEvent.change(screen.getByLabelText('Montant appelé'), { target: { value: '420' } })
     })
-    await act(async () => { fireEvent.submit(screen.getByRole('button', { name: 'Ajouter' }).closest('form')!) })
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+  }
+  const nombreDInsertions = () => faux.insertions.filter((i) => i.table === 'cotisations_declarees').length
+
+  it('une échéance saisie dont la réponse se perd, mais écrite : la relecture la montre, le formulaire est vidé, aucun second ajout', async () => {
+    faux.erreurInsertion = { message: COUPURE }
+    // L'insertion est arrivée en base : seule sa réponse s'est perdue.
+    faux.surInsertion = () => { faux.cotisations.push(cotisation({ id: 'cot-arrivee', echeance: '2026-06-05', montant_appele: 420 })) }
+    monter()
+    await saisirEtAjouter()
 
     const texte = document.body.textContent ?? ''
     expect(texte).not.toMatch(/Load failed/)
-    expect(texte).toMatch(/La connexion à internet s’est coupée avant la réponse : l’échéance est peut-être enregistrée/)
-    // Relue : l'échéance arrivée se montre, avant tout second « Ajouter ».
+    expect(texte).toMatch(/La connexion à internet s’est coupée avant la réponse, mais la relecture montre l’échéance enregistrée/)
+    // Relue : l'échéance arrivée se montre, et le formulaire ne la porte plus.
     expect(await screen.findByText('05/06/2026')).toBeTruthy()
+    expect((screen.getByLabelText('Montant appelé') as HTMLInputElement).value).toBe('')
+    faux.erreurInsertion = null
+    faux.surInsertion = null
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(nombreDInsertions()).toBe(1)
+  })
+
+  it('une échéance saisie dont la réponse se perd, non écrite : la relecture le dit, et « Ajouter » reste offert', async () => {
+    faux.erreurInsertion = { message: COUPURE }
+    monter()
+    await saisirEtAjouter()
+    expect(document.body.textContent).toMatch(/La connexion à internet s’est coupée avant la réponse, et la relecture ne montre pas l’échéance : elle n’est pas enregistrée, vous pouvez recommencer/)
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+    expect((screen.getByLabelText('Montant appelé') as HTMLInputElement).value).toBe('420')
+    expect((screen.getByRole('button', { name: 'Ajouter' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('une échéance saisie dont la réponse se perd et que la relecture ne tranche pas : « Ajouter » attend une lecture complète', async () => {
+    faux.erreurInsertion = { message: COUPURE }
+    faux.surInsertion = () => {
+      faux.cotisations.push(cotisation({ id: 'cot-arrivee', echeance: '2026-06-05', montant_appele: 420 }))
+      faux.muetApres = { cotisations_declarees: 0 }
+    }
+    monter()
+    await saisirEtAjouter()
+    expect(document.body.textContent).toMatch(/l’échéance est peut-être enregistrée\. .*La liste n’a pas pu être relue : « Ajouter » attend qu’elle le soit/)
+    expect((screen.getByRole('button', { name: 'Ajouter' }) as HTMLButtonElement).disabled).toBe(true)
+    faux.erreurInsertion = null
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(nombreDInsertions()).toBe(1)
   })
 
   it('un échéancier dont la réponse se perd : la liste se relit, et un second clic ne le recrée pas', async () => {
