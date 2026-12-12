@@ -409,6 +409,13 @@ export const CONTROLES_HORS_CYCLE: Readonly<Record<string, string>> = {
   // INAL5 : le dossier conservé retient la validation (la garde de la 291), sans rien dire d'un compte.
   'dossier-conserve': 'l’état du dossier (conservé dix ans après le départ du client), pas le contrôle d’un compte : '
     + 'l’avis de la coque et les préalables de Clôture le disent',
+  // Le paramétrage d'un dossier neuf (relecture du 12/12/2026, `pointsDuParametrageDUnDossierNeuf`) : la Vue d'ensemble seule le dit.
+  'debut-d-activite-non-dit': 'un réglage du dossier (le début d’activité de l’onglet Cotisations), pas le contrôle d’un compte : '
+    + 'la Vue d’ensemble seule le dit, dans « Paramétrage à compléter »',
+  'premiere-annee-tenue-non-dite': 'un réglage du dossier (la première année tenue, onglet Informations), pas le contrôle d’un '
+    + 'compte : la Vue d’ensemble seule le dit, dans « Paramétrage à compléter »',
+  'aucun-compte-bancaire': 'un réglage du dossier (ses comptes bancaires, onglet Informations), pas le contrôle d’un compte : la '
+    + 'Vue d’ensemble seule le dit, dans « Paramétrage à compléter » ; le premier relevé importé crée le compte principal',
   // BOR6T-Q2 (A) : la Vue d'ensemble seule le cherche, d'un clic ; la révision ne le fait pas et n'en compte jamais.
   'bordereaux-deposes': 'la présence au dossier d’un document qui n’a pas à y être (un bordereau de télétransmission), pas le '
     + 'contrôle d’un compte : la recherche se fait d’un clic dans la Vue d’ensemble, jamais dans la révision',

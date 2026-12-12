@@ -139,10 +139,10 @@ export function phraseDeLaSectionAuCabinet(section: SectionAssuranceMaladie): st
         + `de santé humaine (division 86) ni ${LISTE_DITE}.`
     case 'absent':
       return `${NOM_DE_LA_SECTION} n’est pas offerte : le dossier n’a pas de code NAF. Il se lit depuis le SIRET, `
-        + 'par « Détecter la profession (SIRET) » en tête du dossier.'
+        + 'par « Détecter la profession (SIRET) » en tête du dossier, ou se saisit dans la carte « Code NAF (APE) » de cet onglet.'
     case 'illisible':
       return `${NOM_DE_LA_SECTION} n’est pas offerte : le code NAF enregistré n’a pas la forme d’un code NAF (par exemple `
-        + '« 86.90D »).'
+        + '« 86.90D ») ; il se corrige dans la carte « Code NAF (APE) » de cet onglet.'
     case 'non-lu':
       return `${NOM_DE_LA_SECTION} n’est pas offerte : le code NAF du dossier n’a pas été lu.`
   }

@@ -25,12 +25,14 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { reserveCloturesInconnues } from '../../lib/resteAEnvoyer'
 import { lireLaChecklist, type LectureDeLaChecklist } from '../../lib/checklistLecture'
 import { lireLesSourcesDeLaFranchise } from '../../lib/seuilsDeLaFranchiseLecture'
+import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
+import type { LectureDesParametres } from '../../lib/parametresDesCotisations'
 import { lireLaFranchiseParNature } from '../../lib/franchiseParNatureLecture'
 import { lireFichesHorsDeFrance } from '../../lib/piecesHorsDeFranceLecture'
 import type { FichesDeLAutoliquidation } from '../../lib/autoliquidationHorsDeFrance'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { franchiseALire, NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
-import { pointsDeLaChecklist, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
+import { pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import EncartFactureElectronique from './EncartFactureElectronique'
@@ -80,6 +82,8 @@ type ItemChecklist = DocumentAttendu & { onToggle?: () => void }
 // l'assurance maladie (NOE6) ne se disent que là où leur section s'offre (lib/sectionAssuranceMaladie.ts).
 // `premiereAnneeTenue` : la première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), nulle quand
 // il ne l'a pas dite — ou le drapeau baissé — : l'exercice précédent qui lui est antérieur ne se réclame pas. Sans valeur par défaut.
+// `premiereAnneeTenueLue` : la même colonne TELLE QUE LUE — `undefined` pas lue (ou le drapeau baissé), nulle « non dite » — : le
+// cadre « Paramétrage à compléter » ne la dit non dite que lue (relecture du 12/12/2026). Sans valeur par défaut.
 //
 // SES POINTS SE CALCULENT DANS lib/pointsDeLaChecklist.ts, ET SE LISENT PAR lib/checklistLecture.ts : l'onglet de la
 // révision (ligne 41, étape R3) range les mêmes points dans ses cycles, et deux copies auraient divergé.
@@ -87,10 +91,13 @@ type ItemChecklist = DocumentAttendu & { onToggle?: () => void }
 export const COCHE_CHANGEE_DEPUIS =
   'Ce justificatif n’a pas été marqué : il a changé depuis la lecture de la Vue d’ensemble, ou la base ne l’a pas laissé écrire. La Vue d’ensemble est relue.'
 
-export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, onNavigate }: {
+export default function ChecklistTab({
+  dossierId, assujettiTva, periodiciteTva, statutTva, modele, ventesParLesFactures, codeNaf, premiereAnneeTenue, premiereAnneeTenueLue, onNavigate,
+}: {
   dossierId: string
   codeNaf: string | null | undefined
   premiereAnneeTenue: number | null
+  premiereAnneeTenueLue: number | null | undefined
   assujettiTva: boolean
   periodiciteTva: PeriodiciteTva
   statutTva: StatutTva | null
@@ -117,6 +124,10 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
   // Tout ce que les points lisent, avec les drapeaux de ses lectures partielles (lib/checklistLecture.ts). Nul avant
   // la première lecture : rien ne s'affirme d'une liste pas encore revenue.
   const [lecture, setLecture] = useState<LectureDeLaChecklist | null>(null)
+  // Le début d'activité de l'onglet Cotisations, lu par la lecture de cet onglet (`lireLesParametresDesCotisations`, qui ne rejette
+  // jamais), pour le seul point du paramétrage qui le dit (relecture du 12/12/2026). Nul tant qu'il n'est pas revenu ; gardé avec
+  // son dossier par la lecture elle-même (`dossierId`).
+  const [parametresDesCotisations, setParametresDesCotisations] = useState<LectureDesParametres | null>(null)
   const [loading, setLoading] = useState(true)
   // Le dernier changement du RIB des factures (étape A5b3b), lu À PART des points : sa panne ne tait que son avis, jamais la Vue
   // d'ensemble, qui ne l'attend pas — et la lecture survit aux relectures des points (elle ne repart qu'avec le dossier).
@@ -170,7 +181,7 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     // relit — un autre changement de statut recalcule les points sans relecture.
     // Le drapeau `NATURES_ET_SEUILS_PROPRES_PREVUS` levé (TVA4-Q1 (A)), les recettes avant leur réduction et la case et les natures
     // du dossier, jugées par nature de recette ; baissé, la lecture d'hier, seule.
-    const [lue, franchise, fiches] = await Promise.all([
+    const [lue, franchise, fiches, parametres] = await Promise.all([
       lireLaChecklist(dossierId, ventesParLesFactures, modele.plan, null),
       !luePourLaFranchise ? Promise.resolve(null)
         : NATURES_ET_SEUILS_PROPRES_PREVUS ? lireLaFranchiseParNature(dossierId, false)
@@ -179,8 +190,10 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
       // exonéré ou en franchise, et un statut changé dans l'onglet TVA recalcule les points sans relecture. Refusée ou partielle, la
       // lecture revient avec son motif, et le point dit qu'il ne sait pas.
       lireFichesHorsDeFrance(dossierId),
+      lireLesParametresDesCotisations(dossierId),
     ])
     if (!courante()) return
+    setParametresDesCotisations(parametres)
     const fichesHorsDeFrance: FichesDeLAutoliquidation = fiches.motif !== null ? { etat: 'partielles', motif: fiches.motif } : { etat: 'lues', fiches: fiches.fiches }
     setLecture({ ...lue, franchise: franchise !== null && franchise.dossierId === dossierId ? franchise : null, fichesHorsDeFrance })
     setLoading(false)
@@ -274,7 +287,14 @@ export default function ChecklistTab({ dossierId, assujettiTva, periodiciteTva, 
     piecesConfianceBasse, assuranceMaladie,
   } = points
   // Les points des seuls modules ouverts du cabinet (conception 56, OPT3) : le drapeau baissé, tous ceux d'hier.
-  const pointsParametrage = pointsSousLesModules(pointsParametrageCalcules, modulesOuverts)
+  // Le paramétrage d'un dossier neuf (relecture du 12/12/2026, `pointsDuParametrageDUnDossierNeuf`) : le début d'activité, la
+  // première année tenue et le compte bancaire, sur ce qui a été LU seulement — la Vue d'ensemble seule les dit.
+  const pointsParametrage = pointsSousLesModules([
+    ...pointsParametrageCalcules,
+    ...pointsDuParametrageDUnDossierNeuf(dossierId, {
+      parametresDesCotisations, premiereAnneeTenueLue, comptesBancaires: lecture.comptesBancaires,
+    }),
+  ], modulesOuverts)
   const pointsTravail = pointsSousLesModules(pointsTravailCalcules, modulesOuverts)
   const items: ItemChecklist[] = documentsAttendus.map((item) => {
     const coche = item.coche

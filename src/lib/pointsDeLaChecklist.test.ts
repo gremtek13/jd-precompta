@@ -13,7 +13,10 @@ import type { SourcesDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
 import { NATURE_TAXABLE_PREVUE, RESERVE_DES_RECETTES_TAXABLES } from './franchiseDesRecettesTaxables'
 import { chiffresDeLaFranchise } from './soinsRemboursesDeLaFranchise'
 import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
-import { piecesPasEncoreAttendues, pointsDeLaChecklist, type ContexteDeLaChecklist, type DonneesDeLaChecklist } from './pointsDeLaChecklist'
+import {
+  piecesPasEncoreAttendues, pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, type ContexteDeLaChecklist, type DonneesDeLaChecklist,
+} from './pointsDeLaChecklist'
+import { compteBancaireDEssai } from '../test/compteBancaireDEssai'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation, InformationsDossier, LigneBancaire, NatureImmobilisation, OperationCaisse,
   Piece, SoldeReporte,
@@ -2107,5 +2110,37 @@ describe('pointsDeLaChecklist : l’autoliquidation d’un service hors de Franc
     expect(point(d, 'tva-exclue-du-droit-a-deduction', { ...CONTEXTE, statutTva: 'exonere', assujettiTva: false })?.nb).toBe(0)
     expect(point(d, 'tva-exclue-du-droit-a-deduction', { ...CONTEXTE, frontiere: '2026-12-31' })?.nb).toBe(0)
     expect(point({ ...d, piecesValidees: [piece({ categorie_id: 'c-carb' })] }, 'tva-exclue-du-droit-a-deduction')?.nb).toBe(0)
+  })
+})
+
+// LE PARAMÉTRAGE D'UN DOSSIER NEUF (relecture du 12/12/2026) : trois attentions, sur ce qui a été LU seulement. Données FICTIVES.
+describe('pointsDuParametrageDUnDossierNeuf', () => {
+  const lus = (debutActivite: string | null) => ({ dossierId: 'd1', etat: 'lus' as const, debutActivite, parExercice: new Map() })
+  const aucunCompte = { etat: 'lus' as const, comptes: [] }
+  const ids = (p: Parameters<typeof pointsDuParametrageDUnDossierNeuf>[1]) => pointsDuParametrageDUnDossierNeuf('d1', p).map((x) => `${x.id}>${x.cible}:${x.severite}`)
+
+  it('un dossier neuf, tout lu : les trois, chacune vers son onglet, en attention', () => {
+    expect(ids({ parametresDesCotisations: lus(null), premiereAnneeTenueLue: null, comptesBancaires: aucunCompte })).toEqual([
+      'debut-d-activite-non-dit>cotisations:attention', 'premiere-annee-tenue-non-dite>informations:attention', 'aucun-compte-bancaire>informations:attention',
+    ])
+  })
+
+  it('le paramétrage fait : rien', () => {
+    expect(ids({
+      parametresDesCotisations: lus('2020-01-01'), premiereAnneeTenueLue: 2026,
+      comptesBancaires: { etat: 'lus', comptes: [compteBancaireDEssai('d1')] },
+    })).toEqual([])
+  })
+
+  it('rien ne s’affirme de ce qui n’a pas été lu : pas revenu, partiel, d’un autre dossier, drapeau baissé', () => {
+    for (const parametresDesCotisations of [
+      null, { dossierId: 'd1', etat: 'incomplets' as const, motif: 'refus' }, { dossierId: 'd1', etat: 'absents' as const },
+      { ...lus(null), dossierId: 'd2' },
+    ]) {
+      expect(ids({ parametresDesCotisations, premiereAnneeTenueLue: undefined, comptesBancaires: { etat: 'illisible', motif: 'refus' } })).toEqual([])
+    }
+    for (const comptesBancaires of [{ etat: 'sans_objet' as const }, { etat: 'en_cours' as const }]) {
+      expect(ids({ parametresDesCotisations: null, premiereAnneeTenueLue: undefined, comptesBancaires })).toEqual([])
+    }
   })
 })

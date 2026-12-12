@@ -17,6 +17,7 @@ import NumerotationDesFacturesCard from './NumerotationDesFacturesCard'
 import HausseDuChiffreDAffairesCard from './HausseDuChiffreDAffairesCard'
 import ComptesBancairesCard from './ComptesBancairesCard'
 import PremiereAnneeTenueCard from './PremiereAnneeTenueCard'
+import CodeNafCard from './CodeNafCard'
 import DossierDuCabinetCard from './DossierDuCabinetCard'
 import LettresDeMissionCard from './LettresDeMissionCard'
 import MissionsEnVigueurCard from './MissionsEnVigueurCard'
@@ -90,8 +91,10 @@ interface Props {
   dossierFormeJuridique: string | null | undefined
   dossierCapital: number | null | undefined
   // Le code NAF, tel que `DossierDetail` l'a lu (`undefined` : pas lu) : la phrase de la section des paiements de l'assurance
-  // maladie, offerte sur un code de santé seulement (NOE4-Q1 (C)).
+  // maladie, offerte sur un code de santé seulement (NOE4-Q1 (C)), et la carte « Code NAF (APE) », qui ne s'offre pas sans lui.
   dossierCodeNaf: string | null | undefined
+  // Le code NAF et son libellé TELS QUE LA BASE LES A RENDUS après leur saisie, et la version du dossier qu'elle a posée (VERS-Q2).
+  onCodeNafUpdated: (modification: { code_naf: string | null; libelle_naf: string | null; updated_at?: string }) => void
   // La première année que le cabinet tient pour ce dossier (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts), telle que `DossierDetail` l'a
   // lue : nulle quand il ne l'a pas dite, `undefined` quand la lecture ne portait pas la colonne (le dossier pas encore lu, ou la
   // colonne absente) — la carte ne s'offre pas : nulle, elle écraserait d'une valeur qu'elle ignore. Sans valeur par défaut.
@@ -121,7 +124,7 @@ interface Props {
 
 export default function InformationsTab({
   dossierId, dossierNom, dossierSiret, dossierAdresse, dossierCabinetId, dossierDenomination, dossierRcsVille, dossierFormeJuridique, dossierCapital,
-  dossierCodeNaf, dossierPremiereAnneeTenue, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
+  dossierCodeNaf, onCodeNafUpdated, dossierPremiereAnneeTenue, modele, onIdentiteUpdated, onPremiereAnneeTenueUpdated, versionDuDossier, onDossierARelire,
   onReglageUpdated, onPlanRelu, onDepartEcrit,
 }: Props) {
   const { estChef, isSuperAdmin } = useAuth()
@@ -508,6 +511,16 @@ export default function InformationsTab({
         </div>
       </form>
     </div>
+
+    {/* Le code NAF (APE) du dossier, saisi par le cabinet (relecture du 12/12/2026, lib/codeNafSaisi.ts) : SIRENE muet ou faux, le
+        cabinet le pose ou le corrige ici. Elle ne s'offre ni sur un code non lu (`undefined`) ni sur une version du dossier non lue :
+        elle écraserait d'une valeur qu'elle ignore. Clé par dossier : la page ne se remonte pas d'un dossier à l'autre. */}
+    {dossierCodeNaf !== undefined && versionDuDossier !== null && (
+      <CodeNafCard
+        key={`code-naf-${dossierId}`} dossierId={dossierId} codeNaf={dossierCodeNaf} versionDuDossier={versionDuDossier}
+        onCodeNafUpdated={onCodeNafUpdated} onDossierARelire={onDossierARelire}
+      />
+    )}
 
     {/* La première année tenue (NEUF3-Q3 (A)) : un réglage du dossier, qui dit à partir de quel exercice la Vue d'ensemble et le
         tableau de bord réclament ses relevés. Sous `PREMIERE_ANNEE_TENUE_PREVUE`, baissé : la carte ne s'offre pas — la colonne

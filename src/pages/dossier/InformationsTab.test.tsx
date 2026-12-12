@@ -313,6 +313,7 @@ function monter(
       dossierFormeJuridique={null}
       dossierCapital={null}
       dossierCodeNaf={null}
+      onCodeNafUpdated={() => {}}
       modele={modele}
       onIdentiteUpdated={(rendue) => { faux.identitesRendues.push(rendue) }}
       versionDuDossier="2026-11-29T08:00:00Z"
@@ -723,6 +724,31 @@ describe('les cartes de la facturation et des honoraires suivent leur module', (
     monter(undefined, {}, ['facturation'])
     expect(await screen.findByRole('heading', { name: 'Dossier du cabinet' })).toBeTruthy()
     expect(screen.queryByRole('heading', { name: 'Missions confiées au cabinet' })).toBeNull()
+  })
+})
+
+// LE CODE NAF (APE) SAISI PAR LE CABINET (relecture du 12/12/2026, CodeNafCard.tsx, qui a son test) : la carte s'offre sur un code
+// LU, nul compris, avec la version du dossier ; jamais sur un code non lu ni une version non lue — elle écraserait ce qu'elle ignore.
+describe('la carte « Code NAF (APE) » : offerte sur un code lu seulement', () => {
+  const titre = () => screen.queryByRole('heading', { name: 'Code NAF (APE)' })
+  it('un code lu, ou nul : la carte s’offre, sur le code enregistré', async () => {
+    const vue = monter(undefined, { dossierCodeNaf: '86.90D' })
+    expect(await screen.findByRole('heading', { name: 'Code NAF (APE)' })).toBeTruthy()
+    expect((screen.getByLabelText('Code NAF (APE)') as HTMLInputElement).value).toBe('86.90D')
+    vue.unmount()
+    monter(undefined, { dossierCodeNaf: null })
+    expect(await screen.findByRole('heading', { name: 'Code NAF (APE)' })).toBeTruthy()
+    expect((screen.getByLabelText('Code NAF (APE)') as HTMLInputElement).value).toBe('')
+  })
+
+  it('un code non lu, ou une version du dossier non lue : aucune saisie', async () => {
+    const vue = monter(undefined, { dossierCodeNaf: undefined })
+    expect(await screen.findByText('Numérotation des factures — d1')).toBeTruthy()
+    expect(titre()).toBeNull()
+    vue.unmount()
+    monter(undefined, { dossierCodeNaf: '86.90D', versionDuDossier: null })
+    expect(await screen.findByText('Numérotation des factures — d1')).toBeTruthy()
+    expect(titre()).toBeNull()
   })
 })
 
