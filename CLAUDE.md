@@ -337,6 +337,14 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   Postgrest est un OBJET NU : `messageErreur(erreur, repli)` ; `erreursSupabase.test.ts` interdit `instanceof Error`
   hors de `invokeErreur.ts` (plus aucun depuis le 12/12/2026) ; un refus sans phrase de la fonction se dit par statut, en français impersonnel, jamais l'anglais du client (`erreursDesFonctions.test.ts`) ; côté Edge Functions on ne lève que des `new …` → « ET LE MÊME DÉFAUT VIVAIT SUR L'AUTRE
   PORTE ».
+- **Une réponse perdue n'est pas un échec** (lot 4, 12/12/2026) : `messageErreur` remplace à la source le message du moteur
+  (« Failed to fetch », « Load failed ») ; un geste d'écriture coupé dit ce qui est PEUT-ÊTRE fait (`gesteDuCabinetCoupe`,
+  `echecDuGeste`, `lib/gesteDuClientCoupe.ts`, `lib/venteCoupee.ts`), l'écran se relit avant de relâcher son verrou, un lot
+  s'arrête à la coupure et dit « N sur M », et un geste qui créerait un doublon que la base ne retire plus (facture, avoir,
+  modèle, lettre) est retenu tant que sa fenêtre reste ouverte ; une suppression coupée, la liste relue EN ENTIER la tranche
+  (`lib/suppressionCoupee.ts`) ; un envoi au stockage coupé rend `envoi_sans_reponse` ; côté Edge Functions, ni message de la
+  base, d'AWS, du modèle ou d'un prestataire à l'écran ni au journal : le code ou le statut seul, chaque appel sortant sous un
+  délai et une borne de lecture → « LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION ».
 - **Extraction : le modèle CITE, il ne calcule jamais** (`lib/extractionChamps.ts`) : la chaîne imprimée, vérifiée dans
   le texte source (accents jamais aplatis), puis analysée ; OCR obligatoire, citation best-effort ; jamais les valeurs
   au journal → « le modèle CITE, il ne calcule jamais ».
@@ -580,6 +588,10 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (PRÉPARÉE 31) », « LES DÉDUCTIONS DU MÉDECIN À L'ÉCRAN », « MEDS2 EN PRODUCTION (300) ».
 - **Proposition de catégorie** : à éprouver par un premier clic réel du cabinet.
 - **La part non déductible d'une pièce** (PARTND, MVP, conception 64) : en production depuis le 07/12/2026 (299, `part_personnelle_des_pieces`, par l'outil ; PARTND-migration (A)), `PART_NON_DEDUCTIBLE_PREVUE` et sa jumelle de l'assistant levés (l'assistant redéployé le 07/12/2026, v75), les écritures d'abord (PARTNDM-Q2 (A)) : les repas (BOI-BNC-BASE-40-60-60, § 170) et l'usage mixte (BOI-BNC-BASE-40-10, § 240), en centimes, les montants des repas à UN endroit (`lib/partNonDeductible.ts`, `MONTANTS_DES_REPAS`), posés par trois fonctions seules, lus par la 2035, la situation, les repères, la CA3, la concordance, la revue analytique, les écritures (la part au compte `exploitant`), le FEC et la piste d'audit ; une part qui ne se partage pas retient la validation (`exclusions-2035`, PARTNDM-Q1) et se dit sous l'estimation (PARTNDM-Q4 (B)) ; l'assistant la reçoit par `lister_pieces` (PARTNDIA-Q2), jamais le barème (Q1), et compte les pièces qu'elle retient (Q3) ; une pièce qui la porte ne s'inscrit pas au registre (l'écran, `lib/registreSansPartPersonnelle.ts`) ; une pièce d'un jeu d'essai porte `part_personnelle_centimes: null`, comme la base la rend (absente, les moteurs se taisent) ; une note de l'exploitant à part personnelle qu'un ancien rapprochement fait payer par le relevé est retenue à la génération et à « Régénérer », nommée avec son remède (`refusDeLaNoteRembourseeAvecSaPart`, PARTNDF-Q1 (A)) ; la garde du registre en base, en production depuis le 09/12/2026 (308, `registre_sans_part_personnelle`, par l'outil, PARTNDR-Q1 (A) : deux déclencheurs, la course de 299 fermée sous le verrou de la pièce ; `REGISTRE_SANS_PART_EN_BASE_PREVU` levé, la restauration refusant d'avance un bien qui cite une pièce à part) → « 04/12/2026 — PARTND : LA PART NON DÉDUCTIBLE D'UNE PIÈCE », « PARTND EN PRODUCTION (299) », « 08/12/2026 — PARTNDR », « DEUX MIGRATIONS EN PRODUCTION (308, 309) ».
+- **Préparées le 12/12/2026, PAS appliquées** : la n° 45 `date_d_emission_exigee` (une facture ne se valide pas sans sa date
+  d'émission) et la n° 46 `acces_client_hors_de_l_equipe` (ACCEQ : le compte d'un membre d'une équipe ou d'un
+  super-administrateur ne reçoit pas d'accès client, 23514, la restauration exceptée ; `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`
+  baissé ; ACCEQ-Q1 ouverte), au tableau avec la 44 ; ordre de la chaîne : … 29, 45, 44, 46, 20 → « LOT 4 : LES RELECTURES ADVERSES ».
 - **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restent au tableau dix, les neuf de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
@@ -1989,6 +2001,8 @@ et `supabase/config.toml` ne porte que `verify_jwt`.
   rouge n'est pas forcément une action : vérifier d'abord s'il est verrouillé par le plan ou volontaire.
 - **Deux sessions ne poussent jamais sur la même branche.** Une session qui travaille depuis une autre machine prend sa
   propre branche.
+- **Un agent n'utilise jamais `git stash`** (12/12/2026) : la pile est commune à tous les worktrees, et deux agents y ont
+  croisé leurs fichiers ; un worktree neuf par mission.
 - **Rien n'attend sur le disque seul** : avant toute attente (une réponse du cabinet, un collage), la session pousse sur
   SA branche ce qui n'est pas commité, même inachevé — le conteneur est repris après une inactivité, et le 19/10/2026
   il a emporté le code de VF2 → « LA SOURCE DE LA VENTE, EN BASE ».
