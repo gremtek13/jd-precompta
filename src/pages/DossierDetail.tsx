@@ -22,7 +22,7 @@ import { AnneeProvider, useAnnee } from '../context/AnneeContext'
 import { ExercicesValidesProvider } from '../context/ExercicesValidesContext'
 import Avatar from '../components/widgets/Avatar'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
-import { anneeDe } from '../lib/format'
+import { anneeDe, aujourdHuiAParis } from '../lib/format'
 import { lireTout } from '../lib/lectureComplete'
 import { messageErreur } from '../lib/messageErreur'
 import { reglageDesVentes } from '../lib/sourceDeLaVente'
@@ -84,7 +84,7 @@ const TABS_AVEC_EXERCICE: DossierTab[] = ['pieces', 'banque', 'caisse', 'ecritur
 // mélanger).
 function calculerAnneeParDefaut(anneesDisponibles: number[]): ValeurAnnee {
   if (anneesDisponibles.length === 0) return 'toutes'
-  const anneeCourante = new Date().getFullYear()
+  const anneeCourante = anneeDe(aujourdHuiAParis())
   if (anneesDisponibles.includes(anneeCourante)) return anneeCourante
   if (anneesDisponibles.includes(anneeCourante - 1)) return anneeCourante - 1
   return anneesDisponibles[0]

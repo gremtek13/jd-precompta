@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { SANS_FACTURE_SOURCE } from '../test/ventesFacturees'
 import { categoriesSansCompte, categoriesSansPoste, detailPiecesSansDate, immobilisationSansJustificatif, immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, mouvementRapprocheSansObjet, mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from './controles'
-import { aujourdHuiSql, ajouterJours, dateLocaleDe } from './format'
+import { aujourdHuiAParis, ajouterJours, dateLocaleDe } from './format'
 import type { Categorie, Immobilisation, LigneBancaire, Piece } from './types'
 
 const categorie = (o: Partial<Categorie>): Categorie =>
@@ -355,9 +355,9 @@ describe('piecesADateImpossible', () => {
     // construit une pièce partielle (un aperçu d'import, une pièce en cours de saisie) n'a pas
     // d'horodatage. La seule borne défendable reste alors le jour même — une pièce ne peut pas être
     // datée de demain, quelle que soit la date à laquelle elle est arrivée.
-    const apresDemain = ajouterJours(aujourdHuiSql(), 2)
+    const apresDemain = ajouterJours(aujourdHuiAParis(), 2)
     expect(piecesADateImpossible([piece({ date_piece: apresDemain, created_at: undefined })])).toHaveLength(1)
-    expect(piecesADateImpossible([piece({ date_piece: aujourdHuiSql(), created_at: undefined })])).toEqual([])
+    expect(piecesADateImpossible([piece({ date_piece: aujourdHuiAParis(), created_at: undefined })])).toEqual([])
   })
 
   it('rend les pièces fautives dans l’ordre reçu, et rien d’autre', () => {

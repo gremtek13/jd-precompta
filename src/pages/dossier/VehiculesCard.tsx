@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
-import { anneeDe, aujourdHuiSql, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
 import {
   amortissementsSaisis, carburantApplicable, completerModificationVehicule, exercicesProposables,
   totalIndemnitesKilometriques, vehiculeDuDossier,
@@ -166,7 +166,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
 
   // L'exercice en cours, lu à chaque rendu : une carte laissée ouverte au passage d'une année doit passer à la
   // nouvelle (voir CLAUDE.md, « maintenant lu au chargement d'un module est figé »).
-  const anneeCourante = anneeDe(aujourdHuiSql())
+  const anneeCourante = anneeDe(aujourdHuiAParis())
   const vehiculesDeLExercice = vehicules.filter((v) => v.annee === exercice)
   const anneesAvecVehicules = [...new Set(vehicules.map((v) => v.annee))]
   const exercicesAuChoix = exercicesProposables(anneesAvecVehicules)

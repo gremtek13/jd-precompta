@@ -3,7 +3,7 @@ import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import { aujourdHuiSql, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
 import { extractPiece } from '../../lib/extraction'
 import {
   chargesParPostePourAnnee, ecartPct, fraisSansPosteDeLAnnee, projectionAnnuelle, recettesFactureesDuDossier, totauxPourAnnee,
@@ -36,7 +36,7 @@ import { MOTIF_DES_PARTS_PERSONNELLES, partsPersonnellesPourLesMoteurs, phraseDe
 // L'exercice qui précède, lu à l'appel : la valeur initiale des formulaires de repère. Une constante
 // de module le figerait pour toute la session (voir src/lib/maintenantFige.test.ts).
 function anneePrecedente(): string {
-  return String(new Date().getFullYear() - 1)
+  return String(anneeDe(aujourdHuiAParis()) - 1)
 }
 
 // Palier 6 — estimation indicative des charges sociales de l'année en cours, pour que le client ne
@@ -273,7 +273,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
   const libresIncompletes = motifDesEcrituresLibres(lectureDesLibres)
   const projection = recettesFacturees === null || recettesDeCaisse === null || ecrituresLibres === null
     ? null
-    : projectionAnnuelle(recettesValidees, comptees, aujourdHuiSql(), assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres)
+    : projectionAnnuelle(recettesValidees, comptees, aujourdHuiAParis(), assujettiTva, paiements, modeComptable, parts, recettesFacturees, recettesDeCaisse, ecrituresLibres)
   const referenceN1 = projection === null ? null : references.find((r) => r.annee === projection.annee - 1) ?? null
   // Le calcul du chiffre d'affaires d'un repère est suspendu sur une lecture partielle, celle des ventes facturées comprise ;
   // le détail par poste ne lit que des charges, et ne suit que les autres.

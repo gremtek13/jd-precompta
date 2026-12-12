@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
-import { anneeDe, aujourdHuiAParis, aujourdHuiSql, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
 import {
   bienReprisSansPiece, compteAmortissement, dateDeLaDotation, dateDuCumulRepris, dotationDeLExercice, dotationsDuRegistre,
   dotationsEnDefaut, montantDeFactureDifferent, refusBien, refusBienRepris, refusNature, valeurSaisie,
@@ -230,7 +230,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
 
   // L'exercice en cours, lu à chaque rendu : un onglet laissé ouvert au passage d'une année doit passer à la
   // nouvelle (voir CLAUDE.md, « maintenant lu au chargement d'un module est figé »).
-  const anneeCourante = anneeDe(aujourdHuiSql())
+  const anneeCourante = anneeDe(aujourdHuiAParis())
   const natureParId = new Map(natures.map((n) => [n.id, n]))
 
   // Les biens qu'un exercice validé a figés, et l'exercice de leur première écriture validée (`biensFiges`) ; les pièces

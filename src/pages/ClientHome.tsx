@@ -325,7 +325,7 @@ export default function ClientHome() {
   // entier ou qu'un générique "Bonjour" sans rien, mais on ne connaît que ce que le cabinet a saisi ; une civilité ou un
   // titre en tête (« Dr Martin ») laisse « Bonjour » seul (lib/salutationDuClient.ts).
   const salutation = salutationDuClient(dossier?.contact_nom)
-  const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const aujourdhui = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
 
   const depots: Depot[] = [
     ...pieces.map((p): Depot => ({

@@ -511,6 +511,25 @@ describe('ChecklistTab — le 1er janvier, l’exercice révolu reste réclamé 
     expect(screen.getByText(/Mois manquants : janvier, février, mars/)).toBeTruthy()
   })
 
+  // L'ANNÉE QUE LA VUE D'ENSEMBLE RÉCLAME EST CELLE DU JOUR DE PARIS (12/12/2026, `anneeEtMoisEcoules`), comme l'exercice
+  // que la base tient pour en cours : lue sur l'appareil, Auckland réclamait 2027 dès le 31 décembre à 13 h de Paris, et
+  // New York ne la réclamait pas encore le 1er janvier passé à Paris. Deux instants autour de minuit, sous deux fuseaux.
+  it('le 31 décembre à 13 h à Paris, ne réclame pas encore 2027, quel que soit le fuseau de l’appareil', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })] })
+    monter()
+    expect(await screen.findByText('Relevés bancaires 2026')).toBeTruthy()
+    expect(screen.queryAllByText('Relevés bancaires 2027')).toHaveLength(0)
+  })
+
+  it('le 1er janvier à 0 h 30 à Paris, réclame déjà 2027, quel que soit le fuseau de l’appareil', async () => {
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2026-03-10' })] })
+    monter()
+    expect(await screen.findByText('Relevés bancaires 2027')).toBeTruthy()
+    expect(screen.getByText('Relevés bancaires 2026')).toBeTruthy()
+  })
+
   // Le banc de la démonstration du 03/12/2026 : en janvier, « Factures / pièces 2027 — Aucune pièce datée de cet exercice »
   // s'allumait en rouge. Un exercice en cours depuis moins de deux mois n'a pas encore à en avoir : une attention ; l'exercice
   // révolu, toujours réclamé, garde son rouge.

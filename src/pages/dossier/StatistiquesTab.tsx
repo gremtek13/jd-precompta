@@ -227,7 +227,7 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
     const banque = banqueDesLecteurs(plan, banques)
     return banque === null ? null : calculerEvolutionMensuelle(ecritures, NB_MOIS_EVOLUTION, banque)
   }, [ecritures, plan, banques])
-  const anneeCourante = new Date().getFullYear()
+  const anneeCourante = anneeDe(aujourdHuiAParis())
   const piecesAnnee = pieces.filter((p) => p.date_piece && anneeDe(p.date_piece) === anneeCourante)
   const piecesValideesAnnee = piecesAnnee.filter((p) => p.statut === 'validee')
   const avancementPct = piecesAnnee.length > 0 ? Math.round((piecesValideesAnnee.length / piecesAnnee.length) * 100) : null

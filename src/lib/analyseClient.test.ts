@@ -269,17 +269,42 @@ describe('les états de synthèse', () => {
 describe('le solde d’un dossier à plusieurs comptes (relecture adverse du 12/12/2026)', () => {
   const controle = (id: string, compte: string, solde: number, au: string) =>
     ({ id, compte_bancaire_id: compte, solde_final: solde, coherent: true, periode_fin: au, created_at: `${au}T08:00:00Z` })
+  const compte = (id: string, clos_le: string | null = null) =>
+    ({ id, libelle: `Compte ${id}`, principal: id === 'cb1', fin_d_identifiant: null, ouvert_le: null, clos_le })
+  const SANS_OBJET = { etat: 'sans_objet' } as const
   it('un seul compte : le solde de son dernier relevé contrôlé', () => {
-    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-09-30'), controle('b', 'cb1', 20, '2026-10-31')] }))
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-09-30'), controle('b', 'cb1', 20, '2026-10-31')] }, SANS_OBJET))
+      .toEqual({ etat: 'lu', solde: 20, au: '2026-10-31' })
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('b', 'cb1', 20, '2026-10-31')] }, { etat: 'lus', comptes: [compte('cb1')] }))
       .toEqual({ etat: 'lu', solde: 20, au: '2026-10-31' })
   })
   it('deux comptes : aucun chiffre, jamais le solde d’un seul pour tous', () => {
-    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-10-31'), controle('b', 'cb2', 20, '2026-10-31')] }))
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-10-31'), controle('b', 'cb2', 20, '2026-10-31')] }, SANS_OBJET))
       .toEqual({ etat: 'plusieurs_comptes' })
     expect(A.motsDuSolde({ etat: 'plusieurs_comptes' })).toBe(A.SOLDE_DE_PLUSIEURS_COMPTES)
   })
+  // Le défaut qui restait : deux comptes non clos, un seul porte un relevé contrôlé — l'écran disait « Solde de ton compte » de
+  // celui-là. Les comptes se lisent comme l'accueil les lit (`lireLesComptesDuClient`), et le solde se tait dès deux comptes ouverts.
+  it('deux comptes ouverts dont un seul a un relevé contrôlé : aucun chiffre', () => {
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('b', 'cb1', 20, '2026-10-31')] }, { etat: 'lus', comptes: [compte('cb1'), compte('cb2')] }))
+      .toEqual({ etat: 'plusieurs_comptes' })
+  })
+  it('un second compte clos ne fait pas taire le solde du seul compte ouvert', () => {
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('b', 'cb1', 20, '2026-10-31')] }, { etat: 'lus', comptes: [compte('cb1'), compte('cb2', '2026-06-30')] }))
+      .toEqual({ etat: 'lu', solde: 20, au: '2026-10-31' })
+  })
+  it('des comptes illisibles : muet, jamais un solde sur leur silence', () => {
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('b', 'cb1', 20, '2026-10-31')] }, { etat: 'illisible', motif: 'refus simulé' }))
+      .toEqual({ etat: 'muet', motif: 'tes comptes bancaires n’ont pas pu être lus en entier (refus simulé)' })
+  })
   it('lus en partie : muet, comme hier', () => {
-    expect(A.soldeDeLAnalyse({ complete: false, motif: 'lu en partie', lignes: [] })).toEqual({ etat: 'muet', motif: 'lu en partie' })
+    expect(A.soldeDeLAnalyse({ complete: false, motif: 'lu en partie', lignes: [] }, SANS_OBJET)).toEqual({ etat: 'muet', motif: 'lu en partie' })
+  })
+})
+
+describe('l’état vide d’une année dit l’année', () => {
+  it('« Pas de facture validée en 2025. », jamais « cette année » sur une année passée', () => {
+    expect(A.aucuneFactureEn(2025)).toBe('Pas de facture validée en 2025.')
   })
 })
 

@@ -67,7 +67,7 @@ function sources(dossier: string): string[] {
 // un initialiseur qui est une FONCTION (flèche, `function`, `async`) ne s'exécute pas au chargement et ne compte pas.
 const DECLARATION_MODULE = /^(?:export\s+)?(?:const|let|var)\s+(\w+)\s*(?::[^=]*?)?=(?!>)\s*(.*)$/
 const LECTURE_HORLOGE =
-  /new Date\(\s*\)|Date\.now\(\s*\)|anneeEtMoisEcoules\(\)|aujourdHuiSql\(\)|aujourdHuiAParis\(\)|premierJourDuMoisCourant\(\)/
+  /new Date\(\s*\)|Date\.now\(\s*\)|anneeEtMoisEcoules\(\)|aujourdHuiAParis\(\)|premierJourDuMoisCourant\(\)/
 const SUITE_DE_DECLARATION = /^(?:\s|[.)\]}?:|&+\-*/,]|$)/
 const INITIALISEUR_FONCTION = /^(?:async\b|function\b|\(|<\w)/
 
@@ -166,7 +166,7 @@ describe('aucune valeur de « maintenant » figée au chargement d’un module',
           "const LABELS = { a: 'A' }",
           'function Ecran() {',
           '  const { annee, moisEcoules } = anneeEtMoisEcoules()',
-          '  const debut = aujourdHuiSql()',
+          '  const debut = aujourdHuiAParis()',
           '  return annee + moisEcoules + debut.length',
           '}',
         ].join('\n'),

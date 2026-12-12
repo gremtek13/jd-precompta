@@ -1,7 +1,7 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
-import { aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
+import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
 import {
   LABEL_STATUT_SUPPLEMENT, LABEL_TYPE_SUPPLEMENT, type Supplement, type TypeSupplement,
@@ -243,7 +243,7 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
   const [type, setType] = useState<TypeSupplement>(supplement?.type ?? 'creation_societe')
   const [libelle, setLibelle] = useState(supplement?.libelle ?? '')
   const [montantHt, setMontantHt] = useState(supplement?.montant_ht != null ? String(supplement.montant_ht) : '')
-  const [dateDemande, setDateDemande] = useState(supplement?.date_demande ?? aujourdHuiSql())
+  const [dateDemande, setDateDemande] = useState(supplement?.date_demande ?? aujourdHuiAParis())
   const [notes, setNotes] = useState(supplement?.notes ?? '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -456,7 +456,7 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
   compte: CompteCourantAssocie; mouvements: MouvementCca[]; onClose: () => void; onChanged: () => Promise<void>
 }) {
-  const [date, setDate] = useState(aujourdHuiSql())
+  const [date, setDate] = useState(aujourdHuiAParis())
   const [type, setType] = useState<TypeMouvementCca>('apport')
   const [montant, setMontant] = useState('')
   const [libelle, setLibelle] = useState('')

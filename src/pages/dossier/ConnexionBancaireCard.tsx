@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { extraireErreurFonction } from '../../lib/invokeErreur'
 import { messageErreur } from '../../lib/messageErreur'
-import { aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
+import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import {
   JOURS_ALERTE_ACCORD, LIBELLES_TYPE_ACCES, joursAvantExpiration, periodeParDefaut, phraseEcartes, planImport, sourceDeLaConnexion,
   type BanqueProposee, type EnvironnementBancaire, type Recuperation, type StatutConnexion, type TypeAcces,
@@ -163,7 +163,7 @@ export default function ConnexionBancaireCard({
   const bloque = occupe || redirection
   // Une lecture complète déjà faite sous l'accord en cours : la banque ne rend plus que 90 jours. La
   // fonction remet `derniere_recuperation` à zéro à chaque accord, c'est ce qui rend ce signal juste.
-  const periodeProposee = periodeParDefaut(lignes, aujourdHuiSql(), lueIci || connexion?.derniere_recuperation != null)
+  const periodeProposee = periodeParDefaut(lignes, aujourdHuiAParis(), lueIci || connexion?.derniere_recuperation != null)
   // La période voulue ne se lit plus sans nouvel accord. Tu tant qu'un aperçu est à l'écran : juste
   // après une lecture réussie, dire « la banque ne rend plus que 90 jours » contredirait ce qu'on voit.
   const bornePourLAccord = periode === null && periodeProposee.debutVoulu !== null && !recuperation

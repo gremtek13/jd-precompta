@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { COLONNES_DE_LA_PROVENANCE, COLONNES_DE_LA_PROVENANCE_REMISES, COLONNES_DU_CONTROLE, type ControleDuSolde, type LigneDeProvenance } from './analyseClient'
 import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from './remiseParLigne'
 import { lireLeDroitCaisse } from './caisseClientLecture'
+import { lireLesComptesDuClient } from './banqueClientLecture'
+import type { ComptesDuClient } from './banqueClientParCompte'
+import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
 import { lireLesDroitsVentes } from './espaceVentes'
 import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
 import { lireLaPorteeDesLectures } from './lecturesDuClientLecture'
@@ -43,7 +46,7 @@ export type VentesDeLAnalyse =
 
 export type BanqueDeLAnalyse =
   | { etat: 'fermee' }
-  | { etat: 'lue'; controles: LectureComplete<ControleDuSolde> }
+  | { etat: 'lue'; controles: LectureComplete<ControleDuSolde>; comptes: ComptesDuClient }
 
 /** « Ce qui a bougé » (étape B9c) : les sources du journal que les cases OUVERTES (base ET écran) laissent lire. */
 export interface JournalDeLAnalyse { cases: CasesDuJournal; sources: SourcesDuJournal }
@@ -73,14 +76,16 @@ async function lireLesVentes(dossierId: string): Promise<VentesDeLAnalyse> {
 }
 
 async function lireLaBanque(dossierId: string): Promise<BanqueDeLAnalyse> {
+  // Les comptes, comme l'accueil les lit (12/12/2026) : `lireLesComptesDuClient` ne rejette jamais ; le drapeau baissé, rien.
+  const comptes = COMPTES_BANCAIRES_PREVUS ? lireLesComptesDuClient(dossierId) : Promise.resolve<ComptesDuClient>({ etat: 'sans_objet' })
   try {
     const controles = await lireTout<ControleDuSolde>((debut, fin) =>
       supabase.from('controles_releves_bancaires').select(COLONNES_DU_CONTROLE, { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin))
     // Des relevés lus en partie ne portent aucune ligne : le solde se tait sur leur motif, jamais un solde d'avant.
-    return { etat: 'lue', controles: controles.complete ? controles : { ...controles, lignes: [] } }
+    return { etat: 'lue', controles: controles.complete ? controles : { ...controles, lignes: [] }, comptes: await comptes }
   } catch (e) {
-    return { etat: 'lue', controles: { lignes: [], complete: false, motif: messageErreur(e, 'tes relevés n’ont pas pu être lus') } }
+    return { etat: 'lue', controles: { lignes: [], complete: false, motif: messageErreur(e, 'tes relevés n’ont pas pu être lus') }, comptes: await comptes }
   }
 }
 

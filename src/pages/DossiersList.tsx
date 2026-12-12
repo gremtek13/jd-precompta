@@ -368,7 +368,7 @@ export default function DossiersList() {
 
   // La majuscule du seul premier mot : `text-transform: capitalize` en mettait une à chaque mot, et le mois s'écrivait
   // « Décembre » (la relecture du cabinet neuf, 02/12/2026) — un nom de mois ne prend pas de majuscule en français.
-  const jourLong = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' })
+  const jourLong = new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' })
   const aujourdhui = jourLong.charAt(0).toUpperCase() + jourLong.slice(1)
 
   return (

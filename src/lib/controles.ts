@@ -1,4 +1,4 @@
-import { ajouterJours, aujourdHuiSql, cleFournisseur, dateLocaleDe, formatMoney } from './format'
+import { ajouterJours, aujourdHuiAParis, cleFournisseur, dateLocaleDe, formatMoney } from './format'
 import type { Categorie, Immobilisation, LigneBancaire, ModeComptable, Piece } from './types'
 import { paiementNet, soldeDesPaiements } from './alignementBanque'
 import type { PaiementsDesPieces } from './rattachement'
@@ -268,7 +268,7 @@ export function piecesADateImpossible(pieces: Piece[]): PieceDateImpossible[] {
     if (!piece.date_piece) continue
     // Sans horodatage de dépôt, la seule borne défendable reste le jour même : une pièce ne peut pas
     // être datée de demain, quelle que soit la date à laquelle elle est arrivée.
-    const borne = piece.created_at ? dateLocaleDe(piece.created_at) : aujourdHuiSql()
+    const borne = piece.created_at ? dateLocaleDe(piece.created_at) : aujourdHuiAParis()
     if (piece.date_piece > ajouterJours(borne, 1)) {
       impossibles.push({ piece, date: piece.date_piece, borne })
     }

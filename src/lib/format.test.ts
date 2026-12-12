@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -241,24 +241,18 @@ describe('dernierJourDuMois', () => {
 // Ces deux-là dépendent de l'instant d'exécution. L'attendu est donc calculé avant ET après
 // l'appel, et on accepte l'un ou l'autre : sans cela, un test lancé à la seconde où l'on change de
 // jour échouerait sans qu'aucun code ne soit en cause — et cette suite garde le déploiement.
-describe('dates du jour', () => {
-  const jourLocal = (d: Date) =>
-    [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-')
+// LE MOIS EN COURS SE LIT À PARIS (12/12/2026), comme l'exercice en cours : deux instants autour de minuit du
+// 31 décembre à Paris, dont le premier est déjà le 1er janvier à Auckland et le second encore le 31 décembre à New York.
+// Sous Europe/Paris, une mise en œuvre qui lirait l'appareil passerait : `npm run test:fuseaux` les rejoue ailleurs.
+describe('dates du jour, lues à Paris', () => {
+  afterEach(() => { vi.useRealTimers() })
 
-  it('nomme le mois en cours tel que le voit l’utilisateur, pas UTC', () => {
-    const avant = jourLocal(new Date()).slice(0, 7)
-    const obtenu = premierJourDuMoisCourant()
-    const apres = jourLocal(new Date()).slice(0, 7)
-    expect([`${avant}-01`, `${apres}-01`]).toContain(obtenu)
-  })
-
-  it('date aujourd’hui en heure locale', () => {
-    // Entre minuit et 2 h du matin à Paris, `toISOString()` datait de la veille — une facture
-    // saisie tard le soir portait donc la mauvaise date d'émission.
-    const avant = jourLocal(new Date())
-    const obtenu = aujourdHuiSql()
-    const apres = jourLocal(new Date())
-    expect([avant, apres]).toContain(obtenu)
+  it('nomme le mois en cours de Paris, pas celui de l’appareil', () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    expect(premierJourDuMoisCourant()).toBe('2026-12-01')
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    expect(premierJourDuMoisCourant()).toBe('2027-01-01')
   })
 })
 
@@ -441,32 +435,40 @@ describe('anneeEtMoisEcoules', () => {
     // La mutation qui compte : une valeur calculée au chargement du module. Elle est indiscernable
     // d'un calcul correct tant qu'on ne bouge pas l'horloge ENTRE deux appels — et dans une SPA à
     // `HashRouter`, qui ne recharge jamais, c'est la session entière qui la garde figée.
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 11, 31, 18, 0, 0))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T17:00:00Z'))
     expect(anneeEtMoisEcoules()).toEqual({ annee: 2026, moisEcoules: 11 })
-    vi.setSystemTime(new Date(2027, 0, 1, 9, 0, 0))
+    vi.setSystemTime(new Date('2027-01-01T08:00:00Z'))
+    expect(anneeEtMoisEcoules()).toEqual({ annee: 2027, moisEcoules: 0 })
+  })
+
+  it('lit l’année et les mois à Paris, quel que soit le fuseau de l’appareil (12/12/2026)', () => {
+    // Le 31 décembre à 13 h à Paris : déjà le 1er janvier à Auckland, où l'appareil dirait 2027 et zéro mois.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    expect(anneeEtMoisEcoules()).toEqual({ annee: 2026, moisEcoules: 11 })
+    // Le 1er janvier à 0 h 30 à Paris : encore le 31 décembre à New York, où l'appareil dirait 2026.
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
     expect(anneeEtMoisEcoules()).toEqual({ annee: 2027, moisEcoules: 0 })
   })
 
   it('compte les mois RÉVOLUS, pas les mois entamés', () => {
     // Le premier jour d'un mois, ce mois n'est pas dû : réclamer son relevé au client serait réclamer
-    // un document qui n'existe pas encore.
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2026, 8, 1, 0, 30, 0))
+    // un document qui n'existe pas encore. Le 1er septembre à 0 h 30 et le 30 septembre à 23 h 30, à Paris.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-08-31T22:30:00Z'))
     expect(anneeEtMoisEcoules().moisEcoules).toBe(8)
-    vi.setSystemTime(new Date(2026, 8, 30, 23, 30, 0))
+    vi.setSystemTime(new Date('2026-09-30T21:30:00Z'))
     expect(anneeEtMoisEcoules().moisEcoules).toBe(8)
   })
 
   // CE QU'AUCUN TEST NE PEUT PROUVER ICI, écrit plutôt que maquillé en assertion de complaisance :
-  // remplacer le `Date` unique par deux appels (`new Date().getFullYear()` et `new Date().getMonth()`)
-  // SURVIT à toutes ces mutations, et c'est normal — les deux lectures ne peuvent diverger qu'en
-  // straddlant un réveillon à quelques microsecondes près, ce qu'aucune horloge feinte ne produit
-  // entre deux instructions synchrones. La forme à un seul `Date` est gardée parce qu'elle tient par
-  // CONSTRUCTION, comme la part non déductible calculée par complément dans `declaration2035`.
+  // lire le jour deux fois (une pour l'année, une pour le mois) SURVIVRAIT à toutes ces mutations — les
+  // deux lectures ne divergent qu'en straddlant un réveillon à quelques microsecondes près. La forme à
+  // une seule lecture (`aujourdHuiAParis()` une fois) est gardée parce qu'elle tient par CONSTRUCTION.
   it('rend zéro mois en janvier, et l’année de janvier', () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(new Date(2027, 0, 15, 12, 0, 0))
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2027-01-15T12:00:00Z'))
     expect(anneeEtMoisEcoules()).toEqual({ annee: 2027, moisEcoules: 0 })
   })
 })

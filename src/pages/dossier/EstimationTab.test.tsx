@@ -386,6 +386,23 @@ describe('EstimationTab — la projection de l’année', () => {
     expect(valeur('CA encaissé à date')).toBe('600,00 €')
     expect(valeur("Cotisations projetées sur l'année")).toBe('1 350,00 €')
   })
+
+  // L'ANNÉE DE LA PROJECTION EST CELLE DU JOUR DE PARIS (12/12/2026), comme l'exercice que la base tient pour en cours : lue
+  // sur l'appareil, un cabinet à Auckland projetait 2027 dès le 31 décembre à 13 h de Paris, et un cabinet à New York projetait
+  // encore 2026 le 1er janvier passé à Paris. Deux instants autour de minuit, joués sous `npm run test:fuseaux`.
+  it('le 31 décembre à 13 h à Paris, projette encore 2026, quel que soit le fuseau de l’appareil', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    await rendre()
+    screen.getByRole('heading', { name: 'Projection 2026' })
+    expect(valeur('CA encaissé à date')).toBe('9 600,00 €')
+  })
+
+  it('le 1er janvier à 0 h 30 à Paris, projette déjà 2027, quel que soit le fuseau de l’appareil', async () => {
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    await rendre()
+    screen.getByRole('heading', { name: 'Projection 2027' })
+    screen.getByText(/Moins d'un mois écoulé depuis le 1er janvier/)
+  })
 })
 
 // EL4-Q1 : « COTISATIONS APPELÉES À DATE » MÊLE L'ÉCHÉANCIER ET LES ÉCRITURES LIBRES DE L'EXPERT sous le poste des cotisations ;

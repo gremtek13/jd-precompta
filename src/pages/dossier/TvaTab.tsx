@@ -8,7 +8,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
-import { anneeDe, aujourdHuiAParis, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import {
   calculerCa3,
   comparerDeclarations,
@@ -306,7 +306,7 @@ export default function TvaTab({
   const [saisieCredit, setSaisieCredit] = useState<Record<string, string>>({})
   const [saisieRemboursement, setSaisieRemboursement] = useState<Record<string, string>>({})
   const [saisieMontant, setSaisieMontant] = useState<Record<string, string>>({})
-  const [dateDepot, setDateDepot] = useState(aujourdHuiSql())
+  const [dateDepot, setDateDepot] = useState(aujourdHuiAParis())
   const [ecritureEnCours, setEcritureEnCours] = useState(false)
   // Verrou d'exécution : un `useRef`, jamais un état React — deux clics du même rendu enregistreraient deux fois la
   // même déclaration (voir CLAUDE.md, « un verrou d'exécution »). UN seul pour l'enregistrement et le retrait : ils
@@ -496,7 +496,7 @@ export default function TvaTab({
     pieces: null, lignes: null, reglements: null, immobilisations: null, declarations: null, categories: null, ventilations: null,
     ouverture: null,
   }
-  const periodeParDefaut = dernierePeriodeClose(aujourdHuiSql(), periodicite)
+  const periodeParDefaut = dernierePeriodeClose(aujourdHuiAParis(), periodicite)
   const selection = choix && choix.periodicite === periodicite
     ? choix
     : {
@@ -510,7 +510,7 @@ export default function TvaTab({
   // paie le plus souvent après la reprise, et se saisit donc ici pour que son paiement se rapproche.
   const anneesProposees = [...new Set([
     selection.annee,
-    anneeDe(aujourdHuiSql()),
+    anneeDe(aujourdHuiAParis()),
     ...(ouverture ? [anneeDe(ouverture) - 1] : []),
     ...declarations.map((d) => anneeDe(d.periode_debut)),
     ...pieces.map((p) => p.date_piece).filter((d): d is string => !!d).map(anneeDe),
