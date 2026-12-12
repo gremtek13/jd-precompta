@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ImportDossierModal from './ImportDossierModal'
 import { DepotSansSaLigne, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
+import { hashFichier } from '../../lib/extraction'
 
 // L'écran où le défaut a RÉELLEMENT eu lieu : deux clics rapprochés sur « Importer » faisaient
 // entrer deux exécutions dans lancerImport(), chacune repartant avec SON ensemble d'empreintes
@@ -21,6 +22,8 @@ const faux = vi.hoisted(() => ({
   sousDossiersCrees: [] as string[],
   sousDossiersEnBase: new Map<string, string>(),
   reponses: [] as (() => Promise<unknown>)[],
+  // Les empreintes que rend la lecture de la liste des fichiers du dossier (12/12/2026, la reprise d'un import coupé).
+  empreintesRelues: new Set<string>(),
 }))
 
 // Ce que la fenêtre écarte au choix se juge par les VRAIES bornes du seau (lib/bornesStockage.ts, ligne 22.6).
@@ -34,7 +37,7 @@ vi.mock('../../lib/importFichiers', () => ({
     faux.chargerHashs(...args)
     // Laissée en attente : c'est la fenêtre réelle pendant laquelle le second clic arrive.
     return new Promise((resoudre, rejeter) => {
-      faux.resoudreHashs = () => resoudre(new Set<string>())
+      faux.resoudreHashs = () => resoudre(new Set(faux.empreintesRelues))
       faux.rejeterHashs = rejeter
     })
   },
@@ -81,6 +84,7 @@ function reinitialiser() {
   faux.sousDossiersCrees = []
   faux.sousDossiersEnBase = new Map()
   faux.reponses = []
+  faux.empreintesRelues = new Set()
 }
 
 function fichierDans(chemin: string, contenu = 'x'): File {
@@ -90,8 +94,8 @@ function fichierDans(chemin: string, contenu = 'x'): File {
   return fichier
 }
 
-async function choisir(fichiers: File[], props: Partial<{ onClose: () => void }> = {}) {
-  render(<ImportDossierModal dossierId="dossier-de-test" sousDossiers={[]} onClose={props.onClose ?? (() => {})} onImported={() => {}} />)
+async function choisir(fichiers: File[], props: Partial<{ onClose: () => void; onImported: () => unknown }> = {}) {
+  render(<ImportDossierModal dossierId="dossier-de-test" sousDossiers={[]} onClose={props.onClose ?? (() => {})} onImported={props.onImported ?? (() => {})} />)
   const champ = document.getElementById('dossier') as HTMLInputElement
   await act(async () => { fireEvent.change(champ, { target: { files: fichiers } }) })
 }
@@ -276,7 +280,8 @@ describe('ImportDossierModal — la relecture adverse du lot', () => {
     const reste = `permission denied ; ${fichierLaisseAuCabinet('reste', 1)}`
     faux.reponses = [
       () => Promise.reject(new DepotSansSaLigne(reste, 'reste')),
-      () => Promise.reject(new DepotSansSaLigne(`la connexion à internet s’est coupée ; ${fichierLaisseAuCabinet('envoi_sans_reponse', 1)}`, 'envoi_sans_reponse')),
+      // Une issue incertaine qui n'est pas une coupure (une coupure arrête le lot depuis le 12/12/2026, plus bas).
+      () => Promise.reject(new DepotSansSaLigne(`l’enregistrement n’a rien rendu ; ${fichierLaisseAuCabinet('incertain', 1)}`, 'incertain')),
       () => Promise.reject(new DepotSansSaLigne(reste, 'reste')),
       () => Promise.reject(new Error(reste)),
       () => Promise.resolve({ statut: 'ok', message: 'Importé' }),
@@ -285,7 +290,7 @@ describe('ImportDossierModal — la relecture adverse du lot', () => {
     await act(async () => { screen.getByRole('button', { name: /Importer 5 fichiers/ }).click() })
     await act(async () => { faux.resoudreHashs?.() })
     expect(screen.getByText(/1 importé, 0 déjà importé, 4 en erreur \(dont 2 fichiers restés au stockage et 1 fichier peut-être resté au stockage\)/)).toBeTruthy()
-    expect(screen.getByText(/on ne sait pas si le fichier envoyé est arrivé/)).toBeTruthy()
+    expect(screen.getByText(/l’enregistrement n’a rien rendu ; /)).toBeTruthy()
   })
 
   it('sans fichier laissé, le bilan ne dit rien de plus', async () => {
@@ -305,5 +310,87 @@ describe('ImportDossierModal — la relecture adverse du lot', () => {
     await act(async () => { fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }) })
     expect(fermer).not.toHaveBeenCalled()
     await act(async () => { faux.resoudreHashs?.() })
+  })
+})
+
+// UN IMPORT COUPÉ PAR LE RÉSEAU S'ARRÊTE, ET SE REPREND SANS FERMER LA FENÊTRE (12/12/2026, lib/importCoupe.ts). Rouge avant : la
+// boucle passait au fichier suivant, qui partait dans le même vide ; la liste se relisait après le verrou relâché ; et seule la
+// fermeture de la fenêtre permettait de recommencer — tous les fichiers à rechoisir.
+describe('ImportDossierModal — une connexion coupée', () => {
+  const coupure = () => Promise.reject(new DepotSansSaLigne(`la connexion à internet s’est coupée ; ${fichierLaisseAuCabinet('envoi_sans_reponse', 1)}`, 'envoi_sans_reponse'))
+  const nomsImportes = () => faux.importer.mock.calls.map((appel) => (appel[0] as { file: File }).file.name)
+
+  async function importerQuatre(onImported: () => unknown = () => {}) {
+    const fichiers = ['a', 'b', 'c', 'd'].map((n) => fichierDans(`Praticien/${n}.pdf`, n))
+    await choisir(fichiers, { onImported })
+    await act(async () => { screen.getByRole('button', { name: /Importer 4 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    return fichiers
+  }
+
+  it('l’envoi coupé arrête le lot : le fichier en cours peut-être envoyé, les suivants non envoyés, le compte « N sur M »', async () => {
+    reinitialiser()
+    faux.reponses = [() => Promise.resolve({ statut: 'ok', message: 'Importé' }), coupure]
+    await importerQuatre()
+    expect(faux.importer).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('La connexion à internet s’est coupée pendant l’import, qui s’est arrêté : 1 fichier importé sur 4. Le '
+      + 'fichier en cours est peut-être envoyé, les 2 suivants n’ont pas été envoyés. Relisez la liste une fois le réseau revenu, '
+      + 'puis importez de nouveau ce qui n’y est pas.')).toBeTruthy()
+    expect(screen.getByText(/^Peut-être envoyé : /).className).toContain('badge-warning')
+    expect(screen.getAllByText('Non envoyé : la connexion s’est coupée sur un fichier précédent')).toHaveLength(2)
+  })
+
+  it('la liste se relit avant que le verrou se relâche', async () => {
+    reinitialiser()
+    let relacher: () => void = () => {}
+    const onImported = vi.fn(() => new Promise<void>((resoudre) => { relacher = resoudre }))
+    faux.reponses = [coupure]
+    await importerQuatre(onImported)
+    expect(onImported).toHaveBeenCalledTimes(1)
+    expect((screen.getByRole('button', { name: 'Fermer' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { relacher() })
+    expect((screen.getByRole('button', { name: 'Fermer' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('la reprise ne relance que le fichier en cours, absent de la liste relue en entier, et les suivants', async () => {
+    reinitialiser()
+    faux.reponses = [() => Promise.resolve({ statut: 'ok', message: 'Importé' }), coupure]
+    await importerQuatre()
+    expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(faux.chargerHashs).toHaveBeenCalledTimes(2)
+    expect(await screen.findByText(/La liste relue en entier : 3 fichiers restent à reprendre\./)).toBeTruthy()
+    faux.importer.mockClear()
+    await act(async () => { screen.getByRole('button', { name: 'Reprendre l’import' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['b.pdf', 'c.pdf', 'd.pdf'])
+    expect(screen.getByText(/4 importés, 0 déjà importé, 0 en erreur/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+  })
+
+  it('le fichier en cours retrouvé dans la liste relue se dit importé, et ne repart pas', async () => {
+    reinitialiser()
+    faux.reponses = [() => Promise.resolve({ statut: 'ok', message: 'Importé' }), coupure]
+    const fichiers = await importerQuatre()
+    faux.empreintesRelues = new Set([await hashFichier(fichiers[1])])
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(await screen.findByText('Importé : retrouvé dans la liste relue')).toBeTruthy()
+    faux.importer.mockClear()
+    await act(async () => { screen.getByRole('button', { name: 'Reprendre l’import' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['c.pdf', 'd.pdf'])
+  })
+
+  it('la liste relue en partie : la reprise n’est pas offerte, et l’écran le dit', async () => {
+    reinitialiser()
+    faux.reponses = [coupure]
+    await importerQuatre()
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.rejeterHashs?.(new Error('Empreintes des fichiers déjà importés illisibles : lecture partielle')) })
+    expect(await screen.findByText(/n’a pas pu être relue en entier : on ne sait pas si le fichier en cours est arrivé/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Relire la liste' })).toBeTruthy()
   })
 })

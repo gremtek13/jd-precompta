@@ -5,12 +5,15 @@ import type { SousDossier } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
-import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
+import { hashFichier, pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 import { dontLesFichiersLaisses, fichierLaisseDe, type FichierLaisse } from '../../lib/orphelinDuDepot'
-import { estUnImportCoupe, FICHIER_NON_ENVOYE, FICHIER_PEUT_ETRE_ENVOYE, phraseDeLImportCoupe } from '../../lib/importCoupe'
+import {
+  decisionDeLaReprise, estUnImportCoupe, FICHIER_NON_ENVOYE, FICHIER_PEUT_ETRE_ENVOYE, FICHIER_RETROUVE, phraseDeLImportCoupe,
+  type DecisionDeLaReprise, type ListeRelue,
+} from '../../lib/importCoupe'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux. `peut_etre` et `non_envoye` : le fichier coupé par le réseau et
@@ -46,6 +49,8 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
   const [running, setRunning] = useState(false)
   const [done, setDone] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Ce que la relecture de la liste a décidé après une coupure (12/12/2026, lib/importCoupe.ts) : nulle tant qu'elle n'a pas eu lieu.
+  const [reprise, setReprise] = useState<DecisionDeLaReprise | null>(null)
   const [dragOver, setDragOver] = useState(false)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
@@ -124,12 +129,19 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
   // `done` ne se pose donc plus que sur un parcours réellement mené à son terme, et la cause est
   // NOMMÉE. `onImported()` reste dans le `finally` : un échec survenu en cours de boucle laisse de
   // vrais imports derrière lui, que l'écran parent doit relire.
-  async function lancerImport() {
+  //
+  // LA REPRISE (12/12/2026, lib/importCoupe.ts) : `aReprendre` porte les rangs que la relecture de la liste a décidés ; sans lui,
+  // seuls partent les fichiers « en attente ». Jamais un fichier importé, déjà présent ou refusé : chaque rang se rejuge ici.
+  async function lancerImport(aReprendre?: readonly number[]) {
     if (importEnCours.current) return
     importEnCours.current = true
     setRunning(true)
     setDone(false)
     setErreur(null)
+    setReprise(null)
+    const rangs = aReprendre === undefined
+      ? fichiers.flatMap((f, i) => (f.statut === 'attente' ? [i] : []))
+      : aReprendre.filter((i) => fichiers[i]?.statut === 'peut_etre' || fichiers[i]?.statut === 'non_envoye')
     try {
       const hashsConnus = await chargerHashsExistants(dossierId)
       // La session relue AVANT la boucle (relecture du 12/12/2026) : sans elle, `userData.user!.id` levait pour chaque
@@ -148,8 +160,9 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
 
       // LE LOT COUPÉ S'ARRÊTE (12/12/2026, lib/importCoupe.ts, la règle des lots du cabinet) : le fichier en cours est peut-être
       // envoyé, les suivants partiraient dans le même vide, et chacun se dirait « en erreur ».
-      let importes = 0
-      for (let i = 0; i < fichiers.length; i++) {
+      let importes = fichiers.filter((f) => f.statut === 'ok' || f.statut === 'a_completer').length
+      for (let k = 0; k < rangs.length; k++) {
+        const i = rangs[k]
         try {
           const resultat = await importerFichierDossier({
             dossierId,
@@ -164,8 +177,8 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         } catch (err) {
           if (estUnImportCoupe(err)) {
             setStatutFichier(i, 'peut_etre', `${FICHIER_PEUT_ETRE_ENVOYE} : ${messageErreur(err, CONNEXION_COUPEE)}`, fichierLaisseDe(err) ?? undefined)
-            for (let j = i + 1; j < fichiers.length; j++) setStatutFichier(j, 'non_envoye', FICHIER_NON_ENVOYE)
-            setErreur(phraseDeLImportCoupe({ importes, total: fichiers.length, nonEnvoyes: fichiers.length - i - 1 }))
+            for (const j of rangs.slice(k + 1)) setStatutFichier(j, 'non_envoye', FICHIER_NON_ENVOYE)
+            setErreur(phraseDeLImportCoupe({ importes, total: fichiers.length, nonEnvoyes: rangs.length - k - 1 }))
             break
           }
           setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"), fichierLaisseDe(err) ?? undefined)
@@ -173,7 +186,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
       }
       setDone(true)
     } catch (err) {
-      setErreur(`${messageErreur(err, "L'import n'a pas pu démarrer.")} Aucun fichier n'a été importé et rien n'a été créé : seule `
+      setErreur(`${messageErreur(err, "L'import n'a pas pu démarrer.")} ${aReprendre === undefined ? 'Aucun fichier' : 'Aucun fichier de la reprise'} n'a été importé et rien n'a été créé : seule `
         + 'la lecture des empreintes déjà connues a échoué, avant le premier dépôt. Réessayez.')
     } finally {
       // La liste relue AVANT de relâcher le verrou (12/12/2026) : un nouveau geste viserait sinon une liste d'avant l'import.
@@ -189,6 +202,40 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
     }
   }
 
+  // APRÈS UNE COUPURE, LA LISTE RELUE EN ENTIER DÉCIDE DE LA REPRISE (12/12/2026, lib/importCoupe.ts) : le fichier « peut-être
+  // envoyé » s'y cherche par son empreinte — trouvé, il est importé ; absent, il repart avec les « non envoyés ». Relue en partie,
+  // rien n'est offert, et la fenêtre le dit. Sous le verrou de l'import : une reprise ne part pas pendant la relecture.
+  async function relireLaListe() {
+    if (importEnCours.current) return
+    importEnCours.current = true
+    setRunning(true)
+    try {
+      let liste: ListeRelue
+      try {
+        liste = { complete: true, empreintes: await chargerHashsExistants(dossierId) }
+      } catch (err) {
+        console.error('[AjouterDocumentsModal] relecture de la liste après la coupure :', err)
+        liste = { complete: false }
+      }
+      const empreintes = await Promise.all(fichiers.map((f) => (f.statut === 'peut_etre' ? hashFichier(f.file).catch(() => null) : null)))
+      const decision = decisionDeLaReprise(fichiers.map((f, i) => ({ statut: f.statut, empreinte: empreintes[i] })), liste)
+      for (const i of decision.retrouves) setStatutFichier(i, 'ok', FICHIER_RETROUVE)
+      // La phrase de la coupure comptait les fichiers d'avant la relecture : la liste relue en entier la remplace.
+      if (liste.complete) setErreur(null)
+      setReprise(decision)
+      // La liste de l'onglet aussi, que la coupure a pu laisser d'avant l'import.
+      try {
+        await onImported()
+      } catch (relecture) {
+        console.error('[AjouterDocumentsModal] relecture de la liste de l’onglet :', relecture)
+      }
+    } finally {
+      importEnCours.current = false
+      setRunning(false)
+    }
+  }
+
+  const coupe = fichiers.some((f) => f.statut === 'peut_etre' || f.statut === 'non_envoye')
   const nbOk = fichiers.filter((f) => f.statut === 'ok').length
   const nbACompleter = fichiers.filter((f) => f.statut === 'a_completer').length
   const nbDoublons = fichiers.filter((f) => f.statut === 'doublon').length
@@ -297,14 +344,24 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
           <p className="error-text" style={{ marginTop: 12 }}>{erreur}</p>
         )}
 
+        {reprise && (
+          <p className={reprise.offerte || !coupe ? 'muted' : 'error-text'} role="status" style={{ marginTop: 12 }}>{reprise.phrase}</p>
+        )}
+
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
           <button type="button" className="btn btn-outline" disabled={running} onClick={onClose}>
             {done ? 'Fermer' : 'Annuler'}
           </button>
           {peutImporter && !running && (
-            <button type="button" className="btn btn-primary" onClick={lancerImport}>
+            <button type="button" className="btn btn-primary" onClick={() => lancerImport()}>
               Importer {accorder(fichiers.length, 'fichier')}
             </button>
+          )}
+          {coupe && !running && !reprise?.offerte && (
+            <button type="button" className="btn btn-outline" onClick={relireLaListe}>Relire la liste</button>
+          )}
+          {coupe && !running && reprise?.offerte && (
+            <button type="button" className="btn btn-primary" onClick={() => lancerImport(reprise.aRelancer)}>Reprendre l’import</button>
           )}
         </div>
       </div>
