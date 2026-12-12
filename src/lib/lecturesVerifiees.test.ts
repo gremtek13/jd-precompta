@@ -65,12 +65,13 @@ import { describe, expect, it } from 'vitest'
  */
 const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
   'context/AuthContext.tsx': {
-    nombre: 3,
+    nombre: 1,
     raison:
-      'les trois lectures de rôle échouent du côté FERMÉ : sans réponse, personne n’est super-admin ' +
-      'ni chef de cabinet, et aucun dossier n’est visible. Lire l’erreur ne changerait rien à ce qui ' +
-      'est affiché, et un contexte de session ne peut pas refuser de se monter. La quatrième, les ' +
-      'sociétés du client et leur cabinet, lit son erreur depuis le 04/11/2026 (ligne 23.21)',
+      'la lecture de `is_super_admin` échoue du côté FERMÉ : sans réponse, personne n’est ' +
+      'super-administrateur. Lire l’erreur ne changerait rien à ce qui est affiché, et un contexte de ' +
+      'session ne peut pas refuser de se monter. Les deux autres lectures de rôle lisent leur erreur ' +
+      'depuis le 12/12/2026 (des accès illisibles se disent, `accesIllisibles`), et celle des sociétés ' +
+      'du client depuis le 04/11/2026 (ligne 23.21)',
   },
   'lib/texteOcr.ts': {
     nombre: 1,
