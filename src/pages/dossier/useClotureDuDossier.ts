@@ -310,6 +310,12 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   async function apresValidation() {
     await Promise.all([load(), relireExercicesValides()])
   }
+  // Un refus de la base prouve que les préalables affichés sont périmés : même relecture qu'après un succès, puis le message
+  // se pose APRÈS elle — la carte, remplacée le temps de lire, ne le garderait pas.
+  async function apresRefus(message: string) {
+    await apresValidation()
+    setClotureMessage(message)
+  }
 
   // LA DERNIÈRE LECTURE DEMANDÉE ÉCRIT SEULE : une lecture plus lente — celle d'avant un enregistrement, ou celle d'un dossier
   // quitté — ne remplace pas, en arrivant après, celle qui l'a suivie. Le numéro se prend avant la première attente.
@@ -983,7 +989,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     immobilisations, cotisations, vehicules, toutesLesLignes, empruntsIncomplets, natures, naturesIncompletes, ecritures,
     ouverture, piecesAValider, lectureDesComptes, ecrituresIncompletes, loading, error, setError, postesEdit,
     setPostesEdit, dossier, genere, setGenere, cloturesConnues, setCloturesConnues, cloturesInconnues, clotureMessage,
-    setClotureMessage, anneeFilter, setAnnee, apresValidation, load, chargerAvec: charger, piecesSansCategorie, categoriesSansPosteDesSources,
+    setClotureMessage, anneeFilter, setAnnee, apresValidation, apresRefus, load, chargerAvec: charger, piecesSansCategorie, categoriesSansPosteDesSources,
     ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete, paiements, comptees, anneeCourante,
     anneesValidees, anneesDisponibles, exercices, formulaires, ouvert, declarationsOuvertes, postesSansCase,
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,

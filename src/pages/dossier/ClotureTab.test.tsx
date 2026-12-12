@@ -2919,9 +2919,11 @@ describe('ClotureTab — valider l’exercice', () => {
     monterAvec()
     const c = await carte()
     await act(async () => { fireEvent.click(c.getByRole('button', { name: 'Valider l’exercice 2025' })) })
-    c.getByText(/porte des mouvements bancaires à traiter/)
+    // La carte est remplacée le temps de la relecture que le refus déclenche : le message se dit au-dessus d'elle, après.
+    expect(await screen.findByText(/porte des mouvements bancaires à traiter/)).toBeTruthy()
     accepter()
-    await act(async () => { fireEvent.click(c.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    const apres = await carte()
+    await act(async () => { fireEvent.click(apres.getByRole('button', { name: 'Valider l’exercice 2025' })) })
     expect(faux.appels.filter((a) => a.nom === 'valider_exercice')).toHaveLength(2)
   })
 

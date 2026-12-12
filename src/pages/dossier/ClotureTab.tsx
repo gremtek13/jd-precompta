@@ -115,7 +115,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     ecrituresIncompletes,
     loading, error, setError, postesEdit, setPostesEdit, dossier, genere, setGenere,
     cloturesConnues, setCloturesConnues, cloturesInconnues, clotureMessage, setClotureMessage,
-    anneeFilter, setAnnee, apresValidation, load,
+    anneeFilter, setAnnee, apresValidation, apresRefus, load,
     piecesSansCategorie, categoriesSansPosteDesSources,
     ventesFacturees, ventesIncompletes, recettesDeCaisse, caisseIncomplete,
     paiements, comptees, anneeCourante, anneesValidees,
@@ -563,7 +563,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                   brouillonEnCours: loading, brouillonIncomplet: ecrituresIncompletes, brouillon: ecritures, exercice: annee, anneeCourante })}
               />
               <ValidationExerciceCard
-                dossierId={dossierId} annee={annee} {...validationDe(annee)} plan={modele.plan} estChef={estChef} onValide={apresValidation} onNavigate={onNavigate}
+                dossierId={dossierId} annee={annee} {...validationDe(annee)} plan={modele.plan} estChef={estChef} onValide={apresValidation} onRefus={apresRefus} onNavigate={onNavigate}
                 onChoisirExercice={setAnnee}
               />
               {/* L'approbation des comptes et l'affectation du résultat de l'exercice (ligne 45, AFF4) : une société en engagement,
@@ -1511,7 +1511,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                 plan={modele.plan}
               />
               <ValidationExerciceCard
-                dossierId={dossierId} annee={annee} {...validation} plan={modele.plan} estChef={estChef} onValide={apresValidation} onNavigate={onNavigate}
+                dossierId={dossierId} annee={annee} {...validation} plan={modele.plan} estChef={estChef} onValide={apresValidation} onRefus={apresRefus} onNavigate={onNavigate}
                 onChoisirExercice={setAnnee}
               />
             </Fragment>
