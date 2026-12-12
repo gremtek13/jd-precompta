@@ -21,6 +21,32 @@ récupérer le fichier existant. », rien n'est envoyé à la lecture) ; le bout
 demanderait d'écrire un texte lu qu'aucun fichier n'a donné (04/12/2026). Les fichiers « santé » (l'export des paiements, les
 bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test.ts` les fait lire par les modules des écrans.
 
+## La veille de la démonstration
+
+À cocher la veille, avant de détailler la section 0 (qui reste le mode d'emploi de la préparation) :
+
+- [ ] **Confirmez ou retirez les RIB proposés qui attendent.** Sans cela, le tableau de bord du cabinet s'ouvre sur un bandeau
+  ambre (« … RIB proposé qui attend votre confirmation ») avant tout le reste ; « Confirmer le RIB » se trouve dans les
+  paramètres de facturation du dossier concerné.
+- [ ] **Faites une copie complète des fichiers des dossiers** (la carte « Copie des fichiers sur un support du cabinet » du tableau
+  de bord). Sans copie, le tableau de bord ouvre sur le bandeau « Aucune copie complète des fichiers des dossiers n'a encore été
+  faite sur un support du cabinet. »
+- [ ] **Sachez que le tableau de bord compte aussi les autres dossiers fictifs du cabinet** : la carte « Facture électronique : où
+  en sont vos dossiers » (6.1) et les tuiles « À examiner » et « À jour » ne se limitent pas à « Démonstration ». Ne chiffrez pas ces
+  tuiles à voix haute comme celles du dossier, ou ne les montrez pas.
+- [ ] **Ayez en tête la réponse à l'avertissement de la 2035-SD de 2026** (Clôture, exercice 2026, avant « Remplir le formulaire
+  officiel » ; écrit aussi en rouge au bas de la page 3 du PDF) : « Le tableau des immobilisations (dotations 1 486 €) ne redit pas la
+  case CH de la 2035-B (1 303 €) : à vérifier avant le dépôt. » L'écart est celui de la sortie d'un bien (6.8). La case CH s'arrête, pour
+  la « Table fictive reprise » mise au rebut le 15/10/2026, à la veille de la sortie (686,67 €, plus 616,33 € pour « Appareil
+  fictif » : 1 303 €). Le tableau I de la 2035-SD ne lit pas les sorties du registre : il compte pour ce même bien l'annuité de
+  l'année entière (4 352,14 € sur 5 ans, 870,43 €), arrondie à l'euro par ligne (870 € et 616 € : 1 486 €). Dire : « le tableau des
+  immobilisations de la 2035-SD ne sait pas encore qu'un bien est sorti en cours d'année ; la case CH, elle, s'arrête à la veille
+  de la sortie, et l'application vous le dit au lieu de le taire ». Cet avertissement ne se lève pas en séance : ne pas chercher à
+  le faire disparaître.
+- [ ] **Ouvrez une fois chaque écran du déroulé** avant le rendez-vous (les onglets d'un dossier se chargent à leur première
+  visite : un écran jamais ouvert met un instant à paraître), dans l'ordre du tableau ci-dessous, en 2026 puis en 2025 pour la
+  Clôture et le FEC, sans cliquer ce que le déroulé dit de ne pas cliquer.
+
 ## Le parcours de vingt-cinq minutes (l'ordre de la séance de janvier 2027)
 
 En janvier 2027, chaque onglet s'ouvre sur 2027 : choisir l'exercice que la colonne « Exercice » indique (section 0).
