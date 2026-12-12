@@ -444,6 +444,32 @@ describe('prealablesDeValidation — ce que la base refusera, avec ses mots', ()
   })
 })
 
+// LE BOUTON D'UN PRÉALABLE MÈNE À L'EXERCICE OÙ SES ÉLÉMENTS SE VOIENT (relecture adverse des préalables, 12/12/2026) : Banque
+// et Justificatifs filtrent sur l'exercice de l'en-tête, et ces préalables comptent au-delà de l'exercice validé — des
+// mouvements de décembre 2024 avant une ouverture au 1er janvier 2025, une pièce sans date, une date impossible. Le bouton
+// menait à l'onglet ouvert sur 2025, qui ne les montrait pas : le remède nommé ne montrait pas ce qu'il comptait.
+describe('prealablesDeValidation — l’exercice où le remède se voit', () => {
+  it('mouvements-a-traiter : l’exercice des mouvements comptés, s’il n’est pas celui de la validation', () => {
+    const avant = donnees({ lignes: [L1, ligne('l9', { statut: 'non_rapprochee', date: '2024-12-01' })], aNouveaux: [aNouveau('2025-01-01')] })
+    expect(prealable(avant, 'mouvements-a-traiter')?.exerciceDeLaCible).toBe(2024)
+    const deux = donnees({ lignes: [L1, ligne('l8', { statut: 'non_rapprochee', date: '2024-12-01' }), ligne('l9', { statut: 'non_rapprochee', date: '2025-03-01' })] })
+    expect(prealable(deux, 'mouvements-a-traiter')?.exerciceDeLaCible).toBe('toutes')
+    // De l'exercice même : l'en-tête le montre déjà, rien ne change.
+    const ici = donnees({ lignes: [L1, ligne('l9', { statut: 'non_rapprochee', date: '2025-12-31' })] })
+    expect(prealable(ici, 'mouvements-a-traiter')?.exerciceDeLaCible).toBeUndefined()
+  })
+
+  it('pièces sans date et dates impossibles : toutes les années ; une pièce à valider payée par la caisse, son exercice', () => {
+    expect(prealable(donnees({ piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: null })] }), 'pieces-sans-date')?.exerciceDeLaCible)
+      .toBe('toutes')
+    expect(prealable(donnees({
+      piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: '2028-09-27', created_at: '2026-09-16T09:00:00Z' })],
+    }), 'date-impossible')?.exerciceDeLaCible).toBe('toutes')
+    expect(prealable(donnees({ piecesAValider: [piece('a1', { statut: 'a_valider', date_piece: '2025-11-02' })] }), 'pieces-a-valider')?.exerciceDeLaCible)
+      .toBeUndefined()
+  })
+})
+
 describe('prealablesDeValidation — la validation fige tout ce qui précède', () => {
   // Le garde symétrique de « avant l'ouverture » et « l'ouverture d'abord » : l'exercice qui porte les à-nouveaux
   // se valide, et sa numérotation les porte — eux seuls.
@@ -2313,6 +2339,8 @@ describe('prealablesDeValidation — les paiements par la caisse (étape C9a)', 
     drapeauDuPaiement.leve = true
     const p = prealable(d, 'pieces-a-valider')!
     expect([p.nb, p.bloquant, p.cible]).toEqual([1, true, 'pieces'])
+    // Datée de 2024 : Justificatifs s'ouvre sur 2024, où elle se voit.
+    expect(p.exerciceDeLaCible).toBe(2024)
     expect(p.message).toMatch(/ou payée par la caisse dans cet exercice/)
     expect(p.detail).toMatch(/^Payée par la caisse : une pièce du 20\/12\/2024, payée en espèces le 05\/01\/2025/)
     // Payée dans l'exercice suivant : la validation de 2025 ne l'attend pas.

@@ -1216,7 +1216,7 @@ function AvantDeValider({ annee, prealables, onNavigate, onChoisirExercice }: {
   annee: number
   prealables: PrealablesDeLaRevision
   onNavigate: (tab: DossierTab) => void
-  onChoisirExercice: (annee: number) => void
+  onChoisirExercice: (annee: number | 'toutes') => void
 }) {
   return (
     <section className="card" style={{ marginTop: 20 }} aria-label="Avant de valider l’exercice">

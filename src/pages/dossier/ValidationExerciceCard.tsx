@@ -48,7 +48,7 @@ export default function ValidationExerciceCard({
   onValide: () => Promise<void>
   onNavigate?: (tab: DossierTab) => void
   // Mène à l'exercice qu'un préalable d'ordre réclame d'abord (`PrealableDeValidation.exercice`).
-  onChoisirExercice?: (annee: number) => void
+  onChoisirExercice?: (annee: number | 'toutes') => void
 }) {
   const validationEnCours = useRef(false)
   const verificationEnCours = useRef(false)
@@ -109,8 +109,7 @@ export default function ValidationExerciceCard({
           {' '}{formatMoney(valide.total_debit)} au débit comme au crédit.
         </p>
         <p className="muted">
-          Ses écritures ne se modifient plus, et ce qui les a produites est figé avec elles : pièces, mouvements
-          bancaires, biens, lignes du cadre 7, échéances de cotisation de l'exercice. Une erreur trouvée désormais se
+          Ses écritures ne se modifient plus, et ce qui les a produites est figé avec elles : {CE_QUI_SE_FIGE}. Une erreur trouvée désormais se
           corrige sur l'exercice suivant. Le FEC de l'exercice se relit depuis ses écritures validées, dans
           l'onglet Écritures, avec son paquet d'archive — le FEC, la 2035 validée, les originaux des pièces relus à
           leur empreinte, la documentation des traitements et un manifeste —, à télécharger et à garder hors de
@@ -269,7 +268,7 @@ export function ListePrealables({ ici, prealables, onNavigate, onChoisirExercice
   ici: DossierTab
   prealables: EtatDeValidation['prealables']
   onNavigate?: (tab: DossierTab) => void
-  onChoisirExercice?: (annee: number) => void
+  onChoisirExercice?: (annee: number | 'toutes') => void
 }) {
   return (
     <ul style={{ marginTop: 0, paddingLeft: 20 }}>
@@ -287,7 +286,12 @@ export function ListePrealables({ ici, prealables, onNavigate, onChoisirExercice
           {p.cible !== ici && onNavigate && (
             <>
               {' '}
-              <button className="btn btn-outline btn-sm" onClick={() => onNavigate(p.cible)}>{libelleDeLOnglet(p.cible)}</button>
+              {/* Banque et Justificatifs filtrent sur l'exercice de l'en-tête : un préalable qui compte ailleurs y règle d'abord
+                  l'en-tête, sinon l'onglet ne montrerait pas ce qu'il compte (`exerciceDeLaCible`). */}
+              <button className="btn btn-outline btn-sm" onClick={() => {
+                if (p.exerciceDeLaCible !== undefined) onChoisirExercice?.(p.exerciceDeLaCible)
+                onNavigate(p.cible)
+              }}>{libelleDeLOnglet(p.cible)}</button>
             </>
           )}
         </li>
@@ -313,6 +317,16 @@ function resume(demande: DemandeDeValidation): string {
       + `${demande.p_a_nouveaux.length > 0 ? `, avec ${accorder(demande.p_a_nouveaux.length, 'à-nouveau', 'à-nouveaux')}` : ''}.`
 }
 
+// CE QUE LA VALIDATION FIGE, dit une fois pour la confirmation et la carte de l'exercice validé : tout ce dont une garde de
+// sa table refuse l'écriture dans un exercice validé (`exercice_fige`, `frontiere_validation`), pas seulement les écritures.
+// La liste d'hier s'arrêtait au cadre 7 et aux cotisations ; les opérations de la caisse, les déclarations de TVA, les
+// encaissements, les écritures libres, les sorties, les véhicules au réel, les saisies de la 2035 et de la 2035-E, les
+// déductions du médecin et les paramètres des cotisations se figeaient sans que rien ne le dise (relecture du 12/12/2026).
+const CE_QUI_SE_FIGE = "les pièces qu'elles comptabilisent, les mouvements bancaires, les parts ventilées ou réglées en groupe, "
+  + "les opérations de la caisse, les encaissements des factures, les biens et les sorties du registre, les lignes du cadre 7, "
+  + "les véhicules aux frais réels, les échéances et les paramètres des cotisations, les déclarations de TVA, les écritures "
+  + "libres, les saisies de la 2035 et de la 2035-E et les déductions du médecin de l'exercice, et les à-nouveaux"
+
 // LA CONFIRMATION NOMME CE QU'ON PERD, comme toutes celles du projet — « Êtes-vous sûr ? » se ferme d'un clic
 // aussi distrait que le premier, et celle-ci précède le geste le plus définitif de l'application.
 // Et, pour un BNC en trésorerie tant que le drapeau des quatre champs est baissé, ce que le FEC de l'exercice n'aura jamais
@@ -323,7 +337,7 @@ function confirmation(
   const ecritures = nombreDEcritures(demande)
   const points = [
     `${ecritures === 1 ? 'Son écriture' : `Ses ${accorder(ecritures, 'écriture')}`} (${accorder(demande.p_lignes.length, 'ligne')}) ${formeDuGroupe(ecritures, 'devien[t|nent] intangible[s] : [elle ne se modifie ni ne se supprime|elles ne se modifient ni ne se suppriment] plus')}, et aucune écriture ne pourra plus être passée jusqu'au 31/12/${annee}.`,
-    "Ce qui les a produites est figé avec elles : les pièces qu'elles comptabilisent, les mouvements bancaires, les parts ventilées ou réglées en groupe, les biens, les lignes du cadre 7 et les échéances de cotisation de l'exercice, et les à-nouveaux.",
+    `Ce qui les a produites est figé avec elles : ${CE_QUI_SE_FIGE}.`,
     ...(demande.p_declaration
       ? [`La 2035 de ${annee} est gardée telle qu'elle est aujourd'hui (résultat de ${formatMoney(demande.p_declaration.resultat)}) : elle ne se recalculera plus.`]
       : []),

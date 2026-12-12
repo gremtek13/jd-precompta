@@ -165,7 +165,10 @@ const ATTENDUES = {
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
-  prealables: '62cba188d712c1d1308790aac281f4ed178dbb1334bfe0428f153c115ef54d9e',
+  // Et le 12/12/2026 (relecture adverse des préalables) : le champ `exerciceDeLaCible` entre dans les préalables dont les éléments
+  // comptés sont d'un autre exercice (le bouton de l'onglet y règle l'en-tête). Ce champ retiré du rendu, l'empreinte d'avant
+  // revient à l'octet (62cba188…) : rien d'autre n'a changé.
+  prealables: '9777df299f9716bd14231c579a9dc505efeaa7fda9eb8dbf9f2bc8b26016523b',
   candidatsPieces: 'd17f190725fcb77be61dafac808fca9fc272f2b5194e1b20c1a401603b3de081',
   planAutomatique: '7848021bda2a831f466150029dd79a722cf5a34507448199ffbdf3de56bd0227',
   // Relevée de nouveau le 02/12/2026 : le centime d'écart se compte en centimes entiers (`aUnCentimePres`), et non plus en

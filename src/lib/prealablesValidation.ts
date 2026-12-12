@@ -59,6 +59,7 @@ import type { EcrituresLibresDesExports } from './ecrituresLibresDesExports'
 import { LIBELLE_ETAT_SOURCE, type EtatsDesVentes, type SourceDeVenteEtat } from './ecrituresVentesFactureesEcran'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
+import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
 import { detailDesDoublonsProbables, doublonsProbables, piecesRegleesPourLesDoublons } from './doublonsProbables'
 import { MESSAGE_PIECES_SANS_EMPREINTE, sansEmpreinteDeDepot } from './empreinteDeDepot'
@@ -134,6 +135,12 @@ export interface PrealableDeValidation {
   // Sans cela, il nommerait un exercice que rien n'affiche peut-être — une année qui ne porte qu'une échéance de
   // cotisation, ou rien du tout, n'est pas dans la liste des exercices de l'en-tête.
   exercice?: number
+  // L'exercice où les éléments comptés se voient dans l'onglet `cible`, quand ce n'est pas celui qui se valide : Banque et
+  // Justificatifs filtrent sur l'exercice de l'en-tête, et quelques préalables comptent au-delà de lui (un mouvement d'avant
+  // l'ouverture, une pièce sans date, une date impossible, une pièce de 2024 payée par la caisse en 2025). Le bouton de
+  // l'onglet y règle l'en-tête avant d'y mener — sinon il menait à un onglet qui ne montrait pas ce que le préalable comptait
+  // (relecture adverse du 12/12/2026, la règle des points de la Checklist, `exerciceDesDates`). Absent, l'exercice ne change pas.
+  exerciceDeLaCible?: number | 'toutes'
 }
 
 export interface DonneesDeValidation {
@@ -571,6 +578,11 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   const anneeOuverture = ouverture ? anneeDe(ouverture) : null
   const prealables: PrealableDeValidation[] = []
   const bloque = (p: Omit<PrealableDeValidation, 'bloquant'>) => { if (p.nb === null || p.nb > 0) prealables.push({ ...p, bloquant: true }) }
+  // L'exercice de l'en-tête qui montre ces dates, quand ce n'est pas celui qui se valide (`exerciceDeLaCible`).
+  const ouSeVoient = (dates: readonly (string | null | undefined)[]): { exerciceDeLaCible?: number | 'toutes' } => {
+    const exercice = exerciceDesDates(dates)
+    return exercice === undefined || exercice === d.annee ? {} : { exerciceDeLaCible: exercice }
+  }
 
   // ── Une lecture partielle d'abord : rien de ce qui suit ne vaudrait. ─────────────────────────────────────
   // Les factures sources non lues en entier en sont une : un exemplaire qu'on ne saurait pas reconnaître serait jugé comme
@@ -678,7 +690,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (reserves.length > 0) {
     const { m, date } = reserves[0]
     bloque({
-      id: 'mouvements-reserves', nb: null, cible: 'banque',
+      id: 'mouvements-reserves', nb: null, cible: 'banque', ...ouSeVoient(reserves.map((r) => r.date || null)),
       message: motsDeLaBase(m.montant >= 0 ? 'mouvement_reserve_credit' : 'mouvement_reserve_debit', [
         date === '' ? d.annee : anneeDe(date), formatDate(date || null), m.factures[0] ?? 'sans numéro',
       ]),
@@ -690,7 +702,7 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   if (aTraiter.length > 0) {
     const premiere = Math.min(...aTraiter.map((l) => anneeDe(l.date)))
     bloque({
-      id: 'mouvements-a-traiter', nb: null, cible: 'banque', detail: accorder(aTraiter.length, 'mouvement concerné', 'mouvements concernés'),
+      id: 'mouvements-a-traiter', nb: null, cible: 'banque', ...ouSeVoient(aTraiter.map((l) => l.date)), detail: accorder(aTraiter.length, 'mouvement concerné', 'mouvements concernés'),
       message: anneeOuverture !== null && premiere < anneeOuverture
         ? "Des mouvements bancaires antérieurs à l'ouverture du dossier restent à traiter : les ignorer avant la validation."
         : `L'exercice ${premiere} porte des mouvements bancaires à traiter : ils se traitent avant la validation.`,
@@ -710,6 +722,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     const e = sansMouvementQuiRetient[0]
     bloque({
       id: 'encaissements-sans-mouvement', nb: null, cible: 'banque',
+      // Le crédit qui le porte n'est pas connu : la date de l'encaissement est celle qui doit l'avoir au relevé.
+      ...ouSeVoient(sansMouvementQuiRetient.map((e) => e.date_encaissement)),
       message: motsDeLaBase('encaissement_sans_mouvement', [
         anneeDe(e.date_encaissement), numeroDeLaFacture(e.facture_id),
         NOM_DU_MOYEN_SANS_MOUVEMENT[e.moyen as keyof typeof NOM_DU_MOYEN_SANS_MOUVEMENT], formatDate(e.date_encaissement),
@@ -757,9 +771,13 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // près.
   const payeesParLaCaisse = paiementsDePiecesAValider(operationsDe(d.operationsDeCaisse), d.piecesAValider, frontiereDeValidation(d.anneesValidees))
     .filter((x) => dansLaPeriodeTenue(x.paiement.date))
+  const piecesAValiderComptees = new Map([
+    ...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => [p.id, p] as const),
+    ...payeesParLaCaisse.map((x) => [x.piece.id, x.piece] as const),
+  ])
   bloque({
-    id: 'pieces-a-valider', cible: 'pieces',
-    nb: new Set([...d.piecesAValider.filter((p) => dansLaPeriodeTenue(p.date_piece)).map((p) => p.id), ...payeesParLaCaisse.map((x) => x.piece.id)]).size,
+    id: 'pieces-a-valider', cible: 'pieces', nb: piecesAValiderComptees.size,
+    ...ouSeVoient([...piecesAValiderComptees.values()].map((p) => p.date_piece)),
     message: payeesParLaCaisse.length === 0
       ? `pièce[s] à valider datée[s] de l'exercice ${d.annee} : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer.`
       : `pièce[s] à valider datée[s] de l'exercice ${d.annee}, ou payée[s] par la caisse dans cet exercice : [la|les] valider, ou [la|les] retirer, avant la validation — ensuite, [son|leur] écriture ne pourrait plus s'y passer, ni la sortie d'espèces de [son|leur] paiement.`,
@@ -768,12 +786,16 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
   // Une pièce sans date appartient peut-être à cet exercice : on ne fige pas un exercice qu'elle pourrait compléter.
   bloque({
     id: 'pieces-sans-date', nb: [...d.piecesValidees, ...d.piecesAValider].filter((p) => !p.date_piece).length, cible: 'pieces',
+    // Une pièce sans date ne se voit que sous « toutes les années ».
+    exerciceDeLaCible: 'toutes',
     message: "pièce[s] sans date : [elle appartient|elles appartiennent] peut-être à cet exercice. [La|Les] dater avant la validation.",
     detail: "Dans Justificatifs, le filtre « Sans date » les montre.",
   })
   // Une date impossible cache la vraie, qui peut être dans cet exercice.
   bloque({
     id: 'date-impossible', nb: piecesADateImpossible([...d.piecesValidees, ...d.piecesAValider]).length, cible: 'pieces',
+    // Comme le point de la Checklist : sa date est d'un exercice que l'en-tête ne propose peut-être pas.
+    exerciceDeLaCible: 'toutes',
     message: "pièce[s] datée[s] après [son|leur] dépôt : [sa|leur] vraie date est peut-être dans cet exercice. [La|Les] corriger avant la validation.",
     detail: "Choisir « toutes les années » dans l'en-tête du dossier pour les voir : elles portent le badge « Date impossible ».",
   })
