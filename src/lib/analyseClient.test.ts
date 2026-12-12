@@ -266,6 +266,23 @@ describe('les états de synthèse', () => {
   })
 })
 
+describe('le solde d’un dossier à plusieurs comptes (relecture adverse du 12/12/2026)', () => {
+  const controle = (id: string, compte: string, solde: number, au: string) =>
+    ({ id, compte_bancaire_id: compte, solde_final: solde, coherent: true, periode_fin: au, created_at: `${au}T08:00:00Z` })
+  it('un seul compte : le solde de son dernier relevé contrôlé', () => {
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-09-30'), controle('b', 'cb1', 20, '2026-10-31')] }))
+      .toEqual({ etat: 'lu', solde: 20, au: '2026-10-31' })
+  })
+  it('deux comptes : aucun chiffre, jamais le solde d’un seul pour tous', () => {
+    expect(A.soldeDeLAnalyse({ complete: true, motif: null, lignes: [controle('a', 'cb1', 10, '2026-10-31'), controle('b', 'cb2', 20, '2026-10-31')] }))
+      .toEqual({ etat: 'plusieurs_comptes' })
+    expect(A.motsDuSolde({ etat: 'plusieurs_comptes' })).toBe(A.SOLDE_DE_PLUSIEURS_COMPTES)
+  })
+  it('lus en partie : muet, comme hier', () => {
+    expect(A.soldeDeLAnalyse({ complete: false, motif: 'lu en partie', lignes: [] })).toEqual({ etat: 'muet', motif: 'lu en partie' })
+  })
+})
+
 describe('les mots', () => {
   it('tutoient et ne nomment aucun onglet du cabinet', () => {
     const textes = Object.values(A).filter((v): v is string => typeof v === 'string')

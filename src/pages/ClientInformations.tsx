@@ -5,6 +5,14 @@ import { messageErreur } from '../lib/messageErreur'
 import { chargerInformationsDossier, enregistrerInformationsDossier } from '../lib/informationsDossier'
 import { useDerniereLecture } from '../lib/derniereLecture'
 
+// LES REFUS D'UN ENREGISTREMENT, DITS AU CLIENT (relecture adverse du 12/12/2026). Le module, partagé avec l'onglet du cabinet,
+// rend le message de la base tel quel — en anglais, au nom d'une table — et, pour une ligne changée depuis la lecture, la phrase
+// du cabinet, qui vouvoie. Au client : une phrase française tutoyée, le message de la base en infobulle seulement (PRAT-Q1).
+const INFORMATIONS_NON_ENREGISTREES = 'Tes informations n’ont pas pu être enregistrées : recharge la page et réessaie, '
+  + 'ou dis-le à ton cabinet si ça recommence.'
+const INFORMATIONS_CHANGEES_DEPUIS_AU_CLIENT = 'Tes informations ont changé depuis leur lecture, ou la base a refusé de les '
+  + 'écrire : rien n’est enregistré. Elles sont relues ; reprends ta modification sur elles.'
+
 // Version client du même formulaire que InformationsTab (cabinet) — mêmes champs, même table
 // (informations_dossier, upsert sur dossier_id), juste un texte adapté à quelqu'un qui n'est pas
 // comptable. Le client peut renseigner directement plutôt que de passer par un aller-retour avec le
@@ -14,7 +22,8 @@ export default function ClientInformations() {
   const dossierId = dossierActifId
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // La phrase dite au client, et le message de la base, en infobulle seulement.
+  const [error, setError] = useState<{ phrase: string; technique: string | null } | null>(null)
   const [saved, setSaved] = useState(false)
 
   const [vehiculeType, setVehiculeType] = useState<VehiculeType>('aucun')
@@ -69,7 +78,9 @@ export default function ClientInformations() {
         vehiculeType, vehiculeLibelle, joursTravailles, ticketsRestaurant, chequesVacances, notes,
       }, informationsLues)
       if (erreur) {
-        setError(erreur.message)
+        setError(erreur.changee
+          ? { phrase: INFORMATIONS_CHANGEES_DEPUIS_AU_CLIENT, technique: null }
+          : { phrase: INFORMATIONS_NON_ENREGISTREES, technique: erreur.message })
         // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
         if (erreur.changee) load()
         return
@@ -77,7 +88,7 @@ export default function ClientInformations() {
       setSaved(true)
       load()
     } catch (err) {
-      setError(messageErreur(err))
+      setError({ phrase: INFORMATIONS_NON_ENREGISTREES, technique: messageErreur(err) })
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)
@@ -151,7 +162,7 @@ export default function ClientInformations() {
                 ce que tu avais mis. Recharge la page avant de modifier quoi que ce soit.
               </p>
             )}
-            {error && <p className="error-text">{error}</p>}
+            {error && <p className="error-text" title={error.technique ?? undefined}>{error.phrase}</p>}
             <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
               <button className="btn btn-primary" type="submit" disabled={saving || erreurChargement !== null}>
                 {saving ? 'Enregistrement…' : 'Enregistrer'}

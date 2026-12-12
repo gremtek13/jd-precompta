@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { anneeDe, aujourdHuiSql, formatMoney } from '../lib/format'
+import { anneeDe, aujourdHuiAParis, formatMoney } from '../lib/format'
 import { ecartPct, projectionAnnuelle, SIMULATION_SANS_VENTES_FACTUREES } from '../lib/estimation'
 import { CAISSE_EXPORTEE } from '../lib/caisse'
 import { recettesDeCaisseDuClient, simulationDitNePasCompterLaCaisse, SIMULATION_SANS_CAISSE } from '../lib/recettesDeCaisse'
@@ -96,8 +96,9 @@ export default function ClientSimulation() {
   const [lectureVentes, setLectureVentes] = useState<LectureDeLaSimulation | null>(null)
   const [loading, setLoading] = useState(true)
   // Relue à chaque rendu, d'UNE date du jour : l'année et les mois écoulés de la projection viennent du même instant, et
-  // l'année des ventes facturées lues aussi — l'écran resté ouvert au passage d'une année relit les siennes.
-  const dateDuJour = aujourdHuiSql()
+  // l'année des ventes facturées lues aussi — l'écran resté ouvert au passage d'une année relit les siennes. Le jour de PARIS,
+  // comme tout l'espace client (relecture adverse du 12/12/2026) : celui de l'appareil changeait d'année hors de France.
+  const dateDuJour = aujourdHuiAParis()
   const annee = anneeDe(dateDuJour)
 
   useEffect(() => {

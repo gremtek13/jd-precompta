@@ -3,12 +3,12 @@ import { useAuth } from '../context/AuthContext'
 import {
   ANALYSE_INTRODUCTION, DROITS_ILLISIBLES, MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES, SOURCE_CREANCES,
   SOURCE_ETATS, SOURCE_PAR_ARTICLE, aDesVentesEn, anneesDesVentes, chiffreDAffairesFacture, creancesClients, csvDeLEtat, csvParMois,
-  motsDuSolde, nomFichierDeLEtat, parArticle, parClient, parMois, variation, type Comparaison, type Creance, type EtatDeSynthese,
+  motsDuSolde, nomFichierDeLEtat, soldeDeLAnalyse, parArticle, parClient, parMois, variation, type Comparaison, type Creance, type EtatDeSynthese,
 } from '../lib/analyseClient'
 import {
   useAnalyseDuClient, type BanqueDeLAnalyse, type JournalDeLAnalyse, type VentesDeLAnalyse,
 } from '../lib/analyseClientLecture'
-import { maBanqueOuverte, soldeAuReleve } from '../lib/banqueClient'
+import { maBanqueOuverte } from '../lib/banqueClient'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
 import {
   JOURNAL_MUET_DU_CLIENT, LIMITE_DU_JOURNAL_DU_CLIENT, ceQueTesCasesNeMontrentPas, debutDeLaFenetre, journalDuClient, phraseDuCompteDuClient,
@@ -114,7 +114,7 @@ function Indicateurs({ ventes, banque }: { ventes: VentesDeLAnalyse; banque: Ban
   const motifVentes = ventes.etat === 'illisible' ? ventes.motif : null
   const ca = ventes.etat === 'lue' ? chiffreDAffairesFacture(ventes.listes, aujourdHui) : null
   const creances = ventes.etat === 'lue' ? creancesClients(ventes.listes, aujourdHui) : null
-  const solde = banque.etat === 'lue' ? soldeAuReleve(banque.controles) : null
+  const solde = banque.etat === 'lue' ? soldeDeLAnalyse(banque.controles) : null
 
   return (
     <div className="card">

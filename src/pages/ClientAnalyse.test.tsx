@@ -100,8 +100,8 @@ function poser() {
     ],
     encaissements_factures_taux: [{ dossier_id: 'd1', encaissement_id: 'e0', taux: 20, montant: 480 }],
     controles_releves_bancaires: [
-      { id: 'c1', dossier_id: 'd1', solde_final: 4321.5, coherent: true, periode_fin: '2026-10-31', created_at: '2026-11-01T08:00:00Z' },
-      { id: 'cx', dossier_id: 'd2', solde_final: 1, coherent: true, periode_fin: '2026-11-30', created_at: '2026-11-01T08:00:00Z' },
+      { id: 'c1', dossier_id: 'd1', compte_bancaire_id: 'cb1', solde_final: 4321.5, coherent: true, periode_fin: '2026-10-31', created_at: '2026-11-01T08:00:00Z' },
+      { id: 'cx', dossier_id: 'd2', compte_bancaire_id: 'cbx', solde_final: 1, coherent: true, periode_fin: '2026-11-30', created_at: '2026-11-01T08:00:00Z' },
     ],
     // Le journal (étape B9c) : des gestes du client connecté, d'un autre accès, du cabinet, et d'une autre société.
     pieces: [
@@ -252,6 +252,21 @@ describe('« Mon analyse »', () => {
     await screen.findByText('Tes indicateurs')
     expect(screen.queryByRole('region', { name: 'Solde de ton compte' })).toBeNull()
     expect(faux.demandes).not.toContain('controles_releves_bancaires')
+  })
+
+  // Relecture adverse du 12/12/2026 : avec deux comptes bancaires, le solde du relevé le plus récent, d'un seul compte, se
+  // disait « Solde de ton compte » — celui de l'épargne pour celui du compte courant, sans le nom du compte. Plusieurs comptes
+  // se lisent un à un (l'accueil, « Ma banque »), jamais un seul pour tous.
+  it('deux comptes bancaires : aucun solde d’un seul compte présenté comme « ton compte »', async () => {
+    faux.parTable.controles_releves_bancaires.push(
+      { id: 'c2', dossier_id: 'd1', compte_bancaire_id: 'cb2', solde_final: 77.25, coherent: true, periode_fin: '2026-10-31', created_at: '2026-11-02T08:00:00Z' },
+    )
+    page()
+    await screen.findByText('Tes indicateurs')
+    const solde = region('Solde de ton compte').textContent ?? ''
+    expect(solde).not.toContain(formatMoney(77.25))
+    expect(solde).not.toContain(formatMoney(4321.5))
+    expect(solde).toContain('plusieurs comptes')
   })
 
   it('« Ce qui a bougé » : rien avant les lectures, puis les évènements de la société, sans aucun nom', async () => {

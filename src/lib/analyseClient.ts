@@ -1,4 +1,5 @@
-import { libelleDuMois, type SoldeLu } from './banqueClient'
+import { libelleDuMois, soldeAuReleve, type SoldeLu } from './banqueClient'
+import type { LectureComplete } from './lectureComplete'
 import { resteAEncaisser } from './encaissementsFactures'
 import { dejaCredite } from './montantsFacture'
 import { montantsEnregistres } from './remiseParLigne'
@@ -46,8 +47,20 @@ export const COLONNES_DE_LA_PROVENANCE =
 export const COLONNES_DE_LA_PROVENANCE_REMISES =
   'id, facture_id, ordre, designation, quantite, prix_unitaire_ht, article_id, reference, reprise_facture_id, remise_centimes, factures_emises!facture_lignes_facture_id_fkey!inner(dossier_id)'
 
-export type ControleDuSolde = Pick<ControleReleveBancaire, 'id' | 'solde_final' | 'coherent' | 'periode_fin' | 'created_at'>
-export const COLONNES_DU_CONTROLE = 'id, solde_final, coherent, periode_fin, created_at'
+export type ControleDuSolde = Pick<ControleReleveBancaire, 'id' | 'compte_bancaire_id' | 'solde_final' | 'coherent' | 'periode_fin' | 'created_at'>
+export const COLONNES_DU_CONTROLE = 'id, compte_bancaire_id, solde_final, coherent, periode_fin, created_at'
+
+/** Le solde de « Mon analyse » : celui du relevé (`soldeAuReleve`), ou `plusieurs_comptes`, sans aucun chiffre. */
+export type SoldeDeLAnalyse = SoldeLu | { etat: 'plusieurs_comptes' }
+
+// LE SOLDE D'UN DOSSIER À PLUSIEURS COMPTES (relecture adverse du 12/12/2026). `soldeAuReleve` retient le relevé le plus récent
+// de TOUS les comptes : avec un compte courant et un compte d'épargne, l'écran disait « Solde de ton compte » du solde de l'un
+// d'eux, sans dire lequel. Plusieurs comptes se lisent un à un, jamais un seul pour tous (« Ma banque », l'accueil) : ici,
+// dès que les relevés contrôlés lus en entier portent plus d'un compte, aucun solde, et la phrase renvoie à eux.
+export function soldeDeLAnalyse(controles: LectureComplete<ControleDuSolde>): SoldeDeLAnalyse {
+  if (controles.complete && new Set(controles.lignes.map((c) => c.compte_bancaire_id)).size > 1) return { etat: 'plusieurs_comptes' }
+  return soldeAuReleve(controles)
+}
 
 // ── Les mots ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 export const ANALYSE_INTRODUCTION = 'Les chiffres de ton activité, tirés de ce que tu fais dans l’application. Chaque chiffre '
@@ -67,13 +80,16 @@ export const ACOMPTES = 'Acomptes de tes devis, et leur reprise sur la facture f
 export const MUET_VENTES = 'Ce chiffre ne s’affiche pas : tes factures ou leurs encaissements n’ont pas pu être lus en '
   + 'entier. Recharge la page.'
 export const MUET_ETAT = 'Cet état ne s’affiche pas : tes factures n’ont pas pu être lues en entier. Recharge la page.'
+export const SOLDE_DE_PLUSIEURS_COMPTES = 'Tu as plusieurs comptes bancaires : le solde de chacun se lit sur ton accueil et '
+  + 'dans « Ma banque », compte par compte : des soldes de comptes différents ne s’additionnent pas.'
 export const MUET_SOLDE = 'Le solde ne s’affiche pas : tes relevés contrôlés n’ont pas pu être lus en entier. Recharge la page.'
 export const DROITS_ILLISIBLES = 'Ton analyse ne s’affiche pas : ton accès n’a pas pu être vérifié. Recharge la page.'
 export const RIEN_D_OUVERT = 'Ton cabinet n’a ouvert ni « Mes ventes » ni « Ma banque » dans ton espace : il n’y a rien à analyser ici. Demande-lui de les ouvrir.'
 
 /** Les mots d'un solde lu (`soldeAuReleve`), sauf le solde lui-même, que la page met en forme. */
-export function motsDuSolde(solde: SoldeLu): string {
+export function motsDuSolde(solde: SoldeDeLAnalyse): string {
   switch (solde.etat) {
+    case 'plusieurs_comptes': return SOLDE_DE_PLUSIEURS_COMPTES
     case 'lu': return SOURCE_SOLDE
     case 'aucun_releve': return 'Pas de solde à afficher : ton cabinet n’a encore importé aucun relevé dont le solde a été contrôlé.'
     case 'aucun_solde_sur': return `Pas de solde à afficher : le solde de tes relevés importés (${solde.releves}) n’a pas pu être `

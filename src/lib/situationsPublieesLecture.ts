@@ -79,6 +79,8 @@ export async function lireLesSituationsDuClient(dossierId: string): Promise<Lect
     if ((data as Record<string, unknown>).comptes !== true) return { dossierId, etat: 'sans_comptes' }
     return { dossierId, etat: 'lue', situations: situations.complete ? duDossier(situations, dossierId) : situations }
   } catch (erreur) {
-    return { dossierId, etat: 'echec', motif: messageErreur(erreur, 'tes comptes n’ont pas pu être lus') }
+    // La phrase d'abord, le message technique entre parenthèses (`scinderLeMotif`) : seul, souvent anglais (« Failed to
+    // fetch »), il se lisait tel quel au client (relecture adverse du 12/12/2026).
+    return { dossierId, etat: 'echec', motif: `tes comptes n’ont pas pu être lus (${messageErreur(erreur, 'erreur inconnue')})` }
   }
 }
