@@ -38,8 +38,8 @@ export function phraseDeLImportCoupe(lot: ImportCoupe): string {
   const suivants = lot.nonEnvoyes <= 0 ? ''
     : `, ${lot.nonEnvoyes === 1 ? 'le suivant n’a pas été envoyé' : `les ${lot.nonEnvoyes} suivants n’ont pas été envoyés`}`
   return `${CONNEXION_COUPEE_EN_TETE} pendant l’import, qui s’est arrêté : ${accorderLeGroupe(lot.importes, 'fichier[s] importé[s]')} `
-    + `sur ${lot.total}. Le fichier en cours est peut-être envoyé${suivants}. Relisez la liste une fois le réseau revenu, puis `
-    + 'importez de nouveau ce qui n’y est pas.'
+    + `sur ${lot.total}. Le fichier en cours est peut-être envoyé${suivants}. Une fois le réseau revenu, « Relire la liste » `
+    + 'dit ce qui reste à reprendre ; « Reprendre l’import » ne renvoie alors que cela.'
 }
 
 // REPRENDRE UN IMPORT COUPÉ SANS FERMER LA FENÊTRE (12/12/2026, « Ajouter des documents » et « Importer un dossier complet »). La
