@@ -569,6 +569,17 @@ describe('plateforme-agreee — la recherche page à page', () => {
     expect(p.demandes).toHaveLength(1)
   })
 
+  it('une page plus longue que demandée ne se lit que jusqu’à la taille demandée : incomplète, la reprise avant la dernière date lue', async () => {
+    // Une plateforme qui ignore `limit` (relecture adverse du 12/12/2026) : deux mégaoctets de JSON tiennent dix mille flux, que
+    // la fonction rendait tous à l'écran, bien au-delà de ce qu'un import traite d'un coup.
+    const p = plateforme([{ results: [facture('a', 1), facture('b', 2), facture('c', 3), facture('d', 4), facture('e', 5)] }])
+    const r = await rechercherFlux(p.page, null, BORNES)
+    expect(r).toMatchObject({ complete: false, pages: 1, jusqua: T(2) })
+    expect(ids(r)).toEqual(['a', 'b', 'c'])
+    expect(r.motif).toMatch(/plus de 3 factures par page/)
+    expect(p.demandes).toHaveLength(1)
+  })
+
   it('la dernière page est complète même au-delà du plafond de factures', async () => {
     const p = plateforme([{ results: [facture('a', 1), facture('b', 2)] }])
     const r = await rechercherFlux(p.page, null, { ...BORNES, maxFlux: 1 })
@@ -797,14 +808,14 @@ type ClientPlateforme = {
 }
 const { clientPlateforme } = executer<{
   clientPlateforme: (config: Record<string, unknown>, recuperer: (url: string, init: RequestInit) => Promise<Response>,
-    options: { delaiMs: number; maxJson: number; maxFichier: number; maxRedirections: number }) => ClientPlateforme
+    options: { delaiMs: number; maxJson: number; maxFichier: number; maxRedirections: number; echeance: number }) => ClientPlateforme
 }>(bloc('ADRESSES') + bloc('JETON') + bloc('FICHIER') + bloc('HTTP'), ['clientPlateforme'])
 
 const CONFIG_PA = {
   url_flux: 'https://pa.fr/afnor', url_jeton: 'https://pa.fr/oauth2/token', client_id: 'cabinet', client_secret: 'secret',
   organisation_id: null, portee: null,
 }
-const OPTIONS = { delaiMs: 5_000, maxJson: 10_000, maxFichier: 1_000, maxRedirections: 3 }
+const OPTIONS = { delaiMs: 5_000, maxJson: 10_000, maxFichier: 1_000, maxRedirections: 3, echeance: Number.POSITIVE_INFINITY }
 const reponseJson = (statut: number, corps: unknown) =>
   new Response(JSON.stringify(corps), { status: statut, headers: { 'content-type': 'application/json' } })
 
@@ -825,6 +836,15 @@ function fauxFetch(reponses: (Response | Error)[]) {
 const enTete = (a: Appel, nom: string) => (a.init.headers as Record<string, string> | undefined)?.[nom]
 
 describe('plateforme-agreee — le client d’une plateforme', () => {
+  it('le mur du réseau passé, aucun appel ne part : la plateforme se dit muette (relecture adverse du 12/12/2026)', async () => {
+    const f = fauxFetch([])
+    const c = clientPlateforme(CONFIG_PA, f.recuperer, { ...OPTIONS, echeance: Date.now() + 500 })
+    expect(await c.jeton()).toMatchObject({ statut: 0, refus: expect.stringMatching(/pas répondu/) })
+    expect(await c.appelJson('GET', '/v1/healthcheck')).toMatchObject({ statut: 0 })
+    expect(await c.fichier('/v1/flows/a?docType=Original')).toMatchObject({ statut: 0, octets: null })
+    expect(f.appels).toHaveLength(0)
+  })
+
   it('un jeton obtenu une fois sert à tous les appels, sous l’en-tête Bearer', async () => {
     const f = fauxFetch([reponseJson(200, { access_token: 'jeton-1', token_type: 'Bearer' }), reponseJson(200, { results: [] }), reponseJson(200, {})])
     const c = clientPlateforme(CONFIG_PA, f.recuperer, OPTIONS)
@@ -1310,7 +1330,7 @@ describe('plateforme-agreee — le câblage du gestionnaire', () => {
   it('tout le réseau passe par le client de la plateforme : un seul `fetch`, que les redirections ne suivent pas', () => {
     expect(SOURCE.match(/\bfetch\(/g)).toHaveLength(1)
     expect(GESTIONNAIRE).toContain('clientPlateforme(connexion, (url, init) => fetch(url, init), {')
-    expect(bloc('HTTP')).toContain('redirect: "manual", signal: AbortSignal.timeout(options.delaiMs)')
+    expect(bloc('HTTP')).toContain('redirect: "manual", signal: AbortSignal.timeout(Math.min(options.delaiMs, reste))')
   })
 
   it('une configuration modifiée entre la liste et l’import refuse le téléchargement et le point de reprise', () => {

@@ -2,7 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  CONTRATS, DEFAUTS_CONNUS, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_REFUSEE_PAR_LA_BASE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
+  CONTRATS, DEFAUTS_CONNUS, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
+  RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
@@ -1641,6 +1642,32 @@ const DEFAUTS_DE_LA_RECEPTION: readonly { quoi: string; remplacements: [string, 
     quoi: 'les fichiers d’une pièce refusée laissés au stockage',
     remplacements: [['    const restes = await retirerDeposes(c.admin, fichiers)\n', '    const restes = 0\n']],
     scenario: RECEPTION_REFUSEE_PAR_LA_BASE,
+  },
+  // La relecture adverse du 12/12/2026.
+  {
+    quoi: 'la clé de l’original reprend le nom que la plateforme donne au flux',
+    remplacements: [['  const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")\n',
+      '  const cheminOriginal = `${c.dossierId}/${horodatage}-${nomFichier.replace(/[^a-zA-Z0-9.]+/g, "_")}`\n']],
+    scenario: RECEPTION_SANS_LE_NOM_DANS_LA_CLE,
+  },
+  {
+    quoi: 'une page plus longue que demandée lue en entier',
+    remplacements: [['    const lus = resultats.length > bornes.taillePage ? resultats.slice(0, bornes.taillePage) : resultats\n',
+      '    const lus = resultats\n']],
+    scenario: LISTE_D_UNE_PAGE_TROP_LONGUE,
+  },
+  {
+    quoi: 'un appel part encore après le mur du réseau',
+    remplacements: [
+      ['    if (!(reste >= RESTE_MINIMAL_D_UN_APPEL_MS)) return null\n', ''],
+      ['signal: AbortSignal.timeout(Math.min(options.delaiMs, reste))', 'signal: AbortSignal.timeout(options.delaiMs)'],
+    ],
+    scenario: RECEPTION_D_UNE_PLATEFORME_LENTE,
+  },
+  {
+    quoi: 'la fonction ouvre la plateforme sans mur du réseau',
+    remplacements: [['    echeance: debut + MUR_DU_RESEAU_MS,\n', '    echeance: Number.POSITIVE_INFINITY,\n']],
+    scenario: RECEPTION_D_UNE_PLATEFORME_LENTE,
   },
 ]
 

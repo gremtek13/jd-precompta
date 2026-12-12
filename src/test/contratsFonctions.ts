@@ -8290,7 +8290,7 @@ const FLUX_DE_VENTE = { ...FLUX_D_ACHAT, flowId: 'vente-1', flowType: 'CustomerI
  * La plateforme du client, qui rend un achat — et une vente malgré la demande, que la fonction doit écarter —, le point de
  * reprise du cabinet posé, le SIRET du dossier ; `recherches` reçoit le corps de chaque recherche.
  */
-function plateformeDesAchats(options: { siren?: string; recherches?: unknown[] } = {}) {
+function plateformeDesAchats(options: { siren?: string; recherches?: unknown[]; nom?: string } = {}) {
   return (m: Monde) => {
     connexionPlateforme(m)
     lignes(m, 'connexions_plateformes')[0].recherche_depuis = '2026-10-15T00:00:00.000Z'
@@ -8308,7 +8308,7 @@ function plateformeDesAchats(options: { siren?: string; recherches?: unknown[] }
       }
       if (porteur && adresse.pathname === '/afnor/v1/flows/achat-1') {
         const document = adresse.searchParams.get('docType')
-        if (document === 'Metadata') return Response.json(FLUX_D_ACHAT)
+        if (document === 'Metadata') return Response.json(options.nom === undefined ? FLUX_D_ACHAT : { ...FLUX_D_ACHAT, name: options.nom })
         if (document === 'Original') return new Response(xmlDUnAchat(options.siren ?? SIRET_DES_ACHATS.slice(0, 9)))
         if (document === 'ReadableView') return new Response('%PDF-1.4\n% facture fictive\n%%EOF\n')
       }
@@ -8427,6 +8427,12 @@ function refusDeLAuteurNonLu(r: Resultat, monde: Monde): string[] {
 export const RECEPTION_REFUSEE_PAR_LA_BASE = 'recevoir_achat — la pièce refusée par la base (un code) : ses deux fichiers se retirent, le retrait vérifié, rien ne reste'
 export const RECEPTION_SANS_REPONSE_DE_LA_BASE = 'recevoir_achat — la pièce sans réponse de la base (une coupure, un code vide) : rien de retiré, les deux fichiers comptés, la réponse le dit'
 export const RECEPTION_AU_RETRAIT_SANS_EFFET = 'recevoir_achat — la pièce refusée, et le stockage qui ne retire rien : les deux fichiers comptés, la réponse le dit'
+// La relecture adverse du 12/12/2026 (les scénarios que ses défauts plantés désignent, edgeFunctionsHttp.test.ts).
+export const RECEPTION_SANS_LE_NOM_DANS_LA_CLE = 'recevoir_achat — le nom que la plateforme donne au flux reste dans la ligne, jamais dans la clé de ses fichiers (PATIENT-Q2)'
+export const RECEPTION_D_UNE_PLATEFORME_LENTE = 'recevoir_achat — une plateforme lente (24 s par réponse, la version lisible redirigée) : aucun appel ne part après le mur du réseau (120 s), 504, rien de déposé'
+export const LISTE_D_UNE_PAGE_TROP_LONGUE = 'lister_achats — une plateforme qui ignore la taille demandée (150 achats sur une page) : cent rendus, la liste dite incomplète, la reprise avant la dernière date lue'
+const HOTE_DU_STOCKAGE_DE_LA_PLATEFORME = 'stockage.plateforme-fictive.fr'
+const NOM_D_UN_FLUX_QUI_NOMME = 'Facture DUPONT Jean.xml'
 // Ce que la réception dépense jusqu'à l'insertion de la pièce.
 const DEPOT_D_UN_ACHAT = [
   ...TELECHARGEMENTS_D_UN_ACHAT, `réseau GET ${HOTE_PLATEFORME}/afnor/v1/flows/achat-1`,
@@ -8530,6 +8536,84 @@ export const SCENARIOS_RECEPTION_SOUS_L_AUTEUR: readonly Scenario[] = ([
   },
   // DEPOT-EDGE-Q1 (A), 01/12/2026 : les fichiers déposés ne repartent que sur un REFUS rendu par la base, leur retrait se
   // vérifie, et ce qui reste se compte — un nombre au journal, jamais un chemin ni un nom.
+  {
+    nom: RECEPTION_SANS_LE_NOM_DANS_LA_CLE,
+    preparer: (m) => { plateformeDesAchats({ nom: NOM_D_UN_FLUX_QUI_NOMME })(m); accesAchats(true)(m) },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+    attendu: {
+      statut: 200,
+      verifier: (_r, m) => {
+        const p = lignes(m, 'pieces')[0] ?? {}
+        const fautes: string[] = []
+        if (p.nom_fichier !== NOM_D_UN_FLUX_QUI_NOMME) fautes.push(`le nom quitte la ligne : ${JSON.stringify(p.nom_fichier)}`)
+        if (!new RegExp(`^${D}/\\d+-[0-9a-f]{32}\\.txt$`).test(String(p.storage_path))) fautes.push(`clé de l’original : ${String(p.storage_path)}`)
+        if (!new RegExp(`^${D}/\\d+-[0-9a-f]{32}\\.pdf$`).test(String(p.lisible_path))) fautes.push(`clé de la version lisible : ${String(p.lisible_path)}`)
+        for (const cle of m.fichiers.keys()) if (/dupont|jean/i.test(cle)) fautes.push(`le nom dans une clé du stockage : ${cle}`)
+        return fautes
+      },
+    },
+  },
+  {
+    nom: LISTE_D_UNE_PAGE_TROP_LONGUE,
+    preparer: (m) => {
+      plateformeDesAchats()(m); accesAchats(true)(m)
+      const plateforme = m.hotes[HOTE_PLATEFORME]
+      const achats = Array.from({ length: 150 }, (_, i) => ({
+        ...FLUX_D_ACHAT, flowId: `achat-page-${i}`, updatedAt: new Date(Date.UTC(2026, 9, 20, 8, 0, i)).toISOString(),
+      }))
+      m.hotes[HOTE_PLATEFORME] = async (requete) => (new URL(requete.url).pathname === '/afnor/v1/flows/search'
+        ? Response.json({ results: achats })
+        : plateforme(requete))
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: LISTE_DES_ACHATS }),
+    attendu: {
+      statut: 200,
+      verifier: (r) => {
+        const c = corpsDe(r)
+        const flux = (c.flux as { id: string }[] | undefined) ?? []
+        return flux.length === 100 && flux[99]?.id === 'achat-page-99' && c.complete === false &&
+          c.jusqua === new Date(Date.UTC(2026, 9, 20, 8, 1, 38)).toISOString() && /par page/.test(String(c.motif))
+          ? [] : [`${flux.length} flux rendus ; ${JSON.stringify({ complete: c.complete, jusqua: c.jusqua, motif: c.motif })}`]
+      },
+    },
+  },
+  (() => {
+    // Chaque réponse arrive 24 s après la demande (l'horloge de la fonction avance d'autant), sous le délai de 25 s d'un appel :
+    // jeton, description, original, puis la version lisible, redirigée vers le stockage de la plateforme, qui redirige encore.
+    // Sans mur, le cinquième appel partait à 120 s et le septième finissait à 168 s : la plateforme coupe à 150 s, sans un mot.
+    const departs: number[] = []
+    return {
+      nom: RECEPTION_D_UNE_PLATEFORME_LENTE,
+      preparer: (m: Monde) => {
+        departs.length = 0
+        plateformeDesAchats()(m); accesAchats(true)(m)
+        const lente = (suivant: (requete: Request) => Promise<Response>) => async (requete: Request) => {
+          departs.push(m.decalageHorloge)
+          m.decalageHorloge += 24_000
+          return suivant(requete)
+        }
+        const plateforme = m.hotes[HOTE_PLATEFORME]
+        m.hotes[HOTE_PLATEFORME] = lente(async (requete) => (new URL(requete.url).searchParams.get('docType') === 'ReadableView'
+          ? new Response(null, { status: 302, headers: { Location: `https://${HOTE_DU_STOCKAGE_DE_LA_PLATEFORME}/lisible/0` } })
+          : plateforme(requete)))
+        m.hotes[HOTE_DU_STOCKAGE_DE_LA_PLATEFORME] = lente(async (requete) => {
+          const n = Number(new URL(requete.url).pathname.split('/').pop())
+          return n < 2
+            ? new Response(null, { status: 302, headers: { Location: `https://${HOTE_DU_STOCKAGE_DE_LA_PLATEFORME}/lisible/${n + 1}` } })
+            : new Response('%PDF-1.4\n% facture fictive\n%%EOF\n')
+        })
+      },
+      requete: (s: string) => requeteDe(s, { personne: 'client', corps: RECEPTION_D_UN_ACHAT }),
+      attendu: {
+        statut: 504, refusEnFrancais: true,
+        verifier: (r: Resultat, m: Monde) => [
+          ...(departs.length > 0 && departs.every((d) => d < 120_000) ? [] : [`appels partis à ${JSON.stringify(departs)} ms`]),
+          ...(m.fichiers.size === 0 && lignes(m, 'pieces').length === 0 ? [] : ['un fichier ou une pièce écrits']),
+          ...(/n'a pas répondu à temps \(version lisible\)/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+        ],
+      },
+    }
+  })(),
   {
     nom: RECEPTION_REFUSEE_PAR_LA_BASE,
     preparer: (m) => {

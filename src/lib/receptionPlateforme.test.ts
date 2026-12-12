@@ -517,8 +517,9 @@ describe('importerFlux', () => {
     const issue = await importerFlux(contexte, f)
     expect(issue).toEqual({ statut: 'importee', flux: f, pieceId: 'piece-1', avertissements: [] })
     expect(journal.uploads).toEqual([
-      { chemin: expect.stringMatching(/^d1\/\d+-FA_42\.xml$/), type: 'text/plain; charset=utf-8', taille: utf8(cii()).length },
-      { chemin: expect.stringMatching(/^d1\/\d+-FA_42-lisible\.pdf$/), type: 'application/pdf', taille: PDF.length },
+      // PATIENT-Q2 (A) : la clé ne porte pas le nom du fichier, qui reste dans la ligne (relecture adverse du 12/12/2026).
+      { chemin: expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.txt$/), type: 'text/plain; charset=utf-8', taille: utf8(cii()).length },
+      { chemin: expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.pdf$/), type: 'application/pdf', taille: PDF.length },
     ])
     const hash = await sha256(utf8(cii()))
     expect(journal.inserts).toEqual([{
@@ -751,7 +752,7 @@ describe('importerFlux', () => {
     expect(issue).toMatchObject({ statut: 'importee', avertissements: [] })
     expect(facturX.appels).toBe(1)
     expect(journal.appels.map((a) => a.document)).toEqual(['original'])
-    expect(journal.uploads).toEqual([{ chemin: expect.stringMatching(/^d1\/\d+-facture\.pdf$/), type: 'application/pdf', taille: pdf().octets.length }])
+    expect(journal.uploads).toEqual([{ chemin: expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.pdf$/), type: 'application/pdf', taille: pdf().octets.length }])
     expect(journal.inserts[0]).toMatchObject({ montant_ttc: 120, lisible_path: null, confiance: 'haute' })
   })
 
@@ -807,12 +808,12 @@ describe('importerFlux', () => {
   })
 
   it('un dépôt refusé : rien d’enregistré, et la version lisible refusée retire l’original', async () => {
-    etat.uploadRefuse = new Set(['FA_1.xml'])
+    etat.uploadRefuse = new Set(['.txt'])
     expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-1.xml' })))).toMatchObject({ statut: 'echec', definitif: false })
     expect(journal.inserts).toEqual([])
-    etat.uploadRefuse = new Set(['-lisible'])
+    etat.uploadRefuse = new Set(['.pdf'])
     expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-2.xml' })))).toMatchObject({ statut: 'echec', definitif: false })
-    expect(journal.retraits).toEqual([[expect.stringMatching(/FA_2\.xml$/)]])
+    expect(journal.retraits).toEqual([[expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.txt$/)]])
     expect(journal.inserts).toEqual([])
   })
 
@@ -856,7 +857,7 @@ describe('importerFlux', () => {
       expect(phraseDeLIssue(deja)).toMatch(/^déjà dans le dossier\. Les fichiers envoyés n’ont pas pu être retirés/)
       // La version lisible refusée : l'original, seul déposé, se dit au singulier.
       etat.insertErreur = null
-      etat.uploadRefuse = new Set(['-lisible'])
+      etat.uploadRefuse = new Set(['.pdf'])
       expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-3.xml' })))).toMatchObject({
         statut: 'echec', message: expect.stringMatching(/\. Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier/),
       })

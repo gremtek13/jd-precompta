@@ -8,6 +8,7 @@ import { cleDuFichierDepose, extensionDuTypeDeLaPiece, identifiantAleatoireDuFic
 
 const MODULE = readFileSync(new URL('./cleDuFichier.ts', import.meta.url), 'utf8')
 const RECEPTION = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
+const PLATEFORME = readFileSync(new URL('../../supabase/functions/plateforme-agreee/index.ts', import.meta.url), 'utf8')
 const DEBUT = '// ── DÉBUT COPIE cleDuFichier '
 const FIN = '// ── FIN COPIE cleDuFichier '
 
@@ -60,8 +61,19 @@ describe('la copie dans receive-email', () => {
   })
 })
 
+// La réception d'un achat par la plateforme du client (`recevoir_achat`, relecture adverse du 12/12/2026) : la clé reprenait le
+// nom que la plateforme donne au flux — le nom d'un fichier choisi par l'émetteur.
+describe('la copie dans plateforme-agreee', () => {
+  it('est le bloc du module au caractère près, et compose les deux clés de la réception d’un achat', () => {
+    expect(blocDe(PLATEFORME, 'plateforme-agreee')).toBe(blocDe(MODULE, 'cleDuFichier.ts'))
+    expect(PLATEFORME).toContain('const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")')
+    expect(PLATEFORME).toContain('const cheminLisible = lisible ? cleDuFichierDepose(c.dossierId, horodatage, "application/pdf") : null')
+    expect(PLATEFORME).not.toMatch(/nomDeStockage|\$\{horodatage\}-\$\{(?!aleatoire\})/)
+  })
+})
+
 describe('aucun dépôt d’un fichier choisi ne recompose son nom dans la clé', () => {
-  const SOURCES = ['./depot.ts', './importFichiers.ts', '../pages/dossier/FichePiece.tsx', '../pages/dossier/CotisationsTab.tsx']
+  const SOURCES = ['./depot.ts', './importFichiers.ts', './receptionPlateforme.ts', '../pages/dossier/FichePiece.tsx', '../pages/dossier/CotisationsTab.tsx']
   it.each(SOURCES)('%s', (chemin) => {
     const texte = readFileSync(new URL(chemin, import.meta.url), 'utf8')
     expect(texte).not.toMatch(/slugify\(file\.name\)/)
