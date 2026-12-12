@@ -889,7 +889,7 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   // La sauvegarde de l'application (`exporterDossier`, sous le chef du cabinet, par le PostgREST de poche), confrontée table par table
   // à la lecture SQL ci-dessus : c'est elle que la restauration (13b) et les sauvegardes fautives (13f) reçoivent.
   brancherLaPoche(adresse!, CHEF)
-  const sauvegarde = await exporterDossier(DOSSIER)
+  const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
   const empreinteDe = (table: string, lignes: Record<string, unknown>[]) => createHash('md5').update(lignes
     .filter((l) => !estLignePartagee(table, l))
     .map((l) => [identiteLigne(table, l), JSON.stringify(Object.fromEntries(Object.entries(l).sort(([a], [b]) => (a < b ? -1 : 1))))] as const)
