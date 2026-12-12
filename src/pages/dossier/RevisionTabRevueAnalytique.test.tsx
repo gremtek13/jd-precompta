@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RevisionTab from './RevisionTab'
 import PanneauDroit, { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import { usePanneauDroit } from '../../lib/panneauDroit'
-import { AnneeProvider } from '../../context/AnneeContext'
+import { AnneeProvider, useAnnee } from '../../context/AnneeContext'
 import { ExercicesValidesProvider } from '../../context/ExercicesValidesContext'
 import { exerciceValide } from '../../test/exerciceValide'
 import { DOSSIER, AUTEUR, ecritureEquilibree, ligne } from '../../test/revision'
@@ -535,6 +535,35 @@ describe('RevisionTab, revue analytique — le seuil', () => {
     expect(texte(section())).toContain('Un motif tient en 4 000 caractères au plus.')
     saisirLeSeuil('50', MOTIF)
     expect(boutonDeLaSection('Fixer le seuil').disabled).toBe(false)
+    expect(faux.appels).toEqual([])
+  })
+
+  // LA SAISIE DU SEUIL SUIT L'EXERCICE DE L'EN-TÊTE (relecture adverse du 12/12/2026) : la section n'était pas clée par exercice,
+  // et un montant et un motif saisis pour 2025 restaient dans le champ de 2024 — un clic les fixait pour un exercice qu'on n'avait
+  // pas regardé en les écrivant. Les panneaux d'une décision, d'un cycle et d'une explication le sont déjà.
+  it('un montant et un motif saisis pour 2025 ne passent pas à 2024 quand l’exercice change en tête', async () => {
+    dossier2025()
+    render(
+      <FournisseurPanneauDroit>
+        <ExercicesValidesProvider exercices={[exerciceValide(2024)]} relire={async () => {}}>
+          <AnneeProvider defaut={2025}>
+            <RevisionTab
+              premiereAnneeTenue={null} codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere"
+              ventesParLesFactures={false} onNavigate={() => {}}
+            />
+            <ChoisirExercice annee={2024} />
+          </AnneeProvider>
+        </ExercicesValidesProvider>
+        <EmplacementPanneauDroit />
+      </FournisseurPanneauDroit>,
+    )
+    await attendreLaSection()
+    saisirLeSeuil('500', MOTIF)
+    expect(champDuSeuil().value).toBe('500')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir 2024' })) })
+    expect(await within(section()).findByText('Revue analytique de 2024')).toBeDefined()
+    expect(champDuSeuil().value).toBe('')
+    expect(motifDuSeuil().value).toBe('')
     expect(faux.appels).toEqual([])
   })
 
@@ -1481,3 +1510,9 @@ describe('RevisionTab, revue analytique — les recettes de caisse', () => {
     expect(within(section()).queryByRole('button')).toBeNull()
   })
 })
+
+// L'exercice de l'en-tête, changé écran ouvert, comme le fait la page du dossier.
+function ChoisirExercice({ annee }: { annee: number }) {
+  const { setAnnee } = useAnnee()
+  return <button type="button" onClick={() => setAnnee(annee)}>{`Choisir ${annee}`}</button>
+}

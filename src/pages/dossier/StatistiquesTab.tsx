@@ -419,6 +419,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
 
         {loading ? (
           <div className="skeleton skeleton-widget" style={{ height: 180 }} />
+        ) : lectureIncomplete !== null ? (
+          // Le brouillon lu en partie (ou refusé), une tendance tirée de lui se tromperait de mois en mois, et son vide
+          // affirmerait qu'aucune écriture bancaire n'est générée : le bandeau du haut dit ce qui manque.
+          <p className="muted">Le brouillon n’a pas pu être lu en entier : aucune tendance ne s’affiche.</p>
         ) : evolutionMensuelle === null ? (
           <p className="muted">{banques.cas === 'retenu' ? banques.raison : ''}</p>
         ) : evolutionMensuelle.length === 0 ? (
@@ -473,6 +477,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
       <div className="card table-scroll" style={{ padding: 0 }}>
         {loading ? (
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
+        ) : balance.length === 0 && lectureIncomplete !== null ? (
+          // LE VIDE EST UNE AFFIRMATION : un brouillon refusé rend une liste vide, et « aucun compte » dirait vide un dossier
+          // tenu. Le bandeau du haut dit le motif.
+          <div className="empty-state">Le brouillon n’a pas pu être lu : aucun compte ne s’affiche.</div>
         ) : lignesAffichees.length === 0 ? (
           <div className="empty-state">
             {recherche.trim()
