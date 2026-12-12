@@ -15,6 +15,8 @@ const faux = vi.hoisted(() => ({
   fichiers: [] as { nom: string; blob: Blob }[],
   telechargements: 0,
   stockage: new Map<string, Uint8Array | null>(),
+  // Une porte par appel à `list` (la mesure du poids) : un appel qui en trouve une l'attend ; sans porte, il répond aussitôt.
+  portesDeLaListe: [] as Promise<void>[],
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -25,11 +27,15 @@ vi.mock('../../lib/supabase', () => ({
           const o = faux.stockage.get(chemin)
           return o ? { data: new Blob([o as Uint8Array<ArrayBuffer>]), error: null } : { data: null, error: { status: 404 } }
         },
-        list: async (repertoire: string) => ({
-          data: [...faux.stockage].filter(([c, o]) => o !== null && c.startsWith(`${repertoire}/`))
-            .map(([c, o]) => ({ name: c.slice(repertoire.length + 1), metadata: { size: o!.length } })),
-          error: null,
-        }),
+        list: async (repertoire: string) => {
+          const porte = faux.portesDeLaListe.shift()
+          if (porte !== undefined) await porte
+          return {
+            data: [...faux.stockage].filter(([c, o]) => o !== null && c.startsWith(`${repertoire}/`))
+              .map(([c, o]) => ({ name: c.slice(repertoire.length + 1), metadata: { size: o!.length } })),
+            error: null,
+          }
+        },
       }),
     },
   },
@@ -88,6 +94,7 @@ beforeEach(() => {
   reglagesDuDossier.gardes = null
   faux.fichiers = []
   faux.telechargements = 0
+  faux.portesDeLaListe = []
   faux.stockage = new Map([['d1/1787-Facture Mme Dupont.pdf', PDF], ['d1/1788-Telephone.pdf', null]])
   URL.createObjectURL = (b: Blob | MediaSource) => { faux.fichiers.push({ nom: '', blob: b as Blob }); return 'blob:export' }
   URL.revokeObjectURL = () => {}
@@ -205,6 +212,27 @@ describe('le texte délimité, à l’écran', () => {
     expect(screen.queryByRole('alert')).toBeNull()
     fireEvent.click(screen.getByRole('button', { name: 'Monter la colonne 12' }))
     expect((screen.getByRole('combobox', { name: 'Colonne 11' }) as HTMLSelectElement).value).toBe('date')
+  })
+
+  it('le poids mesuré pour une période quittée ne remplace pas celui de la période choisie', async () => {
+    // Relecture adverse du 12/12/2026 : la mesure de l'exercice entier, revenue après celle du mois choisi depuis, l'écrasait.
+    await monterSurLeTexteDelimite()
+    choisirLePrereglage('tiime')
+    fireEvent.click(radio(/^CRLF/))
+    fireEvent.click(radio(/^Non$/))
+    fireEvent.click(radio(/^Si nécessaire/))
+    fireEvent.change(screen.getByRole('spinbutton', { name: /Longueur des comptes/ }), { target: { value: '8' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Code du journal AC dans le logiciel' }), { target: { value: 'HA' } })
+    let ouvrir: () => void = () => {}
+    faux.portesDeLaListe = [new Promise<void>((r) => { ouvrir = r })]
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
+    await act(async () => {
+      fireEvent.change(screen.getByRole('combobox', { name: 'Écritures exportées' }), { target: { value: 'mois:2026-01' } })
+    })
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
+    await screen.findByText(/1 justificatif part,.*0 Mio\./)
+    await act(async () => { ouvrir() })
+    expect(screen.getByText(/1 justificatif part,/).textContent).not.toMatch(/taille inconnue/)
   })
 
   it('Tiime et ses justificatifs : l’archive porte le fichier, NumDoc nomme le justificatif joint, celui qui manque ne l’est pas', async () => {
