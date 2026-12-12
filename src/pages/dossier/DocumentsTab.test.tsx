@@ -419,6 +419,43 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     expect(faux.inserts).toHaveLength(1)
     expect(screen.getByText(/le même fichier existe en double/)).toBeDefined()
   })
+
+  // RELECTURE DU 12/12/2026 (lot 35) : le retrait du document refusé, le document reste et « C'est une facture » reste offert.
+  // Recliquer créait une SECONDE pièce sur le même chemin — rien en base ne l'empêche (`pieces_storage_path_idx` n'est pas
+  // unique) — et la suppression de l'une retirait le fichier de l'autre. La conversion se refuse donc avant toute écriture.
+  it('recliquée après un retrait refusé, ne crée pas une seconde pièce sur le même fichier, et dit qu’il reste le document', async () => {
+    reinitialiser()
+    faux.suppression = { error: { message: 'échec réseau' } }
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.pieces).toHaveLength(1)
+    // Le résolveur de la première insertion, consommé : rappelé, il pousserait une pièce de plus sans qu'aucune ne soit demandée.
+    faux.resoudreInsert = null
+
+    const encore = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { encore.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+
+    expect(faux.inserts).toHaveLength(1)
+    expect(faux.pieces).toHaveLength(1)
+    expect(faux.textesRattaches).toBe(1)
+    expect(screen.getByText(/une pièce de ce dossier désigne déjà ce fichier.*seul ce document reste à retirer/i)).toBeDefined()
+  })
+
+  it('ne convertit pas quand les pièces qui désignent le fichier ne se comptent pas', async () => {
+    reinitialiser()
+    faux.comptePiecesRefuse = true
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(faux.inserts).toHaveLength(0)
+    expect(faux.suppressions).toBe(0)
+    expect(screen.getByText(/n’a rien créé.*pièces de ce dossier.*n’ont pas pu être comptées/i)).toBeDefined()
+  })
 })
 
 // « Supprimer la sélection » supprimait document par document et, sur un refus, passait au suivant

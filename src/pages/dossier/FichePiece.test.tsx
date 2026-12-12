@@ -115,6 +115,15 @@ vi.mock('../../lib/supabase', () => ({
             }
             return chaine
           },
+          // Les AUTRES pièces du dossier qui désignent encore un fichier de la pièce supprimée (relecture du 12/12/2026, lot 35,
+          // lib/fichierEncoreDesigne.ts) : un compte, sans ligne ; aucune ici.
+          select: () => {
+            const compte = {
+              eq: () => compte,
+              then: (suite: (r: { data: null; error: null; count: number }) => unknown) => Promise.resolve({ data: null, error: null, count: 0 }).then(suite),
+            }
+            return compte
+          },
           // La suppression rend la ligne supprimée (`.select('id').maybeSingle()`) : c'est elle qui autorise le retrait
           // des fichiers. Le cas où la base n'en supprime aucune est joué dans `FichePiece.ecritures.test.tsx`.
           delete: () => ({

@@ -910,7 +910,7 @@ export default function PiecesTab({
     // XML, laissée seule, ne serait plus désignée par rien.
     // Et seulement ceux qu'aucun document du dossier ne désigne encore (relecture du 12/12/2026) : la pièce née de « C'est une
     // facture » partage le fichier du document tant qu'il n'est pas retiré (lib/fichierEncoreDesigne.ts).
-    const fichiers = await fichiersQuiPeuventPartir(dossierId, fichiersDeLaPiece(piece), ['documents_divers'], 'PiecesTab')
+    const fichiers = await fichiersQuiPeuventPartir(dossierId, fichiersDeLaPiece(piece), ['documents_divers', 'pieces'], 'PiecesTab')
     if (fichiers.length > 0) await retirerFichiers('pieces', fichiers, 'PiecesTab', dossierId)
     return null
   }

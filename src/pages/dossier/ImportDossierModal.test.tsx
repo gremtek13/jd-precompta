@@ -14,6 +14,12 @@ const faux = vi.hoisted(() => ({
   importer: vi.fn(),
   resoudreHashs: null as null | (() => void),
   rejeterHashs: null as null | ((e: unknown) => void),
+  // Relecture adverse du 12/12/2026 (lot 35) : la session qui ne se relit plus, les sous-dossiers créés et ceux que la base a
+  // déjà (l'index unique (dossier_id, nom) refuse le second en 23505), ce que rend chaque import.
+  sansSession: false,
+  sousDossiersCrees: [] as string[],
+  sousDossiersEnBase: new Map<string, string>(),
+  reponses: [] as (() => Promise<unknown>)[],
 }))
 
 // Ce que la fenêtre écarte au choix se juge par les VRAIES bornes du seau (lib/bornesStockage.ts, ligne 22.6).
@@ -33,13 +39,61 @@ vi.mock('../../lib/importFichiers', () => ({
   },
   importerFichierDossier: (...args: unknown[]) => {
     faux.importer(...args)
-    return Promise.resolve({ statut: 'ok', message: 'Importé' })
+    const suivante = faux.reponses.shift()
+    return suivante ? suivante() : Promise.resolve({ statut: 'ok', message: 'Importé' })
   },
 }))
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { auth: { getUser: () => Promise.resolve({ data: { user: { id: 'utilisateur-de-test' } } }) } },
+  supabase: {
+    auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } }, error: null }) },
+    from: (table: string) => {
+      if (table !== 'sous_dossiers') throw new Error(`Table non attendue dans ce test : ${table}`)
+      const filtres: Record<string, unknown> = {}
+      let nom = ''
+      const chaine = {
+        insert: (ligne: { nom: string }) => { nom = ligne.nom; return chaine },
+        select: () => chaine,
+        eq: (colonne: string, valeur: unknown) => { filtres[colonne] = valeur; return chaine },
+        single: () => {
+          const deja = faux.sousDossiersEnBase.get(nom)
+          if (deja) return Promise.resolve({ data: null, error: { code: '23505', message: 'duplicate key value violates unique constraint "sous_dossiers_dossier_id_nom_key"' } })
+          const id = `sd-${faux.sousDossiersCrees.length + 1}`
+          faux.sousDossiersCrees.push(nom)
+          faux.sousDossiersEnBase.set(nom, id)
+          return Promise.resolve({ data: { id, nom }, error: null })
+        },
+        maybeSingle: () => {
+          const id = faux.sousDossiersEnBase.get(String(filtres.nom))
+          return Promise.resolve({ data: id ? { id } : null, error: null })
+        },
+      }
+      return chaine
+    },
+  },
 }))
+
+function reinitialiser() {
+  faux.chargerHashs.mockClear()
+  faux.importer.mockClear()
+  faux.sansSession = false
+  faux.sousDossiersCrees = []
+  faux.sousDossiersEnBase = new Map()
+  faux.reponses = []
+}
+
+function fichierDans(chemin: string, contenu = 'x'): File {
+  const nom = chemin.split('/').pop() ?? chemin
+  const fichier = new File([contenu], nom, { type: 'application/pdf' })
+  Object.defineProperty(fichier, 'webkitRelativePath', { value: chemin })
+  return fichier
+}
+
+async function choisir(fichiers: File[], props: Partial<{ onClose: () => void }> = {}) {
+  render(<ImportDossierModal dossierId="dossier-de-test" sousDossiers={[]} onClose={props.onClose ?? (() => {})} onImported={() => {}} />)
+  const champ = document.getElementById('dossier') as HTMLInputElement
+  await act(async () => { fireEvent.change(champ, { target: { files: fichiers } }) })
+}
 
 describe('ImportDossierModal', () => {
   it("n'importe qu'une fois quand « Importer » est cliqué deux fois de suite", async () => {
@@ -159,5 +213,67 @@ describe('ImportDossierModal — les bornes du seau', () => {
     await act(async () => { fireEvent.change(champ, { target: { files: [new File(['GIF89a'], 'animation.gif')] } }) })
     expect(screen.getByText(/Aucun fichier à importer/).textContent)
       .toBe('Aucun fichier à importer dans ce dossier — 1 ignoré : 1 au format non pris en charge.')
+  })
+})
+
+// RELECTURE ADVERSE DE L'IMPORT EN LOT DU CABINET (12/12/2026, lot 35) : un premier praticien réel arrive, ses pièces entrent en lot.
+describe('ImportDossierModal — la relecture adverse du lot', () => {
+  it('une session qui ne se relit plus : rien ne part, rien ne se crée, et c’est dit en français', async () => {
+    reinitialiser()
+    faux.sansSession = true
+    await choisir([fichierDans('Praticien/Achats/a.pdf'), fichierDans('Praticien/Achats/b.pdf', 'y')])
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(faux.importer).not.toHaveBeenCalled()
+    expect(faux.sousDossiersCrees).toEqual([])
+    expect(document.body.textContent).not.toMatch(/Cannot read|null/)
+    expect(screen.getByText(/votre session n’a pas pu être relue/)).toBeTruthy()
+    expect(screen.queryByText(/en erreur/)).toBeNull()
+  })
+
+  it('les empreintes illisibles : aucun sous-dossier n’est créé avant elles', async () => {
+    reinitialiser()
+    await choisir([fichierDans('Praticien/Achats/a.pdf')])
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+    await act(async () => { faux.rejeterHashs?.(new Error('Empreintes illisibles')) })
+    expect(faux.sousDossiersCrees).toEqual([])
+    expect(document.body.textContent).not.toMatch(/`|index unique|dossier_id/)
+  })
+
+  it('un sous-dossier que la base a déjà, absent de la liste de l’onglet : repris, jamais un import bloqué', async () => {
+    reinitialiser()
+    faux.sousDossiersEnBase.set('Praticien / Achats', 'sd-existant')
+    await choisir([fichierDans('Praticien/Achats/a.pdf')])
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(faux.importer).toHaveBeenCalledTimes(1)
+    expect((faux.importer.mock.calls[0][0] as { sousDossierId: string }).sousDossierId).toBe('sd-existant')
+    expect(screen.getByText(/1 importé, 0 déjà importé, 0 en erreur/)).toBeTruthy()
+  })
+
+  it('un lot dont un fichier échoue : le bilan compte chacun, la ligne dit pourquoi, les suivants partent', async () => {
+    reinitialiser()
+    faux.reponses = [
+      () => Promise.resolve({ statut: 'ok', message: 'Importé' }),
+      () => Promise.reject(new Error('refus de la base ; le fichier envoyé n’a pas pu être retiré : il reste dans le dossier')),
+      () => Promise.resolve({ statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' }),
+      () => Promise.resolve({ statut: 'ok', message: 'Importé' }),
+    ]
+    await choisir(['a', 'b', 'c', 'd'].map((n) => fichierDans(`Praticien/${n}.pdf`, n)))
+    await act(async () => { screen.getByRole('button', { name: /Importer 4 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(faux.importer).toHaveBeenCalledTimes(4)
+    expect(screen.getByText(/2 importés, 1 déjà importé, 1 en erreur/)).toBeTruthy()
+    expect(screen.getByText(/il reste dans le dossier/)).toBeTruthy()
+  })
+
+  it('Échap pendant l’import ne ferme pas la fenêtre', async () => {
+    reinitialiser()
+    const fermer = vi.fn()
+    await choisir([fichierDans('Praticien/a.pdf')], { onClose: fermer })
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+    await act(async () => { fireEvent.keyDown(screen.getByRole('dialog'), { key: 'Escape' }) })
+    expect(fermer).not.toHaveBeenCalled()
+    await act(async () => { faux.resoudreHashs?.() })
   })
 })
