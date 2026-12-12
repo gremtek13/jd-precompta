@@ -2,7 +2,9 @@ import { readdirSync, readFileSync } from 'node:fs'
 import { createClient } from '@supabase/supabase-js'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  CONTRATS, DEFAUTS_CONNUS, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
+  CONTRATS, DEFAUTS_CONNUS, EMISSION_AU_JETON_REFUSE, EMISSION_AU_STATUT_ILLISIBLE, EMISSION_AUX_EVENEMENTS_ILLISIBLES,
+  EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME, EMISSION_D_UNE_SUPERPDP_LENTE, SYNC_AU_JETON_REFUSE, SYNC_D_UNE_PAGE_TROP_LOURDE,
+  SYNC_D_UNE_SUPERPDP_LENTE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
@@ -1196,6 +1198,65 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'superpdp-sync', quoi: 'la page suivante demandée après un identifiant illisible',
     remplacements: [['      if (!identifiantLisible(dernier)) break\n', '']],
     scenario: 'un dernier identifiant illisible : la page suivante ne se demande pas',
+  },
+  // LA RELECTURE ADVERSE DES TROIS FONCTIONS SUPER PDP (12/12/2026) : le mur du réseau, l'envoi parti sans son délai, la
+  // raison anglaise de Super PDP rendue, la réponse lue sans borne, la facture partie dite en échec, l'historique cru tel quel,
+  // le message seul de la base.
+  {
+    slug: 'superpdp-sync', quoi: 'la synchronisation sans mur du réseau',
+    remplacements: [['  const echeance = Date.now() + MUR_DU_RESEAU_MS\n', '  const echeance = Number.POSITIVE_INFINITY\n']],
+    scenario: SYNC_D_UNE_SUPERPDP_LENTE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la boucle des détails qui ne s’arrête pas au mur',
+    remplacements: [['      if (!(echeance - Date.now() >= RESTE_MINIMAL_D_UN_APPEL_MS)) {\n', '      if (false) {\n']],
+    scenario: SYNC_D_UNE_SUPERPDP_LENTE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'la raison de Super PDP rendue au refus du jeton',
+    remplacements: [['vérifiez le client_id et le client_secret.` }', 'vérifiez le client_id et le client_secret (${JSON.stringify(r.corps)}).` }']],
+    scenario: SYNC_AU_JETON_REFUSE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'une réponse de Super PDP lue sans borne',
+    remplacements: [['const MAX_JSON_OCTETS = 2 * 1024 * 1024\n', 'const MAX_JSON_OCTETS = Number.POSITIVE_INFINITY\n']],
+    scenario: SYNC_D_UNE_PAGE_TROP_LOURDE,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'l’émission sans mur du réseau',
+    remplacements: [['  const echeance = Date.now() + MUR_DU_RESEAU_MS\n', '  const echeance = Number.POSITIVE_INFINITY\n']],
+    scenario: EMISSION_D_UNE_SUPERPDP_LENTE,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'l’envoi parti sans son délai entier devant lui',
+    remplacements: [['    if (!(echeance - Date.now() >= DELAI_ENVOI_MS)) {\n', '    if (false) {\n']],
+    scenario: EMISSION_D_UNE_SUPERPDP_LENTE,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'la facture partie dite en échec quand son statut ne se relit pas',
+    remplacements: [['      return json({ ok: true, superpdp_invoice_id: issue.id, dernier_statut: null, evenements: [], avertissement: avertissements.join(" ") })\n',
+      '      return json({ error: relu.error }, relu.statut)\n']],
+    scenario: EMISSION_AU_STATUT_ILLISIBLE,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'la raison de Super PDP rendue au refus du jeton',
+    remplacements: [['vérifiez le client_id et le client_secret.` }', 'vérifiez le client_id et le client_secret (${JSON.stringify(r.corps)}).` }']],
+    scenario: EMISSION_AU_JETON_REFUSE,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'un événement illisible écrit et rendu',
+    remplacements: [['    if (!lisible) {\n      ecartes++\n      continue\n    }\n', '']],
+    scenario: EMISSION_AUX_EVENEMENTS_ILLISIBLES,
+  },
+  {
+    slug: 'superpdp-emit', quoi: 'un historique d’une autre forme cru une liste',
+    remplacements: [['  if (!Array.isArray(brut)) return { evenements: [], ecartes: 1 }\n', '']],
+    scenario: EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME,
+  },
+  {
+    slug: 'superpdp-credentials', quoi: 'le refus de la base rendu seul',
+    remplacements: [["json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${error.message}) : rien n'a changé.` }, 500)", 'json({ error: error.message }, 500)']],
+    scenario: 'save, la base en panne : 500 en français qui le dit',
   },
   {
     slug: 'send-email', quoi: 'le plafond relâché à trente et un',

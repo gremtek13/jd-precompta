@@ -281,11 +281,12 @@ export default function TransmissionFactureModal(props: Props) {
   function envoyerSuperPdp() {
     if (appelEnCours.current || !confirmer('Super PDP')) return
     agir('envoyer', async () => {
-      const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('superpdp-emit', {
+      const { data, error } = await supabase.functions.invoke<{ ok?: boolean; error?: string; avertissement?: string }>('superpdp-emit', {
         body: { dossierId, factureId: facture.id, action: 'envoyer' },
       })
       if (data?.error || error) setErreur(data?.error ?? await extraireErreurFonction(error, 'L’envoi par Super PDP a échoué.'))
-      else setMessage('Envoyée par Super PDP.')
+      // Partie, mais son numéro ou son premier statut pas encore notés : la fonction le dit, en succès (relecture adverse du 12/12/2026).
+      else setMessage(typeof data?.avertissement === 'string' ? dire(`Envoyée par Super PDP. ${data.avertissement}`) : 'Envoyée par Super PDP.')
       await lireTransmissions()
       await lireEvenements()
       onUpdated()

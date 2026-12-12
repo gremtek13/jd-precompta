@@ -135,18 +135,102 @@ async function lireTout<T>(
 }
 // ── FIN PAGINATION ───────────────────────────────────────────────────────────────────────────────
 
-async function obtenirToken(clientId: string, clientSecret: string): Promise<string> {
-  const resp = await fetch(`${SUPERPDP_ENDPOINT}/oauth2/token`, {
+// ── DÉBUT RÉSEAU SUPER PDP ───────────────────────────────────────────────────────────────────────────────────────────
+// LE MUR DU RÉSEAU (relecture adverse du 12/12/2026, comme plateforme-agreee). Aucun appel à Super PDP n'avait de délai, et une
+// synchronisation en enchaîne jusqu'à cent vingt et un (le jeton, vingt pages, cent détails) : Super PDP lente, la fonction était
+// coupée à 150 s, sans réponse, des pièces écrites que personne ne voyait dites. Chaque appel dure donc 25 s au plus, aucun ne
+// part après 120 s depuis le début de la requête, ni n'en dépasse le reste ; une réponse se lit sous deux mégaoctets (un détail
+// de facture en tient quelques dizaines de kilo-octets), au-delà elle est « trop lourde », jamais lue en entier. Ce qui ne
+// répond pas se dit sans réponse — jamais le message d'une exception, ni le corps de la réponse, qui ne reviennent pas à l'écran.
+const DELAI_APPEL_MS = 25_000
+const MUR_DU_RESEAU_MS = 120_000
+const RESTE_MINIMAL_D_UN_APPEL_MS = 1_000
+const MAX_JSON_OCTETS = 2 * 1024 * 1024
+
+type ReponseSuperPdp = { statut: number; corps: unknown } | { statut: number; tropLourd: true } | { sansReponse: true }
+
+async function corpsBorne(reponse: Response, max: number): Promise<Uint8Array | null> {
+  const annonce = Number(reponse.headers.get("content-length") ?? "")
+  if (Number.isFinite(annonce) && annonce > max) {
+    try {
+      await reponse.body?.cancel()
+    } catch {
+      // Un flux déjà interrompu ne retient rien.
+    }
+    return null
+  }
+  if (!reponse.body) return new Uint8Array(0)
+  const lecteur = reponse.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.length
+    if (total > max) {
+      try {
+        await lecteur.cancel()
+      } catch {
+        // Idem.
+      }
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.length
+  }
+  return octets
+}
+
+/** Un appel à Super PDP sous le mur : `echeance`, l'instant (horloge de la fonction) après lequel plus rien ne part. */
+async function appelerSuperPdp(url: string | URL, init: RequestInit, echeance: number): Promise<ReponseSuperPdp> {
+  const reste = echeance - Date.now()
+  if (!(reste >= RESTE_MINIMAL_D_UN_APPEL_MS)) return { sansReponse: true }
+  try {
+    const reponse = await fetch(url, { ...init, signal: AbortSignal.timeout(Math.min(DELAI_APPEL_MS, reste)) })
+    const octets = await corpsBorne(reponse, MAX_JSON_OCTETS)
+    if (octets === null) return { statut: reponse.status, tropLourd: true }
+    let corps: unknown = null
+    try {
+      corps = octets.length === 0 ? null : JSON.parse(new TextDecoder().decode(octets))
+    } catch {
+      corps = null
+    }
+    return { statut: reponse.status, corps }
+  } catch {
+    return { sansReponse: true }
+  }
+}
+
+/** Ce qu'une réponse qui n'est pas celle attendue dit à l'écran : son statut, jamais son corps. */
+function refusDeSuperPdp(quoi: string, r: ReponseSuperPdp): { statut: 502 | 504; error: string } {
+  if ("sansReponse" in r) return { statut: 504, error: `Super PDP n'a pas répondu à temps (${quoi}).` }
+  if ("tropLourd" in r) return { statut: 502, error: `Super PDP a rendu une réponse trop lourde (${quoi}, plus de deux mégaoctets).` }
+  return { statut: 502, error: `Super PDP a répondu ${r.statut} (${quoi}).` }
+}
+
+/**
+ * Le jeton de l'application du dossier. Un refus ne rend que son statut et ce qu'il faut vérifier : la raison que Super PDP
+ * donne (`error_description`, en anglais) ne revient ni à l'écran ni au journal.
+ */
+async function obtenirToken(clientId: string, clientSecret: string, echeance: number): Promise<{ jeton: string } | { statut: 502 | 504; error: string }> {
+  const r = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/oauth2/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString(),
-  })
-  const body = await resp.json().catch(() => null)
-  if (resp.status !== 200 || !body?.access_token) {
-    throw new Error(`Authentification Super PDP échouée (${resp.status}) : ${body?.error_description ?? body?.error ?? "réponse invalide"}.`)
+  }, echeance)
+  const jeton = "corps" in r ? (r.corps as { access_token?: unknown } | null)?.access_token : undefined
+  if ("corps" in r && r.statut === 200 && typeof jeton === "string" && jeton !== "") return { jeton }
+  if ("corps" in r && (r.statut === 400 || r.statut === 401)) {
+    return { statut: 502, error: `Super PDP a refusé les identifiants du dossier (${r.statut}) : vérifiez le client_id et le client_secret.` }
   }
-  return body.access_token
+  return refusDeSuperPdp("jeton", r)
 }
+// ── FIN RÉSEAU SUPER PDP ─────────────────────────────────────────────────────────────────────────────────────────────
 
 // Résumé texte lisible d'une facture EN16931 — sert de document attaché à la pièce en l'absence
 // d'accès au fichier original (voir note en tête de fichier). Volontairement simple, pas un vrai
@@ -277,6 +361,8 @@ async function refusDuModule(
 // ── FIN OPTION DU CABINET ────────────────────────────────────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request) => {
+  // Le mur du réseau se compte depuis l'arrivée de la requête (bloc RÉSEAU SUPER PDP).
+  const echeance = Date.now() + MUR_DU_RESEAU_MS
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
@@ -361,20 +447,24 @@ Deno.serve(async (req: Request) => {
   }
 
   try {
-    const token = await obtenirToken(creds.client_id, creds.client_secret)
-    const headers = { Authorization: `Bearer ${token}` }
+    const jeton = await obtenirToken(creds.client_id, creds.client_secret, echeance)
+    if ("error" in jeton) return json({ error: `${jeton.error} Rien n'a été importé.` }, jeton.statut)
+    const headers = { Authorization: `Bearer ${jeton.jeton}` }
 
     // Liste paginée (la plus récente d'abord) — on s'arrête dès qu'il n'y a plus de page suivante ou
-    // que la borne défensive est atteinte.
+    // que la borne défensive est atteinte. Une page qui ne se lit pas arrête tout, avant le moindre import.
     const invoices: InvoiceListItem[] = []
     let apres: number | undefined
     for (let page = 0; page < 20 && invoices.length < MAX_FACTURES_PAR_SYNC; page++) {
       const url = new URL(`${SUPERPDP_ENDPOINT}/v1.beta/invoices`)
       url.searchParams.set("order", "desc")
       if (apres) url.searchParams.set("starting_after_id", String(apres))
-      const resp = await fetch(url, { headers })
-      const body = await resp.json().catch(() => null)
-      if (!resp.ok) throw new Error(`Liste des factures Super PDP échouée (${resp.status}) : ${body?.error ?? "réponse invalide"}.`)
+      const r = await appelerSuperPdp(url, { headers }, echeance)
+      if (!("corps" in r) || r.statut < 200 || r.statut >= 300) {
+        const refus = refusDeSuperPdp("liste des factures", r)
+        return json({ error: `${refus.error} Rien n'a été importé.` }, refus.statut)
+      }
+      const body = r.corps as { data?: unknown; has_after?: unknown } | null
       const data = (Array.isArray(body?.data) ? body.data : []) as InvoiceListItem[]
       invoices.push(...data)
       if (!body?.has_after || data.length === 0) break
@@ -426,12 +516,20 @@ Deno.serve(async (req: Request) => {
       erreurs.push(`${ecartees} facture(s) rendue(s) par Super PDP sans identifiant lisible : écartée(s), rien d'importé pour elle(s).`)
     }
 
-    for (const item of aTraiter) {
+    // Au mur du réseau, la boucle s'arrête : ce qui reste n'a pas de pièce, et la synchronisation suivante le reprend.
+    let restantes = 0
+    for (const [rang, item] of aTraiter.entries()) {
+      if (!(echeance - Date.now() >= RESTE_MINIMAL_D_UN_APPEL_MS)) {
+        restantes = aTraiter.length - rang
+        break
+      }
       try {
-        const resp = await fetch(`${SUPERPDP_ENDPOINT}/v1.beta/invoices/${item.id}`, { headers })
-        const detail = (await resp.json().catch(() => null)) as InvoiceDetail | null
-        if (!resp.ok || !detail) {
-          erreurs.push(`Facture ${item.id} : détail illisible (${resp.status}).`)
+        const r = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/v1.beta/invoices/${item.id}`, { headers }, echeance)
+        const detail = "corps" in r && r.statut >= 200 && r.statut < 300 && r.corps !== null && typeof r.corps === "object"
+          ? r.corps as InvoiceDetail
+          : null
+        if (!detail) {
+          erreurs.push(`Facture ${item.id} : ${refusDeSuperPdp("détail", r).error}`)
           continue
         }
         if (!detail.en_invoice) {
@@ -471,13 +569,18 @@ Deno.serve(async (req: Request) => {
           confiance: "haute",
         })
         if (insertError) {
-          erreurs.push(`Facture ${item.id} : ${insertError.message}`)
+          erreurs.push(`Facture ${item.id} : la pièce n'a pas pu être écrite (${insertError.message}).`)
           continue
         }
         importees++
       } catch (err) {
-        erreurs.push(`Facture ${item.id} : ${err instanceof Error ? err.message : String(err)}`)
+        // Le genre seul, au journal comme à l'écran : le message d'une exception peut porter ce que Super PDP a rendu.
+        console.error(`[superpdp-sync] facture ${item.id} : erreur inattendue (${err instanceof Error ? err.name : typeof err})`)
+        erreurs.push(`Facture ${item.id} : une erreur inattendue l'a arrêtée, rien d'importé pour elle.`)
       }
+    }
+    if (restantes > 0) {
+      erreurs.push(`${restantes} facture(s) restent à importer : Super PDP a tardé, et la fonction s'est arrêtée avant d'être coupée — relancez la synchronisation.`)
     }
 
     return json({
@@ -485,9 +588,11 @@ Deno.serve(async (req: Request) => {
       deja_connues: factures.length - aTraiter.length,
       en_attente_traitement: enAttenteTraitement,
       ecartees,
+      restantes,
       erreurs,
     })
   } catch (err) {
-    return json({ error: err instanceof Error ? err.message : "Erreur inattendue." }, 500)
+    console.error(`[superpdp-sync] erreur inattendue (${err instanceof Error ? err.name : typeof err})`)
+    return json({ error: "Une erreur inattendue a interrompu la synchronisation : relancez-la dans un instant." }, 500)
   }
 })

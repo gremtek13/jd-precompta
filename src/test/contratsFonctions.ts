@@ -6634,6 +6634,16 @@ const SUPERPDP_CREDENTIALS: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, action: 'remove' } }),
       attendu: { statut: 200, depenses: ['écriture delete superpdp_credentials'], verifier: (_r, m) => (lignes(m, 'superpdp_credentials').length === 0 ? [] : ['identifiants restés']) },
     },
+    // La relecture adverse du 12/12/2026 : l'écriture refusée rendait le message de la base, seul, en anglais.
+    ...(['save', 'remove'] as const).map((action): Scenario => ({
+      nom: `${action}, la base en panne : 500 en français qui le dit`,
+      preparer: (m) => {
+        identifiantsSuperPdp(m); m.secrets.push(SECRET_SAISI)
+        m.pannes.push({ table: 'superpdp_credentials', operation: action === 'save' ? 'upsert' : 'delete', erreur: { message: 'permission denied for table superpdp_credentials' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, action, client_id: 'client-nouveau', client_secret: SECRET_SAISI } }),
+      attendu: { statut: 500, refusEnFrancais: true },
+    })),
     {
       nom: 'une action inconnue : 400',
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D, action: 'lire_le_secret' } }),
@@ -6692,6 +6702,52 @@ const septSeuleImportee = (ecartees: number) => (r: Resultat, m: Monde): string[
   }
   return fautes
 }
+
+// LA RELECTURE ADVERSE DES TROIS FONCTIONS SUPER PDP (12/12/2026). Aucun appel à Super PDP n'avait de délai, et aucune action de
+// mur : une synchronisation enchaîne le jeton, vingt pages et cent détails ; une émission, le jeton, la validation, l'envoi et
+// le statut. Super PDP lente, la fonction était coupée à 150 s sans un mot — une transmission réservée dont personne ne saurait
+// l'issue, des pièces importées sans réponse. Une réponse de Super PDP se lisait sans borne, et son message (anglais, un texte
+// de la plateforme) partait tel quel à l'écran.
+const MARQUEUR_DE_SUPERPDP = 'quilvorne-zebratroc'
+/** Super PDP lente : chaque réponse arrive `ms` après la demande (l'horloge de la fonction avance d'autant) ; `departs` reçoit l'instant de chaque appel. */
+function superPdpLente(m: Monde, departs: number[], ms: (requete: Request) => number = () => 24_000) {
+  const suite = m.hotes['api.superpdp.tech']
+  m.hotes['api.superpdp.tech'] = async (requete) => {
+    departs.push(m.decalageHorloge)
+    m.decalageHorloge += ms(requete)
+    return suite(requete)
+  }
+}
+/** Le jeton refusé, la raison de Super PDP en anglais et marquée : elle ne revient ni à l'écran ni au journal. */
+function jetonRefuse(m: Monde) {
+  m.sensibles.push(MARQUEUR_DE_SUPERPDP)
+  const suite = m.hotes['api.superpdp.tech']
+  m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/oauth2/token'
+    ? Response.json({ error: 'invalid_client', error_description: `Client authentication failed ${MARQUEUR_DE_SUPERPDP}` }, { status: 401 })
+    : suite(requete))
+}
+/** Une liste de trente factures reçues (101 à 130), chacune avec son détail. */
+function trenteFacturesRecues(m: Monde) {
+  const suite = m.hotes['api.superpdp.tech']
+  m.hotes['api.superpdp.tech'] = async (requete) => {
+    const chemin = new URL(requete.url).pathname
+    if (chemin === '/v1.beta/invoices') return Response.json({ data: Array.from({ length: 30 }, (_, i) => ({ id: 101 + i, direction: 'in' })), has_after: false })
+    const n = /^\/v1\.beta\/invoices\/(\d+)$/.exec(chemin)?.[1]
+    if (n !== undefined && Number(n) > 100) {
+      return Response.json({
+        id: Number(n), direction: 'in',
+        en_invoice: {
+          number: `F-${n}`, issue_date: '2026-09-30', seller: { name: 'Fournisseur fictif' }, buyer: { name: 'Dossier fictif' },
+          totals: { total_without_vat: '10.00', total_vat_amount: { value: '2.00', currency_code: 'EUR' }, total_with_vat: '12.00' },
+        },
+      })
+    }
+    return suite(requete)
+  }
+}
+export const SYNC_D_UNE_SUPERPDP_LENTE = 'superpdp-sync — Super PDP lente (24 s par réponse, trente factures) : aucun appel après le mur (120 s), trois importées, vingt-sept dites à relancer'
+export const SYNC_AU_JETON_REFUSE = 'superpdp-sync — le jeton refusé : 502 en français, sans la raison anglaise de Super PDP'
+export const SYNC_D_UNE_PAGE_TROP_LOURDE = 'superpdp-sync — une page de la liste au-delà de deux mégaoctets : 502 en français, rien d’importé'
 
 const SUPERPDP_SYNC: ContratFonction = {
   slug: 'superpdp-sync',
@@ -6784,6 +6840,52 @@ const SUPERPDP_SYNC: ContratFonction = {
         depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices'],
       },
     },
+    (() => {
+      // Jeton à 0 s, liste à 24 s, détails à 48, 72 et 96 s : le suivant partirait à 120 s, au mur. Sans mur, les trente
+      // détails partaient jusqu'à 744 s — la fonction coupée à 150 s, sans réponse, des pièces écrites que personne ne voit dites.
+      const departs: number[] = []
+      return {
+        nom: SYNC_D_UNE_SUPERPDP_LENTE,
+        preparer: (m: Monde) => { departs.length = 0; identifiantsSuperPdp(m); superPdp(m); trenteFacturesRecues(m); superPdpLente(m, departs) },
+        requete: (s: string) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+        attendu: {
+          statut: 200,
+          verifier: (r: Resultat, m: Monde) => {
+            const c = corpsDe(r)
+            return [
+              ...(departs.length > 0 && departs.every((d) => d < 120_000) ? [] : [`appels partis à ${JSON.stringify(departs)} ms`]),
+              ...(c.importees === 3 && c.restantes === 27 && lignes(m, 'pieces').length === 3 ? [] : [`importées ${String(c.importees)}, restantes ${String(c.restantes)}`]),
+              ...((c.erreurs as unknown[] | undefined)?.some((e) => /relancez la synchronisation/.test(String(e))) ? [] : [`la suite ne se dit pas : ${r.texte.slice(0, 300)}`]),
+            ]
+          },
+        },
+      }
+    })(),
+    {
+      nom: SYNC_AU_JETON_REFUSE,
+      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); jetonRefuse(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 502, refusEnFrancais: true, depenses: ['réseau POST api.superpdp.tech/oauth2/token'],
+        verifier: (r) => (/\(401\).*client_id et le client_secret/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    },
+    {
+      nom: SYNC_D_UNE_PAGE_TROP_LOURDE,
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m)
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices'
+          ? Response.json({ data: [{ id: 7, direction: 'in' }], has_after: false, bourrage: 'x'.repeat(3 * 1024 * 1024) })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 502, refusEnFrancais: true,
+        depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau GET api.superpdp.tech/v1.beta/invoices'],
+        verifier: (_r, m) => (lignes(m, 'pieces').length === 0 ? [] : ['une pièce importée']),
+      },
+    },
     ...corpsMalFormes('chef', ['dossierId']),
   ],
 }
@@ -6815,6 +6917,12 @@ function superPdpQuiRecoit(m: Monde) {
     return suite(requete)
   }
 }
+
+export const EMISSION_D_UNE_SUPERPDP_LENTE = 'superpdp-emit — le jeton et la validation à une minute chacun : l’envoi ne part pas sans ses 25 s avant le mur, rien de réservé, 504'
+export const EMISSION_AU_STATUT_ILLISIBLE = 'superpdp-emit — la facture partie, puis son statut illisible (500) : 200, la facture dite partie, son numéro rendu, « Actualiser » conseillé'
+export const EMISSION_AU_JETON_REFUSE = 'superpdp-emit — actualiser, le jeton refusé : 502 en français, sans la raison anglaise de Super PDP'
+export const EMISSION_AUX_EVENEMENTS_ILLISIBLES = 'superpdp-emit — actualiser, des événements illisibles : écartés et comptés, ni écrits ni rendus, la transmission jugée sur les lisibles'
+export const EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME = 'superpdp-emit — actualiser, un historique qui n’est pas une liste : 200, compté, rien d’écrit'
 
 const SUPERPDP_EMIT: ContratFonction = {
   slug: 'superpdp-emit',
@@ -6955,6 +7063,110 @@ const SUPERPDP_EMIT: ContratFonction = {
       nom: 'une facture désignée par un nombre : 400, rien de lu',
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...EMISSION('envoyer'), factureId: 42 } }),
       attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => jamais(m, 'lecture', 'une lecture') },
+    },
+    // La relecture adverse du 12/12/2026 (les défauts plantés d'edgeFunctionsHttp.test.ts désignent ces scénarios).
+    (() => {
+      // Le jeton puis la validation, une minute chacun : l'envoi partait à 120 s, et la fonction, coupée à 150 s pendant
+      // l'envoi ou juste après, laissait une transmission réservée dont personne ne saurait jamais l'issue.
+      const departs: number[] = []
+      return {
+        nom: EMISSION_D_UNE_SUPERPDP_LENTE,
+        preparer: (m: Monde) => {
+          departs.length = 0
+          superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m)
+          superPdpLente(m, departs, (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices' ? 0 : 60_000))
+        },
+        requete: (s: string) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+        attendu: {
+          statut: 504, refusEnFrancais: true,
+          depenses: ['réseau POST api.superpdp.tech/oauth2/token', 'réseau POST api.superpdp.tech/v1.beta/validation_reports'],
+          verifier: (r: Resultat, m: Monde) => [
+            ...(lignes(m, 'transmissions_factures').length === 0 ? [] : ['une transmission réservée']),
+            ...(/rien n'a été envoyé/.test(String(corpsDe(r).error)) ? [] : [r.texte.slice(0, 300)]),
+          ],
+        },
+      }
+    })(),
+    {
+      nom: EMISSION_AU_STATUT_ILLISIBLE,
+      preparer: (m) => {
+        superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m)
+        m.sensibles.push(MARQUEUR_DE_SUPERPDP)
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices/43'
+          ? Response.json({ message: `internal error ${MARQUEUR_DE_SUPERPDP}` }, { status: 500 })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: {
+        statut: 200,
+        verifier: (r, m) => {
+          const c = corpsDe(r)
+          return [
+            ...(c.ok === true && c.superpdp_invoice_id === 43 && lignes(m, 'transmissions_factures')[0]?.etat === 'depose' ? [] : [r.texte.slice(0, 300)]),
+            ...(/« Actualiser »/.test(String(c.avertissement)) ? [] : [`l’avertissement manque : ${String(c.avertissement)}`]),
+            ...(r.texte.includes(MARQUEUR_DE_SUPERPDP.slice(0, 12)) ? ['la raison de Super PDP rendue'] : []),
+          ]
+        },
+      },
+    },
+    {
+      nom: EMISSION_AU_JETON_REFUSE,
+      preparer: (m) => { factureTransmise(m); jetonRefuse(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('actualiser') }),
+      attendu: {
+        statut: 502, refusEnFrancais: true, depenses: ['réseau POST api.superpdp.tech/oauth2/token'],
+        verifier: (r) => (/\(401\).*client_id et le client_secret/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
+      },
+    },
+    {
+      nom: EMISSION_AUX_EVENEMENTS_ILLISIBLES,
+      preparer: (m) => {
+        factureTransmise(m)
+        m.sensibles.push(ID_CHEMIN)
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices/42'
+          ? Response.json({
+            id: 42,
+            events: [
+              { id: 1, status_code: 'fr:200', status_text: 'Déposée', created_at: '2026-10-01T08:00:00Z' },
+              { id: ID_CHEMIN, status_code: 'fr:213', status_text: 'Rejetée', created_at: '2026-10-01T09:00:00Z' },
+              { id: 3, status_code: 213, status_text: 'Rejetée', created_at: '2026-10-01T09:00:00Z' },
+              { id: 4, status_code: 'fr:202', status_text: 'Reçue', created_at: 'pas une date' },
+              null,
+            ],
+          })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('actualiser') }),
+      attendu: {
+        statut: 200,
+        verifier: (r, m) => {
+          const c = corpsDe(r)
+          const ecrits = lignes(m, 'facture_superpdp_events').map((e) => e.superpdp_event_id)
+          return [
+            ...(JSON.stringify(ecrits) === '[1]' ? [] : [`événements écrits : ${JSON.stringify(ecrits)}`]),
+            ...((c.evenements as unknown[] | undefined)?.length === 1 && c.evenements_ecartes === 4 && c.dernier_statut === 'fr:200'
+              ? [] : [r.texte.slice(0, 300)]),
+            ...(lignes(m, 'transmissions_factures')[0]?.etat === 'depose' ? [] : ['la transmission jugée sur un événement illisible']),
+          ]
+        },
+      },
+    },
+    {
+      nom: EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME,
+      preparer: (m) => {
+        factureTransmise(m)
+        const suite = m.hotes['api.superpdp.tech']
+        m.hotes['api.superpdp.tech'] = async (requete) => (new URL(requete.url).pathname === '/v1.beta/invoices/42'
+          ? Response.json({ id: 42, events: 'fr:202' })
+          : suite(requete))
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('actualiser') }),
+      attendu: {
+        statut: 200,
+        verifier: (r, m) => (corpsDe(r).evenements_ecartes === 1 && lignes(m, 'facture_superpdp_events').length === 0 ? [] : [r.texte.slice(0, 300)]),
+      },
     },
     ...corpsMalFormes('chef', ['dossierId', 'factureId', 'action']),
   ],
