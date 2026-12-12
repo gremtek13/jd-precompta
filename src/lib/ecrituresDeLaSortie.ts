@@ -1,7 +1,7 @@
 import { amortissementCumuleCentimes, compteAmortissement, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import { LIBELLES_DES_SORTIES, refusDeLaSortie, type SortieAJuger } from './sortieDImmobilisation'
-import type { ModeComptable } from './types'
+import type { ModeComptable, NatureImmobilisation } from './types'
 
 // LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION (conception 63, § 8 et § 9 ; SORTIE-Q9 (A) : au FEC dès la sortie, sous des
 // rôles neufs). Un module PUR, en centimes entiers : il compose l'écriture que `ecrire_sortie_d_immobilisation` (la migration
@@ -53,13 +53,27 @@ export interface LigneDeLaSortie {
   libelle: string
 }
 
+/** Le bien cite une nature que la lecture ne rend pas (retirée, ou hors de portée) : la base dit alors « introuvable », jamais
+ *  « choisissez » — le bien en a une. */
+export const NATURE_INTROUVABLE: Readonly<{ introuvable: true }> = Object.freeze({ introuvable: true as const })
+
+/** Le compte d'immobilisation de la NATURE du bien, tel que la composition le reçoit : le compte, nul sans nature, ou
+ *  `NATURE_INTROUVABLE`. Les deux refus de `ecrire_sortie_d_immobilisation` (et du filet de la validation, la migration 313). */
+export type CompteDeLaNature = string | null | typeof NATURE_INTROUVABLE
+
+/** Le compte de la nature d'un bien parmi les natures lues : nul sans nature, `NATURE_INTROUVABLE` quand elle n'y est pas. */
+export function compteDeLaNature(natureId: string | null, natures: ReadonlyMap<string, Pick<NatureImmobilisation, 'compte_immobilisation'>>): CompteDeLaNature {
+  if (!natureId) return null
+  return natures.get(natureId)?.compte_immobilisation ?? NATURE_INTROUVABLE
+}
+
 /** Ce que la composition demande. Aucun champ n'a de défaut : un mode, une ouverture ou un « aujourd'hui » oubliés feraient une
  *  écriture fausse sans rien dire. */
 export interface DemandeDeLEcritureDeLaSortie {
   sortie: SortieAJuger
   libelleDuBien: string
-  /** Le compte d'immobilisation de la NATURE du bien ; nul sans nature. */
-  compteImmobilisation: string | null
+  /** Le compte d'immobilisation de la NATURE du bien ; nul sans nature ; `NATURE_INTROUVABLE` si le bien en cite une absente. */
+  compteImmobilisation: CompteDeLaNature
   mode: ModeComptable
   /** Le premier jour des à-nouveaux du dossier ; nul sans balance reprise. */
   ouverture: string | null
@@ -74,6 +88,7 @@ export type EcritureDeLaSortie = { lignes: readonly LigneDeLaSortie[]; refus: nu
 export const REFUS_DE_L_ECRITURE_DE_LA_SORTIE = {
   avantSonJour: (date: string) => `La sortie du ${formatDate(date)} ne s’écrit pas avant son jour.`,
   sansNature: 'Choisissez la nature de ce bien : c’est elle qui donne ses comptes.',
+  natureIntrouvable: 'La nature de ce bien est introuvable.',
   dotationEncoreEcrite: (annee: number) =>
     `La dotation ${annee} de ce bien est encore écrite : retirez-la d’abord, l’écriture de la sortie porte la dotation jusqu’à la veille.`,
   validee: 'L’écriture de cette sortie est validée : elle ne se remplace plus.',
@@ -92,7 +107,10 @@ export function ecritureDeLaSortie(d: DemandeDeLEcritureDeLaSortie): EcritureDeL
   if (d.ouverture != null && s.date < d.ouverture) return { lignes: [], refus: null }
   const refusDuCumul = refusDuCumulRepris(s.bien, d.ouverture)
   if (refusDuCumul) return { lignes: null, refus: refusDuCumul }
-  if (!d.compteImmobilisation) return { lignes: null, refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.sansNature }
+  // Dans l'ordre de la base : sans nature, puis une nature citée qu'elle ne trouve pas.
+  const compteDuBien = d.compteImmobilisation
+  if (compteDuBien === null || compteDuBien === '') return { lignes: null, refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.sansNature }
+  if (typeof compteDuBien !== 'string') return { lignes: null, refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.natureIntrouvable }
 
   const bien: BienAmortissable = s.bien
   const annee = anneeDe(s.date)
@@ -102,7 +120,7 @@ export function ecritureDeLaSortie(d: DemandeDeLEcritureDeLaSortie): EcritureDeL
   const complement = pratiques - auDebut
   const nette = valeur - pratiques
   const prix = BigInt(s.prixCentimes!)
-  const amortissement = compteAmortissement(d.compteImmobilisation)
+  const amortissement = compteAmortissement(compteDuBien)
   const contrepartie = s.nature === 'retrait' ? comptes.exploitant
     : d.mode === 'engagement' ? comptes.creances_sur_cessions : null
   const libelle = `${LIBELLES_DES_SORTIES[s.nature]} — ${d.libelleDuBien}`
@@ -112,7 +130,7 @@ export function ecritureDeLaSortie(d: DemandeDeLEcritureDeLaSortie): EcritureDeL
     [amortissement, 'credit', complement, libelleDotation],
     [amortissement, 'debit', pratiques, libelle],
     [comptes.valeur_des_immobilisations_cedees, 'debit', nette, libelle],
-    [d.compteImmobilisation, 'credit', valeur, libelle],
+    [compteDuBien, 'credit', valeur, libelle],
   ]
   if (contrepartie) {
     brutes.push([contrepartie, 'debit', prix, libelle], [comptes.produits_des_cessions, 'credit', prix, libelle])

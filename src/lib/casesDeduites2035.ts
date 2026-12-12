@@ -1,4 +1,5 @@
 import { tableauDesImmobilisations, totauxDesLignes } from './declaration2035SD'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import type { Immobilisation, ModeComptable, ProfessionLiberale, StatutTva } from './types'
 
 // LES CASES DU CADRE 1 DE LA 2035-A QUI SE DÉDUISENT DE CE QUE L'APPLICATION TIENT DÉJÀ (docs/conceptions/66-cases-de-la-
@@ -116,6 +117,8 @@ export interface EntreeDuCadre1 {
   assujettiTva: boolean
   /** Le registre lu EN ENTIER (le refus de Clôture), ou null : DA n'est pas déduite. */
   immobilisations: readonly Immobilisation[] | null
+  /** Les sorties du registre que la 2035 a reçues, ou leur absence : un bien sorti avant l'exercice n'est plus au tableau I. */
+  sorties: SortiesDuRegistre
 }
 
 /** La tenue que les montants suivent, ou null quand elle n'est pas certaine. */
@@ -126,11 +129,11 @@ export function comptabiliteTenue(statutTva: StatutTva | null, assujettiTva: boo
 }
 
 /** DA : le total de la colonne 4 du tableau I de la 2035-SD de l'exercice, à l'euro. */
-export function montantDesImmobilisations(annee: number, immobilisations: readonly Immobilisation[]): number {
+export function montantDesImmobilisations(annee: number, immobilisations: readonly Immobilisation[], sorties: SortiesDuRegistre): number {
   // La colonne 4 ne dépend ni des cases de la 2035-B (CH ne sert qu'à la colonne 7), ni de la ligne (B), ni de la TVA
   // (colonnes 2 et 3) : le même tableau que la 2035-SD, dont seul le total de la colonne 4 est lu.
   const tableau = tableauDesImmobilisations({
-    annee, formulaire: new Map(), immobilisations, assujettiTva: false, vehiculesSousLeBareme: 0,
+    annee, formulaire: new Map(), immobilisations, assujettiTva: false, vehiculesSousLeBareme: 0, sorties,
   })
   return totauxDesLignes(tableau.lignes).base
 }
@@ -141,7 +144,7 @@ export function cadre1Deduit(e: EntreeDuCadre1): Cadre1ARemplir {
   return {
     recettesDepenses: true,
     comptabiliteTenue: comptabiliteTenue(e.statutTva, e.assujettiTva),
-    montantDesImmobilisations: e.immobilisations === null ? null : montantDesImmobilisations(e.annee, e.immobilisations),
+    montantDesImmobilisations: e.immobilisations === null ? null : montantDesImmobilisations(e.annee, e.immobilisations, e.sorties),
     // Lus au clic seulement (`cadre1AvecLePraticien`) : la profession et le début d'activité ne sont pas lus par Clôture.
     codeDuPraticien: null,
     dureeDeLaPeriode: null,

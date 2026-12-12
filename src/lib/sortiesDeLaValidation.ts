@@ -1,4 +1,5 @@
 import { etatDeLaSortieEcrite, phraseDeLaSortieEcrite, type EtatDeLaSortieEcrite } from './etatDeLaSortieEcrite'
+import { compteDeLaNature } from './ecrituresDeLaSortie'
 import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
@@ -118,7 +119,7 @@ export function sortiesQuiRetiennentLaValidation(d: DemandeDesSortiesARetenir): 
       continue
     }
     const etat = etatDeLaSortieEcrite({
-      sortie, bien, compteImmobilisation: bien.nature_id ? natures.get(bien.nature_id)?.compte_immobilisation ?? null : null,
+      sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, natures),
       mode: d.mode, ouverture: d.ouverture, aujourdhui: d.aujourdhui, plan: d.plan, lignesDesSorties,
       // Les dotations écrites du bien : ses lignes du brouillon, comme l'onglet Immobilisations les lit (`immobilisation_id`).
       dotationsDuBien: d.ecritures.filter((e) => e.immobilisation_id === bien.id),

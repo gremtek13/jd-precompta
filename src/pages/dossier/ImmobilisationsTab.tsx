@@ -33,6 +33,7 @@ import {
 } from '../../lib/sortiesDImmobilisationsLecture'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
+import { compteDeLaNature } from '../../lib/ecrituresDeLaSortie'
 import { dotationDeLExerciceAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
@@ -323,7 +324,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     const sortie = sortieDuBien(bien.id)
     if (!sortie || ecrituresSortiesLues === null || gestesDeSortieRetenus) return null
     return etatDeLaSortieEcrite({
-      sortie, bien, compteImmobilisation: bien.nature_id ? natureParId.get(bien.nature_id)?.compte_immobilisation ?? null : null,
+      sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, natureParId),
       mode, ouverture, aujourdhui: aujourdHuiAParis(), plan, lignesDesSorties: ecrituresSortiesLues,
       dotationsDuBien: ecrituresDotations.filter((e) => e.immobilisation_id === bien.id),
     })

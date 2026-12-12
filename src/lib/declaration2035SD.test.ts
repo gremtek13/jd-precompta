@@ -14,7 +14,8 @@ import { CAISSE_ABSENTE } from './recettesDeCaisse'
 import { AUCUNE_SAISIE_2035 } from './saisies2035'
 import type { Categorie, Immobilisation, Piece } from './types'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
-import { SORTIES_ABSENTES } from './sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 
 // LA DÉCLARATION 2035-SD : CE QU'ELLE REPORTE (docs/conceptions/55-formulaire-2035-sd.md). Rigueur entière sur les reports :
@@ -26,16 +27,16 @@ const bien = (o: Partial<Immobilisation>): Immobilisation => ({
 })
 
 const entree = (o: Partial<Entree2035SD>): Entree2035SD => ({
-  annee: 2025, formulaire: new Map(), immobilisations: [], assujettiTva: false, vehiculesSousLeBareme: 0, ...o,
+  annee: 2025, formulaire: new Map(), immobilisations: [], assujettiTva: false, vehiculesSousLeBareme: 0, sorties: SORTIES_ABSENTES, ...o,
 })
 
 const categories = [{ id: 'c-achats', poste_2035: 'Achats' }, { id: 'c-recettes', poste_2035: 'Recettes' }] as Categorie[]
 
 // Le formulaire 2035-A/B du jeu d'essai, par le moteur de l'onglet Clôture : CH y est la somme des dotations du registre.
-function formulaireDe(immobilisations: Immobilisation[], pieces: Piece[] = [], annee = 2025): Map<string, number> {
+function formulaireDe(immobilisations: Immobilisation[], pieces: Piece[] = [], annee = 2025, sorties: SortiesDuRegistre = SORTIES_ABSENTES): Map<string, number> {
   const declaration = calculerDeclaration2035(
     annee, pieces, categories, immobilisations, cotisationsComptees([], [], 'tresorerie'), [], false,
-    paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS,
+    paiementsDesPieces([], [], [], []), [], [], PLAN_PAR_DEFAUT, ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, sorties, VEHICULES_AU_REEL_ABSENTS,
   )
   return arrondirPourFormulaire(valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs, annee)
 }
@@ -163,6 +164,48 @@ describe('le tableau des immobilisations d’un bien qui porte un cumul repris',
   it('l’année d’après, les antérieurs sont le cumul repris plus la dotation continuée', () => {
     const suivant = tableauDesImmobilisations(entree({ annee: 2026, formulaire: formulaireDe(biens, [], 2026), immobilisations: biens }))
     expect(suivant.lignes.find((l) => l.id === 'r1')!.anterieurs).toBe(Math.round(2000 + 1269.52))
+  })
+})
+
+// LE BIEN SORTI DU REGISTRE EN COURS D'ANNÉE (conception 63, SORTIE-Q1 (A)) : le cas du dossier de démonstration en 2026 — la table
+// reprise de 2022 (4 352,14 € sur cinq ans) mise au rebut le 15/10/2026, et l'appareil de 2025 (3 081,67 € sur cinq ans). La case CH
+// du vrai moteur arrête la dotation de la table à la veille (686,67 €) ; un tableau qui ignorerait la sortie porterait son annuité
+// entière (870,43 €) : 616 + 870 = 1 486 € contre CH = 616,33 + 686,67 = 1 303 €, l'écart nu que Clôture affichait.
+describe('le tableau des immobilisations d’un bien sorti du registre dans l’année', () => {
+  const table = bien({ id: 'table', libelle: 'Table fictive reprise', valeur: 4352.14, date_acquisition: '2022-03-01', date_mise_en_service: '2022-03-01', duree_annees: 5 })
+  const appareil = bien({ id: 'appareil', libelle: 'Appareil fictif', valeur: 3081.67, date_acquisition: '2025-04-01', date_mise_en_service: '2025-04-01', duree_annees: 5 })
+  const sortieDe = (immobilisation_id: string, date_sortie: string): SortieEnBase => ({
+    id: `s-${immobilisation_id}`, dossier_id: 'd1', immobilisation_id, nature: 'mise_au_rebut', date_sortie, prix: 0,
+    quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: `${date_sortie}T09:00:00Z`,
+  })
+  const sorties: SortiesDuRegistre = { etat: 'lues', sorties: [sortieDe('table', '2026-10-15')] }
+  const biens = [table, appareil]
+  const formulaire = formulaireDe(biens, [], 2026, sorties)
+
+  it('la colonne 7 du bien sorti s’arrête à la veille, comme CH : le tableau la redit, sans avis', () => {
+    expect(formulaire.get('CH')).toBe(1303)
+    const t = tableauDesImmobilisations(entree({ annee: 2026, formulaire, immobilisations: biens, sorties }))
+    expect(t.concorde).toBe(true)
+    expect(t.totalGeneral).toBe(1303)
+    expect(t.lignes.map((l) => [l.id, l.anterieurs, l.annee])).toEqual([['table', 3337, 687], ['appareil', 462, 616]])
+    expect(avisDuTableauDesImmobilisations(t)).toEqual([])
+  })
+
+  it('les sorties ignorées refont l’écart de la démonstration : 1 486 € contre 1 303 €', () => {
+    const t = tableauDesImmobilisations(entree({ annee: 2026, formulaire, immobilisations: biens, sorties: SORTIES_ABSENTES }))
+    expect(t.concorde).toBe(false)
+    expect(t.totalGeneral).toBe(1486)
+    expect(dotationDeLExercice(table, 2026)).toBe(870.43)
+  })
+
+  it('l’année d’après, le bien sorti n’est plus au tableau ; l’année d’avant, il y est entier (870,43 €, le reste le plus fort prend l’euro)', () => {
+    const suivant = tableauDesImmobilisations(entree({ annee: 2027, formulaire: formulaireDe(biens, [], 2027, sorties), immobilisations: biens, sorties }))
+    expect(suivant.lignes.map((l) => l.id)).toEqual(['appareil'])
+    expect(suivant.concorde).toBe(true)
+    const avant = tableauDesImmobilisations(entree({ formulaire: formulaireDe(biens, [], 2025, sorties), immobilisations: biens, sorties }))
+    expect(avant.lignes.find((l) => l.id === 'table')!.annee).toBe(871)
+    expect(avant.concorde).toBe(true)
   })
 })
 
