@@ -85,7 +85,7 @@ describe('la migration préparée n° 46, son essai et la fonction qui ouvre un 
       + 'for each row execute function public.garder_acces_hors_de_l_equipe();')
     // Après les quatre gardes AFTER de la table (leurs refus passent avant le sien : PostgreSQL les tire dans l'ordre de leurs
     // noms), avant les traces.
-    const declencheur = /create trigger (\w+) after insert/.exec(texte)?.[1] ?? ''
+    const declencheur = /create trigger (\w+) after insert/i.exec(texte)?.[1] ?? ''
     expect(declencheur).toBe('memberships_hors_de_l_equipe')
     for (const avant of ['memberships_dossier_du_cabinet', 'memberships_droit_caisse', 'memberships_droit_dossier', 'memberships_droit_ventes']) {
       expect(declencheur > avant, avant).toBe(true)
