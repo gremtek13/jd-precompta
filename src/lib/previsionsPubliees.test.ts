@@ -341,8 +341,8 @@ describe('un raccord de plus d’un mois : un avertissement au cabinet, jamais u
     const vieux = compose({ lignesBanque: jusquAu('2026-10-02') })
     expect(vieux.raccord).toMatchObject({ du: '2026-10-03', au: '2026-11-30' })
     expect(avertissementDuRaccord(vieux)).toBe('La banque n’est à jour dans les comptes qu’au 02/10/2026 : le raccord, du '
-      + '03/10/2026 au 30/11/2026, compte 59 jours au rythme moyen, plus d’un mois. Importe d’abord le relevé qui suit cette '
-      + 'date : la prévision partira d’un solde plus récent. Tu peux aussi la publier telle quelle.')
+      + '03/10/2026 au 30/11/2026, compte 59 jours au rythme moyen, plus d’un mois. Importez d’abord le relevé qui suit cette '
+      + 'date : la prévision partira d’un solde plus récent. Vous pouvez aussi la publier telle quelle.')
     // Sans raccord (la banque à jour au dernier jour du mois), aucun avertissement.
     expect(avertissementDuRaccord({ depart: vieux.depart, raccord: null })).toBeNull()
   })
@@ -350,6 +350,20 @@ describe('un raccord de plus d’un mois : un avertissement au cabinet, jamais u
   it('la confirmation le reprend, et seulement alors', () => {
     const vieux = compose({ lignesBanque: jusquAu('2026-10-02') })
     expect(confirmationDeLaPublication(vieux, null).paragraphes).toContain(avertissementDuRaccord(vieux))
-    expect(confirmationDeLaPublication(compose(), null).paragraphes.join(' ')).not.toContain('Importe d’abord')
+    expect(confirmationDeLaPublication(compose(), null).paragraphes.join(' ')).not.toContain('Importez d’abord')
+  })
+
+  // LE CABINET SE VOUVOIE, MÊME DANS UN MODULE À LA VOIX DU CLIENT (relecture adverse du 12/12/2026) : le fichier est exempté du
+  // relevé du tutoiement pour ses phrases du client, et ses phrases du cabinet — ce que lit le client, le raccord, la
+  // confirmation, le refus des mois — disaient « que tu publies », « Importe d’abord », « tu la remplaces ».
+  it('les phrases que lit le cabinet le vouvoient', () => {
+    const vieux = compose({ lignesBanque: jusquAu('2026-10-02') })
+    const phrases = [CE_QUE_LE_CLIENT_LIT, REFUS_DU_MODULE.moisDifferents,
+      ...confirmationDeLaPublication(vieux, null).paragraphes, ...confirmationDeLaPublication(vieux, { publiee_le: '2026-11-02T09:00:00Z' }).paragraphes,
+      ...confirmationDuRetrait({ publiee_le: '2026-11-02T09:00:00Z' }).paragraphes]
+    const tutoiement = /(?<![\p{L}\p{N}_])(?:tu|toi|ton|ta|tes|te)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])t['’]|\b(?:importe|recharge|recalcule)\b/giu
+    for (const phrase of phrases) expect(phrase.match(tutoiement), phrase).toBeNull()
+    expect(CE_QUE_LE_CLIENT_LIT).toContain('que vous publiez')
+    expect(confirmationDeLaPublication(vieux, null).paragraphes.join(' ')).toContain('vous la remplacez ou la retirez')
   })
 })

@@ -119,6 +119,30 @@ describe('publier la prévision (cabinet)', () => {
     expect((await screen.findByRole('alert')).textContent).toContain(REFUS_PREVISION.dejaPubliee)
   })
 
+  // UNE RÉPONSE PERDUE (connexion coupée) n'est pas un refus (relecture adverse du 12/12/2026) : la prévision a pu être publiée au
+  // client sans que la réponse revienne ; l'écran ne dit jamais « n’a pas été publiée » ni « n’a pas été retirée », et relit la liste.
+  it('une publication ou un retrait partis sans réponse ne se disent pas « pas publiée » ni « pas retirée », et la liste se relit', async () => {
+    faux.lecture = lecture([publiee('p1')])
+    faux.erreur = { message: 'TypeError: Load failed' }
+    ecran()
+    fireEvent.click(await screen.findByRole('button', { name: 'Remplacer la prévision publiée le 02/11/2026' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer' }))
+    let avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()); faux.retenir = [] })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    let alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/s’est coupée avant la réponse/)
+    expect(alerte.textContent).not.toMatch(/n’a pas été publiée|Load failed/)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    fireEvent.click(screen.getAllByRole('button', { name: 'Retirer' }).at(-1)!)
+    avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/s’est coupée avant la réponse/)
+    expect(alerte.textContent).not.toMatch(/n’a pas été retirée|Load failed/)
+  })
+
   it('un raccord de plus d’un mois (C8Q2Q3-Q1) : averti près du bouton et dans la confirmation, le geste reste offert ; à jour, rien', async () => {
     faux.lecture = lecture([])
     const premier = ecran()
@@ -136,8 +160,8 @@ describe('publier la prévision (cabinet)', () => {
     const aJour = { ...ENTREE, lignesBanque: [...LIGNES, ligne('2026-11-10', 'credit', 50)] }
     ecran({ entree: aJour })
     fireEvent.click(await screen.findByRole('button', { name: 'Publier cette prévision' }))
-    expect(screen.queryByText(/Importe d’abord/)).toBeNull()
-    expect(screen.getByRole('alertdialog').textContent).not.toContain('Importe d’abord')
+    expect(screen.queryByText(/Importez d’abord/)).toBeNull()
+    expect(screen.getByRole('alertdialog').textContent).not.toContain('Importez d’abord')
   })
 
   it('une lecture partielle des prévisions ou du plan, aucun mouvement observé, des mois qui diffèrent : refusés avant le clic, sans aucun geste', async () => {

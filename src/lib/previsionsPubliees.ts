@@ -116,7 +116,7 @@ export const REFUS_DU_MODULE = {
   montantIllisible: 'Un montant de la prévision n’est pas un nombre.',
   lecture: 'Les prévisions déjà publiées n’ont pas été lues en entier : rien ne se publie ni ne se retire avant leur relecture.',
   moisDifferents: 'Le plan affiché et la prévision à publier ne portent pas sur les mêmes mois (le jour n’est pas le même ici '
-    + 'et à Paris) : recharge la page.',
+    + 'et à Paris) : rechargez la page.',
 } as const
 
 /** Le refus d'une publication sur un plan qui ne repose pas sur des lectures entières (le motif de la lecture). */
@@ -333,7 +333,7 @@ export const montantDit = (c: number) => formatMoney(c / 100)
 
 /** Ce que l'écran du cabinet dit de la publication, sous le plan, avant tout geste. */
 export const CE_QUE_LE_CLIENT_LIT = 'Le client qui porte la case « Banque » lit, dans « Ma trésorerie », la dernière prévision '
-  + 'que tu publies : figée au jour de sa publication, sous le mot « prévision », à part de ce qui est connu — jamais ajoutée '
+  + 'que vous publiez : figée au jour de sa publication, sous le mot « prévision », à part de ce qui est connu — jamais ajoutée '
   + 'à son solde attendu ni à son point bas. Il n’y lit ni les échéances listées ici, ni le nom d’un emprunt.'
 
 // UN RACCORD DE PLUS D'UN MOIS (C8Q2Q3-Q1 (A), décision du cabinet du 19/11/2026) : la prévision se publie toujours, mais le
@@ -360,7 +360,7 @@ export function avertissementDuRaccord(contenu: Pick<ContenuDeLaPrevision, 'depa
   if (raccord === null || !raccordDepasseUnMois(raccord)) return null
   return `La banque n’est à jour dans les comptes qu’au ${formatDate(contenu.depart.au)} : le raccord, du `
     + `${formatDate(raccord.du)} au ${formatDate(raccord.au)}, compte ${joursDuRaccord(raccord)} jours au rythme moyen, plus `
-    + 'd’un mois. Importe d’abord le relevé qui suit cette date : la prévision partira d’un solde plus récent. Tu peux aussi la '
+    + 'd’un mois. Importez d’abord le relevé qui suit cette date : la prévision partira d’un solde plus récent. Vous pouvez aussi la '
     + 'publier telle quelle.'
 }
 
@@ -380,7 +380,7 @@ export function confirmationDeLaPublication(contenu: ContenuDeLaPrevision, rempl
         + `sur ${contenu.mois.length} mois, de ${moisEnLettres(contenu.mois[0].mois)} à ${moisEnLettres(dernier.mois)} : `
         + `solde à la fin, ${montantDit(dernier.solde_fin)}.`,
       ...(raccord
-        ? [`Le raccord, du ${formatDate(raccord.du)} au ${formatDate(raccord.au)} — du dernier mouvement compté de ton relevé à la fin du `
+        ? [`Le raccord, du ${formatDate(raccord.du)} au ${formatDate(raccord.au)} — du dernier mouvement compté du relevé du client à la fin du `
           + `mois —, compte ce rythme au prorata des jours : ${montantDit(raccord.encaissements)} encaissés et `
           + `${montantDit(raccord.decaissements)} payés, solde au ${formatDate(raccord.au)}, ${montantDit(raccord.solde_fin)} ; `
           + `${moisEnLettres(contenu.mois[0].mois)} part de ce solde.`]
@@ -392,7 +392,7 @@ export function confirmationDeLaPublication(contenu: ContenuDeLaPrevision, rempl
         + 'jamais ajoutée à son point bas. Ni les échéances listées ici, ni le nom d’un emprunt ne partent.',
       remplacee
         ? `Elle remplace celle publiée le ${formatDate(remplacee.publiee_le)}, que le client ne lira plus ; l’historique reste.`
-        : 'Elle se fige : pour la changer, tu la remplaces ou la retires ; l’historique reste.',
+        : 'Elle se fige : pour la changer, vous la remplacez ou la retirez ; l’historique reste.',
     ],
     bouton: remplacee ? 'Remplacer' : 'Publier',
   }
