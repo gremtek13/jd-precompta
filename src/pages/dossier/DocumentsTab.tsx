@@ -19,6 +19,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { chargerDoublonsDeTexte } from '../../lib/doublonsTexte'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { retirerFichiers } from '../../lib/stockage'
+import { fichierEncoreDesigne } from '../../lib/fichierEncoreDesigneLecture'
 import { AUCUNE_LIGNE_SUPPRIMEE, confirmationSuppression, messageBilanSuppression } from '../../lib/bilanSuppression'
 import { ouvrirApercu } from '../../lib/apercu'
 import { citantDe, lireCitationsDeLaRevision, quiCite, refusDeSuppression, type LectureDesCitations } from '../../lib/citationsRevisionLecture'
@@ -432,25 +433,11 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     // l'écran dit « retirez-le à la main » — et ce geste retirait le fichier de la pièce née, qui ne s'ouvrait plus. Le
     // fichier ne part donc que si aucune pièce du dossier ne le désigne encore, compté par la base ; un compte illisible le
     // garde (un fichier sans ligne part avec le dossier ; une pièce sans fichier ne se répare pas).
-    if (await fichierPartageParUnePiece(doc.storage_path)) return null
+    // La règle est commune aux deux sens (lib/fichierEncoreDesigne.ts) : la suppression d'une pièce garde de même le fichier
+    // qu'un document désigne encore.
+    if (await fichierEncoreDesigne(dossierId, doc.storage_path, ['pieces'], 'DocumentsTab')) return null
     await retirerFichiers('pieces', [doc.storage_path], 'DocumentsTab', dossierId)
     return null
-  }
-
-  /** Une pièce du dossier désigne-t-elle encore ce chemin ? `true` aussi quand la base ne le dit pas : le fichier reste. */
-  async function fichierPartageParUnePiece(chemin: string): Promise<boolean> {
-    try {
-      const { count, error } = await supabase.from('pieces').select('id', { count: 'exact', head: true })
-        .eq('dossier_id', dossierId).eq('storage_path', chemin)
-      if (error || typeof count !== 'number') {
-        console.error('[DocumentsTab] les pièces qui désignent le fichier n’ont pas pu être comptées : le fichier reste au stockage.', messageErreur(error, 'compte absent'))
-        return true
-      }
-      return count > 0
-    } catch (erreur) {
-      console.error('[DocumentsTab] les pièces qui désignent le fichier n’ont pas pu être comptées : le fichier reste au stockage.', messageErreur(erreur, 'compte refusé'))
-      return true
-    }
   }
 
   async function supprimer(doc: DocumentDivers) {

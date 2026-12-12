@@ -27,6 +27,7 @@ import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
 import { refusRenduParLaBase, retirerEtVerifier, retirerFichiers } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
+import { fichiersQuiPeuventPartir } from '../../lib/fichierEncoreDesigneLecture'
 import { fichierAMontrer, fichiersDeLaPiece } from '../../lib/fichiersPiece'
 import { ouvrirJustificatif } from '../../lib/depot'
 import { libelleIssue, type PropositionCategorie } from '../../lib/categorisationIa'
@@ -945,7 +946,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // Best-effort : le fichier au storage n'a pas besoin de bloquer la suppression de la pièce s'il
       // a déjà disparu ou si la suppression échoue pour une autre raison. Ses DEUX fichiers quand elle en a
       // deux : la version lisible laissée seule ne serait plus désignée par rien.
-      const fichiers = fichiersDeLaPiece(piece)
+      // Et seulement ceux qu'aucun document du dossier ne désigne encore (relecture du 12/12/2026) : la pièce née de « C'est
+      // une facture » partage le fichier du document tant qu'il n'est pas retiré (lib/fichierEncoreDesigne.ts).
+      const fichiers = await fichiersQuiPeuventPartir(dossierId, fichiersDeLaPiece(piece), ['documents_divers'], 'FichePiece')
       if (fichiers.length > 0) {
         await retirerFichiers('pieces', fichiers, 'FichePiece', dossierId)
       }
@@ -1083,7 +1086,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
 
           {recuePlateforme && lectureDeLaFactureOfferte(ACHATS_DU_CLIENT_PREVUS, piece, fige) ? (
             <>
-              <p className="muted fiche-piece-plateforme">
+              <p className="muted fiche-piece-plateforme nom-fichier">
                 Facture reçue de la plateforme du client{piece?.flux_hote ? ` (${piece.flux_hote})` : ''} : {piece?.nom_fichier}.
                 Son fichier est l’original transmis, il ne se remplace pas. {EXPLICATION_DE_LA_LECTURE}
               </p>
@@ -1107,7 +1110,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
               )}
             </>
           ) : recuePlateforme ? (
-            <p className="muted fiche-piece-plateforme">
+            <p className="muted fiche-piece-plateforme nom-fichier">
               Facture reçue de la plateforme du client{piece?.flux_hote ? ` (${piece.flux_hote})` : ''} : {piece?.nom_fichier}.
               Son fichier est l’original transmis, il ne se remplace pas ; et ses champs viennent de la facture
               électronique elle-même : rien n’est à extraire.
@@ -1117,7 +1120,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
               <div className="field">
                 <label htmlFor="file">{piece ? 'Remplacer le fichier' : 'Fichier'}</label>
                 <input ref={champDuFichier} id="file" type="file" accept=".pdf,.jpg,.jpeg,.png" disabled={fige || remplacementRefuse !== null} onChange={(e) => { void choisirFichier(e.target) }} />
-                {piece && !file && <span className="muted">Actuel : {piece.nom_fichier}</span>}
+                {piece && !file && <span className="muted nom-fichier">Actuel : {piece.nom_fichier}</span>}
                 {refusFichier && <span className="error-text">{refusFichier}</span>}
               </div>
 

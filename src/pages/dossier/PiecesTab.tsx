@@ -41,6 +41,7 @@ import CategoriserTiersModal from './CategoriserTiersModal'
 import { useAnnee } from '../../context/AnneeContext'
 import { useAuth } from '../../context/AuthContext'
 import { retirerFichiers } from '../../lib/stockage'
+import { fichiersQuiPeuventPartir } from '../../lib/fichierEncoreDesigneLecture'
 import { fichiersDeLaPiece } from '../../lib/fichiersPiece'
 import { lirePiecesFigees } from '../../lib/piecesFigeesLecture'
 import { AUCUNE_PIECE_SUPPRIMEE, messageBilanSuppressionPieces } from '../../lib/bilanSuppression'
@@ -907,7 +908,9 @@ export default function PiecesTab({
     if (!data) return AUCUNE_PIECE_SUPPRIMEE
     // Ses DEUX fichiers quand elle en a deux (voir lib/fichiersPiece.ts) : la version lisible d'une facture reçue en
     // XML, laissée seule, ne serait plus désignée par rien.
-    const fichiers = fichiersDeLaPiece(piece)
+    // Et seulement ceux qu'aucun document du dossier ne désigne encore (relecture du 12/12/2026) : la pièce née de « C'est une
+    // facture » partage le fichier du document tant qu'il n'est pas retiré (lib/fichierEncoreDesigne.ts).
+    const fichiers = await fichiersQuiPeuventPartir(dossierId, fichiersDeLaPiece(piece), ['documents_divers'], 'PiecesTab')
     if (fichiers.length > 0) await retirerFichiers('pieces', fichiers, 'PiecesTab', dossierId)
     return null
   }

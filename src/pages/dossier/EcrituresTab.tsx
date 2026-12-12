@@ -1571,7 +1571,7 @@ export default function EcrituresTab({
               <tbody>
                 {sansObjet.map((o) => (
                   <tr key={o.piece.id}>
-                    <td data-libelle="Pièce">{o.piece.tiers ?? o.piece.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{o.piece.tiers ?? o.piece.nom_fichier}</td>
                     <td data-libelle="Compté au brouillon">
                       <div>{formatMoney(o.montant)} <span className="muted">({o.nbLignes} ligne{o.nbLignes > 1 ? 's' : ''})</span></div>
                     </td>
@@ -1615,7 +1615,7 @@ export default function EcrituresTab({
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {piecesSansCategorie.map((p) => (
-              <li key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${formatDate(p.date_piece)})` : ''}</li>
+              <li className="nom-fichier" key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}{p.date_piece ? ` (${formatDate(p.date_piece)})` : ''}</li>
             ))}
           </ul>
         </div>
@@ -1640,7 +1640,7 @@ export default function EcrituresTab({
               <tbody>
                 {tvaImpossible.map(({ piece: p, motif }) => (
                   <tr key={p.id}>
-                    <td data-libelle="Pièce">{p.tiers ?? p.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{p.tiers ?? p.nom_fichier}</td>
                     <td data-libelle="HT">{formatMoney(p.montant_ht)}</td>
                     <td data-libelle="TVA lue">{formatMoney(p.montant_tva)}</td>
                     <td data-libelle="TTC">{formatMoney(p.montant_ttc)}</td>
@@ -1665,7 +1665,7 @@ export default function EcrituresTab({
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {piecesSansTva.map((p) => (
-              <li key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}</li>
+              <li className="nom-fichier" key={p.id}>{p.tiers ?? p.nom_fichier} — {formatMoney(p.montant_ttc)}</li>
             ))}
           </ul>
         </div>
@@ -1703,7 +1703,7 @@ export default function EcrituresTab({
               <tbody>
                 {piecesDesynchronisees.map((p) => (
                   <tr key={p.id}>
-                    <td data-libelle="Pièce">
+                    <td className="nom-fichier" data-libelle="Pièce">
                       {p.tiers ?? p.nom_fichier}
                       {/* GEN-Q3 (A) : dit avant le clic — plus aucun paiement ne règle cette pièce, son écriture part. */}
                       {attendentLeurPaiement.has(p.id) && (
@@ -2047,7 +2047,7 @@ export default function EcrituresTab({
                   const piece = pieceById(g.pieceId)
                   return (
                     <tr key={g.pieceId}>
-                      <td>{piece?.tiers ?? piece?.nom_fichier ?? g.pieceId.slice(0, 8)}</td>
+                      <td className="nom-fichier">{piece?.tiers ?? piece?.nom_fichier ?? g.pieceId.slice(0, 8)}</td>
                       <td>{formatMoney(g.solde)}</td>
                       <td>{remedeDuDesequilibre(piece, assujettiTva)}</td>
                     </tr>
@@ -2236,7 +2236,7 @@ export default function EcrituresTab({
               <tbody>
                 {generation.dansUnExerciceValide.map(({ piece, suite }) => (
                   <tr key={piece.id}>
-                    <td data-libelle="Pièce">{piece.tiers ?? piece.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{piece.tiers ?? piece.nom_fichier}</td>
                     <td data-libelle="Montant">{formatMoney(piece.montant_ttc)}</td>
                     <td data-libelle="Date">{piece.date_piece ? formatDate(piece.date_piece) : <span className="muted">sans date</span>}</td>
                     <td data-libelle="Ce qui s’écrit">{CE_QUI_S_ECRIT[suite](formatDate(frontiere))}</td>

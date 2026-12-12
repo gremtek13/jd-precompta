@@ -364,7 +364,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       {erreur && <p className="error-text">{erreur}</p>}
 
       {pasUneBalance && (
-        <p className="error-text" style={{ marginTop: 12 }}>
+        <p className="error-text nom-fichier" style={{ marginTop: 12 }}>
           {nomFichier} ne ressemble pas à une balance : aucune colonne ne porte de numéro de compte du
           plan comptable. Ce n’est pas une balance vide — c’est probablement un autre document.
         </p>

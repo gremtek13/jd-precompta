@@ -2437,7 +2437,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <tbody>
                 {certainsAValider.map((a) => (
                   <tr key={a.piece.id}>
-                    <td data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(a.piece.montant_ttc ?? 0)}</td>
                     <td data-libelle="Date pièce">{formatDate(a.piece.date_piece!)}</td>
                     <td data-libelle="Mouvement">
@@ -2485,7 +2485,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <tbody>
                 {appariementsDouteux.map((a) => (
                   <tr key={`${a.piece.id}-${a.ligne.id}`}>
-                    <td data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
+                    <td className="nom-fichier" data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(a.piece.montant_ttc ?? 0)}</td>
                     <td data-libelle="Date pièce">{formatDate(a.piece.date_piece!)}</td>
                     {/* Le mouvement d'une paire que les ventes facturées réservent, ou qu'un de leurs candidats justifie peut-être
@@ -3734,7 +3734,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               <label>Déjà dans Documents</label>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {documentsReleveCsv.map((d) => (
-                  <li key={d.id} style={{ marginBottom: 4 }}>
+                  <li className="nom-fichier" key={d.id} style={{ marginBottom: 4 }}>
                     {d.nom_fichier}{' '}
                     <button type="button" className="btn btn-outline btn-sm" onClick={() => utiliserDocumentCsv(d)}>
                       Utiliser ce relevé
@@ -3895,7 +3895,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               <label>Déjà dans Documents</label>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {documentsRelevePdf.map((d) => (
-                  <li key={d.id} style={{ marginBottom: 4 }}>
+                  <li className="nom-fichier" key={d.id} style={{ marginBottom: 4 }}>
                     {d.nom_fichier}{' '}
                     <button type="button" className="btn btn-outline btn-sm" disabled={pdfExtracting} onClick={() => utiliserDocument(d)}>
                       Utiliser ce relevé

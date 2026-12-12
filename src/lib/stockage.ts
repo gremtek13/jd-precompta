@@ -33,7 +33,7 @@ export { refusRenduParLaBase } from './retraitDuDepot'
 // fichier. `retirerFichiers` ne journalise que l'erreur, comme hier ; qui doit SAVOIR ce qui est parti appelle
 // `retirerEtVerifier`, qui lit la liste rendue et nomme ce qui reste.
 
-type Seau = 'pieces' | 'packs' | 'cabinet-logos' | 'ventes'
+type Seau = 'pieces' | 'packs' | 'cabinet-logos' | 'ventes' | 'documents-cabinet'
 
 /**
  * Ce que le stockage a rendu d'un retrait, chemin par chemin — jamais un succès supposé. `retires` : les chemins que sa réponse

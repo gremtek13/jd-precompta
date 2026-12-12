@@ -4,6 +4,8 @@ import {
 import { refusDeLaPublication } from './documentsEtDemandes'
 import { empreinteSha256 } from './logoDesFactures'
 import { finDePhrase, messageErreur } from './messageErreur'
+import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
+import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { supabase } from './supabase'
 import type { DocumentDuCabinet } from './documentsEtDemandesVue'
 
@@ -13,13 +15,20 @@ import type { DocumentDuCabinet } from './documentsEtDemandesVue'
 // écrit la ligne. L'identifiant du document se tire ici : le chemin le porte, et la fonction le reprend.
 //
 // Le fichier est jugé AVANT tout envoi (`preparerDocumentDuCabinet` : la signature, jamais le nom ni le type du navigateur ;
-// 20 Mio) et la saisie aussi (`refusDeLaPublication`, les mots de la base). Si la publication échoue après le dépôt, le
-// fichier reste dans le seau sans ligne : on ne le retire pas — une réponse perdue après une écriture réussie ferait
-// retirer le fichier d'un document publié. Il n'apparaît nulle part et part avec le dossier. L'appelant tient le verrou.
+// 20 Mio) et la saisie aussi (`refusDeLaPublication`, les mots de la base). L'appelant tient le verrou.
+//
+// LE FICHIER D'UNE PUBLICATION REFUSÉE (relecture du 12/12/2026, la règle de DEPOT-CABINET-Q1 (A), comme lib/importFichiers.ts) :
+// hier il restait dans le seau sans ligne, toujours. Il se retire sur un REFUS que la base a rendu (`refusRenduParLaBase` :
+// rien n'est écrit), le retrait vérifié sur ce que le stockage rend (`retirerEtVerifier`) — la policy du seau n'ouvre la
+// suppression qu'au chef du cabinet du dossier : pour un membre de l'équipe, le fichier reste, et le message le dit. Sans
+// réponse de la base, il ne se retire pas : le document a peut-être été publié, et le retirer lui ôterait son fichier.
 
 /** Le type que le préparateur a décidé, relu dans la liste fermée du seau : le chemin en tire son extension. */
 const estUnTypeDeDocument = (type: string): type is TypeDUnDocumentDuCabinet =>
   (TYPES_DES_DOCUMENTS_DU_CABINET as readonly string[]).includes(type)
+
+/** Ajouté au refus quand la base n'a pas répondu à la publication : le document l'a peut-être été, son fichier reste. */
+export const PUBLICATION_INCERTAINE = 'faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré'
 
 export type IssueDeLaPublication =
   | { ok: true; document: DocumentDuCabinet }
@@ -47,7 +56,10 @@ export async function deposerEtPublierUnDocument(
     p_exercice: saisie.exercice, p_nom_fichier: fichier.name, p_chemin: chemin,
   })
   if (error) {
-    return { ok: false, message: `Le fichier est déposé, mais le document n’est pas publié : ${messageErreur(error, 'refus de la base')}` }
+    const refus = `Le document n’est pas publié : ${messageErreur(error, 'refus de la base')}`
+    if (!refusRenduParLaBase(error)) return { ok: false, message: avecLeFichierLaisse(refus, PUBLICATION_INCERTAINE) }
+    const bilan = await retirerEtVerifier('documents-cabinet', [chemin], 'publication d’un document du cabinet', dossierId)
+    return { ok: false, message: avecLeFichierLaisse(refus, bilan.restes.length > 0 ? fichierLaisseAuCabinet('reste', 1) : null) }
   }
   return { ok: true, document: data as DocumentDuCabinet }
 }

@@ -221,7 +221,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
                 <tbody>
                   {fichiers.map((f, i) => (
                     <tr key={i}>
-                      <td data-libelle="Fichier">{f.file.name}</td>
+                      <td className="nom-fichier" data-libelle="Fichier">{f.file.name}</td>
                       <td data-libelle="Sous-dossier">{f.cheminDossier || '—'}</td>
                       <td data-libelle="Statut">
                         {f.statut === 'attente' && (
