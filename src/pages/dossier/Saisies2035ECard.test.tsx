@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import type { LectureDesSaisies2035E } from '../../lib/saisies2035E'
+import { formatMoney } from '../../lib/format'
 
 // LA CARTE « ANNEXE 2035-E — SAISIES DU CABINET » (ligne 48) : ce qu'aucun calcul pur ne voit — le câblage de la fonction,
 // le verrou, la confirmation qui nomme ce qui change, un champ vide qui part nul (jamais zéro), et l'absence de tout geste
@@ -82,7 +83,9 @@ describe('la carte des saisies de l’annexe 2035-E', () => {
     const lues: LectureDesSaisies2035E = { dossierId: 'd1', etat: 'lues', saisies: [{ annee: 2025, loyersDeductibles: 1800, plusValues: null,
       variationDeStock: null, taxesSurLeChiffreDAffaires: null, dotationsBiensMisADisposition: null, moinsValues: null, monoEtablissement: false, effectif: null }] }
     render(<Saisies2035ECard dossierId="d1" annee={2025} lecture={lues} fige onRelire={async () => {}} />)
-    expect(screen.getByText('1800 €')).toBeTruthy()
+    // Le montant au format de l'application (relecture adverse du 12/12/2026), jamais le texte brut suivi d'une espace ordinaire.
+    expect(screen.getByText((_, el) => el?.tagName === 'SPAN' && el.textContent === formatMoney(1800))).toBeTruthy()
+    expect(screen.queryByText('1800 €')).toBeNull()
     expect(screen.getAllByText('à saisir').length).toBe(5)
     expect(screen.queryByRole('button')).toBeNull()
     expect(screen.queryByRole('textbox')).toBeNull()

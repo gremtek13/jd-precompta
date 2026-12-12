@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 import {
   changementsDeLaSaisie2035E, MONTANTS_SAISIS_2035E, parametresDeLEnregistrement2035E, refusDeLaSaisie2035E,
@@ -102,7 +103,14 @@ export default function Saisies2035ECard({ dossierId, annee, lecture, fige, onRe
   }
 
   const changer = (code: string, valeur: string) => setChamps({ ...champs, [code]: valeur, ...(code === 'AH' && valeur !== 'oui' ? { BK: '' } : {}) })
-  const dire = (code: string) => (champs[code] ?? '') === '' ? 'à saisir' : `${champs[code]} €`
+  // Un montant lisible se dit au format de l'application (`formatMoney`, insécables comprises) ; un texte qui ne se lit pas comme des
+  // euros entiers — qu'un exercice figé ne porte pas, la base ne gardant que des entiers — se dit tel quel, sans l'unité.
+  const dire = (code: string) => {
+    const brut = champs[code] ?? ''
+    if (brut === '') return 'à saisir'
+    const v = brut.replace(/[\s\u00a0\u202f]/g, '')
+    return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : brut
+  }
 
   return (
     <div className="card">

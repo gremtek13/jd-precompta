@@ -2315,7 +2315,7 @@ describe('ClotureTab — la concordance de la 2035 avec les écritures', () => {
     expect(tableau.className).toContain('table-empilable')
     expect(tableau.parentElement!.className.split(/\s+/)).toContain('tableau-adaptable')
     expect([...tableau.querySelectorAll('tbody td')].map((td) => td.getAttribute('data-libelle')))
-      .toEqual([null, 'Recettes', 'Dépenses', 'Résultat', null, 'Recettes', 'Dépenses', 'Résultat'])
+      .toEqual([null, 'Recettes', 'Dépenses', 'Recettes − dépenses des lignes', null, 'Recettes', 'Dépenses', 'Recettes − dépenses des lignes'])
   })
 
   // Payée : « Générer » l'écrirait (DEMO2-Q4 n'écarte qu'une pièce qu'aucun paiement ne règle).
@@ -4414,6 +4414,139 @@ describe('ClotureTab — une source de la 2035 lue en partie', () => {
       const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
       await act(async () => { fireEvent.click(bouton) })
       await screen.findByRole('button', { name: /↻ Régénérer le formulaire/ })
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+})
+
+// LES RESTES D'ÉCRAN DE LA RELECTURE ADVERSE DE CLÔTURE (12/12/2026). Les avis d'un PDF produit se disaient en rouge, en haut de
+// l'onglet, loin du bouton ; la raison d'un bouton retenu ne vivait que dans son `title`, invisible au téléphone ; l'avertissement
+// « toutes les années » parlait d'un total mélangé que l'écran ne montre plus ; le nom du fichier coupait les lettres accentuées.
+describe('ClotureTab — les avis du PDF près du bouton, la raison d’un bouton retenu, le nom du fichier', () => {
+  const carteDu = (bouton: HTMLElement) => bouton.closest('.card') as HTMLElement
+  const espaces = (t: string | null) => (t ?? '').replace(/[  ]/g, ' ')
+
+  it('les cases non placées d’un PDF produit se disent sous le bouton, en attention, jamais en erreur', async () => {
+    poser()
+    faux.codesSansAncrage = ['CA', 'CP']
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { bouton.click() })
+      const avis = await screen.findByText(/Cases non placées sur le formulaire : CA, CP/)
+      expect(carteDu(bouton).contains(avis)).toBe(true)
+      expect(avis.className).not.toContain('error-text')
+      expect(avis.getAttribute('role')).toBe('note')
+      expect([...document.querySelectorAll('.error-text')].some((e) => /Cases non placées/.test(e.textContent ?? ''))).toBe(false)
+    } finally {
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('l’échec de la génération se dit sous le bouton cliqué, en erreur', async () => {
+    poser()
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    faux.echec2035 = true
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { bouton.click() })
+      const echec = await screen.findByText(/gabarit introuvable|Génération du formulaire impossible/)
+      expect(carteDu(bouton).contains(echec)).toBe(true)
+      expect(echec.className).toContain('error-text')
+    } finally {
+      faux.echec2035 = false
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('l’avis de la 2035-SD se dit sous ses boutons, en attention', async () => {
+    faux.formulaire2035SDOffert = true
+    faux.debutActivite = undefined
+    URL.createObjectURL = () => 'blob:declaration'
+    URL.revokeObjectURL = () => {}
+    poser()
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Déclaration 2035-SD/ })
+      await act(async () => { bouton.click() })
+      const avis = await screen.findByText(/la date de début de la profession reste vide sur la 2035-SD/)
+      expect(carteDu(bouton).contains(avis)).toBe(true)
+      expect(avis.className).not.toContain('error-text')
+    } finally {
+      faux.debutActivite = null
+      vi.restoreAllMocks()
+    }
+  })
+
+  it('un bouton retenu dit sa raison en texte sous lui, pas seulement dans son titre', async () => {
+    faux.formulaire2035SDOffert = true
+    poser({ immobilisations: 1 }, [immobilisation({ id: 'i1' }), immobilisation({ id: 'i2' })])
+    monter()
+    const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    const carte = within(carteDu(bouton))
+    expect(carte.getByText(/^Remplir le formulaire officiel : lecture partielle d’une des collections de la déclaration/)).toBeTruthy()
+    expect(carte.getByText(/^Déclaration 2035-SD : lecture partielle d’une des collections de la déclaration/)).toBeTruthy()
+  })
+
+  it('l’annexe 2035-E qui retient le bouton le dit en texte', async () => {
+    poser({ saisies_2035e: 0 })
+    faux.saisies2035E = true
+    try {
+      faux.parTable.categories = [CATEGORIE, {
+        id: 'cat-recettes', dossier_id: null, code: 'ventes_prestations', libelle: 'Ventes / prestations', ordre: 2,
+        compte_comptable: '706000', poste_2035: 'Recettes',
+      }]
+      faux.parTable.pieces = [PIECE, {
+        ...PIECE, id: 'p-recette', type_piece: 'vente', date_piece: '2025-05-02', montant_ttc: 160_000, tiers: 'CPAM', categorie_id: 'cat-recettes',
+      }]
+      faux.parTable.saisies_2035e = [{
+        id: 's1', annee: 2025, loyers_deductibles: 0, plus_values: 0, variation_de_stock: 0, taxes_sur_le_chiffre_d_affaires: 0,
+        dotations_biens_mis_a_disposition: 0, moins_values: 0, mono_etablissement: false, effectif: null,
+      }]
+      monter(2025, false)
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await waitFor(() => expect(bouton).toHaveProperty('disabled', true))
+      expect(within(carteDu(bouton)).getByText(/^Remplir le formulaire officiel : annexe 2035-E/)).toBeTruthy()
+    } finally {
+      faux.saisies2035E = false
+    }
+  })
+
+  it('« toutes les années » ne dit plus un total mélangé : chaque 2035 reste celle de son exercice', async () => {
+    poser()
+    faux.parTable.pieces = [PIECE, { ...PIECE, id: 'p2', date_piece: '2024-05-10' }]
+    render(
+      <ContexteDossier annee="toutes">
+        <ClotureTab statutTva={null} dossierId="dossier-de-test" assujettiTva={true} periodiciteTva="trimestrielle" ventesParLesFactures={false} modele={TRESORERIE} />
+      </ContexteDossier>,
+    )
+    await screen.findAllByRole('button', { name: /Remplir le formulaire officiel/ })
+    const texte = espaces(document.body.textContent)
+    expect(texte).not.toContain('sont mélangés dans ce total')
+    expect(texte).toMatch(/Tous les exercices sont affichés \(\d{4}, \d{4}\) : chaque 2035 ci-dessous reste celle de son exercice/)
+  })
+
+  it('le nom du fichier garde les lettres accentuées, sans leur accent', async () => {
+    poser()
+    faux.parTable.dossiers = [{ nom: 'Médecin Œuvre & Cœur', libelle_naf: 'Infirmier', siret: '12345678901234' }]
+    URL.createObjectURL = () => 'blob:formulaire'
+    URL.revokeObjectURL = () => {}
+    const noms: string[] = []
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) { noms.push(this.download) })
+    try {
+      monter()
+      const bouton = await screen.findByRole('button', { name: /Remplir le formulaire officiel/ })
+      await act(async () => { bouton.click() })
+      await waitFor(() => expect(noms).toEqual(['2035-2025-Medecin-OEuvre-Coeur.pdf']))
     } finally {
       vi.restoreAllMocks()
     }
