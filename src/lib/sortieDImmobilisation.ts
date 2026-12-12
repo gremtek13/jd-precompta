@@ -385,6 +385,16 @@ export function dotationDeLExerciceAvecSortie(bien: BienAmortissable, annee: num
   return Number(amortissementCumuleCentimes(bien, fin) - amortissementCumuleCentimes(bien, debut)) / 100
 }
 
+/**
+ * L'amortissement cumulé d'un bien au soir d'un jour, sa sortie comprise, en centimes : arrêté à la VEILLE de la sortie (`rangDeLaVeille`,
+ * comme `dotationDeLExerciceAvecSortie`) ; sans sortie, `amortissementCumuleCentimes` lui-même. Ce que le tableau I de la 2035-SD lit
+ * (lib/declaration2035SD.ts) pour que sa colonne 7 redise la case CH, qui s'arrête au même jour.
+ */
+export function cumulAvecSortieCentimes(bien: BienAmortissable, jour: string, dateSortie: string | null): bigint {
+  const rang = rang360(jour)
+  return amortissementCumuleCentimes(bien, dateSortie === null ? rang : Math.min(rang, rangDeLaVeille(dateSortie)))
+}
+
 /** La date de sortie d'un bien parmi les sorties lues ; nulle sinon (et toujours, les sorties absentes). */
 export function dateDeSortieDuBien(sorties: SortiesDuRegistre, immobilisationId: string): string | null {
   return sorties.etat === 'lues' ? sorties.sorties.find((s) => s.immobilisation_id === immobilisationId)?.date_sortie ?? null : null

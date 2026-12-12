@@ -3,8 +3,8 @@ import { describe, expect, it } from 'vitest'
 import { espaces, sansCommentaires } from '../test/blocsSql'
 import { amortissementCumuleCentimes, dotationAEcrire, rang360, refusDuCumulRepris, type BienAmortissable } from './amortissements'
 import {
-  ECRITURES_DES_SORTIES_PREVUES, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, ROLES_DE_LA_SORTIE, dotationAEcrireAvecSortie, ecritureDeLaSortie,
-  type ComptesDeLaSortie, type DemandeDeLEcritureDeLaSortie,
+  ECRITURES_DES_SORTIES_PREVUES, NATURE_INTROUVABLE, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, ROLES_DE_LA_SORTIE, compteDeLaNature,
+  dotationAEcrireAvecSortie, ecritureDeLaSortie, type ComptesDeLaSortie, type DemandeDeLEcritureDeLaSortie,
 } from './ecrituresDeLaSortie'
 import { ENTIER, type SortieAJuger } from './sortieDImmobilisation'
 
@@ -86,6 +86,15 @@ describe('ecritureDeLaSortie', () => {
     expect(ecritureDeLaSortie(demande({ sortie: sortie({ date: '2014-01-01' }) })).refus).not.toBeNull()
   })
 
+  it('une nature citée que la lecture ne rend pas : « introuvable », comme la base, jamais « choisissez »', () => {
+    expect(ecritureDeLaSortie(demande({ compteImmobilisation: NATURE_INTROUVABLE })))
+      .toEqual({ lignes: null, refus: REFUS_DE_L_ECRITURE_DE_LA_SORTIE.natureIntrouvable })
+    const natures = new Map([['n-1', { compte_immobilisation: '218300' }]])
+    expect(compteDeLaNature(null, natures)).toBeNull()
+    expect(compteDeLaNature('n-1', natures)).toBe('218300')
+    expect(compteDeLaNature('n-autre', natures)).toBe(NATURE_INTROUVABLE)
+  })
+
   it('un cumul repris : le complément part de lui ; arrêté ailleurs qu’à la veille de l’ouverture, refusé', () => {
     const repris = bien({ valeur: 10000, date_acquisition: '2021-01-01', cumul_repris: 4000, cumul_repris_au: '2023-12-31' })
     expect(amortissementCumuleCentimes(repris, rang360('2023-12-31'))).toBe(400_000n)
@@ -129,7 +138,8 @@ describe('la migration n° 30', () => {
   })
 
   it('refuse avec les mots du module', () => {
-    for (const texte of [REFUS_DE_L_ECRITURE_DE_LA_SORTIE.sansNature, REFUS_DE_L_ECRITURE_DE_LA_SORTIE.validee,
+    for (const texte of [REFUS_DE_L_ECRITURE_DE_LA_SORTIE.sansNature, REFUS_DE_L_ECRITURE_DE_LA_SORTIE.natureIntrouvable,
+      REFUS_DE_L_ECRITURE_DE_LA_SORTIE.validee,
       REFUS_DE_L_ECRITURE_DE_LA_SORTIE.nonConforme, REFUS_DE_L_ECRITURE_DE_LA_SORTIE.avantSonJour('2018-06-01').replace('01/06/2018', '%'),
       REFUS_DE_L_ECRITURE_DE_LA_SORTIE.dotationEncoreEcrite(2018).replace('2018', '%')]) {
       expect(migration).toContain(enSql(texte))

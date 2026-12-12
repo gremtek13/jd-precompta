@@ -1,5 +1,7 @@
-import { amortissementCumuleCentimes, miseEnService, rang360 } from './amortissements'
+import { miseEnService } from './amortissements'
 import { formaterMontant } from './gabarit2035'
+import { anneeDe } from './format'
+import { cumulAvecSortieCentimes, dateDeSortieDuBien, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { Immobilisation } from './types'
 
 // CE QUE LA DÉCLARATION PRINCIPALE N° 2035-SD PORTE, TIRÉ DE CE QUE L'APPLICATION SAIT DÉJÀ (docs/conceptions/
@@ -9,7 +11,8 @@ import type { Immobilisation } from './types'
 //   - la ligne 1 de la récapitulation, « Résultat fiscal (report des lignes 46 ou 47 de l'annexe 2035-B) » : les cases CP et
 //     CR telles que le PDF de la 2035-A/B les imprime (`arrondirPourFormulaire`, ou l'instantané d'un exercice validé) ;
 //   - le tableau I des immobilisations et des amortissements (page 3), tiré du registre par le calcul même qui fait la case CH
-//     (lib/amortissements.ts), puis CONFRONTÉ à CH : la ligne « Dotation nette … à reporter ligne CH » doit la redire.
+//     (lib/amortissements.ts, et la sortie d'un bien arrêtée à la veille, lib/sortieDImmobilisation.ts), puis CONFRONTÉ à CH : la
+//     ligne « Dotation nette … à reporter ligne CH » doit la redire.
 // Tout le reste (plus-values, exonérations, BNC non professionnels, salariés, associés, comptabilité informatisée, viseur)
 // reste vide : l'application ne le connaît pas. Une valeur que l'application sait due mais ne connaît pas s'imprime
 // « à saisir » (`'a_saisir'`), jamais 0 ; un montant nul ne s'imprime pas (une case vide vaut zéro sur un formulaire fiscal).
@@ -79,6 +82,12 @@ export interface Entree2035SD {
    * réintégrer des véhicules sous le barème, « à saisir », ou 0 (rien à réintégrer, ou aucun véhicule au barème).
    */
   vehiculesSousLeBareme: Montant2035SD
+  /**
+   * Les sorties du registre (conception 63), celles que la 2035 a reçues (`sortiesPourLesMoteurs`), ou leur absence
+   * (`SORTIES_ABSENTES`, le drapeau baissé : le tableau d'hier). Sans valeur par défaut : un tableau qui les ignorerait porterait
+   * l'annuité entière d'un bien sorti en cours d'année, quand CH s'arrête à la veille de la sortie, et ne redirait plus CH.
+   */
+  sorties: SortiesDuRegistre
 }
 
 // L'euro d'un montant en centimes positifs, le demi-euro vers le haut : en entiers, jamais en virgule flottante.
@@ -114,15 +123,19 @@ function repartirALEuro(centimes: readonly bigint[], cible: number): number[] | 
 
 export function tableauDesImmobilisations(e: Entree2035SD): TableauDesImmobilisations {
   const finDeLAnnee = `${e.annee}-12-31`
-  // Les biens du registre acquis au plus tard le 31 décembre : ceux que le cabinet détient (l'application ne connaît pas
-  // les cessions). Dans l'ordre de leur mise en service, puis du libellé : un ordre stable d'une impression à l'autre.
+  // Les biens du registre acquis au plus tard le 31 décembre et pas sortis avant l'année : ceux que le cabinet détient, ou qui
+  // sortent dans l'année. Dans l'ordre de leur mise en service, puis du libellé : un ordre stable d'une impression à l'autre.
   const biens = e.immobilisations
-    .filter((b) => b.date_acquisition <= finDeLAnnee)
-    .sort((a, b) => miseEnService(a).localeCompare(miseEnService(b)) || a.libelle.localeCompare(b.libelle) || a.id.localeCompare(b.id))
+    .map((bien) => ({ bien, dateSortie: dateDeSortieDuBien(e.sorties, bien.id) }))
+    .filter(({ bien, dateSortie }) => bien.date_acquisition <= finDeLAnnee && (dateSortie === null || anneeDe(dateSortie) >= e.annee))
+    .sort((a, b) => miseEnService(a.bien).localeCompare(miseEnService(b.bien)) || a.bien.libelle.localeCompare(b.bien.libelle)
+      || a.bien.id.localeCompare(b.bien.id))
 
-  const calcul = biens.map((bien) => {
-    const anterieurs = amortissementCumuleCentimes(bien, rang360(`${e.annee - 1}-12-31`))
-    const cumul = amortissementCumuleCentimes(bien, rang360(finDeLAnnee))
+  // Les cumuls de la case CH (`dotationDeLExerciceAvecSortie`, SORTIE-Q1 (A)) : un bien sorti dans l'année porte en colonne 7 sa
+  // dotation du 1er janvier à la VEILLE de la sortie, jamais l'annuité entière ; sans sortie, le calcul d'hier.
+  const calcul = biens.map(({ bien, dateSortie }) => {
+    const anterieurs = cumulAvecSortieCentimes(bien, `${e.annee - 1}-12-31`, dateSortie)
+    const cumul = cumulAvecSortieCentimes(bien, finDeLAnnee, dateSortie)
     return { bien, base: BigInt(Math.round(bien.valeur * 100)), anterieurs, dotation: cumul - anterieurs }
   })
 

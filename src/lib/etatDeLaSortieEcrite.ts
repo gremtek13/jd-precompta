@@ -1,4 +1,4 @@
-import { ecritureDeLaSortie, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, type ComptesDeLaSortie, type LigneDeLaSortie } from './ecrituresDeLaSortie'
+import { ecritureDeLaSortie, REFUS_DE_L_ECRITURE_DE_LA_SORTIE, type CompteDeLaNature, type ComptesDeLaSortie, type LigneDeLaSortie } from './ecrituresDeLaSortie'
 import { centimesExacts } from './encaissementsFactures'
 import { anneeDe, formatDate } from './format'
 import type { PlanComptable } from './planComptable'
@@ -33,8 +33,9 @@ export type EtatDeLaSortieEcrite =
 export interface DemandeDeLEtatDeLaSortie {
   sortie: SortieEnBase
   bien: Immobilisation
-  /** Le compte d'immobilisation de la nature du bien ; nul sans nature, ou une nature que la lecture ne rend pas. */
-  compteImmobilisation: string | null
+  /** Le compte d'immobilisation de la nature du bien ; nul sans nature ; `NATURE_INTROUVABLE` pour une nature que la lecture ne
+   *  rend pas (`compteDeLaNature`). */
+  compteImmobilisation: CompteDeLaNature
   mode: ModeComptable
   ouverture: string | null
   aujourdhui: string

@@ -5,6 +5,8 @@ import {
 } from './casesDeduites2035'
 import type { EntreeDuCadre1 } from './casesDeduites2035'
 import { tableauDesImmobilisations, totauxDesLignes } from './declaration2035SD'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
+import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import type { Immobilisation } from './types'
 
 // LES CASES DÉDUITES DU CADRE 1 DE LA 2035-A (conception 66, § 9) : AK, CV ou AT, DA — et rien d'autre.
@@ -22,7 +24,7 @@ const REGISTRE: Immobilisation[] = [
 ]
 
 const entree = (o: Partial<EntreeDuCadre1> = {}): EntreeDuCadre1 => ({
-  annee: 2025, mode: 'tresorerie', statutTva: 'redevable', assujettiTva: true, immobilisations: REGISTRE, ...o,
+  annee: 2025, mode: 'tresorerie', statutTva: 'redevable', assujettiTva: true, immobilisations: REGISTRE, sorties: SORTIES_ABSENTES, ...o,
 })
 
 describe('la tenue de la comptabilité au regard de la TVA (CV, AT)', () => {
@@ -43,19 +45,32 @@ describe('la tenue de la comptabilité au regard de la TVA (CV, AT)', () => {
 
 describe('DA, le total de la colonne 4 du tableau I', () => {
   it('reporte le total que la 2035-SD imprime, chaque base arrondie à l’euro : 4 801 + 1 499 = 6 300', () => {
-    expect(montantDesImmobilisations(2025, REGISTRE)).toBe(6300)
+    expect(montantDesImmobilisations(2025, REGISTRE, SORTIES_ABSENTES)).toBe(6300)
     // Le même total que le tableau I de la 2035-SD, quelles que soient la TVA, CH et la ligne (B).
     const sd = tableauDesImmobilisations({
       annee: 2025, formulaire: new Map([['CH', 1234]]), immobilisations: REGISTRE, assujettiTva: true, vehiculesSousLeBareme: 'a_saisir',
+      sorties: SORTIES_ABSENTES,
     })
     expect(totauxDesLignes(sd.lignes).base).toBe(6300)
   })
 
   it('compte le bien acquis le 31 décembre, pas celui du 1er janvier suivant ; un registre vide fait 0', () => {
-    expect(montantDesImmobilisations(2026, REGISTRE)).toBe(26300)
-    expect(montantDesImmobilisations(2025, [...REGISTRE, bien({ id: 'd', valeur: 100, date_acquisition: '2025-12-31' })])).toBe(6400)
-    expect(montantDesImmobilisations(2022, REGISTRE)).toBe(0)
-    expect(montantDesImmobilisations(2025, [])).toBe(0)
+    expect(montantDesImmobilisations(2026, REGISTRE, SORTIES_ABSENTES)).toBe(26300)
+    expect(montantDesImmobilisations(2025, [...REGISTRE, bien({ id: 'd', valeur: 100, date_acquisition: '2025-12-31' })], SORTIES_ABSENTES)).toBe(6400)
+    expect(montantDesImmobilisations(2022, REGISTRE, SORTIES_ABSENTES)).toBe(0)
+    expect(montantDesImmobilisations(2025, [], SORTIES_ABSENTES)).toBe(0)
+  })
+
+  it('un bien sorti dans l’exercice reste au tableau I ; sorti avant lui, il n’y est plus (conception 63)', () => {
+    const sortieDe = (immobilisation_id: string, date_sortie: string): SortieEnBase => ({
+      id: `s-${immobilisation_id}`, dossier_id: 'd', immobilisation_id, nature: 'mise_au_rebut', date_sortie, prix: 0,
+      quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+      exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: `${date_sortie}T09:00:00Z`,
+    })
+    const sorties: SortiesDuRegistre = { etat: 'lues', sorties: [sortieDe('a', '2025-10-15')] }
+    expect(montantDesImmobilisations(2025, REGISTRE, sorties)).toBe(6300)
+    expect(montantDesImmobilisations(2026, REGISTRE, sorties)).toBe(26300 - 4801)
+    expect(cadre1Deduit(entree({ annee: 2026, sorties })).montantDesImmobilisations).toBe(26300 - 4801)
   })
 })
 

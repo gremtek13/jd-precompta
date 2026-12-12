@@ -688,8 +688,10 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // formulaire), on affiche un tableau par exercice.
     // Les saisies du cabinet de l'exercice : pas encore lues entières, la 2035 se calcule sans elles et se suspend
     // (`saisiesIncompletes`) — ni PDF, ni validation.
-    const formulaires = declarations.map((d) => ({
-      declaration: d, ...valeursDesCases(d, saisiesDeLExercice(lectureDesSaisies, d.annee) ?? AUCUNE_SAISIE_2035) }))
+    // Chaque formulaire garde les sorties du registre que SA 2035 a reçues (`sorties`, jamais nulles quand une 2035 se calcule) : le
+    // tableau I de la 2035-SD et la case DA les lisent, pour redire la case CH arrêtée à la veille d'une sortie.
+    const formulaires = sorties === null ? [] : declarations.map((d) => ({
+      declaration: d, sorties, ...valeursDesCases(d, saisiesDeLExercice(lectureDesSaisies, d.annee) ?? AUCUNE_SAISIE_2035) }))
 
     // CE QU'UN EXERCICE VALIDÉ A FIGÉ NE SE RÉCLAME PLUS (lib/validationExercice.ts). Sa 2035 est celle que la base garde,
     // et ni ses sources ni ses écritures ne changent plus : les cartes qui suivent appellent un geste — rapprocher,

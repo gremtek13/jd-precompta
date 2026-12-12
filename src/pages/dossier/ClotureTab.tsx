@@ -1423,11 +1423,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           // LE CADRE 1 DE LA 2035-A (conception 66, § 9) : AK, la tenue que les montants suivent (CV ou AT), et DA, le total de la
           // colonne 4 du tableau I tiré du MÊME registre que la 2035-SD.
           const cadre1 = cadre1DuPdf(CASES_DEDUITES_PREVUES, {
-            annee, mode: modeComptable, statutTva, assujettiTva, immobilisations })
+            annee, mode: modeComptable, statutTva, assujettiTva, immobilisations, sorties: f.sorties })
           const declaration2035SD = FORMULAIRE_2035_SD_OFFERT
             ? calculer2035SD({
               annee, formulaire: entreeAnnexe.formulaire, immobilisations, assujettiTva,
-              vehiculesSousLeBareme: totalB === null ? 0 : totalB })
+              vehiculesSousLeBareme: totalB === null ? 0 : totalB, sorties: f.sorties })
             : null
           return (
             <Fragment key={annee}>
