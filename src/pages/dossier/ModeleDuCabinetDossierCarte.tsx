@@ -7,7 +7,8 @@ import {
   texteDUnChangementDuModele,
   type LectureDuModele,
 } from '../../lib/modeleDuCabinet'
-import { appliquerPuisRelireLePlan, lireLeModeleDuCabinet } from '../../lib/modeleDuCabinetLecture'
+import { appliquerPuisRelireLePlan, lireLeModeleDuCabinet, relireLePlanDuDossier } from '../../lib/modeleDuCabinetLecture'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import type { LectureDuPlan } from '../../lib/planComptable'
 import type { PlanLu } from '../../lib/planDepuisLaBalance'
 
@@ -63,7 +64,14 @@ export default function ModeleDuCabinetDossierCarte({ dossierId, cabinetId, plan
     try {
       const issue = await appliquerPuisRelireLePlan(dossierId)
       if (!issue.applique) {
-        setErreur(issue.refus)
+        // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la base a peut-être copié le modèle. Le plan
+        // se relit avant que le verrou se relâche, et la page le reçoit — le geste ne reste pas offert sur le plan d'avant. Un
+        // refus rendu, lui, n'a rien écrit : rien à relire.
+        const coupe = gesteDuCabinetCoupe(issue.refus, 'le modèle est peut-être appliqué')
+        if (coupe === null) { setErreur(issue.refus); return }
+        const relu = await relireLePlanDuDossier(dossierId)
+        if (relu.plan !== null) onPlanRelu(dossierId, relu)
+        setErreur(coupe)
         return
       }
       if (issue.lecture.plan === null) {

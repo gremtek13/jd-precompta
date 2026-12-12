@@ -89,3 +89,12 @@ export async function appliquerPuisRelireLePlan(dossierId: string): Promise<Appl
   if (!issue.applique) return issue
   return { applique: true, nombre: issue.nombre, lecture: await lireLePlanDuDossier(supabase.rpc('plan_du_dossier', { p_dossier_id: dossierId })) }
 }
+
+/**
+ * Le plan du dossier relu seul, sans rien écrire : après une application dont la réponse s'est perdue (connexion coupée), la base a
+ * peut-être copié le modèle — l'écran relit le plan avant de relâcher son verrou, et n'offre pas le geste sur celui d'avant.
+ * Ne rejette jamais.
+ */
+export async function relireLePlanDuDossier(dossierId: string): Promise<LectureDuPlan> {
+  return lireLePlanDuDossier(supabase.rpc('plan_du_dossier', { p_dossier_id: dossierId }))
+}

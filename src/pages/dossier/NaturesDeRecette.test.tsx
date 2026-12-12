@@ -153,6 +153,35 @@ describe('la nature d’une catégorie de recette', () => {
     expect((await screen.findByRole('alert')).textContent).toContain('la nature a changé depuis')
   })
 
+  // RELECTURE ADVERSE DU 12/12/2026 : une réponse perdue se disait « La nature n’est pas posée », alors que la base a peut-être
+  // écrit. L'issue inconnue se dit, et la relecture qui suit montre ce que la base tient.
+  it('une connexion coupée : l’issue inconnue, jamais « n’est pas posée », et la relecture', async () => {
+    faux.lecture = lue(true)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const s = await choix('Droits d’auteur')
+    faux.reponse = { data: null, error: { message: 'TypeError: Load failed' } }
+    act(() => { fireEvent.change(s, { target: { value: 'exoneree' } }) })
+    const avant = faux.lectures.length
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe('La connexion à internet s’est coupée avant la réponse : la nature est peut-être posée. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    expect(alerte.textContent).not.toMatch(/n’est pas posée|Load failed/)
+    await waitFor(() => expect(faux.lectures.length).toBe(avant + 1))
+  })
+
+  it('une connexion coupée au retrait : « peut-être retirée »', async () => {
+    faux.lecture = lue(false)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const s = await choix('Ventes / prestations')
+    faux.reponse = { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    act(() => { fireEvent.change(s, { target: { value: '' } }) })
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect((await screen.findByRole('alert')).textContent).toContain(': la nature est peut-être retirée.')
+  })
+
   it('retirer : la ligne retirée lue ; une confirmation refusée n’envoie rien', async () => {
     faux.lecture = lue(false)
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)

@@ -14,14 +14,18 @@ const faux = vi.hoisted(() => ({
   reglages: [] as { cabinetId: string; comptes: unknown[] }[],
   retenue: null as Promise<void> | null,
   relu: null as unknown as LectureDuModele,
+  // Le refus que rend le réglage (nul : réglé) ; les lectures du modèle, comptées.
+  refus: null as string | null,
+  lectures: 0,
 }))
 
 vi.mock('../lib/modeleDuCabinetLecture', () => ({
-  lireLeModeleDuCabinet: async (cabinetId: string) => ({ cabinetId, lecture: faux.modele }),
+  lireLeModeleDuCabinet: async (cabinetId: string) => { faux.lectures++; return { cabinetId, lecture: faux.modele } },
   lireLesComptesDesCategoriesCommunes: async () => faux.categories,
   reglerPuisRelireLeModele: async (cabinetId: string, comptes: unknown[]) => {
     faux.reglages.push({ cabinetId, comptes })
     if (faux.retenue) await faux.retenue
+    if (faux.refus !== null) return { regle: false, refus: faux.refus }
     return { regle: true, lecture: faux.relu }
   },
 }))
@@ -50,6 +54,8 @@ describe('la carte du modèle de plan du cabinet', () => {
     faux.reglages = []
     faux.retenue = null
     faux.relu = lecture({ banque: '512100' })
+    faux.refus = null
+    faux.lectures = 0
     vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
   afterEach(() => { vi.restoreAllMocks() })
@@ -92,6 +98,24 @@ describe('la carte du modèle de plan du cabinet', () => {
     expect(bouton()!.textContent).toBe('Enregistrement…')
     await act(async () => { liberer() })
     await waitFor(() => expect(screen.getByText(/Modèle enregistré/)).toBeTruthy())
+    expect(compteDeLaBanque().value).toBe('512100')
+    expect(bouton()!.disabled).toBe(true)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : une réponse perdue se disait comme un refus, et le modèle n'était pas relu — le bouton
+  // restait offert contre le modèle d'avant, alors que la base l'avait peut-être déjà enregistré. L'issue inconnue se dit, et le
+  // modèle se RELIT avant que le verrou se relâche ; la saisie reste, jugée contre le modèle relu.
+  it('une connexion coupée : l’issue inconnue se dit, le modèle est relu, la saisie gardée', async () => {
+    faux.refus = 'La connexion à internet s’est coupée avant la réponse : une lecture se refait simplement, mais un enregistrement a peut-être abouti, à vérifier avant de recommencer.'
+    await monter()
+    await act(async () => { fireEvent.change(compteDeLaBanque(), { target: { value: '512100' } }) })
+    const avant = faux.lectures
+    // La base a écrit : la relecture rend le modèle réglé.
+    faux.modele = faux.relu
+    await act(async () => { bouton()!.click() })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le modèle est peut-être enregistré. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(faux.lectures).toBe(avant + 1)
     expect(compteDeLaBanque().value).toBe('512100')
     expect(bouton()!.disabled).toBe(true)
   })

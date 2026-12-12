@@ -32,6 +32,8 @@ const faux = vi.hoisted(() => ({
   refusLecturePlan: null as string | null,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   refusReglage: null as string | null,
+  // La base règle le plan, mais la réponse se perd en route (connexion coupée).
+  coupureApresReglage: false,
   retenueReglage: null as Promise<void> | null,
   retenueRelecture: null as Promise<void> | null,
 }))
@@ -65,6 +67,7 @@ vi.mock('../../lib/supabase', () => ({
         if (faux.retenueReglage) await faux.retenueReglage
         if (faux.refusReglage) return { data: null, error: { message: faux.refusReglage } }
         faux.planEnBase = (args.p_comptes as typeof faux.planEnBase).map((l) => ({ ...l }))
+        if (faux.coupureApresReglage) return { data: null, error: { message: 'TypeError: Failed to fetch' } }
         return { data: null, error: null }
       }
       if (nom === 'plan_du_dossier') {
@@ -137,6 +140,7 @@ beforeEach(() => {
   faux.planEnBase = []
   faux.personnel = { compte: '421000', origine: 'application' }
   faux.refusLecturePlan = null
+  faux.coupureApresReglage = false
   faux.appels = []
   faux.refusReglage = null
   faux.retenueReglage = null
@@ -253,6 +257,26 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     faux.refusReglage = null
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
     expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : une réponse perdue se disait comme un refus et le plan n'était pas relu — « Régler le plan »
+  // restait offert sur le plan d'avant, les à-nouveaux retenus, alors que la base l'avait peut-être déjà réglé. L'issue inconnue
+  // se dit, et le plan se RELIT avant que le verrou se relâche.
+  it('une connexion coupée : l’issue inconnue se dit, et le plan est relu avant que le verrou se relâche', async () => {
+    faux.coupureApresReglage = true
+    await monter()
+    await deposer(DEUX_BANQUES)
+    fireEvent.change(screen.getByLabelText('Compte du rôle « Banque »'), { target: { value: '512100' } })
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le plan est peut-être réglé. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
+    expect(plansRelus).toHaveLength(1)
+    expect(plansRelus[0][1].plan?.banque).toBe('512100')
+    // Le plan relu tient la balance : plus rien à régler, les à-nouveaux se préparent.
+    expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
+    expect(await screen.findByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
   })
 
   it('les catégories lues en partie retiennent tout geste : ni choix, ni réglage, ni à-nouveaux', async () => {
