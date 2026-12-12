@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import AjouterDocumentsModal from './AjouterDocumentsModal'
 import { DepotSansSaLigne } from '../../lib/orphelinDuDepot'
+import { hashFichier } from '../../lib/extraction'
 
 // ONZIÈME PORTEUR DU MOTIF, ET LE JUMEAU EXACT DU DÉFAUT D'ORIGINE (voir ImportDossierModal.test).
 //
@@ -36,6 +37,8 @@ const faux = vi.hoisted(() => ({
   sansSession: false,
   // La relecture de la session coupée (relecture adverse du 12/12/2026) : `getUser` rend l'erreur du navigateur.
   sessionCoupee: false,
+  // Les empreintes que rend la lecture de la liste des fichiers du dossier (12/12/2026, la reprise d'un import coupé).
+  empreintesRelues: new Set<string>(),
 }))
 
 // Ce que la fenêtre écarte au choix se juge par les VRAIES bornes du seau (lib/bornesStockage.ts, ligne 22.6).
@@ -44,7 +47,7 @@ vi.mock('../../lib/importFichiers', () => ({
     faux.chargerHashs(...args)
     // Laissée en attente : c'est la fenêtre réelle pendant laquelle le second clic arrive.
     return new Promise((resoudre, rejeter) => {
-      faux.resoudreHashs = () => resoudre(new Set<string>())
+      faux.resoudreHashs = () => resoudre(new Set(faux.empreintesRelues))
       faux.rejeterHashs = rejeter
     })
   },
@@ -355,5 +358,73 @@ describe('AjouterDocumentsModal — une connexion coupée', () => {
     } finally {
       faux.issues = []
     }
+  })
+})
+
+// REPRENDRE UN IMPORT COUPÉ SANS FERMER LA FENÊTRE (12/12/2026, lib/importCoupe.ts). Rouge avant : après une coupure, la fenêtre
+// passait à « terminé », sans autre geste que la fermer — et la boucle aurait repris tous ses fichiers.
+describe('AjouterDocumentsModal — reprendre un import coupé', () => {
+  const pdf = (nom: string) => new File([nom], nom, { type: 'application/pdf' })
+  const coupure = () => ({ rejet: new DepotSansSaLigne('la connexion à internet s’est coupée ; faute de réponse', 'envoi_sans_reponse') })
+  const nomsImportes = () => faux.importer.mock.calls.map((appel) => (appel[0] as { file: File }).file.name)
+
+  async function couperAuDeuxieme() {
+    faux.chargerHashs.mockClear()
+    faux.importer.mockClear()
+    faux.empreintesRelues = new Set()
+    faux.issues = [{ statut: 'ok', message: 'Importé' }, coupure()]
+    const fichiers = [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf')]
+    render(<AjouterDocumentsModal dossierId="dossier-de-test" sousDossiers={[]} onClose={() => {}} onImported={() => {}} />)
+    const champ = document.querySelector('input[type=file]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: fichiers } }) })
+    await act(async () => { screen.getByRole('button', { name: /Importer 4 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    faux.issues = []
+    return fichiers
+  }
+
+  it('la liste relue en entier : « Reprendre l’import » ne relance que le fichier en cours et les suivants', async () => {
+    await couperAuDeuxieme()
+    expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(await screen.findByText(/La liste relue en entier : 3 fichiers restent à reprendre\./)).toBeTruthy()
+    faux.importer.mockClear()
+    await act(async () => { screen.getByRole('button', { name: 'Reprendre l’import' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['b.pdf', 'c.pdf', 'd.pdf'])
+    expect(screen.getByText(/4 importés, 0 déjà présent, 0 en erreur/)).toBeTruthy()
+  })
+
+  it('le fichier en cours retrouvé dans la liste relue se dit importé, et ne repart pas', async () => {
+    const fichiers = await couperAuDeuxieme()
+    faux.empreintesRelues = new Set([await hashFichier(fichiers[1])])
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(await screen.findByText('Importé : retrouvé dans la liste relue')).toBeTruthy()
+    faux.importer.mockClear()
+    await act(async () => { screen.getByRole('button', { name: 'Reprendre l’import' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['c.pdf', 'd.pdf'])
+  })
+
+  it('la liste relue en partie : la reprise n’est pas offerte, et l’écran le dit', async () => {
+    await couperAuDeuxieme()
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.rejeterHashs?.(new Error('Empreintes des fichiers déjà importés illisibles : lecture partielle')) })
+    expect(await screen.findByText(/n’a pas pu être relue en entier : on ne sait pas si le fichier en cours est arrivé/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Reprendre l’import' })).toBeNull()
+    expect(screen.getByRole('button', { name: 'Relire la liste' })).toBeTruthy()
+  })
+
+  it('deux clics sur « Reprendre l’import » dans le même rendu ne lancent qu’une reprise', async () => {
+    await couperAuDeuxieme()
+    await act(async () => { screen.getByRole('button', { name: 'Relire la liste' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    faux.chargerHashs.mockClear()
+    const bouton = await screen.findByRole('button', { name: 'Reprendre l’import' })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.chargerHashs).toHaveBeenCalledTimes(1)
+    await act(async () => { faux.resoudreHashs?.() })
   })
 })

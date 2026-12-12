@@ -41,3 +41,67 @@ export function phraseDeLImportCoupe(lot: ImportCoupe): string {
     + `sur ${lot.total}. Le fichier en cours est peut-être envoyé${suivants}. Relisez la liste une fois le réseau revenu, puis `
     + 'importez de nouveau ce qui n’y est pas.'
 }
+
+// REPRENDRE UN IMPORT COUPÉ SANS FERMER LA FENÊTRE (12/12/2026, « Ajouter des documents » et « Importer un dossier complet »). La
+// fenêtre passait à « terminé » après une coupure : il fallait la fermer et tout rechoisir, et la boucle reprenait tous les
+// fichiers. La reprise ne relance que ce que la coupure a laissé — les fichiers « non envoyés », et le fichier « peut-être envoyé »
+// —, celui-ci SEULEMENT d'après la liste des fichiers du dossier relue EN ENTIER (les empreintes SHA-256 des pièces et des
+// documents, `chargerHashsExistants`, la règle des doublons de lib/importFichiers.ts et lib/depot.ts) : son empreinte y est, il
+// est arrivé et se dit importé ; elle n'y est pas, il repart. Une liste relue en partie ne prouve rien : la reprise n'est pas
+// offerte, et l'écran le dit. Aucun autre fichier ne repart — importé, déjà présent, ou refusé : un fichier déjà importé jamais.
+
+/** Ce que porte la ligne du fichier « peut-être envoyé » que la liste relue en entier a retrouvé. */
+export const FICHIER_RETROUVE = 'Importé : retrouvé dans la liste relue'
+
+/** La liste relue en partie, ou pas relue : la reprise n'est pas offerte. */
+export const REPRISE_SANS_LISTE_ENTIERE = 'La liste des fichiers du dossier n’a pas pu être relue en entier : on ne sait pas si le '
+  + 'fichier en cours est arrivé, et la reprise n’est pas offerte. Relisez-la une fois le réseau revenu.'
+
+/** L'empreinte du fichier en cours n'a pas pu se calculer : on ne saurait pas le chercher dans la liste. */
+export const REPRISE_SANS_EMPREINTE = 'L’empreinte du fichier en cours n’a pas pu être calculée : on ne sait pas s’il est arrivé, '
+  + 'et la reprise n’est pas offerte. Fermez la fenêtre, relisez la liste, puis importez de nouveau ce qui n’y est pas.'
+
+/** La liste des fichiers du dossier, relue après la coupure : ses empreintes quand elle l'est EN ENTIER, rien sinon. */
+export type ListeRelue = { complete: true; empreintes: ReadonlySet<string> } | { complete: false }
+
+/** Un fichier de la fenêtre au moment de la relecture : son statut, et l'empreinte du fichier « peut-être envoyé ». */
+export interface FichierDeLaFenetre {
+  statut: string
+  empreinte?: string | null
+}
+
+/** Ce que la relecture décide : les fichiers « peut-être envoyés » retrouvés, ceux qui repartent, et la phrase qui le dit. */
+export interface DecisionDeLaReprise {
+  offerte: boolean
+  /** Les rangs des fichiers « peut-être envoyés » dont l'empreinte est dans la liste relue : importés. */
+  retrouves: number[]
+  /** Les rangs des fichiers que « Reprendre l'import » relance, dans l'ordre de la fenêtre. */
+  aRelancer: number[]
+  phrase: string
+}
+
+/** Après la relecture de la liste, ce que la reprise relance — et si elle est offerte. */
+export function decisionDeLaReprise(fichiers: readonly FichierDeLaFenetre[], liste: ListeRelue): DecisionDeLaReprise {
+  if (!liste.complete) return { offerte: false, retrouves: [], aRelancer: [], phrase: REPRISE_SANS_LISTE_ENTIERE }
+  const retrouves: number[] = []
+  const aRelancer: number[] = []
+  for (let i = 0; i < fichiers.length; i++) {
+    const { statut, empreinte } = fichiers[i]
+    if (statut === 'non_envoye') aRelancer.push(i)
+    else if (statut === 'peut_etre') {
+      // Sans son empreinte, il ne se cherche pas : le relancer risquerait un double, le taire une perte.
+      if (typeof empreinte !== 'string' || empreinte === '') {
+        return { offerte: false, retrouves: [], aRelancer: [], phrase: REPRISE_SANS_EMPREINTE }
+      }
+      if (liste.empreintes.has(empreinte)) retrouves.push(i)
+      else aRelancer.push(i)
+    }
+  }
+  const retrouve = retrouves.length === 0 ? ''
+    : retrouves.length === 1 ? 'le fichier en cours y est, il est importé ; ' : `${retrouves.length} fichiers en cours y sont, importés ; `
+  const phrase = aRelancer.length === 0
+    ? `La liste relue en entier : ${retrouve}rien ne reste à reprendre.`
+    : `La liste relue en entier : ${retrouve}${accorderLeGroupe(aRelancer.length, 'fichier[s] [reste|restent]')} à reprendre. `
+      + '« Reprendre l’import » ne renvoie qu’eux, jamais un fichier déjà importé.'
+  return { offerte: aRelancer.length > 0, retrouves, aRelancer, phrase }
+}
