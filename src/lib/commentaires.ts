@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 import type { PieceCommentaire } from './types'
 import { AUCUNE_LIGNE_RETIREE } from './versionLue'
 
@@ -96,16 +97,23 @@ export type ResultatAjout = { ok: true; commentaire: PieceCommentaire } | { ok: 
 // un écran qui la passerait pourrait signer à la place d'un autre. La base le refuserait de toute
 // façon, mais une application qui envoie ce qu'elle sait faux est une application qu'on finit par
 // croire.
+//
+// `dejaLus` : les identifiants du fil que l'écran montre. Sous une connexion coupée, ils distinguent la précision qui vient de
+// partir d'une précision identique écrite avant (relecture adverse du 12/12/2026).
 export async function ajouterCommentaire(params: {
   dossierId: string
   cible: CibleCommentaire
   texte: string
   estCabinet: boolean
+  dejaLus: readonly string[]
 }): Promise<ResultatAjout> {
   const texte = texteExploitable(params.texte)
   if (!texte) return { ok: false, message: 'Le commentaire est vide.' }
 
-  const { data: userData } = await supabase.auth.getUser()
+  const { data: userData, error: erreurSession } = await supabase.auth.getUser()
+  // La session se relit au serveur : sous une coupure, elle revient nulle, et « session expirée » ferait se reconnecter pour rien.
+  // Rien n'est parti : la saisie reste, à renvoyer (relecture adverse du 12/12/2026).
+  if (erreurSession && estUneCoupureDuReseau(erreurSession)) return { ok: false, message: COUPURES[params.estCabinet ? 'cabinet' : 'client'].avantLEnvoi }
   const auteurId = userData.user?.id ?? null
   // L'auteur est obligatoire côté base (`auteur_id = auth.uid()`). Sans session, inutile d'écrire
   // pour se faire refuser par une erreur de policy que personne ne saura lire.
@@ -127,8 +135,50 @@ export async function ajouterCommentaire(params: {
     .select()
     .single()
 
+  // UNE RÉPONSE PERDUE (relecture adverse du 12/12/2026) : la précision est peut-être écrite. La saisie restait, et un second envoi
+  // la doublait dans un fil qui ne se réécrit pas (le client ne retire rien). Le fil se relit d'abord : la précision y est, elle
+  // s'ajoute à l'écran comme un envoi réussi ; elle n'y est pas, elle reste à renvoyer ; le fil illisible, « peut-être envoyée ».
+  if (error && estUneCoupureDuReseau(error)) return apresLaCoupure(params, auteurId, texte)
   if (error || !data) return { ok: false, message: messageErreur(error, "Le commentaire n'a pas été enregistré.") }
   return { ok: true, commentaire: data }
+}
+
+// Les phrases d'une coupure, par espace : le cabinet se vouvoie, le client se tutoie (NEUF-Q4 (A)).
+const COUPURES: Record<'cabinet' | 'client', { avantLEnvoi: string; absente: string; peutEtre: string }> = {
+  cabinet: {
+    avantLEnvoi: 'La connexion à internet s’est coupée : la précision n’est pas partie, et reste dans la saisie. Renvoyez-la une fois le réseau revenu.',
+    absente: 'La connexion à internet s’est coupée avant la réponse, et le fil relu ne porte pas cette précision : elle n’a pas été '
+      + 'enregistrée, et reste dans la saisie. Renvoyez-la une fois le réseau revenu.',
+    peutEtre: 'La connexion à internet s’est coupée avant la réponse : la précision est peut-être envoyée, et le fil n’a pas pu être '
+      + 'relu. Rechargez la page pour le relire avant de la renvoyer : elle reste dans la saisie.',
+  },
+  client: {
+    avantLEnvoi: 'La connexion à internet s’est coupée : ta précision n’est pas partie, et reste dans la saisie. Renvoie-la une fois le réseau revenu.',
+    absente: 'La connexion à internet s’est coupée avant la réponse, et le fil relu ne porte pas ta précision : elle n’a pas été '
+      + 'enregistrée, et reste dans la saisie. Renvoie-la une fois le réseau revenu.',
+    peutEtre: 'La connexion à internet s’est coupée avant la réponse : ta précision est peut-être envoyée, et le fil n’a pas pu être '
+      + 'relu. Recharge la page pour le relire avant de la renvoyer : elle reste dans la saisie.',
+  },
+}
+
+// Le fil de la cible relu, les précisions de cet auteur seules : celle qui porte ce texte et que l'écran ne montrait pas est celle
+// qui vient de partir. Une précision identique écrite avant est dans `dejaLus` ; lue en partie, l'absence ne prouve rien.
+async function apresLaCoupure(
+  params: { dossierId: string; cible: CibleCommentaire; estCabinet: boolean; dejaLus: readonly string[] },
+  auteurId: string,
+  texte: string,
+): Promise<ResultatAjout> {
+  const phrases = COUPURES[params.estCabinet ? 'cabinet' : 'client']
+  const colonne = params.cible.type === 'piece' ? 'piece_id' : 'document_id'
+  const { lignes, complete } = await lireTout<PieceCommentaire>((debut, fin) =>
+    supabase.from('piece_commentaires').select('*', { count: 'exact' })
+      .eq('dossier_id', params.dossierId).eq(colonne, params.cible.id).eq('auteur_id', auteurId)
+      .order('created_at').order('id').range(debut, fin),
+  )
+  const connus = new Set(params.dejaLus)
+  const envoyee = lignes.filter((c) => c.auteur_id === auteurId && c.texte === texte && !connus.has(c.id)).at(-1)
+  if (envoyee) return { ok: true, commentaire: envoyee }
+  return { ok: false, message: complete ? phrases.absente : phrases.peutEtre }
 }
 
 export async function supprimerCommentaire(id: string): Promise<string | null> {

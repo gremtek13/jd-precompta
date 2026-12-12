@@ -59,7 +59,10 @@ export default function FilCommentaires(props: ProprietesFil) {
     if (envoiEnCours.current) return
     envoiEnCours.current = true
     try {
-      const resultat = await ajouterCommentaire({ dossierId, cible, texte, estCabinet: estCabinet === true })
+      // Le fil montré : sous une coupure, la précision qui vient de partir s'y distingue d'une identique écrite avant.
+      const resultat = await ajouterCommentaire({
+        dossierId, cible, texte, estCabinet: estCabinet === true, dejaLus: commentaires.map((c) => c.id),
+      })
       if (!resultat.ok) { setErreur(resultat.message); return }
       setErreur(null)
       setTexte('')

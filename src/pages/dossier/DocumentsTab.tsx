@@ -32,6 +32,7 @@ import FicheDocument from './FicheDocument'
 import { demandePour, FICHE_DEMANDEE_INTROUVABLE, type FicheDemandee } from '../../lib/ficheDemandee'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
+import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 
 // « C'est une facture » sur une lecture des citations partielle, ou pas encore revenue : la révision d'un solde parle
 // d'abord, sous les mots d'hier ; le dossier permanent, seul en défaut, se nomme.
@@ -111,6 +112,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   // Verrou du changement de sous-dossier depuis la fiche (DOCF-Q1, 16/11/2026) : un seul envoi à la fois, relâché après la
   // relecture — deux choix du même rendu enverraient deux mises à jour, la seconde pouvant revenir avant la première.
   const changementDeSousDossier = useRef(false)
+  // Verrou du changement de catégorie, depuis la ligne ou la fiche (relecture adverse du 12/12/2026) : la mise à jour retient la
+  // catégorie lue, et un second choix du même rendu, parti de la même lecture, disait « changée depuis la lecture » d'un document
+  // que le premier venait de reclasser.
+  const changementDeCategorie = useRef(false)
 
   // LA FICHE D'UN DOCUMENT DANS LE PANNEAU DE DROITE (demande du cabinet du 16/11/2026, voir FicheDocument) : un clic sur
   // une ligne l'ouvre, comme la fiche d'une pièce dans Justificatifs. L'onglet retient l'IDENTIFIANT et relit la ligne dans
@@ -254,13 +259,22 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       resultat = await relireTextesDocuments(documents, avecTexteOcr, (fait, total, nomFichier) =>
         setRelecture({ fait, total, nomFichier }),
       )
+      // Relu AVANT de relâcher le verrou (relecture adverse du 12/12/2026, la règle des pièces) : relâché avant, le bouton
+      // reparaissait sur la liste d'avant, et un second clic repayait la lecture des mêmes documents.
+      await load()
     } finally {
       relectureEnCours.current = false
       setRelecture(null)
     }
-    load()
 
-    const lignes = [`${accorderLeGroupe(resultat.textesArchives.length, 'texte[s] archivé[s]')} — ${forme(resultat.textesArchives.length, 'visible', 'visibles')} sous « texte lu » sur chaque ligne.`]
+    // Arrêtée par une coupure (relecture adverse du 12/12/2026) : dit d'abord, jamais « en échec ». Relancer reprend ce qui reste,
+    // `documentsARelire` ne gardant que les documents encore sans texte lu.
+    const arret = resultat.coupure === null ? [] : [
+      `${CONNEXION_COUPEE_EN_TETE} avant la réponse : la lecture s’est arrêtée à « ${resultat.coupure.nomFichier} », dont le texte `
+      + 'lu est peut-être archivé ; les suivants n’ont pas été envoyés. Relancez « Retrouver le texte lu » une fois le réseau '
+      + 'revenu : elle ne reprend que les documents qui restent sans texte.\n',
+    ]
+    const lignes = [...arret, `${accorderLeGroupe(resultat.textesArchives.length, 'texte[s] archivé[s]')} — ${forme(resultat.textesArchives.length, 'visible', 'visibles')} sous « texte lu » sur chaque ligne.`]
     // Dit à part d'un échec : l'analyse a bien eu lieu et a bien été facturée, il n'y avait
     // simplement rien à lire. Les confondre ferait relancer indéfiniment sur les mêmes fichiers.
     if (resultat.sansTexte.length > 0) {
@@ -272,7 +286,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     }
     if (resultat.echecs.length > 0) {
       lignes.push(
-        `\n${resultat.echecs.length} en échec :\n` +
+        `\n${accorderLeGroupe(resultat.echecs.length, 'document[s] en échec')} :\n` +
         resultat.echecs.slice(0, 5).map((e) => `• ${e.nomFichier} : ${e.message}`).join('\n'),
       )
     }
@@ -343,18 +357,26 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   }
 
   async function changerCategorie(doc: DocumentDivers, categorie: CategorieDocument) {
+    if (changementDeCategorie.current) return
     setErreurDe(doc.id)
-    // La catégorie lue se retient, et la ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique
-    // pas ne lève rien, et un document reclassé depuis un autre onglet était reclassé ici sans que personne le voie.
-    const { data: reclasse, error: erreurCategorie } = await supabase.from('documents_divers').update({ categorie })
-      .eq('id', doc.id).eq('categorie', doc.categorie).select('id').maybeSingle()
-    // Refusé, le choix se DIT : la relecture remet l'ancienne catégorie dans la liste, et sans un mot l'opérateur
-    // croirait son choix pris — puis chercherait le document sous la nouvelle.
-    setError(erreurCategorie
-      // Une coupure n'affirme pas l'échec : l'issue est inconnue, la relecture qui suit la dit (`echecDuGeste`).
-      ? finDePhrase(echecDuGeste('La catégorie du document n’a pas pu être changée', erreurCategorie, 'refus de la base'))
-      : reclasse ? null : CATEGORIE_DU_DOCUMENT_CHANGEE)
-    load()
+    // Posé AVANT le `try` et avant le premier `await`, relâché après la relecture.
+    changementDeCategorie.current = true
+    try {
+      // La catégorie lue se retient, et la ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique
+      // pas ne lève rien, et un document reclassé depuis un autre onglet était reclassé ici sans que personne le voie.
+      const { data: reclasse, error: erreurCategorie } = await supabase.from('documents_divers').update({ categorie })
+        .eq('id', doc.id).eq('categorie', doc.categorie).select('id').maybeSingle()
+      // Refusé, le choix se DIT : la relecture remet l'ancienne catégorie dans la liste, et sans un mot l'opérateur
+      // croirait son choix pris — puis chercherait le document sous la nouvelle. Coupé, l'issue est inconnue (relecture adverse
+      // du 12/12/2026) : la liste relue la montre, jamais « n’a pas pu être changée ».
+      setError(erreurCategorie
+        ? gesteDuCabinetCoupe(erreurCategorie, 'la catégorie du document est peut-être changée')
+          ?? `La catégorie du document n’a pas pu être changée : ${finDePhrase(messageErreur(erreurCategorie, 'refus de la base'))}`
+        : reclasse ? null : CATEGORIE_DU_DOCUMENT_CHANGEE)
+      await load()
+    } finally {
+      changementDeCategorie.current = false
+    }
   }
 
   // LE SOUS-DOSSIER D'UN DOCUMENT, CHOISI DANS SA FICHE (DOCF-Q1 (A), 16/11/2026), comme celui d'une pièce dans la sienne.
@@ -385,8 +407,11 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       if (erreurMaj || !data) {
         setDocuments((liste) => liste.map((d) => (
           d.id === doc.id && d.sous_dossier_id === sousDossierId ? { ...d, sous_dossier_id: avant } : d)))
+        // Coupé, l'issue est inconnue (relecture adverse du 12/12/2026) : le choix revient à la valeur d'avant le temps que la
+        // liste relue dise celle de la base, et la phrase ne dit pas l'échec.
         setError(erreurMaj
-          ? finDePhrase(echecDuGeste('Le sous-dossier du document n’a pas pu être changé', erreurMaj, 'refus de la base'))
+          ? gesteDuCabinetCoupe(erreurMaj, 'le sous-dossier du document est peut-être changé')
+            ?? `Le sous-dossier du document n’a pas pu être changé : ${finDePhrase(messageErreur(erreurMaj, 'refus de la base'))}`
           : 'Le sous-dossier du document n’a pas été changé : la base n’a modifié aucune ligne (le document a peut-être été retiré entre-temps).')
       } else {
         setError(null)
@@ -425,8 +450,11 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   // premier cas, une ligne bien visible qui désigne un fichier disparu : pire qu'un orphelin — le
   // téléchargement casse, et l'empreinte SHA-256 que la piste d'audit donne pour preuve ne vérifie plus
   // rien. Une seule ligne au plus (la clé primaire), d'où `maybeSingle`.
-  async function supprimerUnDocument(doc: DocumentDivers): Promise<string | null> {
+  async function supprimerUnDocument(doc: DocumentDivers): Promise<string | null | { coupure: unknown }> {
     const { data, error } = await supabase.from('documents_divers').delete().eq('id', doc.id).select('id').maybeSingle()
+    // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026, la règle des pièces) : le document est peut-être
+    // parti, son fichier resté. Un lot s'arrête.
+    if (error && estUneCoupureDuReseau(error)) return { coupure: error }
     if (error) return messageDUneSuppressionRetenue(error) ?? messageErreur(error, 'suppression refusée par la base')
     if (!data) return AUCUNE_LIGNE_SUPPRIMEE
     // LE FICHIER D'UN DOCUMENT PEUT ÊTRE AUSSI CELUI D'UNE PIÈCE (relecture du 12/12/2026) : « C'est une facture » crée la
@@ -456,7 +484,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     suppressionDUnDocument.current = true
     try {
       const motif = await supprimerUnDocument(doc)
-      setError(motif ? messageBilanSuppression({ demandes: 1, supprimes: 0, motifs: [motif] }) : null)
+      setError(motif === null ? null
+        : typeof motif === 'object'
+          ? gesteDuCabinetCoupe(motif.coupure, 'le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage')
+          : messageBilanSuppression({ demandes: 1, supprimes: 0, motifs: [motif] }))
       if (!motif) quitterLaFicheDe(doc.id)
       await load()
     } finally {
@@ -522,8 +553,12 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     try {
       let supprimes = 0
       const motifs: string[] = []
+      // LE LOT COUPÉ S'ARRÊTE (relecture adverse du 12/12/2026, la règle des pièces) : les suivants partiraient dans le même vide,
+      // et le document en cours est peut-être supprimé — jamais « n’a pas pu l’être ».
+      let coupure: unknown = null
       for (const [rang, doc] of cibles.entries()) {
         const motif = await supprimerUnDocument(doc)
+        if (motif !== null && typeof motif === 'object') { coupure = motif.coupure; break }
         if (motif) motifs.push(motif)
         else {
           supprimes++
@@ -531,8 +566,17 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         }
         setSuppression({ fait: rang + 1, total: cibles.length })
       }
-      setError(messageBilanSuppression({ demandes: cibles.length, supprimes, motifs }))
-      setSelected(new Set())
+      if (coupure !== null) {
+        const peutEtre = cibles.length === 1
+          ? 'le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage'
+          : 'le document en cours est peut-être supprimé, et son fichier, dans ce cas, resté au stockage ; les suivants n’ont pas été envoyés'
+        // Coupé, la sélection reste : la relecture retire d'elle ce qui est parti, et un nouveau clic reprend les suivants.
+        setError(`${accorderLeGroupe(supprimes, 'document[s] supprimé[s]')} sur ${cibles.length} avant la coupure. ${gesteDuCabinetCoupe(coupure, peutEtre)}`
+          + (motifs.length > 0 ? ` Avant elle, ${accorderLeGroupe(motifs.length, 'refus')} : ${motifs[0]}` : ''))
+      } else {
+        setError(messageBilanSuppression({ demandes: cibles.length, supprimes, motifs }))
+        setSelected(new Set())
+      }
       // Relu AVANT de relâcher le verrou : l'écran montre ce que la base garde, et un clic de plus
       // pendant la relecture viserait encore des documents que la liste affichée croit présents.
       await load()
@@ -574,7 +618,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       const { data: userData, error: erreurSession } = await supabase.auth.getUser()
       const utilisateur = userData?.user ?? null
       if (erreurSession || utilisateur === null) {
-        setError('« C’est une facture » n’a rien créé : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez.')
+        // Une coupure n'est pas une session perdue (relecture adverse du 12/12/2026) : « reconnectez-vous » ne la répare pas.
+        setError(erreurSession && estUneCoupureDuReseau(erreurSession)
+          ? `« C’est une facture » n’a rien créé : ${CONNEXION_COUPEE} avant la relecture de votre session. Recommencez une fois le réseau revenu.`
+          : '« C’est une facture » n’a rien créé : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez.')
         return
       }
       // Le texte est lu AVANT toute suppression : il est rattaché au document, et la suppression de
@@ -636,11 +683,16 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       // exactement la perte que la relecture ci-dessus refuse de risquer. Le document reste donc, avec son texte.
       const erreurTexte = await enregistrerTexteOcr(dossierId, { type: 'piece', id: piece.id as string }, texte)
       if (erreurTexte) {
-        setError(
-          `La pièce a bien été créée dans Justificatifs, mais le texte lu n'a pas pu lui être rattaché (${erreurTexte}) : ` +
-          `le document reste ici pour ne pas perdre ce texte. Retirez-le à la main une fois la pièce complétée.`,
+        // Coupé, le texte est peut-être rattaché (relecture adverse du 12/12/2026) : le dire « pas rattaché » ferait douter d'une
+        // pièce complète ; le document reste de même, et se retire une fois le texte vu sur la pièce.
+        setError(estUneCoupureDuReseau(erreurTexte)
+          ? 'La pièce a bien été créée dans Justificatifs ; la connexion à internet s’est coupée avant la réponse au rattachement de '
+            + 'son texte lu, qui est peut-être fait. Le document reste ici pour ne pas perdre ce texte : retirez-le une fois le '
+            + '« texte lu » vu sur la pièce, dans Justificatifs.'
+          : `La pièce a bien été créée dans Justificatifs, mais le texte lu n'a pas pu lui être rattaché (${erreurTexte}) : ` +
+            `le document reste ici pour ne pas perdre ce texte. Retirez-le à la main une fois la pièce complétée.`,
         )
-        load()
+        await load()
         return
       }
 
@@ -652,7 +704,15 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       // comme un succès — la policy a écarté la ligne, ou un autre onglet l'a déjà retirée.
       const { data: retire, error: deleteError } = await supabase
         .from('documents_divers').delete().eq('id', doc.id).select('id').maybeSingle()
-      if (deleteError) {
+      if (deleteError && estUneCoupureDuReseau(deleteError)) {
+        // La réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : le document est peut-être retiré, la liste relue
+        // le dit, et « retirez-le à la main » ne vaut que s'il y est encore.
+        setError(
+          'La pièce a bien été créée dans Justificatifs ; la connexion à internet s’est coupée avant la réponse au retrait du '
+          + 'document, qui est peut-être fait. Relisez la liste une fois le réseau revenu : s’il y est encore, retirez-le à la '
+          + 'main, sinon le même fichier existe en double.',
+        )
+      } else if (deleteError) {
         setError(
           `La pièce a bien été créée dans Justificatifs, mais le document n'a pas pu être retiré d'ici ` +
           `(${messageErreur(deleteError, 'refus de la base')}). Retirez-le à la main, sinon le même fichier existe en double.`,
@@ -667,7 +727,9 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         // Le document est devenu une pièce : sa fiche n'a plus rien à montrer.
         quitterLaFicheDe(doc.id)
       }
-      load()
+      // Relu AVANT de relâcher le verrou (relecture adverse du 12/12/2026) : un clic de plus sur la liste d'avant visait un
+      // document que la conversion venait de retirer.
+      await load()
     } finally {
       conversionsEnCours.current.delete(doc.id)
     }

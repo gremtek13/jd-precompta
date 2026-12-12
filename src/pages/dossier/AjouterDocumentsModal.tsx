@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { chargerHashsExistants, importerFichierDossier } from '../../lib/importFichiers'
 import type { SousDossier } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { bilanDesRefus, poids, refusDUnePiece, TAILLE_MAX_PIECE, type RefusDuDepot } from '../../lib/bornesStockage'
 import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
@@ -133,8 +134,12 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
       const { data: userData, error: erreurSession } = await supabase.auth.getUser()
       const utilisateur = userData?.user ?? null
       if (erreurSession || utilisateur === null) {
-        setErreur('L’import n’a pas démarré : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez — aucun '
-          + 'fichier n’a été envoyé et rien n’a été créé.')
+        // Une coupure n'est pas une session perdue (relecture adverse du 12/12/2026) : « reconnectez-vous » ne la répare pas.
+        setErreur(erreurSession && estUneCoupureDuReseau(erreurSession)
+          ? `L’import n’a pas démarré : ${CONNEXION_COUPEE} avant la relecture de votre session. Recommencez une fois le réseau `
+            + 'revenu — aucun fichier n’a été envoyé et rien n’a été créé.'
+          : 'L’import n’a pas démarré : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez — aucun '
+            + 'fichier n’a été envoyé et rien n’a été créé.')
         return
       }
 
