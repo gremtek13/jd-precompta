@@ -319,7 +319,7 @@ const ECRANS: Ecran[] = [
   // Publier une situation (étape C4b), sous la situation intermédiaire : les situations du dossier et ses exercices validés.
   { nom: 'SituationsPubliees', fichier: 'pages/dossier/SituationsPubliees.tsx', rendre: () => (
     <SituationsPubliees
-      dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false}
+      dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null}
       calculer={(debut, fin) => ({ periodeDebut: debut, periodeFin: fin, totauxParPoste: [], ventesFactureesEcartees: [],
         fraisSansPoste: [], recettesDeCaisseSansPoste: [] })}
     />

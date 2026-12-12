@@ -173,6 +173,8 @@ vi.mock('../../lib/supabase', async () => {
       },
     })
     const lire = () => {
+      // Une lecture REFUSÉE (relecture adverse du 12/12/2026) : `lireTout` la rend incomplète, avec son motif.
+      if (faux.refusees.has(table)) return { data: null, error: { message: 'JWT expired' }, count: null }
       const donnees = filtrer(table === 'pieces' ? faux.pieces
         : table === 'emprunts' ? faux.emprunts
         : table === 'categories' ? faux.categories
@@ -1865,5 +1867,69 @@ describe('FinancementTab — les intérêts de l’emprunt d’un local en const
     render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="engagement" />)
     await screen.findByRole('heading', { name: 'Emprunts', level: 3 })
     expect(screen.queryByText(/Les intérêts d’un emprunt contracté pour construire/)).toBeNull()
+  })
+})
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026, premier dossier réel, réseau qui peut se couper). Trois défauts : la liste des emprunts
+// affirmait « Aucun emprunt enregistré » et « 0,00 € » sur une lecture refusée ; une création partie sans réponse laissait la
+// fenêtre ouverte sur sa saisie, sans relecture — un second « Enregistrer » créait un second emprunt, que la base ne dédoublonne
+// pas ; et la situation intermédiaire, calculée sur des pièces lues en partie, se publiait au client sous une fenêtre qui
+// recouvre le bandeau de l'onglet.
+describe('FinancementTab — relecture adverse du câblage', () => {
+  const tuile = (libelle: string) => screen.getByText(libelle).parentElement?.querySelector('strong')?.textContent ?? ''
+  function poserVide() {
+    faux.pieces = []
+    faux.categories = []
+    faux.immobilisations = []
+    faux.ecritures = []
+  }
+
+  it('des emprunts illisibles ne se disent ni absents ni à zéro', async () => {
+    poserVide()
+    faux.refusees = new Set(['emprunts'])
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />)
+    expect(await screen.findByText(/Les emprunts n’ont pas pu être lus/)).toBeTruthy()
+    expect(screen.queryByText('Aucun emprunt enregistré.')).toBeNull()
+    expect(tuile('Mensualités en cours (total)')).toBe('—')
+    expect(tuile('Capital restant dû (total)')).toBe('—')
+  })
+
+  it('des écritures de banque illisibles ne font pas une trésorerie à zéro', async () => {
+    poserVide()
+    faux.refusees = new Set(['ecritures_brouillon'])
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />)
+    expect(await screen.findByText('Les écritures de banque n’ont pas pu être lues en entier.')).toBeTruthy()
+    expect(tuile('Trésorerie actuelle (banque)')).toBe('—')
+  })
+
+  it('une création partie sans réponse : la fenêtre se ferme, la liste se relit, l’onglet dit « peut-être enregistré »', async () => {
+    poserVide()
+    faux.erreurCreation = { message: 'TypeError: Failed to fetch' }
+    render(<FinancementTab plan={PLAN_PAR_DEFAUT} ventesParLesFactures={false} dossierId="d" assujettiTva={false} modeComptable="tresorerie" />)
+    await act(async () => { (await screen.findByRole('button', { name: '+ Nouvel emprunt' })).click() })
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Nom'), { target: { value: 'Prêt véhicule' } })
+      fireEvent.change(screen.getByLabelText('Capital initial (€)'), { target: { value: '15000' } })
+      fireEvent.change(screen.getByLabelText('Taux annuel (%)'), { target: { value: '4.2' } })
+      fireEvent.change(screen.getByLabelText('Durée (mois)'), { target: { value: '48' } })
+    })
+    const lecturesAvant = faux.lues.filter((t) => t === 'emprunts').length
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvel emprunt' })).toBeNull())
+    const avis = await screen.findByText(/l’emprunt est peut-être enregistré/)
+    expect(avis.textContent).not.toMatch(/Failed to fetch/)
+    await waitFor(() => expect(faux.lues.filter((t) => t === 'emprunts').length).toBeGreaterThan(lecturesAvant))
+    expect(faux.creations).toHaveLength(1)
+  })
+
+  it('une situation calculée sur des pièces lues en partie : la fenêtre le dit, et rien ne se publie au client', async () => {
+    poserVide()
+    faux.pieces = [recette()]
+    faux.categories = [CATEGORIE]
+    faux.muet = { pieces: 0 }
+    const modale = await ouvrirLaSituation('2026-06-30', false)
+    expect(within(modale).getByText(/Les données du dossier bancaire n.ont pas pu être lues en entier/)).toBeTruthy()
+    expect(await within(modale).findByText(/La situation ne repose pas sur des lectures entières/)).toBeTruthy()
+    expect((within(modale).getByRole('button', { name: 'Publier cette situation' }) as HTMLButtonElement).disabled).toBe(true)
   })
 })

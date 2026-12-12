@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import {
-  COLONNES_RETENUES_DES_REPERES, PREVISIONNEL_CHANGE_DEPUIS, REPERE_CHANGE_DEPUIS, TABLES_DES_REPERES, VERSION_DES_REPERES_PREVUE,
+  COLONNES_RETENUES_DES_REPERES, PREVISIONNEL_CHANGE_DEPUIS, PREVISIONNEL_PEUT_ETRE_ENREGISTRE, REPERE_CHANGE_DEPUIS, TABLES_DES_REPERES, VERSION_DES_REPERES_PREVUE,
   enregistrerPosteAnnuel, enregistrerPostesCalcules, enregistrerPrevisionnel, enregistrerRepereAnnuel, phraseDesPostesRefuses,
   posteChangeDepuis, posteLu, repereLu,
 } from './versionDesReperes'
@@ -259,6 +259,40 @@ describe('enregistrerPrevisionnel', () => {
     expect(await enregistrerPrevisionnel('d1', valeurs, null)).toEqual({ message: PREVISIONNEL_CHANGE_DEPUIS, changee: true })
     faux.modification = { data: null, error: null }
     expect(await enregistrerPrevisionnel('d1', valeurs, previsionnel())).toEqual({ message: PREVISIONNEL_CHANGE_DEPUIS, changee: true })
+  })
+})
+
+// UNE RÉPONSE PERDUE SE RELIT (relecture adverse du 12/12/2026) : une écriture partie sans réponse (connexion coupée) a pu aboutir.
+// L'écran disait la phrase commune sans relire ; un second envoi, parti de la ligne d'avant, se heurtait alors à sa propre
+// écriture (« a changé depuis sa lecture »). L'issue demande désormais la relecture, et dit ce qui est peut-être enregistré.
+describe('une écriture partie sans réponse (connexion coupée)', () => {
+  const coupure = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+  const valeurs = { annee: 2024, chiffre_affaires: 61000, total_cotisations_sociales: 17000, resultat_net: null, source: 'saisie_manuelle' as const }
+
+  it('le repère, inséré ou modifié : relu, « peut-être enregistré », jamais l’anglais du navigateur', async () => {
+    faux.insertion = { references_annuelles: coupure }
+    const insere = await enregistrerRepereAnnuel('d1', valeurs, null)
+    expect(insere?.changee).toBe(true)
+    expect(insere?.message).toMatch(/s’est coupée avant la réponse : le repère de 2024 est peut-être enregistré/)
+    faux.modification = { data: null, error: coupure }
+    const modifie = await enregistrerRepereAnnuel('d1', valeurs, repere({ updated_at: 'v' }))
+    expect(modifie).toEqual(insere)
+    expect(modifie?.message).not.toMatch(/Load failed|n’a pas pu/)
+  })
+
+  it('le poste : relu, et nommé', async () => {
+    faux.insertion = { references_postes_annuels: coupure }
+    const refus = await enregistrerPosteAnnuel('d1', { annee: 2024, poste: 'Loyer', montant: 9600 }, null)
+    expect(refus?.changee).toBe(true)
+    expect(refus?.message).toMatch(/le poste « Loyer » de 2024 est peut-être enregistré/)
+  })
+
+  it('le prévisionnel : relu, sa phrase à lui', async () => {
+    faux.insertion = { previsionnels_bancaires: coupure }
+    const valeursPrev = { annee_reference: 2025, ca_reference: 1, charges_reference: 1, taux_croissance_ca: 0, taux_croissance_charges: 0, note_hypotheses: null }
+    expect(await enregistrerPrevisionnel('d1', valeursPrev, null)).toEqual({ message: PREVISIONNEL_PEUT_ETRE_ENREGISTRE, changee: true })
+    faux.modification = { data: null, error: coupure }
+    expect(await enregistrerPrevisionnel('d1', valeursPrev, previsionnel())).toEqual({ message: PREVISIONNEL_PEUT_ETRE_ENREGISTRE, changee: true })
   })
 })
 

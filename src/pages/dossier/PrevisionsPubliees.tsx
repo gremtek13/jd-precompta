@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { moisEnLettres } from '../../lib/echeancierClient'
 import {
@@ -83,7 +83,7 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
         p_dossier_id: dossierId, p_contenu: contenu, p_remplace_id: remplacee?.id ?? null,
       })
       setMessage(error
-        ? { genre: 'erreur', texte: `La prévision n’a pas été publiée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: echecDuGeste('La prévision n’a pas été publiée', error, 'refus de la base.') }
         : { genre: 'ok', texte: `La prévision établie le ${formatDate(contenu.etablie_le)} est publiée au client.` })
     } finally {
       await relire()
@@ -101,7 +101,7 @@ export default function PrevisionsPubliees({ dossierId, entree, moisAffiches, le
     try {
       const { error } = await supabase.rpc('retirer_prevision', { p_prevision_id: prevision.id })
       setMessage(error
-        ? { genre: 'erreur', texte: `La prévision n’a pas été retirée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: echecDuGeste('La prévision n’a pas été retirée', error, 'refus de la base.') }
         : { genre: 'ok', texte: `La prévision publiée le ${formatDate(prevision.publiee_le)} est retirée.` })
     } finally {
       await relire()
