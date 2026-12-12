@@ -17,6 +17,9 @@ const faux = vi.hoisted(() => ({
   // Le rôle d'un membre : une mise à jour que la base écarte sans erreur (aucune ligne écrite).
   roles: [] as unknown[],
   roleSansLigne: false,
+  // Les filtres de chaque retrait d'un membre (`cabinet_admins`), et une liste des dossiers lue en partie.
+  retraitsDeMembre: [] as Record<string, unknown>[],
+  partielle: false,
 }))
 
 vi.mock('../lib/supabase', async () => {
@@ -28,6 +31,7 @@ vi.mock('../lib/supabase', async () => {
         let operation: 'select' | 'insert' | 'delete' | 'update' = 'select'
         let insertion: Record<string, unknown> = {}
         const predicats: ReturnType<typeof predicatEq>[] = []
+        const filtres: Record<string, unknown> = {}
         Object.assign(c, {
           select: () => c,
           maybeSingle: () => c,
@@ -35,6 +39,7 @@ vi.mock('../lib/supabase', async () => {
           delete: () => { operation = 'delete'; return c },
           update: (valeur: Record<string, unknown>) => { operation = 'update'; faux.roles.push(valeur); return c },
           eq: (colonne: string, valeur: unknown) => {
+            filtres[colonne] = valeur
             if (colonne !== 'cabinet_id') predicats.push(predicatEq(colonne, valeur))
             return c
           },
@@ -43,6 +48,10 @@ vi.mock('../lib/supabase', async () => {
           then: (suite: (r: unknown) => unknown) => {
             if (operation !== 'select') {
               faux.ecritures += 1
+              if (table === 'cabinet_admins' && operation === 'delete') {
+                faux.retraitsDeMembre.push({ ...filtres })
+                return Promise.resolve({ data: { user_id: filtres.user_id }, error: null }).then(suite)
+              }
               if (operation === 'update') {
                 return Promise.resolve({ data: faux.roleSansLigne ? null : { user_id: 'u-comptable' }, error: null }).then(suite)
               }
@@ -64,7 +73,9 @@ vi.mock('../lib/supabase', async () => {
             const lignes: readonly unknown[] = table === 'cabinet_admins' ? [membre()]
               : table === 'dossiers' ? [dossier()]
                 : table === 'dossier_assignations' ? faux.assignations : []
-            return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)
+            // Lue en partie : les assignations reviennent sans total annoncé, donc sans garantie que ce soit tout.
+            const annonce = faux.partielle && table === 'dossier_assignations' ? null : lignes.length
+            return Promise.resolve({ data: lignes, error: null, count: annonce }).then(suite)
           },
         })
         return c
@@ -98,6 +109,8 @@ beforeEach(() => {
   faux.retraitSansLigne = false
   faux.roles = []
   faux.roleSansLigne = false
+  faux.retraitsDeMembre = []
+  faux.partielle = false
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -189,5 +202,47 @@ describe('EquipePage — relecture adverse du 12/12/2026', () => {
     await act(async () => { screen.getByRole('button', { name: '+ Ajouter un membre' }).click() })
     expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).value).toBe('')
     expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('EquipePage — trois restes de la relecture du 12/12/2026', () => {
+  it('sur une liste lue en partie, les cases d’assignation sont grisées, le disent, et n’écrivent rien', async () => {
+    // Comme l'onglet Accès : une affectation qu'on ne voit pas ne se juge pas, et une case cochée d'ici partirait d'une liste
+    // où le dossier, ou son assignation, peut manquer.
+    faux.partielle = true
+    faux.assignations = [assignation()]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const gerer = await screen.findByRole('button', { name: /dossiers? — gérer/ })
+    await act(async () => { gerer.click() })
+    const cases = screen.getAllByRole('checkbox', { name: 'Dossier fictif' }) as HTMLInputElement[]
+    expect(cases.length).toBeGreaterThan(0)
+    expect(cases.every((c) => c.disabled)).toBe(true)
+    expect(screen.getByText(/ne se changent pas d’ici avant sa relecture/)).toBeTruthy()
+    await act(async () => { fireEvent.click(cases[0]) })
+    expect(faux.ecritures).toBe(0)
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
+  it('« Retirer » vise le membre dans CE cabinet — la clé de `cabinet_admins` est (user_id, cabinet_id)', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    await act(async () => { retirer.click() })
+    expect(faux.retraitsDeMembre).toEqual([{ user_id: 'u-comptable', cabinet_id: 'cab1' }])
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
+  it('deux clics sur « Retirer » dans le même geste ne retirent qu’une fois, et ne disent aucun refus', async () => {
+    // Le second partait du même rendu : sa suppression ne trouvait plus la ligne, et l'écran disait « aucune ligne retirée »
+    // d'un membre que le premier venait de retirer.
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    await act(async () => { fireEvent.click(retirer); fireEvent.click(retirer) })
+    expect(faux.retraitsDeMembre).toHaveLength(1)
+    expect(alerte).not.toHaveBeenCalled()
   })
 })

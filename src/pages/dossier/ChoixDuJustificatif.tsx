@@ -102,7 +102,7 @@ export default function ChoixDuJustificatif({
                 )}
                 {trouvees > affichees.length && (
                   <p className="muted" role="note">
-                    {OPTIONS_AFFICHEES_AU_PLUS} affichées sur {trouvees} : affine la recherche pour trouver les autres.
+                    {OPTIONS_AFFICHEES_AU_PLUS} affichées sur {trouvees} : affinez la recherche pour trouver les autres.
                   </p>
                 )}
               </>

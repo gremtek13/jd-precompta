@@ -337,7 +337,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
         ) : messages.length === 0 ? (
           <p className="assistant-vide">
             Répond uniquement à partir des données déjà présentes dans ce dossier — ne modifie jamais
-            rien. Pose une question, par exemple « Pourquoi le compte 6251 a-t-il augmenté cette
+            rien. Posez une question, par exemple « Pourquoi le compte 6251 a-t-il augmenté cette
             année ? » ou « Quelles sont les anomalies de ce dossier ? ».
           </p>
         ) : (

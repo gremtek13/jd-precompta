@@ -4,7 +4,7 @@ import {
   soldesDeLaCaisse,
   type DossierDeLaCaisse, type EtatDeLaCaisse, type OperationDeLaCaisse, type SaisieDeCaisse,
 } from './caisse'
-import { MONTANT_ILLISIBLE, soldeAuJour } from './caisseEcran'
+import { MONTANT_ILLISIBLE_AU_CABINET, soldeAuJour } from './caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuRetrait,
   corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, horsDeLAnnee, jourLu, joursDuMois,
@@ -12,6 +12,7 @@ import {
   refusDuRetraitDuClient, retireesDuMois, saisieDuClient, saisieDuFormulaire, soldeLuAu, verdictDuFormulaire,
   confirmationDuMois, operationDuMois, verdictDuMoisDuClient,
   type DossierDuClient, type JourDeLaCaisseDuClient, type NatureDesRecettesLue, type OperationDuClient,
+  MONTANT_ILLISIBLE_DU_CLIENT,
 } from './caisseClient'
 import { motsDuCabinet } from './espaceVentes'
 import { PLAN_PAR_DEFAUT } from './planComptable'
@@ -518,7 +519,10 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     expect(verdictDuMoisDuClient([ligne('apport', '2026-03-02', '10'), ligne('apport', '2025-12-31', '10')], 2026, jours, synth))
       .toMatchObject({ etat: 'refuse', message: `Opération n° 2, du 31/12/2025 : ${horsDeLAnnee(2026)}` })
     expect(verdictDuMoisDuClient([ligne('apport', '2026-03-02', 'dix')], 2026, jours, synth))
-      .toEqual({ etat: 'illisible', message: `Opération n° 1 : ${MONTANT_ILLISIBLE}` })
+      .toEqual({ etat: 'illisible', message: `Opération n° 1 : ${MONTANT_ILLISIBLE_DU_CLIENT}` })
+    // Le client lit le montant illisible tutoyé ; le cabinet, vouvoyé (lib/caisseEcran.ts, relevé des impératifs du 12/12/2026).
+    expect(MONTANT_ILLISIBLE_DU_CLIENT).toContain('écris par exemple')
+    expect(MONTANT_ILLISIBLE_AU_CABINET).toContain('écrivez par exemple')
     expect(verdictDuMoisDuClient([ligne('recette', '', ''), ligne('apport', '', '  ')], 2026, jours, synth)).toEqual({ etat: 'vide' })
     // Une ligne vide AU MILIEU est une ligne : son rang la nomme.
     expect(verdictDuMoisDuClient([ligne('apport', '2026-03-02', '10'), ligne('apport', '', ''), ligne('apport', '2026-03-04', '10')], 2026, jours, synth))

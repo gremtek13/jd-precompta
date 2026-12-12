@@ -275,7 +275,7 @@ describe('venteDuMouvement et carteDeVente : la fiche', () => {
     expect(partielle).toEqual({
       etat: 'retenu',
       note: 'Les ventes facturées du dossier n’ont pas pu être lues en entier (les encaissements : refusée) : ce mouvement porte '
-        + 'peut-être l’encaissement d’une facture, et rien ne s’offre. Recharge la page.',
+        + 'peut-être l’encaissement d’une facture, et rien ne s’offre. Rechargez la page.',
     })
   })
 

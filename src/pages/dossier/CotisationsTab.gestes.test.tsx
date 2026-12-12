@@ -177,7 +177,7 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
       `L’échéance du 20/03/2026 est gardée, à sa date, et portée à ${formatMoney(2000)} appelés, dont ${formatMoney(750)} de CSG-CRDS. `
       + `Celle du 15/03/2026 (${formatMoney(1200)} appelés, dont ${formatMoney(450)} de CSG-CRDS) est retirée : aucun mouvement ne la paie. `
       + 'Son avis « regul.pdf » redevient non rattaché. '
-      + 'Ne réunis que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.',
+      + 'Ne réunissez que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.',
     )
     await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
 

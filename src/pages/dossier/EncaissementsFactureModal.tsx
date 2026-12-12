@@ -187,14 +187,14 @@ interface Manque {
 }
 
 // Ce qu'une lecture partielle coûte : la fenêtre ne montre alors ni reste, ni formulaire.
-const CONSEQUENCE = 'Rien n’est proposé : un reste ou une proposition bâtis sur une liste incomplète seraient faux. Rouvre cette fenêtre.'
+const CONSEQUENCE = 'Rien n’est proposé : un reste ou une proposition bâtis sur une liste incomplète seraient faux. Rouvrez cette fenêtre.'
 // Et celle des déclarations, qui décident de ce qui se retire, se déclare ou se contre-passe.
 const CONSEQUENCE_DECLARATIONS = 'Rien n’est proposé — ni enregistrer, ni retirer, ni déclarer, ni contre-passer : un '
   + 'encaissement déclaré qu’on ne verrait pas se retirerait, ou se déclarerait une seconde fois, et l’administration le '
-  + 'compterait deux fois. Rouvre cette fenêtre.'
+  + 'compterait deux fois. Rouvrez cette fenêtre.'
 // Et celle des statuts lus sur la plateforme du client, qui disent un refus de l'acheteur.
 const CONSEQUENCE_STATUTS = 'Rien n’est proposé — ni enregistrer, ni déclarer : un refus de l’acheteur qu’on ne verrait '
-  + 'pas laisserait proposer l’encaissement ou la déclaration d’une facture refusée. Rouvre cette fenêtre.'
+  + 'pas laisserait proposer l’encaissement ou la déclaration d’une facture refusée. Rouvrez cette fenêtre.'
 
 // `compteCaisse` : celui du plan du dossier, au cabinet ; nul pour le client, qui ne lit pas la caisse.
 async function lireDonnees(
@@ -818,7 +818,7 @@ export default function EncaissementsFactureModal(props: Props) {
           <p className="error-text">
             {espace === 'client'
               ? 'Cette facture n’a pas été retrouvée parmi celles de ton activité : rien n’est proposé. Ferme cette fenêtre et relis tes factures.'
-              : 'Cette facture n’a pas été retrouvée dans le dossier : rien n’est proposé. Rouvre l’onglet Factures.'}
+              : 'Cette facture n’a pas été retrouvée dans le dossier : rien n’est proposé. Rouvrez l’onglet Factures.'}
           </p>
         ) : (
           <Contenu

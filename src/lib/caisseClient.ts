@@ -4,13 +4,16 @@ import {
   type CategorieDeLaCaisse, type DossierDeLaCaisse, type EncaissementDeLaCaisse, type EtatDeLaCaisse, type RefusCaisse,
   type SaisieDeCaisse,
 } from './caisse'
-import { euros, lireLeMontantSaisi, MONTANT_ILLISIBLE, nomDeLOperation, soldeAuJour } from './caisseEcran'
+import { euros, lireLeMontantSaisi, nomDeLOperation, soldeAuJour } from './caisseEcran'
 import type { ModeleComptable } from './engagement'
 import { pourLEspace } from './espaceVentes'
 import { messageErreur } from './messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ROLES_COMPTABLES, type LibellesDuPlan, type PlanComptable, type PrefixesDuPlan } from './planComptable'
 import type { Dossier, OperationCaisse } from './types'
+
+// Le montant illisible, au client : celui de l'écran du cabinet (lib/caisseEcran.ts, `MONTANT_ILLISIBLE_AU_CABINET`) le vouvoie.
+export const MONTANT_ILLISIBLE_DU_CLIENT = 'Le montant n’est pas un nombre : écris par exemple 125,50 (négatif pour des espèces rendues).'
 
 // « MA CAISSE », CE QUE L'ÉCRAN DU PRATICIEN DIT ET ENVOIE (ligne 26.6, étape C12a ; MVP-D2, CAISSE-Q1, CAISSE2-Q1 à Q4). La
 // conception : HISTORIQUE.md, « LA CAISSE : LA SAISIE DU PRATICIEN ET LA PIÈCE RÉGLÉE PAR LA CAISSE — LA CONCEPTION REPRISE
@@ -320,7 +323,7 @@ export function verdictDuFormulaire(
   f: FormulaireDuClient, annee: number, jours: readonly JourDeLaCaisseDuClient[], dossier: DossierDeLaCaisse, remplace: string | null,
 ): VerdictDuClient {
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
-  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE }
+  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE_DU_CLIENT }
   const saisie = saisieDuFormulaire(f, jours)
   if (f.date.slice(0, 4) !== String(annee) || !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) {
     return { etat: 'refuse', message: horsDeLAnnee(annee), saisie }
@@ -378,7 +381,7 @@ export function verdictDuMoisDuClient(
   if (n === 0) return { etat: 'vide' }
   const operations: Record<string, unknown>[] = []
   for (let i = 0; i < n; i++) {
-    if (lireLeMontantSaisi(lignes[i].montant) === 'illisible') return { etat: 'illisible', message: `Opération n° ${i + 1} : ${MONTANT_ILLISIBLE}` }
+    if (lireLeMontantSaisi(lignes[i].montant) === 'illisible') return { etat: 'illisible', message: `Opération n° ${i + 1} : ${MONTANT_ILLISIBLE_DU_CLIENT}` }
     operations.push(operationDuMois(lignes[i], jours))
   }
   for (let i = 0; i < n; i++) {

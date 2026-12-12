@@ -451,7 +451,7 @@ export function venteDuMouvement(v: VentesDuReleve, ligne: MouvementClasse): Ven
     return {
       etat: 'retenu',
       note: `${classe ? `${classe.message} ` : ''}Les ventes facturées du dossier n’ont pas pu être lues en entier (${v.motif}) : `
-        + 'ce mouvement porte peut-être l’encaissement d’une facture, et rien ne s’offre. Recharge la page.',
+        + 'ce mouvement porte peut-être l’encaissement d’une facture, et rien ne s’offre. Rechargez la page.',
     }
   }
   if (classe) return { etat: 'retenu', note: classe.message }

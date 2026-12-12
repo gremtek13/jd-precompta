@@ -12,7 +12,7 @@ function ecrite(data: unknown, dossierId: string, remplaceId: string | null): Ad
   const ligne = data as Partial<AdresseReception> | null
   if (ligne == null || typeof ligne !== 'object' || typeof ligne.id !== 'string' || typeof ligne.identifiant !== 'string'
     || ligne.dossier_id !== dossierId || (ligne.remplace_id ?? null) !== remplaceId) {
-    throw new Error('La base n’a pas rendu l’adresse déclarée : relis-la avant de recommencer.')
+    throw new Error('La base n’a pas rendu l’adresse déclarée : relisez-la avant de recommencer.')
   }
   return ligne as AdresseReception
 }

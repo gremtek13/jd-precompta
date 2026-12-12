@@ -313,7 +313,7 @@ export default function TransmissionFactureModal(props: Props) {
     const ou = t.canal === 'superpdp'
       ? `sur Super PDP que ${nature} ${facture.numero ?? ''} n’y est pas (elle y porterait l’identifiant externe ${facture.id})`
       : `sur la plateforme (${t.hote}) que ${nature} ${facture.numero ?? ''} n’y est pas`
-    if (!window.confirm(`Abandonner cette transmission ? Vérifie d’abord ${ou}.\n\n`
+    if (!window.confirm(`Abandonner cette transmission ? ${espace === 'client' ? 'Vérifie' : 'Vérifiez'} d’abord ${ou}.\n\n`
       + 'Si elle y est et qu’elle repart, le client la recevra deux fois.')) return
     agir(`abandonner-${t.id}`, async () => {
       const { error } = await supabase.rpc('abandonner_transmission', { p_transmission_id: t.id })
@@ -376,12 +376,12 @@ export default function TransmissionFactureModal(props: Props) {
         {lectureRatee ? (
           // La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1).
           <p className="error-text" title={motifSelonLEspace(espace, lectureRatee).infobulle}>
-            {dire(motifSelonLEspace(espace, lectureRatee).texte)} On ne sait donc pas si elle est déjà partie : rien n’est proposé. Rouvre cette fenêtre.
+            {dire(motifSelonLEspace(espace, lectureRatee).texte)} On ne sait donc pas si elle est déjà partie : rien n’est proposé. {dire('Rouvrez cette fenêtre.')}
           </p>
         ) : statutsErreur ? (
           <p className="error-text">
             {dire('Les statuts de la facture lus sur la plateforme du client')} n’ont pas pu être lus en entier ({statutsErreur}). On ne
-            sait donc pas si l’acheteur l’a refusée : rien n’est proposé. Rouvre cette fenêtre.
+            sait donc pas si l’acheteur l’a refusée : rien n’est proposé. {dire('Rouvrez cette fenêtre.')}
           </p>
         ) : siennes == null || statuts == null ? (
           <p className="muted">Chargement…</p>

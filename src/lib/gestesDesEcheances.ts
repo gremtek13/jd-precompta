@@ -507,13 +507,13 @@ export function refusDeLaReunion(gardee: CotisationDeclaree, retiree: Cotisation
   }
   if ((gardee.montant_csg_crds == null) !== (retiree.montant_csg_crds == null)) {
     const sans = gardee.montant_csg_crds == null ? gardee : retiree
-    return `La CSG-CRDS de l’échéance du ${formatDate(sans.echeance)} n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.`
+    return `La CSG-CRDS de l’échéance du ${formatDate(sans.echeance)} n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunissez.`
   }
   // La part réunie sous la borne de la base (`cotisations_declarees_part_regularisation_bornee`) : la somme de deux parts
   // de même signe que leurs appels y reste ; un appel et un versé de signes contraires pourraient l'en faire sortir.
   const reunies = valeursReunies(gardee, retiree)
   if (reunies.part_regularisation != null && Math.abs(centimes(reunies.part_regularisation)) > Math.abs(centimes(reunies.montant_appele))) {
-    return `La part de régularisation réunie (${formatMoney(Math.abs(reunies.part_regularisation))}) dépasserait le montant appelé réuni (${formatMoney(Math.abs(reunies.montant_appele))}) : corrigez les parts avec « Modifier », puis réunis.`
+    return `La part de régularisation réunie (${formatMoney(Math.abs(reunies.part_regularisation))}) dépasserait le montant appelé réuni (${formatMoney(Math.abs(reunies.montant_appele))}) : corrigez les parts avec « Modifier », puis réunissez.`
   }
   return null
 }
@@ -589,8 +589,8 @@ export function confirmationDeLaReunion(
     : ''
   // L'organisme dit des deux côtés, et le même (deux organismes dits et différents se refusent) : l'application le connaît.
   const organisme = gardee.organisme != null && gardee.organisme === retiree.organisme
-    ? ` Toutes deux disent ${descriptionDite({ organisme: gardee.organisme })} : ne les réunis que si un même prélèvement les paie.`
-    : ' Ne réunis que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.'
+    ? ` Toutes deux disent ${descriptionDite({ organisme: gardee.organisme })} : ne les réunissez que si un même prélèvement les paie.`
+    : ' Ne réunissez que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.'
   return `L’échéance du ${formatDate(gardee.echeance)} est gardée, à sa date, et portée à ${montantsDits(v)}.${perdue}${partPerdue} `
     + `Celle du ${formatDate(retiree.echeance)} (${montantsDits(retiree)}) est retirée : aucun mouvement ne la paie.`
     + (avisDeLaRetiree ? ` Son avis « ${avisDeLaRetiree} » redevient non rattaché.` : '')

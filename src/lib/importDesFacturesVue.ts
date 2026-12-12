@@ -165,7 +165,7 @@ export function premierDuMois(mois: string): string | null {
 export function refusDeLaDateDeReprise(etat: EtatDeLImport, mois: string, chefDuCabinet: boolean): string | null {
   if (!chefDuCabinet) return 'Seul le chef du cabinet pose la date de reprise des factures d’un dossier.'
   const jour = premierDuMois(mois)
-  if (jour === null) return 'La date de reprise est le premier jour d’un mois, de 2000 à 2099 : choisis le mois.'
+  if (jour === null) return 'La date de reprise est le premier jour d’un mois, de 2000 à 2099 : choisissez le mois.'
   if (!etat.bascule || etat.basculeLe === null) return IMPORT_SANS_BASCULE
   if (jour > etat.basculeLe) {
     return `La date de reprise, le ${jjmmaaaa(jour)}, suit le jour de la bascule (le ${jjmmaaaa(etat.basculeLe)}) : elle est au plus tard le premier jour du mois de la bascule.`

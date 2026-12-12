@@ -66,6 +66,11 @@ export default function EquipePage() {
   const roleEnCours = useRef(false)
   const [roleEnVol, setRoleEnVol] = useState(false)
   const [assignationEnVol, setAssignationEnVol] = useState(false)
+  // Le verrou du retrait d'un membre, posé avant la confirmation et relâché après la relecture : deux clics du même geste
+  // partaient du même rendu, et la seconde suppression, ne trouvant plus la ligne, disait « aucune ligne retirée » d'un membre
+  // que la première venait de retirer.
+  const retraitEnCours = useRef(false)
+  const [retraitEnVol, setRetraitEnVol] = useState(false)
 
   // Fermer la fenêtre d'ajout l'abandonne : la saisie s'efface — le mot de passe, en clair, restait dans l'état de la page et
   // reparaissait à la réouverture, alors que la question d'Échap disait la saisie perdue.
@@ -219,15 +224,24 @@ export default function EquipePage() {
     }
   }
 
+  // Le retrait d'un membre : visé dans CE cabinet, la clé de `cabinet_admins` étant (user_id, cabinet_id) — par son seul
+  // `user_id`, il retirait aussi le compte d'un autre cabinet que la RLS laisserait voir (un super-administrateur) ; il lit la
+  // ligne retirée, et une ligne que la base écarte sans erreur se dit.
   async function retirer(m: CabinetAdmin) {
-    if (!window.confirm(`Retirer ${m.email ?? 'ce membre'} du cabinet ? Son compte de connexion n'est pas supprimé, seul son accès l'est.`)) return
-    const { data: retire, error: erreurRetrait } = await supabase.from('cabinet_admins').delete().eq('user_id', m.user_id).select('user_id').maybeSingle()
-    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    if (error) {
-      window.alert(error.message)
-      return
+    if (!monCabinetId || retraitEnCours.current) return
+    retraitEnCours.current = true
+    setRetraitEnVol(true)
+    try {
+      if (!window.confirm(`Retirer ${m.email ?? 'ce membre'} du cabinet ? Son compte de connexion n'est pas supprimé, seul son accès l'est.`)) return
+      const { data: retire, error: erreurRetrait } = await supabase.from('cabinet_admins').delete()
+        .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
+      const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (error) window.alert(error.message)
+      await load()
+    } finally {
+      retraitEnCours.current = false
+      setRetraitEnVol(false)
     }
-    load()
   }
 
   function dossiersAssignesA(userId: string): Set<string> {
@@ -238,7 +252,8 @@ export default function EquipePage() {
     // Le verrou des cases d'assignation, posé avant l'appel et relâché APRÈS la relecture : deux clics du même geste partaient
     // tous deux de l'état d'avant le premier, et la seconde insertion, refusée par l'unicité, disait « n'a pas pu être
     // ajoutée » d'une assignation faite.
-    if (assignationEnCours.current) return
+    // Sur une liste lue en partie, rien ne s'écrit d'ici (la case est grisée) : un dossier ou une assignation peut manquer.
+    if (assignationEnCours.current || lectureIncomplete !== null) return
     assignationEnCours.current = true
     setAssignationEnVol(true)
     try {
@@ -342,7 +357,7 @@ export default function EquipePage() {
                   <td className="td-actions">
                     {soiSansAutreChef
                       ? <span className="muted">{SEUL_CHEF_DU_CABINET}</span>
-                      : <button type="button" className="btn btn-danger btn-sm" onClick={() => retirer(m)}>Retirer</button>}
+                      : <button type="button" className="btn btn-danger btn-sm" disabled={retraitEnVol} onClick={() => { void retirer(m) }}>Retirer</button>}
                   </td>
                 </tr>
                 )
@@ -414,8 +429,15 @@ export default function EquipePage() {
         <div style={overlayStyle}>
           <CarteDeFenetre fermeture={{ fermer: () => setGestionDossiersDe(null), enCours: false, saisieModifiee: null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-dossiers-assignes" style={{ width: 'min(420px, 92vw)', maxHeight: '80vh', overflowY: 'auto' }}>
             <h2 id="fenetre-dossiers-assignes" style={{ marginTop: 0 }}>Dossiers assignés à {gestionDossiersDe.email}</h2>
+            {/* Comme l'onglet Accès : sur une liste lue en partie, les cases se grisent — une affectation qu'on ne voit pas ne se
+                juge pas, et le bandeau de la page dit ce qui manque. */}
+            {lectureIncomplete !== null && (
+              <p className="muted" role="note">
+                L’équipe et ses affectations n’ont pas été lues en entier : les affectations ne se changent pas d’ici avant sa relecture.
+              </p>
+            )}
             {dossiers.length === 0 ? (
-              <p className="muted">Aucun dossier dans ce cabinet.</p>
+              <p className="muted">{lectureIncomplete !== null ? 'Aucun dossier lu.' : 'Aucun dossier dans ce cabinet.'}</p>
             ) : (
               <div>
                 {dossiers.map((d) => {
@@ -425,7 +447,7 @@ export default function EquipePage() {
                       <input
                         type="checkbox"
                         checked={assigne}
-                        disabled={assignationEnVol}
+                        disabled={assignationEnVol || lectureIncomplete !== null}
                         onChange={() => { void toggleAssignation(gestionDossiersDe.user_id, d.id, assigne) }}
                       />
                       {d.nom}

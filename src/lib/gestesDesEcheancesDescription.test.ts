@@ -119,7 +119,7 @@ describe('« Réunir »', () => {
       `L’échéance du 20/03/2026 est gardée, à sa date, et portée à ${formatMoney(962)} appelés, dont ${formatMoney(360)} de CSG-CRDS. `
       + 'Sa description « Urssaf, provisionnelle, 2026 » devient « Urssaf » : seul reste ce que les deux disent à l’identique. '
       + `Celle du 20/03/2026 (${formatMoney(162)} appelés, dont ${formatMoney(60)} de CSG-CRDS) est retirée : aucun mouvement ne la paie. `
-      + 'Toutes deux disent Urssaf : ne les réunis que si un même prélèvement les paie.',
+      + 'Toutes deux disent Urssaf : ne les réunissez que si un même prélèvement les paie.',
     )
     // Une description commune ne perd rien, et ne se nomme pas ; un organisme non dit garde l'avertissement d'hier.
     const pareille = confirmationDeLaReunion(decrite, autre({ organisme: 'urssaf', annee_payee: 2026, nature: 'provisionnelle' }), null)

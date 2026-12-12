@@ -296,7 +296,7 @@ export default function ConnexionBancaireCard({
 
       {environnement === 'SANDBOX' && (
         <p className="muted">
-          Bac à sable : la banque et ses mouvements sont <strong>fictifs</strong>. Ne les importe que dans un dossier d'essai.
+          Bac à sable : la banque et ses mouvements sont <strong>fictifs</strong>. Ne les importez que dans un dossier d'essai.
         </p>
       )}
 

@@ -10,9 +10,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 // ajoutée ou retirée dans un fichier excepté se voit aussi, et une exception qui ne tutoie plus est une faute (elle se
 // retire). Un plancher sur le nombre de fichiers lus distingue « aucune faute » d'« aveugle ».
 //
-// LIMITE ADMISE : le scanner lit le mot, pas la phrase. Il ne voit pas un impératif à la deuxième personne du singulier
-// (« Recharge la page », « Choisis ») ni un accord (« que tu as importé » ne porte qu'un « tu »), qui ne se lisent qu'à la
-// relecture d'une demande de fusion ; et il laisse passer un tutoiement écrit en morceaux (`'t' + 'es'`).
+// LIMITE ADMISE : le scanner lit le mot, pas la phrase. L'impératif à la deuxième personne du singulier (« Recharge la page »,
+// « ne demande pas ») a son propre relevé, plus bas, sur une liste fermée de formes en tête de phrase ; un impératif hors de
+// cette liste ou au milieu d'une phrase (« …, ou retire la ligne »), et un accord (« que tu as importé » ne porte qu'un « tu »),
+// ne se lisent qu'à la relecture d'une demande de fusion ; il laisse passer un tutoiement écrit en morceaux (`'t' + 'es'`).
 // Une chaîne d'un fichier excepté qui sert AUSSI le cabinet n'est pas couverte : les écrans des deux espaces portent un
 // paramètre `espace`, et la branche du cabinet y est écrite ailleurs que dans les lignes comptées ici.
 
@@ -273,5 +274,220 @@ describe('l’espace du cabinet vouvoie', () => {
     expect(reel).toBe(nombre)
     const plus = lire([{ chemin, texte: `${texte}\nexport const planteAjoutee = 'ton cabinet'\n` }]).length
     expect(plus).toBe(nombre + 1)
+  })
+})
+
+// ── Les impératifs à la deuxième personne du singulier ────────────────────────────────────────────────────────────────────
+//
+// Le relevé des pronoms ne voit pas « Recharge la page » ni « ne demande pas au client » : deux relectures du 12/12/2026 en ont
+// trouvé par hasard dans des textes du cabinet. Ce second relevé lit, dans les mêmes nœuds, une LISTE FERMÉE de formes de
+// l'impératif singulier (`IMPERATIFS`, et leurs formes à trait d'union : « relis-la », « retire-le ») là où une phrase commence :
+// en tête d'une chaîne qui n'est pas la suite d'une concaténation, ou après « . », « ! », « ? », « : », « ; », « ( »,
+// « « », « puis » et « sinon », précédées ou non de « ne » et de leurs pronoms (« ne les importe »). Il ne lit pas « et » ni
+// « ou » : « Le cabinet confirme le régime, ou corrige le statut » est un indicatif. Une forme hors de la liste passe (la liste
+// part de ce que le balayage du 12/12/2026 a trouvé, plus les verbes fréquents des écrans) ; une forme qui est aussi un nom ou un
+// adjectif (« Note », « Copie », « Sauvegarde », « Vide », « Passe », « Garde », « Valide ») n'y entre pas.
+//
+// Ne sont PAS lus : les fichiers dont le tutoiement est voulu en entier (les écrans et les modules du client, les écrans sans
+// espace, les consignes au modèle : leurs exceptions ci-dessus), et, partout, la branche du client d'une condition sur l'espace
+// (`espace === 'client' ? … : …`, `espace === 'client' && …`). Une exception porte sa raison et son nombre exact, comme
+// celles des pronoms.
+
+const IMPERATIFS = [
+  'affine', 'ajoute', 'annule', 'appelle', 'associe', 'attends', 'autorise', 'change', 'choisis', 'clique', 'coche', 'complète',
+  'confirme', 'consulte', 'contacte', 'convertis', 'corrige', 'crée', 'décoche', 'défais', 'définis', 'demande', 'dépose',
+  'désigne', 'dis', 'écris', 'enregistre', 'envoie', 'essaie', 'essaye', 'établis', 'fais', 'génère', 'importe', 'indique',
+  'laisse', 'lis', 'mets', 'modifie', 'ouvre', 'pose', 'précise', 'prends', 'préviens', 'range', 'rapproche', 'rattache',
+  'recharge', 'réduis', 'réécris', 'refais', 'regarde', 'régénère', 'relance', 'relis', 'remets', 'remplace', 'remplis', 'rends',
+  'renseigne', 'renvoie', 'reprends', 'réessaie', 'réessaye', 'ressaisis', 'retire', 'réunis', 'rouvre', 'saisis',
+  'sélectionne', 'supprime', 'télécharge', 'transmets', 'utilise', 'vérifie', 'vois',
+] as const
+
+const DEBUT_DE_PHRASE = String.raw`(?:^\s*|[.!?:;(«]\s*|(?<![\p{L}\p{N}_])(?:puis|sinon,?)\s+)`
+const NEGATION = String.raw`(?:ne\s+(?:(?:le|la|les|lui|leur|y|en|l['’])\s*){0,3})?`
+const IMPERATIF = new RegExp(
+  `${DEBUT_DE_PHRASE}${NEGATION}((?:${IMPERATIFS.join('|')})(?:-(?:le|la|les|lui|leur|en|y|moi))?)(?![\\p{L}\\p{N}_’'-])`, 'giu',
+)
+
+// La branche du client d'une condition sur l'espace : son tutoiement est voulu. La condition se lit `espace === 'client'`
+// (ou `!== 'cabinet'`), ou par le booléen que les écrans des deux espaces en tirent (`client`, `auCabinet`).
+const VERS_LE_CLIENT = /===\s*['"]client['"]|!==\s*['"]cabinet['"]|^!?\s*(?:client|estClient|espaceClient)$|^!\s*auCabinet$/
+const VERS_LE_CABINET = /!==\s*['"]client['"]|===\s*['"]cabinet['"]|^auCabinet$|^!\s*client$/
+function brancheDuClient(n: ts.Node, sf: ts.SourceFile): boolean {
+  for (let enfant: ts.Node = n, p = n.parent; p; enfant = p, p = p.parent) {
+    if (ts.isConditionalExpression(p)) {
+      const condition = p.condition.getText(sf).trim()
+      const nie = /^!\s*(?:client|estClient|espaceClient)$/.test(condition)
+      if (enfant === p.whenTrue && VERS_LE_CLIENT.test(condition) && !nie) return true
+      if (enfant === p.whenFalse && (VERS_LE_CABINET.test(condition) || nie)) return true
+    }
+    if (ts.isBinaryExpression(p) && p.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken && enfant === p.right) {
+      const gauche = p.left.getText(sf).trim()
+      if (VERS_LE_CLIENT.test(gauche) && !/^!\s*(?:client|estClient|espaceClient)$/.test(gauche)) return true
+    }
+  }
+  return false
+}
+
+// La tête d'une chaîne ne commence une phrase que si la chaîne ne continue pas une concaténation, ni un gabarit, ni un texte JSX.
+function teteEnDebutDePhrase(n: ts.Node): boolean {
+  // Le premier texte d'un élément JSX commence sa phrase ; un texte qui suit une expression ou un élément la continue.
+  if (ts.isJsxText(n)) return ts.isJsxElement(n.parent) && n.parent.children[0] === n
+  if (ts.isTemplateMiddle(n) || ts.isTemplateTail(n)) return false
+  const p = n.parent
+  const porteur = ts.isTemplateHead(n) ? p : n
+  const parent = porteur.parent
+  return !(parent && ts.isBinaryExpression(parent) && parent.operatorToken.kind === ts.SyntaxKind.PlusToken && parent.right === porteur)
+}
+
+function lireLesImperatifs(sources: readonly Source[]): Trouvaille[] {
+  const trouvees: Trouvaille[] = []
+  for (const { chemin, texte } of sources) {
+    const sf = ts.createSourceFile(chemin, texte, ts.ScriptTarget.Latest, true, chemin.endsWith('.tsx') ? ts.ScriptKind.TSX : ts.ScriptKind.TS)
+    const juger = (n: ts.Node, t: string) => {
+      // Un mot seul (`'retire'`, `'confirme'`) est une valeur du code, jamais une phrase.
+      if (!/\s/.test(t.trim()) || brancheDuClient(n, sf)) return
+      const lu = teteEnDebutDePhrase(n) ? t : `x${t}`
+      for (const m of lu.matchAll(IMPERATIF)) {
+        trouvees.push({ chemin, ligne: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, texte: m[1] })
+      }
+    }
+    const visiter = (n: ts.Node): void => {
+      if (ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) {
+        if (!(ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent))) juger(n, n.text)
+      } else if (ts.isTemplateHead(n) || ts.isTemplateMiddle(n) || ts.isTemplateTail(n) || ts.isJsxText(n)) juger(n, n.text)
+      ts.forEachChild(n, visiter)
+    }
+    visiter(sf)
+  }
+  return trouvees
+}
+
+// Les fichiers dont le tutoiement est voulu EN ENTIER : ceux des exceptions des pronoms, hors des écrans des deux espaces (lus,
+// leur branche du client écartée) et des gabarits de la base (lus, ci-dessous).
+const TUTOIEMENT_VOULU = new Set(EXCEPTIONS.filter(([, , raison]) => raison !== BRANCHE_CLIENT && raison !== SQL).map(([chemin]) => chemin))
+
+const SQL_IMPERATIF = 'refus recopié du `raise exception` d’une fonction de la base, que son test confronte au texte exporté : '
+  + 'il se vouvoiera par la migration des refus qui tutoient (VOUV-Q1 et Q2 (A)), pas ici'
+const DESCRIPTION = 'indicatif à la troisième personne : la pastille ou l’infobulle dit ce que le bouton ou la ligne fait, ce n’est pas un ordre'
+const NOM = 'un nom en tête de libellé (« Demande « … » », « Relance des clients du client »), pas un verbe'
+const BRANCHE_CLIENT_SANS_CONDITION = 'texte du client sous une condition qui ne nomme pas l’espace (`onAdresseUpdated` : seul l’écran du client ne la passe pas)'
+const AU_CLIENT = 'texte que seul le client lit (`aideDuClient`, `finDuRetraitDuClient`), sans pronom : tutoiement voulu'
+
+// Chaque exception : le fichier, le nombre EXACT d'impératifs lus, sa raison.
+const EXCEPTIONS_IMPERATIFS: ReadonlyArray<readonly [string, number, string]> = [
+  // SQL_IMPERATIF
+  ['src/lib/affectationBanque.ts', 2, SQL_IMPERATIF],
+  ['src/lib/compteDeBilan.ts', 3, SQL_IMPERATIF],
+  ['src/lib/cotisationPersonnelle.ts', 1, SQL_IMPERATIF],
+  ['src/lib/cotisationRapprochee.ts', 1, SQL_IMPERATIF],
+  ['src/lib/echeanceEmprunt.ts', 1, SQL_IMPERATIF],
+  ['src/lib/hausseDuChiffreDAffaires.ts', 2, SQL_IMPERATIF],
+  ['src/lib/lettrage.ts', 2, SQL_IMPERATIF],
+  ['src/lib/liquidationTva.ts', 1, SQL_IMPERATIF],
+  ['src/lib/parametresDesCotisations.ts', 1, SQL_IMPERATIF],
+  ['src/lib/reglagesDExport.ts', 1, SQL_IMPERATIF],
+  ['src/lib/reglementGroupe.ts', 4, SQL_IMPERATIF],
+  ['src/lib/sensDesReglesIgnorees.ts', 1, SQL_IMPERATIF],
+  ['src/lib/situationsPubliees.ts', 1, SQL_IMPERATIF],
+  ['src/lib/validationDeLaFacture.ts', 1, SQL_IMPERATIF],
+  ['src/lib/ventilationBanque.ts', 3, SQL_IMPERATIF],
+  ['src/lib/paiementParLaCaisse.ts', 6, SQL_IMPERATIF],
+  // DESCRIPTION
+  ['src/pages/dossier/CaisseTab.tsx', 1, DESCRIPTION],
+  ['src/pages/dossier/DocumentsTab.tsx', 1, DESCRIPTION],
+  ['src/pages/dossier/PiecesTab.tsx', 1, DESCRIPTION],
+  ['src/pages/dossier/EncaissementsFactureModal.tsx', 1, DESCRIPTION],
+  ['src/lib/affectationEcran.ts', 1, DESCRIPTION],
+  ['src/lib/previsionnelles.ts', 3, DESCRIPTION],
+  ['src/lib/revisionPreuves.ts', 1, DESCRIPTION],
+  ['src/lib/ventesJumelles.ts', 1, DESCRIPTION],
+  // NOM
+  ['src/pages/dossier/DemandesAuClient.tsx', 1, NOM],
+  ['src/lib/lettresDeMissionVue.ts', 1, NOM],
+  // BRANCHE_CLIENT, hors d'une condition sur l'espace
+  ['src/pages/dossier/FactureFormModal.tsx', 1, BRANCHE_CLIENT_SANS_CONDITION],
+  // AU_CLIENT
+  ['src/lib/correctionDuPaiement.ts', 2, AU_CLIENT],
+  ['src/lib/coupureDuReseau.ts', 2, 'la clé `client` de GESTES_COUPES, que seul l’espace du praticien lit : tutoiement voulu'],
+]
+
+describe('l’espace du cabinet vouvoie : les impératifs', () => {
+  let sources: Source[] = []
+  let trouvees: Trouvaille[] = []
+  beforeAll(() => {
+    sources = laSource()
+    trouvees = lireLesImperatifs(sources.filter((s) => !TUTOIEMENT_VOULU.has(s.chemin)))
+  }, 120_000)
+
+  it('le relevé lit les fichiers du cabinet, et n’est pas aveugle (plancher)', () => {
+    expect(sources.length - TUTOIEMENT_VOULU.size).toBeGreaterThan(600)
+    expect(TUTOIEMENT_VOULU.has('src/pages/dossier/BanqueTab.tsx')).toBe(false)
+    expect(TUTOIEMENT_VOULU.has('src/pages/ClientBanque.tsx')).toBe(true)
+    expect(TUTOIEMENT_VOULU.has('src/pages/dossier/FactureFormModal.tsx')).toBe(false)
+    // Les exceptions comptent : la source les porte encore.
+    expect(trouvees.length).toBeGreaterThanOrEqual(EXCEPTIONS_IMPERATIFS.reduce((s, [, n]) => s + n, 0))
+  })
+
+  it('aucun impératif tutoyé hors des fichiers exceptés, et chaque exception garde son nombre exact', () => {
+    const parFichier = new Map<string, Trouvaille[]>()
+    for (const t of trouvees) {
+      const liste = parFichier.get(t.chemin)
+      if (liste) liste.push(t)
+      else parFichier.set(t.chemin, [t])
+    }
+    const exceptes = new Map(EXCEPTIONS_IMPERATIFS.map(([chemin, nombre]) => [chemin, nombre] as const))
+    const fautes: string[] = []
+    for (const [chemin, liste] of parFichier) {
+      const permis = exceptes.get(chemin)
+      if (permis === undefined) fautes.push(...liste.map((t) => `${chemin}:${t.ligne} « ${t.texte} »`))
+      else if (liste.length !== permis) fautes.push(`${chemin} : ${liste.length} impératifs, ${permis} permis — ${liste.map((t) => `${t.ligne} « ${t.texte} »`).join(', ')}`)
+    }
+    for (const [chemin, nombre] of exceptes) {
+      if (!parFichier.has(chemin)) fautes.push(`${chemin} : exception de ${nombre} qui ne tutoie plus — la retirer`)
+    }
+    expect(fautes).toEqual([])
+  })
+
+  it('chaque exception existe dans la source, une seule fois, hors des fichiers au tutoiement voulu, avec une raison', () => {
+    const chemins = new Set(sources.map((s) => s.chemin))
+    const vus = new Set<string>()
+    for (const [chemin, nombre, raison] of EXCEPTIONS_IMPERATIFS) {
+      expect(chemins.has(chemin), chemin).toBe(true)
+      expect(TUTOIEMENT_VOULU.has(chemin), chemin).toBe(false)
+      expect(vus.has(chemin), `${chemin} deux fois`).toBe(false)
+      vus.add(chemin)
+      expect(nombre, chemin).toBeGreaterThan(0)
+      expect(raison.length, chemin).toBeGreaterThan(20)
+    }
+  })
+
+  it('défaut planté : un impératif en tête de phrase est vu, dans une chaîne, un gabarit ou du JSX', () => {
+    const planter = (texte: string) => lireLesImperatifs([{ chemin: 'src/pages/Plante.tsx', texte }]).map((t) => t.texte)
+    expect(planter('const a = "Rien ne s’offre. Recharge la page."')).toEqual(['Recharge'])
+    expect(planter('const a = "Elle a la forme d’un bordereau : ne demande pas au client de la renvoyer"')).toEqual(['demande'])
+    expect(planter('const a = `La base n’a pas rendu l’adresse ${x} : relis-la avant de recommencer.`')).toEqual(['relis-la'])
+    expect(planter('export const F = () => <p>Bac à sable. Ne les importe que dans un dossier d’essai ; puis choisis le mois.</p>')).toEqual(['importe', 'choisis'])
+    expect(planter('const a = "Saisis le montant"')).toEqual(['Saisis'])
+  })
+
+  it('défaut planté : ni un indicatif, ni la suite d’une concaténation, ni un vouvoiement, ni la branche du client ne sont vus', () => {
+    const planter = (texte: string) => lireLesImperatifs([{ chemin: 'src/pages/Plante.tsx', texte }]).map((t) => t.texte)
+    expect(planter('const a = "Le cabinet confirme le régime, ou corrige le statut, et retire son écriture."')).toEqual([])
+    expect(planter('const a = "Les situations ne se publient ni ne se " + "retire avant leur relecture."')).toEqual([])
+    expect(planter('const a = "Rechargez la page : relisez-la, puis choisissez le mois."')).toEqual([])
+    expect(planter('const a = espace === \'client\' ? \'Laisse vide.\' : \'Laissez vide.\'')).toEqual([])
+    expect(planter('const a = espace !== \'client\' ? \'Laissez vide.\' : \'Laisse vide.\'')).toEqual([])
+    expect(planter('export const F = () => <p>{espace === \'client\' && \'Recharge la page.\'}</p>')).toEqual([])
+    expect(planter('export const F = () => <p>{x} retire la ligne</p>')).toEqual([])
+    expect(planter('// Recharge la page.\nconst a = 1')).toEqual([])
+    expect(planter('const a = "Note de frais ; Copie des fichiers ; Sauvegarde ; Vide : recalculé"')).toEqual([])
+  })
+
+  it('défaut planté : le comptage d’une exception se lit — un impératif de plus est une faute', () => {
+    const [chemin, nombre] = EXCEPTIONS_IMPERATIFS[0]
+    const texte = readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8')
+    expect(lireLesImperatifs([{ chemin, texte }]).length).toBe(nombre)
+    expect(lireLesImperatifs([{ chemin, texte: `${texte}\nexport const planteAjoute = 'Rien ne part : recharge la page.'\n` }]).length).toBe(nombre + 1)
   })
 })

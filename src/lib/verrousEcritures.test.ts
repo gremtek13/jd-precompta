@@ -275,22 +275,22 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
   suppression: {
-    // 7 depuis que `FilCommentaires.retirer`, `AssistantTab.supprimerConversation`, `BanqueTab.retirerRegleAffectation` et
+    // 6 depuis que `FilCommentaires.retirer`, `AssistantTab.supprimerConversation`, `BanqueTab.retirerRegleAffectation` et
     // `retirerRegle` (sous `sousVerrou`), `FichePiece.handleDelete` (sous le verrou de l'enregistrement) et
     // `MouvementsModal.supprimer` (sous celui de l'ajout) portent le leur (relecture du 12/12/2026 : chacun lit la ligne
     // retirée, et deux clics du même rendu, établis par leurs tests d'écran, disaient un refus d'une ligne bien partie),
     // avec `FinancementTab.supprimer` et `AccesTab.revoke`, corrigés le même jour par la relecture de leur écran.
-    // Reste ici un retrait qui LIT sa ligne et porte le même défaut : `EquipePage.retirer` ; son verrou le sortira d'ici.
+    // puis `EquipePage.retirer`, visé dans son cabinet et sous son verrou.
     // 15 depuis que `EstimationTab.supprimerReference` et `supprimerPoste` passent le verrou des repères (relecture adverse du
     // 12/12/2026 : le retrait lit la ligne retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus) ;
     // 17 depuis que `DocumentsTab.supprimer` porte le sien (la fiche d'un document dans le volet, 16/11/2026) ; 20 depuis
     // que `PiecesTab.deleteSelection` porte son verrou (les écritures du navigateur, 09/10/2026) ; 19 depuis
     // que `FacturesTab.supprimer` porte le sien (espace client, étape P2 : la suppression d'un brouillon par la base) ; 18
     // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b).
-    nombre: 7,
+    nombre: 6,
     raison: 'Ne fait que supprimer (ou réécrire par clé) SANS lire la ligne retirée : le second envoi ne trouve plus rien, '
       + 'sans erreur, et l’écran relit. Un retrait qui lit sa ligne (`AUCUNE_LIGNE_RETIREE`) dit un refus au second envoi : '
-      + 'il porte un verrou — celui qui reste ici l’attend (voir le commentaire).',
+      + 'il porte un verrou.',
   },
   session: {
     // 1 depuis que `Login.handleSubmit` porte son verrou (relecture adverse du 27/11/2026 : chaque essai compte dans le débit du
