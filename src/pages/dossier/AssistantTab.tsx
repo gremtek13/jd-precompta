@@ -4,7 +4,7 @@ import { useAuth } from '../../context/AuthContext'
 import { formatDate } from '../../lib/format'
 import { formatUsd } from '../../lib/coutsApi'
 import { AVERTISSEMENT_CONSOMMATION_NON_NOTEE, CONSOMMATION_TENUE_PAR_LA_FONCTION } from '../../lib/consommationDeLAssistant'
-import { extraireErreurFonction } from '../../lib/invokeErreur'
+import { MOTS_DES_ERREURS_DE_L_ASSISTANT, historiqueEnvoye, messageDErreurDeLAssistant, refusDeLaQuestion } from '../../lib/assistantDuNavigateur'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -64,7 +64,18 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   // dans le plafond du cabinet. Relâché à la réponse : le fil montre ce qu'elle a rendu, il ne relit rien.
   const envoiEnCours = useRef(false)
   const zoneRef = useRef<HTMLTextAreaElement>(null)
+  // Le focus rendu au champ après la réponse. `focus()` dans le `finally` visait un champ encore DÉSACTIVÉ (`disabled={loading}`,
+  // relâché au rendu suivant) : le navigateur l'ignorait, et le cabinet devait recliquer dans le champ à chaque question. Rendu
+  // après le rendu qui le réactive, et seulement si le focus n'est pas parti ailleurs entre-temps (relecture du 12/12/2026).
+  const [focusDemande, setFocusDemande] = useState(0)
+  const racineRef = useRef<HTMLDivElement>(null)
   const historiqueRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    if (loading || focusDemande === 0) return
+    const actif = document.activeElement
+    if (!actif || actif === document.body || racineRef.current?.contains(actif)) zoneRef.current?.focus()
+  }, [loading, focusDemande])
 
   useEffect(() => {
     function surClicExterieur(e: MouseEvent) {
@@ -119,6 +130,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   }, [tous])
 
   const messages = tous.filter((m) => m.conversation_id === conversationId)
+  const refusQuestion = refusDeLaQuestion(input)
 
   // Best-effort : un échec d'enregistrement de l'historique ne doit jamais casser la conversation
   // elle-même, seulement priver cette ligne de persistance (rare, et sans conséquence grave).
@@ -150,7 +162,8 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   async function envoyer(e: FormEvent) {
     e.preventDefault()
     const texte = input.trim()
-    if (!texte || !conversationId) return
+    // Une question que la fonction couperait ne part pas : la réponse porterait sur son seul début (lib/assistantDuNavigateur.ts).
+    if (!texte || !conversationId || refusDeLaQuestion(texte) !== null) return
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (envoiEnCours.current) return
@@ -161,7 +174,8 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
       setInput('')
       setError(null)
       setConsommationNonNotee(false)
-      const historique = messages.map((m) => ({ role: m.role, texte: m.texte }))
+      // Le fil tel que la fonction le lit — ses vingt derniers tours, chacun borné —, jamais le fil entier pour qu'elle le jette.
+      const historique = historiqueEnvoye(messages)
       setTous((prev) => [...prev, { conversation_id: conversationId, role: 'user', texte, outils_utilises: null, created_at: new Date().toISOString() }])
       enregistrer('user', texte)
 
@@ -174,24 +188,29 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
       // par plafond IA (voir agent-comptable, verifierPlafondCabinet) : pas de champ dédié côté
       // réponse, juste ce même message d'erreur.
       if (data?.error) throw new Error(data.error)
-      if (invokeError) throw new Error(await extraireErreurFonction(invokeError))
-      const reponseTexte = data?.reponse
-      if (!reponseTexte) throw new Error("Réponse vide.")
+      // La phrase de la fonction, sinon une phrase par statut — jamais l'anglais du client Supabase (lib/assistantDuNavigateur.ts).
+      if (invokeError) throw new Error(await messageDErreurDeLAssistant(invokeError))
+      // Un texte, et non vide : un corps d'une autre forme ferait tomber le volet au rendu (un objet n'est pas un enfant React).
+      const reponseBrute: unknown = data?.reponse
+      const reponseTexte = typeof reponseBrute === 'string' && reponseBrute.trim() !== '' ? reponseBrute : null
+      if (reponseTexte === null) throw new Error(MOTS_DES_ERREURS_DE_L_ASSISTANT.vide)
+      const outilsBruts: unknown = data?.outils_utilises
+      const outils = Array.isArray(outilsBruts) ? outilsBruts.filter((o): o is string => typeof o === 'string') : undefined
 
       setTous((prev) => [...prev, {
         conversation_id: conversationId, role: 'assistant', texte: reponseTexte,
-        outils_utilises: data.outils_utilises ?? null, created_at: new Date().toISOString(),
+        outils_utilises: outils ?? null, created_at: new Date().toISOString(),
       }])
       // Le jour où la fonction tient sa consommation, l'écran ne la recopie plus : le plafond ne lit que le journal de la fonction.
-      enregistrer('assistant', reponseTexte, data.outils_utilises, CONSOMMATION_TENUE_PAR_LA_FONCTION ? undefined : data.usage)
-      setAlerteCout(data.alerte_cout ? { coutMoisUsd: data.cout_mois_usd ?? 0, limiteAlerteUsd: data.limite_alerte_usd ?? 0 } : null)
-      setConsommationNonNotee(data.consommation_non_notee === true)
+      enregistrer('assistant', reponseTexte, outils, CONSOMMATION_TENUE_PAR_LA_FONCTION ? undefined : data?.usage)
+      setAlerteCout(data?.alerte_cout ? { coutMoisUsd: data.cout_mois_usd ?? 0, limiteAlerteUsd: data.limite_alerte_usd ?? 0 } : null)
+      setConsommationNonNotee(data?.consommation_non_notee === true)
     } catch (err) {
       setError(messageErreur(err))
     } finally {
       envoiEnCours.current = false
       setLoading(false)
-      zoneRef.current?.focus()
+      setFocusDemande((n) => n + 1)
     }
   }
 
@@ -201,6 +220,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   function nouvelleConversation() {
     setConversationId(crypto.randomUUID())
     setError(null)
+    setConsommationNonNotee(false)
     setHistoriqueOuvert(false)
   }
 
@@ -254,7 +274,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
                 type="button"
                 className={`nav-menu-item ${t.id === conversationId ? 'active' : ''}`}
                 style={{ flex: 1, minWidth: 0 }}
-                onClick={() => { setConversationId(t.id); setHistoriqueOuvert(false) }}
+                onClick={() => { setConversationId(t.id); setError(null); setConsommationNonNotee(false); setHistoriqueOuvert(false) }}
               >
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
                   {formatDate(t.debut)} — {t.premierMessage.length > 32 ? `${t.premierMessage.slice(0, 32)}…` : t.premierMessage}
@@ -280,7 +300,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   // saisie reste toujours visible en bas — jamais toute la conversation qui défile en bloc, ce qui
   // pousserait le champ hors de l'écran sur mobile (bug initial : le contenu débordait du panneau).
   return (
-    <div className="assistant">
+    <div className="assistant" ref={racineRef}>
       <EntetePanneau
         icone={<IconAssistant width={17} height={17} />}
         titre="Assistant"
@@ -326,12 +346,12 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
         {loading && <span className="muted">L'assistant réfléchit…</span>}
       </div>
 
-      {error && <p className="error-text assistant-note">{error}</p>}
+      {error && <p className="error-text assistant-note" role="alert">{error}</p>}
 
       {alerteCout && (
         <p className="assistant-note assistant-alerte-cout">
           Seuil d'alerte du cabinet atteint : {formatUsd(alerteCout.coutMoisUsd)} d'usage de l'agent ce mois-ci
-          (seuil {formatUsd(alerteCout.limiteAlerteUsd)}). L'agent reste utilisable — ajustable depuis Comptes master.
+          (seuil {formatUsd(alerteCout.limiteAlerteUsd)}). L'agent reste utilisable ; seul l’éditeur de l’application ajuste ce seuil.
         </p>
       )}
 
@@ -347,13 +367,17 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={surTouche}
             placeholder="Poser une question sur ce dossier…"
+            aria-invalid={refusQuestion !== null}
+            aria-describedby={refusQuestion !== null ? 'assistant-question-trop-longue' : undefined}
             disabled={loading}
           />
-          <button className="assistant-envoyer" type="submit" disabled={loading || !input.trim()} aria-label="Envoyer" title="Envoyer">
+          <button className="assistant-envoyer" type="submit" disabled={loading || !input.trim() || refusQuestion !== null} aria-label="Envoyer" title="Envoyer">
             <IconEnvoyer width={16} height={16} strokeWidth={2.2} />
           </button>
         </div>
-        <p className="assistant-saisie-aide">Entrée pour envoyer · Maj+Entrée pour aller à la ligne</p>
+        {refusQuestion !== null
+          ? <p className="assistant-saisie-aide error-text" id="assistant-question-trop-longue">{refusQuestion}</p>
+          : <p className="assistant-saisie-aide">Entrée pour envoyer · Maj+Entrée pour aller à la ligne</p>}
       </form>
     </div>
   )
