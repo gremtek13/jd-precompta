@@ -54,6 +54,8 @@ const faux = vi.hoisted(() => ({
   // Les transmissions du dossier (ligne 28.5, étape c4), et le refus de leur lecture, à part de celui des factures.
   transmissions: [] as TransmissionFacture[],
   refusTransmissions: null as string | null,
+  // Une lecture des transmissions qui s'arrête avant le compte annoncé : incomplète.
+  transmissionsMuettesApres: null as number | null,
   // Ce que la pastille d'encaissement lit (ligne 28.5, étape d3) : les lignes de toutes les factures du dossier, ses
   // encaissements et leurs parts — et une lecture qui s'arrête avant le compte annoncé.
   lignesDossier: [] as FactureLigne[],
@@ -198,7 +200,8 @@ vi.mock('../../lib/supabase', async () => {
             if (faux.refusTransmissions) {
               return Promise.resolve({ data: null, error: { message: faux.refusTransmissions }, count: null }).then(suite)
             }
-            const lot = plage ? faux.transmissions.slice(plage[0], plage[1] + 1) : faux.transmissions
+            const borne = Math.min(plage ? plage[1] + 1 : Infinity, faux.transmissionsMuettesApres ?? Infinity)
+            const lot = faux.transmissions.slice(plage ? plage[0] : 0, borne)
             return Promise.resolve({ data: lot, error: null, count: faux.transmissions.length }).then(suite)
           }
           if (table !== 'factures_emises') throw new Error(`Table non attendue dans ce test : ${table}`)
@@ -238,6 +241,7 @@ function poser(factures: FactureEmise[]) {
   faux.voies = []
   faux.transmissions = []
   faux.refusTransmissions = null
+  faux.transmissionsMuettesApres = null
   faux.lignesDossier = []
   faux.encaissements = []
   faux.parts = []
@@ -672,6 +676,25 @@ describe('FacturesTab — la transmission de chaque facture', () => {
     monter()
     within(await ligne('CLINIQUE DU PARC')).getByText('Plateforme du client · Déposée')
     expect(within(await ligne('CLINIQUE DU PARC')).queryByText(/Super PDP/)).toBeNull()
+  })
+
+  // RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : les transmissions lues en partie (la plus ancienne d'abord) laissaient dire l'état
+  // d'une transmission TERMINÉE — « Refusée au dépôt » — d'une facture dont la suivante, acceptée, n'était pas lue. Sur une liste
+  // incomplète, aucune pastille de transmission ; celle que Super PDP a rendue sur la facture elle-même reste.
+  it('des transmissions lues en partie : aucun état de transmission, sauf le statut que Super PDP a posé sur la facture', async () => {
+    poser([
+      facture(),
+      facture({ id: 'f3', numero: 'F2026-0003', tiers_nom: 'ANCIEN CLIENT', superpdp_invoice_id: 42, superpdp_dernier_statut: 'fr:205' }),
+    ])
+    faux.transmissions = [
+      envoi({ id: 't1', etat: 'echec', flux_id: null, cree_le: '2026-10-07T08:00:00+00:00' }),
+      envoi({ id: 't2', etat: 'accepte', cree_le: '2026-10-08T08:00:00+00:00' }),
+    ]
+    faux.transmissionsMuettesApres = 1
+    monter()
+    expect(within(await ligne('CLINIQUE DU PARC')).queryByText(/Plateforme du client ·/)).toBeNull()
+    within(await ligne('ANCIEN CLIENT')).getByText('Super PDP · Approuvée')
+    expect(screen.getByText(/Les transmissions des factures/)).toBeTruthy()
   })
 
   it('une lecture refusée des transmissions se dit à part, et la liste des factures reste', async () => {

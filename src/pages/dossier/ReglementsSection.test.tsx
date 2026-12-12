@@ -61,6 +61,10 @@ vi.mock('../../lib/supabase', async () => {
         invoke: async (nom: string, options: { body: Record<string, unknown> }) => {
           if (nom === 'plateforme-agreee' && options.body.action === 'statut') return { data: { connexion: null }, error: null }
           if (nom === 'superpdp-credentials' && options.body.action === 'status') return { data: { configured: false }, error: null }
+          // « Suivre » d'une transmission déposée, dans la fenêtre de transmission (relecture adverse du 12/12/2026).
+          if (nom === 'plateforme-agreee' && options.body.action === 'suivre') {
+            return { data: { transmission: { etat: 'depose' }, message: 'Toujours déposée.' }, error: null }
+          }
           throw new Error(`Appel non attendu : ${nom}`)
         },
       },
@@ -376,6 +380,23 @@ describe('Factures — la fenêtre des encaissements survit à une relecture rat
     await vi.waitFor(() => expect(screen.queryByText('F2027-0001')).toBeNull())
     expect(screen.getByRole('heading', { name: /^Encaissements de la facture F2027-0002/ })).toBeTruthy()
     expect(screen.getByText(/^Encaissement du 07\/10\/2027 retiré/)).toBeTruthy()
+  })
+})
+
+// La même règle pour la fenêtre de transmission (relecture adverse du 12/12/2026) : l'onglet l'ouvrait par l'IDENTIFIANT de la
+// facture, cherché dans la liste relue ; « Suivre » fait relire l'onglet, et une relecture revenue sans factures (la connexion
+// coupée, ou lue en partie) la fermait, avec ce qu'elle venait de dire.
+describe('Factures — la fenêtre de transmission survit à une relecture ratée de l’onglet', () => {
+  it('l’onglet relu sans factures : la fenêtre et son message restent', async () => {
+    faux.tables.transmissions_factures = nues([transmission(), transmission({ id: 't2', facture_id: 'f2', flux_id: 'flux-2', etat: 'depose' })])
+    await monter('cabinet')
+    fireEvent.click(within(screen.getByText('F2027-0002').closest('tr') as HTMLElement).getByRole('button', { name: 'Transmettre' }))
+    const suivre = await screen.findByRole('button', { name: 'Suivre' })
+    faux.muetApres = { factures_emises: 0 }
+    fireEvent.click(suivre)
+    await vi.waitFor(() => expect(screen.queryByText('F2027-0001')).toBeNull())
+    expect(screen.getByRole('heading', { name: 'Transmettre la facture F2027-0002' })).toBeTruthy()
+    expect(screen.getByText('Toujours déposée.')).toBeTruthy()
   })
 })
 

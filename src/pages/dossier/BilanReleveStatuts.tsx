@@ -15,12 +15,19 @@ export default function BilanReleveStatuts({ resultat, espace }: { resultat: Res
     <div className="releve-statuts">
       <h3>{dire(b.titre)}</h3>
       {b.rienDeNouveau && <p>Pas de nouveau statut sur une facture du dossier.</p>}
-      {resultat.numerosIncomplets && (
+      {/* Le motif de la lecture entre parenthèses au cabinet ; au client, en infobulle (PRAT-Q1) — il le lisait dans la phrase
+          (relecture adverse du 12/12/2026). */}
+      {resultat.numerosIncomplets && (espace === 'client' ? (
+        <p className="muted" title={resultat.numerosIncomplets}>
+          Les numéros des factures n’ont pas pu être lus en entier : les statuts sont gardés, la liste de tes factures les montre
+          sur chacune.
+        </p>
+      ) : (
         <p className="muted">
           Les numéros des factures n’ont pas pu être lus en entier ({resultat.numerosIncomplets}) : les statuts sont gardés,
-          {espace === 'client' ? ' la liste de tes factures les montre sur chacune.' : ' l’onglet Factures les montre sur chaque facture.'}
+          l’onglet Factures les montre sur chaque facture.
         </p>
-      )}
+      ))}
       {b.gardes.length > 0 && (
         <ul className="plateforme-liste">
           {b.gardes.map((g) => (

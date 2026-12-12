@@ -7,9 +7,10 @@ import {
   ACOMPTE_A_LIRE_AVANT_LA_TRANSMISSION, acompteIllisibleAvantLaTransmission, type LectureAcompte,
 } from '../../lib/acompteDeLaFactureVue'
 import { appelerPlateforme, lireConnexionPlateforme, type ConnexionPlateformeVue } from '../../lib/receptionPlateforme'
-import { lireTout } from '../../lib/lectureComplete'
+import { lireTout, type LectureComplete } from '../../lib/lectureComplete'
 import { extraireErreurFonction } from '../../lib/invokeErreur'
 import { messageErreur } from '../../lib/messageErreur'
+import { COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { REMISES_DES_LIGNES_PREVUES, REMISE_NON_LUE, remiseNonRendue } from '../../lib/remiseParLigne'
 import { badgeClasseStatutSuperpdp, libelleStatutSuperpdp } from '../../lib/superpdpStatuts'
@@ -45,6 +46,14 @@ type Props = QuiTransmet & {
   onClose: () => void
   // La liste des factures se relit : l'état de leurs transmissions, et le numéro qu'a rendu Super PDP.
   onUpdated: () => void
+}
+
+// Ce qu'une lecture qui lève rend à la fenêtre : un manque, au motif de `lireTout` (une coupure dite comme une lecture à refaire).
+function lectureLevee<T>(erreur: unknown): LectureComplete<T> {
+  return {
+    lignes: [], complete: false,
+    motif: `lecture interrompue : ${estUneCoupureDuReseau(erreur) ? COUPURE_D_UNE_LECTURE : messageErreur(erreur, 'erreur inconnue')}`,
+  }
 }
 
 const COLONNES_TRANSMISSION = 'id, dossier_id, facture_id, canal, hote, flux_id, sha256, etat, detail, cree_par, cree_le, maj_le'
@@ -106,12 +115,15 @@ export default function TransmissionFactureModal(props: Props) {
   // (lib/derniereLecture.ts) ; un compteur par groupe, que les autres ne périment pas.
   const commencerLectureDesTransmissions = useDerniereLecture()
   // Ses transmissions, lues EN ENTIER : une liste tronquée ne dirait pas si la facture est déjà partie.
+  // Une lecture qui LÈVE (le constructeur rejette, la connexion coupée) est un manque comme une autre (relecture adverse du
+  // 12/12/2026) : elle laissait la liste d'AVANT le geste — celle d'avant un dépôt parti sans réponse, sans sa réservation —, et
+  // « Déposer » s'offrait de nouveau sur elle ; la phrase de l'issue inconnue cédait la place à celle de la lecture.
   async function lireTransmissions() {
     const courante = commencerLectureDesTransmissions()
     const lecture = await lireTout<TransmissionFacture>((debut, fin) =>
       supabase.from('transmissions_factures').select(COLONNES_TRANSMISSION, { count: 'exact' })
         .eq('facture_id', facture.id).order('cree_le').order('id').range(debut, fin),
-    )
+    ).catch((erreur: unknown) => lectureLevee<TransmissionFacture>(erreur))
     if (!courante()) return
     setTransmissions(lecture.complete ? lecture.lignes : null)
     setLuesA(Date.now())
@@ -138,7 +150,7 @@ export default function TransmissionFactureModal(props: Props) {
     const lecture = await lireTout<StatutAnnulant>((debut, fin) =>
       supabase.from('statuts_factures_recus').select('id, facture_id, code, hote, emis_le, lu_le', { count: 'exact' })
         .eq('dossier_id', dossierId).eq('facture_id', facture.id).order('lu_le').order('id').range(debut, fin),
-    )
+    ).catch((erreur: unknown) => lectureLevee<StatutAnnulant>(erreur))
     if (!courante()) return
     setStatuts(lecture.complete ? lecture.lignes : null)
     setStatutsErreur(lecture.complete ? null : lecture.motif ?? 'lecture incomplète')
@@ -379,12 +391,17 @@ export default function TransmissionFactureModal(props: Props) {
           <p className="error-text" title={motifSelonLEspace(espace, lectureRatee).infobulle}>
             {dire(motifSelonLEspace(espace, lectureRatee).texte)} On ne sait donc pas si elle est déjà partie : rien n’est proposé. {dire('Rouvrez cette fenêtre.')}
           </p>
-        ) : statutsErreur ? (
-          <p className="error-text">
-            {dire('Les statuts de la facture lus sur la plateforme du client')} n’ont pas pu être lus en entier ({statutsErreur}). On ne
-            sait donc pas si l’acheteur l’a refusée : rien n’est proposé. {dire('Rouvrez cette fenêtre.')}
-          </p>
-        ) : siennes == null || statuts == null ? (
+        ) : statutsErreur ? (() => {
+          // Le motif de la lecture au cabinet, entre parenthèses ; au client, en infobulle (PRAT-Q1) — il le lisait dans la phrase
+          // (relecture adverse du 12/12/2026).
+          const dit = motifSelonLEspace(espace,
+            `${dire('Les statuts de la facture lus sur la plateforme du client')} n’ont pas pu être lus en entier (${statutsErreur})`)
+          return (
+            <p className="error-text" title={dit.infobulle}>
+              {dit.texte} On ne sait donc pas si l’acheteur l’a refusée : rien n’est proposé. {dire('Rouvrez cette fenêtre.')}
+            </p>
+          )
+        })() : siennes == null || statuts == null ? (
           <p className="muted">Chargement…</p>
         ) : (
           <>
@@ -488,7 +505,12 @@ export default function TransmissionFactureModal(props: Props) {
                 ) : evenements == null ? (
                   <p className="muted">Chargement…</p>
                 ) : evenements.length === 0 ? (
-                  <p className="muted">Aucun événement pour l’instant : actualise dans quelques instants.</p>
+                  // Le cabinet se vouvoie (NEUF-Q4 (A)) : « actualise » ne se dit qu'au client (relecture adverse du 12/12/2026).
+                  <p className="muted">
+                    {espace === 'client'
+                      ? 'Aucun événement pour l’instant : actualise dans quelques instants.'
+                      : 'Aucun événement pour l’instant : actualisez dans quelques instants.'}
+                  </p>
                 ) : (
                   <div className="table-scroll" style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>
                     <table>
