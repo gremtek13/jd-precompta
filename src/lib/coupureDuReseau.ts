@@ -21,3 +21,22 @@ export const CONNEXION_COUPEE = 'la connexion à internet s’est coupée'
 
 /** Le refus d'un dépôt dont une requête n'a pas abouti, la ligne n'ayant pas été tentée : le fichier est à renvoyer. */
 export const DEPOT_SANS_CONNEXION = `${CONNEXION_COUPEE} : le fichier est à renvoyer une fois le réseau revenu`
+
+// UN IMPORT OU UN RETRAIT PARTI SANS RÉPONSE (relecture adverse de « Ma banque », 12/12/2026). Les sections de l'assurance maladie
+// servent les deux espaces ; leur refus recopiait le message du navigateur (« TypeError: Load failed », au téléphone du praticien).
+// La base a pu écrire sans que la réponse revienne : la phrase le dit, et renvoie à la liste des imports avant de refaire le geste.
+const GESTES_COUPES: Record<'import' | 'retrait', Record<'cabinet' | 'client', string>> = {
+  import: {
+    client: 'ton import est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.',
+    cabinet: 'l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.',
+  },
+  retrait: {
+    client: 'ton retrait est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.',
+    cabinet: 'le retrait est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.',
+  },
+}
+
+/** Le message d'un import ou d'un retrait dont la réponse n'est pas revenue (connexion coupée), aux mots de l'espace. */
+export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet' | 'client'): string {
+  return `La connexion à internet s’est coupée avant la réponse : ${GESTES_COUPES[geste][espace]}`
+}

@@ -5,6 +5,7 @@ import { estOuvert } from '../lib/modulesDuCabinet'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
 import { lireTout, type LectureComplete } from '../lib/lectureComplete'
 import { lireLesDroitsVentes } from '../lib/espaceVentes'
@@ -243,6 +244,17 @@ const SENS_DE_L_ETAT: Record<Exclude<EtatDuMouvement, 'encaissement_factures' | 
   rien_a_fournir: 'Ton cabinet n’attend aucune pièce pour ce mouvement.',
 }
 
+// LE REFUS D'UN GESTE (relecture adverse de « Ma banque », 12/12/2026) : la base, telle qu'elle le dit ; une connexion coupée ne rend
+// pas de refus — l'écran recopiait « TypeError: Load failed » sous « n’a pas été envoyée », de l'anglais, et peut-être faux : la base
+// a pu écrire sans que la réponse revienne. La phrase dit ce qu'on sait, et renvoie au mouvement avant de recommencer.
+const REPLI_DU_GESTE = 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.'
+function refusDuGeste(erreur: unknown, echec: string, peutEtre: string): string {
+  return estUneCoupureDuReseau(erreur)
+    ? `${CONNEXION_COUPEE.charAt(0).toUpperCase()}${CONNEXION_COUPEE.slice(1)} avant la réponse : ${peutEtre}. `
+      + 'Regarde ce mouvement une fois le réseau revenu, avant de recommencer.'
+    : `${echec} : ${messageErreur(erreur, REPLI_DU_GESTE)}`
+}
+
 export default function ClientBanque() {
   const { dossierActifId, session } = useAuth()
   // La section des paiements de l'assurance maladie, sous son module (conception 56, OPT3) ; le drapeau baissé, offerte comme hier.
@@ -307,6 +319,8 @@ export default function ClientBanque() {
   async function relire(id: string) {
     setLecture(await lireLaBanque(id))
   }
+  // « Relire ma banque » (relecture adverse du 12/12/2026) : une lecture ratée — une connexion coupée rate aussi la relecture qui suit
+  // un geste — se relit d'ici, sans recharger la page ; une lecture, sans écriture, retenue pendant un geste (`enCours`).
 
   async function proposer(mouvement: MouvementDuClient, pieceId: string) {
     if (ecritureEnCours.current || !dossierId || gestesRetenusParLesComptes(lecture)) return
@@ -315,7 +329,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('proposer_justificatif', argumentsDeProposer(dossierId, mouvement.id, pieceId))
       setRetour(error
-        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta pièce n’a pas été envoyée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
+        ? { mouvementId: mouvement.id, erreur: true, texte: refusDuGeste(error, 'Ta pièce n’a pas été envoyée', 'ta pièce est peut-être envoyée') }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta pièce est envoyée : ton cabinet la voit à côté de ce mouvement.' })
       await relire(dossierId)
     } finally {
@@ -354,8 +368,8 @@ export default function ClientBanque() {
       setRetour(error
         ? {
           mouvementId: mouvement.id, erreur: true,
-          texte: `Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement : `
-            + `${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}`,
+          texte: refusDuGeste(error, 'Ta pièce est déposée dans ton dossier, mais elle n’a pas été envoyée pour ce mouvement',
+            'ta pièce est déposée dans ton dossier, et peut-être envoyée pour ce mouvement'),
         }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta pièce est déposée et envoyée : ton cabinet la voit à côté de ce mouvement.' })
       await relire(dossierId)
@@ -372,7 +386,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('retirer_proposition', argumentsDeRetirer(dossierId, proposition.id))
       setRetour(error
-        ? { mouvementId, erreur: true, texte: `Ta proposition n’a pas été retirée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
+        ? { mouvementId, erreur: true, texte: refusDuGeste(error, 'Ta proposition n’a pas été retirée', 'ta proposition est peut-être retirée') }
         : { mouvementId, erreur: false, texte: 'Ta proposition est retirée. Elle reste datée dans l’historique de ton cabinet.' })
       await relire(dossierId)
     } finally {
@@ -389,7 +403,7 @@ export default function ClientBanque() {
     try {
       const { error } = await supabase.rpc('ecrire_precision_mouvement', argumentsDeLaPrecision(dossierId, mouvement.id, texte))
       setRetour(error
-        ? { mouvementId: mouvement.id, erreur: true, texte: `Ta précision n’a pas été envoyée : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}` }
+        ? { mouvementId: mouvement.id, erreur: true, texte: refusDuGeste(error, 'Ta précision n’a pas été envoyée', 'ta précision est peut-être envoyée') }
         : { mouvementId: mouvement.id, erreur: false, texte: 'Ta précision est envoyée à ton cabinet.' })
       await relire(dossierId)
       return !error
@@ -416,9 +430,18 @@ export default function ClientBanque() {
       {lecture.etat === 'chargement' ? (
         <p className="muted">Chargement…</p>
       ) : lecture.etat === 'echec' ? (
-        <p className="error-text" title={scinderLeMotif(lecture.motif).technique ?? undefined}>
-          Ta banque ne s’affiche pas : {scinderLeMotif(lecture.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.
-        </p>
+        <>
+          <p className="error-text" title={scinderLeMotif(lecture.motif).technique ?? undefined}>
+            Ta banque ne s’affiche pas : {scinderLeMotif(lecture.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Relis ta banque ; si elle ne s’affiche toujours pas, recharge la page.
+          </p>
+          {/* Le message du geste qui vient de partir : la fiche du mouvement, qui le portait, n'est plus montée. */}
+          {retour && (
+            <p className={retour.erreur ? 'error-text' : 'muted'} role={retour.erreur ? 'alert' : 'status'}>{typo(retour.texte)}</p>
+          )}
+          <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { void relire(dossierId) }}>
+            Relire ma banque
+          </button>
+        </>
       ) : lecture.etat === 'sans_banque' ? (
         <p className="muted">
           Ton cabinet n’a pas ouvert « Ma banque » dans ton espace pour cette société : demande-lui de l’ouvrir.

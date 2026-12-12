@@ -207,6 +207,26 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // Relecture adverse de « Ma banque » (12/12/2026) : une connexion coupée pendant l'import disait « TypeError: Load failed ».
+  it('une connexion coupée pendant l’import : ni l’anglais du navigateur, l’import peut-être fait, dans les deux espaces', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      faux.lecture = lus()
+      faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+      faux.reponse = { data: null, error: { message: 'TypeError: Load failed', details: 'TypeError: Load failed', hint: '', code: '' } }
+      const { unmount } = render(<FactureAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      await ouvrirEtChoisir('lot.pdf')
+      fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      const dit = document.body.textContent ?? ''
+      expect(dit).not.toMatch(/Load failed/)
+      expect(dit).toContain(espace === 'client'
+        ? 'La connexion à internet s’est coupée avant la réponse : ton import est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.'
+        : 'La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.')
+      unmount()
+    }
+  })
+
   it('la confirmation nomme ce qui part ; un envoi pour deux clics, tel qu’il part ; puis la phrase d’après et la relecture', async () => {
     faux.lecture = lus()
     faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }

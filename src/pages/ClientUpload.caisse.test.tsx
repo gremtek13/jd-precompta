@@ -37,6 +37,9 @@ const faux = vi.hoisted(() => ({
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
   refusRpc: null as string | null,
+  // Posé, l'écriture qui suit coupe aussi les lectures de la caisse (le réseau absent à la relecture, 12/12/2026).
+  coupeApresEcriture: false,
+  lecturesCoupees: false,
   ecritures: [] as { nom: string; args: Record<string, unknown> }[],
   lectures: [] as string[],
 }))
@@ -97,7 +100,8 @@ vi.mock('../lib/supabase', async () => {
       rpc: (nom: string, args: Record<string, unknown>) => {
         if (nom === 'droits_sur_le_dossier') {
           faux.lectures.push(nom)
-          return attendre(nom).then(() => ({ data: faux.droits, error: null }))
+          const coupure = { message: 'TypeError: Load failed', details: 'TypeError: Load failed', hint: '', code: '' }
+          return attendre(nom).then(() => (faux.lecturesCoupees ? { data: null, error: coupure } : { data: faux.droits, error: null }))
         }
         if (nom === 'caisse_du_client') return chaine('caisse_du_client', () => faux.jours[args.p_annee as number] ?? [])
         if (nom === 'couverture_du_releve') return Promise.resolve({ data: couvertureDe([]), error: null })
@@ -109,6 +113,7 @@ vi.mock('../lib/supabase', async () => {
         // (ClientUpload.honoraires.test.tsx les joue).
         if (nom === 'honoraires_deposes_au_dossier') return Promise.resolve({ data: [], error: null, count: 0 })
         faux.ecritures.push({ nom, args })
+        if (faux.coupeApresEcriture) faux.lecturesCoupees = true
         const repondre = () => (faux.refusRpc ? { data: null, error: { message: faux.refusRpc, code: '22023' } } : { data: { id: 'neuf' }, error: null })
         if (faux.retenirRpc) return new Promise((r) => { faux.rpcEnAttente.push(() => r(repondre())) })
         return Promise.resolve(repondre())
@@ -155,6 +160,8 @@ function poser() {
   faux.retenirRpc = false
   faux.rpcEnAttente = []
   faux.refusRpc = null
+  faux.coupeApresEcriture = false
+  faux.lecturesCoupees = false
   faux.ecritures = []
   faux.lectures = []
 }
@@ -337,6 +344,35 @@ describe('avec la case « Caisse »', () => {
     await act(async () => { fireEvent.click(bouton('Enregistrer')) })
     expect((await screen.findByRole('alert')).textContent)
       .toBe(`${GESTE_PEUT_ETRE_ENREGISTRE.charAt(0).toUpperCase()}${GESTE_PEUT_ETRE_ENREGISTRE.slice(1)}.`)
+  })
+
+  // Relecture de « Mes pièces » (12/12/2026, A1) : la relecture de la caisse qui suit une connexion coupée rate aussi ; la caisse
+  // devient muette, le formulaire du paiement se démontait avec son message — le praticien ne savait plus que son geste était
+  // peut-être parti. Le message remonte à l'écran (le schéma de « Ma caisse »), et « Relire ma caisse » relit sans rien écrire.
+  it('une connexion coupée puis une relecture ratée : le message reste dit à l’écran, et « Relire ma caisse » relit sans écrire', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refusRpc = 'TypeError: Load failed'
+    faux.coupeApresEcriture = true
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    await screen.findByText(/Ta caisse n’a pas pu être lue/)
+    const attendu = `${GESTE_PEUT_ETRE_ENREGISTRE.charAt(0).toUpperCase()}${GESTE_PEUT_ETRE_ENREGISTRE.slice(1)}.`
+    expect(screen.getByRole('alert').textContent).toBe(attendu)
+    expect(screen.getByText(/Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page/)).toBeTruthy()
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+    const ecritures = faux.ecritures.length
+    faux.lecturesCoupees = false
+    faux.coupeApresEcriture = false
+    faux.refusRpc = null
+    faux.operations = [operation({})]
+    faux.jours = { 2025: [jour({ report: 100, solde: 100 })], 2026: [jour({ jour: '2026-03-12', operations: -80, solde: 20 })] }
+    await act(async () => { fireEvent.click(bouton('Relire ma caisse')) })
+    await waitFor(() => expect(screen.queryByText(/Ta caisse n’a pas pu être lue/)).toBeNull())
+    expect(faux.ecritures.length).toBe(ecritures)
+    // Le message reste dit : la caisse relue montre le paiement, le praticien sait pourquoi il le relit.
+    expect(screen.getByRole('alert').textContent).toBe(attendu)
+    sansBouton('Relire ma caisse')
   })
 
   it('« par toi » sur ses saisies seules, « Retirer » sur elles seules, confirmé, sous le verrou', async () => {

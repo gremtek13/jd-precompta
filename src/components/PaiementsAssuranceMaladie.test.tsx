@@ -253,6 +253,27 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     expect(faux.lectures).toBe(avant + 1)
   })
 
+  // Relecture adverse de « Ma banque » (12/12/2026) : une connexion coupée pendant l'import disait « TypeError: Load failed » —
+  // de l'anglais, au téléphone ; et la base a pu écrire sans que la réponse revienne. La phrase le dit, dans les deux registres.
+  it('une connexion coupée pendant l’import : ni l’anglais du navigateur, l’import peut-être fait, dans les deux espaces', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      faux.lecture = lus()
+      faux.erreur = { message: 'TypeError: Load failed', details: 'TypeError: Load failed', hint: '', code: '' }
+      const { unmount } = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      await ouvrirEtDeposer()
+      regler()
+      fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      const dit = document.body.textContent ?? ''
+      expect(dit).not.toMatch(/Load failed/)
+      expect(dit).toContain(espace === 'client'
+        ? 'La connexion à internet s’est coupée avant la réponse : ton import est peut-être fait. Regarde tes imports une fois le réseau revenu, avant de le refaire.'
+        : 'La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.')
+      unmount()
+    }
+  })
+
   // NOE5b : un import dont un paiement est associé à un crédit du relevé ne s'offre pas au retrait, et dit pourquoi, dans les
   // deux espaces ; des associations lues en partie, aucun geste.
   const IMPORT = { id: 'i1', dossier_id: 'd1', periode_du: '2026-11-02', periode_au: '2026-11-03', nombre_de_rejets: 0,

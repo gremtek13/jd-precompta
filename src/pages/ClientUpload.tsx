@@ -236,17 +236,23 @@ export default function ClientUpload() {
     }
     return () => { annule = true }
   }, [dossierId, caisseOuverte, anneeEnCours, especesHorsDesReprises])
-  async function relireLaCaisse() {
+  // Rend la caisse relue, ou nulle quand une lecture plus récente l'a devancée.
+  async function relireLaCaisse(): Promise<LectureDeLaCaisseDuClient | null> {
     const courante = commencerRelireLaCaisse()
-    if (!dossierId) return
+    if (!dossierId) return null
     const [caisseRelue, horsRelue] = await Promise.all([
       lireLaCaisseDuClient(dossierId, premiereAnneeLue(anneeEnCours), anneeEnCours),
       especesHorsDesReprises ? lireHorsDeLaCaisse(dossierId) : Promise.resolve(null),
     ])
-    if (!courante()) return
+    if (!courante()) return null
     setCaisseLue(caisseRelue)
     if (horsRelue !== null) setHorsDeLaCaisseLue({ dossierId, lecture: horsRelue })
+    return caisseRelue
   }
+  // LE MESSAGE D'UN GESTE GARDÉ PAR L'ÉCRAN (relecture de « Mes pièces », 12/12/2026) : une connexion coupée rate aussi la relecture
+  // qui suit le geste ; la caisse devenue muette démonte le formulaire du paiement, et son message — « ton geste est peut-être
+  // enregistré » — partait avec lui. Il remonte ici, gardé avec la société, jusqu'au geste suivant (le schéma de « Ma caisse »).
+  const [messageDeLaCaisse, setMessageDeLaCaisse] = useState<{ dossierId: string; texte: string } | null>(null)
   // UN verrou pour tout geste d'écriture sur la caisse (payer, retirer, corriger), de « Mes pièces » entière et non d'un formulaire :
   // celui d'une pièce disparaît quand on en ouvre une autre, et deux paiements partiraient sur une caisse pas encore relue.
   // Posé avant le premier `await`, relâché après la relecture ; l'état n'est que l'affichage (il ne prend effet qu'au rendu
@@ -255,19 +261,22 @@ export default function ClientUpload() {
   const [paiementCaisseEnVol, setPaiementCaisseEnVol] = useState(false)
   // `appel` rend le refus de la base aux mots du client, ou rien quand elle a écrit ; `surIssue` le dit à l'écran du formulaire
   // AVANT la relecture (même sur un refus : la base a peut-être vu ce que l'écran n'avait pas lu).
-  async function agirSurLaCaisse(appel: () => Promise<string | null>, surIssue: (refus: string | null) => void) {
+  async function agirSurLaCaisse(appel: () => Promise<string | null>, surIssue: (refus: string | null) => string | null) {
     if (paiementCaisseEnCours.current) return
     paiementCaisseEnCours.current = true
     setPaiementCaisseEnVol(true)
+    setMessageDeLaCaisse(null)
     try {
-      surIssue(await appel())
-      await relireLaCaisse()
+      const dit = surIssue(await appel())
+      const relue = await relireLaCaisse()
+      // La relecture ratée démonte le formulaire : son message d'échec se garde à l'écran.
+      if (dit !== null && dossierId && relue !== null && relue.etat === 'echec') setMessageDeLaCaisse({ dossierId, texte: dit })
     } finally {
       paiementCaisseEnCours.current = false
       setPaiementCaisseEnVol(false)
     }
   }
-  async function payerParLaCaisse(saisie: SaisieDuReglement, surIssue: (refus: string | null) => void) {
+  async function payerParLaCaisse(saisie: SaisieDuReglement, surIssue: (refus: string | null) => string | null) {
     if (!dossierId) return
     await agirSurLaCaisse(async () => {
       const { error } = await supabase.rpc('regler_piece_par_la_caisse', {
@@ -276,7 +285,7 @@ export default function ClientUpload() {
       return error ? refusDuGesteDeCaisse(error) : null
     }, surIssue)
   }
-  async function retirerDeLaCaisse(operationId: string, surIssue: (refus: string | null) => void) {
+  async function retirerDeLaCaisse(operationId: string, surIssue: (refus: string | null) => string | null) {
     if (!dossierId) return
     await agirSurLaCaisse(async () => {
       const { error } = await supabase.rpc('retirer_operation_caisse', { p_dossier_id: dossierId, p_operation_id: operationId })
@@ -284,7 +293,7 @@ export default function ClientUpload() {
     }, surIssue)
   }
   // La correction d'un paiement (C12B-Q1) : le nouveau jour et les espèces signées, la base retire l'ancien.
-  async function corrigerDansLaCaisse(saisie: { operation_id: string; date: string; montant: number }, surIssue: (refus: string | null) => void) {
+  async function corrigerDansLaCaisse(saisie: { operation_id: string; date: string; montant: number }, surIssue: (refus: string | null) => string | null) {
     if (!dossierId) return
     await agirSurLaCaisse(async () => {
       const { error } = await supabase.rpc('remplacer_paiement_par_la_caisse', {
@@ -757,6 +766,16 @@ export default function ClientUpload() {
       {portee.etat === 'ses_depots' && <p className="muted" role="note" data-testid="tes-depots" style={{ marginBottom: 14 }}>{typo(PHRASE_DE_TES_DEPOTS)}</p>}
       {ouverture.refus && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{typo(ouverture.refus)}</p>}
       {caisse.etat === 'muette' && <p className="error-text" style={{ marginBottom: 14 }} title={caisse.motif ?? undefined}>{typo(caisse.texte)}</p>}
+      {messageDeLaCaisse !== null && messageDeLaCaisse.dossierId === dossierId
+        && <p className="error-text" role="alert" style={{ marginBottom: 14 }}>{messageDeLaCaisse.texte}</p>}
+      {/* Une caisse qui n'a pas pu être lue se relit d'ici, sans recharger la page (la case « Caisse » non ouverte n'a pas de motif). */}
+      {caisse.etat === 'muette' && caisse.motif !== null && (
+        <p style={{ marginTop: -6, marginBottom: 14 }}>
+          <button type="button" className="btn btn-outline btn-sm" disabled={paiementCaisseEnVol} onClick={() => { void relireLaCaisse() }}>
+            Relire ma caisse
+          </button>
+        </p>
+      )}
       {caisse.etat === 'lue' && caisse.raison !== null && <p className="muted" style={{ marginBottom: 14 }}>{typo(caisse.raison)}</p>}
       {caisse.etat === 'lue' && caisse.raison === null && gestesDeLaCaisse.raison !== null
         && <p className="error-text" style={{ marginBottom: 14 }} title={gestesDeLaCaisse.motif ?? undefined}>{typo(gestesDeLaCaisse.raison)}</p>}

@@ -111,14 +111,14 @@ export function caisseDeMesPieces(e: {
   const l = e.lecture
   if (l === null || l.dossierId !== e.dossierId || l.annee !== premiereAnneeLue(e.anneeEnCours)) return { etat: 'attente' }
   if (l.etat === 'echec') {
-    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.', motif: l.motif }
+    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page.', motif: l.motif }
   }
   if (l.etat === 'sans_caisse') {
     return { etat: 'muette', texte: 'Ton cabinet n’a pas ouvert « Caisse » dans ton espace pour cette société : tes paiements en espèces ne s’affichent pas ici. Demande-lui de l’ouvrir.', motif: null }
   }
   if (!l.operations.complete || !l.jours.complete) {
     const motif = l.operations.motif ?? l.jours.motif ?? 'lecture incomplète'
-    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue en entier : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Recharge la page.', motif }
+    return { etat: 'muette', texte: 'Ta caisse n’a pas pu être lue en entier : tes paiements en espèces ne s’affichent pas ici, et aucun ne t’est proposé. Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page.', motif }
   }
   const base = { etat: 'lue' as const, operations: l.operations.lignes, jours: l.jours.lignes }
   const rejouee = caisseRejouee(l.jours.lignes, l.operations.lignes, premiereAnneeLue(e.anneeEnCours))

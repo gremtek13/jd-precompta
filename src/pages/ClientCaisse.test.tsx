@@ -596,7 +596,9 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     ouvrirLeMois()
     ligneDuMois(1, 'recette', '2026-10-20', '100')
     await act(async () => { fireEvent.click(enregistrerLeMois()) })
-    await screen.findByText(/Ta caisse ne s’affiche pas/)
+    const echec = await screen.findByText(/Ta caisse ne s’affiche pas/)
+    // La phrase s'accorde au bouton qui la suit (relecture de « Mes pièces », 12/12/2026, A3) ; recharger, en second recours.
+    expect(echec.textContent).toMatch(/rien ne t’est montré ni proposé\. Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page\.$/)
     const alerte = screen.getByRole('alert')
     expect(alerte.textContent).toBe(`${GESTE_PEUT_ETRE_ENREGISTRE.charAt(0).toUpperCase()}${GESTE_PEUT_ETRE_ENREGISTRE.slice(1)}.`)
     expect(alerte.textContent).not.toMatch(/Load failed|rien n’est écrit/)
