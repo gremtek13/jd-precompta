@@ -257,7 +257,7 @@ describe('pointsDeLaChecklist : un prélèvement de cotisations classé par une 
       label: 'mouvements de cotisations classés par une catégorie au poste « Cotisations sociales personnelles » — leur CSG-CRDS reste dans la ligne 25 (BK) de la 2035',
       action: 'Les passer par l’onglet Cotisations', nb: 2, cible: 'banque', severite: 'erreur', exercice: 2026,
       detail: `Le prélèvement du 05/03/2026 (${formatMoney(800)}, catégorie « Urssaf ») ; le prélèvement du 05/04/2026 (${formatMoney(1200)}, `
-        + 'catégorie « Urssaf »). Dans Banque, annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.',
+        + 'catégorie « Urssaf »). Dans Banque, filtre « Rapprochés » : annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.',
     })
   })
 

@@ -20,7 +20,12 @@ describe('filtreDeBanqueDuDetail', () => {
     const source = readFileSync(new URL('./pointsDeLaChecklist.ts', import.meta.url), 'utf8')
     const phrases = [...source.matchAll(/Dans Banque, filtre « [^»]+ »/g)].map((m) => m[0])
     expect(phrases.length).toBeGreaterThanOrEqual(6)
-    for (const phrase of phrases) expect([phrase, filtreDeBanqueDuDetail(phrase)]).not.toEqual([phrase, null])
+    // Un nom calculé ne passe que par `nomDuFiltreDesStatuts` (relecture adverse du 12/12/2026 : neuf points le tirent des statuts
+    // des mouvements qu'ils comptent, pointsDeLaChecklistVersBanque.test.ts) ; tout autre calcul serait un nom que rien ne garde.
+    const calcules = phrases.filter((phrase) => phrase.includes('${'))
+    expect(calcules.length).toBeGreaterThanOrEqual(1)
+    for (const phrase of calcules) expect(phrase).toMatch(/filtre « \$\{nomDuFiltreDesStatuts\(/)
+    for (const phrase of phrases.filter((p) => !p.includes('${'))) expect([phrase, filtreDeBanqueDuDetail(phrase)]).not.toEqual([phrase, null])
   })
 })
 

@@ -2016,7 +2016,9 @@ describe('ChecklistTab — les mouvements ventilés sur plusieurs comptes', () =
     const point = await screen.findByText(/ventilés? dont les parts ne font plus le mouvement/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Modifier ou annuler ces ventilations' }).click()
-    expect(onNavigate).toHaveBeenCalledWith('banque')
+    // Sur « Rapprochés », où ce mouvement rapproché se voit ; « Non rapprochés », le filtre d'hier, ne le montrait pas (VUE-Q3,
+    // relecture adverse du 12/12/2026).
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'rapprochee')
     // Une ventilation incohérente ne se compte pas en plus comme une écriture à réécrire : on ne sait pas
     // ce qu'elle devrait porter.
     expect(screen.queryAllByText(/ne suit plus les parts/)).toHaveLength(0)
@@ -2133,7 +2135,9 @@ describe('ChecklistTab — les virements qui règlent plusieurs pièces', () => 
     const point = await screen.findByText(/virements? groupés? dont une part ne justifie plus rien/)
     expect(point.textContent).toMatch(/^1 /)
     screen.getByRole('button', { name: 'Régler de nouveau ou annuler ces virements' }).click()
-    expect(onNavigate).toHaveBeenCalledWith('banque')
+    // Sur « Rapprochés », où ce mouvement rapproché se voit ; « Non rapprochés », le filtre d'hier, ne le montrait pas (VUE-Q3,
+    // relecture adverse du 12/12/2026).
+    expect(onNavigate).toHaveBeenCalledWith('banque', undefined, 'rapprochee')
   })
 
   // Une pièce supprimée ET une part dont le montant ne tombe plus juste : deux raisons, un seul virement à
