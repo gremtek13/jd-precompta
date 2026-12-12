@@ -11,13 +11,13 @@ import { formatMoney } from '../../lib/format'
 // LA CARTE SEULE, sur ce que Clôture ne peut pas montrer : son verrou tenu jusqu'à la fin de la relecture, et les
 // renvois de ses préalables. Le câblage dans Clôture — ce qui part à la base, l'exercice validé relu — est gardé
 // par ClotureTab.test.tsx.
-const faux = vi.hoisted(() => ({ appels: [] as string[] }))
+const faux = vi.hoisted(() => ({ appels: [] as string[], refus: null as { message: string } | null }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string) => {
       faux.appels.push(nom)
-      return Promise.resolve({ data: { annee: 2025, ecritures: 1, lignes: 2 }, error: null })
+      return Promise.resolve({ data: { annee: 2025, ecritures: 1, lignes: 2 }, error: faux.refus })
     },
   },
 }))
@@ -43,7 +43,7 @@ describe('ValidationExerciceCard', () => {
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef
-        onValide={() => relecture}
+        onValide={() => relecture} onRefus={async () => {}}
       />,
     )
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
@@ -53,6 +53,45 @@ describe('ValidationExerciceCard', () => {
     await act(async () => { fireEvent.click(pendant) })
     expect(faux.appels).toEqual(['valider_exercice'])
     await act(async () => { relacher() })
+    expect((screen.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // Un refus de la base prouve que les préalables affichés sont périmés : l'écran se relit, et le message reste dit.
+  it('relit l’écran après un refus de la base, garde le message et rend le bouton', async () => {
+    faux.appels = []
+    faux.refus = { message: 'Un mouvement du relevé attend encore son classement.' }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const onRefus = vi.fn(async (_message: string) => {})
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef
+        onValide={async () => {}} onRefus={onRefus}
+      />,
+    )
+    const bouton = screen.getByRole('button', { name: 'Valider l’exercice 2025' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(faux.appels).toEqual(['valider_exercice'])
+    expect(onRefus).toHaveBeenCalledTimes(1)
+    expect(onRefus).toHaveBeenCalledWith('Un mouvement du relevé attend encore son classement.')
+    expect(screen.getByText('Un mouvement du relevé attend encore son classement.')).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(false)
+    faux.refus = null
+  })
+
+  // Une relecture qui lève après un succès ne laisse jamais croire que la validation a échoué.
+  it('dit l’exercice validé quand la relecture qui suit sa validation lève', async () => {
+    faux.appels = []
+    faux.refus = null
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(
+      <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef
+        onValide={() => Promise.reject(new Error('réseau coupé'))} onRefus={async () => {}}
+      />,
+    )
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    expect(screen.getByText("L'exercice est validé, mais l'écran n'a pas pu se relire : rechargez la page.")).toBeTruthy()
+    expect(screen.queryByText(/n'a pas pu être validé/)).toBeNull()
     expect((screen.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
@@ -71,7 +110,7 @@ describe('ValidationExerciceCard', () => {
     }
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
-        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}}
+        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
         onNavigate={onNavigate} onChoisirExercice={onChoisirExercice}
       />,
     )
@@ -100,7 +139,7 @@ describe('ValidationExerciceCard', () => {
     }
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
-        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}}
+        dossierId="d1" annee={2025} valide={null} etat={etat} demande={null} reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
         onNavigate={(t) => appels.push(`onglet ${t}`)} onChoisirExercice={(a) => appels.push(`exercice ${a}`)}
       />,
     )
@@ -122,7 +161,7 @@ describe('ValidationExerciceCard', () => {
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
-        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef onValide={async () => {}}
+        dossierId="d1" annee={2025} valide={null} etat={VALIDABLE} demande={DEMANDE} reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Valider l’exercice 2025' })) })
@@ -133,7 +172,7 @@ describe('ValidationExerciceCard', () => {
   it('le redit sur la carte d’un exercice validé', () => {
     const { container } = render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
-        dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={null} estChef onValide={async () => {}}
+        dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     for (const fige of FIGES) expect(container.textContent).toMatch(fige)
@@ -161,7 +200,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     return render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={null} etat={etat} demande={validable ? DEMANDE : null} reportesEcrits={null} estChef
-        onValide={async () => {}}
+        onValide={async () => {}} onRefus={async () => {}}
       />,
     )
   }
@@ -252,7 +291,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     const { unmount } = render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={null} etat={{ ...VALIDABLE, report: report(), fecSansChampsBnc: true }} demande={DEMANDE}
-        reportesEcrits={null} estChef onValide={async () => {}}
+        reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     expect(screen.getByText(PHRASE)).toBeTruthy()
@@ -272,7 +311,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={null} etat={{ ...VALIDABLE, validable: false, fecSansChampsBnc: true }} demande={null}
-        reportesEcrits={null} estChef onValide={async () => {}}
+        reportesEcrits={null} estChef onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     expect(screen.queryAllByText(/dix-huit colonnes/)).toHaveLength(0)
@@ -282,7 +321,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     const { unmount } = render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={4} estChef
-        onValide={async () => {}}
+        onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     expect(screen.getByText('Sa validation a écrit l’ouverture de l’exercice 2026 : 4 soldes reportés au 01/01/2026, qui ouvrent son FEC (journal AN) et sa balance.')).toBeTruthy()
@@ -290,7 +329,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     const { unmount: demonter } = render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={0} estChef
-        onValide={async () => {}}
+        onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     expect(screen.getByText('Tous ses comptes de bilan étaient soldés au 31/12/2025 : l’exercice 2026 s’ouvre sans soldes reportés.')).toBeTruthy()
@@ -299,7 +338,7 @@ describe('ValidationExerciceCard — l’ouverture de l’exercice suivant', () 
     render(
       <ValidationExerciceCard plan={PLAN_PAR_DEFAUT}
         dossierId="d1" annee={2025} valide={exerciceValide(2025)} etat={null} demande={null} reportesEcrits={null} estChef
-        onValide={async () => {}}
+        onValide={async () => {}} onRefus={async () => {}}
       />,
     )
     expect(screen.getByText(/Validé le/)).toBeTruthy()

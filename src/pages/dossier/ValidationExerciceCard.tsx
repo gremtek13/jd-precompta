@@ -27,7 +27,7 @@ import type { ExerciceValide, JournalCode } from '../../lib/types'
 // confirmation les nomme, et un exercice validé dit l'ouverture qu'il a écrite.
 
 export default function ValidationExerciceCard({
-  dossierId, annee, valide, etat, demande, reportesEcrits, plan, estChef, onValide, onNavigate, onChoisirExercice,
+  dossierId, annee, valide, etat, demande, reportesEcrits, plan, estChef, onValide, onRefus, onNavigate, onChoisirExercice,
 }: {
   dossierId: string
   annee: number
@@ -46,6 +46,9 @@ export default function ValidationExerciceCard({
   estChef: boolean
   // Relit l'écran après la validation.
   onValide: () => Promise<void>
+  // Relit l'écran après un REFUS de la base, puis garde le message que la carte vient de dire : un refus prouve que les
+  // préalables affichés sont périmés, et la relecture de Clôture remplace la carte le temps de lire, son état avec elle.
+  onRefus: (message: string) => Promise<void>
   onNavigate?: (tab: DossierTab) => void
   // Mène à l'exercice qu'un préalable d'ordre réclame d'abord (`PrealableDeValidation.exercice`).
   onChoisirExercice?: (annee: number | 'toutes') => void
@@ -71,10 +74,21 @@ export default function ValidationExerciceCard({
         p_declaration: demande.p_declaration,
       })
       if (error) {
-        setErreur(messageErreur(error, `L'exercice ${annee} n'a pas pu être validé.`))
+        const message = messageErreur(error, `L'exercice ${annee} n'a pas pu être validé.`)
+        setErreur(message)
+        try {
+          await onRefus(message)
+        } catch {
+          setErreur(`${message} ${messageErreur(undefined, "L'écran n'a pas pu se relire : rechargez la page.")}`)
+        }
         return
       }
-      await onValide()
+      try {
+        await onValide()
+      } catch {
+        // La base a validé : seule la relecture a échoué, et la phrase ne doit jamais laisser croire le contraire.
+        setErreur(messageErreur(undefined, "L'exercice est validé, mais l'écran n'a pas pu se relire : rechargez la page."))
+      }
     } finally {
       validationEnCours.current = false
       setEnCours(false)
