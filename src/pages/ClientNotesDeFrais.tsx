@@ -21,7 +21,9 @@ import {
 } from '../lib/notesDeFraisVue'
 import { lireMesNotesDeFrais, type MesNotesDeFraisLues } from '../lib/notesDeFraisLecture'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
-import { echecDUnGesteDuClient } from '../lib/gesteDuClientCoupe'
+import { echecDUnGesteDuClient, gesteDuClientCoupe, noteRetrouvee, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
+import type { SaisieDeNote } from '../lib/notesDeFrais'
 import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/DecisionDeLaNoteDeFrais'
 
 // « MES NOTES DE FRAIS » (espace client, ligne 51.5, étape B8 ; la base : B7, `notes_de_frais`). L'écran du client qui porte
@@ -74,10 +76,11 @@ export default function ClientNotesDeFrais() {
 
   if (!NOTES_DE_FRAIS_PREVUES) return null
 
-  async function relire(id: string, compte: string) {
+  async function relire(id: string, compte: string): Promise<MesNotesDeFraisLues> {
     const numero = ++derniereLecture.current
     const l = await lireMesNotesDeFrais(id, compte)
     if (numero === derniereLecture.current) setLecture(l)
+    return l
   }
 
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
@@ -86,22 +89,41 @@ export default function ClientNotesDeFrais() {
   const lesNotes = entiere?.lesNotes.lignes ?? []
   const pieces = entiere?.pieces.lignes ?? []
 
-  /** Un geste, sous le verrou de l'écran : la fonction de la base, ce qu'elle a dit, puis la relecture. */
-  async function agir(cle: string, nom: string, args: Record<string, unknown>, reussi: string, rate: string, apres?: () => void) {
+  /**
+   * Un geste, sous le verrou de l'écran : la fonction de la base, ce qu'elle a dit, puis la relecture. `creation` : un brouillon
+   * NEUF, sans version qui refuserait un second envoi — la base ne dédoublonne pas des kilomètres ni une note sans justificatif —,
+   * dont une réponse perdue se tranche par la liste relue (la note y est : c'est fait ; elle n'y est pas : rien n'est écrit).
+   */
+  async function agir(
+    cle: string, nom: string, args: Record<string, unknown>, reussi: string, rate: string, apres?: () => void,
+    creation?: { avant: ReadonlySet<string>; saisie: SaisieDeNote },
+  ) {
     if (ecritureEnCours.current || !dossierId || !moi) return
     ecritureEnCours.current = true
     setOccupe(true)
     setMessage(null)
+    let coupee = false
     try {
       const { error } = await supabase.rpc(nom, args)
-      if (error) {
+      if (error && creation && estUneCoupureDuReseau(error)) {
+        coupee = true
+      } else if (error) {
         setMessage({ cle, genre: 'erreur', texte: echecDUnGesteDuClient(error, 'note', rate, 'refus de la base.') })
       } else {
         setMessage({ cle, genre: 'ok', texte: reussi })
         apres?.()
       }
     } finally {
-      await relire(dossierId, moi)
+      const relue = await relire(dossierId, moi)
+      if (coupee && creation) {
+        const entiereRelue = relue.etat === 'lues' && relue.lesNotes.complete && relue.pieces.complete
+        if (entiereRelue && noteRetrouvee(creation.avant, relue.lesNotes.lignes, moi, creation.saisie)) {
+          setMessage({ cle, genre: 'ok', texte: reussi })
+          apres?.()
+        } else {
+          setMessage({ cle, genre: 'erreur', texte: entiereRelue ? SANS_TRACE_APRES_LA_COUPURE.note : gesteDuClientCoupe('note') })
+        }
+      }
       ecritureEnCours.current = false
       setOccupe(false)
     }
@@ -110,9 +132,11 @@ export default function ClientNotesDeFrais() {
   function enregistrer(f: FormulaireDeNote) {
     if (!dossierId) return
     const cle = f.noteId ?? NOUVELLE
+    const saisie = saisieDuFormulaire(f)
     void agir(cle, 'enregistrer_note_de_frais',
-      parametresDeLEnregistrement(dossierId, f, saisieDuFormulaire(f), JUSTIFICATIF_AU_NOM_DE_PREVU),
-      'Ton brouillon est enregistré : soumets-le quand il est prêt.', 'Ton brouillon n’est pas enregistré', () => setFormulaire(null))
+      parametresDeLEnregistrement(dossierId, f, saisie, JUSTIFICATIF_AU_NOM_DE_PREVU),
+      'Ton brouillon est enregistré : soumets-le quand il est prêt.', 'Ton brouillon n’est pas enregistré', () => setFormulaire(null),
+      f.noteId === null ? { avant: new Set(lesNotes.map((n) => n.id)), saisie } : undefined)
   }
 
   function soumettre(n: NoteDeFrais) {

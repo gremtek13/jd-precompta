@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ClientNotesDeFrais from './ClientNotesDeFrais'
-import { gesteDuClientCoupe } from '../lib/gesteDuClientCoupe'
+import { gesteDuClientCoupe, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_NOTES } from '../lib/notesDeFrais'
 import {
@@ -133,6 +133,50 @@ describe('« Mes notes de frais »', () => {
     expect(await screen.findByText('Ton brouillon est enregistré : soumets-le quand il est prêt.')).toBeTruthy()
     expect(await carte('Repas du 11/11/2026')).toBeTruthy()
     expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
+  })
+
+  // LE BROUILLON NEUF DONT LA RÉPONSE SE PERD (lot 5, 12/12/2026) : la base ne dédoublonne pas une note sans justificatif, et le
+  // formulaire resté ouvert laissait un second clic créer un second brouillon. La liste relue tranche.
+  async function remplirUneNoteSansJustificatif() {
+    faux.lecture = lecture([], [])
+    render(<ClientNotesDeFrais />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Nouvelle note' }))
+    const f = screen.getByLabelText('Nouvelle note de frais')
+    fireEvent.change(within(f).getByLabelText('Nature'), { target: { value: 'repas' } })
+    fireEvent.change(within(f).getByLabelText('Motif'), { target: { value: 'Déjeuner client fictif' } })
+    fireEvent.change(within(f).getByLabelText('Montant TTC (€)'), { target: { value: '30,50' } })
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(within(f).getByRole('button', { name: 'Enregistrer le brouillon' }))
+    return f
+  }
+
+  it('un brouillon neuf coupé que la liste relue ne retrouve pas : rien n’est écrit, le formulaire reste, et le dit', async () => {
+    const f = await remplirUneNoteSansJustificatif()
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(SANS_TRACE_APRES_LA_COUPURE.note)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas enregistré/)
+    const renvoyer = within(screen.getByLabelText('Nouvelle note de frais')).getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement
+    expect(renvoyer.disabled).toBe(false)
+    expect(f.isConnected).toBe(true)
+  })
+
+  it('un brouillon neuf coupé que la liste relue retrouve : c’est fait, le formulaire se ferme, aucun second envoi ne reste offert', async () => {
+    await remplirUneNoteSansJustificatif()
+    faux.lecture = lecture([note({ id: 'n9', date_depense: '2026-11-11', motif: 'Déjeuner client fictif', montant_ttc: 30.5, piece_id: null })], [])
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText('Ton brouillon est enregistré : soumets-le quand il est prêt.')).toBeTruthy()
+    expect(screen.queryByLabelText('Nouvelle note de frais')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer le brouillon' })).toBeNull()
+    expect(faux.appels.filter((a) => a.nom === 'enregistrer_note_de_frais')).toHaveLength(1)
+  })
+
+  it('un brouillon neuf coupé, la liste relue en partie : rien ne tranche, la phrase de la coupure reste et aucun geste ne s’offre', async () => {
+    await remplirUneNoteSansJustificatif()
+    faux.lecture = lecture([], [], false, { lesNotes: lue([], false) })
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(/Tes notes de frais n'ont pas pu être/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Enregistrer le brouillon' })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
   })
 
   it('MANQ2-Q2 (A) : au nom de qui est le justificatif — rien sous son drapeau baissé ; levé, le choix, ce qu’il part, ce que la note dit', async () => {

@@ -1,6 +1,9 @@
-import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
+import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import { pourLEspace } from './espaceVentes'
+import type { PaiementDeclare } from './achatsClient'
+import type { NoteDeFrais } from './notesDeFraisVue'
+import type { SaisieDeNote } from './notesDeFrais'
 
 // UN GESTE DU CLIENT PARTI SANS RÉPONSE (relecture adverse de « Mes achats », « Mes notes de frais » et « Mes demandes »,
 // 12/12/2026). Le praticien déclare un paiement, enregistre une note ou répond à son cabinet depuis son téléphone, sous un réseau
@@ -45,3 +48,39 @@ export function echecDUnGesteDuClient(erreur: unknown, geste: GesteDuClient, rat
  * relève se refait sans risque : une facture déjà reçue revient « déjà là » (lib/receptionParLeClient.ts, `dejaLa`).
  */
 export const RELEVE_COUPEE = `${CONNEXION_COUPEE}. Relève-la de nouveau une fois le réseau revenu : une facture déjà reçue ne revient pas deux fois.`
+
+// UN GESTE QUI CRÉE, COUPÉ AVANT SA RÉPONSE, SE TRANCHE PAR LA RELECTURE (relecture adverse du lot 5, 12/12/2026). « Déclarer ce
+// paiement » et « Enregistrer le brouillon » d'une note neuve créent une ligne que la base ne dédoublonne pas : la réponse perdue,
+// l'écran gardait son formulaire ouvert, et un second clic créait un second paiement, ou un second brouillon de kilomètres (une
+// note qui cite un justificatif, elle, se heurte à « déjà citée »). Les lignes d'avant le geste sont gardées ; la liste relue
+// EN ENTIER dit si une ligne neuve du compte porte la saisie : le geste a abouti (le formulaire se ferme, la phrase de la
+// réussite), ou il n'a rien écrit (le formulaire reste, et la phrase le dit : on peut recommencer sans risque). Une relecture
+// partielle ou refusée ne tranche rien : l'écran n'offre alors aucun geste, et la phrase de la coupure reste.
+
+/** Les centimes d'un montant, jamais sa comparaison en décimaux. */
+const centimes = (m: number) => Math.round(m * 100)
+
+/** La déclaration neuve du compte qui porte cette saisie : sur la facture, ni retirée ni connue avant le geste. */
+export function paiementRetrouve(
+  avant: ReadonlySet<string>, apres: readonly PaiementDeclare[], moi: string,
+  saisie: { pieceId: string; date: string; moyen: string; montant: number | null },
+): boolean {
+  if (saisie.montant === null) return false
+  return apres.some((p) => !avant.has(p.id) && p.retire_le === null && p.declare_par === moi && p.piece_id === saisie.pieceId
+    && p.date_paiement === saisie.date && p.moyen === saisie.moyen && centimes(Number(p.montant)) === centimes(saisie.montant))
+}
+
+/** Le brouillon neuf du compte qui porte cette saisie : même date, nature, motif, montant, bénéficiaire et justificatif. */
+export function noteRetrouvee(avant: ReadonlySet<string>, apres: readonly NoteDeFrais[], moi: string, saisie: SaisieDeNote): boolean {
+  if (saisie.montantTtc === null) return false
+  return apres.some((n) => !avant.has(n.id) && n.auteur === moi && n.etat === 'brouillon'
+    && n.date_depense === saisie.dateDepense && n.nature === saisie.nature && n.motif === saisie.motif
+    && centimes(Number(n.montant_ttc)) === centimes(saisie.montantTtc)
+    && n.beneficiaire_salarie === saisie.beneficiaireSalarie && n.piece_id === saisie.pieceId)
+}
+
+/** Les gestes dont la coupure se tranche par la relecture, et leur phrase quand la liste relue entière n'en porte aucune trace. */
+export const SANS_TRACE_APRES_LA_COUPURE = {
+  paiement: `${CONNEXION_COUPEE_EN_TETE} avant la réponse, et ta facture ne montre pas ce paiement : tu peux le déclarer de nouveau.`,
+  note: `${CONNEXION_COUPEE_EN_TETE} avant la réponse, et tes notes ne montrent pas ce brouillon : tu peux l’enregistrer de nouveau.`,
+} as const
