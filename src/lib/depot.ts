@@ -11,6 +11,7 @@ import {
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
 import { messageErreur } from './messageErreur'
+import { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ouvrirApercu } from './apercu'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
 import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
@@ -242,14 +243,17 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
         : { statut: 'ok', cible: { type: 'piece', id }, lectureNonAboutie: true }
     }
   } catch (err) {
-    const message = messageErreur(err, "l'envoi a échoué")
+    // Une connexion coupée se dit en français (lib/coupureDuReseau.ts), jamais par le message du navigateur ; l'incertitude d'une
+    // insertion partie sans réponse reste dite, elle, par `ENREGISTREMENT_INCERTAIN_AU_DEPOT`.
+    const coupure = estUneCoupureDuReseau(err)
+    const message = coupure ? CONNEXION_COUPEE : messageErreur(err, "l'envoi a échoué")
     if (issue.fichierLaisse === 'reste') {
       return { statut: 'erreur', message: `${message} ; ${FICHIER_RESTE_AU_DEPOT}`, fichierLaisse: 'reste' }
     }
     if (issue.fichierLaisse === 'incertain') {
       return { statut: 'erreur', message: `${message} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain' }
     }
-    return { statut: 'erreur', message }
+    return { statut: 'erreur', message: coupure ? DEPOT_SANS_CONNEXION : message }
   } finally {
     // Réussi, doublon de la base ou raté : l'empreinte n'est plus en vol. La ligne écrite, s'il y en a une, l'est avant
     // d'arriver ici — le même fichier redéposé ensuite se heurte à la base.

@@ -442,6 +442,18 @@ describe('ClientUpload — déposer', () => {
     await screen.findByText('refus.pdf : refusé par la base.')
   })
 
+  // Relecture adverse de l'espace du praticien (12/12/2026) : un refus qui finit déjà sa phrase (« …ton fichier n’est pas parti. »)
+  // recevait le point du bilan en plus — « pas parti.. » au téléphone (`finDePhrase`).
+  it('un refus qui finit sa phrase ne reçoit pas un second point', async () => {
+    poser()
+    faux.deposer.mockResolvedValue({ statut: 'erreur', message: 'La vérification de ton compte n’a pas abouti : réessaie dans un instant, ton fichier n’est pas parti.' })
+    const { container } = await monter()
+    await deposer(container, ['photo.jpg'])
+    const refus = await screen.findByText(/^photo\.jpg : La vérification/)
+    expect(refus.textContent?.endsWith('pas parti.')).toBe(true)
+    expect(refus.textContent?.endsWith('..')).toBe(false)
+  })
+
   it('n’affirme aucun envoi quand tout le lot est refusé', async () => {
     poser()
     faux.deposer.mockResolvedValue({ statut: 'erreur', message: 'refusé par la base' })

@@ -41,10 +41,9 @@ import { usePorteeDesLectures } from '../lib/lecturesDuClientLecture'
 import { HONORAIRES_DEPOSES_ILLISIBLES, motDuClientPourLaPiece } from '../lib/depotDesHonorairesVue'
 import PaiementParMaCaisse from './PaiementParMaCaisse'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
-import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
+import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte, refusDuGesteDeCaisse } from '../lib/caisseClient'
 import { lireLaCaisseDuClient, type LectureDeLaCaisseDuClient } from '../lib/caisseClientLecture'
-import { pourLEspace } from '../lib/espaceVentes'
-import { messageErreur } from '../lib/messageErreur'
+import { finDePhrase } from '../lib/messageErreur'
 import type { SaisieDuReglement } from '../lib/paiementParLaCaisse'
 import {
   caisseDeMesPieces, libelleDuGeste, paiementDit, paiementsDeLaPiece, payableParLaCaisse, pieceVueParLeClient, premiereAnneeLue,
@@ -274,14 +273,14 @@ export default function ClientUpload() {
       const { error } = await supabase.rpc('regler_piece_par_la_caisse', {
         p_dossier_id: dossierId, p_piece_id: saisie.piece_id, p_date: saisie.date, p_montant: saisie.montant,
       })
-      return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+      return error ? refusDuGesteDeCaisse(error) : null
     }, surIssue)
   }
   async function retirerDeLaCaisse(operationId: string, surIssue: (refus: string | null) => void) {
     if (!dossierId) return
     await agirSurLaCaisse(async () => {
       const { error } = await supabase.rpc('retirer_operation_caisse', { p_dossier_id: dossierId, p_operation_id: operationId })
-      return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+      return error ? refusDuGesteDeCaisse(error) : null
     }, surIssue)
   }
   // La correction d'un paiement (C12B-Q1) : le nouveau jour et les espèces signées, la base retire l'ancien.
@@ -291,7 +290,7 @@ export default function ClientUpload() {
       const { error } = await supabase.rpc('remplacer_paiement_par_la_caisse', {
         p_dossier_id: dossierId, p_operation_id: saisie.operation_id, p_date: saisie.date, p_montant: saisie.montant,
       })
-      return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+      return error ? refusDuGesteDeCaisse(error) : null
     }, surIssue)
   }
 
@@ -480,7 +479,8 @@ export default function ClientUpload() {
       // Un bordereau refusé : le refus suit la règle de la ligne, le renvoi à « Ma banque » sous le module et la case relue
       // seulement (BOR6TQ1Q1-Q2 (A)) ; tant que rien n'est relu, sans renvoi.
       else if (resultat.statut === 'erreur') {
-        erreurs.push(`${file.name} : ${resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message}.`)
+        // Un refus qui finit déjà sa phrase ne reçoit pas un second point (`finDePhrase`, relecture du 12/12/2026).
+        erreurs.push(`${file.name} : ${finDePhrase(resultat.bordereau ? refusDUnBordereauAuClient(resultat.bordereau, renvoiDuBordereau) : resultat.message)}`)
       }
       else {
         // `ok` ne revient qu'après l'insertion qui a rendu sa ligne (lib/depot.ts) : ce fichier est envoyé.

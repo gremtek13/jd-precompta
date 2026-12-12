@@ -242,6 +242,15 @@ describe('ClientHome — le verrou de la prise de photo', () => {
 
     expect(faux.depots).toBe(2)
   })
+
+  // Relecture adverse de l'espace du praticien (12/12/2026) : « …pas parti.. » au téléphone (`finDePhrase`).
+  it('un refus qui finit sa phrase ne reçoit pas un second point', async () => {
+    faux.resultatDepot = { statut: 'erreur', message: 'Ta session ne se lit pas : reconnecte-toi, puis dépose de nouveau ce fichier.' }
+    monter()
+    await screen.findByText('Prendre une photo')
+    await act(async () => { fireEvent.change(champ(), { target: { files: [photo()] } }) })
+    expect(screen.getByText('recu.jpg : Ta session ne se lit pas : reconnecte-toi, puis dépose de nouveau ce fichier.')).toBeTruthy()
+  })
 })
 
 // LES BORNES DU SEAU DES PIÈCES (ligne 22.6), jouées par le VRAI dépôt : `accept="image/*"` laisse choisir, depuis un

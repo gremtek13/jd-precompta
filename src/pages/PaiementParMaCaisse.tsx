@@ -1,6 +1,6 @@
 import { useState, type KeyboardEvent, type RefObject } from 'react'
 import type { DossierDeLaCaisse } from '../lib/caisse'
-import type { JourDeLaCaisseDuClient, OperationDuClient } from '../lib/caisseClient'
+import { issueDuGesteRefuse, type JourDeLaCaisseDuClient, type OperationDuClient } from '../lib/caisseClient'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from '../lib/correctionDuPaiement'
 import {
   confirmationDeLaCorrectionDuClient, confirmationDuPaiement, confirmationDuRetraitDuPaiement, correctionDuPaiementSelon,
@@ -81,7 +81,8 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
 
   // L'issue d'un geste : le refus de la base, ou le succès ; dite avant la relecture de la caisse.
   function dire(refus: string | null, reussite: string, echec: string, apres?: () => void) {
-    if (refus !== null) setMessage({ genre: 'erreur', texte: `${echec} : ${refus}` })
+    // Une connexion coupée se dit seule, sans affirmer que rien n'a été écrit (`issueDuGesteRefuse`, relecture du 12/12/2026).
+    if (refus !== null) setMessage({ genre: 'erreur', texte: issueDuGesteRefuse(echec, refus) })
     else {
       apres?.()
       setMessage({ genre: 'ok', texte: reussite })

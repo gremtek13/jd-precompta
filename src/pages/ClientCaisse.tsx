@@ -4,20 +4,19 @@ import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
-import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis } from '../lib/format'
 import { jourDit, type SaisieDeCaisse } from '../lib/caisse'
 import { euros } from '../lib/caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuMois,
-  confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, joursDuMois,
-  libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuRetraitDuClient, SOLDE_NON_EXPLIQUE,
+  confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, issueDuGesteRefuse, joursDuMois,
+  libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuGesteDeCaisse, refusDuRetraitDuClient,
+  SOLDE_NON_EXPLIQUE,
   retireesDuMois, saisieDuClient, soldeLuAu, verdictDuFormulaire, verdictDuMoisDuClient,
   type FormulaireDuClient, type GenreDuClient, type OperationDuClient,
 } from '../lib/caisseClient'
 import { lireLaCaisseDuClient, lireLesDepotsDesPieces, type DepotsDesPieces, type LectureDeLaCaisseDuClient } from '../lib/caisseClientLecture'
 import { paiementDansMaCaisse } from '../lib/paiementDeMesPieces'
-import { pourLEspace } from '../lib/espaceVentes'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { useAvantDeQuitter } from '../lib/avantDeQuitter'
@@ -149,7 +148,7 @@ export default function ClientCaisse() {
     try {
       const refus = await appel()
       if (refus !== null) {
-        setMessage({ genre: 'erreur', texte: `${echec} : ${refus}` })
+        setMessage({ genre: 'erreur', texte: issueDuGesteRefuse(echec, refus) })
       } else {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
@@ -168,7 +167,7 @@ export default function ClientCaisse() {
       p_dossier_id: dossierId, p_genre: s.genre, p_date: s.date, p_montant: s.montant, p_categorie_id: null,
       p_taux_tva: null, p_encaissements_du_jour: s.encaissements_du_jour, p_ecritures: null,
     })
-    return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+    return error ? refusDuGesteDeCaisse(error) : null
   }
 
   async function appelerRemplacer(operationId: string, s: SaisieDeCaisse): Promise<string | null> {
@@ -176,17 +175,17 @@ export default function ClientCaisse() {
       p_dossier_id: dossierId, p_operation_id: operationId, p_genre: s.genre, p_date: s.date, p_montant: s.montant,
       p_categorie_id: null, p_taux_tva: null, p_encaissements_du_jour: s.encaissements_du_jour, p_ecritures: null,
     })
-    return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+    return error ? refusDuGesteDeCaisse(error) : null
   }
 
   async function appelerEnregistrerLeMois(operations: Record<string, unknown>[]): Promise<string | null> {
     const { error } = await supabase.rpc('enregistrer_operations_de_caisse', { p_dossier_id: dossierId, p_operations: operations })
-    return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+    return error ? refusDuGesteDeCaisse(error) : null
   }
 
   async function appelerRetirer(operationId: string): Promise<string | null> {
     const { error } = await supabase.rpc('retirer_operation_caisse', { p_dossier_id: dossierId, p_operation_id: operationId })
-    return error ? pourLEspace('client', messageErreur(error, 'raison inconnue')) : null
+    return error ? refusDuGesteDeCaisse(error) : null
   }
 
   function remettreLeFormulaire() {
@@ -305,7 +304,15 @@ export default function ClientCaisse() {
       {lue === null ? (
         <p className="muted">Chargement…</p>
       ) : lue.etat === 'echec' ? (
-        <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
+        <>
+          <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
+          {/* Relire sans recharger (relecture adverse du 12/12/2026) : recharger perdait les lignes du mois tapées, et le message
+              du geste qui vient d'échouer — une connexion coupée rate aussi la relecture qui le suit — restait dit ici. */}
+          {message && <p className="error-text" role="alert">{message.texte}</p>}
+          <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { void relire() }}>
+            Relire ma caisse
+          </button>
+        </>
       ) : lue.etat === 'sans_caisse' ? (
         <p className="muted">
           Ton cabinet n’a pas ouvert « Ma caisse » dans ton espace pour cette société : demande-lui de l’ouvrir.

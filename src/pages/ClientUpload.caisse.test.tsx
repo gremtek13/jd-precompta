@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import type { JourDeLaCaisseDuClient, OperationDuClient } from '../lib/caisseClient'
+import { GESTE_PEUT_ETRE_ENREGISTRE } from '../lib/caisseClient'
 import type { Piece } from '../lib/types'
 
 // « MES PIÈCES » ET LE PAIEMENT D'UNE PIÈCE PAR LA CAISSE (espace client, ligne 26.6, étape C12b ; CAISSE2-Q4, (A)). Ce que ces
@@ -324,6 +325,18 @@ describe('avec la case « Caisse »', () => {
     await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
     await act(async () => { fireEvent.click(bouton('Enregistrer')) })
     expect((await screen.findByRole('alert')).textContent).toBe(`Ton paiement n’a pas été enregistré : ${faux.refusRpc}`)
+  })
+
+  // Relecture adverse de l'espace du praticien (12/12/2026) : une connexion coupée disait « Ton paiement n’a pas été enregistré :
+  // TypeError: Load failed » — de l'anglais, et peut-être faux (la base a pu écrire sans que la réponse revienne).
+  it('une connexion coupée : ni l’anglais du navigateur, ni « n’a pas été enregistré » — le paiement est peut-être parti', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refusRpc = 'TypeError: Load failed'
+    await ouvrirEtRemplir('Je l’ai payée en espèces', '2026-03-12', '80')
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    expect((await screen.findByRole('alert')).textContent)
+      .toBe(`${GESTE_PEUT_ETRE_ENREGISTRE.charAt(0).toUpperCase()}${GESTE_PEUT_ETRE_ENREGISTRE.slice(1)}.`)
   })
 
   it('« par toi » sur ses saisies seules, « Retirer » sur elles seules, confirmé, sous le verrou', async () => {
