@@ -144,3 +144,14 @@ describe('les mots du client', () => {
     expect(SOLDE_SANS_RELEVE).toBe('Ton cabinet n’a pas encore contrôlé de relevé.')
   })
 })
+
+// Relecture adverse du 12/12/2026 : un compte clos se dit tel sous son nom, comme dans « Ma banque ».
+describe('la précision d’un compte sous son nom', () => {
+  it('la fin du numéro, puis la clôture ; rien quand il n’y a rien à dire', async () => {
+    const { precisionDuCompte } = await import('./soldeDeLAccueil')
+    expect(precisionDuCompte({ fin_d_identifiant: '4821', clos_le: null })).toBe('numéro se terminant par 4821')
+    expect(precisionDuCompte({ fin_d_identifiant: null, clos_le: '2026-03-31' })).toBe('clos le 31/03/2026')
+    expect(precisionDuCompte({ fin_d_identifiant: '4821', clos_le: '2026-03-31' })).toBe('numéro se terminant par 4821, clos le 31/03/2026')
+    expect(precisionDuCompte({ fin_d_identifiant: null, clos_le: null })).toBeNull()
+  })
+})

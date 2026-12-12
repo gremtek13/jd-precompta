@@ -19,7 +19,11 @@ import type { LectureComplete } from './lectureComplete'
 //  3. LA COMPARAISON se fait du 1er janvier au dernier jour couvert SANS INTERRUPTION depuis le 1er janvier (le cumul à date),
 //     contre la même période de l'année d'avant, couverte elle aussi en entier ; sinon elle se tait, en disant pourquoi.
 //  4. MUETTE sur une lecture partielle (mouvements ou relevés contrôlés) : aucun chiffre, jamais « 0 ».
-//  5. PLUSIEURS COMPTES BANCAIRES (MCB7) : le partage de « Ma banque » (`partageDesComptes`) ; chaque compte a SON année, et
+//  5. UN COMPTE OUVERT OU CLOS EN COURS D'ANNÉE (relecture adverse du 12/12/2026) : un mois entier avant le mois de son
+//     ouverture, ou après celui de sa clôture, n'est pas « non couvert » — aucun relevé n'y manque, et le client ne doit pas
+//     être invité à en envoyer un : il se dit « hors du compte », sans chiffre (jamais 0). Les dates sont celles que le cabinet
+//     a saisies (`ouvert_le`, `clos_le`) ; sans date, rien ne change. Les années offertes s'arrêtent à celle de la clôture.
+//  6. PLUSIEURS COMPTES BANCAIRES (MCB7) : le partage de « Ma banque » (`partageDesComptes`) ; chaque compte a SON année, et
 //     AUCUN TOTAL des comptes ne se fait — le client ne lit pas ce qui marque un virement d'un compte à l'autre, qui gonflerait
 //     les entrées ET les sorties d'un total. L'écran d'aujourd'hui n'additionne pas non plus les soldes des comptes.
 //
@@ -49,6 +53,14 @@ export type EtatDuMois =
   | ({ mois: string; etat: 'en_partie'; jusquAu: string } & Totaux)
   | { mois: string; etat: 'non_couvert' }
   | { mois: string; etat: 'a_venir' }
+  | { mois: string; etat: 'hors_du_compte'; raison: HorsDuCompte }
+
+/** Un mois entier avant le mois de l'ouverture du compte, ou après celui de sa clôture. */
+export type HorsDuCompte = 'avant_ouverture' | 'apres_cloture'
+
+/** Les dates de la vie d'un compte, telles que le cabinet les a saisies ; nulles, rien ne se juge. */
+export interface VieDuCompte { ouvert_le: string | null; clos_le: string | null }
+export const SANS_DATES_DU_COMPTE: VieDuCompte = { ouvert_le: null, clos_le: null }
 
 export type ComparaisonDeLAnnee =
   | { etat: 'tue'; raison: string }
@@ -72,12 +84,14 @@ export interface AnneeDeMaBanque {
   complete: boolean
   moisCouvertsEnEntier: number
   comparaison: ComparaisonDeLAnnee
+  /** Les dates du compte, que les mots de l'année citent. */
+  vie: VieDuCompte
 }
 
 /** Ce que le module garde d'un compte : ses mouvements et ses périodes couvertes. */
 export type SourceDUnCompte =
   | { etat: 'sans_releve' }
-  | { etat: 'lue'; annees: number[]; intervalles: Intervalle[]; mouvements: MouvementAnalyse[] }
+  | { etat: 'lue'; annees: number[]; intervalles: Intervalle[]; mouvements: MouvementAnalyse[]; vie: VieDuCompte }
 
 export type AnalyseDeMaBanque =
   | { etat: 'muette'; raison: string }
@@ -100,10 +114,16 @@ export function dernierJourDuMois(mois: string): string {
   const m = Number(mois.slice(5, 7))
   return depuisJour(Date.UTC(annee, m, 1) / JOUR_MS - 1)
 }
-/** Le même jour un an plus tôt ; le 29 février devient le 28. */
+/**
+ * Le même jour un an plus tôt ; le 29 février devient le 28. Le DERNIER jour de février donne le dernier jour de février
+ * (le 28/02/2029, février entier, contre février 2028 entier, 29 compris) : la règle de « Mon analyse »
+ * (`chiffreDAffairesFacture`, lib/analyseClient.ts) — un mois entier se compare à un mois entier.
+ */
 export function memeJourLAnneeDAvant(date: string): string {
   const veille = `${Number(date.slice(0, 4)) - 1}${date.slice(4)}`
-  return date.slice(5) === '02-29' ? veille.replace(/-29$/, '-28') : veille
+  if (date.slice(5) === '02-29') return veille.replace(/-29$/, '-28')
+  if (date.slice(5) === '02-28') return dernierJourDuMois(veille.slice(0, 7))
+  return veille
 }
 const centimes = (montant: number) => Math.round(montant * 100)
 
@@ -145,8 +165,11 @@ function totaux(mouvements: readonly MouvementAnalyse[], du: string, au: string)
 
 // ── La lecture d'un compte ─────────────────────────────────────────────────────────────────────────────────────────────
 /** Les années offertes : de la plus ancienne que le relevé touche jusqu'à l'année en cours, sans trou, de la récente à l'ancienne. */
-function anneesOffertes(intervalles: readonly Intervalle[], mouvements: readonly MouvementAnalyse[], aujourdHui: string): number[] {
-  const enCours = Number(aujourdHui.slice(0, 4))
+function anneesOffertes(
+  intervalles: readonly Intervalle[], mouvements: readonly MouvementAnalyse[], aujourdHui: string, vie: VieDuCompte,
+): number[] {
+  // Un compte clos s'arrête à l'année de sa clôture (une clôture à venir : l'année en cours, comme hier).
+  const enCours = Math.min(Number(aujourdHui.slice(0, 4)), vie.clos_le === null ? Infinity : Number(vie.clos_le.slice(0, 4)))
   const toutes = [...intervalles.map((i) => Number(i.debut.slice(0, 4))), ...mouvements.map((m) => Number(m.date.slice(0, 4)))]
   const premiere = Math.min(enCours, ...toutes)
   const derniere = Math.max(enCours, ...toutes)
@@ -155,12 +178,15 @@ function anneesOffertes(intervalles: readonly Intervalle[], mouvements: readonly
   return annees
 }
 
+/** `vie` : les dates du compte ; sans elles (`SANS_DATES_DU_COMPTE`, le défaut), aucun mois n'est « hors du compte ». */
 export function sourceDUnCompte(
   mouvements: readonly MouvementAnalyse[], controles: readonly ControleAnalyse[], aujourdHui: string,
+  vie: VieDuCompte = SANS_DATES_DU_COMPTE,
 ): SourceDUnCompte {
   const intervalles = intervallesCouverts(controles)
   if (intervalles.length === 0) return { etat: 'sans_releve' }
-  return { etat: 'lue', annees: anneesOffertes(intervalles, mouvements, aujourdHui), intervalles, mouvements: [...mouvements] }
+  const dates = { ouvert_le: vie.ouvert_le, clos_le: vie.clos_le }
+  return { etat: 'lue', annees: anneesOffertes(intervalles, mouvements, aujourdHui, dates), intervalles, mouvements: [...mouvements], vie: dates }
 }
 
 /**
@@ -178,7 +204,11 @@ export function analyseDeMaBanque(entree: {
   if (!controles.complete) return { etat: 'muette', raison: ANALYSE_MUETTE_RELEVES }
   const partage = partageDesComptes(comptes, [...mouvements.lignes, ...controles.lignes])
   if (partage.etat === 'retenue') return { etat: 'muette', raison: ANALYSE_MUETTE_COMPTES }
-  if (partage.etat === 'un') return { etat: 'un', source: sourceDUnCompte(mouvements.lignes, controles.lignes, aujourdHui) }
+  if (partage.etat === 'un') {
+    // Un seul compte lu : ses dates comptent aussi ; le drapeau baissé (`sans_objet`), aucune.
+    const seul = comptes.etat === 'lus' && comptes.comptes.length === 1 ? comptes.comptes[0] : SANS_DATES_DU_COMPTE
+    return { etat: 'un', source: sourceDUnCompte(mouvements.lignes, controles.lignes, aujourdHui, seul) }
+  }
   return {
     etat: 'comptes',
     comptes: partage.comptes.map((compte) => ({
@@ -187,17 +217,28 @@ export function analyseDeMaBanque(entree: {
         mouvements.lignes.filter((m) => m.compte_bancaire_id === compte.id),
         controles.lignes.filter((c) => c.compte_bancaire_id === compte.id),
         aujourdHui,
+        compte,
       ),
     })),
   }
 }
 
 // ── Une année ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+function horsDuCompte(vie: VieDuCompte, mois: string): HorsDuCompte | null {
+  if (vie.ouvert_le !== null && mois < vie.ouvert_le.slice(0, 7)) return 'avant_ouverture'
+  if (vie.clos_le !== null && mois > vie.clos_le.slice(0, 7)) return 'apres_cloture'
+  return null
+}
+
 function etatDuMois(source: Extract<SourceDUnCompte, { etat: 'lue' }>, mois: string, aujourdHui: string): EtatDuMois {
   const premier = `${mois}-01`
-  if (premier > aujourdHui) return { mois, etat: 'a_venir' }
-  const fin = finDeCouverture(source.intervalles, premier)
-  if (fin === null) return { mois, etat: 'non_couvert' }
+  // Un relevé contrôlé qui couvre le mois l'emporte toujours : ce qui est lu se compte.
+  const fin = premier > aujourdHui ? null : finDeCouverture(source.intervalles, premier)
+  if (fin === null) {
+    const hors = horsDuCompte(source.vie, mois)
+    if (hors !== null) return { mois, etat: 'hors_du_compte', raison: hors }
+    return premier > aujourdHui ? { mois, etat: 'a_venir' } : { mois, etat: 'non_couvert' }
+  }
   const dernier = dernierJourDuMois(mois)
   if (fin >= dernier) return { mois, etat: 'couvert', ...totaux(source.mouvements, premier, dernier) }
   return { mois, etat: 'en_partie', jusquAu: fin, ...totaux(source.mouvements, premier, fin) }
@@ -235,6 +276,7 @@ export function anneeDeMaBanque(source: Extract<SourceDUnCompte, { etat: 'lue' }
     annee, mois, totaux: { entrees, sorties, difference: entrees - sorties },
     complete: moisCouvertsEnEntier === 12, moisCouvertsEnEntier,
     comparaison: comparaison(source, annee, mois, aujourdHui),
+    vie: source.vie,
   }
 }
 
@@ -256,6 +298,7 @@ export type PointDeLaCourbe =
   | { mois: string; etat: 'en_partie'; valeur: number; jusquAu: string }
   | { mois: string; etat: 'non_couvert' }
   | { mois: string; etat: 'a_venir' }
+  | { mois: string; etat: 'hors_du_compte'; raison: HorsDuCompte }
 
 export interface CourbeDUneAnnee {
   annee: number
@@ -276,6 +319,7 @@ function courbeDUneAnnee(a: AnneeDeMaBanque, mesure: MesureDesCourbes): CourbeDU
       case 'en_partie': return { mois: m.mois, etat: 'en_partie', valeur: m[mesure], jusquAu: m.jusquAu }
       case 'non_couvert': return { mois: m.mois, etat: 'non_couvert' }
       case 'a_venir': return { mois: m.mois, etat: 'a_venir' }
+      case 'hors_du_compte': return { mois: m.mois, etat: 'hors_du_compte', raison: m.raison }
     }
   })
   const troncons: { debut: number; fin: number }[] = []
@@ -300,10 +344,14 @@ export function courbesDesAnnees(
   return annees.map((annee) => courbeDUneAnnee(anneeDeMaBanque(source, annee, aujourdHui), mesure))
 }
 
-/** Les années cochées d'emblée : l'année en cours, et la précédente si le relevé la touche (parmi les années offertes). */
+/**
+ * Les années cochées d'emblée : l'année en cours, et la précédente si le relevé la touche (parmi les années offertes). Un
+ * compte clos avant l'an dernier n'offre ni l'une ni l'autre : sa plus récente année, plutôt qu'aucune courbe.
+ */
 export function anneesCocheesParDefaut(source: Extract<SourceDUnCompte, { etat: 'lue' }>, aujourdHui: string): number[] {
   const enCours = Number(aujourdHui.slice(0, 4))
-  return [enCours, enCours - 1].filter((a) => source.annees.includes(a))
+  const cochees = [enCours, enCours - 1].filter((a) => source.annees.includes(a))
+  return cochees.length > 0 ? cochees : source.annees.slice(0, 1)
 }
 
 /**
@@ -352,6 +400,8 @@ export const LEGENDE_DU_MOIS_EN_PARTIE = 'point creux : mois couvert en partie, 
 export const LEGENDE_DU_TROU = 'courbe coupée : mois non couvert'
 export const NON_COUVERT = 'non couvert'
 export const A_VENIR = 'à venir'
+export const AVANT_L_OUVERTURE = 'compte pas encore ouvert'
+export const APRES_LA_CLOTURE = 'compte clos'
 
 export function comparaisonSansDebut(annee: number): string {
   return `Pas de comparaison : le 1er janvier ${annee} n’est couvert par aucun relevé contrôlé.`
@@ -366,6 +416,7 @@ export function libelleDeLaCouverture(m: EtatDuMois): string {
     case 'en_partie': return `jusqu’au ${formatDate(m.jusquAu)}`
     case 'non_couvert': return NON_COUVERT
     case 'a_venir': return A_VENIR
+    case 'hors_du_compte': return m.raison === 'avant_ouverture' ? AVANT_L_OUVERTURE : APRES_LA_CLOTURE
   }
 }
 /** Ce que l'année dit d'elle-même : entière, ou ce qui lui manque. */
@@ -378,6 +429,12 @@ export function motsDeLAnnee(a: AnneeDeMaBanque): string {
   ]
   const non = nommer('non_couvert')
   if (non.length > 0) morceaux.push(`Non couvert${non.length > 1 ? 's' : ''} : ${non.join(', ')} — s’il manque un relevé, envoie-le dans « Mes pièces ».`)
+  const hors = (raison: HorsDuCompte) => a.mois
+    .filter((m) => m.etat === 'hors_du_compte' && m.raison === raison).map((m) => libelleDuMois(m.mois))
+  const avant = hors('avant_ouverture')
+  if (avant.length > 0 && a.vie.ouvert_le !== null) morceaux.push(`Avant l’ouverture du compte, le ${formatDate(a.vie.ouvert_le)} : ${avant.join(', ')}.`)
+  const apres = hors('apres_cloture')
+  if (apres.length > 0 && a.vie.clos_le !== null) morceaux.push(`Après sa clôture, le ${formatDate(a.vie.clos_le)} : ${apres.join(', ')}.`)
   const venir = nommer('a_venir')
   if (venir.length > 0) morceaux.push(`À venir : ${venir.join(', ')}.`)
   return morceaux.join(' ')
