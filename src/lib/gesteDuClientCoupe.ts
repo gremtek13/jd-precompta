@@ -18,6 +18,10 @@ export const PEUT_ETRE_FAIT = {
   note: { fait: 'ton geste sur la note est peut-être enregistré', ou: 'tes notes' },
   reponse: { fait: 'ta réponse est peut-être partie', ou: 'la demande' },
   ouverture: { fait: 'la date de ton ouverture est peut-être enregistrée', ou: 'la liste de tes documents' },
+  // La fenêtre d'une facture et d'un avoir de « Mes ventes › Factures » (relecture adverse du 12/12/2026).
+  brouillon: { fait: 'ton brouillon est peut-être enregistré', ou: 'tes factures' },
+  validation: { fait: 'ta facture est peut-être validée, sous son numéro', ou: 'tes factures' },
+  avoir: { fait: 'ton avoir est peut-être créé, sous son numéro', ou: 'tes factures' },
 } as const
 
 export type GesteDuClient = keyof typeof PEUT_ETRE_FAIT

@@ -122,8 +122,9 @@ const factureOrigine: FactureEmise = {
 const UNE_LIGNE = [{ designation: 'Consultation', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }]
 
 async function monter(
-  { credite = 0, lignes = UNE_LIGNE, origine = factureOrigine, reglage = NON_BASCULE, espace = 'cabinet' }:
-    { credite?: number | null; lignes?: typeof UNE_LIGNE; origine?: FactureEmise; reglage?: ReglageDesVentes; espace?: EspaceVentes } = {},
+  { credite = 0, lignes = UNE_LIGNE, origine = factureOrigine, reglage = NON_BASCULE, espace = 'cabinet', onCreated = () => {} }:
+    { credite?: number | null; lignes?: typeof UNE_LIGNE; origine?: FactureEmise; reglage?: ReglageDesVentes; espace?: EspaceVentes;
+      onCreated?: () => void | Promise<unknown> } = {},
 ) {
   faux.appelsRpc = []
   faux.resoudreRpc = null
@@ -131,7 +132,7 @@ async function monter(
   faux.lignes = lignes
   render(
     <FactureAvoirModal acompte={SANS_ACOMPTE} modelesDeNumerotation={null} facturesDeLaSerie={[]}
-      {...quiCree(espace)} dossierId="d1" factureOrigine={origine} credite={credite} reglageDesVentes={reglage} onClose={() => {}} onCreated={() => {}}
+      {...quiCree(espace)} dossierId="d1" factureOrigine={origine} credite={credite} reglageDesVentes={reglage} onClose={() => {}} onCreated={onCreated}
     />,
   )
   // Les lignes se chargent de façon asynchrone (useEffect) avant que le bouton ne devienne utile —
@@ -504,5 +505,38 @@ describe('FactureAvoirModal — la remise d’une ligne reprise (RL3)', () => {
     ])
     // 60,00 − 5,00 = 55,00 € HT ; TVA 11,00 € ; en négatif.
     expect(params.p_facture).toMatchObject({ montant_ht: -55, montant_tva: -11, montant_ttc: -66 })
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : la réponse d'`enregistrer_facture` perdue (« Load failed » au téléphone, « Failed to fetch »
+// ailleurs). La base a peut-être créé l'avoir sous son numéro : la fenêtre recopiait la phrase commune de la coupure, ne relisait
+// pas la liste, et offrait encore « Valider l'avoir » — un second clic créait un second avoir sur la même facture (la base ne le
+// refuse que s'il dépasse ce qui reste à créditer). Elle dit l'avoir peut-être créé, aux mots de l'espace, relit la liste avant de
+// relâcher son verrou, et retient le geste. Un refus rendu reste dit comme avant, le geste offert.
+describe('FactureAvoirModal — une réponse perdue', () => {
+  for (const espace of ['cabinet', 'client'] as const) {
+    it(`${espace} : l’avoir dit peut-être créé, la liste relue, « Valider l’avoir » retenu`, async () => {
+      const relectures: string[] = []
+      const bouton = await monter({ espace, onCreated: () => { relectures.push('liste') } })
+      await act(async () => { bouton.click() })
+      await act(async () => { faux.resoudreRpc!({ data: null, error: { message: 'TypeError: Load failed' } }) })
+      const dit = document.querySelector('.error-text')?.textContent ?? ''
+      expect(dit).toContain(espace === 'cabinet' ? 'l’avoir est peut-être créé' : 'ton avoir est peut-être créé')
+      expect(dit).not.toMatch(/Load failed/)
+      expect(relectures).toEqual(['liste'])
+      expect(bouton.disabled).toBe(true)
+      await act(async () => { bouton.click() })
+      expect(faux.appelsRpc).toHaveLength(1)
+    })
+  }
+
+  it('un refus rendu : dit comme avant, rien relu, le geste reste offert', async () => {
+    const relectures: string[] = []
+    const bouton = await monter({ onCreated: () => { relectures.push('liste') } })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreRpc!({ data: null, error: { message: 'Cet avoir dépasse ce qui reste à créditer.' } }) })
+    expect(document.querySelector('.error-text')?.textContent).toBe('Cet avoir dépasse ce qui reste à créditer.')
+    expect(relectures).toEqual([])
+    expect(bouton.disabled).toBe(false)
   })
 })

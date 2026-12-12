@@ -5,6 +5,8 @@ import { calculerLigne, calculerTotaux, enregistrerFacture, lignesSaisies, menti
 import { aujourdHuiAParis, formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import type { Article, ArticleExoneration, Contact, FactureEmise, FactureLigne, StatutTva } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { venteCoupee } from '../../lib/venteCoupee'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIGNE_ECRITE_ET_SA_VERSION, versionRendue } from '../../lib/versionTenueParLaBase'
 import { LIBELLE_NOTES_FACTURE, LIBELLE_NOTES_FACTURE_CLIENT } from '../../lib/droitsAcces'
@@ -186,7 +188,8 @@ type Props = QuiRedige & {
   // l'autre (`SANS_ACOMPTE`, passé explicitement : une facture neuve, et toute facture drapeau baissé). Obligatoire.
   acompte: AcompteDeLaFacture
   onClose: () => void
-  onSaved: () => void
+  // Relit la liste de l'onglet ; attendue avant que la fenêtre ne relâche son verrou après une réponse perdue.
+  onSaved: () => void | Promise<unknown>
 }
 
 // Formulaire de brouillon de facture — jamais ouvert sur une facture déjà validée (voir FacturesTab,
@@ -643,6 +646,11 @@ export default function FactureFormModal(props: Props) {
   // ET LE FORMULAIRE EST LE PIRE DÉCLENCHEUR : « Enregistrer le brouillon » est un `type="submit"`,
   // donc deux « Entrée » rapprochés suffisent, geste plus banal que deux clics.
   const enregistrementEnCours = useRef(false)
+  // UNE RÉPONSE PERDUE SUR UNE FACTURE NEUVE (relecture adverse du 12/12/2026, lib/venteCoupee.ts) : la base l'a peut-être créée
+  // — validée, sous un numéro qui ne se retire plus. La liste se relit, et les deux gestes restent retenus tant que la fenêtre est
+  // ouverte : un second envoi, `p_facture_id` encore nul, en créerait une seconde. Un brouillon existant reste offert (la base
+  // sérialise sur sa ligne, et refuse de réécrire une facture validée).
+  const [peutEtreCreee, setPeutEtreCreee] = useState(false)
 
   // ── UN ARTICLE DANS LA FACTURE (espace client, étape A2b ; lib/articlesFacture.ts, conception : HISTORIQUE.md, §A.1) ──────────
   // « Choisir un article » remplit la ligne (la désignation, la quantité 1, le prix et le taux du statut de TVA du jour) ; la
@@ -1124,7 +1132,7 @@ export default function FactureFormModal(props: Props) {
       setError(refusDeLAcompte)
       return
     }
-    if (enregistrementEnCours.current || gesteArticleEnCours.current || gesteContactEnCours.current) return
+    if (enregistrementEnCours.current || gesteArticleEnCours.current || gesteContactEnCours.current || peutEtreCreee) return
     // Une facture adressée à une entreprise ou à un organisme public, que rien ne pourrait plus transmettre une fois
     // validée : la validation se confirme, et la confirmation dit ce qu'on perd. Une facture source aussi : la phrase du module
     // dit quand elle comptera (étape VF8c) — une seule confirmation, qui dit les deux.
@@ -1189,13 +1197,23 @@ export default function FactureFormModal(props: Props) {
         const { data: adresseEcrite, error: adresseError } = await supabase.from('dossiers').update({ adresse: emetteurAdresse.trim() })
           .eq('id', dossierId).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
         if (!adresseError && adresseEcrite) onAdresseUpdated(emetteurAdresse.trim(), versionRendue(adresseEcrite))
-        else window.alert(`La facture est enregistrée, mais l’adresse n’a pas été retenue sur le dossier : ${adresseError ? messageErreur(adresseError, 'refus de la base') : 'la base ne l’a pas laissé écrire'}.`)
+        // Une réponse perdue (relecture adverse du 12/12/2026) : la base a peut-être écrit l'adresse ; « n'a pas été retenue »,
+        // suivi de la phrase de la coupure, se contredisait.
+        else if (estUneCoupureDuReseau(adresseError)) {
+          window.alert('La facture est enregistrée. La connexion à internet s’est coupée avant la réponse : l’adresse est peut-être retenue sur le dossier, à vérifier dans l’onglet Informations.')
+        } else window.alert(`La facture est enregistrée, mais l’adresse n’a pas été retenue sur le dossier : ${adresseError ? messageErreur(adresseError, 'refus de la base') : 'la base ne l’a pas laissé écrire'}.`)
       }
 
       onSaved()
       onClose()
     } catch (err) {
-      setError(messageErreur(err))
+      const coupee = venteCoupee(espace, err, statutCible === 'validee' ? 'validation' : 'brouillon')
+      if (coupee === null) setError(messageErreur(err))
+      else {
+        if (facture == null) setPeutEtreCreee(true)
+        setError(coupee)
+        await onSaved()
+      }
     } finally {
       enregistrementEnCours.current = false
       setSaving(null)
@@ -1789,10 +1807,10 @@ export default function FactureFormModal(props: Props) {
 
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-outline" onClick={onClose} disabled={!!saving}>Annuler</button>
-              <button type="submit" className="btn btn-outline" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
+              <button type="submit" className="btn btn-outline" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDeLaRemise != null || refusMentions.length > 0 || refusFigeBrouillon != null || refusInterBrouillon != null}>
                 {saving === 'brouillon' ? 'Enregistrement…' : 'Enregistrer le brouillon'}
               </button>
-              <button type="button" className="btn btn-primary" disabled={!!saving || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusSansDate != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
+              <button type="button" className="btn btn-primary" disabled={!!saving || peutEtreCreee || articleOccupe || contactOccupe || refusDeLaRemise != null || refusTaxe != null || refusDuTotal != null || refusConformite != null || refusDuStatut != null || refusSansDate != null || refusDeLaDate != null || refusDeLAdresse != null || refusDeLaLigne != null || refusMentions.length > 0 || refusFigeValidation != null || jugementSource.refus != null || refusDeLAcompte != null || refusInterValidation != null} onClick={() => enregistrer('validee')} title="Attribue un numéro définitif — la facture ne sera plus modifiable ensuite">
                 {saving === 'validation' ? 'Validation…' : 'Valider la facture'}
               </button>
             </div>
