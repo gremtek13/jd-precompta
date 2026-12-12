@@ -146,18 +146,103 @@ async function acompteDeLaFacture(
   return acompteLu(marque, lignes, origine, repris)
 }
 
-async function obtenirToken(clientId: string, clientSecret: string): Promise<string> {
-  const resp = await fetch(`${SUPERPDP_ENDPOINT}/oauth2/token`, {
+// ── DÉBUT RÉSEAU SUPER PDP ───────────────────────────────────────────────────────────────────────────────────────────
+// LE MUR DU RÉSEAU (relecture adverse du 12/12/2026, comme plateforme-agreee et superpdp-sync). Seul l'envoi avait un délai :
+// le jeton, la validation et le statut n'en avaient pas, et aucune action n'avait de mur. Super PDP lente, l'envoi partait après
+// deux minutes, et la fonction, coupée à 150 s pendant l'envoi ou juste après, laissait une transmission réservée dont personne
+// ne saurait l'issue. Chaque appel dure donc 25 s au plus, aucun ne
+// part après 120 s depuis le début de la requête, ni n'en dépasse le reste ; une réponse se lit sous deux mégaoctets (un détail
+// de facture en tient quelques dizaines de kilo-octets), au-delà elle est « trop lourde », jamais lue en entier. Ce qui ne
+// répond pas se dit sans réponse — jamais le message d'une exception, ni le corps de la réponse, qui ne reviennent pas à l'écran.
+const DELAI_APPEL_MS = 25_000
+const MUR_DU_RESEAU_MS = 120_000
+const RESTE_MINIMAL_D_UN_APPEL_MS = 1_000
+const MAX_JSON_OCTETS = 2 * 1024 * 1024
+
+type ReponseSuperPdp = { statut: number; corps: unknown } | { statut: number; tropLourd: true } | { sansReponse: true }
+
+async function corpsBorne(reponse: Response, max: number): Promise<Uint8Array | null> {
+  const annonce = Number(reponse.headers.get("content-length") ?? "")
+  if (Number.isFinite(annonce) && annonce > max) {
+    try {
+      await reponse.body?.cancel()
+    } catch {
+      // Un flux déjà interrompu ne retient rien.
+    }
+    return null
+  }
+  if (!reponse.body) return new Uint8Array(0)
+  const lecteur = reponse.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.length
+    if (total > max) {
+      try {
+        await lecteur.cancel()
+      } catch {
+        // Idem.
+      }
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.length
+  }
+  return octets
+}
+
+/** Un appel à Super PDP sous le mur : `echeance`, l'instant (horloge de la fonction) après lequel plus rien ne part. */
+async function appelerSuperPdp(url: string | URL, init: RequestInit, echeance: number): Promise<ReponseSuperPdp> {
+  const reste = echeance - Date.now()
+  if (!(reste >= RESTE_MINIMAL_D_UN_APPEL_MS)) return { sansReponse: true }
+  try {
+    const reponse = await fetch(url, { ...init, signal: AbortSignal.timeout(Math.min(DELAI_APPEL_MS, reste)) })
+    const octets = await corpsBorne(reponse, MAX_JSON_OCTETS)
+    if (octets === null) return { statut: reponse.status, tropLourd: true }
+    let corps: unknown = null
+    try {
+      corps = octets.length === 0 ? null : JSON.parse(new TextDecoder().decode(octets))
+    } catch {
+      corps = null
+    }
+    return { statut: reponse.status, corps }
+  } catch {
+    return { sansReponse: true }
+  }
+}
+
+/** Ce qu'une réponse qui n'est pas celle attendue dit à l'écran : son statut, jamais son corps. */
+function refusDeSuperPdp(quoi: string, r: ReponseSuperPdp): { statut: 502 | 504; error: string } {
+  if ("sansReponse" in r) return { statut: 504, error: `Super PDP n'a pas répondu à temps (${quoi}).` }
+  if ("tropLourd" in r) return { statut: 502, error: `Super PDP a rendu une réponse trop lourde (${quoi}, plus de deux mégaoctets).` }
+  return { statut: 502, error: `Super PDP a répondu ${r.statut} (${quoi}).` }
+}
+
+/**
+ * Le jeton de l'application du dossier. Un refus ne rend que son statut et ce qu'il faut vérifier : la raison que Super PDP
+ * donne (`error_description`, en anglais) ne revient ni à l'écran ni au journal.
+ */
+async function obtenirToken(clientId: string, clientSecret: string, echeance: number): Promise<{ jeton: string } | { statut: 502 | 504; error: string }> {
+  const r = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/oauth2/token`, {
     method: "POST",
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
     body: new URLSearchParams({ grant_type: "client_credentials", client_id: clientId, client_secret: clientSecret }).toString(),
-  })
-  const body = await resp.json().catch(() => null)
-  if (resp.status !== 200 || !body?.access_token) {
-    throw new Error(`Authentification Super PDP échouée (${resp.status}) : ${body?.error_description ?? body?.error ?? "réponse invalide"}.`)
+  }, echeance)
+  const jeton = "corps" in r ? (r.corps as { access_token?: unknown } | null)?.access_token : undefined
+  if ("corps" in r && r.statut === 200 && typeof jeton === "string" && jeton !== "") return { jeton }
+  if ("corps" in r && (r.statut === 400 || r.statut === 401)) {
+    return { statut: 502, error: `Super PDP a refusé les identifiants du dossier (${r.statut}) : vérifiez le client_id et le client_secret.` }
   }
-  return body.access_token
+  return refusDeSuperPdp("jeton", r)
 }
+// ── FIN RÉSEAU SUPER PDP ─────────────────────────────────────────────────────────────────────────────────────────────
 
 // ── DÉBUT ENVOI ─────────────────────────────────────────────────────────────────────────────────
 // Ce que la réponse de Super PDP à l'envoi (POST /v1.beta/invoices) permet de dire. Un 2xx qui rend un id entier est
@@ -1561,18 +1646,51 @@ export function donneesDeLaFacture(
 }
 // ── FIN COPIE factureCii ─────────────────────────────────────────────────────────────────────────────────────────────
 
+// L'HISTORIQUE RENDU PAR SUPER PDP (relecture adverse du 12/12/2026) : il partait tel quel dans la table, dans le jugement de la
+// transmission et dans la réponse — un `events` qui n'était pas une liste, ou un événement nul, faisait lever la fonction (500,
+// un message de moteur en anglais) ; un identifiant qui n'était pas un entier, un code qui n'était pas un texte, s'écrivaient ou
+// décidaient d'un rejet. Seul un événement entier se lit : un identifiant entier positif, un code et un texte de statut, une date
+// lisible ; les autres s'écartent et se comptent, leur valeur jamais recopiée. Cinq cents au plus : une facture en porte quelques-uns.
+const MAX_EVENEMENTS = 500
+const CODE_DE_STATUT = /^[A-Za-z0-9:._-]{1,64}$/
+
+function evenementsLus(corps: unknown): { evenements: InvoiceEvent[]; ecartes: number } {
+  const brut = corps !== null && typeof corps === "object" ? (corps as { events?: unknown }).events : undefined
+  if (brut === undefined || brut === null) return { evenements: [], ecartes: 0 }
+  if (!Array.isArray(brut)) return { evenements: [], ecartes: 1 }
+  const evenements: InvoiceEvent[] = []
+  let ecartes = Math.max(0, brut.length - MAX_EVENEMENTS)
+  for (const e of brut.slice(0, MAX_EVENEMENTS)) {
+    const v = e !== null && typeof e === "object" ? e as Record<string, unknown> : null
+    const lisible = v !== null && Number.isSafeInteger(v.id) && (v.id as number) > 0 &&
+      typeof v.status_code === "string" && CODE_DE_STATUT.test(v.status_code) &&
+      typeof v.status_text === "string" && typeof v.created_at === "string" && Number.isFinite(Date.parse(v.created_at))
+    if (!lisible) {
+      ecartes++
+      continue
+    }
+    evenements.push({
+      id: v.id as number, status_code: v.status_code as string,
+      status_text: (v.status_text as string).replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300),
+      created_at: v.created_at as string,
+    })
+  }
+  return { evenements, ecartes }
+}
+
 // Relit l'état complet d'une facture déjà transmise (GET /invoices/{id} inclut son tableau
 // `events`), enregistre les événements pas encore connus (idempotent — voir la contrainte unique
 // facture_id+superpdp_event_id de la migration) et dénormalise le plus récent sur
-// factures_emises.superpdp_dernier_statut. Renvoie l'ensemble des événements pour l'affichage.
+// factures_emises.superpdp_dernier_statut. Renvoie l'ensemble des événements lisibles pour l'affichage ; une lecture qui
+// n'aboutit pas rend son refus, sans le corps de la réponse.
 async function actualiserStatut(
   admin: ReturnType<typeof createClient>, headers: Record<string, string>,
-  dossierId: string, factureId: string, superpdpInvoiceId: number,
-): Promise<{ dernierStatut: string | null; evenements: InvoiceEvent[] }> {
-  const resp = await fetch(`${SUPERPDP_ENDPOINT}/v1.beta/invoices/${superpdpInvoiceId}`, { headers })
-  const body = await resp.json().catch(() => null)
-  if (!resp.ok) throw new Error(`Lecture du statut Super PDP échouée (${resp.status}) : ${body?.message ?? body?.error ?? "réponse invalide"}.`)
-  const evenements = (body?.events ?? []) as InvoiceEvent[]
+  dossierId: string, factureId: string, superpdpInvoiceId: number, echeance: number,
+): Promise<{ dernierStatut: string | null; evenements: InvoiceEvent[]; ecartes: number } | { statut: 502 | 504; error: string }> {
+  const r = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/v1.beta/invoices/${superpdpInvoiceId}`, { headers }, echeance)
+  if (!("corps" in r) || r.statut < 200 || r.statut >= 300) return refusDeSuperPdp("statut de la facture", r)
+  const { evenements, ecartes } = evenementsLus(r.corps)
+  if (ecartes > 0) console.warn(`[superpdp-emit] ${ecartes} événement(s) illisible(s) écarté(s)`)
   if (evenements.length > 0) {
     const lignes = evenements.map((e) => ({
       dossier_id: dossierId, facture_id: factureId, superpdp_event_id: e.id,
@@ -1596,7 +1714,7 @@ async function actualiserStatut(
   if (erreurStatut) {
     console.error(`[superpdp-emit] statut « ${dernier?.status_code ?? "aucun"} » non écrit sur la facture ${factureId} : ${erreurStatut.message}`)
   }
-  return { dernierStatut: dernier?.status_code ?? null, evenements }
+  return { dernierStatut: dernier?.status_code ?? null, evenements, ecartes }
 }
 
 // Ce que l'historique dit se reporte sur la transmission DÉPOSÉE de ce numéro (`suiteDeLHistorique`). Rejetée ou
@@ -1765,6 +1883,8 @@ async function refusDuModule(
 // ── FIN OPTION DU CABINET ────────────────────────────────────────────────────────────────────────────────────────────
 
 Deno.serve(async (req: Request) => {
+  // Le mur du réseau se compte depuis l'arrivée de la requête (bloc RÉSEAU SUPER PDP).
+  const echeance = Date.now() + MUR_DU_RESEAU_MS
   if (req.method === "OPTIONS") {
     return new Response("ok", { headers: corsHeaders })
   }
@@ -1934,17 +2054,23 @@ Deno.serve(async (req: Request) => {
     if (Number.isSafeInteger(lu) && lu > 0) numeroSuperPdp = lu
   }
 
+  // Posé juste avant l'envoi : une exception attrapée après ne dit jamais « rien n'est parti ».
+  let envoiParti = false
   try {
-    const token = await obtenirToken(creds.client_id, creds.client_secret)
-    const headers = { Authorization: `Bearer ${token}` }
+    const jeton = await obtenirToken(creds.client_id, creds.client_secret, echeance)
+    if ("error" in jeton) {
+      return json({ error: action === "envoyer" ? `${jeton.error} Rien n'a été envoyé.` : jeton.error }, jeton.statut)
+    }
+    const headers = { Authorization: `Bearer ${jeton.jeton}` }
 
     if (action === "actualiser") {
       if (!numeroSuperPdp) {
         return json({ error: "Cette facture n'a jamais été transmise via Super PDP." }, 400)
       }
-      const { dernierStatut, evenements } = await actualiserStatut(admin, headers, dossierId, factureId, numeroSuperPdp)
-      await reporterSurLaTransmission(admin, factureId, numeroSuperPdp, evenements)
-      return json({ ok: true, dernier_statut: dernierStatut, evenements })
+      const relu = await actualiserStatut(admin, headers, dossierId, factureId, numeroSuperPdp, echeance)
+      if ("error" in relu) return json({ error: `${relu.error} L'historique n'a pas changé.` }, relu.statut)
+      await reporterSurLaTransmission(admin, factureId, numeroSuperPdp, relu.evenements)
+      return json({ ok: true, dernier_statut: relu.dernierStatut, evenements: relu.evenements, evenements_ecartes: relu.ecartes })
     }
 
     // action === "envoyer"
@@ -1953,13 +2079,14 @@ Deno.serve(async (req: Request) => {
     // 1. Validation schematron de Super PDP AVANT tout envoi réel — voir en-tête de fichier.
     const form = new FormData()
     form.append("file_name", new File([fichier.xml], `facture-${facture.numero ?? facture.id}.xml`, { type: "application/xml" }))
-    const validationResp = await fetch(`${SUPERPDP_ENDPOINT}/v1.beta/validation_reports`, { method: "POST", body: form })
-    const validationBody = await validationResp.json().catch(() => null)
-    console.log(`[superpdp-emit] validation ${validationResp.status}`)
-    if (!validationResp.ok) {
-      throw new Error(`Validation Super PDP échouée (${validationResp.status}) : ${validationBody?.message ?? validationBody?.error ?? "réponse invalide"}.`)
+    const validation = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/v1.beta/validation_reports`, { method: "POST", body: form }, echeance)
+    console.log(`[superpdp-emit] validation ${"statut" in validation ? validation.statut : "sans réponse"}`)
+    if (!("corps" in validation) || validation.statut < 200 || validation.statut >= 300) {
+      const refus = refusDeSuperPdp("validation", validation)
+      return json({ error: `${refus.error} Rien n'a été envoyé.` }, refus.statut)
     }
-    const rapport = validationBody?.data?.[0]
+    const validationBody = validation.corps as { data?: { is_valid?: unknown; subreports?: unknown }[] } | null
+    const rapport = Array.isArray(validationBody?.data) ? validationBody.data[0] : undefined
     if (rapport?.is_valid === false) {
       // is_valid vaut false dès qu'un contrôle échoue, y compris un simple avertissement (ex.
       // BR-FR-05 sur les mentions de pénalités/escompte, ou BR-FR-08 sur le mode de facturation) —
@@ -1967,17 +2094,26 @@ Deno.serve(async (req: Request) => {
       // `raw`, ou schematron nommé "..._WARNING.xslt") est malgré tout marqué is_valid=false, alors
       // que ces règles ne sont pas bloquantes pour la transmission réelle (voir doc "Erreurs" : le
       // POST /invoices lui-même est l'arbitre final). On ne bloque donc ici que s'il reste au moins
-      // un message qui n'est PAS un avertissement, jamais sur is_valid seul.
-      type Msg = { message: string; raw?: string }
-      const messagesBloquants = ((rapport.subreports ?? []) as { messages?: Msg[]; failures?: Msg[] }[])
-        .flatMap((s) => [...(s.failures ?? []), ...(s.messages ?? [])])
-        .filter((m) => !m.raw?.includes('flag="warning"'))
-        .map((m) => m.message)
+      // un message qui n'est PAS un avertissement, jamais sur is_valid seul. Ces messages sont la raison que le cabinet doit
+      // lire (les règles de la norme, que le validateur nomme) : ils reviennent à l'écran, nettoyés et bornés, jamais au journal.
+      type Msg = { message?: unknown; raw?: unknown }
+      const sousRapports = Array.isArray(rapport.subreports) ? rapport.subreports as { messages?: unknown; failures?: unknown }[] : []
+      const messagesBloquants = sousRapports
+        .flatMap((s) => [...(Array.isArray(s?.failures) ? s.failures as Msg[] : []), ...(Array.isArray(s?.messages) ? s.messages as Msg[] : [])])
+        .filter((m) => !(typeof m?.raw === "string" && m.raw.includes('flag="warning"')))
+        .map((m) => typeof m?.message === "string" ? m.message.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim().slice(0, 300) : "message illisible")
       if (messagesBloquants.length > 0) {
         console.log(`[superpdp-emit] validation : ${messagesBloquants.length} message(s) bloquant(s)`)
         return json({ error: `Facture non conforme selon le validateur Super PDP : ${[...new Set(messagesBloquants)].slice(0, 5).join(" ; ")}` }, 400)
       }
       console.log(`[superpdp-emit] validation is_valid=false mais uniquement des avertissements — envoi maintenu`)
+    }
+
+    // L'envoi ne part qu'avec son délai entier devant lui, sous le mur : parti plus tard, il serait coupé par l'arrêt de la
+    // fonction, ou par un délai raccourci — une issue inconnue fabriquée, une transmission réservée que rien ne dirait. Rien
+    // n'est encore réservé : la facture se renvoie d'un clic.
+    if (!(echeance - Date.now() >= DELAI_ENVOI_MS)) {
+      return json({ error: "Super PDP a trop tardé avant l'envoi (jeton, validation) : rien n'a été envoyé ni réservé, recommencez dans un instant." }, 504)
     }
 
     // 2. La transmission se RÉSERVE avant de partir : une seule active par facture, tous canaux confondus (index
@@ -2001,20 +2137,17 @@ Deno.serve(async (req: Request) => {
 
     // 3. Envoi réel — irréversible, voir en-tête de fichier. external_id (l'id de notre facture,
     // 36 caractères comme tout uuid) sert à la retrouver côté Super PDP en cas de doute.
-    let statutEnvoi = 0
-    let corpsEnvoi: unknown = null
-    try {
-      const sendResp = await fetch(`${SUPERPDP_ENDPOINT}/v1.beta/invoices?external_id=${encodeURIComponent(facture.id)}`, {
-        method: "POST",
-        headers: { ...headers, "Content-Type": "application/xml" },
-        body: fichier.xml,
-        signal: AbortSignal.timeout(DELAI_ENVOI_MS),
-      })
-      statutEnvoi = sendResp.status
-      corpsEnvoi = await sendResp.json().catch(() => null)
-    } catch {
-      // Pas de réponse, ou une réponse coupée : l'issue reste inconnue (statut 0).
-    }
+    // Le délai entier est devant lui (vérifié plus haut) : `appelerSuperPdp` le lui donne. Pas de réponse, ou une réponse coupée :
+    // l'issue reste inconnue (statut 0). Une réponse trop lourde garde son statut, sans corps : un 2xx sans identifiant reste
+    // une issue inconnue.
+    envoiParti = true
+    const envoi = await appelerSuperPdp(`${SUPERPDP_ENDPOINT}/v1.beta/invoices?external_id=${encodeURIComponent(facture.id)}`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/xml" },
+      body: fichier.xml,
+    }, echeance)
+    const statutEnvoi = "statut" in envoi ? envoi.statut : 0
+    const corpsEnvoi: unknown = "corps" in envoi ? envoi.corps : null
     const issue = issueDeLEnvoi(statutEnvoi, corpsEnvoi)
     console.log(`[superpdp-emit] envoi ${statutEnvoi}, ${issue.etat}`)
     const suivi = issue.etat === "depose"
@@ -2036,18 +2169,37 @@ Deno.serve(async (req: Request) => {
       return json({ error: `${issue.detail}${encoreReservee}` }, 502)
     }
 
+    // LA FACTURE EST PARTIE : plus rien ne se dit en échec (relecture adverse du 12/12/2026). Un numéro que la facture n'a pas
+    // pu noter, ou un premier statut que Super PDP n'a pas rendu, faisaient répondre « Erreur inattendue » (500) à une facture
+    // transmise. La transmission déposée garde le numéro, et « Actualiser » le retrouve ; la réponse le dit, en succès.
+    const avertissements: string[] = []
     const { error: updateError } = await admin.from("factures_emises").update({ superpdp_invoice_id: issue.id }).eq("id", factureId)
-    if (updateError) throw new Error(updateError.message)
+    if (updateError) {
+      console.error(`[superpdp-emit] numéro Super PDP non écrit sur la facture : ${updateError.message}`)
+      avertissements.push("Son numéro Super PDP n'a pas pu être noté sur la facture : « Actualiser » le reprendra de sa transmission.")
+    }
 
     // Relit immédiatement l'état (plutôt que de se fier au seul champ `events`, optionnel, de la
     // réponse de création) pour afficher un premier statut sans attendre un clic sur "Actualiser".
-    const { dernierStatut, evenements } = await actualiserStatut(admin, headers, dossierId, factureId, issue.id)
-    await reporterSurLaTransmission(admin, factureId, issue.id, evenements)
+    const relu = await actualiserStatut(admin, headers, dossierId, factureId, issue.id, echeance)
+    if ("error" in relu) {
+      avertissements.push(`Son premier statut n'a pas pu être relu (${relu.error}) : « Actualiser » le relira.`)
+      return json({ ok: true, superpdp_invoice_id: issue.id, dernier_statut: null, evenements: [], avertissement: avertissements.join(" ") })
+    }
+    await reporterSurLaTransmission(admin, factureId, issue.id, relu.evenements)
 
-    return json({ ok: true, superpdp_invoice_id: issue.id, dernier_statut: dernierStatut, evenements })
+    return json({
+      ok: true, superpdp_invoice_id: issue.id, dernier_statut: relu.dernierStatut, evenements: relu.evenements,
+      evenements_ecartes: relu.ecartes, ...(avertissements.length > 0 ? { avertissement: avertissements.join(" ") } : {}),
+    })
   } catch (err) {
-    console.error(`[superpdp-emit] erreur attrapée :`, err)
-    const detail = err instanceof Error ? `${err.name} : ${err.message}` : String(err)
-    return json({ error: `Erreur inattendue : ${detail}` }, 500)
+    // Le genre seul, au journal comme à l'écran — le message d'une exception peut porter ce que Super PDP a rendu. Après le
+    // départ de l'envoi (ce qui le suit se dit sans lever), l'issue est inconnue : elle ne se dit jamais « rien n'est parti ».
+    console.error(`[superpdp-emit] erreur inattendue (${err instanceof Error ? err.name : typeof err})`)
+    return json({
+      error: envoiParti
+        ? "Une erreur inattendue a suivi l'envoi à Super PDP : la facture est peut-être partie. Vérifiez sur Super PDP avant toute nouvelle tentative."
+        : "Une erreur inattendue a interrompu l'échange avec Super PDP, avant tout envoi : rien n'est parti.",
+    }, 500)
   }
 })

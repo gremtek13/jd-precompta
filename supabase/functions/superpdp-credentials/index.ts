@@ -293,13 +293,15 @@ Deno.serve(async (req: Request) => {
     const { error } = await admin
       .from("superpdp_credentials")
       .upsert({ dossier_id: dossierId, client_id: clientId, client_secret: clientSecret, updated_at: new Date().toISOString() })
-    if (error) return json({ error: error.message }, 500)
+    // Un refus de la base se dit dans une phrase de la fonction (relecture adverse du 12/12/2026) : son message seul, en
+    // anglais, arrivait à l'écran sans dire ce qui n'avait pas été fait. Le secret n'y figure jamais.
+    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être enregistrés (${error.message}) : rien n'a changé.` }, 500)
     return json({ ok: true })
   }
 
   if (action === "remove") {
     const { error } = await admin.from("superpdp_credentials").delete().eq("dossier_id", dossierId)
-    if (error) return json({ error: error.message }, 500)
+    if (error) return json({ error: `Les identifiants Super PDP n'ont pas pu être retirés (${error.message}) : ils restent en place.` }, 500)
     return json({ ok: true })
   }
 

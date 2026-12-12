@@ -145,8 +145,10 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
       'const donnees = donneesDeLaFacture(facture,',
       'const refus = refusEmission(donnees)',
       'const cii = factureCii(donnees)',
-      'const token = await obtenirToken(',
+      'const jeton = await obtenirToken(',
       '/v1.beta/validation_reports',
+      // L'envoi ne part qu'avec son délai entier devant lui, avant toute réservation (relecture adverse du 12/12/2026).
+      'if (!(echeance - Date.now() >= DELAI_ENVOI_MS)) {',
       'dossier_id: dossierId, facture_id: factureId, canal: "superpdp", hote: HOTE_SUPERPDP, sha256: fichier.sha256,\n        cree_par: callerData.user.id,',
       '/v1.beta/invoices?external_id=',
       'const issue = issueDeLEnvoi(statutEnvoi, corpsEnvoi)',
@@ -157,7 +159,7 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
     // Rien ne part avant que la facture soit jugée et écrite : la PREMIÈRE demande de jeton et le premier appel comptent,
     // quel que soit leur nom.
     const ecrite = position('const cii = factureCii(donnees)')
-    for (const appel of ['obtenirToken(', 'fetch(', 'actualiserStatut(']) {
+    for (const appel of ['obtenirToken(', 'fetch(', 'appelerSuperPdp(', 'actualiserStatut(']) {
       const i = GESTIONNAIRE.indexOf(appel)
       expect(i === -1 || i > ecrite, `${appel} avant que la facture soit écrite`).toBe(true)
     }
@@ -179,7 +181,8 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
   })
 
   it('ce que l’historique dit se reporte sur la transmission déposée, après l’envoi comme à l’actualisation', () => {
-    const reports = [...GESTIONNAIRE.matchAll(/await actualiserStatut\(admin, headers, dossierId, factureId, (\w+(?:\.\w+)?)\)\n\s*await reporterSurLaTransmission\(admin, factureId, \1, evenements\)/g)]
+    // Le statut relu sous le mur ; une lecture qui n'aboutit pas sort avant le report (relecture adverse du 12/12/2026).
+    const reports = [...GESTIONNAIRE.matchAll(/const relu = await actualiserStatut\(admin, headers, dossierId, factureId, (\w+(?:\.\w+)?), echeance\)\n\s*if \("error" in relu\) [^\n]*\n(?:[^\n]*\n){0,3}?\s*await reporterSurLaTransmission\(admin, factureId, \1, relu\.evenements\)/g)]
     expect(reports.map((m) => m[1])).toEqual(['numeroSuperPdp', 'issue.id'])
     expect(GESTIONNAIRE.match(/actualiserStatut\(/g)).toHaveLength(2)
     const report = SOURCE.slice(SOURCE.indexOf('async function reporterSurLaTransmission('), SOURCE.indexOf('// ── DÉBUT CLÉS SUPABASE'))
@@ -190,7 +193,7 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
 
   it('une facture dont le numéro Super PDP ne s’est pas écrit se suit par sa transmission, et le reprend', () => {
     const numero = position('let numeroSuperPdp = facture.superpdp_invoice_id')
-    expect(numero).toBeLessThan(position('const token = await obtenirToken('))
+    expect(numero).toBeLessThan(position('const jeton = await obtenirToken('))
     expect(GESTIONNAIRE).toContain('.eq("facture_id", factureId).eq("canal", "superpdp").not("flux_id", "is", null)')
     expect(GESTIONNAIRE).toContain('if (erreurTransmise) {')
     expect(GESTIONNAIRE).toContain('if (Number.isSafeInteger(lu) && lu > 0) numeroSuperPdp = lu')
@@ -200,7 +203,14 @@ describe('superpdp-emit — le câblage du gestionnaire', () => {
   })
 
   it('l’envoi a un délai, et Super PDP ne convertit plus rien', () => {
-    expect(GESTIONNAIRE).toContain('signal: AbortSignal.timeout(DELAI_ENVOI_MS),')
+    // Un seul appel au réseau, sous le mur et borné (bloc RÉSEAU SUPER PDP) ; l'envoi a son délai entier devant lui, que
+    // l'appel lui donne : DELAI_ENVOI_MS ne dépasse pas DELAI_APPEL_MS (relecture adverse du 12/12/2026).
+    expect(SOURCE.match(/\bfetch\(/g)).toHaveLength(1)
+    expect(SOURCE).toContain('const reponse = await fetch(url, { ...init, signal: AbortSignal.timeout(Math.min(DELAI_APPEL_MS, reste)) })')
+    const constante = (nom: string) => Number(new RegExp(`const ${nom} = ([0-9_]+)\\n`).exec(SOURCE)?.[1].replace(/_/g, ''))
+    expect(constante('DELAI_ENVOI_MS')).toBeGreaterThan(0)
+    expect(constante('DELAI_ENVOI_MS')).toBeLessThanOrEqual(constante('DELAI_APPEL_MS'))
+    expect(GESTIONNAIRE).toContain('if (!(echeance - Date.now() >= DELAI_ENVOI_MS)) {')
     expect(SOURCE).not.toMatch(/invoices\/convert|construireEnInvoice|from=en16931/)
   })
 
