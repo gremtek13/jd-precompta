@@ -22,7 +22,9 @@ import ApercuDuFichier from '../../components/ApercuDuFichier'
 import { genreDApercu } from '../../lib/genreDApercu'
 import { IconChevron, IconPrecedent } from '../../components/icons'
 import { messageErreur } from '../../lib/messageErreur'
-import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { commePiecesRelues, phraseDeLaSuppressionCoupee, type PiecesRelues } from '../../lib/suppressionCoupee'
+import { trancherLaSuppressionCoupee } from '../../lib/suppressionCoupeeRetrait'
 import { refusDeSuppressionParUneEcritureLibre } from '../../lib/pieceCiteeParUneEcritureLibre'
 import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
@@ -85,7 +87,9 @@ interface Props {
   // Le fil des précisions de cette pièce, déjà chargé par l'écran appelant — voir lib/commentaires.ts.
   commentaires: PieceCommentaire[]
   onClose: () => void
-  onSaved: () => void
+  // Relit la liste. Ce qu'elle rend des pièces relues (`PiecesRelues`) tranche une suppression coupée par le réseau
+  // (lib/suppressionCoupee.ts) ; rien — un appelant qui ne le dit pas —, et la suppression coupée reste « peut-être ».
+  onSaved: () => void | Promise<PiecesRelues | void>
   // Remonté à l'écran appelant : une précision ajoutée ici doit apparaître sur la ligne d'arbitrage
   // même si la fiche est fermée sans être enregistrée. Commenter n'est pas modifier la pièce.
   onCommentaireAjoute: (commentaire: PieceCommentaire) => void
@@ -942,13 +946,19 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         throw new Error(messageBilanSuppressionPieces({ demandes: 1, supprimes: 0, motifs: [AUCUNE_PIECE_SUPPRIMEE] }) ?? AUCUNE_PIECE_SUPPRIMEE)
       }
       if (deleteError) {
-        // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la pièce est peut-être partie, et son fichier,
-        // dans ce cas, resté au stockage (rien ne se retire sans la ligne rendue). La liste se relit : partie, la fiche se ferme
-        // avec elle ; restée, un nouvel essai ne dira plus « aucune pièce supprimée » d'une pièce que le premier a supprimée.
-        const coupee = gesteDuCabinetCoupe(deleteError, 'la pièce est peut-être supprimée, et son fichier, dans ce cas, resté au stockage')
-        if (coupee !== null) {
-          onSaved()
-          throw new Error(coupee)
+        // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la pièce est peut-être partie. La liste se
+        // relit, et c'est ELLE qui tranche (lib/suppressionCoupee.ts, 12/12/2026) : revenue en entier sans la pièce, elle est
+        // supprimée, et ses fichiers partent sous les règles de la suppression rendue — la fiche se ferme avec elle, la phrase dite
+        // par une alerte, qui lui survit ; encore là, rien ne part ; sinon « peut-être », et rien ne part non plus.
+        if (estUneCoupureDuReseau(deleteError)) {
+          const rendue = await onSaved()
+          const tranchee = await trancherLaSuppressionCoupee(piece, dossierId, commePiecesRelues(rendue), 'FichePiece')
+          const phrase = phraseDeLaSuppressionCoupee(tranchee.issue, tranchee.fichiers)
+          if (tranchee.issue !== 'supprimee') throw new Error(phrase)
+          window.alert(phrase)
+          onModifiee?.(false)
+          onClose()
+          return
         }
         // LA PIÈCE QU'UN PAIEMENT DE LA CAISSE CITE (relecture du 01/11/2026) : la fiche n'offre pas « Supprimer » sur une caisse
         // lue en entier (`retenueParLaCaisse`) ; lue en partie, on ne sait pas si un paiement la cite, et la base refuse — sa
