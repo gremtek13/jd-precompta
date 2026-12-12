@@ -53,6 +53,21 @@ function genreDeLException(err: unknown): string {
   return typeof nom === "string" && /^[A-Za-z_]{1,40}$/.test(nom) ? nom : "exception"
 }
 
+// LE CODE ET LE GENRE D'UNE ERREUR RENDUE, JAMAIS SON MESSAGE (relecture adverse de receive-email, 12/12/2026). Le journal
+// recopiait l'objet d'erreur de Resend et celui du stockage tels quels, et le message de PostgREST d'une écriture refusée : celui
+// d'un 22P02 cite la valeur refusée (« invalid input syntax for type … : "<valeur>" »), celui du stockage la clé du fichier
+// (« Invalid key: … »), celui de Resend ce qu'il veut. Ne restent que trois mots courts que la fonction ne compose pas : le code
+// (SQLSTATE, `PGRST…`), le genre (`name` : `not_found`, `StorageApiError`…) et le statut HTTP, chacun sous sa forme, sinon
+// rien ; aucun des trois, « sans code ». Le détail, l'indice et le message ne se lisent jamais.
+function genreDeLErreur(erreur: unknown): string {
+  if (erreur === null || typeof erreur !== "object") return "sans code"
+  const { code, name, status } = erreur as { code?: unknown; name?: unknown; status?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const statut = typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : null
+  const parties = [mot(code), mot(name), statut].filter((p): p is string => p !== null)
+  return parties.length === 0 ? "sans code" : [...new Set(parties)].join(" ")
+}
+
 /** Le code du dossier que désigne le premier destinataire au domaine de collecte, ou null : aucun n'en désigne. */
 function codeDeCollecte(destinataires: readonly string[]): string | null {
   const suffixe = `@${DOMAINE_COLLECTE}`
@@ -125,14 +140,26 @@ function orientationDe(classification: ClassificationDocument): Orientation {
 // PDF numérisé, échappe à la lecture de la couche de texte ci-dessous (`formeDUnBordereauDansLePdf`) ; extract-piece le
 // reconnaît sur sa lecture (Textract) et le refuse sous un code (422, `bordereau`), sans rien citer au modèle ni rien rendre. Ce
 // refus n'est pas une lecture ratée : la pièce jointe s'écarte, comme le bordereau en PDF. D'où la lecture AVANT le stockage.
-type LectureDUnePieceJointe = { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "ratee" }
+//
+// LA LECTURE BORNÉE PAR LE BUDGET DE LA RÉCEPTION (relecture adverse du 12/12/2026) : l'appel n'avait aucun délai, et une lecture
+// longue menait la réception jusqu'au mur de la plateforme, qui la coupe sans réponse. Il s'abandonne à `delaiMs` (ce qui reste
+// avant `MARGE_APRES_LA_LECTURE_MS`, voir le budget plus bas) : la pièce jointe se dépose alors SANS lecture, comme au-delà du
+// plafond (RECEP-Q1) — elle ne se perd pas, et la relecture groupée du cabinet la lit. La minuterie passe par `setTimeout`, que
+// le harnais des contrats sait rendre immédiate.
+type LectureDUnePieceJointe =
+  | { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "ratee" } | { etat: "abandonnee" }
 
-async function classifierEtExtraire(bytes: Uint8Array, supabaseUrl: string, cleSecrete: string): Promise<LectureDUnePieceJointe> {
+async function classifierEtExtraire(
+  bytes: Uint8Array, supabaseUrl: string, cleSecrete: string, delaiMs: number,
+): Promise<LectureDUnePieceJointe> {
+  const abandon = new AbortController()
+  const minuterie = setTimeout(() => abandon.abort(), delaiMs)
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/extract-piece`, {
       method: "POST",
       headers: { apikey: cleSecrete },
       body: bytes,
+      signal: abandon.signal,
     })
     if (!res.ok) {
       if (res.status === 422) {
@@ -145,8 +172,25 @@ async function classifierEtExtraire(bytes: Uint8Array, supabaseUrl: string, cleS
     const result = await res.json()
     return result.error ? { etat: "ratee" } : { etat: "lue", extraction: result }
   } catch (err) {
+    if (abandon.signal.aborted) {
+      console.error(`[receive-email] lecture abandonnée après ${Math.round(delaiMs / 1000)} s (budget de la réception) : pièce jointe déposée sans lecture`)
+      return { etat: "abandonnee" }
+    }
     console.error("Appel extract-piece échoué:", genreDeLException(err))
     return { etat: "ratee" }
+  } finally {
+    clearTimeout(minuterie)
+  }
+}
+
+/** `faire`, sous un signal que la minuterie abandonne après `delaiMs` ; la minuterie se lève quoi qu'il arrive. */
+async function sousDelai<T>(delaiMs: number, faire: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const abandon = new AbortController()
+  const minuterie = setTimeout(() => abandon.abort(), delaiMs)
+  try {
+    return await faire(abandon.signal)
+  } finally {
+    clearTimeout(minuterie)
   }
 }
 
@@ -198,7 +242,7 @@ async function consignerLaPieceJointeEcartee(
     const { error } = await supabase
       .from("pieces_jointes_ecartees")
       .upsert({ dossier_id: dossierId, raison, octets, empreinte }, { onConflict: "dossier_id,empreinte", ignoreDuplicates: true })
-    erreur = error ? error.message : null
+    erreur = error ? genreDeLErreur(error) : null
   } catch (err) {
     erreur = genreDeLException(err)
   }
@@ -1584,6 +1628,27 @@ const BORDEREAUX_ECARTES_A_LA_RECEPTION = true
 const LECTURE_DES_PDF_MS = 1000
 const OCTETS_DECOMPRESSES_MAX = 48 * 1024 * 1024
 
+// LE BUDGET DE TEMPS D'UNE RÉCEPTION (relecture adverse de receive-email, 12/12/2026). La plateforme coupe une exécution au mur
+// (150 s, le budget du plan free qu'extract-piece garde aussi : `MUR_PLATEFORME_MS`, extractPieceBudget.test.ts), sans réponse.
+// Les pièces jointes se traitent l'une après l'autre, chacune jusqu'à une lecture qui peut à elle seule durer près de 140 s : la
+// coupure tombait au milieu d'une pièce jointe RÉSERVÉE et pas achevée ; le rejeu de Resend la jugeait « prise », traitait la
+// suite, rendait 200, et Resend ne rejouait plus — la pièce jointe perdue, sans trace. Désormais :
+//   - aucune pièce jointe ne s'ENGAGE (ni réservée, ni téléchargée) au-delà de `ENGAGEMENT_MAX_MS` depuis l'entrée dans le
+//     gestionnaire : ce qui est fini s'achève, et la réception rend 503 — Resend rejoue, et le rejeu reprend ce qui n'a pas été
+//     engagé (ce qui est achevé, il le saute sans rien refaire) ;
+//   - le téléchargement s'abandonne à `DELAI_DU_TELECHARGEMENT_MS` (un dépôt échoué, consigné, comme un téléchargement qui lève) ;
+//   - la lecture s'abandonne quand il ne reste plus que `MARGE_APRES_LA_LECTURE_MS` avant le mur — de quoi déposer 20 Mio, insérer
+//     la ligne, garder le texte, achever les réservations et répondre —, et ne part pas s'il reste moins de `LECTURE_MINIMALE_MS` :
+//     la pièce jointe se dépose alors sans lecture, comme au-delà du plafond (RECEP-Q1).
+// Une pièce jointe engagée au dernier instant tient sous le mur : 80 s, plus 20 s de téléchargement, 1 s de lecture des PDF et
+// 15 s de lecture minimale, laissent encore 9 s à la demande faite à Resend avant l'échéance des lectures (125 s), puis 25 s.
+// `receiveEmailBudget.test.ts` refait cette somme sur les constantes servies.
+const MUR_DE_LA_PLATEFORME_MS = 150_000
+const ENGAGEMENT_MAX_MS = 80_000
+const DELAI_DU_TELECHARGEMENT_MS = 20_000
+const MARGE_APRES_LA_LECTURE_MS = 25_000
+const LECTURE_MINIMALE_MS = 15_000
+
 // LE PLAFOND DES LECTURES AUTOMATIQUES (RECEP-Q1 (A), réponse du cabinet du 27/11/2026 ; relecture adverse de sécurité des
 // Edge Functions du même jour). Quiconque connaît l'adresse de collecte d'un dossier y envoie des pièces jointes, et chacune
 // partait chez extract-piece — Textract, puis le modèle — sans plafond : une dépense que l'expéditeur, pas le cabinet, décidait.
@@ -1620,22 +1685,49 @@ export const PLAFOND_DES_LECTURES_PAR_JOUR = 100
 // égaux, et joue les deux états). Baissée : la fonction d'hier, rien n'est réservé ni achevé.
 const RECEPTIONS_RESERVEES_EN_BASE = true
 
-/** Réserve une pièce jointe : son empreinte quand elle est à cette réception, « prise » si une autre l'a, « illisible » sinon. */
+/**
+ * Réserve une pièce jointe : `a_nous` quand elle est à cette réception, `prise` quand une autre l'a (achevée ou non), et son
+ * empreinte dans les deux cas ; « illisible » sinon.
+ */
 async function reserverLaPieceJointe(
   supabase: ReturnType<typeof createClient>, dossierId: string, emailId: string, pieceJointeId: string,
-): Promise<{ empreinte: string } | "prise" | "illisible"> {
+): Promise<{ etat: "a_nous" | "prise"; empreinte: string } | "illisible"> {
   try {
     // L'empreinte de `consignerLaPieceJointeEcartee`, au caractère près (edgeLecturesDirectesEtReceptions.test.ts les confronte).
     const empreinte = await hashBytes(new TextEncoder().encode(JSON.stringify(Array.of(emailId, pieceJointeId))))
     const { data, error } = await supabase.rpc("reserver_une_reception", { p_dossier: dossierId, p_empreinte: empreinte })
     if (error || typeof data !== "boolean") {
-      console.error(`[receive-email] réservation de la pièce jointe illisible (${error?.code || "sans code"}) : ${pieceJointeId}`)
+      console.error(`[receive-email] réservation de la pièce jointe illisible (${genreDeLErreur(error)}) : ${pieceJointeId}`)
       return "illisible"
     }
-    return data ? { empreinte } : "prise"
+    return { etat: data ? "a_nous" : "prise", empreinte }
   } catch {
     console.error(`[receive-email] réservation de la pièce jointe interrompue : ${pieceJointeId}`)
     return "illisible"
+  }
+}
+
+// UNE PIÈCE JOINTE « PRISE » ET PAS ACHEVÉE (relecture adverse du 12/12/2026). `reserver_une_reception` rend faux dans deux cas
+// qu'elle ne distingue pas : la réservation est ACHEVÉE (le rejeu n'a rien à refaire), ou une autre réception la tient depuis
+// moins de quatre minutes — encore en cours, ou coupée au mur avant d'avoir fini. Dans le second cas, répondre 200 faisait
+// cesser les rejeux de Resend, et une réception coupée perdait la pièce jointe sans trace. Sans migration : le rôle du service
+// lit la table (la migration `lectures_directes_et_receptions_reservees` le lui garantit, son contrôle de fin), et
+// `achevee_le` les départage ; nulle, ou illisible (le côté qui ne perd rien), la réception rend 503 et Resend rejoue plus tard,
+// quand la réservation sera achevée ou reprenable. Ce que la table ne dit pas : une réservation laissée ouverte par un DÉPÔT
+// ÉCHOUÉ d'une réception finie (consigné « dépôt ») se lit comme une réception en cours — le rejeu attend alors ses quatre
+// minutes et la reprend, ce qui ne perd rien.
+/** Vrai quand la réservation de cette empreinte est achevée ; faux si elle ne l'est pas, ou si la base ne le dit pas. */
+async function reservationAchevee(supabase: ReturnType<typeof createClient>, empreinte: string, pieceJointeId: string): Promise<boolean> {
+  try {
+    const { data, error } = await supabase.from("receptions_reservees").select("achevee_le").eq("empreinte", empreinte).maybeSingle()
+    if (error) {
+      console.error(`[receive-email] état de la réservation illisible (${genreDeLErreur(error)}) : ${pieceJointeId}`)
+      return false
+    }
+    return data !== null && typeof data.achevee_le === "string"
+  } catch {
+    console.error(`[receive-email] état de la réservation illisible (interrompue) : ${pieceJointeId}`)
+    return false
   }
 }
 
@@ -1643,7 +1735,7 @@ async function reserverLaPieceJointe(
 async function acheverLaPieceJointe(supabase: ReturnType<typeof createClient>, empreinte: string, pieceJointeId: string): Promise<void> {
   try {
     const { error } = await supabase.rpc("achever_une_reception", { p_empreinte: empreinte })
-    if (error) console.error(`[receive-email] réservation de la pièce jointe non achevée (${error.code || "sans code"}) : ${pieceJointeId}`)
+    if (error) console.error(`[receive-email] réservation de la pièce jointe non achevée (${genreDeLErreur(error)}) : ${pieceJointeId}`)
   } catch {
     console.error(`[receive-email] réservation de la pièce jointe non achevée (interrompue) : ${pieceJointeId}`)
   }
@@ -1721,7 +1813,7 @@ async function lecturesDuJour(supabase: ReturnType<typeof createClient>, dossier
     ])
     const erreur = pieces.error ?? documents.error ?? bordereaux.error
     if (erreur) {
-      console.error(`[receive-email] compte des lectures du jour illisible (${erreur.code || "sans code"} ${erreur.message})`)
+      console.error(`[receive-email] compte des lectures du jour illisible (${genreDeLErreur(erreur)})`)
       return null
     }
     const comptes = [pieces.count, documents.count, bordereaux.count]
@@ -1791,6 +1883,8 @@ async function corpsDuWebhookSousSaBorne(req: Request, borne: number): Promise<U
 }
 
 Deno.serve(async (req: Request) => {
+  // L'entrée dans le gestionnaire : le budget de la réception se compte d'ici (le mur de la plateforme ne voit que la requête).
+  const debutMs = Date.now()
   if (req.method !== "POST") {
     return new Response("Method not allowed", { status: 405 })
   }
@@ -1863,8 +1957,8 @@ Deno.serve(async (req: Request) => {
     .maybeSingle()
 
   if (dossierError) {
-    // Le code et le message de PostgREST, jamais son détail ni l'objet entier : le journal ne recopie rien de la requête.
-    console.error(`[receive-email] lecture du dossier refusée (${dossierError.code || "sans code"} ${dossierError.message})`)
+    // Le code de PostgREST, jamais son message, son détail ni l'objet entier : le journal ne recopie rien de la requête.
+    console.error(`[receive-email] lecture du dossier refusée (${genreDeLErreur(dossierError)})`)
     return new Response("Erreur base de données", { status: 500 })
   }
   if (!dossier) {
@@ -1892,6 +1986,13 @@ Deno.serve(async (req: Request) => {
   // même e-mail avait déjà prises : sautées, comptées au journal.
   const reservees: { empreinte: string; pieceJointe: string }[] = []
   let nbDejaPrises = 0
+  // Parmi elles, celles qu'une autre réception tient sans les avoir achevées : la réception rend 503, Resend rejouera.
+  let nbPrisesNonAchevees = 0
+  // LE BUDGET DE TEMPS (voir `ENGAGEMENT_MAX_MS`) : les pièces jointes laissées à un rejeu, et les lectures que le temps a
+  // retenues ou abandonnées (pièces déposées sans lecture).
+  let nbLaisseesAuRejeu = 0
+  let nbSansLectureFauteDeTemps = 0
+  const echeanceDesLecturesMs = debutMs + MUR_DE_LA_PLATEFORME_MS - MARGE_APRES_LA_LECTURE_MS
   // Les pièces jointes dont le dépôt a échoué À CETTE RÉCEPTION : leur réservation ne s'achève pas, un rejeu après quatre minutes
   // la reprend. Un ensemble à elle, jamais au module (SECU5, 02/12/2026) : l'isolat sert plusieurs requêtes à la fois, et le
   // rejeu de Resend arrivé pendant que cette réception lit encore — le cas même d'EDGE-Q2 — effaçait, en finissant, la marque
@@ -1903,16 +2004,24 @@ Deno.serve(async (req: Request) => {
   }
   // L'échéance commune des lectures de PDF de cet e-mail (BOR6) : posée une fois, avant la première pièce jointe.
   const finDesLecturesMs = performance.now() + LECTURE_DES_PDF_MS
+  let nbEngagees = 0
   for (const fichier of fichiers) {
+    // Le budget, avant d'engager la pièce jointe : au-delà, rien de plus ne s'engage, et le rejeu reprendra la suite.
+    if (Date.now() - debutMs > ENGAGEMENT_MAX_MS) {
+      nbLaisseesAuRejeu = fichiers.length - nbEngagees
+      break
+    }
+    nbEngagees++
     // La réservation (EDGE-Q2), avant tout traitement de la pièce jointe, son téléchargement compris.
     if (RECEPTIONS_RESERVEES_EN_BASE) {
       const reservee = await reserverLaPieceJointe(supabase, dossier.id, email_id, fichier.id)
-      if (reservee === "prise") {
-        nbDejaPrises++
-        continue
-      }
       if (reservee === "illisible") {
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
+        continue
+      }
+      if (reservee.etat === "prise") {
+        nbDejaPrises++
+        if (!(await reservationAchevee(supabase, reservee.empreinte, fichier.id))) nbPrisesNonAchevees++
         continue
       }
       reservees.push({ empreinte: reservee.empreinte, pieceJointe: fichier.id })
@@ -1928,18 +2037,23 @@ Deno.serve(async (req: Request) => {
         id: fichier.id,
       })
       if (attachError || !detail) {
-        console.error("Récupération pièce jointe échouée:", fichier.id, attachError)
+        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
         continue
       }
 
-      const res = await fetch(detail.download_url)
-      if (!res.ok) {
-        console.error("Téléchargement pièce jointe échoué:", fichier.id, res.status)
+      // Le téléchargement, corps compris, sous son délai (le budget) : abandonné, il lève, et la pièce jointe se consigne en
+      // dépôt échoué, comme un téléchargement que le réseau coupe.
+      const telecharge = await sousDelai(DELAI_DU_TELECHARGEMENT_MS, async (signal) => {
+        const res = await fetch(detail.download_url, { signal })
+        return res.ok ? { octets: new Uint8Array(await res.arrayBuffer()) } : { statut: res.status }
+      })
+      if ("statut" in telecharge) {
+        console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)
         continue
       }
-      const bytes = new Uint8Array(await res.arrayBuffer())
+      const bytes = telecharge.octets
       octets = bytes.byteLength
       // UNE PIÈCE JOINTE ARRIVÉE VIDE (0 octet ; ligne 22.91) : il n'y a rien à déposer ni à lire — ni le stockage ni
       // extract-piece ne la voient —, mais le client croit l'avoir envoyée. Elle se consigne pour le cabinet sous sa
@@ -2004,7 +2118,7 @@ Deno.serve(async (req: Request) => {
       // Le twin de `src/` LÈVE ; ici il n'y a aucun opérateur pour recevoir une exception.
       const erreurDoublon = pieces.error ?? documents.error
       if (erreurDoublon) {
-        console.error(`Détection de doublon impossible, pièce jointe ignorée: ${fichier.id} (${erreurDoublon.message})`)
+        console.error(`Détection de doublon impossible, pièce jointe ignorée: ${fichier.id} (${genreDeLErreur(erreurDoublon)})`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
         continue
       }
@@ -2027,9 +2141,14 @@ Deno.serve(async (req: Request) => {
         if (lectures === null || lectures >= PLAFOND_DES_LECTURES_PAR_JOUR) {
           nbSansLecture++
           lecture = { etat: "ratee" }
+        } else if (echeanceDesLecturesMs - Date.now() < LECTURE_MINIMALE_MS) {
+          // Trop tard pour une lecture qui finisse avant l'échéance : rien n'est envoyé, la pièce jointe part sans lecture.
+          nbSansLectureFauteDeTemps++
+          lecture = { etat: "ratee" }
         } else {
           lectures++
-          lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete)
+          lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now())
+          if (lecture.etat === "abandonnee") nbSansLectureFauteDeTemps++
         }
       }
       // Sous la même constante que l'écart d'un PDF : baissée (le retour de la migration 249, qui ne connaît plus la raison
@@ -2049,7 +2168,7 @@ Deno.serve(async (req: Request) => {
         .from("pieces")
         .upload(path, new Blob([bytes], { type }))
       if (uploadError) {
-        console.error("Upload storage échoué:", fichier.id, uploadError)
+        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)
         continue
       }
@@ -2095,9 +2214,9 @@ Deno.serve(async (req: Request) => {
           }).select("id").single()
 
       if (insertError) {
-        // Le code et le message de PostgREST, jamais son détail : il recopie la ligne refusée — le nom du fichier, le
-        // tiers et les montants lus.
-        console.error(`Insertion échouée: ${fichier.id} (${insertError.code || "sans code"} ${insertError.message})`)
+        // Le code de PostgREST, jamais son détail, qui recopie la ligne refusée — le nom du fichier, le tiers et les montants
+        // lus —, ni son message, qui cite la valeur refusée (22P02).
+        console.error(`Insertion échouée: ${fichier.id} (${genreDeLErreur(insertError)})`)
         // LE FICHIER DÉPOSÉ NE SE RETIRE QUE SUR UN REFUS RENDU PAR LA BASE (DEPOT-EDGE-Q1 (A), 01/12/2026 ; le bloc
         // retraitDuDepot, la règle des écrans). Refusée, la ligne n'est pas écrite : le fichier, que rien ne désigne, repart
         // — et son retrait se VÉRIFIE, sur ce que le stockage rend retiré. Sans réponse de la base (une coupure, un délai, une
@@ -2158,6 +2277,17 @@ Deno.serve(async (req: Request) => {
     const raison = lectures === null ? "compte des lectures du jour illisible" : `plafond de ${PLAFOND_DES_LECTURES_PAR_JOUR} lectures par jour atteint`
     console.warn(`[receive-email] lecture automatique non faite : ${nbSansLecture} pièce(s) jointe(s) de l'e-mail ${email_id} (${raison})`)
   }
+  if (nbSansLectureFauteDeTemps > 0) {
+    console.warn(`[receive-email] temps de lecture épuisé : ${nbSansLectureFauteDeTemps} pièce(s) jointe(s) de l'e-mail ${email_id}, déposée(s) sans lecture`)
+  }
   console.log(`E-mail ${email_id} → dossier ${dossier.id} : ${nbImportees}/${fichiers.length} pièce(s) importée(s)`)
+  // LA RÉCEPTION INACHEVÉE SE REJOUE (relecture adverse du 12/12/2026) : des pièces jointes laissées au rejeu par le budget, ou
+  // tenues par une autre réception qui ne les a pas achevées. 503, que Resend rejoue (quelques secondes, puis quelques minutes
+  // plus tard) : le rejeu saute ce qui est achevé, reprend ce qui n'a pas été engagé, et une réservation morte après quatre
+  // minutes. Un compte au journal, jamais une pièce jointe.
+  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0) {
+    console.warn(`[receive-email] réception inachevée de l'e-mail ${email_id} : ${nbLaisseesAuRejeu} pièce(s) jointe(s) laissée(s) au rejeu par le budget de temps, ${nbPrisesNonAchevees} prise(s) par une réception pas achevée — 503, Resend rejouera`)
+    return new Response("Réception inachevée : Resend rejouera les pièces jointes qui restent.", { status: 503 })
+  }
   return new Response("ok", { status: 200 })
 })

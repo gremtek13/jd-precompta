@@ -1129,6 +1129,20 @@ class RequeteFactice {
     if (!schema(monde).cles.has(this.table)) {
       throw new ErreurPostgrest({ code: 'PGRST205', message: `Could not find the table 'public.${this.table}' in the schema cache`, status: 404 })
     }
+    // `receptions_reservees` (EDGE-Q2) vit dans `monde.receptionsReservees`, que les deux fonctions de la migration tiennent :
+    // le service la LIT (le contrôle final de la migration lui garantit SELECT) pour distinguer une réservation achevée d'une
+    // réservation en cours ; il ne l'écrit que par ces fonctions, et une écriture directe n'est pas modélisée.
+    if (this.table === 'receptions_reservees') {
+      if (this.operation !== 'select') {
+        throw new Error('Faux PostgREST : une écriture directe de « receptions_reservees » n\'est pas modélisée (les fonctions de la migration seules)')
+      }
+      return Object.entries(monde.receptionsReservees).map(([empreinte, r]) => ({
+        empreinte,
+        dossier_id: r.dossier,
+        reservee_le: new Date(r.reserveeLe).toISOString(),
+        achevee_le: r.acheveeLe === null ? null : new Date(r.acheveeLe).toISOString(),
+      }))
+    }
     return (monde.base[this.table] ??= [])
   }
 

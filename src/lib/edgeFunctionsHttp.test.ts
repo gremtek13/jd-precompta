@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   CONTRATS, DEFAUTS_CONNUS, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_REFUSEE_PAR_LA_BASE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
-  LECTURES_ILLISIBLES, type ContratFonction, type Contexte,
+  LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
+  ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
 import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, receptionsReserveesBaissees, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
 
@@ -1120,35 +1121,35 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'la pièce jointe que Resend ne rend pas, sans trace',
     remplacements: [[
-      '        console.error("Récupération pièce jointe échouée:", fichier.id, attachError)\n'
+      '        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)\n'
       + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n',
-      '        console.error("Récupération pièce jointe échouée:", fichier.id, attachError)\n',
+      '        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)\n',
     ]],
     scenario: 'Resend ne rend pas la pièce jointe : un dépôt échoué au poids inconnu, consigné, et la suivante se dépose',
   },
   {
     slug: 'receive-email', quoi: 'le téléchargement raté, sans trace',
     remplacements: [[
-      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, res.status)\n'
+      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)\n'
       + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)\n',
-      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, res.status)\n',
+      '        console.error("Téléchargement pièce jointe échoué:", fichier.id, telecharge.statut)\n',
     ]],
     scenario: 'le téléchargement de la pièce jointe échoue : un dépôt échoué au poids inconnu, consigné, rien au stockage',
   },
   {
     slug: 'receive-email', quoi: 'la recherche de doublon tombée, sans trace',
     remplacements: [[
-      '(${erreurDoublon.message})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
-      '(${erreurDoublon.message})`)\n',
+      '(${genreDeLErreur(erreurDoublon)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
+      '(${genreDeLErreur(erreurDoublon)})`)\n',
     ]],
     scenario: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, et le dépôt échoué se consigne avec son poids',
   },
   {
     slug: 'receive-email', quoi: 'le stockage refusé, sans trace',
     remplacements: [[
-      '        console.error("Upload storage échoué:", fichier.id, uploadError)\n'
+      '        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)\n'
       + '        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)\n',
-      '        console.error("Upload storage échoué:", fichier.id, uploadError)\n',
+      '        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)\n',
     ]],
     scenario: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
   },
@@ -1180,23 +1181,23 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'un poids inventé pour un dépôt échoué avant toute lecture',
     remplacements: [[
-      'res.status)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
-      'res.status)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", 1)',
+      'telecharge.statut)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
+      'telecharge.statut)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", 1)',
     ]],
     scenario: 'le téléchargement de la pièce jointe échoue : un dépôt échoué au poids inconnu, consigné, rien au stockage',
   },
   {
     slug: 'receive-email', quoi: 'le poids lu jeté (un dépôt échoué consigné au poids inconnu)',
     remplacements: [[
-      'uploadError)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)',
-      'uploadError)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
+      'uploadError)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", octets)',
+      'uploadError)})`)\n        await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "depot", null)',
     ]],
     scenario: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
   },
   {
     slug: 'receive-email', quoi: 'le détail de PostgREST — la ligne refusée — rendu au journal',
     remplacements: [[
-      'console.error(`Insertion échouée: ${fichier.id} (${insertError.code || "sans code"} ${insertError.message})`)',
+      'console.error(`Insertion échouée: ${fichier.id} (${genreDeLErreur(insertError)})`)',
       'console.error("Insertion échouée:", fichier.id, insertError)',
     ]],
     scenario: 'l’insertion refusée avec le détail de la ligne, et le fichier qui ne se retire pas : le dépôt échoué se consigne, et le journal ne porte ni le nom ni les valeurs lues',
@@ -1416,10 +1417,10 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'l’erreur de la base recopiée entière au journal (son détail porte le code de collecte)',
     remplacements: [[
-      '    console.error(`[receive-email] lecture du dossier refusée (${dossierError.code || "sans code"} ${dossierError.message})`)',
+      '    console.error(`[receive-email] lecture du dossier refusée (${genreDeLErreur(dossierError)})`)',
       '    console.error(dossierError)',
     ]],
-    scenario: 'la lecture du dossier tombe : 500, et le journal en dit le message de la base — rien de l’adresse',
+    scenario: LECTURE_DU_DOSSIER_TOMBEE,
   },
   {
     slug: 'receive-email', quoi: 'la ligne de bilan disparue',
@@ -1427,6 +1428,77 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
       '  console.log(`E-mail ${email_id} → dossier ${dossier.id} : ${nbImportees}/${fichiers.length} pièce(s) importée(s)`)\n', '',
     ]],
     scenario: 'un e-mail sans élément hors pièces jointes : le compte au journal dit zéro',
+  },
+  // LE CODE ET LE GENRE D'UNE ERREUR RENDUE, JAMAIS SON MESSAGE (relecture adverse de receive-email, 12/12/2026) : le message
+  // de Resend, du stockage, de PostgREST (un 22P02 cite la valeur refusée) remis au journal ; et le BUDGET DE TEMPS d'une
+  // réception défait — engagée sans borne, la lecture sans échéance ni plancher, la prise inachevée traitée comme achevée.
+  {
+    slug: 'receive-email', quoi: 'le message de l’erreur rendue remis au journal, à côté de son code',
+    remplacements: [[
+      '  return parties.length === 0 ? "sans code" : [...new Set(parties)].join(" ")\n',
+      '  const message = (erreur as { message?: unknown }).message\n'
+      + '  return [...(parties.length === 0 ? ["sans code"] : [...new Set(parties)]), ...(typeof message === "string" ? [message] : [])].join(" ")\n',
+    ]],
+    scenario: 'l’insertion refusée en 22P02, son message citant la valeur refusée : le journal n’en garde que le code',
+  },
+  {
+    slug: 'receive-email', quoi: 'l’erreur de Resend recopiée entière au journal',
+    remplacements: [[
+      '        console.error(`Récupération pièce jointe échouée: ${fichier.id} (${genreDeLErreur(attachError)})`)\n',
+      '        console.error("Récupération pièce jointe échouée:", fichier.id, attachError)\n',
+    ]],
+    scenario: 'Resend ne rend pas la pièce jointe : un dépôt échoué au poids inconnu, consigné, et la suivante se dépose',
+  },
+  {
+    slug: 'receive-email', quoi: 'l’erreur du stockage recopiée entière au journal',
+    remplacements: [[
+      '        console.error(`Upload storage échoué: ${fichier.id} (${genreDeLErreur(uploadError)})`)\n',
+      '        console.error("Upload storage échoué:", fichier.id, uploadError)\n',
+    ]],
+    scenario: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
+  },
+  {
+    slug: 'receive-email', quoi: 'le budget d’engagement retiré (toutes les pièces jointes engagées, quelle que soit l’heure)',
+    remplacements: [['    if (Date.now() - debutMs > ENGAGEMENT_MAX_MS) {\n', '    if (false) {\n']],
+    scenario: RECEPTION_AU_BUDGET,
+  },
+  {
+    slug: 'receive-email', quoi: 'la réception laissée au rejeu par le budget rend 200 — Resend ne rejoue plus',
+    remplacements: [['  if (nbLaisseesAuRejeu > 0 || nbPrisesNonAchevees > 0) {\n', '  if (nbPrisesNonAchevees > 0) {\n']],
+    scenario: RECEPTION_AU_BUDGET,
+  },
+  {
+    slug: 'receive-email', quoi: 'la lecture sans échéance (l’appel à extract-piece sans signal)',
+    remplacements: [['      body: bytes,\n      signal: abandon.signal,\n', '      body: bytes,\n']],
+    scenario: LECTURE_ABANDONNEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la lecture abandonnée comptée comme une lecture ratée, sans le dire',
+    remplacements: [['          if (lecture.etat === "abandonnee") nbSansLectureFauteDeTemps++\n', '']],
+    scenario: LECTURE_ABANDONNEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'la lecture lancée sans plancher de temps',
+    remplacements: [['        } else if (echeanceDesLecturesMs - Date.now() < LECTURE_MINIMALE_MS) {\n', '        } else if (false) {\n']],
+    scenario: LECTURE_TROP_TARD,
+  },
+  {
+    slug: 'receive-email', quoi: 'la pièce jointe prise par une réception pas achevée sautée comme achevée — 200, perdue',
+    remplacements: [['        if (!(await reservationAchevee(supabase, reservee.empreinte, fichier.id))) nbPrisesNonAchevees++\n', '']],
+    scenario: PRISE_NON_ACHEVEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'toute prise dite inachevée (une réception achevée rejouée sans fin)',
+    remplacements: [['  return data !== null && typeof data.achevee_le === "string"\n', '  return false\n']],
+    scenario: PRISE_ACHEVEE,
+  },
+  {
+    slug: 'receive-email', quoi: 'l’état illisible de la réservation pris pour achevé (le côté qui perd)',
+    remplacements: [[
+      '      console.error(`[receive-email] état de la réservation illisible (${genreDeLErreur(error)}) : ${pieceJointeId}`)\n      return false\n',
+      '      console.error(`[receive-email] état de la réservation illisible (${genreDeLErreur(error)}) : ${pieceJointeId}`)\n      return true\n',
+    ]],
+    scenario: ETAT_DE_LA_RESERVATION_ILLISIBLE,
   },
   // UN MOT DE PASSE DE PLUS DE 72 OCTETS (23-Q5), dans chacune des trois fonctions qui créent des comptes : le contrôle
   // oublié, compté en caractères, ou décalé d'un octet de part et d'autre.

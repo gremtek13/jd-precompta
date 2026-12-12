@@ -317,7 +317,7 @@ describe('receive-email — le seul appelant sans session', () => {
     // reconnaît que dans `apikey`.
     expect(appel).toMatch(/fetch\(`\$\{supabaseUrl\}\/functions\/v1\/extract-piece`, \{\s*method: "POST",\s*headers: \{ apikey: cleSecrete \},\s*body: bytes,/)
     expect(SOURCE_RECEPTION).toMatch(/const cleSecrete = cleSupabase\("SUPABASE_SECRET_KEYS", Deno\.env\.get\("SUPABASE_SECRET_KEYS"\)\)/)
-    expect(SOURCE_RECEPTION).toMatch(/classifierEtExtraire\(bytes, supabaseUrl, cleSecrete\)/)
+    expect(SOURCE_RECEPTION).toMatch(/classifierEtExtraire\(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date\.now\(\)\)/)
   })
 
   it('journalise un refus au lieu de déposer la pièce jointe sans rien dire', () => {

@@ -1241,7 +1241,11 @@ function lectureAppelCotisation(lignes: string[]): { echeances: { date: string; 
 // lecture fausse. Sert d'arbitre quand deux lectures se contredisent — une seule des deux peut être
 // légale, et c'est celle-là qu'on retient.
 const TAUX_TVA_MAXIMAL = 0.2
-const TOLERANCE_CENTIME = 0.01
+// Un centime, EN CENTIMES ENTIERS (relecture adverse du 12/12/2026) : les trois comparaisons qui suivent se faisaient en
+// flottants, et le même centime d'arrondi passait sur 10 + 2 contre 12,01 mais tombait sur 100,10 + 20,02 contre 120,13
+// (|120,12 − 120,13| vaut 0,0100…05 > 0,01) — un triplet juste dit incohérent. Chaque montant se compte en centimes
+// (`Math.round(x * 100)`) avant toute comparaison, comme `piecesTvaImpossible` (src/lib/controles.ts).
+const TOLERANCE_CENTIME = 1
 
 type Redressement = "doublon_tva" | "arbitrage_soustraction" | "permutation_ht_tva"
 
@@ -1261,9 +1265,12 @@ function arrondi(n: number): number {
 
 function tauxLegal(ht: number | null, tva: number | null): boolean {
   if (ht == null || tva == null) return false
-  if (ht === 0) return tva === 0
-  if (Math.sign(tva) !== Math.sign(ht) && tva !== 0) return false
-  return Math.abs(tva) <= Math.abs(ht) * TAUX_TVA_MAXIMAL + TOLERANCE_CENTIME
+  const htCentimes = Math.round(ht * 100)
+  const tvaCentimes = Math.round(tva * 100)
+  if (htCentimes === 0) return tvaCentimes === 0
+  if (Math.sign(tvaCentimes) !== Math.sign(htCentimes) && tvaCentimes !== 0) return false
+  // |TVA| ≤ |HT| × taux maximal + un centime, multiplié par cent pour rester en entiers (le taux en points : 20).
+  return Math.abs(tvaCentimes) * 100 <= Math.abs(htCentimes) * Math.round(TAUX_TVA_MAXIMAL * 100) + TOLERANCE_CENTIME * 100
 }
 
 // Reconstitue les trois montants d'une pièce à partir de ce que Textract a étiqueté, en refusant
@@ -1314,7 +1321,7 @@ function resoudreMontants(
 
   if (ttc != null && sousTotal != null) {
     const parSoustraction = arrondi(ttc - sousTotal)
-    if (tvaDetectee == null || Math.abs(tvaDetectee - parSoustraction) <= TOLERANCE_CENTIME) {
+    if (tvaDetectee == null || Math.abs(Math.round(tvaDetectee * 100) - Math.round(parSoustraction * 100)) <= TOLERANCE_CENTIME) {
       tva = parSoustraction
     } else if (!tauxLegal(sousTotal, parSoustraction) && tauxLegal(arrondi(ttc - tvaDetectee), tvaDetectee)) {
       // Le sous-total était la mauvaise lecture : on le refait à partir de la TVA détectée.
@@ -1338,7 +1345,7 @@ function resoudreMontants(
   }
 
   const coherent = ttc != null && ht != null && tva != null
-    && Math.abs(ht + tva - ttc) <= TOLERANCE_CENTIME
+    && Math.abs(Math.round(ht * 100) + Math.round(tva * 100) - Math.round(ttc * 100)) <= TOLERANCE_CENTIME
     && tauxLegal(ht, tva)
 
   return { montant_ht: ht, montant_tva: tva, montant_ttc: ttc, redressement, coherent }
