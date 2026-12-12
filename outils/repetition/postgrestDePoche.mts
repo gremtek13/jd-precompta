@@ -79,7 +79,9 @@ class Requete implements PromiseLike<Reponse> {
   private corps: unknown = null
   private retour = false
 
-  constructor(private readonly table: string) { ident(table) }
+  private readonly table: string
+
+  constructor(table: string) { this.table = table; ident(table) }
 
   select(colonnes = '*', options?: { count?: string; head?: boolean }) {
     if (options?.head) throw new Error('postgrestDePoche : « head » non traduit')
