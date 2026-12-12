@@ -4215,6 +4215,8 @@ interface RefusDuService {
   corps: (email: string, motDePasse: string) => unknown
   /** Une adresse qui a déjà un compte, que la fonction reprend (accès, équipe) ou refuse (un nouveau cabinet). */
   inscrite: string
+  /** Ce qui lie ce compte au cabinet, posé avant chaque appel qui la vise (rien, par défaut). */
+  preparerInscrite?: (m: Monde) => void
   /** Les dépenses d'un refus du service qui ne cherche aucun compte. */
   depensesDuRefus: readonly string[]
   /** Ce que la fonction rend d'une adresse déjà inscrite. */
@@ -4240,7 +4242,7 @@ function refusDuServiceDesComptes(f: RefusDuService): Scenario[] {
       ['sous l’autre code qu’auth-js nomme', 'user_already_exists', 'User already registered'],
     ] as const).map(([quoi, code, message]): Scenario => ({
       nom: `l’adresse déjà inscrite se reconnaît à son code (${code}), ${quoi}`,
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(message, 422, code) }) },
+      preparer: (m) => { motDePasseSecret(m); f.preparerInscrite?.(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(message, 422, code) }) },
       requete: (s) => requeteDe(s, { personne: f.personne, corps: f.corps(f.inscrite, MOT_DE_PASSE) }),
       attendu: f.dejaInscrite,
     })),
@@ -4266,13 +4268,13 @@ function refusDuServiceDesComptes(f: RefusDuService): Scenario[] {
       ['38 caractères et 72 octets', ACCENTS_72_OCTETS],
     ] as const).map(([quoi, motDePasse]): Scenario => ({
       nom: `un mot de passe de ${quoi} n’est pas refusé par la fonction : il atteint le service`,
-      preparer: (m) => { m.secrets.push(motDePasse) },
+      preparer: (m) => { m.secrets.push(motDePasse); f.preparerInscrite?.(m) },
       requete: (s) => requeteDe(s, { personne: f.personne, corps: f.corps(f.inscrite, motDePasse) }),
       attendu: f.dejaInscrite,
     })),
     {
       nom: 'une adresse déjà inscrite avec un mot de passe que la règle refuse : le service juge l’adresse d’abord, la fonction aussi',
-      preparer: (m) => { m.regleDesMotsDePasse = REGLE_DU_PROJET_RELEVEE; m.secrets.push(SANS_LES_SORTES) },
+      preparer: (m) => { m.regleDesMotsDePasse = REGLE_DU_PROJET_RELEVEE; m.secrets.push(SANS_LES_SORTES); f.preparerInscrite?.(m) },
       requete: (s) => requeteDe(s, { personne: f.personne, corps: f.corps(f.inscrite, SANS_LES_SORTES) }),
       attendu: f.dejaInscrite,
     },
@@ -5228,9 +5230,12 @@ const avantLeDossier = (_r: Resultat, m: Monde) => [
   ...jamais(m, 'lecture', 'une table a été lue avant le refus'),
 ]
 
-/** Deux façons d'être déjà connu du cabinet (`appartientDejaAuCabinet`) : un membre de son équipe, le client d'un autre de ses dossiers. */
+/**
+ * Le compte déjà connu du cabinet (`appartientDejaAuCabinet`) qui peut être client : le client d'un autre de ses dossiers.
+ * L'autre façon d'être connu — un membre de son équipe — ne reçoit plus d'accès client (12/12/2026, plus bas :
+ * `COMPTES_CONNUS_QUI_NE_PEUVENT_ETRE_CLIENTS`).
+ */
 const COMPTES_DU_CABINET: { quoi: string; email: string; preparer?: (m: Monde) => void }[] = [
-  { quoi: 'un membre de son équipe', email: PERSONNES.comptableNonAssigne.email },
   {
     quoi: 'le client d’un autre de ses dossiers',
     email: PERSONNES.inscrit.email,
@@ -5486,12 +5491,12 @@ function rattachementsConfirmes(): Scenario[] {
     },
     // Ce que la confirmation ne change pas : un compte que le cabinet connaît, un accès déjà donné, une adresse neuve.
     {
-      nom: 'un compte déjà lié au cabinet (un membre de son équipe), rattachement confirmé : repris comme sans confirmation',
-      preparer: motDePasseSecret,
-      requete: (s) => requeteDe(s, { personne: 'chef', corps: confirme(PERSONNES.comptableNonAssigne.email) }),
+      nom: 'un compte déjà lié au cabinet (le client d’un autre de ses dossiers), rattachement confirmé : repris comme sans confirmation',
+      preparer: (m) => { motDePasseSecret(m); accesClientDans('inscrit', ID.dossierVoisin)(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: confirme(PERSONNES.inscrit.email) }),
       attendu: {
         statut: 200, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships', ECRITURE_DE_L_ATTESTATION],
-        verifier: rattacheSurConfirmation(PERSONNES.comptableNonAssigne.email, PERSONNES.comptableNonAssigne.id),
+        verifier: rattacheSurConfirmation(PERSONNES.inscrit.email, PERSONNES.inscrit.id),
       },
     },
     {
@@ -5572,10 +5577,80 @@ function liensIllisiblesDeLAcces(): Scenario[] {
   })))
 }
 
+/**
+ * UN COMPTE CONNU DU CABINET QUI NE PEUT PAS ÊTRE CLIENT (12/12/2026). `appartientDejaAuCabinet` tient pour connu un membre
+ * de l'équipe du cabinet, et la vérification de `compteDeCabinetOuSuperAdmin` n'était demandée que sur la voie confirmée :
+ * un membre ASSIGNÉ au dossier ouvrait donc, d'un seul appel, un accès client à un collègue que le chef n'y a pas assigné,
+ * et lui cochait ses cases (`changer_droits_acces` ne juge que `admin_du_dossier` de l'appelant). Joué sur une réplique
+ * (portée à 311) : avant l'accès, ce collègue ne lit rien du dossier ; après, sous « Dossier » et « Banque », il en lit la
+ * fiche, toutes les pièces, le relevé et les fichiers du stockage, `admin_du_dossier` restant faux pour lui — les
+ * assignations du chef contournées, par la branche client de la RLS. L'application ne lui en montre rien (l'espace client
+ * ne s'ouvre pas pour un compte de l'équipe, et la liste du cabinet tait ce dossier, 23Q2Q2Q1-Q1) : l'accès n'ouvre que
+ * l'API. Désormais, connu ou confirmé, un compte qui sert à l'équipe d'un cabinet — CELUI-CI compris — ou à
+ * l'administration ne reçoit pas d'accès client, quel que soit l'appelant (le chef aussi : il ouvre un dossier à un membre
+ * en le lui assignant) : 409, la même phrase unique que sur la voie confirmée, sans marqueur, rien d'écrit, rien
+ * d'attesté. Le premier appel pour un compte INCONNU ne change pas : il ne distingue toujours aucune sorte de compte.
+ */
+const COMPTES_CONNUS_QUI_NE_PEUVENT_ETRE_CLIENTS: { quoi: string; email: string; preparer?: (m: Monde) => void }[] = [
+  { quoi: 'un collègue de l’équipe que le chef n’a pas assigné au dossier', email: PERSONNES.comptableNonAssigne.email },
+  { quoi: 'le membre assigné lui-même', email: PERSONNES.comptableAssigne.email },
+  { quoi: 'le chef du cabinet', email: PERSONNES.chef.email },
+  {
+    quoi: 'le client d’un autre de ses dossiers, membre de l’équipe d’un autre cabinet',
+    email: PERSONNES.inscrit.email,
+    preparer: (m) => {
+      accesClientDans('inscrit', ID.dossierVoisin)(m)
+      m.base.cabinet_admins.push({ user_id: PERSONNES.inscrit.id, cabinet_id: ID.autreCabinet, role: 'comptable', email: PERSONNES.inscrit.email })
+    },
+  },
+  { quoi: 'le super-administrateur, client d’un autre de ses dossiers', email: PERSONNES.superAdmin.email, preparer: accesClientDans('superAdmin', ID.dossierVoisin) },
+]
+
+/** Aucune ouverture attestée : rien n'a été écrit, rien ne s'atteste. */
+const rienDAtteste = (_r: Resultat, m: Monde) =>
+  (attestationsDOuverture(m).length === 0 ? [] : ['une ouverture attestée après un refus'])
+
+function comptesConnusQuiNePeuventEtreClients(): Scenario[] {
+  const refuse = (appelant: Personne, quoi: string, email: string, confirmation: boolean, preparer?: (m: Monde) => void): Scenario => ({
+    nom: `${appelant}, pour ${quoi}${confirmation ? ', rattachement confirmé' : ''} : 409, il ne reçoit pas d’accès client, sans marqueur, rien d’écrit, rien d’attesté`,
+    preparer: (m) => { motDePasseSecret(m); preparer?.(m) },
+    requete: (s) => requeteDe(s, { personne: appelant, corps: confirmation ? confirme(email) : { ...ACCES, email } }),
+    attendu: {
+      statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
+      verifier: (r, m) => [...refuseSansMarqueur(r), ...compteIntact(r, m), ...aucunAccesPour(email)(m), ...rienDAtteste(r, m)],
+    },
+  })
+  return [
+    // Chaque appelant que `admin_du_dossier` admet, sans confirmation : le chef aussi (l'option la plus fermée).
+    ...ADMIS_DU_DOSSIER.flatMap((appelant) =>
+      COMPTES_CONNUS_QUI_NE_PEUVENT_ETRE_CLIENTS.map(({ quoi, email, preparer }) => refuse(appelant, quoi, email, false, preparer))),
+    // La confirmation ne rattache pas davantage un compte connu.
+    ...COMPTES_CONNUS_QUI_NE_PEUVENT_ETRE_CLIENTS.map(({ quoi, email, preparer }) => refuse('comptableAssigne', quoi, email, true, preparer)),
+    // La vérification d'un compte connu LIT ses erreurs : en panne, ne pas savoir ne rattache pas. Le client d'un autre
+    // dossier est connu par ses accès : `appartientDejaAuCabinet` ne lit pas l'équipe, la panne vise donc la vérification.
+    ...(['cabinet_admins', 'super_admins'] as const).map((table): Scenario => ({
+      nom: `la vérification d’un compte connu en panne (${table}), le client d’un autre de ses dossiers : 500 qui le dit, rien d’écrit, rien d’attesté`,
+      preparer: (m) => {
+        motDePasseSecret(m)
+        accesClientDans('inscrit', ID.dossierVoisin)(m)
+        m.pannes.push({ table, operation: 'select', erreur: { message: 'délai dépassé' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'comptableAssigne', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
+        verifier: (r, m) => [
+          ...refusExact(phraseDeLaSource('create-client-access', 'Ce compte n\'a pas pu être vérifié avant son rattachement'))(r),
+          ...sansMarqueur(r), ...compteIntact(r, m), ...aucunAccesPour(PERSONNES.inscrit.email)(m), ...rienDAtteste(r, m),
+        ],
+      },
+    })),
+  ]
+}
+
 const CREATE_CLIENT_ACCESS: ContratFonction = {
   slug: 'create-client-access',
   navigateur: true,
-  porte: 'une session, puis `admin_du_dossier` avec le jeton de l’appelant ; un compte existant n’est repris que s’il est déjà lié au cabinet du dossier, ou sur la confirmation du cabinet (23-Q2) s’il peut être client, et tel qu’il est : son mot de passe n’est jamais touché',
+  porte: 'une session, puis `admin_du_dossier` avec le jeton de l’appelant ; un compte existant n’est repris que s’il est déjà lié au cabinet du dossier, ou sur la confirmation du cabinet (23-Q2), et seulement s’il peut être client — jamais un compte de l’équipe d’un cabinet, celui-ci compris, ni un super-administrateur —, et tel qu’il est : son mot de passe n’est jamais touché',
   scenarios: [
     preflight(),
     ...sansSession('create-client-access', ACCES),
@@ -5656,6 +5731,7 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     ...premiersAppelsDesComptesDAilleurs(),
     ...rattachementsConfirmes(),
     ...liensIllisiblesDeLAcces(),
+    ...comptesConnusQuiNePeuventEtreClients(),
     ...COMPTES_DU_CABINET.map(({ quoi, email, preparer }): Scenario => ({
       nom: `un compte existant déjà lié au cabinet (${quoi}) : repris tel qu’il est, et la réponse le dit`,
       preparer: (m) => { motDePasseSecret(m); preparer?.(m) },
@@ -5680,8 +5756,12 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     },
     {
       nom: 'l’accès ne s’écrit pas (panne de la base) pour un compte repris : 500, et le compte n’a pas été touché',
-      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } }) },
-      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.comptableNonAssigne.email } }),
+      preparer: (m) => {
+        motDePasseSecret(m)
+        accesClientDans('inscrit', ID.dossierVoisin)(m)
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: 'délai dépassé' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
       attendu: { statut: 500, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships'], verifier: compteIntact },
     },
     {
@@ -5704,12 +5784,15 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
     ...refusDuServiceDesComptes({
       personne: 'chef',
       corps: (email, motDePasse) => ({ ...ACCES, email, password: motDePasse }),
-      inscrite: PERSONNES.comptableNonAssigne.email,
+      // Le client d'un autre de ses dossiers : un compte que le cabinet connaît et qui peut être client (un membre de
+      // l'équipe ne reçoit plus d'accès client, 12/12/2026).
+      inscrite: PERSONNES.inscrit.email,
+      preparerInscrite: accesClientDans('inscrit', ID.dossierVoisin),
       depensesDuRefus: ['comptes createUser'],
       dejaInscrite: {
         statut: 200, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships', ECRITURE_DE_L_ATTESTATION],
         verifier: (r, m) => [
-          ...(accesDe(m, PERSONNES.comptableNonAssigne.email).length === 1 ? [] : ['accès absent']),
+          ...(accesDe(m, PERSONNES.inscrit.email).length === 1 ? [] : ['accès absent']),
           ...reponseDeLAcces('existant')(r),
           ...compteIntact(r, m),
         ],

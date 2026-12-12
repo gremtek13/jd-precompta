@@ -640,7 +640,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'create-client-access', quoi: 'le mot de passe du compte repris à nouveau posé',
     remplacements: [['    compte = "existant"\n', '    await supabaseAdmin.auth.admin.updateUserById(clientUserId, { password })\n    compte = "existant"\n']],
-    scenario: 'un compte existant déjà lié au cabinet (un membre de son équipe) : repris tel qu’il est, et la réponse le dit',
+    scenario: 'un compte existant déjà lié au cabinet (le client d’un autre de ses dossiers) : repris tel qu’il est, et la réponse le dit',
   },
   {
     slug: 'create-team-member', quoi: 'le mot de passe posé, puis l’ajout refusé',
@@ -715,7 +715,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   },
   {
     slug: 'create-client-access', quoi: 'le mot de passe posé sur le compte rattaché sur confirmation',
-    remplacements: [['      if (particulier) {\n', '      await supabaseAdmin.auth.admin.updateUserById(clientUserId, { password })\n      if (particulier) {\n']],
+    remplacements: [['    if (particulier) {\n', '    await supabaseAdmin.auth.admin.updateUserById(clientUserId, { password })\n    if (particulier) {\n']],
     scenario: 'un compte inscrit seul, rattachement confirmé : l’accès s’écrit, sans aucun droit, la réponse dit « existant », le compte intact',
   },
   {
@@ -735,13 +735,13 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'create-client-access', quoi: 'le marqueur sur la réponse d’un compte connu repris',
     // La réponse servie depuis P1TQ2-Q1 (16/11/2026) : celle de l'accès écrit, l'ouverture attestée.
     remplacements: [['    return json({ ok: true, compte, ouvertureAttestee })', '    return json({ ok: true, compte, ouvertureAttestee, rattachementAConfirmer: compte === "existant" })']],
-    scenario: 'un compte existant déjà lié au cabinet (un membre de son équipe) : repris tel qu’il est, et la réponse le dit',
+    scenario: 'un compte existant déjà lié au cabinet (le client d’un autre de ses dossiers) : repris tel qu’il est, et la réponse le dit',
   },
   {
     slug: 'create-client-access', quoi: 'le marqueur sur le refus d’un compte qui ne peut pas être client (l’écran bouclerait)',
     remplacements: [[
-      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n        }, 409)',
-      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n          rattachementAConfirmer: true,\n        }, 409)',
+      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n      }, 409)',
+      'Demandez à cette personne d\'utiliser une autre adresse e-mail.",\n        rattachementAConfirmer: true,\n      }, 409)',
     ]],
     scenario: 'le chef d’un autre cabinet, rattachement confirmé : 409, il ne reçoit pas d’accès client, sans marqueur, rien d’écrit, le compte intact',
   },
@@ -765,9 +765,35 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['  if (erreurSuperAdmin) return null\n', '']],
     scenario: 'la vérification du compte en panne (super_admins), rattachement confirmé : 500 qui le dit, rien d’écrit, le compte intact',
   },
+  // UN COMPTE CONNU QUI NE PEUT PAS ÊTRE CLIENT (12/12/2026) : la vérification de nouveau réservée à la voie confirmée, ou
+  // dispensée pour un compte connu — le défaut d'avant, par lequel un membre assigné ouvrait un dossier à un collègue.
+  {
+    slug: 'create-client-access', quoi: 'un compte connu de nouveau dispensé de la vérification (un membre assigné ouvre le dossier à un collègue)',
+    remplacements: [[
+      '    const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)\n',
+      '    const particulier = connu ? false : await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)\n',
+    ]],
+    scenario: 'comptableAssigne, pour un collègue de l’équipe que le chef n’a pas assigné au dossier : 409, il ne reçoit pas d’accès client, sans marqueur, rien d’écrit, rien d’attesté',
+  },
+  {
+    slug: 'create-client-access', quoi: 'la vérification de nouveau réservée au rattachement confirmé (le chef s’ouvre un accès client)',
+    remplacements: [[
+      '    const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)\n',
+      '    const particulier = rattachementConfirme ? await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId) : false\n',
+    ]],
+    scenario: 'chef, pour le chef du cabinet : 409, il ne reçoit pas d’accès client, sans marqueur, rien d’écrit, rien d’attesté',
+  },
+  {
+    slug: 'create-client-access', quoi: 'la vérification d’un compte connu en panne prise pour un « non »',
+    remplacements: [[
+      '    const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)\n',
+      '    const particulier = connu ? ((await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)) ?? false) : await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)\n',
+    ]],
+    scenario: 'la vérification d’un compte connu en panne (super_admins), le client d’un autre de ses dossiers : 500 qui le dit, rien d’écrit, rien d’attesté',
+  },
   {
     slug: 'create-client-access', quoi: 'la vérification en panne qui rattache quand même',
-    remplacements: [['      if (particulier === null) {', '      if (particulier === undefined) {']],
+    remplacements: [['    if (particulier === null) {', '    if (particulier === undefined) {']],
     scenario: 'la vérification du compte en panne (super_admins), rattachement confirmé : 500 qui le dit, rien d’écrit, le compte intact',
   },
   // LE LIEN D'UN COMPTE AVEC CE CABINET, LU AVEC SON ERREUR (le « À REVOIR » de 23-Q2), dans les deux fonctions : chacune
