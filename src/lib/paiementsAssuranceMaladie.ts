@@ -332,8 +332,16 @@ function journeeDe(cellule: string): string | null {
   return iso !== null && estUneJourneeComptable(iso) ? iso : null
 }
 
-/** Un montant en centimes, lu par `parseMontantBancaire` ; nul s'il est illisible ou hors des bornes. */
+// UN SEUL SÉPARATEUR SUIVI DE TROIS CHIFFRES (« 12,345 », « 1.234 ») EST AMBIGU (relecture adverse du 12/12/2026) : la
+// virgule décimale d'un fichier français (12,345 €, trois décimales qu'aucun paiement ne porte) ou le séparateur des milliers
+// d'un fichier anglais (12 345 €). `parseMontantBancaire` le lit en milliers : un paiement mille fois plus grand, agrégé sans
+// un mot. Il s'écarte (« montant illisible »), compté. Les formes sûres se lisent comme hier : des décimales (« 1.234,56 »),
+// des milliers répétés (« 1.234.567 ») ou séparés par une espace (« 1 234 »). Le relevé bancaire garde sa lecture (lib/csv.ts).
+const SEPARATEUR_AMBIGU = /^[^.,]*[.,]\d{3}$/
+
+/** Un montant en centimes, lu par `parseMontantBancaire` ; nul s'il est illisible, ambigu ou hors des bornes. */
 function centimesDe(cellule: string): number | null {
+  if (SEPARATEUR_AMBIGU.test(cellule.replace(/[\s  €()+\-−]/g, ''))) return null
   const euros = parseMontantBancaire(cellule)
   if (euros === null || !Number.isFinite(euros)) return null
   const centimes = Math.round(euros * 100)

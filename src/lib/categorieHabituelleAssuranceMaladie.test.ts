@@ -18,7 +18,7 @@ const fiche = (associes: string[], o: { fige?: boolean; mouvementId?: string } =
   etat: { genre: 'associe', paiementIds: ['p0'], paiementsCentimes: 1000, coherent: true, fige: o.fige ?? false },
 })
 const CREDIT: Pick<LigneBancaire, 'id' | 'montant' | 'statut' | 'categorie_id'> = { id: 'm0', montant: 10, statut: 'non_rapprochee', categorie_id: null }
-const mvt = (id: string, categorie_id: string | null, ventilee = false) => ({ id, categorie_id, ventilee })
+const mvt = (id: string, categorie_id: string | null, ventilee = false, montant = 10) => ({ id, categorie_id, ventilee, montant })
 const HONORAIRES = { id: 'c-hon', libelle: 'Honoraires', compte_comptable: '706000' }
 const AUTRES = { id: 'c-aut', libelle: 'Autres recettes', compte_comptable: '708000' }
 const FRAIS = { id: 'c-frais', libelle: 'Frais bancaires', compte_comptable: '627000' }
@@ -56,6 +56,17 @@ describe('la catégorie habituelle d’un crédit associé', () => {
     expect(categorieHabituelleDuCredit(fiche(ASSOCIES), { ...CREDIT, montant: -10 }, RELEVE, toutes)).toBeNull()
     expect(categorieHabituelleDuCredit({ genre: 'rien' }, CREDIT, RELEVE, toutes)).toBeNull()
     expect(categorieHabituelleDuCredit({ genre: 'muet', raison: 'lecture partielle' }, CREDIT, RELEVE, toutes)).toBeNull()
+  })
+
+  it('relecture adverse du 12/12/2026 : un DÉBIT associé (un net négatif, un indu repris) ne compte pas parmi les crédits', () => {
+    // Trois débits associés classés en charge, plus nombreux que les crédits : ils faisaient de « Frais bancaires » la plus
+    // fréquente, qui n'est pas une recette, et la fiche se taisait ; ou, à égalité, cachaient la catégorie des crédits.
+    const avecDebits = [...RELEVE, mvt('d1', 'c-frais', false, -4), mvt('d2', 'c-frais', false, -4), mvt('d3', 'c-frais', false, -4)]
+    expect(categorieHabituelleDuCredit(fiche([...ASSOCIES, 'd1', 'd2', 'd3']), CREDIT, avecDebits, toutes))
+      .toEqual({ categorieId: 'c-hon', libelle: 'Honoraires', dansLaCategorie: 2, classes: 3 })
+    const debitEnHonoraires = [...RELEVE, mvt('d1', 'c-aut', false, -4)]
+    expect(categorieHabituelleDuCredit(fiche([...ASSOCIES, 'd1']), CREDIT, debitEnHonoraires, toutes))
+      .toEqual({ categorieId: 'c-hon', libelle: 'Honoraires', dansLaCategorie: 2, classes: 3 })
   })
 
   it('la phrase nomme la catégorie et ses comptes, dit que rien ne s’écrit avant « Affecter »', () => {

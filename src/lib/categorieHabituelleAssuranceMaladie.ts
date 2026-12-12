@@ -11,7 +11,7 @@
 // pas) ; sur des catégories lues en partie ; quand un crédit associé manque au relevé passé (les deux lectures ne se
 // suivent pas) ; quand aucun autre crédit associé n'est classé ; à ÉGALITÉ entre deux catégories ; quand la plus fréquente
 // n'est plus une catégorie de recette du dossier. Un crédit ventilé ne compte pour aucune catégorie : ses parts en ont
-// plusieurs. Aucun libellé du relevé n'entre dans un mot.
+// plusieurs ; un débit associé (un net négatif) n'est pas un crédit, et ne compte pas. Aucun libellé du relevé n'entre dans un mot.
 
 import { natureDuCompte } from './affectationBanque'
 import type { AssuranceMaladieDeLaFiche } from './associationsAssuranceMaladieVue'
@@ -26,7 +26,7 @@ export interface CategorieHabituelle {
   readonly classes: number
 }
 
-type MouvementCompte = Pick<LigneBancaire, 'id' | 'categorie_id' | 'ventilee'>
+type MouvementCompte = Pick<LigneBancaire, 'id' | 'montant' | 'categorie_id' | 'ventilee'>
 
 /** La catégorie la plus fréquente des autres crédits associés du dossier, ou rien (voir l'en-tête). */
 export function categorieHabituelleDuCredit(
@@ -45,7 +45,9 @@ export function categorieHabituelleDuCredit(
     if (id === ligne.id) continue
     const m = parId.get(id)
     if (!m) return null
-    if (m.ventilee || !m.categorie_id) continue
+    // Un DÉBIT associé (un net négatif, l'indu qu'une caisse reprend) n'est pas un crédit : sa catégorie, une charge, ne dit
+    // rien de la recette (relecture adverse du 12/12/2026 : plus nombreux, ils faisaient taire la fiche).
+    if (m.montant <= 0 || m.ventilee || !m.categorie_id) continue
     classes++
     compte.set(m.categorie_id, (compte.get(m.categorie_id) ?? 0) + 1)
   }
