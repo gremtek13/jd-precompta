@@ -29,11 +29,6 @@ import { describe, expect, it } from 'vitest'
  * part (la classe (a) : un formulaire réécrit en entier ; (b) : un champ basculé par un clic).
  */
 const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
-  'pages/dossier/CotisationsTab.tsx': {
-    nombre: 2,
-    raison: 'le rattachement et le détachement d’un avis (deux, classe b) restent à traiter ; la confirmation et le remplacement '
-      + 'd’une prévisionnelle, comme la fiche d’un bien, lisent leur ligne depuis la relecture des cotisations du 28/11/2026',
-  },
   'lib/contrepartieBanque.ts': {
     nombre: 2,
     raison: 'classe c : la date des lignes d’une pièce au brouillon, recomposée par l’application à chaque rapprochement — plusieurs '

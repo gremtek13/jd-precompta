@@ -20,6 +20,8 @@ export const faux = {
   muetApres: {} as Record<string, number>,
   misesAJour: [] as { valeur: Record<string, unknown>; filtres: string[] }[],
   erreurMiseAJour: null as string | null,
+  // Ce qu'une autre session change en base juste après une mise à jour appliquée (relecture adverse du 12/12/2026).
+  apresMiseAJour: null as (() => void) | null,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   erreursRpc: {} as Record<string, string>,
 }
@@ -33,6 +35,7 @@ export function reinitialiser() {
   faux.muetApres = {}
   faux.misesAJour = []
   faux.erreurMiseAJour = null
+  faux.apresMiseAJour = null
   faux.rpcs = []
   faux.erreursRpc = {}
 }
@@ -99,9 +102,18 @@ export function supabaseFaux() {
           if (operation === 'update') {
             faux.misesAJour.push({ valeur: valeurMaj, filtres })
             if (faux.erreurMiseAJour) return Promise.resolve({ data: null, error: { message: faux.erreurMiseAJour } }).then(suite)
-            const visees = filtrer(faux.cotisations, predicats)
-            faux.cotisations = faux.cotisations.map((x) => (visees.includes(x) ? { ...x, ...valeurMaj } : x))
-            const rendues = visees.map((x) => ({ id: x.id }))
+            // La table visée : une échéance, ou le rattachement d'un avis (`documents_divers`).
+            const rendues: { id: string }[] = []
+            if (table === 'documents_divers') {
+              const visees = filtrer(faux.documents, predicats)
+              faux.documents = faux.documents.map((x) => (visees.includes(x) ? { ...x, ...valeurMaj } : x))
+              rendues.push(...visees.map((x) => ({ id: x.id })))
+            } else {
+              const visees = filtrer(faux.cotisations, predicats)
+              faux.cotisations = faux.cotisations.map((x) => (visees.includes(x) ? { ...x, ...valeurMaj } : x))
+              rendues.push(...visees.map((x) => ({ id: x.id })))
+            }
+            faux.apresMiseAJour?.()
             return Promise.resolve({ data: unSeul ? rendues[0] ?? null : rendues, error: null }).then(suite)
           }
           const source: readonly object[] =
@@ -121,6 +133,8 @@ export function supabaseFaux() {
             return 0
           })
           const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
+          // `.maybeSingle()` sur une lecture : la ligne, ou rien.
+          if (unSeul) return Promise.resolve({ data: rendu[0] ?? null, error: null }).then(suite)
           return Promise.resolve({ data: rendu, error: null, count: toutes.length }).then(suite)
         },
       })

@@ -237,7 +237,7 @@ export type RegularisationEstimee =
     payableEn: number
     /**
      * La régularisation de N déjà saisie comme appelée par l'Urssaf — ses échéances « régularisation » de N, et la part de
-     * N que portent ses prélèvements de N + 1 —, signée ; nul : rien de saisi.
+     * N que portent ses prélèvements de N + 1 —, signée, une échéance encore prévisionnelle écartée ; nul : rien de saisi.
      */
     dejaAppelee: number | null
     reserves: string[]
@@ -297,13 +297,23 @@ export function estimerLaRegularisation(e: EntreeRegularisation): Regularisation
   const appeleesCentimes = comptees.reduce((s, c) => s + provisionnelleEnCentimes(c), 0)
   const partsCentimes = comptees.reduce((s, c) => s + centimes(c.part_regularisation ?? 0), 0)
   const regularisationCentimes = centimes(definitives) - appeleesCentimes
-  const regularisations = candidates.filter((c) => c.nature === 'regularisation' && c.annee_payee === annee)
+  const regularisationsDites = candidates.filter((c) => c.nature === 'regularisation' && c.annee_payee === annee)
   // La part de N que portent les prélèvements de l'Urssaf de N + 1 (TNS-Q2-B) : déjà appelée, ou déjà imputée.
-  const parts = e.echeances.filter((c) => c.organisme === 'urssaf' && c.annee_payee === annee + 1 && c.part_regularisation != null
+  const partsDites = e.echeances.filter((c) => c.organisme === 'urssaf' && c.annee_payee === annee + 1 && c.part_regularisation != null
     && c.nature != null && NATURES_A_PART.includes(c.nature))
+  // UNE ÉCHÉANCE ENCORE PRÉVISIONNELLE N'EST PAS UN APPEL (relecture adverse du 12/12/2026) : la provisionnelle prévisionnelle fait
+  // taire l'estimation pour cette raison (« l'appel de l'Urssaf n'est pas là ») ; la régularisation prévisionnelle, ou la part
+  // d'un prélèvement prévisionnel de N + 1, se disait « déjà appelée », l'avis censé l'emporter n'existant pas encore. Écartées du
+  // déjà-appelé, elles se disent à part, sans faire taire l'estimation : elle est ce qu'elles attendent.
+  const regularisations = regularisationsDites.filter((c) => !c.previsionnel)
+  const parts = partsDites.filter((c) => !c.previsionnel)
   const reserves: string[] = []
   if (!e.exerciceValide) {
     reserves.push(`La 2035 de ${annee} n’est pas validée : l’estimation suit ses chiffres d’aujourd’hui.`)
+  }
+  for (const c of [...regularisationsDites, ...partsDites].filter((x) => x.previsionnel).sort(parOrdre)) {
+    reserves.push(`L’échéance du ${formatDate(c.echeance)} (${formatMoney(c.montant_appele)}) est encore prévisionnelle : sa régularisation `
+      + `de ${annee} n’est pas encore appelée par l’Urssaf, et ne compte pas comme telle.`)
   }
   const dejaAppelee = regularisations.length === 0 && parts.length === 0
     ? null

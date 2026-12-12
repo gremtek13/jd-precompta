@@ -263,8 +263,10 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // des modifications (`fileDesModifications`) n'en laisse partir qu'une à la fois, chacune de la version que la précédente a rendue.
     // 12 depuis que les quatre écritures des repères de l'Estimation (`enregistrerReference`, `calculerDepuisAppli`,
     // `calculerPostesDepuisAppli`, `enregistrerPoste`, sous un même verrou) et `PrevisionnelModal.enregistrer` portent le leur
-    // (RETVERS-Q1, 30/11/2026 : le drapeau levé, sans ligne lue, l'enregistrement insère ; lib/versionDesReperes.ts).
-    nombre: 12,
+    // (RETVERS-Q1, 30/11/2026 : le drapeau levé, sans ligne lue, l'enregistrement insère ; lib/versionDesReperes.ts). 10 depuis
+    // que `CotisationsTab.attacherDocument` et `detacherDocument` passent par `changerLeRattachement`, sous son verrou (relecture
+    // adverse du 12/12/2026 : ils retiennent le rattachement lu, et un second envoi du même rendu serait refusé après le premier).
+    nombre: 10,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },

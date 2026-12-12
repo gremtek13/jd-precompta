@@ -110,8 +110,8 @@ export function remplacementsDesPrevisionnelles(
 // règle reste — un montant définitif n'est jamais remplacé sans que le cabinet l'ait vu —, mais la ligne ne disait que
 // « Définitif », et l'alerte d'après comptait « déjà à jour » une échéance dont le montant de l'avis n'était porté nulle part.
 // Le sort de chaque proposition se dit donc ici, avant le clic et après, sous les mêmes mots :
-//   - `confirme` : définitive, à la date d'une prévisionnelle — la première de ce jour, celle que la création met à jour —,
-//     qui prend son montant ;
+//   - `confirme` : définitive, à la date d'une prévisionnelle SEULE de ce jour — celle que la création met à jour —, qui prend
+//     son montant (à plusieurs, le montant les départage, sinon `montant-different`) ;
 //   - `deja-enregistree` : une échéance de ce jour porte déjà ce montant appelé, au centime ;
 //   - `montant-different` : une échéance de ce jour existe, d'un autre montant — ni créée, ni reportée sur elle ;
 //   - `sans-organisme` (COTISR-Q3 (A)) : l'organisme de l'avis est dit, aucune échéance de CET organisme ce jour-là, mais une
@@ -139,7 +139,11 @@ export function sortDeLaProposee(
     const sansOrganisme = organisme === null ? [] : aCetteDate.filter((c) => c.organisme == null)
     return sansOrganisme.length === 0 ? { sort: 'nouvelle' } : { sort: 'sans-organisme', existantes: sansOrganisme }
   }
-  if (!e.previsionnel && ceJour[0].previsionnel) return { sort: 'confirme', prevue: ceJour[0] }
+  // Une prévisionnelle SEULE de son jour se confirme. À plusieurs (une prévisionnelle et une définitive du même organisme, deux
+  // prévisionnelles, ou deux caisses sous l'organisme non dit), `ceJour[0]` décidait — l'ordre de la lecture, départagé par un
+  // identifiant tiré au hasard : la prévisionnelle devant, l'appel la « confirmait » à côté de la définitive qui le porte déjà
+  // (relecture adverse du 12/12/2026). Le sort ne dépend plus de l'ordre, et rien ne se choisit à la place du cabinet.
+  if (!e.previsionnel && ceJour.length === 1 && ceJour[0].previsionnel) return { sort: 'confirme', prevue: ceJour[0] }
   if (ceJour.some((c) => enCentimes(c.montant_appele) === enCentimes(e.montant))) return { sort: 'deja-enregistree' }
   return { sort: 'montant-different', existantes: ceJour }
 }
