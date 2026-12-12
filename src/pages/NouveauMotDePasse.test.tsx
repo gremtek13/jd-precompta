@@ -199,6 +199,18 @@ describe('NouveauMotDePasse', () => {
     expect(onTermine).toHaveBeenCalledTimes(1)
   })
 
+  it('un mot de passe parti sans réponse a peut-être été changé : le refus « déjà celui du compte » qui suit vaut succès', async () => {
+    faux.resultat = { data: { user: null }, error: new AuthRetryableFetchError('Failed to fetch', 0) }
+    const { onTermine } = monter()
+    saisir(MOT_DE_PASSE, MOT_DE_PASSE)
+    await act(async () => { fireEvent.submit(formulaire()) })
+    expect(screen.getByRole('alert').textContent).toMatch(/le mot de passe a peut-être été changé/)
+    expect(onTermine).not.toHaveBeenCalled()
+    faux.resultat = { data: { user: null }, error: new AuthApiError('New password should be different from the old password.', 422, 'same_password') }
+    await act(async () => { fireEvent.submit(formulaire()) })
+    expect(onTermine).toHaveBeenCalledTimes(1)
+  })
+
   it('une session expirée se dit, avec le remède', async () => {
     faux.resultat = { data: { user: null }, error: new AuthSessionMissingError() }
     const { onTermine } = monter()

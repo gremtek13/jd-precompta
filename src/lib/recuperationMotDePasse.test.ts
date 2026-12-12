@@ -351,7 +351,7 @@ describe('les erreurs du service, dites en français', () => {
     expect(messageErreurDuLien(new AuthApiError('Unable to validate email address: invalid format', 400, 'email_address_invalid')))
       .toBe("Cette adresse e-mail n'est pas valide.")
     expect(messageErreurDuLien(new AuthRetryableFetchError('Failed to fetch', 0)))
-      .toBe("Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer.")
+      .toBe("Le service de connexion n'a pas répondu : un e-mail est peut-être déjà parti. Regarder la boîte de réception (et les courriers indésirables) avant de redemander un lien ; sinon, vérifier la connexion à Internet, puis réessayer.")
     // Un SMTP mal réglé répond 500 : auth-js en fait une erreur « à réessayer » de statut 500, et son message se dit.
     expect(messageErreurDuLien(new AuthRetryableFetchError('Error sending recovery email', 500)))
       .toBe("Le lien n'a pas pu être demandé : Error sending recovery email")
@@ -395,7 +395,7 @@ describe('les erreurs du service, dites en français', () => {
     expect(messageErreurDuMotDePasse(new AuthApiError('Too many requests', 429, 'over_request_rate_limit')))
       .toBe('Trop de demandes en peu de temps : patienter quelques minutes, puis réessayer.')
     expect(messageErreurDuMotDePasse(new AuthRetryableFetchError('Load failed', 0)))
-      .toBe("Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer.")
+      .toBe("Le service de connexion n'a pas répondu : le mot de passe a peut-être été changé. Réessayer avec le même mot de passe : s'il est déjà celui du compte, l'application s'ouvre ; sinon, vérifier la connexion à Internet avant de renvoyer.")
     expect(messageErreurDuMotDePasse(new AuthApiError('Password cannot be longer than 72 characters', 422, 'validation_failed')))
       .toBe("Le mot de passe n'a pas pu être changé : Password cannot be longer than 72 characters")
   })
