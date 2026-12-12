@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { CONTRATS, jouerScenario, jugerScenario, type Contexte, type ContratFonction, type Scenario } from '../test/contratsFonctions'
+import { CONTRATS, RECEPTION_AU_BUDGET, jouerScenario, jugerScenario, type Contexte, type ContratFonction, type Scenario } from '../test/contratsFonctions'
 import {
   LECTURES_DIRECTES_BAISSEES, LECTURES_DIRECTES_LEVEES, PERSONNES, RECEPTIONS_RESERVEES_BAISSEES, RECEPTIONS_RESERVEES_LEVEES,
   chargerFonction, decrire, depensesDe, lecturesDirectesBaissees, mondeDeReference, muter, prechauffer, receptionsReserveesBaissees,
@@ -199,14 +199,25 @@ describe('receive-email', () => {
     expect(fautes).toEqual([])
   })
 
-  it('levée : un rejeu, dans les quatre minutes, rend 200 sans rien dépenser ni rien consigner, et le dit au journal', async () => {
+  // Un rejeu ne dépense rien ; il rend 200 quand la première réception a tout achevé, 503 quand elle a laissé une réservation
+  // ouverte (un dépôt échoué) — une prise pas achevée, que le rejeu ne distingue pas d'une réception en cours (relecture adverse
+  // du 12/12/2026, sans migration : la table ne dit pas pourquoi une réservation est ouverte). Resend rejoue alors, et la reprend
+  // après quatre minutes.
+  it('levée : un rejeu, dans les quatre minutes, ne dépense rien ni ne consigne rien, et le dit au journal — 503 sur une réservation ouverte', async () => {
+    const statuts: number[] = []
     for (const s of RECEPTION.scenarios.filter((x) => x.dejaRecue)) {
       const { monde, r } = await jouerScenario(RECEPTION, s, contexte, { source: receptionLevee() })
-      expect(r.statut, s.nom).toBe(200)
+      const ouverte = Object.values(monde.receptionsReservees).some((x) => x.acheveeLe === null)
+      statuts.push(r.statut)
+      expect(r.statut, s.nom).toBe(ouverte ? 503 : 200)
+      expect(monde.journaux.some((j) => j.texte.includes('réception inachevée')), s.nom).toBe(ouverte)
       expect(depensesDe(monde.journal).map(decrire), s.nom).toEqual([])
       expect(monde.exceptions, s.nom).toEqual([])
       expect(monde.journaux.some((j) => /^\[receive-email\] \d+ pièce\(s\) jointe\(s\) de l'e-mail .+ déjà prise\(s\) par une autre réception$/.test(j.texte)), s.nom).toBe(true)
     }
+    // Les deux issues sont jouées : un plancher, que la liste ne devienne pas aveugle à l'une.
+    expect(statuts).toContain(200)
+    expect(statuts).toContain(503)
   })
 
   it('levée : la pièce jointe déposée est réservée avant son téléchargement, puis achevée', async () => {
@@ -234,7 +245,9 @@ describe('receive-email', () => {
 
   it('levée : un dépôt échoué laisse sa réservation ouverte ; un rejeu dans les quatre minutes ne fait rien, après, il reprend', async () => {
     const tot = await deuxFois(telechargementRate, receptionLevee())
-    expect(tot.seconde.statut).toBe(200)
+    expect(tot.premiere.statut).toBe(200)
+    // La réservation ouverte ne se distingue pas d'une réception en cours : 503, Resend rejouera.
+    expect(tot.seconde.statut).toBe(503)
     expect(depensesDe(tot.monde.journal).map(decrire)).toEqual([])
     expect(Object.values(tot.monde.receptionsReservees).map((x) => x.acheveeLe)).toEqual([null])
 
@@ -255,9 +268,27 @@ describe('receive-email', () => {
         m.receptionsReservees[empreinte] = { dossier: String(m.base.dossiers[0].id), reserveeLe: Date.now(), acheveeLe: null }
       },
     })
-    expect(r.statut).toBe(200)
+    // Pas achevée : 503, que Resend rejoue — la réception concurrente peut être coupée par le mur de la plateforme.
+    expect(r.statut).toBe(503)
     expect(depensesDe(monde.journal).map(decrire)).toEqual([])
     expect(rpcs(monde, 'achever_une_reception')).toEqual([])
+    expect(monde.journal.filter((e) => e.genre === 'lecture' && e.table === 'receptions_reservees').map((e) => e.role)).toEqual(['service'])
+  })
+
+  // LE BUDGET DE TEMPS (relecture adverse du 12/12/2026) : une réception arrêtée par son budget rend 503 ; le rejeu saute ce
+  // qu'elle a achevé, reprend ce qu'elle n'a pas engagé, et rend 200.
+  it('levée : le rejeu d’une réception arrêtée par son budget reprend la suite, sans refaire ce qui est achevé', async () => {
+    const s = scenario(RECEPTION, RECEPTION_AU_BUDGET)
+    const monde = mondeDeReference()
+    s.preparer?.(monde, (slug) => chargerFonction(slug, monde))
+    const fonction = chargerFonction('receive-email', monde, { source: receptionLevee() })
+    expect((await fonction.appeler(s.requete('receive-email', contexte), { passerelle: s.passerelle })).statut).toBe(503)
+    monde.journal.length = 0
+    const rejeu = await fonction.appeler(s.requete('receive-email', contexte), { passerelle: s.passerelle })
+    expect(rejeu.statut).toBe(200)
+    expect(depensesDe(monde.journal).map(decrire).filter((d) => d.startsWith('réseau GET '))).toEqual([expect.stringMatching(/\/pj-1$/)])
+    expect((monde.base.pieces ?? []).length).toBe(2)
+    expect(Object.values(monde.receptionsReservees).map((x) => x.acheveeLe !== null)).toEqual([true, true])
   })
 
   // SECU5 (relecture de sécurité du 02/12/2026) : les dépôts échoués d'une réception sont À ELLE. Un ensemble du module, que
@@ -290,7 +321,9 @@ describe('receive-email', () => {
     const premiere = fonction.appeler(s.requete('receive-email', contexte), { passerelle: s.passerelle })
     await pj1Demandee
     const rejeu = await fonction.appeler(s.requete('receive-email', contexte), { passerelle: s.passerelle })
-    expect(rejeu.statut).toBe(200)
+    // Les deux pièces jointes tenues par la première, pas achevées : 503, Resend rejouera (relecture adverse du 12/12/2026) —
+    // c'est le cas d'une première réception que le mur de la plateforme couperait.
+    expect(rejeu.statut).toBe(503)
     expect(monde.journaux.map((j) => j.texte)).toContain('[receive-email] 2 pièce(s) jointe(s) de l\'e-mail courriel-du-harnais déjà prise(s) par une autre réception')
     liberer()
     expect((await premiere).statut).toBe(200)

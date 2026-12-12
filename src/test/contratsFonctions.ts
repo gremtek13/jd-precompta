@@ -790,6 +790,14 @@ const deposee = (pj: string) => [...insertionTentee(pj), 'écriture upsert piece
 // échoue avant toute lecture, celle que la base refuse avec le détail de la ligne.
 const NOM_PERDU = 'Zorvantelle-Quimbrade.pdf'
 const NOM_REFUSE = 'Plindorax-Vestrumbel.png'
+// LE MESSAGE D'UNE ERREUR RENDUE N'EST PAS RECOPIÉ (relecture adverse de receive-email, 12/12/2026) : un 22P02 de PostgREST cite
+// la valeur refusée, Resend et le stockage disent ce qu'ils veulent. Une valeur inventée, que le message de chaque panne cite
+// et qu'aucun journal ne doit porter (le juge commun la cherche, `sensibles`) : le journal ne garde que le code et le genre.
+const VALEUR_CITEE = 'Quorvendal-Smibrastine'
+function messageQuiCite(m: Monde, debut: string): string {
+  if (!m.sensibles.includes(VALEUR_CITEE)) m.sensibles.push(VALEUR_CITEE)
+  return `${debut} « ${VALEUR_CITEE} »`
+}
 // Une note texte, hors format : son nom et son CONTENU, inventés, qu'aucun journal ni aucune trace ne doit porter.
 const NOM_NOTE = 'Trelvandor-Mirquaze.txt'
 const CONTENU_NOTE = 'Contenu Vrelmondaxe Quarzibul du harnais'
@@ -904,6 +912,14 @@ export const LECTURES_AU_PLAFOND = 'cent pièces jointes reçues par e-mail ce j
 export const LECTURES_AU_BORD = 'quatre-vingt-dix-neuf ce jour, deux pièces jointes : la première se lit, la seconde se dépose sans lecture'
 export const LECTURES_DES_TROIS_SOURCES = 'soixante pièces, trente documents et dix bordereaux écartés ce jour font le plafond'
 export const LECTURES_HORS_DU_COMPTE = 'hier, un autre dossier, une autre origine, une autre raison ne comptent pas : la centième pièce jointe du jour se lit'
+export const LECTURE_DU_DOSSIER_TOMBEE = 'la lecture du dossier tombe : 500, et le journal en dit le code de la base — ni son message, ni rien de l’adresse'
+// LE BUDGET DE TEMPS D'UNE RÉCEPTION (relecture adverse du 12/12/2026) : les noms des scénarios, que les défauts plantés désignent.
+export const RECEPTION_AU_BUDGET = 'le budget de temps passé avant la seconde pièce jointe : la première se dépose et s’achève, la seconde n’est pas engagée, 503 — Resend rejouera'
+export const LECTURE_ABANDONNEE = 'la lecture qui dépasse l’échéance de la réception s’abandonne : la pièce jointe se dépose sans lecture, et le journal le compte'
+export const LECTURE_TROP_TARD = 'trop peu de temps pour une lecture : rien n’est envoyé à extract-piece, la pièce jointe se dépose sans lecture'
+export const PRISE_NON_ACHEVEE = 'une autre réception tient la pièce jointe sans l’avoir achevée : rien de dépensé, 503 — Resend rejouera'
+export const PRISE_ACHEVEE = 'une autre réception a achevé la pièce jointe : sautée, rien de dépensé, 200'
+export const ETAT_DE_LA_RESERVATION_ILLISIBLE = 'l’état de la réservation illisible : le côté qui rejoue, 503'
 export const LECTURES_ILLISIBLES = 'le compte des lectures du jour illisible : la pièce jointe se dépose sans lecture, le côté fermé'
 // Une autre image que PNG, pour qu'une seconde pièce jointe ne soit pas le doublon de la première.
 const PNG_DIFFERENTE = new Uint8Array([...PNG, 0])
@@ -915,6 +931,28 @@ function lecturesDuJourEnBase(m: Monde, n: { pieces?: number; documents?: number
   ;(m.base.pieces ??= []).push(...fois(n.pieces ?? 0, () => ({ dossier_id: D, source: 'email', created_at: maintenant })))
   ;(m.base.documents_divers ??= []).push(...fois(n.documents ?? 0, () => ({ dossier_id: D, created_at: maintenant })))
   ;(m.base.pieces_jointes_ecartees ??= []).push(...fois(n.bordereaux ?? 0, () => ({ dossier_id: D, raison: 'bordereau', recue_le: maintenant })))
+}
+
+/** L'empreinte sous laquelle receive-email réserve une pièce jointe de l'e-mail du harnais (EDGE-Q2). */
+const empreinteDeLaPieceJointe = (pj: string) => createHash('sha256').update(JSON.stringify([EMAIL_ID, pj])).digest('hex')
+
+/** L'état de la réservation lu par le service, à son empreinte, sa seule colonne d'achèvement (sans migration). */
+function etatDeLaReservationLu(m: Monde): string[] {
+  const lues = m.journal.filter((e) => e.genre === 'lecture' && e.table === 'receptions_reservees')
+  return lues.length === 1 && lues[0].role === 'service' && JSON.stringify(lues[0].filtres) === JSON.stringify([`eq empreinte ${empreinteDeLaPieceJointe('pj-0')}`])
+    ? [] : [`lectures de la réservation : ${JSON.stringify(lues)}`]
+}
+
+/** Une pièce posée « à valider » sans rien de lu, après `appels` appels à extract-piece. */
+function deposeeSansLecture(m: Monde, appels: number): string[] {
+  const fautes: string[] = []
+  const faits = ((m.notes.appelsExtractPiece ?? []) as unknown[]).length
+  if (faits !== appels) fautes.push(`${faits} appel(s) d’extract-piece au lieu de ${appels}`)
+  const posees = lignes(m, 'pieces')
+  if (posees.length !== 1 || posees.some((p) => p.statut !== 'a_valider' || p.tiers != null || p.confiance != null || p.montant_ttc != null)) {
+    fautes.push(`pièces posées : ${JSON.stringify(posees.map((p) => ({ statut: p.statut, tiers: p.tiers ?? null })))}`)
+  }
+  return fautes
 }
 
 /**
@@ -1268,7 +1306,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
         // La première lecture des pièces est celle du doublon : la seconde, celle du compte, tombe.
-        m.pannes.push({ table: 'pieces', operation: 'select', erreur: { message: 'délai dépassé' }, sauter: 1 })
+        m.pannes.push({ table: 'pieces', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, sauter: 1 })
       },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
@@ -1276,7 +1314,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces'],
         verifier: (_r, m) => [
           ...sansLecture(m, 1, 'compte des lectures du jour illisible'),
-          ...journalise(m, /^\[receive-email\] compte des lectures du jour illisible \(sans code délai dépassé\)$/, 'le compte illisible'),
+          ...journalise(m, /^\[receive-email\] compte des lectures du jour illisible \(57014\)$/, 'le compte illisible'),
         ],
       },
     },
@@ -1296,12 +1334,15 @@ const RECEIVE_EMAIL: ContratFonction = {
     },
     {
       nom: 'la détection de doublon tombe : la pièce jointe n’est pas déposée à l’aveugle, et le dépôt échoué se consigne avec son poids',
-      preparer: (m, voisine) => { boiteAuxLettres(m, voisine); m.pannes.push({ table: 'documents_divers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ table: 'documents_divers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
+      },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 200, depenses: ecartee('pj-0'),
         verifier: (_r, m) => [
-          ...journalise(m, /Détection de doublon impossible, pièce jointe ignorée: pj-0 \(délai dépassé\)/, 'la recherche tombée'),
+          ...journalise(m, /^Détection de doublon impossible, pièce jointe ignorée: pj-0 \(57014\)$/, 'la recherche tombée'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], ['facture-0']),
         ],
       },
@@ -1352,14 +1393,17 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     {
-      nom: 'la lecture du dossier tombe : 500, et le journal en dit le message de la base — rien de l’adresse',
-      preparer: (m) => { m.sensibles.push(OBJET, EXPEDITEUR); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé', details: `code_email=eq.${CODE_DU_DOSSIER}` } }) },
+      nom: LECTURE_DU_DOSSIER_TOMBEE,
+      preparer: (m) => {
+        m.sensibles.push(OBJET, EXPEDITEUR)
+        m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout'), details: `code_email=eq.${CODE_DU_DOSSIER}` } })
+      },
       requete: requeteWebhook(evenementRecu()),
       attendu: {
         statut: 500, refusEnFrancais: true, aucuneDepense: true,
         verifier: (_r, m) => [
           ...rienDeLEmailAuJournal(m),
-          ...journalise(m, /^\[receive-email\] lecture du dossier refusée \(sans code délai dépassé\)$/, 'la lecture refusée'),
+          ...journalise(m, /^\[receive-email\] lecture du dossier refusée \(57014\)$/, 'la lecture refusée'),
         ],
       },
     },
@@ -1444,7 +1488,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine, { octetsPar: { 'pj-0': DOCX } })
         m.sensibles.push(NOM_HORS_FORMAT)
-        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { message: 'délai dépassé' }, fois: 1 })
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
       },
       requete: requeteWebhook(evenementRecu({
         fichiers: [{ nom: NOM_HORS_FORMAT, type: 'application/msword' }, { nom: 'facture-1.png', type: 'image/png' }],
@@ -1457,7 +1501,7 @@ const RECEIVE_EMAIL: ContratFonction = {
           'écriture insert pieces', 'écriture upsert piece_textes_ocr',
         ],
         verifier: (_r, m) => [
-          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : délai dépassé/, 'le refus de la trace'),
+          ...journalise(m, /pièce jointe écartée NON consignée \(format, 8 octets\) : 57014$/, 'le refus de la trace'),
           ...(lignes(m, 'pieces_jointes_ecartees').length === 0 ? [] : ['une trace écrite malgré le refus']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
         ],
@@ -1487,7 +1531,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         boiteAuxLettres(m, voisine)
         const rendre = m.resend.pieceJointe!
         m.resend.pieceJointe = (demande) => (demande.id === 'pj-0'
-          ? { data: null, error: { name: 'not_found', message: 'Pièce jointe introuvable chez Resend' } }
+          ? { data: null, error: { name: 'not_found', message: messageQuiCite(m, 'Pièce jointe introuvable chez Resend :') } }
           : rendre(demande))
         m.sensibles.push(NOM_PERDU)
       },
@@ -1496,7 +1540,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees', ...deposee('pj-1')],
         verifier: (_r, m) => [
-          ...journalise(m, /Récupération pièce jointe échouée: pj-0/, 'la pièce jointe que Resend ne rend pas'),
+          ...journalise(m, /^Récupération pièce jointe échouée: pj-0 \(not_found\)$/, 'la pièce jointe que Resend ne rend pas, par son seul genre'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
         ],
@@ -1569,7 +1613,7 @@ const RECEIVE_EMAIL: ContratFonction = {
       nom: 'le stockage refuse le dépôt : le dépôt échoué se consigne avec le poids lu, rien d’inséré',
       preparer: (m, voisine) => {
         boiteAuxLettres(m, voisine)
-        m.pannes.push({ stockage: 'upload', erreur: { message: 'Le seau ne répond pas', status: 503 } })
+        m.pannes.push({ stockage: 'upload', erreur: { message: messageQuiCite(m, 'Le seau ne répond pas pour'), status: 503 } })
         m.sensibles.push(NOM_REFUSE)
       },
       requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
@@ -1577,7 +1621,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
-          ...journalise(m, /Upload storage échoué: pj-0/, 'le refus du stockage'),
+          ...journalise(m, /^Upload storage échoué: pj-0 \(503\)$/, 'le refus du stockage, par son seul statut'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
           ...(lignes(m, 'pieces').length === 0 ? [] : ['une pièce insérée malgré le refus du stockage']),
         ],
@@ -1591,7 +1635,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         m.pannes.push({
           table: 'pieces', operation: 'insert',
           erreur: {
-            code: '23514', status: 400, message: 'new row for relation "pieces" violates check constraint "pieces_montants"',
+            code: '23514', status: 400, message: messageQuiCite(m, 'new row for relation "pieces" violates check constraint'),
             details: `Failing row contains (${NOM_REFUSE}, ${TIERS_LU}, 987.65).`,
           },
         })
@@ -1603,7 +1647,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
         verifier: (_r, m) => [
-          ...journalise(m, /Insertion échouée: pj-0 \(23514 new row for relation "pieces" violates check constraint "pieces_montants"\)/, 'le refus de l’insertion'),
+          ...journalise(m, /^Insertion échouée: pj-0 \(23514 400\)$/, 'le refus de l’insertion'),
           ...journalise(m, /^\[receive-email\] 1 fichier laissé dans le stockage sans pièce qui le désigne \(retrait refusé\) : pièce jointe pj-0$/, 'l’orphelin, compté sans son chemin'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
           ...(m.fichiers.size === 1 ? [] : [`${m.fichiers.size} fichier(s) au stockage au lieu de l’orphelin`]),
@@ -1672,6 +1716,143 @@ const RECEIVE_EMAIL: ContratFonction = {
       },
     },
     {
+      nom: 'l’insertion refusée en 22P02, son message citant la valeur refusée : le journal n’en garde que le code',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '22P02', message: messageQuiCite(m, 'invalid input syntax for type date:') } })
+        m.sensibles.push(NOM_REFUSE)
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_REFUSE, type: 'image/png' } })),
+      attendu: {
+        statut: 200,
+        depenses: [...insertionTentee('pj-0'), 'stockage remove pieces', 'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^Insertion échouée: pj-0 \(22P02\)$/, 'le refus de l’insertion, par son seul code'),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: PNG.byteLength }], [NOM_REFUSE, 'png']),
+        ],
+      },
+    },
+    // LE BUDGET DE TEMPS D'UNE RÉCEPTION (relecture adverse de receive-email, 12/12/2026). La plateforme coupe une exécution à
+    // 150 s, sans réponse : une pièce jointe réservée et pas achevée, jugée « prise » par le rejeu, qui rendait 200 — perdue.
+    // Au-delà du budget d'engagement, rien de plus ne s'engage et la réception rend 503 ; la lecture s'abandonne avant
+    // l'échéance (la pièce jointe déposée sans lecture) ; une pièce jointe prise par une réception pas achevée rend 503.
+    {
+      nom: RECEPTION_AU_BUDGET,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine, { octetsPar: { 'pj-1': PNG_DIFFERENTE } })
+        // Le téléchargement de la première pièce jointe prend 85 s (l'horloge du monde avance d'autant).
+        const servir = m.hotes[HOTE_PIECES_JOINTES]!
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
+          if (new URL(requete.url).pathname === '/pj-0') m.decalageHorloge += 85_000
+          return servir(requete)
+        }
+      },
+      requete: requeteWebhook(evenementRecu({ pieces: 2 })),
+      attendu: {
+        statut: 503, refusEnFrancais: true,
+        depenses: deposee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 1 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 0 prise\\(s\\) par une réception pas achevée — 503, Resend rejouera$`), 'la réception inachevée'),
+          ...bilanAuJournal(m, 1, 2),
+          // La seconde n'est pas engagée : ni réservée, ni demandée à Resend ; la première, finie, s'achève.
+          ...(Object.values(m.receptionsReservees).map((r) => r.acheveeLe !== null).join() === 'true' ? [] : [`réservations : ${JSON.stringify(Object.values(m.receptionsReservees))}`]),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_ABANDONNEE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        // Une lecture qui ne répond pas : elle ne s'arrête que si l'appel est abandonné — comme `fetch`, l'hôte rejette alors en
+        // AbortError. La minuterie immédiate du harnais (`lecture`) fait tomber l'échéance sur-le-champ.
+        m.hotes[HOTE_PROJET] = (requete) => {
+          ;(m.notes.appelsExtractPiece ??= []).push({ apikey: requete.headers.get('apikey') })
+          return new Promise<Response>((rendre, rejeter) => {
+            const abandonner = () => rejeter(new DOMException('The signal has been aborted', 'AbortError'))
+            if (requete.signal.aborted) abandonner()
+            else requete.signal.addEventListener('abort', abandonner, { once: true })
+            // Un filet du TEST (sa minuterie à lui, réelle) : une source qui n'abandonne jamais reçoit un 504 au bout d'une
+            // demi-seconde, au lieu de suspendre la suite — et le scénario la juge en faute.
+            const filet = setTimeout(() => rendre(Response.json({ error: 'délai' }, { status: 504 })), 500)
+            ;(filet as unknown as { unref?: () => void }).unref?.()
+          })
+        }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200,
+        depenses: [...ETAPES_LECTURE, 'stockage upload pieces', 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...deposeeSansLecture(m, 1),
+          ...journalise(m, /^\[receive-email\] lecture abandonnée après \d+ s \(budget de la réception\) : pièce jointe déposée sans lecture$/, 'la lecture abandonnée'),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, déposée\\(s\\) sans lecture$`), 'le compte des lectures que le temps a retenues'),
+          ...bilanAuJournal(m, 1, 1),
+        ],
+      },
+    },
+    {
+      nom: LECTURE_TROP_TARD,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        // Le téléchargement prend 115 s : il ne reste que 10 s avant l'échéance des lectures (125 s), moins que la lecture minimale.
+        const servir = m.hotes[HOTE_PIECES_JOINTES]!
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => { m.decalageHorloge += 115_000; return servir(requete) }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...deposeeSansLecture(m, 0),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] temps de lecture épuisé : 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID}, déposée\\(s\\) sans lecture$`), 'le compte des lectures que le temps a retenues'),
+        ],
+      },
+    },
+    {
+      nom: PRISE_NON_ACHEVEE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')] = { dossier: D, reserveeLe: Date.now(), acheveeLe: null }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [
+          ...etatDeLaReservationLu(m),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] réception inachevée de l'e-mail ${EMAIL_ID} : 0 pièce\\(s\\) jointe\\(s\\) laissée\\(s\\) au rejeu par le budget de temps, 1 prise\\(s\\) par une réception pas achevée — 503, Resend rejouera$`), 'la réception inachevée'),
+        ],
+      },
+    },
+    {
+      nom: PRISE_ACHEVEE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')] = { dossier: D, reserveeLe: Date.now() - 1000, acheveeLe: Date.now() }
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, aucuneDepense: true,
+        verifier: (_r, m) => [
+          ...etatDeLaReservationLu(m),
+          ...journalise(m, new RegExp(`^\\[receive-email\\] 1 pièce\\(s\\) jointe\\(s\\) de l'e-mail ${EMAIL_ID} déjà prise\\(s\\) par une autre réception$`), 'la pièce jointe déjà prise'),
+          ...(m.journaux.some((j) => j.texte.includes('réception inachevée')) ? ['une réception achevée dite inachevée'] : []),
+        ],
+      },
+    },
+    {
+      nom: ETAT_DE_LA_RESERVATION_ILLISIBLE,
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.receptionsReservees[empreinteDeLaPieceJointe('pj-0')] = { dossier: D, reserveeLe: Date.now() - 1000, acheveeLe: Date.now() }
+        m.pannes.push({ table: 'receptions_reservees', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => journalise(m, /^\[receive-email\] état de la réservation illisible \(57014\) : pj-0$/, 'l’état illisible, par son seul code'),
+      },
+    },
+    {
       nom: 'Resend rejoue le webhook d’un dépôt échoué, lu cette fois et refusé à son format : rien de plus ne se consigne, sans erreur',
       dejaRecue: true,
       preparer: (m, voisine) => {
@@ -1699,7 +1880,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         m.resend.pieceJointe = (demande) => (demande.id === 'pj-0'
           ? { data: null, error: { name: 'not_found', message: 'Pièce jointe introuvable chez Resend' } }
           : rendre(demande))
-        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { message: 'délai dépassé' }, fois: 1 })
+        m.pannes.push({ table: 'pieces_jointes_ecartees', operation: 'upsert', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') }, fois: 1 })
         m.sensibles.push(NOM_PERDU)
       },
       requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: NOM_PERDU, type: 'application/pdf' }, { nom: 'facture-1.png', type: 'image/png' }] })),
@@ -1707,7 +1888,7 @@ const RECEIVE_EMAIL: ContratFonction = {
         statut: 200,
         depenses: ['Resend piece-jointe', 'écriture upsert pieces_jointes_ecartees', ...deposee('pj-1')],
         verifier: (_r, m) => [
-          ...journalise(m, /pièce jointe écartée NON consignée \(depot, poids inconnu\) : délai dépassé/, 'le refus de la trace'),
+          ...journalise(m, /pièce jointe écartée NON consignée \(depot, poids inconnu\) : 57014$/, 'le refus de la trace'),
           ...ecartsConsignes(m, [], [NOM_PERDU]),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
         ],
@@ -1766,14 +1947,14 @@ const RECEIVE_EMAIL: ContratFonction = {
         m.sensibles.push(NOM_VIDE)
         m.pannes.push({
           table: 'pieces_jointes_ecartees', operation: 'upsert', fois: 1,
-          erreur: { code: '23514', message: 'new row for relation "pieces_jointes_ecartees" violates check constraint "pieces_jointes_ecartees_octets"' },
+          erreur: { code: '23514', message: messageQuiCite(m, 'new row for relation "pieces_jointes_ecartees" violates check constraint') },
         })
       },
       requete: requeteWebhook(evenementRecu({ fichiers: [{ nom: NOM_VIDE, type: 'application/pdf' }, { nom: 'facture-1.png', type: 'image/png' }] })),
       attendu: {
         statut: 200, depenses: [...ecartee('pj-0'), ...deposee('pj-1')],
         verifier: (_r, m) => [
-          ...journalise(m, /pièce jointe écartée NON consignée \(vide, 0 octets\) : new row for relation "pieces_jointes_ecartees" violates check constraint "pieces_jointes_ecartees_octets"/, 'le refus de la trace'),
+          ...journalise(m, /pièce jointe écartée NON consignée \(vide, 0 octets\) : 23514$/, 'le refus de la trace'),
           ...ecartsConsignes(m, [], [NOM_VIDE]),
           ...(lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) déposée(s) au lieu d’une`]),
         ],

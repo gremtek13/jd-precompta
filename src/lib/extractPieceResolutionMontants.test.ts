@@ -8,8 +8,11 @@ import { describe, expect, it } from 'vitest'
 // Volontairement fragile : renommer `resoudreMontants` ou ses aides casse bruyamment. C'est
 // préférable à une règle qui dérive sans que rien ne le dise.
 function resoudreMontantsDeLEdgeFunction() {
-  const source = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')
+  return resoudreMontantsDe(readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8'))
+}
 
+/** La règle telle qu'une source donnée l'écrit : la vraie, ou une copie où un défaut est planté. */
+function resoudreMontantsDe(source: string) {
   const morceaux = ['function arrondi(', 'function tauxLegal(', 'function resoudreMontants(']
     .map((signature) => {
       const debut = source.indexOf(signature)
@@ -176,5 +179,44 @@ describe('extract-piece / resoudreMontants (copie déployée)', () => {
   it('refuse une TVA de sens contraire au HT', () => {
     const resolu = resoudreMontants(80, 100, [-20])
     expect(resolu.coherent).toBe(false)
+  })
+
+  // LE CENTIME COMPTÉ EN ENTIERS (relecture adverse du 12/12/2026). Les comparaisons se faisaient en flottants : la TVA lue
+  // (20,02) et celle de la soustraction (120,13 − 100,10 = 20,03) diffèrent d'un centime d'arrondi, que la tolérance admet —
+  // mais |20,02 − 20,03| vaut 0,010000000000001563 en flottants, au-dessus de 0,01. La pièce, juste, partait « redressée
+  // par arbitrage » ; en centimes entiers, l'écart vaut 1 et passe.
+  it('admet l’écart d’un centime d’arrondi entre la TVA lue et celle de la soustraction, compté en centimes entiers', () => {
+    expect(Math.abs(20.02 - 20.03)).toBeGreaterThan(0.01)
+    const resolu = resoudreMontants(120.13, 100.10, [20.02])
+    expect(resolu.redressement).toBeNull()
+    expect(resolu.montant_ht).toBe(100.10)
+    expect(resolu.montant_tva).toBe(20.03)
+    expect(resolu.coherent).toBe(true)
+  })
+
+  it('refuse encore l’écart de deux centimes', () => {
+    // 10 % de 100,10 : la TVA lue (10,02) et la soustraction (10,04), deux centimes d'écart — l'arbitrage, comme hier.
+    const resolu = resoudreMontants(110.14, 100.10, [10.02])
+    expect(resolu.redressement).toBe('arbitrage_soustraction')
+    expect(resolu.montant_tva).toBe(10.04)
+  })
+
+  it('juge le taux légal au centime près, sans flottant, à la borne comme juste au-delà', () => {
+    // 20 % de 100,05 vaut 20,01 : 20,02 tient (un centime de tolérance), 20,03 non.
+    expect(resoudreMontants(120.07, 100.05, []).coherent).toBe(true)
+    expect(resoudreMontants(120.08, 100.05, []).coherent).toBe(false)
+    expect(resoudreMontants(-120.07, -100.05, []).coherent).toBe(true)
+  })
+
+  it('un défaut planté : la comparaison remise en flottants dit le centime d’arrondi hors tolérance', () => {
+    const source = readFileSync(new URL('../../supabase/functions/extract-piece/index.ts', import.meta.url), 'utf8')
+    const ancre = 'Math.abs(Math.round(tvaDetectee * 100) - Math.round(parSoustraction * 100)) <= TOLERANCE_CENTIME'
+    expect(source).toContain(ancre)
+    expect(source).toMatch(/^const TOLERANCE_CENTIME = 1$/m)
+    const plante = source
+      .replace(ancre, 'Math.abs(tvaDetectee - parSoustraction) <= TOLERANCE_CENTIME / 100')
+    expect(plante).not.toBe(source)
+    const resoudrePlante = resoudreMontantsDe(plante)
+    expect(resoudrePlante(120.13, 100.10, [20.02]).redressement).toBe('arbitrage_soustraction')
   })
 })
