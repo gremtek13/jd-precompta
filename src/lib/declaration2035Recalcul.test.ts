@@ -106,7 +106,7 @@ describe('la 2035 d’un BNC exonéré en trésorerie, recalculée de façon ind
     for (const code of CASES_CALCULEES) expect(formulaire.has(code)).toBe(true)
 
     // LA LIGNE 1 DE LA 2035-SD : CP ou CR de la 2035-B imprimée.
-    const sd = calculer2035SD({ annee: ANNEE, formulaire, immobilisations: a.immobilisations, assujettiTva: false, vehiculesSousLeBareme: 0 })
+    const sd = calculer2035SD({ annee: ANNEE, formulaire, immobilisations: a.immobilisations, assujettiTva: false, vehiculesSousLeBareme: 0, sorties: { etat: 'lues', sorties: a.sorties } })
     expect(sd.benefice).toBe(attenduALEuro.get('CP'))
     expect(sd.deficit).toBe(attenduALEuro.get('CR'))
   })
