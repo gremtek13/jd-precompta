@@ -213,6 +213,16 @@ describe('ajouterCommentaire — ce qui part en base', () => {
     })
   })
 
+  // Le cabinet se vouvoie (NEUF-Q4 (A)) : la fiche d'une pièce, côté cabinet, disait « reconnecte-toi » (relecture adverse du
+  // 12/12/2026). Le message suit l'espace de qui écrit ; le client garde le tutoiement.
+  it('sans session, le cabinet est vouvoyé, le client tutoyé', async () => {
+    reponses.utilisateur = { data: { user: null } }
+    const cabinet = await ajouterCommentaire({ dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: true })
+    expect(cabinet).toEqual({ ok: false, message: 'Session expirée : reconnectez-vous pour commenter.' })
+    const client = await ajouterCommentaire({ dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false })
+    expect(client).toEqual({ ok: false, message: 'Session expirée — reconnecte-toi pour commenter.' })
+  })
+
   it('remonte le refus de la base au lieu de faire comme si c’était passé', () => {
     reponses.insert = { data: null, error: { message: 'new row violates row-level security policy' } }
     return ajouterCommentaire({

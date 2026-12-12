@@ -40,6 +40,7 @@ const faux = vi.hoisted(() => ({
   // second envoi arrive. La résoudre tout de suite supprimerait la fenêtre que le verrou ferme.
   resoudreInsert: null as null | ((v: unknown) => void),
   updates: [] as unknown[],
+  coupureUpdate: false,
   // LES PIÈCES EN BASE (audit du 28/11/2026) : chaque pièce que `pieceDeTest` fabrique y entre, sous son identifiant. La mise
   // à jour de la fiche APPLIQUE ses filtres (`.eq`, `.is`) à ces lignes et ne rend que celle qu'elle a écrite — une pièce
   // changée depuis la lecture n'en rend aucune, comme en base.
@@ -110,6 +111,8 @@ vi.mock('../../lib/supabase', () => ({
               is: (colonne: string, valeur: null) => { predicats.push((l) => valeur === null && l[colonne] == null); return chaine },
               select: () => chaine,
               maybeSingle: () => {
+                // La réponse perdue que le test pose : rien n'est rendu (l'écriture a pu se faire, ou non).
+                if (faux.coupureUpdate) return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' } })
                 const visee = [...faux.base.values()].find((l) => predicats.every((p) => p(l)))
                 if (visee) Object.assign(visee, ligne)
                 return Promise.resolve({ data: visee ? { id: visee.id } : null, error: null })
@@ -228,7 +231,7 @@ vi.mock('../../lib/extraction', () => ({
   },
 }))
 
-function monter() {
+function monter(surEnregistree: () => void = () => {}) {
   faux.retraitSansEffet = false
   faux.erreurEnvoi = null
   faux.inserts = []
@@ -247,7 +250,7 @@ function monter() {
       piece={null}
       commentaires={[]}
       onClose={() => {}}
-      onSaved={() => {}}
+      onSaved={surEnregistree}
       onCommentaireAjoute={() => {}}
       onCommentaireSupprime={() => {}}
     />,
@@ -343,6 +346,20 @@ describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
     expect(faux.uploads).toHaveLength(2)
     expect(faux.retraits).toHaveLength(1)
     expect(screen.getByText(/La connexion à internet s’est coupée/).textContent).toMatch(/^La connexion à internet s’est coupée\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
+  })
+
+  // Relecture adverse du câblage des gestes d'une pièce (12/12/2026) : l'issue inconnue d'une écriture partie se vérifie — la liste
+  // se relit (la pièce, si elle a été créée, y paraît), un refus rendu ne la relit pas.
+  it('une coupure après l’envoi de la ligne relit la liste ; un refus rendu, non', async () => {
+    const surEnregistree = vi.fn()
+    const bouton = monter(surEnregistree)
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.({ error: { code: '42501', message: 'Refusée par la policy' } }) })
+    expect(surEnregistree).not.toHaveBeenCalled()
+    await act(async () => { screen.getByRole('button', { name: 'Valider' }).click() })
+    await act(async () => { faux.resoudreInsert?.({ error: { code: '', message: 'TypeError: Failed to fetch' } }) })
+    expect(surEnregistree).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/La connexion à internet s’est coupée/)).toBeTruthy()
   })
 
   // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.
@@ -879,6 +896,21 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     expect(faux.ordre).toEqual(['notes_internes.upsert', 'pieces.update'])
     expect(enregistree).toHaveBeenCalledTimes(1)
     expect(fermee).toHaveBeenCalledTimes(1)
+  })
+
+  it('une coupure : la fiche reste ouverte, la liste se relit, et l’issue inconnue se dit en français', async () => {
+    const { fermee, enregistree } = monterFigee()
+    await act(async () => {})
+    fireEvent.change(champ('sousDossier'), { target: { value: 'sd-1' } })
+    faux.coupureUpdate = true
+    try {
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    } finally {
+      faux.coupureUpdate = false
+    }
+    expect(enregistree).toHaveBeenCalledTimes(1)
+    expect(fermee).not.toHaveBeenCalled()
+    expect(screen.getByText(/La connexion à internet s’est coupée avant la réponse/).textContent).not.toMatch(/Load failed/)
   })
 
   it('trois envois rapprochés n’enregistrent qu’une fois', async () => {

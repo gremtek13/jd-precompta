@@ -22,6 +22,7 @@ import ApercuDuFichier from '../../components/ApercuDuFichier'
 import { genreDApercu } from '../../lib/genreDApercu'
 import { IconChevron, IconPrecedent } from '../../components/icons'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { refusDeSuppressionParUneEcritureLibre } from '../../lib/pieceCiteeParUneEcritureLibre'
 import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
@@ -848,6 +849,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
           laisse = fichierLaisseAuCabinet('incertain', 1)
         }
       }
+      // Une écriture partie dont la réponse s'est perdue (relecture adverse du 12/12/2026) : la liste se relit, pour que la pièce
+      // telle que la base l'a gardée se voie avant un nouvel essai — la phrase dit déjà l'issue inconnue.
+      if (ecritureEnvoyee && !aucuneLigneEcrite && estUneCoupureDuReseau(err)) onSaved()
       setError(avecLeFichierLaisse(messageErreur(err), laisse))
     } finally {
       enregistrementEnCours.current = false
@@ -873,7 +877,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         { sous_dossier_id: piece.sous_dossier_id ?? null, updated_at: (piece as unknown as Record<string, unknown>).updated_at },
         colonnesRetenues('pieces', ['sous_dossier_id']),
       ).select('id').maybeSingle()
-      if (error) throw error
+      if (error) {
+        // La réponse perdue (relecture adverse du 12/12/2026) : la liste se relit, la phrase dit l'issue inconnue.
+        if (estUneCoupureDuReseau(error)) onSaved()
+        throw error
+      }
       if (!ecrite) { onSaved(); throw new Error(PIECE_CHANGEE_DEPUIS) }
       onModifiee?.(false)
       onSaved()
@@ -930,6 +938,14 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
         throw new Error(messageBilanSuppressionPieces({ demandes: 1, supprimes: 0, motifs: [AUCUNE_PIECE_SUPPRIMEE] }) ?? AUCUNE_PIECE_SUPPRIMEE)
       }
       if (deleteError) {
+        // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la pièce est peut-être partie, et son fichier,
+        // dans ce cas, resté au stockage (rien ne se retire sans la ligne rendue). La liste se relit : partie, la fiche se ferme
+        // avec elle ; restée, un nouvel essai ne dira plus « aucune pièce supprimée » d'une pièce que le premier a supprimée.
+        const coupee = gesteDuCabinetCoupe(deleteError, 'la pièce est peut-être supprimée, et son fichier, dans ce cas, resté au stockage')
+        if (coupee !== null) {
+          onSaved()
+          throw new Error(coupee)
+        }
         // LA PIÈCE QU'UN PAIEMENT DE LA CAISSE CITE (relecture du 01/11/2026) : la fiche n'offre pas « Supprimer » sur une caisse
         // lue en entier (`retenueParLaCaisse`) ; lue en partie, on ne sait pas si un paiement la cite, et la base refuse — sa
         // garde du brouillon, ou la clé de l'opération. Ses mots, et le remède, plutôt que la raison de Postgres.

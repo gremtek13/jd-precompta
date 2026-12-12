@@ -5,6 +5,7 @@ import { montantsPourPiece } from './tauxChange'
 import { enregistrerTexteOcr, texteOcrExploitable } from './texteOcr'
 import type { DocumentDivers, Piece } from './types'
 import { messageErreur } from './messageErreur'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 import { formatDate } from './format'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
 import { accorderLeGroupe } from './pluriel'
@@ -73,6 +74,10 @@ export interface ResultatRelecture {
   // Celles dont la relecture a lu un montant sans l'écrire : la base a vu la pièce validée, ou un montant (ou un tiers)
   // saisi entre la lecture de la liste et l'écriture.
   montantsNonEcrits: string[]
+  // La pièce sur laquelle une connexion coupée a arrêté la relecture (relecture adverse du 12/12/2026), ou nulle : ce qu'elle en
+  // écrivait est peut-être écrit, et les suivantes ne sont pas parties. Jamais un échec : la base a pu écrire sans que sa réponse
+  // revienne.
+  coupure: { nomFichier: string } | null
 }
 
 export function piecesADater(pieces: Piece[]): Piece[] {
@@ -104,7 +109,7 @@ export async function relireDocuments(
 ): Promise<ResultatRelecture> {
   const aTraiter = piecesARelire(pieces, avecTexteOcr)
   const resultat: ResultatRelecture = {
-    datees: [], sansDate: [], textesArchives: [], echecs: [], montantsEcrits: [], montantsNonEcrits: [],
+    datees: [], sansDate: [], textesArchives: [], echecs: [], montantsEcrits: [], montantsNonEcrits: [], coupure: null,
   }
 
   // Séquentiel, jamais en parallèle : chaque PDF passe par le chemin asynchrone de Textract, qui
@@ -178,6 +183,13 @@ export async function relireDocuments(
         deduite: extraction._date_deduite === true,
       })
     } catch (err) {
+      // UNE COUPURE ARRÊTE LE LOT (relecture adverse du 12/12/2026, la règle de Virements et de Banque) : les suivantes partiraient
+      // dans le même vide et se diraient « en échec » sous une phrase qui dit l'enregistrement peut-être fait. Le `break` passe
+      // par le `finally`, qui compte la pièce en cours.
+      if (estUneCoupureDuReseau(err)) {
+        resultat.coupure = { nomFichier: piece.nom_fichier }
+        break
+      }
       resultat.echecs.push({
         nomFichier: piece.nom_fichier,
         message: messageErreur(err, "l'extraction a échoué"),

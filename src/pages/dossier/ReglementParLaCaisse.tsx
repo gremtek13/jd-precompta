@@ -12,6 +12,7 @@ import {
   verdictDuReglement, type FactureDuPaiement, type FormulaireDeLaCorrection, type LectureDeLaCaisseDeLaPiece,
 } from '../../lib/paiementParLaCaisseEcran'
 import type { PaiementsDesPieces } from '../../lib/rattachement'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { supabase } from '../../lib/supabase'
 import type { OperationCaisse, Piece } from '../../lib/types'
 
@@ -132,8 +133,13 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
     setMessage(null)
     try {
       const erreur = await appel()
-      if (erreur != null) setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
-      else {
+      if (erreur != null) {
+        // Une réponse perdue (relecture adverse du 12/12/2026) : la saisie se vide comme après un succès — gardée, le bouton
+        // restait offert, et un second clic réglait la pièce une seconde fois si la base avait écrit le premier. Un nouvel essai
+        // se ressaisit, sur la caisse relue. Un refus rendu garde la saisie, à corriger.
+        if (estUneCoupureDuReseau(erreur)) apres?.()
+        setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
+      } else {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
       }

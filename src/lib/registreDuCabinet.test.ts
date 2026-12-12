@@ -24,7 +24,7 @@ const BRANCHE_CLIENT = 'écran des deux espaces : la branche `espace === \'clien
 const VOIX_CLIENT = 'module à la voix du client (ses libellés, ses refus, ses états), tutoiement conservé (NEUF4-Q1 (A))'
 const PROMPT = 'consigne au modèle, hors de l’affichage : le texte part au modèle et ne se lit nulle part'
 const SQL = 'gabarits recopiés du `raise exception` des migrations, que le test confronte : non modifiables ici (la base reste intacte)'
-const SANS_ESPACE = 'écran ou module sans paramètre d’espace (connexion, mot de passe, double authentification, commentaires) : laissé tel quel, à trancher par le cabinet'
+const SANS_ESPACE = 'écran ou module sans paramètre d’espace (connexion, mot de passe, double authentification) : laissé tel quel, à trancher par le cabinet'
 
 interface Source { chemin: string; texte: string }
 interface Trouvaille { chemin: string; ligne: number; texte: string }
@@ -96,9 +96,9 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   // SANS_ESPACE
   ['src/pages/InscriptionExigee.tsx', 1, SANS_ESPACE],
   ['src/pages/RetourBanque.tsx', 1, SANS_ESPACE],
-  ['src/lib/commentaires.ts', 1, SANS_ESPACE],
   ['src/lib/doubleAuthentification.ts', 27, SANS_ESPACE],
   // BRANCHE_CLIENT
+  ['src/lib/commentaires.ts', 1, BRANCHE_CLIENT],
   ['src/pages/dossier/AdresseReceptionModal.tsx', 12, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticleChoixModal.tsx', 1, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticlesVue.tsx', 6, BRANCHE_CLIENT],
