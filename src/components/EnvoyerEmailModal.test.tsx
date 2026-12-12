@@ -116,3 +116,37 @@ describe('EnvoyerEmailModal — le cabinet vouvoyé, le client tutoyé', () => {
     expect(screen.getByLabelText('Message personnalisé (facultatif)').getAttribute('placeholder')).toBe('Laisse vide pour le message par défaut.')
   })
 })
+
+// RELECTURE ADVERSE DU 12/12/2026 : la réponse de `send-email` perdue (la connexion coupée, ou le délai passé). L'e-mail est
+// peut-être parti — et une relance, notée au journal du dossier : la fenêtre disait « peut-être abouti, à vérifier », mais l'onglet
+// ne relisait rien, et la ligne de la facture ne disait pas « relancée le … » ; un second envoi partait donc à l'aveugle. La fenêtre
+// fait relire l'onglet (`onRelire`) avant de relâcher son verrou ; un refus rendu ne relit rien.
+describe('EnvoyerEmailModal — une réponse perdue fait relire l’onglet', () => {
+  function monterAvecRelecture(relectures: string[]) {
+    faux.appels = []
+    faux.resoudre = null
+    render(
+      <EnvoyerEmailModal espace="cabinet" dossierId="d1" type="relance_facture" factureId="f1" destinataireInitial="client@exemple.fr"
+        titre="Relancer la facture" description="La relance part par e-mail." onClose={() => {}}
+        onRelire={() => { relectures.push('onglet') }} />,
+    )
+    return screen.getByRole('button', { name: 'Envoyer' })
+  }
+
+  it('la connexion coupée : la phrase de l’issue inconnue, l’onglet relu', async () => {
+    const relectures: string[] = []
+    const bouton = monterAvecRelecture(relectures)
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudre!({ data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } }) })
+    expect(document.querySelector('.error-text')?.textContent).toMatch(/a peut-être abouti/)
+    expect(relectures).toEqual(['onglet'])
+  })
+
+  it('un refus rendu par la fonction : rien relu', async () => {
+    const relectures: string[] = []
+    const bouton = monterAvecRelecture(relectures)
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudre!({ data: { error: 'Adresse refusée' }, error: null }) })
+    expect(relectures).toEqual([])
+  })
+})

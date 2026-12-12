@@ -1047,6 +1047,7 @@ export default function FacturesTab(props: Props) {
             avant={<PenalitesDeRetard jours={retard.jours} relanceeLe={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />}
             onClose={() => setRelanceDe(null)}
             onSent={load}
+            onRelire={load}
           />
         )
       })()}
@@ -1062,6 +1063,7 @@ export default function FacturesTab(props: Props) {
           description="Le détail (lignes, montants, mentions légales) est envoyé dans le corps de l'e-mail — sans pièce jointe PDF pour l'instant."
           onClose={() => setEmailDe(null)}
           onSent={load}
+          onRelire={load}
         />
       )}
     </>

@@ -46,6 +46,8 @@ const faux = vi.hoisted(() => ({
   // La promesse du premier appel reste EN ATTENTE : c'est la fenêtre réelle pendant laquelle un
   // second envoi arrive. La résoudre tout de suite supprimerait la fenêtre que le verrou ferme.
   resoudre: null as null | ((v: unknown) => void),
+  // La réponse de la mise à jour de l'adresse du dossier (la case « Enregistrer comme adresse du dossier »).
+  adresseDuDossier: { data: null, error: null } as { data: unknown; error: unknown },
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -65,6 +67,10 @@ vi.mock('../../lib/supabase', () => ({
         const articles = { select: () => articles, eq: () => articles, order: () => articles, range: () => Promise.resolve({ data: [], error: null, count: 0 }) }
         return articles
       }
+      if (table === 'dossiers') {
+        const maj = { update: () => maj, eq: () => maj, select: () => maj, maybeSingle: () => Promise.resolve(faux.adresseDuDossier) }
+        return maj
+      }
       if (table !== 'facture_lignes') throw new Error(`Table non attendue dans ce test : ${table}`)
       const requete = {
         select: () => requete, eq: () => requete,
@@ -82,7 +88,7 @@ function monter(
   articleExoneration: ArticleExoneration | null = null,
   autres: {
     facture?: FactureEmise | null; tvaSurDebits?: boolean; dossierSiret?: string | null; numeroTvaAttribue?: boolean
-    missions?: LectureDesMissions | null
+    missions?: LectureDesMissions | null; onSaved?: () => void | Promise<unknown>
   } = {},
 ) {
   faux.appels = []
@@ -100,7 +106,7 @@ function monter(
       facture={autres.facture ?? null}
       onAdresseUpdated={() => {}} mandataire={CABINET_DU_DOSSIER} missionsDuDossier={autres.missions ?? null}
       onClose={() => {}}
-      onSaved={() => {}}
+      onSaved={autres.onSaved ?? (() => {})}
     />,
   )
 
@@ -179,6 +185,57 @@ describe('FactureFormModal — le verrou d’enregistrement d’une facture', ()
 // négative diminuait le total de la facture sans figurer parmi ses lignes. La base stocke l'en-tête tel qu'il est
 // envoyé, donc la facture validée se contredisait — à l'aperçu imprimé comme à la plateforme qui la reçoit, dont le
 // validateur refuse un total qui n'est pas la somme des lignes. Latent : les six factures en base sont cohérentes.
+// RELECTURE ADVERSE DU 12/12/2026 : la réponse d'`enregistrer_facture` perdue (« Load failed » au téléphone, « Failed to fetch »
+// ailleurs). Sur une facture NEUVE, la base a peut-être créé la facture — validée sous un numéro de la suite annuelle, qui ne se
+// retire plus — et la fenêtre, ouverte, ne relisait rien et offrait encore les deux boutons : un second clic créait une seconde
+// facture (`p_facture_id` nul aux deux appels). Elle dit la facture peut-être validée, relit la liste avant de relâcher son verrou,
+// et retient les deux gestes. Un brouillon existant reste offert : la base sérialise, et refuse de réécrire une facture validée.
+describe('FactureFormModal — une réponse perdue', () => {
+  it('une facture neuve : dite peut-être validée, la liste relue, les deux gestes retenus', async () => {
+    const relectures: string[] = []
+    monter('franchise', null, { onSaved: () => { relectures.push('liste') } })
+    await act(async () => { valider().click() })
+    await act(async () => { faux.resoudre!({ data: null, error: { message: 'TypeError: Failed to fetch' } }) })
+    const dit = document.querySelector('.error-text')?.textContent ?? ''
+    expect(dit).toContain('la facture est peut-être validée, sous son numéro')
+    expect(dit).toContain('Relisez la liste')
+    expect(relectures).toEqual(['liste'])
+    const brouillon = screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement
+    expect((valider() as HTMLButtonElement).disabled).toBe(true)
+    expect(brouillon.disabled).toBe(true)
+    await act(async () => { valider().click(); brouillon.click() })
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  // La facture enregistrée, la mise à jour de l'adresse du dossier perdue : l'alerte disait « l'adresse n'a pas été retenue »
+  // suivie de la phrase de la coupure (« un enregistrement a peut-être abouti ») — elle se contredisait.
+  it('l’adresse du dossier, réponse perdue : dite peut-être retenue, jamais « pas retenue »', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    try {
+      monter()
+      fireEvent.change(document.querySelector('#emetteur-adresse')!, { target: { value: '1 rue du Test, 75001 Paris' } })
+      fireEvent.click(screen.getByRole('checkbox', { name: /Enregistrer comme adresse du dossier/ }))
+      faux.adresseDuDossier = { data: null, error: { message: 'TypeError: Load failed' } }
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer le brouillon' }).click() })
+      await act(async () => { faux.resoudre!({ data: [{ facture_id: 'f9', numero: null }], error: null }) })
+      expect(alerte).toHaveBeenCalledTimes(1)
+      const dit = String(alerte.mock.calls[0][0])
+      expect(dit).toContain('l’adresse est peut-être retenue sur le dossier')
+      expect(dit).not.toMatch(/n’a pas été retenue/)
+    } finally {
+      alerte.mockRestore()
+      faux.adresseDuDossier = { data: null, error: null }
+    }
+  })
+
+  it('le brouillon d’une facture neuve : dit peut-être enregistré', async () => {
+    monter()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer le brouillon' }).click() })
+    await act(async () => { faux.resoudre!({ data: null, error: { message: 'TypeError: Load failed' } }) })
+    expect(document.querySelector('.error-text')?.textContent).toContain('le brouillon est peut-être enregistré')
+  })
+})
+
 describe('FactureFormModal — l’en-tête est le total des lignes qui partent', () => {
   const champs = (i: number) => document.querySelectorAll('tbody tr')[i].querySelectorAll('input')
 

@@ -1,8 +1,9 @@
 import { useSaisieModifiee } from '../lib/clavierDesFenetres'
 import { useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import { supabase } from '../lib/supabase'
-import { extraireErreurFonction } from '../lib/invokeErreur'
+import { MOTS_DES_REFUS_DES_FONCTIONS, extraireErreurFonction } from '../lib/invokeErreur'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import type { EspaceVentes } from '../lib/espaceVentes'
 
@@ -25,12 +26,15 @@ interface Props {
   avant?: ReactNode
   onClose: () => void
   onSent?: () => void
+  // L'issue inconnue (la connexion coupée, le délai passé) : l'e-mail est peut-être parti, et une relance notée au journal ;
+  // l'onglet se relit, attendu avant que la fenêtre ne relâche son verrou (relecture adverse du 12/12/2026).
+  onRelire?: () => void | Promise<unknown>
 }
 
 // Modale générique d'envoi d'e-mail (voir supabase/functions/send-email) — réutilisée pour les deux
 // modèles existants (facture, relance de pièces) plutôt que dupliquée : seuls le titre/la description
 // et les paramètres passés à la fonction changent d'un usage à l'autre.
-export default function EnvoyerEmailModal({ espace, dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent }: Props) {
+export default function EnvoyerEmailModal({ espace, dossierId, type, destinataireInitial, factureId, titre, description, avant, onClose, onSent, onRelire }: Props) {
   const [destinataire, setDestinataire] = useState(destinataireInitial ?? '')
   const [message, setMessage] = useState('')
   const [envoi, setEnvoi] = useState(false)
@@ -72,13 +76,16 @@ export default function EnvoyerEmailModal({ espace, dossierId, type, destinatair
         body: { dossierId, type, destinataire: destinataire.trim(), message: message.trim() || undefined, factureId },
       })
       if (data?.error || invokeError) {
-        setErreur(data?.error ?? await extraireErreurFonction(invokeError, "Échec de l'envoi."))
+        const phrase = data?.error ?? await extraireErreurFonction(invokeError, "Échec de l'envoi.")
+        setErreur(phrase)
+        if (phrase === MOTS_DES_REFUS_DES_FONCTIONS.reseau || phrase === MOTS_DES_REFUS_DES_FONCTIONS.delai) await onRelire?.()
         return
       }
       setEnvoye(true)
       onSent?.()
     } catch (err) {
       setErreur(messageErreur(err, "Échec de l'envoi."))
+      if (estUneCoupureDuReseau(err)) await onRelire?.()
     } finally {
       setEnvoi(false)
       envoiEnCours.current = false

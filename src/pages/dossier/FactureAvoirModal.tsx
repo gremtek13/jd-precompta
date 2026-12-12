@@ -5,6 +5,7 @@ import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies,
 import { aujourdHuiAParis, formatMoney } from '../../lib/format'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
+import { venteCoupee } from '../../lib/venteCoupee'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIBELLE_MOTIF_AVOIR, LIBELLE_MOTIF_AVOIR_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
@@ -88,7 +89,8 @@ type Props = QuiCree & {
   // ni l'autre (`SANS_ACOMPTE`, passé explicitement : drapeau baissé, l'onglet le passe pour toute facture). Obligatoire.
   acompte: AcompteDeLaFacture
   onClose: () => void
-  onCreated: () => void
+  // Relit la liste de l'onglet ; attendue avant que la fenêtre ne relâche son verrou après une réponse perdue.
+  onCreated: () => void | Promise<unknown>
 }
 
 // Facture d'avoir — corrige une facture déjà validée (immuable, voir FacturesTab) sans jamais la
@@ -355,6 +357,9 @@ export default function FactureAvoirModal(props: Props) {
   // deux avoirs sur la même facture — la base refuse le second s'il dépasse ce qui reste à créditer,
   // pas s'il en crédite une partie.
   const creationEnCours = useRef(false)
+  // Une réponse perdue (relecture adverse du 12/12/2026, lib/venteCoupee.ts) : l'avoir est peut-être créé, la liste relue ; le
+  // geste reste retenu tant que la fenêtre est ouverte, pour qu'un second clic ne crée pas un second avoir.
+  const [peutEtreCree, setPeutEtreCree] = useState(false)
 
   async function valider() {
     // Seconde ceinture : le bouton est déjà grisé sur un refus.
@@ -366,7 +371,7 @@ export default function FactureAvoirModal(props: Props) {
       setError(retenueDite)
       return
     }
-    if (creationEnCours.current) return
+    if (creationEnCours.current || peutEtreCree) return
     // Un avoir source se confirme, sous la phrase du module : il réduira la vente de sa facture. Depuis l'étape A7b, chaque avoir
     // se confirme, et la confirmation NOMME ce qu'il figera et imprimera, au paragraphe qui précède la question.
     const figer = jugementMentions?.mentions
@@ -387,7 +392,13 @@ export default function FactureAvoirModal(props: Props) {
       onCreated()
       onClose()
     } catch (err) {
-      setError(messageErreur(err))
+      const coupee = venteCoupee(espace, err, 'avoir')
+      if (coupee === null) setError(messageErreur(err))
+      else {
+        setPeutEtreCree(true)
+        setError(coupee)
+        await onCreated()
+      }
     } finally {
       creationEnCours.current = false
       setSaving(false)
@@ -545,7 +556,7 @@ export default function FactureAvoirModal(props: Props) {
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
               <button type="button" className="btn btn-outline" onClick={onClose} disabled={saving}>Annuler</button>
               <button
-                type="button" className="btn btn-primary" disabled={saving || refus != null || retenue != null} onClick={valider}
+                type="button" className="btn btn-primary" disabled={saving || peutEtreCree || refus != null || retenue != null} onClick={valider}
                 title="Attribue un numéro définitif — l'avoir ne sera plus modifiable ensuite"
               >
                 {saving ? 'Création…' : "Valider l'avoir"}
