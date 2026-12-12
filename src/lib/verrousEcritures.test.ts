@@ -268,7 +268,9 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // adverse du 12/12/2026 : ils retiennent le rattachement lu, et un second envoi du même rendu serait refusé après le premier). 9
     // depuis que `ChecklistTab.toggleJustificatif` porte le sien (relecture adverse de la Vue d'ensemble, 12/12/2026 : il retient
     // la coche lue, et le second clic du même rendu disait « changé depuis la lecture » d'un justificatif qu'il venait de marquer).
-    nombre: 9,
+    // 8 depuis que `EquipePage.changerRole` porte le sien (relecture adverse de l'onglet Accès et de l'Équipe, 12/12/2026 : il lit
+    // la ligne écrite, et une ligne que la base écarte se dit).
+    nombre: 8,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
@@ -280,8 +282,10 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // 17 depuis que `DocumentsTab.supprimer` porte le sien (la fiche d'un document dans le volet, 16/11/2026) ; 20 depuis
     // que `PiecesTab.deleteSelection` porte son verrou (les écritures du navigateur, 09/10/2026) ; 19 depuis
     // que `FacturesTab.supprimer` porte le sien (espace client, étape P2 : la suppression d'un brouillon par la base) ; 18
-    // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b).
-    nombre: 14,
+    // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b). 13 depuis que `AccesTab.revoke` porte
+    // le sien (relecture adverse du 12/12/2026 : le second retrait du même geste disait « déjà retirée, ou refusé » d'un accès
+    // que le premier venait de retirer).
+    nombre: 13,
     raison: 'Ne fait que supprimer (ou réécrire par clé) : le second envoi ne trouve plus rien, sans erreur.',
   },
   session: {
@@ -296,7 +300,8 @@ type CategorieNommee = 'doublon refusé par la base' | 'dépôt parallèle voulu
 /** Les catégories qu'une exception nommée peut invoquer, avec leur raison et leur NOMBRE. */
 const CATEGORIES_NOMMEES: Record<CategorieNommee, { nombre: number; raison: string }> = {
   'doublon refusé par la base': {
-    nombre: 3,
+    // 2 depuis que `EquipePage.toggleAssignation` porte son verrou (relecture adverse du 12/12/2026).
+    nombre: 2,
     raison: 'Une contrainte unique refuse le second envoi, et l’écran le dit juste ou relit sans rien perdre.',
   },
   'dépôt parallèle voulu': {
@@ -320,11 +325,6 @@ const EXCEPTIONS: Record<string, { categorie: CategorieNommee; raison: string }>
     categorie: 'doublon refusé par la base',
     raison: '`window.prompt` bloque avant tout envoi, et `sous_dossiers (dossier_id, nom)` est unique : un second nom '
       + 'identique est refusé, et le message de la base le dit.',
-  },
-  'src/pages/EquipePage.tsx › EquipePage › toggleAssignation': {
-    categorie: 'doublon refusé par la base',
-    raison: 'Bascule calculée dans la fermeture : deux suppressions ne trouvent rien la seconde fois, deux insertions '
-      + 'butent sur `dossier_assignations (dossier_id, user_id)` ; l’écran relit dans les deux cas.',
   },
   'src/pages/ClientUpload.tsx › ClientUpload › handleFiles › (argument de files.map) › (argument de lectures.current.executer)': {
     categorie: 'dépôt parallèle voulu',

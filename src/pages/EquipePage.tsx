@@ -62,6 +62,20 @@ export default function EquipePage() {
   const [focusARendre, setFocusARendre] = useState(false)
 
   const [gestionDossiersDe, setGestionDossiersDe] = useState<CabinetAdmin | null>(null)
+  const assignationEnCours = useRef(false)
+  const roleEnCours = useRef(false)
+  const [roleEnVol, setRoleEnVol] = useState(false)
+  const [assignationEnVol, setAssignationEnVol] = useState(false)
+
+  // Fermer la fenêtre d'ajout l'abandonne : la saisie s'efface — le mot de passe, en clair, restait dans l'état de la page et
+  // reparaissait à la réouverture, alors que la question d'Échap disait la saisie perdue.
+  function fermerLAjout() {
+    setAjout(false)
+    setEmail('')
+    setPassword('')
+    setRole('comptable')
+    setErreur(null)
+  }
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -184,13 +198,25 @@ export default function EquipePage() {
     load()
   }
 
+  // Le rôle d'un membre : la mise à jour lit la ligne qu'elle a écrite — une ligne que la base écarte sans erreur (le membre
+  // retiré entre-temps, ou refusé) laissait la liste se relire sur l'ancien rôle sans un mot. Sous son verrou, relâché après
+  // la relecture ; visée dans CE cabinet, la clé de `cabinet_admins` étant (user_id, cabinet_id).
   async function changerRole(m: CabinetAdmin, nouveauRole: RoleCabinetAdmin) {
-    const { error } = await supabase.from('cabinet_admins').update({ role: nouveauRole }).eq('user_id', m.user_id)
-    if (error) {
-      window.alert(error.message)
-      return
+    if (!monCabinetId || roleEnCours.current) return
+    roleEnCours.current = true
+    setRoleEnVol(true)
+    try {
+      const { data: ecrite, error } = await supabase.from('cabinet_admins').update({ role: nouveauRole })
+        .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
+      if (error || !ecrite) {
+        window.alert(`Le rôle de ${m.email ?? 'ce membre'} n’a pas été changé : `
+          + finDePhrase(messageErreur(error, 'la base n’a rendu aucune ligne écrite — le membre a pu être retiré, ou la base a refusé')))
+      }
+      await load()
+    } finally {
+      roleEnCours.current = false
+      setRoleEnVol(false)
     }
-    load()
   }
 
   async function retirer(m: CabinetAdmin) {
@@ -209,15 +235,33 @@ export default function EquipePage() {
   }
 
   async function toggleAssignation(userId: string, dossierId: string, assigne: boolean) {
-    // Refusée, l'assignation se DIT : la relecture remet la case comme avant, et sans un mot le comptable garderait —
-    // ou n'aurait jamais — l'accès au dossier qu'on croit lui avoir retiré ou donné.
-    const { error: erreurAssignation } = assigne
-      ? await supabase.from('dossier_assignations').delete().eq('user_id', userId).eq('dossier_id', dossierId)
-      : await supabase.from('dossier_assignations').insert({ user_id: userId, dossier_id: dossierId })
-    if (erreurAssignation) {
-      window.alert(`L’assignation n’a pas pu être ${assigne ? 'retirée' : 'ajoutée'} : ${finDePhrase(messageErreur(erreurAssignation, 'refus de la base'))}`)
+    // Le verrou des cases d'assignation, posé avant l'appel et relâché APRÈS la relecture : deux clics du même geste partaient
+    // tous deux de l'état d'avant le premier, et la seconde insertion, refusée par l'unicité, disait « n'a pas pu être
+    // ajoutée » d'une assignation faite.
+    if (assignationEnCours.current) return
+    assignationEnCours.current = true
+    setAssignationEnVol(true)
+    try {
+      // Refusée, l'assignation se DIT : la relecture remet la case comme avant, et sans un mot le comptable garderait —
+      // ou n'aurait jamais — l'accès au dossier qu'on croit lui avoir retiré ou donné. Un retrait que la RLS écarte ne rend ni
+      // erreur ni ligne : il lit la ligne retirée, et aucune ligne se dit aussi.
+      let erreurAssignation: unknown = null
+      if (assigne) {
+        const { data: retiree, error } = await supabase.from('dossier_assignations').delete()
+          .eq('user_id', userId).eq('dossier_id', dossierId).select('id').maybeSingle()
+        erreurAssignation = error ?? (retiree ? null : AUCUNE_LIGNE_RETIREE)
+      } else {
+        const { error } = await supabase.from('dossier_assignations').insert({ user_id: userId, dossier_id: dossierId })
+        erreurAssignation = error
+      }
+      if (erreurAssignation) {
+        window.alert(`L’assignation n’a pas pu être ${assigne ? 'retirée' : 'ajoutée'} : ${finDePhrase(messageErreur(erreurAssignation, 'refus de la base'))}`)
+      }
+      await load()
+    } finally {
+      assignationEnCours.current = false
+      setAssignationEnVol(false)
     }
-    load()
   }
 
   return (
@@ -273,8 +317,8 @@ export default function EquipePage() {
                   <td data-libelle="Rôle">
                     <select
                       value={m.role}
-                      disabled={soiSansAutreChef}
-                      onChange={(e) => changerRole(m, e.target.value as RoleCabinetAdmin)}
+                      disabled={soiSansAutreChef || roleEnVol}
+                      onChange={(e) => { void changerRole(m, e.target.value as RoleCabinetAdmin) }}
                       aria-label={`Rôle actuel : ${LIBELLE_DU_ROLE[m.role]}`}
                       // maxWidth 100% : sans ça un <select> prend la largeur de sa plus longue option
                       // ("Comptable en chef") indépendamment de sa cellule — sur mobile, où
@@ -310,7 +354,7 @@ export default function EquipePage() {
 
       {ajout && (
         <div style={overlayStyle}>
-          <CarteDeFenetre fermeture={{ fermer: () => setAjout(false), enCours: enregistrement || aConfirmer !== null, saisieModifiee: email !== '' || password !== '' ? 'le membre en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-membre-equipe" style={{ width: 'min(420px, 92vw)' }}>
+          <CarteDeFenetre fermeture={{ fermer: fermerLAjout, enCours: enregistrement || aConfirmer !== null, saisieModifiee: email !== '' || password !== '' ? 'le membre en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-membre-equipe" style={{ width: 'min(420px, 92vw)' }}>
             <h2 id="fenetre-membre-equipe" style={{ marginTop: 0 }}>Ajouter un membre de l'équipe</h2>
             <form onSubmit={ajouterMembre}>
               <div className="field">
@@ -337,7 +381,7 @@ export default function EquipePage() {
               {erreur && <p className="error-text">{erreur}</p>}
               <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
                 {/* Pendant la confirmation de l'entrée d'un client (23Q2Q2-Q1), le formulaire attend sa réponse. */}
-                <button type="button" className="btn btn-outline" onClick={() => setAjout(false)} disabled={enregistrement || aConfirmer !== null}>Annuler</button>
+                <button type="button" className="btn btn-outline" onClick={fermerLAjout} disabled={enregistrement || aConfirmer !== null}>Annuler</button>
                 <button ref={boutonCreer} type="submit" className="btn btn-primary" disabled={enregistrement || aConfirmer !== null}>
                   {enregistrement ? 'Création…' : 'Créer le compte'}
                 </button>
@@ -381,7 +425,8 @@ export default function EquipePage() {
                       <input
                         type="checkbox"
                         checked={assigne}
-                        onChange={() => toggleAssignation(gestionDossiersDe.user_id, d.id, assigne)}
+                        disabled={assignationEnVol}
+                        onChange={() => { void toggleAssignation(gestionDossiersDe.user_id, d.id, assigne) }}
                       />
                       {d.nom}
                     </label>

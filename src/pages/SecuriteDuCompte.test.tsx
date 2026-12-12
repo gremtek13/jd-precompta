@@ -15,6 +15,8 @@ const faux = vi.hoisted(() => ({
   niveaux: { currentLevel: 'aal1', nextLevel: 'aal1' },
   appels: [] as string[],
   retenue: null as null | Promise<void>,
+  // Un code que le service refuse (le code de son erreur, comme auth-js le rend).
+  refusVerify: null as null | { code: string; status: number; message: string },
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -43,6 +45,7 @@ vi.mock('../lib/supabase', () => ({
         verify: async (p: { factorId: string; code: string }) => {
           faux.appels.push(`verify ${p.factorId} ${p.code}`)
           if (faux.retenue) await faux.retenue
+          if (faux.refusVerify) return { data: null, error: faux.refusVerify }
           faux.facteurs = faux.facteurs.map((f) => (f.id === p.factorId ? { ...f, status: 'verified' } : f))
           faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }
           return { data: {}, error: null }
@@ -70,6 +73,7 @@ beforeEach(() => {
   faux.niveaux = { currentLevel: 'aal1', nextLevel: 'aal1' }
   faux.appels = []
   faux.retenue = null
+  faux.refusVerify = null
 })
 
 describe('Sécurité du compte', () => {
@@ -99,6 +103,21 @@ describe('Sécurité du compte', () => {
     expect(faux.appels.filter((a) => a.startsWith('verify'))).toEqual(['verify f-neuf 123456'])
     expect(faux.appels.at(-1)).toBe('listFactors')
     expect(screen.getByText('Actif')).toBeTruthy()
+  })
+
+  it('un code refusé par le service se dit en français, au registre du cabinet, et rien n’est confirmé (relecture adverse du 12/12/2026)', async () => {
+    faux.refusVerify = { code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' }
+    render(<SecuriteDuCompte espace="cabinet" />)
+    await screen.findByText(/^Aucun appareil n’est inscrit : ce compte/)
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter l’appareil/ }))
+    await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+    fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '000000' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer « Téléphone »' })) })
+    const refus = await screen.findByRole('alert')
+    expect(refus.textContent).toBe('Ce code n’est pas le bon, ou il a expiré : saisissez celui que l’application affiche maintenant.')
+    expect(screen.queryByText(/Invalid TOTP/)).toBeNull()
+    expect((screen.getByLabelText('Code à six chiffres') as HTMLInputElement).value).toBe('')
+    expect(screen.queryByText('Appareil confirmé : la prochaine connexion demandera son code.')).toBeNull()
   })
 
   it('retire un appareil après une confirmation qui le nomme, puis renouvelle la session', async () => {

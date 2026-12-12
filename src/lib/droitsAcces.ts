@@ -635,7 +635,7 @@ export function raisonDuDossierNonBascule(basculeOfferte: boolean): string {
 /** Pourquoi la case « Ventes » ne se change pas sur un réglage illisible. */
 export function raisonDuReglageIllisible(motif: string): string {
   return `La source des ventes de ce dossier ne se lit pas (${motif}) : la case « Ventes » ne se coche ni ne se décoche `
-    + 'd’ici. Recharge la page pour la relire.'
+    + 'd’ici. Rechargez la page pour la relire.'
 }
 
 /** Ce que comptent les factures d'un dossier basculé, et qui écrit leurs écritures (EC3-Q5 : sans visa). */
@@ -859,13 +859,13 @@ export const RAISON_DU_DOSSIER_EN_ENGAGEMENT = 'Ce dossier est tenu en comptabil
 /** Pourquoi la case « Caisse » ne se change pas sur un mode comptable illisible. */
 export function raisonDuModeIllisible(motif: string): string {
   return `Le mode comptable de ce dossier ne se lit pas (${motif}) : la case « Caisse » ne se coche ni ne se décoche d’ici. `
-    + 'Recharge la page pour le relire.'
+    + 'Rechargez la page pour le relire.'
 }
 
 /** Pourquoi la case « Caisse » ne se change pas sur un statut de TVA illisible. */
 export function raisonDuStatutIllisible(motif: string): string {
   return `Le statut de TVA de ce dossier ne se lit pas (${motif}) : la case « Caisse » ne se coche ni ne se décoche d’ici. `
-    + 'Recharge la page pour le relire.'
+    + 'Rechargez la page pour le relire.'
 }
 
 /** Ce que la case retient du statut de TVA tant qu'un accès la porte (`garder_statut_tva_de_la_caisse`), dit avant. */

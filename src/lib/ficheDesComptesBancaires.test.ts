@@ -4,7 +4,7 @@ import {
   avertissementDuSoldeHorsDesComptes, ceQuiResteModifiable, changements, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification, jugerLaCreation,
   jugerLaModification, PREMIERE_ANNEE_DU_COMPTE_PROPRE, premiereAnneeOuverte, RAISON_OUVERTURE_ECLATEE, REFUS_ANNEE_DU_COMPTE_PROPRE,
   REFUS_ANNEE_VALIDEE, REFUS_EXERCICES_ILLISIBLES, REFUS_FIN_D_IDENTIFIANT, REFUS_OUVERTURE_A_LA_CREATION, REFUS_OUVERTURE_EFFACEE,
-  retraitDuCompte, saisieDuCompte, saisieNeuve, usageDesComptes, type ExercicesValidesLus, type SaisieDeLaFiche, type UsageDUnCompte,
+  regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDesComptes, type ExercicesValidesLus, type SaisieDeLaFiche, type UsageDUnCompte,
 } from './ficheDesComptesBancaires'
 import { formuler, REFUS_DES_EXERCICES_VALIDES, refusDesExercicesValides } from './comptesBancaires'
 import { PLAN_PAR_DEFAUT } from './planComptable'
@@ -317,5 +317,17 @@ describe('MCBR2-Q1 : le solde du 31 décembre d’un exercice validé, dans aucu
     if (j.ligne === null) throw new Error('la correction devait partir')
     expect(avertissementDuSoldeHorsDesComptes(j.ligne, valide2025)).toMatch(/^Ce compte est ouvert le 01\/03\/2025/)
     expect(avertissementDuSoldeHorsDesComptes(j.ligne, { etat: 'lus', annees: [2024] })).toBeNull()
+  })
+})
+
+describe('la règle du compte propre, dite par la carte (ses deux conditions)', () => {
+  it('dit 2026 au plus tôt ET après le dernier exercice validé, et l’année de ce dossier seulement quand ses exercices la repoussent', () => {
+    const sans = regleDuComptePropreDite(null)
+    expect(sans).toContain(`1er janvier ${PREMIERE_ANNEE_DU_COMPTE_PROPRE} au plus tôt`)
+    expect(sans).toContain('après le dernier exercice validé du dossier')
+    expect(sans).not.toContain('Pour ce dossier')
+    expect(regleDuComptePropreDite({ etat: 'lus', annees: [] })).toBe(sans)
+    expect(regleDuComptePropreDite({ etat: 'illisibles', motif: 'x' })).toBe(sans)
+    expect(regleDuComptePropreDite({ etat: 'lus', annees: [2025, 2026] })).toBe(`${sans} Pour ce dossier : le 1er janvier 2027 au plus tôt.`)
   })
 })

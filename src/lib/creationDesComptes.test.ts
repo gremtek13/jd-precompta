@@ -69,7 +69,7 @@ describe('l’onglet Accès, après la création d’un accès', () => {
     const avis = avisDeLAccesCree(ADRESSE, 'existant')
     expect(avis).toContain(`L'accès de ${ADRESSE} est créé.`)
     expect(avis).toContain('le client garde son mot de passe actuel')
-    expect(avis).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
+    expect(avis).toContain("celui saisi ici n'a pas été posé — ne le lui communiquez pas")
     expect(avis).toContain('« Envoyer un lien de réinitialisation »')
     expect(avis).not.toContain('communique-lui')
   })
@@ -93,7 +93,7 @@ describe('l’écran de l’équipe, après l’ajout d’un membre', () => {
     const avis = avisDuMembreAjoute(ADRESSE, 'existant')
     expect(avis).toContain(`${ADRESSE} a rejoint l'équipe.`)
     expect(avis).toContain('la personne garde son mot de passe actuel')
-    expect(avis).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
+    expect(avis).toContain("celui saisi ici n'a pas été posé — ne le lui communiquez pas")
     expect(avis).toContain("« Mot de passe oublié », sur l'écran de connexion")
     expect(avis).not.toContain('communique-lui')
     // Un membre de l'équipe n'a pas de ligne dans l'onglet Accès : le bouton du lien n'est pas le sien.
