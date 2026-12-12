@@ -20,7 +20,7 @@ import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
 import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
-import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { rendreAuxDatesDeFacture, retirerContrepartieBanque, synchroniserContrepartieBanque } from '../../lib/contrepartieBanque'
 import type { ModeleComptable } from '../../lib/engagement'
 import type {
@@ -1161,7 +1161,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       try {
         await synchroniserContrepartieBanque(dossierId, piece, ligne, modele, banquesDesMouvements)
       } catch (err) {
-        window.alert(`Le rapprochement est enregistré, mais ${ecritureDeBanque} n'a pas pu être créée : ${messageErreur(err, 'raison inconnue')}`)
+        window.alert(gesteDuCabinetCoupe(err, `le rapprochement est enregistré, ${ecritureDeBanque} peut-être créée`)
+          ?? `Le rapprochement est enregistré, mais ${ecritureDeBanque} n'a pas pu être créée : ${messageErreur(err, 'raison inconnue')}`)
       }
     }
     return true
@@ -1235,7 +1236,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       try {
         await retirerContrepartieBanque(ligneId, ancienPieceId, pieces.find((p) => p.id === ancienPieceId) ?? null, modele, banquesDesMouvements)
       } catch (err) {
-        window.alert(`Le rapprochement est annulé, mais ${ecritureDeBanque} n'a pas pu être retirée : ${messageErreur(err, 'raison inconnue')}\n\nElle reste dans le brouillon d'écritures.`)
+        window.alert(gesteDuCabinetCoupe(err, `le rapprochement est annulé, ${ecritureDeBanque} peut-être retirée`)
+          ?? `Le rapprochement est annulé, mais ${ecritureDeBanque} n'a pas pu être retirée : ${messageErreur(err, 'raison inconnue')}\n\nElle reste dans le brouillon d'écritures.`)
       }
     }
     return true
@@ -1278,7 +1280,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         { onConflict: 'dossier_id,motif,sens' },
       )
       if (erreurRegle) {
-        window.alert(`Le mouvement est affecté, mais la règle n'a pas pu être enregistrée : ${messageErreur(erreurRegle, 'raison inconnue')}`)
+        window.alert(gesteDuCabinetCoupe(erreurRegle, 'le mouvement est affecté, et la règle peut-être enregistrée')
+          ?? `Le mouvement est affecté, mais la règle n'a pas pu être enregistrée : ${messageErreur(erreurRegle, 'raison inconnue')}`)
       }
     }
     return true
@@ -1350,8 +1353,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         p_ecritures: ecriture,
       })
       if (error) {
+        // Une coupure n'est pas un refus (relecture adverse du 12/12/2026) : ni « n'a pas pu être écrit », ni « ne l'est pas ».
+        const coupure = gesteDuCabinetCoupe(error, ecrit === null
+          ? `le mouvement du ${formatDate(m.date)} est peut-être écrit au compte des virements internes, l’autre ne l’est pas`
+          : `le mouvement du ${formatDate(ecrit.date)} est écrit, celui du ${formatDate(m.date)} l’est peut-être`)
         const raison = messageErreur(error, 'raison inconnue')
-        window.alert(ecrit === null ? `Le virement entre comptes n'a pas pu être écrit : ${raison}` : messageDuVirementInacheve(ecrit, m, raison))
+        window.alert(coupure ?? (ecrit === null ? `Le virement entre comptes n'a pas pu être écrit : ${raison}` : messageDuVirementInacheve(ecrit, m, raison)))
         return true
       }
       ecrit = ecrit ?? m
@@ -1483,12 +1490,18 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (error) { window.alert(echecDuGeste(`Le règlement groupé n'a pas pu être enregistré`, error)); return true }
 
     const echecs: string[] = []
+    // Une coupure arrête la suite (relecture adverse du 12/12/2026) : les écritures qui suivent tomberaient sur le même réseau absent,
+    // et « n'ont pas pu suivre » dirait l'échec d'écritures peut-être faites.
+    const coupure = (err: unknown) => gesteDuCabinetCoupe(err,
+      'le règlement groupé est enregistré, et les écritures de ses pièces sont peut-être en partie écrites — le contrôle des écritures (Écritures) les signale, « Régénérer » les remet en place')
     // La base vient de retirer les écritures de ce mouvement : les pièces qu'il réglait AVANT retournent
     // d'abord à la date de leur facture quand plus rien ne les date ; chaque part reçoit ensuite sa
     // contrepartie, qui redate sa pièce au mouvement quand elle la règle à elle seule.
     try {
       await rendreAuxDatesDeFacture(pieces.filter((p) => avant.includes(p.id)), modele, banquesDesMouvements)
     } catch (err) {
+      const coupee = coupure(err)
+      if (coupee !== null) { window.alert(coupee); return true }
       echecs.push(`retour à la date de facture : ${messageErreur(err, 'raison inconnue')}`)
     }
     for (const part of parts) {
@@ -1501,6 +1514,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         const piece = await reglerSiLibre(pieceAvant, ligne.id, part.montant)
         await synchroniserContrepartieBanque(dossierId, piece, { id: ligne.id, date: ligne.date, montant: part.montant, compte_bancaire_id: ligne.compte_bancaire_id }, modele, banquesDesMouvements)
       } catch (err) {
+        const coupee = coupure(err)
+        if (coupee !== null) { window.alert(coupee); return true }
         echecs.push(`${nomDeLaPiece(pieceAvant)} : ${messageErreur(err, 'raison inconnue')}`)
       }
     }
@@ -1528,10 +1543,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     try {
       await rendreAuxDatesDeFacture(pieces.filter((p) => reglees.includes(p.id)), modele, banquesDesMouvements)
     } catch (err) {
-      window.alert(
-        `Le règlement groupé est annulé, mais les écritures de ses pièces n'ont pas pu revenir à la date de leur facture : ${messageErreur(err, 'raison inconnue')}\n\n`
-        + 'Le contrôle des écritures (Écritures) les signale : « Régénérer » les remet en place.',
-      )
+      window.alert(gesteDuCabinetCoupe(err, 'le règlement groupé est annulé, et les écritures de ses pièces sont peut-être revenues à la date de leur facture — le contrôle des écritures (Écritures) les signale, « Régénérer » les remet en place')
+        ?? (`Le règlement groupé est annulé, mais les écritures de ses pièces n'ont pas pu revenir à la date de leur facture : ${messageErreur(err, 'raison inconnue')}\n\n`
+          + 'Le contrôle des écritures (Écritures) les signale : « Régénérer » les remet en place.'))
     }
     return true
   }
@@ -1653,7 +1667,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       const visees = aMettreAJour.length
       const { error: errMaj, count: ignores } = await supabase.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null }, { count: 'exact' })
         .in('id', aMettreAJour.map((l) => l.id)).eq('statut', 'non_rapprochee')
-      if (errMaj) window.alert(`La règle est enregistrée, mais les mouvements déjà importés n'ont pas pu être ignorés : ${messageErreur(errMaj, 'raison inconnue')}`)
+      // Une coupure n'est pas un refus : la mise à jour a pu s'écrire, la relecture qui suit le montre (relecture adverse du 12/12/2026).
+      const coupure = errMaj ? gesteDuCabinetCoupe(errMaj, `la règle est enregistrée, et ${accorderLeGroupe(visees, 'mouvement[s] déjà importé[s] [est|sont] peut-être ignoré[s]')}`) : null
+      if (coupure !== null) window.alert(coupure)
+      else if (errMaj) window.alert(`La règle est enregistrée, mais les mouvements déjà importés n'ont pas pu être ignorés : ${messageErreur(errMaj, 'raison inconnue')}`)
       else if (ignores == null) {
         // Un échec tombe du côté qui SIGNALE : sans nombre rendu, on ne sait pas combien de mouvements ont été écrits.
         window.alert('La règle est enregistrée, mais la base n’a pas rendu le nombre de mouvements ignorés : la relecture montre leur état.')
@@ -1750,6 +1767,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Un mouvement réservé à des encaissements de factures n'attend pas de pièce : il se compte à part, et seulement sur des
   // ventes lues en entier (étape VF5a2, `comptesDuReleve`).
   const comptesNonRapproches = comptesDuReleve(nonRapprochees, ventes)
+  // Les trois comptes des « Écarts à vérifier » : le relevé, les pièces, les échéances et ce qui paie une pièce hors du relevé.
+  const comptesDesEcartsTus = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes ?? reglementsIncomplets ?? paiementsDeLaCaisseIncomplets
 
   // Le plan vit dans lib/appariementBanque.ts, testé. Il REFUSE de trancher quand deux pièces
   // conviennent aussi bien l'une que l'autre, dans les deux sens — la version précédente parcourait
@@ -1881,6 +1900,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         for (const envoi of envois) {
           setProgressionLot(`${faits} / ${total}`)
           const { error } = await supabase.rpc('affecter_mouvements_bancaires', { p_affectations: envoi })
+          // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 12/12/2026, l'année d'un praticien rapprochée sous un réseau qui
+          // tombe) : l'envoi a pu s'écrire sans que la réponse revienne. Le lot s'arrête, dit ce qui est confirmé et ce qui l'est
+          // peut-être, et le relevé se relit — même au premier envoi, que « rien de cet envoi n'a été écrit » disait à tort.
+          const coupure = error ? gesteDuCabinetCoupe(error, accorderLeGroupe(envoi.length, 'mouvement[s] de l’envoi en cours [est|sont] peut-être affecté[s]')) : null
+          if (coupure !== null) {
+            window.alert(`${accorderLeGroupe(faits, 'mouvement[s] affecté[s]')} sur ${total} avant la coupure. ${coupure}`)
+            return true
+          }
           if (error) {
             window.alert(
               `${faits > 0 ? `${faits} mouvement${faits > 1 ? 's' : ''} affecté${faits > 1 ? 's' : ''}, puis l'envoi suivant` : 'Le lot'} a été refusé, et rien de cet envoi n'a été écrit : ${messageErreur(error, 'raison inconnue')}`,
@@ -1904,14 +1931,30 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (certainsAValider.length === 0 || lotCertainSuspendu || lotsEnAttenteDeLecture) return
     await sousVerrou(setRapprochementAuto, async () => {
       const echecs: string[] = []
+      // UNE COUPURE ARRÊTE LE LOT (relecture adverse du 12/12/2026) : il continuait, chaque pièce suivante tombant sur le même
+      // réseau absent, et disait en anglais (« TypeError: Failed to fetch ») l'échec d'une pièce que la base avait peut-être
+      // validée ou rapprochée. Il s'arrête, dit ce qui est confirmé et ce qui l'est peut-être, et le relevé se relit.
+      let faits = 0
+      const arreterSurLaCoupure = (err: unknown, peutEtre: string): boolean => {
+        const coupure = gesteDuCabinetCoupe(err, peutEtre)
+        if (coupure === null) return false
+        window.alert(`${accorderLeGroupe(faits, 'pièce[s] validée[s] et rapprochée[s]')} sur ${certainsAValider.length} avant la coupure. ${coupure}`
+          + (echecs.length > 0 ? `\n\nÉchecs avant la coupure :\n${echecs.join('\n')}` : ''))
+        return true
+      }
       for (const a of certainsAValider) {
+        const nom = a.piece.tiers ?? a.piece.nom_fichier
         // La pièce telle que lue (audit du 28/11/2026) : ses trois signaux — montant, date, tiers — sont ceux que le lot a
         // jugés ; changée depuis, elle ne se valide pas sur eux, et la ligne rendue le dit.
         const { data: valide, error: errPiece } = await retenirLaVersionLue(
           supabase.from('pieces').update({ statut: 'validee' }).eq('id', a.piece.id),
           a.piece as unknown as Record<string, unknown>, colonnesRetenues('pieces', ['montant_ttc', 'date_piece', 'tiers']),
         ).select('id').maybeSingle()
-        if (errPiece) { echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${errPiece.message}`); continue }
+        if (errPiece) {
+          if (arreterSurLaCoupure(errPiece, `« ${nom} » est peut-être validée`)) return true
+          echecs.push(`${nom} : ${messageErreur(errPiece, 'raison inconnue')}`)
+          continue
+        }
         if (valide == null) {
           echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : changée depuis la lecture, ou écartée par la base — ni validée ni rapprochée`)
           continue
@@ -1928,11 +1971,16 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           .eq('statut', 'non_rapprochee')
           .select('id')
           .maybeSingle()
-        if (errLigne) { echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${errLigne.message}`); continue }
+        if (errLigne) {
+          if (arreterSurLaCoupure(errLigne, `« ${nom} » est validée, et peut-être rapprochée`)) return true
+          echecs.push(`${nom} : ${messageErreur(errLigne, 'raison inconnue')}`)
+          continue
+        }
         if (ecrites == null) {
           echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : validée, mais son mouvement n’est plus à traiter (ignoré ou classé entre-temps) — non rapprochée`)
           continue
         }
+        faits += 1
 
         try {
           const piece = await reglerSiLibre(a.piece, a.ligne.id, a.ligne.montant)
@@ -1940,6 +1988,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         } catch (err) {
           // La pièce est validée et le mouvement rapproché ; seule la contrepartie comptable manque.
           // On le dit plutôt que de laisser croire que tout est passé.
+          if (arreterSurLaCoupure(err, `« ${nom} » est validée et rapprochée, ${ecritureDeBanque} peut-être créée`)) return true
           echecs.push(`${a.piece.tiers ?? a.piece.nom_fichier} : ${ecritureDeBanque} non créée (${messageErreur(err, 'raison inconnue')})`)
         }
       }
@@ -1975,7 +2024,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // onglet a pu, entre-temps, ignorer ce mouvement ou le classer. La mise à jour sans condition l'écrasait en silence ;
       // elle ne vise plus qu'un mouvement encore « à traiter », et rend la ligne qu'elle a écrite (une au plus : l'identifiant). Rien d'écrit : il est compté
       // à part (`plusATraiter`), sans contrepartie, et l'écran le dit.
-      const resultats: { error: { message: string } | null; plusATraiter?: boolean }[] = await Promise.all(
+      // `coupe` : la réponse perdue (connexion coupée) — l'écriture a pu se faire ; jamais comptée parmi les refus.
+      const resultats: { error: { message: string } | null; plusATraiter?: boolean; coupe?: boolean }[] = await Promise.all(
         maj.map(async (m) => {
           if (m.cotisationId) {
             const ligne = lignes.find((l) => l.id === m.ligneId)
@@ -1988,11 +2038,11 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               p_cotisation_id: cotisation.id,
               p_ecritures: ecritureDeLaCotisation(ligne, cotisation, modele.mode, duMouvement.modele.plan),
             })
-            return { error: error ? { message: messageErreur(error, 'raison inconnue') } : null }
+            return { error: error ? { message: messageErreur(error, 'raison inconnue') } : null, coupe: estUneCoupureDuReseau(error) }
           }
           const { data, error } = await supabase.from('lignes_bancaires').update({ statut: 'rapprochee', piece_id: m.pieceId })
             .eq('id', m.ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
-          if (error) return { error: { message: messageErreur(error, 'raison inconnue') } }
+          if (error) return { error: { message: messageErreur(error, 'raison inconnue') }, coupe: estUneCoupureDuReseau(error) }
           return { error: null, plusATraiter: data == null }
         }),
       )
@@ -2005,12 +2055,20 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       // jour reçoivent leur contrepartie banque — jamais toutes en bloc, sinon un échec isolé (une
       // ligne verrouillée, une erreur réseau au milieu du lot...) laisserait une écriture de
       // contrepartie pour un mouvement qui, en base, n'est en réalité pas rapproché.
-      const echecs = resultats.filter((r) => r.error)
+      // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : les rapprochements partis sans réponse sont peut-être
+      // écrits, sans leur contrepartie, que rien n'écrit ici sur une issue inconnue (« Régénérer », dans Écritures, la pose) ;
+      // ils se disent à part des refus, et le relevé se relit.
+      const coupes = resultats.filter((r) => r.error && r.coupe)
+      const echecs = resultats.filter((r) => r.error && !r.coupe)
       const reussies = maj.filter((_, i) => !resultats[i].error && !resultats[i].plusATraiter)
       if (echecs.length > 0) {
         window.alert(
           `${echecs.length} rapprochement${echecs.length > 1 ? 's' : ''} sur ${maj.length} n'${echecs.length > 1 ? 'ont' : 'a'} pas pu être enregistré${echecs.length > 1 ? 's' : ''} (${echecs[0].error!.message}) — les autres ont bien été appliqués.`,
         )
+      }
+      if (coupes.length > 0) {
+        window.alert(`${accorderLeGroupe(reussies.length, 'rapprochement[s] confirmé[s]')} sur ${maj.length}. `
+          + (gesteDuCabinetCoupe(coupes[0].error, `${accorderLeGroupe(coupes.length, 'rapprochement[s] parti[s] sans réponse [est|sont] peut-être enregistré[s]')} ; une pièce ainsi rapprochée attend alors ${ecritureDeBanque}, que « Régénérer » (Écritures) remet en place`) ?? ''))
       }
       // `allSettled` et non `all` : une contrepartie en échec ne doit pas empêcher les autres d'être
       // créées. Les échecs sont comptés et annoncés en une fois, comme les rapprochements ci-dessus.
@@ -2293,7 +2351,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             « 0 mouvement(s) non rapproché(s) (0,00 €) · 0 pièce(s)… » d'un dossier qui en a peut-être des centaines. Ils
             suivent la règle du tableau plus bas — `loading` repasse à vrai à chaque relecture. */}
         <p className="muted" style={{ margin: 0 }}>
-          {loading ? 'Chargement…' : (
+          {/* Ni sur une lecture partielle (relecture adverse du 12/12/2026) : « 0 mouvement bancaire non rapproché (0,00 €) » d'un
+              relevé dont rien n'est revenu, ou des pièces « sans mouvement » dont le mouvement n'a pas été lu — un compte ne se
+              dit que de listes toutes lues en entier. Les bandeaux plus haut disent laquelle. */}
+          {loading ? 'Chargement…' : comptesDesEcartsTus !== null ? `Ces comptes se taisent tant qu’une lecture reste partielle (voir plus haut) : ${comptesDesEcartsTus}.` : (
             <>
               {texteDesNonRapproches(comptesNonRapproches)}
               {' · '}
