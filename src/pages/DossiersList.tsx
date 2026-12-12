@@ -33,6 +33,7 @@ import { lireLesDossiersDesCabinets } from '../lib/dossierDuCabinetLecture'
 import { MODELE_DU_CABINET_PREVU, modeleALaCreation, phraseDuModeleNonApplique, type LectureDuModele } from '../lib/modeleDuCabinet'
 import { appliquerLeModeleAuDossier, lireLeModeleDuCabinet } from '../lib/modeleDuCabinetLecture'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useDerniereLecture } from '../lib/derniereLecture'
 import { badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents } from '../lib/exercicePrecedentDuTableauDeBord'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeALaCreation, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
@@ -100,13 +101,27 @@ export const PRIORITES_SANS_DOSSIER = 'Aucun dossier client pour l’instant : �
 // La phrase des tuiles d'un cabinet sans dossier, celle du sous-titre des priorités (02/12/2026) : « aucun point ouvert » sous une
 // pastille verte affirmait un état atteint sur rien (la relecture du tableau de bord, 12/12/2026).
 export const TUILES_SANS_DOSSIER = 'aucun dossier suivi'
+// UNE CONNEXION COUPÉE PENDANT LA CRÉATION (la relecture adverse des premiers écrans, 12/12/2026). La fenêtre recopiait le message du
+// navigateur (« TypeError: Load failed », celui de l'iPhone) et laissait « Créer » : la base a pu créer le dossier sans que la
+// réponse revienne, et un second clic en créait un second (rien n'en dédoublonne). La phrase dit l'incertitude, « Créer » ne
+// s'offre plus, et la liste derrière la fenêtre se relit. Le modèle sans réponse, de même : il est peut-être appliqué, et la carte
+// du plan du dossier le dit — jamais « son plan reste celui de l'application ».
+export const CREATION_SANS_REPONSE = 'La connexion à internet s’est coupée avant la réponse : le dossier est peut-être créé. '
+  + 'Fermez cette fenêtre et regardez la liste des dossiers une fois le réseau revenu, avant de le recréer.'
+// UN MEMBRE DE L'ÉQUIPE NE CRÉE PAS DE DOSSIER : la base ne le laisse qu'au chef du cabinet (la policy `dossiers_write`,
+// `est_chef_du_cabinet`, le super-administrateur compris, comme `estChef`). Le tableau de bord offrait « Nouveau dossier » à tout compte
+// du cabinet, et le formulaire rempli finissait sur le refus brut de la base, en anglais. Le geste ne s'offre plus ; l'adresse
+// `?nouveau=1` (le lien de la barre latérale) dit pourquoi, sans formulaire.
+export const CREATION_AU_CHEF_SEUL = 'Seul le chef du cabinet crée un dossier : demandez-lui de le créer et de vous l’ouvrir.'
+export const MODELE_SANS_REPONSE = 'Le dossier est créé, mais la connexion à internet s’est coupée avant la réponse sur le modèle de plan '
+  + 'du cabinet : il est peut-être appliqué. La carte du plan, dans l’onglet Informations du dossier, le dira une fois le réseau revenu.'
 
 
 export default function DossiersList() {
   // Les RIB proposés qui attendent le cabinet (étape A5b3d) : une lecture à part, gardée avec le compte connecté — un autre compte
   // repart de « en cours » —, que le tableau de bord n'attend pas et que la panne de ses autres lectures ne tait pas (ni
   // l'inverse). `null` sans session : aucun appel.
-  const { session } = useAuth()
+  const { session, estChef } = useAuth()
   // Le compte connecté : le tableau de bord ne montre que les dossiers que le cabinet lui ouvre (23Q2Q2Q1-Q1, voir
   // lib/dossiersOuverts.ts) — la base rend aussi ceux où il a un accès client. Passé à `load`, qui ne lit rien du rendu.
   const compte = session?.user.id ?? null
@@ -364,7 +379,7 @@ export default function DossiersList() {
           <p className="page-sous-titre" data-aujourdhui>{aujourdhui}</p>
         </div>
         <div className="page-entete-actions">
-          <button className="btn btn-primary" onClick={() => setParametres({ nouveau: '1' })}>+ Nouveau dossier</button>
+          {estChef && <button className="btn btn-primary" onClick={() => setParametres({ nouveau: '1' })}>+ Nouveau dossier</button>}
         </div>
       </div>
 
@@ -663,7 +678,8 @@ export default function DossiersList() {
         </>
       )}
 
-      {showNew && (
+      {showNew && !estChef && <CreationAuChefSeul onClose={() => setParametres({}, { replace: true })} />}
+      {showNew && estChef && (
         <NewDossierModal
           onClose={() => setParametres({}, { replace: true })}
           // La barre latérale tient sa propre liste des dossiers : la création reste sur le tableau de
@@ -673,6 +689,22 @@ export default function DossiersList() {
         />
       )}
     </>
+  )
+}
+
+// La fenêtre que `?nouveau=1` ouvre à un compte qui n'est pas chef du cabinet : la raison, et « Fermer » seul.
+function CreationAuChefSeul({ onClose }: { onClose: () => void }) {
+  const fenetre = useFocusDeLaFenetre<HTMLDivElement>({ fermer: onClose, enCours: false, saisieModifiee: null })
+  return (
+    <div style={overlayStyle}>
+      <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-creation-au-chef-seul" style={{ width: 'min(420px, 92vw)' }}>
+        <h2 id="fenetre-creation-au-chef-seul" style={{ marginTop: 0 }}>Nouveau dossier</h2>
+        <p>{CREATION_AU_CHEF_SEUL}</p>
+        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10 }}>
+          <button type="button" className="btn btn-outline" onClick={onClose}>Fermer</button>
+        </div>
+      </div>
+    </div>
   )
 }
 
@@ -708,17 +740,24 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // Le verrou se relâche dans le `finally` sans attendre la relecture de la liste : le formulaire se referme sur un succès, et la
   // liste relue (`onCreated`) est celle du tableau de bord derrière lui, pas la sienne.
   const creationEnCours = useRef(false)
+  // Ce que le modèle n'a pas fait, le dossier créé (phraseDuModeleNonApplique, MODELE_SANS_REPONSE), nul sinon.
+  const [modeleNonApplique, setModeleNonApplique] = useState<string | null>(null)
+  // La création partie sans réponse (CREATION_SANS_REPONSE) : « Créer » ne s'offre plus.
+  const [creationIncertaine, setCreationIncertaine] = useState(false)
+  // Une issue que la fenêtre dit et qu'un second « Créer » doublerait : le dossier créé (modèle refusé) ou peut-être créé.
+  const creationJouee = modeleNonApplique !== null || creationIncertaine
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
     enCours: saving,
-    saisieModifiee: nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '' ? 'le dossier en cours de saisie' : null,
+    // Le dossier créé (le modèle seul refusé) n'est plus une saisie à perdre : Échap ferme sans la question.
+    saisieModifiee: modeleNonApplique === null && (nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '')
+      ? 'le dossier en cours de saisie' : null,
   })
   // Le modèle de plan du cabinet (ligne 43, PC5), sous le drapeau de sa migration : lu à l'ouverture, pour DIRE avant le
   // clic ce que « Créer » en fera — l'appliquer s'il règle au moins un rôle, sinon rien. Lu en partie ou refusé, le
   // dossier se crée sans lui, et la fenêtre l'a dit ; tant qu'il n'est pas revenu, « Créer » attend.
   const [modele, setModele] = useState<{ cabinetId: string; lecture: LectureDuModele } | null>(null)
-  const [modeleNonApplique, setModeleNonApplique] = useState<string | null>(null)
   useEffect(() => {
     if (!MODELE_DU_CABINET_PREVU || !monCabinetId) return
     let annule = false
@@ -752,7 +791,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
-    if (creationEnCours.current || modeleEnLecture || modeleNonApplique !== null) return
+    if (creationEnCours.current || modeleEnLecture || creationJouee) return
     // `required` laisse passer un nom fait de blancs : le dossier se serait créé sans nom lisible.
     if (nomNet === '') {
       setError('Saisissez le nom du client.')
@@ -761,6 +800,11 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
     creationEnCours.current = true
     setSaving(true)
     setError(null)
+    // La réponse n'est pas revenue : le dossier est peut-être créé. La liste et la barre latérale se relisent.
+    const coupee = () => {
+      setCreationIncertaine(true)
+      onCreated()
+    }
     try {
       // LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : un dossier que le cabinet crée est tenu depuis l'année en cours,
       // AU JOUR DE PARIS, lue au clic — jamais au chargement du module, jamais par la base (aucun défaut : une restauration d'avant
@@ -779,6 +823,10 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
           libelle_naf: libelleNaf,
           ...premiereAnnee,
         }).select('id').single()
+        if (error && estUneCoupureDuReseau(error)) {
+          coupee()
+          return
+        }
         if (error || !data) {
           setError(error ? messageErreur(error, 'Le dossier n’a pas pu être créé.') : 'Le dossier n’a pas pu être créé.')
           return
@@ -786,7 +834,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
         if (aLaCreation.applique) {
           const issue = await appliquerLeModeleAuDossier(data.id)
           if (!issue.applique) {
-            setModeleNonApplique(phraseDuModeleNonApplique(issue.refus))
+            setModeleNonApplique(estUneCoupureDuReseau(issue.refus) ? MODELE_SANS_REPONSE : phraseDuModeleNonApplique(issue.refus))
             onCreated()
             return
           }
@@ -804,6 +852,10 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
         libelle_naf: libelleNaf,
         ...premiereAnnee,
       })
+      if (error && estUneCoupureDuReseau(error)) {
+        coupee()
+        return
+      }
       if (error) {
         setError(messageErreur(error, 'Le dossier n’a pas pu être créé.'))
         return
@@ -849,10 +901,11 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           {aLaCreation && <p className="muted" style={{ fontSize: '0.85rem' }}>{aLaCreation.phrase}</p>}
           {error && <p className="error-text">{error}</p>}
+          {creationIncertaine && <p className="error-text" role="alert">{CREATION_SANS_REPONSE}</p>}
           {modeleNonApplique && <p className="error-text">{modeleNonApplique}</p>}
           <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10 }}>
-            <button type="button" className="btn btn-outline" onClick={onClose}>{modeleNonApplique ? 'Fermer' : 'Annuler'}</button>
-            {!modeleNonApplique && (
+            <button type="button" className="btn btn-outline" onClick={onClose}>{creationJouee ? 'Fermer' : 'Annuler'}</button>
+            {!creationJouee && (
               <button type="submit" className="btn btn-primary"
                 disabled={saving || modeleEnLecture}>{saving ? 'Création…' : 'Créer'}</button>
             )}
