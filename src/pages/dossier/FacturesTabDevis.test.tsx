@@ -270,7 +270,7 @@ describe.each(['cabinet', 'client'] as const)('Devis dans l’onglet Factures �
     vers('Devis')
     const echec = await screen.findByText(espace === 'client'
       ? /^Tes devis ne s’affichent pas\. Rouvre cette vue/
-      : /^Les devis ne s’affichent pas \(permission denied for table devis\)\. Rouvre cette vue/)
+      : /^Les devis ne s’affichent pas \(permission denied for table devis\)\. Rouvrez cette vue/)
     expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'permission denied for table devis' : null)
     if (espace === 'client') expect(document.body.textContent).not.toContain('permission denied')
     expect(screen.queryByRole('button', { name: '+ Nouveau devis' })).toBeNull()
