@@ -326,7 +326,7 @@ export default function InformationsTab({
       setIdentiteEnregistree(true)
       onIdentiteUpdated(rendue)
     } catch (err) {
-      setErreurIdentite(messageErreur(err, 'L’identité du dossier n’a pas pu être enregistrée.'))
+      setErreurIdentite(refusDeLaBase(err, 'L’identité du dossier n’a pas pu être enregistrée.'))
     } finally {
       identiteEnCours.current = false
       setSavingIdentite(false)

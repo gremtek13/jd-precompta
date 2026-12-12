@@ -748,3 +748,31 @@ describe('Articles — le dossier', () => {
     expect(screen.queryByText('Consultation de conseil')).toBeNull()
   })
 })
+
+// UNE CONNEXION COUPÉE (relecture adverse des écrans des ventes, 12/12/2026). Le praticien saisit son catalogue au téléphone :
+// une requête que le navigateur n'a pas menée rend « TypeError: Load failed », sans refus de la base. L'écran le recopiait tel
+// quel ; or l'article a pu s'écrire sans que la réponse revienne. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
+describe('Articles — un geste parti sans réponse (connexion coupée)', () => {
+  it.each(['cabinet', 'client'] as const)('%s : « Enregistrer » et « Retirer » disent la coupure, jamais le message du navigateur', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouvel article/))
+    if (espace === 'client') {
+      fireEvent.change(champ(LIBELLE_DESIGNATION_ARTICLE_CLIENT), { target: { value: 'Article neuf' } })
+      fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '12,50' } })
+      fireEvent.change(champ('Taux de TVA'), { target: { value: '5.5' } })
+      fireEvent.change(champ('Nature'), { target: { value: 'biens' } })
+    } else remplirUnArticleNeuf()
+    faux.refus.enregistrer_article = 'TypeError: Load failed'
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).not.toMatch(/Load failed/)
+    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    fireEvent.click(bouton('Annuler'))
+    faux.refus.retirer_article = 'TypeError: Failed to fetch'
+    fireEvent.click(within(await ligneDe('Pièce détachée')).getByRole('button', { name: 'Retirer' }))
+    const retrait = await screen.findByRole('alert')
+    expect(retrait.textContent).not.toMatch(/Failed to fetch/)
+    expect(retrait.textContent).toMatch(/peut-être enregistré/)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+})

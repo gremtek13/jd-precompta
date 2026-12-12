@@ -830,3 +830,19 @@ describe('Échap dans le formulaire de l’adresse (FEN1-Q1)', () => {
     confirmer.mockRestore()
   })
 })
+
+// UNE CONNEXION COUPÉE (relecture adverse des écrans des ventes, 12/12/2026) : « TypeError: Load failed » recopié tel quel, alors
+// que l'adresse a pu se déclarer sans que la réponse revienne. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
+describe('Adresse de réception — une déclaration partie sans réponse (connexion coupée)', () => {
+  it.each(['cabinet', 'client'] as const)('%s : la coupure dite, jamais le message du navigateur', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton('Déclarer l’adresse'))
+    remplirTout(espace === 'client' ? LIBELLE_PLATEFORME_ADRESSE_CLIENT : LIBELLE_PLATEFORME_ADRESSE)
+    faux.refusRpc = 'TypeError: Load failed'
+    await act(async () => { fireEvent.click(bouton('Déclarer')) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).not.toMatch(/Load failed/)
+    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+})

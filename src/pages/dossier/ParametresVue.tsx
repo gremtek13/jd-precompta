@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { messageErreur } from '../../lib/messageErreur'
-import { pourLEspace } from '../../lib/espaceVentes'
+import { pourLEspace, refusDUnGesteDesVentes } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { deposerLeLogo } from '../../lib/logoDesFacturesEcriture'
 import { logoDeLaVersion, type LogoPret } from '../../lib/logoDesFactures'
@@ -114,7 +114,8 @@ export default function ParametresVue(props: Props) {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
-      setErreur(dire(messageErreur(e, repli)))
+      // Une connexion coupée se dit telle, le geste peut-être fait (`refusDUnGesteDesVentes`), tutoyée au client.
+      setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       await relire()
       gesteEnCours.current = false

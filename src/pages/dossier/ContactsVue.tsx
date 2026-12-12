@@ -5,9 +5,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { telechargerTexte } from '../../lib/fec'
-import { messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
-import { pourLEspace } from '../../lib/espaceVentes'
+import { pourLEspace, refusDUnGesteDesVentes } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { nomDansUnRefus } from '../../lib/articles'
 import { saisieQuiPart, type ContactEnvoye, type SaisieContact } from '../../lib/contacts'
@@ -156,8 +155,9 @@ export default function ContactsVue(props: Props) {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
-      // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier ».
-      setErreur(dire(messageErreur(e, repli)))
+      // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier » ; une connexion coupée
+      // se dit telle, le geste peut-être fait (`refusDUnGesteDesVentes`).
+      setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       await relire()
       gesteEnCours.current = false
