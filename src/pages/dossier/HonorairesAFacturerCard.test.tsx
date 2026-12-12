@@ -19,9 +19,13 @@ const etat = vi.hoisted(() => ({
   designation: null as LectureDeLaDesignation | null,
   lecture: null as LectureDesHonoraires | null,
   relecture: -1,
+  // Les clés des lectures demandées (le compteur et la version des factures de l'onglet).
+  cles: new Set<string>(),
   lectures: 0,
-  appels: [] as { elements: unknown[]; taux: number }[],
+  appels: [] as { elements: readonly unknown[]; taux: number }[],
   issue: { ok: true, factureId: 'f-neuve' } as IssueDeLaFacturation,
+  // Non nul : le geste passe par le VRAI `facturerLesHonoraires`, devant cette réponse de la base (une coupure, un refus).
+  rpc: null as null | (() => Promise<{ data: unknown; error: unknown }>),
 }))
 
 vi.mock('../../lib/honorairesAFacturer', async (original) => {
@@ -33,19 +37,23 @@ vi.mock('../../lib/format', async (original) => {
   return { ...reel, aujourdHuiAParis: () => '2026-11-11' }
 })
 vi.mock('../../lib/dossierDuCabinetLecture', () => ({ useDesignationDuDossier: () => { etat.lectures += 1; return etat.designation } }))
-vi.mock('../../lib/honorairesAFacturerLecture', () => ({
-  useHonorairesAFacturer: (_d: string, cabinet: string | null, relecture: number) => {
+vi.mock('../../lib/honorairesAFacturerLecture', async (original) => {
+  const reel = await original<typeof import('../../lib/honorairesAFacturerLecture')>()
+  return {
+  useHonorairesAFacturer: (_d: string, cabinet: string | null, relecture: number, version: string | null) => {
     etat.lectures += 1
     etat.relecture = relecture
-    return cabinet === null ? null : etat.lecture
+    etat.cles.add(`${relecture}#${version}`)
+    return cabinet === null || version === null ? null : etat.lecture
   },
-  facturerLesHonoraires: async (_d: string, elements: unknown[], taux: number) => {
+  facturerLesHonoraires: async (d: string, elements: Parameters<typeof reel.facturerLesHonoraires>[1], taux: number) => {
     etat.appels.push({ elements, taux })
     await new Promise((r) => setTimeout(r, 0))
-    return etat.issue
+    return etat.rpc === null ? etat.issue : reel.facturerLesHonoraires(d, elements, taux)
   },
-}))
-vi.mock('../../lib/supabase', () => ({ supabase: {} }))
+  }
+})
+vi.mock('../../lib/supabase', () => ({ supabase: { rpc: () => etat.rpc!() } }))
 
 const K = 'k0000000-0000-4000-8000-00000000000a'
 const C = 'c0000000-0000-4000-8000-00000000000c'
@@ -78,6 +86,8 @@ const carte = (l: FacturesDeLOnglet = lues()) => (
 beforeEach(() => {
   etat.leve = true; etat.designation = designee(); etat.lecture = lue(); etat.lectures = 0; etat.appels = []
   etat.issue = { ok: true, factureId: 'f-neuve' }
+  etat.rpc = null
+  etat.cles = new Set()
   relues = 0; ouverts = []
   confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -195,7 +205,7 @@ describe('drapeau levé', () => {
     fireEvent.click(bouton()!)
     expect(etat.appels).toHaveLength(0)
     confirmer.mockReturnValue(true)
-    etat.issue = { ok: false, message: 'La lettre n’est pas en vigueur pour cette période.' }
+    etat.issue = { ok: false, message: 'La lettre n’est pas en vigueur pour cette période.', peutEtreCreee: false }
     await act(async () => { fireEvent.click(bouton()!); await new Promise((r) => setTimeout(r, 5)) })
     expect(texte()).toContain('La lettre n’est pas en vigueur pour cette période.')
     expect(relues).toBe(0)
@@ -239,5 +249,59 @@ describe('drapeau levé', () => {
     const alerte = screen.getByText(/^La facture F2026-0007 facture du 16\/10\/2026 au 31\/10\/2026, après la fin de la lettre au 15\/10\/2026/)
     expect(alerte.closest('details')).toBeNull()
     expect(texte()).toContain('un avoir de ces jours est à faire.')
+  })
+
+  // Relecture adverse du 12/12/2026 : la réponse de `facturer_honoraires` perdue (« Load failed » au téléphone, « Failed to
+  // fetch » ailleurs). La base a peut-être créé le brouillon et posé ses liens : la carte le dit en français, relit ses liens ET
+  // fait relire la liste de l'onglet (le brouillon y entre, sinon « une facture qui n'est pas dans la liste lue ») ; refaire le
+  // geste, la base le refuserait (« Cette période est déjà facturée »), jamais une seconde facture.
+  it('une réponse perdue : le brouillon peut-être créé se dit, la carte et la liste de l’onglet se relisent', async () => {
+    for (const reponse of [
+      () => Promise.resolve({ data: null, error: { message: 'TypeError: Load failed', details: '', hint: '', code: '' } }),
+      () => Promise.reject(new TypeError('Failed to fetch')),
+    ]) {
+      etat.rpc = reponse
+      relues = 0
+      const { unmount } = render(carte())
+      choisirLeTaux('20')
+      const avant = etat.relecture
+      await act(async () => { fireEvent.click(bouton()!); await new Promise((r) => setTimeout(r, 5)) })
+      expect(texte()).not.toMatch(/Load failed|Failed to fetch|n’a pas pu être créée/)
+      expect(texte()).toContain('le brouillon de la facture d’honoraires est peut-être créé')
+      expect(etat.relecture).toBe(avant + 1)
+      expect(relues).toBe(1)
+      unmount()
+    }
+  })
+
+  it('un refus rendu par la base ne relit pas la liste de l’onglet : rien n’a été créé', async () => {
+    etat.rpc = () => Promise.resolve({ data: null, error: { message: 'Cette période est déjà facturée : une facture qui n’est pas créditée en entier la couvre.', code: '23514', details: '', hint: '' } })
+    render(carte())
+    choisirLeTaux('20')
+    await act(async () => { fireEvent.click(bouton()!); await new Promise((r) => setTimeout(r, 5)) })
+    expect(texte()).toContain('Cette période est déjà facturée')
+    expect(relues).toBe(0)
+  })
+
+  // Relecture adverse du 12/12/2026 : un brouillon d'honoraires supprimé dans la liste de l'onglet emporte ses liens (`on delete
+  // cascade`). La carte ne relisait ses liens qu'après son propre geste : elle disait encore octobre « facturé par une facture qui
+  // n’est pas dans la liste lue », sans le reproposer. Une facture qui sort ou entre dans la liste relit les liens ; une relecture
+  // de la même liste, non.
+  it('une facture qui sort de la liste de l’onglet relit les liens ; la même liste relue, non', () => {
+    const brouillon = factureFigee({ id: 'f1', dossier_id: K, montant_ttc: 180, statut: 'brouillon', numero: null })
+    const autre = factureFigee({ id: 'f2', dossier_id: K, montant_ttc: 90, numero: 'F2026-0002' })
+    const { rerender } = render(carte(lues(null, [brouillon, autre])))
+    const avant = etat.cles.size
+    rerender(carte(null))
+    rerender(carte(lues(null, [autre, brouillon])))
+    expect(etat.cles.size).toBe(avant)
+    rerender(carte(lues(null, [autre])))
+    expect(etat.cles.size).toBe(avant + 1)
+  })
+
+  it('ne lit rien tant que la liste de l’onglet n’a jamais été lue', () => {
+    render(carte(null))
+    expect(texte()).toContain('Chargement…')
+    expect([...etat.cles].every((c) => c.endsWith('#null'))).toBe(true)
   })
 })

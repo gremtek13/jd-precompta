@@ -7,6 +7,7 @@ import {
 } from '../../lib/honorairesAFacturerVue'
 import { facturerLesHonoraires, useHonorairesAFacturer } from '../../lib/honorairesAFacturerLecture'
 import { useDesignationDuDossier } from '../../lib/dossierDuCabinetLecture'
+import { useVersionDesFacturesDeLOnglet } from '../../lib/versionDesFacturesDeLOnglet'
 import type { FacturesDeLOnglet } from './DepotDesHonorairesCard'
 
 // « À FACTURER » (ligne 47, LM7), dans l'onglet Factures du DOSSIER DU CABINET seul, côté cabinet, derrière
@@ -39,7 +40,10 @@ function Carte({ dossierId, lues, onFacturee, ouvrirLeBrouillon }: Props) {
   const designation = useDesignationDuDossier(dossierId, 0)
   const designee = designation?.dossierId === dossierId ? designation : null
   const cabinetId = designee?.etat === 'lue' && designee.dossierActuel === dossierId ? designee.cabinetId : null
-  const lu = useHonorairesAFacturer(dossierId, cabinetId, relecture)
+  // Une facture qui entre ou sort de la liste de l'onglet (un brouillon tiré, supprimé) relit les liens (relecture adverse du
+  // 12/12/2026) ; rien ne se lit avant la première lecture de la liste.
+  const versionDesFactures = useVersionDesFacturesDeLOnglet(lues)
+  const lu = useHonorairesAFacturer(dossierId, cabinetId, relecture, versionDesFactures)
   const lecture = lu?.dossierId === dossierId ? lu : null
   // La sélection et le taux, gardés AVEC le dossier : changer de dossier repart à vide.
   const [choix, setChoix] = useState<{ dossierId: string; coches: ReadonlyMap<string, boolean>; taux: number | null }>({ dossierId, coches: new Map(), taux: null })
@@ -104,6 +108,10 @@ function Carte({ dossierId, lues, onFacturee, ouvrirLeBrouillon }: Props) {
       if (issue.ok) {
         // La sélection repart à vide : ce qui vient d'être facturé ne se propose plus.
         setChoix((c) => ({ ...c, coches: new Map() }))
+        onFacturee()
+      } else if (issue.peutEtreCreee) {
+        // La réponse perdue (relecture adverse du 12/12/2026) : le brouillon existe peut-être ; la liste de l'onglet se relit,
+        // comme après un succès, pour qu'il y entre — sinon ses liens relus le diraient « pas dans la liste lue ».
         onFacturee()
       }
     } finally {
