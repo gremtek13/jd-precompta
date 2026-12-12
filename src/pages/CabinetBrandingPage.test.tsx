@@ -303,6 +303,25 @@ describe('CabinetBrandingPage — le logo ne se perd pas sur une écriture refus
     expect(screen.getByText(/la charte est peut-être enregistrée/)).toBeTruthy()
   })
 
+  // UN ENVOI DU LOGO COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : « la charte est peut-être
+  // enregistrée » se disait, alors qu'aucune écriture de la charte n'était partie. Le logo peut-être arrivé se dit, rien ne se retire.
+  it('l’envoi du logo coupé au milieu : la charte pas écrite, le logo peut-être arrivé dit, rien de retiré', async () => {
+    faux.erreurEnvoi = { message: 'TypeError: Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await choisirUnLogo()
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+      expect(faux.misesAJour).toEqual([])
+      expect(faux.retraits).toEqual([])
+      expect(screen.getByText(/La connexion à internet s’est coupée/).textContent).toBe(
+        'La connexion à internet s’est coupée. La charte n’est pas enregistrée ; faute de réponse, on ne sait pas si le logo envoyé est '
+        + 'arrivé : s’il l’est, il reste dans l’espace du cabinet, sans charte qui le désigne.',
+      )
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
   it('« Retirer le logo » : la ligne d’abord ; refusée, le fichier reste', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     faux.cabinet = cabinet()

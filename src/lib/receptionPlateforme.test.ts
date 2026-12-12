@@ -37,6 +37,7 @@ const etat = {
   lectureHashRefusee: false,
   cacheTauxRefuse: false,
   uploadRefuse: new Set<string>(),
+  uploadCoupe: new Set<string>(),
   insertErreur: null as { code: string; message: string } | null,
   /** Le stockage répond sans erreur mais ne rend rien retiré (DEPOT-CABINET-Q1) : les fichiers restent. */
   retraitMuet: false,
@@ -159,6 +160,7 @@ vi.mock('./supabase', async () => {
           // (bornesStockageClient.test.ts) — c'est ce type-là que le stockage juge contre les bornes du seau.
           upload: async (chemin: string, blob: Blob) => {
             journal.uploads.push({ chemin, type: blob.type, taille: blob.size })
+            if ([...etat.uploadCoupe].some((m) => chemin.includes(m))) return { error: { message: 'TypeError: Failed to fetch' } }
             return { error: [...etat.uploadRefuse].some((m) => chemin.includes(m)) ? { message: 'stockage plein' } : null }
           },
           remove: async (chemins: string[]) => {
@@ -262,6 +264,7 @@ beforeEach(() => {
   etat.lectureHashRefusee = false
   etat.cacheTauxRefuse = false
   etat.uploadRefuse = new Set()
+  etat.uploadCoupe = new Set()
   etat.insertErreur = null
   etat.retraitMuet = false
   etat.noteRefusee = null
@@ -815,6 +818,48 @@ describe('importerFlux', () => {
     expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-2.xml' })))).toMatchObject({ statut: 'echec', definitif: false })
     expect(journal.retraits).toEqual([[expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.txt$/)]])
     expect(journal.inserts).toEqual([])
+  })
+
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, après l'import en lot) : le fichier a pu arriver sans que sa réponse revienne.
+  // L'issue le dit — jamais « n'a pas pu être déposée » —, rien n'est retiré de ce qu'on ne sait pas arrivé, et aucune ligne n'est tentée.
+  it('l’original coupé à l’envoi : l’issue incertaine dite, rien de retiré, aucune ligne', async () => {
+    etat.uploadCoupe = new Set(['.txt'])
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-1.xml' })))).toMatchObject({
+        statut: 'echec', definitif: false,
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il '
+          + 'reste dans le dossier, sans pièce ni document qui le désigne.',
+      })
+      expect(journal.retraits).toEqual([])
+      expect(journal.inserts).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('la version lisible coupée à l’envoi : l’original repart, la lisible peut-être arrivée se dit', async () => {
+    etat.uploadCoupe = new Set(['.pdf'])
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-2.xml' })))).toMatchObject({
+        statut: 'echec', definitif: false,
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il '
+          + 'reste dans le dossier, sans pièce ni document qui le désigne.',
+      })
+      // L'original, seul sûrement arrivé, repart ; la version lisible ne se retire pas.
+      expect(journal.retraits).toEqual([[expect.stringMatching(/^d1\/\d+-[0-9a-f]{32}\.txt$/)]])
+      expect(journal.inserts).toEqual([])
+      // L'original resté au stockage se dit aussi.
+      etat.retraitMuet = true
+      expect(await importerFlux(ctx(), deposer(flux({ nom: 'FA-3.xml' })))).toMatchObject({
+        message: 'La connexion à internet s’est coupée. Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni '
+          + 'document qui le désigne ; faute de réponse, on ne sait pas non plus si sa version lisible est arrivée : si elle l’est, elle '
+          + 'reste dans le dossier, sans pièce qui la désigne.',
+      })
+    } finally {
+      console_.mockRestore()
+    }
   })
 
   it('une facture importée entre-temps : déjà là, et ses fichiers repartent', async () => {

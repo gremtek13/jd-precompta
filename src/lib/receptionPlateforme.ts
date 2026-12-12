@@ -558,6 +558,16 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
   }
   const { error: erreurDepot } = await supabase.storage.from('pieces').upload(chemin, depotOriginal.corps, { upsert: false })
   if (erreurDepot) {
+    // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le fichier a pu
+    // arriver sans que sa réponse revienne, et aucune ligne ne le désigne. Rien ne le retire — on ne retire jamais sur une issue
+    // inconnue — et l'issue le dit, au lieu de la phrase commune d'une coupure.
+    if (estUneCoupureDuReseau(erreurDepot)) {
+      console.error(`[receptionPlateforme] l'envoi de ${chemin} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+      return {
+        statut: 'echec', flux, definitif: false,
+        message: avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, fichierLaisseAuCabinet('envoi_sans_reponse', 1)),
+      }
+    }
     return { statut: 'echec', flux, definitif: false, message: messageErreur(erreurDepot, 'La facture n’a pas pu être déposée.') }
   }
   if (depotLisible && cheminLisible) {
@@ -565,6 +575,16 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
     if (erreurLisible) {
       // Aucune ligne n'a été tentée : l'original ne désigne rien, il repart — et son retrait se vérifie.
       const laisse = await retirerLesDeposes([chemin], ctx.dossierId)
+      // La version lisible coupée à l'envoi a pu arriver : elle ne se retire pas (une issue inconnue), et l'issue le dit.
+      if (estUneCoupureDuReseau(erreurLisible)) {
+        console.error(`[receptionPlateforme] l'envoi de ${cheminLisible} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+        return {
+          statut: 'echec', flux, definitif: false,
+          message: avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, laisse === null
+            ? fichierLaisseAuCabinet('envoi_sans_reponse', 1)
+            : `${laisse} ; faute de réponse, on ne sait pas non plus si sa version lisible est arrivée : si elle l’est, elle reste dans le dossier, sans pièce qui la désigne`),
+        }
+      }
       return {
         statut: 'echec', flux, definitif: false,
         message: avecLeFichierLaisse(messageErreur(erreurLisible, 'Sa version lisible n’a pas pu être déposée.'), laisse),

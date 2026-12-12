@@ -1,4 +1,3 @@
-import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deposerEtPublierUnDocument } from './documentsEtDemandesEcriture'
@@ -122,6 +121,26 @@ describe('le fichier d’une publication refusée', () => {
     faux.erreurDeLaBase = { message: 'Failed to fetch' }
     const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
     expect(faux.retraits).toEqual([])
-    expect(issue).toEqual({ ok: false, message: `Le document n’est pas publié : ${COUPURE_AVANT_LA_REPONSE} Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.` })
+    // Une coupure ne dit pas « n’est pas publié » : elle ne le sait pas (relecture du 12/12/2026).
+    expect(issue).toEqual({ ok: false, message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' })
+  })
+
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : le fichier a pu arriver dans le seau sans que sa
+  // réponse revienne. L'échec le dit — jamais « n’est pas déposé » —, rien ne se retire, rien ne se publie.
+  it('un envoi coupé : le fichier peut-être arrivé se dit, rien de retiré, rien de publié', async () => {
+    faux.erreurDuDepot = { message: 'TypeError: Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
+      expect(issue).toEqual({
+        ok: false,
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il '
+          + 'reste dans le dossier, sans pièce ni document qui le désigne.',
+      })
+      expect(faux.appels).toEqual([])
+      expect(faux.retraits).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
   })
 })

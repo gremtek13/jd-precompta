@@ -6,7 +6,7 @@ import { signalerMajBranding } from '../lib/branding'
 import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import type { Cabinet } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
-import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../lib/coupureDuReseau'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../lib/coupureDuReseau'
 import { motifDeLaLecture } from '../lib/motifAuClient'
 import { retirerFichiers } from '../lib/stockage'
 import { POLICES_CABINET } from '../lib/polices'
@@ -156,7 +156,17 @@ export default function CabinetBrandingPage() {
         if ('refus' in pret) throw new Error(`Ce logo n’est pas pris : ${pret.refus.message}.`)
         const chemin = `${monCabinetId}/logo-${Date.now()}.${extensionDuLogo(pret.type)}`
         const { error: uploadError } = await supabase.storage.from('cabinet-logos').upload(chemin, pret.corps)
-        if (uploadError) throw uploadError
+        if (uploadError) {
+          // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le logo a pu
+          // arriver sans que sa réponse revienne, et la charte n'a pas été tentée — « la charte est peut-être enregistrée » le
+          // laissait croire. Rien ne le retire (une issue inconnue), et l'erreur le dit.
+          if (estUneCoupureDuReseau(uploadError)) {
+            console.error(`[CabinetBranding] l'envoi de ${chemin} est resté sans réponse : le logo a peut-être été reçu, sans charte qui le désigne`)
+            throw new Error(`${CONNEXION_COUPEE_EN_TETE}. La charte n’est pas enregistrée ; faute de réponse, on ne sait pas si le logo `
+              + 'envoyé est arrivé : s’il l’est, il reste dans l’espace du cabinet, sans charte qui le désigne.')
+          }
+          throw uploadError
+        }
         nouveauLogo = chemin
         logoStoragePath = chemin
       }

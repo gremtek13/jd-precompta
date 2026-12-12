@@ -27,6 +27,7 @@ import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from '../../lib/cheminDuDossier'
 import { refusRenduParLaBase, retirerEtVerifier, retirerFichiers } from '../../lib/stockage'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { fichiersQuiPeuventPartir } from '../../lib/fichierEncoreDesigneLecture'
 import { fichierAMontrer, fichiersDeLaPiece } from '../../lib/fichiersPiece'
 import { ouvrirJustificatif } from '../../lib/depot'
@@ -636,7 +637,16 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
     const path = cleDuFichierDepose(dossierId, Date.now(), pret.type)
     const { error } = await supabase.storage.from('pieces').upload(path, pret.corps)
-    if (error) throw error
+    if (error) {
+      // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le fichier a pu
+      // arriver sans que sa réponse revienne, et aucune ligne n'a été tentée — la phrase commune d'une coupure la laissait croire
+      // peut-être écrite. Rien ne le retire (une issue inconnue), et l'erreur le dit.
+      if (estUneCoupureDuReseau(error)) {
+        console.error(`[FichePiece] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+        throw new Error(avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, fichierLaisseAuCabinet('envoi_sans_reponse', 1)))
+      }
+      throw error
+    }
     return path
   }
 

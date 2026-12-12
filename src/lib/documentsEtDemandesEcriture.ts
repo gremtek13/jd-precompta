@@ -6,6 +6,7 @@ import { empreinteSha256 } from './logoDesFactures'
 import { finDePhrase, messageErreur } from './messageErreur'
 import { avecLeFichierLaisse, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { supabase } from './supabase'
 import type { DocumentDuCabinet } from './documentsEtDemandesVue'
 
@@ -49,6 +50,13 @@ export async function deposerEtPublierUnDocument(
     upsert: false, contentType: pret.type,
   })
   if (erreurDuDepot) {
+    // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot, lib/importFichiers.ts) : le fichier a pu
+    // arriver dans le seau sans que sa réponse revienne, et aucune ligne ne le désigne. Rien ne le retire (une issue inconnue), et
+    // l'échec le dit — « n'est pas déposé » l'affirmait.
+    if (estUneCoupureDuReseau(erreurDuDepot)) {
+      console.error(`[documents du cabinet] l'envoi de ${chemin} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+      return { ok: false, message: avecLeFichierLaisse(CONNEXION_COUPEE_EN_TETE, fichierLaisseAuCabinet('envoi_sans_reponse', 1)) }
+    }
     return { ok: false, message: `Le fichier n’est pas déposé : ${finDePhrase(messageErreur(erreurDuDepot, 'refus du stockage'))}` }
   }
   const { data, error } = await supabase.rpc('publier_document_du_cabinet', {
@@ -57,7 +65,10 @@ export async function deposerEtPublierUnDocument(
   })
   if (error) {
     const refus = `Le document n’est pas publié : ${messageErreur(error, 'refus de la base')}`
-    if (!refusRenduParLaBase(error)) return { ok: false, message: avecLeFichierLaisse(refus, PUBLICATION_INCERTAINE) }
+    // Une coupure ne dit pas « n'est pas publié » : la suite dit déjà l'issue inconnue.
+    if (!refusRenduParLaBase(error)) {
+      return { ok: false, message: avecLeFichierLaisse(estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : refus, PUBLICATION_INCERTAINE) }
+    }
     const bilan = await retirerEtVerifier('documents-cabinet', [chemin], 'publication d’un document du cabinet', dossierId)
     return { ok: false, message: avecLeFichierLaisse(refus, bilan.restes.length > 0 ? fichierLaisseAuCabinet('reste', 1) : null) }
   }

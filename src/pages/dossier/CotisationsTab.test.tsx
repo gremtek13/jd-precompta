@@ -1090,6 +1090,23 @@ describe('CotisationsTab — les bornes du seau', () => {
       .toMatch(/^La connexion à internet s’est coupée\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
   })
 
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : l'avis a pu arriver au stockage sans que sa
+  // réponse revienne. « Relisez la liste » y renvoyait, où il n'est jamais (aucune ligne) ; la phrase commune du dépôt du cabinet
+  // le dit resté sans document qui le désigne. Rien ne se retire, aucune ligne n'est tentée.
+  it('un envoi de l’avis coupé au milieu : le fichier peut-être arrivé dit, rien de retiré, aucune ligne', async () => {
+    faux.erreurEnvoi = { message: 'TypeError: Failed to fetch' }
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => { fireEvent.change(champDeDepot(), { target: { files: [new File(['jpeg'], 'avis.jpg', { type: '' })] } }) })
+    expect(faux.envois).toHaveLength(1)
+    expect(faux.retraits).toEqual([])
+    expect(faux.insertions.filter((i) => i.table === 'documents_divers')).toEqual([])
+    expect(document.querySelector('.error-text')?.textContent).toBe(
+      'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il reste '
+      + 'dans le dossier, sans pièce ni document qui le désigne.',
+    )
+  })
+
   // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.
   it('la base refuse la ligne de l’avis et le stockage ne retire rien : l’erreur dit le fichier resté', async () => {
     faux.erreurInsertion = { code: '42501', message: 'permission denied' }

@@ -3,6 +3,7 @@ import type { ValeurAnnee } from '../../components/AnneeTabs'
 import { supabase } from '../../lib/supabase'
 import { formatDate, formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import {
   ETATS_REPLIABLES, LIBELLE_ETAT_SOURCE, LIBELLE_GESTE, RIEN_DE_DEPLIE, affichageDesSources, argumentsDuChoix, argumentsDuGeste, boutonDuRepli,
   choixInchange, compteSaisi, confirmationDuChoix, confirmationDuGeste, phraseDesAutresExercices, phraseDuRepli, refusDuChoix,
@@ -98,6 +99,19 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
   const lus = etats?.etat === 'lus' ? etats : null
   const gestesPermis = lus !== null && motifIncomplet === null && !relecture
 
+  // UN GESTE COUPÉ SE RELIT (relecture du 12/12/2026) : la fonction a pu écrire sans que sa réponse revienne, et la source
+  // garderait son état d'avant — « à écrire » sur une écriture peut-être passée. Relue avant de relâcher le verrou, comme après un
+  // succès ; sans risque, les trois fonctions REMPLACENT ce qu'elles écrivent (un nouveau clic ne double rien). Un refus rendu par
+  // la base ne relit rien : rien n'a changé. La relecture ne lève pas ici : son échec se dit par l'onglet, qui la porte.
+  async function relireApresUneCoupure(e: unknown) {
+    if (!estUneCoupureDuReseau(e)) return
+    try {
+      await relire()
+    } catch (raison) {
+      console.error('[VentesFactureesEcritures] la relecture après un geste coupé a échoué :', messageErreur(raison, 'sans motif'))
+    }
+  }
+
   // Le relâchement, dans le `finally` de chaque geste ; la POSE est écrite dans chacun, avant son premier `await`.
   function relacher(cle: string) {
     gestesEnCours.current.delete(cle)
@@ -119,6 +133,7 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
       await relire()
     } catch (e) {
       setErreur(messageErreur(e, `${s.geste === 'retirer' ? 'Le retrait' : 'L’écriture'} de ${s.nom} n’a pas pu se faire.`))
+      await relireApresUneCoupure(e)
     } finally {
       relacher(s.cle)
     }
@@ -142,6 +157,7 @@ export default function VentesFactureesEcritures({ etats, annee, motifIncomplet,
       ouvrirLeChangement(s.cle, false)
     } catch (e) {
       setErreur(messageErreur(e, `Le compte de contrepartie de ${s.nom} n’a pas pu être ${choix.geste === 'changer' ? 'changé' : 'choisi'}.`))
+      await relireApresUneCoupure(e)
     } finally {
       relacher(s.cle)
     }

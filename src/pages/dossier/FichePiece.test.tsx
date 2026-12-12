@@ -55,6 +55,8 @@ const faux = vi.hoisted(() => ({
   retraits: [] as string[][],
   // Le stockage rend une liste vide, sans erreur, au retrait : il ne retire rien (DEPOT-EDGE-Q1).
   retraitSansEffet: false,
+  // Ce que le stockage rend à l'envoi : rien (accepté) par défaut, ou l'erreur qu'un test lui fait rendre.
+  erreurEnvoi: null as { message: string } | null,
   // Les lectures automatiques demandées — chacune FACTURÉE (OCR puis citation) —, la porte qui retient leur réponse, et
   // l'échec qu'un test peut leur faire rendre.
   extractions: 0,
@@ -179,7 +181,7 @@ vi.mock('../../lib/supabase', () => ({
         upload: (chemin: string, corps?: Blob) => {
           faux.uploads.push(chemin)
           faux.typesDeposes.push(corps?.type ?? '(aucun corps)')
-          return Promise.resolve({ error: null })
+          return Promise.resolve({ error: faux.erreurEnvoi })
         },
         createSignedUrl: (chemin: string) => {
           faux.cheminsSignes.push(chemin)
@@ -228,6 +230,7 @@ vi.mock('../../lib/extraction', () => ({
 
 function monter() {
   faux.retraitSansEffet = false
+  faux.erreurEnvoi = null
   faux.inserts = []
   faux.uploads = []
   faux.typesDeposes = []
@@ -352,6 +355,28 @@ describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
     expect(faux.retraits).toEqual([[faux.uploads[0]]])
     expect(screen.getByText(/Refusée par la policy/).textContent)
       .toMatch(/Le fichier envoyé n’a pas pu être retiré : il reste dans le dossier, sans pièce ni document qui le désigne\.$/)
+  })
+
+  // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : le fichier a pu arriver au stockage sans que
+  // sa réponse revienne. La phrase commune d'une coupure (« un enregistrement a peut-être abouti ») laissait croire la pièce peut-être
+  // écrite ; aucune ligne n'a été tentée. Le fichier peut-être arrivé se dit, rien ne se retire.
+  it('un envoi du fichier coupé au milieu : le fichier peut-être arrivé dit, aucune ligne tentée, rien de retiré', async () => {
+    faux.retraits = []
+    const bouton = monter()
+    faux.erreurEnvoi = { message: 'TypeError: Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      await act(async () => { bouton.click() })
+      expect(faux.uploads).toHaveLength(1)
+      expect(faux.inserts).toEqual([])
+      expect(faux.retraits).toEqual([])
+      expect(screen.getByText(/La connexion à internet s’est coupée/).textContent).toBe(
+        'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il reste '
+        + 'dans le dossier, sans pièce ni document qui le désigne.',
+      )
+    } finally {
+      console_.mockRestore()
+    }
   })
 
   // Le second chemin d'enregistrement de la même fiche, et il porte le MÊME verrou — un test qui

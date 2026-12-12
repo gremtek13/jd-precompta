@@ -1,6 +1,6 @@
 import { AUCUNE_PIECE_CITEE } from '../../lib/facturesSources'
-import { fireEvent, render, screen, within } from '@testing-library/react'
-import { describe, expect, it, vi } from 'vitest'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { etatsDesVentesFacturees, type EtatsDesVentes, type LigneDuBrouillonLue } from '../../lib/ecrituresVentesFactureesEcran'
 import { lignesAuBrouillon } from '../../lib/ecrituresVentesFacturees'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
@@ -9,9 +9,9 @@ import VentesFactureesEcritures from './VentesFactureesEcritures'
 // LA SECTION SEULE (étape VF4c1), sur des états que l'on fixe : le câblage de l'onglet est éprouvé par
 // EcrituresTab.ventesFacturees.test.tsx ; ici, ce que l'onglet ne peut pas produire sur des lectures qui se tiennent — un
 // geste que la base refuserait. Le refus se DIT avant le clic, le bouton est grisé, et rien ne part. Données FICTIVES.
-const faux = vi.hoisted(() => ({ rpcs: [] as string[] }))
+const faux = vi.hoisted(() => ({ rpcs: [] as string[], erreur: null as { message: string; code?: string } | null }))
 vi.mock('../../lib/supabase', () => ({
-  supabase: { rpc: (nom: string) => { faux.rpcs.push(nom); return Promise.resolve({ data: null, error: null }) } },
+  supabase: { rpc: (nom: string) => { faux.rpcs.push(nom); return Promise.resolve({ data: null, error: faux.erreur }) } },
 }))
 
 function etats(): Extract<EtatsDesVentes, { etat: 'lus' }> {
@@ -81,6 +81,30 @@ describe('la section des ventes facturées, seule', () => {
   it('sans refus, le même état offre son geste', () => {
     render(<VentesFactureesEcritures etats={etats()} annee="toutes" motifIncomplet={null} relecture={false} relire={async () => {}} lettrageDesFactures={new Map()} />)
     expect(screen.getByRole('button', { name: 'Écrire' }).hasAttribute('disabled')).toBe(false)
+  })
+})
+
+// UN GESTE COUPÉ (relecture du 12/12/2026) : la fonction a pu écrire sans que sa réponse revienne, et la section gardait l'état d'avant
+// — « à écrire » sur une source peut-être écrite. La section se relit après une coupure (les fonctions remplacent : un nouveau clic
+// ne double rien), et la coupure se dit en français. Un refus rendu par la base ne relit rien : rien n'a changé.
+describe('un geste coupé se relit', () => {
+  afterEach(() => { faux.erreur = null; faux.rpcs = []; vi.restoreAllMocks() })
+
+  it('une coupure : la section relue, la coupure dite en français ; un refus rendu : aucune relecture', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const relire = vi.fn(async () => {})
+    faux.erreur = { message: 'TypeError: Failed to fetch' }
+    render(<VentesFactureesEcritures etats={etats()} annee="toutes" motifIncomplet={null} relecture={false} relire={relire} lettrageDesFactures={new Map()} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Écrire' })) })
+    expect(faux.rpcs).toEqual(['ecrire_vente_facturee'])
+    expect(relire).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/La connexion à internet s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+
+    faux.erreur = { message: 'La source n’est pas à écrire.', code: 'P0001' }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Écrire' })) })
+    expect(relire).toHaveBeenCalledTimes(1)
+    expect(screen.getByText(/La source n’est pas à écrire\./)).toBeTruthy()
   })
 })
 

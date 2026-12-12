@@ -679,6 +679,26 @@ describe.each(['cabinet', 'client'] as const)('poser ou changer le logo : le fic
     expect(faux.versions).toHaveLength(2)
   })
 
+  // UN ENVOI DU FICHIER COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : « ce geste est peut-être
+  // enregistré » se disait alors qu'aucune version n'avait été tentée. Le fichier peut-être arrivé se dit, aucune version ne part.
+  it('un dépôt du fichier coupé au milieu : le fichier peut-être arrivé dit, aucune version, jamais le message du navigateur', async () => {
+    faux.erreurDepot = { message: 'TypeError: Failed to fetch' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      monter(espace)
+      await screen.findByAltText('Logo des factures')
+      await choisir(png(OCTETS_B))
+      await act(async () => { fireEvent.click(bouton('Changer le logo')) })
+      expect((await bloc().findByRole('alert')).textContent).toBe(
+        'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le fichier du logo est arrivé : s’il l’est, aucune '
+        + 'version des paramètres ne le désigne encore, et reposer le même fichier le reprendra.',
+      )
+      expect(faux.rpcs).toEqual([])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
   // Une connexion coupée sur la version (12/12/2026) : « TypeError: Load failed » se recopiait dans la phrase du dépôt, alors que
   // la version a pu s'écrire. La phrase de `refusDUnGesteDesVentes`, tutoyée au client.
   it('un dépôt réussi dont la version part sans réponse (connexion coupée) : la coupure dite, jamais le message du navigateur', async () => {
