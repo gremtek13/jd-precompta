@@ -13,6 +13,8 @@ const faux = vi.hoisted(() => ({
   telechargements: 0,
   stockage: new Map<string, Uint8Array | null>(),
   demandes: [] as string[],
+  // Une porte par appel à `list` (la mesure du poids) : un appel qui en trouve une l'attend ; sans porte, il répond aussitôt.
+  portesDeLaListe: [] as Promise<void>[],
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -24,11 +26,15 @@ vi.mock('../../lib/supabase', () => ({
           const o = faux.stockage.get(chemin)
           return o ? { data: new Blob([o as Uint8Array<ArrayBuffer>]), error: null } : { data: null, error: { status: 404 } }
         },
-        list: async (repertoire: string) => ({
+        list: async (repertoire: string) => {
+          const porte = faux.portesDeLaListe.shift()
+          if (porte !== undefined) await porte
+          return {
           data: [...faux.stockage].filter(([c, o]) => o !== null && c.startsWith(`${repertoire}/`))
             .map(([c, o]) => ({ name: c.slice(repertoire.length + 1), metadata: { size: o!.length } })),
           error: null,
-        }),
+          }
+        },
       }),
     },
   },
@@ -112,9 +118,9 @@ vi.mock('../../lib/journalDesExportsLecture', () => ({
 }))
 
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
-import { REFUS_DE_LA_BASE } from '../../lib/reglagesDExport'
+import { REFUS_DE_LA_BASE, REGLAGES_PEUT_ETRE_ENREGISTRES } from '../../lib/reglagesDExport'
 import { empreinteDesLignes, EXPORT_PEUT_ETRE_NOTE, REFUS_DE_LA_BASE as REFUS_DU_JOURNAL, sha256Hex } from '../../lib/journalDesExports'
-import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
+import { COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE } from '../../lib/coupureDuReseau'
 import type { ExportVersUnLogiciel as ExportNote, ReglagesDExport } from '../../lib/types'
 
 const ENTETE = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\t'
@@ -161,6 +167,7 @@ beforeEach(() => {
   faux.fichiers = []
   faux.telechargements = 0
   faux.demandes = []
+  faux.portesDeLaListe = []
   faux.stockage = new Map([['d1/1787-Facture Mme Dupont.pdf', PDF], ['d1/1788-Telephone.pdf', null]])
   URL.createObjectURL = (b: Blob | MediaSource) => {
     const blob = b as Blob
@@ -299,6 +306,29 @@ describe('l’export vers un logiciel comptable, à l’écran', () => {
     ])
     expect(lignes[1][10]).toBe('Fournitures — été')
     expect(screen.getByRole('status').textContent).toMatch(/Fichier téléchargé : 2 écritures, 4 lignes/)
+  })
+
+  it('une relecture de l’onglet revenue en partie, l’aperçu ouvert : rien ne part, même au second clic, et l’écran dit pourquoi', async () => {
+    // Relecture adverse du 12/12/2026 : l'aperçu ouvert, une relecture de l'onglet revient en partie. Le premier clic disait
+    // « les écritures ont changé » et ADOPTAIT le FEC amputé comme aperçu ; le second le téléchargeait.
+    const FEC_AMPUTE = [ENTETE,
+      ligne('AC00001', '606100', REF, 'Fournitures — été', '100,00', '0,00'),
+      ligne('AC00001', '512000', REF, 'Fournitures — été', '0,00', '100,00'),
+    ].join('\r\n')
+    const proprietes = {
+      utilisateur: null, exercice: { debut: '2026-01-01', fin: '2026-12-31' }, exerciceValide: false, dossierId: 'd1',
+      nomDuFec: '123456789FEC20261231.txt', pieces: PIECES,
+    }
+    const { rerender } = render(
+      <ExportVersUnLogiciel {...proprietes} indisponible={null} fec={() => ({ contenu: FEC, numerotation: NUMEROTATION })} />)
+    fireEvent.click(screen.getByRole('button', { name: /Exporter vers un logiciel comptable/ }))
+    rerender(<ExportVersUnLogiciel {...proprietes} indisponible="lecture incomplète"
+      fec={() => ({ contenu: FEC_AMPUTE, numerotation: NUMEROTATION })} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    expect(faux.telechargements).toBe(0)
+    expect(screen.getAllByRole('alert').map((a) => a.textContent).join(' ')).toMatch(/Rien ne peut partir : lecture incomplète/)
+    expect(screen.queryByText(/Les écritures ont changé depuis l’aperçu/)).toBeNull()
   })
 
   it('avec les justificatifs : combien partent, pèsent combien ; l’archive les porte sous leur référence, ce qui manque se dit', async () => {
@@ -447,6 +477,21 @@ describe('les réglages gardés du dossier, le drapeau levé (EXP-Q4 (A))', () =
     expect(screen.getByText(/version 3\) sont préremplis/)).toBeDefined()
   })
 
+  it('un enregistrement dont la réponse se perd : « peut-être enregistrés », dit même quand la relecture ne revient pas', async () => {
+    // Relecture adverse du 12/12/2026 : la phrase de la coupure vivait sous le bouton, que la relecture ratée retirait — l'écran
+    // se taisait sur un enregistrement peut-être fait.
+    reglagesDuDossier.lectures = [lus(garde()), { dossierId: 'd1', logiciel: 'acd', etat: 'illisibles', motif: COUPURE_D_UNE_LECTURE }]
+    reglagesDuDossier.issue = { ok: false, erreur: COUPURE_AVANT_LA_REPONSE }
+    await monterAvecLesReglages()
+    fireEvent.change(champ('Code du journal AC dans le logiciel'), { target: { value: 'ACH' } })
+    await act(async () => { fireEvent.click(boutonEnregistrer()) })
+    await waitFor(() => expect(reglagesDuDossier.lus).toHaveLength(2))
+    expect(screen.getByText(REGLAGES_PEUT_ETRE_ENREGISTRES)).toBeDefined()
+    expect(screen.queryByText(/n’ont pas pu être enregistrés/)).toBeNull()
+    // Ce qui est tapé reste : la relecture n'a rien rendu.
+    expect(champ('Code du journal AC dans le logiciel').value).toBe('ACH')
+  })
+
   it('une lecture ratée ou partielle ne préremplit rien, le dit, n’offre pas l’enregistrement ; l’export à la main reste possible', async () => {
     reglagesDuDossier.lectures = [{ dossierId: 'd1', logiciel: 'acd', etat: 'illisibles', motif: 'lecture incomplète' }]
     await monterAvecLesReglages()
@@ -519,6 +564,22 @@ describe('l’export par période (EXP-Q3 (A))', () => {
     await choisirLaPeriode('mois:2026-01')
     expect(periode.lectures).toBe(1)
     expect(screen.queryByText(/n’est pas couvert/)).toBeNull()
+  })
+
+  it('le poids mesuré pour une période quittée ne remplace pas celui de la période choisie', async () => {
+    // Relecture adverse du 12/12/2026 : la mesure de l'exercice entier, revenue après celle du mois choisi depuis, l'écrasait —
+    // « plus 1 fichier de taille inconnue », celui d'une pièce de février, sous l'export de janvier.
+    periode.offert = true
+    periode.couvertures = [{ ok: true, recu: () => true }]
+    let ouvrir: () => void = () => {}
+    faux.portesDeLaListe = [new Promise<void>((r) => { ouvrir = r })]
+    monter(FEC_DEUX_MOIS)
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
+    await choisirLaPeriode('mois:2026-01')
+    await act(async () => { fireEvent.click(screen.getByRole('checkbox', { name: /Avec les justificatifs/ })) })
+    await screen.findByText(/1 justificatif part,.*0 Mio\./)
+    await act(async () => { ouvrir() })
+    expect(screen.getByText(/1 justificatif part,/).textContent).not.toMatch(/taille inconnue/)
   })
 
   it('le fichier d’un mois : les lignes du fichier de l’exercice, à l’octet, sous le même en-tête', async () => {

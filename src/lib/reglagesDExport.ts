@@ -67,6 +67,13 @@ export const REFUS_DE_LA_BASE = {
 /** Ce que dit l'écran quand la fonction répond sans erreur mais sans une version lisible. */
 export const REGLAGES_NON_ENREGISTRES = 'Les réglages n’ont pas pu être enregistrés : relisez-les, puis recommencez.'
 
+/**
+ * Un enregistrement resté sans réponse (connexion coupée, relecture adverse du 12/12/2026) : la base a pu l'écrire, la réponse
+ * seule s'est perdue — ni « enregistrés », ni « n'ont pas pu être enregistrés ». La relecture qui suit le dira.
+ */
+export const REGLAGES_PEUT_ETRE_ENREGISTRES = 'La connexion à internet s’est coupée avant la réponse : les réglages sont peut-être '
+  + 'enregistrés. Refermez puis rouvrez l’export une fois le réseau revenu : la relecture le dira, avant de les enregistrer de nouveau.'
+
 /** Ce que dit l'écran quand la saisie est déjà ce que la base garde. */
 export const RIEN_A_ENREGISTRER = 'Ces réglages sont ceux que le dossier garde : rien à enregistrer.'
 

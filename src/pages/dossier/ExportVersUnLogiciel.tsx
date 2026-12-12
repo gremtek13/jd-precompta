@@ -10,7 +10,8 @@ import {
 } from '../../lib/profilsDExport'
 import {
   JOURNAUX_DE_L_APPLICATION, memesReglages, phraseDeLEnregistrement, phraseDesReglagesGardes, profilDeLaSaisie,
-  REGLAGES_D_EXPORT_PREVUS, phraseDeRienAEnregistrer, refusDeLEnregistrement, SAISIE_A_SAISIR, saisieDesReglagesGardes,
+  REGLAGES_D_EXPORT_PREVUS, REGLAGES_PEUT_ETRE_ENREGISTRES, phraseDeRienAEnregistrer, refusDeLEnregistrement, SAISIE_A_SAISIR,
+  saisieDesReglagesGardes,
   type JournalDeLApplication, type LectureDesReglagesDExport, type SaisieDesReglages,
 } from '../../lib/reglagesDExport'
 import { enregistrerLesReglagesDExport, lireLesReglagesDExport } from '../../lib/reglagesDExportLecture'
@@ -157,6 +158,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   const enregistrementEnCours = useRef(false)
   const lectureDemandee = useRef(0)
   const journalDemande = useRef(0)
+  // La mesure du poids des justificatifs prend un numéro : celle d'une période quittée, revenue après, n'écrit rien.
+  const mesureDemandee = useRef(0)
   const [ouvert, setOuvert] = useState(false)
   const [instantane, setInstantane] = useState<FecDesProfils | null>(null)
   const [profil, setProfil] = useState<ProfilDExport | ProfilAPart>('acd')
@@ -204,6 +207,9 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   /** Le FEC tel que les profils le reçoivent : celui de l'onglet ; d'un exercice validé, ses caractères hors de Windows-1252
    *  remplacés et nommés (EXPACD-Q2 (A)). Le même remplacement à chaque appel : la comparaison avant le téléchargement tient. */
   function fecDesProfils(): FecDesProfils | null {
+    // Une relecture de l'onglet revenue en partie (relecture adverse du 12/12/2026) : le FEC qu'elle calculerait est amputé, et
+    // rien ne s'en tire — ni un aperçu, ni la comparaison d'avant le téléchargement, ni le fichier d'un profil.
+    if (indisponible !== null) return null
     const brut = fec()
     if (brut === null) return null
     if (!exerciceValide) return { ...brut, brutValide: null }
@@ -310,6 +316,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   function changerLaPeriode(choix: ChoixDeLaPeriode) {
     setChoixDeLaPeriode(choix)
     setAvecJustificatifs(false)
+    mesureDemandee.current++
     setPoids('a_mesurer')
     setFait(null)
     // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
@@ -335,12 +342,19 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     setEnregistrement({ enCours: true, fait: null, erreur: null })
     try {
       const issue = await enregistrerLesReglagesDExport(dossierId, profil, saisie, versionLue)
-      setEnregistrement({ enCours: true, fait: issue.ok ? phraseDeLEnregistrement(issue.version) : null, erreur: issue.ok ? null : issue.erreur })
+      // Une réponse perdue (connexion coupée) : peut-être enregistrés, jamais « n'ont pas pu l'être » (relecture du 12/12/2026).
+      setEnregistrement({
+        enCours: true, fait: issue.ok ? phraseDeLEnregistrement(issue.version) : null,
+        erreur: issue.ok ? null : estUneCoupureDuReseau(issue.erreur) ? REGLAGES_PEUT_ETRE_ENREGISTRES : issue.erreur,
+      })
       // La liste relue : la saisie se recale sur ce que la base garde quand la ligne a changé — l'écriture faite, ou celle d'un
       // autre compte qui l'a précédée (la version refusée) ; un échec qui n'a rien changé garde ce qui est tapé.
       await lireLesReglages(profil, (lu) => lu.etat === 'lus' && (lu.gardes?.version ?? null) !== versionLue)
     } catch (e) {
-      setEnregistrement({ enCours: true, fait: null, erreur: messageErreur(e, 'l’enregistrement a été interrompu.') })
+      setEnregistrement({
+        enCours: true, fait: null,
+        erreur: estUneCoupureDuReseau(e) ? REGLAGES_PEUT_ETRE_ENREGISTRES : messageErreur(e, 'l’enregistrement a été interrompu.'),
+      })
     } finally {
       enregistrementEnCours.current = false
       setEnregistrement((e) => ({ ...e, enCours: false }))
@@ -349,9 +363,11 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
 
   async function cocherLesJustificatifs(coche: boolean) {
     setAvecJustificatifs(coche)
+    const demande = ++mesureDemandee.current
     if (!coche || justificatifs === null) return
     setPoids('en_cours')
-    setPoids(await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre))
+    const mesure = await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre)
+    if (demande === mesureDemandee.current) setPoids(mesure)
   }
 
   /**
@@ -389,6 +405,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
     setFait(null)
     setEnCours(true)
     try {
+      if (indisponible !== null) { setErreur(`Rien ne peut partir : ${indisponible}.`); return }
       // Les écritures ont-elles bougé depuis l'aperçu ? Le fichier ne part que tel que l'écran l'a montré.
       const maintenant = fecDesProfils()
       if (maintenant === null || maintenant.contenu !== instantane.contenu) {
@@ -468,6 +485,10 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         Exporter vers un logiciel comptable
       </button>
       {erreur && <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>{erreur}</p>}
+      {/* L'aperçu ouvert, une relecture de l'onglet revenue en partie : rien ne part tant qu'elle n'est pas refaite en entier. */}
+      {ouvert && indisponible !== null && erreur === null && (
+        <p className="error-text" role="alert" style={{ flexBasis: '100%' }}>Rien ne peut partir : {indisponible}.</p>
+      )}
       {ouvert && horsDuPlan !== null && <p className="alerte-tva" role="note" style={{ flexBasis: '100%' }}>{horsDuPlan}</p>}
       {/* D'un exercice validé, chaque caractère remplacé se nomme avant le clic (EXPACD-Q2 (A)), sur les lignes qui partent dans
           le fichier d'ACD (REVUE-Q2 (A)) ; Quadra et le TRA nomment les leurs. */}
@@ -553,13 +574,17 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             </fieldset>
           )}
 
-          {REGLAGES_D_EXPORT_PREVUS && lus !== null && (
+          {/* L'issue d'un enregistrement se dit même quand la relecture qui le suit ne revient pas (le bouton part alors avec
+              elle) : une réponse perdue reste « peut-être enregistrés » (relecture adverse du 12/12/2026). */}
+          {REGLAGES_D_EXPORT_PREVUS && (lus !== null || enregistrement.erreur !== null || enregistrement.fait !== null) && (
             <div className="enregistrement-des-reglages">
-              <button className="btn btn-outline btn-sm" disabled={enregistrement.enCours || refusDeLaSaisie !== null || rienAEnregistrer}
-                onClick={() => { void enregistrerLesReglages() }}>
-                {enregistrement.enCours ? 'Enregistrement…' : 'Enregistrer ces réglages'}
-              </button>
-              {refusDeLaSaisie !== null && <p className="error-text">{refusDeLaSaisie}</p>}
+              {lus !== null && (
+                <button className="btn btn-outline btn-sm" disabled={enregistrement.enCours || refusDeLaSaisie !== null || rienAEnregistrer}
+                  onClick={() => { void enregistrerLesReglages() }}>
+                  {enregistrement.enCours ? 'Enregistrement…' : 'Enregistrer ces réglages'}
+                </button>
+              )}
+              {lus !== null && refusDeLaSaisie !== null && <p className="error-text">{refusDeLaSaisie}</p>}
               {/* Juste après un enregistrement réussi, « Réglages enregistrés » suffit (EXPQ4E-Q1). */}
               {refusDeLaSaisie === null && rienAEnregistrer && !enregistrement.fait && lus !== null
                 && <p className="muted">{phraseDeRienAEnregistrer(lus.gardes)}</p>}
@@ -659,7 +684,8 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
             </>
           )}
 
-          <button className="btn btn-primary btn-sm" disabled={enCours || !aExporter.ok || (avecJustificatifs && poids === 'en_cours')} onClick={exporter}>
+          <button className="btn btn-primary btn-sm"
+            disabled={enCours || indisponible !== null || !aExporter.ok || (avecJustificatifs && poids === 'en_cours')} onClick={exporter}>
             {enCours ? 'Export…' : avecJustificatifs ? 'Télécharger l’archive' : 'Télécharger le fichier'}
           </button>
         </div>
@@ -1227,6 +1253,8 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
   exerciceValide: boolean
 }) {
   const exportDelimiteEnCours = useRef(false)
+  // La mesure du poids des justificatifs prend un numéro : celle d'une période quittée, revenue après, n'écrit rien.
+  const mesureDelimiteDemandee = useRef(0)
   const [prereglage, setPrereglage] = useState('')
   const [separateur, setSeparateur] = useState<SeparateurDelimite | null>(null)
   const [encodage, setEncodage] = useState<EncodageDelimite | null>(null)
@@ -1328,6 +1356,7 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
   function changerLaPeriode(choix: ChoixDeLaPeriode) {
     setChoixDeLaPeriode(choix)
     setAvecJustificatifs(false)
+    mesureDelimiteDemandee.current++
     setPoids('a_mesurer')
     oublierLeFait()
     // Une lecture, pas une écriture : deux choix rapprochés liraient deux fois, sans rien écrire — aucun verrou.
@@ -1338,9 +1367,11 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
 
   async function cocherLesJustificatifs(coche: boolean) {
     setAvecJustificatifs(coche)
+    const demande = ++mesureDelimiteDemandee.current
     if (!coche || justificatifs === null) return
     setPoids('en_cours')
-    setPoids(await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre))
+    const mesure = await mesurerLesJustificatifs(dossierId, justificatifs.aJoindre)
+    if (demande === mesureDelimiteDemandee.current) setPoids(mesure)
   }
 
   async function exporter() {
