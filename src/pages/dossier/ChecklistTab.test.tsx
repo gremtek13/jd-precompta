@@ -101,6 +101,8 @@ const faux = vi.hoisted(() => ({
   refusMajInfos: null as string | null,
   // La lecture des relevés qui ne bouclent pas échoue : la Vue d'ensemble la lit vide, best-effort, et le journalise.
   relevesIllisibles: false,
+  // La recherche des doublons de contenu échoue : de même, lue vide et journalisée.
+  doublonsIllisibles: false,
   // L'état de la facture électronique que rend la base à la carte du cabinet (étape A6b2), ou son refus ; les fonctions appelées.
   etatFE: null as unknown,
   refusEtatFE: null as string | null,
@@ -222,7 +224,12 @@ vi.mock('../../lib/controlesReleves', () => ({
     return []
   },
 }))
-vi.mock('../../lib/doublonsTexte', () => ({ chargerDoublonsDeTexte: async () => [] }))
+vi.mock('../../lib/doublonsTexte', () => ({
+  chargerDoublonsDeTexte: async () => {
+    if (faux.doublonsIllisibles) throw new Error('lecture des doublons refusée')
+    return []
+  },
+}))
 // La carte P10, « Espace client : ce qui a bougé » (étape B9b), a sa lecture à elle et son propre test
 // (CarteEspaceClient.test.tsx) : doublée ici, ses lectures des tables de la vente ne se comptent pas dans celles de l'onglet.
 vi.mock('./CarteEspaceClient', () => ({ default: () => <section aria-label="Espace client (doublée)" /> }))
@@ -315,6 +322,7 @@ function poser(pieces: {
   faux.tronquees = new Set(pieces.tronquees ?? [])
   faux.refusMajInfos = null
   faux.relevesIllisibles = false
+  faux.doublonsIllisibles = false
   faux.etatFE = ETAT_FICTIF
   faux.refusEtatFE = null
   faux.rpcs = []
@@ -2804,6 +2812,39 @@ describe('ChecklistTab — ses lectures, sorties de l’écran', () => {
     journal.mockRestore()
   })
 
+  // Le silence d'une lecture best-effort se DIT (relecture adverse du câblage, 12/12/2026) : des contrôles des relevés ou des
+  // doublons illisibles taisaient leurs points, et la liste disait « Rien à signaler — aucune anomalie détectée », la tuile
+  // « rien à signaler », pastille verte, sans un mot à l'écran.
+  it('des relevés incohérents illisibles : ni « rien à signaler » ni pastille verte, et la phrase le dit', async () => {
+    poser({})
+    faux.relevesIllisibles = true
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
+    monter()
+    expect(await screen.findByText(/Les contrôles des relevés bancaires n’ont pas pu être lus/)).toBeDefined()
+    expect(screen.queryByText(/Rien à signaler pour l'instant/)).toBeNull()
+    expect(screen.queryByText('rien à signaler')).toBeNull()
+    journal.mockRestore()
+  })
+
+  it('des doublons de contenu illisibles : ni « rien à signaler » ni pastille verte, et la phrase le dit', async () => {
+    poser({})
+    faux.doublonsIllisibles = true
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
+    monter()
+    expect(await screen.findByText(/Les documents déposés plusieurs fois n’ont pas pu être cherchés/)).toBeDefined()
+    expect(screen.queryByText(/Rien à signaler pour l'instant/)).toBeNull()
+    expect(screen.queryByText('rien à signaler')).toBeNull()
+    journal.mockRestore()
+  })
+
+  it('des paramètres des cotisations lus en partie : « Paramétrage à compléter » n’affirme pas « Rien à compléter »', async () => {
+    poser({ tronquees: ['parametres_des_cotisations'] })
+    monter()
+    expect(await screen.findByText(/^Relevés \d{4}$/)).toBeDefined()
+    expect(screen.queryByText(/^Rien à compléter —/)).toBeNull()
+    expect(screen.getByText(/Rien à compléter dans ce qui a pu être lu/)).toBeDefined()
+  })
+
   it('les natures d’immobilisation tronquées allument le bandeau des données du dossier', async () => {
     poser({ tronquees: ['natures_immobilisation'] })
     monter()
@@ -3860,6 +3901,68 @@ describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
     await screen.findByText(/^Relevés \d{4}$/)
     expect(screen.queryAllByText(/^Rien à (signaler pour l'instant|compléter)/).length).toBeGreaterThan(0)
     expect(screen.queryAllByText(/dans ce qui a pu être lu/)).toHaveLength(0)
+  })
+
+  // LES TUILES ET LE GRAPHIQUE SUR UNE LECTURE PARTIELLE (relecture adverse du câblage, 12/12/2026, après celle du matin) : la tuile
+  // « Anomalies » se taisait déjà ; « Pièces à valider » disait « aucune pièce en attente », pastille verte, d'une pile lue en
+  // partie, « Trésorerie » un solde tiré d'un brouillon lu en partie, le graphique « Aucune écriture bancaire générée », et
+  // « Relevés » un compte de mois reçus d'un relevé lu en partie.
+  const tuile = (libelle: string | RegExp) => (screen.getByText(libelle).closest('.kpi') as HTMLElement)
+
+  it('« Pièces à valider » ne dit ni « aucune » ni un compte d’une pile lue en partie', async () => {
+    poser({ tronquees: ['pieces:a_valider'] })
+    monter()
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    const t = tuile('Pièces à valider')
+    expect(t.textContent).not.toMatch(/aucune pièce en attente/)
+    expect(t.querySelector('.kpi-valeur')?.textContent).toBe('—')
+    expect(t.className).toContain('kpi-neutral')
+    expect(t.textContent).toMatch(/lues en partie/)
+  })
+
+  it('« Trésorerie » ne tire aucun solde, et le graphique n’affirme rien, d’un brouillon lu en partie', async () => {
+    poser({
+      ecritures: [{
+        id: 'e1', dossier_id: 'dossier-de-test', piece_id: 'p1', ligne_bancaire_id: 'l1', date: '2026-02-10',
+        compte: '512000', libelle: 'Prélèvement', montant: 300, sens: 'credit', statut: 'brouillon', created_at: '2026-02-10T00:00:00Z',
+      }],
+      tronquees: ['ecritures_brouillon'],
+    })
+    monter()
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    const t = tuile('Trésorerie (brouillon)')
+    expect(t.querySelector('.kpi-valeur')?.textContent).toBe('—')
+    expect(t.className).toContain('kpi-neutral')
+    expect(t.textContent).toMatch(/écritures lues en partie/)
+    expect(screen.queryByText(/Aucune écriture bancaire générée/)).toBeNull()
+    expect(screen.getByText(/ce graphique ne se trace pas sur une partie/)).toBeTruthy()
+  })
+
+  it('des comptes bancaires illisibles : le graphique ne dit pas « aucune écriture bancaire »', async () => {
+    poser({ refusees: ['comptes_bancaires'] })
+    monter()
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    expect(screen.queryByText(/Aucune écriture bancaire générée/)).toBeNull()
+    expect(screen.getByText(/ce graphique ne sait pas quels comptes sont la banque/)).toBeTruthy()
+  })
+
+  it('« Relevés » ne compte aucun mois d’un relevé lu en partie', async () => {
+    poser({ tronquees: ['lignes_bancaires'] })
+    monter()
+    await screen.findByText(/n'ont pas pu être lues en entier/)
+    const t = tuile(/^Relevés \d{4}$/)
+    expect(t.querySelector('.kpi-valeur')?.textContent).toBe('—')
+    expect(t.className).toContain('kpi-neutral')
+    expect(t.textContent).toMatch(/relevé lu en partie/)
+  })
+
+  it('tout lu, les tuiles disent leur compte et le graphique son vide (garde symétrique)', async () => {
+    poser({})
+    monter()
+    await screen.findByText(/^Relevés \d{4}$/)
+    expect(tuile('Pièces à valider').textContent).toMatch(/aucune pièce en attente/)
+    expect(tuile('Trésorerie (brouillon)').textContent).toMatch(/aucune écriture bancaire/)
+    expect(screen.getByText(/Aucune écriture bancaire générée/)).toBeTruthy()
   })
 
   it('deux clics sur la coche d’un justificatif, dans le même act : une seule écriture, aucune alerte', async () => {

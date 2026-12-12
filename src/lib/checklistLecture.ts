@@ -47,6 +47,12 @@ export interface LectureDeLaChecklist extends Omit<DonneesDeLaChecklist, 'releve
   // Le motif des seules PIÈCES (validées et à valider) quand leur lecture n'est pas entière : la section « Dossier permanent » de la
   // révision ne dépend que d'elles, des documents et de ses entrées — une autre collection tronquée ne doit pas la taire.
   piecesIncompletes: string | null
+  // Les motifs des trois lectures que les tuiles de la Vue d'ensemble comptent seules (relecture adverse du 12/12/2026) : les pièces
+  // À VALIDER (« Pièces à valider »), le BROUILLON (« Trésorerie » et le graphique des encaissements), le RELEVÉ (« Relevés »).
+  // Une seule tronquée, sa tuile ne dit ni compte, ni montant, ni « aucune » : un compte ne se dit que d'une liste lue en entier.
+  piecesAValiderIncompletes: string | null
+  ecrituresIncompletes: string | null
+  releveIncomplet: string | null
   // Le motif de la seule lecture de l'INVENTAIRE (ligne 35, INV6) quand elle n'est pas entière : la section « Dossier permanent »
   // de la révision ne rapproche ses contrats de l'inventaire (R7) que sur lui — et le dit, sans se taire pour une autre collection.
   inventaireIncomplet: string | null
@@ -282,6 +288,9 @@ export async function lireLaChecklist(
       const partielle = [lectureValidees, lectureAValider].find((l) => !l.complete)
       return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
     })(),
+    piecesAValiderIncompletes: lectureAValider.complete ? null : lectureAValider.motif ?? 'lecture incomplète',
+    ecrituresIncompletes: lectureEcritures.complete ? null : lectureEcritures.motif ?? 'lecture incomplète',
+    releveIncomplet: lectureLignes.complete ? null : lectureLignes.motif ?? 'lecture incomplète',
     facturesEmises: lectureFacturesEmises.lignes,
     // Lues en partie, `lectureIncomplete` le dit : les points se signalent partiels, et la révision se tait.
     facturesSources: facturesSourcesDe(lectureFacturesEmises.lignes),
