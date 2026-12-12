@@ -31,8 +31,10 @@
 // d'authentification viennent avant elle, dans le même ordre ; un accès déjà donné sur ce dossier garde son 409. Elle ne
 // rattache pas non plus un compte qui sert à l'équipe d'un cabinet ou à l'administration de l'application (voir
 // compteDeCabinetOuSuperAdmin) : celui-là est refusé même confirmé, sans marqueur — le premier appel, lui, ne le
-// distingue d'aucun autre. Et une lecture qui dit ce compte connu ou non lit son erreur : en panne, 500, sans marqueur,
-// rien d'écrit (voir appartientDejaAuCabinet).
+// distingue d'aucun autre. Un tel compte que ce cabinet CONNAÎT — un membre de son équipe, ou le client d'un de ses
+// dossiers qui sert ailleurs — est refusé de même dès le premier appel, quel que soit l'appelant (12/12/2026). Et une
+// lecture qui dit ce compte connu ou non lit son erreur : en panne, 500, sans marqueur, rien d'écrit (voir
+// appartientDejaAuCabinet).
 //
 // Sécurité : vérifie que l'appelant est bien un administrateur du cabinet (via son propre JWT, celui
 // que le navigateur envoie normalement) avant d'utiliser la clé de service — sans ce contrôle,
@@ -68,7 +70,8 @@ function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined 
 }
 
 // Un compte Auth existant ne reçoit un accès d'ici, sans confirmation, QUE s'il a déjà une relation avec CE cabinet — un
-// client d'un de ses dossiers, ou un membre de son équipe. Le contrôle est né d'un audit de sécurité
+// client d'un de ses dossiers, ou un membre de son équipe ; ce dernier, connu, n'en reçoit pourtant pas (12/12/2026 : voir
+// compteDeCabinetOuSuperAdmin, que l'appel demande désormais pour tout compte repris). Le contrôle est né d'un audit de sécurité
 // (compte utilisateurs, Haute) : la fonction posait alors le mot de passe saisi sur le compte repris, et
 // n'importe quel email déjà inscrit ailleurs sur la plateforme (client d'un autre cabinet, comptable d'un
 // autre cabinet...) voyait son mot de passe écrasé par le premier cabinet qui le tapait — prise de
@@ -108,14 +111,15 @@ async function appartientDejaAuCabinet(
   return !!adminRow
 }
 
-// UN COMPTE QUI NE PEUT PAS ÊTRE CLIENT, même sur confirmation (23-Q2). L'application range du côté du cabinet tout compte
-// qui a une ligne dans `cabinet_admins` (AuthContext : l'espace client ne s'ouvre jamais pour lui), et les listes de
-// dossiers de cet espace se lisent par la RLS, qu'un accès client ouvre (`dossiers_select`, `pieces_select`…). Rattaché,
-// le membre d'un AUTRE cabinet — un membre de celui-ci est déjà connu, et repris comme avant — verrait donc ce dossier
-// parmi ceux de son propre cabinet, sans jamais pouvoir s'en servir en client : la confirmation lui aurait promis ce que
-// l'accès ne lui donne pas. Un super-administrateur voit déjà tous les dossiers : un accès ne lui donnerait rien. Vrai
-// pour l'un ou l'autre, faux sinon, null si l'une des deux lectures a échoué — l'appelant refuse alors : ne pas savoir,
-// ici, ne rattache pas.
+// UN COMPTE QUI NE PEUT PAS ÊTRE CLIENT, ni connu ni sur confirmation (23-Q2 ; le compte connu depuis le 12/12/2026).
+// L'application range du côté du cabinet tout compte qui a une ligne dans `cabinet_admins` (AuthContext : l'espace client
+// ne s'ouvre jamais pour lui), et la liste des dossiers de cet espace tait un dossier qu'il ne lit que par un accès client
+// (23Q2Q2Q1-Q1) ; la RLS, elle, le lui ouvre (`dossiers_select`, `pieces_select`…). Rattaché, le membre d'un AUTRE cabinet
+// verrait donc ce dossier sans jamais pouvoir s'en servir en client : la confirmation lui aurait promis ce que l'accès ne
+// lui donne pas. Le membre de CE cabinet, connu, recevait l'accès sans confirmation, et l'API lui ouvrait un dossier que
+// le chef ne lui a pas assigné (voir l'appel, plus bas) : refusé de même. Un super-administrateur voit déjà tous les
+// dossiers : un accès ne lui donnerait rien. Vrai pour l'un ou l'autre, faux sinon, null si l'une des deux lectures a
+// échoué — l'appelant refuse alors : ne pas savoir, ici, ne rattache pas.
 async function compteDeCabinetOuSuperAdmin(
   admin: ReturnType<typeof createClient>,
   userId: string,
@@ -476,17 +480,25 @@ Deno.serve(async (req: Request) => {
           rattachementAConfirmer: true,
         }, 409)
       }
-      // Confirmé : rattaché tel qu'il est, sauf un compte qui ne peut pas être client (voir compteDeCabinetOuSuperAdmin),
-      // refusé sans marqueur — confirmer de nouveau n'y changerait rien. Ce contrôle-ci lit ses erreurs.
-      const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)
-      if (particulier === null) {
-        return json({ error: "Ce compte n'a pas pu être vérifié avant son rattachement : rien n'a été écrit. Réessayez dans un instant." }, 500)
-      }
-      if (particulier) {
-        return json({
-          error: "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
-        }, 409)
-      }
+    }
+    // Connu ou confirmé : rattaché tel qu'il est, sauf un compte qui ne peut pas être client (voir
+    // compteDeCabinetOuSuperAdmin), refusé sans marqueur — confirmer de nouveau n'y changerait rien —, QUEL QUE SOIT
+    // L'APPELANT, le chef compris. Jusqu'au 12/12/2026 ce contrôle ne venait que sur la voie confirmée : un compte CONNU
+    // y échappait, et un membre de l'équipe de ce cabinet l'est (appartientDejaAuCabinet). Un membre assigné à un dossier
+    // y ouvrait donc, d'un seul appel, un accès client à un collègue que le chef n'y a pas assigné, puis lui en cochait
+    // les cases (`changer_droits_acces` ne juge que `admin_du_dossier` de l'appelant) : la branche client de la RLS
+    // ouvrait alors à ce collègue la fiche, les pièces, le relevé et les fichiers du dossier, `admin_du_dossier` restant
+    // faux pour lui — les assignations du chef contournées, joué sur une réplique. Le chef ouvre un dossier à un membre
+    // en le lui assignant (page Équipe), jamais par un accès client, que l'application ne lui montrerait pas. Un compte
+    // INCONNU garde son premier refus, qui ne le distingue d'aucun autre. Ce contrôle-ci lit ses erreurs.
+    const particulier = await compteDeCabinetOuSuperAdmin(supabaseAdmin, clientUserId)
+    if (particulier === null) {
+      return json({ error: "Ce compte n'a pas pu être vérifié avant son rattachement : rien n'a été écrit. Réessayez dans un instant." }, 500)
+    }
+    if (particulier) {
+      return json({
+        error: "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
+      }, 409)
     }
     // Repris TEL QU'IL EST, mot de passe compris (voir l'en-tête) : aucune écriture sur le compte, ni
     // ici ni plus bas. Jusqu'au 10/10/2026 le mot de passe saisi s'y posait à cet endroit, avant
