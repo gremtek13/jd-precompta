@@ -153,6 +153,15 @@ describe('la ligne du dossier devient la saisie du formulaire', () => {
     expect(colonnesEcrites(true)).toBe('siret, adresse, denomination_imprimee, rcs_ville, forme_juridique, capital')
   })
 
+  // Relecture adverse du 12/12/2026 : un SIRET recopié tel qu'il s'imprime partait avec ses espaces, que la base ne reconnaît pas
+  // (`d.siret ~ '^[0-9]{14}$'`) — le FEC et la validation le tenaient pour absent. Les blancs du milieu se retirent aussi.
+  it('le SIRET part sans aucun blanc, ceux du milieu compris, dans les deux écritures', () => {
+    const s = saisie({ siret: ' 732 829 320\u00a000074 ', adresse: '1 rue des Essais' })
+    expect(ecritureQuiPart(s, false).siret).toBe('73282932000074')
+    expect(ecritureQuiPart(s, true).siret).toBe('73282932000074')
+    expect(ecritureQuiPart(saisie({ siret: '   ' }), true).siret).toBeNull()
+  })
+
   it('refuse de juger ce qu’elle n’offre pas : sans les quatre colonnes lues, aucun refus', () => {
     expect(refusDeLIdentite(saisie({ forme: SOCIETE, capital: '12,345', denomination: 'x'.repeat(500) }), false)).toBeNull()
   })

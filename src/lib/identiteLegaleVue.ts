@@ -12,6 +12,7 @@
 // dossier n'a ni dénomination ni capital : l'écran ne les offre pas, et l'écriture ne porte alors que le SIRET et l'adresse
 // — jamais nul sur une valeur qu'on ignore (CLAUDE.md : « Lecture → formulaire → écriture de tous les champs »).
 import { sansBlancsAuxBords } from './articles'
+import { siretDuDossierAEnregistrer } from './siretDuDossier'
 import { CATEGORIES_JURIDIQUES, CATEGORIE_ENTREPRENEUR_INDIVIDUEL, categorieJuridique } from './categoriesJuridiques'
 import { formatMoney } from './format'
 import { messageErreur } from './messageErreur'
@@ -125,7 +126,8 @@ export function identiteQuiPart(s: SaisieIdentite): { identite: IdentiteRendue; 
   const capital = ei ? null : lireCapital(s.capital)
   return {
     identite: {
-      siret: texteOuNul(s.siret),
+      // Sans aucun blanc, ceux du milieu compris : la base ne reconnaît un SIRET qu'à ses chiffres (lib/siretDuDossier.ts).
+      siret: siretDuDossierAEnregistrer(s.siret),
       adresse: texteOuNul(s.adresse),
       denomination_imprimee: texteOuNul(s.denomination),
       rcs_ville: texteOuNul(s.rcsVille),

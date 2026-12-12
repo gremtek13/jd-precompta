@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { avisDuSiretDuDossier } from '../../lib/siretDuDossier'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
@@ -206,6 +207,7 @@ export default function InformationsTab({
   // Le verrou d'exécution de l'identité, en `useRef` : `savingIdentite` ne prend effet qu'au rendu suivant, et deux clics du
   // même rendu écrivaient deux fois.
   const identiteEnCours = useRef(false)
+  const avisDuSiret = avisDuSiretDuDossier(saisie.siret)
 
   // SAUV-Q1 (A) : la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée (lib/avantLaSuppression.ts),
   // et la confirmation rappelle leur date. La sauvegarde téléchargée depuis cet onglet, gardée avec son dossier (l'onglet ne se
@@ -444,7 +446,10 @@ export default function InformationsTab({
         <div className="field-row">
           <div className="field">
             <label htmlFor="identite-siret">SIRET</label>
-            <input id="identite-siret" value={saisie.siret} onChange={(e) => changerSaisie({ siret: e.target.value })} placeholder="14 chiffres" />
+            <input id="identite-siret" value={saisie.siret} onChange={(e) => changerSaisie({ siret: e.target.value })} placeholder="14 chiffres"
+              aria-describedby={avisDuSiret ? 'identite-siret-avis' : undefined} />
+            {/* Un SIRET mal formé se dit, sans retenir l'enregistrement (lib/siretDuDossier.ts). */}
+            {avisDuSiret && <span id="identite-siret-avis" className="error-text" style={{ fontSize: '0.82rem' }}>{avisDuSiret}</span>}
           </div>
         </div>
         <div className="field">

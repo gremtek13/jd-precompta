@@ -32,6 +32,8 @@ const faux = vi.hoisted(() => ({
   applications: [] as string[],
   refusApplication: null as string | null,
   retenueCreation: null as Promise<void> | null,
+  // Le refus de l'insertion du dossier (un objet nu, comme PostgREST le rend), nul sinon.
+  refusCreation: null as { message: string; code: string } | null,
   signaux: 0,
 }))
 
@@ -44,6 +46,22 @@ vi.mock('../lib/modeleDuCabinetLecture', () => ({
   appliquerLeModeleAuDossier: async (dossierId: string) => {
     faux.applications.push(dossierId)
     return faux.refusApplication ? { applique: false, refus: faux.refusApplication } : { applique: true, nombre: 1 }
+  },
+}))
+// La profession tirée du SIRET (lib/sirene.ts) : une réponse par SIRET, retenue tant que le test ne la libère pas — la fenêtre
+// où un SIRET changé reçoit la réponse d'un autre.
+const sirene = vi.hoisted(() => ({
+  reponses: {} as Record<string, { codeNaf: string; libelleNaf: string | null } | null>,
+  retenues: {} as Record<string, Promise<void>>,
+  appels: [] as string[],
+}))
+vi.mock('../lib/sirene', () => ({
+  rechercherCodeNaf: async (siret: string) => {
+    const net = siret.replace(/\D/g, '')
+    sirene.appels.push(net)
+    if (net.length !== 14) return null
+    if (sirene.retenues[net]) await sirene.retenues[net]
+    return sirene.reponses[net] ?? null
   },
 }))
 vi.mock('../lib/listeDossiers', () => ({ signalerMajDossiers: () => { faux.signaux++ } }))
@@ -60,7 +78,7 @@ vi.mock('../lib/supabase', () => ({
         insert: (ligne: unknown) => { creation = true; faux.creations.push(ligne); return chaine },
         then: (suite: (r: unknown) => unknown) => {
           if (creation) {
-            const repondre = () => ({ data: { id: 'nouveau' }, error: null })
+            const repondre = () => (faux.refusCreation ? { data: null, error: faux.refusCreation } : { data: { id: 'nouveau' }, error: null })
             return (faux.retenueCreation ? faux.retenueCreation.then(repondre) : Promise.resolve(repondre())).then(suite)
           }
           return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
@@ -100,8 +118,98 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     faux.refusApplication = null
     faux.retenueCreation = null
     faux.signaux = 0
+    faux.refusCreation = null
+    sirene.reponses = {}
+    sirene.retenues = {}
+    sirene.appels = []
   })
   afterEach(() => { faux.retenueModele = null; faux.retenueCreation = null })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : les premières minutes du premier dossier réel.
+  describe('le SIRET, le nom et la profession détectée', () => {
+    const A = '73282932000074'
+    const B = '55210055400013'
+    const siret = () => screen.getByLabelText('SIRET') as HTMLInputElement
+    const creation = () => faux.creations[0] as Record<string, unknown>
+
+    it('l’insertion refusée se dit dans la fenêtre restée ouverte, sans modèle appliqué ni liste relue, et se refait', async () => {
+      faux.refusCreation = { message: 'new row violates row-level security policy for table "dossiers"', code: '42501' }
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(1)
+      expect(faux.applications).toEqual([])
+      expect(faux.signaux).toBe(0)
+      expect(screen.getByLabelText('Nom du client')).toBeTruthy()
+      expect(document.querySelector('.error-text')?.textContent ?? '').not.toBe('')
+      faux.refusCreation = null
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(2)
+      expect(faux.applications).toEqual(['nouveau'])
+    })
+
+    it('le SIRET recopié avec ses espaces s’enregistre en chiffres seuls', async () => {
+      await monterFormulaireRempli()
+      await act(async () => { fireEvent.change(siret(), { target: { value: ' 732 829 320\u00a000074 ' } }) })
+      expect(screen.queryByText(/quatorze chiffres|clé de contrôle/)).toBeNull()
+      await act(async () => { creer()!.click() })
+      expect(creation().siret).toBe(A)
+    })
+
+    it('un SIRET de treize chiffres, ou à la clé fausse, se dit avant le clic, sans retenir la création', async () => {
+      await monterFormulaireRempli()
+      await act(async () => { fireEvent.change(siret(), { target: { value: '7328293200007' } }) })
+      expect(screen.getByText(/^Un SIRET a quatorze chiffres ; celui-ci en a 13/)).toBeTruthy()
+      await act(async () => { fireEvent.change(siret(), { target: { value: '73282932000075' } }) })
+      expect(screen.getByText(/^La clé de contrôle de ce SIRET ne correspond pas/)).toBeTruthy()
+      expect(creer()!.disabled).toBe(false)
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(1)
+    })
+
+    it('un nom fait de blancs ne crée rien et le dit ; un nom bordé de blancs part sans eux', async () => {
+      await monterFormulaireRempli()
+      await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: '   ' } }) })
+      await act(async () => { fireEvent.submit(siret().form!) })
+      expect(faux.creations).toHaveLength(0)
+      expect(screen.getByText('Saisissez le nom du client.')).toBeTruthy()
+      await act(async () => { fireEvent.change(screen.getByLabelText('Nom du client'), { target: { value: '  Cabinet Martin ' } }) })
+      await act(async () => { fireEvent.change(screen.getByLabelText('Contact'), { target: { value: '   ' } }) })
+      await act(async () => { creer()!.click() })
+      expect(creation().nom).toBe('Cabinet Martin')
+      expect(creation().contact_nom).toBeNull()
+    })
+
+    it('la réponse lente d’un SIRET quitté n’écrase pas la profession du SIRET saisi', async () => {
+      let libererA = () => {}
+      sirene.retenues[A] = new Promise<void>((r) => { libererA = r })
+      sirene.reponses[A] = { codeNaf: '86.21Z', libelleNaf: 'Activité des médecins généralistes' }
+      sirene.reponses[B] = { codeNaf: '86.90E', libelleNaf: 'Activités des professionnels de la rééducation' }
+      await monterFormulaireRempli()
+      await act(async () => { fireEvent.change(siret(), { target: { value: A } }) })
+      await act(async () => { fireEvent.blur(siret()) })
+      await act(async () => { fireEvent.change(siret(), { target: { value: B } }) })
+      await act(async () => { fireEvent.blur(siret()) })
+      expect(screen.getByText(/rééducation/)).toBeTruthy()
+      await act(async () => { libererA() })
+      expect(screen.queryByText(/généralistes/)).toBeNull()
+      await act(async () => { creer()!.click() })
+      expect(creation().code_naf).toBe('86.90E')
+    })
+
+    it('un SIRET changé puis validé par Entrée, sans quitter le champ, ne part pas avec la profession de l’autre', async () => {
+      sirene.reponses[A] = { codeNaf: '86.21Z', libelleNaf: 'Activité des médecins généralistes' }
+      await monterFormulaireRempli()
+      await act(async () => { fireEvent.change(siret(), { target: { value: A } }) })
+      await act(async () => { fireEvent.blur(siret()) })
+      expect(screen.getByText(/généralistes/)).toBeTruthy()
+      await act(async () => { fireEvent.change(siret(), { target: { value: B } }) })
+      expect(screen.queryByText(/généralistes/)).toBeNull()
+      await act(async () => { fireEvent.submit(siret().form!) })
+      expect(creation().siret).toBe(B)
+      expect(creation().code_naf).toBeNull()
+      expect(creation().libelle_naf).toBeNull()
+    })
+  })
 
   it('dit avant le clic que le modèle s’appliquera, crée le dossier puis l’applique, et se referme', async () => {
     await monterFormulaireRempli()
