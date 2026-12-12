@@ -5426,8 +5426,11 @@ begin
           set local role authenticated;
           perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
         end if;
+        -- Le titulaire : sous le rôle du service, le client d'essai, qu'aucune équipe ne compte — la préparée 46
+        -- (`acces_client_hors_de_l_equipe`, ACCEQ) refuse au rôle du service l'accès du chef, membre d'une équipe, et ce refus
+        -- passerait avant le contrôle positif ; d'hier, le chef.
         insert into memberships (user_id, dossier_id, role, email, droit_ventes)
-          values (chef, cible, 'client', 'essai-rls-vs@example.test', true);
+          values (case when current_user = 'service_role' then client else chef end, cible, 'client', 'essai-rls-vs@example.test', true);
         obs := 'ACCEPTÉ';
         raise exception 'ANNULATION_ESSAI';
       exception when others then if obs is null then obs := sqlstate || ' ' || sqlerrm; end if;
