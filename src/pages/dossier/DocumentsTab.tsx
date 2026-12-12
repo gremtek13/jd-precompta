@@ -19,7 +19,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { chargerDoublonsDeTexte } from '../../lib/doublonsTexte'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { retirerFichiers } from '../../lib/stockage'
-import { fichierEncoreDesigne } from '../../lib/fichierEncoreDesigneLecture'
+import { compterLesDesignations, fichierEncoreDesigne } from '../../lib/fichierEncoreDesigneLecture'
 import { AUCUNE_LIGNE_SUPPRIMEE, confirmationSuppression, messageBilanSuppression } from '../../lib/bilanSuppression'
 import { ouvrirApercu } from '../../lib/apercu'
 import { citantDe, lireCitationsDeLaRevision, quiCite, refusDeSuppression, type LectureDesCitations } from '../../lib/citationsRevisionLecture'
@@ -584,6 +584,26 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       // tous deux null, mais le second veut dire qu'un texte existe peut-être et qu'on s'apprête à
       // l'effacer. Dans le doute, on ne convertit pas — rien n'est encore créé à cet instant, donc
       // renoncer ici ne laisse rien à moitié fait.
+      // UNE PIÈCE DÉSIGNE DÉJÀ CE FICHIER (relecture du 12/12/2026, lot 35) : une conversion précédente a créé la pièce, puis
+      // n'a pas pu retirer le document, et le geste reste offert. Recliquer créait une SECONDE pièce sur le même chemin — rien
+      // en base ne l'empêche — dont la suppression retirait le fichier de l'autre. Compté par la base, avant toute écriture ;
+      // un compte illisible ne prouve rien : la conversion attend.
+      const designations = await compterLesDesignations('pieces', dossierId, doc.storage_path)
+      if (!designations.lu) {
+        setError(
+          `« C’est une facture » n’a rien créé : les pièces de ce dossier qui désignent ce fichier n’ont pas pu être comptées ` +
+          `(${designations.raison}). Recommencez dans un instant.`,
+        )
+        return
+      }
+      if (designations.nombre > 0) {
+        setError(
+          '« C’est une facture » n’a rien créé : une pièce de ce dossier désigne déjà ce fichier, dans Justificatifs. ' +
+          'Seul ce document reste à retirer d’ici : « Supprimer » le retire, le fichier restant à la pièce.',
+        )
+        return
+      }
+
       const { texte, erreur } = await lireTexteOcrDuDocument(doc.id)
       if (erreur) {
         setError(`Le texte lu de ce document n'a pas pu être relu (${erreur}) — conversion annulée pour ne pas le perdre.`)

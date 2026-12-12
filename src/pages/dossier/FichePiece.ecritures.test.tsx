@@ -42,6 +42,14 @@ vi.mock('../../lib/supabase', () => ({
       }
       if (table !== 'pieces') throw new Error(`Table non attendue dans ce test : ${table}`)
       return {
+        // Les AUTRES pièces du dossier qui désignent encore un fichier de la pièce supprimée (lot 35) : un compte ; aucune ici.
+        select: () => {
+          const compte = {
+            eq: () => compte,
+            then: (suite: (r: { data: null; error: null; count: number }) => unknown) => Promise.resolve({ data: null, error: null, count: 0 }).then(suite),
+          }
+          return compte
+        },
         delete: () => ({
           eq: (colonne: string, id: unknown) => {
             if (colonne === 'id') faux.suppressions.push(id)

@@ -94,8 +94,24 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
     for (const chemin of cheminsNecessaires) {
       if (map.has(chemin)) continue
       const { data, error } = await supabase.from('sous_dossiers').insert({ dossier_id: dossierId, nom: chemin }).select().single()
-      if (error) throw error
-      map.set(chemin, data.id)
+      if (!error && data) {
+        map.set(chemin, data.id)
+        continue
+      }
+      // UN SOUS-DOSSIER QUE LA BASE A DÉJÀ (relecture adverse du 12/12/2026, lot 35) : la liste de l'onglet peut ne pas le
+      // porter — créé depuis par un autre onglet, par un essai précédent dont la relecture n'est pas revenue, ou lue en partie.
+      // L'index unique (dossier_id, nom) refusait alors l'insertion (23505), et tout le lot s'arrêtait « sans avoir démarré ».
+      // Il se relit par son nom, et le lot le reprend.
+      if (error?.code === '23505') {
+        const { data: existant, error: erreurRelue } = await supabase.from('sous_dossiers').select('id')
+          .eq('dossier_id', dossierId).eq('nom', chemin).maybeSingle()
+        if (erreurRelue) throw erreurRelue
+        if (existant) {
+          map.set(chemin, existant.id as string)
+          continue
+        }
+      }
+      throw error ?? new Error(`le sous-dossier « ${chemin} » n’a pas été créé`)
     }
     return map
   }
@@ -129,9 +145,19 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
     setDone(false)
     setErreur(null)
     try {
-      const sousDossierParChemin = await resoudreSousDossiers()
+      // LA SESSION ET LES EMPREINTES D'ABORD, LES SOUS-DOSSIERS ENSUITE (relecture adverse du 12/12/2026, lot 35) : rien ne se
+      // crée tant que le lot peut encore s'arrêter sans avoir rien envoyé. La session relue avant la boucle, comme dans
+      // « Ajouter des documents » : sans elle, `userData.user!.id` levait pour chaque fichier, et chacune des deux cents
+      // lignes disait en anglais « Cannot read properties of null », après que les sous-dossiers avaient été créés.
       const hashsConnus = await chargerHashsExistants(dossierId)
-      const { data: userData } = await supabase.auth.getUser()
+      const { data: userData, error: erreurSession } = await supabase.auth.getUser()
+      const utilisateur = userData?.user ?? null
+      if (erreurSession || utilisateur === null) {
+        setErreur('L’import n’a pas démarré : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez — aucun '
+          + 'fichier n’a été envoyé et rien n’a été créé.')
+        return
+      }
+      const sousDossierParChemin = await resoudreSousDossiers()
 
       for (let i = 0; i < fichiers.length; i++) {
         const { file, cheminDossier } = fichiers[i]
@@ -141,7 +167,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
             file,
             sousDossierId: sousDossierParChemin.get(cheminDossier) ?? null,
             hashsConnus,
-            userId: userData.user!.id,
+            userId: utilisateur.id,
             onProgress: (phase) => setStatutFichier(i, phase),
           })
           setStatutFichier(i, resultat.aCompleter ? 'a_completer' : resultat.statut, resultat.message)
@@ -151,7 +177,8 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
       }
       setDone(true)
     } catch (err) {
-      setErreur(messageErreur(err, "L'import n'a pas pu démarrer."))
+      setErreur(`${messageErreur(err, "L'import n'a pas pu démarrer.")} Aucun fichier n'a été importé. Des sous-dossiers ont pu être `
+        + 'créés au passage : un nouvel essai les reprend, sans les doubler.')
     } finally {
       enCours.current = false
       setRunning(false)
@@ -244,13 +271,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
           </>
         )}
 
-        {erreur && (
-          <p className="error-text" style={{ marginTop: 12 }}>
-            {erreur} Aucun fichier n'a été importé. Des sous-dossiers ont pu être créés au
-            passage : `sous_dossiers` porte un index unique (dossier_id, nom), donc un nouvel essai
-            les réutilise au lieu de les dupliquer.
-          </p>
-        )}
+        {erreur && <p className="error-text" role="alert" style={{ marginTop: 12 }}>{erreur}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
           <button type="button" className="btn btn-outline" disabled={running} onClick={onClose}>

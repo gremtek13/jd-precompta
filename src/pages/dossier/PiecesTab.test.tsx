@@ -73,6 +73,7 @@ vi.mock('../../lib/supabase', async () => {
       let debut = 0
       let fin = Number.MAX_SAFE_INTEGER
       let valeurMaj: Record<string, unknown> = {}
+      let tete = false
       // `.not` est APPLIQUÉ à la lecture (voir src/test/filtresPostgrest.ts) : accepté sans effet, il laissait
       // ce test vert avec la lecture des mouvements rapprochés restreinte à ceux qui portent une pièce — le
       // filtre qui cachait les pièces payées par la part d'un virement groupé (ligne 26).
@@ -90,7 +91,9 @@ vi.mock('../../lib/supabase', async () => {
         return visees.map((l) => ({ id: l.id }))
       }
       Object.assign(chaine, {
-        select: () => chaine,
+        // Un compte sans lignes (`head: true`) applique ses filtres, quelle que soit la table : celui des pièces qui désignent
+        // encore le fichier d'une pièce supprimée (relecture du 12/12/2026, lot 35) compte par dossier et par chemin.
+        select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) tete = true; return chaine },
         delete: () => { operation = 'delete'; return chaine },
         update: (valeur: Record<string, unknown>) => { operation = 'update'; valeurMaj = valeur; return chaine },
         eq: (colonne: string, valeur: unknown) => {
@@ -100,7 +103,7 @@ vi.mock('../../lib/supabase', async () => {
           // Les lectures du pont de la ligne 28.6 APPLIQUENT leurs filtres : les factures émises lues sont celles du dossier,
           // VALIDÉES, et les transmissions celles du dossier. Les autres tables ne les appliquent pas : leurs jeux d'essai,
           // plus anciens, ne portent pas toutes les colonnes filtrées.
-          if (operation === 'select' && TABLES_FILTREES.has(table)) predicats.push(predicatEq(colonne, valeur))
+          if (operation === 'select' && (TABLES_FILTREES.has(table) || tete)) predicats.push(predicatEq(colonne, valeur))
           if (operation === 'update') predicatsMaj.push(predicatEq(colonne, valeur))
           return chaine
         },
@@ -2815,6 +2818,27 @@ describe('PiecesTab — le fichier qu’un document du dossier désigne encore',
     documentResteSur('autre-dossier')
     await toutSupprimer()
     expect(faux.retraits).toEqual([[PARTAGE], ['dossier-de-test/seule.pdf']])
+  })
+
+  // LOT 35 : deux PIÈCES sur un même chemin (une conversion d'avant la garde de « C'est une facture », ou recliquée après un
+  // retrait refusé) : supprimer l'une retirait le fichier de l'autre. Les autres pièces du dossier se comptent aussi, après la
+  // suppression de la ligne.
+  it('la fiche garde le fichier qu’une autre pièce du dossier désigne encore', async () => {
+    poser([piece({ id: 'p-nee', tiers: 'NEE', storage_path: PARTAGE }), piece({ id: 'p-jumelle', tiers: 'JUMELLE', storage_path: PARTAGE })])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter('toutes')
+    const cellule = await screen.findByText('NEE', { selector: 'td' })
+    await act(async () => { fireEvent.click(cellule) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Supprimer' })) })
+    await waitFor(() => expect(faux.suppressions).toEqual(['p-nee']))
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('la sélection des deux pièces sur un même chemin retire le fichier une fois, avec la dernière', async () => {
+    poser([piece({ id: 'p-nee', tiers: 'NEE', storage_path: PARTAGE }), piece({ id: 'p-jumelle', tiers: 'JUMELLE', storage_path: PARTAGE })])
+    await toutSupprimer()
+    expect(faux.suppressions).toEqual(['p-nee', 'p-jumelle'])
+    expect(faux.retraits).toEqual([[PARTAGE]])
   })
 
   it('un compte illisible garde le fichier, et le journal le dit', async () => {
