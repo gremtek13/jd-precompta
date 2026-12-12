@@ -270,6 +270,13 @@ export function attentionsDuJournal(
 /** Ce que l'écran ajoute au bilan d'un export noté. */
 export const EXPORT_NOTE = 'L’export est noté dans le journal du dossier.'
 
+/**
+ * Ce que l'écran dit d'un export parti dont la note est restée sans réponse (connexion coupée, relecture adverse du 12/12/2026) :
+ * la base a pu l'écrire, la réponse seule s'est perdue — ni « noté », ni « n'a pas pu se noter ». Le journal se relit.
+ */
+export const EXPORT_PEUT_ETRE_NOTE =
+  'Le fichier est parti, mais la connexion à internet s’est coupée avant la réponse de la note : l’export est peut-être noté. Le journal relu une fois le réseau revenu le dira.'
+
 /** Ce que l'écran dit d'un export parti qui n'a pas pu se noter : le fichier est parti, rien ne se défait. */
 export function phraseDeLExportNonNote(motif: string): string {
   return `Le fichier est parti, mais l’export n’a pas pu se noter ${entreParentheses(motif)} : le journal ne le dira pas au prochain export.`

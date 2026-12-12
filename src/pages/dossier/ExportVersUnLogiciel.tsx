@@ -30,6 +30,7 @@ import {
   type NumeroDePieceTra, type OrigineTra, type ProduitTra,
 } from '../../lib/profilTra'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import {
   EXERCICE_ENTIER, EXPORT_PAR_PERIODE_OFFERT, jugerLaPeriode, moisDeLExercice, moisNonCouverts, nomDuFichierDeLaPeriode,
   phraseDeLaPeriode, phraseDesMoisNonCouverts, phraseDesNumeros, restreindreALaPeriode, trimestresDeLExercice,
@@ -44,7 +45,7 @@ import {
   type FormeDesMontants, type Guillemets, type ReglagesDelimite, type SeparateurDecimal, type SeparateurDelimite,
 } from '../../lib/profilDelimite'
 import {
-  attentionsDuJournal, empreinteDesLignes, EXPORT_NOTE, JOURNAL_DES_EXPORTS_PREVU, noteDeLExport, phraseDeLExportNonNote,
+  attentionsDuJournal, empreinteDesLignes, EXPORT_NOTE, EXPORT_PEUT_ETRE_NOTE, JOURNAL_DES_EXPORTS_PREVU, noteDeLExport, phraseDeLExportNonNote,
   type EmpreintesDuJour, type LectureDuJournal,
 } from '../../lib/journalDesExports'
 import { lireLeJournalDesExports, noterLExport } from '../../lib/journalDesExportsLecture'
@@ -366,11 +367,18 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
         ecritures: parti.ecritures, lignes: parti.lignes, octets: parti.octets, fecReglementaire,
       })
       const issue = composee.ok ? await noterLExport(dossierId, composee.note) : { ok: false as const, erreur: composee.motif }
+      // Une note restée sans réponse (connexion coupée, relecture adverse du 12/12/2026) a pu s'écrire : « peut-être notée », et
+      // le journal se relit — sans réseau, il se dit illisible plutôt que de taire la période. La phrase de la coupure se
+      // reconnaît sur le motif que la lecture a rendu (`messageErreur` l'y a déjà mise en français).
+      if (!issue.ok && estUneCoupureDuReseau(issue.erreur)) {
+        await lireLeJournal(profil)
+        return ` ${EXPORT_PEUT_ETRE_NOTE}`
+      }
       if (!issue.ok) return ` ${phraseDeLExportNonNote(issue.erreur)}`
       await lireLeJournal(profil)
       return ` ${EXPORT_NOTE}`
     } catch (e) {
-      return ` ${phraseDeLExportNonNote(messageErreur(e, 'la note a été interrompue'))}`
+      return ` ${estUneCoupureDuReseau(e) ? EXPORT_PEUT_ETRE_NOTE : phraseDeLExportNonNote(messageErreur(e, 'la note a été interrompue'))}`
     }
   }
 

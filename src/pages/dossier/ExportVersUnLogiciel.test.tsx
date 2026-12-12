@@ -113,7 +113,8 @@ vi.mock('../../lib/journalDesExportsLecture', () => ({
 
 import ExportVersUnLogiciel from './ExportVersUnLogiciel'
 import { REFUS_DE_LA_BASE } from '../../lib/reglagesDExport'
-import { empreinteDesLignes, REFUS_DE_LA_BASE as REFUS_DU_JOURNAL, sha256Hex } from '../../lib/journalDesExports'
+import { empreinteDesLignes, EXPORT_PEUT_ETRE_NOTE, REFUS_DE_LA_BASE as REFUS_DU_JOURNAL, sha256Hex } from '../../lib/journalDesExports'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import type { ExportVersUnLogiciel as ExportNote, ReglagesDExport } from '../../lib/types'
 
 const ENTETE = 'JournalCode\tJournalLib\tEcritureNum\tEcritureDate\tCompteNum\tCompteLib\tCompAuxNum\tCompAuxLib\tPieceRef\tPieceDate\t'
@@ -658,6 +659,22 @@ describe('le journal des exports (EXP-Q3 (A))', () => {
     expect(screen.queryByText(/Rien n’est parti/)).toBeNull()
     // Rien ne se relit après une note refusée.
     expect(journalDesExports.lus).toHaveLength(1)
+  })
+
+  // UNE CONNEXION COUPÉE pendant la note (relecture adverse du 12/12/2026) : la note a pu s'écrire sans que la réponse revienne.
+  // L'écran disait « n’a pas pu se noter … le journal ne le dira pas » — peut-être faux — et ne relisait pas le journal.
+  it('une note dont la réponse se perd : « peut-être noté », jamais « n’a pas pu se noter » ; le journal se relit', async () => {
+    journalDesExports.leve = true
+    journalDesExports.lectures = [journalLu([]), journalLu([note()])]
+    journalDesExports.issue = { ok: false, erreur: COUPURE_AVANT_LA_REPONSE }
+    monter()
+    await waitFor(() => expect(journalDuDossier().textContent).toBe('Aucun export de cette période n’est noté dans le journal du dossier.'))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger le fichier' })) })
+    await waitFor(() => expect(screen.getByRole('status').textContent).toMatch(/l’export est peut-être noté/))
+    expect(screen.getByRole('status').textContent?.endsWith(` ${EXPORT_PEUT_ETRE_NOTE}`)).toBe(true)
+    expect(screen.getByRole('status').textContent).not.toMatch(/n’a pas pu se noter|Failed to fetch/)
+    expect(faux.telechargements).toBe(1)
+    expect(journalDesExports.lus).toHaveLength(2)
   })
 
   it('un exercice validé : l’empreinte des lignes est celle du FEC réglementaire, d’avant les remplacements du fichier', async () => {
