@@ -41,7 +41,9 @@ import { lireTout, type TrancheLue } from './lectureComplete'
  * Les lectures de collection qui n'ont pas à être paginées, avec la raison ET LE NOMBRE.
  *
  * Deux critères seulement, et ils ne sont pas interchangeables :
- *  — la collection est BORNÉE par le modèle (les lignes d'UNE facture) ;
+ *  — la collection est BORNÉE par le modèle ; les lignes d'UNE facture ne le sont pas (rien en base n'en borne le
+ *    nombre) : leurs trois dispenses (send-email, superpdp-emit, plateforme-agreee) sont tombées le 12/12/2026, chacune
+ *    lisant désormais son compte exact ;
  *  — la troncature tombe du côté FERMÉ (elle fait REFUSER, jamais accorder).
  *
  * Le nombre fait partie de l'exception, comme dans `edgeFunctionsLectures` et `datesUtc` : dispenser
@@ -60,20 +62,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
   'create-team-member': {
     nombre: 1,
     raison: 'la copie auto-portée exacte de la précédente, même fonction et même refus en 409',
-  },
-  'plateforme-agreee': {
-    nombre: 1,
-    raison: 'les lignes d’UNE facture, bornées par le modèle, pour son dépôt au format CII',
-  },
-  'send-email': {
-    nombre: 1,
-    raison:
-      'les lignes d’UNE facture, bornées par le modèle — même exception que dans ' +
-      '`lecturesPaginees.test.ts` côté `src/`',
-  },
-  'superpdp-emit': {
-    nombre: 1,
-    raison: 'les lignes d’UNE facture, bornées par le modèle, pour la transmission au format CII',
   },
 }
 

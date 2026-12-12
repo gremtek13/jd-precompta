@@ -32,6 +32,10 @@ function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
 }
 
+// Le dossier se désigne par un identifiant de la forme d'un UUID, jugé avec le corps, avant les droits (revue de sécurité du
+// 12/12/2026) : un texte quelconque partait dans l'appel des droits, dont le refus du cast se lisait comme une panne (503).
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 // QUI PEUT QUOI (conception de l'espace client, §3.5) : le droit que chaque action exige — « ventes », le cabinet du
 // dossier ou un accès client qui porte la case « Ventes » ; « cabinet », le cabinet seul. Un changement de décision est
 // une ligne. HYPOTHÈSE EC-Q4 (« le client relie aussi sa plateforme », et Super PDP), recommandée au cabinet et PAS
@@ -243,8 +247,8 @@ Deno.serve(async (req: Request) => {
   }
 
   const dossierId = (payload.dossierId as string | null | undefined)?.trim()
-  if (!dossierId) {
-    return json({ error: "dossierId est requis." }, 400)
+  if (!dossierId || !UUID.test(dossierId)) {
+    return json({ error: "dossierId, l'identifiant du dossier, est requis." }, 400)
   }
   const action = (payload.action as string | null | undefined) ?? ""
   if (!Object.prototype.hasOwnProperty.call(QUI_PEUT_QUOI, action)) {

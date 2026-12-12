@@ -436,10 +436,11 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
       expect(code.match(/REMISES_DES_LIGNES_EN_BASE/g), `${fonction} : la constante lue hors de la liste des colonnes`).toHaveLength(2)
       expect(code).toContain('const COLONNES_DES_LIGNES = "ordre, designation, quantite, prix_unitaire_ht, taux_tva, unite, reference"\n'
         + '  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes, remise_motif" : "")\n')
-      // La seule lecture des lignes du générateur passe par cette liste ; aucune autre ne nomme la remise.
-      expect(code.match(/\.select\(COLONNES_DES_LIGNES\)/g), `${fonction} : la lecture des lignes`).toHaveLength(1)
+      // La seule lecture des lignes du générateur passe par cette liste, son compte exact annoncé (revue de sécurité du
+      // 12/12/2026 : une lecture tronquée en silence transmettait un détail coupé) ; aucune autre ne nomme la remise.
+      expect(code.match(/\.select\(COLONNES_DES_LIGNES, \{ count: "exact" \}\)/g), `${fonction} : la lecture des lignes`).toHaveLength(1)
       expect(code.match(/remise_centimes|remise_motif/g), `${fonction} : la remise nommée hors de la liste`).toHaveLength(2)
-      expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
+      expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES, \{ count: "exact" \}\)/)
     },
   )
 
@@ -493,7 +494,7 @@ describe('les blocs de facturation recopiés dans les Edge Functions', () => {
     expect(code).toContain('const COLONNES_DU_RESTE_DU = "quantite, prix_unitaire_ht, taux_tva"\n'
       + '  + (REMISES_DES_LIGNES_EN_BASE ? ", remise_centimes" : "")\n')
     // Chaque lecture des lignes passe par sa liste ; aucune n'écrit plus ses colonnes en dur, ni ne nomme la remise.
-    expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES\)/)
+    expect(code).toMatch(/\.from\("facture_lignes"\)\s*\.select\(COLONNES_DES_LIGNES, \{ count: "exact" \}\)/)
     expect(code).toMatch(/\.from\("facture_lignes"\)\.select\(COLONNES_DU_RESTE_DU, \{ count: "exact" \}\)/)
     expect(code).not.toMatch(/\.from\("facture_lignes"\)\s*\.select\("/)
     expect(code).not.toMatch(/\.select\("[^"]*remise/)
