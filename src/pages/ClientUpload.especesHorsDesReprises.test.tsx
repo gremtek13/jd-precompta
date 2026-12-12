@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientUpload from './ClientUpload'
 import { motsDuCabinet } from '../lib/espaceVentes'
+import { motsDuRemedeSelon } from '../lib/correctionDuPaiement'
 import { DRAPEAU_DES_ESPECES_DU_CLIENT, REFUS_DES_ESPECES_DU_CLIENT } from '../lib/especesDuClientHorsDesReprises'
 import type { JourDeLaCaisseDuClient, OperationDuClient } from '../lib/caisseClient'
 import type { Piece } from '../lib/types'
@@ -14,7 +15,9 @@ import type { Piece } from '../lib/types'
 //     du paiement ni « Corriger » — « Retirer » reste ; une autre pièce se paie comme hier ;
 //  3. la liste pas encore revenue, ou ratée : aucun geste de la caisse ne s'offre, et la phrase dit l'échec ;
 //  4. après un geste, la liste se relit avec la caisse ;
-//  5. rien du montant de la pièce, aucune forme du cabinet dans ce qui s'affiche (`motsDuCabinet`).
+//  5. sur cette pièce, aucun remède qu'elle n'a pas (« Corriger », « retire-le puis enregistre le bon ») dans l'aide ni la
+//     confirmation du retrait ;
+//  6. rien du montant de la pièce, aucune forme du cabinet dans ce qui s'affiche (`motsDuCabinet`).
 // Le faux client APPLIQUE les filtres (src/test/filtresPostgrest.ts). Données FICTIVES.
 
 const MOI = 'u-client'
@@ -189,6 +192,25 @@ describe('le drapeau levé', () => {
     expect(screen.getByRole('button', { name: 'Retirer' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Corriger' })).toBeNull()
     expect(screen.getByText(REFUS_DES_ESPECES_DU_CLIENT.modele)).toBeTruthy()
+  })
+
+  it('… et rien ne lui conseille un remède qu’elle n’a pas : ni « Corriger », ni « retire-le puis enregistre le bon »', async () => {
+    // Relecture adverse du 12/12/2026 : l'aide et la confirmation du retrait disaient « Corriger le remplace d'un seul geste »
+    // sous un paiement qui ne se corrige pas, et dont le paiement neuf est refusé par la base.
+    faux.operations = [operation({})]
+    faux.jours = { 2025: [jour({ report: 100, solde: 100 })], 2026: [jour({ jour: '2026-03-12', operations: 40, solde: 140 })] }
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await monter()
+    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Espèces de ta caisse' }))
+    const remedes = [true, false].flatMap((b) => [motsDuRemedeSelon(b).aideDuClient, motsDuRemedeSelon(b).finDuRetraitDuClient])
+    const texte = document.body.textContent ?? ''
+    for (const r of remedes) expect(texte).not.toContain(r)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer' })) })
+    expect(confirmation).toHaveBeenCalledTimes(1)
+    const question = String(confirmation.mock.calls[0][0])
+    expect(question).toMatch(/^Retirer l’encaissement en espèces du 12\/03\/2026/)
+    for (const r of remedes) expect(question).not.toContain(r)
+    expect(faux.ecritures).toEqual([])
   })
 
   it('… et sur une pièce que la liste ne porte pas, « Corriger » s’offre comme hier', async () => {
