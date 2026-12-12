@@ -315,7 +315,7 @@ interface Etat {
 
 const releveRefuse = () => ({
   data: null,
-  error: { context: new Response(JSON.stringify({ error: 'La plateforme refuse l’identité enregistrée.', identifiants_refuses: true }), { status: 401 }) },
+  error: { context: new Response(JSON.stringify({ error: 'La plateforme refuse l’identité enregistrée.', identifiants_refuses: true }), { status: 502 }) },
 })
 const releveIncomplet = () => ({
   data: {

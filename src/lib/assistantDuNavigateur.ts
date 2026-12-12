@@ -1,4 +1,4 @@
-import { extraireErreurFonction } from './invokeErreur'
+import { extraireErreurFonction, type NatureDuRefus } from './invokeErreur'
 
 // CE QUE L'ÉCRAN DE L'ASSISTANT ENVOIE ET CE QU'IL DIT D'UN REFUS (relecture adverse du 12/12/2026, AssistantTab).
 //
@@ -13,8 +13,9 @@ import { extraireErreurFonction } from './invokeErreur'
 // 2. UN REFUS DIT EN FRANÇAIS. `extraireErreurFonction` rend la phrase du corps quand la fonction en a écrit une ; sinon, le
 //    message du client Supabase, en anglais (« Edge Function returned a non-2xx status code », « Failed to send a request to
 //    the Edge Function ») : la passerelle qui refuse un jeton expiré (401, sans champ `error`), la plateforme qui coupe la
-//    fonction à 150 s, une connexion perdue. L'écran disait alors ce jargon au cabinet. Ici, la phrase de la fonction quand
-//    elle existe, sinon une phrase par statut, et une session expirée se dit comme telle.
+//    fonction à 150 s, une connexion perdue. L'écran disait alors ce jargon au cabinet. La règle — la phrase de la fonction
+//    quand elle existe, sinon une phrase par statut, une session expirée dite comme telle — vit depuis dans
+//    `extraireErreurFonction` pour tous les écrans ; l'assistant n'y apporte que ses mots, vouvoyés (un écran du cabinet seul).
 
 /** Les tours du fil que la fonction lit au plus (`MAX_TOURS_HISTORIQUE` d'agent-comptable). */
 export const TOURS_LUS_PAR_LA_FONCTION = 20
@@ -51,51 +52,13 @@ export const MOTS_DES_ERREURS_DE_L_ASSISTANT = {
   indisponible: 'L’assistant est momentanément indisponible : réessayez dans un instant.',
   inconnue: 'L’assistant n’a pas pu répondre : réessayez dans un instant.',
   vide: 'L’assistant n’a rendu aucune réponse : reposez la question.',
-} as const
-
-function nomDe(erreur: unknown): string | null {
-  if (!erreur || typeof erreur !== 'object') return null
-  const nom = (erreur as { name?: unknown }).name
-  return typeof nom === 'string' ? nom : null
-}
-
-function reponseDe(erreur: unknown): Response | null {
-  if (!erreur || typeof erreur !== 'object' || !('context' in erreur)) return null
-  const contexte = (erreur as { context?: unknown }).context
-  return contexte instanceof Response ? contexte : null
-}
-
-/** La phrase que la fonction a écrite dans son corps (`{ error }`), lue sur une copie, ou nul. */
-async function phraseDuCorps(reponse: Response): Promise<string | null> {
-  try {
-    const corps: unknown = await reponse.clone().json()
-    const phrase = corps && typeof corps === 'object' ? (corps as { error?: unknown }).error : undefined
-    return typeof phrase === 'string' && phrase.trim() !== '' ? phrase : null
-  } catch {
-    return null
-  }
-}
-
-function parStatut(statut: number): string {
-  if (statut === 401) return MOTS_DES_ERREURS_DE_L_ASSISTANT.session
-  if (statut === 429) return MOTS_DES_ERREURS_DE_L_ASSISTANT.frequence
-  if (statut === 504 || statut === 546) return MOTS_DES_ERREURS_DE_L_ASSISTANT.delai
-  if (statut === 502 || statut === 503) return MOTS_DES_ERREURS_DE_L_ASSISTANT.indisponible
-  return MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue
-}
+} as const satisfies Record<NatureDuRefus | 'inconnue' | 'vide', string>
 
 /**
- * Ce que l'écran dit de l'erreur que `functions.invoke('agent-comptable')` rend. La phrase de la fonction quand elle en a écrit
- * une (le plafond atteint, illisible, la question de plus de deux minutes, le dossier introuvable…), sauf sur un 401 : la
- * session a expiré, et c'est ce qu'il faut faire qui se dit. Sans phrase, le statut ; sans réponse, la connexion.
+ * Ce que l'écran dit de l'erreur que `functions.invoke('agent-comptable')` rend : la règle commune de lib/invokeErreur.ts (la
+ * phrase de la fonction — le plafond atteint, illisible, la question de plus de deux minutes, le dossier introuvable… —, sauf
+ * sur un 401, où la session a expiré ; sans phrase, le statut ; sans réponse, la connexion), avec les mots de l'assistant.
  */
-export async function messageDErreurDeLAssistant(erreur: unknown): Promise<string> {
-  const reponse = reponseDe(erreur)
-  if (reponse) {
-    if (reponse.status === 401) return MOTS_DES_ERREURS_DE_L_ASSISTANT.session
-    if ((await phraseDuCorps(reponse)) !== null) return extraireErreurFonction(erreur, MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue)
-    return parStatut(reponse.status)
-  }
-  if (nomDe(erreur) === 'FunctionsFetchError') return MOTS_DES_ERREURS_DE_L_ASSISTANT.reseau
-  return MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue
+export function messageDErreurDeLAssistant(erreur: unknown): Promise<string> {
+  return extraireErreurFonction(erreur, MOTS_DES_ERREURS_DE_L_ASSISTANT.inconnue, MOTS_DES_ERREURS_DE_L_ASSISTANT)
 }

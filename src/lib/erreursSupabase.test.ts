@@ -120,13 +120,10 @@ describe('aucune erreur Supabase ne repasse par `instanceof Error`', () => {
 // avec la raison pour laquelle la valeur testée y est RÉELLEMENT une `Error` — et un NOMBRE, parce
 // qu'un fichier dispensé l'est pour ses sites connus et pas pour le suivant (la leçon de `datesUtc`).
 // Une de plus est une rechute, une de moins une raison morte.
-const INSTANCEOF_ADMIS: Record<string, { nombre: number; raison: string }> = {
-  'src/lib/invokeErreur.ts': {
-    nombre: 1,
-    raison: 'supabase.functions.invoke() ne rend que des FunctionsHttpError, FunctionsFetchError et ' +
-      'FunctionsRelayError, qui héritent toutes d’Error — et le corps de la réponse est lu AVANT ce repli.',
-  },
-}
+//
+// Le dernier site, `invokeErreur.ts`, est parti le 12/12/2026 : le message d'une Error n'y est plus jamais rendu (l'anglais de
+// supabase-js), la connexion perdue s'y reconnaît à son nom — la liste est vide, et une entrée nouvelle y porte sa raison.
+const INSTANCEOF_ADMIS: Record<string, { nombre: number; raison: string }> = {}
 
 const INSTANCEOF_ERROR = /\binstanceof\s+Error\b/g
 

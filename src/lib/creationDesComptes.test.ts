@@ -151,7 +151,7 @@ describe('le rattachement d’un compte que ce cabinet ne connaît pas, ou plus 
 
   it('rien à copier d’un corps déjà lu, d’une erreur sans réponse ; une copie illisible ne porte aucun marqueur', async () => {
     const lu = new FunctionsHttpError(new Response(JSON.stringify({ rattachementAConfirmer: true }), { status: 409 }))
-    await extraireErreurFonction(lu)
+    await (lu.context as Response).text()
     expect(copieDuRefus(lu)).toBeNull()
     for (const erreur of [null, undefined, 'refus', new Error('refus'), { context: 'pas une réponse' }, { context: null }]) {
       expect(copieDuRefus(erreur), String(erreur)).toBeNull()
