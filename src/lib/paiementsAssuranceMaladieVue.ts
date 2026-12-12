@@ -30,6 +30,21 @@ export function refusDeLaTailleDesPaiements(octets: number, espace: EspaceVentes
     : 'Ce fichier pèse plus de 10 Mo : un export de paiements pèse bien moins. Vérifier que c’est le bon fichier.'
 }
 
+// UN FICHIER QUE L'APPAREIL NE LIT PAS, UN FICHIER SANS LIGNE (relecture adverse du câblage, 12/12/2026). Le navigateur refuse de
+// lire un fichier retiré ou changé depuis son choix, ou un fichier d'un service en ligne pas encore téléchargé (iCloud, au
+// téléphone du praticien) : il lève `NotReadableError` sous une phrase anglaise, que l'écran recopiait. Sa raison ne porte rien
+// du fichier, mais rien n'en sort non plus : une phrase fixe. Un fichier vide, ou un en-tête seul, montrait « 0 ligne » et un
+// réglage aux listes vides, sans dire que rien ne pourrait partir.
+export const FICHIER_ILLISIBLE_DIT: Readonly<Record<EspaceVentes, string>> = {
+  client: 'Ton fichier n’a pas pu être lu sur cet appareil : rouvre-le ou enregistre-le de nouveau, puis choisis-le encore.',
+  cabinet: 'Ce fichier n’a pas pu être lu sur cet appareil : le rouvrir ou l’enregistrer de nouveau, puis le choisir encore.',
+}
+
+export const FICHIER_SANS_LIGNE_DIT: Readonly<Record<EspaceVentes, string>> = {
+  client: 'Ton fichier ne porte aucune ligne de paiement : rien ne peut partir. Vérifie que c’est le bon fichier.',
+  cabinet: 'Ce fichier ne porte aucune ligne de paiement : rien ne peut partir. Vérifier que c’est le bon fichier.',
+}
+
 export const LIBELLES_DES_PARTS: Readonly<Record<PartDuPaiement, string>> = {
   obligatoire: 'Part obligatoire',
   complementaire: 'Part complémentaire',
