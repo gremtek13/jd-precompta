@@ -30,6 +30,7 @@ import { DEPART_DU_CLIENT_PREVU, ceQueLaSuppressionPerd, exercicesSansPaquet, re
 import { aujourdHuiAParis } from '../../lib/format'
 import { PREMIERE_ANNEE_TENUE_PREVUE } from '../../lib/premiereAnneeTenue'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { PAIEMENTS_ASSURANCE_MALADIE_PREVUS } from '../../lib/paiementsAssuranceMaladie'
 import { importsDeLaLecture, phraseDeLaSectionAuCabinet, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
 import { useUnImportDuFacture } from '../../lib/lectureDuFactureAssuranceMaladie'
@@ -310,6 +311,9 @@ export default function InformationsTab({
       ).select(`${colonnesEcrites(identiteLue)}, ${COLONNE_DE_VERSION}`).maybeSingle()
       if (updateError) {
         setErreurIdentite(refusDeLaBase(updateError, 'L’identité du dossier n’a pas pu être enregistrée.'))
+        // Sans réponse revenue (relecture adverse du 12/12/2026), la base a pu écrire, et changer la version du dossier : la page le
+        // relit — sinon l'essai suivant partirait d'une version remplacée et serait refusé « changé depuis ».
+        if (estUneCoupureDuReseau(updateError)) onDossierARelire()
         return
       }
       if (!data) {
@@ -327,6 +331,7 @@ export default function InformationsTab({
       onIdentiteUpdated(rendue)
     } catch (err) {
       setErreurIdentite(refusDeLaBase(err, 'L’identité du dossier n’a pas pu être enregistrée.'))
+      if (estUneCoupureDuReseau(err)) onDossierARelire()
     } finally {
       identiteEnCours.current = false
       setSavingIdentite(false)
