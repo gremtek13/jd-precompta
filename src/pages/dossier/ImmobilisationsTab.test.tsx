@@ -113,6 +113,9 @@ vi.mock('../../lib/supabase', async () => {
                 if (table === 'natures_immobilisation') faux.natures.push({ id: `n-${faux.natures.length}`, ordre: 0, ...valeur } as NatureImmobilisation)
                 if (table === 'immobilisations') faux.immobilisations.push({ id: 'i-nouveau', date_mise_en_service: null, created_at: '2026-10-01T10:00:00Z', ...valeur } as Immobilisation)
               }
+              // Comme après une fonction de la base : la relecture qui suit l'inscription se retient (le verrou de « Enregistrer
+              // comme immobilisation »).
+              if (faux.retenirLectures && table === 'immobilisations') faux.retenue = new Promise<void>((r) => { faux.relacher = r })
               return Promise.resolve({ data: null, error: faux.refusInsertion, count: 0 }).then(suite)
             }
             if (operation === 'update') {
@@ -862,13 +865,47 @@ describe('ImmobilisationsTab — enregistrer une candidate', () => {
     expect(screen.queryByText(/Un local professionnel dont le praticien est propriétaire/)).toBeNull()
   })
 
-  it('demande la nature avant d’enregistrer : c’est elle qui donne le compte d’amortissement', async () => {
+  // Relecture du 12/12/2026 : le refus ne se disait qu'après le clic. Il se dit sur la ligne, avant, et le bouton ne part pas.
+  it('demande la nature avant d’enregistrer, sur la ligne et avant le clic : c’est elle qui donne le compte d’amortissement', async () => {
     poser([], { pieces: [candidate] })
     monter()
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Enregistrer comme immobilisation' }))
-    await screen.findByText('Choisissez la nature du bien : c’est elle qui donne son compte d’amortissement.')
+    const bouton = await screen.findByRole('button', { name: 'Enregistrer comme immobilisation' })
+    const ligne = bouton.closest('tr')!
+    expect(within(ligne).getByText('Choisissez la nature du bien : c’est elle qui donne son compte d’amortissement.')).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    fireEvent.click(bouton)
     expect(faux.inserees).toHaveLength(0)
+
+    await choisirNature()
+    expect(within(ligne).queryByText('Choisissez la nature du bien : c’est elle qui donne son compte d’amortissement.')).toBeNull()
+    expect(bouton.hasAttribute('disabled')).toBe(false)
+  })
+
+  // Relecture du 12/12/2026 : sans verrou, le second clic d'un double clic partait aussi ; la base le refusait (23505) et
+  // l'écran disait « déjà enregistrée » d'une inscription qui venait de réussir. Et la relecture n'était pas attendue : le
+  // bouton revenait avant elle, et un clic de plus repartait.
+  it('deux clics rapprochés n’inscrivent qu’une fois, sans rien dire de faux, et le verrou tient pendant la relecture', async () => {
+    poser([], { pieces: [candidate] })
+    monter()
+    await choisirNature()
+    const bouton = screen.getByRole('button', { name: 'Enregistrer comme immobilisation' })
+
+    faux.retenirLectures = true
+    await act(async () => { bouton.click(); bouton.click() })
+    await waitFor(() => expect(faux.relacher).not.toBeNull())
+    expect(faux.inserees).toHaveLength(1)
+    expect(screen.queryByText('Cette pièce a déjà été enregistrée comme immobilisation.')).toBeNull()
+    // La relecture n'est pas revenue : le bouton reste grisé, et un clic de plus ne repart pas.
+    const grise = screen.getByRole('button', { name: 'Enregistrement…' })
+    expect(grise.hasAttribute('disabled')).toBe(true)
+    await act(async () => { grise.click() })
+    expect(faux.inserees).toHaveLength(1)
+
+    faux.retenirLectures = false
+    await act(async () => { faux.relacher?.(); faux.retenue = null })
+    await waitFor(() => expect(screen.queryByRole('button', { name: /Enregistre/ })).toBeNull())
+    expect(screen.queryByText('Cette pièce a déjà été enregistrée comme immobilisation.')).toBeNull()
   })
 
   it('le dit en clair, à la place du message de Postgres', async () => {

@@ -121,6 +121,9 @@ const faux = vi.hoisted(() => ({
   // Lecture après lecture, ce que rendent les comptes (le premier rendu, puis le suivant…) ; vide : `comptesBancaires`.
   comptesParLecture: [] as unknown[][],
   updatesComptes: [] as { valeur: Record<string, unknown>; filtres: string[] }[],
+  // L'import d'un relevé dont la réponse ne revient pas (relecture du 12/12/2026) : la base ÉCRIT les lignes, et le navigateur ne
+  // reçoit que l'erreur du moteur, « TypeError: Failed to fetch ».
+  coupureALImport: false,
 }))
 
 // BanqueTab importe aussi lib/pdfText (import de relevé PDF), qui charge pdf.js — celui-ci touche au
@@ -308,6 +311,14 @@ vi.mock('../../lib/supabase', async () => {
             encaissements_de_factures: false,
           }))]
           return Promise.resolve({ data: ecrites.map((l) => ({ id_externe: l.id_externe })), error: null }).then(suite)
+        }
+        if (table === 'lignes_bancaires' && operation === 'insert' && faux.coupureALImport) {
+          faux.coupureALImport = false
+          const ecrites = faux.insertions[faux.insertions.length - 1].valeur as unknown as Record<string, unknown>[]
+          faux.lignes = [...faux.lignes, ...ecrites.map((l, i) => ligneDeTest({
+            id: `coupee-${i}`, date: String(l.date), libelle: String(l.libelle), montant: Number(l.montant), source_fichier: String(l.source_fichier),
+          }))]
+          return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }).then(suite)
         }
         if (table === 'lignes_bancaires') {
           return Promise.resolve({ data: faux.lignes, error: null, count: faux.lignes.length }).then(suite)
@@ -589,6 +600,7 @@ function reinitialiser() {
   faux.erreurUpsert = null
   faux.erreurSuppressionRegle = null
   faux.refusAuEnvoi = null
+  faux.coupureALImport = false
   faux.cotisations = []
   faux.emprunts = []
   faux.ventilations = []
@@ -1665,6 +1677,111 @@ describe('BanqueTab — import d’un relevé', () => {
     await act(async () => { bouton.click() })
     await waitFor(() => expect(alertes.some((a) => a.includes('ne suit pas les montants'))).toBe(true))
     expect(faux.upserts.some((u) => u.table === 'controles_releves_bancaires')).toBe(false)
+  })
+})
+
+// RELECTURE ADVERSE DE L'ÉCRAN D'IMPORT (12/12/2026) : le MVP importe une année de relevés par fichier, mois par mois.
+describe('BanqueTab — l’import d’un relevé, relu', () => {
+  const alertes: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+  })
+  const CSV = 'Date;Libellé;Montant\n02/06/2025;PRLV SEPA FOURNISSEUR;-100,00\n05/06/2025;VIR CLIENT DUPONT;250,00\n'
+  const lot = () => faux.insertions.filter((i) => i.table === 'lignes_bancaires')
+  async function deposer(contenu: string, nom: string) {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([contenu], nom, { type: 'text/csv' })] } }) })
+  }
+
+  // Une connexion coupée pendant l'import ne dit pas « rien n'est écrit » en anglais : la base a pu tout écrire. L'écran le dit,
+  // relit le relevé, et le second clic se dédoublonne contre ce qui est vraiment entré — il ne double pas le relevé.
+  it('une connexion coupée pendant l’import se dit « peut-être importé », et le second clic ne double rien', async () => {
+    reinitialiser()
+    rendre()
+    await deposer(CSV, 'releve-juin.csv')
+    faux.coupureALImport = true
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
+    expect(lot()).toHaveLength(1)
+    const message = await screen.findByText(/la connexion à internet s’est coupée avant la réponse/i)
+    expect(message.textContent).not.toMatch(/TypeError|Failed to fetch/)
+    expect(message.textContent).toMatch(/peut-être importé/)
+    // Le relevé relu : le même fichier, cliqué de nouveau, ne réimporte pas ce qui est entré.
+    await waitFor(() => expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true))
+    expect(lot()).toHaveLength(1)
+    expect(screen.getByText(/Ce relevé semble déjà importé/)).toBeTruthy()
+  })
+
+  it('le chemin PDF dit de même la connexion coupée, et ne double rien', async () => {
+    reinitialiser()
+    rendre()
+    faux.lignesPdf = [
+      { texte: '02/06/2025 PRLV SEPA FOURNISSEUR -100,00', xFin: 0 },
+      { texte: '05/06/2025 VIR CLIENT DUPONT 250,00', xFin: 0 },
+    ]
+    await act(async () => { (await screen.findByRole('button', { name: 'PDF' })).click() })
+    const champ = document.querySelector('input[type=file][accept=".pdf,application/pdf"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'releve-juin.pdf', { type: 'application/pdf' })] } }) })
+    faux.coupureALImport = true
+    await act(async () => { (await screen.findByRole('button', { name: /Importer 2 lignes/ })).click() })
+    const message = await screen.findByText(/la connexion à internet s’est coupée avant la réponse/i)
+    expect(message.textContent).not.toMatch(/TypeError|Failed to fetch/)
+    await waitFor(() => expect(screen.getByRole('button', { name: /Importer 2 lignes/ }).hasAttribute('disabled')).toBe(true))
+    expect(lot()).toHaveLength(1)
+  })
+
+  // Un fichier vide déposé après un premier relevé gardait l'aperçu du premier, sous le nom du second : « Importer » écrivait
+  // le premier relevé avec le nom du fichier vide.
+  it('un fichier vide déposé après un premier relevé n’en garde pas l’aperçu', async () => {
+    reinitialiser()
+    rendre()
+    await deposer(CSV, 'releve-juin.csv')
+    await screen.findByRole('button', { name: /Importer 2 lignes/ })
+    await deposer('', 'releve-juillet.csv')
+    expect(await screen.findByText('Fichier vide ou illisible.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Importer \d+ lignes?/ })).toBeNull()
+    expect(lot()).toHaveLength(0)
+  })
+
+  // Ce qui ne s'importera pas se dit AVANT le clic : les opérations déjà au relevé et celles d'un exercice validé ; un fichier
+  // dont rien n'entrerait n'offre pas l'import.
+  it('dit avant le clic les opérations déjà au relevé et celles d’un exercice validé', async () => {
+    reinitialiser()
+    rendre(TRESORERIE, false, [2025])
+    await deposer('Date;Libellé;Montant\n02/06/2025;PRLV SEPA FOURNISSEUR;-100,00\n05/06/2025;VIR CLIENT DUPONT;250,00\n'
+      + '10/01/2026;VIR CLIENT MARTIN;300,00\n', 'releve.csv')
+    const bouton = await screen.findByRole('button', { name: /Importer 3 lignes/ })
+    expect(screen.getByText(/^Ne s’importeront pas : 1 déjà au relevé, 1 datée d’un exercice validé \(au plus tard le 31\/12\/2025\)\. 1 ligne entrera\.$/)).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(false)
+  })
+
+  // Le contrôle de solde que la base refuse n'était que journalisé : le bilan le dit, le relevé restant importé.
+  it('le bilan dit le contrôle de solde que la base n’a pas gardé', async () => {
+    reinitialiser()
+    faux.lignes = []
+    faux.controlesReleves = null
+    const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    await deposer('Date;Libellé;Montant\n01/06/2025;SOLDE AU 31/05/2025;1 000,00\n05/06/2025;VIR CLIENT MARTIN;250,00\n'
+      + '30/06/2025;SOLDE AU 30/06/2025;1 250,00\n', 'releve-juin.csv')
+    await act(async () => { (await screen.findByRole('button', { name: /Importer 1 ligne\b/ })).click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(lot()).toHaveLength(1)
+    expect(alertes[0]).toContain('Le contrôle de solde de ce relevé n’a pas pu être gardé (permission denied)')
+    journal.mockRestore()
+  })
+
+  it('un relevé déjà importé en entier n’offre pas l’import, et le dit avant le clic', async () => {
+    reinitialiser()
+    faux.lignes = [
+      ligneDeTest({ id: 'a', date: '2025-06-02', libelle: 'PRLV SEPA FOURNISSEUR', montant: -100 }),
+      ligneDeTest({ id: 'b', date: '2025-06-05', libelle: 'VIR CLIENT DUPONT', montant: 250 }),
+    ]
+    rendre()
+    await deposer(CSV, 'releve-juin.csv')
+    const bouton = await screen.findByRole('button', { name: /Importer 2 lignes/ })
+    expect(screen.getByText(/Ce relevé semble déjà importé/)).toBeTruthy()
+    expect(bouton.hasAttribute('disabled')).toBe(true)
   })
 })
 

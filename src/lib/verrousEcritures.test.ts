@@ -304,8 +304,9 @@ type CategorieNommee = 'doublon refusé par la base' | 'dépôt parallèle voulu
 /** Les catégories qu'une exception nommée peut invoquer, avec leur raison et leur NOMBRE. */
 const CATEGORIES_NOMMEES: Record<CategorieNommee, { nombre: number; raison: string }> = {
   'doublon refusé par la base': {
-    // 2 depuis que `EquipePage.toggleAssignation` porte son verrou (relecture adverse du 12/12/2026).
-    nombre: 2,
+    // 1 depuis le 12/12/2026 : `EquipePage.toggleAssignation` porte son verrou, et « Enregistrer comme immobilisation »
+    // (ImmobilisationsTab) le sien — le 23505 du second clic se disait « déjà enregistrée » d'une inscription qui venait de réussir.
+    nombre: 1,
     raison: 'Une contrainte unique refuse le second envoi, et l’écran le dit juste ou relit sans rien perdre.',
   },
   'dépôt parallèle voulu': {
@@ -320,11 +321,6 @@ const CATEGORIES_NOMMEES: Record<CategorieNommee, { nombre: number; raison: stri
 
 /** Les fonctions nues qui créent ou appellent l'extérieur sans verrou, nommément, chacune avec sa raison. */
 const EXCEPTIONS: Record<string, { categorie: CategorieNommee; raison: string }> = {
-  'src/pages/dossier/ImmobilisationsTab.tsx › ImmobilisationsTab › enregistrer': {
-    categorie: 'doublon refusé par la base',
-    raison: '`immobilisations_piece_id_unique` (piece_id) refuse le second envoi en 23505, que l’écran dit '
-      + '(« déjà enregistrée comme immobilisation ») avant de relire.',
-  },
   'src/pages/dossier/PiecesTab.tsx › PiecesTab › createSousDossier': {
     categorie: 'doublon refusé par la base',
     raison: '`window.prompt` bloque avant tout envoi, et `sous_dossiers (dossier_id, nom)` est unique : un second nom '

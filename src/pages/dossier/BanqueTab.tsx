@@ -20,6 +20,7 @@ import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
 import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { rendreAuxDatesDeFacture, retirerContrepartieBanque, synchroniserContrepartieBanque } from '../../lib/contrepartieBanque'
 import type { ModeleComptable } from '../../lib/engagement'
 import type {
@@ -157,6 +158,43 @@ function phraseLignesFigees(nb: number, frontiere: string, toutes: boolean, doub
     + `${nb > 1 ? 'ne s’importent' : 'ne s’importe'} pas — un exercice validé ne reçoit plus de mouvement. Le relevé de cet `
     + `exercice ne ${nb > 1 ? 'les' : 'la'} porte pas : une opération oubliée se corrige sur l’exercice suivant.${autres}`
 }
+
+// CE QUI ENTRERA, DIT AVANT LE CLIC (relecture adverse de l'écran d'import, 12/12/2026) : les opérations déjà au relevé et celles
+// d'un exercice validé ne se disaient qu'après le clic, et un relevé déjà importé en entier offrait « Importer 30 lignes » pour
+// répondre ensuite « Ce relevé semble déjà importé ». Le MÊME partage que l'import (`partagerParMultiplicite`, puis la frontière),
+// sur le relevé du compte : ce que l'écran dit est ce que le clic fera.
+type PartDeLImport = { entrent: number; doublons: number; figees: number }
+function partDeLImport(operations: readonly { date: string; libelle: string; montant: number }[],
+  existantes: readonly LigneBancaire[], frontiere: string | null): PartDeLImport {
+  const { nouvelles, dejaPresentes } = partagerParMultiplicite(operations, existantes)
+  const entrent = nouvelles.filter((o) => !estFigee(o.date, frontiere)).length
+  return { entrent, doublons: dejaPresentes, figees: nouvelles.length - entrent }
+}
+// Le refus d'un fichier dont rien n'entrerait : les mots que l'import disait après le clic. `aucune` : rien à lire du tout.
+function refusDeLaPart(part: PartDeLImport, frontiere: string | null, aucune: string): string | null {
+  if (part.entrent > 0) return null
+  return part.figees > 0 && frontiere ? phraseLignesFigees(part.figees, frontiere, true, part.doublons)
+    : part.doublons > 0 ? 'Ce relevé semble déjà importé (mêmes date, libellé et montant).' : aucune
+}
+// Ce qui ne s'importera pas d'un fichier dont une partie entre ; rien quand tout entre.
+function phraseDeLaPart(part: PartDeLImport, frontiere: string | null): string | null {
+  if (part.entrent === 0 || (part.doublons === 0 && part.figees === 0)) return null
+  const parties = [
+    ...(part.doublons > 0 ? [`${part.doublons} déjà au relevé`] : []),
+    ...(part.figees > 0 && frontiere ? [`${accorderLeGroupe(part.figees, 'datée[s] d’un exercice validé')} (au plus tard le ${formatDate(frontiere)})`] : []),
+  ]
+  return `Ne s’importeront pas : ${parties.join(', ')}. ${accorderLeGroupe(part.entrent, 'ligne[s] [entrera|entreront]')}.`
+}
+// UNE CONNEXION COUPÉE PENDANT L'IMPORT (même relecture) : l'écran recopiait « TypeError: Failed to fetch » sous « L'import a
+// échoué », et l'aperçu restait, le bouton actif, devant un relevé que la base avait peut-être écrit — un second clic le
+// dédoublonnait contre la liste d'AVANT, et le doublait. L'écran relit le relevé, et le dit.
+const IMPORT_PEUT_ETRE_FAIT = `${CONNEXION_COUPEE.charAt(0).toUpperCase()}${CONNEXION_COUPEE.slice(1)} avant la réponse : le relevé est `
+  + 'peut-être importé. Le relevé du dossier se relit ; une fois le réseau revenu, « Importer » écartera comme déjà présent ce qui '
+  + 'est entré.'
+// Le contrôle de solde que la base n'a pas gardé (même relecture) : il n'était que journalisé, et un relevé qui ne boucle pas
+// n'était plus redit nulle part. Le relevé, lui, est importé.
+const controleNonGarde = (refus: string) => `\n\nLe contrôle de solde de ce relevé n’a pas pu être gardé (${refus}) : `
+  + 'l’application ne redira pas son résultat, et ce message en est la seule trace.'
 
 // Ce qu'une carte de lot dit des mouvements des ventes facturées qu'elle écarte (étape VF5a2) : combien, et pourquoi — les
 // mots de la garde G2, tirés de lib/mouvementsDesVentes.ts, jamais recopiés. Repliée, comme les autres listes des cartes.
@@ -3268,6 +3306,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     }
     const parsed = parseCsv(texte)
     if (parsed.length === 0) {
+      // L'aperçu du fichier d'avant ne reste pas sous le nom de celui-ci (relecture du 12/12/2026) : « Importer » l'aurait écrit.
+      setRows(null)
       setError('Fichier vide ou illisible.')
       return
     }
@@ -3351,6 +3391,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     const { nouvelles } = partagerParMultiplicite(interpretation.operations, lignesDuCompte)
     return phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...nouvelles.map((o) => ({ ...o, source_fichier: sourceFileName }))], controleDuFichier(sourceFileName, controle))
   }, [interpretation, lignesDuCompte, controlesDuCompte, sourceFileName])
+  const partCsv = useMemo(() => (interpretation ? partDeLImport(interpretation.operations, lignesDuCompte, frontiere) : null),
+    [interpretation, lignesDuCompte, frontiere])
+  const refusPartCsv = partCsv ? refusDeLaPart(partCsv, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') : null
   // Le compte du relevé (MCB2) : à choisir dès deux comptes, un fichier au nom d'un relevé d'un autre compte, un OFX dont
   // l'identifiant contredit le compte choisi — dits avant le clic, le bouton grisé, pour le CSV comme pour le PDF.
   const finDuFichier = ofxQif?.finDIdentifiant ?? null
@@ -3362,6 +3405,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     const { nouvelles } = partagerParMultiplicite(operationsDuPdf(pdfRows).operations, lignesDuCompte)
     return recouvrements(nouvelles.map((r) => r.date), lignesDuCompte)
   }, [pdfRows, lignesDuCompte])
+  const partPdf = useMemo(() => (pdfRows ? partDeLImport(operationsDuPdf(pdfRows).operations, lignesDuCompte, frontiere) : null),
+    [pdfRows, lignesDuCompte, frontiere])
+  const refusPartPdf = partPdf ? refusDeLaPart(partPdf, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -3465,9 +3511,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const aInserer = nouvelles.filter((r) => !estFigee(r.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
-        throw new Error(figees > 0 && frontiere
-          ? phraseLignesFigees(figees, frontiere, true, doublons)
-          : doublons > 0 ? "Ce relevé semble déjà importé (mêmes date, libellé et montant)." : 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.')
+        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees }, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((r) => r.date), lignesDuCompte))) return
 
@@ -3489,14 +3533,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // lignes écartées comme déjà présentes en base en font partie — les retirer ferait apparaître
       // un écart qui n'existe pas dès qu'un relevé chevauche un import précédent (comme côté CSV).
       const controlePdf = controlerSolde(soldesDesignes, operations)
-      if (controlePdf) await enregistrerControleReleve(dossierId, sourceFileName, controlePdf, compteEcrit)
+      const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, sourceFileName, controlePdf, compteEcrit) : null
       // La suite des soldes (RELEVE-Q1), comme pour un CSV : le contrôle du relevé, confronté aux relevés déjà importés.
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: sourceFileName }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(sourceFileName, controlePdf))
         : soldesDesignes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
-      const alertePdf = controlePdf && !controlePdf.coherent
+      const alertePdf = (controlePdf && !controlePdf.coherent
         ? `\n\n${phraseDuReleveQuiNeBouclePas(controlePdf)}`
-        : ''
+        : '') + (controlePdfNonGarde ? controleNonGarde(controlePdfNonGarde) : '')
 
       setPdfRows(null)
       setPdfLignes(null)
@@ -3513,7 +3557,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '') + alertePdf + (suitePdf ? `\n\n${suitePdf}` : '') + ignoresDites)
       }
     } catch (err) {
-      setError(messageErreur(err, "L'import a échoué."))
+      if (estUneCoupureDuReseau(err)) {
+        setError(IMPORT_PEUT_ETRE_FAIT)
+        onImported()
+      } else setError(messageErreur(err, "L'import a échoué."))
     } finally {
       importEnCours.current = false
       setImporting(false)
@@ -3559,9 +3606,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const aInserer = nouvelles.filter((l) => !estFigee(l.date, frontiere))
       const figees = nouvelles.length - aInserer.length
       if (aInserer.length === 0) {
-        throw new Error(figees > 0 && frontiere
-          ? phraseLignesFigees(figees, frontiere, true, doublons)
-          : doublons > 0 ? "Ce relevé semble déjà importé (mêmes date, libellé et montant)." : "Aucune ligne exploitable — vérifiez le mapping des colonnes.")
+        throw new Error(refusDeLaPart({ entrent: 0, doublons, figees }, frontiere, 'Aucune ligne exploitable — vérifiez le réglage des colonnes.') ?? '')
       }
       if (!confirmerRecouvrement(recouvrements(aInserer.map((l) => l.date), lignesDuCompte))) return
 
@@ -3608,14 +3653,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const controle = controlerSolde(soldesDuControle, toInsert)
       // Conservé en base, et pas seulement annoncé : l'alerte ci-dessous disparaît au premier clic,
       // alors qu'un relevé qui ne boucle pas reste un problème tant qu'il n'est pas traité.
-      if (controle) await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit)
+      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit) : null
       // La suite des soldes avec les relevés déjà importés (RELEVE-Q1), dite après l'import : le relevé en base tel qu'il est
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(sourceFileName, controle))
         : soldes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
-      const alerte = controle && !controle.coherent
+      const alerte = (controle && !controle.coherent
         ? `\n\n${phraseDuReleveQuiNeBouclePas(controle)}`
-        : ''
+        : '') + (controleRefuse ? controleNonGarde(controleRefuse) : '')
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const finDite = finNonPosee === null ? '' : `\n\nLa fin de l’identifiant de ce relevé OFX n’a pas pu être retenue sur son compte `
         + `(${finNonPosee}) : le prochain relevé OFX de ce compte ne s’y confrontera pas.`
@@ -3624,7 +3669,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           + (phraseSoldes ? `\n\n${phraseSoldes}` : '') + alerte + (suite ? `\n\n${suite}` : '') + ignoresDites + finDite)
       }
     } catch (err) {
-      setError(messageErreur(err, "L'import a échoué."))
+      if (estUneCoupureDuReseau(err)) {
+        setError(IMPORT_PEUT_ETRE_FAIT)
+        onImported()
+      } else setError(messageErreur(err, "L'import a échoué."))
     } finally {
       importEnCours.current = false
       setImporting(false)
@@ -3831,8 +3879,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
             />
           )}
           {refusReglage && <p className="error-text">{refusReglage}</p>}
+          {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
+          {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
 
-          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusCompte !== null}>
+          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null}>
             {importing ? 'Import…' : `Importer ${accorder(interpretation?.operations.length ?? 0, 'ligne')}`}
           </button>
         </>
@@ -3930,10 +3980,12 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   </tbody>
                 </table>
               </div>
+              {refusPartPdf && operationsDuPdf(pdfRows).operations.length > 0 && <p className="error-text">{refusPartPdf}</p>}
+              {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}
               <button
                 className="btn btn-primary"
                 onClick={handleImportPdfRows}
-                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || operationsDuPdf(pdfRows).operations.length === 0}
+                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusPartPdf !== null}
               >
                 {importing ? 'Import…' : `Importer ${accorder(operationsDuPdf(pdfRows).operations.length, 'ligne')}`}
               </button>
