@@ -41,6 +41,8 @@ const faux = vi.hoisted(() => ({
   muet: {} as Record<string, number>,
   tables: [] as string[],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
+  // L'erreur que rend le prochain appel d'une fonction de la base (une connexion coupée, pour l'éprouver).
+  erreurRpc: null as { message: string; code: string } | null,
 }))
 
 vi.mock('../../lib/pdfText', () => ({ extractPdfLignes: async () => [] }))
@@ -89,7 +91,7 @@ vi.mock('../../lib/supabase', async () => {
   }
   const rpc = (nom: string, args: Record<string, unknown> = {}) => {
     faux.rpcs.push({ nom, args })
-    return Promise.resolve({ data: null, error: null })
+    return Promise.resolve({ data: null, error: faux.erreurRpc })
   }
   const functions = {
     invoke: async (nom: string) => {
@@ -129,6 +131,7 @@ function poser(o: {
   faux.muet = {}
   faux.tables = []
   faux.rpcs = []
+  faux.erreurRpc = null
   faux.parTable = {
     comptes_bancaires: [{ ...compteBancaireDEssai(D) }],
     lignes_bancaires: (o.releve ?? [CREDIT]) as unknown as Record<string, unknown>[],
@@ -267,6 +270,23 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     act(() => { confirmer.click(); confirmer.click() })
     await waitFor(() => expect(appels('associer_paiements_assurance_maladie')).toHaveLength(1))
     expect(appels('associer_paiements_assurance_maladie')[0].args).toEqual({ p_dossier_id: D, p_paiements: ['p1'], p_lignes: ['m1'] })
+  })
+
+  // Relecture adverse du 12/12/2026 : une connexion coupée pendant l'association disait « TypeError: Load failed » sous « n'a pas pu se
+  // faire » ; la base a pu écrire sans que sa réponse revienne. La phrase le dit, et la relecture qui suit remet la fiche d'aplomb.
+  it('une connexion coupée pendant le lot : l’association est dite peut-être faite, jamais en anglais, et la liste est relue', async () => {
+    poser({ releve: [CREDIT, mouvement({ id: 'm2', date: '2026-03-20', montant: 50, libelle: 'VIR CPAM 0012345678260319' })] })
+    rendre()
+    const lot = await screen.findByRole('button', { name: 'Associer les concordances (1)' })
+    await act(async () => { lot.click() })
+    faux.erreurRpc = { message: 'TypeError: Load failed', code: '' }
+    const avant = faux.tables.filter((t) => t === 'paiements_assurance_maladie').length
+    await act(async () => { screen.getByRole('button', { name: 'Associer ce crédit' }).click() })
+    await waitFor(() => expect(sans(document.body.textContent)).toContain('l’association est peut-être faite'))
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+    expect(faux.tables.filter((t) => t === 'paiements_assurance_maladie').length).toBeGreaterThan(avant)
+    // Le verrou est relâché après la relecture : le geste se refait, sur la liste relue.
+    expect((await screen.findByRole('button', { name: 'Associer les concordances (1)' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   it('un crédit associé : ce qu’il justifie, qu’il reste classable, et « Défaire » sur une confirmation qui nomme ce qui part', async () => {

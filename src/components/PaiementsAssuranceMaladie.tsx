@@ -145,7 +145,10 @@ function Section({ espace, dossierId, lecture, children }: {
         setErreur(refusDuGesteDImport(error, 'import', espace, 'L’import n’a pas pu se faire.'))
         // Un refus du remplacement dit souvent que la base a bougé depuis la lecture (la version, une association) : la
         // relecture refait l'aperçu sur ce qu'elle porte, et une confirmation donnée sur l'ancien ne vaut plus (sa signature).
-        if (paiementsLus !== null) await relire()
+        // Une connexion coupée aussi : la base a pu prendre l'import sans que sa réponse revienne, et l'écran resterait sur la
+        // liste d'avant, la fenêtre ouverte sur un aperçu périmé ; relue, la liste montre l'import s'il est fait, et l'aperçu
+        // le dit « déjà tous importés » au lieu de réoffrir « Confirmer l'import » (relecture adverse, 12/12/2026).
+        if (paiementsLus !== null || estUneCoupureDuReseau(error)) await relire()
         return
       }
       setFenetre(false)
@@ -169,6 +172,8 @@ function Section({ espace, dossierId, lecture, children }: {
       const { error } = await supabase.rpc('retirer_import_assurance_maladie', { p_import_id: importId })
       if (error) {
         setErreur(refusDuGesteDImport(error, 'retrait', espace, 'Le retrait n’a pas pu se faire.'))
+        // Une connexion coupée : le retrait a pu aboutir ; la liste relue ne montre plus l'import, au lieu de réoffrir son retrait.
+        if (estUneCoupureDuReseau(error)) await relire()
         return
       }
       setARetirer(null)

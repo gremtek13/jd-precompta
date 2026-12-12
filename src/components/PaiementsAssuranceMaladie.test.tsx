@@ -274,6 +274,50 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     }
   })
 
+  // Relecture adverse du 12/12/2026 : la coupure disait « l'import est peut-être fait… » mais la liste n'était pas relue, et la
+  // fenêtre restait sur son aperçu d'avant, « Confirmer l'import » toujours offert alors que la base avait pris l'import.
+  it('une connexion coupée pendant l’import : la liste est relue, et l’import que la base a pris n’est plus réoffert', async () => {
+    faux.lecture = lus()
+    faux.erreur = { message: 'TypeError: Load failed', code: '' }
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer()
+    regler()
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+    const avant = faux.lectures
+    // La base a pris l'import : la relecture qui suit la coupure le trouve.
+    faux.lecture = {
+      dossierId: 'd1', etat: 'lus', imports: lue([IMPORT]), associations: null, remplacements: null,
+      paiements: lue([{ ...PAYE, montant_centimes: 4550 }]),
+    }
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(faux.lectures).toBe(avant + 1)
+    expect(within(fenetre()).getByText(/l’import est peut-être fait/)).toBeTruthy()
+    expect(within(fenetre()).getByText(REFUS_DE_LA_FONCTION.rienDeNeuf)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Confirmer l’import' })).toBeNull()
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  it('une connexion coupée pendant un retrait : la liste est relue, l’import retiré par la base ne se réoffre pas au retrait', async () => {
+    for (const espace of ['cabinet', 'client'] as const) {
+      faux.lecture = avecAssociations([])
+      faux.erreur = { message: 'TypeError: Failed to fetch', code: '' }
+      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
+      const avant = faux.lectures
+      faux.lecture = { dossierId: 'd1', etat: 'lus', imports: lue([]), paiements: lue([]), associations: lue([]), remplacements: null }
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      expect(faux.lectures, espace).toBe(avant + 1)
+      expect(document.body.textContent, espace).toContain(espace === 'client'
+        ? 'ton retrait est peut-être fait'
+        : 'le retrait est peut-être fait')
+      expect(document.body.textContent).not.toMatch(/Failed to fetch/)
+      expect(screen.queryByRole('button', { name: 'Retirer cet import' }), espace).toBeNull()
+      vue.unmount()
+    }
+  })
+
   // NOE5b : un import dont un paiement est associé à un crédit du relevé ne s'offre pas au retrait, et dit pourquoi, dans les
   // deux espaces ; des associations lues en partie, aucun geste.
   const IMPORT = { id: 'i1', dossier_id: 'd1', periode_du: '2026-11-02', periode_au: '2026-11-03', nombre_de_rejets: 0,
