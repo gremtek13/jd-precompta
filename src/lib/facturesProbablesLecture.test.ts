@@ -67,7 +67,7 @@ describe('lireLesFacturesProbables', () => {
     expect((await lireLesFacturesProbables('d1')).documents.size).toBe(0)
     etat.reponse = { data: [], error: { message: 'permission denied' }, count: null }
     const refusee = await lireLesFacturesProbables('d1')
-    expect([refusee.documents.size, refusee.motif]).toEqual([0, 'lecture interrompue après 0 ligne : permission denied'])
+    expect([refusee.documents.size, refusee.motif]).toEqual([0, 'lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu'])
     etat.leve = true
     const levee = await lireLesFacturesProbables('d1')
     expect([levee.documents.size, levee.motif]).toEqual([0, 'réseau coupé'])

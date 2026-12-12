@@ -135,7 +135,8 @@ describe('lireLesChampsBncSelon — le drapeau levé', () => {
   it('refusée, ou qui lève : incomplète, avec son motif — jamais un rejet', async () => {
     faux.refus = 'permission refusée'
     const refusee = await lireLesChampsBncSelon('d1', true, false)
-    expect(refusee.etat === 'incomplete' && refusee.motif).toContain('permission refusée')
+    expect(refusee.etat === 'incomplete' && refusee.motif).toContain('les factures du dossier : lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste')
+    expect(refusee.etat === 'incomplete' && refusee.motif).not.toContain('permission refusée')
     faux.refus = null
     faux.leve = true
     const levee = await lireLesChampsBncSelon('d1', true, false)
