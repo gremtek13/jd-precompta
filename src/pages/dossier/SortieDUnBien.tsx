@@ -208,7 +208,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
               CB et CK se taisent jusqu’à ce qu’elle soit reprise.
             </p>
           )}
-          {exercice && exercice.refus.length === 0 && <p>{phraseDuReport(exercice)}</p>}
+          {exercice && exercice.refus.length === 0 && <p className="muted">{phraseDuReport(exercice)}</p>}
           {proposition && <p className="muted">{phraseDeLaProposition(proposition, conditions.motif)}</p>}
           {(proposition?.proposee || choix?.retenue) && (
             <label className="field" style={{ flexDirection: 'row', gap: 8, alignItems: 'center' }}>
@@ -224,7 +224,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
       <p className="muted">{PHRASE_DE_L_ETALEMENT}</p>
       {/* Les écritures de la sortie : « pas encore » le drapeau baissé ; levé, leur état se dit plus bas, le prix seul reste ici. */}
       <p className="muted">{ECRITURES_DES_SORTIES_PREVUES ? PHRASE_DU_PRIX_ENCAISSE : PHRASE_DES_ECRITURES}</p>
-      {sortie && ecriture && <p className={ecriture.etat === 'refusee' ? 'muted' : undefined} data-ecriture-de-la-sortie>{phraseDeLaSortieEcrite(ecriture)}</p>}
+      {sortie && ecriture && <p className="muted" data-ecriture-de-la-sortie>{phraseDeLaSortieEcrite(ecriture)}</p>}
       {sortie && ecritureIllisible && <p className="muted">{ecritureIllisible}</p>}
       {gestesRetenus && <p className="muted">{gestesRetenus}</p>}
       {gardee.corriger && <p className="muted">{gardee.corriger}</p>}

@@ -2631,7 +2631,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       {/* « Proposés par le client » (espace client, étape P9b) : grisée avec sa raison tant que les pièces proposées et le
           fil ne sont pas lus en entier ; l'aide dit qu'elle ne change que la liste affichée. */}
       <div style={{ marginBottom: 14 }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <label className="filtre-a-cocher" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <input
             type="checkbox" checked={filtreProposes && filtreDesProposes.disponible} disabled={!filtreDesProposes.disponible}
             aria-describedby="aide-filtre-proposes" onChange={(e) => setFiltreProposes(e.target.checked)}

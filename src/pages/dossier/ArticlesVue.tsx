@@ -199,7 +199,7 @@ export default function ArticlesVue(props: Props) {
       </div>
 
       <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 8, marginBottom: 14 }}>
-        <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+        <label className="filtre-a-cocher" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
           <input type="checkbox" checked={avecLesRetires} onChange={(e) => setAvecLesRetires(e.target.checked)} />
           Retirés
         </label>

@@ -183,7 +183,7 @@ export default function ReglementsSection(props: Props) {
           en entier ; cochée sur des accès qui cessent de l'être, elle ne filtre plus. */}
       {espace === 'cabinet' && (
         <div style={{ marginBottom: 14 }}>
-          <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+          <label className="filtre-a-cocher" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <input
               type="checkbox" checked={filtres.parLeClient && raisonDuFiltre == null} disabled={raisonDuFiltre != null}
               aria-describedby="aide-reglements-client" onChange={(e) => changer('parLeClient', e.target.checked)}

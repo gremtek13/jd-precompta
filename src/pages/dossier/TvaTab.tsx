@@ -787,7 +787,7 @@ export default function TvaTab({
               <option value="mensuelle">Mensuelle</option>
             </select>
           </div>
-          <div className="field">
+          <div className="field champ-a-son-texte">
             <label htmlFor="tva-exigibilite">TVA des recettes due</label>
             <select
               id="tva-exigibilite"
