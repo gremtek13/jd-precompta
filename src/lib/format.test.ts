@@ -286,6 +286,14 @@ describe('nomUnique', () => {
     expect(nomUnique('2026-03-10_EDF_120.00€', '.pdf', utilises)).toBe('2026-03-10_EDF_120.00€_2.pdf')
   })
 
+  it('tient pour pris un nom qui ne diffère que par la casse ou la forme Unicode (Windows, macOS)', () => {
+    const utilises = new Set<string>()
+    expect(nomUnique('EDF', '.pdf', utilises)).toBe('EDF.pdf')
+    expect(nomUnique('edf', '.pdf', utilises)).toBe('edf_2.pdf')
+    expect(nomUnique('Caf\u00e9', '', utilises)).toBe('Caf\u00e9')
+    expect(nomUnique('Cafe\u0301', '', utilises)).toBe('Cafe\u0301_2')
+  })
+
   it('ne coupe pas un nom sans extension au premier point venu', () => {
     // Cas d'un nom de dossier : « S.A.R.L_Martin » ne doit pas devenir « S.A.R_2.L_Martin ».
     const utilises = new Set(['S.A.R.L_Martin'])

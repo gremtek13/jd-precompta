@@ -785,7 +785,7 @@ function decouperCsv(ligne: string): string[] {
 
 describe('nomFichierPisteAudit', () => {
   it("porte le dossier et l'exercice, sans caractère qu'un système de fichiers refuserait", () => {
-    expect(nomFichierPisteAudit('Café Martin / SELARL', 2026)).toBe('piste-audit-caf-martin-selarl-2026.csv')
+    expect(nomFichierPisteAudit('Café Martin / SELARL', 2026)).toBe('piste-audit-cafe-martin-selarl-2026.csv')
   })
 
   it('ne laisse ni tiret de tête ni tiret de queue', () => {
