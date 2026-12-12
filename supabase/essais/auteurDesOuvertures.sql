@@ -20,7 +20,10 @@
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `a0700000-0000-4000-8026`) ; deux accès d'essai — A, au compte
 -- client d'essai, et N, au compte du chef. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte
 -- client du jeu, rattaché au cabinet le temps d'une étape — le patron de `traceDesDroits.sql` : l'essai ne suppose aucun
--- membre d'équipe d'essai. Chaque étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin
+-- membre d'équipe d'essai. Depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`), le compte d'une équipe ne
+-- reçoit plus d'accès client, sauf par la restauration : le compte client n'entre donc au cabinet qu'APRÈS ce que
+-- l'étape pose d'abord (son accès y est alors un accès dormant, que la 46 laisse), et N se pose comme la restauration le
+-- pose — l'accès sous la session du chef, super-administrateur (rien de tracé), puis son arrivée sans auteur, à l'instant. Chaque étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL
 -- (`essai.auteur_des_ouvertures`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune
 -- instruction de suppression, et ne rend rien qui dépende d'une ligne hors de ses dossiers. Hors de l'outil d'exécution, en
@@ -61,8 +64,12 @@ declare
   -- L'ouverture de A par le propriétaire, sans session : ce que la trace voit de l'Edge Function sous la clé secrète.
   ouvrir_a constant text := $p$select set_config('request.jwt.claims', '', true);
     insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-ouverture-a@example.test')$p$;
-  ouvrir_n constant text := $p$select set_config('request.jwt.claims', '', true);
-    insert into memberships (id, user_id, dossier_id, role, email) values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-ouverture-n@example.test')$p$;
+  -- L'ouverture de N, au compte du chef : par la restauration (la 46 refuse au compte d'une équipe toute autre insertion),
+  -- d'où son arrivée écrite à part, telle que la trace l'écrit d'une ouverture sans session — sans auteur, à l'instant.
+  ouvrir_n constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
+    insert into memberships (id, user_id, dossier_id, role, email) values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-ouverture-n@example.test');
+    insert into trace_des_droits (dossier_id, acces_id, client_id, droit, coche, geste, auteur_id, fait_le)
+    values ('{DT}', '{N}', '{CHEF}', 'acces', true, 'creation', null, now())$p$;
   -- Une arrivée de A plus ancienne : l'accès réinséré par le super-administrateur (rien de tracé), puis son arrivée par la
   -- porte de la restauration, sans auteur, datée d'avant l'instant de l'essai.
   ancienne constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
@@ -194,15 +201,7 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
         perform set_config('request.jwt.claims', '', true);
-        if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
-        elsif e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
-          insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
-        end if;
         if e.avant is not null then
           v_req := case when e.avant = 'OUVRIR_A' then ouvrir_a when e.avant = 'OUVRIR_N' then ouvrir_n
                         when e.avant like 'ANCIENNE:%' then replace(ancienne, '{AGE}', substr(e.avant, 10))
@@ -212,6 +211,15 @@ begin
           execute replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{N}', acces_n),
             '{CHEF}', chef), '{CLIENT}', client);
           perform set_config('request.jwt.claims', '', true);
+        end if;
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape — APRÈS ce que l'étape pose
+        -- d'abord : depuis la préparée 46, le compte d'une équipe ne reçoit plus d'accès client, l'accès A compris.
+        if e.profil = 'chef_simple' then
+          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+        elsif e.profil in ('membre', 'membre_ailleurs') then
+          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
+          insert into dossier_assignations (dossier_id, user_id)
+            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
         end if;
         v_req := case e.requete when 'ECRIRE' then ecrire when 'REECRIRE' then reecrire when 'LIRE' then lire
                    when 'ATTESTER_A' then attester_a when 'ATTESTER_N' then attester_n else e.requete end;

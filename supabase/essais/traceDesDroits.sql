@@ -26,9 +26,13 @@
 --     après cette migration, y paraît en faute (la relecture de sécurité du 06/11/2026 ; la garde de tête refuse l'une, la
 --     garde de C4a l'autre, ce contrôle voit l'état qu'elles protègent).
 --
--- Deux dossiers jetables du cabinet du dossier `test` (préfixe `b1d70000-0000-4000-8024`), exonérés et basculés, chacun
--- avec un accès sans droit du client d'essai (inséré comme `create-client-access` l'insère) ; un accès d'essai donné au
--- compte du chef, le temps d'une étape. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte
+-- Quatre dossiers jetables du cabinet du dossier `test` (préfixe `b1d70000-0000-4000-8024`), exonérés et basculés : DT et
+-- DU, chacun avec un accès sans droit du client d'essai (inséré comme `create-client-access` l'insère) ; DV et DW, où un
+-- accès d'essai N arrive, part ou change de compte le temps d'une étape. Depuis la préparée 46 (ACCEQ,
+-- `acces_client_hors_de_l_equipe`), le compte d'une équipe ne reçoit plus d'accès client — ni inséré, ni emporté vers un
+-- autre dossier, ni passé à lui —, sauf par la restauration : N est l'accès du compte client d'essai à DV quand il arrive
+-- par un auteur ou s'emporte vers DW (17, 18, 19, 44, 45), et celui du compte du chef quand le super-administrateur le
+-- réinsère (14, 43) ou quand il passe au compte client (46). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte
 -- client du jeu, rattaché au cabinet le temps d'une étape — le patron de `droitsAcces.sql`. Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : le verdict voyage dans des variables, l'état relu par le
 -- propriétaire avant l'annulation ; le jeu lui-même s'annule à la fin (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est
@@ -42,6 +46,8 @@ declare
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
   dt constant text := 'b1d70000-0000-4000-8024-0000000000d1';
   du constant text := 'b1d70000-0000-4000-8024-0000000000d2';
+  dv constant text := 'b1d70000-0000-4000-8024-0000000000d3';
+  dw constant text := 'b1d70000-0000-4000-8024-0000000000d4';
   acces_a constant text := 'b1d70000-0000-4000-8024-0000000000a1';
   acces_b constant text := 'b1d70000-0000-4000-8024-0000000000b1';
   acces_n constant text := 'b1d70000-0000-4000-8024-0000000000c1';
@@ -53,10 +59,10 @@ declare
   v_msg text;
   v_apres text;
   v_req text;
-  -- Ce que la trace des deux dossiers dit, relu par le propriétaire : le dossier, l'accès (« (chef) » quand c'est celui
+  -- Ce que la trace des quatre dossiers dit, relu par le propriétaire : le dossier, l'accès (« (chef) » quand c'est celui
   -- du compte du chef), le droit, la case, le geste, l'auteur, et le jour quand ce n'est pas l'instant de l'étape.
   resume constant text := $r$select coalesce(string_agg(
-      case t.dossier_id::text when '{DT}' then 'DT' when '{DU}' then 'DU' else '?' end
+      case t.dossier_id::text when '{DT}' then 'DT' when '{DU}' then 'DU' when '{DV}' then 'DV' when '{DW}' then 'DW' else '?' end
       || ' ' || case t.acces_id::text when '{A}' then 'A' when '{B}' then 'B' when '{N}' then 'N' else '?' end
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
@@ -64,12 +70,12 @@ declare
               when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.droit, t.geste, t.coche desc), 'rien')
-    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'
+    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}', '{DV}', '{DW}') and t.droit <> 'acces'
       and not (t.droit = 'dossier' and t.geste = 'creation' and t.acces_id in ('{A}', '{B}'))$r$;
   -- La même, des seules lignes de l'accès lui-même (« acces », P1T-Q2) : l'ordre ajoute le compte, deux créations d'un même
   -- accès (un accès emporté vers un autre compte) pouvant tomber au même instant.
   resume_acces constant text := $r$select coalesce(string_agg(
-      case t.dossier_id::text when '{DT}' then 'DT' when '{DU}' then 'DU' else '?' end
+      case t.dossier_id::text when '{DT}' then 'DT' when '{DU}' then 'DU' when '{DV}' then 'DV' when '{DW}' then 'DW' else '?' end
       || ' ' || case t.acces_id::text when '{A}' then 'A' when '{B}' then 'B' when '{N}' then 'N' else '?' end
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
@@ -77,7 +83,7 @@ declare
               when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.geste, t.client_id), 'rien')
-    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit = 'acces'$r$;
+    from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}', '{DV}', '{DW}') and t.droit = 'acces'$r$;
   -- Ce que les deux accès du jeu laissent, la migration `arrivee_et_depart_des_acces` (P1T-Q2) en base.
   jeu_acces constant text := 'DT A acces cochée creation par sans session, DU B acces cochée creation par sans session';
   -- La migration de l'accès dans la trace (P1T-Q2, préparée) : ses étapes 41 à 52, EN ATTENTE sans elle.
@@ -87,11 +93,13 @@ declare
   -- 42501, rien de tracé) ; l'arrivée sans session et l'attestation restent (auteurDesOuvertures.sql).
   acces_par_la_fonction constant boolean := exists (select 1 from pg_policy p where p.polrelid = 'public.memberships'::regclass
     and p.polname = 'memberships_write' and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()');
-  -- L'accès du compte du chef, réinséré par le super-administrateur (la porte de la restauration : rien de tracé), « Banque »
-  -- cochée — le jeu de l'étape 18.
+  -- L'accès N du compte client d'essai à DV, réinséré par le super-administrateur (la porte de la restauration : rien de
+  -- tracé), « Banque » cochée — le jeu des étapes 19 et 45, qui l'emportent vers DW. Au compte du chef, la préparée 46
+  -- refuserait qu'il s'emporte (23514) : la 46 juge le compte qui reçoit l'accès, à l'insertion comme au changement de
+  -- dossier.
   pose_n constant text := $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
     insert into memberships (id, user_id, dossier_id, role, email, droit_banque)
-    values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true)$p$;
+    values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true)$p$;
   -- Une case changée par le propriétaire, sans session : la ligne que les étapes 26 à 33 réécrivent ou lisent.
   une_ligne constant text := $p$update memberships set droit_banque = true where id = '{A}' and not droit_banque$p$;
   ecrire constant text := $q$insert into trace_des_droits (dossier_id, acces_id, client_id, droit, coche, geste)
@@ -127,7 +135,8 @@ declare
   -- base : le contrôle 39 était en faute sur toute base qui la porte), et celui de l'accès dans la trace (P1T-Q2), rangé entre
   -- la trace des cases et l'adresse. Et, migrations préparées : INAL5 (`depart_du_client`) pose `memberships_dossier_conserve`,
   -- présent avec sa garde ; la porte d'accès (`acces_avant_les_gardes`) se pose sur memberships quand cette garde y est, l'une
-  -- ou l'autre la posant : présente avec les deux fonctions, rangée la première (le trait bas).
+  -- ou l'autre la posant : présente avec les deux fonctions, rangée la première (le trait bas). Et (12/12/2026) la garde de la
+  -- préparée 46 (ACCEQ, `memberships_hors_de_l_equipe`), présente avec sa fonction, rangée après celle de « Ventes ».
   declencheurs_memberships constant text := case when to_regprocedure('public.acces_avant_les_gardes()') is not null
                                                    and to_regprocedure('public.garder_dossier_conserve()') is not null
                                                  then '_acces_avant_les_gardes, ' else '' end
@@ -135,7 +144,9 @@ declare
     || case when to_regprocedure('public.garder_acces_au_dossier_du_cabinet()') is null then ''
       else 'memberships_dossier_du_cabinet, ' end
     || 'memberships_droit_caisse, ' || case when etat = 'b6a' then 'memberships_droit_dossier, ' else '' end
-    || 'memberships_droit_ventes, memberships_trace_des_droits'
+    || 'memberships_droit_ventes, '
+    || case when to_regprocedure('public.garder_acces_hors_de_l_equipe()') is null then '' else 'memberships_hors_de_l_equipe, ' end
+    || 'memberships_trace_des_droits'
     || case when to_regprocedure('public.tracer_les_acces()') is null then '' else ', memberships_trace_des_droits_acces' end
     || case when to_regclass('public.adresses_des_acces_retires') is null then '' else ', memberships_trace_des_droits_adresse' end;
   -- La contrainte du droit : les sept cases de P1-trace, « dossier » depuis B6a (préparée), et « acces » depuis P1T-Q2.
@@ -163,11 +174,14 @@ begin
     'observe', 'lus');
 
   begin
-    -- Le jeu : deux dossiers jetables, exonérés et basculés (les gardes des cases « Ventes » et « Caisse » les admettent) ;
-    -- un accès sans droit du client d'essai à chacun, inséré par le propriétaire comme `create-client-access` l'insère.
+    -- Le jeu : quatre dossiers jetables, exonérés et basculés (les gardes des cases « Ventes » et « Caisse » les admettent) ;
+    -- un accès sans droit du client d'essai à DT et à DU, inséré par le propriétaire comme `create-client-access` l'insère
+    -- (DV et DW n'en ont pas : l'accès N du client y arrive le temps d'une étape).
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva, ventes_par_les_factures) values
       (dt::uuid, 'ESSAI TRACE DES DROITS DT', cabinet, 'tresorerie', '455000', 'exonere', true),
-      (du::uuid, 'ESSAI TRACE DES DROITS DU', cabinet, 'tresorerie', '455000', 'exonere', true);
+      (du::uuid, 'ESSAI TRACE DES DROITS DU', cabinet, 'tresorerie', '455000', 'exonere', true),
+      (dv::uuid, 'ESSAI TRACE DES DROITS DV', cabinet, 'tresorerie', '455000', 'exonere', true),
+      (dw::uuid, 'ESSAI TRACE DES DROITS DW', cabinet, 'tresorerie', '455000', 'exonere', true);
     if etat = 'b6a' then
       insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
         (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-trace-a@example.test', true),
@@ -181,7 +195,7 @@ begin
     -- Une étape : {rang, profil — `chef` (super-administrateur), `chef_simple` (un chef qui ne l'est pas), `membre` (affecté
     -- à DT), `membre_ailleurs` (affecté à DU seul), `client`, `service` (le rôle des Edge Functions), `anon`, ou
     -- `proprietaire` (sans session) —, étape, ce que le propriétaire pose d'abord, la requête du profil, ce que le
-    -- propriétaire relit après (`R` : la trace des deux dossiers), le code attendu (`OK` : acceptée), ce qui est attendu :
+    -- propriétaire relit après (`R` : la trace des quatre dossiers), le code attendu (`OK` : acceptée), ce qui est attendu :
     -- « la valeur rendue | ce qui est relu »}.
     for e in select * from (values
       (1, 'proprietaire', '1. le jeu posé : deux accès sans droit, comme create-client-access les insère — aucune case tracée', null, $q$select 'posé'$q$, 'R', 'OK', 'posé | rien'),
@@ -229,22 +243,22 @@ begin
         '1 | DT N(chef) banque cochée creation par le compte d''essai'),
       (17, 'proprietaire', '17. le propriétaire insère un accès qui porte « Caisse » : tracé en création, sans auteur', null,
         case when etat = 'b6a' then $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$
+  values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$
           else $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
-        '1 | DT N(chef) caisse cochée creation par sans session'
-          || case when etat = 'b6a' then ', DT N(chef) dossier cochée creation par sans session' else '' end),
+  values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
+        '1 | DV N caisse cochée creation par sans session'
+          || case when etat = 'b6a' then ', DV N dossier cochée creation par sans session' else '' end),
       (18, 'service', '18. le rôle des Edge Functions insère un accès qui porte « Ventes » et « Banque » : deux lignes, sans auteur', null,
         case when etat = 'b6a' then $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque, droit_dossier)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true, true) returning 1) select count(*)::text from m$q$
+  values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true, true, true) returning 1) select count(*)::text from m$q$
           else $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_banque)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
-        '1 | DT N(chef) banque cochée creation par sans session, '
-          || case when etat = 'b6a' then 'DT N(chef) dossier cochée creation par sans session, ' else '' end
-          || 'DT N(chef) ventes cochée creation par sans session'),
+  values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$ end, 'R', 'OK',
+        '1 | DV N banque cochée creation par sans session, '
+          || case when etat = 'b6a' then 'DV N dossier cochée creation par sans session, ' else '' end
+          || 'DV N ventes cochée creation par sans session'),
       (19, 'proprietaire', '19. un accès qui porte « Banque » emporté vers un autre dossier : « retrait » de l''un, « creation » dans l''autre', 'POSE_N',
-        $q$with m as (update memberships set dossier_id = '{DU}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'R', 'OK',
-        '1 | DT N(chef) banque décochée retrait par sans session, DU N(chef) banque cochée creation par sans session'),
+        $q$with m as (update memberships set dossier_id = '{DW}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'R', 'OK',
+        '1 | DV N banque décochée retrait par sans session, DW N banque cochée creation par sans session'),
       (20, 'chef', '20. le réglage que la garde de la trace lit est remis à vide après l''écriture', null,
         $q$select changer_droits_acces('{A}', null, true, null); select coalesce(nullif(current_setting('jd.trace_des_droits', true), ''), 'vide')$q$,
         'R', 'OK', 'vide | DT A banque cochée changement par le chef'),
@@ -314,14 +328,18 @@ begin
   values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test') returning 1) select count(*)::text from m$q$, 'RA', 'OK', '1 | JEU'),
       (44, 'service', '44. le rôle des Edge Functions ouvre un accès qui porte « Ventes » : son arrivée tracée, sans auteur (les cases, à part)', null,
         $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_ventes)
-  values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$, 'RA', 'OK',
-        '1 | DT A acces cochée creation par sans session, DT N(chef) acces cochée creation par sans session, DU B acces cochée creation par sans session'),
+  values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$, 'RA', 'OK',
+        '1 | DT A acces cochée creation par sans session, DU B acces cochée creation par sans session, DV N acces cochée creation par sans session'),
       (45, 'proprietaire', '45. un accès emporté vers un autre dossier : son départ de l''un, son arrivée dans l''autre', 'POSE_N',
-        $q$with m as (update memberships set dossier_id = '{DU}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'RA', 'OK',
-        '1 | DT A acces cochée creation par sans session, DT N(chef) acces décochée retrait par sans session, DU B acces cochée creation par sans session, DU N(chef) acces cochée creation par sans session'),
-      (46, 'proprietaire', '46. un accès passé à un autre compte : le départ de l''un, l''arrivée de l''autre', null,
-        $q$with m as (update memberships set user_id = '{CHEF}' where id = '{A}' returning 1) select count(*)::text from m$q$, 'RA', 'OK',
-        '1 | DT A acces cochée creation par sans session, DT A(chef) acces cochée creation par sans session, DT A acces décochée retrait par sans session, DU B acces cochée creation par sans session'),
+        $q$with m as (update memberships set dossier_id = '{DW}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'RA', 'OK',
+        '1 | DT A acces cochée creation par sans session, DU B acces cochée creation par sans session, DV N acces décochée retrait par sans session, DW N acces cochée creation par sans session'),
+      -- L'accès du compte du chef, réinséré par la restauration (rien de tracé), passé au compte client d'essai : la 46 refuse
+      -- le sens inverse, qu'accesClientHorsDeLEquipe.sql joue.
+      (46, 'proprietaire', '46. un accès passé à un autre compte : le départ de l''un, l''arrivée de l''autre',
+        $p$select set_config('request.jwt.claims', json_build_object('sub', '{CHEF}', 'role', 'authenticated')::text, true);
+    insert into memberships (id, user_id, dossier_id, role, email) values ('{N}', '{CHEF}', '{DV}', 'client', 'essai-trace-n@example.test')$p$,
+        $q$with m as (update memberships set user_id = '{CLIENT}' where id = '{N}' returning 1) select count(*)::text from m$q$, 'RA', 'OK',
+        '1 | DT A acces cochée creation par sans session, DU B acces cochée creation par sans session, DV N acces cochée creation par sans session, DV N(chef) acces décochée retrait par sans session'),
       (47, 'chef', '47. une case cochée sur un accès qui reste : rien de plus pour l''accès', null,
         $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$, 'RA', 'OK', 'true | JEU'),
       (48, 'proprietaire', '48. une autre colonne de l''accès (son adresse) : rien', null,
@@ -360,12 +378,12 @@ begin
         end if;
         if e.avant is not null then
           v_req := case e.avant when 'POSE_N' then pose_n when 'UNE_LIGNE' then une_ligne else e.avant end;
-          execute replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
+          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
             '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
           perform set_config('request.jwt.claims', '', true);
         end if;
         v_req := case e.requete when 'ECRIRE' then ecrire when 'REECRIRE' then reecrire when 'LIRE' then lire else e.requete end;
-        v_req := replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
+        v_req := replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
           '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
         begin
           if e.profil = 'anon' then
@@ -392,8 +410,8 @@ begin
         reset role;
         perform set_config('request.jwt.claims', '', true);
         if e.apres in ('R', 'RA') then
-          execute replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
-            '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client) into v_apres;
+          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
+            '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client) into v_apres;
         end if;
         raise exception 'ANNULATION_ETAPE';
       exception when others then
@@ -429,11 +447,11 @@ begin
       'ok', true, 'observe', 'tracer_les_acces absente : l''arrivée et le départ d''un accès ne s''écrivent pas');
   end if;
 
-  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet.
+  -- Rien n'est resté : ni les quatre dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet.
   verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet',
-    'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid))
+    'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_b::uuid, acces_n::uuid))
-      and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid))
+      and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
       and not exists (select 1 from dossier_assignations where user_id::text = client),
     'observe', 'relu');

@@ -122,9 +122,11 @@ begin
           returning id::text$q$, 'OK', null, null),
       ('j2', 'jeu', 'l''accès « Ventes » du client d''essai au dossier V', 'proprietaire',
         $q$insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values ('{ACCES}', '{CLIENT}', '{DV}', 'client', 'essai-fact3@example.test', true) returning id::text$q$, 'OK', null, null),
-      -- Le chef porte aussi un accès « Ventes » au dossier V (une insertion directe le permet) : la règle juge le client qui
-      -- n'est pas du cabinet, et le contrôle 20 le prouve même ainsi.
-      ('j3', 'jeu', 'un accès « Ventes » du chef d''essai au dossier V', 'proprietaire',
+      -- Le chef porte aussi un accès « Ventes » au dossier V : la règle juge le client qui n'est pas du cabinet, et le contrôle
+      -- 20 le prouve même ainsi. Depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`), le compte d'une équipe ne
+      -- reçoit plus d'accès client que par la restauration — l'insertion sous la session d'un super-administrateur, que le
+      -- chef d'essai est (00 le dit) ; le propriétaire sans session ne le pose plus que sur une base sans elle.
+      ('j3', 'jeu', 'un accès « Ventes » du chef d''essai au dossier V', case when chef_super then 'chef' else 'proprietaire' end,
         $q$insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values ('{ACCES2}', '{CHEF}', '{DV}', 'client', 'essai-fact3-chef@example.test', true) returning id::text$q$, 'OK', null, null),
 
       -- ══ 0. Le catalogue ══════════

@@ -262,6 +262,14 @@ begin
     array['valeur', '57. les deux séries de A : une facture, un avoir', 'postgres', $q$select string_agg(type || ':' || dernier_numero, '|' order by type) from facture_numerotation where dossier_id = '{A}'$q$, '', 'avoir:1|facture:1'],
 
     -- ══ Un chef de cabinet qui n'est pas super-administrateur ══════════
+    -- Avant qu'il y entre, le client reçoit ses accès « Ventes » à S et à V, deux sociétés basculées de la correction (plus
+    -- bas) : depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`), le compte d'une équipe ne reçoit plus d'accès
+    -- client, et ceux qu'il avait avant d'y entrer restent (des accès dormants). Rien d'ici à la correction ne les lit.
+    array['jeu', 'la correction, d''avance : S et V, et les accès « Ventes » du client à chacune, ouverts avant qu''il entre au cabinet jetable', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values
+      ('{CS}', 'ESSAI FACTURES S', '{CAB}', 'exonere', null, '12345678200010', 'ESSAI FACTURES ADRESSE S', true, '5710', 'ESSAI FACTURES SOCIÉTÉ S'),
+      ('{CV}', 'ESSAI FACTURES V', '{CAB}', null, null, '12345678200010', 'ESSAI FACTURES ADRESSE V', true, '5710', 'ESSAI FACTURES SOCIÉTÉ V');
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values ('{ACS}', '{CLIENT}', '{CS}', 'client', 'essai-factures-s@example.test', true),
+      ('{ACV}', '{CLIENT}', '{CV}', 'client', 'essai-factures-v@example.test', true)$q$, '', ''],
     array['jeu', 'le client devient chef du cabinet jetable', 'postgres', $q$insert into cabinet_admins (user_id, cabinet_id, role) values ('{CLIENT}', '{CJ}', 'comptable_en_chef')$q$, '', ''],
     array['fait', '58. il facture dans un dossier de son cabinet', 'client', $q$select enregistrer_facture('{J1}', null, '{"tiers_nom":"ESSAI J1","date_emission":"2026-04-01","montant_ht":80,"montant_tva":0,"montant_ttc":80,"type_client":"organisme_public","tiers_adresse":"Adresse fictive du client","code_service":"SERVICE","numero_engagement":"EJ-2026-1"}'::jsonb, '[{"designation":"Séance","quantite":2,"prix_unitaire_ht":40,"taux_tva":0}]'::jsonb, true)$q$, 'OK', ''],
     array['valeur', '59. … numérotée, sans option : son dossier n''a pas de statut', 'postgres', $q$select concat_ws('|', numero, option_debits, type_client, code_service, numero_engagement) from factures_emises where dossier_id = '{J1}'$q$, '', 'F2026-0001|f|organisme_public|SERVICE|EJ-2026-1'],
@@ -355,14 +363,11 @@ begin
     -- défaut. Chaque mutation (« M… ») rejoue le contrôle qui la précède, la cause du refus ôtée — le statut posé, ou le
     -- cabinet pour auteur — : elle passe, dans les deux états, et prouve que le refus n'est pas vrai par construction. K est
     -- redevable ; F en franchise ; E exonéré pour ses soins ; N au statut à préciser ; S exonéré sans article et V au
-    -- statut à préciser, basculés, deux sociétés dont le client a un accès « Ventes ».
-    array['jeu', 'la correction : six dossiers jetables, les accès « Ventes » du client à S et à V', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values
+    -- statut à préciser, basculés, deux sociétés dont le client a un accès « Ventes » (posées avant qu'il entre au cabinet
+    -- jetable, plus haut : la préparée 46).
+    array['jeu', 'la correction : quatre dossiers jetables de plus, K, F, E et N', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values
       ('{CK}', 'ESSAI FACTURES K', '{CAB}', 'redevable', null, null, null, false, null, null), ('{CF}', 'ESSAI FACTURES F', '{CAB}', 'franchise', null, null, null, false, null, null),
-      ('{CE}', 'ESSAI FACTURES E', '{CAB}', 'exonere', 'cgi_261_4_1', null, null, false, null, null), ('{CN}', 'ESSAI FACTURES N', '{CAB}', null, null, null, null, false, null, null),
-      ('{CS}', 'ESSAI FACTURES S', '{CAB}', 'exonere', null, '12345678200010', 'ESSAI FACTURES ADRESSE S', true, '5710', 'ESSAI FACTURES SOCIÉTÉ S'),
-      ('{CV}', 'ESSAI FACTURES V', '{CAB}', null, null, '12345678200010', 'ESSAI FACTURES ADRESSE V', true, '5710', 'ESSAI FACTURES SOCIÉTÉ V');
-      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values ('{ACS}', '{CLIENT}', '{CS}', 'client', 'essai-factures-s@example.test', true),
-      ('{ACV}', '{CLIENT}', '{CV}', 'client', 'essai-factures-v@example.test', true)$q$, '', ''],
+      ('{CE}', 'ESSAI FACTURES E', '{CAB}', 'exonere', 'cgi_261_4_1', null, null, false, null, null), ('{CN}', 'ESSAI FACTURES N', '{CAB}', null, null, null, null, false, null, null)$q$, '', ''],
     array['fait', 'A9a : la série d''hier au cabinet dans K, F, E, N, S et V', 'chef', $q$do $a9a$
       declare d uuid; m record;
       begin

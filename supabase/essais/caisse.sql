@@ -173,6 +173,10 @@ do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  -- Le chef d'un autre cabinet : l'autre compte client d'essai (celui d'especesDuClientHorsDesReprises.sql), fait chef d'un
+  -- cabinet jetable. Jamais le compte client d'essai, qui reçoit des accès plus bas : depuis la préparée 46 (ACCEQ,
+  -- `acces_client_hors_de_l_equipe`), le compte d'une équipe ne reçoit plus d'accès client.
+  autre_compte uuid := '83dfdfdd-8d8a-4cb6-a791-8443e60e1d3b';
   inconnu uuid := gen_random_uuid();
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   dossier_client uuid; cabinet uuid;
@@ -230,12 +234,14 @@ begin
      or not exists (select 1 from cabinet_admins where user_id = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
      or not exists (select 1 from dossiers d where d.id = dossier_client and d.cabinet_id = cabinet)
      or exists (select 1 from cabinet_admins where user_id = client)
+     or exists (select 1 from cabinet_admins where user_id = autre_compte) or exists (select 1 from super_admins where user_id = autre_compte)
      or exists (select 1 from dossiers where id::text like 'ca155e00-%')
      or extract(year from (now() at time zone 'Europe/Paris'))::int <> 2026 then
     raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, dossier jetable déjà présent, ou l''année n''est plus 2026 (les dates de l''essai sont à avancer)';
   end if;
 
-  ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client, 'CHEF', chef, 'CLIENT', client, 'DEMAIN', demain, 'FACTURE', facture)
+  ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client, 'CHEF', chef, 'CLIENT', client, 'AUTRE_COMPTE', autre_compte,
+      'DEMAIN', demain, 'FACTURE', facture)
     || jsonb_build_object(
       'T', 'ca155e00-0000-4000-8000-000000000001', 'A', 'ca155e00-0000-4000-8000-000000000002',
       'E', 'ca155e00-0000-4000-8000-000000000003', 'V', 'ca155e00-0000-4000-8000-000000000004',
@@ -458,9 +464,10 @@ begin
       insert into operations_caisse (id, dossier_id, genre, date, montant, origine) values ('{X8}', '{DC}', 'apport', '2026-03-03', 10, 'client')$q$,
       '42501', 'new row violates row-level security policy for table "operations_caisse"'],
     array['valeur', '5c. le client ne modifie rien en direct (aucune ligne visible)', 'client', $q$with m as (update operations_caisse set montant = 1 where dossier_id = '{DC}' returning 1) select count(*)::text from m$q$, '', '0'],
-    -- Le chef d'un autre cabinet : le compte du client, fait chef d'un cabinet jetable (il ne l'est d'aucun).
+    -- Le chef d'un autre cabinet : l'autre compte client d'essai, fait chef d'un cabinet jetable (il ne l'est d'aucun) ; le
+    -- compte client d'essai n'entre dans aucune équipe (la préparée 46 : il reçoit des accès plus bas).
     array['jeu', 'un autre cabinet, son chef et son dossier', 'postgres', $q$insert into cabinets (id, nom) values ('{AUTRE}', 'ESSAI CAISSE AUTRE CABINET');
-      insert into cabinet_admins (user_id, cabinet_id, role) values ('797fe440-df8d-4b8e-828b-d148927bfd60', '{AUTRE}', 'comptable_en_chef');
+      insert into cabinet_admins (user_id, cabinet_id, role) values ('{AUTRE_COMPTE}', '{AUTRE}', 'comptable_en_chef');
       insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais) values ('{DA}', 'ESSAI CAISSE DA', '{AUTRE}', 'tresorerie', '455000');
       insert into categories (id, dossier_id, code, libelle, compte_comptable, poste_2035) values ('{KDA}', '{DA}', 'essai_hon', 'Honoraires', '706000', 'AA')$q$, '', ''],
     array['controle', '6. le chef d''un autre cabinet', 'autre', $q$select enregistrer_operation_caisse('{T}', 'apport', '2026-03-03', 10, null, null, null, '[{"compte":"530000","sens":"debit","montant":10},{"compte":"108000","sens":"credit","montant":10}]')$q$,
@@ -2347,7 +2354,7 @@ begin
       '42501', 'Accès refusé à ce dossier.'],
     array['controle6', '271e. … sur R10, la case restaurée sur un dossier redevable : le refus défensif, avant toute lecture', 'client', $q$select remplacer_paiement_par_la_caisse('{R10}', null, null, null)$q$,
       '23514', 'La saisie des espèces depuis ton espace suppose un dossier exonéré de TVA ou en franchise en base : ton cabinet tient ta caisse.'],
-    array['controle6', '271f. le chef d''un autre cabinet (le compte du client, chef du cabinet jetable : VQ, où il n''a pas d''accès)', 'autre', $q$select remplacer_paiement_par_la_caisse('{VQ}', '{CQ6}', '2026-03-04', -15)$q$,
+    array['controle6', '271f. le chef d''un autre cabinet (l''autre compte client d''essai, chef du cabinet jetable : VQ, où il n''a pas d''accès)', 'autre', $q$select remplacer_paiement_par_la_caisse('{VQ}', '{CQ6}', '2026-03-04', -15)$q$,
       '42501', 'Accès refusé à ce dossier.'],
     array['controle6', '271g. … corrige un paiement de son dossier (le contrôle POSITIF du profil)', 'autre', $q$select remplacer_paiement_par_la_caisse('{DA}', '{PDA}', '2026-03-05', -5)$q$,
       'OK', ''],
@@ -2566,7 +2573,7 @@ begin
           if etape[3] <> 'postgres' then
             execute format('set local role %I', case when etape[3] = 'anon' then 'anon' else 'authenticated' end);
             perform set_config('request.jwt.claims', case when etape[3] = 'anon' then json_build_object('role', 'anon')::text
-              else json_build_object('sub', case etape[3] when 'chef' then chef when 'client' then client when 'autre' then client else inconnu end,
+              else json_build_object('sub', case etape[3] when 'chef' then chef when 'client' then client when 'autre' then autre_compte else inconnu end,
                                      'role', 'authenticated')::text end, true);
           end if;
           if genre = 'valeur' then
@@ -2658,6 +2665,7 @@ begin
     'observe', 'écarts ' || (select string_agg(to_char(ecart_.apres_::bigint - ecart_.avant_::bigint, 'FMSG9999999990'), '/' order by ecart_.rang_) from unnest(string_to_array(avant, '/'), string_to_array(apres, '/')) with ordinality as ecart_(avant_, apres_, rang_)),
     'ok', avant = apres and not exists (select 1 from dossiers where id::text like 'ca155e00-%')
       and not exists (select 1 from cabinet_admins where user_id = client)
+      and not exists (select 1 from cabinet_admins where user_id = autre_compte)
       and coalesce(current_setting('jd.caisse', true), '') = '' and coalesce(current_setting('jd.caisse_d_un_lot', true), '') = '');
 
   perform set_config('essai.caisse', verdicts::text, true);
