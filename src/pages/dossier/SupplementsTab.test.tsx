@@ -176,9 +176,9 @@ describe('mouvement de compte courant : une suppression refusée se dit', () => 
     expect(faux.suppressions).toBe(1)
   })
 
-  it('le compte courant, deux fois du même rendu : la suppression sans lecture de ligne ne dit rien de faux', async () => {
-    // `supprimerCompte` ne lit pas la ligne retirée : le second envoi ne trouve rien, SANS erreur, et l'écran relit deux
-    // fois — rien de gênant, d'où sa place dans la catégorie « suppression » du garde des verrous (verrousEcritures.test.ts).
+  it('le compte courant, deux fois du même rendu : une seule suppression part, et rien de faux ne se dit', async () => {
+    // `supprimerCompte` lit la ligne retirée depuis la relecture adverse du 12/12/2026 : sans verrou, le second envoi ne la
+    // trouverait plus et dirait « déjà retirée » d'un compte bien supprimé. Le verrou `suppressionEnCours` n'en laisse partir qu'un.
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     render(<SupplementsTab dossierId="d1" />)
     await act(async () => {})
@@ -188,7 +188,7 @@ describe('mouvement de compte courant : une suppression refusée se dit', () => 
     await act(async () => { bouton.click(); bouton.click() })
 
     expect(alerte).not.toHaveBeenCalled()
-    expect(faux.suppressions).toBe(2)
+    expect(faux.suppressions).toBe(1)
     alerte.mockRestore()
   })
 

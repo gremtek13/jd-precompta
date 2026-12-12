@@ -2,7 +2,7 @@ import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
-import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import {
   LABEL_STATUT_SUPPLEMENT, LABEL_TYPE_SUPPLEMENT, type Supplement, type TypeSupplement,
 } from '../../lib/supplements'
@@ -12,10 +12,20 @@ import {
 import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useDerniereLecture } from '../../lib/derniereLecture'
-import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { AUCUNE_LIGNE_RETIREE, retenirLaVersionLue } from '../../lib/versionLue'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 interface FactureOption { id: string; numero: string | null; tiers_nom: string }
+
+// UNE MISE À JOUR QUI NE REND AUCUNE LIGNE N'EST PAS FAITE (lib/versionLue.ts) : la ligne a changé depuis sa lecture (la version
+// retenue ne correspond plus), a été supprimée, ou la base l'a écartée. Dit à la place d'un succès supposé.
+const CHANGEE_DEPUIS = 'La fiche a changé depuis son ouverture (modifiée ou supprimée ailleurs), ou la base a refusé de l’écrire : rien n’a été enregistré. Fermez la fenêtre : la liste est relue.'
+
+/** Le message d'une écriture refusée de ces fenêtres : la coupure dite comme telle (le geste a pu être fait), sinon le refus en français. */
+function messageDeLEcriture(erreur: unknown, peutEtre: string, repli: string): string {
+  return gesteDuCabinetCoupe(erreur, peutEtre) ?? messageErreur(erreur, repli)
+}
 
 // Deuxième brique du brainstorm "facturation et gestion de supplément" (voir CLAUDE.md) : les
 // prestations ponctuelles en plus de la mission courante (création/fermeture de société, situation
@@ -24,6 +34,13 @@ interface FactureOption { id: string; numero: string | null; tiers_nom: string }
 export default function SupplementsTab({ dossierId }: { dossierId: string }) {
   const [supplements, setSupplements] = useState<Supplement[]>([])
   const [lectureIncomplete, setLectureIncomplete] = useState<string | null>(null)
+  // Le motif de chaque liste lue en partie, à part du bandeau commun : le vide ne s'affirme que d'une liste lue en entier, et
+  // un solde ne se tire que d'un historique lu en entier (relecture adverse du 12/12/2026).
+  const [motifSupplements, setMotifSupplements] = useState<string | null>(null)
+  const [motifComptes, setMotifComptes] = useState<string | null>(null)
+  const [motifMouvements, setMotifMouvements] = useState<string | null>(null)
+  // Verrou des deux suppressions de l'onglet : deux clics du même rendu supprimaient la ligne, puis disaient « déjà retirée ».
+  const suppressionEnCours = useRef(false)
   const [comptes, setComptes] = useState<CompteCourantAssocie[]>([])
   const [mouvements, setMouvements] = useState<MouvementCca[]>([])
   const [facturesDispo, setFacturesDispo] = useState<FactureOption[]>([])
@@ -62,6 +79,8 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
     setLectureIncomplete(
       [lectureSupplements, lectureComptes, lectureFactures].find((l) => !l.complete)?.motif ?? null,
     )
+    setMotifSupplements(lectureSupplements.complete ? null : lectureSupplements.motif)
+    setMotifComptes(lectureComptes.complete ? null : lectureComptes.motif)
     const comptesIds = lectureComptes.lignes.map((c) => c.id)
     if (comptesIds.length > 0) {
       // Le solde d'un compte courant est TOUJOURS recalculé depuis son historique complet (voir
@@ -72,30 +91,53 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
       )
       if (!courante()) return
       setMouvements(lectureMouvements.lignes)
+      setMotifMouvements(lectureMouvements.complete ? null : lectureMouvements.motif)
       // Écrasé seulement quand CETTE lecture manque : une lecture complète ne doit pas effacer
       // l'incomplétude déjà constatée sur les trois autres. Et c'est la plus coûteuse des quatre —
       // le commentaire ci-dessus le dit depuis toujours au-dessus d'un code qui jetait le drapeau.
       if (!lectureMouvements.complete) setLectureIncomplete(lectureMouvements.motif)
     } else {
       setMouvements([])
+      setMotifMouvements(null)
     }
     setLoading(false)
   }
   useEffect(() => { load() }, [dossierId])
 
+  // Une suppression lit la ligne retirée (VERS-Q4, `AUCUNE_LIGNE_RETIREE`) : sans ligne rendue, rien n'a été retiré par ce geste.
   async function supprimerSupplement(s: Supplement) {
+    if (suppressionEnCours.current) return
     if (!window.confirm(`Supprimer "${s.libelle}" ?`)) return
-    // Refusée, la suppression se DIT : la relecture remet le supplément, et sans un mot on le croirait parti.
-    const { error: erreurSuppression } = await supabase.from('supplements').delete().eq('id', s.id)
-    if (erreurSuppression) window.alert(finDePhrase(echecDuGeste(`Le supplément n’a pas pu être supprimé`, erreurSuppression, 'refus de la base')))
-    load()
+    suppressionEnCours.current = true
+    try {
+      // Refusée, la suppression se DIT : la relecture remet le supplément, et sans un mot on le croirait parti.
+      const { data: retire, error: erreurRetrait } = await supabase.from('supplements').delete().eq('id', s.id).select('id').maybeSingle()
+      const erreurSuppression = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (erreurSuppression) {
+        window.alert(gesteDuCabinetCoupe(erreurSuppression, 'la prestation est peut-être supprimée')
+          ?? `Le supplément n’a pas pu être supprimé : ${finDePhrase(messageErreur(erreurSuppression, 'refus de la base'))}`)
+      }
+      await load()
+    } finally {
+      suppressionEnCours.current = false
+    }
   }
 
   async function supprimerCompte(c: CompteCourantAssocie) {
+    if (suppressionEnCours.current) return
     if (!window.confirm(`Supprimer le compte courant de ${c.nom_associe} et tous ses mouvements ? Cette action est irréversible.`)) return
-    const { error: erreurSuppression } = await supabase.from('comptes_courants_associes').delete().eq('id', c.id)
-    if (erreurSuppression) window.alert(finDePhrase(echecDuGeste(`Le compte courant n’a pas pu être supprimé`, erreurSuppression, 'refus de la base')))
-    load()
+    suppressionEnCours.current = true
+    try {
+      const { data: retire, error: erreurRetrait } = await supabase.from('comptes_courants_associes').delete().eq('id', c.id).select('id').maybeSingle()
+      const erreurSuppression = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (erreurSuppression) {
+        window.alert(gesteDuCabinetCoupe(erreurSuppression, 'le compte courant est peut-être supprimé')
+          ?? `Le compte courant n’a pas pu être supprimé : ${finDePhrase(messageErreur(erreurSuppression, 'refus de la base'))}`)
+      }
+      await load()
+    } finally {
+      suppressionEnCours.current = false
+    }
   }
 
   const soldesParCompte = new Map(comptes.map((c) => [c.id, soldeCca(mouvements.filter((m) => m.compte_id === c.id))]))
@@ -130,7 +172,9 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
           {loading ? (
             <p className="muted" style={{ padding: 20 }}>Chargement…</p>
           ) : supplements.length === 0 ? (
-            <div className="empty-state">Aucune prestation ponctuelle enregistrée.</div>
+            <div className="empty-state">
+              {motifSupplements ? 'Les prestations ponctuelles n’ont pas pu être lues.' : 'Aucune prestation ponctuelle enregistrée.'}
+            </div>
           ) : (
             <div className="tableau-adaptable">
               <table className="table-empilable table-empilable-en-carte">
@@ -173,7 +217,9 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
         {loading ? (
           <p className="muted">Chargement…</p>
         ) : comptes.length === 0 ? (
-          <div className="card empty-state">Aucun compte courant d'associé enregistré.</div>
+          <div className="card empty-state">
+            {motifComptes ? 'Les comptes courants d’associés n’ont pas pu être lus.' : "Aucun compte courant d'associé enregistré."}
+          </div>
         ) : (
           <div style={{ display: 'flex', gap: 14, flexWrap: 'wrap' }}>
             {comptes.map((c) => (
@@ -189,7 +235,10 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
                 </div>
                 <p style={{ margin: '10px 0 4px' }}>
                   <span className="muted" style={{ fontSize: '0.85rem' }}>Solde actuel</span><br />
-                  <strong style={{ fontSize: '1.3rem' }}>{formatMoney(soldesParCompte.get(c.id) ?? 0)}</strong>
+                  {motifMouvements
+                    // Un solde se recalcule depuis l'historique COMPLET : tiré d'une partie, il serait faux, pas plus court.
+                    ? <span className="muted">non calculé : l’historique n’a pas pu être lu en entier</span>
+                    : <strong style={{ fontSize: '1.3rem' }}>{formatMoney(soldesParCompte.get(c.id) ?? 0)}</strong>}
                 </p>
                 <div style={{ display: 'flex', gap: 8, marginTop: 8 }}>
                   <button className="btn btn-outline btn-sm" onClick={() => setCompteOuvert(c)}>Mouvements</button>
@@ -229,6 +278,7 @@ export default function SupplementsTab({ dossierId }: { dossierId: string }) {
         <MouvementsModal
           compte={compteOuvert}
           mouvements={mouvements.filter((m) => m.compte_id === compteOuvert.id)}
+          motifLecture={motifMouvements}
           onClose={() => setCompteOuvert(null)}
           onChanged={load}
         />
@@ -275,11 +325,19 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
         date_demande: dateDemande,
         notes: notes.trim() || null,
       }
+      // La mise à jour retient la version lue et lit sa ligne (lib/versionLue.ts) : une autre session qui a changé la prestation
+      // depuis n'est pas écrasée, et une mise à jour sans ligne rendue ne se dit pas faite.
       const { error } = supplement
-        ? await supabase.from('supplements').update(payload).eq('id', supplement.id)
+        ? await (async () => {
+          const reponse = await retenirLaVersionLue(
+            supabase.from('supplements').update(payload).eq('id', supplement.id),
+            { ...supplement }, ['type', 'libelle', 'montant_ht', 'date_demande', 'statut'],
+          ).select('id').maybeSingle()
+          return { error: reponse.error ?? (reponse.data ? null : { message: CHANGEE_DEPUIS }) }
+        })()
         : await supabase.from('supplements').insert(payload)
       if (error) {
-        setErreur(messageErreur(error))
+        setErreur(messageDeLEcriture(error, 'la prestation est peut-être enregistrée', 'La prestation n’a pas pu être enregistrée.'))
         return
       }
       onSaved()
@@ -336,6 +394,9 @@ function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
   const [factureId, setFactureId] = useState('')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Verrou d'exécution en `useRef` (relecture adverse du 12/12/2026) : `disabled={saving}` laissait partir deux confirmations du
+  // même rendu, la seconde ne trouvant plus la prestation « à facturer ».
+  const facturationEnCours = useRef(false)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
@@ -344,16 +405,25 @@ function MarquerFactureeModal({ supplement, facturesDispo, onClose, onSaved }: {
   })
 
   async function confirmer() {
+    if (facturationEnCours.current) return
+    facturationEnCours.current = true
     setSaving(true)
     setErreur(null)
-    const { error } = await supabase.from('supplements').update({ statut: 'facturee', facture_id: factureId || null }).eq('id', supplement.id)
-    setSaving(false)
-    if (error) {
-      setErreur(messageErreur(error))
-      return
+    try {
+      // Sur la prestation encore « à facturer », telle qu'elle a été lue, et la ligne écrite lue : sans elle, rien n'est marqué.
+      const { data, error: erreurMaj } = await supabase.from('supplements').update({ statut: 'facturee', facture_id: factureId || null })
+        .eq('id', supplement.id).eq('statut', 'a_facturer').select('id').maybeSingle()
+      const error = erreurMaj ?? (data ? null : { message: CHANGEE_DEPUIS })
+      if (error) {
+        setErreur(messageDeLEcriture(error, 'la prestation est peut-être marquée facturée', 'La prestation n’a pas pu être marquée facturée.'))
+        return
+      }
+      onSaved()
+      onClose()
+    } finally {
+      facturationEnCours.current = false
+      setSaving(false)
     }
-    onSaved()
-    onClose()
   }
 
   return (
@@ -409,11 +479,18 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
         nom_associe: nom.trim(),
         taux_interet_annuel: taux.trim() ? parseFloat(taux) : null,
       }
+      // Comme la prestation : la version lue retenue, la ligne écrite lue.
       const { error } = compte
-        ? await supabase.from('comptes_courants_associes').update(payload).eq('id', compte.id)
+        ? await (async () => {
+          const reponse = await retenirLaVersionLue(
+            supabase.from('comptes_courants_associes').update(payload).eq('id', compte.id),
+            { ...compte }, ['nom_associe', 'taux_interet_annuel'],
+          ).select('id').maybeSingle()
+          return { error: reponse.error ?? (reponse.data ? null : { message: CHANGEE_DEPUIS }) }
+        })()
         : await supabase.from('comptes_courants_associes').insert(payload)
       if (error) {
-        setErreur(messageErreur(error))
+        setErreur(messageDeLEcriture(error, 'le compte courant est peut-être enregistré', 'Le compte courant n’a pas pu être enregistré.'))
         return
       }
       onSaved()
@@ -453,8 +530,9 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 }
 
 // `onChanged` relit le compte (le `load` de l'onglet) : l'ajout attend cette relecture avant de relâcher son verrou.
-function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
-  compte: CompteCourantAssocie; mouvements: MouvementCca[]; onClose: () => void; onChanged: () => Promise<void>
+// `motifLecture` : non nul quand l'historique des mouvements n'a pas été lu en entier — ni solde, ni « aucun mouvement ».
+function MouvementsModal({ compte, mouvements, motifLecture, onClose, onChanged }: {
+  compte: CompteCourantAssocie; mouvements: MouvementCca[]; motifLecture: string | null; onClose: () => void; onChanged: () => Promise<void>
 }) {
   const [date, setDate] = useState(aujourdHuiAParis())
   const [type, setType] = useState<TypeMouvementCca>('apport')
@@ -487,7 +565,7 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
         compte_id: compte.id, date, type, montant: parseFloat(montant), libelle: libelle.trim() || null,
       })
       if (error) {
-        setErreur(messageErreur(error))
+        setErreur(messageDeLEcriture(error, 'le mouvement est peut-être ajouté', 'Le mouvement n’a pas pu être ajouté.'))
         return
       }
       setMontant('')
@@ -517,7 +595,7 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
       const { data: retire, error: erreurRetrait } = await supabase.from('mouvements_cca').delete().eq('id', m.id).select('id').maybeSingle()
       const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
       if (error) {
-        setErreur(messageErreur(error, "Ce mouvement n'a pas pu être supprimé."))
+        setErreur(messageDeLEcriture(error, 'le mouvement est peut-être supprimé', "Ce mouvement n'a pas pu être supprimé."))
         return
       }
       setErreur(null)
@@ -544,7 +622,11 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-mouvements-compte-courant" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-mouvements-compte-courant" style={{ marginTop: 0 }}>Mouvements — {compte.nom_associe}</h2>
-        <p className="muted" style={{ marginTop: -8 }}>Solde actuel : <strong>{formatMoney(soldeCca(mouvements))}</strong></p>
+        <p className="muted" style={{ marginTop: -8 }}>
+          Solde actuel : {motifLecture
+            ? <>non calculé : l’historique n’a pas pu être lu en entier ({motifLecture}).</>
+            : <strong>{formatMoney(soldeCca(mouvements))}</strong>}
+        </p>
 
         <form onSubmit={ajouter} style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'flex-end', marginBottom: 16 }}>
           <div className="field" style={{ flex: '1 1 130px', marginBottom: 0 }}>
@@ -573,7 +655,7 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
             la vue, à toute largeur — la fenêtre n'a jamais plus de 600 pixels. Le cadre entoure les fiches, qui gardent leur jeu. */}
         <div className="table-scroll" style={{ border: '1px solid var(--color-border)', borderRadius: 8 }}>
           {mouvements.length === 0 ? (
-            <div className="empty-state">Aucun mouvement enregistré.</div>
+            <div className="empty-state">{motifLecture ? 'L’historique n’a pas pu être lu en entier.' : 'Aucun mouvement enregistré.'}</div>
           ) : (
             <div className="tableau-adaptable">
               <table className="table-empilable table-empilable-en-carte">
@@ -585,7 +667,7 @@ function MouvementsModal({ compte, mouvements, onClose, onChanged }: {
                       <td data-libelle="Type">{LABEL_TYPE_MOUVEMENT_CCA[m.type]}</td>
                       <td data-libelle="Montant">{m.type === 'retrait' ? '-' : '+'}{formatMoney(m.montant)}</td>
                       <td className="hide-mobile" data-libelle="Libellé">{m.libelle ?? '—'}</td>
-                      <td data-libelle="Solde">{formatMoney(m.soldeApres)}</td>
+                      <td data-libelle="Solde">{motifLecture ? <span className="muted">—</span> : formatMoney(m.soldeApres)}</td>
                       <td className="td-actions"><button className="btn btn-danger btn-sm" onClick={() => supprimer(m)}>Supprimer</button></td>
                     </tr>
                   ))}

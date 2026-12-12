@@ -459,6 +459,17 @@ describe('StatistiquesTab — les à-nouveaux', () => {
     expect(await screen.findByText(/Les à-nouveaux du dossier n'ont pas pu être lus en entier/)).toBeTruthy()
     expect(screen.queryAllByText(/Les écritures du brouillon n'ont pas pu être lues/)).toHaveLength(0)
   })
+
+  // LE VIDE EST UNE AFFIRMATION (relecture adverse du 12/12/2026) : un brouillon vide et des à-nouveaux refusés, l'écran disait
+  // « Aucun compte pour l'instant » d'un dossier repris dont l'ouverture porte peut-être tous ses comptes.
+  it('n’affirme pas « aucun compte » quand l’ouverture n’a pas pu être lue', async () => {
+    faux.parTable.ecritures_brouillon = []
+    faux.erreurs = { a_nouveaux: 'refus simulé' }
+    monter(2026)
+
+    expect(await screen.findByText(/L’ouverture n’a pas pu être lue : aucun compte ne s’affiche\./)).toBeTruthy()
+    expect(screen.queryAllByText(/Aucun compte pour l'instant/)).toHaveLength(0)
+  })
 })
 
 
@@ -1032,6 +1043,21 @@ describe('StatistiquesTab — le lettrage fait à la main', () => {
     expect(screen.getByRole('alert').textContent).toBe('Ces pièces ne se soldent pas : il reste 1,00 € sur le compte.')
     expect(caseDe('p-fact.pdf').checked).toBe(true)
     expect((screen.getByRole('button', { name: 'Lettrer ensemble' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // UN LETTRAGE PARTI SANS RÉPONSE N'EST PAS UN LETTRAGE REFUSÉ (relecture adverse du 12/12/2026) : « TypeError: Load failed »
+  // s'affichait tel quel, d'un lettrage que la base a peut-être enregistré (lib/coupureDuReseau.ts, `gesteDuCabinetCoupe`).
+  it('une coupure dit le lettrage peut-être fait, en français', async () => {
+    faux.rpc = () => ({ data: null, error: { message: 'TypeError: Load failed' } })
+    monter()
+
+    await screen.findByText('Lettrages proposés')
+    await act(async () => { caseDe('p-fact.pdf').click(); caseDe('p-avoir.pdf').click() })
+    await act(async () => { screen.getByRole('button', { name: 'Lettrer ensemble' }).click() })
+
+    expect(await screen.findByRole('alert')).toBeTruthy()
+    expect(screen.getByRole('alert').textContent)
+      .toBe('La connexion à internet s’est coupée avant la réponse : le lettrage est peut-être enregistré. Relisez la liste une fois le réseau revenu, avant de recommencer.')
   })
 
   it('défait un lettrage après une confirmation qui nomme ce qu’on perd, et les pièces redeviennent ouvertes', async () => {

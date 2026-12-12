@@ -271,7 +271,8 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // 8 depuis que `EquipePage.changerRole` porte le sien (relecture adverse de l'onglet Accès et de l'Équipe, 12/12/2026 : il lit
     // la ligne écrite, et une ligne que la base écarte se dit). 7 depuis que `SuperAdminPage.enregistrerPlafond` porte le sien
     // (relecture adverse du parcours « un cabinet neuf », 12/12/2026 : il lit la ligne écrite, et une ligne écartée se dit).
-    nombre: 7,
+    // 6 depuis que `MarquerFactureeModal.confirmer` porte aussi le sien (relecture adverse des comptes et suppléments, 12/12/2026).
+    nombre: 6,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
@@ -284,13 +285,14 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // puis `EquipePage.retirer`, visé dans son cabinet et sous son verrou. 5 depuis que `SuperAdminPage.supprimerCabinet` porte
     // le sien (relecture adverse du parcours « un cabinet neuf », 12/12/2026 : deux clics du même rendu envoyaient deux demandes,
     // établi par son test d'écran).
+    // 3 depuis que `SupplementsTab.supprimerSupplement` et `supprimerCompte` portent le leur (même jour : ils lisent la ligne retirée).
     // 15 depuis que `EstimationTab.supprimerReference` et `supprimerPoste` passent le verrou des repères (relecture adverse du
     // 12/12/2026 : le retrait lit la ligne retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus) ;
     // 17 depuis que `DocumentsTab.supprimer` porte le sien (la fiche d'un document dans le volet, 16/11/2026) ; 20 depuis
     // que `PiecesTab.deleteSelection` porte son verrou (les écritures du navigateur, 09/10/2026) ; 19 depuis
     // que `FacturesTab.supprimer` porte le sien (espace client, étape P2 : la suppression d'un brouillon par la base) ; 18
     // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b).
-    nombre: 5,
+    nombre: 3,
     raison: 'Ne fait que supprimer (ou réécrire par clé) SANS lire la ligne retirée : le second envoi ne trouve plus rien, '
       + 'sans erreur, et l’écran relit. Un retrait qui lit sa ligne (`AUCUNE_LIGNE_RETIREE`) dit un refus au second envoi : '
       + 'il porte un verrou.',

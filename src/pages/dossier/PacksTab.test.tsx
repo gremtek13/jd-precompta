@@ -42,7 +42,10 @@ const faux = vi.hoisted(() => ({
   porteGeneration: null as Promise<void> | null,
   // Les lignes `packs` écrites, et le refus que le test peut leur opposer.
   insertionsPacks: [] as unknown[],
-  erreurInsertion: null as { message: string } | null,
+  erreurInsertion: null as { message: string; code?: string } | null,
+  // Les retraits demandés au seau des packs, et ce que sa réponse rend : `retraitRendu` faux, rien ne s'y lit retiré.
+  retraits: [] as string[][],
+  retraitRendu: true,
   // Ce que la génération lève, quand le test la fait refuser — le refus des bornes du seau des packs (ligne 22.6).
   refusGeneration: null as Error | null,
   // Les fichiers absents de l'archive que la génération rend : introuvables, hors du dossier, ou originaux de factures reprises.
@@ -110,6 +113,14 @@ vi.mock('../../lib/supabase', () => {
   return {
     supabase: {
       from: (table: string) => chaine(table),
+      storage: {
+        from: () => ({
+          remove: (chemins: string[]) => {
+            faux.retraits.push(chemins)
+            return Promise.resolve({ data: faux.retraitRendu ? chemins.map((name) => ({ name })) : [], error: null })
+          },
+        }),
+      },
       auth: { getUser: () => Promise.resolve(faux.sansSession ? { data: { user: null }, error: { message: 'Auth session missing!' } } : { data: { user: { id: 'u1' } }, error: null }) },
     },
   }
@@ -154,6 +165,8 @@ beforeEach(() => {
   faux.porteGeneration = null
   faux.insertionsPacks = []
   faux.erreurInsertion = null
+  faux.retraits = []
+  faux.retraitRendu = true
   faux.refusGeneration = null
   faux.manquantes = []
   faux.sansSession = false
@@ -487,5 +500,58 @@ describe('PacksTab — le verrou de la génération d’un pack', () => {
     await libererLHistorique()
     await act(async () => { bouton.click() })
     expect(faux.generations).toBe(2)
+  })
+})
+
+// LA LIGNE `packs` REFUSÉE APRÈS LE DÉPÔT (relecture adverse du 12/12/2026). L'archive et le récapitulatif sont au stockage quand
+// l'enregistrement du pack échoue : ils y restaient, sans ligne qui les désigne, sans un mot. La règle des dépôts du cabinet
+// (lib/retraitDuDepot.ts, `refusRenduParLaBase`) : retirés sur un refus RENDU par la base, le retrait vérifié et dit ; une
+// coupure — la ligne a peut-être été écrite — ne retire rien, le dit, et relit l'historique.
+describe('PacksTab — le pack refusé par la base après le dépôt de ses fichiers', () => {
+  async function generer() {
+    await act(async () => { render(<PacksTab dossierId="d1" dossierNom="Dossier test" />) })
+    changerPeriode('2026-07-01', '2026-07-31')
+    await act(async () => {})
+    await repondre('2026-07-01→2026-07-31', 4)
+    await act(async () => { screen.getByRole('button', { name: 'Générer le pack' }).click() })
+  }
+
+  it('un refus rendu retire l’archive et le récapitulatif, et le dit', async () => {
+    faux.erreurInsertion = { message: 'new row violates row-level security policy for table "packs"', code: '42501' }
+    await generer()
+    expect(faux.retraits).toEqual([['d1/p/nouveau.zip', 'd1/p/nouveau.xlsx']])
+    expect(document.querySelector('.error-text')?.textContent).toContain('L’archive et le récapitulatif déposés ont été retirés.')
+  })
+
+  it('un retrait que le stockage ne rend pas se dit', async () => {
+    faux.erreurInsertion = { message: 'refus de la garde', code: 'P0001' }
+    faux.retraitRendu = false
+    await generer()
+    expect(document.querySelector('.error-text')?.textContent)
+      .toContain('L’archive et le récapitulatif déposés n’ont pas pu être retirés : ils restent dans le stockage, sans pack qui les désigne.')
+  })
+
+  it('une coupure ne retire rien, dit que le pack est peut-être enregistré, et relit l’historique', async () => {
+    faux.erreurInsertion = { message: 'TypeError: Load failed', code: '' }
+    await generer()
+    expect(faux.retraits).toEqual([])
+    const dit = document.querySelector('.error-text')?.textContent ?? ''
+    expect(dit).toContain('La connexion à internet s’est coupée avant la réponse : le pack est peut-être enregistré.')
+    expect(dit).not.toContain('Load failed')
+    expect(faux.lecturesPacks).toBe(2)
+  })
+})
+
+// L'APERÇU COMPTE EN CENTIMES ENTIERS, comme la Balance et le FEC : 0,10 € et 0,20 € font 0,30 €, jamais 0,30000000000000004.
+describe('PacksTab — le total de l’aperçu', () => {
+  it('additionne les montants en centimes', async () => {
+    await act(async () => { render(<PacksTab dossierId="d1" dossierNom="Dossier test" />) })
+    changerPeriode('2026-07-01', '2026-07-31')
+    await act(async () => {})
+    const attente = faux.enAttente.find((a) => a.periode === '2026-07-01→2026-07-31')!
+    await act(async () => {
+      attente.repondre({ data: [{ statut: 'validee', montant_ttc: 0.1 }, { statut: 'validee', montant_ttc: 0.2 }, { statut: 'a_valider', montant_ttc: 5 }], count: 3, error: null })
+    })
+    expect(screen.getByText(/2 pièces validées/).textContent).toMatch(/0,30\s€/)
   })
 })

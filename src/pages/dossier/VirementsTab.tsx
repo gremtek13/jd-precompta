@@ -12,11 +12,12 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { LIBELLES_COMPTES } from '../../lib/comptes'
 import type { ModeleComptable } from '../../lib/engagement'
 import { compteDuDirigeant, ecritureDuVirementPersonnel, virementsPersonnelsAEcrire } from '../../lib/virementPersonnel'
-import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
+import { messageErreur } from '../../lib/messageErreur'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 
 // Les virements entre le compte pro et le compte personnel de l'exploitant, marqués depuis l'onglet
 // Banque (bouton « Mouvement personnel » sur un mouvement non rapproché) : ses prélèvements, et ses
@@ -109,6 +110,8 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
     setEnCours(true)
     try {
       const echecs: string[] = []
+      let ecrits = 0
+      let coupure: string | null = null
       for (const ligne of aEcrire) {
         const duMouvement = modeleDuMouvement(modele, ligne, banques)
         if ('refus' in duMouvement) { echecs.push(duMouvement.refus); continue }
@@ -116,9 +119,19 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
           p_ligne_bancaire_id: ligne.id,
           p_ecritures: ecritureDuVirementPersonnel(ligne, duMouvement.modele),
         })
+        // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la base a pu écrire sans que la réponse revienne.
+        // Le lot s'arrête là — les suivants partiraient dans le même vide — et le message le dit, sans « n’ont pas pu l’être ».
+        coupure = error ? gesteDuCabinetCoupe(error, aEcrire.length === 1
+          ? 'l’écriture du virement est peut-être faite'
+          : 'l’écriture du virement en cours est peut-être faite, les suivants n’ont pas été envoyés') : null
+        if (coupure !== null) break
         if (error) echecs.push(messageErreur(error, 'raison inconnue'))
+        else ecrits += 1
       }
-      if (echecs.length > 0) {
+      if (coupure !== null) {
+        window.alert(`${accorderLeGroupe(ecrits, 'virement[s] écrit[s]')} sur ${aEcrire.length} avant la coupure. ${coupure}`
+          + (echecs.length > 0 ? ` Avant elle, ${accorderLeGroupe(echecs.length, 'refus')} : ${echecs[0]}` : ''))
+      } else if (echecs.length > 0) {
         window.alert(
           `${accorderLeGroupe(aEcrire.length - echecs.length, 'virement[s] écrit[s]')} sur ${aEcrire.length}. `
           + `${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}`,
@@ -139,7 +152,10 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
     setEnCours(true)
     try {
       const { error } = await supabase.rpc('retirer_virement_personnel', { p_ligne_bancaire_id: ligneId })
-      if (error) window.alert(echecDuGeste(`Le virement n’a pas pu être retiré`, error, 'raison inconnue'))
+      if (error) {
+        window.alert(gesteDuCabinetCoupe(error, 'le retrait du virement est peut-être fait')
+          ?? `Le virement n’a pas pu être retiré : ${messageErreur(error, 'raison inconnue')}`)
+      }
       await load()
     } finally {
       ecritureEnCours.current = false
@@ -165,8 +181,9 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
   // recettes.
   const prelevements = filtered.filter((l) => l.montant < 0)
   const apports = filtered.filter((l) => l.montant > 0)
-  const total = prelevements.reduce((s, l) => s + Math.abs(l.montant), 0)
-  const totalApports = apports.reduce((s, l) => s + l.montant, 0)
+  // En centimes entiers, comme la Balance et le FEC : une somme de flottants n'est pas un total.
+  const total = prelevements.reduce((s, l) => s + Math.round(Math.abs(l.montant) * 100), 0) / 100
+  const totalApports = apports.reduce((s, l) => s + Math.round(l.montant * 100), 0) / 100
 
   return (
     <>

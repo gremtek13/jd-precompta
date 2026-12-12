@@ -4,6 +4,15 @@ import type { MoisPilotage } from '../../lib/tableauPilotage'
 
 const MOIS_COURT = ['janv.', 'févr.', 'mars', 'avr.', 'mai', 'juin', 'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.']
 
+const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre']
+
+// L'ALTERNATIVE TEXTUELLE D'UNE COLONNE (relecture adverse du 12/12/2026) : le mois en entier et ses deux montants, que les
+// barres ne disent qu'à l'œil et l'infobulle qu'au survol — un lecteur d'écran n'en lisait que « oct. 26 ».
+function nomDuMois(m: MoisPilotage): string {
+  const [annee, mm] = m.mois.split('-')
+  return `${MOIS_LONG[parseInt(mm, 10) - 1]} ${annee} : encaissements ${formatMoney(m.encaissements)}, décaissements ${formatMoney(m.decaissements)}`
+}
+
 function libelleMois(mois: string): string {
   const [annee, mm] = mois.split('-')
   return `${MOIS_COURT[parseInt(mm, 10) - 1]} ${annee.slice(2)}`
@@ -41,6 +50,8 @@ export default function MonthlyBars({ mois }: { mois: MoisPilotage[] }) {
           <div
             key={m.mois}
             className="colonnes-groupe"
+            role="img"
+            aria-label={nomDuMois(m)}
             onMouseEnter={() => setSurvol(i)}
             onMouseLeave={() => setSurvol(null)}
             onFocus={() => setSurvol(i)}

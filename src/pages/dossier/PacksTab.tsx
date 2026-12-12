@@ -5,10 +5,12 @@ import { generatePack } from '../../lib/packGenerator'
 import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import type { Pack, Piece } from '../../lib/types'
-import { messageErreur } from '../../lib/messageErreur'
+import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { ouvrirApercu } from '../../lib/apercu'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorderLeGroupe, forme } from '../../lib/pluriel'
+import { refusRenduParLaBase, retirerEtVerifier } from '../../lib/stockage'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 
 // Période proposée par défaut : le mois précédent en entier. Calculée sur le calendrier civil plutôt
 // que via `Date.toISOString()`, qui rendait la veille du bon jour à Paris (minuit local = 22 h UTC la
@@ -33,7 +35,7 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
   //
   // L'aperçu garde la période pour laquelle il a été lu, et le motif d'une lecture partielle avec lui : voir `apercu` plus bas.
   const [preview, setPreview] = useState<{
-    debut: string; fin: string; nbValidees: number; nbAValider: number; total: number; sansDate: number; motif: string | null
+    debut: string; fin: string; nbValidees: number; nbAValider: number; totalCentimes: number; sansDate: number; motif: string | null
   } | null>(null)
   // L'historique des packs, lu en entier ou non. Tronqué, il cache un pack déjà généré — donc déjà
   // envoyé au comptable, peut-être — et invite à le régénérer : les mêmes pièces lui partiraient
@@ -114,7 +116,8 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
       motif: lecture.complete && sansDate.complete ? null : (lecture.motif ?? sansDate.motif),
       nbValidees: rows.filter((r) => r.statut === 'validee').length,
       nbAValider: rows.filter((r) => r.statut === 'a_valider').length,
-      total: rows.filter((r) => r.statut === 'validee').reduce((s, r) => s + (r.montant_ttc ?? 0), 0),
+      // En centimes entiers, comme le récapitulatif du pack (lib/packGenerator.ts) : une somme de flottants n'est pas un total.
+      totalCentimes: rows.filter((r) => r.statut === 'validee').reduce((s, r) => s + Math.round((r.montant_ttc ?? 0) * 100), 0),
       sansDate: sansDate.lignes.length,
     })
   }
@@ -161,7 +164,24 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
         nb_pieces: nbPieces,
         total_ttc: totalTtc,
       })
-      if (packError) throw packError
+      if (packError) {
+        // L'ARCHIVE ET LE RÉCAPITULATIF SONT DÉJÀ DÉPOSÉS, et la ligne qui les désigne n'est pas écrite (relecture adverse du
+        // 12/12/2026) : ils restaient au stockage sans un mot. La règle des dépôts du cabinet (lib/retraitDuDepot.ts,
+        // DEPOT-CABINET-Q1) : retirés sur un refus RENDU par la base seulement, le retrait vérifié et dit ; sans réponse — une
+        // coupure —, la ligne a peut-être été écrite : rien n'est retiré, l'écran le dit et relit l'historique.
+        if (refusRenduParLaBase(packError)) {
+          const bilan = await retirerEtVerifier('packs', [storagePathZip, storagePathExcel], 'PacksTab', dossierId)
+          setError(`${finDePhrase(messageErreur(packError, 'Le pack n’a pas pu être enregistré.'))} ${
+            bilan.restes.length === 0
+              ? 'L’archive et le récapitulatif déposés ont été retirés.'
+              : 'L’archive et le récapitulatif déposés n’ont pas pu être retirés : ils restent dans le stockage, sans pack qui les désigne.'}`)
+          return
+        }
+        setError(gesteDuCabinetCoupe(packError, 'le pack est peut-être enregistré')
+          ?? `${finDePhrase(messageErreur(packError, 'La base n’a rien rendu.'))} On ne sait pas si le pack a été enregistré : l’archive et le récapitulatif n’ont pas été retirés. Relisez l’historique avant de le régénérer.`)
+        await loadPacks()
+        return
+      }
       // Le pack est généré et enregistré, mais peut-être incomplet. Deux manques distincts, tous deux
       // à dire ici et pas seulement dans une feuille du classeur : un fichier qu'on n'a pas pu
       // récupérer, et une pièce validée sans date — celle-ci n'entre dans aucune période, donc dans
@@ -210,7 +230,7 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
 
         {apercu && (
           <p className="muted">
-            {accorderLeGroupe(apercu.nbValidees, 'pièce[s] validée[s]')} — {formatMoney(apercu.total)}
+            {accorderLeGroupe(apercu.nbValidees, 'pièce[s] validée[s]')} — {formatMoney(apercu.totalCentimes / 100)}
             {apercu.nbAValider > 0 && (
               <span style={{ color: 'var(--color-warning)' }}> · {accorderLeGroupe(apercu.nbAValider, 'pièce[s] encore à valider')} dans cette période, {forme(apercu.nbAValider, 'non incluse', 'non incluses')}</span>
             )}
