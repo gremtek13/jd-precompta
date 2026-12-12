@@ -934,7 +934,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   const [erreurAssuranceMaladie, setErreurAssuranceMaladie] = useState<string | null>(null)
   const [messageAssuranceMaladie, setMessageAssuranceMaladie] = useState<string | null>(null)
 
-  async function ecrireAssuranceMaladie(fonction: string, parametres: Record<string, unknown>, repli: string, apres: string) {
+  async function ecrireAssuranceMaladie(fonction: string, parametres: Record<string, unknown>, repli: string, apres: string, peutEtre: string) {
     if (associationAssuranceMaladieEnCours.current) return
     associationAssuranceMaladieEnCours.current = true
     setAssociationAssuranceMaladieOccupee(true)
@@ -942,14 +942,19 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     setMessageAssuranceMaladie(null)
     try {
       const { error } = await supabase.rpc(fonction, parametres)
-      if (error) setErreurAssuranceMaladie(messageErreur(error, repli))
+      // Une connexion coupée n'est pas un échec : la base a pu écrire sans que sa réponse revienne (le lot entier, ou rien : un
+      // seul appel). La phrase le dit, et la relecture qui suit montre ce qu'il en est ; un second geste ne part pas sur la fiche
+      // d'avant (relecture adverse, 12/12/2026).
+      if (error) setErreurAssuranceMaladie(gesteDuCabinetCoupe(error, peutEtre) ?? messageErreur(error, repli))
       else setMessageAssuranceMaladie(apres)
-      await paiementsAssuranceMaladie.relire()
     } catch (e) {
-      setErreurAssuranceMaladie(messageErreur(e, repli))
+      setErreurAssuranceMaladie(gesteDuCabinetCoupe(e, peutEtre) ?? messageErreur(e, repli))
     } finally {
-      associationAssuranceMaladieEnCours.current = false
-      setAssociationAssuranceMaladieOccupee(false)
+      // La relecture se fait aussi quand l'appel a levé : la fiche est remise d'aplomb avant que le verrou ne se relâche.
+      try { await paiementsAssuranceMaladie.relire() } finally {
+        associationAssuranceMaladieEnCours.current = false
+        setAssociationAssuranceMaladieOccupee(false)
+      }
     }
   }
 
@@ -958,12 +963,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     const n = groupes.length
     void ecrireAssuranceMaladie('associer_paiements_assurance_maladie', {
       p_dossier_id: dossierId, p_paiements: paires.map((p) => p.paiementId), p_lignes: paires.map((p) => p.ligneId),
-    }, 'L’association n’a pas pu se faire.', n > 1 ? `${n} crédits associés à leur paiement de l’assurance maladie.` : 'Crédit associé à son paiement de l’assurance maladie.')
+    }, 'L’association n’a pas pu se faire.', n > 1 ? `${n} crédits associés à leur paiement de l’assurance maladie.` : 'Crédit associé à son paiement de l’assurance maladie.',
+      n > 1 ? 'les associations sont peut-être faites, toutes ou aucune' : 'l’association est peut-être faite')
   }
 
   function defaireAssuranceMaladie(mouvementId: string) {
     void ecrireAssuranceMaladie('defaire_association_assurance_maladie', { p_dossier_id: dossierId, p_ligne_bancaire_id: mouvementId },
-      'L’association n’a pas pu se défaire.', 'Association défaite : ses paiements sont de nouveau libres.')
+      'L’association n’a pas pu se défaire.', 'Association défaite : ses paiements sont de nouveau libres.', 'l’association est peut-être défaite')
   }
 
   // LE MODE DE RÈGLEMENT D'UN MOUVEMENT (EXP58-Q1 ; lib/modeDeReglement.ts) : posé, corrigé ou retiré par

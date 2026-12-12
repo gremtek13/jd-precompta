@@ -111,6 +111,9 @@ function Section({ espace, dossierId, lu, relire }: {
       })
       if (error) {
         setErreur(refusDuGesteDImport(error, 'import', espace, 'L’import n’a pas pu se faire.'))
+        // Une connexion coupée : la base a pu prendre l'import sans que sa réponse revienne ; la liste relue le montre, et
+        // l'aperçu de la fenêtre dit « probablement déjà importé » au lieu de rester sur l'état d'avant (relecture adverse, 12/12/2026).
+        if (estUneCoupureDuReseau(error)) await relire()
         return
       }
       setFenetre(false)
@@ -134,6 +137,8 @@ function Section({ espace, dossierId, lu, relire }: {
       const { error } = await supabase.rpc('retirer_import_factures_assurance_maladie', { p_import_id: importId })
       if (error) {
         setErreur(refusDuGesteDImport(error, 'retrait', espace, 'Le retrait n’a pas pu se faire.'))
+        // Une connexion coupée : le retrait a pu aboutir ; la liste relue ne montre plus l'import, au lieu de réoffrir son retrait.
+        if (estUneCoupureDuReseau(error)) await relire()
         return
       }
       setARetirer(null)
@@ -145,6 +150,10 @@ function Section({ espace, dossierId, lu, relire }: {
       setEnCours(false)
     }
   }
+
+  // La fenêtre dit l'erreur tant qu'elle se montre ; une relecture qui perd la liste entière la démonte (refusée, partielle), et
+  // l'erreur se dit alors dans la section (la coupure d'un import, que la relecture qui suit trouve sous la même coupure).
+  const erreurHorsFenetre = erreur && !(fenetre && entier) ? <p className="error-text" role="alert">{erreur}</p> : null
 
   return (
     <section className="card" aria-labelledby="facture-am-titre" style={{ marginBottom: 20 }}>
@@ -187,7 +196,7 @@ function Section({ espace, dossierId, lu, relire }: {
               : 'Ils ne s’affichent pas, et aucun geste n’est offert : un retrait ne dirait pas ce qui part.'}
           />
           {apres && <p className="muted" role="status">{apres}</p>}
-          {erreur && !fenetre && <p className="error-text" role="alert">{erreur}</p>}
+          {erreurHorsFenetre}
           {entier && (
             <>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -212,6 +221,7 @@ function Section({ espace, dossierId, lu, relire }: {
         />,
         document.body,
       )}
+      {lu?.etat !== 'lus' && erreurHorsFenetre}
     </section>
   )
 }

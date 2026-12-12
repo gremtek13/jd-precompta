@@ -227,6 +227,58 @@ describe('le facturé à l’assurance maladie, à l’écran', () => {
     }
   })
 
+  // Relecture adverse du 12/12/2026 : la coupure ne relisait pas la liste (l'import pris par la base restait invisible, le retrait
+  // déjà fait restait offert) ; et si la relecture tombait aussi, la liste perdue démontait la fenêtre avec l'erreur qu'elle portait.
+  it('une connexion coupée pendant l’import : la liste est relue, et l’import que la base a pris se voit', async () => {
+    faux.lecture = lus()
+    faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+    faux.reponse = { data: null, error: { message: 'TypeError: Failed to fetch', code: '' } }
+    render(<FactureAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lot.pdf')
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+    const avant = faux.lectures
+    faux.lecture = lus([IMPORT], [TOTAL, { ...TOTAL, id: 't2', part: 'complementaire', regime: null, caisse: null, montant_centimes: 1960 }])
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(faux.lectures).toBe(avant + 1)
+    expect(within(fenetre()).getByText(/l’import est peut-être fait/)).toBeTruthy()
+    // La liste relue montre l'import ; l'aperçu de la fenêtre dit « probablement déjà importé » au lieu de rester sur l'état d'avant.
+    expect(screen.getByRole('table', { name: 'Imports des bordereaux de télétransmission' })).toBeTruthy()
+    expect(within(fenetre()).getByRole('note', { name: 'Lots probablement déjà importés' })).toBeTruthy()
+  })
+
+  it('une connexion coupée pendant l’import, la relecture coupée aussi : la phrase reste dite, hors de la fenêtre démontée', async () => {
+    faux.lecture = lus()
+    faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
+    faux.reponse = { data: null, error: { message: 'TypeError: Load failed', code: '' } }
+    render(<FactureAssuranceMaladie espace="client" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lot.pdf')
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+    faux.lecture = { dossierId: 'd1', etat: 'echec', motif: 'la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page' }
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(document.body.textContent).toContain('ton import est peut-être fait')
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+  })
+
+  it('une connexion coupée pendant un retrait : la liste est relue, l’import retiré par la base ne se réoffre pas', async () => {
+    for (const espace of ['cabinet', 'client'] as const) {
+      faux.lecture = lus([IMPORT], [TOTAL])
+      faux.reponse = { data: null, error: { message: 'TypeError: Load failed', code: '' } }
+      const vue = render(<FactureAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Retirer cet import' }))
+      const avant = faux.lectures
+      faux.lecture = lus([], [])
+      await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+      expect(faux.lectures, espace).toBe(avant + 1)
+      expect(document.body.textContent, espace).toContain(espace === 'client' ? 'ton retrait est peut-être fait' : 'le retrait est peut-être fait')
+      expect(screen.queryByRole('button', { name: 'Retirer cet import' }), espace).toBeNull()
+      vue.unmount()
+    }
+  })
+
   it('la confirmation nomme ce qui part ; un envoi pour deux clics, tel qu’il part ; puis la phrase d’après et la relecture', async () => {
     faux.lecture = lus()
     faux.bordereaux = { 'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] } }
