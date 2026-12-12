@@ -56,9 +56,11 @@
 -- refusé. Rejoués sur une copie de la réplique à 314, avant et après elle, les 165 essais qui nomment `memberships`,
 -- `cabinet_admins` ou `super_admins` : dix, qui font du compte client d'essai le chef ou le membre d'un cabinet PUIS lui ouvrent
 -- un accès, ou ouvrent un accès au compte du chef, tombent. Deux sont adaptés avec elle, valables avant comme après (rls.sql,
--- bloc VS2 ; accesOuvertsParLaFonctionSeule) ; huit restent — adresseDesAccesRetires, auteurDesOuvertures, caisse,
--- droitsAcces, factures, signeEtChronologieALaValidation, traceDesDroits, ventesFacturees (le récit) : ils s'adaptent AVANT
--- le collage (ACCEQ-Q2). Une Edge Function qui écrirait cet accès reçoit 23514 et ses mots :
+-- bloc VS2 ; accesOuvertsParLaFonctionSeule) ; les huit autres — adresseDesAccesRetires, auteurDesOuvertures, caisse,
+-- droitsAcces, factures, signeEtChronologieALaValidation, traceDesDroits, ventesFacturees — le sont AVANT le collage
+-- (ACCEQ-Q2), valables avant comme après : l'accès s'ouvre au compte avant qu'il entre dans l'équipe, ou à un compte hors
+-- de toute équipe, ou au compte du chef par la porte de la restauration (sa session de super-administrateur), comme rls.sql.
+-- Une Edge Function qui écrirait cet accès reçoit 23514 et ses mots :
 -- `create-client-access` le refuse avant (409) ; sur une course, elle redirait le refus de la base (500).
 --
 -- L'ORDRE DE MISE EN PRODUCTION : n'importe quand (aucun écran ni aucune Edge Function à basculer d'abord), puis son essai et

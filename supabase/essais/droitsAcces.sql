@@ -17,7 +17,12 @@
 --
 -- LE CHEF D'ESSAI ET LES MEMBRES D'ESSAI sont le compte client du jeu, rattaché au cabinet le temps d'un bloc qui
 -- s'annule — la base n'a qu'un chef, qui est aussi super-administrateur, et aucun membre affecté. L'accès d'une AUTRE
--- personne est un accès d'essai donné au compte du chef, le temps d'un bloc. Rien n'élargit un droit hors de ces blocs.
+-- personne est un accès d'essai donné au compte du chef, le temps d'un bloc, par la porte de la restauration : le
+-- propriétaire l'insère sous la session du chef, super-administrateur (ACCEQ, préparée 46 : le compte d'une équipe ne
+-- reçoit plus d'accès client que par elle, 23514 sinon ; avant elle, rien n'y change). Le client d'essai ne reçoit, lui,
+-- un accès qu'AVANT d'entrer dans l'équipe du bloc ; l'accès qu'insèrent les contrôles des gardes (74 à 81, 91 à 94, 128 à
+-- 133, 151, 152) est le sien, sur un dossier jetable où le jeu ne lui en a pas posé, et celui qu'ils emportent d'un dossier
+-- à l'autre (82, 134) aussi. Rien n'élargit un droit hors de ces blocs.
 -- Chaque contrôle s'annule dans sa sous-transaction (`ANNULATION_ESSAI`, P0001), le verdict étant posé dans une VARIABLE
 -- avant le `raise` — le mécanisme de rls.sql. Les verdicts voyagent dans un réglage LOCAL à la transaction
 -- (`essai.droits_acces`), que la requête finale lit : le fichier se joue d'un seul appel et ne crée aucune table. Il ne
@@ -120,6 +125,11 @@ declare
     and p.polname = 'memberships_write' and pg_get_expr(p.polwithcheck, p.polrelid) = 'is_super_admin()');
   refus_rls_acces text := 'new row violates row-level security policy for table "memberships"';
   rls_d_abord boolean;
+  -- Le compte d'une équipe hors des accès clients (ACCEQ, migration `acces_client_hors_de_l_equipe`, préparée 46) : son
+  -- déclencheur, après l'insertion et le changement de compte ou de dossier d'un accès, vient APRÈS la garde de « Ventes »
+  -- (l'ordre des noms) ; ce qu'il refuse se joue dans `accesClientHorsDeLEquipe.sql`. Avec elle, l'accès du compte du chef
+  -- ne se pose que par la porte de la restauration (sa session), comme ici avant elle.
+  avec_acceq boolean := to_regprocedure('public.garder_acces_hors_de_l_equipe()') is not null;
   -- … et les cases que ce déclencheur nomme : celles de P1-trace, puis « Comptes » avec C4a (`situations_publiees`), puis
   -- « Achats », « Notes de frais » et « Documents » avec B1 (`trois_cases_de_l_acces`) — chacune le redéfinit ; l'état se
   -- lit à la colonne que chacune ajoute, comme `colonnes_tracees` de traceDesDroits.sql.
@@ -156,6 +166,8 @@ declare
     else 'Aucun droit à changer : précise « Ventes », « Banque » ou « Caisse ».' end;
   statuts_avant text;
   t record; n int; m int; sig text; code_recu text; message text; obs text; avant jsonb; apres jsonb; rendu jsonb;
+  -- Ce que disent, aux contrôles 82 et 134, l'accès emporté vers l'autre dossier puis ramené : joué d'abord, dit en dernier.
+  obs_deplacement text;
   verdicts jsonb := '[]'::jsonb;
 begin
   select mb.dossier_id, mb.id into dossier_client, acces_client from memberships mb where mb.user_id = client
@@ -239,10 +251,12 @@ begin
       when c4a then 7 when c10 then 6 else 5 end and obs is null);
 
   -- ══ 6. Le client lit ses seules lignes ═════════════════════════════════════════════════════════════════════
-  -- L'accès d'une autre personne à SON dossier (le compte du chef, le temps du bloc) ne lui est pas rendu ; ses deux
-  -- accès le sont, droits compris.
+  -- L'accès d'une autre personne à SON dossier (le compte du chef, le temps du bloc, posé par la porte de la
+  -- restauration : sous la session du chef, super-administrateur) ne lui est pas rendu ; ses deux accès le sont, droits
+  -- compris.
   n := null; m := null; code_recu := null;
   begin
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     insert into memberships (user_id, dossier_id, role, email) values (chef, dossier_client, 'client', 'essai-droits@exemple.invalid');
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
@@ -366,8 +380,11 @@ begin
     ) as v(num, profil, sujet, cible, reglage) loop
     code_recu := null; message := null; avant := null; apres := null; acces_essai := null;
     begin
+      -- L'accès de l'autre personne, par la porte de la restauration (la session du chef), puis plus de session.
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
         returning id into acces_essai;
+      perform set_config('request.jwt.claims', '', true);
       if t.reglage = 'membre_ailleurs' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
         insert into dossiers (id, nom, cabinet_id) values (troisieme_dossier, 'ESSAI DROITS TROISIÈME DOSSIER', cabinet);
@@ -534,6 +551,8 @@ begin
     code_recu := null; message := null; rendu := null; apres := null; acces_essai := null; obs := null;
     begin
       -- Sous B6a, l'accès porte « Dossier », que « Banque » suppose : le contrôle juge qui change les droits, pas cette case.
+      -- L'accès de l'autre personne, par la porte de la restauration (la session du chef), puis plus de session.
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       if b6a then
         insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid', true)
           returning id into acces_essai;
@@ -541,6 +560,7 @@ begin
         insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
           returning id into acces_essai;
       end if;
+      perform set_config('request.jwt.claims', '', true);
       if t.reglage = 'chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
       else
@@ -703,6 +723,8 @@ begin
   begin
     perform set_config('request.jwt.claims', '', true);
     update dossiers set ventes_par_les_factures = true where id = autre_dossier and not ventes_par_les_factures;
+    -- L'accès de l'autre personne, par la porte de la restauration (la session du chef), puis plus de session.
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     if b6a then
       insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid', true)
         returning id into acces_essai;
@@ -710,6 +732,7 @@ begin
       insert into memberships (user_id, dossier_id, role, email) values (chef, autre_dossier, 'client', 'essai-droits@exemple.invalid')
         returning id into acces_essai;
     end if;
+    perform set_config('request.jwt.claims', '', true);
     insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
     insert into dossier_assignations (dossier_id, user_id) values (autre_dossier, client);
     set local role authenticated;
@@ -722,9 +745,11 @@ begin
   verdicts := verdicts || jsonb_build_object('controle', '57. MUTATION — le contrôle 34 affecté au bon dossier : l''écriture doit passer',
     'observe', case when rendu is null then 'refusée' else 'acceptée' end, 'ok', rendu is not null);
 
-  -- 58. Le contrôle 6 joué sous le chef : il voit l'accès de l'autre personne.
+  -- 58. Le contrôle 6 joué sous le chef : il voit l'accès de l'autre personne (posé, comme au contrôle 6, par la porte de
+  -- la restauration).
   n := null;
   begin
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     insert into memberships (user_id, dossier_id, role, email) values (chef, dossier_client, 'client', 'essai-droits@exemple.invalid');
     set local role authenticated;
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
@@ -741,7 +766,11 @@ begin
   -- porté à son insertion, coché, emporté vers un autre dossier — se refuse sur un dossier qui n'a pas basculé (23514, ses
   -- mots), pour tout auteur ; seule passe l'insertion du super-administrateur (la restauration). Chaque contrôle crée dans
   -- sa sous-transaction DJ (qui n'a pas basculé), DK (qui a basculé) et l'accès d'essai du client à chacun, sans droit, par
-  -- le propriétaire sans session ; un refus s'exige par son code ET ses mots, et la ligne visée est RELUE après.
+  -- le propriétaire sans session ; un refus s'exige par son code ET ses mots, et la ligne visée est RELUE après. Un
+  -- contrôle qui INSÈRE un accès l'insère au client, sur le dossier visé, où le jeu ne lui en pose donc pas (un compte n'a
+  -- qu'un accès par dossier) : le compte du chef, membre d'une équipe, ne reçoit plus d'accès client que par la porte de la
+  -- restauration (ACCEQ, préparée 46), et le rôle des Edge Functions (78, 79 ; 94) serait refusé par elle, non par la garde
+  -- jugée ici. Le client n'entre dans l'équipe du bloc (71, 72, 74, 81) qu'après son accès.
   for t in select * from (values
       ('70', 'le chef du cabinet (super-administrateur), par la fonction, coche « Ventes » sur un dossier qui n''a pas basculé', 'chef', 'fonction_ventes', 'dj', 'refus'),
       ('71', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction', 'client_chef', 'fonction_ventes', 'dj', 'refus'),
@@ -763,11 +792,15 @@ begin
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
         (dj, 'ESSAI VF8F DJ', cabinet, false), (dk, 'ESSAI VF8F DK', cabinet, true);
       if b6a then
-        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
-          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test', true);
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier)
+        select v.id, client, v.dossier, 'client', 'essai-vf8f@example.test', true
+          from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
+         where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       else
-        insert into memberships (id, user_id, dossier_id, role, email) values
-          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+        insert into memberships (id, user_id, dossier_id, role, email)
+        select v.id, client, v.dossier, 'client', 'essai-vf8f@example.test'
+          from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
+         where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       end if;
       if t.qui = 'client_chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
@@ -795,13 +828,13 @@ begin
             update memberships set droit_ventes = true where id = case t.cible when 'dj' then acces_dj else acces_dk end
               returning to_jsonb(memberships.*) into rendu;
           when 'insertion_ventes' then
-            -- L'accès du compte du chef, qui n'en a aucun (le jeu de départ l'exige).
+            -- L'accès du client, sur le dossier visé, où le jeu ne lui en a pas posé.
             insert into memberships (user_id, dossier_id, role, email, droit_ventes)
-              values (chef, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test', true)
+              values (client, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test', true)
               returning to_jsonb(memberships.*) into rendu;
           when 'insertion_sans_droit' then
             insert into memberships (user_id, dossier_id, role, email)
-              values (chef, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test')
+              values (client, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test')
               returning to_jsonb(memberships.*) into rendu;
         end case;
         code_recu := 'ACCEPTÉ';
@@ -842,8 +875,11 @@ begin
   -- 82. Un accès qui porte déjà « Ventes » sur un dossier qui n'a pas basculé (posé par la restauration : le propriétaire sous
   -- la session du super-administrateur) : « Banque » s'y change, « Ventes » s'y décoche, et ne s'y recoche plus — par la
   -- fonction, sous le super-administrateur, ni par le propriétaire. Puis un autre accès « Ventes » restauré sur DJ, emporté
-  -- vers DK, qui a basculé : accepté ; ramené vers DJ : refusé.
-  obs := null; code_recu := null; message := null;
+  -- vers DK, qui a basculé : accepté ; ramené vers DJ : refusé. Les deux accès sont au client (le compte du chef, membre
+  -- d'une équipe, ne peut plus être emporté d'un dossier à l'autre : ACCEQ, préparée 46) ; un compte n'ayant qu'un accès
+  -- par dossier, celui qu'on emporte se restaure et se déplace d'abord, puis le premier se restaure sur DJ, qu'il a
+  -- quitté. L'observation garde l'ordre d'hier ; un contrôle qui tombe avant la fin y garde ce que le déplacement a dit.
+  obs := null; code_recu := null; message := null; obs_deplacement := null;
   begin
     perform set_config('request.jwt.claims', '', true);
     insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
@@ -851,12 +887,30 @@ begin
     perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
     if b6a then
       insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_dossier) values
-        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true, true),
-        (acces_dk, chef, dj, 'client', 'essai-vf8f@example.test', true, true);
+        (acces_dk, client, dj, 'client', 'essai-vf8f@example.test', true, true);
     else
       insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values
-        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true),
-        (acces_dk, chef, dj, 'client', 'essai-vf8f@example.test', true);
+        (acces_dk, client, dj, 'client', 'essai-vf8f@example.test', true);
+    end if;
+    perform set_config('request.jwt.claims', '', true);
+    begin
+      update memberships set dossier_id = dk where id = acces_dk;
+      obs_deplacement := 'emporté vers DK ACCEPTÉ';
+    exception when others then obs_deplacement := 'emporté vers DK ' || sqlstate || ' ' || sqlerrm;
+    end;
+    begin
+      update memberships set dossier_id = dj where id = acces_dk;
+      obs_deplacement := obs_deplacement || ' ; ramené vers DJ ACCEPTÉ';
+    exception when others then obs_deplacement := obs_deplacement || ' ; ramené vers DJ ' || sqlstate
+      || case when sqlerrm = refus_ventes then ' (ses mots)' else ' ' || sqlerrm end;
+    end;
+    perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+    if b6a then
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes, droit_dossier) values
+        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true, true);
+    else
+      insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values
+        (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true);
     end if;
     set local role authenticated;
     select 'Banque ' || r.droit_ventes::int || r.droit_banque::int into obs from changer_droits_acces(acces_dj, null, true) r;
@@ -873,30 +927,22 @@ begin
       obs := obs || ' ; propriétaire ACCEPTÉ';
     exception when others then obs := obs || ' ; propriétaire ' || sqlstate || case when sqlerrm = refus_ventes then ' (ses mots)' else ' ' || sqlerrm end;
     end;
-    begin
-      update memberships set dossier_id = dk where id = acces_dk;
-      obs := obs || ' ; emporté vers DK ACCEPTÉ';
-    exception when others then obs := obs || ' ; emporté vers DK ' || sqlstate || ' ' || sqlerrm;
-    end;
-    begin
-      update memberships set dossier_id = dj where id = acces_dk;
-      obs := obs || ' ; ramené vers DJ ACCEPTÉ';
-    exception when others then obs := obs || ' ; ramené vers DJ ' || sqlstate || case when sqlerrm = refus_ventes then ' (ses mots)' else ' ' || sqlerrm end;
-    end;
+    obs := obs || ' ; ' || obs_deplacement;
     raise exception 'ANNULATION_ESSAI';
   exception when others then
     if sqlstate <> 'P0001' or sqlerrm <> 'ANNULATION_ESSAI' then code_recu := sqlstate; message := sqlerrm; end if;
   end;
   reset role;
   verdicts := verdicts || jsonb_build_object('controle', '82. un accès « Ventes » restauré sur un dossier qui n''a pas basculé : « Banque » s''y change, « Ventes » s''y décoche et ne s''y recoche plus ; un accès « Ventes » emporté vers ce dossier, refusé',
-    'observe', coalesce(obs, '?') || coalesce(', ' || code_recu || ' ' || message, ''),
+    'observe', coalesce(obs, '? ; ' || coalesce(obs_deplacement, '?')) || coalesce(', ' || code_recu || ' ' || message, ''),
     'ok', coalesce(obs = 'Banque 11 ; décoché 01 ; recoché 23514 (ses mots) ; propriétaire 23514 (ses mots) ; emporté vers DK ACCEPTÉ ; ramené vers DJ 23514 (ses mots)'
       and code_recu is null, false));
 
   -- 83. Le catalogue : la garde, aux droits du propriétaire, chemin fixé, qu'aucun rôle de l'API n'exécute ; son déclencheur,
   -- APRÈS l'insertion et la mise à jour de `droit_ventes` ou de `dossier_id`, ligne par ligne, actif. La liste des
   -- déclencheurs de `memberships` reste FERMÉE : chacun y entre avec sa migration (c10, trace, avec_acces_trace,
-  -- avec_adresse_retiree, avec_lm1, avec_inal5, avec_porte, en tête de l'essai), un déclencheur de plus la met en faute.
+  -- avec_adresse_retiree, avec_lm1, avec_inal5, avec_porte, avec_acceq, en tête de l'essai), un déclencheur de plus la met
+  -- en faute.
   select p.prosecdef || ' ' || p.provolatile::text || ' ' || coalesce(array_to_string(p.proconfig, ','), '') || ' ' || l.lanname
          || ' anon ' || has_function_privilege('anon', p.oid, 'execute')
          || ' authenticated ' || has_function_privilege('authenticated', p.oid, 'execute')
@@ -914,6 +960,7 @@ begin
       || case when c10 then 'CREATE TRIGGER memberships_droit_caisse AFTER INSERT OR UPDATE OF droit_caisse, dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_caisse() O ; ' else '' end
       || case when b6a then 'CREATE TRIGGER memberships_droit_dossier AFTER INSERT OR UPDATE OF droit_dossier, droit_banque, droit_caisse, droit_achats ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_dossier() O ; ' else '' end
       || 'CREATE TRIGGER memberships_droit_ventes AFTER INSERT OR UPDATE OF droit_ventes, dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_droit_ventes() O'
+      || case when avec_acceq then ' ; CREATE TRIGGER memberships_hors_de_l_equipe AFTER INSERT OR UPDATE OF user_id, dossier_id ON public.memberships FOR EACH ROW EXECUTE FUNCTION garder_acces_hors_de_l_equipe() O' else '' end
       || case when trace then ' ; CREATE TRIGGER memberships_trace_des_droits AFTER INSERT OR DELETE OR UPDATE OF ' || colonnes_tracees
            || ', dossier_id, user_id, id ON public.memberships FOR EACH ROW EXECUTE FUNCTION tracer_les_droits() O' else '' end
       || case when avec_acces_trace then ' ; CREATE TRIGGER memberships_trace_des_droits_acces AFTER INSERT OR DELETE OR UPDATE OF dossier_id, user_id, id ON public.memberships FOR EACH ROW EXECUTE FUNCTION tracer_les_acces() O' else '' end
@@ -938,12 +985,17 @@ begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
         (dj, 'ESSAI VF8F DJ', cabinet, false), (dk, 'ESSAI VF8F DK', cabinet, true);
+      -- Comme aux contrôles 70 à 81 : une insertion pose l'accès du client sur le dossier visé, où le jeu ne lui en pose pas.
       if b6a then
-        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values
-          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test', true), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test', true);
+        insert into memberships (id, user_id, dossier_id, role, email, droit_dossier)
+        select v.id, client, v.dossier, 'client', 'essai-vf8f@example.test', true
+          from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
+         where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       else
-        insert into memberships (id, user_id, dossier_id, role, email) values
-          (acces_dj, client, dj, 'client', 'essai-vf8f@example.test'), (acces_dk, client, dk, 'client', 'essai-vf8f@example.test');
+        insert into memberships (id, user_id, dossier_id, role, email)
+        select v.id, client, v.dossier, 'client', 'essai-vf8f@example.test'
+          from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
+         where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       end if;
       if t.qui = 'client_chef' then
         insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
@@ -965,7 +1017,7 @@ begin
               returning to_jsonb(memberships.*) into rendu;
           when 'insertion_ventes' then
             insert into memberships (user_id, dossier_id, role, email, droit_ventes)
-              values (chef, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test', true)
+              values (client, case t.cible when 'dj' then dj else dk end, 'client', 'essai-vf8f@example.test', true)
               returning to_jsonb(memberships.*) into rendu;
         end case;
         code_recu := 'ACCEPTÉ';
@@ -1242,17 +1294,20 @@ begin
     verdicts := verdicts || jsonb_build_object('controle', '119. ni le client sur son accès, ni un compte rattaché à rien ne cochent « Caisse » : refusés (42501), la ligne relue n''a pas changé',
       'observe', case when obs = '' then 'deux refus, lignes inchangées' else 'en faute : ' || obs end, 'ok', obs = '');
 
-    -- 120. Le membre du cabinet affecté à DX coche « Caisse » sur un accès de DX (celui du compte du chef, le temps du bloc).
+    -- 120. Le membre du cabinet affecté à DX coche « Caisse » sur un accès de DX (celui du compte du chef, le temps du bloc,
+    -- posé par la porte de la restauration : sous la session du chef).
     code_recu := null; message := null; rendu := null; apres := null; acces_essai := null;
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere');
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       if b6a then
         insert into memberships (user_id, dossier_id, role, email, droit_dossier) values (chef, dx, 'client', 'essai-c10@example.test', true)
           returning id into acces_essai;
       else
         insert into memberships (user_id, dossier_id, role, email) values (chef, dx, 'client', 'essai-c10@example.test') returning id into acces_essai;
       end if;
+      perform set_config('request.jwt.claims', '', true);
       insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
       insert into dossier_assignations (dossier_id, user_id) values (dx, client);
       set local role authenticated;
@@ -1271,6 +1326,8 @@ begin
 
     -- 121 à 133, et les mutations 150 à 152. La garde de la case : « Caisse » qui ARRIVE sur un accès se refuse sur un
     -- dossier ni exonéré ni en franchise (23514, ses mots), pour tout auteur ; seule passe l'insertion du super-administrateur.
+    -- Comme aux contrôles 70 à 81, une insertion pose l'accès du client sur le dossier visé, où le jeu ne lui en pose pas
+    -- (ACCEQ, préparée 46 : le rôle des Edge Functions, 132 et 133, serait refusé par elle pour le compte du chef).
     for t in select * from (values
         ('121', 'le chef du cabinet (super-administrateur), par la fonction, coche « Caisse » sur un dossier redevable', 'chef', 'fonction_caisse', 'dr', 'refus'),
         ('122', 'le chef du cabinet, par la fonction, sur un dossier au statut à préciser', 'chef', 'fonction_caisse', 'dn', 'refus'),
@@ -1301,13 +1358,17 @@ begin
         insert into dossiers (id, nom, cabinet_id, statut_tva) values
           (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (df, 'ESSAI C10 DF', cabinet, 'franchise'), (dr, 'ESSAI C10 DR', cabinet, 'redevable'), (dn, 'ESSAI C10 DN', cabinet, null);
         if b6a then
-          insert into memberships (id, user_id, dossier_id, role, email, droit_dossier) values (acces_dx, client, dx, 'client', 'essai-c10@example.test', true),
-            (acces_df, client, df, 'client', 'essai-c10@example.test', true), (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
-            (acces_dn, client, dn, 'client', 'essai-c10@example.test', true);
+          insert into memberships (id, user_id, dossier_id, role, email, droit_dossier)
+          select v.id, client, v.dossier, 'client', 'essai-c10@example.test', true
+            from (values (acces_dx, dx), (acces_df, df), (acces_dr, dr), (acces_dn, dn)) as v(id, dossier)
+           where not (t.geste like 'insertion%'
+                      and v.dossier = case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end);
         else
-          insert into memberships (id, user_id, dossier_id, role, email) values (acces_dx, client, dx, 'client', 'essai-c10@example.test'),
-            (acces_df, client, df, 'client', 'essai-c10@example.test'), (acces_dr, client, dr, 'client', 'essai-c10@example.test'),
-            (acces_dn, client, dn, 'client', 'essai-c10@example.test');
+          insert into memberships (id, user_id, dossier_id, role, email)
+          select v.id, client, v.dossier, 'client', 'essai-c10@example.test'
+            from (values (acces_dx, dx), (acces_df, df), (acces_dr, dr), (acces_dn, dn)) as v(id, dossier)
+           where not (t.geste like 'insertion%'
+                      and v.dossier = case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end);
         end if;
         if t.qui = 'client_chef' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
@@ -1338,20 +1399,20 @@ begin
                where id = case t.cible when 'dx' then acces_dx when 'df' then acces_df when 'dr' then acces_dr else acces_dn end
               returning to_jsonb(memberships.*) into rendu;
             when 'insertion_caisse' then
-              -- L'accès du compte du chef, qui n'en a aucun (le jeu de départ l'exige). Sous B6a, il porte aussi « Dossier »,
+              -- L'accès du client, sur le dossier visé, où le jeu ne lui en a pas posé. Sous B6a, il porte aussi « Dossier »,
               -- que « Caisse » suppose : la garde de « Caisse », rangée avant celle de « Dossier », juge seule.
               if b6a then
                 insert into memberships (user_id, dossier_id, role, email, droit_caisse, droit_dossier)
-                  values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true, true)
+                  values (client, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true, true)
                   returning to_jsonb(memberships.*) into rendu;
               else
                 insert into memberships (user_id, dossier_id, role, email, droit_caisse)
-                  values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true)
+                  values (client, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test', true)
                   returning to_jsonb(memberships.*) into rendu;
               end if;
             when 'insertion_sans_droit' then
               insert into memberships (user_id, dossier_id, role, email)
-                values (chef, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test')
+                values (client, case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end, 'client', 'essai-c10@example.test')
                 returning to_jsonb(memberships.*) into rendu;
           end case;
           code_recu := 'ACCEPTÉ';
@@ -1390,20 +1451,40 @@ begin
     -- 134. Un accès qui porte déjà « Caisse » sur un dossier redevable (posé par la restauration : le propriétaire sous la
     -- session du super-administrateur) : « Banque » s'y change, « Caisse » s'y décoche, et ne s'y recoche plus — par la
     -- fonction, sous le super-administrateur, ni par le propriétaire. Puis un autre accès « Caisse » restauré sur DR,
-    -- emporté vers DX, exonéré : accepté ; ramené vers DR : refusé.
-    obs := null; code_recu := null; message := null;
+    -- emporté vers DX, exonéré : accepté ; ramené vers DR : refusé. Comme au contrôle 82, les deux accès sont au client :
+    -- celui qu'on emporte se restaure et se déplace d'abord, puis le premier se restaure sur DR, qu'il a quitté ;
+    -- l'observation garde l'ordre d'hier, et ce que le déplacement a dit si le contrôle tombe avant la fin.
+    obs := null; code_recu := null; message := null; obs_deplacement := null;
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, statut_tva) values (dx, 'ESSAI C10 DX', cabinet, 'exonere'), (dr, 'ESSAI C10 DR', cabinet, 'redevable');
       perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
       if b6a then
         insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
-          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true, true),
-          (acces_dn, chef, dr, 'client', 'essai-c10@example.test', true, true);
+          (acces_dn, client, dr, 'client', 'essai-c10@example.test', true, true);
       else
         insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
-          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true),
-          (acces_dn, chef, dr, 'client', 'essai-c10@example.test', true);
+          (acces_dn, client, dr, 'client', 'essai-c10@example.test', true);
+      end if;
+      perform set_config('request.jwt.claims', '', true);
+      begin
+        update memberships set dossier_id = dx where id = acces_dn;
+        obs_deplacement := 'emporté vers DX ACCEPTÉ';
+      exception when others then obs_deplacement := 'emporté vers DX ' || sqlstate || ' ' || sqlerrm;
+      end;
+      begin
+        update memberships set dossier_id = dr where id = acces_dn;
+        obs_deplacement := obs_deplacement || ' ; ramené vers DR ACCEPTÉ';
+      exception when others then obs_deplacement := obs_deplacement || ' ; ramené vers DR ' || sqlstate
+        || case when sqlerrm = refus_caisse then ' (ses mots)' else ' ' || sqlerrm end;
+      end;
+      perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+      if b6a then
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier) values
+          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true, true);
+      else
+        insert into memberships (id, user_id, dossier_id, role, email, droit_caisse) values
+          (acces_dr, client, dr, 'client', 'essai-c10@example.test', true);
       end if;
       set local role authenticated;
       select 'Banque ' || r.droit_banque::int || r.droit_caisse::int into obs from changer_droits_acces(acces_dr, null, true, null) r;
@@ -1420,23 +1501,14 @@ begin
         obs := obs || ' ; propriétaire ACCEPTÉ';
       exception when others then obs := obs || ' ; propriétaire ' || sqlstate || case when sqlerrm = refus_caisse then ' (ses mots)' else ' ' || sqlerrm end;
       end;
-      begin
-        update memberships set dossier_id = dx where id = acces_dn;
-        obs := obs || ' ; emporté vers DX ACCEPTÉ';
-      exception when others then obs := obs || ' ; emporté vers DX ' || sqlstate || ' ' || sqlerrm;
-      end;
-      begin
-        update memberships set dossier_id = dr where id = acces_dn;
-        obs := obs || ' ; ramené vers DR ACCEPTÉ';
-      exception when others then obs := obs || ' ; ramené vers DR ' || sqlstate || case when sqlerrm = refus_caisse then ' (ses mots)' else ' ' || sqlerrm end;
-      end;
+      obs := obs || ' ; ' || obs_deplacement;
       raise exception 'ANNULATION_ESSAI';
     exception when others then
       if sqlstate <> 'P0001' or sqlerrm <> 'ANNULATION_ESSAI' then code_recu := sqlstate; message := sqlerrm; end if;
     end;
     reset role;
     verdicts := verdicts || jsonb_build_object('controle', '134. un accès « Caisse » restauré sur un dossier redevable : « Banque » s''y change, « Caisse » s''y décoche et ne s''y recoche plus ; un accès « Caisse » emporté vers ce dossier, refusé',
-      'observe', coalesce(obs, '?') || coalesce(', ' || code_recu || ' ' || message, ''),
+      'observe', coalesce(obs, '? ; ' || coalesce(obs_deplacement, '?')) || coalesce(', ' || code_recu || ' ' || message, ''),
       'ok', coalesce(obs = 'Banque 11 ; décochée 10 ; recochée 23514 (ses mots) ; propriétaire 23514 (ses mots) ; emporté vers DX ACCEPTÉ ; ramené vers DR 23514 (ses mots)'
         and code_recu is null, false));
 

@@ -462,7 +462,7 @@ begin
     array['lecture', '6f. il réécrit le dossier comme hier, le réglage à sa valeur compris', 'membre', $q$with u as (update dossiers set nom = nom, ventes_par_les_factures = false where id = '{A}' returning 1) select count(*)::text from u$q$, '', '1'],
     -- L'accès « Ventes » posé sans session (`membre_v`, le chemin de create-client-access) : sous la session du membre, la
     -- policy d'insertion d'un accès le refuse depuis `acces_ouverts_par_la_fonction_seule` (293), et l'étape ne
-    -- jugerait plus que cette policy.
+    -- jugerait plus que cette policy. Il est posé avant que le compte entre au cabinet (la préparée 46, ACCEQ).
     array['controle', '6g. sous un accès « Ventes », la personne se dit avant le droit', 'membre_v', $q$update dossiers set ventes_par_les_factures = false where id = '{R}'$q$, '42501', '{CHF}'],
     array['lecture', '7. le chef le pose : la date posée', 'chef', $q$with u as (update dossiers set ventes_par_les_factures = true where id = '{A}' returning ventes_par_les_factures_depuis d) select (d = now())::text from u$q$, '', 'true'],
     array['lecture', '7b. le chef simple le pose puis le baisse : la date posée, puis effacée', 'chef_simple', $q$update dossiers set ventes_par_les_factures = true where id = '{A}'; with avant as (select ventes_par_les_factures_depuis d from dossiers where id = '{A}'), u as (update dossiers set ventes_par_les_factures = false where id = '{A}' returning ventes_par_les_factures_depuis d) select (select (d = now())::text from avant) || ' -> ' || coalesce((select d::text from u), '∅')$q$, '', 'true -> ∅'],
@@ -934,11 +934,13 @@ begin
         end if;
         begin
           if etape[3] in ('membre', 'membre_v', 'chef_simple') then
-            insert into cabinet_admins (user_id, cabinet_id, role)
-              values (client, cabinet, case etape[3] when 'chef_simple' then 'comptable_en_chef' else 'comptable' end);
+            -- L'accès « Ventes » de `membre_v`, posé AVANT que le compte entre au cabinet : depuis la préparée 46 (ACCEQ), le
+            -- compte d'une équipe ne reçoit plus d'accès client ; celui qu'il avait avant y entrer reste (un accès dormant).
             if etape[3] = 'membre_v' then
               insert into memberships (user_id, dossier_id, role, droit_ventes, droit_banque) values (client, (ids ->> 'R')::uuid, 'client', true, false);
             end if;
+            insert into cabinet_admins (user_id, cabinet_id, role)
+              values (client, cabinet, case etape[3] when 'chef_simple' then 'comptable_en_chef' else 'comptable' end);
             if etape[3] in ('membre', 'membre_v') then
               -- A et R depuis l'étape VF8a : le réglage d'un dossier qui n'a pas basculé, et d'un qui a basculé sans facture.
               insert into dossier_assignations (dossier_id, user_id)

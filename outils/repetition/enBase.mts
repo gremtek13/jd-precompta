@@ -19,8 +19,12 @@
 // (2) les préalables de l'écran (lib/prealablesValidation.ts) et la réponse de `valider_exercice` concordent ; (3) le FEC
 // relu des colonnes figées = le FEC composé avant la validation (ValidDate mise à part), l'empreinte vérifiée par
 // `verifier_exercice_valide`, les tables figées refusant 2025 et acceptant 2026 ; (4) l'ouverture de 2026 = la clôture de
-// 2025, 512 compris ; (5) la sauvegarde, la suppression et la restauration par le TypeScript de l'application (`exporterDossier`,
-// `restaurerSauvegarde`, `verifierRestauration`, branchés sur la réplique par le PostgREST de poche, postgrestDePoche.mts ;
+// 2025, 512 compris ; (5) la sauvegarde, le départ du client comme le cabinet le fait, et la restauration par le TypeScript de
+// l'application, branché sur la réplique par le PostgREST de poche (postgrestDePoche.mts) : la suppression refusée au chef tant que
+// le paquet d'archive de l'exercice validé manque, par la base et par l'application ; le paquet enregistré sous le chef
+// (`enregistrerLePaquetTelecharge`) ; `exporterDossier` ; la suppression sous le chef (`supprimerDossierDefinitivement`, la seule
+// que la garde du paquet juge) ; `restaurerSauvegarde` et `verifierRestauration` sous le super-administrateur, l'empreinte et le FEC
+// du dossier restauré égaux à ceux d'avant, à l'octet (sinon un refus) ;
 // `--restauration-sql` joue le double SQL d'hier, `--sans-restauration` saute tout), trois sauvegardes fautives refusées d'avance
 // (302, 308, 310) et, sans ce refus, arrêtées par la base en cours de route (13f) ; `--sortie-validee` sort un bien en 2025, avant la
 // validation, et éprouve après la restauration la sortie et le bien revenus figés (9s, 13e) ; (6) le temps
@@ -77,7 +81,9 @@ import { prealablesDeValidation, type ChampsBncDeLaValidation } from '../../src/
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
-import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
+import { AUCUNE_CONSERVATION, motsDuRefus } from '../../src/lib/departDuClient'
+import { enregistrerLePaquetTelecharge } from '../../src/lib/departDuClientLecture'
+import { supprimerDossierDefinitivement } from '../../src/lib/suppressionDossier'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET, sortiesDeLaValidation, type ConditionsDesSorties } from '../../src/lib/sortiesDeLaValidation'
 import { ECRITURES_LIBRES_ABSENTES, type EcrituresLibresDesExports, type EcritureLibreDeLEtat } from '../../src/lib/ecrituresLibresDesExports'
 import {
@@ -858,7 +864,14 @@ if (valide.ok && AVEC_NEUVES) {
   console.log(`  en base : ${['sorties_d_immobilisations', 'exports_vers_un_logiciel', 'deductions_du_medecin', 'categories_couvertes_par_les_2_pourcent', 'vehicules_au_reel', 'professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise', 'notes_de_frais'].map((t) => `${t} ${compte(t)}`).join(', ')} ; lignes de la sortie ${requete(`select count(*) from ecritures_brouillon where sortie_id = '${sortie.id}'`)} ; part ${requete(`select part_personnelle_centimes from pieces where id = '${PIECE_A_PART}'`)} ; remises ${requete(`select count(*) from facture_lignes l join factures_emises f on f.id = l.facture_id where f.dossier_id = '${DOSSIER}' and l.remise_centimes is not null`)}`)
 }
 
-// ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
+// ── 13. La sauvegarde du dossier validé, sa suppression par le chef, puis sa restauration par le super-administrateur ──
+// LE DÉPART DU CLIENT (ligne 44, INAL5, `depart_du_client`, 291), comme le cabinet le fait : la garde de la suppression
+// (`garder_depart_du_dossier`) refuse la ligne d'un dossier qui porte un exercice validé sans paquet d'archive téléchargé à son
+// empreinte — sauf au super-administrateur, qu'elle laisse passer sans rien lire : une suppression par lui ne prouverait rien du
+// paquet. Le cabinet remet le paquet (le bouton « Paquet d'archive » de l'onglet Écritures enregistre le téléchargement par
+// `enregistrerLePaquetTelecharge`), puis supprime le dossier depuis l'onglet Informations (`supprimerDossierDefinitivement`, sous la
+// session de son chef) ; la restauration est au super-administrateur (RestaurationCard). L'outil joue ces fonctions de
+// l'application par le PostgREST de poche, après un témoin : sans le paquet, la suppression se refuse.
 // La sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts) par le PostgREST de poche, confrontées à leur
 // double SQL : le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL
 // table par table selon son chemin ; le double écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
@@ -869,10 +882,43 @@ if (valide.ok && AVEC_NEUVES) {
 if (valide.ok && !args.includes('--sans-restauration')) {
   const fecAvantSauvegarde = fecValideRelu()
   const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
-  // Le paquet d'archive de l'exercice validé, téléchargé (INAL5, `depart_du_client`, 291) : sans lui, la base refuse la suppression
-  // d'un dossier qui porte un exercice validé, et la restauration qui suivait ne restaurait rien (chaque lot heurtait le dossier
+  // Le témoin, sous le chef, AVANT le paquet : la base refuse la ligne, avec ses mots (le geste s'annule s'il passait), et
+  // l'application refuse avant de toucher au stockage, avec les mêmes (`refusDeLaSuppressionAuDepart`, sur le départ relu).
+  const paquetManquant = motsDuRefus('paquetsManquants', ANNEE)
+  const temoinDeLaBase = jouer([{ tag: 'suppression sans le paquet', corps: `begin delete from dossiers where id = '${DOSSIER}'; raise exception using errcode = 'P0003', message = 'ACCEPTÉE'; exception when sqlstate 'P0003' then r := 'ACCEPTÉE'; when others then r := sqlstate || ' ' || sqlerrm; end` }]).get('suppression sans le paquet')!
+  const laBaseRefuse = temoinDeLaBase.ok && temoinDeLaBase.retour === `23514 ${paquetManquant}`
+  let temoinDeLApplication = '(non jouée : la base ne refusait pas)'
+  if (laBaseRefuse) {
+    brancherLaPoche(adresse!, CHEF)
+    try {
+      await supprimerDossierDefinitivement(DOSSIER, { superAdministrateur: false })
+      temoinDeLApplication = 'ACCEPTÉE'
+    } catch (e) {
+      temoinDeLApplication = e instanceof Error ? e.message : JSON.stringify(e)
+    }
+  }
+  const resteApresLeTemoin = requete(`select count(*) from dossiers where id = '${DOSSIER}'`)
+  console.log(`13. sans le paquet, sous le chef : la base ${laBaseRefuse ? 'refuse la ligne (23514, ses mots)' : `INATTENDU « ${temoinDeLaBase.ok ? temoinDeLaBase.retour : temoinDeLaBase.refus} »`}`
+    + ` ; supprimerDossierDefinitivement ${temoinDeLApplication === paquetManquant ? 'refuse avant le stockage, aux mêmes mots' : `INATTENDU « ${temoinDeLApplication.slice(0, 300)} »`}`
+    + ` ; le dossier ${resteApresLeTemoin === '1' ? 'reste' : 'EST PARTI'}`)
+  if (!laBaseRefuse) refus.push({ etape: '13', tag: 'témoin de la base', refus: `la suppression sans le paquet : ${temoinDeLaBase.ok ? temoinDeLaBase.retour : temoinDeLaBase.refus}` })
+  if (temoinDeLApplication !== paquetManquant) refus.push({ etape: '13', tag: 'témoin de l’application', refus: `supprimerDossierDefinitivement sans le paquet : ${temoinDeLApplication.slice(0, 300)}` })
+  if (resteApresLeTemoin !== '1') throw new Error('13. le dossier est parti sans son paquet d’archive : la répétition s’arrête')
+  // Le paquet d'archive de l'exercice validé, enregistré comme le bouton l'enregistre : par `enregistrerLePaquetTelecharge`, sous le
+  // chef, à l'empreinte de l'exercice. Le ZIP ne se fabrique pas ici : les originaux des pièces citées sont au stockage, que la
+  // réplique n'a pas, et la base ne voit pas le fichier (elle garde l'empreinte de l'exercice qu'il scelle et celle de son
+  // manifeste) ; l'empreinte du manifeste est un bouche-trou à zéros, le fichier compté seul. Jusqu'au 12/12/2026, rien ne
+  // l'enregistrait, la suppression se refusait, et la restauration qui suivait ne restaurait rien (chaque lot heurtait le dossier
   // resté). Noté AVANT la lecture de la sauvegarde, il en est, et se restaure avec elle.
-  bilan('13. le paquet d’archive de l’exercice validé', jouer([{ tag: 'paquet', corps: `perform enregistrer_paquet_telecharge('${DOSSIER}', ${ANNEE}, ${lit(empreinteAvant)}, '${'0'.repeat(64)}', 1, 0)` }]))
+  brancherLaPoche(adresse!, CHEF)
+  const paquet = await enregistrerLePaquetTelecharge({
+    dossierId: DOSSIER, annee: ANNEE, empreinteExercice: empreinteAvant, empreinteDuManifeste: '0'.repeat(64), fichiers: 1, nonVerifiees: 0,
+  })
+  const paquetEnBase = requete(`select count(*) from paquets_d_archive_telecharges where dossier_id = '${DOSSIER}' and annee = ${ANNEE} and empreinte_exercice = ${lit(empreinteAvant)} and telecharge_par = '${CHEF}'`)
+  bilan('13. le paquet d’archive de l’exercice validé (enregistrerLePaquetTelecharge, sous le chef)', new Map<string, Issue>([
+    ['paquet', paquet.ok ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: paquet.message }],
+    ['en base', paquetEnBase === '1' ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: `${paquetEnBase} paquet(s) du chef à l’empreinte de l’exercice` }],
+  ]))
   const contenu: Record<string, Record<string, unknown>[]> = {}
   for (const { table, chemin } of planExportDossier()) {
     const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
@@ -907,12 +953,24 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   })
   console.log(`  refus des catégories communes : ${refusDesCommunes.length === 0 ? 'aucun' : refusDesCommunes.join(' ')}`)
   if (refusDesCommunes.length > 0) throw new Error('la restauration se refuserait : la répétition s’arrête avant la suppression')
-  const issuesSuppression = jouer([
-    { tag: 'suppression', corps: `delete from dossiers where id = '${DOSSIER}'` },
+  // 13a. La suppression, comme l'onglet Informations la fait : `supprimerDossierDefinitivement`, sous la session du chef (la RLS
+  // `dossiers_delete`, la garde du départ, qui trouve le paquet, les cascades et leurs gardes). Le stockage n'est pas branché :
+  // son inventaire se dit incomplet, et rien n'y est. Puis le super-administrateur jetable de la restauration.
+  brancherLaPoche(adresse!, CHEF)
+  const issuesSuppression = new Map<string, Issue>()
+  try {
+    const nettoyage = await supprimerDossierDefinitivement(DOSSIER, { superAdministrateur: false })
+    issuesSuppression.set('suppression', { ok: true, refus: '',
+      retour: `stockage ${nettoyage.inventaireIncomplet ? 'non inventorié (pas branché sur la réplique)' : 'inventorié'}, ${nettoyage.retires} fichier(s) retiré(s) sur ${nettoyage.demandes}` })
+  } catch (e) {
+    issuesSuppression.set('suppression', { ok: false, retour: '', refus: e instanceof Error ? e.message.slice(0, 600) : JSON.stringify(e).slice(0, 600) })
+  }
+  for (const [tag, issue] of jouer([
     { tag: 'compte', corps: `insert into auth.users (id, email) values ('${SUPER}', 'super-${RUN}@repetition.invalid') on conflict do nothing` },
     { tag: 'super', corps: `insert into super_admins (user_id) values ('${SUPER}') on conflict do nothing` },
-  ], 'postgres')
-  bilan('13a. la suppression du dossier, et un super-administrateur jetable', issuesSuppression)
+  ], 'postgres')) issuesSuppression.set(tag, issue)
+  if (issuesSuppression.get('suppression')!.ok) console.log(`  supprimerDossierDefinitivement : ${issuesSuppression.get('suppression')!.retour}`)
+  bilan('13a. la suppression du dossier (supprimerDossierDefinitivement, sous le chef), et un super-administrateur jetable', issuesSuppression)
   // Un dossier resté en base : la « restauration » ne heurterait que lui, et la relecture le trouverait identique à la sauvegarde
   // sans rien prouver. La répétition s'arrête.
   if (!issuesSuppression.get('suppression')!.ok || requete(`select count(*) from dossiers where id = '${DOSSIER}'`) !== '0') {
@@ -1074,7 +1132,11 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   console.log(`  catégories communes : ${communesAvant} avant, ${communesApres} après la restauration ; en double : ${doublons || 'aucune'}`)
   bilan('13c. l’empreinte du dossier restauré', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
   const empreinteApres = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
-  console.log(`  empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${comparerFec(fecValideRelu(), fecAvantSauvegarde)}`)
+  const fecRestaure = comparerFec(fecValideRelu(), fecAvantSauvegarde)
+  console.log(`  empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${fecRestaure}`)
+  // La preuve de la restauration : l'empreinte et le FEC d'avant la sauvegarde, à l'octet. Un écart est un refus, au résumé.
+  if (empreinteAvant !== empreinteApres) refus.push({ etape: '13c', tag: 'empreinte', refus: `différente après la restauration (${empreinteAvant} / ${empreinteApres})` })
+  if (fecRestaure !== 'IDENTIQUES à l’octet') refus.push({ etape: '13c', tag: 'FEC', refus: fecRestaure.split('\n')[0] })
   // Le dossier restauré continue : la frontière tient (2025 refusée), et la première facture de 2026 reprend sa série.
   const premiere = jouer([
     { tag: 'frontière', corps: `begin insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE}-12-30', 'TARDIF', -5, 'non_rapprochee'); r := 'accepte'; exception when others then r := 'refus'; end; if r <> 'refus' then raise exception 'un mouvement de ${ANNEE} s’insère dans le dossier restauré'; end if` },
