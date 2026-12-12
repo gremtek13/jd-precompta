@@ -55,6 +55,18 @@ describe('les pièces du choix à la main : le sens du mouvement d’abord, aucu
     expect(scoreCorrespondance(61, '2026-03-10', ligne())).toBe(1_000_000)
     expect(scoreCorrespondance(null, null, ligne())).toBeGreaterThan(1_000_000)
   })
+
+  // En CENTIMES ENTIERS, comme `aUnCentimePres` (lib/appariementBanque.ts) : comparé en virgule flottante (|a − b| ≤ 0,01), un
+  // centime d'écart passait pour 12,34 contre 12,35 et pas pour 100,00 contre 100,01 — la pièce que « Tout rapprocher » et la
+  // fiche proposent tombait alors derrière toutes les pièces du choix à la main d'un autre montant (relecture adverse du 12/12/2026).
+  it('le score : un centime d’écart vaut le même montant, quel que soit le montant', () => {
+    for (const [ref, mouvement] of [[100, -100.01], [100.01, -100], [12.34, -12.35], [0.1 + 0.2, -0.3], [1234.56, -1234.57]]) {
+      expect(scoreCorrespondance(ref, '2026-03-10', ligne({ montant: mouvement })), `${ref} / ${mouvement}`).toBe(0)
+    }
+    for (const [ref, mouvement] of [[100, -100.02], [12.34, -12.36], [99.99, -100.01]]) {
+      expect(scoreCorrespondance(ref, '2026-03-10', ligne({ montant: mouvement })), `${ref} / ${mouvement}`).toBe(1_000_000)
+    }
+  })
 })
 
 describe('les échéances du choix à la main : celles que la base pourrait rapprocher de ce mouvement', () => {

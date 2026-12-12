@@ -20,7 +20,9 @@ function suggestionRecurrenteDAvant(ligne: LigneBancaire, lignes: readonly Ligne
   const moisLigne = anneeDe(ligne.date) * 12 + (moisDe(ligne.date) - 1)
   const correspondances = lignes.filter((l) => {
     if (l.id === ligne.id) return false
-    if (Math.abs(l.montant - ligne.montant) > 0.01) return false
+    // En centimes entiers (relecture adverse du 12/12/2026) : l'oracle d'avant comparait |a − b| > 0,01 en virgule flottante, et
+    // un centime d'écart comptait ou non selon le montant. Le reste est le code d'avant, tel quel.
+    if (Math.abs(Math.round(l.montant * 100) - Math.round(ligne.montant * 100)) > 1) return false
     const moisL = anneeDe(l.date) * 12 + (moisDe(l.date) - 1)
     if (moisL === moisLigne) return false
     if (Math.abs(jourDe(l.date) - jourLigne) > 3) return false
@@ -100,5 +102,25 @@ describe('les propositions de chaque mouvement du relevé', () => {
     // Le plancher : des pièces et des échéances proposées, sinon l'égalité ne prouverait rien.
     expect(attendu.filter((x) => x?.piece).length).toBeGreaterThan(50)
     expect(attendu.filter((x) => x?.cotisation).length).toBeGreaterThan(0)
+  })
+})
+
+// UN CENTIME D'ÉCART, QUEL QUE SOIT LE MONTANT (relecture adverse du 12/12/2026) : comparée en virgule flottante (|a − b| > 0,01), la
+// récurrence retenait −12,34 après deux −12,35 ignorés, et pas −100,01 après deux −100,00.
+describe('la récurrence compte en centimes entiers', () => {
+  const ligne = (id: string, date: string, montant: number, statut: LigneBancaire['statut']): LigneBancaire => ({
+    ...a.lignes[0], id, date, montant, statut, prelevement_personnel: false, piece_id: null, cotisation_id: null, categorie_id: null,
+  })
+  it('un centime d’écart avec deux mois ignorés propose « ignorer », à tout montant ; deux centimes, rien', () => {
+    for (const [passe, present, attendu] of [
+      [-100, -100.01, true], [-12.35, -12.34, true], [-0.3, -(0.1 + 0.2), true], [-100, -100.02, false], [-12.35, -12.33, false],
+    ] as const) {
+      const lignes = [
+        ligne('janvier', `${ANNEE}-01-10`, passe, 'ignoree'), ligne('fevrier', `${ANNEE}-02-10`, passe, 'ignoree'),
+        ligne('mars', `${ANNEE}-03-10`, present, 'non_rapprochee'),
+      ]
+      expect(recurrencesDuReleve(lignes).get('mars') ?? null, `${passe} / ${present}`)
+        .toEqual(attendu ? { action: 'ignorer', occurrences: 2 } : null)
+    }
   })
 })

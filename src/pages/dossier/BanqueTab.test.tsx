@@ -1943,6 +1943,48 @@ describe('BanqueTab — les lots de rapprochement sur une lecture partielle', ()
   })
 })
 
+// « VALIDER ET RAPPROCHER » DEVANT UNE ÉCHÉANCE DE COTISATION (relecture adverse du 12/12/2026 ; `sousLesEcheancesEnFace`,
+// lib/appariementBanque.ts). L'avis d'appel de l'Urssaf déposé en pièce passait pour certain, et le lot le validait et le
+// rapprochait du prélèvement qu'une échéance de l'onglet Cotisations attendait aussi.
+describe('BanqueTab — « Valider et rapprocher » devant une échéance de cotisation', () => {
+  function preparer(cotisation: Partial<CotisationDeclaree> | null) {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest({ id: 'avis', tiers: 'URSSAF', statut: 'a_valider' })]
+    faux.lignes = [ligneDeTest({ libelle: 'PRLV SEPA URSSAF' })]
+    faux.cotisations = cotisation === null ? [] : [{
+      id: 'cot-1', dossier_id: 'dossier-de-test', echeance: '2025-06-05', montant_appele: 100, montant_verse: null,
+      montant_csg_crds: 9.7, previsionnel: false, created_at: '2025-01-10T09:00:00Z', paiement_personnel_le: null, ...cotisation,
+    }]
+  }
+
+  it('la paire passe « à trancher », sous sa raison, et le lot ne l’écrit pas', async () => {
+    preparer({})
+    rendre()
+    const carte = (await screen.findByRole('heading', { name: /^À trancher par vous/ })).closest('.card') as HTMLElement
+    expect(within(carte).getByText('une échéance de cotisation attend aussi ce mouvement')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Valider et rapprocher cette pièce' })).toBeNull()
+    expect(faux.updatesPieces).toHaveLength(0)
+  })
+
+  it('sans échéance du même montant, la paire reste certaine', async () => {
+    preparer({ montant_appele: 99 })
+    rendre()
+    expect(await screen.findByRole('button', { name: 'Valider et rapprocher cette pièce' })).toBeTruthy()
+  })
+
+  it('les échéances lues en partie suspendent le lot', async () => {
+    preparer({ montant_appele: 99 })
+    faux.muet = { cotisations_declarees: 0 }
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Valider et rapprocher cette pièce' })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    expect(screen.getByText(/Validation en lot suspendue/)).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(faux.updatesPieces).toHaveLength(0)
+  })
+})
+
 // EN ENGAGEMENT (lib/engagement.ts), le rapprochement écrit le RÈGLEMENT de la facture et ne redate
 // rien ; l'annuler retirez ce règlement-là. Le calcul est testé à part : ici, que l'écran passe le
 // modèle du dossier aux deux fonctions.
@@ -2543,6 +2585,21 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     rendre()
     expect(await screen.findByText(/Affectation en lot suspendue/)).toBeTruthy()
     expect(screen.getByRole('button', { name: /^Affecter les / }).hasAttribute('disabled')).toBe(true)
+  })
+
+  // Relecture adverse du 12/12/2026 : lues en partie, les parts des virements groupés vident les restes à régler
+  // (`restesARegler`), et le lot ne voyait plus « une pièce payée en partie attend son solde » — le solde affecté en lot, la
+  // dépense comptait deux fois. Les paiements par la caisse vident les mêmes restes ; ils suspendent le lot de même.
+  it('suspend aussi le lot sur des parts de virements groupés lues en partie — le solde d’une pièce payée en partie ne s’y voit plus', async () => {
+    preparer()
+    faux.reglements = [{ id: 'g1', dossier_id: 'dossier-de-test', ligne_bancaire_id: 'ailleurs', piece_id: 'piece-autre', montant: -10, created_at: '2025-06-02T10:00:00Z' }]
+    faux.muet = { reglements_groupes: 0 }
+    rendre()
+    expect(await screen.findByText(/Affectation en lot suspendue/)).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: /^Affecter les / })
+    expect(bouton.hasAttribute('disabled')).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(envoisDuLot()).toEqual([])
   })
 
   it('dit où sont passés les mouvements qu’une règle reconnaît, même quand elle n’en propose aucun', async () => {

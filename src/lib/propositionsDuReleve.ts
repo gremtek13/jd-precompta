@@ -29,14 +29,16 @@ export interface PropositionsDuMouvement<C> {
 //
 // La règle est celle que l'onglet tenait ligne à ligne, à l'identique ; seuls changent les mouvements qu'elle regarde : les
 // mouvements résolus (les seuls qu'elle retient), rangés par montant au centime arrondi, et pour chaque mouvement ceux de cinq
-// centimes voisins — |a − b| ≤ 0,01 n'écarte jamais deux arrondis de plus de 2 (comme l'index des pièces, appariementBanque.ts).
+// centimes voisins — deux montants à un centime près, comptés en centimes arrondis, n'en sont jamais à plus de 1.
 function recurrenceDe(ligne: LigneBancaire, voisines: readonly LigneBancaire[]): Recurrence | null {
   const jourLigne = jourDe(ligne.date)
   const moisLigne = anneeDe(ligne.date) * 12 + (moisDe(ligne.date) - 1)
 
   const correspondances = voisines.filter((l) => {
     if (l.id === ligne.id) return false
-    if (Math.abs(l.montant - ligne.montant) > 0.01) return false
+    // En centimes entiers, comme `aUnCentimePres` (lib/appariementBanque.ts) : en virgule flottante, un centime d'écart comptait
+    // pour −12,35 contre −12,34 et pas pour −100,00 contre −100,01 (relecture adverse du 12/12/2026).
+    if (Math.abs(centimes(l.montant) - centimes(ligne.montant)) > 1) return false
     const moisL = anneeDe(l.date) * 12 + (moisDe(l.date) - 1)
     if (moisL === moisLigne) return false
     if (Math.abs(jourDe(l.date) - jourLigne) > 3) return false

@@ -24,7 +24,10 @@ import type { CotisationDeclaree, LigneBancaire, Piece } from './types'
  * date. Plus petit, meilleur.
  */
 export function scoreCorrespondance(montantRef: number | null, dateRef: string | null, ligne: Pick<LigneBancaire, 'montant' | 'date'>): number {
-  const montantOk = montantRef != null && Math.abs(Math.abs(montantRef) - Math.abs(ligne.montant)) <= 0.01
+  // En centimes entiers, comme `aUnCentimePres` (lib/appariementBanque.ts) : en virgule flottante, 100,00 contre 100,01 passait
+  // pour un autre montant, 12,34 contre 12,35 pour le même (relecture adverse du 12/12/2026).
+  const montantOk = montantRef != null
+    && Math.abs(Math.round(Math.abs(montantRef) * 100) - Math.round(Math.abs(ligne.montant) * 100)) <= 1
   const jours = dateRef ? ecartEnJours(dateRef, ligne.date) : Number.MAX_SAFE_INTEGER
   return (montantOk ? 0 : 1_000_000) + jours
 }

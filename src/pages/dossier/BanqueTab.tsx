@@ -61,7 +61,7 @@ import {
 } from '../../lib/suiteDesReleves'
 import {
   analyserAppariements, JOURS_TOLERANCE,
-  libelleExploitable, lotDesCertains, piecesMontantIntrouvableEnBanque, planRapprochementAutomatique,
+  libelleExploitable, lotDesCertains, piecesMontantIntrouvableEnBanque, planRapprochementAutomatique, sousLesEcheancesEnFace,
 } from '../../lib/appariementBanque'
 import {
   horsDesNotesDeLExploitant, notesRembourseesPeutEtre, RAISON_REMBOURSEMENT_D_UNE_NOTE, refusNoteDeFraisAuReleve,
@@ -1705,11 +1705,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Seules les pièces que rien ne paie encore y entrent : une pièce réglée par la part d'un virement groupé
   // — ou déjà rapprochée — que le lot « Valider et rapprocher » rattacherait à un second mouvement du même
   // montant serait payée deux fois.
+  // Un mouvement qu'une échéance de cotisation attend aussi n'est pas certain (`sousLesEcheancesEnFace`, comme RAPP-Q1 pour
+  // « Tout rapprocher ») : sa paire passe « à trancher », sous sa raison.
   const { certains: appariementsCertains, aArbitrer: appariementsDouteux } = useMemo(
-    () => analyserAppariements(
+    () => sousLesEcheancesEnFace(analyserAppariements(
       horsDesNotesDeLExploitant(pieces, modele.mode).filter((p) => !piecesHorsRapprochement.has(p.id)), lignes, facturesSources,
-    ),
-    [pieces, lignes, piecesHorsRapprochement, facturesSources, modele.mode],
+    ), cotisations, cotisationsRapprochees),
+    [pieces, lignes, piecesHorsRapprochement, facturesSources, modele.mode, cotisations, cotisationsRapprochees],
   )
   // Sans les paires dont le mouvement porte des encaissements de factures (étape VF5a2), ni celles dont la pièce ne se
   // validerait pas (G3, étape VF6d), que la carte dit à part.
@@ -1732,7 +1734,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // facture paraît à rapprocher, et la base refuserait le lot entier (G2).
   const lotAutomatiqueSuspendu = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes ?? reglementsIncomplets
     ?? (modele.mode === 'tresorerie' ? piecesFigees.motif : null) ?? ventesRetenues ?? paiementsDeLaCaisseIncomplets
-  const lotCertainSuspendu = lignesIncompletes ?? piecesIncompletes ?? reglementsIncomplets ?? ventesRetenues
+  // Les échéances de cotisation aussi : une échéance non lue laisserait certaine une paire que son mouvement lui dispute.
+  const lotCertainSuspendu = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes ?? reglementsIncomplets ?? ventesRetenues
     ?? paiementsDeLaCaisseIncomplets
   // ET UNE LECTURE PAS ENCORE REVENUE NON PLUS. Pendant une relecture — celle qui suit l'import d'un relevé, le retrait
   // d'une règle —, les deux lots restent à l'écran sur le plan d'AVANT : un mouvement tout juste importé, jumeau de
@@ -1786,8 +1789,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // (le mouvement paraîtrait sans justificatif), une catégorie ou une règle manquante (une règle plus
   // précise aurait changé la catégorie), un emprunt ou une déclaration de TVA non lus (un prélèvement qui
   // les paie paraîtrait à affecter). Une lecture partielle ne commande pas d'écriture.
+  // Et les parts des virements groupés comme les paiements par la caisse (relecture adverse du 12/12/2026) : lus en partie, ils
+  // vident les restes à régler (`restesARegler`), et « une pièce payée en partie attend son solde » ne retenait plus le solde,
+  // affecté en lot à côté de sa pièce ; un paiement non lu taisait aussi le rejet qu'un crédit défait peut-être.
   const lotReglesSuspendu = lignesIncompletes ?? piecesIncompletes ?? referencesIncompletes
     ?? categoriesIncompletes ?? reglesAffectationIncompletes ?? empruntsIncomplets ?? declarationsTvaIncompletes ?? ventesRetenues
+    ?? reglementsIncomplets ?? paiementsDeLaCaisseIncomplets
   const [affectationLotEnCours, setAffectationLotEnCours] = useState(false)
   const [progressionLot, setProgressionLot] = useState<string | null>(null)
 
