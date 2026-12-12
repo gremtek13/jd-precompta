@@ -1065,7 +1065,7 @@ const empreinteDeLaPieceJointe = (pj: string) => createHash('sha256').update(JSO
 
 /** L'état de la réservation lu par le service, à son empreinte, sa seule colonne d'achèvement (sans migration). */
 function etatDeLaReservationLu(m: Monde): string[] {
-  const lues = m.journal.filter((e) => e.genre === 'lecture' && e.table === 'receptions_reservees')
+  const lues = m.journal.flatMap((e) => e.genre === 'lecture' && e.table === 'receptions_reservees' ? [e] : [])
   return lues.length === 1 && lues[0].role === 'service' && JSON.stringify(lues[0].filtres) === JSON.stringify([`eq empreinte ${empreinteDeLaPieceJointe('pj-0')}`])
     ? [] : [`lectures de la réservation : ${JSON.stringify(lues)}`]
 }

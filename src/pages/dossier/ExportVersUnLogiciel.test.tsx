@@ -665,7 +665,7 @@ describe('le journal des exports (EXP-Q3 (A))', () => {
   // L'écran disait « n’a pas pu se noter … le journal ne le dira pas » — peut-être faux — et ne relisait pas le journal.
   it('une note dont la réponse se perd : « peut-être noté », jamais « n’a pas pu se noter » ; le journal se relit', async () => {
     journalDesExports.leve = true
-    journalDesExports.lectures = [journalLu([]), journalLu([note()])]
+    journalDesExports.lectures = [journalLu([]), journalLu([note({})])]
     journalDesExports.issue = { ok: false, erreur: COUPURE_AVANT_LA_REPONSE }
     monter()
     await waitFor(() => expect(journalDuDossier().textContent).toBe('Aucun export de cette période n’est noté dans le journal du dossier.'))
