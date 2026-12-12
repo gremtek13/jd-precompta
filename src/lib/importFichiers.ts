@@ -10,7 +10,7 @@ import { ceQuiManque, LECTURE_RATEE_CABINET, lectureIncompleteCabinet, PDF_NON_L
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
 import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
-import { fichierLaisseAuCabinet } from './orphelinDuDepot'
+import { DepotSansSaLigne, fichierLaisseAuCabinet } from './orphelinDuDepot'
 import { messageErreur } from './messageErreur'
 import { preparerPiece } from './bornesStockage'
 import { lireAuDepot } from './lectureAuDepot'
@@ -137,7 +137,15 @@ export async function importerFichierDossier(params: {
   // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
   const path = cleDuFichierDepose(dossierId, Date.now(), pret.type)
   const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
-  if (uploadError) throw uploadError
+  if (uploadError) {
+    // UN ENVOI COUPÉ AU MILIEU (relecture adverse de l'import en lot, 12/12/2026) : le fichier a pu arriver sans que sa réponse
+    // revienne, et aucune ligne ne le désigne. Rien ne le retire — on ne retire jamais sur une issue inconnue —, et l'erreur le dit.
+    if (estUneCoupureDuReseau(uploadError)) {
+      console.error(`[importFichiers] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans ligne qui le désigne`)
+      throw new DepotSansSaLigne(`${CONNEXION_COUPEE} ; ${fichierLaisseAuCabinet('envoi_sans_reponse', 1)}`, 'envoi_sans_reponse')
+    }
+    throw uploadError
+  }
 
   // Le fichier est dans le stockage mais rien ne pointe encore dessus : si la base REFUSE la ligne, on le
   // retire avant de remonter l'erreur, sinon il y resterait orphelin jusqu'à la suppression du
@@ -152,7 +160,8 @@ export async function importerFichierDossier(params: {
   //     et ne LÈVE jamais) : une compensation dont on jette le résultat laisse exactement l'orphelin qu'elle existe pour
   //     éviter, sans témoin — rien ne relit le STOCKAGE, et chaque nouvel essai déposerait un fichier de plus (le chemin
   //     porte un horodatage). L'erreur remontée reste celle de l'INSERTION, la seule qui explique ce qui s'est passé, et
-  //     dit en plus le fichier resté ou l'issue incertaine (`fichierLaisseAuCabinet`).
+  //     dit en plus le fichier resté ou l'issue incertaine (`fichierLaisseAuCabinet`), porté TYPÉ par `DepotSansSaLigne` pour le
+  //     bilan du lot.
   // Rend l'identifiant écrit : il sert à rattacher le texte OCR à la pièce (voir lib/texteOcr.ts),
   // dont la policy exige que la pièce existe déjà.
   const enregistrer = async (table: 'pieces' | 'documents_divers', ligne: Record<string, unknown>): Promise<string> => {
@@ -161,12 +170,12 @@ export async function importerFichierDossier(params: {
       if (refusRenduParLaBase(error)) {
         const bilan = await retirerEtVerifier('pieces', [path], 'importFichiers', dossierId)
         if (bilan.restes.length === 0) throw error
-        throw new Error(`${messageErreur(error, 'refus de la base')} ; ${fichierLaisseAuCabinet('reste', 1)}`)
+        throw new DepotSansSaLigne(`${messageErreur(error, 'refus de la base')} ; ${fichierLaisseAuCabinet('reste', 1)}`, 'reste')
       }
       console.error(`[importFichiers] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
       // Une coupure : la suite dit déjà l'issue inconnue, la phrase longue de `messageErreur` la redirait.
       const raison = estUneCoupureDuReseau(error) ? CONNEXION_COUPEE : messageErreur(error, "l'enregistrement n'a rien rendu")
-      throw new Error(`${raison} ; ${fichierLaisseAuCabinet('incertain', 1)}`)
+      throw new DepotSansSaLigne(`${raison} ; ${fichierLaisseAuCabinet('incertain', 1)}`, 'incertain')
     }
     hashsConnus.add(hash)
     return data.id as string

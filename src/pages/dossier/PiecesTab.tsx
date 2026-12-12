@@ -908,8 +908,9 @@ export default function PiecesTab({
     if (!data) return AUCUNE_PIECE_SUPPRIMEE
     // Ses DEUX fichiers quand elle en a deux (voir lib/fichiersPiece.ts) : la version lisible d'une facture reçue en
     // XML, laissée seule, ne serait plus désignée par rien.
-    // Et seulement ceux qu'aucun document du dossier ne désigne encore (relecture du 12/12/2026) : la pièce née de « C'est une
-    // facture » partage le fichier du document tant qu'il n'est pas retiré (lib/fichierEncoreDesigne.ts).
+    // Et seulement ceux qu'aucun document ni aucune AUTRE pièce du dossier ne désigne encore (relecture du 12/12/2026), comptés
+    // après la suppression de la ligne : la pièce née de « C'est une facture » partage le fichier du document tant qu'il n'est
+    // pas retiré, et une seconde conversion d'avant le refus a pu en faire une seconde pièce (lib/fichierEncoreDesigne.ts).
     const fichiers = await fichiersQuiPeuventPartir(dossierId, fichiersDeLaPiece(piece), ['documents_divers', 'pieces'], 'PiecesTab')
     if (fichiers.length > 0) await retirerFichiers('pieces', fichiers, 'PiecesTab', dossierId)
     return null

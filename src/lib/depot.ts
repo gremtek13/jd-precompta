@@ -6,7 +6,7 @@ import {
 import { issueDeLaLecture } from './lectureDesPieces'
 import type { CibleCommentaire } from './commentaires'
 import {
-  cheminDuDepotDuClient, ENREGISTREMENT_INCERTAIN_AU_DEPOT, FICHIER_RESTE_AU_DEPOT, type FichierLaisse,
+  cheminDuDepotDuClient, ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT, type FichierLaisse,
 } from './orphelinDuDepot'
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
@@ -52,8 +52,9 @@ export type ResultatDepot =
   // « Ma banque », le côté fermé, que l'écran qui a relu la case remplace (`refusDUnBordereauAuClient`, BOR6TQ1Q1-Q2 (A)).
   // `fichierLaisse` : la ligne n'a pas été écrite et le fichier déposé n'est pas parti (DEPOT-CLIENT-Q1) — `reste` quand la
   // base a refusé la ligne et que le stockage n'a pas rendu le fichier retiré, `incertain` quand la base n'a pas répondu (la
-  // ligne a peut-être été écrite : le fichier n'est pas retiré). Le message le dit (`FICHIER_RESTE_AU_DEPOT`,
-  // `ENREGISTREMENT_INCERTAIN_AU_DEPOT`).
+  // ligne a peut-être été écrite : le fichier n'est pas retiré), `envoi_sans_reponse` quand l'envoi au stockage est resté sans
+  // réponse (le fichier a pu arriver, aucune pièce n'est tentée). Le message le dit (`FICHIER_RESTE_AU_DEPOT`,
+  // `ENREGISTREMENT_INCERTAIN_AU_DEPOT`, `ENVOI_SANS_REPONSE_AU_DEPOT`).
   | { statut: 'erreur'; message: string; bordereau?: SorteDuRefusDUnBordereau; fichierLaisse?: FichierLaisse }
 
 // Dépose un seul fichier pour un dossier client : hash anti-doublon, upload storage, extraction
@@ -164,7 +165,15 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
 
     const path = cheminDuDepotDuClient(dossierId, Date.now(), pret.type)
     const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
-    if (uploadError) throw uploadError
+    if (uploadError) {
+      // UN ENVOI COUPÉ AU MILIEU (relecture adverse de l'import en lot, 12/12/2026) : le fichier a pu arriver sans que sa réponse
+      // revienne ; aucune ligne n'est tentée, et rien ne le retire (jamais de retrait sur une issue inconnue). L'écran le dit.
+      if (estUneCoupureDuReseau(uploadError)) {
+        issue.fichierLaisse = 'envoi_sans_reponse'
+        console.error(`[depot] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans pièce qui le désigne`)
+      }
+      throw uploadError
+    }
 
     // Le fichier est dans le stockage mais rien ne pointe encore dessus : si la base REFUSE la ligne,
     // on le retire avant de remonter l'erreur ; sans cela il resterait orphelin, qu'aucun écran ne
@@ -252,6 +261,9 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     }
     if (issue.fichierLaisse === 'incertain') {
       return { statut: 'erreur', message: `${message} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain' }
+    }
+    if (issue.fichierLaisse === 'envoi_sans_reponse') {
+      return { statut: 'erreur', message: `${message} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse' }
     }
     return { statut: 'erreur', message: coupure ? DEPOT_SANS_CONNEXION : message }
   } finally {

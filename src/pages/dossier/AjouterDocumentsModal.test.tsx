@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import AjouterDocumentsModal from './AjouterDocumentsModal'
+import { DepotSansSaLigne } from '../../lib/orphelinDuDepot'
 
 // ONZIÈME PORTEUR DU MOTIF, ET LE JUMEAU EXACT DU DÉFAUT D'ORIGINE (voir ImportDossierModal.test).
 //
@@ -27,6 +28,8 @@ const faux = vi.hoisted(() => ({
   rejeterHashs: null as null | ((e: unknown) => void),
   // Ce que rend l'import d'un fichier : un import réussi, sauf mention contraire.
   resultat: { statut: 'ok', message: 'Importé' } as Record<string, unknown>,
+  // L'erreur que lève l'import d'un fichier, à la place d'un résultat (nul : aucune).
+  rejet: null as unknown,
   // La session qui ne se relit plus : `getUser` rend un utilisateur nul.
   sansSession: false,
 }))
@@ -43,7 +46,7 @@ vi.mock('../../lib/importFichiers', () => ({
   },
   importerFichierDossier: (...args: unknown[]) => {
     faux.importer(...args)
-    return Promise.resolve(faux.resultat)
+    return faux.rejet !== null ? Promise.reject(faux.rejet) : Promise.resolve(faux.resultat)
   },
 }))
 
@@ -213,6 +216,20 @@ describe('AjouterDocumentsModal — ce que la lecture n’a pas rendu', () => {
     expect(badge.className).toContain('badge-warning')
     await screen.findByText(/0 importé, 1 importé sans lecture complète, à compléter, 0 déjà présent, 0 en erreur/)
     faux.resultat = { statut: 'ok', message: 'Importé' }
+  })
+
+  // Relecture adverse de l'import en lot (12/12/2026) : le fichier resté au stockage se compte au bilan, sur l'erreur typée.
+  it('un fichier resté au stockage se compte au bilan, sur l’erreur typée', async () => {
+    faux.rejet = new DepotSansSaLigne('permission denied ; le fichier envoyé n’a pas pu être retiré', 'reste')
+    try {
+      const champ = monter()
+      await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'ticket.pdf', { type: 'application/pdf' })] } }) })
+      await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      await screen.findByText(/0 importé, 0 déjà présent, 1 en erreur \(dont 1 fichier resté au stockage\)/)
+    } finally {
+      faux.rejet = null
+    }
   })
 
   it('un PDF de plus de 10 Mo le dit dans sa ligne, avant l’envoi', async () => {
