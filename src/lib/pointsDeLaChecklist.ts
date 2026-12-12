@@ -70,7 +70,8 @@ import type {
 } from './types'
 import { etatsDesLettragesManuels, piecesLettreesALaMain } from './lettrage'
 import { mouvementsVentilesDesynchronises, partsDesVentilations, recettesVentileesSansTaux, ventilationsIncoherentes } from './ventilationBanque'
-import { paiementsDesPieces, piecesPayees } from './rattachement'
+import { estParLeReleve, paiementsDesPieces, piecesPayees } from './rattachement'
+import { nomDuFiltreDesStatuts } from './filtreDeBanqueDemande'
 import { partsEncaissees } from './encaissementsFactures'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseDuDossierSelon } from './paiementParLaCaisse'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from './correctionDuPaiement'
@@ -947,6 +948,17 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const datesDesMouvements = (mouvements: readonly { date: string }[]) => exerciceDesDates(mouvements.map((l) => l.date))
   const dateDuMouvement = new Map(lignes.map((l) => [l.id, l.date]))
   const datesDesIdsDeMouvements = (ids: readonly string[]) => exerciceDesDates(ids.map((id) => dateDuMouvement.get(id) ?? null))
+  // LE FILTRE DE BANQUE QUI MONTRE CE QU'UN POINT COMPTE (VUE-Q3 (A) ; relecture adverse de la Vue d'ensemble du 12/12/2026) :
+  // le bouton tire le filtre de la phrase (lib/filtreDeBanqueDemande.ts), et sans filtre nommé Banque s'ouvre sur « Non
+  // rapprochés », qui ne montre ni un mouvement rapproché ni un ignoré. Le nom se tire des statuts des mouvements comptés : le
+  // statut commun, sinon « Tous » — jamais un filtre deviné de la nature du point.
+  const statutDuMouvement = new Map(lignes.map((l) => [l.id, l.statut]))
+  const filtreDesMouvements = (ids: readonly string[]) =>
+    `Dans Banque, filtre « ${nomDuFiltreDesStatuts(ids.map((id) => statutDuMouvement.get(id)))} »`
+  // Les mouvements du relevé qui paient ces pièces (un rapprochement, une part d'un virement groupé ou d'encaissements) ; la
+  // caisse n'est pas un mouvement de Banque.
+  const mouvementsQuiPaient = (pieceIds: readonly string[]) =>
+    [...new Set(pieceIds.flatMap((id) => (paiements.get(id) ?? []).filter(estParLeReleve).map((p) => p.id)))]
   const pointsEcrits: PointATraiter[] = [
     // En tête, et en « erreur » : c'est le seul point de cette liste qui ne se voit nulle part
     // ailleurs. Une pièce validée sans catégorie a l'air traitée — elle ne produit pourtant ni
@@ -1015,7 +1027,10 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     { id: 'affectes-perimes', label: 'mouvement[s] affecté[s] dont l’écriture ne suit plus la catégorie', action: 'Réaffecter ces mouvements', nb: affectesPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour un emprunt : rapprocher de nouveau l'échéance (fiche du mouvement, « Corriger le
     // découpage ») réécrit son écriture.
-    { id: 'echeances-emprunt-perimees', label: 'échéance[s] d’emprunt dont l’écriture ne suit plus le découpage', action: 'Rapprocher de nouveau ces échéances', nb: echeancesPerimees.length, cible: 'banque', severite: 'erreur' },
+    {
+      id: 'echeances-emprunt-perimees', label: 'échéance[s] d’emprunt dont l’écriture ne suit plus le découpage', action: 'Rapprocher de nouveau ces échéances', nb: echeancesPerimees.length, cible: 'banque', severite: 'erreur',
+      detail: echeancesPerimees.length > 0 ? `${filtreDesMouvements(echeancesPerimees.map((l) => l.id))}.` : undefined, exercice: datesDesMouvements(echeancesPerimees),
+    },
     // Le pendant pour un mouvement ventilé : « Réécrire », dans Écritures, reprend l'écriture depuis ses parts.
     { id: 'ventiles-perimes', label: 'mouvement[s] ventilé[s] dont l’écriture ne suit plus les parts', action: 'Réécrire ces ventilations', nb: ventilesPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // Le pendant pour un mouvement écrit sur un compte de bilan : « Réécrire », dans Écritures. Défensif — la base écrit
@@ -1028,7 +1043,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     { id: 'paiements-tva-perimes', label: 'paiement[s] ou remboursement[s] de TVA dont l’écriture ne suit plus le mouvement', action: 'Réécrire ces paiements', nb: paiementsTvaPerimes.length, cible: 'ecritures', severite: 'erreur' },
     // « Erreur » : la 2035 compte ce que disent les parts, l'écriture autre chose. Défensif — la base
     // vérifie la somme —, mais une part écrite ou retirée par un autre chemin ne se verrait nulle part.
-    { id: 'ventilations-incoherentes', label: 'mouvement[s] ventilé[s] dont les parts ne font plus le mouvement', action: 'Modifier ou annuler ces ventilations', nb: ventilationsFausses.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(ventilationsFausses.map((v) => v.ligne)) },
+    { id: 'ventilations-incoherentes', label: 'mouvement[s] ventilé[s] dont les parts ne font plus le mouvement', action: 'Modifier ou annuler ces ventilations', nb: ventilationsFausses.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(ventilationsFausses.map((v) => v.ligne)),
+      detail: ventilationsFausses.length > 0 ? `${filtreDesMouvements(ventilationsFausses.map((v) => v.ligne.id))}.` : undefined },
     // « Erreur » : la TVA collectée d'un assujetti manque à sa CA3 — l'onglet TVA écarte ces recettes —, et
     // la 2035 compte la taxe comme du chiffre d'affaires. Rien ne choisit le taux à la place du cabinet : la
     // fiche du mouvement le demande, et réaffecter (ou ventiler de nouveau) l'écrit. Dans la liste de Banque,
@@ -1050,7 +1066,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       action: 'Les passer par l’onglet Cotisations', nb: cotisationsClassees.length, cible: 'banque', severite: 'erreur',
       exercice: datesDesMouvements(cotisationsClassees.map((c) => c.ligne)),
       detail: cotisationsClassees.length > 0
-        ? `${detailDesCotisationsClassees(cotisationsClassees)} Dans Banque, annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.`
+        ? `${detailDesCotisationsClassees(cotisationsClassees)} ${filtreDesMouvements(cotisationsClassees.map((c) => c.ligne.id))} : annulez leur classement, puis rapprochez chacun d’une échéance de l’onglet Cotisations, où sa CSG-CRDS se saisit.`
         : undefined,
     },
     { id: 'cotisations-rapprochement-refuse', label: 'rapprochement[s] d’une échéance de cotisation qui ne [peut|peuvent] pas s’écrire', action: 'Annuler ces rapprochements', nb: cotisationsRefusees.length, cible: 'banque', severite: 'erreur', detail: 'Dans Banque, filtre « Rapprochés » : ils portent la pastille « Ne s’écrit pas ».', exercice: datesDesMouvements(cotisationsRefusees.map((r) => r.ligne)) },
@@ -1081,12 +1097,22 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     },
     // « Erreur » : en trésorerie, l'écriture d'une pièce payée en partie reste déséquilibrée, et le FEC la refuse.
     { id: 'pieces-payees-en-partie', label: 'pièce[s] payée[s] en partie — un paiement manque ?', action: 'Rapprocher le paiement qui manque', nb: payeesEnPartie.length, cible: 'banque', severite: 'erreur', detail: 'Le mouvement qui paie le reste se rapproche depuis sa fiche, dans Banque : la pièce y est offerte pour son reste. Sous « Rapprochés », ses paiements portent la pastille « Reste … à payer ».' },
-    { id: 'rapproches-sans-objet', label: 'mouvement[s] bancaire[s] rapproché[s] sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet) },
+    { id: 'rapproches-sans-objet', label: 'mouvement[s] bancaire[s] rapproché[s] sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet),
+      detail: rapprochesSansObjet.length > 0 ? `${filtreDesMouvements(rapprochesSansObjet.map((l) => l.id))}.` : undefined },
     // La forme groupée du point ci-dessus : une part d'un virement qui règle plusieurs pièces a perdu la
     // sienne, ou les parts ne font plus le mouvement. « Erreur » pour la même raison.
-    { id: 'reglements-groupes-incoherents', label: 'virement[s] groupé[s] dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement', action: 'Régler de nouveau ou annuler ces virements', nb: reglementsFaux.length, cible: 'banque', severite: 'erreur', exercice: datesDesIdsDeMouvements(reglementsFaux) },
+    { id: 'reglements-groupes-incoherents', label: 'virement[s] groupé[s] dont une part ne justifie plus rien ou dont les parts ne font plus le mouvement', action: 'Régler de nouveau ou annuler ces virements', nb: reglementsFaux.length, cible: 'banque', severite: 'erreur', exercice: datesDesIdsDeMouvements(reglementsFaux),
+      detail: reglementsFaux.length > 0 ? `${filtreDesMouvements(reglementsFaux)}.` : undefined },
     // « Erreur » : la 2035 compte la pièce une fois, et l'argent versé en trop n'y est nulle part.
-    { id: 'pieces-payees-en-trop', label: 'pièce[s] payée[s] plus que [son|leur] montant — un paiement en double ?', action: 'Annuler le paiement en trop', nb: payeesEnTrop.length, cible: 'banque', severite: 'erreur' },
+    ...(() => {
+      const mouvements = mouvementsQuiPaient(payeesEnTrop.map((p) => p.piece.id))
+      return [{
+        id: 'pieces-payees-en-trop', label: 'pièce[s] payée[s] plus que [son|leur] montant — un paiement en double ?', action: 'Annuler le paiement en trop',
+        nb: payeesEnTrop.length, cible: 'banque' as const, severite: 'erreur' as const,
+        detail: mouvements.length > 0 ? `${filtreDesMouvements(mouvements)} : les mouvements qui les paient.` : undefined,
+        exercice: datesDesIdsDeMouvements(mouvements),
+      }]
+    })(),
     // LA CAISSE (étape C3b) : trois points en « erreur », que la validation reprend sous les mêmes identifiants — ils ne
     // paraissent que sur une caisse lue ; absente, la liste est celle d'hier.
     ...(caisseLue === null ? [] : [
@@ -1255,7 +1281,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // lib/noteDeFraisEnTresorerie.ts) : sa charge tombe à la date du virement. Dit, à reclasser, jamais réécrit seul.
     {
       id: 'notes-de-frais-rapprochees', label: LIBELLE_NOTES_RAPPROCHEES, action: 'Voir ces mouvements',
-      nb: notesRapprochees.length, cible: 'banque', severite: 'attention', detail: detailDesNotesRapprochees(notesRapprochees),
+      nb: notesRapprochees.length, cible: 'banque', severite: 'attention',
+      detail: notesRapprochees.length > 0
+        ? `${detailDesNotesRapprochees(notesRapprochees)} ${filtreDesMouvements(mouvementsQuiPaient(notesRapprochees.map((n) => n.piece.id)))}.`
+        : undefined,
+      exercice: datesDesIdsDeMouvements(mouvementsQuiPaient(notesRapprochees.map((n) => n.piece.id))),
     },
     // Le justificatif d'une note de frais approuvée ou remboursée rangé sous un autre type (L3-Q3 (A)) : à reprendre dans la
     // fiche de la pièce, jamais changé d'ici.
@@ -1460,7 +1490,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       return [{
         id: 'cheques-du-passage-d-annee', label: LIBELLE_CHEQUES_DU_PASSAGE, action: 'Voir ces mouvements',
         nb: cheques.length, cible: 'banque' as const, severite: 'attention' as const,
-        detail: detailDesChequesDuPassage(cheques), exercice: exerciceDesDates(cheques.map((c) => c.date)),
+        detail: cheques.length > 0 ? `${detailDesChequesDuPassage(cheques)} ${filtreDesMouvements(cheques.map((c) => c.id))}.` : undefined,
+        exercice: exerciceDesDates(cheques.map((c) => c.date)),
       }]
     })(),
     // ── LE MONTANT INHABITUEL D'UN MOUVEMENT DU RELEVÉ (OEC9-Q2 (B), OEC9Q2-Q1 (A) ; lib/montantsInhabituels.ts) : au-delà de dix
@@ -1472,7 +1503,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       return [{
         id: 'montants-inhabituels', label: LIBELLE_MONTANTS_INHABITUELS, action: 'Voir ces mouvements',
         nb: inhabituels.length, cible: 'banque' as const, severite: 'attention' as const,
-        detail: detailDesMontantsInhabituels(inhabituels), exercice: exerciceDesDates(inhabituels.map((m) => m.date)),
+        detail: inhabituels.length > 0 ? `${detailDesMontantsInhabituels(inhabituels)} ${filtreDesMouvements(inhabituels.map((m) => m.id))}.` : undefined,
+        exercice: exerciceDesDates(inhabituels.map((m) => m.date)),
       }]
     })(),
     // ── LES AMENDES CLASSÉES EN CHARGE (BNC-048 ; lib/amendesEnCharge.ts) : un mouvement ou une pièce qui porte la marque d'un avis
