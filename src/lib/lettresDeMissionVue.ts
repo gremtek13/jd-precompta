@@ -13,7 +13,7 @@ import {
   REFUS_DU_MODELE, REFUS_DU_RETRAIT, REFUS_DU_RETRAIT_DU_MODELE, clausesRequises, etatDeLaLettre, lettresEnVigueur, motsDuRefus,
   type Clause, type EtatDeLaLettre, type LettreLue, type Mission,
 } from './lettresDeMission'
-import { dateAParis } from './format'
+import { dateAParis, formatMoney } from './format'
 import { accorder } from './pluriel'
 
 export const LIBELLE_MISSION: Record<Mission, string> = {
@@ -446,9 +446,21 @@ export function montantEnEuros(n: number): string {
 }
 
 export function libelleDesHonoraires(h: LigneDHonoraires): string {
+  return libelleAvecLeMontant(h, montantEnEuros(h.montant_ht), ' ')
+}
+
+/**
+ * Les mêmes, À L'ÉCRAN : le montant par `formatMoney`, ses espaces insécables (un montant ne se coupe pas en fin de ligne,
+ * CLAUDE.md) ; `libelleDesHonoraires` garde ses espaces simples pour le PDF et les confirmations.
+ */
+export function libelleDesHonorairesALEcran(h: LigneDHonoraires): string {
+  return libelleAvecLeMontant(h, formatMoney(h.montant_ht), '\u00a0')
+}
+
+function libelleAvecLeMontant(h: LigneDHonoraires, montant: string, avantHT: string): string {
   const quand = h.forme === 'forfait' ? LIBELLE_PERIODICITE[h.periodicite]
     : h.forme === 'tache' ? `pour ${LIBELLE_LIVRABLE[h.livrable]}` : 'de l’heure'
-  return `${h.libelle} : ${montantEnEuros(h.montant_ht)} HT ${quand}`
+  return `${h.libelle} : ${montant}${avantHT}HT ${quand}`
 }
 
 // ══ La proposition ══════════

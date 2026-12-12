@@ -6,7 +6,7 @@ import {
 import {
   CLAUSES, EXPLICATION_DES_SUITES, LIBELLE_CLAUSE, LIBELLE_ETAT, LIBELLE_LIVRABLE, LIBELLE_MISSION, LIBELLE_PERIODICITE, MISSIONS,
   avisDuModele, confirmationDeLaNouvelleVersion, confirmationDeLaProposition, confirmationDeLaReponse, confirmationDuModele,
-  confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, forfaitsContinuables, libelleDesHonoraires,
+  confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, forfaitsContinuables, libelleDesHonorairesALEcran,
   modeleCourant, nomDuPdf, parametresDuModele, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon,
   refusDuModele, refusDuRetrait, refusDuRetraitDuModele, saisieDUneNouvelleVersion, saisieDeLaLettre, suiteDeLaValeur, valeurDeLaSuite,
   versionRemplacee,
@@ -37,9 +37,11 @@ export default function LettresDeMissionCard({ dossierId, estLeDossierDuCabinet 
   return <Carte dossierId={dossierId} />
 }
 
+// `peutEtreEcrit` : une création partie sans réponse (connexion coupée) a peut-être écrit ; tant que la saisie reste ouverte, son
+// enregistrement est retenu — un modèle ou une lettre de plus ne s'efface jamais (retirés, ils restent). Fermer la saisie le lève.
 type Edition =
-  | { genre: 'modele'; remplace: ModeleLu | null; saisie: SaisieDuModele }
-  | { genre: 'lettre'; existante: LettreComplete | null; remplace: LettreComplete | null; saisie: SaisieDeLaLettre }
+  | { genre: 'modele'; remplace: ModeleLu | null; saisie: SaisieDuModele; peutEtreEcrit?: boolean }
+  | { genre: 'lettre'; existante: LettreComplete | null; remplace: LettreComplete | null; saisie: SaisieDeLaLettre; peutEtreEcrit?: boolean }
   | { genre: 'reponse'; lettre: LettreComplete; reponse: Reponse; documentId: string; signeeLe: string }
   | { genre: 'retrait'; lettre: LettreComplete; finAu: string }
 
@@ -57,8 +59,9 @@ function Carte({ dossierId }: { dossierId: string }) {
   const erreur = avis?.dossierId === dossierId ? avis.erreur : null
   const fait = avis?.dossierId === dossierId ? avis.fait : null
 
-  // L'enveloppe de tous les gestes : le verrou posé avant le premier `await`, relâché après la relecture demandée.
-  async function agir(geste: () => Promise<IssueDUnGeste>, reussite: string) {
+  // L'enveloppe de tous les gestes : le verrou posé avant le premier `await`, relâché après la relecture demandée. `creation` : le
+  // geste crée une ligne (un modèle, une lettre) ; parti sans réponse, la saisie ouverte le retient (`peutEtreEcrit`).
+  async function agir(geste: () => Promise<IssueDUnGeste>, reussite: string, creation = false) {
     if (gesteEnCours.current) return
     gesteEnCours.current = true
     setEnCours(true)
@@ -66,6 +69,10 @@ function Carte({ dossierId }: { dossierId: string }) {
       const issue = await geste()
       setAvis({ dossierId, erreur: issue.ok ? null : issue.message, fait: issue.ok ? reussite : null })
       if (issue.ok) setEdition(null)
+      else if (creation && issue.coupe) {
+        setEdition((x) => (x !== null && x.dossierId === dossierId && (x.e.genre === 'modele' || x.e.genre === 'lettre')
+          ? { dossierId: x.dossierId, e: { ...x.e, peutEtreEcrit: true } } : x))
+      }
     } finally {
       setRelecture((n) => n + 1)
       gesteEnCours.current = false
@@ -128,9 +135,9 @@ function Carte({ dossierId }: { dossierId: string }) {
         <FormulaireDuModele edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => ouvrir({ ...ed, saisie })}
           onAnnuler={() => setEdition(null)}
           onEnregistrer={() => {
-            if (!window.confirm(confirmationDuModele(ed.saisie, ed.remplace))) return
+            if (ed.peutEtreEcrit || !window.confirm(confirmationDuModele(ed.saisie, ed.remplace))) return
             const p = parametresDuModele(ed.saisie)
-            void agir(() => enregistrerLeModele(dossierId, { ...p, remplaceId: ed.remplace?.id ?? null }), 'Modèle enregistré')
+            void agir(() => enregistrerLeModele(dossierId, { ...p, remplaceId: ed.remplace?.id ?? null }), 'Modèle enregistré', true)
           }} />
       )}
 
@@ -167,9 +174,10 @@ function Carte({ dossierId }: { dossierId: string }) {
             // LM7RR-Q1 : un avenant (une nouvelle version, ou le brouillon d'une) écrit ce que ses forfaits continuent.
             const c = contenuDuBrouillon(ed.saisie, ed.existante === null ? ed.remplace?.id ?? null : null,
               ed.remplace !== null || (ed.existante?.remplace_id ?? null) !== null)
-            if (!c.ok) return
+            if (!c.ok || ed.peutEtreEcrit) return
+            // Une réécriture part à la version lue (la base refuse d'elle-même une version dépassée) ; seule une création se retient.
             void agir(() => enregistrerLeBrouillon(dossierId, ed.existante?.id ?? null, c.contenu, ed.existante?.modifiee_le ?? null),
-              'Brouillon enregistré')
+              'Brouillon enregistré', ed.existante === null)
           }} />
       )}
       {ed?.genre === 'reponse' && (
@@ -277,6 +285,10 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
   )
 }
 
+// La phrase d'une création retenue après une coupure : la liste relue dit si elle a été écrite.
+const PEUT_ETRE_ENREGISTRE = (quoi: string) => `${quoi} est peut-être déjà enregistré : la connexion s’est coupée avant la réponse. `
+  + 'Regardez la liste relue ; pour le créer, fermez cette saisie et rouvrez-la.'
+
 function FormulaireDuModele({ edition, lecture, enCours, onChange, onAnnuler, onEnregistrer }: {
   edition: Extract<Edition, { genre: 'modele' }>; lecture: Lue; enCours: boolean
   onChange: (s: SaisieDuModele) => void; onAnnuler: () => void; onEnregistrer: () => void
@@ -302,8 +314,9 @@ function FormulaireDuModele({ edition, lecture, enCours, onChange, onAnnuler, on
       ))}
       {avisDuModele(s).map((a) => <p className="muted" key={a}>{a}</p>)}
       {refus && <p className="error-text">{refus}</p>}
+      {edition.peutEtreEcrit && <p className="error-text">{PEUT_ETRE_ENREGISTRE('Ce modèle')}</p>}
       <div className="field-row">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refus !== null}>Enregistrer le modèle</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refus !== null || edition.peutEtreEcrit === true}>Enregistrer le modèle</button>
         <button type="button" className="btn btn-outline btn-sm" onClick={onAnnuler}>Annuler</button>
       </div>
     </form>
@@ -414,9 +427,10 @@ function FormulaireDeLettre({ edition, lecture, enCours, onChange, onAnnuler, on
         <label className="field">Sa qualité<input value={s.signataireQualite} maxLength={200} onChange={(e) => onChange({ ...s, signataireQualite: e.target.value })} /></label>
       </div>
       {refus && <p className="error-text">{refus}</p>}
+      {edition.peutEtreEcrit && <p className="error-text">{PEUT_ETRE_ENREGISTRE('Ce brouillon')}</p>}
       <p className="muted" style={{ fontSize: '0.8rem' }}>Un brouillon se réécrit tant qu’il n’est pas proposé ; il peut rester incomplet, la proposition dira ce qui manque.</p>
       <div className="field-row">
-        <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refus !== null}>Enregistrer le brouillon</button>
+        <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refus !== null || edition.peutEtreEcrit === true}>Enregistrer le brouillon</button>
         <button type="button" className="btn btn-outline btn-sm" onClick={onAnnuler}>Annuler</button>
       </div>
     </form>
@@ -484,7 +498,7 @@ function FormulaireDeRetrait({ edition, lecture, enCours, nomDuClient, onChange,
         <label className="field">Elle prend fin le<input type="date" value={edition.finAu} min={edition.lettre.date_effet ?? undefined} onChange={(e) => onChange({ ...edition, finAu: e.target.value })} /></label>
       )}
       {acceptee && edition.lettre.honoraires.length > 0 && (
-        <p className="muted" style={{ fontSize: '0.8rem' }}>Ses honoraires : {edition.lettre.honoraires.map(libelleDesHonoraires).join(' ; ')}.</p>
+        <p className="muted" style={{ fontSize: '0.8rem' }}>Ses honoraires : {edition.lettre.honoraires.map(libelleDesHonorairesALEcran).join(' ; ')}.</p>
       )}
       {refus && <p className="error-text">{refus}</p>}
       <div className="field-row">
