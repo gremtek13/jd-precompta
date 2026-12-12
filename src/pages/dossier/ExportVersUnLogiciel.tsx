@@ -414,7 +414,7 @@ export default function ExportVersUnLogiciel({ dossierId, nomDuFec, fec, pieces,
   const enLecture = REGLAGES_D_EXPORT_PREVUS && !estAPart(profil) && (lecture === null || lecture.etat === 'en_cours')
 
   const choixDuLogiciel = (
-    <label className="field">
+    <label className="field choix-du-logiciel">
       <span>Logiciel</span>
       <select value={profil} onChange={(e) => {
         if (e.target.value === PROFIL_QUADRA.id) { setProfil(PROFIL_QUADRA.id); return }
