@@ -65,17 +65,19 @@ export function paiementRetrouve(
   avant: ReadonlySet<string>, apres: readonly PaiementDeclare[], moi: string,
   saisie: { pieceId: string; date: string; moyen: string; montant: number | null },
 ): boolean {
-  if (saisie.montant === null) return false
+  const montant = saisie.montant
+  if (montant === null) return false
   return apres.some((p) => !avant.has(p.id) && p.retire_le === null && p.declare_par === moi && p.piece_id === saisie.pieceId
-    && p.date_paiement === saisie.date && p.moyen === saisie.moyen && centimes(Number(p.montant)) === centimes(saisie.montant))
+    && p.date_paiement === saisie.date && p.moyen === saisie.moyen && centimes(Number(p.montant)) === centimes(montant))
 }
 
 /** Le brouillon neuf du compte qui porte cette saisie : même date, nature, motif, montant, bénéficiaire et justificatif. */
 export function noteRetrouvee(avant: ReadonlySet<string>, apres: readonly NoteDeFrais[], moi: string, saisie: SaisieDeNote): boolean {
-  if (saisie.montantTtc === null) return false
+  const montantTtc = saisie.montantTtc
+  if (montantTtc === null) return false
   return apres.some((n) => !avant.has(n.id) && n.auteur === moi && n.etat === 'brouillon'
     && n.date_depense === saisie.dateDepense && n.nature === saisie.nature && n.motif === saisie.motif
-    && centimes(Number(n.montant_ttc)) === centimes(saisie.montantTtc)
+    && centimes(Number(n.montant_ttc)) === centimes(montantTtc)
     && n.beneficiaire_salarie === saisie.beneficiaireSalarie && n.piece_id === saisie.pieceId)
 }
 

@@ -649,8 +649,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         }
       }
       if (refusMaj) {
+        // Une coupure est sortie plus haut (relue, ou dite) : il ne reste ici qu'un refus rendu ; le type le redit.
         setErreurReunion('coupe' in refusMaj
-          ? refusMaj.coupe
+          ? String(refusMaj.coupe)
           : `Rien n’a été réuni : l’échéance du ${formatDate(gardee.echeance)} n’a pas été modifiée — ${refusMaj.refus}.`)
         await load()
         return
