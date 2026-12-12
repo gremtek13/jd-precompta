@@ -27,3 +27,17 @@ describe('MonthlyBars — l’infobulle d’une colonne du bord', () => {
     expect(container.querySelector('[role="tooltip"]')?.className).toBe('colonnes-info')
   })
 })
+
+// UN GRAPHIQUE A SON ALTERNATIVE TEXTUELLE (relecture adverse de la Balance des comptes, 12/12/2026) : chaque mois se lisait
+// par ses barres seules, les montants d'un autre que le dernier n'apparaissant qu'au survol — un lecteur d'écran n'en disait
+// que « oct. 26 ». Chaque colonne porte le mois en entier et ses deux montants.
+describe('MonthlyBars — l’alternative textuelle', () => {
+  it('chaque mois se nomme avec ses encaissements et ses décaissements', async () => {
+    const { getAllByRole } = render(<MonthlyBars mois={[mois('2026-10', 100, 50), mois('2026-11', 4205.9, 0)]} />)
+    const noms = getAllByRole('img').map((e) => (e.getAttribute('aria-label') ?? '').replace(/\s/g, ' '))
+    expect(noms).toEqual([
+      'octobre 2026 : encaissements 100,00 €, décaissements 50,00 €',
+      'novembre 2026 : encaissements 4 205,90 €, décaissements 0,00 €',
+    ])
+  })
+})

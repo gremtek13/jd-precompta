@@ -425,3 +425,39 @@ describe('VirementsTab — retirer un virement', () => {
     expect(faux.rpcs.map((r) => r.args.p_ligne_bancaire_id)).toEqual(['ouvert'])
   })
 })
+
+// UN GESTE PARTI SANS RÉPONSE N'EST PAS UN GESTE REFUSÉ (relecture adverse du 12/12/2026). Le message du navigateur
+// (« TypeError: Load failed ») passait tel quel sous « n’a pas pu être retiré » ou « n’ont pas pu l’être » : de l'anglais, et
+// peut-être faux — la base a pu écrire sans que la réponse revienne (lib/coupureDuReseau.ts, `gesteDuCabinetCoupe`).
+describe('VirementsTab — une coupure du réseau', () => {
+  it('« Retirer » parti sans réponse dit le retrait peut-être fait, en français', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.lignes = [ligne({ id: 'a' })]
+    faux.ecritures = ecritureJuste('a')
+    faux.erreurRpc = 'TypeError: Load failed'
+    monter()
+
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    await act(async () => { retirer.click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalled())
+    const dit = String(alerte.mock.calls[0][0])
+    expect(dit).toContain('La connexion à internet s’est coupée avant la réponse : le retrait du virement est peut-être fait.')
+    expect(dit).not.toMatch(/Load failed|n’a pas pu être retiré/)
+  })
+
+  it('« Écrire » parti sans réponse ne dit pas « n’ont pas pu l’être » d’un virement peut-être écrit', async () => {
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.lignes = [ligne({ id: 'a' })]
+    faux.erreurRpc = 'TypeError: Failed to fetch'
+    monter()
+
+    const ecrire = await screen.findByRole('button', { name: 'Écrire ce virement' })
+    await act(async () => { ecrire.click() })
+
+    await waitFor(() => expect(alerte).toHaveBeenCalled())
+    const dit = String(alerte.mock.calls[0][0])
+    expect(dit).toContain('La connexion à internet s’est coupée avant la réponse : l’écriture du virement est peut-être faite.')
+    expect(dit).not.toMatch(/Failed to fetch|pas pu l’être/)
+  })
+})

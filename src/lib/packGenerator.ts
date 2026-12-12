@@ -6,6 +6,9 @@ import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier
 import { nomUnique, slugify } from './format'
 import type { Categorie, Piece } from './types'
 import { ORIGINAUX_DES_IMPORTS_PREVUS, poidsFaceALaBorne, preparerContenu, TAILLE_MAX } from './bornesStockage'
+import { retirerEtVerifier } from './stockage'
+import { messageErreur } from './messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 
 const FOLDER_BY_TYPE: Record<string, string> = {
   achat: '01_Achats',
@@ -380,6 +383,23 @@ interface GenerateResult {
   sansDate: string[]
 }
 
+/**
+ * Le stockage a-t-il RÉPONDU par un refus ? Son erreur d'API porte alors le statut HTTP de la réponse (`StorageApiError`) ;
+ * une requête qui n'a pas abouti — une coupure, un délai — rend une erreur sans statut, et l'issue du dépôt reste inconnue.
+ */
+function refusRenduParLeStockage(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== 'object') return false
+  const statut = (erreur as { status?: unknown }).status
+  return typeof statut === 'number' && statut > 0
+}
+
+/** Ce qu'on sait d'un dépôt sans réponse : la coupure dite en français, sinon le message de l'erreur. */
+function sansReponse(erreur: unknown): string {
+  return estUneCoupureDuReseau(erreur)
+    ? `${CONNEXION_COUPEE} avant la réponse`
+    : `le stockage n’a pas répondu (${messageErreur(erreur, 'sans motif')})`
+}
+
 export async function generatePack(
   dossierId: string,
   dossierNom: string,
@@ -403,9 +423,26 @@ export async function generatePack(
   const excelPath = `${basePath}/Recap.xlsx`
 
   const { error: zipUploadError } = await supabase.storage.from('packs').upload(zipPath, zipPret.corps)
-  if (zipUploadError) throw zipUploadError
+  if (zipUploadError) {
+    throw new Error(refusRenduParLeStockage(zipUploadError)
+      ? `Le pack n’est pas enregistré : l’archive a été refusée par le stockage (${messageErreur(zipUploadError, 'sans motif')}).`
+      : `Le pack n’est pas enregistré : ${sansReponse(zipUploadError)}, on ne sait pas si l’archive a été déposée, et elle n’a pas été retirée.`)
+  }
   const { error: excelUploadError } = await supabase.storage.from('packs').upload(excelPath, excelPret.corps)
-  if (excelUploadError) throw excelUploadError
+  if (excelUploadError) {
+    // L'ARCHIVE EST DÉJÀ DÉPOSÉE, et aucune ligne `packs` ne la désignera (relecture adverse du 12/12/2026) : elle restait au
+    // stockage sans un mot. La règle des dépôts du cabinet (lib/retraitDuDepot.ts, DEPOT-CABINET-Q1) : retirée sur un refus
+    // RENDU par le stockage, le retrait vérifié (`retirerEtVerifier`) et dit ; sans réponse — une coupure —, le récapitulatif a
+    // pu partir, rien n'est retiré, et le message le dit.
+    if (!refusRenduParLeStockage(excelUploadError)) {
+      throw new Error(`Le pack n’est pas enregistré : ${sansReponse(excelUploadError)}, on ne sait pas si le récapitulatif a été déposé. L’archive et le récapitulatif n’ont pas été retirés.`)
+    }
+    const bilan = await retirerEtVerifier('packs', [zipPath], 'packGenerator', dossierId)
+    throw new Error(`Le pack n’est pas enregistré : le récapitulatif a été refusé par le stockage (${messageErreur(excelUploadError, 'sans motif')}). ${
+      bilan.restes.length === 0
+        ? 'L’archive déposée a été retirée.'
+        : 'L’archive déposée n’a pas pu être retirée : elle reste dans le stockage, sans pack qui la désigne.'}`)
+  }
 
   return { nbPieces, totalTtc, storagePathZip: zipPath, storagePathExcel: excelPath, manquantes, sansDate }
 }

@@ -13,6 +13,11 @@ const faux = vi.hoisted(() => ({
   pieces: [] as Record<string, unknown>[],
   poids: 0,
   telecharges: [] as string[],
+  // Le refus que le stockage oppose au dépôt du récapitulatif (après celui de l'archive), et les retraits demandés au seau, avec
+  // ce que sa réponse rend : `retraitRendu` faux, le stockage ne nomme rien de retiré (sa policy, ou une coupure).
+  refusDuRecapitulatif: null as unknown,
+  retraits: [] as string[][],
+  retraitRendu: true,
 }))
 
 vi.mock('./supabase', () => {
@@ -34,8 +39,15 @@ vi.mock('./supabase', () => {
       storage: {
         from: (seau: string) => ({
           upload: (chemin: string, corps: Blob) => {
+            if (chemin.endsWith('Recap.xlsx') && faux.refusDuRecapitulatif !== null) {
+              return Promise.resolve({ data: null, error: faux.refusDuRecapitulatif })
+            }
             faux.depots.push({ seau, chemin, type: corps.type })
             return Promise.resolve({ error: null })
+          },
+          remove: (chemins: string[]) => {
+            faux.retraits.push(chemins)
+            return Promise.resolve({ data: faux.retraitRendu ? chemins.map((name) => ({ name })) : [], error: null })
           },
           download: (chemin: string) => {
             faux.telecharges.push(chemin)
@@ -51,7 +63,18 @@ vi.mock('./supabase', () => {
 
 const { generatePack } = await import('./packGenerator')
 
-beforeEach(() => { faux.depots = []; faux.pieces = []; faux.poids = 0; faux.telecharges = [] })
+beforeEach(() => {
+  faux.depots = []; faux.pieces = []; faux.poids = 0; faux.telecharges = []
+  faux.refusDuRecapitulatif = null; faux.retraits = []; faux.retraitRendu = true
+})
+beforeEach(() => {
+  // Sous node, JSZip ne sait pas lire un Blob : chaque `file(nom, blob)` préparait une promesse rejetée que personne n'attend
+  // (l'archive est simulée), cent rejets non gérés qui font échouer la suite. Le contenu d'un fichier ne compte pas ici.
+  const vraiFile = JSZip.prototype.file as (this: JSZip, ...a: unknown[]) => unknown
+  vi.spyOn(JSZip.prototype, 'file').mockImplementation(function (this: JSZip, ...a: unknown[]) {
+    return (a.length >= 2 && typeof a[1] !== 'string' ? vraiFile.call(this, a[0], 'x', a[2]) : vraiFile.call(this, ...a)) as never
+  } as never)
+})
 afterEach(() => { vi.restoreAllMocks() })
 
 /**
@@ -117,5 +140,33 @@ describe('generatePack — les bornes du seau des packs', () => {
     await generatePack('d1', 'Dossier fictif', '2026-01-01', '2026-12-31')
     expect(faux.telecharges).toHaveLength(50)
     expect(faux.depots).toHaveLength(2)
+  })
+})
+
+// LE RÉCAPITULATIF REFUSÉ APRÈS L'ARCHIVE (relecture adverse du 12/12/2026). L'archive est déjà au stockage quand le dépôt du
+// récapitulatif échoue, et aucune ligne `packs` ne la désignera jamais : elle restait orpheline, sans un mot. La règle des
+// dépôts du cabinet (lib/retraitDuDepot.ts) : retirée sur un refus RENDU par le stockage, le retrait vérifié et dit ; une
+// coupure du réseau ne retire rien — le récapitulatif a pu partir — et le dit.
+describe('generatePack — le récapitulatif refusé après l’archive', () => {
+  it('un refus rendu retire l’archive déposée, et le dit', async () => {
+    faux.refusDuRecapitulatif = { message: 'The resource already exists', status: 409, statusCode: '409' }
+    await expect(generatePack('d1', 'Dossier fictif', '2026-01-01', '2026-03-31'))
+      .rejects.toThrow(/Le pack n’est pas enregistré : le récapitulatif a été refusé par le stockage \(The resource already exists\)\. L’archive déposée a été retirée\./)
+    expect(faux.retraits).toEqual([[faux.depots[0].chemin]])
+    expect(faux.depots[0].chemin).toMatch(/^d1\/.*\.zip$/)
+  })
+
+  it('un retrait que le stockage ne rend pas se dit : l’archive reste, sans pack qui la désigne', async () => {
+    faux.refusDuRecapitulatif = { message: 'new row violates row-level security policy', status: 403, statusCode: '403' }
+    faux.retraitRendu = false
+    await expect(generatePack('d1', 'Dossier fictif', '2026-01-01', '2026-03-31'))
+      .rejects.toThrow(/L’archive déposée n’a pas pu être retirée : elle reste dans le stockage, sans pack qui la désigne\./)
+  })
+
+  it('une coupure du réseau ne retire rien, et le dit', async () => {
+    faux.refusDuRecapitulatif = { name: 'StorageUnknownError', message: 'Load failed' }
+    await expect(generatePack('d1', 'Dossier fictif', '2026-01-01', '2026-03-31'))
+      .rejects.toThrow(/Le pack n’est pas enregistré : la connexion à internet s’est coupée avant la réponse, on ne sait pas si le récapitulatif a été déposé\. L’archive et le récapitulatif n’ont pas été retirés\./)
+    expect(faux.retraits).toEqual([])
   })
 })

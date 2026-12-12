@@ -32,6 +32,7 @@ import { marquesDesEcrituresLibres } from '../../lib/ecrituresLibresDuDetail'
 import { NumerosEntiers } from '../../components/NumerosEntiers'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { accorderLeGroupe } from '../../lib/pluriel'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 
 // Aucune vente facturée à ranger : un dossier en trésorerie, ou dont le brouillon n'en porte aucune.
 const SANS_FACTURE: FacturesDesLignes = { factures: [], encaissements: [] }
@@ -289,7 +290,9 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
       }
       const { error } = await supabase.rpc('lettrer_pieces', { p_dossier_id: dossierId, p_compte: compte, p_pieces: pieceIds })
       if (error) {
-        setErreurLettrage(messageErreur(error, 'Le lettrage n’a pas pu être enregistré.'))
+        // Une coupure n'est pas un refus : la base a pu enregistrer le lettrage sans que la réponse revienne.
+        setErreurLettrage(gesteDuCabinetCoupe(error, 'le lettrage est peut-être enregistré')
+          ?? messageErreur(error, 'Le lettrage n’a pas pu être enregistré.'))
         return false
       }
       await charger()
@@ -316,7 +319,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
     try {
       const { error, count } = await supabase.from('lettrages_manuels').delete({ count: 'exact' })
         .eq('dossier_id', dossierId).eq('groupe', etat.groupe)
-      if (error) setErreurLettrage(messageErreur(error, 'Le lettrage n’a pas pu être défait.'))
+      if (error) {
+        setErreurLettrage(gesteDuCabinetCoupe(error, 'le lettrage est peut-être défait')
+          ?? messageErreur(error, 'Le lettrage n’a pas pu être défait.'))
+      }
       // Une suppression qui ne touche aucune ligne ne lève rien : sans ce compte, un refus passerait pour un succès.
       else if (!count) setErreurLettrage('Rien n’a été défait : ce lettrage n’existe plus, ou la base l’a refusé. La vue est relue.')
       await charger()
@@ -354,6 +360,9 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
   // UNE LECTURE PARTIELLE N'AFFIRME PAS L'ÉQUILIBRE : le brouillon, la reprise ou les soldes reportés lus en partie, les totaux
   // portent sur une partie du dossier — « équilibré » rassurerait à tort, comme « écart » alarmerait. Le badge ne juge pas, et
   // les bandeaux disent ce qui manque.
+  // L'ouverture que la balance de l'exercice choisi compte, quand elle n'a pas pu être lue : la reprise, ou, pour un exercice,
+  // les soldes reportés de celui qui le précède (toutes années confondues, la vue ne les lit pas).
+  const ouvertureIllisible = lectureANouveauxIncomplete ?? (typeof anneeFilter === 'number' ? lectureReportesIncomplete : null)
   const equilibreNonJuge = lectureIncomplete !== null || lectureANouveauxIncomplete !== null || lectureReportesIncomplete !== null
 
   return (
@@ -481,6 +490,10 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
           // LE VIDE EST UNE AFFIRMATION : un brouillon refusé rend une liste vide, et « aucun compte » dirait vide un dossier
           // tenu. Le bandeau du haut dit le motif.
           <div className="empty-state">Le brouillon n’a pas pu être lu : aucun compte ne s’affiche.</div>
+        ) : balance.length === 0 && ouvertureIllisible !== null ? (
+          // Le même vide, de l'ouverture : un brouillon vide et des à-nouveaux (ou des soldes reportés) refusés, « aucun
+          // compte » dirait vide un dossier repris dont l'ouverture porte peut-être tous les comptes.
+          <div className="empty-state">L’ouverture n’a pas pu être lue : aucun compte ne s’affiche.</div>
         ) : lignesAffichees.length === 0 ? (
           <div className="empty-state">
             {recherche.trim()

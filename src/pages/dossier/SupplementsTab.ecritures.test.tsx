@@ -24,7 +24,6 @@ vi.mock('../../lib/supabase', async () => {
     supabase: {
       from: (table: string) => {
         const chaine: Record<string, unknown> = {}
-        let suppression = false
         const predicats: ReturnType<typeof predicatEq>[] = []
         Object.assign(chaine, {
           select: () => chaine,
@@ -32,20 +31,22 @@ vi.mock('../../lib/supabase', async () => {
           in: () => chaine,
           order: () => chaine,
           range: () => chaine,
-          delete: () => { suppression = true; return chaine },
-          then: (suite: (r: unknown) => unknown) => {
-            if (suppression) {
-              if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] } }).then(suite)
-              if (table === 'supplements') {
-                const visees = filtrer(faux.supplements, predicats)
-                faux.supplements = faux.supplements.filter((s) => !visees.includes(s))
-              }
-              if (table === 'comptes_courants_associes') {
-                const visees = filtrer(faux.comptes, predicats)
-                faux.comptes = faux.comptes.filter((c) => !visees.includes(c))
-              }
-              return Promise.resolve({ data: null, error: null }).then(suite)
+          delete: () => chaine,
+          // VERS-Q4 : la suppression lit la ligne retirée (`.select('id').maybeSingle()`) ; refusée, aucune.
+          maybeSingle: () => {
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] } })
+            let visees: { id: string }[] = []
+            if (table === 'supplements') {
+              visees = filtrer(faux.supplements, predicats)
+              faux.supplements = faux.supplements.filter((s) => !visees.includes(s))
             }
+            if (table === 'comptes_courants_associes') {
+              visees = filtrer(faux.comptes, predicats)
+              faux.comptes = faux.comptes.filter((c) => !visees.includes(c))
+            }
+            return Promise.resolve({ data: visees[0] ? { id: visees[0].id } : null, error: null })
+          },
+          then: (suite: (r: unknown) => unknown) => {
             const lignes = table === 'supplements' ? faux.supplements
               : table === 'comptes_courants_associes' ? faux.comptes : []
             return Promise.resolve({ data: lignes, error: null, count: lignes.length }).then(suite)

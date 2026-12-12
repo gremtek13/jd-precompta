@@ -39,10 +39,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
     raison: 'classe c : la seconde passe de la restauration, sur un dossier qu’elle vient de créer, aucune lecture d’avant à retenir ; '
       + 'son compte des liens reposés suppose la ligne écrite (à traiter : le lire de la ligne rendue)',
   },
-  'pages/dossier/SupplementsTab.tsx': {
-    nombre: 3,
-    raison: 'à traiter (hors BNC) : la fiche d’un supplément et celle d’un compte courant d’associé (classe a), la facturation d’un supplément (classe b)',
-  },
 }
 
 /**
@@ -55,7 +51,6 @@ const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }
   'lib/suppressionDossier.ts': { nombre: 1, raison: 'classe c : la suppression d’un dossier, que son bilan relit table par table après coup (lib/bilanSuppression.ts)' },
   'pages/dossier/EcrituresTab.tsx': { nombre: 4, raison: 'classe c : le brouillon d’un exercice purgé avant sa réécriture — plusieurs lignes, zéro quand rien n’était écrit, et la relecture qui suit le montre' },
   'pages/dossier/BalanceCard.tsx': { nombre: 1, raison: 'classe c : les à-nouveaux d’un dossier, plusieurs lignes, relus aussitôt par la carte' },
-  'pages/dossier/SupplementsTab.tsx': { nombre: 2, raison: 'à traiter (hors BNC) : le retrait d’un supplément et d’un compte courant d’associé, comme ses mises à jour' },
 }
 
 /**
