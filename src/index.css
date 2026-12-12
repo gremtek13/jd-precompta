@@ -2081,6 +2081,9 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
   .field input, .field select, .field textarea { font-size: 16px; }
   :is(input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]), select, textarea) { font-size: 16px; }
 
+  /* Le champ de recherche prend la largeur de la carte : à 300 px fixes, le texte d'invite des clients et des articles (« Rechercher un nom, un SIREN, un SI… ») était coupé (mesuré à 390 px, 12/12/2026). */
+  .recherche { width: 100%; box-sizing: border-box; }
+
   /* UN MOT NE SE COUPE PLUS AU MILIEU (08/10/2026). Ce bloc donnait à tout tableau `table-layout: fixed` et à toute cellule
      `word-break: break-word` : des colonnes à parts égales, quel que soit leur contenu, qu'un `.table-scroll` ne faisait jamais
      défiler puisque rien ne dépassait — et une colonne écrasée coupait ses mots n'importe où : « rembourseme / nts »,
