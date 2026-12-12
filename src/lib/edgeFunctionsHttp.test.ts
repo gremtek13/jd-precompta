@@ -982,6 +982,28 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         : 'l’équipe d’un compte neuf refusée sous un message anglais : la phrase de la fonction, sans lui',
     },
   ]),
+  // Les mêmes, dans create-client-access (relecture adverse du 12/12/2026) : le message du service, celui de la base entre
+  // parenthèses, seul, et celui de la recherche des comptes.
+  {
+    slug: 'create-client-access', quoi: 'le message anglais du service de nouveau rendu',
+    remplacements: [['    const refus = refusDuCompteNonReconnu(createError)\n', '    const refus = { phrase: String(createError?.message), statut: 500 }\n']],
+    scenario: 'le service refuse l’adresse (400, validation_failed) : 400 en français, aucun compte cherché, rien d’anglais',
+  },
+  {
+    slug: 'create-client-access', quoi: 'le message anglais de la base de nouveau recopié entre parenthèses',
+    remplacements: [['(code ${codeDe(membershipError)}) :', '(${membershipError.message}) :']],
+    scenario: 'l’accès d’un compte neuf refusé sous un message anglais : la phrase de la fonction, sans lui, le compte retiré',
+  },
+  {
+    slug: 'create-client-access', quoi: 'le message anglais de la base de nouveau rendu seul',
+    remplacements: [["    return json({ error: `L'accès n'a pas pu être écrit : la base a refusé l'écriture (code ${codeDe(membershipError)}).", '    return json({ error: membershipError.message + `']],
+    scenario: 'l’accès d’un compte repris refusé sous un message anglais : 500 en français, le compte intact',
+  },
+  {
+    slug: 'create-client-access', quoi: 'le message anglais de la recherche des comptes de nouveau recopié',
+    remplacements: [['(code ${codeDe(dernierListError)})', '(${String((dernierListError as { message?: unknown }).message)})']],
+    scenario: 'la recherche du compte existant en panne sous un message anglais : 500 en français, sans lui',
+  },
   {
     slug: 'create-team-member', quoi: 'le refus du mot de passe oublié',
     remplacements: [['    if (refusMotDePasse !== null) return json({ error: refusMotDePasse }, 400)\n', '']],

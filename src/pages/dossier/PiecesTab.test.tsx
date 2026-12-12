@@ -9,6 +9,7 @@ import type { Piece, PieceCommentaire } from '../../lib/types'
 import type { Predicat } from '../../test/filtresPostgrest'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT } from '../../lib/controles'
 import { AUCUNE_PIECE_SUPPRIMEE } from '../../lib/bilanSuppression'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import type { ModeleComptable } from '../../lib/engagement'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import { AvecExercicesValides } from '../../test/exercicesValides'
@@ -48,6 +49,9 @@ const faux = vi.hoisted(() => ({
   sansEffet: new Set<string>(),
   // La base refuse les mises à jour de pièces (validation, catégorie suggérée), avec cette raison.
   refusMaj: null as string | null,
+  // La base refuse les insertions (un sous-dossier), avec cette raison ; et les insertions tentées, par table.
+  refusInsertion: null as string | null,
+  insertions: [] as { table: string; valeur: unknown }[],
   // L'EXEMPLAIRE D'UNE FACTURE (étape VF1b) : les appels aux deux fonctions de la base, leur refus éventuel, de quoi retenir
   // leur réponse (la fenêtre pendant laquelle l'opérateur peut ouvrir une autre pièce), et la relecture de la pièce refusée.
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
@@ -96,6 +100,7 @@ vi.mock('../../lib/supabase', async () => {
         select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) tete = true; return chaine },
         delete: () => { operation = 'delete'; return chaine },
         update: (valeur: Record<string, unknown>) => { operation = 'update'; valeurMaj = valeur; return chaine },
+        insert: (valeur: unknown) => { operation = 'insert'; faux.insertions.push({ table, valeur }); return chaine },
         eq: (colonne: string, valeur: unknown) => {
           if (colonne === 'id') idsVises.push(valeur)
           if (operation === 'delete' && colonne === 'id') faux.suppressions.push(valeur)
@@ -154,6 +159,9 @@ vi.mock('../../lib/supabase', async () => {
           return Promise.resolve({ data: { id: visee.id }, error: null })
         },
         then: (suite: (r: { data: unknown[]; error: { message: string } | null; count: number }) => unknown) => {
+          if (operation === 'insert') {
+            return Promise.resolve({ data: [], error: faux.refusInsertion ? { message: faux.refusInsertion } : null, count: 0 }).then(suite)
+          }
           if (operation === 'delete') {
             const erreur = faux.refusSuppression ? { message: faux.refusSuppression } : null
             if (!erreur) {
@@ -319,6 +327,8 @@ function poser(pieces: unknown[], commentaires: PieceCommentaire[] = []) {
   faux.retraits = []
   faux.sansEffet = new Set()
   faux.refusMaj = null
+  faux.refusInsertion = null
+  faux.insertions = []
   faux.rpcs = []
   faux.refusRpc = null
   faux.retenueRpc = null
@@ -1194,6 +1204,39 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     await act(async () => { screen.getByRole('button', { name: /Valider la sélection/ }).click() })
 
     expect(dites).toEqual(['La sélection n’a pas pu être validée : Une pièce figée ne se valide plus.'])
+  })
+
+  // LE MESSAGE BRUT ET LA COUPURE (relecture adverse du 12/12/2026) : « + Sous-dossier » disait le message seul (l'anglais de la
+  // base, « TypeError: Load failed » au téléphone) ; « Valider la sélection », sous une coupure, affirmait un échec que la base a
+  // pu ne pas rendre.
+  it('« + Sous-dossier » refusé : la phrase nomme le sous-dossier, puis la raison', async () => {
+    poser(deuxPieces())
+    faux.refusInsertion = 'new row violates row-level security policy for table "sous_dossiers"'
+    const dites = alertes()
+    vi.spyOn(window, 'prompt').mockReturnValue('Chantier A')
+    monter('toutes')
+    await act(async () => { (await screen.findByRole('button', { name: '+ Sous-dossier' })).click() })
+    expect(faux.insertions.map((i) => i.table)).toEqual(['sous_dossiers'])
+    expect(dites).toEqual(['Le sous-dossier « Chantier A » n’a pas été créé : new row violates row-level security policy for table "sous_dossiers".'])
+  })
+
+  it('« + Sous-dossier » sans réponse (connexion coupée) : l’issue inconnue, ni l’anglais du navigateur', async () => {
+    poser(deuxPieces())
+    faux.refusInsertion = 'TypeError: Load failed'
+    const dites = alertes()
+    vi.spyOn(window, 'prompt').mockReturnValue('Chantier A')
+    monter('toutes')
+    await act(async () => { (await screen.findByRole('button', { name: '+ Sous-dossier' })).click() })
+    expect(dites).toEqual([COUPURE_AVANT_LA_REPONSE])
+  })
+
+  it('« Valider la sélection » sans réponse (connexion coupée) : jamais « n’a pas pu être validée »', async () => {
+    poser(deuxPieces())
+    faux.refusMaj = 'TypeError: Failed to fetch'
+    const dites = alertes()
+    await toutSelectionner()
+    await act(async () => { screen.getByRole('button', { name: /Valider la sélection/ }).click() })
+    expect(dites).toEqual([COUPURE_AVANT_LA_REPONSE])
   })
 
   it('« Valider la sélection » acceptée ne dit rien, et vide la sélection', async () => {

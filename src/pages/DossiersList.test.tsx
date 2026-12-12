@@ -2,7 +2,9 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
-import DossiersList, { CREATION_AU_CHEF_SEUL, PRIORITES_SANS_DOSSIER, TUILES_SANS_DOSSIER } from './DossiersList'
+import DossiersList, {
+  CREATION_AU_CHEF_SEUL, LISTE_SANS_DOSSIER, PRIORITES_SANS_DOSSIER, PRIORITES_SANS_DOSSIER_OUVERT, TUILES_SANS_DOSSIER, phraseSansDossier,
+} from './DossiersList'
 
 // « Une recherche filtre l'affichage, jamais un total » — la règle que cet écran violait, et dans le
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
@@ -318,6 +320,23 @@ describe('DossiersList — un membre de l’équipe qui n’est pas chef du cabi
     expect(screen.getByRole('dialog').textContent).toContain(CREATION_AU_CHEF_SEUL)
     await act(async () => { screen.getByRole('button', { name: 'Fermer' }).click() })
     expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  // La relecture adverse du 12/12/2026 : sans dossier, le membre lisait deux fois « « Nouveau dossier » crée le premier », un bouton
+  // qu'il n'a pas. Il lit la sienne, aux deux endroits ; le chef garde la sienne.
+  it('sans dossier : ni « Nouveau dossier » dans les priorités ni dans la liste, la phrase du membre aux deux endroits', async () => {
+    faux.parTable = { dossiers: [] }
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers']}><DossiersList /></MemoryRouter>) })
+    expect(await screen.findAllByText(PRIORITES_SANS_DOSSIER_OUVERT)).toHaveLength(2)
+    expect(document.body.textContent).not.toContain('« Nouveau dossier »')
+  })
+
+  it('la phrase ne se choisit qu’au rôle connu : en chargement, rien sur la création', () => {
+    expect(phraseSansDossier('priorites', { estChef: false, loading: true })).not.toMatch(/Nouveau dossier|chef du cabinet/)
+    expect(phraseSansDossier('liste', { estChef: true, loading: true })).not.toMatch(/Nouveau dossier|chef du cabinet/)
+    expect(phraseSansDossier('priorites', { estChef: true })).toBe(PRIORITES_SANS_DOSSIER)
+    expect(phraseSansDossier('liste', { estChef: true })).toBe(LISTE_SANS_DOSSIER)
+    expect(phraseSansDossier('liste', { estChef: false })).toBe(PRIORITES_SANS_DOSSIER_OUVERT)
   })
 })
 

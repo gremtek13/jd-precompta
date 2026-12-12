@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsTab from './DocumentsTab'
@@ -32,6 +33,8 @@ const faux = vi.hoisted(() => ({
   // La base refuse le changement de catégorie, ou le rattachement du texte lu à la pièce créée.
   refusMaj: null as string | null,
   refusTexte: null as string | null,
+  // La base refuse la pièce de « C’est une facture », avec cette raison.
+  refusInsertPiece: null as string | null,
   textesRattaches: 0,
   // LA RÉVISION DES SOLDES (ligne 41, étape R3) : ses décisions et leurs preuves, lues EN ENTIER ; `refusees` rend leur
   // lecture incomplète, comme un refus de la base.
@@ -164,6 +167,7 @@ vi.mock('../../lib/supabase', async () => {
         const valeur = faux.inserts[faux.inserts.length - 1]
         return new Promise((resoudre) => {
           faux.resoudreInsert = () => {
+            if (faux.refusInsertPiece) { resoudre({ data: null, error: { message: faux.refusInsertPiece } }); return }
             faux.pieces.push({ id: 'piece-creee', dossier_id: String(valeur.dossier_id), storage_path: String(valeur.storage_path) })
             resoudre({ data: { id: 'piece-creee' }, error: null })
           }
@@ -231,6 +235,7 @@ function reinitialiser() {
   faux.resoudreInsert = null
   faux.refusMaj = null
   faux.refusTexte = null
+  faux.refusInsertPiece = null
   faux.textesRattaches = 0
   faux.decisions = []
   faux.preuves = []
@@ -746,6 +751,31 @@ describe('DocumentsTab — une écriture refusée se dit', () => {
     expect(faux.suppressions).toBe(0)
     expect(screen.getByText(/le texte lu n'a pas pu lui être rattaché \(new row violates row-level security policy\)/)).toBeDefined()
     expect(screen.getByText('facture.pdf')).toBeDefined()
+  })
+
+  // LE MESSAGE BRUT ET LA COUPURE (relecture adverse du 12/12/2026) : la pièce refusée disait le message seul (l'anglais de la base,
+  // « TypeError: Load failed » au téléphone).
+  it('« C’est une facture » refusé par la base : la phrase, puis la raison, et le document reste', async () => {
+    reinitialiser()
+    faux.refusInsertPiece = 'new row violates row-level security policy for table "pieces"'
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(screen.getByText('« C’est une facture » n’a pas créé la pièce : new row violates row-level security policy for table "pieces".')).toBeDefined()
+    expect(faux.suppressions).toBe(0)
+  })
+
+  it('« C’est une facture » sans réponse (connexion coupée) : l’issue inconnue, ni l’anglais du navigateur', async () => {
+    reinitialiser()
+    faux.refusInsertPiece = 'TypeError: Load failed'
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(document.body.textContent).not.toContain('Load failed')
+    expect(faux.suppressions).toBe(0)
   })
 
   it('« C’est une facture » réussi ne dit rien, et le document part', async () => {

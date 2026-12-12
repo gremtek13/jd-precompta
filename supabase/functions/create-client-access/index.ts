@@ -270,6 +270,33 @@ async function refusDesDeuxFacteurs(appelant: AppelantDesDeuxFacteurs): Promise<
 // répond comme avant, mot pour mot.
 const OUVERTURES_ATTESTEES_EN_BASE = true
 
+// UN REFUS QUE LA FONCTION NE RECONNAÎT PAS SE DIT EN FRANÇAIS, AVEC SON CODE (relecture adverse du 12/12/2026, la règle de
+// create-cabinet et create-team-member). Elle rendait tel quel, en 500, le message anglais du service d'authentification ou
+// de la base, seul ou entre parenthèses : une adresse mal tapée (`validation_failed`, 400 : « Unable to validate email
+// address: invalid format ») se lisait ainsi dans l'onglet Accès. Le message ne se recopie plus — il est en anglais et change
+// d'une version à l'autre (le bloc refusDuService) — ; le CODE, lui, se lit et se cite, s'il a la forme d'un code.
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
+}
+
+/**
+ * Le refus de créer un compte que le bloc refusDuService ne reconnaît pas (ni « déjà inscrit », ni le mot de passe) : une
+ * adresse refusée (`validation_failed`, `email_address_invalid` : la longueur du mot de passe est jugée plus haut, avant
+ * l'appel), tout autre refus du service (4xx) en 400, une panne en 500.
+ */
+function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: number } {
+  const code = codeDe(erreur)
+  const statut = erreur !== null && typeof erreur === "object" ? (erreur as { status?: unknown }).status : undefined
+  if (code === "validation_failed" || code === "email_address_invalid") {
+    return { phrase: "Le service d'authentification refuse cette adresse e-mail : vérifiez qu'elle est bien écrite (par exemple prenom@exemple.fr), puis recommencez. Aucun accès n'a été donné.", statut: 400 }
+  }
+  if (typeof statut === "number" && statut >= 400 && statut < 500) {
+    return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez. Aucun accès n'a été donné.`, statut: 400 }
+  }
+  return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : aucun accès n'a été donné. Réessayez dans un instant.`, statut: 500 }
+}
+
 // LE COMPTE CRÉÉ PAR CET APPEL SE RETIRE quand l'accès qui suit est refusé (EDGE-Q3 (A), 02/12/2026, la règle de
 // create-cabinet). Laissé là, il restait confirmé, sous le mot de passe que le cabinet a choisi, rattaché à rien : la
 // nouvelle tentative sous la même adresse passait par le chemin du compte existant, qui ne le connaît pas et demande une
@@ -447,10 +474,10 @@ Deno.serve(async (req: Request) => {
     // on pagine donc et on compare nous-mêmes (suffisant pour un nombre de comptes clients raisonnable).
     const emailNormalise = email.toLowerCase()
     let trouve: string | null = null
-    let dernierListError: string | null = null
+    let dernierListError: unknown = null
     for (let page = 1; page <= 25 && !trouve; page++) {
       const { data: liste, error: listError } = await supabaseAdmin.auth.admin.listUsers({ page, perPage: 200 })
-      if (listError) { dernierListError = listError.message; break }
+      if (listError) { dernierListError = listError; break }
       if (!liste || liste.users.length === 0) break
       trouve = liste.users.find((u) => (u.email ?? "").toLowerCase() === emailNormalise)?.id ?? null
       if (liste.users.length < 200) break // dernière page atteinte
@@ -458,7 +485,7 @@ Deno.serve(async (req: Request) => {
     if (!trouve) {
       return json({
         error: dernierListError
-          ? `Compte existant introuvable (recherche échouée : ${dernierListError}).`
+          ? `Un compte existe déjà pour cet e-mail, mais la recherche des comptes a échoué (code ${codeDe(dernierListError)}) : rien n'a été écrit, et aucun accès n'a été donné. Réessayez dans un instant.`
           : "Un compte existe déjà pour cet e-mail mais n'a pas pu être retrouvé parmi les comptes existants.",
       }, 500)
     }
@@ -506,10 +533,11 @@ Deno.serve(async (req: Request) => {
     compte = "existant"
   } else {
     // Un mot de passe que la règle du projet refuse se dit en français, en 400, sans chercher aucun compte ; tout autre
-    // refus du service garde son chemin : 500, et son message.
+    // refus du service se dit en français, avec son code (refusDuCompteNonReconnu) : 400 s'il refuse, 500 s'il est en panne.
     const refusMotDePasse = refusDuMotDePasse(createError)
     if (refusMotDePasse !== null) return json({ error: refusMotDePasse }, 400)
-    return json({ error: createError?.message ?? "Création du compte échouée." }, 500)
+    const refus = refusDuCompteNonReconnu(createError)
+    return json({ error: refus.phrase }, refus.statut)
   }
 
   // L'identifiant de l'accès écrit n'est relu que pour l'attestation (constante levée) : baissée, l'écriture est celle d'hier.
@@ -528,14 +556,14 @@ Deno.serve(async (req: Request) => {
       return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET + compteReste }, 409)
     }
     if (compte === "cree") {
-      return json({ error: `L'accès n'a pas pu être écrit (${membershipError.message}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
+      return json({ error: `L'accès n'a pas pu être écrit (code ${codeDe(membershipError)}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
     }
     if (/duplicate|unique/i.test(membershipError.message)) {
       return json({
         error: "Cet accès existe déjà pour ce dossier : rien n'a changé, le mot de passe du client non plus. S'il ne s'en souvient plus, envoyez-lui un lien de réinitialisation depuis la liste des accès.",
       }, 409)
     }
-    return json({ error: membershipError.message }, 500)
+    return json({ error: `L'accès n'a pas pu être écrit : la base a refusé l'écriture (code ${codeDe(membershipError)}). Rien n'a changé, ni sur ce dossier ni sur le compte ; réessayez dans un instant.` }, 500)
   }
 
   if (OUVERTURES_ATTESTEES_EN_BASE) {

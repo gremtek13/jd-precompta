@@ -17,7 +17,7 @@ import { documentsARelire, relireTextesDocuments } from '../../lib/relectureDocu
 import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { chargerDoublonsDeTexte } from '../../lib/doublonsTexte'
-import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { retirerFichiers } from '../../lib/stockage'
 import { compterLesDesignations, fichierEncoreDesigne } from '../../lib/fichierEncoreDesigneLecture'
 import { AUCUNE_LIGNE_SUPPRIMEE, confirmationSuppression, messageBilanSuppression } from '../../lib/bilanSuppression'
@@ -620,7 +620,11 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         statut: 'a_valider',
       }).select('id').single()
       if (insertError || !piece) {
-        setError(insertError?.message ?? "La conversion n'a rien rendu.")
+        // Le message brut seul se disait (l'anglais de la base, « TypeError: Load failed » au téléphone) : la phrase, puis la raison ;
+        // une coupure, l'issue inconnue — la pièce a pu être créée (relecture adverse du 12/12/2026).
+        setError(insertError
+          ? finDePhrase(echecDuGeste('« C’est une facture » n’a pas créé la pièce', insertError, 'refus de la base'))
+          : "La conversion n'a rien rendu.")
         return
       }
 
