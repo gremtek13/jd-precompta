@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { useAnnee } from '../../context/AnneeContext'
 import { useAuth } from '../../context/AuthContext'
 import { CARTE_DE_LA_NUMEROTATION_OFFERTE, NUMEROTATION_CONTINUE_PREVUE, numeroDuModele } from '../../lib/numerotationContinue'
@@ -101,7 +102,7 @@ function CarteDeLaNumerotation({ dossierId }: { dossierId: string }) {
         apresSucces()
         setAvis({ dossierId: dossierEcrit, annee: anneeEcrite, erreur: null, fait: phraseFaite })
       } else {
-        setAvis({ dossierId: dossierEcrit, annee: anneeEcrite, erreur: `Rien n’a changé : ${issue.message}`, fait: null })
+        setAvis({ dossierId: dossierEcrit, annee: anneeEcrite, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       }
       // Relue, quoi qu'il arrive : la série, ses trous et son refus, tels que la base les voit maintenant.
       const relue = await lireLaNumerotation(dossierEcrit, anneeEcrite)

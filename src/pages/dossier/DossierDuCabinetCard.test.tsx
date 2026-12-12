@@ -6,6 +6,7 @@ import { motsDuRefus } from '../../lib/dossierDuCabinet'
 import type { LectureDeLaDesignation } from '../../lib/dossierDuCabinetLecture'
 import BarreDossiers from '../../components/BarreDossiers'
 import DossierDuCabinetCard from './DossierDuCabinetCard'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LA CARTE « DOSSIER DU CABINET » ET LA PLACE À PART DANS LA BARRE (ligne 47, LM2). Les deux états du drapeau : baissé, la carte
 // ne rend rien ; levé, elle dit la désignation, offre au chef seul de désigner ou de retirer, dit ses refus AVANT le clic aux
@@ -81,6 +82,16 @@ describe('la carte du dossier du cabinet', () => {
     expect(screen.getByText(/^C’est le dossier du cabinet/)).toBeTruthy()
     expect(screen.getByText(motsDuRefus('irreversible'))).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Retirer la désignation' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la réponse perdue se disait « Rien n’a changé : La connexion
+  // à internet s’est coupée avant la réponse : … a peut-être abouti » — l'issue inconnue, affirmée nulle.
+  it('une connexion coupée ne dit pas « Rien n’a changé » : l’issue est inconnue', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    etat.issue = { ok: false, message: COUPURE_AVANT_LA_REPONSE }
+    monter(lue({ dossierActuel: 'autre', nomDeLActuel: 'Ancien dossier' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Désigner ce dossier à sa place' })) })
+    expect(screen.getByRole('alert').textContent).toBe(COUPURE_AVANT_LA_REPONSE)
   })
 
   it('un autre désigné : la confirmation nomme celui qu’il remplace ; un refus de la base se dit', async () => {

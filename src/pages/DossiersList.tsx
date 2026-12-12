@@ -762,8 +762,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
     fermer: onClose,
     enCours: saving,
-    // Le dossier créé (le modèle seul refusé) n'est plus une saisie à perdre : Échap ferme sans la question.
-    saisieModifiee: modeleNonApplique === null && (nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '')
+    // Le dossier créé (le modèle seul refusé), ou peut-être créé (la réponse perdue, que la fenêtre dit de fermer), n'est plus une
+    // saisie à perdre : Échap ferme sans la question.
+    saisieModifiee: !creationJouee && (nom !== '' || siret !== '' || contactNom !== '' || contactEmail !== '')
       ? 'le dossier en cours de saisie' : null,
   })
   // Le modèle de plan du cabinet (ligne 43, PC5), sous le drapeau de sa migration : lu à l'ouverture, pour DIRE avant le

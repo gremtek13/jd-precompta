@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { supabase } from '../../lib/supabase'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { formatDate } from '../../lib/format'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
@@ -67,7 +67,7 @@ function CaseDesSeuilsPropres({ dossierId, statut }: Props) {
         .insert({ dossier_id: dossierId }).select('dossier_id').maybeSingle()
       const refus = error ?? (data === null ? { message: 'la base n’a pas rendu la ligne écrite' } : null)
       setMessage(refus
-        ? { genre: 'erreur', texte: `La case n’est pas cochée : ${messageErreur(refus, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: echecDuGeste('La case n’est pas cochée', refus, 'refus de la base.') }
         : { genre: 'ok', texte: 'La case « profession à seuils propres » est cochée pour ce dossier.' })
       await relire()
     } finally {
@@ -88,7 +88,7 @@ function CaseDesSeuilsPropres({ dossierId, statut }: Props) {
         .delete().eq('dossier_id', dossierId).select('dossier_id').maybeSingle()
       const refus = error ?? (data === null ? AUCUNE_LIGNE_RETIREE : null)
       setMessage(refus
-        ? { genre: 'erreur', texte: `La case n’est pas décochée : ${messageErreur(refus, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: echecDuGeste('La case n’est pas décochée', refus, 'refus de la base.') }
         : { genre: 'ok', texte: 'La case « profession à seuils propres » est décochée pour ce dossier.' })
       await relire()
     } finally {
