@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureFormModal from './FactureFormModal'
+import { pourLEspace } from '../../lib/espaceVentes'
 import { NON_BASCULE } from '../../test/factures'
 import { article } from '../../test/articles'
 import { contact } from '../../test/contacts'
@@ -477,7 +478,7 @@ for (const espace of ['cabinet', 'client'] as const) {
       await waitFor(() => expect(mentionsLegales().value).toBe(PHRASE_D_HIER))
       fireEvent.change(mentionsLegales(), { target: { value: 'Paiement à réception.' } })
       await waitFor(() => expect(valider().disabled).toBe(true))
-      expect(screen.getByText(REFUS_SANS_PENALITES)).toBeTruthy()
+      expect(screen.getByText(pourLEspace(espace, REFUS_SANS_PENALITES))).toBeTruthy()
       // Le brouillon reste enregistrable ; un mot des pénalités rend la validation.
       expect(brouillon().disabled).toBe(false)
       fireEvent.change(mentionsLegales(), { target: { value: 'Pénalités de retard : trois fois le taux légal.' } })

@@ -400,6 +400,21 @@ export function refusDeLaLigneAZero(v: LigneAZeroAJuger): RefusDeLaLigneAZero | 
 export const REFUS_DU_TOTAL_NEGATIF = 'Le total TTC de cette facture est négatif : une facture ne peut pas valoir un montant '
   + 'à rendre. Pour défaire tout ou partie d’une facture déjà validée, établis un avoir qui la cite ; sinon, corrige les lignes.'
 
+/**
+ * LA DATE D'ÉMISSION VIDÉE (relecture adverse du 12/12/2026) : une RÈGLE D'ÉCRAN, plus stricte que la base. Le sélecteur de date
+ * d'un téléphone s'efface d'un geste, et le bouton de la validation passe outre l'attribut `required` du champ ; `enregistrer_facture`
+ * pose alors `coalesce(nullif(date_emission, ''), current_date)` — le jour du serveur de la base, en UTC, qui n'est pas celui de
+ * Paris entre minuit et une ou deux heures —, une date que l'écran ne montrait pas et que la validation fige. Les mots ne tutoient
+ * ni ne vouvoient : le formulaire sert les deux espaces.
+ */
+export const REFUS_SANS_DATE_D_EMISSION = 'La date d’émission est à saisir avant la validation : sans elle, la facture serait datée '
+  + 'du jour du serveur, que l’écran ne montre pas, et une facture validée ne se corrige plus que par un avoir.'
+
+/** Le refus d'une validation sans date d'émission telle qu'elle part (« AAAA-MM-JJ ») ; null quand elle y est. */
+export function refusSansDateDEmission(dateEmission: string): string | null {
+  return DATE_CIVILE.test(dateEmission.trim()) ? null : REFUS_SANS_DATE_D_EMISSION
+}
+
 /** Le refus d'une FACTURE dont le TTC, tel qu'il part, est négatif ; null pour un avoir et pour un total nul ou positif. */
 export function refusDuTotalNegatif(v: { type: 'facture' | 'avoir'; montantTtc: number }): string | null {
   if (v.type !== 'facture') return null

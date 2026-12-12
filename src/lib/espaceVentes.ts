@@ -68,10 +68,26 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
       + 'cabinet doit d’abord préciser l’article, et tu ne peux pas la valider avant.',
   },
   {
-    de: 'Le dossier est exonéré sans article d’exonération : saisis la mention de la facture, ou choisis l’article dans l’onglet TVA du dossier.',
+    de: 'Le dossier est exonéré sans article d’exonération : saisissez la mention de la facture, ou choisissez l’article dans l’onglet TVA du dossier.',
     vers: 'Ton activité est exonérée sans article d’exonération : saisis la mention de la facture, ou demande à ton cabinet de '
       + 'préciser l’article.',
   },
+  // Les refus du formulaire d'une facture que le cabinet lit vouvoyés (NEUF4-Q1 (A) ; relecture adverse du 12/12/2026), au client
+  // tutoyés : lib/statutTva.ts (`refusDeLaMentionTva`), lib/mentionsFigeesVue.ts (`REFUS_SANS_PENALITES`, les retenues qui font
+  // rouvrir la facture), lib/factures.ts (`refusAvoir`), lib/mentionsFacture.ts (`refusDesMentions`).
+  { de: 'ajoutez-la aux mentions légales', vers: 'ajoute-la aux mentions légales' },
+  {
+    de: 'ce n’est pas le statut de TVA du dossier, retirez-la des mentions légales',
+    vers: 'ce n’est pas ton statut de TVA, retire-la des mentions légales',
+  },
+  {
+    de: 'ajoutez-le aux mentions légales, ou aux paramètres de facturation du dossier, avant de la valider',
+    vers: 'ajoute-le aux mentions légales, ou à tes paramètres de facturation, avant de la valider',
+  },
+  { de: 'Rouvrez la facture', vers: 'Rouvre la facture' },
+  { de: 'Indiquez la date d\'émission de l\'avoir.', vers: 'Indique la date d’émission de l’avoir.' },
+  { de: 'Indiquez la date de la livraison ou de la prestation.', vers: 'Indique la date de la livraison ou de la prestation.' },
+  { de: 'Indiquez le début et la fin de la période.', vers: 'Indique le début et la fin de la période.' },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {
     de: 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',

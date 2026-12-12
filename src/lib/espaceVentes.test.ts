@@ -14,7 +14,8 @@ import {
   LIBELLE_OBSERVATIONS_CONTACT, LIBELLE_OBSERVATIONS_CONTACT_CLIENT,
 } from './droitsAcces'
 import { REFUS_ENREGISTREMENT_CONTACT, REFUS_REPRISE_CONTACT } from './contacts'
-import { manqueMentionTva, motifExoneration, refusTauxPositif } from './statutTva'
+import { manqueMentionTva, motifExoneration, refusDeLaMentionTva, refusTauxPositif } from './statutTva'
+import { REFUS_SANS_PENALITES, retenueIllisible, retenueMandataireIllisible } from './mentionsFigeesVue'
 import { refusEmission } from './factureCii'
 import { refusDesMentions, saisieDesMentions } from './mentionsFacture'
 import {
@@ -66,6 +67,16 @@ const PRODUITES: Record<string, () => string> = {
     const v = verificationAvantDeclaration('flux.plateforme-fictive.fr', [], null, null, (d) => d)
     return v.etat === 'refusee' ? '' : v.texte
   },
+  // Les refus du formulaire d'une facture et de l'avoir, vouvoyés au cabinet depuis la relecture du parcours du praticien
+  // (NEUF4-Q1 (A)) : le client les lit tutoyés.
+  'refusDeLaMentionTva, absente et franchise hors statut': () => [refusDeLaMentionTva('X', false), refusDeLaMentionTva(null, true)].join('\n'),
+  'REFUS_SANS_PENALITES, retenueIllisible, retenueMandataireIllisible': () => [REFUS_SANS_PENALITES, retenueIllisible(null),
+    retenueMandataireIllisible('m')].join('\n'),
+  'refusDesMentions, date et période': () => [
+    ...refusDesMentions({ ...saisieDesMentions(null), prestation: 'date' }, '', 'facture'),
+    ...refusDesMentions({ ...saisieDesMentions(null), prestation: 'periode', periodeDebut: '2026-09-01' }, '', 'facture'),
+  ].join('\n'),
+  'factures, refusAvoir (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/factures.ts'), 'utf8'),
   'libelleCanal': () => libelleCanal({ canal: 'plateforme', hote: 'flux.plateforme-fictive.fr' }),
   'libelleCourtCanal': () => libelleCourtCanal({ canal: 'plateforme' }),
   // Les refus de la déclaration d'une adresse de réception (étape A6b1) : les dix-neuf messages de la base, tels que le module

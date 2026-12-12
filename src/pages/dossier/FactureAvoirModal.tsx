@@ -400,7 +400,7 @@ export default function FactureAvoirModal(props: Props) {
         <h2 id="fenetre-vente-avoir" style={{ marginTop: 0 }}>Avoir pour la facture {factureOrigine.numero}</h2>
         <p className="muted" style={{ marginTop: -8 }}>
           Client : {factureOrigine.tiers_nom}. Les lignes ci-dessous sont pré-remplies pour un avoir
-          total — réduis une quantité ou retire une ligne pour un avoir partiel. Un numéro définitif
+          total — {espace === 'client' ? 'réduis une quantité ou retire une ligne' : 'réduisez une quantité ou retirez une ligne'} pour un avoir partiel. Un numéro définitif
           (série "A", indépendante des factures) est attribué dès la création : il n'y a pas de
           brouillon d'avoir.
         </p>
@@ -426,7 +426,7 @@ export default function FactureAvoirModal(props: Props) {
             {/* La phrase d'abord, le message de la base entre parenthèses au cabinet, en infobulle au client (PRAT3-Q1, PRAT-Q1). */}
             <p className="error-text" title={motifSelonLEspace(espace, lignesIllisibles).infobulle}>
               {motifSelonLEspace(espace, lignesIllisibles).texte} Un avoir ne peut pas être créé sans elles : ce n'est pas que cette
-              facture n'ait rien à créditer, c'est qu'on ne l'a pas lue. Réessaie.
+              facture n'ait rien à créditer, c'est qu'on ne l'a pas lue. {espace === 'client' ? 'Réessaie.' : 'Réessayez.'}
             </p>
             <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
               <button type="button" className="btn btn-outline" onClick={onClose}>Fermer</button>

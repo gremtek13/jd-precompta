@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { SANS_ACOMPTE } from '../../lib/acomptesDesFactures'
 import { motsDuCabinet } from '../../lib/espaceVentes'
-import type { FactureDeLaSerie, ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
+import { REFUS_SANS_DATE_D_EMISSION, type FactureDeLaSerie, type ModeleDeLaSerie } from '../../lib/validationDeLaFacture'
 import { NON_BASCULE } from '../../test/factures'
 import FactureFormModal from './FactureFormModal'
 
@@ -225,6 +225,29 @@ describe('FactureFormModal — le client ne lit pas sa série : le rang 18 se ta
     const dits = refusDeLaDate()
     expect(dits).toHaveLength(1)
     expect(motsDuCabinet(dits[0])).toEqual([])
+  })
+})
+
+// LA DATE D'ÉMISSION VIDÉE (relecture adverse du 12/12/2026) : le sélecteur de date d'un téléphone s'efface d'un geste, et
+// « Valider la facture », un bouton hors du `submit` du formulaire, passe outre l'attribut `required`. `enregistrer_facture`
+// datait alors la facture de `current_date` — le jour du serveur de la base, en UTC, que l'écran ne montrait pas — et la
+// figeait ainsi. La validation se retient avant le clic, dans les deux espaces ; le brouillon reste sous `required`.
+describe.each(['cabinet', 'client'] as const)('FactureFormModal — la date d’émission vidée, dans l’espace « %s »', (espace) => {
+  it('le refus se dit avant le clic, et la validation grisée n’envoie rien', async () => {
+    monter(espace, serie(espace), '', MODELES[espace])
+    const dits = alertes().filter((t) => t.includes(REFUS_SANS_DATE_D_EMISSION))
+    expect(dits).toHaveLength(1)
+    expect(motsDuCabinet(dits[0])).toEqual([])
+    expect(valider().disabled).toBe(true)
+    await act(async () => { fireEvent.click(valider()) })
+    expect(faux.appels).toHaveLength(0)
+  })
+
+  it('la date saisie de nouveau : le refus se tait et la validation part', async () => {
+    monter(espace, serie(espace), '', MODELES[espace])
+    fireEvent.change(document.querySelector('#date-emission')!, { target: { value: AUJOURDHUI } })
+    expect(alertes().filter((t) => t.includes(REFUS_SANS_DATE_D_EMISSION))).toEqual([])
+    expect(valider().disabled).toBe(false)
   })
 })
 

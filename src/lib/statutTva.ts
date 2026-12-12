@@ -195,12 +195,12 @@ export function mentionTva(statut: StatutTva | null, article: ArticleExoneration
  */
 export function refusDeLaMentionTva(mentionAbsente: string | null, franchiseHorsStatut: boolean): string | null {
   if (mentionAbsente != null) {
-    return `La facture ne se valide pas sans la mention « ${mentionAbsente} » (CGI, ann. II, art. 242 nonies A) : ajoute-la `
+    return `La facture ne se valide pas sans la mention « ${mentionAbsente} » (CGI, ann. II, art. 242 nonies A) : ajoutez-la `
       + 'aux mentions légales.'
   }
   if (franchiseHorsStatut) {
     return `La facture ne se valide pas avec la mention de la franchise en base (« ${MENTION_FRANCHISE} ») : ce n’est pas le `
-      + 'statut de TVA du dossier, retire-la des mentions légales.'
+      + 'statut de TVA du dossier, retirez-la des mentions légales.'
   }
   return null
 }
@@ -211,7 +211,7 @@ export function manqueMentionTva(statut: StatutTva | null, article: ArticleExone
     return 'Le statut de TVA du dossier est à préciser (onglet TVA du dossier) : la mention de TVA de la facture en dépend.'
   }
   if (statut === 'exonere' && exonerationDe(article) == null) {
-    return 'Le dossier est exonéré sans article d’exonération : saisis la mention de la facture, ou choisis l’article dans l’onglet TVA du dossier.'
+    return 'Le dossier est exonéré sans article d’exonération : saisissez la mention de la facture, ou choisissez l’article dans l’onglet TVA du dossier.'
   }
   return null
 }

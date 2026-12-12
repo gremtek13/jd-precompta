@@ -250,7 +250,7 @@ export function refusSansPenalites(
 }
 
 export const REFUS_SANS_PENALITES = 'Une facture à une entreprise dit le taux des pénalités de retard (code de commerce, art. '
-  + 'L441-9) : ajoute-le aux mentions légales, ou aux paramètres de facturation du dossier, avant de la valider.'
+  + 'L441-9) : ajoutez-le aux mentions légales, ou aux paramètres de facturation du dossier, avant de la valider.'
 
 export const RETENUE_EN_LECTURE = 'Ce que la validation figera (l’identité du dossier, ses paramètres de facturation) est en cours de '
   + 'lecture : la validation attend la réponse.'
@@ -258,7 +258,7 @@ export const RETENUE_EN_LECTURE = 'Ce que la validation figera (l’identité du
 // Le motif null : la phrase sans lui, celle du client, qui le lit en infobulle (PRAT-Q1 (A), 02/12/2026).
 export function retenueIllisible(motif: string | null): string {
   return `Ce que la validation figera n’a pas pu être lu entier${motif === null ? '' : ` (${motif})`} : la validation n’est pas offerte, `
-    + 'le brouillon s’enregistre. Rouvre la facture pour relire.'
+    + 'le brouillon s’enregistre. Rouvrez la facture pour relire.'
 }
 
 export const RETENUE_MANDATAIRE_EN_LECTURE = 'Le nom du cabinet, que la facture imprimera comme celui qui l’établit au nom et pour le compte '
@@ -266,7 +266,7 @@ export const RETENUE_MANDATAIRE_EN_LECTURE = 'Le nom du cabinet, que la facture 
 
 export function retenueMandataireIllisible(motif: string): string {
   return `Le nom du cabinet, que la facture imprimera comme celui qui l’établit, n’a pas pu être lu (${motif}) : la validation n’est pas `
-    + 'offerte, le brouillon s’enregistre. Rouvre la facture pour relire.'
+    + 'offerte, le brouillon s’enregistre. Rouvrez la facture pour relire.'
 }
 
 export const RETENUE_MANDATAIRE_VIDE = 'Le nom du cabinet est vide : la facture ne pourrait pas dire qui l’établit au nom et pour le '
@@ -276,7 +276,7 @@ export const RETENUE_CHAINE_ROMPUE = 'Les versions des paramètres de facturatio
   + 'la facture figerait, et la validation n’est pas offerte.'
 
 const RETENUE_LISTES = 'La provenance de la facture (le client ou un article d’où elle vient) ne se juge que sur la liste entière des '
-  + 'clients et des articles, qui n’est pas lue : rien ne s’enregistre d’ici. Rouvre la facture pour les relire.'
+  + 'clients et des articles, qui n’est pas lue : rien ne s’enregistre d’ici. Rouvrez la facture pour les relire.'
 
 const ids = (l: readonly { id: string }[]) => l.map((x) => x.id)
 const valeurNonNulle = (v: unknown) => v !== undefined && v !== null
