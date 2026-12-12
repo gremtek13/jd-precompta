@@ -101,3 +101,30 @@ describe('TransmissionFactureModal — une lecture ratée dit d’abord ce qui n
     expect(document.body.textContent).not.toContain('permission refusée')
   })
 })
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : les statuts lus sur la plateforme du client, illisibles, disaient au client le
+// message de la base dans la phrase (« … en entier (lecture interrompue après 0 ligne : permission refusée) ») ; et l'historique
+// vide de Super PDP tutoyait le cabinet (« actualise dans quelques instants »).
+describe('TransmissionFactureModal — les statuts illisibles et l’historique vide, dans les mots de chaque espace', () => {
+  it('les statuts illisibles : le motif au cabinet ; au client, la phrase seule, le motif en infobulle', async () => {
+    poserLesTables(tables(), { statuts_factures_recus: 'permission refusée' })
+    monter('cabinet')
+    expect(await screen.findByText(
+      /^Les statuts de la facture lus sur la plateforme du client n’ont pas pu être lus en entier \(lecture interrompue après 0 ligne : permission refusée\)\. On ne sait donc pas si l’acheteur l’a refusée/,
+    )).toBeTruthy()
+    cleanup()
+    monter('client')
+    const phrase = await screen.findByText(/n’ont pas pu être lus en entier\. On ne sait donc pas si l’acheteur l’a refusée/)
+    expect(phrase.getAttribute('title')).toBe('lecture interrompue après 0 ligne : permission refusée')
+    expect(document.body.textContent).not.toContain('permission refusée')
+  })
+
+  it('l’historique de Super PDP vide : « actualisez » au cabinet, « actualise » au client', async () => {
+    poserLesTables(tables())
+    monter('cabinet', { ...FACTURE, superpdp_invoice_id: 42 })
+    expect(await screen.findByText('Aucun événement pour l’instant : actualisez dans quelques instants.')).toBeTruthy()
+    cleanup()
+    monter('client', { ...FACTURE, superpdp_invoice_id: 42 })
+    expect(await screen.findByText('Aucun événement pour l’instant : actualise dans quelques instants.')).toBeTruthy()
+  })
+})

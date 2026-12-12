@@ -20,6 +20,8 @@ const faux = vi.hoisted(() => ({
   // La relecture des transmissions qui suit une action peut rester EN ATTENTE : la fenêtre que le verrou doit couvrir.
   suspendreRelecture: false,
   libererRelecture: null as null | (() => void),
+  // La relecture qui suit une action LÈVE (le constructeur rejette : la connexion coupée sous `lireTout`).
+  leverRelecture: false,
   evenements: [] as unknown[],
   connexion: null as unknown,
   lecturesConnexion: 0,
@@ -125,6 +127,7 @@ vi.mock('../../lib/supabase', async () => {
                   .map((l) => (colonnes ? Object.fromEntries(colonnes.map((k) => [k, l[k]])) : l)),
                 error: null, count: faux.transmissions.length,
               }
+            if (faux.lecturesTransmissions > 1 && faux.leverRelecture) return Promise.reject(new TypeError('Failed to fetch'))
             if (faux.lecturesTransmissions > 1 && faux.suspendreRelecture) {
               return new Promise((resolve) => { faux.libererRelecture = () => resolve(reponse) })
             }
@@ -186,6 +189,7 @@ function monter(o: {
   faux.lecturesTransmissions = 0
   faux.suspendreRelecture = false
   faux.libererRelecture = null
+  faux.leverRelecture = false
   faux.evenements = []
   faux.connexion = o.connexion === undefined ? CONNEXION : o.connexion
   faux.lecturesConnexion = 0
@@ -263,6 +267,39 @@ describe('TransmissionFactureModal — un seul envoi', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await act(async () => { bouton.click(); bouton.click(); bouton.click() })
     expect(faux.appels).toEqual([{ nom: 'superpdp-emit', body: { dossierId: 'd1', factureId: 'f1', action: 'envoyer' } }])
+  })
+})
+
+// UN DÉPÔT PARTI SANS RÉPONSE (relecture adverse du câblage, 12/12/2026). La fonction réserve la transmission AVANT de partir chez
+// la plateforme : la relecture qui suit une issue inconnue trouve la réservation, et la fenêtre dit « Issue inconnue », sans
+// rien offrir. Mais une relecture qui LÈVE (la connexion encore coupée) laissait la liste d'AVANT le clic — sans transmission —,
+// remplaçait la phrase de l'issue inconnue par celle de la lecture, et offrait « Déposer » de nouveau, sur une liste périmée.
+describe('TransmissionFactureModal — un dépôt parti sans réponse', () => {
+  it('la relecture qui suit lève : rien n’est offert, et l’issue inconnue reste dite', async () => {
+    monter({ superpdp: true })
+    const bouton = await deposer()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.leverRelecture = true
+    await act(async () => { bouton.click() })
+    await act(async () => {
+      faux.resoudre?.({ data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } })
+    })
+    expect(screen.getByText(/l’opération a peut-être abouti, il faut le vérifier avant de recommencer/)).toBeTruthy()
+    expect(screen.getByText(/On ne sait donc pas si elle est déjà partie : rien n’est proposé/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Déposer sur|Envoyer par/ })).toBeNull()
+    expect(document.body.textContent).not.toMatch(/Failed to|TypeError/)
+  })
+
+  it('une passerelle qui coupe (504) : la réservation relue dit l’issue inconnue, et rien ne repart', async () => {
+    monter({ superpdp: true })
+    const bouton = await deposer()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await act(async () => { bouton.click() })
+    faux.transmissions = [transmission({ etat: 'envoi', flux_id: null })]
+    await act(async () => { faux.resoudre?.({ data: null, error: { context: new Response('<html>délai</html>', { status: 504 }) } }) })
+    expect(screen.getByText(/Le serveur n’a pas répondu à temps : l’opération a pu aboutir quand même/)).toBeTruthy()
+    expect(screen.getAllByText('Issue inconnue').length).toBeGreaterThan(0)
+    expect(screen.queryByRole('button', { name: /Déposer sur|Envoyer par/ })).toBeNull()
   })
 })
 

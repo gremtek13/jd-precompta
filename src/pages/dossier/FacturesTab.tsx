@@ -147,9 +147,11 @@ export default function FacturesTab(props: Props) {
   const [editing, setEditing] = useState<FactureEmise | 'new' | null>(null)
   const [apercu, setApercu] = useState<FactureEmise | null>(null)
   const [avoirDe, setAvoirDe] = useState<FactureEmise | null>(null)
-  // L'IDENTIFIANT de la facture qu'on transmet, et non la facture : la fenêtre doit voir la ligne relue après un envoi
-  // (le numéro qu'a rendu Super PDP), pas celle du clic.
-  const [transmissionDe, setTransmissionDe] = useState<string | null>(null)
+  // La facture qu'on transmet, gardée AVEC son dossier : la fenêtre voit la ligne relue après un envoi (le numéro qu'a rendu Super
+  // PDP), pas celle du clic — et, la liste relue sans elle (la connexion coupée, une lecture partielle), celle qu'on a ouverte : la
+  // fenêtre reste, avec ce qu'elle vient de dire (relecture adverse du 12/12/2026 ; ouverte par son seul identifiant, elle se
+  // fermait, et l'issue inconnue d'un dépôt avec elle).
+  const [transmissionDe, setTransmissionDe] = useState<{ dossierId: string; facture: FactureEmise } | null>(null)
   // Les transmissions du dossier, pour dire où en est chaque facture ; la fenêtre relit celles de la sienne.
   const [transmissions, setTransmissions] = useState<TransmissionFacture[]>([])
   const [transmissionsIncompletes, setTransmissionsIncompletes] = useState<string | null>(null)
@@ -423,8 +425,10 @@ export default function FacturesTab(props: Props) {
     if (v === 'factures') load()
   }
 
-  // La facture qu'on transmet, telle que la liste l'a relue en dernier.
-  const transmise = transmissionDe ? factures.find((f) => f.id === transmissionDe) ?? null : null
+  // La facture qu'on transmet, telle que la liste l'a relue en dernier, sinon celle qu'on a ouverte.
+  const transmise = transmissionDe?.dossierId === dossierId
+    ? factures.find((f) => f.id === transmissionDe.facture.id) ?? transmissionDe.facture
+    : null
   const encaissee = encaissementsDe?.dossierId === dossierId
     ? factures.find((f) => f.id === encaissementsDe.facture.id) ?? encaissementsDe.facture
     : null
@@ -457,7 +461,7 @@ export default function FacturesTab(props: Props) {
     const entrees: EntreeDeMenuDeLigne[] = []
     const horsPlateforme = gestesOfferts && f.statut === 'validee' ? refusDuDestinataire(f) : null
     if (horsPlateforme != null) {
-      entrees.push({ cle: 'transmettre', libelle: 'Transmettre', onClick: () => setTransmissionDe(f.id), disabled: true, title: horsPlateforme })
+      entrees.push({ cle: 'transmettre', libelle: 'Transmettre', onClick: () => setTransmissionDe({ dossierId, facture: f }), disabled: true, title: horsPlateforme })
     }
     if (gestesOfferts && f.statut === 'validee' && f.type === 'facture') {
       // Refusée ou rejetée sur sa plateforme, elle s'annule par un avoir INTERNE : le geste le dit, et
@@ -607,8 +611,9 @@ export default function FacturesTab(props: Props) {
             motif={transmissionsIncompletes}
             technique={espace === 'cabinet'}
             consequence={
-              'Une facture peut paraître jamais transmise alors qu’elle l’a été, et aucune ne dit ce qui reste à déclarer de ses '
-              + 'encaissements. La fenêtre « Transmettre » relit celles de sa facture avant de proposer un envoi.'
+              'Une facture peut paraître jamais transmise alors qu’elle l’a été : seul le statut que Super PDP a posé sur une facture '
+              + 'se dit, et aucune ne dit ce qui reste à déclarer de ses encaissements. La fenêtre « Transmettre » relit celles de sa '
+              + 'facture avant de proposer un envoi.'
             }
           />
           <BandeauLecturePartielle
@@ -831,7 +836,10 @@ export default function FacturesTab(props: Props) {
                                 return pastille ? <span className="badge badge-neutral badge-une-ligne" title={pastille.titre}>{pastille.libelle}</span> : null
                               })()}
                               {f.statut === 'validee' && (() => {
-                                const courante = transmissionCourante(transmissions, f.id)
+                                // Lues en partie, les transmissions ne disent rien (relecture adverse du 12/12/2026) : la plus
+                                // ancienne lue dirait « Refusée au dépôt » d'une facture que la suivante, non lue, a fait accepter.
+                                // Le statut que Super PDP a posé sur la facture elle-même reste dit, plus bas.
+                                const courante = transmissionsIncompletes == null ? transmissionCourante(transmissions, f.id) : null
                                 // Partie par Super PDP, la facture a un cycle de vie que Super PDP rend (reçue, refusée par
                                 // l'acheteur, encaissée…) : il en dit plus que l'état de sa transmission.
                                 if (courante?.canal === 'superpdp' && f.superpdp_dernier_statut) {
@@ -914,7 +922,7 @@ export default function FacturesTab(props: Props) {
                                   `refusEmission`, démonstration rejouée, 04/12/2026) ne s'offre pas ici, il passe au menu « … »
                                   comme entrée refusée, sa raison écrite (`entreesDuMenu`). */}
                               {gestesOfferts && f.statut === 'validee' && refusDuDestinataire(f) == null && (
-                                <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe(f.id)}>Transmettre</button>
+                                <button className="btn btn-outline btn-sm" onClick={() => setTransmissionDe({ dossierId, facture: f })}>Transmettre</button>
                               )}
                               <MenuDeLigne
                                 libelle={`Autres gestes de la facture ${f.numero ?? ''}`.trim()}
