@@ -190,6 +190,11 @@ export default function AccesTab({
   const [lienEnCours, setLienEnCours] = useState<string | null>(null)
   // Ce que le dernier envoi a donné, avec l'adresse VISÉE au clic (pas celle d'une ligne relue depuis).
   const [avisLien, setAvisLien] = useState<{ envoye: boolean; texte: string } | null>(null)
+  // Le retrait d'un accès : son verrou, l'accès dont la suppression est en vol (tous les « Retirer » attendent), et son refus,
+  // dit sous la liste.
+  const retraitEnCours = useRef(false)
+  const [retraitDe, setRetraitDe] = useState<string | null>(null)
+  const [erreurRetrait, setErreurRetrait] = useState<string | null>(null)
 
   // Rend la liste lue (nulle si une lecture plus récente l'a dépassée) : la création y retrouve l'accès qu'elle vient d'ouvrir.
   async function load(): Promise<{ lignes: AccesLu[]; complete: boolean } | null> {
@@ -541,17 +546,29 @@ export default function AccesTab({
         ? ` Ses droits ${enumeration(droitsTenus)} partent avec lui : un nouvel accès n'en a pas, il faudra les recocher.`
         : ''),
     )) return
-    // Le `load()` qui suit montre normalement l'échec (la ligne réapparaît) — sauf quand il échoue
-    // pour la MÊME raison, et la liste se vide alors au lieu de garder sa ligne : l'écran dirait
-    // « aucun accès » précisément quand l'accès est toujours là.
-    const { data: retire, error: erreurRetrait } = await supabase.from('memberships').delete().eq('id', row.id).select('id').maybeSingle()
-    const deleteError = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    if (deleteError) {
-      setError(messageErreur(deleteError, "L'accès n'a pas pu être retiré."))
-      return
+    // Le verrou du retrait, posé après la question (un refus n'en pose aucun) et avant l'appel : deux clics du même geste
+    // lançaient deux suppressions, et la seconde, qui ne trouve plus la ligne, disait « changé depuis, ou refusé » d'un accès
+    // que la première venait de retirer. Relâché APRÈS la relecture.
+    if (retraitEnCours.current) return
+    retraitEnCours.current = true
+    setRetraitDe(row.id)
+    setErreurRetrait(null)
+    try {
+      // Le `load()` qui suit montre normalement l'échec (la ligne réapparaît) — sauf quand il échoue
+      // pour la MÊME raison, et la liste se vide alors au lieu de garder sa ligne : l'écran dirait
+      // « aucun accès » précisément quand l'accès est toujours là.
+      const { data: retire, error: refusDuRetrait } = await supabase.from('memberships').delete().eq('id', row.id).select('id').maybeSingle()
+      const deleteError = refusDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (deleteError) {
+        // Sous la liste, où le geste a été fait : sous le formulaire de création, il passait pour un refus de la création.
+        setErreurRetrait(`L'accès de ${row.email ?? 'ce compte'} n'a pas été retiré : ${messageErreur(deleteError, 'refus de la base.')}`)
+        return
+      }
+      await load()
+    } finally {
+      retraitEnCours.current = false
+      setRetraitDe(null)
     }
-    setError(null)
-    load()
   }
 
   const adresseCollecte = adresseDeCollecte(codeEmail)
@@ -720,6 +737,7 @@ export default function AccesTab({
       )}
       {relecture && !chargement && <p className="muted" role="status">Relecture de la liste des accès : les cases attendent son retour.</p>}
       {erreurDroits && <p className="error-text" role="alert">{typo(erreurDroits)}</p>}
+      {erreurRetrait && <p className="error-text" role="alert">{typo(erreurRetrait)}</p>}
       {avisLien && (avisLien.envoye
         ? <p role="status">{typo(avisLien.texte)}</p>
         : <p className="error-text" role="alert">{typo(avisLien.texte)}</p>)}
@@ -788,7 +806,9 @@ export default function AccesTab({
                           {lienEnCours === r.id ? 'Envoi du lien…' : 'Envoyer un lien de réinitialisation'}
                         </button>
                       )}
-                      <button className="btn btn-danger btn-sm" onClick={() => revoke(r)}>Retirer</button>
+                      <button className="btn btn-danger btn-sm" disabled={retraitDe !== null} onClick={() => { void revoke(r) }}>
+                        {retraitDe === r.id ? 'Retrait…' : 'Retirer'}
+                      </button>
                     </td>
                   </tr>
                 )

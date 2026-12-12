@@ -42,7 +42,7 @@ export function avisDeLAccesCree(adresse: string, compte: CompteDeLaCreation): s
   if (compte === 'cree') return `L'accès de ${adresse} est créé : communiquez-lui le mot de passe initial que vous avez saisi.`
   if (compte === 'existant') {
     return `L'accès de ${adresse} est créé. Cette adresse avait déjà un compte : le client garde son mot de passe actuel, `
-      + "et celui saisi ici n'a pas été posé — ne le lui communique pas. S'il ne s'en souvient plus, envoyez-lui un lien "
+      + "et celui saisi ici n'a pas été posé — ne le lui communiquez pas. S'il ne s'en souvient plus, envoyez-lui un lien "
       + `depuis la liste des accès (${BOUTON_DU_LIEN}).`
   }
   return `L'accès de ${adresse} est créé, mais la réponse ne dit pas si cette adresse avait déjà un compte : le mot de `
@@ -56,7 +56,7 @@ export function avisDuMembreAjoute(adresse: string, compte: CompteDeLaCreation):
   const recours = "« Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre."
   if (compte === 'existant') {
     return `${adresse} a rejoint l'équipe. Cette adresse avait déjà un compte : la personne garde son mot de passe `
-      + "actuel, et celui saisi ici n'a pas été posé — ne le lui communique pas. Si elle ne s'en souvient plus, "
+      + "actuel, et celui saisi ici n'a pas été posé — ne le lui communiquez pas. Si elle ne s'en souvient plus, "
       + recours
   }
   return `${adresse} a rejoint l'équipe, mais la réponse ne dit pas si cette adresse avait déjà un compte : le mot de `

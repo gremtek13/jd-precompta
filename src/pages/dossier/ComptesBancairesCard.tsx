@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { COMPTES_BANCAIRES_PREVUS, dateDite } from '../../lib/comptesBancaires'
 import {
   ceQuiResteModifiable, changements, compteDuPlanDit, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification,
-  avertissementDuSoldeHorsDesComptes, jugerLaCreation, jugerLaModification, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDe, type SaisieDeLaFiche,
+  avertissementDuSoldeHorsDesComptes, jugerLaCreation, jugerLaModification, regleDuComptePropreDite, retraitDuCompte, saisieDuCompte, saisieNeuve, usageDe, type SaisieDeLaFiche,
 } from '../../lib/ficheDesComptesBancaires'
 import {
   corrigerLeCompte, creerLeCompte, lireLaFiche, retirerLeCompte, type Issue, type LectureDeLaFiche,
@@ -149,8 +149,7 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
       <h3 style={{ marginTop: 0 }}>Comptes bancaires</h3>
       <p className="muted" style={{ marginTop: -8 }}>
         Les comptes bancaires professionnels du dossier : chaque relevé s’importe sous le sien, dans l’onglet Banque. Le compte
-        principal suit le compte de banque du plan ({plan.banque}) ; un autre compte tient son propre compte 512, depuis le
-        1er janvier 2026 au plus tôt — l’exercice 2025 se valide avec le seul compte de banque du principal.
+        principal suit le compte de banque du plan ({plan.banque}) ; {regleDuComptePropreDite(exercices)}
       </p>
       {lecture === null && <p className="muted">Chargement…</p>}
       {lecture?.etat === 'illisible' && (

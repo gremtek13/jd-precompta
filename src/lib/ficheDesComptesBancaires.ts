@@ -98,6 +98,19 @@ export function premiereAnneeOuverte(exercices: ExercicesValidesLus): number | n
   return Math.max(PREMIERE_ANNEE_DU_COMPTE_PROPRE, ...exercices.annees.map((a) => a + 1))
 }
 
+/** La règle de la date du compte propre, telle que la carte la dit : ses DEUX conditions (MCB-Q7 et MCB6-Q2), tirées des
+ *  constantes et de `premiereAnneeOuverte`, jamais recopiées ; l'année de CE dossier dite quand ses exercices validés sont lus
+ *  en entier et la repoussent, tue sinon (une lecture en cours ou illisible ne dit rien du dossier). */
+export function regleDuComptePropreDite(exercices: ExercicesValidesLus | null): string {
+  const regle = `un autre compte tient son propre compte 512 depuis le 1er janvier ${PREMIERE_ANNEE_DU_COMPTE_PROPRE} au plus tôt, `
+    + `et après le dernier exercice validé du dossier — l’exercice ${PREMIERE_ANNEE_DU_COMPTE_PROPRE - 1} se valide avec le seul `
+    + 'compte de banque du principal.'
+  const ouverte = exercices === null ? null : premiereAnneeOuverte(exercices)
+  return ouverte !== null && ouverte > PREMIERE_ANNEE_DU_COMPTE_PROPRE
+    ? `${regle} Pour ce dossier : le 1er janvier ${ouverte} au plus tôt.`
+    : regle
+}
+
 /** Les comptes des rôles du plan du dossier, dans l'ordre du catalogue — celui où la garde de la base les cherche. */
 export function comptesDesRolesDuPlan(plan: PlanComptable): CompteDUnRole[] {
   return [...ROLES_COMPTABLES].sort((a, b) => a.ordre - b.ordre).map((r) => ({ role: r.role, compte: plan[r.role] }))

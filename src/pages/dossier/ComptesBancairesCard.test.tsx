@@ -213,6 +213,9 @@ describe('MCB6-Q2 : le compte propre ne part pas d’un exercice validé', () =>
     monter()
     fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
     expect((screen.getByLabelText(/^Qu’il tient depuis/) as HTMLInputElement).value).toBe('2027')
+    // La phrase de la carte dit la seconde condition de la règle, et l'année de ce dossier (tirée du module).
+    expect(carte().textContent).toContain('et après le dernier exercice validé du dossier')
+    expect(carte().textContent).toContain('Pour ce dossier : le 1er janvier 2027 au plus tôt.')
     fireEvent.change(screen.getByLabelText(/^Nom du compte/), { target: { value: 'Compte pro 3' } })
     fireEvent.change(screen.getByLabelText('Ouvert le'), { target: { value: '2026-02-01' } })
     expect(bouton('Créer le compte').disabled).toBe(false)

@@ -1709,7 +1709,12 @@ describe('la case « Ventes » et la source des ventes du dossier (étape VF8d)'
       + 'leurs ventes — un réglage que le chef du cabinet posera dans l’onglet Informations, où il ne s’offre pas encore : '
       + 'd’ici là, elle ne se coche pas, et un accès qui la porte déjà se décoche.')
     expect(raisonDuReglageIllisible('le dossier n’a pas été trouvé')).toBe('La source des ventes de ce dossier ne se lit pas '
-      + '(le dossier n’a pas été trouvé) : la case « Ventes » ne se coche ni ne se décoche d’ici. Recharge la page pour la relire.')
+      + '(le dossier n’a pas été trouvé) : la case « Ventes » ne se coche ni ne se décoche d’ici. Rechargez la page pour la relire.')
+    // L'onglet Accès est au cabinet, qui se vouvoie (NEUF-Q4 (A)) : les trois raisons d'une ligne illisible le vouvoient.
+    for (const raison of [raisonDuReglageIllisible('x'), raisonDuModeIllisible('x'), raisonDuStatutIllisible('x')]) {
+      expect(raison).toMatch(/Rechargez la page pour l[ae] relire\.$/)
+      expect(raison).not.toMatch(/Recharge la page/)
+    }
     expect(phraseDuReglage(BASCULE)).toBe(CE_QUE_COMPTENT_SES_FACTURES)
     expect(phraseDuReglage(NON_BASCULE)).toBe(raisonDuDossierNonBascule(BASCULE_OFFERTE))
     expect(phraseDuReglage(ILLISIBLE)).toBe(raisonDuReglageIllisible('lecture refusée'))

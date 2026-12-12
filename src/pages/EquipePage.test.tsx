@@ -166,7 +166,7 @@ describe('EquipePage — ce que l’écran dit d’un membre ajouté', () => {
     expect(autres).toEqual([])
     expect(texte).toContain("nouvelle@cabinet-fictif.fr a rejoint l'équipe.")
     expect(texte).toContain('la personne garde son mot de passe actuel')
-    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
+    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communiquez pas")
     expect(texte).toContain('« Mot de passe oublié »')
     expect(texte).not.toContain('communique-lui')
     // Le formulaire s'est refermé sur l'ajout réussi : l'avis vit sur la page.

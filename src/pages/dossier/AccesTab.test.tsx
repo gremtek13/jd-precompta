@@ -449,6 +449,26 @@ describe('retirer un accès client : on demande avant, on dit après', () => {
     expect(screen.getByText(/permission denied/)).toBeTruthy()
   })
 
+  it('deux clics sur « Retirer » dans le même geste ne retirent qu’une fois', async () => {
+    // Le second retrait ne trouverait plus la ligne : la base ne rendrait rien, et l'écran dirait « changé depuis, ou refusé »
+    // d'un accès pourtant retiré par le premier.
+    monter()
+    const ligne = (await screen.findByText('client@exemple.fr')).closest('tr')
+    if (!ligne) throw new Error('ligne de l’accès introuvable')
+    const retirer = within(ligne).getByRole('button', { name: /^Retirer$/ })
+    await act(async () => { retirer.click(); retirer.click() })
+    expect(faux.suppressions).toBe(1)
+  })
+
+  it('le refus d’un retrait se dit sous la liste des accès, pas sous le formulaire de création', async () => {
+    faux.erreurSuppression = { message: 'permission denied' }
+    monter()
+    await cliquerRetirer()
+    const refus = screen.getByText(/permission denied/)
+    expect(refus.closest('form')).toBeNull()
+    expect(refus.getAttribute('role')).toBe('alert')
+  })
+
   it('retire sans rien dire quand tout se passe bien', async () => {
     monter()
     await cliquerRetirer()
@@ -923,7 +943,7 @@ describe('AccesTab — ce que l’écran dit d’un accès créé', () => {
     expect(autres).toEqual([])
     expect(texte).toContain("L'accès de ancien@exemple.fr est créé.")
     expect(texte).toContain('le client garde son mot de passe actuel')
-    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
+    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communiquez pas")
     expect(texte).not.toContain('communique-lui')
     // Le bouton que l'avis nomme existe, sur la ligne de l'accès relu.
     expect(texte).toContain(typo('« Envoyer un lien de réinitialisation »'))
@@ -1262,7 +1282,7 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     const [texte, ...autres] = avisDeCreation()
     expect(autres).toEqual([])
     expect(texte).toContain("L'accès de ancien@exemple.fr est créé.")
-    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communique pas")
+    expect(texte).toContain("celui saisi ici n'a pas été posé — ne le lui communiquez pas")
     expect(screen.getByText('ancien@exemple.fr').closest('tr')).toBeTruthy()
     expect(screen.getByLabelText<HTMLInputElement>('Email du client').value).toBe('')
   })
@@ -1319,6 +1339,20 @@ describe('AccesTab — rattacher un compte que ce cabinet ne connaît pas, ou pl
     expect(await screen.findByText(REFUS)).toBeTruthy()
     expect(fenetre()).toBeNull()
     expect(faux.appels).toHaveLength(1)
+  })
+
+  // Relecture adverse du 12/12/2026 : depuis ce jour, un compte de l'équipe d'un cabinet se refuse dès le PREMIER appel, sans
+  // marqueur, même connu du cabinet. Le refus se dit tel quel, sans fenêtre, sans avis de création, et rien du mot de passe.
+  it('un compte de l’équipe refusé au premier appel : le refus se dit, sans fenêtre ni avis, et le mot de passe ne s’affiche nulle part', async () => {
+    await soumettre('collegue@exemple.fr')
+    await act(async () => { faux.resoudre?.(refusHttp({ error: PARTICULIER })) })
+    expect(await screen.findByText(PARTICULIER)).toBeTruthy()
+    expect(fenetre()).toBeNull()
+    expect(avisDeCreation()).toEqual([])
+    expect(faux.appels).toHaveLength(1)
+    expect(document.body.textContent).not.toContain(MOT_DE_PASSE)
+    expect(screen.getByLabelText<HTMLInputElement>('Mot de passe initial').type).toBe('password')
+    expect(faux.appelsLien).toEqual([])
   })
 
   it('un marqueur qui n’est pas le booléen true n’ouvre rien', async () => {

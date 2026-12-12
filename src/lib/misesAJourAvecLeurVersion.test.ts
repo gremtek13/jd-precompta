@@ -47,10 +47,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
     nombre: 2,
     raison: 'à traiter (hors du dossier) : la charte du cabinet (classe a) et le retrait de son logo (classe b)',
   },
-  'pages/EquipePage.tsx': {
-    nombre: 1,
-    raison: 'à traiter : le rôle d’un membre de l’équipe (classe b) — la relecture qui suit montre la base, mais le refus muet ne se dit pas',
-  },
   'pages/SuperAdminPage.tsx': {
     nombre: 1,
     raison: 'à traiter (super-administrateur) : les plafonds de l’assistant d’un cabinet (classe a)',
@@ -67,7 +63,6 @@ const EXCEPTIONS_SUPPRESSIONS: Record<string, { nombre: number; raison: string }
   'lib/suppressionDossier.ts': { nombre: 1, raison: 'classe c : la suppression d’un dossier, que son bilan relit table par table après coup (lib/bilanSuppression.ts)' },
   'pages/dossier/EcrituresTab.tsx': { nombre: 4, raison: 'classe c : le brouillon d’un exercice purgé avant sa réécriture — plusieurs lignes, zéro quand rien n’était écrit, et la relecture qui suit le montre' },
   'pages/dossier/BalanceCard.tsx': { nombre: 1, raison: 'classe c : les à-nouveaux d’un dossier, plusieurs lignes, relus aussitôt par la carte' },
-  'pages/EquipePage.tsx': { nombre: 1, raison: 'à traiter : l’assignation d’un membre à un dossier, retirée dans une alternative avec son insertion (la relecture qui suit la montre)' },
   'pages/dossier/SupplementsTab.tsx': { nombre: 2, raison: 'à traiter (hors BNC) : le retrait d’un supplément et d’un compte courant d’associé, comme ses mises à jour' },
 }
 

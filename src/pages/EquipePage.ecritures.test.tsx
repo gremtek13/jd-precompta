@@ -11,6 +11,12 @@ import type { CabinetAdmin, Dossier, DossierAssignation } from '../lib/types'
 const faux = vi.hoisted(() => ({
   assignations: [] as DossierAssignation[],
   refus: null as string | null,
+  // Les écritures parties (insertions et suppressions), et un retrait que la RLS écarte sans erreur : aucune ligne rendue.
+  ecritures: 0,
+  retraitSansLigne: false,
+  // Le rôle d'un membre : une mise à jour que la base écarte sans erreur (aucune ligne écrite).
+  roles: [] as unknown[],
+  roleSansLigne: false,
 }))
 
 vi.mock('../lib/supabase', async () => {
@@ -19,13 +25,15 @@ vi.mock('../lib/supabase', async () => {
     supabase: {
       from: (table: string) => {
         const c: Record<string, unknown> = {}
-        let operation: 'select' | 'insert' | 'delete' = 'select'
+        let operation: 'select' | 'insert' | 'delete' | 'update' = 'select'
         let insertion: Record<string, unknown> = {}
         const predicats: ReturnType<typeof predicatEq>[] = []
         Object.assign(c, {
           select: () => c,
+          maybeSingle: () => c,
           insert: (valeur: Record<string, unknown>) => { operation = 'insert'; insertion = valeur; return c },
           delete: () => { operation = 'delete'; return c },
+          update: (valeur: Record<string, unknown>) => { operation = 'update'; faux.roles.push(valeur); return c },
           eq: (colonne: string, valeur: unknown) => {
             if (colonne !== 'cabinet_id') predicats.push(predicatEq(colonne, valeur))
             return c
@@ -34,11 +42,17 @@ vi.mock('../lib/supabase', async () => {
           range: () => c,
           then: (suite: (r: unknown) => unknown) => {
             if (operation !== 'select') {
+              faux.ecritures += 1
+              if (operation === 'update') {
+                return Promise.resolve({ data: faux.roleSansLigne ? null : { user_id: 'u-comptable' }, error: null }).then(suite)
+              }
+              if (operation === 'delete' && faux.retraitSansLigne) return Promise.resolve({ data: null, error: null }).then(suite)
               // Refusée, l'écriture n'applique rien : la relecture rend la case telle qu'elle est restée.
               if (faux.refus) return Promise.resolve({ data: null, error: { message: faux.refus } }).then(suite)
               if (operation === 'delete') {
                 const visees = filtrer(faux.assignations, predicats)
                 faux.assignations = faux.assignations.filter((a) => !visees.includes(a))
+                return Promise.resolve({ data: visees[0] ? { id: visees[0].id } : null, error: null }).then(suite)
               } else {
                 faux.assignations = [...faux.assignations, {
                   id: `a-${faux.assignations.length + 1}`, dossier_id: String(insertion.dossier_id), user_id: String(insertion.user_id),
@@ -80,6 +94,10 @@ const assignation = (): DossierAssignation => ({ id: 'a-1', dossier_id: 'd1', us
 beforeEach(() => {
   faux.assignations = []
   faux.refus = null
+  faux.ecritures = 0
+  faux.retraitSansLigne = false
+  faux.roles = []
+  faux.roleSansLigne = false
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -122,5 +140,54 @@ describe('EquipePage — une assignation refusée se dit', () => {
     expect(alerte).not.toHaveBeenCalled()
     expect(faux.assignations.map((a) => a.dossier_id)).toEqual(['d1'])
     expect((screen.getByRole('checkbox', { name: 'Dossier fictif' }) as HTMLInputElement).checked).toBe(true)
+  })
+})
+
+describe('EquipePage — relecture adverse du 12/12/2026', () => {
+  it('deux clics sur une case d’assignation dans le même geste n’écrivent qu’une fois', async () => {
+    // Le second partait sur l'état d'avant le premier : une seconde insertion, que l'unicité refuse — et l'écran disait
+    // « n'a pas pu être ajoutée » d'une assignation pourtant faite.
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const gerer = await screen.findByRole('button', { name: /dossiers? — gérer/ })
+    await act(async () => { gerer.click() })
+    const caseDossier = screen.getByRole('checkbox', { name: 'Dossier fictif' })
+    await act(async () => { fireEvent.click(caseDossier); fireEvent.click(caseDossier) })
+    expect(faux.ecritures).toBe(1)
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
+  it('un retrait d’assignation que la base écarte sans erreur (aucune ligne retirée) se dit', async () => {
+    faux.assignations = [assignation()]
+    faux.retraitSansLigne = true
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const caseDossier = await cocherLeDossier()
+    expect(alerte).toHaveBeenCalledTimes(1)
+    expect(String(alerte.mock.calls[0][0])).toMatch(/^L’assignation n’a pas pu être retirée : /)
+    expect(caseDossier.checked).toBe(true)
+  })
+
+  it('un changement de rôle que la base n’écrit pas (aucune ligne rendue) se dit, au lieu d’un retour muet', async () => {
+    faux.roleSansLigne = true
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const choix = await screen.findByRole('combobox', { name: /^Rôle actuel/ })
+    await act(async () => { fireEvent.change(choix, { target: { value: 'comptable_en_chef' } }) })
+    expect(faux.roles).toEqual([{ role: 'comptable_en_chef' }])
+    expect(alerte).toHaveBeenCalledTimes(1)
+    expect(String(alerte.mock.calls[0][0])).toMatch(/^Le rôle de comptable@exemple\.test n’a pas été changé : /)
+  })
+
+  it('le mot de passe saisi, en clair, ne reste pas dans la fenêtre après « Annuler »', async () => {
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    await screen.findByRole('button', { name: /dossiers? — gérer/ })
+    await act(async () => { screen.getByRole('button', { name: '+ Ajouter un membre' }).click() })
+    fireEvent.change(screen.getByLabelText('Email'), { target: { value: 'nouveau@exemple.test' } })
+    fireEvent.change(screen.getByLabelText('Mot de passe'), { target: { value: 'Secret-2026!x' } })
+    await act(async () => { screen.getByRole('button', { name: 'Annuler' }).click() })
+    expect(screen.queryByText(/Secret-2026/)).toBeNull()
+    await act(async () => { screen.getByRole('button', { name: '+ Ajouter un membre' }).click() })
+    expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Email') as HTMLInputElement).value).toBe('')
   })
 })
