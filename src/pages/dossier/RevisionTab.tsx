@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { anneeDe, anneeEtMoisEcoules, aujourdHuiAParis, formatDate, premierJourDuMoisCourant } from '../../lib/format'
 import type { ModeleComptable } from '../../lib/engagement'
 import type { PlanComptable } from '../../lib/planComptable'
@@ -511,6 +512,8 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     setCycleOccupe(true)
     setErreurCycle(null)
     let ecrite = false
+    // Les notes du journal d'avant le geste : seule leur différence dit, après une coupure, si la note est partie.
+    const dejaLues = new Set((lecture?.journal ?? []).map((n) => n.id))
     try {
       const { error } = await supabase.rpc('noter_revision', argumentsDeNoterRevision(dossierId, annee, cycle, nature, texte))
       if (error) {
@@ -518,7 +521,18 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       } else {
         ecrite = true
       }
-      setLecture(await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId)))
+      const relue = await lireLaRevision(dossierId, ventesParLesFactures, modele.plan, lireLesLecturesPartagees(dossierId))
+      setLecture(relue)
+      // UNE RÉPONSE PERDUE NE LAISSE PAS LA NOTE AU FORMULAIRE (relecture adverse du 12/12/2026) : le journal ne se corrige ni ne se
+      // retire, et la base ne refuse pas une note en double — la saisie gardée, un second clic l'aurait écrite deux fois. Le journal
+      // relu en entier tranche : la même note (exercice, cycle, nature, texte) qui n'y était pas, la note est écrite, la saisie se
+      // vide, sans refus à dire ; sinon rien n'est parti, la coupure se dit et la saisie reste pour un nouvel essai. Un journal lu en
+      // partie ne tranche rien : les gestes ne sont alors plus offerts (le bandeau le dit).
+      if (error && estUneCoupureDuReseau(error)
+        && relue.journal.some((n) => !dejaLues.has(n.id) && n.annee === annee && n.cycle === cycle && n.nature === nature && n.texte === texte)) {
+        ecrite = true
+        setErreurCycle(null)
+      }
     } finally {
       cycleEnCours.current = false
       setCycleOccupe(false)
@@ -604,8 +618,11 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     setPermanentOccupe(true)
     setErreurPermanent(null)
     let ecrite = false
+    const envoyee = argumentsDeConsigner(dossierId, saisie, remplaceId)
+    // Les entrées d'avant le geste : seule leur différence dit, après une coupure, si l'entrée est partie.
+    const dejaLues = new Set((lecture?.permanent.lignes ?? []).map((e) => e.id))
     try {
-      const { error } = await supabase.rpc('consigner_au_dossier_permanent', argumentsDeConsigner(dossierId, saisie, remplaceId))
+      const { error } = await supabase.rpc('consigner_au_dossier_permanent', envoyee)
       if (error) {
         setErreurPermanent({ geste: 'consigner', entreeId: null, message: messageErreur(error, 'L’entrée n’a pas pu être consignée.') })
       } else {
@@ -616,6 +633,20 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       // vu ce que l'écran n'avait pas lu (une autre version consignée, l'entrée retirée depuis).
       const relu = await lireLePermanent(dossierId)
       setLecture((avant) => (avant === null ? avant : { ...avant, permanent: relu }))
+      // UNE RÉPONSE PERDUE NE LAISSE PAS L'ENTRÉE AU PANNEAU (relecture adverse du 12/12/2026) : une entrée NEUVE ne se refuse pas en
+      // double (aucune version à remplacer), et sa copie ne s'efface plus de l'historique. Le dossier permanent relu en entier
+      // tranche : la même entrée (nature, titre, texte, citation, validité, version remplacée) qui n'y était pas, elle est écrite,
+      // le panneau se ferme ; sinon rien n'est parti, la coupure se dit et la saisie reste pour un nouvel essai.
+      if (error && estUneCoupureDuReseau(error) && relu.complete && relu.lignes.some((e) => !dejaLues.has(e.id)
+        && e.nature === envoyee.p_nature && e.titre === envoyee.p_titre && e.texte === envoyee.p_texte
+        && (e.piece_id?.toLowerCase() ?? null) === ((envoyee.p_citation as { piece_id?: string } | null)?.piece_id?.toLowerCase() ?? null)
+        && (e.document_id?.toLowerCase() ?? null) === ((envoyee.p_citation as { document_id?: string } | null)?.document_id?.toLowerCase() ?? null)
+        && e.valable_du === envoyee.p_valable_du && e.valable_jusqu_au === envoyee.p_valable_jusqu_au
+        && e.remplace_id === envoyee.p_remplace_id)) {
+        ecrite = true
+        permanentModifie.current = false
+        setErreurPermanent(null)
+      }
     } finally {
       permanentEnCours.current = false
       setPermanentOccupe(false)

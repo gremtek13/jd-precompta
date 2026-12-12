@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import RevisionTab from './RevisionTab'
 import PanneauDroit, { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
@@ -283,7 +283,7 @@ describe('RevisionTab — rien avant d’avoir lu, rien sur une lecture partiell
     dossier2025()
     faux.refusees.add('revision_preuves')
     rendre()
-    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
+    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*code inconnu\)/)).toBeDefined()
     expect(screen.queryByRole('button', { name: /Ouvrir le compte/ })).toBeNull()
     expect(screen.queryByText('à justifier')).toBeNull()
   })
@@ -1061,6 +1061,47 @@ describe('RevisionTab — le journal, la revue du chef, la mémoire', () => {
     expect(champ('Note').value).toBe('')
     // Quelque chose est fait, rien n'est conclu : le cycle est « en cours ».
     expect(await within(cycle('Trésorerie')).findByText('en cours')).toBeDefined()
+  })
+
+  // Relecture adverse de la révision (12/12/2026) : le journal d'un cycle ne se corrige ni ne se retire, et `noter_revision` ne refuse
+  // pas un doublon. Une réponse perdue après l'écriture laissait la note au formulaire, le bouton offert : un second clic, sur le
+  // journal relu qui montrait déjà la note, l'écrivait une seconde fois — pour toujours.
+  it('une réponse perdue APRÈS l’écriture de la note : le journal relu la montre, la saisie est vidée, aucune seconde note ne part', async () => {
+    dossier2025()
+    faux.reponseRpc = async (nom, args) => {
+      await rpcCommeLaBase(nom, args)
+      return { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    }
+    rendre()
+    await ouvrirCycle('Trésorerie')
+    saisir('Nature de la note', 'echange_direction')
+    saisir('Note', 'La cliente confirme l’absence d’espèces.')
+    await act(async () => { bouton('Ajouter au journal').click() })
+    await waitFor(() => expect(texte(volet())).toContain('Journal du cycle (1)'))
+    expect(champ('Note').value).toBe('')
+    expect(texte(volet())).not.toMatch(/Failed to fetch/)
+    await act(async () => { bouton('Ajouter au journal').click() })
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  it('une réponse perdue AVANT l’écriture de la note : la saisie reste, le journal relu ne montre rien, la coupure se dit et un nouvel essai part', async () => {
+    dossier2025()
+    let perdue = true
+    faux.reponseRpc = async (nom, args) => {
+      if (perdue) { perdue = false; return { data: null, error: { message: 'TypeError: Load failed' } } }
+      return rpcCommeLaBase(nom, args)
+    }
+    rendre()
+    await ouvrirCycle('Trésorerie')
+    saisir('Nature de la note', 'travail')
+    saisir('Note', 'Rapprochement refait.')
+    await act(async () => { bouton('Ajouter au journal').click() })
+    await within(volet()).findByText(/connexion à internet s’est coupée/)
+    expect(texte(volet())).not.toMatch(/Load failed/)
+    expect(champ('Note').value).toBe('Rapprochement refait.')
+    await act(async () => { bouton('Ajouter au journal').click() })
+    expect(faux.appels).toHaveLength(2)
+    await waitFor(() => expect(texte(volet())).toContain('Journal du cycle (1)'))
   })
 
   it('le verrou du journal : trois clics dans le même `act` n’envoient qu’une note', async () => {

@@ -39,6 +39,8 @@ const faux = vi.hoisted(() => ({
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   // La réponse de la base au prochain appel : un refus en clair, ou rien.
   refus: null as string | null,
+  // La base ÉCRIT, mais la réponse se perd (« Failed to fetch ») : le cas qu'un refus ne joue pas.
+  reponsePerdue: false,
   // Retient l'appel à la base lui-même : le geste est alors EN COURS d'écriture.
   retenirRpc: false,
   relacherRpc: null as null | (() => void),
@@ -86,6 +88,7 @@ vi.mock('../../lib/supabase', () => {
     faux.rpcs.push({ nom, args })
     if (faux.refus) return Promise.resolve({ data: null, error: { message: faux.refus } })
     appliquer(nom, args)
+    if (faux.reponsePerdue) return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' } })
     return Promise.resolve({ data: null, error: null })
   }
   return {
@@ -150,6 +153,7 @@ beforeEach(() => {
   faux.demandes = []
   faux.rpcs = []
   faux.refus = null
+  faux.reponsePerdue = false
   faux.retenirRpc = false
   faux.relacherRpc = null
   faux.compteur = 0
@@ -502,6 +506,36 @@ describe('saisir une opération', () => {
     expect(faux.demandes).toEqual([D, D])
   })
 
+  // Relecture adverse de la caisse du cabinet (12/12/2026) : la base avait ÉCRIT, la réponse s'est perdue, et la saisie restait au
+  // formulaire, le bouton offert — un second clic, sur la caisse relue qui montrait déjà l'opération, la saisissait une seconde
+  // fois. Comme la fiche d'une pièce (`ReglementParLaCaisse`), la saisie se vide : un nouvel essai se ressaisit, caisse sous les yeux.
+  it('une réponse perdue après l’écriture : la caisse relue montre l’opération, et la saisie ne reste pas offerte à un second clic', async () => {
+    rendre()
+    await attendreLaLecture()
+    remplirLeFormulaire({ nature: 'apport', date: '2026-03-12', montant: '60' })
+    faux.reponsePerdue = true
+    await act(async () => { bouton('Enregistrer').click() })
+    await screen.findByRole('alert')
+    // La caisse relue montre l'apport écrit...
+    expect(ligneDeLaCaisse(/^Apport en caisse/)).toBeTruthy()
+    expect(faux.rpcs).toHaveLength(1)
+    // ... et le formulaire n'offre plus la même saisie.
+    expect((screen.getByLabelText(/^Montant/) as HTMLInputElement).value).toBe('')
+    expect(bouton('Enregistrer').disabled).toBe(true)
+    await act(async () => { bouton('Enregistrer').click() })
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
+  it('un refus rendu garde la saisie (à corriger), seule la coupure la vide', async () => {
+    rendre()
+    await attendreLaLecture()
+    remplirLeFormulaire({ nature: 'apport', date: '2026-03-12', montant: '60' })
+    faux.refus = 'Cette opération a été retirée ou remplacée depuis ta lecture : relis ta caisse.'
+    await act(async () => { bouton('Enregistrer').click() })
+    await screen.findByRole('alert')
+    expect((screen.getByLabelText(/^Montant/) as HTMLInputElement).value).toBe('60')
+  })
+
   it('une relecture qui échoue après l’écriture le dit : plus de solde, plus de geste', async () => {
     rendre()
     await attendreLaLecture()
@@ -612,6 +646,17 @@ describe('saisir un mois', () => {
     const alerte = await screen.findByText(/connexion à internet/)
     expect(alerte.textContent).not.toMatch(/Load failed|rien n’est écrit/)
     expect(alerte.textContent).toContain('peut-être enregistré')
+  })
+
+  it('une réponse perdue après l’écriture du mois : la saisie du mois ne reste pas offerte à un second clic', async () => {
+    await ouvrirLeMois()
+    ligne(1, { nature: 'apport', date: '2026-03-12', montant: '40' })
+    faux.reponsePerdue = true
+    await act(async () => { bouton(/^Enregistrer le mois/).click() })
+    await screen.findByText(/connexion à internet/)
+    expect(faux.rpcs).toHaveLength(1)
+    expect((screen.getByLabelText('Montant de la ligne 1') as HTMLInputElement).value).toBe('')
+    expect(bouton(/^Enregistrer le mois/).disabled).toBe(true)
   })
 
   it('le montant illisible se dit au cabinet en le vouvoyant', async () => {
