@@ -290,10 +290,10 @@ describe('RevisionTab, revue analytique — rien avant d’avoir lu, rien sur un
   })
 
   it.each([
-    ['revision_seuils', /Les seuils de signification n'ont pas pu être lus en entier \(.*permission denied\)/],
-    ['revision_explications', /Les explications de la revue analytique n'ont pas pu être lues en entier \(.*permission denied\)/],
-    ['references_annuelles', /Les repères annuels de l’onglet Estimation n'ont pas pu être lus en entier \(.*permission denied\)/],
-    ['references_postes_annuels', /Les repères par poste de l’onglet Estimation n'ont pas pu être lus en entier \(.*permission denied\)/],
+    ['revision_seuils', /Les seuils de signification n'ont pas pu être lus en entier \(.*la base n’a pas rendu la suite de la liste, code inconnu\)/],
+    ['revision_explications', /Les explications de la revue analytique n'ont pas pu être lues en entier \(.*la base n’a pas rendu la suite de la liste, code inconnu\)/],
+    ['references_annuelles', /Les repères annuels de l’onglet Estimation n'ont pas pu être lus en entier \(.*la base n’a pas rendu la suite de la liste, code inconnu\)/],
+    ['references_postes_annuels', /Les repères par poste de l’onglet Estimation n'ont pas pu être lus en entier \(.*la base n’a pas rendu la suite de la liste, code inconnu\)/],
   ])('la table %s refusée : la section le dit, sans tableau, sans état ni geste — le reste de l’onglet demeure', async (table, message) => {
     dossier2025()
     faux.refusees.add(table)
@@ -1392,7 +1392,7 @@ describe('RevisionTab, revue analytique — les ventes facturées', () => {
       faux.refusees.add(table)
       rendre({ ventesParLesFactures: true })
       await attendreLaSection()
-      expect(within(section()).getByText(/Les ventes facturées du dossier n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
+      expect(within(section()).getByText(/Les ventes facturées du dossier n'ont pas pu être lues en entier \(.*la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeDefined()
       expect(within(section()).queryByRole('table')).toBeNull()
       expect(within(section()).queryByRole('button')).toBeNull()
       expect(within(section()).queryByLabelText('Seuil de signification (€)')).toBeNull()

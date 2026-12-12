@@ -429,7 +429,7 @@ describe('lireFluxImportes et preparerReception', () => {
   it('des empreintes illisibles suspendent l’import : un fichier déjà déposé à la main entrerait une seconde fois', async () => {
     etat.lectureHashRefusee = true
     const prepare = await preparerReception('d1', liste([flux()]))
-    expect(prepare).toEqual({ refus: 'Empreintes des fichiers déjà importés illisibles : lecture interrompue après 0 ligne : permission denied' })
+    expect(prepare).toEqual({ refus: 'Empreintes des fichiers déjà importés illisibles : lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu' })
   })
 })
 

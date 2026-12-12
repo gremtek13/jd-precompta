@@ -8,7 +8,7 @@ import { lireLaBascule } from './basculeDesVentesLecture'
 // répondent pas), annonce un compte, et peut le mentir (un plafond du serveur qui tronque sans le dire). Données FICTIVES.
 const faux = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
-  erreurs: {} as Record<string, { message: string } | undefined>,
+  erreurs: {} as Record<string, { message: string; code?: string } | undefined>,
   levees: {} as Record<string, unknown>,
   // Un compte annoncé plus grand que ce que le serveur rend : la lecture se sait tronquée.
   comptesMentis: {} as Record<string, number | undefined>,
@@ -128,14 +128,15 @@ describe('lireLaBascule', () => {
   })
 
   it('une liste refusée, rompue ou tronquée : partielles, chaque motif nommé — jamais une liste vide', async () => {
-    faux.erreurs.factures_emises = { message: 'refus des factures' }
+    faux.erreurs.factures_emises = { message: 'refus des factures', code: '42501' }
     faux.levees.memberships = new Error('Failed to fetch')
     faux.comptesMentis.pieces = 9
     const lu = await lireLaBascule('d1')
     expect(lu.reglage).toEqual({ etat: 'bascule' })
     expect(lu.listes.etat).toBe('partielles')
     const motif = lu.listes.etat === 'partielles' ? lu.listes.motif : ''
-    expect(motif).toContain('les factures : lecture interrompue après 0 ligne : refus des factures')
+    expect(motif).toContain('les factures : lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code 42501')
+    expect(motif).not.toContain('refus des factures')
     expect(motif).toContain(`les accès : ${COUPURE_AVANT_LA_REPONSE}`)
     expect(motif).toMatch(/les pièces de vente : .*2.*9/)
   })

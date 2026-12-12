@@ -22,6 +22,8 @@ import {
 } from '../../lib/contratAvantLaMission'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { COUPURE_D_UNE_LECTURE, MORCEAU_NON_CHARGE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { estUnMorceauPerime } from '../../lib/morceauPerime'
 
 // LES LETTRES DE MISSION, À L'ÉCRAN DU CABINET (ligne 47, lot LM5 ; HISTORIQUE.md, « LM4 » et « LM5 »), derrière
 // `LETTRES_DE_MISSION_PREVUES` : baissé, la carte ne rend rien et ne lit rien. Elle vit dans l'onglet Informations du
@@ -235,7 +237,11 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
       const octets = await pdfDeLaLettre(pdf, { empreinte: lettre.empreinte, instant: lettre.proposee_le })
       telechargerLesOctets(nomDuPdf(lettre), octets, 'application/pdf')
     } catch (e) {
-      setPdfErreur(`Le PDF de la lettre n’a pas pu être tiré : ${messageErreur(e, 'erreur inconnue')}. Rien n’a été écrit ; vous pouvez réessayer.`)
+      // Le tirage n'écrit rien : une coupure dit la phrase d'une lecture, un morceau non chargé (pdf-lib, au clic) la sienne —
+      // jamais celle de `messageErreur`, qui suppose un enregistrement peut-être abouti (12/12/2026).
+      setPdfErreur(estUnMorceauPerime(e) ? `Le PDF de la lettre n’a pas pu être tiré. ${MORCEAU_NON_CHARGE}`
+        : estUneCoupureDuReseau(e) ? `Le PDF de la lettre n’a pas pu être tiré : ${COUPURE_D_UNE_LECTURE}.`
+          : `Le PDF de la lettre n’a pas pu être tiré : ${messageErreur(e, 'erreur inconnue')}. Rien n’a été écrit ; vous pouvez réessayer.`)
     } finally {
       impression.current = false
       setPdfEnCours(false)
