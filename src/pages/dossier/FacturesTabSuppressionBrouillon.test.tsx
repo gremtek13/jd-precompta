@@ -172,6 +172,22 @@ describe('FacturesTab — la suppression d’un brouillon par la base, drapeau l
     await screen.findByText(/La suppression du brouillon n'a pas rendu la facture supprimée\./)
   })
 
+  // Relecture adverse du 12/12/2026 : la confirmation ne nommait que le client — deux brouillons du même client s'y
+  // confondaient. Elle nomme aussi la date et le montant TTC du brouillon qui part.
+  it('la confirmation nomme le brouillon qui part : son client, sa date et son montant TTC', async () => {
+    faux.factures = [brouillon(), brouillon({ id: 'b2', date_emission: '2026-04-02', montant_ht: 50, montant_tva: 10, montant_ttc: 60 })]
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    monter()
+    const lignes = await screen.findAllByText('CABINET VOISIN')
+    const seconde = lignes.map((t) => t.closest('tr') as HTMLElement).find((l) => l.textContent?.includes('02/04/2026')) as HTMLElement
+    await act(async () => { within(seconde).getByRole('button', { name: 'Supprimer' }).click() })
+    const phrase = confirmer.mock.calls[0][0] as string
+    expect(phrase).toContain('CABINET VOISIN')
+    expect(phrase).toContain('02/04/2026')
+    expect(phrase.replace(/\s/g, ' ')).toContain('60,00 €')
+    expect(faux.rpcs).toEqual([])
+  })
+
   it('annulée, rien ne part', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(false)
     monter()
