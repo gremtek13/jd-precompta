@@ -15,15 +15,23 @@ import { accorder, accorderLeGroupe } from './pluriel'
 //   - Sinon : on ne sait pas, rien ne part, et la phrase d'hier (« peut-être ») reste.
 //
 // Ni nom de fichier ni identifiant dans les phrases : des comptes et des raisons, comme `lib/bilanSuppression.ts`.
+//
+// LE DOCUMENT AUSSI (12/12/2026) : l'onglet Documents administratifs disait encore « peut-être supprimé » sans rien retirer. La
+// règle est la même ; seuls les mots changent (un jeu par sorte, comme `lib/bilanSuppression.ts`) — et les phrases des pièces
+// restent à l'octet celles d'hier (suppressionCoupee.test.ts les garde).
 
-/** Ce que la relecture de la liste a rendu des pièces du dossier : ses identifiants, et si elle est revenue en entier. */
-export interface PiecesRelues {
+/** Ce que la relecture de la liste a rendu des lignes du dossier (pièces ou documents) : leurs identifiants, et si elle est revenue
+ * en entier. */
+export interface LignesRelues {
   complete: boolean
   ids: readonly string[]
 }
 
-/** Ce qu'une relecture a rendu, s'il a la forme de `PiecesRelues` ; nul sinon (un appelant qui ne rend rien, ou autre chose). */
-export function commePiecesRelues(rendu: unknown): PiecesRelues | null {
+/** Le nom d'hier, celui des pièces. */
+export type PiecesRelues = LignesRelues
+
+/** Ce qu'une relecture a rendu, s'il a la forme de `LignesRelues` ; nul sinon (un appelant qui ne rend rien, ou autre chose). */
+export function commePiecesRelues(rendu: unknown): LignesRelues | null {
   if (rendu === null || typeof rendu !== 'object') return null
   const { complete, ids } = rendu as { complete?: unknown; ids?: unknown }
   return typeof complete === 'boolean' && Array.isArray(ids) && ids.every((id) => typeof id === 'string') ? { complete, ids } : null
@@ -32,9 +40,9 @@ export function commePiecesRelues(rendu: unknown): PiecesRelues | null {
 export type IssueDeLaSuppressionCoupee = 'supprimee' | 'restee' | 'inconnue'
 
 /** L'issue d'une suppression coupée, d'après la liste relue après la coupure (nulle : la relecture a échoué). */
-export function issueDeLaSuppressionCoupee(pieceId: string, relue: PiecesRelues | null): IssueDeLaSuppressionCoupee {
+export function issueDeLaSuppressionCoupee(id: string, relue: LignesRelues | null): IssueDeLaSuppressionCoupee {
   if (relue === null || !relue.complete) return 'inconnue'
-  return relue.ids.includes(pieceId) ? 'restee' : 'supprimee'
+  return relue.ids.includes(id) ? 'restee' : 'supprimee'
 }
 
 /** Les chemins de la pièce qu'un retrait peut viser — ceux de ce dossier —, et le compte des autres, qui restent. */
@@ -55,9 +63,51 @@ export interface FichiersDeLaSuppressionCoupee {
   horsDuDossier: number
 }
 
+/** Les mots d'une sorte de ligne : ce qu'on supprime, son accord, et ce qu'on dit de ses fichiers et des suivantes d'un lot. */
+interface MotsDeLaSuppressionCoupee {
+  /** « la pièce » / « le document », puis la même en cours d'un lot. */
+  la: string
+  laEnCours: string
+  /** Le pronom et le participe accordés. */
+  elle: string
+  supprimee: string
+  /** Le gabarit de `accorderLeGroupe`. */
+  groupe: string
+  /** Ce qu'on dit des fichiers d'une ligne restée. */
+  aucunFichierTouche: string
+  /** Les suivantes d'un lot non envoyées : en minuscule (dans une phrase), puis une seule, puis plusieurs. */
+  suivantesNonEnvoyees: string
+  laSuivante: string
+  lesSuivantes: (n: number) => string
+}
+
+const MOTS_DE_LA_PIECE: MotsDeLaSuppressionCoupee = {
+  la: 'la pièce', laEnCours: 'la pièce en cours', elle: 'elle', supprimee: 'supprimée', groupe: 'pièce[s] supprimée[s]',
+  aucunFichierTouche: 'aucun de ses fichiers n’a été touché',
+  suivantesNonEnvoyees: 'les suivantes n’ont pas été envoyées',
+  laSuivante: 'La suivante n’a pas été envoyée',
+  lesSuivantes: (n) => `Les ${n} suivantes n’ont pas été envoyées`,
+}
+
+const MOTS_DU_DOCUMENT: MotsDeLaSuppressionCoupee = {
+  la: 'le document', laEnCours: 'le document en cours', elle: 'il', supprimee: 'supprimé', groupe: 'document[s] supprimé[s]',
+  aucunFichierTouche: 'son fichier n’a pas été touché',
+  suivantesNonEnvoyees: 'les suivants n’ont pas été envoyés',
+  laSuivante: 'Le suivant n’a pas été envoyé',
+  lesSuivantes: (n) => `Les ${n} suivants n’ont pas été envoyés`,
+}
+
+/** « Peut-être supprimée » : `la` désigne la ligne, `suite` ajoute ce qu'il en est des suivantes d'un lot. */
+function phraseInconnue(mots: MotsDeLaSuppressionCoupee, la: string, suite: string): string {
+  return `${CONNEXION_COUPEE_EN_TETE} avant la réponse : ${la} est peut-être ${mots.supprimee}, et son fichier, dans ce cas, `
+    + `resté au stockage${suite}. Relisez la liste une fois le réseau revenu, avant de recommencer.`
+}
+
 /** La phrase d'hier, quand rien ne tranche : la pièce est peut-être supprimée. */
-export const PHRASE_DE_L_ISSUE_INCONNUE = `${CONNEXION_COUPEE_EN_TETE} avant la réponse : la pièce est peut-être supprimée, et son `
-  + 'fichier, dans ce cas, resté au stockage. Relisez la liste une fois le réseau revenu, avant de recommencer.'
+export const PHRASE_DE_L_ISSUE_INCONNUE = phraseInconnue(MOTS_DE_LA_PIECE, 'la pièce', '')
+
+/** La phrase d'hier de l'onglet Documents administratifs, quand rien ne tranche : le document est peut-être supprimé. */
+export const PHRASE_DE_L_ISSUE_INCONNUE_D_UN_DOCUMENT = phraseInconnue(MOTS_DU_DOCUMENT, 'le document', '')
 
 const MAIS = `${CONNEXION_COUPEE_EN_TETE} avant la réponse, mais la liste relue en entier`
 
@@ -78,51 +128,74 @@ function phraseDesFichiers(f: FichiersDeLaSuppressionCoupee): string {
   return ` ${accorder(f.retires, 'fichier')} sur ${f.total} ${f.retires >= 2 ? 'sont retirés' : 'est retiré'} du stockage ; ${autres} : ${raisons}.`
 }
 
-/** La phrase tranchée sur une pièce, désignée par `laPiece` (« la pièce », « la pièce en cours »). */
-function phraseTranchee(issue: 'supprimee' | 'restee', fichiers: FichiersDeLaSuppressionCoupee | null, laPiece: string): string {
+/** La phrase tranchée sur une ligne, désignée par `la` (« la pièce », « le document en cours »…). */
+function phraseTranchee(
+  mots: MotsDeLaSuppressionCoupee, issue: 'supprimee' | 'restee', fichiers: FichiersDeLaSuppressionCoupee | null, la: string,
+): string {
   if (issue === 'restee') {
-    return `${MAIS} montre encore ${laPiece} : elle n’a pas été supprimée, et aucun de ses fichiers n’a été touché.`
+    return `${MAIS} montre encore ${la} : ${mots.elle} n’a pas été ${mots.supprimee}, et ${mots.aucunFichierTouche}.`
   }
-  return `${MAIS} ne montre plus ${laPiece} : elle est supprimée.${fichiers === null ? '' : phraseDesFichiers(fichiers)}`
+  return `${MAIS} ne montre plus ${la} : ${mots.elle} est ${mots.supprimee}.${fichiers === null ? '' : phraseDesFichiers(fichiers)}`
+}
+
+function phraseDUneSuppression(
+  mots: MotsDeLaSuppressionCoupee, issue: IssueDeLaSuppressionCoupee, fichiers: FichiersDeLaSuppressionCoupee | null,
+): string {
+  if (issue === 'inconnue') return phraseInconnue(mots, mots.la, '')
+  const tranchee = phraseTranchee(mots, issue, fichiers, mots.la)
+  return issue === 'restee' ? `${tranchee} Vous pouvez recommencer une fois le réseau revenu.` : tranchee
 }
 
 /** Ce que la fiche d'une pièce dit d'une suppression coupée, une fois la liste relue (`fichiers` : ce qu'il en est advenu). */
 export function phraseDeLaSuppressionCoupee(issue: IssueDeLaSuppressionCoupee, fichiers: FichiersDeLaSuppressionCoupee | null): string {
-  if (issue === 'inconnue') return PHRASE_DE_L_ISSUE_INCONNUE
-  const tranchee = phraseTranchee(issue, fichiers, 'la pièce')
-  return issue === 'restee' ? `${tranchee} Vous pouvez recommencer une fois le réseau revenu.` : tranchee
+  return phraseDUneSuppression(MOTS_DE_LA_PIECE, issue, fichiers)
 }
 
-/** Une suppression en lot arrêtée par une coupure sur l'une de ses pièces. */
+/** Ce que l'onglet Documents administratifs dit de la suppression coupée d'UN document, une fois la liste relue. */
+export function phraseDeLaSuppressionCoupeeDUnDocument(
+  issue: IssueDeLaSuppressionCoupee, fichiers: FichiersDeLaSuppressionCoupee | null,
+): string {
+  return phraseDUneSuppression(MOTS_DU_DOCUMENT, issue, fichiers)
+}
+
+/** Une suppression en lot arrêtée par une coupure sur l'une de ses lignes (pièces ou documents). */
 export interface LotCoupe {
   issue: IssueDeLaSuppressionCoupee
   fichiers: FichiersDeLaSuppressionCoupee | null
-  /** Les pièces que la base a rendues supprimées avant la coupure. */
+  /** Les lignes que la base a rendues supprimées avant la coupure. */
   supprimeesAvant: number
-  /** Les pièces que le lot demandait. */
+  /** Les lignes que le lot demandait. */
   total: number
-  /** Celles qui n'ont pas été envoyées, après la pièce coupée. */
+  /** Celles qui n'ont pas été envoyées, après la ligne coupée. */
   restantes: number
-  /** Les raisons des pièces refusées avant la coupure, une par pièce. */
+  /** Les raisons des lignes refusées avant la coupure, une par ligne. */
   refus: readonly string[]
 }
 
-/** Le bilan d'une suppression en lot arrêtée par une coupure, une fois la liste relue. */
-export function phraseDuLotCoupe(lot: LotCoupe): string {
+function phraseDUnLotCoupe(mots: MotsDeLaSuppressionCoupee, lot: LotCoupe): string {
   if (lot.issue === 'inconnue') {
     // La phrase d'hier, à l'octet (relecture adverse du 12/12/2026).
-    const peutEtre = lot.total === 1 ? PHRASE_DE_L_ISSUE_INCONNUE
-      : `${CONNEXION_COUPEE_EN_TETE} avant la réponse : la pièce en cours est peut-être supprimée, et son fichier, dans ce cas, `
-        + 'resté au stockage ; les suivantes n’ont pas été envoyées. Relisez la liste une fois le réseau revenu, avant de recommencer.'
-    return `${accorderLeGroupe(lot.supprimeesAvant, 'pièce[s] supprimée[s]')} sur ${lot.total} avant la coupure. ${peutEtre}`
+    const peutEtre = lot.total === 1 ? phraseInconnue(mots, mots.la, '')
+      : phraseInconnue(mots, mots.laEnCours, ` ; ${mots.suivantesNonEnvoyees}`)
+    return `${accorderLeGroupe(lot.supprimeesAvant, mots.groupe)} sur ${lot.total} avant la coupure. ${peutEtre}`
       + (lot.refus.length > 0 ? ` Avant elle, ${accorderLeGroupe(lot.refus.length, 'refus')} : ${lot.refus[0]}` : '')
   }
   const supprimees = lot.supprimeesAvant + (lot.issue === 'supprimee' ? 1 : 0)
   const suivantes = lot.restantes <= 0 ? (lot.issue === 'restee' ? ' Vous pouvez recommencer une fois le réseau revenu.' : '')
-    : ` ${lot.restantes === 1 ? 'La suivante n’a pas été envoyée' : `Les ${lot.restantes} suivantes n’ont pas été envoyées`} : `
+    : ` ${lot.restantes === 1 ? mots.laSuivante : mots.lesSuivantes(lot.restantes)} : `
       + 'relancez la suppression une fois le réseau revenu.'
-  return `${accorderLeGroupe(supprimees, 'pièce[s] supprimée[s]')} sur ${lot.total}. `
-    + phraseTranchee(lot.issue, lot.fichiers, lot.total === 1 ? 'la pièce' : 'la pièce en cours')
+  return `${accorderLeGroupe(supprimees, mots.groupe)} sur ${lot.total}. `
+    + phraseTranchee(mots, lot.issue, lot.fichiers, lot.total === 1 ? mots.la : mots.laEnCours)
     + suivantes
     + (lot.refus.length > 0 ? ` Avant la coupure, ${accorderLeGroupe(lot.refus.length, 'refus')} : ${lot.refus[0]}` : '')
+}
+
+/** Le bilan d'une suppression de pièces en lot arrêtée par une coupure, une fois la liste relue. */
+export function phraseDuLotCoupe(lot: LotCoupe): string {
+  return phraseDUnLotCoupe(MOTS_DE_LA_PIECE, lot)
+}
+
+/** Le même, pour une sélection de documents (onglet Documents administratifs). */
+export function phraseDuLotDeDocumentsCoupe(lot: LotCoupe): string {
+  return phraseDUnLotCoupe(MOTS_DU_DOCUMENT, lot)
 }

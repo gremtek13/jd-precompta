@@ -30,6 +30,8 @@ const faux = vi.hoisted(() => ({
   resultat: { statut: 'ok', message: 'Importé' } as Record<string, unknown>,
   // L'erreur que lève l'import d'un fichier, à la place d'un résultat (nul : aucune).
   rejet: null as unknown,
+  // Les issues des imports successifs, une par appel (vide : `resultat` ou `rejet` pour tous) ; `{ rejet }` lève.
+  issues: [] as ({ rejet: unknown } | Record<string, unknown>)[],
   // La session qui ne se relit plus : `getUser` rend un utilisateur nul.
   sansSession: false,
   // La relecture de la session coupée (relecture adverse du 12/12/2026) : `getUser` rend l'erreur du navigateur.
@@ -48,6 +50,8 @@ vi.mock('../../lib/importFichiers', () => ({
   },
   importerFichierDossier: (...args: unknown[]) => {
     faux.importer(...args)
+    const issue = faux.issues.shift()
+    if (issue !== undefined) return 'rejet' in issue ? Promise.reject(issue.rejet) : Promise.resolve(issue)
     return faux.rejet !== null ? Promise.reject(faux.rejet) : Promise.resolve(faux.resultat)
   },
 }))
@@ -283,5 +287,73 @@ describe('AjouterDocumentsModal — la session et le nom d’un fichier', () => 
     await monterAvecUnFichier()
     const cellule = screen.getAllByText('facture.pdf').find((e) => e.closest('td') !== null)
     expect(cellule?.closest('td')?.classList.contains('nom-fichier')).toBe(true)
+  })
+})
+
+// UN IMPORT COUPÉ PAR LE RÉSEAU S'ARRÊTE (12/12/2026, lib/importCoupe.ts). Rouge avant : la boucle passait au fichier suivant, qui
+// partait dans le même vide, et chacun se disait « en erreur » ; la liste se relisait après le verrou relâché.
+describe('AjouterDocumentsModal — une connexion coupée', () => {
+  const pdf = (nom: string) => new File(['x'], nom, { type: 'application/pdf' })
+
+  async function importerTrois(onImported: () => unknown = () => {}) {
+    faux.chargerHashs.mockClear()
+    faux.importer.mockClear()
+    render(<AjouterDocumentsModal dossierId="dossier-de-test" sousDossiers={[]} onClose={() => {}} onImported={onImported} />)
+    const champ = document.querySelector('input[type=file]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf'), pdf('d.pdf')] } }) })
+    await act(async () => { screen.getByRole('button', { name: /Importer 4 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+  }
+
+  it('l’envoi coupé arrête le lot : le fichier en cours peut-être envoyé, les suivants non envoyés, le compte « N sur M »', async () => {
+    faux.issues = [
+      { statut: 'ok', message: 'Importé' },
+      { rejet: new DepotSansSaLigne('la connexion à internet s’est coupée ; faute de réponse, on ne sait pas si le fichier envoyé est '
+        + 'arrivé : s’il l’est, il reste dans le dossier, sans pièce ni document qui le désigne', 'envoi_sans_reponse') },
+    ]
+    try {
+      await importerTrois()
+      expect(faux.importer).toHaveBeenCalledTimes(2)
+      expect(await screen.findByText('La connexion à internet s’est coupée pendant l’import, qui s’est arrêté : 1 fichier importé '
+        + 'sur 4. Le fichier en cours est peut-être envoyé, les 2 suivants n’ont pas été envoyés. Relisez la liste une fois le réseau '
+        + 'revenu, puis importez de nouveau ce qui n’y est pas.')).toBeDefined()
+      expect(screen.getByText(/^Peut-être envoyé : /).className).toContain('badge-warning')
+      expect(screen.getAllByText('Non envoyé : la connexion s’est coupée sur un fichier précédent')).toHaveLength(2)
+      expect(screen.queryByText(/en erreur \(|0 en erreur, |1 en erreur/)).toBeNull()
+    } finally {
+      faux.issues = []
+    }
+  })
+
+  it('l’enregistrement coupé (l’issue incertaine) arrête aussi le lot ; un refus rendu, non', async () => {
+    faux.issues = [
+      { rejet: new DepotSansSaLigne('permission denied ; le fichier envoyé n’a pas pu être retiré', 'reste') },
+      { rejet: new DepotSansSaLigne('la connexion à internet s’est coupée ; faute de réponse, on ne sait pas si la pièce a été '
+        + 'enregistrée : le fichier envoyé n’a pas été retiré', 'incertain') },
+    ]
+    try {
+      await importerTrois()
+      expect(faux.importer).toHaveBeenCalledTimes(2)
+      expect(await screen.findByText(/0 fichier importé sur 4\. Le fichier en cours est peut-être envoyé, les 2 suivants/)).toBeDefined()
+      expect(screen.getByText(/^permission denied/).className).toContain('badge-danger')
+    } finally {
+      faux.issues = []
+    }
+  })
+
+  it('la liste se relit avant que le verrou se relâche', async () => {
+    let relacher: () => void = () => {}
+    const onImported = vi.fn(() => new Promise<void>((resoudre) => { relacher = resoudre }))
+    faux.issues = [{ rejet: new DepotSansSaLigne('la connexion à internet s’est coupée ; faute de réponse', 'envoi_sans_reponse') }]
+    try {
+      await importerTrois(onImported)
+      expect(onImported).toHaveBeenCalledTimes(1)
+      // La relecture pendante : la fenêtre reste occupée, son bouton de fermeture retenu.
+      expect((screen.getByRole('button', { name: 'Fermer' }) as HTMLButtonElement).disabled).toBe(true)
+      await act(async () => { relacher() })
+      expect((screen.getByRole('button', { name: 'Fermer' }) as HTMLButtonElement).disabled).toBe(false)
+    } finally {
+      faux.issues = []
+    }
   })
 })

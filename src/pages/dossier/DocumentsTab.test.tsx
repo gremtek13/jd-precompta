@@ -24,6 +24,9 @@ const faux = vi.hoisted(() => ({
   sansEffet: new Set<string>(),
   inserts: [] as Record<string, unknown>[],
   suppressions: 0,
+  // Joué à chaque suppression envoyée, avant sa réponse : ce que la base a fait d'une suppression dont la réponse se perd
+  // (12/12/2026, la suppression coupée tranchée par la liste relue) — retirer la ligne, ou rendre la relecture partielle.
+  surSuppression: null as null | (() => void),
   // Les retraits demandés au stockage, un tableau de chemins par appel.
   retraits: [] as string[][],
   // Plafond du serveur : le « Max rows » de PostgREST, qui ne se signale pas.
@@ -114,6 +117,7 @@ vi.mock('../../lib/supabase', async () => {
     function reponse(mode: 'liste' | 'unique'): unknown {
       if (table === 'documents_divers' && operation === 'delete') {
         faux.suppressions++
+        faux.surSuppression?.()
         if (faux.suppression.error) return Promise.resolve({ data: null, error: faux.suppression.error })
         const visees = filtrer(faux.documents, predicats)
         const refus = visees.map((d) => faux.refus[d.id]).find((motif) => motif !== undefined)
@@ -217,7 +221,8 @@ vi.mock('../../lib/supabase', async () => {
       from: (table: string) => chaine(table),
       storage: {
         from: () => ({
-          remove: (chemins: string[]) => { faux.retraits.push(chemins); return Promise.resolve({ data: [], error: null }) },
+          // Le stockage rend les objets qu'il a retirés, sous leur nom entier : `retirerEtVerifier` les lit.
+          remove: (chemins: string[]) => { faux.retraits.push(chemins); return Promise.resolve({ data: chemins.map((name) => ({ name })), error: null }) },
           createSignedUrl: (chemin: string) => {
             faux.signatures.push(chemin)
             const reponse = { data: { signedUrl: `https://signee.test/${chemin}` }, error: null }
@@ -252,6 +257,7 @@ function reinitialiser() {
   faux.sansEffet = new Set()
   faux.inserts = []
   faux.suppressions = 0
+  faux.surSuppression = null
   faux.retraits = []
   faux.resoudreInsert = null
   faux.refusMaj = null
@@ -1431,15 +1437,57 @@ describe('DocumentsTab — une connexion coupée', () => {
     expect(texte).not.toContain('en échec')
   })
 
-  it('« Supprimer » coupé : le document peut-être supprimé, jamais « n’a pas pu être supprimé », ni l’anglais', async () => {
+  // Relue EN PARTIE après la coupure, la liste ne tranche rien : la phrase d'hier, à l'octet, et rien ne part (12/12/2026).
+  it('« Supprimer » coupé, la liste relue en partie : le document peut-être supprimé, à l’octet, jamais « n’a pas pu être supprimé »', async () => {
+    reinitialiser()
+    faux.suppression = { error: { message: COUPE } }
+    faux.surSuppression = () => { faux.documents = []; faux.compteEnPlus = true }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Supprimer' })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText('La connexion à internet s’est coupée avant la réponse : le document est peut-être supprimé, et son '
+      + 'fichier, dans ce cas, resté au stockage. Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeDefined()
+    expect(document.body.textContent).not.toMatch(/n’a pas pu être supprimé|Load failed/)
+    expect(faux.retraits).toEqual([])
+  })
+
+  // LA LISTE RELUE TRANCHE (12/12/2026, la règle des pièces, lib/suppressionCoupee.ts). Rouge avant : « peut-être supprimé », et le
+  // fichier d'un document parti resté au stockage, désigné par plus rien.
+  it('« Supprimer » coupé, le document absent de la liste relue en entier : supprimé, et son fichier retiré', async () => {
+    reinitialiser()
+    faux.suppression = { error: { message: COUPE } }
+    faux.surSuppression = () => { faux.documents = [] }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Supprimer' })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText('La connexion à internet s’est coupée avant la réponse, mais la liste relue en entier ne montre plus '
+      + 'le document : il est supprimé. Son fichier est retiré du stockage.')).toBeDefined()
+    expect(faux.retraits).toEqual([[documentDeTest().storage_path]])
+  })
+
+  it('« Supprimer » coupé, le document absent mais son fichier désigné par une pièce : rien ne part, et la phrase le dit', async () => {
+    reinitialiser()
+    faux.pieces = [{ id: 'piece-1', dossier_id: documentDeTest().dossier_id, storage_path: documentDeTest().storage_path }]
+    faux.suppression = { error: { message: COUPE } }
+    faux.surSuppression = () => { faux.documents = [] }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Supprimer' })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText(/il est supprimé\. Son fichier reste au stockage : une autre ligne du dossier le désigne encore/)).toBeDefined()
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('« Supprimer » coupé, le document encore dans la liste relue en entier : pas supprimé, rien de touché', async () => {
     reinitialiser()
     faux.suppression = { error: { message: COUPE } }
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     rendre()
     const bouton = await screen.findByRole('button', { name: 'Supprimer' })
     await act(async () => { bouton.click() })
-    expect(await screen.findByText(/le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage/)).toBeDefined()
-    expect(document.body.textContent).not.toMatch(/n’a pas pu être supprimé|Load failed/)
+    expect(await screen.findByText(/montre encore le document : il n’a pas été supprimé, et son fichier n’a pas été touché\./)).toBeDefined()
     expect(faux.retraits).toEqual([])
   })
 
@@ -1449,14 +1497,39 @@ describe('DocumentsTab — une connexion coupée', () => {
       id: `doc-${n}`, nom_fichier: `releve-${n}.pdf`, storage_path: `dossier-de-test/releve-${n}.pdf`,
     }))
     faux.suppression = { error: { message: COUPE } }
+    // Relue en partie : la phrase d'hier, à l'octet.
+    faux.surSuppression = () => { faux.compteEnPlus = true }
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     rendre()
     fireEvent.click(await screen.findByRole('button', { name: 'Tout sélectionner' }))
     await act(async () => { screen.getByRole('button', { name: /^Supprimer la sélection/ }).click() })
     expect(faux.suppressions).toBe(1)
-    expect(await screen.findByText(/0 document supprimé sur 3 avant la coupure/)).toBeDefined()
-    expect(screen.getByText(/les suivants n’ont pas été envoyés/)).toBeDefined()
+    expect(await screen.findByText('0 document supprimé sur 3 avant la coupure. La connexion à internet s’est coupée avant la réponse : '
+      + 'le document en cours est peut-être supprimé, et son fichier, dans ce cas, resté au stockage ; les suivants n’ont pas été '
+      + 'envoyés. Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeDefined()
     expect(document.body.textContent).not.toMatch(/n’a pas pu l’être|Load failed/)
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('« Supprimer la sélection » coupé, le document en cours absent de la liste relue en entier : compté, son fichier retiré', async () => {
+    reinitialiser()
+    faux.documents = [1, 2, 3].map((n) => documentDeTest({
+      id: `doc-${n}`, nom_fichier: `releve-${n}.pdf`, storage_path: `dossier-de-test/releve-${n}.pdf`,
+    }))
+    faux.suppression = { error: { message: COUPE } }
+    // La base a supprimé la ligne visée ; sa réponse s'est perdue.
+    let visee: string | null = null
+    faux.surSuppression = () => {
+      visee = faux.documents[0].storage_path
+      faux.documents = faux.documents.slice(1)
+    }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tout sélectionner' }))
+    await act(async () => { screen.getByRole('button', { name: /^Supprimer la sélection/ }).click() })
+    expect(faux.suppressions).toBe(1)
+    expect(await screen.findByText(/^1 document supprimé sur 3\. La connexion à internet s’est coupée avant la réponse, mais la liste relue en entier ne montre plus le document en cours : il est supprimé\. Son fichier est retiré du stockage\. Les 2 suivants n’ont pas été envoyés : relancez la suppression une fois le réseau revenu\.$/)).toBeDefined()
+    expect(faux.retraits).toEqual([[visee]])
   })
 
   it('un changement de catégorie coupé : « peut-être changée », jamais « n’a pas pu être changée »', async () => {

@@ -10,10 +10,12 @@ import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 import { dontLesFichiersLaisses, fichierLaisseDe, type FichierLaisse } from '../../lib/orphelinDuDepot'
+import { estUnImportCoupe, FICHIER_NON_ENVOYE, FICHIER_PEUT_ETRE_ENVOYE, phraseDeLImportCoupe } from '../../lib/importCoupe'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
-// marqué à part des imports réussis, jamais confondu avec eux.
-type StatutFichier = 'attente' | 'upload' | 'extraction' | 'ok' | 'a_completer' | 'doublon' | 'erreur'
+// marqué à part des imports réussis, jamais confondu avec eux. `peut_etre` et `non_envoye` : le fichier coupé par le réseau et
+// ceux qui le suivaient, le lot arrêté (12/12/2026, lib/importCoupe.ts) — ni importés, ni en erreur.
+type StatutFichier = 'attente' | 'upload' | 'extraction' | 'ok' | 'a_completer' | 'doublon' | 'erreur' | 'peut_etre' | 'non_envoye'
 
 interface FichierAjout {
   file: File
@@ -27,7 +29,8 @@ interface Props {
   dossierId: string
   sousDossiers: SousDossier[]
   onClose: () => void
-  onImported: () => void
+  // La relecture de la liste de l'onglet : attendue avant que le verrou de l'import se relâche (12/12/2026).
+  onImported: () => unknown
 }
 
 // Point d'entrée unique pour ajouter un ou plusieurs fichiers à un dossier — ouvert aussi bien depuis
@@ -143,6 +146,9 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         return
       }
 
+      // LE LOT COUPÉ S'ARRÊTE (12/12/2026, lib/importCoupe.ts, la règle des lots du cabinet) : le fichier en cours est peut-être
+      // envoyé, les suivants partiraient dans le même vide, et chacun se dirait « en erreur ».
+      let importes = 0
       for (let i = 0; i < fichiers.length; i++) {
         try {
           const resultat = await importerFichierDossier({
@@ -154,7 +160,14 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
             onProgress: (phase) => setStatutFichier(i, phase),
           })
           setStatutFichier(i, resultat.aCompleter ? 'a_completer' : resultat.statut, resultat.message)
+          if (resultat.statut === 'ok') importes++
         } catch (err) {
+          if (estUnImportCoupe(err)) {
+            setStatutFichier(i, 'peut_etre', `${FICHIER_PEUT_ETRE_ENVOYE} : ${messageErreur(err, CONNEXION_COUPEE)}`, fichierLaisseDe(err) ?? undefined)
+            for (let j = i + 1; j < fichiers.length; j++) setStatutFichier(j, 'non_envoye', FICHIER_NON_ENVOYE)
+            setErreur(phraseDeLImportCoupe({ importes, total: fichiers.length, nonEnvoyes: fichiers.length - i - 1 }))
+            break
+          }
           setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"), fichierLaisseDe(err) ?? undefined)
         }
       }
@@ -163,9 +176,16 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
       setErreur(`${messageErreur(err, "L'import n'a pas pu démarrer.")} Aucun fichier n'a été importé et rien n'a été créé : seule `
         + 'la lecture des empreintes déjà connues a échoué, avant le premier dépôt. Réessayez.')
     } finally {
-      importEnCours.current = false
-      setRunning(false)
-      onImported()
+      // La liste relue AVANT de relâcher le verrou (12/12/2026) : un nouveau geste viserait sinon une liste d'avant l'import.
+      // Une relecture qui lève se journalise ; l'onglet dit lui-même une lecture partielle.
+      try {
+        await onImported()
+      } catch (relecture) {
+        console.error('[AjouterDocumentsModal] relecture de la liste après l’import :', relecture)
+      } finally {
+        importEnCours.current = false
+        setRunning(false)
+      }
     }
   }
 
@@ -257,6 +277,8 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
                         {f.statut === 'a_completer' && <span className="badge badge-warning">{f.message ?? 'Importé, à compléter'}</span>}
                         {f.statut === 'doublon' && <span className="badge badge-neutral">{f.message}</span>}
                         {f.statut === 'erreur' && <span className="badge badge-danger">{f.message ?? 'Erreur'}</span>}
+                        {f.statut === 'peut_etre' && <span className="badge badge-warning">{f.message ?? FICHIER_PEUT_ETRE_ENVOYE}</span>}
+                        {f.statut === 'non_envoye' && <span className="badge badge-neutral">{f.message ?? FICHIER_NON_ENVOYE}</span>}
                       </td>
                       <td className="td-boutons col-retrait">
                         {f.statut === 'attente' && (

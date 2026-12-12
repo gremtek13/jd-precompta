@@ -15,6 +15,8 @@ import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../../lib/documentsEtDemandes'
 import { documentsAvecTexteOcr, enregistrerTexteOcr, lireTexteOcrDuDocument, texteOcrDuDocument } from '../../lib/texteOcr'
 import { documentsARelire, relireTextesDocuments } from '../../lib/relectureDocuments'
 import { lireTout } from '../../lib/lectureComplete'
+import { phraseDeLaSuppressionCoupeeDUnDocument, phraseDuLotDeDocumentsCoupe, type LignesRelues } from '../../lib/suppressionCoupee'
+import { trancherLaSuppressionCoupeeDUnDocument } from '../../lib/suppressionCoupeeRetrait'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { chargerDoublonsDeTexte } from '../../lib/doublonsTexte'
 import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
@@ -163,7 +165,9 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
-  async function load() {
+  // Rend les documents relus (leurs identifiants, et si la liste est revenue en entier), même quand une lecture plus récente l'a
+  // dépassée : c'est un fait de la base, et la suppression coupée le lit pour trancher (12/12/2026, lib/suppressionCoupee.ts).
+  async function load(): Promise<LignesRelues> {
     const courante = commencerLecture()
     setLoading(true)
     const [lectureDocuments, lectureSousDossiers] = await Promise.all([
@@ -179,7 +183,8 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
           .eq('dossier_id', dossierId).order('ordre').order('nom').order('id').range(debut, fin),
       ),
     ])
-    if (!courante()) return
+    const relus: LignesRelues = { complete: lectureDocuments.complete, ids: lectureDocuments.lignes.map((d) => d.id) }
+    if (!courante()) return relus
     setDocuments(lectureDocuments.lignes)
     setLectureIncomplete(lectureDocuments.complete ? null : lectureDocuments.motif)
     // À part de `lectureIncomplete` : une liste de sous-dossiers tronquée ne raccourcit pas la liste
@@ -189,7 +194,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     setReferencesIncompletes(lectureSousDossiers.complete ? null : lectureSousDossiers.motif)
     setSousDossiers(lectureSousDossiers.lignes)
     const presence = await documentsAvecTexteOcr(dossierId)
-    if (!courante()) return
+    if (!courante()) return relus
     setAvecTexteOcr(presence.avecTexte)
     setPresenceTexteIncertaine(presence.erreur)
     // Best-effort, et journalisé : un doublon non signalé laisse l'écran dans son état d'avant, il
@@ -198,22 +203,23 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       console.error('Doublons de contenu illisibles :', err)
       return []
     })
-    if (!courante()) return
+    if (!courante()) return relus
     const parDocument = new Map<string, number>()
     for (const doublon of doublons) {
       for (const id of doublon.documentIds) parDocument.set(id, doublon.pieceIds.length + doublon.documentIds.length)
     }
     setDoublonParDocument(parDocument)
     const citationsLues = await lireCitationsDeLaRevision(dossierId)
-    if (!courante()) return
+    if (!courante()) return relus
     setCitations(citationsLues)
     const papiersLus = await lireLesPapiersSignes(dossierId)
-    if (!courante()) return
+    if (!courante()) return relus
     setPapiers(papiersLus)
     const facturesProbablesLues = await lireLesFacturesProbables(dossierId)
-    if (!courante()) return
+    if (!courante()) return relus
     setFacturesProbables(facturesProbablesLues)
     setLoading(false)
+    return relus
   }
 
   useEffect(() => { load() }, [dossierId])
@@ -484,10 +490,17 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     suppressionDUnDocument.current = true
     try {
       const motif = await supprimerUnDocument(doc)
-      setError(motif === null ? null
-        : typeof motif === 'object'
-          ? gesteDuCabinetCoupe(motif.coupure, 'le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage')
-          : messageBilanSuppression({ demandes: 1, supprimes: 0, motifs: [motif] }))
+      if (motif !== null && typeof motif === 'object') {
+        // LA LISTE RELUE TRANCHE (12/12/2026, la règle des pièces, lib/suppressionCoupee.ts) : revenue en entier sans le document, il
+        // est supprimé et son fichier part sous les règles de la suppression rendue ; encore là, ou relue en partie, rien ne part.
+        // Une relecture qui lève ne tranche rien (nulle).
+        const relus = await load().catch((erreur: unknown) => { console.error(erreur); return null })
+        const tranchee = await trancherLaSuppressionCoupeeDUnDocument(doc, dossierId, relus, 'DocumentsTab')
+        if (tranchee.issue === 'supprimee') quitterLaFicheDe(doc.id)
+        setError(phraseDeLaSuppressionCoupeeDUnDocument(tranchee.issue, tranchee.fichiers))
+        return
+      }
+      setError(motif === null ? null : messageBilanSuppression({ demandes: 1, supprimes: 0, motifs: [motif] }))
       if (!motif) quitterLaFicheDe(doc.id)
       await load()
     } finally {
@@ -555,10 +568,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       const motifs: string[] = []
       // LE LOT COUPÉ S'ARRÊTE (relecture adverse du 12/12/2026, la règle des pièces) : les suivants partiraient dans le même vide,
       // et le document en cours est peut-être supprimé — jamais « n’a pas pu l’être ».
-      let coupure: unknown = null
+      let coupe: { doc: DocumentDivers; rang: number } | null = null
       for (const [rang, doc] of cibles.entries()) {
         const motif = await supprimerUnDocument(doc)
-        if (motif !== null && typeof motif === 'object') { coupure = motif.coupure; break }
+        if (motif !== null && typeof motif === 'object') { coupe = { doc, rang }; break }
         if (motif) motifs.push(motif)
         else {
           supprimes++
@@ -566,17 +579,23 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
         }
         setSuppression({ fait: rang + 1, total: cibles.length })
       }
-      if (coupure !== null) {
-        const peutEtre = cibles.length === 1
-          ? 'le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage'
-          : 'le document en cours est peut-être supprimé, et son fichier, dans ce cas, resté au stockage ; les suivants n’ont pas été envoyés'
+      if (coupe !== null) {
         // Coupé, la sélection reste : la relecture retire d'elle ce qui est parti, et un nouveau clic reprend les suivants.
-        setError(`${accorderLeGroupe(supprimes, 'document[s] supprimé[s]')} sur ${cibles.length} avant la coupure. ${gesteDuCabinetCoupe(coupure, peutEtre)}`
-          + (motifs.length > 0 ? ` Avant elle, ${accorderLeGroupe(motifs.length, 'refus')} : ${motifs[0]}` : ''))
-      } else {
-        setError(messageBilanSuppression({ demandes: cibles.length, supprimes, motifs }))
-        setSelected(new Set())
+        // Relu AVANT de relâcher le verrou (ci-dessous) ; une relecture qui lève ne tranche rien (nulle).
+        const relus = await load().catch((erreur: unknown) => { console.error(erreur); return null })
+        // LA LISTE RELUE TRANCHE (12/12/2026, la règle des pièces, lib/suppressionCoupee.ts) : revenue en entier sans le document en
+        // cours, il est compté supprimé et son fichier part sous les règles de la suppression rendue ; encore là, ou relue en
+        // partie, rien ne part, et la phrase d'hier reste.
+        const tranchee = await trancherLaSuppressionCoupeeDUnDocument(coupe.doc, dossierId, relus, 'DocumentsTab')
+        if (tranchee.issue === 'supprimee') quitterLaFicheDe(coupe.doc.id)
+        setError(phraseDuLotDeDocumentsCoupe({
+          issue: tranchee.issue, fichiers: tranchee.fichiers, supprimeesAvant: supprimes, total: cibles.length,
+          restantes: cibles.length - coupe.rang - 1, refus: motifs,
+        }))
+        return
       }
+      setError(messageBilanSuppression({ demandes: cibles.length, supprimes, motifs }))
+      setSelected(new Set())
       // Relu AVANT de relâcher le verrou : l'écran montre ce que la base garde, et un clic de plus
       // pendant la relecture viserait encore des documents que la liste affichée croit présents.
       await load()

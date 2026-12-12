@@ -23,7 +23,7 @@ vi.mock('./stockage', () => ({
   },
 }))
 
-const { trancherLaSuppressionCoupee } = await import('./suppressionCoupeeRetrait')
+const { trancherLaSuppressionCoupee, trancherLaSuppressionCoupeeDUnDocument } = await import('./suppressionCoupeeRetrait')
 
 const D = 'd1'
 const piece = { id: 'p1', storage_path: `${D}/x.xml`, lisible_path: `${D}/x.pdf` }
@@ -73,5 +73,27 @@ describe('trancherLaSuppressionCoupee', () => {
     faux.rendus = [`${D}/x.pdf`]
     const t = await trancherLaSuppressionCoupee(piece, D, { complete: true, ids: [] }, 'test')
     expect(t.fichiers).toEqual({ total: 2, retires: 1, encoreDesignes: 0, horsDuDossier: 0 })
+  })
+})
+
+describe('trancherLaSuppressionCoupeeDUnDocument', () => {
+  const doc = { id: 'doc1', storage_path: `${D}/releve.pdf` }
+  it('absent d’une liste entière : son fichier, sous la racine du dossier, s’il n’est plus désigné', async () => {
+    const t = await trancherLaSuppressionCoupeeDUnDocument(doc, D, { complete: true, ids: ['doc2'] }, 'test')
+    expect(faux.comptes).toEqual([[`${D}/releve.pdf`]])
+    expect(faux.retraits).toEqual([{ chemins: [`${D}/releve.pdf`], racine: D }])
+    expect(t).toEqual({ issue: 'supprimee', fichiers: { total: 1, retires: 1, encoreDesignes: 0, horsDuDossier: 0 } })
+  })
+  it('désigné encore (une pièce née de « C’est une facture ») : rien ne part', async () => {
+    faux.designes = new Set([`${D}/releve.pdf`])
+    const t = await trancherLaSuppressionCoupeeDUnDocument(doc, D, { complete: true, ids: [] }, 'test')
+    expect(faux.retraits).toEqual([])
+    expect(t.fichiers).toEqual({ total: 1, retires: 0, encoreDesignes: 1, horsDuDossier: 0 })
+  })
+  it('présent, ou liste partielle : rien ne se compte ni ne se retire', async () => {
+    expect(await trancherLaSuppressionCoupeeDUnDocument(doc, D, { complete: true, ids: ['doc1'] }, 'test')).toEqual({ issue: 'restee', fichiers: null })
+    expect(await trancherLaSuppressionCoupeeDUnDocument(doc, D, { complete: false, ids: [] }, 'test')).toEqual({ issue: 'inconnue', fichiers: null })
+    expect(faux.comptes).toEqual([])
+    expect(faux.retraits).toEqual([])
   })
 })
