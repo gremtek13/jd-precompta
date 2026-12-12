@@ -1,6 +1,6 @@
 import { expect } from 'vitest'
 import { calculerDeclaration2035, type Declaration2035 } from '../lib/declaration2035'
-import { paiementsDesPieces } from '../lib/rattachement'
+import { AUCUN_PAIEMENT_PAR_LA_CAISSE, paiementsDesPieces } from '../lib/rattachement'
 import { partsDuReleve } from '../lib/partsDuReleve'
 import { cotisationsComptees, ecritureDeLaCotisation } from '../lib/cotisationRapprochee'
 import { ecritureDuPaiementPersonnel } from '../lib/cotisationPersonnelle'
@@ -113,7 +113,7 @@ export function composer(graine: number, transformer: (a: AnneeTiree) => AnneeTi
   const validees = a.pieces.filter((p) => p.statut === 'validee')
   const parts = { etat: 'lues' as const, parPiece: a.parts }
   const sorties = { etat: 'lues' as const, sorties: sortiesTirees }
-  const paiements = paiementsDesPieces(lignes, [], [], [])
+  const paiements = paiementsDesPieces(lignes, [], [], AUCUN_PAIEMENT_PAR_LA_CAISSE)
   const ventes = ventesFactureesVides(D)
   const declaration = calculerDeclaration2035(
     ANNEE, a.pieces, categories, immobilisations, cotisationsComptees(cotisations, lignes, 'tresorerie'), a.vehicules, false,

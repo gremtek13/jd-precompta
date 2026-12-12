@@ -287,7 +287,7 @@ colonnes FIGÉES par la validation (`numerotationValidee`) : deux exports d'un e
 pour chaque écriture, son justificatif — la pièce (date de dépôt et empreinte, jamais le nom du fichier,
 `designationDUnePiece`), le relevé, la facture et l'empreinte de son exemplaire ou du CII transmis, le tableau
 d'amortissement, le barème, la CA3, le relevé du compte personnel, le brouillard de caisse. `rupturesPisteAudit` dit
-chaque écriture dont le justificatif manque. Le CSV porte un BOM UTF-8 (`champCsv`).
+chaque écriture dont le justificatif manque. Le CSV porte un BOM UTF-8 (`champCsvPourTableur`).
 
 ## 6. Ce qui ne s'écrit pas
 

@@ -35,7 +35,7 @@ describe('les affectations des membres, hors d’une sauvegarde faite par un mem
 
   it('la policy qui fonde la règle : la table ne s’ouvre qu’au chef du cabinet du dossier', () => {
     const migration = readFileSync(resolve(RACINE, 'supabase/schema/20260907171225_hierarchie_comptables.sql'), 'utf8')
-    expect(migration).toMatch(/create policy dossier_assignations_all on public\.dossier_assignations for all\s+using \(est_chef_du_cabinet\(/)
+    expect(migration).toMatch(/create policy dossier_assignations_all on public\.dossier_assignations for all\s+using \(est_chef_du_cabinet\(/i)
   })
 
   it('l’onglet passe le rôle d’AuthContext, jamais un compte de lignes', () => {
