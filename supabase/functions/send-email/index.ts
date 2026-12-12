@@ -1038,6 +1038,12 @@ Deno.serve(async (req: Request) => {
   if (type === "devis" && (!devisId || !UUID_REGEX.test(devisId))) {
     return json({ error: "devisId, l'identifiant du devis, est requis pour le modèle 'devis'." }, 400)
   }
+  // La facture envoyée, de même (revue de sécurité du 12/12/2026 : un identifiant quelconque partait dans la requête à la base,
+  // dont le refus se lisait « Facture introuvable »).
+  const factureEnvoyeeId = type === "facture" ? texte("factureId") ?? null : null
+  if (type === "facture" && (!factureEnvoyeeId || !UUID_REGEX.test(factureEnvoyeeId))) {
+    return json({ error: "factureId, l'identifiant de la facture, est requis pour le modèle 'facture'." }, 400)
+  }
   // La facture relancée, de même : un UUID, jugé avec le corps.
   const factureRelanceeId = type === "relance_facture" ? texte("factureId") ?? null : null
   if (type === "relance_facture" && (!factureRelanceeId || !UUID_REGEX.test(factureRelanceeId))) {
@@ -1061,7 +1067,11 @@ Deno.serve(async (req: Request) => {
   const refusModule = await refusDuModule(supabaseAsCaller, dossierId, moduleDuModele)
   if (refusModule) return json({ error: refusModule.error }, refusModule.statut)
 
-  const { data: dossierRow } = await admin.from("dossiers").select("nom").eq("id", dossierId).maybeSingle()
+  // Une lecture en erreur n'est pas un dossier absent (revue de sécurité du 12/12/2026) : 503 qui le dit, rien ne part.
+  const { data: dossierRow, error: erreurDossier } = await admin.from("dossiers").select("nom").eq("id", dossierId).maybeSingle()
+  if (erreurDossier) {
+    return json({ error: `Le dossier n'a pas pu être lu (${erreurDossier.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
+  }
   if (!dossierRow) {
     return json({ error: "Dossier introuvable." }, 404)
   }
@@ -1074,16 +1084,18 @@ Deno.serve(async (req: Request) => {
   // quand il y en a un, sinon celui du dossier (cas "relance_pieces", qui n'a pas de facture associée).
   let nomExpediteur = dossierRow.nom
 
-  if (type === "facture") {
-    factureId = texte("factureId") ?? null
-    if (!factureId) {
-      return json({ error: "factureId est requis pour le modèle 'facture'." }, 400)
-    }
+  if (type === "facture" && factureEnvoyeeId) {
+    factureId = factureEnvoyeeId
+    // La facture, par son identifiant ET le dossier de la requête ; une lecture en erreur n'est pas une facture absente :
+    // elle se dit (503), comme celle d'une relance, et rien ne part (revue de sécurité du 12/12/2026).
     const { data: factureData, error: factureError } = await admin
       .from("factures_emises")
       .select("id, numero, statut, type, date_emission, date_echeance, tiers_nom, montant_ht, montant_tva, montant_ttc, mentions_legales, emetteur_nom, facture_origine_id, mentions_figees, denomination_imprimee")
       .eq("id", factureId).eq("dossier_id", dossierId).maybeSingle()
-    if (factureError || !factureData) {
+    if (factureError) {
+      return json({ error: `La facture n'a pas pu être lue (${factureError.message}). L'e-mail n'a pas été envoyé. Réessayer dans un instant.` }, 503)
+    }
+    if (!factureData) {
       return json({ error: "Facture introuvable." }, 404)
     }
     if (factureData.statut !== "validee") {

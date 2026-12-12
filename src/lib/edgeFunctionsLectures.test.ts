@@ -93,21 +93,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
       'la vérification super-admin, sur la fonction la plus destructrice du projet. Sans réponse, ' +
       'la suppression est refusée',
   },
-  'send-email': {
-    nombre: 1,
-    raison:
-      'le nom du dossier, qui répond « Dossier introuvable. » en 404 : l’e-mail n’est pas envoyé. ' +
-      'Le contrôle des droits lit son erreur depuis l’espace client (bloc droitsDeLAppelant, étape P3), ' +
-      'et la lecture des LIGNES de facture n’est pas dispensée — elle produisait une facture sans ' +
-      'détail, et c’est le défaut corrigé le 22/09/2026',
-  },
-  'superpdp-emit': {
-    nombre: 1,
-    raison:
-      'les identifiants Super PDP. Sans identifiants lisibles la fonction refuse d’émettre (400) — le ' +
-      'côté FERMÉ sur une transmission à une plateforme agréée DGFiP, qu’un avoir seul peut corriger ' +
-      'une fois partie. Le contrôle des droits, lui, lit son erreur (bloc droitsDeLAppelant, étape P3)',
-  },
   'superpdp-sync': {
     nombre: 2,
     raison:
