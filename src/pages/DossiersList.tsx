@@ -6,6 +6,7 @@ import DossiersSansLettreDuCabinet from '../components/DossiersSansLettreDuCabin
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { rechercherCodeNaf } from '../lib/sirene'
+import { avisDuSiretDuDossier, siretDuDossierAEnregistrer } from '../lib/siretDuDossier'
 import { correspondALaRecherche } from '../lib/recherche'
 import { anneeEtMoisEcoules, dateRelative, moisDe } from '../lib/format'
 import { accorder, accorderLeGroupe } from '../lib/pluriel'
@@ -590,11 +591,21 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [siret, setSiret] = useState('')
   const [contactNom, setContactNom] = useState('')
   const [contactEmail, setContactEmail] = useState('')
+  const nomNet = nom.trim()
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [codeNaf, setCodeNaf] = useState<string | null>(null)
-  const [libelleNaf, setLibelleNaf] = useState<string | null>(null)
+  // La profession détectée, gardée AVEC le SIRET pour lequel elle a été lue (relecture adverse du 12/12/2026) : un SIRET changé
+  // puis validé par Entrée, sans quitter le champ, partait avec la profession de l'ancien — et le cockpit n'offre plus la détection
+  // à un dossier qui a déjà un code NAF. Elle ne vaut que pour le SIRET saisi.
+  const [nafDetecte, setNafDetecte] = useState<{ siret: string; codeNaf: string; libelleNaf: string | null } | null>(null)
+  const siretSaisi = siretDuDossierAEnregistrer(siret)
+  const nafDuSiret = nafDetecte !== null && nafDetecte.siret === siretSaisi ? nafDetecte : null
+  const codeNaf = nafDuSiret?.codeNaf ?? null
+  const libelleNaf = nafDuSiret?.libelleNaf ?? null
+  const avisDuSiret = avisDuSiretDuDossier(siret)
   const [detectingNaf, setDetectingNaf] = useState(false)
+  // Le numéro de la dernière détection partie : la réponse d'une détection dépassée (un SIRET quitté entre-temps) ne s'écrit pas.
+  const derniereDetection = useRef(0)
 
   // Verrou d'exécution en `useRef`, pas en état React : `setSaving(true)` ne prend effet qu'au rendu suivant, donc
   // `disabled={saving}` laisse passer deux soumissions rapprochées — sur un FORMULAIRE le déclencheur n'est même pas le double
@@ -632,21 +643,30 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   // Détection best-effort de la profession dès que le SIRET est complet (14 chiffres) — voir
   // lib/sirene.ts. Jamais bloquant : un échec laisse juste le champ vide, à compléter plus tard.
   async function detecterNaf() {
-    setCodeNaf(null)
-    setLibelleNaf(null)
-    if (siret.replace(/\D/g, '').length !== 14) return
-    setDetectingNaf(true)
-    const infos = await rechercherCodeNaf(siret)
-    setDetectingNaf(false)
-    if (infos) {
-      setCodeNaf(infos.codeNaf)
-      setLibelleNaf(infos.libelleNaf)
+    const numero = ++derniereDetection.current
+    const pour = siretSaisi
+    if (pour === null || !/^\d{14}$/.test(pour)) {
+      setNafDetecte(null)
+      setDetectingNaf(false)
+      return
     }
+    if (nafDetecte !== null && nafDetecte.siret === pour) return
+    setNafDetecte(null)
+    setDetectingNaf(true)
+    const infos = await rechercherCodeNaf(pour)
+    if (numero !== derniereDetection.current) return
+    setDetectingNaf(false)
+    if (infos) setNafDetecte({ siret: pour, codeNaf: infos.codeNaf, libelleNaf: infos.libelleNaf })
   }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault()
     if (creationEnCours.current || modeleEnLecture || modeleNonApplique !== null) return
+    // `required` laisse passer un nom fait de blancs : le dossier se serait créé sans nom lisible.
+    if (nomNet === '') {
+      setError('Saisissez le nom du client.')
+      return
+    }
     creationEnCours.current = true
     setSaving(true)
     setError(null)
@@ -660,10 +680,10 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
         // Le dossier, puis le modèle : la base rend l'identifiant du dossier créé, et un refus du modèle laisse le
         // dossier tel qu'il est (le plan de l'application), dit dans la fenêtre restée ouverte.
         const { data, error } = await supabase.from('dossiers').insert({
-          nom,
-          siret: siret || null,
-          contact_nom: contactNom || null,
-          contact_email: contactEmail || null,
+          nom: nomNet,
+          siret: siretSaisi,
+          contact_nom: contactNom.trim() || null,
+          contact_email: contactEmail.trim() || null,
           code_naf: codeNaf,
           libelle_naf: libelleNaf,
           ...premiereAnnee,
@@ -685,16 +705,16 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
         return
       }
       const { error } = await supabase.from('dossiers').insert({
-        nom,
-        siret: siret || null,
-        contact_nom: contactNom || null,
-        contact_email: contactEmail || null,
+        nom: nomNet,
+        siret: siretSaisi,
+        contact_nom: contactNom.trim() || null,
+        contact_email: contactEmail.trim() || null,
         code_naf: codeNaf,
         libelle_naf: libelleNaf,
         ...premiereAnnee,
       })
       if (error) {
-        setError(error.message)
+        setError(messageErreur(error, 'Le dossier n’a pas pu être créé.'))
         return
       }
       onCreated()
@@ -716,7 +736,9 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
           </div>
           <div className="field">
             <label htmlFor="siret">SIRET</label>
-            <input id="siret" value={siret} onChange={(e) => setSiret(e.target.value)} onBlur={detecterNaf} />
+            <input id="siret" value={siret} onChange={(e) => { setSiret(e.target.value); setError(null) }} onBlur={detecterNaf}
+              aria-describedby={avisDuSiret ? 'siret-avis' : undefined} />
+            {avisDuSiret && <span id="siret-avis" className="error-text" style={{ fontSize: '0.82rem' }}>{avisDuSiret}</span>}
             {detectingNaf && <span className="muted" style={{ fontSize: '0.82rem' }}>Détection de la profession…</span>}
             {!detectingNaf && (libelleNaf || codeNaf) && (
               <span className="muted" style={{ fontSize: '0.82rem' }}>

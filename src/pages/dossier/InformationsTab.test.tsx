@@ -959,6 +959,18 @@ describe('l’identité du dossier : six colonnes, une écriture', () => {
     expect(champ(/^Capital social/).value).toBe('150000,00')
   })
 
+  // Relecture adverse du 12/12/2026 : un SIRET mal formé se DIT sous le champ, sans retenir l'enregistrement.
+  it('dit sous le champ un SIRET de treize chiffres ou à la clé fausse, et se tait sur un SIRET bien formé', async () => {
+    await montee({})
+    saisir('SIRET', '7328293200007')
+    expect(screen.getByText(/^Un SIRET a quatorze chiffres ; celui-ci en a 13/)).toBeTruthy()
+    saisir('SIRET', '73282932000075')
+    expect(screen.getByText(/^La clé de contrôle de ce SIRET ne correspond pas/)).toBeTruthy()
+    expect(bouton().disabled).toBe(false)
+    saisir('SIRET', '732 829 320 00074')
+    expect(screen.queryByText(/quatorze chiffres|clé de contrôle/)).toBeNull()
+  })
+
   it('garde le contrôle inverse : un dossier neuf offre les quatre champs vides, la forme « Non renseignée »', async () => {
     await montee({})
     expect(champ(LIBELLE_DENOMINATION_IDENTITE).value).toBe('')
