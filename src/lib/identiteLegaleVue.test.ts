@@ -1,4 +1,3 @@
-import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'

@@ -272,7 +272,7 @@ describe('receive-email', () => {
     expect(r.statut).toBe(503)
     expect(depensesDe(monde.journal).map(decrire)).toEqual([])
     expect(rpcs(monde, 'achever_une_reception')).toEqual([])
-    expect(monde.journal.filter((e) => e.genre === 'lecture' && e.table === 'receptions_reservees').map((e) => e.role)).toEqual(['service'])
+    expect(monde.journal.flatMap((e) => e.genre === 'lecture' && e.table === 'receptions_reservees' ? [e.role] : [])).toEqual(['service'])
   })
 
   // LE BUDGET DE TEMPS (relecture adverse du 12/12/2026) : une réception arrêtée par son budget rend 503 ; le rejeu saute ce

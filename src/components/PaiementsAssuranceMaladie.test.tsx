@@ -27,7 +27,7 @@ const faux = vi.hoisted(() => ({
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
   // La réponse que rend la base au prochain appel (un refus, pour l'éprouver).
-  erreur: null as { message: string; code: string } | null,
+  erreur: null as { message: string; code: string; details?: string; hint?: string } | null,
 }))
 
 vi.mock('../lib/paiementsAssuranceMaladie', async (original) => {

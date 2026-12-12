@@ -19,7 +19,7 @@ const faux = vi.hoisted(() => ({
   retenues: {} as Record<string, Promise<void>>,
   refus: null as string | null,
   // Le refus d'une insertion (le message et le code de la base), nul quand elle passe.
-  refusEcriture: null as { message: string; code: string } | null,
+  refusEcriture: null as { message: string; code?: string } | null,
   enregistrements: [] as Record<string, unknown>[],
 }))
 
