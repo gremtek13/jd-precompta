@@ -62,6 +62,16 @@ describe('la saisie d’un devis', () => {
     expect(lignesSaisiesDuDevis(devis(), null)).toEqual([{ cle: 'l0', designation: 'Conseil', quantite: '1', prix: '1000', taux: '20' }])
   })
 
+  it('l’espace des milliers d’une saisie (normale, insécable, fine) se lit entre chiffres, pas ailleurs', () => {
+    for (const e of [' ', '\u00a0', '\u202f']) {
+      const [l] = lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '1', prix: `1${e}234,56`, taux: '20' }])
+      expect(l.prix_unitaire_ht).toBe(1234.56)
+    }
+    for (const prix of ['1 2 x', '12 ,5', '1  234']) {
+      expect(Number.isNaN(lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: '1', prix, taux: '20' }])[0].prix_unitaire_ht), prix).toBe(true)
+    }
+  })
+
   it('un nombre saisi : la virgule admise, un vide ou un texte n’est pas un nombre — jamais zéro', () => {
     const [l] = lignesDeLaSaisie([{ cle: 'a', designation: 'x', quantite: ' 1,5 ', prix: '', taux: '2x' }])
     expect(l.quantite).toBe(1.5)

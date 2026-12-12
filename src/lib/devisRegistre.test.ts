@@ -10,6 +10,7 @@ import { describe, expect, it } from 'vitest'
 // ou vouvoie, et une réécriture le tutoie pour le client (lib/espaceVentes.ts).
 
 const MODULES = [
+  'articlesEcriture.ts', 'contactsEcriture.ts', 'caisseDesEncaissements.ts',
   'devis.ts', 'devisEcriture.ts', 'devisEnvoi.ts', 'devisLecture.ts', 'acompteDevis.ts', 'acomptesDuDevis.ts',
   'acomptesDuDevisLecture.ts', 'acompteDeLaFactureVue.ts', 'acompteDeLaFactureLecture.ts', 'acomptesDesFactures.ts',
   'acomptesDesFacturesLecture.ts',

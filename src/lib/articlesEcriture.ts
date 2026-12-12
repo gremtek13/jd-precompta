@@ -14,7 +14,7 @@ function ecrit(data: unknown, attendu: { id: string | null; retire: boolean | nu
   if (ligne == null || typeof ligne !== 'object' || typeof ligne.id !== 'string'
     || (attendu.id != null && ligne.id !== attendu.id)
     || (attendu.retire != null && (ligne.retire_le != null) !== attendu.retire)) {
-    throw new Error('La base n’a pas rendu l’article écrit : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu l’article écrit : la liste est à relire avant de recommencer.')
   }
   return ligne as Article
 }

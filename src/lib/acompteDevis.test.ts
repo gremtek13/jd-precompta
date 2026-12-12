@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { entierTire, tirage } from '../test/encaissementsBatterie'
 import {
   REFUS_ACOMPTE,
+  REFUS_SAISIE_ACOMPTE,
   cibleDuTtc,
   groupesDuDevis,
   lignesDeLaFinale,
@@ -195,12 +196,14 @@ describe('les refus avant le clic', () => {
   })
 
   it('la saisie : un pourcentage hors de ]0, 100] ou plus fin que le centième, un montant nul, négatif ou fractionnaire', () => {
-    for (const p of [0, -5, 100.01, Number.NaN, Number.POSITIVE_INFINITY]) expect(refus(entree(devis, pct(p)))).toBe(REFUS_ACOMPTE.pourcentageHorsBornes)
+    for (const p of [0, -5, 100.01, Number.POSITIVE_INFINITY]) expect(refus(entree(devis, pct(p)))).toBe(REFUS_ACOMPTE.pourcentageHorsBornes)
+    expect(refus(entree(devis, pct(Number.NaN)))).toBe(REFUS_SAISIE_ACOMPTE.pourcentageIllisible)
     expect(refus(entree(devis, pct(33.333)))).toBe(REFUS_ACOMPTE.pourcentageTropPrecis)
     // 100 % est dans les bornes de la saisie ; il se refuse ensuite parce qu'il couvrirait tout le devis.
     expect(refus(entree(devis, pct(100)))).toBe(REFUS_ACOMPTE.couvreToutLeDevis)
     expect(refus(entree(devis, pct(14.07)))).toBeNull()
-    for (const t of [0, -1, Number.NaN]) expect(refus(entree(devis, ttc(t)))).toBe(REFUS_ACOMPTE.montantNonPositif)
+    for (const t of [0, -1]) expect(refus(entree(devis, ttc(t)))).toBe(REFUS_ACOMPTE.montantNonPositif)
+    expect(refus(entree(devis, ttc(Number.NaN)))).toBe(REFUS_SAISIE_ACOMPTE.montantIllisible)
     expect(refus(entree(devis, ttc(10.5)))).toBe(REFUS_ACOMPTE.montantTropPrecis)
   })
 

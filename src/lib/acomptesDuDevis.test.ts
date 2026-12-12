@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { REFUS_ACOMPTE } from './acompteDevis'
+import { REFUS_ACOMPTE, REFUS_SAISIE_ACOMPTE } from './acompteDevis'
 import {
   REFUS_ACOMPTE_DE_BIENS, REFUS_DEVIS_INTROUVABLE, REFUS_SOLDE_ACOMPTE_EN_BROUILLON, REFUS_VERSEMENT_ILLISIBLE,
   confirmationDeLAcompte, confirmationDuSolde, demandeDeLaSaisie, etatDesAcomptes, jugerLAcompte, libelleDesFacturesDuDevis,
@@ -204,6 +204,24 @@ describe('juger l’acompte', () => {
     expect(Number.isInteger((demandeDeLaSaisie({ mode: 'ttc', montant: '12,345', dateVersement: '' }) as { ttcCentimes: number }).ttcCentimes)).toBe(false)
     expect(jugerLAcompte(entree({ saisie: { mode: 'ttc', montant: '-5', dateVersement: '' } })))
       .toEqual({ ok: false, refus: REFUS_ACOMPTE.montantNonPositif })
+  })
+
+  it('l’espace des milliers d’un montant d’acompte se lit ; un négatif reste « positif », tout autre texte « n’est pas un nombre »', () => {
+    for (const e of [' ', '\u00a0', '\u202f']) {
+      expect(demandeDeLaSaisie({ mode: 'ttc', montant: `1${e}234,56`, dateVersement: '' })).toEqual({ mode: 'ttc', ttcCentimes: 123456 })
+      expect(demandeDeLaSaisie({ mode: 'pourcentage', montant: `1${e}0`, dateVersement: '' })).toEqual({ mode: 'pourcentage', pourcentage: 10 })
+    }
+    for (const montant of ['trente', '1 2 x', '1,2,3', '12 ,5']) {
+      expect(jugerLAcompte(entree({ saisie: { mode: 'ttc', montant, dateVersement: '' } })), montant)
+        .toEqual({ ok: false, refus: REFUS_SAISIE_ACOMPTE.montantIllisible })
+      expect(jugerLAcompte(entree({ saisie: { mode: 'pourcentage', montant, dateVersement: '' } })), montant)
+        .toEqual({ ok: false, refus: REFUS_SAISIE_ACOMPTE.pourcentageIllisible })
+    }
+    expect(jugerLAcompte(entree({ saisie: { mode: 'pourcentage', montant: '-5', dateVersement: '' } })))
+      .toEqual({ ok: false, refus: REFUS_ACOMPTE.pourcentageHorsBornes })
+    expect(jugerLAcompte(entree({ saisie: { mode: 'ttc', montant: ' ', dateVersement: '' } })))
+      .toEqual({ ok: false, refus: REFUS_ACOMPTE.montantNonPositif })
+    expect(REFUS_SAISIE_ACOMPTE.montantIllisible).toMatch(/n’est pas un nombre/)
   })
 
   it('la confirmation nomme le devis, le client, la demande, le TTC exact et la date du versement', () => {

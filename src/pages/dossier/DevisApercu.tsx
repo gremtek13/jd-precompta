@@ -1,7 +1,7 @@
 import { formatMoney, formaterPrixUnitaire } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { tauxImprime } from '../../lib/mentionsFigeesVue'
-import type { ApercuDuDevis } from '../../lib/devis'
+import { quantiteImprimee, type ApercuDuDevis } from '../../lib/devis'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 
 // L'APERÇU IMPRIMABLE D'UN DEVIS (espace client, étape P6b ; modèle : FactureApercu.tsx, qui fait foi pour la forme imprimée).
@@ -102,7 +102,7 @@ export default function DevisApercu({ espace, apercu, avis, onClose }: Props) {
               {i.lignes.map((l, n) => (
                 <tr key={n}>
                   <td>{l.designation}</td>
-                  <td data-libelle="Qté">{l.quantite}</td>
+                  <td data-libelle="Qté">{quantiteImprimee(l.quantite)}</td>
                   <td data-libelle="PU HT">{formaterPrixUnitaire(l.prixUnitaireHt)}</td>
                   <td data-libelle="TVA">{tauxImprime(l.tauxTva)}</td>
                   <td data-libelle="Total HT">{formatMoney(l.montantHt)}</td>
