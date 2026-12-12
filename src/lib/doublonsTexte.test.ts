@@ -138,8 +138,9 @@ describe('chargerEmpreintesTexte', () => {
   it('lève sur une lecture refusée, au lieu de rendre « aucun doublon »', async () => {
     // Une lecture dont l'échec ressemble à un résultat vide se vérifie comme une écriture : un refus
     // RLS avalé ici se lirait « rien à signaler », soit exactement le contraire de ce qu'on sait.
-    etat.reponse = { data: null, error: new Error('permission denied') }
-    await expect(chargerEmpreintesTexte('d1')).rejects.toThrow('permission denied')
+    etat.reponse = { data: null, error: Object.assign(new Error('permission denied'), { code: '42501' }) }
+    await expect(chargerEmpreintesTexte('d1')).rejects.toThrow('la base n’a pas rendu la suite de la liste, code 42501')
+    await expect(chargerEmpreintesTexte('d1')).rejects.not.toThrow('permission denied')
   })
 
   it('normalise les colonnes absentes en null / chaîne vide', async () => {

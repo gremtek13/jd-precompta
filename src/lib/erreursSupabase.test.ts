@@ -228,7 +228,6 @@ function messagesBruts(texte: string): number {
 
 const MESSAGES_BRUTS_ADMIS: Record<string, { nombre: number; raison: string }> = {
   'src/lib/copieDesFichiersLecture.ts': { nombre: 2, raison: '`LecturePartielle` et `PlafondAtteint`, classes du module, portent une phrase française ; le reste passe `messageErreur`' },
-  'src/lib/lectureComplete.ts': { nombre: 1, raison: 'le refus RENDU par la base ; la coupure est traduite dans la même expression (`COUPURE_D_UNE_LECTURE`)' },
   'src/lib/paiementParLaCaisseEcran.ts': { nombre: 1, raison: 'un texte confronté aux gabarits des refus de la base, jamais affiché' },
   'src/lib/pieceCiteeParUneEcritureLibre.ts': { nombre: 1, raison: 'un texte confronté au refus de la garde, jamais affiché' },
   'src/lib/receptionParLeClient.ts': { nombre: 1, raison: '`erreur` est la chaîne rendue par `extraireErreurFonction`, déjà en français' },

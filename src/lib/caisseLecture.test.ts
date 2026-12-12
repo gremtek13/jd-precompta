@@ -88,7 +88,9 @@ describe('lireLaCaisseSelon — la caisse en base', () => {
     faux.refus = 'permission refusée'
     const refusee = await lireLaCaisseSelon('d1', true)
     expect(refusee).toMatchObject({ dossierId: 'd1', complete: false })
-    expect(refusee.motif).toContain('permission refusée')
+    // Le refus se dit en français, par son code : jamais le message du moteur (lireTout, 12/12/2026).
+    expect(refusee.motif).toContain('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste')
+    expect(refusee.motif).not.toContain('permission refusée')
     faux.refus = null
     faux.leve = true
     const levee = await lireLaCaisseSelon('d1', true)

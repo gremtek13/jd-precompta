@@ -332,7 +332,8 @@ describe('StatistiquesTab — les catégories du cabinet', () => {
     )
 
     await screen.findByText('606100')
-    expect(screen.getByText(/Les catégories du cabinet n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : refus simulé\)/)).toBeTruthy()
+    expect(screen.getByText(/Les catégories du cabinet n'ont pas pu être lues en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu\)/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('refus simulé')
     expect(screen.queryAllByText(/Les écritures du brouillon n'ont pas pu être lues/)).toHaveLength(0)
     expect(piedDuTableau().children[3].textContent).toContain('équilibré')
   })
@@ -866,7 +867,8 @@ describe('StatistiquesTab — les comptes de tiers d’un dossier qui a basculé
     faux.erreurs = { factures_emises: 'refus simulé' }
     monter()
     expect(await screen.findByText(/Les comptes de tiers ne peuvent pas être dits/)).toBeTruthy()
-    expect(screen.getByText(/refus simulé/)).toBeTruthy()
+    expect(screen.getByText(/la base n’a pas rendu la suite de la liste, code inconnu/)).toBeTruthy()
+    expect(document.body.textContent).not.toContain('refus simulé')
   })
 
   it('ne lit pas les factures quand le brouillon ne porte aucune ligne d’une vente facturée', async () => {

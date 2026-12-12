@@ -83,8 +83,28 @@ describe('lireTout — une collection entière, et la preuve qu’elle l’est',
     const { lignes, complete, motif } = await lireTout(s.tranche, 500)
     expect(lignes).toHaveLength(500)
     expect(complete).toBe(false)
-    expect(motif).toContain('connexion perdue')
-    expect(motif).toContain('500 lignes')
+    expect(motif).toBe('lecture interrompue après 500 lignes : la base n’a pas rendu la suite de la liste, code inconnu')
+    expect(motif).not.toContain('connexion perdue')
+  })
+
+  it('un refus de la base se dit en français avec son seul CODE, jamais le message du moteur', async () => {
+    let appel = 0
+    const tranche = async () => (appel++ === 0
+      ? { data: [1], error: null, count: 3 }
+      : { data: null, error: { message: 'permission denied for table memberships', code: '42501' }, count: null })
+    const { lignes, complete, motif } = await lireTout(tranche, 1)
+    expect([lignes, complete]).toEqual([[1], false])
+    expect(motif).toBe('lecture interrompue après 1 ligne : la base n’a pas rendu la suite de la liste, code 42501')
+    expect(motif).not.toMatch(/permission|denied|memberships/)
+  })
+
+  it('un code qui n’a pas la forme d’un code se dit « code inconnu », jamais recopié', async () => {
+    for (const code of ['', 'a b', '42501; drop', 'x'.repeat(41), 42501, null, undefined, { c: 1 }]) {
+      const { motif } = await lireTout(async () => ({ data: null, error: { message: 'refus', code }, count: null }))
+      expect(motif, String(code)).toBe('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code inconnu')
+    }
+    const { motif } = await lireTout(async () => ({ data: null, error: { message: 'refus', code: 'PGRST_301' }, count: null }))
+    expect(motif).toBe('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code PGRST_301')
   })
 
   it('une connexion coupée se dit en français, et qu’il suffit de relire, jamais le message du moteur', async () => {
