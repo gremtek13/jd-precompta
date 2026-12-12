@@ -743,7 +743,7 @@ describe('DocumentsTab — une écriture refusée se dit', () => {
     rendre()
     await screen.findByText('facture.pdf')
     await act(async () => { fireEvent.change(listeDeCategorie(), { target: { value: 'attestation' } }) })
-    expect(await screen.findByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(await screen.findByText(/la catégorie du document est peut-être changée/)).toBeDefined()
     expect(screen.queryByText(/n’a pas pu être changée/)).toBeNull()
   })
 
@@ -1271,7 +1271,7 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
     fireEvent.click(await screen.findByText('facture.pdf'))
     await within(volet()).findByLabelText('Sous-dossier')
     await act(async () => { fireEvent.change(choixDuSousDossier(), { target: { value: 'sd-urssaf' } }) })
-    expect(await within(volet()).findByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(await within(volet()).findByText(/le sous-dossier du document est peut-être changé/)).toBeDefined()
     expect(within(volet()).queryByText(/n’a pas pu être changé/)).toBeNull()
   })
 
