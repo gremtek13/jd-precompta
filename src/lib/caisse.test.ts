@@ -614,8 +614,8 @@ describe('les bords de la saisie, que l’essai ne touche pas', () => {
     genre: 'recette', date, montant, categorie_id: 'k-hon', taux_tva: taux, encaissements_du_jour: [],
     ecritures: ecritureDeLOperation({ genre: 'recette', date, montant, taux_tva: taux, categorie: HONORAIRES }, MODELE),
   })
-  const apport = (date: string) => saisie({
-    date, montant: 10, ecritures: ecritureDeLOperation({ genre: 'apport', date, montant: 10, taux_tva: null, categorie: null }, MODELE),
+  const apport = (date: string, montant = 10) => saisie({
+    date, montant, ecritures: ecritureDeLOperation({ genre: 'apport', date, montant: 10, taux_tva: null, categorie: null }, MODELE),
   })
 
   it('le 1er janvier 2000 se saisit, le 31 décembre 1999 non ; le jour de l’ouverture se saisit, la veille non', () => {
@@ -651,6 +651,20 @@ describe('les bords de la saisie, que l’essai ne touche pas', () => {
     expect(vide.refus ? vide.refus : vide.operation.encaissements_du_jour).toBeNull()
     const uneRecette = jugerLaSaisie(recette(10, null), dossier(), false, 'r')
     expect(uneRecette.refus ? uneRecette.refus : uneRecette.operation.encaissements_du_jour).toEqual([])
+  })
+
+  it('un montant de 10^21 € ou plus : « dépasse », comme la base, jamais « au centime » (relecture adverse du 12/12/2026)', () => {
+    // `String(1e21)` s'écrit « 1e+21 » : la forme exponentielle n'est pas celle d'un montant au centime, et le module disait
+    // `montant_centime`. La base lit le même JSON (`1e+21`) en un `numeric` entier, au centime, et dit `montant_borne`.
+    for (const m of [1e21, 1e21 + 2 ** 70, 1.5e300]) {
+      expect(refusDeLaSaisie(apport('2026-03-01', m), dossier())?.message, String(m)).toBe(MOTS_DE_LA_CAISSE.montant_borne.gabarit)
+    }
+    // Le signe se juge avant la borne, dans l'ordre de la base : un apport négatif est « négatif ».
+    expect(refusDeLaSaisie(apport('2026-03-01', -1e21), dossier())?.message).toBe(MOTS_DE_LA_CAISSE.montant_negatif.gabarit)
+    // Une forme exponentielle d'un très petit nombre reste « au centime », comme en base.
+    expect(refusDeLaSaisie(apport('2026-03-01', 1e-7), dossier())?.message).toBe(MOTS_DE_LA_CAISSE.montant_centime.gabarit)
+    // Juste sous 10^21, la forme écrite en chiffres : « dépasse » comme hier.
+    expect(refusDeLaSaisie(apport('2026-03-01', 1e20), dossier())?.message).toBe(MOTS_DE_LA_CAISSE.montant_borne.gabarit)
   })
 
   it('un mois de mille opérations au plus ; le 29 février d’une année bissextile, et de 2000, existe', () => {

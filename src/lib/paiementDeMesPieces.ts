@@ -271,13 +271,19 @@ export function retraitDuPaiement(o: OperationDuClient, dossier: DossierDeLaCais
   return { offert: true, refus: refusDuRetraitDuClient(o.id, dossier) }
 }
 
-/** La confirmation d'un retrait : ce qui part, et la caisse du jour après lui. */
-export function confirmationDuRetraitDuPaiement(o: OperationDuClient, deposeeLe: string, dossier: DossierDeLaCaisse): string {
+/**
+ * La confirmation d'un retrait : ce qui part, et la caisse du jour après lui ; puis le remède (« Corriger », ou retirer puis
+ * enregistrer le bon) quand la pièce en a un. `remedeOffert` est faux sur l'original d'une facture reprise (A8Q5Q3Q2Q2-Q1) :
+ * la base refuse au client tout paiement neuf de cette pièce, la correction comme le paiement d'après le retrait, et l'écran
+ * n'offre ni l'un ni l'autre — la phrase ne les conseille donc pas. Sans défaut : chaque appelant dit ce qu'il sait.
+ */
+export function confirmationDuRetraitDuPaiement(o: OperationDuClient, deposeeLe: string, dossier: DossierDeLaCaisse,
+  remedeOffert: boolean): string {
   const apres = soldeAuJour(sansLOperation(dossier.caisse, o.id, 'maintenant'), o.date)
   const quoi = o.montant > 0 ? 'l’encaissement en espèces' : 'le paiement en espèces'
-  return `Retirer ${quoi} du ${jourDit(o.date)}, ${euros(Math.abs(Math.round(o.montant * 100)))}, de ${pieceNommee(deposeeLe)} ? `
-    + `Il reste dans l’historique de ta caisse, retiré, et ta caisse du ${jourDit(o.date)} passera à ${euros(apres)}. `
-    + motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).finDuRetraitDuClient
+  const question = `Retirer ${quoi} du ${jourDit(o.date)}, ${euros(Math.abs(Math.round(o.montant * 100)))}, de ${pieceNommee(deposeeLe)} ? `
+    + `Il reste dans l’historique de ta caisse, retiré, et ta caisse du ${jourDit(o.date)} passera à ${euros(apres)}.`
+  return remedeOffert ? `${question} ${motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).finDuRetraitDuClient}` : question
 }
 
 /** Ce que l'écran dit une fois le paiement retiré. */

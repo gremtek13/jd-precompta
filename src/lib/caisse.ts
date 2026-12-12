@@ -223,8 +223,14 @@ export function texteCaisseNegative(geste: string, montantCentimes: number, jour
 // Un montant envoyé en JSON se lit en base comme un `numeric` EXACT : `10.005` n'est pas au centime, et `0.1 + 0.2` non
 // plus. Le texte que `JSON.stringify` écrit pour ce nombre (`String`) le dit : au centime, il a deux décimales au plus.
 // Rend les centimes exacts, ou nul quand le nombre n'est pas au centime (ou n'est pas un nombre fini).
+//
+// Au-delà de 10^21, `String` passe à la forme exponentielle (« 1e+21 ») : la base lit ce texte en un `numeric` ENTIER, donc
+// au centime, et le borne ensuite (`montant_borne`) ; tout nombre à virgule flottante de cette taille est d'ailleurs entier.
+// Ses « centimes » se rendent alors approchés — bien au-delà de la borne, ils ne servent qu'à la juger. Une forme
+// exponentielle à exposant négatif (« 1e-7 ») reste hors du centime, comme en base.
 export function centimesDe(montant: number): number | null {
   if (!Number.isFinite(montant)) return null
+  if (Math.abs(montant) >= 1e21) return montant * 100
   const m = /^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(String(montant))
   if (!m) return null
   const valeur = Number(m[2]) * 100 + Number((m[3] ?? '').padEnd(2, '0'))

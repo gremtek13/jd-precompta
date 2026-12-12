@@ -347,10 +347,15 @@ describe('les paiements d’une pièce, et qui les a saisis', () => {
 
   it('les confirmations nomment ce qui part, la pièce par son dépôt, et la caisse du jour après', () => {
     const d = dossierRejoue([miens])
-    expect(confirmationDuRetraitDuPaiement(miens, '2026-03-05T09:00:00Z', d)).toBe(
+    expect(confirmationDuRetraitDuPaiement(miens, '2026-03-05T09:00:00Z', d, true)).toBe(
       'Retirer le paiement en espèces du 12/03/2026, 80,00 €, de la pièce déposée le 05/03/2026 ? Il reste dans '
       + 'l’historique de ta caisse, retiré, et ta caisse du 12/03/2026 passera à 100,00 €. '
       + motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).finDuRetraitDuClient,
+    )
+    // L'original d'une facture reprise : aucun remède conseillé, ni « Corriger » ni le paiement neuf, que la base refuse.
+    expect(confirmationDuRetraitDuPaiement(miens, '2026-03-05T09:00:00Z', d, false)).toBe(
+      'Retirer le paiement en espèces du 12/03/2026, 80,00 €, de la pièce déposée le 05/03/2026 ? Il reste dans '
+      + 'l’historique de ta caisse, retiré, et ta caisse du 12/03/2026 passera à 100,00 €.',
     )
     expect(confirmationDuPaiement({ piece_id: 'p1', date: '2026-03-12', montant: -80 }, '2026-03-05T09:00:00Z', 2000)).toBe(
       'Payer en espèces de ta caisse la pièce déposée le 05/03/2026 : 80,00 € sortis le 12/03/2026 ? Ta caisse du '
@@ -378,7 +383,8 @@ describe('les mots', () => {
     const d = dossierRejoue([operation({})])
     const textes = [
       MONTANT_DU_PAIEMENT_ILLISIBLE, MONTANT_SANS_SIGNE, avantLaCaisseLue(2025), anneeValidee(2025), libelleDuGeste(ACHAT),
-      libelleDuGeste(VENTE), paiementDit(operation({}), MOI), confirmationDuRetraitDuPaiement(operation({}), '2026-03-05', d),
+      libelleDuGeste(VENTE), paiementDit(operation({}), MOI), confirmationDuRetraitDuPaiement(operation({}), '2026-03-05', d, true),
+      confirmationDuRetraitDuPaiement(operation({}), '2026-03-05', d, false),
       confirmationDuPaiement({ piece_id: 'p1', date: '2026-03-12', montant: -80 }, '2026-03-05', 2000),
       paiementEnregistre({ piece_id: 'p1', date: '2026-03-12', montant: -80 }, '2026-03-05'), paiementRetire(operation({})),
       paiementDansMaCaisse({ montant: -1 }, '2026-03-05'),

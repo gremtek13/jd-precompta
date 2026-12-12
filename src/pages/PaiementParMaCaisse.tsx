@@ -101,7 +101,7 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
     if (verrou.current) return
     const retrait = retraitDuPaiement(o, dossier, jours, moi, premiere)
     if (!retrait.offert || retrait.refus !== null) return
-    if (!window.confirm(confirmationDuRetraitDuPaiement(o, piece.created_at, dossier))) return
+    if (!window.confirm(confirmationDuRetraitDuPaiement(o, piece.created_at, dossier, especesRefusees === null))) return
     setMessage(null)
     await retirerOperation(o.id, (refus) => dire(refus, paiementRetire(o), 'Ton paiement n’a pas été retiré'))
   }
@@ -209,7 +209,9 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
           })}
         </ul>
       )}
-      {paiements.some((o) => retraitDuPaiement(o, dossier, jours, moi, premiere).offert) && (
+      {/* Le remède ne se conseille que sur une pièce qui en a un : l'original d'une facture reprise n'a ni « Corriger » ni de
+          paiement neuf (la base les refuse au client), et sa phrase, plus bas, renvoie au cabinet. */}
+      {especesRefusees === null && paiements.some((o) => retraitDuPaiement(o, dossier, jours, moi, premiere).offert) && (
         <p className="muted" style={{ margin: '0 0 8px' }}>{motsDuRemedeSelon(CORRECTION_DU_PAIEMENT_EXPORTEE).aideDuClient}</p>
       )}
 
