@@ -157,6 +157,12 @@ export default function ClientUpload() {
   // l'écran ait pu se redessiner. Un Set neuf par lot les laissait passer tous deux le contrôle anti-doublon en base avant
   // que l'un ait écrit sa ligne. Le dépôt y réserve l'empreinte avant toute attente et la libère à sa fin, réussi ou non.
   const empreintesEnVol = useRef(new Set<string>())
+  // LE BILAN DES LOTS EN VOL (relecture adverse du dépôt du praticien, 12/12/2026) : chaque lot disait SON bilan à sa fin, en
+  // remplaçant celui d'avant — deux lots qui se chevauchent (une photo prise pendant qu'un lot se lit encore, chaque photo
+  // faisant son lot) perdaient ainsi le succès ou la lecture non aboutie du premier fini sous le bilan du second. Les lots en
+  // vol cumulent donc un même bilan, que chacun dit en entier à sa fin ; il repart vierge au premier lot qui part quand plus
+  // rien n'est en vol. Un `useRef` : deux lots lancés dans le même instant se croisent avant tout rendu.
+  const bilanDesLots = useRef({ enVol: 0, erreurs: [] as string[], envoyes: 0, nonAboutis: [] as string[] })
   const [dragOver, setDragOver] = useState(false)
   const [recherche, setRecherche] = useState('')
   // LA RECHERCHE DIFFÉRÉE (28/11/2026, outils/captures/charge.mjs) : le champ suit la frappe, la liste la suit dans un rendu que
@@ -447,12 +453,17 @@ export default function ClientUpload() {
       files = files.filter((f) => !tropLourds.includes(f))
       if (files.length === 0) return
     }
-    setError(null)
-    setAvisDeLecture(null)
-    setSucces(null)
-    const erreurs: string[] = []
-    let envoyes = 0
-    const nonAboutis: string[] = []
+    const bilan = bilanDesLots.current
+    if (bilan.enVol === 0) {
+      bilan.erreurs = []
+      bilan.envoyes = 0
+      bilan.nonAboutis = []
+      setError(null)
+      setAvisDeLecture(null)
+      setSucces(null)
+    }
+    bilan.enVol += 1
+    const { erreurs, nonAboutis } = bilan
     // Les branches d'un lot partent ensemble — trois lues à la fois —, et les lots entre eux aussi : le MÊME ensemble
     // d'empreintes en vol sert à tous (voir `empreintesEnVol`), sans quoi deux fichiers de contenu identique passeraient
     // tous deux la vérification anti-doublon en base avant que l'un ait écrit sa ligne (voir deposerFichier).
@@ -473,7 +484,7 @@ export default function ClientUpload() {
       }
       else {
         // `ok` ne revient qu'après l'insertion qui a rendu sa ligne (lib/depot.ts) : ce fichier est envoyé.
-        envoyes += 1
+        bilan.envoyes += 1
         if (resultat.lectureNonAboutie) nonAboutis.push(file.name)
         // Un seul fichier déposé : on ouvre sa zone de précision, tant que le client se souvient de ce
         // qu'il vient d'envoyer. Sur un lot, on ne devine pas lequel mériterait un mot — en ouvrir un
@@ -483,10 +494,15 @@ export default function ClientUpload() {
       setEnCours((prev) => prev.filter((f) => f.id !== localId))
     }))
 
-    await load()
-    if (erreurs.length > 0) setError(erreurs.join(' '))
-    setSucces(succesDuDepot(envoyes))
-    setAvisDeLecture(avisDeLectureClient(nonAboutis))
+    try {
+      await load()
+    } finally {
+      // Le bilan de TOUS les lots partis depuis que rien n'était en vol, ce lot compris : jamais celui du seul dernier fini.
+      setError(erreurs.length > 0 ? erreurs.join(' ') : null)
+      setSucces(succesDuDepot(bilan.envoyes))
+      setAvisDeLecture(avisDeLectureClient(nonAboutis))
+      bilan.enVol -= 1
+    }
   }
 
   function handleDrop(e: DragEvent<HTMLDivElement>) {

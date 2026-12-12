@@ -288,17 +288,49 @@ export async function preparerPiece(fichier: File): Promise<IssueDuDepot> {
   const debut = await premiersOctets(fichier).catch(() => null)
   if (debut === null) return illisible()
   const type = typeDUnePiece(fichier.name, debut)
-  if (type === null) return { refus: refusDeFormat(genreDuSeau('pieces'), fichier.size) }
+  if (type === null) {
+    return { refus: estUnePhotoHeic(fichier.name, debut) ? refusDUnePhotoHeic(fichier.size) : refusDeFormat(genreDuSeau('pieces'), fichier.size) }
+  }
   // Zéro octet : un téléchargement raté, une photo que le téléphone n'a pas fini d'écrire. Déposé, il devenait une pièce
   // « reçue » qu'aucun fichier ne justifie ; la réception par e-mail l'écarte déjà (`vide`, ligne 22.91). Refusé avant tout
   // envoi, après le format (qui se juge le premier, comme avant la taille), avec la consigne de la réception : vérifier le
   // fichier avant de le renvoyer.
-  if (fichier.size === 0) return { refus: { raison: 'vide', taille: 0, message: 'il est vide (0 octet) : vérifie le fichier avant de le renvoyer' } }
+  // Sans s'adresser à personne (relecture adverse du dépôt du praticien, 12/12/2026) : ce refus s'affiche aussi au cabinet, qui se
+  // vouvoie (« Non importé : … », la fiche d'une pièce, Cotisations), et au client, qui se tutoie.
+  if (fichier.size === 0) return { refus: { raison: 'vide', taille: 0, message: 'il est vide (0 octet) : le fichier est à vérifier avant d’être renvoyé' } }
   return sansBordereau(borner(genreDuSeau('pieces'), fichier, type), fichier).catch(illisible)
 }
 
-/** Le refus d'un fichier que le navigateur n'a pas pu lire : sans majuscule ni point final, comme les autres. */
-export const MESSAGE_D_UN_FICHIER_ILLISIBLE = 'il n’a pas pu être lu sur cet appareil : rouvre-le ou enregistre-le de nouveau, puis renvoie-le'
+/**
+ * Le refus d'un fichier que le navigateur n'a pas pu lire : sans majuscule ni point final, comme les autres — et sans s'adresser
+ * à personne, le cabinet et le client le lisant tous deux.
+ */
+export const MESSAGE_D_UN_FICHIER_ILLISIBLE = 'il n’a pas pu être lu sur cet appareil : le fichier est à rouvrir ou à enregistrer de nouveau, puis à renvoyer'
+
+// UNE PHOTO HEIC D'IPHONE (relecture adverse du dépôt du praticien, 12/12/2026). L'iPhone photographie en HEIC (HEIF) par défaut ;
+// le seau ne la prend pas, ni Textract, ni le PDF d'un pack. Le sélecteur d'une page la convertit d'ordinaire en JPEG, mais une
+// photo glissée depuis un Mac, ou choisie dans l'app « Fichiers », arrive telle quelle — et le refus générique du format ne disait
+// pas quoi faire. Reconnue à son extension, ou à sa boîte ISO « ftyp » d'une marque HEVC (ISO/IEC 23008-12, annexe B), quand
+// rien d'autre ne l'a admise : un JPEG nommé « .heic » reste un JPEG. Le refus reste un refus de FORMAT (le bilan d'un lot le
+// compte ainsi) ; seule la phrase dit le remède. Hors de la copie de receive-email : une pièce jointe se dit par sa raison seule.
+const EXTENSIONS_HEIC = new Set(['heic', 'heif', 'hif'])
+const MARQUES_HEIC = new Set(['heic', 'heix', 'heim', 'heis', 'hevc', 'hevx', 'hevm', 'hevs'])
+
+function estUnePhotoHeic(nom: string, debut: Uint8Array): boolean {
+  const point = nom.lastIndexOf('.')
+  if (point >= 0 && EXTENSIONS_HEIC.has(nom.slice(point + 1).toLowerCase())) return true
+  if (debut.length < 12) return false
+  const texte = String.fromCharCode(...debut.subarray(4, 12))
+  return texte.startsWith('ftyp') && MARQUES_HEIC.has(texte.slice(4))
+}
+
+function refusDUnePhotoHeic(taille: number): RefusDuDepot {
+  return {
+    raison: 'format', taille,
+    message: 'format HEIC (une photo d’iPhone) non pris en charge : la photo est à enregistrer en JPEG avant d’être déposée '
+      + '(sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »)',
+  }
+}
 
 const PROCES_VERBAL: Genre = {
   borne: TAILLE_MAX_PIECE,

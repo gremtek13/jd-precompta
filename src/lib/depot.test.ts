@@ -26,6 +26,10 @@ const etat = {
   extractionLeve: false,
   extractionBordereau: false,
   utilisateur: 'u1' as string | null,
+  // Le cache des taux de change ne se lit pas (une coupure) : `montantsPourPiece` lève pour une pièce en devise.
+  tauxIllisible: false,
+  // Les appels à la lecture (extract-piece) : un fichier qu'elle refusera ne doit pas lui être envoyé.
+  lectures: 0,
 }
 // `type` note le sens de la pièce écrite : « rangé dans Pièces » ne suffit plus à décrire un dépôt
 // correct depuis qu'un justificatif de recette peut y entrer à l'envers.
@@ -44,6 +48,13 @@ vi.mock('./caseDossier', async (importOriginal) => ({
 vi.mock('./supabase', () => ({
   supabase: {
     from: (table: string) => ({
+      // La lecture du cache des taux de change (lib/tauxChange.ts), seule lecture du dépôt d'une pièce en devise.
+      select: () => {
+        const chaine: Record<string, unknown> = {}
+        const reponse = etat.tauxIllisible ? { data: null, error: { message: 'coupure du réseau' } } : { data: [], error: null }
+        Object.assign(chaine, { eq: () => chaine, gte: () => chaine, lte: () => Promise.resolve(reponse) })
+        return chaine
+      },
       // `.insert().select().single()` et non `.insert()` seul : le dépôt rend désormais la ligne
       // créée, de quoi proposer au client d'y ajouter une précision tout de suite (voir
       // lib/commentaires.ts). Le faux client reproduit ce chaînage, sans quoi il testerait une
@@ -109,6 +120,7 @@ vi.mock('./extraction', async (importOriginal) => {
       return etat.presents.has(hash)
     },
     extractPiece: async () => {
+      etat.lectures += 1
       if (etat.extractionLeve) throw new Error('Textract indisponible')
       if (etat.extractionBordereau) throw Object.assign(new Error('Ce document a la forme d’un bordereau'), { code: 'bordereau' })
       return etat.extraction
@@ -137,6 +149,8 @@ beforeEach(() => {
   etat.insertRendVide = false
   etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.extractionLeve = false
+  etat.tauxIllisible = false
+  etat.lectures = 0
   etat.extractionBordereau = false
   etat.utilisateur = 'u1'
   journal.length = 0
@@ -150,9 +164,10 @@ describe('deposerFichier — les bornes du seau', () => {
   it('refuse un format que le seau n’admet pas, sans rien lire ni rien envoyer', async () => {
     const heic = new File([new Uint8Array([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63])], 'IMG_0042.HEIC', { type: 'image/heic' })
     const lot = new Set<string>()
-    expect(await deposerFichier('d1', heic, lot)).toEqual({
-      statut: 'erreur', message: 'format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)',
-    })
+    // Une photo d'iPhone : le refus dit le remède (l'enregistrer en JPEG), pas seulement les formats admis.
+    const issue = await deposerFichier('d1', heic, lot)
+    expect(issue.statut).toBe('erreur')
+    expect(issue.statut === 'erreur' && issue.message).toMatch(/^format HEIC .* JPEG .*« Le plus compatible »\)$/)
     expect(journal).toEqual([])
     // Rien n'est réservé dans le lot : le refus n'engage aucune empreinte.
     expect(lot.size).toBe(0)
@@ -501,5 +516,30 @@ describe('la ligne créée est nommée', () => {
     } finally {
       console_.mockRestore()
     }
+  })
+})
+
+// RELECTURE ADVERSE DU DÉPÔT DU PRATICIEN (12/12/2026).
+describe('deposerFichier — rien ne part au stockage avant ce qui peut encore échouer', () => {
+  it('une pièce en devise dont le taux ne se lit pas : l’erreur est dite, et aucun fichier n’est laissé au stockage', async () => {
+    // Les montants convertis se calculaient APRÈS l'envoi au stockage : le cache des taux illisible (une coupure) faisait lever
+    // le dépôt avec son fichier déjà parti, ni retiré ni dit — un orphelin de plus à chaque nouvel essai du praticien.
+    etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
+    etat.tauxIllisible = true
+    const issue = await deposer('invoice.pdf')
+    expect(issue).toEqual({ statut: 'erreur', message: 'Taux de change illisibles : coupure du réseau' })
+    expect(journal.map((j) => j.action)).not.toContain('upload')
+  })
+
+  it('un PDF sans extension de plus de 10 Mo n’est pas envoyé à la lecture, qui le refuserait', async () => {
+    const lourd = new File(['%PDF-1.7 contenu'], 'facture', { type: '' })
+    Object.defineProperty(lourd, 'size', { value: 15 * 1024 * 1024 })
+    const issue = await deposerFichier('d1', lourd, new Set())
+    expect(issue).toEqual({ statut: 'ok', cible: { type: 'piece', id: 'id-pieces' }, lectureNonAboutie: true })
+    expect(etat.lectures).toBe(0)
+  })
+
+  it('le fichier resté au stockage se dit au client sans le vouvoyer', () => {
+    for (const phrase of [FICHIER_RESTE_AU_DEPOT, ENREGISTREMENT_INCERTAIN_AU_DEPOT]) expect(phrase).not.toMatch(/\b(?:vous|votre|vos)\b/i)
   })
 })
