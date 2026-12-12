@@ -83,6 +83,15 @@ describe('les mots', () => {
     expect(confirmationDuDepot({ facture: facture({ type: 'avoir', numero: 'A2027-0001' }), nomDuClient: 'X' })).toContain('l’avoir A2027-0001')
   })
 
+  // Relecture adverse du 12/12/2026 : depuis B6c (297), un accès client sans la case « Dossier » ne lit que les pièces qu'il a
+  // déposées lui-même (`pieces_select`, `uploaded_by`), et `honoraires_deposes_au_dossier` lui répond 42501 — la pièce que le
+  // cabinet dépose n'est donc pas vue par TOUT client. La confirmation ne l'affirme plus : elle dit la case qui l'ouvre.
+  it('la confirmation dit que seul un accès qui porte « Dossier » voit la pièce, jamais « le client la voit » sans condition', () => {
+    const t = confirmationDuDepot({ facture: facture(), nomDuClient: 'Client fictif' })
+    expect(t).not.toContain('Le client la voit dans « Mes pièces »')
+    expect(t).toContain('Un accès client qui porte la case « Dossier » la voit dans « Mes pièces » ; un accès sans elle ne la voit pas.')
+  })
+
   it('« Mes pièces » tutoie, et dit une lecture ratée', () => {
     expect(motDuClientPourLaPiece('facture')).toBe('Facture d’honoraires déposée par ton cabinet')
     expect(motDuClientPourLaPiece('avoir')).toBe('Avoir d’honoraires déposé par ton cabinet')
