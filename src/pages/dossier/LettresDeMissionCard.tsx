@@ -94,6 +94,12 @@ function Carte({ dossierId }: { dossierId: string }) {
   const nomDuClient = (id: string | null) => l.clients.find((c) => c.id === id)?.nom
     ?? (id === null ? 'sans client' : 'un dossier que ce compte ne lit pas')
   const ouvrir = (e: Edition) => { setAvis(null); setEdition({ dossierId, e }) }
+  // Une frappe n'efface qu'un SUCCÈS : un refus, ou la phrase « peut-être enregistré » d'une coupure, reste dit jusqu'au geste
+  // suivant (relecture adverse du câblage, 12/12/2026 : chaque frappe repassait par `ouvrir` et la faisait disparaître).
+  const modifier = (e: Edition) => {
+    setAvis((a) => (a !== null && a.fait !== null ? null : a))
+    setEdition({ dossierId, e })
+  }
 
   return (
     <section className="card">
@@ -132,7 +138,7 @@ function Carte({ dossierId }: { dossierId: string }) {
         genre: 'modele', remplace: null, saisie: { titre: '', conditionsGenerales: '', missions: {}, clauses: {} },
       })}>Nouveau modèle</button>
       {ed?.genre === 'modele' && (
-        <FormulaireDuModele edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => ouvrir({ ...ed, saisie })}
+        <FormulaireDuModele edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => modifier({ ...ed, saisie })}
           onAnnuler={() => setEdition(null)}
           onEnregistrer={() => {
             if (ed.peutEtreEcrit || !window.confirm(confirmationDuModele(ed.saisie, ed.remplace))) return
@@ -168,7 +174,7 @@ function Carte({ dossierId }: { dossierId: string }) {
       </p>
 
       {ed?.genre === 'lettre' && (
-        <FormulaireDeLettre edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => ouvrir({ ...ed, saisie })}
+        <FormulaireDeLettre edition={ed} lecture={l} enCours={enCours} onChange={(saisie) => modifier({ ...ed, saisie })}
           onAnnuler={() => setEdition(null)}
           onEnregistrer={() => {
             // LM7RR-Q1 : un avenant (une nouvelle version, ou le brouillon d'une) écrit ce que ses forfaits continuent.
@@ -182,13 +188,13 @@ function Carte({ dossierId }: { dossierId: string }) {
       )}
       {ed?.genre === 'reponse' && (
         <FormulaireDeReponse edition={ed} lecture={l} aujourdhui={aujourdhui} enCours={enCours} nomDuClient={nomDuClient(ed.lettre.dossier_client_id)}
-          onChange={(e) => ouvrir(e)} onAnnuler={() => setEdition(null)}
+          onChange={(e) => modifier(e)} onAnnuler={() => setEdition(null)}
           onEnregistrer={(document) => void agir(() => enregistrerLaReponse(dossierId, ed.lettre.id, ed.reponse,
             ed.reponse === 'refusee' ? null : document, ed.reponse === 'refusee' ? null : ed.signeeLe), 'Réponse enregistrée')} />
       )}
       {ed?.genre === 'retrait' && (
         <FormulaireDeRetrait edition={ed} lecture={l} enCours={enCours} nomDuClient={nomDuClient(ed.lettre.dossier_client_id)}
-          onChange={(e) => ouvrir(e)} onAnnuler={() => setEdition(null)}
+          onChange={(e) => modifier(e)} onAnnuler={() => setEdition(null)}
           onEnregistrer={() => void agir(() => retirerLaLettre(dossierId, ed.lettre.id, ed.lettre.acceptee_le === null ? null : ed.finAu),
             ed.lettre.acceptee_le === null ? 'Lettre retirée' : 'Lettre résiliée')} />
       )}

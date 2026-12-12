@@ -408,7 +408,7 @@ export async function confronterLeManifeste(texte: string, copie: CopieAAttester
     return { ok: false, raison: 'incomplet', phrase: `Ce manifeste est incomplet (sa fin ou des fichiers manquent) : recharger le MANIFESTE.txt entier de ${attendu}.` }
   }
   if (Number(declares) !== copie.nb_fichiers || Number(fin[1]) !== copie.nb_fichiers) {
-    return { ok: false, raison: 'retouche', phrase: `Ce manifeste compte ${declares ?? '?'} fichier(s), ${attendu} en a produit ${copie.nb_fichiers} : il a été retouché.` }
+    return { ok: false, raison: 'retouche', phrase: `Ce manifeste compte ${declares === undefined ? 'un nombre illisible de fichiers' : accorder(Number(declares), 'fichier')}, ${attendu} en a produit ${copie.nb_fichiers} : il a été retouché.` }
   }
   return { ok: false, raison: 'retouche', phrase: `Ce manifeste a été retouché : son empreinte n’est plus celle que ${attendu} a produite. Recharger le MANIFESTE.txt tel que le ZIP le porte.` }
 }

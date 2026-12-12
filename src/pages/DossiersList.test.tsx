@@ -32,6 +32,7 @@ const faux = vi.hoisted(() => ({
   erreurCreation: null as { message: string } | null,
   // Les lectures refusées, par « table|colonnes » (la même table sert deux lectures : les pièces à valider et les dépôts récents).
   refus: {} as Record<string, string>,
+  compteEnPlus: {} as Record<string, number>,
 }))
 
 // La barre latérale tient sa propre liste des dossiers (voir lib/listeDossiers.ts) ; ce qui compte
@@ -55,7 +56,7 @@ vi.mock('../lib/premiereAnneeTenue', async (original) => ({
   ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
   get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneeTenuePrevue },
 }))
-beforeEach(() => { faux.premiereAnneeTenuePrevue = false; faux.refus = {} })
+beforeEach(() => { faux.premiereAnneeTenuePrevue = false; faux.refus = {}; faux.compteEnPlus = {} })
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -87,7 +88,7 @@ vi.mock('../lib/supabase', () => ({
           if (refus) return Promise.resolve({ data: null, error: { message: refus } }).then(suite)
           const toutes = faux.parTable[table] ?? []
           return Promise.resolve({
-            data: toutes.slice(debut, fin + 1), error: null, count: toutes.length,
+            data: toutes.slice(debut, fin + 1), error: null, count: toutes.length + (faux.compteEnPlus[`${table}|${colonnes}`] ?? 0),
           }).then(suite)
         },
       })
@@ -689,6 +690,35 @@ describe('DossiersList — une lecture refusée des pièces ou des dépôts n’
     expect(screen.getByText(/Les derniers dépôts n’ont pas pu être lus en entier/)).toBeTruthy()
     // Les pièces à valider, elles, sont lues : leur tuile se dit.
     expect(valeurTuile('Pièces à valider')).toBe('0')
+  })
+})
+
+// LE DOSSIER DU CABINET NE COMPTE PAS D'UNE LECTURE PARTIELLE (relecture adverse du câblage, 12/12/2026) : les lignes des clients
+// taisent leur badge de pièces quand les pièces à valider n'ont pas été lues en entier ; la carte « Mon cabinet » disait encore
+// « 1 pièce à valider », un compte tiré d'une lecture tronquée, donc peut-être faux.
+describe('DossiersList — la carte « Mon cabinet » ne compte pas sur des pièces lues en partie', () => {
+  async function afficherAvecLeCabinet() {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('cab', 'Cabinet Martin')]
+    faux.parTable.cabinets = [{ id: 'cabinet-de-test', dossier_du_cabinet: 'cab' }]
+    faux.parTable.pieces = [{ dossier_id: 'cab', nom_fichier: 'f.pdf', created_at: `${ANNEE}-09-01T08:00:00Z`, statut: 'a_valider' }]
+    faux.parTable.lignes_bancaires = [...relevesComplets('alpha'), ...relevesComplets('cab')]
+    faux.parTable.cotisations_declarees = ['alpha', 'cab'].map((d) => ({ dossier_id: d, echeance: `${ANNEE}-12-05` }))
+    faux.parTable.exercices_clotures = ['alpha', 'cab'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+  }
+  afterEach(() => { delete faux.parTable.cabinets })
+
+  it('témoin : lues en entier, la pièce du cabinet se dit', async () => {
+    await afficherAvecLeCabinet()
+    expect(screen.getByText('1 pièce à valider')).toBeTruthy()
+  })
+
+  it('lues en partie : aucun compte sur la carte du cabinet', async () => {
+    faux.compteEnPlus['pieces|dossier_id'] = 5
+    await afficherAvecLeCabinet()
+    expect(valeurTuile('Pièces à valider')).toBe('—')
+    expect(screen.queryByText(/pièces? à valider$/)).toBeNull()
   })
 })
 

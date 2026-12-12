@@ -400,6 +400,33 @@ describe('une création partie sans réponse', () => {
     expect(etat.appels).toHaveLength(2)
   })
 
+  // LA FRAPPE N'EFFACE QU'UN SUCCÈS (relecture adverse du câblage, 12/12/2026) : chaque frappe repassait par `ouvrir`, qui vidait
+  // l'avis ; la phrase « peut-être enregistré » ou un refus disparaissait dès qu'on retapait. Elle reste jusqu'au geste suivant.
+  it('une coupure ou un refus restent dits pendant la frappe ; un succès s’efface', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    etat.issue = { ok: false, message: COUPURE, coupe: true }
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    remplirLeModele()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le modèle' })) })
+    fireEvent.change(screen.getByLabelText('Titre'), { target: { value: 'Modèle 2027 bis' } })
+    expect(screen.getByRole('alert').textContent).toBe(COUPURE)
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+
+    etat.issue = { ok: false, message: 'La base a refusé.', coupe: false }
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle lettre' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    fireEvent.change(screen.getByLabelText('Signataire (nom)'), { target: { value: 'A. Martin' } })
+    expect(screen.getByRole('alert').textContent).toBe('La base a refusé.')
+
+    etat.issue = { ok: true }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByText(/✓/)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle lettre' }))
+    fireEvent.change(screen.getByLabelText('Signataire (nom)'), { target: { value: 'B. Durand' } })
+    expect(screen.queryByText(/✓/)).toBeNull()
+  })
+
   it('la réécriture d’un brouillon lu n’est pas retenue : la base refuse d’elle-même une version dépassée', async () => {
     etat.issue = { ok: false, message: 'coupée', coupe: true }
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
