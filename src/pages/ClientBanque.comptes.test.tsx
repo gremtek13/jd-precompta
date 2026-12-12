@@ -223,6 +223,30 @@ describe('le drapeau levé', () => {
     expect(mois('septembre 2026')).toBe('septembre 2026500,00 €0,00 €500,00 €couvert')
   })
 
+  // Relecture adverse du 12/12/2026 : un compte ouvert ou clos en cours d'année. Ses mois d'avant l'ouverture et d'après la
+  // clôture se disent tels, jamais « non couverts » — aucun relevé n'y manque, et rien n'invite à en envoyer un.
+  it('« Mon année » d’un compte ouvert et clos en cours d’année : ses mois hors de sa vie le disent', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-16T10:00:00Z'))
+    onTestFinished(() => { vi.useRealTimers() })
+    faux.tables.comptes_bancaires = nues([
+      compte({}),
+      compte({ id: 'B', libelle: 'Livret fictif', principal: false, fin_d_identifiant: '4821', compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: '2026-07-01', clos_le: '2026-09-30' }),
+    ])
+    await monter()
+    const annee = screen.getByRole('heading', { name: 'Mon année' }).closest('section') as HTMLElement
+    const mois = (nom: string) => espaces(within(annee).getByText(nom).closest('tr')?.textContent)
+    await act(async () => { fireEvent.change(within(annee).getByLabelText('Compte analysé'), { target: { value: 'B' } }) })
+    expect(mois('juin 2026')).toBe('juin 2026———compte pas encore ouvert')
+    expect(mois('juillet 2026')).toBe('juillet 2026———non couvert')
+    expect(mois('octobre 2026')).toBe('octobre 2026———compte clos')
+    expect(mois('décembre 2026')).toBe('décembre 2026———compte clos')
+    expect(espaces(annee.textContent)).toContain('Non couvert : juillet 2026 —')
+    expect(espaces(annee.textContent)).toContain('Après sa clôture, le 30/09/2026 : octobre 2026, novembre 2026, décembre 2026.')
+    const bloc = screen.getByTestId('comparer-les-annees')
+    expect(espaces(within(bloc).getByText('octobre', { selector: 'td' }).closest('tr')?.textContent)).toBe('octobrecompte clos')
+  })
+
   // « Comparer les années » (16/11/2026) : la courbe suit le compte analysé, jamais un total ; un autre compte repart des
   // années cochées et de la mesure par défaut.
   it('« Comparer les années » : la courbe du compte analysé ; changer de compte remet les choix à leur défaut', async () => {

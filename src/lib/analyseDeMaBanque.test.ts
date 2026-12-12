@@ -239,3 +239,79 @@ describe('la lecture', () => {
     }
   })
 })
+
+// Relecture adverse du 12/12/2026 : deux défauts de « Mon année ».
+describe('le cumul à date qui finit au dernier jour de février', () => {
+  // 2029 couverte jusqu'au 28 février, son dernier jour : février 2029 est entier, février 2028 doit l'être aussi — le
+  // 29 compris (la règle que « Mon analyse » tient, `chiffreDAffairesFacture`). Le 28 seul laissait le 29/02/2028 dehors.
+  it('compare février entier à février entier, le 29 de l’année bissextile compris', () => {
+    expect(memeJourLAnneeDAvant('2029-02-28')).toBe('2028-02-29')
+    expect(memeJourLAnneeDAvant('2028-02-28')).toBe('2027-02-28')
+    const s = lue(sourceDUnCompte([
+      mvt('a', '2028-01-10', 100), mvt('b', '2028-02-29', 50), mvt('c', '2029-01-10', 120),
+    ], [
+      controle({ id: '1', periode_debut: '2028-01-01', periode_fin: '2028-12-31' }),
+      controle({ id: '2', periode_debut: '2029-01-01', periode_fin: '2029-02-28' }),
+    ], '2029-03-10'))
+    const c = anneeDeMaBanque(s, 2029, '2029-03-10').comparaison
+    expect(c).toMatchObject({ etat: 'lue', jusquAu: '2029-02-28', jusquAuN1: '2028-02-29' })
+    if (c.etat === 'lue') expect(c.n1.entrees).toBe(15000)
+  })
+})
+
+describe('un compte ouvert ou clos en cours d’année', () => {
+  const complete = <T,>(lignes: T[]) => ({ complete: true as const, motif: null, lignes })
+  const compte = (o: Partial<CompteDuClient>): CompteDuClient => ({
+    id: 'k1', libelle: 'Courant', principal: true, fin_d_identifiant: null, ouvert_le: null, clos_le: null, ...o,
+  })
+  // Le livret ouvert le 15/04/2026 et clos le 31/08/2026 : ses mois d'avant l'ouverture et d'après la clôture ne sont pas
+  // « non couverts » — aucun relevé n'y manque, et le client ne doit pas être invité à en envoyer un.
+  const r = analyseDeMaBanque({
+    mouvements: complete([mvt('1', '2026-05-05', 100, 'k2'), mvt('2', '2026-01-05', 10, 'k1')]),
+    controles: complete([
+      controle({ id: 'x', compte_bancaire_id: 'k1', periode_debut: '2026-01-01', periode_fin: '2026-10-31' }),
+      controle({ id: 'y', compte_bancaire_id: 'k2', periode_debut: '2026-05-01', periode_fin: '2026-08-31' }),
+    ]),
+    comptes: { etat: 'lus', comptes: [compte({}), compte({ id: 'k2', libelle: 'Livret', principal: false, ouvert_le: '2026-04-15', clos_le: '2026-08-31' })] },
+    aujourdHui: AUJOURD_HUI,
+  })
+  if (r.etat !== 'comptes') throw new Error(r.etat)
+  const livret = lue(r.comptes[1].source)
+
+  it('ses mois hors de sa vie se disent tels, jamais « non couverts » ; le mois de l’ouverture, lui, peut manquer', () => {
+    const a = anneeDeMaBanque(livret, 2026, AUJOURD_HUI)
+    expect(a.mois.map((m) => m.etat)).toEqual(['hors_du_compte', 'hors_du_compte', 'hors_du_compte', 'non_couvert', 'couvert',
+      'couvert', 'couvert', 'couvert', 'hors_du_compte', 'hors_du_compte', 'hors_du_compte', 'hors_du_compte'])
+    expect(a.mois[0]).toEqual({ mois: '2026-01', etat: 'hors_du_compte', raison: 'avant_ouverture' })
+    expect(a.mois[11]).toEqual({ mois: '2026-12', etat: 'hors_du_compte', raison: 'apres_cloture' })
+    const mots = motsDeLAnnee(a)
+    expect(mots).toContain('Non couvert : avril 2026 —')
+    expect(mots).not.toContain('janvier 2026 —')
+    expect(mots).toContain('Avant l’ouverture du compte, le 15/04/2026 : janvier 2026, février 2026, mars 2026.')
+    expect(mots).toContain('Après sa clôture, le 31/08/2026 : septembre 2026, octobre 2026, novembre 2026, décembre 2026.')
+    expect(mots).not.toContain('À venir')
+    const [courbe] = module.courbesDesAnnees(livret, [2026], 'entrees', AUJOURD_HUI)
+    expect(courbe.points[0]).toEqual({ mois: '2026-01', etat: 'hors_du_compte', raison: 'avant_ouverture' })
+    expect(courbe.moisCouverts).toBe(4)
+  })
+
+  it('les années offertes s’arrêtent à celle de la clôture ; le compte ouvert sans date reste comme hier', () => {
+    const clos = lue(sourceDUnCompte([], [controle({ periode_debut: '2024-01-01', periode_fin: '2024-03-31' })], AUJOURD_HUI,
+      { ouvert_le: null, clos_le: '2024-03-31' }))
+    expect(clos.annees).toEqual([2024])
+    expect(module.anneesCocheesParDefaut(clos, AUJOURD_HUI)).toEqual([2024])
+    expect(lue(r.comptes[0].source).annees).toEqual([2026])
+    expect(anneeDeMaBanque(lue(r.comptes[0].source), 2026, AUJOURD_HUI).mois[11].etat).toBe('a_venir')
+  })
+
+  it('un seul compte, clos : ses dates comptent aussi', () => {
+    const seul = analyseDeMaBanque({
+      mouvements: complete([]),
+      controles: complete([controle({ compte_bancaire_id: 'k1', periode_debut: '2026-01-01', periode_fin: '2026-06-30' })]),
+      comptes: { etat: 'lus', comptes: [compte({ clos_le: '2026-06-30' })] },
+      aujourdHui: AUJOURD_HUI,
+    })
+    if (seul.etat !== 'un') throw new Error(seul.etat)
+    expect(anneeDeMaBanque(lue(seul.source), 2026, AUJOURD_HUI).mois[6]).toEqual({ mois: '2026-07', etat: 'hors_du_compte', raison: 'apres_cloture' })
+  })
+})

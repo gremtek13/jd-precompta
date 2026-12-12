@@ -2,10 +2,9 @@ import { Link } from 'react-router-dom'
 import Sparkline from '../components/widgets/Sparkline'
 import Widget from '../components/widgets/Widget'
 import { useSoldeDuClient } from '../lib/banqueClientLecture'
-import { finDuNumero } from '../lib/banqueClientParCompte'
 import { formatDate, formatMoney } from '../lib/format'
 import {
-  banqueDeLAccueil, COURBE_A_VENIR, SOLDE_ILLISIBLE, SOLDE_MUET, SOLDE_SANS_RELEVE, soldeSansReleveSur, SOUS_TITRE_DU_SOLDE,
+  banqueDeLAccueil, precisionDuCompte, COURBE_A_VENIR, SOLDE_ILLISIBLE, SOLDE_MUET, SOLDE_SANS_RELEVE, soldeSansReleveSur, SOUS_TITRE_DU_SOLDE,
   TITRE_DU_SOLDE, type SoldeDeLAccueil,
 } from '../lib/soldeDeLAccueil'
 
@@ -78,7 +77,7 @@ export default function SoldeAccueil({ dossierId }: { dossierId: string }) {
             <div key={compte.id} className="solde-accueil-compte">
               <div className="solde-accueil-compte-nom">
                 {compte.libelle}
-                {finDuNumero(compte) && <span className="solde-accueil-note"> — {finDuNumero(compte)}</span>}
+                {precisionDuCompte(compte) && <span className="solde-accueil-note"> — {precisionDuCompte(compte)}</span>}
               </div>
               <SoldeDUnCompte solde={solde} largeurCourbe={140} />
             </div>

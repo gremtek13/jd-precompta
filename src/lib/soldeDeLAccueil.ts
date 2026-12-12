@@ -1,5 +1,6 @@
 import { soldeAuReleve, type SoldeLu } from './banqueClient'
-import { partageDesComptes, type CompteDuClient, type ComptesDuClient } from './banqueClientParCompte'
+import { finDuNumero, partageDesComptes, type CompteDuClient, type ComptesDuClient } from './banqueClientParCompte'
+import { formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
 import type { ControleReleveBancaire } from './types'
 
@@ -94,6 +95,17 @@ export function banqueDeLAccueil(comptes: ComptesDuClient, controles: LectureCom
       solde: soldeDeLAccueil({ ...controles, lignes: controles.lignes.filter((c) => c.compte_bancaire_id === compte.id) }),
     })),
   }
+}
+
+/**
+ * Ce que l'accueil dit d'un compte sous son nom : la fin de son numéro, et sa clôture (relecture adverse du 12/12/2026). Un
+ * compte clos montrait son dernier solde comme celui d'un compte vivant ; « Ma banque » disait déjà « clos le … »
+ * (`EtatDuCompte`), l'accueil le dit de même. Nul quand il n'y a rien à dire.
+ */
+export function precisionDuCompte(compte: Pick<CompteDuClient, 'fin_d_identifiant' | 'clos_le'>): string | null {
+  const morceaux = [finDuNumero(compte), compte.clos_le ? `clos le ${formatDate(compte.clos_le)}` : null]
+    .filter((x): x is string => x !== null)
+  return morceaux.length === 0 ? null : morceaux.join(', ')
 }
 
 // ── Les mots du client (tutoiement ; aucun nom d'onglet du cabinet) ──────────────────────────────────────────────────
