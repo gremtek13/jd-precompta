@@ -11,8 +11,8 @@ import { estOuvert } from '../lib/modulesDuCabinet'
 import {
   BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, LECTURES_SIMULTANEES, LIBELLES_DES_ETATS, PASTILLES_DES_ETATS,
   PLAFOND_DE_LA_RECEPTION, RAPPEL_DE_L_OBLIGATION, RECEPTION_DES_DOSSIERS_OFFERTE, TITRE_DE_LA_RECEPTION, csvDeLaReception,
-  decompteDeLaReception, lignesDeLaReception, nomDuFichierDeLaReception, ongletDeLaLigne, phraseDesNonCalcules, phraseDuDecompte,
-  prochainLot, type DossierDeLaReception,
+  compteDesNonCalcules, decompteDeLaReception, lignesDeLaReception, nomDuFichierDeLaReception, ongletDeLaLigne, phraseDuDecompte,
+  phraseDuProchainLot, prochainLot, type DossierDeLaReception,
 } from '../lib/receptionDesDossiers'
 import { creerReservoir } from '../lib/reservoir'
 
@@ -99,7 +99,10 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
   for (const id of enVol) lectures.set(id, { etat: 'en_cours' })
   const lignes = lignesDeLaReception(dossiers, lectures, aujourdhui)
   const decompte = decompteDeLaReception(lignes)
-  const nonCalcules = lignes.filter((l) => l.etat === 'non_calcule').length
+  // Les dossiers non calculés ne se listent pas un par un : une ligne les compte (plus bas). Les lignes listées sont celles d'un
+  // dossier lu ou en cours de lecture ; l'export porte la liste entière.
+  const listees = lignes.filter((l) => l.etat !== 'non_calcule')
+  const nonCalcules = lignes.length - listees.length
   const occupe = enVol.size > 0
 
   return (
@@ -115,9 +118,9 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
       )}
     >
       <p className="muted" style={{ margin: 0, padding: '0 20px 8px', fontSize: '0.85rem' }}>{RAPPEL_DE_L_OBLIGATION}</p>
-      {lignes.length > 0 && (
+      {listees.length > 0 && (
         <div className="liste-priorites">
-          {lignes.map((l) => (
+          {listees.map((l) => (
             <Link key={l.dossier.id} to={`/dossiers/${l.dossier.id}/${ongletDeLaLigne(l.etat, moduleOuvert)}`} className="ligne-priorite">
               <span className={PASTILLES_DES_ETATS[l.etat]} aria-hidden="true" />
               <div className="ligne-priorite-corps">
@@ -133,8 +136,10 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
         </div>
       )}
       {nonCalcules > 0 && (
-        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 20px 16px' }}>
-          <span className="muted">{phraseDesNonCalcules(nonCalcules, PLAFOND_DE_LA_RECEPTION)}</span>
+        <div className="reception-non-calcules" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 20px 16px' }}>
+          <span className={PASTILLES_DES_ETATS.non_calcule} aria-hidden="true" />
+          <strong>{compteDesNonCalcules(nonCalcules)}</strong>
+          <span className="muted">{phraseDuProchainLot(nonCalcules, PLAFOND_DE_LA_RECEPTION)}</span>
           <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => { void calculerLesSuivants() }}>
             {BOUTON_CALCULER_LES_SUIVANTS}
           </button>
