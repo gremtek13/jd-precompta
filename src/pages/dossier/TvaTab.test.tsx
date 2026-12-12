@@ -719,6 +719,19 @@ describe('l’onglet TVA', () => {
     expect((screen.getByRole('button', { name: 'Enregistrer comme déposée' }) as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // LE VIDE EST UNE AFFIRMATION (relecture adverse du 12/12/2026) : sur des justificatifs lus en partie, une période sans montant
+  // se disait « néant », « aucune case à remplir », et « Rien à liquider : la période ne porte aucune TVA » — ce que la lecture ne
+  // prouve pas. Rouge sur le code d'avant ; le garde symétrique est « dit qu’il n’y a rien à liquider sur une période néant ».
+  it('une lecture partielle ne dit ni « néant » ni « rien à liquider » : elle dit ce qu’elle n’a pas lu', async () => {
+    faux.tronquees = new Set(['pieces'])
+    await afficher()
+    fireEvent.change(screen.getByLabelText('Période'), { target: { value: '1' } })
+    expect(screen.queryByText(/Déclaration « néant »/)).toBeNull()
+    expect(screen.queryByText('Rien à liquider : la période ne porte aucune TVA.')).toBeNull()
+    expect(screen.getByText(/Aucune case ne porte de montant dans ce qui a pu être lu/)).toBeTruthy()
+    expect(screen.getByText(/Aucune TVA à liquider dans ce qui a pu être lu/)).toBeTruthy()
+  })
+
   // Une déclaration préparée par l'application porte ses cases ; celle saisie à la main avant l'ouverture, non.
   const preparee = (o: Partial<DeclarationTva>) => declaration({
     cases: {}, tva_collectee: 0, tva_deductible: 0, tva_deductible_immobilisations: 0, ...o,

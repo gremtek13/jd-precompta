@@ -93,6 +93,10 @@ const faux = vi.hoisted(() => ({
   references: [] as unknown[],
   referencesPostes: [] as unknown[],
   refusRetrait: null as string | null,
+  // Les suppressions envoyées : deux clics du même rendu n'en envoient qu'une.
+  suppressions: 0,
+  // La porte qui retient la lecture des écritures libres : l'onglet rendu, elles ne sont pas encore revenues.
+  porteLibres: null as Promise<void> | null,
   // Les écritures libres de l'expert-comptable (EL4-Q1), lues par `useEcrituresLibres` (le drapeau levé) : vides par défaut.
   ecrituresLibres: [] as unknown[],
   // Les lectures des repères et de leurs postes (RETVERS-Q1) : une écriture refusée parce que changée depuis les relit.
@@ -149,8 +153,12 @@ vi.mock('../../lib/supabase', async () => {
         // respecte la distinction, sans quoi le test ne pourrait pas voir l'écran se tromper de jeu.
         if (suppression) {
           // Refusé, le retrait n'applique rien : la relecture rend le repère toujours là.
+          faux.suppressions += 1
           if (faux.refusRetrait) return Promise.resolve({ data: null, error: { message: faux.refusRetrait } }).then(suite)
           const garder = (l: unknown) => (l as { id: unknown }).id !== idVise
+          // Comme la base : une ligne déjà partie n'est plus rendue par `.select('id').maybeSingle()`.
+          const lignes = table === 'references_annuelles' ? faux.references : faux.referencesPostes
+          if (lignes.every(garder)) return Promise.resolve({ data: null, error: null }).then(suite)
           if (table === 'references_annuelles') faux.references = faux.references.filter(garder)
           if (table === 'references_postes_annuels') faux.referencesPostes = faux.referencesPostes.filter(garder)
           return Promise.resolve({ data: { id: idVise }, error: null }).then(suite)
@@ -173,6 +181,9 @@ vi.mock('../../lib/supabase', async () => {
         if (table === 'pieces' && faux.muetPieces != null) {
           const rendu = donnees.slice(debut, Math.min(fin + 1, faux.muetPieces))
           return Promise.resolve({ data: rendu, error: null, count: donnees.length }).then(suite)
+        }
+        if (table === 'ecritures_libres' && faux.porteLibres) {
+          return faux.porteLibres.then(() => ({ data: donnees, error: null, count: donnees.length })).then(suite)
         }
         return Promise.resolve({ data: donnees, error: null, count: donnees.length }).then(suite)
       },
@@ -905,6 +916,7 @@ describe('EstimationTab — un retrait refusé se dit', () => {
     faux.references = [referenceDeTest()]
     faux.referencesPostes = [posteDeTest()]
     faux.refusRetrait = null
+    faux.suppressions = 0
     vi.spyOn(window, 'confirm').mockReturnValue(true)
   })
   afterEach(() => {
@@ -936,6 +948,39 @@ describe('EstimationTab — un retrait refusé se dit', () => {
 
     expect(await screen.findByText('Le poste n’a pas pu être retiré : JWT expired.')).toBeTruthy()
     expect(faux.referencesPostes).toHaveLength(1)
+  })
+
+  // UNE SUPPRESSION SE CONFIRME EN NOMMANT CE QUI PART, ET SOUS UN VERROU (relecture adverse du 12/12/2026) : « Retirer ce repère
+  // annuel ? » ne disait pas l'année, et deux clics du même rendu envoyaient deux suppressions — la seconde, ne trouvant plus la
+  // ligne, faisait dire « n’a pas pu être retiré » d'un repère parti. Rouges sur le code d'avant.
+  it('la confirmation nomme le repère et le poste qui partent', async () => {
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await rendre()
+    await act(async () => { boutonsRetirer()[0].click() })
+    expect(confirmer).toHaveBeenLastCalledWith(expect.stringContaining('Retirer le repère annuel de 2024 ?'))
+    await act(async () => { boutonsRetirer()[1].click() })
+    expect(confirmer.mock.lastCall?.[0]).toMatch(/^Retirer le poste « Loyer » de 2024 \(6\s000,00\s€\) \?/)
+    expect(faux.suppressions).toBe(0)
+  })
+
+  it('deux clics du même rendu ne retirent qu’une fois, et ne disent aucun refus', async () => {
+    await rendre()
+    await act(async () => {
+      boutonsRetirer()[0].click()
+      boutonsRetirer()[0].click()
+    })
+    expect(faux.suppressions).toBe(1)
+    expect(await screen.findByText("Aucun repère annuel enregistré pour l'instant.")).toBeTruthy()
+    expect(screen.queryByText(/n’a pas pu être retiré/)).toBeNull()
+
+    faux.suppressions = 0
+    await act(async () => {
+      boutonsRetirer()[0].click()
+      boutonsRetirer()[0].click()
+    })
+    expect(faux.suppressions).toBe(1)
+    expect(await screen.findByText("Aucun détail par poste enregistré pour l'instant.")).toBeTruthy()
+    expect(screen.queryByText(/n’a pas pu être retiré/)).toBeNull()
   })
 
   it('un retrait accepté ne dit rien, et la ligne part', async () => {
@@ -984,6 +1029,39 @@ describe('EstimationTab — les recettes de caisse', () => {
     expect(annuel.hasAttribute('disabled')).toBe(true)
     await act(async () => { annuel.click() })
     expect(faux.upsertsAnnuels).toHaveLength(0)
+    // La carte de la projection dit CE qui la suspend (relecture adverse du 12/12/2026) : elle disait les ventes facturées « pas
+    // lues en entier » sur une caisse lue en partie, des ventes revenues entières. Rouge sur le code d'avant.
+    expect(screen.queryByText(/La projection attend les ventes facturées/)).toBeNull()
+    expect(screen.getByText('La projection attend la caisse du dossier, qui n’a pas pu être lue en entier.')).toBeTruthy()
+  })
+
+  it('les écritures de l’expert-comptable pas encore revenues : la projection les attend, et le calcul du repère ne s’offre pas', async () => {
+    poser()
+    let relacher: () => void = () => {}
+    faux.porteLibres = new Promise<void>((r) => { relacher = r })
+    try {
+      await rendre()
+      expect(screen.getByText('La projection attend la lecture des écritures de l’expert-comptable.')).toBeTruthy()
+      // Son gestionnaire ne ferait rien : le bouton ne s'offre pas, plutôt que de se taire au clic.
+      expect(screen.getByRole('button', { name: 'Calculer CA + cotisations' }).hasAttribute('disabled')).toBe(true)
+      await act(async () => { relacher() })
+      expect(await screen.findByText(/^Projection \d{4}$/)).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Calculer CA + cotisations' }).hasAttribute('disabled')).toBe(false)
+    } finally {
+      faux.porteLibres = null
+    }
+  })
+
+  it('les écritures de l’expert-comptable illisibles : la projection le dit, sans accuser les ventes facturées', async () => {
+    poser()
+    faux.refusees = new Set(['ecritures_libres'])
+    try {
+      await rendre()
+      expect(await screen.findByText(/^La projection est suspendue : les écritures de l’expert-comptable/)).toBeTruthy()
+      expect(screen.queryByText(/La projection attend les ventes facturées/)).toBeNull()
+    } finally {
+      faux.refusees = new Set()
+    }
   })
 })
 

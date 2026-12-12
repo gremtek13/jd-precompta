@@ -429,13 +429,26 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     }
   }
 
-  async function supprimerReference(id: string) {
-    if (!window.confirm('Retirer ce repère annuel ?')) return
-    // Refusé, le retrait se DIT : la relecture remet le repère dans la liste, et sans un mot on le croirait parti.
-    const { data: retire, error: erreurDuRetrait } = await supabase.from('references_annuelles').delete().eq('id', id).select('id').maybeSingle()
-    const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    setError(erreurRetrait ? `Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
-    load()
+  // LES DEUX RETRAITS PASSENT LE VERROU DES REPÈRES (relecture adverse du 12/12/2026) : ils écrivent les mêmes tables, et un second
+  // clic du même rendu envoyait une seconde suppression, qui, ne trouvant plus la ligne, faisait dire « n’a pas pu être retiré »
+  // d'un repère parti. Le verrou se prend après la confirmation (une confirmation refusée ne retient rien) et se relâche après la
+  // relecture. La confirmation nomme ce qui part.
+  async function supprimerReference(r: ReferenceAnnuelle) {
+    if (ecritureDesReperes.current) return
+    if (!window.confirm(`Retirer le repère annuel de ${r.annee} ? Son chiffre d’affaires, ses cotisations et son bénéfice déclaré ne serviront plus de comparaison à la projection.`)) return
+    ecritureDesReperes.current = true
+    setError(null)
+    try {
+      // Refusé, le retrait se DIT : la relecture remet le repère dans la liste, et sans un mot on le croirait parti.
+      const { data: retire, error: erreurDuRetrait } = await supabase.from('references_annuelles').delete().eq('id', r.id).select('id').maybeSingle()
+      const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      setError(erreurRetrait ? `Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
+      await load()
+    } catch (err) {
+      setError(`Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(err, 'refus de la base'))}`)
+    } finally {
+      ecritureDesReperes.current = false
+    }
   }
 
   async function calculerPostesDepuisAppli() {
@@ -528,12 +541,21 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     }
   }
 
-  async function supprimerPoste(id: string) {
-    if (!window.confirm('Retirer ce poste ?')) return
-    const { data: retire, error: erreurDuRetrait } = await supabase.from('references_postes_annuels').delete().eq('id', id).select('id').maybeSingle()
-    const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    setError(erreurRetrait ? `Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
-    load()
+  async function supprimerPoste(r: ReferencePosteAnnuel) {
+    if (ecritureDesReperes.current) return
+    if (!window.confirm(`Retirer le poste « ${r.poste} » de ${r.annee} (${formatMoney(r.montant)}) ? Il ne comptera plus dans le détail par poste de cette année.`)) return
+    ecritureDesReperes.current = true
+    setError(null)
+    try {
+      const { data: retire, error: erreurDuRetrait } = await supabase.from('references_postes_annuels').delete().eq('id', r.id).select('id').maybeSingle()
+      const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      setError(erreurRetrait ? `Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
+      await load()
+    } catch (err) {
+      setError(`Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(err, 'refus de la base'))}`)
+    } finally {
+      ecritureDesReperes.current = false
+    }
   }
 
   // Les ventes facturées font partie de la lecture : avant leur retour, l'onglet attend.
@@ -588,8 +610,16 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       {projection === null ? (
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0 }}>Projection</h3>
+          {/* CE qui la suspend, et lui seul (relecture adverse du 12/12/2026) : la carte disait les ventes facturées « pas lues
+              en entier » sur une caisse lue en partie, ou sur des écritures de l'expert-comptable illisibles ou pas encore revenues. */}
           <p className="muted" style={{ marginBottom: 0 }}>
-            La projection attend les ventes facturées du dossier, qui n’ont pas pu être lues en entier.
+            {ventesIncompletes !== null
+              ? 'La projection attend les ventes facturées du dossier, qui n’ont pas pu être lues en entier.'
+              : caisseIncomplete !== null
+                ? 'La projection attend la caisse du dossier, qui n’a pas pu être lue en entier.'
+                : libresIncompletes !== null
+                  ? `La projection est suspendue : ${finDePhrase(libresIncompletes)}`
+                  : 'La projection attend la lecture des écritures de l’expert-comptable.'}
           </p>
         </div>
       ) : (
@@ -659,7 +689,10 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
             <label htmlFor="anneeCalc">Année à calculer depuis ce dossier</label>
             <input id="anneeCalc" type="number" style={{ width: 100 }} value={anneeACalculer} onChange={(e) => setAnneeACalculer(e.target.value)} />
           </div>
-          <button className="btn btn-outline btn-sm" disabled={calculating || calculDuCaSuspendu !== null} onClick={calculerDepuisAppli}>
+          <button
+            className="btn btn-outline btn-sm" onClick={calculerDepuisAppli}
+            disabled={calculating || calculDuCaSuspendu !== null || recettesFacturees === null || recettesDeCaisse === null || ecrituresLibres === null}
+          >
             {calculating ? 'Calcul…' : 'Calculer CA + cotisations'}
           </button>
           <button
@@ -807,7 +840,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
                       </span>
                     </td>
                     <td className="td-boutons" onClick={(e) => e.stopPropagation()}>
-                      <button className="btn btn-danger btn-sm" onClick={() => supprimerReference(r.id)}>Retirer</button>
+                      <button className="btn btn-danger btn-sm" onClick={() => supprimerReference(r)}>Retirer</button>
                     </td>
                   </tr>
                 ))}
@@ -869,7 +902,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
                   <td>{r.poste}</td>
                   <td>{formatMoney(r.montant)}</td>
                   <td onClick={(e) => e.stopPropagation()}>
-                    <button className="btn btn-danger btn-sm" onClick={() => supprimerPoste(r.id)}>Retirer</button>
+                    <button className="btn btn-danger btn-sm" onClick={() => supprimerPoste(r)}>Retirer</button>
                   </td>
                 </tr>
               ))}
