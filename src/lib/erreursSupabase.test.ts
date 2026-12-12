@@ -234,11 +234,10 @@ const MESSAGES_BRUTS_ADMIS: Record<string, { nombre: number; raison: string }> =
   'src/lib/receptionParLeClient.ts': { nombre: 1, raison: '`erreur` est la chaîne rendue par `extraireErreurFonction`, déjà en français' },
   'src/lib/statutsLus.ts': { nombre: 2, raison: '`erreur` est la phrase de la fonction (une chaîne), déjà en français' },
   'src/pages/dossier/AlerteHausseDuChiffreDAffaires.tsx': { nombre: 1, raison: 'l’état de l’écran, dont le message est composé par le module ou par `messageErreur`' },
-  // À CORRIGER : écrans qu'un autre chantier édite le 12/12/2026 ; leur ligne passera `messageErreur` après lui.
-  'src/pages/ClientInformations.tsx': { nombre: 1, raison: 'À CORRIGER : `setError(erreur.message)`' },
-  'src/pages/EquipePage.tsx': { nombre: 1, raison: 'À CORRIGER : `window.alert(error.message)`' },
-  'src/pages/dossier/PiecesTab.tsx': { nombre: 2, raison: 'À CORRIGER : `window.alert(error.message)` ; et `e.message` d’un échec du lot, composé par `messageErreur`' },
-  'src/pages/dossier/DocumentsTab.tsx': { nombre: 3, raison: 'À CORRIGER : `insertError?.message` ; `e.message` d’un échec du lot et `${erreur}` du texte lu, composés par `messageErreur`' },
+  // Relus le 12/12/2026 (relecture adverse) : le message brut seul n'y est plus dit ; ce qui reste est déjà composé par `messageErreur`.
+  'src/pages/ClientInformations.tsx': { nombre: 1, raison: '`erreur.message` est la phrase du module (`informationsDossier.ts`), composée par `messageErreur`, en infobulle seulement' },
+  'src/pages/dossier/PiecesTab.tsx': { nombre: 1, raison: '`e.message` d’un échec de la relecture du lot, composé par `messageErreur` (`relectureDocuments.ts`)' },
+  'src/pages/dossier/DocumentsTab.tsx': { nombre: 2, raison: '`e.message` d’un échec de la relecture du lot et `${erreur}` du texte lu, composés par `messageErreur`' },
 }
 
 describe('le message brut d’une erreur ne s’affiche pas : il passe `messageErreur` ou ses sœurs', () => {

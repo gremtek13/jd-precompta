@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout from '../components/Layout'
-import ClientInformations from './ClientInformations'
+import ClientInformations, { INFORMATIONS_PEUT_ETRE_ENREGISTREES } from './ClientInformations'
 
 // Un client suivi pour plusieurs sociétés change de société par le sélecteur de la coque, SANS
 // quitter l'écran : même route, autre dossier. L'écran monté dans la vraie coque, parce que c'est elle
@@ -134,6 +134,17 @@ describe('Mes informations — un enregistrement refusé', () => {
     const phrase = await screen.findByText(/^Tes informations n’ont pas pu être enregistrées/)
     expect(document.body.textContent).not.toContain('violates')
     expect(phrase.getAttribute('title')).toContain('row-level security')
+  })
+
+  // Une connexion coupée : la base a pu écrire, la phrase ne dit pas « n’ont pas pu être enregistrées » (relecture du 12/12/2026).
+  it('sans réponse (connexion coupée) : « peut-être enregistrées », ni l’anglais du navigateur ni l’échec affirmé', async () => {
+    faux.informations = { a: null }
+    faux.refusEcriture = { message: 'TypeError: Load failed' }
+    await afficher()
+    await screen.findByLabelText(/Autres informations utiles/)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    await screen.findByText(INFORMATIONS_PEUT_ETRE_ENREGISTREES)
+    expect(document.body.textContent).not.toMatch(/Load failed|n’ont pas pu être enregistrées/)
   })
 
   it('une ligne créée depuis la lecture se dit au client en le tutoyant, jamais en le vouvoyant', async () => {

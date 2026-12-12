@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
@@ -20,6 +21,8 @@ const faux = vi.hoisted(() => ({
   // Les filtres de chaque retrait d'un membre (`cabinet_admins`), et une liste des dossiers lue en partie.
   retraitsDeMembre: [] as Record<string, unknown>[],
   partielle: false,
+  // Le refus d'un retrait de membre (`cabinet_admins`) : nul, le retrait passe.
+  refusRetraitMembre: null as { message: string } | null,
 }))
 
 vi.mock('../lib/supabase', async () => {
@@ -50,6 +53,7 @@ vi.mock('../lib/supabase', async () => {
               faux.ecritures += 1
               if (table === 'cabinet_admins' && operation === 'delete') {
                 faux.retraitsDeMembre.push({ ...filtres })
+                if (faux.refusRetraitMembre) return Promise.resolve({ data: null, error: faux.refusRetraitMembre }).then(suite)
                 return Promise.resolve({ data: { user_id: filtres.user_id }, error: null }).then(suite)
               }
               if (operation === 'update') {
@@ -111,6 +115,7 @@ beforeEach(() => {
   faux.roleSansLigne = false
   faux.retraitsDeMembre = []
   faux.partielle = false
+  faux.refusRetraitMembre = null
 })
 afterEach(() => { vi.restoreAllMocks() })
 
@@ -244,5 +249,40 @@ describe('EquipePage — trois restes de la relecture du 12/12/2026', () => {
     await act(async () => { fireEvent.click(retirer); fireEvent.click(retirer) })
     expect(faux.retraitsDeMembre).toHaveLength(1)
     expect(alerte).not.toHaveBeenCalled()
+  })
+})
+
+// LE MESSAGE BRUT D'UN REFUS (relecture adverse du 12/12/2026) : « Retirer » disait le message seul (« TypeError: Load failed » au
+// téléphone, l'anglais de la base, ou « la ligne était déjà retirée… » sans dire de quoi) ; une coupure, sous « n’a pas pu être »,
+// affirmait un échec que la base a pu ne pas rendre.
+describe('EquipePage — un refus se dit sous sa phrase, une coupure sans affirmer l’échec', () => {
+  async function retirerLeMembre() {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<MemoryRouter><EquipePage /></MemoryRouter>)
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    await act(async () => { retirer.click() })
+    return alerte
+  }
+
+  it('« Retirer » refusé par la base : la phrase nomme le membre, puis la raison', async () => {
+    faux.refusRetraitMembre = { message: 'permission denied for table cabinet_admins' }
+    const alerte = await retirerLeMembre()
+    expect(alerte).toHaveBeenCalledWith('comptable@exemple.test n’a pas été retiré du cabinet : permission denied for table cabinet_admins.')
+  })
+
+  it('« Retirer » sans réponse (connexion coupée) : ni l’anglais du navigateur ni « n’a pas été retiré »', async () => {
+    faux.refusRetraitMembre = { message: 'TypeError: Load failed' }
+    const alerte = await retirerLeMembre()
+    expect(alerte).toHaveBeenCalledTimes(1)
+    const texte = String(alerte.mock.calls[0][0])
+    expect(texte).toBe(COUPURE_AVANT_LA_REPONSE)
+  })
+
+  it('une assignation sans réponse (connexion coupée) : l’issue inconnue, jamais « n’a pas pu être ajoutée »', async () => {
+    faux.refus = 'TypeError: Load failed'
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await cocherLeDossier()
+    expect(alerte).toHaveBeenCalledWith(COUPURE_AVANT_LA_REPONSE)
   })
 })

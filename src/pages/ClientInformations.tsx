@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
 import type { InformationsDossier, VehiculeType } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { chargerInformationsDossier, enregistrerInformationsDossier } from '../lib/informationsDossier'
 import { useDerniereLecture } from '../lib/derniereLecture'
 
@@ -10,6 +11,10 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 // du cabinet, qui vouvoie. Au client : une phrase française tutoyée, le message de la base en infobulle seulement (PRAT-Q1).
 const INFORMATIONS_NON_ENREGISTREES = 'Tes informations n’ont pas pu être enregistrées : recharge la page et réessaie, '
   + 'ou dis-le à ton cabinet si ça recommence.'
+// Une connexion coupée ne se dit pas « n'ont pas pu être enregistrées » : la base a pu écrire sans que la réponse revienne
+// (la relecture adverse du 12/12/2026, `echecDuGeste`, ici tutoyé).
+export const INFORMATIONS_PEUT_ETRE_ENREGISTREES = 'La connexion à internet s’est coupée avant la réponse : tes informations sont '
+  + 'peut-être enregistrées. Recharge la page une fois le réseau revenu pour le vérifier, avant de les ressaisir.'
 const INFORMATIONS_CHANGEES_DEPUIS_AU_CLIENT = 'Tes informations ont changé depuis leur lecture, ou la base a refusé de les '
   + 'écrire : rien n’est enregistré. Elles sont relues ; reprends ta modification sur elles.'
 
@@ -78,9 +83,11 @@ export default function ClientInformations() {
         vehiculeType, vehiculeLibelle, joursTravailles, ticketsRestaurant, chequesVacances, notes,
       }, informationsLues)
       if (erreur) {
+        // Le message du module, composé par `messageErreur` (la coupure déjà traduite), en infobulle seulement.
+        const technique = erreur.message
         setError(erreur.changee
           ? { phrase: INFORMATIONS_CHANGEES_DEPUIS_AU_CLIENT, technique: null }
-          : { phrase: INFORMATIONS_NON_ENREGISTREES, technique: erreur.message })
+          : { phrase: estUneCoupureDuReseau(technique) ? INFORMATIONS_PEUT_ETRE_ENREGISTREES : INFORMATIONS_NON_ENREGISTREES, technique })
         // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
         if (erreur.changee) load()
         return
@@ -88,7 +95,7 @@ export default function ClientInformations() {
       setSaved(true)
       load()
     } catch (err) {
-      setError({ phrase: INFORMATIONS_NON_ENREGISTREES, technique: messageErreur(err) })
+      setError({ phrase: estUneCoupureDuReseau(err) ? INFORMATIONS_PEUT_ETRE_ENREGISTREES : INFORMATIONS_NON_ENREGISTREES, technique: messageErreur(err) })
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)

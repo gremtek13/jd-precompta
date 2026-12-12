@@ -6253,6 +6253,62 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
       attendu: { statut: 500, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships'], verifier: compteIntact },
     },
+    // Un refus qu'elle ne reconnaît pas (relecture adverse du 12/12/2026, la règle de create-cabinet et create-team-member) : la
+    // fonction rendait tel quel le message anglais du service ou de la base, seul ou entre parenthèses. Elle le dit en français,
+    // avec son code ; une adresse mal tapée en 400, une panne en 500.
+    {
+      nom: 'le service refuse l’adresse (400, validation_failed) : 400 en français, aucun compte cherché, rien d’anglais',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(ADRESSE_REFUSEE_PAR_LE_SERVICE, 400, 'validation_failed') }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 400, refusEnFrancais: true, depenses: ['comptes createUser'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(ADRESSE_REFUSEE_PAR_LE_SERVICE)(r),
+          ...(/adresse e-mail/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+          ...aucunAccesPour(NOUVEL_EMAIL)(m),
+        ],
+      },
+    },
+    {
+      nom: 'le service en panne (500) : 500 en français, rien d’anglais, aucun accès',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(SERVICE_EN_PANNE, 500, 'unexpected_failure') }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser'],
+        verifier: (r, m) => [...sansLeTexteDe(SERVICE_EN_PANNE)(r), ...aucunAccesPour(NOUVEL_EMAIL)(m)],
+      },
+    },
+    {
+      nom: 'l’accès d’un compte neuf refusé sous un message anglais : la phrase de la fonction, sans lui, le compte retiré',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r, m) => [...sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r), ...compteNeufRetire(m)],
+      },
+    },
+    {
+      nom: 'l’accès d’un compte repris refusé sous un message anglais : 500 en français, le compte intact',
+      preparer: (m) => {
+        motDePasseSecret(m)
+        accesClientDans('inscrit', ID.dossierVoisin)(m)
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.inscrit.email } }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert memberships'],
+        verifier: (r, m) => [...sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r), ...compteIntact(r, m)],
+      },
+    },
+    {
+      nom: 'la recherche du compte existant en panne sous un message anglais : 500 en français, sans lui',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'listUsers', erreur: { message: SERVICE_EN_PANNE, status: 500, code: 'unexpected_failure' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ACCES, email: PERSONNES.comptableNonAssigne.email } }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'comptes listUsers'],
+        verifier: (r, m) => [...sansLeTexteDe(SERVICE_EN_PANNE)(r), ...compteIntact(r, m)],
+      },
+    },
     {
       // Le défaut d'avant le 10/10/2026 sous sa forme exacte : le mot de passe posé, PUIS l'accès refusé.
       nom: 'un accès déjà donné sur ce dossier : 409, rien n’a changé, le mot de passe du client non plus',

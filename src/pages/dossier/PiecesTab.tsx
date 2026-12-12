@@ -5,7 +5,7 @@ import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
-import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { DEVISE_PIVOT, montantEnDevise } from '../../lib/devises'
 import { phraseDesDatesDeduites, piecesARelire, relireDocuments } from '../../lib/relectureDocuments'
 import { badgeDeLaPieceNonLue, pieceNonLue, rangSousAValider } from '../../lib/lectureDesPieces'
@@ -846,7 +846,8 @@ export default function PiecesTab({
         .in('id', ids).eq('statut', 'a_valider').select('id')
       // Refusée, la sélection est GARDÉE : vidée, il faudrait la refaire pièce par pièce pour réessayer.
       if (error) {
-        window.alert(`La sélection n’a pas pu être validée : ${finDePhrase(messageErreur(error, 'refus de la base'))}`)
+        // Une connexion coupée ne se dit pas « n'a pas pu être validée » : la base a pu écrire (`echecDuGeste`).
+        window.alert(finDePhrase(echecDuGeste('La sélection n’a pas pu être validée', error, 'refus de la base')))
       } else {
         const ecrites = new Set((validees ?? []).map((v) => v.id))
         const nonEcrites = ids.filter((id) => !ecrites.has(id))
@@ -1097,7 +1098,9 @@ export default function PiecesTab({
     if (!nom || !nom.trim()) return
     const { error } = await supabase.from('sous_dossiers').insert({ dossier_id: dossierId, nom: nom.trim() })
     if (error) {
-      window.alert(error.message)
+      // Le message brut seul se disait (l'anglais de la base, « TypeError: Load failed » au téléphone) : la phrase, puis la raison,
+      // et une coupure, l'issue inconnue (relecture adverse du 12/12/2026).
+      window.alert(finDePhrase(echecDuGeste(`Le sous-dossier « ${nom.trim()} » n’a pas été créé`, error, 'refus de la base')))
       return
     }
     load()

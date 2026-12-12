@@ -8,7 +8,7 @@ import type { CabinetAdmin, Dossier, DossierAssignation, RoleCabinetAdmin } from
 import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import ConfirmationArticle from './dossier/ConfirmationArticle'
-import { finDePhrase, messageErreur } from '../lib/messageErreur'
+import { echecDuGeste, finDePhrase, messageErreur } from '../lib/messageErreur'
 import {
   LIBELLE_DU_ROLE, avisDuMembreAjoute, compteDeLaReponse, confirmationDeLEntree, copieDuRefus, corpsDuMembre,
   refusAConfirmerLEntree,
@@ -214,8 +214,9 @@ export default function EquipePage() {
       const { data: ecrite, error } = await supabase.from('cabinet_admins').update({ role: nouveauRole })
         .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
       if (error || !ecrite) {
-        window.alert(`Le rôle de ${m.email ?? 'ce membre'} n’a pas été changé : `
-          + finDePhrase(messageErreur(error, 'la base n’a rendu aucune ligne écrite — le membre a pu être retiré, ou la base a refusé')))
+        // Une connexion coupée ne se dit pas « n'a pas été changé » : l'issue est inconnue (`echecDuGeste`).
+        window.alert(finDePhrase(echecDuGeste(`Le rôle de ${m.email ?? 'ce membre'} n’a pas été changé`, error,
+          'la base n’a rendu aucune ligne écrite — le membre a pu être retiré, ou la base a refusé')))
       }
       await load()
     } finally {
@@ -236,7 +237,9 @@ export default function EquipePage() {
       const { data: retire, error: erreurRetrait } = await supabase.from('cabinet_admins').delete()
         .eq('user_id', m.user_id).eq('cabinet_id', monCabinetId).select('user_id').maybeSingle()
       const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-      if (error) window.alert(error.message)
+      // Le refus se dit sous sa phrase, jamais le message brut seul (relecture adverse du 12/12/2026 : « TypeError: Load failed »
+      // au téléphone, ou « la ligne était déjà retirée… » sans dire de quoi) ; une coupure, l'issue inconnue (`echecDuGeste`).
+      if (error) window.alert(finDePhrase(echecDuGeste(`${m.email ?? 'Ce membre'} n’a pas été retiré du cabinet`, error)))
       await load()
     } finally {
       retraitEnCours.current = false
@@ -270,7 +273,7 @@ export default function EquipePage() {
         erreurAssignation = error
       }
       if (erreurAssignation) {
-        window.alert(`L’assignation n’a pas pu être ${assigne ? 'retirée' : 'ajoutée'} : ${finDePhrase(messageErreur(erreurAssignation, 'refus de la base'))}`)
+        window.alert(finDePhrase(echecDuGeste(`L’assignation n’a pas pu être ${assigne ? 'retirée' : 'ajoutée'}`, erreurAssignation, 'refus de la base')))
       }
       await load()
     } finally {

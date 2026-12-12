@@ -98,6 +98,18 @@ export const INDICATEURS_LUS_EN_PARTIE = 'indicateurs lus en partie'
 export const PRIORITES_LUES_EN_PARTIE = 'Des indicateurs n’ont pas pu être lus en entier : d’autres dossiers peuvent demander une intervention'
 export const DEPOTS_LUS_EN_PARTIE = 'Les derniers dépôts n’ont pas pu être lus en entier.'
 export const PRIORITES_SANS_DOSSIER = 'Aucun dossier client pour l’instant : « Nouveau dossier » crée le premier.'
+// UN MEMBRE DE L'ÉQUIPE SANS DOSSIER (la relecture adverse du 12/12/2026) : la phrase du chef lui renvoyait à « Nouveau dossier »,
+// un bouton qu'il n'a pas (seul le chef crée un dossier, `CREATION_AU_CHEF_SEUL`). Il lit la sienne, dans les priorités comme dans
+// la liste. Le rôle est connu quand la page se monte (`App.tsx` attend `loading`) ; tant qu'il ne l'est pas, aucune des deux phrases
+// ne se dit, seulement le vide (`phraseSansDossier`).
+export const PRIORITES_SANS_DOSSIER_OUVERT = 'Aucun dossier ne vous est encore ouvert : le chef du cabinet les crée et vous les ouvre.'
+export const LISTE_SANS_DOSSIER = 'Aucun dossier pour l’instant : « Nouveau dossier » crée le premier.'
+const SANS_DOSSIER_ROLE_INCONNU = 'Aucun dossier pour l’instant.'
+export function phraseSansDossier(lieu: 'priorites' | 'liste', role: { estChef: boolean; loading?: boolean }): string {
+  if (role.loading) return SANS_DOSSIER_ROLE_INCONNU
+  if (!role.estChef) return PRIORITES_SANS_DOSSIER_OUVERT
+  return lieu === 'priorites' ? PRIORITES_SANS_DOSSIER : LISTE_SANS_DOSSIER
+}
 // La phrase des tuiles d'un cabinet sans dossier, celle du sous-titre des priorités (02/12/2026) : « aucun point ouvert » sous une
 // pastille verte affirmait un état atteint sur rien (la relecture du tableau de bord, 12/12/2026).
 export const TUILES_SANS_DOSSIER = 'aucun dossier suivi'
@@ -121,7 +133,7 @@ export default function DossiersList() {
   // Les RIB proposés qui attendent le cabinet (étape A5b3d) : une lecture à part, gardée avec le compte connecté — un autre compte
   // repart de « en cours » —, que le tableau de bord n'attend pas et que la panne de ses autres lectures ne tait pas (ni
   // l'inverse). `null` sans session : aucun appel.
-  const { session, estChef } = useAuth()
+  const { session, estChef, loading: roleEnChargement } = useAuth()
   // Le compte connecté : le tableau de bord ne montre que les dossiers que le cabinet lui ouvre (23Q2Q2Q1-Q1, voir
   // lib/dossiersOuverts.ts) — la base rend aussi ceux où il a un accès client. Passé à `load`, qui ne lit rien du rendu.
   const compte = session?.user.id ?? null
@@ -507,7 +519,7 @@ export default function DossiersList() {
             >
               {priorites.length === 0 ? (
                 <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>
-                  {dossiers.length === 0 ? PRIORITES_SANS_DOSSIER
+                  {dossiers.length === 0 ? phraseSansDossier('priorites', { estChef, loading: roleEnChargement })
                     : alertesLuesEnEntier ? 'Aucun dossier ne demande d’intervention.'
                       : 'Aucun point ouvert parmi ce qui a été lu — rien ne permet de dire les dossiers à jour.'}
                 </p>
@@ -598,7 +610,7 @@ export default function DossiersList() {
           >
             <div className="table-scroll">
               {filtered.length === 0 ? (
-                <div className="empty-state">{search ? 'Aucun dossier ne correspond.' : 'Aucun dossier pour l’instant : « Nouveau dossier » crée le premier.'}</div>
+                <div className="empty-state">{search ? 'Aucun dossier ne correspond.' : phraseSansDossier('liste', { estChef, loading: roleEnChargement })}</div>
               ) : (
                 <table>
                   <thead>
