@@ -80,6 +80,8 @@ const faux = vi.hoisted(() => ({
   // Le lot refusé au N-ième envoi (1 pour le premier) : ce qui dit ce que l'écran annonce d'un refus au
   // milieu d'un lot découpé en envois.
   refusAuEnvoi: null as number | null,
+  // L'envoi d'un lot dont la réponse ne revient pas : la base l'ÉCRIT, le navigateur ne reçoit que l'erreur du moteur.
+  coupureAuEnvoi: null as number | null,
   // Les échéances de cotisation : un justificatif possible pour le lot des règles, et une lecture qui
   // peut être partielle comme les autres.
   cotisations: [] as CotisationDeclaree[],
@@ -445,6 +447,7 @@ vi.mock('../../lib/supabase', async () => {
         const a = envoi.find((x) => x.ligne_bancaire_id === l.id)
         return a ? { ...l, categorie_id: a.categorie_id, taux_tva: a.taux_tva, statut: 'rapprochee' } : l
       })
+      if (faux.coupureAuEnvoi === rang) return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } })
       return Promise.resolve({ data: envoi.length, error: null })
     }
     const id = args.p_ligne_bancaire_id
@@ -600,6 +603,7 @@ function reinitialiser() {
   faux.erreurUpsert = null
   faux.erreurSuppressionRegle = null
   faux.refusAuEnvoi = null
+  faux.coupureAuEnvoi = null
   faux.coupureALImport = false
   faux.cotisations = []
   faux.emprunts = []
@@ -2794,6 +2798,37 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     await act(async () => { bouton.click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^Le lot a été refusé, et rien de cet envoi n'a été écrit : /)))
     expect(screen.getByText('Affectations proposées par vos règles (3)')).toBeTruthy()
+  })
+
+  // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la base a écrit l'envoi, la réponse s'est perdue. Le lot
+  // disait « rien de cet envoi n'a été écrit », et, au premier envoi, ne relisait pas le relevé : la carte proposait encore les
+  // trois mouvements déjà affectés.
+  it('coupé dès le premier envoi, le lot dit son issue incertaine et relit le relevé', async () => {
+    preparer()
+    faux.coupureAuEnvoi = 1
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Affecter les 3' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledTimes(1))
+    expect(alerte).toHaveBeenCalledWith('0 mouvement affecté sur 3 avant la coupure. La connexion à internet s’est coupée avant la réponse : '
+      + '3 mouvements de l’envoi en cours sont peut-être affectés. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Affecter les 3' })).toBeNull())
+  })
+
+  it('coupé au second envoi, il compte le premier, confirmé, et s’arrête', async () => {
+    preparer()
+    faux.lignes = Array.from({ length: 150 }, (_, i) => ligneDeTest({
+      id: `l${i}`, libelle: 'VIR CPAM 13 SOINS', montant: 10 + i, date: `2025-06-${String((i % 28) + 1).padStart(2, '0')}`,
+    }))
+    faux.coupureAuEnvoi = 2
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Affecter les 150' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(
+      /^100 mouvements affectés sur 150 avant la coupure\. La connexion à internet s’est coupée avant la réponse : 50 mouvements de l’envoi en cours sont peut-être affectés\./)))
+    expect(alerte.mock.calls.flat().join(' ')).not.toMatch(/rien de cet envoi|TypeError|Failed to fetch/)
   })
 
   it('retire une règle après une confirmation qui dit ce qu’on perd, sans toucher aux mouvements', async () => {
@@ -6294,12 +6329,15 @@ describe('BanqueTab — les écarts à vérifier attendent le relevé', () => {
     await waitFor(() => expect(carteDesEcarts()).toMatch(/^1 mouvement bancaire non rapproché/))
   })
 
-  it('un relevé lu en partie laisse les comptes et son bandeau, pas « Chargement… »', async () => {
+  // Ni « Chargement… », ni un compte affirmé (relecture adverse du 12/12/2026) : « 0 mouvement bancaire non rapproché (0,00 €) »
+  // d'un relevé dont rien n'est revenu. Un compte ne se dit que de listes toutes lues en entier.
+  it('un relevé lu en partie tait les comptes, sous son bandeau, sans « Chargement… »', async () => {
     reinitialiser()
     faux.muet = { lignes_bancaires: 0 }
     rendre()
     expect(await screen.findByText(/Les mouvements bancaires n.ont pas pu être lus en entier/)).toBeTruthy()
-    await waitFor(() => expect(carteDesEcarts()).toMatch(/mouvements? bancaires? non rapprochés?/))
+    await waitFor(() => expect(carteDesEcarts()).toMatch(/^Ces comptes se taisent tant qu’une lecture reste partielle \(voir plus haut\) : /))
+    expect(carteDesEcarts()).not.toMatch(/non rapproché|sans mouvement bancaire/)
   })
 })
 
@@ -7943,5 +7981,79 @@ describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » sur un moti
     await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
     await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^La règle n’a pas été enregistrée : le motif « autremot » ne reconnaît pas ce mouvement/)))
     expect(faux.insertions.filter((i) => i.table === 'regles_bancaires_ignorees')).toEqual([])
+  })
+})
+
+// UNE COUPURE PENDANT UN GESTE DU RELEVÉ (relecture adverse du 12/12/2026 : le cabinet rapproche l'année d'un praticien sous un
+// réseau qui peut tomber). Une réponse perdue n'est pas un refus : la base a pu écrire. Aucun message ne dit l'échec, ni en
+// anglais (« TypeError: Failed to fetch »), et un lot s'arrête au lieu de continuer vers le même réseau absent.
+describe('BanqueTab — une connexion coupée pendant un geste du relevé', () => {
+  const COUPURE = 'TypeError: Failed to fetch'
+  const alertes: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+  })
+
+  it('« Valider et rapprocher » : coupé au premier mouvement, le lot s’arrête et dit la pièce validée, peut-être rapprochée', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.erreurMajLigne = COUPURE
+    faux.pieces = [
+      pieceDeTest({ statut: 'a_valider' }),
+      pieceDeTest({ id: 'piece-2', tiers: 'Papeterie', nom_fichier: 'papeterie.pdf', montant_ttc: 42, date_piece: '2025-06-20' }),
+    ].map((p) => ({ ...p, statut: 'a_valider' as const }))
+    faux.lignes = [ligneDeTest(), ligneDeTest({ id: 'ligne-2', libelle: 'CB PAPETERIE', montant: -42, date: '2025-06-21' })]
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /^Valider et rapprocher/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    // Un seul mouvement tenté : le lot ne continue pas vers le second.
+    expect(faux.updatesLignes).toHaveLength(1)
+    expect(alertes[0]).toMatch(/^0 pièce validée et rapprochée sur 2 avant la coupure\. La connexion à internet s’est coupée avant la réponse : « (Fournisseur|Papeterie) » est validée, et peut-être rapprochée\./)
+    expect(alertes[0]).not.toMatch(/TypeError|Failed to fetch/)
+  })
+
+  it('« Tout rapprocher » : une réponse perdue ne se dit ni « n’a pas pu être enregistré » ni « les autres ont bien été appliqués »', async () => {
+    reinitialiser()
+    faux.erreurMajLigne = COUPURE
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Tout rapprocher automatiquement \(1\)/ })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).toBe('0 rapprochement confirmé sur 1. La connexion à internet s’est coupée avant la réponse : 1 rapprochement parti sans réponse '
+      + 'est peut-être enregistré ; une pièce ainsi rapprochée attend alors l\'écriture de contrepartie banque, que « Régénérer » (Écritures) remet en place. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    // Et aucune contrepartie écrite sur une issue inconnue.
+    expect(faux.insertions.filter((i) => i.table === 'ecritures_brouillon')).toEqual([])
+  })
+
+  it('« Toujours ignorer » : la mise à jour coupée dit la règle enregistrée et les mouvements peut-être ignorés', async () => {
+    reinitialiser()
+    faux.erreurMajLigne = COUPURE
+    faux.lignes = [
+      ligneDeTest({ id: 'ligne-1', libelle: 'PRLV CPAM PARTICIPATION', montant: -2 }),
+      ligneDeTest({ id: 'ligne-2', libelle: 'PRLV CPAM FRANCHISE', montant: -1, date: '2025-06-04' }),
+    ]
+    vi.spyOn(window, 'prompt').mockReturnValue('cpam')
+    rendre()
+    await ouvrir('PRLV CPAM PARTICIPATION')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).toBe('La connexion à internet s’est coupée avant la réponse : la règle est enregistrée, et 2 mouvements déjà importés sont '
+      + 'peut-être ignorés. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+  })
+
+  it('« Associer cette pièce » : la contrepartie coupée se dit peut-être créée, jamais « n’a pas pu être créée »', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.erreurInsertionEcritures = COUPURE
+    faux.ecritures = [{ id: 'e1', compte: '606100', ligne_bancaire_id: null }]
+    rendre(TRESORERIE)
+    await ouvrir()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Associer cette pièce' }).click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).toBe('La connexion à internet s’est coupée avant la réponse : le rapprochement est enregistré, l\'écriture de contrepartie '
+      + 'banque peut-être créée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
   })
 })
