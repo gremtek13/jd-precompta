@@ -67,6 +67,14 @@ describe('« Mes lettres de mission »', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 
+  it('une lecture coupée par le réseau dit sa phrase ; le message du navigateur reste en infobulle', async () => {
+    faux.lecture = { etat: 'illisible', dossierId: 'd1', motif: 'la connexion à internet s’est coupée (TypeError: Load failed)' }
+    render(<ClientLettresDeMission />)
+    const dit = await screen.findByText('Tes lettres de mission n’ont pas pu être lues : la connexion à internet s’est coupée. Rien n’est dit d’ici.')
+    expect(dit.getAttribute('title')).toBe('TypeError: Load failed')
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+  })
+
   it('le vide d’une valeur lue entière', async () => {
     faux.lecture = lue([])
     render(<ClientLettresDeMission />)

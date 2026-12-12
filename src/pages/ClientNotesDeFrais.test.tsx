@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import ClientNotesDeFrais from './ClientNotesDeFrais'
+import { gesteDuClientCoupe } from '../lib/gesteDuClientCoupe'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS_DES_NOTES } from '../lib/notesDeFrais'
 import {
@@ -228,6 +229,18 @@ describe('« Mes notes de frais »', () => {
     fireEvent.click(within(await carte('Repas du 02/11/2026')).getByRole('button', { name: 'Retirer' }))
     expect(confirmer.mock.calls[1][0]).toContain('« ticket-fictif.pdf »')
     expect(faux.appels).toEqual([{ nom: 'retirer_note_de_frais', args: { p_note_id: 'n1', p_version_lue: 3 } }])
+  })
+
+  it('une connexion coupée pendant la soumission ne se dit pas « pas soumise », ni en anglais : la note est peut-être partie', async () => {
+    faux.lecture = lecture([note({})], [piece({})])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<ClientNotesDeFrais />)
+    const c = await carte('Repas du 02/11/2026')
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(within(c).getByRole('button', { name: 'Soumettre' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(gesteDuClientCoupe('note'))).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas soumise/)
   })
 
   it('avec « Achats » : le salarié sans accès ; refuser sous un motif que l’auteur lit, rembourser ; le refus de la base se dit', async () => {

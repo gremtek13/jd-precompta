@@ -99,4 +99,15 @@ describe('les achats du client dans la fiche d’une pièce', () => {
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(await screen.findByText(`La déclaration n’est pas retirée : ${REFUS_DES_ACHATS.dejaRetiree}`)).toBeTruthy()
   })
+
+  it('une connexion coupée pendant le retrait se dit en français, et que le retrait est peut-être fait', async () => {
+    faux.lecture = lecture([paiement({})])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<AchatDeLaPiece dossierId="d1" pieceId="p1" nomFichier="facture.pdf" />)
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(/la déclaration est peut-être retirée/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas retirée/)
+  })
 })

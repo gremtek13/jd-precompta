@@ -21,6 +21,8 @@ import {
   phrasesDuBilan, releverMaPlateforme, type BilanDeLaReleve,
 } from '../lib/receptionParLeClient'
 import { accorderLeGroupe } from '../lib/pluriel'
+import { echecDUnGesteDuClient, RELEVE_COUPEE, type GesteDuClient } from '../lib/gesteDuClientCoupe'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 
 // « MES ACHATS » (espace client, ligne 51.5, étape B5 ; la base : B4, `achats_du_client`). L'écran du client qui porte la case
 // « Achats » sur la société AFFICHÉE : les factures d'achat du dossier, leur échéance (au jour de Paris), ce qu'il a déclaré
@@ -85,7 +87,7 @@ export default function ClientAchats() {
         for (const lot of lots) {
           const { error } = await supabase.rpc('marquer_vues', { p_dossier_id: l.dossierId, p_pieces: lot })
           if (error) {
-            setVuesNonMarquees(pourLEspace('client', `Tes factures n’ont pas pu se marquer vues : ${messageErreur(error, 'la demande n’a pas abouti.')} Elles se diront encore nouvelles à ta prochaine visite.`))
+            setVuesNonMarquees(pourLEspace('client', `Tes factures n’ont pas pu se marquer vues : ${estUneCoupureDuReseau(error) ? `${CONNEXION_COUPEE}.` : messageErreur(error, 'la demande n’a pas abouti.')} Elles se diront encore nouvelles à ta prochaine visite.`))
             return
           }
         }
@@ -110,9 +112,9 @@ export default function ClientAchats() {
     ? achatsDits(entiere.pieces.lignes, entiere.paiements.lignes, vuesLues ? entiere.vues.lignes : [], aujourdhui) : []
 
   /** Ce que le geste a donné, dit sur sa facture : le refus de la base réécrit pour le client, ou la réussite. */
-  function conclure(pieceId: string, error: unknown, reussi: string, rate: string) {
+  function conclure(pieceId: string, error: unknown, geste: GesteDuClient, reussi: string, rate: string) {
     if (error) {
-      setMessage({ pieceId, genre: 'erreur', texte: pourLEspace('client', `${rate} : ${messageErreur(error, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.')}`) })
+      setMessage({ pieceId, genre: 'erreur', texte: echecDUnGesteDuClient(error, geste, rate, 'la demande n’a pas abouti. Réessaie ; si cela dure, préviens ton cabinet.') })
     } else {
       setMessage({ pieceId, genre: 'ok', texte: reussi })
       setFormulaire(null)
@@ -128,7 +130,7 @@ export default function ClientAchats() {
       const { error } = await supabase.rpc('declarer_paiement_piece', {
         p_piece_id: f.pieceId, p_date: f.date, p_moyen: f.moyen, p_montant: montantSaisi(f.montant),
       })
-      conclure(f.pieceId, error, 'Ton paiement est déclaré à ton cabinet.', 'Ton paiement n’est pas déclaré')
+      conclure(f.pieceId, error, 'paiement', 'Ton paiement est déclaré à ton cabinet.', 'Ton paiement n’est pas déclaré')
     } finally {
       await relire(dossierId, moi)
       ecritureEnCours.current = false
@@ -144,7 +146,7 @@ export default function ClientAchats() {
     setMessage(null)
     try {
       const { error } = await supabase.rpc('retirer_paiement_declare', { p_paiement_id: p.id })
-      conclure(p.piece_id, error, 'Ta déclaration est retirée.', 'Ta déclaration n’est pas retirée')
+      conclure(p.piece_id, error, 'retrait', 'Ta déclaration est retirée.', 'Ta déclaration n’est pas retirée')
     } finally {
       await relire(dossierId, moi)
       ecritureEnCours.current = false
@@ -161,7 +163,7 @@ export default function ClientAchats() {
       const { error } = await supabase.rpc('fixer_echeance_piece', {
         p_piece_id: piece.id, p_echeance: echeance === '' ? null : echeance, p_echeance_lue: piece.date_echeance,
       })
-      conclure(piece.id, error, 'L’échéance est enregistrée.', 'L’échéance n’est pas enregistrée')
+      conclure(piece.id, error, 'echeance', 'L’échéance est enregistrée.', 'L’échéance n’est pas enregistrée')
     } finally {
       await relire(dossierId, moi)
       ecritureEnCours.current = false
@@ -181,7 +183,7 @@ export default function ClientAchats() {
       setReleve({ dossierId: id, faites: 0, bilan: {
         recues: 0, sansLisible: 0, dejaLa: 0, doublons: 0, auCabinet: 0, autreEntreprise: 0, enAttente: 0, rejetees: 0, ecartees: 0,
         echecs: [], complete: false, motif: null,
-        interruption: `Ta plateforme n’a pas pu être relevée : ${messageErreur(e, 'la relève s’est interrompue.')}`,
+        interruption: `Ta plateforme n’a pas pu être relevée : ${estUneCoupureDuReseau(e) ? RELEVE_COUPEE : messageErreur(e, 'la relève s’est interrompue.')}`,
       } })
     } finally {
       await relire(id, moi)

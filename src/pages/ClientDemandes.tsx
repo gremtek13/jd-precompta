@@ -4,7 +4,6 @@ import { useAuth } from '../context/AuthContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { routeDuClientOuverte } from '../lib/modulesDuCabinet'
 import { supabase } from '../lib/supabase'
-import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_TEXTE_DE_LA_REPONSE, MOTS_DE_L_ETAT, refusDeLaReponse, type EtatDUneDemande } from '../lib/documentsEtDemandes'
@@ -13,6 +12,7 @@ import {
   LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert, PRESENTATION_DE_MES_DEMANDES,
 } from '../lib/documentsEtDemandesVue'
 import { lireMesDemandes, type MesDemandesLues } from '../lib/documentsEtDemandesLecture'
+import { echecDUnGesteDuClient } from '../lib/gesteDuClientCoupe'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 
 // « MES DEMANDES » (espace client, ligne 51.5, étape B3a ; la base : B2). À TOUT accès du dossier, sans case (MEG2-Q9) :
@@ -89,7 +89,7 @@ export default function ClientDemandes() {
         p_demande_id: demandeId, p_texte: r.texte, p_piece_id: r.pieceId, p_document_id: r.documentId,
       })
       if (error) {
-        setMessage({ demande: demandeId, genre: 'erreur', texte: pourLEspace('client', `Ta réponse n’est pas partie : ${messageErreur(error, 'refus de la base.')}`) })
+        setMessage({ demande: demandeId, genre: 'erreur', texte: echecDUnGesteDuClient(error, 'reponse', 'Ta réponse n’est pas partie', 'refus de la base.') })
       } else {
         setMessage({ demande: demandeId, genre: 'ok', texte: 'Ta réponse est envoyée à ton cabinet.' })
         setSaisies((tout) => ({ ...tout, [demandeId]: SAISIE_VIDE }))

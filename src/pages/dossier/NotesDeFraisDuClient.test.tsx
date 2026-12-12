@@ -22,6 +22,7 @@ const faux = vi.hoisted(() => ({
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
+  erreur: null as unknown,
 }))
 
 vi.mock('../../lib/notesDeFrais', async (original) => {
@@ -36,7 +37,7 @@ vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: Record<string, unknown>) => {
       faux.appels.push({ nom, args })
-      return new Promise((r) => { faux.retenir.push(() => r({ data: {}, error: null })) })
+      return new Promise((r) => { faux.retenir.push(() => r({ data: faux.erreur ? null : {}, error: faux.erreur })) })
     },
   },
 }))
@@ -48,6 +49,7 @@ beforeAll(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new D
 afterAll(() => { vi.useRealTimers() })
 afterEach(() => {
   faux.leve = true; faux.justificatif = false; faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
+  faux.erreur = null
   vi.restoreAllMocks()
 })
 
@@ -118,6 +120,18 @@ describe('les notes de frais du client, côté cabinet', () => {
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(faux.lectures).toBe(avant + 1)
     expect(await screen.findByText('La note est approuvée.')).toBeTruthy()
+  })
+
+  it('une connexion coupée pendant l’approbation se dit en français, et que la décision est peut-être enregistrée', async () => {
+    faux.lecture = lecture([note({})])
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    render(<NotesDeFraisDuClient dossierId="d1" mode="tresorerie" />)
+    const c = await carte('Repas du 02/11/2026')
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(within(c).getByRole('button', { name: 'Approuver' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(/la décision est peut-être enregistrée/)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas approuvée/)
   })
 
   it('refuser sous un motif que l’auteur lit, le refus avant le clic ; déclarer le remboursement d’une approuvée', async () => {
