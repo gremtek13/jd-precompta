@@ -237,7 +237,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                           + 'et se change.'}
                     </p>
                     <div className="tableau-adaptable">
-                      <table className="table-empilable-etroite" aria-label="Colonnes du fichier">
+                      <table className="table-empilable-etroite table-correspondance" aria-label="Colonnes du fichier">
                         <thead><tr><th>Colonne</th><th>Première valeur</th><th>Champ</th></tr></thead>
                         <tbody>
                           {tableau.colonnes.map((nom, i) => {
@@ -291,7 +291,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
                             + 'facture ; une valeur « non reconnue » refuse sa ligne.'}
                         </p>
                         <div className="tableau-adaptable">
-                          <table className="table-empilable-etroite" aria-label="Valeurs du type">
+                          <table className="table-empilable-etroite table-correspondance" aria-label="Valeurs du type">
                             <thead><tr><th>Valeur</th><th>Lignes</th><th>Type</th></tr></thead>
                             <tbody>
                               {valeurs.map((v) => {

@@ -307,6 +307,8 @@ export default function DevisSaisieModal(props: Props) {
         )}
 
         <h3>Lignes</h3>
+        {/* `.field` : sans lui, les champs des lignes gardaient l'aspect brut du navigateur (bord carré noir), à côté de ceux de la facture. */}
+        <div className="field" style={{ marginBottom: 0 }}>
         <div className="tableau-adaptable">
           <table className="table-empilable" aria-label="Lignes du devis">
             <thead>
@@ -336,6 +338,7 @@ export default function DevisSaisieModal(props: Props) {
               ))}
             </tbody>
           </table>
+        </div>
         </div>
         <div style={{ display: 'flex', gap: 10, justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', margin: '8px 0 14px' }}>
           <button type="button" className="btn btn-outline btn-sm" onClick={ajouterLigne}>+ Ajouter une ligne</button>
