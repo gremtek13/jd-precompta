@@ -74,10 +74,8 @@ const decoder = (octets: ArrayBuffer): string => decoderUtf8OuWindows1252(octets
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
 
 // L'ouverture enregistrée du dossier, lue en entier : à l'ouverture de la carte, puis après chaque geste, sous son verrou.
-// La tranche seule est partagée : chaque appelant passe lui-même par `lireTout` et lit son motif (`lecturesSignalees.test.ts`).
-const trancheDeLOuverture = (dossierId: string) => (debut: number, fin: number) =>
-  supabase.from('a_nouveaux').select('*', { count: 'exact' })
-    .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin)
+// Les deux lectures ci-dessous écrivent chacune leur tranche : les scanners des lectures (`triTotal.test.ts`,
+// `lecturesSignalees.test.ts`) lisent la table et le tri dans la fermeture même de `lireTout`.
 
 // UNE SUPPRESSION LIT LES LIGNES RETIRÉES (relecture du 12/12/2026, VERS-Q4, la règle d'`AUCUNE_LIGNE_RETIREE`) : le retrait
 // vise toutes les lignes d'un dossier dont l'ouverture est lue et montrée ; aucune rendue, rien n'a été retiré par ce geste — la
@@ -160,14 +158,20 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
 
   useEffect(() => {
     const courante = commencer()
-    void lireTout<ANouveau>(trancheDeLOuverture(dossierId)).then(({ lignes, motif }) => {
+    void lireTout<ANouveau>((debut, fin) =>
+      supabase.from('a_nouveaux').select('*', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
+    ).then(({ lignes, motif }) => {
       if (courante()) setOuvertureLue({ dossierId, lignes, motif })
     })
   }, [commencer, dossierId])
 
   async function relireLOuverture() {
     const courante = commencer()
-    const { lignes, motif } = await lireTout<ANouveau>(trancheDeLOuverture(dossierId))
+    const { lignes, motif } = await lireTout<ANouveau>((debut, fin) =>
+      supabase.from('a_nouveaux').select('*', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
+    )
     if (!courante()) return
     setOuvertureLue({ dossierId, lignes, motif })
   }
