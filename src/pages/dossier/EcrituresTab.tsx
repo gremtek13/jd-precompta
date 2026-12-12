@@ -314,6 +314,9 @@ export default function EcrituresTab({
   // Par mouvement, pour la même raison : réaffecter remplace l'écriture d'un mouvement affecté, réécrire
   // celle d'un mouvement ventilé — un mouvement n'est jamais les deux.
   const reaffectationsEnCours = useRef<Set<string>>(new Set())
+  // L'export de la piste d'audit lit le relevé, les véhicules et les preuves avant de télécharger : `exportPiste`, un état, ne
+  // grise le bouton qu'au rendu suivant, et deux clics du même rendu téléchargeaient deux fois le fichier (relecture du 12/12/2026).
+  const exportPisteEnCours = useRef(false)
   const [reaffectation, setReaffectation] = useState<string | null>(null)
   // LES VENTES FACTURÉES (ligne 28.6, chantier EC-Q3, étape VF4c1 ; lib/ecrituresVentesFactureesLecture.ts) : lues avec le
   // brouillon, dans la MÊME relecture, pour un dossier qui a basculé seulement — leurs états confrontent la composition aux
@@ -584,6 +587,11 @@ export default function EcrituresTab({
   // baissé ; nulles — pas encore revenues, ou illisibles —, ni FEC ni piste d'audit (une ligne qui en cite une tomberait hors
   // du fichier, ou se dirait sans justificatif).
   const ecrituresLibresDesExports = ecrituresLibresPourLesMoteurs(lectureLibres, dossierId)
+  // Ce qui manque alors, dit avant le clic des exports : sans elles, le FEC ne se calcule pas (`numerotationBrute` nulle) et la
+  // piste d'audit se refuse — le bouton restait offert et son clic ne faisait rien (relecture du 12/12/2026). Un exercice validé
+  // aussi : `numerotationBrute` les attend avant de relire ce que la validation a figé, comme les ventes et la caisse.
+  const libresIndisponibles = ecrituresLibresDesExports !== null ? null
+    : lectureLibres !== null && lectureLibres.dossierId === dossierId && lectureLibres.etat === 'illisibles' ? lectureLibres.motif : 'pas encore lues'
   // Les pièces sans écriture, et ce que la génération écrirait d'elles. Rien ne s'écrit au plus tard à la frontière
   // de validation (lib/validationExercice.ts) : la base le refuserait, et tout le lot avec, l'insertion étant d'un
   // seul tenant. Une pièce dont une part tombe dans un exercice validé est NOMMÉE plus bas, plutôt que de
@@ -831,7 +839,29 @@ export default function EcrituresTab({
   const fecImpossible = typeof anneeFilter !== 'number' || (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0)
     || brouillonIncomplet !== null || aNouveauxIncomplets !== null || reportesIncomplets !== null
     || lettragesManquants !== null || ventesIndisponibles !== null || caisseIndisponible !== null
-    || (champsBncIndisponibles !== null && fecValide === null)
+    || (champsBncIndisponibles !== null && fecValide === null) || libresIndisponibles !== null
+  // La raison de ce refus, dite avant le clic sur « Exporter FEC » et « FEC et sa description » : la première qui retient.
+  const raisonDuFecRetenu: string | null =
+    brouillonIncomplet
+      ? `Brouillon lu incomplètement (${brouillonIncomplet}) — un FEC amputé ne peut pas le dire, le format n'a pas de place pour ça.`
+      : aNouveauxIncomplets
+      ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — le FEC s'ouvrirait sur une ouverture amputée.`
+      : reportesIncomplets
+      ? `Soldes reportés lus incomplètement (${reportesIncomplets}) — le FEC s'ouvrirait sur une ouverture amputée.`
+      : lettragesManquants
+      ? `Lettrages faits à la main lus incomplètement (${lettragesManquants}) — une facture lettrée paraîtrait ouverte dans le FEC.`
+      : ventesIndisponibles
+      ? `Ventes facturées non lues en entier (${ventesIndisponibles}) — leurs écritures sortiraient du FEC sans qu’il puisse le dire.`
+      : caisseIndisponible
+      ? `Caisse non lue en entier (${caisseIndisponible}) — ses opérations sortiraient du FEC sans qu’il puisse le dire.`
+      : champsBncIndisponibles && !fecValide
+      ? `Les champs d’un BNC en trésorerie ne peuvent pas se calculer (${champsBncIndisponibles}) — une valeur manquerait au FEC sans qu’il puisse le dire.`
+      : libresIndisponibles
+      ? `Les écritures de l’expert-comptable ne sont pas lues en entier (${libresIndisponibles}) — elles sortiraient du FEC sans qu’il puisse le dire.`
+      : typeof anneeFilter !== 'number' ? "Sélectionnez une année ci-dessus — le FEC est un fichier par exercice."
+      : ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0
+      ? `Aucune écriture ni ouverture dans l’exercice ${anneeFilter} : le FEC serait vide.`
+      : null
   // Celui-ci, en revanche, porte sur l'exercice EXPORTÉ : c'est ce fichier-là qui partira amputé. Pour un exercice
   // validé, ce que sa numérotation figée ne porte pas — qui ne peut pas exister, la base refusant la validation tant
   // qu'une écriture de l'exercice reste proposée, et qui se voit donc plutôt que de se cacher.
@@ -1003,7 +1033,8 @@ export default function EcrituresTab({
   }
 
   async function exporterPisteAudit() {
-    if (typeof anneeFilter !== 'number' || ventesDesExports === null) return
+    if (typeof anneeFilter !== 'number' || ventesDesExports === null || exportPisteEnCours.current) return
+    exportPisteEnCours.current = true
     setExportPiste(true)
     setError(null)
     try {
@@ -1012,6 +1043,7 @@ export default function EcrituresTab({
     } catch (err) {
       setError(messageErreur(err, "L'export de la piste d'audit a échoué."))
     } finally {
+      exportPisteEnCours.current = false
       setExportPiste(false)
     }
   }
@@ -1053,6 +1085,9 @@ export default function EcrituresTab({
     regenerationsEnCours.current.add(piece.id)
     setRegenerating(piece.id)
     setError(null)
+    // Retirer, puis écrire : deux requêtes. Si la seconde échoue, l'écriture d'avant n'est plus en base — le message le dit, et
+    // l'écran se relit, plutôt que de la montrer encore « à régénérer » (relecture du 12/12/2026).
+    let retiree = false
     try {
       // La part d'un exercice validé ne se retire ni ne se réécrit — la base le refuse (lib/validationExercice.ts) :
       // seule la part datée après la frontière se reprend, et c'est exactement ce que le contrôle compare.
@@ -1060,6 +1095,7 @@ export default function EcrituresTab({
         ? await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id)
         : await supabase.from('ecritures_brouillon').delete().eq('piece_id', piece.id).gt('date', frontiere)
       if (deleteError) throw deleteError
+      retiree = true
       // GEN-Q3 (A) : une pièce qui ATTEND SON PAIEMENT (`attendSonPaiement`, DEMO2-Q4) ne s'écrit pas — « Régénérer » retire
       // l'écriture qu'un paiement défait lui a laissée, sans rien réécrire : la génération qui suivra son paiement l'écrira.
       const lignes = attendSonPaiement(piece, cible, paiements.get(piece.id) ?? [], modele) ? [] : lignesOuvertes(lignesPourPiece(
@@ -1073,7 +1109,12 @@ export default function EcrituresTab({
       }
       load()
     } catch (err) {
-      setError(messageErreur(err))
+      if (retiree) {
+        setError(`L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire : ${messageErreur(err, 'l’écriture a été refusée.')} L’écran est relu : relancez « Régénérer » ou « Générer les écritures manquantes », selon ce qu’il propose.`)
+        load()
+      } else {
+        setError(messageErreur(err))
+      }
     } finally {
       regenerationsEnCours.current.delete(piece.id)
       setRegenerating(null)
@@ -2298,28 +2339,15 @@ export default function EcrituresTab({
           className="btn btn-outline btn-sm"
           disabled={fecImpossible}
           title={
-            brouillonIncomplet
-              ? `Brouillon lu incomplètement (${brouillonIncomplet}) — un FEC amputé ne peut pas le dire, le format n'a pas de place pour ça.`
-              : aNouveauxIncomplets
-              ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — le FEC s'ouvrirait sur une ouverture amputée.`
-              : reportesIncomplets
-              ? `Soldes reportés lus incomplètement (${reportesIncomplets}) — le FEC s'ouvrirait sur une ouverture amputée.`
-              : lettragesManquants
-              ? `Lettrages faits à la main lus incomplètement (${lettragesManquants}) — une facture lettrée paraîtrait ouverte dans le FEC.`
-              : ventesIndisponibles
-              ? `Ventes facturées non lues en entier (${ventesIndisponibles}) — leurs écritures sortiraient du FEC sans qu’il puisse le dire.`
-              : caisseIndisponible
-              ? `Caisse non lue en entier (${caisseIndisponible}) — ses opérations sortiraient du FEC sans qu’il puisse le dire.`
-              : champsBncIndisponibles && !fecValide
-              ? `Les champs d’un BNC en trésorerie ne peuvent pas se calculer (${champsBncIndisponibles}) — une valeur manquerait au FEC sans qu’il puisse le dire.`
-              : typeof anneeFilter !== 'number' ? "Sélectionnez une année ci-dessus — le FEC est un fichier par exercice."
-              : fecValide ? 'Exercice validé : son FEC se relit tel que la validation l’a figé — journal, numéros et libellés ne changent plus.'
-              : undefined
+            raisonDuFecRetenu
+              ?? (fecValide ? 'Exercice validé : son FEC se relit tel que la validation l’a figé — journal, numéros et libellés ne changent plus.'
+              : undefined)
           }
           onClick={() => {
             if (typeof anneeFilter !== 'number') return
             const contenu = numerotationDuFec()
-            if (contenu === null) return
+            // Jamais un clic sans effet ni mot : un FEC qui ne se calcule pas le dit.
+            if (contenu === null) { setError('Le FEC de l’exercice ne peut pas encore se calculer : rien n’est parti.'); return }
             telechargerTexte(nomFichierFec(dossierSiret, anneeFilter), contenu.contenu)
           }}
         >
@@ -2330,6 +2358,7 @@ export default function EcrituresTab({
         <FecAvecSaDescriptionBouton
           key={`description-${dossierId}-${anneeFilter}`}
           disabled={fecImpossible}
+          raison={fecImpossible ? raisonDuFecRetenu : null}
           valide={fecValide !== null}
           fec={() => {
             if (typeof anneeFilter !== 'number') return null
@@ -2352,6 +2381,7 @@ export default function EcrituresTab({
             indisponible={
               brouillonIncomplet ?? aNouveauxIncomplets ?? reportesIncomplets ?? lettragesManquants ?? ventesIndisponibles
               ?? caisseIndisponible ?? (champsBncIndisponibles !== null && fecValide === null ? champsBncIndisponibles : null)
+              ?? (libresIndisponibles !== null ? `les écritures de l’expert-comptable : ${libresIndisponibles}` : null)
               ?? (ventesDesExports === null || operationsDuFec === null ? 'les ventes facturées ou la caisse ne sont pas encore lues' : null)
               ?? (ecrituresFiltrees.length === 0 && aNouveauxExercice.length === 0 ? 'aucune écriture dans cet exercice' : null)
             }
@@ -2381,7 +2411,7 @@ export default function EcrituresTab({
           // presque vide, et qui a l'air complet.
           disabled={
             loading || typeof anneeFilter !== 'number' || exportPiste || brouillonIncomplet !== null || aNouveauxIncomplets !== null
-            || reportesIncomplets !== null || ventesIndisponibles !== null
+            || reportesIncomplets !== null || ventesIndisponibles !== null || libresIndisponibles !== null
           }
           title={
             brouillonIncomplet
@@ -2392,6 +2422,8 @@ export default function EcrituresTab({
               ? `Soldes reportés lus incomplètement (${reportesIncomplets}) — une piste d'audit partielle est pire qu'absente.`
               : ventesIndisponibles
               ? `Ventes facturées non lues en entier (${ventesIndisponibles}) — une piste d'audit partielle est pire qu'absente.`
+              : libresIndisponibles
+              ? `Les écritures de l’expert-comptable ne sont pas lues en entier (${libresIndisponibles}) — une piste d'audit partielle est pire qu'absente.`
               : typeof anneeFilter !== 'number'
               ? "Sélectionnez une année ci-dessus — une piste d'audit se produit par exercice."
               : "Chaque écriture avec son justificatif (tiers, date, montant, fichier, empreinte SHA-256) et l'opération bancaire réelle, plus les justificatifs validés que rien ne comptabilise."

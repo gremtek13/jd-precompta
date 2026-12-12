@@ -46,6 +46,8 @@ const faux = vi.hoisted(() => ({
   // qui est le comportement réel : `supabase.from(...).delete()` ne lève pas, l'échec se lit dans
   // `{ error }`.
   refusSuppression: null as string | null,
+  // Une insertion refusée par la base : rien n'est inséré, l'échec se lit dans `{ error }` (relecture du 12/12/2026).
+  refusInsertion: null as string | null,
   // Même panne que `muetApres`, sur UNE table seulement : c'est ce qui sépare « le brouillon a
   // manqué » de « tout a manqué », et la génération ne se trompe que dans le premier cas.
   muetParTable: {} as Record<string, number>,
@@ -170,6 +172,9 @@ vi.mock('../../lib/supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
           then: (suite: (r: { data: unknown[] | null; error: unknown; count: number }) => unknown) => {
             if (insertion) {
+              if (faux.refusInsertion) {
+                return Promise.resolve({ data: null, error: { message: faux.refusInsertion }, count: 0 }).then(suite)
+              }
               faux.insertions.push({ table, lignes: insertion })
               // La base pose l'identifiant et la date de création de chaque ligne (`default now()`) : le faux aussi, sans
               // quoi une ligne relue après une génération n'aurait pas de date de création, ce qu'aucune ligne n'a jamais.
@@ -350,6 +355,7 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.plafond = null
   faux.muetApres = null
   faux.refusSuppression = null
+  faux.refusInsertion = null
   faux.muetParTable = {}
   faux.insertions = []
   faux.retenirApresInsertion = false
@@ -3959,5 +3965,82 @@ describe('EcrituresTab — l’écriture libre sous son module (NEUF-Q2)', () =>
     monter()
     await waitFor(() => expect(faux.tablesDemandees.length).toBeGreaterThan(0))
     expect(screen.queryByText(phrase)).toBeNull()
+  })
+})
+
+// RELECTURE ADVERSE DE L'ONGLET À L'ÉCRAN (12/12/2026) : ce que l'écran disait ou taisait, au câblage, et qu'aucun module ne voit.
+describe('EcrituresTab — relecture adverse de l’écran (12/12/2026)', () => {
+  // Les écritures de l'expert-comptable lues en partie : le FEC ne peut pas se calculer (`numerotationBrute` nulle). Le bouton
+  // restait offert, et son clic ne faisait RIEN, sans un mot ; « FEC et sa description » de même.
+  it('retient « Exporter FEC » et « FEC et sa description » quand les écritures de l’expert-comptable sont lues en partie, et le dit avant le clic', async () => {
+    if (!ECRITURES_LIBRES_PREVUES) return
+    poser({ pieces: [piece()], ecritures_brouillon: [ecriture()], ecritures_libres: [{ id: 'el-1' }] })
+    faux.muetParTable = { ecritures_libres: 0 }
+    monter()
+    await screen.findByText('606100')
+    const fec = screen.getByRole('button', { name: /Exporter FEC/ })
+    expect(fec.hasAttribute('disabled')).toBe(true)
+    expect(fec.getAttribute('title')).toMatch(/écritures de l’expert-comptable/)
+    const decrit = screen.getByRole('button', { name: 'FEC et sa description (ZIP)' })
+    expect(decrit.hasAttribute('disabled')).toBe(true)
+    expect(decrit.getAttribute('title')).toMatch(/écritures de l’expert-comptable/)
+    const piste = screen.getByRole('button', { name: /Exporter la piste d'audit/ })
+    expect(piste.hasAttribute('disabled')).toBe(true)
+    expect(piste.getAttribute('title')).toMatch(/écritures de l’expert-comptable/)
+    await act(async () => { fec.click() })
+    expect(telecharge.fichiers).toHaveLength(0)
+  })
+
+  it('dit pourquoi « Exporter FEC » est grisé sur un exercice sans écriture ni ouverture', async () => {
+    poser({ pieces: [piece()], ecritures_brouillon: [ecriture({ date: '2026-03-10' })] })
+    monter()
+    await screen.findByText(/1 ligne proposée/)
+    const fec = screen.getByRole('button', { name: /Exporter FEC/ })
+    expect(fec.hasAttribute('disabled')).toBe(true)
+    expect(fec.getAttribute('title')).toMatch(/Aucune écriture ni ouverture dans l’exercice 2025/)
+    expect(screen.getByRole('button', { name: 'FEC et sa description (ZIP)' }).getAttribute('title')).toMatch(/Aucune écriture ni ouverture/)
+  })
+
+  // « Régénérer » retire, puis écrit : deux requêtes. La seconde refusée, l'écriture d'avant n'existait plus en base, mais l'écran
+  // la montrait encore « à régénérer », sous un message qui ne disait pas qu'elle était partie.
+  it('« Régénérer » dont l’écriture neuve est refusée dit l’écriture d’avant retirée, et relit l’écran', async () => {
+    poser({
+      pieces: [piece()], lignes_bancaires: [paiement()],
+      ecritures_brouillon: [ecriture({ id: 'e1', montant: 100 }), ecriture({ id: 'e2', compte: '512000', sens: 'credit', montant: 100 })],
+    })
+    monter()
+    await screen.findByText('1 à régénérer')
+    faux.refusInsertion = 'insertion refusée par la base'
+    await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
+    expect(faux.suppressions).toHaveLength(1)
+    await screen.findByText(/L’écriture d’avant de cette pièce est retirée, mais la nouvelle n’a pas pu s’écrire/)
+    expect(screen.getByText(/insertion refusée par la base/)).toBeDefined()
+    // L'écran s'est relu : la pièce n'a plus d'écriture, elle attend la génération.
+    await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(screen.queryByText('1 à régénérer')).toBeNull()
+  })
+
+  it('« Régénérer » refusé dès la suppression ne dit rien de retiré', async () => {
+    poser({
+      pieces: [piece()], lignes_bancaires: [paiement()],
+      ecritures_brouillon: [ecriture({ id: 'e1', montant: 100 }), ecriture({ id: 'e2', compte: '512000', sens: 'credit', montant: 100 })],
+    })
+    monter()
+    await screen.findByText('1 à régénérer')
+    faux.refusSuppression = 'suppression refusée par la base'
+    await act(async () => { screen.getByRole('button', { name: 'Régénérer' }).click() })
+    await screen.findByText(/suppression refusée par la base/)
+    expect(screen.queryByText(/est retirée/)).toBeNull()
+    expect(faux.insertions).toHaveLength(0)
+  })
+
+  it('deux clics sur « Exporter la piste d’audit » dans le même rendu ne téléchargent qu’un fichier', async () => {
+    poser({ pieces: [piece()], ecritures_brouillon: [ecriture()] })
+    monter()
+    await screen.findByText('606100')
+    const bouton = screen.getByRole('button', { name: /Exporter la piste d'audit/ })
+    await act(async () => { bouton.click(); bouton.click() })
+    await waitFor(() => expect(telecharge.fichiers.filter((f) => f.nom.startsWith('piste-audit'))).toHaveLength(1))
+    expect(telecharge.fichiers.filter((f) => f.nom.startsWith('piste-audit'))).toHaveLength(1)
   })
 })
