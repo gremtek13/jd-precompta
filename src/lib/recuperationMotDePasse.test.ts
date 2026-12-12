@@ -5,7 +5,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   ADRESSE_DE_RETOUR, AVIS_LIEN_SANS_SESSION, LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS, LONGUEUR_MINIMALE_MOT_DE_PASSE,
   REGLE_DU_MOT_DE_PASSE, SORTES_DE_CARACTERES,
-  adresseDejaInscrite, avisDuLienEnvoye, avisDuRefus, lireRetourDuLien, messageErreurDuLien, messageErreurDuLienEnvoye,
+  adresseDejaInscrite, avisDuLienEnvoye, avisDuRefus, lireRetourDuLien, messageErreurDeConnexion, messageErreurDuLien, messageErreurDuLienEnvoye,
   messageErreurDuMotDePasse, questionDuLienEnvoye, refusDeLaRegle, refusDuMotDePasse, refusDuNouveauMotDePasse,
 } from './recuperationMotDePasse'
 import {
@@ -356,6 +356,27 @@ describe('les erreurs du service, dites en français', () => {
     expect(messageErreurDuLien(new AuthRetryableFetchError('Error sending recovery email', 500)))
       .toBe("Le lien n'a pas pu être demandé : Error sending recovery email")
     expect(messageErreurDuLien(undefined)).toBe("Le lien n'a pas pu être demandé : erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.")
+  })
+
+  // UNE PANNE DU SERVICE D'AUTHENTIFICATION (relecture du 12/12/2026) : un 502, 503, 504 ou un 520 à 530 d'une passerelle en
+  // amont est une `AuthRetryableFetchError` portant « Bad Gateway », que l'écran recopiait (« La connexion n'a pas pu se faire :
+  // Bad Gateway »). Le statut 500, lui, garde son message tel quel : c'est celui d'un SMTP mal réglé, que le cabinet doit lire.
+  it('une panne du service (statuts 502 à 530) se dit en français, sans recopier le message de la passerelle ; le 500 garde le sien', () => {
+    const panne = 'Le service de connexion est momentanément indisponible. Réessayer dans un instant.'
+    for (const statut of [502, 503, 504, 520, 524, 530]) {
+      const e = new AuthRetryableFetchError('Bad Gateway', statut)
+      expect(messageErreurDeConnexion(e), `connexion ${statut}`).toBe(panne)
+      expect(messageErreurDuMotDePasse(e), `mot de passe ${statut}`).toBe(panne)
+      expect(messageErreurDuLien(e), `lien ${statut}`).toBe(panne)
+    }
+    expect(messageErreurDeConnexion(new AuthRetryableFetchError('Error sending recovery email', 500)))
+      .toBe("La connexion n'a pas pu se faire : Error sending recovery email")
+    expect(messageErreurDuMotDePasse(new AuthRetryableFetchError('Error sending recovery email', 500)))
+      .toBe("Le mot de passe n'a pas pu être changé : Error sending recovery email")
+    // Les bornes : ni 501 ni 531, et un refus du service qui n'est pas « à réessayer » garde son message.
+    expect(messageErreurDeConnexion(new AuthRetryableFetchError('Not Implemented', 501))).toBe("La connexion n'a pas pu se faire : Not Implemented")
+    expect(messageErreurDeConnexion(new AuthRetryableFetchError('Origin', 531))).toBe("La connexion n'a pas pu se faire : Origin")
+    expect(messageErreurDeConnexion(new AuthApiError('Bad Gateway', 502, undefined))).toBe("La connexion n'a pas pu se faire : Bad Gateway")
   })
 
   it('le nouveau mot de passe : chaque refus connu, puis le message du service', () => {

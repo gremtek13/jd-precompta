@@ -351,6 +351,21 @@ describe('Barre latérale — la liste des dossiers', () => {
     await afficher('/dossiers/d1/pieces')
     expect(screen.getByRole('link', { name: 'Nouveau dossier' }).getAttribute('href')).toBe('/dossiers?nouveau=1')
   })
+
+  // La base ne laisse créer un dossier qu'au chef du cabinet : le lien de la barre ne s'offre qu'à lui, et `estChef` reste faux tant
+  // que le rôle n'est pas lu (relecture du 12/12/2026).
+  it('n’offre « Nouveau dossier » ni à un membre de l’équipe qui n’est pas chef, ni dans le menu du compte ou du téléphone', async () => {
+    compte.estChef = false
+    try {
+      await afficher('/dossiers')
+      expect(screen.queryByRole('link', { name: 'Nouveau dossier' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: 'Compte de chef@cabinet-de-test.fr' }))
+      expect(screen.queryByRole('link', { name: 'Nouveau dossier' })).toBeNull()
+      fireEvent.click(screen.getByRole('button', { name: "Plus d'options" }))
+      expect(screen.queryByRole('link', { name: 'Nouveau dossier' })).toBeNull()
+      expect(screen.queryByText('Nouveau dossier')).toBeNull()
+    } finally { compte.estChef = true }
+  })
 })
 
 // LA LISTE NE MONTRE QUE LES DOSSIERS QUE LE CABINET OUVRE AU COMPTE (23Q2Q2Q1-Q1, voir lib/dossiersOuverts.ts). La base rend

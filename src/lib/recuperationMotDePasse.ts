@@ -263,6 +263,15 @@ function sansReponse(t: ReturnType<typeof traits>): boolean {
   return t.nom === 'AuthRetryableFetchError' && t.statut === 0
 }
 
+// Une panne du service lui-même : une passerelle en amont répond 502 (auth-js), ou 520 à 530 (celles d'un relais) et la requête
+// « à réessayer » porte « Bad Gateway » — que l'écran recopiait (relecture du 12/12/2026). Le 500 n'en est pas : il garde le message
+// du service, qui dit parfois un réglage à lire (un SMTP mal réglé, essai de `messageErreurDuLien`). Hors du bloc copié ci-dessous.
+function serviceIndisponible(t: ReturnType<typeof traits>): boolean {
+  return t.nom === 'AuthRetryableFetchError' && t.statut !== null && t.statut >= 502 && t.statut <= 530
+}
+
+const SERVICE_INDISPONIBLE = 'Le service de connexion est momentanément indisponible. Réessayer dans un instant.'
+
 const SANS_REPONSE = "Le service de connexion n'a pas répondu : vérifier la connexion à Internet, puis réessayer."
 
 /** Une erreur sans message lisible, dite sans tutoyer ni vouvoyer : l'écran d'avant la connexion sert le cabinet et le client. */
@@ -278,6 +287,7 @@ export function messageErreurDuLien(erreur: unknown): string {
   if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes avant de redemander un lien.'
   if (t.code === 'email_address_invalid') return "Cette adresse e-mail n'est pas valide."
   if (sansReponse(t)) return SANS_REPONSE
+  if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `Le lien n'a pas pu être demandé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 
@@ -292,6 +302,7 @@ export function messageErreurDeConnexion(erreur: unknown): string {
   if (t.code === 'invalid_credentials' || (t.code === null && t.statut === 400)) return 'Adresse e-mail ou mot de passe incorrect.'
   if (tropDeDemandes(t)) return 'Trop de tentatives en peu de temps : patienter quelques minutes, puis réessayer.'
   if (sansReponse(t)) return SANS_REPONSE
+  if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `La connexion n'a pas pu se faire : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 
@@ -314,6 +325,7 @@ export function messageErreurDuMotDePasse(erreur: unknown): string {
   }
   if (tropDeDemandes(t)) return 'Trop de demandes en peu de temps : patienter quelques minutes, puis réessayer.'
   if (sansReponse(t)) return SANS_REPONSE
+  if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
   return `Le mot de passe n'a pas pu être changé : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 

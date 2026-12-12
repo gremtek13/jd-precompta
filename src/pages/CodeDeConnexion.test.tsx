@@ -80,6 +80,13 @@ describe('CodeDeConnexion', () => {
     expect(faux.appels).toEqual(['f2 222222'])
   })
 
+  // Après un lien « Mot de passe oublié », le rôle n'est pas encore lu (App.tsx) : le registre neutre ne tutoie ni ne vouvoie personne.
+  it('au registre neutre : l’invitation du lien, la perte de l’application, ni « tu » ni « vous »', () => {
+    render(<CodeDeConnexion registre="neutre" motif="recuperation" email={null} facteurs={[TELEPHONE]} onDeconnexion={() => {}} />)
+    expect(screen.getByText('Avant de choisir un nouveau mot de passe, saisir le code à six chiffres qu’affiche l’application d’authentification.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\b(tu|ton|ta|tes|toi|vous|votre|vos)\b|saisis|saisissez/i)
+  })
+
   it('aucun appareil vérifié : aucune saisie offerte, la raison dite, la déconnexion seule', () => {
     render(<CodeDeConnexion registre="vous" motif="connexion" email={null} facteurs={[INACHEVE]} onDeconnexion={() => {}} />)
     expect(screen.queryByLabelText('Code à six chiffres')).toBeNull()

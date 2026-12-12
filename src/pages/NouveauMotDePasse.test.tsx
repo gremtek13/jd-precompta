@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { AuthApiError, AuthSessionMissingError, AuthWeakPasswordError } from '@supabase/supabase-js'
+import { AuthApiError, AuthRetryableFetchError, AuthSessionMissingError, AuthWeakPasswordError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { REGLE_DU_MOT_DE_PASSE } from '../lib/recuperationMotDePasse'
 import NouveauMotDePasse from './NouveauMotDePasse'
@@ -116,6 +116,15 @@ describe('NouveauMotDePasse', () => {
     await act(async () => { fireEvent.submit(formulaire()) })
     expect(faux.appels).toEqual([{ password: juste }])
     expect(onTermine).toHaveBeenCalledTimes(1)
+  })
+
+  it('une panne du service (502) se dit en français, sans « Bad Gateway », et libère l’écran', async () => {
+    faux.resultat = { data: { user: null }, error: new AuthRetryableFetchError('Bad Gateway', 502) }
+    const { onTermine } = monter()
+    saisir(MOT_DE_PASSE, MOT_DE_PASSE)
+    await act(async () => { fireEvent.submit(formulaire()) })
+    expect(screen.getByRole('alert').textContent).toBe('Le service de connexion est momentanément indisponible. Réessayer dans un instant.')
+    expect(onTermine).not.toHaveBeenCalled()
   })
 
   it('le refus du service (une règle réglée autrement au tableau de bord) se dit en français, avec ce qui manque', async () => {
