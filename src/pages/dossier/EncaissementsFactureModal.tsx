@@ -54,6 +54,8 @@ import {
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { saisieDiffere } from '../../lib/clavierDesFenetres'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { messageErreur } from '../../lib/messageErreur'
 
 // QUI REGARDE (espace client, étape P4a) : le cabinet, qui porte les deux droits (`gere_la_banque` en base) ; ou le client
 // « Ventes », avec ou sans « Banque » sur la société affichée. Les mêmes gestes, par les mêmes fonctions (P2 les lui
@@ -442,12 +444,32 @@ function formulaireSurLeMouvement(parTaux: readonly ResteDuTaux[], resteCentimes
   }
 }
 
+// UNE LECTURE QUI LÈVE (relecture adverse du 12/12/2026) : `lireTout` rejette quand sa requête lève au lieu de rendre son erreur.
+// La première lecture restait alors « Chargement… » pour toujours ; la relecture d'après un geste levait DANS le geste, qui disait
+// « n'a pas pu être enregistré » d'un encaissement écrit, gardait l'état d'avant — sa saisie et ses boutons offerts — et ne faisait
+// pas relire l'onglet. Elle devient un manque comme un autre : rien n'est offert, le bandeau dit pourquoi.
+async function lireDonneesSansRejet(
+  dossierId: string, factureId: string, espace: EspaceVentes, gereLaBanque: boolean, compteCaisse: string | null,
+): Promise<{ lu: Lu; manques: Manque[] } | { lu: null; manques: Manque[] }> {
+  try {
+    return await lireDonnees(dossierId, factureId, espace, gereLaBanque, compteCaisse)
+  } catch (erreur) {
+    return {
+      lu: null,
+      manques: [{
+        quoi: 'Le registre de la facture', accord: 'lu', motif: messageErreur(erreur, 'lecture interrompue'),
+        consequence: CONSEQUENCE_DECLARATIONS,
+      }],
+    }
+  }
+}
+
 // Ce qu'une lecture donne à la fenêtre : rien sur une lecture partielle, et le formulaire neuf qu'elle permet — `undefined`
 // quand elle n'en permet aucun (lecture partielle), `null` quand la facture n'a pas été retrouvée.
-function etatLu(r: { lu: Lu; manques: Manque[] }, dossierId: string, factureId: string, mouvementImpose: string | null): {
+function etatLu(r: { lu: Lu | null; manques: Manque[] }, dossierId: string, factureId: string, mouvementImpose: string | null): {
   manques: Manque[]; lu: Lu | null; formulaire: Formulaire | null | undefined
 } {
-  if (r.manques.length > 0) return { manques: r.manques, lu: null, formulaire: undefined }
+  if (r.manques.length > 0 || r.lu === null) return { manques: r.manques, lu: null, formulaire: undefined }
   const c = contexteDe(dossierId, factureId, r.lu)
   const reste = c ? resteDe(c, r.lu) : null
   if (!reste) return { manques: [], lu: r.lu, formulaire: null }
@@ -556,7 +578,7 @@ export default function EncaissementsFactureModal(props: Props) {
   // et les propositions ont changé. Après un refus de la base, la saisie reste, pour qu'on la corrige.
   async function lire(vider: boolean) {
     const courante = commencerLire()
-    const etat = etatLu(await lireDonnees(dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse), dossierId, factureOuverte.id, mouvementImpose)
+    const etat = etatLu(await lireDonneesSansRejet(dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse), dossierId, factureOuverte.id, mouvementImpose)
     if (!courante()) return
     setManques(etat.manques)
     setLu(etat.lu)
@@ -570,7 +592,7 @@ export default function EncaissementsFactureModal(props: Props) {
   // qu'un formulaire existe. Une fenêtre fermée avant la réponse ne l'écrit pas.
   useEffect(() => {
     let fermee = false
-    lireDonnees(dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse).then((r) => {
+    lireDonneesSansRejet(dossierId, factureOuverte.id, espace, gereLaBanque, compteCaisse).then((r) => {
       if (fermee) return
       const etat = etatLu(r, dossierId, factureOuverte.id, mouvementImpose)
       setManques(etat.manques)
@@ -629,8 +651,11 @@ export default function EncaissementsFactureModal(props: Props) {
       })
       if (error) setErreur(refusDUnGesteDesVentes(error, 'L’encaissement n’a pas pu être enregistré.'))
       else setMessage(`Encaissement enregistré : ${formatMoney(saisie.montant)} le ${formatDate(saisie.date as string)}.`)
-      // Dans tous les cas : un refus arrivé après le clic est une écriture concurrente, que la relecture montre.
-      await lire(!error)
+      // Dans tous les cas : un refus arrivé après le clic est une écriture concurrente, que la relecture montre. Une réponse
+      // PERDUE (connexion coupée) vide la saisie comme un succès : l'encaissement a peut-être été écrit, et la saisie gardée telle
+      // qu'elle était partie, le bouton offert, l'enregistrerait une seconde fois — un paiement partiel, que rien ne plafonne
+      // (relecture adverse du 12/12/2026). Relue en entier, la saisie repart du reste relu ; lue en partie, rien n'est offert.
+      await lire(!error || estUneCoupureDuReseau(error))
       onUpdated()
     } catch (err) {
       setErreur(refusDUnGesteDesVentes(err, 'L’encaissement n’a pas pu être enregistré.'))
@@ -808,7 +833,11 @@ export default function EncaissementsFactureModal(props: Props) {
         {manques.length > 0 ? (
           <>
             {manques.map((m) => (
-              <BandeauLecturePartielle key={m.quoi} quoi={m.quoi} motif={m.motif} accord={m.accord} consequence={dire(m.consequence)} />
+              // Le motif technique (« 500 lignes lues sur 900 », le message de la base) au cabinet seul ; au client, en infobulle (PRAT4-Q1,
+              // comme la liste des règlements).
+              <BandeauLecturePartielle
+                key={m.quoi} quoi={m.quoi} motif={m.motif} accord={m.accord} consequence={dire(m.consequence)} technique={espace === 'cabinet'}
+              />
             ))}
           </>
         ) : !lu ? (

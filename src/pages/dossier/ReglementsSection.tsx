@@ -14,7 +14,7 @@ import {
   type EtatDeclaration, type FiltresReglements, type LigneReglement,
 } from '../../lib/reglements'
 import { lireLesReglements, type LectureDesReglements } from '../../lib/reglementsLecture'
-import type { MoyenEncaissement, StatutTva } from '../../lib/types'
+import type { FactureEmise, MoyenEncaissement, StatutTva } from '../../lib/types'
 import EncaissementsFactureModal from './EncaissementsFactureModal'
 
 // « RÈGLEMENTS » (espace client, étape A3 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT :
@@ -42,6 +42,9 @@ type Props = QuiRegarde & {
 // L'échec garde l'erreur elle-même : son message de la base n'est dit qu'au cabinet (PRAT4-Q1).
 type Lecture = { cle: string; lu: LectureDesReglements } | { cle: string; echec: unknown }
 
+// L'en-tête de la facture que la fenêtre montre avant sa propre lecture.
+type FactureOuverte = Pick<FactureEmise, 'id' | 'numero' | 'tiers_nom' | 'date_emission' | 'montant_ttc'>
+
 const CLASSES_DECLARATION: Record<EtatDeclaration, string> = {
   declaree: 'badge-ok',
   a_declarer: 'badge-warning',
@@ -64,8 +67,11 @@ export default function ReglementsSection(props: Props) {
   const [version, setVersion] = useState(0)
   const [filtres, setFiltres] = useState<FiltresReglements>(SANS_FILTRE)
   const [recherche, setRecherche] = useState('')
-  // L'IDENTIFIANT de la facture ouverte : la fenêtre relit tout elle-même, sur la facture que la liste a relue en dernier.
-  const [ouverte, setOuverte] = useState<string | null>(null)
+  // La facture ouverte, gardée AVEC la clé de la liste qui l'a ouverte : la fenêtre relit tout elle-même, sur la facture que la
+  // liste a relue en dernier — et, quand la liste ne se relit pas (une requête qui lève, une lecture partielle), sur celle qu'on a
+  // ouverte : la fenêtre reste, avec ce qu'elle vient de dire (relecture adverse du 12/12/2026 ; elle disparaissait avec la liste,
+  // et avec elle « ce geste est peut-être enregistré » d'une réponse perdue).
+  const [ouverte, setOuverte] = useState<{ cle: string; facture: FactureOuverte } | null>(null)
 
   useEffect(() => {
     let annule = false
@@ -77,12 +83,37 @@ export default function ReglementsSection(props: Props) {
   }, [dossierId, gereLaBanque, cle, version])
 
   const courante = lecture?.cle === cle ? lecture : null
-  if (courante == null) return <p className="muted">Chargement…</p>
+  const lues = courante != null && 'lu' in courante ? courante.lu : null
+  const factureOuverte = ouverte?.cle === cle
+    ? lues?.ventes.factures.find((f) => f.id === ouverte.facture.id) ?? ouverte.facture
+    : null
+  const fenetre = factureOuverte && (
+    <EncaissementsFactureModal
+      key={factureOuverte.id}
+      {...(props.espace === 'cabinet' ? { espace: 'cabinet' as const, acces, compteCaisse: props.compteCaisse } : { espace: 'client' as const, banque: props.banque })}
+      dossierId={dossierId}
+      facture={factureOuverte}
+      mouvementImpose={null}
+      contrePassationImposee={null}
+      statutTva={statutTva}
+      onClose={() => setOuverte(null)}
+      onUpdated={() => setVersion((v) => v + 1)}
+    />
+  )
+  if (courante == null) return <><p className="muted">Chargement…</p>{fenetre}</>
   if ('echec' in courante) {
     const dit = motifSelonLEspace(espace, motifDeLaLecture(
       espace === 'client' ? 'Tes règlements ne s’affichent pas' : 'Les règlements ne s’affichent pas', courante.echec,
     ))
-    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
+    // Le cabinet se vouvoie (NEUF-Q4 (A)) : « Rouvre » ne se dit qu'au client (relecture adverse du 12/12/2026).
+    return (
+      <>
+        <p className="error-text" title={dit.infobulle}>
+          {dit.texte} {espace === 'client' ? 'Rouvre cette vue pour les relire.' : 'Rouvrez cette vue pour les relire.'}
+        </p>
+        {fenetre}
+      </>
+    )
   }
 
   // Le jour à Paris, lu au rendu : une déclaration en retard l'est au jour de la base, pas à celui de la lecture.
@@ -92,10 +123,13 @@ export default function ReglementsSection(props: Props) {
   })
   if (reglements.etat === 'partiels') {
     return (
-      <BandeauLecturePartielle
-        quoi={dire(reglements.quoi)} accord={reglements.accord} motif={reglements.motif} consequence={CONSEQUENCE_PARTIELLE}
-        technique={espace === 'cabinet'}
-      />
+      <>
+        <BandeauLecturePartielle
+          quoi={dire(reglements.quoi)} accord={reglements.accord} motif={reglements.motif} consequence={CONSEQUENCE_PARTIELLE}
+          technique={espace === 'cabinet'}
+        />
+        {fenetre}
+      </>
     )
   }
 
@@ -105,7 +139,11 @@ export default function ReglementsSection(props: Props) {
   const filtrees = filtrerReglements(toutes, filtres, acces)
   const affichees = filtrees.filter((l) => correspondALaRecherche(champsDeRecherche(l, espace), recherche))
   const totaux = totauxDesReglements(filtrees)
-  const factureOuverte = ouverte ? courante.lu.ventes.factures.find((f) => f.id === ouverte) ?? null : null
+  // Une ligne n'ouvre que la facture de la liste lue : une ligne dont la facture manque n'ouvre rien, comme hier.
+  const ouvrir = (factureId: string) => {
+    const f = courante.lu.ventes.factures.find((x) => x.id === factureId)
+    if (f) setOuverte({ cle, facture: f })
+  }
   const changer = <K extends keyof FiltresReglements>(k: K, v: FiltresReglements[K]) => setFiltres({ ...filtres, [k]: v })
 
   return (
@@ -295,7 +333,7 @@ export default function ReglementsSection(props: Props) {
               </thead>
               <tbody>
                 {affichees.map((l) => (
-                  <LigneDuReglement key={l.id} l={l} espace={espace} onOuvrir={() => setOuverte(l.factureId)} />
+                  <LigneDuReglement key={l.id} l={l} espace={espace} onOuvrir={() => ouvrir(l.factureId)} />
                 ))}
               </tbody>
             </table>
@@ -303,19 +341,7 @@ export default function ReglementsSection(props: Props) {
         )}
       </div>
 
-      {factureOuverte && (
-        <EncaissementsFactureModal
-          key={factureOuverte.id}
-          {...(props.espace === 'cabinet' ? { espace: 'cabinet' as const, acces, compteCaisse: props.compteCaisse } : { espace: 'client' as const, banque: props.banque })}
-          dossierId={dossierId}
-          facture={factureOuverte}
-          mouvementImpose={null}
-          contrePassationImposee={null}
-          statutTva={statutTva}
-          onClose={() => setOuverte(null)}
-          onUpdated={() => setVersion((v) => v + 1)}
-        />
-      )}
+      {fenetre}
     </>
   )
 }
