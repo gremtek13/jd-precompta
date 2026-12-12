@@ -4326,6 +4326,27 @@ describe('ClotureTab — la déclaration 2035-SD', () => {
     expect(faux.declarations2035SD).toHaveLength(0)
   })
 
+  // La conception 63, § 6 : le bien sorti dans l'année se dit sous le bouton, comme sur sa ligne du PDF ; un bien qui ne sort pas, rien.
+  it('dit le bien sorti dans l’année, aux mots de sa fiche ; sans sortie, rien', async () => {
+    preparer()
+    poser({}, [immobilisation({ date_acquisition: '2024-01-01' })])
+    faux.parTable.sorties_d_immobilisations = [{
+      id: 's1', dossier_id: 'dossier-de-test', immobilisation_id: 'i1', nature: 'cession', date_sortie: '2025-06-30', prix: 5000,
+      quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+      exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: '2025-07-01T09:00:00Z',
+    }]
+    const avec = monter()
+    await screen.findByRole('button', { name: /Déclaration 2035-SD/ })
+    expect(await screen.findByText('2035-SD, tableau I : « Ordinateur », sorti le 30/06/2025 (cession).')).toBeTruthy()
+    avec.unmount()
+
+    preparer()
+    poser({}, [immobilisation({ date_acquisition: '2024-01-01' })])
+    monter()
+    await screen.findByRole('button', { name: /Déclaration 2035-SD/ })
+    expect(screen.queryByText(/sorti le/)).toBeNull()
+  })
+
   it('drapeau baissé, aucun bouton : l’écran d’avant', async () => {
     preparer()
     faux.formulaire2035SDOffert = false

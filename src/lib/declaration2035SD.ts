@@ -1,7 +1,9 @@
 import { miseEnService } from './amortissements'
 import { formaterMontant } from './gabarit2035'
-import { anneeDe } from './format'
-import { cumulAvecSortieCentimes, dateDeSortieDuBien, type SortiesDuRegistre } from './sortieDImmobilisation'
+import { anneeDe, formatDate } from './format'
+import {
+  LIBELLES_DES_SORTIES, cumulAvecSortieCentimes, dateDeSortieDuBien, type NatureDeLaSortie, type SortiesDuRegistre,
+} from './sortieDImmobilisation'
 import type { Immobilisation } from './types'
 
 // CE QUE LA DÉCLARATION PRINCIPALE N° 2035-SD PORTE, TIRÉ DE CE QUE L'APPLICATION SAIT DÉJÀ (docs/conceptions/
@@ -38,6 +40,17 @@ export interface LigneDesImmobilisations {
   anterieurs: number
   /** Colonne 7, la dotation de l'année. */
   annee: number
+  /**
+   * La sortie du bien, quand il sort du registre DANS l'année (conception 63, § 6) : la ligne la dit (`mentionDeLaSortie`).
+   * Absente sinon — pas nulle : la ligne d'un bien qui ne sort pas reste celle d'hier, clé pour clé.
+   */
+  sortie?: SortieDeLaLigne
+}
+
+/** La sortie dite sur la ligne d'un bien du tableau I : sa date et sa nature, telles que la base les garde. */
+export interface SortieDeLaLigne {
+  date: string
+  nature: NatureDeLaSortie
 }
 
 export interface TotauxDesImmobilisations {
@@ -126,17 +139,17 @@ export function tableauDesImmobilisations(e: Entree2035SD): TableauDesImmobilisa
   // Les biens du registre acquis au plus tard le 31 décembre et pas sortis avant l'année : ceux que le cabinet détient, ou qui
   // sortent dans l'année. Dans l'ordre de leur mise en service, puis du libellé : un ordre stable d'une impression à l'autre.
   const biens = e.immobilisations
-    .map((bien) => ({ bien, dateSortie: dateDeSortieDuBien(e.sorties, bien.id) }))
+    .map((bien) => ({ bien, dateSortie: dateDeSortieDuBien(e.sorties, bien.id), sortie: sortieDansLAnnee(e.sorties, bien.id, e.annee) }))
     .filter(({ bien, dateSortie }) => bien.date_acquisition <= finDeLAnnee && (dateSortie === null || anneeDe(dateSortie) >= e.annee))
     .sort((a, b) => miseEnService(a.bien).localeCompare(miseEnService(b.bien)) || a.bien.libelle.localeCompare(b.bien.libelle)
       || a.bien.id.localeCompare(b.bien.id))
 
   // Les cumuls de la case CH (`dotationDeLExerciceAvecSortie`, SORTIE-Q1 (A)) : un bien sorti dans l'année porte en colonne 7 sa
   // dotation du 1er janvier à la VEILLE de la sortie, jamais l'annuité entière ; sans sortie, le calcul d'hier.
-  const calcul = biens.map(({ bien, dateSortie }) => {
+  const calcul = biens.map(({ bien, dateSortie, sortie }) => {
     const anterieurs = cumulAvecSortieCentimes(bien, `${e.annee - 1}-12-31`, dateSortie)
     const cumul = cumulAvecSortieCentimes(bien, finDeLAnnee, dateSortie)
-    return { bien, base: BigInt(Math.round(bien.valeur * 100)), anterieurs, dotation: cumul - anterieurs }
+    return { bien, sortie, base: BigInt(Math.round(bien.valeur * 100)), anterieurs, dotation: cumul - anterieurs }
   })
 
   const ch = e.formulaire.get('CH') ?? 0
@@ -159,6 +172,7 @@ export function tableauDesImmobilisations(e: Entree2035SD): TableauDesImmobilisa
       mode: modeLineaire(c.bien.duree_annees),
       anterieurs: enEurosArrondis(c.anterieurs),
       annee: dotations[i],
+      ...(c.sortie === null ? {} : { sortie: c.sortie }),
     }
   })
 
@@ -172,6 +186,29 @@ export function tableauDesImmobilisations(e: Entree2035SD): TableauDesImmobilisa
     ch,
     concorde,
   }
+}
+
+// La sortie d'un bien quand elle tombe DANS l'année déclarée : seule celle-là se dit sur sa ligne (un bien sorti plus tard est
+// encore détenu au 31 décembre ; un bien sorti avant n'est plus au tableau).
+function sortieDansLAnnee(sorties: SortiesDuRegistre, immobilisationId: string, annee: number): SortieDeLaLigne | null {
+  if (sorties.etat !== 'lues') return null
+  const s = sorties.sorties.find((x) => x.immobilisation_id === immobilisationId)
+  return s && anneeDe(s.date_sortie) === annee ? { date: s.date_sortie, nature: s.nature } : null
+}
+
+/**
+ * Ce que la ligne d'un bien sorti dit de sa sortie, aux mots de la fiche du bien (SortieDUnBien.tsx) : « sorti le 01/03/2026
+ * (cession) » à l'écran ; sans la nature sur le PDF (`avecNature: false`), dont la colonne « Nature des immobilisations » ne
+ * tiendrait pas « (reprise dans le patrimoine privé) » et le nom du bien à la fois.
+ */
+export function mentionDeLaSortie(sortie: SortieDeLaLigne, avecNature: boolean): string {
+  const date = `sorti le ${formatDate(sortie.date)}`
+  return avecNature ? `${date} (${LIBELLES_DES_SORTIES[sortie.nature].toLowerCase()})` : date
+}
+
+/** Les biens sortis dans l'année, dits par Clôture sous le bouton de la 2035-SD : « « Ordinateur », sorti le 01/03/2026 (cession) ». */
+export function sortiesDuTableau(t: TableauDesImmobilisations): string[] {
+  return t.lignes.flatMap((l) => l.sortie === undefined ? [] : [`« ${l.nature} », ${mentionDeLaSortie(l.sortie, true)}`])
 }
 
 /** Les totaux d'une suite de lignes (une page du tableau, ou ses annexes) : « à saisir » dès qu'une ligne l'est. */

@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { beforeAll, describe, expect, it } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
-  A_SAISIR, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, notesDeLaDeuxiemePage,
+  A_SAISIR, ajusterALaLargeur, celluleADroite, decouperLesLignes, geometrieDuTableau, grilleDuSiret, nomDuDeclarant2035SD, notesDeLaDeuxiemePage,
   mentionDeLaPeriode, notesDeLaPremierePage, planDeRemplissage2035SD, PAS_DU_TABLEAU,
 } from './gabarit2035SD'
 import type { Inscription2035SD, PageQuadrillee } from './gabarit2035SD'
@@ -232,6 +232,52 @@ describe('planDeRemplissage2035SD', () => {
     expect(plan.inscriptions.some((i) => i.page === 1 && /^\d{2}\/\d{2}\/\d{4}$/.test(i.texte))).toBe(false)
     expect(plan.inscriptions.some((i) => /^\d$/.test(i.texte))).toBe(false)
     expect(plan.libellesSansAncrage).toEqual([])
+  })
+})
+
+// LA SORTIE D'UN BIEN SUR SA LIGNE (conception 63, § 6) : la mention derrière le nom, gardée ; c'est le nom qui se coupe.
+describe('la ligne d’un bien sorti dans l’année', () => {
+  // Une police fictive à chasse fixe : un demi-point par point de corps et par caractère.
+  const mesure = (texte: string, taille: number) => texte.length * taille * 0.5
+
+  it('dit « sorti le JJ/MM/AAAA » derrière le nom, gardé de la coupe ; la ligne d’un bien qui ne sort pas est celle d’hier', () => {
+    const sorti = ligne({ id: 's', nature: 'Échographe portable de cabinet', sortie: { date: '2026-03-01', nature: 'cession' } })
+    const plan = planDeRemplissage2035SD(pages, declaration({}, [ligne({}), sorti]), ENTETE, [])
+    const g = geometrieDuTableau(pages[2])!
+    const i = plan.inscriptions.find((x) => x.page === 3 && x.y === g.premiereLigne - PAS_DU_TABLEAU && dans(x, 27.8, 103.8))!
+    expect(i.texte).toBe('Échographe portable de cabinet, sorti le 01/03/2026')
+    expect(i.garde).toBe(', sorti le 01/03/2026')
+    // Le bien qui ne sort pas : la même inscription qu'hier, sans clé de plus.
+    const hier = planDeRemplissage2035SD(pages, declaration(), ENTETE, [])
+    const premiere = (p: typeof plan) => p.inscriptions.find((x) => x.page === 3 && x.y === g.premiereLigne && dans(x, 27.8, 103.8))
+    expect(JSON.stringify(premiere(plan))).toBe(JSON.stringify(premiere(hier)))
+    expect(premiere(hier)).toEqual({ page: 3, texte: 'Ordinateur', x: 29.8, y: g.premiereLigne, alignement: 'gauche', taille: 7, largeurMax: 72 })
+  })
+
+  it('un nom illisible au PDF : la mention seule', () => {
+    const plan = planDeRemplissage2035SD(pages, declaration({}, [ligne({ nature: '😀', sortie: { date: '2026-03-01', nature: 'mise_au_rebut' } })]), ENTETE, [])
+    const g = geometrieDuTableau(pages[2])!
+    expect(plan.inscriptions.find((x) => x.page === 3 && x.y === g.premiereLigne && dans(x, 27.8, 103.8))?.texte).toBe('sorti le 01/03/2026')
+  })
+
+  it('le nom se coupe, la mention reste entière ; sans fin gardée, la coupe d’hier', () => {
+    const base = { page: 3, x: 0, y: 0, alignement: 'gauche' as const, taille: 7, largeurMax: 70 }
+    const r = ajusterALaLargeur({ ...base, texte: 'Échographe portable, sorti le 01/03/2026', garde: ', sorti le 01/03/2026' }, mesure)
+    expect(r.taille).toBe(5.5)
+    expect(r.texte.endsWith(', sorti le 01/03/2026')).toBe(true)
+    expect(r.texte).toMatch(/^Éc.*…, sorti le 01\/03\/2026$/)
+    expect(mesure(r.texte, r.taille)).toBeLessThanOrEqual(70)
+    // Sans garde : la fin se coupe, comme hier.
+    const sans = ajusterALaLargeur({ ...base, texte: 'Échographe portable, sorti le 01/03/2026' }, mesure)
+    expect(sans.texte.endsWith('…')).toBe(true)
+    // Ce qui tient s'écrit tel quel ; sans largeur, rien ne bouge.
+    expect(ajusterALaLargeur({ ...base, texte: 'Table', garde: undefined }, mesure)).toEqual({ texte: 'Table', taille: 7 })
+    expect(ajusterALaLargeur({ ...base, largeurMax: undefined, texte: 'x'.repeat(500) }, mesure).texte).toHaveLength(500)
+  })
+
+  it('une mention qui ne tient pas seule se coupe en dernier recours, jamais au-delà de la case', () => {
+    const r = ajusterALaLargeur({ page: 3, x: 0, y: 0, alignement: 'gauche', taille: 7, largeurMax: 20, texte: 'Table, sorti le 01/03/2026', garde: ', sorti le 01/03/2026' }, mesure)
+    expect(mesure(r.texte, r.taille)).toBeLessThanOrEqual(20)
   })
 })
 

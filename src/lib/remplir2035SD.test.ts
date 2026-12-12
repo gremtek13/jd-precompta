@@ -52,6 +52,7 @@ let annexe: Fragment[][] = []
 let substitut: Fragment[][] = []
 let aSaisir: Fragment[][] = []
 let refus: unknown = null
+let sorti: Fragment[][] = []
 beforeAll(async () => {
   vi.stubGlobal('fetch', async (chemin: string) => {
     const octets = readFileSync(`public${chemin}`)
@@ -65,6 +66,10 @@ beforeAll(async () => {
     const lignes = Array.from({ length: 22 }, (_, k) => ligne({ id: `b${k}`, nature: `Bien ${k}`, annee: 10 }))
     annexe = await pagesDuPdf((await remplir2035SD(declaration(2025, lignes), ENTETE)).pdf)
     substitut = await pagesDuPdf((await remplir2035SD(declaration(2026, [ligne({})]), ENTETE)).pdf)
+    // Un bien sorti dans l'année au nom trop long pour sa colonne, sous le bien de toujours (conception 63, § 6).
+    sorti = await pagesDuPdf((await remplir2035SD(declaration(2026, [ligne({}), ligne({
+      id: 's', nature: 'Fauteuil d’examen électrique à hauteur variable', sortie: { date: '2026-03-01', nature: 'cession' }, annee: 100,
+    })]), ENTETE)).pdf)
     aSaisir = await pagesDuPdf((await remplir2035SD(
       declaration(2025, [ligne({ prixTtc: 'a_saisir', tvaDeduite: 'a_saisir' })], { concorde: false, ch: 9999 }), ENTETE,
     )).pdf)
@@ -149,6 +154,18 @@ describe('remplir2035SD — le PDF produit, relu', () => {
   it('« à saisir » dans les colonnes 2 et 3, et l’écart avec CH dit en bas de la page 3', () => {
     expect(aSaisir[2].filter((f) => f.texte === 'à saisir').length).toBeGreaterThanOrEqual(4)
     expect(texteDe(aSaisir[2])).toMatch(/ne redit pas la case CH de la 2035-B \(9 999 €\)/)
+  })
+
+  it('dit la sortie d’un bien sur sa ligne : le nom coupé, « sorti le 01/03/2026 » entier ; l’autre ligne comme hier', () => {
+    const page3 = sorti[2]
+    const ligneDuSorti = page3.find((f) => f.texte.endsWith(', sorti le 01/03/2026'))
+    expect(ligneDuSorti).toBeDefined()
+    expect(ligneDuSorti!.texte).toMatch(/^Fauteu.*…, sorti le 01\/03\/2026$/)
+    expect(ligneDuSorti!.x).toBeGreaterThan(27.8)
+    // Le bien qui ne sort pas : la même inscription que dans le PDF d'un seul bien.
+    const avant = simple[2].find((f) => f.texte.startsWith('Échographe'))!
+    expect(page3.find((f) => f.texte.startsWith('Échographe'))).toEqual(avant)
+    expect(page3.filter((f) => /sorti le/.test(f.texte))).toHaveLength(1)
   })
 
   it('refuse un modèle servi qui n’est pas celui de la DGFiP', () => {

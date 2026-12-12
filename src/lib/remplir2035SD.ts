@@ -1,5 +1,5 @@
 import * as pdfjsLib from 'pdfjs-dist'
-import { planDeRemplissage2035SD } from './gabarit2035SD'
+import { ajusterALaLargeur, planDeRemplissage2035SD } from './gabarit2035SD'
 import type { EnteteDeclaration2035SD, FiletHorizontal, Inscription2035SD, PageQuadrillee } from './gabarit2035SD'
 import { avisDuTableauDesImmobilisations } from './declaration2035SD'
 import type { Declaration2035SD } from './declaration2035SD'
@@ -79,16 +79,8 @@ export async function remplir2035SD(
   }
   const feuilles = pdf.getPages()
 
-  // Une inscription qui déborderait de sa case : la police se réduit jusqu'à 5,5 points, puis le texte se coupe, marqué « … ».
-  const ajuster = (i: Inscription2035SD): { texte: string; taille: number } => {
-    if (i.largeurMax === undefined) return { texte: i.texte, taille: i.taille }
-    const largeurMax = Math.max(i.largeurMax, 10)
-    let taille = i.taille
-    while (taille > 5.5 && police.widthOfTextAtSize(i.texte, taille) > largeurMax) taille -= 0.5
-    let texte = i.texte
-    while (texte.length > 1 && police.widthOfTextAtSize(texte, taille) > largeurMax) texte = `${texte.slice(0, -2)}…`
-    return { texte, taille }
-  }
+  // Une inscription qui déborderait de sa case : la police se réduit, puis le texte se coupe (`ajusterALaLargeur`).
+  const ajuster = (i: Inscription2035SD) => ajusterALaLargeur(i, (texte, taille) => police.widthOfTextAtSize(texte, taille))
   const dessiner = (i: Inscription2035SD, couleur: ReturnType<typeof rgb>) => {
     const feuille = feuilles[i.page - 1]
     if (!feuille) return
