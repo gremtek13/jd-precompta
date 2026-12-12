@@ -255,6 +255,18 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     ]],
     scenario: 'le modèle rend un JSON illisible : rien du document ne part au journal',
   },
+  // RELECTURE ADVERSE DU 12/12/2026 : un champ d'une autre forme qu'un texte, rendu tel quel à la vérification, qui la faisait
+  // lever et perdre toutes les citations du document ; l'appel au modèle de proposer-categorie sans son délai.
+  {
+    slug: 'extract-piece', quoi: 'une citation d’une autre forme rendue à la vérification, qui perd toutes les autres',
+    remplacements: [['    const verifiees = verifierCitations(enTexte, texte)\n', '    const verifiees = verifierCitations(citations, texte)\n']],
+    scenario: 'le modèle rend un montant en nombre et une date en tableau : ces deux champs écartés, les autres citations gardées',
+  },
+  {
+    slug: 'proposer-categorie', quoi: 'l’appel au modèle sans son délai',
+    remplacements: [['      }, { signal: abandon.signal })\n', '      })\n']],
+    scenario: 'le modèle ne répond pas : l’appel est abandonné à son délai, 504 en français, rien de proposé',
+  },
   {
     slug: 'create-cabinet', quoi: 'le refus rendu en 200',
     remplacements: [['return json({ error: "Réservé aux super-admins." }, 403)', 'return json({ error: "Réservé aux super-admins." }, 200)']],
