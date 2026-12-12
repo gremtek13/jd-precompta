@@ -1,4 +1,4 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -29,6 +29,8 @@ const faux = vi.hoisted(() => ({
   revoquees: [] as string[],
   figees: true,
   international: false,
+  // Une porte que le téléchargement du logo attend : nulle, il répond tout de suite.
+  porte: null as Promise<void> | null,
 }))
 
 vi.mock('../../lib/mentionsFigees', async (importOriginal) => ({
@@ -54,7 +56,10 @@ vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       if (table !== 'facture_lignes') throw new Error(`Table non attendue dans ce test : ${table}`)
-      const requete = { select: () => requete, eq: () => requete, order: () => Promise.resolve({ data: faux.lignes, error: null }) }
+      const requete = {
+        select: () => requete, eq: () => requete, order: () => requete,
+        range: async () => ({ data: faux.lignes, error: null, count: faux.lignes.length }),
+      }
       return requete
     },
     storage: {
@@ -63,6 +68,7 @@ vi.mock('../../lib/supabase', () => ({
         return {
           download: async (chemin: string) => {
             faux.telechargements.push(chemin)
+            if (faux.porte) await faux.porte
             const refus = faux.refus.get(chemin)
             if (refus !== undefined) return { data: null, error: { status: 403, message: refus } }
             const fichier = faux.seau.get(chemin)
@@ -88,6 +94,7 @@ beforeEach(() => {
   faux.revoquees = []
   faux.figees = true
   faux.international = false
+  faux.porte = null
   // jsdom n'a pas de fabrique d'adresses d'objet : une fausse, qui note ce qu'elle crée et ce qu'on révoque.
   URL.createObjectURL = () => { const url = `blob:logo-${faux.urls.length + 1}`; faux.urls.push(url); return url }
   URL.revokeObjectURL = (url: string) => { faux.revoquees.push(url) }
@@ -316,6 +323,53 @@ describe('le logo figé, vérifié à son empreinte figée avant toute image', (
     render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: `d1/logos/${empreinte}.png`, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
     await waitFor(() => expect(texte()).toMatch(/n’est pas \(ou plus\) rendu par le stockage/))
     expect(screen.queryByAltText('Logo')).toBeNull()
+  })
+})
+
+// L'IMPRESSION ATTEND LE LOGO FIGÉ (relecture adverse des factures émises, 12/12/2026) : un PDF enregistré pendant la
+// vérification du logo partait sans lui. Le bouton et le raccourci d'impression sont retenus tant que le logo n'est ni vérifié,
+// ni refusé, ni absent, et l'écran dit pourquoi ; une vérification qui échoue ne retient rien : la facture s'imprime sans logo,
+// comme hier, sous l'avis qui le dit.
+describe('l’impression attend la vérification du logo figé', () => {
+  const imprimer = () => screen.getByRole('button', { name: 'Imprimer / Enregistrer en PDF' }) as HTMLButtonElement
+  const raccourci = () => fireEvent.keyDown(window, { key: 'p', ctrlKey: true })
+
+  it('pendant la vérification : le bouton et Ctrl+P retenus, la raison dite ; vérifié, l’impression s’offre', async () => {
+    const octets = logoDe(5)
+    const empreinte = await empreinteDe(octets)
+    const chemin = `d1/logos/${empreinte}.png`
+    faux.seau.set(chemin, new Blob([octets]))
+    let ouvrir = () => {}
+    faux.porte = new Promise((r) => { ouvrir = r })
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    await screen.findByText('Séance d’essai')
+    expect(imprimer().disabled).toBe(true)
+    expect(document.querySelector('[data-impression-retenue]')?.textContent).toMatch(/^Le logo se vérifie…/)
+    // Le raccourci du navigateur ne passe pas non plus : son effet par défaut est empêché.
+    expect(raccourci()).toBe(false)
+    await act(async () => { ouvrir() })
+    await screen.findByAltText('Logo')
+    expect(imprimer().disabled).toBe(false)
+    expect(document.querySelector('[data-impression-retenue]')).toBeNull()
+    expect(raccourci()).toBe(true)
+  })
+
+  it('une vérification qui échoue ne retient pas l’impression : la facture s’imprime sans logo, sous l’avis qui le dit', async () => {
+    const empreinte = await empreinteDe(logoDe(6))
+    const chemin = `d1/logos/${empreinte}.png`
+    faux.refus.set(chemin, 'permission denied for bucket ventes')
+    render(<FactureApercu espace="cabinet" facture={factureFigee({ logo_chemin: chemin, logo_sha256: empreinte })} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    await waitFor(() => expect(texte()).toMatch(/Le stockage n’a pas rendu le fichier du logo/))
+    await waitFor(() => expect(imprimer().disabled).toBe(false))
+    expect(document.querySelector('[data-impression-retenue]')).toBeNull()
+    expect(screen.queryByAltText('Logo')).toBeNull()
+  })
+
+  it('une facture figée sans logo : rien n’attend le logo', async () => {
+    render(<FactureApercu espace="cabinet" facture={factureFigee()} dossier={DOSSIER_CHANGE} onClose={() => {}} />)
+    await screen.findByText('Séance d’essai')
+    await waitFor(() => expect(imprimer().disabled).toBe(false))
+    expect(document.querySelector('[data-impression-retenue]')).toBeNull()
   })
 })
 

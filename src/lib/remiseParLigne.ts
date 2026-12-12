@@ -220,15 +220,35 @@ function refusDeLaGarde(l: LigneDeRemiseSaisie, numero: number, contexte: Contex
  * l'insertion) —, et sous ses mots. Les lignes se numérotent à partir de 1, comme la base les nomme.
  */
 export function refusDesRemises(lignes: readonly LigneDeRemiseSaisie[], contexte: ContexteDesRemises): string | null {
+  return refusDesRemisesNumerotees(lignes, contexte, lignes.map((_, i) => i + 1))
+}
+
+/**
+ * Le même refus, dans le même ordre et sous les mêmes mots, mais chaque ligne nommée par le numéro que l'écran lui donne
+ * (`numeros[i]` pour `lignes[i]`, obligatoire) : le formulaire d'une facture nomme la ligne AFFICHÉE, quand une ligne vide qui
+ * ne part pas la précède (relecture adverse du 12/12/2026). La base, elle, numérote les lignes qui partent : `refusDesRemises`.
+ */
+export function refusDesRemisesNumerotees(
+  lignes: readonly LigneDeRemiseSaisie[], contexte: ContexteDesRemises, numeros: readonly number[],
+): string | null {
   for (const [i, l] of lignes.entries()) {
-    const refus = refusDeForme(l, i + 1)
+    const refus = refusDeForme(l, numeros[i])
     if (refus) return refus
   }
   for (const [i, l] of lignes.entries()) {
-    const refus = refusDeLaGarde(l, i + 1, contexte)
+    const refus = refusDeLaGarde(l, numeros[i], contexte)
     if (refus) return refus
   }
   return null
+}
+
+/**
+ * Le refus que la base opposerait à la remise de CETTE ligne, ou null — sa forme d'abord, puis la garde —, sous ses mots et le
+ * numéro donné : ce que l'écran dit contre la ligne elle-même. Le premier refus du document reste celui de
+ * `refusDesRemisesNumerotees`, qui juge la forme de toutes les lignes avant la garde d'aucune.
+ */
+export function refusDeLaRemiseDeLaLigne(l: LigneDeRemiseSaisie, numero: number, contexte: ContexteDesRemises): string | null {
+  return refusDeForme(l, numero) ?? refusDeLaGarde(l, numero, contexte)
 }
 
 // ── LA SAISIE D'UNE REMISE (RL3, 09/12/2026 ; RL-Q1 (A) : le montant seul se garde, le pourcentage n'est qu'une aide) ─────────
@@ -339,7 +359,8 @@ export function saisieDeLaRemiseLue(l: { remise_centimes?: number | null; remise
  * La remise TELLE QU'ELLE PART d'une saisie, ou le refus de l'écran quand la saisie ne fait pas un montant. Le motif part sans
  * les blancs de ses bords ; un champ vide part nul. Un pourcentage se convertit sur le HT BRUT de la ligne dans le sens du
  * document ; sur une ligne dont ce brut n'est pas positif, il ne fait pas de montant, et la base le dirait sous ses mots.
- * `ligne` : le numéro de la ligne parmi celles qui partent, à partir de 1, comme la base les nomme.
+ * `numero` : le numéro sous lequel le refus nomme la ligne, à partir de 1 — celui que l'écran lui donne (le formulaire d'une
+ * facture, la ligne AFFICHÉE ; relecture adverse du 12/12/2026).
  */
 export function remiseDeLaSaisie(
   saisie: SaisieDeRemise,

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../../lib/supabase'
+import { lireTout } from '../../lib/lectureComplete'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { montantsEnregistres, phraseDeLaRemise } from '../../lib/remiseParLigne'
 import { mentionsImprimees, numeroTvaImprime, type DossierCii } from '../../lib/factureCii'
@@ -47,6 +48,9 @@ import { FACTURE_DEJA_PAYEE_PREVUE, mentionDeLaFactureDejaPayee } from '../../li
 // la lecture de lib/acompteDeLaFactureLecture.ts gardée avec la facture lue. Drapeau baissé, ou sans acompte, rien ne
 // change ; pas encore lue ou illisible, l'écran le dit et l'impression ne s'offre pas.
 // QUI REGARDE (`espace`, obligatoire) : au client, le motif de la base sort des phrases pour l'infobulle (PRAT-Q1 (A)).
+/** Ce que l'écran dit tant que l'impression attend la vérification du logo figé. */
+const IMPRESSION_RETENUE_PAR_LE_LOGO = 'Le logo se vérifie… L’impression s’offrira une fois sa vérification finie, le logo imprimé s’il est vérifié.'
+
 export default function FactureApercu({ facture, dossier, espace, onClose }: {
   facture: FactureEmise; dossier: DossierCii; espace: EspaceVentes; onClose: () => void
 }) {
@@ -119,18 +123,30 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
   // `data ?? []` sur une lecture refusée y produisait un tableau de lignes VIDE sous des totaux
   // bien présents — une facture qui se contredit elle-même, sur le seul document légal que cet
   // écran produise. On dit qu'on n'a pas lu, plutôt que d'imprimer un vide qui ressemble à zéro.
+  //
+  // ET ELLES SE LISENT EN ENTIER (relecture adverse du 12/12/2026) : par `lireTout` (lib/lectureComplete.ts), tri total terminé
+  // par la clé. Une lecture que le plafond de PostgREST aurait tronquée sans le dire imprimait une facture amputée de ses
+  // dernières lignes sous des totaux entiers ; lue en partie, elle se dit comme une lecture refusée, et l'impression attend.
   useEffect(() => {
     // Les lignes d'une facture quittée ne s'écrivent pas sous une autre (audit des courses du 28/11/2026).
     let annule = false
-    supabase.from('facture_lignes').select('*').eq('facture_id', facture.id).order('ordre')
-      .then(({ data, error }) => {
+    // Le refus de la base, s'il en est un : son message seul, comme hier, plutôt que le récit de la lecture interrompue.
+    let refus: { message: string } | null = null
+    lireTout<FactureLigne>((debut, fin) => supabase.from('facture_lignes').select('*', { count: 'exact' })
+      .eq('facture_id', facture.id).order('ordre').order('id').range(debut, fin)
+      .then((r) => { if (r.error) refus = r.error; return r }))
+      .then((lu) => {
         if (annule) return
-        if (error) {
-          setLignesIllisibles(motifDeLaLecture("Les lignes n'ont pas pu être lues", error))
+        if (!lu.complete) {
+          setLignesIllisibles(refus !== null
+            ? motifDeLaLecture("Les lignes n'ont pas pu être lues", refus)
+            : motifDeLaLecture("Les lignes n'ont pas pu être lues en entier", { message: lu.motif ?? 'lecture incomplète' }))
           return
         }
         setLignesIllisibles(null)
-        setLignes((data ?? []) as FactureLigne[])
+        setLignes(lu.lignes)
+      }, (e: unknown) => {
+        if (!annule) setLignesIllisibles(motifDeLaLecture("Les lignes n'ont pas pu être lues", e))
       })
     return () => { annule = true }
   }, [facture.id])
@@ -152,18 +168,33 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
   // L'IMPRESSION ATTEND CE QU'ELLE IMPRIME (relecture adverse du 27/11/2026) : les lignes revenues et lues — sinon le tableau
   // dit « Chargement… » ou l'erreur sous des totaux bien présents —, et, sur un avoir, le numéro de la facture qu'il corrige,
   // la référence que le client reçoit. Elle attendait déjà l'acompte ; un PDF enregistré avant ces lectures partait faux.
-  const impressionRetenue = avisAcompte !== null || lignes === null || lignesIllisibles !== null
+  // ET LE LOGO FIGÉ (relecture adverse du 12/12/2026) : un PDF enregistré pendant sa vérification partait sans lui. L'impression
+  // attend qu'il soit vérifié, refusé ou absent — une vérification qui échoue ne retient rien : la facture s'imprime sans logo,
+  // comme hier, sous l'avis qui le dit —, et l'écran dit pourquoi elle attend.
+  const logoEnVerification = logoChemin !== null && logoCourant === null
+  const impressionRetenue = logoEnVerification || avisAcompte !== null || lignes === null || lignesIllisibles !== null
     || (referenceDOrigine && (origineCourante === null || origineCourante.numero === null))
+  // Le raccourci du navigateur (Ctrl+P, Cmd+P) imprime la même carte (index.css) : retenu comme le bouton.
+  useEffect(() => {
+    if (!impressionRetenue) return
+    const retenir = (e: KeyboardEvent) => {
+      if ((e.ctrlKey || e.metaKey) && (e.key === 'p' || e.key === 'P')) e.preventDefault()
+    }
+    window.addEventListener('keydown', retenir)
+    return () => window.removeEventListener('keydown', retenir)
+  }, [impressionRetenue])
 
   return (
     <div className="facture-apercu-voile">
       <div ref={fenetre} className="card facture-imprimable" role="dialog" aria-modal="true" aria-labelledby="fenetre-vente-apercu">
         <div className="facture-imprimable-actions">
           <button type="button" className="btn btn-outline btn-sm" onClick={onClose}>Fermer</button>
-          <button type="button" className="btn btn-primary btn-sm" disabled={impressionRetenue} onClick={() => window.print()}>Imprimer / Enregistrer en PDF</button>
+          <button type="button" className="btn btn-primary btn-sm" disabled={impressionRetenue} title={logoEnVerification ? IMPRESSION_RETENUE_PAR_LE_LOGO : undefined} onClick={() => window.print()}>Imprimer / Enregistrer en PDF</button>
         </div>
         {(dAvant || avisLogo || avisAcompte) && (
           <div className="facture-imprimable-avis" role="note">
+            {/* Pourquoi l'impression attend, en texte (un `title` ne se voit pas au doigt) ; l'impression retire ces avis. */}
+            {logoEnVerification && <p data-impression-retenue>{IMPRESSION_RETENUE_PAR_LE_LOGO}</p>}
             {dAvant && <p>{FACTURE_D_AVANT}</p>}
             {avisLogo && <p title={motifDuLogo ?? undefined}>{avisLogo}</p>}
             {avisAcompte && <p>{avisAcompte}</p>}

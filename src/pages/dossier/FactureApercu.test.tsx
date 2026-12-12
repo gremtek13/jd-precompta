@@ -24,7 +24,7 @@ vi.mock('../../lib/supabase', () => ({
   supabase: {
     from: (table: string) => {
       if (table !== 'facture_lignes') throw new Error(`Table non attendue dans ce test : ${table}`)
-      const requete = { select: () => requete, eq: () => requete, order: () => Promise.resolve({ data: faux.lignes, error: null }) }
+      const requete = { select: () => requete, eq: () => requete, order: () => requete, range: async () => ({ data: faux.lignes, error: null, count: faux.lignes.length }) }
       return requete
     },
   },

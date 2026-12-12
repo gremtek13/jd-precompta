@@ -24,10 +24,15 @@ vi.mock('../../lib/supabase', async () => {
         let factureId = ''
         const eq = q.eq.bind(q)
         const then = q.then.bind(q)
+        const range = q.range
         return Object.assign(q, {
           eq(c: string, v: unknown) { if (c === 'facture_id') factureId = String(v); eq(c, v); return q },
           then(ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) {
             return (portes.parFacture[factureId] ?? Promise.resolve()).then(() => then(ok as never, ko))
+          },
+          // Les lignes de l'aperçu se lisent par tranches (`lireTout`) : chaque tranche attend la porte de sa facture.
+          range(debut: number, fin: number) {
+            return (portes.parFacture[factureId] ?? Promise.resolve()).then(() => range(debut, fin))
           },
         })
       },
