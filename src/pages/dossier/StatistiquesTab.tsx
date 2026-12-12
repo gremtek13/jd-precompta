@@ -290,9 +290,12 @@ export default function StatistiquesTab({ dossierId, onNavigate, modele }: {
       }
       const { error } = await supabase.rpc('lettrer_pieces', { p_dossier_id: dossierId, p_compte: compte, p_pieces: pieceIds })
       if (error) {
-        // Une coupure n'est pas un refus : la base a pu enregistrer le lettrage sans que la réponse revienne.
-        setErreurLettrage(gesteDuCabinetCoupe(error, 'le lettrage est peut-être enregistré')
-          ?? messageErreur(error, 'Le lettrage n’a pas pu être enregistré.'))
+        // Une coupure n'est pas un refus : la base a pu enregistrer le lettrage sans que la réponse revienne. La vue se relit
+        // avant que le verrou se relâche (relecture du 12/12/2026) : elle montre le lettrage s'il est fait, et un second clic ne
+        // part pas sur des pièces qui ne sont plus ouvertes. Un refus rendu n'a rien écrit : la sélection reste, à corriger.
+        const coupe = gesteDuCabinetCoupe(error, 'le lettrage est peut-être enregistré')
+        setErreurLettrage(coupe ?? messageErreur(error, 'Le lettrage n’a pas pu être enregistré.'))
+        if (coupe !== null) await charger()
         return false
       }
       await charger()

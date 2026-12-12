@@ -107,7 +107,7 @@ describe('les achats du client dans la fiche d’une pièce', () => {
     faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
     await act(async () => { faux.retenir.forEach((r) => r()) })
-    expect(await screen.findByText(/la déclaration est peut-être retirée/)).toBeTruthy()
+    expect(await screen.findByText(/la déclaration est peut-être retirée\. Relisez la pièce une fois le réseau revenu/)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/Load failed|n’est pas retirée/)
   })
 })

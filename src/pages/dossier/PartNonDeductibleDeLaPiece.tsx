@@ -91,7 +91,7 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
         : await supabase.rpc('poser_part_d_usage_mixte', appel.args)
       setMessage(error
         // Une réponse perdue n'est pas un refus : la base a pu poser la part (relecture adverse du 12/12/2026) ; relue juste après.
-        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la part est peut-être posée') ?? `La part n’est pas posée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la part est peut-être posée', 'la pièce') ?? `La part n’est pas posée : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: 'La part personnelle est posée.' })
       if (!error) { setNombreDeRepas(''); setPourcentage('') }
       await relire()
@@ -111,7 +111,7 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
     try {
       const { error } = await supabase.rpc('retirer_part_personnelle', { p_piece_id: piece.id })
       setMessage(error
-        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la part est peut-être retirée') ?? `La part n’est pas retirée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la part est peut-être retirée', 'la pièce') ?? `La part n’est pas retirée : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: 'La part personnelle est retirée : la pièce entière compte de nouveau.' })
       await relire()
     } finally {

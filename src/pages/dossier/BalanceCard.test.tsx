@@ -24,6 +24,20 @@ const faux = vi.hoisted(() => ({
   relacherRpc: null as (() => void) | null,
   suppressions: [] as [string, unknown][],
   erreurSuppression: null as string | null,
+  // Les appels de suppression, les colonnes qu'ils relisent (`.select`), et trois issues : la réponse retenue (la fenêtre du
+  // second clic), aucune ligne retirée, la réponse perdue après un retrait qui a eu lieu.
+  appelsSuppression: 0,
+  selectionsDeSuppression: [] as string[],
+  retenueSuppression: null as Promise<void> | null,
+  relacherSuppression: null as (() => void) | null,
+  suppressionSansLigne: false,
+  coupureSuppression: false,
+  // L'enregistrement écrit, puis sa réponse se perd ; ou réussit, et retient les lectures qui le suivent.
+  coupureRpc: false,
+  retenirLesLecturesApresRpc: false,
+  retenueLecture: null as Promise<void> | null,
+  relacherLecture: null as (() => void) | null,
+  lectures: 0,
 }))
 
 // La carte d'hier, que ce fichier éprouve, quel que soit le drapeau de PC6 : levé, la reprise propose le plan
@@ -42,7 +56,7 @@ vi.mock('../../lib/supabase', () => ({
       let suppression = false
       const filtres: [string, unknown][] = []
       Object.assign(chaine, {
-        select: () => chaine,
+        select: (colonnes: string) => { if (suppression) faux.selectionsDeSuppression.push(colonnes); return chaine },
         order: () => chaine,
         eq: (colonne: string, valeur: unknown) => { filtres.push([colonne, valeur]); return chaine },
         range: (d: number, f: number) => { debut = d; fin = f; return chaine },
@@ -50,15 +64,22 @@ vi.mock('../../lib/supabase', () => ({
         then: (suite: (r: unknown) => unknown) => {
           if (table !== 'a_nouveaux') return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
           if (suppression) {
+            faux.appelsSuppression++
             faux.suppressions.push(...filtres)
-            if (faux.erreurSuppression) return Promise.resolve({ data: null, error: { message: faux.erreurSuppression } }).then(suite)
-            faux.aNouveaux = []
-            return Promise.resolve({ data: null, error: null }).then(suite)
+            return Promise.resolve(faux.retenueSuppression).then(() => {
+              if (faux.erreurSuppression) return { data: null, error: { message: faux.erreurSuppression } }
+              if (faux.suppressionSansLigne) return { data: [], error: null }
+              const retirees = faux.aNouveaux.map((a) => ({ id: a.id }))
+              faux.aNouveaux = []
+              if (faux.coupureSuppression) return { data: null, error: { message: 'TypeError: Load failed' } }
+              return { data: retirees, error: null }
+            }).then(suite)
           }
-          if (faux.erreurLecture) {
-            return Promise.resolve({ data: null, error: { message: faux.erreurLecture }, count: null }).then(suite)
-          }
-          return Promise.resolve({ data: faux.aNouveaux.slice(debut, fin + 1), error: null, count: faux.aNouveaux.length }).then(suite)
+          faux.lectures++
+          return Promise.resolve(faux.retenueLecture).then(() => {
+            if (faux.erreurLecture) return { data: null, error: { message: faux.erreurLecture }, count: null }
+            return { data: faux.aNouveaux.slice(debut, fin + 1), error: null, count: faux.aNouveaux.length }
+          }).then(suite)
         },
       })
       return chaine
@@ -75,6 +96,8 @@ vi.mock('../../lib/supabase', () => ({
         compte_origine: l.compte_origine || null, source_nom: args.p_source_nom,
         source_empreinte: args.p_source_empreinte, created_at: '2026-09-26T10:00:00Z',
       }))
+      if (faux.coupureRpc) return { data: null, error: { message: 'TypeError: Load failed' } }
+      if (faux.retenirLesLecturesApresRpc) faux.retenueLecture = new Promise<void>((r) => { faux.relacherLecture = r })
       return { data: lignes.length, error: null }
     },
   },
@@ -147,6 +170,17 @@ beforeEach(() => {
   faux.relacherRpc = null
   faux.suppressions = []
   faux.erreurSuppression = null
+  faux.appelsSuppression = 0
+  faux.selectionsDeSuppression = []
+  faux.retenueSuppression = null
+  faux.relacherSuppression = null
+  faux.suppressionSansLigne = false
+  faux.coupureSuppression = false
+  faux.coupureRpc = false
+  faux.retenirLesLecturesApresRpc = false
+  faux.retenueLecture = null
+  faux.relacherLecture = null
+  faux.lectures = 0
 })
 
 afterEach(() => { vi.restoreAllMocks() })
@@ -301,6 +335,42 @@ describe('BalanceCard — en faire les à-nouveaux du dossier', () => {
     expect(faux.appelsRpc).toHaveLength(2)
   })
 
+  // Relecture du 12/12/2026 : le verrou se relâchait avant la relecture de l'ouverture. Entre les deux, le bouton redevenait
+  // « Enregistrer les à-nouveaux » sur l'ouverture d'avant, et un second clic réécrivait sans la confirmation qui la nomme.
+  it('le verrou tient jusqu’à la relecture de l’ouverture : aucun second envoi entre les deux', async () => {
+    faux.retenirLesLecturesApresRpc = true
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    await monter()
+    await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
+    expect(faux.appelsRpc).toHaveLength(1)
+    // La relecture est retenue : rien ne repart d'ici, ni sans confirmation ni avec.
+    await act(async () => { (screen.getByRole('button', { name: /à-nouveaux|Enregistrement…/ }) as HTMLButtonElement).click() })
+    expect(faux.appelsRpc).toHaveLength(1)
+    expect(confirmer).not.toHaveBeenCalled()
+
+    await act(async () => { faux.relacherLecture!() })
+    expect(await screen.findByText(/Ouverture enregistrée/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remplacer les à-nouveaux' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  it('un enregistrement parti sans réponse se dit peut-être fait, en français, et l’ouverture est relue', async () => {
+    faux.coupureRpc = true
+    await monter()
+    await deposer(fichier(octetsUtf8(AVANT_CLOTURE)))
+    const avant = faux.lectures
+
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer les à-nouveaux' }).click() })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : les à-nouveaux sont peut-être enregistrés. '
+      + 'Relisez l’ouverture enregistrée une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’ont pas pu être enregistrés/)
+    expect(faux.lectures).toBe(avant + 1)
+    // La base avait écrit : la relecture le montre, et le geste suivant est un remplacement, confirmé.
+    expect(screen.getByText(/Ouverture enregistrée/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Remplacer les à-nouveaux' })).toBeTruthy()
+  })
+
   it('demande avant de REMPLACER une ouverture, en la nommant', async () => {
     ouvertureExistante()
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
@@ -355,14 +425,60 @@ describe('BalanceCard — retirer l’ouverture', () => {
     expect(faux.suppressions).toHaveLength(0)
   })
 
-  it('retire l’ouverture du seul dossier, puis le dit', async () => {
+  it('retire l’ouverture du seul dossier, en lisant les lignes retirées, puis le dit', async () => {
     ouvertureExistante()
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     await monter()
 
     await act(async () => { screen.getByRole('button', { name: 'Retirer les à-nouveaux' }).click() })
     expect(faux.suppressions).toEqual([['dossier_id', 'dossier-de-test']])
+    expect(faux.selectionsDeSuppression).toEqual(['id'])
     expect(await screen.findByText('Aucun à-nouveau enregistré pour ce dossier.')).toBeTruthy()
+  })
+
+  // Relecture du 12/12/2026 : le retrait n'avait pas de verrou — deux clics du même rendu envoyaient deux suppressions.
+  it('deux clics rapprochés ne retirent qu’une fois', async () => {
+    ouvertureExistante()
+    faux.retenueSuppression = new Promise<void>((r) => { faux.relacherSuppression = r })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter()
+
+    const bouton = screen.getByRole('button', { name: 'Retirer les à-nouveaux' })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.appelsSuppression).toBe(1)
+
+    await act(async () => { faux.relacherSuppression!() })
+    expect(await screen.findByText('Aucun à-nouveau enregistré pour ce dossier.')).toBeTruthy()
+  })
+
+  // Une suppression lit les lignes retirées (VERS-Q4) : aucune rendue, rien n'a été retiré par ce geste — refusé sans le dire
+  // (la RLS rend zéro ligne), ou déjà fait ailleurs. Le retrait le dit, et l'ouverture se relit.
+  it('un retrait qui ne retire aucune ligne le dit, et relit l’ouverture', async () => {
+    ouvertureExistante()
+    faux.suppressionSansLigne = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter()
+    const avant = faux.lectures
+
+    await act(async () => { screen.getByRole('button', { name: 'Retirer les à-nouveaux' }).click() })
+    expect(screen.getByText('Les à-nouveaux ne sont pas retirés : ils l’étaient déjà, ou la base a refusé de les retirer.')).toBeTruthy()
+    expect(faux.lectures).toBe(avant + 1)
+    expect(screen.getByText(/Ouverture enregistrée/)).toBeTruthy()
+  })
+
+  it('un retrait parti sans réponse se dit peut-être fait, et l’ouverture est relue avant que le verrou se relâche', async () => {
+    ouvertureExistante()
+    faux.coupureSuppression = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter()
+    const avant = faux.lectures
+
+    await act(async () => { screen.getByRole('button', { name: 'Retirer les à-nouveaux' }).click() })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : les à-nouveaux sont peut-être retirés. '
+      + 'Relisez l’ouverture enregistrée une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+    expect(faux.lectures).toBe(avant + 1)
+    expect(screen.getByText('Aucun à-nouveau enregistré pour ce dossier.')).toBeTruthy()
   })
 
   it('dit un retrait refusé, et l’ouverture reste affichée', async () => {
@@ -372,7 +488,7 @@ describe('BalanceCard — retirer l’ouverture', () => {
     await monter()
 
     await act(async () => { screen.getByRole('button', { name: 'Retirer les à-nouveaux' }).click() })
-    expect(screen.getByText('permission denied for table a_nouveaux')).toBeTruthy()
+    expect(screen.getByText('Les à-nouveaux ne sont pas retirés : permission denied for table a_nouveaux')).toBeTruthy()
     expect(screen.getByText(/Ouverture enregistrée/)).toBeTruthy()
   })
 })

@@ -203,7 +203,7 @@ export default function CabinetBrandingPage() {
     } catch (err) {
       // Le nouveau logo envoyé que la ligne ne désigne pas se retire (best-effort, journalisé par retirerFichiers).
       if (nouveauLogo && refusRendu) await retirerFichiers('cabinet-logos', [nouveauLogo], 'CabinetBranding', monCabinetId)
-      setError(gesteDuCabinetCoupe(err, 'la charte est peut-être enregistrée') ?? messageErreur(err))
+      setError(gesteDuCabinetCoupe(err, 'la charte est peut-être enregistrée', 'la charte') ?? messageErreur(err))
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)

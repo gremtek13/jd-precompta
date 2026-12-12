@@ -87,7 +87,7 @@ export default function ParametresDesCotisationsCard({ dossierId, annee, lecture
       // Parti sans réponse (connexion coupée), il a pu s'écrire : dit en français, jamais le message du navigateur (relecture adverse
       // du 12/12/2026).
       setMessage(error
-        ? { cle, texte: gesteDuCabinetCoupe(error, 'les paramètres sont peut-être enregistrés')
+        ? { cle, texte: gesteDuCabinetCoupe(error, 'les paramètres sont peut-être enregistrés', 'les paramètres')
           ?? messageErreur(error, 'L’enregistrement des paramètres des cotisations a échoué.'), erreur: true }
         : { cle, texte: 'Enregistré.', erreur: false })
       await onRelire()

@@ -247,7 +247,7 @@ describe('ModeleDuCabinetDossierCarte — le geste', () => {
     await monter()
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON })) })
     expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le modèle est peut-être appliqué. '
-      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+      + 'Relisez le plan du dossier une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
     expect(screen.queryByText(/Load failed/)).toBeNull()
     expect(nomsDesAppels()).toEqual(['modele_du_cabinet', 'appliquer_modele_du_cabinet', 'plan_du_dossier'])
     expect(plansRelus).toHaveLength(1)

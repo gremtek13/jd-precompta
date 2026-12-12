@@ -148,7 +148,7 @@ describe('la carte des paramètres des cotisations', () => {
     const onRelire = afficher(lus(null))
     fireEvent.change(screen.getByLabelText('Début d’activité'), { target: { value: '2025-07-01' } })
     await act(async () => { fireEvent.click(bouton() as HTMLElement) })
-    expect(screen.getByText(/^La connexion à internet s’est coupée avant la réponse : les paramètres sont peut-être enregistrés\./)).toBeTruthy()
+    expect(screen.getByText(/^La connexion à internet s’est coupée avant la réponse : les paramètres sont peut-être enregistrés\. Relisez les paramètres une fois le réseau revenu/)).toBeTruthy()
     expect(document.body.textContent).not.toMatch(/Load failed/)
     expect(onRelire).toHaveBeenCalledTimes(1)
   })

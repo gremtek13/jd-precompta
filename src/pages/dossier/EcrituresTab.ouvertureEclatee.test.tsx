@@ -21,6 +21,8 @@ const faux = vi.hoisted(() => ({
   relacher: null as (() => void) | null,
   retenirApresRpc: false,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
+  // L'issue de la fonction : rendue (un refus), ou perdue après l'écriture (connexion coupée).
+  erreurRpc: null as { message: string } | null,
   tables: [] as string[],
 }))
 const drapeau = vi.hoisted(() => ({ leve: true }))
@@ -75,7 +77,7 @@ vi.mock('../../lib/supabase', async () => {
           faux.parTable.ecritures_brouillon = [...gardees, ...ecrites]
         }
         if (faux.retenirApresRpc) faux.attente = new Promise<void>((r) => { faux.relacher = r })
-        return Promise.resolve({ data: null, error: null })
+        return Promise.resolve({ data: null, error: faux.erreurRpc })
       },
     },
   }
@@ -114,6 +116,7 @@ function poser(tables: Partial<Record<string, Record<string, unknown>[]>> = {}) 
   faux.relacher = null
   faux.retenirApresRpc = false
   faux.rpcs = []
+  faux.erreurRpc = null
   faux.tables = []
   faux.parTable = {
     categories: [], pieces: [], ecritures_brouillon: [], immobilisations: [], natures_immobilisation: [], a_nouveaux: [],
@@ -243,6 +246,37 @@ describe('la carte seule : le verrou tient jusqu’au retour de la relecture, m�
     await waitFor(() => expect((screen.getByRole('button', { name: 'Écrire' }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Écrire' }))
     await waitFor(() => expect(faux.rpcs).toHaveLength(2))
+  })
+})
+
+// Relecture du 12/12/2026 : une réponse perdue se disait « n'a pas pu se faire », sans relire — la base avait pu écrire, et la carte
+// gardait « Écrire » sur l'état d'avant. Elle dit l'issue inconnue et relit avant que le verrou se relâche ; un refus rendu, lui,
+// n'a rien écrit : il se dit, sans relecture.
+describe('la carte seule : l’issue d’une écriture', () => {
+  const lignes = [
+    { compte_bancaire_id: 's', compte: '512200', sens: 'debit' as const, montant: 250, libelle: LIBELLE },
+    { compte_bancaire_id: 's', compte: '512000', sens: 'credit' as const, montant: 250, libelle: LIBELLE },
+  ]
+  it('une réponse perdue : l’écriture peut-être faite, dite en français, et l’onglet relu', async () => {
+    faux.erreurRpc = { message: 'TypeError: Load failed' }
+    const relire = vi.fn(() => Promise.resolve())
+    render(<OuvertureEclateeCarte dossierId={D} annee={2026} relecture={false} relire={relire}
+      carte={{ etat: 'lue', fige: false, eclatement: { etat: 'a_ecrire', lignes } }} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Écrire' })) })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : l’ouverture de la banque au 01/01/2026 est '
+      + 'peut-être écrite. Relisez l’ouverture de la banque une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’a pas pu se faire/)
+    expect(relire).toHaveBeenCalledTimes(1)
+  })
+
+  it('un refus rendu se dit, sans relecture', async () => {
+    faux.erreurRpc = { message: 'Le relevé du 31/12/2025 manque.' }
+    const relire = vi.fn(() => Promise.resolve())
+    render(<OuvertureEclateeCarte dossierId={D} annee={2026} relecture={false} relire={relire}
+      carte={{ etat: 'lue', fige: false, eclatement: { etat: 'a_retirer' } }} />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer' })) })
+    expect(screen.getByText('Le relevé du 31/12/2025 manque.')).toBeTruthy()
+    expect(relire).not.toHaveBeenCalled()
   })
 })
 

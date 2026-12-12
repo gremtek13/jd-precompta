@@ -270,7 +270,7 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Régler le plan' })) })
     expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le plan est peut-être réglé. '
-      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+      + 'Relisez le plan du dossier une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
     expect(nomsDesAppels()).toEqual(['plan_du_dossier', 'regler_plan_du_dossier', 'plan_du_dossier'])
     expect(plansRelus).toHaveLength(1)
     expect(plansRelus[0][1].plan?.banque).toBe('512100')

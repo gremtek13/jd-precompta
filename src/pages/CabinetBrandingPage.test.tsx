@@ -300,7 +300,7 @@ describe('CabinetBrandingPage — le logo ne se perd pas sur une écriture refus
     await choisirUnLogo()
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
     expect(faux.retraits).toEqual([])
-    expect(screen.getByText(/la charte est peut-être enregistrée/)).toBeTruthy()
+    expect(screen.getByText(/la charte est peut-être enregistrée\. Relisez la charte une fois le réseau revenu/)).toBeTruthy()
   })
 
   // UN ENVOI DU LOGO COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : « la charte est peut-être

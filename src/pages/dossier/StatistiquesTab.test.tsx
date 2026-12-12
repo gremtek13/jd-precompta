@@ -1062,6 +1062,24 @@ describe('StatistiquesTab — le lettrage fait à la main', () => {
       .toBe('La connexion à internet s’est coupée avant la réponse : le lettrage est peut-être enregistré. Relisez la liste une fois le réseau revenu, avant de recommencer.')
   })
 
+  // Relecture du 12/12/2026 : la coupure se disait, mais la vue n'était pas relue — le lettrage enregistré restait offert sur des
+  // pièces « ouvertes », et un second clic se heurtait au premier. La vue se relit avant que le verrou se relâche.
+  it('une coupure après l’écriture : la vue est relue, le lettrage fait s’y montre', async () => {
+    faux.rpc = () => {
+      faux.parTable.lettrages_manuels = lettrees()
+      return { data: null, error: { message: 'TypeError: Load failed' } }
+    }
+    monter()
+
+    await screen.findByText('Lettrages proposés')
+    await act(async () => { caseDe('p-fact.pdf').click(); caseDe('p-avoir.pdf').click() })
+    await act(async () => { screen.getByRole('button', { name: 'Lettrer ensemble' }).click() })
+
+    expect(await screen.findByText(/Lettrages faits à la main \(1\)/)).toBeTruthy()
+    expect(screen.queryAllByRole('checkbox', { name: 'Cocher p-fact.pdf' })).toHaveLength(0)
+    expect(screen.getByRole('alert').textContent).toMatch(/^La connexion à internet s’est coupée avant la réponse : le lettrage est peut-être enregistré\./)
+  })
+
   it('défait un lettrage après une confirmation qui nomme ce qu’on perd, et les pièces redeviennent ouvertes', async () => {
     faux.parTable.lettrages_manuels = lettrees()
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)

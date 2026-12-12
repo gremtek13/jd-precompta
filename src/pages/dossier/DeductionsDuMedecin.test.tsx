@@ -209,7 +209,7 @@ describe('les déductions du médecin conventionné dans l’onglet Clôture', (
     fireEvent.click(retirer)
     await act(async () => { faux.retenir.forEach((r) => r()) })
     const alerte = await screen.findByRole('alert')
-    expect(alerte.textContent).toMatch(/les données sont peut-être retirées/)
+    expect(alerte.textContent).toMatch(/les données sont peut-être retirées\. Relisez les déductions du médecin une fois le réseau revenu/)
     expect(alerte.textContent).not.toMatch(/ne sont pas retirées|Load failed/)
     expect(faux.lectures).toBe(avant + 1)
   })

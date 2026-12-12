@@ -93,7 +93,7 @@ export default function ModeleDuCabinetCarte({ cabinetId }: { cabinetId: string 
         // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la base a peut-être enregistré le modèle. Il
         // se relit avant que le verrou se relâche ; la saisie reste, jugée contre le modèle relu (enregistrée, plus rien ne
         // change ; sinon, le bouton la renvoie). Un refus rendu, lui, n'a rien écrit : rien à relire.
-        const coupe = gesteDuCabinetCoupe(issue.refus, 'le modèle est peut-être enregistré')
+        const coupe = gesteDuCabinetCoupe(issue.refus, 'le modèle est peut-être enregistré', 'le modèle du cabinet')
         if (coupe === null) { setErreur(issue.refus); return }
         const relu = await lireLeModeleDuCabinet(cabinetId)
         setLu((avant) => (avant === null || avant.cabinetId !== relu.cabinetId ? avant : { ...avant, modele: relu.lecture }))
