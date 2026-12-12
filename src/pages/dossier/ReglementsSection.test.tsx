@@ -7,6 +7,7 @@ import type {
   EncaissementFacture, EncaissementFactureTaux, FactureEmise, LigneBancaire, TransmissionEncaissement, TransmissionFacture,
 } from '../../lib/types'
 import { NON_BASCULE } from '../../test/factures'
+import { gesteDeLigne } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -231,7 +232,8 @@ describe('Règlements — avant et après la lecture', () => {
     versLesReglements()
     const echec = await screen.findByText(espace === 'client'
       ? /^Tes règlements ne s’affichent pas\. Rouvre cette vue/
-      : /^Les règlements ne s’affichent pas \(permission denied for table lignes_bancaires\)\. Rouvre cette vue/)
+      // Le cabinet se vouvoie (NEUF-Q4 (A)) : « Rouvre » ne se disait qu'au client (relecture adverse du 12/12/2026).
+      : /^Les règlements ne s’affichent pas \(permission denied for table lignes_bancaires\)\. Rouvrez cette vue/)
     expect(echec.getAttribute('title')).toBe(espace === 'client' ? 'permission denied for table lignes_bancaires' : null)
     if (espace === 'client') expect(document.body.textContent).not.toContain('permission denied')
     expect(screen.queryByRole('table', { name: 'Règlements' })).toBeNull()
@@ -337,6 +339,43 @@ describe('Règlements — chaque ligne ouvre la fenêtre de SA facture, rien ne 
     const facturesAvant = faux.lectures.filter((t) => t === 'factures_emises').length
     fireEvent.click(screen.getByRole('tab', { name: 'Factures' }))
     await vi.waitFor(() => expect(faux.lectures.filter((t) => t === 'factures_emises').length).toBeGreaterThan(facturesAvant))
+  })
+})
+
+// LA FENÊTRE RESTE OUVERTE QUAND LA LISTE NE SE RELIT PAS (relecture adverse du 12/12/2026) : la fenêtre écrit, puis fait relire la
+// liste ; une relecture qui lève (ou revenue en partie) remplaçait toute la vue par son motif — fenêtre comprise, et avec elle ce
+// qu'elle venait de dire (« retiré », ou « peut-être enregistré » d'une réponse perdue). La fenêtre relit tout elle-même : elle
+// reste, sur la facture qu'on a ouverte, et la liste dit son motif à côté.
+describe('Règlements — la fenêtre ouverte survit à une relecture ratée de la liste', () => {
+  it.each(['cabinet', 'client'] as const)('%s : la liste ne se relit pas, la fenêtre et son message restent', async (espace) => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter(espace, true)
+    versLesReglements()
+    fireEvent.click(await ligneDe('BETA FICTIVE SARL'))
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    faux.leveSur = 'lignes_bancaires'
+    fireEvent.click(retirer)
+    await vi.waitFor(() => expect(faux.rpcs).toEqual(['retirer_encaissement']))
+    await screen.findByText(espace === 'client' ? /^Tes règlements ne s’affichent pas/ : /^Les règlements ne s’affichent pas/)
+    expect(screen.getByRole('heading', { name: /^Encaissements de la facture F2027-0002/ })).toBeTruthy()
+    expect(screen.getByText(/^Encaissement du 07\/10\/2027 retiré/)).toBeTruthy()
+  })
+})
+
+// La même règle dans la vue « Factures » de l'onglet : la fenêtre ouverte depuis le menu « … » d'une facture fait relire l'onglet ; une
+// relecture revenue sans factures (la connexion coupée, ou lue en partie) la fermait, avec son message.
+describe('Factures — la fenêtre des encaissements survit à une relecture ratée de l’onglet', () => {
+  it('l’onglet relu sans factures : la fenêtre et son message restent', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    await monter('cabinet')
+    fireEvent.click(gesteDeLigne(screen.getByText('F2027-0002').closest('tr') as HTMLElement, 'Encaissements'))
+    const retirer = await screen.findByRole('button', { name: 'Retirer' })
+    faux.muetApres = { factures_emises: 0 }
+    fireEvent.click(retirer)
+    await vi.waitFor(() => expect(faux.rpcs).toEqual(['retirer_encaissement']))
+    await vi.waitFor(() => expect(screen.queryByText('F2027-0001')).toBeNull())
+    expect(screen.getByRole('heading', { name: /^Encaissements de la facture F2027-0002/ })).toBeTruthy()
+    expect(screen.getByText(/^Encaissement du 07\/10\/2027 retiré/)).toBeTruthy()
   })
 })
 

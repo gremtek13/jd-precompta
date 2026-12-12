@@ -159,8 +159,11 @@ export default function FacturesTab(props: Props) {
   const [relancesLues, setRelancesLues] = useState<{ dossierId: string; lecture: LectureDesRelances } | null>(null)
   const [relanceDe, setRelanceDe] = useState<FactureEmise | null>(null)
   // Les encaissements des factures (ligne 28.5, étape d3) : de quoi dire, sur chaque facture validée, ce qui en est
-  // encaissé. L'IDENTIFIANT de la facture ouverte, comme pour la transmission : la fenêtre relit tout elle-même.
-  const [encaissementsDe, setEncaissementsDe] = useState<string | null>(null)
+  // encaissé. La facture ouverte, gardée AVEC son dossier : la fenêtre relit tout elle-même, sur la facture que la liste a relue en
+  // dernier — ou, la liste relue sans elle (la connexion coupée, une lecture partielle), sur celle qu'on a ouverte : la fenêtre
+  // reste, avec ce qu'elle vient de dire (relecture adverse du 12/12/2026 ; elle se fermait, et « ce geste est peut-être
+  // enregistré » d'une réponse perdue avec elle).
+  const [encaissementsDe, setEncaissementsDe] = useState<{ dossierId: string; facture: FactureEmise } | null>(null)
   const [lignesFactures, setLignesFactures] = useState<LigneDeFacture[]>([])
   const [encaissements, setEncaissements] = useState<EncaissementPourContrePassation[]>([])
   const [partsEncaissements, setPartsEncaissements] = useState<PartLue[]>([])
@@ -422,7 +425,9 @@ export default function FacturesTab(props: Props) {
 
   // La facture qu'on transmet, telle que la liste l'a relue en dernier.
   const transmise = transmissionDe ? factures.find((f) => f.id === transmissionDe) ?? null : null
-  const encaissee = encaissementsDe ? factures.find((f) => f.id === encaissementsDe) ?? null : null
+  const encaissee = encaissementsDe?.dossierId === dossierId
+    ? factures.find((f) => f.id === encaissementsDe.facture.id) ?? encaissementsDe.facture
+    : null
 
   function ouvrir(f: FactureEmise) {
     if (f.statut === 'validee') setApercu(f)
@@ -480,7 +485,7 @@ export default function FacturesTab(props: Props) {
       // Une facture reprise de l'ancien logiciel reçoit ses encaissements d'après la reprise (A8b) : la fenêtre
       // lit ce que sa reprise porte par `reprise_de_la_facture`, au cabinet comme au client « Ventes »
       // (A8C-Q1), le drapeau de la migration `reprises_au_client` levé.
-      entrees.push({ cle: 'encaissements', libelle: 'Encaissements', onClick: () => setEncaissementsDe(f.id) })
+      entrees.push({ cle: 'encaissements', libelle: 'Encaissements', onClick: () => setEncaissementsDe({ dossierId, facture: f }) })
     }
     if (gestesOfferts && f.statut === 'validee') {
       entrees.push({ cle: 'email', libelle: 'Envoyer par e-mail', onClick: () => setEmailDe(f) })

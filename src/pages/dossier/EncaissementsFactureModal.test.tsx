@@ -30,8 +30,12 @@ const faux = vi.hoisted(() => ({
   muetApres: {} as Record<string, number>,
   // Lecture refusée par la base.
   refus: {} as Record<string, string>,
+  // Lecture qui LÈVE l'objet nu de PostgREST au lieu de le rendre : `lireTout` rejette (relecture du 12/12/2026).
+  leve: {} as Record<string, boolean>,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   erreurRpc: null as string | null,
+  // La réponse perdue : la fonction ÉCRIT, puis le navigateur ne reçoit que « TypeError: Failed to fetch » (relecture du 12/12/2026).
+  coupureApresEcriture: false,
   // Ce que `reprise_de_la_facture` rend (A8C-Q1), ou le refus qu'elle oppose.
   reprise: null as unknown,
   refusReprise: null as string | null,
@@ -109,6 +113,7 @@ vi.mock('../../lib/supabase', async () => {
         (e.id === args.p_encaissement_id ? { ...e, retire_le: '2027-11-02T10:05:00Z' } : e))
     }
     if (faux.retenirLectures) barriere = new Promise<void>((r) => { faux.libererLectures = r })
+    if (faux.coupureApresEcriture) return { data: null, error: { message: 'TypeError: Failed to fetch' } }
     return { data: {}, error: null }
   }
   return {
@@ -152,16 +157,17 @@ vi.mock('../../lib/supabase', async () => {
           or: (expression: string) => { predicats.push(predicatOr(expression)); return c },
           order: () => c,
           range: (d: number, f: number) => { debut = d; fin = f; return c },
-          then: (suite: (r: unknown) => unknown) => {
+          then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => {
             faux.lectures += 1
             const reponse = () => {
+              if (faux.leve[table]) throw { message: `permission denied for table ${table}`, code: '42501' }
               if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
               const toutes = filtrer(faux.tables[table] ?? [], predicats)
               const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
                 .map((l) => (colonnes ? Object.fromEntries(colonnes.map((k) => [k, l[k]])) : l))
               return { data: rendu, error: null, count: toutes.length }
             }
-            return ((numeros ? null : barriere) ?? Promise.resolve()).then(reponse).then(suite)
+            return ((numeros ? null : barriere) ?? Promise.resolve()).then(reponse).then(suite, echec)
           },
         })
         if (!(table in faux.tables)) throw new Error(`Table non attendue dans ce test : ${table}`)
@@ -282,8 +288,10 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2027-11-02T10:00:00Z'))
   faux.muetApres = {}
   faux.refus = {}
+  faux.leve = {}
   faux.rpcs = []
   faux.erreurRpc = null
+  faux.coupureApresEcriture = false
   faux.retenirRpc = false
   faux.libererRpc = null
   faux.retenirLectures = false
@@ -658,6 +666,38 @@ describe('EncaissementsFactureModal — un seul enregistrement', () => {
   })
 })
 
+// UNE RÉPONSE PERDUE (relecture adverse du 12/12/2026) : `enregistrer_encaissement` a écrit, et le navigateur n'a reçu que « Failed to
+// fetch ». La fenêtre le disait « peut-être enregistré » et relisait — mais gardait la saisie TELLE QU'ELLE ÉTAIT PARTIE, le bouton
+// offert : un paiement partiel, que rien ne plafonne au second clic, s'enregistrait deux fois. Relue en entier, la saisie repart du
+// registre relu, comme après un succès : le moyen reste à choisir, le montant est le nouveau reste.
+describe('EncaissementsFactureModal — un enregistrement parti sans réponse', () => {
+  it('la coupure dite en français ; relu, l’encaissement est dans la liste et la saisie repart du nouveau reste', async () => {
+    monter()
+    await saisirSansMouvement()
+    fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '600' } })
+    faux.coupureApresEcriture = true
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer l’encaissement' }).click() })
+    await screen.findByText(/^La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré\./)
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+    await screen.findByText(/^Reste à encaisser : 755,50\s€$/)
+    expect(champ('Montant encaissé (€)').value).toBe('755,50')
+    expect(champ('Moyen de paiement').value).toBe('')
+    expect(screen.getByRole('button', { name: 'Enregistrer l’encaissement' })).toHaveProperty('disabled', true)
+    faux.coupureApresEcriture = false
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer l’encaissement' }).click() })
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
+  it('un refus rendu par la base garde la saisie, pour qu’on la corrige', async () => {
+    monter()
+    await saisirSansMouvement()
+    faux.erreurRpc = 'La date est à renseigner.'
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer l’encaissement' }).click() })
+    await screen.findByText('La date est à renseigner.')
+    expect(champ('Moyen de paiement').value).toBe('virement')
+  })
+})
+
 describe('EncaissementsFactureModal — une lecture partielle n’offre aucun formulaire', () => {
   it('des encaissements lus en partie : le bandeau le dit, et rien n’est proposé', async () => {
     faux.muetApres = { encaissements_factures: 1 }
@@ -667,6 +707,38 @@ describe('EncaissementsFactureModal — une lecture partielle n’offre aucun fo
     expect(screen.queryByRole('button', { name: 'Enregistrer l’encaissement' })).toBeNull()
     expect(screen.queryByText(/Reste à encaisser/)).toBeNull()
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
+  })
+
+  // PRAT4-Q1 : le message technique au cabinet seul ; au client, en infobulle (relecture du 12/12/2026 — la fenêtre le lui montrait).
+  it('au client, le motif technique reste en infobulle', async () => {
+    faux.muetApres = { encaissements_factures: 1 }
+    monter({ client: { banque: true }, encaissements: [encaissement(), encaissement({ id: 'e2', montant: 100 })], parts: [part()] })
+    const bandeau = await screen.findByText(/Les encaissements du dossier n'ont pas pu être affichés en entier\./)
+    expect(bandeau.textContent).not.toMatch(/ligne lue sur/)
+    expect(bandeau.getAttribute('title')).toMatch(/1 ligne lue sur 2 annoncées/)
+  })
+
+  // UNE LECTURE QUI LÈVE (relecture du 12/12/2026) : la première restait « Chargement… » pour toujours ; celle d'après un geste
+  // disait « n'a pas pu être enregistré » d'un encaissement écrit, gardait la saisie et le bouton, et ne faisait pas relire l'onglet.
+  it('la première lecture lève : le bandeau le dit, rien n’est proposé, plus de « Chargement… »', async () => {
+    faux.leve = { statuts_factures_recus: true }
+    monter()
+    await screen.findByText(/^Le registre de la facture n'a pas pu être lu en entier \(permission denied for table statuts_factures_recus\)/)
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer l’encaissement' })).toBeNull()
+  })
+
+  it('la relecture d’après un enregistrement lève : le succès reste dit, rien n’est offert, l’onglet relit', async () => {
+    monter()
+    await saisirSansMouvement()
+    fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '600' } })
+    faux.leve = { statuts_factures_recus: true }
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer l’encaissement' }).click() })
+    await screen.findByText(/^Le registre de la facture n'a pas pu être lu en entier/)
+    expect(screen.getByRole('status').textContent).toMatch(/^Encaissement enregistré : 600,00\s€ le 20\/10\/2027\.$/)
+    expect(screen.queryByText(/n’a pas pu être enregistré/)).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer l’encaissement' })).toBeNull()
+    expect(onUpdated).toHaveBeenCalledTimes(1)
   })
 
   it('des mouvements refusés : de même — une proposition sur une liste incomplète serait fausse', async () => {
