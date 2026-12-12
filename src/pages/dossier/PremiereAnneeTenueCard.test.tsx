@@ -225,6 +225,20 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
     expect(rendus.map((r) => r.premiere_annee_tenue)).toEqual([2026])
   })
 
+  // Relecture adverse du 12/12/2026 : une réponse perdue (« Load failed ») laissait la page sur la ligne d'avant, alors que la base a
+  // pu écrire (et changer la version du dossier) : la page relit le dossier, et la phrase dit l'issue inconnue.
+  it('une réponse perdue : la phrase dit l’issue inconnue, et la page relit le dossier', async () => {
+    const rendus = monter(null)
+    faux.refus = 'TypeError: Load failed'
+    fireEvent.click(bouton('Dire la première année tenue'))
+    saisir('2026')
+    await act(async () => { enregistrer().click() })
+    expect(rendus).toEqual([])
+    expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(faux.relectures).toBe(1)
+  })
+
   it('écrite sans que la base rende sa version, la page relit le dossier plutôt que de garder une version remplacée', async () => {
     const rendus = monter(null)
     faux.sansVersionRendue = true

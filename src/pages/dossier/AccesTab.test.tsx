@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { AuthWeakPasswordError, FunctionsHttpError } from '@supabase/supabase-js'
+import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import AccesTab from './AccesTab'
 import {
@@ -1641,5 +1641,45 @@ describe('la double authentification des accès (C7, second temps ; SEC-Q2)', ()
     monter()
     await screen.findByText('client@exemple.fr')
     expect(deuxFacteurs.props[deuxFacteurs.props.length - 1].cases).toBeUndefined()
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : UNE RÉPONSE PERDUE (« Load failed » au téléphone, « Failed to fetch » ailleurs). La base a pu
+// écrire sans que la réponse revienne : l'écran ne dit pas « n’a pas été enregistré » d'un geste peut-être fait, et se relit avant
+// de relâcher son verrou — sinon il montre l'accès d'avant, et le geste refait part sur une liste fausse.
+describe('AccesTab — une réponse perdue dite « peut-être faite », la liste relue', () => {
+  it('une case : le droit est « peut-être enregistré », jamais « n’a pas été enregistré », et la liste se relit', async () => {
+    faux.reponseRpc = { data: null, error: { message: 'TypeError: Load failed', details: '', hint: '', code: '' } }
+    monter()
+    await screen.findByText('client@exemple.fr')
+    await act(async () => { caseDe('Banque').click() })
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).toContain('est peut-être enregistré')
+    expect(alerte).not.toContain('n’a pas été enregistré')
+    expect(alerte).not.toMatch(/Load failed/)
+    expect(faux.lectures).toBe(2)
+  })
+
+  it('un retrait : l’accès est « peut-être retiré », et la liste se relit avant que « Retirer » revienne', async () => {
+    faux.erreurSuppression = { message: 'TypeError: Failed to fetch' }
+    monter()
+    await cliquerRetirer()
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).toContain('l’accès de client@exemple.fr est peut-être retiré')
+    expect(alerte).not.toMatch(/Failed to fetch/)
+    expect(faux.lectures).toBe(2)
+  })
+
+  it('une création sans réponse de la fonction : la liste se relit, et l’accès créé quand même s’y voit', async () => {
+    const bouton = await monterFormulaireRempli()
+    await screen.findByText('client@exemple.fr')
+    await act(async () => { bouton.click() })
+    expect(faux.lectures).toBe(1)
+    // La fonction a créé l'accès, mais sa réponse s'est perdue.
+    faux.lignes.push(acces({ id: 'm9', user_id: 'u9', email: 'nouveau@exemple.fr', created_at: '2026-10-05T08:00:00Z' }))
+    await act(async () => { faux.resoudre?.({ data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) }) })
+    expect(faux.lectures).toBe(2)
+    expect(screen.getByText('nouveau@exemple.fr')).toBeTruthy()
+    expect(screen.getByText(/l’opération a peut-être abouti/)).toBeTruthy()
   })
 })

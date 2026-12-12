@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { COLONNE_DE_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import {
@@ -78,6 +79,9 @@ export default function PremiereAnneeTenueCard({
       ).select(`premiere_annee_tenue, ${COLONNE_DE_VERSION}`).maybeSingle()
       if (error) {
         setErreur(messageErreur(error, 'La première année tenue n’a pas pu être enregistrée.'))
+        // Sans réponse revenue (relecture adverse du 12/12/2026), la base a pu écrire, et changer la version du dossier : la page le
+        // relit — sinon elle garde l'année d'avant, et l'essai suivant partirait d'une version remplacée.
+        if (estUneCoupureDuReseau(error)) onDossierARelire()
         return
       }
       if (!data) {

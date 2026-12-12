@@ -8,6 +8,7 @@ import {
 import { MOTS_DE_LA_CAISSE, type CategorieDeLaCaisse } from '../../lib/caisse'
 import { phraseDeLaNature } from '../../lib/natureDesRecettes'
 import { typo } from '../../lib/typographie'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // L'ONGLET ACCÈS ET LA CASE « CAISSE » (ligne 26.6, étape C11 ; la conception reprise, § 3 ; CAISSE2-Q2 et Q3). Ce qui se
 // garde ici, que le module seul ne voit pas : la case suit le statut de TVA LU ; la cocher ouvre une confirmation qui nomme
@@ -503,6 +504,19 @@ describe('la nature des recettes du client, sous la liste', () => {
     await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
     expect(page.naturesRendues).toHaveLength(1)
     expect(page.relectures).toBe(2)
+  })
+
+  // Relecture adverse du 12/12/2026 : une réponse perdue (« Load failed ») disait « La nature n’a pas été enregistrée : … a peut-être
+  // abouti » — les deux à la fois. Elle se dit « peut-être enregistrée », et la page relit le dossier : sa version a pu changer.
+  it('une réponse perdue : la nature est « peut-être » enregistrée, jamais « n’a pas été », et la page relit le dossier', async () => {
+    natureFaux.reponse = { ecrite: false, refus: COUPURE_AVANT_LA_REPONSE }
+    monter()
+    fireEvent.change(await screen.findByLabelText(/^Nature/), { target: { value: 'honoraires' } })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer la nature' }).click() })
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).not.toContain('n’a pas été enregistrée')
+    expect(alerte).toContain('peut-être abouti')
+    expect(page.relectures).toBe(1)
   })
 
   it('un refus de la base se dit à ses mots ; aucune ligne rendue se dit aussi', async () => {

@@ -7,7 +7,8 @@ import { supabase } from '../../lib/supabase'
 import EnvoyerEmailModal from '../../components/EnvoyerEmailModal'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ConfirmationArticle from './ConfirmationArticle'
-import { extraireErreurFonction } from '../../lib/invokeErreur'
+import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { lireTout } from '../../lib/lectureComplete'
 import {
@@ -18,7 +19,7 @@ import {
   casesSansEffetSelon, ceQueDitLaCaseAchats, ceQueDitLaCaseDocuments, ceQueDitLaCaseFrais, ceQueDitLaCaseSansEffet,
   CE_QUE_DONNE_UN_ACCES, DOMAINES, ceQueDisentLesCasesDuDossier, ceQueDitLaCaseCaisse, ceQueDitLaCaseComptes, changementApplique,
   ceQueDitLaBanqueDeLaPrevision,
-  confirmationDeLaCaseCaisse, demandeDeChangement, droitsDeLaLigne, enumeration, gesteDeLaCase, libelleDeLaCase, messageDuRefus,
+  confirmationDeLaCaseCaisse, definitionDe, demandeDeChangement, droitsDeLaLigne, enumeration, gesteDeLaCase, libelleDeLaCase, messageDuRefus,
   refusDeLaCase, type Domaine, ceQueDitLaCaseDossier, refusDeLaCaseDossierDansLAcces,
 } from '../../lib/droitsAcces'
 import {
@@ -336,6 +337,9 @@ export default function AccesTab({
         setLienAuRattachement(true)
         return
       }
+      // Sans réponse (connexion coupée) ou hors délai (504, 546), la fonction a pu créer l'accès (relecture adverse du 12/12/2026) :
+      // la liste se relit avant que le verrou se relâche — le cabinet y voit l'accès s'il existe, au lieu de le recréer à l'aveugle.
+      if (message === MOTS_DES_REFUS_DES_FONCTIONS.reseau || message === MOTS_DES_REFUS_DES_FONCTIONS.delai) await load()
       throw new Error(message)
     }
     if (!data?.ok) throw new Error("La création de l'accès n'a rien retourné.")
@@ -349,30 +353,32 @@ export default function AccesTab({
     // Le dirigeant (B6-Q3 (A)) : la case « Dossier » se coche sitôt l'accès relu, par `changer_droits_acces` comme un clic ; un
     // échec se dit sans rien défaire — l'accès reste, sans elle, et la liste la montre décochée.
     if (CASE_DOSSIER_PREVUE && profilDeLAcces === 'dirigeant') {
-      const raison = await cocherLeDossierDuDirigeant(relue, adresse)
-      if (raison !== null) setError(dossierNonCocheALaCreation(adresse, raison))
+      const issue = await cocherLeDossierDuDirigeant(relue, adresse)
+      if (issue !== null) setError('coupe' in issue ? issue.coupe : dossierNonCocheALaCreation(adresse, issue.raison))
     }
   }
 
   // La case « Dossier » du dirigeant, à la création : sous le verrou des cases, l'accès retrouvé dans la liste relue en entier ;
-  // rend la raison d'un échec, nulle quand la base a rendu la case cochée.
+  // rend la raison d'un échec, nulle quand la base a rendu la case cochée — ou, sans réponse revenue, la phrase entière d'une case
+  // peut-être cochée (`coupe`), jamais « n'a pas été cochée ».
   async function cocherLeDossierDuDirigeant(
     relue: { lignes: AccesLu[]; complete: boolean } | null, adresse: string,
-  ): Promise<string | null> {
-    if (relue === null) return 'une autre lecture de la liste est passée devant'
+  ): Promise<{ raison: string } | { coupe: string } | null> {
+    if (relue === null) return { raison: 'une autre lecture de la liste est passée devant' }
     const trouve = accesCreeDansLaListe(relue.lignes, relue.complete, adresse)
-    if ('raison' in trouve) return trouve.raison
-    if (ecritureDroitsEnCours.current) return 'une autre case était en cours d’écriture'
+    if ('raison' in trouve) return { raison: trouve.raison }
+    if (ecritureDroitsEnCours.current) return { raison: 'une autre case était en cours d’écriture' }
     ecritureDroitsEnCours.current = true
     // Les cases se grisent pendant l'écriture, comme pour un clic : sans cela un clic serait ignoré sans rien dire.
     setDroitEnCours({ id: trouve.id, domaine: 'dossier', valeur: true })
     try {
       const { data, error: erreurEcriture } = await supabase.rpc('changer_droits_acces', demandeDeChangement(trouve.id, 'dossier', true))
+      const coupe = erreurEcriture ? gesteDuCabinetCoupe(erreurEcriture, `l’accès de ${adresse} est créé, et sa case « Dossier » est peut-être cochée`) : null
       const raison = erreurEcriture
         ? messageErreur(erreurEcriture, 'refus de la base')
         : changementApplique(data, 'dossier', true) ? null : 'la base n’a pas rendu la case cochée'
       await load()
-      return raison
+      return coupe !== null ? { coupe } : raison === null ? null : { raison }
     } finally {
       ecritureDroitsEnCours.current = false
       setDroitEnCours(null)
@@ -451,7 +457,9 @@ export default function AccesTab({
     try {
       const { data, error: erreurEcriture } = await supabase.rpc('changer_droits_acces', demandeDeChangement(acces.id, domaine, valeur))
       if (erreurEcriture) {
-        setErreurDroits(messageDuRefus(domaine, personne, messageErreur(erreurEcriture, 'refus de la base.')))
+        // Sans réponse revenue, la base a pu écrire (relecture adverse du 12/12/2026) : jamais « n'a pas été enregistré ».
+        setErreurDroits(gesteDuCabinetCoupe(erreurEcriture, `le droit « ${definitionDe(domaine).libelle} » de ${personne} est peut-être enregistré`)
+          ?? messageDuRefus(domaine, personne, messageErreur(erreurEcriture, 'refus de la base.')))
       } else if (!changementApplique(data, domaine, valeur)) {
         setErreurDroits(messageDuRefus(domaine, personne, 'la base n’a pas rendu le droit demandé ; la liste relue fait foi.'))
       }
@@ -484,12 +492,16 @@ export default function AccesTab({
       if (ecrite.ecrite) {
         onNatureUpdated(dossierId, ecrite.categorieId, ecrite.version)
         if (ecrite.version === null) onDossierARelire()
-      } else if (ecrite.refus === null) {
+      } else if (ecrite.refus === null || estUneCoupureDuReseau(ecrite.refus)) {
+        // Sans réponse revenue (relecture adverse du 12/12/2026), la base a pu écrire et changer la version du dossier : la page le
+        // relit, et la phrase dit l'issue inconnue, jamais « n'a pas été enregistrée ».
         onDossierARelire()
       }
       setAvisNature(ecrite.ecrite
         ? { ok: true, texte: ecrite.categorieId === null ? 'La nature des recettes du client est retirée.' : 'La nature des recettes du client est enregistrée.' }
-        : { ok: false, texte: `La nature n’a pas été enregistrée : ${ecrite.refus ?? NATURE_NON_ENREGISTREE}` })
+        : ecrite.refus !== null && estUneCoupureDuReseau(ecrite.refus)
+          ? { ok: false, texte: ecrite.refus }
+          : { ok: false, texte: `La nature n’a pas été enregistrée : ${ecrite.refus ?? NATURE_NON_ENREGISTREE}` })
       await load()
     } finally {
       ecritureNatureEnCours.current = false
@@ -561,7 +573,11 @@ export default function AccesTab({
       const deleteError = refusDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
       if (deleteError) {
         // Sous la liste, où le geste a été fait : sous le formulaire de création, il passait pour un refus de la création.
-        setErreurRetrait(echecDuGeste(`L'accès de ${row.email ?? 'ce compte'} n'a pas été retiré`, deleteError, 'refus de la base.'))
+        const coupe = gesteDuCabinetCoupe(deleteError, `l’accès de ${row.email ?? 'ce compte'} est peut-être retiré`)
+        setErreurRetrait(coupe ?? echecDuGeste(`L'accès de ${row.email ?? 'ce compte'} n'a pas été retiré`, deleteError, 'refus de la base.'))
+        // Sans réponse revenue, la base a pu retirer l'accès (relecture adverse du 12/12/2026) : la liste se relit avant que le verrou
+        // se relâche, sinon elle montre l'accès d'avant et un second « Retirer » dirait « changé depuis, ou refusé ».
+        if (coupe !== null) await load()
         return
       }
       await load()
