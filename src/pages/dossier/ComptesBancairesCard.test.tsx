@@ -4,6 +4,8 @@ import '../../test/ecrans'
 import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { LectureDeLaFiche } from '../../lib/ficheDesComptesBancairesLecture'
 import type { CompteDuReleve } from '../../lib/importParCompte'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
+import { messageErreur } from '../../lib/messageErreur'
 
 // LA CARTE « COMPTES BANCAIRES » (ligne 26.6, MCB6) : ce qu'aucun calcul pur ne voit — le drapeau `COMPTES_BANCAIRES_PREVUS`
 // joué dans ses deux états par un accesseur (baissé, la carte ne rend ni ne lit rien), « Chargement… » avant la lecture,
@@ -135,6 +137,19 @@ describe('créer un compte', () => {
     await act(async () => { fireEvent.click(bouton('Créer le compte')) })
     expect(within(carte()).getByText('Rien n’a changé : refus de la base')).toBeDefined()
   })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la réponse perdue se disait « Rien n’a changé : La connexion
+  // à internet s’est coupée avant la réponse : … a peut-être abouti » — un compte peut-être créé, affirmé non créé.
+  it('une connexion coupée ne dit pas « Rien n’a changé » : l’issue est inconnue', async () => {
+    appels.creer.mockResolvedValue({ ok: false, message: messageErreur({ message: 'TypeError: Load failed' }, 'la création a échoué') })
+    monter()
+    fireEvent.click(await within(carte()).findByRole('button', { name: 'Ajouter un compte bancaire' }))
+    fireEvent.change(screen.getByLabelText(/^Nom du compte/), { target: { value: 'Compte pro 3' } })
+    fireEvent.change(screen.getByLabelText('Ouvert le'), { target: { value: '2026-02-01' } })
+    await act(async () => { fireEvent.click(bouton('Créer le compte')) })
+    expect(within(carte()).getByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(within(carte()).queryByText(/Rien n’a changé/)).toBeNull()
+  })
 })
 
 describe('corriger un compte', () => {
@@ -204,6 +219,16 @@ describe('MCB6-Q1 : retirer un compte créé par erreur', () => {
     await act(async () => { fireEvent.click(bouton('Retirer « Compte en trop »')) })
     expect(within(carte()).getByText('Rien n’a changé : refus de la base')).toBeDefined()
     expect(within(carte()).queryByText(/est retiré/)).toBeNull()
+  })
+
+  it('un retrait sans réponse ne dit pas « Rien n’a changé »', async () => {
+    appels.lire.mockResolvedValue(lue([PRINCIPAL, ERREUR]))
+    appels.retirer.mockResolvedValue({ ok: false, message: messageErreur({ message: 'TypeError: Failed to fetch' }, 'le retrait a échoué') })
+    monter()
+    const retirer = await within(carte()).findByRole('button', { name: 'Retirer « Compte en trop »' })
+    await act(async () => { fireEvent.click(retirer) })
+    expect(within(carte()).getByText(COUPURE_AVANT_LA_REPONSE)).toBeDefined()
+    expect(within(carte()).queryByText(/Rien n’a changé/)).toBeNull()
   })
 })
 

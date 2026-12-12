@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import SeuilsPropresDeLaFranchise from './SeuilsPropresDeLaFranchise'
 import type { LectureDesNaturesDeRecette } from '../../lib/naturesDeRecetteLecture'
 import { PHRASE_HORS_DE_LA_FRANCHISE } from '../../lib/naturesDeRecetteVue'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LA CASE « PROFESSION À SEUILS PROPRES » DANS L'ONGLET TVA (TVA4-Q1 (A)) : drapeau baissé, rien ne s'affiche ni ne se lit ; levé,
 // « Chargement… » avant le retour, aucune case sur une lecture ratée, cocher et décocher confirmés qui nomment, un envoi pour deux
@@ -107,6 +108,25 @@ describe('la case « profession à seuils propres »', () => {
     faux.reponse = { data: null, error: null }
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('La case n’est pas cochée')
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la réponse perdue se disait « La case n’est pas cochée :
+  // La connexion à internet s’est coupée avant la réponse : … a peut-être abouti » — un refus affirmé sur une issue inconnue.
+  it('une connexion coupée ne dit pas la case « pas cochée » ni « pas décochée » : l’issue est inconnue', async () => {
+    faux.lecture = lue(false)
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const vue = monter()
+    fireEvent.click(await laCase())
+    faux.reponse = { data: null, error: { message: 'TypeError: Load failed' } }
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect((await screen.findByRole('alert')).textContent).toBe(COUPURE_AVANT_LA_REPONSE)
+    vue.unmount()
+    faux.retenir = []
+    faux.lecture = lue(true)
+    monter()
+    fireEvent.click(await laCase())
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect((await screen.findByRole('alert')).textContent).toBe(COUPURE_AVANT_LA_REPONSE)
   })
 
   it('décocher : la confirmation qui nomme, la ligne retirée lue, une ligne non rendue dite ; la date de la pose dite', async () => {

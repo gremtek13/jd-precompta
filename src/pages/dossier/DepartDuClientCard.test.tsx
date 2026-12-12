@@ -5,6 +5,7 @@ import '../../test/ecrans'
 import { motsDuRefus } from '../../lib/departDuClient'
 import type { LectureDuDepart } from '../../lib/departDuClientLecture'
 import DepartDuClientCard from './DepartDuClientCard'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LA CARTE DU DÉPART D'UN CLIENT (ligne 44, INAL5). Les deux états du drapeau : baissé, la carte ne rend rien ; levé, elle
 // offre les deux voies, dit pour chacune ce qu'elle fait et ce qui manque (les paquets non téléchargés, nommés), dit le refus
@@ -171,6 +172,18 @@ describe('la carte du départ d’un client', () => {
     expect(etat.appels).toEqual([`lever:${D}`])
     expect(screen.queryByRole('dialog')).toBeNull()
     expect(screen.getByRole('alert').textContent).toContain('refus fictif')
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la réponse perdue se disait « Rien n’a changé : La connexion
+  // à internet s’est coupée avant la réponse : … a peut-être abouti » — l'issue inconnue, affirmée nulle.
+  it('une connexion coupée ne dit pas « Rien n’a changé » : l’issue est inconnue', async () => {
+    etat.issue = { ok: false, message: COUPURE_AVANT_LA_REPONSE }
+    monter(lue({ conservation: { jusqu_au: '2036-12-31', dernier_exercice: 2026, posee_le: '2027-02-01T10:00:00Z' } }))
+    fireEvent.click(screen.getByRole('button', { name: 'Lever la conservation' }))
+    const fenetre = screen.getByRole('dialog', { name: 'Lever la conservation de « Dossier fictif »' })
+    await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Confirmer la levée' })) })
+    // La carte passe ses phrases par `typo` (espaces insécables) : comparées espaces ramenées à l'espace simple.
+    expect(screen.getByRole('alert').textContent?.replace(/\s/g, ' ')).toBe(COUPURE_AVANT_LA_REPONSE.replace(/\s/g, ' '))
   })
 
   it('un membre qui n’est pas chef : aucun geste', () => {

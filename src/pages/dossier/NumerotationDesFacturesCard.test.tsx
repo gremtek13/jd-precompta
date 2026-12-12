@@ -23,6 +23,7 @@ vi.mock('../../lib/numerotationContinueLecture', () => ({
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.chef }) }))
 
 import NumerotationDesFacturesCard from './NumerotationDesFacturesCard'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 function ligne(nature: string, emetteur: string, modele: string, surcharge: Record<string, unknown> = {}) {
   return {
@@ -276,6 +277,17 @@ describe('un geste : confirmation qui nomme ce qui se fige, fonction SQL seule, 
     vi.mocked(window.confirm).mockReturnValue(true)
     await act(async () => { fireEvent.click(bouton) })
     expect(appels.confirmer).toHaveBeenCalledTimes(1)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la réponse perdue se disait « Rien n’a changé : La connexion
+  // à internet s’est coupée avant la réponse : … a peut-être abouti » — l'issue inconnue, affirmée nulle.
+  it('une connexion coupée ne dit pas « Rien n’a changé » : l’issue est inconnue', async () => {
+    appels.confirmer.mockResolvedValue({ ok: false, message: COUPURE_AVANT_LA_REPONSE })
+    monter()
+    const bouton = await remplirLaFin()
+    await act(async () => { fireEvent.click(bouton) })
+    expect(await screen.findByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
+    expect(screen.queryByText(/Rien n’a changé/)).toBeNull()
   })
 
   it('le refus de la base se dit sous ses mots, et la carte relit quand même', async () => {

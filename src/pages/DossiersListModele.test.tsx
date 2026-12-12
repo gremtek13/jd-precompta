@@ -309,6 +309,23 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     }
   })
 
+  // RELECTURE ADVERSE DU 12/12/2026 (créer un dossier et le régler) : la fenêtre disait « Fermez cette fenêtre », puis Échap
+  // demandait de « perdre le dossier en cours de saisie » — un dossier peut-être créé, que la question laissait croire à recréer.
+  it('la création sans réponse : Échap ferme sans demander de perdre un dossier « en cours de saisie »', async () => {
+    faux.refusCreation = { message: 'TypeError: Load failed', code: '' }
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(screen.getByText(CREATION_SANS_REPONSE)).toBeTruthy()
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }) })
+      expect(confirmer).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      confirmer.mockRestore()
+    }
+  })
+
   it('un modèle vide ou illisible : le dossier se crée sans application, et la fenêtre l’a dit', async () => {
     faux.modele = { modele: null, motif: 'modèle de plan refusé : X' }
     await monterFormulaireRempli()

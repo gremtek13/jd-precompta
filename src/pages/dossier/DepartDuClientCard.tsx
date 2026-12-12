@@ -1,4 +1,5 @@
 import { useRef, useState, type CSSProperties } from 'react'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { useAuth } from '../../context/AuthContext'
 import { typo } from '../../lib/typographie'
 import {
@@ -82,7 +83,7 @@ function CarteDuDepart({ dossierId, dossierNom, lecture: lu, onDepartEcrit }: {
       const issue = geste === 'poser' ? await conserverLeDossier(dossierEcrit) : await leverLaConservation(dossierEcrit)
       setAvis(issue.ok
         ? { dossierId: dossierEcrit, erreur: null, fait: geste === 'poser' ? 'Le dossier est conservé ✓' : 'La conservation est levée ✓' }
-        : { dossierId: dossierEcrit, erreur: `Rien n’a changé : ${issue.message}`, fait: null })
+        : { dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       // Relu, quoi qu'il arrive : le départ tel que la base le voit maintenant.
       onDepartEcrit()
     } finally {

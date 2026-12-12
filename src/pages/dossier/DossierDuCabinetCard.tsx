@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { useAuth } from '../../context/AuthContext'
 import {
   DOSSIER_DU_CABINET_PREVU, ceQueDitLaDesignation, confirmationDeLaDesignation, motsDuRefus, refusDeLaDesignation,
@@ -77,7 +78,7 @@ function CarteDuDossierDuCabinet({ dossierId, dossierNom, lecture: lu, onDesigna
       const issue = await designerLeDossierDuCabinet(lecture.cabinetId, retrait ? null : dossierEcrit)
       setAvis(issue.ok
         ? { dossierId: dossierEcrit, erreur: null, fait: retrait ? 'La désignation est retirée ✓' : 'Ce dossier est désormais le dossier du cabinet ✓' }
-        : { dossierId: dossierEcrit, erreur: `Rien n’a changé : ${issue.message}`, fait: null })
+        : { dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       // Relue, quoi qu'il arrive : la désignation telle que la base la voit maintenant ; la barre latérale aussi.
       onDesignationEcrite()
       signalerMajDossiers()

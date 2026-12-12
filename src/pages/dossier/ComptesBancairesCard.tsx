@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { COMPTES_BANCAIRES_PREVUS, dateDite } from '../../lib/comptesBancaires'
 import {
   ceQuiResteModifiable, changements, compteDuPlanDit, comptesDesRolesDuPlan, confirmationDeLaCreation, confirmationDeLaModification,
@@ -103,7 +104,7 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
         setAvis({ dossierId: dossierEcrit, erreur: null, fait: edition.mode === 'creation' ? `Le compte « ${ligne.libelle} » est créé ✓` : `Le compte « ${ligne.libelle} » est corrigé ✓` })
         fermer()
       } else {
-        setAvis({ dossierId: dossierEcrit, erreur: `Rien n’a changé : ${issue.message}`, fait: null })
+        setAvis({ dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       }
       // Relue, quoi qu'il arrive : les comptes tels que la base les tient maintenant.
       const relue = await lireLaFiche(dossierEcrit)
@@ -132,7 +133,7 @@ function CarteDesComptes({ dossierId, plan }: { dossierId: string; plan: PlanCom
       const issue = await retirerLeCompte(dossierEcrit, id)
       setAvis(issue.ok
         ? { dossierId: dossierEcrit, erreur: null, fait: `Le compte « ${compte.libelle} » est retiré ✓` }
-        : { dossierId: dossierEcrit, erreur: `Rien n’a changé : ${issue.message}`, fait: null })
+        : { dossierId: dossierEcrit, erreur: echecDuGeste('Rien n’a changé', issue.message), fait: null })
       // Relue, quoi qu'il arrive : les comptes tels que la base les tient maintenant.
       const relue = await lireLaFiche(dossierEcrit)
       if (affiche.current === dossierEcrit) setLu(relue)
