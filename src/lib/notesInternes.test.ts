@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -101,7 +102,7 @@ describe('lireNoteInterne', () => {
 
   it('ne lève jamais : une exception devient une lecture illisible, avec sa raison', async () => {
     reponses.exception = new Error('Failed to fetch')
-    expect(await lireNoteInterne({ type: 'piece', id: 'p1' })).toEqual({ etat: 'illisible', message: 'Failed to fetch' })
+    expect(await lireNoteInterne({ type: 'piece', id: 'p1' })).toEqual({ etat: 'illisible', message: COUPURE_AVANT_LA_REPONSE })
   })
 })
 

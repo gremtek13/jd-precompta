@@ -1,16 +1,37 @@
-import { messageErreur } from './messageErreur'
+import { estUnMorceauPerime } from './morceauPerime'
 
 // UNE CONNEXION COUPÉE, DITE EN FRANÇAIS (relecture adverse de l'espace du praticien, 12/12/2026). Le praticien dépose et saisit
 // au téléphone, souvent sous un réseau qui tombe. Une requête que le navigateur n'a pas pu mener ne rend aucun refus de la base :
 // supabase-js porte le message du moteur — « TypeError: Load failed » (Safari, celui de l'iPhone), « TypeError: Failed to fetch »
 // (Chromium), « NetworkError when attempting to fetch resource. » (Firefox) — sur un objet d'erreur ordinaire, et l'écran le
 // recopiait tel quel : « facture.jpg : Vérification des doublons impossible : TypeError: Load failed. ». Reconnu ici à ces seules
-// formes, sur le texte que `messageErreur` en tire (un message composé qui l'enchâsse compris) ; toute autre erreur reste la sienne.
-const MESSAGES_D_UNE_COUPURE = /\b(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource|Network request failed|fetch failed)\b/i
+// formes, sur le texte BRUT de l'erreur (un message composé qui l'enchâsse compris) ; toute autre erreur reste la sienne.
+//
+// À LA SOURCE (12/12/2026, après huit relectures d'écran qui corrigeaient le même défaut une à une) : `messageErreur`, `lireTout` et
+// `extraireErreurFonction` rendent désormais les phrases de ce module au lieu du message du moteur. Ce module ne dépend donc d'aucun
+// d'eux (il lit le texte brut lui-même) ; il reconnaît aussi ses propres phrases, pour qu'une erreur recomposée de `messageErreur`
+// (`new Error(\`… : ${messageErreur(e)}\`)`) se reconnaisse encore comme une coupure.
+export const MESSAGES_D_UNE_COUPURE = /(?:\bTypeError:\s*)?\b(?:Failed to fetch|Load failed|NetworkError when attempting to fetch resource|Network request failed|fetch failed)\b\.?/i
 
-/** Vrai quand l'erreur est celle d'une requête que le navigateur n'a pas pu mener (connexion coupée), jamais d'un refus rendu. */
+/** Le texte que porte l'erreur, sans traduction : une chaîne levée, ou le `message` d'un objet (instance d'`Error` ou objet nu). */
+function texteBrut(erreur: unknown): string {
+  if (typeof erreur === 'string') return erreur
+  if (erreur && typeof erreur === 'object') {
+    const message = (erreur as { message?: unknown }).message
+    if (typeof message === 'string') return message
+  }
+  return ''
+}
+
+/**
+ * Vrai quand l'erreur est celle d'une requête que le navigateur n'a pas pu mener (connexion coupée), jamais d'un refus rendu, ni
+ * d'un morceau de l'application qui n'a pas pu être chargé (`estUnMorceauPerime`, qui a sa phrase).
+ */
 export function estUneCoupureDuReseau(erreur: unknown): boolean {
-  return MESSAGES_D_UNE_COUPURE.test(messageErreur(erreur, ''))
+  if (estUnMorceauPerime(erreur)) return false
+  const texte = texteBrut(erreur)
+  const minuscules = texte.toLowerCase()
+  return MESSAGES_D_UNE_COUPURE.test(texte) || minuscules.includes(COUPURE_AVANT_LA_REPONSE_SEULE) || minuscules.includes(COUPURE_D_UNE_LECTURE)
 }
 
 /**
@@ -18,6 +39,9 @@ export function estUneCoupureDuReseau(erreur: unknown): boolean {
  * la base a fait ou non — une requête partie peut avoir abouti sans que sa réponse revienne ; l'appelant ajoute ce qu'il en sait.
  */
 export const CONNEXION_COUPEE = 'la connexion à internet s’est coupée'
+
+/** La même, en tête de phrase : suivie d'une issue que l'appelant dit lui-même (« faute de réponse, on ne sait pas si… »). */
+export const CONNEXION_COUPEE_EN_TETE = `La${CONNEXION_COUPEE.slice(2)}`
 
 /** Le refus d'un dépôt dont une requête n'a pas abouti, la ligne n'ayant pas été tentée : le fichier est à renvoyer. */
 export const DEPOT_SANS_CONNEXION = `${CONNEXION_COUPEE} : le fichier est à renvoyer une fois le réseau revenu`
@@ -51,3 +75,40 @@ export function gesteDuCabinetCoupe(erreur: unknown, peutEtre: string): string |
     ? `La connexion à internet s’est coupée avant la réponse : ${peutEtre}. Relisez la liste une fois le réseau revenu, avant de recommencer.`
     : null
 }
+
+// LE CAS COMMUN, SANS SAVOIR POUR QUI NI POUR QUOI (12/12/2026). `messageErreur` sert les deux espaces, les lectures comme les
+// écritures : sa phrase est IMPERSONNELLE (ni « vous » ni « tu », aucun impératif), et elle ne dit jamais « rien n'a été fait » —
+// la requête a pu atteindre la base et sa réponse seule se perdre. Les variantes par espace ou par geste (ci-dessus, `caisseClient`,
+// `caisseEcran`, `depot`) restent à leurs appelants.
+// Une lecture n'écrit rien : elle se refait ; une écriture a pu aboutir : elle se vérifie. La phrase dit les deux, faute de savoir.
+const SUITE_DE_LA_COUPURE = 'une lecture se refait simplement, mais un enregistrement a peut-être abouti, à vérifier avant de recommencer.'
+const COUPURE_AVANT_LA_REPONSE_SEULE = 'la connexion à internet s’est coupée avant la réponse'
+
+/** Ce que `messageErreur` rend d'une coupure seule : l'issue inconnue, à vérifier avant de recommencer. */
+export const COUPURE_AVANT_LA_REPONSE = `La${COUPURE_AVANT_LA_REPONSE_SEULE.slice(2)} : ${SUITE_DE_LA_COUPURE}`
+
+/**
+ * Le texte d'une erreur dont le message du moteur est remplacé par la phrase française : seul, la phrase entière ; enchâssé dans un
+ * message composé (« Restauration interrompue sur « x » : TypeError: Failed to fetch »), le préfixe gardé et la phrase à la suite.
+ */
+export function remplacerLaCoupure(texte: string): string {
+  const trouve = MESSAGES_D_UNE_COUPURE.exec(texte)
+  if (trouve === null) return texte
+  const avant = texte.slice(0, trouve.index)
+  const apres = texte.slice(trouve.index + trouve[0].length).replace(/^\s*[.]?\s*/, '')
+  if (avant.trim() === '') return apres === '' ? COUPURE_AVANT_LA_REPONSE : `${COUPURE_AVANT_LA_REPONSE} ${apres}`
+  const phrase = `${COUPURE_AVANT_LA_REPONSE_SEULE} — ${SUITE_DE_LA_COUPURE}`
+  return apres === '' ? `${avant}${phrase}` : `${avant}${phrase} ${apres}`
+}
+
+/** Le motif d'une lecture coupée : rien n'a pu s'écrire, il suffit de relire (sans « vous » ni « tu » : les deux espaces lisent). */
+export const COUPURE_D_UNE_LECTURE = `${CONNEXION_COUPEE} pendant la lecture : il suffit de relire, ou de recharger la page`
+
+/**
+ * UN MORCEAU DE L'APPLICATION QUI N'A PAS PU ÊTRE CHARGÉ (12/12/2026). Un écran (`lazy`) ou une bibliothèque (pdf-lib, pdfjs,
+ * exceljs, jszip) se charge à la demande ; l'import qui échoue — réseau coupé, ou site republié depuis — lève « Failed to fetch
+ * dynamically imported module » (`estUnMorceauPerime`). Rien de la base n'a été touché par cet import : la phrase le dit sans
+ * inquiéter, impersonnelle.
+ */
+export const MORCEAU_NON_CHARGE =
+  'Un morceau de l’application n’a pas pu être chargé : la connexion est peut-être coupée, ou l’application a été mise à jour. Il faut vérifier la connexion et réessayer, ou recharger la page.'

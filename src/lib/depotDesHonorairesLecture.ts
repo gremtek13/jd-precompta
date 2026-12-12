@@ -1,3 +1,4 @@
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
@@ -120,7 +121,8 @@ export async function deposerChezLeClient(p: {
       p_dossier_id: p.dossierId, p_facture_id: p.facture.id, p_chemin: chemin, p_empreinte: empreinte,
     })
     if (error || typeof data !== 'string') {
-      const message = messageErreur(error, 'la base n’a pas rendu la pièce déposée')
+      // Une coupure : la suite (`fichierLaisseAuCabinet('incertain')`) dit déjà l'issue inconnue.
+      const message = estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : messageErreur(error, 'la base n’a pas rendu la pièce déposée')
       if (!refusRenduParLaBase(error)) {
         console.error(`[dépôt des honoraires] la base n'a pas rendu de refus : le fichier ${chemin} n'est pas retiré, la pièce a peut-être été écrite`)
         return { ok: false, message: avecLeFichierLaisse(message, fichierLaisseAuCabinet('incertain', 1)) }
@@ -129,7 +131,7 @@ export async function deposerChezLeClient(p: {
     }
     return { ok: true, pieceId: data }
   } catch (e) {
-    const message = messageErreur(e, 'le dépôt chez le client a échoué')
+    const message = fonctionAppelee && estUneCoupureDuReseau(e) ? CONNEXION_COUPEE_EN_TETE : messageErreur(e, 'le dépôt chez le client a échoué')
     if (chemin === null) return { ok: false, message }
     if (fonctionAppelee) {
       console.error(`[dépôt des honoraires] interrompu pendant l'enregistrement : le fichier ${chemin} n'est pas retiré, la pièce a peut-être été écrite`)

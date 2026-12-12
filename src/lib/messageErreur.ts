@@ -1,3 +1,6 @@
+import { COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, MORCEAU_NON_CHARGE, remplacerLaCoupure } from './coupureDuReseau'
+import { estUnMorceauPerime } from './morceauPerime'
+
 // Le pendant Postgrest de `invokeErreur.ts`, et il répare le même genre de panne : un vrai message
 // d'erreur remplacé par un repli plausible, sur tout un pan de l'application, sans que rien ne le
 // signale.
@@ -27,16 +30,23 @@
 //     already exists »), et souvent longs et internes. Le titre suffit à décider quoi faire ;
 //     l'appelant qui voudra le détail le lira dans la console. Une décision à rouvrir si un message
 //     de contrainte se révèle indéchiffrable sans lui, pas avant.
+//
+// ET JAMAIS L'ANGLAIS D'UNE CONNEXION COUPÉE (12/12/2026, à la source, après huit relectures d'écran qui le corrigeaient une à une).
+// Une requête que le navigateur n'a pas pu mener porte le message du moteur (« TypeError: Failed to fetch », « Load failed »,
+// « NetworkError when attempting to fetch resource. ») : il est remplacé par la phrase de `coupureDuReseau.ts`, qui dit l'issue
+// INCONNUE (la requête a pu aboutir), jamais « rien n'a été fait ». Un morceau de l'application qui n'a pas pu être chargé (un
+// écran, pdf-lib, exceljs…) a la sienne. Enchâssé dans un message composé, seul le fragment du moteur est remplacé.
 export function messageErreur(erreur: unknown, repli = 'Une erreur est survenue.'): string {
   // Un `throw 'texte'` est rare mais légal, et son texte vaut mieux que n'importe quel repli.
-  if (typeof erreur === 'string') return erreur.trim() ? erreur : repli
+  if (typeof erreur === 'string') return erreur.trim() ? remplacerLaCoupure(erreur) : repli
   if (erreur && typeof erreur === 'object') {
     const stockage = refusDuStockage(erreur)
     if (stockage) return stockage
+    if (estUnMorceauPerime(erreur)) return MORCEAU_NON_CHARGE
     const message = (erreur as { message?: unknown }).message
     // Un message vide n'apprend rien et laisse l'écran sans explication : le repli, lui, en donne
     // au moins une. Même garde que dans `extraireErreurFonction`.
-    if (typeof message === 'string' && message.trim()) return message
+    if (typeof message === 'string' && message.trim()) return remplacerLaCoupure(message)
   }
   return repli
 }
@@ -65,4 +75,12 @@ function refusDuStockage(erreur: object): string | null {
 // disait « …n’a pas été enregistrée.. ». Le point s'ajoute ici, seulement quand le message ne finit pas déjà une phrase.
 export function finDePhrase(message: string): string {
   return /[.!?…]\s*$/.test(message) ? message.trimEnd() : `${message}.`
+}
+
+// LE CONSTAT D'UN ÉCHEC QU'UNE COUPURE CONTREDIRAIT (12/12/2026). Un écran qui écrit « Le rapprochement n'a pas pu être enregistré :
+// <raison> » affirme l'échec ; devant une connexion coupée, l'issue est inconnue (la base a pu écrire, la réponse seule s'est
+// perdue) et le constat serait faux. Sur une coupure, la phrase de `coupureDuReseau.ts` SEULE, qui dit l'issue inconnue ; sinon le
+// constat et la raison, comme hier. Le constat ne doit dire qu'un échec simple : « X est fait, mais Y n'a pas pu… » garde sa forme.
+export function echecDuGeste(constat: string, erreur: unknown, repli = 'raison inconnue'): string {
+  return estUneCoupureDuReseau(erreur) ? COUPURE_AVANT_LA_REPONSE : `${constat} : ${messageErreur(erreur, repli)}`
 }

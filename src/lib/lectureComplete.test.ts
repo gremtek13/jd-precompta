@@ -87,6 +87,17 @@ describe('lireTout — une collection entière, et la preuve qu’elle l’est',
     expect(motif).toContain('500 lignes')
   })
 
+  it('une connexion coupée se dit en français, et qu’il suffit de relire, jamais le message du moteur', async () => {
+    let appel = 0
+    const tranche = async () => (appel++ === 0
+      ? { data: [1, 2], error: null, count: 4 }
+      : { data: null, error: { message: 'TypeError: Load failed' }, count: null })
+    const { complete, motif } = await lireTout(tranche, 2)
+    expect(complete).toBe(false)
+    expect(motif).toBe('lecture interrompue après 2 lignes : la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page')
+    expect(motif).not.toMatch(/TypeError|Load failed/)
+  })
+
   it('ne boucle pas indéfiniment sur un total annoncé trop grand', async () => {
     // Un compte annoncé plus grand que ce que le serveur rendra jamais : sans l'arrêt sur tranche
     // vide, la boucle ne se terminerait pas. Le test vaut autant par son verdict que par le fait

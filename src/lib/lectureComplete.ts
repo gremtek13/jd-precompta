@@ -1,3 +1,5 @@
+import { COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau } from './coupureDuReseau'
+
 // Lire une collection ENTIÈRE, et savoir si on y est arrivé.
 //
 // Le client Supabase passe par PostgREST, qui plafonne le nombre de lignes rendues par requête
@@ -62,7 +64,10 @@ export async function lireTout<T>(
       return {
         lignes,
         complete: false,
-        motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${error.message}`,
+        // Une connexion coupée se dit en français, jamais par le message du moteur (« TypeError: Failed to fetch ») : une lecture
+        // n'écrit rien, il suffit de la refaire (12/12/2026).
+        motif: `lecture interrompue après ${lignes.length} ${accordDe(lignes.length, 'ligne')} : ${
+          estUneCoupureDuReseau(error) ? COUPURE_D_UNE_LECTURE : error.message}`,
       }
     }
     if (count != null) annonce = count

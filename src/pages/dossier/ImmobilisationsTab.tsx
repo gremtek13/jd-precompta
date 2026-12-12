@@ -19,7 +19,7 @@ import BrouillonBanner from '../../components/BrouillonBanner'
 import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { montantRetenu } from '../../lib/montantRetenu'
 import { libelleDUnePiece } from '../../lib/libellesDesVentes'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -384,7 +384,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         compte_immobilisation: nouvelleNature.compte.trim(),
       })
       if (insertError) {
-        setError(`La nature n’a pas pu être ajoutée : ${messageErreur(insertError, 'raison inconnue')}`)
+        setError(echecDuGeste(`La nature n’a pas pu être ajoutée`, insertError, 'raison inconnue'))
         return
       }
       setError(null)
@@ -510,7 +510,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setEnCours(true)
     try {
       const { error: erreurRetrait } = await supabase.rpc('retirer_immobilisation', { p_immobilisation_id: i.id })
-      if (erreurRetrait) setError(`Le bien n’a pas pu être retiré : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+      if (erreurRetrait) setError(echecDuGeste(`Le bien n’a pas pu être retiré`, erreurRetrait, 'raison inconnue'))
       await load()
     } finally {
       ecritureEnCours.current = false
@@ -591,7 +591,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         ...(CUMUL_REPRIS_PREVU ? champsDuCumulRepris(bienRepris.cumulRepris, ouverture) : {}),
       })
       if (erreurInscription) {
-        setError(`Le bien repris n’a pas pu être inscrit : ${messageErreur(erreurInscription, 'raison inconnue')}`)
+        setError(echecDuGeste(`Le bien repris n’a pas pu être inscrit`, erreurInscription, 'raison inconnue'))
         return
       }
       setError(null)
@@ -677,7 +677,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
       }
       const { data: modifie, error: erreurModification } = await requete.select('id').maybeSingle()
       if (erreurModification) {
-        setError(`Le bien n’a pas pu être modifié : ${messageErreur(erreurModification, 'raison inconnue')}`)
+        setError(echecDuGeste(`Le bien n’a pas pu être modifié`, erreurModification, 'raison inconnue'))
         return
       }
       if (!modifie) {

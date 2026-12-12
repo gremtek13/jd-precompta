@@ -6,6 +6,7 @@ import { formatUsd } from '../../lib/coutsApi'
 import { AVERTISSEMENT_CONSOMMATION_NON_NOTEE, CONSOMMATION_TENUE_PAR_LA_FONCTION } from '../../lib/consommationDeLAssistant'
 import { MOTS_DES_ERREURS_DE_L_ASSISTANT, historiqueEnvoye, messageDErreurDeLAssistant, refusDeLaQuestion } from '../../lib/assistantDuNavigateur'
 import { lireTout } from '../../lib/lectureComplete'
+import { COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { messageErreur } from '../../lib/messageErreur'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EntetePanneau } from '../../components/PanneauDroit'
@@ -246,7 +247,10 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
       const { count: retires, error: erreurRetrait } = await supabase.from('agent_conversations').delete({ count: 'exact' }).eq('dossier_id', dossierId).eq('conversation_id', id)
       const error = erreurRetrait ?? ((retires ?? 0) > 0 ? null : AUCUNE_LIGNE_RETIREE)
       if (error) {
-        window.alert(`Cette conversation n'a pas pu être supprimée : ${error.message}\n\nElle est toujours lisible par le cabinet.`)
+        // Une coupure : l'issue est inconnue, « toujours lisible » serait peut-être faux (12/12/2026).
+        window.alert(estUneCoupureDuReseau(error)
+          ? COUPURE_AVANT_LA_REPONSE
+          : `Cette conversation n'a pas pu être supprimée : ${messageErreur(error, 'refus de la base')}\n\nElle est toujours lisible par le cabinet.`)
         return
       }
       setTous((prev) => prev.filter((m) => m.conversation_id !== id))

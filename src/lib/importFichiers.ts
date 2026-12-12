@@ -1,3 +1,4 @@
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { cleDuFichierDepose } from './cleDuFichier'
@@ -163,7 +164,9 @@ export async function importerFichierDossier(params: {
         throw new Error(`${messageErreur(error, 'refus de la base')} ; ${fichierLaisseAuCabinet('reste', 1)}`)
       }
       console.error(`[importFichiers] la base n'a pas rendu de refus : le fichier ${path} n'est pas retiré, sa ligne a peut-être été écrite`)
-      throw new Error(`${messageErreur(error, "l'enregistrement n'a rien rendu")} ; ${fichierLaisseAuCabinet('incertain', 1)}`)
+      // Une coupure : la suite dit déjà l'issue inconnue, la phrase longue de `messageErreur` la redirait.
+      const raison = estUneCoupureDuReseau(error) ? CONNEXION_COUPEE : messageErreur(error, "l'enregistrement n'a rien rendu")
+      throw new Error(`${raison} ; ${fichierLaisseAuCabinet('incertain', 1)}`)
     }
     hashsConnus.add(hash)
     return data.id as string

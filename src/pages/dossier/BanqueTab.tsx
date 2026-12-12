@@ -110,7 +110,7 @@ import PanneauDroit, { EntetePanneau } from '../../components/PanneauDroit'
 import ConnexionBancaireCard from './ConnexionBancaireCard'
 import { usePanneauDroit } from '../../lib/panneauDroit'
 import FicheMouvement from './FicheMouvement'
-import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { typo } from '../../lib/typographie'
 import {
   ACCES_DU_RELEVE_EN_COURS, AIDE_FILTRE_PROPOSES, ENVOIS_EN_COURS, LIBELLE_FILTRE_PROPOSES, PASTILLE_PROPOSE, etatDuFiltreProposes,
@@ -891,7 +891,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     try {
       if (await ecrire()) await load()
     } catch (err) {
-      window.alert(`L'opération n'a pas pu aller à son terme : ${messageErreur(err, 'raison inconnue')}`)
+      window.alert(echecDuGeste(`L'opération n'a pas pu aller à son terme`, err))
       await load()
     } finally {
       ecritureEnCours.current = false
@@ -912,7 +912,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     await sousVerrou(setActionMouvementEnCours, async () => {
       const { error } = await supabase.rpc('ecrire_precision_mouvement', argumentsDeLaPrecision(dossierId, ligneId, texte))
       if (error) {
-        window.alert(`La question n’a pas été enregistrée : ${messageErreur(error, 'raison inconnue')}`)
+        window.alert(echecDuGeste(`La question n’a pas été enregistrée`, error, 'raison inconnue'))
         return false
       }
       ecrite = true
@@ -987,7 +987,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   async function ecarterLaProposition(propositionId: string) {
     await sousVerrou(setActionMouvementEnCours, async () => {
       const { error } = await supabase.rpc('retirer_proposition', argumentsDeRetirer(dossierId, propositionId))
-      if (error) window.alert(`La proposition n’a pas été écartée : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`La proposition n’a pas été écartée`, error, 'raison inconnue'))
       return true
     })
   }
@@ -1018,7 +1018,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (!window.confirm(gestes.classement.confirmation)) return
     await sousVerrou(setActionMouvementEnCours, async () => {
       const { error } = await supabase.rpc('classer_mouvement_par_encaissements', { p_dossier_id: dossierId, p_ligne_bancaire_id: ligne.id })
-      if (error) window.alert(`Le mouvement n’a pas été classé par ses encaissements : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`Le mouvement n’a pas été classé par ses encaissements`, error, 'raison inconnue'))
       return true
     })
   }
@@ -1029,7 +1029,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (!window.confirm(gestes.retrait.confirmation)) return
     await sousVerrou(setActionMouvementEnCours, async () => {
       const { error } = await supabase.rpc('retirer_classement_par_encaissements', { p_dossier_id: dossierId, p_ligne_bancaire_id: ligne.id })
-      if (error) window.alert(`Le classement n’a pas été retiré : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`Le classement n’a pas été retiré`, error, 'raison inconnue'))
       return true
     })
   }
@@ -1044,7 +1044,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       const { error } = await supabase.rpc('rattacher_mouvement_encaissement', {
         p_dossier_id: dossierId, p_encaissement_id: candidat.id, p_ligne_bancaire_id: ligne.id,
       })
-      if (error) window.alert(`L’encaissement n’a pas été rattaché : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`L’encaissement n’a pas été rattaché`, error, 'raison inconnue'))
       return true
     })
   }
@@ -1078,7 +1078,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     await sousVerrou(setActionMouvementEnCours, async () => {
       const { data, error } = await supabase.from('precisions_mouvements').delete()
         .eq('id', messageId).eq('dossier_id', dossierId).select('id').maybeSingle()
-      if (error) window.alert(`Le message n’a pas été supprimé : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`Le message n’a pas été supprimé`, error, 'raison inconnue'))
       else if (!data) window.alert('Rien n’a été supprimé : le message n’existe plus, ou n’est pas un message de ce dossier.')
       return true
     })
@@ -1147,7 +1147,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // il ne s'écrase pas, et la relecture montre ce qu'il est devenu.
     const { data: ecrites, error } = await supabase.from('lignes_bancaires').update({ statut: 'rapprochee', piece_id: pieceId })
       .eq('id', ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement n'a pas pu être enregistré`, error)); return true }
     if (ecrites == null) {
       window.alert('Le rapprochement n’a pas été enregistré : ce mouvement n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran).')
       return true
@@ -1185,7 +1185,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_cotisation_id: cotisation.id,
       p_ecritures: ecritureDeLaCotisation(ligne, cotisation, modele.mode, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement n'a pas pu être enregistré`, error)); return true }
     return true
   }
 
@@ -1206,13 +1206,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // rupture de la piste d'audit, et un prélèvement compté dans la trésorerie d'un mouvement à traiter.
     if (ligne?.prelevement_personnel) {
       const { error } = await supabase.rpc('retirer_virement_personnel', { p_ligne_bancaire_id: ligneId })
-      if (error) { window.alert(`Le mouvement personnel n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
+      if (error) { window.alert(echecDuGeste(`Le mouvement personnel n'a pas pu être remis à traiter`, error)); return true }
       return true
     }
     // Une échéance de cotisation part avec son écriture, par la base, pour la même raison.
     if (ligne?.cotisation_id) {
       const { error } = await supabase.rpc('retirer_rapprochement_cotisation', { p_ligne_bancaire_id: ligneId })
-      if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
+      if (error) { window.alert(echecDuGeste(`Le rapprochement n'a pas pu être annulé`, error)); return true }
       return true
     }
     // Le mouvement n'est plus dans le relevé lu : rien ne dit ce qu'il porte, rien ne part.
@@ -1227,7 +1227,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       supabase.from('lignes_bancaires').update({ statut: 'non_rapprochee', piece_id: null, prelevement_personnel: false }).eq('id', ligneId),
       { statut: ligne.statut, piece_id: ancienPieceId }, ['statut', 'piece_id'],
     ).select('id').maybeSingle()
-    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être remis à traiter`, error)); return true }
     if (!remis) { window.alert(MOUVEMENT_CHANGE_DEPUIS); return true }
     // Ici l'échec compte double : l'annulation est enregistrée mais la contrepartie banque reste,
     // donc une écriture de paiement subsiste pour un mouvement qui n'est plus rapproché.
@@ -1270,7 +1270,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ecritures: ecritureDuMouvement(ligne, categorie.compte_comptable, taux, duMouvement.plan),
       p_taux_tva: taux,
     })
-    if (error) { window.alert(`L'affectation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`L'affectation n'a pas pu être enregistrée`, error)); return true }
     const sens = sensDuMouvement(ligne)
     if (motifRegle !== null && sens && !refusMotif(motifRegle) && !reglesAffectationIncompletes) {
       const { error: erreurRegle } = await supabase.from('regles_affectation_bancaire').upsert(
@@ -1299,7 +1299,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     await sousVerrou(() => {}, async () => {
       const { data: retire, error: erreurRetrait } = await supabase.from('regles_affectation_bancaire').delete().eq('id', regle.id).select('id').maybeSingle()
       const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-      if (error) window.alert(`La règle n'a pas pu être retirée : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`La règle n'a pas pu être retirée`, error))
       return true
     })
   }
@@ -1309,7 +1309,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // `lignes_bancaires_affectation_rapprochee` la refuserait de toute façon.
   async function retirerAffectation(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_affectation_mouvement_bancaire', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`L'affectation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`L'affectation n'a pas pu être annulée`, error)); return true }
     return true
   }
 
@@ -1329,7 +1329,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_compte: compte,
       p_ecritures: ecritureDuCompteDeBilan(ligne, compte, duMouvement.plan),
     })
-    if (error) { window.alert(`Le mouvement n'a pas pu être écrit au compte ${compte} : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être écrit au compte ${compte}`, error)); return true }
     return true
   }
 
@@ -1362,7 +1362,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Le compte et son écriture partent ENSEMBLE, par la base.
   async function retirerCompteBilan(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_mouvement_compte_bilan', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être remis à traiter`, error)); return true }
     return true
   }
 
@@ -1383,14 +1383,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_declaration_id: declaration.id,
       p_ecriture: ecritureDuPaiementTva(ligne, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement n'a pas pu être enregistré`, error)); return true }
     return true
   }
 
   // Le lien et son écriture partent ENSEMBLE, par la base.
   async function retirerDeclarationTva(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_rapprochement_declaration_tva', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement n'a pas pu être annulé`, error)); return true }
     return true
   }
 
@@ -1414,14 +1414,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_assurance: d.assurance,
       p_ecritures: ecritureDeLEcheance(ligne, d, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement de l'emprunt n'a pas pu être enregistré`, error)); return true }
     return true
   }
 
   // Le rapprochement et son écriture partent ENSEMBLE, par la base.
   async function retirerEmprunt(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_echeance_emprunt', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le rapprochement de l'emprunt n'a pas pu être annulé`, error)); return true }
     return true
   }
 
@@ -1445,14 +1445,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       })),
       p_ecritures: ecriture,
     })
-    if (error) { window.alert(`La ventilation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`La ventilation n'a pas pu être enregistrée`, error)); return true }
     return true
   }
 
   // La ventilation, ses parts et son écriture partent ENSEMBLE, par la base.
   async function retirerVentilation(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_ventilation_mouvement_bancaire', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`La ventilation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`La ventilation n'a pas pu être annulée`, error)); return true }
     return true
   }
 
@@ -1480,7 +1480,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ligne_bancaire_id: ligne.id,
       p_parts: parts.map((part) => ({ piece_id: part.piece_id, montant: part.montant })),
     })
-    if (error) { window.alert(`Le règlement groupé n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le règlement groupé n'a pas pu être enregistré`, error)); return true }
 
     const echecs: string[] = []
     // La base vient de retirer les écritures de ce mouvement : les pièces qu'il réglait AVANT retournent
@@ -1524,7 +1524,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     }
     const reglees = reglements.flatMap((r) => (r.ligne_bancaire_id === ligneId && r.piece_id ? [r.piece_id] : []))
     const { error } = await supabase.rpc('retirer_reglement_groupe', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le règlement groupé n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le règlement groupé n'a pas pu être annulé`, error)); return true }
     try {
       await rendreAuxDatesDeFacture(pieces.filter((p) => reglees.includes(p.id)), modele, banquesDesMouvements)
     } catch (err) {
@@ -1544,7 +1544,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   async function ignorer(ligneId: string): Promise<boolean> {
     const { data: ecrite, error } = await supabase.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null })
       .eq('id', ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
-    if (error) { window.alert(`Le mouvement n'a pas pu être ignoré : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être ignoré`, error)); return true }
     if (ecrite == null) {
       window.alert('Le mouvement n’a pas été ignoré : il n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran). Rien n’y a été écrit.')
       return true
@@ -1569,7 +1569,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ligne_bancaire_id: ligne.id,
       p_ecritures: ecritureDuVirementPersonnel(ligne, duMouvement),
     })
-    if (error) { window.alert(`Le mouvement n'a pas pu être classé en mouvement personnel : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (error) { window.alert(echecDuGeste(`Le mouvement n'a pas pu être classé en mouvement personnel`, error)); return true }
     return true
   }
 
@@ -1640,7 +1640,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       parSens ? { dossier_id: dossierId, motif: motifNormalise, sens } : { dossier_id: dossierId, motif: motifNormalise },
     )
     if (error) {
-      window.alert(`La règle n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`)
+      window.alert(echecDuGeste(`La règle n'a pas pu être enregistrée`, error))
       return true
     }
 
@@ -1680,7 +1680,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       const erreurRetrait = erreurDuRetrait ?? (retiree ? null : AUCUNE_LIGNE_RETIREE)
       // Refusé, le retrait se DIT : la règle resterait active, et continuerait d'ignorer les prochains mouvements
       // importés que l'opérateur croit désormais à traiter.
-      if (erreurRetrait) window.alert(`La règle n’a pas pu être retirée : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}`)
+      if (erreurRetrait) window.alert(finDePhrase(echecDuGeste(`La règle n’a pas pu être retirée`, erreurRetrait, 'refus de la base')))
       return true
     })
   }

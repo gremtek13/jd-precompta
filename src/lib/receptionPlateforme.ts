@@ -1,3 +1,4 @@
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { supabase } from './supabase'
 import { extraireErreurFonction } from './invokeErreur'
 import { messageErreur } from './messageErreur'
@@ -598,7 +599,8 @@ export async function importerFlux(ctx: ContexteImport, flux: FluxVu): Promise<I
       console.error(`[receptionPlateforme] la base n'a pas rendu de refus : ${fichiers.join(', ')} non retiré(s), la pièce a peut-être été écrite`)
       return {
         statut: 'echec', flux, definitif: false,
-        message: avecLeFichierLaisse(messageErreur(error, 'La pièce n’a pas pu être enregistrée.'),
+        // Une coupure : la suite dit déjà l'issue inconnue ; « n'a pas pu être enregistrée » la contredirait.
+        message: avecLeFichierLaisse(estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : messageErreur(error, 'La pièce n’a pas pu être enregistrée.'),
           fichierLaisseAuCabinet('incertain', fichiers.length)),
       }
     }

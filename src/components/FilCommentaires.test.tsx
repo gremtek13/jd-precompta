@@ -1,4 +1,5 @@
 import { act, render, screen } from '@testing-library/react'
+import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FilCommentaires from './FilCommentaires'
 import type { PieceCommentaire } from '../lib/types'
@@ -127,6 +128,27 @@ describe('FilCommentaires — retrait d’un commentaire', () => {
     expect(screen.getByText(/row-level security policy/)).toBeTruthy()
     // Le plus important des deux : prévenu, le parent retirerait de l'écran un commentaire qui est
     // toujours en base — et personne ne le saurait avant le prochain rechargement.
+    expect(prevenu).toEqual([])
+  })
+
+  // UNE CONNEXION COUPÉE (12/12/2026) : la suppression a pu partir ; « n'a pas été retiré » serait peut-être faux. La phrase dit
+  // l'issue inconnue, sans l'anglais du moteur, et le parent n'est pas prévenu (rien n'est sûr).
+  it('une connexion coupée dit l’issue inconnue, jamais « n’a pas été retiré » ni l’anglais du moteur', async () => {
+    faux.echec = COUPURE_AVANT_LA_REPONSE
+    const prevenu: string[] = []
+    render(
+      <FilCommentaires
+        dossierId="dossier-de-test"
+        cible={{ type: 'piece', id: 'p1' }}
+        commentaires={DEUX}
+        estCabinet
+        onAjout={() => {}}
+        onSuppression={(id) => prevenu.push(id)}
+      />,
+    )
+    await act(async () => { screen.getAllByRole('button', { name: 'Retirer' })[0].click() })
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
+    expect(screen.queryByText(/pas été retiré|Failed to fetch|Load failed/)).toBeNull()
     expect(prevenu).toEqual([])
   })
 

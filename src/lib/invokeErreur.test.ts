@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { MORCEAU_NON_CHARGE } from './coupureDuReseau'
 import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
 import { MOTS_DES_REFUS_DES_FONCTIONS, extraireErreurFonction } from './invokeErreur'
 
@@ -125,6 +126,13 @@ describe('un refus sans phrase de la fonction se dit en français, par sa cause'
   it('une connexion perdue, sans réponse, se dit comme telle', async () => {
     expect(await extraireErreurFonction(new FunctionsFetchError(new TypeError('Failed to fetch')), 'repli'))
       .toBe(MOTS_DES_REFUS_DES_FONCTIONS.reseau)
+  })
+
+  it('une coupure levée hors de supabase-js, ou un morceau non chargé : jamais le repli qui affirmerait « n’a pas été »', async () => {
+    expect(await extraireErreurFonction(new TypeError('Load failed'), 'Le paiement n’a pas été enregistré.')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.reseau)
+    expect(await extraireErreurFonction({ message: 'TypeError: Failed to fetch' }, 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.reseau)
+    expect(await extraireErreurFonction(new TypeError('Failed to fetch dynamically imported module: x.js'), 'repli')).toBe(MORCEAU_NON_CHARGE)
+    expect(MOTS_DES_REFUS_DES_FONCTIONS.reseau).toMatch(/peut-être abouti/)
   })
 
   it('jamais l’anglais du client Supabase, sur aucune des formes', async () => {

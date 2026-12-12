@@ -9,7 +9,7 @@ import { supabase } from '../../lib/supabase'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture } from '../../lib/motifAuClient'
 import { ajouterMois, anneeDe, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
@@ -379,7 +379,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       if (error) {
         window.alert('code' in error && error.code === '23503'
           ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annulez d’abord ces rapprochements dans Banque.`
-          : `L’emprunt n’a pas pu être supprimé : ${messageErreur(error, 'raison inconnue')}`)
+          : echecDuGeste(`L’emprunt n’a pas pu être supprimé`, error))
       }
       await load()
     } finally {
@@ -1201,7 +1201,7 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         updated_at: new Date().toISOString(),
       }, { onConflict: 'dossier_id' })
       if (error) {
-        setErreur(error.message)
+        setErreur(messageErreur(error))
         return
       }
       onSaved()
@@ -1381,7 +1381,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
         error = erreurCreation
       }
       if (error) {
-        setErreur(error.message)
+        setErreur(messageErreur(error))
         return
       }
       if (!ecrit) {

@@ -1087,7 +1087,7 @@ describe('CotisationsTab — les bornes du seau', () => {
     expect(faux.envois).toHaveLength(2)
     expect(faux.retraits).toHaveLength(1)
     expect(document.querySelector('.error-text')?.textContent)
-      .toMatch(/Failed to fetch\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
+      .toMatch(/^La connexion à internet s’est coupée\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
   })
 
   // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.

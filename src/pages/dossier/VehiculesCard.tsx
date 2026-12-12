@@ -13,7 +13,7 @@ import {
   dateDuForfait, forfaitsDuCadre7, forfaitsEnDefaut, nomDuVehicule, type EtatForfait, type ForfaitDuVehicule,
 } from '../../lib/forfaitKilometrique'
 import { compteDuDirigeant } from '../../lib/virementPersonnel'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import type { ANouveau, EcritureBrouillon, VehiculeDossier } from '../../lib/types'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -305,7 +305,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       // Les modifications déjà parties s'achèvent d'abord : le retrait ne croise pas l'écriture d'un champ de la ligne.
       await fileDesModifications.current
       const { error } = await supabase.rpc('retirer_vehicule', { p_vehicule_id: v.id })
-      setErreur(error ? `Le véhicule n’a pas pu être retiré : ${messageErreur(error, 'raison inconnue')}` : null)
+      setErreur(error ? echecDuGeste(`Le véhicule n’a pas pu être retiré`, error, 'raison inconnue') : null)
       await charger()
     } finally {
       ecritureEnCours.current = false

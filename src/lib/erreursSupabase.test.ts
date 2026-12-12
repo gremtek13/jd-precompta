@@ -194,3 +194,82 @@ describe('et rien de NU n’est levé dans une Edge Function', () => {
     expect(levesNues('  throw erreurDeja\n')).toHaveLength(1)
   })
 })
+
+// LE MESSAGE BRUT D'UNE ERREUR NE S'AFFICHE PAS (12/12/2026). Huit relectures d'écran du même jour ont trouvé « TypeError: Failed to
+// fetch », « Load failed », « NetworkError when attempting to fetch resource » affichés au cabinet ou au praticien : l'écran recopiait
+// `error.message`, ou `String(err)`, au lieu de passer par `messageErreur`, `extraireErreurFonction` ou une phrase de
+// `lib/coupureDuReseau.ts`, qui traduisent une connexion coupée (et un morceau de l'application non chargé) à la source. D'où ce
+// contrôle : dans `src/` (hors des tests et de leurs fabriques), aucune lecture du message d'une variable d'erreur — `e`, `ex`, `err`,
+// `error`, `erreur`, ou un nom qui finit en `Error`, `Err`, `Erreur` —, ni `String(err)`, ni `${err}`, sauf là où le texte ne
+// s'affiche pas tel quel, reconnu à la ligne :
+//   - `throw new Error(…)` : le texte composé est relevé par un `catch` qui le passe à `messageErreur`, qui y remplace le fragment du
+//     moteur (`remplacerLaCoupure`) ;
+//   - un journal (`console.…`) ;
+//   - une comparaison (`===`, `!==`, `.includes(`, `.startsWith(`, `.test(…)`, `typeof`) : le message décide, il ne s'affiche pas.
+// Toute autre ligne est inscrite ci-dessous, par fichier, avec sa raison et son NOMBRE ; un fichier qu'un autre chantier édite le
+// même jour garde la sienne « À CORRIGER ».
+const LECTURE_DU_MESSAGE_BRUT = new RegExp(
+  String.raw`(?<![\w.$?])(?:e|ex|err|erreur|error|[A-Za-z]*(?:Error|Err|Erreur))\??\.message\b`
+    + String.raw`|\bString\((?:e|ex|err|erreur|error|[A-Za-z]*(?:Error|Err|Erreur))\)`
+    + String.raw`|\$\{(?:e|ex|err|erreur|error)\}`,
+  'g',
+)
+const LIGNES_QUI_N_AFFICHENT_PAS = [
+  /\bthrow new Error\(/, /\bconsole\.\w+\(/, /\.message\s*[!=]==/, /[!=]==\s*[\w?.]+\.message\b/,
+  /\.message\.(?:includes|startsWith|endsWith)\(/, /\.test\([^)]*\.message/, /typeof\s+[\w?.]+\.message/,
+]
+
+function messagesBruts(texte: string): number {
+  return texte.split('\n')
+    .filter((ligne) => !/^\s*(\/\/|\*|\/\*)/.test(ligne))
+    .filter((ligne) => !LIGNES_QUI_N_AFFICHENT_PAS.some((m) => m.test(ligne)))
+    .reduce((n, ligne) => n + (ligne.match(LECTURE_DU_MESSAGE_BRUT)?.length ?? 0), 0)
+}
+
+const MESSAGES_BRUTS_ADMIS: Record<string, { nombre: number; raison: string }> = {
+  'src/lib/copieDesFichiersLecture.ts': { nombre: 2, raison: '`LecturePartielle` et `PlafondAtteint`, classes du module, portent une phrase française ; le reste passe `messageErreur`' },
+  'src/lib/lectureComplete.ts': { nombre: 1, raison: 'le refus RENDU par la base ; la coupure est traduite dans la même expression (`COUPURE_D_UNE_LECTURE`)' },
+  'src/lib/paiementParLaCaisseEcran.ts': { nombre: 1, raison: 'un texte confronté aux gabarits des refus de la base, jamais affiché' },
+  'src/lib/pieceCiteeParUneEcritureLibre.ts': { nombre: 1, raison: 'un texte confronté au refus de la garde, jamais affiché' },
+  'src/lib/receptionParLeClient.ts': { nombre: 1, raison: '`erreur` est la chaîne rendue par `extraireErreurFonction`, déjà en français' },
+  'src/lib/statutsLus.ts': { nombre: 2, raison: '`erreur` est la phrase de la fonction (une chaîne), déjà en français' },
+  'src/pages/dossier/AlerteHausseDuChiffreDAffaires.tsx': { nombre: 1, raison: 'l’état de l’écran, dont le message est composé par le module ou par `messageErreur`' },
+  // À CORRIGER : écrans qu'un autre chantier édite le 12/12/2026 ; leur ligne passera `messageErreur` après lui.
+  'src/pages/ClientInformations.tsx': { nombre: 1, raison: 'À CORRIGER : `setError(erreur.message)`' },
+  'src/pages/EquipePage.tsx': { nombre: 1, raison: 'À CORRIGER : `window.alert(error.message)`' },
+  'src/pages/dossier/PiecesTab.tsx': { nombre: 2, raison: 'À CORRIGER : `window.alert(error.message)` ; et `e.message` d’un échec du lot, composé par `messageErreur`' },
+  'src/pages/dossier/DocumentsTab.tsx': { nombre: 3, raison: 'À CORRIGER : `insertError?.message` ; `e.message` d’un échec du lot et `${erreur}` du texte lu, composés par `messageErreur`' },
+}
+
+describe('le message brut d’une erreur ne s’affiche pas : il passe `messageErreur` ou ses sœurs', () => {
+  const fichiers = sources('src').filter((f) => !f.startsWith(join('src', 'test')))
+
+  it('chaque lecture du message brut est inscrite, au nombre près', () => {
+    const vus: Record<string, number> = {}
+    for (const f of fichiers) {
+      const n = messagesBruts(readFileSync(f, 'utf8'))
+      if (n > 0) vus[f] = n
+    }
+    expect(vus).toEqual(Object.fromEntries(Object.entries(MESSAGES_BRUTS_ADMIS).map(([f, a]) => [f, a.nombre])))
+  })
+
+  it('le balayage atteint les écrans — sinon « rien d’inscrit de plus » ne voudrait rien dire', () => {
+    expect(fichiers.length).toBeGreaterThanOrEqual(500)
+    const passages = fichiers.reduce((n, f) => n + (readFileSync(f, 'utf8').match(/\bmessageErreur\(/g)?.length ?? 0), 0)
+    expect(passages).toBeGreaterThanOrEqual(300)
+  })
+
+  it('il voit les formes qui affichaient l’anglais, et laisse ce qui n’affiche pas — défaut PLANTÉ', () => {
+    expect(messagesBruts('        setErreur(error.message)')).toBe(1)
+    expect(messagesBruts('      window.alert(`Refusé : ${err.message}`)')).toBe(1)
+    expect(messagesBruts('  return { erreur: insertError?.message ?? null }')).toBe(1)
+    expect(messagesBruts('    setErreur(String(err))')).toBe(1)
+    expect(messagesBruts('    setErreur(`Échec : ${e}`)')).toBe(1)
+    expect(messagesBruts('    setErreur(messageErreur(error))')).toBe(0)
+    expect(messagesBruts('  if (error) throw new Error(error.message)')).toBe(0)
+    expect(messagesBruts("  if (error) console.warn('raté :', error.message)")).toBe(0)
+    expect(messagesBruts("  if (erreur.message === REFUS) return null")).toBe(0)
+    expect(messagesBruts('    {p.erreur.message}')).toBe(0)
+    expect(messagesBruts('    // setErreur(error.message)')).toBe(0)
+  })
+})

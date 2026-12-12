@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import SourceDesVentesCard, { type ReglageRendu } from './SourceDesVentesCard'
@@ -285,7 +286,7 @@ describe('la bascule', () => {
     monter()
     const bouton = await screen.findByRole('button', { name: LIBELLE_BASCULER })
     await act(async () => { fireEvent.click(bouton) })
-    expect(screen.getByText('Failed to fetch')).toBeTruthy()
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
     faux.leve = null
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_BASCULER })) })
     expect(faux.ecritures).toHaveLength(2)

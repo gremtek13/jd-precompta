@@ -349,7 +349,7 @@ export default function InformationsTab({
         vehiculeType, vehiculeLibelle, joursTravailles, ticketsRestaurant, chequesVacances, notes,
       }, informationsLues)
       if (erreur) {
-        setError(erreur.message)
+        setError(messageErreur(erreur))
         // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
         // Attendue sous le verrou : un second envoi ne part que de la ligne relue.
         if (erreur.changee) await load(true)

@@ -12,7 +12,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { LIBELLES_COMPTES } from '../../lib/comptes'
 import type { ModeleComptable } from '../../lib/engagement'
 import { compteDuDirigeant, ecritureDuVirementPersonnel, virementsPersonnelsAEcrire } from '../../lib/virementPersonnel'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { dateFigee } from '../../lib/validationExercice'
 import { useDerniereLecture } from '../../lib/derniereLecture'
@@ -139,7 +139,7 @@ export default function VirementsTab({ dossierId, modele }: { dossierId: string;
     setEnCours(true)
     try {
       const { error } = await supabase.rpc('retirer_virement_personnel', { p_ligne_bancaire_id: ligneId })
-      if (error) window.alert(`Le virement n’a pas pu être retiré : ${messageErreur(error, 'raison inconnue')}`)
+      if (error) window.alert(echecDuGeste(`Le virement n’a pas pu être retiré`, error, 'raison inconnue'))
       await load()
     } finally {
       ecritureEnCours.current = false
