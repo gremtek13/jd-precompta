@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from './coupureDuReseau'
+import { COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau, gesteDuCabinetCoupe, remplacerLaCoupure } from './coupureDuReseau'
+import { messageErreur } from './messageErreur'
 import { GESTE_PEUT_ETRE_ENREGISTRE, issueDuGesteRefuse, refusDuGesteDeCaisse } from './caisseClient'
 
 // UNE CONNEXION COUPÉE, DITE EN FRANÇAIS (relecture adverse de l'espace du praticien, 12/12/2026) : reconnue aux seuls messages des
@@ -20,6 +21,24 @@ describe('estUneCoupureDuReseau', () => {
     expect(estUneCoupureDuReseau({ message: 'Ta caisse passerait sous zéro le 12/03/2026.', code: 'P0001' })).toBe(false)
     expect(estUneCoupureDuReseau(null)).toBe(false)
     expect(estUneCoupureDuReseau({})).toBe(false)
+  })
+})
+
+describe('la coupure, à la source (12/12/2026)', () => {
+  it('reste reconnue après sa traduction par messageErreur, recomposée dans une autre erreur', () => {
+    const recomposee = new Error(`Vérification des doublons impossible : ${messageErreur(new TypeError('Load failed'))}`)
+    expect(estUneCoupureDuReseau(recomposee)).toBe(true)
+    expect(estUneCoupureDuReseau(new Error(`Lecture impossible : ${COUPURE_D_UNE_LECTURE}`))).toBe(true)
+  })
+  it('un morceau de l’application non chargé n’est pas une coupure : il a sa phrase', () => {
+    expect(estUneCoupureDuReseau(new TypeError('Failed to fetch dynamically imported module: x.js'))).toBe(false)
+  })
+  it('remplacerLaCoupure ne touche qu’au fragment du moteur', () => {
+    expect(remplacerLaCoupure('TypeError: Load failed')).toBe(COUPURE_AVANT_LA_REPONSE)
+    expect(remplacerLaCoupure('NetworkError when attempting to fetch resource.')).toBe(COUPURE_AVANT_LA_REPONSE)
+    expect(remplacerLaCoupure('Taux de change illisibles : TypeError: Failed to fetch'))
+      .toMatch(/^Taux de change illisibles : la connexion à internet s’est coupée avant la réponse — /)
+    expect(remplacerLaCoupure('duplicate key value')).toBe('duplicate key value')
   })
 })
 

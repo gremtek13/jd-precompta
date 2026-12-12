@@ -148,7 +148,7 @@ export async function lireTexteOcrDuDocument(
     .select('texte')
     .eq('document_id', documentId)
     .maybeSingle()
-  return { texte: texteOcrExploitable(data?.texte), erreur: error?.message ?? null }
+  return { texte: texteOcrExploitable(data?.texte), erreur: error ? messageErreur(error) : null }
 }
 
 async function texteOcrDe(cible: CibleTexteOcr): Promise<string | null> {

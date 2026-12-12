@@ -3,7 +3,7 @@ import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { estOuvert } from '../../lib/modulesDuCabinet'
 import { supabase } from '../../lib/supabase'
 import { typo } from '../../lib/typographie'
-import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, finDePhrase } from '../../lib/messageErreur'
 import type { ModeleComptable } from '../../lib/engagement'
 import { prochainesEcheancesDeLaDas2 } from '../../lib/etatDas2'
 import { ca3AuCalendrierDuCabinet, dateDuCalendrier, jourDImminence } from '../../lib/ca3AuCalendrierDuCabinet'
@@ -226,7 +226,7 @@ export default function ChecklistTab({
       const { data: cochee, error: erreurCoche } = await supabase.from('informations_dossier').update({ [champ]: !info[champ] })
         .eq('id', info.id).eq(champ, info[champ]).select('id').maybeSingle()
       // Refusée, la coche se DIT : la relecture la remet comme avant, et sans un mot on croirait le justificatif noté.
-      if (erreurCoche) window.alert(`Ce justificatif n’a pas pu être marqué : ${finDePhrase(messageErreur(erreurCoche, 'refus de la base'))}`)
+      if (erreurCoche) window.alert(finDePhrase(echecDuGeste(`Ce justificatif n’a pas pu être marqué`, erreurCoche, 'refus de la base')))
       else if (!cochee) window.alert(COCHE_CHANGEE_DEPUIS)
       await load(true)
     } finally {

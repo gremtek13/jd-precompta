@@ -298,7 +298,7 @@ describe('importerFichierDossier', () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       await expect(importer('facture.pdf')).rejects.toMatchObject({
-        message: 'Failed to fetch ; faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré',
+        message: 'la connexion à internet s’est coupée ; faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré',
       })
       expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
     } finally {

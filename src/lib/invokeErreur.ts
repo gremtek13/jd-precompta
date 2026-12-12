@@ -1,3 +1,6 @@
+import { estUneCoupureDuReseau, MORCEAU_NON_CHARGE } from './coupureDuReseau'
+import { estUnMorceauPerime } from './morceauPerime'
+
 // supabase-js ne remplit JAMAIS `data` sur une réponse non-2xx d'une Edge Function (voir
 // @supabase/functions-js, FunctionsClient : `if (!response.ok) throw new FunctionsHttpError(response)`
 // se produit AVANT toute lecture du corps de la réponse) — contrairement à ce qu'un certain nombre
@@ -30,7 +33,7 @@ export type NatureDuRefus = 'session' | 'reseau' | 'delai' | 'frequence' | 'indi
 
 export const MOTS_DES_REFUS_DES_FONCTIONS: Readonly<Record<NatureDuRefus, string>> = {
   session: 'La session a expiré : il faut se reconnecter, puis recommencer.',
-  reseau: 'Le serveur n’a pas pu être joint : la connexion à Internet est peut-être coupée. Il faut la vérifier, puis recommencer.',
+  reseau: 'La connexion à internet s’est coupée, ou le serveur n’a pas pu être joint : l’opération a peut-être abouti, il faut le vérifier avant de recommencer.',
   delai: 'Le serveur n’a pas répondu à temps : l’opération a pu aboutir quand même, il faut le vérifier avant de recommencer.',
   frequence: 'Trop de demandes en peu de temps : il faut patienter une minute avant de recommencer.',
   indisponible: 'Le service est momentanément indisponible : il faut réessayer dans un instant.',
@@ -83,6 +86,11 @@ export async function extraireErreurFonction(
   // Sans réponse : la requête n'est pas partie, ou rien n'est revenu (`FunctionsFetchError`, reconnue à son nom : le module
   // n'importe pas supabase-js, et une valeur d'une autre copie du paquet échapperait à `instanceof`).
   if (error && typeof error === 'object' && (error as { name?: unknown }).name === 'FunctionsFetchError') return mots.reseau
+  // Une coupure levée hors de supabase-js (« TypeError: Failed to fetch » en lisant la réponse) se dit comme la connexion perdue,
+  // jamais par le repli de l'appelant (« … n'a pas été enregistré », que l'issue inconnue contredirait) ; un morceau de
+  // l'application qui n'a pas pu être chargé a sa phrase (12/12/2026).
+  if (estUnMorceauPerime(error)) return MORCEAU_NON_CHARGE
+  if (estUneCoupureDuReseau(error)) return mots.reseau
   return repli
 }
 

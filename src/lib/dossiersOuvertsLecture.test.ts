@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { garderLesDossiersOuverts, lireLesAccesDuCompte, lireLOuverture } from './dossiersOuvertsLecture'
 
@@ -95,7 +96,7 @@ describe('lireLesAccesDuCompte', () => {
 
   it('une requête qui lève tombe du même côté, sans rejeter', async () => {
     faux.leveAcces = new Error('Failed to fetch')
-    expect(await lireLesAccesDuCompte('u-equipe')).toEqual({ illisibles: 'Failed to fetch' })
+    expect(await lireLesAccesDuCompte('u-equipe')).toEqual({ illisibles: COUPURE_AVANT_LA_REPONSE })
   })
 })
 
@@ -126,7 +127,7 @@ describe('lireLOuverture', () => {
 
   it('une requête qui lève tombe du même côté, sans rejeter', async () => {
     faux.leveOuverture = new Error('Failed to fetch')
-    expect(await lireLOuverture('d1')).toEqual({ illisible: 'Failed to fetch' })
+    expect(await lireLOuverture('d1')).toEqual({ illisible: COUPURE_AVANT_LA_REPONSE })
   })
 })
 

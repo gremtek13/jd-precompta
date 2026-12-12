@@ -330,7 +330,7 @@ describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
     await act(async () => { faux.resoudreInsert?.({ error: { code: '', message: 'TypeError: Failed to fetch' } }) })
     expect(faux.uploads).toHaveLength(2)
     expect(faux.retraits).toHaveLength(1)
-    expect(screen.getByText(/Failed to fetch/).textContent).toMatch(/Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
+    expect(screen.getByText(/La connexion à internet s’est coupée/).textContent).toMatch(/^La connexion à internet s’est coupée\. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré\.$/)
   })
 
   // DEPOT-EDGE-Q1 (A), 01/12/2026 : le retrait se VÉRIFIE sur ce que le stockage rend retiré ; un fichier resté se dit.

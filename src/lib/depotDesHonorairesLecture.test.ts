@@ -90,7 +90,7 @@ describe('le clic « Déposer chez le client »', () => {
     try {
       const issue = await deposerChezLeClient({ dossierId: K, facture: factureFigee(), numeroDeLOrigine: null, dossierClientId: C })
       expect(issue).toEqual({
-        ok: false, message: 'Failed to fetch. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré.',
+        ok: false, message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré.',
       })
       expect(faux.retraits).toEqual([])
     } finally {

@@ -1,3 +1,4 @@
+import { CONNEXION_COUPEE_EN_TETE, COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { cleDuFichierDepose } from './cleDuFichier'
 
 // LE FICHIER QUE LE CLIENT DÉPOSE, ET CE QUE L'ÉCRAN DIT QUAND IL RESTE SANS PIÈCE (DEPOT-CLIENT-Q1 (A), 01/12/2026). Module
@@ -49,6 +50,9 @@ export function fichierLaisseAuCabinet(laisse: FichierLaisse, fichiers: number):
 /** Un message d'échec du cabinet, suivi de ce qui est arrivé aux fichiers déposés quand ils ne sont pas partis (nul : rien). */
 export function avecLeFichierLaisse(message: string, laisse: string | null): string {
   if (laisse === null) return message
-  const fin = /[.!?…]\s*$/.test(message) ? message.trimEnd() : `${message}.`
+  // Une connexion coupée (la phrase de `messageErreur`) devant l'issue incertaine : celle-ci dit déjà qu'on ne sait pas si la pièce
+  // a été enregistrée, la phrase longue le redirait (12/12/2026).
+  const dit = message === COUPURE_AVANT_LA_REPONSE && laisse.startsWith('faute de réponse') ? CONNEXION_COUPEE_EN_TETE : message
+  const fin = /[.!?…]\s*$/.test(dit) ? dit.trimEnd() : `${dit}.`
   return `${fin} ${laisse.charAt(0).toUpperCase()}${laisse.slice(1)}.`
 }

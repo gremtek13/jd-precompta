@@ -8,7 +8,7 @@ import EnvoyerEmailModal from '../../components/EnvoyerEmailModal'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ConfirmationArticle from './ConfirmationArticle'
 import { extraireErreurFonction } from '../../lib/invokeErreur'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { lireTout } from '../../lib/lectureComplete'
 import {
   ADRESSE_DE_RETOUR, LONGUEUR_MINIMALE_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, avisDuLienEnvoye, messageErreurDuLienEnvoye,
@@ -561,7 +561,7 @@ export default function AccesTab({
       const deleteError = refusDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
       if (deleteError) {
         // Sous la liste, où le geste a été fait : sous le formulaire de création, il passait pour un refus de la création.
-        setErreurRetrait(`L'accès de ${row.email ?? 'ce compte'} n'a pas été retiré : ${messageErreur(deleteError, 'refus de la base.')}`)
+        setErreurRetrait(echecDuGeste(`L'accès de ${row.email ?? 'ce compte'} n'a pas été retiré`, deleteError, 'refus de la base.'))
         return
       }
       await load()

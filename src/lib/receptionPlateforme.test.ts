@@ -832,7 +832,7 @@ describe('importerFlux', () => {
     try {
       expect(await importerFlux(ctx(), deposer(flux()))).toMatchObject({
         statut: 'echec', definitif: false,
-        message: 'Failed to fetch. Faute de réponse, on ne sait pas si la pièce a été enregistrée : les fichiers envoyés n’ont pas été retirés.',
+        message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si la pièce a été enregistrée : les fichiers envoyés n’ont pas été retirés.',
       })
       expect(journal.retraits).toEqual([])
     } finally {

@@ -18,7 +18,7 @@ import type {
 import { lireTout } from '../../lib/lectureComplete'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import FraisSansPosteNonComptes from '../../components/FraisSansPosteNonComptes'
-import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { lectureDuDossier, lireLesVentesFacturees, type LectureVentesFacturees } from '../../lib/ventesFactureesLecture'
 import { lireLaCaisse, type LectureDeLaCaisse } from '../../lib/caisseLecture'
 import { paiementsParLaCaisseDuDossier } from '../../lib/paiementParLaCaisse'
@@ -442,10 +442,10 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       // Refusé, le retrait se DIT : la relecture remet le repère dans la liste, et sans un mot on le croirait parti.
       const { data: retire, error: erreurDuRetrait } = await supabase.from('references_annuelles').delete().eq('id', r.id).select('id').maybeSingle()
       const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-      setError(erreurRetrait ? `Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
+      setError(erreurRetrait ? finDePhrase(echecDuGeste(`Le repère annuel n’a pas pu être retiré`, erreurRetrait, 'refus de la base')) : null)
       await load()
     } catch (err) {
-      setError(`Le repère annuel n’a pas pu être retiré : ${finDePhrase(messageErreur(err, 'refus de la base'))}`)
+      setError(finDePhrase(echecDuGeste(`Le repère annuel n’a pas pu être retiré`, err, 'refus de la base')))
     } finally {
       ecritureDesReperes.current = false
     }
@@ -549,10 +549,10 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
     try {
       const { data: retire, error: erreurDuRetrait } = await supabase.from('references_postes_annuels').delete().eq('id', r.id).select('id').maybeSingle()
       const erreurRetrait = erreurDuRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-      setError(erreurRetrait ? `Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}` : null)
+      setError(erreurRetrait ? finDePhrase(echecDuGeste(`Le poste n’a pas pu être retiré`, erreurRetrait, 'refus de la base')) : null)
       await load()
     } catch (err) {
-      setError(`Le poste n’a pas pu être retiré : ${finDePhrase(messageErreur(err, 'refus de la base'))}`)
+      setError(finDePhrase(echecDuGeste(`Le poste n’a pas pu être retiré`, err, 'refus de la base')))
     } finally {
       ecritureDesReperes.current = false
     }

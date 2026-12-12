@@ -316,7 +316,7 @@ export default function SuperAdminPage() {
       .eq('id', plafondEdit.id)
     setPlafondEnregistrement(false)
     if (updateError) {
-      setPlafondErreur(updateError.message)
+      setPlafondErreur(messageErreur(updateError))
       return
     }
     setPlafondEdit(null)

@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { lireLaBascule } from './basculeDesVentesLecture'
 
@@ -121,7 +122,7 @@ describe('lireLaBascule', () => {
     faux.erreurs = {}
     faux.levees.dossiers = new Error('Failed to fetch')
     const lu = await lireLaBascule('d1')
-    expect(lu.reglage).toEqual({ etat: 'illisible', motif: 'Failed to fetch' })
+    expect(lu.reglage).toEqual({ etat: 'illisible', motif: COUPURE_AVANT_LA_REPONSE })
     expect(lu.depuis).toBeUndefined()
     expect(lu.listes.etat).toBe('lues')
   })
@@ -135,7 +136,7 @@ describe('lireLaBascule', () => {
     expect(lu.listes.etat).toBe('partielles')
     const motif = lu.listes.etat === 'partielles' ? lu.listes.motif : ''
     expect(motif).toContain('les factures : lecture interrompue après 0 ligne : refus des factures')
-    expect(motif).toContain('les accès : Failed to fetch')
+    expect(motif).toContain(`les accès : ${COUPURE_AVANT_LA_REPONSE}`)
     expect(motif).toMatch(/les pièces de vente : .*2.*9/)
   })
 

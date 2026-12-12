@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
+import { messageErreur } from './messageErreur'
 import type { PieceCommentaire } from './types'
 import { AUCUNE_LIGNE_RETIREE } from './versionLue'
 
@@ -123,11 +124,13 @@ export async function ajouterCommentaire(params: {
     .select()
     .single()
 
-  if (error || !data) return { ok: false, message: error?.message ?? "Le commentaire n'a pas été enregistré." }
+  if (error || !data) return { ok: false, message: messageErreur(error, "Le commentaire n'a pas été enregistré.") }
   return { ok: true, commentaire: data }
 }
 
 export async function supprimerCommentaire(id: string): Promise<string | null> {
   const { data: retire, error } = await supabase.from('piece_commentaires').delete().eq('id', id).select('id').maybeSingle()
-  return (error ?? (retire ? null : AUCUNE_LIGNE_RETIREE))?.message ?? null
+  const refus = error ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+  // Par `messageErreur` : une connexion coupée se dit en français, jamais « TypeError: Failed to fetch » (12/12/2026).
+  return refus ? messageErreur(refus) : null
 }

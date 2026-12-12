@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { ajouterCommentaire, supprimerCommentaire } from '../lib/commentaires'
 import type { CibleCommentaire } from '../lib/commentaires'
 import { dateRelative } from '../lib/format'
+import { echecDuGeste } from '../lib/messageErreur'
 import type { PieceCommentaire } from '../lib/types'
 
 // Le fil des précisions portées sur une pièce ou un document. Deux écrans le partagent, et c'est
@@ -84,7 +85,7 @@ export default function FilCommentaires(props: ProprietesFil) {
       setSuppressionEnCours(null)
       // L'échec d'une suppression que l'utilisateur vient de confirmer se DIT. Muet, il laisse la
       // ligne en place sans un mot, et le réflexe — recliquer — rend le même silence.
-      if (message) { setErreur(`Le commentaire n'a pas été retiré : ${message}`); return }
+      if (message) { setErreur(echecDuGeste("Le commentaire n'a pas été retiré", message)); return }
       props.onSuppression(commentaire.id)
     } finally {
       retraitEnCours.current = false
