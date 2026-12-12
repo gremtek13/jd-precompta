@@ -18,6 +18,8 @@ const faux = vi.hoisted(() => ({
   informations: {} as Record<string, Record<string, unknown> | null>,
   retenues: {} as Record<string, Promise<void>>,
   refus: null as string | null,
+  // Le refus d'une insertion (le message et le code de la base), nul quand elle passe.
+  refusEcriture: null as { message: string; code: string } | null,
   enregistrements: [] as Record<string, unknown>[],
 }))
 
@@ -42,7 +44,7 @@ vi.mock('../lib/supabase', () => ({
         // Sans ligne lue, l'enregistrement insère (VERS-Q1, lib/informationsDossier.ts) ; une ligne lue se modifie.
         insert: (ligne: Record<string, unknown>) => {
           faux.enregistrements.push(ligne)
-          return Promise.resolve({ error: null })
+          return Promise.resolve({ error: faux.refusEcriture })
         },
       })
       return chaine
@@ -104,6 +106,7 @@ beforeEach(() => {
   faux.informations = { a: reponses('Mutuelle de la société Alpha') }
   faux.retenues = {}
   faux.refus = null
+  faux.refusEcriture = null
   faux.enregistrements = []
 })
 
@@ -116,6 +119,31 @@ describe('Mes informations — une lecture refusée', () => {
     expect(phrase.textContent).not.toContain('permission denied')
     expect(phrase.getAttribute('title')).toContain('permission denied for table informations_dossier')
     expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+describe('Mes informations — un enregistrement refusé', () => {
+  // Relecture adverse du 12/12/2026 : le refus de la base s'affichait tel quel au praticien — en anglais, au nom d'une table —,
+  // et celui d'une ligne changée depuis la lecture le vouvoyait (« reprenez votre modification »), la phrase du cabinet.
+  it('dit le refus de la base en français, tutoyé, le message brut en infobulle seulement', async () => {
+    faux.informations = { a: null }
+    faux.refusEcriture = { message: 'new row violates row-level security policy for table "informations_dossier"', code: '42501' }
+    await afficher()
+    await screen.findByLabelText(/Autres informations utiles/)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    const phrase = await screen.findByText(/^Tes informations n’ont pas pu être enregistrées/)
+    expect(document.body.textContent).not.toContain('violates')
+    expect(phrase.getAttribute('title')).toContain('row-level security')
+  })
+
+  it('une ligne créée depuis la lecture se dit au client en le tutoyant, jamais en le vouvoyant', async () => {
+    faux.informations = { a: null }
+    faux.refusEcriture = { message: 'duplicate key value violates unique constraint', code: '23505' }
+    await afficher()
+    await screen.findByLabelText(/Autres informations utiles/)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+    await screen.findByText(/reprends ta modification/)
+    expect(document.body.textContent).not.toMatch(/reprenez|votre/)
   })
 })
 

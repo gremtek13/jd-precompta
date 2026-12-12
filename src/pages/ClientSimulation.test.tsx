@@ -252,6 +252,23 @@ describe('ClientSimulation — la projection de l’année', () => {
     screen.getByText(/Moins d'un mois s'est écoulé depuis le 1er janvier/)
     expect(screen.queryAllByText(/vs 2026\)/)).toHaveLength(0)
   })
+
+  // Relecture adverse du 12/12/2026 : l'année de la projection se lisait au jour de l'APPAREIL (`aujourdHuiSql`), quand
+  // tout l'espace client lit celui de Paris. Ces deux instants le montrent dans les quatre fuseaux de `test:fuseaux`.
+  it('l’année de la projection est celle du jour de Paris, quel que soit le fuseau de l’appareil', async () => {
+    poser({ recettes: [], cotisations: ECHEANCIER_2026, reperes: [] })
+    vi.useFakeTimers({ toFake: ['Date'] })
+    // Le 31 décembre à 13 h à Paris ; déjà le 1er janvier à Auckland.
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    await monter()
+    screen.getByRole('heading', { name: 'Projection 2026' })
+    cleanup()
+
+    // Le 1er janvier à 0 h 30 à Paris ; encore le 31 décembre en UTC et à New York.
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    await monter()
+    screen.getByRole('heading', { name: 'Projection 2027' })
+  })
 })
 
 // « CA ENCAISSÉ À DATE » DIT ENFIN VRAI : une recette compte à la date de son encaissement quand le
