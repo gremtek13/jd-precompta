@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import RestaurationCard from './RestaurationCard'
 import type { EcartRestauration, ResultatRestauration, SauvegardeDossier } from '../lib/sauvegardeDonnees'
 import { EXPLICATION_REDEPOSE, explicationDuDepotEchoue } from '../lib/sauvegardeLogos'
+import { AVIS_A_LA_RESTAURATION } from '../lib/affectationsHorsDeLaSauvegarde'
 import {
   HORS_PERIMETRE_DES_SECRETS, LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, RestaurationInterrompue, type DossierPartiel,
 } from '../lib/restaurationInterrompue'
@@ -249,5 +250,29 @@ describe('ce que la sauvegarde ne contient pas, dit avant le clic (RESTAU-Q3)', 
     expect([...liste.querySelectorAll('li')].map((li) => li.textContent)).toEqual([
       'Les comptes utilisateurs ne sont ni lus ni restaurés.', ...HORS_PERIMETRE_DES_SECRETS,
     ])
+  })
+})
+
+// Une sauvegarde faite par un membre de l'équipe ne porte pas les affectations (lib/affectationsHorsDeLaSauvegarde.ts) : la carte
+// le dit avant d'écrire, sans refuser ; un fichier d'avant, sans la marque, se restaure comme hier, sans rien en dire.
+describe('la sauvegarde d’un membre de l’équipe, sans les affectations, à la restauration', () => {
+  it('la marque : dite avant le clic, et la restauration part quand même', async () => {
+    const s = sauvegarde()
+    s.manifeste.affectationsDesMembres = 'non_portees'
+    faux.sauvegarde = s
+    render(<RestaurationCard />)
+    await choisir()
+    const avis = screen.getByTestId('affectations-a-la-restauration')
+    expect(avis.textContent).toBe(AVIS_A_LA_RESTAURATION)
+    expect(avis.textContent).toMatch(/^Les affectations des membres ne seront pas restaurées : .* Le chef les refait dans Équipe\.$/)
+    await restaurer()
+    expect(faux.restaurations).toBe(1)
+  })
+
+  it('sans la marque (un fichier d’avant, ou fait par le chef) : rien n’en est dit', async () => {
+    render(<RestaurationCard />)
+    await choisir()
+    await screen.findByText(/^Logos des factures :/)
+    expect(screen.queryByTestId('affectations-a-la-restauration')).toBeNull()
   })
 })

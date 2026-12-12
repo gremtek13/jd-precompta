@@ -235,6 +235,7 @@ const { LOGO_DES_FACTURES_EXPORTE, cheminDuLogo } = await import('./logoDesFactu
 const { ORIGINAUX_DES_IMPORTS_PREVUS } = await import('./bornesStockage')
 const { HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, dossierPartielDe } = await import('./restaurationInterrompue')
 const { CODES_DES_CLIENTS_PREVUS } = await import('./codesDesClients')
+const { AFFECTATIONS_HORS_PERIMETRE, affectationsNonPortees } = await import('./affectationsHorsDeLaSauvegarde')
 const { enBase64, explicationDuManque } = await import('./sauvegardeLogos')
 const { mondeDuSeau: seau } = await import('../test/stockageFactice')
 const { empreinteDe, logoDe } = await import('../test/logoFictif')
@@ -263,7 +264,7 @@ beforeEach(() => {
 describe('export d’un dossier', () => {
   it('rend un manifeste qui dit ce qu’il a lu et ce qu’il n’a pas lu', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, uploaded_by: 'u1' }]
-    const { manifeste, contenu } = await exporterDossier(DOSSIER)
+    const { manifeste, contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
 
     expect(manifeste.dossierNom).toBe('Cabinet Martin')
     expect(manifeste.cabinetId).toBe(CABINET)
@@ -285,6 +286,24 @@ describe('export d’un dossier', () => {
     expect(manifeste.referencesExternes).toEqual([
       { table: 'dossiers', colonne: 'cabinet_id', parent: 'cabinets', valeurs: [CABINET] },
     ])
+  })
+
+  it('faite par un membre de l’équipe, elle porte la marque et dit qu’elle ne porte pas les affectations ; par le chef, rien', async () => {
+    // La policy `dossier_assignations_all` n'ouvre la table qu'au chef : un membre lit zéro ligne, compte exact de zéro. La
+    // marque vient du rôle passé, jamais d'un compte de lignes : le chef d'un dossier sans membre affecté lit zéro aussi.
+    const parLeChef = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    expect(parLeChef.manifeste.lignesParTable.dossier_assignations).toBe(0)
+    expect(parLeChef.manifeste).not.toHaveProperty('affectationsDesMembres')
+    expect(parLeChef.manifeste.horsPerimetre).not.toContain(AFFECTATIONS_HORS_PERIMETRE)
+    expect(affectationsNonPortees(parLeChef.manifeste)).toBe(false)
+    const parUnMembre = await exporterDossier(DOSSIER, 'membre_de_l_equipe')
+    expect(parUnMembre.manifeste.affectationsDesMembres).toBe('non_portees')
+    expect(affectationsNonPortees(parUnMembre.manifeste)).toBe(true)
+    expect(parUnMembre.manifeste.horsPerimetre).toEqual([
+      ...horsPerimetre(LOGO_DES_FACTURES_EXPORTE, ORIGINAUX_DES_IMPORTS_PREVUS), AFFECTATIONS_HORS_PERIMETRE,
+    ])
+    // Le format ne change pas : la marque est un champ facultatif.
+    expect(parUnMembre.manifeste.version).toBe(parLeChef.manifeste.version)
   })
 
   it('dit ce qu’elle ne porte pas du seau des ventes dès que la migration du logo est en base, et seulement alors', () => {
@@ -320,7 +339,7 @@ describe('export d’un dossier', () => {
       dossier_id: DOSSIER,
     }))
 
-    const { contenu } = await exporterDossier(DOSSIER)
+    const { contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(contenu.lignes_bancaires).toHaveLength(total)
     expect(new Set(contenu.lignes_bancaires.map((l) => l.id)).size).toBe(total)
   })
@@ -329,7 +348,7 @@ describe('export d’un dossier', () => {
     // Trois tables du plan n'ont pas de colonne `id` du tout. Trier dessus rendrait un ordre
     // arbitraire, donc des tranches qui se chevauchent — et en base, une erreur PostgREST.
     base.tables.superpdp_credentials = [{ dossier_id: DOSSIER, client_id: 'x' }]
-    await exporterDossier(DOSSIER)
+    await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(journal.find((a) => a.table === 'superpdp_credentials')?.tri).toEqual(['dossier_id'])
     expect(journal.find((a) => a.table === 'facture_numerotation')?.tri).toEqual(['dossier_id', 'annee', 'type'])
     expect(journal.find((a) => a.table === 'pieces')?.tri).toEqual(['id'])
@@ -348,7 +367,7 @@ describe('export d’un dossier', () => {
     ]
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c-partagee' }]
 
-    const { contenu, manifeste } = await exporterDossier(DOSSIER)
+    const { contenu, manifeste } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(contenu.categories.map((c) => c.id).sort()).toEqual(['c-du-dossier', 'c-partagee'])
     // Et la preuve que ça suffit : aucun lien perdu, donc la restauration ne butera pas.
     expect(manifeste.liensPerdus).toEqual([])
@@ -359,7 +378,7 @@ describe('export d’un dossier', () => {
     // seul moment où quelqu'un le lira avant qu'il ne soit trop tard.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c-disparue' }]
     base.tables.categories = []
-    const { manifeste } = await exporterDossier(DOSSIER)
+    const { manifeste } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(manifeste.liensPerdus).toEqual([
       { table: 'pieces', colonne: 'categorie_id', parent: 'categories', valeur: 'c-disparue', effacable: false },
     ])
@@ -373,7 +392,7 @@ describe('export d’un dossier', () => {
       { id: 'fl1', facture_id: 'f1' },
       { id: 'fl2', facture_id: 'f-autre-dossier' },
     ]
-    const { contenu } = await exporterDossier(DOSSIER)
+    const { contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(contenu.facture_lignes.map((l) => l.id)).toEqual(['fl1'])
   })
 
@@ -391,7 +410,7 @@ describe('export d’un dossier', () => {
       facture_id: f.id,
     }))
 
-    const { contenu } = await exporterDossier(DOSSIER)
+    const { contenu } = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(contenu.facture_lignes).toHaveLength(nbFactures)
     expect(new Set(contenu.facture_lignes.map((l) => l.id)).size).toBe(nbFactures)
     // Trois tranches de 200 au plus, donc au moins trois requêtes : la preuve que le découpage a bien
@@ -403,7 +422,7 @@ describe('export d’un dossier', () => {
     // Un `in` sur une liste vide est une requête inutile, et surtout un `in ()` que PostgREST peut
     // refuser. Le dossier sans facture est le cas courant, pas l'exception.
     base.tables.factures_emises = []
-    await exporterDossier(DOSSIER)
+    await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(journal.some((a) => a.table === 'facture_lignes')).toBe(false)
   })
 
@@ -413,7 +432,7 @@ describe('export d’un dossier', () => {
     // qu'on ne peut pas dire complète est pire qu'une absence de sauvegarde : elle rassure.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
     base.compteAnnonce.pieces = 2
-    await expect(exporterDossier(DOSSIER)).rejects.toThrow(/annonce 2 lignes et 1 ont été lues/)
+    await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(/annonce 2 lignes et 1 ont été lues/)
   })
 
   it('refuse une sauvegarde dont la base n’a annoncé AUCUN total', async () => {
@@ -426,7 +445,7 @@ describe('export d’un dossier', () => {
     // dépôt était donc plus strict sur un BANDEAU d'écran que sur le fichier dont on restaure.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
     base.sansCompte.add('pieces')
-    await expect(exporterDossier(DOSSIER)).rejects.toThrow(/n'a annoncé aucun total/)
+    await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(/n'a annoncé aucun total/)
   })
 
   it('n’exige pas de compte là où la base en donne un, même à zéro', async () => {
@@ -434,14 +453,14 @@ describe('export d’un dossier', () => {
     // complet » serait satisfait par un socle qui refuse TOUTE sauvegarde. Une table vide annonce
     // bien `0`, ce qui n'est pas « rien annoncé ».
     base.tables.pieces = []
-    await expect(exporterDossier(DOSSIER)).resolves.toBeDefined()
+    await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).resolves.toBeDefined()
   })
 
   it('refuse un dossier introuvable au lieu de rendre un fichier vide', async () => {
     // Une lecture refusée par RLS rend `null` sans erreur, exactement comme un dossier inexistant.
     // Sans ce test, l'export produirait une sauvegarde vide en se disant réussi — et on ne s'en
     // apercevrait qu'en essayant de la restaurer.
-    await expect(exporterDossier('d-inconnu')).rejects.toThrow(/introuvable ou inaccessible/)
+    await expect(exporterDossier('d-inconnu', 'chef_ou_super_administrateur')).rejects.toThrow(/introuvable ou inaccessible/)
   })
 
   it('remonte l’erreur de la base plutôt que de l’avaler', async () => {
@@ -451,14 +470,14 @@ describe('export d’un dossier', () => {
     // amputée de cette table-là et se dirait réussie.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
     base.erreurParTable.pieces = new Error('permission denied for table pieces')
-    await expect(exporterDossier(DOSSIER)).rejects.toThrow(/permission denied/)
+    await expect(exporterDossier(DOSSIER, 'chef_ou_super_administrateur')).rejects.toThrow(/permission denied/)
   })
 
   it('annonce sa progression table par table, puis les logos des factures', async () => {
     const vues: string[] = []
     const totaux = new Set<number>()
     let derniere: [number, number] = [0, 0]
-    await exporterDossier(DOSSIER, (fait, total, table) => { if (table) vues.push(table); totaux.add(total); derniere = [fait, total] })
+    await exporterDossier(DOSSIER, 'chef_ou_super_administrateur', (fait, total, table) => { if (table) vues.push(table); totaux.add(total); derniere = [fait, total] })
     expect(vues[0]).toBe('dossiers')
     expect(vues).toContain('pieces')
     // Le parent avant l'enfant, sans quoi la lecture par parent se ferait sur une liste vide.
@@ -490,7 +509,7 @@ describe('restauration', () => {
     // Le compte d'une ligne du brouillon, comme la base le tient (NOT NULL, et depuis `compte_au_plan_general`, 302, trois chiffres
     // d'une classe 1 à 8) : sans lui, la restauration se refuserait d'avance (`refusDesComptesALaRestauration`).
     base.tables.ecritures_brouillon = [{ id: 'e1', dossier_id: DOSSIER, piece_id: 'p1', ligne_bancaire_id: 'l1', compte: '606100' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
 
     const categoriesAvant = base.tables.categories
     baseVide()
@@ -515,7 +534,7 @@ describe('restauration', () => {
       { id: 'f2', dossier_id: DOSSIER, numero: 2, facture_origine_id: 'f1' },
       { id: 'f1', dossier_id: DOSSIER, numero: 1, facture_origine_id: null },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
 
     const resultat = await restaurerSauvegarde(sauvegarde)
@@ -533,7 +552,7 @@ describe('restauration', () => {
       { id: 'f2', dossier_id: DOSSIER, numero: 2, facture_origine_id: 'f1' },
       { id: 'f1', dossier_id: DOSSIER, numero: 1, facture_origine_id: null },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     // Une restauration où seule la première passe a eu lieu.
     base.tables.factures_emises = [
@@ -557,7 +576,7 @@ describe('restauration', () => {
       { id: 'p2', dossier_id: DOSSIER, categorie_id: null, montant_ttc: 45, valide_par: null },
     ]
     base.tables.piece_textes_ocr = [{ piece_id: 'p1', dossier_id: DOSSIER, texte: 'Facture', texte_md5: 'ancien-calcul' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     const categoriesAvant = base.tables.categories
     baseVide()
     base.tables.categories = categoriesAvant
@@ -585,7 +604,7 @@ describe('restauration', () => {
     // mais INCOMPLÈTE » d'un dossier restauré à l'identique. Une ligne du dossier en trop, elle, se dit toujours.
     base.tables.categories = [{ id: 'c1', dossier_id: null, nom: 'Honoraires' }]
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c1', montant_ttc: 120 }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     const categoriesAvant = base.tables.categories
     baseVide()
     base.tables.categories = [...categoriesAvant, { id: 'c-neuve', dossier_id: null, nom: 'Téléphonie' }]
@@ -603,7 +622,7 @@ describe('restauration', () => {
       { id: 'f2', dossier_id: DOSSIER, numero: 2, facture_origine_id: 'f1' },
       { id: 'f1', dossier_id: DOSSIER, numero: 1, facture_origine_id: null },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.tables.factures_emises = [
       { id: 'f2', dossier_id: DOSSIER, numero: 2, facture_origine_id: null },
@@ -669,7 +688,7 @@ describe('restauration', () => {
     // Soit on se trompe de base, soit quelqu'un a recréé le dossier entre-temps. Dans les deux cas,
     // écrire dessus détruit ce qui existe, et c'est irréversible.
     base.tables.pieces = []
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(/existe déjà/)
     expect(ecritures).toEqual([])
   })
@@ -712,7 +731,7 @@ describe('restauration', () => {
   // `*` à un connecté depuis `plafonds_hors_du_client` (245) — toute restauration s'arrêtait là (« permission denied for table
   // cabinets »), avant d'écrire. Le parent ne se lit que par sa clé.
   it('lit le parent d’une référence externe par sa seule clé : `cabinets` refuse `*` à un connecté (245)', async () => {
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     selections.length = 0
     await restaurerSauvegarde(sauvegarde)
@@ -723,7 +742,7 @@ describe('restauration', () => {
   it('refuse quand le cabinet n’est pas dans la base d’arrivée', async () => {
     // La ligne `cabinets` est un prérequis, pas une donnée de la sauvegarde. Sans cette lecture,
     // son absence se découvrirait sur la toute première écriture.
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     base.tables = { cabinets: [], dossiers: [] }
     await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(/doit exister dans la base d'arrivée/)
     expect(ecritures).toEqual([])
@@ -734,7 +753,7 @@ describe('restauration', () => {
     async function sauvegardeAvecUneCommune() {
       base.tables.categories = [{ id: 'c-prod', dossier_id: null, code: 'achats', nom: 'Achats fournisseurs' }]
       base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c-prod' }]
-      const sauvegarde = await exporterDossier(DOSSIER)
+      const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
       baseVide()
       return sauvegarde
     }
@@ -806,7 +825,7 @@ describe('restauration', () => {
       { encaissement_id: 'e1', dossier_id: DOSSIER, taux: 20, montant: 50 },
       { encaissement_id: 'e2', dossier_id: DOSSIER, taux: 20, montant: -50 },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
 
     const resultat = await restaurerSauvegarde(sauvegarde)
@@ -833,7 +852,7 @@ describe('restauration', () => {
       { id: 'd2', dossier_id: DOSSIER, encaissement_id: 'e2', facture_id: 'f1', canal: 'manuel', hote: 'pa.exemple.fr', etat: 'depose' },
       { id: 'd1', dossier_id: DOSSIER, encaissement_id: 'e1', facture_id: 'f1', canal: 'manuel', hote: 'pa.exemple.fr', etat: 'depose' },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(sauvegarde.contenu.transmissions_encaissements).toHaveLength(2)
     baseVide()
 
@@ -863,7 +882,7 @@ describe('restauration', () => {
       { id: 'r2', dossier_id: DOSSIER, justification_id: 'j3', piece_id: null, document_id: 'doc1' },
       { id: 'r1', dossier_id: DOSSIER, justification_id: 'j1', piece_id: 'p1', document_id: null },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(sauvegarde.contenu.revision_justifications).toHaveLength(3)
     expect(sauvegarde.contenu.revision_preuves).toHaveLength(2)
     expect(sauvegarde.manifeste.liensPerdus).toEqual([])
@@ -895,7 +914,7 @@ describe('restauration', () => {
       { id: 'v1', dossier_id: DOSSIER, annee: 2025, conclusion_id: 'k1' },
     ]
     base.tables.revision_notes = [{ id: 'n1', dossier_id: DOSSIER, annee: 2025, cycle: 'tresorerie' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(sauvegarde.contenu.revision_conclusions).toHaveLength(3)
     expect(sauvegarde.contenu.revision_revues).toHaveLength(2)
     expect(sauvegarde.contenu.revision_notes).toHaveLength(1)
@@ -925,7 +944,7 @@ describe('restauration', () => {
       { id: 'x1', dossier_id: DOSSIER, annee: 2025, objet_type: 'compte', objet: '706000', nature: null, remplace_id: null },
       { id: 'y1', dossier_id: DOSSIER, annee: 2025, objet_type: 'total_2035', objet: 'resultat', nature: null, remplace_id: null },
     ]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     expect(sauvegarde.contenu.revision_seuils).toHaveLength(2)
     expect(sauvegarde.contenu.revision_explications).toHaveLength(3)
     expect(sauvegarde.manifeste.liensPerdus).toEqual([])
@@ -989,7 +1008,7 @@ describe('restauration', () => {
   it('écrit les parents avant leurs enfants', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
     base.tables.lignes_bancaires = [{ id: 'l1', dossier_id: DOSSIER, piece_id: 'p1' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
 
     await restaurerSauvegarde(sauvegarde)
@@ -1002,7 +1021,7 @@ describe('restauration', () => {
     base.tables.lignes_bancaires = Array.from({ length: 450 }, (_, i) => ({
       id: `l${String(i).padStart(6, '0')}`, dossier_id: DOSSIER,
     }))
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
 
     await restaurerSauvegarde(sauvegarde)
@@ -1014,7 +1033,7 @@ describe('restauration', () => {
     // `supabase.from(...)` ne lève pas : l'erreur se lit dans `{ error }`. Un `await` sans
     // destructuration rendrait une base amputée en se disant réussie.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.erreurParTable.pieces = new Error('new row violates row-level security policy')
 
@@ -1030,7 +1049,7 @@ describe('restauration', () => {
   it('un arrêt après la création du dossier le désigne, avec ce que la tentative a écrit', async () => {
     base.tables.categories = [{ id: 'c1', dossier_id: null, nom: 'Honoraires' }]
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c1' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.erreurParTable.pieces = new Error('new row violates row-level security policy')
 
@@ -1045,7 +1064,7 @@ describe('restauration', () => {
 
   it('un refus d’avant la première écriture ne désigne aucun dossier : celui qui existe déjà n’est pas le sien', async () => {
     base.tables.pieces = []
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
     expect((erreur as Error).message).toMatch(/existe déjà/)
     expect(dossierPartielDe(erreur)).toBeNull()
@@ -1053,7 +1072,7 @@ describe('restauration', () => {
 
   it('la ligne du dossier refusée ne désigne aucun dossier : la tentative n’en a créé aucun', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.erreurALInsertion.dossiers = new Error('new row violates row-level security policy')
     const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
@@ -1067,7 +1086,7 @@ describe('restauration', () => {
     // dossier « autre » s'écrivait, puis l'arrêt sur les pièces le laissait en base sans le désigner (aucun retrait proposé) ;
     // il se refuse désormais avant la première écriture (`refusDuDossierDuManifeste`).
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     sauvegarde.contenu.dossiers = sauvegarde.contenu.dossiers.map((l) => ({ ...l, id: 'autre' }))
     sauvegarde.contenu.pieces = sauvegarde.contenu.pieces.map((l) => ({ ...l, dossier_id: 'autre' }))
     baseVide()
@@ -1088,7 +1107,7 @@ describe('restauration', () => {
   it('le dossier partiel retiré, la restauration repart et se vérifie', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }, { id: 'p2', dossier_id: DOSSIER }]
     base.tables.lignes_bancaires = [{ id: 'l1', dossier_id: DOSSIER, piece_id: 'p1', montant: -12 }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.erreurParTable.lignes_bancaires = new Error('délai dépassé')
     const partiel = dossierPartielDe(await erreurDe(restaurerSauvegarde(sauvegarde)))
@@ -1106,7 +1125,7 @@ describe('restauration', () => {
 
   it('un retrait que la base ne rend pas se dit : jamais « retiré » d’un dossier resté en place', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.erreurParTable.pieces = new Error('refus')
     const partiel = dossierPartielDe(await erreurDe(restaurerSauvegarde(sauvegarde)))!
@@ -1117,7 +1136,7 @@ describe('restauration', () => {
 
   it('voit une ligne qui manque à l’appel après restauration', async () => {
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }, { id: 'p2', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     baseVide()
     base.tables.dossiers = [{ id: DOSSIER, nom: 'Cabinet Martin', cabinet_id: CABINET }]
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
@@ -1131,7 +1150,7 @@ describe('restauration', () => {
     // Une restauration rejouée deux fois, ou une base qui n'était pas vide : le dossier a plus de
     // lignes que la sauvegarde. Le compte de lignes attendues, lui, serait satisfait.
     base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     base.tables.pieces.push({ id: 'p-intruse', dossier_id: DOSSIER })
 
     expect(await verifierRestauration(sauvegarde)).toEqual([
@@ -1427,7 +1446,7 @@ describe('restauration du plan comptable d’un dossier', () => {
     base.tables.roles_comptables = copie(catalogue)
     base.tables.plan_comptable_dossier = copie(plan)
     base.tables.ecritures_brouillon = [{ id: 'e1', dossier_id: DOSSIER, compte: '512100', sens: 'debit', montant: 10 }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
 
     expect(sauvegarde.contenu.plan_comptable_dossier).toHaveLength(2)
     expect(sauvegarde.contenu.roles_comptables).toBeUndefined()
@@ -1455,7 +1474,7 @@ describe('restauration du plan comptable d’un dossier', () => {
     base.tables.roles_comptables = [...copie(catalogue), role]
     base.tables.plan_comptable_dossier = [...copie(plan),
       { dossier_id: DOSSIER, role: role.role, compte: '512900', libelle: null, prefixe_auxiliaire: null, origine: 'dossier' }]
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
 
     baseDArrivee()
     await expect(restaurerSauvegarde(sauvegarde)).rejects.toThrow(
@@ -1489,7 +1508,7 @@ describe('restauration d’un dossier qui a des textes lus', () => {
   })
 
   it('la ligne part SANS l’empreinte, la base la recalcule, égale à la source, et la relecture ne voit aucun écart', async () => {
-    const sauvegarde = await exporterDossier(DOSSIER)
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
     const source = sauvegarde.contenu.piece_textes_ocr.map((l) => ({ ...l }))
     expect(source.map((l) => l.texte_md5)).toEqual([source[0].texte_md5, source[0].texte_md5, empreinte(source[2])])
     baseDArrivee()
@@ -1516,7 +1535,7 @@ describe('restauration d’un dossier qui a des textes lus', () => {
 
   it('une sauvegarde téléchargée avant le correctif se restaure telle quelle : le retrait se fait à l’écriture', async () => {
     // Les sauvegardes déjà téléchargées portent l'empreinte, comme celles d'aujourd'hui : rien n'est à réécrire.
-    const sauvegarde = JSON.parse(JSON.stringify(await exporterDossier(DOSSIER))) as Awaited<ReturnType<typeof exporterDossier>>
+    const sauvegarde = JSON.parse(JSON.stringify(await exporterDossier(DOSSIER, 'chef_ou_super_administrateur'))) as Awaited<ReturnType<typeof exporterDossier>>
     baseDArrivee()
     await restaurerSauvegarde(sauvegarde)
     expect(base.tables.piece_textes_ocr.map((l) => l.texte_md5)).toEqual(sauvegarde.contenu.piece_textes_ocr.map((l) => l.texte_md5))
@@ -1569,7 +1588,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
   describe('la sauvegarde', () => {
     it('porte chaque logo désigné, une fois, vérifié ; le manifeste les annonce ; rien n’est déposé', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       expect(s.manifeste.version).toBe(2)
       const attendus = [
         { seau: 'ventes', chemin: CA, empreinte: HA, type: 'image/png', octets: OA.length, base64: enBase64(OA) },
@@ -1586,7 +1605,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
     it('un dossier sans logo : aucune lecture du seau, des listes vides', async () => {
       semer()
       base.tables.parametres_facturation = [versions()[0]]
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       expect(s.fichiers).toEqual([])
       expect(s.manifeste.logos).toEqual({ inclus: [], manquants: [] })
       expect(seau.envois).toEqual([])
@@ -1595,7 +1614,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
     it('un logo absent du seau : la sauvegarde est faite, et son manifeste le nomme avec sa raison', async () => {
       semer()
       seau.seau.delete(CB)
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       expect(s.fichiers?.map((f) => f.chemin)).toEqual([CA])
       expect(s.manifeste.logos?.manquants).toEqual([{ chemin: CB, empreinte: HB, raison: 'absent', explication: explicationDuManque({ etat: 'absent' }) }])
       expect(s.contenu.parametres_facturation).toHaveLength(4)
@@ -1607,7 +1626,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
     ])('un fichier %s : nommé, jamais porté', async (_quoi, preparer, raison) => {
       semer()
       preparer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       expect(s.fichiers?.map((f) => f.chemin)).toEqual([CA])
       expect(s.manifeste.logos?.manquants.map((m) => [m.chemin, m.raison])).toEqual([[CB, raison]])
     })
@@ -1615,7 +1634,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
     it('le stockage qui refuse de rendre les fichiers : chacun nommé, avec le motif du stockage', async () => {
       semer()
       seau.reponseLecture = () => Response.json({ statusCode: '500', error: 'internal', message: 'panne du stockage' }, { status: 500 })
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       expect(s.fichiers).toEqual([])
       expect(s.manifeste.logos?.manquants.map((m) => m.raison)).toEqual(['refuse', 'refuse'])
       expect(s.manifeste.logos?.manquants[0].explication).toMatch(/\(panne du stockage\)/)
@@ -1625,7 +1644,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
   describe('la restauration', () => {
     it('aller-retour : les fichiers reviennent au chemin de leur version, APRÈS toutes les lignes, sans écrasement ; la relecture le prouve', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       baseDArrivee()
       // Le nombre de lignes écrites au moment de chaque dépôt : toutes, déjà.
       const lignesAuDepot: number[] = []
@@ -1654,7 +1673,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('un fichier déjà dans le seau, de la même empreinte : relu, vérifié — pas un échec, et rien d’écrasé', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       baseDArrivee()
       seau.seau.set(CA, new Blob([OA]))
       const r = await restaurerSauvegarde(s)
@@ -1665,7 +1684,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('un autre fichier sous le même nom : non redéposé, dit, la restauration va au bout, et la relecture compte l’écart', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       baseDArrivee()
       seau.seau.set(CA, new Blob([logoDe(9)]))
       const r = await restaurerSauvegarde(s)
@@ -1679,7 +1698,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('un dépôt que le stockage refuse : dit au bilan sous ses mots, les lignes restent écrites', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       baseDArrivee()
       seau.reponseDepot = () => Response.json({ statusCode: '403', error: 'Unauthorized', message: 'new row violates row-level security policy' }, { status: 403 })
       const r = await restaurerSauvegarde(s)
@@ -1690,7 +1709,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('des octets abîmés dans le fichier de sauvegarde : jamais déposés, dits, et comptés à la relecture', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       const abime = s.fichiers?.find((f) => f.chemin === CA)
       if (!abime) throw new Error('attendu : le fichier A')
       abime.base64 = enBase64(OB)
@@ -1703,7 +1722,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('un fichier qu’aucune version de la sauvegarde ne désigne — un autre dossier — n’est jamais déposé', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       const autre = 'a5c00000-0000-4000-8000-0000000000d2'
       const intrus = { ...(s.fichiers ?? [])[0], chemin: cheminDuLogo(autre, (s.fichiers ?? [])[0].empreinte, 'image/png') }
       s.fichiers = [...(s.fichiers ?? []), intrus]
@@ -1715,7 +1734,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('une sauvegarde au format 1 se restaure toujours : sans fichier, chaque logo désigné dit à redéposer', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       const { logos: _logos, ...manifeste } = s.manifeste
       const ancienne = { manifeste: { ...manifeste, version: 1 }, contenu: s.contenu }
       baseDArrivee()
@@ -1731,7 +1750,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
     it('un logo que la sauvegarde ne portait pas : le bilan redit sa raison, et rien n’est déposé pour lui', async () => {
       semer()
       seau.seau.delete(CB)
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       baseDArrivee()
       const r = await restaurerSauvegarde(s)
       expect(depots().map((d) => d.chemin)).toEqual([CA])
@@ -1743,7 +1762,7 @@ describe('le logo des factures dans la sauvegarde (format 2)', () => {
 
     it('une restauration refusée ne dépose rien', async () => {
       semer()
-      const s = await exporterDossier(DL)
+      const s = await exporterDossier(DL, 'chef_ou_super_administrateur')
       seau.envois.length = 0
       // Le dossier existe encore : la restauration n'écrase jamais.
       await expect(restaurerSauvegarde(s)).rejects.toThrow(/existe déjà/)

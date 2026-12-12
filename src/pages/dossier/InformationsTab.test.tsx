@@ -192,7 +192,7 @@ vi.mock('./VehiculesCard', () => ({
 // téléchargée (SAUV-Q1 (A)), que la confirmation de la suppression rappelle.
 vi.mock('./SauvegardeCard', () => ({
   default: ({ onSauvegardee }: { onSauvegardee: (s: unknown) => void }) => (
-    <button type="button" onClick={() => onSauvegardee({ nom: 'sauvegarde-fictive.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false })}>
+    <button type="button" onClick={() => onSauvegardee({ nom: 'sauvegarde-fictive.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false, affectationsNonPortees: false })}>
       Télécharger la sauvegarde
     </button>
   ),

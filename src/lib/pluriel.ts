@@ -45,3 +45,15 @@ export function formeDuGroupe(n: number, gabarit: string): string {
 export function accorderLeGroupe(n: number, gabarit: string): string {
   return `${n} ${formeDuGroupe(n, gabarit)}`
 }
+
+/**
+ * Une liste de noms dite en entier jusqu'à `auPlus`, puis « et N autre[s] » : `enumererAuPlus(['a', 'b'], 3)` → « a et b » ;
+ * `enumererAuPlus(['a', 'b', 'c', 'd', 'e'], 3)` → « a, b, c et 2 autres ». Une liste vide rend une chaîne vide.
+ */
+export function enumererAuPlus(noms: readonly string[], auPlus: number): string {
+  const dits = noms.slice(0, Math.max(1, auPlus))
+  const reste = noms.length - dits.length
+  if (reste > 0) return `${dits.join(', ')} et ${accorder(reste, 'autre')}`
+  if (dits.length <= 1) return dits.join('')
+  return `${dits.slice(0, -1).join(', ')} et ${dits[dits.length - 1]}`
+}

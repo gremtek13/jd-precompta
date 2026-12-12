@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import SauvegardeCard from './SauvegardeCard'
 import type { LogosDuManifeste } from '../../lib/sauvegardeLogos'
+import { AVIS_APRES_LA_SAUVEGARDE, AVIS_AVANT_LA_SAUVEGARDE, type AuteurDeLaSauvegarde } from '../../lib/affectationsHorsDeLaSauvegarde'
 
 // LA CARTE DE LA SAUVEGARDE ET LE LOGO DES FACTURES (étape A5c2b). Ce qu'aucun calcul pur ne voit : un logo que la sauvegarde
 // n'a pas pu lire se DIT à l'écran, en clair, sous le nom du fichier téléchargé — jamais seulement dans le repli « Ce que ce
@@ -13,18 +14,24 @@ const faux = vi.hoisted(() => ({
   attestation: { etat: 'attestee', faiteLe: '2026-10-17T10:00:01Z' } as unknown,
   attestations: [] as unknown[],
   telechargements: 0,
+  auteurs: [] as unknown[],
 }))
 
 vi.mock('../../lib/sauvegardeDonnees', () => ({
-  exporterDossier: async () => ({
-    manifeste: {
-      version: 2, dossierId: 'd1', dossierNom: 'Atelier fictif', cabinetId: 'c1', faiteLe: '2026-10-17T10:00:00.000Z',
-      lignesParTable: { dossiers: 1, parametres_facturation: 2 }, comptes: { obligatoires: [], facultatifs: [] },
-      referencesExternes: [], liensPerdus: faux.liensPerdus, horsPerimetre: ['Une ligne de ce que la sauvegarde ne porte pas.'], logos: faux.logos,
-    },
-    contenu: { dossiers: [{ id: 'd1' }], parametres_facturation: [{ id: 'v1' }, { id: 'v2' }] },
-    fichiers: [],
-  }),
+  // L'auteur passé est retenu ; un membre de l'équipe reçoit la marque, comme le vrai module (sauvegardeDonnees.test.ts).
+  exporterDossier: async (_dossierId: string, auteur: string) => {
+    faux.auteurs.push(auteur)
+    return {
+      manifeste: {
+        version: 2, dossierId: 'd1', dossierNom: 'Atelier fictif', cabinetId: 'c1', faiteLe: '2026-10-17T10:00:00.000Z',
+        lignesParTable: { dossiers: 1, parametres_facturation: 2 }, comptes: { obligatoires: [], facultatifs: [] },
+        referencesExternes: [], liensPerdus: faux.liensPerdus, horsPerimetre: ['Une ligne de ce que la sauvegarde ne porte pas.'], logos: faux.logos,
+        ...(auteur === 'membre_de_l_equipe' ? { affectationsDesMembres: 'non_portees' } : {}),
+      },
+      contenu: { dossiers: [{ id: 'd1' }], parametres_facturation: [{ id: 'v1' }, { id: 'v2' }] },
+      fichiers: [],
+    }
+  },
   telechargerSauvegarde: async () => {
     faux.telechargements += 1
     return 'sauvegarde_Atelier_fictif_2026-10-17.json'
@@ -48,14 +55,15 @@ beforeEach(() => {
   faux.attestations = []
   faux.telechargements = 0
   faux.liensPerdus = []
+  faux.auteurs = []
 })
 
-function carte() {
-  return <SauvegardeCard dossierId="d1" dossierNom="Atelier fictif" onSauvegardee={(s) => { faux.rendues.push(s) }} />
+function carte(auteur: AuteurDeLaSauvegarde = 'chef_ou_super_administrateur') {
+  return <SauvegardeCard dossierId="d1" dossierNom="Atelier fictif" auteur={auteur} onSauvegardee={(s) => { faux.rendues.push(s) }} />
 }
 
-async function sauvegarder() {
-  render(carte())
+async function sauvegarder(auteur: AuteurDeLaSauvegarde = 'chef_ou_super_administrateur') {
+  render(carte(auteur))
   await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger la sauvegarde' })) })
   await screen.findByText('sauvegarde_Atelier_fictif_2026-10-17.json')
 }
@@ -95,7 +103,9 @@ describe('la sauvegarde téléchargée, rendue à l’onglet', () => {
   it('son nom, son instant, et ses réserves', async () => {
     await sauvegarder()
     expect(faux.rendues).toHaveLength(1)
-    expect(faux.rendues[0]).toMatchObject({ nom: 'sauvegarde_Atelier_fictif_2026-10-17.json', restaurable: true, logosManquants: false })
+    expect(faux.rendues[0]).toMatchObject({
+      nom: 'sauvegarde_Atelier_fictif_2026-10-17.json', restaurable: true, logosManquants: false, affectationsNonPortees: false,
+    })
     expect(Number.isNaN(Date.parse((faux.rendues[0] as { faiteLe: string }).faiteLe))).toBe(false)
   })
 
@@ -176,5 +186,31 @@ describe('une sauvegarde qui n’est pas restaurable ou pas complète ne s’att
     expect(faux.attestations).toEqual([])
     expect((await screen.findByTestId('attestation-de-la-sauvegarde')).textContent)
       .toContain('ne pourra pas être restaurée en l’état (des liens y pointent une ligne qu’elle ne contient pas) ; un logo des factures n’a pas pu y entrer.')
+  })
+})
+
+// Une sauvegarde faite par un membre de l'équipe ne porte pas les affectations (lib/affectationsHorsDeLaSauvegarde.ts) : la carte
+// le dit avant le clic et sous le fichier, l'auteur part au module, et elle ne s'atteste pas comme complète.
+describe('la sauvegarde d’un membre de l’équipe : sans les affectations, dit avant et après', () => {
+  it('le chef : rien n’en est dit, l’auteur part tel quel, l’attestation part', async () => {
+    await sauvegarder()
+    expect(screen.queryByTestId('affectations-avant-la-sauvegarde')).toBeNull()
+    expect(screen.queryByTestId('affectations-apres-la-sauvegarde')).toBeNull()
+    expect(faux.auteurs).toEqual(['chef_ou_super_administrateur'])
+    expect(faux.attestations).toEqual([['d1', 3]])
+  })
+
+  it('un membre : dit avant le clic, sous le fichier, rendu à l’onglet, et aucune attestation, la raison dite', async () => {
+    render(carte('membre_de_l_equipe'))
+    expect(screen.getByTestId('affectations-avant-la-sauvegarde').textContent).toBe(AVIS_AVANT_LA_SAUVEGARDE)
+    expect(AVIS_AVANT_LA_SAUVEGARDE).toMatch(/^Vous n’êtes pas chef du cabinet/)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Télécharger la sauvegarde' })) })
+    await screen.findByText('sauvegarde_Atelier_fictif_2026-10-17.json')
+    expect(faux.auteurs).toEqual(['membre_de_l_equipe'])
+    expect(screen.getByTestId('affectations-apres-la-sauvegarde').textContent).toBe(AVIS_APRES_LA_SAUVEGARDE)
+    expect(faux.rendues[0]).toMatchObject({ restaurable: true, logosManquants: false, affectationsNonPortees: true })
+    expect(faux.attestations).toEqual([])
+    expect((await screen.findByTestId('attestation-de-la-sauvegarde')).textContent).toContain(
+      'Sa date n’est pas gardée en base : faite par un compte qui n’est pas chef du cabinet, elle ne porte pas les affectations')
   })
 })

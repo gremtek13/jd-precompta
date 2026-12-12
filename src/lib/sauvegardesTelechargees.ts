@@ -72,12 +72,16 @@ export type Attestation = { etat: 'attestee'; faiteLe: string } | { etat: 'refus
  * null quand elle s'atteste. L'attestation dit qu'une sauvegarde de ce dossier est à l'abri, et la confirmation d'une suppression la
  * rappelle d'un autre onglet ou d'un autre jour ; une sauvegarde qui ne se restaurerait pas en l'état — un lien vers une ligne
  * qu'elle ne porte pas, que la restauration refuse quel qu'il soit, effaçable compris (lib/sauvegardeDonnees.ts) — ou à laquelle
- * manque un logo des factures ne l'est pas. Les deux réserves sont celles que la carte connaît (`SauvegardeDeLOnglet`).
+ * manque un logo des factures ne l'est pas, ni, depuis le 12/12/2026, celle qu'un membre de l'équipe a faite, sans les
+ * affectations. Les trois réserves sont celles que la carte connaît (`SauvegardeDeLOnglet`).
  */
-export function raisonDeNePasAttester(s: { restaurable: boolean; logosManquants: boolean }): string | null {
+export function raisonDeNePasAttester(s: { restaurable: boolean; logosManquants: boolean; affectationsNonPortees: boolean }): string | null {
   const reserves = [
     s.restaurable ? null : 'elle ne pourra pas être restaurée en l’état (des liens y pointent une ligne qu’elle ne contient pas)',
     s.logosManquants ? 'un logo des factures n’a pas pu y entrer' : null,
+    // Une sauvegarde faite par un membre de l'équipe ne porte pas les affectations (lib/affectationsHorsDeLaSauvegarde.ts) :
+    // l'attestation dirait « complète » ; la base n'a qu'un nombre de lignes, aucune réserve, donc elle ne s'atteste pas.
+    s.affectationsNonPortees ? 'faite par un compte qui n’est pas chef du cabinet, elle ne porte pas les affectations des membres de l’équipe' : null,
   ].filter((r): r is string => r !== null)
   if (reserves.length === 0) return null
   return `Sa date n’est pas gardée en base : ${reserves.join(' ; ')}. La confirmation d’une suppression de ce dossier ne la `

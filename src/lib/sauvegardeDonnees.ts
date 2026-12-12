@@ -12,6 +12,9 @@ import {
 import { lireLeLogo } from './logoDesFacturesLecture'
 import { deposerLeLogo } from './logoDesFacturesEcriture'
 import { finDePhrase, messageErreur } from './messageErreur'
+import {
+  AFFECTATIONS_HORS_PERIMETRE, marqueDesAffectations, type AuteurDeLaSauvegarde, type MarqueDesAffectations,
+} from './affectationsHorsDeLaSauvegarde'
 import { HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, type DossierPartiel } from './restaurationInterrompue'
 import {
   EXPLICATION_DEJA_LA, EXPLICATION_REDEPOSE, VERSION_SAUVEGARDE, bilanDesLogos, ecartsDesLogos, explicationDuDepotEchoue,
@@ -84,6 +87,12 @@ export interface Manifeste {
    * et ceux qui lui manquent, avec leur raison. Absent d'une sauvegarde au format 1, qui ne porte aucun fichier.
    */
   logos?: LogosDuManifeste
+  /**
+   * Présent sur une sauvegarde faite par un membre de l'équipe, qui ne lit pas `dossier_assignations` (12/12/2026,
+   * lib/affectationsHorsDeLaSauvegarde.ts) : elle ne porte pas les affectations, et la restauration le dit. Facultatif : un
+   * fichier d'avant, ou fait par le chef, n'en a pas, et se lit comme hier (`VERSION_SAUVEGARDE` inchangée).
+   */
+  affectationsDesMembres?: MarqueDesAffectations
 }
 
 export interface SauvegardeDossier {
@@ -264,8 +273,12 @@ async function lireSelonChemin(
 // chemins, les parents hors plan) sont vérifiés AVANT de lire quoi que ce soit. Ils ne dépendent pas
 // des données, donc les laisser pour la fin ferait payer une lecture complète avant d'apprendre que
 // le plan lui-même était faux.
+//
+// `auteur` est OBLIGATOIRE (12/12/2026) : un membre de l'équipe lit zéro affectation, la base lui annonçant un compte exact de
+// zéro, et rien d'autre ne le distingue d'un dossier sans membre affecté. Le rôle vient de l'écran, jamais d'un compte de lignes.
 export async function exporterDossier(
   dossierId: string,
+  auteur: AuteurDeLaSauvegarde,
   onProgression?: (fait: number, total: number, table: string) => void,
 ): Promise<SauvegardeDossier> {
   const defautsDuPlan = [
@@ -321,8 +334,12 @@ export async function exporterDossier(
       comptes: comptesRequis(contenu),
       referencesExternes: referencesExternes(contenu),
       liensPerdus: liensPerdus(contenu),
-      horsPerimetre: horsPerimetre(LOGO_DES_FACTURES_EXPORTE, ORIGINAUX_DES_IMPORTS_PREVUS),
+      horsPerimetre: [
+        ...horsPerimetre(LOGO_DES_FACTURES_EXPORTE, ORIGINAUX_DES_IMPORTS_PREVUS),
+        ...(auteur === 'membre_de_l_equipe' ? [AFFECTATIONS_HORS_PERIMETRE] : []),
+      ],
       logos,
+      ...marqueDesAffectations(auteur),
     },
     contenu,
     fichiers,
@@ -690,7 +707,8 @@ export async function retirerDossierPartiel(partiel: DossierPartiel): Promise<vo
 export async function verifierRestauration(
   sauvegarde: SauvegardeDossier,
 ): Promise<EcartRestauration[]> {
-  const relu = await exporterDossier(sauvegarde.manifeste.dossierId)
+  // La restauration est au super-administrateur seul (RestaurationCard.tsx) : sa relecture lit les affectations.
+  const relu = await exporterDossier(sauvegarde.manifeste.dossierId, 'chef_ou_super_administrateur')
   const ecarts: EcartRestauration[] = []
   const auto = planReinsertion(sauvegarde.contenu).secondePasse
   // Ce que la restauration a ÉCRIT, et non la sauvegarde telle quelle : les notes des anciennes colonnes sont passées

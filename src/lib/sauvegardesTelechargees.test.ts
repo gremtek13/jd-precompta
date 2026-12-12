@@ -89,14 +89,19 @@ describe('les sauvegardes téléchargées (SAUVQ1-Q1)', () => {
 // SAUVQ1-R1 (A) : seule une sauvegarde restaurable et complète s'atteste.
 describe('ce qui ne s’atteste pas (SAUVQ1-R1)', () => {
   it('restaurable et complète : rien n’empêche l’attestation', () => {
-    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: false })).toBeNull()
+    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: false, affectationsNonPortees: false })).toBeNull()
   })
 
   it('chaque réserve se dit, seule ou avec l’autre', () => {
-    expect(raisonDeNePasAttester({ restaurable: false, logosManquants: false })).toContain('elle ne pourra pas être restaurée en l’état')
-    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: true })).toContain('un logo des factures n’a pas pu y entrer')
-    const deux = raisonDeNePasAttester({ restaurable: false, logosManquants: true }) ?? ''
+    expect(raisonDeNePasAttester({ restaurable: false, logosManquants: false, affectationsNonPortees: false })).toContain('elle ne pourra pas être restaurée en l’état')
+    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: true, affectationsNonPortees: false })).toContain('un logo des factures n’a pas pu y entrer')
+    const deux = raisonDeNePasAttester({ restaurable: false, logosManquants: true, affectationsNonPortees: false }) ?? ''
     expect(deux).toContain('contient pas) ; un logo des factures')
     expect(deux.startsWith('Sa date n’est pas gardée en base : ')).toBe(true)
+    // Faite par un membre de l'équipe : elle ne porte pas les affectations, et ne se dit pas complète.
+    expect(raisonDeNePasAttester({ restaurable: true, logosManquants: false, affectationsNonPortees: true })).toBe(
+      'Sa date n’est pas gardée en base : faite par un compte qui n’est pas chef du cabinet, elle ne porte pas les affectations des '
+      + 'membres de l’équipe. La confirmation d’une suppression de ce dossier ne la rappellera que depuis cet onglet ; ailleurs, elle '
+      + 'rappellera la dernière sauvegarde complète.')
   })
 })
