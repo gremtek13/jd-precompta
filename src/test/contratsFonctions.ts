@@ -469,6 +469,15 @@ const refusDuCorpsTropGros = (tireAuPlus: number) => (r: Resultat): string[] => 
 ]
 const sansClientAws = (_r: Resultat, monde: Monde) => jamais(monde, 'client-aws', 'un client AWS a été construit')
 
+// RELECTURE ADVERSE D'EXTRACT-PIECE (12/12/2026) : un message de la base, d'AWS ou du modèle ne passe plus à l'écran ni au journal,
+// seulement son code, le nom de l'erreur ou son statut, sous une phrase de la fonction. Les noms des scénarios, que les défauts
+// plantés d'`edgeFunctionsHttp.test.ts` citent.
+export const RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS = 'un rattachement illisible sous un message anglais : 500 qui dit « invérifiable » et le code, sans lui — corps non lu'
+export const TEXTRACT_EN_ANGLAIS = 'Textract refuse une image sous un message anglais : 500 en français sous le nom de l’erreur, sans le message, ni à l’écran ni au journal'
+export const MODELE_QUI_CITE_LE_DOCUMENT = 'le modèle refuse sous un message qui cite le document : la lecture rend son texte, l’échec dit par son nom et son statut seuls'
+export const RETRAIT_DE_S3_REFUSE = 'le retrait du fichier temporaire de S3 refusé : la lecture rendue, le journal sous le nom de l’erreur seul'
+const REFUS_ANGLAIS_DE_TEXTRACT = 'Request has unsupported document format'
+
 const EXTRACT_PIECE: ContratFonction = {
   slug: 'extract-piece',
   navigateur: true,
@@ -513,6 +522,23 @@ const EXTRACT_PIECE: ContratFonction = {
       attendu: {
         statut: 500, aucuneDepense: true, corpsNonLu: true,
         verifier: (r) => (/invérifiable/.test(String(corpsDe(r).error)) ? [] : [`refus muet : ${r.texte.slice(0, 120)}`]),
+      },
+    },
+    {
+      // Relecture adverse du 12/12/2026 : le bloc APPELANT levait sous le message de la base (« canceling statement… »), que
+      // le `catch` de la fonction rendait tel quel à l'écran. Il ne lève plus que sous le code.
+      nom: RATTACHEMENT_DE_LA_LECTURE_EN_ANGLAIS,
+      preparer: (m) => {
+        lecture(m)
+        m.pannes.push({ table: 'cabinet_admins', operation: 'select', erreur: { message: 'canceling statement due to statement timeout', code: '57014' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'inscrit', corpsBrut: PNG }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, aucuneDepense: true, corpsNonLu: true,
+        verifier: (r) => [
+          ...sansLeTexteDe('canceling statement')(r),
+          ...(/invérifiable \(code 57014\)/.test(String(corpsDe(r).error)) ? [] : [`refus sans son code : ${r.texte.slice(0, 120)}`]),
+        ],
       },
     },
     {
@@ -684,6 +710,67 @@ const EXTRACT_PIECE: ContratFonction = {
       attendu: {
         statut: 500, refusEnFrancais: true,
         depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
+      },
+    },
+    // RELECTURE ADVERSE DU 12/12/2026 : le `catch` de la fonction rendait à l'écran le message d'AWS (anglais) et journalisait
+    // l'erreur entière ; celui de la citation rendait et journalisait le message du modèle, qui peut citer le document.
+    {
+      nom: TEXTRACT_EN_ANGLAIS,
+      preparer: (m) => {
+        lecture(m)
+        m.textract = () => { throw Object.assign(new Error(REFUS_ANGLAIS_DE_TEXTRACT), { name: 'UnsupportedDocumentException' }) }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PNG }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['AWS textract DetectDocumentText'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe('unsupported document')(r),
+          ...(/\(UnsupportedDocumentException\)/.test(String(corpsDe(r).error)) ? [] : [`refus sans le nom de l’erreur : ${r.texte.slice(0, 160)}`]),
+          ...(m.journaux.some((j) => j.texte.includes('unsupported document')) ? ['le message de Textract journalisé'] : []),
+          ...journalise(m, /^\[extract-piece\] lecture interrompue \(UnsupportedDocumentException\)$/, 'le nom de l’erreur'),
+        ],
+      },
+    },
+    {
+      nom: MODELE_QUI_CITE_LE_DOCUMENT,
+      preparer: (m) => {
+        lecture(m)
+        m.modele = () => {
+          throw Object.assign(new Error(`400 {"message":"messages.0.content: invalid text near ${TIERS_LU}"}`), { name: 'BadRequestError', status: 400 })
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PNG }),
+      attendu: {
+        statut: 200,
+        depenses: ['AWS textract DetectDocumentText', 'modèle'],
+        verifier: (r, m) => {
+          const erreur = String(corpsDe(r)._citation_erreur)
+          return [
+            ...(erreur === "le modèle de citation n'a pas répondu (BadRequestError, statut 400)" ? [] : [`refus de la citation : ${erreur}`]),
+            ...fuitesDans(erreur, m, true).map((v) => `la citation perdue cite « ${v.slice(0, 12)}… »`),
+            ...journalise(m, /^\[extract-piece\] citation des champs — le modèle n'a pas répondu \(BadRequestError, statut 400\)$/, 'le nom de l’erreur'),
+          ]
+        },
+      },
+    },
+    {
+      nom: RETRAIT_DE_S3_REFUSE,
+      preparer: (m) => {
+        lecture(m)
+        const lu = m.s3!
+        m.s3 = (commande, entree) => {
+          if (commande === 'DeleteObject') throw Object.assign(new Error('Access Denied'), { name: 'AccessDenied', BucketName: 'seau-du-harnais' })
+          return lu(commande, entree)
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PDF }),
+      attendu: {
+        statut: 200,
+        depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject', 'modèle'],
+        verifier: (_r, m) => [
+          ...(m.journaux.some((j) => /Access Denied|seau-du-harnais/.test(j.texte)) ? ['le message ou le seau de S3 journalisé'] : []),
+          ...journalise(m, /^\[extract-piece\] retrait du fichier temporaire de S3 échoué \(AccessDenied\)$/, 'le nom de l’erreur'),
+        ],
       },
     },
     {
