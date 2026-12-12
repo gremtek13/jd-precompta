@@ -293,7 +293,7 @@ describe('ajouterCommentaire — une connexion coupée', () => {
 
 describe('lecture et suppression', () => {
   it('rend une liste vide plutôt que null quand la base ne rend rien', () => {
-    reponses.select = { data: null, muetApres: null }
+    reponses.select = { data: null, muetApres: null, erreur: null }
     return chargerCommentaires('d1').then((r) => { expect(r.commentaires).toEqual([]) })
   })
 
@@ -305,6 +305,7 @@ describe('lecture et suppression', () => {
     reponses.select = {
       data: Array.from({ length: 5 }, (_, i) => ({ id: `c${i}` } as PieceCommentaire)),
       muetApres: 2,
+      erreur: null,
     }
     const r = await chargerCommentaires('d1')
     expect(r.commentaires).toHaveLength(2)
@@ -318,6 +319,7 @@ describe('lecture et suppression', () => {
     reponses.select = {
       data: Array.from({ length: 3 }, (_, i) => ({ id: `c${i}` } as PieceCommentaire)),
       muetApres: null,
+      erreur: null,
     }
     const r = await chargerCommentaires('d1')
     expect(r.commentaires).toHaveLength(3)
