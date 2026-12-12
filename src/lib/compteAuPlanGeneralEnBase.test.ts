@@ -89,6 +89,13 @@ describe('le compte d’une ligne du brouillon, en base : le refus dit avant le 
     expect(refus).toHaveLength(1)
     expect(refus[0]).toContain('4 lignes du brouillon')
     expect(refus[0]).toContain('(« 906000 », « AB1000 », « null »)')
+    // Chaque écriture nommée : sa date et son libellé court ; sans eux, dit ; trois au plus, puis « et N autres ».
+    expect(refus[0]).toContain('Écritures : « 906000 » sans date, sans libellé, « 906000 » sans date, sans libellé, « AB1000 » sans date, sans libellé et 1 autre.')
+    const date = refusDesComptesALaRestauration({ ecritures_brouillon: [
+      { compte: '906000', date: '2026-03-15', libelle: 'Achat de fournitures de bureau pour le cabinet médical du centre' },
+    ] }, true)[0]
+    expect(date).toContain('1 ligne du brouillon')
+    expect(date).toContain('Écriture : « 906000 » du 15/03/2026, « Achat de fournitures de bureau pour le c… ».')
     expect(refusDesComptesALaRestauration({ ecritures_brouillon: [{ compte: '512000' }] }, true)).toEqual([])
     expect(refusDesComptesALaRestauration({}, true)).toEqual([])
   })

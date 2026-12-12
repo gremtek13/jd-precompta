@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accorder, accorderLeGroupe, estAuPluriel, forme, formeDuGroupe } from './pluriel'
+import { accorder, accorderLeGroupe, enumererAuPlus, estAuPluriel, forme, formeDuGroupe } from './pluriel'
 
 describe('accorder', () => {
   it('zéro et un au singulier, le pluriel dès deux', () => {
@@ -49,5 +49,16 @@ describe('accorderLeGroupe', () => {
     expect(formeDuGroupe(2, 'compte « Banque] » : pièce[s]')).toBe('compte « Banque] » : pièces')
     // Une accolade n'est pas un gabarit : elle passe telle quelle.
     expect(formeDuGroupe(2, 'pièce{s}')).toBe('pièce{s}')
+  })
+})
+
+describe('enumererAuPlus', () => {
+  it('dit la liste entière jusqu’à la borne, puis « et N autre[s] », accordé', () => {
+    expect(enumererAuPlus([], 3)).toBe('')
+    expect(enumererAuPlus(['a'], 3)).toBe('a')
+    expect(enumererAuPlus(['a', 'b'], 3)).toBe('a et b')
+    expect(enumererAuPlus(['a', 'b', 'c'], 3)).toBe('a, b et c')
+    expect(enumererAuPlus(['a', 'b', 'c', 'd'], 3)).toBe('a, b, c et 1 autre')
+    expect(enumererAuPlus(['a', 'b', 'c', 'd', 'e'], 3)).toBe('a, b, c et 2 autres')
   })
 })

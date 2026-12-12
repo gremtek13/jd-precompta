@@ -10,6 +10,7 @@ import { phrasesDuBilanDesLogos, resumeDesLogos } from '../lib/sauvegardeLogos'
 import { messageErreur } from '../lib/messageErreur'
 import { accorder, accorderLeGroupe, forme } from '../lib/pluriel'
 import { phrasesDesAnciennesNotes, sansAnciennesNotes } from '../lib/sauvegarde'
+import { AVIS_A_LA_RESTAURATION, affectationsNonPortees } from '../lib/affectationsHorsDeLaSauvegarde'
 
 // La restauration d'une sauvegarde, réservée au super-admin.
 //
@@ -28,7 +29,8 @@ import { phrasesDesAnciennesNotes, sansAnciennesNotes } from '../lib/sauvegarde'
 // Une restauration arrêtée APRÈS avoir créé le dossier (RESTAU-Q2) : la carte le dit et propose « Retirer le dossier
 // partiel », sur une confirmation qui le nomme et dit ce qui part — jamais seule, et seulement sur le dossier que
 // l'erreur de CETTE tentative désigne (`dossierPartielDe`) ; un autre fichier choisi, ou une nouvelle tentative, l'oublie.
-// Ce que la sauvegarde ne porte pas, et ce qu'il faut refaire après, se lit avant le clic (RESTAU-Q3).
+// Ce que la sauvegarde ne porte pas, et ce qu'il faut refaire après, se lit avant le clic (RESTAU-Q3) ; une sauvegarde faite
+// par un membre de l'équipe, sans les affectations, le dit en clair, sans refuser (lib/affectationsHorsDeLaSauvegarde.ts).
 export default function RestaurationCard() {
   const [sauvegarde, setSauvegarde] = useState<SauvegardeDossier | null>(null)
   const [erreur, setErreur] = useState<string | null>(null)
@@ -174,6 +176,10 @@ export default function RestaurationCard() {
           )}
 
           {logos && <p className="muted nom-fichier">{logos}</p>}
+
+          {affectationsNonPortees(m) && (
+            <p className="alerte-tva" data-testid="affectations-a-la-restauration">{AVIS_A_LA_RESTAURATION}</p>
+          )}
 
           {anciennesNotes.length > 0 && (
             <ul aria-label="Anciennes notes de la sauvegarde" className="muted" style={{ marginTop: 0 }}>

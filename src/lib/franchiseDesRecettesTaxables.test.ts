@@ -289,6 +289,14 @@ describe('la restauration', () => {
     const [refus, ...autres] = refusDesNaturesTaxablesALaRestauration(contenu, false)
     expect(autres).toEqual([])
     expect(refus).toMatch(/^La sauvegarde porte 2 catégories de nature « taxable » \(TVACMP-Q1\)/)
+    // Nommées par le libellé que la sauvegarde porte ; trois au plus, puis « et N autres ».
+    const nommees = refusDesNaturesTaxablesALaRestauration({
+      categories: [{ id: 'c1', libelle: 'Formations' }, { id: 'c2', libelle: 'Ventes' }, { id: 'c3', libelle: 'Expertises' }, { id: 'c4', libelle: 'Locations' }],
+      natures_de_recette_pour_la_franchise: ['c1', 'c2', 'c3', 'c4', 'c9'].map((categorie_id) => ({ nature: 'taxable', categorie_id })),
+    }, false)[0]
+    expect(nommees).toContain('5 catégories de nature « taxable » (TVACMP-Q1) : « Formations », « Ventes », « Expertises » et 2 autres. La base')
+    expect(refusDesNaturesTaxablesALaRestauration({ natures_de_recette_pour_la_franchise: [{ nature: 'taxable', categorie_id: 'c9' }] }, false)[0])
+      .toContain(': une catégorie que la sauvegarde ne nomme pas (c9). La base')
     expect(refus).toContain('elle se refuse donc avant toute écriture')
     expect(refusDesNaturesTaxablesALaRestauration({ natures_de_recette_pour_la_franchise: [{ nature: 'taxable' }] }, false)[0])
       .toMatch(/^La sauvegarde porte 1 catégorie de nature « taxable »/)

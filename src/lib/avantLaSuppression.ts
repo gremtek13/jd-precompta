@@ -35,6 +35,8 @@ export interface SauvegardeDeLOnglet {
   restaurable: boolean
   /** Vrai quand un logo des factures n'a pas pu y entrer. */
   logosManquants: boolean
+  /** Vrai quand un membre de l'équipe l'a faite : elle ne porte pas les affectations (lib/affectationsHorsDeLaSauvegarde.ts). */
+  affectationsNonPortees: boolean
 }
 
 const HEURE_A_PARIS = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
@@ -63,6 +65,7 @@ export function rappelDeLaSauvegarde(s: SauvegardeDeLOnglet | null, derniere: De
   const reserves = [
     s.restaurable ? null : 'elle ne pourra pas être restaurée en l’état : des liens y pointent une ligne qu’elle ne contient pas',
     s.logosManquants ? 'un logo des factures n’a pas pu y entrer' : null,
+    s.affectationsNonPortees ? 'elle ne porte pas les affectations des membres de l’équipe' : null,
   ].filter((r): r is string => r !== null)
   return `Sauvegarde des données : « ${s.nom} », téléchargée le ${quand}${reserves.length > 0 ? ` ; ${reserves.join(' ; ')}` : ''}.`
 }

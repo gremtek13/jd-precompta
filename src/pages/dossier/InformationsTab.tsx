@@ -10,6 +10,7 @@ import type { ModeleComptable } from '../../lib/engagement'
 import type { LectureDuPlan } from '../../lib/planComptable'
 import VehiculesCard from './VehiculesCard'
 import SauvegardeCard from './SauvegardeCard'
+import { auteurDeLaSauvegarde } from '../../lib/affectationsHorsDeLaSauvegarde'
 import BalanceCard from './BalanceCard'
 import CategoriesDuDossierCard from './CategoriesDuDossierCard'
 import SourceDesVentesCard, { type ReglageRendu } from './SourceDesVentesCard'
@@ -658,7 +659,7 @@ export default function InformationsTab({
         minute avant une suppression, c'est ce qu'on fait régulièrement pour n'avoir jamais à le
         regretter. Le voisinage suffit à rappeler l'un quand on vient pour l'autre. */}
     <SauvegardeCard
-      dossierId={dossierId} dossierNom={dossierNom}
+      dossierId={dossierId} dossierNom={dossierNom} auteur={auteurDeLaSauvegarde({ estChef, isSuperAdmin })}
       onSauvegardee={(sauvegarde) => setSauvegardeDeLOnglet({ dossierId, sauvegarde })}
     />
 

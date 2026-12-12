@@ -1,6 +1,6 @@
 import { formatDate, formatMoney } from './format'
 import { sourcesHorsDesCategories, type EntreesParNature } from './franchiseParNature'
-import { accorder } from './pluriel'
+import { accorder, enumererAuPlus } from './pluriel'
 import {
   jugerLaFranchise, RESERVE_DE_L_ENGAGEMENT, RESERVE_DE_LA_TRESORERIE, RESERVE_DU_PRORATA, reserveSurLeDebut, seuilDit,
   type ConstatDeLaFranchise, type DebutDeLaFranchise,
@@ -214,10 +214,22 @@ export function refusDesNaturesTaxablesALaRestauration(
   contenu: Readonly<Record<string, readonly unknown[] | undefined>>, migrationEnBase: boolean,
 ): string[] {
   if (migrationEnBase) return []
-  const n = (contenu.natures_de_recette_pour_la_franchise ?? [])
-    .filter((l) => (l as { nature?: unknown } | null)?.nature === NATURE_TAXABLE).length
+  const taxables = (contenu.natures_de_recette_pour_la_franchise ?? [])
+    .filter((l) => (l as { nature?: unknown } | null)?.nature === NATURE_TAXABLE)
+  const n = taxables.length
   if (n === 0) return []
-  return [`La sauvegarde porte ${accorder(n, 'catégorie')} de nature « taxable » (TVACMP-Q1) : la base d’arrivée ne l’admet pas `
-    + 'encore (la migration nature_taxable_des_recettes). La restauration s’arrêterait à elles, le dossier à moitié écrit ; elle se '
-    + 'refuse donc avant toute écriture.']
+  // Les catégories nommées, par le libellé que la sauvegarde porte (relecture du 12/12/2026 : le refus les comptait sans les
+  // nommer) ; trois au plus, puis « et N autres ».
+  const libelles = new Map((contenu.categories ?? []).map((c) => {
+    const lue = (c ?? {}) as { id?: unknown; libelle?: unknown }
+    return [String(lue.id), typeof lue.libelle === 'string' && lue.libelle.trim() !== '' ? lue.libelle.trim() : null] as const
+  }))
+  const noms = taxables.map((l) => {
+    const id = String((l as { categorie_id?: unknown }).categorie_id)
+    const libelle = libelles.get(id)
+    return libelle ? `« ${libelle} »` : `une catégorie que la sauvegarde ne nomme pas (${id})`
+  })
+  return [`La sauvegarde porte ${accorder(n, 'catégorie')} de nature « taxable » (TVACMP-Q1) : ${enumererAuPlus(noms, 3)}. La base `
+    + 'd’arrivée ne l’admet pas encore (la migration nature_taxable_des_recettes). La restauration s’arrêterait à elles, le dossier '
+    + 'à moitié écrit ; elle se refuse donc avant toute écriture.']
 }

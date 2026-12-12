@@ -92,6 +92,14 @@ describe('écriture et relecture d’une sauvegarde', () => {
     expect((await lireSauvegarde(remisEnForme)).contenu.pieces).toHaveLength(2)
   })
 
+  it('la marque d’une sauvegarde faite par un membre (affectations non portées) se relit telle quelle ; sans elle, comme hier', async () => {
+    const marquee = { ...sauvegarde(), manifeste: manifeste({ affectationsDesMembres: 'non_portees' }) }
+    const relue = await lireSauvegarde(await serialiserSauvegarde(marquee))
+    expect(relue.manifeste.affectationsDesMembres).toBe('non_portees')
+    expect(relue.manifeste.version).toBe(1)
+    expect(await lireSauvegarde(await serialiserSauvegarde(sauvegarde()))).not.toHaveProperty('manifeste.affectationsDesMembres')
+  })
+
   it('refuse un montant modifié dans le fichier', async () => {
     // Le cas qui justifie l'empreinte : une fois le fichier sorti de la plateforme, plus rien ne
     // garantit qu'il revienne intact. Un chiffre changé ne se voit pas à l'œil.

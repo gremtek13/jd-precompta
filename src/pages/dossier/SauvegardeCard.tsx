@@ -6,6 +6,9 @@ import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
 import { raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
 import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
 import { accorderLeGroupe } from '../../lib/pluriel'
+import {
+  AVIS_APRES_LA_SAUVEGARDE, AVIS_AVANT_LA_SAUVEGARDE, affectationsNonPortees, type AuteurDeLaSauvegarde,
+} from '../../lib/affectationsHorsDeLaSauvegarde'
 
 // La sauvegarde des données d'un dossier, sous forme de fichier qui QUITTE la plateforme.
 //
@@ -23,9 +26,12 @@ import { accorderLeGroupe } from '../../lib/pluriel'
 // confirmation la rappelle alors quel que soit l'onglet ou le jour. Une attestation refusée se DIT, sans rien défaire — le
 // fichier est déjà chez le cabinet. Depuis SAUVQ1-R1 (A) (30/11/2026), seule une sauvegarde restaurable et complète s'atteste
 // (`raisonDeNePasAttester`) : une autre se télécharge comme hier, et la carte dit pourquoi sa date n'est pas gardée.
-export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }: {
+// `auteur` (12/12/2026, lib/affectationsHorsDeLaSauvegarde.ts) : un membre de l'équipe ne lit pas les affectations ; la carte
+// le lui dit avant le clic et sous le fichier, la sauvegarde le note, et elle ne s'atteste pas comme complète.
+export default function SauvegardeCard({ dossierId, dossierNom, auteur, onSauvegardee }: {
   dossierId: string
   dossierNom: string
+  auteur: AuteurDeLaSauvegarde
   onSauvegardee: (s: SauvegardeDeLOnglet) => void
 }) {
   const [enCours, setEnCours] = useState(false)
@@ -47,7 +53,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
     setResultat(null)
     setAttestation(null)
     try {
-      const sauvegarde = await exporterDossier(dossierId, (fait, total, table) =>
+      const sauvegarde = await exporterDossier(dossierId, auteur, (fait, total, table) =>
         setProgression({ fait, total, table }),
       )
       const nom = await telechargerSauvegarde(sauvegarde)
@@ -55,6 +61,7 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
       const deLOnglet: SauvegardeDeLOnglet = {
         nom, faiteLe: new Date().toISOString(), restaurable: sauvegarde.manifeste.liensPerdus.length === 0,
         logosManquants: phraseDesLogosManquants(sauvegarde.manifeste.logos) !== null,
+        affectationsNonPortees: affectationsNonPortees(sauvegarde.manifeste),
       }
       onSauvegardee(deLOnglet)
       // Le fichier est remis au navigateur : la base l'atteste (elle pose l'auteur et l'instant) s'il est restaurable et complet,
@@ -109,6 +116,10 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
         après une restauration, ils se refont.
       </p>
 
+      {auteur === 'membre_de_l_equipe' && (
+        <p className="alerte-tva" data-testid="affectations-avant-la-sauvegarde">{AVIS_AVANT_LA_SAUVEGARDE}</p>
+      )}
+
       {erreur && <p className="error-text">{erreur}</p>}
 
       <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
@@ -159,6 +170,9 @@ export default function SauvegardeCard({ dossierId, dossierNom, onSauvegardee }:
           {/* Un logo des factures que la sauvegarde n'a pas pu lire : elle est faite, et elle le dit ici, en clair — une
               sauvegarde qu'on croirait complète ne ferait rien préparer pour la reprise (question A5C2B-Q1). */}
           {logosManquants && <p className="alerte-tva" role="status">{logosManquants}</p>}
+          {affectationsNonPortees(manifeste) && (
+            <p className="alerte-tva" data-testid="affectations-apres-la-sauvegarde">{AVIS_APRES_LA_SAUVEGARDE}</p>
+          )}
 
           <details>
             <summary className="muted">Ce que ce fichier ne contient pas</summary>

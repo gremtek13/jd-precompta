@@ -31,7 +31,8 @@
 // à 57, 73, 79 : « - » dans l'art. 1111-1) ; une classe 0 ou 9, que le plan général n'a pas ; la classe 8 (« comptes
 // spéciaux qui n'ont pas leur place dans les classes 1 à 7 ») existe, mais aucune écriture de l'application ne s'y range.
 
-import { accorder } from './pluriel'
+import { formatDate } from './format'
+import { accorder, enumererAuPlus, forme } from './pluriel'
 
 /** Les comptes à trois chiffres de l'art. 1121-1 (PCG consolidé au 1er janvier 2026), dans l'ordre du plan. */
 const RELEVE_DES_RACINES =
@@ -173,15 +174,31 @@ export function refusDesComptesALaRestauration(
 ): string[] {
   if (!migrationEnBase) return []
   const refuses = new Set<string>()
-  let lignes = 0
+  // Chaque ligne refusée nommée par son écriture — sa date et son libellé court —, de quoi la retrouver dans le dossier
+  // d'origine avant de la corriger (relecture du 12/12/2026 : le refus nommait le compte, jamais l'écriture qui le porte).
+  const ecritures: string[] = []
   for (const ligne of contenu.ecritures_brouillon ?? []) {
-    const compte = (ligne as { compte?: unknown } | null)?.compte
-    if (typeof compte === 'string' && FORME_ADMISE.test(compte)) continue
-    lignes += 1
-    refuses.add(typeof compte === 'string' ? compte : String(compte))
+    const lue = (ligne ?? {}) as { compte?: unknown; date?: unknown; libelle?: unknown }
+    if (typeof lue.compte === 'string' && FORME_ADMISE.test(lue.compte)) continue
+    const compte = typeof lue.compte === 'string' ? lue.compte : String(lue.compte)
+    refuses.add(compte)
+    ecritures.push(`« ${compte} » ${dateDeLEcriture(lue.date)}, ${libelleCourt(lue.libelle)}`)
   }
-  if (lignes === 0) return []
-  return [`La sauvegarde porte ${accorder(lignes, 'ligne')} du brouillon dont le compte ne commence pas par trois chiffres d’une`
+  if (ecritures.length === 0) return []
+  return [`La sauvegarde porte ${accorder(ecritures.length, 'ligne')} du brouillon dont le compte ne commence pas par trois chiffres d’une`
     + ` classe 1 à 8 (${[...refuses].map((c) => `« ${c} »`).join(', ')}) : la base ne les réinsère plus (PCG3-Q4). La`
-    + ' restauration s’arrêterait à elles, le dossier à moitié écrit ; elle se refuse donc avant toute écriture.']
+    + ` restauration s’arrêterait à elles, le dossier à moitié écrit ; elle se refuse donc avant toute écriture. ${forme(ecritures.length, 'Écriture', 'Écritures')} :`
+    + ` ${enumererAuPlus(ecritures, 3)}.`]
+}
+
+/** La date d'une écriture du fichier, au jour civil ; « sans date » quand elle n'en a pas la forme. */
+function dateDeLEcriture(date: unknown): string {
+  return typeof date === 'string' && /^\d{4}-\d{2}-\d{2}/.test(date) ? `du ${formatDate(date.slice(0, 10))}` : 'sans date'
+}
+
+/** Le libellé d'une écriture du fichier, coupé à quarante caractères ; « sans libellé » quand il manque. */
+function libelleCourt(libelle: unknown): string {
+  if (typeof libelle !== 'string' || libelle.trim() === '') return 'sans libellé'
+  const t = libelle.trim()
+  return `« ${t.length > 40 ? `${t.slice(0, 40).trimEnd()}…` : t} »`
 }

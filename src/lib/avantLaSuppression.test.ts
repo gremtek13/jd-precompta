@@ -22,7 +22,7 @@ describe('avant la suppression d’un dossier', () => {
   it('la sauvegarde : aucune depuis l’ouverture de l’onglet, ou son nom, son jour et son heure à Paris, et ses réserves', () => {
     // La migration absente (le drapeau baissé) : la phrase d'avant SAUVQ1-Q1.
     expect(rappelDeLaSauvegarde(null, { etat: 'non_gardee' })).toMatch(/^Sauvegarde des données : aucune n’a été téléchargée/)
-    const faite = { nom: 'sauvegarde-test.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false }
+    const faite = { nom: 'sauvegarde-test.json', faiteLe: '2026-11-28T08:05:00Z', restaurable: true, logosManquants: false, affectationsNonPortees: false }
     expect(rappelDeLaSauvegarde(faite, null)).toBe('Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05.')
     // Celle de l'onglet l'emporte sur la dernière que la base garde, plus pauvre (ni nom ni réserves).
     expect(rappelDeLaSauvegarde(faite, { etat: 'lue', faiteLe: '2026-11-01T08:00:00Z', nbLignes: 3 })).toBe(rappelDeLaSauvegarde(faite, null))
@@ -31,6 +31,10 @@ describe('avant la suppression d’un dossier', () => {
     expect(rappelDeLaSauvegarde({ ...faite, restaurable: false, logosManquants: true }, null)).toBe(
       'Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05 ; elle ne pourra pas être restaurée en '
       + 'l’état : des liens y pointent une ligne qu’elle ne contient pas ; un logo des factures n’a pas pu y entrer.',
+    )
+    expect(rappelDeLaSauvegarde({ ...faite, affectationsNonPortees: true }, null)).toBe(
+      'Sauvegarde des données : « sauvegarde-test.json », téléchargée le 28/11/2026 à 09:05 ; elle ne porte pas les affectations '
+      + 'des membres de l’équipe.',
     )
   })
 
