@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, jourDe, motsDIdentite, moisDe, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -542,5 +542,22 @@ describe('motsDIdentite — les mots qui pourraient désigner un tiers (état de
     expect(motsDIdentite('MARTIN Claire')).toEqual(['martin', 'claire'])
     expect(motsDIdentite('Dr Claire Martin')).toEqual(['claire', 'martin'])
     expect(motsDIdentite('SELARL Lefèvre Lefèvre Paris')).toEqual(['lefevre'])
+  })
+})
+
+describe('formaterQuantite — une quantité s’imprime à la française, sans arrondi', () => {
+  it.each([
+    [1, '1'], [1.5, '1,5'], [0.333333, '0,333333'], [1234.5, '1 234,5'], [2, '2'], [-1, '-1'], [0.0000001, '0'],
+  ])('%s s’imprime « %s »', (q, attendu) => {
+    expect(lisible(formaterQuantite(q))).toBe(attendu)
+  })
+
+  it('le séparateur de milliers est insécable : une quantité ne se coupe pas en fin de ligne', () => {
+    expect(formaterQuantite(1234.5)).toMatch(/^1[\u00a0\u202f]234,5$/)
+  })
+
+  it('une valeur non finie ne s’imprime pas comme un nombre', () => {
+    expect(formaterQuantite(Number.NaN)).toBe('—')
+    expect(formaterQuantite(Infinity)).toBe('—')
   })
 })

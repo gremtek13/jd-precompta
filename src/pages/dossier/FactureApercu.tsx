@@ -3,7 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { montantsEnregistres, phraseDeLaRemise } from '../../lib/remiseParLigne'
 import { mentionsImprimees, numeroTvaImprime, type DossierCii } from '../../lib/factureCii'
-import { formatDate, formatMoney, formaterPrixUnitaire } from '../../lib/format'
+import { formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite } from '../../lib/format'
 import type { FactureEmise, FactureLigne } from '../../lib/types'
 import { MENTIONS_FIGEES_EXPORTEES } from '../../lib/mentionsFigees'
 import { ceQueLaFactureInternationaleImprime } from '../../lib/factureInternationaleVue'
@@ -244,7 +244,7 @@ export default function FactureApercu({ facture, dossier, espace, onClose }: {
                             le drapeau baissé : la lecture `*` ne rend pas une colonne que la base n'a pas. */}
                         {remise && <div className="muted" data-remise>Remise ({remise.raison}) : −{'\u00a0'}{formatMoney(remise.euros)}</div>}
                       </td>
-                      <td data-libelle="Qté">{l.quantite}</td>
+                      <td data-libelle="Qté">{formaterQuantite(l.quantite)}</td>
                       {avecUnite && <td data-libelle="Unité">{uniteImprimee(l)}</td>}
                       {/* Un prix unitaire n'est jamais arrondi en silence (jusqu'à six décimales, BT-146) ; un MONTANT reste au centime. */}
                       <td data-libelle="PU HT">{formaterPrixUnitaire(l.prix_unitaire_ht)}</td>
