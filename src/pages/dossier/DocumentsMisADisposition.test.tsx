@@ -16,13 +16,16 @@ const faux = vi.hoisted(() => ({
   publications: [] as { dossierId: string; saisie: unknown; fichier: File }[],
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
+  // Ce que rendent la publication et le retrait.
+  publication: { ok: true, document: { titre: 'Liasse 2025' } } as unknown,
+  rendu: { data: {}, error: null } as unknown,
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: Record<string, unknown>) => {
       faux.appels.push({ nom, args })
-      return new Promise((r) => { faux.retenir.push(() => r({ data: {}, error: null })) })
+      return new Promise((r) => { faux.retenir.push(() => r(faux.rendu)) })
     },
   },
 }))
@@ -32,11 +35,14 @@ vi.mock('../../lib/documentsEtDemandesLecture', () => ({
 vi.mock('../../lib/documentsEtDemandesEcriture', () => ({
   deposerEtPublierUnDocument: (dossierId: string, saisie: unknown, fichier: File) => {
     faux.publications.push({ dossierId, saisie, fichier })
-    return new Promise((r) => { faux.retenir.push(() => r({ ok: true, document: { titre: 'Liasse 2025' } })) })
+    return new Promise((r) => { faux.retenir.push(() => r(faux.publication)) })
   },
 }))
 
-afterEach(() => { faux.lecture = null; faux.lectures = 0; faux.publications = []; faux.appels = []; faux.retenir = [] })
+afterEach(() => {
+  faux.lecture = null; faux.lectures = 0; faux.publications = []; faux.appels = []; faux.retenir = []
+  faux.publication = { ok: true, document: { titre: 'Liasse 2025' } }; faux.rendu = { data: {}, error: null }
+})
 
 const document = (p: Partial<DocumentDuCabinet>): DocumentDuCabinet => ({
   id: 'doc1', dossier_id: 'd1', titre: 'Liasse 2024', nature: 'liasse', exercice: 2024, chemin: 'd1/doc1/x.pdf',
@@ -84,6 +90,37 @@ describe('les documents mis à disposition (cabinet)', () => {
     await act(async () => { faux.retenir.forEach((r) => r()) })
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     expect(await screen.findByText('Le document « Liasse 2025 » est publié.')).toBeTruthy()
+  })
+
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : la publication est peut-être faite, et la saisie restée là la
+  // renvoyait d'un clic — un second document publié, qui ne s'efface plus (il se retire, et reste au dossier). « Publier le
+  // document » se retient tant que la saisie et le fichier restent ceux qui sont partis.
+  it('la publication sans réponse : la phrase dite, la liste relue, le bouton retenu tant que la saisie ne change pas', async () => {
+    faux.lecture = lecture([])
+    faux.publication = { ok: false, incertaine: true, message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' }
+    render(<DocumentsMisADisposition dossierId="d1" />)
+    await screen.findByText('Aucun document n’est mis à disposition de ce dossier.')
+    await saisir('Liasse 2025', PDF())
+    fireEvent.click(screen.getByRole('button', { name: 'Publier le document' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Déposer et publier' }))
+    const avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    expect((await screen.findByRole('alert')).textContent).toMatch(/on ne sait pas si le document a été publié/)
+    const bouton = screen.getByRole('button', { name: 'Publier le document' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText(/Titre \(le client « Documents » le lit\)/), { target: { value: 'Liasse 2025 bis' } })
+    expect((screen.getByRole('button', { name: 'Publier le document' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('le retrait sans réponse : « peut-être retiré », jamais « n’a pas été retiré »', async () => {
+    faux.lecture = lecture([document({})])
+    faux.rendu = { data: null, error: { message: 'TypeError: Load failed' } }
+    render(<DocumentsMisADisposition dossierId="d1" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Retirer le document' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect((await screen.findByRole('alert')).textContent).toBe('La connexion à internet s’est coupée avant la réponse : le document « Liasse 2024 » est peut-être retiré. Relisez la liste une fois le réseau revenu, avant de recommencer.')
   })
 
   it('le refus se dit avant le clic : un exercice hors des bornes, un fichier qui n’est pas un PDF, JPEG ou PNG', async () => {

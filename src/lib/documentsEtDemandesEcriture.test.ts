@@ -122,7 +122,7 @@ describe('le fichier d’une publication refusée', () => {
     const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
     expect(faux.retraits).toEqual([])
     // Une coupure ne dit pas « n’est pas publié » : elle ne le sait pas (relecture du 12/12/2026).
-    expect(issue).toEqual({ ok: false, message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' })
+    expect(issue).toEqual({ ok: false, incertaine: true, message: 'La connexion à internet s’est coupée. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' })
   })
 
   // UN ENVOI COUPÉ AU MILIEU (relecture du 12/12/2026, la règle de l'import en lot) : le fichier a pu arriver dans le seau sans que sa

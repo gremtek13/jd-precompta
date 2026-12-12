@@ -124,7 +124,8 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
       for (const pret of imports) {
         if (issues.some((i) => i.etat !== 'repris')) { issues.push({ etat: 'pas_parti' }); continue }
         const issue = await importerLeLot(dossierEcrit, pret, liste, ORIGINAUX_DES_IMPORTS_PREVUS)
-        issues.push(issue.ok ? { etat: 'repris', message: issue.message } : { etat: 'refuse', erreur: issue.erreur })
+        issues.push(issue.ok ? { etat: 'repris', message: issue.message }
+          : issue.coupe ? { etat: 'sans_reponse', erreur: issue.erreur } : { etat: 'refuse', erreur: issue.erreur })
       }
       const reprises = new Set(imports.flatMap((p, i) => (issues[i].etat === 'repris' ? p.factures.map((f) => f.cle) : [])))
       await relire(dossierEcrit)

@@ -33,7 +33,9 @@ export const PUBLICATION_INCERTAINE = 'faute de réponse, on ne sait pas si le d
 
 export type IssueDeLaPublication =
   | { ok: true; document: DocumentDuCabinet }
-  | { ok: false; message: string }
+  // `incertaine` : la base n'a pas rendu de refus (connexion coupée, réponse perdue) — le document est PEUT-ÊTRE publié, et
+  // l'écran retient le même envoi tant que sa saisie reste ouverte (relecture adverse du câblage, 12/12/2026).
+  | { ok: false; message: string; incertaine?: true }
 
 export async function deposerEtPublierUnDocument(
   dossierId: string, saisie: { titre: string; nature: string; exercice: number | null }, fichier: File,
@@ -67,7 +69,7 @@ export async function deposerEtPublierUnDocument(
     const refus = `Le document n’est pas publié : ${messageErreur(error, 'refus de la base')}`
     // Une coupure ne dit pas « n'est pas publié » : la suite dit déjà l'issue inconnue.
     if (!refusRenduParLaBase(error)) {
-      return { ok: false, message: avecLeFichierLaisse(estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : refus, PUBLICATION_INCERTAINE) }
+      return { ok: false, incertaine: true, message: avecLeFichierLaisse(estUneCoupureDuReseau(error) ? CONNEXION_COUPEE_EN_TETE : refus, PUBLICATION_INCERTAINE) }
     }
     const bilan = await retirerEtVerifier('documents-cabinet', [chemin], 'publication d’un document du cabinet', dossierId)
     return { ok: false, message: avecLeFichierLaisse(refus, bilan.restes.length > 0 ? fichierLaisseAuCabinet('reste', 1) : null) }

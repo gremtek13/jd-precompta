@@ -262,6 +262,11 @@ describe('le découpage d’un dépôt en imports (A8D2B-Q2)', () => {
     expect(bilan.erreur).toMatch(/Import 2 sur 3, au format .* : refusé, aucun de ses fichiers n’est repris — Refus fictif\. Import 3 sur 3, au format .* : pas parti/)
     expect(bilanDesImports([p1], [{ etat: 'refuse', erreur: 'Refus fictif.' }])).toEqual({ fait: null, erreur: 'Refus fictif.' })
     expect(bilanDesImports([p1], [{ etat: 'repris', message: 'Fait.' }])).toEqual({ fait: 'Fait.', erreur: null })
+    // Une réponse perdue (12/12/2026) : ni « refusé » ni « aucun de ses fichiers n’est repris » — l'import est peut-être fait.
+    const coupe = bilanDesImports([p1, p2, p3], [{ etat: 'repris', message: 'Fait.' }, { etat: 'sans_reponse', erreur: 'Coupure fictive.' }, { etat: 'pas_parti' }])
+    expect(coupe.erreur).toMatch(/Import 2 sur 3, au format .* : sans réponse — Coupure fictive\. Import 3 sur 3, au format .* : pas parti, un import qui le précède n’est pas passé/)
+    expect(coupe.erreur).not.toMatch(/refusé/)
+    expect(bilanDesImports([p1], [{ etat: 'sans_reponse', erreur: 'Coupure fictive.' }])).toEqual({ fait: null, erreur: 'Coupure fictive.' })
   })
 })
 

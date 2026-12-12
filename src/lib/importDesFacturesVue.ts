@@ -529,6 +529,8 @@ export function confirmationDesImports(imports: readonly LotPret[], originauxDep
 export type IssueDUnImport =
   | { etat: 'repris'; message: string }
   | { etat: 'refuse'; erreur: string }
+  // La réponse de la base n'est pas revenue : l'import est peut-être fait (relecture adverse du câblage, 12/12/2026).
+  | { etat: 'sans_reponse'; erreur: string }
   | { etat: 'pas_parti' }
 
 /**
@@ -539,7 +541,7 @@ export function bilanDesImports(imports: readonly LotPret[], issues: readonly Is
   if (imports.length === 1) {
     const i = issues[0]
     if (i?.etat === 'repris') return { fait: i.message, erreur: null }
-    return { fait: null, erreur: i?.etat === 'refuse' ? i.erreur : 'L’import n’est pas parti.' }
+    return { fait: null, erreur: i?.etat === 'refuse' || i?.etat === 'sans_reponse' ? i.erreur : 'L’import n’est pas parti.' }
   }
   const faits: string[] = []
   const erreurs: string[] = []
@@ -548,7 +550,8 @@ export function bilanDesImports(imports: readonly LotPret[], issues: readonly Is
     const i = issues[n] ?? { etat: 'pas_parti' as const }
     if (i.etat === 'repris') faits.push(`${titre} : passé — ${i.message}`)
     else if (i.etat === 'refuse') erreurs.push(`${titre} : refusé, aucun de ses fichiers n’est repris — ${i.erreur}`)
-    else erreurs.push(`${titre} : pas parti, un import qui le précède a été refusé ; ses fichiers restent à reprendre.`)
+    else if (i.etat === 'sans_reponse') erreurs.push(`${titre} : sans réponse — ${i.erreur}`)
+    else erreurs.push(`${titre} : pas parti, un import qui le précède n’est pas passé ; ses fichiers restent à reprendre.`)
   })
   return { fait: faits.length > 0 ? faits.join(' ') : null, erreur: erreurs.length > 0 ? erreurs.join(' ') : null }
 }

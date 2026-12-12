@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatDate } from '../../lib/format'
 import { ouvrirApercu } from '../../lib/apercu'
 import { preparerDocumentDuCabinet } from '../../lib/bornesStockage'
@@ -43,6 +44,10 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
   const [occupe, setOccupe] = useState(false)
   const derniereLecture = useRef(0)
   const champFichier = useRef<HTMLInputElement>(null)
+  // UNE PUBLICATION SANS RÉPONSE (relecture adverse du câblage, 12/12/2026) : le document est peut-être publié, et un second ne
+  // s'efface plus (il se retire, et reste au dossier avec la preuve de ses lectures). La saisie et le fichier partis, avec leur
+  // dossier : « Publier le document » se retient tant qu'ils restent ceux-là.
+  const [publicationIncertaine, setPublicationIncertaine] = useState<{ cle: string; fichier: File } | null>(null)
 
   async function relire() {
     const numero = ++derniereLecture.current
@@ -62,6 +67,8 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
   const entiere = lue !== null && lue.documents.complete && lue.acces.complete
   const saisie = { titre, nature, exercice: exerciceSaisi(exercice) }
+  const cleDeLaSaisie = (s: { titre: string; nature: string; exercice: number | null }) => JSON.stringify([dossierId, s.titre, s.nature, s.exercice])
+  const envoiRetenu = publicationIncertaine !== null && publicationIncertaine.cle === cleDeLaSaisie(saisie) && publicationIncertaine.fichier === fichier
   const refus = lue === null ? null
     : !entiere ? 'Les documents ou les accès du dossier ne sont pas lus en entier : rien ne se publie ni ne se retire.'
       : fichier === null ? 'Choisissez le fichier du document.'
@@ -85,7 +92,9 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
     setOccupe(true)
     setMessage(null)
     try {
+      const partie = cleDeLaSaisie(saisieFigee)
       const issue = await deposerEtPublierUnDocument(dossierId, saisieFigee, f)
+      setPublicationIncertaine(!issue.ok && issue.incertaine ? { cle: partie, fichier: f } : null)
       if (issue.ok) {
         setMessage({ genre: 'ok', texte: `Le document « ${issue.document.titre} » est publié.` })
         setTitre('')
@@ -111,7 +120,8 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
     try {
       const { error } = await supabase.rpc('retirer_document_du_cabinet', { p_document_id: document.id })
       setMessage(error
-        ? { genre: 'erreur', texte: `Le document n’a pas été retiré : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, `le document « ${document.titre} » est peut-être retiré`)
+          ?? `Le document n’a pas été retiré : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: `Le document « ${document.titre} » est retiré.` })
     } finally {
       await relire()
@@ -169,9 +179,10 @@ export default function DocumentsMisADisposition({ dossierId }: { dossierId: str
               <input ref={champFichier} type="file" accept="application/pdf,image/jpeg,image/png" disabled={occupe}
                 onChange={(e) => { void choisirLeFichier(e.target.files?.[0] ?? null) }} />
             </label>
-            <button type="button" className="btn btn-primary" disabled={occupe || refus !== null} title={refus ?? undefined}
+            <button type="button" className="btn btn-primary" disabled={occupe || refus !== null || envoiRetenu}
+              title={refus ?? (envoiRetenu ? 'Ce document est peut-être déjà publié : relisez la liste avant de le renvoyer.' : undefined)}
               onClick={() => {
-                if (refus === null && fichier !== null && entiere) {
+                if (refus === null && !envoiRetenu && fichier !== null && entiere) {
                   setConfirmer({ genre: 'publier', saisie, fichier, lecteurs: lecteursDesDocuments(lue.acces.lignes) })
                 }
               }}>
