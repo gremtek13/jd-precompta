@@ -283,7 +283,7 @@ describe('RevisionTab — rien avant d’avoir lu, rien sur une lecture partiell
     dossier2025()
     faux.refusees.add('revision_preuves')
     rendre()
-    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*code inconnu\)/)).toBeDefined()
+    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
     expect(screen.queryByRole('button', { name: /Ouvrir le compte/ })).toBeNull()
     expect(screen.queryByText('à justifier')).toBeNull()
   })

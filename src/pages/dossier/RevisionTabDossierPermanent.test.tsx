@@ -262,7 +262,7 @@ describe('RevisionTab, dossier permanent — rien avant d’avoir lu, rien sur u
     faux.refusees.add('dossier_permanent')
     rendre()
     await attendreLaSection()
-    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*code inconnu\)/)).toBeDefined()
+    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
     expect(within(section()).getByText(/ne dit rien d’une lecture incomplète/)).toBeDefined()
     expect(within(section()).queryByRole('button')).toBeNull()
     expect(within(section()).queryByText('Lettre de mission')).toBeNull()

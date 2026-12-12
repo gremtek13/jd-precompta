@@ -60,7 +60,7 @@ vi.mock('../../lib/supabase', () => ({
         order: () => chaine,
         eq: (colonne: string, valeur: unknown) => { filtres.push([colonne, valeur]); return chaine },
         range: (d: number, f: number) => { debut = d; fin = f; return chaine },
-        delete: () => { suppression = true; return chaine },
+        delete: (options?: { count?: string }) => { suppression = true; faux.selectionsDeSuppression.push(options?.count ?? 'sans compte'); return chaine },
         then: (suite: (r: unknown) => unknown) => {
           if (table !== 'a_nouveaux') return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
           if (suppression) {
@@ -68,11 +68,11 @@ vi.mock('../../lib/supabase', () => ({
             faux.suppressions.push(...filtres)
             return Promise.resolve(faux.retenueSuppression).then(() => {
               if (faux.erreurSuppression) return { data: null, error: { message: faux.erreurSuppression } }
-              if (faux.suppressionSansLigne) return { data: [], error: null }
+              if (faux.suppressionSansLigne) return { data: null, error: null, count: 0 }
               const retirees = faux.aNouveaux.map((a) => ({ id: a.id }))
               faux.aNouveaux = []
               if (faux.coupureSuppression) return { data: null, error: { message: 'TypeError: Load failed' } }
-              return { data: retirees, error: null }
+              return { data: null, error: null, count: retirees.length }
             }).then(suite)
           }
           faux.lectures++
@@ -432,7 +432,7 @@ describe('BalanceCard — retirer l’ouverture', () => {
 
     await act(async () => { screen.getByRole('button', { name: 'Retirer les à-nouveaux' }).click() })
     expect(faux.suppressions).toEqual([['dossier_id', 'dossier-de-test']])
-    expect(faux.selectionsDeSuppression).toEqual(['id'])
+    expect(faux.selectionsDeSuppression).toEqual(['exact'])
     expect(await screen.findByText('Aucun à-nouveau enregistré pour ce dossier.')).toBeTruthy()
   })
 
