@@ -178,6 +178,8 @@ export default function DevisVue(props: Props) {
       etat: etatDuDevis(d, etatA ? etatA.finaleActive != null : factureTireeDe(d.id, liens), aujourdHui),
       etatA,
       libelleAcomptes: etatA && acomptesLus ? libelleDesFacturesDuDevis(d.id, acomptesLus, etatA) : null,
+      // Le refus du solde se dit AVANT le clic, jugé sur les données mêmes du clic (`etatA` n'existe que sur des listes lues en entier).
+      refusDuSolde: etatA ? refusDuSolde(dossierId, d, etatA) : null,
     }
   })
   // La recherche ne filtre que l'AFFICHAGE : le compte de la barre et tout jugement lisent la liste entière.
@@ -422,7 +424,7 @@ export default function DevisVue(props: Props) {
                 </tr>
               </thead>
               <tbody>
-                {affiches.map(({ d, etat, facture, etatA, libelleAcomptes }) => {
+                {affiches.map(({ d, etat, facture, etatA, libelleAcomptes, refusDuSolde: refusSolde }) => {
                   const brouillon = d.statut === 'brouillon'
                   const sansReponse = etat === 'en_attente' || etat === 'expire'
                   return (
@@ -467,9 +469,10 @@ export default function DevisVue(props: Props) {
                               <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => ouvrirLAcompte(d)}>
                                 Facturer un acompte
                               </button>
-                              <button type="button" className="btn btn-primary btn-sm" disabled={occupe} onClick={() => facturerLeSolde(d, etatA)}>
+                              <button type="button" className="btn btn-primary btn-sm" disabled={occupe || refusSolde != null} onClick={() => facturerLeSolde(d, etatA)}>
                                 Facturer le solde
                               </button>
+                              {refusSolde && <span className="muted" data-refus-solde>{dire(refusSolde)}</span>}
                             </>
                           )}
                         </td>

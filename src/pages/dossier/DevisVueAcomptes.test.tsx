@@ -330,15 +330,25 @@ describe.each(['cabinet', 'client'] as const)('Acomptes d’un devis, drapeau le
     expect(ligne.textContent).toContain('Acompte F2026-0010 ; Finale Brouillon de facture')
   })
 
-  it('le solde sous un acompte en brouillon : le refus de la base, sans appel', async () => {
+  it('le solde sous un acompte en brouillon : bouton désactivé, la raison dite avant le clic, sans appel', async () => {
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
     avecAcompteEnBrouillon()
     const { tableau } = await monter(espace)
-    fireEvent.click(within(ligneDe(tableau, 'D2026-0004')).getByRole('button', { name: 'Facturer le solde' }))
-    expect(screen.getByRole('alert').textContent).toBe(espace === 'client'
+    const ligne = ligneDe(tableau, 'D2026-0004')
+    const bouton = within(ligne).getByRole('button', { name: 'Facturer le solde' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    expect(ligne.querySelector('[data-refus-solde]')?.textContent).toBe(espace === 'client'
       ? 'Un acompte de ce devis est encore en brouillon : valide-le ou supprime-le avant d’en tirer la facture finale.'
       : 'Un acompte de ce devis est encore en brouillon : validez-le ou supprimez-le avant d’en tirer la facture finale.')
+    fireEvent.click(bouton)
     expect(confirmer).not.toHaveBeenCalled()
     expect(faux.appels).toEqual([])
+  })
+
+  it('le solde accepté : bouton actif, aucune raison à côté', async () => {
+    const { tableau } = await monter(espace)
+    const ligne = ligneDe(tableau, 'D2026-0004')
+    expect((within(ligne).getByRole('button', { name: 'Facturer le solde' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(ligne.querySelector('[data-refus-solde]')).toBeNull()
   })
 })

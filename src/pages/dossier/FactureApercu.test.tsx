@@ -167,6 +167,19 @@ describe('FactureApercu — le prix unitaire, jamais arrondi en silence', () => 
     expect(prixUnitaires().map((t) => t?.replace(/[\u00a0\u202f]/g, ' '))).toEqual(['0,123456 €', '1,50 €', '12,34567 €', '0,000001 €'])
   })
 
+  it('la quantité s’imprime à la française : virgule, sans arrondi, sans zéros de fin, milliers insécables', async () => {
+    faux.lignes = [
+      { id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Une', quantite: 1.5, prix_unitaire_ht: 10, taux_tva: 0 },
+      { id: 'l2', facture_id: 'f1', ordre: 1, designation: 'Deux', quantite: 1234.5, prix_unitaire_ht: 10, taux_tva: 0 },
+      { id: 'l3', facture_id: 'f1', ordre: 2, designation: 'Trois', quantite: 0.333333, prix_unitaire_ht: 10, taux_tva: 0 },
+      { id: 'l4', facture_id: 'f1', ordre: 3, designation: 'Quatre', quantite: 2, prix_unitaire_ht: 10, taux_tva: 0 },
+    ]
+    render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)
+    await screen.findByText('Une')
+    const qtes = [...document.querySelectorAll('tbody td[data-libelle="Qté"]')].map((t) => t.textContent)
+    expect(qtes).toEqual(['1,5', '1\u202f234,5', '0,333333', '2'])
+  })
+
   it('les montants de la ligne restent au centime : le prix unitaire seul gagne des décimales', async () => {
     faux.lignes = [{ id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Pièce', quantite: 1000, prix_unitaire_ht: 0.123456, taux_tva: 0 }]
     render(<FactureApercu espace="cabinet" facture={validee()} dossier={REDEVABLE} onClose={() => {}} />)

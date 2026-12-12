@@ -1,5 +1,5 @@
 import { montantsEnregistres, phraseDeLaRemise } from './remiseParLigne'
-import { formatDate, formatMoney, formaterPrixUnitaire } from './format'
+import { formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite } from './format'
 import { ceQueLaFactureImprime, tauxImprime, uniteImprimee } from './mentionsFigeesVue'
 import { ceQueLaFactureInternationaleImprime } from './factureInternationaleVue'
 import type { BlocDuPdf } from './lettresDeMissionVue'
@@ -61,7 +61,7 @@ export function contenuDeLaFactureFigee(
     const c = montantsEnregistres(l, f.type === 'avoir')
     const remise = phraseDeLaRemise(l)
     const detail = [
-      `Qté ${l.quantite}`, avecUnite ? uniteImprimee(l) : null, `PU HT ${formaterPrixUnitaire(l.prix_unitaire_ht)}`,
+      `Qté ${formaterQuantite(l.quantite)}`, avecUnite ? uniteImprimee(l) : null, `PU HT ${formaterPrixUnitaire(l.prix_unitaire_ht)}`,
       `TVA ${tauxImprime(l.taux_tva)}`, `Total HT ${formatMoney(c.montant_ht)}`, `Total TTC ${formatMoney(c.montant_ttc)}`,
     ].filter((x): x is string => x !== null && x.trim() !== '').join(' — ')
     // Sous la ligne, la remise et son motif (RL-Q5 (A)) ; aucune ligne sans remise.

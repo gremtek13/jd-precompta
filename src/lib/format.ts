@@ -146,6 +146,17 @@ export function formaterPrixUnitaire(prix: number): string {
   return prix.toLocaleString('fr-FR', { style: 'currency', currency: 'EUR', minimumFractionDigits: 2, maximumFractionDigits: 6 })
 }
 
+// UNE QUANTITÉ IMPRIMÉE À LA FRANÇAISE, JAMAIS ARRONDIE : virgule décimale, jusqu'à six décimales (la limite du générateur CII),
+// aucun zéro de fin (« 1,5 », jamais « 1,50 »), les milliers séparés par l'espace insécable fin de `formatMoney` (« 1 234,5 »,
+// qui ne se coupe pas en fin de ligne). Une valeur non finie ne s'imprime pas comme un nombre : « — ». Seule la FORME change : la
+// valeur d'une facture figée reste celle de la base.
+let formateurDesQuantites: Intl.NumberFormat | null = null
+export function formaterQuantite(quantite: number): string {
+  if (!Number.isFinite(quantite)) return '—'
+  formateurDesQuantites ??= new Intl.NumberFormat('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 6 })
+  return formateurDesQuantites.format(quantite)
+}
+
 // Une date affichée en français, qu'elle vienne d'une colonne `date` de Postgres (`date_piece`,
 // `echeance`, `date_emission`…) ou d'un `timestamptz` (`created_at`, `generated_at`, `occurred_at`).
 // Les deux ne se lisent PAS de la même façon, et c'est exactement la distinction que portent
