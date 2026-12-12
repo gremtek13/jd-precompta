@@ -33,6 +33,8 @@ const faux = vi.hoisted(() => ({
   // c'est elle qui inventait une cause (« liées à un rapprochement bancaire ou à un pack déjà
   // généré ») au lieu de rendre la raison.
   refusSuppression: null as string | null,
+  // La base SUPPRIME la ligne, mais sa réponse se perd (une coupure, 12/12/2026) : la relecture ne la montre plus.
+  coupureApresSuppression: false,
   // Et le code de ce refus (une clé étrangère, 23503), quand le test le pose.
   codeRefusSuppression: null as string | null,
   // Les mises à jour de pièces envoyées par la fiche, et de quoi retenir la réponse : c'est la
@@ -160,6 +162,7 @@ vi.mock('../../lib/supabase', async () => {
           const visee = lignes.find((l) => idsVises.includes(l.id) && !faux.sansEffet.has(String(l.id)))
           if (!visee) return Promise.resolve({ data: null, error: null })
           faux.parTable[table] = lignes.filter((l) => l !== visee)
+          if (faux.coupureApresSuppression) return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch' } })
           return Promise.resolve({ data: { id: visee.id }, error: null })
         },
         then: (suite: (r: { data: unknown[]; error: { message: string } | null; count: number }) => unknown) => {
@@ -245,9 +248,10 @@ vi.mock('../../lib/supabase', async () => {
             ? { data: null, error: { message: faux.refusTelechargement } }
             : { data: null, error: { message: 'Object not found' } })
         },
+        // Le stockage rend les objets qu'il a retirés (`retirerEtVerifier` les lit) : ici, tous.
         remove: (chemins: string[]) => {
           faux.retraits.push(chemins)
-          return Promise.resolve({ error: null })
+          return Promise.resolve({ data: chemins.map((name) => ({ name })), error: null })
         },
       }),
     },
@@ -336,6 +340,7 @@ function poser(pieces: unknown[], commentaires: PieceCommentaire[] = []) {
   faux.muetApres = {}
   faux.suppressions = []
   faux.refusSuppression = null
+  faux.coupureApresSuppression = false
   faux.codeRefusSuppression = null
   faux.majPieces = []
   faux.retenueMaj = null
@@ -824,6 +829,29 @@ describe('PiecesTab — la fiche d’une pièce dans le panneau de droite', () =
     await act(async () => { relacher() })
   })
 
+  // LA LISTE RELUE TRANCHE AUSSI POUR LA FICHE (12/12/2026) : la relecture de l'onglet lui rend les pièces relues ; la pièce absente
+  // d'une liste entière est supprimée, son fichier retiré, et l'alerte le dit — la fiche, partie avec sa pièce, ne le pourrait plus.
+  it('la fiche coupée pendant « Supprimer » : la liste relue en entier sans la pièce retire son fichier, et le dit', async () => {
+    poser([piece({ id: 'p1', tiers: 'ALPHA', date_piece: '2026-03-01', storage_path: 'dossier-de-test/alpha.pdf' }),
+      piece({ id: 'p2', tiers: 'BETA', date_piece: '2026-03-02', storage_path: 'dossier-de-test/beta.pdf' })])
+    faux.coupureApresSuppression = true
+    const dites: string[] = []
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { dites.push(String(m ?? '')) })
+    monter('toutes')
+    await ouvrir('ALPHA')
+    const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    try {
+      await act(async () => { within(volet()).getByRole('button', { name: 'Supprimer' }).click() })
+      expect(faux.suppressions).toEqual(['p1'])
+      expect(faux.retraits).toEqual([['dossier-de-test/alpha.pdf']])
+      expect(dites).toHaveLength(1)
+      expect(dites[0]).toMatch(/ne montre plus la pièce : elle est supprimée\. Son fichier est retiré du stockage\.$/)
+      expect(volet().childElementCount).toBe(0)
+    } finally {
+      confirmation.mockRestore()
+    }
+  })
+
   it('une pièce supprimée depuis la liste emporte sa fiche', async () => {
     // Possible maintenant que la liste reste cliquable à côté de la fiche — et une fiche restée
     // ouverte sur une pièce disparue enregistrerait dans le vide : une mise à jour qui ne touche
@@ -1268,6 +1296,8 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     const dites = alertes()
     await toutSelectionner()
+    // La liste relue après la coupure revient en partie : elle ne tranche rien (12/12/2026).
+    faux.muetApres = { pieces: 1 }
     await act(async () => { screen.getByRole('button', { name: /Supprimer la sélection/ }).click() })
 
     expect(faux.suppressions).toEqual(['p1'])
@@ -1276,6 +1306,36 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     expect(dites[0]).toMatch(/^0 pièce supprimée sur 2 avant la coupure\. La connexion à internet s’est coupée avant la réponse : /)
     expect(dites[0]).toContain('la pièce en cours est peut-être supprimée')
     expect(dites[0]).not.toMatch(/n’a pas pu|Failed to fetch/)
+  })
+
+  // LA LISTE RELUE TRANCHE (12/12/2026) : la phrase « peut-être » laissait au stockage le fichier d'une pièce que la base avait
+  // bel et bien supprimée, désigné par plus rien. Relue en entier sans elle, son fichier part et le bilan le dit ; encore là, rien.
+  it('« Supprimer la sélection » coupée, la pièce absente de la liste relue en entier : son fichier est retiré, et dit', async () => {
+    poser(deuxPieces())
+    faux.coupureApresSuppression = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dites = alertes()
+    await toutSelectionner()
+    await act(async () => { screen.getByRole('button', { name: /Supprimer la sélection/ }).click() })
+
+    expect(faux.suppressions).toEqual(['p1'])
+    expect(faux.retraits).toEqual([['dossier-de-test/alpha.pdf']])
+    expect(dites).toEqual(['1 pièce supprimée sur 2. La connexion à internet s’est coupée avant la réponse, mais la liste relue en '
+      + 'entier ne montre plus la pièce en cours : elle est supprimée. Son fichier est retiré du stockage. La suivante n’a pas été '
+      + 'envoyée : relancez la suppression une fois le réseau revenu.'])
+  })
+
+  it('« Supprimer la sélection » coupée, la pièce encore dans la liste relue en entier : rien n’est retiré, elle n’a pas été supprimée', async () => {
+    poser(deuxPieces())
+    faux.refusSuppression = 'TypeError: Failed to fetch'
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dites = alertes()
+    await toutSelectionner()
+    await act(async () => { screen.getByRole('button', { name: /Supprimer la sélection/ }).click() })
+
+    expect(faux.retraits).toEqual([])
+    expect(dites).toHaveLength(1)
+    expect(dites[0]).toMatch(/^0 pièce supprimée sur 2\. .*montre encore la pièce en cours : elle n’a pas été supprimée, et aucun de ses fichiers n’a été touché\./)
   })
 
   it('« Appliquer les suggestions » coupée : jamais « n’ont pas reçu leur catégorie », l’issue inconnue', async () => {

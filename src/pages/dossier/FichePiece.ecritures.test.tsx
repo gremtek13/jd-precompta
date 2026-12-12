@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import FichePiece from './FichePiece'
 import { AUCUNE_PIECE_SUPPRIMEE } from '../../lib/bilanSuppression'
 import type { Piece } from '../../lib/types'
+import type { PiecesRelues } from '../../lib/suppressionCoupee'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
 
@@ -70,9 +71,10 @@ vi.mock('../../lib/supabase', () => ({
     storage: {
       from: () => ({
         createSignedUrl: () => Promise.resolve({ data: null, error: { message: 'non utilisé' } }),
+        // Le stockage rend les objets qu'il a retirés (`retirerEtVerifier` les lit) : ici, tous.
         remove: (chemins: string[]) => {
           faux.retraits.push(chemins)
-          return Promise.resolve({ error: null })
+          return Promise.resolve({ data: chemins.map((name) => ({ name })), error: null })
         },
       }),
     },
@@ -100,15 +102,17 @@ function pieceDeTest(o: Partial<Piece> = {}): Piece {
   }
 }
 
-async function supprimer(rendu: typeof faux.rendu) {
+// `relue` : ce que la relecture de la liste rend à la fiche (la liste des pièces relue après une coupure) ; non dite, rien —
+// l'appelant d'hier, dont la relecture ne rendait rien.
+async function supprimer(rendu: typeof faux.rendu, relue?: PiecesRelues | null, surFermee = vi.fn()) {
   faux.rendu = rendu
   faux.suppressions = []
   faux.retraits = []
-  const surEnregistree = vi.fn()
+  const surEnregistree = relue === undefined ? vi.fn() : vi.fn(async () => relue)
   render(
     <FichePiece
       dossierId="d1" categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
-      piece={pieceDeTest()} commentaires={[]} onClose={() => {}} onSaved={surEnregistree} horsDeFrance={HORS_DE_FRANCE}
+      piece={pieceDeTest()} commentaires={[]} onClose={surFermee} onSaved={surEnregistree} horsDeFrance={HORS_DE_FRANCE}
       onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
     />,
   )
@@ -149,6 +153,37 @@ describe('FichePiece — une suppression qui ne supprime rien', () => {
     const dit = screen.getByText(/connexion à internet s’est coupée avant la réponse/)
     expect(dit.textContent).toContain('la pièce est peut-être supprimée')
     expect(dit.textContent).not.toMatch(/Load failed|n’a pas pu/)
+  })
+
+  // LA LISTE RELUE TRANCHE (12/12/2026) : la phrase « peut-être » laissait au stockage le fichier d'une pièce bel et bien partie,
+  // désigné par plus rien. Relue en entier sans elle, la pièce est supprimée et son fichier retiré ; encore là, rien ne part.
+  it('une coupure, la liste relue en entier sans la pièce : son fichier est retiré, et la fiche le dit en se fermant', async () => {
+    const dites: string[] = []
+    vi.spyOn(window, 'alert').mockImplementation((m) => { dites.push(String(m)) })
+    const surFermee = vi.fn()
+    const surEnregistree = await supprimer('coupure', { complete: true, ids: ['piece-2'] }, surFermee)
+
+    expect(surEnregistree).toHaveBeenCalledTimes(1)
+    expect(faux.retraits).toEqual([['d1/facture.pdf']])
+    expect(dites).toHaveLength(1)
+    expect(dites[0]).toMatch(/liste relue en entier ne montre plus la pièce : elle est supprimée\. Son fichier est retiré du stockage\.$/)
+    expect(surFermee).toHaveBeenCalledTimes(1)
+  })
+
+  it('une coupure, la liste relue en entier la montre encore : rien n’est retiré, elle n’a pas été supprimée', async () => {
+    const surFermee = vi.fn()
+    await supprimer('coupure', { complete: true, ids: ['piece-1'] }, surFermee)
+
+    expect(faux.retraits).toEqual([])
+    expect(screen.getByText(/montre encore la pièce : elle n’a pas été supprimée, et aucun de ses fichiers n’a été touché/)).toBeTruthy()
+    expect(surFermee).not.toHaveBeenCalled()
+  })
+
+  it('une coupure, la liste relue en partie : rien n’est retiré, la pièce est « peut-être » supprimée', async () => {
+    await supprimer('coupure', { complete: false, ids: [] })
+
+    expect(faux.retraits).toEqual([])
+    expect(screen.getByText(/la pièce est peut-être supprimée/)).toBeTruthy()
   })
 
   it('retire la ligne puis son fichier quand la base l’a supprimée', async () => {

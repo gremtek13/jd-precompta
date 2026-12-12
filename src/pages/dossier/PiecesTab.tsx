@@ -4,6 +4,8 @@ import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
 import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { phraseDuLotCoupe, type PiecesRelues } from '../../lib/suppressionCoupee'
+import { trancherLaSuppressionCoupee } from '../../lib/suppressionCoupeeRetrait'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
 import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
@@ -316,7 +318,9 @@ export default function PiecesTab({
     return [] as DoublonDeTexte[]
   })
 
-  async function load() {
+  // Rend ce qu'elle a relu des pièces, qu'elle l'écrive ou non (un chargement plus récent a la main) : une suppression coupée par
+  // le réseau s'en tranche (lib/suppressionCoupee.ts).
+  async function load(): Promise<PiecesRelues> {
     const no = ++chargementNo.current
     const noPieces = ++piecesNo.current
     const [
@@ -389,8 +393,9 @@ export default function PiecesTab({
       lireDeclarationsEreporting(dossierId),
       lireLesCitationsDesEcrituresLibres(dossierId),
     ])
+    const relues: PiecesRelues = { complete: lecturePieces.complete, ids: lecturePieces.lignes.map((p) => p.id) }
     // Avant la première écriture : un chargement lancé depuis a la main.
-    if (no !== chargementNo.current) return
+    if (no !== chargementNo.current) return relues
 
     setLectureCaisse(lectureDeLaCaisse)
     // Le commentaire des règles NOMMAIT le dégât — « les règles absentes cessent simplement de
@@ -441,13 +446,14 @@ export default function PiecesTab({
       complete: lectureRapprochees.complete && lectureReglements.complete && lectureVentes?.etat !== 'incomplete',
     })
     setLoading(false)
+    return relues
   }
 
   // CE QU'UNE FICHE ENREGISTRÉE A PU CHANGER, ET RIEN D'AUTRE (D8) : la pièce (enregistrée, ajoutée, supprimée), les règles
   // apprises sous son fournisseur, sa présence de texte lu et les doublons de contenu qu'elle fait ou défait. Le reste — les
   // paiements, les citations, ce qu'un exercice validé fige — ne bouge pas par une fiche, ou se relit par son propre geste
   // (la caisse, les factures, les fiches hors de France). Lu ensemble, écrit seulement si rien de plus récent n'est parti.
-  async function relireLesPieces() {
+  async function relireLesPieces(): Promise<PiecesRelues> {
     const no = ++piecesNo.current
     const [lecturePieces, lectureTiersCategories, lectureTiersCabinet, presence, doublons] = await Promise.all([
       lireTout<Piece>((debut, fin) =>
@@ -466,7 +472,9 @@ export default function PiecesTab({
       piecesAvecTexteOcr(dossierId),
       lireLesDoublonsDeTexte(),
     ])
-    if (no !== piecesNo.current) return
+    // Ce qu'elle a relu, rendu à la fiche qu'une suppression coupée tranche (lib/suppressionCoupee.ts), écrit ou non.
+    const relues: PiecesRelues = { complete: lecturePieces.complete, ids: lecturePieces.lignes.map((p) => p.id) }
+    if (no !== piecesNo.current) return relues
     setPieces(lecturePieces.lignes)
     setLectureIncomplete(lecturePieces.complete ? null : lecturePieces.motif)
     setTiersCategories(lectureTiersCategories.lignes)
@@ -477,6 +485,7 @@ export default function PiecesTab({
     setAvecTexteOcr(presence.avecTexte)
     setPresenceTexteIncertaine(presence.erreur)
     setDoublonsTexte(doublons)
+    return relues
   }
 
   // « Chargement… » pour un dossier (ou un réglage) qui change, jamais pour une relecture : la liste reste sous les yeux.
@@ -916,10 +925,11 @@ export default function PiecesTab({
   // retirée — : la ligne restée désignait alors un fichier disparu. Elle prend donc la forme de
   // `DocumentsTab.supprimerSelection` : la ligne supprimée se LIT avant de retirer ses fichiers, le bilan se compte
   // (`lib/bilanSuppression.ts`), et un verrou empêche un second clic de relancer la boucle sur les mêmes pièces.
-  async function supprimerUnePiece(piece: Piece): Promise<string | null | { coupure: unknown }> {
+  async function supprimerUnePiece(piece: Piece): Promise<string | null | { coupure: true }> {
     const { data, error } = await supabase.from('pieces').delete().eq('id', piece.id).select('id').maybeSingle()
-    // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la pièce est peut-être partie. Le lot s'arrête.
-    if (error && estUneCoupureDuReseau(error)) return { coupure: error }
+    // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la pièce est peut-être partie. Le lot s'arrête, et
+    // la liste relue tranche (`deleteSelection`).
+    if (error && estUneCoupureDuReseau(error)) return { coupure: true }
     // La pièce qu'un paiement de la caisse cite, partie sur une caisse lue en partie (relecture du 01/11/2026) : le refus de la
     // base sous les mots de l'écran, qui nomment le remède.
     // Et celle qu'une écriture libre cite, partie sur une lecture des écritures libres partielle (ELQ8Q1-Q1 (A)) : la clé des
@@ -1026,25 +1036,27 @@ export default function PiecesTab({
       const motifs: string[] = []
       // LE LOT COUPÉ S'ARRÊTE (relecture adverse du 12/12/2026, la règle de Virements et de Banque) : les suivantes partiraient dans
       // le même vide, et la pièce en cours est peut-être supprimée — jamais « n’a pas pu l’être ».
-      let coupure: unknown = null
+      let coupee: { piece: Piece; rang: number } | null = null
       for (const [rang, piece] of aSupprimer.entries()) {
         const motif = await supprimerUnePiece(piece)
-        if (motif !== null && typeof motif === 'object') { coupure = motif.coupure; break }
+        if (motif !== null && typeof motif === 'object') { coupee = { piece, rang }; break }
         if (motif) motifs.push(motif)
         else supprimees++
         setSuppression({ fait: rang + 1, total: aSupprimer.length })
       }
       // Coupé, la sélection reste : la relecture retire d'elle ce qui est parti, et un nouveau clic reprend les suivantes.
-      if (coupure === null) setSelected(new Set())
+      if (coupee === null) setSelected(new Set())
       // Relu AVANT de relâcher le verrou : un clic de plus pendant la relecture viserait encore des pièces que la
-      // liste affichée croit présentes.
-      await load()
-      if (coupure !== null) {
-        const peutEtre = aSupprimer.length === 1
-          ? 'la pièce est peut-être supprimée, et son fichier, dans ce cas, resté au stockage'
-          : 'la pièce en cours est peut-être supprimée, et son fichier, dans ce cas, resté au stockage ; les suivantes n’ont pas été envoyées'
-        window.alert(`${accorderLeGroupe(supprimees, 'pièce[s] supprimée[s]')} sur ${aSupprimer.length} avant la coupure. ${gesteDuCabinetCoupe(coupure, peutEtre)}`
-          + (motifs.length > 0 ? ` Avant elle, ${accorderLeGroupe(motifs.length, 'refus')} : ${motifs[0]}` : ''))
+      // liste affichée croit présentes. Après une coupure, une relecture qui lève ne tranche rien (nulle).
+      const relues = coupee === null ? await load() : await load().catch((erreur: unknown) => { console.error(erreur); return null })
+      if (coupee !== null) {
+        // LA LISTE RELUE TRANCHE (12/12/2026, lib/suppressionCoupee.ts) : revenue en entier sans la pièce coupée, elle est supprimée
+        // et ses fichiers partent sous les règles de la suppression rendue ; encore là, ou relue en partie, rien ne part.
+        const tranchee = await trancherLaSuppressionCoupee(coupee.piece, dossierId, relues, 'PiecesTab')
+        window.alert(phraseDuLotCoupe({
+          issue: tranchee.issue, fichiers: tranchee.fichiers, supprimeesAvant: supprimees, total: aSupprimer.length,
+          restantes: aSupprimer.length - coupee.rang - 1, refus: motifs,
+        }))
         return
       }
       // La RAISON plutôt qu'une cause devinée, chacune une fois : un refus RLS les frappe toutes de la même façon.
