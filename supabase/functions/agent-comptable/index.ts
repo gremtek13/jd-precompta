@@ -110,6 +110,10 @@ const MAX_TOURS_OUTILS = 8
 const DELAI_SANS_NOUVEL_APPEL_MS = 120_000
 const REFUS_QUESTION_TROP_LONGUE =
   "La question a pris plus de deux minutes : l'assistant n'engage plus d'appel au modèle si près du délai de la plateforme. Reposez-la, plus précise ou en plusieurs fois."
+// UNE QUESTION QUI ÉCHOUE APRÈS UN APPEL AU MODÈLE LE DIT (relecture adverse du 12/12/2026) : chaque appel rendu, et celui qui
+// tombe après l'envoi, se note au plafond du cabinet (bloc CONSOMMATION) ; « réessayez » seul laissait croire la question gratuite,
+// et le cabinet la reposait sans savoir qu'elle avait déjà compté. Jointe aux seuls refus qui suivent un appel parti.
+const CONSOMMATION_DEJA_COMPTEE = "Les appels au modèle déjà faits pour cette question comptent au plafond mensuel du cabinet."
 
 // Tarifs Claude Sonnet — mêmes constantes que src/lib/coutsApi.ts, dupliquées ici (voir "fichier
 // auto-porteur" en en-tête) : servent uniquement à évaluer le plafond IA mensuel du cabinet (voir
@@ -6272,13 +6276,19 @@ type TourHistorique = { role: "user" | "assistant"; texte: string }
 
 function historiqueDuClient(brut: unknown): TourHistorique[] {
   const liste: unknown[] = Array.isArray(brut) ? brut : []
-  return liste
+  const tours = liste
     .filter((h): h is TourHistorique =>
       !!h && typeof h === "object"
       && ((h as { role?: unknown }).role === "user" || (h as { role?: unknown }).role === "assistant")
       && typeof (h as { texte?: unknown }).texte === "string")
     .slice(-MAX_TOURS_HISTORIQUE)
     .map((h) => ({ role: h.role, texte: h.texte.slice(0, MAX_CARACTERES_TOUR) }))
+  // L'API Messages refuse (400) un fil qui commence par un tour « assistant », et un tour sans autre texte que des blancs : la
+  // question entière tombait en 502. La fenêtre des vingt derniers tours commence par une réponse dès qu'une question restée
+  // sans réponse a décalé le fil (relecture adverse du 12/12/2026) — elle part donc de son premier tour « user ».
+  const pleins = tours.filter((h) => h.texte.trim() !== "")
+  const premiereQuestion = pleins.findIndex((h) => h.role === "user")
+  return premiereQuestion === -1 ? [] : pleins.slice(premiereQuestion)
 }
 // ── FIN HISTORIQUE ───────────────────────────────────────────────────────────────────────────────
 
@@ -6605,6 +6615,8 @@ Règles impératives :
   let appelPrecedent: AppelNote | null = null
   // La borne de l'appel au modèle en vol, le temps qu'il rende sa réponse : une erreur qui tombe alors vient de lui (le `catch`).
   let appelEnVol: (() => Tokens) | null = null
+  // Les appels au modèle qui ont rendu une réponse : une erreur d'après eux dit que la question a déjà compté (CONSOMMATION_DEJA_COMPTEE).
+  let appelsRendus = 0
 
   try {
     // Identifiants passés explicitement (plutôt que de compter sur la chaîne de résolution AWS
@@ -6629,7 +6641,7 @@ Règles impératives :
       // Trop près du mur de la plateforme : aucun appel de plus, rien d'envoyé donc rien à noter (ASSIST1Q1-Q3 (A)).
       if (Date.now() - debutDeLaQuestion >= DELAI_SANS_NOUVEL_APPEL_MS) {
         console.log(`[agent-comptable] tour ${tour} : aucun appel engagé après ${DELAI_SANS_NOUVEL_APPEL_MS} ms de question`)
-        return json({ error: REFUS_QUESTION_TROP_LONGUE }, 504)
+        return json({ error: tour > 0 ? `${REFUS_QUESTION_TROP_LONGUE} ${CONSOMMATION_DEJA_COMPTEE}` : REFUS_QUESTION_TROP_LONGUE }, 504)
       }
       // LE PLAFOND RELU AVANT CHAQUE APPEL DE PLUS (ASSIST2-Q1 (A), sur la recommandation, en autonomie, 30/11/2026) : lu une seule
       // fois à l'arrivée de la question, il laissait ses huit appels passer au-delà, et des questions parallèles avec eux. Le
@@ -6672,6 +6684,7 @@ Règles impératives :
         "appel Bedrock",
       )
       appelEnVol = null
+      appelsRendus += 1
       console.log(`[agent-comptable] tour ${tour} : réponse reçue en ${Date.now() - debut} ms, stop_reason=${response.stop_reason}`)
       // Ce que cet appel a consommé, noté avant toute issue (bloc CONSOMMATION) : la réponse rendue, refusée ou coupée — ce
       // qu'elle a rendu, la borne d'un nombre qui ne se lit pas.
@@ -6683,8 +6696,10 @@ Règles impératives :
       usageSortie += response.usage?.output_tokens ?? 0
 
       if (response.stop_reason === "refusal") {
-        const categorie = response.stop_details?.category ?? null
-        return json({ error: `Le modèle a refusé de répondre à cette question${categorie ? ` (catégorie : ${categorie})` : ""}.` }, 502)
+        // La catégorie du refus (un mot anglais du service, « cyber », « bio »…) et son explication restent au journal : l'écran
+        // ne reçoit que la phrase (relecture adverse du 12/12/2026).
+        console.log(`[agent-comptable] tour ${tour} : refus du modèle, catégorie ${String(response.stop_details?.category ?? "non dite")}`)
+        return json({ error: `Le modèle a refusé de répondre à cette question. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)
       }
 
       if (response.stop_reason === "pause_turn") {
@@ -6697,7 +6712,7 @@ Règles impératives :
       // Coupé avant la fin (rare avec 8192 tokens) — le texte, s'il y en a, peut être incomplet ;
       // mieux vaut le signaler que de renvoyer une réponse tronquée sans prévenir.
       if (response.stop_reason === "max_tokens") {
-        return json({ error: "La réponse a été coupée avant la fin — reformulez une question plus précise." }, 502)
+        return json({ error: `La réponse a été coupée avant la fin — reformulez une question plus précise. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)
       }
 
       const toolUseBlocks = response.content.filter((b): b is Anthropic.ToolUseBlock => b.type === "tool_use")
@@ -6731,7 +6746,7 @@ Règles impératives :
       messages.push({ role: "user", content: toolResults })
     }
 
-    return json({ error: "L'agent n'a pas pu conclure en un nombre raisonnable d'étapes — reformulez ou précisez votre question." }, 500)
+    return json({ error: `L'agent n'a pas pu conclure en un nombre raisonnable d'étapes — reformulez ou précisez votre question. ${CONSOMMATION_DEJA_COMPTEE}` }, 500)
   } catch (err) {
     // Un appel au modèle en vol qui ne rend rien — interrompu, coupé, une erreur après l'envoi — se note à sa borne supérieure,
     // un refus d'avant le modèle jamais (bloc CONSOMMATION, ASSIST1-Q1) ; l'erreur suit ensuite son chemin d'hier.
@@ -6743,9 +6758,12 @@ Règles impératives :
     console.error(`[agent-comptable] erreur attrapée :`, err)
     // Le statut, le nom et le message de l'erreur restent au journal (ligne ci-dessus) : l'écran ne reçoit qu'une phrase, jamais
     // un détail interne (le texte d'un service, d'une bibliothèque ou d'une requête, en anglais) — 12/12/2026.
+    // Déjà comptée : un appel rendu avant l'erreur, ou celui en vol qui tombe après l'envoi (noté ci-dessus, la constante levée).
+    const dejaComptee = appelsRendus > 0 || (appelEnVol !== null && !refuseAvantLeModele(err))
+    const suite = dejaComptee ? ` ${CONSOMMATION_DEJA_COMPTEE}` : ""
     if (err instanceof Anthropic.APIError) {
-      return json({ error: "Le service du modèle a refusé ou interrompu la réponse : réessayez dans un instant." }, 502)
+      return json({ error: `Le service du modèle a refusé ou interrompu la réponse : réessayez dans un instant.${suite}` }, 502)
     }
-    return json({ error: "L'assistant a rencontré une erreur inattendue : réessayez dans un instant." }, 500)
+    return json({ error: `L'assistant a rencontré une erreur inattendue : réessayez dans un instant.${suite}` }, 500)
   }
 })

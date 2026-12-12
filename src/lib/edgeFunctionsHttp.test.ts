@@ -299,6 +299,33 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['  if (plafond.bloque) {', '  if (false) {']],
     scenario: 'le plafond de blocage atteint : 402, et pas un appel au modèle',
   },
+  // CE QUE L'ÉCRAN REÇOIT DE L'ASSISTANT (relecture adverse du 12/12/2026) : la catégorie anglaise d'un refus du modèle, le texte
+  // d'une erreur de Bedrock, la question dite gratuite après un appel parti, le fil qui commence par une réponse (400 de l'API).
+  {
+    slug: 'agent-comptable', quoi: 'la catégorie du refus de nouveau rendue à l’écran',
+    remplacements: [['cette question. ${CONSOMMATION_DEJA_COMPTEE}` }, 502)', 'cette question (catégorie : ${String(response.stop_details?.category)}). ${CONSOMMATION_DEJA_COMPTEE}` }, 502)']],
+    scenario: 'le modèle refuse de répondre : 502 qui le dit, sans la catégorie ni l’explication du service, la question dite comptée',
+  },
+  {
+    slug: 'agent-comptable', quoi: 'le texte de Bedrock de nouveau rendu à l’écran',
+    remplacements: [['`Le service du modèle a refusé ou interrompu la réponse : réessayez dans un instant.${suite}`', '`Erreur du modèle : ${String((err as { message?: unknown }).message)}${suite}`']],
+    scenario: 'Bedrock refuse avant le modèle (429, ThrottlingException) : 502 en français, sans le texte du service, rien de dit compté (ASSIST-Q1)',
+  },
+  {
+    slug: 'agent-comptable', quoi: 'la question dite gratuite après un appel parti',
+    remplacements: [['    const dejaComptee = appelsRendus > 0 || (appelEnVol !== null && !refuseAvantLeModele(err))\n', '    const dejaComptee = false\n']],
+    scenario: 'la connexion perdue après l’envoi (TypeError: fetch failed) : 500 en français, sans le texte du service, la question dite comptée au plafond (ASSIST-Q1)',
+  },
+  {
+    slug: 'agent-comptable', quoi: 'la question dite comptée sur un refus d’avant le modèle',
+    remplacements: [['    const dejaComptee = appelsRendus > 0 || (appelEnVol !== null && !refuseAvantLeModele(err))\n', '    const dejaComptee = appelsRendus > 0 || appelEnVol !== null\n']],
+    scenario: 'Bedrock refuse avant le modèle (429, ThrottlingException) : 502 en français, sans le texte du service, rien de dit compté (ASSIST-Q1)',
+  },
+  {
+    slug: 'agent-comptable', quoi: 'le fil qui commence par une réponse de nouveau envoyé au modèle',
+    remplacements: [['  return premiereQuestion === -1 ? [] : pleins.slice(premiereQuestion)\n', '  return pleins\n']],
+    scenario: 'un fil forgé par le navigateur n’arrive au modèle qu’en tours « user » / « assistant » de texte',
+  },
   // LA GARDE PROVISOIRE DES VENTES FACTURÉES (VF9a) : jamais posée, posée sur tout dossier, ouverte sur un réglage
   // illisible, la date prise à Greenwich ou inventée, un outil qui l'oublie, un avertissement d'aujourd'hui écrasé. Depuis
   // VF9c, la garde ne vaut plus que pour un réglage illisible : ce qui la jugeait sur un dossier basculé se juge sur un

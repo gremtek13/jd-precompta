@@ -122,9 +122,13 @@ const consigneDe = (x: Rendu) => {
 // d'avant et de la neuve, mis côte à côte, ne diffèrent que de deux textes de refus, voulus, deux fois chacun (un par monde) : le
 // 500 des identifiants AWS absents, qui ne nomme plus les secrets, et le 402 du plafond atteint, son montant à la française
 // (« 1,20 $ ») sans renvoi à « Comptes master » ; les consignes, inchangées (10cf91b7… et d538ee38… avant).
+// Les deux premières relevées de nouveau le 12/12/2026 (relecture adverse de l'assistant) : deux scénarios communs changent, et eux
+// seuls — le refus du modèle, renommé, qui porte désormais une catégorie et une explication du service, que le 502 tait, et la phrase
+// du plafond qu'il ajoute ; le fil forgé, qui porte un tour de blancs de plus, et dont le tour « assistant » de tête ne part plus au
+// modèle (l'API le refuse). Les consignes, inchangées ; f8da8e8d… et 9ea672dc… avant.
 const EMPREINTES = {
-  bnc: 'f8da8e8d2663f66ad2ab8c57b66436aef79e7c98dceb136df11685eb01892600',
-  societe: '9ea672dcd66fa574d32fb36d94ae2070a8d80baf95d4142c392c5aa08aecc84a',
+  bnc: 'a9c6f1e461c1de834b3e005f83139fcfc1660c5b6f7accc8297e1106981e2e03',
+  societe: '0ff011ed6761488f716d073858b0c15047fb8a4199178efbe1b353fda1e6f914',
   consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
   consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }
