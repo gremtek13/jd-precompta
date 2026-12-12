@@ -8,6 +8,7 @@ import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
+import { dontLesFichiersLaisses, fichierLaisseDe, type FichierLaisse } from '../../lib/orphelinDuDepot'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux.
@@ -17,6 +18,8 @@ interface FichierAjout {
   file: File
   statut: StatutFichier
   message?: string
+  // Un échec qui a laissé son fichier au stockage, ou peut-être : lu sur l'erreur TYPÉE (lib/orphelinDuDepot.ts), compté au bilan.
+  laisse?: FichierLaisse
 }
 
 interface Props {
@@ -88,8 +91,8 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
     setFichiers((prev) => prev.filter((_, i) => i !== index))
   }
 
-  function setStatutFichier(index: number, statut: StatutFichier, message?: string) {
-    setFichiers((prev) => prev.map((f, i) => (i === index ? { ...f, statut, message } : f)))
+  function setStatutFichier(index: number, statut: StatutFichier, message?: string, laisse?: FichierLaisse) {
+    setFichiers((prev) => prev.map((f, i) => (i === index ? { ...f, statut, message, laisse } : f)))
   }
 
   // Verrou en `useRef`, et POSÉ AVANT LE `try` : `running` est un état React, donc le rendu
@@ -147,7 +150,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
           })
           setStatutFichier(i, resultat.aCompleter ? 'a_completer' : resultat.statut, resultat.message)
         } catch (err) {
-          setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"))
+          setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"), fichierLaisseDe(err) ?? undefined)
         }
       }
       setDone(true)
@@ -223,7 +226,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
             <p className="muted" style={{ marginTop: 12, marginBottom: 4 }}>
               {accorder(fichiers.length, 'fichier')}
               {ignores.length > 0 && ` — ${bilanDesRefus('pieces', ignores)}`}
-              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà présent[s]')}, ${nbErreur} en erreur`}
+              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà présent[s]')}, ${nbErreur} en erreur${dontLesFichiersLaisses(fichiers.map((f) => (f.statut === 'erreur' ? f.laisse : null)))}`}
             </p>
 
             {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, le statut de chaque fichier et son bouton

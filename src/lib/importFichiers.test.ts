@@ -116,6 +116,7 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 const { chargerHashsExistants, importerFichierDossier, extensionDe } = await import('./importFichiers')
+const { fichierLaisseDe } = await import('./orphelinDuDepot')
 
 const fichier = (nom: string, octets: number[] = [0x25, 0x50, 0x44, 0x46]) =>
   new File([new Uint8Array(octets)], nom, { type: 'application/pdf' })
@@ -301,6 +302,45 @@ describe('importerFichierDossier', () => {
         message: 'la connexion à internet s’est coupée ; faute de réponse, on ne sait pas si la pièce a été enregistrée : le fichier envoyé n’a pas été retiré',
       })
       expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  // RELECTURE ADVERSE DE L'IMPORT EN LOT (12/12/2026) : un envoi coupé au milieu se disait par la seule coupure — le fichier a
+  // pu arriver au stockage sans que sa ligne soit tentée. L'issue incertaine se dit, rien n'est retiré, et l'erreur la porte
+  // TYPÉE pour le bilan du lot.
+  it('un envoi coupé au milieu : l’issue incertaine dite et portée typée, aucune ligne tentée, rien de retiré', async () => {
+    etat.uploadError = { message: 'TypeError: Load failed' }
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const erreur = await importer('facture.pdf').then(() => null, (e: unknown) => e)
+      expect(erreur).toMatchObject({
+        message: 'la connexion à internet s’est coupée ; faute de réponse, on ne sait pas si le fichier envoyé est arrivé : s’il l’est, il reste dans le dossier, sans pièce ni document qui le désigne',
+      })
+      expect(fichierLaisseDe(erreur)).toBe('envoi_sans_reponse')
+      expect(journal.map((j) => j.action)).toEqual(['upload'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('un envoi refusé par le stockage (pas une coupure) remonte tel quel, sans fichier laissé', async () => {
+    etat.uploadError = { message: 'objet refusé' }
+    const erreur = await importer('facture.pdf').then(() => null, (e: unknown) => e)
+    expect(erreur).toMatchObject({ message: 'objet refusé' })
+    expect(fichierLaisseDe(erreur)).toBeNull()
+  })
+
+  it('le fichier resté et l’issue incertaine d’une insertion se portent typés', async () => {
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      etat.insertError = { message: 'permission denied', code: '42501' }
+      etat.removeMuet = true
+      expect(fichierLaisseDe(await importer('facture.pdf').then(() => null, (e: unknown) => e))).toBe('reste')
+      etat.removeMuet = false
+      etat.insertError = { message: 'Failed to fetch', code: '' }
+      expect(fichierLaisseDe(await importer('facture.pdf').then(() => null, (e: unknown) => e))).toBe('incertain')
     } finally {
       console_.mockRestore()
     }

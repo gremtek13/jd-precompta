@@ -8,6 +8,7 @@ import { pdfTropLourdPourEtreLu } from '../../lib/extraction'
 import { PDF_TROP_LOURD_AVANT_ENVOI } from '../../lib/lectureDesPieces'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
+import { dontLesFichiersLaisses, fichierLaisseDe, type FichierLaisse } from '../../lib/orphelinDuDepot'
 
 // `a_completer` : importé, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) — compté et
 // marqué à part des imports réussis, jamais confondu avec eux.
@@ -20,6 +21,9 @@ interface FichierImport {
   cheminDossier: string
   statut: StatutFichier
   message?: string
+  // Un échec qui a laissé son fichier au stockage, ou peut-être (lib/orphelinDuDepot.ts) : lu sur l'erreur TYPÉE, jamais sur
+  // son texte, pour que le bilan du haut les compte (relecture adverse de l'import en lot, 12/12/2026).
+  laisse?: FichierLaisse
 }
 
 // webkitRelativePath ressemble à "DossierChoisi/2023/Achats/facture1.pdf" : le dernier segment est le
@@ -116,8 +120,8 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
     return map
   }
 
-  function setStatutFichier(index: number, statut: StatutFichier, message?: string) {
-    setFichiers((prev) => prev.map((f, i) => (i === index ? { ...f, statut, message } : f)))
+  function setStatutFichier(index: number, statut: StatutFichier, message?: string, laisse?: FichierLaisse) {
+    setFichiers((prev) => prev.map((f, i) => (i === index ? { ...f, statut, message, laisse } : f)))
   }
 
   // UN IMPORT QUI ÉCHOUE AVANT LA BOUCLE NE DISAIT RIEN, ET SE DÉCLARAIT TERMINÉ.
@@ -172,7 +176,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
           })
           setStatutFichier(i, resultat.aCompleter ? 'a_completer' : resultat.statut, resultat.message)
         } catch (err) {
-          setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"))
+          setStatutFichier(i, 'erreur', messageErreur(err, "Échec de l'import"), fichierLaisseDe(err) ?? undefined)
         }
       }
       setDone(true)
@@ -235,7 +239,7 @@ export default function ImportDossierModal({ dossierId, sousDossiers, onClose, o
             <p className="muted" style={{ marginTop: -4 }}>
               {accorder(fichiers.length, 'fichier')} à importer
               {ignores.length > 0 && ` — ${bilanDesRefus('pieces', ignores)}`}
-              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà importé[s]')}, ${nbErreur} en erreur`}
+              {done && ` — ${accorderLeGroupe(nbOk, 'importé[s]')}${nbACompleter > 0 ? `, ${accorderLeGroupe(nbACompleter, 'importé[s]')} sans lecture complète, à compléter` : ''}, ${accorderLeGroupe(nbDoublons, 'déjà importé[s]')}, ${nbErreur} en erreur${dontLesFichiersLaisses(fichiers.map((f) => (f.statut === 'erreur' ? f.laisse : null)))}`}
             </p>
 
             {/* Repliée en fiches sous 520 pixels d'enveloppe (08/10/2026) : sur téléphone, le statut de chaque fichier passait

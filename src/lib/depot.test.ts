@@ -28,6 +28,8 @@ const etat = {
   utilisateur: 'u1' as string | null,
   // Le cache des taux de change ne se lit pas (une coupure) : `montantsPourPiece` lève pour une pièce en devise.
   tauxIllisible: false,
+  // Le message de ce refus : celui d'un navigateur coupé, pour une coupure AVANT l'envoi.
+  tauxMessage: 'coupure du réseau',
   // Les appels à la lecture (extract-piece) : un fichier qu'elle refusera ne doit pas lui être envoyé.
   lectures: 0,
 }
@@ -51,7 +53,7 @@ vi.mock('./supabase', () => ({
       // La lecture du cache des taux de change (lib/tauxChange.ts), seule lecture du dépôt d'une pièce en devise.
       select: () => {
         const chaine: Record<string, unknown> = {}
-        const reponse = etat.tauxIllisible ? { data: null, error: { message: 'coupure du réseau' } } : { data: [], error: null }
+        const reponse = etat.tauxIllisible ? { data: null, error: { message: etat.tauxMessage } } : { data: [], error: null }
         Object.assign(chaine, { eq: () => chaine, gte: () => chaine, lte: () => Promise.resolve(reponse) })
         return chaine
       },
@@ -129,7 +131,7 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 const { deposerFichier } = await import('./depot')
-const { ENREGISTREMENT_INCERTAIN_AU_DEPOT, FICHIER_RESTE_AU_DEPOT } = await import('./orphelinDuDepot')
+const { ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT } = await import('./orphelinDuDepot')
 const { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION } = await import('./coupureDuReseau')
 
 // Le contenu porte le hash (voir le faux `hashFichier`), le nom ne compte que pour le chemin et
@@ -151,6 +153,7 @@ beforeEach(() => {
   etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'EDF', montant_ttc: 120, confiance: 'haute' }
   etat.extractionLeve = false
   etat.tauxIllisible = false
+  etat.tauxMessage = 'coupure du réseau'
   etat.lectures = 0
   etat.extractionBordereau = false
   etat.utilisateur = 'u1'
@@ -376,11 +379,28 @@ describe('deposerFichier', () => {
 
   // UNE CONNEXION COUPÉE DITE EN FRANÇAIS (relecture adverse de l'espace du praticien, 12/12/2026) : le message du moteur
   // (« Load failed » de Safari, celui de l'iPhone) arrivait tel quel au praticien. Rien n'est retiré : aucune ligne n'a été tentée.
-  it('dit en français un envoi que la connexion coupée a arrêté, sans le message anglais du navigateur', async () => {
+  // Mais le fichier a pu arriver sans que sa réponse revienne (relecture adverse de l'import en lot, 12/12/2026) : « le fichier est
+  // à renvoyer » le taisait. L'issue incertaine se dit, et `fichierLaisse` la porte.
+  it('dit en français un envoi que la connexion coupée a arrêté, et que le fichier a peut-être été reçu', async () => {
     etat.uploadError = { message: 'Load failed', __isStorageError: true } as never
-    const resultat = await deposer('facture.pdf')
-    expect(resultat).toEqual({ statut: 'erreur', message: DEPOT_SANS_CONNEXION })
-    expect(journal.map((j) => j.action)).toEqual(['upload'])
+    const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const resultat = await deposer('facture.pdf')
+      expect(resultat).toEqual({
+        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse',
+      })
+      expect(journal.map((j) => j.action)).toEqual(['upload'])
+    } finally {
+      console_.mockRestore()
+    }
+  })
+
+  it('une coupure AVANT l’envoi reste « le fichier est à renvoyer » : rien n’est parti', async () => {
+    etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
+    etat.tauxIllisible = true
+    etat.tauxMessage = 'TypeError: Load failed'
+    expect(await deposer('invoice.pdf')).toEqual({ statut: 'erreur', message: DEPOT_SANS_CONNEXION })
+    expect(journal.map((j) => j.action)).not.toContain('upload')
   })
 
   it('ni sur une insertion acceptée dont la relecture revient vide — la ligne est peut-être là', async () => {

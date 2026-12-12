@@ -1,6 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import ImportDossierModal from './ImportDossierModal'
+import { DepotSansSaLigne, fichierLaisseAuCabinet } from '../../lib/orphelinDuDepot'
 
 // L'écran où le défaut a RÉELLEMENT eu lieu : deux clics rapprochés sur « Importer » faisaient
 // entrer deux exécutions dans lancerImport(), chacune repartant avec SON ensemble d'empreintes
@@ -265,6 +266,35 @@ describe('ImportDossierModal — la relecture adverse du lot', () => {
     expect(faux.importer).toHaveBeenCalledTimes(4)
     expect(screen.getByText(/2 importés, 1 déjà importé, 1 en erreur/)).toBeTruthy()
     expect(screen.getByText(/il reste dans le dossier/)).toBeTruthy()
+  })
+
+  // RELECTURE ADVERSE DE L'IMPORT EN LOT (12/12/2026) : un fichier resté au stockage ne se disait que sur sa ligne, parmi deux
+  // cents. Le bilan du haut les compte, sur l'erreur TYPÉE (`DepotSansSaLigne`) : une erreur ordinaire qui porte le même texte
+  // ne compte pas — le bilan ne relit pas les messages.
+  it('le bilan compte les fichiers restés au stockage, sur l’erreur typée, jamais sur son texte', async () => {
+    reinitialiser()
+    const reste = `permission denied ; ${fichierLaisseAuCabinet('reste', 1)}`
+    faux.reponses = [
+      () => Promise.reject(new DepotSansSaLigne(reste, 'reste')),
+      () => Promise.reject(new DepotSansSaLigne(`la connexion à internet s’est coupée ; ${fichierLaisseAuCabinet('envoi_sans_reponse', 1)}`, 'envoi_sans_reponse')),
+      () => Promise.reject(new DepotSansSaLigne(reste, 'reste')),
+      () => Promise.reject(new Error(reste)),
+      () => Promise.resolve({ statut: 'ok', message: 'Importé' }),
+    ]
+    await choisir(['a', 'b', 'c', 'd', 'e'].map((n) => fichierDans(`Praticien/${n}.pdf`, n)))
+    await act(async () => { screen.getByRole('button', { name: /Importer 5 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(screen.getByText(/1 importé, 0 déjà importé, 4 en erreur \(dont 2 fichiers restés au stockage et 1 fichier peut-être resté au stockage\)/)).toBeTruthy()
+    expect(screen.getByText(/on ne sait pas si le fichier envoyé est arrivé/)).toBeTruthy()
+  })
+
+  it('sans fichier laissé, le bilan ne dit rien de plus', async () => {
+    reinitialiser()
+    faux.reponses = [() => Promise.reject(new Error('refusé'))]
+    await choisir([fichierDans('Praticien/a.pdf')])
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(screen.getByText(/0 importé, 0 déjà importé, 1 en erreur$/)).toBeTruthy()
   })
 
   it('Échap pendant l’import ne ferme pas la fenêtre', async () => {
