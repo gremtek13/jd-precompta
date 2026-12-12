@@ -1,9 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { FunctionsFetchError } from '@supabase/supabase-js'
+import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FichePiece, { PIECE_CHANGEE_DEPUIS } from './FichePiece'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT } from '../../lib/controles'
-import { MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
+import { MOTS_DES_REFUS_DE_LA_PROPOSITION } from '../../lib/propositionCategorie'
 import type { Categorie, DeclarationEreportingHorsApplication, Piece, SourceDeclarationEreporting, TiersCategorie } from '../../lib/types'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
@@ -761,6 +761,28 @@ describe('FichePiece — proposer une catégorie', () => {
     expect(screen.getByText('Pièce introuvable.')).toBeTruthy()
   })
 
+  it('le délai de la plateforme (504 sans phrase, 546) se dit en français, sans renvoyer à une vérification', async () => {
+    for (const statut of [504, 546]) {
+      faux.reponseFonction = { data: null, error: new FunctionsHttpError(new Response('<html>Gateway Timeout</html>', { status: statut })) }
+      monterPourProposer()
+      await act(async () => { boutonProposer()!.click() })
+      expect(screen.getByText(MOTS_DES_REFUS_DE_LA_PROPOSITION.delai)).toBeTruthy()
+      expect(screen.queryByText(/Gateway|vérifier|abouti/)).toBeNull()
+      cleanup()
+    }
+  })
+
+  it('le 422 d’une pièce de vente dit la phrase de la fonction, et rien ne se pose', async () => {
+    const phrase = 'Une pièce de vente ne reçoit pas de proposition de catégorie : son texte nommerait le client au modèle. Choisissez sa catégorie à la main.'
+    faux.reponseFonction = { data: null, error: new FunctionsHttpError(new Response(JSON.stringify({ error: phrase }), { status: 422 })) }
+    monterPourProposer()
+    await act(async () => { boutonProposer()!.click() })
+    expect(screen.getByText(phrase)).toBeTruthy()
+    expect(champCategorie().value).toBe('')
+    expect(faux.updates).toHaveLength(0)
+    expect(faux.inserts).toHaveLength(0)
+  })
+
   it('une catégorie proposée hors de la liste de la fiche ne se pose pas dans le champ', async () => {
     faux.reponseFonction = { data: { issue: 'retenue', categorieId: 'cat-inconnue', indice: 'FOUR MICRO-ONDES' }, error: null }
     monterPourProposer()
@@ -787,7 +809,9 @@ describe('FichePiece — proposer une catégorie', () => {
     await act(async () => { boutonProposer()!.click() })
     // Une connexion perdue, comme `invoke()` la rend : dite en français (lib/invokeErreur.ts), jamais « Failed to send… ».
     await act(async () => { faux.resoudreFonction?.({ data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) }) })
-    expect(screen.getByText(MOTS_DES_REFUS_DES_FONCTIONS.reseau)).toBeTruthy()
+    // Rien n'est écrit par la proposition : rien à vérifier avant de redemander (relecture adverse du 12/12/2026).
+    expect(screen.getByText(MOTS_DES_REFUS_DE_LA_PROPOSITION.reseau)).toBeTruthy()
+    expect(screen.queryByText(/vérifier|abouti/)).toBeNull()
 
     faux.reponseFonction = RETENUE
     await act(async () => { boutonProposer()!.click() })

@@ -48,9 +48,17 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   const [lectureIncomplete, setLectureIncomplete] = useState<string | null>(null)
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [chargement, setChargement] = useState(true)
+  // Les fils que la lecture a rendus quand elle s'est arrêtée en route (nul : lue en entier). Lue dans l'ordre des dates, elle
+  // garde les PREMIERS messages : un fil lu peut avoir perdu ses derniers tours, ceux-là mêmes que la fonction relit. Une question
+  // n'y part pas — elle répondrait sur un fil amputé de sa fin — ; un fil neuf n'a rien à perdre (relecture adverse du 12/12/2026).
+  const [filsLusEnPartie, setFilsLusEnPartie] = useState<ReadonlySet<string> | null>(null)
   const [input, setInput] = useState('')
-  const [loading, setLoading] = useState(false)
-  const [error, setError] = useState<string | null>(null)
+  // Le fil de la question qui attend sa réponse (nul : aucune). Le cabinet peut lire un autre fil pendant les deux minutes qu'elle
+  // peut attendre : « réfléchit », le refus et la consommation non notée se disent sous le fil de la question, jamais sous celui
+  // qu'il lit (relecture adverse du 12/12/2026).
+  const [filEnAttente, setFilEnAttente] = useState<string | null>(null)
+  const loading = filEnAttente !== null
+  const [error, setError] = useState<{ fil: string; texte: string } | null>(null)
   // Plafond IA du cabinet (voir agent-comptable, verifierPlafondCabinet et migration
   // cabinets_plafond_ia) : non bloquant, contrairement au blocage (qui remonte comme une erreur
   // ordinaire via data.error, voir plus bas) — juste un signal affiché au comptable après chaque
@@ -58,12 +66,15 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   const [alerteCout, setAlerteCout] = useState<{ coutMoisUsd: number; limiteAlerteUsd: number } | null>(null)
   // La fonction n'a pas pu noter la consommation de la réponse qu'elle rend (ASSIST-Q1, `consommation_non_notee`) : le plafond du
   // cabinet ne la compte pas, et l'écran le dit, sous la réponse.
-  const [consommationNonNotee, setConsommationNonNotee] = useState(false)
+  const [consommationNonNotee, setConsommationNonNotee] = useState<string | null>(null)
   const [historiqueOuvert, setHistoriqueOuvert] = useState(false)
   // Verrou d'exécution de l'envoi, en `useRef` : `loading`, lu dans la fermeture du rendu, valait `false` pour deux
   // « Entrée » du même rendu, et la question partait deux fois — deux appels FACTURÉS au modèle, deux réponses comptées
   // dans le plafond du cabinet. Relâché à la réponse : le fil montre ce qu'elle a rendu, il ne relit rien.
   const envoiEnCours = useRef(false)
+  // Le fil de la question en cours, pour le retrait : supprimé pendant l'attente, il renaissait de la réponse, écrite après
+  // coup dans la conversation que la confirmation venait de dire partie pour tout le cabinet (relecture adverse du 12/12/2026).
+  const filDeLaQuestion = useRef<string | null>(null)
   // Le verrou du retrait d'une conversation (voir `supprimerConversation`).
   const retraitConversationEnCours = useRef(false)
   const zoneRef = useRef<HTMLTextAreaElement>(null)
@@ -101,10 +112,12 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
       if (annule) return
       const lignes = lecture.lignes
       setLectureIncomplete(lecture.complete ? null : lecture.motif)
+      setFilsLusEnPartie(lecture.complete ? null : new Set(lignes.map((l) => l.conversation_id)))
       setTous(lignes)
       // Ouvre le fil le plus récent s'il y en a un, sinon un fil neuf — sauf si l'opérateur en a déjà
-      // choisi ou commencé un pendant la lecture : elle ne doit pas le lui retirer sous les yeux.
-      setConversationId((actuel) => actuel ?? (lignes.length > 0 ? lignes[lignes.length - 1].conversation_id : crypto.randomUUID()))
+      // choisi ou commencé un pendant la lecture : elle ne doit pas le lui retirer sous les yeux. Lue en partie, la liste ne
+      // dit pas quel fil est le plus récent : un fil neuf.
+      setConversationId((actuel) => actuel ?? (lecture.complete && lignes.length > 0 ? lignes[lignes.length - 1].conversation_id : crypto.randomUUID()))
       setChargement(false)
     }
     let annule = false
@@ -134,6 +147,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
 
   const messages = tous.filter((m) => m.conversation_id === conversationId)
   const refusQuestion = refusDeLaQuestion(input)
+  const filRetenu = conversationId !== null && filsLusEnPartie !== null && filsLusEnPartie.has(conversationId)
 
   // Best-effort : un échec d'enregistrement de l'historique ne doit jamais casser la conversation
   // elle-même, seulement priver cette ligne de persistance (rare, et sans conséquence grave).
@@ -166,17 +180,18 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
     e.preventDefault()
     const texte = input.trim()
     // Une question que la fonction couperait ne part pas : la réponse porterait sur son seul début (lib/assistantDuNavigateur.ts).
-    if (!texte || !conversationId || refusDeLaQuestion(texte) !== null) return
+    if (!texte || !conversationId || filRetenu || refusDeLaQuestion(texte) !== null) return
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (envoiEnCours.current) return
     envoiEnCours.current = true
-    setLoading(true)
+    filDeLaQuestion.current = conversationId
+    setFilEnAttente(conversationId)
 
     try {
       setInput('')
       setError(null)
-      setConsommationNonNotee(false)
+      setConsommationNonNotee(null)
       // Le fil tel que la fonction le lit — ses vingt derniers tours, chacun borné —, jamais le fil entier pour qu'elle le jette.
       const historique = historiqueEnvoye(messages)
       setTous((prev) => [...prev, { conversation_id: conversationId, role: 'user', texte, outils_utilises: null, created_at: new Date().toISOString() }])
@@ -207,12 +222,13 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
       // Le jour où la fonction tient sa consommation, l'écran ne la recopie plus : le plafond ne lit que le journal de la fonction.
       enregistrer('assistant', reponseTexte, outils, CONSOMMATION_TENUE_PAR_LA_FONCTION ? undefined : data?.usage)
       setAlerteCout(data?.alerte_cout ? { coutMoisUsd: data.cout_mois_usd ?? 0, limiteAlerteUsd: data.limite_alerte_usd ?? 0 } : null)
-      setConsommationNonNotee(data?.consommation_non_notee === true)
+      setConsommationNonNotee(data?.consommation_non_notee === true ? conversationId : null)
     } catch (err) {
-      setError(messageErreur(err))
+      setError({ fil: conversationId, texte: messageErreur(err) })
     } finally {
       envoiEnCours.current = false
-      setLoading(false)
+      filDeLaQuestion.current = null
+      setFilEnAttente(null)
       setFocusDemande((n) => n + 1)
     }
   }
@@ -222,14 +238,16 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   // n'est envoyé, un fil vide n'est jamais persisté.
   function nouvelleConversation() {
     setConversationId(crypto.randomUUID())
-    setError(null)
-    setConsommationNonNotee(false)
     setHistoriqueOuvert(false)
   }
 
   // Seule vraie suppression restante — explicitement nommée et confirmée (voir audit ergonomie),
   // contrairement à l'ancien comportement de "Nouvelle conversation".
   async function supprimerConversation(id: string) {
+    if (id === filDeLaQuestion.current) {
+      window.alert('Une question de cette conversation attend encore sa réponse : supprimez la conversation une fois la réponse revenue.')
+      return
+    }
     if (!window.confirm(
       "Supprimer définitivement cette conversation ? Elle est partagée avec le reste du cabinet — personne ne pourra plus la relire.",
     )) return
@@ -289,7 +307,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
                 type="button"
                 className={`nav-menu-item ${t.id === conversationId ? 'active' : ''}`}
                 style={{ flex: 1, minWidth: 0 }}
-                onClick={() => { setConversationId(t.id); setError(null); setConsommationNonNotee(false); setHistoriqueOuvert(false) }}
+                onClick={() => { setConversationId(t.id); setHistoriqueOuvert(false) }}
               >
                 <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', display: 'block' }}>
                   {formatDate(t.debut)} — {t.premierMessage.length > 32 ? `${t.premierMessage.slice(0, 32)}…` : t.premierMessage}
@@ -329,8 +347,8 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
           accord="lu"
           motif={lectureIncomplete}
           consequence={
-            'Le fil repris perd alors ses premiers échanges — donc le contexte même que l’assistant ' +
-            'relit — et le coût du mois affiché est sous-estimé.'
+            'Les derniers échanges d’une conversation peuvent manquer — le contexte même que l’assistant relit : ' +
+            'une question ne part que dans une nouvelle conversation.'
           }
         />
       </div>
@@ -358,10 +376,12 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
             )
           ))
         )}
-        {loading && <span className="muted">L'assistant réfléchit…</span>}
+        {filEnAttente !== null && (filEnAttente === conversationId
+          ? <span className="muted">L'assistant réfléchit…</span>
+          : <span className="muted">Une question d’une autre conversation attend sa réponse : une autre pourra partir ensuite.</span>)}
       </div>
 
-      {error && <p className="error-text assistant-note" role="alert">{error}</p>}
+      {error && error.fil === conversationId && <p className="error-text assistant-note" role="alert">{error.texte}</p>}
 
       {alerteCout && (
         <p className="assistant-note assistant-alerte-cout">
@@ -370,7 +390,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
         </p>
       )}
 
-      {consommationNonNotee && <p className="assistant-note assistant-alerte-cout">{AVERTISSEMENT_CONSOMMATION_NON_NOTEE}</p>}
+      {consommationNonNotee !== null && consommationNonNotee === conversationId && <p className="assistant-note assistant-alerte-cout">{AVERTISSEMENT_CONSOMMATION_NON_NOTEE}</p>}
 
       <form className="assistant-saisie" onSubmit={envoyer}>
         <div className="assistant-saisie-champ">
@@ -386,13 +406,15 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
             aria-describedby={refusQuestion !== null ? 'assistant-question-trop-longue' : undefined}
             disabled={loading}
           />
-          <button className="assistant-envoyer" type="submit" disabled={loading || !input.trim() || refusQuestion !== null} aria-label="Envoyer" title="Envoyer">
+          <button className="assistant-envoyer" type="submit" disabled={loading || chargement || filRetenu || !input.trim() || refusQuestion !== null} aria-label="Envoyer" title="Envoyer">
             <IconEnvoyer width={16} height={16} strokeWidth={2.2} />
           </button>
         </div>
         {refusQuestion !== null
           ? <p className="assistant-saisie-aide error-text" id="assistant-question-trop-longue">{refusQuestion}</p>
-          : <p className="assistant-saisie-aide">Entrée pour envoyer · Maj+Entrée pour aller à la ligne</p>}
+          : filRetenu
+            ? <p className="assistant-saisie-aide error-text">Cette conversation n’a peut-être pas été lue jusqu’à sa fin : posez la question dans une nouvelle conversation (menu « Conversations »).</p>
+            : <p className="assistant-saisie-aide">Entrée pour envoyer · Maj+Entrée pour aller à la ligne</p>}
       </form>
     </div>
   )

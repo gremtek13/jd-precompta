@@ -520,3 +520,105 @@ describe('Assistant — relecture adverse : refus, bornes, rendu, focus', () => 
     }
   })
 })
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026, lot 78) : une question part, et pendant les deux minutes qu'elle peut attendre, le
+// cabinet change de fil, supprime celui de la question, ou l'historique n'a été lu qu'en partie.
+describe('Assistant — relecture adverse du câblage : le fil de la question en attente', () => {
+  function retenir(): () => Promise<void> {
+    let ouvrirLaPorte = () => {}
+    faux.porteAssistant = new Promise<void>((resolve) => { ouvrirLaPorte = resolve })
+    return async () => {
+      faux.porteAssistant = null
+      await act(async () => { ouvrirLaPorte() })
+    }
+  }
+  async function ouvrirB() {
+    render(<Page dossierId="dB" dossierNom="Dossier B" />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    await within(volet()).findByText('Question du dossier B')
+  }
+  async function poser(texte = 'Et la TVA ?') {
+    const zone = within(volet()).getByRole('textbox', { name: 'Question' })
+    fireEvent.change(zone, { target: { value: texte } })
+    await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }) })
+  }
+  async function choisirLeFil(nom: RegExp) {
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: nom })) })
+  }
+
+  it('le refus d’une question arrivé sous un autre fil ne s’y dit pas, ni « réfléchit », et se retrouve dans le sien', async () => {
+    const relacher = retenir()
+    faux.refusAssistant = 'Dossier introuvable.'
+    await ouvrirB()
+    await poser()
+    await choisirLeFil(/Ancienne question B/)
+    expect(within(volet()).queryByText('L\'assistant réfléchit…')).toBeNull()
+    await relacher()
+    expect(within(volet()).queryByText('Dossier introuvable.')).toBeNull()
+    await choisirLeFil(/Question du dossier B/)
+    expect(within(volet()).getByText('Dossier introuvable.')).toBeTruthy()
+  })
+
+  it('la conversation dont la question attend sa réponse ne se supprime pas : le dit, et rien ne la ressuscite', async () => {
+    const alertes: string[] = []
+    let confirmations = 0
+    vi.stubGlobal('confirm', () => { confirmations++; return true })
+    vi.stubGlobal('alert', (m: string) => { alertes.push(m) })
+    try {
+      const relacher = retenir()
+      await ouvrirB()
+      await poser()
+      await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+      // Le plus récent d'abord : fil-B, celui de la question.
+      const croix = within(volet()).getAllByRole('button', { name: 'Supprimer cette conversation' })[0]
+      await act(async () => { fireEvent.click(croix) })
+      expect(faux.retraits).toEqual([])
+      expect(confirmations).toBe(0)
+      expect(alertes).toHaveLength(1)
+      expect(alertes[0]).toMatch(/attend encore sa réponse/)
+      await relacher()
+      // La réponse s'écrit dans un fil qui existe toujours.
+      await waitFor(() => expect(faux.inserts.filter((i) => i.role === 'assistant')).toHaveLength(1))
+    } finally {
+      vi.unstubAllGlobals()
+    }
+  })
+
+  it('un historique lu en partie ouvre un fil neuf, et ne pose pas de question dans un fil dont la fin peut manquer', async () => {
+    faux.muetApres = 1
+    render(<Page dossierId="dB" dossierNom="Dossier B" />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    const bandeau = await within(volet()).findByText(/L’historique des échanges n'a pas pu être lu en entier/)
+    // Lu dans l'ordre des dates : ce qui manque, ce sont les DERNIERS échanges, et rien d'autre ne se calcule de cette liste ici.
+    expect(bandeau.textContent).not.toMatch(/premiers échanges|coût du mois/)
+    expect(bandeau.textContent).toMatch(/derniers échanges/)
+    // Le fil ouvert est neuf : le dernier fil LU n'est pas le plus récent.
+    expect(within(volet()).queryByText('Ancienne question B')).toBeNull()
+    await choisirLeFil(/Ancienne question B/)
+    await poser()
+    expect(faux.appels).toHaveLength(0)
+    expect(faux.inserts).toHaveLength(0)
+    expect((within(volet()).getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(within(volet()).getByText(/n’a peut-être pas été lue jusqu’à sa fin/)).toBeTruthy()
+    // Un fil neuf n'a rien à perdre : la question y part, sans historique.
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Nouvelle conversation/ })) })
+    await poser()
+    expect(faux.appels).toHaveLength(1)
+    expect(faux.appels[0].body.historique).toEqual([])
+  })
+
+  it('avant que l’historique soit lu, « Envoyer » ne s’offre pas (la question partirait sans fil, ou pas du tout, sans un mot)', async () => {
+    let lacher = () => {}
+    faux.retenues.dA = new Promise<void>((resolve) => { lacher = resolve })
+    render(<Page dossierId="dA" dossierNom="Dossier A" />)
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    const zone = within(volet()).getByRole('textbox', { name: 'Question' })
+    fireEvent.change(zone, { target: { value: 'Et la TVA ?' } })
+    expect((within(volet()).getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { lacher() })
+    await within(volet()).findByText('Question du dossier A')
+    expect((within(volet()).getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
