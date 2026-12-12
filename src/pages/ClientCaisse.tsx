@@ -305,7 +305,7 @@ export default function ClientCaisse() {
         <p className="muted">Chargement…</p>
       ) : lue.etat === 'echec' ? (
         <>
-          <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Recharge la page.</p>
+          <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page.</p>
           {/* Relire sans recharger (relecture adverse du 12/12/2026) : recharger perdait les lignes du mois tapées, et le message
               du geste qui vient d'échouer — une connexion coupée rate aussi la relecture qui le suit — restait dit ici. */}
           {message && <p className="error-text" role="alert">{message.texte}</p>}

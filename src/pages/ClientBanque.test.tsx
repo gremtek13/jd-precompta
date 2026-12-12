@@ -31,6 +31,8 @@ const faux = vi.hoisted(() => ({
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
   refusRpc: null as string | null,
+  // Posé, l'écriture qui suit coupe aussi la relecture (le réseau absent, relecture adverse du 12/12/2026).
+  coupeApresEcriture: false,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   lectures: [] as string[],
   ecritures: [] as string[],
@@ -73,6 +75,7 @@ vi.mock('../lib/supabase', async () => {
             : { data: faux.droits, error: null }))
         }
         faux.rpcs.push({ nom, args })
+        if (faux.coupeApresEcriture) faux.refusDroits = 'TypeError: Load failed'
         const repondre = () => (faux.refusRpc ? { data: null, error: { message: faux.refusRpc, code: '22023' } } : { data: { id: 'neuf' }, error: null })
         if (faux.retenirRpc) return new Promise((r) => { faux.rpcEnAttente.push(() => r(repondre())) })
         return Promise.resolve(repondre())
@@ -195,7 +198,7 @@ beforeEach(() => {
   poser()
   Object.assign(faux, {
     muetApres: {}, droits: { cabinet: false, membre: true, ventes: false, banque: true }, refusDroits: null,
-    retenirLectures: false, lecturesEnAttente: [], retenirRpc: false, rpcEnAttente: [], refusRpc: null, rpcs: [],
+    retenirLectures: false, lecturesEnAttente: [], retenirRpc: false, rpcEnAttente: [], refusRpc: null, coupeApresEcriture: false, rpcs: [],
     lectures: [], ecritures: [], dossierActifId: 'd1', depot: null, depots: [],
   })
 })
@@ -243,7 +246,9 @@ describe('avant la lecture, et la case « Banque » vue par la base', () => {
     const phrase = screen.getByText(/^Ta banque ne s’affiche pas : ton accès à ta banque n’a pas pu être vérifié\. Sans elle/)
     expect(phrase.getAttribute('title')).toContain('refus fictif')
     expect(document.body.textContent).not.toContain('refus fictif')
-    expect(document.querySelectorAll('table, button')).toHaveLength(0)
+    // Aucun geste : le seul bouton relit la banque, sans rien écrire (relecture adverse du 12/12/2026).
+    expect(document.querySelectorAll('table')).toHaveLength(0)
+    expect([...document.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Relire ma banque'])
   })
 
   it('sans société affichée : rien n’est demandé', async () => {
@@ -595,6 +600,33 @@ describe('les gestes, par les trois fonctions et sous un verrou', () => {
     expect(faux.rpcs).toEqual([{ nom: 'proposer_justificatif', args: { p_dossier_id: 'd1', p_ligne_bancaire_id: 'l1', p_piece_id: 'p3' } }])
     expect(faux.lectures).toContain('justificatifs_proposes')
     expect(screen.getByRole('status').textContent).toBe(typo('Ta pièce est envoyée : ton cabinet la voit à côté de ce mouvement.'))
+  })
+
+  // Relecture adverse de « Ma banque » (12/12/2026). Au téléphone, la connexion coupée pendant l'envoi disait « Ta pièce n’a pas
+  // été envoyée : TypeError: Load failed » — de l'anglais, et peut-être faux (la base a pu écrire). Puis la relecture, ratée elle
+  // aussi, remplaçait le relevé par « Ta banque ne s’affiche pas… Recharge la page » : le message disparaissait avec la fiche.
+  it('une connexion coupée : la pièce peut-être envoyée, le message gardé quand la relecture rate, et « Relire ma banque » sans écrire', async () => {
+    await monter()
+    await ouvrir('PRLV FICTIF TELECOM')
+    fireEvent.change(screen.getByLabelText('Une pièce déjà déposée'), { target: { value: 'p3' } })
+    faux.refusRpc = 'TypeError: Load failed'
+    faux.coupeApresEcriture = true
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Envoyer cette pièce' })) })
+    const echec = await screen.findByText(/Ta banque ne s’affiche pas/)
+    expect(echec.textContent).toMatch(/Relis ta banque ; si elle ne s’affiche toujours pas, recharge la page\.$/)
+    const attendu = 'La connexion à internet s’est coupée avant la réponse : ta pièce est peut-être envoyée. '
+      + 'Regarde ce mouvement une fois le réseau revenu, avant de recommencer.'
+    expect(screen.getByRole('alert').textContent).toBe(typo(attendu))
+    expect(document.body.textContent).not.toMatch(/Load failed|n’a pas été envoyée/)
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+    faux.coupeApresEcriture = false
+    faux.refusDroits = null
+    faux.refusRpc = null
+    const ecritures = faux.rpcs.length
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Relire ma banque' })) })
+    await screen.findByText('PRLV FICTIF TELECOM')
+    expect(faux.rpcs.length).toBe(ecritures)
+    expect(screen.queryByText(/Ta banque ne s’affiche pas/)).toBeNull()
   })
 
   it('deux, puis trois clics dans le même act : une seule proposition, et rien d’autre n’est offert pendant l’écriture', async () => {

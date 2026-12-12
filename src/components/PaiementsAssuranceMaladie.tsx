@@ -4,6 +4,7 @@ import { useMemo, useRef, useState, type ChangeEvent, type CSSProperties, type R
 import { createPortal } from 'react-dom'
 import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau, gesteDImportCoupe } from '../lib/coupureDuReseau'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
 import { pourLEspace, type EspaceVentes } from '../lib/espaceVentes'
 import {
@@ -68,6 +69,12 @@ import type { ImportAssuranceMaladie, PaiementAssuranceMaladie, RemplacementAssu
 export interface LecturePartagee {
   lu: PaiementsLus | null
   relire: () => Promise<void>
+}
+
+// Le refus d'un import ou d'un retrait : la base, aux mots de l'espace ; une connexion coupée, sans l'anglais du navigateur et
+// sans affirmer que rien n'est parti (relecture adverse de « Ma banque », 12/12/2026).
+function refusDuGesteDImport(erreur: unknown, geste: 'import' | 'retrait', espace: EspaceVentes, repli: string): string {
+  return estUneCoupureDuReseau(erreur) ? gesteDImportCoupe(geste, espace) : pourLEspace(espace, messageErreur(erreur, repli))
 }
 
 export default function PaiementsAssuranceMaladie({ espace, dossierId, codeNaf, partagee, children }: {
@@ -135,7 +142,7 @@ function Section({ espace, dossierId, lecture, children }: {
         ? await supabase.rpc('importer_paiements_assurance_maladie', { p_dossier_id: dossierId, p_import: imp })
         : await supabase.rpc('remplacer_journees_assurance_maladie', { p_dossier_id: dossierId, p_import: imp, p_paiements_lus: [...paiementsLus] })
       if (error) {
-        setErreur(pourLEspace(espace, messageErreur(error, 'L’import n’a pas pu se faire.')))
+        setErreur(refusDuGesteDImport(error, 'import', espace, 'L’import n’a pas pu se faire.'))
         // Un refus du remplacement dit souvent que la base a bougé depuis la lecture (la version, une association) : la
         // relecture refait l'aperçu sur ce qu'elle porte, et une confirmation donnée sur l'ancien ne vaut plus (sa signature).
         if (paiementsLus !== null) await relire()
@@ -145,7 +152,7 @@ function Section({ espace, dossierId, lecture, children }: {
       setApres(phraseApresLImport(espace))
       await relire()
     } catch (e) {
-      setErreur(pourLEspace(espace, messageErreur(e, 'L’import n’a pas pu se faire.')))
+      setErreur(refusDuGesteDImport(e, 'import', espace, 'L’import n’a pas pu se faire.'))
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)
@@ -161,13 +168,13 @@ function Section({ espace, dossierId, lecture, children }: {
     try {
       const { error } = await supabase.rpc('retirer_import_assurance_maladie', { p_import_id: importId })
       if (error) {
-        setErreur(pourLEspace(espace, messageErreur(error, 'Le retrait n’a pas pu se faire.')))
+        setErreur(refusDuGesteDImport(error, 'retrait', espace, 'Le retrait n’a pas pu se faire.'))
         return
       }
       setARetirer(null)
       await relire()
     } catch (e) {
-      setErreur(pourLEspace(espace, messageErreur(e, 'Le retrait n’a pas pu se faire.')))
+      setErreur(refusDuGesteDImport(e, 'retrait', espace, 'Le retrait n’a pas pu se faire.'))
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)

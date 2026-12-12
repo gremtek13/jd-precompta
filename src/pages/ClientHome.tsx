@@ -153,6 +153,14 @@ export default function ClientHome() {
   const [anneesCloturees, setAnneesCloturees] = useState<number[]>([])
   const [clotureInconnue, setClotureInconnue] = useState<string | null>(null)
   const [captureError, setCaptureError] = useState<string | null>(null)
+  // LA SOCIÉTÉ AFFICHÉE, lue après l'envoi d'une photo (relecture de « Mes pièces », 12/12/2026) : changée pendant l'envoi, l'instance
+  // de l'ancienne société menait vers « Mes pièces » de la nouvelle, sur une pièce qui n'y est pas. Nulle une fois l'écran démonté
+  // (la coque du client le remonte, clé par société).
+  const societeAffichee = useRef<string | null>(dossierId)
+  useEffect(() => {
+    societeAffichee.current = dossierId
+    return () => { societeAffichee.current = null }
+  }, [dossierId])
   // La case « Dossier » relue n'a pas répondu (ou la session ne se lit pas) : son motif, à l'infobulle ; rien n'a été lu.
   const [porteeIllisible, setPorteeIllisible] = useState<string | null>(null)
 
@@ -288,6 +296,8 @@ export default function ClientHome() {
       // Un seul fichier par prise de photo : rien à dédoublonner au sein du lot ; deux envois du même rendu, c'est le
       // verrou qui les arrête, la base ne le pouvant pas.
       const resultat = await deposerFichier(dossierId, file, new Set())
+      // La société a changé pendant l'envoi : rien ne se dit ni ne se suit ici (la photo est partie dans celle d'avant).
+      if (societeAffichee.current !== dossierId) return
       if (resultat.statut === 'erreur') {
         // Un refus qui finit déjà sa phrase ne reçoit pas un second point (`finDePhrase`, relecture du 12/12/2026).
         setCaptureError(`${file.name} : ${finDePhrase(resultat.message)}`)

@@ -1,5 +1,5 @@
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { MemoryRouter } from 'react-router-dom'
+import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientHome from './ClientHome'
 import type { ResultatDepot } from '../lib/depot'
@@ -26,6 +26,8 @@ const faux = vi.hoisted(() => ({
   porteDepot: null as Promise<void> | null,
   resultatDepot: { statut: 'ok', cible: { type: 'piece', id: 'p-nouvelle' } } as ResultatDepot,
   depotReel: false,
+  // La société affichée : changée pendant un envoi par le test de la photo (relecture de « Mes pièces », 12/12/2026, A2).
+  dossierActif: 'dossier-de-test',
 }))
 
 // Le pipeline du dépôt (empreinte, envoi, lecture, insertion) est gardé par ses propres tests : on compte ici ce que
@@ -94,7 +96,7 @@ vi.mock('../lib/supabase', async () => {
 // Monter un `AuthProvider` complet ferait dépendre ce test d'une session Supabase — même doublure
 // que `PiecesTab` (voir CLAUDE.md, « deux doublures à connaître »).
 vi.mock('../context/AuthContext', () => ({
-  useAuth: () => ({ dossierActifId: 'dossier-de-test', prenom: null, mesSocietes: [] }),
+  useAuth: () => ({ dossierActifId: faux.dossierActif, prenom: null, mesSocietes: [] }),
 }))
 
 function poser(o: {
@@ -241,6 +243,36 @@ describe('ClientHome — le verrou de la prise de photo', () => {
     await act(async () => { fireEvent.change(champ(), { target: { files: [photo()] } }) })
 
     expect(faux.depots).toBe(2)
+  })
+
+  // Relecture de « Mes pièces » (12/12/2026, A2) : la société affichée change pendant l'envoi de la photo ; l'instance de
+  // l'ancienne société, à la réponse, menait le praticien vers « Mes pièces » — de la NOUVELLE société, la zone de précision
+  // ouverte sur une pièce qui n'y est pas. Elle ne navigue plus.
+  it('la société change pendant l’envoi : l’accueil ne mène pas vers « Mes pièces » de la nouvelle', async () => {
+    function Ou() { return <p data-testid="ou">{useLocation().pathname}</p> }
+    const arbre = () => (
+      <MemoryRouter>
+        <Routes>
+          {/* La clé par société, comme l'`<Outlet key>` de la coque du client. */}
+          <Route path="/" element={<ClientHome key={faux.dossierActif} />} />
+          <Route path="/mes-pieces" element={<p>Mes pièces affichées</p>} />
+        </Routes>
+        <Ou />
+      </MemoryRouter>
+    )
+    try {
+      const { rerender } = render(arbre())
+      await screen.findByText('Prendre une photo')
+      const liberer = retenirLeDepot()
+      await act(async () => { fireEvent.change(champ(), { target: { files: [photo()] } }) })
+      faux.dossierActif = 'autre-societe'
+      rerender(arbre())
+      await liberer()
+      expect(screen.getByTestId('ou').textContent).toBe('/')
+      expect(screen.queryByText('Mes pièces affichées')).toBeNull()
+    } finally {
+      faux.dossierActif = 'dossier-de-test'
+    }
   })
 
   // Relecture adverse de l'espace du praticien (12/12/2026) : « …pas parti.. » au téléphone (`finDePhrase`).

@@ -58,12 +58,14 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
   /**
    * Paie la pièce, sous le verrou de l'écran : `surIssue` reçoit le refus de la base aux mots du client, ou `null` quand elle a
    * écrit, AVANT la relecture de la caisse ; la promesse ne revient qu'après elle. Rien n'est appelé si un geste est déjà en vol.
+   * `surIssue` rend le message d'échec qu'il a dit (nul sur un succès) : l'écran le garde si la relecture ratée démonte ce
+   * formulaire (relecture de « Mes pièces », 12/12/2026).
    */
-  payer: (saisie: SaisieDuReglement, surIssue: (refus: string | null) => void) => Promise<void>
+  payer: (saisie: SaisieDuReglement, surIssue: (refus: string | null) => string | null) => Promise<void>
   /** Retire un paiement, mêmes termes que `payer`. */
-  retirer: (operationId: string, surIssue: (refus: string | null) => void) => Promise<void>
+  retirer: (operationId: string, surIssue: (refus: string | null) => string | null) => Promise<void>
   /** Corrige un paiement — le remplace par un autre jour ou un autre montant —, mêmes termes que `payer`. */
-  corriger: (saisie: { operation_id: string; date: string; montant: number }, surIssue: (refus: string | null) => void) => Promise<void>
+  corriger: (saisie: { operation_id: string; date: string; montant: number }, surIssue: (refus: string | null) => string | null) => Promise<void>
   /** Le verrou de l'écran : posé par `payer`, `retirer` et `corriger`, jamais ici ; lu ici avant toute confirmation. */
   verrou: RefObject<boolean>
   /** Un geste est en vol (pour l'affichage : le verrou, lui, se lit sur le `verrou`). */
@@ -80,13 +82,16 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
   const verdict = payable ? verdictDuPaiement(formulaire, vue, dossier, jours, premiere) : null
 
   // L'issue d'un geste : le refus de la base, ou le succès ; dite avant la relecture de la caisse.
-  function dire(refus: string | null, reussite: string, echec: string, apres?: () => void) {
+  function dire(refus: string | null, reussite: string, echec: string, apres?: () => void): string | null {
     // Une connexion coupée se dit seule, sans affirmer que rien n'a été écrit (`issueDuGesteRefuse`, relecture du 12/12/2026).
-    if (refus !== null) setMessage({ genre: 'erreur', texte: issueDuGesteRefuse(echec, refus) })
-    else {
-      apres?.()
-      setMessage({ genre: 'ok', texte: reussite })
+    if (refus !== null) {
+      const texte = issueDuGesteRefuse(echec, refus)
+      setMessage({ genre: 'erreur', texte })
+      return texte
     }
+    apres?.()
+    setMessage({ genre: 'ok', texte: reussite })
+    return null
   }
 
   async function payer() {
