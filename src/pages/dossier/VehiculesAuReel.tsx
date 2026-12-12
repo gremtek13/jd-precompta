@@ -33,6 +33,10 @@ interface Props {
   prevus: boolean
   /** Le cadre 7 de l'exercice porte des kilomètres (lu par la carte) ; nul quand il n'est pas lu en entier. */
   auBareme: boolean | null
+  /** Ce que la carte apprend de l'exercice (relecture adverse du 12/12/2026) : un véhicule y est aux frais réels (vrai), aucun
+   *  (faux), ou on ne sait pas (nul : lecture en cours ou ratée, aucun exercice choisi). Vrai, la base refuse au cadre 7 tout
+   *  kilomètre de l'année (`garder_bareme_hors_des_vehicules_au_reel`) : la carte le dit avant la saisie. */
+  surLAnneeAuReel: (auReel: boolean | null) => void
 }
 
 export default function VehiculesAuReel(props: Props) {
@@ -41,7 +45,7 @@ export default function VehiculesAuReel(props: Props) {
   return props.prevus ? <SectionDuReel key={`${props.dossierId}:${String(annee)}`} {...props} /> : null
 }
 
-function SectionDuReel({ dossierId, auBareme }: Props) {
+function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
   const { annee } = useAnnee()
   const { anneesValidees } = useExercicesValides()
   const [lecture, setLecture] = useState<LectureDeLaSectionDesVehicules | null>(null)
@@ -74,6 +78,9 @@ function SectionDuReel({ dossierId, auBareme }: Props) {
   const jugee = contexte === null || retenu !== null ? null : jugerLaSaisie(saisie, contexte)
   const lignesDeLAnnee = lus === null ? [] : lus.lignes.filter((l) => l.annee === exercice)
   const changer = (champs: Partial<SaisieDuVehicule>) => setSaisie((s) => ({ ...s, ...champs }))
+  // Lue en entier seulement : une lecture en cours ou ratée ne dit rien à la carte, qui laisse la base juger.
+  const auReel = lus === null || exercice === null ? null : lignesDeLAnnee.length > 0
+  useEffect(() => { surLAnneeAuReel(auReel) }, [auReel, surLAnneeAuReel])
 
   async function enregistrer() {
     if (vehiculeEnCours.current) return

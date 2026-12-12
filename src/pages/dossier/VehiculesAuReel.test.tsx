@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -64,8 +64,11 @@ const ligne: VehiculeAuReelEnBase = {
 }
 const lus = (lignes: VehiculeAuReelEnBase[] = []): LectureDeLaSectionDesVehicules =>
   ({ dossierId: 'd1', etat: 'lus', lignes, biens: [bien], sorties: new Map(), sortiesDuRegistre: SORTIES_ABSENTES })
-const monter = (prevus = true, auBareme: boolean | null = false) =>
-  render(<VehiculesAuReel dossierId="d1" prevus={prevus} auBareme={auBareme} />)
+let surLAnneeAuReel = vi.fn<(auReel: boolean | null) => void>()
+const monter = (prevus = true, auBareme: boolean | null = false) => {
+  surLAnneeAuReel = vi.fn<(auReel: boolean | null) => void>()
+  return render(<VehiculesAuReel dossierId="d1" prevus={prevus} auBareme={auBareme} surLAnneeAuReel={surLAnneeAuReel} />)
+}
 const champ = (nom: string) => screen.getByLabelText(nom, { exact: false }) as HTMLInputElement
 
 function remplirUnBien() {
@@ -179,6 +182,27 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     expect(faux.ecritures[0]).toMatchObject({ geste: 'delete', filtres: [['id', 'v1'], ['modifiee_le', ligne.modifiee_le]] })
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect((await screen.findByRole('alert')).textContent).toContain('déjà retirée')
+  })
+
+  // Relecture adverse du 12/12/2026 : la carte n'apprenait pas qu'un véhicule de l'exercice était aux frais réels, et offrait les
+  // kilomètres du cadre 7 que la base refuse alors. La section le lui dit, lue en entier seulement.
+  it('dit à la carte si l’exercice tient un véhicule aux frais réels, et rien tant que la lecture n’est pas revenue', async () => {
+    monter()
+    expect(surLAnneeAuReel).toHaveBeenLastCalledWith(null)
+    cleanup()
+    faux.lecture = lus([ligne])
+    monter()
+    await waitFor(() => expect(surLAnneeAuReel).toHaveBeenLastCalledWith(true))
+    cleanup()
+    faux.lecture = lus([{ ...ligne, annee: 2025 }])
+    monter()
+    await waitFor(() => expect(surLAnneeAuReel).toHaveBeenLastCalledWith(false))
+    cleanup()
+    faux.lecture = { dossierId: 'd1', etat: 'illisibles', motif: 'refusée' }
+    monter()
+    await screen.findByText(/Les véhicules aux frais réels/)
+    expect(surLAnneeAuReel).not.toHaveBeenCalledWith(true)
+    expect(surLAnneeAuReel).not.toHaveBeenCalledWith(false)
   })
 
   it('le libellé d’une location dit de n’y mettre ni nom ni immatriculation', async () => {

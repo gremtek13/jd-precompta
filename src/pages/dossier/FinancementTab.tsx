@@ -128,6 +128,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // LA DERNIÈRE LECTURE DEMANDÉE ÉCRIT SEULE : celle d'un dossier quitté, ou celle d'avant un enregistrement, ne remplace
   // pas en arrivant après celle qui l'a suivie. Le numéro se prend avant la première attente.
   const derniereLecture = useRef(0)
+  const suppressionEnCours = useRef(false)
 
   async function load() {
     const demande = ++derniereLecture.current
@@ -358,7 +359,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // SANS action à la suppression, et c'est voulu — ses écritures et sa part de la 2035 en dépendent. Dit
   // AVANT, plutôt qu'une confirmation suivie d'un refus de la base ; et le refus de la base, s'il vient
   // quand même (une lecture partielle, un autre onglet), est lu et dit.
+  // Sous son verrou (relecture adverse du 12/12/2026), posé avant l'envoi et relâché après la relecture : deux clics du même rendu
+  // partaient tous deux, et le second, qui ne trouvait plus la ligne, disait « n’a pas pu être supprimé » d'un emprunt supprimé.
   async function supprimer(e: Emprunt) {
+    if (suppressionEnCours.current) return
     const rapproches = rapprochementsDe(e)
     if (rapproches.length > 0) {
       window.alert(
@@ -368,14 +372,19 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       return
     }
     if (!window.confirm(`Supprimer l'emprunt "${e.nom}" ? Cette action est irréversible.`)) return
-    const { data: retire, error: erreurRetrait } = await supabase.from('emprunts').delete().eq('id', e.id).select('id').maybeSingle()
-    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    if (error) {
-      window.alert('code' in error && error.code === '23503'
-        ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annulez d’abord ces rapprochements dans Banque.`
-        : `L’emprunt n’a pas pu être supprimé : ${messageErreur(error, 'raison inconnue')}`)
+    suppressionEnCours.current = true
+    try {
+      const { data: retire, error: erreurRetrait } = await supabase.from('emprunts').delete().eq('id', e.id).select('id').maybeSingle()
+      const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (error) {
+        window.alert('code' in error && error.code === '23503'
+          ? `L’emprunt « ${e.nom} » n’a pas été supprimé : des mouvements du relevé y sont rapprochés. Annulez d’abord ces rapprochements dans Banque.`
+          : `L’emprunt n’a pas pu être supprimé : ${messageErreur(error, 'raison inconnue')}`)
+      }
+      await load()
+    } finally {
+      suppressionEnCours.current = false
     }
-    load()
   }
 
   const empruntsActifs = emprunts.filter((e) => empruntActif(e))

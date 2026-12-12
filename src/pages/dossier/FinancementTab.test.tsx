@@ -1092,6 +1092,19 @@ describe('FinancementTab — les emprunts et le relevé', () => {
     expect(alerte).not.toHaveBeenCalled()
   })
 
+  // Relecture adverse du 12/12/2026 : sans verrou, deux clics partaient tous deux ; la base retirait la ligne au premier, et le
+  // second, qui ne la trouvait plus (`AUCUNE_LIGNE_RETIREE`), faisait dire « n’a pas pu être supprimé » d'un emprunt supprimé.
+  it('deux clics sur « Supprimer » dans le même instant ne suppriment qu’une fois', async () => {
+    preparer()
+    vi.spyOn(window, 'confirm').mockImplementation(() => true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    const ligne = await ligneDeLEmprunt()
+    const bouton = within(ligne).getByRole('button', { name: 'Supprimer' })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.suppressions).toEqual([{ table: 'emprunts' }])
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
   it('dit le refus de la base, au lieu de recharger en silence', async () => {
     preparer()
     faux.erreurSuppression = { message: 'violates foreign key constraint', code: '23503' }

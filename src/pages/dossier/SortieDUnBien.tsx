@@ -68,7 +68,8 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
-    if (sortieEnCours.current || gestesRetenus || !jugement.sortie || !choix || choix.refusDuTaux || gardee.corriger) return
+    // Les trois gestes d'un même bien, un à la fois (relecture adverse du 12/12/2026) : ni correction ni retrait sous l'écriture en vol.
+    if (sortieEnCours.current || ecritureEnCours.current || gestesRetenus || !jugement.sortie || !choix || choix.refusDuTaux || gardee.corriger) return
     if (!window.confirm(confirmationDeLaSortie(bien.libelle, jugement.calcul, sortie !== null))) return
     sortieEnCours.current = true
     setEnCours(true)
@@ -97,7 +98,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
   }
 
   async function retirer() {
-    if (sortieEnCours.current || gestesRetenus || !sortie || gardee.retirer) return
+    if (sortieEnCours.current || ecritureEnCours.current || gestesRetenus || !sortie || gardee.retirer) return
     if (!window.confirm(confirmationDuRetrait(bien.libelle, sortie))) return
     sortieEnCours.current = true
     setEnCours(true)

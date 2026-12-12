@@ -284,6 +284,24 @@ describe('L’écriture de la sortie', () => {
     expect(faux.ecrites).toEqual([])
   })
 
+  // Relecture adverse du 12/12/2026 : « Écrire la sortie » posait son verrou, mais « Retirer la sortie » et « Corriger la sortie » ne
+  // le regardaient pas — le retrait partait sous l'écriture en vol, l'une des deux refusée par la base, ou l'écriture posée sur
+  // une sortie retirée. Les trois gestes d'un même bien ne partent qu'un à la fois.
+  it('« Écrire la sortie » puis « Retirer la sortie » dans le même instant : l’écriture seule part', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    let relacher!: () => void
+    faux.retenue = new Promise<void>((r) => { relacher = r })
+    monter({ sortie: GARDEE, ecriture: { etat: 'a_ecrire', lignes: LIGNES } })
+    const ecrire = screen.getByRole('button', { name: 'Écrire la sortie' })
+    const retirer = screen.getByRole('button', { name: 'Retirer la sortie' })
+    const formulaire = screen.getByRole('form', { name: 'Sortie du registre de Véhicule' })
+    act(() => { fireEvent.click(ecrire); fireEvent.click(retirer); fireEvent.submit(formulaire) })
+    relacher()
+    await waitFor(() => expect(relire).toHaveBeenCalledTimes(1))
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.ecrites).toEqual([])
+  })
+
   it('l’erreur de la base se dit, et rien n’est relu', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     faux.rpcRendu = { data: null, error: { message: 'L’écriture proposée ne correspond pas à la sortie de ce bien.' } }
