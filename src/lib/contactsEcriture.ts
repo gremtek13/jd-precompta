@@ -16,7 +16,7 @@ function ecrit(data: unknown, attendu: { id: string | null; retire: boolean; eff
     || (attendu.id != null && ligne.id !== attendu.id)
     || (ligne.retire_le != null) !== attendu.retire
     || (ligne.efface_le != null) !== attendu.efface) {
-    throw new Error('La base n’a pas rendu le contact écrit : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu le contact écrit : la liste est à relire avant de recommencer.')
   }
   return ligne as Contact
 }
@@ -53,7 +53,7 @@ export async function importerContacts(dossierId: string, lignes: readonly Conta
   const { data, error } = await supabase.rpc('importer_contacts', { p_dossier_id: dossierId, p_contacts: lignes })
   if (error) throw new Error(error.message)
   if (!Array.isArray(data) || data.length !== lignes.length || data.some((id) => typeof id !== 'string')) {
-    throw new Error('La base n’a pas rendu les clients importés : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu les clients importés : la liste est à relire avant de recommencer.')
   }
   return data as string[]
 }
@@ -79,7 +79,7 @@ export async function enregistrerFicheLiee(
   if (error) throw new Error(error.message)
   const ligne = ecrit(data, { id: contactId, retire: false, efface: false })
   if (typeof ligne.dossier_client_id !== 'string' || ligne.dossier_client_id !== envoi.dossier_client_id) {
-    throw new Error('La base n’a pas rendu la fiche liée au dossier choisi : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu la fiche liée au dossier choisi : la liste est à relire avant de recommencer.')
   }
   return ligne
 }
@@ -96,7 +96,7 @@ export async function delierFicheLiee(dossierId: string, contactId: string, modi
   if (error) throw new Error(error.message)
   const ligne = ecrit(data, { id: contactId, retire: false, efface: false })
   if (ligne.dossier_client_id != null || typeof ligne.delie_le !== 'string') {
-    throw new Error('La base n’a pas rendu la fiche déliée : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu la fiche déliée : la liste est à relire avant de recommencer.')
   }
   return ligne
 }

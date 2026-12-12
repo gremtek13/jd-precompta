@@ -103,7 +103,7 @@ export const CAISSE_JUGEE_PAR_LA_BASE = 'Ces espèces sont dans la caisse que ti
 /** Ce que la fenêtre du cabinet dit d'un tel geste quand la caisse n'est pas lue en entier. */
 export function caisseRetenue(motif: string): string {
   return `La caisse du dossier n’est pas lue en entier (${motif}) : ce geste fait sortir des espèces de la caisse, et ne se `
-    + 'juge pas sans elle — il ne part pas. Rouvre cette fenêtre.'
+    + 'juge pas sans elle — il ne part pas. Rouvrir cette fenêtre relit la caisse.'
 }
 
 /** Le geste retient-il le clic ? Refusé par la base, ou retenu faute d'avoir lu la caisse. */

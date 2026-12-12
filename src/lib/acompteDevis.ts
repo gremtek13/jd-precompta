@@ -81,6 +81,13 @@ export const REFUS_ACOMPTE = {
     'L’acompte couvrirait tout ce qui reste du devis : le solde se facture par la facture finale, jamais par un acompte.',
 } as const
 
+// Ce que le texte saisi dit avant tout nombre : il n'est pas lisible. Hors de la base (qui ne reçoit jamais un NaN : il part en null),
+// donc hors de `REFUS_ACOMPTE`, que la migration redit à la lettre.
+export const REFUS_SAISIE_ACOMPTE = {
+  pourcentageIllisible: 'Le pourcentage de l’acompte n’est pas un nombre.',
+  montantIllisible: 'Le montant de l’acompte n’est pas un nombre.',
+} as const
+
 // P5B-Q5 (écrite sur la recommandation) : la TVA du devis est la somme des arrondis de ses lignes, celle d'un acompte
 // l'arrondi de sa part ; un acompte qui couvre presque tout un taux peut en prendre un centime de plus que le devis n'en
 // laisse. Il se refuse plutôt que de laisser à la facture finale une TVA négative.
@@ -243,11 +250,13 @@ export function cibleDuTtc(groupes: readonly ResteDuGroupe[], ttcDemande: number
 export function refusDeLaDemande(demande: DemandeAcompte): string | null {
   if (demande.mode === 'pourcentage') {
     const p = demande.pourcentage
+    if (Number.isNaN(p)) return REFUS_SAISIE_ACOMPTE.pourcentageIllisible
     if (!Number.isFinite(p) || p <= 0 || p > 100) return REFUS_ACOMPTE.pourcentageHorsBornes
     if (Math.round(p * 100) / 100 !== p) return REFUS_ACOMPTE.pourcentageTropPrecis
     return null
   }
   const t = demande.ttcCentimes
+  if (Number.isNaN(t)) return REFUS_SAISIE_ACOMPTE.montantIllisible
   if (!Number.isFinite(t) || t <= 0) return REFUS_ACOMPTE.montantNonPositif
   if (!Number.isInteger(t)) return REFUS_ACOMPTE.montantTropPrecis
   return null

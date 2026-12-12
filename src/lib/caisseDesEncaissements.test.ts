@@ -130,7 +130,7 @@ describe('le retrait d’un encaissement en espèces d’une facture source', ()
       etat: 'retenu', message: caisseRetenue('la reprise du dossier : coupée'),
     })
     expect(caisseRetenue('la reprise du dossier : coupée')).toBe('La caisse du dossier n’est pas lue en entier (la reprise du dossier : '
-      + 'coupée) : ce geste fait sortir des espèces de la caisse, et ne se juge pas sans elle — il ne part pas. Rouvre cette fenêtre.')
+      + 'coupée) : ce geste fait sortir des espèces de la caisse, et ne se juge pas sans elle — il ne part pas. Rouvrir cette fenêtre relit la caisse.')
     const client = retraitPourLaCaisse({ etat: 'jugee_par_la_base' }, especes(), lus(especes()))
     expect(client).toEqual({ etat: 'juge_par_la_base', message: CAISSE_JUGEE_PAR_LA_BASE })
     expect(retenuParLaCaisse(client)).toBe(false)

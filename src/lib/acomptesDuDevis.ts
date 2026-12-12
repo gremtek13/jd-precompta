@@ -3,7 +3,7 @@ import {
   type DemandeAcompte, type LigneTiree,
 } from './acompteDevis'
 import { nomDansUnRefus } from './articles'
-import { dateDeLaBase, refusFacturationDevis } from './devis'
+import { dateDeLaBase, refusFacturationDevis, sansEspacesDesMilliers } from './devis'
 import { formatDate, formatMoney } from './format'
 import { calculerTotaux } from './montantsFacture'
 import type { Devis, ModeComptable, NatureArticle, StatutFacture, TypeFacture } from './types'
@@ -209,20 +209,23 @@ export interface SaisieAcompte {
   dateVersement: string
 }
 
-const FORME_DECIMAL = /^([0-9]+)(?:[.,]([0-9]+))?$/
+const FORME_DECIMAL = /^(-?)([0-9]+)(?:[.,]([0-9]+))?$/
 
 /**
  * La demande telle qu'elle part (`p_demande`, la `DemandeAcompte` du module). Un texte qui n'est pas un nombre part en NaN,
- * que `refusDeLaDemande` dit hors des bornes ou non positif — jamais zéro. Un TTC se lit en centimes sur son ÉCRITURE : un
+ * que `refusDeLaDemande` dit « pas un nombre » — jamais zéro ; un nombre négatif ou nul se dit non positif ou hors des bornes. Un TTC se lit en centimes sur son ÉCRITURE : un
  * millième non nul le rend non entier, et « au centime près » le dit.
  */
 export function demandeDeLaSaisie(s: SaisieAcompte): DemandeAcompte {
-  const m = FORME_DECIMAL.exec(s.montant.trim())
-  if (s.mode === 'pourcentage') return { mode: 'pourcentage', pourcentage: m ? Number(`${m[1]}.${m[2] ?? '0'}`) : Number.NaN }
+  const texte = sansEspacesDesMilliers(s.montant)
+  // Rien de saisi n'est pas un texte illisible : zéro, que la demande refuse (« au-delà de 0 % », « doit être positif »), sans partir.
+  const m = FORME_DECIMAL.exec(texte === '' ? '0' : texte)
+  const signe = m?.[1] === '-' ? -1 : 1
+  if (s.mode === 'pourcentage') return { mode: 'pourcentage', pourcentage: m ? signe * Number(`${m[2]}.${m[3] ?? '0'}`) : Number.NaN }
   if (!m) return { mode: 'ttc', ttcCentimes: Number.NaN }
-  const fraction = m[2] ?? ''
+  const fraction = m[3] ?? ''
   const exces = /[1-9]/.test(fraction.slice(2)) ? 0.5 : 0
-  return { mode: 'ttc', ttcCentimes: Number(m[1]) * 100 + Number(fraction.slice(0, 2).padEnd(2, '0')) + exces }
+  return { mode: 'ttc', ttcCentimes: signe * (Number(m[2]) * 100 + Number(fraction.slice(0, 2).padEnd(2, '0')) + exces) }
 }
 
 /** Ce que la fenêtre juge : le devis tel que la liste l'a lu, son état d'acompte, le modèle comptable du dossier. */

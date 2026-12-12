@@ -467,7 +467,7 @@ describe('Importer des clients — l’import', () => {
     await pret()
     faux.renduImport = ['un seul']
     fireEvent.click(bouton('Importer 2 clients'))
-    expect(await within(fenetre()).findByText('La base n’a pas rendu les clients importés : relis la liste avant de recommencer.')).toBeTruthy()
+    expect(await within(fenetre()).findByText('La base n’a pas rendu les clients importés : la liste est à relire avant de recommencer.')).toBeTruthy()
   })
 
   it('deux clics, puis trois, du même rendu : UNE écriture ; le verrou ne tombe qu’après la relecture', async () => {

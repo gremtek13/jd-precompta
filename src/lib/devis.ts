@@ -683,8 +683,16 @@ export function ligneDevisVide(statut: StatutTva | null, cle: string): LigneDevi
 // partirait gratuit.
 const FORME_NOMBRE_SAISI = /^-?[0-9]+(\.[0-9]+)?$/
 
+/**
+ * L'espace des milliers d'un montant saisi (« 1 234,56 » : espace normale, insécable ou fine) ne compte pas, entre deux chiffres
+ * seulement : « 12 ,5 », « 1 2 x » ou un blanc en fin restent illisibles. Une seule espace par coupure.
+ */
+export function sansEspacesDesMilliers(texte: string): string {
+  return texte.trim().replace(/(?<=[0-9])[ \u00a0\u202f](?=[0-9])/g, '')
+}
+
 function nombreSaisi(texte: string): number {
-  const t = texte.trim().replace(',', '.')
+  const t = sansEspacesDesMilliers(texte).replace(',', '.')
   return FORME_NOMBRE_SAISI.test(t) ? Number(t) : Number.NaN
 }
 
@@ -960,6 +968,14 @@ export const MENTION_BROUILLON_IMPRIMEE = 'Brouillon, non émis : ce document n�
   + 'numéro à son émission.'
 
 const texteImprime = (t: string | null) => (t == null || t.trim() === '' ? null : t)
+
+/**
+ * Une quantité imprimée en français : la virgule, sans arrondir (jusqu'à six décimales, la limite de la base), sans zéro de fin
+ * (« 1,5 », « 2 », jamais « 1.5 » ni « 2,00 »).
+ */
+export function quantiteImprimee(quantite: number): string {
+  return quantite.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 6 })
+}
 
 /** Ce que le devis imprime ; `emetteurDuDossier` : le dossier lu avec les devis, que seul un brouillon imprime (nul : non lu). */
 export function ceQueLeDevisImprime(d: Devis, emetteurDuDossier: EmetteurDuDossier | null, dossier: DossierCii): ApercuDuDevis {
