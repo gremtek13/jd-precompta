@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
-import { contrePasserEcritureLibre, enregistrerEcritureLibre, retirerEcritureLibre } from '../../lib/ecrituresLibresLecture'
+import { contrePasserEcritureLibre, enregistrerEcritureLibre, lireLesEcrituresLibres, retirerEcritureLibre } from '../../lib/ecrituresLibresLecture'
+import { verdictDUnePassationCoupee, type EcritureEnvoyee } from '../../lib/passationCoupee'
 import {
   CONTRE_PASSATION_DES_ECRITURES_LIBRES_PREVUE, composerLaContrePassation, contrePassationPourLaBase, estFigee, porteUnPoste,
   refusDeLEcritureAContrePasser, refusDeLaContrePassation, saisieProposeeDeLaContrePassation, type SaisieDeContrePassation,
@@ -10,7 +11,7 @@ import {
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { telechargerTexte } from '../../lib/fec'
 import { telechargerUnPdf } from '../../lib/apercu'
-import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { messageErreur } from '../../lib/messageErreur'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import ChoixDuJustificatif from './ChoixDuJustificatif'
@@ -97,6 +98,10 @@ export default function EcrituresLibresSection({
   const [message, setMessage] = useState<{ genre: 'ok' | 'erreur'; texte: string } | null>(null)
   const [enCours, setEnCours] = useState(false)
   const enregistrementEnCours = useRef(false)
+  // UNE ÉCRITURE NEUVE DONT LA RÉPONSE S'EST PERDUE ET QUE LA RELECTURE N'A PAS PU JUGER (relecture adverse du 12/12/2026) : elle est
+  // peut-être passée, et le formulaire, resté sur sa saisie, la repasserait en doublon. Tant que le doute dure, le bouton ne passe
+  // rien : il relit la liste et juge (`verdictDUnePassationCoupee`).
+  const [incertaine, setIncertaine] = useState<{ idsAvant: ReadonlySet<string>; envoyee: EcritureEnvoyee } | null>(null)
   const retraitEnCours = useRef(false)
   // La contre-passation en saisie (EL7) : l'écriture visée et la saisie, telle qu'elle partira.
   const [contrePassation, setContrePassation] = useState<{ id: string; saisie: SaisieDeContrePassation } | null>(null)
@@ -140,9 +145,39 @@ export default function EcrituresLibresSection({
     setFormulaire((f) => f === null ? f : { ...f, lignes: f.lignes.map((l, j) => (j === i ? { ...l, ...change } : l)) })
   }
 
+  // Relit la liste et dit ce que la coupure a laissé : l'écriture neuve est passée (le formulaire se ferme), ne l'est pas (il reste, et
+  // se repasse), ou la relecture ne dit rien (il reste, et le doute avec lui).
+  async function jugerLaPassationCoupee(p: { idsAvant: ReadonlySet<string>; envoyee: EcritureEnvoyee }) {
+    const verdict = verdictDUnePassationCoupee(await lireLesEcrituresLibres(dossierId), p.idsAvant, p.envoyee)
+    if (verdict === 'passee') {
+      setIncertaine(null)
+      setFormulaire(null)
+      setMessage({ genre: 'ok', texte: 'Écriture libre passée : la connexion s’était coupée avant la réponse, la liste relue la retrouve.' })
+    } else if (verdict === 'absente') {
+      setIncertaine(null)
+      setMessage({ genre: 'erreur', texte: 'L’écriture n’a pas été passée : la connexion s’était coupée avant la réponse, et la liste relue ne la porte pas. Vous pouvez la passer de nouveau.' })
+    } else {
+      setIncertaine(p)
+      setMessage({ genre: 'erreur', texte: 'La connexion à internet s’est coupée avant la réponse, et la liste n’a pas pu se relire : l’écriture est peut-être passée. Rien ne se passe de nouveau tant que la liste ne dit pas ce qu’il en est : un nouveau clic la relit.' })
+    }
+  }
+
   async function enregistrer() {
     if (enregistrementEnCours.current) return
     if (formulaire === null || contexte === null) return
+    if (incertaine !== null) {
+      enregistrementEnCours.current = true
+      setEnCours(true)
+      setMessage(null)
+      try {
+        await jugerLaPassationCoupee(incertaine)
+        await relire()
+      } finally {
+        enregistrementEnCours.current = false
+        setEnCours(false)
+      }
+      return
+    }
     const s = saisieDuFormulaire(formulaire)
     const proposees = composerEcrituresLibres(s, contexte)
     if (proposees === null) return
@@ -153,10 +188,13 @@ export default function EcrituresLibresSection({
     setEnCours(true)
     setMessage(null)
     try {
-      const refusDeLaBase = await enregistrerEcritureLibre(
-        dossierId, ecritureLibrePourLaBase(s, formulaire.id, formulaire.pieceCiteeId), proposees, formulaire.versionLue,
-      )
-      if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: refusDuGeste(refusDeLaBase, 'passée') })
+      const envoyee = ecritureLibrePourLaBase(s, formulaire.id, formulaire.pieceCiteeId)
+      const idsAvant = new Set(toutes.map((x) => x.id))
+      const refusDeLaBase = await enregistrerEcritureLibre(dossierId, envoyee, proposees, formulaire.versionLue)
+      // Une écriture NEUVE (sans identifiant) dont la réponse s'est perdue : la liste se relit et se juge avant tout autre geste ; une
+      // modification se rejoue sans risque, la version lue refusant un second passage.
+      if (refusDeLaBase !== null && formulaire.id === null && estUneCoupureDuReseau(refusDeLaBase)) await jugerLaPassationCoupee({ idsAvant, envoyee })
+      else if (refusDeLaBase !== null) setMessage({ genre: 'erreur', texte: refusDuGeste(refusDeLaBase, 'passée') })
       else {
         setFormulaire(null)
         setMessage({ genre: 'ok', texte: 'Écriture libre passée.' })
@@ -313,7 +351,7 @@ export default function EcrituresLibresSection({
                             <div className="actions" style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
                               {!figee && !contrePasse && (
                                 <button type="button" className="btn btn-outline btn-sm" disabled={geler || contrePassation !== null}
-                                  onClick={() => { setMessage(null); setFormulaire(formulaireDeLEcriture(e)) }}>Modifier</button>
+                                  onClick={() => { setMessage(null); setIncertaine(null); setFormulaire(formulaireDeLEcriture(e)) }}>Modifier</button>
                               )}
                               {!figee && <button type="button" className="btn btn-danger btn-sm" disabled={geler} onClick={() => retirer(e.id)}>Retirer</button>}
                               {figee && retenue.length === 0 && frontiere !== null && (
@@ -337,7 +375,7 @@ export default function EcrituresLibresSection({
           )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="button" className="btn btn-outline btn-sm" disabled={geler || formulaire !== null || contrePassation !== null || contexte === null}
-              onClick={() => { setMessage(null); setFormulaire(formulaireVide(`${exercice}-12-31`)) }}>Nouvelle écriture libre</button>
+              onClick={() => { setMessage(null); setIncertaine(null); setFormulaire(formulaireVide(`${exercice}-12-31`)) }}>Nouvelle écriture libre</button>
             <button type="button" className="btn btn-outline btn-sm"
               disabled={geler || formulaire !== null || contrePassation !== null || contexte === null || blanchissage}
               onClick={() => { setMessage(null); setBlanchissage(true) }}>Évaluer le blanchissage à domicile</button>
@@ -354,7 +392,7 @@ export default function EcrituresLibresSection({
           {blanchissage && formulaire === null && (
             <BlanchissageADomicile key={exercice} exercice={exercice} mode={mode} categories={categories}
               compteDeLExploitant={compteDeLExploitant} ecritures={toutes} desactive={geler || contexte === null}
-              proposer={(f) => { setMessage(null); setBlanchissage(false); setFormulaire(f) }}
+              proposer={(f) => { setMessage(null); setIncertaine(null); setBlanchissage(false); setFormulaire(f) }}
               fermer={() => setBlanchissage(false)} />
           )}
         </>
@@ -464,9 +502,9 @@ export default function EcrituresLibresSection({
           {refusGeneraux.map((r) => <p key={r.cle} className="error-text">{r.message}</p>)}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', marginTop: 8 }}>
             <button type="submit" className="btn btn-primary btn-sm" disabled={geler || contexte === null || refus.length > 0}>
-              {formulaire.id === null ? 'Passer l’écriture' : 'Remplacer l’écriture'}
+              {incertaine !== null ? 'Vérifier si l’écriture est passée' : formulaire.id === null ? 'Passer l’écriture' : 'Remplacer l’écriture'}
             </button>
-            <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => setFormulaire(null)}>Abandonner</button>
+            <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { setIncertaine(null); setFormulaire(null) }}>Abandonner</button>
           </div>
         </form>
       )}

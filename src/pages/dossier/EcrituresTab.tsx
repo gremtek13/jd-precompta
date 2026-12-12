@@ -1166,6 +1166,9 @@ export default function EcrituresTab({
       await load()
     } catch (err) {
       setError(messageErreur(err, 'Le mouvement n’a pas pu être réaffecté.'))
+      // Une connexion coupée (relecture adverse du 12/12/2026) : la fonction remplace l'écriture, donc un second clic ne double rien,
+      // mais la base a pu l'écrire sans que la réponse revienne — l'écran se relit AVANT de relâcher le verrou, comme après un succès.
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       reaffectationsEnCours.current.delete(m.ligne.id)
       setReaffectation(null)
@@ -1201,6 +1204,7 @@ export default function EcrituresTab({
       await load()
     } catch (err) {
       setError(messageErreur(err, 'L’écriture de la ventilation n’a pas pu être réécrite.'))
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       reaffectationsEnCours.current.delete(ligne.id)
       setReaffectation(null)
@@ -1230,6 +1234,7 @@ export default function EcrituresTab({
       await load()
     } catch (err) {
       setError(messageErreur(err, 'L’écriture de ce mouvement n’a pas pu être réécrite.'))
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       reaffectationsEnCours.current.delete(ligne.id)
       setReaffectation(null)
@@ -1254,6 +1259,7 @@ export default function EcrituresTab({
       await load()
     } catch (err) {
       setError(messageErreur(err, 'La liquidation de cette déclaration n’a pas pu être réécrite.'))
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       reaffectationsEnCours.current.delete(declaration.id)
       setReaffectation(null)
@@ -1282,6 +1288,7 @@ export default function EcrituresTab({
       await load()
     } catch (err) {
       setError(messageErreur(err, 'L’écriture de ce paiement n’a pas pu être réécrite.'))
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       reaffectationsEnCours.current.delete(ligne.id)
       setReaffectation(null)
@@ -1333,6 +1340,9 @@ export default function EcrituresTab({
       if (version === null) onDossierARelire()
     } catch (err) {
       setError(messageErreur(err, 'Le modèle comptable n’a pas pu être enregistré.'))
+      // Sans réponse revenue (relecture adverse du 12/12/2026), la base a pu changer le modèle et la version du dossier : la page le
+      // relit — sinon l'onglet garde l'ancien modèle, et « Générer » y écrirait des lignes d'un modèle dans un dossier de l'autre.
+      if (estUneCoupureDuReseau(err)) onDossierARelire()
     } finally {
       changementModeleEnCours.current = false
       setChangementModele(false)
@@ -1422,6 +1432,9 @@ export default function EcrituresTab({
       load()
     } catch (err) {
       setError(messageErreur(err))
+      // Une connexion coupée : la suppression a pu aboutir sans que sa réponse revienne — l'écran se relit, plutôt que de proposer
+      // encore « Retirer » sur une écriture peut-être déjà partie (relecture adverse du 12/12/2026).
+      if (estUneCoupureDuReseau(err)) await load()
     } finally {
       setRetrait(null)
     }

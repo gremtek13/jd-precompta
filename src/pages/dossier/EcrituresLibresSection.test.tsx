@@ -34,7 +34,14 @@ const faux = vi.hoisted(() => ({
   // Le PDF de l'état : le vrai, sauf quand un cas pose son échec (pdf-lib, chargé à la demande, qui n'a pas pu se charger).
   echecDuPdf: null as Error | null,
   pdfs: 0,
+  // La liste que la section relit elle-même après une coupure, pour juger si l'écriture neuve est passée.
+  relue: { dossierId: 'd1', etat: 'illisibles', motif: 'la lecture a échoué' } as LectureDesEcrituresLibres,
+  relectures: 0,
 }))
+vi.mock('../../lib/ecrituresLibresLecture', async (original) => {
+  const m = await original<typeof import('../../lib/ecrituresLibresLecture')>()
+  return { ...m, lireLesEcrituresLibres: async () => { faux.relectures += 1; return faux.relue } }
+})
 vi.mock('./useClotureDuDossier', () => ({ useClotureDuDossier: () => ({ la2035DeLaContrePassation: faux.la2035 }) }))
 vi.mock('../../lib/fec', async (original) => {
   const m = await original<typeof import('../../lib/fec')>()
@@ -126,6 +133,8 @@ beforeEach(() => {
   faux.telecharges = []
   faux.echecDuPdf = null
   faux.pdfs = 0
+  faux.relue = { dossierId: 'd1', etat: 'illisibles', motif: 'la lecture a échoué' }
+  faux.relectures = 0
   relire.mockClear()
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -248,19 +257,61 @@ describe('EcrituresLibresSection (EL5)', () => {
   })
 
   // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : la base a pu passer l'écriture sans que la réponse revienne. L'écran
-  // disait « L’écriture n’a pas été passée : La connexion … a peut-être abouti » — un constat que la suite contredit, et qui
-  // invitait à la passer une seconde fois.
-  it('une réponse perdue : « peut-être passée », jamais « n’a pas été passée », ni l’anglais du navigateur ; la liste relue', async () => {
+  // disait « L’écriture n’a pas été passée : La connexion … a peut-être abouti » — un constat que la suite contredit — et le formulaire,
+  // resté ouvert sur une écriture NEUVE (sans identifiant), la passait une seconde fois au clic suivant : deux numéros, jusque dans le
+  // FEC et la 2035. La section relit la liste et juge ; tant qu'elle n'a pas pu, rien ne se repasse.
+  const passer = async () => {
+    await act(async () => {
+      fireEvent.click(screen.getByText(/Passer l’écriture|Vérifier si l’écriture est passée/))
+      await new Promise((r) => setTimeout(r, 5))
+    })
+  }
+  const NEUVE_RELUE: EcritureLibreDeLEtat = {
+    ...ECRITURE, id: 'e-neuve', numero: 2, date: '2025-12-31', libelle: 'Reclassement', motif: 'Mauvais compte',
+    lignes: [
+      { compte: '626200', sens: 'debit', centimes: 5000, poste_2035: null, compte_lib: null },
+      { compte: '606100', sens: 'credit', centimes: 5000, poste_2035: null, compte_lib: null },
+    ],
+  }
+
+  it('une réponse perdue, la liste relue sans pouvoir juger : « peut-être passée », aucun second passage, le bouton vérifie', async () => {
     faux.erreur = { message: 'TypeError: Load failed' }
     monter(LUES)
     remplirUneEcritureEquilibree()
-    await act(async () => {
-      fireEvent.click(screen.getByText('Passer l’écriture'))
-      await new Promise((r) => setTimeout(r, 5))
-    })
-    expect(screen.getByText(/La connexion à internet s’est coupée avant la réponse : l’écriture est peut-être passée\./)).toBeDefined()
+    await passer()
+    expect(screen.getByText(/l’écriture est peut-être passée\./)).toBeDefined()
     expect(screen.queryByText(/n’a pas été passée|Load failed/)).toBeNull()
     expect(relire).toHaveBeenCalledTimes(1)
+    expect(faux.rpcs).toHaveLength(1)
+    // Un second clic ne repasse RIEN : il relit. Rouge avant : le formulaire repassait l'écriture, un doublon.
+    await passer()
+    await passer()
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.relectures).toBe(3)
+    expect(screen.getByText('Vérifier si l’écriture est passée')).toBeDefined()
+  })
+
+  it('une réponse perdue, la liste relue la porte : écriture passée, formulaire fermé', async () => {
+    faux.erreur = { message: 'TypeError: Load failed' }
+    faux.relue = { dossierId: 'd1', etat: 'lues', ecritures: [ECRITURE, NEUVE_RELUE], auteurs: new Map(), motifDesAuteurs: null }
+    monter(LUES)
+    remplirUneEcritureEquilibree()
+    await passer()
+    expect(screen.getByText(/Écriture libre passée : la connexion s’était coupée avant la réponse/)).toBeDefined()
+    expect(screen.queryByText('Passer l’écriture')).toBeNull()
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
+  it('une réponse perdue, la liste relue ne la porte pas : dite non passée, le formulaire reste et se repasse', async () => {
+    faux.erreur = { message: 'TypeError: Load failed' }
+    faux.relue = { dossierId: 'd1', etat: 'lues', ecritures: [ECRITURE], auteurs: new Map(), motifDesAuteurs: null }
+    monter(LUES)
+    remplirUneEcritureEquilibree()
+    await passer()
+    expect(screen.getByText(/L’écriture n’a pas été passée : la connexion s’était coupée avant la réponse, et la liste relue ne la porte pas/)).toBeDefined()
+    faux.erreur = null
+    await passer()
+    expect(faux.rpcs).toHaveLength(2)
   })
 
   it('un retrait dont la réponse se perd : « peut-être retirée », jamais « n’a pas été retirée »', async () => {
