@@ -128,7 +128,7 @@ describe('le code du praticien médical et AJ', () => {
   })
 
   it('complète le cadre déduit ; un cadre null ou sans case (engagement) reste tel quel', () => {
-    const deduit = cadre1Deduit({ annee: 2025, mode: 'tresorerie', statutTva: 'exonere', assujettiTva: false, immobilisations: [] })
+    const deduit = cadre1Deduit({ annee: 2025, mode: 'tresorerie', statutTva: 'exonere', assujettiTva: false, immobilisations: [], sorties: SORTIES_ABSENTES })
     expect(cadre1AvecLePraticien(deduit, 2025, { profession: 'medecin_secteur_2', debutActivite: '2025-04-01' }))
       .toEqual({ ...deduit, codeDuPraticien: 'C3', dureeDeLaPeriode: 'a_saisir' })
     expect(cadre1AvecLePraticien(null, 2025, { profession: 'medecin_secteur_2', debutActivite: '2025-04-01' })).toBeNull()
