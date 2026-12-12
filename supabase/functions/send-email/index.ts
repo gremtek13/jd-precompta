@@ -82,6 +82,43 @@ function objetDeLEmail(objet: string): string {
   return objet.replace(CONTROLES, " ").replace(/\s+/g, " ").trim()
 }
 
+// LE JOURNAL DE LA FONCTION (relecture adverse de send-email, 12/12/2026 ; la règle de receive-email) : une erreur rendue par la
+// base s'y dit par son code, son nom et son statut — des mots d'une forme fermée —, jamais par son message, qui peut citer une
+// valeur (un 22P02 cite le texte refusé, une contrainte la clé, un refus d'une garde ce qu'elle a lu) ; une exception, par son nom.
+function genreDeLErreur(erreur: unknown): string {
+  if (erreur === null || typeof erreur !== "object") return "sans code"
+  const { code, name, status } = erreur as { code?: unknown; name?: unknown; status?: unknown }
+  const mot = (v: unknown) => (typeof v === "string" && /^[A-Za-z0-9_]{1,40}$/.test(v) ? v : null)
+  const statut = typeof status === "number" && Number.isInteger(status) && status >= 100 && status <= 599 ? String(status) : null
+  const parties = [mot(code), mot(name), statut].filter((p): p is string => p !== null)
+  return parties.length === 0 ? "sans code" : [...new Set(parties)].join(" ")
+}
+
+// L'ISSUE D'UN ENVOI PAR RESEND (relecture adverse de send-email, 12/12/2026). Le client de Resend ne lève pas : il rend une
+// erreur, avec le statut HTTP de sa réponse (`statusCode`), ou sans statut (`application_error`) quand la réponse ne revient pas
+// ou ne se lit pas — l'e-mail a pu partir. Seul un refus (un statut 4xx ; documentation publique des erreurs de l'API,
+// resend.com/docs/api-reference/errors) dit que rien n'est parti ; une erreur sans statut prend le nom d'un refus de cette
+// liste, et seulement lui. Un 5xx, une erreur sans statut d'un autre nom, une exception : l'issue est inconnue, la réponse le
+// dit, et l'écran ne fait pas renvoyer à l'aveugle un e-mail que le client a peut-être déjà reçu. Rien ne se journalise : le
+// journal des envois dit ce qui est parti (le choix d'y inscrire une issue inconnue est rapporté au cabinet).
+const REFUS_DE_RESEND = new Set([
+  "invalid_idempotency_key", "validation_error", "missing_api_key", "restricted_api_key", "invalid_api_key", "not_found",
+  "method_not_allowed", "invalid_idempotent_request", "concurrent_idempotent_requests", "invalid_attachment",
+  "invalid_from_address", "invalid_access", "invalid_parameter", "invalid_region", "missing_required_field",
+  "monthly_quota_exceeded", "daily_quota_exceeded", "rate_limit_exceeded", "security_error",
+])
+
+/** L'erreur rendue par Resend est-elle un refus certain (rien n'est parti) ? Sinon, l'issue de l'envoi est inconnue. */
+function envoiRefuseParResend(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== "object") return false
+  const { statusCode, name } = erreur as { statusCode?: unknown; name?: unknown }
+  if (typeof statusCode === "number" && Number.isInteger(statusCode)) return statusCode >= 400 && statusCode <= 499
+  return typeof name === "string" && REFUS_DE_RESEND.has(name)
+}
+
+const ISSUE_DE_L_ENVOI_INCONNUE = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue, et il n'est pas " +
+  "journalisé. Vérifier auprès du destinataire avant de le renvoyer, pour qu'il ne le reçoive pas deux fois."
+
 /** Un champ du corps qui se lit comme un texte : un texte, ou rien (absent, nul — « requis » le refuse ensuite). */
 function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
@@ -1301,15 +1338,28 @@ Deno.serve(async (req: Request) => {
 
   const resend = new Resend(resendApiKey)
 
-  const { data: sent, error: sendError } = await resend.emails.send({
-    from: expediteurDeLEmail(nomExpediteur),
-    to: adresse,
-    replyTo: callerData.user.email ?? undefined,
-    subject: objet,
-    html,
-  })
+  let envoi: { data: { id?: string } | null; error: unknown }
+  try {
+    envoi = await resend.emails.send({
+      from: expediteurDeLEmail(nomExpediteur),
+      to: adresse,
+      replyTo: callerData.user.email ?? undefined,
+      subject: objet,
+      html,
+    })
+  } catch (exception) {
+    // Une exception n'est pas un refus : l'issue est inconnue (bloc L'ISSUE D'UN ENVOI). Son nom seul au journal.
+    console.error(`[send-email] issue de l'envoi inconnue (exception ${exception instanceof Error ? exception.name : "sans nom"})`)
+    return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
+  }
+  const { data: sent, error: sendError } = envoi
   if (sendError) {
-    return json({ error: `Échec de l'envoi : ${sendError.message}` }, 502)
+    if (!envoiRefuseParResend(sendError)) {
+      console.error(`[send-email] issue de l'envoi inconnue (${genreDeLErreur({ ...(sendError as object), status: (sendError as { statusCode?: unknown }).statusCode })})`)
+      return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
+    }
+    const message = (sendError as { message?: unknown }).message
+    return json({ error: `Échec de l'envoi : ${typeof message === "string" && message !== "" ? message : "Resend a refusé l'e-mail"}` }, 502)
   }
 
   // L'E-MAIL EST DÉJÀ PARTI À CE STADE, donc ces deux écritures ne peuvent plus rien annuler : elles
@@ -1328,7 +1378,7 @@ Deno.serve(async (req: Request) => {
       p_resend_id: sent?.id ?? null, p_envoye_par: callerData.user.id,
     })
     if (erreurInscription) {
-      console.error(`[send-email] relance de demande ENVOYÉE (resend_id=${sent?.id ?? "?"}) mais ni journalisée ni inscrite : ${erreurInscription.message}`)
+      console.error(`[send-email] relance de demande ENVOYÉE (resend_id=${sent?.id ?? "?"}) mais ni journalisée ni inscrite (${genreDeLErreur(erreurInscription)})`)
     }
     return json({ ok: true, relanceInscrite: !erreurInscription })
   }
@@ -1339,14 +1389,14 @@ Deno.serve(async (req: Request) => {
     ...(type === "devis" ? { devis_id: devisId } : {}),
   })
   if (erreurJournal) {
-    console.error(`[send-email] e-mail ENVOYÉ (resend_id=${sent?.id ?? "?"}) mais non journalisé : ${erreurJournal.message}`)
+    console.error(`[send-email] e-mail ENVOYÉ (resend_id=${sent?.id ?? "?"}) mais non journalisé (${genreDeLErreur(erreurJournal)})`)
   }
 
   // La facture mémorise l'adresse à laquelle elle est partie ; le devis, figé dès son émission, n'en reçoit rien.
   if (type === "facture" && factureId) {
     const { error: erreurEmail } = await admin.from("factures_emises").update({ tiers_email: destinataire }).eq("id", factureId)
     if (erreurEmail) {
-      console.error(`[send-email] adresse du destinataire non mémorisée sur la facture ${factureId} : ${erreurEmail.message}`)
+      console.error(`[send-email] adresse du destinataire non mémorisée sur la facture ${factureId} (${genreDeLErreur(erreurEmail)})`)
     }
   }
 

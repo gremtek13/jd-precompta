@@ -1088,6 +1088,29 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['  const corrigee = typeLabel === "Avoir" && origine ?', '  const corrigee = typeLabel === "Avoir" && origine?.acompte ?']],
     scenario: 'un avoir : il cite la facture qu’il corrige, dans l’objet et le corps (FACT-Q3)',
   },
+  // L'ISSUE D'UN ENVOI ET LE JOURNAL D'APRÈS L'ENVOI (relecture adverse de send-email, 12/12/2026) : l'erreur sans statut de
+  // Resend prise pour un refus, comme hier ; un 5xx pris pour un refus ; l'exception du client laissée filer ; le message de la
+  // base recopié au journal.
+  {
+    slug: 'send-email', quoi: 'l’erreur de Resend sans statut dite « Échec de l’envoi »',
+    remplacements: [['    if (!envoiRefuseParResend(sendError)) {', '    if (false) {']],
+    scenario: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
+  },
+  {
+    slug: 'send-email', quoi: 'un 5xx de Resend pris pour un refus',
+    remplacements: [['return statusCode >= 400 && statusCode <= 499', 'return statusCode >= 400 && statusCode <= 599']],
+    scenario: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé',
+  },
+  {
+    slug: 'send-email', quoi: 'l’exception du client Resend laissée filer',
+    remplacements: [['  } catch (exception) {\n', '  } catch (exception) {\n    throw exception\n']],
+    scenario: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé',
+  },
+  {
+    slug: 'send-email', quoi: 'le message de la base recopié au journal après l’envoi',
+    remplacements: [['mais non journalisé (${genreDeLErreur(erreurJournal)})', 'mais non journalisé : ${erreurJournal.message}']],
+    scenario: 'le journal des envois refusé après l’envoi : 200, le refus dit au journal sous son code, jamais son message',
+  },
   {
     slug: 'send-email', quoi: 'la facture corrigée lue hors du dossier de la requête',
     // Les deux lectures de la facture corrigée — la marque d'acompte, gardée, et le numéro — ensemble : l'une retient l'autre.

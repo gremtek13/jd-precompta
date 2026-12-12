@@ -7547,12 +7547,18 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
     nom: 'relance de demande — l’inscription refusée après l’envoi : 200, relanceInscrite à faux, rien de recopié au journal',
     preparer: (m) => {
       demandeOuverte(m)
-      m.pannes.push({ rpc: 'journaliser_relance_de_demande', erreur: { message: 'délai dépassé' } })
+      m.pannes.push({ rpc: 'journaliser_relance_de_demande', erreur: { message: 'délai dépassé', code: '22023' } })
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_DEMANDE }),
     attendu: {
       statut: 200, depenses: ['Resend envoyer'],
-      verifier: (r) => (corpsDe(r).ok === true && corpsDe(r).relanceInscrite === false ? [] : [`réponse : ${r.texte.slice(0, 120)}`]),
+      // « Rien de recopié au journal » se vérifie (relecture adverse du 12/12/2026 : le nom le disait, rien ne le jugeait) : le
+      // refus s'y dit sous son code, jamais sous son message.
+      verifier: (r, m) => [
+        ...(corpsDe(r).ok === true && corpsDe(r).relanceInscrite === false ? [] : [`réponse : ${r.texte.slice(0, 120)}`]),
+        ...(m.journaux.some((j) => j.texte.includes('(22023)')) ? [] : ['le refus n’est pas dit au journal, sous son code']),
+        ...(m.journaux.some((j) => j.texte.includes('délai dépassé')) ? ['le message de la base recopié au journal'] : []),
+      ],
     },
   },
 ]
@@ -7584,6 +7590,91 @@ export const SCENARIO_RELANCE_AVANT_SA_MIGRATION: Scenario = {
     ],
   },
 }
+
+// L'ISSUE D'UN ENVOI ET LE JOURNAL D'APRÈS L'ENVOI (relecture adverse de send-email, 12/12/2026). Resend rend une erreur sans
+// statut quand sa réponse ne revient pas ou ne se lit pas (`application_error`) : l'e-mail a pu partir. Dit « Échec de l'envoi »,
+// l'écran fait renvoyer la facture, que le client reçoit deux fois, la première hors du journal. Seul un refus de Resend (un
+// statut 4xx, documentation publique de ses erreurs : resend.com/docs/api-reference/errors) dit que rien n'est parti ; un 5xx,
+// une réponse illisible ou une exception laissent l'issue inconnue, et la réponse le dit, en JSON, jamais un 500 brut. Après
+// l'envoi, une écriture refusée se dit au journal de la fonction sous son code, jamais sous son message, qui peut citer une valeur.
+const ISSUE_INCONNUE = /l'issue de l'envoi n'est pas connue/
+const ADRESSE_CITEE_PAR_LA_BASE = 'acheteur-cite@exemple.invalid'
+const resendQuiRend = (reponse: () => unknown) => (m: Monde) => { m.resend.envoyer = reponse }
+const issueInconnueDite = (r: Resultat, m: Monde): string[] => [
+  ...(ISSUE_INCONNUE.test(String(corpsDe(r).error)) ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+  ...(/^Échec/.test(String(corpsDe(r).error)) ? ['une issue inconnue dite « Échec »'] : []),
+  ...(lignes(m, 'emails_envoyes').length === 0 ? [] : ['un envoi à l’issue inconnue journalisé comme parti']),
+]
+const journalSansMessage = (code: string) => (_r: Resultat, m: Monde): string[] => [
+  ...(m.journaux.some((j) => j.texte.includes(`(${code})`)) ? [] : ['le refus n’est pas dit au journal, sous son code']),
+  ...(m.journaux.some((j) => j.texte.includes('délai dépassé') || j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE))
+    ? ['le message de la base recopié au journal'] : []),
+]
+const SCENARIOS_DE_L_ISSUE_DE_L_ENVOI: readonly Scenario[] = [
+  {
+    nom: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
+    preparer: (m) => {
+      factureValidee(m)
+      resendQuiRend(() => ({ data: null, error: { name: 'application_error', statusCode: null, message: 'Unable to fetch data. The request could not be resolved.' } }))(m)
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+  },
+  {
+    nom: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé',
+    preparer: (m) => {
+      factureValidee(m)
+      resendQuiRend(() => ({ data: null, error: { name: 'internal_server_error', statusCode: 500, message: 'Internal server error' } }))(m)
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+  },
+  {
+    nom: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé',
+    preparer: (m) => { factureValidee(m); resendQuiRend(() => { throw new Error(`connexion perdue vers ${ADRESSE_CITEE_PAR_LA_BASE}`) })(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: {
+      statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'],
+      verifier: (r, m) => [
+        ...issueInconnueDite(r, m),
+        ...(m.journaux.some((j) => j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE)) ? ['le message de l’exception recopié au journal'] : []),
+      ],
+    },
+  },
+  {
+    nom: 'Resend refuse (422) : 502 « Échec de l’envoi », l’e-mail n’est pas parti, rien de journalisé',
+    preparer: (m) => {
+      factureValidee(m)
+      resendQuiRend(() => ({ data: null, error: { name: 'validation_error', statusCode: 422, message: 'Adresse refusée' } }))(m)
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: {
+      statut: 502, depenses: ['Resend envoyer'],
+      verifier: (r, m) => [
+        ...(String(corpsDe(r).error).startsWith('Échec de l\'envoi') ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+        ...(lignes(m, 'emails_envoyes').length === 0 ? [] : ['un envoi refusé journalisé']),
+      ],
+    },
+  },
+  {
+    nom: 'le journal des envois refusé après l’envoi : 200, le refus dit au journal sous son code, jamais son message',
+    preparer: (m) => {
+      factureAEnvoyer(m)
+      m.pannes.push({ table: 'emails_envoyes', operation: 'insert', erreur: { message: `délai dépassé pour ${ADRESSE_CITEE_PAR_LA_BASE}`, code: '57014' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: journalSansMessage('57014') },
+  },
+  {
+    nom: 'l’adresse de la facture non mémorisée après l’envoi : 200, le refus dit au journal sous son code, jamais son message',
+    preparer: (m) => {
+      factureAEnvoyer(m)
+      m.pannes.push({ table: 'factures_emises', operation: 'update', erreur: { message: `délai dépassé pour ${ADRESSE_CITEE_PAR_LA_BASE}`, code: '57014' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: journalSansMessage('57014') },
+  },
+]
 
 const SEND_EMAIL: ContratFonction = {
   slug: 'send-email',
@@ -7847,6 +7938,7 @@ const SEND_EMAIL: ContratFonction = {
     ...SCENARIOS_DU_NOM_ET_DE_L_AVOIR,
     ...SCENARIOS_DE_LA_REMISE,
     ...SCENARIOS_DE_LA_FACTURE_TRANSMISE,
+    ...SCENARIOS_DE_L_ISSUE_DE_L_ENVOI,
     ...corpsMalFormes('chef', ['dossierId', 'type', 'destinataire', 'devisId']),
   ],
 }
