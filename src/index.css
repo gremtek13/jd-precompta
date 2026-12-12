@@ -232,6 +232,11 @@ label.field input, label.field select, label.field textarea { font-weight: 400; 
 /* `wrap` : les champs passent à la ligne au lieu de déborder quand la largeur manque — le panneau de
    droite ouvert rétrécit le panneau central, et quatre champs date/montant côte à côte n'y tiennent plus.
    Une rangée qui tient déjà ne change pas : on ne passe à la ligne qu'à la largeur minimale des champs. */
+/* Un groupe de choix (`<fieldset class="field">` sans style en ligne : « Pour qui est cet accès ? ») prend le cadre et la légende de la charte,
+   au lieu du filet noir et du titre au corps du navigateur ; ceux qui posent leur propre style en ligne (la numérotation, l'adresse de
+   réception) restent à eux. */
+fieldset.field:not([style]) { border: 1px solid var(--color-border); border-radius: var(--radius-sm); padding: 8px 14px 4px; min-width: 0; }
+fieldset.field:not([style]) > legend { padding: 0 6px; font-size: 0.8rem; font-weight: 600; color: var(--color-text-light); }
 .field-row { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .field-row .field { flex: 1; }
 /* Une liste déroulante aux options longues (« CARCDSF (chirurgiens-dentistes…) ») ne pousse pas la rangée hors du panneau : elle se rétrécit
@@ -357,11 +362,12 @@ th[aria-sort="descending"] .tri-en-tete::after { content: '▼'; content: '▼' 
 .tri-replie { display: none; align-items: center; gap: 8px; flex-wrap: wrap; padding: 12px 12px 0; }
 .tri-replie > span { font-size: 0.85rem; color: var(--color-text-light); }
 .tri-replie select {
-  flex: 1 1 12rem; min-width: 0; font-size: 16px; /* 16px : en dessous, Safari iOS zoome à la mise au point. */
+  flex: 1 1 12rem; min-width: 0; font-size: 0.95rem; /* 16px au doigt seulement (règle `pointer: coarse` ci-dessous) : en dessous, Safari iOS zoome à la mise au point. */
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm); padding: 8px 10px;
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-xs);
 }
 .tri-replie select:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
+@media (pointer: coarse) { .tri-replie select { font-size: 16px; } }
 /* La dernière rangée n'a pas de filet — la sienne seule : `>` et non un descendant, car une fiche posée dans une cellule de cette
    rangée (la sortie d'un bien, sous la ligne du registre) porte ses propres tableaux, dont les filets disparaissaient. */
 tr:last-child > td, tbody tr:last-child > th { border-bottom: none; }
@@ -487,6 +493,7 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
 .barre-recherche {
   display: flex; align-items: center; gap: 8px;
   margin: 6px 0 4px; padding: 0 10px; height: 36px; box-sizing: border-box;
+  flex-shrink: 0; /* la barre étant une colonne à hauteur de fenêtre, un groupe ouvert (Comptabilité) l'écrasait à 18 px */
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--color-surface) 65%, transparent);
   color: var(--color-text-barre);
@@ -1176,9 +1183,22 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
   .table-empilable td select,
   .table-formulaire td input,
   .table-formulaire td select { flex: 1 1 auto; min-width: 0; max-width: 62%; }
-  /* 16px : en dessous, Safari iOS zoome à la mise au point et l'écran part de travers. */
+  /* Le corps d'un champ du cabinet (0,95 rem, comme `.field`) ; 16px seulement au doigt (en dessous, Safari iOS zoome à la mise au point et
+     l'écran part de travers) — le téléphone l'a déjà par son bloc, une tablette par la règle qui suit. Sur ordinateur, un tableau replié
+     par un panneau étroit (le panneau de droite ouvert) montrait des listes plus grosses que tous les champs voisins. */
   .table-formulaire td input,
-  .table-formulaire td select { font-size: 16px; }
+  .table-formulaire td select { font-size: 0.95rem; }
+  /* Un formulaire LOGÉ dans une cellule (« Modifier » un bien : des `<label class="field">` côte à côte dans la rangée dépliée sous la
+     ligne) n'est pas un champ en face d'un libellé : il prend toute la largeur de son champ, sans quoi la date (« 12/20/202 »), le
+     libellé et la nature s'y coupaient à 62 % d'un tiers de rangée (banc 1440 px, volet de droite ouvert). */
+  .table-empilable td .field input:not([type="checkbox"]):not([type="radio"]),
+  .table-empilable td .field select,
+  .table-formulaire td .field input:not([type="checkbox"]):not([type="radio"]),
+  .table-formulaire td .field select { flex: 0 0 auto; max-width: 100%; }
+  @media (pointer: coarse) {
+    .table-formulaire td input,
+    .table-formulaire td select { font-size: 16px; }
+  }
 
   /* La case de sélection d'une liste (les documents) n'est pas une valeur en face d'un libellé : en tête de la fiche, sans filet
      — celui du bloc téléphone (`width: 26px`) la laisserait au bord d'un trait de la largeur d'une case. Seule celle qui n'a pas
@@ -1873,7 +1893,7 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 
 /* Champ de recherche autonome (hors .field). */
 .recherche {
-  width: 300px; max-width: 100%; padding: 9px 12px 9px 12px; font-size: 0.9rem;
+  width: 28rem; max-width: 100%; padding: 9px 12px 9px 12px; font-size: 0.9rem;
   border: 1px solid var(--color-border-strong); border-radius: var(--radius-sm);
   background: var(--color-surface); color: var(--color-text); box-shadow: var(--shadow-xs);
   transition: border-color var(--duree) var(--ease), box-shadow var(--duree) var(--ease);
