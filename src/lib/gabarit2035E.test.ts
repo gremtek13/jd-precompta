@@ -105,6 +105,20 @@ describe('sur la page 3 du formulaire officiel', () => {
     expect(texte('Paris').x).toBeCloseTo(255.9 + 3, 0)
   })
 
+  it('borne le nom et l’adresse au filet qui ferme leur zone : un nom long ne sort plus de la page (relecture du 12/12/2026)', async () => {
+    const nom = 'Société civile professionnelle des chirurgiens-dentistes associés Montgolfier-Brédart-Lacassagne-Vandenbroucke'
+    const { inscriptions } = planDeRemplissage2035E(await lirePage(3), 3, new Map(), { ...ENTETE, nom, siret: null }, null)
+    const texte = (t: string) => inscriptions.find((i) => i.texte === t)!
+    // La zone du nom et celle de l'adresse se ferment au filet du bord droit du cadre (x ≈ 566,3), comme la grille du SIRET.
+    for (const t of [nom, '12 rue des Lilas', 'Paris']) {
+      const i = texte(t)
+      expect(i.largeurMax, t).toBeDefined()
+      expect(i.x + i.largeurMax!, t).toBeCloseTo(566.3 - 4, 0)
+    }
+    // Le code postal, dans sa case, s'arrête au filet qui la ferme, bien avant la commune.
+    expect(texte('75011').x + texte('75011').largeurMax!).toBeLessThan(255.9)
+  })
+
   it('complète l’année après le « 20 » imprimé de la ligne des renseignements', async () => {
     const { inscriptions } = planDeRemplissage2035E(await lirePage(3), 3, new Map(), { ...ENTETE, nom: null, siret: null, adresse: null }, null)
     expect(inscriptions).toHaveLength(1)

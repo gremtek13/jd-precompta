@@ -73,6 +73,15 @@ function debutDeZone(page: PageFormulaire, fragment: FragmentTexte): number {
   return (filets[0] ?? fragment.x + fragment.largeur + 5) + RETRAIT_GAUCHE
 }
 
+// La place d'une valeur d'en-tête : de son début au premier filet vertical qui traverse sa ligne plus loin, moins le retrait ;
+// aucun filet, rien ne la borne. Relecture à l'œil du 12/12/2026 : un nom de société de cent caractères sortait de la page par la
+// droite, l'en-tête n'ayant aucune borne ; borné, remplir2035.ts réduit la police jusqu'à 5,5 points, puis coupe, marqué « … ».
+function largeurDeZone(page: PageFormulaire, fragment: FragmentTexte, debut: number): number | undefined {
+  const centre = fragment.y + fragment.hauteur / 2
+  const filets = page.filets.filter((f) => f.x > debut && f.y0 < centre && f.y1 > centre).map((f) => f.x)
+  return filets.length === 0 ? undefined : Math.min(...filets) - RETRAIT_DROITE - debut
+}
+
 function libelle(page: PageFormulaire, texte: string): FragmentTexte | undefined {
   return page.fragments.find((f) => f.texte.trim() === texte)
 }
@@ -136,8 +145,11 @@ export function planDeRemplissage2035E(
     const texte = texteCompatiblePdf(valeur?.trim() ?? '')
     const fragment = libelle(page, texteLibelle)
     if (!texte || !fragment) return
+    const x = debutDeZone(page, fragment)
+    const largeurMax = largeurDeZone(page, fragment, x)
     inscriptions.push({
-      page: numeroDePage, texte, x: debutDeZone(page, fragment), y: fragment.y, alignement: 'gauche', taille: TAILLE_ENTETE,
+      page: numeroDePage, texte, x, y: fragment.y, alignement: 'gauche', taille: TAILLE_ENTETE,
+      ...(largeurMax === undefined ? {} : { largeurMax }),
     })
   }
   poser(LIBELLE_NOM, entete.nom)
