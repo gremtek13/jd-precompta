@@ -64,7 +64,7 @@ vi.mock('../../lib/supabase', async () => {
             if (geste === 'maj') faux.misesAJour.push({ table, valeurs, filtres })
             if (geste !== 'lecture') {
               const erreur = faux.erreurEcriture[table] ?? null
-              if (!erreur && geste === 'insertion') faux.lignes[table] = [...(faux.lignes[table] ?? []), { id: `n${Math.random()}`, ...valeurs }]
+              if (!erreur && geste === 'insertion') faux.lignes[table] = [...(faux.lignes[table] ?? []), { id: `n${(faux.lignes[table] ?? []).length + 1}`, ...valeurs }]
               return Promise.resolve({ data: null, error: erreur }).then(suite)
             }
             if (faux.refusLecture[table]) return Promise.resolve({ data: null, error: { message: faux.refusLecture[table] }, count: null }).then(suite)

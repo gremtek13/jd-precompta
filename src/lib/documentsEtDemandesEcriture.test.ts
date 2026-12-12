@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { createHash } from 'node:crypto'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { deposerEtPublierUnDocument } from './documentsEtDemandesEcriture'
@@ -121,6 +122,6 @@ describe('le fichier d’une publication refusée', () => {
     faux.erreurDeLaBase = { message: 'Failed to fetch' }
     const issue = await deposerEtPublierUnDocument(DOSSIER, saisie, fichier('a.pdf'))
     expect(faux.retraits).toEqual([])
-    expect(issue).toEqual({ ok: false, message: 'Le document n’est pas publié : Failed to fetch. Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.' })
+    expect(issue).toEqual({ ok: false, message: `Le document n’est pas publié : ${COUPURE_AVANT_LA_REPONSE} Faute de réponse, on ne sait pas si le document a été publié : le fichier envoyé n’a pas été retiré.` })
   })
 })

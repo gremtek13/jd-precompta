@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { FONCTION_DES_LETTRES_DU_CLIENT, PARAMETRE_DES_LETTRES_DU_CLIENT, REFUS_DES_LETTRES_DU_CLIENT } from './lettresDuClient'
-import { CONNEXION_COUPEE } from './coupureDuReseau'
+import { CONNEXION_COUPEE, COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { lireLesLettresDuClient } from './lettresDuClientLecture'
 
 // LA LECTURE DE « MES LETTRES DE MISSION » (ligne 47, LM6) : la fonction `lettres_de_mission_du_client` seule, appelée sous
@@ -53,7 +53,7 @@ describe('la lecture des lettres de mission du client', () => {
 
   it('le motif d’une lecture ratée porte la phrase du client, le message de la base entre parenthèses (l’infobulle de l’écran)', async () => {
     etat.reponse = { data: null, error: { code: '', message: 'TypeError: Load failed' } }
-    expect(await lireLesLettresDuClient(D)).toEqual({ etat: 'illisible', dossierId: D, motif: `${CONNEXION_COUPEE} (TypeError: Load failed)` })
+    expect(await lireLesLettresDuClient(D)).toEqual({ etat: 'illisible', dossierId: D, motif: `${CONNEXION_COUPEE} (${COUPURE_AVANT_LA_REPONSE})` })
     etat.reponse = { data: null, error: { code: '57014', message: 'délai dépassé' } }
     expect(await lireLesLettresDuClient(D)).toEqual({ etat: 'illisible', dossierId: D, motif: 'la demande n’a pas abouti (délai dépassé)' })
     etat.leve = true
