@@ -134,6 +134,7 @@ export type MotifArbitrage =
   | 'aucun fournisseur lu sur la pièce'
   | 'fournisseur non confirmé par le libellé bancaire'
   | 'sens contraire au type de pièce'
+  | typeof MOTIF_ECHEANCE_EN_FACE
 
 export interface Appariement {
   piece: Piece
@@ -282,14 +283,45 @@ export function analyserAppariements(
     else certains.push(paire)
   }
 
-  // Le plus sûr d'abord : écart de date le plus faible, à égalité le montant le plus élevé (celui
-  // dont une erreur coûterait le plus cher à laisser passer).
-  const parCertitude = (a: Appariement, b: Appariement) =>
-    a.ecartJours - b.ecartJours || Math.abs(b.ligne.montant) - Math.abs(a.ligne.montant)
   certains.sort(parCertitude)
   aArbitrer.sort(parCertitude)
 
   return { certains, aArbitrer }
+}
+
+// Le plus sûr d'abord : écart de date le plus faible, à égalité le montant le plus élevé (celui dont une erreur coûterait le
+// plus cher à laisser passer).
+function parCertitude(a: Appariement, b: Appariement): number {
+  return a.ecartJours - b.ecartJours || Math.abs(b.ligne.montant) - Math.abs(a.ligne.montant)
+}
+
+// UNE PIÈCE ET UNE ÉCHÉANCE NE SE DÉPARTAGENT PAS, DANS « VALIDER ET RAPPROCHER » AUSSI (relecture adverse du 12/12/2026). RAPP-Q1
+// (A) ne le tenait que pour « Tout rapprocher » (`planRapprochementAutomatique`) : l'avis d'appel de l'Urssaf déposé en pièce, dont
+// le tiers se lit au libellé du prélèvement, passait pour certain — le lot le validait, le rapprochait, et l'échéance de l'onglet
+// Cotisations, du même montant et à la même date, restait sans paiement, sa charge comptée par la pièce. La paire passe « à
+// trancher », sous sa raison, et c'est l'opérateur qui choisit dans la fiche du mouvement.
+//
+// Dans la fenêtre de l'appariement (`JOURS_TOLERANCE`, celle qui forme ce lot), comme `justificatifPossible` pose la même
+// question au lot des règles. Les échéances sont celles que `candidatsCotisations` offrirait : ni rapprochées, ni payées depuis
+// le compte personnel, du sens et du montant du mouvement. Aucune valeur par défaut : l'écran les passe lues en entier, et retient
+// le lot sur une lecture partielle (`referencesIncompletes`).
+export const MOTIF_ECHEANCE_EN_FACE = 'une échéance de cotisation attend aussi ce mouvement'
+
+export function sousLesEcheancesEnFace(
+  analyse: AnalyseAppariements,
+  cotisations: readonly CotisationRapprochable[],
+  cotisationsRapprochees: ReadonlySet<string>,
+): AnalyseAppariements {
+  if (analyse.certains.length === 0 || cotisations.length === 0) return analyse
+  const certains: Appariement[] = []
+  const aArbitrer: AppariementDouteux[] = [...analyse.aArbitrer]
+  for (const a of analyse.certains) {
+    if (candidatsCotisations(a.ligne, cotisations, cotisationsRapprochees, JOURS_TOLERANCE).length > 0) {
+      aArbitrer.push({ ...a, motif: MOTIF_ECHEANCE_EN_FACE })
+    } else certains.push(a)
+  }
+  if (certains.length === analyse.certains.length) return analyse
+  return { certains, aArbitrer: aArbitrer.sort(parCertitude) }
 }
 
 function motifDeDoute(
@@ -531,7 +563,7 @@ export function sensCotisationCoherent(
  */
 export function candidatsCotisations<C extends CotisationRapprochable>(
   ligne: LigneBancaire,
-  cotisations: C[],
+  cotisations: readonly C[],
   dejaRapprochees: ReadonlySet<string>,
   joursTolerance = JOURS_TOLERANCE_RAPPROCHEMENT,
 ): C[] {

@@ -13,6 +13,7 @@ import {
   piecesMontantIntrouvableEnBanque,
   planRapprochementAutomatique,
   sensCotisationCoherent,
+  sousLesEcheancesEnFace,
   tiersConfirmeParBanque,
 } from './appariementBanque'
 import { AUCUN_HORS_DES_LOTS } from './mouvementsDesVentes'
@@ -679,5 +680,55 @@ describe('le centime d’écart toléré ne dépend pas du montant', () => {
       const p = piece({ id: 'p', statut: 'validee', montant_ttc: a, date_piece: '2025-06-03' })
       expect(candidatsPieces(ligne({ montant: -b }), [p], new Set(), AUCUNE_FACTURE_SOURCE)).toEqual([])
     }
+  })
+})
+
+// « VALIDER ET RAPPROCHER » DEVANT UNE ÉCHÉANCE DE COTISATION (relecture adverse du 12/12/2026). La règle de RAPP-Q1 — une pièce
+// et une échéance candidates du même mouvement ne se départagent pas — ne tenait que pour « Tout rapprocher » : l'avis d'appel de
+// l'Urssaf déposé en pièce (« URSSAF » au libellé du prélèvement) passait pour certain, le lot le validait et le rapprochait,
+// et l'échéance de l'onglet Cotisations restait sans paiement. La paire part « à trancher », sous sa raison.
+describe('sousLesEcheancesEnFace', () => {
+  const cot = (o: Partial<CotisationRapprochable>): CotisationRapprochable =>
+    ({ id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null, ...o })
+  const urssaf = () => analyserAppariements(
+    [piece({ id: 'avis', tiers: 'URSSAF Île-de-France' })],
+    [ligne({ id: 'l1', libelle: 'PRLV SEPA URSSAF IDF' })],
+    AUCUNE_FACTURE_SOURCE,
+  )
+
+  it('la paire certaine dont le mouvement attend aussi une échéance part à trancher, sous sa raison', () => {
+    expect(urssaf().certains.map((a) => a.piece.id)).toEqual(['avis'])
+    const analyse = sousLesEcheancesEnFace(urssaf(), [cot({})], new Set())
+    expect(analyse.certains).toEqual([])
+    expect(analyse.aArbitrer.map((a) => [a.piece.id, a.ligne.id, a.motif])).toEqual([
+      ['avis', 'l1', 'une échéance de cotisation attend aussi ce mouvement'],
+    ])
+  })
+
+  it('dans la fenêtre de l’appariement (sept jours), pas dans celle de « Tout rapprocher »', () => {
+    expect(sousLesEcheancesEnFace(urssaf(), [cot({ echeance: '2025-06-12' })], new Set()).certains).toEqual([])
+    expect(sousLesEcheancesEnFace(urssaf(), [cot({ echeance: '2025-06-13' })], new Set()).certains.map((a) => a.piece.id)).toEqual(['avis'])
+  })
+
+  it('rien ne change sans échéance candidate : rapprochée ailleurs, payée depuis le compte personnel, d’un autre montant ou de l’autre sens', () => {
+    for (const [cotisations, rapprochees] of [
+      [[cot({})], new Set(['c1'])],
+      [[cot({ paiement_personnel_le: '2025-06-01' })], new Set<string>()],
+      [[cot({ montant_appele: 38.42 })], new Set<string>()],
+      [[cot({ montant_appele: -38.4 })], new Set<string>()],
+      [[], new Set<string>()],
+    ] as const) {
+      expect(sousLesEcheancesEnFace(urssaf(), cotisations, rapprochees)).toEqual(urssaf())
+    }
+  })
+
+  it('les paires déjà à trancher restent, et l’ordre du plus sûr se garde', () => {
+    const analyse = analyserAppariements(
+      [piece({ id: 'loin', tiers: 'URSSAF', date_piece: '2025-06-01' }), piece({ id: 'pres', tiers: 'Inconnu Fournisseur', montant_ttc: 50, date_piece: '2025-06-05' })],
+      [ligne({ id: 'l1', libelle: 'PRLV SEPA URSSAF' }), ligne({ id: 'l2', montant: -50, libelle: 'PRLV AUTRE' })],
+      AUCUNE_FACTURE_SOURCE,
+    )
+    const apres = sousLesEcheancesEnFace(analyse, [cot({})], new Set())
+    expect(apres.aArbitrer.map((a) => a.piece.id)).toEqual(['pres', 'loin'])
   })
 })
