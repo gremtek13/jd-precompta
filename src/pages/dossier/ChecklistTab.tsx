@@ -32,7 +32,9 @@ import { lireFichesHorsDeFrance } from '../../lib/piecesHorsDeFranceLecture'
 import type { FichesDeLAutoliquidation } from '../../lib/autoliquidationHorsDeFrance'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { franchiseALire, NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
-import { pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, pointsSousLesModules, type DocumentAttendu, type PointATraiter } from '../../lib/pointsDeLaChecklist'
+import {
+  exerciceDesDates, pointsDeLaChecklist, pointsDuParametrageDUnDossierNeuf, pointsSousLesModules, type DocumentAttendu, type PointATraiter,
+} from '../../lib/pointsDeLaChecklist'
 import { phraseDuSilence } from '../../lib/controlesAssuranceMaladie'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import EncartFactureElectronique from './EncartFactureElectronique'
@@ -118,6 +120,12 @@ export default function ChecklistTab({
     if (filtre) onNavigate(p.cible, undefined, filtre)
     else onNavigate(p.cible)
   }
+  // Les tuiles et les documents attendus suivent la même règle (relecture adverse du 12/12/2026) : « Relevés bancaires 2026 »,
+  // réclamé en janvier 2027, ouvrait Banque sous 2027, qui n'en montrait rien ; « Pièces à valider » comptait tout le dossier.
+  function allerALExercice(exercice: number | 'toutes' | undefined, cible: DossierTab) {
+    if (exercice !== undefined && exerciceDeLEntete !== null) exerciceDeLEntete.setAnnee(exercice)
+    onNavigate(cible)
+  }
   // Ce que les exercices validés ont figé ne se compare plus : la base refuse de le réécrire, et le dire
   // « à régénérer » laisserait un point en erreur que rien ne lève (lib/validationExercice.ts).
   const { frontiere, anneesValidees } = useExercicesValides()
@@ -172,9 +180,11 @@ export default function ChecklistTab({
   // En franchise, comme hier ; exonéré, le drapeau de la préparée 43 levé (TVACMP-Q1 (A), lib/franchiseDesRecettesTaxables.ts) :
   // les recettes et les natures du dossier, que le point des recettes taxables juge. Baissé, un dossier exonéré ne lit rien de plus.
   const luePourLaFranchise = franchiseALire(statutTva, NATURES_ET_SEUILS_PROPRES_PREVUS, NATURE_TAXABLE_PREVUE)
-  async function load() {
+  // `relecture` : après un geste de l'écran (la coche d'un justificatif), les points restent affichés le temps de la relecture —
+  // le squelette d'une première lecture vidait la page et la faisait sauter en haut (relecture adverse du 12/12/2026).
+  async function load(relecture = false) {
     const courante = commencerLecture()
-    setLoading(true)
+    if (!relecture) setLoading(true)
     // Les recettes d'un dossier en franchise en base, confrontées aux seuils de l'art. 293 B du CGI (lib/seuilsDeLaFranchise.ts) :
     // lues avec le reste, pour ce dossier seul ; un autre statut ne lit rien de plus. En franchise, le dossier n'est pas assujetti
     // (`assujetti_tva` est déduit du statut en base) : ses recettes se comptent sans TVA. Seul le passage en franchise ou hors d'elle
@@ -201,18 +211,27 @@ export default function ChecklistTab({
 
   useEffect(() => { load() }, [dossierId, ventesParLesFactures, modele.plan, luePourLaFranchise, modele.mode])
 
+  // Le verrou de la coche (relecture adverse du 12/12/2026) : la coche lue se retient, et le second clic du même rendu, parti de
+  // la même coche, ne trouvait plus de ligne — l'écran disait « changé depuis la lecture » d'un justificatif qu'il venait de marquer.
+  const cocheEnCours = useRef(false)
   async function toggleJustificatif(champ: 'justificatif_tickets_restaurant_recu' | 'justificatif_cheques_vacances_recu') {
     const info = lecture?.info
     if (!info) return
-    // La coche lue se retient, et la ligne rendue se lit (audit du 28/11/2026) : inversée deux fois, depuis deux onglets, la
-    // coche revenait à son état d'origine pendant que chaque écran croyait l'avoir posée ; et une mise à jour que la base
-    // n'applique pas ne lève rien.
-    const { data: cochee, error: erreurCoche } = await supabase.from('informations_dossier').update({ [champ]: !info[champ] })
-      .eq('id', info.id).eq(champ, info[champ]).select('id').maybeSingle()
-    // Refusée, la coche se DIT : la relecture la remet comme avant, et sans un mot on croirait le justificatif noté.
-    if (erreurCoche) window.alert(`Ce justificatif n’a pas pu être marqué : ${finDePhrase(messageErreur(erreurCoche, 'refus de la base'))}`)
-    else if (!cochee) window.alert(COCHE_CHANGEE_DEPUIS)
-    load()
+    if (cocheEnCours.current) return
+    cocheEnCours.current = true
+    try {
+      // La coche lue se retient, et la ligne rendue se lit (audit du 28/11/2026) : inversée deux fois, depuis deux onglets, la
+      // coche revenait à son état d'origine pendant que chaque écran croyait l'avoir posée ; et une mise à jour que la base
+      // n'applique pas ne lève rien.
+      const { data: cochee, error: erreurCoche } = await supabase.from('informations_dossier').update({ [champ]: !info[champ] })
+        .eq('id', info.id).eq(champ, info[champ]).select('id').maybeSingle()
+      // Refusée, la coche se DIT : la relecture la remet comme avant, et sans un mot on croirait le justificatif noté.
+      if (erreurCoche) window.alert(`Ce justificatif n’a pas pu être marqué : ${finDePhrase(messageErreur(erreurCoche, 'refus de la base'))}`)
+      else if (!cochee) window.alert(COCHE_CHANGEE_DEPUIS)
+      await load(true)
+    } finally {
+      cocheEnCours.current = false
+    }
   }
 
   // Même instant pour les deux (voir anneeEtMoisEcoules) : « N mois écoulés » ne désigne des mois que
@@ -316,6 +335,11 @@ export default function ChecklistTab({
   const variationSolde = soldeActuel !== null && soldePrecedent !== null ? soldeActuel - soldePrecedent : null
   const evolutionMensuelle = banqueDuDossier === null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
   const nbErreurs = pointsTravail.filter((p) => p.severite === 'erreur').length
+  // Une lecture partielle tait des points : le vide ne s'affirme alors plus (« rien à signaler »), il se dit de ce qui a été lu
+  // (relecture adverse du 12/12/2026 ; le bandeau d'au-dessus dit quoi).
+  const lecturePartielle = [
+    lectureIncomplete, ouvertureIncomplete, soldesReportesIncomplets, ventesIncompletes, entreesDeLaCaisseIncompletes, phraseDuSilence(assuranceMaladie),
+  ].some((motif) => motif !== null)
 
   // Les saisies du client dans sa caisse que ce navigateur n'a pas vues (étape C11) : sur la caisse en base, lue en entier,
   // pour CE dossier ; la mémoire du navigateur relue au rendu (l'onglet Caisse l'écrit quand il montre la caisse).
@@ -451,7 +475,7 @@ export default function ChecklistTab({
             valeur={piecesAValider.length}
             statut={piecesAValider.length > 0 ? 'warning' : 'ok'}
             detail={piecesAValider.length === 0 ? 'aucune pièce en attente' : piecesConfianceBasse.length > 0 ? `dont ${piecesConfianceBasse.length} à faible confiance` : 'aucune à faible confiance'}
-            onClick={() => onNavigate('pieces')}
+            onClick={() => allerALExercice(exerciceDesDates(piecesAValider.map((p) => p.date_piece)), 'pieces')}
           />
         </div>
         <div className="span-3">
@@ -478,15 +502,15 @@ export default function ChecklistTab({
             valeur={moisEcoules === 0 ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
             statut={moisEcoules === 0 ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
             detail={moisEcoules === 0 ? 'aucun mois encore révolu' : moisManquants.length > 0 ? accorderLeGroupe(moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
-            onClick={() => onNavigate('banque')}
+            onClick={() => allerALExercice(anneeCourante, 'banque')}
           />
         </div>
         <div className="span-3">
           <KpiTile
             libelle="Anomalies"
             valeur={pointsTravail.reduce((s, p) => s + p.nb, 0)}
-            statut={nbErreurs > 0 ? 'danger' : pointsTravail.length > 0 ? 'warning' : 'ok'}
-            detail={nbErreurs > 0 ? accorderLeGroupe(nbErreurs, 'point[s] qui [bloque|bloquent] la validation') : pointsTravail.length > 0 ? 'à traiter' : 'rien à signaler'}
+            statut={nbErreurs > 0 ? 'danger' : pointsTravail.length > 0 ? 'warning' : lecturePartielle ? 'neutral' : 'ok'}
+            detail={nbErreurs > 0 ? accorderLeGroupe(nbErreurs, 'point[s] qui [bloque|bloquent] la validation') : pointsTravail.length > 0 ? 'à traiter' : lecturePartielle ? 'lecture partielle' : 'rien à signaler'}
           />
         </div>
 
@@ -495,7 +519,9 @@ export default function ChecklistTab({
           titre="Travail à effectuer"
           sousTitre="Anomalies détectées dans Pièces, Écritures, Banque et Clôture — rassemblées ici"
         >
-          {listePoints(pointsTravail, "Rien à signaler pour l'instant — aucune anomalie détectée.")}
+          {listePoints(pointsTravail, lecturePartielle
+            ? 'Aucune anomalie dans ce qui a pu être lu — la lecture est partielle (voir plus haut) : ce silence ne prouve rien.'
+            : "Rien à signaler pour l'instant — aucune anomalie détectée.")}
         </Widget>
 
         {/* Ce qui dépend du client (documents), pas du cabinet — sur une échelle différente des
@@ -522,7 +548,7 @@ export default function ChecklistTab({
                   {item.detail && <div className="check-ligne-detail">{typo(item.detail)}</div>}
                 </div>
                 {item.cible && !item.ok && (
-                  <button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate(item.cible!)}>
+                  <button type="button" className="btn btn-outline btn-sm" onClick={() => allerALExercice(item.annee, item.cible!)}>
                     {item.action ?? 'Voir'}
                   </button>
                 )}
@@ -545,7 +571,9 @@ export default function ChecklistTab({
         </Widget>
 
         <Widget className="span-5" titre="Paramétrage à compléter" sousTitre="Configuration à finir une fois, indépendante du client">
-          {listePoints(pointsParametrage, 'Rien à compléter — statut de TVA, comptes et postes 2035 sont renseignés.')}
+          {listePoints(pointsParametrage, lecturePartielle
+            ? 'Rien à compléter dans ce qui a pu être lu — la lecture est partielle (voir plus haut) : ce silence ne prouve rien.'
+            : 'Rien à compléter — statut de TVA, comptes et postes 2035 sont renseignés.')}
         </Widget>
 
         {/* LES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS (BOR6T-Q2 (A)) : au clic, chaque pièce ou document reconnu, nommé par

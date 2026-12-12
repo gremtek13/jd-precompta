@@ -60,8 +60,8 @@ import { typo } from '../../lib/typographie'
 
 // Informations déclaratives saisies une fois par le cabinet (ou récupérées auprès du client) plutôt
 // que déduites d'un document — un type de véhicule ou l'existence de tickets-restaurant ne se lit pas
-// de manière fiable dans un relevé bancaire. Alimentent la Checklist (justificatifs à obtenir) et,
-// plus tard, le calcul des paniers repas (jours_travailles_an).
+// de manière fiable dans un relevé bancaire. Alimentent la Vue d'ensemble (justificatifs à obtenir) ; les jours travaillés
+// (jours_travailles_an) ne servent encore à aucun calcul, et la carte le dit.
 //
 // Porte aussi la "zone dangereuse" du dossier (ses renvois à la sauvegarde et à la copie des fichiers attestée, SAUV-Q1 (A),
 // puis la suppression définitive) — pas un onglet à
@@ -254,9 +254,12 @@ export default function InformationsTab({
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
-  async function load() {
+  // `relecture` : après un enregistrement, l'onglet reste affiché le temps de la relecture. Le « Chargement… » d'une première
+  // lecture démontait toutes les cartes de l'onglet — leur saisie en cours perdue, la page ramenée en haut (relecture adverse du
+  // 12/12/2026).
+  async function load(relecture = false) {
     const courante = commencerLecture()
-    setLoading(true)
+    if (!relecture) setLoading(true)
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
     setErreurChargement(erreur)
@@ -348,11 +351,12 @@ export default function InformationsTab({
       if (erreur) {
         setError(erreur.message)
         // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
-        if (erreur.changee) load()
+        // Attendue sous le verrou : un second envoi ne part que de la ligne relue.
+        if (erreur.changee) await load(true)
         return
       }
       setSaved(true)
-      load()
+      await load(true)
     } catch (err) {
       setError(messageErreur(err))
     } finally {
@@ -441,7 +445,7 @@ export default function InformationsTab({
       <h3 style={{ marginTop: 0 }}>Identité du dossier</h3>
       <p className="muted" style={{ marginTop: -8 }}>
         SIRET et adresse de « {dossierNom} » — repris automatiquement sur chaque nouvelle facture émise
-        et requis pour la transmettre via Super PDP.
+        et requis pour la transmettre par une plateforme agréée.
       </p>
       <p className="muted" style={{ marginTop: -4 }}>
         {typo(identiteLue ? phraseIdentiteLegale() : PHRASE_IDENTITE_LEGALE_NON_LUE)}
@@ -590,8 +594,8 @@ export default function InformationsTab({
     <div className="card" style={{ maxWidth: 640 }}>
       <h3 style={{ marginTop: 0 }}>Informations du client</h3>
       <p className="muted" style={{ marginTop: -8 }}>
-        Renseigné une fois, rarement modifié — sert à savoir quels justificatifs demander (voir la Checklist)
-        et plus tard au calcul des paniers repas.
+        Renseigné une fois, rarement modifié — sert à savoir quels justificatifs demander (voir la Vue d’ensemble).
+        Les jours travaillés ne servent encore à aucun calcul.
       </p>
 
       <form onSubmit={handleSubmit}>

@@ -196,6 +196,9 @@ export interface DocumentAttendu {
   // Libellé du bouton d'action quand `cible` est renseigné — jamais le générique "Aller à l'onglet".
   action?: string
   coche?: 'justificatif_tickets_restaurant_recu' | 'justificatif_cheques_vacances_recu'
+  // L'exercice du document (« Relevés bancaires 2026 ») : son bouton règle l'en-tête dessus avant d'ouvrir l'onglet, qui ne
+  // montre que l'exercice choisi (relecture adverse du 12/12/2026). Absent, l'en-tête reste tel quel.
+  annee?: number
   // Un document qui manque se dit en pastille rouge ; « attention » seulement là où le manque n'est pas encore une faute —
   // aucune pièce datée d'un exercice EN COURS dont moins de deux mois sont écoulés (`piecesPasEncoreAttendues`).
   severite?: 'attention'

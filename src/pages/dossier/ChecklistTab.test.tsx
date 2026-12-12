@@ -3762,3 +3762,101 @@ describe('ChecklistTab — la DAS2 de l’an dernier se tait sur des catégories
     expect(screen.queryByText(POINT)).toBeNull()
   })
 })
+
+// RELECTURE ADVERSE DU 12/12/2026 (la Vue d'ensemble, premier écran d'un dossier) : le câblage de ses tuiles, de ses documents
+// attendus, de sa coche et de ses textes vides. Données FICTIVES.
+describe('ChecklistTab — relecture adverse du 12/12/2026', () => {
+  function Exercice() {
+    const { annee } = useAnnee()
+    return <output aria-label="exercice de l’en-tête">{String(annee)}</output>
+  }
+  function monterSous(defaut: number, onNavigate: (tab: DossierTab) => void = () => {}) {
+    return render(
+      <AvecExercicesValides annees={[]}>
+        <AnneeProvider defaut={defaut}>
+          <Exercice />
+          <ChecklistTab premiereAnneeTenueLue={undefined} premiereAnneeTenue={null} codeNaf={null} ventesParLesFactures={false} dossierId="dossier-de-test" assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" modele={TRESORERIE} onNavigate={onNavigate} />
+        </AnneeProvider>
+      </AvecExercicesValides>,
+    )
+  }
+  const exerciceAffiche = () => screen.getByLabelText('exercice de l’en-tête').textContent
+
+  describe('en janvier, l’exercice révolu se réclame : ses boutons ouvrent son exercice', () => {
+    beforeEach(() => { vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(new Date('2027-01-15T12:00:00Z')) })
+    afterEach(() => { vi.useRealTimers() })
+
+    it('« Relevés bancaires 2026 » : Banque s’ouvre sur 2026, pas sur l’exercice de l’en-tête', async () => {
+      poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2027-01-05' })] })
+      const onNavigate = vi.fn()
+      monterSous(2027, onNavigate)
+      const libelle = await screen.findByText('Relevés bancaires 2026')
+      fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Importer le relevé manquant' }))
+      expect(exerciceAffiche()).toBe('2026')
+      expect(onNavigate).toHaveBeenCalledWith('banque')
+    })
+
+    it('« Factures / pièces 2026 » : Pièces s’ouvre sur 2026', async () => {
+      poser({ validees: [piece({ id: 'v1', statut: 'validee', date_piece: '2027-01-05' })] })
+      monterSous(2027)
+      const libelle = await screen.findByText('Factures / pièces 2026')
+      fireEvent.click(within(libelle.closest('.check-ligne') as HTMLElement).getByRole('button', { name: 'Voir les pièces' }))
+      expect(exerciceAffiche()).toBe('2026')
+    })
+  })
+
+  it('la tuile « Pièces à valider » ouvre Pièces sur l’exercice de ces pièces', async () => {
+    poser({ aValider: [piece({ id: 'a1', statut: 'a_valider', date_piece: '2025-04-02' })] })
+    const onNavigate = vi.fn()
+    monterSous(2026, onNavigate)
+    const tuile = (await screen.findByText('Pièces à valider')).closest('button') as HTMLElement
+    fireEvent.click(tuile)
+    expect(exerciceAffiche()).toBe('2025')
+    expect(onNavigate).toHaveBeenCalledWith('pieces')
+  })
+
+  it('la tuile « Relevés » de l’année ouvre Banque sur cette année', async () => {
+    poser({})
+    const onNavigate = vi.fn()
+    const annee = new Date().getFullYear()
+    monterSous(annee - 1, onNavigate)
+    fireEvent.click((await screen.findByText(`Relevés ${annee}`)).closest('button') as HTMLElement)
+    expect(exerciceAffiche()).toBe(String(annee))
+    expect(onNavigate).toHaveBeenCalledWith('banque')
+  })
+
+  it('une lecture partielle n’affirme ni « rien à signaler » ni « rien à compléter »', async () => {
+    poser({ tronquees: ['categories'] })
+    monter()
+    expect(await screen.findByText(/n'ont pas pu être lues en entier/)).toBeTruthy()
+    expect(screen.queryByText(/Rien à signaler pour l'instant/)).toBeNull()
+    expect(screen.queryByText(/^Rien à compléter —/)).toBeNull()
+    expect(screen.queryByText('rien à signaler')).toBeNull()
+    expect(screen.getAllByText(/dans ce qui a pu être lu — la lecture est partielle/).length).toBeGreaterThan(0)
+  })
+
+  it('tout lu, le vide se dit encore (garde symétrique)', async () => {
+    poser({})
+    monter()
+    await screen.findByText(/^Relevés \d{4}$/)
+    expect(screen.queryAllByText(/^Rien à (signaler pour l'instant|compléter)/).length).toBeGreaterThan(0)
+    expect(screen.queryAllByText(/dans ce qui a pu être lu/)).toHaveLength(0)
+  })
+
+  it('deux clics sur la coche d’un justificatif, dans le même act : une seule écriture, aucune alerte', async () => {
+    poser({})
+    faux.parTable.informations_dossier = [{
+      id: 'infos-1', dossier_id: 'dossier-de-test', vehicule_type: 'aucun', vehicule_libelle: null,
+      jours_travailles_an: null, tickets_restaurant: true, justificatif_tickets_restaurant_recu: false,
+      cheques_vacances: false, justificatif_cheques_vacances_recu: false, notes: null, updated_at: '2026-09-16T09:00:00Z',
+    }]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    monter()
+    await screen.findByText('Justificatif titres-restaurant reçu')
+    const coche = screen.getByTitle('Cliquer pour marquer comme reçu/non reçu')
+    await act(async () => { coche.click(); coche.click() })
+    expect(alerte).not.toHaveBeenCalled()
+    expect((faux.parTable.informations_dossier[0] as InformationsDossier).justificatif_tickets_restaurant_recu).toBe(true)
+    alerte.mockRestore()
+  })
+})
