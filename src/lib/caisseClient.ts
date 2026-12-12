@@ -7,6 +7,8 @@ import {
 import { euros, lireLeMontantSaisi, MONTANT_ILLISIBLE, nomDeLOperation, soldeAuJour } from './caisseEcran'
 import type { ModeleComptable } from './engagement'
 import { pourLEspace } from './espaceVentes'
+import { messageErreur } from './messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ROLES_COMPTABLES, type LibellesDuPlan, type PlanComptable, type PrefixesDuPlan } from './planComptable'
 import type { Dossier, OperationCaisse } from './types'
 
@@ -524,6 +526,26 @@ export const SOLDE_NON_EXPLIQUE =
 
 // LE RAPPEL FIXE de la conception (§ 7) : le brouillard reste chez le praticien, et aucun nom n'entre ici.
 export const RAPPEL_DU_BROUILLARD = 'Garde ton cahier de recettes : le détail, recette par recette, reste chez toi. Aucun nom ici.'
+
+// UN GESTE DE CAISSE PARTI SANS RÉPONSE (relecture adverse de l'espace du praticien, 12/12/2026). Une connexion coupée ne rend pas un
+// refus de la base : l'écran disait « Ton mois n’a pas été enregistré (rien n’est écrit…) : TypeError: Load failed » — de l'anglais,
+// et faux : la requête a pu aboutir sans que sa réponse revienne, et renvoyer la saisie doublerait les espèces. La phrase dit ce
+// qu'on sait, sans majuscule ni point (l'écran les pose, `issueDuGesteRefuse`).
+export const GESTE_PEUT_ETRE_ENREGISTRE = `${CONNEXION_COUPEE} avant la réponse : ton geste est peut-être enregistré. `
+  + 'Relis ta caisse avant de le refaire, pour ne pas le saisir deux fois'
+
+/** Le refus d'un geste de caisse aux mots du client : la base, réécrite (`pourLEspace`) ; une connexion coupée, `GESTE_PEUT_ETRE_ENREGISTRE`. */
+export function refusDuGesteDeCaisse(erreur: unknown): string {
+  return estUneCoupureDuReseau(erreur) ? GESTE_PEUT_ETRE_ENREGISTRE : pourLEspace('client', messageErreur(erreur, 'raison inconnue'))
+}
+
+/**
+ * Le message d'un geste refusé : « <ce qui n'a pas été fait> : <le refus> » ; une connexion coupée se dit seule, sans affirmer
+ * que rien n'a été écrit.
+ */
+export function issueDuGesteRefuse(echec: string, refus: string): string {
+  return refus === GESTE_PEUT_ETRE_ENREGISTRE ? `${refus.charAt(0).toUpperCase()}${refus.slice(1)}.` : `${echec} : ${refus}`
+}
 
 export const MOIS_DE_L_ANNEE = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',

@@ -130,6 +130,7 @@ vi.mock('./extraction', async (importOriginal) => {
 
 const { deposerFichier } = await import('./depot')
 const { ENREGISTREMENT_INCERTAIN_AU_DEPOT, FICHIER_RESTE_AU_DEPOT } = await import('./orphelinDuDepot')
+const { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION } = await import('./coupureDuReseau')
 
 // Le contenu porte le hash (voir le faux `hashFichier`), le nom ne compte que pour le chemin et
 // l'aiguillage CSV — exactement comme en vrai, où deux noms différents peuvent désigner le même
@@ -365,12 +366,21 @@ describe('deposerFichier', () => {
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       expect(await deposer('facture.pdf')).toEqual({
-        statut: 'erreur', message: `Failed to fetch ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain',
+        statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENREGISTREMENT_INCERTAIN_AU_DEPOT}`, fichierLaisse: 'incertain',
       })
       expect(journal.map((j) => j.action)).toEqual(['upload', 'insert:pieces'])
     } finally {
       console_.mockRestore()
     }
+  })
+
+  // UNE CONNEXION COUPÉE DITE EN FRANÇAIS (relecture adverse de l'espace du praticien, 12/12/2026) : le message du moteur
+  // (« Load failed » de Safari, celui de l'iPhone) arrivait tel quel au praticien. Rien n'est retiré : aucune ligne n'a été tentée.
+  it('dit en français un envoi que la connexion coupée a arrêté, sans le message anglais du navigateur', async () => {
+    etat.uploadError = { message: 'Load failed', __isStorageError: true } as never
+    const resultat = await deposer('facture.pdf')
+    expect(resultat).toEqual({ statut: 'erreur', message: DEPOT_SANS_CONNEXION })
+    expect(journal.map((j) => j.action)).toEqual(['upload'])
   })
 
   it('ni sur une insertion acceptée dont la relecture revient vide — la ligne est peut-être là', async () => {

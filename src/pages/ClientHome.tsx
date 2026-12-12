@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
 import { deposerFichier } from '../lib/depot'
+import { finDePhrase } from '../lib/messageErreur'
 import { anneeDe, anneeLocaleDe, anneeEtMoisEcoules, comptesParMois } from '../lib/format'
 import { lireAnneesCloturees } from '../lib/clotureExercice'
 import { comptesDesPoints, exercicesAReclamer, moisManquantsDe, pointsAEnvoyer, reserveCloturesInconnues } from '../lib/resteAEnvoyer'
@@ -288,7 +289,8 @@ export default function ClientHome() {
       // verrou qui les arrête, la base ne le pouvant pas.
       const resultat = await deposerFichier(dossierId, file, new Set())
       if (resultat.statut === 'erreur') {
-        setCaptureError(`${file.name} : ${resultat.message}.`)
+        // Un refus qui finit déjà sa phrase ne reçoit pas un second point (`finDePhrase`, relecture du 12/12/2026).
+        setCaptureError(`${file.name} : ${finDePhrase(resultat.message)}`)
         return
       }
       if (resultat.statut === 'doublon') {

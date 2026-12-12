@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientCaisse from './ClientCaisse'
 import { motsDuCabinet } from '../lib/espaceVentes'
-import { SOLDE_NON_EXPLIQUE, type JourDeLaCaisseDuClient, type OperationDuClient } from '../lib/caisseClient'
+import { GESTE_PEUT_ETRE_ENREGISTRE, SOLDE_NON_EXPLIQUE, type JourDeLaCaisseDuClient, type OperationDuClient } from '../lib/caisseClient'
 
 // « MA CAISSE » (espace client, ligne 26.6, étape C12a) : l'écran du praticien qui porte la case « Caisse ». Ce que ces cas
 // gardent :
@@ -33,6 +33,11 @@ const faux = vi.hoisted(() => ({
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
   refusRpc: null as string | null,
+  // Une connexion coupée (relecture adverse du 12/12/2026) : l'écriture ne rend que le message du navigateur, et, posé,
+  // `coupeApresEcriture` coupe aussi les lectures qui suivent (le réseau toujours absent à la relecture).
+  coupureRpc: false,
+  coupeApresEcriture: false,
+  lecturesCoupees: false,
   ecritures: [] as { nom: string; args: Record<string, unknown> }[],
   lectures: [] as string[],
 }))
@@ -70,9 +75,16 @@ vi.mock('../lib/supabase', async () => {
   return {
     supabase: {
       rpc: (nom: string, args: Record<string, unknown>) => {
-        if (nom === 'droits_sur_le_dossier') return attendreLecture().then(() => ({ data: faux.droits, error: null }))
+        const coupure = { message: 'TypeError: Load failed', details: 'TypeError: Load failed', hint: '', code: '' }
+        if (nom === 'droits_sur_le_dossier') {
+          return attendreLecture().then(() => (faux.lecturesCoupees ? { data: null, error: coupure } : { data: faux.droits, error: null }))
+        }
         if (nom === 'caisse_du_client') return chaine('caisse_du_client', () => faux.jours[args.p_annee as number] ?? [])
         faux.ecritures.push({ nom, args })
+        if (faux.coupureRpc) {
+          if (faux.coupeApresEcriture) faux.lecturesCoupees = true
+          return Promise.resolve({ data: null, error: coupure })
+        }
         const repondre = () => (faux.refusRpc ? { data: null, error: { message: faux.refusRpc, code: '22023' } } : { data: { id: 'neuf' }, error: null })
         if (faux.retenirRpc) return new Promise((r) => { faux.rpcEnAttente.push(() => r(repondre())) })
         return Promise.resolve(repondre())
@@ -122,6 +134,9 @@ function poser() {
   faux.retenirRpc = false
   faux.rpcEnAttente = []
   faux.refusRpc = null
+  faux.coupureRpc = false
+  faux.coupeApresEcriture = false
+  faux.lecturesCoupees = false
   faux.ecritures = []
   faux.lectures = []
 }
@@ -567,6 +582,31 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
       + 'ou rien) : Opération n° 1, du 20/10/2026 : Des espèces d\'une facture de ce jour ont été enregistrées depuis ta lecture : relis ta caisse.')
     expect((screen.getByLabelText('Montant, ligne 1') as HTMLInputElement).value).toBe('100')
     expect(faux.lectures.filter((l) => l === 'caisse_du_client').length).toBe(lecturesAvant + 1)
+  })
+
+  // UNE CONNEXION COUPÉE (relecture adverse de l'espace du praticien, 12/12/2026). Au téléphone, l'écriture partie sans réponse
+  // disait « Ton mois n’a pas été enregistré (rien n’est écrit…) : TypeError: Load failed » — de l'anglais, et une affirmation
+  // fausse : la base a peut-être écrit, et renvoyer doublerait les recettes. Puis la relecture, ratée elle aussi, remplaçait
+  // l'écran par « Ta caisse ne s’affiche pas… Recharge la page » : le message disparaissait, et recharger perdait les lignes.
+  it('une connexion coupée : dit que le mois est peut-être parti, le garde dit, et relit la caisse sans perdre les lignes', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.coupureRpc = true
+    faux.coupeApresEcriture = true
+    ouvrirLeMois()
+    ligneDuMois(1, 'recette', '2026-10-20', '100')
+    await act(async () => { fireEvent.click(enregistrerLeMois()) })
+    await screen.findByText(/Ta caisse ne s’affiche pas/)
+    const alerte = screen.getByRole('alert')
+    expect(alerte.textContent).toBe(`${GESTE_PEUT_ETRE_ENREGISTRE.charAt(0).toUpperCase()}${GESTE_PEUT_ETRE_ENREGISTRE.slice(1)}.`)
+    expect(alerte.textContent).not.toMatch(/Load failed|rien n’est écrit/)
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+    // Le réseau revenu : la caisse se relit d'un geste, et la ligne tapée est toujours là.
+    faux.lecturesCoupees = false
+    faux.coupureRpc = false
+    await act(async () => { fireEvent.click(bouton('Relire ma caisse')) })
+    await screen.findByText(/Novembre 2026/)
+    expect((screen.getByLabelText('Montant, ligne 1') as HTMLInputElement).value).toBe('100')
   })
 
   it('une lecture partielle, une année figée ou une saisie fermée : la saisie d’un mois ne s’offre pas', async () => {
