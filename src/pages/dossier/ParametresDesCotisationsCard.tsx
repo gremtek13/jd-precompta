@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import {
   CASES_DU_MEDECIN_PREVUES, EXERCICE_DE_L_EXONERATION, EXONERATION_EN_ZONE_PRIORITAIRE_PREVUE, memesValeurs,
   parametresDeLEnregistrement, refusDeLExoneration, saisieDe, valeursLues, valeursSaisies,
@@ -83,8 +84,11 @@ export default function ParametresDesCotisationsCard({ dossierId, annee, lecture
     setMessage(null)
     try {
       const { error } = await supabase.rpc('enregistrer_parametres_des_cotisations', parametresDeLEnregistrement(dossierId, annee, valeursDuDossier, saisies))
+      // Parti sans réponse (connexion coupée), il a pu s'écrire : dit en français, jamais le message du navigateur (relecture adverse
+      // du 12/12/2026).
       setMessage(error
-        ? { cle, texte: messageErreur(error, 'L’enregistrement des paramètres des cotisations a échoué.'), erreur: true }
+        ? { cle, texte: gesteDuCabinetCoupe(error, 'les paramètres sont peut-être enregistrés')
+          ?? messageErreur(error, 'L’enregistrement des paramètres des cotisations a échoué.'), erreur: true }
         : { cle, texte: 'Enregistré.', erreur: false })
       await onRelire()
     } catch (e) {

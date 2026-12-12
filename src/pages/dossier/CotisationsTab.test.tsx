@@ -4,7 +4,7 @@ import CotisationsTab from './CotisationsTab'
 import { formatMoney } from '../../lib/format'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { SECONDES_CASES } from '../../lib/cases2035'
-import type { CotisationDeclaree, EcritureBrouillon, LigneBancaire, ModeComptable } from '../../lib/types'
+import type { CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, ModeComptable } from '../../lib/types'
 import { NON_VALIDEE } from '../../test/ecritures'
 import { AvecExercicesValides } from '../../test/exercicesValides'
 import { COMPTE_BANCAIRE_D_ESSAI, compteBancaireDEssai } from '../../test/compteBancaireDEssai'
@@ -61,6 +61,11 @@ const faux = vi.hoisted(() => ({
   extractions: 0,
   // La lecture de l'avis reconnaît un bordereau de télétransmission (BOR6, troisième partie) : rien ne se dépose.
   bordereau: false,
+  // Les avis d'appel de l'archive (`documents_divers`), et le refus que rend la mise à jour de leur rattachement.
+  documents: [] as DocumentDivers[],
+  erreurMajDocument: null as { message: string } | null,
+  // Appelé à chaque insertion, quand elle PART : une insertion arrivée en base dont seule la réponse se perd.
+  surInsertion: null as (() => void) | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -116,7 +121,7 @@ vi.mock('../../lib/supabase', async () => {
         let unSeul = false
         Object.assign(c, {
           select: () => c,
-          insert: (valeur: unknown) => { operation = 'insert'; faux.insertions.push({ table, valeur }); return c },
+          insert: (valeur: unknown) => { operation = 'insert'; faux.insertions.push({ table, valeur }); faux.surInsertion?.(); return c },
           update: (valeur: unknown) => { operation = 'update'; valeurMaj = valeur as Record<string, unknown>; faux.misesAJour.push({ table, valeur }); return c },
           // `.select('id').maybeSingle()` après une mise à jour qui retient sa version : la ligne écrite, ou rien.
           maybeSingle: () => { unSeul = true; return c },
@@ -142,9 +147,18 @@ vi.mock('../../lib/supabase', async () => {
               const rendues = visees.map((x) => ({ id: x.id }))
               return Promise.resolve({ data: (unSeul ? rendues[0] ?? null : rendues) as unknown[], error: null, count: 0 }).then(suite)
             }
+            // Le rattachement d'un avis s'APPLIQUE sous ses filtres (l'avis tel que lu), ou rend le refus posé par le test.
+            if (operation === 'update' && table === 'documents_divers') {
+              if (faux.erreurMajDocument) return Promise.resolve({ data: null as unknown as unknown[], error: faux.erreurMajDocument, count: 0 }).then(suite)
+              const visees = filtrer(faux.documents, predicats)
+              faux.documents = faux.documents.map((x) => (visees.includes(x) ? { ...x, ...valeurMaj } as DocumentDivers : x))
+              const rendues = visees.map((x) => ({ id: x.id }))
+              return Promise.resolve({ data: (unSeul ? rendues[0] ?? null : rendues) as unknown[], error: null, count: 0 }).then(suite)
+            }
             if (operation !== 'select') return Promise.resolve({ data: [], error: null, count: 0 }).then(suite)
             const source: readonly unknown[] =
-              table === 'cotisations_declarees' ? faux.cotisations
+              table === 'documents_divers' ? faux.documents
+              : table === 'cotisations_declarees' ? faux.cotisations
                 : table === 'lignes_bancaires' ? faux.lignes
                   : table === 'ecritures_brouillon' ? faux.ecritures
                     : table === 'comptes_bancaires' ? faux.comptes
@@ -259,6 +273,9 @@ beforeEach(() => {
   faux.erreurEnvoi = null
   faux.extractions = 0
   faux.bordereau = false
+  faux.documents = []
+  faux.erreurMajDocument = null
+  faux.surInsertion = null
 })
 
 afterEach(() => {
@@ -1439,5 +1456,137 @@ describe('CotisationsTab — une échéance proposée à une date déjà prise',
     await screen.findByText('Prévisionnel')
     await deposerLAvis(1)
     expect(document.body.textContent?.replace(/\s/g, ' ')).toContain('Confirme la prévisionnelle de ce jour : 300,00 € → 320,00 €')
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026, AVANT LE PREMIER PRATICIEN RÉEL : ce que l'onglet dit d'une connexion coupée, d'une lecture
+// ratée, d'une année de l'onglet qui disparaît, d'un rattachement refusé, et l'accord d'un échec du lot.
+describe('CotisationsTab — relecture adverse du 12/12/2026', () => {
+  const COUPURE = 'TypeError: Load failed'
+  const avis = (o: Partial<DocumentDivers> = {}): DocumentDivers => ({
+    id: 'doc-1', dossier_id: 'dossier-de-test', sous_dossier_id: null, storage_path: 'dossier-de-test/documents/avis.pdf',
+    storage_hash: 'h', nom_fichier: 'avis-urssaf.pdf', categorie: 'cotisation', attached_to_cotisation_id: null,
+    created_at: '2026-03-01T09:00:00Z', ...o,
+  })
+
+  it('une échéance saisie dont la réponse se perd : dite peut-être enregistrée, en français, et la liste relue', async () => {
+    faux.erreurInsertion = { message: COUPURE }
+    // L'insertion est arrivée en base : seule sa réponse s'est perdue.
+    faux.surInsertion = () => { faux.cotisations.push(cotisation({ id: 'cot-arrivee', echeance: '2026-06-05' })) }
+    monter()
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => {
+      fireEvent.change(screen.getByLabelText('Échéance'), { target: { value: '2026-06-05' } })
+      fireEvent.change(screen.getByLabelText('Montant appelé'), { target: { value: '420' } })
+    })
+    await act(async () => { fireEvent.submit(screen.getByRole('button', { name: 'Ajouter' }).closest('form')!) })
+
+    const texte = document.body.textContent ?? ''
+    expect(texte).not.toMatch(/Load failed/)
+    expect(texte).toMatch(/La connexion à internet s’est coupée avant la réponse : l’échéance est peut-être enregistrée/)
+    // Relue : l'échéance arrivée se montre, avant tout second « Ajouter ».
+    expect(await screen.findByText('05/06/2026')).toBeTruthy()
+  })
+
+  it('un échéancier dont la réponse se perd : la liste se relit, et un second clic ne le recrée pas', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-1', echeance: '2026-03-05' })]
+    faux.echeancesLues = [
+      { date: '2026-03-05', montant: 420, previsionnel: false },
+      { date: '2026-04-05', montant: 420, previsionnel: false },
+    ]
+    monter()
+    const champ = document.querySelector('input[type=file][accept=".pdf,.jpg,.jpeg,.png"]') as HTMLInputElement
+    await screen.findByText(/Ajouter une échéance/)
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['%PDF'], 'avis.pdf', { type: 'application/pdf' })] } }) })
+    const creer = await screen.findByRole('button', { name: /Créer ces 2 échéances/ })
+    choisirLOrganismeDeLAvis()
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    faux.erreurInsertion = { message: COUPURE }
+    faux.surInsertion = () => { faux.cotisations.push(cotisation({ id: 'cot-2', echeance: '2026-04-05' })) }
+    await act(async () => { creer.click() })
+
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+    expect(document.body.textContent).toMatch(/les échéances sont peut-être créées/)
+    // Relue : l'échéance arrivée se montre dans la liste, sous sa proposition.
+    await waitFor(() => expect(screen.getAllByText('05/04/2026')).toHaveLength(2))
+    faux.erreurInsertion = null
+    faux.surInsertion = null
+    await act(async () => { (screen.getByRole('button', { name: /Créer ces 2 échéances/ }) as HTMLButtonElement).click() })
+    // La relecture porte l'échéance arrivée : rien ne se réinsère — sans elle, la cotisation compterait deux fois en BK.
+    expect(faux.insertions.filter((i) => i.table === 'cotisations_declarees')).toHaveLength(1)
+  })
+
+  it('un retrait dont la réponse se perd ne se dit pas « pas pu être retirée »', async () => {
+    faux.cotisations = [cotisation()]
+    faux.erreurRpc = COUPURE
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    await cliquerRetirer()
+    const texte = document.body.textContent ?? ''
+    expect(texte).not.toMatch(/n’a pas pu être retirée/)
+    expect(texte).not.toMatch(/Load failed/)
+    expect(texte).toMatch(/le retrait est peut-être fait/)
+  })
+
+  it('un seul échec du lot s’accorde au singulier ; une coupure ne se dit pas « pas pu »', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-1' })]
+    faux.lignes = [ligne({ id: 'l-1' })]
+    faux.erreurRpc = 'L\'écriture de ce mouvement est validée : elle ne se remplace plus.'
+    let alerte = ''
+    vi.spyOn(window, 'alert').mockImplementation((m?: string) => { alerte = m ?? '' })
+    monter()
+    const ecrire = await screen.findByRole('button', { name: 'Écrire cette échéance' })
+    await act(async () => { ecrire.click() })
+    expect(alerte).toBe('0 échéance écrite sur 1. 1 n’a pas pu l’être : L\'écriture de ce mouvement est validée : elle ne se remplace plus.')
+
+    faux.erreurRpc = COUPURE
+    const encore = await screen.findByRole('button', { name: 'Écrire cette échéance' })
+    await act(async () => { encore.click() })
+    expect(alerte).not.toMatch(/pas pu|Load failed/)
+    expect(alerte).toMatch(/0 échéance écrite sur 1\. 1 restée sans réponse : la connexion à internet s’est coupée/)
+  })
+
+  it('l’année de l’onglet qui disparaît ne cache pas les autres échéances', async () => {
+    faux.cotisations = [cotisation({ id: 'cot-25', echeance: '2025-03-05' }), cotisation({ id: 'cot-26', echeance: '2026-03-05' })]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    monter()
+    const onglet2025 = await screen.findByRole('tab', { name: '2025' })
+    await act(async () => { onglet2025.click() })
+    expect(screen.queryByText('05/03/2026')).toBeNull()
+    await cliquerRetirer()
+    // Le sélecteur s'est retiré (une seule année reste) : l'onglet revient à toutes les échéances, jamais « aucune ».
+    expect(await screen.findByText('05/03/2026')).toBeTruthy()
+    expect(screen.queryByText(/Aucune échéance enregistrée/)).toBeNull()
+  })
+
+  it('des échéances lues en partie n’affirment pas qu’il n’y en a aucune', async () => {
+    faux.cotisations = [cotisation()]
+    faux.muetApres = { cotisations_declarees: 0 }
+    monter()
+    await screen.findByText(/Les cotisations, leurs justificatifs et leurs paiements/)
+    expect(screen.queryByText(/Aucune échéance enregistrée/)).toBeNull()
+    expect(screen.getByText(/n’ont pas pu être lues en entier : aucune ne se montre ici/)).toBeTruthy()
+  })
+
+  it('un rattachement refusé ne laisse pas l’avis paraître attaché dans la liste de choix', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [avis()]
+    faux.erreurMajDocument = { message: 'permission denied' }
+    monter()
+    const choix = await screen.findByDisplayValue('Attacher…') as HTMLSelectElement
+    await act(async () => { fireEvent.change(choix, { target: { value: 'doc-1' } }) })
+    expect(document.body.textContent).toMatch(/Le document n’a pas pu être rattaché : permission denied/)
+    // Revenue sur « Attacher… » : le nom de l'avis n'y reste pas, comme s'il était joint.
+    expect(choix.value).toBe('')
+  })
+
+  it('un rattachement accepté attache l’avis', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [avis()]
+    monter()
+    const choix = await screen.findByDisplayValue('Attacher…')
+    await act(async () => { fireEvent.change(choix, { target: { value: 'doc-1' } }) })
+    expect(await screen.findByRole('button', { name: 'Détacher' })).toBeTruthy()
+    expect(faux.documents[0].attached_to_cotisation_id).toBe('cot-1')
   })
 })

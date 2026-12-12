@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { estUneCoupureDuReseau } from './coupureDuReseau'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from './coupureDuReseau'
 import { GESTE_PEUT_ETRE_ENREGISTRE, issueDuGesteRefuse, refusDuGesteDeCaisse } from './caisseClient'
 
 // UNE CONNEXION COUPÉE, DITE EN FRANÇAIS (relecture adverse de l'espace du praticien, 12/12/2026) : reconnue aux seuls messages des
@@ -35,5 +35,13 @@ describe('le refus d’un geste de caisse, aux mots du client', () => {
     const refus = refusDuGesteDeCaisse({ message: 'Ta caisse passerait sous zéro.', code: 'P0001' })
     expect(issueDuGesteRefuse('Ta saisie n’a pas été enregistrée', refus)).toBe('Ta saisie n’a pas été enregistrée : Ta caisse passerait sous zéro.')
     expect(refusDuGesteDeCaisse({})).toBe('raison inconnue')
+  })
+})
+
+describe('le geste du cabinet parti sans réponse', () => {
+  it('dit le geste peut-être fait, en français, sur une coupure seulement', () => {
+    expect(gesteDuCabinetCoupe({ message: 'TypeError: Load failed' }, 'l’échéance est peut-être enregistrée'))
+      .toBe('La connexion à internet s’est coupée avant la réponse : l’échéance est peut-être enregistrée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    expect(gesteDuCabinetCoupe({ message: 'permission denied', code: '42501' }, 'x')).toBeNull()
   })
 })

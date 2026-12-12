@@ -245,6 +245,20 @@ describe('CotisationsTab — le geste « Payée depuis le compte personnel »', 
     expect(within(fenetre).getByText(/^Le paiement n’a pas pu être déclaré : Cette échéance est déjà payée depuis le compte personnel/)).toBeTruthy()
   })
 
+  // Relecture adverse du 12/12/2026 : une déclaration partie sans réponse ne se dit pas « pas pu », ni en anglais.
+  it('une déclaration dont la réponse se perd se dit peut-être faite, en français', async () => {
+    faux.cotisations = [cotisation()]
+    faux.erreurRpc = 'TypeError: Load failed'
+    monter()
+    await ouvrirLaFenetre()
+    await saisirLaDate('2026-03-10')
+    await act(async () => { declarer().click() })
+
+    const fenetre = await screen.findByRole('dialog')
+    expect(within(fenetre).getByText(/^La connexion à internet s’est coupée avant la réponse : le paiement est peut-être déclaré\./)).toBeTruthy()
+    expect(fenetre.textContent).not.toMatch(/Load failed|pas pu être déclaré/)
+  })
+
   // UNE LISTE PAS ENCORE REVENUE NE COMMANDE PAS D'ÉCRITURE : une relecture partie fenêtre ouverte (une échéance saisie à
   // côté) peut changer ce que la fenêtre dit — la déclaration attend son retour, et le dit.
   it('attend la relecture qui court, le dit, puis se déclare', async () => {

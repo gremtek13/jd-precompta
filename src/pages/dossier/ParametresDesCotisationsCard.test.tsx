@@ -142,6 +142,17 @@ describe('la carte des paramètres des cotisations', () => {
     expect(onRelire).toHaveBeenCalledTimes(1)
   })
 
+  // Relecture adverse du 12/12/2026 : un enregistrement parti sans réponse ne recopie pas le message du navigateur.
+  it('un enregistrement dont la réponse se perd se dit peut-être fait, en français, et la relecture a lieu', async () => {
+    faux.erreur = { message: 'TypeError: Load failed' }
+    const onRelire = afficher(lus(null))
+    fireEvent.change(screen.getByLabelText('Début d’activité'), { target: { value: '2025-07-01' } })
+    await act(async () => { fireEvent.click(bouton() as HTMLElement) })
+    expect(screen.getByText(/^La connexion à internet s’est coupée avant la réponse : les paramètres sont peut-être enregistrés\./)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+    expect(onRelire).toHaveBeenCalledTimes(1)
+  })
+
   it('un exercice validé ne change plus son ACRE, et le dit ; le début d’activité se corrige encore', async () => {
     afficher(lus('2025-07-01', [[2025, { acre: true, tauxDentiste: null }]]), { exerciceValide: true })
     expect((screen.getByLabelText('ACRE en 2025') as HTMLSelectElement).disabled).toBe(true)

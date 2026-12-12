@@ -18,6 +18,7 @@ import { EnTeteTriable, SelecteurDeTri } from '../../components/EnTeteTriable'
 import { trierLignes, type ColonneTriable } from '../../lib/triDesTableaux'
 import { useTriDuTableau } from '../../lib/useTriDuTableau'
 import { messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 // Les taux CSG-CRDS vivaient ici, en dur dans ce composant — donc hors de portée des tests, et
 // invisibles pour le moteur de la 2035, qui déduisait la CSG-CRDS ENTIÈRE. Ils sont désormais au
 // même endroit que le contrôle qui s'en sert (voir `partCsgNonDeductible`) : une règle recopiée
@@ -56,7 +57,7 @@ import {
 import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
-import { accorderLeGroupe, accorder } from '../../lib/pluriel'
+import { accorderLeGroupe, accorder, formeDuGroupe } from '../../lib/pluriel'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
 
@@ -279,7 +280,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // pendant que la liste ne porte pas encore l'échéance qui vient d'être écrite.
       await load()
     } catch (err) {
-      setError(messageErreur(err))
+      // Partie sans réponse (connexion coupée), l'échéance a pu s'écrire : la phrase le dit, en français, et la liste se relit avant
+      // tout second « Ajouter », sous le verrou — un second envoi la compterait deux fois en BK (relecture adverse du 12/12/2026).
+      const coupe = gesteDuCabinetCoupe(err, 'l’échéance est peut-être enregistrée')
+      setError(coupe ?? messageErreur(err))
+      if (coupe) await load()
     } finally {
       saisieEnCours.current = false
       setSaving(false)
@@ -316,7 +321,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         setError(`L’échéance n’a pas été retirée : ${change}.`)
       } else {
         const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: c.id })
-        if (erreurRetrait) setError(`L’échéance n’a pas pu être retirée : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+        if (erreurRetrait) {
+          setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait est peut-être fait')
+            ?? `L’échéance n’a pas pu être retirée : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+        }
       }
       await load()
     } finally {
@@ -335,6 +343,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     setEnCours(true)
     try {
       const echecs: string[] = []
+      // Les écritures parties sans réponse (connexion coupée) : peut-être faites, comptées à part, jamais « pas pu ».
+      let coupees = 0
       for (const { ligne, cotisation } of aEcrire) {
         const duMouvement = planDuMouvement(modele.plan, ligne, banques)
         if ('refus' in duMouvement) { echecs.push(duMouvement.refus); continue }
@@ -346,12 +356,19 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           p_cotisation_id: cotisation.id,
           p_ecritures: ecritureDeLaCotisation(ligne, cotisation, modeComptable, duMouvement.plan),
         })
-        if (erreurEcriture) echecs.push(messageErreur(erreurEcriture, 'raison inconnue'))
+        if (erreurEcriture && estUneCoupureDuReseau(erreurEcriture)) coupees += 1
+        else if (erreurEcriture) echecs.push(messageErreur(erreurEcriture, 'raison inconnue'))
       }
-      if (echecs.length > 0) {
+      if (echecs.length > 0 || coupees > 0) {
+        // Accordé (lib/pluriel.ts) : « 1 n’ont pas pu l’être » se lisait sur un seul échec (relecture adverse du 12/12/2026).
         window.alert(
-          `${accorderLeGroupe(aEcrire.length - echecs.length, 'échéance[s] écrite[s]')} sur ${aEcrire.length}. `
-          + `${echecs.length} n’ont pas pu l’être : ${echecs[0]}`,
+          `${accorderLeGroupe(aEcrire.length - echecs.length - coupees, 'échéance[s] écrite[s]')} sur ${aEcrire.length}.`
+          + (echecs.length > 0 ? ` ${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}` : '')
+          + (coupees > 0
+            ? ` ${accorderLeGroupe(coupees, 'restée[s] sans réponse')} : ${CONNEXION_COUPEE}, `
+              + `${formeDuGroupe(coupees, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; `
+              + 'relisez la liste une fois le réseau revenu.'
+            : ''),
         )
       }
       await load()
@@ -378,7 +395,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         'enregistrer_paiement_personnel_cotisation', argumentsDeLaDeclaration(dossierId, c, date, modele),
       )
       if (erreurDeclaration) {
-        setErreurPaiementPersonnel(`Le paiement n’a pas pu être déclaré : ${messageErreur(erreurDeclaration, 'raison inconnue')}`)
+        setErreurPaiementPersonnel(gesteDuCabinetCoupe(erreurDeclaration, 'le paiement est peut-être déclaré')
+          ?? `Le paiement n’a pas pu être déclaré : ${messageErreur(erreurDeclaration, 'raison inconnue')}`)
       } else {
         setPaiementPersonnelDe(null)
       }
@@ -406,7 +424,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       const { error: erreurRetrait } = await supabase.rpc('retirer_paiement_personnel_cotisation', {
         p_dossier_id: dossierId, p_cotisation_id: c.id,
       })
-      if (erreurRetrait) setError(`Le paiement n’a pas pu être retiré : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+      if (erreurRetrait) {
+        setError(gesteDuCabinetCoupe(erreurRetrait, 'le retrait du paiement est peut-être fait')
+          ?? `Le paiement n’a pas pu être retiré : ${messageErreur(erreurRetrait, 'raison inconnue')}`)
+      }
       await load()
     } finally {
       ecritureEnCours.current = false
@@ -418,7 +439,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // — ses montants, sa date, son marqueur, son paiement personnel (aucun, ou le même : la description seule d'une échéance
   // payée depuis le compte personnel se dit encore, TNS-Q2). Une ligne rendue dit qu'elle l'a été ; aucune, qu'elle a
   // changé depuis, ou que la base ne l'a pas laissée écrire (une mise à jour que la policy écarte ne lève rien).
-  async function mettreAJourLEcheance(c: CotisationDeclaree, valeurs: ValeursDeLEcheance): Promise<string | null> {
+  // Partie sans réponse (connexion coupée), elle a pu s'écrire : `coupe`, la phrase que l'appelant dit telle quelle (`peutEtre`), jamais
+  // « n’a pas été modifiée » (relecture adverse du 12/12/2026) ; `refus`, ce que la base a dit ou n'a pas écrit.
+  async function mettreAJourLEcheance(
+    c: CotisationDeclaree, valeurs: ValeursDeLEcheance, peutEtre: string,
+  ): Promise<{ refus: string } | { coupe: string } | null> {
     let requete = supabase.from('cotisations_declarees').update(valeurs)
       .eq('id', c.id).eq('echeance', c.echeance).eq('montant_appele', c.montant_appele).eq('previsionnel', c.previsionnel)
     requete = c.paiement_personnel_le == null
@@ -443,8 +468,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         : requete.eq('montant_autres_impots', c.montant_autres_impots)
     }
     const { data, error: erreurMaj } = await requete.select('id').maybeSingle()
-    if (erreurMaj) return messageErreur(erreurMaj, 'raison inconnue')
-    if (!data) return 'elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relisez la liste et recommencez'
+    if (erreurMaj) {
+      const coupe = gesteDuCabinetCoupe(erreurMaj, peutEtre)
+      return coupe ? { coupe } : { refus: messageErreur(erreurMaj, 'raison inconnue') }
+    }
+    if (!data) return { refus: 'elle a changé depuis sa lecture, ou la base ne l’a pas laissée écrire ; relisez la liste et recommencez' }
     return null
   }
 
@@ -466,10 +494,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     setErreurGeste(null)
     try {
       // Le jugement (ses effets, sa réécriture) a lu le mouvement qui la paie : encore lui, ou rien n'est écrit.
-      const refusMaj = await paiementChangeDepuisLaLecture(c, paiementDe.get(c.id) ?? null)
-        ?? await mettreAJourLEcheance(c, jugement.valeurs)
+      const paiementChange = await paiementChangeDepuisLaLecture(c, paiementDe.get(c.id) ?? null)
+      const refusMaj = paiementChange
+        ? { refus: paiementChange }
+        : await mettreAJourLEcheance(c, jugement.valeurs, 'la modification est peut-être enregistrée')
       if (refusMaj) {
-        setErreurModification(`L’échéance n’a pas été modifiée : ${refusMaj}.`)
+        setErreurModification('coupe' in refusMaj ? refusMaj.coupe : `L’échéance n’a pas été modifiée : ${refusMaj.refus}.`)
         await load()
         return
       }
@@ -544,9 +574,13 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         await load()
         return
       }
-      const refusMaj = await mettreAJourLEcheance(gardee, valeurs)
+      // Partie sans réponse, la gardée porte peut-être déjà la somme, l'autre restant : la phrase dit comment le voir et le finir.
+      const refusMaj = await mettreAJourLEcheance(gardee, valeurs,
+        `l’échéance du ${formatDate(gardee.echeance)} porte peut-être déjà la somme des deux ; si c’est le cas, retirez celle du ${formatDate(retiree.echeance)}`)
       if (refusMaj) {
-        setErreurReunion(`Rien n’a été réuni : l’échéance du ${formatDate(gardee.echeance)} n’a pas été modifiée — ${refusMaj}.`)
+        setErreurReunion('coupe' in refusMaj
+          ? refusMaj.coupe
+          : `Rien n’a été réuni : l’échéance du ${formatDate(gardee.echeance)} n’a pas été modifiée — ${refusMaj.refus}.`)
         await load()
         return
       }
@@ -562,7 +596,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: retiree.id })
       setReunionInachevee(erreurRetrait
         // La gardée telle qu'elle était lue : l'avis recalcule la somme qu'elle porte désormais (`reunionInacheveeDite`).
-        ? { gardee, retiree, raison: messageErreur(erreurRetrait, 'raison inconnue') }
+        ? { gardee, retiree, raison: estUneCoupureDuReseau(erreurRetrait) ? CONNEXION_COUPEE : messageErreur(erreurRetrait, 'raison inconnue') }
         : null)
       await load()
     } finally {
@@ -584,7 +618,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       requete = lu === null ? requete.is('attached_to_cotisation_id', null) : requete.eq('attached_to_cotisation_id', lu)
       const { data, error: erreurRattachement } = await requete.select('id').maybeSingle()
       setError(erreurRattachement
-        ? `Le document n’a pas pu être ${geste} : ${messageErreur(erreurRattachement, 'refus de la base')}`
+        ? gesteDuCabinetCoupe(erreurRattachement, `le document est peut-être ${geste}`)
+          ?? `Le document n’a pas pu être ${geste} : ${messageErreur(erreurRattachement, 'refus de la base')}`
         : !data
           ? `Le document n’a pas été ${geste} : il a changé depuis la lecture de la liste, relue depuis, ou la base ne l’a pas laissé écrire.`
           : null)
@@ -644,7 +679,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
       const path = cleDuFichierDepose(dossierId, Date.now(), pret.type, 'documents')
       const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
-      if (uploadError) throw uploadError
+      // Parti sans réponse, l'avis n'est pas enregistré, et son fichier est peut-être au stockage : dit en français.
+      if (uploadError) {
+        throw new Error(gesteDuCabinetCoupe(uploadError, 'l’avis n’est pas enregistré, et son fichier est peut-être envoyé')
+          ?? messageErreur(uploadError))
+      }
       const { error: insertError } = await supabase.from('documents_divers').insert({
         dossier_id: dossierId,
         storage_path: path,
@@ -797,9 +836,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         )
       }
     } catch (err) {
-      setError(messageErreur(err))
+      // Partie sans réponse (connexion coupée), une insertion a pu s'écrire sans que `ecrit` le sache : relue de même — sinon un
+      // second clic, jugé sur la liste d'avant, réinsérait l'échéancier, compté deux fois en BK (relecture adverse du 12/12/2026).
+      const coupe = gesteDuCabinetCoupe(err, 'les échéances sont peut-être créées')
+      setError(coupe ?? messageErreur(err))
       // Un échec PARTIEL : la liste se relit avant tout second geste, sous le verrou — relâché après elle.
-      if (ecrit) await load()
+      if (ecrit || coupe) await load()
     } finally {
       creationEnCours.current = false
       setCreantEcheances(false)
@@ -944,7 +986,11 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   }
 
   const anneesDisponibles = [...new Set(cotisations.map((c) => anneeDe(c.echeance)))].sort((a, b) => b - a)
-  const cotisationsFiltrees = anneeFilter === 'toutes' ? cotisations : cotisations.filter((c) => anneeDe(c.echeance) === anneeFilter)
+  // L'année choisie que plus aucune échéance ne porte (sa dernière retirée, réunie ou déplacée) revient à « Toutes » : le sélecteur
+  // ne l'offre plus — retiré même, sous deux années —, et l'onglet cachait les autres sous « Aucune échéance enregistrée »
+  // (relecture adverse du 12/12/2026).
+  const anneeRetenue: ValeurAnnee = typeof anneeFilter === 'number' && !anneesDisponibles.includes(anneeFilter) ? 'toutes' : anneeFilter
+  const cotisationsFiltrees = anneeRetenue === 'toutes' ? cotisations : cotisations.filter((c) => anneeDe(c.echeance) === anneeRetenue)
 
   // La recherche ne filtre QUE les lignes affichées : les quatre totaux ci-dessous restent calculés
   // sur `cotisationsFiltrees`. Les brancher sur la recherche ferait varier le « reste à verser » et la
@@ -1285,7 +1331,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         </div>
       )}
 
-      <AnneeTabs annees={anneesDisponibles} valeur={anneeFilter} onChange={setAnneeFilter} />
+      <AnneeTabs annees={anneesDisponibles} valeur={anneeRetenue} onChange={setAnneeFilter} />
 
       {cotisationsFiltrees.length > 0 && (
         <div className="card" style={{ marginBottom: 20, display: 'flex', gap: 24, flexWrap: 'wrap' }}>
@@ -1327,9 +1373,13 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : cotisationsAffichees.length === 0 ? (
           <div className="empty-state">
-            {recherche.trim()
-              ? `Aucune échéance ne correspond à « ${recherche.trim()} ».`
-              : "Aucune échéance enregistrée pour l'instant."}
+            {/* Le vide ne s'affirme que d'une liste lue en entier : lue en partie, ou refusée, elle n'en dit rien (relecture adverse
+                du 12/12/2026). */}
+            {cotisationsIncompletes !== null
+              ? `Les échéances n’ont pas pu être lues en entier : aucune ne se montre ici, ce qui ne dit pas qu’il n’y en a pas (${cotisationsIncompletes}). Rechargez la page.`
+              : recherche.trim()
+                ? `Aucune échéance ne correspond à « ${recherche.trim()} ».`
+                : "Aucune échéance enregistrée pour l'instant."}
           </div>
         ) : (
           <div className="tableau-adaptable">
@@ -1487,7 +1537,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                             // 200 pixels au plus : un `select` prend la largeur de son option la plus longue — un nom de fichier de 53
                             // caractères, 480 pixels —, et le tableau, plus large que sa carte, passait « Retirer » hors de vue.
                             style={{ border: '1px solid var(--color-border)', borderRadius: 8, padding: '4px 6px', maxWidth: 200 }}
-                            defaultValue=""
+                            // Contrôlée, toujours sur « Attacher… » : un rattachement refusé, ou arrêté par le verrou d'un autre en cours,
+                            // laissait le nom de l'avis affiché comme s'il était joint (relecture adverse du 12/12/2026). Accepté, la ligne
+                            // passe au lien et à « Détacher ».
+                            value=""
                             onChange={(e) => attacherDocument(c.id, e.target.value)}
                           >
                             <option value="" disabled>Attacher…</option>
