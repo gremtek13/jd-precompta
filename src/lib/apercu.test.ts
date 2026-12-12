@@ -85,6 +85,9 @@ describe('ouvrirApercu', () => {
     expect(r.ok === false && r.message).toMatch(/bloquée par le navigateur/)
     // Le message nomme la SORTIE, sinon il dit seulement qu'on a perdu.
     expect(r.ok === false && r.message).toMatch(/le fichier, lui, est bien là/)
+    // Une phrase du cabinet, qui se vouvoie (relecture du 12/12/2026 : « Autorise …, puis réessaie ») ; le client a la sienne,
+    // tirée de la cause (lib/ouvertureDeMesPieces.ts).
+    expect(r.ok === false && r.message).toMatch(/Autorisez .*réessayez/)
     expect(r.ok === false && r.cause).toBe('bloquee')
   })
 

@@ -155,7 +155,7 @@ export function confirmationDeLaPublication(
       lecteurs.length === 0
         ? 'Aucun accès de ce dossier ne porte la case « Documents » : personne ne le lira tant que vous ne la cochez pas sur un accès (onglet Accès client).'
         : `Le liront, dans leur espace : ${lecteurs.join(', ')} — les accès qui portent la case « Documents ». Leur première ouverture se date.`,
-      'Un document publié ne se modifie pas : pour le corriger, retire-le et publie le bon.',
+      'Un document publié ne se modifie pas : pour le corriger, retirez-le et publiez le bon.',
     ],
     bouton: 'Déposer et publier',
   }
@@ -166,7 +166,7 @@ export function confirmationDuRetrait(document: DocumentDuCabinet, nombreDOuvert
   return {
     titre: `Retirer ${documentDit(document)}`,
     paragraphes: [
-      'Les accès « Documents » ne le liront plus. Le retrait ne se défait pas : pour le remettre, publie-le de nouveau.',
+      'Les accès « Documents » ne le liront plus. Le retrait ne se défait pas : pour le remettre, publiez-le de nouveau.',
       nombreDOuvertures === null
         ? 'Le fichier, la ligne et la preuve de ses ouvertures restent au dossier.'
         : nombreDOuvertures === 0

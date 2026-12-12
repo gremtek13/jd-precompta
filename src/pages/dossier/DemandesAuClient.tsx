@@ -283,7 +283,7 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
                               Réponse du {formatDate(r.ecrite_le)}
                               {r.texte !== null && <> : <span style={{ whiteSpace: 'pre-wrap' }}>{r.texte}</span></>}
                               {/* Sans texte, le fichier joint suit la date d'un tiret : « Toi, le 20/10/2026 Fichier joint » se lisait d'une traite. */}
-                              {joint !== null && <>{r.texte === null ? ' — ' : ' '}<span className="muted">{joint}</span></>}
+                              {joint !== null && <>{r.texte === null ? ' — ' : ' '}<span className="muted nom-fichier">{joint}</span></>}
                               {depot !== null && (
                                 <> <button type="button" className="btn btn-outline btn-sm"
                                   onClick={() => { void ouvrirLeDepot(depot.storage_path) }}>Ouvrir</button></>

@@ -58,6 +58,16 @@ const faux = vi.hoisted(() => ({
   majSansEffet: false,
   // La relecture des documents laissée en attente : la fenêtre entre la réponse d'une écriture et sa relecture.
   relectureRetenue: false,
+  // LES PIÈCES QUI DÉSIGNENT UN CHEMIN (relecture du 12/12/2026) : la pièce née de « C'est une facture » reprend le chemin du
+  // document ; `comptePiecesRefuse` rend leur compte illisible.
+  pieces: [] as { id: string; dossier_id: string; storage_path: string }[],
+  comptePiecesRefuse: false,
+  // La liste des documents refusée : rien n'est lu, et rien ne doit s'affirmer ni s'offrir.
+  documentsRefuses: false,
+  // Le total annoncé dépasse les lignes rendues : une lecture partielle QUI rend des lignes.
+  compteEnPlus: false,
+  // La session qui ne se relit plus (expirée, ou une coupure) : `getUser` rend un utilisateur nul.
+  sansSession: false,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -73,6 +83,8 @@ vi.mock('../../lib/supabase', async () => {
     // la table entière, et un faux client qui l'accepterait en silence ne le verrait pas.
     const predicats: ReturnType<typeof predicatEq>[] = []
     let valeurMaj: Partial<DocumentDivers> = {}
+    // Un compte sans lignes (`head: true`) : celui des pièces qui désignent un chemin.
+    let tete = false
     const c: Record<string, unknown> = {}
     // `piece_textes_ocr` est interrogée de DEUX façons : en liste (quels documents ont un texte) et
     // à l'unité (le texte de celui-ci). Rendre la même chose aux deux ferait planter la première sur
@@ -126,13 +138,14 @@ vi.mock('../../lib/supabase', async () => {
       }
       if (table === 'documents_divers') {
         if (faux.relectureRetenue) return new Promise(() => {})
+        if (faux.documentsRefuses) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
         const lignes = filtrer(faux.documents, predicats)
         const demande = fin - debut + 1
         const taille = faux.plafond == null ? demande : Math.min(demande, faux.plafond)
         return Promise.resolve({
           data: lignes.slice(debut, debut + taille),
           error: null,
-          count: lignes.length,
+          count: lignes.length + (faux.compteEnPlus ? 1 : 0),
         })
       }
       if (table === 'piece_textes_ocr') {
@@ -148,14 +161,22 @@ vi.mock('../../lib/supabase', async () => {
         })
       }
       if (table === 'pieces' && operation === 'insert') {
+        const valeur = faux.inserts[faux.inserts.length - 1]
         return new Promise((resoudre) => {
-          faux.resoudreInsert = () => resoudre({ data: { id: 'piece-creee' }, error: null })
+          faux.resoudreInsert = () => {
+            faux.pieces.push({ id: 'piece-creee', dossier_id: String(valeur.dossier_id), storage_path: String(valeur.storage_path) })
+            resoudre({ data: { id: 'piece-creee' }, error: null })
+          }
         })
+      }
+      if (table === 'pieces' && tete) {
+        if (faux.comptePiecesRefuse) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
+        return Promise.resolve({ data: null, error: null, count: filtrer(faux.pieces, predicats).length })
       }
       return Promise.resolve({ data: [], error: null })
     }
     Object.assign(c, {
-      select: () => c, order: () => c, or: () => c, in: () => c, not: () => c,
+      select: (_colonnes?: string, options?: { head?: boolean }) => { if (options?.head) tete = true; return c }, order: () => c, or: () => c, in: () => c, not: () => c,
       eq: (colonne: string, valeur: unknown) => { predicats.push(predicatEq(colonne, valeur)); return c },
       insert: (valeur: Record<string, unknown>) => { operation = 'insert'; faux.inserts.push(valeur); return c },
       delete: () => { operation = 'delete'; return c },
@@ -182,7 +203,7 @@ vi.mock('../../lib/supabase', async () => {
           },
         }),
       },
-      auth: { getUser: () => Promise.resolve({ data: { user: { id: 'utilisateur-de-test' } } }) },
+      auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) },
     },
   }
 })
@@ -226,6 +247,11 @@ function reinitialiser() {
   faux.majs = []
   faux.majSansEffet = false
   faux.relectureRetenue = false
+  faux.pieces = []
+  faux.comptePiecesRefuse = false
+  faux.documentsRefuses = false
+  faux.compteEnPlus = false
+  faux.sansSession = false
 }
 
 // Dans la coque du panneau de droite, comme dans l'application : la fiche d'un document s'y ouvre, et `usePanneauDroit`
@@ -318,6 +344,21 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     expect(screen.getByText(/conversion annulée pour ne pas le perdre/)).toBeDefined()
   })
 
+  // RELECTURE DU 12/12/2026 : sans session relue, `userData.user!.id` levait dans le gestionnaire du clic — un rejet que
+  // personne n'attendait, et rien de dit.
+  it('sans session relue, rien ne se crée et l’onglet le dit', async () => {
+    reinitialiser()
+    faux.sansSession = true
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+
+    await act(async () => { bouton.click() })
+
+    expect(faux.inserts).toHaveLength(0)
+    expect(faux.suppressions).toBe(0)
+    expect(screen.getAllByText(/votre session n’a pas pu être relue/).length).toBeGreaterThan(0)
+  })
+
   it('ne propose pas de relecture facturée quand la liste des textes déjà lus est illisible', async () => {
     reinitialiser()
     // Une liste vide et une liste illisible rendent le même ensemble vide, et veulent dire le
@@ -328,6 +369,31 @@ describe('DocumentsTab — « C\'est une facture »', () => {
     await screen.findByText(/relancer la lecture repaierait Textract/)
 
     expect(screen.queryByRole('button', { name: /Retrouver le texte lu/ })).toBeNull()
+  })
+
+  // RELECTURE DU 12/12/2026 : sur une liste refusée, l'onglet disait « Aucun document. » sous le bandeau, et offrait la relecture
+  // facturée sur ce qu'il avait lu — le vide ne se dit que d'une liste lue en entier, et une lecture partielle ne commande rien.
+  it('sur une liste des documents lue en partie : ni « Aucun document. », ni relecture facturée', async () => {
+    reinitialiser()
+    faux.documentsRefuses = true
+    rendre()
+    expect(await screen.findByText(/Aucun document ne s’affiche : la liste du dossier n’a pas été lue en entier/)).toBeDefined()
+    expect(screen.queryByText('Aucun document.')).toBeNull()
+  })
+
+  it('sur une liste lue en partie qui rend des documents : la relecture facturée ne s’offre pas', async () => {
+    reinitialiser()
+    faux.compteEnPlus = true
+    rendre()
+    expect(await screen.findByText('facture.pdf')).toBeDefined()
+    expect(screen.queryByRole('button', { name: /Retrouver le texte lu/ })).toBeNull()
+  })
+
+  it('« En savoir plus » vouvoie le cabinet', async () => {
+    reinitialiser()
+    rendre()
+    expect(await screen.findByText(/Reclassez ou convertissez en justificatif/)).toBeDefined()
+    expect(screen.queryByText(/ou convertis en/)).toBeNull()
   })
 
   it('propose la relecture quand la liste, elle, a bien été lue', async () => {
@@ -542,6 +608,41 @@ describe('DocumentsTab — « Supprimer » un document', () => {
     expect(await screen.findByText('Aucun document.')).toBeDefined()
     expect(faux.retraits).toEqual([['dossier-de-test/facture.pdf']])
     expect(screen.queryByText(/n’a pas pu/)).toBeNull()
+  })
+
+  // RELECTURE DU 12/12/2026 : « C'est une facture » crée la pièce sur le chemin du document ; son retrait refusé, l'écran dit
+  // « Retirez-le à la main » — et « Supprimer » retirait alors le fichier de la pièce née.
+  it('garde le fichier qu’une pièce née de « C’est une facture » désigne encore', async () => {
+    reinitialiser()
+    faux.refus = { 'document-a-convertir': 'verrou momentané' }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const convertir = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { convertir.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(await screen.findByText(/Retirez-le à la main/)).toBeDefined()
+    expect(faux.pieces).toHaveLength(1)
+
+    faux.refus = {}
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+
+    expect(await screen.findByText('Aucun document.')).toBeDefined()
+    expect(faux.documents).toEqual([])
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('garde le fichier quand les pièces qui le désignent ne se comptent pas', async () => {
+    reinitialiser()
+    faux.comptePiecesRefuse = true
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    rendre()
+    const supprimer = await screen.findByRole('button', { name: 'Supprimer' })
+
+    await act(async () => { supprimer.click() })
+
+    expect(await screen.findByText('Aucun document.')).toBeDefined()
+    expect(faux.retraits).toEqual([])
   })
 })
 

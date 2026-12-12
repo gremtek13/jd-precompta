@@ -114,6 +114,8 @@ describe('les demandes au client (cabinet)', () => {
     const seconde = screen.getByRole('listitem', { name: 'Demande « Contrat de bail »' })
     expect(within(seconde).getByText('Répondue')).toBeTruthy()
     expect(within(seconde).getByText('Fichier joint : « releve-decembre.pdf ».')).toBeTruthy()
+    // Relecture du 12/12/2026 : le nom joint, choisi par le client, passe à la ligne plutôt que d'élargir la carte.
+    expect(within(seconde).getByText('Fichier joint : « releve-decembre.pdf ».').classList.contains('nom-fichier')).toBe(true)
     const relancer = within(premiere).getByRole('button', { name: 'Relancer à l’écran' })
     act(() => { fireEvent.click(relancer); fireEvent.click(relancer) })
     expect(faux.appels).toEqual([{ nom: 'relancer_demande', args: { p_demande_id: 'dm1' } }])

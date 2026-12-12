@@ -832,7 +832,7 @@ export default function ClientUpload() {
                   return (
                     <Fragment key={d.id}>
                       <tr>
-                        <td data-libelle="Fichier">{d.nomFichier}</td>
+                        <td data-libelle="Fichier" className="nom-fichier">{d.nomFichier}</td>
                         <td data-libelle="Déposé le">{formatDate(d.createdAt)}</td>
                         <td data-libelle="Statut">
                           {!d.traite && d.label === 'Analyse en cours…'

@@ -97,6 +97,18 @@ describe('ce que nomment les confirmations', () => {
     expect(confirmationDuRetrait(document({}), null).paragraphes.join(' ')).not.toContain('Personne')
   })
 
+  // RELECTURE DU 12/12/2026 : deux confirmations du CABINET disaient « retire-le et publie le bon », « publie-le de nouveau »
+  // — l'impératif tutoyé, que le garde des pronoms ne voit pas (NEUF-Q4 (A) : le cabinet se vouvoie).
+  it('publier et retirer vouvoient le cabinet, jusqu’à l’impératif', () => {
+    const textes = [
+      ...confirmationDeLaPublication({ titre: 'Liasse 2025', nature: 'liasse', exercice: 2025 }, 'liasse.pdf', []).paragraphes,
+      ...confirmationDuRetrait(document({}), 0).paragraphes,
+    ]
+    for (const t of textes) expect(t, t).not.toMatch(/\b(retire|publie)-le\b|\bpublie le\b/)
+    expect(textes.join(' ')).toContain('retirez-le et publiez le bon')
+    expect(textes.join(' ')).toContain('publiez-le de nouveau')
+  })
+
   it('clore nomme la demande et le motif ; « remplacée » dit d’ouvrir la suivante', () => {
     const c = confirmationDeLaCloture({ objet: 'Relevé' }, 'remplacee')
     expect(c.titre).toBe('Clore la demande « Relevé »')

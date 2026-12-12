@@ -27,6 +27,8 @@ const faux = vi.hoisted(() => ({
   rejeterHashs: null as null | ((e: unknown) => void),
   // Ce que rend l'import d'un fichier : un import réussi, sauf mention contraire.
   resultat: { statut: 'ok', message: 'Importé' } as Record<string, unknown>,
+  // La session qui ne se relit plus : `getUser` rend un utilisateur nul.
+  sansSession: false,
 }))
 
 // Ce que la fenêtre écarte au choix se juge par les VRAIES bornes du seau (lib/bornesStockage.ts, ligne 22.6).
@@ -51,7 +53,7 @@ vi.mock('../../lib/importFichiers', () => ({
 vi.mock('../../lib/refusDesBordereauxLecture', () => ({ bordereauDansLeFichier: () => Promise.resolve(false) }))
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { auth: { getUser: () => Promise.resolve({ data: { user: { id: 'utilisateur-de-test' } } }) } },
+  supabase: { auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) } },
 }))
 
 async function monterAvecUnFichier() {
@@ -221,5 +223,29 @@ describe('AjouterDocumentsModal — ce que la lecture n’a pas rendu', () => {
     await screen.findByText('En attente — plus de 10 Mo : sera déposé sans être lu — mieux vaut le scinder')
     expect(screen.getAllByText('En attente')).toHaveLength(1)
     expect(faux.importer).not.toHaveBeenCalled()
+  })
+})
+
+// RELECTURE DU 12/12/2026 : sans session relue, `userData.user!.id` levait pour chaque fichier, et chaque ligne disait en anglais
+// « Cannot read properties of null » ; et le nom d'un fichier long, sans espace, élargissait le tableau de la fenêtre.
+describe('AjouterDocumentsModal — la session et le nom d’un fichier', () => {
+  it('sans session relue, rien ne part et la fenêtre le dit en français', async () => {
+    faux.sansSession = true
+    try {
+      const bouton = await monterAvecUnFichier()
+      await act(async () => { bouton.click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(faux.importer).not.toHaveBeenCalled()
+      expect(screen.getByText(/votre session n’a pas pu être relue/)).toBeTruthy()
+      expect(screen.queryByText(/Cannot read|seule la lecture des empreintes/)).toBeNull()
+    } finally {
+      faux.sansSession = false
+    }
+  })
+
+  it('le nom d’un fichier porte `.nom-fichier`', async () => {
+    await monterAvecUnFichier()
+    const cellule = screen.getAllByText('facture.pdf').find((e) => e.closest('td') !== null)
+    expect(cellule?.closest('td')?.classList.contains('nom-fichier')).toBe(true)
   })
 })
