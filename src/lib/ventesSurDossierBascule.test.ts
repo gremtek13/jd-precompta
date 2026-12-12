@@ -351,8 +351,9 @@ describe('les essais qui cochent « Ventes »', () => {
     // signeEtChronologieALaValidation.sql (02/12/2026, FACT2-Q3 et Q4) : le client et le chef portent « Ventes » sur V, inséré basculé.
     // remisesDesLignes.sql (08/12/2026, RL1, préparée 42) : le client porte « Ventes » sur DV, un dossier jetable inséré basculé.
     // factureDejaPayee.sql (10/12/2026, MANQ2-Q1, préparée 44) : le client porte « Ventes » sur DV, un dossier jetable inséré basculé.
+    // dateDEmissionExigee.sql (12/12/2026, DATEEM, préparée 45) : le client porte « Ventes » sur DV, un dossier jetable inséré basculé.
     expect(ecrivent).toEqual([
-      'acomptesDesDevis.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dernierChangementDeRib.sql', 'devis.sql',
+      'acomptesDesDevis.sql', 'adresseDuClientExigee.sql', 'apercuFactureElectronique.sql', 'articles.sql', 'auteurDesConnexions.sql', 'banqueClient.sql', 'batterieEncaissements.mjs', 'caisse.sql', 'citationsEntreDossiers.sql', 'codesDesClients.sql', 'contacts.sql', 'dateDEmissionExigee.sql', 'dernierChangementDeRib.sql', 'devis.sql',
       'devisCitentUnContact.sql', 'dossiersAuRibAConfirmer.sql', 'droitsAcces.sql', 'ecrituresVentesFacturees.sql', 'encaissementsDesReprises.sql', 'envoiDesDevis.sql', 'etatFactureElectronique.sql',
       'exemplairesDesFactures.sql', 'factureDejaPayee.sql', 'factureInternationale.sql', 'factures.sql', 'facturesImportees.sql', 'ibanHorsDesParametres.sql', 'importContacts.sql', 'logoDesFactures.sql', 'logoDesFacturesSuppression.sql',
       'mentionsFigees.sql', 'montantsEtTauxALaValidation.sql', 'numerotationContinue.sql', 'objetsDAilleurs.sql', 'originalDUnImport.sql', 'originauxDesImports.sql', 'parametresFacturation.sql', 'pieceDUneFactureReprise.sql', 'piecesJointesEcartees.sql', 'relanceDesDemandesParEmail.sql', 'relancesDesFactures.sql', 'remisesDesLignes.sql', 'reprisesAuClient.sql', 'rls.sql',

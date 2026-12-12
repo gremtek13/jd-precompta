@@ -1,6 +1,7 @@
 -- LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION, EN BASE (MANQ2-Q1 (A), réponse du cabinet : « une case cochée par celui qui valide,
--- figée avec la facture » ; docs/conceptions/69-facture-deja-payee.md). Migration PRÉPARÉE n° 44, pas appliquée : elle ne dépend
--- d'aucune autre préparée. Le récit : HISTORIQUE.md, « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) » ;
+-- figée avec la facture » ; docs/conceptions/69-facture-deja-payee.md). Migration PRÉPARÉE n° 44, pas appliquée : elle se colle
+-- APRÈS la n° 45 (`date_d_emission_exigee`, DATEEM), dont elle reprend le corps d'`enregistrer_facture` (voir « L'ORDRE AVEC LA
+-- N° 45 », plus bas). Le récit : HISTORIQUE.md, « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) » ;
 -- son essai : supabase/essais/factureDejaPayee.sql (rejoué en production une fois la migration en base ; avant, sa seule ligne
 -- « EN ATTENTE ») ; son retour :
 -- supabase/preparees/retour/20261210180100_retour_facture_deja_payee.sql. Le module qui redit ses refus, et le drapeau qui
@@ -20,7 +21,8 @@
 --      fige toute colonne d'une facture validée hors de trois qu'elle nomme : la case se fige avec la facture, sans garde de plus ;
 --   2. la contrainte `factures_emises_deja_payee_d_une_facture` : un avoir ne la porte pas, pour tout auteur (l'API du cabinet, la
 --      restauration du super-administrateur) ;
---   3. `enregistrer_facture` REMPLACÉE, quatre ajouts et rien d'autre : la forme de la case (vrai, faux, ou absente) et l'avoir
+--   3. `enregistrer_facture` REMPLACÉE — le corps que la n° 45 pose —, quatre ajouts et rien d'autre : la forme de la case (vrai,
+--      faux, ou absente) et l'avoir
 --      qui la porterait, jugés avant toute écriture ; la case insérée avec la facture créée (fausse sans clé) ; sur un brouillon,
 --      changée seulement si le document la PORTE (`?`, la règle des mentions) — le formulaire d'hier ne l'envoie pas ; et, à
 --      chaque enregistrement, sur la facture telle qu'elle est écrite, le refus d'une facture qui reprend un acompte et se dirait
@@ -32,6 +34,17 @@
 -- À COLLER : le corps d'`enregistrer_facture` porte le mot qui retire (le remplacement complet des lignes d'un brouillon), que
 -- l'outil retient. Aucune barre oblique inverse. e7a (`facture_internationale`), qui remplace aussi `enregistrer_facture`, se
 -- reprendra sur le corps de celle-ci si elle passe après (sa garde de tête le refuse sinon).
+--
+-- L'ORDRE AVEC LA N° 45 (`date_d_emission_exigee`, supabase/preparees/20261212090000_date_d_emission_exigee.sql ; DATEEM,
+-- 12/12/2026). Les deux remplacent `enregistrer_facture`. Écrite le 10/12/2026 sur le corps de production (md5 07cc68ea…, celui
+-- de la 311 `remises_des_lignes`), la 44 a été reprise le 12/12/2026 sur celui que la 45 pose (md5 96f33f30…) : les mêmes
+-- quatre ajouts, la date d'émission lue par `date_d_emission_a_enregistrer`, la fonction neuve de la 45. Elles se collent donc
+-- dans cet ordre, la 45 puis la 44 : la 45 corrige un défaut de la production (la facture validée sans date, datée du jour du
+-- serveur) et n'attend que DATEEM-Q1, la 44 attend MANQ2Q1-Q1 à Q5 ; l'ordre inverse se refuse des deux côtés, rien d'écrit — la
+-- garde de tête de la 44 devant le corps de production ou sans la fonction de la date, celle de la 45 devant un autre corps que
+-- celui de production. Une migration ne pose qu'un corps : aucune garde ne peut accepter les deux corps de départ et poser le
+-- bon sur chacun (une fonction ne se crée pas dans un bloc `do`, creationsDansLesBlocs.test.ts). Le retour de la 45 se refuse
+-- tant que la 44 est en base (son corps appelle la fonction de la date) : la 44 se retire la première.
 
 do $garde$
 declare
@@ -46,8 +59,16 @@ begin
                    and t.tgenabled = 'O' and t.tgfoid = 'public.garder_factures_validees()'::regprocedure) then
     raise exception 'facture_deja_payee : la garde du gel des factures validées (factures_emises_figees) n''est pas en place : relire la migration.';
   end if;
+  -- L'ordre (DATEEM, 12/12/2026) : la 44 part du corps qu'a posé la 45 ; sur le corps de production d'avant elle (07cc68ea…, celui
+  -- de la 311, nommé ici pour s'y refuser) ou sans la fonction de la date, elle se refuse — coller la 45 d'abord.
+  if to_regprocedure('public.date_d_emission_a_enregistrer(jsonb, boolean)') is null
+     or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+          where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)'))
+        = '07cc68ea0b2bf9e719ffc3bc4e4c1931' then
+    raise exception 'facture_deja_payee se colle après date_d_emission_exigee (n° 45), dont elle reprend le corps d''enregistrer_facture : coller d''abord celle-là.';
+  end if;
   select string_agg(f.nom, ', ') into v_f from (values
-    ('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)', '07cc68ea0b2bf9e719ffc3bc4e4c1931'),
+    ('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)', '96f33f30858b030d829d1442651a2d6a'),
     ('public.garder_factures_validees()', 'd79a5f95f74afe0077049c4b2531ebe3')
   ) as f(nom, empreinte)
   where (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure(f.nom)) is distinct from f.empreinte;
@@ -146,7 +167,9 @@ begin
     raise exception 'Un avoir ne se dit pas déjà payé : la case « déjà payée » est celle d’une facture.' using errcode = '22023';
   end if;
 
-  v_date_emission := coalesce(nullif(p_facture->>'date_emission', '')::date, current_date);
+  -- DATEEM (préparée 45) : la date d'émission que le document porte ; sans elle, refusée à la validation, le jour de Paris
+  -- pour un brouillon (date_d_emission_a_enregistrer).
+  v_date_emission := public.date_d_emission_a_enregistrer(p_facture, p_valider);
 
   if p_facture_id is null and p_facture->>'type' = 'avoir' then
     -- L'AVOIR. Il se crée validé : un avoir en attente n'a pas de sens, la correction est décidée quand on la fait.
@@ -915,7 +938,7 @@ begin
                       and c.conname = 'factures_emises_deja_payee_d_une_facture' and c.convalidated)
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
           where p.oid = 'public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)'::regprocedure)
-        is distinct from 'edb2b64576f3ee368f7614e7367dd082' then
+        is distinct from 'ff8f1dd6c498b3c88c4b7163af77bda8' then
     raise exception 'Garde de fin : la migration facture_deja_payee n''est pas en place comme écrite.';
   end if;
 end

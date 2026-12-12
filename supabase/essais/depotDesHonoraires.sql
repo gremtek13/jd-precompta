@@ -190,8 +190,10 @@ begin
   r := pg_temp.essayer(membre, format('select count(*)::text from factures_emises where id = %L and statut = ''validee'' and mentions_figees', f1));
   perform pg_temp.noter(14, 'la facture à déposer est validée et a figé ses mentions', 'OK:1', r);
 
-  -- L'avoir avant sa facture.
-  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -50, "montant_tva": -10, "montant_ttc": -60}'::jsonb,
+  -- L'avoir avant sa facture. Daté du jour à Paris, comme la facture qu'il corrige : une validation sans date se refuse depuis
+  -- DATEEM (préparée 45).
+  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -50, "montant_tva": -10, "montant_ttc": -60}'::jsonb
+           || jsonb_build_object('date_emission', (now() at time zone 'Europe/Paris')::date),
          '[{"designation": "Geste", "quantite": -1, "prix_unitaire_ht": 50, "taux_tva": 20, "unite": "C62", "nature": "services"}]'::jsonb, true)$q$, k, f1));
   select id into a1 from factures_emises where facture_origine_id = f1 and type = 'avoir';
   perform pg_temp.noter(15, 'un avoir partiel de la facture de janvier se valide', 'OK:', r || case when a1 is null then ' (introuvable)' else '' end);
