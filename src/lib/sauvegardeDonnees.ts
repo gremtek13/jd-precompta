@@ -162,6 +162,7 @@ type Ligne = Record<string, unknown>
 //    ceci près qu'elle rassure.
 async function lireToutesLesLignes(
   table: string,
+  colonnes: string,
   filtrer: (requete: ReturnType<typeof requeteDeBase>) => ReturnType<typeof requeteDeBase>,
 ): Promise<Ligne[]> {
   const tri = clePrimaire(table)
@@ -169,7 +170,7 @@ async function lireToutesLesLignes(
   let annonce: number | null = null
 
   for (let debut = 0; ; debut += TAILLE_PAGE) {
-    let requete = filtrer(requeteDeBase(table))
+    let requete = filtrer(requeteDeBase(table, colonnes))
     for (const colonne of tri) requete = requete.order(colonne) as typeof requete
     const { data, error, count } = await requete.range(debut, debut + TAILLE_PAGE - 1)
     if (error) throw error
@@ -205,8 +206,11 @@ async function lireToutesLesLignes(
   return lignes
 }
 
-function requeteDeBase(table: string) {
-  return supabase.from(table).select('*', { count: 'exact' })
+// Les colonnes, toujours nommées par l'appelant : `*` pour les lignes d'un dossier, que la sauvegarde emporte entières ; la seule
+// clé pour une table que la restauration ne fait que CONSULTER. `cabinets` refuse `*` à un connecté depuis
+// `plafonds_hors_du_client` (OPT1-Q3, 245, 20/11/2026) : sa vérification par `*` arrêtait toute restauration (relevé le 12/12/2026).
+function requeteDeBase(table: string, colonnes: string) {
+  return supabase.from(table).select(colonnes, { count: 'exact' })
 }
 
 // Lit les lignes d'une table selon le chemin déclaré pour elle. Le `switch` est exhaustif par
@@ -220,16 +224,16 @@ async function lireSelonChemin(
 ): Promise<Ligne[]> {
   switch (chemin.acces) {
     case 'le_dossier':
-      return lireToutesLesLignes(table, (r) => r.eq('id', dossierId))
+      return lireToutesLesLignes(table, '*', (r) => r.eq('id', dossierId))
 
     case 'direct':
-      return lireToutesLesLignes(table, (r) => r.eq('dossier_id', dossierId))
+      return lireToutesLesLignes(table, '*', (r) => r.eq('dossier_id', dossierId))
 
     case 'partage':
       // Les lignes du dossier ET celles partagées par tout le cabinet (`dossier_id` nul). Un `eq`
       // seul écarterait les secondes sans le dire — c'est ce qui rendait zéro catégorie sur les
       // données réelles, alors que toutes les pièces catégorisées en pointaient une.
-      return lireToutesLesLignes(table, (r) => r.or(`dossier_id.eq.${dossierId},dossier_id.is.null`))
+      return lireToutesLesLignes(table, '*', (r) => r.or(`dossier_id.eq.${dossierId},dossier_id.is.null`))
 
     case 'par_parent': {
       // Les identifiants sont ceux du parent DÉJÀ LU : le plan garantit qu'il l'a été avant (voir
@@ -241,7 +245,7 @@ async function lireSelonChemin(
       const lignes: Ligne[] = []
       for (let i = 0; i < identifiants.length; i += TAILLE_TRANCHE_IN) {
         const tranche = identifiants.slice(i, i + TAILLE_TRANCHE_IN)
-        lignes.push(...(await lireToutesLesLignes(table, (r) => r.in(chemin.colonne, tranche))))
+        lignes.push(...(await lireToutesLesLignes(table, '*', (r) => r.in(chemin.colonne, tranche))))
       }
       return lignes
     }
@@ -528,7 +532,7 @@ export async function restaurerSauvegarde(
     // paginée est plafonnée par PostgREST sans le dire. Ici le plafond ferait refuser une
     // restauration parfaitement valide — l'erreur va du bon côté, mais un refus qu'on ne s'explique
     // pas finit par être contourné, et c'est alors le contrôle entier qu'on perd.
-    const presentes = await lireToutesLesLignes(externe.parent, (r) => r.in(cle[0], externe.valeurs))
+    const presentes = await lireToutesLesLignes(externe.parent, cle[0], (r) => r.in(cle[0], externe.valeurs))
     const presents = new Set(presentes.map((l) => String(l[cle[0]])))
     for (const attendu of externe.valeurs) {
       if (!presents.has(attendu)) {
@@ -543,7 +547,7 @@ export async function restaurerSauvegarde(
   if (communesSauvegardees.length > 0) {
     let lecture: LectureDesCategoriesCommunes
     try {
-      lecture = { lue: true, lignes: await lireToutesLesLignes('categories', (r) => r.is('dossier_id', null)) }
+      lecture = { lue: true, lignes: await lireToutesLesLignes('categories', '*', (r) => r.is('dossier_id', null)) }
     } catch (e) {
       lecture = { lue: false, raison: messageErreur(e, 'la base n’a pas répondu').replace(/^Sauvegarde refusée : /, '') }
     }
@@ -589,7 +593,7 @@ export async function restaurerSauvegarde(
       let aEcrire = etape.lignes
       let partageesEcritesDeLEtape = 0
       if (partagees.length > 0) {
-        const dejaEnBase = await lireToutesLesLignes(etape.table, (r) => r.is('dossier_id', null))
+        const dejaEnBase = await lireToutesLesLignes(etape.table, '*', (r) => r.is('dossier_id', null))
         const presentes = new Set(dejaEnBase.map((l) => identiteLigne(etape.table, l)))
         const conservees = partagees.filter((l) => presentes.has(identiteLigne(etape.table, l)))
         resultat.partageesConservees += conservees.length

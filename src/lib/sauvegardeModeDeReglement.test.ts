@@ -42,7 +42,10 @@ describe('le mode de règlement d’un mouvement, dans la sauvegarde et la resta
   })
 
   it('la table se lit entière, et le plan ne nomme ni la colonne ni son drapeau : le même dans les deux états', () => {
-    expect(DONNEES).toContain("supabase.from(table).select('*', { count: 'exact' })")
+    // Les colonnes se passent depuis le 12/12/2026 (la vérification de `cabinets` par sa seule clé) ;
+    // une table du dossier se lit toujours par `*`.
+    expect(DONNEES).toContain("supabase.from(table).select(colonnes, { count: 'exact' })")
+    expect(DONNEES).toContain("lireToutesLesLignes(table, '*', (r) => r.eq('dossier_id', dossierId))")
     const code = SAUVEGARDE.replace(/\/\/[^\n]*/g, '')
     expect(code).not.toMatch(/mode_reglement|MODE_DE_REGLEMENT_PREVU/)
   })

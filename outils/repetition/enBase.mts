@@ -19,7 +19,11 @@
 // (2) les préalables de l'écran (lib/prealablesValidation.ts) et la réponse de `valider_exercice` concordent ; (3) le FEC
 // relu des colonnes figées = le FEC composé avant la validation (ValidDate mise à part), l'empreinte vérifiée par
 // `verifier_exercice_valide`, les tables figées refusant 2025 et acceptant 2026 ; (4) l'ouverture de 2026 = la clôture de
-// 2025, 512 compris ; (5) la sauvegarde, la suppression et la restauration (`--sans-restauration` les saute) ; (6) le temps
+// 2025, 512 compris ; (5) la sauvegarde, la suppression et la restauration par le TypeScript de l'application (`exporterDossier`,
+// `restaurerSauvegarde`, `verifierRestauration`, branchés sur la réplique par le PostgREST de poche, postgrestDePoche.mts ;
+// `--restauration-sql` joue le double SQL d'hier, `--sans-restauration` saute tout), trois sauvegardes fautives refusées d'avance
+// (302, 308, 310) et, sans ce refus, arrêtées par la base en cours de route (13f) ; `--sortie-validee` sort un bien en 2025, avant la
+// validation, et éprouve après la restauration la sortie et le bien revenus figés (9s, 13e) ; (6) le temps
 // de `valider_exercice`. Et, sauf `--sans-libres` (10L, 12L) : trois écritures libres de l'expert-comptable composées par
 // lib/ecritureLibre.ts et passées par `enregistrer_ecriture_libre` — sous un poste, rattachée avec son extourne, hors de la
 // 2035 —, quatre saisies que le module refuse confrontées aux refus de la base, la 2035 et le FEC avec elles, la validation,
@@ -68,13 +72,13 @@ import { AUCUNE_PIECE_CITEE } from '../../src/lib/facturesSources'
 import { calculerDeclaration2035 } from '../../src/lib/declaration2035'
 import { valeursDesCases, arrondirPourFormulaire } from '../../src/lib/cases2035'
 import { AUCUNE_SAISIE_2035 } from '../../src/lib/saisies2035'
-import { concordance2035, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
+import { concordance2035, sortiesDeLaConcordance, SORTIES_ABSENTES_DE_LA_CONCORDANCE } from '../../src/lib/concordance2035'
 import { prealablesDeValidation, type ChampsBncDeLaValidation } from '../../src/lib/prealablesValidation'
 import { CHAMPS_BNC_EXPORTES } from '../../src/lib/champsBncExportes'
 import { ventesDeLaChecklist } from '../../src/lib/ventesDeLaChecklist'
 import { INVENTAIRE_SANS_OBJET } from '../../src/lib/inventaireDeLaValidation'
 import { AUCUNE_CONSERVATION } from '../../src/lib/departDuClient'
-import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from '../../src/lib/sortiesDeLaValidation'
+import { CONDITIONS_DES_SORTIES_SANS_OBJET, sortiesDeLaValidation, type ConditionsDesSorties } from '../../src/lib/sortiesDeLaValidation'
 import { ECRITURES_LIBRES_ABSENTES, type EcrituresLibresDesExports, type EcritureLibreDeLEtat } from '../../src/lib/ecrituresLibresDesExports'
 import {
   composerEcrituresLibres, ecritureLibrePourLaBase, propositionDeLaRegle, refusDeLEcritureLibre, type ContexteDEcritureLibre, type SaisieDEcritureLibre,
@@ -88,14 +92,19 @@ import { demandeDeValidation, instantane2035 } from '../../src/lib/validationExe
 import { aujourdHuiAParis } from '../../src/lib/format'
 import { estLignePartagee, identiteLigne, planExportDossier, planReinsertion } from '../../src/lib/sauvegarde'
 import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '../../src/lib/categoriesCommunesALaRestauration'
-import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
+import { SORTIES_ABSENTES, type SortiesDuRegistre } from '../../src/lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
 import type { SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
 import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
 import { compteDeLaNature } from '../../src/lib/ecrituresDeLaSortie'
-import { ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
+import { ECRITURES_DES_SORTIES_PREVUES, ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
 import { partDUsageMixte } from '../../src/lib/partNonDeductible'
+import { exporterDossier, restaurerSauvegarde, verifierRestauration } from '../../src/lib/sauvegardeDonnees'
+import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } from '../../src/lib/compteAuPlanGeneral'
+import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from '../../src/lib/registreSansPartPersonnelle'
+import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
+import { brancherLaPoche } from './postgrestDePoche.mts'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -490,11 +499,50 @@ function moteurs(lu: Lu) {
   }
 }
 
+// ── 9s. La sortie d'un bien en 2025, avant la validation (`--sortie-validee`) ──────────────────────────────────────────
+// Le bien acquis par une pièce sort du registre le 30 septembre 2025 (une cession) : sa dotation de 2025 ne s'écrit pas (l'écriture
+// de la sortie la porte jusqu'à la veille, 312), l'écriture de la sortie s'écrit par sa fonction, et l'écran de Clôture comme la 2035,
+// la concordance et les préalables reçoivent la sortie lue (le filet de la validation, 313, la juge en base). L'exercice validé porte
+// alors une sortie : la garde de la sortie (301) la refuserait pour tout auteur, super-administrateur compris ; la restauration (13)
+// ne passe que parce que `exercices_valides` se réinsère après elle, et le bien sorti reste figé (314). Sans l'option, l'année d'hier.
+const SORTIE_VALIDEE = args.includes('--sortie-validee')
+/** Le plan de l'année tirée et les rôles de la sortie (657, 757, 462), que l'écran lit du catalogue. */
+const PLAN_DES_SORTIES = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
+/** Le modèle de l'année tirée sous ce plan : celui que l'écran lit en base porte les rôles de la sortie (312). */
+const MODELE_DES_SORTIES = { ...MODELE, plan: PLAN_DES_SORTIES }
+let SORTIES_DU_REGISTRE: SortiesDuRegistre = SORTIES_ABSENTES
+let CONDITIONS_DES_SORTIES: ConditionsDesSorties = CONDITIONS_DES_SORTIES_SANS_OBJET
+const SORTIE_DE_2025 = `${RUN}-0000-4000-8063-000000002025`
+let BIEN_SORTI: string | null = null
+if (SORTIE_VALIDEE) {
+  const lu = lire()
+  const bien = lu.immobilisations.find((b) => b.piece_id !== null)!
+  BIEN_SORTI = bien.id
+  const sortie: SortieEnBase = {
+    id: SORTIE_DE_2025, dossier_id: DOSSIER, immobilisation_id: bien.id, nature: 'cession', date_sortie: `${ANNEE}-09-30`,
+    prix: 800, quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: '',
+  }
+  const etatSortie = etatDeLaSortieEcrite({
+    sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu.natures.map((n) => [n.id, n]))), mode: MODELE.mode,
+    ouverture: OUVERTURE, aujourdhui: FIN, plan: PLAN_DES_SORTIES, lignesDesSorties: [], dotationsDuBien: [],
+  })
+  const lignesDeLaSortie = ecrituresAEnvoyer(etatSortie)
+  if (lignesDeLaSortie === null) throw new Error(`9s. la sortie de ${ANNEE} ne se compose pas : ${JSON.stringify(etatSortie)}`)
+  bilan(`9s. la sortie de « ${bien.libelle} » le ${sortie.date_sortie}`, jouer([
+    { tag: 'sortie', corps: `insert into sorties_d_immobilisations (id, dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur, quote_part_denominateur, annees_sous_bareme) values ('${sortie.id}', '${DOSSIER}', '${bien.id}', 'cession', '${sortie.date_sortie}', ${sortie.prix}, 1, 1, '{}')` },
+    { tag: 'écriture de la sortie', corps: `perform ecrire_sortie_d_immobilisation('${sortie.id}', ${js(lignesDeLaSortie)})` },
+  ]))
+  console.log(`  ${lignesDeLaSortie.length} ligne(s) : ${lignesDeLaSortie.map((l) => `${l.compte} ${l.sens} ${l.montant}`).join(', ')}`)
+  SORTIES_DU_REGISTRE = { etat: 'lues', sorties: [sortie] }
+  CONDITIONS_DES_SORTIES = { etat: 'lues', conditions: { debutActivite: null, recettes: new Map(), motif: null } }
+}
+
 // ── 9. Les dotations et le forfait kilométrique ─────────────────────────────────────────────────────────────────────
 {
   const lu = lire()
   bilan('9. les dotations et le forfait', jouer([
-    ...lu.immobilisations.filter((b) => !(SANS.has('dotation-non-ecrite') && b.piece_id === null)).map((b) => ({ tag: `dotation ${b.libelle} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE}, ${js(ecritureDeLaDotation(b, lu.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE, OUVERTURE, PLAN))})` })),
+    ...lu.immobilisations.filter((b) => !(SANS.has('dotation-non-ecrite') && b.piece_id === null) && b.id !== BIEN_SORTI).map((b) => ({ tag: `dotation ${b.libelle} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE}, ${js(ecritureDeLaDotation(b, lu.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE, OUVERTURE, PLAN))})` })),
     ...lu.vehicules.filter(() => !SANS.has('forfait-non-ecrit')).map((v) => ({ tag: `forfait ${v.id.slice(-6)}`, corps: `perform ecrire_forfait_kilometrique('${v.id}', ${js(ecritureDuForfait(v, MODELE, null) ?? [])})` })),
   ]))
 }
@@ -522,16 +570,16 @@ function champsDuFec(lu: Lu, m: ReturnType<typeof moteurs>): ChampsBncDuFec {
 /** Ce que la carte de validation de Clôture calcule pour un exercice, sur le dossier lu en entier (useClotureDuDossier.ts). */
 function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
   const m = moteurs(lu)
-  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)
+  const declaration = calculerDeclaration2035(an, m.validees, lu.categories, lu.immobilisations, m.comptees, lu.vehicules, false, m.paiements, m.partsReleve, [], PLAN, m.ventes, pourLa2035Pret(m.pourLa2035), m.recettesDeCaisse, lu.ecrituresLibres, SORTIES_DU_REGISTRE, VEHICULES_AU_REEL_ABSENTS)
   const valeurs = valeursDesCases(declaration, AUCUNE_SAISIE_2035).valeurs
   const concordance = concordance2035(declaration, lu.brouillon, {
     piecesValidees: new Set(m.validees.map((x) => x.id)), piecesImmobilisees: new Set(lu.immobilisations.map((i) => i.piece_id ?? '')),
     mouvementsDesVentesFacturees: mouvementsClassesParEncaissements(lu.lignes),
-  }, null, SORTIES_ABSENTES_DE_LA_CONCORDANCE)
+  }, null, SORTIES_DU_REGISTRE.etat === 'lues' ? sortiesDeLaConcordance(SORTIES_DU_REGISTRE, lu.immobilisations, PLAN_DES_SORTIES) : SORTIES_ABSENTES_DE_LA_CONCORDANCE)
   const lectureDesSources = { dossierId: DOSSIER, etat: 'lue' as const, sources: m.sourcesEcritures }
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
-    notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: an + 1, aujourdHui: `${an + 1}-01-20`, modele: MODELE, assujettiTva: false, anneesValidees,
+    notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: an + 1, aujourdHui: `${an + 1}-01-20`, modele: MODELE_DES_SORTIES, assujettiTva: false, anneesValidees,
     lectureIncomplete: null, ecrituresLibres: lu.ecrituresLibres, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
     categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
     cotisations: lu.cotisations, vehicules: lu.vehicules, emprunts: lu.emprunts, aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes as unknown as SoldeReporte[], declarationsTva: [], periodiciteTva: 'mensuelle',
@@ -539,7 +587,7 @@ function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu) {
     piecesCitees: m.ventes.piecesCitees,
     etatsDesVentes: etatsDesVentesFacturees({ sources: m.sourcesEcritures, brouillon: lu.brouillon, mode: MODELE.mode, plan: PLAN, banques: m.banques, anneesValidees, ventesParLesFactures: true }),
     ventesDeLaChecklist: ventesDeLaChecklist(lectureDesSources, null), operationsDeCaisse: m.operationsDeCaisse, champsBnc: champsDeLaValidation(lu),
-    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: SORTIES_SANS_OBJET, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET, concordance,
+    declaration, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION, sorties: sortiesDeLaValidation(SORTIES_DU_REGISTRE, ECRITURES_DES_SORTIES_PREVUES), conditionsDesSorties: CONDITIONS_DES_SORTIES, concordance,
   })
   return { m, declaration, valeurs, etat }
 }
@@ -706,7 +754,7 @@ if (valide.ok) {
     { tag: 'import', corps: `insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) values ('${neuf.id}', '${DOSSIER}', '${COMPTE_BANCAIRE}', '${neuf.date}', '${neuf.libelle}', ${neuf.montant}, 'non_rapprochee', 'releve-${ANNEE + 1}-01.csv')` },
     { tag: 'affectation', corps: `perform affecter_mouvement_bancaire('${neuf.id}', '${loyer.id}', ${js(ecritureDuMouvement(neuf, loyer.compte_comptable!, null, PLAN))}, null)` },
     // Et les dotations de 2026, que l'écran de 2026 réclamerait : l'ouverture d'un exercice suivant, au bout de son année.
-    ...apres.immobilisations.map((b) => ({ tag: `dotation ${ANNEE + 1} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE + 1}, ${js(ecritureDeLaDotation(b, apres.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE + 1, OUVERTURE, PLAN))})` })),
+    ...apres.immobilisations.filter((b) => b.id !== BIEN_SORTI).map((b) => ({ tag: `dotation ${ANNEE + 1} ${b.id.slice(-6)}`, corps: `perform ecrire_dotation_amortissement('${b.id}', ${ANNEE + 1}, ${js(ecritureDeLaDotation(b, apres.natures.find((n) => n.id === b.nature_id)!.compte_immobilisation!, ANNEE + 1, OUVERTURE, PLAN))})` })),
   ]))
 
   // ── 12L. Les écritures libres après la validation : une saisie dans l'exercice figé, la contre-passation d'une figée ──────
@@ -757,7 +805,8 @@ const AVEC_NEUVES = !args.includes('--sans-neuves')
 if (valide.ok && AVEC_NEUVES) {
   const an = ANNEE + 1
   const lu = lire()
-  const bien = lu.immobilisations.find((b) => b.piece_id !== null)!
+  // Le bien sorti en 2025 (`--sortie-validee`) ne sort pas deux fois : la sortie de 2026 prend alors l'autre bien, le repris.
+  const bien = lu.immobilisations.find((b) => b.id !== BIEN_SORTI && (BIEN_SORTI !== null || b.piece_id !== null))!
   const sortie: SortieEnBase = {
     id: `${RUN}-0000-4000-8063-000000000001`, dossier_id: DOSSIER, immobilisation_id: bien.id, nature: 'cession', date_sortie: `${an}-06-30`,
     prix: 500, quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
@@ -810,8 +859,9 @@ if (valide.ok && AVEC_NEUVES) {
 }
 
 // ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
-// Le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL table par
-// table selon son chemin ; la restauration écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
+// La sauvegarde et la restauration de l'application (lib/sauvegardeDonnees.ts) par le PostgREST de poche, confrontées à leur
+// double SQL : le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL
+// table par table selon son chemin ; le double écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
 // l'union des clés), sous un super-administrateur jetable, dans la base même, déclencheurs compris. Une ligne partagée (une
 // catégorie commune) s'écrit SEULEMENT si sa clé manque, comme `restaurerSauvegarde` (lib/sauvegardeDonnees.ts) : sous les
 // identifiants de la production (REPBASE-Q1), aucune ne s'écrit, et le compte des communes ne bouge pas. Les fichiers du
@@ -836,6 +886,18 @@ if (valide.ok && !args.includes('--sans-restauration')) {
     contenu[table] = JSON.parse(requete(`set role authenticated; select set_config('request.jwt.claims', ${lit(JETON(CHEF))}, false) \\g /dev/null\nselect coalesce(json_agg(x), '[]') from ${table} x where ${filtre}`)) as Record<string, unknown>[]
   }
   const lignesSauvees = Object.values(contenu).reduce((n, l) => n + l.length, 0)
+  // La sauvegarde de l'application (`exporterDossier`, sous le chef du cabinet, par le PostgREST de poche), confrontée table par table
+  // à la lecture SQL ci-dessus : c'est elle que la restauration (13b) et les sauvegardes fautives (13f) reçoivent.
+  brancherLaPoche(adresse!, CHEF)
+  const sauvegarde = await exporterDossier(DOSSIER)
+  const empreinteDe = (table: string, lignes: Record<string, unknown>[]) => createHash('md5').update(lignes
+    .filter((l) => !estLignePartagee(table, l))
+    .map((l) => [identiteLigne(table, l), JSON.stringify(Object.fromEntries(Object.entries(l).sort(([a], [b]) => (a < b ? -1 : 1))))] as const)
+    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([, j]) => j).join('\n')).digest('hex').slice(0, 8)
+  const ecartsDeLExport = [...new Set([...Object.keys(contenu), ...Object.keys(sauvegarde.contenu)])]
+    .filter((t) => empreinteDe(t, contenu[t] ?? []) !== empreinteDe(t, sauvegarde.contenu[t] ?? []))
+  console.log(`13. exporterDossier de l’application : ${Object.values(sauvegarde.contenu).reduce((n, l) => n + l.length, 0)} lignes ; contre la lecture SQL : ${ecartsDeLExport.length === 0 ? 'IDENTIQUE, table par table' : `écarts sur ${ecartsDeLExport.join(', ')}`}`)
+  if (ecartsDeLExport.length > 0) constat(`13. exporterDossier diffère de la lecture SQL : ${ecartsDeLExport.join(', ')}`)
   const plan = planReinsertion(contenu)
   console.log(`13. la sauvegarde : ${lignesSauvees} lignes, ${Object.values(contenu).filter((l) => l.length > 0).length} tables ; tables hors de l'ordre : ${plan.tablesIgnorees.join(', ') || 'aucune'}`)
   // Le refus de l'application devant une catégorie commune qu'elle doublerait (REVUE-Q1), jugé par le même module, AVANT
@@ -856,27 +918,126 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   if (!issuesSuppression.get('suppression')!.ok || requete(`select count(*) from dossiers where id = '${DOSSIER}'`) !== '0') {
     throw new Error('13a. le dossier n’a pas été supprimé : la restauration ne prouverait rien, la répétition s’arrête')
   }
-  const gestes: Geste[] = []
-  plan.etapes.forEach((etape, i) => {
-    const partagees = etape.lignes.filter((l) => estLignePartagee(etape.table, l))
-    const presentes = partagees.length === 0 ? new Set<string>()
-      : new Set((JSON.parse(requete(`select coalesce(json_agg(x), '[]') from ${etape.table} x where dossier_id is null`)) as Record<string, unknown>[]).map((l) => identiteLigne(etape.table, l)))
-    const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l) || !presentes.has(identiteLigne(etape.table, l)))
-    if (aEcrire.some((l) => estLignePartagee(etape.table, l))) console.log(`  ${etape.table} : ${aEcrire.filter((l) => estLignePartagee(etape.table, l)).length} ligne(s) partagée(s) à réinsérer`)
-    const parForme = new Map<string, Record<string, unknown>[]>()
-    for (const l of aEcrire) { const k = JSON.stringify(Object.keys(l).sort()); parForme.set(k, [...(parForme.get(k) ?? []), l]) }
-    let n = 0
-    for (const lot of [...parForme.values()].flatMap((l) => chunk(l, 500))) {
-      gestes.push({ tag: `${i} ${etape.table} ${n++}`, corps: `insert into ${etape.table} (${colonnes(lot)}) select ${colonnes(lot)} from json_populate_recordset(null::${etape.table}, ${js(lot)}::json)` })
+  /** Le double SQL de `restaurerSauvegarde` : le plan de réinsertion, étape par étape, par lots de même forme. */
+  const gestesDeLaRestauration = (c: Record<string, Record<string, unknown>[]>): Geste[] => {
+    const p = planReinsertion(c)
+    const gestes: Geste[] = []
+    p.etapes.forEach((etape, i) => {
+      const partagees = etape.lignes.filter((l) => estLignePartagee(etape.table, l))
+      const presentes = partagees.length === 0 ? new Set<string>()
+        : new Set((JSON.parse(requete(`select coalesce(json_agg(x), '[]') from ${etape.table} x where dossier_id is null`)) as Record<string, unknown>[]).map((l) => identiteLigne(etape.table, l)))
+      const aEcrire = etape.lignes.filter((l) => !estLignePartagee(etape.table, l) || !presentes.has(identiteLigne(etape.table, l)))
+      const parForme = new Map<string, Record<string, unknown>[]>()
+      for (const l of aEcrire) { const k = JSON.stringify(Object.keys(l).sort()); parForme.set(k, [...(parForme.get(k) ?? []), l]) }
+      let n = 0
+      for (const lot of [...parForme.values()].flatMap((l) => chunk(l, 500))) {
+        gestes.push({ tag: `${i} ${etape.table} ${n++} (${lot.length})`, corps: `insert into ${etape.table} (${colonnes(lot)}) select ${colonnes(lot)} from json_populate_recordset(null::${etape.table}, ${js(lot)}::json)` })
+      }
+    })
+    for (const passe of p.secondePasse) for (const v of passe.valeurs) {
+      gestes.push({ tag: `seconde passe ${passe.table} ${v.id}`, corps: `update ${passe.table} set ${passe.colonne} = ${lit(String(v.valeur))} where id = '${v.id}'` })
     }
-  })
-  for (const passe of plan.secondePasse) for (const v of passe.valeurs) {
-    gestes.push({ tag: `seconde passe ${passe.table} ${v.id}`, corps: `update ${passe.table} set ${passe.colonne} = ${lit(String(v.valeur))} where id = '${v.id}'` })
+    return gestes
   }
-  // Toute la restauration d'un seul tenant n'est pas ce que fait l'écran (un appel par lot) : chaque lot dans son bloc, comme
-  // chaque appel de PostgREST dans sa transaction.
-  const issuesRestauration = jouerSous(SUPER, gestes)
-  bilan('13b. la restauration (super-administrateur)', issuesRestauration)
+
+  // 13f. TROIS SAUVEGARDES FAUTIVES (les refus d'avance de 302, 308 et 310). (a) Le TypeScript les refuse avant toute écriture,
+  // le message nommant ce qui est en faute ; (b) sans ce refus, la même réinsertion, jouée dans UNE transaction annulée (la base
+  // n'en garde rien), s'arrête en cours de route, le dossier déjà écrit — ce que le refus d'avance évite. La nature « taxable »
+  // n'est fautive que devant une base SANS 310 (le drapeau levé, l'application ne la refuse plus) : son refus se juge par le module
+  // sous le drapeau baissé, et la base d'avant par le retour de 310 joué dans la transaction annulée.
+  /** La réinsertion sans le refus d'avance, arrêtée au premier refus comme `ecrireParLots`, dans une transaction annulée. */
+  const sansLeRefusDAvance = (c: Record<string, Record<string, unknown>[]>, prelude: string) => {
+    const gestes = gestesDeLaRestauration(c)
+    const corps = gestes.map((g, i) => `do $G$ begin if current_setting('rep.arret', true) = 'oui' then return; end if;\n${g.corps};\nset constraints all immediate;\n`
+      + `raise notice 'OK§${i}§';\nexception when others then perform set_config('rep.arret', 'oui', true); raise notice 'REFUS§${i}§%§%', sqlstate, replace(sqlerrm, E'\\n', ' '); end $G$;`).join('\n')
+    const r = psql(`set client_min_messages = notice;\nbegin;\n${prelude}\nset local role authenticated;\nselect set_config('request.jwt.claims', ${lit(JETON(SUPER))}, true);\n${corps}\n`
+      + `do $D$ begin raise notice 'DOSSIER§%§%', (select count(*) from dossiers where id = '${DOSSIER}'), (select count(*) from pieces where dossier_id = '${DOSSIER}'); end $D$;\nrollback;\n`)
+    if (r.code !== 0) throw new Error(`13f. la transaction annulée ne s'est pas jouée : ${r.erreurs.slice(-800)}`)
+    let ecrites = 0
+    let premier: string | null = null
+    for (const ligne of r.erreurs.split('\n')) {
+      const ok = /NOTICE: {2}OK§(\d+)§/.exec(ligne)
+      if (ok) ecrites += Number(/\((\d+)\)$/.exec(gestes[Number(ok[1])].tag)?.[1] ?? 0)
+      const ko = /NOTICE: {2}REFUS§(\d+)§([^§]*)§(.*)$/.exec(ligne)
+      if (ko && premier === null) premier = `lot « ${gestes[Number(ko[1])].tag} » (${Number(ko[1]) + 1}e sur ${gestes.length}), ${ko[2]} « ${ko[3]} »`
+    }
+    const d = /NOTICE: {2}DOSSIER§(\d+)§(\d+)/.exec(r.erreurs)
+    return { premier, ecrites, dossier: d?.[1] ?? '?', pieces: d?.[2] ?? '?' }
+  }
+  const PIECE_A_PART = `${RUN}-0000-4000-8064-000000000001`
+  const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v)) as T
+  const fautives: { nom: string; contenu: Record<string, Record<string, unknown>[]>; prelude: string; refusDuModule: () => string[]; parLaRestauration: boolean; attendu: RegExp }[] = []
+  {
+    const c = clone(contenu)
+    const ligne = c.ecritures_brouillon.find((l) => String(l.date) >= `${ANNEE + 1}-01-01` && l.statut === 'proposee' && /^6/.test(String(l.compte)))!
+    ligne.compte = `0${String(ligne.compte).slice(1)}`
+    fautives.push({ nom: `(302) une ligne du brouillon au compte « ${String(ligne.compte)} »`, contenu: c, prelude: '', parLaRestauration: true,
+      refusDuModule: () => refusDesComptesALaRestauration(c, COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU), attendu: new RegExp(`« ${String(ligne.compte)} »`) })
+  }
+  if (contenu.pieces?.some((p) => p.id === PIECE_A_PART)) {
+    const c = clone(contenu)
+    const modele = c.immobilisations.find((b) => b.id !== BIEN_SORTI)!
+    c.immobilisations.push({ ...modele, id: `${RUN}-0000-4000-8065-000000000308`, libelle: 'Bien fautif (pièce à part)', piece_id: PIECE_A_PART,
+      date_acquisition: `${ANNEE + 1}-02-10`, date_mise_en_service: `${ANNEE + 1}-02-10`, cumul_repris: null, cumul_repris_au: null })
+    fautives.push({ nom: '(308) un bien du registre qui cite la pièce à part personnelle', contenu: c, prelude: '', parLaRestauration: true,
+      refusDuModule: () => refusDesPairesALaRestauration(c, REGISTRE_SANS_PART_EN_BASE_PREVU), attendu: /« Bien fautif \(pièce à part\) »/ })
+  }
+  if (contenu.natures_de_recette_pour_la_franchise?.some((n) => n.nature === 'taxable')) {
+    // La sauvegarde telle quelle : sa nature « taxable » (12e) n'est fautive que devant une base sans 310.
+    const retour = readFileSync(new URL('../../supabase/preparees/retour/20261209130100_retour_nature_taxable_des_recettes.sql', import.meta.url), 'utf8')
+    fautives.push({ nom: '(310) une nature « taxable », devant une base sans 310 (le drapeau baissé)', contenu, parLaRestauration: false,
+      prelude: `delete from natures_de_recette_pour_la_franchise where nature = 'taxable';\n${retour}`,
+      refusDuModule: () => refusDesNaturesTaxablesALaRestauration(contenu, false), attendu: /1 catégorie de nature « taxable »/ })
+  }
+  for (const f of fautives) {
+    const module = f.refusDuModule()
+    let parLaFonction = '(non jouée : le drapeau levé, l’application la restaure, et la base d’arrivée, à 310, l’admet)'
+    if (f.parLaRestauration) {
+      brancherLaPoche(adresse!, SUPER)
+      try {
+        await restaurerSauvegarde({ ...sauvegarde, contenu: f.contenu })
+        parLaFonction = 'ACCEPTÉE'
+        constat(`13f. ${f.nom} : restaurerSauvegarde l’a acceptée`)
+      } catch (e) {
+        const m = e instanceof Error ? e.message : JSON.stringify(e)
+        parLaFonction = m.startsWith('Restauration refusée, rien n\'a été écrit') && f.attendu.test(m) ? 'refusée avant toute écriture, la ligne nommée' : `refusée autrement : ${m.slice(0, 300)}`
+        if (!parLaFonction.startsWith('refusée avant')) constat(`13f. ${f.nom} : ${parLaFonction}`)
+      }
+    }
+    const reste = requete(`select (select count(*) from dossiers where id = '${DOSSIER}') + (select count(*) from pieces where dossier_id = '${DOSSIER}')`)
+    if (reste !== '0') constat(`13f. ${f.nom} : ${reste} ligne(s) du dossier en base après le refus`)
+    const base = sansLeRefusDAvance(f.contenu, f.prelude)
+    console.log(`13f. ${f.nom}\n  le module : ${module.length === 1 && f.attendu.test(module[0]) ? `refus nommé — « ${module[0].slice(0, 160)}… »` : `INATTENDU ${JSON.stringify(module)}`}`
+      + `\n  restaurerSauvegarde : ${parLaFonction} ; en base ensuite : ${reste} ligne`
+      + `\n  sans le refus d'avance (transaction annulée) : ${base.premier === null ? 'AUCUN REFUS' : `arrêtée au ${base.premier}`} ; ${base.ecrites} ligne(s) écrite(s) avant, dossier ${base.dossier === '1' ? 'créé' : 'absent'}, ${base.pieces} pièce(s)`)
+    if (module.length !== 1 || !f.attendu.test(module[0])) constat(`13f. ${f.nom} : le module ne nomme pas la ligne`)
+    if (base.premier === null || base.dossier !== '1') constat(`13f. ${f.nom} : sans le refus d'avance, la base ne s'arrête pas en cours de route`)
+  }
+
+  // 13b. LA RESTAURATION PAR LE TYPESCRIPT DE L'APPLICATION (`restaurerSauvegarde`, sous le super-administrateur jetable, par le
+  // PostgREST de poche : un appel, une transaction) puis sa vérification (`verifierRestauration` : le dossier relu par
+  // `exporterDossier` et confronté à la sauvegarde). `--restauration-sql` joue à la place le double SQL d'hier.
+  let issuesRestauration: Map<string, Issue>
+  if (args.includes('--restauration-sql')) {
+    // Toute la restauration d'un seul tenant n'est pas ce que fait l'écran (un appel par lot) : chaque lot dans son bloc, comme
+    // chaque appel de PostgREST dans sa transaction.
+    issuesRestauration = jouerSous(SUPER, gestesDeLaRestauration(contenu))
+  } else {
+    brancherLaPoche(adresse!, SUPER)
+    issuesRestauration = new Map()
+    try {
+      const r = await restaurerSauvegarde(sauvegarde)
+      const n = Object.values(r.lignesParTable).reduce((a, b) => a + b, 0)
+      issuesRestauration.set('restaurerSauvegarde', { ok: true, retour: `${n} lignes, ${r.partageesConservees} partagée(s) conservée(s), ${r.liensReposes} lien(s) reposé(s), ${r.logos.length} logo(s)`, refus: '' })
+      const ecartsDeLApplication = await verifierRestauration(sauvegarde)
+      issuesRestauration.set('verifierRestauration', ecartsDeLApplication.length === 0 ? { ok: true, retour: 'aucun écart', refus: '' }
+        : { ok: false, retour: '', refus: `${ecartsDeLApplication.length} écart(s) : ${ecartsDeLApplication.slice(0, 5).map((x) => `${x.table} ${x.motif} ${x.identite ?? ''}`).join(' ; ')}` })
+    } catch (e) {
+      issuesRestauration.set('restaurerSauvegarde', { ok: false, retour: '', refus: e instanceof Error ? e.message.slice(0, 600) : JSON.stringify(e).slice(0, 600) })
+    }
+    for (const [tag, i] of issuesRestauration) if (i.ok) console.log(`  ${tag} : ${i.retour}`)
+  }
+  bilan(`13b. la restauration (super-administrateur, ${args.includes('--restauration-sql') ? 'le double SQL' : 'restaurerSauvegarde de l’application'})`, issuesRestauration)
   // 13b'. Le dossier restauré relu par le même chemin et confronté à la sauvegarde, ligne à ligne et colonne à colonne, comme
   // `verifierRestauration` (lib/sauvegardeDonnees.ts) : un déclencheur qui réécrirait une valeur à la réinsertion, ou une ligne
   // qu'une garde laisserait de côté, se verrait ici, ce que l'empreinte et le FEC ne disent que pour l'exercice validé (SAUV2).
@@ -904,10 +1065,6 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   }
   console.log(`  le dossier restauré relu contre la sauvegarde : ${ecartsRelus.length === 0 ? 'IDENTIQUE, ligne à ligne' : `${ecartsRelus.length} écart(s)\n    ${ecartsRelus.slice(0, 20).join('\n    ')}`}`)
   // L'empreinte de chaque table, avant et après : ses lignes (hors des communes), clés triées, dans l'ordre de leur identité.
-  const empreinteDe = (table: string, lignes: Record<string, unknown>[]) => createHash('md5').update(lignes
-    .filter((l) => !estLignePartagee(table, l))
-    .map((l) => [identiteLigne(table, l), JSON.stringify(Object.fromEntries(Object.entries(l).sort(([a], [b]) => (a < b ? -1 : 1))))] as const)
-    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([, j]) => j).join('\n')).digest('hex').slice(0, 8)
   const parTable = Object.keys(contenu).filter((t) => (contenu[t] ?? []).some((l) => !estLignePartagee(t, l)))
     .map((t) => `${t} ${contenu[t].filter((l) => !estLignePartagee(t, l)).length} ${empreinteDe(t, contenu[t])}${empreinteDe(t, contenu[t]) === empreinteDe(t, relu[t] ?? []) ? '' : ` ≠ ${empreinteDe(t, relu[t] ?? [])}`}`)
   console.log(`  par table (lignes, empreinte avant ; « ≠ » l'après qui diffère) : ${parTable.join(', ')}`)
@@ -928,6 +1085,46 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   ])
   bilan('13d. le dossier restauré continue', premiere)
   if (premiere.get('facture de 2026')?.ok) console.log(`  la première facture de ${ANNEE + 1} du dossier restauré : ${premiere.get('facture de 2026')!.retour}`)
+  // 13e. La sortie de l'exercice validé, après la restauration (`--sortie-validee`) : la sortie, son écriture et le bien sorti sont
+  // revenus figés — chaque geste refusé, et par quelle garde (le message le dit) ; un geste accepté s'annule (P0003).
+  if (SORTIE_VALIDEE && requete(`select count(*) from sorties_d_immobilisations s join immobilisations i on i.id = s.immobilisation_id where s.id = '${SORTIE_DE_2025}'`) !== '1') {
+    constat(`13e. la sortie de ${ANNEE} et son bien ne sont pas revenus : rien à éprouver`)
+  } else if (SORTIE_VALIDEE) {
+    const tente = (tag: string, sql: string): Geste => ({
+      tag, corps: `begin ${sql}; raise exception using errcode = 'P0003', message = 'ACCEPTÉ'; exception when sqlstate 'P0003' then r := 'ACCEPTÉ'; when others then r := sqlstate || ' ' || sqlerrm; end`,
+    })
+    const luApres = lire()
+    const autreNature = luApres.natures.find((n) => n.id !== luApres.immobilisations.find((b) => b.id === BIEN_SORTI)!.nature_id)!
+    const issues = jouer([
+      tente('bien sorti : nature', `update immobilisations set nature_id = '${autreNature.id}' where id = '${BIEN_SORTI}'`),
+      tente('bien sorti : valeur', `update immobilisations set valeur = valeur + 1 where id = '${BIEN_SORTI}'`),
+      tente('bien sorti : durée', `update immobilisations set duree_annees = duree_annees + 1 where id = '${BIEN_SORTI}'`),
+      tente('bien sorti : retrait', `delete from immobilisations where id = '${BIEN_SORTI}'`),
+      tente('sortie : prix', `update sorties_d_immobilisations set prix = prix + 1 where id = '${SORTIE_DE_2025}'`),
+      tente('sortie : retrait', `delete from sorties_d_immobilisations where id = '${SORTIE_DE_2025}'`),
+      tente('écriture de la sortie : libellé', `update ecritures_brouillon set libelle = 'x' where sortie_id = '${SORTIE_DE_2025}'`),
+      tente('écriture de la sortie : réécrite', `perform ecrire_sortie_d_immobilisation('${SORTIE_DE_2025}', '[]'::jsonb)`),
+    ])
+    for (const [tag, i] of issues) {
+      console.log(`13e. ${tag} : ${i.ok ? i.retour : `ÉCHEC DU GESTE « ${i.refus} »`}`)
+      if (!i.ok || i.retour === 'ACCEPTÉ') constat(`13e. ${tag} : la sortie de ${ANNEE} n’est pas revenue figée`)
+    }
+    // Les deux gardes du bien sorti (314), chacune derrière la garde de l'exercice validé qui répond la première : éprouvées une à
+    // une, les gardes qui les précèdent désactivées dans une transaction annulée (rien n'en reste), sous le chef du cabinet.
+    const derriere = (desactivees: string[]) => {
+      const r = psql(`set client_min_messages = notice;\nbegin;\n${desactivees.map((t) => `alter table immobilisations disable trigger ${t};`).join('\n')}\n`
+        + `set local role authenticated;\nselect set_config('request.jwt.claims', ${lit(JETON(CHEF))}, true);\n`
+        + `do $T$ begin update immobilisations set valeur = valeur + 1 where id = '${BIEN_SORTI}'; raise notice 'ESSAI§ACCEPTÉ'; exception when others then raise notice 'ESSAI§% %', sqlstate, sqlerrm; end $T$;\nrollback;\n`)
+      return /NOTICE: {2}ESSAI§(.*)/.exec(r.erreurs)?.[1] ?? `le script ne s’est pas joué : ${r.erreurs.slice(-300)}`
+    }
+    console.log(`13e. bien sorti : valeur, derrière la garde de l'exercice : ${derriere(['immobilisations_figees_par_la_validation'])}`)
+    console.log(`13e. bien sorti : valeur, derrière les gardes de l'exercice et du bien sorti validé : ${derriere(['immobilisations_figees_par_la_validation', 'immobilisations_sortie_figee_par_la_validation'])}`)
+    // Et à côté, ce que la garde de la sortie (301) refuserait à la restauration si `exercices_valides` passait avant elle : une sortie
+    // datée de l'exercice validé, posée par le super-administrateur, dans une transaction annulée.
+    const autre = luApres.immobilisations.find((b) => b.id !== BIEN_SORTI)!
+    const sousLeSuper = jouerSous(SUPER, [tente('sortie de 2025 posée par le super-administrateur', `insert into sorties_d_immobilisations (dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur, quote_part_denominateur, annees_sous_bareme) values ('${DOSSIER}', '${autre.id}', 'mise_au_rebut', '${ANNEE}-11-30', 0, 1, 1, '{}')`)])
+    for (const [tag, i] of sousLeSuper) console.log(`13e. ${tag} : ${i.ok ? i.retour : `ÉCHEC DU GESTE « ${i.refus} »`}`)
+  }
 }
 
 console.log(`\nRÉSUMÉ — ${refus.length} refus : ${refus.length ? '\n' + refus.map((r) => `  [${r.etape}] ${r.tag} : ${r.refus}`).slice(0, 60).join('\n') : 'aucun'}`)

@@ -36,7 +36,12 @@ const base = {
   suppressionMuette: false,
   // Une écriture refusée sur une table que la restauration lit aussi (`dossiers`) : la lecture passe, l'insertion non.
   erreurALInsertion: {} as Record<string, Error>,
+  // Les tables dont un connecté ne lit pas `*` (42501) : `cabinets` depuis `plafonds_hors_du_client` (OPT1-Q3, 245, 20/11/2026),
+  // qui ne lui rend que ses colonnes hors des plafonds — la base de production, posée par `beforeEach`.
+  etoileRefusee: new Set<string>(),
 }
+// Ce que chaque lecture a demandé (`select`), table par table.
+const selections: { table: string; colonnes: string }[] = []
 const journal: { table: string; filtres: string[]; tri: string[] }[] = []
 // Les lignes telles que la restauration les ENVOIE, avant que la base y mette ses valeurs par défaut.
 const envoyees: Record<string, Ligne[]> = {}
@@ -207,7 +212,17 @@ vi.mock('./caseDossier', async (importOriginal) => {
 
 vi.mock('./supabase', async () => ({
   supabase: {
-    from: (table: string) => ({ select: () => constructeur(table), ...ecrivain(table) }),
+    from: (table: string) => ({
+      select: (colonnes = '*') => {
+        selections.push({ table, colonnes })
+        if (!base.etoileRefusee.has(table) || !colonnes.includes('*')) return constructeur(table)
+        const refus = { code: '42501', message: `permission denied for table ${table}` } as unknown as Error
+        const refusee = { eq: () => refusee, or: () => refusee, in: () => refusee, is: () => refusee, order: () => refusee,
+          range: async () => ({ data: null, error: refus, count: null }), maybeSingle: async () => ({ data: null, error: refus }) }
+        return refusee
+      },
+      ...ecrivain(table),
+    }),
     storage: (await import('../test/stockageFactice')).mondeDuSeau.stockage,
   },
 }))
@@ -237,6 +252,8 @@ beforeEach(() => {
   base.generees = {}
   base.suppressionMuette = false
   base.erreurALInsertion = {}
+  base.etoileRefusee = new Set(['cabinets'])
+  selections.length = 0
   journal.length = 0
   ecritures.length = 0
   for (const table of Object.keys(envoyees)) delete envoyees[table]
@@ -688,6 +705,19 @@ describe('restauration', () => {
       expect(refusDuDossierDuManifeste(DOSSIER, { dossiers: [{ id: DOSSIER }] })).toEqual([])
       expect(refusDuDossierDuManifeste(DOSSIER, { dossiers: [{ id: AUTRE }] })).toHaveLength(1)
     })
+  })
+
+  // Le défaut relevé le 12/12/2026 en jouant `restaurerSauvegarde` contre une réplique à 314 (outils/repetition/, le PostgREST de
+  // poche) : la vérification des lignes que la base d'arrivée doit porter lisait le parent par `select('*')`, et `cabinets` refuse
+  // `*` à un connecté depuis `plafonds_hors_du_client` (245) — toute restauration s'arrêtait là (« permission denied for table
+  // cabinets »), avant d'écrire. Le parent ne se lit que par sa clé.
+  it('lit le parent d’une référence externe par sa seule clé : `cabinets` refuse `*` à un connecté (245)', async () => {
+    const sauvegarde = await exporterDossier(DOSSIER)
+    baseVide()
+    selections.length = 0
+    await restaurerSauvegarde(sauvegarde)
+    expect(selections.filter((x) => x.table === 'cabinets')).toEqual([{ table: 'cabinets', colonnes: 'id' }])
+    expect(base.tables.dossiers).toHaveLength(1)
   })
 
   it('refuse quand le cabinet n’est pas dans la base d’arrivée', async () => {
