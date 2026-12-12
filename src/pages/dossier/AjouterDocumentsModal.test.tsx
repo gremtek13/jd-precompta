@@ -318,8 +318,8 @@ describe('AjouterDocumentsModal — une connexion coupée', () => {
       await importerTrois()
       expect(faux.importer).toHaveBeenCalledTimes(2)
       expect(await screen.findByText('La connexion à internet s’est coupée pendant l’import, qui s’est arrêté : 1 fichier importé '
-        + 'sur 4. Le fichier en cours est peut-être envoyé, les 2 suivants n’ont pas été envoyés. Relisez la liste une fois le réseau '
-        + 'revenu, puis importez de nouveau ce qui n’y est pas.')).toBeDefined()
+        + 'sur 4. Le fichier en cours est peut-être envoyé, les 2 suivants n’ont pas été envoyés. Une fois le réseau revenu, '
+        + '« Relire la liste » dit ce qui reste à reprendre ; « Reprendre l’import » ne renvoie alors que cela.')).toBeDefined()
       expect(screen.getByText(/^Peut-être envoyé : /).className).toContain('badge-warning')
       expect(screen.getAllByText('Non envoyé : la connexion s’est coupée sur un fichier précédent')).toHaveLength(2)
       expect(screen.queryByText(/en erreur \(|0 en erreur, |1 en erreur/)).toBeNull()

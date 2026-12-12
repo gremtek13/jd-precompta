@@ -25,8 +25,8 @@ describe('estUnImportCoupe', () => {
 describe('phraseDeLImportCoupe', () => {
   it('le compte « N sur M », le fichier en cours peut-être envoyé, les suivants accordés', () => {
     expect(phraseDeLImportCoupe({ importes: 0, total: 1, nonEnvoyes: 0 })).toBe('La connexion à internet s’est coupée pendant '
-      + 'l’import, qui s’est arrêté : 0 fichier importé sur 1. Le fichier en cours est peut-être envoyé. Relisez la liste une fois le '
-      + 'réseau revenu, puis importez de nouveau ce qui n’y est pas.')
+      + 'l’import, qui s’est arrêté : 0 fichier importé sur 1. Le fichier en cours est peut-être envoyé. Une fois le réseau '
+      + 'revenu, « Relire la liste » dit ce qui reste à reprendre ; « Reprendre l’import » ne renvoie alors que cela.')
     expect(phraseDeLImportCoupe({ importes: 2, total: 4, nonEnvoyes: 1 }))
       .toContain(': 2 fichiers importés sur 4. Le fichier en cours est peut-être envoyé, le suivant n’a pas été envoyé. ')
     expect(phraseDeLImportCoupe({ importes: 1, total: 4, nonEnvoyes: 2 }))
