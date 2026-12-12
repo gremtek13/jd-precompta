@@ -118,9 +118,13 @@ const consigneDe = (x: Rendu) => {
 // 124 rendus changent, et d'une chose seule, voulue : la phrase de la consigne sur la dotation d'un bien sorti du registre (146 fois) ;
 // aucun statut, aucune réponse, aucun résultat d'outil — le monde fictif ne porte aucune sortie, et la lecture des sorties au jeton de
 // l'appelant (bloc AMORTISSEMENT) n'y change rien. Les deux états de la lecture se jouent dans agentComptableAmortissement.test.ts.
+// Les deux premières relevées de nouveau le 12/12/2026 (les refus de la fonction dits sans détail interne) : les rendus de la source
+// d'avant et de la neuve, mis côte à côte, ne diffèrent que de deux textes de refus, voulus, deux fois chacun (un par monde) : le
+// 500 des identifiants AWS absents, qui ne nomme plus les secrets, et le 402 du plafond atteint, son montant à la française
+// (« 1,20 $ ») sans renvoi à « Comptes master » ; les consignes, inchangées (10cf91b7… et d538ee38… avant).
 const EMPREINTES = {
-  bnc: '10cf91b7182bb283d7446cb56bb642fb0d06de9f8b372ac2197cc9ac07cd883f',
-  societe: 'd538ee38fe3fe74469583830d7395a4dff21b90a4422dd24ea9ec0e4a166597f',
+  bnc: 'f8da8e8d2663f66ad2ab8c57b66436aef79e7c98dceb136df11685eb01892600',
+  societe: '9ea672dcd66fa574d32fb36d94ae2070a8d80baf95d4142c392c5aa08aecc84a',
   consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
   consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }

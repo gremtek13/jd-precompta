@@ -1,7 +1,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { FunctionsFetchError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import FichePiece, { PIECE_CHANGEE_DEPUIS } from './FichePiece'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT } from '../../lib/controles'
+import { MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
 import type { Categorie, DeclarationEreportingHorsApplication, Piece, SourceDeclarationEreporting, TiersCategorie } from '../../lib/types'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
@@ -697,8 +699,9 @@ describe('FichePiece — proposer une catégorie', () => {
     faux.reponseFonction = null
     monterPourProposer()
     await act(async () => { boutonProposer()!.click() })
-    await act(async () => { faux.resoudreFonction?.({ data: null, error: new Error('Réseau coupé') }) })
-    expect(screen.getByText('Réseau coupé')).toBeTruthy()
+    // Une connexion perdue, comme `invoke()` la rend : dite en français (lib/invokeErreur.ts), jamais « Failed to send… ».
+    await act(async () => { faux.resoudreFonction?.({ data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) }) })
+    expect(screen.getByText(MOTS_DES_REFUS_DES_FONCTIONS.reseau)).toBeTruthy()
 
     faux.reponseFonction = RETENUE
     await act(async () => { boutonProposer()!.click() })

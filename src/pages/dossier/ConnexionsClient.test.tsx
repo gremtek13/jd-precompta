@@ -439,7 +439,8 @@ const ETATS: Etat[] = [
     poser: () => {
       faux.connexion = connexion()
       faux.refus['plateforme-agreee relever'] = {
-        status: 401, corps: { error: 'La plateforme refuse l’identité enregistrée.', identifiants_refuses: true },
+        // 502, comme la fonction le rend (plateforme-agreee : `refus.statut === 0 ? 504 : 502`) : un 401 dit la session expirée.
+        status: 502, corps: { error: 'La plateforme refuse l’identité enregistrée.', identifiants_refuses: true },
       }
       accepter = true
     },

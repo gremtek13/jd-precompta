@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { extraireErreurFonction } from './invokeErreur'
+import { FunctionsFetchError, FunctionsHttpError, FunctionsRelayError } from '@supabase/supabase-js'
+import { MOTS_DES_REFUS_DES_FONCTIONS, extraireErreurFonction } from './invokeErreur'
 
 // Le point de passage UNIQUE de tous les messages d'erreur d'Edge Function de l'application —
 // treize appels y mènent — et il n'avait aucun test.
@@ -38,7 +39,7 @@ describe('extraireErreurFonction', () => {
   // Le cas que le `try/catch` du code garde : une passerelle qui répond du HTML, un timeout de la
   // plateforme. `.json()` lève alors, et la fonction ne doit pas emporter l'écran avec elle.
   it('survit à un corps qui n’est pas du JSON', async () => {
-    const e = { context: new Response('<html>504 Gateway Timeout</html>', { status: 504 }) }
+    const e = { context: new Response('<html>500 Internal Server Error</html>', { status: 500 }) }
     expect(await extraireErreurFonction(e, 'Service indisponible.')).toBe('Service indisponible.')
   })
 
@@ -51,13 +52,12 @@ describe('extraireErreurFonction', () => {
     expect(await extraireErreurFonction({ context: reponse }, 'repli')).toBe('repli')
   })
 
-  it('utilise le message d’une Error ordinaire quand il n’y a pas de contexte', async () => {
-    expect(await extraireErreurFonction(new Error('réseau coupé'), 'repli')).toBe('réseau coupé')
-  })
-
-  // Une `Error` sans message ne doit pas rendre la chaîne vide : un écran afficherait alors une
-  // zone d'erreur muette, ce qui est pire qu'un repli générique.
-  it('préfère le repli à une Error au message vide', async () => {
+  // LE MESSAGE D'UNE ERROR N'EST JAMAIS RENDU (12/12/2026) : `invoke()` ne rend que celles de supabase-js, en anglais (« Edge
+  // Function returned a non-2xx status code »), ou celle d'un `JSON.parse` sur une réponse 2xx tronquée — jamais une phrase
+  // écrite pour l'écran.
+  it('ne rend jamais le message d’une Error : le repli de l’appelant', async () => {
+    expect(await extraireErreurFonction(new Error('Edge Function returned a non-2xx status code'), 'repli')).toBe('repli')
+    expect(await extraireErreurFonction(new SyntaxError('Unexpected end of JSON input'), 'repli')).toBe('repli')
     expect(await extraireErreurFonction(new Error(''), 'repli')).toBe('repli')
   })
 
@@ -82,5 +82,73 @@ describe('extraireErreurFonction', () => {
       context: new Response(JSON.stringify({ error: 'Plafond de coût atteint.' }), { status: 402 }),
     })
     expect(await extraireErreurFonction(e, 'repli')).toBe('Plafond de coût atteint.')
+  })
+
+  // Le corps se lit sur une COPIE : AccesTab, EquipePage, receptionPlateforme et ConnexionBancaireCard en relisent les
+  // drapeaux ou le marqueur après (ils en prennent aussi leur propre copie, avant).
+  it('lit la phrase sur une copie : le corps reste lisible après', async () => {
+    const reponse = new Response(JSON.stringify({ error: 'Refusé.', definitif: true }), { status: 409 })
+    expect(await extraireErreurFonction({ context: reponse }, 'repli')).toBe('Refusé.')
+    expect(await reponse.json()).toEqual({ error: 'Refusé.', definitif: true })
+  })
+})
+
+describe('un refus sans phrase de la fonction se dit en français, par sa cause', () => {
+  const http = (statut: number, corps: string) => new FunctionsHttpError(new Response(corps, { status: statut }))
+  const ANGLAIS = /Edge Function|non-2xx|Failed to send|Relay Error/
+
+  it('un 401 dit la session expirée, que le refus vienne de la passerelle ou de la fonction', async () => {
+    expect(await extraireErreurFonction(http(401, JSON.stringify({ code: 401, message: 'Invalid JWT' })), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.session)
+    expect(await extraireErreurFonction(http(401, JSON.stringify({ error: 'Non authentifié.' })), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.session)
+  })
+
+  it('429, 504 et 546, 502 et 503 sans phrase : leur cause ; tout autre statut : le repli', async () => {
+    expect(await extraireErreurFonction(http(429, ''), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.frequence)
+    expect(await extraireErreurFonction(http(504, '<html>Gateway Timeout</html>'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+    expect(await extraireErreurFonction(http(546, '{"code":"WORKER_LIMIT"}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+    expect(await extraireErreurFonction(http(503, '{"error":"  "}'), 'repli')).toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
+    expect(await extraireErreurFonction(new FunctionsRelayError(new Response('', { status: 502 })), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.indisponible)
+    expect(await extraireErreurFonction(http(500, ''), 'repli')).toBe('repli')
+    expect(await extraireErreurFonction(http(400, '{"message":"Bad Request"}'), 'repli')).toBe('repli')
+  })
+
+  it('une phrase écrite par la fonction l’emporte sur la cause, sauf sous un 401', async () => {
+    expect(await extraireErreurFonction(http(504, JSON.stringify({ error: 'La question a pris plus de deux minutes.' })), 'repli'))
+      .toBe('La question a pris plus de deux minutes.')
+    expect(await extraireErreurFonction(http(503, JSON.stringify({ error: 'Le plafond n’a pas pu être vérifié.' })), 'repli'))
+      .toBe('Le plafond n’a pas pu être vérifié.')
+  })
+
+  it('une connexion perdue, sans réponse, se dit comme telle', async () => {
+    expect(await extraireErreurFonction(new FunctionsFetchError(new TypeError('Failed to fetch')), 'repli'))
+      .toBe(MOTS_DES_REFUS_DES_FONCTIONS.reseau)
+  })
+
+  it('jamais l’anglais du client Supabase, sur aucune des formes', async () => {
+    for (const e of [
+      http(401, ''), http(429, ''), http(500, ''), http(504, ''), http(546, ''),
+      new FunctionsRelayError(new Response('', { status: 502 })), new FunctionsFetchError(new TypeError('Failed to fetch')),
+    ]) {
+      expect(await extraireErreurFonction(e), e.name).not.toMatch(ANGLAIS)
+    }
+  })
+
+  // LE TROISIÈME PARAMÈTRE A UN DÉFAUT : les mots communs ; l'assistant passe les siens (lib/assistantDuNavigateur.ts).
+  it('les mots par défaut sont les mots communs, et un appelant peut passer les siens', async () => {
+    const mots = { session: 's', reseau: 'r', delai: 'd', frequence: 'f', indisponible: 'i' }
+    expect(await extraireErreurFonction(http(504, ''), 'repli', mots)).toBe('d')
+    expect(await extraireErreurFonction(new FunctionsFetchError(new TypeError('x')), 'repli', mots)).toBe('r')
+    expect(await extraireErreurFonction(http(504, ''))).toBe(MOTS_DES_REFUS_DES_FONCTIONS.delai)
+  })
+
+  // LES MOTS VALENT DANS LES DEUX ESPACES : le cabinet se vouvoie, le client se tutoie, et des écrans du client passent ici.
+  it('les mots communs sont impersonnels : ni « vous » ni « tu »', () => {
+    for (const phrase of Object.values(MOTS_DES_REFUS_DES_FONCTIONS)) {
+      expect(phrase).not.toMatch(/\b(vous|votre|vos|tu|ton|ta|tes|te|toi)\b/i)
+      expect(phrase).not.toMatch(/ez\b/)
+    }
   })
 })

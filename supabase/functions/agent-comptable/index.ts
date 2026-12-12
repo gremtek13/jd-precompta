@@ -4176,6 +4176,11 @@ async function verifierPlafondCabinet(admin: ReturnType<typeof createClient>, ca
  * DE PLUS d'une question déjà commencée (ASSIST2-Q1 (A), sur la recommandation, en autonomie, 30/11/2026) — la question
  * s'arrête là, sans réponse partielle (la boucle n'en a aucune : un tour d'outils n'est pas une réponse), et le message le dit.
  */
+/** Un montant en dollars, écrit à la française : la virgule décimale, une espace insécable avant le symbole. */
+function enDollars(montant: number | null): string {
+  return montant === null ? "—" : `${montant.toFixed(2).replace(".", ",")}\u00a0$`
+}
+
 function refusDuPlafondCabinet(plafond: PlafondResultat, enCours: boolean): Response | null {
   const arret = "La question s'est arrêtée avant d'engager un nouvel appel au modèle : aucune réponse n'a été rendue, ce qui a déjà été consommé l'est."
   if (plafond.indetermine) {
@@ -4186,7 +4191,7 @@ function refusDuPlafondCabinet(plafond: PlafondResultat, enCours: boolean): Resp
     }, 503)
   }
   if (plafond.bloque) {
-    const atteint = `Plafond mensuel d'usage de l'agent atteint pour ce cabinet (${plafond.coutMoisUsd.toFixed(2)} $ ce mois-ci, limite ${plafond.limiteBlocageUsd?.toFixed(2)} $). Il sera réinitialisé le mois prochain, ou peut être relevé depuis Comptes master.`
+    const atteint = `Plafond mensuel d'usage de l'agent atteint pour ce cabinet (${enDollars(plafond.coutMoisUsd)} ce mois-ci, limite ${enDollars(plafond.limiteBlocageUsd)}). Il sera réinitialisé le mois prochain ; seul l'éditeur de l'application ajuste ce plafond.`
     return json({ error: enCours ? `${atteint} ${arret}` : atteint }, 402)
   }
   return null
@@ -6404,7 +6409,8 @@ Deno.serve(async (req: Request) => {
   // Mêmes secrets AWS que Textract (voir extract-piece) — Bedrock lit les identifiants via la
   // chaîne standard AWS (variables d'environnement), pas besoin d'un secret dédié à l'agent.
   if (!Deno.env.get("AWS_ACCESS_KEY_ID") || !Deno.env.get("AWS_SECRET_ACCESS_KEY")) {
-    return json({ error: "Identifiants AWS non configurés côté serveur (secrets AWS_ACCESS_KEY_ID / AWS_SECRET_ACCESS_KEY manquants)." }, 500)
+    // L'écran ne reçoit pas le nom des secrets (12/12/2026) : ceux qui manquent sont ceux que la condition ci-dessus nomme.
+    return json({ error: "L'assistant n'est pas configuré sur le serveur : l'éditeur de l'application doit le compléter." }, 500)
   }
 
   // Client "appelant" : sert uniquement à identifier qui fait la demande, avec son propre JWT —
@@ -6735,13 +6741,11 @@ Règles impératives :
     // Journalisé explicitement (voir logs de la fonction) : confirme que le bloc catch s'exécute
     // bien, distinct d'un blocage qui empêcherait tout code de reprendre la main après l'appel réseau.
     console.error(`[agent-comptable] erreur attrapée :`, err)
+    // Le statut, le nom et le message de l'erreur restent au journal (ligne ci-dessus) : l'écran ne reçoit qu'une phrase, jamais
+    // un détail interne (le texte d'un service, d'une bibliothèque ou d'une requête, en anglais) — 12/12/2026.
     if (err instanceof Anthropic.APIError) {
-      return json({ error: `Erreur Claude (${err.status}) : ${err.message}` }, 502)
+      return json({ error: "Le service du modèle a refusé ou interrompu la réponse : réessayez dans un instant." }, 502)
     }
-    // Erreur non typée (ex. réseau/identifiants AWS avant même la requête à Bedrock) — on inclut le
-    // nom de l'erreur en plus du message, sinon un simple "fetch failed" générique ne dit rien sur
-    // sa cause réelle. Diagnostic temporaire, resserré une fois la cause confirmée.
-    const detail = err instanceof Error ? `${err.name} : ${err.message}` : String(err)
-    return json({ error: `Erreur inattendue : ${detail}` }, 500)
+    return json({ error: "L'assistant a rencontré une erreur inattendue : réessayez dans un instant." }, 500)
   }
 })
