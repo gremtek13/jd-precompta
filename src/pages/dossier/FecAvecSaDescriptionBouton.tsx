@@ -1,3 +1,4 @@
+import { telechargerLesOctets } from '../../lib/telechargement'
 import { useRef, useState } from 'react'
 import documentation from '../../../DOCUMENTATION_DES_TRAITEMENTS.md?raw'
 import { fabriquerLeFecAvecSaDescription } from '../../lib/fecAvecSaDescription'
@@ -59,13 +60,5 @@ export function FecAvecSaDescriptionBouton({ disabled, raison, valide, fec, tele
 }
 
 function telechargerOctets(nomFichier: string, octets: Uint8Array) {
-  const blob = new Blob([octets as Uint8Array<ArrayBuffer>], { type: 'application/zip' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nomFichier
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  telechargerLesOctets(nomFichier, octets, 'application/zip')
 }

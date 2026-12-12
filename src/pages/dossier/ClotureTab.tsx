@@ -1,3 +1,4 @@
+import { telechargerLesOctets } from '../../lib/telechargement'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { anneeDe, formatMoney, formatDate, nomDeFichierLisible } from '../../lib/format'
@@ -282,12 +283,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           ...avisDuCadre1,
         ].join(' ') })
       }
-      const url = URL.createObjectURL(new Blob([remplissage.pdf as BlobPart], { type: 'application/pdf' }))
-      const lien = document.createElement('a')
-      lien.href = url
-      lien.download = `2035-${annee}-${nomDeFichierLisible((instantane ? instantane.entete.nom : null) ?? dossier?.nom ?? 'dossier')}.pdf`
-      lien.click()
-      URL.revokeObjectURL(url)
+      telechargerLesOctets(`2035-${annee}-${nomDeFichierLisible((instantane ? instantane.entete.nom : null) ?? dossier?.nom ?? 'dossier')}.pdf`,
+        remplissage.pdf, 'application/pdf')
       setGenere(annee)
     } catch (e) {
       poserLAvis(annee, '2035', { nature: 'echec', texte: messageErreur(e, 'Génération du formulaire impossible') })
@@ -329,12 +326,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           : []),
       ]
       if (avis.length > 0) poserLAvis(declaration.annee, '2035-SD', { nature: 'attention', texte: avis.join(' ') })
-      const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }))
-      const lien = document.createElement('a')
-      lien.href = url
-      lien.download = `2035-SD-${declaration.annee}-${nomDeFichierLisible(declarant.nom ?? 'dossier')}.pdf`
-      lien.click()
-      URL.revokeObjectURL(url)
+      telechargerLesOctets(`2035-SD-${declaration.annee}-${nomDeFichierLisible(declarant.nom ?? 'dossier')}.pdf`, pdf, 'application/pdf')
     } catch (e) {
       poserLAvis(declaration.annee, '2035-SD', { nature: 'echec', texte: messageErreur(e, 'Génération de la déclaration 2035-SD impossible') })
     } finally {

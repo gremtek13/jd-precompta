@@ -1,3 +1,4 @@
+import { telechargerLeBlob } from './telechargement'
 import { supabase } from './supabase'
 import { CASE_DOSSIER_PREVUE } from './caseDossier'
 import { LOGO_DES_FACTURES_EXPORTE } from './logoDesFactures'
@@ -757,14 +758,6 @@ export async function verifierRestauration(
 export async function telechargerSauvegarde(sauvegarde: SauvegardeDossier): Promise<string> {
   const { nomFichierSauvegarde, serialiserSauvegarde } = await import('./sauvegardeFichier')
   const nom = nomFichierSauvegarde(sauvegarde.manifeste)
-  const blob = new Blob([await serialiserSauvegarde(sauvegarde)], { type: 'application/json' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nom
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  telechargerLeBlob(nom, new Blob([await serialiserSauvegarde(sauvegarde)], { type: 'application/json' }))
   return nom
 }

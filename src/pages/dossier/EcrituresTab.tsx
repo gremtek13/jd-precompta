@@ -23,13 +23,13 @@ import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import {
   SUGGESTIONS_COMPTE_PAR_CODE, analyserEcritures, attendSonPaiement, ecrituresAGenerer, ecrituresSansObjet, lignesOuvertes, lignesPourPiece, piecesAComptabiliser, refusDeLaPartPersonnelle,
-  MOTS_DES_ECRITURES_DESEQUILIBREES, bilanDeLaGeneration, phraseDesPiecesEnAttenteDePaiement, remedeDuDesequilibre, soldeCompte,
+  MOTS_DES_ECRITURES_DESEQUILIBREES, bilanDeLaGeneration, phraseDesBanquesInconnues, phraseDesPartsRetenues, phraseDesPiecesEnAttenteDePaiement, remedeDuDesequilibre, soldeCompte,
 } from '../../lib/ecritures'
 import type { EcritureSansObjet, MotifSansObjet, SuiteDansUnExerciceValide } from '../../lib/ecritures'
 import { comptesDuDirigeant, EXPLICATIONS_MODE, LIBELLES_MODE, type ModeleComptable } from '../../lib/engagement'
 import { LIBELLE_MOTIF_TVA, categoriesSansCompte as calculerCategoriesSansCompte, piecesSansTva as calculerPiecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from '../../lib/controles'
 import {
-  CHAMPS_BNC_NON_EXPORTES, LIBELLES_JOURNAUX, formaterFec, nomFichierFec, numeroterFec, numerotationValidee, telechargerTexte, type ChampsBncDuFec,
+  CHAMPS_BNC_NON_EXPORTES, LIBELLES_JOURNAUX, formaterFec, nomFichierFec, sirenDuFec, numeroterFec, numerotationValidee, telechargerTexte, type ChampsBncDuFec,
   type NumerotationFec,
 } from '../../lib/fec'
 import { CHAMPS_BNC_EXPORTES } from '../../lib/champsBncDuFec'
@@ -39,7 +39,7 @@ import { estFigee } from '../../lib/validationExercice'
 import { refusDeLaNoteRembourseeAvecSaPart } from '../../lib/noteDeFraisEnTresorerie'
 import { lireTout } from '../../lib/lectureComplete'
 import { lireLesSoldesReportes } from '../../lib/soldesReportesLecture'
-import { absenceFec, genererPisteAuditCsv, nomFichierPisteAudit, pisteAudit, rupturesPisteAudit } from '../../lib/pisteAudit'
+import { absenceFec, genererPisteAuditCsv, nomFichierPisteAudit, pisteAudit, rupturesPisteAudit, type RuptureAudit } from '../../lib/pisteAudit'
 import { anneesDesRattachements, paiementsDesPieces, rattachements } from '../../lib/rattachement'
 import { partsEncaissees } from '../../lib/encaissementsFactures'
 import {
@@ -104,7 +104,7 @@ import {
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { typo } from '../../lib/typographie'
-import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
+import { accorder, forme } from '../../lib/pluriel'
 import { MOTIF_DES_PARTS_PERSONNELLES, PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lignesRegroupees, regroupementDuJournal, type EnTeteDEcriture, type RegroupementDesEcritures } from '../../lib/regroupementDesEcritures'
 
@@ -2027,26 +2027,7 @@ export default function EcrituresTab({
             balance ne disent donc pas le même résultat. Cause habituelle : la pièce ou le relevé
             bancaire a été supprimé après la génération de l'écriture.
           </p>
-          <div className="table-scroll tableau-adaptable">
-            <table className="table-empilable-etroite table-empilable-sans-jeu">
-              <thead><tr><th>Date</th><th>Compte</th><th>Libellé</th><th>Montant</th><th>Ce qui manque</th></tr></thead>
-              <tbody>
-                {ruptures.map((r, i) => (
-                  <tr key={`${r.ecriture.id}-${r.motif}-${i}`}>
-                    <td data-libelle="Date">{formatDate(r.ecriture.date)}</td>
-                    <td data-libelle="Compte">{r.ecriture.compte}</td>
-                    <td data-libelle="Libellé">{r.ecriture.libelle}</td>
-                    <td data-libelle="Montant">{formatMoney(r.ecriture.sens === 'debit' ? r.ecriture.montant : -r.ecriture.montant)}</td>
-                    <td data-libelle="Ce qui manque">
-                      {r.motif === 'sans_justificatif'
-                        ? 'aucun justificatif'
-                        : 'aucun mouvement bancaire'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <TableauDesRuptures ruptures={ruptures} dossierId={dossierId} />
         </div>
       )}
 
@@ -2224,7 +2205,7 @@ export default function EcrituresTab({
           son mouvement, qui ne se sait pas. Nommées plutôt que tues ; jamais drapeau baissé. */}
       {generation.banquesInconnues.length > 0 && brouillonIncomplet === null && (
         <p className="error-text">
-          {accorderLeGroupe(generation.banquesInconnues.length, 'pièce[s] sans écriture [attend|attendent] de savoir sur quel compte de banque s’écrit [son|leur] paiement, et la génération ne [la|les] écrit pas')} : {generation.banquesInconnues[0].refus}
+          {phraseDesBanquesInconnues(generation.banquesInconnues.length)} : {generation.banquesInconnues[0].refus}
         </p>
       )}
 
@@ -2232,7 +2213,7 @@ export default function EcrituresTab({
           partagée d'un dossier en engagement. Nommées plutôt que tues ; jamais le drapeau baissé. */}
       {generation.partsRetenues.length > 0 && brouillonIncomplet === null && (
         <p className="error-text">
-          {accorderLeGroupe(generation.partsRetenues.length, 'pièce[s] sans écriture [est|sont] [retenue|retenues] par [sa|leur] part personnelle, et la génération ne [la|les] écrit pas')} : {generation.partsRetenues[0].refus}
+          {phraseDesPartsRetenues(generation.partsRetenues.length)} : {generation.partsRetenues[0].refus}
         </p>
       )}
 
@@ -2353,6 +2334,13 @@ export default function EcrituresTab({
         >
           Exporter FEC {typeof anneeFilter === 'number' ? anneeFilter : ''}{fecValide ? ' (validé)' : ''}
         </button>
+        {/* LE FEC D'UN DOSSIER SANS SIREN (relecture de l'onglet Écritures, 12/12/2026) : son nom, que l'article A47 A-1 fait
+            commencer par le SIREN, part en « A_COMPLETERFEC… » ; dit avant le clic, une attention qui ne retient rien. */}
+        {typeof anneeFilter === 'number' && sirenDuFec(dossierSiret) === null && (
+          <p data-testid="fec-sans-siren" style={{ flexBasis: '100%', textAlign: 'right', margin: 0, fontSize: '0.85rem', color: 'var(--color-warning)' }}>
+            {typo(`Attention : le dossier n’a pas de SIRET lisible. Le nom du FEC, que l’article A47 A-1 du LPF fait commencer par le SIREN, partira en « ${nomFichierFec(dossierSiret, anneeFilter)} » : renseignez le SIRET dans l’onglet Informations avant de transmettre le fichier.`)}
+          </p>
+        )}
         {/* Le même FEC avec la description de son organisation (LPF-021) : aux mêmes préalables. */}
         {/* Deux frères dans la même rangée : chacun sa clé (un préfixe à lui), sans quoi React les confond (DEMO11). */}
         <FecAvecSaDescriptionBouton
@@ -2591,5 +2579,36 @@ function EnTeteDeLEcriture({ enTete }: { enTete: EnTeteDEcriture | 'hors-fec' })
         </div>
       </td>
     </tr>
+  )
+}
+
+// LE TABLEAU DES RUPTURES DE LA PISTE D'AUDIT, rendu par tranches comme le brouillon (lib/useTranchesDuTableau.ts, relecture de
+// l'onglet Écritures, 12/12/2026) : un relevé déclassé ou des pièces retirées en masse en font des centaines, et chaque geste de
+// l'onglet les redessinait toutes. Un composant à lui, pour que le crochet vive sous la carte, qui ne se monte qu'avec des
+// ruptures. La liste reste entière pour le compte et le FEC : seul le RENDU est coupé.
+function TableauDesRuptures({ ruptures, dossierId }: { ruptures: readonly RuptureAudit[]; dossierId: string }) {
+  const tranches = useTranchesDuTableau(ruptures, dossierId)
+  return (
+    <div className="table-scroll tableau-adaptable">
+      <table className="table-empilable-etroite table-empilable-sans-jeu">
+        <thead><tr><th>Date</th><th>Compte</th><th>Libellé</th><th>Montant</th><th>Ce qui manque</th></tr></thead>
+        <tbody>
+          {tranches.visibles.map((r, i) => (
+            <tr key={`${r.ecriture.id}-${r.motif}-${i}`}>
+              <td data-libelle="Date">{formatDate(r.ecriture.date)}</td>
+              <td data-libelle="Compte">{r.ecriture.compte}</td>
+              <td data-libelle="Libellé">{r.ecriture.libelle}</td>
+              <td data-libelle="Montant">{formatMoney(r.ecriture.sens === 'debit' ? r.ecriture.montant : -r.ecriture.montant)}</td>
+              <td data-libelle="Ce qui manque">
+                {r.motif === 'sans_justificatif'
+                  ? 'aucun justificatif'
+                  : 'aucun mouvement bancaire'}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <SuiteDuTableau restantes={tranches.restantes} afficherLaSuite={tranches.afficherLaSuite} sentinelle={tranches.sentinelle} />
+    </div>
   )
 }

@@ -1,3 +1,4 @@
+import { telechargerLeTexte } from './telechargement'
 import type {
   ANouveau, Categorie, CotisationDeclaree, EcritureBrouillon, JournalCode, ModeComptable, Piece, VentilationBancaire,
 } from './types'
@@ -1238,19 +1239,17 @@ export function genererFec(
 // l'air valide sans l'être. Le repère vaut pour tout SIRET qui ne donne pas neuf chiffres — vide, blanc ou trop court, la base
 // n'en contraignant pas la forme —, pas seulement pour un SIRET nul (relecture adverse du 01/12/2026).
 export function nomFichierFec(siret: string | null, anneeCloture: number): string {
-  const chiffres = (siret ?? '').replace(/\D/g, '')
-  const siren = chiffres.length >= 9 ? chiffres.slice(0, 9) : 'A_COMPLETER'
-  return `${siren}FEC${anneeCloture}1231.txt`
+  return `${sirenDuFec(siret) ?? 'A_COMPLETER'}FEC${anneeCloture}1231.txt`
 }
 
+/** Le SIREN que le nom du FEC porte, tiré du SIRET ; nul quand le SIRET ne donne pas neuf chiffres (l'écran le dit avant le clic). */
+export function sirenDuFec(siret: string | null): string | null {
+  const chiffres = (siret ?? '').replace(/\D/g, '')
+  return chiffres.length >= 9 ? chiffres.slice(0, 9) : null
+}
+
+// Le geste vit dans lib/telechargement.ts (l'adresse libérée après une minute, pour Safari sur iPhone) ; le nom reste, que
+// les écrans et leurs tests importent d'ici.
 export function telechargerTexte(nomFichier: string, contenu: string) {
-  const blob = new Blob([contenu], { type: 'text/plain;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
-  const a = document.createElement('a')
-  a.href = url
-  a.download = nomFichier
-  document.body.appendChild(a)
-  a.click()
-  document.body.removeChild(a)
-  URL.revokeObjectURL(url)
+  telechargerLeTexte(nomFichier, contenu)
 }

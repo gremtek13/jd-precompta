@@ -62,3 +62,25 @@ describe('enumererAuPlus', () => {
     expect(enumererAuPlus(['a', 'b', 'c', 'd', 'e'], 3)).toBe('a, b, c et 2 autres')
   })
 })
+
+describe('le nombre écrit, à partir de mille', () => {
+  // L'espace fine insécable de `formatMoney` (Intl, fr-FR) : le même caractère, pour que « 5 000 lignes » et « 5 000,00 € »
+  // se lisent pareil à l'écran, et qu'un nombre ne se coupe jamais en fin de ligne.
+  const FINE = new Intl.NumberFormat('fr-FR').format(1000).charAt(1)
+
+  it('sépare les milliers par l’espace fine insécable de formatMoney', () => {
+    expect(FINE).toBe(' ')
+    expect(accorder(5000, 'ligne')).toBe(`5${FINE}000 lignes`)
+    expect(accorder(1000, 'ligne')).toBe(`1${FINE}000 lignes`)
+    expect(accorder(1234567, 'pièce')).toBe(`1${FINE}234${FINE}567 pièces`)
+    expect(accorder(-12000, 'écart')).toBe(`-12${FINE}000 écarts`)
+    expect(accorderLeGroupe(2500, 'pièce[s] validée[s]')).toBe(`2${FINE}500 pièces validées`)
+  })
+
+  it('laisse un nombre sous mille, et la partie décimale, comme hier', () => {
+    expect(accorder(999, 'ligne')).toBe('999 lignes')
+    expect(accorder(0, 'ligne')).toBe('0 ligne')
+    expect(accorder(1.5, 'kilomètre')).toBe('1.5 kilomètre')
+    expect(accorder(1234.5678, 'kilomètre')).toBe(`1${FINE}234.5678 kilomètres`)
+  })
+})

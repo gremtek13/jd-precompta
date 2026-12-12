@@ -390,10 +390,12 @@ function ChoixDeLExercice({ annee }: { annee: ValeurAnnee }) {
   return <button type="button" onClick={() => setAnnee(annee)}>Choisir l’exercice {String(annee)} (test)</button>
 }
 
-function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, dossierId = 'dossier-de-test' }: {
+function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, dossierId = 'dossier-de-test', dossierSiret = '12345678901234' }: {
   assujettiTva: boolean; modeleInitial: ModeleComptable; annee: ValeurAnnee; valides: readonly number[]; autreExercice?: ValeurAnnee
   // Un autre dossier sous le même onglet monté, comme la page du dossier le fait d'un dossier à l'autre.
   dossierId?: string
+  // Le SIRET du dossier, que le nom du FEC porte (article A47 A-1).
+  dossierSiret?: string | null
 }) {
   const [modele, setModele] = useState(modeleInitial)
   // La version du dossier lu, comme la page la tient (VERS-Q2) : celle de la ligne en base au montage, puis celle que chaque
@@ -404,7 +406,7 @@ function Onglet({ assujettiTva, modeleInitial, annee, valides, autreExercice, do
     <ContexteDossier annee={annee} valides={valides}>
       {autreExercice !== undefined && <ChoixDeLExercice annee={autreExercice} />}
       <EcrituresTab periodiciteTva="trimestrielle"
-        dossierId={dossierId} dossierNom="Dossier de test" dossierSiret="12345678901234" assujettiTva={assujettiTva}
+        dossierId={dossierId} dossierNom="Dossier de test" dossierSiret={dossierSiret} assujettiTva={assujettiTva}
         modele={modele}
         ventesParLesFactures={false}
         onModeleUpdated={(m) => {
@@ -806,6 +808,50 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     await act(async () => { bouton.click() })
     expect(faux.suppressions).toHaveLength(0)
     expect(faux.insertions).toHaveLength(0)
+  })
+})
+
+describe('EcrituresTab — le FEC d’un dossier sans SIREN', () => {
+  // Le nom du FEC porte le SIREN (article A47 A-1) : sans SIRET lisible, le fichier s'appelle « A_COMPLETERFEC… ». Dit AVANT
+  // le clic, sous le bouton, sans retenir l'export.
+  const ecritures = [ecriture({ id: 'e1', compte: '606100', montant: 100 }), ecriture({ id: 'e2', compte: '445660', montant: 20 })]
+
+  it('le dit sous « Exporter FEC », et l’export part quand même', async () => {
+    poser({ pieces: [piece()], ecritures_brouillon: ecritures })
+    render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} dossierSiret="123" />)
+    await screen.findByText('606100')
+    const avis = screen.getByTestId('fec-sans-siren')
+    expect(avis.textContent).toMatch(/SIREN/)
+    expect(avis.textContent).toMatch(/A47 A-1/)
+    expect(avis.textContent).toMatch(/onglet Informations/)
+    const bouton = screen.getByRole('button', { name: /Exporter FEC/ })
+    expect(bouton.hasAttribute('disabled')).toBe(false)
+    await act(async () => { bouton.click() })
+    expect(telecharge.fichiers.map((f) => f.nom)).toEqual(['A_COMPLETERFEC20251231.txt'])
+  })
+
+  it('se tait quand le SIRET donne le SIREN', async () => {
+    poser({ pieces: [piece()], ecritures_brouillon: ecritures })
+    render(<Onglet assujettiTva={false} modeleInitial={TRESORERIE} annee={2025} valides={[]} />)
+    await screen.findByText('606100')
+    expect(screen.queryByTestId('fec-sans-siren')).toBeNull()
+  })
+})
+
+describe('EcrituresTab — le tableau des ruptures de la piste d’audit se rend par tranches', () => {
+  it('rend les deux cents premières ruptures, puis la suite d’un clic', async () => {
+    // Deux cent cinquante écritures sans pièce ni mouvement : autant de ruptures « aucun justificatif ».
+    const sansJustificatif = Array.from({ length: 250 }, (_, i) =>
+      ecriture({ id: `r${String(i).padStart(3, '0')}`, piece_id: null, compte: '606100', montant: 10 + i }))
+    poser({ ecritures_brouillon: sansJustificatif })
+    monter()
+    const titre = await screen.findByText("Piste d'audit rompue")
+    const carte = titre.closest('.card') as HTMLElement
+    expect(within(carte).getAllByRole('row')).toHaveLength(1 + 200)
+    const suite = within(carte).getByRole('button', { name: /Afficher 50 lignes de plus/ })
+    await act(async () => { fireEvent.click(suite) })
+    expect(within(carte).getAllByRole('row')).toHaveLength(1 + 250)
+    expect(within(carte).queryByRole('button', { name: /de plus/ })).toBeNull()
   })
 })
 
