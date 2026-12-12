@@ -114,6 +114,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [saving, setSaving] = useState(false)
+  // Un « Ajouter » dont la réponse s'est perdue et que la relecture n'a pas pu trancher : l'échéance est peut-être en base, et rien
+  // ne l'y dédoublonne — le bouton attend une lecture complète (relecture adverse du 12/12/2026).
+  const [ajoutIncertain, setAjoutIncertain] = useState(false)
   const [echeance, setEcheance] = useState('')
   const [montantAppele, setMontantAppele] = useState('')
   const [montantVerse, setMontantVerse] = useState('')
@@ -168,7 +171,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   // La lecture de l'ouverture et celles d'après chaque geste se chevauchent (un rattachement de document n'attend pas la
   // sienne) : seule la dernière partie écrit (lib/derniereLecture.ts, audit des courses du 28/11/2026).
   const commencerLecture = useDerniereLecture()
-  async function load() {
+  // Rend les échéances lues quand la lecture est COMPLÈTE et la dernière, sinon nul : un geste dont la réponse s'est perdue y juge
+  // ce que la base porte (« Ajouter », ci-dessous).
+  async function load(): Promise<CotisationDeclaree[] | null> {
     const courante = commencerLecture()
     setLoading(true)
     const [lectureCotisations, lectureDocuments, lecturePaiements, lectureEcritures, lectureOuverture] = await Promise.all([
@@ -203,7 +208,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           .eq('dossier_id', dossierId).order('date').order('id').range(debut, fin),
       ),
     ])
-    if (!courante()) return
+    if (!courante()) return null
     setCotisations(lectureCotisations.lignes)
     setCotisationsIncompletes(lectureCotisations.complete ? null : lectureCotisations.motif)
     setDocumentsCotisation(lectureDocuments.lignes)
@@ -220,6 +225,9 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     // Les comptes bancaires se relisent avec le relevé, après lui (relecture adverse du 27/11/2026, lib/useBanquesDuDossier.ts).
     relireLesComptes()
     setLoading(false)
+    // Une lecture complète a relu ce qu'un « Ajouter » sans réponse laissait incertain : la liste se juge de nouveau.
+    if (lectureCotisations.complete) setAjoutIncertain(false)
+    return lectureCotisations.complete ? lectureCotisations.lignes : null
   }
 
   useEffect(() => { load() }, [dossierId])
@@ -253,42 +261,71 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     if (refusAjout || refusDescription || refusPart || refusMontantsAjout) return
     // Posé avant le `try` : dedans, le `return` du deuxième envoi sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
-    if (saisieEnCours.current) return
+    if (saisieEnCours.current || ajoutIncertain) return
     saisieEnCours.current = true
     setSaving(true)
     setError(null)
+    // Les échéances identiques à celle qui part, déjà lues : après une réponse perdue, la relecture en compte-t-elle une de plus ?
+    // Sans unicité en base, un second « Ajouter » compterait la cotisation deux fois en BK. Jugé seulement sur une liste lue en
+    // entier avant le clic.
+    const appele = parseFloat(montantAppele)
+    const verse = montantVerse ? parseFloat(montantVerse) : null
+    const csg = montantCsgCrds ? parseFloat(montantCsgCrds) : null
+    const semblables = (liste: readonly CotisationDeclaree[]) => liste.filter((c) => c.echeance === echeance
+      && c.montant_appele === appele && (c.montant_verse ?? null) === verse && (c.montant_csg_crds ?? null) === csg
+      && c.previsionnel === previsionnel).length
+    const avant = cotisationsIncompletes === null && !loading ? semblables(cotisations) : null
     try {
       const { error: insertError } = await supabase.from('cotisations_declarees').insert({
         dossier_id: dossierId,
         echeance,
-        montant_appele: parseFloat(montantAppele),
-        montant_verse: montantVerse ? parseFloat(montantVerse) : null,
-        montant_csg_crds: montantCsgCrds ? parseFloat(montantCsgCrds) : null,
+        montant_appele: appele,
+        montant_verse: verse,
+        montant_csg_crds: csg,
         previsionnel,
         ...(descriptionLue && 'valeurs' in descriptionLue ? descriptionLue.valeurs : {}),
         ...(partLue?.ok && partLue.valeur !== null ? { montant_autres_impots: partLue.valeur } : {}),
       })
       if (insertError) throw insertError
-      setDescription(saisieDeLaDescription({}))
-      setMontantAutresImpots('')
-      setEcheance('')
-      setMontantAppele('')
-      setMontantVerse('')
-      setMontantCsgCrds('')
-      setPrevisionnel(false)
+      viderLeFormulaire()
       // L'onglet reste ouvert sur ce qu'il écrit : le verrou attend la relecture, sans quoi un nouvel envoi partirait
       // pendant que la liste ne porte pas encore l'échéance qui vient d'être écrite.
       await load()
     } catch (err) {
       // Partie sans réponse (connexion coupée), l'échéance a pu s'écrire : la phrase le dit, en français, et la liste se relit avant
       // tout second « Ajouter », sous le verrou — un second envoi la compterait deux fois en BK (relecture adverse du 12/12/2026).
+      // La relecture TRANCHE quand elle revient complète : une échéance de plus, le formulaire est vidé comme après un succès ;
+      // aucune, la phrase dit qu'elle n'est pas enregistrée ; illisible, « Ajouter » attend une lecture complète.
       const coupe = gesteDuCabinetCoupe(err, 'l’échéance est peut-être enregistrée')
       setError(coupe ?? messageErreur(err))
-      if (coupe) await load()
+      if (coupe) {
+        const relues = await load()
+        if (relues === null) {
+          setAjoutIncertain(true)
+          setError(`${coupe} La liste n’a pas pu être relue : « Ajouter » attend qu’elle le soit.`)
+        } else if (avant !== null) {
+          if (semblables(relues) > avant) {
+            viderLeFormulaire()
+            setError(`${CONNEXION_COUPEE_EN_TETE} avant la réponse, mais la relecture montre l’échéance enregistrée : elle est dans la liste.`)
+          } else {
+            setError(`${CONNEXION_COUPEE_EN_TETE} avant la réponse, et la relecture ne montre pas l’échéance : elle n’est pas enregistrée, vous pouvez recommencer.`)
+          }
+        }
+      }
     } finally {
       saisieEnCours.current = false
       setSaving(false)
     }
+  }
+
+  function viderLeFormulaire() {
+    setDescription(saisieDeLaDescription({}))
+    setMontantAutresImpots('')
+    setEcheance('')
+    setMontantAppele('')
+    setMontantVerse('')
+    setMontantCsgCrds('')
+    setPrevisionnel(false)
   }
 
   // `lignes_bancaires.cotisation_id` est en `ON DELETE SET NULL` : une suppression directe laisserait le
@@ -544,6 +581,13 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       : 'elle a été retirée depuis la lecture de la liste, relue depuis'
   }
 
+  // L'ÉCHÉANCE RELUE TELLE QUE LA BASE LA PORTE : la ligne, nulle si elle est partie, ou nul si la relecture n'a pas pu se faire.
+  async function relireLEcheance(id: string): Promise<CotisationDeclaree | null> {
+    const { data, error: erreurRelecture } = await supabase.from('cotisations_declarees').select('*')
+      .eq('id', id).eq('dossier_id', dossierId).maybeSingle()
+    return erreurRelecture ? null : data
+  }
+
   // « RÉUNIR » (COT-Q1). Deux écritures, dans l'ordre que lib/gestesDesEcheances.ts justifie : la gardée portée à la somme
   // d'abord, l'autre retirée ensuite, par la fonction de « Retirer ». La première refusée, rien n'est écrit ; la seconde
   // refusée, la réunion est INACHEVÉE — dite au-dessus du tableau après la relecture, avec le geste qui la finit. Jamais
@@ -582,8 +626,28 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         return
       }
       // Partie sans réponse, la gardée porte peut-être déjà la somme, l'autre restant : la phrase dit comment le voir et le finir.
-      const refusMaj = await mettreAJourLEcheance(gardee, valeurs,
+      let refusMaj = await mettreAJourLEcheance(gardee, valeurs,
         `l’échéance du ${formatDate(gardee.echeance)} porte peut-être déjà la somme des deux ; si c’est le cas, retirez celle du ${formatDate(retiree.echeance)}`)
+      // LA GARDÉE RELUE APRÈS UNE RÉPONSE PERDUE (relecture adverse du 12/12/2026) : la fenêtre restait ouverte sur la même paire, et
+      // le clic suivant, jugé sur la gardée relue — déjà à la somme —, la sommait une seconde fois avant de retirer l'autre : la
+      // cotisation comptée deux fois en BK. La gardée se relit donc : à la somme, la mise à jour est faite et le geste se finit ;
+      // inchangée, rien n'est réuni, dit net ; autrement (relecture coupée, ou changée par une autre session), l'incertitude se dit
+      // et la fenêtre se ferme — elle ne propose plus de sommer.
+      if (refusMaj && 'coupe' in refusMaj) {
+        const relue = await relireLEcheance(gardee.id)
+        if (relue && !changeeDepuisSaLecture({ ...gardee, ...valeurs }, relue)) {
+          refusMaj = null
+        } else if (relue && !changeeDepuisSaLecture(gardee, relue)) {
+          setErreurReunion(`Rien n’a été réuni : ${CONNEXION_COUPEE} avant la réponse, mais la relecture montre que l’échéance du ${formatDate(gardee.echeance)} n’a pas changé. Vous pouvez recommencer.`)
+          await load()
+          return
+        } else {
+          setReunionAvec(null)
+          setErreurGeste(refusMaj.coupe)
+          await load()
+          return
+        }
+      }
       if (refusMaj) {
         setErreurReunion('coupe' in refusMaj
           ? refusMaj.coupe
@@ -1132,7 +1196,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           {refusAjout && <p className="error-text">{refusAjout}</p>}
           {error && <p className="error-text">{error}</p>}
           <div style={{ display: 'flex', gap: 10, alignItems: 'center', flexWrap: 'wrap' }}>
-            <button className="btn btn-primary btn-sm" type="submit" disabled={saving || refusAjout !== null || refusDescription !== null || refusPart !== null || refusMontantsAjout !== null}>
+            <button className="btn btn-primary btn-sm" type="submit" disabled={saving || ajoutIncertain || refusAjout !== null || refusDescription !== null || refusPart !== null || refusMontantsAjout !== null}>
               {saving ? 'Enregistrement…' : 'Ajouter'}
             </button>
             <label className="btn btn-outline btn-sm" style={{ cursor: 'pointer' }}>
