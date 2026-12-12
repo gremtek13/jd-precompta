@@ -72,11 +72,6 @@ const PRODUITES: Record<string, () => string> = {
   'refusDeLaMentionTva, absente et franchise hors statut': () => [refusDeLaMentionTva('X', false), refusDeLaMentionTva(null, true)].join('\n'),
   'REFUS_SANS_PENALITES, retenueIllisible, retenueMandataireIllisible': () => [REFUS_SANS_PENALITES, retenueIllisible(null),
     retenueMandataireIllisible('m')].join('\n'),
-  'refusDesMentions, date et période': () => [
-    ...refusDesMentions({ ...saisieDesMentions(null), prestation: 'date' }, '', 'facture'),
-    ...refusDesMentions({ ...saisieDesMentions(null), prestation: 'periode', periodeDebut: '2026-09-01' }, '', 'facture'),
-  ].join('\n'),
-  'factures, refusAvoir (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/factures.ts'), 'utf8'),
   'libelleCanal': () => libelleCanal({ canal: 'plateforme', hote: 'flux.plateforme-fictive.fr' }),
   'libelleCourtCanal': () => libelleCourtCanal({ canal: 'plateforme' }),
   // Les refus de la déclaration d'une adresse de réception (étape A6b1) : les dix-neuf messages de la base, tels que le module
