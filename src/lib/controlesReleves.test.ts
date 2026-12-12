@@ -106,7 +106,8 @@ describe('enregistrerControleReleve', () => {
     // jamais avalé en silence.
     const journal = vi.spyOn(console, 'error').mockImplementation(() => {})
     etat.erreurEcriture = { message: 'permission denied' }
-    await expect(enregistrerControleReleve('d1', 'x.csv', controle(), null)).resolves.toBeUndefined()
+    // Le refus est RENDU, pour que l'écran d'import le dise (relecture du 12/12/2026) ; une écriture réussie rend `null`.
+    await expect(enregistrerControleReleve('d1', 'x.csv', controle(), null)).resolves.toBe('permission denied')
     expect(journal).toHaveBeenCalled()
     journal.mockRestore()
   })

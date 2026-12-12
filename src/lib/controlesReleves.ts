@@ -1,3 +1,4 @@
+import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
 import type { ControleSolde } from './soldeReleve'
 import type { ControleReleveBancaire } from './types'
@@ -37,7 +38,7 @@ export async function enregistrerControleReleve(
   sourceFichier: string | null,
   controle: ControleSolde,
   compteBancaireId: string | null,
-): Promise<void> {
+): Promise<string | null> {
   const ligne = {
     dossier_id: dossierId,
     ...(compteBancaireId === null ? {} : { compte_bancaire_id: compteBancaireId }),
@@ -55,7 +56,13 @@ export async function enregistrerControleReleve(
     .from('controles_releves_bancaires')
     .upsert(ligne, { onConflict: 'dossier_id,source_fichier' })
 
-  if (error) console.error('Enregistrement du contrôle de solde échoué:', error)
+  if (error) {
+    console.error('Enregistrement du contrôle de solde échoué:', error)
+    // Rendu à l'écran d'import, qui le dit dans son bilan (relecture du 12/12/2026) : journalisé seulement, un relevé qui ne
+    // boucle pas n'était plus redit nulle part. L'import, lui, ne s'en défait pas.
+    return messageErreur(error, 'raison inconnue')
+  }
+  return null
 }
 
 // Les relevés d'un dossier qui NE BOUCLENT PAS, du plus récent au plus ancien.

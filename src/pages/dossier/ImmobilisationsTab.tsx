@@ -137,6 +137,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   const ecritureEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
   const natureEnCours = useRef(false)
+  // « Enregistrer comme immobilisation » : son verrou à lui (voir `enregistrer`).
+  const inscriptionEnCours = useRef(false)
   // LE BIEN REPRIS, INSCRIT SANS PIÈCE (IMMO-Q2) : son formulaire, et son verrou à lui — posé avant le premier `await`,
   // relâché dans un `finally` après la relecture.
   const [bienRepris, setBienRepris] = useState<BienEnEdition | null>(null)
@@ -394,13 +396,31 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     }
   }
 
-  async function enregistrer(piece: Piece) {
-    // Un nombre ENTIER d'années, la règle de `refusBien` (relecture adverse du 28/11/2026) : `parseInt` lisait « 2.5 » 2 et
-    // « 3 ans » 3, et le bien s'inscrivait sur une durée que personne n'avait saisie.
+  // LA SAISIE D'UNE CANDIDATE, jugée sur la ligne AVANT le clic (relecture du 12/12/2026 : le refus de la nature ne se disait
+  // qu'après) et de nouveau au clic. Un nombre ENTIER d'années, la règle de `refusBien` (relecture adverse du 28/11/2026) :
+  // `parseInt` lisait « 2.5 » 2 et « 3 ans » 3, et le bien s'inscrivait sur une durée que personne n'avait saisie.
+  function dureeSaisie(piece: Piece): number {
     const texteDuree = (durees[piece.id] ?? String(DUREE_DEFAUT_ANNEES)).trim()
-    const duree = /^\d+$/.test(texteDuree) ? Number(texteDuree) : Number.NaN
-    if (!Number.isInteger(duree) || duree < 1) {
-      setError('La durée d’amortissement est un nombre entier d’années, au moins un.')
+    return /^\d+$/.test(texteDuree) ? Number(texteDuree) : Number.NaN
+  }
+  function refusDeLaCandidate(piece: Piece): string | null {
+    const duree = dureeSaisie(piece)
+    if (!Number.isInteger(duree) || duree < 1) return 'La durée d’amortissement est un nombre entier d’années, au moins un.'
+    // La nature d'abord : c'est elle qui donne le compte d'amortissement, sans lequel la dotation du bien ne
+    // pourrait pas s'écrire. L'oublier laissait le bien sans compte.
+    if (!naturesChoisies[piece.id]) return 'Choisissez la nature du bien : c’est elle qui donne son compte d’amortissement.'
+    return null
+  }
+
+  // SON verrou (relecture du 12/12/2026) : posé avant le premier `await`, relâché dans le `finally` APRÈS la relecture
+  // attendue. Sans lui, le second clic d'un double clic partait aussi ; la base le refusait (23505) et l'écran disait
+  // « déjà enregistrée » d'une inscription qui venait de réussir ; et le bouton revenait avant la relecture.
+  async function enregistrer(piece: Piece) {
+    if (inscriptionEnCours.current) return
+    // Seconde ceinture : le bouton d'une saisie refusée est grisé, sa raison dite sur la ligne.
+    const refusSaisie = refusDeLaCandidate(piece)
+    if (refusSaisie) {
+      setError(refusSaisie)
       return
     }
     // Seconde ceinture : le bouton d'une candidate figée n'est pas rendu.
@@ -409,12 +429,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
       setError(refus)
       return
     }
-    // La nature d'abord : c'est elle qui donne le compte d'amortissement, sans lequel la dotation du bien ne
-    // pourrait pas s'écrire. La demander ici coûte un clic ; l'oublier laissait le bien sans compte.
-    if (!naturesChoisies[piece.id]) {
-      setError('Choisissez la nature du bien : c’est elle qui donne son compte d’amortissement.')
-      return
-    }
+    inscriptionEnCours.current = true
     setSaving(piece.id)
     setError(null)
     try {
@@ -427,26 +442,25 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         libelle: libelleDUnePiece(piece),
         valeur: montantRetenu(piece, assujettiTva),
         date_acquisition: dateDAcquisition(piece),
-        duree_annees: duree,
+        duree_annees: dureeSaisie(piece),
       })
       if (insertError) throw insertError
-      load()
+      await load()
     } catch (err) {
       // Contrainte unique sur piece_id (voir migration immobilisations_piece_id_unique) : deux onglets
-      // ouverts, un double-clic ou une liste d'immobilisations lue à moitié peuvent tenter
-      // d'enregistrer la même pièce deux fois.
+      // ouverts ou une liste d'immobilisations lue à moitié peuvent tenter d'enregistrer la même pièce deux fois
+      // (le double clic, lui, s'arrête au verrou).
       //
       // Reconnue à son CODE, jamais à l'héritage : l'erreur arrive ici par `throw insertError`, un
-      // objet Postgrest NU, qui n'est pas une instance d'`Error`. Le test `err instanceof Error`
-      // d'avant rendait donc ce message impossible — l'opérateur lisait la phrase brute de Postgres,
-      // et la liste n'était pas relue (voir lib/messageErreur.ts, même défaut sous une autre forme).
+      // objet Postgrest NU, qui n'est pas une instance d'`Error` (voir lib/messageErreur.ts).
       if ((err as { code?: unknown } | null)?.code === '23505') {
         setError('Cette pièce a déjà été enregistrée comme immobilisation.')
-        load()
+        await load()
         return
       }
       setError(messageErreur(err))
     } finally {
+      inscriptionEnCours.current = false
       setSaving(null)
     }
   }
@@ -864,9 +878,14 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                       {refusCandidate(p) ? (
                         <span className="muted" style={{ fontSize: '0.85em' }}>{refusCandidate(p)}</span>
                       ) : (
-                        <button className="btn btn-outline btn-sm" disabled={saving === p.id} onClick={() => enregistrer(p)}>
-                          {saving === p.id ? 'Enregistrement…' : 'Enregistrer comme immobilisation'}
-                        </button>
+                        <>
+                          <button className="btn btn-outline btn-sm" disabled={saving !== null || refusDeLaCandidate(p) !== null} onClick={() => enregistrer(p)}>
+                            {saving === p.id ? 'Enregistrement…' : 'Enregistrer comme immobilisation'}
+                          </button>
+                          {refusDeLaCandidate(p) && (
+                            <div className="muted" style={{ fontSize: '0.85em', marginTop: 4 }}>{refusDeLaCandidate(p)}</div>
+                          )}
+                        </>
                       )}
                     </td>
                   </tr>
