@@ -104,7 +104,8 @@ describe('le facturé n’a aucune sortie, et n’importe que la liste des régi
 
 describe('l’ouverture n’a aucune sortie, et pdf.js n’y reçoit que des octets', () => {
   const texte = readFileSync(resolve(process.cwd(), LECTURE), 'utf8')
-  const juger = (t: string) => fautes(t, new Set(['./bordereauDeTeletransmission']), IMPORTS_DYNAMIQUES_DE_LA_LECTURE)
+  // `./morceauPerime` : la forme d'une erreur de chargement de pdf.js (relecture du 12/12/2026), un module sans sortie ni import.
+  const juger = (t: string) => fautes(t, new Set(['./bordereauDeTeletransmission', './morceauPerime']), IMPORTS_DYNAMIQUES_DE_LA_LECTURE)
 
   it('aucune sortie ; le module pur seul importé ; pdf.js et son ouvrier seuls chargés ; `getDocument({ data: … })`', () => {
     expect(juger(texte)).toEqual([])

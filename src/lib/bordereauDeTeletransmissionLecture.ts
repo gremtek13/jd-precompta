@@ -1,4 +1,5 @@
 import { lireBordereauxDeTeletransmission, type FragmentDeTexte, type LectureDuBordereau, type PageDeTexte } from './bordereauDeTeletransmission'
+import { estUnMorceauPerime } from './morceauPerime'
 
 // L'OUVERTURE DU BORDEREAU DE TÉLÉTRANSMISSION, DANS LE NAVIGATEUR (conception 59, lot BOR1). Le fichier du praticien porte
 // des noms de patients : il s'ouvre ICI, par pdf.js, sur des OCTETS locaux (`getDocument({ data })`, jamais une adresse), et
@@ -31,6 +32,12 @@ export interface TacheDeTextePdfJs {
 
 /** Ouvre des octets PDF : la tâche de pdf.js. Injectée par les tests (la version hors navigateur de pdf.js). */
 export type OuvrirLeBordereau = (octets: Uint8Array) => TacheDeTextePdfJs
+
+// PDF.JS QUI NE SE CHARGE PAS (relecture adverse du câblage, 12/12/2026). pdf.js est un morceau chargé à la demande : réseau coupé
+// (au téléphone du praticien) ou site republié depuis l'ouverture de la page, son import lève (`estUnMorceauPerime`), et le fichier
+// était dit « ne s’ouvre pas comme un PDF », à tort. Reconnue à la forme de l'erreur seule, jamais à son texte recopié.
+export const LECTEUR_DES_PDF_NON_CHARGE = 'la lecture des PDF n’a pas pu se charger sur cet appareil (la connexion est peut-être '
+  + 'coupée, ou l’application a été mise à jour) : le fichier n’est pas en cause, il se choisit de nouveau après avoir rechargé la page'
 
 /** Au-delà, ce n'est plus un bordereau d'un lot (Télévitale en tient quelques dizaines de factures par page). */
 export const PAGES_MAX = 200
@@ -106,8 +113,8 @@ export async function pagesDuPdf(fichier: Blob, ouvrir: OuvrirLeBordereau, optio
     let document: DocumentDeTextePdfJs
     try {
       document = await tache.promise
-    } catch {
-      return { etat: 'refuse', raison: 'le fichier ne s’ouvre pas comme un PDF' }
+    } catch (erreur) {
+      return { etat: 'refuse', raison: estUnMorceauPerime(erreur) ? LECTEUR_DES_PDF_NON_CHARGE : 'le fichier ne s’ouvre pas comme un PDF' }
     }
     if (!Number.isInteger(document.numPages) || document.numPages < 1) return { etat: 'refuse', raison: 'le PDF n’a aucune page' }
     if (options.pagesMax !== null && document.numPages > options.pagesMax) {

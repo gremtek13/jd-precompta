@@ -208,6 +208,7 @@ function Section({ espace, dossierId, lu, relire }: {
         <FenetreDImport
           espace={espace} occupe={enCours} erreur={erreur} totauxEnBase={entier.totaux}
           onImporter={(f) => { void importer(f) }} onClose={() => { setErreur(null); setFenetre(false) }}
+          onEnvoiChange={() => setErreur(null)}
         />,
         document.body,
       )}
@@ -304,7 +305,7 @@ function TableauDesTotaux({ totaux, libelle }: { totaux: readonly TotalDuFacture
 interface EnvoiLu { jeton: number; fichiers: FichierDeLEnvoi[] }
 interface ChoixRetenus { jeton: number; regimes: ReadonlyMap<string, number> }
 
-function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onClose }: {
+function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onClose, onEnvoiChange }: {
   espace: EspaceVentes
   occupe: boolean
   erreur: string | null
@@ -312,6 +313,9 @@ function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onCl
   totauxEnBase: LectureComplete<TotalEnBase>
   onImporter: (facture: Extract<FactureDesBordereaux, { etat: 'pret' }>) => void
   onClose: () => void
+  /** D'autres bordereaux choisis, ou l'un retiré de l'envoi : le refus d'un import d'avant ne se dit plus sous son aperçu
+   *  (relecture adverse du câblage, 12/12/2026). */
+  onEnvoiChange: () => void
 }) {
   const client = espace === 'client'
   const [envoi, setEnvoi] = useState<EnvoiLu | null>(null)
@@ -333,6 +337,7 @@ function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onCl
     setEnvoi(null)
     setChoix(null)
     setAConfirmer(false)
+    onEnvoiChange()
     if (choisis.length === 0) return
     setLectureEnCours(true)
     try {
@@ -353,6 +358,7 @@ function FenetreDImport({ espace, occupe, erreur, totauxEnBase, onImporter, onCl
   function retirerDeLEnvoi(cle: number) {
     if (!envoi) return
     setAConfirmer(false)
+    onEnvoiChange()
     setEnvoi({ jeton: envoi.jeton, fichiers: envoi.fichiers.filter((f) => f.cle !== cle) })
   }
 

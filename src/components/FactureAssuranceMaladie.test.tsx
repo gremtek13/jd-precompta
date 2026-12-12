@@ -336,3 +336,25 @@ describe('le lot probablement déjà importé, dit avant le clic', () => {
     expect((screen.getByRole('button', { name: 'Importer 2 lots' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : le refus d'un import d'avant ne se dit plus sous l'aperçu d'un autre envoi.
+describe('la fenêtre d’import du facturé, relue (12/12/2026)', () => {
+  it('un refus de la base, puis d’autres bordereaux choisis : le refus d’avant ne se dit plus', async () => {
+    faux.lecture = lus()
+    faux.bordereaux = {
+      'lot.pdf': { etat: 'lu', bordereaux: [bordereau()] },
+      'autre.pdf': { etat: 'lu', bordereaux: [bordereau({ lot: 999999002, creeLe: '2026-10-06' })] },
+    }
+    faux.reponse = { data: null, error: { message: 'Le lot créé le 05/10/2026 est déjà importé.', details: '', hint: '', code: '22023' } }
+    render(<FactureAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtChoisir('lot.pdf')
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 lot' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(within(fenetre()).getByText('Le lot créé le 05/10/2026 est déjà importé.')).toBeTruthy()
+    const entree = within(fenetre()).getByLabelText(/^Bordereaux en PDF/) as HTMLInputElement
+    Object.defineProperty(entree, 'files', { value: [fichier('autre.pdf')], configurable: true })
+    await act(async () => { fireEvent.change(entree) })
+    expect(within(fenetre()).queryByText('Le lot créé le 05/10/2026 est déjà importé.')).toBeNull()
+  })
+})

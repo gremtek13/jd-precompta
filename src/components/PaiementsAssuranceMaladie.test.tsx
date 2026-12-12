@@ -448,3 +448,87 @@ describe('le remplacement d’une journée, à l’écran (NOE4R-Q2)', () => {
     expect(screen.queryByRole('button')).toBeNull()
   })
 })
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : ce que la fenêtre dit d'un fichier qu'elle ne peut pas lire, d'un fichier vide,
+// d'une réponse perdue pendant un remplacement, et d'un refus d'avant quand un autre fichier est choisi.
+describe('la fenêtre d’import, relue (12/12/2026)', () => {
+  const EN_BASE: PaiementAssuranceMaladie = { id: 'p1', dossier_id: 'd1', import_id: 'i1', date_journee_comptable: '2026-11-02', regime: null,
+    caisse: 691, organisme_complementaire: null, part: 'obligatoire', montant_centimes: 9999, regularisations_centimes: 0, nombre_de_factures: 2 }
+  const IMPORT_EN_BASE: ImportAssuranceMaladie = { id: 'i1', dossier_id: 'd1', periode_du: '2026-11-02', periode_au: '2026-11-02',
+    nombre_de_rejets: 0, montant_rejete_centimes: 0, importe_par: 'u1', importe_le: '2026-11-04T09:00:00Z' }
+  const avecLaBase = (): PaiementsLus => ({
+    dossierId: 'd1', etat: 'lus', imports: lue([IMPORT_EN_BASE]), paiements: lue([EN_BASE]), associations: lue([]), remplacements: lue([]),
+  })
+
+  async function deposer(f: File) {
+    const entree = within(fenetre()).getByLabelText(/^Fichier CSV/) as HTMLInputElement
+    Object.defineProperty(entree, 'files', { value: [f], configurable: true })
+    await act(async () => { fireEvent.change(entree) })
+  }
+
+  it('un fichier que l’appareil ne lit pas (iCloud, retiré depuis son choix) : une phrase française, jamais le message du navigateur, dans les deux registres', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      faux.lecture = lus()
+      const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Importer un fichier de paiements' }))
+      const illisible = new File(['x'], 'paiements.csv', { type: 'text/csv' })
+      Object.defineProperty(illisible, 'arrayBuffer', {
+        value: async () => { throw new DOMException('The requested file could not be read, typically due to permission problems that have occurred after a reference to a file was acquired.', 'NotReadableError') },
+      })
+      await deposer(illisible)
+      const alerte = within(fenetre()).getByRole('alert').textContent ?? ''
+      expect(alerte).not.toMatch(/requested|permission|could not/)
+      expect(alerte).toBe(espace === 'client'
+        ? 'Ton fichier n’a pas pu être lu sur cet appareil : rouvre-le ou enregistre-le de nouveau, puis choisis-le encore.'
+        : 'Ce fichier n’a pas pu être lu sur cet appareil : le rouvrir ou l’enregistrer de nouveau, puis le choisir encore.')
+      vue.unmount()
+    }
+  })
+
+  it('un fichier vide, ou un en-tête seul : dit, sans réglage impossible ni aperçu, dans les deux registres', async () => {
+    for (const espace of ['client', 'cabinet'] as const) {
+      for (const texte of ['', `${EXPORT.split('\n')[0]}\n`]) {
+        faux.lecture = lus()
+        const vue = render(<PaiementsAssuranceMaladie espace={espace} dossierId="d1" codeNaf="86.90D" />)
+        await ouvrirEtDeposer(texte)
+        expect(within(fenetre()).getByRole('alert').textContent).toBe(espace === 'client'
+          ? 'Ton fichier ne porte aucune ligne de paiement : rien ne peut partir. Vérifie que c’est le bon fichier.'
+          : 'Ce fichier ne porte aucune ligne de paiement : rien ne peut partir. Vérifier que c’est le bon fichier.')
+        expect(within(fenetre()).queryByText('Le réglage des colonnes')).toBeNull()
+        expect((screen.getByRole('button', { name: 'Importer' }) as HTMLButtonElement).disabled).toBe(true)
+        vue.unmount()
+      }
+    }
+  })
+
+  it('une connexion coupée pendant un remplacement, la relecture refusée : la phrase reste dite, le remplacement peut-être fait', async () => {
+    faux.remplacement = true
+    faux.lecture = avecLaBase()
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer()
+    regler()
+    fireEvent.click(screen.getByRole('button', { name: 'Remplacer la journée et importer' }))
+    faux.erreur = { message: 'TypeError: Failed to fetch', code: '' }
+    act(() => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer le remplacement' })) })
+    // La relecture qui suit le refus tombe aussi sous la coupure.
+    faux.lecture = { dossierId: 'd1', etat: 'echec', motif: 'la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page' }
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    const dit = document.body.textContent ?? ''
+    expect(dit).not.toMatch(/Failed to fetch/)
+    expect(dit).toContain('La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait. Relisez les imports une fois le réseau revenu, avant de le refaire.')
+  })
+
+  it('un refus de la base, puis un autre fichier choisi : le refus d’avant ne se dit plus sous le nouvel aperçu', async () => {
+    faux.lecture = lus()
+    render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
+    await ouvrirEtDeposer()
+    regler()
+    faux.erreur = { message: 'Ces paiements sont déjà tous importés : rien de neuf.', code: '22023' }
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 1 paiement' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmer l’import' }))
+    await act(async () => { faux.retenir.splice(0).forEach((r) => r()) })
+    expect(within(fenetre()).getByText('Ces paiements sont déjà tous importés : rien de neuf.')).toBeTruthy()
+    await deposer(fichier(EXPORT.replace(/02\/11\/2026/g, '05/11/2026')))
+    expect(within(fenetre()).queryByText('Ces paiements sont déjà tous importés : rien de neuf.')).toBeNull()
+  })
+})

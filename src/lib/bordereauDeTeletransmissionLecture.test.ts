@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest'
 import { PDFDocument } from 'pdf-lib'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { bordereauFictifEnPdf, DESTINATAIRE_FICTIF, LIGNES_DU_BORDEREAU_FICTIF } from '../test/bordereauFictif'
-import { fragmentsDeLaPage, lireLeBordereauDeTeletransmission, type OuvrirLeBordereau, type TacheDeTextePdfJs } from './bordereauDeTeletransmissionLecture'
+import {
+  LECTEUR_DES_PDF_NON_CHARGE, fragmentsDeLaPage, lireLeBordereauDeTeletransmission, type OuvrirLeBordereau, type TacheDeTextePdfJs,
+} from './bordereauDeTeletransmissionLecture'
 
 // L'OUVERTURE DU BORDEREAU, SUR UN PDF FICTIF (conception 59, BOR1) : fabriqué par pdf-lib (src/test/bordereauFictif.ts), et
 // lu par la version de pdf.js qui tourne hors navigateur, par le même code que le navigateur.
@@ -59,6 +61,21 @@ describe('lireLeBordereauDeTeletransmission, sur un PDF fictif', () => {
     })
     expect(await lireLeBordereauDeTeletransmission(new Blob(['x']), pageQuiLeve)).toEqual({ etat: 'refuse', raison: 'la page 1 du PDF ne se lit pas' })
     expect(detruite).toBe(true)
+  })
+
+  // Relecture adverse du câblage (12/12/2026) : pdf.js se charge à la demande ; réseau coupé (au téléphone du praticien) ou site
+  // republié depuis l'ouverture de la page, son import lève, et le fichier était dit « ne s’ouvre pas comme un PDF » — le fichier
+  // n'y était pour rien. La raison dit ce qui manque ; une autre erreur d'ouverture garde la sienne.
+  it('pdf.js qui ne se charge pas : la raison le dit, jamais « le fichier ne s’ouvre pas comme un PDF »', async () => {
+    for (const message of [
+      'Failed to fetch dynamically imported module: https://compta.example/assets/pdf-abc.js',
+      'Importing a module script failed.',
+    ]) {
+      const sansPdfJs: OuvrirLeBordereau = () => ({ promise: Promise.reject(new TypeError(message)), destroy: async () => {} })
+      expect(await lireLeBordereauDeTeletransmission(new Blob(['x']), sansPdfJs)).toEqual({ etat: 'refuse', raison: LECTEUR_DES_PDF_NON_CHARGE })
+    }
+    expect(LECTEUR_DES_PDF_NON_CHARGE).toBe('la lecture des PDF n’a pas pu se charger sur cet appareil (la connexion est peut-être '
+      + 'coupée, ou l’application a été mise à jour) : le fichier n’est pas en cause, il se choisit de nouveau après avoir rechargé la page')
   })
 
   it('un PDF sans texte (une image) se dit', async () => {

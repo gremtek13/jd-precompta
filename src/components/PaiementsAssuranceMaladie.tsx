@@ -16,7 +16,7 @@ import {
   refusAvantLEnvoi, refusDeLImport, refusDuReglage, type ImportAEnvoyer,
 } from '../lib/paiementsAssuranceMaladie'
 import {
-  EXPLICATION_DES_REJETS_NON_DITS, LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, REJETS_NON_DITS_COURT, rejetsDuTableauDits, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
+  EXPLICATION_DES_REJETS_NON_DITS, FICHIER_ILLISIBLE_DIT, FICHIER_SANS_LIGNE_DIT, LIBELLES_DES_PARTS, PRESENTATION_AU_CABINET, REJETS_NON_DITS_COURT, rejetsDuTableauDits, PRESENTATION_AU_CLIENT, RAPPEL_AU_CABINET, SANS_LA_CASE_BANQUE, USAGES, VIDE_DIT,
   confirmationDeLImport, confirmationDuRetrait, ecartsDits, genreDit, montantDit, organismeDuPaiementDit, phraseApresLImport,
   refusDeLaTailleDesPaiements, reglageChoisi, reglageVide, rejetsDits, totalDesPaiements, type ReglageDUnePartALEcran,
   type UsageDUneColonne, PREMIERE_LIGNE_SANS_EN_TETE,
@@ -181,6 +181,11 @@ function Section({ espace, dossierId, lecture, children }: {
     }
   }
 
+  // La fenêtre dit l'erreur tant qu'elle se montre ; une relecture qui perd la liste entière la démonte (refusée, partielle), et
+  // l'erreur se dit dans la section, sous l'état de la lecture (relecture adverse du câblage, 12/12/2026 : la coupure d'un
+  // remplacement, que la relecture suivait sous la même coupure, disparaissait avec sa fenêtre).
+  const erreurHorsFenetre = erreur && !(fenetre && entier) ? <p className="error-text" role="alert">{erreur}</p> : null
+
   return (
     <section className="card" aria-labelledby="paiements-am-titre" style={{ marginBottom: 20 }}>
       <h3 id="paiements-am-titre" tabIndex={-1} style={{ marginTop: 0 }}>Paiements de l’assurance maladie</h3>
@@ -239,7 +244,7 @@ function Section({ espace, dossierId, lecture, children }: {
             />
           )}
           {apres && <p className="muted" role="status">{apres}</p>}
-          {erreur && !fenetre && <p className="error-text" role="alert">{erreur}</p>}
+          {erreurHorsFenetre}
           {entier && (
             <>
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginBottom: 12 }}>
@@ -257,11 +262,13 @@ function Section({ espace, dossierId, lecture, children }: {
           )}
         </>
       )}
+      {lu?.etat !== 'lus' && erreurHorsFenetre}
 
       {fenetre && entier && createPortal(
         <FenetreDImport
           espace={espace} enBase={entier.paiements.lignes} associes={paiementsAssocies} occupe={enCours} erreur={erreur}
           onImporter={(imp, paiementsLus) => { void importer(imp, paiementsLus) }} onClose={() => { setErreur(null); setFenetre(false) }}
+          onNouveauFichier={() => setErreur(null)}
         />,
         document.body,
       )}
@@ -400,7 +407,7 @@ type FichierLu = { jeton: number; texte: string; encodage: EncodageDuFichier } |
 // ont d'autres colonnes, et le réglage repart vide.
 interface ReglageRetenu { cle: string; parts: ReglageDUnePartALEcran[] }
 
-function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, onClose }: {
+function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, onClose, onNouveauFichier }: {
   espace: EspaceVentes
   enBase: readonly PaiementAssuranceMaladie[]
   /** Les paiements associés à un crédit du relevé, lus en entier (NOE4R-Q2 : leur journée ne se remplace pas). */
@@ -410,6 +417,8 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
   /** L'import qui part ; avec, pour un remplacement (NOE4R-Q2), les paiements en base de ses journées tels qu'ils ont été lus. */
   onImporter: (imp: ImportAEnvoyer, paiementsLus: readonly string[] | null) => void
   onClose: () => void
+  /** Un autre fichier choisi : le refus d'un import d'avant ne se dit plus sous son aperçu. */
+  onNouveauFichier: () => void
 }) {
   const client = espace === 'client'
   const [fichier, setFichier] = useState<FichierLu | null>(null)
@@ -436,6 +445,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
     setFichier(null)
     setReglage(null)
     setAConfirmer(null)
+    onNouveauFichier()
     if (!f) return
     const refus = refusDeLaTailleDesPaiements(f.size, espace)
     if (refus) {
@@ -454,9 +464,9 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
       setFichier({ jeton, texte: lu.texte, encodage: lu.encodage })
       setSeparateur(separateurPropose(lu.texte))
       setEnTeteChoisi(null)
-    } catch (err) {
-      // Jamais la valeur d'une cellule : le message d'une lecture ratée ne porte que la raison.
-      if (dernierChoix.current === jeton) setFichier({ jeton, refus: messageErreur(err, 'Ce fichier n’a pas pu être lu.') })
+    } catch {
+      // Le navigateur n'a pas pu lire le fichier (`NotReadableError`, sous une phrase anglaise) : une phrase fixe, jamais la sienne.
+      if (dernierChoix.current === jeton) setFichier({ jeton, refus: FICHIER_ILLISIBLE_DIT[espace] })
     } finally {
       if (dernierChoix.current === jeton) setLectureEnCours(false)
     }
@@ -573,7 +583,8 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
 
             {decoupe && 'refus' in decoupe && <p className="error-text" role="alert">{decoupe.refus}</p>}
 
-            {tableau && (
+            {tableau && tableau.lignes.length === 0 && <p className="error-text" role="alert">{FICHIER_SANS_LIGNE_DIT[espace]}</p>}
+            {tableau && tableau.lignes.length > 0 && (
               <>
                 <h3 style={{ marginBottom: 6 }}>Les colonnes du fichier</h3>
                 <p className="muted" style={{ marginTop: 0, fontSize: '0.85rem' }}>

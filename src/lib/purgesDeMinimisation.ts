@@ -7,11 +7,20 @@
 // pages/dossier/PurgesDeMinimisation.tsx). Sans le drapeau, rien ne s'appelle. Le récit : HISTORIQUE.md, « 29/11/2026 — VERS-Q1,
 // SAUVQ1-Q1, RGPD5 ET PIECE-Q1 », « 30/11/2026 — RGPD5, VERS-Q1 ET RGPD5Q1-Q1 EN PRODUCTION (270 À 272) » ; le registre : RGPD.md, §5.
 // purgesDeMinimisation.test.ts confronte ce module au texte de la migration.
+import { COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import { accorder, accorderLeGroupe } from './pluriel'
 
 /** La migration `purges_de_minimisation` est en production (270, 29/11/2026), et l'écran l'offre. LEVÉ. */
 export const PURGES_DE_MINIMISATION_PREVUES = true
+
+// UNE CONNEXION COUPÉE (relecture adverse du câblage, 12/12/2026). Une purge partie sans que sa réponse revienne a pu être faite :
+// l'écran disait « La purge n’a pas été faite : La connexion… », un constat faux. Elle rend désormais l'issue `coupee`, que
+// `phraseDeLIssue` dit « peut-être faite » ; une purge refaite ne retire que ce qui reste (la base juge à son horloge). Une lecture
+// du compte coupée se dit comme une lecture (rien n'a pu s'écrire), jamais « un enregistrement a peut-être abouti ».
+function motifDeLaLecture(erreur: unknown): string {
+  return estUneCoupureDuReseau(erreur) ? COUPURE_D_UNE_LECTURE : messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.')
+}
 
 /** Les deux délais de la base, tels que la migration les écrit (l'horloge de la base juge, jamais celle du navigateur). */
 export const DELAI_DES_EMPREINTES = "interval '1 year'"
@@ -48,13 +57,13 @@ export async function lireLesPurgeables(
       client.rpc('conversations_de_l_assistant_purgeables', { p_dossier_id: dossierId }),
     ])
     const erreur = empreintes.error ?? conversations.error
-    if (erreur) return { etat: 'illisible', message: messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+    if (erreur) return { etat: 'illisible', message: motifDeLaLecture(erreur) }
     const e = entier(empreintes.data)
     const c = entier(conversations.data)
     if (e === null || c === null) return { etat: 'illisible', message: 'Ce qu’une purge retirerait a été lu sous une forme inattendue.' }
     return { etat: 'lu', empreintes: e, conversations: c }
   } catch (erreur) {
-    return { etat: 'illisible', message: messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+    return { etat: 'illisible', message: motifDeLaLecture(erreur) }
   }
 }
 
@@ -82,11 +91,11 @@ export async function lireLaPurgeable(
   if (!prevues) return { etat: 'non_offerte' }
   try {
     const { data, error } = await client.rpc(FONCTION_DU_COMPTE[quoi], { p_dossier_id: dossierId })
-    if (error) return { etat: 'illisible', message: messageErreur(error, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+    if (error) return { etat: 'illisible', message: motifDeLaLecture(error) }
     const n = entier(data)
     return n === null ? { etat: 'illisible', message: 'Ce qu’une purge retirerait a été lu sous une forme inattendue.' } : { etat: 'lu', nombre: n }
   } catch (erreur) {
-    return { etat: 'illisible', message: messageErreur(erreur, 'Ce qu’une purge retirerait n’a pas pu être lu.') }
+    return { etat: 'illisible', message: motifDeLaLecture(erreur) }
   }
 }
 
@@ -95,6 +104,7 @@ export type IssueDeLaPurge =
   | { etat: 'faite'; empreintes: number }
   | { etat: 'faite'; conversations: number; messages: number }
   | { etat: 'refusee'; message: string }
+  | { etat: 'coupee' }
   | { etat: 'non_offerte' }
 
 /** Purge les empreintes des lots purgeables du dossier. Ne lève jamais. */
@@ -106,11 +116,11 @@ export async function purgerLesEmpreintes(
   if (!prevues) return { etat: 'non_offerte' }
   try {
     const { data, error } = await client.rpc('purger_empreintes_des_lots', { p_dossier_id: dossierId })
-    if (error) return { etat: 'refusee', message: messageErreur(error, 'Les empreintes n’ont pas pu être purgées.') }
+    if (error) return estUneCoupureDuReseau(error) ? { etat: 'coupee' } : { etat: 'refusee', message: messageErreur(error, 'Les empreintes n’ont pas pu être purgées.') }
     const n = entier(data)
     return n === null ? { etat: 'refusee', message: 'La base n’a pas rendu le nombre d’empreintes retirées.' } : { etat: 'faite', empreintes: n }
   } catch (erreur) {
-    return { etat: 'refusee', message: messageErreur(erreur, 'Les empreintes n’ont pas pu être purgées.') }
+    return estUneCoupureDuReseau(erreur) ? { etat: 'coupee' } : { etat: 'refusee', message: messageErreur(erreur, 'Les empreintes n’ont pas pu être purgées.') }
   }
 }
 
@@ -123,7 +133,7 @@ export async function purgerLesConversations(
   if (!prevues) return { etat: 'non_offerte' }
   try {
     const { data, error } = await client.rpc('purger_conversations_de_l_assistant', { p_dossier_id: dossierId })
-    if (error) return { etat: 'refusee', message: messageErreur(error, 'Les conversations n’ont pas pu être purgées.') }
+    if (error) return estUneCoupureDuReseau(error) ? { etat: 'coupee' } : { etat: 'refusee', message: messageErreur(error, 'Les conversations n’ont pas pu être purgées.') }
     const ligne = Array.isArray(data) ? (data[0] as { conversations?: unknown; messages?: unknown } | undefined) : undefined
     const c = entier(ligne?.conversations)
     const m = entier(ligne?.messages)
@@ -131,7 +141,7 @@ export async function purgerLesConversations(
       ? { etat: 'refusee', message: 'La base n’a pas rendu ce qu’elle a retiré.' }
       : { etat: 'faite', conversations: c, messages: m }
   } catch (erreur) {
-    return { etat: 'refusee', message: messageErreur(erreur, 'Les conversations n’ont pas pu être purgées.') }
+    return estUneCoupureDuReseau(erreur) ? { etat: 'coupee' } : { etat: 'refusee', message: messageErreur(erreur, 'Les conversations n’ont pas pu être purgées.') }
   }
 }
 
@@ -143,6 +153,10 @@ export function purger(client: ClientDesPurges, quoi: QuoiPurger, dossierId: str
 /** Ce que l'écran dit après une purge : ce que la base a retiré (zéro compris : quelqu'un a pu purger entre-temps), ou le refus. */
 export function phraseDeLIssue(issue: IssueDeLaPurge): string {
   if (issue.etat === 'refusee') return `La purge n’a pas été faite : ${issue.message}`
+  if (issue.etat === 'coupee') {
+    return 'La connexion à internet s’est coupée avant la réponse : la purge est peut-être faite. Rechargez la page une fois le réseau '
+      + 'revenu pour relire le compte ; une purge refaite ne retire que ce qui reste.'
+  }
   if (issue.etat === 'non_offerte') return 'La purge n’est pas offerte.'
   if ('empreintes' in issue) {
     return issue.empreintes === 0

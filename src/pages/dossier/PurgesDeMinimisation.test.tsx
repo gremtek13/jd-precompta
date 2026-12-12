@@ -1,7 +1,10 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { PurgeDesConversationsDeLAssistant, PurgeDesEmpreintesAssuranceMaladie } from './PurgesDeMinimisation'
-import { confirmationDeLaPurge, type IssueDeLaPurge, type Purgeable, type QuoiPurger } from '../../lib/purgesDeMinimisation'
+import {
+  confirmationDeLaPurge, lireLaPurgeable, purgerLesConversations, purgerLesEmpreintes, type ClientDesPurges, type IssueDeLaPurge, type Purgeable,
+  type QuoiPurger,
+} from '../../lib/purgesDeMinimisation'
 
 // LES DEUX PURGES DE MINIMISATION, À L'ÉCRAN (RGPD5-Q1 et Q2 (A)) : chaque section lit son compte, ne dit « rien à purger »
 // que lu, n'offre le bouton que sur un compte non nul, ne purge qu'après une confirmation qui nomme ce qui part, une fois sous
@@ -171,4 +174,31 @@ describe('la purge des conversations de l’assistant (RGPD5-Q2)', () => {
     expect(await screen.findByText(/^Aucune conversation n’est à purger/)).toBeTruthy()
     expect(section('conversations').queryByRole('button')).toBeNull()
   })
+})
+
+// RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : une purge partie sans réponse (la connexion coupée) disait « La purge n’a pas été
+// faite : La connexion à internet s’est coupée avant la réponse… » — la base a pu purger, la réponse seule s'est perdue. Les
+// fonctions du module, réelles, sur un client qui rend l'erreur du navigateur ; la section les montre.
+describe('une connexion coupée (12/12/2026)', () => {
+  const coupe: ClientDesPurges = {
+    rpc: async () => ({ data: null, error: { message: 'TypeError: Load failed', details: '', hint: '', code: '' } }),
+  } as unknown as ClientDesPurges
+
+  for (const quoi of ['empreintes', 'conversations'] as const) {
+    it(`${quoi} : la purge est peut-être faite, jamais « n’a pas été faite », ni l’anglais du navigateur`, async () => {
+      faux.issue = quoi === 'empreintes' ? await purgerLesEmpreintes(coupe, 'd1', true) : await purgerLesConversations(coupe, 'd1', true)
+      faux.comptes = [{ etat: 'lu', nombre: 2 }, { etat: 'lu', nombre: 2 }, await lireLaPurgeable(coupe, quoi, 'd1', true)]
+      monter(quoi)
+      const bouton = await screen.findByRole('button', { name: quoi === 'empreintes' ? 'Purger les empreintes' : 'Purger les conversations' })
+      await act(async () => { fireEvent.click(bouton) })
+      const statut = screen.getByRole('status').textContent ?? ''
+      expect(statut).not.toMatch(/n’a pas été faite|Load failed/)
+      expect(statut).toBe('La connexion à internet s’est coupée avant la réponse : la purge est peut-être faite. Rechargez la page une fois '
+        + 'le réseau revenu pour relire le compte ; une purge refaite ne retire que ce qui reste.')
+      // La relecture qui suit tombe sous la même coupure : une lecture, qui se refait, sans « un enregistrement a peut-être abouti ».
+      const section = screen.getByTestId(`purge-${quoi}`).textContent ?? ''
+      expect(section).toContain('n’a pas pu être lu (la connexion à internet s’est coupée pendant la lecture : il suffit de relire, ou de recharger la page)')
+      expect(section).not.toMatch(/Load failed|enregistrement a peut-être abouti/)
+    })
+  }
 })
