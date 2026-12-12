@@ -102,9 +102,9 @@ export function ceQueLeCabinetPeutFaire(lignes: readonly Pick<PieceJointeEcartee
   const autres = lignes.filter((l) => l.raison !== 'bordereau')
   if (bordereaux === 0) return consigneDesAutres(autres)
   const sujet = bordereaux === 1
-    ? (autres.length === 0 ? 'Elle a la forme' : 'Celle qui a la forme') + ' d’un bordereau de télétransmission : ne demande pas au client de la renvoyer, '
+    ? (autres.length === 0 ? 'Elle a la forme' : 'Celle qui a la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de la renvoyer, '
       + 'elle porte des noms de patients'
-    : (autres.length === 0 ? 'Elles ont la forme' : 'Celles qui ont la forme') + ' d’un bordereau de télétransmission : ne demande pas au client de les renvoyer, '
+    : (autres.length === 0 ? 'Elles ont la forme' : 'Celles qui ont la forme') + ' d’un bordereau de télétransmission : ne demandez pas au client de les renvoyer, '
       + 'elles portent des noms de patients'
   const bordereau = `${sujet}. ${bordereaux === 1 ? 'Ses' : 'Leurs'} totaux s’importent dans la section « Facturé à l’assurance maladie » de l’onglet Banque, `
     + 'où le fichier est lu sur place sans être envoyé — remis de la main à la main, jamais par e-mail.'

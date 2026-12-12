@@ -396,10 +396,7 @@ export function lireLeMontantSaisi(texte: string): number | null | 'illisible' {
   return Number.isFinite(n) ? n : 'illisible'
 }
 
-/** Le montant illisible aux mots du CLIENT (« Ma caisse », lib/caisseClient.ts) : il se tutoie. */
-export const MONTANT_ILLISIBLE = 'Le montant n’est pas un nombre : écris par exemple 125,50 (négatif pour des espèces rendues).'
-
-// Le même refus aux mots du CABINET, qui se vouvoie (NEUF-Q4 (A)) : l'onglet Caisse et la fiche d'une pièce disaient « écris par
+// Le montant illisible aux mots du CABINET, qui se vouvoie (celui du client, tutoyé : `MONTANT_ILLISIBLE_DU_CLIENT`, lib/caisseClient.ts) (NEUF-Q4 (A)) : l'onglet Caisse et la fiche d'une pièce disaient « écris par
 // exemple » au cabinet (relecture adverse du 12/12/2026 ; `registreDuCabinet.test.ts` ne voit pas les impératifs).
 export const MONTANT_ILLISIBLE_AU_CABINET = 'Le montant n’est pas un nombre : écrivez par exemple 125,50 (négatif pour des espèces rendues).'
 

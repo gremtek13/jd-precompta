@@ -415,7 +415,7 @@ describe('TransmissionFactureModal — l’abandon d’une transmission sans iss
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(false)
     await act(async () => { bouton.click() })
     expect(faux.appels).toEqual([])
-    expect(confirmation.mock.calls[0][0]).toContain('Vérifie d’abord sur Super PDP que la facture F2026-0001 n’y est pas (elle y porterait l’identifiant externe f1)')
+    expect(confirmation.mock.calls[0][0]).toContain('Vérifiez d’abord sur Super PDP que la facture F2026-0001 n’y est pas (elle y porterait l’identifiant externe f1)')
     expect(confirmation.mock.calls[0][0]).toContain('le client la recevra deux fois')
 
     confirmation.mockReturnValue(true)
@@ -432,7 +432,7 @@ describe('TransmissionFactureModal — l’abandon d’une transmission sans iss
     const bouton = await screen.findByRole('button', { name: 'Abandonner' })
     const confirmation = vi.spyOn(window, 'confirm').mockReturnValue(true)
     await act(async () => { bouton.click() })
-    expect(confirmation.mock.calls[0][0]).toContain('Vérifie d’abord sur la plateforme (flux.plateforme-demo.fr) que la facture F2026-0001 n’y est pas')
+    expect(confirmation.mock.calls[0][0]).toContain('Vérifiez d’abord sur la plateforme (flux.plateforme-demo.fr) que la facture F2026-0001 n’y est pas')
     await act(async () => { faux.resoudre?.({ data: null, error: { message: 'Accès refusé à ce dossier.' } }) })
     expect(screen.getByText('Accès refusé à ce dossier.')).toBeTruthy()
   })

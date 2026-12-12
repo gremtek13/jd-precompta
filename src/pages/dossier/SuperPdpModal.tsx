@@ -268,7 +268,7 @@ export default function SuperPdpModal(props: Props) {
                 <p style={{ margin: 0 }}>
                   {accorderLeGroupe(resultat.importees, 'nouvelle[s] facture[s] importée[s]')}
                   {resultat.deja_connues > 0 && ` — ${accorderLeGroupe(resultat.deja_connues, 'déjà connue[s]')}`}
-                  {resultat.en_attente_traitement > 0 && ` — ${resultat.en_attente_traitement} encore en cours de traitement chez Super PDP (réessaie dans un instant)`}
+                  {resultat.en_attente_traitement > 0 && ` — ${resultat.en_attente_traitement} encore en cours de traitement chez Super PDP (réessayez dans un instant)`}
                 </p>
                 {resultat.erreurs.length > 0 && (
                   <ul style={{ marginBottom: 0 }}>

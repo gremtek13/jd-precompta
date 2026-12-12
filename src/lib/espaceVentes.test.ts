@@ -121,6 +121,10 @@ const PRODUITES: Record<string, () => string> = {
   'FacturesTab (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/FacturesTab.tsx'), 'utf8'),
   'receptionPlateforme (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/receptionPlateforme.ts'), 'utf8'),
   // Les refus de la fonction que la liaison du client rencontre (étape P4b) : lus dans sa source, au caractère près.
+  // Le relevé des impératifs (12/12/2026) : les textes du cabinet vouvoyés que ces écrans et ces modules disent aussi au client.
+  'EncaissementsFactureModal (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/EncaissementsFactureModal.tsx'), 'utf8'),
+  'adressesReceptionEcriture (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/adressesReceptionEcriture.ts'), 'utf8'),
+  'parametresFacturationEcriture (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/parametresFacturationEcriture.ts'), 'utf8'),
   'plateforme-agreee (source)': () => readFileSync(resolve(process.cwd(), 'supabase/functions/plateforme-agreee/index.ts'), 'utf8'),
 }
 

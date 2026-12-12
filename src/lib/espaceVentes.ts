@@ -85,6 +85,12 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     vers: 'ajoute-le aux mentions légales, ou à tes paramètres de facturation, avant de la valider',
   },
   { de: 'Rouvrez la facture', vers: 'Rouvre la facture' },
+  // Les textes des écrans des deux espaces que le cabinet lit vouvoyés depuis le relevé des impératifs (12/12/2026) : la fenêtre
+  // des encaissements et celle de la transmission (« Rouvrez cette fenêtre. »), l'adresse de réception et les paramètres de
+  // facturation (lib/adressesReceptionEcriture.ts, lib/parametresFacturationEcriture.ts) ; le client les lit tutoyés.
+  { de: 'Rouvrez cette fenêtre.', vers: 'Rouvre cette fenêtre.' },
+  { de: 'relisez-la avant de recommencer', vers: 'relis-la avant de recommencer' },
+  { de: 'relisez-les avant de recommencer', vers: 'relis-les avant de recommencer' },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {
     de: 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',

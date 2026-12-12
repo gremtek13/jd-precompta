@@ -17,7 +17,7 @@ function versionEcrite(data: unknown, dossierId: string, attendu: { remplace: st
     && ('remplace' in attendu
       ? (v.remplace_id ?? null) === attendu.remplace
       : v.id === attendu.confirmee && v.rib_etat === 'confirme')
-  if (!juste) throw new Error('La base n’a pas rendu les paramètres écrits : relis-les avant de recommencer.')
+  if (!juste) throw new Error('La base n’a pas rendu les paramètres écrits : relisez-les avant de recommencer.')
   return v as ParametresFacturation
 }
 

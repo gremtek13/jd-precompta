@@ -238,7 +238,7 @@ describe('« Réunir »', () => {
 
   it('refuse une CSG-CRDS saisie d’un côté seulement, et le dit avec le geste', () => {
     expect(refusDeLaReunion(mensualite, { ...regularisation, montant_csg_crds: null }, contexte())).toBe(
-      'La CSG-CRDS de l’échéance du 15/11/2026 n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunis.',
+      'La CSG-CRDS de l’échéance du 15/11/2026 n’est pas saisie : saisissez-la avec « Modifier » (0 si l’organisme n’en prélève pas), puis réunissez.',
     )
     // Toutes deux non saisies : la somme reste inconnue, sans rien perdre.
     expect(refusDeLaReunion({ ...mensualite, montant_csg_crds: null }, { ...regularisation, montant_csg_crds: null }, contexte())).toBeNull()
@@ -252,7 +252,7 @@ describe('« Réunir »', () => {
       `L’échéance du 20/11/2026 est gardée, à sa date, et portée à ${formatMoney(2000)} appelés, dont ${formatMoney(750)} de CSG-CRDS. `
       + `Celle du 15/11/2026 (${formatMoney(1200)} appelés, dont ${formatMoney(450)} de CSG-CRDS) est retirée : aucun mouvement ne la paie. `
       + 'Son avis « regul-2025.pdf » redevient non rattaché. '
-      + 'Ne réunis que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.',
+      + 'Ne réunissez que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.',
     )
   })
 

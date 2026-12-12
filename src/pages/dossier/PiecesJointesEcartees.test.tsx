@@ -244,7 +244,7 @@ describe('le bordereau de télétransmission (BOR6) : dit sans nom, et la consig
     expect(section.querySelector('h3')?.textContent).toBe('2 pièces jointes reçues par e-mail n’ont pas été déposées')
     const items = [...section.querySelectorAll('.pieces-jointes-ecartees-liste li')].map((li) => li.textContent)
     expect(items[0]).toMatch(/^le 12\/10\/2026 à 19 h 10 — a la forme d’un bordereau de télétransmission, qui porte des noms de patients : il ne se dépose pas \(4/)
-    expect(texte(vue)).toContain('Celle qui a la forme d’un bordereau de télétransmission : ne demande pas au client de la renvoyer, elle porte des noms de patients. '
+    expect(texte(vue)).toContain('Celle qui a la forme d’un bordereau de télétransmission : ne demandez pas au client de la renvoyer, elle porte des noms de patients. '
       + 'Ses totaux s’importent dans la section « Facturé à l’assurance maladie » de l’onglet Banque, où le fichier est lu sur place sans être envoyé '
       + '— remis de la main à la main, jamais par e-mail.')
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Marquer comme vues' })) })
