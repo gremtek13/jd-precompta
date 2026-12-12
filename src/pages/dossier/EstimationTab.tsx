@@ -743,7 +743,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
         )}
 
         <form onSubmit={enregistrerReference}>
-          <div className="field-row">
+          <div className="field-row aligne-bas">
             <div className="field">
               <label htmlFor="annee">Année (saisie manuelle, ex. depuis la 2035)</label>
               <input id="annee" type="number" required value={anneeSaisie} onChange={(e) => setAnneeSaisie(e.target.value)} />

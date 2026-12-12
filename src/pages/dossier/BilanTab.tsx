@@ -182,9 +182,9 @@ function TableauActif({ bilan, precedent }: { bilan: Etabli; precedent: Etabli |
       <table className="table-empilable-etroite">
         <thead>
           <tr>
-            <th>Actif</th><th>Brut</th><th>Amort. et dépréc.</th>
-            <th>{precedent ? `Net ${bilan.exercice}` : 'Net'}</th>
-            {precedent && <th>{`Net ${precedent.exercice}`}</th>}
+            <th>Actif</th><th className="colonne-montant">Brut</th><th className="colonne-montant">Amort. et dépréc.</th>
+            <th className="colonne-montant">{precedent ? `Net ${bilan.exercice}` : 'Net'}</th>
+            {precedent && <th className="colonne-montant">{`Net ${precedent.exercice}`}</th>}
           </tr>
         </thead>
         <tbody>
@@ -242,8 +242,8 @@ function TableauPassif({ bilan, precedent }: { bilan: Etabli; precedent: Etabli 
         <thead>
           <tr>
             <th>Passif</th>
-            <th>{precedent ? `Montant ${bilan.exercice}` : 'Montant'}</th>
-            {precedent && <th>{`Montant ${precedent.exercice}`}</th>}
+            <th className="colonne-montant">{precedent ? `Montant ${bilan.exercice}` : 'Montant'}</th>
+            {precedent && <th className="colonne-montant">{`Montant ${precedent.exercice}`}</th>}
           </tr>
         </thead>
         <tbody>
