@@ -143,7 +143,7 @@ describe('DossiersList — les dossiers que le cabinet ouvre au compte', () => {
   it('une ouverture illisible : la panne se dit, et aucun chiffre ne s’affiche ; « Réessayer » relit', async () => {
     faux.ouvertures = { bravo: { erreur: 'canceling statement due to statement timeout' } }
     await afficher()
-    expect(screen.getByText(/impossible de charger la liste des dossiers \(l’ouverture d’un dossier à ce compte n’a pas pu être vérifiée \(canceling statement due to statement timeout\) : il ne s’affiche pas\)/)).toBeTruthy()
+    expect(screen.getByText(/impossible de charger la liste des dossiers : l’ouverture d’un dossier à ce compte n’a pas pu être vérifiée \(canceling statement due to statement timeout\) : il ne s’affiche pas\./)).toBeTruthy()
     expect(valeurTuile('Dossiers suivis')).toBeNull()
     expect(nomsDeLaListe()).toEqual([])
 
@@ -155,7 +155,7 @@ describe('DossiersList — les dossiers que le cabinet ouvre au compte', () => {
   it('des accès illisibles : aucun dossier, et la panne se dit — jamais un cabinet sans dossier', async () => {
     faux.erreurs = { memberships: 'permission denied for table memberships' }
     await afficher()
-    expect(screen.getByText(/impossible de charger la liste des dossiers \(les accès client de ce compte n’ont pas pu être lus en entier \(.*permission denied for table memberships\) : aucun dossier ne s’affiche/)).toBeTruthy()
+    expect(screen.getByText(/impossible de charger la liste des dossiers : les accès client de ce compte n’ont pas pu être lus en entier \(.*permission denied for table memberships\) : aucun dossier ne s’affiche/)).toBeTruthy()
     expect(valeurTuile('Dossiers suivis')).toBeNull()
     expect(nomsDeLaListe()).toEqual([])
     expect(faux.ouverturesDemandees).toEqual([])

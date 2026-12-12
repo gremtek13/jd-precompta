@@ -35,6 +35,9 @@ import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeALaCreation, premiereAnneeTen
 
 interface DossierRow extends Dossier {
   nbAValider: number
+  // Les mois ÉCOULÉS de l'année qui portent un relevé (1 à `moisEcoules`), jamais le mois en cours : une ligne de décembre ne
+  // comble pas un mars absent (la relecture adverse du 12/12/2026).
+  moisCouverts: ReadonlySet<number>
   moisPresents: number
   moisEcoules: number
   cotisationsOk: boolean
@@ -48,6 +51,10 @@ interface DepotRecent {
   created_at: string
   statut: string
 }
+
+// Les sources des indicateurs, chacune lue en entier ou non.
+interface SourcesLues { pieces: boolean; releves: boolean; cotisations: boolean; depots: boolean; exercices: boolean }
+const TOUT_LU: SourcesLues = { pieces: true, releves: true, cotisations: true, depots: true, exercices: true }
 
 const NB_SEMAINES_TENDANCE = 12
 const NB_PRIORITES = 6
@@ -82,6 +89,9 @@ function depotsParSemaine(depots: DepotRecent[], nbSemaines: number): number[] {
 // Présenté en tableau de bord (tuiles chiffrées, priorités, activité récente) puis la liste complète.
 // LE CABINET SANS DOSSIER (02/12/2026, la relecture du premier jour d'un cabinet neuf) : « Tous les dossiers sont à jour — beau
 // travail » se disait de zéro dossier, un état atteint affirmé sur rien. La liste n'arrive ici que lue (sinon la panne se dit).
+export const INDICATEURS_LUS_EN_PARTIE = 'indicateurs lus en partie'
+export const PRIORITES_LUES_EN_PARTIE = 'Des indicateurs n’ont pas pu être lus en entier : d’autres dossiers peuvent demander une intervention'
+export const DEPOTS_LUS_EN_PARTIE = 'Les derniers dépôts n’ont pas pu être lus en entier.'
 export const PRIORITES_SANS_DOSSIER = 'Aucun dossier client pour l’instant : « Nouveau dossier » crée le premier.'
 
 export default function DossiersList() {
@@ -118,6 +128,10 @@ export default function DossiersList() {
   // pas cacher la liste, mais ne doit surtout pas non plus se lire comme des zéros rassurants.
   const [erreurChargement, setErreurChargement] = useState<string | null>(null)
   const [erreurIndicateurs, setErreurIndicateurs] = useState(false)
+  // CE QUI N'A PAS ÉTÉ LU EN ENTIER NE S'AFFIRME PAS (la relecture adverse du 12/12/2026). Le bandeau ci-dessous se rend sous la
+  // grille : les tuiles, les priorités et les colonnes d'une source lue en partie le disent elles-mêmes, au lieu d'afficher
+  // « 0 », « à jour » ou « aucun dépôt ». Les exercices clos ou validés illisibles restent du côté qui réclame (plus bas).
+  const [sourcesLues, setSourcesLues] = useState<SourcesLues>(TOUT_LU)
   const navigate = useNavigate()
   // L'année des en-têtes VOYAGE AVEC les chiffres qu'elle étiquette. Les lectures de `load()` sont
   // filtrées sur l'année (elles portent sur tout le cabinet, voir plus bas) : l'année et le compte de
@@ -197,7 +211,8 @@ export default function DossiersList() {
     // La liste des DOSSIERS y est désormais incluse — et c'est le cas le plus grave des cinq :
     // tronquée, elle ne fausse pas un compteur, elle fait DISPARAÎTRE des clients de l'écran.
     if (!dossiersRes.complete) {
-      setErreurChargement(`La liste des dossiers n'a pas pu être lue en entier (${dossiersRes.motif}). Des clients peuvent manquer ci-dessous.`)
+      // Rien ne s'affiche sous la panne : la phrase ne renvoie à aucune liste « ci-dessous » (la relecture du 12/12/2026).
+      setErreurChargement(`elle n’a pas pu être lue en entier (${dossiersRes.motif}) — des clients manqueraient, rien ne s’affiche`)
     } else if (ouverts.motif) {
       // Le motif dit ce qui manque ; rien ne s'affiche sous lui : les chiffres du cabinet ne se disent que de dossiers tous
       // vérifiés, comme d'une liste lue en entier.
@@ -206,6 +221,10 @@ export default function DossiersList() {
     if (![piecesRes, lignesRes, cotisationsRes, depotsRes, cloturesRes, validesRes].every((r) => r.complete)) {
       setErreurIndicateurs(true)
     }
+    setSourcesLues({
+      pieces: piecesRes.complete, releves: lignesRes.complete, cotisations: cotisationsRes.complete, depots: depotsRes.complete,
+      exercices: cloturesRes.complete && validesRes.complete,
+    })
 
     const aValider = new Map<string, number>()
     for (const p of piecesRes.lignes) aValider.set(p.dossier_id, (aValider.get(p.dossier_id) ?? 0) + 1)
@@ -234,20 +253,24 @@ export default function DossiersList() {
 
     // Posée dans le même lot que les lignes : l'en-tête et les chiffres changent d'année ensemble.
     setAnneeChargee(annee)
-    const lignes = ouverts.dossiers.map((d) => ({
-      ...d,
-      nbAValider: aValider.get(d.id) ?? 0,
-      moisPresents: moisParDossier.get(d.id)?.size ?? 0,
-      moisEcoules,
-      cotisationsOk: cotisationsOk.has(d.id),
-      // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
-      // pas, comme à sa Vue d'ensemble. Sous le drapeau (baissé jusqu'à la migration : nulle, la règle d'hier) ; une colonne absente
-      // de la lecture ou nulle se lit « non dite ».
-      relevesPrecedents: relevesPrecedentsManquants(
-        annee, moisPrecedentsParDossier.get(d.id) ?? new Set(), cloturees.get(d.id) ?? [], validees.get(d.id) ?? [],
-        PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
-      ),
-    }))
+    const lignes = ouverts.dossiers.map((d) => {
+      const moisCouverts = new Set([...(moisParDossier.get(d.id) ?? [])].filter((m) => m >= 1 && m <= moisEcoules))
+      return {
+        ...d,
+        nbAValider: aValider.get(d.id) ?? 0,
+        moisCouverts,
+        moisPresents: moisCouverts.size,
+        moisEcoules,
+        cotisationsOk: cotisationsOk.has(d.id),
+        // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
+        // pas, comme à sa Vue d'ensemble. Sous le drapeau (baissé jusqu'à la migration : nulle, la règle d'hier) ; une colonne absente
+        // de la lecture ou nulle se lit « non dite ».
+        relevesPrecedents: relevesPrecedentsManquants(
+          annee, moisPrecedentsParDossier.get(d.id) ?? new Set(), cloturees.get(d.id) ?? [], validees.get(d.id) ?? [],
+          PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
+        ),
+      }
+    })
     const lus = designation.etat === 'lue' ? designation.designes : new Set<string>()
     const { clients, duCabinet: duCabinetLus } = separerLeDossierDuCabinet(lignes, lus)
     setDossiers(clients)
@@ -271,7 +294,12 @@ export default function DossiersList() {
 
   // Un dossier avec au moins un point à régler remonte en premier — inutile de parcourir toute la
   // liste pour repérer ce qui a besoin d'attention.
-  const alerte = (d: DossierRow) => d.nbAValider > 0 || d.moisPresents < d.moisEcoules || !d.cotisationsOk || d.relevesPrecedents !== null
+  // Une source lue en partie ne lève ni ne tait une alerte : ce qu'elle dirait n'est pas su (sauf les exercices clos ou validés,
+  // dont l'illisible laisse l'exercice réclamé). Les dossiers en alerte sont alors un minimum, et l'écran le dit.
+  const lu = sourcesLues
+  const alertesLuesEnEntier = lu.pieces && lu.releves && lu.cotisations && lu.exercices
+  const alerte = (d: DossierRow) => (lu.pieces && d.nbAValider > 0) || (lu.releves && d.moisPresents < d.moisEcoules)
+    || (lu.cotisations && !d.cotisationsOk) || (lu.releves && d.relevesPrecedents !== null)
   const trie = [...filtered].sort((a, b) => Number(alerte(b)) - Number(alerte(a)) || a.nom.localeCompare(b.nom))
   // Sur `dossiers` et NON sur `filtered` : ce compte alimente trois chiffres qui décrivent le
   // CABINET — les tuiles « À examiner » et « À jour », et le sous-titre des priorités — tous rendus
@@ -285,8 +313,9 @@ export default function DossiersList() {
   const totalAValider = dossiers.reduce((s, d) => s + d.nbAValider, 0)
 
   // Priorités : les dossiers en alerte, les plus chargés d'abord (pièces à valider, puis mois manquants).
-  const poids = (d: DossierRow) => d.nbAValider * 3 + Math.max(0, d.moisEcoules - d.moisPresents) * 2
-    + (d.relevesPrecedents?.manquants ?? 0) * 2 + (d.cotisationsOk ? 0 : 1)
+  const poids = (d: DossierRow) => (lu.pieces ? d.nbAValider * 3 : 0)
+    + (lu.releves ? Math.max(0, d.moisEcoules - d.moisPresents) * 2 + (d.relevesPrecedents?.manquants ?? 0) * 2 : 0)
+    + (lu.cotisations && !d.cotisationsOk ? 1 : 0)
   const priorites = dossiers.filter(alerte).sort((a, b) => poids(b) - poids(a) || a.nom.localeCompare(b.nom)).slice(0, NB_PRIORITES)
 
   const tendanceDepots = depotsParSemaine(depotsRecents, NB_SEMAINES_TENDANCE)
@@ -339,7 +368,7 @@ export default function DossiersList() {
       {erreurChargement && (
         <div className="card">
           <div className="empty-state">
-            Données indisponibles — impossible de charger la liste des dossiers ({erreurChargement}).
+            Données indisponibles — impossible de charger la liste des dossiers : {erreurChargement}.
             <div style={{ marginTop: 12 }}>
               <button type="button" className="btn btn-primary btn-sm" onClick={() => load(compte)}>Réessayer</button>
             </div>
@@ -365,28 +394,37 @@ export default function DossiersList() {
               <KpiTile libelle="Dossiers suivis" valeur={dossiers.length} detail="hors archivés" />
             </div>
             <div className="span-3">
-              <KpiTile
-                libelle="À examiner"
-                valeur={nbAvecAlerte}
-                statut={nbAvecAlerte > 0 ? 'warning' : 'ok'}
-                detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : 'aucun point ouvert'}
-              />
+              {alertesLuesEnEntier ? (
+                <KpiTile
+                  libelle="À examiner"
+                  valeur={nbAvecAlerte}
+                  statut={nbAvecAlerte > 0 ? 'warning' : 'ok'}
+                  detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : 'aucun point ouvert'}
+                />
+              ) : (
+                <KpiTile libelle="À examiner" valeur="—" detail={INDICATEURS_LUS_EN_PARTIE} />
+              )}
             </div>
             <div className="span-3">
-              <KpiTile libelle="À jour" valeur={dossiers.length - nbAvecAlerte} statut="ok" detail="relevés et cotisations reçus" />
+              {alertesLuesEnEntier ? (
+                <KpiTile libelle="À jour" valeur={dossiers.length - nbAvecAlerte} statut="ok" detail="relevés et cotisations reçus" />
+              ) : (
+                <KpiTile libelle="À jour" valeur="—" detail={INDICATEURS_LUS_EN_PARTIE} />
+              )}
             </div>
             <div className="span-3">
               <KpiTile
                 libelle="Pièces à valider"
-                valeur={totalAValider}
-                statut={totalAValider > 0 ? 'warning' : 'neutral'}
+                valeur={lu.pieces ? totalAValider : '—'}
+                statut={lu.pieces && totalAValider > 0 ? 'warning' : 'neutral'}
                 delta={
-                  deltaSemaine === 0
-                    ? { texte: 'stable cette semaine' }
-                    : { texte: `${deltaSemaine > 0 ? '+' : ''}${accorder(deltaSemaine, 'dépôt')} vs sem. passée`, positif: deltaSemaine > 0 }
+                  !lu.depots ? undefined
+                    : deltaSemaine === 0
+                      ? { texte: 'stable cette semaine' }
+                      : { texte: `${deltaSemaine > 0 ? '+' : ''}${accorder(deltaSemaine, 'dépôt')} vs sem. passée`, positif: deltaSemaine > 0 }
                 }
-                detail={`${accorder(semaineCourante, 'dépôt')} cette semaine`}
-                tendance={tendanceDepots}
+                detail={!lu.pieces ? 'pièces à valider lues en partie' : lu.depots ? `${accorder(semaineCourante, 'dépôt')} cette semaine` : 'dépôts récents lus en partie'}
+                tendance={lu.depots ? tendanceDepots : undefined}
               />
             </div>
 
@@ -416,11 +454,19 @@ export default function DossiersList() {
             <Widget
               className="span-8"
               titre="À traiter en priorité"
-              sousTitre={priorites.length > 0 ? `${accorder(nbAvecAlerte, 'dossier')} avec un point ouvert — les plus chargés d'abord` : dossiers.length === 0 ? 'Aucun dossier suivi' : 'Tous les dossiers sont à jour'}
+              sousTitre={
+                !alertesLuesEnEntier && dossiers.length > 0 ? PRIORITES_LUES_EN_PARTIE
+                  : priorites.length > 0 ? `${accorder(nbAvecAlerte, 'dossier')} avec un point ouvert — les plus chargés d'abord`
+                    : dossiers.length === 0 ? 'Aucun dossier suivi' : 'Tous les dossiers sont à jour'
+              }
               plein
             >
               {priorites.length === 0 ? (
-                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>{dossiers.length === 0 ? PRIORITES_SANS_DOSSIER : 'Aucun dossier ne demande d’intervention.'}</p>
+                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>
+                  {dossiers.length === 0 ? PRIORITES_SANS_DOSSIER
+                    : alertesLuesEnEntier ? 'Aucun dossier ne demande d’intervention.'
+                      : 'Aucun point ouvert parmi ce qui a été lu — rien ne permet de dire les dossiers à jour.'}
+                </p>
               ) : (
                 <div className="liste-priorites">
                   {/* Toute la ligne est le lien, pas un bouton "Ouvrir" en bout de ligne : sur une
@@ -432,14 +478,14 @@ export default function DossiersList() {
                       <div className="ligne-priorite-corps">
                         <div className="ligne-priorite-nom">{d.nom}</div>
                         <div className="ligne-priorite-raisons">
-                          {d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
-                          {d.moisEcoules > 0 && d.moisPresents < d.moisEcoules && (
+                          {lu.pieces && d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
+                          {lu.releves && d.moisEcoules > 0 && d.moisPresents < d.moisEcoules && (
                             <span className="badge badge-warning">{accorderLeGroupe(d.moisEcoules - d.moisPresents, 'relevé[s] manquant[s]')}</span>
                           )}
-                          {d.relevesPrecedents && (
+                          {lu.releves && d.relevesPrecedents && (
                             <span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span>
                           )}
-                          {!d.cotisationsOk && <span className="badge badge-neutral">cotisations {anneeChargee} absentes</span>}
+                          {lu.cotisations && !d.cotisationsOk && <span className="badge badge-neutral">cotisations {anneeChargee} absentes</span>}
                         </div>
                       </div>
                       <IconChevron width={18} height={18} className="ligne-chevron" />
@@ -449,9 +495,11 @@ export default function DossiersList() {
               )}
             </Widget>
 
-            <Widget className="span-4" titre="Activité récente" sousTitre="Derniers dépôts de pièces" plein>
+            <Widget className="span-4" titre="Activité récente" sousTitre={lu.depots ? 'Derniers dépôts de pièces' : 'Derniers dépôts de pièces — lus en partie'} plein>
               {activite.length === 0 ? (
-                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>Aucun dépôt ces {NB_SEMAINES_TENDANCE} dernières semaines.</p>
+                <p className="widget-vide" style={{ padding: '10px 20px 20px' }}>
+                  {lu.depots ? `Aucun dépôt ces ${NB_SEMAINES_TENDANCE} dernières semaines.` : DEPOTS_LUS_EN_PARTIE}
+                </p>
               ) : (
                 <div className="feed">
                   {/* Chaque dépôt renvoie vers les pièces du dossier concerné — une ligne qui nomme un
@@ -520,7 +568,9 @@ export default function DossiersList() {
                           </div>
                         </td>
                         <td>
-                          {d.nbAValider > 0 ? (
+                          {!lu.pieces ? (
+                            <span className="badge badge-neutral">non lues</span>
+                          ) : d.nbAValider > 0 ? (
                             <span className="badge badge-warning">{d.nbAValider} à valider</span>
                           ) : (
                             <span className="badge badge-ok">à jour</span>
@@ -529,25 +579,29 @@ export default function DossiersList() {
                         <td className="hide-mobile">
                           {/* En janvier, moisEcoules vaut 0 (aucun mois révolu pour l'instant) — pas de division
                               par zéro à afficher, juste rien à attendre encore. */}
-                          {d.moisEcoules === 0 ? (
+                          {!lu.releves ? (
+                            <span className="badge badge-neutral">non lus</span>
+                          ) : d.moisEcoules === 0 ? (
                             <span className="muted" style={{ fontSize: '0.8rem' }}>Aucun mois écoulé</span>
                           ) : (
                             <div className="jauge" style={{ maxWidth: 160 }}>
                               <div className="jauge-segments">
                                 {Array.from({ length: d.moisEcoules }, (_, i) => (
-                                  <span key={i} className={`jauge-segment ${i < d.moisPresents ? 'ok' : 'manque'}`} />
+                                  <span key={i} className={`jauge-segment ${d.moisCouverts.has(i + 1) ? 'ok' : 'manque'}`} />
                                 ))}
                               </div>
                               <div className="jauge-legende"><span>{d.moisPresents}/{d.moisEcoules} mois</span></div>
                             </div>
                           )}
                           {/* L'exercice précédent encore réclamé, sous un badge à part (VUE-Q2 (A)). */}
-                          {d.relevesPrecedents && (
+                          {lu.releves && d.relevesPrecedents && (
                             <div><span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span></div>
                           )}
                         </td>
                         <td className="hide-mobile">
-                          {d.cotisationsOk ? (
+                          {!lu.cotisations ? (
+                            <span className="badge badge-neutral">non lues</span>
+                          ) : d.cotisationsOk ? (
                             <span className="badge badge-ok">enregistrées</span>
                           ) : (
                             <span className="badge badge-warning">aucune</span>
