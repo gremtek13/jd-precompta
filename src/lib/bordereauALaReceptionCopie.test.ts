@@ -80,7 +80,10 @@ describe('les copies de BOR6 dans receive-email', () => {
     expect(verdicts(copie)).toEqual(verdicts(forme))
     expect(verdicts(forme), JSON.stringify(verdicts(forme))).toEqual([true, true, true, false, true, true, true, false])
     const mutee = executerModule<CopieForme>(blocDe(FONCTION, 'formeDUnBordereau', 'receive-email')
-      .replace("l.normalisee === TITRE || ", ''))
+      .replace("l.normalisee === TITRE || ", '')
+      // Le titre se reconnaît aussi à ses lettres (relecture adverse du 12/12/2026) : les trois s'ôtent.
+      .replace('if (lettres[i] === TITRE_EN_LETTRES) return true', '')
+      .replace('if (i + 1 < lettres.length && lettres[i] + lettres[i + 1] === TITRE_EN_LETTRES) return true', ''))
     expect(verdicts(mutee)).not.toEqual(verdicts(forme))
   })
 
