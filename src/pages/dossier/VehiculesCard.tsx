@@ -190,6 +190,10 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
 
   // Verrou posé avant tout `await` : un double clic créerait deux véhicules vides.
   const ajoutEnCours = useRef(false)
+  // UN VÉHICULE AUX FRAIS RÉELS DANS L'EXERCICE (relecture adverse du 12/12/2026), appris de la section qui les lit : il exclut le
+  // barème pour tous les véhicules de l'année, et la base refuse tout kilomètre au cadre 7 (`garder_bareme_hors_des_vehicules_au_reel`).
+  // Le champ s'offrait, et le refus ne venait qu'à la sortie du champ. Nul (lecture en cours ou ratée), la base juge seule.
+  const [anneeAuReel, setAnneeAuReel] = useState<boolean | null>(null)
 
   async function ajouter() {
     if (exercice === null || ajoutEnCours.current) return
@@ -558,7 +562,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
                         key={`${v.id}-km-${v.km_professionnel}`}
                         aria-label={`Kilomètres professionnels de ${nomDuVehicule(v)}`}
                         defaultValue={v.km_professionnel}
-                        disabled={enCours || !!exerciceFige}
+                        disabled={enCours || !!exerciceFige || anneeAuReel === true}
                         // Un nombre ENTIER de kilomètres : la colonne l'est en base, et « 12,5 » y serait refusé.
                         onBlur={(e) => { const km = kilometrageSaisi(e.target.value); if (km !== v.km_professionnel) modifier(v.id, { km_professionnel: km }) }}
                       />
@@ -646,6 +650,12 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
           devinée. Le bouton disparaît plutôt que d'être grisé — grisé, il laisserait chercher ce qui
           le débloque, alors que la réponse est juste au-dessus. */}
       {/* Un exercice figé par la validation ne reçoit plus de ligne : la carte le dit à la place du bouton. */}
+      {exercice !== null && anneeAuReel === true && (
+        <p className="muted" style={{ marginTop: 12, marginBottom: 0 }} data-bareme-exclu="">
+          Le dossier tient en {exercice} un véhicule aux frais réels (plus bas), ce qui exclut le barème kilométrique pour tous ses
+          véhicules (cadre 7 de la 2035) : les kilomètres de l’année ne se saisissent pas. Retirez-le des frais réels pour en saisir.
+        </p>
+      )}
       {exercice !== null && (exerciceFige ? (
         <p className="muted" style={{ marginTop: 12, marginBottom: 0 }}>{phraseFige(exercice)}</p>
       ) : (
@@ -706,7 +716,7 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       )}
       {/* Le véhicule aux frais réels (conception 65), sous son drapeau : l'année du cadre 7 tenue au barème le refuse pour tous les
           véhicules — dit d'après le cadre 7 lu en entier, sinon inconnu (aucun geste). */}
-      <VehiculesAuReel dossierId={dossierId} prevus={VEHICULES_AU_REEL_PREVUS}
+      <VehiculesAuReel dossierId={dossierId} prevus={VEHICULES_AU_REEL_PREVUS} surLAnneeAuReel={setAnneeAuReel}
         auBareme={chargement || vehiculesIncomplets !== null ? null : vehiculesDeLExercice.some((v) => v.km_professionnel > 0)} />
     </div>
   )

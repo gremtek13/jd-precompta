@@ -642,6 +642,23 @@ describe('ImmobilisationsTab — modifier un bien', () => {
     expect(faux.modifiees).toHaveLength(0)
   })
 
+  // Relecture adverse du 12/12/2026 : la fiche ne disait son refus qu'après le clic, dans le message d'erreur de l'onglet, au-dessus
+  // de la carte des dotations — loin de la ligne du registre où l'on venait de cliquer, souvent hors de la vue. Il se dit dans la
+  // fiche, avant le clic, sur la saisie telle qu'elle partirait, et « Enregistrer » ne s'offre pas.
+  it('dit son refus dans la fiche, avant le clic, et n’offre pas l’envoi', async () => {
+    poser([immobilisation()])
+    monter()
+    const formulaire = await ouvrir()
+    const enregistrer = formulaire.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement
+    expect(enregistrer.disabled).toBe(false)
+    fireEvent.change(formulaire.getByLabelText('Durée (années)'), { target: { value: '0' } })
+    formulaire.getByText('La durée d’amortissement est un nombre entier d’années, au moins un.')
+    expect(enregistrer.disabled).toBe(true)
+    fireEvent.change(formulaire.getByLabelText('Durée (années)'), { target: { value: '4' } })
+    expect(formulaire.queryByText('La durée d’amortissement est un nombre entier d’années, au moins un.')).toBeNull()
+    expect(enregistrer.disabled).toBe(false)
+  })
+
   it('enregistre le bien, et sa dotation déjà écrite devient à réécrire', async () => {
     poser([immobilisation()], { ecritures: [...dotation(2025, 1200), ...dotation(2026, 2400)] })
     monter()

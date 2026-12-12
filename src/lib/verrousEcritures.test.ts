@@ -273,13 +273,15 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
   suppression: {
+    // 14 depuis que `FinancementTab.supprimer` porte le sien (relecture adverse du 12/12/2026 : la suppression lit sa ligne retirée,
+    // et le second envoi du même rendu, qui ne la trouvait plus, disait « n’a pas pu être supprimé ») ;
     // 15 depuis que `EstimationTab.supprimerReference` et `supprimerPoste` passent le verrou des repères (relecture adverse du
     // 12/12/2026 : le retrait lit la ligne retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus) ;
     // 17 depuis que `DocumentsTab.supprimer` porte le sien (la fiche d'un document dans le volet, 16/11/2026) ; 20 depuis
     // que `PiecesTab.deleteSelection` porte son verrou (les écritures du navigateur, 09/10/2026) ; 19 depuis
     // que `FacturesTab.supprimer` porte le sien (espace client, étape P2 : la suppression d'un brouillon par la base) ; 18
     // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b).
-    nombre: 15,
+    nombre: 14,
     raison: 'Ne fait que supprimer (ou réécrire par clé) : le second envoi ne trouve plus rien, sans erreur.',
   },
   session: {

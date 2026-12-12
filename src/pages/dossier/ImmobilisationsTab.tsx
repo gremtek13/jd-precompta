@@ -607,16 +607,20 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     })
   }
 
+  // Ce que la fiche refuserait de la saisie telle qu'elle partirait, hors du cumul repris (dit dans son bloc) : dit dans la fiche, avant
+  // le clic (relecture adverse du 12/12/2026) — après le clic, le message de l'onglet le disait au-dessus de la carte des dotations,
+  // loin de la ligne où l'on venait de cliquer.
+  const refusDeLaSaisie = (id: string, b: BienEnEdition): string | null =>
+    refusBien({ libelle: b.libelle, valeur: b.valeur, dateAcquisition: b.dateAcquisition, dateMiseEnService: b.dateMiseEnService, duree: b.duree })
+      ?? refusEdition(id, b.dateAcquisition)
+
   // Modifier un bien ne réécrit PAS ses dotations : le tableau les dira « à réécrire », et c'est le clic sur
   // « Écrire les N » qui les remplace. Une modification n'écrit rien d'autre que le bien.
   async function enregistrerEdition(e: FormEvent) {
     e.preventDefault()
     if (!edition || ecritureEnCours.current) return
     const b = edition.bien
-    const refus = refusBien({ libelle: b.libelle, valeur: b.valeur, dateAcquisition: b.dateAcquisition, dateMiseEnService: b.dateMiseEnService, duree: b.duree })
-      ?? refusDuBienSortiIci(edition.id)
-      ?? refusEdition(edition.id, b.dateAcquisition)
-      ?? refusDuCumulDeLaFiche(edition.id, b)
+    const refus = refusDuBienSortiIci(edition.id) ?? refusDeLaSaisie(edition.id, b) ?? refusDuCumulDeLaFiche(edition.id, b)
     if (refus) {
       setError(refus)
       return
@@ -1227,9 +1231,13 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                             </p>
                             {/* Un bien sorti depuis l'ouverture de la fiche (SORTIE5) : elle le dit, et rien ne s'enregistre. */}
                             {refusDuBienSortiIci(i.id) && <p className="muted">{refusDuBienSortiIci(i.id)}</p>}
+                            {!refusDuBienSortiIci(i.id) && refusDeLaSaisie(i.id, edition.bien) && <p className="muted">{refusDeLaSaisie(i.id, edition.bien)}</p>}
                             <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
                               {!refusDuBienSortiIci(i.id) && (
-                                <button type="submit" className="btn btn-primary btn-sm" disabled={enCours || refusDuCumulDeLaFiche(i.id, edition.bien) !== null}>{enCours ? 'Enregistrement…' : 'Enregistrer'}</button>
+                                <button type="submit" className="btn btn-primary btn-sm"
+                                  disabled={enCours || refusDeLaSaisie(i.id, edition.bien) !== null || refusDuCumulDeLaFiche(i.id, edition.bien) !== null}>
+                                  {enCours ? 'Enregistrement…' : 'Enregistrer'}
+                                </button>
                               )}
                               <button type="button" className="btn btn-outline btn-sm" onClick={() => setEdition(null)}>Annuler</button>
                             </div>

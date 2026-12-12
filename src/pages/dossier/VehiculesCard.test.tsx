@@ -52,6 +52,19 @@ const faux = vi.hoisted(() => ({
   refusMiseAJour: null as string | null,
 }))
 
+// La section des véhicules aux frais réels a son test (VehiculesAuReel.test.tsx) : ici, ce qu'elle dit de l'exercice à la carte,
+// joué à la main — nul d'ordinaire, comme une lecture pas encore revenue.
+const reel = vi.hoisted(() => ({ auReel: null as boolean | null }))
+vi.mock('./VehiculesAuReel', async () => {
+  const { useEffect } = await import('react')
+  return {
+    default: function SectionFeinte({ surLAnneeAuReel }: { surLAnneeAuReel: (auReel: boolean | null) => void }) {
+      useEffect(() => { surLAnneeAuReel(reel.auReel) }, [surLAnneeAuReel])
+      return null
+    },
+  }
+})
+
 vi.mock('../../lib/supabase', async () => {
   const { filtrer, predicatEq, predicatNot } = await import('../../test/filtresPostgrest')
   type Predicat = (ligne: Record<string, unknown>) => boolean
@@ -199,6 +212,7 @@ beforeEach(() => {
     muetApres: {}, retenirLectures: false, relacher: null, retenue: null,
     versions: 0, retenirMisesAJour: false, misesAJourEnVol: 0, enVolAuPlus: 0, relacherMiseAJour: null, refusMiseAJour: null,
   })
+  reel.auReel = null
 })
 
 afterEach(() => {
@@ -206,6 +220,23 @@ afterEach(() => {
 })
 
 describe('VehiculesCard', () => {
+  // Relecture adverse du 12/12/2026 : un véhicule aux frais réels dans l'exercice exclut le barème pour tous ses véhicules, et la
+  // base refuse alors tout kilomètre au cadre 7. Le champ s'offrait, et le refus ne venait qu'à la sortie du champ.
+  it('un exercice qui tient un véhicule aux frais réels n’offre pas les kilomètres du cadre 7, et le dit', async () => {
+    faux.vehicules = [vehicule({ km_professionnel: 0 })]
+    reel.auReel = true
+    monter(2025)
+    const km = await screen.findByLabelText(/^Kilomètres professionnels de/) as HTMLInputElement
+    await waitFor(() => expect(km.disabled).toBe(true))
+    expect(document.querySelector('[data-bareme-exclu]')?.textContent).toMatch(/exclut le barème kilométrique pour tous ses\s+véhicules/)
+    cleanup()
+    reel.auReel = false
+    monter(2025)
+    const libre = await screen.findByLabelText(/^Kilomètres professionnels de/) as HTMLInputElement
+    expect(libre.disabled).toBe(false)
+    expect(document.querySelector('[data-bareme-exclu]')).toBeNull()
+  })
+
   it("n'ajoute qu'un véhicule quand le bouton est cliqué deux fois de suite", async () => {
     monter(2025)
     const bouton = await screen.findByRole('button', { name: /Ajouter un véhicule sur 2025/ })
