@@ -91,7 +91,9 @@ export function confirmationDuDepot(ligne: Pick<LigneDuDepot, 'facture' | 'nomDu
   const nature = f.type === 'avoir' ? `l’avoir ${f.numero ?? ''}` : `la facture ${f.numero ?? ''}`
   return `Déposer ${nature} (${formatMoney(f.montant_ttc)} TTC) dans le dossier « ${ligne.nomDuClient ?? '—'} » ? `
     + `Une copie en PDF, tirée des seules valeurs figées de la facture, y entre sous le nom « ${nomDuFichierDepose(f)} », `
-    + 'comme une pièce d’achat « à valider », sans catégorie. Le client la voit dans « Mes pièces ». Si la pièce est retirée '
+    // Depuis B6c (297), un accès sans la case « Dossier » ne lit que ses propres dépôts : la pièce du cabinet lui échappe.
+    + 'comme une pièce d’achat « à valider », sans catégorie. Un accès client qui porte la case « Dossier » la voit dans '
+    + '« Mes pièces » ; un accès sans elle ne la voit pas. Si la pièce est retirée '
     + 'de son dossier, la facture redevient « à déposer ».'
 }
 

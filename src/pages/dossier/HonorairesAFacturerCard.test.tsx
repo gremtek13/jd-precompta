@@ -216,6 +216,22 @@ describe('drapeau levé', () => {
     expect(texte()).toContain('créditée en entier par un avoir : à facturer de nouveau')
   })
 
+  // Relecture adverse du 12/12/2026 (LM7R-Q1 (A)) : octobre facturé ENTIER sous la lettre, puis un avenant d'effet au 15
+  // octobre. Les jours du 15 au 31 sont déjà facturés dans la chaîne : l'avenant ne les offre pas (la base les refuserait), il
+  // offre ses mois suivants ; la lettre d'avant dit ses jours facturés après sa fin, sans rien retenir.
+  it('un jour de forfait déjà facturé par une autre version de la chaîne n’est pas offert à l’avenant (LM7R-Q1 (A))', () => {
+    const avenant: LettreAFacturer = {
+      ...lettre, id: 'l1b', remplace_id: 'l1', date_effet: '2026-10-15', proposee_le: '2026-10-01', acceptee_le: '2026-10-05',
+      honoraires: [{ forme: 'forfait', libelle: 'Tenue mensuelle (avenant)', montant_ht: 160, periodicite: 'mois' }],
+    }
+    etat.lecture = { ...(lue([{ facture_id: 'f1', lettre_id: 'l1', ligne: 1, periode_debut: '2026-10-01', periode_fin: '2026-10-31', facturation: 1 }]) as Extract<LectureDesHonoraires, { etat: 'lue' }>),
+      lettres: [{ ...lettre, date_effet: '2026-09-01' }, avenant] }
+    render(carte(lues(null, [factureFigee({ id: 'f1', dossier_id: K, montant_ttc: 180, numero: 'F2026-0007' })])))
+    expect(screen.queryByRole('checkbox', { name: /Tenue mensuelle \(avenant\) — octobre 2026/ })).toBeNull()
+    expect(screen.queryByRole('checkbox', { name: /octobre 2026/ })).toBeNull()
+    expect(texte()).toContain('Tenue mensuelle — octobre 2026 — Facturée par la facture F2026-0007')
+  })
+
   it('une période facturée après la fin de la lettre se dit, hors du repli, sans rien retenir (LM7R-Q2 (A))', () => {
     etat.lecture = { ...(lue([{ facture_id: 'f1', lettre_id: 'l1', ligne: 1, periode_debut: '2026-10-01', periode_fin: '2026-10-31', facturation: 1 }]) as Extract<LectureDesHonoraires, { etat: 'lue' }>),
       lettres: [{ ...lettre, fin_au: '2026-10-15', retiree_le: '2026-10-10' }] }

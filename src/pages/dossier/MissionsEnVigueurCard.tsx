@@ -30,7 +30,7 @@ function Carte({ dossierId }: { dossierId: string }) {
     return <section className="card">{titre}<p className="muted">Le cabinet n’a pas désigné son dossier : aucune lettre de mission ne se rédige encore.</p></section>
   }
   if (lecture.etat === 'fermee') {
-    return <section className="card">{titre}<p className="muted">Les lettres de mission se lisent dans le dossier du cabinet, qui ne vous est pas ouvert : ce que cette lettre confie au cabinet ne se dit pas ici.</p></section>
+    return <section className="card">{titre}<p className="muted">Les lettres de mission se lisent dans le dossier du cabinet, qui ne vous est pas ouvert : ce que les lettres de ce client confient au cabinet ne se dit pas ici.</p></section>
   }
   if (lecture.etat === 'refusee') {
     return <section className="card">{titre}<p className="muted" role="status">La base a refusé la lecture des lettres de mission de ce client ({lecture.motif}) : ce qu’elles confient au cabinet ne se dit pas ici.</p></section>

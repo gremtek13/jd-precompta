@@ -21,6 +21,7 @@ import {
   avisDeLaSignatureApresLEffet, dossiersSansLettreEnVigueur, JOURS_DU_RAPPEL_DE_REEXAMEN, lettresAReexaminer,
 } from '../../lib/contratAvantLaMission'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
+import { messageErreur } from '../../lib/messageErreur'
 
 // LES LETTRES DE MISSION, À L'ÉCRAN DU CABINET (ligne 47, lot LM5 ; HISTORIQUE.md, « LM4 » et « LM5 »), derrière
 // `LETTRES_DE_MISSION_PREVUES` : baissé, la carte ne rend rien et ne lit rien. Elle vit dans l'onglet Informations du
@@ -206,16 +207,21 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
   const signeeApres = lettre.acceptee_le === null ? null : avisDeLaSignatureApresLEffet(lettre)
   const repondable = lettre.proposee_le !== null && lettre.acceptee_le === null && lettre.refusee_le === null && lettre.retiree_le === null
   const [pdfEnCours, setPdfEnCours] = useState(false)
+  const [pdfErreur, setPdfErreur] = useState<string | null>(null)
   const impression = useRef(false)
 
   // Le PDF ne s'écrit nulle part : il se tire des valeurs figées et se télécharge. Sous son propre verrou (rien ne s'écrit).
+  // Un tirage qui échoue (pdf-lib se charge au clic : une connexion coupée suffit) se dit, jamais en silence.
   async function imprimer() {
     if (impression.current || pdf === null || lettre.empreinte === null || lettre.proposee_le === null) return
     impression.current = true
     setPdfEnCours(true)
+    setPdfErreur(null)
     try {
       const octets = await pdfDeLaLettre(pdf, { empreinte: lettre.empreinte, instant: lettre.proposee_le })
       telechargerLesOctets(nomDuPdf(lettre), octets, 'application/pdf')
+    } catch (e) {
+      setPdfErreur(`Le PDF de la lettre n’a pas pu être tiré : ${messageErreur(e, 'erreur inconnue')}. Rien n’a été écrit ; vous pouvez réessayer.`)
     } finally {
       impression.current = false
       setPdfEnCours(false)
@@ -265,6 +271,7 @@ function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvr
           )}
         </div>
         {etat === 'brouillon' && refusProposition !== null && <p className="muted" style={{ fontSize: '0.8rem' }}>{refusProposition}</p>}
+        {pdfErreur !== null && <p className="error-text" role="alert">{pdfErreur}</p>}
       </td>
     </tr>
   )

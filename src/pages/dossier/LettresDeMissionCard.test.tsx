@@ -45,6 +45,17 @@ vi.mock('../../lib/lettresDeMissionLecture', () => {
   }
 })
 vi.mock('../../lib/supabase', () => ({ supabase: {} }))
+// Le PDF d'une lettre proposée : tiré au clic, réglé par le test (réussi, ou en échec comme un chargement de pdf-lib coupé).
+const pdf = vi.hoisted(() => ({ tirages: 0, echec: null as string | null, telecharges: [] as string[] }))
+vi.mock('../../lib/pdfLettreDeMission', () => ({
+  pdfDeLaLettre: async () => {
+    pdf.tirages += 1
+    await new Promise((r) => setTimeout(r, 0))
+    if (pdf.echec !== null) throw new Error(pdf.echec)
+    return new Uint8Array([1])
+  },
+}))
+vi.mock('../../lib/telechargement', () => ({ telechargerLesOctets: (nom: string) => { pdf.telecharges.push(nom) } }))
 
 const K = 'k0000000-0000-4000-8000-000000000001'
 const C = 'c0000000-0000-4000-8000-000000000001'
@@ -142,6 +153,29 @@ describe('la carte des lettres de mission', () => {
   it('le PDF n’est offert que pour une lettre proposée', () => {
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
     expect(screen.queryByRole('button', { name: 'PDF' })).toBeNull()
+  })
+
+  // Relecture adverse du 12/12/2026 : le PDF se tire sous son verrou (deux clics du même `act` : un tirage), et un tirage
+  // qui échoue — pdf-lib chargé au clic, une connexion coupée — se DIT, au lieu de laisser le bouton se rallumer en silence.
+  it('le PDF : deux clics du même act, un tirage et un téléchargement ; un tirage en échec se dit', async () => {
+    pdf.tirages = 0; pdf.echec = null; pdf.telecharges = []
+    const p = lettre({ proposee_le: '2026-11-10T09:00:00Z', empreinte: 'a'.repeat(64), clauses: ['sous_traitance'], identite_client: {}, identite_cabinet: {} })
+    etat.lecture = lue({ lettres: [p] })
+    const { unmount } = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    const bouton = screen.getByRole('button', { name: 'PDF' })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+    expect(pdf.tirages).toBe(1)
+    expect(pdf.telecharges).toEqual(['lettre-de-mission-2026-11-10-aaaaaaaa.pdf'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    unmount()
+    pdf.echec = 'Failed to fetch dynamically imported module'
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'PDF' })) })
+    await act(async () => { await new Promise((r) => setTimeout(r, 5)) })
+    expect(pdf.telecharges).toHaveLength(1)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Le PDF de la lettre n’a pas pu être tiré/)
+    expect((screen.getByRole('button', { name: 'PDF' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
   // OEC-037 (comparaison n° 9) : la signature qui suit la date d'effet se dit avant le clic et sur la ligne, sans refus.
@@ -275,6 +309,9 @@ describe('les missions en vigueur, dans le dossier d’un client', () => {
     render(<MissionsEnVigueurCard dossierId={C} estLeDossierDuCabinet={false} />)
     expect(screen.queryByText(/Aucune lettre/)).toBeNull()
     expect(screen.getByText(/ne vous est pas ouvert/)).toBeTruthy()
+    // Relecture adverse du 12/12/2026 : « cette lettre » ne renvoyait à aucune lettre nommée ; la phrase dit celles du client.
+    expect(screen.getByText(/ne vous est pas ouvert/).textContent).toBe('Les lettres de mission se lisent dans le dossier du cabinet, '
+      + 'qui ne vous est pas ouvert : ce que les lettres de ce client confient au cabinet ne se dit pas ici.')
   })
 
   it('la lecture refusée par la base (LM5-Q2) : dite refusée, à ses mots, jamais « aucune lettre »', () => {
