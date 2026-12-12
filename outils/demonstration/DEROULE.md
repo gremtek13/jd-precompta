@@ -34,15 +34,13 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
 - [ ] **Sachez que le tableau de bord compte aussi les autres dossiers fictifs du cabinet** : la carte « Facture électronique : où
   en sont vos dossiers » (6.1) et les tuiles « À examiner » et « À jour » ne se limitent pas à « Démonstration ». Ne chiffrez pas ces
   tuiles à voix haute comme celles du dossier, ou ne les montrez pas.
-- [ ] **Ayez en tête la réponse à l'avertissement de la 2035-SD de 2026** (Clôture, exercice 2026, avant « Remplir le formulaire
-  officiel » ; écrit aussi en rouge au bas de la page 3 du PDF) : « Le tableau des immobilisations (dotations 1 486 €) ne redit pas la
-  case CH de la 2035-B (1 303 €) : à vérifier avant le dépôt. » L'écart est celui de la sortie d'un bien (6.8). La case CH s'arrête, pour
-  la « Table fictive reprise » mise au rebut le 15/10/2026, à la veille de la sortie (686,67 €, plus 616,33 € pour « Appareil
-  fictif » : 1 303 €). Le tableau I de la 2035-SD ne lit pas les sorties du registre : il compte pour ce même bien l'annuité de
-  l'année entière (4 352,14 € sur 5 ans, 870,43 €), arrondie à l'euro par ligne (870 € et 616 € : 1 486 €). Dire : « le tableau des
-  immobilisations de la 2035-SD ne sait pas encore qu'un bien est sorti en cours d'année ; la case CH, elle, s'arrête à la veille
-  de la sortie, et l'application vous le dit au lieu de le taire ». Cet avertissement ne se lève pas en séance : ne pas chercher à
-  le faire disparaître.
+- [ ] **Sachez que la 2035-SD de 2026 ne porte aucun avertissement sur le tableau des immobilisations** (Clôture, exercice 2026,
+  avant « Remplir le formulaire officiel » ; rien en rouge au bas de la page 3 du PDF pour lui). Le tableau I lit les sorties du
+  registre : la « Table fictive reprise » mise au rebut le 15/10/2026 y reste en 2026, sa colonne 7 arrêtée à la veille de la
+  sortie (687 €, de 686,67 €), à côté de « Appareil fictif » (616 €) ; le total, 1 303 €, redit la case CH de la 2035-B (686,67 € +
+  616,33 €). La case DA (le total de la colonne 4, les bases : 4 352 € + 3 082 € = 7 434 €) ne change pas en 2026 ; en 2027 la table
+  quitte le tableau et DA tombe à 3 082 €. Dire : « le tableau des immobilisations sait qu'un bien est sorti en cours d'année ; sa
+  dernière colonne s'arrête à la veille de la sortie, comme la case CH ». Seul l'avertissement du millésime (6.6) reste affiché.
 - [ ] **Ouvrez une fois chaque écran du déroulé** avant le rendez-vous (les onglets d'un dossier se chargent à leur première
   visite : un écran jamais ouvert met un instant à paraître), dans l'ordre du tableau ci-dessous, en 2026 puis en 2025 pour la
   Clôture et le FEC, sans cliquer ce que le déroulé dit de ne pas cliquer.
