@@ -239,6 +239,20 @@ describe('le caractère hors de Windows-1252 d’un exercice validé (EXPACD-Q2)
     expect(colonnesDe(remplacerHorsDeWindows1252(fec18(ligne18({ libelle: `x${String.fromCodePoint(0x20dd)}` }))).texte)[1][10]).toBe('x?')
   })
 
+  // Relecture adverse du 12/12/2026 : d'un exercice NON validé, la même forme décomposée — un nom de balance venu d'un Mac
+  // (la PieceRef des à-nouveaux), un libellé lu par l'OCR — se refusait : « le caractère « ́ » (U+0301) n'existe pas en
+  // Windows-1252 », un accent isolé que le cabinet ne voit ni ne peut corriger dans l'application. La ligne se recompose (NFC)
+  // avant d'être jugée : le même texte, que Windows-1252 écrit ; un texte déjà composé ne change pas d'un octet.
+  it('d’un exercice non validé, une lettre décomposée se recompose dans le fichier ACD, sans refus', () => {
+    const decompose = mettreEnFormePourAcd(fec18(ligne18({ libelle: `Cafe${String.fromCodePoint(0x301)}` })), reglages())
+    const compose = mettreEnFormePourAcd(fec18(ligne18({ libelle: 'Café' })), reglages())
+    if (!decompose.ok || !compose.ok) throw new Error('refusé')
+    expect(decompose.octets).toEqual(compose.octets)
+    expect(colonnesDe(decoder.decode(decompose.octets))[1][10]).toBe('Café')
+    // Une marque qu'aucune lettre ne compose reste refusée, nommée.
+    expect(mettreEnFormePourAcd(fec18(ligne18({ libelle: `x${String.fromCodePoint(0x20dd)}` })), reglages()).ok).toBe(false)
+  })
+
   // REVUE-Q2 (A) : la liste ne nomme que les remplacements des lignes qui partent ; le texte, lui, ne bouge pas d'un octet.
   it('sans les à-nouveaux, un caractère d’une ligne AN seulement ne s’annonce plus, et le texte reste le même', () => {
     const fec = fec18(

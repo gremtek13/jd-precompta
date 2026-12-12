@@ -393,7 +393,12 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
 
   for (const brute of lignesDuFec.slice(1)) {
     if (brute === '') continue
-    const champs = brute.split('\t')
+    // La forme composée (NFC) d'abord (relecture adverse du 12/12/2026) : « e » suivi de l'accent combinant U+0301 — un nom de
+    // balance venu d'un Mac, un libellé lu par l'OCR — est le « é » que Windows-1252 écrit ; jugé point de code par point de
+    // code, l'accent isolé se refusait, d'un exercice non validé, sous un caractère que le cabinet ne voit pas. Windows-1252 ne
+    // porte aucune marque combinante ni aucun caractère qu'une composition canonique change : un texte qui n'en porte pas
+    // revient à l'identique, et le fichier d'hier ne change pas d'un octet. `remplacerHorsDe` fait de même pour un exercice validé.
+    const champs = brute.normalize('NFC').split('\t')
     if (champs.length !== entete.length) return { ok: false, refus: ['Une ligne du FEC relu n’a pas le nombre de colonnes de son en-tête : rien ne part.'] }
     const journal = champs[iJournal]
     if (reglages.sansANouveaux && journal === 'AN') continue
