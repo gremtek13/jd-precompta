@@ -716,8 +716,9 @@ begin
         'OK', '1', null),
       ('72', 'fait', 'le devis se transforme de nouveau, par le chef', 'chef', null,
         $q$select facturer_devis('{DA}', '{DV2}')::text$q$, 'OK', null, 'FV2'),
+      -- Datée du jour à Paris : une validation sans date se refuse depuis DATEEM (préparée 45).
       ('73', 'fait', 'le chef valide la facture tirée du devis', 'chef', null,
-        $q$select numero from enregistrer_facture('{DA}', '{FV2}', '{"tiers_nom":"ESSAI DEVIS 2","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","tiers_siren":"123456789","nature_operation":"services"}'::jsonb, '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true)$q$,
+        $q$select numero from enregistrer_facture('{DA}', '{FV2}', '{"tiers_nom":"ESSAI DEVIS 2","montant_ht":100,"montant_tva":20,"montant_ttc":120,"type_client":"assujetti","tiers_adresse":"Adresse fictive du client","tiers_siren":"123456789","nature_operation":"services"}'::jsonb || jsonb_build_object('date_emission', (now() at time zone 'Europe/Paris')::date), '[{"designation":"essai","quantite":1,"prix_unitaire_ht":100,"taux_tva":20}]'::jsonb, true)$q$,
         'OK', 'M____-0001', null),
       ('74', 'controle', 'facturé : le numéro de sa facture dans le refus', 'client', 'ventes',
         $q$select facturer_devis('{DA}', '{DV2}')::text$q$,

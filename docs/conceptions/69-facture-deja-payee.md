@@ -50,11 +50,14 @@ la facture électronique d'hier, à l'octet (FactureFormModalDejaPayee, FactureA
 
 ## 4. La levée, et le retour
 
-La n° 44 se COLLE (le corps d'`enregistrer_facture` porte le mot qui retire les lignes d'un brouillon) ; elle ne dépend d'aucune
-autre préparée ; e7a, qui remplace aussi `enregistrer_facture`, se reprendra sur son corps si elle passe après. Dans l'ordre :
-la migration (sa garde de tête vérifie les deux corps qu'elle remplace ou suppose, md5 `07cc68ea…` et `d79a5f95…`), les trois
-contrôles de l'export et l'essai ; puis, dans un même commit, le fichier rangé dans l'export, le drapeau et les deux constantes
-levés ; les deux fonctions redéployées à ce commit AVANT la mise en ligne de l'écran (sinon une facture cochée partirait sous
+La n° 44 se COLLE (le corps d'`enregistrer_facture` porte le mot qui retire les lignes d'un brouillon), APRÈS la n° 45
+(`date_d_emission_exigee`, DATEEM, 12/12/2026), dont elle reprend le corps d'`enregistrer_facture` (md5 `96f33f30…`) : la 45
+remplace la même fonction, et un texte de migration ne pose qu'un corps ; tant que la 45 n'est pas en base, sa garde de tête
+refuse en le disant. e7a, qui remplace aussi `enregistrer_facture`, se reprendra sur son corps si elle passe après. Dans
+l'ordre : la 45, puis la migration (sa garde de tête vérifie les deux corps qu'elle remplace ou suppose, md5 `96f33f30…` et
+`d79a5f95…`, et refuse celui de production d'avant la 45, `07cc68ea…`), les trois contrôles de l'export et l'essai ; son
+retour rend le corps que la 45 pose, et précède celui de la 45 ; puis, dans un même commit, le fichier rangé dans l'export,
+le drapeau et les deux constantes levés ; les deux fonctions redéployées à ce commit AVANT la mise en ligne de l'écran (sinon une facture cochée partirait sous
 S1 sans le dire). Une fonction redéployée avant la migration lirait une colonne absente : jamais dans cet ordre.
 
 Le retour RETIRE la colonne et sa contrainte : il se colle sur l'accord du cabinet, le drapeau et les constantes baissés et

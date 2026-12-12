@@ -1,7 +1,8 @@
 -- LE RETOUR DE LA MIGRATION n° 44, `facture_deja_payee` (supabase/preparees/20261210180000_facture_deja_payee.sql ; MANQ2-Q1 (A)).
 -- À COLLER, sur l'accord du cabinet : il RETIRE une colonne et une contrainte (`drop`), et le corps qu'il rend porte le mot qui
--- retire les lignes d'un brouillon — deux raisons pour que l'outil le retienne. Il rend `enregistrer_facture` telle que la
--- production la porte le 10/12/2026 (md5 07cc68ea…, celle de la 311 `remises_des_lignes`), puis retire la contrainte de l'avoir
+-- retire les lignes d'un brouillon — deux raisons pour que l'outil le retienne. Il rend `enregistrer_facture` telle que la n° 45
+-- (`date_d_emission_exigee`, DATEEM) la pose (md5 96f33f30…), le corps sur lequel la 44 a été reprise le 12/12/2026 — la 45
+-- reste en base, et son propre retour ne se joue qu'après celui-ci —, puis retire la contrainte de l'avoir
 -- et la colonne `deja_payee`. Il NE SE JOUE PAS tant qu'une facture porte la case : une facture validée l'a figée, et la retirer
 -- d'ici effacerait le cadre de facturation (B2, S2 ou M2) qu'elle a dit — la garde de tête le refuse ; un brouillon coché se
 -- décoche d'abord à l'écran. L'ordre : d'abord baisser le drapeau `FACTURE_DEJA_PAYEE_PREVUE` (src/lib/factureDejaPayee.ts) et
@@ -18,7 +19,7 @@ begin
   end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)'))
-     is distinct from 'edb2b64576f3ee368f7614e7367dd082' then
+     is distinct from 'ff8f1dd6c498b3c88c4b7163af77bda8' then
     raise exception 'Le retour de facture_deja_payee ne se joue pas : enregistrer_facture n''est plus celle que la 44 a posée (une migration plus récente l''a remplacée) — retirer d''abord celle-là.';
   end if;
   select count(*) into v_n from public.factures_emises f where f.deja_payee;
@@ -28,7 +29,7 @@ begin
 end
 $garde$;
 
--- ══ enregistrer_facture, rendue telle que la 311 l'a posée ══
+-- ══ enregistrer_facture, rendue telle que la 45 l'a posée ══
 CREATE OR REPLACE FUNCTION public.enregistrer_facture(p_dossier_id uuid, p_facture_id uuid, p_facture jsonb, p_lignes jsonb, p_valider boolean DEFAULT false)
  RETURNS TABLE(facture_id uuid, numero text)
  LANGUAGE plpgsql
@@ -98,7 +99,9 @@ begin
     raise exception 'Type de document inconnu : %.', p_facture->>'type' using errcode = '22023';
   end if;
 
-  v_date_emission := coalesce(nullif(p_facture->>'date_emission', '')::date, current_date);
+  -- DATEEM (préparée 45) : la date d'émission que le document porte ; sans elle, refusée à la validation, le jour de Paris
+  -- pour un brouillon (date_d_emission_a_enregistrer).
+  v_date_emission := public.date_d_emission_a_enregistrer(p_facture, p_valider);
 
   if p_facture_id is null and p_facture->>'type' = 'avoir' then
     -- L'AVOIR. Il se crée validé : un avoir en attente n'a pas de sens, la correction est décidée quand on la fait.
@@ -855,7 +858,7 @@ begin
                   and c.conname = 'factures_emises_deja_payee_d_une_facture')
      or (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
           where p.oid = 'public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)'::regprocedure)
-        is distinct from '07cc68ea0b2bf9e719ffc3bc4e4c1931' then
+        is distinct from '96f33f30858b030d829d1442651a2d6a' then
     raise exception 'Garde de fin du retour : la colonne, la contrainte ou enregistrer_facture ne sont pas celles d''avant la 44.';
   end if;
 end

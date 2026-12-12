@@ -231,12 +231,16 @@ begin
   perform pg_temp.noter(29, 'la facture de janvier se valide comme toute facture', 'OK:F2026-', r);
   r := pg_temp.essayer(membre, pg_temp.facturer(k, jsonb_build_array(pg_temp.el(l1, 1, '2026-01-01', '2026-01-31'))));
   perform pg_temp.noter(30, 'validée, elle tient sa période', '23514:Cette période est déjà facturée', r);
-  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -50, "montant_tva": -10, "montant_ttc": -60}'::jsonb,
+  -- Les deux avoirs, datés du jour à Paris comme la facture qu'ils corrigent : une validation sans date se refuse depuis
+  -- DATEEM (préparée 45).
+  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -50, "montant_tva": -10, "montant_ttc": -60}'::jsonb
+           || jsonb_build_object('date_emission', (now() at time zone 'Europe/Paris')::date),
          '[{"designation": "Geste", "quantite": -1, "prix_unitaire_ht": 50, "taux_tva": 20, "unite": "C62", "nature": "services"}]'::jsonb, true)$q$, k, f2));
   perform pg_temp.noter(31, 'un avoir partiel se crée', 'OK:', r);
   r := pg_temp.essayer(membre, pg_temp.facturer(k, jsonb_build_array(pg_temp.el(l1, 1, '2026-01-01', '2026-01-31'))));
   perform pg_temp.noter(32, 'un avoir partiel laisse la période facturée', '23514:Cette période est déjà facturée', r);
-  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -100, "montant_tva": -20, "montant_ttc": -120}'::jsonb,
+  r := pg_temp.essayer(membre, format($q$select numero from enregistrer_facture(%L, null, '{"type": "avoir", "facture_origine_id": "%s", "montant_ht": -100, "montant_tva": -20, "montant_ttc": -120}'::jsonb
+           || jsonb_build_object('date_emission', (now() at time zone 'Europe/Paris')::date),
          '[{"designation": "Annulation", "quantite": -1, "prix_unitaire_ht": 100, "taux_tva": 20, "unite": "C62", "nature": "services"}]'::jsonb, true)$q$, k, f2));
   perform pg_temp.noter(33, 'l''avoir du reste crédite la facture en entier', 'OK:', r || ' ' || facture_creditee_en_entier(f2));
   r := pg_temp.essayer(membre, pg_temp.facturer(k, jsonb_build_array(pg_temp.el(l1, 1, '2026-01-01', '2026-01-31'))));

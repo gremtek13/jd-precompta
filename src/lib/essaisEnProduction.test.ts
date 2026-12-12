@@ -651,7 +651,11 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt le 10/12/2026 : `factureDejaPayee` (MANQ2-Q1 (A), `facture_deja_payee`, préparée 44) entré dans la famille « apres »,
     // après sa migration préparée ; 26 verdicts justes sur une copie de la réplique à 314 munie d'elle (8 mutations sur 8 qui
     // mordent), sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(20)
+    // Vingt et un le 12/12/2026 : `dateDEmissionExigee` (DATEEM, `date_d_emission_exigee`, préparée 45) entré dans la famille
+    // « apres », après sa migration préparée ; 19 vérifications et 8 mutations sur 8 qui mordent sur une copie de la réplique à 314
+    // munie d'elle, sa ligne « EN ATTENTE » seule sans elle. `factureDejaPayee` reste « apres », sa migration (la 44) reprise sur
+    // le corps que pose la 45 : le modèle « apres » porte les deux, la 45 d'abord.
+    expect(cas.length).toBe(21)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
