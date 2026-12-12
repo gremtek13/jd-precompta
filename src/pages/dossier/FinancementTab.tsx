@@ -432,8 +432,8 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         Statistiques — cet écran regroupe plutôt ce qui sert à un banquier.
       </p>
 
-      <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 20 }}>
-        <div className="card" style={{ flex: '1 1 200px' }}>
+      <div className="cartes-de-chiffres">
+        <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Trésorerie actuelle (banque)</span>
           <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(soldeBanque)}</strong>
           {!loading && ouverture && (
@@ -442,12 +442,12 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
             </span>
           )}
         </div>
-        <div className="card" style={{ flex: '1 1 200px' }}>
+        <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Mensualités en cours (total)</span>
           {/* Comme la trésorerie : avant la lecture des emprunts, « 0,00 € » se disait d'un dossier qui en rembourse peut-être. */}
           <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(Math.round(mensualiteTotale * 100) / 100)}</strong>
         </div>
-        <div className="card" style={{ flex: '1 1 200px' }}>
+        <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Capital restant dû (total)</span>
           <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(Math.round(capitalRestantTotal * 100) / 100)}</strong>
         </div>

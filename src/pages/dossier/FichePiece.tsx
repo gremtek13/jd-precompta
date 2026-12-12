@@ -1087,7 +1087,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                   {lisantLaFacture ? 'Lecture…' : 'Lire la facture électronique'}
                 </button>
                 {confiance && (
-                  <span className={`badge ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
+                  <span className={`badge fiche-piece-confiance ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
                     Confiance {confiance} — vérifiez les champs
                   </span>
                 )}
@@ -1115,7 +1115,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                 {refusFichier && <span className="error-text">{refusFichier}</span>}
               </div>
 
-              <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <div className="field" style={{ flexDirection: 'row', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
                 <button
                   type="button"
                   className="btn btn-outline btn-sm"
@@ -1125,7 +1125,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
                   {extracting ? 'Extraction…' : '✨ Extraire automatiquement'}
                 </button>
                 {confiance && (
-                  <span className={`badge ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
+                  <span className={`badge fiche-piece-confiance ${confiance === 'haute' ? 'badge-ok' : confiance === 'moyenne' ? 'badge-warning' : 'badge-neutral'}`}>
                     Confiance {confiance} — vérifiez les champs
                   </span>
                 )}

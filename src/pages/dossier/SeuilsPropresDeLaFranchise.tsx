@@ -112,7 +112,7 @@ function CaseDesSeuilsPropres({ dossierId, statut }: Props) {
     const cochee = lues.seuilsPropres
     corps = (
       <>
-        <label style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
+        <label className="filtre-a-cocher" style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap', margin: '6px 0' }}>
           <input type="checkbox" checked={cochee !== null} disabled={occupe}
             onChange={() => { void (cochee !== null ? decocher() : cocher()) }} />
           Profession à seuils propres (art. 293 B, I bis du CGI)

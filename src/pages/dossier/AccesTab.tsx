@@ -629,9 +629,12 @@ export default function AccesTab({
                   id="password" type="password" required minLength={LONGUEUR_MINIMALE_MOT_DE_PASSE} autoComplete="new-password"
                   aria-describedby="password-regle" value={password} onChange={(e) => setPassword(e.target.value)}
                 />
-                <span className="muted" id="password-regle">{typo(REGLE_DU_MOT_DE_PASSE)}</span>
-                <span className="muted">C'est vous qui le choisissez et le communiquez au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
               </div>
+            </div>
+            {/* L'aide du champ du mot de passe sous la rangée entière, non sous le seul second champ (banc, 12/12/2026). */}
+            <div className="aide-de-la-rangee">
+              <span className="muted" id="password-regle">{typo(REGLE_DU_MOT_DE_PASSE)}</span>
+              <span className="muted">C'est vous qui le choisissez et le communiquez au client, pas lui. Il ne sert qu'à un compte neuf : un client qui a déjà un compte garde le sien.</span>
             </div>
             {/* « Pour qui est cet accès ? » (B6-Q3 (A), sous `CASE_DOSSIER_PREVUE`) : aucune réponse d'office ; le salarié se dit
                 sans s'offrir tant que la base ouvre le dossier entier à tout accès (B6-Q1 (A)). */}

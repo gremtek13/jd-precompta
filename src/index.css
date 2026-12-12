@@ -248,7 +248,25 @@ fieldset.field:not([style]) > legend { padding: 0 6px; font-size: 0.8rem; font-w
 .field-row.aligne-bas { align-items: flex-end; }
 /* Une rangée de boutons qui suit un repli (« Déjà facturé (2) » de « À facturer ») ne le touche plus : sans cette marge, le bouton
    collait au triangle du résumé (banc, 30/11/2026). */
-details + .field-row.aligne-bas { margin-top: 12px; }
+details + .field-row.aligne-bas,
+div:has(> details:last-child) + .field-row.aligne-bas { margin-top: 12px; }
+/* Un champ dont la liste a des options longues (« À l'encaissement (prestations de services) », onglet TVA) prend la largeur de son
+   texte, plafonnée à sa carte, au lieu de la moitié de la rangée où l'option se coupait (banc, 12/12/2026). */
+.field-row .field.champ-a-son-texte { flex: 0 1 auto; max-width: 100%; }
+.field-row .field.champ-a-son-texte select { width: auto; max-width: 100%; }
+/* L'aide d'un champ de la rangée (le mot de passe de l'onglet Accès) se range sous la rangée entière, non sous son seul dernier champ. */
+.aide-de-la-rangee { display: flex; flex-direction: column; gap: 4px; margin: 0 0 14px; }
+/* Une case à cocher qui filtre un affichage (Proposés par le client, Retirés…) prend le corps du texte discret voisin (0,875rem), non
+   celui du navigateur : plus grosse que l'aide qui la suit, elle paraissait un titre. Celle de « Émises par le client », dans un
+   écran que d'autres éditent, est visée par son aide en attendant la classe. */
+.filtre-a-cocher, label:has(> input[aria-describedby="aide-filtre-client"]) { font-size: 0.875rem; }
+/* La pastille de confiance de la lecture d'une pièce, à côté de son bouton : la rangée passe à la ligne, la pastille ne se coupe pas. */
+.fiche-piece-confiance { white-space: nowrap; }
+/* Des cartes de chiffres côte à côte (Financement) alignent leurs VALEURS sur une même ligne : l'étiquette qui passe sur deux lignes
+   dans l'une ne descend plus la valeur de celle-là seule. Trois lignes communes (étiquette, valeur, note) par sous-grille. */
+.cartes-de-chiffres { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); column-gap: 16px; row-gap: 0; margin-bottom: 4px; }
+.cartes-de-chiffres > .card { display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 0; margin-bottom: 16px; min-width: 0; }
+.cartes-de-chiffres > .card > :first-child { align-self: end; }
 /* Le titre d'un repli prend le corps du texte discret qui l'entoure (0,875rem, celui de `.muted`) : au corps du navigateur
    (16 px), « Ce que la révision ne tranche pas » ou « Ce que compte la 2035 validée » paraissaient plus gros que les phrases
    qu'ils replient (relecture de la démonstration, 04/12/2026). Une règle de classe qui fixe la sienne l'emporte toujours. */
