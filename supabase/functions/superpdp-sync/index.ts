@@ -42,6 +42,10 @@ function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
 }
 
+// Le dossier se désigne par un identifiant de la forme d'un UUID, jugé avec le corps (revue de sécurité du 12/12/2026) : un
+// texte quelconque partait dans l'appel à la base, dont le refus du cast se lisait comme une panne.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 const SUPERPDP_ENDPOINT = "https://api.superpdp.tech"
 // Borne défensive : évite qu'une synchronisation ne tourne indéfiniment sur un très gros historique.
 // Largement suffisant en usage normal (une synchro régulière ne rattrape jamais des milliers de
@@ -321,14 +325,18 @@ Deno.serve(async (req: Request) => {
     return json({ error: "dossierId doit être un texte." }, 400)
   }
   const dossierId = dossierIdLu?.trim()
-  if (!dossierId) {
-    return json({ error: "dossierId est requis." }, 400)
+  if (!dossierId || !UUID.test(dossierId)) {
+    return json({ error: "dossierId, l'identifiant du dossier, est requis." }, 400)
   }
 
   // Un seul appel, avec le JWT de l'appelant : réutilise exactement la même fonction que les règles de
   // sécurité de la base (voir migration hiérarchie_comptables) — super-admin, chef de cabinet ou
-  // comptable simple assigné à ce dossier précisément.
-  const { data: aAcces } = await supabaseAsCaller.rpc("admin_du_dossier", { p_dossier_id: dossierId })
+  // comptable simple assigné à ce dossier précisément. Une lecture en erreur n'est pas un refus (revue de sécurité du
+  // 12/12/2026) : 503 qui le dit, comme superpdp-emit, rien de lu ni d'appelé.
+  const { data: aAcces, error: erreurAcces } = await supabaseAsCaller.rpc("admin_du_dossier", { p_dossier_id: dossierId })
+  if (erreurAcces) {
+    return json({ error: `L'accès à ce dossier n'a pas pu être vérifié (${erreurAcces.message}).` }, 503)
+  }
   if (!aAcces) {
     return json({ error: "Dossier introuvable." }, 404)
   }
@@ -337,11 +345,17 @@ Deno.serve(async (req: Request) => {
   const refusModule = await refusDuModule(supabaseAsCaller, dossierId, "facture_electronique")
   if (refusModule) return json({ error: refusModule.error }, refusModule.statut)
 
-  const { data: creds } = await admin
+  // Une lecture en erreur n'est pas une absence (revue de sécurité du 12/12/2026) : « non configurés » ferait ressaisir des
+  // identifiants sur une panne passagère. 503 qui le dit, comme superpdp-credentials et superpdp-emit ; le secret ne se
+  // cite jamais (seul le message de l'erreur de lecture part).
+  const { data: creds, error: erreurCreds } = await admin
     .from("superpdp_credentials")
     .select("client_id, client_secret")
     .eq("dossier_id", dossierId)
     .maybeSingle()
+  if (erreurCreds) {
+    return json({ error: `Les identifiants Super PDP du dossier n'ont pas pu être lus (${erreurCreds.message}).` }, 503)
+  }
   if (!creds) {
     return json({ error: "Identifiants Super PDP non configurés pour ce dossier." }, 400)
   }

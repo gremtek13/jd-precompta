@@ -93,12 +93,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
       'la vérification super-admin, sur la fonction la plus destructrice du projet. Sans réponse, ' +
       'la suppression est refusée',
   },
-  'superpdp-sync': {
-    nombre: 2,
-    raison:
-      'les deux mêmes que pour l’émission — accès et identifiants, tous deux en refus. La liste des ' +
-      'factures DÉJÀ importées n’est pas dispensée : vide, elle faisait réimporter toute la page',
-  },
 }
 
 function fonctions(): string[] {

@@ -5866,6 +5866,20 @@ function factureRemisee(m: Monde, valeurs: Record<string, unknown> = {}) {
   m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...LIGNE_REMISEE }]
 }
 
+// UNE FACTURE DONT LA LECTURE DES LIGNES EST COUPÉE (revue de sécurité du 12/12/2026) : deux lignes, et PostgREST qui n'en
+// rend qu'une sans le dire (« Max rows »). L'e-mail partait au bon total sous un détail coupé ; la facture électronique ne se
+// refusait que par un détour (la lecture des reprises d'acompte, qui compte ses lignes). Les trois lisent leur compte exact.
+const SECONDE_LIGNE = 'Seconde ligne fictive, coupée par le plafond'
+function factureALignesCoupees(m: Monde) {
+  const premiere = ligneDeFacture()
+  const seconde = ligneDeFacture({ ordre: 2, designation: SECONDE_LIGNE, prix_unitaire_ht: 50 })
+  factureValidee(m)
+  m.base.factures_emises = [{ ...factureEnBase([premiere, seconde], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A }]
+  m.base.facture_lignes = [premiere, seconde].map((l) => ({ id: identifiantGenere(), facture_id: FACTURE, ...l }))
+  m.maxLignes = 1
+}
+const lignesNonLuesEnEntier = (r: Resultat) => (/ne se lisent pas en entier/.test(String(corpsDe(r).error)) ? [] : [r.texte])
+
 /** Ce que la base remplit à la réservation d'une transmission (valeurs par défaut de `transmissions_factures`). */
 function transmissionsReservables(m: Monde) {
   m.defauts.transmissions_factures = () => ({
@@ -5959,6 +5973,16 @@ const SUPERPDP_CREDENTIALS: ContratFonction = {
       requete: (s) => requeteDe(s, { personne, corps: { dossierId: D, action: 'status' } }),
       attendu: { statut: 200, aucuneDepense: true, verifier: (r) => (corpsDe(r).configured === true ? [] : [r.texte]) },
     })),
+    {
+      // Revue de sécurité du 12/12/2026 : un texte quelconque partait dans l'appel des droits (le refus du cast rendu en 503).
+      nom: 'un dossier désigné par un texte qui n’est pas un identifiant : 400, rien de lu ni d’appelé',
+      preparer: identifiantsSuperPdp,
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: 'dossier-de-test', action: 'status' } }),
+      attendu: {
+        statut: 400, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'rpc', 'un appel de fonction')],
+      },
+    },
     {
       nom: 'le statut illisible : 503, pas « non configuré »',
       preparer: (m) => { identifiantsSuperPdp(m); m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } }) },
@@ -6061,6 +6085,39 @@ const SUPERPDP_SYNC: ContratFonction = {
       nom: 'sans identifiants : 400, rien d’appelé',
       requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
       attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true },
+    },
+    // Revue de sécurité du 12/12/2026 : une lecture des identifiants en erreur se disait « non configurés » (400), et le
+    // cabinet allait les ressaisir sur une panne passagère ; le contrôle d'accès en erreur se disait « introuvable » (404) ;
+    // un dossier désigné par un texte quelconque partait dans l'appel à la base. 503 qui le dit, et 400 avant tout.
+    {
+      nom: 'les identifiants illisibles : 503 qui le dit, jamais « non configurés », sans le secret, rien d’appelé',
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m)
+        m.pannes.push({ table: 'superpdp_credentials', operation: 'select', erreur: { message: 'délai dépassé' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => (/n'ont pas pu être lus \(délai dépassé\)/.test(String(corpsDe(r).error)) && !r.texte.includes(SECRET_SUPERPDP) ? [] : [r.texte]),
+      },
+    },
+    {
+      nom: 'le contrôle d’accès en panne : 503 qui le dit, jamais « introuvable », rien de lu ni d’appelé',
+      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); m.pannes.push({ rpc: 'admin_du_dossier', erreur: { message: 'délai dépassé' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [...jamais(m, 'lecture', 'une lecture'), ...(/n'a pas pu être vérifié \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte])],
+      },
+    },
+    {
+      nom: 'un dossier désigné par un texte qui n’est pas un identifiant : 400, rien de lu ni d’appelé',
+      preparer: (m) => { identifiantsSuperPdp(m); superPdp(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: 'dossier-de-test' } }),
+      attendu: {
+        statut: 400, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'rpc', 'un appel de fonction')],
+      },
     },
     {
       nom: 'une facture reçue : un résumé déposé et une pièce « à valider »',
@@ -6220,6 +6277,24 @@ const SUPERPDP_EMIT: ContratFonction = {
         verifier: (r) => (/n'ont pas pu être lus \(délai dépassé\)/.test(String(corpsDe(r).error)) ? [] : [r.texte]),
       },
     })),
+    // Revue de sécurité du 12/12/2026 : un identifiant qui n'en a pas la forme partait dans la requête à la base (le refus du
+    // cast rendu en 503) ; il se refuse avec le corps, avant les droits.
+    ...([['factureId', { ...EMISSION('envoyer'), factureId: 'F2026-0001' }], ['dossierId', { ...EMISSION('envoyer'), dossierId: 'dossier-de-test' }]] as const)
+      .map(([champ, corps]): Scenario => ({
+        nom: `un ${champ} qui n’est pas un identifiant : 400, rien de lu ni d’appelé`,
+        preparer: (m) => { superPdpQuiRecoit(m); factureValidee(m); transmissionsReservables(m) },
+        requete: (s) => requeteDe(s, { personne: 'chef', corps }),
+        attendu: {
+          statut: 400, refusEnFrancais: true, aucuneDepense: true,
+          verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'rpc', 'un appel de fonction')],
+        },
+      })),
+    {
+      nom: 'les lignes lues en partie (le plafond de PostgREST) : 500 qui le dit, rien de transmis ni de réservé',
+      preparer: (m) => { superPdpQuiRecoit(m); factureALignesCoupees(m); transmissionsReservables(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: EMISSION('envoyer') }),
+      attendu: { statut: 500, refusEnFrancais: true, aucuneDepense: true, verifier: lignesNonLuesEnEntier },
+    },
     {
       nom: 'une facture non validée : 422, jugée AVANT tout appel à Super PDP',
       preparer: (m) => { identifiantsSuperPdp(m); superPdp(m); facture(m, {}) },
@@ -7160,6 +7235,21 @@ const SEND_EMAIL: ContratFonction = {
       },
     },
     {
+      nom: 'les lignes de la facture lues en partie (le plafond de PostgREST) : 500 qui le dit, jamais un détail coupé, rien d’envoyé',
+      preparer: (m) => { resendQuiEnvoie(m); factureALignesCoupees(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+      attendu: { statut: 500, refusEnFrancais: true, aucuneDepense: true, verifier: lignesNonLuesEnEntier },
+    },
+    {
+      nom: 'un dossier désigné par un texte qui n’est pas un identifiant : 400, rien de lu ni d’appelé',
+      preparer: factureAEnvoyer,
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ENVOI_FACTURE, dossierId: 'dossier-de-test' } }),
+      attendu: {
+        statut: 400, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [...jamais(m, 'lecture', 'une lecture'), ...jamais(m, 'rpc', 'un appel de fonction')],
+      },
+    },
+    {
       nom: 'la lecture du dossier en panne : 503 qui le dit, jamais « introuvable », rien d’envoyé',
       preparer: (m) => { resendQuiEnvoie(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE }),
@@ -8084,6 +8174,12 @@ const PLATEFORME_AGREEE: ContratFonction = {
             .concat(xml.includes('<b>') ? ['le motif part sans être échappé'] : [])
         },
       },
+    },
+    {
+      nom: 'les lignes lues en partie (le plafond de PostgREST) : 500 qui le dit, rien de déposé ni de réservé',
+      preparer: (m) => { connexionPlateforme(m); factureALignesCoupees(m); transmissionsReservables(m) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { action: 'deposer', dossierId: D, version: VERSION_PLATEFORME, factureId: FACTURE } }),
+      attendu: { statut: 500, refusEnFrancais: true, aucuneDepense: true, verifier: lignesNonLuesEnEntier },
     },
     {
       nom: 'le chef : sa facture se dépose, et la transmission réservée porte son compte (cree_par)',

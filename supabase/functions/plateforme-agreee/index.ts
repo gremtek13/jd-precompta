@@ -4417,9 +4417,14 @@ Deno.serve(async (req: Request) => {
     if (facture.superpdp_invoice_id !== null) {
       return json({ error: "Cette facture a déjà été transmise par Super PDP.", deja: true }, 409)
     }
-    const { data: lignesLues, error: erreurLignes } = await admin.from("facture_lignes")
-      .select(COLONNES_DES_LIGNES).eq("facture_id", factureId).order("ordre")
+    // Les lignes, EN ENTIER (revue de sécurité du 12/12/2026) : PostgREST plafonne une lecture sans le dire, et une facture
+    // déposée sans une partie de ses lignes ne se rattrape pas. Le compte exact le vérifie, sous un tri total.
+    const { data: lignesLues, error: erreurLignes, count: lignesComptees } = await admin.from("facture_lignes")
+      .select(COLONNES_DES_LIGNES, { count: "exact" }).eq("facture_id", factureId).order("ordre").order("id")
     if (erreurLignes) return json({ error: `Les lignes de la facture n'ont pas pu être lues (${erreurLignes.message}).` }, 503)
+    if (!Array.isArray(lignesLues) || lignesComptees !== lignesLues.length) {
+      return json({ error: "Les lignes de la facture ne se lisent pas en entier : elle n'a pas été déposée." }, 500)
+    }
     const { data: dossierLu, error: erreurDossier } = await admin.from("dossiers")
       .select("statut_tva, article_exoneration, numero_tva_attribue").eq("id", dossierId).maybeSingle()
     if (erreurDossier || !dossierLu) {

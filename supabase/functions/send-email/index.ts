@@ -1016,6 +1016,11 @@ Deno.serve(async (req: Request) => {
   if (!dossierId || typeof type !== "string" || !TYPES_ADMIS.includes(type) || (!destinataire && !relanceDeDemande)) {
     return json({ error: `dossierId, type (${TYPES_EN_MOTS}) et destinataire sont requis.` }, 400)
   }
+  // Le dossier, de la forme d'un UUID, jugé avec le corps (revue de sécurité du 12/12/2026) : un texte quelconque partait dans
+  // l'appel des droits, dont le refus du cast se lisait « l'accès n'a pas pu être vérifié » (503).
+  if (!UUID_REGEX.test(dossierId)) {
+    return json({ error: "dossierId, l'identifiant du dossier, est requis." }, 400)
+  }
   const demandeId = relanceDeDemande ? texte("demandeId") ?? null : null
   const accesId = relanceDeDemande ? texte("accesId") ?? null : null
   if (relanceDeDemande) {
@@ -1110,13 +1115,19 @@ Deno.serve(async (req: Request) => {
     // l'envoyait au client — un e-mail parti ne se rattrape pas, et le cabinet n'en saurait rien
     // puisque la fonction répond « ok ». On refuse d'envoyer : c'est le seul moment où c'est encore
     // possible.
-    const { data: lignesData, error: lignesError } = await admin
+    // ET UNE LISTE TRONQUÉE FAIT LE MÊME DÉGÂT, sans erreur (revue de sécurité du 12/12/2026) : PostgREST plafonne une lecture
+    // sans le dire, et l'e-mail partait au bon total sous un détail coupé. Le compte exact le vérifie, sous un tri total,
+    // comme la relance (`lireLeResteDu`) : lues en partie, rien ne part.
+    const { data: lignesData, error: lignesError, count: lignesComptees } = await admin
       .from("facture_lignes")
-      .select(COLONNES_DES_LIGNES)
+      .select(COLONNES_DES_LIGNES, { count: "exact" })
       .eq("facture_id", factureId)
-      .order("ordre")
+      .order("ordre").order("id")
     if (lignesError) {
       return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}). L'e-mail n'a pas été envoyé : il serait parti sans son détail. Réessayer dans un instant.` }, 503)
+    }
+    if (!Array.isArray(lignesData) || lignesComptees !== lignesData.length) {
+      return json({ error: "Les lignes de la facture ne se lisent pas en entier : l'e-mail n'a pas été envoyé, il serait parti sans tout son détail." }, 500)
     }
     // La marque d'acompte, lue seulement sous sa constante (rien de lu tant qu'elle est baissée) : illisible, rien ne part.
     const acompte = await acompteDeLEmail(admin, dossierId, factureId)

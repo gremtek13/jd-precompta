@@ -57,6 +57,11 @@ function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
 }
 
+// Le dossier et la facture se désignent par un identifiant de la forme d'un UUID, jugé avec le corps, avant les droits (revue
+// de sécurité du 12/12/2026) : un texte quelconque partait dans la requête à la base, et le refus du cast se lisait comme une
+// panne (503). Comme plateforme-agreee.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 // QUI PEUT QUOI (conception de l'espace client, §3.5) : le droit que chaque action exige — « ventes », le cabinet du
 // dossier ou un accès client qui porte la case « Ventes » ; « cabinet », le cabinet seul. Un changement de décision est
 // une ligne.
@@ -1814,6 +1819,9 @@ Deno.serve(async (req: Request) => {
   if (!dossierId || !factureId || (action !== "envoyer" && action !== "actualiser")) {
     return json({ error: "dossierId, factureId et action ('envoyer' ou 'actualiser') sont requis." }, 400)
   }
+  if (!UUID.test(dossierId) || !UUID.test(factureId)) {
+    return json({ error: "dossierId et factureId, les identifiants du dossier et de la facture, sont requis." }, 400)
+  }
 
   // Les droits de l'appelant, avec SON jeton, avant toute lecture de la facture et des identifiants. Sans le droit que
   // l'action exige, la réponse d'avant l'espace client, mot pour mot : elle ne dit pas si le dossier existe.
@@ -1862,13 +1870,18 @@ Deno.serve(async (req: Request) => {
     if (facture.superpdp_invoice_id) {
       return json({ error: "Cette facture a déjà été transmise via Super PDP." }, 409)
     }
-    const { data: lignesData, error: lignesError } = await admin
+    // Les lignes, EN ENTIER (revue de sécurité du 12/12/2026) : PostgREST plafonne une lecture sans le dire, et une facture
+    // transmise sans une partie de ses lignes ne se rattrape pas. Le compte exact le vérifie, sous un tri total.
+    const { data: lignesData, error: lignesError, count: lignesComptees } = await admin
       .from("facture_lignes")
-      .select(COLONNES_DES_LIGNES)
+      .select(COLONNES_DES_LIGNES, { count: "exact" })
       .eq("facture_id", factureId)
-      .order("ordre")
+      .order("ordre").order("id")
     if (lignesError) {
       return json({ error: `Les lignes de la facture n'ont pas pu être lues (${lignesError.message}).` }, 503)
+    }
+    if (!Array.isArray(lignesData) || lignesComptees !== lignesData.length) {
+      return json({ error: "Les lignes de la facture ne se lisent pas en entier : elle n'a pas été transmise." }, 500)
     }
     const { data: tva, error: tvaError } = await admin
       .from("dossiers")
