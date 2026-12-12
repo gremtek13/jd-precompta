@@ -69,10 +69,12 @@ export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet'
 // navigateur sous « n’a pas pu être retirée » ou « n’a pas pu être déclaré » : de l'anglais, et peut-être faux — la base a pu écrire
 // sans que la réponse revienne. `peutEtre` dit ce qui l'est (« l’échéance est peut-être enregistrée ») ; nul pour toute autre erreur,
 // que l'appelant dit comme avant.
+// `aRelire` nomme ce que le cabinet relit (12/12/2026) : « la liste » sonnait faux sous un écran qui n'en est pas une — le plan
+// du dossier, le modèle du cabinet, une carte de réglage. Omis, la phrase d'hier à l'octet.
 /** La phrase d'un geste du cabinet dont la réponse n'est pas revenue (connexion coupée), sinon nul. */
-export function gesteDuCabinetCoupe(erreur: unknown, peutEtre: string): string | null {
+export function gesteDuCabinetCoupe(erreur: unknown, peutEtre: string, aRelire = 'la liste'): string | null {
   return estUneCoupureDuReseau(erreur)
-    ? `La connexion à internet s’est coupée avant la réponse : ${peutEtre}. Relisez la liste une fois le réseau revenu, avant de recommencer.`
+    ? `La connexion à internet s’est coupée avant la réponse : ${peutEtre}. Relisez ${aRelire} une fois le réseau revenu, avant de recommencer.`
     : null
 }
 

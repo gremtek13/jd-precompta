@@ -168,7 +168,7 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     await act(async () => { faux.retenir.forEach((r) => r()) })
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     const dit = await screen.findByText(/connexion à internet s’est coupée avant la réponse/)
-    expect(dit.textContent).toContain('la part est peut-être posée')
+    expect(dit.textContent).toContain('la part est peut-être posée. Relisez la pièce une fois le réseau revenu')
     expect(dit.textContent).not.toMatch(/n’est pas posée|Load failed/)
     premier.unmount()
     faux.appels = []; faux.retenir = []
@@ -177,7 +177,7 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Retirer la part' }))
     await act(async () => { faux.retenir.forEach((r) => r()) })
     const retrait = await screen.findByText(/connexion à internet s’est coupée avant la réponse/)
-    expect(retrait.textContent).toContain('la part est peut-être retirée')
+    expect(retrait.textContent).toContain('la part est peut-être retirée. Relisez la pièce une fois le réseau revenu')
     expect(retrait.textContent).not.toMatch(/n’est pas retirée|Load failed/)
   })
 

@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import {
   LIBELLE_ETAT_ECLATEMENT, argumentsDeLEclatement, confirmationDeLEclatement, eclatementAFaire, phraseDeLEclatement,
   type CarteDeLEclatement,
@@ -29,6 +30,8 @@ const BADGE: Readonly<Record<keyof typeof LIBELLE_ETAT_ECLATEMENT, string>> = {
 }
 
 const GESTE = { a_ecrire: 'Écrire', a_reecrire: 'Réécrire', a_retirer: 'Retirer' } as const
+// Ce qu'une réponse perdue laisse peut-être fait, geste par geste (relecture du 12/12/2026).
+const PEUT_ETRE = { a_ecrire: 'écrite', a_reecrire: 'réécrite', a_retirer: 'retirée' } as const
 
 export default function OuvertureEclateeCarte({ dossierId, annee, carte, relecture, relire }: {
   dossierId: string
@@ -63,7 +66,12 @@ export default function OuvertureEclateeCarte({ dossierId, annee, carte, relectu
       // Relu AVANT de relâcher le verrou : jusque-là, la carte porte encore son état d'avant.
       await relire()
     } catch (e) {
-      setErreur(messageErreur(e, `L’écriture de l’ouverture de la banque au 01/01/${annee} n’a pas pu se faire.`))
+      // Une réponse perdue n'est pas un refus (relecture du 12/12/2026) : la fonction a peut-être écrit. L'onglet se relit avant que
+      // le verrou se relâche, et la carte dit l'état que la base tient ; un refus rendu n'a rien écrit, rien à relire.
+      const coupe = gesteDuCabinetCoupe(e, `l’ouverture de la banque au 01/01/${annee} est peut-être ${PEUT_ETRE[aFaire.etat]}`,
+        'l’ouverture de la banque')
+      setErreur(coupe ?? messageErreur(e, `L’écriture de l’ouverture de la banque au 01/01/${annee} n’a pas pu se faire.`))
+      if (coupe !== null) await relire()
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)

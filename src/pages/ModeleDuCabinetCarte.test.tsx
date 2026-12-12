@@ -114,7 +114,7 @@ describe('la carte du modèle de plan du cabinet', () => {
     faux.modele = faux.relu
     await act(async () => { bouton()!.click() })
     expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le modèle est peut-être enregistré. '
-      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+      + 'Relisez le modèle du cabinet une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
     expect(faux.lectures).toBe(avant + 1)
     expect(compteDeLaBanque().value).toBe('512100')
     expect(bouton()!.disabled).toBe(true)

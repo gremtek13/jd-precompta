@@ -6,6 +6,7 @@ import { decoderUtf8OuWindows1252 } from '../../lib/decodageTexte'
 import { hashFichier } from '../../lib/extraction'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { lireTout } from '../../lib/lectureComplete'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { messageErreur } from '../../lib/messageErreur'
 import { supabase } from '../../lib/supabase'
 import type { LectureDuPlan } from '../../lib/planComptable'
@@ -72,6 +73,23 @@ const decoder = (octets: ArrayBuffer): string => decoderUtf8OuWindows1252(octets
 
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
 
+// L'ouverture enregistrée du dossier, lue en entier : à l'ouverture de la carte, puis après chaque geste, sous son verrou.
+function lireLOuverture(dossierId: string) {
+  return lireTout<ANouveau>((debut, fin) =>
+    supabase.from('a_nouveaux').select('*', { count: 'exact' })
+      .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
+  )
+}
+
+// UNE SUPPRESSION LIT LES LIGNES RETIRÉES (relecture du 12/12/2026, VERS-Q4, la règle d'`AUCUNE_LIGNE_RETIREE`) : le retrait
+// vise toutes les lignes d'un dossier dont l'ouverture est lue et montrée ; aucune rendue, rien n'a été retiré par ce geste — la
+// RLS refuse sans erreur, ou un autre poste l'avait déjà fait. Au pluriel, puisqu'il en vise plusieurs.
+const AUCUN_A_NOUVEAU_RETIRE: { readonly message: string } = { message: 'ils l’étaient déjà, ou la base a refusé de les retirer.' }
+
+// Ce que dit une réponse perdue (connexion coupée), et ce que le cabinet relit : la carte relit l'ouverture elle-même, sous le
+// verrou du geste, et la montre — ou dit qu'elle n'a pas pu la lire.
+const OUVERTURE_A_RELIRE = 'l’ouverture enregistrée'
+
 // `planLu` : le plan comptable du dossier (lib/planComptable.ts), ses libellés et ses préfixes — la reprise y range la
 // banque et la TVA (PC6 levé : tout compte de rôle), et y ouvre le résultat d'avant. `onPlanRelu` : le plan relu après
 // « Régler le plan », pour la page, qui le donne à tous les onglets.
@@ -87,11 +105,14 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
 
-  // L'ouverture déjà enregistrée. Relue après chaque enregistrement ou retrait (`version`).
-  const [ouverture, setOuverture] = useState<ANouveau[]>([])
-  const [ouvertureIllisible, setOuvertureIllisible] = useState<string | null>(null)
-  const [ouvertureChargee, setOuvertureChargee] = useState(false)
-  const [version, setVersion] = useState(0)
+  // L'ouverture déjà enregistrée, gardée avec le dossier pour lequel elle a été lue. Relue après chaque enregistrement ou retrait,
+  // AVANT que le verrou du geste se relâche (relecture du 12/12/2026) : relâché plus tôt, le bouton redevenait « Enregistrer » sur
+  // l'ouverture d'avant, et un second clic réécrivait sans la confirmation qui la nomme.
+  const [ouvertureLue, setOuvertureLue] = useState<{ dossierId: string; lignes: ANouveau[]; motif: string | null } | null>(null)
+  const ouvertureChargee = ouvertureLue !== null && ouvertureLue.dossierId === dossierId
+  const ouverture = ouvertureChargee ? ouvertureLue.lignes : []
+  const ouvertureIllisible = ouvertureChargee ? ouvertureLue.motif : null
+  const commencer = useDerniereLecture()
 
   // L'exercice qu'ouvrent les soldes : d'ordinaire celui qui suit la balance, donc l'année en cours
   // pour un dossier repris maintenant. Un choix du cabinet, montré avant d'enregistrer.
@@ -101,6 +122,8 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   // deux clics du même rendu passeraient tous deux.
   const enregistrementEnCours = useRef(false)
   const [retrait, setRetrait] = useState(false)
+  // Verrou d'exécution du retrait (relecture du 12/12/2026 : il n'en avait pas — deux clics du même rendu retiraient deux fois).
+  const retraitEnCours = useRef(false)
   const [erreurEnregistrement, setErreurEnregistrement] = useState<string | null>(null)
   const [confirmation, setConfirmation] = useState<string | null>(null)
   const { anneesValidees } = useExercicesValides()
@@ -138,18 +161,18 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   }, [dossierId])
 
   useEffect(() => {
-    let annule = false
-    lireTout<ANouveau>((debut, fin) =>
-      supabase.from('a_nouveaux').select('*', { count: 'exact' })
-        .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
-    ).then((lectureOuverture) => {
-      if (annule) return
-      setOuverture(lectureOuverture.lignes)
-      setOuvertureIllisible(lectureOuverture.motif)
-      setOuvertureChargee(true)
+    const courante = commencer()
+    void lireLOuverture(dossierId).then((l) => {
+      if (courante()) setOuvertureLue({ dossierId, lignes: l.lignes, motif: l.motif })
     })
-    return () => { annule = true }
-  }, [dossierId, version])
+  }, [commencer, dossierId])
+
+  async function relireLOuverture() {
+    const courante = commencer()
+    const l = await lireLOuverture(dossierId)
+    if (!courante()) return
+    setOuvertureLue({ dossierId, lignes: l.lignes, motif: l.motif })
+  }
 
   async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
     const fichier = e.target.files?.[0]
@@ -210,7 +233,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
         // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la base a peut-être réglé le plan. Il se relit
         // avant que le verrou se relâche, et la page le reçoit — « Régler le plan » ne reste pas offert sur le plan d'avant. Un
         // refus rendu, lui, n'a rien écrit : rien à relire.
-        const coupe = gesteDuCabinetCoupe(reglageFait.refus, 'le plan est peut-être réglé')
+        const coupe = gesteDuCabinetCoupe(reglageFait.refus, 'le plan est peut-être réglé', 'le plan du dossier')
         if (coupe === null) { setErreurReglage(reglageFait.refus); return }
         const relu = await lireLePlanDeLaReprise(dossierId)
         setHorsLus(relu.hors)
@@ -270,9 +293,13 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       if (error) throw error
       setConfirmation(`${pluriel(preparation.lignes.length, 'à-nouveau', 'x')} enregistré${preparation.lignes.length > 1 ? 's' : ''} : `
         + `ils ouvrent l’exercice ${exercice}.`)
-      setVersion((v) => v + 1)
+      await relireLOuverture()
     } catch (err) {
-      setErreurEnregistrement(messageErreur(err, 'Les à-nouveaux n’ont pas pu être enregistrés.'))
+      // Une réponse perdue n'est pas un refus (relecture du 12/12/2026) : la base a peut-être écrit. L'ouverture se relit avant que
+      // le verrou se relâche, et le geste suivant est un remplacement, confirmé. Un refus rendu n'a rien écrit (une transaction).
+      const coupe = gesteDuCabinetCoupe(err, 'les à-nouveaux sont peut-être enregistrés', OUVERTURE_A_RELIRE)
+      setErreurEnregistrement(coupe ?? messageErreur(err, 'Les à-nouveaux n’ont pas pu être enregistrés.'))
+      if (coupe !== null) await relireLOuverture()
     } finally {
       enregistrementEnCours.current = false
       setEnregistrement(false)
@@ -281,6 +308,9 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
 
   async function retirer() {
     if (ouverture.length === 0) return
+    // Une lecture partielle ne commande pas d'écriture : la confirmation nommerait une ouverture qu'on n'a pas pu lire.
+    if (ouvertureIllisible !== null || !ouvertureChargee) return
+    if (retraitEnCours.current) return
     // Seconde ceinture : le bouton n'est pas rendu sur une ouverture figée.
     if (ouvertureFigee) {
       setErreurEnregistrement(OUVERTURE_FIGEE)
@@ -294,16 +324,24 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
       + `d’audit repartiront de zéro à la première écriture. La balance reprise n’est pas conservée : il `
       + 'faudra la redéposer pour les recréer.',
     )) return
+    retraitEnCours.current = true
     setRetrait(true)
     setErreurEnregistrement(null)
     setConfirmation(null)
-    const { error } = await supabase.from('a_nouveaux').delete().eq('dossier_id', dossierId)
-    setRetrait(false)
-    if (error) {
-      setErreurEnregistrement(messageErreur(error, 'Les à-nouveaux n’ont pas pu être retirés.'))
-      return
+    try {
+      const { data, error } = await supabase.from('a_nouveaux').delete().eq('dossier_id', dossierId).select('id')
+      const refus = error ?? ((data ?? []).length === 0 ? AUCUN_A_NOUVEAU_RETIRE : null)
+      if (refus) {
+        setErreurEnregistrement(gesteDuCabinetCoupe(refus, 'les à-nouveaux sont peut-être retirés', OUVERTURE_A_RELIRE)
+          ?? `Les à-nouveaux ne sont pas retirés : ${messageErreur(refus, 'refus de la base.')}`)
+      }
+      // Relue dans tous les cas, avant que le verrou se relâche : retirée, refusée ou partie sans réponse, la carte montre
+      // l'ouverture telle que la base la tient.
+      await relireLOuverture()
+    } finally {
+      retraitEnCours.current = false
+      setRetrait(false)
     }
-    setVersion((v) => v + 1)
   }
 
   // « Ce fichier n'est pas une balance » et « cette balance est vide » ne se disent pas pareil : un
@@ -371,7 +409,8 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
         <p className="muted" style={{ fontSize: '0.85rem', margin: '0 0 12px' }}>Aucun à-nouveau enregistré pour ce dossier.</p>
       ))}
 
-      <input type="file" accept=".csv,text/csv" onChange={choisir} disabled={enCours} />
+      {/* Pas de nouveau fichier sous un geste en vol : il remettrait à zéro la balance dont le geste dit l'issue. */}
+      <input type="file" accept=".csv,text/csv" onChange={choisir} disabled={enCours || enregistrement || reglage} />
       {enCours && <p className="muted">Lecture…</p>}
       {erreur && <p className="error-text">{erreur}</p>}
 

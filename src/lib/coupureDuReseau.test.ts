@@ -63,4 +63,15 @@ describe('le geste du cabinet parti sans réponse', () => {
       .toBe('La connexion à internet s’est coupée avant la réponse : l’échéance est peut-être enregistrée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
     expect(gesteDuCabinetCoupe({ message: 'permission denied', code: '42501' }, 'x')).toBeNull()
   })
+
+  // Le troisième paramètre nomme ce qui se relit quand l'écran n'est pas une liste (le plan, le modèle, une carte de réglage) ;
+  // omis, la phrase d'hier à l'octet.
+  it('nomme ce qui se relit, « la liste » par défaut', () => {
+    const coupure = { message: 'TypeError: Failed to fetch' }
+    expect(gesteDuCabinetCoupe(coupure, 'le plan est peut-être réglé', 'le plan du dossier'))
+      .toBe('La connexion à internet s’est coupée avant la réponse : le plan est peut-être réglé. Relisez le plan du dossier une fois le réseau revenu, avant de recommencer.')
+    expect(gesteDuCabinetCoupe(coupure, 'x', undefined)).toBe(gesteDuCabinetCoupe(coupure, 'x'))
+    expect(gesteDuCabinetCoupe(coupure, 'x')).toContain('. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    expect(gesteDuCabinetCoupe({ message: 'permission denied' }, 'x', 'le plan')).toBeNull()
+  })
 })
