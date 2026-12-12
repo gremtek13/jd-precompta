@@ -389,7 +389,10 @@ function Coque() {
           </button>
         </div>
 
-        {role === 'cabinet' && (
+        {/* Au chef seul (`estChef` comprend le super-administrateur) : la base ne laisse créer un dossier qu'à lui
+            (`dossiers_write`, `est_chef_du_cabinet`), et tant que le rôle n'est pas lu `estChef` est faux — jamais offert d'avance
+            à un membre de l'équipe (relecture adverse du 12/12/2026). */}
+        {role === 'cabinet' && estChef && (
           <Link to="/dossiers?nouveau=1" className="barre-nouveau" title="Nouveau dossier">
             <span className="barre-nouveau-pastille"><IconPlus width={15} height={15} strokeWidth={2.4} /></span>
             <span className="barre-libelle">Nouveau dossier</span>

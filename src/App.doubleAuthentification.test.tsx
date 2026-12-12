@@ -187,7 +187,9 @@ describe('la porte du second facteur', () => {
     const retour = lireRetourDuLien(
       `https://compta.jdarnis.fr/#access_token=${s.access_token}&expires_at=1791200000&expires_in=3600&refresh_token=rt-fictif&sb=&token_type=bearer&type=recovery`)
     monter(s, retour)
-    expect(await screen.findByText(/^Avant de choisir un nouveau mot de passe, saisis le code/)).toBeTruthy()
+    // Le rôle n'est pas encore lu : ni tutoiement (un chef de cabinet le lirait) ni vouvoiement (un client), comme l'écran qui suit.
+    const invitation = await screen.findByText(/^Avant de choisir un nouveau mot de passe, saisir le code/)
+    expect(invitation.textContent).not.toMatch(/saisis|ton |votre/)
     expect(screen.queryByRole('heading', { name: 'Choisir un nouveau mot de passe' })).toBeNull()
     fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '111222' } })
     fireEvent.click(screen.getByRole('button', { name: 'Vérifier' }))

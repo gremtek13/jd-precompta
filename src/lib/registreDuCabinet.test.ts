@@ -97,7 +97,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/InscriptionExigee.tsx', 1, SANS_ESPACE],
   ['src/pages/RetourBanque.tsx', 1, SANS_ESPACE],
   ['src/lib/commentaires.ts', 1, SANS_ESPACE],
-  ['src/lib/doubleAuthentification.ts', 26, SANS_ESPACE],
+  ['src/lib/doubleAuthentification.ts', 27, SANS_ESPACE],
   // BRANCHE_CLIENT
   ['src/pages/dossier/AdresseReceptionModal.tsx', 12, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticleChoixModal.tsx', 1, BRANCHE_CLIENT],

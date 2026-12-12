@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import {
   MOTS, codeSaisi, etatDeLaSession, etatDuCompte, facteurDe, messageDuService, niveauDuJeton, niveauxDeLaSession, nomPropose,
-  porteDeLApplication, refusDuCode, refusDuNom, registreDe, secretEnGroupes, type Etape, type Facteur, type FacteurDuService,
+  porteDeLApplication, refusDuCode, refusDuNom, registreDe, secretEnGroupes, type Etape, type Facteur, type FacteurDuService, type Registre,
   type SessionLue,
 } from './doubleAuthentification'
 import { motsDuCabinet } from './espaceVentes'
@@ -134,7 +134,7 @@ describe('les mots des deux espaces', () => {
     'mfa_verification_failed', 'mfa_challenge_expired', 'insufficient_aal', 'mfa_factor_name_conflict', 'too_many_enrolled_mfa_factors',
     'mfa_factor_not_found', 'mfa_totp_enroll_not_enabled', 'mfa_ip_address_mismatch', 'over_request_rate_limit', 'session_not_found', 'inconnu',
   ]
-  const textes = (registre: 'vous' | 'tu') => [
+  const textes = (registre: Registre) => [
     ...Object.values(MOTS[registre]).map((m) => (typeof m === 'function' ? `${m('Téléphone', true)} ${m('Téléphone', false)}` : m)),
     ...ETAPES.flatMap((etape) => CODES.map((code) => messageDuService(etape, { code, message: 'refus du service' }, registre))),
     messageDuService('lecture', { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }, registre),
@@ -159,5 +159,67 @@ describe('les mots des deux espaces', () => {
     expect(messageDuService('retrait', { message: 'Boom' }, 'vous')).toBe('L’appareil n’a pas pu être retiré : Boom')
     expect(messageDuService('lecture', null, 'vous')).toBe('La sécurité du compte n’a pas pu être lue : erreur inattendue. Réessayez dans quelques minutes.')
     expect(messageDuService('lecture', 'texte levé', 'tu')).toBe('La sécurité du compte n’a pas pu être lue : texte levé')
+  })
+
+  it('une panne du service (statuts 502 à 530 d’une requête « à réessayer ») se dit à chaque registre ; le 500 garde le message du service', () => {
+    for (const statut of [502, 503, 504, 520, 530]) {
+      const e = { name: 'AuthRetryableFetchError', status: statut, message: 'Bad Gateway' }
+      expect(messageDuService('verification', e, 'vous'), `${statut}`).toBe('Le service de connexion est momentanément indisponible. Réessayez dans un instant.')
+      expect(messageDuService('verification', e, 'tu'), `${statut}`).toBe('Le service de connexion est momentanément indisponible. Réessaie dans un instant.')
+      expect(messageDuService('verification', e, 'neutre'), `${statut}`).toBe('Le service de connexion est momentanément indisponible. Réessayer dans un instant.')
+    }
+    const smtp = { name: 'AuthRetryableFetchError', status: 500, message: 'Error sending recovery email' }
+    expect(messageDuService('verification', smtp, 'vous')).toBe('Le code n’a pas pu être vérifié : Error sending recovery email')
+    expect(messageDuService('verification', { name: 'AuthRetryableFetchError', status: 501, message: 'Not Implemented' }, 'tu'))
+      .toBe('Le code n’a pas pu être vérifié : Not Implemented')
+  })
+})
+
+// LE REGISTRE NEUTRE : le code demandé après un lien « Mot de passe oublié » arrive avant que le rôle soit lu (App.tsx), donc avant de savoir
+// s'il faut vouvoyer le cabinet ou tutoyer le client ; il parle comme l'écran du nouveau mot de passe, à l'infinitif.
+describe('le registre neutre du code, avant que le rôle soit lu', () => {
+  const ETAPES: Etape[] = ['lecture', 'inscription', 'verification', 'retrait', 'actualisation']
+  const CODES = [
+    'mfa_verification_failed', 'mfa_challenge_expired', 'insufficient_aal', 'mfa_factor_name_conflict', 'too_many_enrolled_mfa_factors',
+    'mfa_factor_not_found', 'mfa_totp_enroll_not_enabled', 'mfa_ip_address_mismatch', 'over_request_rate_limit', 'session_not_found', 'inconnu',
+  ]
+  const textes = () => [
+    ...Object.values(MOTS.neutre).map((m) => (typeof m === 'function' ? `${m('Téléphone', true)} ${m('Téléphone', false)}` : m)),
+    ...ETAPES.flatMap((etape) => CODES.map((code) => messageDuService(etape, { code, message: 'refus du service' }, 'neutre'))),
+    messageDuService('verification', { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }, 'neutre'),
+    messageDuService('verification', undefined, 'neutre'),
+    refusDuNom('', [], 'neutre') ?? '', refusDuNom('Téléphone', [facteurDe(VERIFIE)], 'neutre') ?? '',
+  ]
+
+  it('ne tutoie ni ne vouvoie : aucun pronom, aucun possessif, aucune forme de « vous »', () => {
+    expect(textes().filter((t) => /(?<![\p{L}\p{N}_])(tu|toi|ton|ta|tes|te|vous|votre|vos)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])t['’]/iu.test(t))).toEqual([])
+    expect(textes().flatMap(motsDuCabinet)).toEqual([])
+  })
+
+  it('ne donne aucun ordre à l’impératif de la deuxième personne', () => {
+    expect(textes().filter((t) => /\b(saisis|saisissez|déconnecte|déconnectez|reconnecte|reconnectez|recommence|recommencez|réessaie|réessayez|actualise|actualisez|choisis|choisissez|retire|retirez|recopie|recopiez|attends|attendez|vérifie|vérifiez|donnez|inscris|inscrivez|demandez|prévenez|préviens)\b/i.test(t))).toEqual([])
+  })
+
+  it('porte les mêmes clés que les deux autres registres', () => {
+    expect(Object.keys(MOTS.neutre).sort()).toEqual(Object.keys(MOTS.vous).sort())
+    expect(MOTS.neutre.invitationCodeRecuperation).toBe('Avant de choisir un nouveau mot de passe, saisir le code à six chiffres qu’affiche l’application d’authentification.')
+  })
+
+  it('dit chaque refus connu, comme les autres registres, à l’infinitif', () => {
+    expect(messageDuService('verification', { code: 'mfa_verification_failed', status: 422 }, 'neutre'))
+      .toBe('Ce code n’est pas le bon, ou il a expiré : saisir celui que l’application affiche maintenant.')
+    expect(messageDuService('verification', { status: 429 }, 'neutre')).toBe('Trop de tentatives en peu de temps : attendre quelques minutes, puis réessayer.')
+    expect(messageDuService('verification', { name: 'AuthSessionMissingError', status: 400 }, 'neutre')).toBe('La session a pris fin : se reconnecter.')
+    expect(messageDuService('verification', { name: 'AuthRetryableFetchError', status: 0 }, 'neutre'))
+      .toBe('Le service de connexion n’a pas répondu : vérifier la connexion à Internet, puis réessayer.')
+    expect(messageDuService('verification', undefined, 'neutre')).toBe('Le code n’a pas pu être vérifié : erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.')
+    expect(refusDuNom('', [], 'neutre')).toBe('Donner un nom à cet appareil.')
+  })
+
+  it('les deux registres existants ne changent pas d’un caractère', () => {
+    expect(MOTS.vous.invitationCodeRecuperation).toBe('Avant de choisir un nouveau mot de passe, saisissez le code à six chiffres qu’affiche votre application d’authentification.')
+    expect(MOTS.tu.invitationCodeRecuperation).toBe('Avant de choisir un nouveau mot de passe, saisis le code à six chiffres qu’affiche ton application d’authentification.')
+    expect(registreDe('cabinet')).toBe('vous')
+    expect(registreDe('client')).toBe('tu')
   })
 })

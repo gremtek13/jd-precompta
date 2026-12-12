@@ -23,8 +23,12 @@ import { messageErreur } from './messageErreur'
 
 export type Niveau = 'aal1' | 'aal2'
 export type EspaceDuCompte = 'cabinet' | 'client'
-/** Le cabinet se vouvoie, le client se tutoie ; les écrans d'avant les rôles (connexion, lien) tutoient, comme Login. */
-export type Registre = 'vous' | 'tu'
+/**
+ * Le cabinet se vouvoie, le client se tutoie. `neutre` : à l'infinitif, ni « tu » ni « vous » — pour l'écran qui paraît AVANT que le rôle
+ * soit lu (le code demandé après un lien « Mot de passe oublié », App.tsx), qui parle comme l'écran du nouveau mot de passe ; sans lui,
+ * un chef de cabinet se faisait tutoyer. `registreDe` ne le rend jamais : le cabinet et le client gardent leur registre.
+ */
+export type Registre = 'vous' | 'tu' | 'neutre'
 
 export function registreDe(espace: EspaceDuCompte): Registre {
   return espace === 'cabinet' ? 'vous' : 'tu'
@@ -130,12 +134,18 @@ export function nomPropose(facteurs: readonly Facteur[]): string {
   for (let n = 2; ; n++) if (!pris.has(`Appareil ${n}`)) return `Appareil ${n}`
 }
 
+/** La phrase du registre : vouvoyée, tutoyée, ou neutre (à l'infinitif). */
+function dire(registre: Registre, vous: string, tu: string, neutre: string): string {
+  return registre === 'vous' ? vous : registre === 'tu' ? tu : neutre
+}
+
 /** Le refus d'un nom : vide, ou déjà porté (le service refuse deux facteurs du même nom). */
 export function refusDuNom(nom: string, facteurs: readonly Facteur[], registre: Registre): string | null {
   const net = nom.trim()
-  if (net === '') return registre === 'vous' ? 'Donnez un nom à cet appareil.' : 'Donne un nom à cet appareil.'
+  if (net === '') return dire(registre, 'Donnez un nom à cet appareil.', 'Donne un nom à cet appareil.', 'Donner un nom à cet appareil.')
   if (facteurs.some((f) => f.nom === net)) {
-    return registre === 'vous' ? 'Un appareil porte déjà ce nom : choisissez-en un autre.' : 'Un appareil porte déjà ce nom : choisis-en un autre.'
+    return dire(registre, 'Un appareil porte déjà ce nom : choisissez-en un autre.', 'Un appareil porte déjà ce nom : choisis-en un autre.',
+      'Un appareil porte déjà ce nom : en choisir un autre.')
   }
   return null
 }
@@ -195,6 +205,22 @@ export const MOTS: Readonly<Record<Registre, MotsDuSecondFacteur>> = {
     confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
       + (dernier ? ' C’est le dernier appareil confirmé : ton compte se connectera de nouveau avec ton seul mot de passe.' : ''),
   },
+  neutre: {
+    invitationCode: 'Ce compte est protégé par un second facteur : saisir le code à six chiffres qu’affiche l’application d’authentification.',
+    invitationCodeRecuperation: 'Avant de choisir un nouveau mot de passe, saisir le code à six chiffres qu’affiche l’application d’authentification.',
+    aucunAppareilPourLeCode: 'Ce compte demande un second facteur, mais aucune application d’authentification n’y est inscrite : se déconnecter et prévenir le cabinet ou l’administrateur de l’application.',
+    codePerdu: 'Plus d’accès à l’application d’authentification ? Aucun code de secours n’existe : seul le cabinet, ou l’administrateur de l’application, peut faire retirer le second facteur de ce compte.',
+    introduction: 'Un second facteur demande, à chaque connexion, le code à six chiffres d’une application d’authentification (Google Authenticator, Microsoft Authenticator, 1Password…), en plus du mot de passe. Il reste facultatif pour l’instant.',
+    aucunAppareil: 'Aucun appareil n’est inscrit : ce compte se connecte avec son seul mot de passe.',
+    conseilSecondAppareil: 'Aucun code de secours n’est fourni : inscrire un second appareil (un autre téléphone, une tablette) pour garder l’accès si le premier se perd.',
+    avantConfirmation: 'Confirmer cet appareil ferme les autres sessions de ce compte (sur d’autres navigateurs ou appareils) ; chaque connexion demandera ensuite un code.',
+    scanner: 'Scanner ce code QR avec l’application d’authentification, ou saisir la clé ci-dessous ; puis donner le code à six chiffres qu’elle affiche.',
+    confirme: 'Appareil confirmé : la prochaine connexion demandera son code.',
+    jetonARafraichir: 'La session ne reflète pas encore le dernier changement des appareils de ce compte : l’actualiser avant tout autre geste.',
+    copieImpossible: 'La copie a échoué : recopier la clé à la main.',
+    confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
+      + (dernier ? ' C’est le dernier appareil confirmé : ce compte se connectera de nouveau avec son seul mot de passe.' : ''),
+  },
 }
 
 // ── Les refus du service ─────────────────────────────────────────────────────────────────────────────────────────────
@@ -216,46 +242,60 @@ export function messageDuService(etape: Etape, erreur: unknown, registre: Regist
   const e = erreur && typeof erreur === 'object' ? erreur as { code?: unknown; status?: unknown; name?: unknown } : {}
   const code = typeof e.code === 'string' ? e.code : null
   const statut = typeof e.status === 'number' ? e.status : null
-  const vous = registre === 'vous'
   if (code === 'mfa_verification_failed') {
-    return vous ? 'Ce code n’est pas le bon, ou il a expiré : saisissez celui que l’application affiche maintenant.'
-      : 'Ce code n’est pas le bon, ou il a expiré : saisis celui que l’application affiche maintenant.'
+    return dire(registre, 'Ce code n’est pas le bon, ou il a expiré : saisissez celui que l’application affiche maintenant.',
+      'Ce code n’est pas le bon, ou il a expiré : saisis celui que l’application affiche maintenant.',
+      'Ce code n’est pas le bon, ou il a expiré : saisir celui que l’application affiche maintenant.')
   }
   if (code === 'mfa_challenge_expired') {
-    return vous ? 'Le délai de vérification est passé : saisissez le code affiché maintenant.' : 'Le délai de vérification est passé : saisis le code affiché maintenant.'
+    return dire(registre, 'Le délai de vérification est passé : saisissez le code affiché maintenant.', 'Le délai de vérification est passé : saisis le code affiché maintenant.',
+      'Le délai de vérification est passé : saisir le code affiché maintenant.')
   }
   if (code === 'insufficient_aal') {
-    return vous ? 'Le service demande d’abord le code de cette session : déconnectez-vous, reconnectez-vous en donnant votre code, puis recommencez.'
-      : 'Le service demande d’abord le code de cette session : déconnecte-toi, reconnecte-toi en donnant ton code, puis recommence.'
+    return dire(registre, 'Le service demande d’abord le code de cette session : déconnectez-vous, reconnectez-vous en donnant votre code, puis recommencez.',
+      'Le service demande d’abord le code de cette session : déconnecte-toi, reconnecte-toi en donnant ton code, puis recommence.',
+      'Le service demande d’abord le code de cette session : se déconnecter, se reconnecter en donnant le code, puis recommencer.')
   }
   if (code === 'mfa_factor_name_conflict') {
-    return vous ? 'Un appareil porte déjà ce nom : choisissez-en un autre.' : 'Un appareil porte déjà ce nom : choisis-en un autre.'
+    return dire(registre, 'Un appareil porte déjà ce nom : choisissez-en un autre.', 'Un appareil porte déjà ce nom : choisis-en un autre.',
+      'Un appareil porte déjà ce nom : en choisir un autre.')
   }
   if (code === 'too_many_enrolled_mfa_factors') {
-    return vous ? 'Le nombre maximal d’appareils est atteint : retirez-en un avant d’en ajouter un autre.'
-      : 'Le nombre maximal d’appareils est atteint : retires-en un avant d’en ajouter un autre.'
+    return dire(registre, 'Le nombre maximal d’appareils est atteint : retirez-en un avant d’en ajouter un autre.',
+      'Le nombre maximal d’appareils est atteint : retires-en un avant d’en ajouter un autre.',
+      'Le nombre maximal d’appareils est atteint : en retirer un avant d’en ajouter un autre.')
   }
   if (code === 'mfa_factor_not_found') return 'Cet appareil n’est plus inscrit.'
   if (code === 'mfa_totp_enroll_not_enabled' || code === 'mfa_totp_verify_not_enabled') {
     return 'Le service n’accepte pas les applications d’authentification en ce moment.'
   }
   if (code === 'mfa_ip_address_mismatch') {
-    return vous ? 'La vérification doit se faire depuis la connexion qui l’a commencée : recommencez.'
-      : 'La vérification doit se faire depuis la connexion qui l’a commencée : recommence.'
+    return dire(registre, 'La vérification doit se faire depuis la connexion qui l’a commencée : recommencez.',
+      'La vérification doit se faire depuis la connexion qui l’a commencée : recommence.',
+      'La vérification doit se faire depuis la connexion qui l’a commencée : recommencer.')
   }
   if (statut === 429 || code === 'over_request_rate_limit' || code === 'mfa_verification_rejected') {
-    return vous ? 'Trop de tentatives en peu de temps : attendez quelques minutes, puis réessayez.'
-      : 'Trop de tentatives en peu de temps : attends quelques minutes, puis réessaie.'
+    return dire(registre, 'Trop de tentatives en peu de temps : attendez quelques minutes, puis réessayez.',
+      'Trop de tentatives en peu de temps : attends quelques minutes, puis réessaie.',
+      'Trop de tentatives en peu de temps : attendre quelques minutes, puis réessayer.')
   }
   // auth-js fait de `session_not_found` une `AuthSessionMissingError` (lib/fetch.js, handleError).
   if (e.name === 'AuthSessionMissingError' || code === 'session_not_found' || code === 'session_expired') {
-    return vous ? 'La session a pris fin : reconnectez-vous.' : 'La session a pris fin : reconnecte-toi.'
+    return dire(registre, 'La session a pris fin : reconnectez-vous.', 'La session a pris fin : reconnecte-toi.', 'La session a pris fin : se reconnecter.')
   }
   // Une requête sans réponse : auth-js en fait une `AuthRetryableFetchError` de statut 0.
   if (e.name === 'AuthRetryableFetchError' && statut === 0) {
-    return vous ? 'Le service de connexion n’a pas répondu : vérifiez la connexion à Internet, puis réessayez.'
-      : 'Le service de connexion n’a pas répondu : vérifie la connexion à Internet, puis réessaie.'
+    return dire(registre, 'Le service de connexion n’a pas répondu : vérifiez la connexion à Internet, puis réessayez.',
+      'Le service de connexion n’a pas répondu : vérifie la connexion à Internet, puis réessaie.',
+      'Le service de connexion n’a pas répondu : vérifier la connexion à Internet, puis réessayer.')
   }
-  return `${ECHEC[etape]} : ${messageErreur(erreur, vous ? 'erreur inattendue. Réessayez dans quelques minutes.'
-    : 'erreur inattendue. Réessaie ; si cela dure, préviens ton cabinet.')}`
+  // Une panne du service lui-même (une passerelle en amont : 502 à 530) : « Bad Gateway » ne se recopie pas. Le 500 garde son message,
+  // qui dit parfois un réglage à lire (un SMTP mal réglé) ; la même règle que `lib/recuperationMotDePasse.ts`.
+  if (e.name === 'AuthRetryableFetchError' && statut !== null && statut >= 502 && statut <= 530) {
+    return dire(registre, 'Le service de connexion est momentanément indisponible. Réessayez dans un instant.',
+      'Le service de connexion est momentanément indisponible. Réessaie dans un instant.',
+      'Le service de connexion est momentanément indisponible. Réessayer dans un instant.')
+  }
+  return `${ECHEC[etape]} : ${messageErreur(erreur, dire(registre, 'erreur inattendue. Réessayez dans quelques minutes.',
+    'erreur inattendue. Réessaie ; si cela dure, préviens ton cabinet.', 'erreur inattendue. Réessayer ; si cela dure, prévenir le cabinet.'))}`
 }

@@ -205,6 +205,18 @@ describe('Login — la connexion', () => {
     expect(screen.getByText(/Trop de tentatives/)).toBeTruthy()
   })
 
+  // La panne d'une passerelle du service (502 à 530) ne recopie plus « Bad Gateway » ; le 500 garde le message du service.
+  it('une panne du service se dit en français, sans « Bad Gateway » ; le statut 500 garde son message', async () => {
+    faux.connexion = { data: { user: null, session: null }, error: new AuthRetryableFetchError('Bad Gateway', 502) }
+    remplir()
+    await act(async () => { fireEvent.submit(seConnecter()) })
+    expect(screen.getByText('Le service de connexion est momentanément indisponible. Réessayer dans un instant.')).toBeTruthy()
+    expect(screen.queryByText(/Bad Gateway/)).toBeNull()
+    faux.connexion = { data: { user: null, session: null }, error: new AuthRetryableFetchError('Error sending recovery email', 500) }
+    await act(async () => { fireEvent.submit(seConnecter()) })
+    expect(screen.getByText("La connexion n'a pas pu se faire : Error sending recovery email")).toBeTruthy()
+  })
+
   it('deux envois du même rendu ne font qu’une connexion', async () => {
     remplir()
     await act(async () => {

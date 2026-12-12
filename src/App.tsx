@@ -126,12 +126,12 @@ function Gate() {
 
   // Avant tout autre écran, et avant même les rôles : rien de l'application ne s'ouvre tant que le mot de passe n'est
   // pas choisi — et, pour un compte qui a un second facteur, tant que son code n'est pas donné (le service refuse alors le
-  // changement de mot de passe d'une session `aal1`). Les deux écrans du lien tutoient, comme celui du mot de passe.
+  // changement de mot de passe d'une session `aal1`). Les deux écrans du lien parlent à l'infinitif (le rôle n'est pas encore lu : ni tu ni vous), comme celui du mot de passe.
   if (recuperation) {
     if (session && porte === 'code') {
       return (
         <CodeDeConnexion
-          registre="tu" motif="recuperation" email={session.user.email ?? null}
+          registre="neutre" motif="recuperation" email={session.user.email ?? null}
           facteurs={facteursDeLaSession(session)} onDeconnexion={signOut}
         />
       )
