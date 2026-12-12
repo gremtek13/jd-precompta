@@ -7,7 +7,7 @@ import { AVOIR_SANS_GESTE, PAYEE_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuCl
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
 import { ACHATS_REGLES_ILLISIBLES, REGLEE_PAR_LE_RELEVE } from '../lib/achatsReglesParLeReleve'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
-import { gesteDuClientCoupe, RELEVE_COUPEE, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
+import { RELEVE_COUPEE, SANS_TRACE_APRES_LA_COUPURE } from '../lib/gesteDuClientCoupe'
 
 // « Mes achats » (étape B5), sous la case « Achats » : la lecture est mockée ; la base, par `rpc`. L'écran garde : rien avant
 // le retour ; aucune facture sur une lecture partielle ; la case retirée en base ; le vide d'une liste entière seulement ; les
