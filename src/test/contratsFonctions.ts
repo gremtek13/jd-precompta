@@ -441,7 +441,10 @@ const sansSessionDemandee = (_r: Resultat, monde: Monde) => jamais(monde, 'sessi
 const BORNE_DE_LA_LECTURE = 10 * 1024 * 1024
 const MORCEAU_DU_FLUX = 1024 * 1024
 const fluxTire = { octets: 0 }
-/** Un flux de `total` octets (des zéros), tiré par morceaux d'un Mio ; `fluxTire.octets` dit ce que la fonction en a tiré. */
+/**
+ * Un flux de `total` octets (la signature d'un PNG, puis des zéros : un corps qui n'est d'aucun format lisible se refuse en 415,
+ * relecture adverse du 12/12/2026), tiré par morceaux d'un Mio ; `fluxTire.octets` dit ce que la fonction en a tiré.
+ */
 function requeteAuFlux(slug: string, total: number, entetes: Record<string, string> = {}): Request {
   fluxTire.octets = 0
   let restant = total
@@ -450,8 +453,10 @@ function requeteAuFlux(slug: string, total: number, entetes: Record<string, stri
       if (restant <= 0) { controleur.close(); return }
       const morceau = Math.min(MORCEAU_DU_FLUX, restant)
       restant -= morceau
+      const octets = new Uint8Array(morceau)
+      if (fluxTire.octets === 0) octets.set(PNG.subarray(0, Math.min(PNG.length, morceau)))
       fluxTire.octets += morceau
-      controleur.enqueue(new Uint8Array(morceau))
+      controleur.enqueue(octets)
     },
   }, { highWaterMark: 0 })
   const base = requeteDe(slug, { personne: 'chef', entetes })
@@ -562,6 +567,64 @@ const EXTRACT_PIECE: ContratFonction = {
       attendu: {
         statut: 413, refusEnFrancais: true, aucuneDepense: true,
         verifier: (r, m) => [...sansClientAws(r, m), ...refusDuCorpsTropGros(BORNE_DE_LA_LECTURE + 2 * MORCEAU_DU_FLUX)(r)],
+      },
+    },
+    // RELECTURE ADVERSE DU 12/12/2026 : un corps qui n'est d'aucun des formats que Textract lit (PDF, JPEG, PNG, TIFF, jugés à
+    // leurs premiers octets) partait chez AWS — S3, Textract, et le plafond des lectures du compte entamé — pour un refus de
+    // Textract en anglais rendu en 500. Il se refuse en 415, en français, avant le plafond et avant tout client AWS.
+    {
+      nom: 'un corps qui n’est ni PDF, ni JPEG, ni PNG, ni TIFF : 415 en français, avant le plafond et avant AWS',
+      preparer: (m) => lecture(m),
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: new TextEncoder().encode('Date;Libellé;Montant\n01/03/2026;Loyer;-800,00\n') }),
+      attendu: {
+        statut: 415, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [
+          ...sansClientAws(r, m),
+          ...(Object.keys(m.lecturesDirectes).length === 0 ? [] : [`plafond entamé : ${JSON.stringify(m.lecturesDirectes)}`]),
+          ...(/format/.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte}`]),
+        ],
+      },
+    },
+    {
+      nom: 'une image TIFF (II*) : admise, et comptée au plafond',
+      preparer: (m) => lecture(m),
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: new Uint8Array([0x49, 0x49, 0x2a, 0x00, 8, 0, 0, 0]) }),
+      attendu: {
+        statut: 200, depenses: ['AWS textract DetectDocumentText', 'modèle'],
+        verifier: (_r, m) => (Object.values(m.lecturesDirectes).reduce((a, b) => a + b, 0) === 1 ? [] : [`plafond : ${JSON.stringify(m.lecturesDirectes)}`]),
+      },
+    },
+    {
+      nom: 'une image JPEG : admise',
+      preparer: (m) => lecture(m),
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 0, 16]) }),
+      attendu: { statut: 200, depenses: ['AWS textract DetectDocumentText', 'modèle'] },
+    },
+    // RELECTURE ADVERSE DU 12/12/2026 : la pagination du travail Textract fini (`collecterBlocs`) ne regardait pas l'heure ; un
+    // document aux pages sans fin la menait au-delà de la borne de la lecture, jusqu'au mur de la plateforme. Au-delà de la
+    // borne, la lecture s'arrête en le disant en français — jamais un texte tronqué rendu comme entier.
+    {
+      nom: 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré',
+      preparer: (m) => {
+        lecture(m)
+        const lu = m.textract!
+        let pages = 0
+        m.textract = (commande, entree) => {
+          if (commande !== 'GetDocumentTextDetection') return lu(commande, entree)
+          if (entree.NextToken === undefined) {
+            return { JobStatus: 'SUCCEEDED', Blocks: [{ BlockType: 'LINE', Text: 'FACTURE', Confidence: 99 }], NextToken: 'page-2' }
+          }
+          // Chaque page suivante coûte deux minutes : la seconde passe la borne.
+          m.decalageHorloge += 120_000
+          pages += 1
+          return { JobStatus: 'SUCCEEDED', Blocks: [{ BlockType: 'LINE', Text: `ligne ${pages}`, Confidence: 99 }], ...(pages < 5 ? { NextToken: `page-${pages + 2}` } : {}) }
+        }
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corpsBrut: PDF }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
+        verifier: (r) => (/^Lecture automatique trop longue/.test(String(corpsDe(r).error)) ? [] : [`refus : ${r.texte}`]),
       },
     },
     {
@@ -790,8 +853,10 @@ function requeteDuWebhookAuFlux(slug: string, total: number, entetes: Record<str
       if (restant <= 0) { controleur.close(); return }
       const morceau = Math.min(MORCEAU_DU_FLUX, restant)
       restant -= morceau
+      const octets = new Uint8Array(morceau)
+      if (fluxTire.octets === 0) octets.set(PNG.subarray(0, Math.min(PNG.length, morceau)))
       fluxTire.octets += morceau
-      controleur.enqueue(new Uint8Array(morceau))
+      controleur.enqueue(octets)
     },
   }, { highWaterMark: 0 })
   return new Request(`${URL_PROJET}/functions/v1/${slug}`, {

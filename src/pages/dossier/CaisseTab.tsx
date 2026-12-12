@@ -8,7 +8,7 @@ import { natureDuCompte } from '../../lib/affectationBanque'
 import { origineDite, ouvertureDuDossier, premierJourDeLaCaisse, type SaisieDeCaisse } from '../../lib/caisse'
 import {
   confirmationDuRemplacement, confirmationDuRetrait, etatDeLaCaisseLu, etatDUneOperationRetiree, euros, especesDuJour,
-  fluxDAvantLOuvertureDits, FORMULAIRE_VIDE, journalDeLaCaisse, phraseDuFluxDAvantLOuverture, libelleDeLaLigne, ligneVide, nomDeLOperation, operationsRetirees,
+  fluxDAvantLOuvertureDits, FORMULAIRE_VIDE, issueDuGesteDeCaisse, journalDeLaCaisse, phraseDuFluxDAvantLOuverture, libelleDeLaLigne, ligneVide, nomDeLOperation, operationsRetirees,
   phraseDesEspecesDuJour, refusDuRetraitDeLOperation, soldeAuJour, TAUX_PROPOSES, totauxDuJournal, verdictDuFormulaire,
   verdictDuMois, type ContexteDeLaCaisse, type DonneesDeLaCaisse, type FormulaireDeCaisse, type GenreSaisi,
   type JourDeLaCaisse, type LigneDuJournal,
@@ -18,7 +18,6 @@ import { retenirLesOperationsVues } from '../../lib/caisseDuClientAuCabinet'
 import type { ModeleComptable } from '../../lib/engagement'
 import { anneeDe, aujourdHuiAParis, formatDate } from '../../lib/format'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from '../../lib/correctionDuPaiement'
-import { messageErreur } from '../../lib/messageErreur'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE } from '../../lib/paiementParLaCaisse'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { supabase } from '../../lib/supabase'
@@ -127,17 +126,18 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   // ── Les gestes ──────────────────────────────────────────────────────────────────────────────────────────────────────
 
   // Un geste : le verrou, l'appel, la relecture (même sur un refus : la base répond souvent « relis la caisse »), le message.
-  // `appel` rend le refus de la base en clair, ou rien quand elle a écrit.
-  async function agir(appel: () => Promise<string | null>, reussite: string, echec: string, apres?: () => void) {
+  // `appel` rend l'erreur de la base, ou rien quand elle a écrit ; `peutEtre` dit ce qui est peut-être fait quand la réponse
+  // n'est pas revenue (une connexion coupée : `issueDuGesteDeCaisse`, jamais « n'a pas été enregistrée »).
+  async function agir(appel: () => Promise<unknown>, reussite: string, echec: string, peutEtre: string, apres?: () => void) {
     // Le verrou est lu ET posé ici, avant le premier `await` : l'enveloppe de tous les gestes, qui n'ont chacun que leur refus.
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
     setEnCours(true)
     setMessage(null)
     try {
-      const refus = await appel()
-      if (refus !== null) {
-        setMessage({ genre: 'erreur', texte: `${echec} : ${refus}` })
+      const erreur = await appel()
+      if (erreur != null) {
+        setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
       } else {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
@@ -150,31 +150,31 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   }
 
   // Chaque fonction de la base par son propre appel, son `{ error }` lu et rendu : jamais une écriture supposée réussie.
-  async function appelerEnregistrer(s: SaisieDeCaisse): Promise<string | null> {
+  async function appelerEnregistrer(s: SaisieDeCaisse): Promise<unknown> {
     const { error } = await supabase.rpc('enregistrer_operation_caisse', {
       p_dossier_id: dossierId, p_genre: s.genre, p_date: s.date, p_montant: s.montant, p_categorie_id: s.categorie_id,
       p_taux_tva: s.taux_tva, p_encaissements_du_jour: s.encaissements_du_jour, p_ecritures: s.ecritures,
     })
-    return error ? messageErreur(error, 'raison inconnue') : null
+    return error
   }
 
-  async function appelerRemplacer(operationId: string, s: SaisieDeCaisse): Promise<string | null> {
+  async function appelerRemplacer(operationId: string, s: SaisieDeCaisse): Promise<unknown> {
     const { error } = await supabase.rpc('remplacer_operation_caisse', {
       p_dossier_id: dossierId, p_operation_id: operationId, p_genre: s.genre, p_date: s.date, p_montant: s.montant,
       p_categorie_id: s.categorie_id, p_taux_tva: s.taux_tva, p_encaissements_du_jour: s.encaissements_du_jour,
       p_ecritures: s.ecritures,
     })
-    return error ? messageErreur(error, 'raison inconnue') : null
+    return error
   }
 
-  async function appelerEnregistrerLeMois(operations: SaisieDeCaisse[]): Promise<string | null> {
+  async function appelerEnregistrerLeMois(operations: SaisieDeCaisse[]): Promise<unknown> {
     const { error } = await supabase.rpc('enregistrer_operations_de_caisse', { p_dossier_id: dossierId, p_operations: operations })
-    return error ? messageErreur(error, 'raison inconnue') : null
+    return error
   }
 
-  async function appelerRetirer(operationId: string): Promise<string | null> {
+  async function appelerRetirer(operationId: string): Promise<unknown> {
     const { error } = await supabase.rpc('retirer_operation_caisse', { p_dossier_id: dossierId, p_operation_id: operationId })
-    return error ? messageErreur(error, 'raison inconnue') : null
+    return error
   }
 
   const verdict = donnees ? verdictDuFormulaire(formulaire, ctx, donnees, remplace) : null
@@ -203,6 +203,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
       () => (remplace == null ? appelerEnregistrer(s) : appelerRemplacer(remplace, s)),
       `${remplace == null ? 'Opération enregistrée' : 'Opération remplacée'} le ${dateEnregistree(date)}.`,
       remplace == null ? 'L’opération n’a pas été enregistrée' : 'L’opération n’a pas été remplacée',
+      remplace == null ? 'l’opération est peut-être enregistrée' : 'l’opération est peut-être remplacée',
       remettreLeFormulaire,
     )
   }
@@ -215,6 +216,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
       () => appelerEnregistrerLeMois(v.operations),
       `${v.operations.length} opération${v.operations.length > 1 ? 's' : ''} enregistrée${v.operations.length > 1 ? 's' : ''}.`,
       'Le mois n’a pas été enregistré (rien n’est écrit : tout ou rien)',
+      'le mois est peut-être enregistré, en entier (tout ou rien)',
       () => setMois(Array.from({ length: LIGNES_DU_MOIS }, () => FORMULAIRE_VIDE)),
     )
   }
@@ -226,6 +228,7 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
       () => appelerRetirer(o.id),
       `Retiré : ${nomDeLOperation(o, donnees.categories)}.`,
       'L’opération n’a pas été retirée',
+      'l’opération est peut-être retirée',
       () => { if (remplace === o.id) remettreLeFormulaire() },
     )
   }

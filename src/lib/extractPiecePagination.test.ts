@@ -28,10 +28,17 @@ function collecterBlocsDeployee() {
   return new Function(`${bloc}; return collecterBlocs`)() as (
     premiere: { Blocks?: unknown[]; NextToken?: string },
     pageSuivante: (suite: string) => Promise<{ Blocks?: unknown[]; NextToken?: string }>,
+    finLecture: number,
+    maintenant: () => number,
   ) => Promise<unknown[]>
 }
 
-const collecter = collecterBlocsDeployee()
+const collecterSous = collecterBlocsDeployee()
+// La borne de la lecture loin devant : les cas de la pagination elle-même.
+const collecter = (
+  premiere: { Blocks?: unknown[]; NextToken?: string },
+  pageSuivante: (suite: string) => Promise<{ Blocks?: unknown[]; NextToken?: string }>,
+) => collecterSous(premiere, pageSuivante, 1_000, () => 0)
 
 // Un faux pagineur : il REFUSE un jeton qu'il ne connaît pas, pour qu'une boucle qui redemanderait la
 // même page indéfiniment échoue au lieu de tourner.
@@ -83,5 +90,23 @@ describe('extract-piece / pagination de la détection de texte', () => {
   it('ne perd rien quand la première page n’annonce aucun bloc du tout', async () => {
     const blocs = await collecter({ NextToken: 'a' }, pagineur({ a: { Blocks: ['x'] } }))
     expect(blocs).toEqual(['x'])
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : la boucle ne regardait pas l'heure. Au-delà de la borne, elle lève en français, jamais un
+  // texte tronqué rendu comme entier ; une page reçue avant la borne et sans suite se rend entière, même lue après.
+  it('au-delà de la borne de la lecture, lève « trop longue » plutôt que de rendre un texte tronqué', async () => {
+    let heure = 0
+    const pages = pagineur({ a: { Blocks: ['p2'], NextToken: 'b' }, b: { Blocks: ['p3'], NextToken: 'c' }, c: { Blocks: ['p4'] } })
+    const suivante = async (suite: string) => { heure += 100; return pages(suite) }
+    await expect(collecterSous({ Blocks: ['p1'], NextToken: 'a' }, suivante, 150, () => heure))
+      .rejects.toThrow(/^Lecture automatique trop longue : .*plutôt qu'un texte tronqué/)
+    expect(heure).toBe(200)
+  })
+
+  it('la borne n’est jugée qu’avant une page de plus : la dernière page reçue rend le document entier', async () => {
+    let heure = 0
+    const pages = pagineur({ a: { Blocks: ['p2'] } })
+    const blocs = await collecterSous({ Blocks: ['p1'], NextToken: 'a' }, async (suite) => { heure += 500; return pages(suite) }, 150, () => heure)
+    expect(blocs).toEqual(['p1', 'p2'])
   })
 })

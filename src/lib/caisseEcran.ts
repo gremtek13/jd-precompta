@@ -9,7 +9,9 @@ import {
   type RepriseEtReleveDeLaCaisse,
 } from './controlesDeLaCaisse'
 import type { ModeleComptable } from './engagement'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { formatMoney } from './format'
+import { messageErreur } from './messageErreur'
 import { refusDuMouvementAvantLOuverture } from './paiementParLaCaisse'
 import type { CaisseLue } from './recettesDeCaisse'
 import type { ANouveau, Categorie, LigneBancaire, OperationCaisse, Piece } from './types'
@@ -394,7 +396,29 @@ export function lireLeMontantSaisi(texte: string): number | null | 'illisible' {
   return Number.isFinite(n) ? n : 'illisible'
 }
 
+/** Le montant illisible aux mots du CLIENT (« Ma caisse », lib/caisseClient.ts) : il se tutoie. */
 export const MONTANT_ILLISIBLE = 'Le montant n’est pas un nombre : écris par exemple 125,50 (négatif pour des espèces rendues).'
+
+// Le même refus aux mots du CABINET, qui se vouvoie (NEUF-Q4 (A)) : l'onglet Caisse et la fiche d'une pièce disaient « écris par
+// exemple » au cabinet (relecture adverse du 12/12/2026 ; `registreDuCabinet.test.ts` ne voit pas les impératifs).
+export const MONTANT_ILLISIBLE_AU_CABINET = 'Le montant n’est pas un nombre : écrivez par exemple 125,50 (négatif pour des espèces rendues).'
+
+// UNE CONNEXION COUPÉE AVANT LA RÉPONSE, AU CABINET (relecture adverse du 12/12/2026). Une requête partie sans que sa réponse
+// revienne ne porte aucun refus de la base, mais le message du navigateur (« TypeError: Failed to fetch ») : l'onglet Caisse et
+// la fiche d'une pièce le recopiaient sous « n'a pas été enregistrée » — de l'anglais, et faux : la base a pu écrire, et la
+// relecture qui suit le geste pouvait montrer l'opération que le message disait absente. La phrase dit ce qu'on sait.
+export const GESTE_DE_CAISSE_PEUT_ETRE_FAIT = `${CONNEXION_COUPEE.charAt(0).toUpperCase()}${CONNEXION_COUPEE.slice(1)} avant la réponse`
+
+/**
+ * Le message d'un geste de caisse du cabinet que la base n'a pas accepté : « <ce qui n'a pas été fait> : <son refus> », aux mots
+ * de la base ; une connexion coupée se dit seule — le geste est peut-être fait —, sans le message du navigateur. `quoi` nomme ce
+ * qui est peut-être fait (« l’opération est peut-être enregistrée »).
+ */
+export function issueDuGesteDeCaisse(erreur: unknown, echec: string, quoi: string): string {
+  return estUneCoupureDuReseau(erreur)
+    ? `${GESTE_DE_CAISSE_PEUT_ETRE_FAIT} : ${quoi}. Relisez la caisse avant de refaire le geste, pour ne rien saisir deux fois.`
+    : `${echec} : ${messageErreur(erreur, 'raison inconnue')}`
+}
 
 /** Les taux qu'une recette porte, pour la liste de choix : ceux du module, jamais une liste recopiée. */
 export const TAUX_PROPOSES: readonly { valeur: number; libelle: string }[] = TAUX_DE_LA_CAISSE.map((valeur) => ({
@@ -450,7 +474,7 @@ export function verdictDuFormulaire(
   f: FormulaireDeCaisse, ctx: ContexteDeLaCaisse, d: DonneesDeLaCaisse, remplace: string | null = null,
 ): VerdictDeLaSaisie {
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
-  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE }
+  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE_AU_CABINET }
   const dossier = dossierDeLEcran(ctx, d)
   const saisie = saisieDuFormulaire(f, ctx, d.categories, dossier.caisse)
   const refus = remplace == null ? refusDeLaSaisie(saisie, dossier) : refusDuRemplacement(remplace, saisie, dossier)
@@ -483,7 +507,7 @@ export function verdictDuMois(lignes: readonly FormulaireDeCaisse[], ctx: Contex
   const operations: SaisieDeCaisse[] = []
   for (let i = 0; i < n; i++) {
     if (lireLeMontantSaisi(lignes[i].montant) === 'illisible') {
-      return { etat: 'illisible', message: `Opération n° ${i + 1} : ${MONTANT_ILLISIBLE}` }
+      return { etat: 'illisible', message: `Opération n° ${i + 1} : ${MONTANT_ILLISIBLE_AU_CABINET}` }
     }
     operations.push(saisieDuFormulaire(lignes[i], ctx, d.categories, dossier.caisse))
   }

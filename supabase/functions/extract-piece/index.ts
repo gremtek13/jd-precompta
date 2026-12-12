@@ -1493,6 +1493,22 @@ function isPdf(bytes: Uint8Array): boolean {
   return bytes.length > 4 && bytes[0] === 0x25 && bytes[1] === 0x50 && bytes[2] === 0x44 && bytes[3] === 0x46
 }
 
+// LES FORMATS QUE TEXTRACT LIT, JUGÉS AUX PREMIERS OCTETS (relecture adverse du 12/12/2026). Textract ne lit que le PDF, le JPEG,
+// le PNG et le TIFF (documentation publique d'AWS, « Amazon Textract hard limits » : « Supported file formats ») ; tout autre
+// corps partait chez AWS — déposé sur S3 ou envoyé à `DetectDocumentText` —, entamait le plafond des lectures du compte, et
+// revenait en 500 sous le message anglais de Textract. Il se refuse en 415 (RFC 9110, § 15.5.16), en français, AVANT le
+// plafond et avant tout client AWS. Le type déclaré par l'appelant n'est pas lu : seuls les octets font foi, comme pour le PDF.
+const REFUS_FORMAT_ILLISIBLE =
+  "La lecture automatique ne lit que les PDF et les images JPEG, PNG ou TIFF : ce fichier n'a aucun de ces formats."
+const SIGNATURE_PNG = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+function formatLisibleParTextract(bytes: Uint8Array): boolean {
+  const commence = (signature: readonly number[]) => bytes.length >= signature.length && signature.every((o, i) => bytes[i] === o)
+  return isPdf(bytes)
+    || commence([0xff, 0xd8, 0xff]) // JPEG
+    || commence(SIGNATURE_PNG)
+    || commence([0x49, 0x49, 0x2a, 0x00]) || commence([0x4d, 0x4d, 0x00, 0x2a]) // TIFF, petit puis grand boutiste
+}
+
 // ── DÉBUT PAGINATION ────────────────────────────────────────────────────────────────────────────
 // Recolle toutes les pages d'un job Textract asynchrone.
 //
@@ -1512,10 +1528,19 @@ function isPdf(bytes: Uint8Array): boolean {
 // L'absence de `NextToken` fait foi, et c'est suffisant ICI : contrairement à PostgREST, la fin est
 // ANNONCÉE par l'API et non déduite d'une tranche plus courte que demandée. C'est la différence qui
 // dispense d'un compte annoncé — et elle doit être vérifiée avant d'appliquer ce raccourci ailleurs.
-async function collecterBlocs(premiere, pageSuivante) {
+//
+// LA BORNE DE LA LECTURE (relecture adverse du 12/12/2026) : la boucle tournait après la fin du travail Textract sans regarder
+// l'heure — un document aux pages sans fin la menait au-delà de `finLecture`, jusqu'au mur de la plateforme, qui coupe sans
+// réponse. Avant chaque page de plus, l'heure (`maintenant`) se compare à la borne ; passée, la lecture LÈVE, en français :
+// jamais un texte tronqué rendu comme s'il était entier (c'est le défaut que cette boucle existe pour empêcher).
+const LECTURE_TROP_LONGUE_EN_PAGINANT =
+  "Lecture automatique trop longue : le document a plus de pages que le temps de la lecture n'en permet, et rien n'en est rendu " +
+  "plutôt qu'un texte tronqué. Le fichier est bien déposé : les champs peuvent se saisir à la main, ou le document se déposer en plusieurs parties."
+async function collecterBlocs(premiere, pageSuivante, finLecture, maintenant) {
   const blocs = [...(premiere.Blocks ?? [])]
   let suite = premiere.NextToken
   while (suite) {
+    if (maintenant() >= finLecture) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)
     const encore = await pageSuivante(suite)
     blocs.push(...(encore.Blocks ?? []))
     suite = encore.NextToken
@@ -1601,6 +1626,8 @@ async function detecterTextePdfAsync(
     return await collecterBlocs(
       page,
       (suite: string) => textract.send(new GetDocumentTextDetectionCommand({ JobId: jobId, NextToken: suite })),
+      finLecture,
+      () => Date.now(),
     )
   } finally {
     // Filet de sécurité : même si la suppression échoue, une règle de cycle de vie sur le bucket
@@ -1788,6 +1815,11 @@ Deno.serve(async (req: Request) => {
 
     if (fileBytes.byteLength === 0) {
       return json({ error: "Fichier vide." }, 400)
+    }
+
+    // Un format que Textract ne lit pas (`formatLisibleParTextract`) : 415, avant le plafond et avant tout client AWS.
+    if (!formatLisibleParTextract(fileBytes)) {
+      return json({ error: REFUS_FORMAT_ILLISIBLE }, 415)
     }
 
     // Le plafond des lectures directes (EDGE-Q1), après le corps jugé, avant toute dépense chez AWS : un compte seulement.

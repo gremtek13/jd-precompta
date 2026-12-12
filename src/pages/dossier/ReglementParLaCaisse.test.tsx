@@ -217,6 +217,29 @@ describe('Régler par la caisse', () => {
     expect(relire).toHaveBeenCalledTimes(1)
   })
 
+  // Relecture adverse du 12/12/2026 : la réponse perdue d'un réseau tombé se disait « Le paiement n’a pas été enregistré :
+  // TypeError: Failed to fetch » — de l'anglais, et faux : la base a pu l'écrire.
+  it('une connexion coupée avant la réponse : ni « pas enregistré » ni l’anglais du navigateur, et la caisse relue', async () => {
+    faux.refus = 'TypeError: Failed to fetch'
+    monter()
+    fireEvent.change(champ(/Jour du paiement/), { target: { value: '2026-03-05' } })
+    await act(async () => { fireEvent.click(bouton()) })
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).not.toMatch(/Failed to fetch|n’a pas été enregistré/)
+    expect(alerte).toContain('La connexion à internet s’est coupée avant la réponse')
+    expect(alerte).toContain('peut-être enregistré')
+    expect(relire).toHaveBeenCalledTimes(1)
+  })
+
+  it('un montant illisible se dit au cabinet en le vouvoyant', () => {
+    monter()
+    fireEvent.change(champ(/Jour du paiement/), { target: { value: '2026-03-05' } })
+    fireEvent.change(champ(/^Montant/), { target: { value: 'dix' } })
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).toContain('écrivez par exemple 125,50')
+    expect(alerte).not.toMatch(/\bécris\b/)
+  })
+
   it('deux clics dans le même `act` : un seul appel ; le verrou tient jusqu’après la relecture', async () => {
     faux.retenir = true
     let relache: () => void = () => {}

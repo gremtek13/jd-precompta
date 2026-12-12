@@ -486,6 +486,22 @@ describe('saisir une opération', () => {
     expect(bouton('Enregistrer').disabled).toBe(false)
   })
 
+  // Relecture adverse du 12/12/2026 : une requête partie sans que sa réponse revienne (le réseau du cabinet tombe) rendait
+  // « L’opération n’a pas été enregistrée : TypeError: Failed to fetch » — de l'anglais, et faux : la base a pu écrire, et la
+  // relecture qui suit pouvait montrer l'opération que le message disait absente. Le cabinet l'aurait saisie deux fois.
+  it('une connexion coupée avant la réponse : ni « pas enregistrée » ni l’anglais du navigateur — le geste est peut-être fait', async () => {
+    rendre()
+    await attendreLaLecture()
+    remplirLeFormulaire({ nature: 'apport', date: '2026-03-12', montant: '60' })
+    faux.refus = 'TypeError: Failed to fetch'
+    await act(async () => { bouton('Enregistrer').click() })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).not.toMatch(/Failed to fetch|n’a pas été enregistrée/)
+    expect(alerte.textContent).toBe(typo('La connexion à internet s’est coupée avant la réponse : l’opération est peut-être enregistrée. '
+      + 'Relisez la caisse avant de refaire le geste, pour ne rien saisir deux fois.'))
+    expect(faux.demandes).toEqual([D, D])
+  })
+
   it('une relecture qui échoue après l’écriture le dit : plus de solde, plus de geste', async () => {
     rendre()
     await attendreLaLecture()
@@ -586,6 +602,24 @@ describe('saisir un mois', () => {
     await act(async () => { bouton(/^Enregistrer le mois/).click() })
     await screen.findByText(/Le mois n’a pas été enregistré \(rien n’est écrit : tout ou rien\) : Opération n° 1/)
     expect(faux.demandes).toEqual([D, D])
+  })
+
+  it('une connexion coupée avant la réponse n’affirme pas « rien n’est écrit » : le mois est peut-être enregistré', async () => {
+    await ouvrirLeMois()
+    ligne(1, { nature: 'apport', date: '2026-03-12', montant: '40' })
+    faux.refus = 'TypeError: Load failed'
+    await act(async () => { bouton(/^Enregistrer le mois/).click() })
+    const alerte = await screen.findByText(/connexion à internet/)
+    expect(alerte.textContent).not.toMatch(/Load failed|rien n’est écrit/)
+    expect(alerte.textContent).toContain('peut-être enregistré')
+  })
+
+  it('le montant illisible se dit au cabinet en le vouvoyant', async () => {
+    await ouvrirLeMois()
+    ligne(1, { nature: 'apport', date: '2026-03-12', montant: 'dix' })
+    const alerte = screen.getAllByRole('alert')[0]
+    expect(alerte.textContent).toContain('écrivez par exemple 125,50')
+    expect(alerte.textContent).not.toMatch(/\bécris\b/)
   })
 
   it('deux clics dans le même rendu ne partent qu’une fois', async () => {

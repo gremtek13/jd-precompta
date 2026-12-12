@@ -7,7 +7,7 @@ import {
   CAISSE_ABSENTE_DE_LA_FICHE, caisseDeBanque, caisseDeLaFiche, confirmationDuRemplacement, confirmationDuRetrait,
   dossierDeLEcran, especesDuJour, etatDeLaCaisseLu, etatDUneOperationRetiree, fluxDAvantLOuvertureDits, FORMULAIRE_VIDE,
   journalDeLaCaisse, phraseDuFluxDAvantLOuverture,
-  libelleDeLaLigne, ligneVide, lireLeMontantSaisi, MONTANT_ILLISIBLE, nomDeLOperation, operationsRetirees,
+  libelleDeLaLigne, ligneVide, lireLeMontantSaisi, MONTANT_ILLISIBLE_AU_CABINET, nomDeLOperation, operationsRetirees,
   phraseDesEspecesDuJour, refusDuRetraitDeLOperation, repriseEtReleveDeBanque, saisieDuFormulaire, soldeAuJour, TAUX_PROPOSES,
   totauxDuJournal,
   verdictDuFormulaire, verdictDuMois, type ContexteDeLaCaisse, type DonneesDeLaCaisse, type EntreesDeLaCaisseDeBanque,
@@ -294,7 +294,7 @@ describe('le verdict du formulaire, avant le clic', () => {
   })
 
   it('un montant qui n’est pas un nombre se dit, sans appeler la base', () => {
-    expect(verdictDuFormulaire(formulaire({ date: '2026-03-12', montant: 'douze' }), contexte(), donnees())).toEqual({ etat: 'illisible', message: MONTANT_ILLISIBLE })
+    expect(verdictDuFormulaire(formulaire({ date: '2026-03-12', montant: 'douze' }), contexte(), donnees())).toEqual({ etat: 'illisible', message: MONTANT_ILLISIBLE_AU_CABINET })
   })
 
   it('permis : la saisie est celle que le module accepte, et rien d’autre', () => {
@@ -415,7 +415,7 @@ describe('la saisie d’un mois', () => {
 
   it('un montant illisible est nommé par son rang, avant la base', () => {
     const v = verdictDuMois([ligne({ date: '2026-03-02', montant: '85' }), ligne({ date: '2026-03-03', montant: 'abc' })], contexte(), donnees())
-    expect(v).toEqual({ etat: 'illisible', message: `Opération n° 2 : ${MONTANT_ILLISIBLE}` })
+    expect(v).toEqual({ etat: 'illisible', message: `Opération n° 2 : ${MONTANT_ILLISIBLE_AU_CABINET}` })
   })
 
   it('la caisse jamais négative se juge à la fin, sur tout le mois : un jour qui retire avant qu’un autre ajoute', () => {

@@ -1,11 +1,10 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { origineDite } from '../../lib/caisse'
-import type { ContexteDeLaCaisse } from '../../lib/caisseEcran'
+import { issueDuGesteDeCaisse, type ContexteDeLaCaisse } from '../../lib/caisseEcran'
 import type { ModeleComptable } from '../../lib/engagement'
 import { aujourdHuiAParis } from '../../lib/format'
 import type { LectureComplete } from '../../lib/lectureComplete'
-import { messageErreur } from '../../lib/messageErreur'
 import {
   avertissementDeLaCorrection, avertissementDuReglement, confirmationDeLaCorrection, confirmationDuReglement,
   confirmationDuRetraitDuPaiement, correctionDeLaFiche, correctionEnregistree, etatDeLaCaisseDeLaFiche, formulaireDeLaCorrection,
@@ -24,7 +23,7 @@ import type { OperationCaisse, Piece } from '../../lib/types'
 // LES RÈGLES DES ÉCRANS QUI S'APPLIQUENT : rien avant le retour de la lecture ; la caisse lue EN ENTIER — lue en partie, la
 // section le dit et n'offre AUCUN geste ; un geste passe la fonction SQL seule, sous un verrou `useRef` posé avant l'appel et
 // relâché dans un `finally` APRÈS la relecture ; chaque refus se dit AVANT le clic, sur la saisie telle qu'elle part ; une
-// confirmation nomme ce qui part ; l'erreur de la base se dit (`messageErreur`). Le drapeau `PAIEMENT_PAR_LA_CAISSE_EXPORTE`
+// confirmation nomme ce qui part ; l'erreur de la base se dit (`messageErreur`, par `issueDuGesteDeCaisse` : une connexion coupée y dit le geste peut-être fait). Le drapeau `PAIEMENT_PAR_LA_CAISSE_EXPORTE`
 // baissé, la section ne se monte pas (`etatDeLaCaisseDeLaFiche` rend `absente`) : la fiche est celle d'hier.
 //
 // UNE CAISSE NE NOMME PERSONNE : la section dit le jour et les espèces d'un paiement, jamais un tiers ; la pièce elle-même est
@@ -124,15 +123,16 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
     : null
 
   // Un geste : le verrou, l'appel, la relecture (même sur un refus : la base a peut-être vu ce que l'écran n'avait pas lu), le
-  // message. `appel` rend le refus de la base en clair, ou rien quand elle a écrit.
-  async function agir(appel: () => Promise<string | null>, reussite: string, echec: string, apres?: () => void) {
+  // message. `appel` rend l'erreur de la base, ou rien quand elle a écrit ; `peutEtre` dit ce qui est peut-être fait quand la
+  // réponse n'est pas revenue (une connexion coupée : `issueDuGesteDeCaisse`, jamais « n'a pas été enregistré »).
+  async function agir(appel: () => Promise<unknown>, reussite: string, echec: string, peutEtre: string, apres?: () => void) {
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
     setEnCours(true)
     setMessage(null)
     try {
-      const refus = await appel()
-      if (refus !== null) setMessage({ genre: 'erreur', texte: `${echec} : ${refus}` })
+      const erreur = await appel()
+      if (erreur != null) setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
       else {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
@@ -152,8 +152,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
       const { error } = await supabase.rpc('regler_piece_par_la_caisse', {
         p_dossier_id: dossierId, p_piece_id: saisie.piece_id, p_date: saisie.date, p_montant: saisie.montant,
       })
-      return error ? messageErreur(error, 'raison inconnue') : null
-    }, `Réglée par la caisse : ${paiementNomme(verdict.operation)}.`, 'Le paiement n’a pas été enregistré', () => {
+      return error
+    }, `Réglée par la caisse : ${paiementNomme(verdict.operation)}.`, 'Le paiement n’a pas été enregistré', 'le paiement est peut-être enregistré', () => {
       setDate('')
       setMontantTape(null)
     })
@@ -164,8 +164,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
     if (!window.confirm(confirmationDuRetraitDuPaiement(o, ctx, donnees))) return
     await agir(async () => {
       const { error } = await supabase.rpc('retirer_operation_caisse', { p_dossier_id: dossierId, p_operation_id: o.id })
-      return error ? messageErreur(error, 'raison inconnue') : null
-    }, `Retiré : ${paiementNomme(o)}.`, 'Le paiement n’a pas été retiré')
+      return error
+    }, `Retiré : ${paiementNomme(o)}.`, 'Le paiement n’a pas été retiré', 'le paiement est peut-être retiré')
   }
 
   // La correction ouverte, son paiement relu dans la caisse lue (une relecture qui l'a retiré ou remplacé ferme le
@@ -186,8 +186,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
       const { error } = await supabase.rpc('remplacer_paiement_par_la_caisse', {
         p_dossier_id: dossierId, p_operation_id: v.saisie.operation_id, p_date: v.saisie.date, p_montant: v.saisie.montant,
       })
-      return error ? messageErreur(error, 'raison inconnue') : null
-    }, correctionEnregistree(v), 'Le paiement n’a pas été corrigé', () => setCorrection(null))
+      return error
+    }, correctionEnregistree(v), 'Le paiement n’a pas été corrigé', 'le paiement est peut-être corrigé', () => setCorrection(null))
   }
 
   function changerLaCorrection(champ: keyof FormulaireDeLaCorrection, valeur: string) {

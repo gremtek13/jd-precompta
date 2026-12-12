@@ -7,7 +7,7 @@ import {
   saisieDuReglement, SUPPRESSION_CITEE_PAR_LA_CAISSE, SUPPRESSION_PAYEE_PAR_LA_CAISSE, suppressionRetenueParLaCaisse,
   verdictDuReglement, type LectureDeLaCaisseDeLaPiece,
 } from './paiementParLaCaisseEcran'
-import { dossierDeLEcran, MONTANT_ILLISIBLE, type ContexteDeLaCaisse, type DonneesDeLaCaisse } from './caisseEcran'
+import { dossierDeLEcran, MONTANT_ILLISIBLE_AU_CABINET, type ContexteDeLaCaisse, type DonneesDeLaCaisse } from './caisseEcran'
 import type { ModeleComptable } from './engagement'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 import type { PaiementDePiece } from './rattachement'
@@ -213,7 +213,7 @@ describe('le verdict avant le clic, sur la saisie telle qu’elle part', () => {
     drapeau.leve = true
     expect(verdictDuReglement({ date: '', montant: '-50' }, CTX, d, piece)).toEqual({ etat: 'vide' })
     expect(verdictDuReglement({ date: '2026-03-05', montant: ' ' }, CTX, d, piece)).toEqual({ etat: 'vide' })
-    expect(verdictDuReglement({ date: '2026-03-05', montant: 'douze' }, CTX, d, piece)).toEqual({ etat: 'illisible', message: MONTANT_ILLISIBLE })
+    expect(verdictDuReglement({ date: '2026-03-05', montant: 'douze' }, CTX, d, piece)).toEqual({ etat: 'illisible', message: MONTANT_ILLISIBLE_AU_CABINET })
     // Le sens : une pièce d'achat fait sortir des espèces.
     expect(verdictDuReglement({ date: '2026-03-05', montant: '50' }, CTX, d, piece)).toEqual({ etat: 'refuse', message: MOTS_DU_PAIEMENT.sens.gabarit })
     // Exactement le refus de `jugerLeReglementSelon`, sur la saisie qui part.

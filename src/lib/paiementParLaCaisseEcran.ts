@@ -1,7 +1,7 @@
 import { paiementNet, seuilAlignement } from './alignementBanque'
 import { jourDit, refusDeLAncienne, sansLOperation, type OperationDeLaCaisse } from './caisse'
 import {
-  dossierDeLEcran, euros, lireLeMontantSaisi, MONTANT_ILLISIBLE, refusDuRetraitDeLOperation, soldeAuJour,
+  dossierDeLEcran, euros, lireLeMontantSaisi, MONTANT_ILLISIBLE_AU_CABINET, refusDuRetraitDeLOperation, soldeAuJour,
   type ContexteDeLaCaisse, type DonneesDeLaCaisse,
 } from './caisseEcran'
 import {
@@ -182,7 +182,7 @@ export function verdictDuReglement(
 ): VerdictDuReglement {
   if (!PAIEMENT_PAR_LA_CAISSE_EXPORTE) return { etat: 'absent' }
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
-  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE }
+  if (lireLeMontantSaisi(f.montant) === 'illisible') return { etat: 'illisible', message: MONTANT_ILLISIBLE_AU_CABINET }
   const saisie = saisieDuReglement(f, piece.id)
   const jugement = jugerLeReglementSelon(true, saisie, dossierDeLEcran(ctx, d), [piece], 'nouveau-paiement')
   if (jugement.etat === 'absent') return { etat: 'absent' }
@@ -321,7 +321,7 @@ export function verdictDeLaCorrection(
   if (!CORRECTION_DU_PAIEMENT_EXPORTEE) return { etat: 'absent' }
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
   const lu = lireLeMontantSaisi(f.montant)
-  if (lu === 'illisible') return { etat: 'refuse', message: MONTANT_ILLISIBLE }
+  if (lu === 'illisible') return { etat: 'refuse', message: MONTANT_ILLISIBLE_AU_CABINET }
   const saisie = { date: f.date, montant: lu }
   if (correctionSansChangement(ancien, saisie)) return { etat: 'refuse', message: RIEN_A_CORRIGER }
   const j = jugerLaCorrectionSelon(true, ancien.id, saisie, dossierDeLEcran(ctx, d), [piece], 'maintenant', 'paiement-corrige')

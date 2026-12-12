@@ -229,6 +229,25 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['  if (/^\\d+$/.test(annonce) && Number(annonce) > borne) return null\n', '']],
     scenario: 'un Content-Length qui annonce plus de 10 Mo : 413, corps non lu, avant AWS',
   },
+  // RELECTURE ADVERSE DU 12/12/2026 : la pagination de Textract qui ne regarde plus l'heure ; un format illisible compté et lu.
+  {
+    slug: 'extract-piece', quoi: 'la pagination qui ne regarde plus l’heure',
+    remplacements: [['    if (maintenant() >= finLecture) throw new Error(LECTURE_TROP_LONGUE_EN_PAGINANT)\n', '']],
+    scenario: 'la pagination d’un PDF qui passe la borne de la lecture : 500 « trop longue » en français, rien de tronqué, S3 retiré',
+  },
+  {
+    slug: 'extract-piece', quoi: 'un format que Textract ne lit pas, envoyé quand même',
+    remplacements: [['    if (!formatLisibleParTextract(fileBytes)) {', '    if (false && !formatLisibleParTextract(fileBytes)) {']],
+    scenario: 'un corps qui n’est ni PDF, ni JPEG, ni PNG, ni TIFF : 415 en français, avant le plafond et avant AWS',
+  },
+  {
+    slug: 'extract-piece', quoi: 'le format jugé après le plafond des lectures',
+    remplacements: [
+      ['    // Un format que Textract ne lit pas (`formatLisibleParTextract`) : 415, avant le plafond et avant tout client AWS.\n    if (!formatLisibleParTextract(fileBytes)) {\n      return json({ error: REFUS_FORMAT_ILLISIBLE }, 415)\n    }\n', ''],
+      ['    // UNE SEULE région pour les trois clients AWS', '    if (!formatLisibleParTextract(fileBytes)) {\n      return json({ error: REFUS_FORMAT_ILLISIBLE }, 415)\n    }\n\n    // UNE SEULE région pour les trois clients AWS'],
+    ],
+    scenario: 'un corps qui n’est ni PDF, ni JPEG, ni PNG, ni TIFF : 415 en français, avant le plafond et avant AWS',
+  },
   {
     slug: 'extract-piece', quoi: 'le flux lu sans borne',
     remplacements: [['    if (total > borne) {', '    if (total < 0) {']],
