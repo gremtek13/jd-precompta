@@ -4,7 +4,7 @@ import { PLAFOND_DU_TABLEAU_DE_BORD } from './hausseDuChiffreDAffaires'
 import { obligationsFacturationElectronique } from './statutTva'
 import {
   LIBELLES_DES_ETATS, ORDRE_DES_LIGNES, PLAFOND_DE_LA_RECEPTION, csvDeLaReception, decompteDeLaReception, lignesDeLaReception,
-  nomDuFichierDeLaReception, ongletDeLaLigne, phraseDesNonCalcules, phraseDuDecompte, prochainLot, receptionDuDossier,
+  nomDuFichierDeLaReception, ongletDeLaLigne, compteDesNonCalcules, phraseDuDecompte, phraseDuProchainLot, prochainLot, receptionDuDossier,
 } from './receptionDesDossiers'
 import { ETAT_NEUF, adresseFictive, etatFictif } from '../test/etatFactureElectronique'
 
@@ -113,8 +113,11 @@ describe('le plafond, les liens et l’export', () => {
     const second = prochainLot(dossiers, new Set(premier.map((d) => d.id)), 10)
     expect(second[0].id).toBe('d10')
     expect(prochainLot(dossiers, new Set(dossiers.slice(0, 20).map((d) => d.id)), 10)).toHaveLength(5)
-    expect(phraseDesNonCalcules(15, 10)).toBe('15 dossiers ne sont pas encore calculés ici : « Calculer les suivants » en lit 10 de plus.')
-    expect(phraseDesNonCalcules(1, 10)).toBe('Un dossier n’est pas encore calculé ici : « Calculer les suivants » le lit.')
+    expect(compteDesNonCalcules(240)).toBe('240 dossiers non calculés')
+    expect(compteDesNonCalcules(1)).toBe('1 dossier non calculé')
+    expect(phraseDuProchainLot(15, 10)).toBe('« Calculer les suivants » en lit 10 de plus.')
+    expect(phraseDuProchainLot(3, 10)).toBe('« Calculer les suivants » en lit 3 de plus.')
+    expect(phraseDuProchainLot(1, 10)).toBe('« Calculer les suivants » le lit.')
   })
 
   it('une ligne qui demande un geste mène à Justificatifs, module ouvert ; toute autre à la Vue d’ensemble', () => {

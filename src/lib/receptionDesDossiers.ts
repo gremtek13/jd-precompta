@@ -3,7 +3,7 @@ import { etatDeLaFactureElectronique } from './etatFactureElectronique'
 import type { LectureDeLEtat } from './etatFactureElectroniqueLecture'
 import { formatDate } from './format'
 import type { DossierTab } from './ongletsDossier'
-import { accorder } from './pluriel'
+import { accorder, accorderLeGroupe } from './pluriel'
 import { DEBUT_RECEPTION } from './statutTva'
 
 // LA RÉCEPTION DES FACTURES ÉLECTRONIQUES, DOSSIER PAR DOSSIER, SUR LE TABLEAU DE BORD DU CABINET (FE-013, rang 1 de « À
@@ -177,11 +177,18 @@ export function phraseDuDecompte(decompte: DecompteDeLaReception): string {
   return `Le décompte ne se dit pas : ${raisons.join(', ')}.`
 }
 
-/** La phrase au-dessus de « Calculer les suivants ». */
-export function phraseDesNonCalcules(n: number, plafond: number): string {
-  return n === 1
-    ? 'Un dossier n’est pas encore calculé ici : « Calculer les suivants » le lit.'
-    : `${n} dossiers ne sont pas encore calculés ici : « Calculer les suivants » en lit ${Math.min(n, plafond)} de plus.`
+// LES NON-CALCULÉS REPLIÉS SOUS UNE LIGNE DE COMPTE (la relecture du tableau de bord, 12/12/2026) : à 250 dossiers, la carte
+// montrait 240 lignes grises « Non calculé » sous les dix lus. Ils ne se listent plus un par un — l'export, lui, les porte tous —,
+// une seule ligne les compte, avec « Calculer les suivants ». Un compte de dossiers NON LUS : il ne dit rien de leur état.
+
+/** Le compte de la ligne qui replie les dossiers non calculés : « 240 dossiers non calculés », « 1 dossier non calculé ». */
+export function compteDesNonCalcules(n: number): string {
+  return accorderLeGroupe(n, 'dossier[s] non calculé[s]')
+}
+
+/** Ce que fera « Calculer les suivants », sous le compte des non-calculés. */
+export function phraseDuProchainLot(n: number, plafond: number): string {
+  return n === 1 ? '« Calculer les suivants » le lit.' : `« Calculer les suivants » en lit ${Math.min(n, plafond)} de plus.`
 }
 
 export const BOUTON_CALCULER_LES_SUIVANTS = 'Calculer les suivants'

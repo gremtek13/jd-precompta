@@ -4,7 +4,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ReceptionDesDossiers from './ReceptionDesDossiers'
 import type { LectureRevenue } from '../lib/etatFactureElectroniqueLecture'
 import {
-  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, LIBELLES_DES_ETATS, TITRE_DE_LA_RECEPTION, phraseDesNonCalcules,
+  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, LIBELLES_DES_ETATS, TITRE_DE_LA_RECEPTION, compteDesNonCalcules,
+  phraseDuProchainLot,
 } from '../lib/receptionDesDossiers'
 import { ETAT_NEUF, etatFictif } from '../test/etatFactureElectronique'
 
@@ -121,7 +122,8 @@ describe('la carte de la réception des dossiers', () => {
     await act(async () => {})
     expect(faux.demandes).toEqual(['d1', 'd2'])
     await rendre(() => PRET)
-    expect(container.textContent).toContain(phraseDesNonCalcules(3, 2))
+    expect(container.textContent).toContain(compteDesNonCalcules(3))
+    expect(container.textContent).toContain(phraseDuProchainLot(3, 2))
     expect(container.textContent).toContain('Le décompte ne se dit pas : 3 dossiers pas encore calculés.')
 
     const bouton = screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS })
@@ -130,13 +132,39 @@ describe('la carte de la réception des dossiers', () => {
     expect(container.textContent).toContain(LIBELLES_DES_ETATS.en_cours)
     expect(screen.getByRole('button', { name: BOUTON_EXPORTER }).hasAttribute('disabled')).toBe(true)
     await rendre(() => RIEN)
-    expect(container.textContent).toContain(phraseDesNonCalcules(1, 2))
+    expect(container.textContent).toContain(compteDesNonCalcules(1))
 
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS })) })
     await rendre(() => SANS_ADRESSE)
     expect(faux.demandes).toEqual(['d1', 'd2', 'd3', 'd4', 'd5'])
     expect(screen.queryByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS })).toBeNull()
     expect(container.textContent).toContain('2 sur 5 dossiers sont prêts à recevoir ; 3 dossiers demandent un geste.')
+  })
+
+  // À 250 dossiers, la carte montrait 240 lignes grises « Non calculé » (la relecture du 12/12/2026) : ils se replient sous une ligne
+  // qui les compte, sans rien dire de leur état ; seuls les dossiers lus sont listés, et chacun reste un lien.
+  it('les dossiers non calculés se replient sous une ligne de compte ; les calculés restent listés', async () => {
+    const { container } = monter(dossiers(25))
+    await act(async () => {})
+    await rendre((id) => (id === 'd1' ? RIEN : PRET))
+    const liens = screen.getAllByRole('link')
+    expect(liens).toHaveLength(10)
+    expect(liens.map((l) => l.getAttribute('href'))[0]).toBe('/dossiers/d1/pieces')
+    expect(container.textContent).not.toContain(LIBELLES_DES_ETATS.non_calcule)
+    const repli = container.querySelector('.reception-non-calcules')
+    expect(repli?.textContent).toContain('15 dossiers non calculés')
+    expect(repli?.textContent).toContain('« Calculer les suivants » en lit 10 de plus.')
+    // Aucun décompte ne s'affirme : quinze dossiers ne sont pas lus.
+    expect(container.textContent).toContain('Le décompte ne se dit pas : 15 dossiers pas encore calculés.')
+    expect(container.textContent).not.toMatch(/sur 25 dossiers|Les 25 dossiers/)
+
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS })) })
+    // Le lot parti se liste « Lecture en cours » ; le compte n'en garde que cinq.
+    expect(screen.getAllByText(LIBELLES_DES_ETATS.en_cours)).toHaveLength(10)
+    expect(container.querySelector('.reception-non-calcules')?.textContent).toContain('5 dossiers non calculés')
+    await rendre(() => PRET)
+    expect(screen.getAllByRole('link')).toHaveLength(20)
+    expect(container.querySelector('.reception-non-calcules')?.textContent).toContain('5 dossiers non calculés')
   })
 
   it('l’export porte la liste entière, les non calculés compris', async () => {

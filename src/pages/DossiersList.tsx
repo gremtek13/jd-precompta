@@ -15,6 +15,10 @@ import KpiTile from '../components/widgets/KpiTile'
 import Widget from '../components/widgets/Widget'
 import Avatar from '../components/widgets/Avatar'
 import { IconChevron, IconPieces } from '../components/icons'
+import { EnTeteTriable } from '../components/EnTeteTriable'
+import { trierLignes, type ColonneTriable } from '../lib/triDesTableaux'
+import { useTriDuTableau } from '../lib/useTriDuTableau'
+import { ongletDeLaPriorite } from '../lib/ongletDeLaPriorite'
 import { lireTout } from '../lib/lectureComplete'
 import { signalerMajDossiers } from '../lib/listeDossiers'
 import { useAuth } from '../context/AuthContext'
@@ -93,6 +97,10 @@ export const INDICATEURS_LUS_EN_PARTIE = 'indicateurs lus en partie'
 export const PRIORITES_LUES_EN_PARTIE = 'Des indicateurs n’ont pas pu être lus en entier : d’autres dossiers peuvent demander une intervention'
 export const DEPOTS_LUS_EN_PARTIE = 'Les derniers dépôts n’ont pas pu être lus en entier.'
 export const PRIORITES_SANS_DOSSIER = 'Aucun dossier client pour l’instant : « Nouveau dossier » crée le premier.'
+// La phrase des tuiles d'un cabinet sans dossier, celle du sous-titre des priorités (02/12/2026) : « aucun point ouvert » sous une
+// pastille verte affirmait un état atteint sur rien (la relecture du tableau de bord, 12/12/2026).
+export const TUILES_SANS_DOSSIER = 'aucun dossier suivi'
+
 
 export default function DossiersList() {
   // Les RIB proposés qui attendent le cabinet (étape A5b3d) : une lecture à part, gardée avec le compte connecté — un autre compte
@@ -144,6 +152,9 @@ export default function DossiersList() {
   // (l'état d'avant), l'année ne changeait plus du tout de la session — `HashRouter` ne recharge
   // jamais ; gardée dans l'état, elle suit chaque rechargement de la liste.
   const [anneeChargee, setAnneeChargee] = useState(() => anneeEtMoisEcoules().annee)
+  // Le tri choisi d'un clic sur un en-tête du tableau « Tous les dossiers » (lib/triDesTableaux.ts) : un état d'écran, qui ordonne
+  // l'affichage seul, remis à l'ordre habituel quand le compte change.
+  const { tri, trierPar } = useTriDuTableau(compte)
 
   // Seule la dernière lecture partie écrit : une relecture plus ancienne, revenue après, ne remplace rien (lib/derniereLecture.ts).
   const commencerLecture = useDerniereLecture()
@@ -301,6 +312,21 @@ export default function DossiersList() {
   const alerte = (d: DossierRow) => (lu.pieces && d.nbAValider > 0) || (lu.releves && d.moisPresents < d.moisEcoules)
     || (lu.cotisations && !d.cotisationsOk) || (lu.releves && d.relevesPrecedents !== null)
   const trie = [...filtered].sort((a, b) => Number(alerte(b)) - Number(alerte(a)) || a.nom.localeCompare(b.nom))
+  // LE TRI PAR UN CLIC SUR L'EN-TÊTE (la relecture du tableau de bord, 12/12/2026) : l'ordre d'origine est celui d'au-dessus — en
+  // alerte d'abord, puis par nom —, un tri choisi ne fait qu'ordonner les lignes dessinées (jamais un compteur ni un total). Une
+  // colonne dont la source n'a pas été lue en entier se lit VIDE, en fin dans les deux sens : un « non lu » n'est pas un zéro. Le
+  // tableau ne se replie pas en fiches (ses en-têtes restent visibles sur téléphone) : pas de sélecteur « Trier par ».
+  const colonnesTri: ColonneTriable<DossierRow>[] = [
+    { cle: 'nom', libelle: 'Dossier', type: 'texte', valeur: (d) => d.nom },
+    { cle: 'pieces', libelle: 'Pièces', type: 'montant', valeur: (d) => (lu.pieces ? d.nbAValider : null) },
+    // Les mois reçus : aucun mois écoulé (en janvier), rien à comparer — vide, comme un relevé non lu.
+    { cle: 'releves', libelle: 'Relevés', type: 'montant', valeur: (d) => (lu.releves && d.moisEcoules > 0 ? d.moisPresents : null) },
+    {
+      cle: 'cotisations', libelle: 'Cotisations', type: 'rang', ordre: ['aucune', 'enregistrees'],
+      valeur: (d) => (!lu.cotisations ? null : d.cotisationsOk ? 'enregistrees' : 'aucune'),
+    },
+  ]
+  const lignesAffichees = trierLignes(trie, colonnesTri, tri)
   // Sur `dossiers` et NON sur `filtered` : ce compte alimente trois chiffres qui décrivent le
   // CABINET — les tuiles « À examiner » et « À jour », et le sous-titre des priorités — tous rendus
   // au-dessus de la liste, donc au-dessus de sa recherche. Branché sur l'ensemble cherché, il
@@ -398,8 +424,8 @@ export default function DossiersList() {
                 <KpiTile
                   libelle="À examiner"
                   valeur={nbAvecAlerte}
-                  statut={nbAvecAlerte > 0 ? 'warning' : 'ok'}
-                  detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : 'aucun point ouvert'}
+                  statut={nbAvecAlerte > 0 ? 'warning' : dossiers.length === 0 ? 'neutral' : 'ok'}
+                  detail={nbAvecAlerte > 0 ? 'dossiers avec un point ouvert' : dossiers.length === 0 ? TUILES_SANS_DOSSIER : 'aucun point ouvert'}
                 />
               ) : (
                 <KpiTile libelle="À examiner" valeur="—" detail={INDICATEURS_LUS_EN_PARTIE} />
@@ -407,7 +433,10 @@ export default function DossiersList() {
             </div>
             <div className="span-3">
               {alertesLuesEnEntier ? (
-                <KpiTile libelle="À jour" valeur={dossiers.length - nbAvecAlerte} statut="ok" detail="relevés et cotisations reçus" />
+                <KpiTile
+                  libelle="À jour" valeur={dossiers.length - nbAvecAlerte} statut={dossiers.length === 0 ? 'neutral' : 'ok'}
+                  detail={dossiers.length === 0 ? TUILES_SANS_DOSSIER : 'relevés et cotisations reçus'}
+                />
               ) : (
                 <KpiTile libelle="À jour" valeur="—" detail={INDICATEURS_LUS_EN_PARTIE} />
               )}
@@ -473,7 +502,15 @@ export default function DossiersList() {
                       largeur de téléphone ce bouton n'a pas la place et se retrouvait masqué, ce qui
                       laissait la ligne sans aucune zone cliquable. */}
                   {priorites.map((d) => (
-                    <Link key={d.id} to={`/dossiers/${d.id}`} className="ligne-priorite">
+                    <Link
+                      key={d.id} className="ligne-priorite"
+                      to={`/dossiers/${d.id}/${ongletDeLaPriorite({
+                        pieces: lu.pieces && d.nbAValider > 0,
+                        relevesManquants: lu.releves && d.moisEcoules > 0 && d.moisPresents < d.moisEcoules,
+                        relevesPrecedents: lu.releves && d.relevesPrecedents !== null,
+                        cotisations: lu.cotisations && !d.cotisationsOk,
+                      })}`}
+                    >
                       <Avatar nom={d.nom} />
                       <div className="ligne-priorite-corps">
                         <div className="ligne-priorite-nom">{d.nom}</div>
@@ -551,15 +588,15 @@ export default function DossiersList() {
                 <table>
                   <thead>
                     <tr>
-                      <th>Dossier</th>
-                      <th>Pièces</th>
-                      <th className="hide-mobile">Relevés {anneeChargee}</th>
-                      <th className="hide-mobile">Cotisations {anneeChargee}</th>
+                      <EnTeteTriable colonne="nom" etat={tri} onTrier={trierPar}>Dossier</EnTeteTriable>
+                      <EnTeteTriable colonne="pieces" etat={tri} onTrier={trierPar}>Pièces</EnTeteTriable>
+                      <EnTeteTriable colonne="releves" etat={tri} onTrier={trierPar} className="hide-mobile">Relevés {anneeChargee}</EnTeteTriable>
+                      <EnTeteTriable colonne="cotisations" etat={tri} onTrier={trierPar} className="hide-mobile">Cotisations {anneeChargee}</EnTeteTriable>
                       <th className="col-ouvrir"></th>
                     </tr>
                   </thead>
                   <tbody>
-                    {trie.map((d) => (
+                    {lignesAffichees.map((d) => (
                       <tr key={d.id} className="clickable" onClick={() => navigate(`/dossiers/${d.id}`)}>
                         <td>
                           <div className="cellule-identite">

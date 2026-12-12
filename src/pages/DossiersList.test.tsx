@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
-import DossiersList, { PRIORITES_SANS_DOSSIER } from './DossiersList'
+import DossiersList, { PRIORITES_SANS_DOSSIER, TUILES_SANS_DOSSIER } from './DossiersList'
 
 // « Une recherche filtre l'affichage, jamais un total » — la règle que cet écran violait, et dans le
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
@@ -560,6 +560,20 @@ describe('DossiersList — un cabinet sans aucun dossier', () => {
     expect(document.body.textContent).not.toMatch(/Tous les dossiers sont à jour|beau travail/)
   })
 
+  // Les tuiles disaient « aucun point ouvert » sous une pastille verte, et « À jour » la sienne, sur zéro dossier : la phrase des
+  // priorités, corrigée le 02/12/2026, ne l'était pas pour elles (la relecture du 12/12/2026).
+  it('les tuiles « À examiner » et « À jour » : ni pastille verte ni « aucun point ouvert », la phrase des priorités', async () => {
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    await screen.findByText(PRIORITES_SANS_DOSSIER)
+    for (const libelle of ['À examiner', 'À jour']) {
+      const tuile = [...document.querySelectorAll('.kpi')].find((t) => t.querySelector('.kpi-libelle')?.textContent?.trim() === libelle)!
+      expect(tuile.classList.contains('kpi-ok')).toBe(false)
+      expect(tuile.querySelector('.kpi-dot')).toBeNull()
+      expect(tuile.textContent).toContain(TUILES_SANS_DOSSIER)
+    }
+    expect(document.body.textContent).not.toMatch(/aucun point ouvert|relevés et cotisations reçus/)
+  })
+
   it('dès un dossier, la phrase du cabinet sans dossier ne se dit plus', async () => {
     faux.parTable = { dossiers: [dossier('alpha', 'Alpha Santé')] }
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
@@ -691,5 +705,123 @@ describe('DossiersList — 501 dossiers : lus en entier, comptés en entier', ()
     expect(nomsDeLaListe()).toHaveLength(501)
     expect(screen.getByText('501 dossiers')).toBeTruthy()
     expect(screen.queryByText(/Données indisponibles/)).toBeNull()
+  })
+})
+
+// LE TABLEAU « TOUS LES DOSSIERS » SE TRIE PAR UN CLIC SUR L'EN-TÊTE (la relecture du 12/12/2026, lib/triDesTableaux.ts) : l'ordre
+// habituel d'abord (en alerte, puis par nom), puis chaque colonne dans les deux sens, les vides en fin ; un tri n'ordonne que les
+// lignes, jamais une tuile ; une colonne non lue ne se trie pas comme un zéro.
+describe('DossiersList — le tableau des dossiers se trie par un clic sur l’en-tête', () => {
+  async function afficherQuatre() {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet'), dossier('charlie', 'Charlie Soins'), dossier('delta', 'Delta Kiné')]
+    faux.parTable.pieces = [
+      ...Array.from({ length: 3 }, () => ({ dossier_id: 'charlie', nom_fichier: 'c.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' })),
+      { dossier_id: 'bravo', nom_fichier: 'b.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
+    ]
+    faux.parTable.lignes_bancaires = ['alpha', 'bravo', 'charlie', 'delta'].flatMap((d) => relevesComplets(d))
+    faux.parTable.cotisations_declarees = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, echeance: `${ANNEE}-12-05` }))
+    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'charlie', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+  }
+  const enTete = (nom: string) => screen.getByRole('button', { name: nom })
+
+  it('l’ordre habituel, puis croissant, décroissant et retour ; les tuiles ne bougent pas', async () => {
+    await afficherQuatre()
+    // Habituel : en alerte d'abord (Bravo, Charlie), puis par nom.
+    expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Charlie Soins', 'Alpha Santé', 'Delta Kiné'])
+    await act(async () => { fireEvent.click(enTete('Pièces')) })
+    expect(nomsDeLaListe()).toEqual(['Alpha Santé', 'Delta Kiné', 'Bravo Cabinet', 'Charlie Soins'])
+    expect(enTete('Pièces').closest('th')?.getAttribute('aria-sort')).toBe('ascending')
+    await act(async () => { fireEvent.click(enTete('Pièces')) })
+    // Décroissant, et stable à égalité sur l'ordre habituel (Alpha avant Delta).
+    expect(nomsDeLaListe()).toEqual(['Charlie Soins', 'Bravo Cabinet', 'Alpha Santé', 'Delta Kiné'])
+    await act(async () => { fireEvent.click(enTete('Pièces')) })
+    expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Charlie Soins', 'Alpha Santé', 'Delta Kiné'])
+    await act(async () => { fireEvent.click(enTete('Dossier')); fireEvent.click(enTete('Dossier')) })
+    expect(nomsDeLaListe()).toEqual(['Delta Kiné', 'Charlie Soins', 'Bravo Cabinet', 'Alpha Santé'])
+    expect(valeurTuile('À examiner')).toBe('2')
+    expect(valeurTuile('À jour')).toBe('2')
+    expect(valeurTuile('Pièces à valider')).toBe('4')
+    expect(screen.getByText('4 dossiers')).toBeTruthy()
+  })
+
+  // Toutes les valeurs de la colonne sont vides (la source est lue ou non pour tout le cabinet) : rien ne remonte ni ne descend.
+  it('une colonne non lue ne se trie pas comme un zéro : l’ordre habituel tient dans les deux sens', async () => {
+    faux.refus['pieces|dossier_id'] = 'permission denied'
+    await afficherQuatre()
+    const habituel = nomsDeLaListe()
+    await act(async () => { fireEvent.click(enTete('Pièces')) })
+    expect(nomsDeLaListe()).toEqual(habituel)
+    await act(async () => { fireEvent.click(enTete('Pièces')) })
+    expect(nomsDeLaListe()).toEqual(habituel)
+  })
+
+  it('les cotisations : « aucune » d’abord en croissant ; la recherche se trie aussi', async () => {
+    await afficherQuatre()
+    cleanup()
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE}-12-05` }]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    await act(async () => { fireEvent.click(enTete(`Cotisations ${ANNEE}`)) })
+    expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Delta Kiné', 'Charlie Soins', 'Alpha Santé'])
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText(/Rechercher un dossier/), { target: { value: 'a' } }) })
+    expect(nomsDeLaListe()[0]).toBe('Bravo Cabinet')
+  })
+})
+
+// OÙ MÈNE UNE LIGNE DES PRIORITÉS (la relecture du 12/12/2026) : là où sa phrase se règle. « N pièces à valider » menait à la Vue
+// d'ensemble ; une seule raison mène à son onglet, plusieurs à la Vue d'ensemble, qui les dit toutes.
+describe('DossiersList — une ligne des priorités mène là où sa phrase se règle', () => {
+  it('pièces seules → Justificatifs ; cotisations seules → Cotisations ; relevés → Vue d’ensemble ; plusieurs → Vue d’ensemble', async () => {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet'), dossier('charlie', 'Charlie Soins'), dossier('delta', 'Delta Kiné')]
+    faux.parTable.pieces = [
+      { dossier_id: 'alpha', nom_fichier: 'a.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
+      { dossier_id: 'delta', nom_fichier: 'd.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' },
+    ]
+    // Charlie : un relevé de l'an dernier seulement (l'exercice précédent, non clos, réclamé) ; les autres complets.
+    faux.parTable.lignes_bancaires = [...relevesComplets('alpha'), ...relevesComplets('bravo'), ...relevesComplets('charlie'), ...relevesComplets('delta')]
+    // Bravo et Delta sans cotisations.
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: `${ANNEE}-12-05` }, { dossier_id: 'charlie', echeance: `${ANNEE}-12-05` }]
+    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'delta'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    const cible = (nom: string) => [...document.querySelectorAll('.ligne-priorite')]
+      .find((l) => l.querySelector('.ligne-priorite-nom')?.textContent === nom)?.getAttribute('href')
+    expect(cible('Alpha Santé')).toBe('/dossiers/alpha/pieces')
+    expect(cible('Bravo Cabinet')).toBe('/dossiers/bravo/cotisations')
+    expect(cible('Charlie Soins')).toBe('/dossiers/charlie/checklist')
+    expect(cible('Delta Kiné')).toBe('/dossiers/delta/checklist')
+  })
+})
+
+// AU 1ER JANVIER, LES COTISATIONS DE L'ANNÉE QUI COMMENCE (constat de la relecture du 12/12/2026, RAPPORTÉ au cabinet, aucune règle
+// écrite ne tranchant) : la lecture ne prend que les échéances du 1er janvier de l'année chargée, et l'échéancier de l'année n'est
+// pas encore saisi — chaque dossier passe « À examiner » sous « cotisations 2027 absentes », relevés et pièces à jour. Ce test GARDE
+// le constat : il changera avec la décision du cabinet. Le faux client n'applique pas le filtre de date : le jeu d'essai est ce que la
+// base rendrait.
+describe('DossiersList — le 2 janvier, l’échéancier de l’année pas encore saisi (constat rapporté)', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2027, 0, 2, 10, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('tous les dossiers, à jour en 2026, passent « À examiner » sous « cotisations 2027 absentes »', async () => {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet')]
+    faux.parTable.pieces = []
+    faux.parTable.lignes_bancaires = ['alpha', 'bravo'].flatMap((d) => Array.from({ length: 12 }, (_, i) => ({
+      dossier_id: d, date: `2026-${String(i + 1).padStart(2, '0')}-05`,
+    })))
+    // L'échéancier de 2026 seul, tel que la base le rendrait sous `echeance >= 2027-01-01` : rien.
+    const echeances2026 = ['alpha', 'bravo'].map((d) => ({ dossier_id: d, echeance: '2026-12-05' }))
+    faux.parTable.cotisations_declarees = echeances2026.filter((c) => c.echeance >= '2027-01-01')
+    faux.parTable.exercices_clotures = []
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(valeurTuile('À examiner')).toBe('2')
+    expect(valeurTuile('À jour')).toBe('0')
+    expect(screen.getAllByText('cotisations 2027 absentes')).toHaveLength(2)
+    // Les relevés de 2026, eux, ne se réclament pas : douze mois reçus.
+    expect(screen.queryByText(/relevés? 2026 manquants?/)).toBeNull()
   })
 })
