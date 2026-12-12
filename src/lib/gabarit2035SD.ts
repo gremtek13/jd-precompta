@@ -2,6 +2,7 @@ import { formatDate } from './format'
 import { chiffresDuSiret, formaterMontant, texteCompatiblePdf } from './gabarit2035'
 import type { FiletVertical, FragmentTexte, Inscription } from './gabarit2035'
 import { mentionDeLaSortie, totauxDesLignes } from './declaration2035SD'
+import { accorderLeGroupe } from './pluriel'
 import type { Declaration2035SD, LigneDesImmobilisations, Montant2035SD, TotauxDesImmobilisations } from './declaration2035SD'
 
 // OÙ ÉCRIRE LA DÉCLARATION PRINCIPALE N° 2035-SD (docs/conceptions/55-formulaire-2035-sd.md), à partir de ce qu'on lit sur le
@@ -441,7 +442,7 @@ export function planDeRemplissage2035SD(
       if (suivants.length > 0) ecrireTotaux(page, geometrie.report, totauxDesLignes(suivants))
       if (j > 0) {
         noter(page, [`État annexe n° ${j} au tableau I (immobilisations et amortissements) de la déclaration 2035-SD : `
-          + `${morceau.length} bien(s), reportés page 3.`])
+          + `${accorderLeGroupe(morceau.length, 'bien[s], reporté[s] page 3.')}`])
         // L'en-tête de l'état annexe : le déclarant, comme sur la page qu'il prolonge.
         pagesDuDeclarant(page, page3)
       }

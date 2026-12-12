@@ -215,6 +215,10 @@ describe('planDeRemplissage2035SD', () => {
     expect(enColonne7(5, g.report)).toBeUndefined()
     expect(enColonne7(5, g.a.y)).toBeUndefined()
     expect(plan.mentionsDeBasDePage.get(5)?.[0]).toMatch(/État annexe n° 1/)
+    // Le compte s'accorde (lib/pluriel.ts) : « 3 biens, reportés », jamais « bien(s) ».
+    expect(plan.mentionsDeBasDePage.get(5)?.[0]).toMatch(/: 3 biens, reportés page 3\.$/)
+    const unSeul = planDeRemplissage2035SD(pages, declaration({}, lignes.slice(0, 21)), ENTETE, [])
+    expect(unSeul.mentionsDeBasDePage.get(5)?.[0]).toMatch(/: 1 bien, reporté page 3\.$/)
     // L'état annexe dit son déclarant.
     expect(plan.inscriptions.filter((i) => i.page === 5 && /^\d$/.test(i.texte))).toHaveLength(14)
   })

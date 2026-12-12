@@ -136,7 +136,9 @@ describe('remplir2035 — l’annexe 2035-E et ce qui reste à saisir', () => {
     // Le haché relevé sur le code d'AVANT ce changement (mêmes lignes, même instant, dates figées) : toute dérive du dessin le fait rougir.
     // Relevé de nouveau le 17/11/2026 : la page 2 porte désormais le nom et le SIRET du déclarant (2ccaa861… avant) ; les
     // pages 1 et 3 sont restées identiques (relues par pdftotext -bbox, et par le dernier bloc de ce fichier pour la page 1).
-    expect(createHash('sha256').update(sansAvertissement).digest('hex')).toBe('5691320782bb8d2bd2deb369e949b0469fa661f17d00eedf9c05f59dfda131c8')
+    // Relevé de nouveau le 12/12/2026 (5691320… avant) : le chiffre de la case de 8,2 points du SIRET de la page 2 s'écrit à 7,5
+    // points (`tailleDansLaCellule`) ; ce seul changement remis à 9 points, l'ancien haché revient.
+    expect(createHash('sha256').update(sansAvertissement).digest('hex')).toBe('f28f535e59c70f16c6193b946d299e2e2e224d20c3ac7f8613b3142781c17a92')
   })
 
   it('une ligne à saisir porte « à saisir » dans sa case, et les totaux qui en dépendent aussi : ni 0, ni un total supposé', () => {

@@ -3,10 +3,12 @@ import { describe, expect, it } from 'vitest'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import {
   ancragesDesCases,
+  cellulesDeLaGrille,
   chiffresDuSiret,
   formaterMontant,
   grilleDeSaisie,
   planDeRemplissage,
+  tailleDansLaCellule,
   texteCompatiblePdf,
 } from './gabarit2035'
 import type { FiletVertical, FragmentTexte, PageFormulaire } from './gabarit2035'
@@ -159,6 +161,18 @@ describe('grilleDeSaisie', () => {
       expect(centres![5]).toBeCloseTo((176 + 218.5) / 2, 5)
       expect(centres![9]).toBeCloseTo((278 + 286.2) / 2, 5)
       expect(centres![13]).toBeCloseTo((354.4 + 375.3) / 2, 5)
+    })
+
+    it('rend la largeur de chaque case, et la case de 8,2 points reçoit son chiffre à 7,5 points (relecture du 12/12/2026)', () => {
+      const cellules = cellulesDeLaGrille({ fragments: [libelle2], filets: filets(page2) }, 'N° SIRET', 14)!
+      expect(cellules[9].largeur).toBeCloseTo(8.2, 5)
+      expect(cellules[5].largeur).toBeCloseTo(42.5, 5)
+      // À 9 points, un chiffre d'Helvetica (5 points) touchait les deux filets d'une case de 8,2 points.
+      expect(tailleDansLaCellule(cellules[9].largeur, 9)).toBe(7.5)
+      expect(cellules.filter((_, i) => i !== 9).every((c) => tailleDansLaCellule(c.largeur, 9) === 9)).toBe(true)
+      // Jamais sous 5,5 points, jamais au-dessus de la taille demandée.
+      expect(tailleDansLaCellule(4, 9)).toBe(5.5)
+      expect(tailleDansLaCellule(100, 9)).toBe(9)
     })
 
     it('renonce sur un filet de plus ou de moins', () => {
@@ -347,6 +361,17 @@ describe('sur le formulaire officiel livré dans le dépôt', () => {
     // DE, DB et DD au bord droit des cases du résultat ; DC nettement à gauche.
     for (const a of [de, db, dd]) expect(a.xDroite, a.code).toBe(cr.xDroite)
     expect(dc.xDroite).toBeLessThan(cr.xDroite - 50)
+  })
+
+  it('écrit le SIRET dans les deux grilles, le chiffre de la case étroite de la 2035-B à une taille qu’elle tient', async () => {
+    const pages = await lireModele()
+    const { inscriptions } = planDeRemplissage(new Map(), new Map(), { nom: null, activite: null, siret: '81234567800021' }, pages)
+    const page = (n: number) => inscriptions.filter((i) => i.page === n)
+    expect(page(1).map((i) => i.texte).join('')).toBe('81234567800021')
+    expect(page(2).map((i) => i.texte).join('')).toBe('81234567800021')
+    expect(page(1).every((i) => i.taille === 9)).toBe(true)
+    // La dixième case de la page 2 (x ≈ 278 → 286,2) : 7,5 points ; les autres à la taille de l'en-tête.
+    expect(page(2).map((i) => i.taille)).toEqual([9, 9, 9, 9, 9, 9, 9, 9, 9, 7.5, 9, 9, 9, 9])
   })
 
   it('trouve le libellé d’en-tête sur lequel le nom s’ancre, sur la 2035-A comme sur la 2035-B', async () => {

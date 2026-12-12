@@ -165,6 +165,17 @@ export function grilleDeSaisie(
   nbCellules: number,
   ecartRelatifTolere = 0.18,
 ): number[] | null {
+  return cellulesDeLaGrille(page, libelle, nbCellules, ecartRelatifTolere)?.map((c) => c.centre) ?? null
+}
+
+// LA MÊME GRILLE, CHAQUE CELLULE AVEC SA LARGEUR : un caractère se pose au centre, à une taille que la cellule tient
+// (`tailleDansLaCellule`).
+export function cellulesDeLaGrille(
+  page: PageFormulaire,
+  libelle: string,
+  nbCellules: number,
+  ecartRelatifTolere = 0.18,
+): { centre: number; largeur: number }[] | null {
   const label = page.fragments.find((f) => f.texte.trim() === libelle)
   if (!label) return null
 
@@ -202,8 +213,19 @@ export function grilleDeSaisie(
   return null
 }
 
-function centresDesCellules(filets: number[]): number[] {
-  return filets.slice(0, -1).map((x, i) => (x + filets[i + 1]) / 2)
+function centresDesCellules(filets: number[]): { centre: number; largeur: number }[] {
+  return filets.slice(0, -1).map((x, i) => ({ centre: (x + filets[i + 1]) / 2, largeur: filets[i + 1] - x }))
+}
+
+// LA TAILLE D'UN CHIFFRE DANS SA CELLULE. Un chiffre d'Helvetica est large de 0,556 fois sa taille ; il garde deux points de
+// chaque côté pour ne pas toucher les filets. Relecture à l'œil du 12/12/2026 : sur la page 2 du millésime 2026, la cellule de
+// 8,2 points de la grille du SIRET recevait un « 0 » à 9 points (5 points de large) qui touchait ses deux filets ; il s'y écrit
+// désormais à 7,5 points, les autres cellules (18 points et plus) gardant la taille de l'en-tête. Jamais sous 5,5 points.
+const LARGEUR_D_UN_CHIFFRE = 0.556
+const MARGE_D_UN_CHIFFRE = 2
+export function tailleDansLaCellule(largeur: number, tailleMax: number): number {
+  const tient = Math.floor(((largeur - 2 * MARGE_D_UN_CHIFFRE) / LARGEUR_D_UN_CHIFFRE) * 2) / 2
+  return Math.max(5.5, Math.min(tailleMax, tient))
 }
 
 // Un chiffre à la taille de l'en-tête (9 points, Helvetica) est large de 5 points : une cellule plus étroite que 6 ne le
@@ -339,16 +361,16 @@ export function planDeRemplissage(
   if (chiffres) {
     for (const [index, page] of pages.entries()) {
       const label = page.fragments.find((f) => f.texte.trim() === 'N° SIRET')
-      const cellules = grilleDeSaisie(page, 'N° SIRET', LONGUEUR_SIRET)
+      const cellules = cellulesDeLaGrille(page, 'N° SIRET', LONGUEUR_SIRET)
       if (!label || !cellules) continue
-      cellules.forEach((x, i) => {
+      cellules.forEach(({ centre, largeur }, i) => {
         inscriptions.push({
           page: index + 1,
           texte: chiffres[i],
-          x,
+          x: centre,
           y: label.y,
           alignement: 'centre',
-          taille: TAILLE_ENTETE,
+          taille: tailleDansLaCellule(largeur, TAILLE_ENTETE),
         })
       })
     }
