@@ -80,6 +80,9 @@ export default function SuperAdminPage() {
   const suppressionVerrou = useRef(false)
   const [suppressionEnCours, setSuppressionEnCours] = useState(false)
   const [suppressionErreur, setSuppressionErreur] = useState<string | null>(null)
+  // Ce que `delete-cabinet` dit d'un logo resté dans le seau PUBLIC, toujours servi par son adresse : la ligne est partie,
+  // la fenêtre se ferme, et la phrase reste au-dessus de la liste (relecture adverse du 12/12/2026).
+  const [suppressionAvertissement, setSuppressionAvertissement] = useState<string | null>(null)
 
   // Export en cours pour au plus un cabinet à la fois (un export lit potentiellement des dizaines de
   // fichiers, inutile d'en permettre plusieurs en parallèle depuis le même écran) — l'id du cabinet
@@ -294,14 +297,16 @@ export default function SuperAdminPage() {
     suppressionVerrou.current = true
     setSuppressionEnCours(true)
     setSuppressionErreur(null)
+    setSuppressionAvertissement(null)
     try {
-      const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('delete-cabinet', {
+      const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string; avertissement?: unknown }>('delete-cabinet', {
         body: { cabinetId: aSupprimer.id },
       })
       if (data?.error || invokeError) {
         setSuppressionErreur(data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.'))
         return
       }
+      setSuppressionAvertissement(typeof data?.avertissement === 'string' && data.avertissement.trim() !== '' ? data.avertissement : null)
       setASupprimer(null)
       load()
       setRelectureDesOptions((n) => n + 1)
@@ -410,6 +415,7 @@ export default function SuperAdminPage() {
       </p>
 
       {exportErreur && <p className="error-text">{exportErreur}</p>}
+      {suppressionAvertissement && <p className="error-text" role="status">{suppressionAvertissement}</p>}
 
       {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : dix colonnes et trois boutons par cabinet — « Plafond IA »,
           « Exporter », « Supprimer » — ne tiennent pas dans un ordinateur de 1 024 pixels, où ils passaient derrière un défilement

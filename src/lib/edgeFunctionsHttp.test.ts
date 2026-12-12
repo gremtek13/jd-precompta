@@ -9,6 +9,9 @@ import {
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
   ETAT_DE_LA_RESERVATION_ILLISIBLE, type ContratFonction, type Contexte,
+  BCE_MUETTE, BCE_TROP_VOLUMINEUSE, BCE_COUPEE, DATE_IMPOSSIBLE_POUR_LA_BCE, COURS_REFUSE_PAR_LA_BASE, RATTACHEMENT_EN_ANGLAIS,
+  PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
+  LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
 import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, receptionsReserveesBaissees, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
 
@@ -1710,6 +1713,87 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
       },
     ]
   }),
+  // ── Relecture adverse du 12/12/2026 : taux-change-bce, banque-connexion, delete-cabinet ──
+  {
+    slug: 'taux-change-bce', quoi: 'l’appel à la BCE sans délai',
+    remplacements: [['{ headers: { accept: "text/csv" }, signal: controleur.signal }', '{ headers: { accept: "text/csv" } }']],
+    scenario: BCE_MUETTE,
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'la réponse de la BCE lue sans borne',
+    remplacements: [['await lireBorne(reponse, MAX_REPONSE_BCE_OCTETS)', 'await reponse.text()']],
+    scenario: BCE_TROP_VOLUMINEUSE,
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'le message du moteur rendu quand la BCE est injoignable',
+    remplacements: [['json({ erreur: "La BCE n\'a pas pu être jointe : recommencez dans un instant.", devise, date }, 502)',
+      'json({ erreur: `La BCE n\'a pas pu être jointe : ${(e as Error).message}`, devise, date }, 502)']],
+    scenario: BCE_COUPEE,
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'la date jugée à sa seule forme',
+    remplacements: [['    if (typeof date !== "string" || !dateCivileValide(date)) {', '    if (typeof date !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {']],
+    scenario: DATE_IMPOSSIBLE_POUR_LA_BCE,
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'le jour qui n’existe pas admis',
+    remplacements: [[' && d.getUTCMonth() === mois - 1 && d.getUTCDate() === jour', '']],
+    scenario: 'le 30 février : 400 en français, la BCE n’est pas appelée',
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'le message de la base rendu au refus de l’enregistrement',
+    remplacements: [['(code ${codeDe(error)}).` }, 500)', '(${error.message}).` }, 500)']],
+    scenario: COURS_REFUSE_PAR_LA_BASE,
+  },
+  {
+    slug: 'taux-change-bce', quoi: 'le rattachement illisible rendu sous le message de la base',
+    remplacements: [['      return json({ erreur: "Rattachement de l\'appelant invérifiable : la base n\'a pas répondu, recommencez dans un instant." }, 500)',
+      '      return json({ erreur: message }, 500)']],
+    scenario: RATTACHEMENT_EN_ANGLAIS,
+  },
+  {
+    slug: 'banque-connexion', quoi: 'le message du prestataire rendu au refus',
+    remplacements: [['`Le prestataire bancaire a refusé la demande (statut ${r.statut}).', '`Le prestataire bancaire a refusé la demande (statut ${r.statut}) ${messageDuPrestataire(r.donnees) ?? ""}.']],
+    scenario: PRESTATAIRE_EN_ANGLAIS,
+  },
+  {
+    slug: 'banque-connexion', quoi: 'le message de WebCrypto rendu au refus de la clé',
+    remplacements: [
+      ['  } catch {\n    throw new Error(CLE_ILLISIBLE)\n  }', '  } catch (e) {\n    throw e\n  }'],
+      ['refus: message.startsWith("La clé privée de l\'application") ? message : CLE_ILLISIBLE', 'refus: message || CLE_ILLISIBLE'],
+    ],
+    scenario: CLE_QUE_WEBCRYPTO_REFUSE,
+  },
+  {
+    slug: 'banque-connexion', quoi: 'le message de la base rendu quand l’accès ne se vérifie pas',
+    remplacements: [['(code ${codeDe(erreurAcces)})', '(${erreurAcces.message})']],
+    scenario: ACCES_EN_PANNE_EN_ANGLAIS,
+  },
+  {
+    slug: 'banque-connexion', quoi: 'la réponse du prestataire lue sans borne',
+    remplacements: [['octets = await lireBorne(reponse, MAX_REPONSE_OCTETS)', 'octets = new Uint8Array(await reponse.arrayBuffer())']],
+    scenario: PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'une lecture des super-administrateurs en panne prise pour un refus',
+    remplacements: [['  if (superAdminError) {', '  if (false) {']],
+    scenario: LECTURE_DES_SUPER_ADMINS_EN_PANNE,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'un cabinet déjà parti pris pour supprimé',
+    remplacements: [['  if (!retire) {', '  if (false) {']],
+    scenario: CABINET_DEJA_PARTI,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'le message de la base rendu au refus de la suppression',
+    remplacements: [['(code ${codeDe(deleteError)}) : rien n\'a été retiré.', ': ${deleteError.message}']],
+    scenario: SUPPRESSION_REFUSEE_EN_ANGLAIS,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'un logo resté dans le seau public tu',
+    remplacements: [['  if (bilan.liste === "lue" && bilan.echecs === 0) return null', '  if (bilan.liste === "lue") return null']],
+    scenario: LOGOS_RESTES_DITS,
+  },
 ]
 
 describe.each(DEFAUTS_PLANTES.map((d) => [`${d.slug} : ${d.quoi}`, d] as const))('défaut planté — %s', (_nom, defaut) => {

@@ -684,6 +684,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       // Reconvertir à la BCE reprend une valeur provisoire, même si la pièce avait déjà été réglée
       // sur la banque : c'est bien un retour en arrière, et le dire est le minimum.
       setConversionSource('bce')
+    } catch {
+      // `tauxBce` lève sur un cache illisible (le message de la base, en anglais, ne passe pas) : sans cette prise, le
+      // clic restait muet (relecture adverse du 12/12/2026).
+      setConversionErreur('Les taux de change n’ont pas pu être lus : rien n’a été converti, réessayez dans un instant.')
     } finally {
       setConversionEnCours(false)
     }

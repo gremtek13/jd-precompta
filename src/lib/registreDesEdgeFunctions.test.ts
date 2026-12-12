@@ -19,7 +19,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 const TUTOIEMENT = /(?<![\p{L}\p{N}_])(?:tu|toi|ton|ta|tes|te)(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])t['’]/giu
 const IMPERATIFS = new RegExp(
   '(?<![\\p{L}\\p{N}_])(?:réessaie|réessaye|essaie|recharge la|demande à|choisis|réduis|reformule (?:une|la|le)|saisis les|dépose le|relance «|' +
-    'utilise (?:une|des)|indique (?:la|celui)|dis (?:à|si)|rends|corrige le|change son|ressaisis|patiente|attends|contacte|renseigne)(?![\\p{L}\\p{N}_])|' +
+    'utilise (?:une|des)|indique (?:la|celui)|dis (?:à|si)|rends|corrige le|change son|ressaisis|patiente|attends|contacte|renseigne|colle (?:le|la)|ramène|renouvelle l[’\\x27]accord)(?![\\p{L}\\p{N}_])|' +
     '(?<![\\p{L}\\p{N}_])\\p{L}+(?<!ez)(?<!ons)-(?:le|la|les|lui|en|y|moi)(?![\\p{L}\\p{N}_])',
   'giu',
 )

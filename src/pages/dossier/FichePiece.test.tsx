@@ -163,6 +163,15 @@ vi.mock('../../lib/supabase', () => ({
         }
       }
       // Le texte lu d'une pièce d'achat, que la fiche « hors de France » lit pour ses signaux : aucun ici.
+      // Le cache des cours (`lib/tauxChange.ts`) : illisible, sous un message anglais de la base — la conversion le dit.
+      if (table === 'taux_change_bce') {
+        const chaine = {
+          eq: () => chaine,
+          gte: () => chaine,
+          lte: () => Promise.resolve({ data: null, error: { message: 'permission denied for table taux_change_bce', code: '42501' } }),
+        }
+        return { select: () => chaine }
+      }
       if (table === 'piece_textes_ocr') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: null, error: null }) }) }) }
       }
@@ -929,6 +938,15 @@ describe('FichePiece — une pièce figée par un exercice validé', () => {
     expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(true)
     cleanup()
     monterFigee(null, enDevise)
+    expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('un cache des cours illisible : « Convertir » le dit en français, sans le message de la base, et ne convertit rien', async () => {
+    monterFigee(null, { devise: 'USD', montant_devise: 120, montant_ttc: 100, taux_change: 1.2, conversion_source: 'bce' })
+    await act(async () => { screen.getByRole('button', { name: /Convertir au taux du/ }).click() })
+    expect(screen.getByText(/Les taux de change n’ont pas pu être lus : rien n’a été converti/)).toBeTruthy()
+    expect(screen.queryByText(/permission denied/)).toBeNull()
+    expect((champ('ttc') as HTMLInputElement).value).toBe('100')
     expect((screen.getByRole('button', { name: /Convertir au taux du/ }) as HTMLButtonElement).disabled).toBe(false)
   })
 

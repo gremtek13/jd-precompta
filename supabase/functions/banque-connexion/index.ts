@@ -44,6 +44,11 @@ const DELAI_APPEL_MS = 25_000
 // lecture des pages s'arrête bien avant, et le DIT.
 const BUDGET_PAGES_MS = 100_000
 const MAX_PAGES = 200
+// Une page se lit sous une borne, et la lecture entière aussi : 200 pages sans borne chacune tiendraient la mémoire de la
+// fonction à la merci de la banque (relecture adverse du 12/12/2026). Cinq Mio couvrent largement une page d'un relevé ;
+// vingt mille mouvements, plusieurs années d'un cabinet très actif.
+const MAX_REPONSE_OCTETS = 5 * 1024 * 1024
+const MAX_TRANSACTIONS = 20_000
 
 const ACTIONS = ["statut", "banques", "demarrer", "finaliser", "choisir_compte", "mouvements", "retirer"]
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
@@ -54,6 +59,15 @@ const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+}
+
+/**
+ * Le code d'une erreur de la base, jamais son message : PostgREST et Postgres parlent anglais (« permission denied… »,
+ * « canceling statement… »), et l'écran du cabinet recopie ce que la fonction rend (relecture adverse du 12/12/2026).
+ */
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
 }
 
 function json(body: unknown, status = 200) {
@@ -94,7 +108,7 @@ function enveloppePkcs8(pkcs1: Uint8Array): Uint8Array {
   return Uint8Array.from([0x30, ...longueurDer(contenu.length), ...contenu])
 }
 
-const CLE_ILLISIBLE = "La clé privée de l'application est illisible : colle le contenu entier du fichier .pem " +
+const CLE_ILLISIBLE = "La clé privée de l'application est illisible : collez le contenu entier du fichier .pem " +
   "téléchargé chez Enable Banking, de « -----BEGIN » à « -----END … KEY----- »."
 
 /** Le DER PKCS#8 d'une clé RSA, quelle que soit la forme sous laquelle le secret l'a reçue. */
@@ -119,9 +133,17 @@ function derDepuisPem(pem: string): Uint8Array {
 }
 
 async function jetonApplication(pem: string, applicationId: string, maintenantS: number): Promise<string> {
-  // Recopiée dans un tableau neuf : WebCrypto veut un tampon qui ne soit que la clé.
-  const cle = await crypto.subtle.importKey(
-    "pkcs8", new Uint8Array(derDepuisPem(pem)), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"])
+  const der = derDepuisPem(pem)
+  // Recopiée dans un tableau neuf : WebCrypto veut un tampon qui ne soit que la clé. Une clé de la bonne forme que
+  // WebCrypto refuse (un module tronqué, un entier mal codé) lève en anglais (« Invalid keyData ») : son message ne
+  // passe jamais, notre phrase le remplace (relecture adverse du 12/12/2026).
+  let cle: CryptoKey
+  try {
+    cle = await crypto.subtle.importKey(
+      "pkcs8", new Uint8Array(der), { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["sign"])
+  } catch {
+    throw new Error(CLE_ILLISIBLE)
+  }
   const encodeur = new TextEncoder()
   const entete = base64url(encodeur.encode(JSON.stringify({ typ: "JWT", alg: "RS256", kid: applicationId })))
   const corps = base64url(encodeur.encode(JSON.stringify({
@@ -265,7 +287,7 @@ interface PageBanque {
 
 async function toutesLesPages(
   page: (cle: string | null) => Promise<PageBanque>,
-  bornes: { maxPages: number; echeance: number; maintenant: () => number },
+  bornes: { maxPages: number; maxTransactions: number; echeance: number; maintenant: () => number },
 ): Promise<{ transactions: unknown[]; pages: number; complete: boolean; motif: string | null }> {
   const transactions: unknown[] = []
   const clesServies = new Set<string>()
@@ -279,7 +301,11 @@ async function toutesLesPages(
     if (!Array.isArray(reponse?.transactions)) {
       return { transactions, pages: n + 1, complete: false, motif: "la banque a rendu une page illisible" }
     }
-    transactions.push(...reponse.transactions)
+    if (transactions.length + reponse.transactions.length > bornes.maxTransactions) {
+      return { transactions, pages: n + 1, complete: false,
+        motif: `plus de ${bornes.maxTransactions} mouvements : réduisez la période demandée` }
+    }
+    for (const t of reponse.transactions) transactions.push(t)
     const suite = typeof reponse.continuation_key === "string" && reponse.continuation_key !== ""
       ? reponse.continuation_key : null
     if (suite === null) return { transactions, pages: n + 1, complete: true, motif: null }
@@ -412,8 +438,8 @@ function periodeRefusee(statut: number, donnees: unknown): boolean {
 }
 
 const PERIODE_REFUSEE = "La banque refuse cette période. Sans nouvel accord du titulaire, une banque ne rend que les " +
-  "90 derniers jours ; seule la première lecture qui suit l'accord peut remonter plus loin. Ramène la date « Du » " +
-  "dans les 90 derniers jours, ou renouvelle l'accord."
+  "90 derniers jours ; seule la première lecture qui suit l'accord peut remonter plus loin. Ramenez la date « Du » " +
+  "dans les 90 derniers jours, ou renouvelez l'accord."
 
 /** Les banques proposées : leur nom, leur pays, les espaces de connexion qu'elles offrent, la durée d'accord. */
 function banquesDeLaListe(donnees: unknown): { nom: string; pays: string; types_acces: string[]; accord_jours: number | null }[] {
@@ -463,6 +489,39 @@ interface ReponsePrestataire {
   donnees: unknown
 }
 
+/** Le statut d'une réponse qui passait la borne : lue jusqu'à elle seulement, jamais rendue. */
+const STATUT_TROP_VOLUMINEUSE = -1
+
+/** Le corps d'une réponse, lu jusqu'à `borne` octets : au-delà, le flux s'annule et rien n'est rendu (null). */
+async function lireBorne(reponse: Response, borne: number): Promise<Uint8Array | null> {
+  const annonce = reponse.headers.get("content-length")
+  if (annonce !== null && /^\d+$/.test(annonce) && Number(annonce) > borne) {
+    await reponse.body?.cancel().catch(() => {})
+    return null
+  }
+  if (reponse.body === null) return new Uint8Array(0)
+  const lecteur = reponse.body.getReader()
+  const morceaux: Uint8Array[] = []
+  let total = 0
+  for (;;) {
+    const { done, value } = await lecteur.read()
+    if (done) break
+    total += value.byteLength
+    if (total > borne) {
+      await lecteur.cancel().catch(() => {})
+      return null
+    }
+    morceaux.push(value)
+  }
+  const octets = new Uint8Array(total)
+  let position = 0
+  for (const morceau of morceaux) {
+    octets.set(morceau, position)
+    position += morceau.byteLength
+  }
+  return octets
+}
+
 /** Un appel au prestataire. Statut 0 : il n'a pas répondu (réseau, délai). */
 async function appeler(action: string, methode: string, chemin: string, jeton: string, corps?: unknown): Promise<ReponsePrestataire> {
   // Le journal ne nomme que la RESSOURCE (« sessions », « accounts »…) : le chemin porte l'identifiant de
@@ -480,9 +539,20 @@ async function appeler(action: string, methode: string, chemin: string, jeton: s
     console.error(`[banque-connexion] ${action} : pas de réponse du prestataire (${methode} ${ressource})`)
     return { statut: 0, donnees: null }
   }
+  let octets: Uint8Array | null
+  try {
+    octets = await lireBorne(reponse, MAX_REPONSE_OCTETS)
+  } catch {
+    console.error(`[banque-connexion] ${action} : réponse du prestataire interrompue (${methode} ${ressource})`)
+    return { statut: 0, donnees: null }
+  }
+  if (octets === null) {
+    console.error(`[banque-connexion] ${action} : réponse du prestataire au-delà de la borne (${methode} ${ressource})`)
+    return { statut: STATUT_TROP_VOLUMINEUSE, donnees: null }
+  }
   let donnees: unknown = null
   try {
-    donnees = await reponse.json()
+    donnees = JSON.parse(new TextDecoder().decode(octets))
   } catch {
     donnees = null
   }
@@ -501,15 +571,19 @@ function erreurPrestataire(r: ReponsePrestataire) {
   if (r.statut === 0) {
     return json({ error: "Le prestataire bancaire n'a pas répondu à temps. Réessayez dans un instant." }, 504)
   }
-  const detail = messageDuPrestataire(r.donnees)
+  if (r.statut === STATUT_TROP_VOLUMINEUSE) {
+    return json({ error: "La banque a rendu une réponse trop volumineuse : réduisez la période demandée, puis réessayez." }, 502)
+  }
+  // Le message du prestataire est le sien, en anglais (« Invalid request… ») : il ne passe jamais à l'écran, seul le
+  // statut le dit (relecture adverse du 12/12/2026).
   if (r.statut === 401 || r.statut === 403) {
     return json({
-      error: `Le prestataire bancaire refuse l'accès${detail ? ` (${detail})` : ""}. Si l'accord de la banque a ` +
+      error: "Le prestataire bancaire refuse l'accès. Si l'accord de la banque a " +
         "expiré ou a été retiré, renouvelez-le ; sinon, la clé de l'application est à vérifier.",
       acces_refuse: true,
     }, 502)
   }
-  return json({ error: `Le prestataire bancaire a répondu ${r.statut}${detail ? ` : ${detail}` : "."}` }, 502)
+  return json({ error: `Le prestataire bancaire a refusé la demande (statut ${r.statut}). Réessayez ; si le refus revient, la connexion est à reprendre.` }, 502)
 }
 
 class ErreurPrestataire extends Error {
@@ -686,7 +760,7 @@ Deno.serve(async (req: Request) => {
     if (!UUID.test(etatRetour)) return json({ error: "Retour de banque sans demande reconnaissable." }, 400)
     const { data, error } = await admin
       .from("connexions_bancaires").select(COLONNES).eq("jeton_etat", etatRetour).maybeSingle()
-    if (error) return json({ error: `La demande de connexion n'a pas pu être lue (${error.message}).` }, 503)
+    if (error) return json({ error: `La demande de connexion n'a pas pu être lue (code ${codeDe(error)}).` }, 503)
     if (!data) {
       return json({
         error: "Cette demande de connexion n'existe plus : elle a déjà été traitée, ou une autre l'a remplacée. " +
@@ -703,7 +777,7 @@ Deno.serve(async (req: Request) => {
   // Avec le jeton de l'APPELANT : la même fonction que les règles de la base (super-admin, chef du cabinet,
   // ou membre d'équipe assigné à ce dossier). Rien ne part chez le prestataire avant cette réponse.
   const { data: aAcces, error: erreurAcces } = await supabaseAsCaller.rpc("admin_du_dossier", { p_dossier_id: dossierId })
-  if (erreurAcces) return json({ error: `L'accès à ce dossier n'a pas pu être vérifié (${erreurAcces.message}).` }, 503)
+  if (erreurAcces) return json({ error: `L'accès à ce dossier n'a pas pu être vérifié (code ${codeDe(erreurAcces)}).` }, 503)
   if (!aAcces) return json({ error: "Dossier introuvable." }, 404)
   // Le module « Connexion bancaire » du cabinet du dossier (bloc OPTION DU CABINET) : après l'appelant, avant toute dépense.
   const refusModule = await refusDuModule(supabaseAsCaller, dossierId, "connexion_bancaire")
@@ -713,7 +787,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin
       .from("connexions_bancaires").select(COLONNES).eq("dossier_id", dossierId).maybeSingle()
     // « Aucune banque connectée » est une AFFIRMATION : une lecture refusée ne doit pas la produire.
-    if (error) return json({ error: `La connexion bancaire de ce dossier n'a pas pu être lue (${error.message}).` }, 503)
+    if (error) return json({ error: `La connexion bancaire de ce dossier n'a pas pu être lue (code ${codeDe(error)}).` }, 503)
     connexion = data
   }
 
@@ -733,8 +807,10 @@ Deno.serve(async (req: Request) => {
     try {
       return { jeton: await jetonApplication(clePrivee, applicationId, Math.floor(Date.now() / 1000)), refus: null }
     } catch (e) {
-      // Nos propres messages : ils décrivent la FORME de la clé, jamais son contenu.
-      return { jeton: null, refus: e instanceof Error ? e.message : CLE_ILLISIBLE }
+      // Nos propres messages seuls : ils décrivent la FORME de la clé, jamais son contenu ; tout autre (celui du moteur)
+      // se tait sous le nôtre.
+      const message = e instanceof Error ? e.message : ""
+      return { jeton: null, refus: message.startsWith("La clé privée de l'application") ? message : CLE_ILLISIBLE }
     }
   }
 
@@ -758,7 +834,7 @@ Deno.serve(async (req: Request) => {
       }
     }
     const { error } = await admin.from("connexions_bancaires").delete().eq("id", connexion.id)
-    if (error) return json({ error: `La connexion n'a pas pu être retirée (${error.message}).` }, 500)
+    if (error) return json({ error: `La connexion n'a pas pu être retirée (code ${codeDe(error)}).` }, 500)
     return json({ ok: true })
   }
 
@@ -833,13 +909,13 @@ Deno.serve(async (req: Request) => {
     if (renouveler) {
       const { data, error } = await admin.from("connexions_bancaires")
         .update({ jeton_etat: jetonEtat }).eq("id", connexion!.id).eq("etat", "active").select("id").maybeSingle()
-      if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
+      if (error) return json({ error: `La demande n'a pas pu être enregistrée (code ${codeDe(error)}).` }, 500)
       if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     } else if (connexion) {
       const { data, error } = await admin.from("connexions_bancaires")
         .update({ banque_nom: banqueNom, banque_pays: banquePays, type_acces: typeAcces, environnement, jeton_etat: jetonEtat, created_by: utilisateur })
         .eq("id", connexion.id).eq("etat", "en_attente").select("id").maybeSingle()
-      if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
+      if (error) return json({ error: `La demande n'a pas pu être enregistrée (code ${codeDe(error)}).` }, 500)
       if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     } else {
       const { error } = await admin.from("connexions_bancaires").insert({
@@ -847,7 +923,7 @@ Deno.serve(async (req: Request) => {
         environnement, jeton_etat: jetonEtat, created_by: utilisateur,
       })
       if (error?.code === "23505") return json({ error: "Une connexion vient d'être lancée pour ce dossier : rechargez la page." }, 409)
-      if (error) return json({ error: `La demande n'a pas pu être enregistrée (${error.message}).` }, 500)
+      if (error) return json({ error: `La demande n'a pas pu être enregistrée (code ${codeDe(error)}).` }, 500)
     }
 
     const demande = await appeler(action, "POST", "/auth", jeton, {
@@ -904,7 +980,7 @@ Deno.serve(async (req: Request) => {
       const fermeture = await appeler(action, "DELETE", `/sessions/${encodeURIComponent(sessionId)}`, jeton)
       const suite = reussi(fermeture) ? "" : " L'accord ouvert chez la banque n'a pas pu être refermé : il expirera de lui-même."
       return majErreur
-        ? json({ error: `La connexion n'a pas pu être enregistrée (${majErreur.message}).${suite}` }, 500)
+        ? json({ error: `La connexion n'a pas pu être enregistrée (code ${codeDe(majErreur)}).${suite}` }, 500)
         : json({ error: `Une autre demande de connexion a remplacé celle-ci entre-temps.${suite}` }, 409)
     }
     // L'accord qu'un renouvellement remplace ne sert plus : il est refermé.
@@ -929,7 +1005,7 @@ Deno.serve(async (req: Request) => {
     const { data, error } = await admin.from("connexions_bancaires")
       .update({ compte_uid: compte.uid, compte_empreinte: compte.empreinte })
       .eq("id", connexion.id).eq("etat", "active").select("id").maybeSingle()
-    if (error) return json({ error: `Le compte n'a pas pu être retenu (${error.message}).` }, 500)
+    if (error) return json({ error: `Le compte n'a pas pu être retenu (code ${codeDe(error)}).` }, 500)
     if (!data) return json({ error: "La connexion a changé entre-temps : rechargez la page." }, 409)
     return json({ ok: true })
   }
@@ -957,7 +1033,7 @@ Deno.serve(async (req: Request) => {
       const r = await appeler(action, "GET", `/accounts/${encodeURIComponent(compteUid)}/transactions?${parametres}`, jeton)
       if (!reussi(r)) throw new ErreurPrestataire(r)
       return (r.donnees ?? {}) as PageBanque
-    }, { maxPages: MAX_PAGES, echeance: debut + BUDGET_PAGES_MS, maintenant: () => Date.now() })
+    }, { maxPages: MAX_PAGES, maxTransactions: MAX_TRANSACTIONS, echeance: debut + BUDGET_PAGES_MS, maintenant: () => Date.now() })
   } catch (e) {
     if (e instanceof ErreurPrestataire) {
       // Le drapeau ouvre « Renouveler l'accord » à l'écran : c'est le seul remède, avec une période plus courte.

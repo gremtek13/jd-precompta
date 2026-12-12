@@ -301,7 +301,7 @@ type Lecture = { transactions: unknown[]; pages: number; complete: boolean; moti
 const { toutesLesPages } = executer<{
   toutesLesPages: (
     page: (cle: string | null) => Promise<unknown>,
-    bornes: { maxPages: number; echeance: number; maintenant: () => number },
+    bornes: { maxPages: number; maxTransactions: number; echeance: number; maintenant: () => number },
   ) => Promise<Lecture>
 }>(bloc('PAGES BANQUE'), ['toutesLesPages'])
 
@@ -316,7 +316,7 @@ function serveur(pages: { transactions?: unknown; continuation_key?: unknown }[]
   })
   return { page, cles }
 }
-const SANS_LIMITE = { maxPages: 50, echeance: Number.POSITIVE_INFINITY, maintenant: () => 0 }
+const SANS_LIMITE = { maxPages: 50, maxTransactions: Number.POSITIVE_INFINITY, echeance: Number.POSITIVE_INFINITY, maintenant: () => 0 }
 
 describe('banque-connexion — la lecture page à page', () => {
   it('une page sans clé de suite : lecture complète', async () => {
@@ -367,10 +367,18 @@ describe('banque-connexion — la lecture page à page', () => {
 
   it('le budget de temps arrête la lecture avant le mur de la plateforme — la première page est toujours lue', async () => {
     const { page, cles } = serveur([{ transactions: [1], continuation_key: 'a' }, { transactions: [2] }])
-    const lecture = await toutesLesPages(page, { maxPages: 50, echeance: 100, maintenant: () => 101 })
+    const lecture = await toutesLesPages(page, { ...SANS_LIMITE, echeance: 100, maintenant: () => 101 })
     expect(lecture).toMatchObject({ transactions: [1], pages: 1, complete: false })
     expect(lecture.motif).toMatch(/trop de temps/)
     expect(cles).toEqual([null])
+  })
+
+  it('au-delà du nombre de mouvements permis : incomplète, la page qui passe la borne n’est pas gardée, et elle le dit', async () => {
+    const { page, cles } = serveur([{ transactions: [1, 2], continuation_key: 'a' }, { transactions: [3, 4], continuation_key: 'b' }, { transactions: [5] }])
+    const lecture = await toutesLesPages(page, { ...SANS_LIMITE, maxTransactions: 3 })
+    expect(lecture).toMatchObject({ transactions: [1, 2], pages: 2, complete: false })
+    expect(lecture.motif).toMatch(/plus de 3 mouvements/)
+    expect(cles).toEqual([null, 'a'])
   })
 
   it('une page illisible rend la lecture incomplète', async () => {
@@ -505,8 +513,8 @@ describe('banque-connexion — ce que disent le prestataire et la liste des banq
     expect(R.periodeRefusee(400, { message: 'Wrong transactions period requested' })).toBe(false)
     expect(R.periodeRefusee(422, null)).toBe(false)
     expect(R.PERIODE_REFUSEE).toMatch(/90 derniers jours/)
-    expect(R.PERIODE_REFUSEE).toMatch(/Ramène la date « Du »/)
-    expect(R.PERIODE_REFUSEE).toMatch(/renouvelle l'accord/)
+    expect(R.PERIODE_REFUSEE).toMatch(/Ramenez la date « Du »/)
+    expect(R.PERIODE_REFUSEE).toMatch(/renouvelez l'accord/)
   })
 
   it('les banques proposées : un espace de connexion au moins, par ordre alphabétique', () => {
