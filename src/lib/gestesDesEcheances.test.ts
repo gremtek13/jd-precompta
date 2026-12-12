@@ -1,3 +1,4 @@
+import { CONNEXION_COUPEE } from './coupureDuReseau'
 import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
 import {
@@ -254,6 +255,13 @@ describe('« Réunir »', () => {
       + 'Son avis « regul-2025.pdf » redevient non rattaché. '
       + 'Ne réunissez que deux échéances d’un même organisme qu’un même prélèvement paie : l’application ne connaît pas l’organisme d’une échéance.',
     )
+  })
+
+  it('une réunion inachevée dont le retrait est parti sans réponse dit l’issue inconnue, jamais « n’a pas pu »', () => {
+    const dite = reunionInacheveeDite({ gardee: mensualite, retiree: regularisation, raison: CONNEXION_COUPEE })
+    expect(dite).toContain('est toujours là : la connexion à internet s’est coupée avant la réponse sur son retrait, qui est peut-être fait.')
+    expect(dite).toContain('Retirez l’échéance du 15/11/2026 pour finir.')
+    expect(dite).not.toMatch(/n’a pas pu être retirée/)
   })
 
   it('une réunion inachevée nomme l’état et le seul geste qui la finit, montants compris', () => {

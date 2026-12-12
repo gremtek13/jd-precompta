@@ -7,6 +7,8 @@ import { formatDate } from '../lib/format'
 import { ouvrirApercu } from '../lib/apercu'
 import { motDuRefus } from '../lib/ouvertureDeMesPieces'
 import { pourLEspace } from '../lib/espaceVentes'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
+import { gesteDuClientCoupe } from '../lib/gesteDuClientCoupe'
 import {
   natureDite, PRESENTATION_DE_MES_DOCUMENTS, SANS_LA_CASE_DOCUMENTS, type DocumentDuCabinet,
 } from '../lib/documentsEtDemandesVue'
@@ -62,7 +64,10 @@ export default function ClientDocuments() {
       }
       const { error } = await supabase.rpc('marquer_document_lu', { p_document_id: document.id })
       if (error) {
-        setMessage(pourLEspace('client', `Le document s’est ouvert, mais ton ouverture n’a pas pu se dater : ${messageErreur(error, 'refus de la base.')}`))
+        // Une connexion coupée : la date est peut-être posée (relecture adverse du 12/12/2026), jamais « n’a pas pu se dater ».
+        setMessage(estUneCoupureDuReseau(error)
+          ? `Le document s’est ouvert. ${gesteDuClientCoupe('ouverture')}`
+          : pourLEspace('client', `Le document s’est ouvert, mais ton ouverture n’a pas pu se dater : ${messageErreur(error, 'refus de la base.')}`))
       }
     } finally {
       await relire(dossierId)
