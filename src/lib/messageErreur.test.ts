@@ -76,7 +76,7 @@ describe('messageErreur devant une connexion coupée ou un morceau non chargé',
   })
   it('un morceau de l’application non chargé a sa phrase, impersonnelle', () => {
     for (const e of [
-      new TypeError('Failed to fetch dynamically imported module: https://compta.jdarnis.fr/assets/pdf-lib-abc.js'),
+      new TypeError('Failed to fetch dynamically imported module: https://exemple.test/assets/pdf-lib-abc.js'),
       new TypeError('Importing a module script failed.'), new TypeError('error loading dynamically imported module'),
     ]) expect(messageErreur(e, 'repli')).toBe(MORCEAU_NON_CHARGE)
     expect(MORCEAU_NON_CHARGE).not.toMatch(PERSONNEL)

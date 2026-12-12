@@ -1,3 +1,4 @@
+import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { describe, expect, it, vi } from 'vitest'
 import { scinderLeMotif } from './motifAuClient'
 import { lireLesSituationsDuClient } from './situationsPublieesLecture'
@@ -20,6 +21,6 @@ describe('la lecture des situations du client', () => {
     if (lecture.etat !== 'echec') throw new Error('attendu echec')
     const { phrase, technique } = scinderLeMotif(lecture.motif)
     expect(phrase).toBe('tes comptes n’ont pas pu être lus')
-    expect(technique).toBe('Failed to fetch')
+    expect(technique).toBe(COUPURE_AVANT_LA_REPONSE)
   })
 })
