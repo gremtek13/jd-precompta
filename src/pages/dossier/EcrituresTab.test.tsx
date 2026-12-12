@@ -599,6 +599,16 @@ describe('EcrituresTab — l’écriture d’acquisition d’un bien', () => {
     await screen.findByText(/1 pièce validée attend son paiement : rien ne s’écrit pour elle/)
     expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).hasAttribute('disabled')).toBe(true)
     expect(faux.insertions).toHaveLength(0)
+    // Grisé parce que rien n'est à écrire : la raison se dit à côté du bouton (et dans son title).
+    expect((await screen.findByTestId('raison-generation-grisee')).textContent).toMatch(/Aucune pièce validée n’attend d’écriture/)
+    expect(screen.getByRole('button', { name: /Générer les écritures manquantes/ }).getAttribute('title')).toMatch(/Aucune pièce validée n’attend d’écriture/)
+  })
+
+  it('ne dit aucune raison quand le bouton est actif', async () => {
+    poser({ pieces: [facture()], immobilisations: [BIEN], natures_immobilisation: [NATURE], lignes_bancaires: [paiement()] })
+    monter(true)
+    await screen.findByRole('button', { name: /Générer les écritures manquantes \(1\)/ })
+    expect(screen.queryByTestId('raison-generation-grisee')).toBeNull()
   })
 
   it('génère l’acquisition d’un bien sans catégorie, et ne le compte pas parmi les pièces sans catégorie', async () => {
@@ -1483,7 +1493,7 @@ describe('EcrituresTab — les soldes reportés ouvrent l’exercice qui suit un
     poser({ pieces: [piece()], ecritures_brouillon: [ecriture({ id: 'f1', ...FIGE_2025 }), ecriture({ id: 'f2', compte: '512000', sens: 'credit', ...FIGE_2025, compte_lib: 'Banque' })], soldes_reportes: REPORT })
     monter(false, TRESORERIE, 2025, [2025])
 
-    await screen.findByText(/2 validées/)
+    await screen.findByText(/2 lignes validées/)
     expect(screen.queryAllByText(/soldes reportés|n’a pas encore d’ouverture/)).toHaveLength(0)
     await act(async () => { screen.getByRole('button', { name: 'Exporter FEC 2025 (validé)' }).click() })
     expect(telecharge.fichiers[0].contenu).not.toContain('\nAN\t')
@@ -1649,7 +1659,7 @@ describe('EcrituresTab — ce qu’un exercice validé a figé ne se compare plu
     poser(jeu())
     monter(false, TRESORERIE, 2025, [2025])
     // Une écriture validée n'est plus « proposée » : le compte le dit, et chaque ligne le porte.
-    await screen.findByText(/0 ligne proposée — 8 validées/)
+    await screen.findByText(/0 ligne proposée \(non validée\) — 8 lignes validées/)
     expect(screen.getAllByText('validée')).toHaveLength(8)
     for (const panneau of PANNEAUX) expect(screen.queryByText(panneau)).toBeNull()
   })
@@ -1820,7 +1830,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
     })
     monter(false, TRESORERIE, 2025, [2025])
     // Le bouton paraît avant la fin de la lecture, grisé : l'ancre est ce que la lecture apporte.
-    await screen.findByText(/0 ligne proposée — 2 validées/)
+    await screen.findByText(/0 ligne proposée \(non validée\) — 2 lignes validées/)
     await act(async () => { screen.getByRole('button', { name: 'Exporter FEC 2025 (validé)' }).click() })
     const contenu = telecharge.fichiers[0].contenu
     expect(contenu).toContain('AC00007')
@@ -1847,7 +1857,7 @@ describe('EcrituresTab — les gestes sur un exercice validé', () => {
       ],
     })
     monter(false, ENGAGEMENT, 2025, [2025])
-    await screen.findByText(/2 validées/)
+    await screen.findByText(/2 lignes validées/)
     await act(async () => { screen.getByRole('button', { name: 'Exporter FEC 2025 (validé)' }).click() })
     const lignes = telecharge.fichiers[0].contenu.split('\r\n').map((l) => l.split('\t'))
     expect(lignes.filter((r) => r[4] === '401000').map((r) => [r[2], r[13], r[14]])).toEqual([['AC00001', 'A', '20260109']])
@@ -3404,7 +3414,7 @@ describe('EcrituresTab — les mouvements écrits sur un compte de bilan', () =>
       ecritures_brouillon: ecrituresDu(900).map((e) => ({ ...e, statut: 'validee' })),
     })
     monter(false, TRESORERIE, 2025, [2025])
-    await screen.findByText(/0 ligne proposée — 2 validées/)
+    await screen.findByText(/0 ligne proposée \(non validée\) — 2 lignes validées/)
     expect(screen.queryByText('Mouvements écrits sur un compte de bilan à réécrire')).toBeNull()
   })
 })
@@ -3619,7 +3629,7 @@ describe('EcrituresTab — la TVA liquidée et payée', () => {
       ecritures_brouillon: [...liquidation(80), ...paiement(70)].map((e) => ({ ...e, statut: 'validee' })),
     })
     monter(true, TRESORERIE, 2025, [2025])
-    await screen.findByText(/0 ligne proposée — 6 validées/)
+    await screen.findByText(/0 ligne proposée \(non validée\) — 6 lignes validées/)
     expect(screen.queryByText('Liquidations de TVA à réécrire')).toBeNull()
     expect(screen.queryByText('Paiements de TVA à réécrire')).toBeNull()
   })
