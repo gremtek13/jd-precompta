@@ -194,4 +194,12 @@ describe('« Voir » dans « Mes pièces »', () => {
     expect(screen.queryByText(/FOURNISSEUR/)).toBeNull()
     expect(screen.getAllByRole('button', { name: /^Voir le fichier / })).toHaveLength(3)
   })
+
+  // RELECTURE DU 12/12/2026 : le nom d'un envoi (« IMG_20261212_… » d'un téléphone, sans espace) n'avait pas `.nom-fichier`, et
+  // élargissait la ligne repliée au lieu de passer à la ligne.
+  it('le nom de chaque envoi porte `.nom-fichier`', async () => {
+    await monter()
+    const ligne = voir('facture.pdf').closest('tr') as HTMLElement
+    expect(ligne.querySelector('td[data-libelle="Fichier"]')?.classList.contains('nom-fichier')).toBe(true)
+  })
 })

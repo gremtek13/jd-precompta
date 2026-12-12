@@ -237,7 +237,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
   // **Elle n'écrit QUE le texte** — un document n'a ni date, ni tiers, ni montant, ni statut en base,
   // donc il n'y a rien d'autre à écrire et rien à détruire (voir lib/relectureDocuments.ts).
   async function relireDocumentsSansTexte() {
-    if (documentsSansTexte.length === 0 || relectureEnCours.current || presenceTexteIncertaine) return
+    if (documentsSansTexte.length === 0 || relectureEnCours.current || presenceTexteIncertaine || lectureIncomplete !== null) return
     if (!window.confirm(
       `Relancer la lecture automatique sur ${accorder(documentsSansTexte.length, 'document')} ?\n\n` +
       `Elle archive le texte lu, pour l'afficher ensuite sous « texte lu » sur chaque ligne.\n` +
@@ -427,8 +427,30 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     const { data, error } = await supabase.from('documents_divers').delete().eq('id', doc.id).select('id').maybeSingle()
     if (error) return messageDUneSuppressionRetenue(error) ?? messageErreur(error, 'suppression refusée par la base')
     if (!data) return AUCUNE_LIGNE_SUPPRIMEE
+    // LE FICHIER D'UN DOCUMENT PEUT ÊTRE AUSSI CELUI D'UNE PIÈCE (relecture du 12/12/2026) : « C'est une facture » crée la
+    // pièce sur le MÊME chemin, puis retire le document ; quand ce retrait échoue, ou que le texte lu ne se rattache pas,
+    // l'écran dit « retirez-le à la main » — et ce geste retirait le fichier de la pièce née, qui ne s'ouvrait plus. Le
+    // fichier ne part donc que si aucune pièce du dossier ne le désigne encore, compté par la base ; un compte illisible le
+    // garde (un fichier sans ligne part avec le dossier ; une pièce sans fichier ne se répare pas).
+    if (await fichierPartageParUnePiece(doc.storage_path)) return null
     await retirerFichiers('pieces', [doc.storage_path], 'DocumentsTab', dossierId)
     return null
+  }
+
+  /** Une pièce du dossier désigne-t-elle encore ce chemin ? `true` aussi quand la base ne le dit pas : le fichier reste. */
+  async function fichierPartageParUnePiece(chemin: string): Promise<boolean> {
+    try {
+      const { count, error } = await supabase.from('pieces').select('id', { count: 'exact', head: true })
+        .eq('dossier_id', dossierId).eq('storage_path', chemin)
+      if (error || typeof count !== 'number') {
+        console.error('[DocumentsTab] les pièces qui désignent le fichier n’ont pas pu être comptées : le fichier reste au stockage.', messageErreur(error, 'compte absent'))
+        return true
+      }
+      return count > 0
+    } catch (erreur) {
+      console.error('[DocumentsTab] les pièces qui désignent le fichier n’ont pas pu être comptées : le fichier reste au stockage.', messageErreur(erreur, 'compte refusé'))
+      return true
+    }
   }
 
   async function supprimer(doc: DocumentDivers) {
@@ -559,7 +581,14 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
     }
     conversionsEnCours.current.add(doc.id)
     try {
-      const { data: userData } = await supabase.auth.getUser()
+      // La session relue d'abord (relecture du 12/12/2026) : sans elle, `userData.user!.id` levait dans le gestionnaire du clic,
+      // et rien ne se disait.
+      const { data: userData, error: erreurSession } = await supabase.auth.getUser()
+      const utilisateur = userData?.user ?? null
+      if (erreurSession || utilisateur === null) {
+        setError('« C’est une facture » n’a rien créé : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez.')
+        return
+      }
       // Le texte est lu AVANT toute suppression : il est rattaché au document, et la suppression de
       // celui-ci l'emporterait en cascade. C'est précisément ce qui a fait perdre leur texte aux trois
       // SNIR du dossier de test quand ils ont été déplacés vers Documents.
@@ -576,7 +605,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
 
       const { data: piece, error: insertError } = await supabase.from('pieces').insert({
         dossier_id: dossierId,
-        uploaded_by: userData.user!.id,
+        uploaded_by: utilisateur.id,
         storage_path: doc.storage_path,
         nom_fichier: doc.nom_fichier,
         sous_dossier_id: doc.sous_dossier_id,
@@ -642,7 +671,7 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
       <details className="muted" style={{ marginBottom: 20 }}>
         <summary style={{ cursor: 'pointer' }}>En savoir plus</summary>
         <p style={{ marginTop: 6, marginBottom: 0 }}>
-          Reclassez ou convertis en justificatif si le tri automatique s'est trompé ; un appel de
+          Reclassez ou convertissez en justificatif si le tri automatique s'est trompé ; un appel de
           cotisation se rattache à une échéance depuis l'onglet Cotisations.
         </p>
       </details>
@@ -676,7 +705,9 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
           )}
         </div>
         <div style={{ display: 'flex', gap: 8 }}>
-          {documentsSansTexte.length > 0 && !presenceTexteIncertaine && (
+          {/* Sur une liste lue en partie, la relecture facturée ne s'offre pas (relecture du 12/12/2026) : son nombre ne serait
+              pas celui du dossier, et une lecture partielle ne commande aucune écriture. */}
+          {documentsSansTexte.length > 0 && !presenceTexteIncertaine && lectureIncomplete === null && (
             <button
               className="btn btn-outline btn-sm"
               disabled={relecture !== null}
@@ -764,7 +795,10 @@ export default function DocumentsTab({ dossierId, ficheDemandee = null, onFicheD
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : filtered.length === 0 ? (
           <div className="empty-state">
-            {recherche.trim() ? `Aucun document ne correspond à « ${recherche.trim()} ».` : 'Aucun document.'}
+            {/* Le vide ne se dit que d'une liste lue en entier (relecture du 12/12/2026) : lue en partie, rien n'affirme
+                qu'aucun document ne réponde aux filtres. */}
+            {lectureIncomplete !== null ? 'Aucun document ne s’affiche : la liste du dossier n’a pas été lue en entier. Rechargez la page.'
+              : recherche.trim() ? `Aucun document ne correspond à « ${recherche.trim()} ».` : 'Aucun document.'}
           </div>
         ) : (
           <div className="tableau-adaptable">

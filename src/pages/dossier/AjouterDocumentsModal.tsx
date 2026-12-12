@@ -125,7 +125,15 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
     setErreur(null)
     try {
       const hashsConnus = await chargerHashsExistants(dossierId)
-      const { data: userData } = await supabase.auth.getUser()
+      // La session relue AVANT la boucle (relecture du 12/12/2026) : sans elle, `userData.user!.id` levait pour chaque
+      // fichier, et chaque ligne disait en anglais « Cannot read properties of null ».
+      const { data: userData, error: erreurSession } = await supabase.auth.getUser()
+      const utilisateur = userData?.user ?? null
+      if (erreurSession || utilisateur === null) {
+        setErreur('L’import n’a pas démarré : votre session n’a pas pu être relue. Reconnectez-vous, puis recommencez — aucun '
+          + 'fichier n’a été envoyé et rien n’a été créé.')
+        return
+      }
 
       for (let i = 0; i < fichiers.length; i++) {
         try {
@@ -134,7 +142,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
             file: fichiers[i].file,
             sousDossierId: sousDossierId || null,
             hashsConnus,
-            userId: userData.user!.id,
+            userId: utilisateur.id,
             onProgress: (phase) => setStatutFichier(i, phase),
           })
           setStatutFichier(i, resultat.aCompleter ? 'a_completer' : resultat.statut, resultat.message)
@@ -144,7 +152,8 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
       }
       setDone(true)
     } catch (err) {
-      setErreur(messageErreur(err, "L'import n'a pas pu démarrer."))
+      setErreur(`${messageErreur(err, "L'import n'a pas pu démarrer.")} Aucun fichier n'a été importé et rien n'a été créé : seule `
+        + 'la lecture des empreintes déjà connues a échoué, avant le premier dépôt. Réessayez.')
     } finally {
       importEnCours.current = false
       setRunning(false)
@@ -227,7 +236,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
                 <tbody>
                   {fichiers.map((f, i) => (
                     <tr key={i}>
-                      <td data-libelle="Fichier">{f.file.name}</td>
+                      <td data-libelle="Fichier" className="nom-fichier">{f.file.name}</td>
                       <td data-libelle="Statut">
                         {f.statut === 'attente' && (
                           <span className="muted">
@@ -255,10 +264,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
         )}
 
         {erreur && (
-          <p className="error-text" style={{ marginTop: 12 }}>
-            {erreur} Aucun fichier n'a été importé et rien n'a été créé : seule la lecture des
-            empreintes déjà connues a échoué, avant le premier dépôt. Réessayez.
-          </p>
+          <p className="error-text" style={{ marginTop: 12 }}>{erreur}</p>
         )}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>

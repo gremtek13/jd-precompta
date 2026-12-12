@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FICHIER_INDISPONIBLE } from '../lib/ouvertureDeMesPieces'
 import ClientDocuments from './ClientDocuments'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { SANS_LA_CASE_DOCUMENTS, type DocumentDuCabinet } from '../lib/documentsEtDemandesVue'
@@ -32,7 +33,8 @@ vi.mock('../lib/apercu', () => ({
   ouvrirApercu: (seau: string, chemin: string) => {
     faux.ouvertures.push({ seau, chemin })
     return new Promise((r) => {
-      faux.retenir.push(() => r(faux.ouvre ? { ok: true } : { ok: false, message: 'L’ouverture a été bloquée par le navigateur.' }))
+      faux.retenir.push(() => r(faux.ouvre ? { ok: true }
+        : { ok: false, cause: 'lien', message: 'Le lien d’ouverture n’a pas pu être créé (permission denied for bucket documents-cabinet).' }))
     })
   },
 }))
@@ -96,7 +98,10 @@ describe('« Mes documents »', () => {
     render(<ClientDocuments />)
     fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir' }))
     await act(async () => { faux.retenir.forEach((r) => r()) })
-    expect(await screen.findByText('L’ouverture a été bloquée par le navigateur.')).toBeTruthy()
+    // Relecture du 12/12/2026 : la phrase dite au client se tire de la CAUSE (lib/ouvertureDeMesPieces.ts, comme « Mes
+    // pièces »), jamais de la phrase du cabinet, technique et vouvoyée.
+    expect(await screen.findByText(FICHIER_INDISPONIBLE)).toBeTruthy()
+    expect(screen.queryByText(/permission denied|lien d’ouverture/)).toBeNull()
     expect(faux.appels).toHaveLength(0)
   })
 })

@@ -5,6 +5,7 @@ import { supabase } from '../lib/supabase'
 import { messageErreur } from '../lib/messageErreur'
 import { formatDate } from '../lib/format'
 import { ouvrirApercu } from '../lib/apercu'
+import { motDuRefus } from '../lib/ouvertureDeMesPieces'
 import { pourLEspace } from '../lib/espaceVentes'
 import {
   natureDite, PRESENTATION_DE_MES_DOCUMENTS, SANS_LA_CASE_DOCUMENTS, type DocumentDuCabinet,
@@ -54,7 +55,9 @@ export default function ClientDocuments() {
     try {
       const ouvert = await ouvrirApercu('documents-cabinet', document.chemin, 300, dossierId)
       if (!ouvert.ok) {
-        setMessage(ouvert.message)
+        // D'après la CAUSE, comme « Mes pièces » (relecture du 12/12/2026) : la phrase d'`ouvrirApercu` est celle du cabinet,
+        // vouvoyée, et porte le refus technique du stockage.
+        setMessage(motDuRefus(ouvert.cause))
         return
       }
       const { error } = await supabase.rpc('marquer_document_lu', { p_document_id: document.id })

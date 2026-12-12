@@ -65,7 +65,9 @@ export async function ouvrirApercu(seau: string, chemin: string, validiteSeconde
       ok: false,
       cause: 'bloquee',
       message: "L'ouverture a été bloquée par le navigateur (fenêtre surgissante refusée). "
-        + 'Autorise les fenêtres surgissantes pour ce site, puis réessaie — le fichier, lui, est bien là.',
+        // Une phrase du cabinet, qui se vouvoie (relecture du 12/12/2026) ; le client a la sienne, tirée de la cause
+        // (lib/ouvertureDeMesPieces.ts).
+        + 'Autorisez les fenêtres surgissantes pour ce site, puis réessayez — le fichier, lui, est bien là.',
     }
   }
   // Coupe la référence de la page ouverte vers celle-ci. Équivaut à `noopener`, sans en avoir
