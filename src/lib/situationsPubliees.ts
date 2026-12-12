@@ -221,6 +221,11 @@ export const REFUS_DE_L_ECRAN = {
     + 'retire avant leur relecture.',
 } as const
 
+/** Le refus de publier une situation calculée sur des lectures qui ne sont pas entières (relecture adverse du 12/12/2026). */
+export function refusDeLaLectureDeLaSituation(motif: string): string {
+  return `La situation ne repose pas sur des lectures entières (${motif}) : rien ne se publie avant leur relecture.`
+}
+
 /** La situation EN COURS publiée à cette date, s'il y en a une : « Publier » devient « Remplacer ». */
 export function situationEnCoursA(lignes: readonly SituationPubliee[], arreteeAu: string): SituationPubliee | null {
   return situationsEnCours(lignes).find((l) => l.arretee_au === arreteeAu) ?? null

@@ -10,6 +10,7 @@ import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { motifDeLaLecture } from '../../lib/motifAuClient'
 import { ajouterMois, anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
@@ -73,6 +74,15 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // Les banques du dossier (MCB5) : la composition des ventes facturées écrit la jambe de banque au 512 du mouvement.
   const { banques, relireLesComptes } = useBanquesDuDossier(dossierId, plan)
   const [emprunts, setEmprunts] = useState<Emprunt[]>([])
+  // LE VIDE EST UNE AFFIRMATION (relecture adverse du 12/12/2026) : une lecture des emprunts refusée ou partielle disait « Aucun
+  // emprunt enregistré » et « 0,00 € » de mensualités et de capital restant dû, sur le document qu'on présente à une banque, sous
+  // un bandeau commun aux neuf lectures. Non nul, le motif : la liste le dit, les tuiles disent « — ». De même la trésorerie, sur
+  // des écritures de banque lues en partie.
+  const [empruntsIncomplets, setEmpruntsIncomplets] = useState<string | null>(null)
+  const [banqueIncomplete, setBanqueIncomplete] = useState<string | null>(null)
+  // UN EMPRUNT PARTI SANS RÉPONSE (connexion coupée) : la fenêtre se ferme, la liste se relit, et l'onglet dit que l'emprunt est
+  // peut-être enregistré — rouverte sur sa saisie, la fenêtre aurait laissé renvoyer une création que la base ne dédoublonne pas.
+  const [avisDesEmprunts, setAvisDesEmprunts] = useState<string | null>(null)
   const [lectureIncomplete, setLectureIncomplete] = useState<string | null>(null)
   const [piecesValidees, setPiecesValidees] = useState<Piece[]>([])
   const [categories, setCategories] = useState<Categorie[]>([])
@@ -234,6 +244,8 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
     setLectureSourcesVentes(sourcesLues)
     setLectureCaisse(caisseLue)
     setEmprunts(lectureEmprunts.lignes)
+    setEmpruntsIncomplets(lectureEmprunts.complete ? null : (lectureEmprunts.motif ?? 'lecture incomplète'))
+    setBanqueIncomplete(lectureBanque.complete ? null : (lectureBanque.motif ?? 'lecture incomplète'))
     setPiecesValidees(lecturePieces.lignes)
     setCategories(lectureCategories.lignes)
     setImmobilisations(lectureImmobilisations.lignes)
@@ -444,7 +456,10 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
       <div className="cartes-de-chiffres">
         <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Trésorerie actuelle (banque)</span>
-          <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(soldeBanque)}</strong>
+          <strong style={{ fontSize: '1.3rem' }}>{loading || banqueIncomplete !== null ? '—' : formatMoney(soldeBanque)}</strong>
+          {!loading && banqueIncomplete !== null && (
+            <span className="muted" style={{ display: 'block', fontSize: '0.78rem' }}>Les écritures de banque n’ont pas pu être lues en entier.</span>
+          )}
           {!loading && ouverture && (
             <span className="muted" style={{ display: 'block', fontSize: '0.78rem' }}>
               Depuis l’ouverture du {formatDate(ouverture.date)} (à-nouveaux).
@@ -454,11 +469,11 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Mensualités en cours (total)</span>
           {/* Comme la trésorerie : avant la lecture des emprunts, « 0,00 € » se disait d'un dossier qui en rembourse peut-être. */}
-          <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(Math.round(mensualiteTotale * 100) / 100)}</strong>
+          <strong style={{ fontSize: '1.3rem' }}>{loading || empruntsIncomplets !== null ? '—' : formatMoney(Math.round(mensualiteTotale * 100) / 100)}</strong>
         </div>
         <div className="card">
           <span className="muted" style={{ display: 'block', fontSize: '0.85rem' }}>Capital restant dû (total)</span>
-          <strong style={{ fontSize: '1.3rem' }}>{loading ? '—' : formatMoney(Math.round(capitalRestantTotal * 100) / 100)}</strong>
+          <strong style={{ fontSize: '1.3rem' }}>{loading || empruntsIncomplets !== null ? '—' : formatMoney(Math.round(capitalRestantTotal * 100) / 100)}</strong>
         </div>
       </div>
 
@@ -540,8 +555,9 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
 
       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14, flexWrap: 'wrap', gap: 10 }}>
         <h3 style={{ margin: 0 }}>Emprunts</h3>
-        <button className="btn btn-primary btn-sm" onClick={() => setEditing('new')}>+ Nouvel emprunt</button>
+        <button className="btn btn-primary btn-sm" onClick={() => { setAvisDesEmprunts(null); setEditing('new') }}>+ Nouvel emprunt</button>
       </div>
+      {avisDesEmprunts && <p className="error-text" role="status">{avisDesEmprunts}</p>}
       {/* FRA-066 (comparaison n° 8) : les intérêts de l'emprunt d'un local en construction, en trésorerie
           (BOI-BNC-BASE-40-60-70, § 50 ; lib/interetsDUnLocalEnConstruction.ts). */}
       {phraseDesInteretsDUnLocalEnConstruction(modeComptable) && (
@@ -556,7 +572,9 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
         {loading ? (
           <p className="muted" style={{ padding: 20 }}>Chargement…</p>
         ) : emprunts.length === 0 ? (
-          <div className="empty-state">Aucun emprunt enregistré.</div>
+          <div className="empty-state">
+            {empruntsIncomplets !== null ? `Les emprunts n’ont pas pu être lus (${empruntsIncomplets}) : rechargez la page.` : 'Aucun emprunt enregistré.'}
+          </div>
         ) : (
           <div className="tableau-adaptable">
             <table className="table-empilable table-empilable-en-carte">
@@ -583,7 +601,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
                       <td data-libelle="Restant dû">{formatMoney(restant)}</td>
                       <td className="td-actions">
                         <button className="btn btn-outline btn-sm" onClick={() => setEcheancierDe(e)}>Échéancier</button>
-                        <button className="btn btn-outline btn-sm" onClick={() => setEditing(e)}>Modifier</button>
+                        <button className="btn btn-outline btn-sm" onClick={() => { setAvisDesEmprunts(null); setEditing(e) }}>Modifier</button>
                         <button className="btn btn-danger btn-sm" onClick={() => supprimer(e)}>Supprimer</button>
                       </td>
                     </tr>
@@ -602,6 +620,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           rapprochements={editing === 'new' ? [] : rapprochementsDe(editing)}
           onClose={() => setEditing(null)}
           onSaved={load}
+          onReponsePerdue={(avis) => { setAvisDesEmprunts(avis); setEditing(null); load() }}
         />
       )}
 
@@ -628,6 +647,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           cotisations={cotisationsDatees}
           lignesBanque={lignesBanque}
           ouverture={ouverture}
+          lectureIncomplete={lectureIncomplete ?? ouvertureIncomplete}
           onClose={() => setSituationOuverte(false)}
         />
       )}
@@ -676,6 +696,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
           remboursementsTvaEcartes={remboursementsTvaEcartes}
           capitalRestantTotal={capitalRestantTotal}
           mensualiteTotale={mensualiteTotale}
+          lectureIncomplete={lectureIncomplete}
           onClose={() => setDettesOuvertes(false)}
         />
       )}
@@ -710,7 +731,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   )
 }
 
-function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, onClose }: {
+function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisationsDatees, cotisationsAPayer, emprunts, lignesDuRythme, deblocagesEcartes, mouvementsDeBilanEcartes, remboursementsTvaEcartes, capitalRestantTotal, mensualiteTotale, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, lectureIncomplete, onClose }: {
   ecrituresLibres: EcrituresLibresDesExports
   partsPersonnelles: PartsPersonnelles
   assujettiTva: boolean; modeComptable: ModeComptable; piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
@@ -718,7 +739,10 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
   // Les échéances datées au paiement pour la CAF ; celles que rien ne paie encore pour l'échéancier.
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisationsDatees: readonly CotisationComptee[]; cotisationsAPayer: CotisationDeclaree[]
   emprunts: Emprunt[]; lignesDuRythme: LigneBanque[]; deblocagesEcartes: number; mouvementsDeBilanEcartes: number; remboursementsTvaEcartes: number
-  capitalRestantTotal: number; mensualiteTotale: number; onClose: () => void
+  capitalRestantTotal: number; mensualiteTotale: number
+  // Le motif d'une lecture incomplète : la fenêtre recouvre le bandeau de l'onglet, elle le redit (relecture adverse du 12/12/2026).
+  lectureIncomplete: string | null
+  onClose: () => void
 }) {
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
@@ -756,6 +780,7 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-dettes-ratios" style={{ width: 'min(640px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-dettes-ratios" style={{ marginTop: 0 }}>Dettes & ratios bancaires</h2>
+        <BandeauLecturePartielle quoi="Les données du dossier bancaire" motif={lectureIncomplete} consequence={CONSEQUENCE_DANS_LA_FENETRE} />
 
         <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', marginBottom: 8 }}>
           <div className="card" style={{ flex: '1 1 170px' }}>
@@ -868,6 +893,7 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-plan-tresorerie" style={{ width: 'min(680px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-plan-tresorerie" style={{ marginTop: 0 }}>Plan de trésorerie</h2>
+        <BandeauLecturePartielle quoi="Les données du dossier bancaire" motif={lectureDuPlan} consequence={CONSEQUENCE_DANS_LA_FENETRE} />
         <div className="field-row">
           <div className="field">
             <label htmlFor="tr-historique">Moyenne calculée sur (mois)</label>
@@ -965,13 +991,16 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   )
 }
 
-function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, lignesBanque, ouverture, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, onClose }: {
+function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, piecesValidees, paiements, partsReleve, categories, immobilisations, cotisations, lignesBanque, ouverture, ventesFacturees, recettesDeCaisse, plan, ecrituresDesVentes, ecrituresLibres, partsPersonnelles, lectureIncomplete, onClose }: {
   ecrituresLibres: EcrituresLibresDesExports
   partsPersonnelles: PartsPersonnelles
   dossierId: string; assujettiTva: boolean; modeComptable: ModeComptable; piecesValidees: Piece[]; paiements: PaiementsDesPieces; partsReleve: PartDuReleve[]
   ventesFacturees: VentesFacturees; recettesDeCaisse: RecettesDeCaisse; plan: PlanComptable; ecrituresDesVentes: EcrituresDesVentesDeLa2035
   categories: Categorie[]; immobilisations: Immobilisation[]; cotisations: readonly CotisationComptee[]
-  lignesBanque: LigneBanque[]; ouverture: OuvertureBanque | null; onClose: () => void
+  lignesBanque: LigneBanque[]; ouverture: OuvertureBanque | null
+  // Le motif d'une lecture incomplète (ou des à-nouveaux) : la fenêtre le redit, et rien ne se publie au client sur lui.
+  lectureIncomplete: string | null
+  onClose: () => void
 }) {
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
@@ -991,6 +1020,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-situation-intermediaire" style={{ width: 'min(600px, 92vw)', maxHeight: '90vh', overflowY: 'auto' }}>
         <h2 id="fenetre-situation-intermediaire" style={{ marginTop: 0 }}>Situation intermédiaire</h2>
+        <BandeauLecturePartielle quoi="Les données du dossier bancaire" motif={lectureIncomplete} consequence={CONSEQUENCE_DANS_LA_FENETRE} />
         <div className="field" style={{ maxWidth: 220 }}>
           <label htmlFor="situ-date">À la date du</label>
           <input id="situ-date" type="date" value={dateFin} onChange={(e) => setDateFin(e.target.value)} />
@@ -1046,7 +1076,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
             à la même date, et sur la même période de l'exercice précédent. */}
         {SITUATIONS_PUBLIEES_EXPORTEES && (
           <SituationsPubliees
-            dossierId={dossierId} arreteeAu={dateFin} assujettiTva={assujettiTva}
+            dossierId={dossierId} arreteeAu={dateFin} assujettiTva={assujettiTva} lectureDeLaSituation={lectureIncomplete}
             calculer={(debut, fin) => calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, debut, fin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)}
           />
         )}
@@ -1317,8 +1347,10 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
 // cabinet a validé sur le tableau de la banque, gardé sur le mouvement : modifier l'emprunt ne le change
 // pas, seul l'échéancier PROPOSÉ pour les suivantes suit. Une durée plus courte que le numéro d'une
 // échéance rapprochée ferait désigner une échéance qui n'existe plus : elle est refusée.
-function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved }: {
+function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved, onReponsePerdue }: {
   dossierId: string; emprunt: Emprunt | null; rapprochements: LigneBancaire[]; onClose: () => void; onSaved: () => void
+  // L'envoi parti sans réponse (connexion coupée) : l'onglet ferme la fenêtre, relit la liste et dit la phrase.
+  onReponsePerdue: (avis: string) => void
 }) {
   const [nom, setNom] = useState(emprunt?.nom ?? '')
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
@@ -1381,6 +1413,11 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
         error = erreurCreation
       }
       if (error) {
+        const coupe = gesteDuCabinetCoupe(error, emprunt ? 'la modification de l’emprunt est peut-être enregistrée' : 'l’emprunt est peut-être enregistré')
+        if (coupe) {
+          onReponsePerdue(coupe)
+          return
+        }
         setErreur(messageErreur(error))
         return
       }
@@ -1502,6 +1539,9 @@ function EcheancierModal({ emprunt, rapprochements, onClose }: { emprunt: Emprun
     </div>
   )
 }
+
+// Ce que la fenêtre dit d'une lecture incomplète : elle recouvre le bandeau de l'onglet.
+const CONSEQUENCE_DANS_LA_FENETRE = 'Les chiffres de cette fenêtre portent donc sur une partie du dossier : rechargez la page avant de les présenter.'
 
 const overlayStyle: CSSProperties = {
   position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.35)',

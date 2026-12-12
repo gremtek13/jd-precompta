@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from './coupureDuReseau'
 import type { PrevisionnelBancaire } from './previsionnel'
 import type { ReferenceAnnuelle, ReferencePosteAnnuel, SourceReference } from './types'
 import { retenirLaVersionLue } from './versionLue'
@@ -68,16 +69,35 @@ export function posteLu(lus: readonly ReferencePosteAnnuel[], annee: number, pos
   return lus.find((r) => r.annee === annee && r.poste === poste) ?? null
 }
 
+// UNE RÉPONSE PERDUE SE RELIT (relecture adverse de l'Estimation et du Financement, 12/12/2026). Partie sans réponse (connexion
+// coupée), l'écriture a pu aboutir : l'écran disait la phrase commune, sans relire, et un second envoi, parti de la ligne d'avant,
+// se heurtait à la sienne (« a changé depuis sa lecture », d'une écriture qui était la sienne). `changee` demande la relecture ;
+// le message dit ce qui l'est peut-être, sans affirmer ni l'échec ni le succès.
+function refusDeLaCoupure(erreur: unknown, peutEtre: string): RefusDUnRepere | null {
+  return estUneCoupureDuReseau(erreur) ? { message: peutEtre, changee: true } : null
+}
+
+/** La phrase d'un repère ou d'un poste parti sans réponse : la liste se relit. */
+function coupureDeLaListe(erreur: unknown, peutEtre: string): string {
+  return gesteDuCabinetCoupe(erreur, peutEtre) ?? peutEtre
+}
+
+/** La phrase du prévisionnel parti sans réponse : il se relit, et se rouvre une fois le réseau revenu. */
+export const PREVISIONNEL_PEUT_ETRE_ENREGISTRE = `${CONNEXION_COUPEE_EN_TETE} avant la réponse : le prévisionnel est peut-être `
+  + 'enregistré. Rouvrez-le une fois le réseau revenu, avant de recommencer.'
+
 /** Le refus d'une insertion : une ligne de la même clé créée depuis la lecture (23505) se dit « changée depuis ». */
-function refusDeLInsertion(erreur: unknown, changeeDepuis: string, repli: string): RefusDUnRepere | null {
+function refusDeLInsertion(erreur: unknown, changeeDepuis: string, repli: string, peutEtre: string): RefusDUnRepere | null {
   if (!erreur) return null
+  const coupure = refusDeLaCoupure(erreur, peutEtre)
+  if (coupure) return coupure
   const doublon = typeof erreur === 'object' && (erreur as { code?: unknown }).code === '23505'
   return doublon ? { message: changeeDepuis, changee: true } : { message: messageErreur(erreur, repli), changee: false }
 }
 
 /** Le refus d'une mise à jour : son erreur, ou aucune ligne rendue — « changée depuis, ou refusée », jamais un succès. */
-function refusDeLaModification(ecrite: unknown, erreur: unknown, changeeDepuis: string, repli: string): RefusDUnRepere | null {
-  if (erreur) return { message: messageErreur(erreur, repli), changee: false }
+function refusDeLaModification(ecrite: unknown, erreur: unknown, changeeDepuis: string, repli: string, peutEtre: string): RefusDUnRepere | null {
+  if (erreur) return refusDeLaCoupure(erreur, peutEtre) ?? { message: messageErreur(erreur, repli), changee: false }
   return ecrite ? null : { message: changeeDepuis, changee: true }
 }
 
@@ -97,6 +117,7 @@ export async function enregistrerRepereAnnuel(
   lu: ReferenceAnnuelle | null,
 ): Promise<RefusDUnRepere | null> {
   const repli = 'Le repère n’a pas pu être enregistré.'
+  const peutEtre = (erreur: unknown) => coupureDeLaListe(erreur, `le repère de ${valeurs.annee} est peut-être enregistré`)
   if (lu) {
     // L'année est la clé de la ligne lue : elle ne se réécrit pas.
     const { annee: _annee, ...modification } = valeurs
@@ -105,10 +126,10 @@ export async function enregistrerRepereAnnuel(
       lu as unknown as Record<string, unknown>,
       COLONNES_RETENUES_DES_REPERES,
     ).select('id').maybeSingle()
-    return refusDeLaModification(ecrite, error, REPERE_CHANGE_DEPUIS, repli)
+    return refusDeLaModification(ecrite, error, REPERE_CHANGE_DEPUIS, repli, peutEtre(error))
   }
   const { error } = await supabase.from('references_annuelles').insert({ dossier_id: dossierId, ...valeurs })
-  return refusDeLInsertion(error, REPERE_CHANGE_DEPUIS, repli)
+  return refusDeLInsertion(error, REPERE_CHANGE_DEPUIS, repli, peutEtre(error))
 }
 
 /** Les colonnes d'un poste du détail d'une année. */
@@ -126,6 +147,7 @@ export async function enregistrerPosteAnnuel(
 ): Promise<RefusDUnRepere | null> {
   const repli = 'Le poste n’a pas pu être enregistré.'
   const changeeDepuis = posteChangeDepuis(valeurs.poste)
+  const peutEtre = (erreur: unknown) => coupureDeLaListe(erreur, `le poste « ${valeurs.poste} » de ${valeurs.annee} est peut-être enregistré`)
   if (lu) {
     // L'année et le libellé sont la clé de la ligne lue : seul le montant se réécrit.
     const { data: ecrite, error } = await retenirLaVersionLue(
@@ -133,10 +155,10 @@ export async function enregistrerPosteAnnuel(
       lu as unknown as Record<string, unknown>,
       COLONNES_RETENUES_DES_REPERES,
     ).select('id').maybeSingle()
-    return refusDeLaModification(ecrite, error, changeeDepuis, repli)
+    return refusDeLaModification(ecrite, error, changeeDepuis, repli, peutEtre(error))
   }
   const { error } = await supabase.from('references_postes_annuels').insert({ dossier_id: dossierId, ...valeurs })
-  return refusDeLInsertion(error, changeeDepuis, repli)
+  return refusDeLInsertion(error, changeeDepuis, repli, peutEtre(error))
 }
 
 /** L'issue du détail par poste calculé, enregistré poste par poste : combien sont écrits, et le premier refus, qui arrête la suite. */
@@ -188,8 +210,8 @@ export async function enregistrerPrevisionnel(
       lu as unknown as Record<string, unknown>,
       COLONNES_RETENUES_DES_REPERES,
     ).select('dossier_id').maybeSingle()
-    return refusDeLaModification(ecrite, error, PREVISIONNEL_CHANGE_DEPUIS, repli)
+    return refusDeLaModification(ecrite, error, PREVISIONNEL_CHANGE_DEPUIS, repli, PREVISIONNEL_PEUT_ETRE_ENREGISTRE)
   }
   const { error } = await supabase.from('previsionnels_bancaires').insert({ dossier_id: dossierId, ...valeurs })
-  return refusDeLInsertion(error, PREVISIONNEL_CHANGE_DEPUIS, repli)
+  return refusDeLInsertion(error, PREVISIONNEL_CHANGE_DEPUIS, repli, PREVISIONNEL_PEUT_ETRE_ENREGISTRE)
 }

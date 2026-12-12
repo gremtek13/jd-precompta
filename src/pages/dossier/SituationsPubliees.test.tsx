@@ -14,13 +14,15 @@ const faux = vi.hoisted(() => ({
   lectures: 0,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
+  // L'erreur que rend la prochaine fonction (une connexion coupée : le message du moteur, sur un objet nu).
+  erreur: null as unknown,
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: Record<string, unknown>) => {
       faux.appels.push({ nom, args })
-      return new Promise((r) => { faux.retenir.push(() => r({ data: {}, error: null })) })
+      return new Promise((r) => { faux.retenir.push(() => r({ data: faux.erreur ? null : {}, error: faux.erreur })) })
     },
   },
 }))
@@ -28,7 +30,7 @@ vi.mock('../../lib/situationsPublieesLecture', () => ({
   lireLesSituationsDuCabinet: () => { faux.lectures++; return faux.lecture ? Promise.resolve(faux.lecture) : new Promise(() => {}) },
 }))
 
-afterEach(() => { faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = [] })
+afterEach(() => { faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []; faux.erreur = null })
 
 const moteur = (debut: string, fin: string): SituationDuMoteur => ({
   periodeDebut: debut, periodeFin: fin, totauxParPoste: [['Recettes', 12500], ['Achats', -2300.5]], ventesFactureesEcartees: [],
@@ -51,14 +53,14 @@ const lecture = (lignes: SituationPubliee[], complete = true): LectureDuCabinet 
 
 describe('publier une situation (cabinet)', () => {
   it('rien n’est offert avant le retour de la lecture', () => {
-    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} calculer={calculer} />)
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     expect(screen.getByText('Chargement…')).toBeTruthy()
     expect(screen.queryByRole('button', { name: /Publier/ })).toBeNull()
   })
 
   it('la confirmation nomme ce qui part ; deux clics, un seul appel, le contenu tel qu’il part ; puis la relecture', async () => {
     faux.lecture = lecture([])
-    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} calculer={calculer} />)
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     expect(await screen.findByText('Aucune situation n’est publiée au client.')).toBeTruthy()
     fireEvent.click(screen.getByRole('button', { name: 'Publier cette situation' }))
     const fenetre = screen.getByRole('alertdialog')
@@ -80,7 +82,7 @@ describe('publier une situation (cabinet)', () => {
 
   it('à une date déjà publiée, « Remplacer » cite celle en cours ; « Retirer » passe par sa fonction', async () => {
     faux.lecture = lecture([publiee('p1', '2025-06-30')])
-    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} calculer={calculer} />)
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     fireEvent.click(await screen.findByRole('button', { name: 'Remplacer la situation du 30/06/2025' }))
     fireEvent.click(screen.getByRole('button', { name: 'Remplacer' }))
     expect(faux.appels[0].args.p_remplace_id).toBe('p1')
@@ -93,7 +95,7 @@ describe('publier une situation (cabinet)', () => {
 
   it('sans la comparaison, rien de N−1 ne part', async () => {
     faux.lecture = lecture([])
-    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} calculer={calculer} />)
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     fireEvent.click(await screen.findByLabelText('Joindre la même période de l’exercice précédent'))
     fireEvent.click(screen.getByRole('button', { name: 'Publier cette situation' }))
     expect(screen.getByRole('alertdialog').textContent).toContain('Sans la comparaison')
@@ -103,19 +105,45 @@ describe('publier une situation (cabinet)', () => {
 
   it('un assujetti, une lecture partielle ou une date à venir se refusent avant le clic, sans aucun geste', async () => {
     faux.lecture = lecture([])
-    const { unmount } = render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva calculer={calculer} />)
+    const { unmount } = render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva lectureDeLaSituation={null} calculer={calculer} />)
     expect(await screen.findByText(REFUS_DE_L_ECRAN.tvaAssujetti)).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Publier cette situation' }) as HTMLButtonElement).disabled).toBe(true)
     unmount()
     faux.lecture = lecture([publiee('p1', '2025-06-30')], false)
-    const second = render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} calculer={calculer} />)
+    const second = render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     expect(await screen.findByText(REFUS_DE_L_ECRAN.lecture)).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Retirer' })).toBeNull()
     expect((screen.getByRole('button', { name: /Publier|Remplacer/ }) as HTMLButtonElement).disabled).toBe(true)
     second.unmount()
     faux.lecture = lecture([])
-    render(<SituationsPubliees dossierId="d1" arreteeAu="2099-01-31" assujettiTva={false} calculer={calculer} />)
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2099-01-31" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
     expect(await screen.findByText(REFUS_SITUATION.dateAVenir)).toBeTruthy()
     expect(faux.appels).toHaveLength(0)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : sous la situation intermédiaire, la publication partait d'une situation calculée sur des
+  // pièces lues en partie (le bandeau de l'onglet recouvert par la fenêtre) — le client l'aurait lue telle quelle.
+  it('une situation calculée sur une lecture partielle ne se publie pas ; le retrait reste offert', async () => {
+    faux.lecture = lecture([publiee('p1', '2025-03-31')])
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation="500 lignes lues sur 900" calculer={calculer} />)
+    expect(await screen.findByText(/ne repose pas sur des lectures entières \(500 lignes lues sur 900\)/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Publier cette situation' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: 'Retirer' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // Et une réponse perdue (connexion coupée) disait « La situation n’a pas été publiée : La connexion… a peut-être abouti » :
+  // l'échec affirmé, contredit par la phrase qui suit.
+  it('une publication partie sans réponse ne se dit pas « pas publiée », et la liste se relit', async () => {
+    faux.lecture = lecture([])
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    render(<SituationsPubliees dossierId="d1" arreteeAu="2025-06-30" assujettiTva={false} lectureDeLaSituation={null} calculer={calculer} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Publier cette situation' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Publier' }))
+    const avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/s’est coupée avant la réponse/)
+    expect(alerte.textContent).not.toMatch(/n’a pas été publiée|Load failed/)
   })
 })

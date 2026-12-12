@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { messageErreur } from '../../lib/messageErreur'
+import { echecDuGeste } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import {
   composerLaSituation, confirmationDeLaPublication, contenuLu, confirmationDuRetrait, memeDateAnneePrecedente, montantDit,
-  REFUS_DE_L_ECRAN, REFUS_SITUATION, situationEnCoursA, situationsEnCoursTriees, STATUT_DIT,
+  REFUS_DE_L_ECRAN, REFUS_SITUATION, refusDeLaLectureDeLaSituation, situationEnCoursA, situationsEnCoursTriees, STATUT_DIT,
   type CompositionDeLaSituation, type ContenuDeLaSituation, type SituationDuMoteur, type SituationPubliee,
 } from '../../lib/situationsPubliees'
 import { lireLesSituationsDuCabinet, type LectureDuCabinet } from '../../lib/situationsPublieesLecture'
@@ -30,10 +30,16 @@ const DATE = /^\d{4}-\d{2}-\d{2}$/
 // Le résultat d'une situation publiée, ou « illisible » : jamais un chiffre deviné.
 const montantOuIllisible = (c: ContenuDeLaSituation | null) => (c === null ? 'illisible' : montantDit(c.resultat))
 
-export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva, calculer }: {
+export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva, lectureDeLaSituation, calculer }: {
   dossierId: string
   arreteeAu: string
   assujettiTva: boolean
+  /**
+   * Le motif d'une lecture incomplète des données dont la situation se calcule (relecture adverse du 12/12/2026), sinon nul :
+   * une situation calculée sur une partie des pièces a l'air d'une baisse d'activité, et, publiée, le client la lirait telle
+   * quelle. Non nul, rien ne se publie ; le retrait reste ouvert.
+   */
+  lectureDeLaSituation: string | null
   /** La situation intermédiaire d'une période : le même calcul que celui affiché au-dessus. */
   calculer: (debut: string, fin: string) => SituationDuMoteur
 }) {
@@ -86,6 +92,7 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
   }
   const refus = lue === null ? null
     : !entiere ? REFUS_DE_L_ECRAN.lecture
+      : lectureDeLaSituation !== null ? refusDeLaLectureDeLaSituation(lectureDeLaSituation)
       : assujettiTva ? REFUS_DE_L_ECRAN.tvaAssujetti
         : composition !== null && !composition.ok ? composition.refus : null
 
@@ -99,7 +106,8 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
         p_dossier_id: dossierId, p_arretee_au: contenu.periode.fin, p_contenu: contenu, p_remplace_id: aRemplacer?.id ?? null,
       })
       setMessage(error
-        ? { genre: 'erreur', texte: `La situation n’a pas été publiée : ${messageErreur(error, 'refus de la base.')}` }
+        // Partie sans réponse (connexion coupée), elle est peut-être publiée : la phrase de la coupure, et la relecture qui suit.
+        ? { genre: 'erreur', texte: echecDuGeste('La situation n’a pas été publiée', error, 'refus de la base.') }
         : { genre: 'ok', texte: `La situation arrêtée au ${formatDate(contenu.periode.fin)} est publiée au client.` })
     } finally {
       await relire()
@@ -117,7 +125,7 @@ export default function SituationsPubliees({ dossierId, arreteeAu, assujettiTva,
     try {
       const { error } = await supabase.rpc('retirer_situation', { p_situation_id: situation.id })
       setMessage(error
-        ? { genre: 'erreur', texte: `La situation n’a pas été retirée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: echecDuGeste('La situation n’a pas été retirée', error, 'refus de la base.') }
         : { genre: 'ok', texte: `La situation arrêtée au ${formatDate(situation.arretee_au)} est retirée.` })
     } finally {
       await relire()
