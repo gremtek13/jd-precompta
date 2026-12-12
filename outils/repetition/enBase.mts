@@ -29,7 +29,7 @@
 
 import { spawnSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
-import { randomBytes } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import type {
   ANouveau, Categorie, ControleReleveBancaire, SoldeReporte, CotisationDeclaree, EcritureBrouillon, Immobilisation,
   LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, VehiculeDossier, ExerciceValide,
@@ -91,6 +91,11 @@ import { categoriesCommunesDeLaSauvegarde, refusDesCategoriesCommunes } from '..
 import { SORTIES_ABSENTES } from '../../src/lib/sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from '../../src/lib/vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from '../../src/lib/partsPersonnellesDesMoteurs'
+import type { SortieEnBase } from '../../src/lib/sortieDImmobilisationEnBase'
+import { ecrituresAEnvoyer, etatDeLaSortieEcrite } from '../../src/lib/etatDeLaSortieEcrite'
+import { compteDeLaNature } from '../../src/lib/ecrituresDeLaSortie'
+import { ROLES_DE_LA_SORTIE } from '../../src/lib/rolesDeLaSortie'
+import { partDUsageMixte } from '../../src/lib/partNonDeductible'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -739,6 +744,71 @@ if (valide.ok) {
   }
 }
 
+// ── 12e. Les données des migrations 298 à 314, dans 2026 ouvert (sauf `--sans-neuves`) ────────────────────────────────────
+// Pour que la sauvegarde et la restauration qui suivent les portent : la sortie d'un bien et son écriture (301, 312 à 314), une
+// pièce à part personnelle (299, 308), une facture validée à remise de ligne (311), le journal des exports (298), les déductions
+// du médecin (300), une catégorie couverte par les 2 % (304), un véhicule aux frais réels (305), la case des seuils propres et deux
+// natures de recette, « taxable » comprise (307, 310), une note de frais qui dit au nom de qui est son justificatif (309). Les gestes
+// passent par les fonctions de l'application quand elle en a (sous le chef) ; la note de frais, que seul un accès client « Notes de
+// frais » saisit, et la case des seuils propres entrent par la porte de la restauration (le super-administrateur jetable de 13a,
+// créé ici). La facture est datée du 2 janvier : celle du 5 janvier (13d) suit dans la même série.
+const SUPER = `${RUN}-0000-4000-9000-000000000004`
+const AVEC_NEUVES = !args.includes('--sans-neuves')
+if (valide.ok && AVEC_NEUVES) {
+  const an = ANNEE + 1
+  const lu = lire()
+  const bien = lu.immobilisations.find((b) => b.piece_id !== null)!
+  const sortie: SortieEnBase = {
+    id: `${RUN}-0000-4000-8063-000000000001`, dossier_id: DOSSIER, immobilisation_id: bien.id, nature: 'cession', date_sortie: `${an}-06-30`,
+    prix: 500, quote_part_numerateur: 1, quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null,
+    exoneration_numerateur: null, exoneration_denominateur: null, modifiee_le: '',
+  }
+  const plan = { ...PLAN, ...Object.fromEntries(ROLES_DE_LA_SORTIE.map((r) => [r.role, r.compteDefaut])) } as typeof PLAN
+  const etatSortie = etatDeLaSortieEcrite({
+    sortie, bien, compteImmobilisation: compteDeLaNature(bien.nature_id, new Map(lu.natures.map((n) => [n.id, n]))), mode: MODELE.mode,
+    ouverture: OUVERTURE, aujourdhui: `${an}-12-31`, plan, lignesDesSorties: [], dotationsDuBien: [],
+  })
+  const lignesDeLaSortie = ecrituresAEnvoyer(etatSortie)
+  if (lignesDeLaSortie === null) throw new Error(`12e. la sortie ne se compose pas : ${JSON.stringify(etatSortie)}`)
+  const PIECE_A_PART = `${RUN}-0000-4000-8064-000000000001`
+  const CATEGORIE_DU_DOSSIER = `${RUN}-0000-4000-8067-000000000001`
+  const part = partDUsageMixte({ ttcCentimes: 10001, fraction: { numerateur: 70, denominateur: 100 } })
+  if (!part.ok) throw new Error('12e. la part ne se calcule pas')
+  const sha = (s: string) => createHash('sha256').update(s).digest('hex')
+  const recette = lu.categories.find((c) => c.dossier_id === null && c.compte_comptable === '706000')!
+  const gain = lu.categories.find((c) => c.dossier_id === null && c.compte_comptable === '758000')!
+  const charge = lu.categories.find((c) => c.dossier_id === null && c.compte_comptable === '616100')!
+  bilan('12e. les données des migrations 298 à 314', jouer([
+    { tag: 'sortie', corps: `insert into sorties_d_immobilisations (id, dossier_id, immobilisation_id, nature, date_sortie, prix, quote_part_numerateur, quote_part_denominateur, annees_sous_bareme) values ('${sortie.id}', '${DOSSIER}', '${bien.id}', 'cession', '${sortie.date_sortie}', ${sortie.prix}, 1, 1, '{}')` },
+    // La dotation du 31 décembre de l'année de la sortie, que 12b a écrite, se retire : l'écriture de la sortie la porte jusqu'à la veille.
+    { tag: `dotation ${an} du bien sorti retirée`, corps: `perform ecrire_dotation_amortissement('${bien.id}', ${an}, '[]'::jsonb)` },
+    { tag: 'écriture de la sortie', corps: `perform ecrire_sortie_d_immobilisation('${sortie.id}', ${js(lignesDeLaSortie)})` },
+    { tag: 'pièce à part', corps: `insert into pieces (id, dossier_id, uploaded_by, source, storage_path, nom_fichier, date_piece, tiers, montant_ttc, categorie_id, type_piece, statut) values ('${PIECE_A_PART}', '${DOSSIER}', '${CHEF}', 'upload', '${DOSSIER}/part.pdf', 'part.pdf', '${an}-02-10', 'Fournisseur mixte', 100.01, '${charge.id}', 'achat', 'validee')` },
+    { tag: 'part d’usage mixte', corps: `perform poser_part_d_usage_mixte('${PIECE_A_PART}', 70, 100, ${part.personnelleCentimes})` },
+    { tag: 'facture à remise', corps: `select x.numero into r from enregistrer_facture('${DOSSIER}', null, ${js({
+      type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier', date_emission: `${an}-01-02`, date_echeance: null, mentions_legales: mention,
+      emetteur_nom: `RÉPÉTITION ${RUN}`, emetteur_siret: null, emetteur_adresse: null, montant_ht: 110, montant_tva: 0, montant_ttc: 110, contact_id: null, nature_operation: 'services',
+    })}, ${js([{ designation: 'Séances', quantite: 2, prix_unitaire_ht: 60, taux_tva: 0, remise_centimes: 1000, remise_motif: 'Remise de fidélité' }])}, true) x` },
+    { tag: 'journal des exports', corps: `perform noter_export_vers_un_logiciel('${DOSSIER}', 'acd', ${ANNEE}, '${OUVERTURE}', '${FIN}', false, 10, 30, '${sha('fichier')}', '${sha('lignes')}')` },
+    { tag: 'déductions du médecin', corps: `insert into deductions_du_medecin (dossier_id, annee, secteur, categorie, option_2_pourcent) values ('${DOSSIER}', ${an}, 'secteur_1', 'omnipraticien', true)` },
+    { tag: 'catégorie du dossier', corps: `insert into categories (id, dossier_id, code, libelle, compte_comptable, poste_2035) values ('${CATEGORIE_DU_DOSSIER}', '${DOSSIER}', 'petit_materiel', 'Petit matériel', '606300', 'Achats')` },
+    { tag: 'catégorie couverte', corps: `insert into categories_couvertes_par_les_2_pourcent (dossier_id, categorie_id) values ('${DOSSIER}', '${CATEGORIE_DU_DOSSIER}')` },
+    { tag: 'véhicule aux frais réels', corps: `insert into vehicules_au_reel (dossier_id, annee, libelle, genre, part_pro_numerateur, part_pro_denominateur, location_debut) values ('${DOSSIER}', ${an}, 'Location fictive', 'hors_du_plafond', 1, 1, '${an}-01-01')` },
+    { tag: 'nature taxable', corps: `insert into natures_de_recette_pour_la_franchise (dossier_id, categorie_id, nature) values ('${DOSSIER}', '${gain.id}', 'taxable')` },
+    { tag: 'nature exonérée', corps: `insert into natures_de_recette_pour_la_franchise (dossier_id, categorie_id, nature) values ('${DOSSIER}', '${recette.id}', 'exoneree')` },
+  ]))
+  bilan('12e. par la porte de la restauration (super-administrateur jetable)', jouer([
+    { tag: 'compte', corps: `insert into auth.users (id, email) values ('${SUPER}', 'super-${RUN}@repetition.invalid')` },
+    { tag: 'super', corps: `insert into super_admins (user_id) values ('${SUPER}')` },
+  ], 'postgres'))
+  bilan('12e. la case des seuils propres et une note de frais', jouerSous(SUPER, [
+    { tag: 'seuils propres', corps: `insert into professions_a_seuils_propres (dossier_id) values ('${DOSSIER}')` },
+    { tag: 'note de frais', corps: `insert into notes_de_frais (dossier_id, auteur, date_depense, nature, motif, montant_ttc, montant_tva, piece_id, justificatif_au_nom_de, etat) values ('${DOSSIER}', '${CHEF}', '${an}-02-10', 'fournitures', 'Fournitures', 100.01, 0, '${PIECE_A_PART}', 'entreprise', 'brouillon')` },
+  ]))
+  const compte = (t: string) => requete(`select count(*) from ${t} where dossier_id = '${DOSSIER}'`)
+  console.log(`  en base : ${['sorties_d_immobilisations', 'exports_vers_un_logiciel', 'deductions_du_medecin', 'categories_couvertes_par_les_2_pourcent', 'vehicules_au_reel', 'professions_a_seuils_propres', 'natures_de_recette_pour_la_franchise', 'notes_de_frais'].map((t) => `${t} ${compte(t)}`).join(', ')} ; lignes de la sortie ${requete(`select count(*) from ecritures_brouillon where sortie_id = '${sortie.id}'`)} ; part ${requete(`select part_personnelle_centimes from pieces where id = '${PIECE_A_PART}'`)} ; remises ${requete(`select count(*) from facture_lignes l join factures_emises f on f.id = l.facture_id where f.dossier_id = '${DOSSIER}' and l.remise_centimes is not null`)}`)
+}
+
 // ── 13. La sauvegarde du dossier validé, sa suppression, puis sa restauration par le super-administrateur ─────────────
 // Le plan de lecture et de réinsertion de lib/sauvegarde.ts (`planExportDossier`, `planReinsertion`), lu ici en SQL table par
 // table selon son chemin ; la restauration écrit chaque étape par lots de même forme, comme `ecrireParLots` (PostgREST nomme
@@ -749,6 +819,10 @@ if (valide.ok) {
 if (valide.ok && !args.includes('--sans-restauration')) {
   const fecAvantSauvegarde = fecValideRelu()
   const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
+  // Le paquet d'archive de l'exercice validé, téléchargé (INAL5, `depart_du_client`, 291) : sans lui, la base refuse la suppression
+  // d'un dossier qui porte un exercice validé, et la restauration qui suivait ne restaurait rien (chaque lot heurtait le dossier
+  // resté). Noté AVANT la lecture de la sauvegarde, il en est, et se restaure avec elle.
+  bilan('13. le paquet d’archive de l’exercice validé', jouer([{ tag: 'paquet', corps: `perform enregistrer_paquet_telecharge('${DOSSIER}', ${ANNEE}, ${lit(empreinteAvant)}, '${'0'.repeat(64)}', 1, 0)` }]))
   const contenu: Record<string, Record<string, unknown>[]> = {}
   for (const { table, chemin } of planExportDossier()) {
     const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
@@ -771,12 +845,17 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   })
   console.log(`  refus des catégories communes : ${refusDesCommunes.length === 0 ? 'aucun' : refusDesCommunes.join(' ')}`)
   if (refusDesCommunes.length > 0) throw new Error('la restauration se refuserait : la répétition s’arrête avant la suppression')
-  const SUPER = `${RUN}-0000-4000-9000-000000000004`
-  bilan('13a. la suppression du dossier, et un super-administrateur jetable', jouer([
+  const issuesSuppression = jouer([
     { tag: 'suppression', corps: `delete from dossiers where id = '${DOSSIER}'` },
-    { tag: 'compte', corps: `insert into auth.users (id, email) values ('${SUPER}', 'super-${RUN}@repetition.invalid')` },
-    { tag: 'super', corps: `insert into super_admins (user_id) values ('${SUPER}')` },
-  ], 'postgres'))
+    { tag: 'compte', corps: `insert into auth.users (id, email) values ('${SUPER}', 'super-${RUN}@repetition.invalid') on conflict do nothing` },
+    { tag: 'super', corps: `insert into super_admins (user_id) values ('${SUPER}') on conflict do nothing` },
+  ], 'postgres')
+  bilan('13a. la suppression du dossier, et un super-administrateur jetable', issuesSuppression)
+  // Un dossier resté en base : la « restauration » ne heurterait que lui, et la relecture le trouverait identique à la sauvegarde
+  // sans rien prouver. La répétition s'arrête.
+  if (!issuesSuppression.get('suppression')!.ok || requete(`select count(*) from dossiers where id = '${DOSSIER}'`) !== '0') {
+    throw new Error('13a. le dossier n’a pas été supprimé : la restauration ne prouverait rien, la répétition s’arrête')
+  }
   const gestes: Geste[] = []
   plan.etapes.forEach((etape, i) => {
     const partagees = etape.lignes.filter((l) => estLignePartagee(etape.table, l))
@@ -824,6 +903,14 @@ if (valide.ok && !args.includes('--sans-restauration')) {
     for (const [id, ligne] of apres) if (!avant.has(id) && !estLignePartagee(table, ligne)) ecartsRelus.push(`${table} ${id} : en trop`)
   }
   console.log(`  le dossier restauré relu contre la sauvegarde : ${ecartsRelus.length === 0 ? 'IDENTIQUE, ligne à ligne' : `${ecartsRelus.length} écart(s)\n    ${ecartsRelus.slice(0, 20).join('\n    ')}`}`)
+  // L'empreinte de chaque table, avant et après : ses lignes (hors des communes), clés triées, dans l'ordre de leur identité.
+  const empreinteDe = (table: string, lignes: Record<string, unknown>[]) => createHash('md5').update(lignes
+    .filter((l) => !estLignePartagee(table, l))
+    .map((l) => [identiteLigne(table, l), JSON.stringify(Object.fromEntries(Object.entries(l).sort(([a], [b]) => (a < b ? -1 : 1))))] as const)
+    .sort(([a], [b]) => (a < b ? -1 : 1)).map(([, j]) => j).join('\n')).digest('hex').slice(0, 8)
+  const parTable = Object.keys(contenu).filter((t) => (contenu[t] ?? []).some((l) => !estLignePartagee(t, l)))
+    .map((t) => `${t} ${contenu[t].filter((l) => !estLignePartagee(t, l)).length} ${empreinteDe(t, contenu[t])}${empreinteDe(t, contenu[t]) === empreinteDe(t, relu[t] ?? []) ? '' : ` ≠ ${empreinteDe(t, relu[t] ?? [])}`}`)
+  console.log(`  par table (lignes, empreinte avant ; « ≠ » l'après qui diffère) : ${parTable.join(', ')}`)
   if (ecartsRelus.length > 0) refus.push({ etape: '13b\'', tag: 'relecture', refus: `${ecartsRelus.length} écart(s) entre la sauvegarde et le dossier restauré` })
   const communesApres = Number(requete(`select count(*) from categories where dossier_id is null`))
   const doublons = requete(`select coalesce(string_agg(code, ', '), '') from (select code from categories where dossier_id is null group by code having count(*) > 1) d`)
