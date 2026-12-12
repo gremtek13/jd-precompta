@@ -44,7 +44,7 @@ function compteTire(t: () => number): { totaux: Total[]; paiements: Paiement[] }
     const part: Paiement['part'] = genre === 0 ? 'forfait' : genre === 1 ? 'complementaire' : 'obligatoire'
     const sansOrganisme = part === 'obligatoire' && entierTire(t, 6) === 0
     const regularisations = entierTire(t, 4) === 0 ? -entierTire(t, 5_000) : 0
-    // Le brut (montant − régularisations) est positif ou nul, comme la base l'exige (paiements_assurance_maladie).
+    // Le brut (montant − régularisations) est positif ou nul, comme la base l'exige (la table des paiements de l’assurance maladie).
     const brut = entierTire(t, 60_000)
     return {
       date_journee_comptable: jour(entierTire(t, JOURS)),

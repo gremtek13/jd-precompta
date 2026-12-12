@@ -23,6 +23,7 @@ const SANS_LA_CAISSE: Readonly<Record<string, { appels: number; raison: string }
       + 'lit les paiements de la fiche, caisse comprise',
   },
   'src/pages/dossier/EncaissementsFactureModal.tsx': { appels: 1, raison: 'les propositions ne nomment que des mouvements, et la fenêtre sert le client' },
+  'src/test/ecrituresDeLAnneeTiree.ts': { appels: 1, raison: 'l’année tirée de la répétition ne règle aucune pièce par la caisse : ses pièces sont payées par le relevé seul' },
   'outils/captures/fauxSupabase.ts': { appels: 3, raison: 'les dossiers de référence du banc n’ont aucune caisse' },
 }
 
