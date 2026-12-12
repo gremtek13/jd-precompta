@@ -40,3 +40,14 @@ const GESTES_COUPES: Record<'import' | 'retrait', Record<'cabinet' | 'client', s
 export function gesteDImportCoupe(geste: 'import' | 'retrait', espace: 'cabinet' | 'client'): string {
   return `La connexion à internet s’est coupée avant la réponse : ${GESTES_COUPES[geste][espace]}`
 }
+
+// UN GESTE DU CABINET PARTI SANS RÉPONSE (relecture adverse de l'onglet Cotisations, 12/12/2026). L'onglet recopiait le message du
+// navigateur sous « n’a pas pu être retirée » ou « n’a pas pu être déclaré » : de l'anglais, et peut-être faux — la base a pu écrire
+// sans que la réponse revienne. `peutEtre` dit ce qui l'est (« l’échéance est peut-être enregistrée ») ; nul pour toute autre erreur,
+// que l'appelant dit comme avant.
+/** La phrase d'un geste du cabinet dont la réponse n'est pas revenue (connexion coupée), sinon nul. */
+export function gesteDuCabinetCoupe(erreur: unknown, peutEtre: string): string | null {
+  return estUneCoupureDuReseau(erreur)
+    ? `La connexion à internet s’est coupée avant la réponse : ${peutEtre}. Relisez la liste une fois le réseau revenu, avant de recommencer.`
+    : null
+}

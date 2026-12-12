@@ -236,6 +236,16 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     expect(faux.cotisations).toHaveLength(2)
   })
 
+  it('la gardée partie sans réponse : la phrase dit qu’elle porte peut-être la somme, et comment finir', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    faux.erreurMiseAJour = 'TypeError: Failed to fetch'
+    await ouvrirEtChoisir()
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    expect(await within(fenetre()).findByText(/^La connexion à internet s’est coupée avant la réponse : l’échéance du 20\/03\/2026 porte peut-être déjà la somme des deux ; si c’est le cas, retirez celle du 15\/03\/2026\./)).toBeTruthy()
+    expect(fenetre().textContent).not.toMatch(/Failed to fetch|Rien n’a été réuni/)
+    expect(faux.rpcs).toEqual([])
+  })
+
   // RELECTURE ADVERSE DU 12/12/2026 : la gardée retenait sa version, la retirée non — `supprimer_echeance_cotisation` n'en prend
   // pas. Changée par une autre session pendant que la fenêtre était ouverte, elle était sommée sur ses montants d'AVANT, puis
   // retirée avec ses montants neufs, que la confirmation n'avait pas nommés.
