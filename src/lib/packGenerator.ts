@@ -5,7 +5,7 @@ import { lireTout } from './lectureComplete'
 import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier'
 import { nomUnique, slugify } from './format'
 import type { Categorie, Piece } from './types'
-import { ORIGINAUX_DES_IMPORTS_PREVUS, preparerContenu } from './bornesStockage'
+import { ORIGINAUX_DES_IMPORTS_PREVUS, poidsFaceALaBorne, preparerContenu, TAILLE_MAX } from './bornesStockage'
 
 const FOLDER_BY_TYPE: Record<string, string> = {
   achat: '01_Achats',
@@ -163,12 +163,33 @@ function refusLecture(quoi: string, motif: string | null): string {
     'Un pack amputé serait cohérent avec lui-même et faux — ZIP, récapitulatif et total ensemble. Relancer la génération.'
 }
 
+// LE POIDS DES FICHIERS, COMPTÉ AU FIL DES TÉLÉCHARGEMENTS (relecture adverse du 12/12/2026). JSZip garde chaque fichier
+// qu'on lui confie jusqu'à la génération, puis fabrique l'archive : une seconde copie. Le pack d'un dossier ne part que sous la
+// borne de son seau (50 Mo) ; sans compte, 300 pièces d'un Mio étaient téléchargées, gardées, l'archive fabriquée (600 Mio
+// tenus), puis refusée. L'archive est écrite sans compression (le défaut de JSZip, `STORE`) : elle pèse au moins la somme de
+// ses fichiers, et le refus anticipé ne refuse donc aucun pack qui serait passé. `null` : aucun plafond (l'export d'un cabinet,
+// téléchargé dans le navigateur, que rien ne borne — voir le rapport de la même relecture).
+function refusDuPoids(plafond: number): string {
+  return `Le pack n’est pas enregistré : ses fichiers pèsent déjà plus que les ${poidsFaceALaBorne([], plafond).borne} qu’un pack peut peser — choisissez une période plus courte.`
+}
+
+/** Le poids d'un fichier rendu par le stockage : un Blob dans le navigateur (les faux clients des tests rendent des octets). */
+function poidsDuFichier(fichier: Blob): number {
+  return typeof fichier.size === 'number' ? fichier.size : (fichier as unknown as Uint8Array).byteLength ?? 0
+}
+
 async function remplirZipDossier(
   destination: JSZip,
   dossierId: string,
   periodeDebut: string,
   periodeFin: string,
+  plafondDesFichiers: number | null,
 ): Promise<RemplissageResult> {
+  let poids = 0
+  const compter = (fichier: Blob) => {
+    poids += poidsDuFichier(fichier)
+    if (plafondDesFichiers !== null && poids > plafondDesFichiers) throw new Error(refusDuPoids(plafondDesFichiers))
+  }
   // Lecture PAR TRANCHES, et refusée si elle ne peut pas se dire complète : PostgREST plafonne le
   // nombre de lignes rendues par requête sans le signaler (voir lib/lectureComplete.ts). Un pack est
   // envoyé au comptable — s'il manque un tiers des pièces, le ZIP, le récapitulatif et le total
@@ -245,6 +266,7 @@ async function remplirZipDossier(
         manquantes.push(nom)
         continue
       }
+      compter(blob)
       folder.file(nom, blob)
     }
   }
@@ -267,6 +289,7 @@ async function remplirZipDossier(
       originauxPortes.push({ Fichier: nom, Statut: "Absent de l'archive — fichier introuvable au moment de la génération" })
       continue
     }
+    compter(blob)
     destination.file(nom, blob)
     originauxPortes.push({ Fichier: nom, Statut: "Dans l'archive" })
   }
@@ -364,7 +387,7 @@ export async function generatePack(
   periodeFin: string,
 ): Promise<GenerateResult> {
   const zip = new JSZip()
-  const { nbPieces, totalTtc, excelBlob, manquantes, sansDate } = await remplirZipDossier(zip, dossierId, periodeDebut, periodeFin)
+  const { nbPieces, totalTtc, excelBlob, manquantes, sansDate } = await remplirZipDossier(zip, dossierId, periodeDebut, periodeFin, TAILLE_MAX.packs)
   const zipBlob = await zip.generateAsync({ type: 'blob' })
 
   // Les bornes du seau des packs (ligne 22.6), jugées pour les DEUX fichiers avant d'en déposer un : un récapitulatif

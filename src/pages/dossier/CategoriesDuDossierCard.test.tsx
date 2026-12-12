@@ -64,6 +64,30 @@ describe('la carte des catégories du dossier', () => {
     expect(lecture.creer).toHaveBeenCalledTimes(1)
     expect(lecture.creer).toHaveBeenCalledWith('d1', [{ code: 'dossier_606300', libelle: 'Petit matériel', compte_comptable: '606300', poste_2035: 'Achats' }])
   })
+  it('tient le verrou jusqu’à la relecture : une catégorie supprimée n’offre plus « Modifier » le temps qu’elle revienne', async () => {
+    const propre = commune({ id: 'p1', dossier_id: 'd1', code: 'dossier_606300', libelle: 'Petit matériel', compte_comptable: '606300', poste_2035: 'Achats' })
+    let rendre: (v: unknown) => void = () => {}
+    lecture.lire.mockResolvedValueOnce({ dossierId: 'd1', etat: 'lues', categories: [commune({}), propre] })
+      .mockReturnValueOnce(new Promise((r) => { rendre = r }))
+    lecture.emplois.mockResolvedValue({ categorieId: 'p1', etat: 'lus', emplois: {
+      pieces: 0, mouvements: 0, ventilations: 0, operationsDeCaisse: 0, regles: 0, reglesDesTiers: 0, natureDesRecettes: false,
+    } })
+    lecture.supprimer.mockResolvedValue({ ok: true })
+    render(<CategoriesDuDossierCard dossierId="d1" plan={PLAN_PAR_DEFAUT} />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Supprimer…' }))
+    expect(screen.getByText(/Supprimer la catégorie « Petit matériel » \(606300\)/)).toBeTruthy()
+    const confirmer = screen.getByRole('button', { name: 'Confirmer la suppression' })
+    await act(async () => { fireEvent.click(confirmer); fireEvent.click(confirmer) })
+    expect(lecture.supprimer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(lecture.lire).toHaveBeenCalledTimes(2))
+    // La relecture n'est pas revenue : la liste d'avant porte encore la catégorie supprimée, et aucun geste ne s'y offre.
+    expect((screen.getByRole('button', { name: 'Modifier' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByRole('button', { name: /Créer la catégorie|Enregistrement…/ }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { rendre({ dossierId: 'd1', etat: 'lues', categories: [commune({})] }) })
+    expect(screen.getByText('Aucune catégorie propre à ce dossier.')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull()
+  })
   it('dit le refus du barème avant le clic', async () => {
     lecture.lire.mockResolvedValue(LUES)
     render(<CategoriesDuDossierCard dossierId="d1" plan={PLAN_PAR_DEFAUT} />)
@@ -88,5 +112,21 @@ describe('le troisième temps de la carte de la balance', () => {
     fireEvent.click(case606)
     expect(screen.getByText(/Choisissez le poste de la 2035/)).toBeTruthy()
     expect(lecture.creer).not.toHaveBeenCalled()
+  })
+  it('tient le verrou jusqu’à la relecture : le compte qu’on vient de créer ne se recoche pas avant qu’elle revienne', async () => {
+    let rendre: (v: unknown) => void = () => {}
+    lecture.lire.mockResolvedValueOnce(LUES).mockReturnValueOnce(new Promise((r) => { rendre = r }))
+    lecture.creer.mockResolvedValue({ ok: true })
+    const { container } = render(<CategoriesDeLaBalance dossierId="d1" lignes={BALANCE} plan={PLAN_PAR_DEFAUT} />)
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Créer la catégorie 606400' }))
+    fireEvent.change(container.querySelector('#balance-poste-606400')!, { target: { value: 'Achats' } })
+    fireEvent.click(screen.getByRole('button', { name: /Créer la catégorie cochée/ }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer' })) })
+    expect(lecture.creer).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(lecture.lire).toHaveBeenCalledTimes(2))
+    expect((screen.getByRole('checkbox', { name: 'Créer la catégorie 606400' }) as HTMLInputElement).disabled).toBe(true)
+    const creee = commune({ id: 'p9', dossier_id: 'd1', code: 'dossier_606400', libelle: 'Fournitures', compte_comptable: '606400', poste_2035: 'Achats' })
+    await act(async () => { rendre({ dossierId: 'd1', etat: 'lues', categories: [commune({}), creee] }) })
+    expect(screen.queryByRole('checkbox', { name: 'Créer la catégorie 606400' })).toBeNull()
   })
 })

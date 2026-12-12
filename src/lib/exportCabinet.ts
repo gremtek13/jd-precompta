@@ -24,6 +24,19 @@ export interface ResultatExportCabinet {
 // Storage ni enregistré dans `packs` — ce n'est pas un pack au sens de l'appli, juste un export
 // ponctuel, notamment utile avant de vider un cabinet en vue de sa suppression (voir delete-cabinet,
 // qui refuse tant que le cabinet a encore des dossiers).
+// LE NOM DU SOUS-DOSSIER D'UN DOSSIER CLIENT (relecture adverse du 12/12/2026). `slugify` garde les points : un dossier
+// nommé « .. » écrivait « ../Recap.xlsx » dans l'archive (une extraction hors du répertoire choisi, ou refusée), « . » mêlait
+// le dossier à la racine. Les points des bords partent (Windows les retire aussi à l'extraction, « Martin. » y devenant
+// « Martin ») ; un nom que Windows réserve (CON, PRN, AUX, NUL, COM1 à COM9, LPT1 à LPT9, avec ou sans extension) s'écrit
+// « Dossier_… », sans quoi le dossier entier restait dans l'archive à l'extraction ; un nom qui ne laisse rien, l'identifiant.
+const NOM_RESERVE_PAR_WINDOWS = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i
+
+export function nomDuSousDossier(nom: string, id: string): string {
+  const base = slugify(nom).replace(/^\.+|\.+$/g, '')
+  if (base === '') return id
+  return NOM_RESERVE_PAR_WINDOWS.test(base) ? `Dossier_${base}` : base
+}
+
 export async function genererExportCabinet(
   cabinetId: string,
   cabinetNom: string,
@@ -70,8 +83,8 @@ export async function genererExportCabinet(
   const nomsUtilises = new Set<string>()
   for (const dossier of dossiers) {
     onProgression?.(fait, dossiers.length, dossier.nom)
-    const sousDossier = zip.folder(nomUnique(slugify(dossier.nom) || dossier.id, '', nomsUtilises))!
-    const resultat = await remplirZipDossier(sousDossier, dossier.id, periodeDebut, periodeFin)
+    const sousDossier = zip.folder(nomUnique(nomDuSousDossier(dossier.nom, dossier.id), '', nomsUtilises))!
+    const resultat = await remplirZipDossier(sousDossier, dossier.id, periodeDebut, periodeFin, null)
     nbPiecesTotal += resultat.nbPieces
     manquantes.push(...resultat.manquantes.map((f) => `${dossier.nom} / ${f}`))
     fait += 1

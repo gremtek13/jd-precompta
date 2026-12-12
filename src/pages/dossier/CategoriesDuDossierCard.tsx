@@ -12,6 +12,7 @@ import type { Categorie } from '../../lib/types'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
 import NaturesDeRecette from './NaturesDeRecette'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 
 // LES CATÉGORIES DU DOSSIER (ligne 43, étape PC7), derrière `CATEGORIES_DU_DOSSIER_PREVUES` — baissé, rien ne s'affiche.
 // Le cabinet crée, modifie et supprime les catégories PROPRES au dossier ; les communes se montrent et disent qui les
@@ -47,11 +48,20 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
   const [enCours, setEnCours] = useState(false)
   const ecritureEnCours = useRef(false)
 
+  // La relecture d'après un geste est ATTENDUE avant que le verrou se relâche (relecture adverse du 12/12/2026) : relâché
+  // avant elle, la liste d'avant restait sous les yeux, gestes offerts — « Modifier » sur la catégorie qu'on vient de
+  // supprimer, « Créer » sur des codes qui ne disent pas la catégorie qu'on vient de créer. Seule la dernière lecture écrit.
+  const commencerLecture = useDerniereLecture()
+  async function relire(): Promise<void> {
+    const courante = commencerLecture()
+    const r = await lireLesCategoriesDuDossier(dossierId)
+    if (!courante()) return
+    setLecture(r)
+  }
   useEffect(() => {
-    let annule = false
-    void lireLesCategoriesDuDossier(dossierId).then((r) => { if (!annule) setLecture(r) })
-    return () => { annule = true }
-  }, [dossierId, version])
+    const courante = commencerLecture()
+    void lireLesCategoriesDuDossier(dossierId).then((r) => { if (courante()) setLecture(r) })
+  }, [dossierId, commencerLecture])
 
   const lues = lecture && lecture.dossierId === dossierId ? lecture : null
   if (!lues) return <div className="card" style={{ maxWidth: 760, marginTop: 20 }}><h3 style={{ marginTop: 0 }}>Catégories du dossier</h3><p className="muted">Chargement…</p></div>
@@ -80,9 +90,13 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
       if (issue.ok) apres()
       else setErreur(issue.refus)
     } finally {
-      setVersion((v) => v + 1)
-      ecritureEnCours.current = false
-      setEnCours(false)
+      try {
+        await relire()
+      } finally {
+        setVersion((v) => v + 1)
+        ecritureEnCours.current = false
+        setEnCours(false)
+      }
     }
   }
 

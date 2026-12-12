@@ -139,8 +139,15 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
     setGenerating(true)
     setError(null)
     try {
-      const { nbPieces, totalTtc, storagePathZip, storagePathExcel, manquantes, sansDate } = await generatePack(dossierId, dossierNom, periodeDebut, periodeFin)
+      // Le compte d'abord (relecture adverse du 12/12/2026) : lu après la génération, une session expirée laissait l'archive et
+      // le récapitulatif déposés sans ligne qui les désigne, et `user!` levait un message en anglais.
       const { data: userData } = await supabase.auth.getUser()
+      const auteur = userData.user?.id ?? null
+      if (auteur === null) {
+        setError('Votre session n’est plus ouverte : reconnectez-vous, puis générez le pack. Rien n’a été déposé.')
+        return
+      }
+      const { nbPieces, totalTtc, storagePathZip, storagePathExcel, manquantes, sansDate } = await generatePack(dossierId, dossierNom, periodeDebut, periodeFin)
       // Le ZIP et l'Excel sont déjà dans le stockage à ce stade : sans cette ligne, ils y restent
       // sans que rien ne pointe dessus. Taire l'échec laissait l'écran afficher une génération
       // réussie et une liste inchangée, sans expliquer pourquoi.
@@ -148,7 +155,7 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
         dossier_id: dossierId,
         periode_debut: periodeDebut,
         periode_fin: periodeFin,
-        generated_by: userData.user!.id,
+        generated_by: auteur,
         storage_path_zip: storagePathZip,
         storage_path_excel: storagePathExcel,
         nb_pieces: nbPieces,
@@ -161,7 +168,9 @@ export default function PacksTab({ dossierId, dossierNom }: { dossierId: string;
       // aucun pack, et rien ne le signalait jusqu'ici.
       const avertissements: string[] = []
       if (manquantes.length > 0) {
-        avertissements.push(`${accorderLeGroupe(manquantes.length, 'pièce[s] [n\'a|n\'ont] pas pu être ajoutée[s] à l\'archive')} (fichier introuvable) : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Voir l'onglet « Pièces manquantes » du récapitulatif.`)
+        // Un fichier manque pour plus d'une raison (introuvable, chemin hors du dossier, original d'une facture reprise) : la
+        // raison de chacun est dans le récapitulatif, jamais « introuvable » de tous (relecture adverse du 12/12/2026).
+        avertissements.push(`${accorderLeGroupe(manquantes.length, 'fichier[s] [n’a|n’ont] pas pu être ajouté[s] à l’archive')} : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. La raison de chacun est dans le récapitulatif, feuilles « Pièces manquantes » et « Factures reprises ».`)
       }
       if (sansDate.length > 0) {
         avertissements.push(`${accorderLeGroupe(sansDate.length, 'pièce[s] validée[s] de ce dossier [n\'a|n\'ont] pas de date')} : ${forme(sansDate.length, 'elle ne figure', 'elles ne figurent')} dans aucun pack, quelle que soit la période — ${sansDate.slice(0, 3).join(', ')}${sansDate.length > 3 ? '…' : ''}. Leur donner une date pour ${forme(sansDate.length, 'qu\'elle y entre', 'qu\'elles y entrent')}. Voir l'onglet « Pièces sans date ».`)

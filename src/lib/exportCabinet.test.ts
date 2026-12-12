@@ -126,6 +126,21 @@ describe('genererExportCabinet', () => {
     expect(cheminsDe(zip)).toEqual(['d1/Pieces/d1.pdf', 'd1/Recap.xlsx', 'd2/Pieces/d2.pdf', 'd2/Recap.xlsx'])
   })
 
+  it('un nom de dossier qui remonterait d’un répertoire ou que Windows réserve ne s’écrit pas tel quel dans le ZIP', async () => {
+    // `slugify` garde les points : « .. » restait « .. », et l'archive portait « ../Recap.xlsx » — une extraction qui écrit
+    // hors du répertoire choisi (ou que l'outil refuse). « CON », « nul », « LPT1 » : des noms que Windows refuse à
+    // l'extraction, le dossier entier y restait. JSZip assainit à la relecture : on lit le nom ÉCRIT (`unsafeOriginalName`).
+    etat.dossiers.data = [
+      { id: 'd1', nom: '..' }, { id: 'd2', nom: '.' }, { id: 'd3', nom: 'CON' }, { id: 'd4', nom: 'nul.txt' },
+      { id: 'd5', nom: 'Lpt1' }, { id: 'd6', nom: '...Martin.' },
+    ]
+    const zip = await genererExportCabinet('c1', 'JD Consult').then(archiveTelechargee)
+    const ecrits = Object.values(zip.files).map((f) => (f as unknown as { unsafeOriginalName?: string }).unsafeOriginalName ?? f.name)
+    const premiers = [...new Set(ecrits.map((c) => c.split('/')[0]))].sort()
+    expect(premiers).toEqual(['Dossier_CON', 'Dossier_Lpt1', 'Dossier_nul.txt', 'Martin', 'd1', 'd2'])
+    for (const c of ecrits) expect(c.split('/').some((s) => s === '.' || s === '..')).toBe(false)
+  })
+
   it('préfixe les pièces manquantes du nom de leur dossier', async () => {
     // Un export de cabinet couvre plusieurs dossiers : « facture.pdf » seul ne dirait pas d'où elle
     // vient.
