@@ -41,6 +41,10 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
   616,33 €). La case DA (le total de la colonne 4, les bases : 4 352 € + 3 082 € = 7 434 €) ne change pas en 2026 ; en 2027 la table
   quitte le tableau et DA tombe à 3 082 €. Dire : « le tableau des immobilisations sait qu'un bien est sorti en cours d'année ; sa
   dernière colonne s'arrête à la veille de la sortie, comme la case CH ». Seul l'avertissement du millésime (6.6) reste affiché.
+- [ ] **Vérifiez que la Vue d'ensemble n'a pas de cadre « Paramétrage à compléter ».** Depuis le 12/12/2026, elle y réclame
+  « Première année tenue non dite » d'un dossier qui ne la dit pas, ce qui est le cas du dossier collé avant cette date. Le
+  script la pose depuis (2025, son dernier geste) ; sur un dossier collé avant : onglet « Informations du dossier », carte
+  « Première année tenue », « Dire la première année tenue », taper `2025`, « Enregistrer ». Rien d'autre ne change.
 - [ ] **Ouvrez une fois chaque écran du déroulé** avant le rendez-vous (les onglets d'un dossier se chargent à leur première
   visite : un écran jamais ouvert met un instant à paraître), dans l'ordre du tableau ci-dessous, en 2026 puis en 2025 pour la
   Clôture et le FEC, sans cliquer ce que le déroulé dit de ne pas cliquer.
@@ -71,8 +75,9 @@ données n'a rien à y mettre : le dire, ou passer).
 | 15 | 30 s | Justificatifs (cabinet) : la note de frais reçue, « Approuver » (5.4) | La note soumise depuis le téléphone | « La note de l'exploitant ne justifie aucun mouvement. » | **en direct** |
 
 Total : environ vingt-cinq minutes ; le reste se garde pour les questions (« Ce qu'un expert-comptable demandera », en fin
-de page). Les attentions neuves de la Vue d'ensemble (DAS2 à déposer, chèques du passage d'année, amende ou assurance-vie
-en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : les montrer seulement en les nommant (6.2).
+de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende, l'assurance-vie et, en janvier 2027, la DAS2
+à déposer dès l'étape 2, et les chèques du passage d'année après l'import du relevé de janvier ; la franchise en base dépassée
+**ne paraît pas** (le praticien est exonéré) : la montrer seulement en la nommant (6.2).
 
 **S'il ne reste que dix minutes** : les étapes 2, 3, 4, 5, 6, 10, 11, 12, 14 et 15, dans cet ordre.
 
@@ -129,7 +134,10 @@ en charge, franchise en base dépassée) **ne paraissent pas** sur ce dossier : 
    médiane des crédits de 2026 : ceux du 12/02, du 16/05 et du 18/11/2026, des virements de la CPAM ; un
    repère, rien de plus, OEC9Q2-Q1, entré le 08/12/2026), enfin la contribution à la formation professionnelle restée
    probablement en BK (les deux échéances de l'Urssaf de novembre 2026 sans part « autres impôts » : à saisir dans Cotisations,
-   SOC-043) — et « Documents attendus » : le relevé de décembre manquant. La facture en retard ne s'y dit PAS : elle se
+   SOC-043) — et « Documents attendus » : en janvier 2027, « Relevés bancaires 2026 » (le relevé de décembre manquant ; il
+   disparaît après l'étape 4), « Factures / pièces 2027 » (aucune pièce de 2027) et « Informations complémentaires du client »
+   (la fiche des véhicules, tickets restaurant et chèques vacances, que le script ne remplit pas). Le cadre « Paramétrage à
+   compléter » est vide (voir « La veille »). La facture en retard ne s'y dit PAS : elle se
    montre en 2.1. Dire : « l'application ne valide rien seule ; elle dit ce qui manque ».
 3. **Banque** (exercice 2026 ; janvier à novembre importés, un relevé par mois contrôlé par son solde) : ouvrir le débit
    « CB PHARMADEMO 15 » du 21/11. La fiche **propose** d'emblée la pièce de Pharmadémo sous « Pièce proposée », avec ses trois
