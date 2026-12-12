@@ -38,6 +38,9 @@ const faux = vi.hoisted(() => ({
   refusInsertion: null as Record<string, unknown> | null,
   // L'erreur que rend la base à une modification du registre.
   refusModification: null as Record<string, unknown> | null,
+  // LA CONNEXION COUPÉE APRÈS L'ÉCRITURE (relecture adverse du 12/12/2026) : la base écrit, et la réponse se perd — supabase-js rend
+  // alors le message du navigateur (« TypeError: Load failed », celui de l'iPhone) sur un objet d'erreur ordinaire.
+  coupure: false,
   inserees: [] as { table: string; valeur: Record<string, unknown> }[],
   modifiees: [] as { table: string; valeur: Record<string, unknown> }[],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
@@ -74,6 +77,7 @@ vi.mock('../../lib/supabase', async () => {
       faux.immobilisations = faux.immobilisations.filter((i) => i.id !== id)
     }
     if (faux.retenirLectures) faux.retenue = new Promise<void>((r) => { faux.relacher = r })
+    if (faux.coupure) return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' } })
     return Promise.resolve({ data: 1, error: null })
   }
   return {
@@ -116,7 +120,7 @@ vi.mock('../../lib/supabase', async () => {
               // Comme après une fonction de la base : la relecture qui suit l'inscription se retient (le verrou de « Enregistrer
               // comme immobilisation »).
               if (faux.retenirLectures && table === 'immobilisations') faux.retenue = new Promise<void>((r) => { faux.relacher = r })
-              return Promise.resolve({ data: null, error: faux.refusInsertion, count: 0 }).then(suite)
+              return Promise.resolve({ data: null, error: faux.refusInsertion ?? (faux.coupure ? { message: 'TypeError: Load failed' } : null), count: 0 }).then(suite)
             }
             if (operation === 'update') {
               if (faux.refusModification) return Promise.resolve({ data: null, error: faux.refusModification, count: 0 }).then(suite)
@@ -127,6 +131,7 @@ vi.mock('../../lib/supabase', async () => {
                 faux.immobilisations = faux.immobilisations.map((i) => (visees.includes(i) ? { ...i, ...valeur } : i))
               }
               const rendues = visees.map((i) => ({ id: i.id }))
+              if (faux.coupure) return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' }, count: 0 }).then(suite)
               return Promise.resolve({ data: unSeul ? (rendues[0] ?? null) as never : null, error: null, count: 0 }).then(suite)
             }
             const source: readonly unknown[] =
@@ -205,6 +210,7 @@ function poser(immos: Immobilisation[], o: { pieces?: Piece[]; ecritures?: Ecrit
   faux.muetValidees = undefined
   faux.refusInsertion = null
   faux.refusModification = null
+  faux.coupure = false
   faux.inserees = []
   faux.modifiees = []
   faux.rpcs = []
@@ -1532,5 +1538,101 @@ describe('ImmobilisationsTab — le cumul repris d’un bien (EXP58-Q5)', () => 
     await waitFor(() => expect(faux.rpcs).toHaveLength(2))
     expect(faux.rpcs.map((r) => [r.args.p_annee, (r.args.p_ecritures as { montant: number }[]).map((e) => e.montant)]))
       .toEqual([[2025, [1269.52, 1269.52]], [2026, [1269.52, 1269.52]]])
+  })
+})
+
+// UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026). Partie sans réponse, l'écriture a pu aboutir : l'onglet le dit en
+// français, sans « refusée » ni « n’a pas pu », et se relit sous le verrou, avant tout second envoi — sans quoi un second clic
+// inscrivait un second bien repris (rien ne s'y oppose en base) ou ajoutait une seconde nature, et la liste taisait la première.
+describe('ImmobilisationsTab — une réponse perdue (connexion coupée)', () => {
+  const COUPEE = /^La connexion à internet s’est coupée avant la réponse : /
+
+  it('un bien repris peut-être inscrit : la phrase le dit, et le registre relu le montre', async () => {
+    poser([], { ouverture: '2025-01-01' })
+    faux.coupure = true
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Ajouter un bien repris' }))
+    const f = within(screen.getByRole('form', { name: 'Ajouter un bien repris' }))
+    fireEvent.change(f.getByLabelText('Libellé'), { target: { value: 'Fauteuil repris' } })
+    fireEvent.change(f.getByLabelText('Nature'), { target: { value: 'n-propre' } })
+    fireEvent.change(f.getByLabelText('Valeur brute'), { target: { value: '4800' } })
+    fireEvent.change(f.getByLabelText('Acquisition'), { target: { value: '2022-03-15' } })
+    fireEvent.click(f.getByRole('button', { name: 'Inscrire le bien repris' }))
+
+    await screen.findByText('La connexion à internet s’est coupée avant la réponse : le bien repris est peut-être inscrit. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    await registre().findByText('Fauteuil repris')
+    expect(faux.inserees).toHaveLength(1)
+  })
+
+  it('une nature peut-être ajoutée : la phrase le dit, et les natures relues la montrent', async () => {
+    poser([])
+    faux.coupure = true
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: '+ Nature' }))
+    const f = within(screen.getByRole('form', { name: 'Ajouter une nature' }))
+    fireEvent.change(f.getByLabelText('Nom'), { target: { value: 'Matériel médical' } })
+    fireEvent.change(f.getByLabelText('Compte d’immobilisation'), { target: { value: '215400' } })
+    fireEvent.click(f.getByRole('button', { name: 'Ajouter' }))
+
+    await screen.findByText('La connexion à internet s’est coupée avant la réponse : la nature est peut-être ajoutée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    await within(screen.getByRole('table', { name: 'Natures' })).findByText('Matériel médical')
+  })
+
+  it('une candidate peut-être inscrite : la phrase le dit, et le registre relu la montre', async () => {
+    const candidate: Piece = {
+      id: 'piece-2', dossier_id: 'dossier-de-test', uploaded_by: null, source: 'upload',
+      storage_path: 'dossier-de-test/facture.pdf', nom_fichier: 'facture.pdf', storage_hash: null,
+      date_piece: '2025-04-02', tiers: 'MATÉRIEL MÉDICAL', montant_ht: 1500, montant_tva: 300,
+      montant_ttc: 1800, devise: 'EUR', montant_devise: null, taux_change: null,
+      conversion_source: null, categorie_id: null, sous_dossier_id: null, type_piece: 'achat',
+      statut: 'validee', confiance: null, superpdp_invoice_id: null, flux_hote: null, flux_id: null, lisible_path: null,
+      identite_numero: null, identite_siren_vendeur: null, identite_date: null, identite_nature: null, facture_id: null, vente_hors_des_factures: false,
+      created_at: '2025-04-02T09:00:00Z', updated_at: '2025-04-02T09:00:00Z',
+    }
+    poser([], { pieces: [candidate] })
+    faux.coupure = true
+    monter()
+    fireEvent.change(await screen.findByLabelText('Nature de MATÉRIEL MÉDICAL'), { target: { value: 'n-propre' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Enregistrer comme immobilisation' }))
+
+    await screen.findByText('La connexion à internet s’est coupée avant la réponse : le bien est peut-être inscrit au registre. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    await registre().findByText('MATÉRIEL MÉDICAL')
+    expect(screen.queryByRole('button', { name: 'Enregistrer comme immobilisation' })).toBeNull()
+  })
+
+  it('une modification peut-être faite : la phrase le dit, et le registre relu la montre', async () => {
+    poser([immobilisation()])
+    faux.coupure = true
+    monter()
+    await screen.findByRole('table', { name: 'Registre des immobilisations' })
+    fireEvent.click(registre().getByRole('button', { name: 'Modifier' }))
+    const f = within(screen.getByRole('form', { name: 'Modifier Ordinateur' }))
+    fireEvent.change(f.getByLabelText('Libellé'), { target: { value: 'Ordinateur portable' } })
+    fireEvent.click(f.getByRole('button', { name: 'Enregistrer' }))
+
+    await screen.findByText('La connexion à internet s’est coupée avant la réponse : le bien est peut-être modifié. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    // Le registre relu porte la modification ; la fiche reste ouverte sur la saisie, et un second envoi part de la version relue :
+    // il écrit, sans se dire « changé depuis sa lecture ».
+    await waitFor(() => expect(faux.modifiees).toHaveLength(1))
+    faux.coupure = false
+    await waitFor(() => expect(f.getByRole('button', { name: 'Enregistrer' }).hasAttribute('disabled')).toBe(false))
+    fireEvent.click(f.getByRole('button', { name: 'Enregistrer' }))
+    await waitFor(() => expect(screen.queryByRole('form', { name: 'Modifier Ordinateur' })).toBeNull())
+    expect(screen.queryByText(/il a changé depuis sa lecture/)).toBeNull()
+    await registre().findByText('Ordinateur portable')
+    expect(faux.modifiees).toHaveLength(2)
+  })
+
+  it('des dotations parties sans réponse ne se disent pas « refusées par la base », ni « non écrites »', async () => {
+    poser([immobilisation()])
+    faux.coupure = true
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Écrire les 2' }))
+
+    const message = await screen.findByText(/^Dotations écrites :/)
+    expect(message.textContent).toBe('Dotations écrites : 0 sur 2. 2 sont restées sans réponse : la connexion à internet s’est coupée, '
+      + 'leurs écritures sont peut-être faites ; la carte est relue.')
+    expect(message.textContent).not.toMatch(/Refusée|Load failed/)
+    expect(screen.queryByText(COUPEE)).toBeNull()
   })
 })

@@ -20,6 +20,8 @@ import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import { montantRetenu } from '../../lib/montantRetenu'
 import { libelleDUnePiece } from '../../lib/libellesDesVentes'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -384,7 +386,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         compte_immobilisation: nouvelleNature.compte.trim(),
       })
       if (insertError) {
-        setError(echecDuGeste(`La nature n’a pas pu être ajoutée`, insertError, 'raison inconnue'))
+        // Partie sans réponse (relecture adverse du 12/12/2026), la nature a pu s'écrire : rien n'en refuse une seconde en base, et
+        // un second « Ajouter » la doublait. La liste se relit sous le verrou, avant tout second envoi.
+        const coupe = gesteDuCabinetCoupe(insertError, 'la nature est peut-être ajoutée')
+        setError(coupe ?? echecDuGeste(`La nature n’a pas pu être ajoutée`, insertError, 'raison inconnue'))
+        if (coupe) await load()
         return
       }
       setError(null)
@@ -458,7 +464,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         await load()
         return
       }
-      setError(messageErreur(err))
+      // Partie sans réponse (relecture adverse du 12/12/2026), l'inscription a pu aboutir : la phrase le dit, et le registre se relit
+      // sous le verrou — sinon la pièce restait candidate, et un second clic se heurtait à « déjà enregistrée ».
+      const coupe = gesteDuCabinetCoupe(err, 'le bien est peut-être inscrit au registre')
+      setError(coupe ?? messageErreur(err))
+      if (coupe) await load()
     } finally {
       inscriptionEnCours.current = false
       setSaving(null)
@@ -591,7 +601,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         ...(CUMUL_REPRIS_PREVU ? champsDuCumulRepris(bienRepris.cumulRepris, ouverture) : {}),
       })
       if (erreurInscription) {
-        setError(echecDuGeste(`Le bien repris n’a pas pu être inscrit`, erreurInscription, 'raison inconnue'))
+        // Partie sans réponse (relecture adverse du 12/12/2026), le bien a pu s'inscrire : sans pièce, rien n'en refuse un second en
+        // base, et un second clic l'inscrivait deux fois — ses dotations deux fois en CH. Le registre se relit sous le verrou.
+        const coupe = gesteDuCabinetCoupe(erreurInscription, 'le bien repris est peut-être inscrit')
+        setError(coupe ?? echecDuGeste(`Le bien repris n’a pas pu être inscrit`, erreurInscription, 'raison inconnue'))
+        if (coupe) await load()
         return
       }
       setError(null)
@@ -677,7 +691,12 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
       }
       const { data: modifie, error: erreurModification } = await requete.select('id').maybeSingle()
       if (erreurModification) {
-        setError(echecDuGeste(`Le bien n’a pas pu être modifié`, erreurModification, 'raison inconnue'))
+        // Partie sans réponse (relecture adverse du 12/12/2026), la modification a pu s'écrire : le registre se relit sous le verrou,
+        // la fiche gardée ouverte sur la saisie — un second envoi part alors de la version relue (`origine` se relit au clic), et
+        // écrit ce qui manque ou réécrit la même chose, au lieu de se dire « changé depuis sa lecture ».
+        const coupe = gesteDuCabinetCoupe(erreurModification, 'le bien est peut-être modifié')
+        setError(coupe ?? echecDuGeste(`Le bien n’a pas pu être modifié`, erreurModification, 'raison inconnue'))
+        if (coupe) await load()
         return
       }
       if (!modifie) {
@@ -705,17 +724,25 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setEnCours(true)
     try {
       const echecs: string[] = []
+      // Les dotations parties sans réponse (connexion coupée) : peut-être écrites, comptées à part, jamais « refusées par la base »
+      // (relecture adverse du 12/12/2026, la règle des forfaits de la carte Véhicules).
+      let coupes = 0
       for (const d of aEcrire) {
         const { error: erreurEcriture } = await supabase.rpc('ecrire_dotation_amortissement', {
           p_immobilisation_id: d.immobilisation.id,
           p_annee: d.annee,
           p_ecritures: d.attendues ?? [],
         })
-        if (erreurEcriture) echecs.push(`${d.immobilisation.libelle} (${d.annee}) : ${messageErreur(erreurEcriture, 'raison inconnue')}`)
+        if (erreurEcriture && estUneCoupureDuReseau(erreurEcriture)) coupes += 1
+        else if (erreurEcriture) echecs.push(`${d.immobilisation.libelle} (${d.annee}) : ${messageErreur(erreurEcriture, 'raison inconnue')}`)
       }
-      setError(echecs.length > 0
-        ? `Dotations écrites : ${aEcrire.length - echecs.length} sur ${aEcrire.length}. `
-          + `Refusée${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}`
+      setError(echecs.length > 0 || coupes > 0
+        ? `Dotations écrites : ${aEcrire.length - echecs.length - coupes} sur ${aEcrire.length}.`
+          + (echecs.length > 0 ? ` Refusée${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}` : '')
+          + (coupes > 0
+            ? ` ${accorderLeGroupe(coupes, '[est restée|sont restées] sans réponse')} : ${CONNEXION_COUPEE}, `
+              + `${formeDuGroupe(coupes, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; la carte est relue.`
+            : '')
         : null)
       await load()
     } finally {
