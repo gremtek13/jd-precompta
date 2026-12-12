@@ -1,4 +1,4 @@
-import { ajouterMois, aujourdHuiSql } from './format'
+import { ajouterMois, aujourdHuiAParis } from './format'
 
 export interface Emprunt {
   id: string
@@ -57,10 +57,11 @@ export function genererEcheancier(emprunt: Pick<Emprunt, 'capital_initial' | 'ta
 // dérouler tout l'échéancier à l'écran. Avant le début du prêt : le capital initial en entier. Après
 // le terme : zéro.
 //
-// « Aujourd'hui » au calendrier civil (`aujourdHuiSql`), jamais `toISOString()` qui rend la date UTC :
-// à 00 h 30 le 1er janvier à Paris, celle-ci vaut encore le 31 décembre. Les tests passaient tous une
+// « Aujourd'hui » au jour de PARIS (`aujourdHuiAParis`), jamais `toISOString()` qui rend la date UTC :
+// à 00 h 30 le 1er janvier à Paris, celle-ci vaut encore le 31 décembre ; ni le jour de l'appareil, qui
+// ferait dire à un cabinet en déplacement un capital différent de celui de son bureau (12/12/2026). Les tests passaient tous une
 // date explicite, si bien que ce défaut par défaut n'a jamais été exercé.
-export function capitalRestantDu(emprunt: Emprunt, dateReference: string = aujourdHuiSql()): number {
+export function capitalRestantDu(emprunt: Emprunt, dateReference: string = aujourdHuiAParis()): number {
   if (dateReference < emprunt.date_debut) return emprunt.capital_initial
   const echeancier = genererEcheancier(emprunt)
   const passees = echeancier.filter((l) => l.date <= dateReference)
@@ -69,6 +70,6 @@ export function capitalRestantDu(emprunt: Emprunt, dateReference: string = aujou
 
 // Un prêt est "actif" à une date donnée s'il reste du capital à rembourser à ce moment — sert à
 // exclure les emprunts déjà soldés des totaux (mensualités actuelles, endettement en cours).
-export function empruntActif(emprunt: Emprunt, dateReference: string = aujourdHuiSql()): boolean {
+export function empruntActif(emprunt: Emprunt, dateReference: string = aujourdHuiAParis()): boolean {
   return dateReference >= emprunt.date_debut && capitalRestantDu(emprunt, dateReference) > 0
 }

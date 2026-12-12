@@ -383,6 +383,19 @@ describe('l’onglet TVA', () => {
     expect(faux.tablesLues).toEqual([...TABLES_DE_LA_CASE, 'regimes_ereporting'])
   })
 
+  // LA PÉRIODE PROPOSÉE EST LA DERNIÈRE CLOSE AU JOUR DE PARIS (12/12/2026), celui où la base date une déclaration : lue sur
+  // l'appareil, Auckland proposait le 4e trimestre dès le 31 décembre à 13 h de Paris, avant sa fin ; New York proposait
+  // encore le 3e le 1er janvier passé à Paris. Deux instants autour de minuit, joués sous deux fuseaux.
+  it('le 31 décembre à 13 h à Paris, propose le 3e trimestre ; le 1er janvier à 0 h 30, le 4e — quel que soit l’appareil', async () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    await afficher()
+    expect(screen.getByText('CA3 — 3e trimestre 2026')).toBeTruthy()
+    cleanup()
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    await afficher()
+    expect(screen.getByText('CA3 — 4e trimestre 2026')).toBeTruthy()
+  })
+
   // LE STATUT DE TVA SE RÈGLE ICI (ligne 28.5) — le badge « TVA » de l'en-tête y mène. Changé, il change l'onglet
   // lui-même : un dossier qui cesse d'être redevable ne prépare plus de déclaration.
   it('le statut se règle dans l’onglet : passé de redevable à la franchise, il ne prépare plus de déclaration', async () => {

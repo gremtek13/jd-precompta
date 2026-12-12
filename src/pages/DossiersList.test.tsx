@@ -201,8 +201,8 @@ describe('DossiersList — la recherche filtre la liste, jamais le tableau de bo
 // de l'année. On ne feint que `Date` — feindre aussi les minuteurs gèlerait ceux dont
 // `findByText` dépend, et chaque test partirait en expiration.
 describe('DossiersList — l’année affichée est celle des chiffres, pas celle de l’horloge', () => {
-  const VEILLE_DU_NOUVEL_AN = new Date(2026, 11, 31, 18, 0)
-  const LENDEMAIN = new Date(2027, 0, 2, 9, 0)
+  const VEILLE_DU_NOUVEL_AN = new Date('2026-12-31T17:00:00Z') // 18 h à Paris : l'année se lit à Paris (12/12/2026)
+  const LENDEMAIN = new Date('2027-01-02T08:00:00Z') // 9 h à Paris
 
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })

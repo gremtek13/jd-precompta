@@ -4,7 +4,7 @@ import { dateOuverture, preparerANouveaux } from '../../lib/aNouveaux'
 import { parseCsv } from '../../lib/csv'
 import { decoderUtf8OuWindows1252 } from '../../lib/decodageTexte'
 import { hashFichier } from '../../lib/extraction'
-import { formatDate, formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import { supabase } from '../../lib/supabase'
@@ -94,7 +94,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
 
   // L'exercice qu'ouvrent les soldes : d'ordinaire celui qui suit la balance, donc l'année en cours
   // pour un dossier repris maintenant. Un choix du cabinet, montré avant d'enregistrer.
-  const [exercice, setExercice] = useState(() => new Date().getFullYear())
+  const [exercice, setExercice] = useState(() => anneeDe(aujourdHuiAParis()))
   const [enregistrement, setEnregistrement] = useState(false)
   // Verrou d'exécution : `enregistrement` est un état React, qui ne prend effet qu'au rendu suivant —
   // deux clics du même rendu passeraient tous deux.
@@ -192,7 +192,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   // Le drapeau levé, les à-nouveaux ne se préparent que sur un plan à jour : rangés sur un autre, la base les refuserait.
   const planPret = !PLAN_DEPUIS_LA_BALANCE_PREVU || etatDuPlan?.etat === 'a_jour'
   const preparation = balanceEquilibree && planPret ? preparerANouveaux(balanceEquilibree, exercice, plan, horsDuDossier) : null
-  const anneeCourante = new Date().getFullYear()
+  const anneeCourante = anneeDe(aujourdHuiAParis())
   const exercicesProposes = [anneeCourante - 3, anneeCourante - 2, anneeCourante - 1, anneeCourante, anneeCourante + 1]
 
   async function reglerLePlan() {

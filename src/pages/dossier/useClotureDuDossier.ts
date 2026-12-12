@@ -1,7 +1,7 @@
 import { banquesDuDossier } from '../../lib/banqueDuMouvement'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { anneeDe, aujourdHuiAParis, aujourdHuiSql } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis } from '../../lib/format'
 import { categoriesSansPoste as calculerCategoriesSansPoste, piecesValideesSansCategorie } from '../../lib/controles'
 import {
   calculerDeclaration2035, partCsgNonDeductible, type Declaration2035, type PartCsgNonDeductible } from '../../lib/declaration2035'
@@ -542,7 +542,6 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
 
   // « Aujourd'hui », lu à chaque rendu : une valeur simple, dont les calculs qui suivent dépendent comme du reste.
   const jourAParis = aujourdHuiAParis()
-  const jourLocal = aujourdHuiSql()
   // LES CALCULS DE LA CLÔTURE ET DE LA VALIDATION DE CHAQUE EXERCICE, une fois par changement de ce qu'ils lisent — les
   // lectures du dossier, ses réglages, l'exercice choisi, le jour —, et non à chaque rendu : une saisie dans un champ de
   // l'onglet relançait la 2035 de chaque exercice, les états des ventes facturées et les préalables de la validation (le banc
@@ -804,7 +803,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // ne compte que les intérêts des échéances RAPPROCHÉES, au découpage validé — une échéance que rien ne
     // paie n'y est pas, et son prélèvement attend quelque part dans le relevé. Jusqu'à aujourd'hui pour
     // l'exercice en cours : une échéance à venir n'est pas en retard.
-    const aujourdHui = jourLocal
+    const aujourdHui = jourAParis
     const echeancesManquantes = declarationsOuvertes.flatMap((d) => {
       const fin = `${d.annee}-12-31` < aujourdHui ? `${d.annee}-12-31` : aujourdHui
       return echeancesNonRapprochees(emprunts, lignesBancaires, `${d.annee}-01-01`, fin).map((e) => ({ annee: d.annee, ...e }))
@@ -943,7 +942,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     }
   }, [
     // Les réglages du dossier et le jour.
-    dossierId, modele, modeComptable, assujettiTva, periodiciteTva, ventesParLesFactures, anneeFilter, jourAParis, jourLocal,
+    dossierId, modele, modeComptable, assujettiTva, periodiciteTva, ventesParLesFactures, anneeFilter, jourAParis,
     // Ses lectures, chacune avec son drapeau de lecture partielle.
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
     ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,

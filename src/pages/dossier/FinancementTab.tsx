@@ -11,7 +11,7 @@ import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { lireTout } from '../../lib/lectureComplete'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture } from '../../lib/motifAuClient'
-import { ajouterMois, anneeDe, aujourdHuiSql, formatDate, formatMoney } from '../../lib/format'
+import { ajouterMois, anneeDe, aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { calculerSituationIntermediaire, moisEcoulesDeLAnnee } from '../../lib/situationIntermediaire'
 import { SITUATIONS_PUBLIEES_EXPORTEES } from '../../lib/situationsPubliees'
@@ -295,7 +295,7 @@ export default function FinancementTab({ dossierId, assujettiTva, modeComptable,
   // Pas encore revenues : la situation, les ratios et le prévisionnel attendent, et le disent (`aria-busy`).
   const ventesEnAttente = loading || lectureVentesDuDossier === null || pourLaSituation?.etat === 'en_attente'
 
-  const soldeBanque = soldeBanqueADate(lignesBanque, ouverture, aujourdHuiSql())
+  const soldeBanque = soldeBanqueADate(lignesBanque, ouverture, aujourdHuiAParis())
   // Ce que le relevé ajoute sans pièce aux trois états — mouvements affectés, échéances d'emprunt, parts
   // ventilées (lib/partsDuReleve.ts) —, calculé une fois et passé aux trois fenêtres qui le comptent.
   const partsReleve = partsDuReleve(mouvementsRapproches, categories, ventilations, assujettiTva)
@@ -726,8 +726,8 @@ function DettesRatiosModal({ assujettiTva, modeComptable, piecesValidees, paieme
     enCours: false,
     saisieModifiee: null,
   })
-  const aujourdHui = aujourdHuiSql()
-  const debutAnnee = `${new Date().getFullYear()}-01-01`
+  const aujourdHui = aujourdHuiAParis()
+  const debutAnnee = `${anneeDe(aujourdHui)}-01-01`
   // Les mois RÉELLEMENT écoulés, et non le numéro du mois courant : c'est le diviseur qui annualise
   // la CAF, et l'étiquette qui l'annonce juste en dessous (voir moisEcoulesDeLAnnee).
   const moisEcoules = moisEcoulesDeLAnnee(aujourdHui)
@@ -842,12 +842,12 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   // Le solde de départ compte tout ; la moyenne, le seul rythme d'activité — sans les déblocages d'emprunt, le
   // paiement des biens immobilisés ni les mouvements écrits sur un compte de bilan. LE RACCORD (C8Q2-Q3) part de la date
   // de ce solde, la dernière écriture de banque comptée : jusqu'à la fin du mois en cours, au prorata des jours.
-  const departAu = dateDuDepart(lignesBanque, ouverture, aujourdHuiSql())
+  const departAu = dateDuDepart(lignesBanque, ouverture, aujourdHuiAParis())
   const plan = calculerPlanTresorerie(lignesDuRythme, soldeActuel, nbMoisHistorique, nbMoisProjection, departAu)
   // Une projection bâtie sur rien a exactement la même tête qu'une projection bâtie sur six mois.
   const reserve = reserveSurMoyenne(plan)
   // Et le solde de DÉPART vient de la même source, sur une fenêtre plus large : tout l'historique.
-  const reserveSolde = reserveSurSolde(lignesBanque, ouverture, aujourdHuiSql())
+  const reserveSolde = reserveSurSolde(lignesBanque, ouverture, aujourdHuiAParis())
   // UNE SEULE RÉSERVE À L'ÉCRAN, et l'ordre n'est pas arbitraire : un historique VIDE implique une
   // fenêtre vide, donc les deux se déclenchent ensemble et pour la même cause. Les afficher toutes
   // deux répéterait la même phrase en rouge sous elle-même — et une mise en garde qu'on répète cesse
@@ -855,7 +855,7 @@ function PlanTresorerieModal({ dossierId, lectureDuPlan, lignesBanque, lignesDuR
   // Le cas « fenêtre partielle » n'a, lui, aucun équivalent côté solde, donc il reste dit.
   const reserveAffichee = reserveSolde ?? reserve
   // La période du plan commence au raccord quand il y en a un : ses échéances en sont.
-  const debutProjection = plan.raccord?.du ?? (plan.lignes[0]?.mois ? `${plan.lignes[0].mois}-01` : aujourdHuiSql())
+  const debutProjection = plan.raccord?.du ?? (plan.lignes[0]?.mois ? `${plan.lignes[0].mois}-01` : aujourdHuiAParis())
   // "-31" plutôt que le vrai dernier jour du mois : comparaison de chaînes (YYYY-MM-DD), pas de
   // date réelle — sert seulement de borne haute, valide même pour un mois de moins de 31 jours.
   const finProjection = plan.lignes.at(-1)?.mois ? `${plan.lignes.at(-1)!.mois}-31` : debutProjection
@@ -979,7 +979,7 @@ function SituationIntermediaireModal({ dossierId, assujettiTva, modeComptable, p
     enCours: false,
     saisieModifiee: null,
   })
-  const [dateFin, setDateFin] = useState(aujourdHuiSql())
+  const [dateFin, setDateFin] = useState(aujourdHuiAParis())
   const periodeDebut = `${anneeDe(dateFin)}-01-01`
 
   const situation = calculerSituationIntermediaire(piecesValidees, categories, immobilisations, cotisations, periodeDebut, dateFin, assujettiTva, paiements, modeComptable, partsReleve, ventesFacturees, plan, ecrituresDesVentes, recettesDeCaisse, ecrituresLibres, partsPersonnelles)
@@ -1116,7 +1116,7 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   // RETVERS-Q1, le drapeau levé : le prévisionnel a changé depuis sa lecture — l'onglet ferme la fenêtre, le relit et le dit.
   onChangeDepuis: (avis: string) => void
 }) {
-  const anneeParDefaut = new Date().getFullYear() - 1
+  const anneeParDefaut = anneeDe(aujourdHuiAParis()) - 1
   const [anneeReference, setAnneeReference] = useState(previsionnel?.annee_reference ?? anneeParDefaut)
   const [caReference, setCaReference] = useState(String(previsionnel?.ca_reference ?? 0))
   const [chargesReference, setChargesReference] = useState(String(previsionnel?.charges_reference ?? 0))
@@ -1324,7 +1324,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
   const [organisme, setOrganisme] = useState(emprunt?.organisme_preteur ?? '')
   const [capital, setCapital] = useState(emprunt ? String(emprunt.capital_initial) : '')
   const [taux, setTaux] = useState(emprunt ? String(emprunt.taux_annuel) : '')
-  const [dateDebut, setDateDebut] = useState(emprunt?.date_debut ?? aujourdHuiSql())
+  const [dateDebut, setDateDebut] = useState(emprunt?.date_debut ?? aujourdHuiAParis())
   const [dureeMois, setDureeMois] = useState(emprunt ? String(emprunt.duree_mois) : '')
   const [saving, setSaving] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)

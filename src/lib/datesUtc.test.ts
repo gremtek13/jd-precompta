@@ -8,8 +8,9 @@ import { describe, expect, it } from 'vitest'
 // défaut d'un pack rendait la veille du bon jour à Paris ; et `toIsoDate` (extract-piece) relisait
 // minuit LOCAL en UTC, donc reculait d'un jour à l'est de Greenwich. Elle vit depuis dans CLAUDE.md
 // (« tout calcul de date reste sur le calendrier civil … jamais un `new Date(...)` converti par
-// `toISOString()` ») et dans les fonctions de `lib/format.ts` faites pour ça — `aujourdHuiSql`,
-// `premierJourDuMoisCourant`, `ajouterMois`, `ajouterJours`.
+// `toISOString()` ») et dans les fonctions de `lib/format.ts` faites pour ça — `aujourdHuiAParis`,
+// `premierJourDuMoisCourant`, `ajouterMois`, `ajouterJours`. Depuis le 12/12/2026, un second scanner (plus bas) garde
+// l'autre moitié de la règle : le jour civil de l'application se lit à PARIS, jamais sur l'appareil.
 //
 // ELLE N'ÉTAIT GARDÉE PAR RIEN. Le balayage du 21/09/2026 a rendu six sites, dont DEUX en faute :
 // le taux de change du jour d'une pièce sans date lue (`tauxChange.ts`), et la date du jour donnée
@@ -232,5 +233,128 @@ describe('une date civile ne se tire jamais d’un instant en UTC', () => {
 
   it('ne se fait pas prendre par le défaut CITÉ dans un commentaire', () => {
     expect(datesTireesDUtc([{ chemin: 'commente.ts', texte: SOURCE_COMMENTEE }])).toEqual([])
+  })
+})
+
+// LE JOUR CIVIL DE L'APPLICATION SE LIT À PARIS, JAMAIS SUR L'APPAREIL (12/12/2026).
+//
+// La base date l'exercice en cours, la date à venir d'une facture, l'échéance d'une relance et cent autres choses au
+// jour de Paris (`(now() at time zone 'Europe/Paris')::date`, plus de quatre-vingts fois dans l'export). L'écran qui
+// lisait le jour de l'APPAREIL (`aujourdHuiSql`, `new Date().getFullYear()`) disait autre chose qu'elle à un cabinet en
+// déplacement ou à un praticien d'outre-mer : à Auckland, douze heures durant, l'Estimation projetait l'année suivante,
+// la Vue d'ensemble réclamait ses relevés et la TVA proposait sa période. La relecture du 12/12/2026 l'a trouvé dans
+// « Ma simulation », puis dans une quinzaine d'écrans du cabinet ; `aujourdHuiSql` a été retirée.
+//
+// CE QUE LE SCANNER REGARDE : toute lecture d'une date civile sur le fuseau de l'appareil — les accesseurs locaux
+// (`getFullYear`, `getMonth`, `getDate`, `getDay`, quelle que soit la Date), `new Date()` formaté par
+// `toLocale…String` sans `timeZone`, et le nom `aujourdHuiSql`. Il part de TOUTES les sources de `src/` et des Edge
+// Functions ; une lecture locale légitime (un instant vu par qui le regarde, un texte relu dans le repère où il a été
+// lu) est une exception nommée, avec sa raison et son NOMBRE — une de plus est une rechute, une de moins une raison morte.
+const LECTURES_LOCALES_ADMISES: Record<string, { nombre: number; raison: string }> = {
+  'src/lib/format.ts': {
+    nombre: 8,
+    raison:
+      '`anneeLocaleDe` et `dateLocaleDe` (4) rendent un INSTANT (`created_at`) tel que le voit qui regarde, décision écrite ' +
+      'à leur tête et sans « maintenant » ; `comptesParMois` (4) range des instants de dépôt par mois, ses clés et ses ' +
+      'données dans le même repère local : une tendance d\'activité, aucune échéance ni exercice',
+  },
+  'src/pages/DossiersList.tsx': {
+    nombre: 2,
+    raison:
+      '`debutSemaine` borne la tendance hebdomadaire des DÉPÔTS (des instants) dans le repère de qui regarde, comme ' +
+      '`comptesParMois` : une courbe d\'activité, jamais une date que la base juge',
+  },
+  'supabase/functions/extract-piece/index.ts': {
+    nombre: 3,
+    raison:
+      'le dernier recours de `parseDate` relit un TEXTE de pièce (« 27 August 2026 ») que `new Date` a posé à minuit ' +
+      'local : ses composantes locales le rendent tel quel, sans aucun « maintenant » (voir le commentaire au-dessus)',
+  },
+}
+
+const ACCESSEUR_LOCAL = /\.\s*get(?:FullYear|Month|Date|Day)\s*\(\s*\)/g
+const NOM_RETIRE = /\baujourdHuiSql\b/g
+const MAINTENANT_FORMATE = /new\s+Date\s*\(\s*\)\s*\.\s*toLocale(?:Date|Time)?String\s*\(/g
+
+export function lecturesLocalesDuJour(sources: Source[]): DateUtc[] {
+  const trouves: DateUtc[] = []
+  for (const { chemin, texte } of sources) {
+    const propre = sansCommentairesPleins(texte)
+    const noter = (index: number, extrait: string) =>
+      trouves.push({ chemin, ligne: propre.slice(0, index).split('\n').length, extrait: extrait.replace(/\s+/g, ' ').trim() })
+    for (const motif of [ACCESSEUR_LOCAL, NOM_RETIRE]) {
+      const global = new RegExp(motif.source, 'g')
+      let m: RegExpExecArray | null
+      while ((m = global.exec(propre)) !== null) noter(m.index, m[0])
+    }
+    const formate = new RegExp(MAINTENANT_FORMATE.source, 'g')
+    let m: RegExpExecArray | null
+    while ((m = formate.exec(propre)) !== null) {
+      // Les arguments jusqu'à la parenthèse fermante : un objet d'options n'en porte pas d'autre dans ce dépôt.
+      const fin = propre.indexOf(')', m.index + m[0].length)
+      const appel = propre.slice(m.index, fin < 0 ? undefined : fin + 1)
+      if (!/\btimeZone\s*:/.test(appel)) noter(m.index, appel)
+    }
+  }
+  return trouves
+}
+
+const LOCALES_FAUTIVES = `
+export function annee(): number {
+  return new Date().getFullYear()
+}
+export function mois(): number {
+  const d = new Date()
+  return d
+    .getMonth()
+}
+export const jour = () => aujourdHuiSql()
+export const titre = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long' })
+`
+
+const LOCALES_SAINES = `
+// Jamais \`new Date().getFullYear()\` ni \`aujourdHuiSql()\` : le jour de l'appareil.
+export function annee(): number {
+  return anneeDe(aujourdHuiAParis())
+}
+export const utc = (d: Date) => d.getUTCFullYear() + d.getUTCMonth() + d.getUTCDate()
+export const titre = () => new Date().toLocaleDateString('fr-FR', { weekday: 'long', timeZone: 'Europe/Paris' })
+`
+
+describe('le jour civil de l’application se lit à Paris, jamais sur l’appareil', () => {
+  const toutes = [...sourcesDeSrc(), ...sourcesDesFonctions()]
+  const trouvees = lecturesLocalesDuJour(toutes)
+  const lister = (l: DateUtc[]) => l.map((d) => `${d.chemin}:${d.ligne} — ${d.extrait}`)
+
+  it('ne laisse aucune lecture locale non déclarée', () => {
+    expect(lister(trouvees.filter((d) => !(d.chemin in LECTURES_LOCALES_ADMISES)))).toEqual([])
+  })
+
+  it('compte les lectures des fichiers dispensés, au lieu de les dispenser en bloc', () => {
+    for (const [chemin, { nombre }] of Object.entries(LECTURES_LOCALES_ADMISES)) {
+      expect(lister(trouvees.filter((d) => d.chemin === chemin)), chemin).toHaveLength(nombre)
+    }
+  })
+
+  it('n’admet que des exceptions réelles et motivées, et voit au moins leurs lectures (plancher)', () => {
+    const attendues = Object.values(LECTURES_LOCALES_ADMISES).reduce((s, e) => s + e.nombre, 0)
+    // Le plancher : un scanner aveugle rendrait zéro faute ET zéro exception ; celui-ci doit retrouver les treize.
+    expect(trouvees.length).toBeGreaterThanOrEqual(attendues)
+    for (const [chemin, { raison }] of Object.entries(LECTURES_LOCALES_ADMISES)) {
+      expect(trouvees.some((d) => d.chemin === chemin), `exception inventée : ${chemin}`).toBe(true)
+      expect(raison.length).toBeGreaterThan(40)
+    }
+  })
+
+  it('attrape chaque forme plantée, coupée sur plusieurs lignes comprise', () => {
+    const fautes = lecturesLocalesDuJour([{ chemin: 'faux.ts', texte: LOCALES_FAUTIVES }])
+    expect(fautes.map((f) => f.extrait)).toEqual([
+      '.getFullYear()', '.getMonth()', 'aujourdHuiSql',
+      "new Date().toLocaleDateString('fr-FR', { weekday: 'long' })",
+    ])
+  })
+
+  it('laisse passer le jour de Paris, l’UTC explicite, le fuseau nommé et le défaut cité en commentaire', () => {
+    expect(lecturesLocalesDuJour([{ chemin: 'sain.ts', texte: LOCALES_SAINES }])).toEqual([])
   })
 })

@@ -1,4 +1,5 @@
 import { libelleDuMois, soldeAuReleve, type SoldeLu } from './banqueClient'
+import type { ComptesDuClient } from './banqueClientParCompte'
 import type { LectureComplete } from './lectureComplete'
 import { resteAEncaisser } from './encaissementsFactures'
 import { dejaCredite } from './montantsFacture'
@@ -57,9 +58,21 @@ export type SoldeDeLAnalyse = SoldeLu | { etat: 'plusieurs_comptes' }
 // de TOUS les comptes : avec un compte courant et un compte d'épargne, l'écran disait « Solde de ton compte » du solde de l'un
 // d'eux, sans dire lequel. Plusieurs comptes se lisent un à un, jamais un seul pour tous (« Ma banque », l'accueil) : ici,
 // dès que les relevés contrôlés lus en entier portent plus d'un compte, aucun solde, et la phrase renvoie à eux.
-export function soldeDeLAnalyse(controles: LectureComplete<ControleDuSolde>): SoldeDeLAnalyse {
+//
+// ET DÈS QUE LE DOSSIER TIENT PLUS D'UN COMPTE NON CLOS (même jour) : deux comptes dont UN SEUL porte un relevé contrôlé disaient
+// encore « Solde de ton compte » de celui-là. Les comptes se lisent comme l'accueil les lit (`lireLesComptesDuClient`, la case
+// « Banque » les ouvre déjà en base), paramètre OBLIGATOIRE : `sans_objet` le drapeau baissé, et des comptes illisibles taisent le
+// solde (jamais un chiffre sur leur silence). Un compte est clos quand sa date de clôture est posée.
+export function soldeDeLAnalyse(controles: LectureComplete<ControleDuSolde>, comptes: ComptesDuClient): SoldeDeLAnalyse {
+  if (comptes.etat === 'illisible') return { etat: 'muet', motif: `tes comptes bancaires n’ont pas pu être lus en entier (${comptes.motif})` }
+  if (comptes.etat === 'lus' && comptes.comptes.filter((c) => c.clos_le == null).length > 1) return { etat: 'plusieurs_comptes' }
   if (controles.complete && new Set(controles.lignes.map((c) => c.compte_bancaire_id)).size > 1) return { etat: 'plusieurs_comptes' }
   return soldeAuReleve(controles)
+}
+
+/** L'état vide d'une année de « Tes ventes en détail » : l'année nommée, lue sous un sélecteur d'année (12/12/2026). */
+export function aucuneFactureEn(annee: number): string {
+  return `Pas de facture validée en ${annee}.`
 }
 
 // ── Les mots ───────────────────────────────────────────────────────────────────────────────────────────────────────────

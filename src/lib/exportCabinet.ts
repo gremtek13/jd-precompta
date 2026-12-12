@@ -1,7 +1,7 @@
 import { telechargerLeBlob } from './telechargement'
 import JSZip from 'jszip'
 import { supabase } from './supabase'
-import { aujourdHuiSql, nomUnique, slugify } from './format'
+import { aujourdHuiAParis, nomUnique, slugify } from './format'
 import { remplirZipDossier } from './packGenerator'
 import { lireTout } from './lectureComplete'
 import { MODELE_DU_CABINET_PREVU, csvDuModele } from './modeleDuCabinet'
@@ -67,7 +67,7 @@ export async function genererExportCabinet(
   const periodeDebut = '2000-01-01'
   // Calendrier civil et non UTC : un export lancé peu après minuit s'arrêterait sinon la veille,
   // excluant les pièces du jour et datant le fichier d'hier.
-  const periodeFin = aujourdHuiSql()
+  const periodeFin = aujourdHuiAParis()
   let nbPiecesTotal = 0
   const manquantes: string[] = []
 

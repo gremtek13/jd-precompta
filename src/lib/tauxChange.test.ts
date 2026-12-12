@@ -150,7 +150,7 @@ describe('montantsPourPiece', () => {
 // VEILLE. À Paris, entre minuit et 2 h du matin ; à l'est de Greenwich, pendant toute la matinée.
 // Le montant en euros part alors en comptabilité sans que rien ne le distingue d'une conversion
 // juste — le taux enregistré est un vrai taux BCE, simplement pas celui du bon jour.
-describe('la date de repli est celle du calendrier civil, jamais celle d’UTC', () => {
+describe('la date de repli est le jour de Paris, jamais celui d’UTC ni de l’appareil', () => {
   const TZ_ORIGINE = process.env.TZ
   afterEach(() => { vi.useRealTimers(); process.env.TZ = TZ_ORIGINE })
 
@@ -169,13 +169,18 @@ describe('la date de repli est celle du calendrier civil, jamais celle d’UTC',
   const INSTANTS = Array.from({ length: 24 }, (_, h) => `2026-09-21T${String(h).padStart(2, '0')}:30:00Z`)
 
   function dateCivileLocale(): string {
-    // Recalculée ici plutôt que reprise d'`aujourdHuiSql` : le test doit distinguer les deux
-    // implémentations, pas répéter celle qu'il vérifie.
     const d = new Date()
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
   }
 
-  it('demande le taux du jour de l’utilisateur pour une pièce sans date lue', async () => {
+  // LE JOUR DE PARIS (12/12/2026), calculé ici par un autre chemin que `dateAParis` : le test doit distinguer les
+  // implémentations, pas répéter celle qu'il vérifie. Le jour de la BCE est celui de Paris ; celui de l'appareil ferait
+  // demander, à Auckland le matin, le taux d'un jour que la BCE n'a pas encore publié.
+  function jourDeParis(): string {
+    return new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Paris' })
+  }
+
+  it('demande le taux du jour de Paris pour une pièce sans date lue, quel que soit le fuseau', async () => {
     vi.useFakeTimers()
     for (const tz of FUSEAUX) {
       process.env.TZ = tz
@@ -183,34 +188,32 @@ describe('la date de repli est celle du calendrier civil, jamais celle d’UTC',
         vi.setSystemTime(new Date(instant))
         datesDemandees.length = 0
         await montantsPourPiece(MONTANTS_USD, null)
-        expect(datesDemandees, `${tz}, instant ${instant}`).toEqual([dateCivileLocale()])
+        expect(datesDemandees, `${tz}, instant ${instant}`).toEqual([jourDeParis()])
       }
     }
   })
 
-  it('sépare bien les deux dates hors UTC, quel que soit le fuseau du runner', () => {
-    // La borne qui empêche le test précédent d'être vert pour une raison fausse : si le fuseau ne
-    // changeait pas, les deux dates coïncideraient partout et le balayage ne démontrerait rien.
-    // UTC est attendu à ZÉRO séparation — c'est exactement pourquoi il ne peut pas être le seul
-    // fuseau exercé.
+  it('sépare bien le jour de Paris de l’UTC et de l’appareil, quel que soit le fuseau du runner', () => {
+    // La borne qui empêche le test précédent d'être vert pour une raison fausse : si le jour de Paris coïncidait
+    // partout avec la date UTC ou avec celle de l'appareil, le balayage ne démontrerait rien. Sous Europe/Paris,
+    // l'appareil et Paris coïncident — c'est pourquoi il ne peut pas être le seul fuseau exercé.
     vi.useFakeTimers()
-    const separations = new Map<string, number>()
+    const horsUtc = new Map<string, number>()
+    const horsAppareil = new Map<string, number>()
     for (const tz of FUSEAUX) {
       process.env.TZ = tz
-      separations.set(tz, INSTANTS.filter((instant) => {
+      const compte = (ecart: (instant: string) => boolean) => INSTANTS.filter((instant) => {
         vi.setSystemTime(new Date(instant))
-        return dateCivileLocale() !== instant.slice(0, 10)
-      }).length)
+        return ecart(instant)
+      }).length
+      horsUtc.set(tz, compte((instant) => jourDeParis() !== instant.slice(0, 10)))
+      horsAppareil.set(tz, compte(() => jourDeParis() !== dateCivileLocale()))
     }
-    // Et la liste elle-même est gardée, sans quoi la boucle ci-dessous tournerait ZÉRO fois et
-    // passerait à vide : ramener `FUSEAUX` au seul UTC restaurerait exactement l'aveuglement que ce
-    // test existe pour lever. Vérifié par mutation — sans cette ligne, elle SURVIVAIT.
-    const horsUtc = FUSEAUX.filter((f) => f !== 'UTC')
-    expect(horsUtc.length, 'FUSEAUX doit exercer au moins un fuseau décalé').toBeGreaterThan(0)
-    expect(separations.get('UTC'), 'UTC doit rester exercé, pour la borne à zéro').toBe(0)
-    for (const tz of horsUtc) {
-      expect(separations.get(tz), tz).toBeGreaterThan(0)
-    }
+    const ailleurs = FUSEAUX.filter((f) => f !== 'Europe/Paris')
+    expect(ailleurs.length, 'FUSEAUX doit exercer au moins un fuseau hors de Paris').toBeGreaterThan(0)
+    expect(horsAppareil.get('Europe/Paris'), 'Paris doit rester exercé, pour la borne à zéro').toBe(0)
+    for (const tz of FUSEAUX) expect(horsUtc.get(tz), tz).toBeGreaterThan(0)
+    for (const tz of ailleurs) expect(horsAppareil.get(tz), tz).toBeGreaterThan(0)
   })
 
   it('garde la date lue sur le document quand il y en a une', async () => {

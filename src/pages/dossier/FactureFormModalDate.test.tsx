@@ -96,6 +96,32 @@ const A_VENIR = "La date d'émission, le 07/11/2026, est à venir : nous sommes 
 const AVANT_LA_DERNIERE = "La date d'émission, le 05/10/2026, précède celle de M2026-0002 (le 10/10/2026), la plus récente de la même série"
 const AVANT_LA_REPRISE = "La date d'émission, le 15/10/2026, précède celle de M2026-0007 (le 20/10/2026), la plus récente des factures reprises de la même série"
 
+// LA DATE PROPOSÉE EST LE JOUR DE PARIS, LE MÊME QUE CELUI DE LA GARDE (12/12/2026) : `enregistrer_facture` refuse une date
+// à venir au jour de Paris (`(now() at time zone 'Europe/Paris')::date`). Proposée au jour de l'appareil, une facture saisie à
+// Auckland le 31 décembre à 13 h de Paris partait datée du 1er janvier, refusée ; à New York le 1er janvier passé à Paris,
+// datée de la veille. Deux instants autour de minuit, joués sous deux fuseaux ; la date proposée n'est pas retouchée.
+describe('FactureFormModal — la date proposée est le jour de Paris, celui de la garde', () => {
+  const proposee = () => (document.querySelector('#date-emission') as HTMLInputElement).value
+  const ouvrir = () => render(<FactureFormModal espace="client" dossierId="d1" dossierNom="Dossier fictif" dossierSiret={null}
+    dossierAdresse={null} statutTva="franchise" articleExoneration={null} numeroTvaAttribue={false} tvaSurDebits={false}
+    facture={null} reglageDesVentes={NON_BASCULE} acompte={SANS_ACOMPTE} facturesDeLaSerie={[]}
+    modelesDeNumerotation={MODELES.client} onClose={() => {}} onSaved={() => {}} />)
+
+  it('le 31 décembre à 13 h à Paris : le 31/12/2026, sans refus de date', () => {
+    vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+    ouvrir()
+    expect(proposee()).toBe('2026-12-31')
+    expect(refusDeLaDate()).toEqual([])
+  })
+
+  it('le 1er janvier à 0 h 30 à Paris : le 01/01/2027, sans refus de date', () => {
+    vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+    ouvrir()
+    expect(proposee()).toBe('2027-01-01')
+    expect(refusDeLaDate()).toEqual([])
+  })
+})
+
 describe.each(['cabinet', 'client'] as const)('FactureFormModal — la date d’émission, dans l’espace « %s »', (espace) => {
   it('une date à venir : le rang 17 se dit avant le clic, la validation est retenue, le brouillon reste enregistrable', async () => {
     monter(espace, serie(espace), '2026-11-07', MODELES[espace])

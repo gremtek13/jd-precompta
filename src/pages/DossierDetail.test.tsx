@@ -962,6 +962,33 @@ describe('Page d’un dossier — les exercices du sélecteur', () => {
     expect(screen.getByText(/un exercice absent de la liste n’est pas forcément vide/)).toBeTruthy()
   })
 
+  // L'EXERCICE OUVERT PAR DÉFAUT SUIT LE JOUR DE PARIS (12/12/2026), comme l'exercice que la base tient pour en cours : lu sur
+  // l'appareil, Auckland ouvrait 2027 dès le 31 décembre à 13 h de Paris, et New York ouvrait encore l'exercice d'avant le
+  // 1er janvier passé à Paris. Une pièce datée de 2025 et une du 1er janvier 2027 : l'exercice par défaut est l'année en
+  // cours si elle a de l'activité, sinon la précédente.
+  describe('l’exercice par défaut, au jour de Paris', () => {
+    afterEach(() => { vi.useRealTimers() })
+    const choisi = () => within(screen.getByRole('tablist', { name: 'Exercice' })).getByRole('tab', { selected: true }).textContent
+
+    it('le 31 décembre à 13 h à Paris : 2025, l’année d’avant celle de Paris, quel que soit le fuseau de l’appareil', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-31T12:00:00Z'))
+      faux.datesPieces.d1 = ['2025-03-01', '2027-01-01']
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2025')
+    })
+
+    it('le 1er janvier à 0 h 30 à Paris : 2027, quel que soit le fuseau de l’appareil', async () => {
+      vi.useFakeTimers({ toFake: ['Date'] })
+      vi.setSystemTime(new Date('2026-12-31T23:30:00Z'))
+      faux.datesPieces.d1 = ['2025-03-01', '2027-01-01']
+      await afficher('/dossiers/d1/pieces')
+      await screen.findByRole('tablist', { name: 'Exercice' })
+      expect(choisi()).toBe('2027')
+    })
+  })
+
   it('lus en entier, ils se taisent', async () => {
     await afficher('/dossiers/d1/checklist')
     expect(screen.getByRole('heading', { level: 1, name: 'Cabinet Hélène' })).toBeTruthy()

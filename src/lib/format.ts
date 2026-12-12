@@ -291,9 +291,14 @@ export function jourDe(date: string): number {
 // affichait « Relevés bancaires 2026 » avec RIEN à envoyer, alors que les douze mois de 2026 sont dus :
 // une bonne nouvelle fabriquée, étiquetée d'une année précise, sur l'écran dont le métier est de dire
 // ce qui manque. Un piège qu'une signature supprime vaut mieux qu'un piège gardé par une relecture.
+//
+// LUS À PARIS (12/12/2026), comme la base date l'exercice en cours (`valider_exercice`) et comme le reste de l'application :
+// lus sur l'appareil, un cabinet en déplacement ou un praticien d'outre-mer voyait l'année basculer à son minuit, non à
+// celui de Paris — à Auckland, la Vue d'ensemble réclamait douze heures durant les relevés d'une année que la base tient
+// encore pour la suivante.
 export function anneeEtMoisEcoules(): { annee: number; moisEcoules: number } {
-  const maintenant = new Date()
-  return { annee: maintenant.getFullYear(), moisEcoules: maintenant.getMonth() }
+  const jour = aujourdHuiAParis()
+  return { annee: anneeDe(jour), moisEcoules: moisDe(jour) - 1 }
 }
 
 // Ancienneté en langage courant ("il y a 2 h", "hier") pour les fils d'activité des tableaux de bord
@@ -309,13 +314,9 @@ export function dateRelative(iso: string): string {
   return new Date(iso).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short' })
 }
 
-// Date SQL (AAAA-MM-JJ) d'aujourd'hui vue par l'utilisateur. `new Date().toISOString()` donnerait la
-// veille entre minuit et 2 h du matin à Paris (l'instant est alors encore hier en UTC) — de quoi
-// dater une facture de la veille pour qui la saisit tard le soir.
-export function aujourdHuiSql(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+// `aujourdHuiSql` (le jour de l'APPAREIL) a été retirée le 12/12/2026 : chacun de ses emplois disait une date civile métier
+// — l'exercice en cours, une échéance, une période proposée —, que la base lit à Paris. « Aujourd'hui » se lit par
+// `aujourdHuiAParis` ; `datesUtc.test.ts` refuse son retour, comme toute lecture locale du jour.
 
 // Dernier jour du mois auquel appartient `dateSql`.
 export function dernierJourDuMois(dateSql: string): string {
@@ -324,13 +325,11 @@ export function dernierJourDuMois(dateSql: string): string {
   return `${dateSql.slice(0, 7)}-${String(jour).padStart(2, '0')}`
 }
 
-// Date SQL (AAAA-MM-JJ) du 1er du mois en cours, construite depuis les composantes locales — la
-// seule façon sûre de nommer "le mois courant" : passer par `new Date(a, m, 1).toISOString()`
-// renverrait le mois précédent dès que le fuseau local est à l'est de Greenwich (le 1er septembre à
-// minuit à Paris, c'est le 31 août 22 h en UTC).
+// Date SQL (AAAA-MM-JJ) du 1er du mois en cours À PARIS (12/12/2026, voir `anneeEtMoisEcoules`) : jamais par
+// `new Date(a, m, 1).toISOString()`, qui renverrait le mois précédent dès que le fuseau est à l'est de Greenwich (le
+// 1er septembre à minuit à Paris, c'est le 31 août 22 h en UTC), ni par les composantes de l'appareil.
 export function premierJourDuMoisCourant(): string {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`
+  return `${aujourdHuiAParis().slice(0, 7)}-01`
 }
 
 // Ajoute `n` mois (négatif accepté) à une date SQL en restant dans le calendrier civil, sans jamais

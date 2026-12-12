@@ -196,6 +196,15 @@ describe('« Mon analyse »', () => {
     expect(screen.queryByTestId('rien-encore')).toBeNull()
   })
 
+  // L'état vide nomme son année (12/12/2026) : « cette année », lu sous un sélecteur d'année, ne disait pas laquelle.
+  it('un état sans facture dit l’année choisie, jamais « cette année »', async () => {
+    vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
+    page()
+    await screen.findByText('Tes indicateurs')
+    expect(within(region('Par client')).getByText('Pas de facture validée en 2027.')).toBeTruthy()
+    expect(screen.queryAllByText(/Pas de facture validée cette année/)).toHaveLength(0)
+  })
+
   it('une lecture partielle des factures ne dit jamais « Rien encore » (CLI6-Q1)', async () => {
     vi.setSystemTime(new Date('2027-01-14T09:00:00Z'))
     faux.comptesGonfles = { factures_emises: 1 }
@@ -267,6 +276,32 @@ describe('« Mon analyse »', () => {
     expect(solde).not.toContain(formatMoney(77.25))
     expect(solde).not.toContain(formatMoney(4321.5))
     expect(solde).toContain('plusieurs comptes')
+  })
+
+  // Le reste de la même relecture : deux comptes non clos dont UN SEUL porte un relevé contrôlé, et l'écran disait encore « Solde de
+  // ton compte » de celui-là. Les comptes se lisent comme l'accueil les lit (`comptes_bancaires`, que la case « Banque » ouvre
+  // déjà : `comptes_bancaires_lecture_banque`), et le solde se tait dès que le dossier tient plus d'un compte non clos.
+  it('deux comptes ouverts, un seul relevé contrôlé : aucun solde présenté comme « ton compte »', async () => {
+    faux.parTable.comptes_bancaires = [
+      { id: 'cb1', dossier_id: 'd1', libelle: 'Compte courant', principal: true, fin_d_identifiant: null, ouvert_le: null, clos_le: null },
+      { id: 'cb2', dossier_id: 'd1', libelle: 'Épargne', principal: false, fin_d_identifiant: null, ouvert_le: null, clos_le: null },
+    ]
+    page()
+    await screen.findByText('Tes indicateurs')
+    const solde = region('Solde de ton compte').textContent ?? ''
+    expect(solde).not.toContain(formatMoney(4321.5))
+    expect(solde).toContain('plusieurs comptes')
+    expect(faux.demandes).toContain('comptes_bancaires')
+  })
+
+  it('un second compte clos : le solde du seul compte ouvert se dit', async () => {
+    faux.parTable.comptes_bancaires = [
+      { id: 'cb1', dossier_id: 'd1', libelle: 'Compte courant', principal: true, fin_d_identifiant: null, ouvert_le: null, clos_le: null },
+      { id: 'cb2', dossier_id: 'd1', libelle: 'Ancien compte', principal: false, fin_d_identifiant: null, ouvert_le: null, clos_le: '2025-12-31' },
+    ]
+    page()
+    await screen.findByText('Tes indicateurs')
+    expect(region('Solde de ton compte').textContent).toContain(formatMoney(4321.5))
   })
 
   it('« Ce qui a bougé » : rien avant les lectures, puis les évènements de la société, sans aucun nom', async () => {

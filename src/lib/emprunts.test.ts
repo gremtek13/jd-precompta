@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { calculerMensualite, capitalRestantDu, empruntActif, genererEcheancier, type Emprunt } from './emprunts'
-import { aujourdHuiSql } from './format'
 
 const PRET: Emprunt = {
   id: 'test', dossier_id: 'test', nom: 'Prêt matériel', organisme_preteur: null,
@@ -94,25 +93,20 @@ describe('date de référence par défaut', () => {
 
   afterEach(() => vi.useRealTimers())
 
-  it('suit le calendrier civil, pas l’horloge UTC', () => {
-    // Instant choisi pour que les deux dates divergent là où elles peuvent : 23 h 30 UTC le
-    // 31 décembre, soit déjà le 1er janvier à Paris (+1) et à Auckland (+13).
-    vi.useFakeTimers()
+  it('lit « aujourd’hui » à Paris, ni en UTC ni sur l’appareil (12/12/2026)', () => {
+    // Deux instants autour de minuit du 31 décembre à PARIS : le premier est déjà le 1er janvier à Auckland, le
+    // second encore le 31 décembre en UTC et à New York. Sous chacun de ces fuseaux, une lecture de l'appareil ou
+    // de l'UTC donnerait la mauvaise date dans l'un des deux cas.
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2025-12-31T12:00:00Z'))
+    const veille = capitalRestantDu(PRET_EN_COURS)
+    expect(veille).toBe(capitalRestantDu(PRET_EN_COURS, '2025-12-31'))
+    expect(empruntActif(PRET_EN_COURS)).toBe(empruntActif(PRET_EN_COURS, '2025-12-31'))
+
     vi.setSystemTime(new Date('2025-12-31T23:30:00Z'))
-
-    const maintenant = new Date()
-    const civil = `${maintenant.getFullYear()}-${String(maintenant.getMonth() + 1).padStart(2, '0')}-${String(maintenant.getDate()).padStart(2, '0')}`
-    const utc = maintenant.toISOString().slice(0, 10)
-
-    expect(aujourdHuiSql()).toBe(civil)
-    expect(capitalRestantDu(PRET_EN_COURS)).toBe(capitalRestantDu(PRET_EN_COURS, civil))
-    expect(empruntActif(PRET_EN_COURS)).toBe(empruntActif(PRET_EN_COURS, civil))
-
-    // L'assertion qui mord : seulement là où les deux dates diffèrent réellement (ni en UTC, ni à
-    // New York à cette heure-là). Sous Europe/Paris et Pacific/Auckland, elle échoue si le défaut
-    // repasse à `toISOString()`.
-    if (civil !== utc) {
-      expect(capitalRestantDu(PRET_EN_COURS)).not.toBe(capitalRestantDu(PRET_EN_COURS, utc))
-    }
+    expect(capitalRestantDu(PRET_EN_COURS)).toBe(capitalRestantDu(PRET_EN_COURS, '2026-01-01'))
+    expect(empruntActif(PRET_EN_COURS)).toBe(empruntActif(PRET_EN_COURS, '2026-01-01'))
+    // L'assertion qui mord : les deux jours de Paris rendent deux capitaux différents, sinon le test ne distinguerait rien.
+    expect(capitalRestantDu(PRET_EN_COURS, '2026-01-01')).not.toBe(veille)
   })
 })

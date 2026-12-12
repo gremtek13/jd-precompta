@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../context/AuthContext'
 import {
   ANALYSE_INTRODUCTION, DROITS_ILLISIBLES, MUET_ETAT, MUET_VENTES, RIEN_D_OUVERT, SOURCE_CHIFFRE_D_AFFAIRES, SOURCE_CREANCES,
-  SOURCE_ETATS, SOURCE_PAR_ARTICLE, aDesVentesEn, anneesDesVentes, chiffreDAffairesFacture, creancesClients, csvDeLEtat, csvParMois,
+  SOURCE_ETATS, SOURCE_PAR_ARTICLE, aDesVentesEn, aucuneFactureEn, anneesDesVentes, chiffreDAffairesFacture, creancesClients, csvDeLEtat, csvParMois,
   motsDuSolde, nomFichierDeLEtat, soldeDeLAnalyse, parArticle, parClient, parMois, variation, type Comparaison, type Creance, type EtatDeSynthese,
 } from '../lib/analyseClient'
 import {
@@ -114,7 +114,7 @@ function Indicateurs({ ventes, banque }: { ventes: VentesDeLAnalyse; banque: Ban
   const motifVentes = ventes.etat === 'illisible' ? ventes.motif : null
   const ca = ventes.etat === 'lue' ? chiffreDAffairesFacture(ventes.listes, aujourdHui) : null
   const creances = ventes.etat === 'lue' ? creancesClients(ventes.listes, aujourdHui) : null
-  const solde = banque.etat === 'lue' ? soldeDeLAnalyse(banque.controles) : null
+  const solde = banque.etat === 'lue' ? soldeDeLAnalyse(banque.controles, banque.comptes) : null
 
   return (
     <div className="card">
@@ -224,11 +224,11 @@ function Etats({ ventes }: { ventes: Exclude<VentesDeLAnalyse, { etat: 'fermee' 
       {vers !== null && <RienEncoreCetteAnnee annee={annee} vers={vers} aller={setChoisie} desactive={false} />}
 
       <EtatEnTableau
-        titre="Par client" colonne="Client" etat={clients}
+        titre="Par client" colonne="Client" etat={clients} annee={annee}
         exporter={clients.etat === 'lu' ? () => telechargerTexte(nomFichierDeLEtat('client', annee), csvDeLEtat('client', annee, clients)) : null}
       />
       <EtatEnTableau
-        titre="Par article" colonne="Article" etat={articles} note={SOURCE_PAR_ARTICLE}
+        titre="Par article" colonne="Article" etat={articles} annee={annee} note={SOURCE_PAR_ARTICLE}
         exporter={articles.etat === 'lu' ? () => telechargerTexte(nomFichierDeLEtat('article', annee), csvDeLEtat('article', annee, articles)) : null}
       />
 
@@ -269,8 +269,8 @@ function Etats({ ventes }: { ventes: Exclude<VentesDeLAnalyse, { etat: 'fermee' 
   )
 }
 
-function EtatEnTableau({ titre, colonne, etat, note, exporter }: {
-  titre: string; colonne: string; etat: EtatDeSynthese; note?: string; exporter: (() => void) | null
+function EtatEnTableau({ titre, colonne, etat, annee, note, exporter }: {
+  titre: string; colonne: string; etat: EtatDeSynthese; annee: number; note?: string; exporter: (() => void) | null
 }) {
   return (
     <section aria-label={titre}>
@@ -284,7 +284,7 @@ function EtatEnTableau({ titre, colonne, etat, note, exporter }: {
       {etat.etat === 'muet' ? (
         <p className="error-text" title={etat.motif}>{MUET_ETAT}</p>
       ) : etat.lignes.length === 0 ? (
-        <p className="muted">Pas de facture validée cette année.</p>
+        <p className="muted">{aucuneFactureEn(annee)}</p>
       ) : (
         <div className="table-scroll tableau-adaptable">
           <table className="table-empilable-etroite" aria-label={`Chiffre d’affaires ${titre.toLowerCase()}`}>
