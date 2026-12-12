@@ -641,9 +641,13 @@ vi.mock('../context/AuthContext', () => ({
 vi.mock('../lib/branding', () => ({ useCabinetBranding: () => null }))
 vi.mock('../lib/theme', () => ({ useTheme: () => ({ theme: 'light', toggleTheme: () => {} }) }))
 // La recherche publique d'un SIRET (lib/sirene.ts) : aucun appel réseau, une profession fictive, les appels comptés.
-const sirene = vi.hoisted(() => ({ appels: 0 }))
+// `introuvable` : l'annuaire ne rend rien (réseau indisponible, SIRET inconnu).
+const sirene = vi.hoisted(() => ({ appels: 0, introuvable: false }))
 vi.mock('../lib/sirene', () => ({
-  rechercherCodeNaf: async () => { sirene.appels += 1; return { codeNaf: '86.23Z', libelleNaf: 'Pratique dentaire' } },
+  rechercherCodeNaf: async () => {
+    sirene.appels += 1
+    return sirene.introuvable ? null : { codeNaf: '86.23Z', libelleNaf: 'Pratique dentaire' }
+  },
 }))
 
 // `auDessus` : les modules du cabinet du COMPTE, que la coque reçoit de l'application (OptionsDuCabinetContext) ; sans lui,
@@ -718,6 +722,7 @@ beforeEach(() => {
   faux.filtresMaj = []
   faux.versions = 0
   sirene.appels = 0
+  sirene.introuvable = false
   faux.valides = {}
   faux.retenuesValides = {}
   faux.erreurValides = null
@@ -1066,16 +1071,49 @@ describe('Page d’un dossier — la profession détectée retient la version du
     expect(screen.getByText('Version du dossier : 2026-11-30T10:00:01Z')).toBeTruthy()
   })
 
-  it('un dossier changé depuis sa lecture : rien d’écrit, la page le dit et le relit', async () => {
+  // Relecture du 12/12/2026 : les échecs se disent À CÔTÉ du bouton, dans la page, jamais par une fenêtre `window.alert`.
+  it('un dossier changé depuis sa lecture : rien d’écrit, la page le dit à côté du bouton et le relit', async () => {
     faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
     await afficher('/dossiers/d1/tva')
     faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T09:00:00Z' }
     const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
     await act(async () => { fireEvent.click(detecter()) })
-    expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture/))
+    expect(alerte).not.toHaveBeenCalled()
+    expect(screen.getByTestId('echec-de-la-detection').textContent)
+      .toMatch(/^La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture/)
     expect(faux.dossiers.d1.code_naf).toBeUndefined()
     expect(screen.getByText('Version du dossier : 2026-11-29T09:00:00Z')).toBeTruthy()
     alerte.mockRestore()
+  })
+
+  it('l’annuaire ne rend rien : rien d’écrit, la page le dit à côté du bouton et renvoie à la saisie du code ; un nouvel essai l’efface', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    sirene.introuvable = true
+    await afficher('/dossiers/d1/tva')
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(alerte).not.toHaveBeenCalled()
+    const echec = screen.getByTestId('echec-de-la-detection')
+    expect(echec.getAttribute('role')).toBe('alert')
+    expect(echec.textContent).toMatch(/^Profession introuvable pour ce SIRET .*carte « Code NAF \(APE\) »\.$/)
+    expect(faux.filtresMaj).toEqual([])
+    expect(faux.dossiers.d1.code_naf).toBeUndefined()
+    // Un nouvel essai qui aboutit efface l'échec d'avant.
+    sirene.introuvable = false
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(screen.queryByTestId('echec-de-la-detection')).toBeNull()
+    expect(faux.dossiers.d1).toMatchObject({ code_naf: '86.23Z' })
+    alerte.mockRestore()
+  })
+
+  it('l’échec d’un dossier ne se dit pas sur un autre : la page ne se remonte pas', async () => {
+    sirene.introuvable = true
+    await afficher('/dossiers/d1/tva')
+    await act(async () => { fireEvent.click(detecter()) })
+    expect(screen.getByTestId('echec-de-la-detection')).toBeTruthy()
+    await allerAuDossier('Bravo Santé')
+    expect(titre()).toBe('Bravo Santé')
+    expect(screen.queryByTestId('echec-de-la-detection')).toBeNull()
   })
 })
 

@@ -161,7 +161,7 @@ function arbre(statutTva: 'exonere' | 'franchise' | 'redevable' | null = 'exoner
   return (
     <ExercicesValidesProvider exercices={AUCUN_EXERCICE_VALIDE} relire={relire}>
       <ChecklistTab
-        premiereAnneeTenue={null} dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE}
+        premiereAnneeTenue={null} premiereAnneeTenueLue={undefined} dossierId={D} assujettiTva={false} periodiciteTva="trimestrielle" statutTva={statutTva} modele={TRESORERIE}
         ventesParLesFactures={false} codeNaf="86.90D" onNavigate={() => {}}
       />
     </ExercicesValidesProvider>

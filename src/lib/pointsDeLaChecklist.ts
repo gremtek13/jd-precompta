@@ -51,6 +51,7 @@ import {
 } from './franchiseDesRecettesTaxables'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
 import type { LectureDesComptes } from './importParCompte'
+import type { LectureDesParametres } from './parametresDesCotisations'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
 import { detailDesDoublonsProbables, doublonsProbables, piecesRegleesPourLesDoublons } from './doublonsProbables'
 import { estFigee } from './validationExercice'
@@ -389,6 +390,46 @@ export const MODULE_DU_POINT_HORS_DE_SON_ONGLET: Readonly<Record<string, Module>
   'assurance-maladie-paiements-sans-credit': 'assurance_maladie',
   'assurance-maladie-associations-a-revoir': 'assurance_maladie',
   'assurance-maladie-exercices-en-ecart': 'assurance_maladie',
+}
+
+// LE PARAMÉTRAGE D'UN DOSSIER NEUF (relecture du 12/12/2026 : les premières minutes d'un dossier réel). Trois réglages qu'un
+// dossier qui commence n'a souvent pas, et que la Vue d'ensemble taisait : le début d'activité de l'onglet Cotisations (sans lui,
+// l'estimation des cotisations se tait), la première année tenue (non dite, l'exercice précédent se réclame en entier), et le compte
+// bancaire (aucun : le premier relevé importé crée le principal). Trois attentions du cadre « Paramétrage à compléter », jamais
+// bloquantes ; chacune mène à l'onglet où elle se règle. Elles ne parlent que de ce qui a été LU : une lecture partielle, refusée,
+// pas revenue, ou un drapeau baissé (les tables absentes), et le point se tait — rien ne s'affirme. La Vue d'ensemble seule les dit
+// (les mêmes lectures que son écran ; la révision n'en fait pas des contrôles, `CONTROLES_HORS_CYCLE`).
+export interface ParametrageDUnDossierNeuf {
+  /** La lecture de l'onglet Cotisations (`lireLesParametresDesCotisations`), nulle tant qu'elle n'est pas revenue. */
+  parametresDesCotisations: LectureDesParametres | null
+  /** La première année tenue telle que la page a lu la colonne : `undefined` pas lue (ou le drapeau baissé), nulle « non dite ». */
+  premiereAnneeTenueLue: number | null | undefined
+  /** Les comptes bancaires du dossier, tels que la lecture de la Vue d'ensemble les a rendus. */
+  comptesBancaires: LectureDesComptes
+}
+
+export function pointsDuParametrageDUnDossierNeuf(dossierId: string, p: ParametrageDUnDossierNeuf): PointATraiter[] {
+  const debutLu = p.parametresDesCotisations !== null && p.parametresDesCotisations.dossierId === dossierId
+    && p.parametresDesCotisations.etat === 'lus' ? p.parametresDesCotisations : null
+  const points: PointATraiter[] = [
+    {
+      id: 'debut-d-activite-non-dit', label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait',
+      action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cotisations',
+      severite: 'attention', sansNombre: true,
+    },
+    {
+      id: 'premiere-annee-tenue-non-dite',
+      label: 'Première année tenue non dite — l’exercice précédent se réclame en entier, ses relevés, ses cotisations, ses pièces',
+      action: 'Dire la première année tenue', nb: p.premiereAnneeTenueLue === null ? 1 : 0, cible: 'informations', severite: 'attention',
+      sansNombre: true,
+    },
+    {
+      id: 'aucun-compte-bancaire', label: 'Aucun compte bancaire — le premier relevé importé crée le compte principal',
+      action: 'Voir les comptes bancaires', nb: p.comptesBancaires.etat === 'lus' && p.comptesBancaires.comptes.length === 0 ? 1 : 0,
+      cible: 'informations', severite: 'attention', sansNombre: true,
+    },
+  ]
+  return points.filter((point) => point.nb > 0)
 }
 
 export function pointsSousLesModules(points: readonly PointATraiter[], ouverts: readonly ModuleOptionnel[]): PointATraiter[] {

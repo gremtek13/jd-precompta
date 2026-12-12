@@ -93,6 +93,12 @@ function calculerAnneeParDefaut(anneesDisponibles: number[]): ValeurAnnee {
 // LES MODULES DU CABINET DU DOSSIER (OPT3-Q1 (A), 19/11/2026) : tout ce que cette page monte — onglets, fiches, assistant —
 // suit les modules du cabinet AUQUEL LE DOSSIER APPARTIENT, lus avec l'identifiant du dossier (context/ModulesDuDossier.tsx ;
 // sous la coque, qui les lit déjà pour la barre latérale, rien n'est relu). Le drapeau baissé : aucune lecture, tout ouvert.
+// Ce que la détection de la profession dit à côté de son bouton, quand elle n'a rien écrit.
+const PROFESSION_INTROUVABLE = 'Profession introuvable pour ce SIRET (réseau indisponible ou SIRET non reconnu par la base '
+  + 'SIRENE) : le code NAF peut se saisir dans l’onglet Informations, carte « Code NAF (APE) ».'
+const PROFESSION_NON_ENREGISTREE = 'La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture, ou la base '
+  + 'ne l’a pas laissé écrire. Il est relu : recommencez.'
+
 export default function DossierDetail() {
   const { id } = useParams<{ id: string }>()
   return <ModulesDuDossier dossierId={id ?? null}><PageDuDossier /></ModulesDuDossier>
@@ -137,6 +143,10 @@ function PageDuDossier() {
   // Le verrou de la détection, posé avant le premier `await` (l'appel à SIRENE) : la mise à jour retient la version du dossier
   // (VERS-Q2), et un second envoi du même rendu, parti de la même version, serait refusé après que le premier l'a changée.
   const detectionEnCours = useRef(false)
+  // Ce que la détection n'a pas pu faire, dit À CÔTÉ du bouton (relecture du 12/12/2026 : une fenêtre `window.alert` bloquait
+  // l'écran et disparaissait au premier clic). Gardé avec le dossier pour lequel elle a échoué : la page ne se remonte pas d'un
+  // dossier à l'autre, et l'échec de l'un ne se dit pas sur l'autre.
+  const [echecDeLaDetection, setEchecDeLaDetection] = useState<{ dossierId: string; message: string } | null>(null)
   const [annees, setAnnees] = useState<{ id: string; liste: number[]; motif: string | null } | null>(null)
   const motifAnnees = annees && annees.id === id ? annees.motif : null
   // Les exercices validés du dossier (voir ExercicesValidesContext), lus comme son identité : avec
@@ -356,10 +366,13 @@ function PageDuDossier() {
     if (!dossier?.siret || detectionEnCours.current) return
     detectionEnCours.current = true
     setDetectingNaf(true)
+    setEchecDeLaDetection(null)
+    const dossierDetecte = dossier.id
+    const dire = (message: string) => setEchecDeLaDetection({ dossierId: dossierDetecte, message })
     try {
       const infos = await rechercherCodeNaf(dossier.siret)
       if (!infos) {
-        window.alert("Profession introuvable pour ce SIRET (réseau indisponible ou SIRET non reconnu par la base SIRENE).")
+        dire(PROFESSION_INTROUVABLE)
         return
       }
       // La ligne rendue se lit (audit du 28/11/2026) : une mise à jour que la base n'applique pas ne lève rien, et l'écran
@@ -371,11 +384,11 @@ function PageDuDossier() {
       ).select(LIGNE_ECRITE_ET_SA_VERSION).maybeSingle()
       const version = versionRendue(ecrit)
       if (error) {
-        window.alert(messageErreur(error, 'La profession n’a pas pu être enregistrée.'))
+        dire(messageErreur(error, 'La profession n’a pas pu être enregistrée.'))
         return
       }
       if (!ecrit) {
-        window.alert('La profession n’a pas été enregistrée : le dossier a changé depuis sa lecture, ou la base ne l’a pas laissé écrire. Il est relu : recommencez.')
+        dire(PROFESSION_NON_ENREGISTREE)
         relireLeDossier()
         return
       }
@@ -383,7 +396,7 @@ function PageDuDossier() {
       // Écrite, mais sans sa version rendue : la ligne se relit, plutôt que de garder une version que la base a remplacée.
       if (version === null) relireLeDossier()
     } catch (err) {
-      window.alert(messageErreur(err, 'La profession n’a pas pu être enregistrée.'))
+      dire(messageErreur(err, 'La profession n’a pas pu être enregistrée.'))
     } finally {
       detectionEnCours.current = false
       setDetectingNaf(false)
@@ -439,6 +452,9 @@ function PageDuDossier() {
               <button type="button" className="btn btn-outline btn-sm" onClick={detecterProfession} disabled={detectingNaf}>
                 {detectingNaf ? 'Détection…' : 'Détecter la profession (SIRET)'}
               </button>
+            )}
+            {dossier && echecDeLaDetection !== null && echecDeLaDetection.dossierId === dossier.id && (
+              <span className="error-text" role="alert" data-testid="echec-de-la-detection">{echecDeLaDetection.message}</span>
             )}
           </div>
         </div>
@@ -540,7 +556,7 @@ function PageDuDossier() {
                 « Recharger ». La limite reste montée d'un onglet à l'autre, et l'adresse (dossier et onglet) qui change efface l'avis. */}
             <LimiteDuChargement adresse={`${id}/${tab}`}>
               <Suspense fallback={<p className="muted">Chargement…</p>}>
-                {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} onNavigate={allerA} />}
+                {tab === 'checklist' && modele && <ChecklistTab dossierId={id} assujettiTva={dossier?.assujetti_tva ?? false} periodiciteTva={dossier?.tva_periodicite ?? 'trimestrielle'} statutTva={dossier?.statut_tva ?? null} modele={modele} ventesParLesFactures={dossier?.ventes_par_les_factures === true} codeNaf={dossier ? dossier.code_naf : undefined} premiereAnneeTenue={premiereAnneeTenue} premiereAnneeTenueLue={PREMIERE_ANNEE_TENUE_PREVUE && dossier ? dossier.premiere_annee_tenue : undefined} onNavigate={allerA} />}
                 {tab === 'pieces' && (
                   <PiecesTab
                     dossierId={id} dossierSiret={dossier?.siret ?? null} ventesParLesFactures={dossier?.ventes_par_les_factures === true}
@@ -704,6 +720,7 @@ function PageDuDossier() {
                     dossierFormeJuridique={dossier?.forme_juridique}
                     dossierCapital={dossier?.capital}
                     dossierCodeNaf={dossier ? dossier.code_naf : undefined}
+                    onCodeNafUpdated={(modification) => modifierDossier(id, modification)}
                     // Sans `?? null`, comme l'identité légale : une colonne que la lecture du dossier n'a pas portée reste ABSENTE
                     // (`undefined`) et la carte ne s'offre pas — nulle, elle écraserait d'une valeur qu'elle ignore (NEUF3-Q3).
                     dossierPremiereAnneeTenue={dossier ? dossier.premiere_annee_tenue : undefined}
