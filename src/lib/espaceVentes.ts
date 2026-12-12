@@ -85,9 +85,6 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     vers: 'ajoute-le aux mentions légales, ou à tes paramètres de facturation, avant de la valider',
   },
   { de: 'Rouvrez la facture', vers: 'Rouvre la facture' },
-  { de: 'Indiquez la date d\'émission de l\'avoir.', vers: 'Indique la date d’émission de l’avoir.' },
-  { de: 'Indiquez la date de la livraison ou de la prestation.', vers: 'Indique la date de la livraison ou de la prestation.' },
-  { de: 'Indiquez le début et la fin de la période.', vers: 'Indique le début et la fin de la période.' },
   // lib/factureCii.ts, `refusEmission` (règle G1.47 ; copie gardée dans les deux fonctions qui transmettent).
   {
     de: 's’il en a un, sa case se coche dans l’onglet TVA du dossier, sous son statut de TVA.',
