@@ -18,6 +18,11 @@ export function normaliserPourRecherche(texte: string): string {
     .replace(/[̀-ͯ]/g, '')
     .toLowerCase()
     .replace(/,/g, '.')
+    // L'apostrophe typographique (celle du téléphone) et la droite (celle du clavier d'un ordinateur) se valent, et les deux
+    // ligatures que NFD ne décompose pas s'écrivent en deux lettres : « l'oeil » trouve « l’Œil ».
+    .replace(/[‘’ʼ]/g, "'")
+    .replace(/œ/g, 'oe')
+    .replace(/æ/g, 'ae')
 }
 
 // `champs` : ce que l'utilisateur voit sur la ligne. Un nombre est comparé avec deux décimales

@@ -66,4 +66,27 @@ describe('correspondALaRecherche', () => {
     // Piège classique du filtrage par falsy : un montant à 0 disparaîtrait de la recherche.
     expect(correspondALaRecherche(['Avoir', 0], '0.00')).toBe(true)
   })
+
+  // L'APOSTROPHE ET LES LIGATURES (la relecture du tableau de bord, 12/12/2026) : le téléphone tape l'apostrophe typographique
+  // (’) que le clavier d'un ordinateur tape droite ('), et un nom saisi sur l'un se cherche sur l'autre ; « œ » et « æ » ne se
+  // décomposent pas en NFD, et « oeil » ne trouvait pas « Œil ».
+  it('l’apostrophe droite et l’apostrophe typographique se valent, des deux côtés', () => {
+    expect(correspondALaRecherche(['Cabinet de l’Étoile'], "l'etoile")).toBe(true)
+    expect(correspondALaRecherche(["Cabinet de l'Étoile"], 'l’étoile')).toBe(true)
+    expect(correspondALaRecherche(['Cabinet de l‘Étoile'], "l'etoile")).toBe(true)
+  })
+
+  it('« oe » et « ae » trouvent « œ » et « æ », dans les deux casses', () => {
+    expect(correspondALaRecherche(['Centre de l’Œil'], 'oeil')).toBe(true)
+    expect(correspondALaRecherche(['Cœur et santé'], 'COEUR')).toBe(true)
+    expect(correspondALaRecherche(['Lætitia'], 'laetitia')).toBe(true)
+    expect(correspondALaRecherche(['Coeur'], 'cœur')).toBe(true)
+  })
+
+  it('les caractères des expressions régulières se cherchent tels quels', () => {
+    expect(correspondALaRecherche(['SCM (Lyon) [3] + fils.*'], '(lyon)')).toBe(true)
+    expect(correspondALaRecherche(['SCM (Lyon) [3] + fils.*'], '[3]')).toBe(true)
+    expect(correspondALaRecherche(['SCM (Lyon) [3] + fils.*'], '.*')).toBe(true)
+    expect(correspondALaRecherche(['SCM Lyon'], '.*')).toBe(false)
+  })
 })

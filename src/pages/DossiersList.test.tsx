@@ -28,6 +28,8 @@ const faux = vi.hoisted(() => ({
   // une seconde soumission arrive. La résoudre aussitôt supprimerait la fenêtre que le verrou ferme.
   porteCreation: null as Promise<void> | null,
   erreurCreation: null as { message: string } | null,
+  // Les lectures refusées, par « table|colonnes » (la même table sert deux lectures : les pièces à valider et les dépôts récents).
+  refus: {} as Record<string, string>,
 }))
 
 // La barre latérale tient sa propre liste des dossiers (voir lib/listeDossiers.ts) ; ce qui compte
@@ -48,7 +50,7 @@ vi.mock('../lib/premiereAnneeTenue', async (original) => ({
   ...(await original<typeof import('../lib/premiereAnneeTenue')>()),
   get PREMIERE_ANNEE_TENUE_PREVUE() { return faux.premiereAnneeTenuePrevue },
 }))
-beforeEach(() => { faux.premiereAnneeTenuePrevue = false })
+beforeEach(() => { faux.premiereAnneeTenuePrevue = false; faux.refus = {} })
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -61,8 +63,9 @@ vi.mock('../lib/supabase', () => ({
       let fin = Number.MAX_SAFE_INTEGER
       // Vrai pour une CRÉATION : sa réponse est celle de l'écriture, pas une tranche de la table.
       let creation = false
+      let colonnes = ''
       Object.assign(chaine, {
-        select: () => chaine,
+        select: (c: string) => { colonnes = c; return chaine },
         eq: () => chaine,
         gte: () => chaine,
         order: () => chaine,
@@ -75,6 +78,8 @@ vi.mock('../lib/supabase', () => ({
             const repondre = () => ({ data: null, error: faux.erreurCreation })
             return (faux.porteCreation ? faux.porteCreation.then(repondre) : Promise.resolve(repondre())).then(suite)
           }
+          const refus = faux.refus[`${table}|${colonnes}`]
+          if (refus) return Promise.resolve({ data: null, error: { message: refus }, count: null }).then(suite)
           const toutes = faux.parTable[table] ?? []
           return Promise.resolve({
             data: toutes.slice(debut, fin + 1), error: null, count: toutes.length,
@@ -573,5 +578,118 @@ describe('DossiersList — un cabinet sans aucun dossier', () => {
     } finally {
       vi.useRealTimers()
     }
+  })
+})
+
+// UNE SOURCE ILLISIBLE NE S'AFFIRME PAS (la relecture adverse du tableau de bord, 12/12/2026). Les relevés, les cotisations et les
+// exercices refusés tombent du côté qui réclame (un relevé manquant, « aucune ») ; les PIÈCES À VALIDER et les DÉPÔTS refusés
+// tombaient du côté qui rassure : « Pièces à valider 0 », « À jour 3 », « Tous les dossiers sont à jour », un badge « à jour » sur
+// chaque ligne, « Aucun dépôt ces 12 dernières semaines » — sous un bandeau rendu plus bas, que la démonstration ne fait pas lire.
+describe('DossiersList — une lecture refusée des pièces ou des dépôts n’affirme ni zéro ni « à jour »', () => {
+  async function afficherSansAlerte() {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet'), dossier('charlie', 'Charlie Soins')]
+    faux.parTable.pieces = []
+    faux.parTable.lignes_bancaires = [...relevesComplets('alpha'), ...relevesComplets('bravo'), ...relevesComplets('charlie')]
+    faux.parTable.cotisations_declarees = ['alpha', 'bravo', 'charlie'].map((d) => ({ dossier_id: d, echeance: `${ANNEE}-12-05` }))
+    faux.parTable.exercices_clotures = ['alpha', 'bravo', 'charlie'].map((d) => ({ dossier_id: d, annee: ANNEE - 1 }))
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+  }
+
+  it('témoin : tout lu, le cabinet est à jour et le dit', async () => {
+    await afficherSansAlerte()
+    expect(valeurTuile('Pièces à valider')).toBe('0')
+    expect(valeurTuile('À jour')).toBe('3')
+    expect(screen.getByText('Tous les dossiers sont à jour')).toBeTruthy()
+    expect(screen.getByText(/Aucun dépôt ces 12 dernières semaines/)).toBeTruthy()
+  })
+
+  it('les pièces à valider refusées : ni « 0 », ni « À jour », ni « tous à jour », ni badge « à jour »', async () => {
+    faux.refus['pieces|dossier_id'] = 'permission denied'
+    await afficherSansAlerte()
+    expect(valeurTuile('Pièces à valider')).toBe('—')
+    expect(valeurTuile('À examiner')).toBe('—')
+    expect(valeurTuile('À jour')).toBe('—')
+    expect(screen.queryByText('Tous les dossiers sont à jour')).toBeNull()
+    expect(screen.queryByText('Aucun dossier ne demande d’intervention.')).toBeNull()
+    expect(screen.getByText(/n’ont pas pu être lus en entier/)).toBeTruthy()
+    const badgesPieces = [...document.querySelectorAll('tbody tr td:nth-child(2) .badge')].map((b) => b.textContent)
+    expect(badgesPieces).toEqual(['non lues', 'non lues', 'non lues'])
+    // Le bandeau des indicateurs reste.
+    expect(screen.getByText(/Certains indicateurs/)).toBeTruthy()
+  })
+
+  it('les dépôts récents refusés : ni « aucun dépôt », ni « stable cette semaine », ni courbe', async () => {
+    faux.refus['pieces|dossier_id, nom_fichier, created_at, statut'] = 'permission denied'
+    await afficherSansAlerte()
+    expect(screen.queryByText(/Aucun dépôt ces 12 dernières semaines/)).toBeNull()
+    expect(screen.queryByText('stable cette semaine')).toBeNull()
+    expect(screen.queryByText(/dépôt cette semaine|dépôts cette semaine/)).toBeNull()
+    expect(screen.getByText(/Les derniers dépôts n’ont pas pu être lus en entier/)).toBeTruthy()
+    // Les pièces à valider, elles, sont lues : leur tuile se dit.
+    expect(valeurTuile('Pièces à valider')).toBe('0')
+  })
+})
+
+// UN MOIS MANQUANT MASQUÉ PAR LE MOIS EN COURS (la relecture adverse du tableau de bord, 12/12/2026). Les mois « présents » se
+// comptaient sur TOUTE l'année lue, mois en cours compris, et la jauge se remplissait par position : un relevé de mars absent,
+// compensé par une ligne du mois en cours, laissait « 11/11 mois », le dossier « à jour », et la jauge pleine.
+describe('DossiersList — un mois écoulé sans relevé se voit, même si le mois en cours en porte un', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(2026, 11, 12, 10, 0))
+  })
+  afterEach(() => { vi.useRealTimers() })
+
+  it('mars absent, décembre présent : 10/11 mois, un relevé manquant, la jauge creuse en mars', async () => {
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé')]
+    faux.parTable.pieces = []
+    faux.parTable.lignes_bancaires = [1, 2, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+      .map((m) => ({ dossier_id: 'alpha', date: `2026-${String(m).padStart(2, '0')}-05` }))
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: '2026-02-05' }]
+    faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: 2025 }]
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+
+    expect(document.querySelector('tbody .jauge-legende')?.textContent).toBe('10/11 mois')
+    const segments = [...document.querySelectorAll('tbody .jauge-segment')].map((s) => s.classList.contains('ok'))
+    expect(segments).toEqual([true, true, false, true, true, true, true, true, true, true, true])
+    expect(valeurTuile('À examiner')).toBe('1')
+    expect(screen.getByText('1 relevé manquant')).toBeTruthy()
+  })
+})
+
+// LA LISTE DES DOSSIERS ILLISIBLE (la relecture adverse du 12/12/2026) : rien ne s'affiche sous la panne, et la phrase disait
+// pourtant « Des clients peuvent manquer ci-dessous », dans une parenthèse qui en contenait une autre.
+describe('DossiersList — la liste des dossiers refusée se dit sans renvoyer à une liste absente', () => {
+  it('ni « ci-dessous », ni parenthèse dans la parenthèse ; aucune tuile', async () => {
+    faux.refus['dossiers|*'] = 'permission denied'
+    faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé')]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    const panne = screen.getByText(/Données indisponibles/)
+    expect(panne.textContent).toContain('permission denied')
+    expect(panne.textContent).not.toMatch(/ci-dessous/)
+    expect(panne.textContent).not.toMatch(/\([^)]*\(/)
+    expect(document.querySelector('.kpi')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Réessayer' })).toBeTruthy()
+  })
+})
+
+// UN CABINET DE PLUS DE CINQ CENTS DOSSIERS (la relecture adverse du 12/12/2026) : la liste se lit par tranches jusqu'au total
+// annoncé, et chaque compte porte sur elle entière — aucun dossier perdu à la coupure d'une tranche.
+describe('DossiersList — 501 dossiers : lus en entier, comptés en entier', () => {
+  it('« Dossiers suivis », le sous-titre et les lignes disent 501', async () => {
+    faux.parTable.dossiers = Array.from({ length: 501 }, (_, i) => dossier(`d${String(i).padStart(3, '0')}`, `Dossier ${String(i).padStart(3, '0')}`))
+    faux.parTable.pieces = [{ dossier_id: 'd500', nom_fichier: 'f.pdf', created_at: `${ANNEE}-01-03T08:00:00Z`, statut: 'a_valider' }]
+    faux.parTable.lignes_bancaires = []
+    faux.parTable.cotisations_declarees = []
+    faux.parTable.exercices_clotures = []
+    faux.parTable.exercices_valides = []
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(valeurTuile('Dossiers suivis')).toBe('501')
+    expect(valeurTuile('Pièces à valider')).toBe('1')
+    expect(nomsDeLaListe()).toHaveLength(501)
+    expect(screen.getByText('501 dossiers')).toBeTruthy()
+    expect(screen.queryByText(/Données indisponibles/)).toBeNull()
   })
 })
