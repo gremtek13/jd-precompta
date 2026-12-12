@@ -74,12 +74,10 @@ const decoder = (octets: ArrayBuffer): string => decoderUtf8OuWindows1252(octets
 const pluriel = (n: number, mot: string, marque = 's') => `${n} ${mot}${n > 1 ? marque : ''}`
 
 // L'ouverture enregistrée du dossier, lue en entier : à l'ouverture de la carte, puis après chaque geste, sous son verrou.
-function lireLOuverture(dossierId: string) {
-  return lireTout<ANouveau>((debut, fin) =>
-    supabase.from('a_nouveaux').select('*', { count: 'exact' })
-      .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin),
-  )
-}
+// La tranche seule est partagée : chaque appelant passe lui-même par `lireTout` et lit son motif (`lecturesSignalees.test.ts`).
+const trancheDeLOuverture = (dossierId: string) => (debut: number, fin: number) =>
+  supabase.from('a_nouveaux').select('*', { count: 'exact' })
+    .eq('dossier_id', dossierId).order('compte').order('id').range(debut, fin)
 
 // UNE SUPPRESSION LIT LES LIGNES RETIRÉES (relecture du 12/12/2026, VERS-Q4, la règle d'`AUCUNE_LIGNE_RETIREE`) : le retrait
 // vise toutes les lignes d'un dossier dont l'ouverture est lue et montrée ; aucune rendue, rien n'a été retiré par ce geste — la
@@ -162,16 +160,16 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
 
   useEffect(() => {
     const courante = commencer()
-    void lireLOuverture(dossierId).then((l) => {
-      if (courante()) setOuvertureLue({ dossierId, lignes: l.lignes, motif: l.motif })
+    void lireTout<ANouveau>(trancheDeLOuverture(dossierId)).then(({ lignes, motif }) => {
+      if (courante()) setOuvertureLue({ dossierId, lignes, motif })
     })
   }, [commencer, dossierId])
 
   async function relireLOuverture() {
     const courante = commencer()
-    const l = await lireLOuverture(dossierId)
+    const { lignes, motif } = await lireTout<ANouveau>(trancheDeLOuverture(dossierId))
     if (!courante()) return
-    setOuvertureLue({ dossierId, lignes: l.lignes, motif: l.motif })
+    setOuvertureLue({ dossierId, lignes, motif })
   }
 
   async function choisir(e: React.ChangeEvent<HTMLInputElement>) {
@@ -329,8 +327,9 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     setErreurEnregistrement(null)
     setConfirmation(null)
     try {
-      const { data, error } = await supabase.from('a_nouveaux').delete().eq('dossier_id', dossierId).select('id')
-      const refus = error ?? ((data ?? []).length === 0 ? AUCUN_A_NOUVEAU_RETIRE : null)
+      // Le NOMBRE des lignes retirées, pas les lignes : une ouverture en compte des centaines, et seul « aucune » se lit ici.
+      const { count, error } = await supabase.from('a_nouveaux').delete({ count: 'exact' }).eq('dossier_id', dossierId)
+      const refus = error ?? ((count ?? 0) === 0 ? AUCUN_A_NOUVEAU_RETIRE : null)
       if (refus) {
         setErreurEnregistrement(gesteDuCabinetCoupe(refus, 'les à-nouveaux sont peut-être retirés', OUVERTURE_A_RELIRE)
           ?? `Les à-nouveaux ne sont pas retirés : ${messageErreur(refus, 'refus de la base.')}`)
