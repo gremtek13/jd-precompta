@@ -43,14 +43,6 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
     nombre: 3,
     raison: 'à traiter (hors BNC) : la fiche d’un supplément et celle d’un compte courant d’associé (classe a), la facturation d’un supplément (classe b)',
   },
-  'pages/CabinetBrandingPage.tsx': {
-    nombre: 2,
-    raison: 'à traiter (hors du dossier) : la charte du cabinet (classe a) et le retrait de son logo (classe b)',
-  },
-  'pages/SuperAdminPage.tsx': {
-    nombre: 1,
-    raison: 'à traiter (super-administrateur) : les plafonds de l’assistant d’un cabinet (classe a)',
-  },
 }
 
 /**

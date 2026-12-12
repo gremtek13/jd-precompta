@@ -57,6 +57,33 @@ function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
 }
 
+// UN REFUS QUE LA FONCTION NE RECONNAÎT PAS SE DIT EN FRANÇAIS, AVEC SON CODE (relecture adverse du parcours « un cabinet
+// neuf », 12/12/2026). Elle rendait tel quel, en 500, le message anglais du service d'authentification ou de la base : une
+// adresse mal tapée (`validation_failed`, 400 : « Unable to validate email address: invalid format ») se lisait ainsi à
+// l'écran. Le message ne se recopie plus — il est en anglais et change d'une version à l'autre (le bloc refusDuService) — ;
+// le CODE, lui, se lit et se cite, s'il a la forme d'un code.
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
+}
+
+/**
+ * Le refus de créer un compte que le bloc refusDuService ne reconnaît pas (ni « déjà inscrit », ni le mot de passe) : une
+ * adresse refusée (`validation_failed`, `email_address_invalid` : la longueur du mot de passe est jugée plus haut, avant
+ * l'appel), tout autre refus du service (4xx) en 400, une panne en 500.
+ */
+function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: number } {
+  const code = codeDe(erreur)
+  const statut = erreur !== null && typeof erreur === "object" ? (erreur as { status?: unknown }).status : undefined
+  if (code === "validation_failed" || code === "email_address_invalid") {
+    return { phrase: "Le service d'authentification refuse cette adresse e-mail : vérifiez qu'elle est bien écrite (par exemple prenom@cabinet.fr), puis recommencez.", statut: 400 }
+  }
+  if (typeof statut === "number" && statut >= 400 && statut < 500) {
+    return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez.`, statut: 400 }
+  }
+  return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : réessayez dans un instant.`, statut: 500 }
+}
+
 /** Un champ du corps qui se lit comme une confirmation : un booléen, ou rien (absent, nul — qui ne confirment pas). */
 function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined {
   return valeur == null || typeof valeur === "boolean"
@@ -374,8 +401,13 @@ Deno.serve(async (req: Request) => {
 
   const email = emailLu?.trim()
   const cabinetId = (superAdminRow && cabinetIdLu?.trim()) || adminRow?.cabinet_id
-  if (!email || !password || !role || !cabinetId) {
+  if (!email || !password || !role) {
     return json({ error: "email, password et role sont requis." }, 400)
+  }
+  // Un super-administrateur qui n'est membre d'aucun cabinet le désigne : sans lui, le refus disait « requis » de trois champs
+  // pourtant remplis.
+  if (!cabinetId) {
+    return json({ error: "Le cabinet visé manque : un super-administrateur qui n'est membre d'aucun cabinet le désigne (cabinetId)." }, 400)
   }
   if (role !== "comptable_en_chef" && role !== "comptable") {
     return json({ error: "role invalide (attendu : comptable_en_chef ou comptable)." }, 400)
@@ -467,7 +499,8 @@ Deno.serve(async (req: Request) => {
     // refus du service garde son chemin : 500, et son message.
     const refusMotDePasse = refusDuMotDePasse(createError)
     if (refusMotDePasse !== null) return json({ error: refusMotDePasse }, 400)
-    return json({ error: createError?.message ?? "Création du compte échouée." }, 500)
+    const refus = refusDuCompteNonReconnu(createError)
+    return json({ error: refus.phrase }, refus.statut)
   }
 
   const { error: insertError } = await admin
@@ -478,12 +511,12 @@ Deno.serve(async (req: Request) => {
     // ce compte neuf, et ne se dit pas « appartient déjà à un cabinet ». Le compte se retire (voir retirerLeCompteCree).
     if (compte === "cree") {
       const compteReste = await retirerLeCompteCree(admin, userId)
-      return json({ error: `La personne n'a pas pu être ajoutée à l'équipe (${insertError.message}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
+      return json({ error: `La personne n'a pas pu être ajoutée à l'équipe (code ${codeDe(insertError)}) : le compte créé par cette demande se retire.${compteReste}` }, 500)
     }
-    if (/duplicate|unique/i.test(insertError.message)) {
+    if (codeDe(insertError) === "23505" || /duplicate|unique/i.test(insertError.message)) {
       return json({ error: "Cette personne appartient déjà à un cabinet (le sien ou un autre) : rien n'a changé, son mot de passe non plus." }, 409)
     }
-    return json({ error: insertError.message }, 500)
+    return json({ error: `La personne n'a pas pu être ajoutée à l'équipe : la base a refusé l'écriture (code ${codeDe(insertError)}). Rien n'a changé, ni dans l'équipe ni sur son compte ; réessayez dans un instant.` }, 500)
   }
 
   return json({ ok: true, compte })

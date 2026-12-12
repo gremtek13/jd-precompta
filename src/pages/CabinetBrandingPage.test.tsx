@@ -25,6 +25,11 @@ const faux = vi.hoisted(() => ({
   refusLecture: null as string | null,
   misesAJour: [] as Record<string, unknown>[],
   retraits: [] as string[][],
+  // Ce que la base rend d'une mise à jour de `cabinets` : son refus, ou la ligne écrite (nulle : écartée sans erreur).
+  refusMiseAJour: null as { message: string } | null,
+  ligneEcrite: { id: 'cab1' } as unknown,
+  // L'ordre des gestes : chaque mise à jour et chaque retrait du seau, à la suite.
+  ordre: [] as string[],
 }))
 
 // LE MODÈLE DE PLAN DU CABINET (ligne 43, PC5 ; drapeau levé le 12/11/2026, la migration en production) : ce fichier
@@ -39,11 +44,13 @@ vi.mock('../lib/supabase', () => ({
       let miseAJour = false
       Object.assign(chaine, {
         select: () => chaine,
-        update: (valeur: Record<string, unknown>) => { miseAJour = true; faux.misesAJour.push(valeur); return chaine },
-        eq: () => (miseAJour ? Promise.resolve({ error: null }) : chaine),
-        maybeSingle: () => Promise.resolve(faux.refusLecture
-          ? { data: null, error: { message: faux.refusLecture } }
-          : { data: faux.cabinet, error: null }),
+        update: (valeur: Record<string, unknown>) => { miseAJour = true; faux.misesAJour.push(valeur); faux.ordre.push('mise à jour'); return chaine },
+        eq: () => chaine,
+        maybeSingle: () => Promise.resolve(miseAJour
+          ? (faux.refusMiseAJour ? { data: null, error: faux.refusMiseAJour } : { data: faux.ligneEcrite, error: null })
+          : faux.refusLecture
+            ? { data: null, error: { message: faux.refusLecture } }
+            : { data: faux.cabinet, error: null }),
       })
       return chaine
     },
@@ -56,6 +63,7 @@ vi.mock('../lib/supabase', () => ({
         },
         remove: (chemins: string[]) => {
           faux.retraits.push(chemins)
+          faux.ordre.push(`retrait ${chemins.join(', ')}`)
           return Promise.resolve({ data: [], error: null })
         },
         getPublicUrl: (chemin: string) => ({ data: { publicUrl: `https://stockage.exemple/${chemin}` } }),
@@ -87,6 +95,9 @@ beforeEach(() => {
   faux.erreurEnvoi = null
   faux.misesAJour = []
   faux.retraits = []
+  faux.refusMiseAJour = null
+  faux.ligneEcrite = { id: 'cab1' }
+  faux.ordre = []
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -251,5 +262,67 @@ describe('CabinetBrandingPage — les modules de votre cabinet (NEUF-Q2)', () =>
     await page({ etat: 'illisibles', ouverts: [], motif: 'refusé' })
     expect(carte().textContent).toContain(PHRASE_ILLISIBLE)
     expect(carte().querySelectorAll('[data-module]')).toHaveLength(0)
+  })
+})
+
+// LE LOGO D'UN CABINET NE SE PERD PLUS SUR UNE ÉCRITURE REFUSÉE (relecture adverse du parcours « un cabinet neuf », 12/12/2026).
+// L'enregistrement retirait l'ANCIEN logo du seau AVANT d'écrire la ligne : une écriture refusée laissait le cabinet désigner un
+// fichier retiré — un logo cassé sur tous les écrans du cabinet et de ses clients. Et une écriture que la base écarte sans erreur
+// (zéro ligne) se disait « Enregistré. ». « Retirer le logo » retirait de même le fichier avant la ligne.
+describe('CabinetBrandingPage — le logo ne se perd pas sur une écriture refusée', () => {
+  it('la mise à jour refusée : l’ancien logo reste, le nouveau envoyé se retire, et l’échec se dit', async () => {
+    faux.refusMiseAJour = { message: 'délai dépassé' }
+    await choisirUnLogo()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.retraits.flat()).not.toContain('cab1/logo-ancien.png')
+    expect(faux.retraits).toEqual([[faux.envois[0]]])
+    expect(screen.queryByText('Enregistré.')).toBeNull()
+    expect(screen.getByText(/délai dépassé/)).toBeTruthy()
+  })
+
+  it('la mise à jour écartée sans erreur (aucune ligne rendue) ne se dit pas « Enregistré. », et l’ancien logo reste', async () => {
+    faux.ligneEcrite = null
+    await choisirUnLogo()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.retraits.flat()).not.toContain('cab1/logo-ancien.png')
+    expect(screen.queryByText('Enregistré.')).toBeNull()
+    expect(screen.getByText(/n’a pas été enregistrée/)).toBeTruthy()
+  })
+
+  it('enregistrée : la ligne d’abord, l’ancien logo ensuite', async () => {
+    await choisirUnLogo()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.ordre).toEqual(['mise à jour', 'retrait cab1/logo-ancien.png'])
+  })
+
+  it('la réponse perdue en route (connexion coupée) : aucun logo ne se retire, ni l’ancien ni le nouveau, et l’écran le dit', async () => {
+    faux.refusMiseAJour = { message: 'TypeError: Load failed' }
+    await choisirUnLogo()
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.retraits).toEqual([])
+    expect(screen.getByText(/la charte est peut-être enregistrée/)).toBeTruthy()
+  })
+
+  it('« Retirer le logo » : la ligne d’abord ; refusée, le fichier reste', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.cabinet = cabinet()
+    faux.refusMiseAJour = { message: 'délai dépassé' }
+    await act(async () => { render(<CabinetBrandingPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Retirer le logo' }).click() })
+    expect(faux.retraits).toEqual([])
+    expect(screen.getByText(/délai dépassé/)).toBeTruthy()
+  })
+})
+
+// UNE COULEUR D'ACCENT ILLISIBLE SE DIT (relecture adverse du 12/12/2026) : le texte des boutons est blanc sur l'accent
+// (index.css, `.btn-primary`) ; un accent clair le rendait illisible sans que l'écran le dise. Un avis, jamais un refus.
+describe('CabinetBrandingPage — le contraste de la couleur d’accent', () => {
+  it('un jaune clair : l’avis dit le contraste du texte blanc ; la couleur par défaut, aucun avis', async () => {
+    faux.cabinet = cabinet()
+    await act(async () => { render(<CabinetBrandingPage />) })
+    expect(screen.queryByText(/peu lisible/)).toBeNull()
+    await act(async () => { fireEvent.change(screen.getByPlaceholderText('#2f7a6f'), { target: { value: '#ffeb3b' } }) })
+    expect(screen.getByText(/peu lisible/)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(false)
   })
 })

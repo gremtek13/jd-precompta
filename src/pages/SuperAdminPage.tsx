@@ -6,7 +6,7 @@ import { estimerCoutUsd, formatUsd } from '../lib/coutsApi'
 import { genererExportCabinet } from '../lib/exportCabinet'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import RestaurationCard from './RestaurationCard'
-import { extraireErreurFonction } from '../lib/invokeErreur'
+import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/invokeErreur'
 import { lireTout } from '../lib/lectureComplete'
 import { formatDate } from '../lib/format'
 import { messageErreur } from '../lib/messageErreur'
@@ -75,6 +75,9 @@ export default function SuperAdminPage() {
   const creationEnCours = useRef(false)
 
   const [aSupprimer, setASupprimer] = useState<CabinetApercu | null>(null)
+  // Verrou de la suppression, en `useRef` (relecture adverse du 12/12/2026) : `enCours` ne grise le bouton qu'au rendu suivant,
+  // et deux clics du même rendu envoyaient deux demandes — la seconde disait l'échec d'une suppression faite.
+  const suppressionVerrou = useRef(false)
   const [suppressionEnCours, setSuppressionEnCours] = useState(false)
   const [suppressionErreur, setSuppressionErreur] = useState<string | null>(null)
 
@@ -90,6 +93,7 @@ export default function SuperAdminPage() {
   const [plafondBlocage, setPlafondBlocage] = useState('')
   const [plafondEnregistrement, setPlafondEnregistrement] = useState(false)
   const [plafondErreur, setPlafondErreur] = useState<string | null>(null)
+  const plafondVerrou = useRef(false)
 
   // La clé de relecture des modules des cabinets (OPT4) : un cabinet créé ou supprimé change la liste qu'ils lisent.
   const [relectureDesOptions, setRelectureDesOptions] = useState(0)
@@ -231,6 +235,17 @@ export default function SuperAdminPage() {
 
   useEffect(() => { load() }, [])
 
+  // « Annuler », Échap ou la création réussie (relecture adverse du 12/12/2026) : la fenêtre se ferme sur une saisie vidée. Le
+  // mot de passe est en clair (le super-administrateur le communique) : gardé, il réapparaissait au prochain « + Nouveau cabinet »,
+  // sous les yeux de qui regarde l'écran, avec le refus d'un essai d'avant.
+  function fermerLaCreation() {
+    setAjout(false)
+    setNom('')
+    setEmail('')
+    setPassword('')
+    setErreur(null)
+  }
+
   async function creerCabinet(e: FormEvent) {
     e.preventDefault()
     // La règle des mots de passe du projet, dite sous le champ, jugée avant tout appel : un refus du service viendrait
@@ -251,13 +266,19 @@ export default function SuperAdminPage() {
         body: { nom: nom.trim(), email: email.trim(), password },
       })
       if (data?.error || invokeError) {
-        setErreur(data?.error ?? await extraireErreurFonction(invokeError, "Échec de la création du cabinet."))
+        const refus = data?.error ?? await extraireErreurFonction(invokeError, "Échec de la création du cabinet.")
+        // UNE RÉPONSE QUI NE REVIENT PAS N'EST PAS UN REFUS (relecture adverse du 12/12/2026) : la demande a pu atteindre la
+        // fonction, et le cabinet être créé avec son chef. « Recommencer » sous la même adresse se heurterait à « Un compte existe
+        // déjà… » — dit d'un compte que cette demande vient de créer. L'écran le dit, et relit la liste.
+        if (refus === MOTS_DES_REFUS_DES_FONCTIONS.reseau || refus === MOTS_DES_REFUS_DES_FONCTIONS.delai) {
+          setErreur(`La réponse du serveur n’est pas revenue : le cabinet « ${nom.trim()} » a peut-être été créé, avec son comptable en chef. La liste des cabinets est relue : vérifiez-la avant de recommencer.`)
+          load()
+          return
+        }
+        setErreur(refus)
         return
       }
-      setNom('')
-      setEmail('')
-      setPassword('')
-      setAjout(false)
+      fermerLaCreation()
       load()
       setRelectureDesOptions((n) => n + 1)
     } finally {
@@ -269,20 +290,25 @@ export default function SuperAdminPage() {
   // Réservée aux cabinets déjà vides (voir delete-cabinet) — la contrainte de clé étrangère fait déjà
   // tout le travail de garde-fou, cette fonction ne fait que relayer son message d'erreur.
   async function supprimerCabinet() {
-    if (!aSupprimer) return
+    if (!aSupprimer || suppressionVerrou.current) return
+    suppressionVerrou.current = true
     setSuppressionEnCours(true)
     setSuppressionErreur(null)
-    const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('delete-cabinet', {
-      body: { cabinetId: aSupprimer.id },
-    })
-    setSuppressionEnCours(false)
-    if (data?.error || invokeError) {
-      setSuppressionErreur(data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.'))
-      return
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string }>('delete-cabinet', {
+        body: { cabinetId: aSupprimer.id },
+      })
+      if (data?.error || invokeError) {
+        setSuppressionErreur(data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.'))
+        return
+      }
+      setASupprimer(null)
+      load()
+      setRelectureDesOptions((n) => n + 1)
+    } finally {
+      suppressionVerrou.current = false
+      setSuppressionEnCours(false)
     }
-    setASupprimer(null)
-    load()
-    setRelectureDesOptions((n) => n + 1)
   }
 
   function ouvrirPlafond(c: CabinetApercu) {
@@ -309,18 +335,31 @@ export default function SuperAdminPage() {
       setPlafondErreur("Le seuil d'alerte doit être inférieur ou égal au seuil de blocage.")
       return
     }
+    if (plafondVerrou.current) return
+    plafondVerrou.current = true
     setPlafondEnregistrement(true)
     setPlafondErreur(null)
-    const { error: updateError } = await supabase.from('cabinets')
-      .update({ limite_ia_alerte_usd: alerte, limite_ia_blocage_usd: blocage })
-      .eq('id', plafondEdit.id)
-    setPlafondEnregistrement(false)
-    if (updateError) {
-      setPlafondErreur(messageErreur(updateError))
-      return
+    try {
+      // La ligne écrite se relit (relecture adverse du 12/12/2026) : une mise à jour que la base écarte ne lève rien et rend
+      // zéro ligne, que l'écran disait enregistrée ; le message de la base passe par `messageErreur`, jamais tel quel.
+      const { data: ecrite, error: updateError } = await supabase.from('cabinets')
+        .update({ limite_ia_alerte_usd: alerte, limite_ia_blocage_usd: blocage })
+        .eq('id', plafondEdit.id)
+        .select('id').maybeSingle()
+      if (updateError) {
+        setPlafondErreur(messageErreur(updateError, 'Le plafond n’a pas été enregistré.'))
+        return
+      }
+      if (!ecrite) {
+        setPlafondErreur('Le plafond n’a pas été enregistré : la base n’a rendu aucune ligne (le cabinet a pu être supprimé entre-temps). Rechargez la page avant de recommencer.')
+        return
+      }
+      setPlafondEdit(null)
+      load()
+    } finally {
+      plafondVerrou.current = false
+      setPlafondEnregistrement(false)
     }
-    setPlafondEdit(null)
-    load()
   }
 
   // Un ZIP par cabinet, un sous-dossier par dossier client, sur toute leur histoire (voir
@@ -493,7 +532,7 @@ export default function SuperAdminPage() {
 
       {ajout && (
         <div style={overlayStyle}>
-          <CarteDeFenetre fermeture={{ fermer: () => setAjout(false), enCours: enregistrement, saisieModifiee: nom !== '' || email !== '' || password !== '' ? 'le cabinet en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-nouveau-cabinet" style={{ width: 'min(420px, 92vw)' }}>
+          <CarteDeFenetre fermeture={{ fermer: fermerLaCreation, enCours: enregistrement, saisieModifiee: nom !== '' || email !== '' || password !== '' ? 'le cabinet en cours de saisie' : null }} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-nouveau-cabinet" style={{ width: 'min(420px, 92vw)' }}>
             <h2 id="fenetre-nouveau-cabinet" style={{ marginTop: 0 }}>Nouveau cabinet</h2>
             <p className="muted" style={{ marginTop: -8 }}>
               Créez le cabinet et son premier comptable en chef — il pourra ensuite inviter le reste de
@@ -520,7 +559,7 @@ export default function SuperAdminPage() {
               </div>
               {erreur && <p className="error-text">{erreur}</p>}
               <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
-                <button type="button" className="btn btn-outline" onClick={() => setAjout(false)} disabled={enregistrement}>Annuler</button>
+                <button type="button" className="btn btn-outline" onClick={fermerLaCreation} disabled={enregistrement}>Annuler</button>
                 <button type="submit" className="btn btn-primary" disabled={enregistrement}>
                   {enregistrement ? 'Création…' : 'Créer le cabinet'}
                 </button>
@@ -564,7 +603,7 @@ export default function SuperAdminPage() {
       {aSupprimer && (
         <ConfirmationSuppression
           titre="Supprimer ce cabinet"
-          description={`Cette action supprime définitivement le cabinet "${aSupprimer.nom}". Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord).`}
+          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord).\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.`}
           nomAttendu={aSupprimer.nom}
           boutonLabel="Supprimer définitivement"
           enCours={suppressionEnCours}

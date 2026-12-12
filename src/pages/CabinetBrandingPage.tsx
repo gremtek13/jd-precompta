@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { eclaircir, estCouleurHexValide } from '../lib/colors'
+import { CONTRASTE_MINIMAL_DU_TEXTE, contrasteDuBlancSur, eclaircir, estCouleurHexValide } from '../lib/colors'
 import { signalerMajBranding } from '../lib/branding'
 import { NOM_DU_PRODUIT } from '../lib/identiteDuProduit'
 import type { Cabinet } from '../lib/types'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../lib/coupureDuReseau'
 import { motifDeLaLecture } from '../lib/motifAuClient'
 import { retirerFichiers } from '../lib/stockage'
 import { POLICES_CABINET } from '../lib/polices'
@@ -138,8 +139,16 @@ export default function CabinetBrandingPage() {
     setSaving(true)
     setError(null)
     setSucces(false)
+    // LA LIGNE D'ABORD, L'ANCIEN LOGO ENSUITE (relecture adverse du 12/12/2026) : l'ancien fichier se retirait avant l'écriture de
+    // la ligne, et une écriture refusée laissait le cabinet désigner un fichier retiré — un logo cassé sur les écrans du cabinet
+    // et de ses clients. Désormais l'ancien ne part qu'une fois la ligne relue ; refusée, c'est le NOUVEAU qui se retire.
+    // Le nouveau logo ne se retire que sur un refus RENDU par la base (DEPOT-CABINET-Q1) : une réponse perdue en route a pu
+    // laisser la ligne écrite, qui le désigne alors.
+    let nouveauLogo: string | null = null
+    let refusRendu = false
     try {
-      let logoStoragePath = cabinet?.logo_storage_path ?? null
+      const ancienLogo = cabinet?.logo_storage_path ?? null
+      let logoStoragePath = ancienLogo
       if (logoFile) {
         // Rejugé avant l'envoi : le corps part RÉÉTIQUETÉ du type que sa signature prouve, et l'extension du chemin est
         // celle de ce type — jamais celle du nom du fichier.
@@ -148,15 +157,11 @@ export default function CabinetBrandingPage() {
         const chemin = `${monCabinetId}/logo-${Date.now()}.${extensionDuLogo(pret.type)}`
         const { error: uploadError } = await supabase.storage.from('cabinet-logos').upload(chemin, pret.corps)
         if (uploadError) throw uploadError
-        // L'ancien logo n'est pas gardé — un seul logo actif à la fois, pas d'archive à faire le
-        // ménage dessus plus tard. Best-effort : un échec de suppression ne bloque pas le nouveau.
-        if (logoStoragePath) {
-          await retirerFichiers('cabinet-logos', [logoStoragePath], 'CabinetBranding', monCabinetId)
-        }
+        nouveauLogo = chemin
         logoStoragePath = chemin
       }
 
-      const { error: updateError } = await supabase
+      const { data: ecrite, error: updateError } = await supabase
         .from('cabinets')
         .update({
           couleur_primaire: couleur,
@@ -165,14 +170,30 @@ export default function CabinetBrandingPage() {
           logo_storage_path: logoStoragePath,
         })
         .eq('id', monCabinetId)
-      if (updateError) throw updateError
+        .select('id').maybeSingle()
+      if (updateError) {
+        refusRendu = !estUneCoupureDuReseau(updateError)
+        throw updateError
+      }
+      // Zéro ligne sans erreur : la base a écarté l'écriture (la policy, un cabinet changé) ; ce n'est pas un succès.
+      refusRendu = !ecrite
+      if (!ecrite) throw new Error('La charte n’a pas été enregistrée : la base n’a rendu aucune ligne. Rechargez la page avant de recommencer.')
+      nouveauLogo = null
+
+      // L'ancien logo n'est pas gardé — un seul logo actif à la fois. Best-effort, une fois la ligne écrite : un échec de
+      // retrait laisse un fichier que rien ne désigne, jamais un cabinet qui désigne un fichier retiré.
+      if (logoFile && ancienLogo) {
+        await retirerFichiers('cabinet-logos', [ancienLogo], 'CabinetBranding', monCabinetId)
+      }
 
       setLogoFile(null)
       setSucces(true)
       await charger()
       signalerMajBranding() // sans ça, la sidebar (déjà montée) ne voyait le changement qu'au rechargement de la page
     } catch (err) {
-      setError(messageErreur(err))
+      // Le nouveau logo envoyé que la ligne ne désigne pas se retire (best-effort, journalisé par retirerFichiers).
+      if (nouveauLogo && refusRendu) await retirerFichiers('cabinet-logos', [nouveauLogo], 'CabinetBranding', monCabinetId)
+      setError(gesteDuCabinetCoupe(err, 'la charte est peut-être enregistrée') ?? messageErreur(err))
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)
@@ -185,9 +206,14 @@ export default function CabinetBrandingPage() {
     setSaving(true)
     setError(null)
     try {
-      await retirerFichiers('cabinet-logos', [cabinet.logo_storage_path], 'CabinetBranding', monCabinetId)
-      const { error: updateError } = await supabase.from('cabinets').update({ logo_storage_path: null }).eq('id', monCabinetId)
+      // La ligne d'abord, relue, le fichier ensuite (relecture adverse du 12/12/2026) : retiré d'abord, une écriture refusée
+      // laissait le cabinet désigner un fichier qui n'existe plus.
+      const ancienLogo = cabinet.logo_storage_path
+      const { data: ecrite, error: updateError } = await supabase.from('cabinets').update({ logo_storage_path: null })
+        .eq('id', monCabinetId).select('id').maybeSingle()
       if (updateError) throw updateError
+      if (!ecrite) throw new Error('Le logo n’a pas été retiré : la base n’a rendu aucune ligne. Rechargez la page avant de recommencer.')
+      await retirerFichiers('cabinet-logos', [ancienLogo], 'CabinetBranding', monCabinetId)
       setLogoFile(null)
       await charger()
       signalerMajBranding()
@@ -267,6 +293,16 @@ export default function CabinetBrandingPage() {
             )}
           </div>
 
+          {(() => {
+            const contraste = contrasteDuBlancSur(couleur)
+            return contraste !== null && contraste < CONTRASTE_MINIMAL_DU_TEXTE ? (
+              <p className="muted" role="status">
+                Avec cette couleur, le texte blanc des boutons sera peu lisible : contraste de{' '}
+                {contraste.toLocaleString('fr-FR', { maximumFractionDigits: 1 })} pour 1, sous les 4,5 pour 1 que recommandent
+                les règles d'accessibilité (WCAG 2.1, critère 1.4.3). Une couleur plus foncée se lit mieux.
+              </p>
+            ) : null
+          })()}
           {erreurChargement && (
             <p className="error-text">
               {erreurChargement} La charte affichée ci-dessus est donc celle par défaut et non celle
