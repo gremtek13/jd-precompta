@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, readdirSync } from 'node:fs'
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { blocsDo, litterauxReunis, sansCommentaires } from '../test/blocsSql'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares, indiceSql, migrationRangee, type DefinitionSql } from '../test/schema'
 import { REFUS_SANS_DATE_D_EMISSION, refusSansDateDEmission } from './validationDeLaFacture'
@@ -199,15 +199,22 @@ describe('la date d’émission exigée à la validation (DATEEM, préparée 45)
     }
   })
 
-  it('dans tout l’export, seule enregistrer_facture date encore du jour du serveur, et la 45 la corrige', () => {
+  // Le relevé parcourt tout l'export (plus de trois cents fonctions, chacune cherchée dans tous les fichiers) : il se paie une
+  // fois, dans un `beforeAll` au délai large, jamais dans le délai du test (il passait les cinq secondes sur une machine chargée).
+  const releve: { noms: number; auJourDuServeur: string[] } = { noms: 0, auJourDuServeur: [] }
+  beforeAll(() => {
     const fichiers = fichiersDuSchema()
     const noms = new Set(fichiers.flatMap((f) => [...f.texte.matchAll(/create\s+(?:or\s+replace\s+)?function\s+public\.(\w+)\s*\(/gi)].map((m) => m[1].toLowerCase())))
-    // Le plancher : un relevé aveugle (aucune fonction lue) ne passerait pas pour un relevé propre.
-    expect(noms.size).toBeGreaterThan(300)
-    const auJourDuServeur = [...noms].filter((nom) => {
+    releve.noms = noms.size
+    releve.auJourDuServeur = [...noms].filter((nom) => {
       const derniere = definitionsSql(nom, fichiers).at(-1)
       return derniere !== undefined && JOUR_DU_SERVEUR.test(sansCommentaires(corps(derniere.definition)))
     })
-    expect(auJourDuServeur).toEqual(migrationRangee('date_d_emission_exigee') ? [] : ['enregistrer_facture'])
+  }, 120_000)
+
+  it('dans tout l’export, seule enregistrer_facture date encore du jour du serveur, et la 45 la corrige', () => {
+    // Le plancher : un relevé aveugle (aucune fonction lue) ne passerait pas pour un relevé propre.
+    expect(releve.noms).toBeGreaterThan(300)
+    expect(releve.auJourDuServeur).toEqual(migrationRangee('date_d_emission_exigee') ? [] : ['enregistrer_facture'])
   })
 })
