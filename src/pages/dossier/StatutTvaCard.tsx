@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import { avisDuStatutSousLaCase } from '../../lib/droitsAcces'
@@ -79,6 +80,14 @@ function numeroAnnonce(siret: string | null): string {
 const SANS_NUMERO = 'Sans numéro de TVA intracommunautaire, ses factures sans TVA restent imprimables et envoyables par '
   + 'e-mail, mais ne partent pas par une plateforme agréée (règle G1.47 de la DGFiP).'
 
+// LE STATUT PARTI SANS RÉPONSE (relecture adverse de l'onglet TVA, 12/12/2026). Une connexion coupée perd la réponse, pas forcément
+// la mise à jour : la base a peut-être écrit le nouveau statut, que la page ne tient pas (elle montre encore l'ancien, et les
+// montants des pièces — hors taxes ou TVA comprise — en dépendent). L'écran ne dit plus « n'a pas pu être enregistré » : il dit
+// l'issue inconnue et fait relire le dossier, comme le régime de la CA3 (`changerRegime`). Un second envoi avant la relecture
+// part de la version d'avant : la base le refuse si le premier a écrit, et la carte le dit.
+const STATUT_SANS_REPONSE = `${CONNEXION_COUPEE_EN_TETE} avant la réponse : le statut de TVA est peut-être enregistré. `
+  + 'Le dossier est relu : vérifiez le statut qu’il porte avant de recommencer.'
+
 export default function StatutTvaCard({
   dossierId, statut, article, numeroTvaAttribue, siret, onStatutUpdated, versionDuDossier, onDossierARelire,
 }: Props) {
@@ -150,6 +159,11 @@ export default function StatutTvaCard({
         supabase.from('dossiers').update(prevu).eq('id', dossierId), { updated_at: versionDuDossier }, colonnesRetenues('dossiers', []),
       ).select('statut_tva, article_exoneration, assujetti_tva, numero_tva_attribue, updated_at').maybeSingle()
       if (error) {
+        if (estUneCoupureDuReseau(error)) {
+          setErreur(STATUT_SANS_REPONSE)
+          onDossierARelire()
+          return
+        }
         setErreur(messageErreur(error, 'Le statut de TVA n’a pas pu être enregistré.'))
         return
       }
@@ -164,7 +178,10 @@ export default function StatutTvaCard({
       if (versionRendue(data) === null) onDossierARelire()
       setEdition(false)
     } catch (err) {
-      setErreur(messageErreur(err, 'Le statut de TVA n’a pas pu être enregistré.'))
+      if (estUneCoupureDuReseau(err)) {
+        setErreur(STATUT_SANS_REPONSE)
+        onDossierARelire()
+      } else setErreur(messageErreur(err, 'Le statut de TVA n’a pas pu être enregistré.'))
     } finally {
       ecriture.current = false
       setEnCours(false)
