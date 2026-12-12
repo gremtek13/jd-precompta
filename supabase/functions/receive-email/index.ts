@@ -34,6 +34,25 @@ function extractEmail(raw: string): string {
 // adresseCollecte.test.ts.
 const DOMAINE_COLLECTE = "precompta.jdarnis.fr"
 
+// L'ADRESSE DE COLLECTE HORS DE `to` (relecture adverse de receive-email, 12/12/2026). Le dossier ne se cherchait que dans `to` :
+// un praticien qui met l'adresse de collecte en copie ou en copie cachée, ou un transfert automatique dont l'en-tête garde
+// l'adresse d'origine — Resend rend alors l'adresse de livraison sous `received_for`, tirée des en-têtes `Received`
+// (resend.com/docs/webhooks/emails/received) —, voyait ses pièces jointes perdues sans trace (« aucun destinataire
+// exploitable », 200, que Resend ne rejoue pas). Toute adresse au domaine de collecte désigne le dossier, `to` d'abord, puis
+// `cc`, `bcc` et `received_for` : le domaine seul fait foi, et l'expéditeur, qui écrit ces en-têtes, n'y gagne rien qu'il ne
+// puisse déjà en écrivant l'adresse dans `to`. Un champ qui n'est pas une liste, ou un élément qui n'est pas un texte, ne
+// compte pas.
+function destinatairesDeLEvenement(donnees: Record<string, unknown>): string[] {
+  const textes = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === "string") : [])
+  return [...textes(donnees.to), ...textes(donnees.cc), ...textes(donnees.bcc), ...textes(donnees.received_for)]
+}
+
+/** Le genre d'une exception, jamais son message : celui d'un `fetch` porte l'adresse demandée (relecture du 12/12/2026). */
+function genreDeLException(err: unknown): string {
+  const nom = err !== null && typeof err === "object" ? (err as { name?: unknown }).name : undefined
+  return typeof nom === "string" && /^[A-Za-z_]{1,40}$/.test(nom) ? nom : "exception"
+}
+
 /** Le code du dossier que désigne le premier destinataire au domaine de collecte, ou null : aucun n'en désigne. */
 function codeDeCollecte(destinataires: readonly string[]): string | null {
   const suffixe = `@${DOMAINE_COLLECTE}`
@@ -126,7 +145,7 @@ async function classifierEtExtraire(bytes: Uint8Array, supabaseUrl: string, cleS
     const result = await res.json()
     return result.error ? { etat: "ratee" } : { etat: "lue", extraction: result }
   } catch (err) {
-    console.error("Appel extract-piece échoué:", err)
+    console.error("Appel extract-piece échoué:", genreDeLException(err))
     return { etat: "ratee" }
   }
 }
@@ -181,7 +200,7 @@ async function consignerLaPieceJointeEcartee(
       .upsert({ dossier_id: dossierId, raison, octets, empreinte }, { onConflict: "dossier_id,empreinte", ignoreDuplicates: true })
     erreur = error ? error.message : null
   } catch (err) {
-    erreur = String(err)
+    erreur = genreDeLException(err)
   }
   if (erreur !== null) {
     console.error(`[receive-email] pièce jointe écartée NON consignée (${raison}, ${octets === null ? "poids inconnu" : `${octets} octets`}) : ${erreur}`)
@@ -1713,7 +1732,7 @@ async function lecturesDuJour(supabase: ReturnType<typeof createClient>, dossier
     }
     return (comptes as number[]).reduce((a, b) => a + b, 0)
   } catch (err) {
-    console.error(`[receive-email] compte des lectures du jour illisible (${String(err)})`)
+    console.error(`[receive-email] compte des lectures du jour illisible (${genreDeLException(err)})`)
     return null
   }
 }
@@ -1807,7 +1826,7 @@ Deno.serve(async (req: Request) => {
       webhookSecret,
     })
   } catch (err) {
-    console.error("Signature webhook invalide:", err)
+    console.error("Signature webhook invalide:", genreDeLException(err))
     return new Response("Signature invalide", { status: 401 })
   }
 
@@ -1818,7 +1837,8 @@ Deno.serve(async (req: Request) => {
 
   // `from` et `subject` ne se lisent pas : rien de cette fonction n'en a besoin, et ne pas les nommer garantit qu'aucune
   // ligne de journal ne les recopie.
-  const { email_id, to, attachments } = event.data
+  const { email_id, attachments } = event.data
+  const to = destinatairesDeLEvenement(event.data)
 
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!
   const cleSecrete = cleSupabase("SUPABASE_SECRET_KEYS", Deno.env.get("SUPABASE_SECRET_KEYS"))
@@ -2114,7 +2134,7 @@ Deno.serve(async (req: Request) => {
       }
       nbImportees++
     } catch (err) {
-      console.error("Erreur traitement pièce jointe:", fichier.id, err)
+      console.error("Erreur traitement pièce jointe:", fichier.id, genreDeLException(err))
       // Une exception entre le dépôt et la réponse de l'insertion : la ligne a pu être écrite, le fichier n'est pas retiré —
       // et il se compte (DEPOT-EDGE-Q1).
       if (fichierSansLigne) {

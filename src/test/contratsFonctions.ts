@@ -665,6 +665,10 @@ function evenementRecu(options: {
   a?: string; type?: string; pieces?: number; fichier?: { nom: string; type: string }
   // Tous les destinataires de l'e-mail, dans l'ordre de son en-tête : `a` ne sert alors pas.
   destinataires?: readonly string[]
+  // Les copies (`cc`), les copies cachées (`bcc`) et les adresses pour lesquelles l'e-mail a été transféré (`received_for`,
+  // tirées des en-têtes `Received`), comme la documentation publique de l'événement les décrit
+  // (resend.com/docs/webhooks/emails/received) : absentes du corps quand le scénario ne les nomme pas.
+  copies?: readonly string[]; cachees?: readonly string[]; transfereesPour?: readonly string[]
   // Une pièce jointe par fichier, chacune son nom et le type que déclare l'expéditeur (ligne 22.7) : `pieces` et `fichier`
   // ne servent alors pas.
   fichiers?: { nom: string; type: string }[]
@@ -683,6 +687,9 @@ function evenementRecu(options: {
     data: {
       email_id: EMAIL_ID,
       to: options.destinataires ?? [options.a ?? 'Dossier <dossier-fictif@precompta.jdarnis.fr>'],
+      ...(options.copies ? { cc: options.copies } : {}),
+      ...(options.cachees ? { bcc: options.cachees } : {}),
+      ...(options.transfereesPour ? { received_for: options.transfereesPour } : {}),
       from: EXPEDITEUR,
       subject: OBJET,
       attachments: [
@@ -1054,6 +1061,52 @@ const RECEIVE_EMAIL: ContratFonction = {
           const piece = lignes(m, 'pieces')[0]
           return piece?.dossier_id === D && lignes(m, 'pieces').length === 1 ? [] : [`pièces posées : ${JSON.stringify(lignes(m, 'pieces').map((p) => p.dossier_id))}`]
         },
+      },
+    },
+    // L'ADRESSE DE COLLECTE HORS DE `to` (relecture adverse de receive-email, 12/12/2026). Le dossier ne se cherchait que dans
+    // `to` : un praticien qui met l'adresse de collecte en copie, ou en copie cachée, ou un transfert automatique dont l'en-tête
+    // garde l'adresse d'origine (Resend la rend alors sous `received_for`), voyait ses pièces jointes perdues sans trace
+    // (« aucun destinataire exploitable », 200, que Resend ne rejoue pas). Toute adresse du domaine de collecte, `to` d'abord,
+    // puis `cc`, `bcc` et `received_for`, désigne le dossier — le domaine seul fait foi, comme pour `to`.
+    {
+      nom: 'l’adresse de collecte en copie seulement (`cc`) : la pièce jointe va au dossier qu’elle désigne',
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine),
+      requete: requeteWebhook(evenementRecu({ destinataires: ['Client <client-du-dossier@ailleurs.invalid>'], copies: [`Dossier <${ADRESSE_DU_DOSSIER}>`] })),
+      attendu: {
+        statut: 200,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
+        verifier: (_r, m) => (lignes(m, 'pieces').map((p) => p.dossier_id).join() === D
+          ? [] : [`pièces posées dans ${JSON.stringify(lignes(m, 'pieces').map((p) => p.dossier_id))}, attendu le dossier de la copie`]),
+      },
+    },
+    {
+      nom: 'l’adresse de collecte en copie cachée seulement (`bcc`) : la pièce jointe va au dossier qu’elle désigne',
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine),
+      requete: requeteWebhook(evenementRecu({ destinataires: ['client-du-dossier@ailleurs.invalid'], copies: [], cachees: [ADRESSE_DU_DOSSIER] })),
+      attendu: {
+        statut: 200,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
+        verifier: (_r, m) => (lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) posée(s)`]),
+      },
+    },
+    {
+      nom: 'un transfert automatique : l’en-tête garde l’adresse du praticien, l’adresse de collecte sous `received_for` désigne le dossier',
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine),
+      requete: requeteWebhook(evenementRecu({ destinataires: ['praticien@ailleurs.invalid'], transfereesPour: [ADRESSE_DU_DOSSIER] })),
+      attendu: {
+        statut: 200,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
+        verifier: (_r, m) => (lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) posée(s)`]),
+      },
+    },
+    {
+      nom: 'des `cc` et `received_for` qui ne sont pas des listes de textes : ignorés, la pièce jointe va au dossier de `to`',
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine),
+      requete: requeteWebhook(evenementRecu({ copies: [42 as unknown as string], transfereesPour: 'x' as unknown as string[] })),
+      attendu: {
+        statut: 200,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
+        verifier: (_r, m) => (lignes(m, 'pieces').length === 1 ? [] : [`${lignes(m, 'pieces').length} pièce(s) posée(s)`]),
       },
     },
     {
@@ -1463,6 +1516,31 @@ const RECEIVE_EMAIL: ContratFonction = {
           ...journalise(m, /Téléchargement pièce jointe échoué: pj-0 404/, 'le téléchargement raté'),
           ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
           ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+        ],
+      },
+    },
+    // LE MESSAGE D'UNE EXCEPTION N'EST PAS RECOPIÉ (relecture adverse de receive-email, 12/12/2026). Le `fetch` de Deno lève une
+    // TypeError dont le message porte l'adresse demandée (« error sending request for url (…) ») : l'adresse SIGNÉE de la pièce
+    // jointe chez Resend, valable jusqu'à son expiration — une capacité de la lire —, et son chemin, qui peut porter le nom du
+    // fichier. Le gestionnaire recopiait l'exception entière (`console.error(…, err)`) : le journal de la fonction gardait de
+    // quoi relire la pièce jointe et son nom. Il n'en garde plus que le nom de l'exception.
+    {
+      nom: 'le téléchargement lève, son message portant l’adresse signée et le nom du fichier : le journal n’en garde que le genre de l’exception',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.hotes[HOTE_PIECES_JOINTES] = (requete) => {
+          throw new TypeError(`error sending request for url (${requete.url}/${NOM_PERDU}?signature=Xqv7Kelmbrun): connection reset`)
+        }
+        m.sensibles.push(NOM_PERDU, 'Xqv7Kelmbrun')
+      },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: NOM_PERDU, type: 'application/pdf' } })),
+      attendu: {
+        statut: 200,
+        depenses: ecartee('pj-0'),
+        verifier: (_r, m) => [
+          ...journalise(m, /^Erreur traitement pièce jointe: pj-0 TypeError$/, 'l’exception, par son seul genre'),
+          ...(m.journaux.some((j) => j.texte.includes(HOTE_PIECES_JOINTES) || j.texte.includes('signature=')) ? ['le journal recopie l’adresse de la pièce jointe'] : []),
+          ...ecartsConsignes(m, [{ raison: 'depot', octets: null }], [NOM_PERDU, 'pdf']),
         ],
       },
     },
@@ -8873,6 +8951,39 @@ export function scenariosDesBordereauxLeves(pdf: PdfDesBordereaux): Scenario[] {
           ...journalise(m, /^\[receive-email\] pièce jointe écartée NON consignée \(bordereau, \d+ octets\) : /, 'la trace refusée'),
           ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
           ...sansExtractPiece(m),
+        ],
+      },
+    },
+    // CE QUI RESTE CONNU, ÉTABLI SANS ÊTRE CORRIGÉ (relecture adverse de receive-email, 12/12/2026 ; un choix du cabinet) : un PDF
+    // dont le texte ne se lit pas (chiffré, filtre inconnu, numérisé sans couche de texte, au-delà des bornes) n'est reconnu que
+    // par la lecture d'extract-piece. Nommé « .csv », il n'y va jamais (un CSV n'est pas lu) ; au-delà du plafond des lectures du
+    // jour, il n'y va pas non plus : dans les deux cas il entre au stockage sans que rien n'ait cherché la forme d'un bordereau.
+    {
+      nom: 'ÉTABLI : un PDF illisible renommé « .csv » entre au dossier en relevé bancaire, au type text/csv, sans aucune lecture',
+      preparer: (m, voisine) => boiteAuxLettres(m, voisine, { octets: pdf.illisible }),
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: 'releve-0.csv', type: 'text/csv' } })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert documents_divers'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^\[receive-email\] texte du PDF non lu \(sans-page\), pièce jointe déposée comme avant : pj-0$/, 'le PDF illisible'),
+          ...sansExtractPiece(m),
+          ...(lignes(m, 'documents_divers').map((d) => d.categorie).join() === 'releve_bancaire' ? [] : ['pas déposé en relevé bancaire']),
+          ...([...m.fichiers.keys()].every((c) => c.endsWith('.csv')) && m.fichiers.size === 1 ? [] : ['pas déposé sous une clé .csv']),
+        ],
+      },
+    },
+    {
+      nom: 'ÉTABLI : un PDF illisible au-delà du plafond des lectures du jour entre au dossier « à valider », sans aucune lecture',
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: pdf.illisible }); lecturesDuJourEnBase(m, { pieces: 100 }) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: 'facture-0.pdf', type: 'application/pdf' } })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert pieces'],
+        verifier: (_r, m) => [
+          ...journalise(m, /^\[receive-email\] texte du PDF non lu \(sans-page\), pièce jointe déposée comme avant : pj-0$/, 'le PDF illisible'),
+          ...sansLecture(m, 1, 'plafond de 100 lectures par jour atteint'),
+          ...(lignes(m, 'pieces_jointes_ecartees').length === 0 ? [] : ['une trace pour un PDF illisible']),
         ],
       },
     },

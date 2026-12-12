@@ -1356,7 +1356,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'receive-email', quoi: 'l’objet et l’expéditeur à nouveau recopiés à la ligne de l’adresse inconnue',
     remplacements: [
-      ['  const { email_id, to, attachments } = event.data', '  const { email_id, to, from, subject, attachments } = event.data'],
+      ['  const { email_id, attachments } = event.data', '  const { email_id, from, subject, attachments } = event.data'],
       [
         '    console.warn(`[receive-email] adresse de collecte inconnue : e-mail ${email_id}, ${to.length} destinataire(s), ${(attachments ?? []).length} fichier(s) joint(s)`)\n',
         '    console.warn(`[receive-email] adresse de collecte inconnue : e-mail ${email_id}, de ${from}, sujet "${subject}"`)\n',
@@ -1380,10 +1380,32 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     ]],
     scenario: 'un e-mail sans destinataire exploitable : le journal compte les destinataires — ni leur adresse ni leur nom affiché',
   },
+  // L'ADRESSE DE COLLECTE HORS DE `to` ET L'EXCEPTION RECOPIÉE (relecture adverse de receive-email, 12/12/2026).
+  {
+    slug: 'receive-email', quoi: 'le dossier cherché dans `to` seul, comme avant',
+    remplacements: [[
+      '  return [...textes(donnees.to), ...textes(donnees.cc), ...textes(donnees.bcc), ...textes(donnees.received_for)]',
+      '  return textes(donnees.to)',
+    ]],
+    scenario: 'l’adresse de collecte en copie seulement (`cc`) : la pièce jointe va au dossier qu’elle désigne',
+  },
+  {
+    slug: 'receive-email', quoi: '`received_for` oublié (le transfert automatique)',
+    remplacements: [[', ...textes(donnees.received_for)]', ']']],
+    scenario: 'un transfert automatique : l’en-tête garde l’adresse du praticien, l’adresse de collecte sous `received_for` désigne le dossier',
+  },
+  {
+    slug: 'receive-email', quoi: 'l’exception recopiée entière au journal (l’adresse signée de la pièce jointe)',
+    remplacements: [[
+      '      console.error("Erreur traitement pièce jointe:", fichier.id, genreDeLException(err))',
+      '      console.error("Erreur traitement pièce jointe:", fichier.id, err)',
+    ]],
+    scenario: 'le téléchargement lève, son message portant l’adresse signée et le nom du fichier : le journal n’en garde que le genre de l’exception',
+  },
   {
     slug: 'receive-email', quoi: 'l’objet de l’e-mail remis à la ligne de bilan',
     remplacements: [
-      ['  const { email_id, to, attachments } = event.data', '  const { email_id, to, subject, attachments } = event.data'],
+      ['  const { email_id, attachments } = event.data', '  const { email_id, subject, attachments } = event.data'],
       [
         '  console.log(`E-mail ${email_id} → dossier ${dossier.id} : ${nbImportees}/${fichiers.length} pièce(s) importée(s)`)',
         '  console.log(`E-mail ${email_id} ("${subject}") → dossier ${dossier.id} : ${nbImportees}/${fichiers.length} pièce(s) importée(s)`)',
