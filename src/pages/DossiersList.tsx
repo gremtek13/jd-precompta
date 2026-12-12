@@ -497,7 +497,8 @@ export default function DossiersList() {
                         <div className="ligne-priorite-nom">{d.nom}</div>
                         <div className="ligne-priorite-raisons">
                           <span className="badge badge-neutral">ses factures</span>
-                          {d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
+                          {/* Comme sur la ligne d'un client : un compte ne se dit que des pièces lues en entier. */}
+                          {lu.pieces && d.nbAValider > 0 && <span className="badge badge-warning">{accorder(d.nbAValider, 'pièce')} à valider</span>}
                         </div>
                       </div>
                       <IconChevron width={18} height={18} className="ligne-chevron" />

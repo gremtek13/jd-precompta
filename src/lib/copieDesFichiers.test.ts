@@ -205,6 +205,16 @@ describe('le manifeste rechargé (CFC-Q2 (B))', () => {
     const refus = await confronterLeManifeste(texte.replace(COPIE, '0c0c0c0c-0000-4000-8000-0000000000bb'), copie)
     expect(refus).toMatchObject({ ok: false, phrase: expect.stringContaining('la copie du 12/11/2026') })
   })
+  // UN COMPTE S'ACCORDE (relecture adverse du câblage, 12/12/2026) : la phrase du refus disait « 1 fichier(s) » à l'écran. Le
+  // « fichier(s) » de la DERNIÈRE LIGNE du manifeste, lui, reste : c'est le format qu'on relit et dont l'empreinte s'atteste.
+  it('le refus d’un compte retouché accorde « fichier », jamais « (s) »', async () => {
+    const { texte, copie } = await copieEtManifeste()
+    const un = await confronterLeManifeste(texte.replace('fichiers : 4 ;', 'fichiers : 1 ;'), copie)
+    expect(un).toMatchObject({ ok: false, raison: 'retouche', phrase: expect.stringContaining('Ce manifeste compte 1 fichier, ') })
+    const cinq = await confronterLeManifeste(texte.replace('fichiers : 4 ;', 'fichiers : 5 ;'), copie)
+    expect(cinq).toMatchObject({ ok: false, phrase: expect.stringContaining('Ce manifeste compte 5 fichiers, ') })
+    expect(cinq.ok ? '' : cinq.phrase).not.toContain('(s)')
+  })
 })
 
 describe('le rappel', () => {
