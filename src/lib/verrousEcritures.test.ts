@@ -269,8 +269,9 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // depuis que `ChecklistTab.toggleJustificatif` porte le sien (relecture adverse de la Vue d'ensemble, 12/12/2026 : il retient
     // la coche lue, et le second clic du même rendu disait « changé depuis la lecture » d'un justificatif qu'il venait de marquer).
     // 8 depuis que `EquipePage.changerRole` porte le sien (relecture adverse de l'onglet Accès et de l'Équipe, 12/12/2026 : il lit
-    // la ligne écrite, et une ligne que la base écarte se dit).
-    nombre: 8,
+    // la ligne écrite, et une ligne que la base écarte se dit). 7 depuis que `SuperAdminPage.enregistrerPlafond` porte le sien
+    // (relecture adverse du parcours « un cabinet neuf », 12/12/2026 : il lit la ligne écrite, et une ligne écartée se dit).
+    nombre: 7,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
@@ -280,14 +281,16 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // `MouvementsModal.supprimer` (sous celui de l'ajout) portent le leur (relecture du 12/12/2026 : chacun lit la ligne
     // retirée, et deux clics du même rendu, établis par leurs tests d'écran, disaient un refus d'une ligne bien partie),
     // avec `FinancementTab.supprimer` et `AccesTab.revoke`, corrigés le même jour par la relecture de leur écran.
-    // puis `EquipePage.retirer`, visé dans son cabinet et sous son verrou.
+    // puis `EquipePage.retirer`, visé dans son cabinet et sous son verrou. 5 depuis que `SuperAdminPage.supprimerCabinet` porte
+    // le sien (relecture adverse du parcours « un cabinet neuf », 12/12/2026 : deux clics du même rendu envoyaient deux demandes,
+    // établi par son test d'écran).
     // 15 depuis que `EstimationTab.supprimerReference` et `supprimerPoste` passent le verrou des repères (relecture adverse du
     // 12/12/2026 : le retrait lit la ligne retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus) ;
     // 17 depuis que `DocumentsTab.supprimer` porte le sien (la fiche d'un document dans le volet, 16/11/2026) ; 20 depuis
     // que `PiecesTab.deleteSelection` porte son verrou (les écritures du navigateur, 09/10/2026) ; 19 depuis
     // que `FacturesTab.supprimer` porte le sien (espace client, étape P2 : la suppression d'un brouillon par la base) ; 18
     // depuis que `SuperPdpModal.retirer` partage le verrou de l'enregistrement (étape P4b).
-    nombre: 6,
+    nombre: 5,
     raison: 'Ne fait que supprimer (ou réécrire par clé) SANS lire la ligne retirée : le second envoi ne trouve plus rien, '
       + 'sans erreur, et l’écran relit. Un retrait qui lit sa ligne (`AUCUNE_LIGNE_RETIREE`) dit un refus au second envoi : '
       + 'il porte un verrou.',

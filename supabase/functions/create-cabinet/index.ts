@@ -33,6 +33,33 @@ function texteOuAbsent(valeur: unknown): valeur is string | null | undefined {
   return valeur == null || typeof valeur === "string"
 }
 
+// UN REFUS QUE LA FONCTION NE RECONNAÎT PAS SE DIT EN FRANÇAIS, AVEC SON CODE (relecture adverse du parcours « un cabinet
+// neuf », 12/12/2026). Elle rendait tel quel, en 500, le message anglais du service d'authentification ou de la base : une
+// adresse mal tapée (`validation_failed`, 400 : « Unable to validate email address: invalid format ») se lisait ainsi à
+// l'écran. Le message ne se recopie plus — il est en anglais et change d'une version à l'autre (le bloc refusDuService) — ;
+// le CODE, lui, se lit et se cite, s'il a la forme d'un code.
+function codeDe(erreur: unknown): string {
+  const code = erreur !== null && typeof erreur === "object" ? (erreur as { code?: unknown }).code : undefined
+  return typeof code === "string" && /^[A-Za-z0-9_]{1,40}$/.test(code) ? code : "inconnu"
+}
+
+/**
+ * Le refus de créer un compte que le bloc refusDuService ne reconnaît pas (ni « déjà inscrit », ni le mot de passe) : une
+ * adresse refusée (`validation_failed`, `email_address_invalid` : la longueur du mot de passe est jugée plus haut, avant
+ * l'appel), tout autre refus du service (4xx) en 400, une panne en 500.
+ */
+function refusDuCompteNonReconnu(erreur: unknown): { phrase: string; statut: number } {
+  const code = codeDe(erreur)
+  const statut = erreur !== null && typeof erreur === "object" ? (erreur as { status?: unknown }).status : undefined
+  if (code === "validation_failed" || code === "email_address_invalid") {
+    return { phrase: "Le service d'authentification refuse cette adresse e-mail : vérifiez qu'elle est bien écrite (par exemple prenom@cabinet.fr), puis recommencez.", statut: 400 }
+  }
+  if (typeof statut === "number" && statut >= 400 && statut < 500) {
+    return { phrase: `Le service d'authentification refuse de créer ce compte (code ${code}) : vérifiez l'adresse et le mot de passe saisis, puis recommencez.`, statut: 400 }
+  }
+  return { phrase: `Le service d'authentification n'a pas pu créer le compte (code ${code}) : réessayez dans un instant.`, statut: 500 }
+}
+
 // Retire le cabinet créé quand une étape suivante a échoué, et REND ce qu'il faut dire quand ce
 // retrait n'a pas pu se faire : une chaîne vide si tout va bien, la phrase à ajouter à l'erreur
 // sinon. Rendre la phrase plutôt que la journaliser seule est délibéré — les logs d'Edge Function ne
@@ -250,7 +277,7 @@ Deno.serve(async (req: Request) => {
     .select("id")
     .single()
   if (cabinetError || !cabinet) {
-    return json({ error: cabinetError?.message ?? "Création du cabinet échouée." }, 500)
+    return json({ error: `Le cabinet n'a pas pu être créé : la base a refusé son écriture (code ${codeDe(cabinetError)}). Ni cabinet ni compte n'ont été créés ; réessayez dans un instant.` }, 500)
   }
 
   // Voir l'en-tête : jamais de compte réutilisé ici, contrairement à create-team-member/
@@ -276,7 +303,8 @@ Deno.serve(async (req: Request) => {
     // Un mot de passe que la règle du projet refuse se dit en français, en 400 ; tout autre refus garde son chemin.
     const refusMotDePasse = refusDuMotDePasse(createError)
     if (refusMotDePasse !== null) return json({ error: refusMotDePasse + fantome }, 400)
-    return json({ error: (createError?.message ?? "Création du compte échouée.") + fantome }, 500)
+    const refus = refusDuCompteNonReconnu(createError)
+    return json({ error: refus.phrase + fantome }, refus.statut)
   }
 
   const { error: insertError } = await admin
@@ -294,7 +322,7 @@ Deno.serve(async (req: Request) => {
       ? " (Attention : le compte créé pour cette adresse n'a pas pu être retiré — il reste sans cabinet, à retirer depuis le tableau de bord de Supabase avant de recommencer.)"
       : ""
     const fantome = await retirerCabinet(admin, cabinet.id)
-    return json({ error: `Le comptable en chef du cabinet n'a pas pu être enregistré (${insertError.message}) : le cabinet et le compte créés par cette demande se retirent.${compteReste}${fantome}` }, 500)
+    return json({ error: `Le comptable en chef du cabinet n'a pas pu être enregistré (code ${codeDe(insertError)}) : le cabinet et le compte créés par cette demande se retirent.${compteReste}${fantome}` }, 500)
   }
 
   return json({ ok: true, cabinetId: cabinet.id })

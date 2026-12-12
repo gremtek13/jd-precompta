@@ -34,3 +34,23 @@ export function assombrir(hex: string, ratio: number): string {
   const [r, g, b] = rgb
   return rgbVersHex(r * (1 - ratio), g * (1 - ratio), b * (1 - ratio))
 }
+
+// LE CONTRASTE DU TEXTE BLANC SUR L'ACCENT (relecture adverse du 12/12/2026). Les boutons principaux écrivent en blanc sur
+// `--color-primary` (index.css, `.btn-primary`) : un accent clair, choisi par un cabinet, les rendait illisibles sans que l'écran
+// de la charte le dise. Le rapport se calcule selon WCAG 2.1 (définitions « relative luminance » et « contrast ratio » :
+// (L1 + 0,05) / (L2 + 0,05)) ; le critère 1.4.3 demande 4,5:1 pour un texte de taille normale. Nul pour une couleur illisible.
+export const CONTRASTE_MINIMAL_DU_TEXTE = 4.5
+
+function luminanceRelative([r, g, b]: [number, number, number]): number {
+  const canal = (v: number) => {
+    const c = v / 255
+    return c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4
+  }
+  return 0.2126 * canal(r) + 0.7152 * canal(g) + 0.0722 * canal(b)
+}
+
+/** Le rapport de contraste du blanc sur cette couleur (1 à 21), ou nul si elle n'est pas un hexadécimal à six chiffres. */
+export function contrasteDuBlancSur(hex: string): number | null {
+  const rgb = hexVersRgb(hex)
+  return rgb === null ? null : 1.05 / (luminanceRelative(rgb) + 0.05)
+}

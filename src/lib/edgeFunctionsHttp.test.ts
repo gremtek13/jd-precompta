@@ -963,6 +963,24 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['} else if (adresseDejaInscrite(createError)) {', '} else if (/already|exist|registered|duplicate/i.test(createError?.message ?? "")) {']],
     scenario: 'l’adresse déjà inscrite se reconnaît à son code (email_exists), sous un message que la fonction ne lit pas',
   },
+  // Le refus qu'elles ne reconnaissent pas, de nouveau rendu tel quel (relecture adverse du parcours « un cabinet neuf »,
+  // 12/12/2026) : le message anglais du service, puis celui de la base entre parenthèses.
+  ...(['create-cabinet', 'create-team-member'] as const).flatMap((slug): DefautPlante[] => [
+    {
+      slug, quoi: 'le message anglais du service de nouveau rendu',
+      remplacements: [['    const refus = refusDuCompteNonReconnu(createError)\n', '    const refus = { phrase: String(createError?.message), statut: 500 }\n']],
+      scenario: slug === 'create-cabinet'
+        ? 'le service refuse l’adresse (400, validation_failed) : 400 en français, le cabinet retiré, rien d’anglais'
+        : 'le service refuse l’adresse (400, validation_failed) : 400 en français, aucun compte cherché, rien d’anglais',
+    },
+    {
+      slug, quoi: 'le message anglais de la base de nouveau recopié entre parenthèses',
+      remplacements: [['(code ${codeDe(insertError)}) :', '(${insertError.message}) :']],
+      scenario: slug === 'create-cabinet'
+        ? 'le chef refusé par la base sous un message anglais : la phrase de la fonction, sans lui'
+        : 'l’équipe d’un compte neuf refusée sous un message anglais : la phrase de la fonction, sans lui',
+    },
+  ]),
   {
     slug: 'create-team-member', quoi: 'le refus du mot de passe oublié',
     remplacements: [['    if (refusMotDePasse !== null) return json({ error: refusMotDePasse }, 400)\n', '']],

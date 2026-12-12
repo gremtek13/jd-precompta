@@ -4667,6 +4667,18 @@ function refusDuServiceDesComptes(f: RefusDuService): Scenario[] {
   ]
 }
 
+// ── UN REFUS QUE NI LE SERVICE NI LA BASE NE DISENT EN FRANÇAIS (relecture adverse du parcours « un cabinet neuf », 12/12/2026) ─
+// create-cabinet et create-team-member rendaient tel quel, en 500, le message anglais d'un refus qu'elles ne reconnaissaient pas :
+// celui du service d'authentification (« Unable to validate email address: invalid format », une adresse mal tapée, 400
+// `validation_failed`), et celui de la base (une insertion refusée), seul ou entre parenthèses dans leur phrase. Le premier jour
+// d'un cabinet neuf, c'est ce que son chef lisait. La réponse ne porte plus que des mots de la fonction, et le CODE du refus.
+const ADRESSE_REFUSEE_PAR_LE_SERVICE = 'Unable to validate email address: invalid format'
+const SERVICE_EN_PANNE = 'Database error creating new user'
+const REFUS_ANGLAIS_DE_LA_BASE = 'insert or update on table violates foreign key constraint'
+/** La réponse ne recopie aucun de ces textes venus du service ou de la base. */
+const sansLeTexteDe = (...textes: string[]) => (r: Resultat) =>
+  textes.filter((t) => String(messageDe(r)).includes(t)).map((t) => `la réponse recopie « ${t.slice(0, 40)} »`)
+
 // ── CREATE-CABINET, DELETE-CABINET ───────────────────────────────────────────────────────────────────────────────────
 
 const NOUVEAU_CABINET = { nom: 'Cabinet nouveau du harnais', email: NOUVEL_EMAIL, password: MOT_DE_PASSE }
@@ -4791,6 +4803,56 @@ const CREATE_CABINET: ContratFonction = {
         depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser', 'écriture delete cabinets'],
         verifier: (r) => /le compte créé pour cette adresse n'a pas pu être retiré/.test(String(messageDe(r)))
           ? [] : [`refus « ${String(messageDe(r)).slice(0, 200)} »`],
+      },
+    },
+    // Un refus qu'elle ne reconnaît pas : la fonction le dit en français, avec son code, et retire ce qu'elle a écrit.
+    {
+      nom: 'le service refuse l’adresse (400, validation_failed) : 400 en français, le cabinet retiré, rien d’anglais',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(ADRESSE_REFUSEE_PAR_LE_SERVICE, 400, 'validation_failed') }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 400, refusEnFrancais: true,
+        depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture delete cabinets'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(ADRESSE_REFUSEE_PAR_LE_SERVICE)(r),
+          ...(/adresse e-mail/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+          ...(lignes(m, 'cabinets').length === 2 ? [] : ['un cabinet fantôme est resté']),
+        ],
+      },
+    },
+    {
+      nom: 'le service en panne (500) : 500 en français, le cabinet retiré, rien d’anglais',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(SERVICE_EN_PANNE, 500, 'unexpected_failure') }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture delete cabinets'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(SERVICE_EN_PANNE)(r),
+          ...(lignes(m, 'cabinets').length === 2 ? [] : ['un cabinet fantôme est resté']),
+        ],
+      },
+    },
+    {
+      nom: 'la ligne du cabinet refusée par la base : 500 en français, aucun compte cherché ni créé',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinets', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['écriture insert cabinets'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r),
+          ...(m.comptes.some((c) => c.email === NOUVEL_EMAIL) ? ['un compte a été créé'] : []),
+        ],
+      },
+    },
+    {
+      nom: 'le chef refusé par la base sous un message anglais : la phrase de la fonction, sans lui',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: NOUVEAU_CABINET }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['écriture insert cabinets', 'comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser', 'écriture delete cabinets'],
+        verifier: (r) => sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r),
       },
     },
     ...corpsMalFormes('superAdmin', ['nom', 'email', 'password']),
@@ -5495,6 +5557,47 @@ const CREATE_TEAM_MEMBER: ContratFonction = {
         statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser'],
         verifier: (r) => /le compte créé pour cette adresse n'a pas pu être retiré/.test(String(messageDe(r)))
           ? [] : [`refus « ${String(messageDe(r)).slice(0, 200)} »`],
+      },
+    },
+    {
+      nom: 'le service refuse l’adresse (400, validation_failed) : 400 en français, aucun compte cherché, rien d’anglais',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(ADRESSE_REFUSEE_PAR_LE_SERVICE, 400, 'validation_failed') }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
+      attendu: {
+        statut: 400, refusEnFrancais: true, depenses: ['comptes createUser'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(ADRESSE_REFUSEE_PAR_LE_SERVICE)(r),
+          ...(/adresse e-mail/.test(String(messageDe(r))) ? [] : [`refus « ${String(messageDe(r)).slice(0, 160)} »`]),
+          ...(membreDe(m, NOUVEL_EMAIL) ? ['un membre a été ajouté'] : []),
+        ],
+      },
+    },
+    {
+      nom: 'le service en panne (500) : 500 en français, rien d’anglais',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ auth: 'createUser', erreur: new AuthApiError(SERVICE_EN_PANNE, 500, 'unexpected_failure') }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
+      attendu: { statut: 500, refusEnFrancais: true, depenses: ['comptes createUser'], verifier: (r) => sansLeTexteDe(SERVICE_EN_PANNE)(r) },
+    },
+    {
+      nom: 'l’équipe d’un compte neuf refusée sous un message anglais : la phrase de la fonction, sans lui',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: MEMBRE }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert cabinet_admins', 'comptes deleteUser'],
+        verifier: (r, m) => [...sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r), ...compteNeufRetire(m)],
+      },
+    },
+    {
+      nom: 'l’équipe d’un compte repris refusée sous un message anglais : 500 en français, le compte intact',
+      preparer: (m) => { motDePasseSecret(m); m.pannes.push({ table: 'cabinet_admins', operation: 'insert', erreur: { message: REFUS_ANGLAIS_DE_LA_BASE, code: '23503' } }) },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: corpsDuMembre(PERSONNES.client.email, MOT_DE_PASSE, 'comptable', true) }),
+      attendu: {
+        statut: 500, refusEnFrancais: true,
+        depenses: ['comptes createUser', 'comptes listUsers', 'écriture insert cabinet_admins'],
+        verifier: (r, m) => [
+          ...sansLeTexteDe(REFUS_ANGLAIS_DE_LA_BASE)(r),
+          ...(m.comptes.some((c) => c.email === PERSONNES.client.email) ? [] : ['le compte repris a été retiré']),
+        ],
       },
     },
     {

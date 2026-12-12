@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
-import { AuthWeakPasswordError, FunctionsHttpError } from '@supabase/supabase-js'
+import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import SuperAdminPage from './SuperAdminPage'
@@ -38,6 +38,9 @@ const faux = vi.hoisted(() => ({
   argumentsRpc: [] as unknown[],
   // Les lignes `agent_conversations` que l'assistant recopie (le compteur d'hier).
   conversations: [] as Record<string, unknown>[],
+  // Les mises à jour de `cabinets` (les plafonds) et la ligne que la base en rend (nulle : écartée, ou changée depuis).
+  misesAJour: [] as unknown[],
+  ligneRendue: { id: 'c1' } as unknown,
 }))
 
 vi.mock('../lib/consommationDeLAssistant', async (importOriginal) => {
@@ -54,6 +57,8 @@ vi.mock('../lib/supabase', () => ({
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
+        update: (valeurs: unknown) => { faux.misesAJour.push(valeurs); return chaine },
+        maybeSingle: () => Promise.resolve({ data: faux.ligneRendue, error: null }),
         eq: () => chaine,
         order: () => chaine,
         range: () => chaine,
@@ -107,6 +112,8 @@ beforeEach(() => {
   faux.refusConsommations = null
   faux.argumentsRpc = []
   faux.conversations = []
+  faux.misesAJour = []
+  faux.ligneRendue = { id: 'c1' }
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -326,5 +333,58 @@ describe('SuperAdminPage — la consommation de l’assistant', () => {
     faux.refusConsommations = { message: 'Seul le super-administrateur lit la consommation de l’assistant.', code: '42501' }
     await act(async () => { render(<SuperAdminPage />) })
     expect(document.body.textContent).toContain('Seul le super-administrateur lit la consommation')
+  })
+})
+
+// LE PARCOURS « UN CABINET NEUF », RELU EN ADVERSAIRE (12/12/2026) : le mot de passe gardé après « Annuler », la connexion
+// coupée dite « pas fait » d'une création peut-être faite, la suppression d'un cabinet sans verrou et sans dire ce qui part, le
+// plafond écrit sans lire sa ligne.
+describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
+  const UN_CABINET = { id: 'c1', nom: 'Cabinet Vide', couleur_primaire: null, logo_storage_path: null, created_at: '2026-12-01T10:00:00Z' }
+  const lecturesDesPlafonds = () => faux.rpcs.filter((n) => n === 'plafonds_de_l_assistant').length
+
+  it('« Annuler » efface le cabinet en cours de saisie : rouvert, le formulaire ne montre plus le mot de passe', async () => {
+    await ouvrirLeFormulaire()
+    await act(async () => { screen.getByRole('button', { name: 'Annuler' }).click() })
+    await act(async () => { screen.getByRole('button', { name: '+ Nouveau cabinet' }).click() })
+    expect((screen.getByLabelText('Mot de passe') as HTMLInputElement).value).toBe('')
+    expect((screen.getByLabelText('Email du comptable en chef') as HTMLInputElement).value).toBe('')
+  })
+
+  it('une réponse qui ne revient pas (connexion coupée) : le cabinet est dit peut-être créé, et la liste se relit', async () => {
+    faux.erreur = new FunctionsFetchError(new TypeError('Load failed'))
+    const { bouton } = await ouvrirLeFormulaire()
+    const avant = lecturesDesPlafonds()
+    await act(async () => { bouton.click() })
+    expect(screen.getByText(/« Cabinet Fictif » a peut-être été créé/)).toBeTruthy()
+    expect(lecturesDesPlafonds()).toBe(avant + 1)
+  })
+
+  it('la suppression d’un cabinet : une seule demande sur deux clics du même rendu, et la confirmation dit ce qui part avec lui', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    expect(screen.getByText(/sa charte et son logo/)).toBeTruthy()
+    expect(screen.getByText(/ses modules ouverts/)).toBeTruthy()
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    const liberer = retenirLaReponse()
+    const confirmer = screen.getByRole('button', { name: 'Supprimer définitivement' })
+    await act(async () => { confirmer.click(); confirmer.click() })
+    expect(faux.appels.filter((a) => a.nom === 'delete-cabinet')).toHaveLength(1)
+    await liberer()
+  })
+
+  it('un plafond que la base n’écrit pas (aucune ligne rendue) ne se dit pas enregistré : la fenêtre reste, et le dit', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.ligneRendue = null
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Plafond IA' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Seuil d\'alerte (USD)'), { target: { value: '10' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.misesAJour).toHaveLength(1)
+    expect(screen.getByText(/n’a pas été enregistré/)).toBeTruthy()
+    expect(screen.getByRole('heading', { name: /Plafond IA — Cabinet Vide/ })).toBeTruthy()
   })
 })
