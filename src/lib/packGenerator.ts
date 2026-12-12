@@ -17,10 +17,18 @@ const FOLDER_BY_TYPE: Record<string, string> = {
 // Racine et extension séparées : le nom final est décidé par `nommerPieces`, qui doit pouvoir
 // insérer un suffixe avant l'extension. `lastIndexOf` et non `split('.').pop()`, qui rend le nom
 // entier quand il n'y a pas de point — un fichier nommé « scan » serait devenu « ….scan ».
+//
+// L'extension n'est retenue que si elle a la FORME d'une extension (la règle du paquet d'archive) : elle vient du nom que
+// le déposant a donné au fichier, et « x./evil » y créait un sous-dossier, « y.pdf:secret*? » un nom que Windows refuse à
+// l'extraction. Sinon celle du chemin du stockage, que l'application a décidée, sinon « pdf » comme hier. Le tiers, lu
+// par l'OCR, se borne à 60 caractères (un nom de fichier n'en tient que 255, et le chemin entier 260 sous Windows) ; un
+// tiers qui ne laisse aucun caractère se dit « Inconnu » (relecture adverse du pack, 12/12/2026).
+const EXTENSION = /\.([A-Za-z0-9]{1,5})$/
+const LONGUEUR_DU_TIERS = 60
+
 function pieceFileName(p: Piece): { racine: string; extension: string } {
-  const point = p.nom_fichier.lastIndexOf('.')
-  const ext = point > 0 ? p.nom_fichier.slice(point + 1).toLowerCase() : 'pdf'
-  const tiers = slugify(p.tiers ?? 'Inconnu')
+  const ext = (EXTENSION.exec(p.nom_fichier)?.[1] ?? EXTENSION.exec(p.storage_path)?.[1] ?? 'pdf').toLowerCase()
+  const tiers = slugify(p.tiers ?? '').slice(0, LONGUEUR_DU_TIERS).replace(/_$/, '') || 'Inconnu'
   const montant = p.montant_ttc != null ? `${p.montant_ttc.toFixed(2)}€` : 'montant_inconnu'
   const date = p.date_piece ?? 'sans_date'
   return { racine: `${date}_${tiers}_${montant}`, extension: `.${ext}` }
@@ -214,6 +222,9 @@ async function remplirZipDossier(
   const piecesFolder = destination.folder('Pieces')!
   const nomDeLaPiece = nommerPieces(included)
   const manquantes: string[] = []
+  // La raison de chaque manque, que la feuille « Pièces manquantes » écrit : un chemin hors du dossier n'est pas un fichier
+  // introuvable, et le comptable ne doit pas chercher un fichier perdu là où il faut corriger un chemin.
+  const horsDuDossier = new Set<string>()
   for (const p of included) {
     const noms = nomDeLaPiece.get(p.id)!
     const folder = piecesFolder.folder(FOLDER_BY_TYPE[p.type_piece] ?? '04_Autres')!
@@ -224,6 +235,7 @@ async function remplirZipDossier(
       // fichier est manquant, sous le nom que le pack lui donne, jamais sous son chemin.
       if (!cheminDuDossier(chemin, dossierId)) {
         manquantes.push(nom)
+        horsDuDossier.add(nom)
         continue
       }
       const { data: blob, error } = await supabase.storage.from('pieces').download(chemin)
@@ -274,7 +286,9 @@ async function remplirZipDossier(
     Fichier: nomDeLaPiece.get(p.id)!.original,
     ...(avecLisible ? { 'Version lisible': nomDeLaPiece.get(p.id)!.lisible ?? '' } : {}),
   }))
-  const totalTtc = included.reduce((sum, p) => sum + (p.montant_ttc ?? 0), 0)
+  // En centimes entiers, comme la Balance et le FEC : une somme de flottants écrivait 0,30000000000000004 dans la cellule.
+  const centimes = (montant: number | null) => Math.round((montant ?? 0) * 100)
+  const totalTtc = included.reduce((sum, p) => sum + centimes(p.montant_ttc), 0) / 100
   recapRows.push({
     Date: '', Tiers: '', Type: '', Catégorie: 'TOTAL',
     'Montant HT': '', TVA: '', 'Montant TTC': totalTtc, Fichier: '',
@@ -283,9 +297,9 @@ async function remplirZipDossier(
   const parCategorie = new Map<string, number>()
   for (const p of included) {
     const label = categorieLabel(p.categorie_id)
-    parCategorie.set(label, (parCategorie.get(label) ?? 0) + (p.montant_ttc ?? 0))
+    parCategorie.set(label, (parCategorie.get(label) ?? 0) + centimes(p.montant_ttc))
   }
-  const resumeRows = [...parCategorie.entries()].map(([categorie, total]) => ({ Catégorie: categorie, 'Total TTC': total }))
+  const resumeRows = [...parCategorie.entries()].map(([categorie, total]) => ({ Catégorie: categorie, 'Total TTC': total / 100 }))
 
   const wb = new ExcelJS.Workbook()
   ajouterFeuille(wb, 'Récap', recapRows)
@@ -303,7 +317,9 @@ async function remplirZipDossier(
   if (manquantes.length > 0) {
     ajouterFeuille(wb, 'Pièces manquantes', manquantes.map((fichier) => ({
       Fichier: fichier,
-      Statut: "Listée dans le récapitulatif mais absente de l'archive — fichier introuvable au moment de la génération",
+      Statut: horsDuDossier.has(fichier)
+        ? `Listée dans le récapitulatif mais absente de l'archive — ${MOTIF_CHEMIN_HORS_DU_DOSSIER}`
+        : "Listée dans le récapitulatif mais absente de l'archive — fichier introuvable au moment de la génération",
     })))
   }
 

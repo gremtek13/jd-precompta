@@ -104,6 +104,7 @@ vi.mock('./supabase', () => {
 })
 
 const { remplirZipDossier, originauxDeLaPeriode } = await import('./packGenerator')
+const { MOTIF_CHEMIN_HORS_DU_DOSSIER } = await import('./cheminDuDossier')
 const { ORIGINAUX_DES_IMPORTS_PREVUS: ORIGINAUX_REEL } = await vi.importActual<typeof import('./bornesStockage')>('./bornesStockage')
 
 const piece = (o: Partial<Piece>): Piece => ({
@@ -214,6 +215,36 @@ describe('remplirZipDossier', () => {
     expect(resultat.manquantes).toHaveLength(2)
     expect(resultat.manquantes.every((m) => !m.includes('d2'))).toBe(true)
     expect(cheminsDuZip(zip).filter((c) => c.includes('Pieces/')).length).toBe(1)
+  })
+
+  // Le récapitulatif disait « fichier introuvable » d'une pièce dont le chemin sort du dossier : le comptable cherchait un
+  // fichier perdu là où il fallait corriger un chemin. La feuille dit la raison de chacune, comme celle des factures reprises.
+  it('la feuille des manquantes dit pourquoi chaque fichier manque', async () => {
+    etat.pieces.data = [
+      piece({ id: 'perdue', storage_path: 'd1/perdue.pdf', tiers: 'EDF' }),
+      piece({ id: 'vol', storage_path: 'd2/vol.pdf', tiers: 'ORANGE' }),
+    ]
+    etat.telechargementsEnEchec.add('d1/perdue.pdf')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const feuille = (await feuilles(resultat.excelBlob))['Pièces manquantes']
+    const statutDe = (tiers: string) => String(feuille.find((l) => String(l[0]).includes(tiers))![1])
+    expect(statutDe('EDF')).toMatch(/fichier introuvable/)
+    expect(statutDe('ORANGE')).not.toMatch(/introuvable/)
+    expect(statutDe('ORANGE')).toContain(MOTIF_CHEMIN_HORS_DU_DOSSIER)
+  })
+
+  // Le total se sommait en flottants : 0,10 € + 0,20 € écrivait 0,30000000000000004 dans la cellule du récapitulatif, que le
+  // comptable recopie ou recalcule. Les totaux se font en centimes entiers, comme la Balance et le FEC.
+  it('le total et le résumé par catégorie sont exacts au centime', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', storage_path: 'd1/a.pdf', tiers: 'A', montant_ttc: 0.1 }),
+      piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: 'B', montant_ttc: 0.2 }),
+    ]
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    expect(resultat.totalTtc).toBe(0.3)
+    const f = await feuilles(resultat.excelBlob)
+    expect(f['Récap'].at(-1)![6]).toBe(0.3)
+    expect(f['Résumé par catégorie'][1]).toEqual(['Achats fournisseurs', 0.3])
   })
 
   it('n’ajoute pas la feuille des manquantes quand tout est là', async () => {
@@ -395,6 +426,55 @@ describe('pièces validées sans date', () => {
     ]
     await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
       .rejects.toThrow(/Pack non généré.*2 lignes lues sur 5/s)
+  })
+
+  // RELECTURE ADVERSE DU PACK (12/12/2026). Le pack se décompresse sous Windows ou macOS, dont les systèmes de fichiers
+  // confondent « EDF » et « edf » : deux noms que JSZip garde distincts s'y écrasent à l'extraction, sans rien dire.
+  it('deux pièces dont les noms ne diffèrent que par la casse ne s’écrasent pas à l’extraction', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', storage_path: 'd1/a.pdf', tiers: 'EDF' }),
+      piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: 'edf' }),
+    ]
+    const zip = new JSZip()
+    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const noms = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/')).map((c) => c.toLowerCase())
+    expect(new Set(noms).size).toBe(2)
+  })
+
+  // L'extension vient du nom que le déposant a donné au fichier : « / », « \\ » ou un caractère interdit de Windows y
+  // créaient un sous-dossier ou un nom que l'extraction refuse. Elle n'est retenue qu'avec la forme d'une extension.
+  it('une extension sans la forme d’une extension ne crée ni sous-dossier ni nom interdit', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', storage_path: 'd1/a.pdf', nom_fichier: 'x./evil', tiers: 'A' }),
+      piece({ id: 'b', storage_path: 'd1/b.jpg', nom_fichier: 'y.pdf:secret*?', tiers: 'B' }),
+      piece({ id: 'c', storage_path: 'd1/c.png', nom_fichier: 'Scan.PNG', tiers: 'C' }),
+    ]
+    const zip = new JSZip()
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const fichiers = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/'))
+    expect(fichiers).toEqual([
+      'Pieces/01_Achats/2026-03-10_A_120.00€.pdf',
+      'Pieces/01_Achats/2026-03-10_B_120.00€.jpg',
+      'Pieces/01_Achats/2026-03-10_C_120.00€.png',
+    ])
+    expect(fichiers.every((f) => !/[\\:*?"<>|]/.test(f))).toBe(true)
+    expect((await feuilles(resultat.excelBlob))['Récap'].slice(1, 4).map((l) => l[7])).toEqual([
+      '2026-03-10_A_120.00€.pdf', '2026-03-10_B_120.00€.jpg', '2026-03-10_C_120.00€.png',
+    ])
+  })
+
+  // Un tiers lu par l'OCR peut faire des centaines de caractères : le nom dépassait les 255 octets d'un nom de fichier, et
+  // l'extraction le refusait. Un tiers qui ne laisse aucun caractère (« ??? ») donnait « 2026-03-10__120.00€ ».
+  it('un tiers très long est tronqué, un tiers sans caractère lisible se dit « Inconnu »', async () => {
+    etat.pieces.data = [
+      piece({ id: 'a', storage_path: 'd1/a.pdf', tiers: 'Société '.repeat(80) }),
+      piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: '???' }),
+    ]
+    const zip = new JSZip()
+    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const fichiers = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/')).map((c) => c.split('/').pop()!)
+    expect(fichiers.every((f) => new TextEncoder().encode(f).length <= 120)).toBe(true)
+    expect(fichiers).toContain('2026-03-10_Inconnu_120.00€.pdf')
   })
 
   it('lève si cette lecture échoue, plutôt que d’annoncer « aucune »', async () => {

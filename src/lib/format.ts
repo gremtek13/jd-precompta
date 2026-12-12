@@ -4,10 +4,19 @@
 // de l'archive entière. Le suffixe `_2`, `_3`… n'apparaît qu'en cas de collision réelle, pour ne pas
 // alourdir le cas courant. L'extension est passée à part (« .pdf », ou « » pour un dossier) parce
 // qu'elle doit rester en fin de nom : la couper au dernier point découperait « S.A.R.L_Martin ».
+// Un nom est pris s'il l'est À LA CASSE ET À LA FORME UNICODE PRÈS : une archive se décompresse sous Windows ou macOS,
+// dont les systèmes de fichiers confondent « EDF.pdf » et « edf.pdf », « Café » composé et décomposé — deux noms que
+// JSZip garde distincts s'y écrasaient à l'extraction, sans rien dire (relecture adverse du pack, 12/12/2026). L'ensemble
+// garde le nom tel qu'attribué et sa clé (préfixée d'un caractère nul, qu'aucun nom ne porte) ; un nom posé d'avance par
+// l'appelant, sans sa clé, ne compte qu'à l'identique.
+const cleDuNom = (nom: string): string => `\u0000${nom.normalize('NFC').toLowerCase()}`
+
 export function nomUnique(racine: string, extension: string, utilises: Set<string>): string {
+  const pris = (nom: string) => utilises.has(nom) || utilises.has(cleDuNom(nom))
   let nom = `${racine}${extension}`
-  for (let n = 2; utilises.has(nom); n += 1) nom = `${racine}_${n}${extension}`
+  for (let n = 2; pris(nom); n += 1) nom = `${racine}_${n}${extension}`
   utilises.add(nom)
+  utilises.add(cleDuNom(nom))
   return nom
 }
 

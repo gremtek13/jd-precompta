@@ -945,5 +945,6 @@ export function genererPisteAuditCsv(lignes: LignePisteAudit[]): string {
 }
 
 export function nomFichierPisteAudit(nomDossier: string, annee: number): string {
-  return `piste-audit-${nomDossier.replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}-${annee}.csv`
+  // Les accents se retirent avant le filtre : « Café » donnait « caf », la lettre perdue avec son accent.
+  return `piste-audit-${nomDossier.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-|-$/g, '').toLowerCase()}-${annee}.csv`
 }
