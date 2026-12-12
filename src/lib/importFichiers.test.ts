@@ -54,7 +54,10 @@ vi.mock('./supabase', () => {
   }
   return {
     supabase: {
-      from: (table: string) => ({
+      from: (table: string) => table === 'taux_change_bce'
+        // Le cache des taux de change, que la conversion d'une pièce en devise lit : une coupure (relecture du 12/12/2026).
+        ? { select: () => ({ eq: () => ({ gte: () => ({ lte: () => Promise.resolve({ data: null, error: { message: 'coupure du réseau' } }) }) }) }) }
+        : ({
         ...lecture(table === 'pieces' ? 'pieces' : 'documents'),
         // `.insert().select().single()` et non `.insert()` seul : l'import rend désormais la ligne
         // écrite, à laquelle rattacher le texte OCR (voir lib/texteOcr.ts) — sa policy exige que la
@@ -353,5 +356,14 @@ describe('importerFichierDossier', () => {
     const hashs = new Set<string>()
     await importer('facture.pdf', hashs)
     expect((await importer('facture.pdf', hashs)).statut).toBe('doublon')
+  })
+})
+
+// RELECTURE ADVERSE DU DÉPÔT DU PRATICIEN (12/12/2026), portée au jumeau du cabinet.
+describe('importerFichierDossier — rien ne part au stockage avant ce qui peut encore échouer', () => {
+  it('une pièce en devise dont le taux ne se lit pas : l’import échoue sans laisser de fichier au stockage', async () => {
+    etat.extraction = { classification: 'facture', date_piece: '2026-03-10', tiers: 'AMAZON US', montant_ttc: 120, devise: 'USD', confiance: 'haute' }
+    await expect(importer('invoice.pdf')).rejects.toThrow('Taux de change illisibles : coupure du réseau')
+    expect(journal.map((j) => j.action)).not.toContain('upload')
   })
 })

@@ -114,7 +114,8 @@ export async function importerFichierDossier(params: {
   // LA LECTURE AVANT LE STOCKAGE (BOR6, troisième partie, 27/11/2026) : une photo d'un bordereau de télétransmission, ou un
   // PDF numérisé, ne se reconnaît qu'à la lecture d'extract-piece (lib/lectureAuDepot.ts) ; reconnu, rien ne part.
   const estCsv = extensionDe(file.name) === 'csv'
-  const tropLourd = pdfTropLourdPourEtreLu(file)
+  // Au type que les bornes ont décidé, sa signature comprise : un PDF sans extension n'a pas de type au navigateur (12/12/2026).
+  const tropLourd = pdfTropLourdPourEtreLu({ name: file.name, size: file.size, type: pret.type })
   let extraction: ExtractionResult | null = null
   if (!estCsv && textractPeutLire(file.name) && !tropLourd) {
     onProgress?.('extraction')
@@ -122,6 +123,14 @@ export async function importerFichierDossier(params: {
     if (lecture.etat === 'bordereau') return { statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}` }
     extraction = lecture.etat === 'lue' ? lecture.extraction : null
   }
+
+  // CE QUI PEUT ENCORE ÉCHOUER SE FAIT AVANT L'ENVOI (relecture adverse du dépôt du praticien, 12/12/2026, portée ici depuis
+  // lib/depot.ts) : le classement, et pour une pièce les montants convertis en euros, qui lisent le cache des taux de change —
+  // illisible, il LÈVE. Calculés après l'envoi, ils laissaient le fichier au stockage sans le retirer ni le dire.
+  const orientation = estCsv ? null : extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
+  const montants = orientation !== null && orientation.destination !== 'documents'
+    ? await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
+    : null
 
   onProgress?.('upload')
   // La clé sans le nom du fichier (PATIENT-Q2 (A)) : le nom reste dans la ligne.
@@ -163,7 +172,7 @@ export async function importerFichierDossier(params: {
   // Un CSV n'est ni un PDF ni une image : Textract ne peut pas l'analyser, donc pas d'extraction à
   // tenter. Dans ce contexte, un CSV est presque toujours un export de relevé bancaire — classé
   // directement sur la foi de l'extension plutôt que laissé de côté comme "format non pris en charge".
-  if (estCsv) {
+  if (orientation === null) {
     await enregistrer('documents_divers', {
       dossier_id: dossierId,
       sous_dossier_id: sousDossierId,
@@ -174,8 +183,6 @@ export async function importerFichierDossier(params: {
     })
     return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION.releve_bancaire} » ${VERS_LES_DOCUMENTS}` }
   }
-
-  const orientation = extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
 
   if (orientation.destination === 'documents') {
     // Ni une facture ni un justificatif de recette : relevé bancaire, appel de cotisation, attestation
@@ -197,9 +204,8 @@ export async function importerFichierDossier(params: {
     return { statut: 'ok', message: `Classé « ${LABEL_CLASSIFICATION[orientation.categorie]} » ${VERS_LES_DOCUMENTS} par la lecture — ${SI_C_EST_UNE_FACTURE}` }
   }
 
-  // Même conversion que côté client (lib/depot.ts) : la devise du document ne dépend pas de qui le
-  // dépose, et une règle appliquée à un seul des deux chemins d'entrée ne tient jamais longtemps.
-  const montants = await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
+  // Même conversion que côté client (lib/depot.ts), faite plus haut, avant l'envoi : la devise du document ne dépend pas de qui
+  // le dépose, et une règle appliquée à un seul des deux chemins d'entrée ne tient jamais longtemps.
   const pieceId = await enregistrer('pieces', {
     dossier_id: dossierId,
     uploaded_by: userId,

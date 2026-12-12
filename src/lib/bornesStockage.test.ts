@@ -124,7 +124,7 @@ describe('les types d’une pièce', () => {
 
   it('le format se juge avant la taille : un fichier lourd d’un format refusé est dit pour son format', async () => {
     expect((await refusDUnePiece(pesant(fichier('photo.heic'), 40 * 1024 * 1024)))?.raison).toBe('format')
-    expect((await refusDUnePiece(fichier('photo.heic')))?.message).toBe('format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)')
+    expect((await refusDUnePiece(fichier('dessin.svg')))?.message).toBe('format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)')
   })
 
   it('ce que typeDUnePiece rend, sur toute la grille, est exactement TYPES_DES_FICHIERS_DE_PIECE — et le seau l’admet', () => {
@@ -463,5 +463,44 @@ describe('B2 : le seau des documents du cabinet', () => {
     expect(cheminDUnDocumentDuCabinet(dossier, document, 'c'.repeat(64), 'image/jpeg')).toBe(`${dossier}/${document}/${'c'.repeat(64)}.jpg`)
     expect(cheminDUnDocumentDuCabinet(dossier, document, 'C'.repeat(64), 'application/pdf')).toBeNull()
     expect(cheminDUnDocumentDuCabinet(dossier, 'liasse', 'c'.repeat(64), 'application/pdf')).toBeNull()
+  })
+})
+
+// RELECTURE ADVERSE DU DÉPÔT DU PRATICIEN (12/12/2026). Une photo HEIC d'iPhone (glissée d'un Mac, choisie dans « Fichiers ») se
+// refusait sous le refus générique du format, qui ne dit pas quoi faire : le praticien ne sait pas qu'une photo d'iPhone n'est
+// pas un JPEG. Et les refus d'une pièce, que les écrans du cabinet affichent aussi (« Non importé : … », la fiche d'une pièce,
+// Cotisations), tutoyaient à l'impératif (« vérifie », « rouvre-le ») : ils se disent désormais sans s'adresser à personne.
+describe('une photo HEIC d’iPhone, et la voix des refus d’une pièce', () => {
+  const HEVC = [0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x76, 0x63]
+
+  it('se refuse au format, avec ce qu’il faut faire : l’enregistrer en JPEG', async () => {
+    for (const f of [fichier('IMG_0042.HEIC', HEIC), fichier('IMG_0043.heif', []), fichier('photo', HEIC), fichier('photo', HEVC)]) {
+      const refus = await refusDUnePiece(f)
+      expect(refus?.raison, f.name).toBe('format')
+      expect(refus?.message, f.name).toMatch(/HEIC/)
+      expect(refus?.message, f.name).toMatch(/JPEG/)
+      expect(refus?.message, f.name).toMatch(/Le plus compatible/)
+    }
+    // Un autre format garde le refus générique, et un JPEG nommé .heic reste un JPEG.
+    expect((await refusDUnePiece(fichier('scan.tif', TIFF)))?.message).toBe('format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)')
+    expect(corpsDe(await preparerPiece(fichier('x.heic', JPEG))).type).toBe('image/jpeg')
+    // Le bilan d'un lot le compte au format, comme hier.
+    const refus = await refusDUnePiece(fichier('IMG_0042.HEIC', HEIC))
+    expect(bilanDesRefus('pieces', refus ? [refus] : [])).toBe('1 ignoré : 1 au format non pris en charge')
+  })
+
+  it('aucun refus d’une pièce ne tutoie ni ne parle à l’impératif singulier : ils servent aussi le cabinet', async () => {
+    const illisible = fichier('facture.pdf', PDF)
+    Object.defineProperty(illisible, 'slice', { value: () => ({ arrayBuffer: () => Promise.reject(new Error('NotReadableError')) }) })
+    const messages = [
+      (await refusDUnePiece(fichier('vide.pdf', [])))?.message,
+      (await refusDUnePiece(illisible))?.message,
+      (await refusDUnePiece(fichier('IMG_0042.HEIC', HEIC)))?.message,
+    ]
+    expect(messages.every((m) => typeof m === 'string')).toBe(true)
+    for (const m of messages) {
+      expect(m).not.toMatch(/(?<![\p{L}])(?:tu|toi|ton|ta|tes|te)(?![\p{L}])|(?<![\p{L}])t['’]/iu)
+      expect(m).not.toMatch(/\b(?:vérifie|rouvre|enregistre|renvoie|prends|choisis)(?:-le|-la)?\b/iu)
+    }
   })
 })

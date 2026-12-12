@@ -524,7 +524,8 @@ describe('ClientUpload — les bornes du seau', () => {
     // leurs refus arrivent dans l'ordre de leurs réponses.
     const erreur = await waitFor(() => {
       const texte = container.querySelector('.error-text')?.textContent ?? ''
-      expect(texte).toContain(typo('IMG_0042.HEIC : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV).'))
+      // Une photo d'iPhone : le refus dit le remède (relecture adverse du 12/12/2026).
+      expect(texte).toContain(typo('IMG_0042.HEIC : format HEIC (une photo d’iPhone) non pris en charge : la photo est à enregistrer en JPEG avant d’être déposée (sur l’iPhone, Réglages › Appareil photo › Formats › « Le plus compatible »).'))
       return texte
     })
     expect(erreur).toContain(typo('scan-complet.pdf : il pèse 25 Mo, au-delà des 20 Mo qu’une pièce peut peser.'))
@@ -612,6 +613,42 @@ describe('ClientUpload — trois lectures à la fois, et ce que la lecture n’a
     await waitFor(() => expect(faux.deposer).toHaveBeenCalledTimes(4))
     await depots.liberer('b2.jpg')
     expect(depots.maxEnVol).toBe(3)
+  })
+
+  // RELECTURE ADVERSE DU DÉPÔT DU PRATICIEN (12/12/2026). Deux lots qui se chevauchent — une photo prise pendant qu'un lot se
+  // lit encore, le cas ordinaire au téléphone, chaque photo faisant son lot — : le bilan du lot fini le dernier REMPLAÇAIT celui
+  // de l'autre. Le succès d'un fichier envoyé, la lecture non aboutie d'un autre, disparaissaient sous un refus venu après.
+  it('deux lots qui se chevauchent : le bilan dit les fichiers des deux, pas seulement celui du lot fini le dernier', async () => {
+    poser()
+    const tenus = new Map<string, () => void>()
+    faux.deposer.mockImplementation((_dossier: string, fichier: File) => new Promise((resoudre) => {
+      tenus.set(fichier.name, () => resoudre(fichier.name === 'refus.jpg'
+        ? { statut: 'erreur', message: 'refusé par la base' }
+        : { statut: 'ok', cible: { type: 'piece', id: fichier.name }, lectureNonAboutie: true }))
+    }))
+    const { container } = await monter()
+    const champ = container.querySelector('input[type="file"][multiple]') as HTMLInputElement
+    const photo = (nom: string) => new File(['x'], nom, { type: 'image/jpeg' })
+    await act(async () => {
+      fireEvent.change(champ, { target: { files: [photo('refus.jpg')] } })
+      fireEvent.change(champ, { target: { files: [photo('ticket.jpg')] } })
+    })
+    // Le second lot finit d'abord : son fichier est envoyé, sa lecture n'a pas abouti.
+    await act(async () => { tenus.get('ticket.jpg')?.() })
+    expect((await screen.findByTestId('depot-reussi')).textContent).toBe('1 fichier envoyé')
+    await screen.findByText('ticket.jpg : déposé, la lecture n’a pas abouti : ton cabinet le complétera.')
+    // Le premier finit ensuite, refusé : son refus s'ajoute, rien de ce qui est déjà dit ne s'efface.
+    await act(async () => { tenus.get('refus.jpg')?.() })
+    await screen.findByText('refus.jpg : refusé par la base.')
+    expect(screen.getByTestId('depot-reussi').textContent).toBe('1 fichier envoyé')
+    expect(screen.getByText('ticket.jpg : déposé, la lecture n’a pas abouti : ton cabinet le complétera.')).toBeTruthy()
+
+    // Un lot qui part quand plus rien n'est en vol repart d'un bilan vierge.
+    faux.deposer.mockResolvedValue({ statut: 'ok', cible: { type: 'piece', id: 'neuve' } })
+    await act(async () => { fireEvent.change(champ, { target: { files: [photo('neuve.jpg')] } }) })
+    await waitFor(() => expect(screen.queryByText('refus.jpg : refusé par la base.')).toBeNull())
+    expect(screen.getByTestId('depot-reussi').textContent).toBe('1 fichier envoyé')
+    expect(screen.queryByText(/ticket\.jpg : déposé/)).toBeNull()
   })
 
   it('dit les fichiers déposés dont la lecture n’a pas abouti, et la ligne d’une pièce que rien n’a lue', async () => {

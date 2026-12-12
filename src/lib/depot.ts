@@ -132,7 +132,10 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     // laissé le fichier au stockage. Reconnu, rien ne part ; une lecture ratée reste tolérée, la pièce arrive sans rien de lu.
     const estCsv = file.name.toLowerCase().endsWith('.csv')
     let extraction: ExtractionResult | null = null
-    if (!estCsv && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu(file)) {
+    // Le PDF se juge au type que les bornes ont décidé, sa signature comprise (relecture adverse du 12/12/2026) : un PDF sans
+    // extension, que le navigateur laisse sans type, partait à la lecture au-delà de ses 10 Mo — quinze mégaoctets envoyés pour
+    // un refus, et une pièce dite lue en vain.
+    if (!estCsv && textractPeutLire(file.name) && !pdfTropLourdPourEtreLu({ name: file.name, size: file.size, type: pret.type })) {
       const lecture = await lireAuDepot(file, file.name)
       if (lecture.etat === 'bordereau') return { statut: 'erreur', message: REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, bordereau: 'lecture' }
       extraction = lecture.etat === 'lue' ? lecture.extraction : null // best-effort : à compléter par le cabinet si ratée
@@ -149,6 +152,14 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       if ('refus' in auteur) return { statut: 'erreur', message: auteur.refus }
       auteurExige = auteur.auteur
     }
+
+    // CE QUI PEUT ENCORE ÉCHOUER SE FAIT AVANT L'ENVOI (relecture adverse du 12/12/2026) : le classement, et pour une pièce les
+    // montants convertis en euros, qui lisent le cache des taux de change — illisible, il LÈVE. Calculés après l'envoi, ils
+    // laissaient le fichier au stockage, ni retiré ni dit, et chaque nouvel essai en déposait un de plus.
+    const orientation = estCsv ? null : extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
+    const montants = orientation !== null && orientation.destination !== 'documents'
+      ? await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
+      : null
 
     const path = cheminDuDepotDuClient(dossierId, Date.now(), pret.type)
     const { error: uploadError } = await supabase.storage.from('pieces').upload(path, pret.corps)
@@ -190,14 +201,12 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       return data.id as string
     }
 
-    if (estCsv) {
+    if (orientation === null) {
       const id = await enregistrer('documents_divers', {
         dossier_id: dossierId, storage_path: path, storage_hash: hash, nom_fichier: file.name, categorie: 'releve_bancaire',
       })
       return { statut: 'ok', cible: { type: 'document', id } }
     }
-
-    const orientation = extraction ? orientationDe(extraction.classification) : ACHAT_PAR_DEFAUT
 
     if (orientation.destination === 'documents') {
       const id = await enregistrer('documents_divers', {
@@ -211,9 +220,8 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
       return { statut: 'ok', cible: { type: 'document', id } }
     } else {
       const uploadedBy = CASE_DOSSIER_PREVUE ? auteurExige : (await supabase.auth.getUser()).data.user?.id ?? null
-      // Conversion en euros AVANT l'insertion, comme le classement et les montants lus : le client
-      // n'a pas le droit de modifier une pièce déposée, donc rien ne peut être corrigé après coup.
-      const montants = await montantsPourPiece(extraction ?? {}, extraction?.date_piece ?? null)
+      // Conversion en euros AVANT l'insertion (et, depuis le 12/12/2026, avant l'envoi, plus haut), comme le classement et les
+      // montants lus : le client n'a pas le droit de modifier une pièce déposée, donc rien ne peut être corrigé après coup.
       const id = await enregistrer('pieces', {
         dossier_id: dossierId, uploaded_by: uploadedBy, storage_path: path, storage_hash: hash,
         nom_fichier: file.name, type_piece: orientation.type_piece, statut: 'a_valider',
