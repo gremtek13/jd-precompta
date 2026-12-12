@@ -143,7 +143,9 @@ export default function DevisVue(props: Props) {
       espace === 'client' ? 'Tes devis ne s’affichent pas' : 'Les devis ne s’affichent pas',
       scinderLeMotif(courante.motif).technique ?? '',
     ))
-    return <p className="error-text" title={dit.infobulle}>{dit.texte} Rouvre cette vue pour les relire.</p>
+    // Le cabinet se vouvoie, le client se tutoie (NEUF4-Q1 (A)).
+    const remede = espace === 'client' ? 'Rouvre cette vue pour les relire.' : 'Rouvrez cette vue pour les relire.'
+    return <p className="error-text" title={dit.infobulle}>{dit.texte} {remede}</p>
   }
 
   const { devis, liens, factures, complete, motif } = courante

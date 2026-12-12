@@ -28,7 +28,7 @@ export async function enregistrerDevis(dossierId: string, devisId: string | null
   const ligne = (Array.isArray(data) ? data[0] : data) as { devis_id?: unknown; numero?: unknown } | null | undefined
   if (ligne == null || typeof ligne.devis_id !== 'string' || (devisId != null && ligne.devis_id !== devisId)
     || (ecriture.emettre ? typeof ligne.numero !== 'string' : ligne.numero != null)) {
-    throw new Error('La base n’a pas rendu le devis écrit : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu le devis écrit : la liste est à relire avant de recommencer.')
   }
   return { devisId: ligne.devis_id, numero: typeof ligne.numero === 'string' ? ligne.numero : null }
 }
@@ -37,7 +37,7 @@ export async function enregistrerDevis(dossierId: string, devisId: string | null
 export async function supprimerBrouillonDevis(dossierId: string, devisId: string): Promise<void> {
   const { data, error } = await supabase.rpc('supprimer_brouillon_devis', { p_dossier_id: dossierId, p_devis_id: devisId })
   if (error) throw new Error(error.message)
-  if (data !== devisId) throw new Error('La base n’a pas rendu le brouillon supprimé : relis la liste avant de recommencer.')
+  if (data !== devisId) throw new Error('La base n’a pas rendu le brouillon supprimé : la liste est à relire avant de recommencer.')
 }
 
 // LES DEUX GESTES D'UN DEVIS ÉMIS (étape P6a2) : répondre (`decider_devis`), puis tirer la facture d'un devis accepté
@@ -58,7 +58,7 @@ export async function deciderDevis(
   // `returns public.devis` : une ligne, rendue en objet (ou en liste d'une ligne).
   const ligne = (Array.isArray(data) ? data[0] : data) as { id?: unknown; reponse?: unknown; date_reponse?: unknown } | null | undefined
   if (ligne == null || ligne.id !== devisId || ligne.reponse !== reponse || ligne.date_reponse !== date) {
-    throw new Error('La base n’a pas rendu la réponse enregistrée : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu la réponse enregistrée : la liste est à relire avant de recommencer.')
   }
 }
 
@@ -67,7 +67,7 @@ export async function facturerDevis(dossierId: string, devisId: string): Promise
   const { data, error } = await supabase.rpc('facturer_devis', { p_dossier_id: dossierId, p_devis_id: devisId })
   if (error) throw new Error(error.message)
   if (typeof data !== 'string' || data === '') {
-    throw new Error('La base n’a pas rendu la facture tirée du devis : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu la facture tirée du devis : la liste est à relire avant de recommencer.')
   }
   return data
 }
@@ -90,7 +90,7 @@ export async function facturerAcompteDevis(
   } satisfies ArgumentsFacturerAcompteDevis)
   if (error) throw new Error(error.message)
   if (typeof data !== 'string' || data === '') {
-    throw new Error('La base n’a pas rendu la facture d’acompte tirée du devis : relis la liste avant de recommencer.')
+    throw new Error('La base n’a pas rendu la facture d’acompte tirée du devis : la liste est à relire avant de recommencer.')
   }
   return data
 }

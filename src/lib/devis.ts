@@ -475,7 +475,7 @@ export const REFUS_CONTACT_DU_DEVIS = {
 // Ce que l'écran dit quand la saisie nomme un contact et que la liste des clients n'est pas lue EN ENTIER : la provenance ne
 // se juge que sur elle, et rien ne part (la base, elle, jugerait).
 export const RETENUE_CONTACT_DU_DEVIS = 'La provenance du devis (le client d’où il vient) ne se juge que sur la liste entière des '
-  + 'clients, qui n’est pas lue : rien ne s’enregistre d’ici. Rouvre le devis pour la relire.'
+  + 'clients, qui n’est pas lue : rien ne s’enregistre d’ici. Rouvrir le devis la relit.'
 
 export type CleRefusDuContact = typeof REFUS_CONTACT_DU_DEVIS.cle | 'contact_non_lu'
 

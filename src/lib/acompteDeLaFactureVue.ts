@@ -61,7 +61,7 @@ export function ceQueLAcompteImprime(
     return { etat: 'retenu', avis: `${lecture.motif} L’impression ne s’offre pas : on ne sait pas si c’est une facture d’acompte, une facture finale ou leur avoir.` }
   }
   const a = lecture.acompte
-  const illisible = (quoi: string): AcompteImprime => ({ etat: 'retenu', avis: `${quoi} L’impression ne s’offre pas : rouvre l’aperçu.` })
+  const illisible = (quoi: string): AcompteImprime => ({ etat: 'retenu', avis: `${quoi} L’impression ne s’offre pas : rouvrir l’aperçu relit la facture.` })
   if (a.acompte === null) return illisible('La marque d’acompte de la facture n’est pas lue.')
 
   if (facture.type === 'avoir') {
@@ -107,5 +107,5 @@ export const ACOMPTE_A_LIRE_AVANT_LA_TRANSMISSION =
   'Lecture de l’acompte de la facture… Rien n’est proposé avant : on ne sait pas encore si c’est une facture d’acompte.'
 
 export function acompteIllisibleAvantLaTransmission(motif: string): string {
-  return `${motif} On ne sait donc pas si c’est une facture d’acompte, une facture finale ou leur avoir : rien n’est proposé. Rouvre cette fenêtre.`
+  return `${motif} On ne sait donc pas si c’est une facture d’acompte, une facture finale ou leur avoir : rien n’est proposé. Rouvrir cette fenêtre relit la facture.`
 }

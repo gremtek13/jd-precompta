@@ -18,6 +18,6 @@ export async function envoyerDevisParEmail(dossierId: string, devisId: string, d
   if (error) throw new Error(await extraireErreurFonction(error, 'Le devis n’a pas pu être envoyé.'))
   if (data?.ok !== true) {
     throw new Error(typeof data?.error === 'string' && data.error.trim() !== '' ? data.error
-      : 'La fonction n’a pas confirmé l’envoi du devis : vérifie auprès du destinataire avant de recommencer.')
+      : 'La fonction n’a pas confirmé l’envoi du devis : l’e-mail a pu partir, à vérifier auprès du destinataire avant de recommencer.')
   }
 }

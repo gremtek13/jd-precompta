@@ -79,7 +79,7 @@ export const ACOMPTES_EN_LECTURE =
 
 export function acomptesIllisibles(motif: string): string {
   return `Les acomptes des devis n’ont pas pu être lus (${motif}) : on ne sait pas si cette facture est une facture d’acompte `
-    + 'ou une facture finale, et rien n’est proposé qui en dépende. Recharge la page.'
+    + 'ou une facture finale, et rien n’est proposé qui en dépende. Recharger la page les relit.'
 }
 
 /**
@@ -261,7 +261,7 @@ export function refusDeLAvoir(
 ): string | null {
   if (lignes.length === 0) return 'Au moins une ligne avec une quantité doit rester à créditer.'
   if (origine.type !== 'facture' || !estUneVente(origine)) return 'Un avoir corrige une facture validée, jamais un brouillon ni un autre avoir.'
-  if (!dateEmission) return "Indique la date d'émission de l'avoir."
+  if (!dateEmission) return "La date d'émission de l'avoir est à renseigner."
   if (dateEmission < origine.date_emission) return `Un avoir ne précède pas la facture qu'il corrige (émise le ${formatDate(origine.date_emission)}).`
   // L'avoir d'une facture reprise (A8c6) : ses refus, au rang de la base — une facture d'acompte ou finale d'un devis n'est
   // jamais reprise (elle naît de son devis, dans l'application), mais la copie suit l'original rang pour rang.

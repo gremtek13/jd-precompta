@@ -240,7 +240,7 @@ describe('refusAvoir', () => {
   })
 
   it('refuse un avoir sans date, et un avoir daté avant sa facture — pas le même jour', () => {
-    expect(refusAvoir(origine, '', total, 0, null)).toBe("Indiquez la date d'émission de l'avoir.")
+    expect(refusAvoir(origine, '', total, 0, null)).toBe("La date d'émission de l'avoir est à renseigner.")
     expect(refusAvoir(origine, '2026-03-09', total, 0, null))
       .toBe("Un avoir ne précède pas la facture qu'il corrige (émise le 10/03/2026).")
     expect(refusAvoir(origine, '2026-03-10', total, 0, null)).toBeNull()
