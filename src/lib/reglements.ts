@@ -7,7 +7,7 @@ import { estLeClient, etatDuFiltre, type AccesDuDossier } from './auteursVentes'
 import { pourLEspace, type EspaceVentes } from './espaceVentes'
 import { formatDate } from './format'
 import { periodeDe } from './periodesEreporting'
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import { accorderLeGroupe } from './pluriel'
 import type { ListesDesVentes } from './tuilesVentes'
 import type { LigneBancaire, MoyenEncaissement, StatutTva } from './types'
@@ -373,19 +373,20 @@ const COLONNES_CSV = ['Date', 'Facture', 'Client', 'Nature', 'Moyen', 'Montant',
 
 // Comme les autres exports de l'application (piste d'audit, détail de l'e-reporting) : point-virgule, virgule décimale,
 // des montants sans symbole ni espace insécable qu'un tableur lit comme des nombres, des dates AAAA-MM-JJ.
-const montantCsv = (c: number): string => (c / 100).toFixed(2).replace('.', ',')
+const montantCsv = (c: number): CelluleCsv => nombreCsv((c / 100).toFixed(2).replace('.', ','))
 
 /**
  * Les lignes DONNÉES en CSV — celles que les filtres retiennent, jamais celles de la recherche — : BOM UTF-8 (sans lui,
- * Excel en français lit les accents de travers), chaque champ par `champCsv`, une contre-passation en montant négatif.
+ * Excel en français lit les accents de travers), chaque cellule par `ligneCsvPourTableur` (le nom d'un client qui commencerait
+ * comme une formule est neutralisé), une contre-passation en montant négatif, déclaré `nombreCsv`, que le tableur lit comme un nombre.
  */
 export function csvDesReglements(lignes: readonly LigneReglement[], espace: EspaceVentes): string {
-  const corps = lignes.map((l) => [
+  const corps = lignes.map((l): CelluleCsv[] => [
     l.date, l.numero ?? '', l.client, l.contrePassation ? pourLEspace(espace, 'Contre-passation') : 'Encaissement', libelleMoyen(l.moyen),
     montantCsv(l.centimes), l.mouvement.etat === 'lu' ? `${l.mouvement.date} ${l.mouvement.libelle}` : l.mouvement.etat === 'hors_acces' ? MOUVEMENT_HORS_ACCES : '',
     l.declaration == null ? '' : declarationEnMots(l.declaration, espace), l.etat === 'retire' ? 'Retiré' : 'Actif',
   ])
-  return '\uFEFF' + [COLONNES_CSV, ...corps].map((c) => c.map(champCsv).join(';')).join('\r\n')
+  return '\uFEFF' + [COLONNES_CSV, ...corps].map(ligneCsvPourTableur).join('\r\n')
 }
 
 /** « reglements-2026-10-13.csv » : le jour de l'export, jamais le nom du dossier. */

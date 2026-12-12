@@ -18,8 +18,10 @@ import type { ContactNomme } from './fichesLiees'
 // preuve (contactsExport.test.ts) : ce que l'import tire du fichier est ce que la saisie à la main enverrait pour ce contact.
 //
 // UNE COPIE FIDÈLE : la valeur rangée, telle que la saisie la montre (`saisieInitialeContact`), rien d'arrondi, de raccourci ni de
-// « nettoyé ». Les retours à la ligne d'un champ (les observations en portent) sont GARDÉS : c'est pourquoi `champCsv`
-// (pisteAudit.ts), qui les aplatit en espaces, n'est pas employé ici.
+// « nettoyé ». Les retours à la ligne d'un champ (les observations en portent) sont GARDÉS : c'est pourquoi
+// `champCsvPourTableur` (csvPourTableur.ts), qui les aplatit en espaces et préfixe d'une apostrophe un texte qui commence comme une
+// formule, n'est pas employé ici : l'import relirait l'apostrophe dans le nom. Le fichier reste FIDÈLE à l'octet (le scanner
+// `csvPourTableur.test.ts` le nomme) ; un nom « =… » y part tel quel, et un tableur qui ouvre la fiche le lirait comme une formule.
 
 /** Le champ tel qu'il s'écrit dans le fichier : entre guillemets, ceux du champ doublés, s'il porte « ; », « " », CR ou LF. */
 export function champDeLaFiche(valeur: string): string {

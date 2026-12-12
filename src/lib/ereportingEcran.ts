@@ -9,7 +9,7 @@ import {
   type DifferenceDOperation, type EtatDeLaDeclaration, type SaisieDeclaration,
 } from './declarationsEreporting'
 import { ajouterJours, formatDate, formatMoney } from './format'
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import {
   calendrierEreporting, DEBUT_EREPORTING_PME, libelleFrequence, obligationsEreporting, periodeDe,
   type EtatObligation, type FrequenceEreporting, type ObjetEreporting, type PeriodeEreporting,
@@ -500,7 +500,7 @@ export function tableauDuContenu(
 
 // ── Le détail d'une période, en CSV ─────────────────────────────────────────────────────────────────────────────────
 
-const montantCsv = (centimes: number): string => (centimes / 100).toFixed(2).replace('.', ',')
+const montantCsv = (centimes: number): CelluleCsv => nombreCsv((centimes / 100).toFixed(2).replace('.', ','))
 
 /**
  * Le détail de ce que l'application CALCULE pour une période, en CSV (point-virgule, virgule décimale, BOM UTF-8, comme la
@@ -509,7 +509,7 @@ const montantCsv = (centimes: number): string => (centimes / 100).toFixed(2).rep
  */
 export function csvDuDetail(objet: ObjetEreporting, contenu: ContenuDuCalcul, s: Pick<SourcesEreporting, 'pieces'>): string {
   let colonnes: string[]
-  let lignes: string[][]
+  let lignes: CelluleCsv[][]
   if (objet === 'achats') {
     colonnes = ['Date', 'Pièce', 'Type', 'N° de facture', 'Date de la facture', 'Pays', 'Devise', 'Hors taxe']
     lignes = (contenu as ContenuAchats).achats.map((a) => [
@@ -526,7 +526,9 @@ export function csvDuDetail(objet: ObjetEreporting, contenu: ContenuDuCalcul, s:
     colonnes = ['Jour', 'Montant TTC', 'Encaissements']
     lignes = (contenu as ContenuPaiements).paiements.map((p) => [p.date, montantCsv(p.montantCentimes), String(p.encaissements.length)])
   }
-  return '\uFEFF' + [colonnes, ...lignes].map((l) => l.map(champCsv).join(';')).join('\r\n')
+  // Chaque cellule par `ligneCsvPourTableur` : le nom d'une pièce ou un numéro de facture lu qui commencerait comme une formule
+  // est neutralisé, les montants (`nombreCsv`) restent des nombres.
+  return '\uFEFF' + [colonnes, ...lignes].map(ligneCsvPourTableur).join('\r\n')
 }
 
 /** « e-reporting-achats-2027-10-01-2027-10-31.csv » : l'objet et la période, jamais le nom du dossier. */

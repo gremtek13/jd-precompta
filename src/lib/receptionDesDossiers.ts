@@ -1,4 +1,4 @@
-import { champCsv } from './pisteAudit'
+import { ligneCsvPourTableur } from './csvPourTableur'
 import { etatDeLaFactureElectronique } from './etatFactureElectronique'
 import type { LectureDeLEtat } from './etatFactureElectroniqueLecture'
 import { formatDate } from './format'
@@ -199,11 +199,11 @@ export function ongletDeLaLigne(etat: EtatDeLaLigne, moduleOuvert: boolean): Dos
 
 // ── L'export ───────────────────────────────────────────────────────────────────────────────────────────────────────────
 // Comme les autres exports de l'application (lib/analyseClient.ts, la piste d'audit) : BOM UTF-8, point-virgule, chaque champ
-// par `champCsv`. La liste ENTIÈRE, dans l'ordre de la carte : un dossier non calculé ou illisible le dit, jamais un vide.
+// par `ligneCsvPourTableur` (le nom d'un dossier qui commencerait comme une formule est neutralisé). La liste ENTIÈRE, dans l'ordre de la carte : un dossier non calculé ou illisible le dit, jamais un vide.
 
 export function csvDeLaReception(lignes: readonly LigneDeLaReception[]): string {
   const corps = lignes.map((l) => [l.dossier.nom, LIBELLES_DES_ETATS[l.etat], l.precision ?? ''])
-  return String.fromCharCode(0xfeff) + [['Dossier', 'État de la réception', 'Précision'], ...corps].map((c) => c.map(champCsv).join(';')).join('\r\n')
+  return String.fromCharCode(0xfeff) + [['Dossier', 'État de la réception', 'Précision'], ...corps].map(ligneCsvPourTableur).join('\r\n')
 }
 
 /** « reception-des-dossiers-2026-12-04.csv » : le jour, jamais le nom d'un dossier. */

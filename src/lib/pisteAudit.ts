@@ -14,6 +14,7 @@ import { justificatifDeLaCaisse, operationsDe, type OperationsDeCaisse } from '.
 import type { EcritureVenteFacturee } from './ecrituresVentesFacturees'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { dateAParis, formatDate } from './format'
+import { ligneCsvPourTableur, nombreCsv, type CelluleCsv } from './csvPourTableur'
 import { bienReprisSansPiece } from './amortissements'
 import { libelleDUnePiece, nomDuClientEcrit, tiersAuFec } from './libellesDesVentes'
 import { libelleDeLEcritureDuReleve } from './libellesDuReleve'
@@ -912,36 +913,31 @@ const COLONNES_PISTE = [
   'Date mouvement', 'Libellé bancaire', 'Montant mouvement', 'Ce qui manque',
 ]
 
-// Le séparateur point-virgule et la virgule décimale sont la convention française d'Excel — un
-// tableur qui ouvre ce fichier doit montrer des colonnes, pas une seule colonne de texte.
-export function champCsv(valeur: string): string {
-  // Un libellé venu de l'OCR contient des sauts de ligne et des guillemets ; sans neutralisation ils
-  // coupent la ligne en deux et le fichier devient structurellement faux (même piège que le FEC).
-  const propre = valeur.replace(/[\r\n]+/g, ' ').trim()
-  return propre.includes(';') || propre.includes('"') ? `"${propre.replace(/"/g, '""')}"` : propre
-}
-
-const montantCsv = (v: number | null): string => (v === null ? '' : v.toFixed(2).replace('.', ','))
+// Le séparateur point-virgule et la virgule décimale sont la convention française d'Excel — un tableur qui ouvre ce fichier doit
+// montrer des colonnes, pas une seule colonne de texte. Chaque cellule par `ligneCsvPourTableur` (lib/csvPourTableur.ts) : un
+// libellé de banque, un tiers lu ou un nom de fichier qui commencerait comme une formule est neutralisé ; un montant, déclaré
+// `nombreCsv`, reste un nombre.
+const montantCsv = (v: number | null): CelluleCsv => (v === null ? '' : nombreCsv(v.toFixed(2).replace('.', ',')))
 
 export function genererPisteAuditCsv(lignes: LignePisteAudit[]): string {
   // LA COLONNE DE LA PART PERSONNELLE (conception 64, § 8, point 3), la dernière, seulement quand une ligne en cite une : une piste
   // sans part — toute piste du drapeau baissé — garde ses quatorze colonnes d'hier, à l'octet.
   const avecLaPart = lignes.some((l) => l.partPersonnelle !== undefined)
   const corps = lignes.map((l) =>
-    [
-      l.date, l.compte, champCsv(l.libelle), montantCsv(l.debit), montantCsv(l.credit),
-      champCsv(l.pieceTiers ?? ''), l.pieceDate ?? '', montantCsv(l.pieceMontantTtc),
-      champCsv(l.pieceFichier ?? ''), l.pieceEmpreinte ?? '',
-      l.mouvementDate ?? '', champCsv(l.mouvementLibelle ?? ''), montantCsv(l.mouvementMontant),
-      champCsv(l.manque.join(' + ')),
-      ...(avecLaPart ? [champCsv(l.partPersonnelle ?? '')] : []),
-    ].join(';'),
+    ligneCsvPourTableur([
+      l.date, l.compte, l.libelle, montantCsv(l.debit), montantCsv(l.credit),
+      l.pieceTiers ?? '', l.pieceDate ?? '', montantCsv(l.pieceMontantTtc),
+      l.pieceFichier ?? '', l.pieceEmpreinte ?? '',
+      l.mouvementDate ?? '', l.mouvementLibelle ?? '', montantCsv(l.mouvementMontant),
+      l.manque.join(' + '),
+      ...(avecLaPart ? [l.partPersonnelle ?? ''] : []),
+    ]),
   )
   // BOM UTF-8. Sans lui, Excel en français ouvre le fichier en CP1252 et « Libellé » devient
   // « LibellÃ© » — sur un export destiné à être relu par un vérificateur, un accent cassé sur chaque
   // ligne jette le doute sur le reste. C'est le premier export CSV de l'application ; la règle est
   // donc posée ici.
-  return '\uFEFF' + [[...COLONNES_PISTE, ...(avecLaPart ? ['Part personnelle'] : [])].join(';'), ...corps].join('\r\n')
+  return '\uFEFF' + [ligneCsvPourTableur([...COLONNES_PISTE, ...(avecLaPart ? ['Part personnelle'] : [])]), ...corps].join('\r\n')
 }
 
 export function nomFichierPisteAudit(nomDossier: string, annee: number): string {
