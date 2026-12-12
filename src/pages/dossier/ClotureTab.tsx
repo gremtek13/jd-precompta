@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { anneeDe, formatMoney, formatDate } from '../../lib/format'
+import { anneeDe, formatMoney, formatDate, nomDeFichierLisible } from '../../lib/format'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import { doublonsProbables, phraseDuDoublon, piecesRegleesPourLesDoublons } from '../../lib/doublonsProbables'
 import { SUGGESTIONS_COMPTE_PAR_CODE } from '../../lib/ecritures'
@@ -127,6 +127,21 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     negatives, motifDeLa2035,
     entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres' })
   const { ouverts: modulesOuverts } = useModulesOuverts()
+  // CE QUE DIT UN PDF, SOUS LE BOUTON QUI L'A DEMANDÉ (relecture adverse du 12/12/2026) : une case non placée, la case AJ ou le
+  // code du praticien « à saisir », le cadre 7, un début d'activité illisible accompagnent un PDF PRODUIT — une attention, pas une
+  // erreur — ; seul l'échec de la génération est une erreur. Les deux passaient par `setError`, en rouge en haut de l'onglet, loin
+  // du bouton. Un avis par exercice et par bouton, gardé avec son dossier : l'onglet ne se remonte pas d'un dossier à l'autre.
+  const [avisDesPdf, setAvisDesPdf] = useState<Record<string, AvisDuPdf & { dossierId: string }>>({})
+  const cleDeLAvis = (annee: number, bouton: BoutonDuPdf) => `${annee}:${bouton}`
+  const poserLAvis = (annee: number, bouton: BoutonDuPdf, avis: AvisDuPdf | null) => setAvisDesPdf((prev) => {
+    const suivant = { ...prev }
+    if (avis === null) delete suivant[cleDeLAvis(annee, bouton)]
+    else suivant[cleDeLAvis(annee, bouton)] = { ...avis, dossierId }
+    return suivant
+  })
+  const avisDeLExercice = (annee: number): AvisDuPdf[] => (['2035', '2035-SD'] as const)
+    .map((b) => avisDesPdf[cleDeLAvis(annee, b)])
+    .filter((a): a is AvisDuPdf & { dossierId: string } => a !== undefined && a.dossierId === dossierId)
 
   // Valeur affichée tant que le cabinet n'a rien tapé : la suggestion connue pour ce code de
   // catégorie, sinon vide — jamais enregistrée avant le clic explicite sur "Enregistrer".
@@ -191,7 +206,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     if (generationEnCours.current || lectureIncomplete) return
     if (SAISIES_2035E_EXPORTEES && annexe.obligatoire && annexeSaisie === null) return
     generationEnCours.current = true
-    setError(null)
+    poserLAvis(annee, '2035', null)
     try {
       const declarant = instantane ? instantane.entete : entete
       // Le code du praticien médical (NOT-061) et AJ (NOT-060), lus au clic : la profession du volet social de l'exercice et le
@@ -261,21 +276,21 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           : ['Ligne 23 de la 2035-A non repérée sur le formulaire — la case « évaluation forfaitaire » et son montant manquent sur le PDF.']),
       ]
       if (manquantes.length > 0 || avisDuCadre7.length > 0 || avisDuCadre1.length > 0) {
-        setError([
+        poserLAvis(annee, '2035', { nature: 'attention', texte: [
           ...(manquantes.length > 0 ? [`Cases non placées sur le formulaire : ${manquantes.join(', ')} — leur montant manque sur le PDF.`] : []),
           ...avisDuCadre7,
           ...avisDuCadre1,
-        ].join(' '))
+        ].join(' ') })
       }
       const url = URL.createObjectURL(new Blob([remplissage.pdf as BlobPart], { type: 'application/pdf' }))
       const lien = document.createElement('a')
       lien.href = url
-      lien.download = `2035-${annee}-${((instantane ? instantane.entete.nom : null) ?? dossier?.nom ?? 'dossier').replace(/[^\w-]+/g, '-')}.pdf`
+      lien.download = `2035-${annee}-${nomDeFichierLisible((instantane ? instantane.entete.nom : null) ?? dossier?.nom ?? 'dossier')}.pdf`
       lien.click()
       URL.revokeObjectURL(url)
       setGenere(annee)
     } catch (e) {
-      setError(messageErreur(e, 'Génération du formulaire impossible'))
+      poserLAvis(annee, '2035', { nature: 'echec', texte: messageErreur(e, 'Génération du formulaire impossible') })
     } finally {
       generationEnCours.current = false
     }
@@ -288,7 +303,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   async function telechargerDeclaration2035SD(declaration: Declaration2035SD, instantane: Instantane2035 | null) {
     if (generation2035SDEnCours.current || lectureIncomplete || naturesIncompletes) return
     generation2035SDEnCours.current = true
-    setError(null)
+    poserLAvis(declaration.annee, '2035-SD', null)
     try {
       const declarant = instantane ? instantane.entete : entete
       // Chargé au clic : pdf.js touche au navigateur dès son import, et l'écran n'en a besoin qu'ici.
@@ -313,15 +328,15 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
           ? [`Le début d’activité de l’onglet Cotisations n’a pas pu être lu (${parametres.motif}) : la date de début de la profession reste vide sur la 2035-SD.`]
           : []),
       ]
-      if (avis.length > 0) setError(avis.join(' '))
+      if (avis.length > 0) poserLAvis(declaration.annee, '2035-SD', { nature: 'attention', texte: avis.join(' ') })
       const url = URL.createObjectURL(new Blob([pdf as BlobPart], { type: 'application/pdf' }))
       const lien = document.createElement('a')
       lien.href = url
-      lien.download = `2035-SD-${declaration.annee}-${(declarant.nom ?? 'dossier').replace(/[^\w-]+/g, '-')}.pdf`
+      lien.download = `2035-SD-${declaration.annee}-${nomDeFichierLisible(declarant.nom ?? 'dossier')}.pdf`
       lien.click()
       URL.revokeObjectURL(url)
     } catch (e) {
-      setError(messageErreur(e, 'Génération de la déclaration 2035-SD impossible'))
+      poserLAvis(declaration.annee, '2035-SD', { nature: 'echec', texte: messageErreur(e, 'Génération de la déclaration 2035-SD impossible') })
     } finally {
       generation2035SDEnCours.current = false
     }
@@ -592,10 +607,14 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         )}
       </p>
 
+      {/* « TOUTES LES ANNÉES » (relecture adverse du 12/12/2026) : chaque exercice a sa propre 2035, sa concordance et sa validation —
+          aucun total ne mélange plus deux exercices. Ce qui les réunit, ce sont les cartes qui précèdent les formulaires (pièces et
+          mouvements écartés, pièces comptées à leur date de facture, cotisations à leur échéance…) : la phrase dit cela, et rien d'autre. */}
       {anneeFilter === 'toutes' && anneesDisponibles.length > 1 && (
         <p className="muted" style={{ marginTop: -4, marginBottom: 20, color: 'var(--color-warning)' }}>
-          ⚠ Plusieurs exercices ({anneesDisponibles.join(', ')}) sont mélangés dans ce total — choisissez
-          un exercice dans le sélecteur en en-tête du dossier pour un vrai total de clôture.
+          {typo(`⚠ Tous les exercices sont affichés (${anneesDisponibles.join(', ')}) : chaque 2035 ci-dessous reste celle de son exercice, `
+            + 'mais les listes qui les précèdent réunissent ce qui manque à tous. Choisissez un exercice dans le sélecteur en en-tête du '
+            + 'dossier pour ne voir que le sien.')}
         </p>
       )}
 
@@ -1464,6 +1483,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                       postes: postesDeLInstantane(instantane), version: instantane.version }
                     : undefined}
                   genere={genere === annee}
+                  avisDesPdf={avisDeLExercice(annee)}
                   onTelecharger={() => telechargerFormulaire(annee, f.valeurs, instantane, annexe, annexeSaisie, cadre7, cadre1)}
                   declaration2035SD={declaration2035SD === null ? null : {
                     avis: [
@@ -1540,6 +1560,10 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
 // et l'étiquette d'un exercice validé dit « validé », le mot du reste de l'écran.
 const EFFACER_LES_TEXTES_LUS = 'Effacer les textes lus devenus inutiles'
 
+// Les deux PDF d'un exercice, et ce que le dernier clic de chacun a dit (voir `avisDesPdf` dans ClotureTab).
+type BoutonDuPdf = '2035' | '2035-SD'
+type AvisDuPdf = { nature: 'attention' | 'echec'; texte: string }
+
 function BoutonCloture({ cloture, valide, onCloturer }: { cloture: boolean; valide: boolean; onCloturer: () => void }) {
   return (
     <>
@@ -1561,7 +1585,7 @@ function BoutonCloture({ cloture, valide, onCloturer }: { cloture: boolean; vali
 // code et son libellé officiels. C'est ce qui permet à l'expert-comptable de relire case par case
 // plutôt que de retraduire des « postes » maison — et c'est la même structure qui alimentera le PDF.
 function FormulaireAnnuel({
-  dossierId, annee, valeurs, formulaire, validee, genere, onTelecharger, annexe2035E, annexeSaisie, lectureAnnexe, blocage, blocageDeLAnnexe,
+  dossierId, annee, valeurs, formulaire, validee, genere, avisDesPdf, onTelecharger, annexe2035E, annexeSaisie, lectureAnnexe, blocage, blocageDeLAnnexe,
   cotisations, exerciceValide, avertissement, cloture, onCloturer, declaration2035SD, autresImpotsNonRendus }: {
   // La part « autres impôts » des échéances de l'exercice, en centimes (REL2035-Q1 (A)), que le volet social dit sous l'estimation.
   autresImpotsNonRendus: number
@@ -1574,6 +1598,8 @@ function FormulaireAnnuel({
   // garde, avec ce que chacun compte (étape VF7d) — `version` dit si elle portait déjà les encaissements.
   validee?: { le: string; casesDifferentes: string[]; postes: PosteRelu[]; version: 1 | 2 | 3 }
   genere: boolean
+  // Ce que les PDF de l'exercice ont dit à leur dernier clic, dits sous les boutons : une attention, ou l'échec de la génération.
+  avisDesPdf: readonly AvisDuPdf[]
   onTelecharger: () => void
   // L'annexe 2035-E de l'exercice (lib/declaration2035E.ts) : due ou non, le formulaire la porte quand elle l'est.
   annexe2035E: Annexe2035E
@@ -1613,6 +1639,14 @@ function FormulaireAnnuel({
   // de la rangée d'avant. L'ordre du calcul et du PDF reste celui du formulaire.
   const visibles = casesDansLOrdreDAffichage(CASES_2035.filter((c) =>
     (c.depuisExercice ?? annee) <= annee && ((valeurs.get(c.code) ?? 0) !== 0 || c.calculee)))
+  const raisons = [
+    ...(blocage ? [`Remplir le formulaire officiel : lecture partielle d’une des collections de la déclaration (${blocage}) — le formulaire ne peut pas dire qu’il est amputé. Rechargez la page.`]
+      : blocageDeLAnnexe ? [`Remplir le formulaire officiel : annexe 2035-E — ${blocageDeLAnnexe} ; sans elles, le PDF supposerait des zéros au lieu de dire « à saisir ».`]
+        : []),
+    ...(declaration2035SD && declaration2035SD.blocage !== null
+      ? [`Déclaration 2035-SD : lecture partielle d’une des collections de la déclaration (${declaration2035SD.blocage}) — le tableau des immobilisations ne peut pas dire qu’il est amputé. Rechargez la page.`]
+      : []),
+  ]
 
   return (
     <div className="card" style={{ padding: 0, marginBottom: 20 }}>
@@ -1654,6 +1688,17 @@ function FormulaireAnnuel({
           )}
         </div>
       </div>
+      {/* LA RAISON D'UN BOUTON RETENU, EN TEXTE SOUS LUI (relecture adverse du 12/12/2026) : le `title` seul ne se lit pas au
+          téléphone. Une phrase par bouton, qui le nomme. */}
+      {raisons.map((raison) => (
+        <p key={raison} className="muted" style={{ margin: 0, padding: '0 16px 12px' }}>{typo(raison)}</p>
+      ))}
+      {/* Ce que le dernier clic a dit, sous les boutons : l'échec en erreur, l'avis d'un PDF produit en attention. */}
+      {avisDesPdf.map((avis) => avis.nature === 'echec' ? (
+        <p key={avis.texte} className="error-text" role="alert" style={{ margin: 0, padding: '0 16px 12px' }}>{typo(avis.texte)}</p>
+      ) : (
+        <p key={avis.texte} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avis.texte)}</p>
+      ))}
       {avertissement !== null && (
         <p role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{typo(avertissement)}</p>
       )}

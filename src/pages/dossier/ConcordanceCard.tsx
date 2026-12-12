@@ -53,6 +53,14 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
                 ? `${figePar} : ni ses sources ni ses écritures ne changent plus. Recalculée aujourd’hui, la comparaison trouve ${c.ecarts.length} écart${c.ecarts.length > 1 ? 's' : ''} — une catégorie a changé de compte ou de poste depuis la validation, ou le calcul a évolué. Rien ne s’y corrige plus : la 2035 qui fait foi est celle qui a été validée.`
                 : `${c.ecarts.length} source${c.ecarts.length > 1 ? 's' : ''} de la 2035 ne se ${c.ecarts.length > 1 ? 'retrouvent' : 'retrouve'} pas dans les écritures de l’exercice : le FEC ne porterait pas la déclaration telle qu’elle est calculée.`}
           </p>
+          {/* Un exercice figé qui concorde : la comparaison est aussi recalculée aujourd'hui — ses sources et ses écritures n'ont pas
+              changé, mais la catégorie d'une source ou le calcul le peuvent. Dit discrètement, comme l'écart qui dit la même chose. */}
+          {c.concorde && figePar && (
+            <p className="muted" style={{ marginTop: -4 }}>
+              {figePar} : cette comparaison est recalculée aujourd’hui, sur ses sources et ses écritures figées ; la 2035 qui fait foi
+              est celle qui a été validée.
+            </p>
+          )}
           {/* Replié en fiches dans une carte étroite, comme le tableau des écarts : sur téléphone, quatre colonnes dans
               330 pixels renvoyaient le signe € à la ligne sous chaque montant (vu sur capture, 390 pixels). Replié,
               chaque montant garde le libellé de sa colonne, que porte `data-libelle`. */}
@@ -63,7 +71,7 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
                   <th></th>
                   <th style={{ textAlign: 'right' }}>Recettes</th>
                   <th style={{ textAlign: 'right' }}>Dépenses</th>
-                  <th style={{ textAlign: 'right' }}>Résultat</th>
+                  <th style={{ textAlign: 'right' }}>{DIFFERENCE_DES_LIGNES}</th>
                 </tr>
               </thead>
               <tbody>
@@ -71,17 +79,24 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
                   <td style={{ fontWeight: 600 }}>2035</td>
                   <td data-libelle="Recettes" style={nombre}>{formatMoney(c.declaration.recettes)}</td>
                   <td data-libelle="Dépenses" style={nombre}>{formatMoney(c.declaration.depenses)}</td>
-                  <td data-libelle="Résultat" style={nombre}>{formatMoney(c.declaration.resultat)}</td>
+                  <td data-libelle={DIFFERENCE_DES_LIGNES} style={nombre}>{formatMoney(c.declaration.resultat)}</td>
                 </tr>
                 <tr>
                   <td style={{ fontWeight: 600 }}>Écritures de l’exercice</td>
                   <td data-libelle="Recettes" style={nombre}>{formatMoney(c.ecritures.recettes)}</td>
                   <td data-libelle="Dépenses" style={nombre}>{formatMoney(c.ecritures.depenses)}</td>
-                  <td data-libelle="Résultat" style={nombre}>{formatMoney(c.ecritures.resultat)}</td>
+                  <td data-libelle={DIFFERENCE_DES_LIGNES} style={nombre}>{formatMoney(c.ecritures.resultat)}</td>
                 </tr>
               </tbody>
             </table>
           </div>
+          {/* LA TROISIÈME COLONNE N'EST PAS LE RÉSULTAT DE LA 2035 (relecture adverse du 12/12/2026) : un bien cédé dans l'année
+              fait porter au tableau CP = 200 €, et à cette colonne −416,67 € — la différence des lignes, sans la plus-value CB.
+              Le calcul ne change pas ; ses mots disent ce que le chiffre est. */}
+          <p className="muted" style={{ marginBottom: 0 }}>
+            « {DIFFERENCE_DES_LIGNES} » : ni les plus-values (CB) ni les moins-values (CK) n’y entrent, ni les autres cases du
+            résultat fiscal — ce n’est pas le bénéfice (CP) ni le déficit (CR) du formulaire.
+          </p>
           {c.csgDeductible !== 0 && (
             <p className="muted" style={{ marginBottom: 0 }}>
               La CSG déductible ({formatMoney(c.csgDeductible)}, case BV) n’a pas d’écriture, et ce n’est pas un
@@ -134,6 +149,9 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
 }
 
 const nombre = { textAlign: 'right', fontVariantNumeric: 'tabular-nums' } as const
+
+// Le nom de la troisième colonne, aux deux lignes du tableau et dans la phrase qui la dit : ce que le chiffre est.
+const DIFFERENCE_DES_LIGNES = 'Recettes − dépenses des lignes'
 
 function Ecarts({ concordance: c }: { concordance: Concordance2035 }) {
   // Le décompte par motif d'abord : sur un brouillon en retard, la liste peut être longue, et c'est le

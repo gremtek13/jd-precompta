@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomUnique, premierJourDuMoisCourant } from './format'
+import { ajouterJours, ajouterMois, anneeDe, anneeEtMoisEcoules, anneeLocaleDe, aujourdHuiAParis, aujourdHuiSql, cleFournisseur, dateAParis, comptesParMois, dateLocaleDe, dernierJourDuMois, formatDate, formatMoney, formaterPrixUnitaire, formaterQuantite, jourDe, motsDIdentite, moisDe, nomDeFichierLisible, nomUnique, premierJourDuMoisCourant } from './format'
 
 // Ces primitives existent pour une raison précise : trois calculs de dates de l'application
 // passaient par `new Date(...)` puis `toISOString()`, ce qui rendait la veille du bon jour dès que
@@ -567,5 +567,20 @@ describe('formaterQuantite — une quantité s’imprime à la française, sans 
   it('une valeur non finie ne s’imprime pas comme un nombre', () => {
     expect(formaterQuantite(Number.NaN)).toBe('—')
     expect(formaterQuantite(Infinity)).toBe('—')
+  })
+})
+
+// LE NOM D'UN FICHIER TÉLÉCHARGÉ (relecture adverse de Clôture, 12/12/2026) : `replace(/[^\w-]+/g, '-')` coupait les lettres
+// accentuées (« Médecin » devenait « M-decin »). La lettre perd son accent, la ligature s'écrit en deux lettres.
+describe('nomDeFichierLisible', () => {
+  it('translittère avant de remplacer ce qui n’est ni lettre, ni chiffre, ni tiret', () => {
+    expect(nomDeFichierLisible('Médecin')).toBe('Medecin')
+    expect(nomDeFichierLisible('Œuvre & Cœur')).toBe('OEuvre-Coeur')
+    expect(nomDeFichierLisible('Lætitia Ægé')).toBe('Laetitia-AEge')
+    expect(nomDeFichierLisible('Cabinet d’Hélène — Saint-Étienne')).toBe('Cabinet-d-Helene-Saint-Etienne')
+  })
+
+  it('garde le chiffre, le tiret et le souligné, comme hier', () => {
+    expect(nomDeFichierLisible('SCM_2025-bis')).toBe('SCM_2025-bis')
   })
 })

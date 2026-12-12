@@ -29,6 +29,18 @@ export function slugify(input: string): string {
     .replace(/^_|_$/g, '')
 }
 
+// LE NOM D'UN FICHIER TÉLÉCHARGÉ, tiré d'un texte libre (le nom d'un dossier) : chaque suite de caractères qui n'est ni lettre
+// latine, ni chiffre, ni souligné, ni tiret devient UN tiret, comme hier — mais après la translittération, sans quoi une lettre
+// accentuée coupait le mot (« Médecin » rendait « M-decin », relecture adverse de Clôture, 12/12/2026). NFD sépare l'accent de
+// sa lettre ; les ligatures, que NFD ne décompose pas, s'écrivent en deux lettres. La casse est gardée.
+export function nomDeFichierLisible(texte: string): string {
+  return texte
+    .replace(/œ/g, 'oe').replace(/Œ/g, 'OE').replace(/æ/g, 'ae').replace(/Æ/g, 'AE')
+    .normalize('NFD')
+    .replace(/\p{M}/gu, '')
+    .replace(/[^\w-]+/g, '-')
+}
+
 // Clé de correspondance tiers → catégorie : insensible à la casse/aux espaces pour que
 // "EDF", "edf" ou " EDF " retrouvent la même catégorie apprise.
 export function normalizeTiers(input: string): string {
