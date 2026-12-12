@@ -400,11 +400,22 @@ describe('Assistant — relecture adverse : refus, bornes, rendu, focus', () => 
     expect((await within(volet()).findByRole('alert')).textContent).toBe(phrase)
   })
 
-  it('une connexion perdue se dit en français', async () => {
+  it('une connexion perdue se dit en français, et dit que la question a pu compter au plafond', async () => {
     faux.erreurAssistant = new FunctionsFetchError(new TypeError('Failed to fetch'))
     await ouvrir()
     await poser()
-    expect(await within(volet()).findByText(/L’assistant n’a pas pu être joint/)).toBeTruthy()
+    const alerte = await within(volet()).findByText(/L’assistant n’a pas pu être joint/)
+    expect(alerte.textContent).toMatch(/a pu compter au plafond mensuel du cabinet/)
+    expect(alerte.textContent).not.toMatch(/fetch/i)
+  })
+
+  it('la plateforme qui coupe la fonction (546) dit son délai, et que la question a déjà compté au plafond', async () => {
+    faux.erreurAssistant = new FunctionsHttpError(new Response('{"code":"WORKER_LIMIT","message":"Function exceeded the wall clock limit"}', { status: 546 }))
+    await ouvrir()
+    await poser()
+    const alerte = await within(volet()).findByText(/n’a pas répondu dans le délai de la plateforme/)
+    expect(alerte.textContent).toMatch(/compte au plafond mensuel du cabinet/)
+    expect(alerte.textContent).not.toMatch(/WORKER_LIMIT|wall clock/)
   })
 
   it('une réponse vide, ou qui n’est pas un texte, se dit sans faire tomber le volet', async () => {

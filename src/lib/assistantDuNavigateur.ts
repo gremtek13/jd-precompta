@@ -46,8 +46,12 @@ export function refusDeLaQuestion(saisie: string): string | null {
 
 export const MOTS_DES_ERREURS_DE_L_ASSISTANT = {
   session: 'Votre session a expiré : reconnectez-vous, puis reposez la question.',
-  reseau: 'L’assistant n’a pas pu être joint : vérifiez la connexion à Internet, puis reposez la question.',
-  delai: 'L’assistant n’a pas répondu dans le délai de la plateforme : reposez la question, plus précise ou en plusieurs fois.',
+  // Une coupure ou le délai de la plateforme ne disent pas si la question est arrivée : si elle est partie, chaque appel au modèle
+  // qu'elle a engagé compte au plafond du cabinet, réponse rendue ou non (relecture adverse du 12/12/2026) — l'écran le dit.
+  reseau: 'L’assistant n’a pas pu être joint : vérifiez la connexion à Internet, puis reposez la question. Si elle était déjà partie, '
+    + 'ce qu’elle a demandé au modèle a pu compter au plafond mensuel du cabinet.',
+  delai: 'L’assistant n’a pas répondu dans le délai de la plateforme : reposez la question, plus précise ou en plusieurs fois. '
+    + 'Ce qu’elle a déjà demandé au modèle compte au plafond mensuel du cabinet.',
   frequence: 'Trop de questions en peu de temps : patientez une minute, puis reposez la question.',
   indisponible: 'L’assistant est momentanément indisponible : réessayez dans un instant.',
   inconnue: 'L’assistant n’a pas pu répondre : réessayez dans un instant.',

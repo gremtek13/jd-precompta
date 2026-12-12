@@ -100,6 +100,24 @@ describe('agent-comptable — ce que le navigateur peut faire entrer dans la con
     expect(garde.texte).toHaveLength(4000)
   })
 
+  it('part du premier tour « user » : l’API refuse un fil qui commence par « assistant » (12/12/2026)', () => {
+    // Dix échanges, puis une question restée sans réponse (le fil que l'écran envoie avec la question suivante) : la fenêtre
+    // des vingt derniers tours commence par la réponse r0.
+    const fil = [
+      ...Array.from({ length: 10 }, (_, i) => [tour('user', `q${i}`), tour('assistant', `r${i}`)]).flat(),
+      tour('user', 'question sans réponse'),
+    ]
+    const garde = historiqueDuClient(fil)
+    expect(garde[0]).toEqual({ role: 'user', texte: 'q1' })
+    expect(garde).toHaveLength(19)
+    expect(historiqueDuClient([tour('assistant', 'r'), tour('assistant', 's')])).toEqual([])
+  })
+
+  it('écarte un tour sans autre texte que des blancs : l’API le refuse (400)', () => {
+    expect(historiqueDuClient([tour('user', '  \n\t'), tour('user', 'a'), tour('assistant', ' ')]))
+      .toEqual([{ role: 'user', texte: 'a' }])
+  })
+
   it('rend une liste vide sur tout ce qui n’est pas un tableau, sans jamais lever', () => {
     // Elle est appelée avant le premier appel au modèle : une exception ici rendrait un 500 opaque
     // sur une requête parfaitement ordinaire dont l'historique manque.
