@@ -60068,3 +60068,109 @@ Deuxième et troisième lots du jour (cinquante-huit commits d'agents, intégré
 **Transverse.** `lib/telechargement.ts` : tout téléchargement pose son lien, clique, et ne libère l'adresse qu'après une minute (Safari iOS), `telechargementsDifferes.test.ts`. `lib/csvPourTableur.ts` neutralise les formules (CWE-1236) dans neuf états ; FEC, ACD, texte délimité et fiche client restent à l'octet. `accorder` écrit les milliers avec l'espace fine insécable (`nombreEcrit`), sauf dans un PDF. Export ACD en NFC. PDF de la 2035 relus à l'œil (cadre II et identité « à saisir », `planAmortissementAvecSortie`). Retouches à 1440 px (`index.css`), banc à 0 à 1440 et 1280. Outils : `outils/repetition/postgrestDePoche.mts` (un faux client Supabase sur une réplique), `lecturesParProfil.mts` (135 lectures, cinq profils).
 **Résultats négatifs, à ne pas réenquêter.** 1 500 années tirées d'écritures, 400 d'immobilisations, 600 de points de la Vue d'ensemble : aucun défaut de moteur. L'assistant en dossier de santé : aucune fuite certaine. La fermeture du volet par une fiche quittée. La démonstration rejouée à 314 : `preuve.mts` passe, 23 anomalies au 14/01/2027, toutes voulues ; seule surprise, « Première année tenue non dite », que le script pose désormais (étape 4p ; pour le dossier déjà en production, la carte de l'onglet Informations).
 Posées au cabinet (page des arbitrages) : DATEEM-Q1 et -migration, ACCES2-Q1 et -deploiement, RECEP2-Q1a à Q3, EXPPER-Q4, COTIS-1ERJANV-Q1, VUE-AVANTOUV-Q1, CSV-FICHE-Q1, SAUV3-Q1, 2035SD-CADRE2-Q1, CA-DIX-Q1, PIECE-TYPE-Q1, BANQ-VERROU-Q1, ASSIST3-Q1 à Q3, ASSIST4-Q1, DEVIS-VERSION-Q1.
+
+### 12/12/2026 — LOT 4 : LES RELECTURES ADVERSES ÉCRAN PAR ÉCRAN ET FONCTION PAR FONCTION, AVANT LE PREMIER DOSSIER RÉEL
+
+Un lot du 12/12/2026, fait de relectures adverses, écran par écran et fonction par fonction : chaque écran du cabinet et
+du praticien, puis chaque Edge Function qu'un premier dossier réel exercerait, relus pour casser plutôt que pour
+confirmer, avant ce premier dossier et la démonstration de janvier. Les défauts viennent d'un test d'écran ou d'un
+contrat HTTP écrit rouge d'abord, puis corrigé. Une seule migration, la 46, est préparée et PAS appliquée.
+
+**La connexion coupée dite en français, et l'issue inconnue.** Une requête que le navigateur n'a pas menée rendait «
+TypeError: Load failed » sous « n'a pas pu être enregistré » : de l'anglais, et peut-être faux, la base ayant pu écrire
+; refaire le geste doublait la ligne. `messageErreur`, `lireTout` et `extraireErreurFonction` ne relaient plus le
+message du moteur : la phrase de `lib/coupureDuReseau.ts` dit l'issue inconnue (`echecDuGeste`, `gesteDuCabinetCoupe`,
+`gesteDImportCoupe`, `issueDuGesteDeCaisse` dans `lib/caisseEcran.ts`, `refusDUnGesteDesVentes` dans
+`lib/espaceVentes.ts`, `lib/gesteDuClientCoupe.ts`). `erreursSupabase.test.ts` interdit d'afficher le message brut ;
+`send-email` dit 502 « l'issue de l'envoi n'est pas connue » au lieu de « Échec », qui faisait renvoyer la facture deux
+fois.
+
+**Les verrous et les lectures.** Les retraits qui lisent leur ligne (`AUCUNE_LIGNE_RETIREE`) envoyaient deux
+suppressions sur deux clics ; verrou `useRef` dans `FilCommentaires`, `AssistantTab`, `BanqueTab`, `FichePiece`,
+`MouvementsModal`, l'équipe, Financement, la sortie d'un bien, le registre, « Retirer » un accès ; le garde
+`verrousEcritures` suit. Le vide n'est plus affirmé sur une lecture refusée ou partielle (Balance, Documents,
+Cotisations, `FactureApercu` par `lireTout`, qui attend aussi le logo figé) ; Révision et revue analytique gardent leur
+refus avec leur exercice. « Nouveau dossier » au chef seul (`estChef`).
+
+**L'espace du praticien.** « Mes pièces » garde le message d'une caisse dont la relecture rate (`surIssue`, « Relire ma
+caisse ») ; « Ma banque » dit qu'un geste est peut-être fait ; achats, notes de frais, demandes et lettres de mission
+passent par `lib/gesteDuClientCoupe.ts` ; « Mon analyse » se tait sur le solde d'un seul compte parmi plusieurs
+(`soldeDeLAnalyse`, `SOLDE_DE_PLUSIEURS_COMPTES`) .
+
+**Les ventes.** Encaissements, « Devis », articles, clients, adresse de réception, paramètres de facturation et identité
+du dossier disent la coupure ; les fenêtres d'un devis disent la raison d'un bouton grisé ; le refus d'une remise nomme
+la ligne affichée (`refusDesRemisesNumerotees`, `refusDeLaRemiseDeLaLigne` de `lib/remiseParLigne.ts`).
+
+**La caisse et les cotisations.** Les sept gestes de la caisse disent la coupure ; le montant illisible vouvoie le
+cabinet (`MONTANT_ILLISIBLE_AU_CABINET`, `MONTANT_ILLISIBLE_DU_CLIENT`). Cotisations : un échéancier parti sans réponse
+n'était pas relu et un second clic comptait les échéances deux fois en BK ; il est relu.
+
+**Les Edge Functions.** `receive-email` : aucune pièce jointe engagée au-delà de 80 s, 503 que Resend rejoue si la
+réception reste inachevée (`receptions_reservees.achevee_le`), journal par `genreDeLErreur` ;
+`receiveEmailBudget.test.ts`. `extract-piece` : le centime en entiers, la pagination bornée (`collecterBlocs`), 415 sur
+un corps d'un autre format, une citation d'une autre forme écartée seule (`citationsEnTexte`). `proposer-categorie` :
+modèle abandonné à 30 s, 504. `create-cabinet` et `create-team-member` : une phrase et le CODE du refus, jamais le
+message.
+
+**Les fichiers et le pack.** Le pack se refuse dès la borne du seau, au fil des téléchargements ; l'export d'un cabinet
+n'écrit plus de nom « .. » ni réservé par Windows. Un fichier que l'autre table désigne encore n'est plus retiré
+(`lib/fichierEncoreDesigne.ts`, `lib/fichierEncoreDesigneLecture.ts`) ; la publication refusée d'un document retire son
+fichier sur un refus rendu seulement.
+
+**Les scanners neufs.** `nomsDeFichierAffiches.test.ts` : chaque nom de fichier affiché vit sous `.nom-fichier`,
+exceptions comptées, défaut planté. `registreDuCabinet.test.ts` lit désormais les impératifs.
+
+**La préparée n° 46, `acces_client_hors_de_l_equipe` (ACCEQ, PRÉPARÉE, PAS APPLIQUÉE).**
+`garder_acces_hors_de_l_equipe()`, déclencheur AFTER INSERT OR UPDATE OF user_id, dossier_id sur `memberships` : refus
+en 23514 d'un accès dont le compte est dans `cabinet_admins` ou `super_admins`, sauf l'insertion d'un
+super-administrateur (23Q2Q2-Q1). Essai `accesClientHorsDeLEquipe.sql`, `rls.sql` adapté, n° 46 au `tableau.json`,
+drapeau `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU` baissé ; sort des accès dormants : ACCEQ-Q1 ; huit essais à adapter avant
+le collage : ACCEQ-Q2.
+
+À redéployer après la fusion : `send-email`, `receive-email`, `extract-piece`, `proposer-categorie`, `create-cabinet`,
+`create-team-member`.
+
+**La coupure à la source, et la règle des lots.** `messageErreur` remplace à la source le message du moteur (« Failed to
+fetch », « Load failed ») par `COUPURE_AVANT_LA_REPONSE`, un morceau non chargé par `MORCEAU_NON_CHARGE` ; un lot
+(suppression d'une sélection, relecture groupée, écritures, virements, gestes du relevé) s'arrête à la première coupure
+et dit « N sur M », l'élément en cours peut-être fait, les suivants non envoyés ; l'écran se relit AVANT de relâcher son
+verrou. Relus ainsi : Écritures et la validation, Clôture et TVA, Estimation et Financement, Virements, Suppléments,
+Statistiques, Packs, la Vue d'ensemble (tuiles muettes sur une lecture partielle, neuf points vers le filtre de Banque,
+VUE-Q3), Immobilisations (un bien repris ou une nature en double), Accès et la première année tenue, les gestes d'une
+pièce, Documents administratifs (un archivage refusé se disait « archivé »), l'assurance maladie, les lettres de mission
+(`peutEtreEcrit` retient la création), les honoraires (`useVersionDesFacturesDeLOnglet`), l'accueil du praticien
+(`optionsIllisiblesDuClient`), « Ma caisse » (la lecture de l'effet numérotée).
+
+**Le doublon que la base ne retire plus.** La fenêtre d'une facture neuve et celle d'un avoir, parties sans réponse,
+restaient offertes : un second clic validait une seconde facture sous un autre numéro. Elles disent ce qui est peut-être
+fait (`lib/venteCoupee.ts`), relisent la liste, puis retiennent le geste ; un devis garde sa phrase quand la relecture
+revient en partie (`refusDuGeste`) ; DEVQ-1 et EMAIL-COUP-Q1 au cabinet.
+
+**Le fil de précisions et la suppression coupée.** Sur une coupure, `ajouterCommentaire` relit le fil (`dejaLus`) : la
+précision retrouvée vide la saisie, absente elle y reste, « peut-être envoyée » seulement si la relecture échoue aussi.
+La suppression coupée d'une pièce est tranchée par la liste relue EN ENTIER (`lib/suppressionCoupee.ts`,
+`suppressionCoupeeRetrait.ts`) : absente, son fichier part s'il est du dossier et que rien d'autre ne le désigne
+(`retirerEtVerifier`) ; présente, rien ; relue en partie, « peut-être ». Restent la suppression d'un document et l'import
+de plusieurs documents coupés.
+
+**Le jour de Paris et les envois au stockage.** `aujourdHuiSql` est retirée : `aujourdHuiAParis` (`datesUtc.test.ts`).
+Un envoi au stockage coupé au milieu rend l'issue `envoi_sans_reponse` (`orphelinDuDepot.ts`) : le fichier peut-être
+arrivé se dit, rien ne se retire.
+
+**Les Edge Functions, suite.** `plateforme-agreee` : un mur du réseau à 120 s et l'échéance du client. Super PDP : 25 s
+par appel, 2 Mo, la facture partie dite partie. `agent-comptable` : le fil part du premier tour « user », la question
+déjà comptée (`CONSOMMATION_DEJA_COMPTEE`). `taux-change-bce` : 20 s, 1 Mo, une date impossible refusée en 400.
+`banque-connexion` : ni message du prestataire ni de la base à l'écran, 5 Mio, 20 000 mouvements. `delete-cabinet` : 503
+sur une panne, 404 pour un cabinet parti, le logo resté dit. `extract-piece` : le bloc APPELANT lève sous le code seul,
+le `catch` ne rend que nos messages (`ErreurDeLaLecture`, `nomDeLErreur`), la citation perdue ne rend plus le message du
+modèle. `create-client-access` : les refus en français (à déployer sur l'accord du cabinet, ACCES2-deploiement).
+
+**Les essais.** Huit essais justes avant et après la 46 (ACCEQ-Q2) ; `deuxFacteurs.sql` compare chaque profil à sa
+lecture d'hier, juste à un comme à deux accès du client d'essai, et la chaîne des préparées passe en une passe. La
+démonstration rejouée à la tête du lot : script identique à l'octet, 2035 de 2025 inchangée.
+
+**L'organisation.** Deux agents ont croisé leurs worktrees par `git stash`, commun à tous : un agent n'en use jamais.
+La suite entière à la tête : 1 310 fichiers, 30 081 tests.
+
+À redéployer aussi : `superpdp-emit`, `superpdp-sync`, `superpdp-credentials`, `plateforme-agreee`, `agent-comptable`,
+`taux-change-bce`, `banque-connexion`, `delete-cabinet`.
