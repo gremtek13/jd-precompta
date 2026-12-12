@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS } from '../../lib/droitsAcces'
 import { JUSTIFICATIF_AU_NOM_DE_PREVU, NOTES_DE_FRAIS_PREVUES, REFUS_LIBERE_LE_JUSTIFICATIF_PREVU } from '../../lib/notesDeFrais'
@@ -74,7 +75,7 @@ export default function NotesDeFraisDuClient({ dossierId, mode }: { dossierId: s
     try {
       const { error } = await supabase.rpc(nom, args)
       if (error) {
-        setMessage({ noteId: n.id, genre: 'erreur', texte: `${rate} : ${messageErreur(error, 'refus de la base.')}` })
+        setMessage({ noteId: n.id, genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la décision est peut-être enregistrée') ?? `${rate} : ${messageErreur(error, 'refus de la base.')}` })
       } else {
         setMessage({ noteId: n.id, genre: 'ok', texte: reussi })
         setDecision(null)

@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from 'react'
 import { scinderLeMotif } from '../lib/motifAuClient'
 import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
-import { messageErreur } from '../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../lib/format'
 import { pourLEspace } from '../lib/espaceVentes'
 import { LIBELLE_MOTIF_REFUS_NOTE_DE_FRAIS_CLIENT } from '../lib/droitsAcces'
@@ -22,6 +21,7 @@ import {
 } from '../lib/notesDeFraisVue'
 import { lireMesNotesDeFrais, type MesNotesDeFraisLues } from '../lib/notesDeFraisLecture'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
+import { echecDUnGesteDuClient } from '../lib/gesteDuClientCoupe'
 import DecisionDeLaNoteDeFrais, { type DecisionSaisie } from '../components/DecisionDeLaNoteDeFrais'
 
 // « MES NOTES DE FRAIS » (espace client, ligne 51.5, étape B8 ; la base : B7, `notes_de_frais`). L'écran du client qui porte
@@ -95,7 +95,7 @@ export default function ClientNotesDeFrais() {
     try {
       const { error } = await supabase.rpc(nom, args)
       if (error) {
-        setMessage({ cle, genre: 'erreur', texte: pourLEspace('client', `${rate} : ${messageErreur(error, 'refus de la base.')}`) })
+        setMessage({ cle, genre: 'erreur', texte: echecDUnGesteDuClient(error, 'note', rate, 'refus de la base.') })
       } else {
         setMessage({ cle, genre: 'ok', texte: reussi })
         apres?.()

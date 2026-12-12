@@ -7,6 +7,7 @@ import { AVOIR_SANS_GESTE, PAYEE_SANS_GESTE, SANS_LA_CASE_ACHATS, type AchatDuCl
 import type { MesAchatsLus } from '../lib/achatsClientLecture'
 import { ACHATS_REGLES_ILLISIBLES, REGLEE_PAR_LE_RELEVE } from '../lib/achatsReglesParLeReleve'
 import type { AppelsDeLaReleve } from '../lib/receptionParLeClient'
+import { gesteDuClientCoupe, RELEVE_COUPEE } from '../lib/gesteDuClientCoupe'
 
 // « Mes achats » (étape B5), sous la case « Achats » : la lecture est mockée ; la base, par `rpc`. L'écran garde : rien avant
 // le retour ; aucune facture sur une lecture partielle ; la case retirée en base ; le vide d'une liste entière seulement ; les
@@ -101,6 +102,17 @@ describe('« Mes achats »', () => {
     expect(faux.appels).toEqual([])
   })
 
+  it('une connexion coupée pendant le marquage des vues le dit en français, jamais le message du navigateur', async () => {
+    faux.lecture = lecture([piece({})], [], [])
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    render(<ClientAchats />)
+    await carte('facture-octobre.pdf')
+    await waitFor(() => expect(faux.appels.map((a) => a.nom)).toEqual(['marquer_vues']))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText('Tes factures n’ont pas pu se marquer vues : la connexion à internet s’est coupée. Elles se diront encore nouvelles à ta prochaine visite.')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
+  })
+
   it('« J’ai payé » : le refus avant le clic ; un envoi pour deux clics, tel qu’il part ; puis la relecture', async () => {
     faux.lecture = lecture([piece({ date_echeance: '2026-11-01', echeance_fixee_par: 'u1', echeance_fixee_le: '2026-10-05T10:00:00Z' })], [], ['p1'])
     render(<ClientAchats />)
@@ -130,6 +142,29 @@ describe('« Mes achats »', () => {
     expect(await screen.findByText('Ton paiement est déclaré à ton cabinet.')).toBeTruthy()
     expect(screen.getByText(/Déclarée payée par toi : le 10\/11\/2026, par chèque/)).toBeTruthy()
     expect(motsDuCabinet(globalThis.document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('une connexion coupée pendant « J’ai payé » ne se dit pas « pas déclaré », ni en anglais : le paiement est peut-être parti', async () => {
+    faux.lecture = lecture([piece({})], [], ['p1'])
+    render(<ClientAchats />)
+    const c = await carte('facture-octobre.pdf')
+    fireEvent.click(within(c).getByRole('button', { name: 'J’ai payé' }))
+    fireEvent.change(within(c).getByLabelText('Moyen'), { target: { value: 'cheque' } })
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(within(c).getByRole('button', { name: 'Déclarer ce paiement' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(gesteDuClientCoupe('paiement'))).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas déclaré/)
+  })
+
+  it('« Relever ma plateforme » coupée par le réseau le dit en français, et que la relève se refait', async () => {
+    faux.lecture = lecture([piece({})], [], ['p1'])
+    faux.releve = { lister: () => Promise.reject(new TypeError('Load failed')), recevoir: () => Promise.reject(new TypeError('Load failed')) } as unknown as AppelsDeLaReleve
+    render(<ClientAchats />)
+    await carte('facture-octobre.pdf')
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Relever ma plateforme' })) })
+    expect(await screen.findByText(`Ta plateforme n’a pas pu être relevée : ${RELEVE_COUPEE}`)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed/)
   })
 
   it('l’échéance se fixe à la version lue ; celle d’une facture électronique ne s’offre pas ; le refus de la base se dit', async () => {

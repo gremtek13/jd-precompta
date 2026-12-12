@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { aujourdHuiAParis } from '../../lib/format'
 import { accesDeLaLecture } from '../../lib/auteursVentes'
 import type { PaiementDeclare } from '../../lib/achatsClient'
@@ -49,7 +50,7 @@ export default function AchatDeLaPiece({ dossierId, pieceId, nomFichier }: { dos
     try {
       const { error } = await supabase.rpc('retirer_paiement_declare', { p_paiement_id: p.id })
       setMessage(error
-        ? { genre: 'erreur', texte: `La déclaration n’est pas retirée : ${messageErreur(error, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, 'la déclaration est peut-être retirée') ?? `La déclaration n’est pas retirée : ${messageErreur(error, 'refus de la base.')}` }
         : { genre: 'ok', texte: 'La déclaration est retirée ; sa ligne reste.' })
     } finally {
       await relire()

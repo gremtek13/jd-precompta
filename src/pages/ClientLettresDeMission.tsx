@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { scinderLeMotif } from '../lib/motifAuClient'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
 import { telechargerUnPdf } from '../lib/apercu'
 import { pdfDeLaLettre } from '../lib/pdfLettreDeMission'
@@ -73,7 +74,7 @@ export default function ClientLettresDeMission() {
       ) : lue.etat === 'refusee' ? (
         <p className="error-text">Tes lettres de mission ne te sont pas ouvertes : {lue.motif}</p>
       ) : lue.etat === 'illisible' ? (
-        <p className="error-text">Tes lettres de mission n’ont pas pu être lues : {lue.motif}. Rien n’est dit d’ici.</p>
+        <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Tes lettres de mission n’ont pas pu être lues : {scinderLeMotif(lue.motif).phrase}. Rien n’est dit d’ici.</p>
       ) : lue.lettres.length === 0 ? (
         <p className="muted">Ton cabinet ne t’a proposé aucune lettre de mission.</p>
       ) : (

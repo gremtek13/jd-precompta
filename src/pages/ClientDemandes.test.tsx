@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MemoryRouter } from 'react-router-dom'
 import ClientDemandes from './ClientDemandes'
+import { gesteDuClientCoupe } from '../lib/gesteDuClientCoupe'
 import { motsDuCabinet } from '../lib/espaceVentes'
 import { REFUS } from '../lib/documentsEtDemandes'
 import type { DemandeDuCabinet, ReponseALaDemande } from '../lib/documentsEtDemandesVue'
@@ -102,6 +103,18 @@ describe('« Mes demandes »', () => {
     fireEvent.click(within(carte).getByRole('button', { name: 'Envoyer ma réponse' }))
     await act(async () => { faux.retenir.forEach((r) => r()) })
     expect(await screen.findByText(`Ta réponse n’est pas partie : ${REFUS.pasSonDepot}`)).toBeTruthy()
+  })
+
+  it('une connexion coupée pendant l’envoi ne se dit pas « pas partie », ni en anglais : la réponse est peut-être partie', async () => {
+    faux.lecture = lecture([demande({})])
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'Ci-joint.' } })
+    faux.erreur = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+    fireEvent.click(within(carte).getByRole('button', { name: 'Envoyer ma réponse' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(gesteDuClientCoupe('reponse'))).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/Load failed|n’est pas partie/)
   })
 
   it('une demande close n’a pas de formulaire ; des dépôts lus en partie, aucun n’est proposé, le texte peut partir', async () => {
