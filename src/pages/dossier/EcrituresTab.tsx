@@ -104,9 +104,12 @@ import {
 } from '../../lib/facturesSources'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { typo } from '../../lib/typographie'
-import { accorderLeGroupe } from '../../lib/pluriel'
+import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 import { MOTIF_DES_PARTS_PERSONNELLES, PARTS_PERSONNELLES_ABSENTES, partsPersonnellesPourLesMoteurs } from '../../lib/partsPersonnellesDesMoteurs'
 import { lignesRegroupees, regroupementDuJournal, type EnTeteDEcriture, type RegroupementDesEcritures } from '../../lib/regroupementDesEcritures'
+
+// Dite à côté du bouton « Générer » quand il est grisé parce que tout est écrit.
+const RAISON_RIEN_A_GENERER = 'Aucune pièce validée n’attend d’écriture : tout ce que vous avez validé est déjà écrit.'
 
 // Aucune facture source : celles d'un dossier qui n'a pas basculé (étape VF6a). La base refuse qu'une facture y soit source
 // de sa vente (`fixer_source_de_la_vente`), et qu'un dossier qui en porte une revienne en arrière
@@ -607,6 +610,10 @@ export default function EcrituresTab({
   // elle s'écrirait une seconde fois, la balance reprise la portant déjà. La génération attend donc une
   // lecture complète dès qu'un bien est en attente — les autres pièces ne dépendent pas des à-nouveaux.
   const biensSansOuverture = aNouveauxIncomplets !== null && enAttente.some((p) => pieceIdsImmobilisees.has(p.id))
+  // Le bouton grisé parce que tout est écrit le dit à côté de lui : seule la cause « aucune pièce en attente » se dit ici, les
+  // autres refus (lecture incomplète…) gardent leur phrase dans le title du bouton. Rien à dire pendant le chargement.
+  const rienAGenerer = !loading && !generating && !changementModele && enAttente.length === 0 && brouillonIncomplet === null
+    && sourcesNonLues === null && caisseNonLue === null && partsNonLues === null && !biensSansOuverture
 
   // UNE LECTURE PARTIELLE NE COMMANDE PAS D'ÉCRITURE. `enAttente`, ce sont les pièces à
   // comptabiliser MOINS celles dont on a LU l'écriture : sur un brouillon lu à moitié, il porte des
@@ -2109,9 +2116,12 @@ export default function EcrituresTab({
               {/* Une écriture validée n'est plus « proposée » : la validation l'a figée (lib/validationExercice.ts). Ce compte est
                   celui des LIGNES du brouillon de TOUS les exercices (le FEC compte, lui, ses écritures) : il le dit, sous un
                   exercice choisi, plutôt que de passer pour le compte du tableau en dessous (04/12/2026). */}
-              {nbProposees} ligne{nbProposees > 1 ? 's' : ''} proposée{nbProposees > 1 ? 's' : ''}
-              {nbValidees > 0 && ` — ${nbValidees} validée${nbValidees > 1 ? 's' : ''}`}
-              {anneeFilter !== 'toutes' && ' (tous exercices)'}
+              {/* Les deux nombres comptent les mêmes lignes (celles du brouillon, tous exercices) : « proposées » celles que la
+                  validation n'a pas encore figées, « validées » les autres. Le périmètre se dit en tête, et chaque nombre nomme
+                  ce qu'il compte, pour qu'un « proposées » inférieur à « validées » ne se lise pas comme une erreur. */}
+              {anneeFilter !== 'toutes' && 'Tous exercices : '}
+              {accorder(nbProposees, 'ligne')} {forme(nbProposees, 'proposée')} ({forme(nbProposees, 'non validée')})
+              {nbValidees > 0 && ` — ${accorder(nbValidees, 'ligne')} ${forme(nbValidees, 'validée')}`}
               {/* Sur une lecture partielle, ce compte n'est plus celui des pièces en attente : il y met
                   aussi celles dont on n'a pas pu lire l'écriture. Il se tait plutôt que de l'affirmer. */}
               {enAttente.length > 0 && brouillonIncomplet === null && ` — ${enAttente.length} pièce${enAttente.length > 1 ? 's' : ''} en attente de génération`}
@@ -2145,6 +2155,8 @@ export default function EcrituresTab({
               ? partsNonLues
               : biensSansOuverture
               ? `À-nouveaux lus incomplètement (${aNouveauxIncomplets}) — on ne sait pas quels biens la balance reprise porte déjà : leur acquisition s’écrirait une seconde fois.`
+              : rienAGenerer
+              ? RAISON_RIEN_A_GENERER
               : undefined
           }
           onClick={genererEcritures}
@@ -2153,6 +2165,9 @@ export default function EcrituresTab({
             ? 'Génération…'
             : `Générer les écritures manquantes${enAttente.length > 0 && brouillonIncomplet === null ? ` (${enAttente.length})` : ''}`}
         </button>
+        {rienAGenerer && (
+          <span className="muted" data-testid="raison-generation-grisee" style={{ fontSize: 13 }}>{RAISON_RIEN_A_GENERER}</span>
+        )}
       </div>
 
       {/* LE BILAN DU GESTE, puis CE QUE LA GÉNÉRATION LAISSE AVANT LE CLIC (DEMO2-Q4) : une pièce validée qu'aucun paiement ne
