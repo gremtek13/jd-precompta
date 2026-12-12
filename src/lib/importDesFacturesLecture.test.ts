@@ -160,6 +160,24 @@ describe('les gestes', () => {
     }
   })
 
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : « refusé, aucun de ses fichiers n’est repris » se disait d'un import
+  // que la base a peut-être fait, et ses originaux déposés se retiraient sur cette issue inconnue.
+  it('importer : la réponse de la base perdue se dit « peut-être fait », et les originaux déposés ne se retirent pas', async () => {
+    faux.rendu = { data: null, error: { message: 'TypeError: Load failed' } }
+    expect(await importerLeLot('d1', PRET, [], false)).toEqual({
+      ok: false, coupe: true,
+      erreur: 'La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
+    const D = '0b5d0d2e-0000-4000-8000-0000000000d1'
+    const fichier = new File(['<?xml version="1.0"?><rsm:CrossIndustryInvoice>a</rsm:CrossIndustryInvoice>'], 'a.xml', { type: 'text/xml' })
+    const lu: FichierLu = { cle: PRET.factures[0].cle, nom: 'a.xml', taille: 10, fichier, sha256: 'a'.repeat(64), lecture: { refus: [] }, original: null }
+    const issue = await importerLeLot(D, PRET, [lu], true)
+    expect(issue).toMatchObject({ ok: false, coupe: true })
+    expect(issue.ok ? '' : issue.erreur).toMatch(/l’import est peut-être fait, et son original envoyé n’a pas été retiré\./)
+    expect(faux.depots).toHaveLength(1)
+    expect(faux.retires).toEqual([])
+  })
+
   it('importer : le refus de la base est rendu tel quel', async () => {
     faux.rendu = { data: null, error: { message: 'Rang 1 du lot : le numéro FA-2 est déjà celui d’une facture de ce dossier.' } }
     expect(await importerLeLot('d1', PRET, [], false)).toEqual({ ok: false, erreur: 'Rang 1 du lot : le numéro FA-2 est déjà celui d’une facture de ce dossier.' })

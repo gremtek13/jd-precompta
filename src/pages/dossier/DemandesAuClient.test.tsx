@@ -22,13 +22,15 @@ const faux = vi.hoisted(() => ({
   acces: null as AccesARelancerLus | null,
   accesLus: 0,
   reponse: { data: { ok: true, relanceInscrite: true } as unknown, error: null as unknown },
+  // Ce que rend la base à un geste (`rpc`).
+  rendu: { data: {} as unknown, error: null as unknown },
 }))
 
 vi.mock('../../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: Record<string, unknown>) => {
       faux.appels.push({ nom, args })
-      return new Promise((r) => { faux.retenir.push(() => r({ data: {}, error: null })) })
+      return new Promise((r) => { faux.retenir.push(() => r(faux.rendu)) })
     },
     functions: {
       invoke: (nom: string, options: { body: Record<string, unknown> }) => {
@@ -62,6 +64,7 @@ afterEach(() => {
   faux.lecture = null; faux.lectures = 0; faux.appels = []; faux.retenir = []
   faux.drapeaux = { documents: true, relance: false }; faux.acces = null; faux.accesLus = 0; faux.caseDossier = false
   faux.reponse = { data: { ok: true, relanceInscrite: true }, error: null }
+  faux.rendu = { data: {}, error: null }
 })
 
 const demande = (p: Partial<DemandeDuCabinet>): DemandeDuCabinet => ({
@@ -102,6 +105,43 @@ describe('les demandes au client (cabinet)', () => {
     await relacher()
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     expect(await screen.findByText(/La demande « Attestation Urssaf » est ouverte/)).toBeTruthy()
+  })
+
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : « La demande n’a pas été ouverte » se disait d'une demande que la
+  // base a peut-être ouverte, et la saisie restée là la renvoyait d'un clic — une seconde demande, qui ne se retire plus (elle se
+  // clôt seulement). La phrase dit « peut-être ouverte », et le bouton se retient tant que la saisie reste celle qui est partie.
+  it('ouvrir, la réponse perdue : « peut-être ouverte », la liste relue, le bouton retenu tant que la saisie ne change pas', async () => {
+    faux.lecture = lecture([])
+    faux.rendu = { data: null, error: { message: 'TypeError: Load failed' } }
+    render(<DemandesAuClient dossierId="d1" />)
+    await screen.findByText('Aucune demande n’est ouverte à ce dossier.')
+    fireEvent.change(screen.getByLabelText(/^Objet/), { target: { value: 'Attestation Urssaf' } })
+    fireEvent.click(screen.getByRole('button', { name: 'Ouvrir la demande' }))
+    const avant = faux.lectures
+    await relacher()
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe('La connexion à internet s’est coupée avant la réponse : la demande « Attestation Urssaf » est peut-être ouverte. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    const bouton = screen.getByRole('button', { name: 'Ouvrir la demande' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    fireEvent.click(bouton)
+    expect(faux.appels).toHaveLength(1)
+    fireEvent.change(screen.getByLabelText(/^Objet/), { target: { value: 'Attestation Urssaf 2026' } })
+    expect((screen.getByRole('button', { name: 'Ouvrir la demande' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('relancer et clore, la réponse perdue : « peut-être », jamais « n’a pas été »', async () => {
+    faux.lecture = lecture([demande({})])
+    faux.rendu = { data: null, error: { message: 'TypeError: Failed to fetch' } }
+    render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Relancer à l’écran' }))
+    await relacher()
+    expect((await screen.findByRole('alert')).textContent).toBe('La connexion à internet s’est coupée avant la réponse : la relance de la demande « Relevé de décembre » est peut-être enregistrée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    fireEvent.click(within(screen.getByRole('listitem', { name: 'Demande « Relevé de décembre »' })).getByRole('button', { name: 'Clore' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Clore la demande' }))
+    await relacher()
+    await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/la demande « Relevé de décembre » est peut-être close\./))
   })
 
   it('l’état déduit, la réponse et son fichier ; relancer puis clore, un appel pour deux clics chacun', async () => {
@@ -234,6 +274,21 @@ describe('la relance d’une demande par e-mail (B3b)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))
     await relacher()
     expect(await screen.findByText('La relance par e-mail n’est pas partie : Cette demande est close : elle ne se relance plus.')).toBeTruthy()
+  })
+
+  it('la connexion coupée à l’envoi : « peut-être partie », jamais « n’est pas partie »', async () => {
+    leve()
+    faux.lecture = lecture([demande({})])
+    faux.acces = accesLus([{ user_id: 'u1', email: 'client@exemple.invalid' }])
+    faux.reponse = { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } }
+    render(<DemandesAuClient dossierId="d1" />)
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+    fireEvent.click(within(carte).getByRole('button', { name: 'Relancer par e-mail' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Envoyer la relance' }))
+    await relacher()
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/^La relance par e-mail est peut-être partie : La connexion à internet s’est coupée/)
+    expect(alerte.textContent).not.toMatch(/n’est pas partie/)
   })
 
   it('des accès lus en partie, ou sans adresse, n’offrent aucun bouton, et le disent', async () => {

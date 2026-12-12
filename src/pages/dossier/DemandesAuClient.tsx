@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
-import { extraireErreurFonction } from '../../lib/invokeErreur'
+import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { ouvrirApercu } from '../../lib/apercu'
 import {
@@ -58,6 +59,10 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
   const relanceParEmailOfferte = DOCUMENTS_ET_DEMANDES_PREVUS && RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE
   const [accesLus, setAccesLus] = useState<AccesARelancerLus | null>(null)
   const [aRelancer, setARelancer] = useState<{ demande: DemandeDuCabinet; accesId: string | null } | null>(null)
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : la saisie partie sans réponse, avec son dossier. La demande est
+  // peut-être ouverte, et une seconde ne se retire plus (elle se clôt seulement) : « Ouvrir la demande » se retient tant que la
+  // saisie reste celle-là ; la changer rend le bouton.
+  const [ouvertureCoupee, setOuvertureCoupee] = useState<string | null>(null)
 
   async function relire() {
     const numero = ++derniereLecture.current
@@ -86,6 +91,8 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
   const entiere = lue !== null && lue.demandes.complete && lue.reponses.complete && lue.relances.complete
   const aujourdhui = aujourdHuiAParis()
   const saisie = { objet, detail: detail.trim() === '' ? null : detail, echeance: echeance === '' ? null : echeance, attendu }
+  const cleDeLaSaisie = JSON.stringify([dossierId, saisie.objet, saisie.detail, saisie.echeance, saisie.attendu])
+  const saisieCoupee = ouvertureCoupee === cleDeLaSaisie
   const refusDeLaSaisie = lue === null ? null
     : !entiere ? 'Les demandes du dossier ne sont pas lues en entier : rien ne s’ouvre, ne se relance ni ne se clôt.'
       : refusDeLaDemande(saisie, aujourdhui)
@@ -109,20 +116,24 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
     setARelancer(null)
     setOccupe(false)
   }
-  const dire = (error: unknown, reussi: string, rate: string) => setMessage(error
-    ? { genre: 'erreur', texte: `${rate} : ${messageErreur(error, 'refus de la base.')}` }
+  // `peutEtre` : ce que la base a peut-être fait quand sa réponse se perd (connexion coupée) — « n’a pas été » le niait.
+  const dire = (error: unknown, reussi: string, rate: string, peutEtre: string) => setMessage(error
+    ? { genre: 'erreur', texte: gesteDuCabinetCoupe(error, peutEtre) ?? `${rate} : ${messageErreur(error, 'refus de la base.')}` }
     : { genre: 'ok', texte: reussi })
 
   async function ouvrirLaDemande() {
-    if (gesteEnCours.current) return
+    if (gesteEnCours.current || saisieCoupee) return
     gesteEnCours.current = true
     commencer()
     try {
+      const partie = cleDeLaSaisie
       const { error } = await supabase.rpc('ouvrir_demande', {
         p_dossier_id: dossierId, p_objet: saisie.objet, p_detail: saisie.detail, p_echeance: saisie.echeance, p_attendu: saisie.attendu,
       })
-      dire(error, `La demande « ${saisie.objet} » est ouverte : les accès qui portent « Dossier » la lisent.`, 'La demande n’a pas été ouverte')
-      if (!error) { setObjet(''); setDetail(''); setEcheance('') }
+      dire(error, `La demande « ${saisie.objet} » est ouverte : les accès qui portent « Dossier » la lisent.`, 'La demande n’a pas été ouverte',
+        `la demande « ${saisie.objet} » est peut-être ouverte`)
+      if (!error) { setObjet(''); setDetail(''); setEcheance(''); setOuvertureCoupee(null) }
+      else if (estUneCoupureDuReseau(error)) setOuvertureCoupee(partie)
     } finally {
       await terminer()
       gesteEnCours.current = false
@@ -135,7 +146,8 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
     commencer()
     try {
       const { error } = await supabase.rpc('relancer_demande', { p_demande_id: demande.id })
-      dire(error, `La demande « ${demande.objet} » est relancée dans l’espace du client.`, 'La demande n’a pas été relancée')
+      dire(error, `La demande « ${demande.objet} » est relancée dans l’espace du client.`, 'La demande n’a pas été relancée',
+        `la relance de la demande « ${demande.objet} » est peut-être enregistrée`)
     } finally {
       await terminer()
       gesteEnCours.current = false
@@ -153,12 +165,16 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
       })
       if (error || data?.error || data?.ok !== true) {
         const raison = data?.error ?? (error ? await extraireErreurFonction(error, 'Échec de l’envoi.') : 'réponse illisible de la fonction.')
-        setMessage({ genre: 'erreur', texte: `La relance par e-mail n’est pas partie : ${raison}` })
+        // Sans réponse (connexion coupée, délai passé), l'e-mail est peut-être parti : « n’est pas partie » le niait.
+        const incertaine = raison === MOTS_DES_REFUS_DES_FONCTIONS.reseau || raison === MOTS_DES_REFUS_DES_FONCTIONS.delai
+        setMessage({ genre: 'erreur', texte: `La relance par e-mail ${incertaine ? 'est peut-être partie' : 'n’est pas partie'} : ${raison}` })
       } else {
         setMessage(issueDeLaRelanceParEmail(demande.objet, acces.email, data.relanceInscrite))
       }
     } catch (erreur) {
-      setMessage({ genre: 'erreur', texte: `La relance par e-mail n’a pas abouti : ${messageErreur(erreur, 'échec de l’envoi.')}` })
+      setMessage({ genre: 'erreur', texte: estUneCoupureDuReseau(erreur)
+        ? `La relance par e-mail est peut-être partie : ${MOTS_DES_REFUS_DES_FONCTIONS.reseau}`
+        : `La relance par e-mail n’a pas abouti : ${messageErreur(erreur, 'échec de l’envoi.')}` })
     } finally {
       await terminer()
       gesteEnCours.current = false
@@ -171,7 +187,8 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
     commencer()
     try {
       const { error } = await supabase.rpc('clore_demande', { p_demande_id: demande.id, p_motif: motif })
-      dire(error, `La demande « ${demande.objet} » est close (${motifDit(motif)}).`, 'La demande n’a pas été close')
+      dire(error, `La demande « ${demande.objet} » est close (${motifDit(motif)}).`, 'La demande n’a pas été close',
+        `la demande « ${demande.objet} » est peut-être close`)
     } finally {
       await terminer()
       gesteEnCours.current = false
@@ -244,8 +261,9 @@ export default function DemandesAuClient({ dossierId }: { dossierId: string }) {
           </label>
           {objet !== '' && refusDeLaSaisie && <p className="error-text">{refusDeLaSaisie}</p>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', margin: '8px 0 12px' }}>
-            <button type="button" className="btn btn-primary" disabled={occupe || refusDeLaSaisie !== null}
-              title={refusDeLaSaisie ?? undefined} onClick={() => { void ouvrirLaDemande() }}>
+            <button type="button" className="btn btn-primary" disabled={occupe || refusDeLaSaisie !== null || saisieCoupee}
+              title={refusDeLaSaisie ?? (saisieCoupee ? 'Cette demande est peut-être déjà ouverte : relisez la liste avant de la renvoyer.' : undefined)}
+              onClick={() => { void ouvrirLaDemande() }}>
               Ouvrir la demande
             </button>
           </div>

@@ -181,6 +181,18 @@ describe('le bouton du paquet d’archive', () => {
     expect(await screen.findByRole('alert')).toHaveProperty('textContent', expect.stringContaining('la base ne l’a pas enregistré (refus fictif)'))
   })
 
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : « la base ne l’a pas enregistré » se disait d'un enregistrement
+  // peut-être fait, et « Relancez le paquet » faisait refabriquer un paquet sans raison.
+  it('l’enregistrement sans réponse : « peut-être enregistré », jamais « ne l’a pas enregistré »', async () => {
+    faux.enregistrement = { ok: false, message: 'La connexion à internet s’est coupée avant la réponse : une lecture se refait simplement, mais un enregistrement a peut-être abouti, à vérifier avant de recommencer.' }
+    const bouton = monter()
+    act(() => { fireEvent.click(bouton) })
+    await act(async () => { faux.liberer!() })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe('Le paquet est téléchargé. La connexion à internet s’est coupée avant la réponse : son téléchargement est peut-être enregistré. '
+      + 'Relisez la carte du départ du client une fois le réseau revenu, avant de relancer le paquet.')
+  })
+
   it('une piste d’audit refusée (lue en partie) : aucun paquet, rien ne se télécharge ni ne s’enregistre (INAL3c)', async () => {
     faux.piste = { etat: 'refusee', motif: 'Les mouvements bancaires n’ont pas pu être lus en entier (2 sur 3).' }
     fireEvent.click(monter())

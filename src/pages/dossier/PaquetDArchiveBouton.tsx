@@ -7,6 +7,7 @@ import { COPIES_DATEES_DE_LA_DOCUMENTATION } from '../../lib/copiesDeLaDocumenta
 import { la2035DuPaquet } from '../../lib/paquetDArchive2035'
 import { lireLePaquet } from '../../lib/paquetDArchiveLecture'
 import { messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 import { enregistrerLePaquetTelecharge } from '../../lib/departDuClientLecture'
 
@@ -84,7 +85,12 @@ export default function PaquetDArchiveBouton({ dossierId, dossierSiret, annee, f
         dossierId, annee, empreinteExercice: lecture.exercice.empreinte, empreinteDuManifeste: paquet.empreinteDuManifeste,
         fichiers: paquet.fichiers.length + 1, nonVerifiees: paquet.nonVerifiees,
       })
-      if (!enregistre.ok) {
+      if (!enregistre.ok && estUneCoupureDuReseau(enregistre.message)) {
+        // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : l'enregistrement est peut-être fait — « la base ne l’a pas
+        // enregistré » le niait, et « Relancez le paquet » en faisait refabriquer un sans raison.
+        setErreur(`Le paquet est téléchargé. ${CONNEXION_COUPEE_EN_TETE} avant la réponse : son téléchargement est peut-être enregistré. `
+          + 'Relisez la carte du départ du client une fois le réseau revenu, avant de relancer le paquet.')
+      } else if (!enregistre.ok) {
         setErreur(`Le paquet est téléchargé, mais la base ne l’a pas enregistré (${enregistre.message}) : la suppression du dossier `
           + 'l’attendra. Relancez le paquet.')
       }

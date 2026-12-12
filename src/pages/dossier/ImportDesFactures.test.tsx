@@ -265,6 +265,21 @@ describe('des formats mêlés, coupés en plusieurs imports (A8D2B-Q2)', () => {
     expect(onChange).toHaveBeenCalledTimes(1)
   })
 
+  // UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : le bilan disait « refusé, aucun de ses fichiers n’est repris »
+  // d'un import que la base a peut-être fait ; il dit maintenant « sans réponse », et la liste se relit.
+  it('la réponse du premier import perdue : ni « refusé » ni « aucun de ses fichiers n’est repris », la liste relue', async () => {
+    monter()
+    await deposerLesDeux()
+    const lectures = appels.lire.mock.calls.length
+    appels.importer.mockResolvedValue({ ok: false, coupe: true, erreur: 'La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait. Relisez la liste une fois le réseau revenu, avant de recommencer.' })
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 2 documents en 2 imports' }))
+    const alerte = await screen.findByRole('alert')
+    expect(appels.importer).toHaveBeenCalledTimes(1)
+    expect(alerte.textContent).toMatch(/^Import 1 sur 2, au format UBL : sans réponse — La connexion à internet s’est coupée avant la réponse : l’import est peut-être fait\./)
+    expect(alerte.textContent).not.toMatch(/refusé|aucun de ses fichiers/)
+    expect(appels.lire.mock.calls.length).toBe(lectures + 1)
+  })
+
   it('le premier import refusé : le suivant ne part pas, et c’est dit ; rien n’est relu comme fait', async () => {
     const onChange = vi.fn()
     monter(onChange)
@@ -274,7 +289,7 @@ describe('des formats mêlés, coupés en plusieurs imports (A8D2B-Q2)', () => {
     const alerte = await screen.findByRole('alert')
     expect(appels.importer).toHaveBeenCalledTimes(1)
     expect(alerte.textContent).toBe('Import 1 sur 2, au format UBL : refusé, aucun de ses fichiers n’est repris — Refus fictif de la base. '
-      + 'Import 2 sur 2, au format CII : pas parti, un import qui le précède a été refusé ; ses fichiers restent à reprendre.')
+      + 'Import 2 sur 2, au format CII : pas parti, un import qui le précède n’est pas passé ; ses fichiers restent à reprendre.')
     expect(screen.queryByRole('status')).toBeNull()
     expect(screen.getAllByRole('article')).toHaveLength(2)
     expect(onChange).not.toHaveBeenCalled()
