@@ -9,8 +9,11 @@
 -- qui n'est pas super-administrateur. Chaque profil se joue avec un jeton `aal1` et un jeton `aal2` : `request.jwt.claims`
 -- porte le compte, le rôle, le niveau et la date d'émission (`iat`, en secondes ; par défaut, la seconde où la transaction
 -- a commencé), comme PostgREST les pose depuis le jeton de GoTrue.
---   DF1. Un compte exigé, à aal1, ne lit AUCUNE ligne d'aucune table de public (boucle sur pg_class) ; à aal2, il lit ce
---        que ses policies lui ouvrent (contrôle positif : ses accès, ses pièces). Un compte non exigé, à aal1, lit comme hier.
+--   DF1. Un compte exigé, à aal1, ne lit AUCUNE ligne d'aucune table de public (boucle sur pg_class) ; à aal2, il lit
+--        exactement, table par table, ce qu'il lisait quand nul compte n'était exigé (la lecture d'hier, prise avant toute
+--        exigence) — contrôle positif : C, tous ses accès, comptés en base (un sur la réplique, deux en production :
+--        outils/leurre/semis/second_acces.sql), toutes les pièces du dossier du client et aucune hors de ses dossiers ;
+--        S, le super-administrateur, tous les dossiers. Un compte non exigé, à aal1, lit comme hier : M, le seul `test`.
 --   DF2. Il n'écrit rien à aal1 (une mise à jour ne touche aucune ligne, une insertion se refuse en 42501) ; à aal2, si —
 --        la restauration du super-administrateur exigé passe donc à aal2, et pas à aal1.
 --   DF3. storage.objects : rien à aal1 (C et S, exigés), ses fichiers à aal2.
@@ -35,6 +38,13 @@
 -- clause du retrait, la réservent au compte exigé, la laissent passer sans `iat`, ou la font refuser pour toujours ;
 -- M-DF12 et M-DF13 ôtent le refus de l'auteur sans code de lever, puis de retirer (le corps relu au catalogue, la condition
 -- rendue fausse) ; M-DF14 et M-DF15 le jugent AVANT l'autorité, dans l'une puis l'autre.
+-- Le 12/12/2026 : DF1, M-DF1 et M-DF8 attendaient « memberships=1 », l'unique accès du client d'essai sur la réplique ; la
+-- production lui en porte deux, et l'essai y tombait (DF1 en faute, M-DF1 et M-DF8 sans mordre). Ils comparent désormais
+-- à la lecture d'hier et comptent ses accès en base. Et rien de ce que l'essai rend ne dépend d'une ligne hors de ses
+-- dossiers (jugé comme le banc du leurre juge un essai joué en production) : le contrôle positif de S attendait
+-- « dossiers=4 », un compte de toute la base, et M-DF7 rendait le nombre de tous les fichiers du stockage. S lit
+-- désormais tous les dossiers, comme hier, et M-DF7 compte les seuls fichiers des dossiers de l'essai ; une faute de DF1
+-- rend l'écart à la lecture d'hier (`pg_temp.ecart`) — de S, qui lit toute la base, les noms des tables seuls.
 \set ON_ERROR_STOP 1
 set client_min_messages = warning;
 create temp table df_verdict (controle text, cible text, observe text, ok boolean);
@@ -75,7 +85,24 @@ begin
 exception when others then
   return sqlstate || ' ' || sqlerrm;
 end $$;
-grant execute on function pg_temp.comme(uuid, text, text, bigint), pg_temp.lu_partout(), pg_temp.raison(text) to public;
+-- Le compte d'une table dans une lecture de lu_partout (0 quand elle n'y paraît pas) ; et l'écart de deux lectures : les
+-- tables dont le compte diffère, vide quand elles sont égales — avec leur différence pour C et M, qui ne lisent que leurs
+-- dossiers et les lignes communes ; sans aucun compte pour S, qui lit toute la base.
+create function pg_temp.compte(p_lu text, p_table text) returns bigint language sql immutable as $$
+  select coalesce((regexp_match(' ' || coalesce(p_lu, '') || ' ', ' ' || p_table || '=([0-9]+) '))[1]::bigint, 0)
+$$;
+create function pg_temp.ecart(p_lu text, p_ref text, p_avec_les_comptes boolean) returns text language sql immutable as $$
+  with a as (select split_part(x, '=', 1) as t, split_part(x, '=', 2)::bigint as n
+               from unnest(string_to_array(nullif(p_lu, ''), ' ')) x),
+       r as (select split_part(x, '=', 1) as t, split_part(x, '=', 2)::bigint as n
+               from unnest(string_to_array(nullif(p_ref, ''), ' ')) x),
+       d as (select coalesce(a.t, r.t) as t, coalesce(a.n, 0) - coalesce(r.n, 0) as e from a full join r on r.t = a.t)
+  select coalesce(string_agg(d.t || case when not p_avec_les_comptes then '' when d.e > 0 then ' +' || d.e else ' ' || d.e end,
+                             ', ' order by d.t collate "C"), '')
+    from d where d.e <> 0
+$$;
+grant execute on function pg_temp.comme(uuid, text, text, bigint), pg_temp.lu_partout(), pg_temp.raison(text),
+  pg_temp.compte(text, text), pg_temp.ecart(text, text, boolean) to public;
 
 do $essai$
 declare
@@ -88,8 +115,10 @@ declare
   d_test constant uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   d_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   d_quatre constant uuid := 'd0551e20-0000-4000-8000-000000000004';
-  obs text; obs2 text; n bigint; j jsonb; mutation text; t0 bigint; b boolean; b2 boolean; b3 boolean;
+  obs text; obs2 text; n bigint; n2 bigint; j jsonb; mutation text; t0 bigint; b boolean; b2 boolean; b3 boolean;
   o1 text; o2 text; o3 text; o4 text;
+  -- DF1 : les lectures d'hier, et ce que l'essai sait de ses comptes, compté en base.
+  ref_c text; ref_s text; ref_m text; acces_c bigint; dossiers_c uuid[]; pieces_client bigint; tous_dossiers bigint;
   v jsonb := '[]'::jsonb;
   -- DF10 : les refus, au caractère près (sqlstate, puis le message) — celui de SEC2-Q2, que l'écran redit, et ceux d'hier.
   code_d_abord constant text := '42501 Accès refusé : pour lever l''exigence d''un compte ou retirer ses appareils, donnez d''abord votre propre code, depuis « Sécurité du compte ».';
@@ -101,6 +130,15 @@ begin
   insert into public.cabinet_admins (user_id, cabinet_id, role, email) values (k, cab, 'comptable_en_chef', 'second-chef@essai.invalid');
   insert into auth.mfa_factors (user_id, friendly_name, status) values (s, 'téléphone S', 'verified'), (m, 'téléphone M', 'verified');
   insert into auth.sessions (user_id) values (c), (c);
+  -- Les lectures d'hier, le décor posé et nul compte exigé : ce que C, S et M lisent, table par table. Les accès de C et
+  -- ses dossiers, comptés en base (un accès sur la réplique, deux en production : outils/leurre/semis/second_acces.sql) ;
+  -- les pièces du dossier du client ; le nombre des dossiers, que le super-administrateur lit tous — jamais rendu.
+  perform pg_temp.comme(c, 'aal1'); ref_c := pg_temp.lu_partout(); reset role;
+  perform pg_temp.comme(s, 'aal1'); ref_s := pg_temp.lu_partout(); reset role;
+  perform pg_temp.comme(m, 'aal1'); ref_m := pg_temp.lu_partout(); reset role;
+  select count(*), coalesce(array_agg(dossier_id), '{}') into acces_c, dossiers_c from public.memberships where user_id = c;
+  select count(*) into pieces_client from public.pieces where dossier_id = d_client;
+  select count(*) into tous_dossiers from public.dossiers;
 
   -- ── DF8, puis DF1 à DF5 : C exigé ; S exigé ; M jamais ─────────────────────────────────────────────────────────────
   insert into public.exigences_deux_facteurs (user_id, posee_par) values (c, s), (s, s);
@@ -116,18 +154,35 @@ begin
     j = '{"exigee": false, "espace": "cabinet", "satisfaite": true}'::jsonb));
 
   perform pg_temp.comme(c, 'aal1'); obs := pg_temp.lu_partout(); reset role;
-  perform pg_temp.comme(c, 'aal2'); obs2 := pg_temp.lu_partout(); reset role;
+  perform pg_temp.comme(c, 'aal2'); obs2 := pg_temp.lu_partout();
+  select count(*) filter (where p.dossier_id = d_client), count(*) filter (where p.dossier_id <> all (dossiers_c))
+    into n, n2 from public.pieces p;
+  reset role;
   v := v || jsonb_build_array(jsonb_build_array('DF1. un compte exigé ne lit rien à aal1', 'C', coalesce(nullif(obs, ''), 'rien'), obs = ''));
-  v := v || jsonb_build_array(jsonb_build_array('DF1. contrôle positif : à aal2, il lit ses accès et ses pièces', 'C', obs2,
-    obs2 like '%memberships=1%' and obs2 like '%pieces=2%'));
+  -- C à aal2 : toute la lecture d'hier, ses accès tous lus (un ou deux, comptés en base), toutes les pièces du dossier du
+  -- client, aucune hors de ses dossiers.
+  v := v || jsonb_build_array(jsonb_build_array('DF1. contrôle positif : à aal2, il lit ses accès et ses pièces', 'C',
+    'accès lus ' || pg_temp.compte(obs2, 'memberships') || ' sur ' || acces_c || ', pièces du dossier du client ' || n
+      || ' sur ' || pieces_client || ', hors de ses dossiers ' || n2 || ' ; écart à hier : '
+      || coalesce(nullif(pg_temp.ecart(obs2, ref_c, true), ''), 'aucun'),
+    obs2 = ref_c and acces_c >= 1 and pg_temp.compte(obs2, 'memberships') = acces_c
+      and pieces_client >= 1 and n = pieces_client and n2 = 0));
   perform pg_temp.comme(s, 'aal1'); obs := pg_temp.lu_partout(); reset role;
   perform pg_temp.comme(s, 'aal2'); obs2 := pg_temp.lu_partout(); reset role;
-  v := v || jsonb_build_array(jsonb_build_array('DF1. un compte exigé ne lit rien à aal1', 'S (super-administrateur)', coalesce(nullif(obs, ''), 'rien'), obs = ''));
-  v := v || jsonb_build_array(jsonb_build_array('DF1. contrôle positif : à aal2, il lit ses accès et ses pièces', 'S', left(obs2, 120),
-    obs2 like '%dossiers=4%'));
+  -- S lit toute la base : une faute ne rend que les noms des tables, jamais un compte.
+  v := v || jsonb_build_array(jsonb_build_array('DF1. un compte exigé ne lit rien à aal1', 'S (super-administrateur)',
+    coalesce(nullif(pg_temp.ecart(obs, '', false), ''), 'rien'), obs = ''));
+  -- S à aal2 : toute la lecture d'hier, et tous les dossiers de la base — hier « dossiers=4 », les quatre de la réplique.
+  v := v || jsonb_build_array(jsonb_build_array('DF1. contrôle positif : à aal2, il lit ses accès et ses pièces', 'S',
+    case when pg_temp.compte(obs2, 'dossiers') = tous_dossiers then 'tous les dossiers lus' else 'des dossiers non lus' end
+      || ' ; écart à hier : ' || coalesce(nullif(pg_temp.ecart(obs2, ref_s, false), ''), 'aucun'),
+    obs2 = ref_s and pg_temp.compte(obs2, 'dossiers') = tous_dossiers));
+  -- M, non exigé, assigné au seul `test` : la lecture d'hier, alors que C et S sont exigés.
   perform pg_temp.comme(m, 'aal1'); obs := pg_temp.lu_partout(); reset role;
-  v := v || jsonb_build_array(jsonb_build_array('DF1. un compte non exigé lit à aal1 comme hier', 'M', left(coalesce(nullif(obs, ''), 'rien'), 120),
-    obs like '%dossiers=1%'));
+  v := v || jsonb_build_array(jsonb_build_array('DF1. un compte non exigé lit à aal1 comme hier', 'M',
+    'dossiers lus ' || pg_temp.compte(obs, 'dossiers') || ' ; écart à hier : '
+      || coalesce(nullif(pg_temp.ecart(obs, ref_m, true), ''), 'aucun'),
+    obs = ref_m and pg_temp.compte(obs, 'dossiers') = 1));
 
   -- DF2 : écrire, à aal1 puis à aal2 (le geste de la restauration : une ligne insérée par le super-administrateur).
   perform pg_temp.comme(s, 'aal1');
@@ -369,7 +424,10 @@ declare
   s constant uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   m constant uuid := '3e3b0000-0000-4000-8000-000000000001';
   c constant uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  d_test constant uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
+  d_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   obs text; n bigint; mut text; att text; mord boolean; def text; mute text;
+  ref_c text; ref_m text; acces_c bigint;
   t0 constant bigint := floor(extract(epoch from now()))::bigint;
   -- M-DF12 à M-DF15 : la condition de SEC2-Q2, telle que le corps l'écrit, et le refus qu'elle lève.
   condition constant text := $r$if coalesce(auth.jwt() ->> 'aal', '') <> 'aal2' then$r$;
@@ -378,6 +436,11 @@ declare
   if not public.deux_facteurs_autorite(p_compte, true) then$r$;
   code_d_abord constant text := '42501 Accès refusé : pour lever l''exigence d''un compte ou retirer ses appareils, donnez d''abord votre propre code, depuis « Sécurité du compte ».';
 begin
+  -- Les lectures d'hier de C et de M (nul compte exigé), et les accès de C comptés en base : un sur la réplique, deux en
+  -- production (outils/leurre/semis/second_acces.sql).
+  perform pg_temp.comme(c, 'aal1'); ref_c := pg_temp.lu_partout(); reset role;
+  perform pg_temp.comme(m, 'aal1'); ref_m := pg_temp.lu_partout(); reset role;
+  select count(*) into acces_c from public.memberships where user_id = c;
   for mut in select unnest(array['M-DF1', 'M-DF2', 'M-DF3', 'M-DF4', 'M-DF5', 'M-DF6', 'M-DF7', 'M-DF8', 'M-DF9', 'M-DF10', 'M-DF11',
                                  'M-DF12', 'M-DF13', 'M-DF14', 'M-DF15']) loop
     obs := null; mord := false;
@@ -389,13 +452,13 @@ begin
         att := 'DF1 en faute (memberships lue à aal1)';
         alter policy deux_facteurs on public.memberships using (true) with check (true);
         perform pg_temp.comme(c, 'aal1'); obs := pg_temp.lu_partout(); reset role;
-        mord := obs like '%memberships=1%';
+        mord := acces_c >= 1 and pg_temp.compte(obs, 'memberships') = acces_c;
       elsif mut = 'M-DF2' then
         att := 'DF1 en faute (tout lu à aal1)';
         create or replace function public.deux_facteurs_satisfaits() returns boolean language sql stable security definer
           set search_path = '' as $f$ select true $f$;
         perform pg_temp.comme(c, 'aal1'); obs := pg_temp.lu_partout(); reset role;
-        mord := obs like '%pieces=2%';
+        mord := obs = ref_c and pg_temp.compte(obs, 'pieces') >= 1;
       elsif mut = 'M-DF3' then
         att := 'DF4 en faute (la pré-requête laisse passer)';
         create or replace function public.deux_facteurs_avant_requete() returns void language plpgsql stable security definer
@@ -435,10 +498,13 @@ begin
         -- par memberships, que sa restrictive cache), et, depuis NEUF-Q1 (A), plus le logo de son cabinet, qui seul la
         -- faisait mordre. S lit par des fonctions `security definer` : seule la restrictive du stockage l'arrête.
         att := 'DF3 en faute (storage.objects lu à aal1 par S, exigé)';
+        -- Les seuls fichiers des dossiers de l'essai : S lit tout le stockage, que l'observé ne compte pas.
         insert into public.exigences_deux_facteurs (user_id, posee_par) values (s, s);
         alter policy deux_facteurs on storage.objects using (true) with check (true);
-        perform pg_temp.comme(s, 'aal1'); select count(*) into n from storage.objects; reset role;
-        obs := n::text || ' fichiers';
+        perform pg_temp.comme(s, 'aal1');
+        select count(*) into n from storage.objects where split_part(name, '/', 1) in (d_test::text, d_client::text);
+        reset role;
+        obs := n::text || ' fichiers des dossiers de l''essai';
         mord := n > 0;
       elsif mut = 'M-DF8' then
         att := 'DF9 en faute (un jeton aal2 d''avant le retrait lit encore : la clause du retrait ôtée)';
@@ -447,7 +513,7 @@ begin
             or not exists (select 1 from public.exigences_deux_facteurs e where e.user_id = auth.uid() and e.levee_le is null) $f$;
         insert into public.retraits_deux_facteurs (user_id, facteurs, sessions, retire_par) values (c, 1, 1, s);
         perform pg_temp.comme(c, 'aal2', 'dossiers', t0 - 60); obs := pg_temp.lu_partout(); reset role;
-        mord := obs like '%memberships=1%';
+        mord := obs = ref_c and acces_c >= 1 and pg_temp.compte(obs, 'memberships') = acces_c;
       elsif mut = 'M-DF9' then
         att := 'DF9 en faute (sans exigence, un jeton d''avant le retrait lit encore : la clause réservée au compte exigé)';
         create or replace function public.deux_facteurs_satisfaits() returns boolean language sql stable security definer
@@ -457,7 +523,7 @@ begin
             or not exists (select 1 from public.exigences_deux_facteurs e where e.user_id = auth.uid() and e.levee_le is null) $f$;
         insert into public.retraits_deux_facteurs (user_id, facteurs, sessions, retire_par) values (m, 1, 0, s);
         perform pg_temp.comme(m, 'aal1', 'dossiers', t0 - 60); obs := pg_temp.lu_partout(); reset role;
-        mord := obs like '%dossiers=1%';
+        mord := obs = ref_m and pg_temp.compte(obs, 'dossiers') = 1;
       elsif mut = 'M-DF10' then
         att := 'DF9 en faute (un jeton sans iat passe : la comparaison nulle laisse passer)';
         create or replace function public.deux_facteurs_satisfaits() returns boolean language sql stable security definer
