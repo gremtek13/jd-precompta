@@ -3,11 +3,10 @@ import { supabase } from '../../lib/supabase'
 import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from '../../lib/remiseParLigne'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { lireTout } from '../../lib/lectureComplete'
-import { messageErreur } from '../../lib/messageErreur'
 import {
   LIBELLE_MOTIF_CONTRE_PASSATION, LIBELLE_MOTIF_CONTRE_PASSATION_CLIENT, LIBELLE_NOTE_DECLARATION, LIBELLE_NOTE_DECLARATION_CLIENT,
 } from '../../lib/droitsAcces'
-import { pourLEspace, pourLEspaceSiTexte, type EspaceVentes } from '../../lib/espaceVentes'
+import { pourLEspace, pourLEspaceSiTexte, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
 import type { LectureComplete } from '../../lib/lectureComplete'
 import BandeauLecturePartielle, { type AccordLecture } from '../../components/BandeauLecturePartielle'
 import {
@@ -628,13 +627,13 @@ export default function EncaissementsFactureModal(props: Props) {
         // Dans l'ordre de la saisie : la base dit la première part qui dépasse son taux.
         p_repartition: saisie.repartition.map((p) => ({ taux: p.taux, montant: p.montant })),
       })
-      if (error) setErreur(messageErreur(error, 'L’encaissement n’a pas pu être enregistré.'))
+      if (error) setErreur(refusDUnGesteDesVentes(error, 'L’encaissement n’a pas pu être enregistré.'))
       else setMessage(`Encaissement enregistré : ${formatMoney(saisie.montant)} le ${formatDate(saisie.date as string)}.`)
       // Dans tous les cas : un refus arrivé après le clic est une écriture concurrente, que la relecture montre.
       await lire(!error)
       onUpdated()
     } catch (err) {
-      setErreur(messageErreur(err, 'L’encaissement n’a pas pu être enregistré.'))
+      setErreur(refusDUnGesteDesVentes(err, 'L’encaissement n’a pas pu être enregistré.'))
     } finally {
       setEnCours(null)
       verrou.current = false
@@ -659,12 +658,12 @@ export default function EncaissementsFactureModal(props: Props) {
     setMessage(null)
     try {
       const { error } = await supabase.rpc('retirer_encaissement', { p_dossier_id: dossierId, p_encaissement_id: e.id })
-      if (error) setErreur(messageErreur(error, 'L’encaissement n’a pas pu être retiré.'))
+      if (error) setErreur(refusDUnGesteDesVentes(error, 'L’encaissement n’a pas pu être retiré.'))
       else setMessage(`Encaissement du ${formatDate(e.date_encaissement)} retiré : il reste au registre, marqué retiré.`)
       await lire(!error)
       onUpdated()
     } catch (err) {
-      setErreur(messageErreur(err, 'L’encaissement n’a pas pu être retiré.'))
+      setErreur(refusDUnGesteDesVentes(err, 'L’encaissement n’a pas pu être retiré.'))
     } finally {
       setEnCours(null)
       verrou.current = false
@@ -701,7 +700,7 @@ export default function EncaissementsFactureModal(props: Props) {
       const { error } = await supabase.rpc('declarer_encaissement_hors_application', {
         p_dossier_id: dossierId, p_encaissement_id: e.id, p_note: note,
       })
-      if (error) setErreur(messageErreur(error, 'La déclaration n’a pas pu être inscrite.'))
+      if (error) setErreur(refusDUnGesteDesVentes(error, 'La déclaration n’a pas pu être inscrite.'))
       else {
         setMessage(`Déclaration inscrite : ${contrePassation ? 'la contre-passation' : 'l’encaissement'} du `
           + `${formatDate(e.date_encaissement)} (${formatMoney(e.montant)}) est déclaré${contrePassation ? 'e' : ''} sur ${hote}.`)
@@ -710,7 +709,7 @@ export default function EncaissementsFactureModal(props: Props) {
       await lire(!error)
       onUpdated()
     } catch (err) {
-      setErreur(messageErreur(err, 'La déclaration n’a pas pu être inscrite.'))
+      setErreur(refusDUnGesteDesVentes(err, 'La déclaration n’a pas pu être inscrite.'))
     } finally {
       setEnCours(null)
       verrou.current = false
@@ -754,7 +753,7 @@ export default function EncaissementsFactureModal(props: Props) {
         p_dossier_id: dossierId, p_encaissement_id: e.id, p_date: etape.date, p_motif: etape.motif,
         ...(etape.ligneBancaireId == null ? {} : { p_ligne_bancaire_id: etape.ligneBancaireId }),
       })
-      if (error) setErreur(messageErreur(error, 'La contre-passation n’a pas pu être enregistrée.'))
+      if (error) setErreur(refusDUnGesteDesVentes(error, 'La contre-passation n’a pas pu être enregistrée.'))
       else {
         setMessage(`Contre-passation enregistrée : ${formatMoney(cp.montantCentimes / 100)} le ${formatDate(etape.date)}. `
           + (hote == null
@@ -765,7 +764,7 @@ export default function EncaissementsFactureModal(props: Props) {
       await lire(!error)
       onUpdated()
     } catch (err) {
-      setErreur(messageErreur(err, 'La contre-passation n’a pas pu être enregistrée.'))
+      setErreur(refusDUnGesteDesVentes(err, 'La contre-passation n’a pas pu être enregistrée.'))
     } finally {
       setEnCours(null)
       verrou.current = false
@@ -789,7 +788,7 @@ export default function EncaissementsFactureModal(props: Props) {
       await Promise.all([lire(false), lireConnexion()])
       onUpdated()
     } catch (err) {
-      setErreur(messageErreur(err, 'Les statuts de la plateforme n’ont pas pu être lus.'))
+      setErreur(refusDUnGesteDesVentes(err, 'Les statuts de la plateforme n’ont pas pu être lus.'))
     } finally {
       setEnCours(null)
       verrou.current = false

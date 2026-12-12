@@ -91,8 +91,9 @@ export default function DevisAcompteModal(props: Props) {
           />
         </div>
 
-        {erreur ? <p className="error-text" role="alert">{erreur}</p>
-          : !jugement.ok ? <p className="error-text">{dire(jugement.refus)}</p>
+        {/* Le refus rendu par la base ne cache pas la raison qui grise le bouton : une saisie changée depuis se juge et se dit. */}
+        {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {!jugement.ok ? <p className="error-text">{dire(jugement.refus)}</p>
             : (
               <div aria-label="L’acompte calculé">
                 <p>{dire(resumeDeLAcompte(jugement))}</p>

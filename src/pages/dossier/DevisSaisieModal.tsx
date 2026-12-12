@@ -360,9 +360,10 @@ export default function DevisSaisieModal(props: Props) {
           <textarea id="devis-notes" rows={2} value={saisie.notes} onChange={(e) => changer('notes', e.target.value)} />
         </div>
 
-        {erreur ? <p className="error-text" role="alert">{erreur}</p>
-          : refusBrouillon ? <p className="error-text">{dire(refusBrouillon)}</p>
-            : refusEmission && <p className="muted">Pour l’émettre : {dire(refusEmission)}</p>}
+        {/* Le refus rendu par la base ne cache pas la raison qui grise un bouton : une saisie changée depuis se juge et se dit. */}
+        {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {refusBrouillon ? <p className="error-text">{dire(refusBrouillon)}</p>
+          : refusEmission && <p className="muted">Pour l’émettre : {dire(refusEmission)}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={props.onClose} disabled={occupe}>Annuler</button>

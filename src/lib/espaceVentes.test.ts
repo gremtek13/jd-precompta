@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  MOTS_DU_CABINET, MOTS_REECRITS_CLIENT, REECRITURES_CLIENT, droitsVentesDeLaBase, lireLesDroitsVentes, mesVentesOuvertes, motsDuCabinet, pourLEspace,
+  MOTS_DU_CABINET, MOTS_REECRITS_CLIENT, REECRITURES_CLIENT, droitsVentesDeLaBase, refusDUnGesteDesVentes, lireLesDroitsVentes, mesVentesOuvertes, motsDuCabinet, pourLEspace,
   pourLEspaceSiTexte,
 } from './espaceVentes'
 import {
@@ -117,6 +117,8 @@ const PRODUITES: Record<string, () => string> = {
   // Les messages d'un module qui appelle le client Supabase : lus dans sa source, que ce test n'importe pas.
 
   // VOC-Q1 (A) : les phrases d'écran réécrites pour le client, lues dans la source de leur écran.
+  // Un geste des ventes parti sans réponse (relecture adverse des ventes, 12/12/2026) : la coupure du navigateur de l'iPhone.
+  'refusDUnGesteDesVentes, connexion coupée': () => refusDUnGesteDesVentes({ message: 'TypeError: Load failed' }, 'repli'),
   'ReglementsSection (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/ReglementsSection.tsx'), 'utf8'),
   'FacturesTab (source)': () => readFileSync(resolve(process.cwd(), 'src/pages/dossier/FacturesTab.tsx'), 'utf8'),
   'receptionPlateforme (source)': () => readFileSync(resolve(process.cwd(), 'src/lib/receptionPlateforme.ts'), 'utf8'),
@@ -434,5 +436,19 @@ describe('les cases relues à la base', () => {
       .toEqual({ droits: { ventes: true, banque: true }, motif: null })
     expect(await lireLesDroitsVentes(Promise.reject(new Error('réseau coupé')), (e) => (e as Error).message))
       .toEqual({ droits: null, motif: 'réseau coupé' })
+  })
+})
+
+// UN GESTE DES VENTES PARTI SANS RÉPONSE (relecture adverse des ventes, 12/12/2026).
+describe('refusDUnGesteDesVentes', () => {
+  it('une coupure du navigateur se dit telle, aux mots du cabinet, et tutoyée au client ; tout autre refus reste le sien', () => {
+    for (const message of ['TypeError: Load failed', 'TypeError: Failed to fetch', 'NetworkError when attempting to fetch resource.']) {
+      const dit = refusDUnGesteDesVentes({ message }, 'repli')
+      expect(dit).toMatch(/^La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré\. Vérifiez-le/)
+      expect(pourLEspace('client', dit)).toMatch(/: ton geste est peut-être enregistré\. Vérifie-le une fois le réseau revenu/)
+      expect(motsDuCabinet(pourLEspace('client', dit))).toEqual([])
+    }
+    expect(refusDUnGesteDesVentes({ message: 'Le devis est déjà facturé.' }, 'repli')).toBe('Le devis est déjà facturé.')
+    expect(refusDUnGesteDesVentes(null, 'Le devis n’a pas pu être envoyé.')).toBe('Le devis n’a pas pu être envoyé.')
   })
 })

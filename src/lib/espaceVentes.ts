@@ -12,7 +12,25 @@
 // (bloc `statutTva`, générateur CII) — et se RÉÉCRIVENT ici, à l'affichage, pour le client seulement. Une erreur rendue par
 // la base ou par une fonction passe par la même réécriture : elle peut porter les mêmes phrases.
 
+import { estUneCoupureDuReseau } from './coupureDuReseau'
+import { messageErreur } from './messageErreur'
+
 export type EspaceVentes = 'cabinet' | 'client'
+
+// UN GESTE DES VENTES PARTI SANS RÉPONSE (relecture adverse des ventes, 12/12/2026). Le praticien encaisse, répond à un devis ou
+// en tire une facture au téléphone : une requête que le navigateur n'a pas menée rend « TypeError: Load failed » (Safari), sans
+// refus de la base. Les écrans le recopiaient tel quel, sous « n'a pas pu être enregistré » — or l'écriture a pu aboutir sans
+// que sa réponse revienne. La phrase dit la coupure et que le geste est peut-être fait ; le client la lit tutoyée
+// (`REECRITURES_CLIENT`). Toute autre erreur reste la sienne, sous son repli.
+const GESTE_DES_VENTES_COUPE_AU_CABINET = 'La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré. '
+  + 'Vérifiez-le une fois le réseau revenu, avant de le refaire.'
+const GESTE_DES_VENTES_COUPE_AU_CLIENT = 'La connexion à internet s’est coupée avant la réponse : ton geste est peut-être enregistré. '
+  + 'Vérifie-le une fois le réseau revenu, avant de le refaire.'
+
+/** Le refus d'un geste des ventes, aux mots du cabinet (`pourLEspace` les rend au client) : la coupure dite, sinon `messageErreur`. */
+export function refusDUnGesteDesVentes(erreur: unknown, repli: string): string {
+  return estUneCoupureDuReseau(erreur) ? GESTE_DES_VENTES_COUPE_AU_CABINET : messageErreur(erreur, repli)
+}
 
 /**
  * « Mes ventes » s'offre-t-il au client (sa route, App.tsx ; son entrée, Layout.tsx) ? Avec la case « Ventes » sur la société
@@ -213,6 +231,8 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
     vers: 'Ton activité dispense des soins exonérés (art. 261, 4, 1° du CGI) : tu ne ranges pas de client établi hors de France '
       + 'dans tes clients, il pourrait être un particulier, donc un patient.',
   },
+  // `refusDUnGesteDesVentes` : un geste parti sans réponse (connexion coupée), au tutoiement.
+  { de: GESTE_DES_VENTES_COUPE_AU_CABINET, vers: GESTE_DES_VENTES_COUPE_AU_CLIENT },
 ]
 
 // VOC-Q1 (A), mot à mot : ce qui ne tient pas à UNE phrase de module mais revient partout — « contre-passation », « non-assujetti ». Après

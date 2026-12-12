@@ -550,6 +550,21 @@ describe.each(['cabinet', 'client'] as const)('Devis — répondre et facturer (
     expect(screen.queryByText('Modifier le brouillon')).toBeNull()
   })
 
+  // Relecture adverse des ventes (12/12/2026) : une connexion coupée rend le message du navigateur, sans refus de la base ; le
+  // brouillon a pu être tiré sans que la réponse revienne. La vue ne dit ni « TypeError » ni « n'a pas pu être transformé ».
+  it('une connexion coupée pendant la transformation : la coupure dite, le geste peut-être fait, aux mots de l’espace', async () => {
+    faux.tables.devis.push({ ...ACCEPTE })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = { message: 'TypeError: Load failed' }
+    await monter(espace)
+    vers('Devis')
+    const tableau = await screen.findByRole('table', { name: 'Devis' })
+    fireEvent.click(within(ligneDe(tableau, 'D2026-0004')).getByRole('button', { name: 'Transformer en facture' }))
+    expect((await screen.findByRole('alert')).textContent).toBe(espace === 'client'
+      ? 'La connexion à internet s’est coupée avant la réponse : ton geste est peut-être enregistré. Vérifie-le une fois le réseau revenu, avant de le refaire.'
+      : 'La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré. Vérifiez-le une fois le réseau revenu, avant de le refaire.')
+  })
+
   it.each(['devis_factures', 'factures_emises'])('lue en partie (« %s ») : ni réponse ni transformation', async (table) => {
     faux.tables.devis.push({ ...ACCEPTE })
     faux.manquantes[table] = 1
