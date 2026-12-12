@@ -5,6 +5,7 @@ import { codeDUneCategorieDuDossier, jugerLaCategorie } from '../../lib/categori
 import { creerLesCategories, lireLesCategoriesDuDossier, type LectureDesCategories } from '../../lib/categoriesDuDossierLecture'
 import { formatMoney } from '../../lib/format'
 import type { PlanComptable } from '../../lib/planComptable'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { ChoixDuPoste } from './CategoriesDuDossierCard'
 
 // LE TROISIÈME TEMPS DE LA CARTE DE LA BALANCE (ligne 43, étape PC7) : les catégories que la balance PROPOSE, depuis ses
@@ -16,18 +17,25 @@ interface Choix { cochee: boolean; libelle: string; poste: string }
 
 export default function CategoriesDeLaBalance({ dossierId, lignes, plan }: { dossierId: string; lignes: readonly LigneBalance[]; plan: PlanComptable }) {
   const [lecture, setLecture] = useState<LectureDesCategories | null>(null)
-  const [version, setVersion] = useState(0)
   const [choix, setChoix] = useState<Record<string, Choix>>({})
   const [confirmation, setConfirmation] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [enCours, setEnCours] = useState(false)
   const creationEnCours = useRef(false)
 
+  // La relecture d'après la création est ATTENDUE avant que le verrou se relâche : sinon la proposition d'avant restait offerte,
+  // les comptes qu'on vient de créer encore à cocher (relecture adverse du 12/12/2026, comme la carte des catégories).
+  const commencerLecture = useDerniereLecture()
+  async function relire(): Promise<void> {
+    const courante = commencerLecture()
+    const r = await lireLesCategoriesDuDossier(dossierId)
+    if (!courante()) return
+    setLecture(r)
+  }
   useEffect(() => {
-    let annule = false
-    void lireLesCategoriesDuDossier(dossierId).then((r) => { if (!annule) setLecture(r) })
-    return () => { annule = true }
-  }, [dossierId, version])
+    const courante = commencerLecture()
+    void lireLesCategoriesDuDossier(dossierId).then((r) => { if (courante()) setLecture(r) })
+  }, [dossierId, commencerLecture])
 
   const lues = lecture && lecture.dossierId === dossierId ? lecture : null
   const titre = <h4 style={{ margin: '0 0 6px' }}>3. Les catégories que la balance propose</h4>
@@ -64,9 +72,12 @@ export default function CategoriesDeLaBalance({ dossierId, lignes, plan }: { dos
       const issue = await creerLesCategories(dossierId, aCreer)
       if (issue.ok) { setChoix({}); setConfirmation(false) } else setErreur(issue.refus)
     } finally {
-      setVersion((v) => v + 1)
-      creationEnCours.current = false
-      setEnCours(false)
+      try {
+        await relire()
+      } finally {
+        creationEnCours.current = false
+        setEnCours(false)
+      }
     }
   }
 

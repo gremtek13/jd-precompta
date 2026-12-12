@@ -154,7 +154,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'v', storage_path: 'd1/v.pdf', type_piece: 'vente', montant_ttc: 300 }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     expect(resultat.nbPieces).toBe(2)
     expect(resultat.totalTtc).toBe(420)
@@ -170,7 +170,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'attente', storage_path: 'd1/attente.pdf', statut: 'a_valider' }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     expect(resultat.nbPieces).toBe(1)
     const f = await feuilles(resultat.excelBlob)
@@ -189,7 +189,7 @@ describe('remplirZipDossier', () => {
     etat.telechargementsEnEchec.add('d1/perdue.pdf')
 
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     expect(resultat.manquantes).toHaveLength(1)
     expect(resultat.manquantes[0]).toContain('ORANGE') // slugify conserve la casse du tiers
@@ -210,7 +210,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'vol', storage_path: 'd2/vol.xml', nom_fichier: 'F.xml', lisible_path: 'd1/../d2/vol-lisible.pdf', tiers: 'ORANGE' }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     expect(etat.telecharges).toEqual(['pieces/d1/ok.pdf'])
     expect(resultat.manquantes).toHaveLength(2)
     expect(resultat.manquantes.every((m) => !m.includes('d2'))).toBe(true)
@@ -225,7 +225,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'vol', storage_path: 'd2/vol.pdf', tiers: 'ORANGE' }),
     ]
     etat.telechargementsEnEchec.add('d1/perdue.pdf')
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     const feuille = (await feuilles(resultat.excelBlob))['Pièces manquantes']
     const statutDe = (tiers: string) => String(feuille.find((l) => String(l[0]).includes(tiers))![1])
     expect(statutDe('EDF')).toMatch(/fichier introuvable/)
@@ -240,7 +240,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'a', storage_path: 'd1/a.pdf', tiers: 'A', montant_ttc: 0.1 }),
       piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: 'B', montant_ttc: 0.2 }),
     ]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect(resultat.totalTtc).toBe(0.3)
     const f = await feuilles(resultat.excelBlob)
     expect(f['Récap'].at(-1)![6]).toBe(0.3)
@@ -254,7 +254,7 @@ describe('remplirZipDossier', () => {
     const hostiles = ['=HYPERLINK("https://exemple.invalid";"x")', "=cmd|' /C calc'!A0", '+1+1', '@SUM(1)', '-2+3']
     etat.pieces.data = hostiles.map((h, i) => piece({ id: `h${i}`, storage_path: `d1/h${i}.pdf`, tiers: h }))
     etat.pieces.data.push(piece({ id: 'att', storage_path: 'd1/att.pdf', statut: 'a_valider', tiers: '=1+1', nom_fichier: '=2+2.pdf' }))
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     const wb = new ExcelJS.Workbook()
     await wb.xlsx.load(await resultat.excelBlob.arrayBuffer())
     const lues: string[] = []
@@ -275,7 +275,7 @@ describe('remplirZipDossier', () => {
 
   it('n’ajoute pas la feuille des manquantes quand tout est là', async () => {
     etat.pieces.data = [piece({ id: 'ok', storage_path: 'd1/ok.pdf' })]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect((await feuilles(resultat.excelBlob))['Pièces manquantes']).toBeUndefined()
   })
 
@@ -286,13 +286,13 @@ describe('remplirZipDossier', () => {
     etat.categories = { data: [], error: { message: 'permission denied' } }
     // Le refus NOMME ce qui manquait et garde la cause : « permission denied » seul n'aurait dit ni
     // ce qu'on lisait, ni pourquoi un pack ne peut pas sortir quand même.
-    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
+    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
       .rejects.toThrow(/Pack non généré : les catégories.*permission denied/s)
   })
 
   it('lève si les pièces ne peuvent pas être lues', async () => {
     etat.pieces = { data: [], error: { message: 'permission denied' } }
-    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
+    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
       .rejects.toThrow(/Pack non généré : les pièces de la période.*permission denied/s)
   })
 
@@ -308,7 +308,7 @@ describe('remplirZipDossier', () => {
       piece({ id: '3', storage_path: 'd1/3.pdf', date_piece: null, tiers: 'Transmedical', montant_ttc: 38.4 }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     const fichiers = cheminsDuZip(zip).filter((c) => c.includes('Pieces/'))
     expect(fichiers).toHaveLength(3)
@@ -326,7 +326,7 @@ describe('remplirZipDossier', () => {
       piece({ id: '2', storage_path: 'd1/2.pdf', date_piece: null, tiers: 'Transmedical', montant_ttc: 38.4 }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     const recap = (await feuilles(resultat.excelBlob))['Récap']
     const colonneFichier = recap[0].indexOf('Fichier')
@@ -344,7 +344,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'p', storage_path: 'd1/p.pdf', tiers: 'EDF', montant_ttc: 60 }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
 
     const fichiers = cheminsDuZip(zip).filter((c) => c.includes('Pieces/')).map((c) => c.split('/').pop()).sort()
     expect(fichiers).toEqual(['2026-03-10_EDF_60.00€.pdf', '2026-03-10_Martin_120.00€.xml', '2026-03-10_Martin_120.00€_lisible.pdf'])
@@ -368,7 +368,7 @@ describe('remplirZipDossier', () => {
     etat.pieces.data = [piece({ id: 'x', storage_path: 'd1/x.xml', nom_fichier: 'F-1.xml', lisible_path: 'd1/x-lisible.pdf', tiers: 'Martin' })]
     etat.telechargementsEnEchec = new Set(['d1/x-lisible.pdf'])
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     expect(resultat.manquantes).toEqual(['2026-03-10_Martin_120.00€_lisible.pdf'])
     // L'original, lui, est bien là.
     expect(cheminsDuZip(zip).filter((c) => c.includes('Pieces/')).map((c) => c.split('/').pop())).toEqual(['2026-03-10_Martin_120.00€.xml'])
@@ -376,7 +376,7 @@ describe('remplirZipDossier', () => {
 
   it('un pack sans version lisible garde le récapitulatif que le comptable connaît', async () => {
     etat.pieces.data = [piece({ id: 'p', storage_path: 'd1/p.pdf' })]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect((await feuilles(resultat.excelBlob))['Récap'][0]).not.toContain('Version lisible')
   })
 
@@ -385,7 +385,7 @@ describe('remplirZipDossier', () => {
       piece({ id: 'a', storage_path: 'd1/a.pdf', montant_ttc: 120 }),
       piece({ id: 'b', storage_path: 'd1/b.pdf', montant_ttc: 80 }),
     ]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     const resume = (await feuilles(resultat.excelBlob))['Résumé par catégorie']
     expect(resume).toEqual([['Catégorie', 'Total TTC'], ['Achats fournisseurs', 200]])
   })
@@ -403,7 +403,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'nd1', storage_path: 'd1/nd1.pdf', date_piece: null, tiers: 'Transmedical', nom_fichier: '879698.pdf' }),
       piece({ id: 'nd2', storage_path: 'd1/nd2.pdf', date_piece: null, tiers: 'Transmedical', nom_fichier: '878667.pdf' }),
     ]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
 
     expect(resultat.sansDate).toHaveLength(2)
     expect(resultat.sansDate[0]).toContain('Transmedical')
@@ -418,7 +418,7 @@ describe('pièces validées sans date', () => {
   it('n’ajoute pas la feuille quand toutes les pièces ont une date', async () => {
     // Une feuille vide en permanence serait ignorée comme le reste.
     etat.pieces.data = [piece({ id: 'ok', storage_path: 'd1/ok.pdf' })]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect(resultat.sansDate).toEqual([])
     expect((await feuilles(resultat.excelBlob))['Pièces sans date']).toBeUndefined()
   })
@@ -434,7 +434,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'c', storage_path: 'd1/c.pdf', nom_fichier: 'c.pdf', tiers: 'C' }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     expect(resultat.nbPieces).toBe(3)
     expect(Object.keys(zip.files).filter((f) => f.endsWith('.pdf'))).toHaveLength(3)
   })
@@ -450,7 +450,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'a', storage_path: 'd1/a.pdf', nom_fichier: 'a.pdf' }),
       piece({ id: 'b', storage_path: 'd1/b.pdf', nom_fichier: 'b.pdf' }),
     ]
-    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
+    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
       .rejects.toThrow(/Pack non généré.*2 lignes lues sur 5/s)
   })
 
@@ -462,7 +462,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: 'edf' }),
     ]
     const zip = new JSZip()
-    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     const noms = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/')).map((c) => c.toLowerCase())
     expect(new Set(noms).size).toBe(2)
   })
@@ -476,7 +476,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'c', storage_path: 'd1/c.png', nom_fichier: 'Scan.PNG', tiers: 'C' }),
     ]
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     const fichiers = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/'))
     expect(fichiers).toEqual([
       'Pieces/01_Achats/2026-03-10_A_120.00€.pdf',
@@ -497,7 +497,7 @@ describe('pièces validées sans date', () => {
       piece({ id: 'b', storage_path: 'd1/b.pdf', tiers: '???' }),
     ]
     const zip = new JSZip()
-    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     const fichiers = cheminsDuZip(zip).filter((c) => c.startsWith('Pieces/')).map((c) => c.split('/').pop()!)
     expect(fichiers.every((f) => new TextEncoder().encode(f).length <= 120)).toBe(true)
     expect(fichiers).toContain('2026-03-10_Inconnu_120.00€.pdf')
@@ -508,7 +508,7 @@ describe('pièces validées sans date', () => {
     // lecture refusée aurait rétabli exactement le silence qu'on vient de supprimer.
     etat.pieces.data = [piece({ id: 'ok', storage_path: 'd1/ok.pdf' })]
     etat.sansDate = { data: [], error: { message: 'permission denied' } }
-    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31'))
+    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null))
       .rejects.toThrow(/Pack non généré : les pièces sans date.*permission denied/s)
   })
 })
@@ -536,7 +536,7 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     etat.originaux = false
     jeu()
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     expect(cheminsDuZip(zip).sort()).toEqual(['Pieces/01_Achats/2026-03-10_EDF_120.00€.pdf', 'Recap.xlsx'])
     expect(etat.tables.filter((t) => t !== 'pieces' && t !== 'categories')).toEqual([])
     expect(etat.telecharges.filter((c) => !c.startsWith('pieces/'))).toEqual([])
@@ -547,7 +547,7 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     etat.originaux = true
     jeu()
     const zip = new JSZip()
-    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(zip, 'd1', '2026-01-01', '2026-12-31', null)
     expect(cheminsDuZip(zip).filter((c) => c.startsWith('Factures_reprises/')).sort()).toEqual([
       `Factures_reprises/${LOT}/${'a'.repeat(64)}.pdf`, `Factures_reprises/${LOT}/${'c'.repeat(64)}.xml`,
     ])
@@ -566,7 +566,7 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     etat.originaux = true
     jeu()
     etat.telechargementsEnEchec = new Set([`d1/imports/${LOT}/${'a'.repeat(64)}.pdf`])
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect(resultat.manquantes).toEqual([`Factures_reprises/${LOT}/${'a'.repeat(64)}.pdf`])
     expect((await feuilles(resultat.excelBlob))['Factures reprises'][1]).toEqual([
       `Factures_reprises/${LOT}/${'a'.repeat(64)}.pdf`, "Absent de l'archive — fichier introuvable au moment de la génération",
@@ -578,7 +578,7 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     jeu()
     etat.imports_factures.data = [{ id: LOT, fichier_chemin: `d2/imports/${LOT}/${'a'.repeat(64)}.pdf` }, lot(AUTRE_LOT, 'b', 'csv')]
     etat.factures_importees.data = [{ facture_id: 'f1', import_id: LOT, fichier_chemin: null }]
-    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')
+    const resultat = await remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)
     expect(etat.telecharges.filter((c) => c.startsWith('ventes/'))).toEqual([])
     expect(resultat.manquantes).toHaveLength(1)
     const reprises = JSON.stringify((await feuilles(resultat.excelBlob))['Factures reprises'])
@@ -590,7 +590,7 @@ describe('les originaux des factures reprises (A8d2c)', () => {
     etat.originaux = true
     jeu()
     etat.factures_importees.error = { message: 'lecture refusée' }
-    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31')).rejects.toThrow(/factures reprises/)
+    await expect(remplirZipDossier(new JSZip(), 'd1', '2026-01-01', '2026-12-31', null)).rejects.toThrow(/factures reprises/)
   })
 
   it('la période décide : un lot sans facture de la période n’est pas porté ; toute l’histoire les porte tous', () => {

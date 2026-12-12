@@ -45,6 +45,10 @@ const faux = vi.hoisted(() => ({
   erreurInsertion: null as { message: string } | null,
   // Ce que la génération lève, quand le test la fait refuser — le refus des bornes du seau des packs (ligne 22.6).
   refusGeneration: null as Error | null,
+  // Les fichiers absents de l'archive que la génération rend : introuvables, hors du dossier, ou originaux de factures reprises.
+  manquantes: [] as string[],
+  // La session expirée : `getUser` ne rend aucun compte.
+  sansSession: false,
 }))
 
 vi.mock('../../lib/packGenerator', () => ({
@@ -52,7 +56,7 @@ vi.mock('../../lib/packGenerator', () => ({
     faux.generations += 1
     await faux.porteGeneration
     if (faux.refusGeneration) throw faux.refusGeneration
-    return { nbPieces: 4, totalTtc: 400, storagePathZip: 'd1/p/nouveau.zip', storagePathExcel: 'd1/p/nouveau.xlsx', manquantes: [], sansDate: [] }
+    return { nbPieces: 4, totalTtc: 400, storagePathZip: 'd1/p/nouveau.zip', storagePathExcel: 'd1/p/nouveau.xlsx', manquantes: faux.manquantes, sansDate: [] }
   },
 }))
 
@@ -106,7 +110,7 @@ vi.mock('../../lib/supabase', () => {
   return {
     supabase: {
       from: (table: string) => chaine(table),
-      auth: { getUser: () => Promise.resolve({ data: { user: { id: 'u1' } } }) },
+      auth: { getUser: () => Promise.resolve(faux.sansSession ? { data: { user: null }, error: { message: 'Auth session missing!' } } : { data: { user: { id: 'u1' } }, error: null }) },
     },
   }
 })
@@ -151,6 +155,8 @@ beforeEach(() => {
   faux.insertionsPacks = []
   faux.erreurInsertion = null
   faux.refusGeneration = null
+  faux.manquantes = []
+  faux.sansSession = false
   faux.enAttente = []
   faux.periodesDemandees = []
   faux.packs = []
@@ -427,6 +433,30 @@ describe('PacksTab — le verrou de la génération d’un pack', () => {
     faux.refusGeneration = null
     await act(async () => { bouton.click() })
     expect(faux.generations).toBe(2)
+  })
+
+  // Un fichier manque pour trois raisons (introuvable, chemin hors du dossier, original d'une facture reprise rangé dans sa
+  // propre feuille) : l'écran disait « (fichier introuvable) » de tous et renvoyait à la seule feuille « Pièces manquantes ».
+  it('un pack généré avec des manques ne dit pas « introuvable » de tous, et renvoie aux deux feuilles qui disent pourquoi', async () => {
+    faux.manquantes = ['2026-07-03_EDF_12.00€.pdf', 'Factures_reprises/(original hors du dossier 1)']
+    const bouton = await pretAGenerer()
+    await act(async () => { bouton.click() })
+    const dit = screen.getByText(/Pack généré, mais/).textContent ?? ''
+    expect(dit).toContain('2 fichiers n’ont pas pu être ajoutés à l’archive')
+    expect(dit).not.toContain('introuvable')
+    expect(dit).toContain('« Pièces manquantes » et « Factures reprises »')
+  })
+
+  // Le compte se lisait APRÈS la génération : une session expirée laissait l'archive et le récapitulatif déposés, que rien
+  // ne désigne, et l'écran disait « Cannot read properties of null » au lieu d'une phrase.
+  it('sans compte connecté, rien ne se génère ni ne se dépose, et l’écran le dit en français', async () => {
+    faux.sansSession = true
+    const bouton = await pretAGenerer()
+    await act(async () => { bouton.click() })
+    expect(faux.generations).toBe(0)
+    expect(faux.insertionsPacks).toHaveLength(0)
+    expect(screen.getByText(/Votre session n’est plus ouverte/)).toBeTruthy()
+    expect(bouton.disabled).toBe(false)
   })
 
   it('relâche le verrou sur un refus de la base, pour laisser réessayer', async () => {

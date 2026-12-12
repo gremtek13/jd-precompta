@@ -102,6 +102,19 @@ describe('la carte de la copie des fichiers', () => {
     expect(appels.attesterLaCopie).toHaveBeenCalledWith('cab-1', EN_ATTENTE, fichier)
     expect((await screen.findByRole('alert')).textContent).toContain('d’une autre copie')
   })
+
+  it('le manifeste d’une copie incomplète, reconnu : la carte ne dit pas « attestée » seul, elle dit ce qui manque', async () => {
+    const incomplete = { ...EN_ATTENTE, nb_ecarts: 1, nb_manquants: 2 }
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: incomplete, derniereComplete: null })
+    appels.attesterLaCopie.mockResolvedValue({ ok: true })
+    render(<CopieDesFichiers />)
+    const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'MANIFESTE.txt', { type: 'text/plain' })] } }) })
+    const dit = (await screen.findByText(/Manifeste reconnu/)).textContent ?? ''
+    expect(dit).toContain('1 écart')
+    expect(dit).toContain('2 fichiers manquants')
+    expect(dit).toContain('ne compte pas comme une copie complète')
+  })
 })
 
 // NEUF3-Q2 (A), 02/12/2026 : le premier jour d'un cabinet neuf. Sans AUCUN dossier, archivés compris, lus en entier par le

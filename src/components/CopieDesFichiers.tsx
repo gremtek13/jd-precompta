@@ -84,7 +84,9 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
   const [mesure, setMesure] = useState<{ cabinetId: string; issue: { ok: true; preparation: Preparation } | { ok: false; message: string } } | null>(null)
   const [avancement, setAvancement] = useState<string | null>(null)
   const [issue, setIssue] = useState<IssueDeLaCopie | null>(null)
-  const [attestation, setAttestation] = useState<IssueDeLAttestation | null>(null)
+  // Avec ce que la copie attestée portait d'écarts et de manquants, lus avant la relecture qui la retire de l'attente : une
+  // copie incomplète se fait attester (CFC-Q2), mais ne compte pas comme complète, et la carte le dit au même endroit.
+  const [attestation, setAttestation] = useState<{ issue: IssueDeLAttestation; ecarts: number; manquants: number } | null>(null)
   const mesureEnCours = useRef(false)
   const copieEnCours = useRef(false)
   const attestationEnCours = useRef(false)
@@ -186,9 +188,10 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
     if (attestationEnCours.current || !monCabinetId || !aAttester || !fichier) return
     attestationEnCours.current = true
     const cabinetId = monCabinetId
+    const attestee = aAttester
     try {
       setEnCours(true)
-      setAttestation(await attesterLaCopie(cabinetId, aAttester, fichier))
+      setAttestation({ issue: await attesterLaCopie(cabinetId, attestee, fichier), ecarts: attestee.nb_ecarts, manquants: attestee.nb_manquants })
       await relire(cabinetId)
     } finally {
       setEnCours(false)
@@ -272,8 +275,13 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
               : <p>Reste à ranger le ZIP sur un disque ou un espace du cabinet, puis à recharger son MANIFESTE.txt : la copie ne compte qu’alors.</p>}
           </div>
         )}
-        {attestation && !attestation.ok && <p className="avis-rib-texte" role="alert">{attestation.message}</p>}
-        {attestation && attestation.ok && <p className="avis-rib-texte" role="status">Manifeste reconnu : la copie est attestée.</p>}
+        {attestation && !attestation.issue.ok && <p className="avis-rib-texte" role="alert">{attestation.issue.message}</p>}
+        {attestation && attestation.issue.ok && (attestation.ecarts > 0 || attestation.manquants > 0
+          ? <p className="avis-rib-texte" role="alert">
+            Manifeste reconnu : la copie est attestée, mais elle avait {accorder(attestation.ecarts, 'écart')} et{' '}
+            {accorderLeGroupe(attestation.manquants, 'fichier[s] manquant[s]')} : elle ne compte pas comme une copie complète.
+          </p>
+          : <p className="avis-rib-texte" role="status">Manifeste reconnu : la copie est attestée.</p>)}
       </div>
     </section>
   )
