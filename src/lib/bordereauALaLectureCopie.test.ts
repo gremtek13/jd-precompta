@@ -47,7 +47,9 @@ describe('la copie de la forme d’un bordereau dans extract-piece', () => {
     expect(verdicts(forme)).toEqual([true, true, true, false, false, false])
     expect(verdicts(copie)).toEqual(verdicts(forme))
     const mutee = executerModule<CopieForme>(
-      blocDe(FONCTION, 'extract-piece').replace(' || l.normalisee.includes(ENTETE_DES_COLONNES)', ''))
+      blocDe(FONCTION, 'extract-piece').replace(' || l.normalisee.includes(ENTETE_DES_COLONNES)', '')
+        // L'en-tête se reconnaît aussi par ses intitulés nominatifs (relecture adverse du 12/12/2026) : les deux s'ôtent.
+        .replace('if (INTITULES_NOMINATIFS.every((intitule) => toutes.includes(intitule))) return true', ''))
     expect(verdicts(mutee)).not.toEqual(verdicts(forme))
   })
 

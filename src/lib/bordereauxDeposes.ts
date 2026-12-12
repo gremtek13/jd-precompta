@@ -32,7 +32,9 @@ import { accorderLeGroupe } from './pluriel'
  * « naissance » (l'en-tête des colonnes), sans égard à la casse. Un SUR-ensemble de ce que `porteLaFormeDUnBordereau`
  * reconnaît — le titre normalisé contient « bordereau », l'en-tête « naissance », et la normalisation n'ôte que des accents
  * et des espaces que ces deux mots n'ont pas — ; le navigateur juge ensuite chaque candidat. Une remise de chèques, un
- * bordereau de l'Urssaf passent le tri et ne se reconnaissent pas.
+ * bordereau de l'Urssaf passent le tri et ne se reconnaissent pas. Depuis la relecture adverse du 12/12/2026, la forme se
+ * reconnaît aussi au titre abîmé par une lecture (« B0RDEREAU ») et aux intitulés nominatifs des colonnes, dont « Naissance » :
+ * un texte dont la lecture aurait abîmé À LA FOIS « bordereau » et « naissance » ne passerait pas le tri, le seul reste connu.
  */
 export const PREFILTRE_DES_BORDEREAUX = 'texte.ilike.*bordereau*,texte.ilike.*naissance*'
 

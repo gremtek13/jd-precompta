@@ -37,7 +37,7 @@
 //   - UN PAIEMENT DE LA PART OBLIGATOIRE SANS RÉGIME OU SANS CAISSE (la table l'admet) : il ne se range sous aucun organisme.
 //
 // MUET, SOUS UN ÉTAT NOMMÉ, JAMAIS 0 : une lecture partielle de l'un des quatre ; un côté sans aucun import ; une donnée illisible
-// (une date qui n'est pas civile, un montant qui n'est pas un entier) ; une fenêtre à l'envers ou à venir ; une fenêtre que l'un
+// (une date qui n'est pas civile, un montant qui n'est pas un entier, un brut négatif que la base refuse) ; une fenêtre à l'envers ou à venir ; une fenêtre que l'un
 // des deux côtés ne couvre pas — l'étendue d'un côté va de son premier à son dernier jour importé (les lots, les journées
 // comptables). DANS L'ÉTENDUE, UN LOT NON IMPORTÉ NE SE VOIT PAS (un import peut porter un lot seul, § 13.3) : le module dit les
 // MOIS où aucun lot, ou aucun paiement, n'a été importé — un fait sur les imports, pas sur l'activité. Ces mois se comptent sur le
@@ -259,6 +259,9 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
   const payeLisible = paye.imports.lignes.every((i) => rangDuJour(i.periode_du) !== null && rangDuJour(i.periode_au) !== null)
     && paye.paiements.lignes.every((p) => rangDuJour(p.date_journee_comptable) !== null && entier(p.montant_centimes)
       && entier(p.regularisations_centimes) && p.regularisations_centimes <= 0 && entier(p.nombre_de_factures)
+      // Le brut (montant − régularisations) positif ou nul, comme la base l'exige : un brut négatif, imputé, rouvrait le plus
+      // ancien lot au-delà de son facturé (un reste plus grand que le facturé, un imputé négatif ; relecture du 12/12/2026).
+      && p.montant_centimes - p.regularisations_centimes >= 0
       && (p.part === 'obligatoire' || p.part === 'complementaire' || p.part === 'forfait'))
   if (!payeLisible) return { etat: 'donnee_illisible', cote: 'paye' }
 
@@ -380,7 +383,9 @@ export function duContrePaye(entrees: EntreesDuDu): DuContrePaye {
       facturesFacturees: o.facturesFacturees, facturesPayees: o.facturesPayees,
     })
   }
-  nonComparables.push(...[...sansOrganisme.values()])
+  // Dans l'ordre de leur clé, jamais dans celui de la lecture : l'ordre des paiements reçus ne change rien au résultat
+  // (relecture du 12/12/2026, duContrePayeProprietes.test.ts).
+  nonComparables.push(...[...sansOrganisme.entries()].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([, ligne]) => ligne))
   if (complementaire.factureCentimes !== 0 || complementaire.payeDesJourneesCentimes !== 0) {
     nonComparables.push({ part: 'complementaire', regime: null, caisse: null, raison: 'complementaire_non_dite', ...complementaire })
   }

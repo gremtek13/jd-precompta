@@ -748,8 +748,15 @@ export type PageDeTexte = { lignes: readonly string[] } | { fragments: readonly 
 
 const ESPACES = /[   \t]/g
 
+// Les caractères qui ne s'impriment pas et qu'une lecture laisse au milieu d'un mot (une césure conditionnelle, une espace sans
+// largeur, une marque d'ordre des octets) : ôtés, jamais remplacés par une espace. Écrits par leurs points de code, pour que le
+// source n'en porte aucun d'invisible (relecture adverse du 12/12/2026).
+const INVISIBLES = new RegExp(`[${[0xad, 0x200b, 0x200c, 0x200d, 0x2060, 0xfeff].map((c) => String.fromCharCode(c)).join('')}]`, 'g')
+
+// NFKD plutôt que NFD (relecture adverse du 12/12/2026) : il défait aussi les ligatures typographiques qu'un PDF imprime (« ﬁ »
+// de « Bénéﬁciaire », sinon l'en-tête des colonnes ne se reconnaissait pas) et les formes de compatibilité.
 function normaliserLaLigne(texte: string): string {
-  return texte.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(ESPACES, ' ').toLowerCase().replace(/\s+/g, ' ').trim()
+  return texte.replace(INVISIBLES, '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(ESPACES, ' ').toLowerCase().replace(/\s+/g, ' ').trim()
 }
 
 // ── Les lignes d'une page faite de fragments. ──
@@ -812,18 +819,58 @@ function lignesDuFichier(pages: readonly PageDeTexte[]): LigneDuFichier[] {
   return toutes
 }
 
+/** Le titre et les intitulés nominatifs des colonnes, réduits à leurs lettres (la reconnaissance tolérante, plus bas). */
+const TITRE_EN_LETTRES = 'bordereaudeteletransmission'
+const INTITULES_NOMINATIFS = ['numeroassure', 'nombeneficiaire', 'prescription', 'naissance'] as const
+
 /**
- * LA FORME D'UN BORDEREAU, AU DÉPÔT (lot BOR6, BOR-Q9 (A)) : vrai dès qu'une ligne du fichier, sur n'importe quelle page, EST
- * le titre « Bordereau de Teletransmission », ou CONTIENT l'en-tête des colonnes (« … Numéro Assuré Nom Bénéficiaire
- * Naissance … ») — les deux reconnaissances de la lecture ci-dessous, sous la même normalisation, jamais recopiées. Deux
- * signaux indépendants plutôt qu'un : un titre que pdf.js aurait collé à un autre texte de sa ligne laisse l'en-tête des
- * colonnes, propre à un état nominatif. Aucun autre contrôle (ni le lot, ni les totaux) : un bordereau que la lecture
- * refuserait (mal formé, tronqué) porte les mêmes noms, et se refuse au dépôt de même. Le titre n'est cherché qu'en ligne
- * ENTIÈRE : une facture de logiciel qui vend « l'impression du bordereau de télétransmission » ne se refuse pas
- * (refusDesBordereaux.test.ts mesure les faux positifs). Rend un booléen, jamais une ligne.
+ * Les lettres d'une ligne normalisée, pour la reconnaissance AU DÉPÔT seulement : les dates et les numéros de page d'un pied
+ * ôtés, les confusions ordinaires d'une reconnaissance de caractères ramenées (« 0 » pour « o », « 1 » et « | » pour « l »),
+ * puis tout ce qui n'est pas une lettre (espaces, tirets, deux-points). Un prix ne s'ôte pas : « Bordereau de
+ * télétransmission 5,00 », la ligne d'un éditeur, garde des lettres de trop et ne fait pas le titre.
+ */
+function lettresDeLaLigne(normalisee: string): string {
+  return normalisee.split(' ').filter((j) => !/^\d{2}\/\d{2}\/\d{4}$/.test(j) && !/^\d{1,3}\/\d{1,3}$/.test(j)).join('')
+    .replace(/0/g, 'o').replace(/[1|]/g, 'l').replace(/[^a-z]/g, '')
+}
+
+/**
+ * LA FORME D'UN BORDEREAU, AU DÉPÔT (lot BOR6, BOR-Q9 (A)) : vrai dès qu'une page du fichier porte l'un de ces signaux, chacun
+ * suffisant :
+ *   - une ligne qui EST le titre « Bordereau de Teletransmission », ou qui CONTIENT l'en-tête des colonnes (« … Numéro Assuré
+ *     Nom Bénéficiaire Naissance … ») — les deux reconnaissances de la lecture ci-dessous, sous la même normalisation ;
+ *   - (relecture adverse du 12/12/2026) une ligne dont les LETTRES font le titre (« B0RDEREAU », « Télé-transmission »,
+ *     « Bordereau de Teletransmission 1/3 », une césure conditionnelle), ou deux lignes qui se suivent et le font ensemble (un
+ *     titre coupé) ;
+ *   - (même relecture) les quatre intitulés nominatifs des colonnes — « Numéro Assuré », « Nom Bénéficiaire », « prescription »,
+ *     « Naissance » — dans les lettres de la page, dans n'importe quel ordre et sur n'importe quelles lignes : Textract rend une
+ *     ligne par cellule d'un tableau, et une page dont la reconnaissance a abîmé le titre ne gardait sinon aucun signal.
+ * Aucun autre contrôle (ni le lot, ni les totaux) : un bordereau que la lecture refuserait (mal formé, tronqué) porte les mêmes
+ * noms, et se refuse au dépôt de même. Le titre n'est cherché qu'en ligne ENTIÈRE, aux dates et numéros de page près : une
+ * facture de logiciel qui vend « l'impression du bordereau de télétransmission », ou le bordereau à son prix, ne se refuse pas
+ * (refusDesBordereaux.test.ts et refusDesBordereauxFauxNegatifs.test.ts mesurent les faux positifs). Rend un booléen, jamais
+ * une ligne.
  */
 export function porteLaFormeDUnBordereau(pages: readonly PageDeTexte[]): boolean {
-  return lignesDuFichier(pages).some((l) => l.normalisee === TITRE || l.normalisee.includes(ENTETE_DES_COLONNES))
+  const lignes = lignesDuFichier(pages)
+  if (lignes.some((l) => l.normalisee === TITRE || l.normalisee.includes(ENTETE_DES_COLONNES))) return true
+  const parPage = new Map<number, string[]>()
+  for (const l of lignes) {
+    const lettres = lettresDeLaLigne(l.normalisee)
+    if (lettres === '') continue
+    const page = parPage.get(l.page)
+    if (page === undefined) parPage.set(l.page, [lettres])
+    else page.push(lettres)
+  }
+  for (const lettres of parPage.values()) {
+    for (let i = 0; i < lettres.length; i++) {
+      if (lettres[i] === TITRE_EN_LETTRES) return true
+      if (i + 1 < lettres.length && lettres[i] + lettres[i + 1] === TITRE_EN_LETTRES) return true
+    }
+    const toutes = lettres.join('')
+    if (INTITULES_NOMINATIFS.every((intitule) => toutes.includes(intitule))) return true
+  }
+  return false
 }
 // ── FIN COPIE formeDUnBordereau ──────────────────────────────────────────────────────────────────────────────────────
 
