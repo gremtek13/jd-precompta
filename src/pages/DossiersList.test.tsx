@@ -79,7 +79,7 @@ vi.mock('../lib/supabase', () => ({
             return (faux.porteCreation ? faux.porteCreation.then(repondre) : Promise.resolve(repondre())).then(suite)
           }
           const refus = faux.refus[`${table}|${colonnes}`]
-          if (refus) return Promise.resolve({ data: null, error: { message: refus }, count: null }).then(suite)
+          if (refus) return Promise.resolve({ data: null, error: { message: refus } }).then(suite)
           const toutes = faux.parTable[table] ?? []
           return Promise.resolve({
             data: toutes.slice(debut, fin + 1), error: null, count: toutes.length,

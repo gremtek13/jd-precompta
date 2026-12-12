@@ -60,7 +60,7 @@ vi.mock('../lib/sirene', () => ({
     const net = siret.replace(/\D/g, '')
     sirene.appels.push(net)
     if (net.length !== 14) return null
-    if (sirene.retenues[net]) await sirene.retenues[net]
+    if (net in sirene.retenues) await sirene.retenues[net]
     return sirene.reponses[net] ?? null
   },
 }))

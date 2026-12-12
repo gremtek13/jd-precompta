@@ -175,7 +175,7 @@ async function lireToutesLesLignes(
     const { data, error, count } = await requete.range(debut, debut + TAILLE_PAGE - 1)
     if (error) throw error
     if (count != null) annonce = count
-    lignes.push(...((data ?? []) as Ligne[]))
+    lignes.push(...((data ?? []) as unknown as Ligne[]))
     if (!data || data.length < TAILLE_PAGE) break
   }
 
