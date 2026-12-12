@@ -624,3 +624,61 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     expect(faux.ecritures).toEqual([])
   })
 })
+
+// RELECTURE ADVERSE DU CÂBLAGE (lot 1212-66, 12/12/2026).
+describe('relecture adverse du câblage : la relecture, l’issue d’un geste', () => {
+  async function relacherTout() {
+    for (let i = 0; i < 20 && faux.lecturesEnAttente.length > 0; i++) {
+      await act(async () => { for (const r of faux.lecturesEnAttente.splice(0)) r() })
+    }
+  }
+
+  // « Relire ma caisse » ne passait pas par le même numéro que la lecture de l'effet : relancée, puis l'année changée, la relecture
+  // de l'année quittée revenait APRÈS celle de la nouvelle et l'écrasait — l'écran restait sur « Chargement… », sans recours.
+  it('« Relire ma caisse » puis une autre année : la relecture de l’année quittée n’écrit plus par-dessus', async () => {
+    const droits = faux.droits
+    faux.droits = []
+    render(<MemoryRouter><ClientCaisse /></MemoryRouter>)
+    await screen.findByText(/Ta caisse ne s’affiche pas/)
+    faux.droits = droits
+    faux.retenirLectures = true
+    await act(async () => { fireEvent.click(bouton('Relire ma caisse')) })
+    const relectureDe2026 = faux.lecturesEnAttente.splice(0)
+    expect(relectureDe2026.length).toBeGreaterThan(0)
+    await act(async () => { fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2025' } }) })
+    await relacherTout()
+    await screen.findByText(/Décembre 2025/)
+    await act(async () => { for (const r of relectureDe2026) r() })
+    await relacherTout()
+    expect(screen.queryByText('Chargement…')).toBeNull()
+    expect(screen.getByText(/Décembre 2025/)).toBeTruthy()
+  })
+
+  // Un geste réussi dont la relecture rate (le réseau tombé juste après) : l'écran de l'échec disait « Enregistré : … » en rouge,
+  // sous `role="alert"` — un succès annoncé comme une erreur.
+  it('un geste réussi dont la relecture rate : le succès ne se dit pas comme une erreur', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockImplementation(() => { faux.lecturesCoupees = true; return true })
+    remplir('apport', '2026-11-02', '10')
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    await screen.findByText(/Ta caisse ne s’affiche pas/)
+    expect(faux.ecritures.map((e) => e.nom)).toEqual(['enregistrer_operation_caisse'])
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.getByRole('status').textContent).toMatch(/^Enregistré : /)
+  })
+
+  // La case « Caisse » retirée pendant le geste : la relecture rend « sans caisse », et le refus de la base disparaissait avec le
+  // formulaire — le praticien ne savait pas que sa saisie n'était pas partie.
+  it('la case retirée pendant le geste : le refus reste dit sous la phrase « sans caisse »', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockImplementation(() => {
+      faux.droits = { ...(faux.droits as Record<string, unknown>), caisse: false }
+      return true
+    })
+    faux.refusRpc = 'Accès refusé à la caisse de ce dossier.'
+    remplir('apport', '2026-11-02', '10')
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    await screen.findByText(/Ton cabinet n’a pas ouvert « Ma caisse »/)
+    expect(screen.getByRole('alert').textContent).toMatch(/^Ta saisie n’a pas été enregistrée : /)
+  })
+})

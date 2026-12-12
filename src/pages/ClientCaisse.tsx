@@ -86,10 +86,14 @@ export default function ClientCaisse() {
     if (!dossierId) return
     // La coque remonte l'écran à chaque changement de société (`<Outlet key>`) ; une année changée relit : une réponse arrivée
     // après coup ne s'écrit pas.
+    // La lecture de l'effet prend son numéro comme `relire` (relecture adverse du 12/12/2026, lot 1212-66) : « Relire ma caisse »
+    // relancée puis l'année changée, la relecture de l'année quittée revenait après celle-ci et l'écrasait — « Chargement… »
+    // pour toujours. Le numéro le plus récent seul écrit, quel que soit celui des deux chemins qui l'a pris.
     let annule = false
-    lireLaCaisseDuClient(dossierId, annee, anneeEnCours).then((l) => { if (!annule) setLecture(l) })
+    const courante = commencerRelire()
+    lireLaCaisseDuClient(dossierId, annee, anneeEnCours).then((l) => { if (!annule && courante()) setLecture(l) })
     return () => { annule = true }
-  }, [dossierId, annee, anneeEnCours])
+  }, [dossierId, annee, anneeEnCours, commencerRelire])
 
   // Le jour de dépôt des pièces que ses paiements citent : lu après les opérations, gardé avec la société lue.
   const [depots, setDepots] = useState<DepotsDesPieces | null>(null)
@@ -269,6 +273,13 @@ export default function ClientCaisse() {
   const prefixeDuMois = `${annee}-${String(moisAffiche).padStart(2, '0')}`
   const finDuMois = `${prefixeDuMois}-31`
 
+  // L'issue du dernier geste, sous son genre, dite dans chacun des trois états de la lecture qui le suit.
+  const issueDuGeste = message && (
+    <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
+      {message.texte}
+    </p>
+  )
+
   return (
     <>
       <div className="topbar"><h1>Ma caisse</h1></div>
@@ -307,16 +318,21 @@ export default function ClientCaisse() {
         <>
           <p className="error-text" title={scinderLeMotif(lue.motif).technique ?? undefined}>Ta caisse ne s’affiche pas : {scinderLeMotif(lue.motif).phrase}. Sans elle, rien ne t’est montré ni proposé. Relis ta caisse ; si elle ne s’affiche toujours pas, recharge la page.</p>
           {/* Relire sans recharger (relecture adverse du 12/12/2026) : recharger perdait les lignes du mois tapées, et le message
-              du geste qui vient d'échouer — une connexion coupée rate aussi la relecture qui le suit — restait dit ici. */}
-          {message && <p className="error-text" role="alert">{message.texte}</p>}
+              du geste qui vient d'échouer — une connexion coupée rate aussi la relecture qui le suit — restait dit ici ; celui
+              d'un geste réussi aussi, sous son genre (il se disait en rouge, comme une erreur). */}
+          {issueDuGeste}
           <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={() => { void relire() }}>
             Relire ma caisse
           </button>
         </>
       ) : lue.etat === 'sans_caisse' ? (
-        <p className="muted">
-          Ton cabinet n’a pas ouvert « Ma caisse » dans ton espace pour cette société : demande-lui de l’ouvrir.
-        </p>
+        <>
+          <p className="muted">
+            Ton cabinet n’a pas ouvert « Ma caisse » dans ton espace pour cette société : demande-lui de l’ouvrir.
+          </p>
+          {/* La case retirée pendant un geste : la relecture rend « sans caisse », et l'issue du geste reste dite. */}
+          {issueDuGeste}
+        </>
       ) : (
         <>
           <BandeauLecturePartielle
@@ -354,11 +370,7 @@ export default function ClientCaisse() {
               depots={depotsLus}
             />
           )}
-          {message && (
-            <p className={message.genre === 'erreur' ? 'error-text' : 'muted'} role={message.genre === 'erreur' ? 'alert' : 'status'}>
-              {message.texte}
-            </p>
-          )}
+          {issueDuGeste}
           {gestes && entiere && (
             <div className="card" style={{ marginTop: 16 }}>
               <h3 style={{ marginTop: 0 }}>{remplace == null ? 'Saisir dans ta caisse' : 'Corriger ta saisie'}</h3>
