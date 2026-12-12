@@ -49,6 +49,26 @@ describe('l’inventaire d’un dossier', () => {
     for (const x of f) expect(x.nom).not.toMatch(/Dupont|Martin|ticket|1787/)
   })
 
+  // Relecture adverse du 12/12/2026 : depuis PATIENT-Q2 (A), l'original XML d'une facture reçue par plateforme est rangé en texte,
+  // sous une clé en `.txt` ; le pack le rend en `.xml` (son `nom_fichier`), la copie le rendait en `.txt`.
+  it('prend l’extension du nom déposé quand elle est lisible, comme le pack, jamais le nom lui-même ; sinon celle du chemin', () => {
+    const p = { date_piece: '2026-01-02', created_at: '2026-01-02T08:00:00Z', storage_hash: null, lisible_path: null }
+    const f = inventaireDuDossier({
+      dossierId: 'x',
+      pieces: [
+        { ...p, id: P1, storage_path: 'x/1787-0123456789abcdef0123456789abcdef.txt', nom_fichier: 'Facture Dupont Jeanne F-12.XML' },
+        { ...p, id: P2, storage_path: 'x/1788-0123456789abcdef0123456789abcdef.pdf', nom_fichier: 'scan' },
+        { ...p, id: 'abababab-0000-4000-8000-000000000009', storage_path: 'x/1789-a.pdf', nom_fichier: 'y.pdf:secret*?' },
+      ],
+      documents: [{ id: D1, created_at: '2026-05-31T23:30:00Z', storage_path: 'x/1790-b.txt', storage_hash: null, nom_fichier: 'avis.csv' }],
+      originaux: [], documentsDuCabinet: [],
+    })
+    expect(f.map((x) => x.nom)).toEqual([
+      'pieces/20260102-aaaaaaaa.xml', 'pieces/20260102-abababab.pdf', 'pieces/20260102-bbbbbbbb.pdf', 'documents/20260601-cccccccc.csv',
+    ])
+    for (const x of f) expect(x.nom).not.toMatch(/Dupont|scan|secret|avis/)
+  })
+
   it('deux pièces de même référence se distinguent par un rang', () => {
     const p = { date_piece: '2026-01-02', created_at: '2026-01-02T08:00:00Z', storage_path: 'x/a.pdf', storage_hash: 'a'.repeat(64), lisible_path: null }
     const f = inventaireDuDossier({ dossierId: 'x', pieces: [{ ...p, id: P1 }, { ...p, id: P2 }], documents: [], originaux: [], documentsDuCabinet: [] })

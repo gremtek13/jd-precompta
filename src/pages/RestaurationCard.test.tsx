@@ -21,6 +21,8 @@ const faux = vi.hoisted(() => ({
   sauvegarde: null as unknown,
   resultat: null as unknown,
   ecarts: [] as unknown[],
+  // Ce que la relecture du dossier restauré lève (une connexion coupée) : la restauration, elle, est écrite.
+  erreurDeRelecture: null as unknown,
   restaurations: 0,
   // RESTAU-Q2 : ce que la restauration lève, et les retraits demandés (le second, s'il y en a un, resterait en attente).
   erreur: null as unknown,
@@ -36,7 +38,10 @@ vi.mock('../lib/sauvegardeDonnees', () => ({
     if (faux.erreur) throw faux.erreur
     return faux.resultat
   },
-  verifierRestauration: async () => faux.ecarts,
+  verifierRestauration: async () => {
+    if (faux.erreurDeRelecture) throw faux.erreurDeRelecture
+    return faux.ecarts
+  },
   retirerDossierPartiel: (partiel: unknown) => {
     faux.retraits.push(partiel)
     return new Promise<void>((resoudre, rejeter) => {
@@ -76,6 +81,7 @@ beforeEach(() => {
     { chemin: CB, empreinte: 'b'.repeat(64), issue: 'non_redepose', explication: explicationDuDepotEchoue('permission refusée') },
   ])
   faux.ecarts = []
+  faux.erreurDeRelecture = null
   faux.restaurations = 0
   faux.erreur = null
   faux.retraits = []
@@ -134,6 +140,22 @@ describe('la carte de la restauration et les logos des factures', () => {
     expect(screen.getByText(/^Restauration vérifiée/)).toBeTruthy()
   })
 
+  // Relecture adverse du 12/12/2026 : la relecture coupée par le réseau se disait « La restauration a échoué » (le message du
+  // moteur, ou sa phrase française) alors que toutes les lignes étaient écrites ; un nouvel essai aurait été refusé.
+  it('la relecture coupée par le réseau : la restauration se dit écrite, le dossier en base, jamais « a échoué » ni l’anglais', async () => {
+    faux.erreurDeRelecture = { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }
+    render(<RestaurationCard />)
+    await choisir()
+    await restaurer()
+    const texte = document.querySelector('.error-text')?.textContent ?? ''
+    expect(texte).toMatch(/^Restauration écrite \(3 lignes réinsérées\), mais sa relecture n’a pas pu se faire : la connexion à internet s’est coupée/i)
+    expect(texte).toContain('Le dossier « Atelier fictif » est en base : ne relancez pas la restauration')
+    expect(texte).not.toMatch(/Failed to fetch|a échoué/)
+    expect(screen.queryByText(/^Restauration vérifiée/)).toBeNull()
+    // Le bilan des logos reste dit : les dépôts ont eu lieu.
+    expect(screen.getByRole('list', { name: 'Bilan des logos des factures' })).toBeTruthy()
+  })
+
   it('un fichier qui n’est pas revenu : le bilan le dit, ET la relecture dit la restauration incomplète', async () => {
     faux.ecarts = [{ table: 'ventes', motif: 'fichier_absent', identite: CB }] satisfies EcartRestauration[]
     render(<RestaurationCard />)
@@ -142,6 +164,15 @@ describe('la carte de la restauration et les logos des factures', () => {
     expect(await screen.findByRole('list', { name: 'Bilan des logos des factures' })).toBeTruthy()
     expect(screen.getByText(/^Restauration terminée mais INCOMPLÈTE : 1 écart à la relecture\. ventes fichier_absent/)).toBeTruthy()
     expect(screen.queryByText(/^Restauration vérifiée/)).toBeNull()
+  })
+
+  // Relecture adverse du 12/12/2026 : la restauration écrit des milliers de lignes ; deux clics du même rendu n'en lancent qu'une.
+  it('deux clics dans le même act sur « Restaurer » : une seule restauration', async () => {
+    render(<RestaurationCard />)
+    await choisir()
+    const bouton = screen.getByRole('button', { name: /^Restaurer « Atelier fictif »/ })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(faux.restaurations).toBe(1)
   })
 
   it('un nouveau fichier choisi efface le bilan d’avant', async () => {

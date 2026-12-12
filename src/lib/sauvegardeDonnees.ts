@@ -450,6 +450,12 @@ export function lotsDEcriture(lignes: Record<string, unknown>[]): Record<string,
   return lots
 }
 
+// Le motif d'une lecture faite pendant une restauration, sans les mots de la sauvegarde que `lireToutesLesLignes` porte
+// (« Sauvegarde refusée : … — relancer la sauvegarde. ») : ce n'est pas une sauvegarde qui se refuse ici.
+function motifDUneLectureALaRestauration(e: unknown): string {
+  return messageErreur(e, 'la base n’a pas répondu').replace(/^Sauvegarde refusée : /, '').replace(/ — relancer la sauvegarde\.$/, '.')
+}
+
 async function ecrireParLots(table: string, lignes: Ligne[]): Promise<void> {
   for (const lot of lotsDEcriture(lignes)) {
     const { error } = await supabase.from(table).insert(lot)
@@ -567,7 +573,7 @@ export async function restaurerSauvegarde(
     try {
       lecture = { lue: true, lignes: await lireToutesLesLignes('categories', '*', (r) => r.is('dossier_id', null)) }
     } catch (e) {
-      lecture = { lue: false, raison: messageErreur(e, 'la base n’a pas répondu').replace(/^Sauvegarde refusée : /, '') }
+      lecture = { lue: false, raison: motifDUneLectureALaRestauration(e) }
     }
     refus.push(...refusDesCategoriesCommunes(communesSauvegardees, lecture))
   }
@@ -611,7 +617,14 @@ export async function restaurerSauvegarde(
       let aEcrire = etape.lignes
       let partageesEcritesDeLEtape = 0
       if (partagees.length > 0) {
-        const dejaEnBase = await lireToutesLesLignes(etape.table, '*', (r) => r.is('dossier_id', null))
+        // Une lecture coupée ou partielle des lignes communes NOMME l'étape où la restauration s'arrête (relecture adverse du
+        // 12/12/2026) : l'erreur de la base partait seule, sans la table, et l'écran ne disait pas où elle s'était arrêtée.
+        let dejaEnBase: Ligne[]
+        try {
+          dejaEnBase = await lireToutesLesLignes(etape.table, '*', (r) => r.is('dossier_id', null))
+        } catch (e) {
+          throw new Error(`Restauration interrompue sur « ${etape.table} », à la lecture des lignes communes déjà en base : ${motifDUneLectureALaRestauration(e)}`)
+        }
         const presentes = new Set(dejaEnBase.map((l) => identiteLigne(etape.table, l)))
         const conservees = partagees.filter((l) => presentes.has(identiteLigne(etape.table, l)))
         resultat.partageesConservees += conservees.length

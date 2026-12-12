@@ -119,6 +119,22 @@ describe('écriture et relecture d’une sauvegarde', () => {
     await expect(lireSauvegarde('[]')).rejects.toThrow(/manifeste ou son contenu/)
   })
 
+  // Relecture adverse du 12/12/2026 : l'empreinte ne couvre que le contenu ; un manifeste sans `comptes` passait la lecture et
+  // faisait tomber l'écran de la restauration (`m.comptes.obligatoires`) sur une erreur de JavaScript.
+  it('refuse, en le disant, un manifeste ou un contenu mal formé, que l’empreinte ne couvre pas', async () => {
+    const sansComptes = sauvegarde()
+    delete (sansComptes.manifeste as Partial<Manifeste>).comptes
+    await expect(lireSauvegarde(await serialiserSauvegarde(sansComptes)))
+      .rejects.toThrow(/^Ce fichier n'est pas une sauvegarde lisible : son manifeste ou son contenu est mal formé \(« comptes »\)/)
+    const datesEtListes = sauvegarde()
+    datesEtListes.manifeste = { ...manifeste({ faiteLe: 'hier' }), horsPerimetre: 'rien' } as unknown as Manifeste
+    await expect(lireSauvegarde(await serialiserSauvegarde(datesEtListes))).rejects.toThrow(/« faiteLe », « horsPerimetre »/)
+    // Une chaîne de même longueur que le compte annoncé passait le contrôle des comptes.
+    const chaine = sauvegarde()
+    chaine.contenu.pieces = 'ab' as unknown as Record<string, unknown>[]
+    await expect(lireSauvegarde(await serialiserSauvegarde(chaine))).rejects.toThrow(/la table « pieces » du contenu/)
+  })
+
   it('refuse une sauvegarde dont le manifeste ment sur ce qu’elle contient', async () => {
     // L'empreinte dit que le contenu est celui qu'on a écrit ; le manifeste dit ce qu'on CROYAIT
     // écrire. Une version fautive de l'export les ferait diverger — avec une empreinte parfaite.

@@ -72,11 +72,11 @@ function partielle(quoi: string, motif: string | null): LecturePartielle {
 
 async function lireLesSources(dossierId: string) {
   const lecturePieces = await lireTout<PieceDeLaCopie>((debut, fin) =>
-    supabase.from('pieces').select('id, date_piece, created_at, storage_path, storage_hash, lisible_path', { count: 'exact' })
+    supabase.from('pieces').select('id, date_piece, created_at, storage_path, storage_hash, lisible_path, nom_fichier', { count: 'exact' })
       .eq('dossier_id', dossierId).order('id').range(debut, fin))
   if (!lecturePieces.complete) throw partielle('les pièces', lecturePieces.motif)
   const lectureDocuments = await lireTout<DocumentDeLaCopie>((debut, fin) =>
-    supabase.from('documents_divers').select('id, created_at, storage_path, storage_hash', { count: 'exact' })
+    supabase.from('documents_divers').select('id, created_at, storage_path, storage_hash, nom_fichier', { count: 'exact' })
       .eq('dossier_id', dossierId).order('id').range(debut, fin))
   if (!lectureDocuments.complete) throw partielle('les documents', lectureDocuments.motif)
   const originaux: OriginalDeLaCopie[] = []

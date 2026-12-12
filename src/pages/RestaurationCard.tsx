@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent } from 'react'
 import { restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, type SauvegardeDossier } from '../lib/sauvegardeDonnees'
 import {
   LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, avisDuDossierPartiel, descriptionDuRetrait, dossierPartielDe, horsPerimetreAAfficher,
-  messageApresRetrait, nomDuDossierPartiel, type DossierPartiel,
+  messageApresRetrait, nomDuDossierPartiel, relectureImpossible, type DossierPartiel,
 } from '../lib/restaurationInterrompue'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import { lireSauvegarde } from '../lib/sauvegardeFichier'
@@ -78,7 +78,16 @@ export default function RestaurationCard() {
       const ecrites = Object.values(bilan.lignesParTable).reduce((s, n) => s + n, 0)
       // Le verdict ne vient pas du compteur d'écriture mais d'une RELECTURE du dossier restauré :
       // un compteur ne mesure que ce que le code croit avoir fait.
-      const ecarts = await verifierRestauration(sauvegarde)
+      // Une relecture qui échoue (une connexion coupée, une table lue en partie) ne dit pas « la restauration a échoué » : toutes
+      // les lignes sont écrites et le dossier est en base ; un nouvel essai serait refusé. Elle se dit à part (relecture adverse
+      // du 12/12/2026), le dossier nommé, et ce qu'il reste à faire.
+      let ecarts: Awaited<ReturnType<typeof verifierRestauration>>
+      try {
+        ecarts = await verifierRestauration(sauvegarde)
+      } catch (err) {
+        setErreur(relectureImpossible(sauvegarde.manifeste.dossierNom || sauvegarde.manifeste.dossierId, ecrites, messageErreur(err, 'raison inconnue')))
+        return
+      }
       setResultat(
         ecarts.length === 0
           ? `Restauration vérifiée : ${accorderLeGroupe(ecrites, 'ligne[s] réinsérée[s]')}, ${accorderLeGroupe(bilan.partageesConservees, 'ligne[s] partagée[s] déjà présente[s] laissée[s] telle[s] quelle[s]')}, ${accorderLeGroupe(bilan.liensReposes, 'lien[s] reposé[s]')}. La relecture du dossier correspond exactement à la sauvegarde.`

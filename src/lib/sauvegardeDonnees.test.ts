@@ -23,6 +23,9 @@ const base = {
   // Faire échouer UNE table et pas toutes : une erreur globale n'atteint jamais la lecture des
   // tables, la première requête sur `dossiers` s'arrêtant avant.
   erreurParTable: {} as Record<string, Error>,
+  // Une LECTURE d'une table qui échoue après `apres` lectures réussies (une connexion coupée en cours de route) ; ni les
+  // écritures ni les lectures d'avant ne la voient.
+  erreurDeLecture: {} as Record<string, { apres: number; erreur: unknown }>,
   // Les valeurs par défaut que la BASE donne aux colonnes qu'une insertion ne nomme pas (une sauvegarde d'avant une
   // migration qui ajoute des colonnes ne les porte pas) : sans elles, le faux client ne pourrait pas dire ce qu'une
   // telle ligne devient une fois écrite. Une colonne qu'un lot NOMME et qu'une de ses lignes omet ne les reçoit pas,
@@ -81,6 +84,8 @@ function constructeur(table: string) {
   const executer = (debut: number, fin: number) => {
     const erreur = base.erreurParTable[table] ?? base.erreur
     if (erreur) return Promise.resolve({ data: null, error: erreur, count: null })
+    const coupure = base.erreurDeLecture[table]
+    if (coupure && coupure.apres-- <= 0) return Promise.resolve({ data: null, error: coupure.erreur, count: null })
     journal.push({ table, filtres: [...filtres], tri: [...tri] })
     let lignes = base.tables[table] ?? []
     for (const f of filtres) lignes = appliquerFiltre(lignes, f)
@@ -249,6 +254,7 @@ beforeEach(() => {
   base.sansCompte = new Set()
   base.erreur = null
   base.erreurParTable = {}
+  base.erreurDeLecture = {}
   base.defauts = {}
   base.generees = {}
   base.suppressionMuette = false
@@ -1060,6 +1066,23 @@ describe('restauration', () => {
     expect(dossierPartielDe(erreur)).toEqual({
       id: DOSSIER, nom: 'Cabinet Martin', lignesEcrites: { dossiers: 1, categories: 1 }, partageesEcrites: 1,
     })
+  })
+
+  // Relecture adverse du 12/12/2026 : la lecture des lignes communes, coupée par le réseau après la création du dossier, partait
+  // sans le nom de sa table ; l'écran ne disait pas où la restauration s'était arrêtée.
+  it('une lecture des lignes communes coupée après la création du dossier nomme sa table, en français', async () => {
+    base.tables.categories = [{ id: 'c1', dossier_id: null, nom: 'Honoraires' }]
+    base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER, categorie_id: 'c1' }]
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    baseVide()
+    // La première lecture (les communes jugées avant toute écriture) passe ; la seconde, à l'étape des catégories, est coupée.
+    base.erreurDeLecture.categories = { apres: 1, erreur: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' } }
+
+    const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
+    expect(erreur).toBeInstanceOf(RestaurationInterrompue)
+    expect((erreur as Error).message).toMatch(/^Restauration interrompue sur « categories », à la lecture des lignes communes déjà en base : la connexion à internet s’est coupée/i)
+    expect((erreur as Error).message).not.toMatch(/Failed to fetch/)
+    expect(dossierPartielDe(erreur)).toMatchObject({ id: DOSSIER, lignesEcrites: { dossiers: 1 } })
   })
 
   it('un refus d’avant la première écriture ne désigne aucun dossier : celui qui existe déjà n’est pas le sien', async () => {

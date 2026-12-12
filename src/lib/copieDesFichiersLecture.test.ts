@@ -21,13 +21,16 @@ const monde = vi.hoisted(() => ({
 vi.mock('./supabase', () => {
   function requete(table: string) {
     const filtres: [string, unknown][] = []
+    // Les colonnes nommées par la lecture, et elles seules : une colonne que l'inventaire lit sans la demander se voit.
+    let colonnes: string[] | null = null
     const r = {
-      select: () => r,
+      select: (liste?: string) => { colonnes = liste && liste !== '*' ? liste.split(',').map((c) => c.trim()) : null; return r },
       eq: (col: string, val: unknown) => { filtres.push([col, val]); return r },
       order: () => r,
       range: (debut: number, fin: number) => {
         const lignes = (monde.tables[table] ?? []).filter((l) => filtres.every(([c, v]) => (l as Record<string, unknown>)[c] === v))
-        const tranche = lignes.slice(debut, fin + 1)
+        const tranche = lignes.slice(debut, fin + 1).map((l) => (colonnes === null ? l
+          : Object.fromEntries(Object.entries(l as Record<string, unknown>).filter(([c]) => colonnes!.includes(c)))))
         if (monde.refusee === table) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null })
         // Une lecture partielle : la base annonce une ligne de plus qu'elle n'en rend.
         return Promise.resolve({ data: tranche, error: null, count: lignes.length + (monde.partielle === table ? 1 : 0) })
@@ -154,6 +157,18 @@ describe('la copie des fichiers d’un cabinet', () => {
       p_copie_id: COPIE, p_cabinet_id: CAB, p_nb_dossiers: 2, p_nb_fichiers: 2, p_nb_verifies: 0, p_nb_ecarts: 0, p_nb_manquants: 1,
       p_octets: new TextEncoder().encode('pièce').length, p_empreinte_du_manifeste: await sha256Hex(new TextEncoder().encode(manifeste)),
     })
+  })
+
+  // Relecture adverse du 12/12/2026 : l'original XML d'une facture reçue par plateforme, rangé en texte sous une clé en `.txt`
+  // (PATIENT-Q2 (A)), sort en `.xml` comme du pack ; la lecture demande `nom_fichier`, jamais le nom n'entre au ZIP.
+  it('l’original XML rangé sous une clé en .txt sort en .xml : la lecture demande le nom déposé, pour son extension seule', async () => {
+    monde.fichiers[`${DA}/3-0123456789abcdef.txt`] = '<Invoice/>'
+    monde.tables.pieces.push({ id: 'p3', dossier_id: DA, date_piece: '2026-02-03', created_at: '2026-02-03T09:00:00Z', storage_path: `${DA}/3-0123456789abcdef.txt`, storage_hash: null, lisible_path: null, nom_fichier: 'Facture Dupont F-12.xml' })
+    const { zip, dep } = dependances()
+    expect((await copierLesFichiersDuCabinet(CAB, dep)).ok).toBe(true)
+    const noms = Object.keys((await JSZip.loadAsync(zip(), { checkCRC32: true })).files).sort()
+    expect(noms).toContain('SANS_SIREN-aaaaaaaa/pieces/20260203-p3.xml')
+    for (const nom of noms.filter((n) => n !== NOM_DU_MANIFESTE)) expect(nom).not.toMatch(/Dupont|\.txt$/)
   })
 
   it('un refus de la base se dit, le ZIP parti', async () => {

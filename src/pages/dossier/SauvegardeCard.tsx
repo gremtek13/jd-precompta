@@ -3,7 +3,8 @@ import { exporterDossier, telechargerSauvegarde, type SauvegardeDossier } from '
 import { phraseDesLogosManquants } from '../../lib/sauvegardeLogos'
 import { messageErreur } from '../../lib/messageErreur'
 import type { SauvegardeDeLOnglet } from '../../lib/avantLaSuppression'
-import { raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
+import { ATTESTATION_COUPEE, raisonDeNePasAttester, type Attestation } from '../../lib/sauvegardesTelechargees'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { attesterLaSauvegardeDuDossier } from '../../lib/sauvegardesTelechargeesLecture'
 import { accorderLeGroupe } from '../../lib/pluriel'
 import {
@@ -146,7 +147,10 @@ export default function SauvegardeCard({ dossierId, dossierNom, auteur, onSauveg
               Sa date est gardée en base : la confirmation d’une suppression de ce dossier la rappellera.
             </p>
           )}
-          {attestation?.etat === 'refusee' && (
+          {attestation?.etat === 'refusee' && estUneCoupureDuReseau(attestation.message) && (
+            <p className="alerte-tva" data-testid="attestation-de-la-sauvegarde">{ATTESTATION_COUPEE}</p>
+          )}
+          {attestation?.etat === 'refusee' && !estUneCoupureDuReseau(attestation.message) && (
             <p className="error-text" data-testid="attestation-de-la-sauvegarde">
               La sauvegarde est téléchargée, mais sa date n’a pas pu être gardée en base : {attestation.message} La confirmation
               d’une suppression ne la rappellera que depuis cet onglet.

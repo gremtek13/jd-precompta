@@ -20,7 +20,8 @@ vi.mock('../lib/copieDesFichiersLecture', () => appels)
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ estChef: etat.estChef, monCabinetId: 'cab-1' }) }))
 
 import CopieDesFichiers, { LIBELLE_COPIER, LIBELLE_MANIFESTE, LIBELLE_MESURER } from './CopieDesFichiers'
-import { PHRASE_SANS_DOSSIER, PLAFOND_EN_MEMOIRE } from '../lib/copieDesFichiers'
+import { ATTESTATION_COUPEE, ENREGISTREMENT_COUPE, PHRASE_SANS_DOSSIER, PLAFOND_EN_MEMOIRE } from '../lib/copieDesFichiers'
+import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 import { signalerMajDossiers } from '../lib/signalDesDossiers'
 
 const EN_ATTENTE = {
@@ -90,6 +91,29 @@ describe('la carte de la copie des fichiers', () => {
     expect(await screen.findByText(/1 écart d’empreinte et 0 fichier manquant/)).toBeTruthy()
     expect(screen.getByText('A : 3 fichier(s)')).toBeTruthy()
     expect(screen.getByText(/recharger son MANIFESTE.txt : la copie ne compte qu’alors/)).toBeTruthy()
+  })
+
+  // Relecture adverse du 12/12/2026 : la réponse de l'enregistrement, ou de l'attestation, perdue par une connexion coupée se
+  // disait « la copie ne s’est pas enregistrée : » suivi de « un enregistrement a peut-être abouti » ; l'issue est inconnue.
+  it('l’enregistrement coupé par le réseau : l’issue inconnue, jamais « ne s’est pas enregistrée »', async () => {
+    appels.copierLesFichiersDuCabinet.mockResolvedValue({ ok: true, bilan: {
+      copieId: EN_ATTENTE.id, dossiers: 1, fichiers: 3, verifies: 3, ecarts: 0, nonVerifies: 0, manquants: 0, octets: 10, octetsDuZip: 400,
+      repartition: ['A : 3 fichier(s)'], enregistrementRefuse: COUPURE_AVANT_LA_REPONSE,
+    } })
+    render(<CopieDesFichiers />)
+    fireEvent.click(await screen.findByRole('button', { name: LIBELLE_MESURER }))
+    fireEvent.click(await screen.findByRole('button', { name: LIBELLE_COPIER }))
+    expect(await screen.findByText(ENREGISTREMENT_COUPE)).toBeTruthy()
+    expect(screen.queryByText(/ne s’est pas enregistrée/)).toBeNull()
+  })
+
+  it('l’attestation coupée par le réseau : l’issue inconnue, dite', async () => {
+    appels.lireLesCopiesDuCabinet.mockResolvedValue({ lue: true, derniere: EN_ATTENTE, derniereComplete: null })
+    appels.attesterLaCopie.mockResolvedValue({ ok: false, message: COUPURE_AVANT_LA_REPONSE })
+    render(<CopieDesFichiers />)
+    const champ = await screen.findByLabelText(LIBELLE_MANIFESTE)
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File(['x'], 'MANIFESTE.txt', { type: 'text/plain' })] } }) })
+    expect((await screen.findByRole('alert')).textContent).toBe(ATTESTATION_COUPEE)
   })
 
   it('le manifeste rechargé : attesté sous verrou, le refus dit', async () => {

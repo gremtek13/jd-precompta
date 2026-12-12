@@ -1,8 +1,9 @@
 import { telechargerLeBlob } from '../lib/telechargement'
 import { useCallback, useEffect, useRef, useState, type ChangeEvent } from 'react'
 import { useAuth } from '../context/AuthContext'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import {
-  COPIE_DES_FICHIERS_PREVUE, copieAAttester, nomDuZipDeLaCopie, PLAFOND_EN_MEMOIRE, rappelDeLaCopie, type DossiersDuCabinet,
+  ATTESTATION_COUPEE, COPIE_DES_FICHIERS_PREVUE, ENREGISTREMENT_COUPE, copieAAttester, nomDuZipDeLaCopie, PLAFOND_EN_MEMOIRE, rappelDeLaCopie, type DossiersDuCabinet,
   type LectureDesCopies,
 } from '../lib/copieDesFichiers'
 import {
@@ -270,12 +271,18 @@ export default function CopieDesFichiers({ className }: { className?: string }) 
               </p>
             )}
             <ul>{issue.bilan.repartition.map((d) => <li key={d}>{d}</li>)}</ul>
-            {issue.bilan.enregistrementRefuse
+            {issue.bilan.enregistrementRefuse && estUneCoupureDuReseau(issue.bilan.enregistrementRefuse)
+              ? <p role="alert">{ENREGISTREMENT_COUPE}</p>
+              : issue.bilan.enregistrementRefuse
               ? <p role="alert">Le ZIP est parti, mais la copie ne s’est pas enregistrée : {issue.bilan.enregistrementRefuse}</p>
               : <p>Reste à ranger le ZIP sur un disque ou un espace du cabinet, puis à recharger son MANIFESTE.txt : la copie ne compte qu’alors.</p>}
           </div>
         )}
-        {attestation && !attestation.issue.ok && <p className="avis-rib-texte" role="alert">{attestation.issue.message}</p>}
+        {attestation && !attestation.issue.ok && (
+          <p className="avis-rib-texte" role="alert">
+            {estUneCoupureDuReseau(attestation.issue.message) ? ATTESTATION_COUPEE : attestation.issue.message}
+          </p>
+        )}
         {attestation && attestation.issue.ok && (attestation.ecarts > 0 || attestation.manquants > 0
           ? <p className="avis-rib-texte" role="alert">
             Manifeste reconnu : la copie est attestée, mais elle avait {accorder(attestation.ecarts, 'écart')} et{' '}
