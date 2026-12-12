@@ -75,6 +75,14 @@ describe('« Mes lettres de mission »', () => {
     expect(document.body.textContent).not.toMatch(/Load failed/)
   })
 
+  it('un montant d’honoraires ne se coupe pas en fin de ligne : les espaces insécables de formatMoney', async () => {
+    faux.lecture = lue([lettre()])
+    render(<ClientLettresDeMission />)
+    const ligne = await screen.findByText(/^Tenue trimestrielle :/)
+    expect(ligne.textContent).toContain('4\u202f321,98\u00a0€\u00a0HT')
+    expect(ligne.textContent).not.toMatch(/\d \d|€ HT/)
+  })
+
   it('le vide d’une valeur lue entière', async () => {
     faux.lecture = lue([])
     render(<ClientLettresDeMission />)

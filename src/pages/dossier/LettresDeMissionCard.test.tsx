@@ -21,6 +21,8 @@ const etat = vi.hoisted(() => ({
   missions: null as LectureDesMissions | null,
   appels: [] as [string, unknown[]][],
   lectures: 0,
+  // L'issue que rendent les gestes (réussie d'emblée ; une coupure se règle par test).
+  issue: { ok: true } as { ok: true } | { ok: false; message: string; coupe: boolean },
 }))
 
 vi.mock('../../lib/lettresDeMission', async (original) => {
@@ -32,7 +34,7 @@ vi.mock('../../lib/lettresDeMission', async (original) => {
   }
 })
 vi.mock('../../lib/lettresDeMissionLecture', () => {
-  const geste = (nom: string) => async (...args: unknown[]) => { etat.appels.push([nom, args]); return { ok: true } }
+  const geste = (nom: string) => async (...args: unknown[]) => { etat.appels.push([nom, args]); return etat.issue }
   return {
     useLettresDuCabinet: (_d: string, _a: boolean, relecture: number) => { etat.lectures = relecture; return etat.lecture },
     useMissionsDuClient: () => etat.missions,
@@ -76,7 +78,7 @@ const lue = (p: Partial<Extract<LectureDesLettres, { etat: 'lue' }>> = {}): Lect
   identiteDuCabinet: { siret: '11111111111111', adresse: '2 rue fictive' }, ...p,
 })
 
-beforeEach(() => { etat.leve = true; etat.continuation = false; etat.lecture = lue(); etat.missions = null; etat.appels = []; etat.lectures = 0 })
+beforeEach(() => { etat.leve = true; etat.continuation = false; etat.lecture = lue(); etat.missions = null; etat.appels = []; etat.lectures = 0; etat.issue = { ok: true } })
 afterEach(() => { vi.restoreAllMocks() })
 
 describe('la carte des lettres de mission', () => {
@@ -349,5 +351,78 @@ describe('les missions en vigueur, dans le dossier d’un client', () => {
     expect(items[1]).toContain('Proposée')
     expect(items[1]).toContain('en attente de sa réponse')
     expect(container.textContent).not.toContain('€')
+  })
+})
+
+// UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026). Une création partie sans réponse a peut-être écrit : un modèle ou
+// une lettre de plus ne s'efface jamais (retirés, ils restent). La carte le dit en français, relit, et retient l'enregistrement de la
+// même saisie tant que la fenêtre reste ouverte ; la fermer et la rouvrir rend le geste. Un refus rendu ne retient rien.
+describe('une création partie sans réponse', () => {
+  const COUPURE = 'La connexion à internet s’est coupée avant la réponse : le modèle est peut-être enregistré. Relisez la liste une fois le réseau revenu, avant de recommencer.'
+
+  const remplirLeModele = () => {
+    fireEvent.click(screen.getByRole('button', { name: 'Nouveau modèle' }))
+    fireEvent.change(screen.getByLabelText('Titre'), { target: { value: 'Modèle 2027' } })
+    fireEvent.change(screen.getByLabelText(/^Conditions générales/), { target: { value: 'Règles de l’Ordre.' } })
+    fireEvent.change(screen.getByLabelText(/^Tenue de la comptabilité/), { target: { value: 'Tenir les comptes.' } })
+  }
+
+  it('un nouveau modèle coupé : la phrase dite, la liste relue, le second enregistrement retenu tant que la saisie reste ouverte', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    etat.issue = { ok: false, message: COUPURE, coupe: true }
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    remplirLeModele()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le modèle' })) })
+    expect(screen.getByRole('alert').textContent).toBe(COUPURE)
+    expect(etat.lectures).toBe(1)
+    const enregistrer = screen.getByRole('button', { name: 'Enregistrer le modèle' }) as HTMLButtonElement
+    expect(enregistrer.disabled).toBe(true)
+    expect(screen.getByText(/est peut-être déjà enregistré/)).toBeTruthy()
+    await act(async () => { fireEvent.submit(enregistrer.closest('form')!) })
+    expect(etat.appels).toHaveLength(1)
+    // Fermée puis rouverte : une saisie neuve, le geste rendu.
+    etat.issue = { ok: true }
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    remplirLeModele()
+    expect((screen.getByRole('button', { name: 'Enregistrer le modèle' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('une nouvelle lettre coupée : retenue de même ; un refus rendu ne retient rien', async () => {
+    etat.issue = { ok: false, message: 'La base a refusé.', coupe: false }
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    fireEvent.click(screen.getByRole('button', { name: 'Nouvelle lettre' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect((screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement).disabled).toBe(false)
+    etat.issue = { ok: false, message: 'coupée', coupe: true }
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect((screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/est peut-être déjà enregistré/)).toBeTruthy()
+    expect(etat.appels).toHaveLength(2)
+  })
+
+  it('la réécriture d’un brouillon lu n’est pas retenue : la base refuse d’elle-même une version dépassée', async () => {
+    etat.issue = { ok: false, message: 'coupée', coupe: true }
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' })) })
+    expect((screen.getByRole('button', { name: 'Enregistrer le brouillon' }) as HTMLButtonElement).disabled).toBe(false)
+  })
+})
+
+// UN MONTANT NE SE COUPE PAS EN FIN DE LIGNE (CLAUDE.md, Vérification visuelle) : à l'écran, les honoraires d'une lettre portent
+// les espaces insécables de `formatMoney` ; le PDF garde ses espaces simples (Helvetica n'a pas l'espace fine).
+describe('les honoraires à l’écran', () => {
+  it('la résiliation dit les honoraires avec un montant insécable', () => {
+    const acceptee = lettre({
+      proposee_le: '2026-11-10T09:00:00Z', acceptee_le: '2026-11-12T09:00:00Z', empreinte: 'a'.repeat(64), clauses: ['sous_traitance'],
+      identite_client: {}, identite_cabinet: {}, mode_acceptation: 'papier', document_signe_id: 'd1', empreinte_papier: 'b'.repeat(64),
+      signee_le: '2026-11-11', honoraires: [{ forme: 'forfait', libelle: 'Tenue', montant_ht: 1200.5, periodicite: 'mois' }],
+    })
+    etat.lecture = lue({ lettres: [acceptee] })
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    fireEvent.click(screen.getByRole('button', { name: 'Résilier' }))
+    const texte = screen.getByText(/^Ses honoraires/).textContent ?? ''
+    expect(texte).toContain('1\u202f200,50\u00a0€')
+    expect(texte).not.toMatch(/\d \d/)
   })
 })

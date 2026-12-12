@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { supabase } from './supabase'
 import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
+import { gesteDuCabinetCoupe } from './coupureDuReseau'
 import { LETTRES_DE_MISSION_PREVUES } from './lettresDeMission'
 import { lireLesMissionsParLaFonction, missionsDuClientPrevues } from './missionsDuClient'
 import {
@@ -73,15 +74,26 @@ export function useLettresDuCabinet(dossierId: string, actif: boolean, relecture
   return lue !== null && lue.cle === cle ? lue.lecture : null
 }
 
-export type IssueDUnGeste = { ok: true } | { ok: false; message: string }
+/**
+ * L'issue d'un geste : écrit, ou non. `coupe` : la réponse n'est pas revenue (connexion coupée) — la base a PEUT-ÊTRE écrit, et
+ * l'écran retient alors une création tant que sa saisie reste ouverte (un modèle ou une lettre de plus ne s'efface jamais).
+ */
+export type IssueDUnGeste = { ok: true } | { ok: false; message: string; coupe: boolean }
 
-async function appeler(fonction: string, parametres: Record<string, unknown>, repli: string): Promise<IssueDUnGeste> {
+// UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : `messageErreur` disait la coupure sans le geste (« un
+// enregistrement a peut-être abouti ») et rien ne la distinguait d'un refus rendu ; la carte laissait alors renvoyer la même
+// création. `peutEtre` dit ce que la base a peut-être fait (gesteDuCabinetCoupe).
+async function appeler(fonction: string, parametres: Record<string, unknown>, repli: string, peutEtre: string): Promise<IssueDUnGeste> {
+  const echec = (e: unknown): IssueDUnGeste => {
+    const coupe = gesteDuCabinetCoupe(e, peutEtre)
+    return { ok: false, message: coupe ?? messageErreur(e, repli), coupe: coupe !== null }
+  }
   try {
     const { error } = await supabase.rpc(fonction, parametres)
-    if (error) return { ok: false, message: messageErreur(error, repli) }
+    if (error) return echec(error)
     return { ok: true }
   } catch (e) {
-    return { ok: false, message: messageErreur(e, repli) }
+    return echec(e)
   }
 }
 
@@ -91,11 +103,11 @@ export function enregistrerLeModele(dossierId: string, p: {
   return appeler('enregistrer_modele_de_lettre', {
     p_dossier_id: dossierId, p_titre: p.titre, p_conditions_generales: p.conditions, p_missions: p.missions, p_clauses: p.clauses,
     p_remplace_id: p.remplaceId,
-  }, 'la base a refusé le modèle')
+  }, 'la base a refusé le modèle', 'le modèle est peut-être enregistré')
 }
 
 export function retirerLeModele(dossierId: string, modeleId: string): Promise<IssueDUnGeste> {
-  return appeler('retirer_modele_de_lettre', { p_dossier_id: dossierId, p_modele_id: modeleId }, 'la base a refusé le retrait du modèle')
+  return appeler('retirer_modele_de_lettre', { p_dossier_id: dossierId, p_modele_id: modeleId }, 'la base a refusé le retrait du modèle', 'le modèle est peut-être retiré')
 }
 
 /** Crée (lettre nulle) ou réécrit un brouillon, à la version lue (`modifieeLe`) : la base refuse une version dépassée. */
@@ -104,12 +116,12 @@ export function enregistrerLeBrouillon(
 ): Promise<IssueDUnGeste> {
   return appeler('enregistrer_brouillon_de_lettre', {
     p_dossier_id: dossierId, p_lettre_id: lettreId, p_contenu: contenu, p_modifiee_le: modifieeLe,
-  }, 'la base a refusé le brouillon')
+  }, 'la base a refusé le brouillon', 'le brouillon est peut-être enregistré')
 }
 
 export function proposerLaLettre(dossierId: string, lettreId: string, modifieeLe: string): Promise<IssueDUnGeste> {
   return appeler('proposer_lettre_de_mission', { p_dossier_id: dossierId, p_lettre_id: lettreId, p_modifiee_le: modifieeLe },
-    'la base a refusé la proposition')
+    'la base a refusé la proposition', 'la lettre est peut-être proposée, et figée')
 }
 
 export function enregistrerLaReponse(
@@ -117,12 +129,12 @@ export function enregistrerLaReponse(
 ): Promise<IssueDUnGeste> {
   return appeler('enregistrer_reponse_a_la_lettre', {
     p_dossier_id: dossierId, p_lettre_id: lettreId, p_reponse: reponse, p_document_id: documentId, p_signee_le: signeeLe,
-  }, 'la base a refusé la réponse')
+  }, 'la base a refusé la réponse', 'la réponse est peut-être enregistrée')
 }
 
 export function retirerLaLettre(dossierId: string, lettreId: string, finAu: string | null): Promise<IssueDUnGeste> {
   return appeler('retirer_lettre_de_mission', { p_dossier_id: dossierId, p_lettre_id: lettreId, p_fin_au: finAu },
-    'la base a refusé le retrait')
+    'la base a refusé le retrait', finAu === null ? 'la lettre est peut-être retirée' : 'la lettre est peut-être résiliée')
 }
 
 /**

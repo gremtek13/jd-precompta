@@ -4,7 +4,7 @@ import { scinderLeMotif } from '../lib/motifAuClient'
 import { aujourdHuiAParis, formatDate } from '../lib/format'
 import { telechargerUnPdf } from '../lib/apercu'
 import { pdfDeLaLettre } from '../lib/pdfLettreDeMission'
-import { LIBELLE_MISSION, libelleDesHonoraires } from '../lib/lettresDeMissionVue'
+import { LIBELLE_MISSION, libelleDesHonorairesALEcran } from '../lib/lettresDeMissionVue'
 import {
   COMMENT_ACCEPTER, etatEnMots, etatPourLeClient, pdfDeLaLettreDuClient, quiSigne, type LettreDuClient,
 } from '../lib/lettresDuClient'
@@ -85,7 +85,7 @@ export default function ClientLettresDeMission() {
               <h2 style={{ fontSize: '1.05rem', marginTop: 0 }}>Lettre proposée le {formatDate(l.proposee_le)}</h2>
               <p><strong>{etatEnMots(l, etat)}</strong></p>
               <p>Missions : {l.missions.map((m) => LIBELLE_MISSION[m]).join(', ')}</p>
-              <ul style={{ paddingLeft: 18 }}>{l.honoraires.map((h, i) => <li key={i}>{libelleDesHonoraires(h)}</li>)}</ul>
+              <ul style={{ paddingLeft: 18 }}>{l.honoraires.map((h, i) => <li key={i}>{libelleDesHonorairesALEcran(h)}</li>)}</ul>
               <p>
                 Effet au {formatDate(l.date_effet)}, première période jusqu’au {formatDate(l.fin_initiale)}
                 {l.reconduction_tacite ? ', reconduite tacitement' : ', sans reconduction tacite'}{'\u00a0; préavis de '}{l.preavis_mois}{'\u00a0mois.'}

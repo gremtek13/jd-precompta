@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAPEAU_DES_MISSIONS_DU_CLIENT, FONCTION_DES_MISSIONS_DU_CLIENT, REFUS_DES_MISSIONS_DU_CLIENT } from './missionsDuClient'
-import { lireLesMissionsDuClient } from './lettresDeMissionLecture'
+import { enregistrerLeBrouillon, lireLesMissionsDuClient, proposerLaLettre } from './lettresDeMissionLecture'
 
 // LA CARTE DES MISSIONS D'UN CLIENT, SES DEUX CHEMINS (ligne 47, LM5 puis LM5-Q2). `MISSIONS_DU_CLIENT_PREVUES` baissé : la
 // lecture d'hier, par les tables (le dossier, le cabinet, le dossier du cabinet, les lettres), sans jamais appeler la
@@ -12,12 +12,14 @@ const etat = vi.hoisted(() => ({
   tables: [] as string[],
   reponse: { data: null, error: null } as { data: unknown; error: unknown },
   leve: false,
+  jette: null as string | null,
 }))
 vi.mock('./supabase', () => ({
   supabase: {
     rpc: (...args: unknown[]) => {
       etat.rpc.push(args)
       if (etat.leve) throw new TypeError('client rompu')
+      if (etat.jette !== null) throw new TypeError(etat.jette)
       return Promise.resolve(etat.reponse)
     },
     from: (table: string) => {
@@ -39,6 +41,7 @@ beforeEach(() => {
   etat.tables = []
   etat.reponse = { data: null, error: null }
   etat.leve = false
+  etat.jette = null
 })
 // Levé depuis le 12/11/2026 (la migration en production) : chaque test le pose, et il y revient.
 afterEach(() => {
@@ -84,5 +87,30 @@ describe('drapeau levé : la fonction seule', () => {
     expect((await lireLesMissionsDuClient(C)).etat).toBe('illisible')
     etat.leve = true
     expect((await lireLesMissionsDuClient(C)).etat).toBe('illisible')
+  })
+})
+
+// UNE RÉPONSE PERDUE (relecture adverse du câblage, 12/12/2026) : un geste parti sans réponse a peut-être écrit. Son issue le dit en
+// français, aux mots du geste, et se marque coupée (l'écran retient alors une création) ; un refus rendu reste le sien.
+describe('les gestes des lettres, devant une coupure', () => {
+  it('une erreur de coupure rendue : « peut-être enregistré », marquée coupée', async () => {
+    etat.reponse = { data: null, error: { message: 'TypeError: Load failed' } }
+    expect(await enregistrerLeBrouillon(C, null, {}, null)).toEqual({
+      ok: false, coupe: true,
+      message: 'La connexion à internet s’est coupée avant la réponse : le brouillon est peut-être enregistré. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
+  })
+
+  it('une requête qui lève sur une coupure : de même, aux mots de la proposition', async () => {
+    etat.jette = 'Failed to fetch'
+    expect(await proposerLaLettre(C, 'l1', '2026-11-10T10:00:00Z')).toEqual({
+      ok: false, coupe: true,
+      message: 'La connexion à internet s’est coupée avant la réponse : la lettre est peut-être proposée, et figée. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
+  })
+
+  it('un refus rendu : ses mots, sans coupure', async () => {
+    etat.reponse = { data: null, error: { message: 'Lettre introuvable dans ce dossier.', code: 'P0002' } }
+    expect(await enregistrerLeBrouillon(C, null, {}, null)).toEqual({ ok: false, coupe: false, message: 'Lettre introuvable dans ce dossier.' })
   })
 })
