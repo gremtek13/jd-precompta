@@ -369,13 +369,16 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // rendu enverrait une seconde décision, que la base refuserait (refus 10) sans que l'écran ait rien relu.
   const decisionEnCours = useRef(false)
   const [enCours, setEnCours] = useState(false)
-  const [erreurDecision, setErreurDecision] = useState<{ compte: string; message: string } | null>(null)
+  // Le refus d'une décision, gardé AVEC son exercice et son compte (relecture adverse du 12/12/2026) : un autre exercice choisi en
+  // tête, le panneau du même compte ne dit pas le refus d'un exercice quitté.
+  const [erreurDecision, setErreurDecision] = useState<{ annee: number; compte: string; message: string } | null>(null)
 
   // « Vérifier l'empreinte » de l'exercice précédent (`verifier_exercice_valide`) : la preuve du 101000 la lit. Gardée
   // AVEC l'exercice vérifié : un autre exercice choisi en tête ne s'en sert pas.
   const verificationEnCours = useRef(false)
   const [verification, setVerification] = useState<{ annee: number; resultat: boolean | null } | null>(null)
-  const [erreurVerification, setErreurVerification] = useState<string | null>(null)
+  // Son refus de même, AVEC l'exercice vérifié : il ne se dit pas sous le bouton qui vérifie un autre exercice.
+  const [erreurVerification, setErreurVerification] = useState<{ annee: number; message: string } | null>(null)
 
   // Le panneau « justifier » vit dans le volet de droite ; sa garde retient une saisie non enregistrée.
   const panneau = usePanneauDroit('solde')
@@ -395,7 +398,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // pas écrire par-dessus celle qui suit l'autre écriture.
   const cycleEnCours = useRef(false)
   const [cycleOccupe, setCycleOccupe] = useState(false)
-  const [erreurCycle, setErreurCycle] = useState<{ cycle: CycleRevision; geste: GesteDuCycle; message: string } | null>(null)
+  const [erreurCycle, setErreurCycle] = useState<{ annee: number; cycle: CycleRevision; geste: GesteDuCycle; message: string } | null>(null)
   const panneauCycle = usePanneauDroit('cycle')
   const [cycleOuvert, setCycleOuvert] = useState<CycleRevision | null>(null)
   const cycleModifie = useRef(false)
@@ -411,7 +414,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
   // (refus 10) sans que l'écran ait rien relu. Il s'attend avec les deux autres verrous de l'onglet : chacun relit tout.
   const revueEnCours = useRef(false)
   const [revueOccupee, setRevueOccupee] = useState(false)
-  const [erreurRevue, setErreurRevue] = useState<{ geste: 'seuil' | 'explication'; ligne: string | null; message: string } | null>(null)
+  const [erreurRevue, setErreurRevue] = useState<{ annee: number; geste: 'seuil' | 'explication'; ligne: string | null; message: string } | null>(null)
   const panneauExplication = usePanneauDroit('explication')
   const [ligneOuverte, setLigneOuverte] = useState<CleDeLigne | null>(null)
   const explicationModifiee = useRef(false)
@@ -465,7 +468,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { error } = await supabase.rpc('justifier_solde', argumentsDeJustifierSolde(dossierId, annee, decision))
       if (error) {
-        setErreurDecision({ compte: decision.compte, message: messageErreur(error, 'La décision n’a pas pu être enregistrée.') })
+        setErreurDecision({ annee, compte: decision.compte, message: messageErreur(error, 'La décision n’a pas pu être enregistrée.') })
       } else {
         ficheModifiee.current = false
       }
@@ -488,7 +491,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { error } = await supabase.rpc('conclure_cycle', argumentsDeConclureCycle(dossierId, annee, composee))
       if (error) {
-        setErreurCycle({ cycle, geste: 'conclure', message: messageErreur(error, 'La conclusion n’a pas pu être enregistrée.') })
+        setErreurCycle({ annee, cycle, geste: 'conclure', message: messageErreur(error, 'La conclusion n’a pas pu être enregistrée.') })
       } else {
         ecrite = true
       }
@@ -511,7 +514,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { error } = await supabase.rpc('noter_revision', argumentsDeNoterRevision(dossierId, annee, cycle, nature, texte))
       if (error) {
-        setErreurCycle({ cycle, geste: 'noter', message: messageErreur(error, 'La note n’a pas pu être ajoutée au journal.') })
+        setErreurCycle({ annee, cycle, geste: 'noter', message: messageErreur(error, 'La note n’a pas pu être ajoutée au journal.') })
       } else {
         ecrite = true
       }
@@ -532,7 +535,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { error } = await supabase.rpc('revoir_cycle', argumentsDeRevoirCycle(dossierId, annee, conclusionId, avis, observation))
       if (error) {
-        setErreurCycle({ cycle, geste: 'revoir', message: messageErreur(error, 'La revue n’a pas pu être enregistrée.') })
+        setErreurCycle({ annee, cycle, geste: 'revoir', message: messageErreur(error, 'La revue n’a pas pu être enregistrée.') })
       } else {
         ecrite = true
       }
@@ -554,7 +557,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { error } = await supabase.rpc('fixer_seuil_de_signification', argumentsDeFixerSeuil(dossierId, annee, centimes, motif, remplaceId))
       if (error) {
-        setErreurRevue({ geste: 'seuil', ligne: null, message: messageErreur(error, 'Le seuil n’a pas pu être enregistré.') })
+        setErreurRevue({ annee, geste: 'seuil', ligne: null, message: messageErreur(error, 'Le seuil n’a pas pu être enregistré.') })
       } else {
         ecrit = true
       }
@@ -578,7 +581,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
       const { error } = await supabase.rpc('expliquer_variation', argumentsDExpliquerVariation(dossierId, annee, ligne, explication, remplaceId))
       if (error) {
         setErreurRevue({
-          geste: 'explication', ligne: identifiantDeLaLigne(ligne.cle),
+          annee, geste: 'explication', ligne: identifiantDeLaLigne(ligne.cle),
           message: messageErreur(error, 'L’explication n’a pas pu être enregistrée.'),
         })
       } else {
@@ -649,7 +652,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
     try {
       const { data, error } = await supabase.rpc('verifier_exercice_valide', { p_dossier_id: dossierId, p_annee: anneeVerifiee })
       if (error) {
-        setErreurVerification(messageErreur(error, 'L’empreinte n’a pas pu être vérifiée.'))
+        setErreurVerification({ annee: anneeVerifiee, message: messageErreur(error, 'L’empreinte n’a pas pu être vérifiée.') })
         return
       }
       // Vrai, faux, ou rien quand la base ne trouve pas l'exercice validé : le module lit les trois.
@@ -998,7 +1001,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
         valideLe={valide?.valide_le ?? null}
         precedentValide={precedentValide}
         verification={verification !== null && verification.annee === annee - 1 ? verification.resultat : undefined}
-        erreurVerification={erreurVerification}
+        erreurVerification={erreurVerification !== null && erreurVerification.annee === annee - 1 ? erreurVerification.message : null}
         onVerifier={() => verifierEmpreinte(annee - 1)}
         onNavigate={onNavigate}
       />
@@ -1089,7 +1092,10 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
         )
       })}
 
+      {/* `key` : la saisie du seuil, et le seuil qu'elle RETIENT au premier mot, sont ceux d'un exercice — un autre choisi en tête
+          repart d'une saisie vide, comme les panneaux d'une décision, d'un cycle et d'une explication. */}
       <RevueAnalytiqueSection
+        key={annee}
         dossierId={dossierId}
         annee={annee}
         revue={revueAnalytique}
@@ -1098,7 +1104,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
         contexteDuSeuil={contexteDuSeuil}
         utilisateur={session?.user.id ?? null}
         occupe={revueOccupee || enCours || cycleOccupe || permanentOccupe}
-        erreur={erreurRevue !== null && erreurRevue.geste === 'seuil' ? erreurRevue.message : null}
+        erreur={erreurRevue !== null && erreurRevue.annee === annee && erreurRevue.geste === 'seuil' ? erreurRevue.message : null}
         ligneOuverte={ligneExpliquee === null ? null : ligneExpliquee.cle}
         libelleDuMouvement={(ligneId) => lecture.checklist.lignes.find((l) => l.id === ligneId)?.libelle ?? null}
         onFixerSeuil={fixerSeuil}
@@ -1150,7 +1156,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
             utilisateur={session?.user.id ?? null}
             nommer={nommer}
             occupe={enCours || cycleOccupe || revueOccupee || permanentOccupe}
-            erreur={erreurDecision !== null && erreurDecision.compte === compteAffiche.compte ? erreurDecision.message : null}
+            erreur={erreurDecision !== null && erreurDecision.annee === annee && erreurDecision.compte === compteAffiche.compte ? erreurDecision.message : null}
             onDecider={decider}
             onModifiee={noterModification}
             onFermer={fermer}
@@ -1173,7 +1179,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
             ecrituresLibres={libresDeLaRevision.etat === 'lues' && libresDeLaRevision.ecritures.some((e) => e.exercice === annee)}
             utilisateur={session?.user.id ?? null}
             occupe={cycleOccupe || enCours || revueOccupee || permanentOccupe}
-            erreur={erreurCycle !== null && erreurCycle.cycle === cycleAffiche.cycle ? erreurCycle : null}
+            erreur={erreurCycle !== null && erreurCycle.annee === annee && erreurCycle.cycle === cycleAffiche.cycle ? erreurCycle : null}
             onConclure={(composee) => conclure(cycleAffiche.cycle, composee)}
             onNoter={(nature, texte) => noter(cycleAffiche.cycle, nature, texte)}
             onRevoir={(conclusionId, avis, observation) => revoir(cycleAffiche.cycle, conclusionId, avis, observation)}
@@ -1197,7 +1203,7 @@ export default function RevisionTab({ dossierId, modele, assujettiTva, periodici
             contexte={contexteDeLExplication}
             utilisateur={session?.user.id ?? null}
             occupe={revueOccupee || enCours || cycleOccupe || permanentOccupe}
-            erreur={erreurRevue !== null && erreurRevue.geste === 'explication' && erreurRevue.ligne === identifiantDeLaLigne(ligneExpliquee.cle)
+            erreur={erreurRevue !== null && erreurRevue.annee === annee && erreurRevue.geste === 'explication' && erreurRevue.ligne === identifiantDeLaLigne(ligneExpliquee.cle)
               ? erreurRevue.message : null}
             onExpliquer={expliquer}
             onModifiee={noterModificationDeLExplication}

@@ -251,6 +251,27 @@ describe('StatistiquesTab — Balance des comptes', () => {
     expect(badge).toContain('non jugé')
   })
 
+  // LE VIDE EST UNE AFFIRMATION (relecture adverse du 12/12/2026) : le brouillon refusé, `lireTout` rend une liste vide avec son
+  // motif, et la balance disait « Aucun compte pour l'instant — générez des écritures », le pilotage « Aucune écriture bancaire
+  // générée pour l'instant », sous le bandeau qui disait le contraire. Un dossier tenu se montrait vide à qui le regardait.
+  it('n’affirme ni « aucun compte » ni « aucune écriture bancaire » quand le brouillon n’a pas pu être lu', async () => {
+    faux.plafond = null
+    faux.parTable.ecritures_brouillon = [ecriture('606100', 'debit', 120), ecriture('512000', 'credit', 120)]
+    faux.parTable.categories = []
+    faux.parTable.pieces = []
+    faux.erreurs.ecritures_brouillon = 'permission denied'
+    render(
+      <ContexteDossier valides={faux.valides} annee="toutes">
+        <StatistiquesTab dossierId="dossier-de-test" onNavigate={() => {}} modele={modeleDeTest('tresorerie')} />
+      </ContexteDossier>,
+    )
+    expect(await screen.findByText(/Les écritures du brouillon/)).toBeDefined()
+    expect(screen.queryByText(/Aucun compte pour l'instant/)).toBeNull()
+    expect(screen.queryByText(/Aucune écriture bancaire générée/)).toBeNull()
+    expect(document.body.textContent).toContain('Le brouillon n’a pas pu être lu : aucun compte ne s’affiche.')
+    expect(document.body.textContent).toContain('Le brouillon n’a pas pu être lu en entier : aucune tendance ne s’affiche.')
+  })
+
   it('réduit les lignes affichées sans toucher aux totaux ni fabriquer un écart', async () => {
     faux.plafond = null
     faux.parTable.ecritures_brouillon = [

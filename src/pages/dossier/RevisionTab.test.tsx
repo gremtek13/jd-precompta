@@ -760,6 +760,56 @@ describe('RevisionTab — la mémoire d’un exercice à l’autre', () => {
   })
 })
 
+// UNE RÉPONSE GARDÉE AVEC SON EXERCICE (relecture adverse du 12/12/2026) : le résultat de « Vérifier l'empreinte » l'était, pas
+// son refus ; ni le refus d'une décision, gardé avec son seul compte. Un autre exercice choisi en tête, le refus de 2024 se lisait
+// sous le bouton qui vérifie 2025, et celui d'une décision de 2025 dans le panneau du même compte en 2026.
+describe('RevisionTab — un refus reste à l’exercice qui l’a reçu', () => {
+  function rendreAvecChoix(valides: number[], choix = 2026) {
+    render(
+      <FournisseurPanneauDroit>
+        <ContexteDossier annee={2025} valides={valides}>
+          <RevisionTab premiereAnneeTenue={null} codeNaf={null} dossierId={DOSSIER} modele={TRESORERIE} assujettiTva={false} periodiciteTva="trimestrielle" statutTva="exonere" ventesParLesFactures={false} onNavigate={() => {}} />
+          <ChoisirExercice annee={choix} />
+        </ContexteDossier>
+        <EmplacementPanneauDroit />
+      </FournisseurPanneauDroit>,
+    )
+  }
+
+  it('le refus de « Vérifier l’empreinte » de 2024 ne se dit pas sous celui de 2025', async () => {
+    dossier2025()
+    faux.reponseRpc = () => Promise.resolve({ data: null, error: { message: 'Refus fictif de la vérification.' } })
+    rendreAvecChoix([2024, 2025])
+    const verifier = await screen.findByRole('button', { name: 'Vérifier l’empreinte de l’exercice 2024' })
+    await act(async () => { verifier.click() })
+    expect(await screen.findByText('Refus fictif de la vérification.')).toBeDefined()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir 2026' })) })
+    expect(await screen.findByRole('button', { name: 'Vérifier l’empreinte de l’exercice 2025' })).toBeDefined()
+    expect(screen.queryByText('Refus fictif de la vérification.')).toBeNull()
+  })
+
+  it('le refus d’une décision de 2025 ne se dit pas dans le panneau du même compte en 2024', async () => {
+    // 2024 validé, son solde de banque reporté au 1er janvier 2025 : le 512000 se décide dans les deux exercices.
+    dossier2025()
+    faux.tables.ecritures_brouillon.push(...ecritureEquilibree('e0', '2024-06-01', '512000', '706000', 500))
+    faux.tables.soldes_reportes = [
+      soldeReporte({ id: 's1', date: '2025-01-01', compte: '512000', sens: 'debit', montant: 500, libelle: 'Banque', source_empreinte: 'empreinte-de-test' }),
+      soldeReporte({ id: 's2', date: '2025-01-01', compte: '101000', sens: 'credit', montant: 500, libelle: 'Capital', source_empreinte: 'empreinte-de-test' }),
+    ]
+    const refus = 'Refus fictif de la décision.'
+    faux.reponseRpc = (nom, args) => (nom === 'justifier_solde' ? Promise.resolve({ data: null, error: { message: refus } }) : rpcCommeLaBase(nom, args))
+    rendreAvecChoix([2024], 2024)
+    await ouvrir('512000')
+    saisirMotif('Motif fictif')
+    await act(async () => { bouton('Accepter sur motif').click() })
+    expect(await within(volet()).findByText(refus)).toBeDefined()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Choisir 2024' })) })
+    expect(await within(volet()).findByText('Compte 512000')).toBeDefined()
+    expect(within(volet()).getByRole('button', { name: 'Accepter sur motif' })).toBeDefined()
+    expect(within(volet()).queryByText(refus)).toBeNull()
+  })
+})
+
 // L'exercice de l'en-tête, changé écran ouvert, comme le fait la page du dossier.
 function ChoisirExercice({ annee }: { annee: number }) {
   const { setAnnee } = useAnnee()
