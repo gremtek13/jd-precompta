@@ -388,7 +388,12 @@ export default function FacturesTab(props: Props) {
   const suppressionEnCours = useRef(false)
   async function supprimer(f: FactureEmise) {
     if (suppressionEnCours.current) return
-    if (!window.confirm(`Supprimer le brouillon de facture pour "${f.tiers_nom}" ? Cette action est irréversible.`)) return
+    // La confirmation NOMME le brouillon qui part — son client, sa date, son montant TTC : deux brouillons du même client ne
+    // s'y confondent plus (relecture adverse du 12/12/2026).
+    if (!window.confirm(
+      `Supprimer le brouillon de facture du ${formatDate(f.date_emission)} pour « ${f.tiers_nom} », de ${formatMoney(f.montant_ttc)} TTC ? `
+      + 'Cette action est irréversible.',
+    )) return
     suppressionEnCours.current = true
     setErreur(null)
     try {
@@ -767,10 +772,15 @@ export default function FacturesTab(props: Props) {
                       const origine = f.facture_origine_id ? factures.find((o) => o.id === f.facture_origine_id) : null
                       const acompte = acompteDe(f.id)
                       const marque = marqueDeLaFacture(acompte)
+                      // Une facture reprise de l'ancien logiciel (statut « importee », A8) n'est ni un brouillon ni une facture de
+                      // l'application : son clic ouvrait le FORMULAIRE d'un brouillon, « Valider la facture » offert, et sa pastille
+                      // disait « Brouillon » (relecture adverse du 12/12/2026). Elle ne s'ouvre pas ; ses gestes restent sous « … ».
+                      const reprise = estUneFactureReprise(f)
+                      const ouvrable = !reprise && (f.statut === 'validee' || gestesOfferts)
                       return (
                         <tr
-                          key={f.id} className={f.statut === 'validee' || gestesOfferts ? 'clickable' : undefined}
-                          onClick={() => { if (f.statut === 'validee' || gestesOfferts) ouvrir(f) }}
+                          key={f.id} className={ouvrable ? 'clickable' : undefined}
+                          onClick={() => { if (ouvrable) ouvrir(f) }}
                         >
                           {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et
                               chaque enfant direct y serait une pièce à part — le numéro, la pastille « Avoir » et la facture
@@ -795,7 +805,9 @@ export default function FacturesTab(props: Props) {
                             <div className="pastilles-empilees">
                               {f.statut === 'validee'
                                 ? <span className="badge badge-ok">Validée</span>
-                                : <span className="badge badge-warning">Brouillon</span>}
+                                : reprise
+                                  ? <span className="badge badge-neutral" title="Reprise de l’ancien logiciel">Reprise</span>
+                                  : <span className="badge badge-warning">Brouillon</span>}
                               {/* L'opération réalisée dont la facture attend encore (CGI, art. 289, I-3 ; lib/delaiDeFacturation.ts,
                                   FAC-014) : un fait de la ligne, dit sur toute lecture ; muet sur un acompte ou un brouillon dont on ne
                                   sait pas encore s'il en est un. */}

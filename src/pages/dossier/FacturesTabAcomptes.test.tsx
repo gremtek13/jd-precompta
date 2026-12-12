@@ -493,6 +493,19 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
     faux.tables.facture_lignes.push(ligne('lr', 'r1', 0, 'Conseil repris', 1, 100))
   })
 
+  // Relecture adverse du 12/12/2026 : la ligne d'une facture reprise (statut « importee ») se disait « Brouillon », et un clic
+  // sur elle ouvrait le FORMULAIRE d'un brouillon — « Valider la facture » offert sur une facture de l'ancien logiciel. Elle
+  // n'est pas un brouillon : la ligne dit « Reprise », et le clic n’ouvre rien : ses gestes restent sous « … ».
+  it('la ligne d’une reprise se dit « Reprise », jamais « Brouillon », et son clic n’ouvre pas le formulaire d’un brouillon', async () => {
+    await monter(espace)
+    const ligne = ligneDe('ANC-0042')
+    expect(ligne.textContent).not.toMatch(/Brouillon/)
+    expect(ligne.textContent).toMatch(/Reprise/)
+    await act(async () => { fireEvent.click(ligne) })
+    expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Enregistrer le brouillon/ })).toBeNull()
+  })
+
   it('« Avoir » sur la reprise ; la fenêtre dit sa série et ce qu’il fige ; une date d’avant la reprise se refuse', async () => {
     await monter(espace)
     const bouton = gesteDeLigne(ligneDe('ANC-0042'), 'Avoir')
