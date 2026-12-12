@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, modeLineaire, tableauDesImmobilisations, totauxDesLignes,
+  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, mentionDeLaSortie, modeLineaire, sortiesDuTableau,
+  tableauDesImmobilisations, totauxDesLignes,
 } from './declaration2035SD'
 import type { Entree2035SD } from './declaration2035SD'
 import { amortissementCumuleCentimes, dotationDeLExercice, rang360 } from './amortissements'
@@ -206,6 +207,29 @@ describe('le tableau des immobilisations d’un bien sorti du registre dans l’
     const avant = tableauDesImmobilisations(entree({ formulaire: formulaireDe(biens, [], 2025, sorties), immobilisations: biens, sorties }))
     expect(avant.lignes.find((l) => l.id === 'table')!.annee).toBe(871)
     expect(avant.concorde).toBe(true)
+  })
+
+  // La conception 63, § 6 : la ligne du bien sorti DIT sa sortie ; celle d'un bien qui ne sort pas reste celle d'hier, clé pour clé.
+  it('la ligne du bien sorti porte sa sortie ; celle de l’autre bien, aucune clé de plus', () => {
+    const t = tableauDesImmobilisations(entree({ annee: 2026, formulaire, immobilisations: biens, sorties }))
+    expect(t.lignes.find((l) => l.id === 'table')!.sortie).toEqual({ date: '2026-10-15', nature: 'mise_au_rebut' })
+    const autre = t.lignes.find((l) => l.id === 'appareil')!
+    expect('sortie' in autre).toBe(false)
+    const sansSorties = tableauDesImmobilisations(entree({ annee: 2026, formulaire, immobilisations: [appareil], sorties: SORTIES_ABSENTES }))
+    expect(JSON.stringify(autre)).toBe(JSON.stringify(sansSorties.lignes[0]))
+    expect(sortiesDuTableau(t)).toEqual(['« Table fictive reprise », sorti le 15/10/2026 (mise au rebut)'])
+  })
+
+  it('une sortie d’une autre année ne se dit pas : l’année d’avant, le bien est encore détenu', () => {
+    const avant = tableauDesImmobilisations(entree({ formulaire: formulaireDe(biens, [], 2025, sorties), immobilisations: biens, sorties }))
+    expect(avant.lignes.every((l) => !('sortie' in l))).toBe(true)
+    expect(sortiesDuTableau(avant)).toEqual([])
+  })
+
+  it('la mention, aux mots de la fiche du bien : avec la nature à l’écran, sans elle sur le PDF', () => {
+    expect(mentionDeLaSortie({ date: '2026-03-01', nature: 'cession' }, true)).toBe('sorti le 01/03/2026 (cession)')
+    expect(mentionDeLaSortie({ date: '2026-03-01', nature: 'retrait' }, true)).toBe('sorti le 01/03/2026 (reprise dans le patrimoine privé)')
+    expect(mentionDeLaSortie({ date: '2026-03-01', nature: 'mise_au_rebut' }, false)).toBe('sorti le 01/03/2026')
   })
 })
 

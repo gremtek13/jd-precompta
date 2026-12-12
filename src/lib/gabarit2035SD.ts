@@ -1,7 +1,7 @@
 import { formatDate } from './format'
 import { chiffresDuSiret, formaterMontant, texteCompatiblePdf } from './gabarit2035'
 import type { FiletVertical, FragmentTexte, Inscription } from './gabarit2035'
-import { totauxDesLignes } from './declaration2035SD'
+import { mentionDeLaSortie, totauxDesLignes } from './declaration2035SD'
 import type { Declaration2035SD, LigneDesImmobilisations, Montant2035SD, TotauxDesImmobilisations } from './declaration2035SD'
 
 // OÙ ÉCRIRE LA DÉCLARATION PRINCIPALE N° 2035-SD (docs/conceptions/55-formulaire-2035-sd.md), à partir de ce qu'on lit sur le
@@ -32,6 +32,29 @@ export interface PageQuadrillee {
 /** Une inscription qui ne doit pas déborder de sa case : remplir2035SD.ts réduit la police, puis coupe, au-delà. */
 export interface Inscription2035SD extends Inscription {
   largeurMax?: number
+  /**
+   * La fin du texte que la coupe épargne : la mention de la sortie d'un bien, derrière son nom (« Ordin…, sorti le 01/03/2026 »).
+   * C'est le nom qui se coupe ; la mention ne se coupe qu'en dernier recours, si elle ne tient pas seule.
+   */
+  garde?: string
+}
+
+/** Ce que mesure la police du PDF : la largeur d'un texte à une taille (`widthOfTextAtSize` de pdf-lib). */
+export type MesureDuTexte = (texte: string, taille: number) => number
+
+// Une inscription qui déborderait de sa case : la police se réduit jusqu'à 5,5 points, puis le texte se coupe, marqué « … » —
+// par sa tête quand une fin est gardée (`garde`), puis, en dernier recours, le tout. Sans `largeurMax`, le texte tel quel.
+export function ajusterALaLargeur(i: Inscription2035SD, mesure: MesureDuTexte): { texte: string; taille: number } {
+  if (i.largeurMax === undefined) return { texte: i.texte, taille: i.taille }
+  const largeurMax = Math.max(i.largeurMax, 10)
+  let taille = i.taille
+  while (taille > 5.5 && mesure(i.texte, taille) > largeurMax) taille -= 0.5
+  const garde = i.garde !== undefined && i.texte.endsWith(i.garde) ? i.garde : ''
+  let tete = i.texte.slice(0, i.texte.length - garde.length)
+  while (tete.length > 1 && mesure(tete + garde, taille) > largeurMax) tete = `${tete.slice(0, -2)}…`
+  let texte = tete + garde
+  while (texte.length > 1 && mesure(texte, taille) > largeurMax) texte = `${texte.slice(0, -2)}…`
+  return { texte, taille }
 }
 
 export const TAILLE_ENTETE_SD = 9
@@ -389,10 +412,15 @@ export function planDeRemplissage2035SD(
     }
     const ecrireLigne = (page: number, y: number, l: LigneDesImmobilisations) => {
       const nature = texteCompatiblePdf(l.nature.replace(/\s+/g, ' ').trim())
-      if (nature) {
+      // Un bien sorti dans l'année le dit derrière son nom, et c'est le nom qui se coupe (conception 63, § 6).
+      const mention = l.sortie === undefined ? null : mentionDeLaSortie(l.sortie, false)
+      const garde = mention === null ? undefined : nature ? `, ${mention}` : mention
+      const texte = `${nature}${garde ?? ''}`
+      if (texte) {
         inscriptions.push({
-          page, texte: nature, x: c.nature.gauche + 2, y, alignement: 'gauche', taille: TAILLE_TABLEAU,
+          page, texte, x: c.nature.gauche + 2, y, alignement: 'gauche', taille: TAILLE_TABLEAU,
           largeurMax: c.nature.droite - c.nature.gauche - 4,
+          ...(garde === undefined ? {} : { garde }),
         })
       }
       inscriptions.push({ page, texte: formatDate(l.miseEnService), x: (c.date.gauche + c.date.droite) / 2, y, alignement: 'centre', taille: TAILLE_TABLEAU })

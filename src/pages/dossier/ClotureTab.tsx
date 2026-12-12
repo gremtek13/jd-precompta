@@ -20,7 +20,8 @@ import { avertissementDuFormulaire } from '../../lib/modeles2035'
 import { FORMULAIRE_2035_SD_OFFERT, avertissementDuFormulaire2035SD } from '../../lib/modeles2035SD'
 import { nomDuDeclarant2035SD } from '../../lib/gabarit2035SD'
 import {
-  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, periodeDeLaDeclaration, type Declaration2035SD } from '../../lib/declaration2035SD'
+  avisDuTableauDesImmobilisations, calculer2035SD, debutDeLaProfession, periodeDeLaDeclaration, sortiesDuTableau,
+  type Declaration2035SD } from '../../lib/declaration2035SD'
 import { CASES_DEDUITES_PREVUES, cadre1AvecLePraticien, cadre1DuPdf, type Cadre1ARemplir } from '../../lib/casesDeduites2035'
 import { lireLaProfessionDeLExercice } from '../../lib/professionDeLExerciceLecture'
 import { lireLesParametresDesCotisations } from '../../lib/parametresDesCotisationsLecture'
@@ -1457,6 +1458,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
                       ...(avertissementDuFormulaire2035SD(annee) === null ? [] : [avertissementDuFormulaire2035SD(annee)!]),
                       ...avisDuTableauDesImmobilisations(declaration2035SD.immobilisations),
                     ],
+                    sorties: sortiesDuTableau(declaration2035SD.immobilisations),
                     // Le registre et les véhicules sont dans `lectureIncomplete` ; les natures disent quel bien est un véhicule.
                     blocage: lectureIncomplete ?? naturesIncompletes,
                     onTelecharger: () => telechargerDeclaration2035SD(declaration2035SD, instantane) }}
@@ -1587,7 +1589,7 @@ function FormulaireAnnuel({
   onCloturer: () => void
   // La déclaration principale n° 2035-SD (`FORMULAIRE_2035_SD_OFFERT`) : ce qu'elle dira avant le clic, ce qui la retient, et
   // son geste ; null, drapeau baissé : rien ne s'affiche. Sans valeur par défaut.
-  declaration2035SD: { avis: string[]; blocage: string | null; onTelecharger: () => void } | null
+  declaration2035SD: { avis: string[]; sorties: string[]; blocage: string | null; onTelecharger: () => void } | null
 }) {
   // Une case à zéro que personne n'a alimentée n'apprend rien et noie le reste : on ne montre que
   // les cases qui portent un montant, plus les totaux, toujours affichés parce que c'est sur eux que
@@ -1647,6 +1649,10 @@ function FormulaireAnnuel({
           2035-SD… » se lisait deux fois (04/12/2026). */}
       {declaration2035SD && declaration2035SD.blocage === null && declaration2035SD.avis.map((avis) => (
         <p key={avis} role="note" style={{ margin: 0, padding: '0 16px 12px', color: 'var(--color-warning)' }}>{/2035-SD/.test(avis) ? avis : `2035-SD : ${avis}`}</p>
+      ))}
+      {/* LES BIENS SORTIS DANS L'ANNÉE, que la ligne du tableau I dit aussi sur le PDF (conception 63, § 6) : un fait, pas un avis. */}
+      {declaration2035SD && declaration2035SD.blocage === null && declaration2035SD.sorties.map((sortie) => (
+        <p key={sortie} className="muted" style={{ margin: 0, padding: '0 16px 12px' }}>{`2035-SD, tableau I : ${sortie}.`}</p>
       ))}
       {/* CE QUE LE PDF PORTERA « À SAISIR », dit avant le clic (ligne 48) : sur une annexe due, jugée sur une lecture entière. */}
       {lectureAnnexe === null && annexe2035E.obligatoire && annexeSaisie !== null
