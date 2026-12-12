@@ -28,6 +28,7 @@ vi.mock('../../lib/supabase', async () => {
       from: (table: string) => {
         const c: Record<string, unknown> = {}
         let valeurMaj: Partial<DocumentDivers> | null = null
+        let unSeul = false
         const predicats: ReturnType<typeof predicatEq>[] = []
         Object.assign(c, {
           select: () => c,
@@ -48,6 +49,8 @@ vi.mock('../../lib/supabase', async () => {
           not: (colonne: string, operateur: string, valeur: unknown) => { predicats.push(predicatNot(colonne, operateur, valeur)); return c },
           order: () => c,
           range: () => c,
+          // La mise à jour lit la ligne qu'elle a écrite (relecture adverse du 12/12/2026) : rendue, ou rien.
+          maybeSingle: () => { unSeul = true; return c },
           then: (suite: (r: unknown) => unknown) => {
             if (valeurMaj) {
               // Refusée, la mise à jour n'applique rien : la relecture montre la base telle qu'elle est restée.
@@ -55,7 +58,8 @@ vi.mock('../../lib/supabase', async () => {
               const maj = valeurMaj
               const visees = filtrer(faux.documents, predicats)
               faux.documents = faux.documents.map((d) => (visees.includes(d) ? { ...d, ...maj } : d))
-              return Promise.resolve({ data: null, error: null }).then(suite)
+              const rendues = visees.map((d) => ({ id: d.id }))
+              return Promise.resolve({ data: unSeul ? rendues[0] ?? null : rendues, error: null }).then(suite)
             }
             const source: readonly unknown[] =
               table === 'cotisations_declarees' ? faux.cotisations : table === 'documents_divers' ? faux.documents : []

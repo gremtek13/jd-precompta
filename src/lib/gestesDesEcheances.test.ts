@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { banquesDuDossier } from './banqueDuMouvement'
 import {
-  candidatesALaReunion, confirmationDeLaReunion, jugerLaModification, lireLaSaisie, raisonDeNePasReunir, refusDeLaReunion,
+  candidatesALaReunion, changeeDepuisSaLecture, confirmationDeLaReunion, jugerLaModification, lireLaSaisie, raisonDeNePasReunir, refusDeLaReunion,
   avisDuChangementDExercice, exercicesDesEcheances, refusDesMontantsDeLEcheance, refusDuPaiementPersonnel, refusDuRetrait, reunionInacheveeDite, saisieDe, valeursReunies,
   type ContexteDesGestes, type SaisieDeLEcheance,
 } from './gestesDesEcheances'
@@ -288,6 +288,41 @@ describe('refusDesMontantsDeLEcheance', () => {
     expect(refusDesMontantsDeLEcheance(avecPart, 'engagement')).toBeNull()
     expect(refusDesMontantsDeLEcheance(v({ montant_autres_impots: 801 }), 'engagement'))
       .toBe(`La part « autres impôts » (${formatMoney(801)}) dépasse le montant de l’échéance (${formatMoney(800)}).`)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : le versé de 0 € de COT-Q3 (une mensualité couverte par un crédit) ne garde pas la CSG-CRDS de
+  // l'appel. La base ne borne la CSG-CRDS qu'à ce que l'échéance pèse (`enregistrer_paiement_personnel_cotisation` : « dépasse son
+  // montant » ; `rapprocher_cotisation` : « dépasse le mouvement »), et aucune contrainte de la table ne la relie au versé : à 0 €,
+  // seule une CSG-CRDS de 0 passe la règle — le refus le dit, avec son remède, au lieu de « dépasse le montant (0 €) ».
+  it('un versé de 0 € : la CSG-CRDS de l’appel se refuse en disant le remède, une CSG-CRDS de 0 passe', () => {
+    expect(refusDesMontantsDeLEcheance(v({ montant_verse: 0, montant_csg_crds: 300 }), 'tresorerie'))
+      .toBe(`L’échéance pèse ${formatMoney(0)} : sa CSG-CRDS (${formatMoney(300)}) ne peut être que de 0 — posez-la à 0.`)
+    expect(refusDesMontantsDeLEcheance(v({ montant_verse: 0, montant_csg_crds: 0 }), 'tresorerie')).toBeNull()
+    const c = cotisation()
+    expect(refusDe(jugerLaModification(c, saisie(c, { verse: '0' }), contexte()))?.message).toMatch(/^L’échéance pèse/)
+    expect(effetsDe(jugerLaModification(c, saisie(c, { verse: '0', csg: '0' }), contexte()))[0]).toContain(`pour ${formatMoney(0)}`)
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : « Réunir » retire l'autre échéance par `supprimer_echeance_cotisation`, qui ne prend pas de
+// version. La gardée est écrite en retenant la sienne ; la retirée se relit avant, et se compare à ce que l'onglet a lu.
+describe('changeeDepuisSaLecture', () => {
+  it('rien de changé : faux ; un montant, la date, le marqueur, le paiement personnel changés, ou la ligne partie : vrai', () => {
+    const lue = cotisation()
+    expect(changeeDepuisSaLecture(lue, { ...lue })).toBe(false)
+    expect(changeeDepuisSaLecture(lue, null)).toBe(true)
+    for (const o of [{ montant_appele: 801 }, { montant_verse: 0 }, { montant_csg_crds: null }, { echeance: '2026-11-21' },
+      { previsionnel: true }, { paiement_personnel_le: '2026-11-25' }] satisfies Partial<CotisationDeclaree>[]) {
+      expect(changeeDepuisSaLecture(lue, { ...lue, ...o })).toBe(true)
+    }
+  })
+  it('la description et la part « autres impôts » comptent seulement quand la lecture les portait', () => {
+    const sans = cotisation()
+    expect(changeeDepuisSaLecture(sans, { ...sans, organisme: 'urssaf', montant_autres_impots: 12 })).toBe(false)
+    const avec = cotisation({ organisme: 'urssaf', annee_payee: 2026, nature: 'provisionnelle', part_regularisation: null, montant_autres_impots: null })
+    expect(changeeDepuisSaLecture(avec, { ...avec })).toBe(false)
+    expect(changeeDepuisSaLecture(avec, { ...avec, nature: 'acompte' })).toBe(true)
+    expect(changeeDepuisSaLecture(avec, { ...avec, montant_autres_impots: 12 })).toBe(true)
   })
 })
 

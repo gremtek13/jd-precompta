@@ -18,7 +18,8 @@ import {
 //
 // « MODIFIER » (COT-Q3) : l'onglet n'offrait que « Ajouter » et « Retirer ». Corriger une CSG-CRDS connue après coup (le
 // décompte annuel), poser 0 sur une caisse de retraite que l'avertissement « CSG-CRDS non saisie » citait à tort, poser un
-// versé de 0 € sur une mensualité couverte par un crédit : il fallait retirer l'échéance — ce qui remet son prélèvement à
+// versé de 0 € sur une mensualité couverte par un crédit — sa CSG-CRDS avec lui, à 0 : rien n'est prélevé, et la base ne borne
+// la CSG-CRDS qu'à ce que l'échéance pèse (`refusDesMontantsDeLEcheance`, relecture adverse du 12/12/2026) : il fallait retirer l'échéance — ce qui remet son prélèvement à
 // traiter et retire son écriture —, la ressaisir et la rapprocher de nouveau. Une mise à jour directe suffit : la policy
 // `cotisations_declarees_all` la permet au cabinet, et deux déclencheurs la jugent — `garder_cotisation_valide` (« % : cette
 // échéance ne change plus. », et une date d'un exercice figé sans mouvement : « % : une échéance ne s'y ajoute plus. ») et
@@ -336,6 +337,11 @@ export function refusDesMontantsDeLEcheance(
 ): string | null {
   const montant = montantDeLEcheance(v)
   if (v.montant_csg_crds != null && centimes(Math.abs(v.montant_csg_crds)) > centimes(Math.abs(montant))) {
+    // Un versé de 0 € (une mensualité couverte par un crédit, COT-Q3) : la CSG-CRDS de l'appel n'est pas prélevée — le remède
+    // se dit, plutôt que « dépasse le montant de l'échéance (0 €) » (relecture adverse du 12/12/2026).
+    if (centimes(montant) === 0) {
+      return `L’échéance pèse ${formatMoney(0)} : sa CSG-CRDS (${formatMoney(Math.abs(v.montant_csg_crds))}) ne peut être que de 0 — posez-la à 0.`
+    }
     return `La CSG-CRDS (${formatMoney(Math.abs(v.montant_csg_crds))}) dépasse le montant de l’échéance (${formatMoney(Math.abs(montant))}).`
   }
   const part = autresImpotsDeLEcriture({ montant_autres_impots: v.montant_autres_impots ?? null })
@@ -589,6 +595,23 @@ export function confirmationDeLaReunion(
     + `Celle du ${formatDate(retiree.echeance)} (${montantsDits(retiree)}) est retirée : aucun mouvement ne la paie.`
     + (avisDeLaRetiree ? ` Son avis « ${avisDeLaRetiree} » redevient non rattaché.` : '')
     + organisme
+}
+
+/**
+ * L'ÉCHÉANCE A-T-ELLE CHANGÉ DEPUIS QUE L'ONGLET L'A LUE ? (relecture adverse du 12/12/2026) La seconde écriture de « Réunir »
+ * passe par `supprimer_echeance_cotisation`, qui ne prend pas de version : l'échéance à retirer se relit d'abord, et se compare
+ * ici sur ce que la mise à jour de la gardée retient (`mettreAJourLEcheance` de l'onglet) — ses montants, sa date, son marqueur, son
+ * paiement personnel, et la description et la part « autres impôts » quand la lecture les portait. `relue` nulle : partie.
+ */
+export function changeeDepuisSaLecture(lue: CotisationDeclaree, relue: CotisationDeclaree | null): boolean {
+  if (relue === null) return true
+  const meme = (a: unknown, b: unknown) => (a ?? null) === (b ?? null)
+  const champs: (keyof CotisationDeclaree)[] = [
+    'echeance', 'montant_appele', 'montant_verse', 'montant_csg_crds', 'previsionnel', 'paiement_personnel_le',
+    ...(lueAvecSaDescription(lue) ? ['organisme', 'annee_payee', 'nature', 'part_regularisation'] as const : []),
+    ...(lueAvecSaPart(lue) ? ['montant_autres_impots'] as const : []),
+  ]
+  return champs.some((champ) => !meme(lue[champ], relue[champ]))
 }
 
 /** Une réunion arrêtée entre ses deux écritures : la gardée porte la somme, l'autre est restée. */

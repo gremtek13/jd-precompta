@@ -239,6 +239,19 @@ describe('la régularisation estimée de 2026', () => {
     expect([r.appelees, r.dejaAppelee]).toEqual([4800, 900])
     expect(r.reserves).toEqual([`L’Urssaf a déjà appelé ${formatMoney(900)} de régularisation de 2026 : son avis l’emporte sur l’estimation.`])
   })
+  // RELECTURE ADVERSE DU 12/12/2026 : une régularisation encore PRÉVISIONNELLE n'est pas un appel de l'Urssaf — la provisionnelle
+  // prévisionnelle fait déjà taire l'estimation pour cette raison (« l'appel de l'Urssaf n'est pas là ») ; celle-ci se disait
+  // « déjà appelée », et « son avis l'emporte » sur un avis qui n'existe pas encore.
+  it('une régularisation encore prévisionnelle, ou la part d’un prélèvement prévisionnel, ne se dit pas déjà appelée', () => {
+    const prevue = echeance({ echeance: '2027-10-05', montant_appele: 900, organisme: 'urssaf', annee_payee: 2026, nature: 'regularisation', previsionnel: true })
+    const r = estimee({ echeances: [...douzeProvisionnelles(), prevue] })
+    expect([r.appelees, r.dejaAppelee, r.regularisation]).toEqual([4800, null, 1200])
+    expect(r.reserves).toEqual([`L’échéance du 05/10/2027 (${formatMoney(900)}) est encore prévisionnelle : sa régularisation de 2026 `
+      + 'n’est pas encore appelée par l’Urssaf, et ne compte pas comme telle.'])
+    const partPrevue = echeance({ echeance: '2027-01-05', montant_appele: 550, organisme: 'urssaf', annee_payee: 2027, nature: 'provisionnelle',
+      part_regularisation: 150, previsionnel: true })
+    expect(estimee({ echeances: [...douzeProvisionnelles(), partPrevue] }).dejaAppelee).toBeNull()
+  })
 })
 
 describe('le prélèvement qui paie la provisionnelle de N et la régularisation de N − 1 (TNS-Q2-B)', () => {

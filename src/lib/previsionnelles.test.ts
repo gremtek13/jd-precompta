@@ -184,14 +184,34 @@ describe('sortDeLaProposee — la proposition à une date déjà prise', () => {
       }))
       const e = { date: parmi(dates), montant: parmi([300, 320, 512]), previsionnel: suivant() < 0.3 }
       const s = sortDeLaProposee(e, cotisations, null)
-      const existante = cotisations.find((c) => c.echeance === e.date)
-      const inseree = !cotisations.some((c) => c.echeance === e.date)
-      const confirmee = !!existante?.previsionnel && !e.previsionnel
+      const ceJour = cotisations.filter((c) => c.echeance === e.date)
+      const inseree = ceJour.length === 0
+      // Seule une prévisionnelle SEULE de son jour se confirme (relecture adverse du 12/12/2026) : à plusieurs, l'ordre de la liste
+      // ne choisit pas à la place du cabinet.
+      const confirmee = ceJour.length === 1 && ceJour[0].previsionnel && !e.previsionnel
       expect(s.sort === 'nouvelle').toBe(inseree)
       expect(s.sort === 'confirme').toBe(confirmee)
       if (s.sort === 'deja-enregistree') expect(cotisations.some((c) => c.echeance === e.date && c.montant_appele === e.montant)).toBe(true)
       if (s.sort === 'montant-different') expect(cotisations.some((c) => c.echeance === e.date && c.montant_appele === e.montant)).toBe(false)
       expect(texteDuSort(e, s) === null).toBe(inseree)
+      // L'ordre de la liste lue (`echeance` puis `id`, un identifiant tiré au hasard) ne change jamais le sort.
+      expect(sortDeLaProposee(e, [...cotisations].reverse(), null).sort).toBe(s.sort)
     }
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : une prévisionnelle et une définitive du même organisme le même jour. `ceJour[0]` décidait —
+  // l'ordre de la lecture, départagé par un identifiant tiré au hasard : la prévisionnelle devant, l'appel de l'avis la
+  // « confirmait » (son montant écrasé, rendue définitive) alors que la définitive du jour porte déjà ce montant.
+  it('une prévisionnelle et une définitive le même jour : le sort ne dépend pas de leur ordre, et rien ne se confirme', () => {
+    const prevue = echeance({ id: 'p', echeance: '2027-01-05', montant_appele: 300, organisme: 'urssaf' })
+    const appelee = echeance({ id: 'd', echeance: '2027-01-05', montant_appele: 320, previsionnel: false, organisme: 'urssaf' })
+    const e = appel('2027-01-05', 320)
+    expect(sortDeLaProposee(e, [appelee, prevue], 'urssaf')).toEqual({ sort: 'deja-enregistree' })
+    expect(sortDeLaProposee(e, [prevue, appelee], 'urssaf')).toEqual({ sort: 'deja-enregistree' })
+    const autre = appel('2027-01-05', 512)
+    expect(sortDeLaProposee(autre, [prevue, appelee], 'urssaf')).toEqual({ sort: 'montant-different', existantes: [prevue, appelee] })
+    // Deux prévisionnelles du jour : aucune n'est choisie à la place du cabinet.
+    const prevue2 = { ...prevue, id: 'p2', montant_appele: 280 }
+    expect(sortDeLaProposee(appel('2027-01-05', 330), [prevue, prevue2], 'urssaf').sort).toBe('montant-different')
   })
 })

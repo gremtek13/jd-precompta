@@ -44,7 +44,7 @@ import {
   remplacementsDesPrevisionnelles, sortDeLaProposee, texteDeLAmbiguite, texteDuRemplacement, texteDuSort,
 } from '../../lib/previsionnelles'
 import {
-  candidatesALaReunion, jugerLaModification, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
+  candidatesALaReunion, changeeDepuisSaLecture, jugerLaModification, saisieDe, raisonDeNePasReunir, refusDeLaReunion, refusDesMontantsDeLEcheance,
   avisDuChangementDExercice, exercicesDesEcheances, refusDuRetrait, reunionInacheveeDite, valeursReunies, type ContexteDesGestes, type ReunionInachevee, type SaisieDeLEcheance,
   type ValeursDeLEcheance,
 } from '../../lib/gestesDesEcheances'
@@ -139,6 +139,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   const [diagCotisation, setDiagCotisation] = useState<string[] | undefined>(undefined)
   const [creantEcheances, setCreantEcheances] = useState(false)
   const creationEnCours = useRef(false)
+  // Celui du rattachement et du détachement d'un avis : relâché après la relecture, comme les autres gestes.
+  const rattachementEnCours = useRef(false)
   const [anneeFilter, setAnneeFilter] = useState<ValeurAnnee>('toutes')
   const [recherche, setRecherche] = useState('')
   // Le tri choisi d'un clic sur un en-tête (16/11/2026) : l'affichage seul, remis à l'ordre d'origine au changement de dossier.
@@ -492,6 +494,19 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     }
   }
 
+  // L'ÉCHÉANCE RELUE, COMPARÉE À CE QUE L'ONGLET A LU (`changeeDepuisSaLecture`) : nul quand rien n'a changé, sinon la raison. Il
+  // reste la fenêtre de la relecture à l'appel, quelques millisecondes, comme pour le rapprochement relu ci-dessus.
+  async function echeanceChangeeDepuisLaLecture(c: CotisationDeclaree): Promise<string | null> {
+    const { data, error: erreurRelecture } = await supabase.from('cotisations_declarees').select('*')
+      .eq('id', c.id).eq('dossier_id', dossierId).maybeSingle()
+    if (erreurRelecture) return `elle n’a pas pu être relue (${messageErreur(erreurRelecture, 'raison inconnue')}) ; rechargez la page`
+    const relue: CotisationDeclaree | null = data
+    if (!changeeDepuisSaLecture(c, relue)) return null
+    return relue
+      ? 'elle a changé depuis la lecture de la liste, relue depuis ; vérifiez-la, puis recommencez'
+      : 'elle a été retirée depuis la lecture de la liste, relue depuis'
+  }
+
   // « RÉUNIR » (COT-Q1). Deux écritures, dans l'ordre que lib/gestesDesEcheances.ts justifie : la gardée portée à la somme
   // d'abord, l'autre retirée ensuite, par la fonction de « Retirer ». La première refusée, rien n'est écrit ; la seconde
   // refusée, la réunion est INACHEVÉE — dite au-dessus du tableau après la relecture, avec le geste qui la finit. Jamais
@@ -520,6 +535,15 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           return
         }
       }
+      // L'échéance à retirer TELLE QUE LUE (relecture adverse du 12/12/2026) : la gardée retient sa version, mais
+      // `supprimer_echeance_cotisation` n'en prend pas — changée depuis, elle serait sommée sur ses montants d'avant, puis retirée
+      // avec ses montants neufs, que la confirmation n'a pas nommés. Relue avant la première écriture, et encore avant son retrait.
+      const retireeChangee = await echeanceChangeeDepuisLaLecture(retiree)
+      if (retireeChangee) {
+        setErreurReunion(`Rien n’a été réuni : l’échéance du ${formatDate(retiree.echeance)} — ${retireeChangee}.`)
+        await load()
+        return
+      }
       const refusMaj = await mettreAJourLEcheance(gardee, valeurs)
       if (refusMaj) {
         setErreurReunion(`Rien n’a été réuni : l’échéance du ${formatDate(gardee.echeance)} n’a pas été modifiée — ${refusMaj}.`)
@@ -527,6 +551,14 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
         return
       }
       setReunionAvec(null)
+      // Changée entre les deux écritures : elle reste, et la réunion se dit inachevée — le retrait se décide de nouveau, sur la
+      // confirmation de « Retirer », qui la nomme telle qu'elle est.
+      const changeeEntreDeux = await echeanceChangeeDepuisLaLecture(retiree)
+      if (changeeEntreDeux) {
+        setReunionInachevee({ gardee, retiree, raison: changeeEntreDeux })
+        await load()
+        return
+      }
       const { error: erreurRetrait } = await supabase.rpc('supprimer_echeance_cotisation', { p_cotisation_id: retiree.id })
       setReunionInachevee(erreurRetrait
         // La gardée telle qu'elle était lue : l'avis recalcule la somme qu'elle porte désormais (`reunionInacheveeDite`).
@@ -539,18 +571,36 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     }
   }
 
-  async function attacherDocument(cotisationId: string, documentId: string) {
-    if (!documentId) return
-    // Refusé, le rattachement se DIT : la relecture laisse l'avis sans son document, et sans un mot on le croirait joint.
-    const { error: erreurRattachement } = await supabase.from('documents_divers').update({ attached_to_cotisation_id: cotisationId }).eq('id', documentId)
-    setError(erreurRattachement ? `Le document n’a pas pu être rattaché : ${messageErreur(erreurRattachement, 'refus de la base')}` : null)
-    load()
+  // LE RATTACHEMENT D'UN AVIS RETIENT CE QU'IL A LU (relecture adverse du 12/12/2026) : l'avis libre pour « Attacher… », rattaché
+  // à CETTE échéance pour « Détacher » — un avis rattaché ailleurs depuis par une autre session y était déplacé, ou en était
+  // détaché, sans un mot. La ligne rendue dit qu'il l'a été ; aucune, qu'il a changé depuis (ou que la base ne l'a pas laissé
+  // écrire). Refusé, le geste se DIT : la relecture laisse l'avis sans son document, et sans un mot on le croirait joint.
+  async function changerLeRattachement(documentId: string, lu: string | null, vers: string | null) {
+    if (rattachementEnCours.current) return
+    rattachementEnCours.current = true
+    const geste = vers ? 'rattaché' : 'détaché'
+    try {
+      let requete = supabase.from('documents_divers').update({ attached_to_cotisation_id: vers }).eq('id', documentId)
+      requete = lu === null ? requete.is('attached_to_cotisation_id', null) : requete.eq('attached_to_cotisation_id', lu)
+      const { data, error: erreurRattachement } = await requete.select('id').maybeSingle()
+      setError(erreurRattachement
+        ? `Le document n’a pas pu être ${geste} : ${messageErreur(erreurRattachement, 'refus de la base')}`
+        : !data
+          ? `Le document n’a pas été ${geste} : il a changé depuis la lecture de la liste, relue depuis, ou la base ne l’a pas laissé écrire.`
+          : null)
+      await load()
+    } finally {
+      rattachementEnCours.current = false
+    }
   }
 
-  async function detacherDocument(documentId: string) {
-    const { error: erreurRattachement } = await supabase.from('documents_divers').update({ attached_to_cotisation_id: null }).eq('id', documentId)
-    setError(erreurRattachement ? `Le document n’a pas pu être détaché : ${messageErreur(erreurRattachement, 'refus de la base')}` : null)
-    load()
+  async function attacherDocument(cotisationId: string, documentId: string) {
+    if (!documentId) return
+    await changerLeRattachement(documentId, null, cotisationId)
+  }
+
+  async function detacherDocument(cotisationId: string, documentId: string) {
+    await changerLeRattachement(documentId, cotisationId, null)
   }
 
   // Upload direct depuis cet onglet, sans passer par Documents — pratique pour les vieux appels de
@@ -824,9 +874,12 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   const sortDeLAvis = (e: (typeof echeancesProposees)[number]) => sortDeLaProposee(e, cotisations, organismeRetenu)
   // Tant que l'organisme n'est pas dit, aucune ligne ne dit son sort : il se jugerait à la date seule.
   const sortDit = (e: (typeof echeancesProposees)[number]) => (organismeAttendu ? null : texteDuSort(e, sortDeLAvis(e)))
-  const prevuePayeePersonnellement = (date: string) =>
-    cotisations.some((c) => c.echeance === date && c.previsionnel && !!c.paiement_personnel_le
-      && (organismeRetenu === null || c.organisme === organismeRetenu))
+  // La prévisionnelle que l'avis CONFIRMERAIT (le sort, lu comme la création le lit : relecture adverse du 12/12/2026 — une
+  // prévisionnelle parmi d'autres le même jour ne se confirme pas, et ne se dit pas écartée).
+  const prevuePayeePersonnellement = (e: (typeof echeancesProposees)[number]) => {
+    const s = sortDeLAvis(e)
+    return s.sort === 'confirme' && !!s.prevue.paiement_personnel_le
+  }
   // Les prévisionnelles que les appels définitifs proposés remplacent (étape 2035S2), par indice dans `proposeesOuvertes`.
   const planDesRemplacements = remplacementsDesPrevisionnelles(proposeesOuvertes, cotisations, {
     payeeParUnMouvement: (c) => paiementDe.has(c.id), paiementsLus: paiementsIncomplets === null, figee: (c) => figeeDe(c) !== null,
@@ -1086,7 +1139,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                     <td>
                       {dateFigee(e.date, anneesValidees)
                         ? <span className="muted" title={`${dateFigee(e.date, anneesValidees)} : une échéance ne s’y ajoute plus.`}>Exercice validé</span>
-                        : !e.previsionnel && prevuePayeePersonnellement(e.date)
+                        : !e.previsionnel && prevuePayeePersonnellement(e)
                           // La prévisionnelle qu'il confirmerait est payée depuis le compte personnel : la base refuse d'en
                           // changer les montants tant que ce paiement tient. Dit avant le clic ; le clic l'écarte.
                           ? (
@@ -1427,7 +1480,7 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
                             <a href="#" className="nom-fichier" onClick={(e) => { e.preventDefault(); voirDocument(documentAttache.storage_path) }}>
                               {documentAttache.nom_fichier}
                             </a>
-                            <button className="btn btn-outline btn-sm" onClick={() => detacherDocument(documentAttache.id)}>Détacher</button>
+                            <button className="btn btn-outline btn-sm" onClick={() => detacherDocument(c.id, documentAttache.id)}>Détacher</button>
                           </span>
                         ) : documentsDisponibles.length > 0 ? (
                           <select
@@ -1518,7 +1571,10 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
       )}
       {echeanceAModifier && (
         <ModifierEcheanceModal
-          key={echeanceAModifier.id}
+          // Clée aussi par la saisie qu'elle tire de l'échéance (relecture adverse du 12/12/2026) : relue autre — après le refus
+          // « elle a changé depuis sa lecture » —, la fenêtre repart d'elle ; sinon le clic suivant, jugé et écrit en retenant la
+          // version relue, réécrivait les valeurs d'avant par-dessus celles de l'autre session, sans qu'on les ait vues.
+          key={`${echeanceAModifier.id}:${JSON.stringify(saisieDe(echeanceAModifier))}`}
           cotisation={echeanceAModifier}
           contexte={contexteDesGestes}
           enCours={enCours}

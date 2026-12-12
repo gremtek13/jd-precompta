@@ -78,6 +78,22 @@ describe('CotisationsTab — « Modifier » une échéance', () => {
     expect(faux.cotisations[0].montant_csg_crds).toBe(120)
   })
 
+  // RELECTURE ADVERSE DU 12/12/2026 : la fenêtre restée ouverte après ce refus gardait la saisie tirée de l'échéance d'AVANT la
+  // relecture ; le second clic, jugé contre l'échéance relue, retenait sa version neuve et écrivait l'ancienne CSG-CRDS par-dessus
+  // celle de l'autre session, sans qu'on l'ait vue — alors que le message dit « relisez la liste et recommencez ».
+  it('après ce refus, la fenêtre repart de l’échéance relue : le second clic n’écrase pas ce que l’autre session a écrit', async () => {
+    faux.cotisations = [cotisation({ montant_csg_crds: 300 })]
+    monter()
+    await cliquer(await ligneDe('20/03/2026'), 'Modifier')
+    faux.cotisations = [cotisation({ montant_csg_crds: 450 })]
+    fireEvent.change(within(fenetre()).getByLabelText('Montant versé'), { target: { value: '790' } })
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Enregistrer' }).click() })
+    await within(fenetre()).findByText(/^L’échéance n’a pas été modifiée : elle a changé depuis sa lecture/)
+    expect((within(fenetre()).getByLabelText('dont CSG-CRDS') as HTMLInputElement).value).toBe('450')
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Enregistrer' }).click() })
+    expect(faux.cotisations[0].montant_csg_crds).toBe(450)
+  })
+
   it('une échéance rapprochée : la CSG-CRDS changée réécrit l’écriture APRÈS la mise à jour, dit avant le clic', async () => {
     faux.cotisations = [cotisation()]
     faux.lignes = [ligne()]
@@ -216,6 +232,33 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     expect(await within(fenetre()).findByText(
       'Rien n’a été réuni : l’échéance du 20/03/2026 n’a pas été modifiée — permission denied for table cotisations_declarees.',
     )).toBeTruthy()
+    expect(faux.rpcs).toEqual([])
+    expect(faux.cotisations).toHaveLength(2)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : la gardée retenait sa version, la retirée non — `supprimer_echeance_cotisation` n'en prend
+  // pas. Changée par une autre session pendant que la fenêtre était ouverte, elle était sommée sur ses montants d'AVANT, puis
+  // retirée avec ses montants neufs, que la confirmation n'avait pas nommés.
+  it('l’échéance à retirer changée depuis la lecture : rien n’est réuni, ni porté à la somme ni retiré', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    await ouvrirEtChoisir()
+    faux.cotisations = faux.cotisations.map((c) => (c.id === 'cot-2' ? { ...c, montant_appele: 1500 } : c))
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    expect(await screen.findByText(/^Rien n’a été réuni : l’échéance du 15\/03\/2026 — elle a changé depuis la lecture de la liste/)).toBeTruthy()
+    expect(faux.misesAJour).toEqual([])
+    expect(faux.rpcs).toEqual([])
+    expect(faux.cotisations.map((c) => c.montant_appele)).toEqual([800, 1500])
+  })
+
+  it('changée entre la gardée et son retrait : elle n’est pas retirée, et la réunion se dit inachevée', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    faux.apresMiseAJour = () => {
+      faux.apresMiseAJour = null
+      faux.cotisations = faux.cotisations.map((c) => (c.id === 'cot-2' ? { ...c, montant_csg_crds: 500 } : c))
+    }
+    await ouvrirEtChoisir()
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    expect((await screen.findByText(/^Réunion inachevée/)).textContent).toContain('n’a pas pu être retirée : elle a changé depuis la lecture de la liste')
     expect(faux.rpcs).toEqual([])
     expect(faux.cotisations).toHaveLength(2)
   })
@@ -368,5 +411,35 @@ describe('CotisationsTab — l’échéance qui changerait d’exercice de compt
     const rangee = await ligneDe('31/12/2025')
     expect(rangee.textContent).not.toContain('changera d’exercice')
     expect(rangee.textContent).not.toContain('reviendra dans l’exercice validé')
+  })
+})
+
+// RELECTURE ADVERSE DU 12/12/2026 : le rattachement d'un avis ne retenait rien de ce qu'il avait lu — un avis rattaché depuis à
+// une autre échéance par une autre session y était déplacé sans un mot — et ne lisait pas la ligne écrite.
+describe('CotisationsTab — rattacher et détacher un avis', () => {
+  it('un avis rattaché ailleurs depuis la lecture n’est pas déplacé, et le refus se dit', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [avis()]
+    monter()
+    const choix = within(await ligneDe('20/03/2026')).getByRole('combobox')
+    faux.documents = [avis({ attached_to_cotisation_id: 'cot-autre' })]
+    await act(async () => { fireEvent.change(choix, { target: { value: 'doc-1' } }) })
+    expect(await screen.findByText(/^Le document n’a pas été rattaché : il a changé depuis la lecture/)).toBeTruthy()
+    expect(faux.documents[0].attached_to_cotisation_id).toBe('cot-autre')
+  })
+
+  it('rattache, puis détache, en lisant la ligne écrite', async () => {
+    faux.cotisations = [cotisation()]
+    faux.documents = [avis()]
+    monter()
+    const choix = within(await ligneDe('20/03/2026')).getByRole('combobox')
+    await act(async () => { fireEvent.change(choix, { target: { value: 'doc-1' } }) })
+    await waitFor(() => expect(faux.documents[0].attached_to_cotisation_id).toBe('cot-1'))
+    const detacher = await screen.findByRole('button', { name: 'Détacher' })
+    await act(async () => { detacher.click() })
+    await waitFor(() => expect(faux.documents[0].attached_to_cotisation_id).toBeNull())
+    expect(faux.misesAJour.map((m) => m.filtres)).toEqual([
+      ['id=eq.doc-1', 'attached_to_cotisation_id=is.null'], ['id=eq.doc-1', 'attached_to_cotisation_id=eq.cot-1'],
+    ])
   })
 })
