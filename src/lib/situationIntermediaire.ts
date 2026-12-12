@@ -294,13 +294,19 @@ export function calculerSituationIntermediaire(
   // ce qu'une catégorie y porte déjà : le résultat ne change pas. Nulle sans part, ou le drapeau de sa migration baissé : la
   // ligne d'hier, au centime.
   let centimesAutresImpots = 0
-  const totalCotisations = cotisations.reduce((sum, c) => {
+  // En centimes entiers, comme la 2035 ; et un total NÉGATIF (un remboursement de l'Urssaf plus fort que les appels de la
+  // période) se garde, comme la 2035 garde la ligne 25 négative : il se jetait, et le remboursement sortait du résultat
+  // (relecture adverse du 12/12/2026).
+  const centimesCotisations = cotisations.reduce((sum, c) => {
     if (c.date < periodeDebut || c.date > periodeFin) return sum
-    centimesAutresImpots += Math.round((c.autresImpots ?? 0) * 100)
-    return sum + c.montant - (c.autresImpots ?? 0)
+    const impots = Math.round((c.autresImpots ?? 0) * 100)
+    centimesAutresImpots += impots
+    return sum + Math.round(c.montant * 100) - impots
   }, 0)
   // De même ajoutées : une ligne d'écriture libre sous le poste des cotisations (EL4-Q1) s'y additionne, comme dans la 2035.
-  if (totalCotisations > 0) totauxParPoste.set(POSTE_COTISATIONS, (totauxParPoste.get(POSTE_COTISATIONS) ?? 0) - totalCotisations)
+  if (centimesCotisations !== 0) {
+    totauxParPoste.set(POSTE_COTISATIONS, (totauxParPoste.get(POSTE_COTISATIONS) ?? 0) - centimesCotisations / 100)
+  }
   if (centimesAutresImpots !== 0) {
     totauxParPoste.set(POSTE_AUTRES_IMPOTS, (totauxParPoste.get(POSTE_AUTRES_IMPOTS) ?? 0) - centimesAutresImpots / 100)
   }

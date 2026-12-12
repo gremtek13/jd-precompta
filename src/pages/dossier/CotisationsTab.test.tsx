@@ -1151,6 +1151,17 @@ describe('CotisationsTab — la CSG déductible d’un remboursement se signe co
     expect(colonne.sort()).toEqual([montant('-21,03 €'), montant('21,03 €')].sort())
   })
 
+  // RELECTURE ADVERSE DU 12/12/2026 : le total additionnait les parts déductibles ARRONDIES de chaque ligne, quand BV arrondit
+  // une fois la part du total (`partCsgNonDeductible`, lib/declaration2035.ts). Trois échéances de 100,03 € de CSG-CRDS :
+  // 3 × 70,12 = 210,36 € à l'onglet, 300,09 × 6,8 / 9,7 = 210,37 € en BV — le chiffre « proposé » n'était pas celui de la 2035.
+  it('le total arrondit la part du total, comme BV, jamais la somme des lignes arrondies', async () => {
+    faux.cotisations = ['a', 'b', 'c'].map((id, i) =>
+      cotisation({ id, echeance: `2026-0${i + 3}-05`, montant_appele: 1000, montant_csg_crds: 100.03 }))
+    monter()
+    const libelle = await screen.findByText('CSG déductible (proposée)')
+    expect(montant(libelle.parentElement!.querySelector('strong')!.textContent)).toBe(montant('210,37 €'))
+  })
+
   it('une CSG-CRDS non saisie reste inconnue, jamais zéro', async () => {
     faux.cotisations = [cotisation({ id: 'sans', montant_appele: -300, montant_csg_crds: null })]
     monter()
