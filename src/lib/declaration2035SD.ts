@@ -80,6 +80,12 @@ export interface Declaration2035SD {
   benefice: number
   deficit: number
   immobilisations: TableauDesImmobilisations
+  /**
+   * Les cases CB et CK de la 2035-B, à l'euro, telles que son PDF les imprime : la plus ou moins-value nette à court terme des
+   * sorties de l'année, que le cadre II de la page 4 détaille et reporte. L'application ne l'imprime pas (12/12/2026) : non nulles,
+   * le report du cadre II se dit « à saisir », et sa mention dit ce qui manque — jamais un cadre vide en silence.
+   */
+  plusEtMoinsValuesACourtTerme: { cb: number; ck: number }
 }
 
 export interface Entree2035SD {
@@ -230,6 +236,7 @@ export function calculer2035SD(e: Entree2035SD): Declaration2035SD {
     benefice: e.formulaire.get('CP') ?? 0,
     deficit: e.formulaire.get('CR') ?? 0,
     immobilisations: tableauDesImmobilisations(e),
+    plusEtMoinsValuesACourtTerme: { cb: e.formulaire.get('CB') ?? 0, ck: e.formulaire.get('CK') ?? 0 },
   }
 }
 

@@ -1,4 +1,7 @@
-import { amortissementCumuleCentimes, cumulRepris, dotationDeLExercice, miseEnService, rang360, type BienAmortissable } from './amortissements'
+import {
+  amortissementCumuleCentimes, cumulRepris, dotationDeLExercice, miseEnService, planAmortissement, rang360, type AnnuiteAmortissement,
+  type BienAmortissable,
+} from './amortissements'
 import { anneeDe, formatDate, jourDe, moisDe } from './format'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 
@@ -393,6 +396,27 @@ export function dotationDeLExerciceAvecSortie(bien: BienAmortissable, annee: num
 export function cumulAvecSortieCentimes(bien: BienAmortissable, jour: string, dateSortie: string | null): bigint {
   const rang = rang360(jour)
   return amortissementCumuleCentimes(bien, dateSortie === null ? rang : Math.min(rang, rangDeLaVeille(dateSortie)))
+}
+
+/**
+ * Le plan d'amortissement que l'onglet Immobilisations montre (12/12/2026) : `planAmortissement` lui-même sans sortie ; avec une
+ * sortie, arrêté à sa VEILLE — les années d'avant telles quelles, l'année de la sortie avec la dotation de la 2035
+ * (`dotationDeLExerciceAvecSortie`) et le cumul du même jour (`cumulAvecSortieCentimes`), aucune année après. Une sortie après la
+ * fin du plan ne change rien. `planAmortissement` garde sa signature : lib/terrainAmorti.ts l'appelle sur le plan entier.
+ */
+export function planAmortissementAvecSortie(bien: BienAmortissable, dateSortie: string | null): AnnuiteAmortissement[] {
+  const plan = planAmortissement(bien)
+  if (dateSortie === null) return plan
+  const anneeSortie = anneeDe(dateSortie)
+  const valeur = BigInt(Math.round(bien.valeur * 100))
+  return plan.filter((a) => a.annee <= anneeSortie).map((a) => {
+    if (a.annee < anneeSortie) return a
+    const cumul = cumulAvecSortieCentimes(bien, `${anneeSortie}-12-31`, dateSortie)
+    return {
+      annee: a.annee, dotation: dotationDeLExerciceAvecSortie(bien, anneeSortie, dateSortie),
+      cumul: Number(cumul) / 100, valeurNette: Number(valeur - cumul) / 100,
+    }
+  })
 }
 
 /** La date de sortie d'un bien parmi les sorties lues ; nulle sinon (et toujours, les sorties absentes). */

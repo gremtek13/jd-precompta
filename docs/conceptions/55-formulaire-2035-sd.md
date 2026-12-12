@@ -30,9 +30,9 @@ Règle du dépôt : rien n'est rempli à la place du cabinet ; une valeur que l'
 
 | Cadre | Rempli | Source |
 |---|---|---|
-| Nom et prénom | oui | `dossiers.nom` (l'instantané d'un exercice validé), comme la 2035-A |
+| Nom et prénom | oui | `dossiers.nom` (l'instantané d'un exercice validé), comme la 2035-A ; absent, « à saisir » (12/12/2026) |
 | Adresse du déclarant (la première) | oui | `dossiers.adresse`, l'adresse professionnelle (celle des factures et de la 2035-E) — 2035SD-Q2 |
-| N° SIRET | oui | `dossiers.siret`, quatorze chiffres, en clair dans sa case |
+| N° SIRET | oui | `dossiers.siret`, quatorze chiffres, en clair dans sa case ; absent ou mal formé, « à saisir » (12/12/2026, après la grille des pages 3 et 4) |
 | Nature de l'activité | oui | `dossiers.libelle_naf`, comme la 2035-A |
 | Adresse mail, téléphone, seconde adresse, cabinets secondaires, domicile, modifications | vide | l'application ne les a pas, ou pas sûrement |
 | Date de début de l'exercice de la profession | oui, quand il est saisi | 2035SD-Q1 (A), 17/11/2026 : le début d'activité de l'onglet Cotisations (`debuts_d_activite`), lu au clic ; vide s'il est postérieur à l'exercice ou illisible (dit) |
@@ -68,7 +68,7 @@ Règle du dépôt : rien n'est rempli à la place du cabinet ; une valeur que l'
 | Cadre | Rempli | Pourquoi |
 |---|---|---|
 | Nom, SIRET | oui | |
-| II — Plus et moins-values (C) | vide | l'application ne connaît pas les cessions ; un bien cédé reste au registre (2035SD-E2) |
+| II — Plus et moins-values (C) | vide ; le report « à saisir » quand la 2035-B porte CB ou CK, la mention de la page 4 disant le montant (`mentionDuCadreII`, 12/12/2026) | les lignes se calculent (`plusEtMoinsValuesPourLa2035(...).cadreII`) mais ne s'impriment pas : leur arrondi à l'euro ne redirait pas CB sans une répartition à décider, ni les exonérations ni le long terme ne s'impriment |
 | III — Répartition entre associés (D) | vide | réservé aux sociétés |
 
 ## 2. Le tableau I

@@ -38,6 +38,12 @@ export interface Inscription2035SD extends Inscription {
    * C'est le nom qui se coupe ; la mention ne se coupe qu'en dernier recours, si elle ne tient pas seule.
    */
   garde?: string
+  /**
+   * Où se coupe un texte qui ne tient pas : par sa fin (défaut, « Société civile profession… »), ou par son MILIEU (« Fauteuil
+   * dentaire … n° 12 ») — la colonne « Nature » du tableau I, où vingt biens de même début ne se distingueraient plus que par leur
+   * fin (relecture à l'œil du 12/12/2026). La fin gardée (`garde`) reste entière dans les deux cas.
+   */
+  coupe?: 'milieu'
 }
 
 /** Ce que mesure la police du PDF : la largeur d'un texte à une taille (`widthOfTextAtSize` de pdf-lib). */
@@ -52,6 +58,21 @@ export function ajusterALaLargeur(i: Inscription2035SD, mesure: MesureDuTexte): 
   while (taille > 5.5 && mesure(i.texte, taille) > largeurMax) taille -= 0.5
   const garde = i.garde !== undefined && i.texte.endsWith(i.garde) ? i.garde : ''
   let tete = i.texte.slice(0, i.texte.length - garde.length)
+  // La coupe au milieu : la tête et la queue du nom, autant de l'une que de l'autre, autour de « … », la fin gardée derrière ; « … »
+  // entre deux blancs tant qu'il reste au moins douze caractères du nom, collé sinon (un nom serré derrière la mention d'une
+  // sortie). Si même deux caractères ne tiennent pas, la coupe par la fin, plus bas.
+  if (i.coupe === 'milieu' && mesure(i.texte, taille) > largeurMax) {
+    const coupee = (gardes: number, lien: string) =>
+      `${tete.slice(0, Math.ceil(gardes / 2)).trimEnd()}${lien}${tete.slice(tete.length - Math.floor(gardes / 2)).trimStart()}${garde}`
+    for (let gardes = tete.length - 1; gardes >= 12; gardes--) {
+      const texte = coupee(gardes, ' … ')
+      if (mesure(texte, taille) <= largeurMax) return { texte, taille }
+    }
+    for (let gardes = Math.min(tete.length - 1, 11); gardes >= 2; gardes--) {
+      const texte = coupee(gardes, '…')
+      if (mesure(texte, taille) <= largeurMax) return { texte, taille }
+    }
+  }
   while (tete.length > 1 && mesure(tete + garde, taille) > largeurMax) tete = `${tete.slice(0, -2)}…`
   let texte = tete + garde
   while (texte.length > 1 && mesure(texte, taille) > largeurMax) texte = `${texte.slice(0, -2)}…`
@@ -275,6 +296,22 @@ export function notesDeLaDeuxiemePage(): string[] {
   ]
 }
 
+// LE CADRE II NON IMPRIMÉ (12/12/2026). Les lignes du cadre se calculent (`plusEtMoinsValuesPourLa2035(...).cadreII`), mais
+// l'application ne les place pas : le report de chaque ligne à l'euro ne redirait pas CB ou CK sans une répartition à décider, les
+// lignes des exonérations (151 septies, CQ) et le report du long terme en page 1 ne s'impriment pas non plus. La mention le dit, avec
+// le montant que le cadre doit reporter. Sans caractère hors de WinAnsi.
+export function mentionDuCadreII(cb: number, ck: number): string[] {
+  const reports = [
+    ...(cb !== 0 ? [`en CB une plus-value nette à court terme de ${formaterMontant(cb)} €`] : []),
+    ...(ck !== 0 ? [`en CK une moins-value nette à court terme de ${formaterMontant(ck)} €`] : []),
+  ]
+  return [
+    `Cadre II à compléter par le cabinet : la 2035-B porte ${reports.join(' et ')}, tirée des sorties de l’année (onglet Immobilisations).`,
+    'Le détail bien par bien (dates, valeur d’origine, amortissements, prix, court et long terme), les exonérations et la plus-value à long terme',
+    '(page 1, cadre 2) ne sont pas imprimés par l’application.',
+  ]
+}
+
 export function planDeRemplissage2035SD(
   // Les quatre pages du formulaire vierge, dans l'ordre (index 0 : la page 1).
   pages: readonly PageQuadrillee[],
@@ -301,11 +338,23 @@ export function planDeRemplissage2035SD(
   // ─── L'identité ───
   const page1 = pages[0]
   const droiteDeLaPage = (p: PageQuadrillee) => Math.max(...p.filets.map((v) => v.x), 0) - RETRAIT
-  const texteApres = (numero: number, p: PageQuadrillee | undefined, libelle: (t: string) => boolean, valeur: string | null) => {
+  // `videASaisir` : une valeur que la déclaration exige (le nom, 12/12/2026) s'écrit « à saisir » en rouge quand le dossier ne la
+  // porte pas, comme les autres cases dues ; sinon la case reste vide (l'adresse et l'activité, comme hier).
+  const texteApres = (
+    numero: number, p: PageQuadrillee | undefined, libelle: (t: string) => boolean, valeur: string | null, videASaisir = false,
+  ) => {
     const texte = texteCompatiblePdf((valeur ?? '').replace(/\s*\n\s*/g, ', ').trim())
-    if (!texte || !p) return
+    if (!p || (!texte && !videASaisir)) return
     // Le PREMIER libellé dans l'ordre de lecture (du haut de la page) : la page 1 imprime deux « Adresse du déclarant ».
     const f = [...p.fragments].filter((x) => libelle(x.texte.trim())).sort((u, v) => v.y - u.y)[0]
+    if (!texte) {
+      // Introuvable, rien n'avait de valeur : rien à dire de plus (`libellesSansAncrage` ne nomme qu'une valeur perdue).
+      if (f) {
+        const cellule = celluleDuFragment(p, f)
+        aSaisir.push({ page: numero, texte: A_SAISIR, x: cellule ? cellule.gauche + RETRAIT : f.x + f.largeur + 8, y: f.y, alignement: 'gauche', taille: 7 })
+      }
+      return
+    }
     if (!f) {
       libellesSansAncrage.push(`page ${numero} : ${texte.slice(0, 20)}`)
       return
@@ -320,7 +369,7 @@ export function planDeRemplissage2035SD(
     })
   }
   if (page1) {
-    texteApres(1, page1, exactement('Nom et Prénom'), entete.nom)
+    texteApres(1, page1, exactement('Nom et Prénom'), entete.nom, true)
     texteApres(1, page1, exactement('Adresse du déclarant'), entete.adresse)
     texteApres(1, page1, exactement('Nature de l\'activité'), entete.activite)
     // La date de début de la profession : le libellé court sur deux lignes (« Date de début de l'exercice de » puis « la
@@ -363,9 +412,20 @@ export function planDeRemplissage2035SD(
   const pagesDuDeclarant = (numero: number, p: PageQuadrillee | undefined) => {
     if (!p) return
     if (numero !== 1) {
-      texteApres(numero, p, exactement('NOM ET PRÉNOMS ou DÉNOMINATION'), entete.nom)
+      texteApres(numero, p, exactement('NOM ET PRÉNOMS ou DÉNOMINATION'), entete.nom, true)
     }
-    if (!siret) return
+    if (!siret) {
+      // Sans SIRET de quatorze chiffres au dossier : « à saisir » juste après la grille (dans ses cases, il chevaucherait leurs
+      // filets), ou dans la case en clair (12/12/2026, la règle des autres cases dues). Introuvable, rien n'avait de valeur.
+      const grilleVide = grilleDuSiret(p)
+      const celluleVide = grilleVide ? null : celluleADroite(p, exactement('N° SIRET'))
+      if (grilleVide) {
+        const [avant, derniere] = grilleVide.centres.slice(-2)
+        aSaisir.push({ page: numero, texte: A_SAISIR, x: derniere + (derniere - avant) / 2 + RETRAIT, y: grilleVide.y, alignement: 'gauche', taille: 7 })
+      }
+      else if (celluleVide) aSaisir.push({ page: numero, texte: A_SAISIR, x: celluleVide.gauche + RETRAIT, y: celluleVide.y, alignement: 'gauche', taille: 7 })
+      return
+    }
     const grille = grilleDuSiret(p)
     if (grille) {
       grille.centres.forEach((x, i) => inscriptions.push({ page: numero, texte: siret[i], x, y: grille.y, alignement: 'centre', taille: TAILLE_ENTETE_SD }))
@@ -420,7 +480,9 @@ export function planDeRemplissage2035SD(
       if (texte) {
         inscriptions.push({
           page, texte, x: c.nature.gauche + 2, y, alignement: 'gauche', taille: TAILLE_TABLEAU,
-          largeurMax: c.nature.droite - c.nature.gauche - 4,
+          // Coupé au milieu, sur UNE ligne (12/12/2026, mesuré) : deux lignes à 5,5 points, le plancher de `ajusterALaLargeur`,
+          // demandent un interligne d'au moins 11 points, et le corps du tableau avance de `PAS_DU_TABLEAU`, 10 points.
+          largeurMax: c.nature.droite - c.nature.gauche - 4, coupe: 'milieu',
           ...(garde === undefined ? {} : { garde }),
         })
       }
@@ -450,6 +512,19 @@ export function planDeRemplissage2035SD(
     montantA(PAGE_DU_TABLEAU, geometrie.a.droite - RETRAIT, geometrie.a.y, tableau.totalGeneral, TAILLE_TABLEAU + 1)
     montantA(PAGE_DU_TABLEAU, geometrie.b.droite - RETRAIT, geometrie.b.y, tableau.vehiculesSousLeBareme, TAILLE_TABLEAU + 1)
     montantA(PAGE_DU_TABLEAU, geometrie.nette.droite - RETRAIT, geometrie.nette.y, tableau.dotationNette, TAILLE_TABLEAU + 1)
+  }
+
+  // ─── Le cadre II, page 4 (12/12/2026) ───
+  // La 2035-B porte une plus ou moins-value nette à court terme (CB, CK) : le cadre II la détaille bien par bien et la reporte. Le
+  // détail n'est pas imprimé (`mentionDuCadreII`) ; le report se dit « à saisir », dans sa case à droite de son libellé, et la
+  // mention dit ce qui reste à porter — un cadre vide en silence ferait croire qu'aucun bien n'est sorti.
+  const { cb, ck } = declaration.plusEtMoinsValuesACourtTerme
+  const page4 = pages[3]
+  if ((cb !== 0 || ck !== 0) && page4) {
+    const report = celluleADroite(page4, (t) => t.startsWith('Plus ou moins-value à court terme'))
+    if (!report) libellesSansAncrage.push('page 4 : cadre II (plus et moins-values)')
+    else aSaisir.push({ page: 4, texte: A_SAISIR, x: report.droite - RETRAIT, y: report.y, alignement: 'droite', taille: 7 })
+    noter(4, mentionDuCadreII(cb, ck))
   }
 
   noter(1, notesDeLaPremierePage())

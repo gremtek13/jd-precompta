@@ -4,7 +4,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, aujourdHuiSql, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
 import {
   bienReprisSansPiece, compteAmortissement, dateDeLaDotation, dateDuCumulRepris, dotationDeLExercice, dotationsDuRegistre,
-  dotationsEnDefaut, montantDeFactureDifferent, planAmortissement, refusBien, refusBienRepris, refusNature, valeurSaisie,
+  dotationsEnDefaut, montantDeFactureDifferent, refusBien, refusBienRepris, refusNature, valeurSaisie,
   type DotationDuRegistre, type EtatDotation,
 } from '../../lib/amortissements'
 import { CUMUL_REPRIS_PREVU, champsDuCumulRepris, phraseDuCumulRepris, refusCumulRepris, refusDuCumulFige } from '../../lib/cumulRepris'
@@ -34,7 +34,7 @@ import {
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
 import { etatDeLaSortieEcrite, type EtatDeLaSortieEcrite } from '../../lib/etatDeLaSortieEcrite'
 import { compteDeLaNature } from '../../lib/ecrituresDeLaSortie'
-import { dotationDeLExerciceAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
+import { dotationDeLExerciceAvecSortie, planAmortissementAvecSortie, SORTIES_ABSENTES } from '../../lib/sortieDImmobilisation'
 import SortieDUnBien from './SortieDUnBien'
 import { refusDuBienSorti } from '../../lib/sortieDImmobilisationVue'
 import { MOTIF_D_UNE_CANDIDATE_A_PART_PERSONNELLE } from '../../lib/registreSansPartPersonnelle'
@@ -1280,7 +1280,9 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                                     <td data-libelle="Écriture">Ancien tableau</td>
                                   </tr>
                                 )}
-                                {planAmortissement(i).map((a) => (
+                                {/* Un bien sorti (conception 63, 12/12/2026) : le plan arrêté à la veille de la sortie, la dotation de son
+                                    année celle de la 2035, puis la ligne de la sortie ; aucune année après. */}
+                                {planAmortissementAvecSortie(i, SORTIE_D_IMMOBILISATION_PREVUE ? sortieDuBien(i.id)?.date_sortie ?? null : null).map((a) => (
                                   <tr key={a.annee}>
                                     <td data-libelle="Exercice">{a.annee}</td>
                                     <td data-libelle="Dotation" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(a.dotation)}</td>
@@ -1289,6 +1291,11 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                                     <td data-libelle="Écriture" title={etatDeLExercice(i, a.annee).titre}>{etatDeLExercice(i, a.annee).texte}</td>
                                   </tr>
                                 ))}
+                                {SORTIE_D_IMMOBILISATION_PREVUE && sortieDuBien(i.id) && (
+                                  <tr>
+                                    <td data-libelle="Exercice" colSpan={5}>Sorti le {formatDate(sortieDuBien(i.id)!.date_sortie)}</td>
+                                  </tr>
+                                )}
                               </tbody>
                             </table>
                           </div>

@@ -300,6 +300,34 @@ beforeAll(() => {
         && l.anterieurs * 100 - Number(cumulRecalcule(b, rang(finDAnnee(c.annee - 1)))) > -50, () => `tableau I, ${b.id} : antérieurs ${l.anterieurs}`)
     }
 
+    // 12/12/2026 : le tableau I lit les sorties. Sur TOUT le registre, sorties lues : la colonne 7 redit CH (la case arrondie, et
+    // la somme exacte des dotations de ses lignes au centime) ; un bien sorti avant l'année n'y est plus, un bien sorti dans
+    // l'année le dit et porte sa dotation jusqu'à la veille ; ses antérieurs, le cumul du 31/12 d'avant arrêté au même jour.
+    const chArrondie = caseCH(c, lues, true)
+    const avecSorties = tableauDesImmobilisations({
+      annee: c.annee, formulaire: new Map([['CH', chArrondie]]), immobilisations: c.biens, assujettiTva: false, vehiculesSousLeBareme: 0, sorties: lues,
+    })
+    const attendus = c.biens.filter((b) => b.date_acquisition <= finDAnnee(c.annee)
+      && !(sortieDe.has(b.id) && Number(sortieDe.get(b.id)!.slice(0, 4)) < c.annee)).map((b) => b.id).sort()
+    juger(c, JSON.stringify(avecSorties.lignes.map((l) => l.id).sort()) === JSON.stringify(attendus),
+      () => `tableau I ${c.annee} avec sorties : biens ${avecSorties.lignes.map((l) => l.id)} au lieu de ${attendus}`)
+    const sommeDesLignes = avecSorties.lignes.reduce((s2, l) => s2 + dotationRecalculee(c.biens.find((b) => b.id === l.id)!, c.annee, sortieDe.get(l.id) ?? null), 0n)
+    juger(c, sommeDesLignes === centimes(ch), () => `tableau I ${c.annee} avec sorties : ${sommeDesLignes} centimes, CH ${ch}`)
+    juger(c, avecSorties.concorde && avecSorties.totalGeneral === chArrondie
+      && avecSorties.lignes.reduce((s2, l) => s2 + l.annee, 0) === avecSorties.totalGeneral,
+    () => `tableau I ${c.annee} avec sorties : total ${avecSorties.totalGeneral}, CH ${chArrondie}`)
+    for (const l of avecSorties.lignes) {
+      const b = c.biens.find((x) => x.id === l.id)!
+      const dateSortie = sortieDe.get(b.id) ?? null
+      const exacte = dotationRecalculee(b, c.annee, dateSortie)
+      juger(c, Math.abs(l.annee * 100 - Number(exacte)) < 100, () => `tableau I avec sorties, ${b.id} : ${l.annee} pour ${exacte} centimes`)
+      const veilleOuFin = dateSortie ? Math.min(rang(finDAnnee(c.annee - 1)), rang(dateSortie) - 1) : rang(finDAnnee(c.annee - 1))
+      const anterieurs = l.anterieurs * 100 - Number(cumulRecalcule(b, veilleOuFin))
+      juger(c, anterieurs <= 50 && anterieurs > -50, () => `tableau I avec sorties, ${b.id} : antérieurs ${l.anterieurs}`)
+      const sortDansLAnnee = dateSortie !== null && Number(dateSortie.slice(0, 4)) === c.annee
+      juger(c, sortDansLAnnee ? l.sortie?.date === dateSortie : l.sortie === undefined, () => `tableau I avec sorties, ${b.id} : mention ${JSON.stringify(l.sortie)}`)
+    }
+
     // Les dotations du registre à écrire au 31/12 : équilibrées au centime, au montant du recalcul, aucune l'année de la sortie.
     const registre = dotationsDuRegistre(c.biens, [NATURE], [], c.ouverture, 2031, null, PLAN_PAR_DEFAUT, lues)
     for (const d of registre) {

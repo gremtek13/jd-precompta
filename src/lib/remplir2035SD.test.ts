@@ -37,11 +37,15 @@ const ligne = (o: Partial<LigneDesImmobilisations>): LigneDesImmobilisations => 
   anterieurs: 4321, annee: 2469, ...o,
 })
 
-const declaration = (annee: number, lignes: LigneDesImmobilisations[], o: Partial<Declaration2035SD['immobilisations']> = {}): Declaration2035SD => {
+const declaration = (
+  annee: number, lignes: LigneDesImmobilisations[], o: Partial<Declaration2035SD['immobilisations']> = {},
+  plusEtMoinsValuesACourtTerme: Declaration2035SD['plusEtMoinsValuesACourtTerme'] = { cb: 0, ck: 0 },
+): Declaration2035SD => {
   const total = lignes.reduce((s, l) => s + l.annee, 0)
   return {
     annee, benefice: 54321, deficit: 0,
     immobilisations: { lignes, totalGeneral: total, vehiculesSousLeBareme: 0, dotationNette: total, ch: total, concorde: true, ...o },
+    plusEtMoinsValuesACourtTerme,
   }
 }
 const ENTETE = { nom: 'Dupont Jeanne', activite: 'Activités des infirmiers', siret: '12345678900011', adresse: '3 rue des Lilas, 75011 Paris', debutDeLaProfession: '2019-09-01', periode: null }
@@ -53,6 +57,7 @@ let substitut: Fragment[][] = []
 let aSaisir: Fragment[][] = []
 let refus: unknown = null
 let sorti: Fragment[][] = []
+let sansIdentite: Fragment[][] = []
 beforeAll(async () => {
   vi.stubGlobal('fetch', async (chemin: string) => {
     const octets = readFileSync(`public${chemin}`)
@@ -67,9 +72,12 @@ beforeAll(async () => {
     annexe = await pagesDuPdf((await remplir2035SD(declaration(2025, lignes), ENTETE)).pdf)
     substitut = await pagesDuPdf((await remplir2035SD(declaration(2026, [ligne({})]), ENTETE)).pdf)
     // Un bien sorti dans l'année au nom trop long pour sa colonne, sous le bien de toujours (conception 63, § 6).
+    // Sa plus-value nette à court terme en CB : le report du cadre II, page 4, « à saisir » (12/12/2026).
     sorti = await pagesDuPdf((await remplir2035SD(declaration(2026, [ligne({}), ligne({
       id: 's', nature: 'Fauteuil d’examen électrique à hauteur variable', sortie: { date: '2026-03-01', nature: 'cession' }, annee: 100,
-    })]), ENTETE)).pdf)
+    })], {}, { cb: 2833, ck: 0 }), ENTETE)).pdf)
+    // Un dossier sans nom ni SIRET (12/12/2026) : « à saisir » dans leurs cases, comme les autres cases dues.
+    sansIdentite = await pagesDuPdf((await remplir2035SD(declaration(2025, [ligne({})]), { ...ENTETE, nom: null, siret: null })).pdf)
     aSaisir = await pagesDuPdf((await remplir2035SD(
       declaration(2025, [ligne({ prixTtc: 'a_saisir', tvaDeduite: 'a_saisir' })], { concorde: false, ch: 9999 }), ENTETE,
     )).pdf)
@@ -160,12 +168,25 @@ describe('remplir2035SD — le PDF produit, relu', () => {
     const page3 = sorti[2]
     const ligneDuSorti = page3.find((f) => f.texte.endsWith(', sorti le 01/03/2026'))
     expect(ligneDuSorti).toBeDefined()
-    expect(ligneDuSorti!.texte).toMatch(/^Fauteu.*…, sorti le 01\/03\/2026$/)
+    // Coupé au milieu (12/12/2026) : la tête et la queue du nom autour de « … », la mention entière derrière.
+    expect(ligneDuSorti!.texte).toMatch(/^F[^…]*…[^…]*e, sorti le 01\/03\/2026$/)
     expect(ligneDuSorti!.x).toBeGreaterThan(27.8)
     // Le bien qui ne sort pas : la même inscription que dans le PDF d'un seul bien.
     const avant = simple[2].find((f) => f.texte.startsWith('Échographe'))!
     expect(page3.find((f) => f.texte.startsWith('Échographe'))).toEqual(avant)
     expect(page3.filter((f) => /sorti le/.test(f.texte))).toHaveLength(1)
+  })
+
+  it('dit le cadre II « à saisir » quand la 2035-B porte CB, et le montant dans la mention de la page 4 ; sans CB ni CK, rien', () => {
+    expect(sorti[3].filter((f) => f.texte === 'à saisir')).toHaveLength(1)
+    expect(texteDe(sorti[3])).toMatch(/Cadre II à compléter par le cabinet : la 2035-B porte en CB une plus-value nette à court terme de 2 833 €/)
+    expect(simple[3].filter((f) => f.texte === 'à saisir')).toHaveLength(0)
+    expect(texteDe(simple[3])).not.toMatch(/Cadre II/)
+  })
+
+  it('sans nom ni SIRET : « à saisir » à leur place en pages 1, 3 et 4 ; avec eux, aucun', () => {
+    for (const n of [0, 2, 3]) expect(sansIdentite[n].filter((f) => f.texte === 'à saisir').length, `page ${n + 1}`).toBe(2)
+    for (const n of [0, 2, 3]) expect(simple[n].filter((f) => f.texte === 'à saisir'), `page ${n + 1}`).toHaveLength(0)
   })
 
   it('refuse un modèle servi qui n’est pas celui de la DGFiP', () => {
