@@ -30,6 +30,15 @@ import { createClient } from "npm:@supabase/supabase-js@2"
 // `evaluer-extraction`, appelé sans argument, mesure bien celui-là.
 const MODELE_CATEGORIE = "eu.anthropic.claude-haiku-4-5-20251001-v1:0"
 
+// L'APPEL AU MODÈLE A SON DÉLAI (relecture adverse du 12/12/2026), comme celui d'extract-piece (D6, `BUDGET_CITATION_MS`) et
+// d'agent-comptable (ASSIST1Q1-Q3). Sans lui, le délai était celui du SDK — dix minutes, tentatives comprises — : un modèle
+// qui ne répond pas menait la requête jusqu'au mur de la plateforme (150 s), qui la coupe sans réponse lisible, l'opérateur
+// voyant une erreur sans phrase. Au-delà, l'appel est abandonné et la fonction le dit (504, RFC 9110, § 15.6.5 : la passerelle
+// n'a pas eu de réponse à temps) ; rien n'est proposé, rien n'est écrit, comme toujours ici. Une minuterie et un
+// `AbortController` plutôt que `AbortSignal.timeout` : la minuterie que le harnais des Edge Functions sait faire tomber.
+const DELAI_DE_LA_PROPOSITION_MS = 30_000
+const REFUS_DU_DELAI = "Le modèle n’a pas répondu à temps : choisissez la catégorie à la main, ou redemandez la proposition dans un instant."
+
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const TYPES_PIECE = ["achat", "vente", "note_frais", "autre"]
 
@@ -502,11 +511,27 @@ Deno.serve(async (req: Request) => {
       awsAccessKey: Deno.env.get("AWS_ACCESS_KEY_ID"),
       awsSecretKey: Deno.env.get("AWS_SECRET_ACCESS_KEY"),
     })
-    const reponse = await client.messages.create({
-      model: MODELE_CATEGORIE,
-      ...REGLAGES_MODELE,
-      messages: [{ role: "user", content: `${prompt}\n\n--- TEXTE ---\n${texte}` }],
-    })
+    const abandon = new AbortController()
+    const minuterie = setTimeout(() => abandon.abort(), DELAI_DE_LA_PROPOSITION_MS)
+    let reponse
+    try {
+      reponse = await client.messages.create({
+        model: MODELE_CATEGORIE,
+        ...REGLAGES_MODELE,
+        messages: [{ role: "user", content: `${prompt}\n\n--- TEXTE ---\n${texte}` }],
+      }, { signal: abandon.signal })
+    } catch (err) {
+      // Abandonné par le délai : dit comme tel, sans l'erreur du SDK (« Request was aborted. »), qui ne dit pas pourquoi.
+      if (abandon.signal.aborted) {
+        console.error(`[proposer-categorie] délai de la proposition dépassé (${Math.round(DELAI_DE_LA_PROPOSITION_MS / 1000)} s)`)
+        return json({ error: REFUS_DU_DELAI }, 504)
+      }
+      // Toute autre panne du modèle : la réponse du `catch` de fin, rendue ici (rien de nu ne se relève, erreursSupabase.test.ts).
+      console.error("[proposer-categorie]", err)
+      return json({ error: err instanceof Error ? err.message : "La proposition n'a pas pu être obtenue." }, 500)
+    } finally {
+      clearTimeout(minuterie)
+    }
     const brut = reponse.content.find((b: { type: string }) => b.type === "text")?.text
     const verifiee = verifierProposition(brut, codes, texte)
     // Les tokens et l'issue, JAMAIS l'extrait — voir l'en-tête.

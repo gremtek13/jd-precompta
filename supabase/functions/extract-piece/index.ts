@@ -303,6 +303,28 @@ interface Citation {
 // repli — en le DISANT (`erreur`, rendue sous `_citation_erreur`), comme tout autre échec de l'étage 2. Une minuterie et
 // un `AbortController` plutôt que `AbortSignal.timeout` : la même chose, mais une minuterie que le harnais des Edge
 // Functions sait faire tomber sur-le-champ.
+// UNE CITATION D'UNE AUTRE FORME QU'UN TEXTE (relecture adverse du 12/12/2026). Le contrat demande des chaînes, mais un modèle
+// peut rendre un montant en nombre (987.65), une date en tableau, un tiers en objet. `verifierCitations` (la copie, qui suit
+// src/lib) lit `.trim()` sur chaque champ : sur une autre forme, elle LEVAIT, le `catch` de `citerChamps` prenait la levée pour
+// une panne du modèle, et TOUTES les citations du document se perdaient — le tiers et les montants bien cités avec. Un champ
+// d'une autre forme s'écarte donc seul, ici, avant la vérification : il n'est pas un extrait du document, et ne peut pas le
+// devenir (un nombre a perdu la forme imprimée, « 987,65 € »). Sa valeur ne repart pas : seul son genre se dit.
+function citationsEnTexte(citations: Record<string, unknown>): { enTexte: Record<string, string | null>; autresFormes: Citation["rejetees"] } {
+  const enTexte: Record<string, string | null> = {}
+  const autresFormes: Citation["rejetees"] = []
+  for (const champ of CHAMPS_CITES) {
+    const valeur = Object.hasOwn(citations, champ) ? citations[champ] : null
+    if (valeur == null) enTexte[champ] = null
+    else if (typeof valeur === "string") enTexte[champ] = valeur
+    else {
+      const genre = Array.isArray(valeur) ? "un tableau" : typeof valeur === "number" ? "un nombre"
+        : typeof valeur === "boolean" ? "un booléen" : "un objet"
+      autresFormes.push({ champ, citation: "", motif: `citation d'une autre forme qu'un texte (${genre})` })
+    }
+  }
+  return { enTexte, autresFormes }
+}
+
 async function citerChamps(texte: string, region: string, delaiMs: number): Promise<Citation> {
   const vide: Citation = { retenues: {}, rejetees: [], erreur: null, usage: null }
   if (!texte.trim()) return vide
@@ -338,7 +360,9 @@ async function citerChamps(texte: string, region: string, delaiMs: number): Prom
       citations = null
     }
     if (!citations || typeof citations !== "object") return { ...vide, erreur: "réponse du modèle illisible", usage }
-    return { ...verifierCitations(citations, texte), erreur: null, usage }
+    const { enTexte, autresFormes } = citationsEnTexte(citations as Record<string, unknown>)
+    const verifiees = verifierCitations(enTexte, texte)
+    return { retenues: verifiees.retenues, rejetees: [...verifiees.rejetees, ...autresFormes], erreur: null, usage }
   } catch (err) {
     // Abandonné par le délai : dit comme tel, sans l'erreur du SDK (« Request was aborted. »), qui ne dit pas pourquoi.
     if (abandon.signal.aborted) {
