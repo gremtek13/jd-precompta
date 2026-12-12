@@ -189,7 +189,9 @@ export function piecesTvaImpossible(pieces: Piece[]): PieceTvaImpossible[] {
   for (const piece of pieces) {
     const { montant_ht: ht, montant_tva: tva, montant_ttc: ttc } = piece
     if (tva == null || tva === 0) continue
-    if (ht != null && ttc != null && Math.abs(ht + tva - ttc) > TOLERANCE_CENTIME) {
+    // En centimes entiers (relecture du 12/12/2026) : en flottants, le même centime d'arrondi passait sur 10 + 2 = 12,01 et
+    // tombait sur 100,10 + 20,02 = 120,13 (0,0100…05 > 0,01).
+    if (ht != null && ttc != null && Math.abs(Math.round(ht * 100) + Math.round(tva * 100) - Math.round(ttc * 100)) > 1) {
       anomalies.push({ piece, motif: 'arithmetique' })
       continue
     }

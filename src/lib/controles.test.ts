@@ -183,6 +183,24 @@ describe('piecesTvaImpossible', () => {
     expect(piecesTvaImpossible([fausse])).toEqual([{ piece: fausse, motif: 'arithmetique' }])
   })
 
+  // RELECTURE DU 12/12/2026 : la marge d'un centime se jugeait en flottants. 10 + 2 − 12,01 passait (0,00999…), 100,10 +
+  // 20,02 − 120,13 non (0,01000…05) : le même écart d'un centime d'arrondi était tantôt toléré, tantôt « HT + TVA ne fait pas
+  // le TTC ». En centimes entiers, un centime passe toujours, deux jamais.
+  it('juge l’écart en centimes entiers : un centime d’arrondi passe toujours, deux ou trois jamais', () => {
+    const unCentime = [
+      avecMontants({ id: 'a', montant_ht: 10, montant_tva: 2, montant_ttc: 12.01 }),
+      avecMontants({ id: 'b', montant_ht: 100.1, montant_tva: 20.02, montant_ttc: 120.13 }),
+      avecMontants({ id: 'c', montant_ht: 0.1, montant_tva: 0.02, montant_ttc: 0.13 }),
+      avecMontants({ id: 'd', montant_ht: 100.1, montant_tva: 20.02, montant_ttc: 120.11 }),
+    ]
+    expect(piecesTvaImpossible(unCentime)).toEqual([])
+    const plus = [
+      avecMontants({ id: 'deux', montant_ht: 100.1, montant_tva: 20.02, montant_ttc: 120.14 }),
+      avecMontants({ id: 'trois', montant_ht: 10, montant_tva: 2, montant_ttc: 12.03 }),
+    ]
+    expect(piecesTvaImpossible(plus).map((a) => [a.piece.id, a.motif])).toEqual([['deux', 'arithmetique'], ['trois', 'arithmetique']])
+  })
+
   it('signale un taux au-dessus de 20 %, même quand l’addition tombe juste', () => {
     // SwissLife : 3 243,46 + 943,89 = 4 187,35, l'addition est cohérente et le taux — 29,1 % —
     // n'existe pas. Une assurance est de surcroît exonérée : tout est faux sauf l'arithmétique.
