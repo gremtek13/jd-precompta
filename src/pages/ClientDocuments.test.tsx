@@ -18,6 +18,7 @@ const faux = vi.hoisted(() => ({
   ouvre: true,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
   retenir: [] as (() => void)[],
+  erreurRpc: null as string | null,
 }))
 
 vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ dossierActifId: 'd1' }) }))
@@ -25,7 +26,7 @@ vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: (nom: string, args: Record<string, unknown>) => {
       faux.appels.push({ nom, args })
-      return Promise.resolve({ data: {}, error: null })
+      return Promise.resolve(faux.erreurRpc ? { data: null, error: { message: faux.erreurRpc } } : { data: {}, error: null })
     },
   },
 }))
@@ -42,7 +43,7 @@ vi.mock('../lib/documentsEtDemandesLecture', () => ({
   lireMesDocuments: () => { faux.lectures++; return faux.lecture ? Promise.resolve(faux.lecture) : new Promise(() => {}) },
 }))
 
-afterEach(() => { faux.lecture = null; faux.lectures = 0; faux.ouvertures = []; faux.ouvre = true; faux.appels = []; faux.retenir = [] })
+afterEach(() => { faux.lecture = null; faux.lectures = 0; faux.ouvertures = []; faux.ouvre = true; faux.appels = []; faux.retenir = []; faux.erreurRpc = null })
 
 const document = (p: Partial<DocumentDuCabinet>): DocumentDuCabinet => ({
   id: 'doc1', dossier_id: 'd1', titre: 'Ta liasse 2025', nature: 'liasse', exercice: 2025, chemin: 'd1/doc1/x.pdf',
@@ -90,6 +91,16 @@ describe('« Mes documents »', () => {
     expect(faux.appels).toEqual([{ nom: 'marquer_document_lu', args: { p_document_id: 'doc1' } }])
     await waitFor(() => expect(faux.lectures).toBe(avant + 1))
     expect(motsDuCabinet(texteDeLEcran())).toEqual([])
+  })
+
+  it('une datation partie sans réponse : la coupure dite au client, jamais « n’a pas pu se dater » ni l’anglais', async () => {
+    faux.lecture = lus([document({})])
+    faux.erreurRpc = 'TypeError: Load failed'
+    render(<ClientDocuments />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Ouvrir' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    expect(await screen.findByText(/^Le document s’est ouvert\. La connexion à internet s’est coupée avant la réponse : la date de ton ouverture est peut-être enregistrée\./)).toBeTruthy()
+    expect(screen.queryByText(/n’a pas pu se dater|Load failed/)).toBeNull()
   })
 
   it('un document qui ne s’ouvre pas ne se date pas, et le dit', async () => {

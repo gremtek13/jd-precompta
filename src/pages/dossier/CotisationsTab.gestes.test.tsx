@@ -242,6 +242,16 @@ describe('CotisationsTab — « Réunir » deux échéances', () => {
     expect(screen.queryByText('15/03/2026')).toBeNull()
   })
 
+  it('le retrait parti sans réponse : la réunion se dit inachevée sans « n’a pas pu être retirée » ni l’anglais du navigateur', async () => {
+    faux.cotisations = [mensualite, regularisation]
+    faux.erreursRpc = { supprimer_echeance_cotisation: 'TypeError: Failed to fetch' }
+    await ouvrirEtChoisir()
+    await act(async () => { within(fenetre()).getByRole('button', { name: 'Réunir' }).click() })
+    const avis = (await screen.findByText(/^Réunion inachevée/)).textContent ?? ''
+    expect(avis).toContain('la connexion à internet s’est coupée avant la réponse sur son retrait, qui est peut-être fait')
+    expect(avis).not.toMatch(/n’a pas pu être retirée|Failed to fetch/)
+  })
+
   it('la gardée refusée : rien n’est réuni, et rien n’est retiré', async () => {
     faux.cotisations = [mensualite, regularisation]
     faux.erreurMiseAJour = 'permission denied for table cotisations_declarees'

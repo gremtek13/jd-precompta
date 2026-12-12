@@ -4,6 +4,7 @@ import { AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, compteDesAutresImpots, lireLaPart
 import {
   autresImpotsDeLEcriture, csgDeLEcriture, ecritureDeLaCotisation, montantDeLEcheance, refusRapprochementCotisation,
 } from './cotisationRapprochee'
+import { CONNEXION_COUPEE } from './coupureDuReseau'
 import { formatDate, formatMoney } from './format'
 import type { PlanComptable } from './planComptable'
 import { dateFigee } from './validationExercice'
@@ -626,7 +627,13 @@ export interface ReunionInachevee {
 export function reunionInacheveeDite(r: ReunionInachevee): string {
   const v = valeursReunies(r.gardee, r.retiree)
   const poids = formatMoney(Math.abs(montantDeLEcheance(r.retiree)))
+  // Une connexion coupée (relecture adverse du 12/12/2026) : le retrait a pu aboutir sans que sa réponse revienne ; jamais « n’a pas
+  // pu être retirée ».
+  const issue = r.raison === CONNEXION_COUPEE
+    ? `est toujours là : la connexion à internet s’est coupée avant la réponse sur son retrait, qui est peut-être fait. `
+      + 'Relisez la liste une fois le réseau revenu. '
+    : `n’a pas pu être retirée : ${r.raison}. `
   return `Réunion inachevée : l’échéance du ${formatDate(r.gardee.echeance)} porte déjà ${montantsDits(v)}, mais celle du `
-    + `${formatDate(r.retiree.echeance)} (${montantsDits(r.retiree)}) n’a pas pu être retirée : ${r.raison}. `
+    + `${formatDate(r.retiree.echeance)} (${montantsDits(r.retiree)}) ${issue}`
     + `Tant qu’elle reste, ses ${poids} comptent deux fois. Retirez l’échéance du ${formatDate(r.retiree.echeance)} pour finir.`
 }
