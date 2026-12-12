@@ -159,6 +159,25 @@ describe('le contrôle 1 : le crédit sans paiement, le paiement sans crédit, l
       .paiementsSansCredit).toHaveLength(0)
   })
 
+  // Relecture adverse du 12/12/2026 : un paiement NÉGATIF (une reprise) se rapproche d'un DÉBIT par la même égalité ; son débit
+  // d'un exercice validé ne s'associe plus, comme le crédit d'un paiement positif. Les mouvements figés ne lisaient que les crédits.
+  it('le paiement négatif du 29 décembre que fait un débit du 30, dans un exercice validé : rien ne se dit', () => {
+    const p = paiement({ date_journee_comptable: '2026-12-29', montant_centimes: -2500, nombre_de_factures: 0 })
+    const debit = mouvement({ id: 'd', date: '2026-12-30', montant: -25, libelle: 'PRLV FICTIF' })
+    const janvier = mouvement({ id: 'j', libelle: 'PRLV FICTIF', montant: -10, date: '2027-01-20' })
+    const imports = [{ periode_du: '2026-12-01', periode_au: '2026-12-31' }]
+    expect(calcules(entree({ lu: lu({ paiements: [p], imports }), releve: { lignes: [debit, janvier], complete: true }, anneesValidees: [2026], jour: '2027-02-01' }))
+      .paiementsSansCredit).toHaveLength(0)
+    // Un débit d'un autre montant n'est pas lui : le paiement se dit.
+    const autre = mouvement({ id: 'd', date: '2026-12-30', montant: -24, libelle: 'PRLV FICTIF' })
+    expect(calcules(entree({ lu: lu({ paiements: [p], imports }), releve: { lignes: [autre, janvier], complete: true }, anneesValidees: [2026], jour: '2027-02-01' }))
+      .paiementsSansCredit).toHaveLength(1)
+    // Un paiement positif ne se tait pas devant un débit figé de son montant opposé.
+    const positif = paiement({ date_journee_comptable: '2026-12-29', montant_centimes: 2500 })
+    expect(calcules(entree({ lu: lu({ paiements: [positif], imports }), releve: { lignes: [debit, janvier], complete: true }, anneesValidees: [2026], jour: '2027-02-01' }))
+      .paiementsSansCredit).toHaveLength(1)
+  })
+
   it('un paiement négatif (une reprise de l’assurance maladie) sans débit qui le fasse se dit sous son montant signé', () => {
     const p = paiement({ montant_centimes: -2500, nombre_de_factures: 0, date_journee_comptable: '2026-03-02' })
     const autre = mouvement({ id: 'autre', libelle: 'PRLV FICTIF', montant: -10, date: '2026-03-20' })
