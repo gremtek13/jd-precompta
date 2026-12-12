@@ -105,7 +105,7 @@ import {
 } from '../../lib/associationsAssuranceMaladieVue'
 import { importsDeLaLecture, sectionAssuranceMaladie } from '../../lib/sectionAssuranceMaladie'
 import { categorieHabituelleDuCredit } from '../../lib/categorieHabituelleAssuranceMaladie'
-import PanneauDroit from '../../components/PanneauDroit'
+import PanneauDroit, { EntetePanneau } from '../../components/PanneauDroit'
 import ConnexionBancaireCard from './ConnexionBancaireCard'
 import { usePanneauDroit } from '../../lib/panneauDroit'
 import FicheMouvement from './FicheMouvement'
@@ -213,6 +213,11 @@ const COLONNES_DES_MOUVEMENTS: ColonneTriable<LigneBancaire>[] = [
   { cle: 'montant', libelle: 'Montant', type: 'montant', valeur: (l) => l.montant },
   { cle: 'statut', libelle: 'Statut', type: 'rang', valeur: (l) => l.statut, ordre: ['non_rapprochee', 'rapprochee', 'ignoree'] },
 ]
+
+/** Le mouvement ouvert que la relecture du relevé ne rend plus : supprimé depuis un autre écran, ou hors d'une lecture partielle.
+ *  La fiche le dit au lieu de disparaître sans un mot (relecture adverse du 12/12/2026). */
+export const MOUVEMENT_ABSENT_DU_RELEVE =
+  'Ce mouvement n’est plus dans le relevé lu : il a été supprimé depuis un autre écran, ou la lecture du relevé est partielle (voir le bandeau). Aucun geste ne s’y fait d’ici ; fermez ce panneau, ou ouvrez un autre mouvement.'
 
 /** Un mouvement qu'une remise « à traiter » n'a pas rendu : changé depuis la lecture du relevé, ou écarté par la base. */
 export const MOUVEMENT_CHANGE_DEPUIS =
@@ -795,7 +800,12 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (anneeFilter !== 'toutes' && anneeDe(l.date) !== anneeFilter) return false
     return true
   })
-  const moisDisponibles = [...new Set(lignesAnneeEtStatut.map((l) => (moisDe(l.date) - 1)))].sort((a, b) => a - b)
+  // Le mois CHOISI y reste, même quand plus aucun mouvement du statut filtré n'y tombe (le dernier mouvement de juin traité sous
+  // « Non rapprochés ») : retiré des boutons, il restait en vigueur, caché, et la liste se disait vide sans montrer pourquoi
+  // (relecture adverse du 12/12/2026).
+  const moisDisponibles = [...new Set([
+    ...lignesAnneeEtStatut.map((l) => (moisDe(l.date) - 1)), ...(moisFilter === 'tous' ? [] : [moisFilter]),
+  ])].sort((a, b) => a - b)
 
   // Le compteur de la barre de recherche compare ce qui est comparable : `avantRecherche` porte déjà
   // les filtres Statut/Année/Mois, la recherche ne fait que réduire cet ensemble-là.
@@ -828,7 +838,10 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   const ecritureEnCours = useRef(false)
   const [actionMouvementEnCours, setActionMouvementEnCours] = useState(false)
 
-  // `ecrire` rend `true` quand il a écrit quelque chose — c'est alors seulement qu'on relit le relevé.
+  // `ecrire` rend `true` quand il a écrit quelque chose, OU quand la base a refusé — c'est alors seulement qu'on relit le
+  // relevé. Un refus de la base dit le plus souvent une fiche en retard (le mouvement changé ou supprimé depuis un autre
+  // écran) : restée sur l'état lu, elle offrait les mêmes gestes, refusés de nouveau jusqu'au rechargement de la page
+  // (relecture adverse du 12/12/2026). Seul un refus de l'écran, dit avant tout appel, rend `false`.
   // Une exception est dite, et suivie d'une relecture : une écriture interrompue a pu aller à mi-chemin,
   // et le panneau ne doit pas rester sur un état qu'on ne connaît plus. Elle ne remonte pas au-delà :
   // un gestionnaire de clic d'où s'échappe une exception n'affiche rien (voir CLAUDE.md, les deux
@@ -1096,7 +1109,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // il ne s'écrase pas, et la relecture montre ce qu'il est devenu.
     const { data: ecrites, error } = await supabase.from('lignes_bancaires').update({ statut: 'rapprochee', piece_id: pieceId })
       .eq('id', ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${error.message}`); return false }
+    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
     if (ecrites == null) {
       window.alert('Le rapprochement n’a pas été enregistré : ce mouvement n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran).')
       return true
@@ -1134,7 +1147,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_cotisation_id: cotisation.id,
       p_ecritures: ecritureDeLaCotisation(ligne, cotisation, modele.mode, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1155,13 +1168,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // rupture de la piste d'audit, et un prélèvement compté dans la trésorerie d'un mouvement à traiter.
     if (ligne?.prelevement_personnel) {
       const { error } = await supabase.rpc('retirer_virement_personnel', { p_ligne_bancaire_id: ligneId })
-      if (error) { window.alert(`Le mouvement personnel n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return false }
+      if (error) { window.alert(`Le mouvement personnel n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
       return true
     }
     // Une échéance de cotisation part avec son écriture, par la base, pour la même raison.
     if (ligne?.cotisation_id) {
       const { error } = await supabase.rpc('retirer_rapprochement_cotisation', { p_ligne_bancaire_id: ligneId })
-      if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return false }
+      if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
       return true
     }
     // Le mouvement n'est plus dans le relevé lu : rien ne dit ce qu'il porte, rien ne part.
@@ -1176,8 +1189,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       supabase.from('lignes_bancaires').update({ statut: 'non_rapprochee', piece_id: null, prelevement_personnel: false }).eq('id', ligneId),
       { statut: ligne.statut, piece_id: ancienPieceId }, ['statut', 'piece_id'],
     ).select('id').maybeSingle()
-    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${error.message}`); return false }
-    if (!remis) { window.alert(MOUVEMENT_CHANGE_DEPUIS); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
+    if (!remis) { window.alert(MOUVEMENT_CHANGE_DEPUIS); return true }
     // Ici l'échec compte double : l'annulation est enregistrée mais la contrepartie banque reste,
     // donc une écriture de paiement subsiste pour un mouvement qui n'est plus rapproché.
     if (ancienPieceId) {
@@ -1219,7 +1232,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ecritures: ecritureDuMouvement(ligne, categorie.compte_comptable, taux, duMouvement.plan),
       p_taux_tva: taux,
     })
-    if (error) { window.alert(`L'affectation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`L'affectation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return true }
     const sens = sensDuMouvement(ligne)
     if (motifRegle !== null && sens && !refusMotif(motifRegle) && !reglesAffectationIncompletes) {
       const { error: erreurRegle } = await supabase.from('regles_affectation_bancaire').upsert(
@@ -1254,7 +1267,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // `lignes_bancaires_affectation_rapprochee` la refuserait de toute façon.
   async function retirerAffectation(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_affectation_mouvement_bancaire', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`L'affectation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`L'affectation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1274,7 +1287,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_compte: compte,
       p_ecritures: ecritureDuCompteDeBilan(ligne, compte, duMouvement.plan),
     })
-    if (error) { window.alert(`Le mouvement n'a pas pu être écrit au compte ${compte} : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être écrit au compte ${compte} : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1297,7 +1310,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       if (error) {
         const raison = messageErreur(error, 'raison inconnue')
         window.alert(ecrit === null ? `Le virement entre comptes n'a pas pu être écrit : ${raison}` : messageDuVirementInacheve(ecrit, m, raison))
-        return ecrit !== null
+        return true
       }
       ecrit = ecrit ?? m
     }
@@ -1307,7 +1320,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Le compte et son écriture partent ENSEMBLE, par la base.
   async function retirerCompteBilan(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_mouvement_compte_bilan', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être remis à traiter : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1328,14 +1341,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_declaration_id: declaration.id,
       p_ecriture: ecritureDuPaiementTva(ligne, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le rapprochement n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
   // Le lien et son écriture partent ENSEMBLE, par la base.
   async function retirerDeclarationTva(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_rapprochement_declaration_tva', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le rapprochement n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1359,14 +1372,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_assurance: d.assurance,
       p_ecritures: ecritureDeLEcheance(ligne, d, duMouvement.plan),
     })
-    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
   // Le rapprochement et son écriture partent ENSEMBLE, par la base.
   async function retirerEmprunt(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_echeance_emprunt', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le rapprochement de l'emprunt n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1390,14 +1403,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       })),
       p_ecritures: ecriture,
     })
-    if (error) { window.alert(`La ventilation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`La ventilation n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
   // La ventilation, ses parts et son écriture partent ENSEMBLE, par la base.
   async function retirerVentilation(ligneId: string): Promise<boolean> {
     const { error } = await supabase.rpc('retirer_ventilation_mouvement_bancaire', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`La ventilation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`La ventilation n'a pas pu être annulée : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1425,7 +1438,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ligne_bancaire_id: ligne.id,
       p_parts: parts.map((part) => ({ piece_id: part.piece_id, montant: part.montant })),
     })
-    if (error) { window.alert(`Le règlement groupé n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le règlement groupé n'a pas pu être enregistré : ${messageErreur(error, 'raison inconnue')}`); return true }
 
     const echecs: string[] = []
     // La base vient de retirer les écritures de ce mouvement : les pièces qu'il réglait AVANT retournent
@@ -1469,7 +1482,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     }
     const reglees = reglements.flatMap((r) => (r.ligne_bancaire_id === ligneId && r.piece_id ? [r.piece_id] : []))
     const { error } = await supabase.rpc('retirer_reglement_groupe', { p_ligne_bancaire_id: ligneId })
-    if (error) { window.alert(`Le règlement groupé n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le règlement groupé n'a pas pu être annulé : ${messageErreur(error, 'raison inconnue')}`); return true }
     try {
       await rendreAuxDatesDeFacture(pieces.filter((p) => reglees.includes(p.id)), modele, banquesDesMouvements)
     } catch (err) {
@@ -1489,7 +1502,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   async function ignorer(ligneId: string): Promise<boolean> {
     const { data: ecrite, error } = await supabase.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null })
       .eq('id', ligneId).eq('statut', 'non_rapprochee').select('id').maybeSingle()
-    if (error) { window.alert(`Le mouvement n'a pas pu être ignoré : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être ignoré : ${messageErreur(error, 'raison inconnue')}`); return true }
     if (ecrite == null) {
       window.alert('Le mouvement n’a pas été ignoré : il n’est plus à traiter (ignoré ou classé entre-temps, depuis un autre écran). Rien n’y a été écrit.')
       return true
@@ -1514,7 +1527,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       p_ligne_bancaire_id: ligne.id,
       p_ecritures: ecritureDuVirementPersonnel(ligne, duMouvement),
     })
-    if (error) { window.alert(`Le mouvement n'a pas pu être classé en mouvement personnel : ${messageErreur(error, 'raison inconnue')}`); return false }
+    if (error) { window.alert(`Le mouvement n'a pas pu être classé en mouvement personnel : ${messageErreur(error, 'raison inconnue')}`); return true }
     return true
   }
 
@@ -1558,6 +1571,13 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     // (la clé `regles_bancaires_ignorees_unique`) ; dits avant d'écrire. Baissé : rien de plus qu'hier.
     const refusDeLaRegle = refusDeLaRegleNeuveSelon(parSens, sens, motifNormalise, regles)
     if (refusDeLaRegle) { window.alert(`La règle n’a pas été enregistrée. ${refusDeLaRegle}`); return false }
+    // LE MOTIF RECONNAÎT CE MOUVEMENT-CI, par le jugement même de l'import (relecture adverse du 12/12/2026) : un motif tapé à
+    // la place du proposé qui ne le reconnaît pas écrivait la règle et laissait ce mouvement à traiter, sans un mot.
+    const ceMouvement = ignoresParLaRegle([ligne], { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
+    if (ceMouvement.aIgnorer.length + ceMouvement.ecartesParLesVentes.length === 0) {
+      window.alert(`La règle n’a pas été enregistrée : le motif « ${motifNormalise} » ne reconnaît pas ce mouvement — son libellé ne contient aucun mot qui commence ainsi${parSens ? ', dans son sens' : ''}. Reprenez le mot-clé proposé, ou un mot de ce libellé.`)
+      return false
+    }
     // LE SENS, que la table ne retient pas tant que le drapeau est baissé : une règle née d'un débit ferait ignorer aussi les
     // crédits qu'elle reconnaît — ceux déjà importés et ceux des prochains relevés. Nommés avant le clic, jamais tus. Levé,
     // la règle ne prend que son sens : rien à nommer.
@@ -1578,8 +1598,8 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       parSens ? { dossier_id: dossierId, motif: motifNormalise, sens } : { dossier_id: dossierId, motif: motifNormalise },
     )
     if (error) {
-      window.alert(`La règle n'a pas pu être enregistrée : ${error.message}`)
-      return false
+      window.alert(`La règle n'a pas pu être enregistrée : ${messageErreur(error, 'raison inconnue')}`)
+      return true
     }
 
     const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
@@ -1802,7 +1822,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // refait pour chaque mouvement les vérifications de l'affectation à l'unité, et refuse l'envoi entier
   // si l'un d'eux n'est plus à traiter. Sous le verrou partagé des écritures de l'écran.
   async function affecterSelonLesRegles() {
-    if (planRegles.propositions.length === 0 || lotReglesSuspendu) return
+    // Ni pendant une relecture (`lotsEnAttenteDeLecture`), comme les deux autres lots : celle qui suit le retrait d'une règle
+    // laissait son plan à l'écran, et le lot l'écrivait selon la règle retirée (relecture adverse du 12/12/2026).
+    if (planRegles.propositions.length === 0 || lotReglesSuspendu || lotsEnAttenteDeLecture) return
     const lot = envoisDuLot(planRegles.propositions, modele.plan, banquesDesMouvements)
     if ('refus' in lot) { window.alert(lot.refus); return }
     const envois = lot.envois
@@ -2457,7 +2479,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <button
                 type="button"
                 className="btn btn-primary"
-                disabled={affectationLotEnCours || rapprochementAuto || actionMouvementEnCours || lotReglesSuspendu !== null}
+                disabled={affectationLotEnCours || rapprochementAuto || actionMouvementEnCours || lotReglesSuspendu !== null || lotsEnAttenteDeLecture}
                 onClick={affecterSelonLesRegles}
               >
                 {affectationLotEnCours
@@ -2783,6 +2805,18 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           </div>
         )}
       </div>
+
+      {/* Le mouvement ouvert que la relecture ne rend plus (supprimé ailleurs) : la fiche le dit, jamais pendant une lecture. */}
+      {mouvementOuvert && ligneOuverte === null && panneauMouvement.ouvert && !loading && (
+        <PanneauDroit nom="mouvement">
+          <div className="fiche-mouvement">
+            <EntetePanneau titre="Mouvement absent du relevé" onFermer={fermerMouvement} />
+            <div className="fiche-mouvement-corps">
+              <p className="fiche-mouvement-note" role="status">{MOUVEMENT_ABSENT_DU_RELEVE}</p>
+            </div>
+          </div>
+        </PanneauDroit>
+      )}
 
       {ligneOuverte && mouvementVisible && (
         <PanneauDroit nom="mouvement">

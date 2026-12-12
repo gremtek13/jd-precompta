@@ -7674,3 +7674,127 @@ describe('BanqueTab — le filtre demandé par un point de la Vue d’ensemble',
     expect(pris).toHaveBeenCalled()
   })
 })
+
+// RELECTURE ADVERSE DE L'ÉCRAN (12/12/2026) : un mouvement changé ou supprimé par une autre session pendant que sa fiche est
+// ouverte. Un refus de la base le dit, et la fiche se RELIT : restée sur l'état lu, elle offrait les mêmes gestes, que la base
+// refusait de nouveau, jusqu'au rechargement de la page.
+describe('BanqueTab — la fiche d’un mouvement changé ailleurs se relit après un refus', () => {
+  it('« Annuler le rapprochement » refusé (rapproché d’une autre pièce ailleurs) : la fiche montre l’autre pièce', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = [pieceDeTest(), pieceDeTest({ id: 'piece-2', tiers: 'Autre Fournisseur Fictif', nom_fichier: 'autre.pdf' })]
+    faux.lignes = [ligneDeTest({ statut: 'rapprochee', piece_id: 'piece-1' })]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await act(async () => { (await screen.findByRole('button', { name: 'Rapprochés' })).click() })
+    await ouvrir()
+    faux.lignes = faux.lignes.map((l) => ({ ...l, piece_id: 'piece-2' }))
+    await act(async () => { within(volet()).getByRole('button', { name: 'Annuler le rapprochement' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(MOUVEMENT_CHANGE_DEPUIS))
+    await waitFor(() => expect(within(volet()).getAllByText(/Autre Fournisseur Fictif/).length).toBeGreaterThan(0))
+  })
+
+  it('« Affecter » refusé par la base (ignoré ailleurs) : le refus dit tel quel, la fiche montre le mouvement ignoré', async () => {
+    reinitialiser()
+    faux.pieces = []
+    faux.categories = [categorieDeTest()]
+    faux.lignes = [ligneDeTest({ libelle: 'FRAIS TENUE DE COMPTE', montant: -8.5 })]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('FRAIS TENUE DE COMPTE')
+    fireEvent.change(within(volet()).getByLabelText('Catégorie'), { target: { value: 'cat-frais' } })
+    faux.lignes = faux.lignes.map((l): LigneBancaire => ({ ...l, statut: 'ignoree' }))
+    faux.erreurRpc = 'Ce mouvement n’est plus à traiter.'
+    await act(async () => { within(volet()).getByRole('button', { name: 'Affecter' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith('L\'affectation n\'a pas pu être enregistrée : Ce mouvement n’est plus à traiter.'))
+    await waitFor(() => expect(within(volet()).getByText('Ignoré')).toBeTruthy())
+    expect(within(volet()).queryByRole('button', { name: 'Affecter' })).toBeNull()
+  })
+
+  it('deux gestes différents dans le même `act` : un seul part', async () => {
+    reinitialiser()
+    rendre()
+    await ouvrir()
+    const associer = within(volet()).getByRole('button', { name: 'Associer cette pièce' })
+    const ignorer = within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' })
+    await act(async () => { associer.click(); ignorer.click() })
+    expect(faux.updatesLignes).toHaveLength(1)
+    expect(faux.updatesLignes[0]).toMatchObject({ statut: 'rapprochee' })
+  })
+
+  it('un mouvement supprimé ailleurs : la fiche le dit au lieu de disparaître sans un mot', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir()
+    faux.lignes = []
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalled())
+    await waitFor(() => expect(within(volet()).getByText(/Ce mouvement n’est plus dans le relevé lu/)).toBeTruthy())
+    await act(async () => { within(volet()).getByRole('button', { name: 'Fermer le panneau' }).click() })
+    expect(volet().childElementCount).toBe(0)
+  })
+})
+
+describe('BanqueTab — relecture adverse de l’écran : le lot des règles et le filtre du mois', () => {
+  // Le lot des règles attendait-il la fin d'une relecture, comme les deux autres lots ? Non : une règle retirée, son plan
+  // restait à l'écran pendant la relecture qui suit le retrait, et « Affecter » l'écrivait selon la règle retirée.
+  it('pendant la relecture qui suit le retrait d’une règle, le lot des règles ne part pas', async () => {
+    reinitialiser()
+    faux.pieces = []
+    faux.categories = [categorieDeTest()]
+    faux.lignes = [ligneDeTest({ id: 'l-frais', libelle: 'FRAIS TENUE DE COMPTE', montant: -8.5 })]
+    faux.reglesAffectation = [regleDeTest({ id: 'regle-2', motif: 'frais', sens: 'decaissement', categorie_id: 'cat-frais' })]
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const retirer = await screen.findByRole('button', { name: 'Retirer la règle « frais »' })
+    const affecter = screen.getByRole('button', { name: 'Affecter ce mouvement' })
+    faux.retenirLectureLignes = true
+    await act(async () => { retirer.click() })
+    await waitFor(() => expect(faux.resoudreLectureLignes).not.toBeNull())
+    await act(async () => { affecter.click() })
+    expect(faux.rpcs.filter((r) => r.nom === 'affecter_mouvements_bancaires')).toEqual([])
+    expect(affecter.hasAttribute('disabled')).toBe(true)
+    await act(async () => { faux.resoudreLectureLignes?.() })
+  })
+
+  // Le mois choisi disparaissait des boutons quand plus aucun mouvement du statut filtré n'y tombait — le dernier mouvement
+  // de juin traité sous « Non rapprochés » — et restait en vigueur, caché : la liste disait « Aucun mouvement bancaire dans ce
+  // filtre » sans qu'aucun bouton montre le filtre ni ne permette de le reconnaître.
+  it('le mois choisi reste montré, et effaçable, quand plus aucun mouvement du statut n’y tombe', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = []
+    faux.lignes = [
+      ligneDeTest({ id: 'l-juin', libelle: 'PRLV SEPA JUIN', date: '2025-06-02' }),
+      ligneDeTest({ id: 'l-juillet', libelle: 'PRLV SEPA JUILLET', date: '2025-07-02' }),
+    ]
+    rendre()
+    await screen.findAllByText('PRLV SEPA JUILLET')
+    await act(async () => { (await screen.findByRole('button', { name: 'Juin' })).click() })
+    await ouvrir('PRLV SEPA JUIN')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' }).click() })
+    await waitFor(() => expect(screen.getByText('Aucun mouvement bancaire dans ce filtre.')).toBeTruthy())
+    expect(screen.getByRole('button', { name: 'Juin' }).className).toContain('btn-primary')
+    await act(async () => { screen.getByRole('button', { name: 'Tous les mois' }).click() })
+    expect(screen.getAllByText('PRLV SEPA JUILLET').length).toBeGreaterThan(0)
+  })
+})
+
+describe('BanqueTab — « Ne jamais comptabiliser ce libellé… » sur un motif qui ne reconnaît pas le mouvement', () => {
+  // Le motif tapé à la place du proposé ne reconnaissait pas le mouvement ouvert : la règle s'écrivait, le mouvement restait
+  // à traiter, et rien ne le disait — l'opérateur le croyait écarté.
+  it('ne crée pas la règle, et le dit', async () => {
+    reinitialiser()
+    faux.majImmediate = true
+    faux.pieces = []
+    vi.spyOn(window, 'prompt').mockReturnValue('AUTREMOT')
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir()
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
+    await waitFor(() => expect(alerte).toHaveBeenCalledWith(expect.stringMatching(/^La règle n’a pas été enregistrée : le motif « autremot » ne reconnaît pas ce mouvement/)))
+    expect(faux.insertions.filter((i) => i.table === 'regles_bancaires_ignorees')).toEqual([])
+  })
+})
