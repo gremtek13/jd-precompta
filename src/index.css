@@ -1250,6 +1250,11 @@ tr.ligne-ouverte, tr.ligne-ouverte:hover { background: var(--tint-primary-strong
      seuil dans une variable, et deux seuils veulent deux blocs. La cellule des boutons (`td-actions` et `td-boutons`, dont la
      raison est dite là-bas), les pastilles, les champs, la case de sélection et la cellule fusionnée du corps y sont les mêmes ;
      d'ici seulement, le jeu autour des fiches et la suite d'un texte de cellule. */
+  /* L'import de clients : la liste des champs d'une colonne partageait sa fiche avec la pastille « proposé » et se coupait (« Nom ou raison… »).
+     Le libellé et la pastille passent en tête, la liste prend ensuite toute la largeur. */
+  .table-correspondance td:has(> select) { flex-wrap: wrap; }
+  .table-correspondance td:has(> select) > .badge { order: 1; margin-left: auto !important; }
+  .table-correspondance td:has(> select) > select { order: 2; flex: 1 1 100%; max-width: 100%; }
   .table-empilable-etroite td.td-actions,
   .table-empilable-etroite td.td-boutons { justify-content: flex-start; flex-wrap: wrap; gap: 6px; }
   .table-empilable-etroite td.td-actions:empty,
@@ -2083,6 +2088,11 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 
   /* Le champ de recherche prend la largeur de la carte : à 300 px fixes, le texte d'invite des clients et des articles (« Rechercher un nom, un SIREN, un SI… ») était coupé (mesuré à 390 px, 12/12/2026). */
   .recherche { width: 100%; box-sizing: border-box; }
+  /* Même à pleine largeur, l'invite « Rechercher un nom, un SIREN, un SIRET… » (16 px) dépasse les 290 px d'un champ de fenêtre : sa taille seule baisse, jamais celle du texte saisi (16 px, contre le zoom de Safari). */
+  .recherche::placeholder { font-size: 13px; }
+
+  /* Deux boutons l'un sous l'autre au bas d'une rangée en colonne (« Remplacer » puis « Annuler la correction » de Ma caisse) se touchaient à 2 px. */
+  .field-row.aligne-bas > .btn + .btn { margin-top: 8px; }
 
   /* UN MOT NE SE COUPE PLUS AU MILIEU (08/10/2026). Ce bloc donnait à tout tableau `table-layout: fixed` et à toute cellule
      `word-break: break-word` : des colonnes à parts égales, quel que soit leur contenu, qu'un `.table-scroll` ne faisait jamais
