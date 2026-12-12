@@ -299,7 +299,7 @@ export default function ChecklistTab({
 
   const {
     lectureIncomplete, ouvertureIncomplete, soldesReportesIncomplets, ouverture, clotureInconnue, infoInconnue, ecritures, piecesAValider,
-    ventesIncompletes, entreesDeLaCaisseIncompletes,
+    ventesIncompletes, entreesDeLaCaisseIncompletes, piecesAValiderIncompletes, ecrituresIncompletes, releveIncomplet,
   } = lecture
   const {
     pointsParametrage: pointsParametrageCalcules, pointsTravail: pointsTravailCalcules, documentsAttendus, moisManquants, moisRecus,
@@ -328,18 +328,36 @@ export default function ChecklistTab({
   // consultant une année passée.
   // Toute la banque du dossier (MCB5, quatrième partie) : le rôle et le 512 propre de chaque compte bancaire ; des comptes
   // illisibles, aucune série (elle tairait un compte) — la lecture le dit déjà par son bandeau.
+  // Un brouillon lu en partie (relecture adverse du 12/12/2026) ne trace ni solde ni graphique : une partie des écritures de la
+  // banque donnerait un montant faux, et son absence passerait pour « aucune écriture bancaire ».
   const banqueDuDossier = banqueDesLecteurs(modele.plan, banquesDuDossier(lecture.comptesBancaires, modele.plan))
-  const soldes = banqueDuDossier === null ? [] : soldesFinDeMois(ecritures, NB_MOIS_TRESORERIE, ouverture, banqueDuDossier)
+  const soldes = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : soldesFinDeMois(ecritures, NB_MOIS_TRESORERIE, ouverture, banqueDuDossier)
   const soldeActuel = soldes.length > 0 ? soldes[soldes.length - 1].solde : null
   const soldePrecedent = soldes.length > 1 ? soldes[soldes.length - 2].solde : null
   const variationSolde = soldeActuel !== null && soldePrecedent !== null ? soldeActuel - soldePrecedent : null
-  const evolutionMensuelle = banqueDuDossier === null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
+  const evolutionMensuelle = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
+  // La tuile « Trésorerie » se tait sur une ouverture ou un brouillon lus en partie : ni montant, ni couleur.
+  const tresorerieMuette = ouvertureIncomplete !== null || ecrituresIncompletes !== null
   const nbErreurs = pointsTravail.filter((p) => p.severite === 'erreur').length
   // Une lecture partielle tait des points : le vide ne s'affirme alors plus (« rien à signaler »), il se dit de ce qui a été lu
   // (relecture adverse du 12/12/2026 ; le bandeau d'au-dessus dit quoi).
-  const lecturePartielle = [
+  // Les deux lectures BEST-EFFORT (les contrôles des relevés, les doublons de contenu) se lisent vides quand elles échouent ; leur
+  // silence se dit (relecture adverse du câblage, 12/12/2026) — sans quoi la liste affirmait « Rien à signaler » et la tuile passait
+  // au vert sur des points qu'elle n'avait pas pu juger.
+  const silencesDesLecturesAuMieux = [
+    ...(lecture.relevesIncoherents === null
+      ? ['Les contrôles des relevés bancaires n’ont pas pu être lus : les points « relevés qui ne bouclent pas » et « relevés qui ne se suivent pas » se taisent donc — leur silence ne prouve rien. Rechargez la page avant de vous y fier.']
+      : []),
+    ...(lecture.doublonsTexte === null
+      ? ['Les documents déposés plusieurs fois n’ont pas pu être cherchés : le point des doublons de contenu se tait donc — son silence ne prouve rien. Rechargez la page avant de vous y fier.']
+      : []),
+  ]
+  const lecturePartielle = silencesDesLecturesAuMieux.length > 0 || [
     lectureIncomplete, ouvertureIncomplete, soldesReportesIncomplets, ventesIncompletes, entreesDeLaCaisseIncompletes, phraseDuSilence(assuranceMaladie),
   ].some((motif) => motif !== null)
+  // Le paramétrage dit aussi le début d'activité, lu à part (`lireLesParametresDesCotisations`) : lu en partie, « rien à compléter »
+  // ne s'affirme pas plus que sur une lecture partielle des points.
+  const parametragePartiel = lecturePartielle || (parametresDesCotisations !== null && parametresDesCotisations.etat === 'incomplets')
 
   // Les saisies du client dans sa caisse que ce navigateur n'a pas vues (étape C11) : sur la caisse en base, lue en entier,
   // pour CE dossier ; la mémoire du navigateur relue au rendu (l'onglet Caisse l'écrit quand il montre la caisse).
@@ -434,6 +452,7 @@ export default function ChecklistTab({
       {/* LES PAIEMENTS DE L'ASSURANCE MALADIE (NOE6) lus en partie ou refusés : leurs cinq points se taisent, et cela se dit ICI,
           pour eux seuls — jamais dans « les données du dossier ». Muet hors de la section, le module fermé ou tout lu. */}
       {phraseDuSilence(assuranceMaladie) && <p className="error-text">{phraseDuSilence(assuranceMaladie)}</p>}
+      {silencesDesLecturesAuMieux.map((phrase) => <p key={phrase} className="error-text">{phrase}</p>)}
       {reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true, premiereAnneeTenue }) && (
         <p className="error-text">{reserveCloturesInconnues(clotureInconnue, anneeCourante, { technique: true, premiereAnneeTenue })}</p>
       )}
@@ -470,11 +489,13 @@ export default function ChecklistTab({
           </section>
         )}
         <div className="span-3">
+          {/* Une pile lue en partie ne se compte pas (relecture adverse du 12/12/2026) : ni nombre, ni « aucune », ni vert. */}
           <KpiTile
             libelle="Pièces à valider"
-            valeur={piecesAValider.length}
-            statut={piecesAValider.length > 0 ? 'warning' : 'ok'}
-            detail={piecesAValider.length === 0 ? 'aucune pièce en attente' : piecesConfianceBasse.length > 0 ? `dont ${piecesConfianceBasse.length} à faible confiance` : 'aucune à faible confiance'}
+            valeur={piecesAValiderIncompletes !== null ? '—' : piecesAValider.length}
+            statut={piecesAValiderIncompletes !== null ? 'neutral' : piecesAValider.length > 0 ? 'warning' : 'ok'}
+            detail={piecesAValiderIncompletes !== null ? 'pièces à valider lues en partie'
+              : piecesAValider.length === 0 ? 'aucune pièce en attente' : piecesConfianceBasse.length > 0 ? `dont ${piecesConfianceBasse.length} à faible confiance` : 'aucune à faible confiance'}
             onClick={() => allerALExercice(exerciceDesDates(piecesAValider.map((p) => p.date_piece)), 'pieces')}
           />
         </div>
@@ -483,25 +504,26 @@ export default function ChecklistTab({
               zéro passerait au rouge sur un compte qui porte de l'argent. */}
           <KpiTile
             libelle="Trésorerie (brouillon)"
-            valeur={ouvertureIncomplete !== null || soldeActuel === null ? '—' : formatMoney(soldeActuel)}
-            statut={ouvertureIncomplete !== null || soldeActuel === null ? 'neutral' : soldeActuel < 0 ? 'danger' : 'ok'}
-            delta={ouvertureIncomplete !== null || variationSolde === null ? undefined : { texte: `${variationSolde >= 0 ? '+' : '−'}${formatMoney(Math.abs(variationSolde))} sur le mois`, positif: variationSolde >= 0 }}
+            valeur={tresorerieMuette || soldeActuel === null ? '—' : formatMoney(soldeActuel)}
+            statut={tresorerieMuette || soldeActuel === null ? 'neutral' : soldeActuel < 0 ? 'danger' : 'ok'}
+            delta={tresorerieMuette || variationSolde === null ? undefined : { texte: `${variationSolde >= 0 ? '+' : '−'}${formatMoney(Math.abs(variationSolde))} sur le mois`, positif: variationSolde >= 0 }}
             detail={
               ouvertureIncomplete !== null ? 'ouverture illisible'
+                : ecrituresIncompletes !== null ? 'écritures lues en partie'
                 : soldeActuel === null ? 'aucune écriture bancaire'
                 : ouverture ? `depuis l’ouverture du ${formatDate(ouverture.date)}`
                 : `${soldes.length} mois d'écritures`
             }
-            tendance={ouvertureIncomplete !== null ? [] : soldes.map((s) => s.solde)}
+            tendance={tresorerieMuette ? [] : soldes.map((s) => s.solde)}
             onClick={() => onNavigate('ecritures')}
           />
         </div>
         <div className="span-3">
           <KpiTile
             libelle={`Relevés ${anneeCourante}`}
-            valeur={moisEcoules === 0 ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
-            statut={moisEcoules === 0 ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
-            detail={moisEcoules === 0 ? 'aucun mois encore révolu' : moisManquants.length > 0 ? accorderLeGroupe(moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
+            valeur={moisEcoules === 0 || releveIncomplet !== null ? '—' : <>{moisRecus}<small>/ {moisEcoules}</small></>}
+            statut={moisEcoules === 0 || releveIncomplet !== null ? 'neutral' : moisManquants.length > 0 ? 'warning' : 'ok'}
+            detail={moisEcoules === 0 ? 'aucun mois encore révolu' : releveIncomplet !== null ? 'relevé lu en partie' : moisManquants.length > 0 ? accorderLeGroupe(moisManquants.length, 'mois manquant[s]') : 'tous les mois reçus'}
             onClick={() => allerALExercice(anneeCourante, 'banque')}
           />
         </div>
@@ -563,7 +585,11 @@ export default function ChecklistTab({
           sousTitre={`${NB_MOIS_COLONNES} derniers mois d'écritures bancaires (compte 512 du brouillon)`}
           action={<button type="button" className="btn btn-outline btn-sm" onClick={() => onNavigate('statistiques')}>Balance</button>}
         >
-          {evolutionMensuelle.length === 0 ? (
+          {ecrituresIncompletes !== null ? (
+            <p className="widget-vide">Le brouillon des écritures n’a pas été lu en entier (voir plus haut) : ce graphique ne se trace pas sur une partie.</p>
+          ) : banqueDuDossier === null ? (
+            <p className="widget-vide">Les comptes bancaires du dossier n’ont pas été lus en entier (voir plus haut) : ce graphique ne sait pas quels comptes sont la banque.</p>
+          ) : evolutionMensuelle.length === 0 ? (
             <p className="widget-vide">Aucune écriture bancaire générée pour l'instant — ce graphique se remplira au fil des écritures.</p>
           ) : (
             <MonthlyBars mois={evolutionMensuelle} />
@@ -571,7 +597,7 @@ export default function ChecklistTab({
         </Widget>
 
         <Widget className="span-5" titre="Paramétrage à compléter" sousTitre="Configuration à finir une fois, indépendante du client">
-          {listePoints(pointsParametrage, lecturePartielle
+          {listePoints(pointsParametrage, parametragePartiel
             ? 'Rien à compléter dans ce qui a pu être lu — la lecture est partielle (voir plus haut) : ce silence ne prouve rien.'
             : 'Rien à compléter — statut de TVA, comptes et postes 2035 sont renseignés.')}
         </Widget>
