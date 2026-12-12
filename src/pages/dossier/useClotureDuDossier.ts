@@ -995,5 +995,6 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
     vehiculesNonCalcules, concordances, negatives, entete, validationDe, prealablesDeLExercice, la2035DeLaContrePassation,
+    motifDeLa2035,
   }
 }

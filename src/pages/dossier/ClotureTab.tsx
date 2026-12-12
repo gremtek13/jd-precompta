@@ -124,7 +124,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants,
     amortissementsVehicules, vehiculesNonCalcules, concordances,
-    negatives,
+    negatives, motifDeLa2035,
     entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres' })
   const { ouverts: modulesOuverts } = useModulesOuverts()
 
@@ -1385,6 +1385,18 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
         ) : (
           <div className="card"><p className="muted" style={{ margin: 0 }}>Chargement…</p></div>
         )
+      ) : formulaires.length === 0 && motifDeLa2035 !== null ? (
+        // Une autre source de la 2035 n'est pas revenue entière — les sorties du registre, les écritures de l'expert-comptable, la
+        // part personnelle des pièces, les véhicules aux frais réels — : le calcul ne se fait pas, et le vide ne s'affirme pas.
+        <BandeauLecturePartielle
+          quoi="Une source de la 2035"
+          accord="lue"
+          motif={motifDeLa2035}
+          consequence={
+            'La 2035 ne se calcule pas sans elle : ni ses montants, ni son formulaire, ni la validation de l’exercice ne '
+            + 's’affichent. Rechargez la page.'
+          }
+        />
       ) : formulaires.length === 0 ? (
         <div className="card"><div className="empty-state">Aucune 2035 à préparer pour l’instant : celle d’un exercice apparaît ici dès qu’une pièce validée ou un mouvement du relevé porte sur lui.</div></div>
       ) : (
@@ -1580,8 +1592,9 @@ function FormulaireAnnuel({
   // que la carte ne montre que sur des lectures entières (`blocage` nul) et sous son drapeau.
   cotisations: readonly CotisationDeclaree[]
   exerciceValide: boolean
-  // Non nul quand l'application n'a pas le millésime du formulaire de cet exercice (étape 2035S6, lib/modeles2035.ts) : le
-  // bouton est retenu, et la phrase le dit sous l'en-tête — jamais un PDF sous l'en-tête d'une autre année.
+  // Non nul quand l'application n'a pas le millésime du formulaire de cet exercice (étape 2035S6, lib/modeles2035.ts) : la phrase
+  // le dit sous l'en-tête, avant le clic, et le PDF s'imprime sur le dernier millésime livré, l'avertissement porté sur lui
+  // (2035S-Q5, contre la recommandation) — le bouton n'est pas retenu.
   avertissement: string | null
   // Vrai si le cabinet a déjà demandé la clôture de cet exercice — le bouton change de libellé mais
   // reste actif, pour rattraper une pièce sensible validée après coup (voir clotureExercice.ts).
@@ -1625,7 +1638,7 @@ function FormulaireAnnuel({
               : blocageDeLAnnexe ? `Annexe 2035-E : ${blocageDeLAnnexe} — sans elles, le PDF supposerait des zéros au lieu de dire « à saisir ».`
               : undefined}
           >
-            {genere ? '↻ Regénérer le formulaire' : '⬇ Remplir le formulaire officiel'}
+            {genere ? '↻ Régénérer le formulaire' : '⬇ Remplir le formulaire officiel'}
           </button>
           {declaration2035SD && (
             <button
@@ -1706,7 +1719,7 @@ function FormulaireAnnuel({
       <Annexe2035ECard annexe={annexe2035E} saisie={annexeSaisie} lectureIncomplete={lectureAnnexe} />
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && <ReportDeclarationRevenus annee={annee} valeurs={valeurs} formulaire={formulaire} />}
       {annee >= PREMIER_EXERCICE_REVENU_BRUT_SOCIAL && (
-        <VoletSocialCard dossierId={dossierId} annee={annee} valeurs={valeurs} blocage={blocage} autresImpotsNonRendus={autresImpotsNonRendus}
+        <VoletSocialCard dossierId={dossierId} annee={annee} valeurs={valeurs} formulaireValide={formulaire} blocage={blocage} autresImpotsNonRendus={autresImpotsNonRendus}
           cotisations={blocage === null ? cotisations : null} exerciceValide={exerciceValide} />
       )}
     </div>

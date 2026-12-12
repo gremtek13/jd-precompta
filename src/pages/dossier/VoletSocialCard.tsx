@@ -91,13 +91,16 @@ const ABATTEMENT: Record<ReturnType<typeof natureAbattement>, string> = {
   plafond: "l'abattement maximal, 130 % du plafond de la sécurité sociale",
 }
 
-export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, cotisations = null, exerciceValide = false, autresImpotsNonRendus }: {
+export default function VoletSocialCard({ dossierId, annee, valeurs, formulaireValide, blocage, cotisations = null, exerciceValide = false, autresImpotsNonRendus }: {
   dossierId: string
   // La part « autres impôts » des échéances de l'exercice (la CFP et la CURPS en BS, EXP58-Q6), en centimes, que le revenu brut
   // social ne rend pas (renvoi 26) : non nulle, l'estimation le dit (REL2035-Q1 (A)). Sans valeur par défaut.
   autresImpotsNonRendus: number
   annee: number
   valeurs: Map<string, number>
+  // Les cases à l'euro d'une 2035 VALIDÉE, telles que la base les garde : le volet part d'elles, comme le report sur la déclaration
+  // des revenus de la même carte, jamais d'un nouvel arrondi de `valeurs` (relecture du 12/12/2026). Absentes, l'arrondi du calcul.
+  formulaireValide?: Map<string, number>
   // Les échéances du dossier, LUES EN ENTIER, et l'exercice validé ou non : la régularisation estimée (TNS-Q2), sous
   // `REGULARISATION_DES_COTISATIONS_EXPORTEE`. Nulles, ou sous un blocage, la carte n'en dit rien.
   cotisations?: readonly CotisationDeclaree[] | null
@@ -153,7 +156,7 @@ export default function VoletSocialCard({ dossierId, annee, valeurs, blocage, co
   }, [dossierId, annee])
 
   // Les montants tels que le formulaire les porte, à l'euro — ceux que l'administration préremplit.
-  const formulaire = arrondirPourFormulaire(valeurs, annee)
+  const formulaire = formulaireValide ?? arrondirPourFormulaire(valeurs, annee)
   const recettesNettes = formulaire.get('AD') ?? 0
   const revenuBrutSocial = (formulaire.get('DD') ?? 0) - (formulaire.get('DC') ?? 0)
 
