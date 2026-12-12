@@ -107,7 +107,8 @@ const FENETRES: Record<string, { cartes: number; crochets: number }> = {
   'components/EnvoyerEmailModal.tsx': { cartes: 1, crochets: 1 },
   'components/FactureAssuranceMaladie.tsx': { cartes: 1, crochets: 1 },
   'components/PaiementsAssuranceMaladie.tsx': { cartes: 1, crochets: 1 },
-  'pages/DossiersList.tsx': { cartes: 1, crochets: 1 },
+  // « Nouveau dossier », et la fenêtre qui dit à un membre de l'équipe que seul le chef crée un dossier (12/12/2026).
+  'pages/DossiersList.tsx': { cartes: 2, crochets: 2 },
   'pages/EquipePage.tsx': { cartes: 2, crochets: 0 },
   'pages/OptionsDesCabinets.tsx': { cartes: 1, crochets: 0 },
   'pages/SuperAdminPage.tsx': { cartes: 2, crochets: 0 },
@@ -160,8 +161,8 @@ describe('le scanner des fenêtres', () => {
       if (cartes > 0) releve[chemin.split('\\').join('/')] = { cartes, crochets: crochetsDe(texte).length }
     }
     expect(releve).toEqual(FENETRES)
-    // Cinquante et une cartes : quarante-trois sous le crochet, huit sous `CarteDeFenetre`.
-    expect(Object.values(releve).reduce((n, f) => n + f.cartes, 0)).toBe(51)
+    // Cinquante-deux cartes : quarante-quatre sous le crochet, huit sous `CarteDeFenetre`.
+    expect(Object.values(releve).reduce((n, f) => n + f.cartes, 0)).toBe(52)
   })
 
   // Des défauts plantés : le scanner doit les voir.

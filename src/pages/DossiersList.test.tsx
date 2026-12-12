@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { anneeEtMoisEcoules } from '../lib/format'
-import DossiersList, { PRIORITES_SANS_DOSSIER, TUILES_SANS_DOSSIER } from './DossiersList'
+import DossiersList, { CREATION_AU_CHEF_SEUL, PRIORITES_SANS_DOSSIER, TUILES_SANS_DOSSIER } from './DossiersList'
 
 // « Une recherche filtre l'affichage, jamais un total » — la règle que cet écran violait, et dans le
 // sens le plus dangereux du dépôt : elle ne fabriquait pas une alerte, elle en EFFAÇAIT une.
@@ -38,7 +38,10 @@ vi.mock('../lib/listeDossiers', () => ({ signalerMajDossiers: () => { faux.signa
 
 // Le tableau de bord lit le compte connecté (la clé de la liste des RIB proposés, étape A5b3d) : un chef de cabinet de test. Ce fichier
 // ne juge pas cette liste (DossiersList.ribsAConfirmer.test.tsx) ; sa fonction lui répond « aucun », qui ne se dit pas.
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'u-chef' } } }) }))
+// `estChef` : la base ne laisse créer un dossier qu'au chef du cabinet (la policy `dossiers_write`, `est_chef_du_cabinet`) ; un membre
+// de l'équipe se joue en le baissant.
+const compteDuTest = vi.hoisted(() => ({ estChef: true }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'u-chef' } }, estChef: compteDuTest.estChef }) }))
 
 // LE MODÈLE DE PLAN DU CABINET (ligne 43, PC5 ; drapeau levé le 12/11/2026, la migration en production) : ce fichier
 // garde l'état d'avant, le drapeau baissé — la levée a ses propres tests (DossiersListModele.test.tsx).
@@ -290,6 +293,31 @@ describe('DossiersList — le formulaire de création et la barre latérale', ()
 
     expect(faux.signaux).toBe(1)
     expect(screen.queryByLabelText('Nom du client')).toBeNull()
+  })
+})
+
+// UN MEMBRE DE L'ÉQUIPE NE CRÉE PAS DE DOSSIER (la relecture adverse des premiers écrans, 12/12/2026). La base ne laisse créer un
+// dossier qu'au chef du cabinet (la policy `dossiers_write`, `est_chef_du_cabinet`) : le tableau de bord offrait pourtant « Nouveau
+// dossier » à tout compte du cabinet, et le formulaire rempli finissait sur le refus brut de la base, en anglais (« new row violates
+// row-level security policy for table "dossiers" »). Le geste ne s'offre plus, et l'adresse de la barre latérale le dit avant toute saisie.
+describe('DossiersList — un membre de l’équipe qui n’est pas chef du cabinet', () => {
+  beforeEach(() => {
+    faux.parTable = { dossiers: [dossier('alpha', 'Alpha Santé')] }
+    faux.signaux = 0
+    compteDuTest.estChef = false
+  })
+  afterEach(() => { compteDuTest.estChef = true })
+
+  it('« + Nouveau dossier » ne s’offre pas ; `?nouveau=1` dit pourquoi, sans formulaire, et se ferme', async () => {
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers']}><DossiersList /></MemoryRouter>) })
+    expect(screen.queryByRole('button', { name: '+ Nouveau dossier' })).toBeNull()
+    cleanup()
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    expect(screen.queryByLabelText('Nom du client')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Créer' })).toBeNull()
+    expect(screen.getByRole('dialog').textContent).toContain(CREATION_AU_CHEF_SEUL)
+    await act(async () => { screen.getByRole('button', { name: 'Fermer' }).click() })
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })
 

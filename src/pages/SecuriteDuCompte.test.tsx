@@ -120,6 +120,39 @@ describe('Sécurité du compte', () => {
     expect(screen.queryByText('Appareil confirmé : la prochaine connexion demandera son code.')).toBeNull()
   })
 
+  // RELECTURE ADVERSE DU 12/12/2026 (les premiers écrans) : chaque geste, deux clics dans le même `act`.
+  it('deux clics sur « Ajouter l’appareil » ne commencent qu’une inscription ; deux sur « Abandonner » n’en retirent qu’une', async () => {
+    render(<SecuriteDuCompte espace="cabinet" />)
+    const ajouter = await screen.findByRole('button', { name: 'Ajouter l’appareil' })
+    await act(async () => {
+      fireEvent.click(ajouter)
+      fireEvent.click(ajouter)
+    })
+    await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+    expect(faux.appels.filter((a) => a.startsWith('enroll'))).toEqual(['enroll Téléphone'])
+    const abandonner = screen.getByRole('button', { name: 'Abandonner' })
+    await act(async () => {
+      fireEvent.click(abandonner)
+      fireEvent.click(abandonner)
+    })
+    expect(faux.appels.filter((a) => a.startsWith('unenroll'))).toEqual(['unenroll f-neuf'])
+    expect(await screen.findByRole('button', { name: 'Ajouter l’appareil' })).toBeTruthy()
+  })
+
+  it('deux clics sur « Retirer « Téléphone » » n’en retirent qu’un, une seule session renouvelée', async () => {
+    faux.facteurs = [TELEPHONE]
+    faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }
+    render(<SecuriteDuCompte espace="cabinet" />)
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+    const confirmer = screen.getByRole('button', { name: 'Retirer « Téléphone »' })
+    await act(async () => {
+      fireEvent.click(confirmer)
+      fireEvent.click(confirmer)
+    })
+    expect(await screen.findByText('« Téléphone » est retiré.')).toBeTruthy()
+    expect(faux.appels.filter((a) => a === 'unenroll f1' || a === 'refreshSession')).toEqual(['unenroll f1', 'refreshSession'])
+  })
+
   it('retire un appareil après une confirmation qui le nomme, puis renouvelle la session', async () => {
     faux.facteurs = [TELEPHONE]
     faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }

@@ -15,6 +15,8 @@ const faux = vi.hoisted(() => ({
   erreurs: {} as Record<string, string>,
   ouvertures: {} as Record<string, boolean | { erreur: string }>,
   ouverturesDemandees: [] as string[],
+  // L'ouverture d'un dossier retenue tant que le test ne la libère pas (la course d'un compte quitté).
+  retenues: {} as Record<string, Promise<void>>,
 }))
 
 vi.mock('../lib/listeDossiers', () => ({ signalerMajDossiers: () => {} }))
@@ -32,7 +34,7 @@ vi.mock('../lib/supabase', async () => {
         faux.ouverturesDemandees.push(id)
         const reponse = faux.ouvertures[id]
         if (reponse === undefined) throw new Error(`Faux client : l’ouverture de ${id} n’est pas prévue.`)
-        return Promise.resolve(typeof reponse === 'object'
+        return (faux.retenues[id] ?? Promise.resolve()).then(() => typeof reponse === 'object'
           ? { data: null, error: { message: reponse.erreur } }
           : { data: reponse, error: null })
       },
@@ -105,6 +107,7 @@ beforeEach(() => {
   faux.erreurs = {}
   faux.ouvertures = { bravo: false }
   faux.ouverturesDemandees = []
+  faux.retenues = {}
   compte.session = { user: { id: 'u-equipe' } }
 })
 
@@ -166,5 +169,20 @@ describe('DossiersList — les dossiers que le cabinet ouvre au compte', () => {
     await afficher()
     expect(screen.getByText(/les accès client de ce compte n’ont pas pu être lus en entier \(aucun compte connecté\)/)).toBeTruthy()
     expect(nomsDeLaListe()).toEqual([])
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (les premiers écrans) : un compte quitté pendant sa lecture.
+  it('la lecture LENTE d’un compte quitté ne remplace pas la liste du compte suivant', async () => {
+    faux.ouvertures = { bravo: true, charlie: false }
+    let liberer!: () => void
+    faux.retenues = { bravo: new Promise<void>((r) => { liberer = r }) }
+    const { rerender } = render(<MemoryRouter><DossiersList /></MemoryRouter>)
+    // Le compte change avant que l'ouverture de « bravo » (demandée pour le premier) ne revienne.
+    compte.session = { user: { id: 'u-client' } }
+    await act(async () => { rerender(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Alpha Santé'])
+    await act(async () => { liberer() })
+    expect(nomsDeLaListe()).toEqual(['Bravo Cabinet', 'Alpha Santé'])
+    expect(valeurTuile('Dossiers suivis')).toBe('2')
   })
 })

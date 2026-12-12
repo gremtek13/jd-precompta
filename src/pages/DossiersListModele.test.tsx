@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import DossiersList from './DossiersList'
+import DossiersList, { CREATION_SANS_REPONSE, MODELE_SANS_REPONSE } from './DossiersList'
 import { modeleDeLaReponse, type LectureDuModele } from '../lib/modeleDuCabinet'
 import { ROLES_DE_LA_BASE } from '../test/rolesDeLaBase'
 
@@ -65,7 +65,7 @@ vi.mock('../lib/sirene', () => ({
   },
 }))
 vi.mock('../lib/listeDossiers', () => ({ signalerMajDossiers: () => { faux.signaux++ } }))
-vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'u-chef' } }, monCabinetId: 'cab' }) }))
+vi.mock('../context/AuthContext', () => ({ useAuth: () => ({ session: { user: { id: 'u-chef' } }, monCabinetId: 'cab', estChef: true }) }))
 vi.mock('../lib/supabase', () => ({
   supabase: {
     rpc: () => Promise.resolve({ data: { dossiers: [] }, error: null }),
@@ -250,6 +250,63 @@ describe('« Nouveau dossier » et le modèle de plan du cabinet', () => {
     expect(creer()).toBeNull()
     expect(screen.getByRole('button', { name: 'Fermer' })).toBeTruthy()
     expect(faux.signaux).toBeGreaterThan(0)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 (les premiers écrans) : une connexion coupée pendant la création.
+  describe('une connexion coupée pendant la création', () => {
+    it('l’insertion sans réponse ne recopie pas le message du navigateur, dit que le dossier est peut-être créé, et n’offre plus « Créer »', async () => {
+      // supabase-js rend la coupure comme un objet d'erreur ordinaire, au message du moteur (Safari, celui de l'iPhone).
+      faux.refusCreation = { message: 'TypeError: Load failed', code: '' }
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(1)
+      const textes = [...document.querySelectorAll('.error-text')].map((e) => e.textContent).join(' ')
+      expect(textes).not.toMatch(/TypeError|Load failed/)
+      expect(screen.getByText(CREATION_SANS_REPONSE)).toBeTruthy()
+      // Un second clic créerait un second dossier si le premier est passé : « Créer » ne s'offre plus, « Fermer » oui.
+      expect(creer()).toBeNull()
+      expect(screen.getByRole('button', { name: 'Fermer' })).toBeTruthy()
+      // La liste derrière la fenêtre et la barre latérale se relisent : le dossier, s'il est créé, y paraît.
+      expect(faux.signaux).toBeGreaterThan(0)
+      expect(faux.applications).toEqual([])
+    })
+
+    it('drapeau baissé, sans modèle : la même coupure se dit de même', async () => {
+      drapeau.leve = false
+      faux.refusCreation = { message: 'TypeError: Failed to fetch', code: '' }
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(1)
+      expect(screen.getByText(CREATION_SANS_REPONSE)).toBeTruthy()
+      expect(creer()).toBeNull()
+      expect(faux.signaux).toBeGreaterThan(0)
+    })
+
+    it('le modèle sans réponse : le dossier est créé, le modèle peut-être appliqué — jamais « son plan reste celui de l’application »', async () => {
+      faux.refusApplication = 'TypeError: Load failed'
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(faux.creations).toHaveLength(1)
+      const textes = [...document.querySelectorAll('.error-text')].map((e) => e.textContent).join(' ')
+      expect(textes).not.toMatch(/TypeError|Load failed|reste celui de l’application/)
+      expect(screen.getByText(MODELE_SANS_REPONSE)).toBeTruthy()
+      expect(creer()).toBeNull()
+    })
+  })
+
+  it('le dossier créé, le modèle refusé : Échap ferme sans demander de perdre un dossier « en cours de saisie »', async () => {
+    faux.refusApplication = 'Accès refusé à ce dossier.'
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await monterFormulaireRempli()
+      await act(async () => { creer()!.click() })
+      expect(screen.getByRole('button', { name: 'Fermer' })).toBeTruthy()
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }) })
+      expect(confirmer).not.toHaveBeenCalled()
+      expect(screen.queryByRole('dialog')).toBeNull()
+    } finally {
+      confirmer.mockRestore()
+    }
   })
 
   it('un modèle vide ou illisible : le dossier se crée sans application, et la fenêtre l’a dit', async () => {
