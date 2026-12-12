@@ -68,7 +68,10 @@ mutuelle fictive la complémentaire, quatre jours après la journée (DEMO2-Q5 (
 et les étapes 4h2, 4n et 4o du script ; DEROULE.md, 6.8), en 2026 seulement : la part personnelle de la facture d'énergie du
 06/02/2026 (usage mixte, 75 % professionnels, `poser_part_d_usage_mixte`, avant « Générer ») ; la facture M2026-0049 à
 l'entreprise cliente, une ligne remisée de 24 € et son motif ; la mise au rebut de la table reprise le 15/10/2026 (une ligne de
-`sorties_d_immobilisations` à identifiant fixe, puis `ecrire_sortie_d_immobilisation`). **Un script s'écrit pour un schéma** :
+`sorties_d_immobilisations` à identifiant fixe, puis `ecrire_sortie_d_immobilisation`). Ajoutée le 12/12/2026 (l'étape 4p, le
+dernier geste) : la première année tenue, 2025 (`dossiers.premiere_annee_tenue`, 284), que la Vue d'ensemble réclame depuis ce
+jour (« Première année tenue non dite ») ; un dossier collé avant la reçoit par la carte « Première année tenue » de l'onglet
+Informations (DEROULE.md, « La veille »). **Un script s'écrit pour un schéma** :
 celui généré sur une base à 311 migrations échouait sur une base à 314 (`demo_retrouver` reconnaît les lignes du brouillon par toutes
 leurs colonnes, et la 312 en ajoute une, `sortie_id`) ; toute colonne neuve d'une table capturée demande de le régénérer avant
 de le coller.

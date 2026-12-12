@@ -675,6 +675,14 @@ const DEBUT_D_ACTIVITE = '2019-03-01'
   jouer('4o. « Écrire la sortie »', [{ tag: 'écriture de la sortie', sql: `select ecrire_sortie_d_immobilisation('${S.id}', ${js(lignes)})` }])
 }
 
+// ── 4p. La première année tenue (12/12/2026 ; NEUF3-Q3 (A), migration 284) : 2025, la première année que l'application tient (la
+// balance reprise au 01/01/2025). Non dite, la Vue d'ensemble la réclame depuis la relecture du 12/12/2026 (« Première année
+// tenue non dite », `pointsDuParametrageDUnDossierNeuf`) ; la carte de l'onglet Informations l'écrit par la même mise à jour. En
+// dernier, pour que rien de ce qui précède ne change : elle ne fait que taire la réclamation d'un exercice d'avant 2025.
+jouer('4p. la première année tenue', [
+  { tag: 'première année tenue', sql: `update dossiers set premiere_annee_tenue = 2025 where id = '${DOSSIER}'`, attendu: 1 },
+])
+
 // ── 5. Le script ──────────────────────────────────────────────────────────────────────────────────────────────────────
 const corps = script.join('\n')
 citeQueDuPermis(corps, 'Le script')
