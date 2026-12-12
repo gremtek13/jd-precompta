@@ -59,18 +59,22 @@ export async function lireLeDepotDesHonoraires(dossierId: string, cabinetId: str
   }
 }
 
-/** La lecture gardée AVEC le dossier, le cabinet et le compteur pour lesquels elle a été faite ; `null` avant son retour. */
-export function useDepotDesHonoraires(dossierId: string, cabinetId: string | null, relecture: number): LectureDuDepot | null {
+/**
+ * La lecture gardée AVEC le dossier, le cabinet, le compteur et la version des factures de l'onglet
+ * (`useVersionDesFacturesDeLOnglet`) pour lesquels elle a été faite ; `null` avant son retour, et rien de lu tant que la liste de
+ * l'onglet ne l'a jamais été. Une facture qui entre ou sort de la liste relit les liens.
+ */
+export function useDepotDesHonoraires(dossierId: string, cabinetId: string | null, relecture: number, facturesDeLOnglet: string | null): LectureDuDepot | null {
   const [lue, setLue] = useState<{ cle: string; lecture: LectureDuDepot } | null>(null)
-  const cle = `${dossierId}#${cabinetId}#${relecture}`
+  const cle = `${dossierId}#${cabinetId}#${relecture}#${facturesDeLOnglet}`
   useEffect(() => {
-    if (!DEPOT_DES_HONORAIRES_PREVU || cabinetId === null) return
+    if (!DEPOT_DES_HONORAIRES_PREVU || cabinetId === null || facturesDeLOnglet === null) return
     let annule = false
     void lireLeDepotDesHonoraires(dossierId, cabinetId)
-      .then((lecture) => { if (!annule) setLue({ cle: `${dossierId}#${cabinetId}#${relecture}`, lecture }) })
+      .then((lecture) => { if (!annule) setLue({ cle: `${dossierId}#${cabinetId}#${relecture}#${facturesDeLOnglet}`, lecture }) })
     return () => { annule = true }
-  }, [dossierId, cabinetId, relecture])
-  if (!DEPOT_DES_HONORAIRES_PREVU || cabinetId === null) return null
+  }, [dossierId, cabinetId, relecture, facturesDeLOnglet])
+  if (!DEPOT_DES_HONORAIRES_PREVU || cabinetId === null || facturesDeLOnglet === null) return null
   return lue !== null && lue.cle === cle ? lue.lecture : null
 }
 

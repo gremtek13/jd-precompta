@@ -17,6 +17,8 @@ const etat = vi.hoisted(() => ({
   designation: null as LectureDeLaDesignation | null,
   lecture: null as LectureDuDepot | null,
   relecture: -1,
+  // Les clés des lectures demandées (le compteur et la version des factures de l'onglet).
+  cles: new Set<string>(),
   lectures: 0,
   depots: [] as unknown[],
   issue: { ok: true, pieceId: 'p-neuve' } as { ok: true; pieceId: string } | { ok: false; message: string },
@@ -28,10 +30,11 @@ vi.mock('../../lib/depotDesHonoraires', async (original) => {
 })
 vi.mock('../../lib/dossierDuCabinetLecture', () => ({ useDesignationDuDossier: () => { etat.lectures += 1; return etat.designation } }))
 vi.mock('../../lib/depotDesHonorairesLecture', () => ({
-  useDepotDesHonoraires: (_d: string, cabinet: string | null, relecture: number) => {
+  useDepotDesHonoraires: (_d: string, cabinet: string | null, relecture: number, version: string | null) => {
     etat.lectures += 1
     etat.relecture = relecture
-    return cabinet === null ? null : etat.lecture
+    etat.cles.add(`${relecture}#${version}`)
+    return cabinet === null || version === null ? null : etat.lecture
   },
   deposerChezLeClient: async (p: unknown) => {
     etat.depots.push(p)
@@ -60,6 +63,7 @@ let confirmer: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   etat.leve = true; etat.designation = designee(); etat.lecture = lue(); etat.lectures = 0; etat.depots = []
   etat.issue = { ok: true, pieceId: 'p-neuve' }
+  etat.cles = new Set()
   confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
 afterEach(() => { confirmer.mockRestore() })
@@ -157,5 +161,18 @@ describe('drapeau levé', () => {
     render(<DepotDesHonorairesCard dossierId={K} lues={lues()} />)
     expect(texte()).toContain('a été retirée du dossier du client')
     expect(bouton()).toHaveProperty('disabled', false)
+  })
+
+  // Relecture adverse du 12/12/2026 : « Facturer » tire un brouillon (ses liens posés), l'onglet le relit, le cabinet le valide.
+  // La carte du dépôt avait lu ses liens AVANT le brouillon : la facture validée ne se rattachait à aucun client et n'y entrait
+  // pas. Une facture qui entre dans la liste de l'onglet relit les liens ; sa validation (même liste) non.
+  it('une facture qui entre dans la liste de l’onglet relit les liens du dépôt', () => {
+    const neuve = factureFigee({ id: 'f2', dossier_id: K, montant_ttc: 90, statut: 'brouillon', numero: null })
+    const { rerender } = render(<DepotDesHonorairesCard dossierId={K} lues={lues()} />)
+    const avant = etat.cles.size
+    rerender(<DepotDesHonorairesCard dossierId={K} lues={{ factures: [facture, neuve], motif: null }} />)
+    expect(etat.cles.size).toBe(avant + 1)
+    rerender(<DepotDesHonorairesCard dossierId={K} lues={{ factures: [facture, { ...neuve, statut: 'validee', numero: 'F2027-0002' }], motif: null }} />)
+    expect(etat.cles.size).toBe(avant + 1)
   })
 })

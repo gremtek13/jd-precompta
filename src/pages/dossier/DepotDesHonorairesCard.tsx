@@ -4,6 +4,7 @@ import { DEPOT_DES_HONORAIRES_PREVU } from '../../lib/depotDesHonoraires'
 import { confirmationDuDepot, lignesDuDepot, motsDeLEtat, type LigneDuDepot } from '../../lib/depotDesHonorairesVue'
 import { deposerChezLeClient, useDepotDesHonoraires } from '../../lib/depotDesHonorairesLecture'
 import { useDesignationDuDossier } from '../../lib/dossierDuCabinetLecture'
+import { useVersionDesFacturesDeLOnglet } from '../../lib/versionDesFacturesDeLOnglet'
 import type { FactureEmise } from '../../lib/types'
 
 // « HONORAIRES DÉPOSÉS CHEZ LES CLIENTS » (ligne 47, LM8), dans l'onglet Factures du DOSSIER DU CABINET seul, côté cabinet,
@@ -28,7 +29,10 @@ function Carte({ dossierId, lues }: { dossierId: string; lues: FacturesDeLOnglet
   const designation = useDesignationDuDossier(dossierId, 0)
   const designee = designation?.dossierId === dossierId ? designation : null
   const cabinetId = designee?.etat === 'lue' && designee.dossierActuel === dossierId ? designee.cabinetId : null
-  const lu = useDepotDesHonoraires(dossierId, cabinetId, relecture)
+  // Une facture qui entre ou sort de la liste de l'onglet (un brouillon tiré, supprimé) relit les liens (relecture adverse du
+  // 12/12/2026) ; rien ne se lit avant la première lecture de la liste.
+  const versionDesFactures = useVersionDesFacturesDeLOnglet(lues)
+  const lu = useDepotDesHonoraires(dossierId, cabinetId, relecture, versionDesFactures)
   const lecture = lu?.dossierId === dossierId ? lu : null
   const [avis, setAvis] = useState<{ dossierId: string; erreur: string | null; fait: string | null } | null>(null)
   const depotEnCours = useRef(false)

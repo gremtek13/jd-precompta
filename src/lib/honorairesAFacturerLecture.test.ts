@@ -53,9 +53,18 @@ describe('le clic « Facturer »', () => {
   it('un refus se dit aux mots de la base ; une réponse sans identifiant ne se croit pas', async () => {
     faux.reponse = { data: null, error: { message: 'Cette période est déjà facturée : une facture qui n’est pas créditée en entier la couvre.' } }
     expect(await facturerLesHonoraires(K, [element], 20))
-      .toEqual({ ok: false, message: 'Cette période est déjà facturée : une facture qui n’est pas créditée en entier la couvre.' })
+      .toEqual({ ok: false, message: 'Cette période est déjà facturée : une facture qui n’est pas créditée en entier la couvre.', peutEtreCreee: false })
     faux.reponse = { data: null, error: null }
-    expect((await facturerLesHonoraires(K, [element], 20)).ok).toBe(false)
+    expect(await facturerLesHonoraires(K, [element], 20)).toMatchObject({ ok: false, peutEtreCreee: true })
+  })
+
+  it('une réponse perdue se dit en français : le brouillon est peut-être créé, la liste à relire avant de recommencer', async () => {
+    faux.reponse = { data: null, error: { message: 'TypeError: Load failed' } }
+    const issue = await facturerLesHonoraires(K, [element], 20)
+    expect(issue).toEqual({
+      ok: false, peutEtreCreee: true,
+      message: 'La connexion à internet s’est coupée avant la réponse : le brouillon de la facture d’honoraires est peut-être créé. Relisez la liste une fois le réseau revenu, avant de recommencer.',
+    })
   })
 })
 
