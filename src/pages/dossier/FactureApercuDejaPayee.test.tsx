@@ -27,7 +27,7 @@ vi.mock('../../lib/supabase', () => ({
       }
       if (table !== 'facture_lignes') throw new Error(`Table non attendue dans ce test : ${table}`)
       const lignes = [{ id: 'l1', facture_id: 'f1', ordre: 0, designation: 'Séance de suivi', quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }]
-      const requete = { select: () => requete, eq: () => requete, order: () => Promise.resolve({ data: lignes, error: null }) }
+      const requete = { select: () => requete, eq: () => requete, order: () => requete, range: async () => ({ data: lignes, error: null, count: lignes.length }) }
       return requete
     },
   },

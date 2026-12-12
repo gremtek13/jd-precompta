@@ -27,7 +27,8 @@ import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import { avisDesRemises } from '../../lib/remisesDeLaFacture'
 import {
-  REMISES_DES_LIGNES_PREVUES, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS, SAISIE_SANS_REMISE, SANS_REMISE, clesDeLaRemise, montantsEnregistres, refusDesRemises, remiseDeLaSaisie,
+  REMISES_DES_LIGNES_PREVUES, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS, SAISIE_SANS_REMISE, SANS_REMISE, clesDeLaRemise, montantsEnregistres,
+  refusDeLaRemiseDeLaLigne, refusDesRemisesNumerotees, remiseDeLaSaisie,
   saisieDeLaRemiseLue, totauxRemises, type RemiseDeLaLigne, type SaisieDeRemise,
 } from '../../lib/remiseParLigne'
 import {
@@ -411,9 +412,12 @@ export default function FactureFormModal(props: Props) {
   // un motif sans ses blancs de bord —, ou le refus de l'écran quand sa saisie ne fait pas un montant ; une reprise d'acompte n'en
   // porte jamais. Drapeau baissé : aucune, et les totaux d'hier, `calculerTotaux`.
   const remisesOffertes = REMISES_DES_LIGNES_PREVUES && acompte.etat === 'sans'
+  // Chaque refus de remise nomme la ligne AFFICHÉE (relecture adverse du 12/12/2026) : une ligne vide qui ne part pas peut
+  // précéder une ligne remisée, et le rang parmi les lignes qui partent disait « Ligne 1 » de la ligne affichée en 2.
+  const numerosAffiches = lignesValides.map((l) => lignes.findIndex((x) => x.cle === l.cle) + 1)
   const remisesSaisies = lignesValides.map((l, i) => {
     const saisie = lignes.find((x) => x.cle === l.cle)?.remise ?? SAISIE_SANS_REMISE
-    return remisesOffertes && !estReprise(l) ? remiseDeLaSaisie(saisie, l, false, i + 1) : { remise: SANS_REMISE }
+    return remisesOffertes && !estReprise(l) ? remiseDeLaSaisie(saisie, l, false, numerosAffiches[i]) : { remise: SANS_REMISE }
   })
   const remisesQuiPartent: RemiseDeLaLigne[] = remisesSaisies.map((r) => ('remise' in r ? r.remise : SANS_REMISE))
   const totaux = remisesOffertes
@@ -446,9 +450,14 @@ export default function FactureFormModal(props: Props) {
   // CE QUE LA BASE REFUSERAIT DES REMISES (RL3 ; `enregistrer_facture` et la garde `garder_remises_des_lignes`, préparée n° 42),
   // au brouillon comme à la validation : d'abord une saisie qui ne fait pas un montant (les mots de l'écran), puis les refus de la
   // base dans son ordre et sous ses mots, sur les lignes TELLES QU'ELLES PARTENT, numérotées comme elle les nomme.
+  // Chaque ligne affichée par son numéro À L'ÉCRAN ; le refus de chacune se dit contre elle (`refusDesRemisesParLigne`, rangé comme
+  // `lignesValides`), et le premier — celui que la base opposerait — sous les lignes.
+  const contexteDesRemises = { avoir: false, chaineDUnDevis: false, reprise: false }
+  const refusDesRemisesParLigne: (string | null)[] = remisesSaisies.map((r, i) => (!remisesOffertes ? null
+    : 'refus' in r ? r.refus : refusDeLaRemiseDeLaLigne(lignesQuiPartent[i], numerosAffiches[i], contexteDesRemises)))
   const refusDeLaRemise = remisesOffertes
     ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
-      ?? refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: false, reprise: false }))
+      ?? refusDesRemisesNumerotees(lignesQuiPartent, contexteDesRemises, numerosAffiches))
     : null
 
   // CE QUE LE STATUT DE TVA DU DOSSIER DIT DE CETTE FACTURE, avant le clic (lib/statutTva.ts).
@@ -1536,6 +1545,7 @@ export default function FactureFormModal(props: Props) {
                       // Le TTC de la ligne, net de sa remise quand elle en porte une qui part (RL3) ; sans remise, celui d'hier.
                       const partante = lignesValides.findIndex((x) => x.cle === l.cle)
                       const remiseDeLaLigne = partante >= 0 ? remisesQuiPartent[partante] : SANS_REMISE
+                      const refusDeCetteLigne = partante >= 0 ? refusDesRemisesParLigne[partante] : null
                       const brute = { quantite: parseFloat(l.quantite) || 0, prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0, taux_tva: parseFloat(l.taux_tva) || 0 }
                       const c = remiseDeLaLigne.remise_centimes !== null
                         ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
@@ -1584,6 +1594,10 @@ export default function FactureFormModal(props: Props) {
                                   aria-label={`Motif de la remise, ligne ${i + 1}`} placeholder="Motif de la remise" value={l.remise.motif} disabled={figee}
                                   onChange={(e) => majLigne(i, { remise: { ...l.remise, motif: e.target.value } })} style={{ width: 160, maxWidth: '100%' }}
                                 />
+                                {/* Le refus de CETTE ligne, contre elle, sous les mots du module et son numéro affiché. */}
+                                {refusDeCetteLigne && (
+                                  <span className="error-text" data-refus-de-la-ligne="remise" style={{ fontSize: '0.8rem' }}>{pourLEspace(espace, refusDeCetteLigne)}</span>
+                                )}
                               </div>
                             </td>
                           )}

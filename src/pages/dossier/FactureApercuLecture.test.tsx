@@ -13,7 +13,34 @@ import type { FactureEmise } from '../../lib/types'
 // attend désormais ce qu'elle imprime, comme elle attendait déjà l'acompte. Le faux client APPLIQUE les filtres
 // (src/test/acomptesFactures.ts). Données FICTIVES.
 vi.mock('../../lib/devis', async (importOriginal) => ({ ...(await importOriginal<typeof import('../../lib/devis')>()), ACOMPTES_PREVUS: false }))
-vi.mock('../../lib/supabase', async () => ({ supabase: (await import('../../test/acomptesFactures')).fauxClient }))
+// Le plafond de PostgREST (CLAUDE.md, « Lectures et écritures Supabase ») : `tronque` posé, la lecture des lignes de l'aperçu
+// (`select('*')`) rend une ligne de moins que la table, sans erreur, et le compte qu'elle annonce reste celui de la table.
+const plafond = vi.hoisted(() => ({ tronque: false }))
+vi.mock('../../lib/supabase', async () => {
+  const { fauxClient } = await import('../../test/acomptesFactures')
+  return {
+    supabase: {
+      ...fauxClient,
+      from(table: string) {
+        const q = fauxClient.from(table)
+        if (table !== 'facture_lignes') return q
+        let toutes = false
+        const select = q.select.bind(q)
+        const range = q.range
+        const then = q.then.bind(q)
+        const couper = <R extends { data: unknown[] | null }>(r: R): R => (plafond.tronque && toutes && r.data ? { ...r, data: r.data.slice(0, -1) } : r)
+        return Object.assign(q, {
+          select(liste: string, options?: { count?: string }) { toutes = liste === '*'; select(liste, options); return q },
+          range: async (debut: number, fin: number) => {
+            const r = await range(0, Number.MAX_SAFE_INTEGER)
+            return { ...r, data: couper(r).data?.slice(debut, fin + 1) ?? null }
+          },
+          then(ok: (r: unknown) => unknown, ko?: (e: unknown) => unknown) { return then((r) => ok(couper(r)), ko) },
+        })
+      },
+    },
+  }
+})
 
 const EXONERE: DossierCii = { statut_tva: 'exonere', article_exoneration: 'cgi_261_4_1', numero_tva_attribue: false }
 const passee = (o: Partial<FactureEmise>) => factureCii([ligne()], { dossier_id: 'd1', ...o })
@@ -23,7 +50,7 @@ const AVOIR = passee({ id: 'av1', numero: 'A2026-0001', date_emission: '2026-10-
 const monter = (f: FactureEmise) => render(<FactureApercu espace="cabinet" facture={f} dossier={EXONERE} onClose={() => {}} />)
 const imprimer = () => screen.getByRole('button', { name: 'Imprimer / Enregistrer en PDF' }) as HTMLButtonElement
 
-beforeEach(() => { poserLesTables(tablesDuDossier()) })
+beforeEach(() => { poserLesTables(tablesDuDossier()); plafond.tronque = false })
 afterEach(cleanup)
 
 describe('FactureApercu — l’impression attend ce qu’elle imprime', () => {
@@ -40,6 +67,17 @@ describe('FactureApercu — l’impression attend ce qu’elle imprime', () => {
     monter(FACTURE)
     // La phrase d'abord, le message de la base entre parenthèses : il ne la remplace plus (PRAT3-Q1).
     expect(await screen.findByText('Les lignes n\'ont pas pu être lues (permission refusée).')).toBeTruthy()
+    expect(imprimer().disabled).toBe(true)
+  })
+
+  it('les lignes lues en partie (le plafond de PostgREST) : l’écran le dit, n’imprime pas une facture tronquée', async () => {
+    poserLesTables({ ...tablesDuDossier(), facture_lignes: [...tablesDuDossier().facture_lignes.filter((l) => l.facture_id !== 'fin'),
+      { id: 'l1', facture_id: 'fin', ordre: 0, designation: 'Première ligne', quantite: 1, prix_unitaire_ht: 100, taux_tva: 0 },
+      { id: 'l2', facture_id: 'fin', ordre: 1, designation: 'Seconde ligne', quantite: 1, prix_unitaire_ht: 100, taux_tva: 0 }] })
+    plafond.tronque = true
+    monter(FACTURE)
+    expect(await screen.findByText(/^Les lignes n'ont pas pu être lues en entier \(1 ligne lue sur 2 annoncées\)\.$/)).toBeTruthy()
+    expect(screen.queryByText('Première ligne')).toBeNull()
     expect(imprimer().disabled).toBe(true)
   })
 

@@ -4,7 +4,8 @@ import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
 import { calculerLigne, calculerTotaux } from './montantsFacture'
 import {
   MOTS_DE_LA_SAISIE, MOTS_DES_REMISES, REMISE_NON_LUE, REMISES_DES_LIGNES_PREVUES, SAISIE_SANS_REMISE, brutDuDocument,
-  centimesDeLaLigneRemisee, clesDeLaRemise, lectureAvecSaRemise, montantsEnregistres, phraseDeLaRemise, refusDesRemises,
+  centimesDeLaLigneRemisee, clesDeLaRemise, lectureAvecSaRemise, montantsEnregistres, phraseDeLaRemise, refusDeLaRemiseDeLaLigne, refusDesRemises,
+  refusDesRemisesNumerotees,
   remiseAuProrata, remiseDeLaSaisie, remiseDuPourcentage, saisieDeLaRemiseLue, totauxRemises, type ContexteDesRemises,
 } from './remiseParLigne'
 
@@ -84,6 +85,28 @@ describe('le calcul d’une ligne remisée', () => {
 
 describe('les refus, dans l’ordre de la base et sous ses mots', () => {
   const ligne = { quantite: 1, prix_unitaire_ht: 100, taux_tva: 20 }
+
+  // L'écran nomme la ligne AFFICHÉE (relecture adverse du 12/12/2026) : le même refus, le même ordre, les mêmes mots, sous le
+  // numéro qu'il donne ; et le refus de chaque ligne à part, pour le dire contre elle.
+  it('numérotés par l’écran : le même premier refus que la base, sous le numéro donné à chaque ligne', () => {
+    const lignes = [
+      { ...ligne, remise_centimes: 20000, remise_motif: 'Trop' },
+      { ...ligne, remise_centimes: 100 },
+    ]
+    expect(refusDesRemisesNumerotees(lignes, FACTURE, [2, 3])).toBe(MOTS_DES_REMISES.ensemble(3))
+    expect(refusDesRemisesNumerotees([lignes[0]], FACTURE, [2])).toBe(MOTS_DES_REMISES.depasse(2, '200,00', '100,00'))
+    expect(refusDesRemisesNumerotees([ligne], FACTURE, [4])).toBeNull()
+    // Numérotées de 1 en 1, le refus de la base au caractère près.
+    expect(refusDesRemisesNumerotees(lignes, FACTURE, [1, 2])).toBe(refusDesRemises(lignes, FACTURE))
+  })
+
+  it('le refus d’une ligne : sa forme d’abord, puis sa garde, sous le numéro donné ; null sans refus', () => {
+    expect(refusDeLaRemiseDeLaLigne({ ...ligne, remise_centimes: 20000, remise_motif: 'Trop' }, 2, FACTURE))
+      .toBe(MOTS_DES_REMISES.depasse(2, '200,00', '100,00'))
+    expect(refusDeLaRemiseDeLaLigne({ ...ligne, remise_centimes: 20000 }, 5, FACTURE)).toBe(MOTS_DES_REMISES.ensemble(5))
+    expect(refusDeLaRemiseDeLaLigne({ ...ligne, remise_centimes: 100, remise_motif: 'Remise' }, 1, FACTURE)).toBeNull()
+    expect(refusDeLaRemiseDeLaLigne(ligne, 1, FACTURE)).toBeNull()
+  })
 
   it('une ligne sans remise ne se refuse pas ; une remise juste non plus, jusqu’au brut entier', () => {
     expect(refusDesRemises([ligne], FACTURE)).toBeNull()

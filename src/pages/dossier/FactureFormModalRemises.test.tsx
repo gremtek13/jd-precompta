@@ -4,7 +4,7 @@ import { SANS_ACOMPTE, acompteDeLaFacture, type AcompteDeLaFacture } from '../..
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FactureFormModal from './FactureFormModal'
 import { NON_BASCULE } from '../../test/factures'
-import { MOTS_DES_REMISES, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS } from '../../lib/remiseParLigne'
+import { MOTS_DES_REMISES, MOTS_DE_LA_SAISIE, REMISE_HORS_DE_LA_CHAINE_D_UN_DEVIS } from '../../lib/remiseParLigne'
 
 // LA REMISE D'UNE LIGNE DANS LE FORMULAIRE D'UNE FACTURE (RL3, docs/conceptions/68-remise-par-ligne.md). Le drapeau
 // `REMISES_DES_LIGNES_PREVUES` joue ses deux états : baissé, aucune colonne et la ligne d'hier au caractère près ; levé, la
@@ -126,6 +126,61 @@ describe('FactureFormModal — la remise d’une ligne, drapeau levé', () => {
     fireEvent.change(motif(), { target: { value: 'Erreur' } })
     expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.depasse(1, '100,00', '99,99'))
     expect(valider().disabled).toBe(true)
+  })
+
+  // LE REFUS SUIT LA LIGNE AFFICHÉE (relecture adverse des factures émises, 12/12/2026) : les refus étaient numérotés sur les
+  // lignes qui PARTENT ; une ligne vide avant une ligne remisée, et le refus disait « Ligne 1 » de la ligne affichée en 2. Il se
+  // dit désormais contre sa ligne, sous les mots du module, et le résumé sous les lignes la nomme par son rang affiché.
+  it('une ligne vide avant la ligne remisée : le refus se dit contre la ligne 2, et le résumé la nomme « Ligne 2 »', () => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    const [premiere, seconde] = document.querySelectorAll('tbody tr')
+    const champs = seconde.querySelectorAll('input')
+    fireEvent.change(champs[0], { target: { value: 'Séance' } })
+    fireEvent.change(champs[1], { target: { value: '3' } })
+    fireEvent.change(champs[2], { target: { value: '33.33' } })
+    // La ligne affichée en 1 se vide : elle ne part pas.
+    fireEvent.change(premiere.querySelectorAll('input')[0], { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Remise, ligne 2'), { target: { value: '5' } })
+    expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
+    expect(seconde.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
+    expect(premiere.querySelector('[data-refus-de-la-ligne="remise"]')).toBeNull()
+    expect(valider().disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Motif de la remise, ligne 2'), { target: { value: 'Geste' } })
+    expect(document.querySelector('[data-refus-de-la-ligne="remise"]')).toBeNull()
+    expect(document.querySelector('[data-refus="remise"]')).toBeNull()
+  })
+
+  it('une saisie qui ne fait pas un montant se dit aussi contre sa ligne affichée', () => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    const [premiere, seconde] = document.querySelectorAll('tbody tr')
+    const champs = seconde.querySelectorAll('input')
+    fireEvent.change(champs[0], { target: { value: 'Séance' } })
+    fireEvent.change(champs[1], { target: { value: '1' } })
+    fireEvent.change(champs[2], { target: { value: '50' } })
+    fireEvent.change(premiere.querySelectorAll('input')[0], { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Remise, ligne 2'), { target: { value: '1.234' } })
+    fireEvent.change(screen.getByLabelText('Motif de la remise, ligne 2'), { target: { value: 'Geste' } })
+    expect(seconde.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DE_LA_SAISIE.euros(2))
+    expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DE_LA_SAISIE.euros(2))
+  })
+
+  it('deux lignes refusées : chacune dit le sien contre elle, le résumé dit le premier que la base opposerait', () => {
+    monter()
+    fireEvent.click(screen.getByRole('button', { name: '+ Ligne' }))
+    const [premiere, seconde] = document.querySelectorAll('tbody tr')
+    const champs = seconde.querySelectorAll('input')
+    fireEvent.change(champs[0], { target: { value: 'Frais' } })
+    fireEvent.change(champs[1], { target: { value: '1' } })
+    fireEvent.change(champs[2], { target: { value: '10' } })
+    // Ligne 1 : une remise plus forte que la ligne (la garde) ; ligne 2 : une remise sans motif (la forme, que la base juge d'abord).
+    fireEvent.change(remise(), { target: { value: '100' } })
+    fireEvent.change(motif(), { target: { value: 'Erreur' } })
+    fireEvent.change(screen.getByLabelText('Remise, ligne 2'), { target: { value: '1' } })
+    expect(premiere.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DES_REMISES.depasse(1, '100,00', '99,99'))
+    expect(seconde.querySelector('[data-refus-de-la-ligne="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
+    expect(document.querySelector('[data-refus="remise"]')?.textContent).toBe(MOTS_DES_REMISES.ensemble(2))
   })
 })
 
