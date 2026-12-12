@@ -74,6 +74,10 @@ const faux = vi.hoisted(() => ({
   // demande, et peut retenir les lectures qui la suivent : c'est la fenêtre de la relecture.
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   erreurRpc: null as string | null,
+  // Une fonction que la base APPLIQUE, mais dont la réponse se perd (connexion coupée) : l'écran reçoit l'erreur du navigateur.
+  coupureApresRpc: false,
+  // Une suppression que la base APPLIQUE, mais dont la réponse se perd.
+  coupureApresSuppression: false,
   retenirApresRpc: false,
   // Ce que l'écran croit de qui regarde (`useAuth().isSuperAdmin`), et ce qu'en sait la BASE : la policy d'écriture
   // d'une catégorie commune (`dossier_id` nul) ne laisse passer que le super-administrateur, et écarte la ligne sans
@@ -118,7 +122,7 @@ vi.mock('../../lib/supabase', async () => {
               .filter((e) => (e as { declaration_tva_id?: string | null }).declaration_tva_id !== args.p_declaration_id),
             ...ecrites,
           ]
-          return Promise.resolve({ data: ecrites.length, error: null })
+          return Promise.resolve(faux.coupureApresRpc ? { data: null, error: { message: 'TypeError: Load failed' } } : { data: ecrites.length, error: null })
         }
         const id = args.p_ligne_bancaire_id
         const ligne = (faux.parTable.lignes_bancaires ?? []).find((l) => (l as { id: string }).id === id) as { date: string } | undefined
@@ -134,7 +138,7 @@ vi.mock('../../lib/supabase', async () => {
           }),
           ...ecrites,
         ]
-        return Promise.resolve({ data: ecrites.length, error: null })
+        return Promise.resolve(faux.coupureApresRpc ? { data: null, error: { message: 'TypeError: Load failed' } } : { data: ecrites.length, error: null })
       },
       from: (table: string) => {
         faux.tablesDemandees.push(table)
@@ -210,6 +214,9 @@ vi.mock('../../lib/supabase', async () => {
               }
               const garde = (ligne: Record<string, unknown>) => !filtres.every(([colonne, valeur]) => correspond(ligne, colonne, valeur))
               faux.parTable[table] = (faux.parTable[table] ?? []).filter((l) => garde(l as Record<string, unknown>))
+              if (faux.coupureApresSuppression) {
+                return Promise.resolve({ data: null, error: { message: 'TypeError: Failed to fetch', details: '', hint: '', code: '' }, count: 0 }).then(suite)
+              }
               return Promise.resolve({ data: null, error: null, count: 0 }).then(suite)
             }
             // Les `.eq` d'une LECTURE s'appliquent aussi, sauf le cadrage par dossier, que le jeu d'essai
@@ -375,6 +382,8 @@ function poser(tables: Partial<Record<string, unknown[]>>) {
   faux.suppressions = []
   faux.rpcs = []
   faux.erreurRpc = null
+  faux.coupureApresRpc = false
+  faux.coupureApresSuppression = false
   faux.retenirApresRpc = false
   faux.superAdmin = true
   faux.superAdminEnBase = true
@@ -1205,6 +1214,21 @@ describe("EcrituresTab — retrait d'une écriture sans objet", () => {
     expect(screen.getByText(/permission denied for table ecritures_brouillon/)).toBeDefined()
     expect(faux.parTable.ecritures_brouillon).toHaveLength(2)
     expect(screen.getByText('Écritures que la pièce ne justifie plus')).toBeDefined()
+    vi.unstubAllGlobals()
+  })
+
+  // Même panne que « Réaffecter » : la suppression a abouti, sa réponse s'est perdue — l'écran se relit, plutôt que de proposer encore
+  // « Retirer » sur une écriture déjà partie.
+  it('« Retirer l’écriture » dont la réponse se perd : la coupure dite en français, l’écran relu', async () => {
+    vi.stubGlobal('confirm', () => true)
+    poserImmobilisee()
+    faux.coupureApresSuppression = true
+    monter()
+    await screen.findByText('Écritures que la pièce ne justifie plus')
+    await act(async () => { screen.getByRole('button', { name: /Retirer l'écriture/ }).click() })
+    expect(await screen.findByText(/La connexion à internet s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Écritures que la pièce ne justifie plus')).toBeNull())
     vi.unstubAllGlobals()
   })
 
@@ -2217,6 +2241,27 @@ describe('EcrituresTab — le modèle comptable', () => {
     expect(screen.getByText(/ne se change que tant que son brouillon d’écritures est vide/)).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Comptabilité de trésorerie (recettes encaissées, dépenses payées)' }).getAttribute('aria-pressed')).toBe('true')
   })
+
+  // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : la base a pu changer le modèle sans que la réponse revienne. L'écran
+  // restait sur « trésorerie » avec la version d'avant : « Générer » aurait écrit des lignes de trésorerie dans un dossier passé en
+  // engagement. Comme les cartes du dossier (`PremiereAnneeTenueCard`), le dossier se relit après une coupure — pas après un refus
+  // rendu, qui n'a rien changé.
+  it('une coupure au changement de modèle : dite en français, le dossier relu ; un refus rendu : aucune relecture', async () => {
+    poser({})
+    faux.parTable.dossiers = [{ id: 'dossier-de-test', mode_comptable: 'tresorerie', compte_notes_de_frais: '455000', updated_at: '2026-11-29T08:00:00Z' }]
+    faux.refusMiseAJour = 'TypeError: Failed to fetch'
+    monter()
+    const engagement = await screen.findByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' })
+    await act(async () => { engagement.click() })
+    expect(await screen.findByText(/La connexion à internet s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.queryByText(/Failed to fetch/)).toBeNull()
+    expect(faux.relecturesDuDossier).toBe(1)
+
+    faux.refusMiseAJour = 'Le modèle comptable d’un dossier ne se change que tant que son brouillon d’écritures est vide.'
+    await act(async () => { screen.getByRole('button', { name: 'Comptabilité d’engagement (créances et dettes)' }).click() })
+    expect(screen.getByText(/ne se change que tant que son brouillon d’écritures est vide/)).toBeTruthy()
+    expect(faux.relecturesDuDossier).toBe(1)
+  })
 })
 
 // A8B-Q3 (lib/reprisesRetiennentLaTresorerie.ts, la migration `reprises_retiennent_la_tresorerie`, en production depuis le
@@ -2893,6 +2938,24 @@ describe('EcrituresTab — les mouvements affectés sans justificatif', () => {
     expect(await screen.findByText('refus simulé')).toBeTruthy()
     expect(screen.getByText('Mouvements affectés à réaffecter')).toBeTruthy()
     expect(screen.getByRole('button', { name: 'Réaffecter' }).hasAttribute('disabled')).toBe(false)
+  })
+
+  // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : la base a réécrit l'écriture, la réponse s'est perdue. L'écran se relit
+  // (le panneau « à réaffecter » disparaît) au lieu de proposer encore un geste déjà fait, et ne dit plus l'anglais du navigateur.
+  it('« Réaffecter » dont la réponse se perd : la coupure dite en français, l’écran relu', async () => {
+    poser({
+      categories: [CATEGORIE_ACHATS, { ...FRAIS, compte_comptable: '627100' }],
+      lignes_bancaires: [mouvement()],
+      ecritures_brouillon: ECRITURE_FRAIS,
+    })
+    faux.coupureApresRpc = true
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Réaffecter' })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText(/La connexion à internet s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    await waitFor(() => expect(screen.queryByText('Mouvements affectés à réaffecter')).toBeNull())
+    expect(faux.rpcs).toHaveLength(1)
   })
 
   it('ne propose pas de réaffecter sur une catégorie sortie des comptes de résultat, et dit où aller', async () => {

@@ -20,6 +20,8 @@ const faux = vi.hoisted(() => ({
   attente: null as Promise<void> | null,
   relacher: null as (() => void) | null,
   retenirApresRpc: false,
+  // Une fonction que la base APPLIQUE, mais dont la réponse se perd (connexion coupée).
+  coupureApresRpc: false,
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   // L'issue de la fonction : rendue (un refus), ou perdue après l'écriture (connexion coupée).
   erreurRpc: null as { message: string } | null,
@@ -77,7 +79,7 @@ vi.mock('../../lib/supabase', async () => {
           faux.parTable.ecritures_brouillon = [...gardees, ...ecrites]
         }
         if (faux.retenirApresRpc) faux.attente = new Promise<void>((r) => { faux.relacher = r })
-        return Promise.resolve({ data: null, error: faux.erreurRpc })
+        return Promise.resolve({ data: null, error: faux.coupureApresRpc ? { message: 'TypeError: Load failed' } : faux.erreurRpc })
       },
     },
   }
@@ -145,6 +147,7 @@ const LIBELLE = 'Ouverture du 512200 au relevé du 31/12/2025'
 let confirmation: ReturnType<typeof vi.spyOn>
 beforeEach(() => {
   drapeau.leve = true
+  faux.coupureApresRpc = false
   poser()
   confirmation = vi.spyOn(window, 'confirm').mockImplementation(() => true)
 })
@@ -191,6 +194,19 @@ describe('Écrire : la fonction seule, sur un clic confirmé, sous un verrou rel
       ] } })
     await waitFor(() => expect(within(carte()).getByText('à jour')).toBeTruthy())
     expect(within(carte()).queryByRole('button')).toBeNull()
+  })
+
+  // UNE CONNEXION COUPÉE (relecture adverse du 12/12/2026) : la base a écrit l'ouverture, la réponse s'est perdue. La carte se relit
+  // (« à jour », plus de bouton) au lieu de garder « à écrire », et ne dit pas l'anglais du navigateur.
+  it('une réponse perdue : la coupure dite en français, la carte relue', async () => {
+    faux.coupureApresRpc = true
+    monter()
+    fireEvent.click(await waitFor(() => within(carte()).getByRole('button', { name: 'Écrire' })))
+    await waitFor(() => expect(within(carte()).getByText('à jour')).toBeTruthy())
+    expect(within(carte()).getByText(/La connexion à internet s’est coupée avant la réponse/)).toBeTruthy()
+    expect(within(carte()).queryByText(/Load failed/)).toBeNull()
+    expect(within(carte()).queryByRole('button')).toBeNull()
+    expect(faux.rpcs).toHaveLength(1)
   })
 
   it('un clic refusé à la confirmation n’écrit rien', async () => {
