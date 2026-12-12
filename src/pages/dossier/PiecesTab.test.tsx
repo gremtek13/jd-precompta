@@ -63,6 +63,10 @@ const faux = vi.hoisted(() => ({
   // Les tables dont la lecture (un compte, notamment) est refusée par la base : celui des documents qui désignent encore le
   // fichier d'une pièce supprimée (relecture du 12/12/2026).
   lecturesRefusees: new Set<string>(),
+  // Les fichiers que la relecture groupée télécharge, et le refus de ce téléchargement que le test pose.
+  telechargements: [] as string[],
+  refusTelechargement: null as string | null,
+  retenueLecturePieces: null as Promise<void> | null,
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -177,6 +181,12 @@ vi.mock('../../lib/supabase', async () => {
             // Le serveur applique vraiment la mise à jour, pour que la relecture qui suit la voie, et rend les lignes écrites.
             return appliquerMaj().then((rendues) => ({ data: rendues, error: null, count: rendues.length })).then(suite)
           }
+          // Une relecture de la liste des pièces retenue (le geste fini, la liste pas encore revenue) : posée par un test.
+          if (table === 'pieces' && faux.retenueLecturePieces) {
+            const retenue = faux.retenueLecturePieces
+            const toutesRetenues = filtrer(faux.parTable[table] ?? [], predicats)
+            return retenue.then(() => ({ data: toutesRetenues.slice(debut, fin + 1), error: null, count: toutesRetenues.length })).then(suite)
+          }
           if (faux.lecturesRefusees.has(table)) {
             return Promise.resolve({ data: null as unknown as unknown[], error: { message: 'permission denied' }, count: null as unknown as number }).then(suite)
           }
@@ -228,6 +238,13 @@ vi.mock('../../lib/supabase', async () => {
     storage: {
       from: () => ({
         createSignedUrl: () => Promise.resolve({ data: null, error: { message: 'non utilisé' } }),
+        // Le fichier d'une pièce que « Relire les documents » télécharge : la réponse que le test pose (une coupure), sinon rien.
+        download: (chemin: string) => {
+          faux.telechargements.push(chemin)
+          return Promise.resolve(faux.refusTelechargement
+            ? { data: null, error: { message: faux.refusTelechargement } }
+            : { data: null, error: { message: 'Object not found' } })
+        },
         remove: (chemins: string[]) => {
           faux.retraits.push(chemins)
           return Promise.resolve({ error: null })
@@ -336,6 +353,9 @@ function poser(pieces: unknown[], commentaires: PieceCommentaire[] = []) {
   faux.relecturesDeLaPiece = 0
   faux.relecturesRefusees = 0
   faux.lecturesRefusees = new Set()
+  faux.telechargements = []
+  faux.refusTelechargement = null
+  faux.retenueLecturePieces = null
   faux.parTable = {
     pieces, categories: [], sous_dossiers: [], tiers_categories: [],
     tiers_categories_cabinet: [], piece_commentaires: commentaires, lignes_bancaires: [],
@@ -1237,6 +1257,103 @@ describe('PiecesTab — une écriture refusée se dit', () => {
     await toutSelectionner()
     await act(async () => { screen.getByRole('button', { name: /Valider la sélection/ }).click() })
     expect(dites).toEqual([COUPURE_AVANT_LA_REPONSE])
+  })
+
+  // LE LOT COUPÉ S'ARRÊTE (relecture adverse du câblage des gestes d'une pièce, 12/12/2026, la règle de Virements et de Banque) :
+  // la suppression en lot continuait après une coupure — les suivantes partaient dans le même vide — et le bilan disait « n’a pas
+  // pu l’être » d'une pièce que la base a peut-être supprimée.
+  it('« Supprimer la sélection » coupée : le lot s’arrête, et dit « N sur M avant la coupure » sans affirmer d’échec', async () => {
+    poser(deuxPieces())
+    faux.refusSuppression = 'TypeError: Failed to fetch'
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dites = alertes()
+    await toutSelectionner()
+    await act(async () => { screen.getByRole('button', { name: /Supprimer la sélection/ }).click() })
+
+    expect(faux.suppressions).toEqual(['p1'])
+    expect(faux.retraits).toEqual([])
+    expect(dites).toHaveLength(1)
+    expect(dites[0]).toMatch(/^0 pièce supprimée sur 2 avant la coupure\. La connexion à internet s’est coupée avant la réponse : /)
+    expect(dites[0]).toContain('la pièce en cours est peut-être supprimée')
+    expect(dites[0]).not.toMatch(/n’a pas pu|Failed to fetch/)
+  })
+
+  it('« Appliquer les suggestions » coupée : jamais « n’ont pas reçu leur catégorie », l’issue inconnue', async () => {
+    poser([
+      piece({ id: 'p1', tiers: 'TRANSMEDICAL', statut: 'validee' }),
+      piece({ id: 'p2', tiers: 'BOULANGER', statut: 'validee' }),
+    ])
+    faux.parTable.tiers_categories = [
+      { id: 'r-1', dossier_id: 'dossier-de-test', tiers_normalise: 'transmedical', categorie_id: 'cat-x', updated_at: '2026-01-01T09:00:00Z' },
+      { id: 'r-2', dossier_id: 'dossier-de-test', tiers_normalise: 'boulanger', categorie_id: 'cat-x', updated_at: '2026-01-01T09:00:00Z' },
+    ]
+    faux.refusMaj = 'TypeError: Load failed'
+    const dites = alertes()
+    monter('toutes')
+    const bouton = await screen.findByRole('button', { name: 'Appliquer les suggestions (2)' })
+    await act(async () => { bouton.click() })
+
+    expect(dites).toHaveLength(1)
+    expect(dites[0]).toMatch(/^La connexion à internet s’est coupée avant la réponse : 2 pièces sur 2 ont peut-être reçu leur catégorie\./)
+    expect(dites[0]).not.toMatch(/n’ont pas reçu|Load failed/)
+  })
+
+  // « Relire les documents » continuait après une coupure : chaque pièce suivante se disait « en échec » sous la phrase de la
+  // coupure (« un enregistrement a peut-être abouti »), le lot entier partant dans le même vide.
+  it('« Relire les documents » coupée : la relecture s’arrête à la pièce en cours, et le dit sans « en échec »', async () => {
+    poser([
+      piece({ id: 'p1', tiers: 'ALPHA', storage_path: 'dossier-de-test/alpha.pdf', nom_fichier: 'alpha.pdf' }),
+      piece({ id: 'p2', tiers: 'BETA', storage_path: 'dossier-de-test/beta.pdf', nom_fichier: 'beta.pdf' }),
+    ])
+    faux.refusTelechargement = 'TypeError: Load failed'
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dites = alertes()
+    monter('toutes')
+    const bouton = await screen.findByRole('button', { name: 'Relire les documents (2)' })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(dites).toHaveLength(1))
+
+    expect(faux.telechargements).toHaveLength(1)
+    expect(dites[0]).toContain('La connexion à internet s’est coupée avant la réponse : la relecture s’est arrêtée à « ')
+    expect(dites[0]).toContain('Relancez « Relire les documents » une fois le réseau revenu')
+    expect(dites[0]).not.toMatch(/en échec|Load failed/)
+  })
+
+  // LE VERROU RELÂCHÉ AVANT LA RELECTURE : le bouton reparaissait sur la liste d'avant (« Relire les documents (1) »), le temps que
+  // la relecture revienne, et un second clic repayait la lecture de la même pièce.
+  it('« Relire les documents » garde son verrou jusqu’au retour de la liste relue', async () => {
+    poser([piece({ id: 'p1', storage_path: 'dossier-de-test/alpha.pdf', nom_fichier: 'alpha.pdf' })])
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const dites = alertes()
+    monter('toutes')
+    const bouton = await screen.findByRole('button', { name: 'Relire les documents (1)' })
+    let liberer: () => void = () => {}
+    faux.retenueLecturePieces = new Promise<void>((r) => { liberer = () => r() })
+    await act(async () => { bouton.click() })
+    await act(async () => { await Promise.resolve() })
+    await act(async () => { screen.getByRole('button', { name: /Relire les documents|Lecture…/ }).click() })
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(faux.telechargements).toEqual(['dossier-de-test/alpha.pdf'])
+    faux.retenueLecturePieces = null
+    await act(async () => { liberer() })
+    await waitFor(() => expect(dites).toHaveLength(1))
+  })
+
+  it('« Appliquer les suggestions » : deux clics du même rendu n’envoient qu’un lot', async () => {
+    poser([
+      piece({ id: 'p1', tiers: 'TRANSMEDICAL', statut: 'validee' }),
+      piece({ id: 'p2', tiers: 'BOULANGER', statut: 'validee' }),
+    ])
+    faux.parTable.tiers_categories = [
+      { id: 'r-1', dossier_id: 'dossier-de-test', tiers_normalise: 'transmedical', categorie_id: 'cat-x', updated_at: '2026-01-01T09:00:00Z' },
+      { id: 'r-2', dossier_id: 'dossier-de-test', tiers_normalise: 'boulanger', categorie_id: 'cat-x', updated_at: '2026-01-01T09:00:00Z' },
+    ]
+    const dites = alertes()
+    monter('toutes')
+    const bouton = await screen.findByRole('button', { name: 'Appliquer les suggestions (2)' })
+    await act(async () => { bouton.click(); bouton.click() })
+    expect(faux.majPieces).toHaveLength(2)
+    expect(dites).toEqual([])
   })
 
   it('« Valider la sélection » acceptée ne dit rien, et vide la sélection', async () => {

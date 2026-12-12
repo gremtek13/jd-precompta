@@ -3,6 +3,7 @@ import { supabase } from '../../lib/supabase'
 import { useFocusRenduDansLOnglet } from '../../lib/focusApresGeste'
 import { anneeDe, formatDate, formatMoney } from '../../lib/format'
 import { accorder, accorderLeGroupe } from '../../lib/pluriel'
+import { CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { suggererCategorie } from '../../lib/tiersCategories'
 import { AVERTISSEMENT_PAIEMENT_DEFAIT, LIBELLE_MOTIF_TVA, moisEnDoubleSurAbonnement, piecesADateImpossible, piecesDeviseNonConvertie, piecesTvaImpossible, type MotifTvaImpossible } from '../../lib/controles'
 import { echecDuGeste, finDePhrase, messageErreur } from '../../lib/messageErreur'
@@ -190,6 +191,10 @@ export default function PiecesTab({
   // toute la boucle, et un second clic relançait une seconde boucle sur les MÊMES pièces. L'état ne sert qu'à
   // griser le bouton et à dire où on en est.
   const suppressionEnCours = useRef(false)
+  // « Appliquer les suggestions » (relecture adverse du 12/12/2026) : `applyingSuggestions`, un état, ne fermait rien contre deux
+  // clics du même rendu, et la liste se relisait après le relâchement — le second lot ne trouvait plus de pièce sans catégorie et
+  // disait « n’a pas reçu sa catégorie » de pièces qui l'avaient reçue.
+  const suggestionsEnCours = useRef(false)
   // Verrou de « Valider la sélection » : deux clics du même rendu enverraient deux fois la même mise à jour.
   const validationEnCours = useRef(false)
   const [suppression, setSuppression] = useState<{ fait: number; total: number } | null>(null)
@@ -781,8 +786,18 @@ export default function PiecesTab({
   // pour leur tiers — sans passer par chaque fiche une par une. Ne fait rien sur les pièces sans
   // correspondance connue : elles restent à catégoriser à la main comme avant.
   async function appliquerSuggestions() {
-    if (piecesAvecSuggestion.length === 0) return
+    if (suggestionsEnCours.current || piecesAvecSuggestion.length === 0) return
+    // Posé AVANT le premier `await`, relâché après la relecture.
+    suggestionsEnCours.current = true
     setApplyingSuggestions(true)
+    try {
+      await appliquerLesSuggestionsSousVerrou()
+    } finally {
+      suggestionsEnCours.current = false
+      setApplyingSuggestions(false)
+    }
+  }
+  async function appliquerLesSuggestionsSousVerrou() {
     // Les résultats sont GARDÉS : jetés, une pièce refusée restait sans catégorie au milieu des autres,
     // sans un mot, et l'opérateur la croyait servie par le clic qu'il venait de faire.
     // Sur une pièce encore sans catégorie seulement, et la ligne rendue lue (audit du 28/11/2026) : la suggestion a été
@@ -792,16 +807,21 @@ export default function PiecesTab({
       piecesAvecSuggestion.map((p) => supabase.from('pieces').update({ categorie_id: suggestionPour(p) })
         .eq('id', p.id).is('categorie_id', null).select('id').maybeSingle()),
     )
-    setApplyingSuggestions(false)
-    load()
+    await load()
+    // UNE RÉPONSE PERDUE N'EST PAS UN REFUS (relecture adverse du câblage des gestes d'une pièce, 12/12/2026) : la mise à jour a
+    // pu s'écrire sans que sa réponse revienne. Comptée à part, jamais « n’a pas reçu sa catégorie ».
+    const coupure = resultats.find((r) => r.error && estUneCoupureDuReseau(r.error))?.error ?? null
+    const coupees = resultats.filter((r) => r.error && estUneCoupureDuReseau(r.error)).length
     const echecs = resultats.flatMap((r) => (r.error
-      ? [messageErreur(r.error, 'refus de la base')]
+      ? (estUneCoupureDuReseau(r.error) ? [] : [messageErreur(r.error, 'refus de la base')])
       : r.data ? [] : ['catégorisée depuis la lecture, ou écartée par la base']))
-    if (echecs.length > 0) {
-      window.alert(
-        `${accorder(echecs.length, 'pièce')} sur ${resultats.length} ${echecs.length >= 2 ? 'n’ont pas reçu leur' : 'n’a pas reçu sa'} catégorie : ${[...new Set(echecs)].join(' ; ')}.`,
-      )
-    }
+    const phrases = [
+      coupure === null ? null : gesteDuCabinetCoupe(coupure,
+        `${accorder(coupees, 'pièce')} sur ${resultats.length} ${coupees >= 2 ? 'ont peut-être reçu leur' : 'a peut-être reçu sa'} catégorie`),
+      echecs.length === 0 ? null
+        : `${accorder(echecs.length, 'pièce')} sur ${resultats.length} ${echecs.length >= 2 ? 'n’ont pas reçu leur' : 'n’a pas reçu sa'} catégorie : ${[...new Set(echecs)].join(' ; ')}.`,
+    ].filter((p) => p !== null)
+    if (phrases.length > 0) window.alert(phrases.join('\n\n'))
   }
 
   function toggleSelect(id: string) {
@@ -896,8 +916,10 @@ export default function PiecesTab({
   // retirée — : la ligne restée désignait alors un fichier disparu. Elle prend donc la forme de
   // `DocumentsTab.supprimerSelection` : la ligne supprimée se LIT avant de retirer ses fichiers, le bilan se compte
   // (`lib/bilanSuppression.ts`), et un verrou empêche un second clic de relancer la boucle sur les mêmes pièces.
-  async function supprimerUnePiece(piece: Piece): Promise<string | null> {
+  async function supprimerUnePiece(piece: Piece): Promise<string | null | { coupure: unknown }> {
     const { data, error } = await supabase.from('pieces').delete().eq('id', piece.id).select('id').maybeSingle()
+    // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la pièce est peut-être partie. Le lot s'arrête.
+    if (error && estUneCoupureDuReseau(error)) return { coupure: error }
     // La pièce qu'un paiement de la caisse cite, partie sur une caisse lue en partie (relecture du 01/11/2026) : le refus de la
     // base sous les mots de l'écran, qui nomment le remède.
     // Et celle qu'une écriture libre cite, partie sur une lecture des écritures libres partielle (ELQ8Q1-Q1 (A)) : la clé des
@@ -1002,16 +1024,29 @@ export default function PiecesTab({
     try {
       let supprimees = 0
       const motifs: string[] = []
+      // LE LOT COUPÉ S'ARRÊTE (relecture adverse du 12/12/2026, la règle de Virements et de Banque) : les suivantes partiraient dans
+      // le même vide, et la pièce en cours est peut-être supprimée — jamais « n’a pas pu l’être ».
+      let coupure: unknown = null
       for (const [rang, piece] of aSupprimer.entries()) {
         const motif = await supprimerUnePiece(piece)
+        if (motif !== null && typeof motif === 'object') { coupure = motif.coupure; break }
         if (motif) motifs.push(motif)
         else supprimees++
         setSuppression({ fait: rang + 1, total: aSupprimer.length })
       }
-      setSelected(new Set())
+      // Coupé, la sélection reste : la relecture retire d'elle ce qui est parti, et un nouveau clic reprend les suivantes.
+      if (coupure === null) setSelected(new Set())
       // Relu AVANT de relâcher le verrou : un clic de plus pendant la relecture viserait encore des pièces que la
       // liste affichée croit présentes.
       await load()
+      if (coupure !== null) {
+        const peutEtre = aSupprimer.length === 1
+          ? 'la pièce est peut-être supprimée, et son fichier, dans ce cas, resté au stockage'
+          : 'la pièce en cours est peut-être supprimée, et son fichier, dans ce cas, resté au stockage ; les suivantes n’ont pas été envoyées'
+        window.alert(`${accorderLeGroupe(supprimees, 'pièce[s] supprimée[s]')} sur ${aSupprimer.length} avant la coupure. ${gesteDuCabinetCoupe(coupure, peutEtre)}`
+          + (motifs.length > 0 ? ` Avant elle, ${accorderLeGroupe(motifs.length, 'refus')} : ${motifs[0]}` : ''))
+        return
+      }
       // La RAISON plutôt qu'une cause devinée, chacune une fois : un refus RLS les frappe toutes de la même façon.
       const bilan = messageBilanSuppressionPieces({ demandes: aSupprimer.length, supprimes: supprimees, motifs })
       if (bilan) window.alert(bilan)
@@ -1043,14 +1078,24 @@ export default function PiecesTab({
       resultat = await relireDocuments(pieces, avecTexteOcr, (fait, total, nomFichier) =>
         setReextraction({ fait, total, nomFichier }),
       )
+      // Relu AVANT de relâcher le verrou (relecture adverse du 12/12/2026) : relâché avant, le bouton reparaissait sur la liste
+      // d'avant, et un second clic repayait la lecture des mêmes pièces.
+      await load()
     } finally {
       relectureEnCours.current = false
       setReextraction(null)
     }
-    load()
 
     const deduites = resultat.datees.filter((d) => d.deduite)
+    // Arrêtée par une coupure (relecture adverse du 12/12/2026) : dit d'abord, jamais « en échec ». Relancer reprend ce qui reste,
+    // `piecesARelire` ne gardant que les pièces encore sans date, sans texte lu ou non lues.
+    const arret = resultat.coupure === null ? [] : [
+      `${CONNEXION_COUPEE_EN_TETE} avant la réponse : la relecture s’est arrêtée à « ${resultat.coupure.nomFichier} », dont la date, `
+      + 'le texte lu ou les montants sont peut-être écrits ; les suivantes n’ont pas été envoyées. Relancez « Relire les documents » '
+      + 'une fois le réseau revenu : elle ne reprend que les pièces qui restent à lire.\n',
+    ]
     const lignes = [
+      ...arret,
       `${accorderLeGroupe(resultat.datees.length, 'pièce[s] datée[s]')}.`,
       `${accorderLeGroupe(resultat.textesArchives.length, 'texte[s] lu[s] archivé[s] — visible[s] sous')} « texte lu » sur chaque ligne.`,
     ]

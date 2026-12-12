@@ -260,8 +260,27 @@ describe('relireDocuments', () => {
   it('ne fait aucun appel quand tout est déjà daté ET lu', async () => {
     const dejaFaite = piece({ id: 'p1', date_piece: '2023-01-31' })
     const r = await relireDocuments([dejaFaite], new Set(['p1']))
-    expect(r).toEqual({ datees: [], sansDate: [], textesArchives: [], echecs: [], montantsEcrits: [], montantsNonEcrits: [] })
+    expect(r).toEqual({ datees: [], sansDate: [], textesArchives: [], echecs: [], montantsEcrits: [], montantsNonEcrits: [], coupure: null })
     expect(journal).toEqual([])
+  })
+
+  // Une coupure arrête le lot (relecture adverse du 12/12/2026) : la pièce en cours est nommée, jamais « en échec », et les
+  // suivantes ne partent pas. Une erreur rendue (« Textract indisponible ») reste un échec, et le lot continue.
+  it('s’arrête à la première coupure, la nomme, et ne lit pas les suivantes', async () => {
+    etat.extractions.set('a.pdf', { date_piece: '2025-06-30' })
+    etat.extractions.set('b.pdf', new Error('TypeError: Failed to fetch'))
+    etat.extractions.set('c.pdf', { date_piece: '2025-06-30' })
+    const progression: number[] = []
+    const r = await relireDocuments([
+      piece({ id: 'a', nom_fichier: 'a.pdf', storage_path: 'd1/a.pdf' }),
+      piece({ id: 'b', nom_fichier: 'b.pdf', storage_path: 'd1/b.pdf' }),
+      piece({ id: 'c', nom_fichier: 'c.pdf', storage_path: 'd1/c.pdf' }),
+    ], AUCUN_TEXTE, (fait) => progression.push(fait))
+    expect(r.coupure).toEqual({ nomFichier: 'b.pdf' })
+    expect(r.echecs).toEqual([])
+    expect(r.datees.map((d) => d.nomFichier)).toEqual(['a.pdf'])
+    expect(journal.filter((j) => j.action === 'extract').map((j) => j.cible)).toEqual(['a.pdf', 'b.pdf'])
+    expect(progression.at(-1)).toBe(2)
   })
 })
 

@@ -154,6 +154,33 @@ describe('la part non déductible dans la fiche d’une pièce', () => {
     expect(await screen.findByText(`La part n’est pas retirée : ${REFUS_DES_FONCTIONS_DE_LA_PART.aucunePart}`)).toBeTruthy()
   })
 
+  // Relecture adverse du câblage des gestes d'une pièce (12/12/2026) : la réponse perdue disait « La part n’est pas posée : La
+  // connexion […] un enregistrement a peut-être abouti », l'échec affirmé et démenti dans la même phrase.
+  it('une connexion coupée ne se dit pas « n’est pas posée » ni « n’est pas retirée » : l’issue inconnue, la part relue', async () => {
+    faux.leve = true
+    faux.lecture = lue()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const premier = monter()
+    fireEvent.change(await screen.findByLabelText('Nombre de repas de la note'), { target: { value: '3' } })
+    faux.erreur = { message: 'TypeError: Load failed' }
+    fireEvent.click(screen.getByRole('button', { name: 'Poser la part' }))
+    const avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    const dit = await screen.findByText(/connexion à internet s’est coupée avant la réponse/)
+    expect(dit.textContent).toContain('la part est peut-être posée')
+    expect(dit.textContent).not.toMatch(/n’est pas posée|Load failed/)
+    premier.unmount()
+    faux.appels = []; faux.retenir = []
+    faux.lecture = lue(posee)
+    monter()
+    fireEvent.click(await screen.findByRole('button', { name: 'Retirer la part' }))
+    await act(async () => { faux.retenir.forEach((r) => r()) })
+    const retrait = await screen.findByText(/connexion à internet s’est coupée avant la réponse/)
+    expect(retrait.textContent).toContain('la part est peut-être retirée')
+    expect(retrait.textContent).not.toMatch(/n’est pas retirée|Load failed/)
+  })
+
   it('une lecture ratée le dit et n’offre aucun geste', async () => {
     faux.leve = true
     faux.lecture = { etat: 'illisible', dossierId: 'd1', pieceId: 'p1', motif: 'lecture refusée' }

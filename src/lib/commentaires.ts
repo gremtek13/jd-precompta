@@ -109,7 +109,10 @@ export async function ajouterCommentaire(params: {
   const auteurId = userData.user?.id ?? null
   // L'auteur est obligatoire côté base (`auteur_id = auth.uid()`). Sans session, inutile d'écrire
   // pour se faire refuser par une erreur de policy que personne ne saura lire.
-  if (!auteurId) return { ok: false, message: 'Session expirée — reconnecte-toi pour commenter.' }
+  // Le cabinet se vouvoie, le client se tutoie (NEUF-Q4 (A) ; relecture adverse du 12/12/2026) : l'espace de qui écrit le dit.
+  if (!auteurId) {
+    return { ok: false, message: params.estCabinet ? 'Session expirée : reconnectez-vous pour commenter.' : 'Session expirée — reconnecte-toi pour commenter.' }
+  }
 
   const { data, error } = await supabase
     .from('piece_commentaires')

@@ -231,6 +231,22 @@ describe('Régler par la caisse', () => {
     expect(relire).toHaveBeenCalledTimes(1)
   })
 
+  // Relecture adverse du câblage des gestes d'une pièce (12/12/2026) : la saisie restait après la coupure, le bouton offert ; la
+  // base ayant écrit le premier, un second clic réglait la pièce une seconde fois. Vidée comme après un succès : un nouvel essai
+  // se ressaisit, sur la caisse relue.
+  it('une connexion coupée vide la saisie : un second clic ne rejoue pas le même paiement', async () => {
+    faux.refus = 'TypeError: Load failed'
+    monter()
+    fireEvent.change(champ(/Jour du paiement/), { target: { value: '2026-03-05' } })
+    fireEvent.change(champ(/Montant/), { target: { value: '-50' } })
+    await act(async () => { fireEvent.click(bouton()) })
+    expect(faux.rpcs).toHaveLength(1)
+    expect(champ(/Jour du paiement/).value).toBe('')
+    expect(bouton().disabled).toBe(true)
+    await act(async () => { fireEvent.click(bouton()) })
+    expect(faux.rpcs).toHaveLength(1)
+  })
+
   it('un montant illisible se dit au cabinet en le vouvoyant', () => {
     monter()
     fireEvent.change(champ(/Jour du paiement/), { target: { value: '2026-03-05' } })

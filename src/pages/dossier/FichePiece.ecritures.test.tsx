@@ -19,7 +19,7 @@ const HORS_DE_FRANCE: DonneesHorsDeFrance = {
 // À part de `FichePiece.test.tsx` : ce fichier ne porte que ce que la suppression rend, et son faux client le programme.
 const faux = vi.hoisted(() => ({
   // Ce que rend la suppression : la ligne supprimée, rien (zéro ligne, sans erreur), ou un refus.
-  rendu: 'supprimee' as 'supprimee' | 'aucune' | 'refus',
+  rendu: 'supprimee' as 'supprimee' | 'aucune' | 'refus' | 'coupure',
   suppressions: [] as unknown[],
   retraits: [] as string[][],
 }))
@@ -57,6 +57,7 @@ vi.mock('../../lib/supabase', () => ({
               select: () => ({
                 maybeSingle: () => Promise.resolve(
                   faux.rendu === 'refus' ? { data: null, error: { message: 'permission denied for table pieces' } }
+                    : faux.rendu === 'coupure' ? { data: null, error: { message: 'TypeError: Load failed' } }
                     : faux.rendu === 'aucune' ? { data: null, error: null }
                       : { data: { id }, error: null },
                 ),
@@ -135,6 +136,19 @@ describe('FichePiece — une suppression qui ne supprime rien', () => {
     expect(faux.retraits).toEqual([])
     expect(screen.getByText('permission denied for table pieces')).toBeTruthy()
     expect(surEnregistree).not.toHaveBeenCalled()
+  })
+
+  // Relecture adverse du câblage des gestes d'une pièce (12/12/2026) : une réponse perdue laissait la fiche telle quelle, la liste
+  // non relue ; le second clic, la pièce partie, disait « aucune pièce supprimée ». La liste se relit, et la phrase dit l'issue
+  // inconnue, le fichier resté dans ce cas.
+  it('une connexion coupée : rien n’est retiré, la liste se relit, et la fiche dit la pièce peut-être supprimée', async () => {
+    const surEnregistree = await supprimer('coupure')
+
+    expect(faux.retraits).toEqual([])
+    expect(surEnregistree).toHaveBeenCalledTimes(1)
+    const dit = screen.getByText(/connexion à internet s’est coupée avant la réponse/)
+    expect(dit.textContent).toContain('la pièce est peut-être supprimée')
+    expect(dit.textContent).not.toMatch(/Load failed|n’a pas pu/)
   })
 
   it('retire la ligne puis son fichier quand la base l’a supprimée', async () => {
