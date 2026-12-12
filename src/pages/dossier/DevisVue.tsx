@@ -3,9 +3,8 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
-import { messageErreur } from '../../lib/messageErreur'
 import { motifDeLaLecture, motifSelonLEspace, scinderLeMotif } from '../../lib/motifAuClient'
-import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
+import { pourLEspace, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
 import {
   ACOMPTES_PREVUS, DEVIS_EXPORTES, ENVOI_DES_DEVIS_OFFERT, confirmationDeLEnvoiDuDevis, refusDeLEnvoiDuDevis,
   LIBELLES_ETAT_DEVIS, avisDeLApercuDuDevis, ceQueLeDevisImprime, champsDeRechercheDuDevis, confirmationDeLaFacturation, confirmationDeLaReponse, confirmationDeLEmission,
@@ -207,7 +206,8 @@ export default function DevisVue(props: Props) {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
-      surErreur(dire(messageErreur(e, repli)))
+      // Une connexion coupée se dit telle : le geste a pu aboutir sans que sa réponse revienne (`refusDUnGesteDesVentes`).
+      surErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       await relire()
       gesteEnCours.current = false

@@ -330,6 +330,21 @@ describe.each(['cabinet', 'client'] as const)('Acomptes d’un devis, drapeau le
     expect(ligne.textContent).toContain('Acompte F2026-0010 ; Finale Brouillon de facture')
   })
 
+  // Relecture adverse des ventes (12/12/2026) : la finale tirée deux fois serait deux brouillons du même devis.
+  it('deux clics du même act sur « Facturer le solde » ne tirent qu’une finale', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    avecAcompteValide()
+    const { tableau, ouvrir } = await monter(espace)
+    const bouton = within(ligneDe(tableau, 'D2026-0004')).getByRole('button', { name: 'Facturer le solde' })
+    act(() => {
+      fireEvent.click(bouton)
+      fireEvent.click(bouton)
+    })
+    await vi.waitFor(() => expect(ouvrir).toHaveBeenCalledWith('f-finale'))
+    expect(faux.appels).toEqual([{ nom: 'facturer_devis', args: { p_dossier_id: 'd1', p_devis_id: 'dv5' } }])
+    expect(ouvrir).toHaveBeenCalledTimes(1)
+  })
+
   it('le solde sous un acompte en brouillon : bouton désactivé, la raison dite avant le clic, sans appel', async () => {
     const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(true)
     avecAcompteEnBrouillon()

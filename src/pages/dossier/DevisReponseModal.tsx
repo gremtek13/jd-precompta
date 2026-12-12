@@ -77,9 +77,10 @@ export default function DevisReponseModal(props: Props) {
           />
         </div>
 
-        {erreur ? <p className="error-text" role="alert">{erreur}</p>
-          : refus ? <p className="error-text">{dire(refus)}</p>
-            : avis && <p className="alerte-tva">{dire(avis)}</p>}
+        {/* Le refus rendu par la base ne cache pas la raison qui grise le bouton : une saisie changée depuis se juge et se dit. */}
+        {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {refus ? <p className="error-text">{dire(refus)}</p>
+          : avis && <p className="alerte-tva">{dire(avis)}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={props.onClose} disabled={occupe}>Annuler</button>

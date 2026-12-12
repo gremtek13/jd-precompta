@@ -2477,3 +2477,23 @@ describe('EncaissementsFactureModal — une facture reprise de l’ancien logici
     expect(champ('Montant encaissé (€)').value).toBe('1295,50')
   })
 })
+
+// UNE CONNEXION COUPÉE PENDANT UN GESTE (relecture adverse des ventes, 12/12/2026). Le praticien encaisse au téléphone : une
+// requête que le navigateur n'a pas menée rend « TypeError: Load failed », sans refus de la base. La fenêtre le recopiait tel
+// quel, en anglais, et sous « n'a pas pu être enregistré » : l'encaissement a pu être écrit sans que la réponse revienne. Elle
+// dit désormais la coupure, et que le geste est peut-être fait, aux mots de chaque espace.
+describe('EncaissementsFactureModal — une connexion coupée pendant un geste', () => {
+  for (const qui of ['cabinet', 'client'] as const) {
+    it(`${qui === 'client' ? 'le client « Ventes »' : 'le cabinet'} : ni le message du navigateur, ni un « pas fait » d’un geste peut-être fait`, async () => {
+      monter(qui === 'client' ? { client: { banque: false } } : {})
+      await saisirSansMouvement()
+      faux.erreurRpc = 'TypeError: Load failed'
+      await act(async () => { screen.getByRole('button', { name: 'Enregistrer l’encaissement' }).click() })
+      const dit = await screen.findByText(/La connexion à internet s’est coupée avant la réponse/)
+      expect(dit.textContent).toBe(qui === 'client'
+        ? 'La connexion à internet s’est coupée avant la réponse : ton geste est peut-être enregistré. Vérifie-le une fois le réseau revenu, avant de le refaire.'
+        : 'La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré. Vérifiez-le une fois le réseau revenu, avant de le refaire.')
+      expect(screen.queryByText(/Load failed/)).toBeNull()
+    })
+  }
+})
