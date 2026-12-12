@@ -98,7 +98,9 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/RetourBanque.tsx', 1, SANS_ESPACE],
   ['src/lib/doubleAuthentification.ts', 27, SANS_ESPACE],
   // BRANCHE_CLIENT
-  ['src/lib/commentaires.ts', 1, BRANCHE_CLIENT],
+  // 4 depuis la relecture adverse du 12/12/2026 : les trois phrases d'une coupure de la clé `client` de COUPURES, choisie par
+  // `estCabinet` comme le message de la session.
+  ['src/lib/commentaires.ts', 4, BRANCHE_CLIENT],
   ['src/pages/dossier/AdresseReceptionModal.tsx', 12, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticleChoixModal.tsx', 1, BRANCHE_CLIENT],
   ['src/pages/dossier/ArticlesVue.tsx', 6, BRANCHE_CLIENT],
@@ -410,6 +412,7 @@ const EXCEPTIONS_IMPERATIFS: ReadonlyArray<readonly [string, number, string]> = 
   // AU_CLIENT
   ['src/lib/correctionDuPaiement.ts', 2, AU_CLIENT],
   ['src/lib/coupureDuReseau.ts', 2, 'la clé `client` de GESTES_COUPES, que seul l’espace du praticien lit : tutoiement voulu'],
+  ['src/lib/commentaires.ts', 3, 'la clé `client` de COUPURES, choisie par `estCabinet` (relecture adverse du 12/12/2026) : tutoiement voulu'],
 ]
 
 describe('l’espace du cabinet vouvoie : les impératifs', () => {

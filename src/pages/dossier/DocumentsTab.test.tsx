@@ -71,7 +71,26 @@ const faux = vi.hoisted(() => ({
   compteEnPlus: false,
   // La session qui ne se relit plus (expirée, ou une coupure) : `getUser` rend un utilisateur nul.
   sansSession: false,
+  // La relecture de la session coupée (relecture adverse du 12/12/2026) : `getUser` rend l'erreur du navigateur.
+  sessionCoupee: false,
 }))
+
+// « Retrouver le texte lu » (relecture adverse du 12/12/2026) : le lot lui-même a ses tests (relectureDocuments.test.ts) ; ici, ce
+// que l'onglet dit de son résultat, et quand il relâche son verrou. Nul, la vraie fonction.
+const relecture = vi.hoisted(() => ({
+  resultat: null as null | { textesArchives: string[]; sansTexte: string[]; echecs: { nomFichier: string; message: string }[]; coupure: { nomFichier: string } | null },
+  appels: 0,
+}))
+vi.mock('../../lib/relectureDocuments', async (importOriginal) => {
+  const original = await importOriginal<typeof import('../../lib/relectureDocuments')>()
+  return {
+    ...original,
+    relireTextesDocuments: (...args: Parameters<typeof original.relireTextesDocuments>) => {
+      relecture.appels++
+      return relecture.resultat === null ? original.relireTextesDocuments(...args) : Promise.resolve(relecture.resultat)
+    },
+  }
+})
 
 vi.mock('../../lib/supabase', async () => {
   // Chargé DANS la fabrique : `vi.mock` est remonté au-dessus des imports.
@@ -207,7 +226,9 @@ vi.mock('../../lib/supabase', async () => {
           },
         }),
       },
-      auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) },
+      auth: { getUser: () => Promise.resolve(faux.sessionCoupee
+        ? { data: { user: null }, error: { message: 'Failed to fetch', name: 'AuthRetryableFetchError' } }
+        : { data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) },
     },
   }
 })
@@ -257,6 +278,9 @@ function reinitialiser() {
   faux.documentsRefuses = false
   faux.compteEnPlus = false
   faux.sansSession = false
+  faux.sessionCoupee = false
+  relecture.resultat = null
+  relecture.appels = 0
 }
 
 // Dans la coque du panneau de droite, comme dans l'application : la fiche d'un document s'y ouvre, et `usePanneauDroit`
@@ -1370,5 +1394,137 @@ describe('DocumentsTab — la fiche demandée par la Vue d’ensemble', () => {
       </FournisseurPanneauDroit>,
     )
     expect(await screen.findByText(/n’est pas dans la liste lue/)).toBeDefined()
+  })
+})
+
+// UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture adverse du 12/12/2026, la règle des pièces) : sous une connexion coupée, la base a
+// pu écrire sans que la réponse revienne. Chaque geste de l'onglet le dit, un lot s'arrête, et un second clic n'en refait pas un.
+describe('DocumentsTab — une connexion coupée', () => {
+  const COUPE = 'TypeError: Load failed'
+
+  it('« Retrouver le texte lu » coupé nomme le document en cours, sans « en échec », et garde son verrou jusqu’à la liste relue', async () => {
+    reinitialiser()
+    relecture.resultat = { textesArchives: [], sansTexte: [], echecs: [], coupure: { nomFichier: 'facture.pdf' } }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Retrouver le texte lu \(1\)/ })
+    // La liste relue retenue : la fenêtre où un second clic repayait la lecture.
+    faux.relectureRetenue = true
+    await act(async () => { bouton.click() })
+    await act(async () => { bouton.click() })
+    expect(relecture.appels).toBe(1)
+    expect(alerte).not.toHaveBeenCalled()
+  })
+
+  it('« Retrouver le texte lu » coupé le dit, une fois la liste relue', async () => {
+    reinitialiser()
+    relecture.resultat = { textesArchives: [], sansTexte: [], echecs: [], coupure: { nomFichier: 'facture.pdf' } }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByRole('button', { name: /Retrouver le texte lu \(1\)/ })
+    await act(async () => { bouton.click() })
+    const texte = String(alerte.mock.calls[0]?.[0])
+    expect(texte).toContain('la lecture s’est arrêtée à « facture.pdf »')
+    expect(texte).toContain('les suivants n’ont pas été envoyés')
+    expect(texte).not.toContain('en échec')
+  })
+
+  it('« Supprimer » coupé : le document peut-être supprimé, jamais « n’a pas pu être supprimé », ni l’anglais', async () => {
+    reinitialiser()
+    faux.suppression = { error: { message: COUPE } }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    const bouton = await screen.findByRole('button', { name: 'Supprimer' })
+    await act(async () => { bouton.click() })
+    expect(await screen.findByText(/le document est peut-être supprimé, et son fichier, dans ce cas, resté au stockage/)).toBeDefined()
+    expect(document.body.textContent).not.toMatch(/n’a pas pu être supprimé|Load failed/)
+    expect(faux.retraits).toEqual([])
+  })
+
+  it('« Supprimer la sélection » coupé s’arrête au premier document, et le dit', async () => {
+    reinitialiser()
+    faux.documents = [1, 2, 3].map((n) => documentDeTest({
+      id: `doc-${n}`, nom_fichier: `releve-${n}.pdf`, storage_path: `dossier-de-test/releve-${n}.pdf`,
+    }))
+    faux.suppression = { error: { message: COUPE } }
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    fireEvent.click(await screen.findByRole('button', { name: 'Tout sélectionner' }))
+    await act(async () => { screen.getByRole('button', { name: /^Supprimer la sélection/ }).click() })
+    expect(faux.suppressions).toBe(1)
+    expect(await screen.findByText(/0 document supprimé sur 3 avant la coupure/)).toBeDefined()
+    expect(screen.getByText(/les suivants n’ont pas été envoyés/)).toBeDefined()
+    expect(document.body.textContent).not.toMatch(/n’a pas pu l’être|Load failed/)
+  })
+
+  it('un changement de catégorie coupé : « peut-être changée », jamais « n’a pas pu être changée »', async () => {
+    reinitialiser()
+    faux.refusMaj = COUPE
+    rendre()
+    await screen.findByText('facture.pdf')
+    const liste = within(screen.getByText('facture.pdf').closest('tr')!).getByRole('combobox')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'attestation' } }) })
+    expect(await screen.findByText(/la catégorie du document est peut-être changée/)).toBeDefined()
+    expect(document.body.textContent).not.toMatch(/n’a pas pu être changée|Load failed/)
+  })
+
+  it('deux choix de catégorie du même rendu n’envoient qu’une mise à jour', async () => {
+    reinitialiser()
+    rendre()
+    await screen.findByText('facture.pdf')
+    const liste = within(screen.getByText('facture.pdf').closest('tr')!).getByRole('combobox')
+    await act(async () => {
+      fireEvent.change(liste, { target: { value: 'attestation' } })
+      fireEvent.change(liste, { target: { value: 'cotisation' } })
+    })
+    expect(faux.majs).toHaveLength(1)
+    expect(screen.queryByText(/a changé depuis la lecture/)).toBeNull()
+  })
+
+  it('un changement de sous-dossier coupé : « peut-être changé », jamais « n’a pas pu être changé »', async () => {
+    reinitialiser()
+    faux.sousDossiers = [{ id: 'sd-banque', dossier_id: 'dossier-de-test', nom: 'Banque', ordre: 0, created_at: '2025-01-01T00:00:00Z' }]
+    faux.refusMaj = COUPE
+    rendre()
+    fireEvent.click(await screen.findByText('facture.pdf'))
+    const choix = await screen.findByLabelText('Sous-dossier')
+    await act(async () => { fireEvent.change(choix, { target: { value: 'sd-banque' } }) })
+    expect((await screen.findAllByText(/le sous-dossier du document est peut-être changé/)).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/n’a pas pu être changé|Load failed/)
+  })
+
+  it('« C’est une facture » : la session relue sous une coupure n’est pas « reconnectez-vous »', async () => {
+    reinitialiser()
+    faux.sessionCoupee = true
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    expect(faux.inserts).toHaveLength(0)
+    expect(screen.getAllByText(/la connexion à internet s’est coupée avant la relecture de votre session/).length).toBeGreaterThan(0)
+    expect(document.body.textContent).not.toMatch(/Reconnectez-vous/)
+  })
+
+  it('« C’est une facture » : le retrait du document coupé est peut-être fait, à relire', async () => {
+    reinitialiser()
+    faux.suppression = { error: { message: COUPE } }
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(await screen.findByText(/au retrait du document, qui est peut-être fait/)).toBeDefined()
+    expect(document.body.textContent).not.toMatch(/n'a pas pu être retiré|Load failed/)
+  })
+
+  it('« C’est une facture » : le rattachement du texte coupé est peut-être fait, et le document reste', async () => {
+    reinitialiser()
+    faux.refusTexte = COUPE
+    rendre()
+    const bouton = await screen.findByRole('button', { name: "C'est une facture" })
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreInsert?.() })
+    expect(await screen.findByText(/rattachement de son texte lu, qui est peut-être fait/)).toBeDefined()
+    expect(faux.suppressions).toBe(0)
   })
 })

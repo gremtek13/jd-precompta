@@ -8,9 +8,9 @@ import type { PieceCommentaire } from './types'
 // La ligne que la suppression rend (VERS-Q4) : vrai, la base rend la ligne retirée.
 const reponsesRetiree = { oui: true }
 const reponses = {
-  utilisateur: { data: { user: { id: 'u-auteur' } as { id: string } | null } },
+  utilisateur: { data: { user: { id: 'u-auteur' } as { id: string } | null }, error: null as { message: string } | null },
   insert: { data: null as PieceCommentaire | null, error: null as { message: string } | null },
-  select: { data: [] as PieceCommentaire[] | null, muetApres: null as number | null },
+  select: { data: [] as PieceCommentaire[] | null, muetApres: null as number | null, erreur: null as { message: string } | null },
   delete: { error: null as { message: string } | null },
 }
 let insere: Record<string, unknown> | null = null
@@ -34,6 +34,7 @@ vi.mock('./supabase', () => ({
           order: () => chaine,
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
           then: (resoudre: (v: unknown) => unknown) => {
+            if (reponses.select.erreur) return Promise.resolve(resoudre({ data: null, error: reponses.select.erreur, count: null }))
             const toutes = reponses.select.data ?? []
             // Ce qui produit une lecture INCOMPLÈTE n'est pas une tranche plus courte — `lireTout`
             // recolle et déclare `complete`, ce qui est exactement ce qu'il doit faire. C'est un
@@ -69,9 +70,9 @@ const commentaire = (o: Partial<PieceCommentaire>): PieceCommentaire => ({
 
 beforeEach(() => {
   insere = null
-  reponses.utilisateur = { data: { user: { id: 'u-auteur' } } }
+  reponses.utilisateur = { data: { user: { id: 'u-auteur' } }, error: null }
   reponses.insert = { data: commentaire({ id: 'c-neuf' }), error: null }
-  reponses.select = { data: [], muetApres: null }
+  reponses.select = { data: [], muetApres: null, erreur: null }
   reponses.delete = { error: null }
   reponsesRetiree.oui = true
 })
@@ -151,7 +152,7 @@ describe('dernierCommentaire — le mot qui compte', () => {
 describe('ajouterCommentaire — ce qui part en base', () => {
   it('renseigne piece_id et laisse document_id nul', () => {
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p7' }, texte: 'le four de la salle d’attente', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p7' }, texte: 'le four de la salle d’attente', estCabinet: false,
     }).then(() => {
       expect(insere).toMatchObject({ dossier_id: 'd1', piece_id: 'p7', document_id: null })
     })
@@ -161,7 +162,7 @@ describe('ajouterCommentaire — ce qui part en base', () => {
     // Un relevé CSV atterrit en documents_divers : sans cette branche, « il manque octobre » déposé
     // avec le fichier serait perdu en silence.
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'document', id: 'doc3' }, texte: 'il manque octobre', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'document', id: 'doc3' }, texte: 'il manque octobre', estCabinet: false,
     }).then(() => {
       expect(insere).toMatchObject({ piece_id: null, document_id: 'doc3' })
     })
@@ -172,7 +173,7 @@ describe('ajouterCommentaire — ce qui part en base', () => {
     // matériel » n'ont pas le même poids devant un contrôle. La base refuserait une signature fausse,
     // mais une application qui envoie ce qu'elle sait faux est une application qu'on finit par croire.
     const ecrire = (estCabinet: boolean) => ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet,
     })
     return ecrire(false)
       .then(() => { expect(insere).toMatchObject({ origine: 'client' }) })
@@ -182,19 +183,19 @@ describe('ajouterCommentaire — ce qui part en base', () => {
 
   it('attache l’auteur connecté', () => {
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
     }).then(() => { expect(insere).toMatchObject({ auteur_id: 'u-auteur' }) })
   })
 
   it('enregistre le texte nettoyé de ses espaces', () => {
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: '  matériel  ', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: '  matériel  ', estCabinet: false,
     }).then(() => { expect(insere).toMatchObject({ texte: 'matériel' }) })
   })
 
   it('n’écrit rien sur un commentaire vide', () => {
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: '   ', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: '   ', estCabinet: false,
     }).then((r) => {
       expect(r.ok).toBe(false)
       expect(insere).toBeNull()
@@ -204,9 +205,9 @@ describe('ajouterCommentaire — ce qui part en base', () => {
   it('n’écrit rien sans session plutôt que de se faire refuser par la policy', () => {
     // `auteur_id = auth.uid()` est exigé en base : sans session, l'insertion partirait pour revenir
     // avec une erreur de policy que personne ne saurait lire.
-    reponses.utilisateur = { data: { user: null } }
+    reponses.utilisateur = { data: { user: null }, error: null }
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
     }).then((r) => {
       expect(r).toMatchObject({ ok: false })
       expect(insere).toBeNull()
@@ -216,17 +217,17 @@ describe('ajouterCommentaire — ce qui part en base', () => {
   // Le cabinet se vouvoie (NEUF-Q4 (A)) : la fiche d'une pièce, côté cabinet, disait « reconnecte-toi » (relecture adverse du
   // 12/12/2026). Le message suit l'espace de qui écrit ; le client garde le tutoiement.
   it('sans session, le cabinet est vouvoyé, le client tutoyé', async () => {
-    reponses.utilisateur = { data: { user: null } }
-    const cabinet = await ajouterCommentaire({ dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: true })
+    reponses.utilisateur = { data: { user: null }, error: null }
+    const cabinet = await ajouterCommentaire({ dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: true })
     expect(cabinet).toEqual({ ok: false, message: 'Session expirée : reconnectez-vous pour commenter.' })
-    const client = await ajouterCommentaire({ dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false })
+    const client = await ajouterCommentaire({ dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false })
     expect(client).toEqual({ ok: false, message: 'Session expirée — reconnecte-toi pour commenter.' })
   })
 
   it('remonte le refus de la base au lieu de faire comme si c’était passé', () => {
     reponses.insert = { data: null, error: { message: 'new row violates row-level security policy' } }
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: true,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: true,
     }).then((r) => {
       expect(r).toMatchObject({ ok: false, message: expect.stringContaining('row-level security') })
     })
@@ -234,11 +235,59 @@ describe('ajouterCommentaire — ce qui part en base', () => {
 
   it('rend le commentaire écrit, pour l’afficher sans recharger', () => {
     return ajouterCommentaire({
-      dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
+      dejaLus: [], dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'x', estCabinet: false,
     }).then((r) => {
       expect(r).toMatchObject({ ok: true })
       if (r.ok) expect(r.commentaire.id).toBe('c-neuf')
     })
+  })
+})
+
+// UNE PRÉCISION ENVOYÉE PENDANT UNE COUPURE (relecture adverse du 12/12/2026) : la saisie restait, et un second envoi la doublait dans
+// un fil qui ne se réécrit pas. Le fil se relit d'abord ; « peut-être envoyée » seulement quand la relecture échoue aussi.
+describe('ajouterCommentaire — une connexion coupée', () => {
+  const COUPE = { message: 'TypeError: Load failed' }
+  const ecrire = (estCabinet: boolean, dejaLus: string[] = []) => ajouterCommentaire({
+    dejaLus, dossierId: 'd1', cible: { type: 'piece', id: 'p1' }, texte: 'le four', estCabinet,
+  })
+
+  it('la session relue sous une coupure : rien ne part, et ce n’est pas « session expirée »', async () => {
+    reponses.utilisateur = { data: { user: null }, error: COUPE }
+    const cabinet = await ecrire(true)
+    const client = await ecrire(false)
+    expect(insere).toBeNull()
+    expect(cabinet).toMatchObject({ ok: false, message: expect.stringContaining('n’est pas partie') })
+    expect(cabinet).toMatchObject({ message: expect.stringContaining('Renvoyez-la') })
+    expect(client).toMatchObject({ message: expect.stringContaining('Renvoie-la') })
+  })
+
+  it('la précision est dans le fil relu : elle est rendue comme écrite', async () => {
+    reponses.insert = { data: null, error: COUPE }
+    reponses.select.data = [
+      commentaire({ id: 'c-avant', auteur_id: 'u-auteur', texte: 'le four' }),
+      commentaire({ id: 'c-partie', auteur_id: 'u-auteur', texte: 'le four' }),
+    ]
+    const r = await ecrire(true, ['c-avant'])
+    expect(r).toMatchObject({ ok: true })
+    if (r.ok) expect(r.commentaire.id).toBe('c-partie')
+  })
+
+  it('le fil relu ne la porte pas (une identique d’avant, connue, ne compte pas) : à renvoyer', async () => {
+    reponses.insert = { data: null, error: COUPE }
+    reponses.select.data = [commentaire({ id: 'c-avant', auteur_id: 'u-auteur', texte: 'le four' })]
+    expect(await ecrire(true, ['c-avant'])).toMatchObject({ ok: false, message: expect.stringContaining('n’a pas été enregistrée') })
+    expect(await ecrire(false, ['c-avant'])).toMatchObject({ ok: false, message: expect.stringContaining('Renvoie-la') })
+  })
+
+  it('le fil ne se relit pas non plus : « peut-être envoyée », vouvoyé au cabinet, tutoyé au client', async () => {
+    reponses.insert = { data: null, error: COUPE }
+    reponses.select.erreur = COUPE
+    const cabinet = await ecrire(true)
+    const client = await ecrire(false)
+    expect(cabinet).toMatchObject({ ok: false, message: expect.stringContaining('la précision est peut-être envoyée') })
+    expect(cabinet).toMatchObject({ message: expect.stringContaining('Rechargez la page') })
+    expect(client).toMatchObject({ ok: false, message: expect.stringContaining('ta précision est peut-être envoyée') })
+    expect(client).toMatchObject({ message: expect.stringContaining('Recharge la page') })
   })
 })
 

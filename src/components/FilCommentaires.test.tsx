@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { COUPURE_AVANT_LA_REPONSE } from '../lib/coupureDuReseau'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FilCommentaires from './FilCommentaires'
@@ -23,10 +23,16 @@ const faux = vi.hoisted(() => ({
   echec: null as string | null,
   // Comme la base : un commentaire déjà parti, la seconde suppression ne le trouve plus (`AUCUNE_LIGNE_RETIREE`).
   partis: new Set<string>(),
+  // Ce que rend l'ajout, et ce qu'il a reçu (relecture adverse du 12/12/2026).
+  ajout: { ok: false, message: 'hors sujet ici' } as { ok: true; commentaire: PieceCommentaire } | { ok: false; message: string },
+  ajoutsRecus: [] as { texte: string; dejaLus: readonly string[] }[],
 }))
 
 vi.mock('../lib/commentaires', () => ({
-  ajouterCommentaire: async () => ({ ok: false, message: 'hors sujet ici' }),
+  ajouterCommentaire: async (params: { texte: string; dejaLus: readonly string[] }) => {
+    faux.ajoutsRecus.push({ texte: params.texte, dejaLus: params.dejaLus })
+    return faux.ajout
+  },
   supprimerCommentaire: async (id: string) => {
     faux.suppressions.push(id)
     if (faux.echec) return faux.echec
@@ -61,6 +67,8 @@ beforeEach(() => {
   faux.suppressions = []
   faux.echec = null
   faux.partis = new Set()
+  faux.ajout = { ok: false, message: 'hors sujet ici' }
+  faux.ajoutsRecus = []
   confirme = true
   vi.stubGlobal('confirm', () => confirme)
 })
@@ -191,5 +199,38 @@ describe('FilCommentaires — retrait d’un commentaire', () => {
     expect(screen.queryByText(/pas été retiré/)).toBeNull()
     expect(faux.suppressions).toEqual(['c2'])
     expect(prevenu).toEqual(['c2'])
+  })
+})
+
+// UNE PRÉCISION ENVOYÉE PENDANT UNE COUPURE (relecture adverse du 12/12/2026) : la saisie restait, et un second envoi la doublait.
+// Le fil montré part avec l'envoi (lib/commentaires.ts relit le fil et y distingue la précision qui vient de partir) ; retrouvée,
+// elle s'ajoute et la saisie se vide ; à renvoyer ou peut-être envoyée, la saisie reste et la phrase le dit.
+describe('FilCommentaires — un envoi sous une coupure', () => {
+  function monter(onAjout: (c: PieceCommentaire) => void = () => {}) {
+    render(
+      <FilCommentaires dossierId="dossier-de-test" cible={{ type: 'piece', id: 'p1' }} commentaires={DEUX} estCabinet
+        onSuppression={() => {}} onAjout={onAjout} />,
+    )
+    const saisie = screen.getByRole('textbox') as HTMLTextAreaElement
+    fireEvent.change(saisie, { target: { value: 'Le four' } })
+    return saisie
+  }
+
+  it('le fil montré part avec l’envoi ; la précision retrouvée s’ajoute et la saisie se vide', async () => {
+    const ajoutes: string[] = []
+    faux.ajout = { ok: true, commentaire: commentaire({ id: 'c3', texte: 'Le four' }) }
+    const saisie = monter((c) => ajoutes.push(c.id))
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(faux.ajoutsRecus).toEqual([{ texte: 'Le four', dejaLus: ['c1', 'c2'] }])
+    expect(ajoutes).toEqual(['c3'])
+    expect(saisie.value).toBe('')
+  })
+
+  it('« peut-être envoyée » : la saisie reste, et la phrase se dit', async () => {
+    faux.ajout = { ok: false, message: 'La connexion à internet s’est coupée avant la réponse : la précision est peut-être envoyée.' }
+    const saisie = monter()
+    await act(async () => { screen.getByRole('button', { name: 'Ajouter' }).click() })
+    expect(saisie.value).toBe('Le four')
+    expect(screen.getByText(/la précision est peut-être envoyée/)).toBeTruthy()
   })
 })

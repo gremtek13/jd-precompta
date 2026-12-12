@@ -147,7 +147,10 @@ export async function relireDocuments(
       // indatable repartirait aussi sans texte — alors que c'est justement celle dont l'opérateur a
       // le plus besoin de savoir ce qu'elle contient.
       if (texteOcrExploitable(extraction.texte_ocr)) {
-        await enregistrerTexteOcr(piece.dossier_id, { type: 'piece', id: piece.id }, extraction.texte_ocr)
+        // Vérifié (relecture adverse du 12/12/2026) : un refus ignoré disait « archivé » ; levé, la pièce rejoint les échecs (sa
+        // date attend la relance), coupé, le lot s'arrête.
+        const erreurTexte = await enregistrerTexteOcr(piece.dossier_id, { type: 'piece', id: piece.id }, extraction.texte_ocr)
+        if (erreurTexte) throw new Error(`le texte lu n’a pas pu être archivé : ${erreurTexte}`)
         resultat.textesArchives.push(piece.nom_fichier)
       }
 
@@ -246,6 +249,9 @@ export interface ResultatRelectureDocuments {
   // Le dire évite de relancer indéfiniment la relecture sur les mêmes fichiers muets.
   sansTexte: string[]
   echecs: { nomFichier: string; message: string }[]
+  // Le document sur lequel une connexion coupée a arrêté la relecture (relecture adverse du 12/12/2026, la règle des pièces), ou
+  // nul : son texte est peut-être archivé, et les suivants ne sont pas partis. Jamais un échec.
+  coupure: { nomFichier: string } | null
 }
 
 // Les documents qu'une relecture ferait progresser : ceux dont on n'a pas le texte. Sans
@@ -265,7 +271,7 @@ export async function relireTextesDocuments(
   onProgression?: (fait: number, total: number, nomFichier: string) => void,
 ): Promise<ResultatRelectureDocuments> {
   const aTraiter = documentsARelire(documents, avecTexteOcr)
-  const resultat: ResultatRelectureDocuments = { textesArchives: [], sansTexte: [], echecs: [] }
+  const resultat: ResultatRelectureDocuments = { textesArchives: [], sansTexte: [], echecs: [], coupure: null }
 
   // Séquentiel pour la même raison que côté pièces : chaque PDF passe par le chemin asynchrone de
   // Textract (dépôt S3 puis sondage), et lancer trente analyses d'un coup multiplie le coût au même
@@ -293,13 +299,22 @@ export async function relireTextesDocuments(
         continue
       }
 
-      await enregistrerTexteOcr(
+      // L'archivage se VÉRIFIE (relecture adverse du 12/12/2026) : son refus, ignoré, faisait dire « archivé » d'un texte que la
+      // base n'avait pas pris. Levé, il rejoint les échecs ; coupé, il arrête le lot (la phrase de la coupure s'y reconnaît).
+      const erreurTexte = await enregistrerTexteOcr(
         document.dossier_id,
         { type: 'document', id: document.id },
         extraction.texte_ocr,
       )
+      if (erreurTexte) throw new Error(`le texte lu n’a pas pu être archivé : ${erreurTexte}`)
       resultat.textesArchives.push(document.nom_fichier)
     } catch (err) {
+      // UNE COUPURE ARRÊTE LE LOT (relecture adverse du 12/12/2026, la règle des pièces) : les suivants partiraient dans le même
+      // vide, chacun une lecture facturée, et se diraient « en échec ». Le `break` passe par le `finally`, qui compte le document.
+      if (estUneCoupureDuReseau(err)) {
+        resultat.coupure = { nomFichier: document.nom_fichier }
+        break
+      }
       resultat.echecs.push({
         nomFichier: document.nom_fichier,
         message: messageErreur(err, "l'extraction a échoué"),

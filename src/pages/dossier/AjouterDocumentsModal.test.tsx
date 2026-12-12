@@ -32,6 +32,8 @@ const faux = vi.hoisted(() => ({
   rejet: null as unknown,
   // La session qui ne se relit plus : `getUser` rend un utilisateur nul.
   sansSession: false,
+  // La relecture de la session coupée (relecture adverse du 12/12/2026) : `getUser` rend l'erreur du navigateur.
+  sessionCoupee: false,
 }))
 
 // Ce que la fenêtre écarte au choix se juge par les VRAIES bornes du seau (lib/bornesStockage.ts, ligne 22.6).
@@ -56,7 +58,9 @@ vi.mock('../../lib/importFichiers', () => ({
 vi.mock('../../lib/refusDesBordereauxLecture', () => ({ bordereauDansLeFichier: () => Promise.resolve(false) }))
 
 vi.mock('../../lib/supabase', () => ({
-  supabase: { auth: { getUser: () => Promise.resolve({ data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) } },
+  supabase: { auth: { getUser: () => Promise.resolve(faux.sessionCoupee
+    ? { data: { user: null }, error: { message: 'Load failed', name: 'AuthRetryableFetchError' } }
+    : { data: { user: faux.sansSession ? null : { id: 'utilisateur-de-test' } } }) } },
 }))
 
 async function monterAvecUnFichier() {
@@ -257,6 +261,21 @@ describe('AjouterDocumentsModal — la session et le nom d’un fichier', () => 
       expect(screen.queryByText(/Cannot read|seule la lecture des empreintes/)).toBeNull()
     } finally {
       faux.sansSession = false
+    }
+  })
+
+  // Une coupure n'est pas une session perdue (relecture adverse du 12/12/2026) : « reconnectez-vous » ne la répare pas.
+  it('la session relue sous une coupure : la coupure se dit, jamais « reconnectez-vous »', async () => {
+    faux.sessionCoupee = true
+    try {
+      const bouton = await monterAvecUnFichier()
+      await act(async () => { bouton.click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(faux.importer).not.toHaveBeenCalled()
+      expect(screen.getByText(/la connexion à internet s’est coupée avant la relecture de votre session/)).toBeTruthy()
+      expect(screen.queryByText(/Reconnectez-vous|Load failed/)).toBeNull()
+    } finally {
+      faux.sessionCoupee = false
     }
   })
 

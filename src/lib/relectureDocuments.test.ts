@@ -8,6 +8,8 @@ const etat = {
   extractions: new Map<string, Record<string, unknown> | Error>(),
   telechargementsEnEchec: new Set<string>(),
   erreurEcriture: null as Error | null,
+  // Le refus (ou la coupure) de l'archivage du texte lu, par nom de cible (document ou pièce) : relecture adverse du 12/12/2026.
+  erreursTexte: new Map<string, { message: string }>(),
   aucuneLigneTouchee: false,
   dateDejaPosee: false,
   // Mesure de concurrence : le faux `extractPiece` compte combien d'appels sont en vol en même temps.
@@ -61,7 +63,7 @@ vi.mock('./supabase', () => ({
         // test le laisserait passer.
         const cible = String(ligne.piece_id ?? ligne.document_id)
         journal.push({ action: `upsert:${table}`, cible, charge: ligne })
-        return Promise.resolve({ error: null })
+        return Promise.resolve({ error: etat.erreursTexte.get(cible) ?? null })
       },
     }),
     storage: {
@@ -117,6 +119,7 @@ beforeEach(() => {
   etat.extractions = new Map()
   etat.telechargementsEnEchec = new Set()
   etat.erreurEcriture = null
+  etat.erreursTexte = new Map()
   etat.aucuneLigneTouchee = false
   etat.delaiMs = 0
   etat.enVol = 0
@@ -266,6 +269,15 @@ describe('relireDocuments', () => {
 
   // Une coupure arrête le lot (relecture adverse du 12/12/2026) : la pièce en cours est nommée, jamais « en échec », et les
   // suivantes ne partent pas. Une erreur rendue (« Textract indisponible ») reste un échec, et le lot continue.
+  it('un texte lu que la base refuse n’est pas dit archivé (relecture adverse du 12/12/2026)', async () => {
+    etat.extractions.set('a.pdf', { date_piece: '2025-06-30', texte_ocr: 'texte a' })
+    etat.erreursTexte.set('a', { message: 'permission denied for table piece_textes_ocr' })
+    const r = await relireDocuments([piece({ id: 'a', nom_fichier: 'a.pdf', storage_path: 'd1/a.pdf' })], AUCUN_TEXTE)
+    expect(r.textesArchives).toEqual([])
+    expect(r.echecs.map((e) => e.nomFichier)).toEqual(['a.pdf'])
+    expect(r.coupure).toBeNull()
+  })
+
   it('s’arrête à la première coupure, la nomme, et ne lit pas les suivantes', async () => {
     etat.extractions.set('a.pdf', { date_piece: '2025-06-30' })
     etat.extractions.set('b.pdf', new Error('TypeError: Failed to fetch'))
@@ -540,7 +552,7 @@ describe('relireTextesDocuments', () => {
   it('ne relit pas un document dont le texte est déjà en base', async () => {
     const r = await relireTextesDocuments([document({ id: 'deja' })], new Set(['deja']))
     expect(journal.filter((e) => e.action === 'extract')).toEqual([])
-    expect(r).toEqual({ textesArchives: [], sansTexte: [], echecs: [] })
+    expect(r).toEqual({ textesArchives: [], sansTexte: [], echecs: [], coupure: null })
   })
 
   it('reste séquentiel — jamais deux analyses Textract en vol', async () => {
@@ -557,6 +569,45 @@ describe('relireTextesDocuments', () => {
       new Set(),
     )
     expect(etat.maxEnVol).toBe(1)
+  })
+
+  // Une coupure arrête le lot (relecture adverse du 12/12/2026, la règle des pièces) : le document en cours est nommé, jamais « en
+  // échec », et les suivants ne partent pas — chacun serait une lecture facturée de plus, perdue dans le même vide.
+  it('s’arrête à la première coupure, la nomme, et ne lit pas les suivants', async () => {
+    etat.extractions.set('a.pdf', { texte_ocr: 'a' })
+    etat.extractions.set('b.pdf', new Error('TypeError: Load failed'))
+    etat.extractions.set('c.pdf', { texte_ocr: 'c' })
+    const progression: number[] = []
+    const r = await relireTextesDocuments([
+      document({ id: 'a', nom_fichier: 'a.pdf', storage_path: 'dos1/a.pdf' }),
+      document({ id: 'b', nom_fichier: 'b.pdf', storage_path: 'dos1/b.pdf' }),
+      document({ id: 'c', nom_fichier: 'c.pdf', storage_path: 'dos1/c.pdf' }),
+    ], new Set(), (fait) => progression.push(fait))
+    expect(r.coupure).toEqual({ nomFichier: 'b.pdf' })
+    expect(r.echecs).toEqual([])
+    expect(r.textesArchives).toEqual(['a.pdf'])
+    expect(journal.filter((j) => j.action === 'extract').map((j) => j.cible)).toEqual(['a.pdf', 'b.pdf'])
+    expect(progression.at(-1)).toBe(2)
+  })
+
+  // L'archivage du texte lu se VÉRIFIE (relecture adverse du 12/12/2026) : son refus était ignoré, et le document se disait
+  // « archivé » sur un texte que la base n'avait pas pris ; coupé, il arrête le lot comme une extraction coupée.
+  it('un archivage refusé est un échec, un archivage coupé arrête le lot', async () => {
+    etat.extractions.set('a.pdf', { texte_ocr: 'a' })
+    etat.extractions.set('b.pdf', { texte_ocr: 'b' })
+    etat.extractions.set('c.pdf', { texte_ocr: 'c' })
+    etat.erreursTexte.set('a', { message: 'new row violates row-level security policy' })
+    etat.erreursTexte.set('b', { message: 'TypeError: Failed to fetch' })
+    const r = await relireTextesDocuments([
+      document({ id: 'a', nom_fichier: 'a.pdf', storage_path: 'dos1/a.pdf' }),
+      document({ id: 'b', nom_fichier: 'b.pdf', storage_path: 'dos1/b.pdf' }),
+      document({ id: 'c', nom_fichier: 'c.pdf', storage_path: 'dos1/c.pdf' }),
+    ], new Set())
+    expect(r.textesArchives).toEqual([])
+    expect(r.echecs.map((e) => e.nomFichier)).toEqual(['a.pdf'])
+    expect(r.echecs[0].message).toContain('texte lu n’a pas pu être archivé')
+    expect(r.coupure).toEqual({ nomFichier: 'b.pdf' })
+    expect(journal.filter((j) => j.action === 'extract').map((j) => j.cible)).toEqual(['a.pdf', 'b.pdf'])
   })
 
   it('remonte la progression, dernier appel compris', async () => {
