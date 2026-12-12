@@ -63,6 +63,8 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   // « Entrée » du même rendu, et la question partait deux fois — deux appels FACTURÉS au modèle, deux réponses comptées
   // dans le plafond du cabinet. Relâché à la réponse : le fil montre ce qu'elle a rendu, il ne relit rien.
   const envoiEnCours = useRef(false)
+  // Le verrou du retrait d'une conversation (voir `supprimerConversation`).
+  const retraitConversationEnCours = useRef(false)
   const zoneRef = useRef<HTMLTextAreaElement>(null)
   // Le focus rendu au champ après la réponse. `focus()` dans le `finally` visait un champ encore DÉSACTIVÉ (`disabled={loading}`,
   // relâché au rendu suivant) : le navigateur l'ignorait, et le cabinet devait recliquer dans le champ à chaque question. Rendu
@@ -235,14 +237,23 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
     // exactement le contraire de ce que la confirmation vient de promettre.
     // Plusieurs lignes (les messages de la conversation) : leur compte, et aucune retirée veut dire rien n'est parti — déjà
     // retirée, ou refusée.
-    const { count: retires, error: erreurRetrait } = await supabase.from('agent_conversations').delete({ count: 'exact' }).eq('dossier_id', dossierId).eq('conversation_id', id)
-    const error = erreurRetrait ?? ((retires ?? 0) > 0 ? null : AUCUNE_LIGNE_RETIREE)
-    if (error) {
-      window.alert(`Cette conversation n'a pas pu être supprimée : ${error.message}\n\nElle est toujours lisible par le cabinet.`)
-      return
+    // Sous son verrou (relecture du 12/12/2026) : le second envoi du même rendu, ne trouvant plus aucune ligne, faisait dire
+    // « n'a pas pu être supprimée » d'une conversation bien partie. Le sien, pas celui de l'envoi : une question peut attendre
+    // sa réponse deux minutes, et le retrait d'un autre fil, confirmé, n'a pas à se perdre sans un mot pendant ce temps.
+    if (retraitConversationEnCours.current) return
+    retraitConversationEnCours.current = true
+    try {
+      const { count: retires, error: erreurRetrait } = await supabase.from('agent_conversations').delete({ count: 'exact' }).eq('dossier_id', dossierId).eq('conversation_id', id)
+      const error = erreurRetrait ?? ((retires ?? 0) > 0 ? null : AUCUNE_LIGNE_RETIREE)
+      if (error) {
+        window.alert(`Cette conversation n'a pas pu être supprimée : ${error.message}\n\nElle est toujours lisible par le cabinet.`)
+        return
+      }
+      setTous((prev) => prev.filter((m) => m.conversation_id !== id))
+      if (id === conversationId) setConversationId(crypto.randomUUID())
+    } finally {
+      retraitConversationEnCours.current = false
     }
-    setTous((prev) => prev.filter((m) => m.conversation_id !== id))
-    if (id === conversationId) setConversationId(crypto.randomUUID())
   }
 
   function surTouche(e: KeyboardEvent<HTMLTextAreaElement>) {

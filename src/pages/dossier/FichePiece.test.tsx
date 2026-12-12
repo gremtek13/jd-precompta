@@ -34,6 +34,8 @@ const faux = vi.hoisted(() => ({
   // Le type que porte chaque corps déposé : c'est lui que le stockage juge (lib/bornesStockage.ts, ligne 22.6).
   typesDeposes: [] as string[],
   suppressions: [] as unknown[],
+  // Comme la base : une pièce déjà supprimée, la seconde suppression ne rend aucune ligne.
+  partis: new Set<unknown>(),
   // La promesse du premier `insert` reste EN ATTENTE : c'est la fenêtre réelle pendant laquelle un
   // second envoi arrive. La résoudre tout de suite supprimerait la fenêtre que le verrou ferme.
   resoudreInsert: null as null | ((v: unknown) => void),
@@ -118,7 +120,9 @@ vi.mock('../../lib/supabase', () => ({
           delete: () => ({
             eq: (_c: string, id: unknown) => {
               faux.suppressions.push(id)
-              return { select: () => ({ maybeSingle: () => Promise.resolve({ data: { id }, error: null }) }) }
+              const deja = faux.partis.has(id)
+              faux.partis.add(id)
+              return { select: () => ({ maybeSingle: () => Promise.resolve({ data: deja ? null : { id }, error: null }) }) }
             },
           }),
         }
@@ -252,6 +256,7 @@ beforeEach(() => {
   faux.notesEcrites = []
   faux.reponseNoteEcrite = { error: null }
   faux.ordre = []
+  faux.partis = new Set()
 })
 
 describe('FichePiece — le verrou d’enregistrement d’une pièce', () => {
@@ -463,6 +468,18 @@ describe('FichePiece — supprimer une pièce dit ce que ça défait', () => {
 
     await act(async () => { bouton.click() })
 
+    expect(faux.suppressions).toEqual(['piece-1'])
+  })
+
+  it('deux clics du même rendu ne suppriment qu’une fois, et ne disent pas un refus d’une pièce bien partie', async () => {
+    // La suppression lit la ligne supprimée : sans verrou, le second envoi ne la trouvait plus, et la fiche disait « aucune
+    // pièce supprimée » d'une pièce que le premier venait de supprimer (relecture du 12/12/2026).
+    const bouton = monterSurPieceExistante()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+
+    await act(async () => { bouton.click(); bouton.click() })
+
+    expect(screen.queryByText(/supprimé aucune ligne/)).toBeNull()
     expect(faux.suppressions).toEqual(['piece-1'])
   })
 })

@@ -1256,10 +1256,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
       'Les mouvements déjà affectés le restent ; ceux qui restent à traiter ne seront plus proposés.',
     )
     if (!confirme) return
-    const { data: retire, error: erreurRetrait } = await supabase.from('regles_affectation_bancaire').delete().eq('id', regle.id).select('id').maybeSingle()
-    const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
-    if (error) window.alert(`La règle n'a pas pu être retirée : ${messageErreur(error, 'raison inconnue')}`)
-    load()
+    // Sous le verrou des écritures de l'écran, relâché après la relecture (relecture du 12/12/2026) : le retrait lit la ligne
+    // retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus d'une règle bien partie.
+    await sousVerrou(() => {}, async () => {
+      const { data: retire, error: erreurRetrait } = await supabase.from('regles_affectation_bancaire').delete().eq('id', regle.id).select('id').maybeSingle()
+      const error = erreurRetrait ?? (retire ? null : AUCUNE_LIGNE_RETIREE)
+      if (error) window.alert(`La règle n'a pas pu être retirée : ${messageErreur(error, 'raison inconnue')}`)
+      return true
+    })
   }
 
   // L'affectation et son écriture partent ENSEMBLE, par la base : remettre le mouvement « à traiter »
@@ -1631,12 +1635,16 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   }
 
   async function retirerRegle(id: string) {
-    const { data: retiree, error: erreurDuRetrait } = await supabase.from('regles_bancaires_ignorees').delete().eq('id', id).select('id').maybeSingle()
-    const erreurRetrait = erreurDuRetrait ?? (retiree ? null : AUCUNE_LIGNE_RETIREE)
-    // Refusé, le retrait se DIT : la règle resterait active, et continuerait d'ignorer les prochains mouvements
-    // importés que l'opérateur croit désormais à traiter.
-    if (erreurRetrait) window.alert(`La règle n’a pas pu être retirée : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}`)
-    load()
+    // Sous le verrou des écritures de l'écran, relâché après la relecture (relecture du 12/12/2026) : le retrait lit la ligne
+    // retirée, et le second envoi du même rendu, ne la trouvant plus, disait un refus d'une règle bien partie.
+    await sousVerrou(() => {}, async () => {
+      const { data: retiree, error: erreurDuRetrait } = await supabase.from('regles_bancaires_ignorees').delete().eq('id', id).select('id').maybeSingle()
+      const erreurRetrait = erreurDuRetrait ?? (retiree ? null : AUCUNE_LIGNE_RETIREE)
+      // Refusé, le retrait se DIT : la règle resterait active, et continuerait d'ignorer les prochains mouvements
+      // importés que l'opérateur croit désormais à traiter.
+      if (erreurRetrait) window.alert(`La règle n’a pas pu être retirée : ${finDePhrase(messageErreur(erreurRetrait, 'refus de la base'))}`)
+      return true
+    })
   }
 
   // Les parts de chaque mouvement ventilé : la pastille de la liste en dit le nombre, la fiche les montre.

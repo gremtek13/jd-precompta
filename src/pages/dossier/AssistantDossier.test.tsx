@@ -26,6 +26,7 @@ const faux = vi.hoisted(() => ({
   retenues: {} as Record<string, Promise<void>>,
   muetApres: null as number | null,
   inserts: [] as Record<string, unknown>[],
+  retraits: [] as string[],
   appels: [] as { nom: string; body: Record<string, unknown> }[],
   // La réponse de l'assistant attend `porteAssistant` quand le test la pose — la fenêtre pendant laquelle un second
   // envoi arrive — et porte `refusAssistant` quand il y en a un (le blocage par le plafond du cabinet, par exemple).
@@ -60,6 +61,22 @@ vi.mock('../../lib/supabase', () => ({
         order: () => chaine,
         range: (d: number, f: number) => { debut = d; fin = f; return chaine },
         insert: (ligne: Record<string, unknown>) => { faux.inserts.push(ligne); return Promise.resolve({ error: null }) },
+        // Comme la base : le retrait d'un fil compte ses lignes, et un fil déjà parti n'en compte plus aucune.
+        delete: () => {
+          const filtres: Record<string, string> = {}
+          const retrait: Record<string, unknown> = {}
+          Object.assign(retrait, {
+            eq: (colonne: string, valeur: string) => { filtres[colonne] = valeur; return retrait },
+            then: (suite: (r: unknown) => unknown) => {
+              faux.retraits.push(filtres.conversation_id)
+              const avant = faux.historiques[filtres.dossier_id] ?? []
+              const restent = avant.filter((l) => l.conversation_id !== filtres.conversation_id)
+              faux.historiques[filtres.dossier_id] = restent
+              return Promise.resolve({ data: null, error: null, count: avant.length - restent.length }).then(suite)
+            },
+          })
+          return retrait
+        },
         then: (suite: (r: unknown) => unknown) => {
           const lignes = faux.historiques[dossier] ?? []
           const servies = faux.muetApres === null ? lignes : lignes.slice(0, faux.muetApres)
@@ -124,6 +141,7 @@ beforeEach(() => {
   faux.retenues = {}
   faux.muetApres = null
   faux.inserts = []
+  faux.retraits = []
   faux.appels = []
   faux.porteAssistant = null
   faux.refusAssistant = null
@@ -468,5 +486,26 @@ describe('Assistant — relecture adverse : refus, bornes, rendu, focus', () => 
     await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
     await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Ancienne question B/ })) })
     expect(within(volet()).queryByText('Dossier introuvable.')).toBeNull()
+  })
+
+  it('deux clics du même rendu sur « Supprimer cette conversation » ne la retirent qu’une fois, sans dire un refus', async () => {
+    // Le retrait compte ses lignes : sans verrou, le second envoi n'en trouvait plus aucune, et l'écran disait « n'a pas pu
+    // être supprimée … Elle est toujours lisible par le cabinet » d'une conversation bien partie (relecture du 12/12/2026).
+    const alertes: string[] = []
+    vi.stubGlobal('confirm', () => true)
+    vi.stubGlobal('alert', (m: string) => { alertes.push(m) })
+    try {
+      render(<Page dossierId="dB" dossierNom="Dossier B" />)
+      await act(async () => { fireEvent.click(boutonEntete()) })
+      await within(volet()).findByText('Question du dossier B')
+      await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: /Conversations/ })) })
+      const croix = within(volet()).getAllByRole('button', { name: 'Supprimer cette conversation' })[1]
+      await act(async () => { fireEvent.click(croix); fireEvent.click(croix) })
+
+      expect(alertes).toEqual([])
+      expect(faux.retraits).toEqual(['fil-B-ancien'])
+    } finally {
+      vi.unstubAllGlobals()
+    }
   })
 })

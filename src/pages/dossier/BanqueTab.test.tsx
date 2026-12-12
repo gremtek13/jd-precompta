@@ -317,9 +317,10 @@ vi.mock('../../lib/supabase', async () => {
           if (faux.erreurRetraitRegleIgnoree) {
             return Promise.resolve({ data: null, error: { message: faux.erreurRetraitRegleIgnoree } }).then(suite)
           }
+          // VERS-Q4 : la suppression lit la ligne retirée — et, comme la base, ne rend rien d'une ligne déjà partie.
+          const presente = faux.reglesIgnorees.some((r) => r.id === idFiltre)
           faux.reglesIgnorees = faux.reglesIgnorees.filter((r) => r.id !== idFiltre)
-          // VERS-Q4 : la suppression lit la ligne retirée.
-          return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
+          return Promise.resolve({ data: presente ? { id: idFiltre } : null, error: null }).then(suite)
         }
         if (table === 'regles_bancaires_ignorees') {
           return Promise.resolve({ data: faux.reglesIgnorees, error: null, count: faux.reglesIgnorees.length }).then(suite)
@@ -362,8 +363,10 @@ vi.mock('../../lib/supabase', async () => {
           if (operation === 'delete') {
             faux.suppressionsRegles.push([...filtres])
             if (faux.erreurSuppressionRegle) return Promise.resolve({ data: null, error: { message: faux.erreurSuppressionRegle } }).then(suite)
+            // Comme la base : une règle déjà partie, la suppression ne rend aucune ligne.
+            const presente = faux.reglesAffectation.some((r) => r.id === idFiltre)
             faux.reglesAffectation = faux.reglesAffectation.filter((r) => r.id !== idFiltre)
-            return Promise.resolve({ data: { id: idFiltre }, error: null }).then(suite)
+            return Promise.resolve({ data: presente ? { id: idFiltre } : null, error: null }).then(suite)
           }
           const lues = filtrer(faux.reglesAffectation, predicats)
           return Promise.resolve({ data: lues, error: null, count: lues.length }).then(suite)
@@ -2690,6 +2693,20 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     expect(faux.suppressionsRegles).toEqual([['id=regle-2']])
     expect(faux.rpcs).toEqual([])
     await waitFor(() => expect(screen.getByText('Affectations proposées par vos règles (2)')).toBeTruthy())
+  })
+
+  it('deux clics du même rendu sur une règle d’affectation ne la retirent qu’une fois, sans dire un refus', async () => {
+    // Le retrait lit la ligne retirée : sans verrou, le second envoi ne la trouvait plus, et l'écran disait « La règle n'a pas
+    // pu être retirée » d'une règle bien partie (relecture du 12/12/2026).
+    preparer()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const retirer = await screen.findByRole('button', { name: 'Retirer la règle « frais »' })
+    await act(async () => { retirer.click(); retirer.click() })
+    await waitFor(() => expect(screen.getByText('Affectations proposées par vos règles (2)')).toBeTruthy())
+    expect(alerte).not.toHaveBeenCalled()
+    expect(faux.suppressionsRegles).toEqual([['id=regle-2']])
   })
 
   it('dit un retrait de règle que la base refuse', async () => {
@@ -6402,6 +6419,19 @@ describe('BanqueTab — le retrait d’une règle « toujours ignorer »', () =>
     await waitFor(() => expect(screen.queryByText('assurance fictive')).toBeNull())
     expect(alerte).not.toHaveBeenCalled()
     expect(faux.reglesIgnorees).toEqual([])
+  })
+  it('deux clics du même rendu ne la retirent qu’une fois, et ne disent pas un refus d’une règle bien partie', async () => {
+    // Le retrait lit la ligne retirée : sans verrou, le second envoi ne la trouvait plus, et l'écran disait « La règle n'a pas
+    // pu être retirée » d'une règle que le premier venait de retirer (relecture du 12/12/2026).
+    reinitialiser()
+    faux.reglesIgnorees = [regleIgnoree('assurance fictive')]
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    const bouton = await screen.findByTitle('Retirer cette règle')
+    await act(async () => { bouton.click(); bouton.click() })
+
+    await waitFor(() => expect(screen.queryByText('assurance fictive')).toBeNull())
+    expect(alerte).not.toHaveBeenCalled()
   })
 })
 

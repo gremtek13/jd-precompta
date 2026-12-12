@@ -904,6 +904,11 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
       + (ficheEmportee ? `\n\n${ficheEmportee}` : '')
       + (declaree && !declaree.sait ? `\n\n${declaree.message}` : ''),
     )) return
+    // Le verrou des écritures de la fiche, celui de l'enregistrement (relecture du 12/12/2026) : la suppression lit la ligne
+    // supprimée, et le second envoi du même rendu, ne la trouvant plus, faisait dire « aucune pièce supprimée » d'une pièce
+    // bien partie. Partagé : enregistrer et supprimer la même pièce ne partent jamais ensemble.
+    if (enregistrementEnCours.current) return
+    enregistrementEnCours.current = true
     setDeleting(true)
     setError(null)
     try {
@@ -951,6 +956,7 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     } catch (err) {
       setError(messageErreur(err))
     } finally {
+      enregistrementEnCours.current = false
       setDeleting(false)
     }
   }

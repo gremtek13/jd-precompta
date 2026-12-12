@@ -20,13 +20,18 @@ import type { PieceCommentaire } from '../lib/types'
 const faux = vi.hoisted(() => ({
   suppressions: [] as string[],
   echec: null as string | null,
+  // Comme la base : un commentaire déjà parti, la seconde suppression ne le trouve plus (`AUCUNE_LIGNE_RETIREE`).
+  partis: new Set<string>(),
 }))
 
 vi.mock('../lib/commentaires', () => ({
   ajouterCommentaire: async () => ({ ok: false, message: 'hors sujet ici' }),
   supprimerCommentaire: async (id: string) => {
     faux.suppressions.push(id)
-    return faux.echec
+    if (faux.echec) return faux.echec
+    if (faux.partis.has(id)) return 'Aucune ligne retirée : déjà retirée, ou refusée.'
+    faux.partis.add(id)
+    return null
   },
 }))
 
@@ -54,6 +59,7 @@ let confirme = true
 beforeEach(() => {
   faux.suppressions = []
   faux.echec = null
+  faux.partis = new Set()
   confirme = true
   vi.stubGlobal('confirm', () => confirme)
 })
@@ -141,5 +147,27 @@ describe('FilCommentaires — retrait d’un commentaire', () => {
 
     expect(faux.suppressions).toEqual([])
     expect(prevenu).toEqual([])
+  })
+
+  it('deux clics du même rendu ne retirent qu’une fois, et ne disent pas un refus d’un commentaire bien parti', async () => {
+    // Le retrait lit la ligne retirée (`AUCUNE_LIGNE_RETIREE`) : sans verrou, le second envoi ne la trouvait plus, et le fil
+    // disait « n'a pas été retiré » d'un commentaire que le premier venait de retirer.
+    const prevenu: string[] = []
+    render(
+      <FilCommentaires
+        dossierId="dossier-de-test"
+        cible={{ type: 'piece', id: 'p1' }}
+        commentaires={DEUX}
+        estCabinet
+        onAjout={() => {}}
+        onSuppression={(id) => prevenu.push(id)}
+      />,
+    )
+    const bouton = screen.getAllByRole('button', { name: 'Retirer' })[1]
+    await act(async () => { bouton.click(); bouton.click() })
+
+    expect(screen.queryByText(/pas été retiré/)).toBeNull()
+    expect(faux.suppressions).toEqual(['c2'])
+    expect(prevenu).toEqual(['c2'])
   })
 })

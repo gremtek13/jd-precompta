@@ -22,6 +22,7 @@ const faux = vi.hoisted(() => ({
   mouvements: [] as MouvementCca[],
   erreurSuppression: null as { message: string } | null,
   suppressions: 0,
+  retires: new Set<string>(),
   rechargements: 0,
   // Les créations parties, dans l'ordre : UNE entrée = UNE ligne en base, que rien ne dédoublonne (`supplements`,
   // `comptes_courants_associes` et `mouvements_cca` n'ont d'unique que leur identifiant, relevé en base le 09/10/2026).
@@ -44,9 +45,13 @@ vi.mock('../../lib/supabase', () => ({
       Object.assign(chaine, {
         select: () => chaine,
         // VERS-Q4 : la suppression lit la ligne retirée (`.select('id').maybeSingle()`) ; refusée, aucune.
-        eq: () => (suppression
-          ? { select: () => ({ maybeSingle: () => Promise.resolve({ data: faux.erreurSuppression ? null : { id: 'retire' }, error: faux.erreurSuppression }) }) }
-          : chaine),
+        // Comme la base : une ligne déjà retirée, la seconde suppression n'en rend aucune.
+        eq: (_colonne: string, valeur: string) => {
+          if (!suppression) return chaine
+          const deja = faux.retires.has(`${table}:${valeur}`)
+          if (!faux.erreurSuppression) faux.retires.add(`${table}:${valeur}`)
+          return { select: () => ({ maybeSingle: () => Promise.resolve({ data: faux.erreurSuppression || deja ? null : { id: valeur }, error: faux.erreurSuppression }) }) }
+        },
         in: () => chaine,
         order: () => chaine,
         range: () => chaine,
@@ -108,6 +113,7 @@ beforeEach(() => {
   faux.mouvements = [mouvement()]
   faux.erreurSuppression = null
   faux.suppressions = 0
+  faux.retires = new Set()
   faux.rechargements = 0
   faux.creations = []
   faux.porteCreation = null
@@ -154,6 +160,36 @@ describe('mouvement de compte courant : une suppression refusée se dit', () => 
     expect(faux.suppressions).toBe(1)
     expect(faux.rechargements).toBeGreaterThan(avant)
     expect(screen.queryAllByText(/n'a pas pu être supprimé/)).toHaveLength(0)
+  })
+
+  it('deux clics du même rendu ne suppriment qu’une fois, et ne disent pas un refus d’un mouvement bien parti', async () => {
+    // La suppression lit la ligne retirée : sans verrou, le second envoi ne la trouvait plus, et la fenêtre disait « n'a pas
+    // pu être supprimé » (la raison de `AUCUNE_LIGNE_RETIREE`) d'un mouvement que le premier venait de retirer (relecture du
+    // 12/12/2026).
+    await ouvrirLesMouvements()
+    const ligne = screen.getByText('Apport initial').closest('tr')
+    if (!ligne) throw new Error('ligne du mouvement introuvable')
+    const bouton = within(ligne).getByRole('button', { name: /^Supprimer$/ })
+    await act(async () => { bouton.click(); bouton.click() })
+
+    expect(screen.queryAllByText(/déjà retirée|n'a pas pu être supprimé/)).toHaveLength(0)
+    expect(faux.suppressions).toBe(1)
+  })
+
+  it('le compte courant, deux fois du même rendu : la suppression sans lecture de ligne ne dit rien de faux', async () => {
+    // `supprimerCompte` ne lit pas la ligne retirée : le second envoi ne trouve rien, SANS erreur, et l'écran relit deux
+    // fois — rien de gênant, d'où sa place dans la catégorie « suppression » du garde des verrous (verrousEcritures.test.ts).
+    const alerte = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    render(<SupplementsTab dossierId="d1" />)
+    await act(async () => {})
+    const carte = screen.getByRole('button', { name: /^Mouvements$/ }).closest('.card')
+    if (!carte) throw new Error('carte du compte introuvable')
+    const bouton = within(carte as HTMLElement).getByRole('button', { name: /^Supprimer$/ })
+    await act(async () => { bouton.click(); bouton.click() })
+
+    expect(alerte).not.toHaveBeenCalled()
+    expect(faux.suppressions).toBe(2)
+    alerte.mockRestore()
   })
 
   it('ne supprime rien quand la confirmation est refusée', async () => {
