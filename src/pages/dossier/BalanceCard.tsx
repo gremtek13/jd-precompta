@@ -9,6 +9,7 @@ import { lireTout } from '../../lib/lectureComplete'
 import { messageErreur } from '../../lib/messageErreur'
 import { supabase } from '../../lib/supabase'
 import type { LectureDuPlan } from '../../lib/planComptable'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { CATEGORIES_DU_DOSSIER_PREVUES } from '../../lib/categoriesDuDossier'
 import CategoriesDeLaBalance from './CategoriesDeLaBalance'
 import { PLAN_DEPUIS_LA_BALANCE_PREVU, planDepuisLaBalance, type ChoixDuPlan, type PlanLu } from '../../lib/planDepuisLaBalance'
@@ -206,7 +207,18 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
     try {
       const reglageFait = await reglerPuisRelireLePlan(dossierId, etatDuPlan.comptes)
       if (!reglageFait.regle) {
-        setErreurReglage(reglageFait.refus)
+        // Une réponse perdue n'est pas un refus (relecture adverse du 12/12/2026) : la base a peut-être réglé le plan. Il se relit
+        // avant que le verrou se relâche, et la page le reçoit — « Régler le plan » ne reste pas offert sur le plan d'avant. Un
+        // refus rendu, lui, n'a rien écrit : rien à relire.
+        const coupe = gesteDuCabinetCoupe(reglageFait.refus, 'le plan est peut-être réglé')
+        if (coupe === null) { setErreurReglage(reglageFait.refus); return }
+        const relu = await lireLePlanDeLaReprise(dossierId)
+        setHorsLus(relu.hors)
+        if (relu.lecture.plan !== null) {
+          setPlanRelu({ dossierId, lu: { plan: relu.lecture.plan, libelles: relu.lecture.libelles, prefixes: relu.lecture.prefixes } })
+          onPlanRelu(dossierId, relu.lecture)
+        }
+        setErreurReglage(coupe)
         return
       }
       const relue = reglageFait.lecture

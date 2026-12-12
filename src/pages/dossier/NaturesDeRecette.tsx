@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
@@ -107,8 +108,11 @@ function ListeDesNatures({ dossierId, taxablePrevue }: Props) {
       const refusDeLaBase = error ?? (data === null
         ? (geste === 'retirer' ? AUCUNE_LIGNE_RETIREE : { message: 'la nature a changé depuis, ou la base a refusé de l’écrire' })
         : null)
+      // Une réponse perdue n'est pas un refus : la base a pu écrire, la relecture qui suit le montre (relecture adverse du 12/12/2026).
+      const participe = geste === 'retirer' ? 'retirée' : 'posée'
       setMessage(refusDeLaBase
-        ? { genre: 'erreur', texte: `La nature n’est pas ${geste === 'retirer' ? 'retirée' : 'posée'} : ${messageErreur(refusDeLaBase, 'refus de la base.')}` }
+        ? { genre: 'erreur', texte: gesteDuCabinetCoupe(refusDeLaBase, `la nature est peut-être ${participe}`)
+          ?? `La nature n’est pas ${participe} : ${messageErreur(refusDeLaBase, 'refus de la base.')}` }
         : { genre: 'ok', texte: messageDuGeste(ligne.categorie, geste, choisie) })
       await relire()
     } finally {

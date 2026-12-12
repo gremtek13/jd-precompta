@@ -29,6 +29,8 @@ const faux = vi.hoisted(() => ({
   // Le plan que la base tient pour le dossier : l'application le remplace, la relecture le rend.
   planEnBase: [] as LigneDePlan[],
   refusApplication: null as string | null,
+  // La base applique le modèle, mais la réponse se perd en route (connexion coupée).
+  coupureApresApplication: false,
   planIllisibleApresApplication: false,
   retenueRelecture: null as Promise<void> | null,
   appels: [] as { nom: string; args: Record<string, unknown> }[],
@@ -58,6 +60,7 @@ vi.mock('../../lib/supabase', () => ({
       if (nom === 'appliquer_modele_du_cabinet') {
         if (faux.refusApplication) return { data: null, error: { message: faux.refusApplication } }
         faux.planEnBase = Object.entries(faux.modele).map(([role, l]) => ({ role, compte: l.compte, libelle: l.libelle, prefixe_auxiliaire: null }))
+        if (faux.coupureApresApplication) return { data: null, error: { message: 'TypeError: Load failed' } }
         return { data: faux.planEnBase.length, error: null }
       }
       if (nom === 'plan_du_dossier') {
@@ -106,6 +109,7 @@ beforeEach(() => {
   faux.retenueModele = null
   faux.planEnBase = []
   faux.refusApplication = null
+  faux.coupureApresApplication = false
   faux.planIllisibleApresApplication = false
   faux.retenueRelecture = null
   faux.appels = []
@@ -233,6 +237,21 @@ describe('ModeleDuCabinetDossierCarte — le geste', () => {
     expect(nomsDesAppels()).not.toContain('plan_du_dossier')
     expect(plansRelus).toHaveLength(0)
     expect((screen.getByRole('button', { name: BOUTON }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : une réponse perdue se disait comme un refus, le plan n'était pas relu, et le bouton restait
+  // offert sur le plan d'avant — alors que la base avait peut-être déjà copié le modèle. L'issue inconnue se dit, et le plan se
+  // RELIT avant que le verrou se relâche : la page reçoit le plan que la base tient.
+  it('une connexion coupée : l’issue inconnue se dit, et le plan est relu avant que le verrou se relâche', async () => {
+    faux.coupureApresApplication = true
+    await monter()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON })) })
+    expect(screen.getByText('La connexion à internet s’est coupée avant la réponse : le modèle est peut-être appliqué. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(nomsDesAppels()).toEqual(['modele_du_cabinet', 'appliquer_modele_du_cabinet', 'plan_du_dossier'])
+    expect(plansRelus).toHaveLength(1)
+    expect(plansRelus[0][1].plan?.banque).toBe('512100')
   })
 
   it('une confirmation refusée n’écrit rien', async () => {

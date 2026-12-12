@@ -101,6 +101,8 @@ const faux = vi.hoisted(() => ({
   reglesIgnorees: [] as RegleBancaireIgnoree[],
   // Le retrait d'une règle « toujours ignorer » que la base refuse, avec sa raison.
   erreurRetraitRegleIgnoree: null as string | null,
+  // L'insertion d'une règle « toujours ignorer » écrite en base, mais sa réponse perdue (connexion coupée).
+  coupureInsertionRegleIgnoree: false,
   // Les écritures VALIDÉES et les biens que lit `lirePiecesFigees` : ce qu'un exercice validé a figé. Servies à part
   // des écritures que la contrepartie banque relit, sur le filtre que la lecture pose (`statut=validee`).
   ecrituresValidees: [] as { id: string; statut: string; date: string; piece_id: string | null; immobilisation_id: string | null }[],
@@ -334,6 +336,11 @@ vi.mock('../../lib/supabase', async () => {
           const presente = faux.reglesIgnorees.some((r) => r.id === idFiltre)
           faux.reglesIgnorees = faux.reglesIgnorees.filter((r) => r.id !== idFiltre)
           return Promise.resolve({ data: presente ? { id: idFiltre } : null, error: null }).then(suite)
+        }
+        if (table === 'regles_bancaires_ignorees' && operation === 'insert' && faux.coupureInsertionRegleIgnoree) {
+          const valeur = faux.insertions[faux.insertions.length - 1].valeur
+          faux.reglesIgnorees = [...faux.reglesIgnorees, { id: 'regle-coupee', created_at: '2025-06-30T00:00:00Z', ...valeur } as typeof faux.reglesIgnorees[number]]
+          return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed', details: '', hint: '', code: '' } }).then(suite)
         }
         if (table === 'regles_bancaires_ignorees') {
           return Promise.resolve({ data: faux.reglesIgnorees, error: null, count: faux.reglesIgnorees.length }).then(suite)
@@ -612,6 +619,7 @@ function reinitialiser() {
   faux.connexionBancaire = null
   faux.reglesIgnorees = []
   faux.erreurRetraitRegleIgnoree = null
+  faux.coupureInsertionRegleIgnoree = false
   faux.ecrituresValidees = []
   faux.immobilisations = []
   faux.lettrages = []
@@ -8026,6 +8034,27 @@ describe('BanqueTab — une connexion coupée pendant un geste du relevé', () =
       + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
     // Et aucune contrepartie écrite sur une issue inconnue.
     expect(faux.insertions.filter((i) => i.table === 'ecritures_brouillon')).toEqual([])
+  })
+
+  // RELECTURE ADVERSE DU 12/12/2026 : l'insertion de la règle coupée disait seulement l'issue inconnue. Or la règle a peut-être été
+  // écrite, et les mouvements déjà importés qu'elle reconnaît, eux, ne l'ont pas été : le geste ne se refait pas (la même règle se
+  // refuse), et rien ne les reprend (une règle ne joue qu'à l'import). L'écran le dit, et dit le remède.
+  it('« Toujours ignorer » : l’insertion coupée dit la règle peut-être enregistrée et les mouvements déjà importés non ignorés', async () => {
+    reinitialiser()
+    faux.coupureInsertionRegleIgnoree = true
+    faux.lignes = [
+      ligneDeTest({ id: 'ligne-1', libelle: 'PRLV CPAM PARTICIPATION', montant: -2 }),
+      ligneDeTest({ id: 'ligne-2', libelle: 'PRLV CPAM FRANCHISE', montant: -1, date: '2025-06-04' }),
+    ]
+    vi.spyOn(window, 'prompt').mockReturnValue('cpam')
+    rendre()
+    await ouvrir('PRLV CPAM PARTICIPATION')
+    await act(async () => { within(volet()).getByRole('button', { name: 'Ne jamais comptabiliser ce libellé…' }).click() })
+    await waitFor(() => expect(alertes).toHaveLength(1))
+    expect(alertes[0]).toBe('La connexion à internet s’est coupée avant la réponse : la règle est peut-être enregistrée, mais 2 mouvements '
+      + 'déjà importés qu’elle reconnaît n’ont pas été ignorés — s’ils restent à traiter, « Ne pas comptabiliser » les ignore un à un. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    expect(faux.updatesLignes).toEqual([])
   })
 
   it('« Toujours ignorer » : la mise à jour coupée dit la règle enregistrée et les mouvements peut-être ignorés', async () => {

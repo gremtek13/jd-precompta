@@ -1653,12 +1653,17 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     const { error } = await supabase.from('regles_bancaires_ignorees').insert(
       parSens ? { dossier_id: dossierId, motif: motifNormalise, sens } : { dossier_id: dossierId, motif: motifNormalise },
     )
+    const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
     if (error) {
-      window.alert(echecDuGeste(`La règle n'a pas pu être enregistrée`, error))
+      // UNE RÈGLE PEUT-ÊTRE ÉCRITE (relecture adverse du 12/12/2026) : la base a pu l'enregistrer sans que la réponse revienne, et
+      // les mouvements déjà importés qu'elle reconnaît, eux, n'ont pas été ignorés. Le geste ne se refait pas (la même règle se
+      // refuse) et rien ne les reprend (une règle ne joue qu'à l'import) : l'écran le dit, avec le remède.
+      const coupure = gesteDuCabinetCoupe(error, aMettreAJour.length === 0 ? 'la règle est peut-être enregistrée'
+        : `la règle est peut-être enregistrée, mais ${accorderLeGroupe(aMettreAJour.length, 'mouvement[s] déjà importé[s] qu’elle reconnaît n’[a|ont] pas été ignoré[s] — [s’il reste|s’ils restent] à traiter, « Ne pas comptabiliser » [l’ignore|les ignore un à un]')}`)
+      window.alert(coupure ?? echecDuGeste(`La règle n'a pas pu être enregistrée`, error))
       return true
     }
 
-    const { aIgnorer: aMettreAJour, ecartesParLesVentes } = ignoresParLaRegle(lignes, { motif: motifNormalise, sens }, horsDesLotsEtCandidats)
     if (aMettreAJour.length > 0) {
       // Sur les mouvements encore « à traiter » seulement, comme « Tout rapprocher » : `aMettreAJour` a été jugé sur le relevé
       // LU, et un mouvement rapproché d'une pièce depuis un autre onglet redeviendrait « ignoré », sa pièce déliée sans un mot.
