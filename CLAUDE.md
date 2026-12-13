@@ -1361,6 +1361,10 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   → « ET UNE LECTURE PARTIELLE COMMANDAIT ENCORE DES ÉCRITURES », « UNE ÉCRITURE COMMANDÉE PAR UNE LISTE PAS ENCORE
   REVENUE ». **Lecture → formulaire → écriture de tous les champs** : une lecture ratée n'offre AUCUN formulaire → « ET
   LA MÊME LECTURE SERT À REMPLIR UN FORMULAIRE ».
+- **Une réponse perdue n'est pas un échec** (lots 4 à 6, 12 et 13/12/2026) : « Failed to fetch » ou « Load failed » après un geste qui écrit se dit
+  « peut-être fait » (`gesteDuCabinetCoupe`, `lib/gesteDuClientCoupe.ts`), l'écran relit AVANT de relâcher son verrou et la liste relue en entier
+  tranche (`lib/creationCoupee.ts`, `suppressionCoupee`, `importCoupe`, `passationCoupee`) ; un lot s'arrête à la coupure et dit « N sur M » ; le motif
+  d'une lecture `lireTout` refusée ne porte que le code de l'erreur, jamais le message de la base → « LOT 4 », « LOT 5 », « LOT 6 » (12 et 13/12/2026).
 - **PostgREST plafonne les lignes rendues sans le dire** : toute collection passe par `lireTout` (`count: 'exact'`, tri
   TOTAL terminé par la clé primaire ; `lecturesPaginees.test.ts`, `lecturesSignalees.test.ts`) → « Et la TABLE se pagine
   aussi ». **Une lecture que deux écrans comptent s'écrit une fois** ; un compte ne se dit que de listes TOUTES lues en
@@ -1390,6 +1394,10 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 
 ### Edge Functions : déploiement, clés, copies
 
+- **Quatorze fonctions redéployées le 13/12/2026 au commit `d4fe1ab4`** (toutes sauf `create-client-access`, v23, qui attend l'accord du cabinet, et
+  `evaluer-extraction`) : `agent-comptable` v77, `extract-piece` v58, `receive-email` v35, `send-email` v21, `plateforme-agreee` v21, `superpdp-emit` v23,
+  `superpdp-sync` v16, `superpdp-credentials` v9, `proposer-categorie` v7, `banque-connexion` v7, `taux-change-bce` v7, `create-cabinet` v11,
+  `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES ».
 - **`verify_jwt`** : `deploy_edge_function` le REMET à `true` si on l'omet ; toujours la valeur de
   `supabase/config.toml` (`configFonctions.test.ts`) ; `receive-email` à `false` → « ET DÉPLOYER PAR L'OUTIL MCP REMET
   `verify_jwt` ».
@@ -1754,7 +1762,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   module (`lib/remiseParLigne.ts`) et la 42 (`remises_des_lignes`), en production depuis le 10/12/2026 (311, collée, RL-migration (A)), `REMISES_DES_LIGNES_PREVUES` et `REMISES_DES_LIGNES_EN_BASE` levés ; RL-Q1 à Q7 tranchées (A) ; RL2 à RL5 branchés (le formulaire, l'avoir au prorata,
   l'aperçu et le PDF, les lectures par `lectureAvecSaRemise` et `montantsNetsDuDocument`, le CII : BG-27, BT-131 net, bloc `remiseParLigne` copié, `REMISES_DES_LIGNES_EN_BASE` des trois fonctions, `send-email` comprise : relance et e-mail au net, RL5 bis) ; les trois fonctions redéployées le 10/12/2026 au commit `33967d06` (`send-email` v20, `superpdp-emit` v22, `plateforme-agreee` v20) ; reste RL7 → « 08/12/2026 — RL1 », « 09/12/2026 — RL2, RL3 ET RL5 », « 09/12/2026 — RL4 », « RL5 BIS ».
 - **La facture déjà payée à son émission** (MANQ2-Q1 (A), conception 69) : une case de qui valide, figée avec la facture, jamais sur un avoir ni sur une finale qui reprend un acompte ; le cadre B2, S2 ou M2 (BT-23, G1.02) ; ni encaissement ni statut écrit (le registre seul) ; la 44 (`facture_deja_payee`, à coller) préparée,
-  `FACTURE_DEJA_PAYEE_PREVUE` et `FACTURE_DEJA_PAYEE_EN_BASE` des deux fonctions qui transmettent baissés ; MANQ2Q1-Q1 à Q5 ouvertes (BT-113 et BT-115 attendent Q1) → « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) ».
+  `FACTURE_DEJA_PAYEE_PREVUE` et `FACTURE_DEJA_PAYEE_EN_BASE` des deux fonctions qui transmettent baissés ; MANQ2Q1-Q1 à Q5 tranchées le 12/12/2026 et écrites derrière les drapeaux (BT-113 au TTC et BT-115 à 0 après un essai sur le bac à sable de Super PDP, Q1 (B) ; l'attention `factures-deja-payees-sans-encaissement`, `lib/dejaPayeesSansEncaissement.ts`, Q5 (A)), Q6 et Q7 ouvertes → « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) ».
 - **Le générateur CII** refuse avant le clic → « LA FACTURE ÉLECTRONIQUE S'ÉCRIT EN CII ». Depuis A7c (06/11/2026),
   une facture figée lui donne ses seules valeurs figées — TVA, unité et référence des lignes, bon de commande, RIB
   (BG-16 sous le moyen préféré, le code 1 sans moyen), conditions de paiement de `conditionsFigees`, celles du papier, le nom du vendeur (BT-27) par
