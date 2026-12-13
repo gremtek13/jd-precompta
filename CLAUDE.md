@@ -1568,8 +1568,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `SORTIE_D_IMMOBILISATION_PREVUE` et `ECRITURES_DES_SORTIES_PREVUES` levés ; SORTIE-Q1 à Q10 tranchées ; l'exonération de l'art. 151 septies
   gardée avec la sortie, en CL dont CQ et en DE, de plein droit, la case cochée d'emblée au taux proposé, une exonération non retenue en attention
   (`exonerations-non-retenues`, SORTIE2-Q1 (B), SORTIE2Q1-Q2 (A)) ; `sorties-a-reprendre` retient la validation ; 657, 757 et 462 de l'ANC 2022-06,
-  le complément de dotation dans l'écriture de la sortie (`lib/ecrituresDeLaSortie.ts`), rôles aux rangs 700 à 720 → « LA SORTIE D'UNE IMMOBILISATION »,
-  « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION », « SORTIE2Q1-Q2, OEC9Q2-Q1 ET COTIS6Q1-Q1 », « 10/12/2026 — TROIS MIGRATIONS EN PRODUCTION (312 À 314) ».
+  le complément de dotation dans l'écriture de la sortie (`lib/ecrituresDeLaSortie.ts`), rôles aux rangs 700 à 720 ; en trésorerie, le prix encaissé au relevé, au compte des produits des cessions sans poste, est un classement à lui, ni recette ni exclusion, accepté en entier jusqu'au total des prix des cessions de l'exercice, retenu en entier au-delà (`lib/prixDeCessionEncaisse.ts`, CONC-SORTIE-Q1 (A), 13/12/2026 ; Q2 à Q4 ouvertes) → « LA SORTIE D'UNE IMMOBILISATION »,
+  « LES ÉCRITURES DE LA SORTIE D'UNE IMMOBILISATION », « SORTIE2Q1-Q2, OEC9Q2-Q1 ET COTIS6Q1-Q1 », « 10/12/2026 — TROIS MIGRATIONS EN PRODUCTION (312 À 314) », « CONC-SORTIE-Q1 (A) ».
 - **Un bien acquis avant l'ouverture s'inscrit sans pièce** (« Ajouter un bien repris », `bienReprisSansPiece`, IMMO-Q2,
   confirmée le 04/11/2026) : aucune acquisition écrite, ses dotations si, et `immobilisationSansJustificatif` prend
   l'ouverture ; les candidates ne sont que des achats, hors des postes qui ne rangent jamais un bien
