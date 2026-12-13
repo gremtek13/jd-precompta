@@ -1397,7 +1397,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **Quatorze fonctions redéployées le 13/12/2026 au commit `d4fe1ab4`** (toutes sauf `create-client-access`, v23, qui attend l'accord du cabinet, et
   `evaluer-extraction`) : `agent-comptable` v77, `extract-piece` v58, `receive-email` v35, `send-email` v21, `plateforme-agreee` v21, `superpdp-emit` v23,
   `superpdp-sync` v16, `superpdp-credentials` v9, `proposer-categorie` v7, `banque-connexion` v7, `taux-change-bce` v7, `create-cabinet` v11,
-  `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES ».
+  `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES » ; puis, le même jour, au commit `637db720` : `superpdp-emit` v24,
+  `plateforme-agreee` v22 (la facture déjà payée, constantes baissées).
 - **`verify_jwt`** : `deploy_edge_function` le REMET à `true` si on l'omet ; toujours la valeur de
   `supabase/config.toml` (`configFonctions.test.ts`) ; `receive-email` à `false` → « ET DÉPLOYER PAR L'OUTIL MCP REMET
   `verify_jwt` ».
