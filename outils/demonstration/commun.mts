@@ -178,7 +178,7 @@ export function ecranDeValidation(an: number, anneesValidees: number[], lu: Lu, 
   // L'émetteur que la facture a figé (le SIRET du dossier depuis DEMO-DONNEES), lu tel quel, comme la Checklist le lit.
   const facturesEmises = lu.factures.map((f) => ({ ...f, emetteur_siret: (f as { emetteur_siret?: string | null }).emetteur_siret ?? null, superpdp_invoice_id: null }))
   const etat = prealablesDeValidation({
-    notesDeFrais: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(aujourdHui.slice(0, 4)), aujourdHui, modele: MODELE_DU_DOSSIER, assujettiTva: false, anneesValidees,
+    notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: an, anneeCourante: Number(aujourdHui.slice(0, 4)), aujourdHui, modele: MODELE_DU_DOSSIER, assujettiTva: false, anneesValidees,
     lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: m.validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
     categories: lu.categories, immobilisations: lu.immobilisations, natures: lu.natures, ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
     cotisations: lu.cotisations, vehicules: lu.vehicules, emprunts: lu.emprunts, aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes, declarationsTva: [], periodiciteTva: 'mensuelle',

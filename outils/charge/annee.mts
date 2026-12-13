@@ -248,7 +248,7 @@ function mesurer(k: number): Map<string, number | string> {
     // ── La Vue d'ensemble et les préalables de la validation ───────────────────────────────────────────────────────────
     const facturesEmises = a.factures.map((f) => ({ ...f, emetteur_siret: null, superpdp_invoice_id: null }))
     t('points de la Checklist (Vue d\'ensemble)', () => pointsDeLaChecklist({
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       piecesValidees: a.pieces, piecesAValider: [], cotisations: a.cotisations, lignes: a.lignes, relevesIncoherents: [], controlesReleves: a.controles,
       comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [],
       immobilisations: a.immobilisations, natures: [], categories: CATEGORIES, ecritures: brouillon, emprunts: [], ventilations: [],
@@ -263,7 +263,7 @@ function mesurer(k: number): Map<string, number | string> {
       aujourdHui: `${ANNEE}-12-31`, anneeCourante: ANNEE, moisEcoules: 11, premierJourDuMois: `${ANNEE}-12-01`, premiereAnneeTenue: null, offreAssuranceMaladie: offre,
     }), (r) => `${r.tousLesPointsATraiter.filter((x) => (x.nb ?? 0) > 0).map((x) => x.id).join(', ')}`)
     t('préalables de la validation', () => prealablesDeValidation({
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-15`, modele: MODELE, assujettiTva: assujetti, anneesValidees: [],
       lectureIncomplete: null, ecrituresLibres: a.libres, piecesValidees: a.pieces, piecesAValider: [], categories: CATEGORIES, immobilisations: a.immobilisations,
       natures: [], ecritures: brouillon, lignes: a.lignes, ventilations: [], reglements: [], encaissees: [], cotisations: a.cotisations,

@@ -425,7 +425,7 @@ console.log(`  la concordance 2035 / écritures : ${JSON.stringify(concordance).
 // Un dossier qui n'a pas basculé : ses sources des ventes lues en entier, sans facture (la lecture de Clôture).
 const sourcesVides = { piecesCitees: AUCUNE_PIECE_CITEE, dossierId: DOSSIER, factures: [], lignes: [], encaissements: [], parts: [], mouvements: lu.lignes, exemplaires: [], reprises: [] }
 const etat = prealablesDeValidation({
-  notesDeFrais: { etat: 'sans_objet' as const }, annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-20`, modele: MODELE, assujettiTva: true, anneesValidees: [],
+  notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const }, annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-20`, modele: MODELE, assujettiTva: true, anneesValidees: [],
   lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: validees, piecesAValider: lu.pieces.filter((p) => p.statut === 'a_valider'),
   categories: lu.categories, immobilisations: [], natures: [], ecritures: lu.brouillon, lignes: lu.lignes, ventilations: [], reglements: [], encaissees: [],
   cotisations: [], vehicules: [], emprunts: [], aNouveaux: lu.aNouveaux, soldesReportes: lu.soldesReportes, declarationsTva: lu.declarations, periodiciteTva: 'trimestrielle',
