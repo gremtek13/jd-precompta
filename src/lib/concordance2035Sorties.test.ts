@@ -151,14 +151,20 @@ describe('la concordance lit l’écriture de la sortie d’un bien (conception 
     expect(d.plusEtMoinsValues?.report2035B).toEqual({ case: 'CK', montant: 33333 })
   })
 
-  it('le prix encaissé au relevé et classé au 757 sans poste : un écart nommé, pas une recette ; avec un poste, compté deux fois', () => {
+  it('le prix encaissé au relevé et classé au 757 sans poste : rangé à part, pas une recette (CONC-SORTIE-Q1 (A)) ; avec un poste, compté deux fois', () => {
     const cession = sortie({ id: 's-2', immobilisation_id: 'i-ordi', nature: 'cession', date_sortie: '2026-07-01', prix: 2500 })
     const prix = credit({})
     const sansPoste = concorder(2026, [ORDINATEUR], [cession], [...ecriteDeLaSortie(cession, ORDINATEUR), ...ecritureDuCredit(prix)], { releve: [prix] })
     expect(sansPoste.d.totalRecettes).toBe(0)
-    expect(motifs(sansPoste.c)).toEqual([['mouvement:l-prix', 'prix_de_cession_encaisse', 0, 2500]])
-    expect(phraseDeLEcart(sansPoste.c.ecarts[0])).toMatch(/plus ou moins-value de la sortie \(CB ou CK\)/)
-    expect(ouAgir(sansPoste.c.ecarts[0])).toBe('Banque')
+    expect(motifs(sansPoste.c)).toEqual([])
+    expect(sansPoste.c.prixDitsAPart?.map((p) => [p.cle, p.effet])).toEqual([['mouvement:l-prix', 2500]])
+    // Le même crédit l'année d'un retrait seul : aucun prix à encaisser, la valeur vénale est dans l'écriture de la sortie.
+    const retrait = sortie({ id: 's-5', immobilisation_id: 'i-ordi', nature: 'retrait', date_sortie: '2026-07-01', prix: 2500 })
+    const sansPrix = concorder(2026, [ORDINATEUR], [retrait], [...ecriteDeLaSortie(retrait, ORDINATEUR), ...ecritureDuCredit(prix)], { releve: [prix] })
+    expect(motifs(sansPrix.c)).toEqual([['mouvement:l-prix', 'prix_de_cession_encaisse', 0, 2500]])
+    expect(sansPrix.c).not.toHaveProperty('prixDitsAPart')
+    expect(phraseDeLEcart(sansPrix.c.ecarts[0])).toMatch(/plus ou moins-value de la sortie \(CB ou CK\)\. Il ne se range en « prix de cession encaissé » que dans la limite/)
+    expect(ouAgir(sansPrix.c.ecarts[0])).toBe('Banque')
     const enRecette = credit({ categorie_id: 'c-cession-recette' })
     const deuxFois = concorder(2026, [ORDINATEUR], [cession], [...ecriteDeLaSortie(cession, ORDINATEUR), ...ecritureDuCredit(enRecette)], { releve: [enRecette] })
     expect(deuxFois.d.totalRecettes).toBe(2500)

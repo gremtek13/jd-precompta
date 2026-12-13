@@ -367,6 +367,8 @@ describe('le rangement des contrôles existants', () => {
       'sorties-a-reprendre',
       // SORTIE2Q1-Q2 (A) (08/12/2026) : l'exonération de l'article 151 septies proposée mais non retenue.
       'exonerations-non-retenues',
+      // CONC-SORTIE-Q1 (A) (13/12/2026) : le prix d'une cession encaissé au relevé, rangé à part ou au-delà des prix de l'exercice.
+      'prix-de-cession-encaisses', 'prix-de-cession-au-dela',
       // Conception 65 (04/12/2026) : un véhicule aux frais réels refusé ou à saisir.
       'vehicules-au-reel-a-reprendre',
     ],

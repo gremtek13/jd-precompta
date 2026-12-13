@@ -241,3 +241,46 @@ retenir la validation) ; le cadre II imprimé sur la 2035-SD (`lib/gabarit2035SD
 `plusEtMoinsValues.cadreII`, pas placées) ; la revue analytique, la situation intermédiaire, l'estimation, `dotationsDuRegistre`
 et l'assistant, qui ne lisent pas les sorties (la revue est l'exception comptée qui retient la levée) ; le bloc de `rls.sql` et de
 `restauration.sql`, à rejouer sur une réplique.
+
+## 9. Le prix de cession encaissé au relevé : un classement à lui (CONC-SORTIE-Q1 (A), 13/12/2026)
+
+**La décision du cabinet (12/12/2026)** : « (A) Un classement à lui : « prix de cession encaissé », ni recette ni exclusion, accepté
+jusqu'au total des prix des cessions de l'exercice ». En trésorerie, l'écriture de la sortie ne porte pas le prix (SORTIE3-Q3) : il
+entre par le crédit du relevé classé au 757 sous une catégorie sans poste. La 2035 le laisse hors de AA (2035-A, ligne 6 : le prix de
+cession est exclu des recettes), la plus ou moins-value le porte en CB ou CK ; mais ce chemin retenait la validation deux fois,
+`exclusions-2035` (`mouvementsSansPoste`) et la concordance (`prix_de_cession_encaisse`).
+
+**Sans migration.** Rien en base ne juge le poste d'une catégorie : `valider_exercice` (dernier corps, `codes_des_clients`) ne lit ni la
+2035 ni les postes, et aucune fonction ne lit le 757 hors des deux migrations de la sortie (`ecritures_des_sorties`,
+`sorties_a_la_validation`). La retenue d'aujourd'hui est tout entière dans les moteurs, qui lisent déjà les sorties en dernier
+paramètre obligatoire : le classement s'y calcule (`lib/prixDeCessionEncaisse.ts`, pur, en centimes entiers).
+
+**La règle.** Une part du prix est une part du relevé de l'exercice SANS poste, de nature recette, au compte du rôle
+`produits_des_cessions` du plan (757000 par défaut), jamais celle d'une échéance d'emprunt ; son montant est ce que l'écriture du
+mouvement porte au 757 (`montantPoste`, hors taxe sur un dossier assujetti). La limite est la somme des prix des cessions ET des mises
+au rebut datées de l'exercice (un rebut peut se vendre), jamais d'un retrait dans le patrimoine privé : sa valeur vénale est dans
+l'écriture de la sortie, face à l'exploitant, et un crédit au 757 la doublerait. Le classement d'un exercice existe quand cette limite
+est positive et qu'une part au moins s'y rapporte ; sinon rien ne change, au caractère près. **Tout ou rien, sur le net** : les parts
+sont acceptées ensemble si leur somme signée (un rejet la diminue) tient entre zéro et la limite ; sinon aucune, et elles gardent la
+retenue d'aujourd'hui sous une phrase qui dit de combien.
+
+**Où elle vit.** La 2035 porte le classement (`prixDeCessionEncaisses`, absent sans lui) et retire les parts acceptées de
+`mouvementsSansPoste` ; ses cases ne bougent pas. La concordance dit à part chaque mouvement dont l'écriture porte exactement le prix
+accepté (`prixDitsAPart`, `effetDesPrixDitsAPart`, la carte le redit sous les sorties) ; une écriture qui dit autre chose reste un écart
+de son motif ; au-delà, `prix_de_cession_au_dela`, qui chiffre l'excédent ; sans aucun prix de l'exercice, `prix_de_cession_encaisse`,
+qui le dit. Les préalables : `prix-de-cession-encaisses`, un avertissement chiffré ; au-delà, le détail de `exclusions-2035`. La Vue
+d'ensemble (en trésorerie, sur des sorties et des ventilations lues en entier) : la même attention, une erreur au-delà, et
+« catégorie sans poste 2035 » ne réclame plus de poste pour un mouvement couvert — « Compléter le poste » le compterait deux fois.
+Clôture nomme l'excédent dans « Mouvements affectés absents du récapitulatif ». L'assistant n'a pas de copie de ces moteurs : rien à
+redéployer.
+
+**Écartées.** Une migration (un poste « prix de cession », une nature de catégorie) : la base ne juge rien de cela, et un poste
+ajouterait une ligne qu'aucune case ne porte. L'acceptation des premiers crédits jusqu'au total : un excédent ne se rattache à aucun
+mouvement en propre, et un prix encaissé deux fois puis rejeté (+1 200, +1 200, −1 200) en retiendrait un à tort — la validation n'est
+retenue que d'un bloc, une correction lève tout. Une cession d'un autre exercice qui couvrirait le crédit : la décision dit « de
+l'exercice » (CONC-SORTIE-Q2).
+
+**Ce qui reste** : le prix encaissé en espèces ou justifié par une pièce de vente au 757 (CONC-SORTIE-Q3), retenus comme hier ; en
+engagement, la 2035 n'est pas produite et la Vue d'ensemble ne classe rien, mais Clôture calcule le classement sur sa 2035 d'affichage
+(un crédit au 757 y double le 757 de l'écriture de la sortie : il n'est plus listé parmi les mouvements absents du récapitulatif) ; un
+sous-compte du 757 (757100) n'est pas le compte du rôle et reste retenu.

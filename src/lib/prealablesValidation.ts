@@ -61,6 +61,9 @@ import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import { anneeDe, formatDate, formatMoney } from './format'
 import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
+import {
+  DANS_BANQUE_LES_RAPPROCHES, MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES, detailDuPrixDeCessionAuDela, detailDuPrixDeCessionEncaisse,
+} from './prixDeCessionEncaisse'
 import { detailDesDoublonsProbables, doublonsProbables, piecesRegleesPourLesDoublons } from './doublonsProbables'
 import { MESSAGE_PIECES_SANS_EMPREINTE, sansEmpreinteDeDepot } from './empreinteDeDepot'
 import {
@@ -1049,7 +1052,12 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
       : `Dont ${accorder(partsNonPartagees.length, 'pièce dont la part personnelle ne se partage pas', 'pièces dont la part personnelle ne se partage pas')} (${partsNonPartagees.slice(0, 6).map((p) => `${p.piece.date_piece ? formatDate(p.piece.date_piece) : 'sans date'}, ${p.piece.montant_ttc === null || p.piece.montant_ttc === undefined ? 'sans montant' : formatMoney(p.piece.montant_ttc)}`).join(' ; ')}${partsNonPartagees.length > 6 ? ' ; …' : ''}) : la reprendre dans la fiche de la pièce, sous « Part non déductible ».`
     const detailDeLaCaisse = recettesDeCaisseExclues === 0 ? null
       : `Dont ${accorder(recettesDeCaisseExclues, 'recette de caisse', 'recettes de caisse')} : la carte « Recettes de caisse absentes du récapitulatif » ci-dessus les nomme.`
-    const detailDesExclusions = [detailDeLaCaisse, detailDesParts].filter((x): x is string => x !== null).join(' ')
+    // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ (CONC-SORTIE-Q1 (A) ; lib/prixDeCessionEncaisse.ts) : dans la limite des prix des
+    // cessions de l'exercice, la 2035 le range à part — hors de `mouvementsSansPoste`, il ne retient plus la validation et se dit plus
+    // bas ; au-delà, ses mouvements y restent, comptés ici, et le détail dit de combien. Sans classement, le préalable d'hier.
+    const prixDeCession = d.declaration.prixDeCessionEncaisses
+    const detailDuPrix = prixDeCession?.etat === 'au_dela' ? detailDuPrixDeCessionAuDela(prixDeCession) : null
+    const detailDesExclusions = [detailDeLaCaisse, detailDesParts, detailDuPrix].filter((x): x is string => x !== null).join(' ')
     bloque({
       id: 'exclusions-2035',
       nb: e.sansPoste.length + e.sansMontant.length + e.mouvementsSansPoste.length + e.mouvementsHorsResultat.length + e.fraisSansPoste.length
@@ -1060,6 +1068,12 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
         : "pièce[s], mouvement[s] ou recette[s] en espèces de la caisse que la 2035 ne compte pas (sans poste, sans montant, un compte sorti des comptes de résultat, les frais d'un mouvement d'encaissements sans poste, ou une recette de caisse dont la catégorie n'a pas de poste ou n'est plus un produit) : les compléter avant la validation — une recette de caisse sous une catégorie qui n'est plus un produit se retire et se saisit de nouveau.",
       ...(detailDesExclusions === '' ? {} : { detail: detailDesExclusions }),
     })
+    if (prixDeCession?.etat === 'acceptes') {
+      prealables.push({
+        id: 'prix-de-cession-encaisses', nb: prixDeCession.parts.length, cible: 'banque', bloquant: false,
+        message: MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES, detail: `${detailDuPrixDeCessionEncaisse(prixDeCession)} ${DANS_BANQUE_LES_RAPPROCHES}`,
+      })
+    }
     // Un poste qu'aucune case ne porte : son montant est compté, et n'apparaît nulle part sur le formulaire — la 2035
     // validée serait fausse de ce montant, et ses totaux aussi. Une recette sous un libellé de dépense (ou l'inverse) en
     // est : la case de ce libellé la refuse, et la ligne se corrige par le poste de sa catégorie, ou en changeant de
@@ -1772,6 +1786,9 @@ export const POINTS_DE_LA_CHECKLIST_ECARTES: Readonly<Record<string, string>> = 
   // Étape C9b : le mouvement précède l'ouverture du dossier, donc tout exercice que l'application valide ; ses espèces sont
   // dans les comptes repris, et sa fiche le retire de la caisse.
   'caisse-mouvements-avant-ouverture': "le mouvement précède l'ouverture du dossier : il n'appartient à aucun exercice que l'application valide, et la Vue d'ensemble le dit jusqu'à ce que sa fiche le retire de la caisse",
+  // CONC-SORTIE-Q1 (A) : ses mouvements restent sans poste pour la 2035 — comptés sous « exclusions-2035 », dont le détail dit de
+  // combien le total est dépassé, et sous « concordance » (`prix_de_cession_au_dela`).
+  'prix-de-cession-au-dela': "ses mouvements restent sans poste pour la 2035 : refusés sous « exclusions-2035 », dont le détail dit de combien les prix des cessions de l'exercice sont dépassés, et sous « concordance »",
 }
 
 // LES CARTES DE CLÔTURE QUI DISENT CE QUE LA 2035 OU SES SOURCES ONT DE FAUX, et ce que la validation en fait. Une fois

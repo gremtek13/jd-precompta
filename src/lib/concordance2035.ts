@@ -71,9 +71,12 @@ import type { EcritureBrouillon } from './types'
 // nommé par le bien et le jour, qui envoie à l'onglet Immobilisations, où l'écriture se passe. Une dotation du 31 décembre écrite
 // l'année de la sortie ou après est un écart à elle (`dotation_apres_la_sortie`).
 // EN TRÉSORERIE, LE PRIX D'UNE CESSION OU D'UN REBUT n'est pas dans l'écriture de la sortie : il entre au crédit du relevé, classé au
-// 757 (SORTIE3-Q3). La 2035 ne le compte pas en recette (il est dans la plus-value) : classé sous une catégorie sans poste, il reste
-// un écart nommé (`prix_de_cession_encaisse`) — ni la 2035 ni la validation ne le rangent encore à part, une question au cabinet ;
-// sous une catégorie qui a un poste, la 2035 le compterait deux fois, en recette et dans la plus-value (`prix_de_cession_en_recette`).
+// 757 (SORTIE3-Q3). La 2035 ne le compte pas en recette (il est dans la plus-value) : classé sous une catégorie sans poste, il est
+// RANGÉ À PART dans la limite des prix des cessions de l'exercice (CONC-SORTIE-Q1 (A), lib/prixDeCessionEncaisse.ts, la 2035 portant
+// le classement) — DIT à part (`prixDitsAPart`), comme une sortie à jour, quand l'écriture du mouvement porte au 757 exactement ce que
+// le classement accepte ; au-delà du total, un écart nommé (`prix_de_cession_au_dela`) qui dit de combien ; sans aucun prix de
+// l'exercice pour le couvrir, un écart nommé (`prix_de_cession_encaisse`). Sous une catégorie qui a un poste, la 2035 le compterait
+// deux fois, en recette et dans la plus-value (`prix_de_cession_en_recette`).
 // LA 2035 D'ENGAGEMENT n'est pas produite, la concordance non plus : le 462 n'y entre pas.
 //
 // CE QUI N'EST PAS UN ÉCART, PAR CONSTRUCTION : la CSG déductible (case BV). La CSG-CRDS passe entière au
@@ -147,8 +150,10 @@ export type MotifEcart =
   | 'sortie_refusee'
   // Une dotation du 31 décembre d'un bien sorti du registre, l'année de sa sortie ou après : la 2035 ne la compte plus.
   | 'dotation_apres_la_sortie'
-  // Le prix d'une cession encaissé au relevé et classé au 757 (trésorerie) : la 2035 ne le compte pas en recette.
+  // Le prix d'une cession encaissé au relevé et classé au 757 (trésorerie), que la 2035 ne compte pas en recette : sans aucun prix
+  // des cessions de l'exercice pour le couvrir (`prix_de_cession_encaisse`), ou au-delà de leur total (`prix_de_cession_au_dela`).
   | 'prix_de_cession_encaisse'
+  | 'prix_de_cession_au_dela'
   // ... la 2035 le compte en recette : deux fois, avec la plus-value.
   | 'prix_de_cession_en_recette'
   // Les deux, mais pas le même montant.
@@ -182,6 +187,9 @@ export interface EcartDeSource {
   // Les exercices d'une écriture qui manque à celui-ci, quand elle existe ailleurs.
   autresExercices: number[]
   motif: MotifEcart
+  // Pour un prix de cession encaissé au-delà des prix de l'exercice (`prix_de_cession_au_dela`) : le net encaissé au compte des prix
+  // sans poste et le total des prix des cessions de l'exercice, en euros. Absent pour tout autre motif.
+  prixDeCession?: { encaisse: number; totalDesPrix: number }
 }
 
 export interface TotauxResultat {
@@ -208,9 +216,23 @@ export interface Concordance2035 {
   // en plus des lignes de la 2035 (la valeur vénale d'un retrait moins la valeur nette), que la 2035 porte en CB ou CK. PRÉSENTES
   // SEULEMENT QUAND LA CONCORDANCE A REÇU LES SORTIES (`lues`), vides comprises ; ABSENTES sinon : la concordance d'hier.
   sortiesDitesAPart?: SortieDiteAPart[]
+  // LES PRIX DE CESSION ENCAISSÉS AU RELEVÉ, RANGÉS À PART (CONC-SORTIE-Q1 (A)) : chaque mouvement dont l'écriture porte au compte
+  // des prix exactement ce que le classement de l'exercice accepte, en plus de ce que la 2035 compte. PRÉSENTS SEULEMENT QUAND LA 2035
+  // PORTE UN CLASSEMENT ACCEPTÉ (`prixDeCessionEncaisses`, état `acceptes`) ; ABSENTS sinon : la concordance d'hier, à la clé près.
+  prixDitsAPart?: PrixDitAPart[]
   // Vrai quand aucune source ne diffère, HORS DES ÉCARTS DÉCLARÉS : les deux résultats ne s'écartent alors que de la CSG
   // déductible et de ce que l'expert a déclaré.
   concorde: boolean
+}
+
+export interface PrixDitAPart {
+  cle: string
+  ligneId: string
+  // Le libellé de l'écriture du mouvement (« Crédit du relevé du … »), jamais celui de la banque, qui nomme qui a payé.
+  libelle: string
+  date: string
+  // Ce que l'écriture porte au résultat en plus des lignes de la 2035, en euros : le prix encaissé.
+  effet: number
 }
 
 export interface SortieDiteAPart {
@@ -525,6 +547,17 @@ export function concordance2035(
     }
   }
   const produits = lues?.comptes.produits ?? null
+  // LE PRIX DE CESSION ENCAISSÉ (CONC-SORTIE-Q1 (A)) : le classement que la 2035 porte, par mouvement — accepté, ce que chaque compte
+  // doit porter en plus de la 2035 ; au-delà du total, les mouvements dont l'écart se nomme ainsi.
+  const prixDeCession = declaration.prixDeCessionEncaisses ?? null
+  const prixAcceptes = new Map<string, Map<string, number>>()
+  const prixAuDela = new Set<string>()
+  for (const p of prixDeCession?.parts ?? []) {
+    if (prixDeCession?.etat === 'au_dela') { prixAuDela.add(p.ligne.id); continue }
+    const parCompte = prixAcceptes.get(p.ligne.id) ?? new Map<string, number>()
+    if (p.compte !== null) parCompte.set(p.compte, (parCompte.get(p.compte) ?? 0) + Math.round(p.montantPoste * 100))
+    prixAcceptes.set(p.ligne.id, parCompte)
+  }
 
   const exclusions = declaration.exclusions
   const piecesSansDate = new Set(exclusions.sansDate.map((p) => p.id))
@@ -540,6 +573,7 @@ export function concordance2035(
   const ecarts: EcartDeSource[] = []
   const ecartsDeclares: EcartDeSource[] = []
   const sortiesDitesAPart: SortieDiteAPart[] = []
+  const prixDitsAPart: PrixDitAPart[] = []
   for (const [cle, g] of groupes) {
     const declare = new Map([...g.declaration].filter(([, v]) => v !== 0))
     const ecrit = new Map([...g.ecritures].filter(([, v]) => v !== 0))
@@ -585,6 +619,22 @@ export function concordance2035(
       })
       continue
     }
+    // LE PRIX D'UNE CESSION, ACCEPTÉ : compte par compte, ce que la 2035 compte et le prix font exactement ce qui est écrit. Dit à
+    // part, jamais un écart ; une écriture qui dit autre chose reste un écart, de son motif.
+    const prixDuMouvement = g.reference.type === 'mouvement' ? prixAcceptes.get(g.reference.id) : undefined
+    if (prixDuMouvement !== undefined) {
+      const aJour = [...new Set<string | null>([...comptes, ...prixDuMouvement.keys()])]
+        .every((compte) => compte !== null && (declare.get(compte) ?? 0) + (prixDuMouvement.get(compte) ?? 0) === (ecrit.get(compte) ?? 0))
+      if (aJour) {
+        const effet = [...prixDuMouvement.values()].reduce((t, v) => t + v, 0)
+        if (effet !== 0) {
+          prixDitsAPart.push({
+            cle, ligneId: g.reference.id, libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? '', effet: effet / 100,
+          })
+        }
+        continue
+      }
+    }
     const concorde = [...comptes].every((compte) => (declare.get(compte) ?? 0) === (compte === null ? 0 : ecrit.get(compte) ?? 0))
     if (concorde) continue
     // UN ÉCART DÉCLARÉ : compte par compte, ce que la 2035 compte et ce que l'expert a mis hors d'elle font exactement ce qui
@@ -616,7 +666,7 @@ export function concordance2035(
     const motif = ecritureDHier ? 'part_personnelle_a_regenerer' : motifDeLEcart({
       g, cle, declare, ecrit, totalDeclare, totalEcrit, autresExercices,
       contexte, piecesSansDate, piecesSansPoste, piecesSansMontant, mouvementsSansPoste, mouvementsHorsResultat, fraisSansPoste,
-      recettesDeCaisseSansPoste, piecesSansAucunPaiement, piecesPartNonPartagee, produits,
+      recettesDeCaisseSansPoste, piecesSansAucunPaiement, piecesPartNonPartagee, produits, prixAcceptes, prixAuDela,
       bienSorti: (id: string) => { const s = sortieParBien.get(id); return s !== undefined && s.date_sortie <= `${annee}-12-31` },
     })
     const identite = g.source ? libelleDeSource(g.source)
@@ -626,6 +676,9 @@ export function concordance2035(
       declaration: totalDeclare / 100, ecritures: totalEcrit / 100,
       comptesDeclaration: [...declare.keys()], comptesEcritures: [...ecrit.keys()],
       autresExercices, motif,
+      ...(motif === 'prix_de_cession_au_dela' && prixDeCession !== null
+        ? { prixDeCession: { encaisse: prixDeCession.encaisseCentimes / 100, totalDesPrix: prixDeCession.totalDesPrixCentimes / 100 } }
+        : {}),
     })
   }
 
@@ -642,6 +695,9 @@ export function concordance2035(
     ecarts,
     ...(horsDeLa2035 !== undefined ? { ecartsDeclares } : {}),
     ...(lues ? { sortiesDitesAPart: sortiesDitesAPart.sort((a, b) => a.date.localeCompare(b.date) || a.cle.localeCompare(b.cle)) } : {}),
+    ...(prixDeCession?.etat === 'acceptes'
+      ? { prixDitsAPart: prixDitsAPart.sort((a, b) => a.date.localeCompare(b.date) || a.cle.localeCompare(b.cle)) }
+      : {}),
     concorde: ecarts.length === 0,
   }
 }
@@ -660,6 +716,20 @@ export function effetDesSortiesDitesAPart(c: Pick<Concordance2035, 'sortiesDites
   if (dites.length === 0) return null
   return { sorties: dites.length, resultat: dites.reduce((t, s) => t + Math.round(s.effet * 100), 0) / 100 }
 }
+
+/**
+ * Ce que les prix de cession rangés à part font au résultat des écritures (CONC-SORTIE-Q1 (A)) : leur nombre et la somme de leurs
+ * effets, en euros (positif : les écritures sont au-dessus de la 2035). Nul quand la concordance n'en a pas.
+ */
+export function effetDesPrixDitsAPart(c: Pick<Concordance2035, 'prixDitsAPart'>): { mouvements: number; resultat: number } | null {
+  const dits = c.prixDitsAPart ?? []
+  if (dits.length === 0) return null
+  return { mouvements: dits.length, resultat: dits.reduce((t, p) => t + Math.round(p.effet * 100), 0) / 100 }
+}
+
+/** Ce que la carte de la concordance dit sous les prix de cession rangés à part. */
+export const PHRASE_DES_PRIX_DITS_A_PART =
+  'Le prix d’une cession encaissé au relevé, rangé en « prix de cession encaissé » dans la limite des prix des cessions de l’exercice : la 2035 ne le compte ni en recette ni en exclusion, la plus ou moins-value de la sortie le porte (CB ou CK). Ce n’est pas un écart : il sépare les deux résultats par construction.'
 
 /**
  * Ce que les écarts déclarés font au résultat (EL-Q6 (A)) : le nombre d'écritures libres en cause — une écriture et son
@@ -693,6 +763,9 @@ function motifDeLEcart(x: {
   piecesPartNonPartagee: ReadonlySet<string>
   // Le compte du plan où s'écrit le prix d'une cession (757) ; nul, les sorties absentes ou le plan sans lui.
   produits: string | null
+  // Les mouvements dont le prix de cession est accepté par le classement de l'exercice, et ceux qu'il ne couvre plus (au-delà).
+  prixAcceptes: ReadonlyMap<string, unknown>
+  prixAuDela: ReadonlySet<string>
   // Vrai pour un bien sorti du registre au plus tard le 31 décembre de l'exercice.
   bienSorti: (id: string) => boolean
 }): MotifEcart {
@@ -700,8 +773,11 @@ function motifDeLEcart(x: {
   // UNE DOTATION D'UN BIEN SORTI, que la 2035 ne compte plus : l'écriture de la sortie porte la dotation jusqu'à la veille.
   if (g.reference.type === 'bien' && declare.size === 0 && x.bienSorti(g.reference.id)) return 'dotation_apres_la_sortie'
   // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, au 757, que la 2035 ne compte pas : il est dans la plus ou moins-value.
+  // Accepté par le classement de l'exercice, une écriture qui ne porte pas ce qu'il dit n'est pas « le prix » : son motif est le sien.
   if (g.reference.type === 'mouvement' && declare.size === 0 && x.produits !== null && ecrit.size > 0
-    && [...ecrit.keys()].every((c) => c === x.produits)) return 'prix_de_cession_encaisse'
+    && [...ecrit.keys()].every((c) => c === x.produits) && !x.prixAcceptes.has(g.reference.id)) {
+    return x.prixAuDela.has(g.reference.id) ? 'prix_de_cession_au_dela' : 'prix_de_cession_encaisse'
+  }
   // UNE RECETTE DE CAISSE, avant les motifs d'une pièce : son écriture ne se régénère pas, elle s'écrit avec l'opération.
   // Écrite et sans poste dans la 2035 : c'est la catégorie qui se règle, comme pour un mouvement. Sinon, à reprendre.
   if (g.source?.type === 'caisse' || g.reference.type === 'caisse') {
@@ -790,7 +866,8 @@ export const LIBELLES_MOTIFS: Readonly<Record<MotifEcart, string>> = {
   sortie_a_reecrire: 'sortie d’un bien à réécrire',
   sortie_refusee: 'sortie d’un bien qui ne s’écrit pas',
   dotation_apres_la_sortie: 'dotation d’un bien sorti',
-  prix_de_cession_encaisse: 'prix de cession encaissé',
+  prix_de_cession_encaisse: 'prix de cession encaissé sans sortie de l’exercice',
+  prix_de_cession_au_dela: 'prix de cession encaissé au-delà des prix de l’exercice',
   prix_de_cession_en_recette: 'prix de cession compté en recette',
   montant_different: 'montant différent',
   compte_different: 'compte différent',
@@ -867,7 +944,14 @@ export function phraseDeLEcart(e: EcartDeSource): string {
     case 'dotation_apres_la_sortie':
       return `Une dotation du 31 décembre de ce bien (${formatMoney(Math.abs(e.ecritures))}), que la 2035 ne compte plus : il est sorti du registre, l’écriture de la sortie porte la dotation de son année jusqu’à la veille, et aucune ne court après. À retirer.`
     case 'prix_de_cession_encaisse':
-      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). La validation ne sait pas encore le ranger à part : il la retient, comme une catégorie sans poste.`
+      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). Il ne se range en « prix de cession encaissé » que dans la limite des prix des cessions et des mises au rebut de l’exercice, et aucune sortie de l’exercice n’en porte — une sortie qui manque au registre, ou d’un autre exercice : il retient la validation, comme une catégorie sans poste.`
+    case 'prix_de_cession_au_dela': {
+      const p = e.prixDeCession
+      const ecart = p === undefined ? '' : p.encaisse < 0
+        ? ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font un net de ${formatMoney(p.encaisse)} pour ${formatMoney(p.totalDesPrix)} de prix des cessions et des mises au rebut de l’exercice.`
+        : ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font ${formatMoney(p.encaisse)} pour ${formatMoney(p.totalDesPrix)} de prix des cessions et des mises au rebut de l’exercice : ${formatMoney((Math.round(p.encaisse * 100) - Math.round(p.totalDesPrix * 100)) / 100)} de trop.`
+      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) ne se range en « prix de cession encaissé » que dans la limite des prix des cessions de l’exercice.${ecart} Tant que le registre ou le classement n’est pas corrigé — le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession —, il retient la validation, comme une catégorie sans poste.`
+    }
     case 'prix_de_cession_en_recette':
       return `Le prix d’une cession, écrit au ${comptes(e.comptesDeclaration)}, compte en recette dans la 2035 (${formatMoney(Math.abs(e.declaration))}) alors qu’il est déjà dans la plus ou moins-value de la sortie (CB ou CK) : deux fois. Sa catégorie ne doit pas porter de poste de recette.`
     case 'montant_different':
@@ -923,7 +1007,7 @@ export function ouAgir(e: EcartDeSource): string {
   if (e.motif === 'sortie_a_ecrire' || e.motif === 'sortie_a_reecrire' || e.motif === 'sortie_refusee' || e.motif === 'dotation_apres_la_sortie') {
     return 'Immobilisations'
   }
-  if (e.motif === 'prix_de_cession_encaisse' || e.motif === 'prix_de_cession_en_recette') return 'Banque'
+  if (e.motif === 'prix_de_cession_encaisse' || e.motif === 'prix_de_cession_au_dela' || e.motif === 'prix_de_cession_en_recette') return 'Banque'
   if (e.motif === 'ecriture_libre_hors_2035' || e.reference.type === 'libre') return 'Écritures — Écritures de l’expert-comptable'
   switch (e.source?.type ?? e.reference.type) {
     case 'piece':

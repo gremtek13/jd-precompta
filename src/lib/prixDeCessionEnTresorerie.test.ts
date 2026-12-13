@@ -3,7 +3,9 @@ import { ecritureDuMouvement } from './affectationBanque'
 import { regleDuCompte } from './bilan'
 import { valeursDesCases } from './cases2035'
 import { refusCompteDeBilanAuPlan } from './compteDeBilan'
-import { concordance2035, effetDesSortiesDitesAPart, ouAgir, phraseDeLEcart, sortiesDeLaConcordance } from './concordance2035'
+import {
+  concordance2035, effetDesPrixDitsAPart, effetDesSortiesDitesAPart, ouAgir, phraseDeLEcart, sortiesDeLaConcordance,
+} from './concordance2035'
 import { calculerDeclaration2035 } from './declaration2035'
 import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
@@ -37,15 +39,17 @@ import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacture
 // (CH, à la veille) ; valeur nette 583,33 € ; plus-value 616,67 €, à court terme en entier (moins que les amortissements, BOI-BNC-
 // BASE-30-20, § 90 et § 100), en CB. Le prix n'est pas une recette (2035-A, ligne 6 exclue) : AA reste nul.
 //
-// CE QUE LE TEST ÉTABLIT, l'état au 10/12/2026 :
+// CE QUE LE TEST ÉTABLIT, l'état au 13/12/2026 :
 // - le chemin prévu (le crédit classé au 757 par une catégorie sans poste) donne une 2035 juste, des écritures justes (le 757
-//   porte le prix, le 657 la valeur nette : 1 200 − 583,33 − 416,67 = 200 € au résultat des deux côtés), aucun 462 — mais il
-//   RETIENT la validation deux fois, `exclusions-2035` et `concordance` (`prix_de_cession_encaisse`) : CONC-SORTIE-Q1, au cabinet ;
+//   porte le prix, le 657 la valeur nette : 1 200 − 583,33 − 416,67 = 200 € au résultat des deux côtés), aucun 462 ; depuis
+//   CONC-SORTIE-Q1 (A) (12/12/2026, lib/prixDeCessionEncaisse.ts), il est RANGÉ À PART dans la limite des prix des cessions de
+//   l'exercice — ni recette ni exclusion, dit sous la concordance et avant la validation, qu'il ne retient plus ; au-delà du total,
+//   ou sans prix de l'exercice pour le couvrir, il la retient comme hier, sous une phrase qui dit pourquoi ;
 // - le crédit rangé en recette ordinaire (706, « Recettes ») compte le prix deux fois, en AA et en CB, et rien ne le dit ;
 // - au 757 sous un poste de recette : la concordance le nomme (`prix_de_cession_en_recette`) ;
 // - au 462 par « compte de bilan » : accepté en trésorerie, la 2035 et la validation passent, mais le 462 reste créditeur de
 //   1 200 € (« autres dettes » au bilan, reporté au 01/01/2027) et le prix manque au résultat des écritures — rien ne le dit.
-// Quand CONC-SORTIE-Q1 sera tranchée, les attentes du premier cas changent avec elle.
+// PRIXC-Q1 et PRIXC-Q2 restent au cabinet : leurs attentes changeront avec leur réponse.
 
 const PLAN: PlanComptable = { ...PLAN_PAR_DEFAUT, valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' }
 const MODELE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
@@ -108,30 +112,39 @@ const REPRISE = [
   reprise('an3', '101000', 'Capital individuel', 'credit', 1000),
 ]
 const OUVERTURE = '2026-01-01'
-// Le relevé de 2026, contrôlé : de 0 au 1er janvier à 1 200 € au 31 décembre.
-const RELEVE: ControleReleveBancaire = {
-  id: 'r-2026', dossier_id: 'd1', compte_bancaire_id: 'cb-essai', source_fichier: null, solde_initial: 0, solde_final: 1200, somme_mouvements: 1200,
-  ecart: 0, coherent: true, periode_debut: '2026-01-01', periode_fin: '2026-12-31', created_at: '2027-01-05T00:00:00Z',
+// Le relevé de 2026, contrôlé : de 0 au 1er janvier à la somme de ses mouvements au 31 décembre (1 200 € pour un seul crédit).
+const releve = (lignes: readonly LigneBancaire[]): ControleReleveBancaire => {
+  const somme = lignes.reduce((t, l) => t + Math.round(l.montant * 100), 0) / 100
+  return {
+    id: 'r-2026', dossier_id: 'd1', compte_bancaire_id: 'cb-essai', source_fichier: null, solde_initial: 0, solde_final: somme, somme_mouvements: somme,
+    ecart: 0, coherent: true, periode_debut: '2026-01-01', periode_fin: '2026-12-31', created_at: '2027-01-05T00:00:00Z',
+  }
 }
 
-/** Le dossier de 2026, le crédit classé comme le cabinet l'a fait : la 2035, la concordance et les préalables de la validation. */
-function dossier(prix: LigneBancaire, compteDuCredit: string) {
-  const lignes = [prix]
-  const ecritures = [...ecritureEcriteDeLaSortie(), ...ecritureDuCredit(prix, compteDuCredit)]
+/** La 2035 et la concordance d'un exercice, les crédits classés comme le cabinet l'a fait, leurs écritures au compte dit. */
+function calculs(annee: number, lignes: readonly LigneBancaire[], compteDuCredit: string) {
+  const ecritures = [...ecritureEcriteDeLaSortie(), ...lignes.flatMap((l) => ecritureDuCredit(l, compteDuCredit))]
   const declaration = calculerDeclaration2035(
-    2026, [], CATEGORIES, [ORDINATEUR], [], [], false, paiementsDesPieces(lignes, [], [], []), partsDuReleve(lignes, CATEGORIES, [], false), [], PLAN,
+    annee, [], CATEGORIES, [ORDINATEUR], [], [], false, paiementsDesPieces([...lignes], [], [], []), partsDuReleve(lignes, CATEGORIES, [], false), [], PLAN,
     ventesFactureesVides('d1'), { etat: 'sans_bascule' }, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, SORTIES, VEHICULES_AU_REEL_ABSENTS,
   )
   const concordance = concordance2035(
     declaration, ecritures, { piecesValidees: new Set(), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
     OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN),
   )
+  return { ecritures, declaration, concordance }
+}
+
+/** Le dossier de 2026 : la 2035, la concordance et les préalables de la validation. */
+function dossier(prix: LigneBancaire | readonly LigneBancaire[], compteDuCredit: string) {
+  const lignes: readonly LigneBancaire[] = Array.isArray(prix) ? prix : [prix]
+  const { ecritures, declaration, concordance } = calculs(2026, lignes, compteDuCredit)
   const donnees: DonneesDeValidation = {
     annee: 2026, anneeCourante: 2027, aujourdHui: '2027-03-15', modele: MODELE, assujettiTva: false,
     anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' },
-    piecesValidees: [], piecesAValider: [], categories: CATEGORIES, immobilisations: [ORDINATEUR], natures: [NATURE], ecritures, lignes,
+    piecesValidees: [], piecesAValider: [], categories: CATEGORIES, immobilisations: [ORDINATEUR], natures: [NATURE], ecritures, lignes: [...lignes],
     ventilations: [], reglements: [], encaissees: [], cotisations: [], vehicules: [], emprunts: [], aNouveaux: REPRISE, soldesReportes: [],
-    declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [RELEVE],
+    declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [releve(lignes)],
     doublonsTexte: [], facturesEmises: [], transmissions: [], facturesSources: SANS_FACTURE_SOURCE, piecesCitees: AUCUNE_PIECE_CITEE,
     etatsDesVentes: { etat: 'sans_objet' }, ventesDeLaChecklist: { etat: 'sans_objet' }, operationsDeCaisse: OPERATIONS_DE_CAISSE_ABSENTES,
     champsBnc: { etat: 'non_exportes' }, saisies2035: AUCUNE_SAISIE_2035, inventaire: INVENTAIRE_SANS_OBJET, conservation: AUCUNE_CONSERVATION,
@@ -144,6 +157,8 @@ function dossier(prix: LigneBancaire, compteDuCredit: string) {
 }
 
 const bloquants = (etat: ReturnType<typeof prealablesDeValidation>) => etat.prealables.filter((p) => p.bloquant).map((p) => p.id)
+const avertissements = (etat: ReturnType<typeof prealablesDeValidation>) =>
+  etat.prealables.filter((p) => !p.bloquant).map((p) => [p.id, p.nb, p.message, p.detail])
 // Le solde d'un compte dans les écritures de l'exercice, en centimes, débit positif.
 const solde = (ecritures: readonly EcritureBrouillon[], compte: string) =>
   ecritures.filter((e) => e.compte === compte).reduce((s, e) => s + (e.sens === 'debit' ? 1 : -1) * Math.round(e.montant * 100), 0)
@@ -153,7 +168,7 @@ const PLUS_VALUE = 61667
 const RESULTAT_JUSTE = 200
 
 describe('le prix de cession encaissé au relevé, en trésorerie (conception 63, SORTIE3-Q3)', () => {
-  it('le chemin prévu, au 757 par une catégorie sans poste : la 2035 et les écritures justes, aucun 462 ; la validation retenue (CONC-SORTIE-Q1)', () => {
+  it('le chemin prévu, au 757 par une catégorie sans poste : la 2035 et les écritures justes, aucun 462 ; le prix rangé à part (CONC-SORTIE-Q1 (A))', () => {
     const r = dossier(credit({ categorie_id: 'c-prix' }), '757000')
     // L'écriture de la sortie en trésorerie : la dotation jusqu'à la veille, l'actif soldé, la valeur nette au 657 — ni 462 ni 757.
     expect(r.ecritures.filter((e) => e.sortie_id).map((e) => [e.compte, e.sens, e.montant])).toEqual([
@@ -169,16 +184,70 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     expect(solde(r.ecritures, '462000')).toBe(0)
     expect(r.etat.report?.resultat).toBe(RESULTAT_JUSTE)
     expect(r.etat.report?.soldes.map((x) => [x.compte, x.sens, x.montant])).toEqual([['101000', 'credit', 1200], ['512000', 'debit', 1200]])
-    // La sortie se dit à part (sa valeur nette au 657) ; le prix est un écart nommé, à agir dans Banque, qui dit qu'il retient.
+    // La sortie se dit à part (sa valeur nette au 657), le prix aussi (au 757) : les deux font l'écart des totaux, 1 200 − 583,33.
     expect(effetDesSortiesDitesAPart(r.concordance)).toEqual({ sorties: 1, resultat: -583.33 })
-    expect(r.concordance.ecarts.map((e) => [e.motif, e.declaration, e.ecritures])).toEqual([['prix_de_cession_encaisse', 0, PRIX / 100]])
+    expect(effetDesPrixDitsAPart(r.concordance)).toEqual({ mouvements: 1, resultat: PRIX / 100 })
+    expect(r.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.date, p.effet])).toEqual([['l-prix', '2026-06-10', PRIX / 100]])
+    expect(r.concordance.prixDitsAPart?.[0].libelle).not.toMatch(/ACHETEUR/)
+    expect(r.concordance.ecarts).toEqual([])
+    expect(r.concordance.concorde).toBe(true)
+    // CONC-SORTIE-Q1 (A) : ni recette ni exclusion — le classement accepté, il ne retient plus la validation et se dit avant le clic.
+    expect(r.declaration.exclusions.mouvementsSansPoste).toEqual([])
+    expect(r.declaration.prixDeCessionEncaisses && [r.declaration.prixDeCessionEncaisses.etat, r.declaration.prixDeCessionEncaisses.encaisseCentimes,
+      r.declaration.prixDeCessionEncaisses.totalDesPrixCentimes]).toEqual(['acceptes', PRIX, PRIX])
+    expect(bloquants(r.etat)).toEqual([])
+    expect(avertissements(r.etat)).toEqual([[
+      'prix-de-cession-encaisses', 1,
+      'mouvement du relevé rangé en « prix de cession encaissé » : ni recette ni exclusion de la 2035 — la plus ou moins-value de la sortie le porte (CB ou CK). Dans la limite des prix des cessions de l’exercice, il ne retient pas la validation.',
+      '2026 : 1\u202f200,00\u00a0€ encaissés au 757000, pour 1\u202f200,00\u00a0€ de prix des cessions et des mises au rebut de l’exercice. Dans Banque, filtre « Rapprochés ».',
+    ]])
+    expect(r.etat.validable).toBe(true)
+  })
+
+  it('le prix encaissé en deux crédits : rangés à part ensemble, chacun sous son mouvement', () => {
+    const r = dossier([credit({ categorie_id: 'c-prix', montant: 700 }), credit({ id: 'l-prix-2', date: '2026-07-10', categorie_id: 'c-prix', montant: 500 })], '757000')
+    expect(r.concordance.ecarts).toEqual([])
+    expect(r.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.effet])).toEqual([['l-prix', 700], ['l-prix-2', 500]])
+    expect([r.cases.get('AA'), r.cases.get('CB'), r.cases.get('CP')]).toEqual([0, PLUS_VALUE / 100, RESULTAT_JUSTE])
+    expect(bloquants(r.etat)).toEqual([])
+    expect(avertissements(r.etat).map((a) => [a[0], a[1]])).toEqual([['prix-de-cession-encaisses', 2]])
+  })
+
+  it('au-delà du prix des cessions de l’exercice : aucun crédit n’est rangé, la validation retenue comme hier, la phrase dit de combien', () => {
+    const r = dossier([credit({ categorie_id: 'c-prix' }), credit({ id: 'l-prix-2', date: '2026-06-20', categorie_id: 'c-prix' })], '757000')
+    expect(r.declaration.exclusions.mouvementsSansPoste.map((p) => p.ligne.id)).toEqual(['l-prix', 'l-prix-2'])
+    expect(r.declaration.prixDeCessionEncaisses?.etat).toBe('au_dela')
+    expect(r.concordance).not.toHaveProperty('prixDitsAPart')
+    expect(r.concordance.ecarts.map((e) => [e.reference.id, e.motif, e.prixDeCession])).toEqual([
+      ['l-prix', 'prix_de_cession_au_dela', { encaisse: 2400, totalDesPrix: 1200 }],
+      ['l-prix-2', 'prix_de_cession_au_dela', { encaisse: 2400, totalDesPrix: 1200 }],
+    ])
+    expect(phraseDeLEcart(r.concordance.ecarts[0])).toMatch(/font 2\u202f400,00\u00a0€ pour 1\u202f200,00\u00a0€ de prix des cessions et des mises au rebut de l’exercice : 1\u202f200,00\u00a0€ de trop\. .*il retient la validation/)
     expect(ouAgir(r.concordance.ecarts[0])).toBe('Banque')
-    expect(phraseDeLEcart(r.concordance.ecarts[0])).toMatch(/il la retient, comme une catégorie sans poste/)
-    // ÉTAT AU 10/12/2026 : le chemin prévu retient la validation DEUX FOIS — le mouvement sans poste et l'écart de la concordance.
-    // C'est CONC-SORTIE-Q1 (au cabinet) ; sa réponse changera ces deux attentes.
-    expect(r.declaration.exclusions.mouvementsSansPoste.map((p) => p.ligne.id)).toEqual(['l-prix'])
     expect(bloquants(r.etat)).toEqual(['concordance', 'exclusions-2035'])
-    expect(r.etat.validable).toBe(false)
+    expect(r.etat.prealables.find((p) => p.id === 'exclusions-2035')?.detail).toMatch(/^Dont 2 mouvements de 2026 classés au 757000 sans poste au-delà des prix des cessions de l’exercice : 2\u202f400,00\u00a0€ encaissés, 1\u202f200,00\u00a0€ de trop/)
+    expect(avertissements(r.etat)).toEqual([])
+  })
+
+  it('accepté, mais une écriture qui ne porte pas le prix au 757 : un écart de son motif, jamais « dit à part »', () => {
+    const r = dossier(credit({ categorie_id: 'c-prix' }), '706000')
+    expect(r.declaration.prixDeCessionEncaisses?.etat).toBe('acceptes')
+    expect(r.concordance.prixDitsAPart).toEqual([])
+    expect(r.concordance.ecarts.map((e) => [e.motif, e.declaration, e.ecritures, e.comptesEcritures])).toEqual([['non_comptee', 0, PRIX / 100, ['706000']]])
+    expect(bloquants(r.etat)).toContain('concordance')
+    expect(bloquants(r.etat)).not.toContain('exclusions-2035')
+  })
+
+  it('le prix d’une cession de 2026 encaissé en 2027 : aucun prix de 2027 ne le couvre, retenu sous une phrase qui le dit', () => {
+    const janvier = credit({ id: 'l-prix-2027', date: '2027-01-10', categorie_id: 'c-prix' })
+    const en2026 = calculs(2026, [janvier], '757000')
+    expect(en2026.declaration).not.toHaveProperty('prixDeCessionEncaisses')
+    const en2027 = calculs(2027, [janvier], '757000')
+    expect(en2027.declaration).not.toHaveProperty('prixDeCessionEncaisses')
+    expect(en2027.declaration.exclusions.mouvementsSansPoste.map((p) => p.ligne.id)).toEqual(['l-prix-2027'])
+    expect(en2027.concordance).not.toHaveProperty('prixDitsAPart')
+    expect(en2027.concordance.ecarts.map((e) => [e.motif, e.ecritures])).toEqual([['prix_de_cession_encaisse', PRIX / 100]])
+    expect(phraseDeLEcart(en2027.concordance.ecarts[0])).toMatch(/aucune sortie de l’exercice n’en porte — une sortie qui manque au registre, ou d’un autre exercice : il retient la validation/)
   })
 
   it('le prix rangé en recette ordinaire (706, « Recettes ») : compté deux fois, en AA et en CB, et rien ne le dit', () => {
