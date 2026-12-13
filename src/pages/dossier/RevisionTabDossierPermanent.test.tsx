@@ -49,7 +49,7 @@ vi.mock('../../lib/supabase', async () => {
     const reponse = () => {
       faux.lectures[table] = (faux.lectures[table] ?? 0) + 1
       if (faux.levantes.has(table)) throw new Error('la lecture a levé')
-      if (faux.refusees.has(table)) return { data: null, error: { message: 'permission denied' }, count: null }
+      if (faux.refusees.has(table)) return { data: null, error: { message: 'permission denied', code: '42501' }, count: null }
       const lignes = filtrer(faux.tables[table] ?? [], predicats)
       const plafond = faux.plafonds[table]
       const finReelle = plafond === undefined ? fin + 1 : Math.min(fin + 1, plafond)
@@ -262,7 +262,7 @@ describe('RevisionTab, dossier permanent — rien avant d’avoir lu, rien sur u
     faux.refusees.add('dossier_permanent')
     rendre()
     await attendreLaSection()
-    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
+    expect(within(section()).getByText(/Les entrées du dossier permanent n'ont pas pu être lues en entier \(.*code 42501\)/)).toBeDefined()
     expect(within(section()).getByText(/ne dit rien d’une lecture incomplète/)).toBeDefined()
     expect(within(section()).queryByRole('button')).toBeNull()
     expect(within(section()).queryByText('Lettre de mission')).toBeNull()

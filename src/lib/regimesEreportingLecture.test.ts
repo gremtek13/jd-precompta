@@ -30,7 +30,7 @@ vi.mock('./supabase', async () => {
           eq: (c: string, v: unknown) => { predicats.push(predicatEq(c, v)); return q },
           order: (c: string) => { faux.ordres.push(`${table}.${c}`); return q },
           range: (debut: number, fin: number) => {
-            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes.slice(debut, Math.min(fin + 1, faux.muetApres[table] ?? Infinity))
             return Promise.resolve({ data: rendu, error: null, count: toutes.length })
@@ -95,8 +95,8 @@ describe('lireRegimesEtEcarts', () => {
     const refusee = await lireRegimesEtEcarts(D)
     expect(refusee.regimes.complete).toBe(true)
     expect(refusee.ecarts.complete).toBe(false)
-    expect(refusee.ecarts.motif).toContain('accès refusé')
-    expect(refusee.motif).toContain('accès refusé')
+    expect(refusee.ecarts.motif).toContain('code 42501')
+    expect(refusee.motif).toContain('code 42501')
   })
 
   it('se branche tel quel sur le contenu d’une déclaration : le régime confirmé, l’écart honoré, la lecture partielle dite', async () => {

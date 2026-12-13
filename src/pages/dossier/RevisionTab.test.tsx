@@ -59,7 +59,7 @@ vi.mock('../../lib/supabase', async () => {
     let fin = Number.MAX_SAFE_INTEGER
     const reponse = () => {
       faux.lectures[table] = (faux.lectures[table] ?? 0) + 1
-      if (faux.refusees.has(table)) return { data: null, error: { message: 'permission denied' }, count: null }
+      if (faux.refusees.has(table)) return { data: null, error: { message: 'permission denied', code: '42501' }, count: null }
       const lignes = filtrer(faux.tables[table] ?? [], predicats)
       return { data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }
     }
@@ -283,7 +283,7 @@ describe('RevisionTab — rien avant d’avoir lu, rien sur une lecture partiell
     dossier2025()
     faux.refusees.add('revision_preuves')
     rendre()
-    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*permission denied\)/)).toBeDefined()
+    expect(await screen.findByText(/Les preuves citées par la révision n'ont pas pu être lues en entier \(.*code 42501\)/)).toBeDefined()
     expect(screen.queryByRole('button', { name: /Ouvrir le compte/ })).toBeNull()
     expect(screen.queryByText('à justifier')).toBeNull()
   })

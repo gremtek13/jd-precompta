@@ -40,7 +40,7 @@ type LigneAcces = {
 
 const faux = vi.hoisted(() => ({
   lignes: [] as LigneAcces[],
-  erreurLecture: null as { message: string } | null,
+  erreurLecture: null as { message: string; code: string } | null,
   // Le total que la base annonce, quand il doit mentir : plus grand que ce qu'elle rend, la liste est lue en partie.
   compteAnnonce: null as number | null,
   erreurSuppression: null as { message: string } | null,
@@ -293,10 +293,10 @@ beforeEach(() => {
 
 describe('« Aucun accès » est une affirmation, pas un écran vide', () => {
   it('DIT que la liste n’a pas pu être lue, au lieu d’affirmer qu’il n’y a personne', async () => {
-    faux.erreurLecture = { message: 'JWT expired' }
+    faux.erreurLecture = { message: 'JWT expired', code: 'PGRST301' }
     monter()
 
-    expect(await screen.findByText(/JWT expired/)).toBeTruthy()
+    expect(await screen.findByText(/code PGRST301/)).toBeTruthy()
     expect(screen.getByText(/ne pas en conclure que personne ne l'a/)).toBeTruthy()
     expect(screen.queryAllByText(/Aucun accès client pour ce dossier/)).toHaveLength(0)
     expect(screen.queryAllByRole('checkbox')).toHaveLength(0)
@@ -353,13 +353,13 @@ describe('« Aucun accès » ne se dit qu’une fois la liste revenue', () => {
   })
 
   it('une lecture refusée laisse le refus, pas « Chargement… »', async () => {
-    faux.erreurLecture = { message: 'JWT expired' }
+    faux.erreurLecture = { message: 'JWT expired', code: 'PGRST301' }
     const liberer = retenir()
     monter()
     await laisserPasserUnTour()
     await liberer()
 
-    expect(await screen.findByText(/JWT expired/)).toBeTruthy()
+    expect(await screen.findByText(/code PGRST301/)).toBeTruthy()
     expect(screen.queryAllByText('Chargement…')).toHaveLength(0)
   })
 
@@ -895,9 +895,9 @@ describe('AccesTab — envoyer un lien de réinitialisation au client', () => {
   })
 
   it('aucun bouton sur une liste illisible', async () => {
-    faux.erreurLecture = { message: 'JWT expired' }
+    faux.erreurLecture = { message: 'JWT expired', code: 'PGRST301' }
     monter()
-    expect(await screen.findByText(/JWT expired/)).toBeTruthy()
+    expect(await screen.findByText(/code PGRST301/)).toBeTruthy()
     expect(screen.queryAllByRole('button', { name: LIEN })).toHaveLength(0)
   })
 

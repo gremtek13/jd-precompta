@@ -335,7 +335,8 @@ describe('SuperAdminPage — la consommation de l’assistant', () => {
     faux.tenue = true
     faux.refusConsommations = { message: 'Seul le super-administrateur lit la consommation de l’assistant.', code: '42501' }
     await act(async () => { render(<SuperAdminPage />) })
-    expect(document.body.textContent).toContain('Seul le super-administrateur lit la consommation')
+    // L'écran espace l'insécable avant les deux-points : `\s` la reconnaît.
+    expect(document.body.textContent).toMatch(/lecture interrompue après 0 ligne\s: la base n’a pas rendu la suite de la liste, code 42501/)
   })
 })
 

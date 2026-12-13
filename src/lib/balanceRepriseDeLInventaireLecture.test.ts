@@ -27,7 +27,7 @@ vi.mock('./supabase', async () => {
         const c: Record<string, unknown> = {}
         const executer = () => {
           if (faux.mode === 'leve') return Promise.reject(new Error('réseau coupé'))
-          if (faux.mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé' }, count: null })
+          if (faux.mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé', code: '42501' }, count: null })
           const toutes = filtrer(faux.lignes, faux.sansFiltre ? [] : predicats)
             .sort((a, b) => String(a.date).localeCompare(String(b.date)) || String(a.id).localeCompare(String(b.id)))
           // « muet » : la base annonce tout, mais n'en rend jamais qu'une ligne (un plafond qu'elle ne dit pas).
@@ -82,7 +82,7 @@ describe('lireLaBalanceRepriseDuDossier', () => {
     faux.mode = 'muet'
     expect(await lireLaBalanceRepriseDuDossierSelon('d1', true)).toMatchObject({ dossierId: 'd1', etat: 'incomplete', motif: expect.stringContaining('la balance reprise') })
     faux.mode = 'refus'
-    expect(await lireLaBalanceRepriseDuDossierSelon('d1', true)).toMatchObject({ etat: 'incomplete', motif: expect.stringContaining('accès refusé') })
+    expect(await lireLaBalanceRepriseDuDossierSelon('d1', true)).toMatchObject({ etat: 'incomplete', motif: expect.stringContaining('code 42501') })
     faux.mode = 'leve'
     expect(await lireLaBalanceRepriseDuDossierSelon('d1', true)).toMatchObject({ etat: 'incomplete', motif: expect.stringContaining('réseau coupé') })
   })

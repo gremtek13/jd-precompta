@@ -72,7 +72,7 @@ vi.mock('./supabase', async () => {
           order: () => q,
           range: async (debut: number, fin: number) => {
             faux.tranches++
-            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
+            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes
               .slice(debut, Math.min(fin + 1, debut + faux.plafond, faux.muetApres[table] ?? Infinity))
@@ -229,7 +229,7 @@ describe('lireLesSourcesDesEcrituresDeVente', () => {
       faux.refus = { [table]: 'permission refusée' }
       const l = await lireLesSourcesDesEcrituresDeVente('d1')
       expect(l.etat, table).toBe('incomplete')
-      expect(l.etat === 'incomplete' && l.motif, table).toContain('permission refusée')
+      expect(l.etat === 'incomplete' && l.motif, table).toContain('code 42501')
     }
   })
 
@@ -274,7 +274,7 @@ describe('lireLesEcrituresDesVentes', () => {
     faux.muetApres = {}
     faux.refus = { ecritures_brouillon: 'permission refusée' }
     const refusee = await lireLesEcrituresDesVentes('d1')
-    expect(refusee.etat === 'incomplete' && refusee.motif).toMatch(/^le brouillon : .*permission refusée/)
+    expect(refusee.etat === 'incomplete' && refusee.motif).toMatch(/^le brouillon : .*code 42501/)
     faux.refus = {}
     faux.fuite = { ecritures_brouillon: true }
     expect(await lireLesEcrituresDesVentes('d1')).toEqual({
@@ -357,7 +357,7 @@ describe('les reprises du dossier, dans les deux états de `FACTURES_IMPORTEES_P
     faux.muetApres = {}
     faux.refus = { factures_importees: 'permission refusée' }
     expect(await lireLesSourcesDesEcrituresDeVente('d1'))
-      .toEqual({ dossierId: 'd1', etat: 'incomplete', motif: expect.stringContaining('permission refusée') })
+      .toEqual({ dossierId: 'd1', etat: 'incomplete', motif: expect.stringContaining('code 42501') })
     faux.refus = {}
     faux.fuite = { factures_importees: true }
     expect(await lireLesSourcesDesEcrituresDeVente('d1'))

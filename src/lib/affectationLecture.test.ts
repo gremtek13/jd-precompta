@@ -9,7 +9,7 @@ import { decisionEnVigueur } from './affectationEcran'
 const monde = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   muetApres: {} as Record<string, number>,
-  refus: {} as Record<string, string>,
+  refus: {} as Record<string, { message: string; code: string }>,
   plan: { data: null, error: null } as { data: unknown; error: unknown },
   leve: false,
   demandes: [] as string[],
@@ -31,7 +31,7 @@ vi.mock('./supabase', () => ({
         gte: (c: string, v: string) => { filtres.push((l) => String(l[c]) >= v); return chaine },
         order: () => chaine,
         range: (debut: number, fin: number) => {
-          if (monde.refus[table]) return Promise.resolve({ data: null, error: { message: monde.refus[table] }, count: null })
+          if (monde.refus[table]) return Promise.resolve({ data: null, error: monde.refus[table], count: null })
           const lignes = (monde.tables[table] ?? []).filter((l) => filtres.every((f) => f(l)))
           const rendues = lignes.slice(debut, Math.min(fin + 1, monde.muetApres[table] ?? Infinity))
             .map((l) => (colonnes.length === 0 ? l : Object.fromEntries(colonnes.map((c) => [c, l[c]]))))
@@ -150,9 +150,9 @@ describe('lireLAffectation', () => {
   })
 
   it('une table refusée dit son refus ; le plan refusé, absent, incomplet ou qui lève : incomplet, jamais un compte par défaut', async () => {
-    monde.refus.ecritures_brouillon = 'column affectation_id does not exist'
+    monde.refus.ecritures_brouillon = { message: 'column affectation_id does not exist', code: '42703' }
     const refus = await lireLAffectation('d1', 2026)
-    expect(refus.etat === 'incomplete' && refus.motif).toContain('column affectation_id does not exist')
+    expect(refus.etat === 'incomplete' && refus.motif).toContain('code 42703')
     poser()
     monde.plan = { data: null, error: { message: 'permission denied' } }
     const plan = await lireLAffectation('d1', 2026)

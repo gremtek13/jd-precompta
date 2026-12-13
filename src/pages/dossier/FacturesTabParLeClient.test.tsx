@@ -90,7 +90,7 @@ vi.mock('../../lib/supabase', async () => {
             if (table === 'memberships') {
               if (faux.acces === 'leve') return Promise.reject(new Error('réseau coupé')).then(suite, echec)
               if (faux.acces === 'refus') {
-                return Promise.resolve({ data: null, error: { message: 'accès refusé' }, count: null }).then(suite, echec)
+                return Promise.resolve({ data: null, error: { message: 'accès refusé', code: '42501' }, count: null }).then(suite, echec)
               }
             }
             const toutes = filtrer(faux.tables[table], predicats)
@@ -299,7 +299,7 @@ describe('FacturesTab, cabinet — tant que les accès ne sont pas lus en entier
       const { unmount } = await monter()
       await waitFor(() => expect(filtre().disabled).toBe(true))
       expect(pastilles()).toHaveLength(0)
-      expect(screen.getByText(mode === 'refus' ? /accès refusé/ : /réseau coupé/)).toBeTruthy()
+      expect(screen.getByText(mode === 'refus' ? /code 42501/ : /réseau coupé/)).toBeTruthy()
       // Les factures, elles, se lisent : la panne des accès n'éteint que ce qui en dépend.
       screen.getByText('Client D')
       unmount()

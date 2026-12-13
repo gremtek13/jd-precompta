@@ -32,7 +32,7 @@ vi.mock('./supabase', async () => {
         const c: Record<string, unknown> = {}
         const repondre = () => {
           if (faux.leve) return Promise.reject(new Error('réseau coupé'))
-          if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+          if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
           const toutes = filtrer(faux.tables[table] ?? [], predicats)
           return Promise.resolve({ data: toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres)), error: null, count: toutes.length })
         }
@@ -229,7 +229,7 @@ describe('lireLesCitationsDesEcrituresLibres', () => {
     expect(await lireLesCitationsDesEcrituresLibresSelon('d1', true)).toMatchObject({ etat: 'illisibles' })
     faux.muetApres = Infinity
     faux.refus = { ecritures_libres: 'permission denied' }
-    expect(await lireLesCitationsDesEcrituresLibresSelon('d1', true)).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('permission denied') })
+    expect(await lireLesCitationsDesEcrituresLibresSelon('d1', true)).toMatchObject({ etat: 'illisibles', motif: expect.stringContaining('code 42501') })
     faux.refus = {}
     faux.leve = true
     expect(await lireLesCitationsDesEcrituresLibresSelon('d1', true)).toMatchObject({ etat: 'illisibles' })

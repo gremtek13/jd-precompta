@@ -53,17 +53,24 @@ export async function lireLeDroitCaisse(requete: PromiseLike<{ data: unknown; er
 }
 
 // Les jours d'une année, par tranches : chaque ligne jugée à sa forme — une ligne illisible arrête la lecture comme un refus
-// (`lireTout` la rend alors incomplète, sous ce motif).
+// (`lireTout` la rend alors incomplète). Depuis que le motif d'un refus ne recopie plus que son code (12/12/2026), la phrase de
+// cette ligne illisible, écrite ici en français, ne passerait plus par lui : elle se redit à la sortie.
+const LIGNE_ILLISIBLE = 'une ligne de ta caisse est illisible'
+
 async function lireLesJours(dossierId: string, annee: number): Promise<LectureComplete<JourDeLaCaisseDuClient>> {
+  let ligneIllisible = false
   const lecture = await lireTout<JourDeLaCaisseDuClient>(async (debut, fin) => {
     const r: TrancheLue<unknown> = await supabase.rpc('caisse_du_client', { p_dossier_id: dossierId, p_annee: annee }, { count: 'exact' })
       .order('jour').range(debut, fin)
     if (r.error) return { data: null, error: r.error, count: r.count }
     const lignes = (r.data ?? []).map(jourLu)
-    if (lignes.some((l) => l === null)) return { data: null, error: { message: 'une ligne de ta caisse est illisible' }, count: r.count }
+    if (lignes.some((l) => l === null)) {
+      ligneIllisible = true
+      return { data: null, error: { message: LIGNE_ILLISIBLE }, count: r.count }
+    }
     return { data: lignes as JourDeLaCaisseDuClient[], error: null, count: r.count }
   })
-  return { lignes: lecture.lignes, complete: lecture.complete, motif: lecture.motif }
+  return { lignes: lecture.lignes, complete: lecture.complete, motif: ligneIllisible ? LIGNE_ILLISIBLE : lecture.motif }
 }
 
 /** Tout ce que « Ma caisse » lit pour une année ; ne rejette jamais. */

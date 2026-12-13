@@ -42,7 +42,7 @@ vi.mock('./supabase', async () => {
           eq: (c: string, v: unknown) => { predicats.push(predicatEq(c, v)); return q },
           order: () => q,
           range: (debut: number, fin: number) => {
-            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
             const absente = (faux.absentes[table] ?? []).find((c) => colonnes?.includes(c))
             if (absente !== undefined) {
               return Promise.resolve({ data: null, error: { code: '42703', message: `column ${table}.${absente} does not exist` }, count: null })
@@ -108,7 +108,7 @@ describe('lireVentesEmises', () => {
     expect((await lireVentesEmises(D)).motif).toBe('0 ligne lue sur 1 annoncée')
     faux.muetApres = {}
     faux.refus = { transmissions_factures: 'accès refusé' }
-    expect((await lireVentesEmises(D)).motif).toContain('accès refusé')
+    expect((await lireVentesEmises(D)).motif).toContain('code 42501')
   })
 })
 
@@ -161,6 +161,6 @@ describe('lireJumellesDuDossier — la désignation, dans les deux états du dra
     faux.absentes = { pieces: ['facture_id'] }
     const l = await lireJumellesDuDossier(D)
     expect(l.jumelles).toBeNull()
-    expect(l.motif).toContain('facture_id')
+    expect(l.motif).toContain('code 42703')
   })
 })

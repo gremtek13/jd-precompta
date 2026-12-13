@@ -32,7 +32,7 @@ vi.mock('./supabase', async () => {
           then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => {
             const mode = faux.modes[table] ?? 'entier'
             if (mode === 'leve') return Promise.reject(new Error('réseau coupé')).then(suite, echec)
-            if (mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé' }, count: null }).then(suite, echec)
+            if (mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé', code: '42501' }, count: null }).then(suite, echec)
             const toutes = filtrer(faux.tables[table] ?? [], predicats)
             const jusqua = mode === 'muet' ? Math.min(fin + 1, 1) : fin + 1
             return Promise.resolve({ data: toutes.slice(debut, jusqua), error: null, count: toutes.length }).then(suite, echec)
@@ -89,7 +89,7 @@ describe('lireLesEnvoisDuClient', () => {
     expect(muet.etat === 'incomplets' && muet.motif).toMatch(/^les pièces proposées n’ont pas été lues en entier/)
     faux.modes = { precisions_mouvements: 'refus' }
     const refus = await lireLesEnvoisDuClient('d1')
-    expect(refus.etat === 'incomplets' && refus.motif).toMatch(/^le fil des mouvements n’a pas été lu en entier \(.*accès refusé/)
+    expect(refus.etat === 'incomplets' && refus.motif).toMatch(/^le fil des mouvements n’a pas été lu en entier \(.*code 42501/)
     faux.modes = { justificatifs_proposes: 'leve' }
     expect(await lireLesEnvoisDuClient('d1')).toEqual({ etat: 'incomplets', motif: 'réseau coupé' })
   })

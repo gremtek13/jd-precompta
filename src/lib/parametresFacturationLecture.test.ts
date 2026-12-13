@@ -28,7 +28,7 @@ vi.mock('./supabase', async () => {
         const c: Record<string, unknown> = {}
         const repondre = () => {
           if (faux.leve) return Promise.reject(new Error('réseau coupé'))
-          if (faux.refus) return Promise.resolve({ data: null, error: { message: faux.refus }, count: null })
+          if (faux.refus) return Promise.resolve({ data: null, error: { message: faux.refus, code: '42501' }, count: null })
           const toutes = filtrer(faux.lignes, predicats)
           return Promise.resolve({ data: toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres)), error: null, count: toutes.length })
         }
@@ -89,7 +89,7 @@ describe('lireLesParametresFacturation', () => {
     faux.refus = 'permission denied'
     const lu = await lireLesParametresFacturation('d1')
     expect(lu.complete).toBe(false)
-    expect(lu.motif).toContain('permission denied')
+    expect(lu.motif).toContain('code 42501')
   })
 
   it('une requête qui lève ne rejette pas : elle tombe du côté signalé, avec son motif', async () => {

@@ -34,7 +34,7 @@ vi.mock('./supabase', async () => {
             return q
           },
           range: (debut: number, fin: number) => {
-            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes.slice(debut, Math.min(fin + 1, faux.muetApres[table] ?? Infinity))
               .map((l) => (colonnes ? Object.fromEntries(colonnes.map((k) => [k, l[k]])) : l))
@@ -96,7 +96,7 @@ describe('lireLesFacturesProposees', () => {
     const l = await lireLesFacturesProposees(D)
     expect(l.complete).toBe(false)
     expect(l.lignes).toEqual([])
-    expect(l.motif).toContain('accès refusé')
+    expect(l.motif).toContain('code 42501')
   })
 
   it('une requête qui lève ne rejette pas : elle tombe du côté signalé', async () => {

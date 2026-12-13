@@ -161,7 +161,7 @@ vi.mock('../../lib/supabase', async () => {
             faux.lectures += 1
             const reponse = () => {
               if (faux.leve[table]) throw { message: `permission denied for table ${table}`, code: '42501' }
-              if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
+              if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
               const toutes = filtrer(faux.tables[table] ?? [], predicats)
               const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[table] ?? Infinity))
                 .map((l) => (colonnes ? Object.fromEntries(colonnes.map((k) => [k, l[k]])) : l))
@@ -744,7 +744,7 @@ describe('EncaissementsFactureModal — une lecture partielle n’offre aucun fo
   it('des mouvements refusés : de même — une proposition sur une liste incomplète serait fausse', async () => {
     faux.refus = { lignes_bancaires: 'JWT expired' }
     monter()
-    await screen.findByText(/Les mouvements du relevé n'ont pas pu être lus en entier .*JWT expired/)
+    await screen.findByText(/Les mouvements du relevé n'ont pas pu être lus en entier .*code 42501/)
     expect(screen.queryByRole('button', { name: 'Enregistrer l’encaissement' })).toBeNull()
   })
 })

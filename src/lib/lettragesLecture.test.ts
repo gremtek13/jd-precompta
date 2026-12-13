@@ -47,7 +47,7 @@ vi.mock('./supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return c },
           then: (suite: (r: unknown) => unknown) => {
             faux.lectures.push({ table, filtres: [...filtres] })
-            if (faux.erreur[table]) return Promise.resolve({ data: null, error: { message: faux.erreur[table] }, count: null }).then(suite)
+            if (faux.erreur[table]) return Promise.resolve({ data: null, error: { message: faux.erreur[table], code: '42501' }, count: null }).then(suite)
             const source = table === 'lettrages_manuels' ? faux.lettrages : table === 'ecritures_brouillon' ? faux.brouillon
               : faux.autres[table] ?? []
             const toutes = filtrer(source, predicats)
@@ -179,7 +179,7 @@ describe('lireLettragesManuels', () => {
   it('une lecture refusée le dit, avec sa raison', async () => {
     faux.erreur = { ecritures_brouillon: 'permission denied for table ecritures_brouillon' }
     const lecture = await lireLettragesManuels('d1', PLAN_PAR_DEFAUT)
-    expect(lecture.motif).toMatch(/permission denied/)
+    expect(lecture.motif).toMatch(/code 42501/)
   })
 
   // Étape VF4c2 : le 411 d'une vente facturée se lettre par facture, jamais à la main. Ses lignes, sans pièce, sont lues avec
@@ -222,7 +222,7 @@ describe('lireLesFacturesDesLignes — les factures d’où viennent les lignes 
     expect(await lireLesFacturesDesLignes('d1')).toEqual({ etat: 'incomplete', motif: expect.stringMatching(/^les factures : /) })
     faux.muet = {}
     faux.erreur = { encaissements_factures: 'permission refusée' }
-    expect(await lireLesFacturesDesLignes('d1')).toEqual({ etat: 'incomplete', motif: expect.stringContaining('permission refusée') })
+    expect(await lireLesFacturesDesLignes('d1')).toEqual({ etat: 'incomplete', motif: expect.stringContaining('code 42501') })
   })
 
   it('une ligne d’un autre dossier rendue : rien n’est rendu', async () => {

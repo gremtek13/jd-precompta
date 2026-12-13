@@ -62,9 +62,9 @@ describe('lireLesAcomptesDesDevis', () => {
 
   it('une table refusée (la colonne de la marque inconnue) : illisible avec son motif, jamais rejetée', async () => {
     drapeau.acomptes = true
-    poserLesTables(tables(), { factures_emises: 'column acompte does not exist' })
+    poserLesTables(tables(), { factures_emises: { message: 'column acompte does not exist', code: '42703' } })
     const refus = await lireLesAcomptesDesDevis('d1')
     expect(refus).toMatchObject({ etat: 'illisible' })
-    expect(refus.etat === 'illisible' && refus.motif).toContain('column acompte does not exist')
+    expect(refus.etat === 'illisible' && refus.motif).toContain('code 42703')
   })
 })
