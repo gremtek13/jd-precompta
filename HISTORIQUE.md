@@ -60214,3 +60214,7 @@ En trésorerie, l'écriture de la sortie ne porte ni 462 ni 757 (SORTIE3-Q3) : l
 - Restent retenus comme hier, questions posées : un prix d'un autre exercice (décembre encaissé en janvier, acompte avant la cession ; CONC-SORTIE-Q2), la caisse et la pièce de vente au 757 (Q3), l'excédent retenu en entier (Q4) ; un sous-compte 757100 aussi.
 - Seize mutations plantées mordent ; un dossier sans sortie ne change pas (les suites d'avant passent sans attente changée) ; l'empreinte du banc de charge de la Vue d'ensemble relevée de nouveau, les deux rendus ne différant que des deux points neufs à zéro. Conception 63, § 9.
 - Risques dits : en engagement, Clôture calcule le classement sur sa 2035 d'affichage ; la ligne du crédit au 757 part au FEC sans poste en NatOp (à montrer à l'expert-comptable) ; un prix saisi TTC chez un assujetti élargit le classement.
+
+### 13/12/2026 — LES LOTS 6 ET 7 FUSIONNÉS, DEUX FONCTIONS REDÉPLOYÉES
+
+La demande de fusion 536 (lots 6 et 7) est partie sur `main` en « Rebase and merge » (tête 637db720, deux `verifier` verts, arbres égaux, aucun commit de fusion). Les deux fonctions dont la copie du générateur CII a changé (BT-113 et BT-115, constantes baissées : le rendu d'hier à l'octet) sont redéployées par leur ligne d'import au commit `637db72031df30e3098d50efd25edb3cb8492a1f`, `verify_jwt` à `true` comme `config.toml` : `superpdp-emit` v24, `plateforme-agreee` v22. Questions posées : MANQ2Q1-Q6 et Q7, CONC-SORTIE-Q2 à Q4.
