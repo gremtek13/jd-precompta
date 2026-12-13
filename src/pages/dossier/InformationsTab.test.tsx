@@ -50,7 +50,7 @@ const faux = vi.hoisted(() => ({
   enregistrements: [] as unknown[],
   // La ligne que chaque enregistrement retient (VERS-Q1), le refus qu'il rend, et le nombre de lectures parties.
   lignesRetenues: [] as unknown[],
-  refusEnregistrement: null as { message: string; changee: boolean } | null,
+  refusEnregistrement: null as { message: string; changee: boolean; coupee?: boolean } | null,
   lecturesInformations: 0,
   // Les montages de la carte Véhicules (relecture adverse du 12/12/2026) : un enregistrement ne remonte pas les cartes voisines.
   montagesVehicules: 0,
