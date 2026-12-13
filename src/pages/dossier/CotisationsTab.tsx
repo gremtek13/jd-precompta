@@ -57,7 +57,7 @@ import {
 import { lueAvecSaDescription, lueAvecSaPart } from '../../lib/gestesDesEcheances'
 import { AIDE_DE_LA_PART, AUTRES_IMPOTS_DES_COTISATIONS_PREVUS, lireLaPartAutresImpots } from '../../lib/autresImpotsDesCotisations'
 import ReunirEcheancesModal from './ReunirEcheancesModal'
-import { accorderLeGroupe, accorder, formeDuGroupe } from '../../lib/pluriel'
+import { accorderLeGroupe, accorder } from '../../lib/pluriel'
 import { PHRASE_DES_CONDITIONS_DES_CONTRATS_FACULTATIFS } from '../../lib/conditionsDesContratsFacultatifs'
 import { PHRASE_DES_COTISATIONS_DU_CONJOINT_COLLABORATEUR } from '../../lib/cotisationsDuConjointCollaborateur'
 
@@ -371,8 +371,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
   }
 
   // Chaque échéance par la même fonction de la base que le rapprochement de l'onglet Banque : elle vérifie
-  // l'écriture et l'écrit avec le rapprochement, et remplace celle qui ne correspond plus. Un échec
-  // n'interrompt pas le lot, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la liste
+  // l'écriture et l'écrit avec le rapprochement, et remplace celle qui ne correspond plus. Un refus
+  // n'interrompt pas le lot, et se dit ; une coupure de la connexion l'arrête, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la liste
   // montrerait encore « Écrire les N » sur des échéances déjà écrites, le temps qu'elle revienne.
   async function ecrireLesEcheances() {
     if (ecritureEnCours.current || echeancesSuspendues || aEcrire.length === 0) return
@@ -380,8 +380,8 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
     setEnCours(true)
     try {
       const echecs: string[] = []
-      // Les écritures parties sans réponse (connexion coupée) : peut-être faites, comptées à part, jamais « pas pu ».
-      let coupees = 0
+      let ecrites = 0
+      let coupure: string | null = null
       for (const { ligne, cotisation } of aEcrire) {
         const duMouvement = planDuMouvement(modele.plan, ligne, banques)
         if ('refus' in duMouvement) { echecs.push(duMouvement.refus); continue }
@@ -393,19 +393,23 @@ export default function CotisationsTab({ dossierId, modele }: { dossierId: strin
           p_cotisation_id: cotisation.id,
           p_ecritures: ecritureDeLaCotisation(ligne, cotisation, modeComptable, duMouvement.plan),
         })
-        if (erreurEcriture && estUneCoupureDuReseau(erreurEcriture)) coupees += 1
-        else if (erreurEcriture) echecs.push(messageErreur(erreurEcriture, 'raison inconnue'))
+        // UNE COUPURE N'EST PAS UN REFUS, ET LE LOT S'ARRÊTE LÀ (relectures adverses des 12 et 13/12/2026, la règle des virements) : la base
+        // a pu écrire sans que la réponse revienne, et les suivantes partiraient dans le même vide.
+        coupure = erreurEcriture ? gesteDuCabinetCoupe(erreurEcriture, aEcrire.length === 1
+          ? 'l’écriture de l’échéance est peut-être faite'
+          : 'l’écriture de l’échéance en cours est peut-être faite, les suivantes n’ont pas été envoyées') : null
+        if (coupure !== null) break
+        if (erreurEcriture) echecs.push(messageErreur(erreurEcriture, 'raison inconnue'))
+        else ecrites += 1
       }
-      if (echecs.length > 0 || coupees > 0) {
+      if (echecs.length > 0 || coupure !== null) {
         // Accordé (lib/pluriel.ts) : « 1 n’ont pas pu l’être » se lisait sur un seul échec (relecture adverse du 12/12/2026).
         window.alert(
-          `${accorderLeGroupe(aEcrire.length - echecs.length - coupees, 'échéance[s] écrite[s]')} sur ${aEcrire.length}.`
-          + (echecs.length > 0 ? ` ${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}` : '')
-          + (coupees > 0
-            ? ` ${accorderLeGroupe(coupees, 'restée[s] sans réponse')} : ${CONNEXION_COUPEE}, `
-              + `${formeDuGroupe(coupees, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; `
-              + 'relisez la liste une fois le réseau revenu.'
-            : ''),
+          `${accorderLeGroupe(ecrites, 'échéance[s] écrite[s]')} sur ${aEcrire.length}`
+          + (coupure !== null
+            ? ` avant la coupure. ${coupure}`
+              + (echecs.length > 0 ? ` Avant elle, ${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}` : '')
+            : `. ${accorderLeGroupe(echecs.length, '[n’a|n’ont] pas pu l’être')} : ${echecs[0]}`),
         )
       }
       await load()

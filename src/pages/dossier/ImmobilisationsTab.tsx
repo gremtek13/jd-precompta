@@ -20,8 +20,8 @@ import AnneeTabs, { type ValeurAnnee } from '../../components/AnneeTabs'
 import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
-import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
-import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { accorderLeGroupe } from '../../lib/pluriel'
 import { montantRetenu } from '../../lib/montantRetenu'
 import { libelleDUnePiece } from '../../lib/libellesDesVentes'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
@@ -726,8 +726,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
   }
 
   // Chaque dotation par la fonction de la base, une à une : elle refait le calcul, vérifie l'écriture et
-  // remplace celle qui ne correspond plus — une dotation à retirer part avec une écriture vide. Un échec
-  // n'interrompt pas le lot, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la carte
+  // remplace celle qui ne correspond plus — une dotation à retirer part avec une écriture vide. Un refus
+  // n'interrompt pas le lot, et se dit ; une coupure de la connexion l'arrête, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la carte
   // montrerait encore « Écrire les N » sur des dotations déjà écrites, le temps qu'elle revienne.
   async function ecrireLesDotations() {
     if (ecritureEnCours.current || ecritureSuspendue || aEcrire.length === 0) return
@@ -735,26 +735,30 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
     setEnCours(true)
     try {
       const echecs: string[] = []
-      // Les dotations parties sans réponse (connexion coupée) : peut-être écrites, comptées à part, jamais « refusées par la base »
-      // (relecture adverse du 12/12/2026, la règle des forfaits de la carte Véhicules).
-      let coupes = 0
+      let ecrites = 0
+      let coupure: string | null = null
       for (const d of aEcrire) {
         const { error: erreurEcriture } = await supabase.rpc('ecrire_dotation_amortissement', {
           p_immobilisation_id: d.immobilisation.id,
           p_annee: d.annee,
           p_ecritures: d.attendues ?? [],
         })
-        if (erreurEcriture && estUneCoupureDuReseau(erreurEcriture)) coupes += 1
-        else if (erreurEcriture) echecs.push(`${d.immobilisation.libelle} (${d.annee}) : ${messageErreur(erreurEcriture, 'raison inconnue')}`)
+        // UNE COUPURE N'EST PAS UN REFUS, ET LE LOT S'ARRÊTE LÀ (relectures adverses des 12 et 13/12/2026, la règle des virements et des
+        // forfaits de la carte Véhicules) : la base a pu écrire sans que la réponse revienne, et les suivantes partiraient dans le même vide.
+        coupure = erreurEcriture ? gesteDuCabinetCoupe(erreurEcriture, aEcrire.length === 1
+          ? 'l’écriture de la dotation est peut-être faite'
+          : 'l’écriture de la dotation en cours est peut-être faite, les suivantes n’ont pas été envoyées', 'la carte') : null
+        if (coupure !== null) break
+        if (erreurEcriture) echecs.push(`${d.immobilisation.libelle} (${d.annee}) : ${messageErreur(erreurEcriture, 'raison inconnue')}`)
+        else ecrites += 1
       }
-      setError(echecs.length > 0 || coupes > 0
-        ? `Dotations écrites : ${aEcrire.length - echecs.length - coupes} sur ${aEcrire.length}.`
-          + (echecs.length > 0 ? ` Refusée${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}` : '')
-          + (coupes > 0
-            ? ` ${accorderLeGroupe(coupes, '[est restée|sont restées] sans réponse')} : ${CONNEXION_COUPEE}, `
-              + `${formeDuGroupe(coupes, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; la carte est relue.`
-            : '')
-        : null)
+      setError(coupure !== null
+        ? `Dotations écrites : ${ecrites} sur ${aEcrire.length} avant la coupure. ${coupure}`
+          + (echecs.length > 0 ? ` Avant elle, ${accorderLeGroupe(echecs.length, 'refus')} : ${echecs.join(' ; ')}` : '')
+        : echecs.length > 0
+          ? `Dotations écrites : ${ecrites} sur ${aEcrire.length}.`
+            + ` Refusée${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}`
+          : null)
       await load()
     } finally {
       ecritureEnCours.current = false

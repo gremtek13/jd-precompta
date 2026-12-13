@@ -1588,8 +1588,6 @@ describe('ImmobilisationsTab — le cumul repris d’un bien (EXP58-Q5)', () => 
 // français, sans « refusée » ni « n’a pas pu », et se relit sous le verrou, avant tout second envoi — sans quoi un second clic
 // inscrivait un second bien repris (rien ne s'y oppose en base) ou ajoutait une seconde nature, et la liste taisait la première.
 describe('ImmobilisationsTab — une réponse perdue (connexion coupée)', () => {
-  const COUPEE = /^La connexion à internet s’est coupée avant la réponse : /
-
   it('un bien repris peut-être inscrit : la phrase le dit, et le registre relu le montre', async () => {
     poser([], { ouverture: '2025-01-01' })
     faux.coupure = true
@@ -1666,16 +1664,51 @@ describe('ImmobilisationsTab — une réponse perdue (connexion coupée)', () =>
     expect(faux.modifiees).toHaveLength(2)
   })
 
-  it('des dotations parties sans réponse ne se disent pas « refusées par la base », ni « non écrites »', async () => {
-    poser([immobilisation()])
+  // Relecture adverse du 13/12/2026 : le lot CONTINUAIT après la coupure et ne faisait que la compter, les suivantes partant dans le même
+  // vide. Il s'arrête, comme celui des forfaits de la carte Véhicules et celui des virements, et dit ce qui n'est pas parti.
+  it('une dotation partie sans réponse arrête le lot : « N sur M avant la coupure », les suivantes jamais envoyées', async () => {
+    poser([
+      immobilisation({ id: 'a', libelle: 'Véhicule', date_acquisition: '2026-01-01' }),
+      immobilisation({ id: 'b', libelle: 'Bureau', date_acquisition: '2026-01-01' }),
+      immobilisation({ id: 'c', libelle: 'Fauteuil', date_acquisition: '2026-01-01' }),
+    ])
+    faux.refusRpc = { b: 'TypeError: Load failed' }
+    monter()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Écrire les 3' }))
+
+    const message = await screen.findByText(/^Dotations écrites : 1 sur 3 avant la coupure\./)
+    expect(message.textContent).toBe('Dotations écrites : 1 sur 3 avant la coupure. La connexion à internet s’est coupée avant la réponse : '
+      + 'l’écriture de la dotation en cours est peut-être faite, les suivantes n’ont pas été envoyées. '
+      + 'Relisez la carte une fois le réseau revenu, avant de recommencer.')
+    expect(message.textContent).not.toMatch(/Refusée|Load failed/)
+    expect(faux.rpcs.map((r) => r.args.p_immobilisation_id)).toEqual(['a', 'b'])
+  })
+
+  it('une dotation seule partie sans réponse : la phrase ne parle pas de suivantes', async () => {
+    poser([immobilisation({ date_acquisition: '2026-01-01' })])
     faux.coupure = true
     monter()
-    fireEvent.click(await screen.findByRole('button', { name: 'Écrire les 2' }))
+    fireEvent.click(await screen.findByRole('button', { name: 'Écrire cette dotation' }))
 
-    const message = await screen.findByText(/^Dotations écrites :/)
-    expect(message.textContent).toBe('Dotations écrites : 0 sur 2. 2 sont restées sans réponse : la connexion à internet s’est coupée, '
-      + 'leurs écritures sont peut-être faites ; la carte est relue.')
-    expect(message.textContent).not.toMatch(/Refusée|Load failed/)
-    expect(screen.queryByText(COUPEE)).toBeNull()
+    const message = await screen.findByText(/^Dotations écrites : 0 sur 1 avant la coupure\./)
+    expect(message.textContent).toBe('Dotations écrites : 0 sur 1 avant la coupure. La connexion à internet s’est coupée avant la réponse : '
+      + 'l’écriture de la dotation est peut-être faite. Relisez la carte une fois le réseau revenu, avant de recommencer.')
+  })
+
+  it('un refus avant la coupure se dit aussi, sous la phrase de la coupure', async () => {
+    poser([
+      immobilisation({ id: 'a', libelle: 'Véhicule', date_acquisition: '2026-01-01' }),
+      immobilisation({ id: 'b', libelle: 'Bureau', date_acquisition: '2026-01-01' }),
+      immobilisation({ id: 'c', libelle: 'Fauteuil', date_acquisition: '2026-01-01' }),
+    ])
+    faux.refusRpc = { a: 'Accès refusé à ce bien.', b: 'TypeError: Load failed' }
+    monter()
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Écrire les 3' }))
+
+    const message = await screen.findByText(/^Dotations écrites : 0 sur 3 avant la coupure\./)
+    expect(message.textContent).toMatch(/Avant elle, 1 refus : Véhicule \(2026\) : Accès refusé à ce bien\.$/)
+    expect(faux.rpcs.map((r) => r.args.p_immobilisation_id)).toEqual(['a', 'b'])
   })
 })
