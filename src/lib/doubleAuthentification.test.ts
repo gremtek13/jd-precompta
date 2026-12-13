@@ -1,8 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { describe, expect, it } from 'vitest'
 import {
-  MOTS, codeSaisi, etatDeLaSession, etatDuCompte, facteurDe, messageDuService, niveauDuJeton, niveauxDeLaSession, nomPropose,
-  porteDeLApplication, refusDuCode, refusDuNom, registreDe, secretEnGroupes, type Etape, type Facteur, type FacteurDuService, type Registre,
+  MOTS, codeSaisi, constatDApresLaRelecture, estUneReponseDuServicePerdue, etatDeLaSession, etatDuCompte, facteurDe, gesteCoupeDit, messageDuService, niveauDuJeton, niveauxDeLaSession, nomPropose,
+  porteDeLApplication, refusDuCode, refusDuNom, registreDe, secretEnGroupes, type Constat, type Etape, type Facteur, type GesteCoupe, type FacteurDuService, type Registre,
   type SessionLue,
 } from './doubleAuthentification'
 import { motsDuCabinet } from './espaceVentes'
@@ -116,6 +116,11 @@ describe('les refus dits avant le clic', () => {
     expect(refusDuNom('', [], 'tu')).toBe('Donne un nom à cet appareil.')
     expect(refusDuNom(' Téléphone ', [tel], 'vous')).toBe('Un appareil porte déjà ce nom : choisissez-en un autre.')
     expect(refusDuNom('Tablette', [tel], 'tu')).toBeNull()
+    // Une inscription inachevée (non confirmée) qui porte le nom : le refus la nomme et dit de la retirer (13/12/2026).
+    const orphelin = facteurDe(INACHEVE)
+    expect(refusDuNom('Tablette', [tel, orphelin], 'vous')).toBe('Une inscription inachevée porte déjà ce nom : retirez-la dans la liste des appareils, ou choisissez un autre nom.')
+    expect(refusDuNom('Tablette', [orphelin], 'tu')).toBe('Une inscription inachevée porte déjà ce nom : retire-la dans la liste des appareils, ou choisis un autre nom.')
+    expect(refusDuNom('Tablette', [orphelin], 'neutre')).toBe('Une inscription inachevée porte déjà ce nom : la retirer dans la liste des appareils, ou choisir un autre nom.')
     expect(nomPropose([])).toBe('Téléphone')
     expect(nomPropose([tel])).toBe('Appareil 2')
     expect(nomPropose([tel, { ...tel, id: 'x', nom: 'Appareil 2' }])).toBe('Appareil 3')
@@ -128,6 +133,10 @@ describe('les refus dits avant le clic', () => {
   })
 })
 
+const GESTES_COUPES: GesteCoupe[] = ['inscription', 'confirmation', 'retrait']
+const CONSTATS: Constat[] = ['fait', 'pas-fait', 'absent', 'inconnu']
+const TOUTES_LES_COUPURES = (registre: Registre) => GESTES_COUPES.flatMap((g) => CONSTATS.map((c) => gesteCoupeDit(g, c, 'Téléphone', registre)))
+
 describe('les mots des deux espaces', () => {
   const ETAPES: Etape[] = ['lecture', 'inscription', 'verification', 'retrait', 'actualisation']
   const CODES = [
@@ -139,6 +148,7 @@ describe('les mots des deux espaces', () => {
     ...ETAPES.flatMap((etape) => CODES.map((code) => messageDuService(etape, { code, message: 'refus du service' }, registre))),
     messageDuService('lecture', { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }, registre),
     refusDuNom('', [], registre) ?? '', refusDuNom('Téléphone', [facteurDe(VERIFIE)], registre) ?? '',
+    refusDuNom('Tablette', [facteurDe(INACHEVE)], registre) ?? '', ...TOUTES_LES_COUPURES(registre),
   ]
 
   it('le client est tutoyé, sans aucune forme du cabinet (MOTS_DU_CABINET)', () => {
@@ -189,6 +199,7 @@ describe('le registre neutre du code, avant que le rôle soit lu', () => {
     messageDuService('verification', { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }, 'neutre'),
     messageDuService('verification', undefined, 'neutre'),
     refusDuNom('', [], 'neutre') ?? '', refusDuNom('Téléphone', [facteurDe(VERIFIE)], 'neutre') ?? '',
+    refusDuNom('Tablette', [facteurDe(INACHEVE)], 'neutre') ?? '', ...TOUTES_LES_COUPURES('neutre'),
   ]
 
   it('ne tutoie ni ne vouvoie : aucun pronom, aucun possessif, aucune forme de « vous »', () => {
@@ -221,5 +232,42 @@ describe('le registre neutre du code, avant que le rôle soit lu', () => {
     expect(MOTS.tu.invitationCodeRecuperation).toBe('Avant de choisir un nouveau mot de passe, saisis le code à six chiffres qu’affiche ton application d’authentification.')
     expect(registreDe('cabinet')).toBe('vous')
     expect(registreDe('client')).toBe('tu')
+  })
+})
+
+// UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (13/12/2026) : ce que la liste relue dit d'un geste coupé, et la phrase qui le dit.
+describe('un geste dont la réponse s’est perdue', () => {
+  const tel = facteurDe(VERIFIE)
+  const tablette = facteurDe(INACHEVE)
+
+  it('se reconnaît à une requête sans réponse (statut 0, « Failed to fetch »), jamais à un refus rendu', () => {
+    expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' })).toBe(true)
+    expect(estUneReponseDuServicePerdue(new TypeError('Load failed'))).toBe(true)
+    expect(estUneReponseDuServicePerdue('TypeError: Failed to fetch')).toBe(true)
+    expect(estUneReponseDuServicePerdue({ code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' })).toBe(false)
+    expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 500, message: 'Error sending recovery email' })).toBe(false)
+    expect(estUneReponseDuServicePerdue(null)).toBe(false)
+  })
+
+  it('le constat se tire de la seule liste relue ; une liste non relue ne tranche rien', () => {
+    expect(constatDApresLaRelecture('inscription', null, { id: '', nom: 'Tablette' })).toBe('inconnu')
+    expect(constatDApresLaRelecture('inscription', [tel], { id: '', nom: 'Tablette' })).toBe('pas-fait')
+    expect(constatDApresLaRelecture('inscription', [tel, tablette], { id: '', nom: ' Tablette ' })).toBe('fait')
+    expect(constatDApresLaRelecture('inscription', [tel], { id: '', nom: 'Téléphone' })).toBe('inconnu')
+    expect(constatDApresLaRelecture('confirmation', [tel, tablette], tablette)).toBe('pas-fait')
+    expect(constatDApresLaRelecture('confirmation', [tel, { ...tablette, verifie: true }], tablette)).toBe('fait')
+    expect(constatDApresLaRelecture('confirmation', [tel], tablette)).toBe('absent')
+    expect(constatDApresLaRelecture('confirmation', null, tablette)).toBe('inconnu')
+    expect(constatDApresLaRelecture('retrait', [tel, tablette], tablette)).toBe('pas-fait')
+    expect(constatDApresLaRelecture('retrait', [tel], tablette)).toBe('fait')
+    expect(constatDApresLaRelecture('retrait', null, tablette)).toBe('inconnu')
+  })
+
+  it('chaque phrase nomme l’appareil et ne dit jamais « réessayer » comme sur un échec net ; elle respecte son registre', () => {
+    for (const registre of ['vous', 'tu', 'neutre'] as const) {
+      const phrases = TOUTES_LES_COUPURES(registre)
+      expect(phrases.every((p) => p.startsWith('La connexion à internet s’est coupée avant la réponse') && p.includes('« Téléphone »')), registre).toBe(true)
+      expect(phrases.filter((p) => /réessay/i.test(p)), registre).toEqual([])
+    }
   })
 })

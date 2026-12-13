@@ -17,7 +17,10 @@ const faux = vi.hoisted(() => ({
   retenue: null as null | Promise<void>,
   // Un code que le service refuse (le code de son erreur, comme auth-js le rend).
   refusVerify: null as null | { code: string; status: number; message: string },
+  // Une réponse perdue (auth-js : `AuthRetryableFetchError`, statut 0) : le geste a-t-il quand même abouti chez le service ?
+  coupe: null as null | { geste: 'enroll' | 'verify' | 'unenroll'; abouti: boolean },
 }))
+const COUPURE = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -35,7 +38,10 @@ vi.mock('../lib/supabase', () => ({
         getAuthenticatorAssuranceLevel: async () => ({ data: { ...faux.niveaux, currentAuthenticationMethods: [] }, error: null }),
         enroll: async (p: { friendlyName: string }) => {
           faux.appels.push(`enroll ${p.friendlyName}`)
-          faux.facteurs.push({ id: 'f-neuf', friendly_name: p.friendlyName, factor_type: 'totp', status: 'unverified', created_at: '2026-11-06T10:00:00Z' })
+          if (faux.coupe?.geste !== 'enroll' || faux.coupe.abouti) {
+            faux.facteurs.push({ id: 'f-neuf', friendly_name: p.friendlyName, factor_type: 'totp', status: 'unverified', created_at: '2026-11-06T10:00:00Z' })
+          }
+          if (faux.coupe?.geste === 'enroll') return { data: null, error: COUPURE }
           return { data: { id: 'f-neuf', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: SECRET, uri: '' } }, error: null }
         },
         challenge: async (p: { factorId: string }) => {
@@ -46,13 +52,22 @@ vi.mock('../lib/supabase', () => ({
           faux.appels.push(`verify ${p.factorId} ${p.code}`)
           if (faux.retenue) await faux.retenue
           if (faux.refusVerify) return { data: null, error: faux.refusVerify }
+          if (faux.coupe?.geste === 'verify') {
+            // Le service a vérifié, mais la réponse se perd : la session reste au niveau d'avant, sa copie dit déjà `aal2` à venir.
+            if (faux.coupe.abouti) {
+              faux.facteurs = faux.facteurs.map((f) => (f.id === p.factorId ? { ...f, status: 'verified' } : f))
+              faux.niveaux = { currentLevel: 'aal1', nextLevel: 'aal2' }
+            }
+            return { data: null, error: COUPURE }
+          }
           faux.facteurs = faux.facteurs.map((f) => (f.id === p.factorId ? { ...f, status: 'verified' } : f))
           faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }
           return { data: {}, error: null }
         },
         unenroll: async (p: { factorId: string }) => {
           faux.appels.push(`unenroll ${p.factorId}`)
-          faux.facteurs = faux.facteurs.filter((f) => f.id !== p.factorId)
+          if (faux.coupe?.geste !== 'unenroll' || faux.coupe.abouti) faux.facteurs = faux.facteurs.filter((f) => f.id !== p.factorId)
+          if (faux.coupe?.geste === 'unenroll') return { data: null, error: COUPURE }
           return { data: { id: p.factorId }, error: null }
         },
       },
@@ -74,6 +89,7 @@ beforeEach(() => {
   faux.appels = []
   faux.retenue = null
   faux.refusVerify = null
+  faux.coupe = null
 })
 
 describe('Sécurité du compte', () => {
@@ -188,5 +204,94 @@ describe('Sécurité du compte', () => {
     fireEvent.click(screen.getByRole('button', { name: /Ajouter l’appareil/ }))
     expect(await screen.findByText(/^Scanne ce code QR avec ton application/)).toBeTruthy()
     expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture adverse du 13/12/2026) : la liste relue tranche, et la phrase le dit.
+  describe('une réponse perdue', () => {
+    const lireLeMessage = () => document.body.textContent ?? ''
+
+    it('inscription coupée MAIS aboutie : la phrase dit l’inscription inachevée à retirer, et le nom pris la nomme', async () => {
+      faux.coupe = { geste: 'enroll', abouti: true }
+      render(<SecuriteDuCompte espace="cabinet" />)
+      fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+      const alerte = await screen.findByRole('alert')
+      expect(alerte.textContent).toContain('l’appareil « Téléphone » est inscrit, mais sa clé ne vous est pas parvenue')
+      expect(alerte.textContent).toContain('Retirez cette inscription inachevée dans la liste')
+      expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
+      expect(screen.getByText('Inscription inachevée')).toBeTruthy()
+      fireEvent.change(screen.getByLabelText('Nom de l’appareil'), { target: { value: 'Téléphone' } })
+      expect(screen.getByText('Une inscription inachevée porte déjà ce nom : retirez-la dans la liste des appareils, ou choisissez un autre nom.')).toBeTruthy()
+      expect((screen.getByRole('button', { name: /Ajouter l’appareil/ }) as HTMLButtonElement).disabled).toBe(true)
+    })
+
+    it('inscription coupée, la liste relue n’en montre rien : on peut recommencer, la phrase le dit', async () => {
+      faux.coupe = { geste: 'enroll', abouti: false }
+      render(<SecuriteDuCompte espace="client" />)
+      fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+      const alerte = await screen.findByRole('alert')
+      expect(alerte.textContent).toContain('la liste ne montre aucun appareil « Téléphone » : tu peux ajouter l’appareil de nouveau.')
+      expect(lireLeMessage()).not.toMatch(/réessaie|Failed to fetch/)
+    })
+
+    it('confirmation coupée MAIS aboutie : la liste relue tranche — confirmé, l’inscription se ferme et l’appareil est dit actif', async () => {
+      render(<SecuriteDuCompte espace="cabinet" />)
+      fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+      await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+      faux.coupe = { geste: 'verify', abouti: true }
+      fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '123456' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer « Téléphone »' })) })
+      expect(await screen.findByText('Appareil confirmé : la prochaine connexion demandera son code.')).toBeTruthy()
+      expect(screen.queryByAltText('Code QR de l’appareil « Téléphone »')).toBeNull()
+      expect(screen.getByText('Actif')).toBeTruthy()
+      expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
+    })
+
+    it('confirmation coupée, l’appareil reste non confirmé : l’inscription reste ouverte, le code se redonne', async () => {
+      render(<SecuriteDuCompte espace="cabinet" />)
+      fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+      await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+      faux.coupe = { geste: 'verify', abouti: false }
+      fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '123456' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer « Téléphone »' })) })
+      const alerte = await screen.findByRole('alert')
+      expect(alerte.textContent).toContain('l’appareil « Téléphone » n’apparaît pas confirmé : saisissez de nouveau le code')
+      expect(screen.getByAltText('Code QR de l’appareil « Téléphone »')).toBeTruthy()
+      expect((screen.getByLabelText('Code à six chiffres') as HTMLInputElement).value).toBe('')
+      expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
+    })
+
+    it('retrait coupé MAIS abouti : l’appareil a quitté la liste, le retrait est dit fait', async () => {
+      faux.facteurs = [TELEPHONE]
+      faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }
+      faux.coupe = { geste: 'unenroll', abouti: true }
+      render(<SecuriteDuCompte espace="cabinet" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer « Téléphone »' })) })
+      expect(await screen.findByText('« Téléphone » est retiré ; la session s’actualisera à son prochain renouvellement.')).toBeTruthy()
+      expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
+    })
+
+    it('retrait coupé, l’appareil figure toujours : il n’est pas retiré, la phrase le dit', async () => {
+      faux.facteurs = [TELEPHONE]
+      faux.niveaux = { currentLevel: 'aal2', nextLevel: 'aal2' }
+      faux.coupe = { geste: 'unenroll', abouti: false }
+      render(<SecuriteDuCompte espace="client" />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Retirer' }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Retirer « Téléphone »' })) })
+      const alerte = await screen.findByRole('alert')
+      expect(alerte.textContent).toContain('« Téléphone » figure toujours dans la liste : l’appareil n’est pas retiré, tu peux recommencer.')
+      expect(lireLeMessage()).not.toMatch(/réessaie|Failed to fetch/)
+    })
+
+    it('« Abandonner » coupé mais abouti : l’inscription se ferme', async () => {
+      render(<SecuriteDuCompte espace="cabinet" />)
+      fireEvent.click(await screen.findByRole('button', { name: /Ajouter l’appareil/ }))
+      await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+      faux.coupe = { geste: 'unenroll', abouti: true }
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Abandonner' })) })
+      expect(await screen.findByRole('button', { name: /Ajouter l’appareil/ })).toBeTruthy()
+      expect(screen.queryByAltText('Code QR de l’appareil « Téléphone »')).toBeNull()
+      expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
+    })
   })
 })

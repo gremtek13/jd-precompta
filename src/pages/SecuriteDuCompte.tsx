@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import {
-  MOTS, etatDuCompte, nomPropose, refusDuCode, refusDuNom, registreDe, secretEnGroupes, type EspaceDuCompte, type Facteur,
+  MOTS, constatDApresLaRelecture, etatDuCompte, gesteCoupeDit, nomPropose, refusDuCode, refusDuNom, registreDe, secretEnGroupes,
+  type EspaceDuCompte, type Facteur,
 } from '../lib/doubleAuthentification'
 import {
   actualiserLaSession, inscrireUnAppareil, lireLaSecurite, retirerUnAppareil, verifierLeCode,
@@ -45,11 +46,14 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
     return () => { annule = true }
   }, [registre])
 
-  async function relire() {
+  // Rend les appareils relus, ou nul quand la lecture a échoué ou qu'une plus récente l'a dépassée : un geste dont la réponse s'est
+  // perdue ne se tranche que sur une liste lue (le constat de `constatDApresLaRelecture`), jamais sur une supposition.
+  async function relire(): Promise<readonly Facteur[] | null> {
     const courante = commencerRelire()
     const issue = await lireLaSecurite(registre)
-    if (!courante()) return
+    if (!courante()) return null
     setLecture(issue.ok ? { etat: 'lue', securite: issue.valeur } : { etat: 'erreur', message: issue.message })
+    return issue.ok ? issue.valeur.facteurs : null
   }
 
   const facteurs = lecture.etat === 'lue' ? lecture.securite.facteurs : []
@@ -71,10 +75,14 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
         setInscription({ ...issue.valeur, nom: nom.trim() })
         setCode('')
         setCopie(null)
-      } else {
+      } else if (!issue.coupee) {
         setErreur(issue.message)
       }
-      await relire()
+      const relus = await relire()
+      // Réponse perdue : l'appareil est peut-être inscrit, sa clé ne reviendra pas ; la liste dit s'il faut retirer l'inachevé.
+      if (!issue.ok && issue.coupee) {
+        setErreur(gesteCoupeDit('inscription', constatDApresLaRelecture('inscription', relus, { id: '', nom }), nom.trim(), registre))
+      }
     } finally {
       verrouSecurite.current = false
       setEnCours(false)
@@ -95,10 +103,22 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
         setNomSaisi(null)
         setAvis(mots.confirme)
       } else {
-        setErreur(issue.message)
+        if (!issue.coupee) setErreur(issue.message)
         setCode('')
       }
-      await relire()
+      const relus = await relire()
+      // Réponse perdue : la liste relue dit si le service a confirmé l'appareil (facteur `verified`) malgré la coupure.
+      if (!issue.ok && issue.coupee) {
+        const constat = constatDApresLaRelecture('confirmation', relus, inscription)
+        if (constat === 'fait') {
+          setInscription(null)
+          setNomSaisi(null)
+          setAvis(mots.confirme)
+        } else {
+          if (constat === 'absent') setInscription(null)
+          setErreur(gesteCoupeDit('confirmation', constat, inscription.nom, registre))
+        }
+      }
     } finally {
       verrouSecurite.current = false
       setEnCours(false)
@@ -115,8 +135,13 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
     try {
       const issue = await retirerUnAppareil(inscription.id, registre)
       if (issue.ok) setInscription(null)
-      else setErreur(issue.message)
-      await relire()
+      else if (!issue.coupee) setErreur(issue.message)
+      const relus = await relire()
+      if (!issue.ok && issue.coupee) {
+        const constat = constatDApresLaRelecture('retrait', relus, inscription)
+        if (constat === 'fait') setInscription(null)
+        else setErreur(gesteCoupeDit('retrait', constat, inscription.nom, registre))
+      }
     } finally {
       verrouSecurite.current = false
       setEnCours(false)
@@ -136,10 +161,20 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
         setAvis(issue.valeur.sessionActualisee
           ? `« ${nomAffiche(facteur)} » est retiré.`
           : `« ${nomAffiche(facteur)} » est retiré ; la session s’actualisera à son prochain renouvellement.`)
-      } else {
+      } else if (!issue.coupee) {
         setErreur(issue.message)
       }
-      await relire()
+      const relus = await relire()
+      // Réponse perdue : l'appareil a-t-il quitté la liste relue ? Le renouvellement de la session n'a pas eu lieu dans ce cas.
+      if (!issue.ok && issue.coupee) {
+        const constat = constatDApresLaRelecture('retrait', relus, facteur)
+        if (constat === 'fait') {
+          setARetirer(null)
+          setAvis(`« ${nomAffiche(facteur)} » est retiré ; la session s’actualisera à son prochain renouvellement.`)
+        } else {
+          setErreur(gesteCoupeDit('retrait', constat, nomAffiche(facteur), registre))
+        }
+      }
     } finally {
       verrouSecurite.current = false
       setEnCours(false)

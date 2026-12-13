@@ -117,6 +117,73 @@ describe('« Mes demandes »', () => {
     expect(document.body.textContent).not.toMatch(/Load failed|n’est pas partie/)
   })
 
+  // UNE RÉPONSE PERDUE NE SE RENVOIE PAS (relecture adverse du 13/12/2026) : une réponse ne se retire pas, un second clic sur la même
+  // saisie en écrirait une deuxième. Le bouton se retient tant que la saisie est celle qui est partie ; la relecture entière tranche.
+  const COUPURE = { message: 'TypeError: Load failed', details: '', hint: '', code: '' }
+  const reponseDeMoi = (p: Partial<ReponseALaDemande> = {}): ReponseALaDemande => ({
+    id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u1', texte: 'Ci-joint.', fichier: null, piece_id: null,
+    document_id: null, fichier_sha256: null, ecrite_le: '2026-11-11T10:00:00Z', ...p,
+  })
+  async function ouvrirEtCouper(relue: MesDemandesLues) {
+    faux.lecture = lecture([demande({})])
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'Ci-joint.' } })
+    faux.erreur = COUPURE
+    fireEvent.click(within(carte).getByRole('button', { name: 'Envoyer ma réponse' }))
+    faux.lecture = relue
+    const avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()); faux.retenir = [] })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    return carte
+  }
+  const envoyer = (carte: HTMLElement) => within(carte).getByRole('button', { name: 'Envoyer ma réponse' }) as HTMLButtonElement
+
+  it('une réponse partie sans retour : « Envoyer ma réponse » reste retenu tant que la saisie est celle qui est partie', async () => {
+    const carte = await ouvrirEtCouper(lecture([demande({})]))
+    expect(await screen.findByText(gesteDuClientCoupe('reponse'))).toBeTruthy()
+    expect((within(carte).getByLabelText(/^Ta réponse/) as HTMLTextAreaElement).value).toBe('Ci-joint.')
+    expect(envoyer(carte).disabled).toBe(true)
+    fireEvent.click(envoyer(carte))
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  it('la relecture entière montre la réponse neuve de moi, identique : c’est fait, la saisie se vide', async () => {
+    const carte = await ouvrirEtCouper(lecture([demande({})], [reponseDeMoi()]))
+    expect(await screen.findByText('Ta réponse est envoyée à ton cabinet.')).toBeTruthy()
+    expect((within(carte).getByLabelText(/^Ta réponse/) as HTMLTextAreaElement).value).toBe('')
+    expect(document.body.textContent).not.toMatch(/peut-être partie/)
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  it('une réponse d’un autre accès, ou déjà lue avant le geste, ne tranche pas : le bouton reste retenu', async () => {
+    faux.lecture = lecture([demande({})], [reponseDeMoi({ id: 'r0' })])
+    render(<ClientDemandes />, { wrapper: MemoryRouter })
+    const carte = await screen.findByRole('listitem', { name: 'Demande « Ton relevé de décembre »' })
+    fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'Ci-joint.' } })
+    faux.erreur = COUPURE
+    fireEvent.click(envoyer(carte))
+    faux.lecture = lecture([demande({})], [reponseDeMoi({ id: 'r0' }), reponseDeMoi({ id: 'r2', auteur: 'u9' })])
+    const avant = faux.lectures
+    await act(async () => { faux.retenir.forEach((r) => r()); faux.retenir = [] })
+    await waitFor(() => expect(faux.lectures).toBe(avant + 1))
+    expect(envoyer(carte).disabled).toBe(true)
+    expect((within(carte).getByLabelText(/^Ta réponse/) as HTMLTextAreaElement).value).toBe('Ci-joint.')
+  })
+
+  it('changer la saisie (le texte, ou le dépôt) rend le bouton', async () => {
+    const carte = await ouvrirEtCouper(lecture([demande({})]))
+    expect(envoyer(carte).disabled).toBe(true)
+    fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'Ci-joint, avec le fichier.' } })
+    expect(envoyer(carte).disabled).toBe(false)
+    fireEvent.change(within(carte).getByLabelText(/^Ta réponse/), { target: { value: 'Ci-joint.' } })
+    expect(envoyer(carte).disabled).toBe(true)
+    fireEvent.change(within(carte).getByLabelText(/^Fichier à joindre/), { target: { value: 'piece:p1' } })
+    expect(envoyer(carte).disabled).toBe(false)
+    fireEvent.click(envoyer(carte))
+    expect(faux.appels).toHaveLength(2)
+  })
+
   it('une demande close n’a pas de formulaire ; des dépôts lus en partie, aucun n’est proposé, le texte peut partir', async () => {
     faux.lecture = lecture([demande({ close_le: '2026-11-08T09:00:00Z', motif_de_cloture: 'satisfaite' }), demande({ id: 'dm2', objet: 'Ton bail' })],
       [{ id: 'r1', dossier_id: 'd1', demande_id: 'dm1', auteur: 'u2', texte: 'Fait.', fichier: null, piece_id: null, document_id: null,

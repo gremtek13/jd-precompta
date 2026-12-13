@@ -20,6 +20,7 @@
 // - aucun code de secours n'existe : on conseille un second appareil.
 
 import { messageErreur } from './messageErreur'
+import { CONNEXION_COUPEE_EN_TETE, MESSAGES_D_UNE_COUPURE } from './coupureDuReseau'
 
 export type Niveau = 'aal1' | 'aal2'
 export type EspaceDuCompte = 'cabinet' | 'client'
@@ -143,7 +144,17 @@ function dire(registre: Registre, vous: string, tu: string, neutre: string): str
 export function refusDuNom(nom: string, facteurs: readonly Facteur[], registre: Registre): string | null {
   const net = nom.trim()
   if (net === '') return dire(registre, 'Donnez un nom à cet appareil.', 'Donne un nom à cet appareil.', 'Donner un nom à cet appareil.')
-  if (facteurs.some((f) => f.nom === net)) {
+  const porteur = facteurs.find((f) => f.nom === net)
+  // Un appareil NON CONFIRMÉ qui porte déjà le nom est une inscription inachevée (une réponse perdue à l'inscription, une
+  // page quittée avant le code) : sa clé n'est plus montrée à personne, elle ne s'achève pas, elle se retire. Le dire ici — et
+  // non « porte déjà ce nom » — dit quoi faire de la ligne qui bloque.
+  if (porteur !== undefined && !porteur.verifie) {
+    return dire(registre,
+      'Une inscription inachevée porte déjà ce nom : retirez-la dans la liste des appareils, ou choisissez un autre nom.',
+      'Une inscription inachevée porte déjà ce nom : retire-la dans la liste des appareils, ou choisis un autre nom.',
+      'Une inscription inachevée porte déjà ce nom : la retirer dans la liste des appareils, ou choisir un autre nom.')
+  }
+  if (porteur !== undefined) {
     return dire(registre, 'Un appareil porte déjà ce nom : choisissez-en un autre.', 'Un appareil porte déjà ce nom : choisis-en un autre.',
       'Un appareil porte déjà ce nom : en choisir un autre.')
   }
@@ -221,6 +232,92 @@ export const MOTS: Readonly<Record<Registre, MotsDuSecondFacteur>> = {
     confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
       + (dernier ? ' C’est le dernier appareil confirmé : ce compte se connectera de nouveau avec son seul mot de passe.' : ''),
   },
+}
+
+// ── Un geste dont la réponse s'est perdue ───────────────────────────────────────────────────────────────────────────────
+// UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture adverse de « Sécurité du compte », 13/12/2026). Une requête que le navigateur n'a
+// pas pu mener (statut 0, « Failed to fetch ») disait « le service n'a pas répondu : réessayez » : or l'inscription, la
+// confirmation ou le retrait ont pu aboutir sans que la réponse revienne, et recommencer à l'aveugle laisse une inscription
+// inachevée qui bloque le nom, ou retire un appareil qui l'est déjà. La liste des appareils, relue en entier, TRANCHE : le
+// constat se tire d'elle seule, jamais d'une supposition — et l'écran n'en tire aucune règle de sécurité, seulement ce qu'il dit.
+export type GesteCoupe = 'inscription' | 'confirmation' | 'retrait'
+/** Ce que la liste relue dit du geste : fait, pas fait, l'appareil a disparu (confirmation), ou rien (relecture manquée). */
+export type Constat = 'fait' | 'pas-fait' | 'absent' | 'inconnu'
+
+/** Une erreur du service qui n'a rien rendu : la requête n'a pas abouti à une réponse (le geste est peut-être fait). */
+export function estUneReponseDuServicePerdue(erreur: unknown): boolean {
+  const e = erreur && typeof erreur === 'object' ? erreur as { name?: unknown; status?: unknown; message?: unknown } : {}
+  if (e.name === 'AuthRetryableFetchError' && e.status === 0) return true
+  const texte = typeof erreur === 'string' ? erreur : typeof e.message === 'string' ? e.message : ''
+  return MESSAGES_D_UNE_COUPURE.test(texte)
+}
+
+/**
+ * Ce que la liste relue dit d'un geste coupé. `cible` : le nom (inscription) ou l'identifiant (confirmation, retrait) de l'appareil.
+ * Une liste qui n'a pas pu être relue (`null`) ne tranche rien.
+ */
+export function constatDApresLaRelecture(geste: GesteCoupe, relus: readonly Facteur[] | null, cible: { id: string; nom: string }): Constat {
+  if (relus === null) return 'inconnu'
+  if (geste === 'inscription') {
+    const porteur = relus.find((f) => f.nom === cible.nom.trim())
+    if (porteur === undefined) return 'pas-fait'
+    return porteur.verifie ? 'inconnu' : 'fait'
+  }
+  const trouve = relus.find((f) => f.id === cible.id)
+  if (geste === 'retrait') return trouve === undefined ? 'fait' : 'pas-fait'
+  if (trouve === undefined) return 'absent'
+  return trouve.verifie ? 'fait' : 'pas-fait'
+}
+
+/** La phrase d'un geste dont la réponse s'est perdue, selon ce que la liste relue en dit. */
+export function gesteCoupeDit(geste: GesteCoupe, constat: Constat, nom: string, registre: Registre): string {
+  const tete = CONNEXION_COUPEE_EN_TETE
+  if (geste === 'inscription') {
+    if (constat === 'fait') {
+      return dire(registre,
+        `${tete} avant la réponse : l’appareil « ${nom} » est inscrit, mais sa clé ne vous est pas parvenue. Retirez cette inscription inachevée dans la liste, puis ajoutez de nouveau l’appareil.`,
+        `${tete} avant la réponse : l’appareil « ${nom} » est inscrit, mais sa clé ne t’est pas parvenue. Retire cette inscription inachevée dans la liste, puis ajoute de nouveau l’appareil.`,
+        `${tete} avant la réponse : l’appareil « ${nom} » est inscrit, mais sa clé n’est pas parvenue. Retirer cette inscription inachevée dans la liste, puis ajouter de nouveau l’appareil.`)
+    }
+    if (constat === 'pas-fait') {
+      return dire(registre,
+        `${tete} avant la réponse, et la liste ne montre aucun appareil « ${nom} » : vous pouvez ajouter l’appareil de nouveau.`,
+        `${tete} avant la réponse, et la liste ne montre aucun appareil « ${nom} » : tu peux ajouter l’appareil de nouveau.`,
+        `${tete} avant la réponse, et la liste ne montre aucun appareil « ${nom} » : l’appareil peut être ajouté de nouveau.`)
+    }
+    return dire(registre,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être inscrit. Regardez la liste des appareils une fois le réseau revenu, avant de recommencer.`,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être inscrit. Regarde la liste des appareils une fois le réseau revenu, avant de recommencer.`,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être inscrit. Regarder la liste des appareils une fois le réseau revenu, avant de recommencer.`)
+  }
+  if (geste === 'confirmation') {
+    if (constat === 'pas-fait') {
+      return dire(registre,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’apparaît pas confirmé : saisissez de nouveau le code que l’application affiche maintenant.`,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’apparaît pas confirmé : saisis de nouveau le code que l’application affiche maintenant.`,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’apparaît pas confirmé : saisir de nouveau le code que l’application affiche maintenant.`)
+    }
+    if (constat === 'absent') {
+      return dire(registre,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’est plus inscrit : ajoutez-le de nouveau.`,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’est plus inscrit : ajoute-le de nouveau.`,
+        `${tete} avant la réponse, et l’appareil « ${nom} » n’est plus inscrit : l’ajouter de nouveau.`)
+    }
+    return dire(registre,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être confirmé. Regardez la liste des appareils une fois le réseau revenu ; sinon, saisissez de nouveau le code affiché maintenant.`,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être confirmé. Regarde la liste des appareils une fois le réseau revenu ; sinon, saisis de nouveau le code affiché maintenant.`,
+      `${tete} avant la réponse : l’appareil « ${nom} » est peut-être confirmé. Regarder la liste des appareils une fois le réseau revenu ; sinon, saisir de nouveau le code affiché maintenant.`)
+  }
+  if (constat === 'pas-fait') {
+    return dire(registre,
+      `${tete} avant la réponse, et « ${nom} » figure toujours dans la liste : l’appareil n’est pas retiré, vous pouvez recommencer.`,
+      `${tete} avant la réponse, et « ${nom} » figure toujours dans la liste : l’appareil n’est pas retiré, tu peux recommencer.`,
+      `${tete} avant la réponse, et « ${nom} » figure toujours dans la liste : l’appareil n’est pas retiré, le geste peut être recommencé.`)
+  }
+  return dire(registre,
+    `${tete} avant la réponse : « ${nom} » est peut-être retiré. Regardez la liste des appareils une fois le réseau revenu, avant de recommencer.`,
+    `${tete} avant la réponse : « ${nom} » est peut-être retiré. Regarde la liste des appareils une fois le réseau revenu, avant de recommencer.`,
+    `${tete} avant la réponse : « ${nom} » est peut-être retiré. Regarder la liste des appareils une fois le réseau revenu, avant de recommencer.`)
 }
 
 // ── Les refus du service ─────────────────────────────────────────────────────────────────────────────────────────────

@@ -4,9 +4,16 @@
 // vers l'écran qui l'affiche, et un refus du service ne la contient pas.
 
 import { supabase } from './supabase'
-import { codeSaisi, facteurDe, messageDuService, type Facteur, type Niveau, type Niveaux, type Registre } from './doubleAuthentification'
+import { codeSaisi, estUneReponseDuServicePerdue, facteurDe, messageDuService, type Etape, type Facteur, type Niveau, type Niveaux, type Registre } from './doubleAuthentification'
 
-export type Issue<T> = { ok: true; valeur: T } | { ok: false; message: string }
+/** `coupee` : la requête n'a rien rendu (connexion coupée) — le geste est peut-être fait, et la liste relue le dit. */
+export type Issue<T> = { ok: true; valeur: T } | { ok: false; message: string; coupee?: true }
+
+/** L'échec d'un geste qui écrit : son message, et la marque d'une réponse perdue (jamais posée à un refus rendu). */
+function echec(etape: Etape, erreur: unknown, registre: Registre): { ok: false; message: string; coupee?: true } {
+  const message = messageDuService(etape, erreur, registre)
+  return estUneReponseDuServicePerdue(erreur) ? { ok: false, message, coupee: true } : { ok: false, message }
+}
 
 export interface SecuriteLue { facteurs: Facteur[]; niveaux: Niveaux }
 
@@ -40,10 +47,10 @@ export async function lireLaSecurite(registre: Registre): Promise<Issue<Securite
 export async function inscrireUnAppareil(nom: string, registre: Registre): Promise<Issue<InscriptionCommencee>> {
   try {
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: nom.trim() })
-    if (error || !data || data.type !== 'totp' || !data.totp?.secret) return { ok: false, message: messageDuService('inscription', error, registre) }
+    if (error || !data || data.type !== 'totp' || !data.totp?.secret) return echec('inscription', error, registre)
     return { ok: true, valeur: { id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret } }
   } catch (e) {
-    return { ok: false, message: messageDuService('inscription', e, registre) }
+    return echec('inscription', e, registre)
   }
 }
 
@@ -55,12 +62,12 @@ export async function inscrireUnAppareil(nom: string, registre: Registre): Promi
 export async function verifierLeCode(facteurId: string, saisie: string, registre: Registre): Promise<Issue<null>> {
   try {
     const { data: defi, error: erreurDefi } = await supabase.auth.mfa.challenge({ factorId: facteurId })
-    if (erreurDefi || !defi) return { ok: false, message: messageDuService('verification', erreurDefi, registre) }
+    if (erreurDefi || !defi) return echec('verification', erreurDefi, registre)
     const { error } = await supabase.auth.mfa.verify({ factorId: facteurId, challengeId: defi.id, code: codeSaisi(saisie) })
-    if (error) return { ok: false, message: messageDuService('verification', error, registre) }
+    if (error) return echec('verification', error, registre)
     return { ok: true, valeur: null }
   } catch (e) {
-    return { ok: false, message: messageDuService('verification', e, registre) }
+    return echec('verification', e, registre)
   }
 }
 
@@ -83,9 +90,9 @@ export async function actualiserLaSession(registre: Registre): Promise<Issue<nul
 export async function retirerUnAppareil(facteurId: string, registre: Registre): Promise<Issue<{ sessionActualisee: boolean }>> {
   try {
     const { error } = await supabase.auth.mfa.unenroll({ factorId: facteurId })
-    if (error) return { ok: false, message: messageDuService('retrait', error, registre) }
+    if (error) return echec('retrait', error, registre)
   } catch (e) {
-    return { ok: false, message: messageDuService('retrait', e, registre) }
+    return echec('retrait', e, registre)
   }
   const actualisation = await actualiserLaSession(registre)
   return { ok: true, valeur: { sessionActualisee: actualisation.ok } }

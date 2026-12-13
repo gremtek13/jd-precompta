@@ -101,4 +101,25 @@ describe('les appels du second facteur', () => {
     expect(await retirerUnAppareil('f1', 'tu')).toMatchObject({ ok: false, message: expect.stringMatching(/^Le service demande d’abord le code/) })
     expect(faux.appels).toEqual(['unenroll {"factorId":"f1"}'])
   })
+
+  // UNE RÉPONSE PERDUE (13/12/2026) : seule une requête sans réponse porte `coupee` ; un refus rendu ne la porte jamais.
+  it('marque `coupee` une inscription, une vérification ou un retrait dont la réponse s’est perdue, et rien d’autre', async () => {
+    const perdue = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }
+    faux.reponses.enroll = { data: null, error: perdue }
+    expect(await inscrireUnAppareil('Téléphone', 'vous')).toMatchObject({ ok: false, coupee: true })
+    faux.reponses.challenge = { data: null, error: perdue }
+    expect(await verifierLeCode('f1', '123456', 'vous')).toMatchObject({ ok: false, coupee: true })
+    faux.reponses.challenge = { data: { id: 'c1' }, error: null }
+    faux.reponses.verify = { data: null, error: perdue }
+    expect(await verifierLeCode('f1', '123456', 'vous')).toMatchObject({ ok: false, coupee: true })
+    faux.reponses.unenroll = { data: null, error: perdue }
+    expect(await retirerUnAppareil('f1', 'vous')).toMatchObject({ ok: false, coupee: true })
+    faux.levees.unenroll = new TypeError('Load failed')
+    expect(await retirerUnAppareil('f1', 'vous')).toMatchObject({ ok: false, coupee: true })
+    delete faux.levees.unenroll
+    faux.reponses.verify = { data: null, error: { code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' } }
+    expect(await verifierLeCode('f1', '000000', 'vous')).not.toHaveProperty('coupee')
+    faux.reponses.unenroll = { data: null, error: { code: 'mfa_factor_not_found', status: 404, message: 'Factor not found' } }
+    expect(await retirerUnAppareil('f1', 'vous')).toEqual({ ok: false, message: 'Cet appareil n’est plus inscrit.' })
+  })
 })

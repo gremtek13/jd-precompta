@@ -12,6 +12,7 @@ import {
   LIEN_DEPOSER_DANS_MES_PIECES, lienDeDepotOffert, PRESENTATION_DE_MES_DEMANDES,
 } from '../lib/documentsEtDemandesVue'
 import { lireMesDemandes, type MesDemandesLues } from '../lib/documentsEtDemandesLecture'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { echecDUnGesteDuClient } from '../lib/gesteDuClientCoupe'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 
@@ -42,6 +43,11 @@ export default function ClientDemandes() {
   const [message, setMessage] = useState<{ demande: string; genre: 'ok' | 'erreur'; texte: string } | null>(null)
   const envoiEnCours = useRef(false)
   const [occupe, setOccupe] = useState(false)
+  // UNE RÉPONSE PERDUE (relecture adverse du 13/12/2026) : les saisies parties sans réponse, chacune avec sa demande (une liste : une
+  // coupure sur une demande ne doit pas rendre le bouton d'une autre). Une réponse ne se retire pas : la même saisie, renvoyée,
+  // l'écrirait deux fois. « Envoyer ma réponse » se retient tant que la saisie reste celle-là et que la relecture entière n'a pas
+  // montré la réponse ; la changer rend le bouton.
+  const [reponsesCoupees, setReponsesCoupees] = useState<readonly string[]>([])
   const derniereLecture = useRef(0)
   // « Mes pièces » existe-t-elle pour cet accès ? La règle qui monte sa route (App.tsx, `routeDuClientOuverte`) : un lien vers
   // une adresse absente renverrait à l'accueil.
@@ -61,7 +67,10 @@ export default function ClientDemandes() {
     const numero = ++derniereLecture.current
     const l = await lireMesDemandes(id, compte)
     if (numero === derniereLecture.current) setLecture(l)
+    return l
   }
+
+  const cleDeLaSaisie = (demandeId: string, s: Saisie) => JSON.stringify([dossierId, demandeId, s.texte, s.depot])
 
   const lue = lecture !== null && lecture.dossierId === dossierId ? lecture : null
   const entiere = lue !== null && lue.demandes.complete && lue.reponses.complete && lue.relances.complete
@@ -80,22 +89,40 @@ export default function ClientDemandes() {
 
   async function repondre(demandeId: string, s: Saisie) {
     if (envoiEnCours.current || !dossierId || !moi) return
+    if (reponsesCoupees.includes(cleDeLaSaisie(demandeId, s))) return
     envoiEnCours.current = true
     setOccupe(true)
     setMessage(null)
+    const r = reponseDe(s)
+    // Les réponses d'avant, lues en entier : une réponse de moi qui s'y ajoute après une coupure est celle qui est partie.
+    const avant = new Set(lue !== null && lue.reponses.complete ? lue.reponses.lignes.map((x) => x.id) : [])
+    let coupee = false
     try {
-      const r = reponseDe(s)
       const { error } = await supabase.rpc('repondre_a_la_demande', {
         p_demande_id: demandeId, p_texte: r.texte, p_piece_id: r.pieceId, p_document_id: r.documentId,
       })
       if (error) {
+        coupee = estUneCoupureDuReseau(error)
         setMessage({ demande: demandeId, genre: 'erreur', texte: echecDUnGesteDuClient(error, 'reponse', 'Ta réponse n’est pas partie', 'refus de la base.') })
       } else {
         setMessage({ demande: demandeId, genre: 'ok', texte: 'Ta réponse est envoyée à ton cabinet.' })
         setSaisies((tout) => ({ ...tout, [demandeId]: SAISIE_VIDE }))
       }
     } finally {
-      await relire(dossierId, moi)
+      const relue = await relire(dossierId, moi)
+      if (coupee) {
+        const arrivee = relue.reponses.complete && relue.reponses.lignes.some((x) =>
+          !avant.has(x.id) && x.demande_id === demandeId && x.auteur === moi
+          && (x.texte ?? '').trim() === (r.texte ?? '').trim() && x.piece_id === r.pieceId && x.document_id === r.documentId)
+        if (arrivee) {
+          // La réponse est bien partie : le geste est fait, la saisie se vide, rien à retenir.
+          setMessage({ demande: demandeId, genre: 'ok', texte: 'Ta réponse est envoyée à ton cabinet.' })
+          setSaisies((tout) => ({ ...tout, [demandeId]: SAISIE_VIDE }))
+        } else {
+          const cle = cleDeLaSaisie(demandeId, s)
+          setReponsesCoupees((l) => (l.includes(cle) ? l : [...l, cle]))
+        }
+      }
       envoiEnCours.current = false
       setOccupe(false)
     }
@@ -123,6 +150,7 @@ export default function ClientDemandes() {
               const close = demande.close_le !== null
               const s = saisies[demande.id] ?? SAISIE_VIDE
               const refus = refusDeLaReponse(reponseDe(s), close)
+              const retenue = reponsesCoupees.includes(cleDeLaSaisie(demande.id, s))
               const citables = depotsLus && moi !== null
                 ? depotsCitables(demande, lue.pieces.lignes, lue.documentsDivers.lignes, lue.reponses.lignes, moi) : []
               const derniere = relances.length > 0 ? relances[relances.length - 1] : null
@@ -175,8 +203,9 @@ export default function ClientDemandes() {
                             ))}
                           </select>
                         </label>
-                        <button type="button" className="btn btn-primary" disabled={occupe || refus !== null}
-                          title={refus === null ? undefined : pourLEspace('client', refus)}
+                        <button type="button" className="btn btn-primary" disabled={occupe || refus !== null || retenue}
+                          title={refus !== null ? pourLEspace('client', refus)
+                            : retenue ? 'Ta réponse est peut-être déjà partie : regarde la demande avant de la renvoyer, ou change ta saisie.' : undefined}
                           onClick={() => { void repondre(demande.id, s) }}>
                           Envoyer ma réponse
                         </button>
