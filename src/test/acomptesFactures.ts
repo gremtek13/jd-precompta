@@ -8,14 +8,15 @@ import { filtrer, predicatEq, predicatIn, type Ligne, type Predicat } from './fi
 
 export const fauxTables = {
   tables: {} as Record<string, Ligne[]>,
-  refus: {} as Record<string, string>,
+  // Une chaîne = le message seul ; `{ message, code }` quand le test veut le CODE que le motif d'une lecture refusée recopie.
+  refus: {} as Record<string, string | { message: string; code: string }>,
   // Chaque lecture, `table: colonnes` : drapeau baissé, aucune ne nomme une colonne de l'acompte.
   demandes: [] as string[],
   invoke: (nom: string, _body: Record<string, unknown>): Promise<unknown> =>
     Promise.reject(new Error(`Fonction non attendue dans ce test : ${nom}`)),
 }
 
-export function poserLesTables(tables: Record<string, Ligne[]>, refus: Record<string, string> = {}) {
+export function poserLesTables(tables: Record<string, Ligne[]>, refus: Record<string, string | { message: string; code: string }> = {}) {
   fauxTables.tables = tables
   fauxTables.refus = refus
   fauxTables.demandes = []
@@ -28,7 +29,8 @@ export const fauxClient = {
     let colonnes: string[] | null = null
     let compte = false
     const reponse = () => {
-      if (fauxTables.refus[table]) return { data: null, error: { message: fauxTables.refus[table] }, count: null }
+      const refus = fauxTables.refus[table]
+      if (refus) return { data: null, error: typeof refus === 'string' ? { message: refus } : refus, count: null }
       const lignes = filtrer(fauxTables.tables[table], predicats)
         .map((l) => (colonnes ? Object.fromEntries(colonnes.filter((k) => k in l).map((k) => [k, l[k]])) : l))
       return { data: lignes, error: null, count: compte ? lignes.length : null }

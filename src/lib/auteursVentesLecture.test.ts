@@ -30,7 +30,7 @@ vi.mock('./supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return c },
           then: (suite: (r: unknown) => unknown, echec?: (e: unknown) => unknown) => {
             if (faux.mode === 'leve') return Promise.reject(new Error('réseau coupé')).then(suite, echec)
-            if (faux.mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé' }, count: null }).then(suite, echec)
+            if (faux.mode === 'refus') return Promise.resolve({ data: null, error: { message: 'accès refusé', code: '42501' }, count: null }).then(suite, echec)
             const toutes = filtrer(faux.lignes, predicats)
             const jusqua = faux.mode === 'muet' ? Math.min(fin + 1, faux.muetApres) : fin + 1
             return Promise.resolve({ data: toutes.slice(debut, jusqua), error: null, count: toutes.length }).then(suite, echec)
@@ -76,7 +76,7 @@ describe('lireLesAccesDuDossier', () => {
     faux.mode = 'refus'
     const lu = await lireLesAccesDuDossier('d1')
     expect(lu.etat).toBe('incomplets')
-    expect(lu.etat === 'incomplets' && lu.motif).toContain('accès refusé')
+    expect(lu.etat === 'incomplets' && lu.motif).toContain('code 42501')
   })
 
   it('une requête qui lève tombe du côté signalé, jamais une liste vide', async () => {

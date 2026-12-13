@@ -87,7 +87,7 @@ vi.mock('./supabase', async () => {
           range: async (debut: number, fin: number) => {
             faux.tranches++
             await (faux.retenus[String(dossier)] ?? Promise.resolve())
-            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
+            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes
               .slice(debut, Math.min(fin + 1, debut + faux.plafond, faux.muetApres[table] ?? Infinity))
@@ -238,7 +238,7 @@ describe('lireLesVentesFacturees', () => {
       faux.refus = { [table]: 'permission refusée' }
       const l = await lireLesVentesFacturees('d1')
       expect(l.etat, table).toBe('incomplete')
-      expect(l.etat === 'incomplete' && l.motif, table).toContain('permission refusée')
+      expect(l.etat === 'incomplete' && l.motif, table).toContain('code 42501')
     }
   })
 
@@ -411,7 +411,7 @@ describe('les factures reprises (étape A8c), dans les deux états de `FACTURES_
     faux.fuite.factures_importees = false
     faux.refus.factures_importees = 'permission refusée'
     const r = await lireLesVentesFacturees('d1')
-    expect(r.etat === 'incomplete' && r.motif).toMatch(/^les factures reprises : .*permission refusée/)
+    expect(r.etat === 'incomplete' && r.motif).toMatch(/^les factures reprises : .*code 42501/)
   })
 })
 

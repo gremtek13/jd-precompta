@@ -31,7 +31,7 @@ vi.mock('./supabase', async () => {
         const c: Record<string, unknown> = {}
         const repondre = () => {
           if (faux.leve[table]) return Promise.reject(new Error('réseau coupé'))
-          if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+          if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
           const toutes = filtrer(source(), predicats)
           if (requete.unique) return Promise.resolve({ data: toutes[0] ?? null, error: null })
           const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres))
@@ -111,7 +111,7 @@ describe('lireLesAdressesDuDossier', () => {
     faux.refus.adresses_reception = 'permission denied'
     const lu = await lireLesAdressesDuDossier('d1')
     expect(lu.adresses.complete).toBe(false)
-    expect(lu.adresses.motif).toContain('permission denied')
+    expect(lu.adresses.motif).toContain('code 42501')
     expect(lu.siret.lu).toBe(true)
   })
 

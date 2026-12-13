@@ -103,20 +103,20 @@ describe('TransmissionFactureModal — une lecture ratée dit d’abord ce qui n
 })
 
 // RELECTURE ADVERSE DU CÂBLAGE (12/12/2026) : les statuts lus sur la plateforme du client, illisibles, disaient au client le
-// message de la base dans la phrase (« … en entier (lecture interrompue après 0 ligne : permission refusée) ») ; et l'historique
+// motif de la base dans la phrase (« … en entier (lecture interrompue après 0 ligne : … code 42501) ») ; et l'historique
 // vide de Super PDP tutoyait le cabinet (« actualise dans quelques instants »).
 describe('TransmissionFactureModal — les statuts illisibles et l’historique vide, dans les mots de chaque espace', () => {
   it('les statuts illisibles : le motif au cabinet ; au client, la phrase seule, le motif en infobulle', async () => {
-    poserLesTables(tables(), { statuts_factures_recus: 'permission refusée' })
+    poserLesTables(tables(), { statuts_factures_recus: { message: 'permission refusée', code: '42501' } })
     monter('cabinet')
     expect(await screen.findByText(
-      /^Les statuts de la facture lus sur la plateforme du client n’ont pas pu être lus en entier \(lecture interrompue après 0 ligne : permission refusée\)\. On ne sait donc pas si l’acheteur l’a refusée/,
+      /^Les statuts de la facture lus sur la plateforme du client n’ont pas pu être lus en entier \(lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code 42501\)\. On ne sait donc pas si l’acheteur l’a refusée/,
     )).toBeTruthy()
     cleanup()
     monter('client')
     const phrase = await screen.findByText(/n’ont pas pu être lus en entier\. On ne sait donc pas si l’acheteur l’a refusée/)
-    expect(phrase.getAttribute('title')).toBe('lecture interrompue après 0 ligne : permission refusée')
-    expect(document.body.textContent).not.toContain('permission refusée')
+    expect(phrase.getAttribute('title')).toBe('lecture interrompue après 0 ligne : la base n’a pas rendu la suite de la liste, code 42501')
+    expect(document.body.textContent).not.toContain('code 42501')
   })
 
   it('l’historique de Super PDP vide : « actualisez » au cabinet, « actualise » au client', async () => {

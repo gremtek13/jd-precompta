@@ -8,7 +8,7 @@ import { lireLesAccesCaisseDuDossier } from './accesCaisseDuDossierLecture'
 const faux = vi.hoisted(() => ({
   acces: [] as Record<string, unknown>[],
   compteAnnonce: null as number | null,
-  erreur: null as { message: string } | null,
+  erreur: null as { message: string; code?: string } | null,
   leve: null as unknown,
   // Un serveur qui rendrait un accès d'un autre dossier malgré le filtre.
   sansFiltre: false,
@@ -78,9 +78,9 @@ describe('lireLesAccesCaisseDuDossier', () => {
   })
 
   it('un refus ou une requête qui lève : illisible, sans rejeter', async () => {
-    faux.erreur = { message: 'permission denied for table memberships' }
+    faux.erreur = { message: 'permission denied for table memberships', code: '42501' }
     const refus = await lireLesAccesCaisseDuDossier('d1')
-    expect(refus.etat === 'illisibles' && refus.motif).toMatch(/permission denied/)
+    expect(refus.etat === 'illisibles' && refus.motif).toMatch(/code 42501/)
     faux.erreur = null
     faux.leve = new Error('Failed to fetch')
     expect((await lireLesAccesCaisseDuDossier('d1')).etat).toBe('illisibles')

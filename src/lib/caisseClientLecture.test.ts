@@ -33,7 +33,7 @@ vi.mock('./supabase', async () => {
     const reponse = () => {
       const toutes = faux.ignorerFiltres ? lignes() : filtrer(lignes(), predicats)
       const rendu = toutes.slice(debut, Math.min(fin + 1, toutes.length, faux.muetApres[nom] ?? Infinity))
-      return refus() ? { data: null, error: { message: refus() }, count: null } : { data: rendu, error: null, count: toutes.length }
+      return refus() ? { data: null, error: { message: refus(), code: '42501' }, count: null } : { data: rendu, error: null, count: toutes.length }
     }
     const c: Record<string, unknown> = {
       select: () => c,
@@ -53,7 +53,7 @@ vi.mock('./supabase', async () => {
       rpc: (nom: string, args: Record<string, unknown>) => {
         faux.appels.push(`${nom} ${JSON.stringify(args)}`)
         if (nom === 'droits_sur_le_dossier') {
-          return Promise.resolve(faux.refusDroits ? { data: null, error: { message: faux.refusDroits } } : { data: faux.droits, error: null })
+          return Promise.resolve(faux.refusDroits ? { data: null, error: { message: faux.refusDroits, code: '42501' } } : { data: faux.droits, error: null })
         }
         if (nom === 'caisse_du_client') return chaine(() => faux.jours[args.p_annee as number] ?? [], 'jours', () => faux.refusJours)
         throw new Error(`fonction inattendue : ${nom}`)
@@ -166,7 +166,7 @@ describe('une lecture qui manque se dit, jamais une liste vide', () => {
     faux.refusJours = 'Accès refusé à ce dossier.'
     const refusee = await lireLaCaisseDuClient('d1', 2026, 2026)
     expect(refusee.etat === 'lue' && refusee.jours).toMatchObject({ lignes: [], complete: false })
-    expect(refusee.etat === 'lue' && refusee.jours.motif).toContain('Accès refusé à ce dossier.')
+    expect(refusee.etat === 'lue' && refusee.jours.motif).toContain('code 42501')
     faux.refusJours = null
     faux.jours = { 2026: [jour({ solde: 'beaucoup' as unknown as number })] }
     const illisible = await lireLaCaisseDuClient('d1', 2026, 2026)

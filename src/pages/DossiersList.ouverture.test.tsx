@@ -52,7 +52,7 @@ vi.mock('../lib/supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
           then: (suite: (r: unknown) => unknown) => {
             if (faux.erreurs[table]) {
-              return Promise.resolve({ data: null, error: { message: faux.erreurs[table] }, count: null }).then(suite)
+              return Promise.resolve({ data: null, error: { message: faux.erreurs[table], code: '42501' }, count: null }).then(suite)
             }
             const lignes = filtrer(faux.parTable[table] ?? [], predicats)
             return Promise.resolve({ data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }).then(suite)
@@ -158,7 +158,7 @@ describe('DossiersList — les dossiers que le cabinet ouvre au compte', () => {
   it('des accès illisibles : aucun dossier, et la panne se dit — jamais un cabinet sans dossier', async () => {
     faux.erreurs = { memberships: 'permission denied for table memberships' }
     await afficher()
-    expect(screen.getByText(/impossible de charger la liste des dossiers : les accès client de ce compte n’ont pas pu être lus en entier \(.*permission denied for table memberships\) : aucun dossier ne s’affiche/)).toBeTruthy()
+    expect(screen.getByText(/impossible de charger la liste des dossiers : les accès client de ce compte n’ont pas pu être lus en entier \(.*code 42501\) : aucun dossier ne s’affiche/)).toBeTruthy()
     expect(valeurTuile('Dossiers suivis')).toBeNull()
     expect(nomsDeLaListe()).toEqual([])
     expect(faux.ouverturesDemandees).toEqual([])

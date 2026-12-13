@@ -73,7 +73,7 @@ vi.mock('../../lib/supabase', async () => {
           if (ecriture) { faux.ecritures.push(`${table} ${ecriture}`); return { data: null, error: null } }
           faux.lectures.push(table)
           if (faux.leve[table]) throw new Error('réseau coupé')
-          if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
+          if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
           const toutes = filtrer(source(), predicats)
           if (unique) return { data: toutes[0] ?? null, error: null }
           const limite = table === 'adresses_reception' ? faux.muetApres : Infinity
@@ -223,8 +223,8 @@ describe('une lecture qui n’est pas entière n’offre aucun geste', () => {
     faux.refus.adresses_reception = 'permission denied'
     await monter(espace)
     // Le motif technique est dit au cabinet ; chez le client, il reste en infobulle.
-    if (espace === 'cabinet') expect(texte()).toContain('permission denied')
-    else expect(document.querySelector('p[title]')?.getAttribute('title')).toContain('permission denied')
+    if (espace === 'cabinet') expect(texte()).toContain('code 42501')
+    else expect(document.querySelector('p[title]')?.getAttribute('title')).toContain('code 42501')
     expect(boutons()).toEqual(['Fermer'])
     expect(texte()).not.toMatch(/n’est déclarée pour ce dossier|pas encore déclaré/)
     expect(screen.queryByText('Adresse courante')).toBeNull()

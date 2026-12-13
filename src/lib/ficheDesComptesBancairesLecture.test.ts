@@ -114,9 +114,9 @@ describe('lireLaFiche', () => {
     const partielle = await lireLaFiche('d1')
     expect(partielle.etat === 'lue' && partielle.exercices.etat).toBe('illisibles')
     faux.annonces = {}
-    faux.erreurs.exercices_valides = { message: 'permission denied for table exercices_valides' }
+    faux.erreurs.exercices_valides = { message: 'permission denied for table exercices_valides', code: '42501' }
     const refusee = await lireLaFiche('d1')
-    expect(refusee.etat === 'lue' && refusee.exercices).toEqual({ etat: 'illisibles', motif: expect.stringMatching(/permission denied/) })
+    expect(refusee.etat === 'lue' && refusee.exercices).toEqual({ etat: 'illisibles', motif: expect.stringMatching(/code 42501/) })
   })
 
   it('les écritures d’ouverture éclatée lues en partie : toute la fiche est illisible, aucun geste', async () => {

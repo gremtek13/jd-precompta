@@ -10,7 +10,7 @@ const faux = vi.hoisted(() => ({
   tables: {} as Record<string, Record<string, unknown>[]>,
   // Lecture partielle : la table cesse de rendre des lignes au-delà de ce rang, en annonçant le vrai total.
   muetApres: {} as Record<string, number>,
-  refus: {} as Record<string, string>,
+  refus: {} as Record<string, { message: string; code: string }>,
   ordres: [] as string[],
   // Les requêtes parties, table par table, avec le nombre de valeurs d'un `.in(...)`.
   requetes: [] as { table: string; in: number | null }[],
@@ -40,7 +40,7 @@ vi.mock('./supabase', async () => {
           in: (c: string, valeurs: unknown[]) => { requete.in = valeurs.length; predicats.push(predicatIn(c, valeurs)); return q },
           order: (c: string) => { faux.ordres.push(`${table}.${c}`); return q },
           range: (debut: number, fin: number) => {
-            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: faux.refus[table], count: null })
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes.slice(debut, Math.min(fin + 1, faux.muetApres[table] ?? Infinity))
             return Promise.resolve({ data: rendu, error: null, count: toutes.length })
@@ -151,19 +151,19 @@ describe('lireLEreporting', () => {
   )
 
   it('une lecture refusée par la base baisse son drapeau avec la raison de la base', async () => {
-    faux.refus.factures_emises = 'permission refusée'
+    faux.refus.factures_emises = { message: 'permission refusée', code: '42501' }
     const l = await lireLEreporting('d1')
     expect(l.factures.complete).toBe(false)
-    expect(l.factures.motif).toContain('permission refusée')
-    expect(l.motif).toContain('permission refusée')
+    expect(l.factures.motif).toContain('code 42501')
+    expect(l.motif).toContain('code 42501')
   })
 
   it('le motif global dit la première lecture manquante parmi celles qu’il porte, et reste nul sinon', async () => {
     expect((await lireLEreporting('d1')).motif).toBeNull()
-    faux.refus.encaissements_factures = 'refus A'
-    faux.refus.encaissements_factures_taux = 'refus B'
+    faux.refus.encaissements_factures = { message: 'refus A', code: 'REFUS_A' }
+    faux.refus.encaissements_factures_taux = { message: 'refus B', code: 'REFUS_B' }
     const l = await lireLEreporting('d1')
-    expect(l.motif).toContain('refus A')
+    expect(l.motif).toContain('code REFUS_A')
   })
 
   describe('les textes', () => {

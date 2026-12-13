@@ -61,7 +61,7 @@ vi.mock('../lib/supabase', async () => {
             range: (d: number, f: number) => { debut = d; fin = f; return acces },
             then: (suite: (r: unknown) => unknown) => {
               if (faux.erreurAcces) {
-                return Promise.resolve({ data: null, error: { message: faux.erreurAcces }, count: null }).then(suite)
+                return Promise.resolve({ data: null, error: { message: faux.erreurAcces, code: '42501' }, count: null }).then(suite)
               }
               const lignes = filtrer(faux.acces, predicats)
               return Promise.resolve({ data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }).then(suite)
@@ -81,7 +81,7 @@ vi.mock('../lib/supabase', async () => {
           range: (d: number, f: number) => { debut = d; fin = f; return chaine },
           then: (suite: (r: unknown) => unknown) => {
             if (faux.erreur) {
-              return Promise.resolve({ data: null, error: { message: faux.erreur }, count: null }).then(suite)
+              return Promise.resolve({ data: null, error: { message: faux.erreur, code: '42501' }, count: null }).then(suite)
             }
             const connus = faux.apparaitALaRelecture && faux.lectures >= 2
               ? [...faux.dossiers, faux.apparaitALaRelecture]
@@ -307,7 +307,7 @@ describe('Barre latérale — la liste des dossiers', () => {
   it('une lecture refusée ne se fait pas passer pour un cabinet sans dossier', async () => {
     faux.erreur = 'permission denied for table dossiers'
     await afficher('/dossiers')
-    expect(screen.getByText(/Liste des dossiers incomplète.*permission denied/)).toBeTruthy()
+    expect(screen.getByText(/Liste des dossiers incomplète.*code 42501/)).toBeTruthy()
     expect(screen.queryByText(/Aucun dossier pour l’instant/)).toBeNull()
   })
 
@@ -409,7 +409,7 @@ describe('Barre latérale — les dossiers que le cabinet ouvre au compte', () =
     faux.erreurAcces = 'permission denied for table memberships'
     await afficher('/dossiers')
     expect(nomsAffiches()).toEqual([])
-    expect(screen.getByText(/Liste des dossiers incomplète \(les accès client de ce compte .*permission denied/)).toBeTruthy()
+    expect(screen.getByText(/Liste des dossiers incomplète \(les accès client de ce compte .*code 42501/)).toBeTruthy()
     expect(screen.queryByText(/Aucun dossier pour l’instant/)).toBeNull()
   })
 

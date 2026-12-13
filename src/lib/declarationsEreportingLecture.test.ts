@@ -30,7 +30,7 @@ vi.mock('./supabase', async () => {
           eq: (c: string, v: unknown) => { predicats.push(predicatEq(c, v)); return q },
           order: (c: string) => { faux.ordres.push(`${table}.${c}`); return q },
           range: (debut: number, fin: number) => {
-            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table] }, count: null })
+            if (faux.refus[table]) return Promise.resolve({ data: null, error: { message: faux.refus[table], code: '42501' }, count: null })
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes.slice(debut, Math.min(fin + 1, faux.muetApres[table] ?? Infinity))
             return Promise.resolve({ data: rendu, error: null, count: toutes.length })
@@ -93,9 +93,9 @@ describe('lireDeclarationsEreporting', () => {
     faux.refus = { declarations_ereporting: 'accès refusé' }
     const refusee = await lireDeclarationsEreporting(D)
     expect(refusee.declarations.complete).toBe(false)
-    expect(refusee.declarations.motif).toContain('accès refusé')
+    expect(refusee.declarations.motif).toContain('code 42501')
     expect(refusee.sources.complete).toBe(true)
-    expect(refusee.motif).toContain('accès refusé')
+    expect(refusee.motif).toContain('code 42501')
   })
 
   it('se branche tel quel sur le module : l’active de la période, la pièce que la déclaration retient', async () => {

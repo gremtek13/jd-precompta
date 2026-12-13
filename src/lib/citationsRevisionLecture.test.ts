@@ -25,7 +25,7 @@ vi.mock('./supabase', async () => {
       order: () => c,
       range: (d: number, f: number) => { debut = d; fin = f; return c },
       then: (suite: (r: unknown) => unknown) => {
-        if (faux.refusees.has(table)) return Promise.resolve({ data: null, error: { message: 'permission denied' }, count: null }).then(suite)
+        if (faux.refusees.has(table)) return Promise.resolve({ data: null, error: { message: 'permission denied', code: '42501' }, count: null }).then(suite)
         const lignes = filtrer(faux.tables[table] ?? [], predicats)
         return Promise.resolve({ data: lignes.slice(debut, fin + 1), error: null, count: lignes.length }).then(suite)
       },
@@ -78,16 +78,16 @@ describe('lireCitationsDeLaRevision', () => {
   it('une lecture refusée se dit par son motif', async () => {
     faux.refusees.add('revision_preuves')
     const lues = await lireCitationsDeLaRevision('d1')
-    expect(lues.motif).toMatch(/permission denied/)
-    expect(lues.motifRevision).toMatch(/permission denied/)
+    expect(lues.motif).toMatch(/code 42501/)
+    expect(lues.motifRevision).toMatch(/code 42501/)
     expect(lues.motifDossierPermanent).toBeNull()
   })
 
   it('le dossier permanent refusé se dit à part, la révision garde son motif vide', async () => {
     faux.refusees.add('dossier_permanent')
     const lues = await lireCitationsDeLaRevision('d1')
-    expect(lues.motif).toMatch(/permission denied/)
-    expect(lues.motifDossierPermanent).toMatch(/permission denied/)
+    expect(lues.motif).toMatch(/code 42501/)
+    expect(lues.motifDossierPermanent).toMatch(/code 42501/)
     expect(lues.motifRevision).toBeNull()
     // Ce que la révision d'un solde cite se dit encore ; le dossier permanent, non lu, ne dit rien.
     expect(refusDeSuppression({ documentId: 'doc-1' }, lues)).toMatch(/révision du solde du compte 512000/)

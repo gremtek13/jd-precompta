@@ -41,7 +41,7 @@ vi.mock('./supabase', async () => {
           order: () => q,
           range: async (debut: number, fin: number) => {
             faux.tranches++
-            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table] }, count: null }
+            if (faux.refus[table]) return { data: null, error: { message: faux.refus[table], code: '42501' }, count: null }
             const toutes = filtrer(faux.tables[table], predicats)
             const rendu = toutes
               .slice(debut, Math.min(fin + 1, debut + faux.plafond, faux.muetApres[table] ?? Infinity))
@@ -116,7 +116,7 @@ describe('lireLesJustificatifsDesVentes', () => {
       faux.muetApres = {}
       faux.refus = { [table]: 'permission refusée' }
       const l = await lireLesJustificatifsDesVentes('d1')
-      expect(l.etat === 'incomplete' && l.motif, table).toContain('permission refusée')
+      expect(l.etat === 'incomplete' && l.motif, table).toContain('code 42501')
       faux.refus = {}
     }
   })

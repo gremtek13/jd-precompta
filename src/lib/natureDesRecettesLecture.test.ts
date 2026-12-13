@@ -7,7 +7,7 @@ import { fixerLaNatureDesRecettes, lireLesCategoriesDeLaNature } from './natureD
 const faux = vi.hoisted(() => ({
   categories: [] as Record<string, unknown>[],
   compteAnnonce: null as number | null,
-  erreurLecture: null as { message: string } | null,
+  erreurLecture: null as { message: string; code?: string } | null,
   leveLecture: null as unknown,
   // Un serveur qui rendrait une catégorie d’un autre dossier malgré le filtre : la lecture ne la prend pas pour la sienne.
   sansFiltreOr: false,
@@ -91,9 +91,9 @@ describe('lireLesCategoriesDeLaNature', () => {
     faux.compteAnnonce = 9
     expect((await lireLesCategoriesDeLaNature('d1')).etat).toBe('incompletes')
     faux.compteAnnonce = null
-    faux.erreurLecture = { message: 'permission denied' }
+    faux.erreurLecture = { message: 'permission denied', code: '42501' }
     const refusee = await lireLesCategoriesDeLaNature('d1')
-    expect(refusee.etat === 'incompletes' && refusee.motif).toMatch(/permission/)
+    expect(refusee.etat === 'incompletes' && refusee.motif).toMatch(/code 42501/)
     faux.erreurLecture = null
     faux.leveLecture = new Error('Failed to fetch')
     const rompue = await lireLesCategoriesDeLaNature('d1')

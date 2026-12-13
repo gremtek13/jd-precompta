@@ -653,7 +653,8 @@ describe('FacturesTab en mode client — une lecture partielle ne commande aucun
 // « Transmettre », « Encaissements » et « Envoyer par e-mail » restaient offerts ; un brouillon s'ouvrait en saisie. Les deux espaces.
 // Et au client, le motif de la base sort de la phrase pour l'infobulle (PRAT-Q1 (A)) ; le cabinet le lit toujours en clair.
 const GESTES_DE_LA_LISTE = ['+ Nouvelle facture', 'Supprimer', 'Avoir', 'Avoir interne', 'Transmettre', 'Encaissements', 'Envoyer par e-mail', 'Relancer']
-const REFUS_DE_LA_BASE = 'permission denied for table factures_emises'
+// Le motif d'une lecture refusée ne recopie plus que le code de la base (lireTout) : c'est lui, et non le message du moteur, que l'écran dit.
+const REFUS_DE_LA_BASE = 'code 42501'
 // Le texte que l'œil lit, sans les infobulles : les nœuds de texte seuls.
 const texteLu = () => document.body.textContent ?? ''
 
@@ -684,7 +685,7 @@ describe.each(['client', 'cabinet'] as const)('FacturesTab (%s) — les factures
     await screen.findByText('La liste des factures n’a pas pu être lue.')
     for (const nom of GESTES_DE_LA_LISTE) expect(screen.queryAllByRole('button', { name: nom }), nom).toEqual([])
     if (espace === 'client') {
-      expect(texteLu()).not.toContain('permission denied')
+      expect(texteLu()).not.toContain(REFUS_DE_LA_BASE)
       expect(screen.getByText(/Les factures du dossier/).getAttribute('title')).toContain(REFUS_DE_LA_BASE)
     } else {
       expect(texteLu()).toContain(REFUS_DE_LA_BASE)
