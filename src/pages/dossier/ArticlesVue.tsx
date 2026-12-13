@@ -17,6 +17,8 @@ import {
 import type { Article } from '../../lib/types'
 import ArticleSaisieModal from './ArticleSaisieModal'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
 
 // « ARTICLES » (espace client, étape A2a ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.1) : le catalogue du dossier — la liste et ses gestes (nouvel article, modifier,
@@ -33,6 +35,12 @@ import { useDerniereLecture } from '../../lib/derniereLecture'
 // UN SEUL VERROU POUR LES TROIS GESTES (`gesteEnCours`, un `useRef` posé AVANT le `try`) : relâché dans le `finally`, APRÈS la
 // relecture de la liste — un second clic pendant qu'elle court écrirait sur ce que la liste montrait avant —, relue aussi sur
 // un refus, pour que la liste dise ce que la base a gardé.
+//
+// UN ARTICLE NEUF DONT LA RÉPONSE SE PERD (relecture adverse du 13/12/2026) : la base a pu l'écrire. La fenêtre restait ouverte, son
+// bouton offert, sur un catalogue relu qui montrait déjà la ligne, et un second clic créait un second article — sans référence, rien
+// ne l'arrête, et un article ne se supprime pas. La relecture, AVANT que le verrou ne tombe, tranche (`lib/creationCoupee.ts`) : faite,
+// la fenêtre se ferme ; absente, elle reste et la saisie se refait ; non tranchée (liste lue en partie), elle se ferme aussi, et la
+// phrase « peut-être enregistré » se dit hors d'elle, sur une liste qui n'offre plus aucun geste.
 type QuiRegarde = { espace: 'cabinet'; acces: AccesDuDossier } | { espace: 'client' }
 
 type Props = QuiRegarde & { dossierId: string }
@@ -80,41 +88,66 @@ export default function ArticlesVue(props: Props) {
   }, [dossierId])
 
   // La relecture d'après une écriture : les gestes sont sous verrou, deux relectures ne se croisent donc pas.
-  async function relire() {
+  // Rend la liste relue (nulle quand elle n'a pas pu l'être, ou qu'un autre dossier ou une relecture plus récente l'a dépassée) :
+  // une création dont la réponse s'est perdue se juge sur elle.
+  async function relire(): Promise<LectureDesArticles | null> {
     const courante = commencerRelire()
     try {
       const lu = await lireLesArticles(dossierId)
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) setLecture({ cle: dossierId, lu })
+      return lu
     } catch (e) {
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) {
         setLecture({ cle: dossierId, echec: e })
       }
+      return null
     }
   }
 
   // Le verrou des trois gestes. Posé avant le `try` : dans le `try`, le `return` du deuxième clic sortirait par le `finally`
   // et relâcherait le verrou du PREMIER, encore en cours.
-  async function sousVerrou(repli: string, ecrire: () => Promise<string>): Promise<boolean> {
+  //
+  // `surCoupure` : une création dont la réponse s'est perdue (connexion coupée) se juge sur la liste que la relecture rend, AVANT que
+  // le verrou ne soit relâché — la base a peut-être écrit, et un second clic sur la même saisie créerait un doublon.
+  async function sousVerrou(
+    repli: string, ecrire: () => Promise<string>, surCoupure?: (relue: LectureDesArticles | null) => void,
+  ): Promise<boolean> {
     if (gesteEnCours.current) return false
     gesteEnCours.current = true
     setOccupe(true)
     setErreur(null)
     setMessage(null)
     let reussi = false
+    let coupe = false
     try {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
       // Une connexion coupée se dit telle, et le geste peut-être fait (`refusDUnGesteDesVentes`), tutoyée au client.
+      coupe = estUneCoupureDuReseau(e)
       setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
-      await relire()
+      const relue = await relire()
+      if (coupe && surCoupure) surCoupure(relue)
       gesteEnCours.current = false
       setOccupe(false)
     }
     return reussi
+  }
+
+  // Ce que la relecture d'une création coupée a tranché : faite (la fenêtre se ferme, l'écran le dit), absente (la fenêtre reste, la
+  // saisie se refait), inconnue (la fenêtre se ferme sur la phrase « peut-être enregistré » : rien ne se refait avant d'avoir regardé
+  // la liste).
+  function creationCoupee(avant: ReadonlySet<string>, reconnue: (a: Article) => boolean) {
+    return (relue: LectureDesArticles | null) => {
+      const issue = issueDUneCreationCoupee(avant, relue, 1, reconnue)
+      const phrase = phraseDeLaCreationCoupee(issue, 'article', espace)
+      if (issue === 'faite') { setErreur(null); setMessage(phrase); setFenetre(null) }
+      else if (issue === 'absente') setErreur(phrase)
+      else setFenetre(null)
+    }
   }
 
   const courante = lecture?.cle === dossierId ? lecture : null
@@ -139,10 +172,19 @@ export default function ArticlesVue(props: Props) {
       setErreur(refus.message)
       return
     }
+    // Un article NEUF ne se refait pas à l'aveugle : ce qui le désigne, tel que la base le range (sans blancs aux bords).
+    const envoyee = saisieEnvoyee(saisie)
+    const designation = envoyee.designation.trim()
+    const reference = envoyee.reference === null ? null : envoyee.reference.trim()
     const ouvert = await sousVerrou('L’article n’a pas pu être enregistré.', async () => {
-      const ecrit = await enregistrerArticle(dossierId, article?.id ?? null, saisieEnvoyee(saisie))
+      const ecrit = await enregistrerArticle(dossierId, article?.id ?? null, envoyee)
       return `Article « ${nomDansUnRefus(ecrit.designation)} » enregistré.`
-    })
+    }, article === null
+      ? creationCoupee(
+        new Set(articles.map((a) => a.id)),
+        (a) => a.designation.trim() === designation && (a.reference === null ? null : a.reference.trim()) === reference,
+      )
+      : undefined)
     if (ouvert) setFenetre(null)
   }
 
@@ -213,7 +255,9 @@ export default function ArticlesVue(props: Props) {
         Sans « Retirés », les articles retirés ne se montrent pas ; ils gardent leur référence.
       </p>
 
-      {!fenetre && erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {/* Une fenêtre que la lecture partielle masque (`peutEcrire`) ne dit plus son erreur : elle se dit ici, sinon un « peut-être
+          enregistré » d'une connexion encore coupée disparaîtrait avec elle. */}
+      {!(peutEcrire && fenetre) && erreur && <p className="error-text" role="alert">{erreur}</p>}
       {message && <p role="status">{message}</p>}
 
       <div className="card table-scroll" style={{ padding: 0 }}>

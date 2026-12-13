@@ -40,6 +40,7 @@ import BilanReleveStatuts from './BilanReleveStatuts'
 import { pourLEspace } from '../../lib/espaceVentes'
 import { auteurDeLaConnexionDit } from '../../lib/auteurDesConnexions'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 
@@ -178,6 +179,10 @@ export default function PlateformeClientModal(props: Props) {
       return
     }
     setErreur(motsDe(erreurAppel))
+    // Une réponse perdue (connexion coupée) ne dit pas ce que la base a fait : « enregistrer » ou « retirer » a pu aboutir. La
+    // connexion se relit AVANT que le verrou ne tombe, sans quoi la fenêtre garderait l'état d'avant (la plateforme encore reliée,
+    // ou encore à relier) sous une phrase qui dit « peut-être » (relecture adverse du 13/12/2026).
+    if (estUneCoupureDuReseau(erreurAppel)) await charger()
   }
 
   function ouvrirFormulaire() {

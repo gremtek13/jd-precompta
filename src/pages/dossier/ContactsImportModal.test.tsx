@@ -29,6 +29,8 @@ const faux = vi.hoisted(() => ({
   lectures: 0,
   rpcs: [] as { nom: string; params: Record<string, unknown> }[],
   refus: {} as Record<string, string>,
+  // Une réponse PERDUE : la base écrit, puis le refus de `faux.refus` revient quand même (la connexion tombe avant la réponse).
+  ecritAvantDeRefuser: false,
   renduImport: null as unknown,
   retenirLecture: false,
   lecturesEnAttente: [] as (() => void)[],
@@ -53,7 +55,7 @@ vi.mock('../../lib/supabase', async () => {
         faux.rpcs.push({ nom, params })
         if (faux.retenirRpc) await new Promise<void>((r) => { faux.rpcEnAttente.push(r) })
         const refus = faux.refus[nom]
-        if (refus) return { data: null, error: { message: refus } }
+        if (refus && !faux.ecritAvantDeRefuser) return { data: null, error: { message: refus } }
         if (nom === 'importer_contacts') {
           if (faux.renduImport !== null) return { data: faux.renduImport, error: null }
           const lignes = params.p_contacts as Record<string, unknown>[]
@@ -62,6 +64,7 @@ vi.mock('../../lib/supabase', async () => {
             efface_le: null, efface_par: null, cree_par: 'u-moi', cree_le: instant, modifie_par: null, modifie_le: null, ...l,
           }))
           faux.contacts = [...faux.contacts, ...neufs]
+          if (refus) return { data: null, error: { message: refus } }
           return { data: neufs.map((n) => n.id), error: null }
         }
         const id = params.p_contact_id as string | null
@@ -162,6 +165,7 @@ beforeEach(() => {
   faux.lectures = 0
   faux.rpcs = []
   faux.refus = {}
+  faux.ecritAvantDeRefuser = false
   faux.renduImport = null
   faux.retenirLecture = false
   faux.lecturesEnAttente = []
@@ -464,13 +468,55 @@ describe('Importer des clients — l’import', () => {
   })
 
   // Une connexion coupée (12/12/2026) : « TypeError: Load failed » recopié tel quel, alors que l'import, tout ou rien, a pu se faire.
-  it('un import parti sans réponse (connexion coupée) : la coupure dite, l’import peut-être fait ; jamais le message du navigateur', async () => {
+  // 13/12/2026 : la liste relue en entier TRANCHE (`lib/creationCoupee.ts`), sinon un second clic importait le fichier une seconde fois.
+  it('un import parti sans réponse et sans avoir écrit : la liste relue ne montre rien, la fenêtre reste, le fichier se renvoie ; jamais le message du navigateur', async () => {
     await pret()
     faux.refus.importer_contacts = 'TypeError: Load failed'
     fireEvent.click(bouton('Importer 2 clients'))
-    expect(await within(fenetre()).findByText(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)).toBeTruthy()
+    expect(await within(fenetre()).findByText(/ne montre aucun client du fichier : rien n’est importé\. Vous pouvez recommencer\./)).toBeTruthy()
     expect(screen.queryByText(/Load failed/)).toBeNull()
     expect(screen.queryByText(/importés\./)).toBeNull()
+    expect(bouton('Importer 2 clients').disabled).toBe(false)
+    delete faux.refus.importer_contacts
+    fireEvent.click(bouton('Importer 2 clients'))
+    expect(await screen.findByText('2 clients importés.')).toBeTruthy()
+    expect(faux.contacts.filter((c) => c.nom === 'Client Un')).toHaveLength(1)
+  })
+
+  it.each(['cabinet', 'client'] as const)('%s : un import écrit puis coupé : la liste relue montre tout le fichier, la fenêtre se ferme, il ne repart pas', async (espace) => {
+    await pret(espace)
+    faux.refus.importer_contacts = 'TypeError: Load failed'
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Importer 2 clients'))
+    expect(await screen.findByText(/la liste relue montre les clients du fichier : ils sont importés\./)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: /^Importer \d+ clients?$/ })).toBeNull()
+    expect(screen.queryByText(/peut-être enregistré|Load failed/)).toBeNull()
+    expect(faux.rpcs.filter((r) => r.nom === 'importer_contacts')).toHaveLength(1)
+    expect(faux.contacts.filter((c) => c.nom === 'Client Un' || c.nom === 'Client Deux')).toHaveLength(2)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('un import écrit puis coupé sur une liste relue en partie : rien ne se tranche, la fenêtre se ferme et la phrase « peut-être » se dit hors d’elle', async () => {
+    await pret()
+    faux.refus.importer_contacts = 'TypeError: Load failed'
+    faux.ecritAvantDeRefuser = true
+    faux.muetApres = 2
+    fireEvent.click(bouton('Importer 2 clients'))
+    // (Pas `findByRole('alert')` : la liste des clients sans activité, que ce faux client ne sert pas, en porte une à elle.)
+    expect(await screen.findByText(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Importer des clients' })).toBeNull()
+    expect(faux.rpcs.filter((r) => r.nom === 'importer_contacts')).toHaveLength(1)
+  })
+
+  it('le refus de la base sur une liste relue en partie : la fenêtre se masque, le refus reste dit', async () => {
+    await pret()
+    faux.refus.importer_contacts = 'Accès refusé à ce dossier.'
+    faux.muetApres = 1
+    fireEvent.click(bouton('Importer 2 clients'))
+    expect(await screen.findByText('Accès refusé à ce dossier.')).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 
   it('une réponse qui n’est pas un identifiant par ligne : dite, rien de prétendu importé', async () => {

@@ -807,6 +807,25 @@ describe.each(['cabinet', 'client'] as const)('retirer le logo, après une confi
     expect(faux.versions).toHaveLength(2)
   })
 
+  // 13/12/2026 : la relecture d'après le geste n'est lue qu'en partie. La confirmation et le bloc du logo se masquent avec la carte :
+  // le refus et le message du geste ne se disaient plus nulle part.
+  it('un refus de la base sur une relecture lue en partie : la confirmation se masque, le refus reste dit', async () => {
+    const dialogue = await ouvrir()
+    faux.refusRpc = 'Accès refusé.'
+    faux.muetApres = 1
+    await act(async () => { fireEvent.click(within(dialogue).getByRole('button', { name: 'Retirer le logo' })) })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+    expect((await screen.findByRole('alert')).textContent).toBe('Accès refusé.')
+  })
+
+  it('un retrait réussi sur une relecture lue en partie : son message se dit, malgré le bloc du logo masqué', async () => {
+    const dialogue = await ouvrir()
+    faux.muetApres = 1
+    await act(async () => { fireEvent.click(within(dialogue).getByRole('button', { name: 'Retirer le logo' })) })
+    expect(await screen.findByText('Logo retiré le 20/11/2027 à 11:00.')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
   it('la seconde ceinture : un gestionnaire atteint malgré le bouton grisé n’écrit rien', async () => {
     const dialogue = await ouvrir()
     faux.refusRpc = 'Autre refus.'
