@@ -3,7 +3,7 @@ import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 
 import DeuxFacteursDesComptes from '../components/DeuxFacteursDesComptes'
 import { supabase } from '../lib/supabase'
 import { useAuth } from '../context/AuthContext'
-import { extraireErreurFonction } from '../lib/invokeErreur'
+import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/invokeErreur'
 import type { CabinetAdmin, Dossier, DossierAssignation, RoleCabinetAdmin } from '../lib/types'
 import { lireTout } from '../lib/lectureComplete'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
@@ -193,6 +193,10 @@ export default function EquipePage() {
         setAConfirmer({ email: adresse, password: motDePasse, role: roleChoisi })
         return
       }
+      // Sans réponse (connexion coupée) ou hors délai (504, 546), la fonction a pu créer le compte (relecture adverse du 13/12/2026) :
+      // la liste se relit avant que le verrou se relâche — le cabinet y voit le membre s'il existe, au lieu de le recréer à l'aveugle
+      // (comme l'onglet Accès).
+      if (message === MOTS_DES_REFUS_DES_FONCTIONS.reseau || message === MOTS_DES_REFUS_DES_FONCTIONS.delai) await load()
       throw new Error(message)
     }
     setAvisAjout(avisDuMembreAjoute(adresse, compteDeLaReponse(data)))

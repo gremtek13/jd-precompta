@@ -13,6 +13,7 @@ import { NATURES_ET_SEUILS_PROPRES_PREVUS } from '../../lib/franchiseParNature'
 import { NATURE_TAXABLE_PREVUE } from '../../lib/franchiseDesRecettesTaxables'
 import NaturesDeRecette from './NaturesDeRecette'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 
 // LES CATÉGORIES DU DOSSIER (ligne 43, étape PC7), derrière `CATEGORIES_DU_DOSSIER_PREVUES` — baissé, rien ne s'affiche.
 // Le cabinet crée, modifie et supprime les catégories PROPRES au dossier ; les communes se montrent et disent qui les
@@ -80,7 +81,10 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
   const jugement = jugerLaCategorie(saisie, { plan, categories, modifiee: null })
   const voisine = 'refus' in jugement ? null : memeCompteQue(jugement.compte, categories, null)
 
-  async function ecrire(geste: () => Promise<{ ok: true } | { ok: false; refus: string }>, apres: () => void) {
+  // `surCoupure` : ce qui se ferme quand la réponse s'est perdue (relecture adverse du 13/12/2026). La base a pu écrire : la fenêtre
+  // d'édition et la confirmation, ouvertes sur la catégorie telle qu'elle était lue, mentiraient — un second « Confirmer » dirait
+  // « rien n'a été supprimé » d'une catégorie supprimée. La liste se relit toujours ; la phrase dit que le geste a peut-être abouti.
+  async function ecrire(geste: () => Promise<{ ok: true } | { ok: false; refus: string }>, apres: () => void, surCoupure?: () => void) {
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
     setEnCours(true)
@@ -88,7 +92,10 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
     try {
       const issue = await geste()
       if (issue.ok) apres()
-      else setErreur(issue.refus)
+      else {
+        setErreur(issue.refus)
+        if (surCoupure && estUneCoupureDuReseau(issue.refus)) surCoupure()
+      }
     } finally {
       try {
         await relire()
@@ -121,16 +128,18 @@ function CategoriesDuDossier({ dossierId, plan }: { dossierId: string; plan: Pla
   const jugementEdition = edition && emploisLus
     ? jugerLaCategorie(edition, { plan, categories, modifiee: { categorie: edition.categorie, emplois: emploisLus } }) : null
 
+  const fermerLaFenetre = () => { setEdition(null); setConfirmation(false) }
+
   async function enregistrer() {
     if (!edition || !jugementEdition || 'refus' in jugementEdition) return
     await ecrire(() => modifierLaCategorie(dossierId, edition.categorie, {
       libelle: jugementEdition.libelle, compte_comptable: jugementEdition.compte, poste_2035: jugementEdition.poste,
-    }), () => setEdition(null))
+    }), () => setEdition(null), fermerLaFenetre)
   }
 
   async function supprimer() {
     if (!edition || !emploisLus || estEmployee(emploisLus)) return
-    await ecrire(() => supprimerLaCategorie(dossierId, edition.categorie.id), () => { setEdition(null); setConfirmation(false) })
+    await ecrire(() => supprimerLaCategorie(dossierId, edition.categorie.id), fermerLaFenetre, fermerLaFenetre)
   }
 
   return (

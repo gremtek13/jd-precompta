@@ -202,6 +202,19 @@ describe('CodeNafCard — poser ou corriger le code NAF du dossier, au cabinet',
     expect(rendus.map((r) => r.code_naf)).toEqual(['86.90D'])
   })
 
+  // L'écriture a pu aboutir et changer la version du dossier : sans relecture, la page gardait l'ancienne, et l'essai suivant était
+  // refusé « changé depuis » d'un code qu'il venait d'écrire. Un refus rendu de la base ne relit rien (relecture adverse du 13/12/2026).
+  it('une connexion coupée fait relire le dossier ; un refus rendu non', async () => {
+    monter(null)
+    saisir('86.90D')
+    faux.refus = 'permission denied for table dossiers'
+    await act(async () => { enregistrer().click() })
+    expect(faux.relectures).toBe(0)
+    faux.refus = 'TypeError: Load failed'
+    await act(async () => { enregistrer().click() })
+    expect(faux.relectures).toBe(1)
+  })
+
   it('écrit sans que la base rende sa version, la page relit le dossier', async () => {
     const { rendus } = monter(null)
     faux.sansVersionRendue = true

@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react'
-import { AuthWeakPasswordError, FunctionsHttpError } from '@supabase/supabase-js'
+import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, corpsDuMembre } from '../lib/creationDesComptes'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
@@ -29,6 +29,8 @@ const faux = vi.hoisted(() => ({
   suite: [] as (() => { data: unknown; error: unknown })[],
   // Les membres que la lecture de `cabinet_admins` rend (vide par défaut).
   membres: [] as unknown[],
+  // Combien de fois la liste des membres a été lue (la relecture d'après une réponse perdue).
+  lecturesDesMembres: 0,
 }))
 
 vi.mock('../lib/supabase', () => ({
@@ -37,6 +39,7 @@ vi.mock('../lib/supabase', () => ({
     // entier : rien de ce que ce test garde n'en dépend.
     from: (table: string) => {
       const lignes = table === 'cabinet_admins' ? faux.membres : []
+      if (table === 'cabinet_admins') faux.lecturesDesMembres += 1
       const chaine: Record<string, unknown> = {}
       Object.assign(chaine, {
         select: () => chaine,
@@ -74,6 +77,7 @@ beforeEach(() => {
   faux.erreur = null
   faux.suite = []
   faux.membres = []
+  faux.lecturesDesMembres = 0
 })
 
 // Une porte laissée par un test qui échoue ne doit pas faire échouer les suivants.
@@ -524,5 +528,40 @@ describe('EquipePage — la ligne du seul chef du cabinet', () => {
     expect(screen.getAllByRole('button', { name: 'Retirer' })).toHaveLength(2)
     expect(screen.getAllByRole('combobox').every((s) => !(s as HTMLSelectElement).disabled)).toBe(true)
     expect(screen.queryByText(SEUL_CHEF_DU_CABINET)).toBeNull()
+  })
+})
+
+// Relecture adverse du 13/12/2026 : une réponse perdue (connexion coupée, 504) n'apprend pas si le compte a été créé. `AccesTab` relit
+// sa liste avant de relâcher le verrou ; l'équipe ne le faisait pas — le membre créé restait invisible, et le cabinet recréait à
+// l'aveugle (le second appel disant « un compte existe déjà »). Un refus rendu (409, 400…) ne relit rien.
+describe('EquipePage — une réponse perdue relit la liste', () => {
+  it('à l’ajout : une connexion coupée relit les membres, et le dit « peut-être abouti » ; un refus rendu non', async () => {
+    const { bouton } = await ouvrirLeFormulaire()
+    const lecturesAvant = faux.lecturesDesMembres
+    faux.refus = 'Un compte existe déjà avec cette adresse.'
+    await act(async () => { bouton.click() })
+    expect(faux.lecturesDesMembres).toBe(lecturesAvant)
+
+    faux.refus = null
+    faux.erreur = new FunctionsFetchError(new TypeError('Failed to fetch'))
+    await act(async () => { bouton.click() })
+    expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+    expect(faux.lecturesDesMembres).toBe(lecturesAvant + 1)
+  })
+
+  it('à l’entrée confirmée d’un client : la même coupure relit aussi', async () => {
+    const marqueur = () => ({
+      data: null,
+      error: new FunctionsHttpError(new Response(JSON.stringify({ error: 'Cette adresse est celle d’un client.', entreeAConfirmer: true }), {
+        status: 409, headers: { 'Content-Type': 'application/json' },
+      })),
+    })
+    faux.suite = [marqueur, () => ({ data: null, error: new FunctionsFetchError(new TypeError('Failed to fetch')) })]
+    const { bouton } = await ouvrirLeFormulaire()
+    await act(async () => { bouton.click() })
+    const lecturesAvant = faux.lecturesDesMembres
+    await act(async () => { screen.getByRole('button', { name: "Faire entrer dans l'équipe" }).click() })
+    expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+    expect(faux.lecturesDesMembres).toBe(lecturesAvant + 1)
   })
 })

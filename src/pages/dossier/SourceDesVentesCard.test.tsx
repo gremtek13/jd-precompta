@@ -30,6 +30,9 @@ const faux = vi.hoisted(() => ({
   erreur: null as { message: string; code?: string } | null,
   aucuneLigne: false,
   leve: null as unknown,
+  // Ce que la relecture du réglage du dossier rend (nul : illisible) et combien de fois elle a été demandée.
+  reglageRelu: null as null | { ventes_par_les_factures: boolean; ventes_par_les_factures_depuis: string | null; updated_at?: string },
+  reglagesLus: [] as string[],
 }))
 
 vi.mock('../../lib/basculeDesVentes', async (original) => {
@@ -44,6 +47,7 @@ vi.mock('../../lib/basculeDesVentesLecture', () => ({
     await faux.portesParDossier[dossierId]
     return faux.lectures[dossierId]
   },
+  lireLeReglageDuDossier: async (dossierId: string) => { faux.reglagesLus.push(dossierId); return faux.reglageRelu },
 }))
 
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ estChef: faux.chef }) }))
@@ -120,6 +124,8 @@ beforeEach(() => {
   faux.erreur = null
   faux.aucuneLigne = false
   faux.leve = null
+  faux.reglageRelu = null
+  faux.reglagesLus = []
   rendus = []
   confirmations = []
   reponseConfirm = true
@@ -290,6 +296,49 @@ describe('la bascule', () => {
     faux.leve = null
     await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_BASCULER })) })
     expect(faux.ecritures).toHaveLength(2)
+  })
+})
+
+// Relecture adverse du 13/12/2026 : sur une réponse perdue, la base a pu écrire (et dater la bascule, irréversible dès sa première
+// facture) ; la carte se relisait seule, mais la PAGE gardait « pas basculé », que les autres onglets lisent. Le réglage et la version
+// du dossier se relisent donc et vont à la page, sans qu'un refus rendu ne la touche.
+describe('une réponse perdue : la page relit le réglage', () => {
+  const RELU = { ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00', updated_at: '2026-10-26T09:15:00.000009+00:00' }
+
+  it('une coupure rendue en erreur : le réglage relu va à la page, le dit « peut-être abouti » ; un refus rendu ne relit rien', async () => {
+    monter()
+    const bouton = await screen.findByRole('button', { name: LIBELLE_BASCULER })
+    faux.erreur = { message: 'permission denied for table dossiers', code: '42501' }
+    await act(async () => { fireEvent.click(bouton) })
+    expect(faux.reglagesLus).toEqual([])
+    expect(rendus).toEqual([])
+    faux.erreur = { message: 'TypeError: Load failed' }
+    faux.reglageRelu = RELU
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_BASCULER })) })
+    expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+    expect(faux.reglagesLus).toEqual(['d1'])
+    expect(rendus).toEqual([['d1', RELU]])
+  })
+
+  it('une coupure qui lève : la carte et la page se relisent aussi', async () => {
+    monter()
+    const bouton = await screen.findByRole('button', { name: LIBELLE_BASCULER })
+    faux.leve = new Error('Failed to fetch')
+    faux.reglageRelu = RELU
+    faux.lues = []
+    await act(async () => { fireEvent.click(bouton) })
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
+    expect(faux.lues).toEqual(['d1'])
+    expect(rendus).toEqual([['d1', RELU]])
+  })
+
+  it('une relecture du réglage illisible ne passe rien à la page', async () => {
+    monter()
+    const bouton = await screen.findByRole('button', { name: LIBELLE_BASCULER })
+    faux.erreur = { message: 'TypeError: Load failed' }
+    await act(async () => { fireEvent.click(bouton) })
+    expect(faux.reglagesLus).toEqual(['d1'])
+    expect(rendus).toEqual([])
   })
 })
 

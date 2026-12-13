@@ -96,6 +96,8 @@ export default function PremiereAnneeTenueCard({
       setEdition(false)
     } catch (err) {
       setErreur(messageErreur(err, 'La première année tenue n’a pas pu être enregistrée.'))
+      // Même remède que la réponse perdue rendue en erreur, plus haut : la base a pu écrire.
+      if (estUneCoupureDuReseau(err)) onDossierARelire()
     } finally {
       ecriture.current = false
       setEnCours(false)

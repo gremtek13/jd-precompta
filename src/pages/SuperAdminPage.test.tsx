@@ -378,6 +378,36 @@ describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
     await liberer()
   })
 
+  // Relecture adverse du 13/12/2026 : sur une réponse perdue, la suppression a pu aboutir. La fenêtre restait ouverte sur un cabinet
+  // peut-être parti (« Supprimer définitivement » une seconde fois : « introuvable »), et la liste n'était pas relue.
+  it('une suppression dont la réponse ne revient pas : la fenêtre se ferme, la liste se relit, le cabinet est dit peut-être supprimé', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.erreur = new FunctionsFetchError(new TypeError('Load failed'))
+    await act(async () => { render(<SuperAdminPage />) })
+    const avant = lecturesDesPlafonds()
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(screen.queryByRole('button', { name: 'Supprimer définitivement' })).toBeNull()
+    expect(screen.getByText(/« Cabinet Vide » a peut-être été supprimé/)).toBeTruthy()
+    expect(lecturesDesPlafonds()).toBe(avant + 1)
+  })
+
+  it('un refus rendu de la suppression laisse la fenêtre ouverte, sans relire la liste', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.refus = 'Ce cabinet a encore des dossiers.'
+    await act(async () => { render(<SuperAdminPage />) })
+    const avant = lecturesDesPlafonds()
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(screen.getByRole('button', { name: 'Supprimer définitivement' })).toBeTruthy()
+    expect(screen.getByText('Ce cabinet a encore des dossiers.')).toBeTruthy()
+    expect(lecturesDesPlafonds()).toBe(avant)
+  })
+
   it('un logo resté dans le seau public après la suppression : la fenêtre se ferme, et l’avertissement de la fonction reste affiché', async () => {
     faux.cabinets = [UN_CABINET]
     faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]

@@ -1,5 +1,6 @@
 import { supabase } from './supabase'
 import { messageErreur } from './messageErreur'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
 import { motifDeLaLecture } from './motifAuClient'
 import type { InformationsDossier, VehiculeType } from './types'
 import { retenirLaVersionLue } from './versionLue'
@@ -88,10 +89,15 @@ export const INFORMATIONS_CHANGEES_DEPUIS =
   'Les informations ont changé depuis leur lecture, ou la base a refusé de les écrire : rien n’est enregistré. '
   + 'Elles sont relues ; reprenez votre modification sur elles.'
 
-/** L'issue d'un enregistrement refusé : le message, et `changee` quand l'appelant doit relire la ligne. */
+/**
+ * L'issue d'un enregistrement refusé : le message, `changee` quand l'appelant doit relire la ligne, et `coupee` — posé seulement
+ * quand il est vrai — quand la réponse ne s'est pas rendue (connexion coupée) : la base a pu écrire, la ligne lue est périmée, et
+ * l'appelant la relit sans toucher à la saisie (relecture adverse du 13/12/2026).
+ */
 export interface RefusDesInformations {
   message: string
   changee: boolean
+  coupee?: true
 }
 
 // UNE MISE À JOUR QUI RETIENT LA LIGNE LUE, UNE INSERTION SINON (VERS-Q3 (A), branché le 30/11/2026 avec VERS-Q1 en
@@ -115,7 +121,7 @@ export async function enregistrerInformationsDossier(
       lue as unknown as Record<string, unknown>,
       colonnesRetenues('informations_dossier', COLONNES_RETENUES),
     ).select('id').maybeSingle()
-    if (error) return { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false }
+    if (error) return { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false, ...laCoupure(error) }
     return ecrite ? null : { message: INFORMATIONS_CHANGEES_DEPUIS, changee: true }
   }
   const { error } = await supabase.from('informations_dossier').insert(payload)
@@ -124,5 +130,10 @@ export async function enregistrerInformationsDossier(
   const doublon = typeof error === 'object' && error !== null && (error as { code?: unknown }).code === '23505'
   return doublon
     ? { message: INFORMATIONS_CHANGEES_DEPUIS, changee: true }
-    : { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false }
+    : { message: messageErreur(error, "Les informations n'ont pas pu être enregistrées."), changee: false, ...laCoupure(error) }
+}
+
+// Lue sur l'erreur BRUTE, avant que `messageErreur` la traduise : la marque ne se déduit pas d'une phrase.
+function laCoupure(erreur: unknown): { coupee?: true } {
+  return estUneCoupureDuReseau(erreur) ? { coupee: true } : {}
 }

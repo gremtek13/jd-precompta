@@ -19,6 +19,8 @@ const faux = vi.hoisted(() => ({
   // Vrai : la base écrit mais ne rend pas la version (une ligne rendue sans `updated_at`).
   sansVersionRendue: false,
   relectures: 0,
+  // Non nul : la requête LÈVE (une exception du moteur) au lieu de rendre une erreur.
+  leve: null as string | null,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -33,6 +35,7 @@ vi.mock('../../lib/supabase', () => ({
             maybeSingle: () => {
               faux.ecritures.push({ table, valeurs, filtres: [...filtres], colonnes })
               return (faux.retenue ?? Promise.resolve()).then(() => {
+                if (faux.leve) throw new TypeError(faux.leve)
                 if (faux.refus) return { data: null, error: { message: faux.refus } }
                 // La version retenue (VERS-Q2) : une autre version en base, aucune ligne rendue, sans erreur.
                 if (!filtres.every(([c, v]) => c === 'id' || (c === 'updated_at' && v === faux.version))) return { data: null, error: null }
@@ -86,6 +89,7 @@ function monter(depart: number | null) {
   faux.versions = 0
   faux.sansVersionRendue = false
   faux.relectures = 0
+  faux.leve = null
   const rendus: Rendue[] = []
   render(<Hote depart={depart} rendus={rendus} />)
   return rendus
@@ -237,6 +241,21 @@ describe('PremiereAnneeTenueCard — dire la première année que le cabinet tie
     expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
     expect(screen.queryByText(/Load failed/)).toBeNull()
     expect(faux.relectures).toBe(1)
+  })
+
+  // La même coupure, quand la requête LÈVE au lieu de rendre une erreur : le `catch` relit le dossier comme la branche de l'erreur
+  // rendue (relecture adverse du 13/12/2026) ; un refus qui lève sans être une coupure ne relit rien.
+  it('une coupure qui lève fait relire le dossier ; une autre exception non', async () => {
+    monter(null)
+    fireEvent.click(bouton('Dire la première année tenue'))
+    saisir('2026')
+    faux.leve = 'boom'
+    await act(async () => { enregistrer().click() })
+    expect(faux.relectures).toBe(0)
+    faux.leve = 'Load failed'
+    await act(async () => { enregistrer().click() })
+    expect(faux.relectures).toBe(1)
+    expect(screen.queryByText(/Load failed/)).toBeNull()
   })
 
   it('écrite sans que la base rende sa version, la page relit le dossier plutôt que de garder une version remplacée', async () => {

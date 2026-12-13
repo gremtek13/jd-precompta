@@ -198,6 +198,20 @@ describe('OptionsDesCabinets — levé', () => {
     expect(faux.reglages[0]).toMatchObject({ p_module: 'tenue', p_ouverte: false })
   })
 
+  // Relecture adverse du 13/12/2026 : sur une réponse perdue, le réglage a pu passer. La fenêtre restait ouverte sur le geste d'avant
+  // (« Fermer le module » d'un module peut-être déjà fermé) ; elle se ferme, l'écran se relit, et la phrase dit « peut-être ».
+  it('une réponse perdue : la fenêtre se ferme, l’écran se relit, le réglage est dit peut-être passé', async () => {
+    faux.erreurDuReglage = { message: 'TypeError: Load failed', code: '' }
+    await afficher()
+    await act(async () => { fireEvent.click(caseDe('Cabinet Fictif', 'Tenue et déclarations')) })
+    const lecturesAvant = faux.lectures.filter((t) => t === 'options_des_cabinets').length
+    await act(async () => { screen.getByRole('button', { name: 'Fermer le module' }).click() })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByText(/« Tenue et déclarations » du cabinet « Cabinet Fictif » a peut-être été fermé/)).toBeTruthy()
+    expect(faux.lectures.filter((t) => t === 'options_des_cabinets').length).toBe(lecturesAvant + 1)
+    expect(faux.reglages).toHaveLength(1)
+  })
+
   it('une lecture partielle se dit, et l’écran n’offre aucune case', async () => {
     faux.tronquee = 'transmissions_factures'
     await afficher()

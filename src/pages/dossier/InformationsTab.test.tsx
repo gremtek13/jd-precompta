@@ -15,6 +15,7 @@ import { RENVOI_AVANT_LA_SUPPRESSION, rappelDeLaSauvegarde } from '../../lib/ava
 import { ModulesFournis } from '../../context/ModulesOuverts'
 import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 import { typo } from '../../lib/typographie'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // LA SUPPRESSION D'UN DOSSIER EST LE GESTE LE PLUS IRRÉVERSIBLE DE L'APPLICATION, et c'est celui
 // auquel se ramène une demande d'effacement — les données de patients sont dans les FICHIERS, pas
@@ -680,6 +681,50 @@ describe('informations du client : on n’écrase jamais ce qu’on n’a pas su
     await act(async () => { formulaireInformations().getByRole('button', { name: /^Enregistrer$/ }).click() })
     expect(screen.getByText(/réseau coupé/)).toBeTruthy()
     expect(faux.lecturesInformations).toBe(lecturesAvant + 1)
+  })
+})
+
+describe('les informations du dossier : une réponse perdue (relecture adverse du 13/12/2026)', () => {
+  const lue = {
+    id: 'i1', dossier_id: 'd1', vehicule_type: 'aucun' as const, vehicule_libelle: null, jours_travailles_an: 210,
+    tickets_restaurant: false, justificatif_tickets_restaurant_recu: false, cheques_vacances: false,
+    justificatif_cheques_vacances_recu: false, notes: null, updated_at: '2026-11-30T08:00:00.000001+00:00',
+  }
+  const enregistrer = () => screen.getAllByRole('button', { name: /^Enregistrer$/ })
+    .find((b) => b.closest('form')?.contains(screen.getByLabelText('Véhicule')))!
+
+  // L'écriture a pu aboutir : la ligne lue est périmée (le réessai dirait « rien n'est enregistré » alors que c'était écrit, ou, sans
+  // ligne lue, heurterait la contrainte unique). La ligne se relit, mais la saisie du cabinet reste telle qu'il l'a tapée.
+  it('une connexion coupée relit la ligne sans toucher à la saisie, et le réessai part de la ligne relue', async () => {
+    faux.lecture = { informations: lue, erreur: null }
+    monter()
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText(/Jours travaillés/), { target: { value: '220' } })
+    const lecturesAvant = faux.lecturesInformations
+    const relue = { ...lue, jours_travailles_an: 999, updated_at: '2026-12-13T08:00:00.000001+00:00' }
+    faux.lecture = { informations: relue, erreur: null }
+    faux.refusEnregistrement = { message: COUPURE_AVANT_LA_REPONSE, changee: false, coupee: true }
+    await act(async () => { enregistrer().click() })
+    expect(screen.getByText(COUPURE_AVANT_LA_REPONSE)).toBeTruthy()
+    expect(faux.lecturesInformations).toBe(lecturesAvant + 1)
+    expect((screen.getByLabelText(/Jours travaillés/) as HTMLInputElement).value).toBe('220')
+
+    faux.refusEnregistrement = null
+    await act(async () => { enregistrer().click() })
+    expect(faux.lignesRetenues.at(-1)).toEqual(relue)
+  })
+
+  it('une coupure sans ligne lue relit aussi : le réessai met à jour la ligne écrite au lieu d’insérer', async () => {
+    faux.lecture = { informations: null, erreur: null }
+    monter()
+    await act(async () => {})
+    const relue = { ...lue, updated_at: '2026-12-13T08:00:00.000001+00:00' }
+    faux.lecture = { informations: relue, erreur: null }
+    faux.refusEnregistrement = { message: COUPURE_AVANT_LA_REPONSE, changee: false, coupee: true }
+    await act(async () => { enregistrer().click() })
+    faux.refusEnregistrement = null
+    await act(async () => { enregistrer().click() })
+    expect(faux.lignesRetenues).toEqual([null, relue])
   })
 })
 

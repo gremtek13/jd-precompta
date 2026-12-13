@@ -1,6 +1,6 @@
 import { COUPURE_AVANT_LA_REPONSE } from './coupureDuReseau'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { lireLaBascule } from './basculeDesVentesLecture'
+import { lireLaBascule, lireLeReglageDuDossier } from './basculeDesVentesLecture'
 
 // CE QUE LA CARTE « SOURCE DES VENTES » LIT (chantier EC-Q3, étape VF8b) : la ligne du dossier par sa clé, et trois listes EN
 // ENTIER — jamais un rejet : un refus, une ligne absente ou une requête qui lève rendent un réglage illisible ou des listes
@@ -145,5 +145,26 @@ describe('lireLaBascule', () => {
       faux.erreurs = { [table]: { message: 'refus' } }
       expect((await lireLaBascule('d1')).listes.etat, table).toBe('partielles')
     }
+  })
+})
+
+// Relecture adverse du 13/12/2026 : ce que la page prend après une réponse perdue, comme la ligne que l'écriture aurait rendue.
+describe('lireLeReglageDuDossier', () => {
+  it('rend le réglage, sa date et la version du dossier demandé — aucun autre — ; jamais un rejet', async () => {
+    faux.tables.dossiers = [
+      { id: 'd1', ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00', updated_at: '2026-10-26T09:15:00.000001+00:00' },
+      { id: 'd2', ventes_par_les_factures: false, ventes_par_les_factures_depuis: null, updated_at: 'autre' },
+    ]
+    // Le faux client rend la ligne entière (sa clé comprise) : la requête, elle, n'en demande que trois colonnes (contrôlé plus bas).
+    expect(await lireLeReglageDuDossier('d1')).toMatchObject({
+      ventes_par_les_factures: true, ventes_par_les_factures_depuis: '2026-10-26T09:15:00+00:00', updated_at: '2026-10-26T09:15:00.000001+00:00',
+    })
+    expect(faux.demandes).toEqual(['dossiers ventes_par_les_factures, ventes_par_les_factures_depuis, updated_at'])
+    expect(await lireLeReglageDuDossier('inconnu')).toBeNull()
+    faux.erreurs.dossiers = { message: 'permission denied' }
+    expect(await lireLeReglageDuDossier('d1')).toBeNull()
+    faux.erreurs = {}
+    faux.levees.dossiers = new TypeError('Load failed')
+    expect(await lireLeReglageDuDossier('d1')).toBeNull()
   })
 })
