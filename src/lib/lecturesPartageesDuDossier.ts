@@ -13,6 +13,7 @@ import type { TransmissionPourJumelle } from './ventesJumelles'
 import { chargerControlesReleves } from './controlesReleves'
 import { chargerDoublonsDeTexte } from './doublonsTexte'
 import { lireLesNotesDeFraisDesControles } from './notesDeFraisLecture'
+import { lireLesDejaPayeesDesControles } from './dejaPayeesSansEncaissementLecture'
 import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 
 // LES LECTURES QUE LA VUE D'ENSEMBLE ET CLÔTURE PARTAGENT DANS L'ONGLET RÉVISION (04/12/2026). L'onglet monte la lecture de la Vue
@@ -56,6 +57,8 @@ export interface LecturesPartagees {
   doublonsTexte: ReturnType<typeof chargerDoublonsDeTexte>
   // Ne rejettent jamais ; les drapeaux baissés, sans un appel.
   notesDeFrais: ReturnType<typeof lireLesNotesDeFraisDesControles>
+  // Les factures déjà payées et leur registre (MANQ2Q1-Q5 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel.
+  facturesDejaPayees: ReturnType<typeof lireLesDejaPayeesDesControles>
   ecrituresLibres: ReturnType<typeof lireLesEcrituresLibres>
 }
 
@@ -130,6 +133,7 @@ export function lireLesLecturesPartagees(dossierId: string): LecturesPartagees {
     controlesReleves: tenue(chargerControlesReleves(dossierId)),
     doublonsTexte: tenue(chargerDoublonsDeTexte(dossierId)),
     notesDeFrais: lireLesNotesDeFraisDesControles(dossierId),
+    facturesDejaPayees: lireLesDejaPayeesDesControles(dossierId),
     ecrituresLibres: lireLesEcrituresLibres(dossierId),
   }
 }

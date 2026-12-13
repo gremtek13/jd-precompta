@@ -128,7 +128,7 @@ function dossier(prix: LigneBancaire, compteDuCredit: string) {
   )
   const donnees: DonneesDeValidation = {
     annee: 2026, anneeCourante: 2027, aujourdHui: '2027-03-15', modele: MODELE, assujettiTva: false,
-    anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, notesDeFrais: { etat: 'sans_objet' },
+    anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' },
     piecesValidees: [], piecesAValider: [], categories: CATEGORIES, immobilisations: [ORDINATEUR], natures: [NATURE], ecritures, lignes,
     ventilations: [], reglements: [], encaissees: [], cotisations: [], vehicules: [], emprunts: [], aNouveaux: REPRISE, soldesReportes: [],
     declarationsTva: [], periodiciteTva: 'trimestrielle', comptesBancaires: { etat: 'sans_objet' }, controlesReleves: [RELEVE],

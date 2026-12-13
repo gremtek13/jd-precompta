@@ -69,6 +69,9 @@ import {
 import {
   AVERTISSEMENT_JUSTIFICATIFS_A_RANGER, detailDesJustificatifsARanger, justificatifsARanger, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
+import {
+  AVERTISSEMENT_DEJA_PAYEES_SANS_ENCAISSEMENT, dejaPayeesSansEncaissement, detailDesDejaPayeesSansEncaissement, type DejaPayeesDesControles,
+} from './dejaPayeesSansEncaissement'
 import type { RelevesAuTrenteEtUn, SoldeDuReleve } from './releveAuTrenteEtUn'
 import type { LectureDesComptes } from './importParCompte'
 import { banquesAuTrenteEtUn, duCompte, premiersRelevesParCompte, releveParCompte, type BanqueDUnCompteDuPlan, type PartDuReleve } from './releveParCompte'
@@ -242,6 +245,10 @@ export interface DonneesDeValidation {
   // LES NOTES DE FRAIS DU CLIENT (L3-Q3 (A) ; lib/notesDeFraisEnComptabilite.ts) : sans objet le drapeau `NOTES_DE_FRAIS_PREVUES`
   // baissé, ou les lectures de la section. Un justificatif rangé sous un autre type se dit en avertissement. Sans valeur par défaut.
   notesDeFrais: NotesDeFraisDesControles
+  // LES FACTURES DÉJÀ PAYÉES À LEUR ÉMISSION ET LEUR REGISTRE (MANQ2Q1-Q5 (A) ; lib/dejaPayeesSansEncaissement.ts) : sans objet le
+  // drapeau `FACTURE_DEJA_PAYEE_PREVUE` baissé, ou les listes de l'onglet Factures. Une facture dite déjà payée que le registre ne
+  // solde pas se dit en avertissement, jamais un refus. Sans valeur par défaut.
+  facturesDejaPayees: DejaPayeesDesControles
   // En trésorerie, la 2035 de l'exercice et sa concordance avec les écritures ; RIEN en engagement, où la 2035 ne se
   // produit pas — l'appelant ne la calcule pas, et la base refuserait de la recevoir.
   declaration: Declaration2035 | null
@@ -1259,6 +1266,16 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     prealables.push({
       id: 'justificatifs-de-notes-a-ranger', nb: justificatifsDeNotesARanger.length, cible: 'pieces', bloquant: false,
       message: AVERTISSEMENT_JUSTIFICATIFS_A_RANGER, detail: detailDesJustificatifsARanger(justificatifsDeNotesARanger),
+    })
+  }
+  // LA FACTURE DITE DÉJÀ PAYÉE SANS SON PAIEMENT AU REGISTRE (MANQ2Q1-Q5 (A)) : le point de la Vue d'ensemble, par le même calcul
+  // (la pastille de l'onglet Factures). Un avertissement, jamais un refus ; muet sur une lecture partielle. Le dossier entier après
+  // le dernier exercice validé, comme la Vue d'ensemble : le paiement s'enregistre dans l'onglet Factures.
+  const dejaPayeesARegistrer = dejaPayeesSansEncaissement(d.facturesDejaPayees, d.anneesValidees)
+  if (dejaPayeesARegistrer.length > 0) {
+    prealables.push({
+      id: 'factures-deja-payees-sans-encaissement', nb: dejaPayeesARegistrer.length, cible: 'factures', bloquant: false,
+      message: AVERTISSEMENT_DEJA_PAYEES_SANS_ENCAISSEMENT, detail: detailDesDejaPayeesSansEncaissement(dejaPayeesARegistrer),
     })
   }
   if (d.doublonsTexte === null) {

@@ -30,6 +30,8 @@ import { A_NOUVEAU_NON_VALIDE, NON_VALIDEE } from '../test/ecritures'
 import { PLAN_PAR_DEFAUT } from './planComptable'
 import { CAISSE_PAS_EN_BASE } from './controlesDeLaCaisse'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
+import { LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT } from './dejaPayeesSansEncaissement'
+import { facture as factureCii } from '../test/facturesCii'
 
 // Les points de la Vue d'ensemble, sortis de ChecklistTab (ligne 41, étape R3) : `ChecklistTab.test.tsx` garde ce que
 // l'écran en affiche, mot pour mot. Ici, ce que le module seul décide : il ne lit pas l'horloge — le premier jour du mois
@@ -60,7 +62,7 @@ afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTax
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: [], piecesAValider: [], cotisations: [], lignes: [], relevesIncoherents: [], controlesReleves: [], comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [], immobilisations: [],
     natures: [], categories: [], ecritures: [], emprunts: [], ventilations: [], ventilationsPartielles: false, reglements: [],
@@ -1346,6 +1348,31 @@ describe('pointsDeLaChecklist — le justificatif d’une note de frais à range
     expect(point(donnees({ notesDeFrais: notesDeFrais(true) }))?.detail).toContain('repas.pdf')
     expect(point(donnees({ notesDeFrais: notesDeFrais(false) }))?.nb).toBe(0)
     expect(point(donnees({}))?.nb).toBe(0)
+  })
+})
+
+// MANQ2Q1-Q5 (A), réponse du cabinet du 12/12/2026 : la facture dite déjà payée à son émission, que le registre des encaissements
+// ne solde pas, en attention, mène à l'onglet Factures — le module et ses silences : dejaPayeesSansEncaissement.test.ts.
+describe('pointsDeLaChecklist — la facture déjà payée sans son paiement au registre (MANQ2Q1-Q5)', () => {
+  const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }
+  const facturesDejaPayees = (incomplete: string | null) => ({
+    etat: 'lues' as const, factures: [factureCii([LIGNE], { deja_payee: true })], lignes: [{ facture_id: 'f1', ...LIGNE }],
+    encaissements: [], parts: [], incomplete,
+  })
+  const point = (d: DonneesDeLaChecklist, c: ContexteDeLaChecklist = CONTEXTE) =>
+    pointsDeLaChecklist(d, c).tousLesPointsATraiter.find((p) => p.id === 'factures-deja-payees-sans-encaissement')
+
+  it('se dit en attention, mène aux Factures et nomme la facture ; muet sur une lecture partielle et le drapeau baissé', () => {
+    expect(point(donnees({ facturesDejaPayees: facturesDejaPayees(null) }))).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'factures', label: formeDuGroupe(1, LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT),
+      detail: 'F2026-0001 du 15/09/2026 (À encaisser)',
+    })
+    expect(point(donnees({ facturesDejaPayees: facturesDejaPayees('registre lu en partie') }))?.nb).toBe(0)
+    expect(point(donnees({}))?.nb).toBe(0)
+  })
+
+  it('se tait sur une facture datée du dernier exercice validé', () => {
+    expect(point(donnees({ facturesDejaPayees: facturesDejaPayees(null) }), { ...CONTEXTE, anneesValidees: [2026] })?.nb).toBe(0)
   })
 })
 

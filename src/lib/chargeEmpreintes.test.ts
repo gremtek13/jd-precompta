@@ -164,7 +164,10 @@ const ATTENDUES = {
   // Et le 12/12/2026 : le paramétrage d'un dossier neuf entre dans les points de la Vue d'ensemble
   // (`pointsDuParametrageDUnDossierNeuf`, cinq attentions sur ce qui a été lu), le dossier du banc en portant ; l'empreinte d'avant
   // était 69cd21c0….
-  checklist: 'a056e849eb91a123f436087940e377775db0e5f2f3af7af03d011c4ed56c41b8',
+  // Et le 13/12/2026 (MANQ2Q1-Q5 (A)) : le point `factures-deja-payees-sans-encaissement` (lib/dejaPayeesSansEncaissement.ts), à zéro
+  // le drapeau baissé, entre après celui des justificatifs de notes de frais. Ce point retiré des quatre listes du rendu,
+  // l'empreinte d'avant revient à l'octet (a056e849…) : rien d'autre n'a changé.
+  checklist: 'e92f479a2fccdd0cf6eaf94e2fe8b1761fdfefd4376e3af32e005f03b2de6d1b',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -286,7 +289,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       ecrituresLibres: a.libres,
     }, PARTS_PERSONNELLES_ABSENTES)),
     checklist: empreinte(pointsDeLaChecklist({
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       piecesValidees: a.pieces, piecesAValider: [], cotisations: a.cotisations, lignes: a.lignes, relevesIncoherents: [], controlesReleves: a.controles,
       comptesBancaires: LECTURE_DES_COMPTES, doublonsTexte: [],
       immobilisations: a.immobilisations, natures: [], categories: CATEGORIES, ecritures: brouillon, emprunts: [], ventilations: [],
@@ -311,7 +314,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       libres.slice(0, 200).map((l) => candidatsPieces(l, piecesAuxBornes, new Set(), new Set()).map((p) => p.id)),
     ]),
     prealables: empreinte(prealablesDeValidation({
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
       annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-15`, modele: MODELE, assujettiTva: false, anneesValidees: [],
       lectureIncomplete: null, ecrituresLibres: a.libres, piecesValidees: a.pieces, piecesAValider: [], categories: CATEGORIES, immobilisations: a.immobilisations,
       natures: [], ecritures: brouillon, lignes: a.lignes, ventilations: [], reglements: [], encaissees: [], cotisations: a.cotisations,

@@ -1405,9 +1405,12 @@ export function factureCii(d: DonneesCii): ResultatCii {
   const finale = f.type === 'facture' && a.reprises.length > 0
   const codeType = f.type === 'avoir' ? (a.origineAcompte === true ? '503' : '381') : estAcompte ? '386' : '380'
   const nature = f.nature_operation as NatureOperation
-  // La case « déjà payée » (MANQ2-Q1 (A)) ne change que le cadre : ni le montant payé (BT-113) ni le net à payer (BT-115),
-  // que MANQ2Q1-Q1 n'a pas tranchés ; fausse ou absente, le document d'hier.
-  const cadre = finale ? CADRES_APRES_ACOMPTE[nature] : f.deja_payee === true ? cadreDUneFactureDejaPayee(nature) : cadreDeFacturation(nature)
+  // La case « déjà payée » (MANQ2-Q1 (A)) : le cadre B2, S2 ou M2 (G1.02), et — MANQ2Q1-Q1 (B), réponse du cabinet du
+  // 12/12/2026 — le montant déjà payé (BT-113, `TotalPrepaidAmount`) au TTC, le net à payer (BT-115) à zéro, comme EN 16931
+  // les définit (BR-CO-16 : BT-115 = BT-112 − BT-113 + BT-114, sans arrondi BT-114 ici). Jamais sur un avoir ni sur la finale qui
+  // reprend un acompte : `refusDeLaCaseDejaPayee` les a refusés avant. Fausse ou absente, le document d'hier, sans BT-113.
+  const payeeALEmission = f.deja_payee === true
+  const cadre = finale ? CADRES_APRES_ACOMPTE[nature] : payeeALEmission ? cadreDUneFactureDejaPayee(nature) : cadreDeFacturation(nature)
   // BT-9 : la date du versement d'un acompte, quand elle diffère de celle de la facture ; sinon l'échéance.
   const versement = estAcompte && a.dateVersement && a.dateVersement !== f.date_emission ? a.dateVersement : null
   const echeance = f.type === 'facture' ? versement ?? f.date_echeance : null
@@ -1571,7 +1574,9 @@ export function factureCii(d: DonneesCii): ResultatCii {
           el('ram:TaxBasisTotalAmount', montant(m.htCentimes)),
           el('ram:TaxTotalAmount', montant(m.tvaCentimes), { currencyID: 'EUR' }),
           el('ram:GrandTotalAmount', montant(m.ttcCentimes)),
-          el('ram:DuePayableAmount', montant(m.ttcCentimes)),
+          // BT-113 entre le total TTC et le net à payer, l'ordre du schéma CII D16B (TradeSettlementHeaderMonetarySummationType).
+          payeeALEmission ? el('ram:TotalPrepaidAmount', montant(m.ttcCentimes)) : null,
+          el('ram:DuePayableAmount', montant(payeeALEmission ? 0 : m.ttcCentimes)),
         ]),
         reference
           ? el('ram:InvoiceReferencedDocument', [

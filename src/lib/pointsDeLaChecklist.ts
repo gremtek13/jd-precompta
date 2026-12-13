@@ -6,6 +6,9 @@ import {
   detailDesJustificatifsARanger, justificatifsARanger, LIBELLE_JUSTIFICATIFS_A_RANGER, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
 import {
+  dejaPayeesSansEncaissement, detailDesDejaPayeesSansEncaissement, LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT, type DejaPayeesDesControles,
+} from './dejaPayeesSansEncaissement'
+import {
   detailDesVehiculesAReprendre, MESSAGE_DES_VEHICULES_A_REPRENDRE, vehiculesAReprendreDuDossier, type VehiculesAuReelDesControles,
 } from './vehiculesAuReelDesMoteurs'
 import { comptesSurPlusieursPostes, detailDesComptesSurPlusieursPostes, LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES } from './unCompteUnPoste'
@@ -302,6 +305,9 @@ export interface DonneesDeLaChecklist {
   // LES NOTES DE FRAIS DU CLIENT (lot L3, L3-Q3 (A) ; lib/notesDeFraisEnComptabilite.ts) : sans objet le drapeau
   // `NOTES_DE_FRAIS_PREVUES` baissé (aucun point de plus), ou les lectures de la section. Sans valeur par défaut.
   notesDeFrais: NotesDeFraisDesControles
+  // LES FACTURES DÉJÀ PAYÉES À LEUR ÉMISSION ET LEUR REGISTRE (MANQ2Q1-Q5 (A) ; lib/dejaPayeesSansEncaissement.ts) : sans objet le
+  // drapeau `FACTURE_DEJA_PAYEE_PREVUE` baissé (aucun point de plus), ou les listes de l'onglet Factures. Sans valeur par défaut.
+  facturesDejaPayees: DejaPayeesDesControles
   // LES BORDEREAUX DE TÉLÉTRANSMISSION DÉJÀ DÉPOSÉS (BOR6T-Q2 (A) ; lib/bordereauxDeposes.ts) : la recherche du cabinet, faite
   // d'un clic dans la Vue d'ensemble, pour CE dossier — nulle tant qu'elle n'est pas faite (la lecture de la Vue d'ensemble et
   // la révision ne la font pas : aucun point de plus), muette lue en partie. Sans valeur par défaut.
@@ -663,6 +669,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const notesRapprochees = notesDeFraisRapprochees(piecesValidees, paiements, modele.mode, anneesValidees)
   // L3-Q3 (A) : le justificatif d'une note de frais rangé sous un autre type que celui de la note, par le calcul de la section.
   const justificatifsDeNotesARanger = justificatifsARanger(d.notesDeFrais, modele.mode)
+  // MANQ2Q1-Q5 (A) : une facture dite déjà payée à son émission que le registre ne solde pas, par la pastille de l'onglet Factures.
+  const dejaPayeesARegistrer = dejaPayeesSansEncaissement(d.facturesDejaPayees, anneesValidees)
   const comptesMultiPostes = comptesSurPlusieursPostes({
     ecritures, categories, pieces: toutesPieces, mouvements: lignes, ventilations,
     operationsDeCaisse: caisseLue === null ? [] : caisseLue.operations, ecrituresLibres: d.ecrituresLibres, plan: modele.plan,
@@ -1293,6 +1301,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       id: 'justificatifs-de-notes-a-ranger', label: LIBELLE_JUSTIFICATIFS_A_RANGER, action: 'Voir les justificatifs',
       nb: justificatifsDeNotesARanger.length, cible: 'pieces', severite: 'attention',
       detail: detailDesJustificatifsARanger(justificatifsDeNotesARanger),
+    },
+    // La facture dite déjà payée à son émission sans son paiement au registre (MANQ2Q1-Q5 (A)) : elle reste « À encaisser »,
+    // relançable, sans le statut « Encaissée ». Dite, jamais refusée : le paiement s'enregistre dans l'onglet Factures.
+    {
+      id: 'factures-deja-payees-sans-encaissement', label: LIBELLE_DEJA_PAYEES_SANS_ENCAISSEMENT, action: 'Voir les factures',
+      nb: dejaPayeesARegistrer.length, cible: 'factures', severite: 'attention',
+      detail: detailDesDejaPayeesSansEncaissement(dejaPayeesARegistrer),
     },
     // LES VENTES FACTURÉES D'UN DOSSIER QUI A BASCULÉ (ligne 28.65, étape VF5f ; lib/ventesDeLaChecklist.ts). « Attention »
     // jusqu'à VF7, qui les rendra préalables à la validation (conception d'EC-Q3, § 11) ; prealablesValidation.test.ts les
