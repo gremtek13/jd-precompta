@@ -15,7 +15,10 @@ import { ChoixDuPoste } from './CategoriesDuDossierCard'
 
 interface Choix { cochee: boolean; libelle: string; poste: string }
 
-export default function CategoriesDeLaBalance({ dossierId, lignes, plan }: { dossierId: string; lignes: readonly LigneBalance[]; plan: PlanComptable }) {
+// `apresCreation` : la carte relit ses propres comptes de catégories (la proposition du plan, au premier temps), que cette création change.
+export default function CategoriesDeLaBalance({ dossierId, lignes, plan, apresCreation }: {
+  dossierId: string; lignes: readonly LigneBalance[]; plan: PlanComptable; apresCreation: () => Promise<void>
+}) {
   const [lecture, setLecture] = useState<LectureDesCategories | null>(null)
   const [choix, setChoix] = useState<Record<string, Choix>>({})
   const [confirmation, setConfirmation] = useState(false)
@@ -28,7 +31,8 @@ export default function CategoriesDeLaBalance({ dossierId, lignes, plan }: { dos
   const commencerLecture = useDerniereLecture()
   async function relire(): Promise<void> {
     const courante = commencerLecture()
-    const r = await lireLesCategoriesDuDossier(dossierId)
+    // Les deux relectures partent ensemble, et le verrou attend les deux : la proposition du plan ne doit pas rester sur les comptes d'avant.
+    const [r] = await Promise.all([lireLesCategoriesDuDossier(dossierId), apresCreation()])
     if (!courante()) return
     setLecture(r)
   }

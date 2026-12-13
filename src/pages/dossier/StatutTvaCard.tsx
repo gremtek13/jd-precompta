@@ -62,8 +62,12 @@ interface Props {
   onStatutUpdated: (modification: ModificationStatutTva) => void
   /** La version du dossier lu (`updated_at`, VERS-Q1), que l'enregistrement retient (VERS-Q2). Sans valeur par défaut. */
   versionDuDossier: string
-  /** Relit la ligne du dossier, quand l'enregistrement n'a rien écrit : changée depuis, ou refusée. */
-  onDossierARelire: () => void
+  /**
+   * Relit la ligne du dossier, quand l'enregistrement n'a rien écrit (changée depuis, ou refusée) ou que sa réponse s'est perdue.
+   * Rend une promesse que la page tient jusqu'au retour de la lecture : la carte retient « Enregistrer » jusque-là, sans quoi un
+   * second envoi partirait de la version d'avant (relecture adverse du 13/12/2026).
+   */
+  onDossierARelire: () => void | Promise<void>
 }
 
 const LIBELLE_STATUT: Record<StatutTva, string> = Object.fromEntries(STATUTS_TVA.map((s) => [s.statut, s.libelle])) as Record<StatutTva, string>
@@ -98,6 +102,8 @@ export default function StatutTvaCard({
   const [articleChoisi, setArticleChoisi] = useState<ArticleExoneration | null>(article)
   const [numeroChoisi, setNumeroChoisi] = useState(numeroTvaAttribue)
   const [enCours, setEnCours] = useState(false)
+  // Vrai le temps que la page relit le dossier après une coupure : le verrou et les champs restent pris, le bouton le dit.
+  const [relecture, setRelecture] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   // Verrou d'exécution : un `useRef`, posé AVANT le `try` et relâché dans le `finally` (voir CLAUDE.md).
   const ecriture = useRef(false)
@@ -161,7 +167,7 @@ export default function StatutTvaCard({
       if (error) {
         if (estUneCoupureDuReseau(error)) {
           setErreur(STATUT_SANS_REPONSE)
-          onDossierARelire()
+          await relireAvantDeRelacher()
           return
         }
         setErreur(messageErreur(error, 'Le statut de TVA n’a pas pu être enregistré.'))
@@ -180,11 +186,23 @@ export default function StatutTvaCard({
     } catch (err) {
       if (estUneCoupureDuReseau(err)) {
         setErreur(STATUT_SANS_REPONSE)
-        onDossierARelire()
+        await relireAvantDeRelacher()
       } else setErreur(messageErreur(err, 'Le statut de TVA n’a pas pu être enregistré.'))
     } finally {
       ecriture.current = false
       setEnCours(false)
+      setRelecture(false)
+    }
+  }
+
+  // Le dossier relu AVANT que le verrou se relâche : la base a peut-être écrit, et « Enregistrer » partirait de la version d'avant.
+  async function relireAvantDeRelacher() {
+    setRelecture(true)
+    try {
+      await onDossierARelire()
+    } catch (e) {
+      // Une relecture qui lève ne tranche rien : la phrase de la coupure reste, et le verrou se relâche.
+      console.error(e)
     }
   }
 
@@ -306,7 +324,7 @@ export default function StatutTvaCard({
           {erreur && <p className="error-text">{erreur}</p>}
           <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', marginTop: 12 }}>
             <button type="button" className="btn btn-primary btn-sm" disabled={!modifie || enCours || refuseParLaCaisse} onClick={enregistrer}>
-              {enCours ? 'Enregistrement…' : 'Enregistrer'}
+              {relecture ? 'Relecture du dossier…' : enCours ? 'Enregistrement…' : 'Enregistrer'}
             </button>
             {statut != null && (
               <button type="button" className="btn btn-outline btn-sm" disabled={enCours} onClick={annuler}>Annuler</button>

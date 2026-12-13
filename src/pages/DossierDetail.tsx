@@ -132,7 +132,13 @@ function PageDuDossier() {
   // VERS-Q2 (30/11/2026) : la ligne du dossier se relit seule, sans les années ni le plan, quand un geste qui retenait sa
   // version (`updated_at`, tenue par la base) n'a rien écrit — changée depuis, ou refusée : l'onglet repart de ce que la base porte.
   const [relectureDossier, setRelectureDossier] = useState(0)
-  const relireLeDossier = useCallback(() => setRelectureDossier((n) => n + 1), [])
+  // Les gestes qui attendent le retour de la relecture (la carte du statut de TVA retient « Enregistrer » jusque-là, 13/12/2026) :
+  // la lecture qui REVIENT les libère, celle qu'une plus récente a périmée les laisse à la plus récente.
+  const relecturesAttendues = useRef<(() => void)[]>([])
+  const relireLeDossier = useCallback((): Promise<void> => new Promise<void>((resolve) => {
+    relecturesAttendues.current.push(resolve)
+    setRelectureDossier((n) => n + 1)
+  }), [])
   // La fiche qu'un onglet demande d'ouvrir dans un autre (BOR6T-Q2 (A), lib/ficheDemandee.ts) : la Vue d'ensemble renvoie à la
   // fiche d'un bordereau déjà déposé. L'onglet visé l'ouvre une fois sa liste lue, puis la rend.
   const [ficheDemandee, setFicheDemandee] = useState<FicheDemandee | null>(null)
@@ -250,6 +256,7 @@ function PageDuDossier() {
         : error.code === 'PGRST116' ? 'ce dossier est introuvable, ou ce compte n’y a pas accès'
         : messageErreur(error, 'erreur inconnue')
       setLu({ id, dossier: error ? null : data, erreur })
+      relecturesAttendues.current.splice(0).forEach((libere) => libere())
     })
     return () => { annule = true }
   }, [id, essaiDossier, relectureDossier])

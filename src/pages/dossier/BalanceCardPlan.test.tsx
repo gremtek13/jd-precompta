@@ -36,6 +36,9 @@ const faux = vi.hoisted(() => ({
   coupureApresReglage: false,
   retenueReglage: null as Promise<void> | null,
   retenueRelecture: null as Promise<void> | null,
+  // La création des catégories du troisième temps : la base écrit, et la réponse se perd (connexion coupée) quand ce levier est levé.
+  coupureApresCreation: false,
+  creations: [] as Record<string, unknown>[][],
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -44,13 +47,22 @@ vi.mock('../../lib/supabase', () => ({
       const chaine: Record<string, unknown> = {}
       let debut = 0
       let fin = Number.MAX_SAFE_INTEGER
+      let insertion: Record<string, unknown>[] | null = null
       Object.assign(chaine, {
+        insert: (lignes: Record<string, unknown>[]) => { insertion = lignes; return chaine },
         select: () => chaine,
         order: () => chaine,
         eq: () => chaine,
         or: () => chaine,
         range: (d: number, f: number) => { debut = d; fin = f; return chaine },
         then: (suite: (r: unknown) => unknown) => {
+          if (table === 'categories' && insertion !== null) {
+            faux.creations.push(insertion)
+            const creees = insertion.map((l, i) => ({ id: `n${faux.categories.length + i}`, ...l }))
+            faux.categories = [...faux.categories, ...creees]
+            if (faux.coupureApresCreation) return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' }, count: null }).then(suite)
+            return Promise.resolve({ data: creees.map((c) => ({ id: c.id })), error: null, count: creees.length }).then(suite)
+          }
           if (table === 'categories') {
             faux.lecturesCategories++
             const lignes = faux.categories.slice(debut, fin + 1)
@@ -134,7 +146,7 @@ const nomsDesAppels = () => faux.appels.map((a) => a.nom)
 
 beforeEach(() => {
   drapeau.leve = true
-  faux.categories = [{ id: 'c1', dossier_id: null, compte_comptable: '606100' }]
+  faux.categories = [{ id: 'c1', dossier_id: null, code: 'achats', libelle: 'Achats', ordre: 0, compte_comptable: '606100', poste_2035: 'Achats' }]
   faux.categoriesEnPartie = false
   faux.lecturesCategories = 0
   faux.planEnBase = []
@@ -145,6 +157,8 @@ beforeEach(() => {
   faux.refusReglage = null
   faux.retenueReglage = null
   faux.retenueRelecture = null
+  faux.coupureApresCreation = false
+  faux.creations = []
   plansRelus.length = 0
   vi.spyOn(window, 'confirm').mockReturnValue(true)
 })
@@ -277,6 +291,35 @@ describe('BalanceCard — la reprise propose le plan (drapeau levé)', () => {
     // Le plan relu tient la balance : plus rien à régler, les à-nouveaux se préparent.
     expect(screen.queryByRole('button', { name: 'Régler le plan' })).toBeNull()
     expect(await screen.findByText('2. Ouvrir le dossier avec ces soldes, sur ce plan')).toBeTruthy()
+  })
+
+  // RELECTURE ADVERSE DU 13/12/2026 : le troisième temps relisait SES catégories, jamais celles de la carte — la proposition du plan
+  // ignorait la catégorie qu'on venait de créer jusqu'au rechargement (le réglage d'un rôle sur ce compte, que la base refuse).
+  async function creerLaCategorieDuCarburant() {
+    await monter()
+    await deposer(['Compte;Libelle;Debit;Credit', '512000;Banque;500,00;0,00', '625100;Carburant;100,00;0,00', '101;Capital;0,00;600,00'].join('\n'))
+    // La proposition du plan sur le 625100 est décochée : le plan est à jour, le troisième temps s'ouvre.
+    fireEvent.click(screen.getByLabelText(/Retenir 625100 « Carburant »/))
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Créer la catégorie 625100' }))
+    fireEvent.change(document.querySelector('#balance-poste-625100')!, { target: { value: 'Achats' } })
+    fireEvent.click(screen.getByRole('button', { name: /Créer la catégorie cochée/ }))
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer' })) })
+  }
+
+  it('une catégorie créée au troisième temps : la proposition du plan la relit, et écarte le compte devenu le sien', async () => {
+    await creerLaCategorieDuCarburant()
+    expect(faux.creations).toHaveLength(1)
+    expect(await screen.findByText(/Écarté : 625100 Carburant : c’est, à des zéros près, le compte d’une catégorie du dossier \(625100\)/)).toBeTruthy()
+  })
+
+  it('la création du troisième temps partie sans réponse : la phrase du cabinet, et les catégories relues', async () => {
+    faux.coupureApresCreation = true
+    await creerLaCategorieDuCarburant()
+    expect(await screen.findByText('La connexion à internet s’est coupée avant la réponse : les catégories sont peut-être créées. '
+      + 'Relisez les catégories une fois le réseau revenu, avant de recommencer.')).toBeTruthy()
+    // La base l'a écrite : la relecture la montre, et le plan en tient compte.
+    expect(await screen.findByText(/Écarté : 625100 Carburant : c’est, à des zéros près, le compte d’une catégorie du dossier/)).toBeTruthy()
+    expect(screen.queryByRole('checkbox', { name: 'Créer la catégorie 625100' })).toBeNull()
   })
 
   it('les catégories lues en partie retiennent tout geste : ni choix, ni réglage, ni à-nouveaux', async () => {

@@ -66,6 +66,7 @@ import EnvoyerEmailModal from '../../components/EnvoyerEmailModal'
 import { lireLesVentesDuDossier } from '../../lib/ventesLecture'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { messageErreur } from '../../lib/messageErreur'
+import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { dejaCredite, SUPPRESSION_BROUILLON_EXPORTEE, supprimerBrouillon } from '../../lib/factures'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
 import { avisDeLaPrestationAFacturer, operationDuBrouillon } from '../../lib/delaiDeFacturation'
@@ -186,6 +187,7 @@ export default function FacturesTab(props: Props) {
   const [connexionErreur, setConnexionErreur] = useState<string | null>(null)
   const [resultatReleve, setResultatReleve] = useState<ResultatReleve | null>(null)
   const [erreurReleve, setErreurReleve] = useState<string | null>(null)
+  const [erreurRelectureReleve, setErreurRelectureReleve] = useState<string | null>(null)
   const [releveOccupe, setReleveOccupe] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   // QUI EST LE CLIENT (étape P4c), au cabinet seul : les accès du dossier, lus UNE fois ici et passés aux fenêtres. Gardés
@@ -320,13 +322,27 @@ export default function FacturesTab(props: Props) {
     setReleveOccupe(true)
     setErreurReleve(null)
     setResultatReleve(null)
+    setErreurRelectureReleve(null)
     try {
-      const r = await releverEtNommer(dossierId, false)
-      if (r.erreur !== null) setErreurReleve(r.erreur)
-      else setResultatReleve(r.resultat)
-      await Promise.all([load(), lireConnexion()])
-    } catch (e) {
-      setErreurReleve(messageErreur(e, 'Les statuts de la plateforme n’ont pas pu être lus.'))
+      // Le relevé et sa relecture ont chacun leur `try` (relecture adverse du 13/12/2026) : une relecture qui lève APRÈS un relevé
+      // réussi faisait dire « les statuts n'ont pas pu être lus » alors que la plateforme les avait rendus et la base gardés.
+      try {
+        const r = await releverEtNommer(dossierId, false)
+        if (r.erreur !== null) setErreurReleve(r.erreur)
+        else setResultatReleve(r.resultat)
+      } catch (e) {
+        setErreurReleve(messageErreur(e, 'Les statuts de la plateforme n’ont pas pu être lus.'))
+        return
+      }
+      try {
+        await Promise.all([load(), lireConnexion()])
+      } catch (e) {
+        // Le bilan reste dit ; seul l'écran n'a pas relu. `load` a levé avant `setLoading(false)` : la liste reste sur ce qu'elle avait.
+        setLoading(false)
+        setErreurRelectureReleve(`Les statuts sont lus et gardés, mais l’écran n’a pas pu les relire : ${
+          estUneCoupureDuReseau(e) ? CONNEXION_COUPEE : messageErreur(e, 'la lecture a échoué')
+        }. La page les montrera une fois rechargée.`)
+      }
     } finally {
       releveEnCours.current = false
       setReleveOccupe(false)
@@ -733,6 +749,7 @@ export default function FacturesTab(props: Props) {
           )}
           {erreurReleve && <p className="error-text">{typo(dire(erreurReleve))}</p>}
           {resultatReleve && <BilanReleveStatuts resultat={resultatReleve} espace={espace} />}
+          {erreurRelectureReleve && <p className="error-text">{typo(dire(erreurRelectureReleve))}</p>}
 
           {erreur && <p className="error-text">{typoOuRien(pourLEspaceSiTexte(espace, erreur))}</p>}
           {/* Le journal des relances lu en partie ou refusé : ni « Relancée le … » ni « Relancer » — on relancerait sans
