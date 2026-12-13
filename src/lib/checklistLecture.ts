@@ -21,6 +21,7 @@ import { lireLInventaireDesControles } from './inventaireLecture'
 import { CONTROLES_ASSURANCE_MALADIE_PREVUS, controlesOfferts } from './controlesAssuranceMaladie'
 import { lireLesPaiementsAssuranceMaladie } from './paiementsAssuranceMaladieLecture'
 import { lireLesNotesDeFraisDesControles } from './notesDeFraisLecture'
+import { lireLesDejaPayeesDesControles } from './dejaPayeesSansEncaissementLecture'
 import { lireLesEcrituresLibres } from './ecrituresLibresLecture'
 import { ecrituresLibresPourLesMoteurs } from './ecrituresLibresVue'
 import { lireLesVehiculesAuReelAvecLesSorties } from './vehiculesAuReelLecture'
@@ -228,6 +229,9 @@ export async function lireLaChecklist(
   })
   // Les notes de frais du client (L3-Q3 (A)) : ne rejette jamais ; le drapeau baissé, sans un appel (sans objet).
   const notesDeFrais = await (partagees !== null ? copieDe(partagees.notesDeFrais) : lireLesNotesDeFraisDesControles(dossierId))
+  // Les factures déjà payées à leur émission et leur registre (MANQ2Q1-Q5 (A)) : ne rejette jamais ; le drapeau baissé, sans un
+  // appel (sans objet) ; lues en partie, leur point se tait.
+  const facturesDejaPayees = await (partagees !== null ? copieDe(partagees.facturesDejaPayees) : lireLesDejaPayeesDesControles(dossierId))
   // Les écritures libres de l'expert-comptable (REL2035-Q3 (A)), pour le point d'un compte sur plusieurs postes : ne rejette
   // jamais ; le drapeau baissé, absentes sans un appel ; illisibles, nulles, et ce point se tait.
   const ecrituresLibres = ecrituresLibresPourLesMoteurs(await (partagees !== null ? copieDe(partagees.ecrituresLibres) : lireLesEcrituresLibres(dossierId)), dossierId)
@@ -243,6 +247,7 @@ export async function lireLaChecklist(
   const vehiculesAuReel = vehiculesAuReelDesControles(lectureDesVehicules)
   return {
     notesDeFrais,
+    facturesDejaPayees,
     ecrituresLibres,
     vehiculesAuReel,
     sorties: sortiesPourLesMoteurs(lectureDesSorties, dossierId),

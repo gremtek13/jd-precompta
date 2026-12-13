@@ -272,6 +272,9 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // La pièce de vente citée pour original par une facture reprise (étape A8c4) : son reste est réglé par le registre de sa
   // facture, ce qui relie une recette à la facture qui la compte.
   'reglee-par-sa-facture-reprise': 'recettes',
+  // La facture dite déjà payée à son émission sans son paiement au registre des encaissements (MANQ2Q1-Q5 (A)) : le registre des
+  // ventes, comme l'encaissement qui attend son mouvement.
+  'factures-deja-payees-sans-encaissement': 'recettes',
   // Les dépenses : les pièces, leurs écritures, leurs postes.
   'pieces-a-valider': 'depenses',
   // La pièce à valider qu'un paiement par la caisse cite (la relecture du 01/11/2026) : une pièce, comme celles d'au-dessus.

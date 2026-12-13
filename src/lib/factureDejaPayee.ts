@@ -17,14 +17,23 @@ import type { FactureEmise, NatureOperation } from './types'
 // CE QUE LA CASE N'ÉCRIT PAS : aucun encaissement, aucun statut, aucune écriture. Le paiement d'une facture déjà payée
 // s'enregistre au registre des encaissements comme celui de toute autre (`enregistrer_encaissement`) : c'est lui qui fait la 2035
 // en trésorerie, la TVA exigible d'une prestation de services, « À encaisser », les relances et le statut « Encaissée » (212)
-// que la plateforme transmet (DGFiP, dossier général v3.2, § 3.6.4 ; CGI, art. 269, 2-c et 290 A). Le montant payé (BT-113) et
-// le net à payer (BT-115) de la facture électronique restent ceux d'hier tant que MANQ2Q1-Q1 n'est pas tranchée.
+// que la plateforme transmet (DGFiP, dossier général v3.2, § 3.6.4 ; CGI, art. 269, 2-c et 290 A). Une facture cochée que le
+// registre ne solde pas se dit en attention dans la Vue d'ensemble et avant la validation (MANQ2Q1-Q5 (A) ;
+// lib/dejaPayeesSansEncaissement.ts), jamais refusée.
+//
+// LES RÉPONSES DU CABINET DU 12/12/2026 (conception, § 5) : le montant déjà payé (BT-113) au TTC et le net à payer (BT-115) à
+// zéro (MANQ2Q1-Q1 (B) ; EN 16931, BR-CO-16), écrits par le générateur (lib/factureCii.ts) — le drapeau ne se lève qu'après un
+// essai sur le bac à sable de Super PDP ; la case offerte sur la facture d'acompte comme sur toute facture, jamais cochée d'elle-
+// même (Q2 (A)) ; « Facture déjà payée. » sous les totaux (Q3 (A)) ; l'échéance saisie comme sur toute facture, au jour du
+// paiement (Q4 (A), la règle de lib/echeanceDeLaFacture.ts inchangée) ; l'attention (Q5 (A)).
 
 /** La migration `facture_deja_payee` (préparée n° 44), pas appliquée : baissé, aucun écran n'offre ni n'imprime la case, et
  *  `enregistrer_facture` ne reçoit pas sa clé — l'en-tête, l'aperçu et le PDF d'hier, à l'octet ; les deux fonctions qui
- *  transmettent ne la lisent pas (`FACTURE_DEJA_PAYEE_EN_BASE`, que copiesFacturation.test.ts lie à ce drapeau). Il se lève
- *  la migration en base, avec la constante des deux fonctions, redéployées dans la même séance. Les fonctions de ce module ne le
- *  lisent pas : leurs appelants le lisent (le formulaire, l'aperçu, le PDF), et leurs tests jouent ses deux états. */
+ *  transmettent ne la lisent pas (`FACTURE_DEJA_PAYEE_EN_BASE`, que copiesFacturation.test.ts lie à ce drapeau), et la Vue
+ *  d'ensemble et la validation ne lisent rien de plus (lib/dejaPayeesSansEncaissementLecture.ts). Il se lève la migration en
+ *  base, avec la constante des deux fonctions, redéployées dans la même séance — et pas avant l'essai d'une facture cochée sur le
+ *  bac à sable de Super PDP (MANQ2Q1-Q1 (B)). Les fonctions de ce module ne le lisent pas : leurs appelants le lisent (le
+ *  formulaire, l'aperçu, le PDF, la lecture des contrôles), et leurs tests jouent ses deux états. */
 export const FACTURE_DEJA_PAYEE_PREVUE = false
 
 /** Les refus de la base (`enregistrer_facture`, préparée n° 44), mot pour mot, dans son ordre : la forme de la clé, l'avoir, la
@@ -71,21 +80,23 @@ function cadres(nature: NatureOperation | '' | null): { deja: string; hier: stri
 }
 
 /**
- * La phrase sous la case, dite avant le clic : le cadre qu'elle donne, qu'elle se fige à la validation, et ce qu'elle n'écrit
- * pas. Impersonnelle : le formulaire sert les deux espaces.
+ * La phrase sous la case, dite avant le clic : le cadre qu'elle donne, le montant payé et le net à payer qu'elle transmet
+ * (MANQ2Q1-Q1 (B)), qu'elle se fige à la validation, ce qu'elle n'écrit pas, et l'échéance, saisie comme sur toute facture au
+ * jour du paiement (MANQ2Q1-Q4 (A)). Impersonnelle : le formulaire sert les deux espaces.
  */
 export function phraseDeLaCaseDejaPayee(nature: NatureOperation | '' | null): string {
   const c = cadres(nature)
   return `Cochée, la facture se dit payée à son émission : sa facture électronique part sous le cadre « déjà payée » (${c.deja}) `
-    + `au lieu de ${c.hier}, et la case se fige avec la validation. Elle n’enregistre aucun encaissement : le paiement `
-    + 's’enregistre à part, comme celui de toute facture.'
+    + `au lieu de ${c.hier}, le montant payé égal au total TTC et le net à payer à zéro, et la case se fige avec la validation. `
+    + 'Elle n’enregistre aucun encaissement : le paiement s’enregistre à part, comme celui de toute facture. L’échéance se saisit '
+    + 'comme sur toute facture, au jour du paiement.'
 }
 
 /** Le paragraphe de la confirmation d'une validation, la case cochée ; `null` sinon. */
 export function confirmationDeLaCaseDejaPayee(cochee: boolean, nature: NatureOperation | '' | null): string | null {
   if (!cochee) return null
-  return `Elle se dit déjà payée : sa facture électronique partira sous le cadre « déjà payée » (${cadres(nature).deja}), et la `
-    + 'case se figera avec elle. Aucun encaissement ne s’enregistre pour autant.'
+  return `Elle se dit déjà payée : sa facture électronique partira sous le cadre « déjà payée » (${cadres(nature).deja}), son net `
+    + 'à payer à zéro, et la case se figera avec elle. Aucun encaissement ne s’enregistre pour autant.'
 }
 
 /** La mention imprimée sous les totaux d'une facture déjà payée ; `null` pour toute autre. Le drapeau baissé, l'aperçu et le PDF

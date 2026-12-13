@@ -90,7 +90,7 @@ describe('les exemples', () => {
     expect(f.vendeur.siren).toBe('123456782')
     expect(f.vendeur.tva).toBe(TVA_VENDEUR)
     expect(f.acheteur.siren).toBe(e.acheteur)
-    expect([f.montantHt, f.montantTva, f.montantTtc, f.netAPayer]).toEqual([e.ht, e.tva, e.ttc, e.ttc])
+    expect([f.montantHt, f.montantTva, f.montantTtc, f.netAPayer]).toEqual([e.ht, e.tva, e.ttc, e.netAPayer ?? e.ttc])
     expect(f.ventilation.map((t) => [t.categorie, t.taux, t.base, t.tva, t.codeMotif])).toEqual(e.ventilation)
     expect(f.nbLignes).toBe(e.donnees.lignes.length)
   })
@@ -181,9 +181,10 @@ describe('ce que le XML porte', () => {
   })
 
   // La facture déjà payée à son émission (MANQ2-Q1 (A), préparée n° 44) : annexe 7 v1.9, G1.02 — « Dépôt d'une facture de bien
-  // [de prestation de service, double] déjà payée » : B2, S2, M2. La case ne change que le cadre (BT-113 et BT-115 attendent
-  // MANQ2Q1-Q1) ; décochée, nulle ou absente, le document d'hier, à l'octet.
-  it('la facture déjà payée : B2, S2 ou M2 selon la nature, et rien d’autre ; décochée, nulle ou absente, le document d’hier', () => {
+  // [de prestation de service, double] déjà payée » : B2, S2, M2 ; et MANQ2Q1-Q1 (B), réponse du cabinet du 12/12/2026 : le montant
+  // déjà payé (BT-113) au TTC, le net à payer (BT-115) à zéro (EN 16931, BR-CO-16). Décochée, nulle ou absente, le document d'hier,
+  // à l'octet.
+  it('la facture déjà payée : B2, S2 ou M2 selon la nature, BT-113 au TTC, BT-115 à zéro, et rien d’autre ; décochée, nulle ou absente, le document d’hier', () => {
     expect([cadreDUneFactureDejaPayee('biens'), cadreDUneFactureDejaPayee('services'), cadreDUneFactureDejaPayee('mixte')]).toEqual(['B2', 'S2', 'M2'])
     const vus: string[] = []
     for (const nom of ['services-debits', 'biens-livraison', 'mixte-organisme-public', 'acompte', 'figee-entreprise', 'figee-remise-par-ligne']) {
@@ -197,11 +198,24 @@ describe('ce que le XML porte', () => {
       const avant = enTete(hier).cadre as string
       const apres = enTete(x).cadre as string
       expect(apres, nom).toBe(`${avant[0]}2`)
-      // Le seul changement : la valeur de BT-23 — le type (380, 386 pour l'acompte), les montants, l'échéance restent.
-      expect(x.replace(`<ram:ID>${apres}</ram:ID>`, `<ram:ID>${avant}</ram:ID>`), nom).toBe(hier)
-      // Relu par la lecture des factures reçues, comme la plateforme de l'acheteur le lirait.
+      // Les seuls changements : la valeur de BT-23, et BT-113 inséré entre le total TTC (BT-112) et le net à payer (BT-115),
+      // qui tombe à zéro — le type (380, 386 pour l'acompte), les autres montants, l'échéance restent.
+      const totaux = /^( *)<ram:GrandTotalAmount>([-\d.]+)<\/ram:GrandTotalAmount>\n\1<ram:DuePayableAmount>\2<\/ram:DuePayableAmount>$/m
+        .exec(hier)
+      expect(totaux, nom).not.toBeNull()
+      const [bloc, retrait, ttc] = totaux as RegExpExecArray
+      const attendu = hier
+        .replace(`<ram:ID>${avant}</ram:ID>`, `<ram:ID>${apres}</ram:ID>`)
+        .replace(bloc, `${retrait}<ram:GrandTotalAmount>${ttc}</ram:GrandTotalAmount>\n`
+          + `${retrait}<ram:TotalPrepaidAmount>${ttc}</ram:TotalPrepaidAmount>\n${retrait}<ram:DuePayableAmount>0.00</ram:DuePayableAmount>`)
+      expect(x, nom).toBe(attendu)
+      expect(hier, nom).not.toContain('TotalPrepaidAmount')
+      // Relu par la lecture des factures reçues, comme la plateforme de l'acheteur le lirait : le cadre, et un net à payer nul.
       const relue = lireFactureXmlDetaillee(x)
       expect('detail' in relue ? relue.detail.cadre : relue.refus, nom).toBe(apres)
+      const lue = lireFactureXml(x)
+      expect('facture' in lue ? [lue.facture.anomalies, lue.facture.montantTtc, lue.facture.netAPayer] : lue.refus, nom)
+        .toEqual([[], Number(ttc), 0])
       vus.push(apres)
     }
     expect([...new Set(vus)].sort()).toEqual(['B2', 'M2', 'S2'])
@@ -818,8 +832,9 @@ describe('la remise d’une ligne part en BG-27, son net en BT-131 ; une ligne s
   const REMISEES = ['figee-remise-par-ligne', 'avoir-remise-par-ligne']
   const SANS_REMISE = EXEMPLES.filter((e) => !REMISEES.includes(e.nom))
 
-  it('plancher : les quatorze exemples d’avant RL4 ne portent aucune remise, les deux neufs en portent', () => {
-    expect(SANS_REMISE).toHaveLength(14)
+  // Quinze depuis la facture déjà payée (MANQ2Q1-Q1 (B), 13/12/2026), qui ne porte pas de remise.
+  it('plancher : les quinze exemples sans remise n’en portent aucune, les deux de RL4 en portent', () => {
+    expect(SANS_REMISE).toHaveLength(15)
     for (const e of SANS_REMISE) expect(e.donnees.lignes.every((l) => l.remise_centimes == null), e.nom).toBe(true)
     for (const nom of REMISEES) expect(EXEMPLES.find((e) => e.nom === nom)!.donnees.lignes.some((l) => l.remise_centimes != null), nom).toBe(true)
   })

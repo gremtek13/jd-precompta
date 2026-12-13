@@ -323,6 +323,8 @@ describe('le rangement des contrôles existants', () => {
       'recettes-de-caisse-a-revoir',
       // Étape A8c4 : la pièce de vente citée pour original par une facture reprise, réglée par le registre de sa facture.
       'reglee-par-sa-facture-reprise',
+      // MANQ2Q1-Q5 (A) (12/12/2026) : la facture dite déjà payée à son émission sans son paiement au registre des encaissements.
+      'factures-deja-payees-sans-encaissement',
     ],
     depenses: [
       // L3-Q3 (A) : le justificatif d'une note de frais rangé sous un autre type que celui de la note.

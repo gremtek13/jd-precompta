@@ -612,7 +612,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   const offre = { codeNaf: '86.90E', moduleOuvert: true }
 
   const checklist = pointsDeLaChecklist({
-    notesDeFrais: { etat: 'sans_objet' as const },
+    notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     piecesValidees, piecesAValider, cotisations, lignes: lignesMelangees, relevesIncoherents: controlesReleves.filter((k) => !k.coherent), controlesReleves, comptesBancaires: { etat: 'sans_objet' }, doublonsTexte: [],
     immobilisations, natures: [NATURE_MATERIEL], categories: CATEGORIES, ecritures: brouillonMelange, emprunts: a.emprunts, ventilations: [],
     ventilationsPartielles: false, reglements: [], reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: a.vehicules,
@@ -627,7 +627,7 @@ export function composer(a: AnneeTiree, o: Options = {}): Composition {
   }).tousLesPointsATraiter
 
   const validation = prealablesDeValidation({
-    notesDeFrais: { etat: 'sans_objet' as const },
+    notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: `${ANNEE + 1}-01-20`, modele: MODELE, assujettiTva: ASSUJETTI, anneesValidees: [],
     lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees, piecesAValider, categories: CATEGORIES, immobilisations,
     natures: [NATURE_MATERIEL], ecritures: brouillonMelange, lignes: lignesMelangees, ventilations: [], reglements: [], encaissees: [], cotisations,

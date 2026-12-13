@@ -21,7 +21,7 @@ import { COMPTE_BANQUE } from './comptes'
 import type { Emprunt } from './emprunts'
 import { formatMoney } from './format'
 import type {
-  ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, Immobilisation,
+  ANouveau, Categorie, ControleReleveBancaire, CotisationDeclaree, DeclarationTva, EcritureBrouillon, FactureEmise, Immobilisation,
   LigneBancaire, NatureImmobilisation, OperationCaisse, Piece, ReglementGroupe, SoldeReporte, VehiculeDossier, VentilationBancaire,
 } from './types'
 import { demandeDeValidation } from './validationExercice'
@@ -54,6 +54,8 @@ import { formeDuGroupe } from './pluriel'
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { AVERTISSEMENT_DEJA_PAYEES_SANS_ENCAISSEMENT } from './dejaPayeesSansEncaissement'
+import { facture as factureCii } from '../test/facturesCii'
 
 // Un petit dossier fictif tenu en trésorerie, exercice 2025 : une facture d'achat payée et écrite comme la
 // génération l'écrit. La 2035 et sa concordance avec les écritures sont calculées par les vrais moteurs —
@@ -180,7 +182,7 @@ function releveQuiConcorde(b: Omit<DonneesDeValidation, 'declaration' | 'concord
 // Les données de validation de 2025, la 2035 et la concordance recalculées sur les données passées.
 function donnees(o: Surcharges = {}): DonneesDeValidation {
   const base: Omit<DonneesDeValidation, 'declaration' | 'concordance'> = {
-      notesDeFrais: { etat: 'sans_objet' as const },
+      notesDeFrais: { etat: 'sans_objet' as const }, facturesDejaPayees: { etat: 'sans_objet' as const },
     annee: 2025, anneeCourante: 2026, aujourdHui: '2026-03-15', modele: { mode: 'tresorerie', compteNotesDeFrais: '108000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }, assujettiTva: false,
     anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: [P1], piecesAValider: [], categories: [ACHATS],
     immobilisations: [], natures: [], ecritures: [E1, E2], lignes: [L1], ventilations: [], reglements: [], encaissees: [], cotisations: [],
@@ -1101,6 +1103,8 @@ describe('prealablesDeValidation — chaque contrôle repris, ramené à l’exe
         'comptes-sur-plusieurs-postes',
         // Un avertissement de L3-Q3 (A) : le justificatif d'une note de frais à ranger. Son cas est en fin de fichier.
         'justificatifs-de-notes-a-ranger',
+        // Un avertissement de MANQ2Q1-Q5 (A) : la facture déjà payée sans son paiement au registre. Son cas est en fin de fichier.
+        'factures-deja-payees-sans-encaissement',
         // Un préalable de SORTIE4 : la sortie du registre dont l'écriture n'est pas à jour. Ses cas sont en fin de fichier.
         'sorties-a-ecrire',
       ].includes(id))
@@ -3067,6 +3071,35 @@ describe('prealablesDeValidation — le justificatif d’une note de frais à ra
       .toMatchObject({ nb: 1, bloquant: false, cible: 'pieces', detail: 'repas.pdf : rangé en « Achat », attendu en « Note de frais »' })
     expect(etat.validable).toBe(true)
     expect(ids(donnees())).not.toContain('justificatifs-de-notes-a-ranger')
+  })
+})
+
+// MANQ2Q1-Q5 (A), réponse du cabinet du 12/12/2026 : la facture dite déjà payée à son émission, que le registre des encaissements
+// ne solde pas, se dit avant la validation, sans la retenir — le module et ses silences : dejaPayeesSansEncaissement.test.ts.
+describe('prealablesDeValidation — la facture déjà payée sans son paiement au registre (MANQ2Q1-Q5)', () => {
+  const LIGNE = { ordre: 1, designation: 'Conseil', quantite: 1, prix_unitaire_ht: 1000, taux_tva: 20 }
+  const facturesDejaPayees = (o: Partial<FactureEmise> = {}) => ({
+    etat: 'lues' as const, factures: [factureCii([LIGNE], { deja_payee: true, date_emission: '2025-09-15', numero: 'F2025-0007', ...o })],
+    lignes: [{ facture_id: 'f1', ...LIGNE }], encaissements: [], parts: [], incomplete: null,
+  })
+
+  it('un avertissement qui mène aux Factures, jamais un refus ; rien le drapeau baissé ni sur une lecture partielle', () => {
+    const etat = prealablesDeValidation(donnees({ facturesDejaPayees: facturesDejaPayees() }))
+    expect(etat.prealables.find((p) => p.id === 'factures-deja-payees-sans-encaissement')).toMatchObject({
+      nb: 1, bloquant: false, cible: 'factures', message: formeDuGroupe(1, AVERTISSEMENT_DEJA_PAYEES_SANS_ENCAISSEMENT),
+      detail: 'F2025-0007 du 15/09/2025 (À encaisser)',
+    })
+    expect(etat.validable).toBe(true)
+    expect(ids(donnees())).not.toContain('factures-deja-payees-sans-encaissement')
+    expect(ids(donnees({ facturesDejaPayees: { ...facturesDejaPayees(), incomplete: 'registre lu en partie' } })))
+      .not.toContain('factures-deja-payees-sans-encaissement')
+  })
+
+  it('se tait sur une facture datée d’un exercice validé, dont le paiement ne s’enregistrerait plus', () => {
+    expect(ids(donnees({ facturesDejaPayees: facturesDejaPayees(), anneesValidees: [2024] })))
+      .toContain('factures-deja-payees-sans-encaissement')
+    expect(ids(donnees({ facturesDejaPayees: facturesDejaPayees({ date_emission: '2024-12-31' }), anneesValidees: [2024] })))
+      .not.toContain('factures-deja-payees-sans-encaissement')
   })
 })
 

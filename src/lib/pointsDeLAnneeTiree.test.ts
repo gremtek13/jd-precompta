@@ -98,7 +98,7 @@ function entrees(k: Composition, absents: readonly LigneBancaire[] = []) {
   const aValider = commeEnBase(k.a, k.a.pieces.filter((p) => p.statut === 'a_valider'))
   const sources = ventesFactureesVides(D).sources
   const donnees: DonneesDeLaChecklist = {
-    notesDeFrais: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
+    notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null,
     ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: k.sorties, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS,
     conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     piecesValidees: validees, piecesAValider: aValider, cotisations: k.cotisations, lignes, relevesIncoherents: [], controlesReleves,
@@ -122,7 +122,7 @@ function juger(k: Composition, absents: readonly LigneBancaire[] = []): { points
   const { donnees, contexteChecklist, validees, aValider, sources, brouillon, aNouveaux, concordance, lignes, controlesReleves } = entrees(k, absents)
   const points = pointsDeLaChecklist(donnees, contexteChecklist).tousLesPointsATraiter
   const validation = prealablesDeValidation({
-    notesDeFrais: { etat: 'sans_objet' }, annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: AUJOURDHUI, modele: MODELE, assujettiTva: false,
+    notesDeFrais: { etat: 'sans_objet' }, facturesDejaPayees: { etat: 'sans_objet' }, annee: ANNEE, anneeCourante: ANNEE + 1, aujourdHui: AUJOURDHUI, modele: MODELE, assujettiTva: false,
     anneesValidees: [], lectureIncomplete: null, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, piecesValidees: validees, piecesAValider: aValider,
     categories: k.categories, immobilisations: k.immobilisations, natures: [NATURE], ecritures: brouillon, lignes, ventilations: [],
     reglements: [], encaissees: [], cotisations: k.cotisations, vehicules: k.a.vehicules, emprunts: [], aNouveaux, soldesReportes: [],

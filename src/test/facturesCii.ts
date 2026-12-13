@@ -180,6 +180,8 @@ export interface Exemple {
   // facture : la facture d'acompte (386, la date de son versement) et l'avoir d'un acompte (503).
   typeCode?: string
   echeance?: string | null
+  // Le net à payer relu (BT-115), quand ce n'est pas le TTC : la facture déjà payée à son émission (MANQ2Q1-Q1 (B)), zéro.
+  netAPayer?: number
 }
 
 export const EXEMPLES: Exemple[] = [
@@ -592,6 +594,39 @@ export const EXEMPLES: Exemple[] = [
     tva: 180,
     ttc: 1079.99,
     ventilation: [['S', 20, 899.99, 180, null]],
+  },
+  {
+    // Une facture figée DÉJÀ PAYÉE À SON ÉMISSION (MANQ2-Q1 (A), préparée n° 44) : le cadre S2 (BT-23, G1.02), le montant déjà
+    // payé (BT-113) au TTC et le net à payer (BT-115) à zéro (MANQ2Q1-Q1 (B), EN 16931 BR-CO-16). L'échéance se saisit comme sur
+    // toute facture, au jour du paiement (MANQ2Q1-Q4 (A)) : ici le jour même de l'émission. 450,00 × 20 % = 90,00.
+    nom: 'figee-deja-payee',
+    donnees: donneesFigees({
+      lignes: [ligne({ designation: 'Bilan de gestion annuel', quantite: 1, prix_unitaire_ht: 450, unite: 'C62', reference: 'BILAN' })],
+      facture: {
+        numero: 'F2026-0050',
+        date_echeance: '2026-09-15',
+        tiers_siret: SIRET_CLIENT,
+        statut_tva: 'redevable',
+        article_exoneration: null,
+        numero_tva_attribue: false,
+        numero_tva_imprime: TVA_VENDEUR,
+        moyen_prefere: 'virement',
+        penalites: 'Pénalités de retard : trois fois le taux d’intérêt légal.',
+        iban_imprime: IBAN_FICTIF,
+        bic_imprime: BIC_FICTIF,
+        titulaire_imprime: 'Atelier Démo Conseil',
+        deja_payee: true,
+      },
+    }),
+    numero: 'F2026-0050',
+    nature: 'facture',
+    echeance: '2026-09-15',
+    acheteur: SIREN_CLIENT,
+    ht: 450,
+    tva: 90,
+    ttc: 540,
+    netAPayer: 0,
+    ventilation: [['S', 20, 450, 90, null]],
   },
 ]
 

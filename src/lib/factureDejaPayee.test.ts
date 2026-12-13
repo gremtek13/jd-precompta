@@ -46,14 +46,17 @@ describe('ce que l’écran dit avant le clic, et ce que la facture imprime', ()
       const phrase = phraseDeLaCaseDejaPayee(nature)
       expect(phrase).toContain('la case se fige avec la validation')
       expect(phrase).toContain('Elle n’enregistre aucun encaissement')
+      // MANQ2Q1-Q1 (B) : BT-113 au TTC, BT-115 à zéro, dits avant le clic ; MANQ2Q1-Q4 (A) : l'échéance, au jour du paiement.
+      expect(phrase).toContain('le montant payé égal au total TTC et le net à payer à zéro')
+      expect(phrase.endsWith('L’échéance se saisit comme sur toute facture, au jour du paiement.')).toBe(true)
     }
   })
 
   it('la confirmation d’une validation : rien sans la case ; cochée, le cadre et l’absence d’encaissement', () => {
     expect(confirmationDeLaCaseDejaPayee(false, 'services')).toBeNull()
     expect(confirmationDeLaCaseDejaPayee(true, 'services')).toBe(
-      'Elle se dit déjà payée : sa facture électronique partira sous le cadre « déjà payée » (S2), et la case se figera avec elle. '
-      + 'Aucun encaissement ne s’enregistre pour autant.',
+      'Elle se dit déjà payée : sa facture électronique partira sous le cadre « déjà payée » (S2), son net à payer à zéro, et la '
+      + 'case se figera avec elle. Aucun encaissement ne s’enregistre pour autant.',
     )
     expect(confirmationDeLaCaseDejaPayee(true, 'biens')).toContain('(B2)')
     expect(confirmationDeLaCaseDejaPayee(true, 'mixte')).toContain('(M2)')
@@ -126,7 +129,7 @@ describe('les refus, ceux de la préparée n° 44 et du générateur de la factu
     expect(texte.indexOf('if p_valider then')).toBeGreaterThan(reprise)
   })
 
-  it('seuls le formulaire, l’aperçu et la copie en PDF importent le module, et chacun lit le drapeau', () => {
+  it('seuls le formulaire, l’aperçu, la copie en PDF et la lecture des contrôles importent le module, et chacun lit le drapeau', () => {
     const racine = new URL('../', import.meta.url).pathname.replace(/\/$/, '')
     const appelants: string[] = []
     const parcourir = (dossier: string) => {
@@ -139,7 +142,9 @@ describe('les refus, ceux de la préparée n° 44 et du générateur de la factu
     }
     parcourir(racine)
     const nommes = appelants.map((c) => c.slice(racine.length + 1)).sort()
-    expect(nommes).toEqual(['lib/pdfFactureFigee.ts', 'pages/dossier/FactureApercu.tsx', 'pages/dossier/FactureFormModal.tsx'])
+    expect(nommes).toEqual([
+      'lib/dejaPayeesSansEncaissementLecture.ts', 'lib/pdfFactureFigee.ts', 'pages/dossier/FactureApercu.tsx', 'pages/dossier/FactureFormModal.tsx',
+    ])
     for (const c of appelants) expect(readFileSync(c, 'utf8'), c).toMatch(/\bFACTURE_DEJA_PAYEE_PREVUE\b/)
   })
 })

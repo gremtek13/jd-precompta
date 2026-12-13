@@ -60,6 +60,8 @@ import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres, type LectureDes
 import { ECRITURES_LIBRES_ABSENTES, type EcritureLibreDesExports } from '../../lib/ecrituresLibresDesExports'
 import { avecDesEcrituresLibresEnPlus, type La2035DeLaContrePassation } from '../../lib/caseNegativeDeLaContrePassation'
 import { lireLesNotesDeFraisDesControles } from '../../lib/notesDeFraisLecture'
+import { lireLesDejaPayeesDesControles } from '../../lib/dejaPayeesSansEncaissementLecture'
+import { DEJA_PAYEES_SANS_OBJET, type DejaPayeesDesControles } from '../../lib/dejaPayeesSansEncaissement'
 import { NOTES_DE_FRAIS_SANS_OBJET, type NotesDeFraisDesControles } from '../../lib/notesDeFraisEnComptabilite'
 import { AUCUNE_SAISIE_2035, motifDesSaisies2035, SAISIES_2035_EXPORTEES, saisiesDeLExercice } from '../../lib/saisies2035'
 import type { LectureDesSaisies2035 } from '../../lib/saisies2035'
@@ -277,6 +279,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
   // LES NOTES DE FRAIS DU CLIENT (L3-Q3 (A)) : gardées AVEC le dossier qui les a demandées ; un avertissement de la validation
   // seulement, muet tant qu'elles ne sont pas revenues pour ce dossier.
   const [notesDeFrais, setNotesDeFrais] = useState<{ dossierId: string; lues: NotesDeFraisDesControles } | null>(null)
+  // LES FACTURES DÉJÀ PAYÉES ET LEUR REGISTRE (MANQ2Q1-Q5 (A)) : de même, gardées AVEC leur dossier ; un avertissement seulement.
+  const [facturesDejaPayees, setFacturesDejaPayees] = useState<{ dossierId: string; lues: DejaPayeesDesControles } | null>(null)
   const [validationIncomplete, setValidationIncomplete] = useState<string | null>(null)
   const [ecrituresIncompletes, setEcrituresIncompletes] = useState<string | null>(null)
   const [loading, setLoading] = useState(true)
@@ -469,13 +473,15 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     // Ils reçoivent la lecture des sorties de cette relecture, jamais une seconde (SORTIE7) : la 2035, les dotations et les véhicules
     // jugent sur un seul état des sorties.
     const lectureDesSortiesEnCours = lireLesSortiesDImmobilisations(dossierId)
-    const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus] = await Promise.all([
+    const [releves, doublons, comptes, notesLues, sortiesLues, vehiculesAuReelLus, dejaPayeesLues] = await Promise.all([
       (partagees !== null ? copieDe(partagees.controlesReleves) : chargerControlesReleves(dossierId)).catch((err) => { console.error(err); return null }),
       (partagees !== null ? copieDe(partagees.doublonsTexte) : chargerDoublonsDeTexte(dossierId)).catch((err) => { console.error(err); return null }),
       lireLesComptesDuDossier(dossierId),
       partagees !== null ? copieDe(partagees.notesDeFrais) : lireLesNotesDeFraisDesControles(dossierId),
       lectureDesSortiesEnCours,
       lireLesVehiculesAuReelAvecLesSorties(dossierId, lectureDesSortiesEnCours),
+      // Et les factures déjà payées (MANQ2Q1-Q5 (A)) : ne rejette jamais ; le drapeau `FACTURE_DEJA_PAYEE_PREVUE` baissé, sans un appel.
+      partagees !== null ? copieDe(partagees.facturesDejaPayees) : lireLesDejaPayeesDesControles(dossierId),
     ])
     if (demande !== derniereLecture.current) return
     setLectureVentes(lectureVentesFacturees)
@@ -486,6 +492,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     setLectureVehiculesAuReel(vehiculesAuReelLus)
     setLectureChampsBnc(lectureDesChampsBnc)
     setNotesDeFrais({ dossierId, lues: notesLues })
+    setFacturesDejaPayees({ dossierId, lues: dejaPayeesLues })
     setControlesReleves(releves)
     setLectureDesComptes((avant) => (memeLectureDesComptes(avant, comptes) ? avant : comptes))
     setDoublonsTexte(doublons)
@@ -910,7 +917,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
         // Nulles (pas encore revenues, ou illisibles), la validation se suspend déjà par `motifValidation` : l'absence n'est
         // passée qu'alors, et ne numérote rien de plus.
         ecrituresLibres: ecrituresLibres ?? ECRITURES_LIBRES_ABSENTES,
-        notesDeFrais: notesDeFrais !== null && notesDeFrais.dossierId === dossierId ? notesDeFrais.lues : NOTES_DE_FRAIS_SANS_OBJET })
+        notesDeFrais: notesDeFrais !== null && notesDeFrais.dossierId === dossierId ? notesDeFrais.lues : NOTES_DE_FRAIS_SANS_OBJET,
+        facturesDejaPayees: facturesDejaPayees !== null && facturesDejaPayees.dossierId === dossierId ? facturesDejaPayees.lues : DEJA_PAYEES_SANS_OBJET })
       const demande = etat.validable && etat.numerotation
         ? demandeDeValidation(etat.numerotation, formulaire
           ? instantane2035(formulaire.declaration, formulaire.valeurs, arrondirPourFormulaire(formulaire.valeurs, annee), entete)
@@ -947,7 +955,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     categories, piecesValidees, piecesAValider, immobilisations, cotisations, vehicules, toutesLesLignes, lignesBancaires,
     ventilations, reglements, declarationsTva, emprunts, natures, ecritures, aNouveaux, soldesReportes, ouverture,
     exercicesValides, controlesReleves, lectureDesComptes, banques, doublonsTexte, facturesEmises, transmissions, lectureVentes,
-    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lectureChampsBnc, notesDeFrais, lectureDesSaisies, lectureDeLInventaire,
+    lectureSourcesVentes, lectureCaisse, lectureLibres, lectureSorties, lectureVehiculesAuReel, lectureChampsBnc, notesDeFrais, facturesDejaPayees, lectureDesSaisies, lectureDeLInventaire,
     dossier, lectureIncomplete, ecrituresIncompletes, naturesIncompletes, empruntsIncomplets, validationIncomplete,
     reportesIncomplets, saisiesIncompletes, inventaireIncomplet, conservationDuDossier, conservationIncomplete,
   ])
