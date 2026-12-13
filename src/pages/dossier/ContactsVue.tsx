@@ -23,7 +23,7 @@ import {
   libelleTypeContact, champsDeRechercheContact, confirmationDeLEffacement, contactsAffichables, contactsAffiches, delaiAffiche,
   gestesDuContact, identifiantAffiche, infoDesSoins, mentionContactParLeClient, refusDeLaSaisieContact, signalementDesSoins,
 } from '../../lib/contactsVue'
-import type { ArticleExoneration } from '../../lib/types'
+import type { ArticleExoneration, Contact } from '../../lib/types'
 import { DEVIS_CITENT_UN_CONTACT } from '../../lib/devis'
 import { contactsSansActivite, phraseDuContactSansActivite } from '../../lib/contactsInactifs'
 import { lireLesActivitesDesContacts, type LectureDesActivites } from '../../lib/contactsInactifsLecture'
@@ -32,6 +32,8 @@ import ContactsImportModal from './ContactsImportModal'
 import FichesLieesSection from './FichesLieesSection'
 import { FICHES_LIEES_PREVUES, contactNomme, type ContactNomme, type FicheLiee } from '../../lib/fichesLiees'
 import { useDerniereLecture } from '../../lib/derniereLecture'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
+import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
 
 // « CLIENTS » (espace client, étape A4b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.4) : le fichier des clients du client — la liste et ses gestes (nouveau client,
@@ -128,42 +130,69 @@ export default function ContactsVue(props: Props) {
   }, [dossierId])
 
   // La relecture d'après une écriture : les gestes sont sous verrou, deux relectures ne se croisent donc pas.
-  async function relire() {
+  // Rend la liste relue (nulle quand elle n'a pas pu l'être, ou qu'un autre dossier ou une relecture plus récente l'a dépassée) :
+  // une création dont la réponse s'est perdue se juge sur elle (`creationCoupee`).
+  async function relire(): Promise<LectureDesContacts | null> {
     const courante = commencerRelire()
     try {
       const lu = await lireLesContacts(dossierId)
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) setLecture({ cle: dossierId, lu })
+      return lu
     } catch (e) {
-      if (!courante()) return
+      if (!courante()) return null
       if (dossierAffiche.current === dossierId) {
         setLecture({ cle: dossierId, echec: e })
       }
+      return null
     }
   }
 
   // Le verrou des quatre gestes. Posé avant le `try` : dans le `try`, le `return` du deuxième clic sortirait par le `finally`
   // et relâcherait le verrou du PREMIER, encore en cours.
-  async function sousVerrou(repli: string, ecrire: () => Promise<string>): Promise<boolean> {
+  //
+  // `surCoupure` : une création dont la réponse s'est perdue (connexion coupée) se juge sur la liste que la relecture rend, AVANT
+  // que le verrou ne soit relâché — la base a peut-être écrit, et un second clic sur la même saisie créerait un doublon.
+  async function sousVerrou(
+    repli: string, ecrire: () => Promise<string>, surCoupure?: (relue: LectureDesContacts | null) => void,
+  ): Promise<boolean> {
     if (gesteEnCours.current) return false
     gesteEnCours.current = true
     setOccupe(true)
     setErreur(null)
     setMessage(null)
     let reussi = false
+    let coupe = false
     try {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
       // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier » ; une connexion coupée
       // se dit telle, le geste peut-être fait (`refusDUnGesteDesVentes`).
+      coupe = estUneCoupureDuReseau(e)
       setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
-      await relire()
+      const relue = await relire()
+      if (coupe && surCoupure) surCoupure(relue)
       gesteEnCours.current = false
       setOccupe(false)
     }
     return reussi
+  }
+
+  // Ce que la relecture d'une création coupée a tranché : faite (la fenêtre se ferme, l'écran le dit), absente (la fenêtre reste, la
+  // saisie se refait), inconnue (la fenêtre se ferme sur la phrase « peut-être enregistré » : rien ne se refait avant d'avoir regardé
+  // la liste).
+  function creationCoupee(
+    objet: 'client' | 'import', avant: ReadonlySet<string>, attendus: number, reconnue: (c: Contact) => boolean, fermer: () => void,
+  ) {
+    return (relue: LectureDesContacts | null) => {
+      const issue = issueDUneCreationCoupee(avant, relue, attendus, reconnue)
+      const phrase = phraseDeLaCreationCoupee(issue, objet, espace)
+      if (issue === 'faite') { setErreur(null); setMessage(phrase); fermer() }
+      else if (issue === 'absente') setErreur(phrase)
+      else fermer()
+    }
   }
 
   const courante = lecture?.cle === dossierId ? lecture : null
@@ -189,11 +218,15 @@ export default function ContactsVue(props: Props) {
       setErreur(dire(refus.message))
       return
     }
+    // Un client NEUF ne se refait pas à l'aveugle : le nom saisi, tel que la base le range (sans blancs aux bords).
+    const nom = saisie.nom.trim()
     const ouvert = await sousVerrou('Le client n’a pas pu être enregistré.', async () => {
       const ecrit = await enregistrerContact(dossierId, contact?.id ?? null, saisieQuiPart(saisie))
       // Une saisie de ce fichier n'est jamais liée : la ligne rendue porte son nom, sinon rien ne se nomme.
       return contactNomme(ecrit) ? `Client « ${nomDansUnRefus(ecrit.nom)} » enregistré.` : 'Client enregistré.'
-    })
+    }, contact === null
+      ? creationCoupee('client', new Set(contacts.map((c) => c.id)), 1, (c) => (c.nom ?? '').trim() === nom, () => setFenetre(null))
+      : undefined)
     if (ouvert) setFenetre(null)
   }
 
@@ -237,10 +270,11 @@ export default function ContactsVue(props: Props) {
       setErreur(dire(refus.message))
       return
     }
+    // Tout ou rien : la relecture montre toutes les lignes du fichier, ou aucune.
     const fait = await sousVerrou('L’import n’a pas pu se faire.', async () => {
       const ids = await importerContacts(dossierId, envoyees)
       return ids.length > 1 ? `${ids.length} clients importés.` : `${ids.length} client importé.`
-    })
+    }, creationCoupee('import', new Set(contacts.map((c) => c.id)), envoyees.length, () => true, () => setImportOuvert(false)))
     if (fait) setImportOuvert(false)
   }
 
@@ -376,7 +410,9 @@ export default function ContactsVue(props: Props) {
         </p>
       )}
 
-      {!fenetre && !aEffacer && !importOuvert && !ficheOuverte && erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {/* Une fenêtre que la lecture partielle masque (`peutEcrire`) ne dit plus son erreur : elle se dit ici, sinon un « peut-être
+          enregistré » d'une connexion encore coupée disparaîtrait avec elle. */}
+      {!(peutEcrire && (fenetre || aEffacer || importOuvert)) && !ficheOuverte && erreur && <p className="error-text" role="alert">{erreur}</p>}
       {message && <p role="status">{message}</p>}
 
       <div className="card table-scroll" style={{ padding: 0 }}>

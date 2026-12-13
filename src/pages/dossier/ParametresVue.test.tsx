@@ -622,3 +622,41 @@ describe('Paramètres — un geste parti sans réponse (connexion coupée)', () 
     expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré/)
   })
 })
+
+// UNE LECTURE PARTIELLE D'APRÈS UN GESTE (relecture adverse de « Paramètres », 13/12/2026) : la relecture rend une liste que la vue ne
+// peut plus offrir (`peutEcrire` faux) ; la fenêtre, la confirmation et le bloc du logo se masquent, mais l'état qui les ouvrait
+// reste posé, et l'erreur — « peut-être enregistré », un refus de la base — ne se disait nulle part. Elle se dit alors au-dessus.
+describe('Paramètres — un geste dont la relecture n’est lue qu’en partie', () => {
+  it.each(['cabinet', 'client'] as const)('%s : une coupure à « Enregistrer » : la fenêtre se masque, « peut-être enregistré » reste dit', async (espace) => {
+    monter(espace)
+    fireEvent.click(await screen.findByRole('button', { name: 'Modifier les paramètres' }))
+    saisir(/^Délai de paiement/, '12')
+    faux.refus.enregistrer_parametres_facturation = 'TypeError: Load failed'
+    faux.muetApres = 2
+    await act(async () => { fireEvent.click(enregistrer()) })
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    for (const nom of GESTES) expect(screen.queryByRole('button', { name: nom })).toBeNull()
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it('un refus de la base à « Confirmer le RIB » : la confirmation se masque, le refus reste dit', async () => {
+    monter('cabinet')
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer le RIB' }))
+    faux.refus.confirmer_rib = 'Le RIB de cette version est déjà confirmé.'
+    faux.muetApres = 2
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Confirmer le RIB' })) })
+    expect((await screen.findByRole('alert')).textContent).toBe('Le RIB de cette version est déjà confirmé.')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+
+  it('un geste réussi dont la relecture est partielle : son message se dit (celui d’un geste du logo : ParametresVueLogo.test.tsx)', async () => {
+    monter('cabinet')
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirmer le RIB' }))
+    faux.muetApres = 2
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Confirmer le RIB' })) })
+    expect(await screen.findByText('RIB confirmé.')).toBeTruthy()
+    expect(screen.queryByRole('alertdialog')).toBeNull()
+  })
+})

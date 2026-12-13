@@ -147,6 +147,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/consigneDuBordereau.ts', 2, VOIX_CLIENT],
   ['src/lib/assuranceMaladieDansMaBanque.ts', 4, VOIX_CLIENT],
   ['src/lib/contactsExport.ts', 4, VOIX_CLIENT],
+  ['src/lib/creationCoupee.ts', 3, VOIX_CLIENT], // 13/12/2026 : la clé `client` des trois phrases d'une création coupée que la relecture a dite absente
   ['src/lib/contactsFacture.ts', 7, VOIX_CLIENT],
   ['src/lib/contactsImportFichier.ts', 1, VOIX_CLIENT],
   ['src/lib/contactsVue.ts', 5, VOIX_CLIENT],

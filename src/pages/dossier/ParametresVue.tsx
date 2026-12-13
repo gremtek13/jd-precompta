@@ -258,8 +258,11 @@ export default function ParametresVue(props: Props) {
       />
       {resume.etat === 'rompue' && <p className="error-text">{TEXTE_ROMPUE}</p>}
 
-      {!fenetre && !aConfirmer && !aRetirer && !duLogo && erreur && <p className="error-text" role="alert">{erreur}</p>}
-      {!duLogo && message && <p role="status">{message}</p>}
+      {/* L'erreur et le message d'un geste se disent là où ils sont posés : dans la fenêtre, la confirmation ou le bloc du logo
+          (qui ne se montrent que sur une lecture entière, `peutEcrire`). Relue en partie après le geste, aucune ne se montre plus : ils
+          se disent alors ici, sinon un « peut-être enregistré » ou un « logo posé » disparaîtrait avec elles (13/12/2026). */}
+      {(!peutEcrire || (!fenetre && !aConfirmer && !aRetirer && !duLogo)) && erreur && <p className="error-text" role="alert">{erreur}</p>}
+      {(!peutEcrire || !duLogo) && message && <p role="status">{message}</p>}
 
       {resume.etat === 'aucune' && (
         <div className="card">

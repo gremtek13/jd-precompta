@@ -30,6 +30,8 @@ const faux = vi.hoisted(() => ({
   ecritures: [] as string[],
   rpcs: [] as { nom: string; params: Record<string, unknown> }[],
   refus: {} as Record<string, string>,
+  // Une réponse PERDUE : la base écrit, puis le refus de `faux.refus` revient quand même (la connexion tombe avant la réponse).
+  ecritAvantDeRefuser: false,
   retenirLecture: false,
   lecturesEnAttente: [] as (() => void)[],
   retenirRpc: false,
@@ -46,7 +48,7 @@ vi.mock('../../lib/supabase', async () => {
         faux.rpcs.push({ nom, params })
         if (faux.retenirRpc) await new Promise<void>((r) => { faux.rpcEnAttente.push(r) })
         const refus = faux.refus[nom]
-        if (refus) return { data: null, error: { message: refus } }
+        if (refus && !faux.ecritAvantDeRefuser) return { data: null, error: { message: refus } }
         const id = params.p_article_id as string | null
         const existant = faux.articles.find((a) => a.id === id)
         if (nom === 'enregistrer_article') {
@@ -55,6 +57,7 @@ vi.mock('../../lib/supabase', async () => {
             : { id: `neuf-${faux.articles.length + 1}`, dossier_id: params.p_dossier_id, retire_le: null, retire_par: null, cree_par: 'u-moi',
               cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_article as object) }
           faux.articles = existant ? faux.articles.map((a) => (a.id === id ? ecrit : a)) : [...faux.articles, ecrit]
+          if (refus) return { data: null, error: { message: refus } }
           return { data: ecrit, error: null }
         }
         if (!existant) return { data: null, error: { message: 'Article introuvable dans ce dossier.' } }
@@ -156,6 +159,7 @@ beforeEach(() => {
   faux.ecritures = []
   faux.rpcs = []
   faux.refus = {}
+  faux.ecritAvantDeRefuser = false
   faux.retenirLecture = false
   faux.lecturesEnAttente = []
   faux.retenirRpc = false
@@ -766,7 +770,8 @@ describe('Articles — un geste parti sans réponse (connexion coupée)', () => 
     fireEvent.click(bouton('Enregistrer'))
     const alerte = await screen.findByRole('alert')
     expect(alerte.textContent).not.toMatch(/Load failed/)
-    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    // La base n'a rien écrit et le catalogue relu le montre : la création est dite non faite, la saisie se refait (ci-dessous).
+    expect(alerte.textContent).toMatch(espace === 'client' ? /il n’est pas enregistré\. Tu peux recommencer\./ : /il n’est pas enregistré\. Vous pouvez recommencer\./)
     fireEvent.click(bouton('Annuler'))
     faux.refus.retirer_article = 'TypeError: Failed to fetch'
     fireEvent.click(within(await ligneDe('Pièce détachée')).getByRole('button', { name: 'Retirer' }))
@@ -774,5 +779,92 @@ describe('Articles — un geste parti sans réponse (connexion coupée)', () => 
     expect(retrait.textContent).not.toMatch(/Failed to fetch/)
     expect(retrait.textContent).toMatch(/peut-être enregistré/)
     if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+})
+
+// UN ARTICLE NEUF DONT LA RÉPONSE SE PERD (relecture adverse d'« Articles », 13/12/2026) : la base a pu écrire. La fenêtre restait
+// ouverte, son bouton offert, sur un catalogue relu qui montrait déjà la ligne : un second clic créait un second article — sans
+// référence, rien ne l'arrête, et un article ne se supprime pas. La liste relue en entier TRANCHE (`lib/creationCoupee.ts`) ; relue en
+// partie, elle ne tranche rien et rien ne se refait.
+describe('Articles — une création dont la réponse se perd', () => {
+  const COUPURE = 'TypeError: Load failed'
+  function remplirSansReference(espace: 'cabinet' | 'client') {
+    fireEvent.change(champ(espace === 'client' ? LIBELLE_DESIGNATION_ARTICLE_CLIENT : LIBELLE_DESIGNATION_ARTICLE), { target: { value: 'Article neuf' } })
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '12,50' } })
+    fireEvent.change(champ('Taux de TVA'), { target: { value: '5.5' } })
+    fireEvent.change(champ('Nature'), { target: { value: 'biens' } })
+  }
+  const neufs = () => faux.articles.filter((a) => a.designation === 'Article neuf')
+
+  it.each(['cabinet', 'client'] as const)('%s : écrit puis coupé, le catalogue relu montre l’article — la fenêtre se ferme, la saisie ne se refait pas', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouvel article/))
+    remplirSansReference(espace)
+    faux.refus.enregistrer_article = COUPURE
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText(/la liste relue montre l’article : il est enregistré\./)).toBeTruthy()
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(neufs()).toHaveLength(1)
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_article')).toHaveLength(1)
+    expect(await ligneDe('Article neuf')).toBeTruthy()
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it.each(['cabinet', 'client'] as const)('%s : coupé sans avoir écrit, le catalogue relu ne montre rien — la fenêtre reste, la saisie se refait UNE fois', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouvel article/))
+    remplirSansReference(espace)
+    faux.refus.enregistrer_article = COUPURE
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toContain('ne montre pas cet article : il n’est pas enregistré.')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(bouton('Enregistrer').disabled).toBe(false)
+    expect(neufs()).toHaveLength(0)
+    delete faux.refus.enregistrer_article
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(neufs()).toHaveLength(1)
+  })
+
+  it('écrit puis coupé, mais le catalogue relu n’est lu qu’en partie : rien ne se tranche, rien ne se refait — « peut-être enregistré » reste dit', async () => {
+    await monter('cabinet')
+    fireEvent.click(bouton(/Nouvel article/))
+    remplirSansReference('cabinet')
+    faux.refus.enregistrer_article = COUPURE
+    faux.ecritAvantDeRefuser = true
+    faux.muetApres = 2
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: /Nouvel article/ })).toBeNull()
+    expect(neufs()).toHaveLength(1)
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_article')).toHaveLength(1)
+  })
+
+  it('un article MODIFIÉ dont la réponse se perd garde la phrase d’hier : rien de neuf à trancher, la fenêtre reste', async () => {
+    await monter('cabinet')
+    fireEvent.click(within(await ligneDe('Consultation de conseil')).getByRole('button', { name: 'Modifier' }))
+    faux.refus.enregistrer_article = COUPURE
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré\. Vérifiez-le/)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('un refus rendu par la base sur un catalogue relu en partie : la fenêtre se masque, mais le refus se dit — jamais perdu avec elle', async () => {
+    await monter('cabinet')
+    fireEvent.click(bouton(/Nouvel article/))
+    remplirSansReference('cabinet')
+    faux.refus.enregistrer_article = 'La référence a changé entre-temps.'
+    faux.muetApres = 2
+    fireEvent.click(bouton('Enregistrer'))
+    expect((await screen.findByRole('alert')).textContent).toBe('La référence a changé entre-temps.')
+    expect(screen.queryByRole('dialog')).toBeNull()
   })
 })

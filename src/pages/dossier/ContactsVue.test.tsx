@@ -39,6 +39,8 @@ const faux = vi.hoisted(() => ({
   ecritures: [] as string[],
   rpcs: [] as { nom: string; params: Record<string, unknown> }[],
   refus: {} as Record<string, string>,
+  // Une réponse PERDUE : la base écrit, puis le refus de `faux.refus` revient quand même (la connexion tombe avant la réponse).
+  ecritAvantDeRefuser: false,
   retenirLecture: false,
   lecturesEnAttente: [] as (() => void)[],
   retenirRpc: false,
@@ -76,7 +78,7 @@ vi.mock('../../lib/supabase', async () => {
         faux.rpcs.push({ nom, params })
         if (faux.retenirRpc) await new Promise<void>((r) => { faux.rpcEnAttente.push(r) })
         const refus = faux.refus[nom]
-        if (refus) return { data: null, error: { message: refus } }
+        if (refus && !faux.ecritAvantDeRefuser) return { data: null, error: { message: refus } }
         const id = params.p_contact_id as string | null
         const existant = faux.contacts.find((c) => c.id === id)
         if (nom === 'enregistrer_contact') {
@@ -85,6 +87,7 @@ vi.mock('../../lib/supabase', async () => {
             : { id: `neuf-${faux.contacts.length + 1}`, dossier_id: params.p_dossier_id, genre: 'client', retire_le: null, retire_par: null, efface_le: null,
               efface_par: null, cree_par: 'u-moi', cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_contact as object) }
           faux.contacts = existant ? faux.contacts.map((c) => (c.id === id ? ecrit : c)) : [...faux.contacts, ecrit]
+          if (refus) return { data: null, error: { message: refus } }
           return { data: ecrit, error: null }
         }
         if (!existant) return { data: null, error: { message: 'Contact introuvable dans ce dossier.' } }
@@ -223,6 +226,7 @@ beforeEach(() => {
   faux.ecritures = []
   faux.rpcs = []
   faux.refus = {}
+  faux.ecritAvantDeRefuser = false
   faux.retenirLecture = false
   faux.lecturesEnAttente = []
   faux.retenirRpc = false
@@ -1319,7 +1323,8 @@ describe('Clients — un geste parti sans réponse (connexion coupée)', () => {
     fireEvent.click(bouton('Enregistrer'))
     const alerte = await screen.findByRole('alert')
     expect(alerte.textContent).not.toMatch(/Load failed/)
-    expect(alerte.textContent).toMatch(espace === 'client' ? /ton geste est peut-être enregistré\. Vérifie-le/ : /ce geste est peut-être enregistré\. Vérifiez-le/)
+    // La base n'a rien écrit et la liste relue le montre : la création est dite non faite, la saisie se refait (CREATION_COUPEE ci-dessous).
+    expect(alerte.textContent).toMatch(espace === 'client' ? /il n’est pas enregistré\. Tu peux recommencer\./ : /il n’est pas enregistré\. Vous pouvez recommencer\./)
     fireEvent.click(bouton('Annuler'))
     faux.refus.retirer_contact = 'NetworkError when attempting to fetch resource.'
     fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Retirer' }))
@@ -1327,5 +1332,103 @@ describe('Clients — un geste parti sans réponse (connexion coupée)', () => {
     expect(retrait.textContent).not.toMatch(/NetworkError/)
     expect(retrait.textContent).toMatch(/peut-être enregistré/)
     if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+})
+
+// UNE CRÉATION DONT LA RÉPONSE SE PERD (relecture adverse de « Clients », 13/12/2026) : la base a pu écrire. La fenêtre restait ouverte,
+// son bouton offert, sur une liste relue qui montrait déjà la ligne : un second clic créait un second client, qu'aucun SIRET n'arrête
+// (un client sans SIRET) et que la base ne dédoublonne pas. La liste relue en entier TRANCHE : ce qu'elle ajoute dit si la base a
+// écrit (`lib/creationCoupee.ts`) ; relue en partie, elle ne tranche rien et rien ne se refait.
+describe('Clients — une création dont la réponse se perd', () => {
+  const COUPURE = 'TypeError: Load failed'
+  const nomsNeufs = () => faux.contacts.filter((c) => c.nom === 'Client neuf')
+
+  it.each(['cabinet', 'client'] as const)('%s : écrit puis coupé, la liste relue montre le client — la fenêtre se ferme, la saisie ne se refait pas', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf(espace)
+    faux.refus.enregistrer_contact = COUPURE
+    faux.ecritAvantDeRefuser = true
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText(/la liste relue montre le client : il est enregistré\./)).toBeTruthy()
+    // La fenêtre n'est plus là : aucun bouton « Enregistrer » à presser une seconde fois.
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    expect(screen.queryByRole('alert')).toBeNull()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+    expect(nomsNeufs()).toHaveLength(1)
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')).toHaveLength(1)
+    expect((await ligneDe('Client neuf'))).toBeTruthy()
+    expect(bouton(/Nouveau client/).disabled).toBe(false)
+    if (espace === 'client') expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+  })
+
+  it.each(['cabinet', 'client'] as const)('%s : coupé sans avoir écrit, la liste relue ne montre rien — la fenêtre reste, la saisie se refait UNE fois', async (espace) => {
+    await monter(espace)
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf(espace)
+    faux.refus.enregistrer_contact = COUPURE
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toContain('ne montre pas ce client : il n’est pas enregistré.')
+    expect(screen.getByRole('dialog')).toBeTruthy()
+    expect(bouton('Enregistrer').disabled).toBe(false)
+    expect(nomsNeufs()).toHaveLength(0)
+    // Le réseau revient : la même saisie part, une seule ligne naît.
+    delete faux.refus.enregistrer_contact
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    expect(nomsNeufs()).toHaveLength(1)
+  })
+
+  it('écrit puis coupé, mais la liste relue n\u2019est lue qu\u2019en partie : rien ne se tranche, rien ne se refait — la phrase « peut-être enregistré » reste dite', async () => {
+    await monter('cabinet')
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf()
+    faux.refus.enregistrer_contact = COUPURE
+    faux.ecritAvantDeRefuser = true
+    faux.muetApres = 2
+    fireEvent.click(bouton('Enregistrer'))
+    // La liste n'étant plus lue en entier, la fenêtre se masque ; la phrase se dit hors d'elle, sinon elle disparaîtrait avec elle.
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré\. Vérifiez-le une fois le réseau revenu/)
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+    expect(screen.queryByRole('button', { name: /Nouveau client/ })).toBeNull()
+    expect(nomsNeufs()).toHaveLength(1)
+    expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_contact')).toHaveLength(1)
+  })
+
+  it('un client MODIFIÉ dont la réponse se perd garde la phrase d\u2019hier : il n\u2019a rien de neuf à trancher, la fenêtre reste', async () => {
+    await monter('cabinet')
+    fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Modifier' }))
+    faux.refus.enregistrer_contact = COUPURE
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toMatch(/ce geste est peut-être enregistré\. Vérifiez-le/)
+    expect(screen.getByRole('dialog')).toBeTruthy()
+  })
+
+  it('un refus rendu par la base sur une liste relue en partie : la fenêtre se masque, mais le refus se dit — jamais perdu avec elle', async () => {
+    await monter('cabinet')
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf()
+    faux.refus.enregistrer_contact = 'Le SIRET « 12345678200010 » est déjà celui du contact « Pris entre-temps » : un établissement ne se range qu\u2019une fois par dossier.'
+    faux.muetApres = 2
+    fireEvent.click(bouton('Enregistrer'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe(faux.refus.enregistrer_contact)
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('un effacement refusé sur une liste relue en partie : la confirmation se masque, mais le refus se dit', async () => {
+    await monter('cabinet')
+    fireEvent.click(within(await ligneDe('Société Essai')).getByRole('button', { name: 'Effacer' }))
+    faux.refus.effacer_contact = 'Le contact a changé depuis.'
+    faux.muetApres = 2
+    fireEvent.click(bouton('Effacer le client'))
+    const alerte = await screen.findByRole('alert')
+    expect(alerte.textContent).toBe('Le contact a changé depuis.')
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })

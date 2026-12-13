@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import PlateformeClientModal from './PlateformeClientModal'
 import { EXEMPLAIRES_DES_FACTURES_EXPORTES } from '../../lib/exemplairesDesFactures'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 import { COLONNES_DES_PIECES_DU_PONT, COLONNES_DES_PIECES_DU_PONT_ET_DESIGNATION } from '../../lib/ventesJumelles'
 import type {
   BilanReception, ConnexionPlateformeVue, DrapeauxPlateforme, FluxVu, ListeFlux, PlanReception, ReleveStatuts,
@@ -595,6 +596,66 @@ describe('reprendre du début et retirer', () => {
     await cliquer('Retirer')
     expect(screen.getByText('Accès refusé à ce dossier.')).toBeTruthy()
     expect(screen.getByText('Chercher les nouvelles factures')).toBeTruthy()
+  })
+})
+
+// UNE RÉPONSE PERDUE À « ENREGISTRER » OU « RETIRER » (relecture adverse du 13/12/2026) : la requête a pu aboutir. La fenêtre disait
+// « peut-être » mais gardait l'état d'avant — la plateforme encore reliée après un retrait fait, à relier après un enregistrement fait.
+// La connexion se relit avant que le verrou ne tombe ; un refus rendu par la base, lui, ne relit rien.
+describe('une réponse perdue (connexion coupée)', () => {
+  const COUPEE = COUPURE_AVANT_LA_REPONSE
+
+  it('« Retirer » coupé alors que la base a retiré : la connexion est relue, la fenêtre dit qu’aucune plateforme n’est reliée', async () => {
+    m.retirerConnexionPlateforme.mockImplementation(async () => {
+      // La base a retiré la connexion, la réponse s'est perdue.
+      m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: null }))
+      return refus(COUPEE)
+    })
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    ouvrir()
+    await cliquer('Retirer')
+    expect(m.lireConnexionPlateforme).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Aucune plateforme n’est reliée à ce dossier.')).toBeTruthy()
+    expect(screen.getByText(/s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.queryByText(/Load failed/)).toBeNull()
+  })
+
+  it('« Retirer » coupé alors que la base n’a rien retiré : la connexion est relue, elle reste affichée', async () => {
+    m.retirerConnexionPlateforme.mockResolvedValue(refus(COUPEE))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    ouvrir()
+    await cliquer('Retirer')
+    expect(m.lireConnexionPlateforme).toHaveBeenCalledTimes(2)
+    expect(screen.getByText('Chercher les nouvelles factures')).toBeTruthy()
+    expect(screen.getByText(/s’est coupée avant la réponse/)).toBeTruthy()
+  })
+
+  it('« Enregistrer » coupé alors que la base a enregistré : la connexion est relue AVANT que le verrou ne tombe', async () => {
+    m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: null }))
+    m.enregistrerConnexionPlateforme.mockImplementation(async () => {
+      m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ nom: 'Plateforme fictive' }) }))
+      return refus(COUPEE)
+    })
+    ouvrir()
+    fireEvent.click(await screen.findByText('Relier la plateforme du client'))
+    fireEvent.click(screen.getByText('Préremplir pour Super PDP'))
+    fireEvent.change(screen.getByLabelText('Identifiant (client_id)'), { target: { value: 'cabinet-42' } })
+    fireEvent.change(screen.getByLabelText('Secret (client_secret)'), { target: { value: 's3cr3t' } })
+    await act(async () => { (screen.getByText('Enregistrer') as HTMLButtonElement).click() })
+    expect(m.enregistrerConnexionPlateforme).toHaveBeenCalledTimes(1)
+    // Relue : la connexion existe désormais, le formulaire le sait (le secret enregistré est gardé, laissé vide), sous la phrase « peut-être ».
+    expect(m.lireConnexionPlateforme).toHaveBeenCalledTimes(2)
+    expect(screen.getByText(/s’est coupée avant la réponse/)).toBeTruthy()
+    expect(screen.getByText(/le secret enregistré est gardé tant que les deux adresses restent les mêmes/)).toBeTruthy()
+  })
+
+  it('un refus rendu par la base ne relit rien : la lecture n’est refaite que pour une connexion perdue', async () => {
+    m.retirerConnexionPlateforme.mockResolvedValue(refus('Accès refusé à ce dossier.'))
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    ouvrir()
+    await cliquer('Retirer')
+    expect(screen.getByText('Accès refusé à ce dossier.')).toBeTruthy()
+    expect(m.lireConnexionPlateforme).toHaveBeenCalledTimes(1)
   })
 })
 

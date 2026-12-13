@@ -628,6 +628,26 @@ describe('l’écriture', () => {
     expect((await screen.findByRole('status')).textContent).toBe(`Adresse ${SIREN_FICTIF} déclarée.`)
   })
 
+  // Relecture adverse du 13/12/2026 : une liste relue en partie après le geste retire le formulaire, mais l'erreur se dit dans la fenêtre
+  // elle-même (pas dans le formulaire) — la phrase « peut-être déclarée » n'est donc pas perdue. Et rien ne se refait : aucun geste
+  // n'est offert, et la base refuserait de toute façon une seconde déclaration sur la version déjà remplacée.
+  it('une coupure suivie d’une relecture lue en partie : la phrase « peut-être enregistré » reste dite, aucun geste offert', async () => {
+    faux.adresses = nues([V1])
+    await monter('cabinet')
+    fireEvent.click(bouton('Déclarer une nouvelle adresse'))
+    saisir('Identifiant d’adressage', SIREN_FICTIF)
+    saisir(LIBELLE_PLATEFORME_ADRESSE, 'Plateforme fictive')
+    saisir('Date de prise d’effet', '2026-10-01')
+    fireEvent.click(screen.getByRole('radio', { name: /Déclarée sans vérification/ }))
+    // La base écrit, puis la réponse se perd : la liste relue a deux adresses, la fenêtre n'en lit qu'une.
+    faux.avantRpc = () => { faux.adresses.push({ ...V3, id: 'a-ecrite', remplace_id: 'a1' }) }
+    faux.refusRpc = 'TypeError: Load failed'
+    faux.muetApres = 1
+    await act(async () => { fireEvent.click(bouton('Déclarer')) })
+    expect((await screen.findByRole('alert')).textContent).toMatch(/peut-être enregistré/)
+    expect(screen.queryByLabelText('Identifiant d’adressage')).toBeNull()
+  })
+
   it('une autre adresse déclarée entre-temps : le refus de la base, puis la relecture fait dire le refus du module AVANT le clic', async () => {
     faux.adresses = nues([V1])
     await monter('cabinet')
