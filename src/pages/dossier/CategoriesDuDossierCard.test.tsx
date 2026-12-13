@@ -4,7 +4,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { Categorie } from '../../lib/types'
 import CategoriesDeLaBalance from './CategoriesDeLaBalance'
 import CategoriesDuDossierCard from './CategoriesDuDossierCard'
-import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 
 // Les deux écrans de PC7, le drapeau `CATEGORIES_DU_DOSSIER_PREVUES` levé par un accesseur (baissé, la carte ne rend rien) :
 // « Chargement… » avant la lecture, aucun geste sur une lecture partielle, la création sous verrou, rien de coché d'avance.
@@ -105,15 +105,19 @@ describe('la carte des catégories du dossier', () => {
       await screen.findByRole('button', { name: 'Enregistrer' })
     }
 
+    // Les phrases que rendent les deux fonctions de la lecture (leur test : lib/categoriesDuDossierLecture.test.ts).
+    const COUPURE_SUPPRIMER = gesteDuCabinetCoupe(new TypeError('Load failed'), 'la catégorie est peut-être supprimée', 'les catégories') ?? ''
+    const COUPURE_MODIFIER = gesteDuCabinetCoupe(new TypeError('Load failed'), 'la catégorie est peut-être modifiée', 'les catégories') ?? ''
+
     it('une suppression coupée ferme la confirmation et la fenêtre, relit, dit « peut-être »', async () => {
       await ouvrirLEdition()
-      lecture.supprimer.mockResolvedValue({ ok: false, refus: COUPURE_AVANT_LA_REPONSE })
+      lecture.supprimer.mockResolvedValue({ ok: false, refus: COUPURE_SUPPRIMER })
       fireEvent.click(screen.getByRole('button', { name: 'Supprimer…' }))
       lecture.lire.mockResolvedValue({ dossierId: 'd1', etat: 'lues', categories: [commune({})] })
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression' })) })
       expect(screen.queryByRole('button', { name: 'Confirmer la suppression' })).toBeNull()
       expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
-      expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+      expect(screen.getByText(/la catégorie est peut-être supprimée\. Relisez les catégories/)).toBeTruthy()
       expect(lecture.lire).toHaveBeenCalledTimes(2)
       expect(screen.getByText('Aucune catégorie propre à ce dossier.')).toBeTruthy()
     })
@@ -129,11 +133,11 @@ describe('la carte des catégories du dossier', () => {
 
     it('une modification coupée ferme la fenêtre : la version lue n’est plus celle de la base', async () => {
       await ouvrirLEdition()
-      lecture.modifier.mockResolvedValue({ ok: false, refus: COUPURE_AVANT_LA_REPONSE })
+      lecture.modifier.mockResolvedValue({ ok: false, refus: COUPURE_MODIFIER })
       fireEvent.change(screen.getByLabelText('Libellé'), { target: { value: 'Petit matériel 2' } })
       await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
       expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
-      expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+      expect(screen.getByText(/la catégorie est peut-être modifiée\. Relisez les catégories/)).toBeTruthy()
       expect(lecture.lire).toHaveBeenCalledTimes(2)
     })
   })

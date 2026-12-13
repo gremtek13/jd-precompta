@@ -35,6 +35,7 @@ const faux = vi.hoisted(() => ({
   misesAJour: [] as { table: string; valeur: unknown }[],
   rpcs: [] as { nom: string; args: Record<string, unknown> }[],
   erreurRpc: null as string | null,
+  coupureSurLigne: null as string | null,
   // Retient la RÉPONSE de chaque lecture après le premier `rpc` : de quoi tenir le verrou pendant la
   // relecture qui suit l'écriture.
   retenirLectures: false,
@@ -77,6 +78,9 @@ vi.mock('../../lib/supabase', async () => {
   function executerRpc(nom: string, args: Record<string, unknown>): Promise<ReponseRpc> {
     faux.rpcs.push({ nom, args })
     if (faux.erreurRpc) return Promise.resolve({ data: null, error: { message: faux.erreurRpc } })
+    if (faux.coupureSurLigne !== null && args.p_ligne_bancaire_id === faux.coupureSurLigne) {
+      return Promise.resolve({ data: null, error: { message: 'TypeError: Load failed' } })
+    }
     if (nom === 'rapprocher_cotisation') {
       const id = args.p_ligne_bancaire_id as string
       const ligne = faux.lignes.find((l) => l.id === id)!
@@ -257,6 +261,7 @@ beforeEach(() => {
   faux.misesAJour = []
   faux.rpcs = []
   faux.erreurRpc = null
+  faux.coupureSurLigne = null
   faux.retenirLectures = false
   faux.relacher = null
   faux.retenue = null
@@ -1597,7 +1602,31 @@ describe('CotisationsTab — relecture adverse du 12/12/2026', () => {
     const encore = await screen.findByRole('button', { name: 'Écrire cette échéance' })
     await act(async () => { encore.click() })
     expect(alerte).not.toMatch(/pas pu|Load failed/)
-    expect(alerte).toMatch(/0 échéance écrite sur 1\. 1 restée sans réponse : la connexion à internet s’est coupée/)
+    expect(alerte).toMatch(/0 échéance écrite sur 1 avant la coupure\. La connexion à internet s’est coupée avant la réponse : l’écriture de l’échéance est peut-être faite\. /)
+  })
+
+  // Relecture adverse du 13/12/2026 : le lot CONTINUAIT après la coupure et ne faisait que la compter, les suivantes partant dans le même
+  // vide. Il s'arrête, comme celui des virements, et dit ce qui n'est pas parti.
+  it('une écriture partie sans réponse arrête le lot : « N sur M avant la coupure », les suivantes jamais envoyées', async () => {
+    faux.cotisations = [
+      cotisation({ id: 'cot-1' }), cotisation({ id: 'cot-2', echeance: '2026-04-05' }), cotisation({ id: 'cot-3', echeance: '2026-05-05' }),
+    ]
+    faux.lignes = [
+      ligne({ id: 'l-1' }), ligne({ id: 'l-2', cotisation_id: 'cot-2', date: '2026-04-06' }), ligne({ id: 'l-3', cotisation_id: 'cot-3', date: '2026-05-06' }),
+    ]
+    faux.coupureSurLigne = 'l-2'
+    let alerte = ''
+    vi.spyOn(window, 'alert').mockImplementation((m?: string) => { alerte = m ?? '' })
+    monter()
+
+    const bouton = await screen.findByRole('button', { name: 'Écrire les 3' })
+    await act(async () => { bouton.click() })
+
+    expect(alerte).toBe('1 échéance écrite sur 3 avant la coupure. La connexion à internet s’est coupée avant la réponse : '
+      + 'l’écriture de l’échéance en cours est peut-être faite, les suivantes n’ont pas été envoyées. '
+      + 'Relisez la liste une fois le réseau revenu, avant de recommencer.')
+    expect(alerte).not.toMatch(/pas pu|Load failed/)
+    expect(faux.rpcs.map((r) => r.args.p_ligne_bancaire_id)).toEqual(['l-1', 'l-2'])
   })
 
   it('l’année de l’onglet qui disparaît ne cache pas les autres échéances', async () => {

@@ -92,6 +92,18 @@ export async function creerLesCategories(dossierId: string, lignes: readonly Cat
   }
 }
 
+// UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 13/12/2026, comme `creerLesCategories`) : la modification ou la suppression a pu
+// aboutir sans que la réponse revienne, et la phrase impersonnelle de `messageErreur` ne dit ni quel geste ni quoi relire. La carte
+// reconnaît la coupure à cette phrase pour fermer ses fenêtres, et relit les catégories dans tous les cas.
+function refusDeLaModification(erreur: unknown): string {
+  return gesteDuCabinetCoupe(erreur, 'la catégorie est peut-être modifiée', 'les catégories')
+    ?? messageErreur(erreur, 'La catégorie n’a pas été modifiée.')
+}
+function refusDeLaSuppression(erreur: unknown): string {
+  return gesteDuCabinetCoupe(erreur, 'la catégorie est peut-être supprimée', 'les catégories')
+    ?? messageErreur(erreur, 'La catégorie n’a pas été supprimée.')
+}
+
 /**
  * Modifie une catégorie du dossier, en RETENANT la version lue : la ligne n'est écrite que si son libellé, son compte et
  * son poste sont encore ceux que l'écran a lus — sinon zéro ligne, dite.
@@ -103,11 +115,11 @@ export async function modifierLaCategorie(dossierId: string, lue: Categorie,
     requete = lue.compte_comptable === null ? requete.is('compte_comptable', null) : requete.eq('compte_comptable', lue.compte_comptable)
     requete = lue.poste_2035 === null ? requete.is('poste_2035', null) : requete.eq('poste_2035', lue.poste_2035)
     const { data, error } = await requete.select('id').maybeSingle()
-    if (error) return { ok: false, refus: messageErreur(error, 'La catégorie n’a pas été modifiée.') }
+    if (error) return { ok: false, refus: refusDeLaModification(error) }
     if (!data) return { ok: false, refus: 'Rien n’a été enregistré : la catégorie a changé depuis sa lecture, ou la base ne l’a pas modifiée. Relisez.' }
     return { ok: true }
   } catch (e) {
-    return { ok: false, refus: messageErreur(e, 'La catégorie n’a pas été modifiée.') }
+    return { ok: false, refus: refusDeLaModification(e) }
   }
 }
 
@@ -115,10 +127,10 @@ export async function modifierLaCategorie(dossierId: string, lue: Categorie,
 export async function supprimerLaCategorie(dossierId: string, categorieId: string): Promise<IssueDEcriture> {
   try {
     const { data, error } = await supabase.from('categories').delete().eq('id', categorieId).eq('dossier_id', dossierId).select('id').maybeSingle()
-    if (error) return { ok: false, refus: messageErreur(error, 'La catégorie n’a pas été supprimée.') }
+    if (error) return { ok: false, refus: refusDeLaSuppression(error) }
     if (!data) return { ok: false, refus: 'Rien n’a été supprimé : la base n’a rendu aucune catégorie.' }
     return { ok: true }
   } catch (e) {
-    return { ok: false, refus: messageErreur(e, 'La catégorie n’a pas été supprimée.') }
+    return { ok: false, refus: refusDeLaSuppression(e) }
   }
 }
