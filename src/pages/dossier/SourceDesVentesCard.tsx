@@ -7,7 +7,8 @@ import {
   BASCULE_OFFERTE, REGLAGE_NON_ENREGISTRE, REPLI_DU_REGLAGE, carteDeLaBascule,
   type GesteDeLaBascule, type LectureDeLaBascule,
 } from '../../lib/basculeDesVentes'
-import { lireLaBascule } from '../../lib/basculeDesVentesLecture'
+import { lireLaBascule, lireLeReglageDuDossier } from '../../lib/basculeDesVentesLecture'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import type { Dossier } from '../../lib/types'
 
 // LA CARTE « SOURCE DES VENTES » DE L'ONGLET INFORMATIONS (chantier EC-Q3, étape VF8b ; HISTORIQUE.md, « VF8, LA BASCULE : LA
@@ -56,12 +57,21 @@ export default function SourceDesVentesCard({ dossierId, onReglageRendu }: Props
   const erreur = avis?.dossierId === dossierId ? avis.erreur : null
   const fait = avis?.dossierId === dossierId ? avis.fait : null
 
+  // Le réglage et la version du dossier, relus et rendus à la page comme ce que l'écriture aurait rendu : sans cela, les autres
+  // onglets restent sur « pas basculé » tant que la page ne relit pas le dossier, et le geste suivant part d'une version remplacée.
+  async function relireLaPage(dossierEcrit: string) {
+    const relu = await lireLeReglageDuDossier(dossierEcrit)
+    if (relu) onReglageRendu(dossierEcrit, relu)
+  }
+
   async function changer(geste: GesteDeLaBascule) {
     // Posé avant le `try` : dedans, le `return` du deuxième clic sortirait par le `finally` et relâcherait le verrou du
     // premier, encore en cours.
     if (basculeEnCours.current) return
     basculeEnCours.current = true
     const dossierEcrit = dossierId
+    // Vrai quand la réponse s'est perdue : la base a pu écrire, la page ne le sait pas (relecture adverse du 13/12/2026).
+    let coupee = false
     try {
       // La confirmation NOMME les chiffres lus : les factures validées de l'exercice qui resteront comptées par leurs pièces,
       // et les pièces de vente à valider.
@@ -74,8 +84,10 @@ export default function SourceDesVentesCard({ dossierId, onReglageRendu }: Props
       const { data, error } = await supabase.from('dossiers')
         .update({ ventes_par_les_factures: geste.apres }).eq('id', dossierEcrit)
         .select('ventes_par_les_factures, ventes_par_les_factures_depuis, updated_at').maybeSingle()
-      if (error) setAvis({ dossierId: dossierEcrit, erreur: messageErreur(error, REPLI_DU_REGLAGE), fait: null })
-      else if (!data) setAvis({ dossierId: dossierEcrit, erreur: REGLAGE_NON_ENREGISTRE, fait: null })
+      if (error) {
+        setAvis({ dossierId: dossierEcrit, erreur: messageErreur(error, REPLI_DU_REGLAGE), fait: null })
+        coupee = estUneCoupureDuReseau(error)
+      } else if (!data) setAvis({ dossierId: dossierEcrit, erreur: REGLAGE_NON_ENREGISTRE, fait: null })
       else {
         onReglageRendu(dossierEcrit, data)
         setAvis({
@@ -87,8 +99,15 @@ export default function SourceDesVentesCard({ dossierId, onReglageRendu }: Props
       // Relue, quoi qu'il arrive : l'état, la date que la garde a posée, et les refus, tels que la base les voit maintenant.
       const relue = await lireLaBascule(dossierEcrit)
       if (dossierAffiche.current === dossierEcrit) setLu(relue)
+      if (coupee) await relireLaPage(dossierEcrit)
     } catch (e) {
       setAvis({ dossierId: dossierEcrit, erreur: messageErreur(e, REPLI_DU_REGLAGE), fait: null })
+      if (estUneCoupureDuReseau(e)) {
+        // La requête a LEVÉ : la carte ne s'est pas relue, et la base a pu écrire.
+        const relue = await lireLaBascule(dossierEcrit)
+        if (dossierAffiche.current === dossierEcrit) setLu(relue)
+        await relireLaPage(dossierEcrit)
+      }
     } finally {
       basculeEnCours.current = false
       setEnCours(false)

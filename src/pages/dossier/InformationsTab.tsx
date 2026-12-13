@@ -258,14 +258,15 @@ export default function InformationsTab({
   // `relecture` : après un enregistrement, l'onglet reste affiché le temps de la relecture. Le « Chargement… » d'une première
   // lecture démontait toutes les cartes de l'onglet — leur saisie en cours perdue, la page ramenée en haut (relecture adverse du
   // 12/12/2026).
-  async function load(relecture = false) {
+  // `garderLaSaisie` : la ligne lue (sa version) se relit, mais le formulaire reste tel que le cabinet l'a tapé (après une réponse perdue).
+  async function load(relecture = false, garderLaSaisie = false) {
     const courante = commencerLecture()
     if (!relecture) setLoading(true)
     const { informations, erreur } = await chargerInformationsDossier(dossierId)
     if (!courante()) return
     setErreurChargement(erreur)
     setInformationsLues(informations)
-    if (informations) {
+    if (informations && !garderLaSaisie) {
       setVehiculeType(informations.vehicule_type)
       setVehiculeLibelle(informations.vehicule_libelle ?? '')
       setJoursTravailles(informations.jours_travailles_an != null ? String(informations.jours_travailles_an) : '')
@@ -358,12 +359,17 @@ export default function InformationsTab({
         // Changées depuis la lecture : la ligne se relit, pour que le prochain enregistrement parte de ce que la base porte.
         // Attendue sous le verrou : un second envoi ne part que de la ligne relue.
         if (erreur.changee) await load(true)
+        // Réponse perdue (relecture adverse du 13/12/2026) : la base a pu écrire. Sans relecture, la ligne lue serait périmée — le
+        // réessai dirait « rien n'est enregistré » d'une saisie écrite, ou, sans ligne lue, heurterait la contrainte unique. La
+        // saisie du cabinet n'est pas remplacée : elle reste à lui de la reprendre ou de la garder.
+        else if (erreur.coupee) await load(true, true)
         return
       }
       setSaved(true)
       await load(true)
     } catch (err) {
       setError(messageErreur(err))
+      if (estUneCoupureDuReseau(err)) await load(true, true)
     } finally {
       enregistrementEnCours.current = false
       setSaving(false)

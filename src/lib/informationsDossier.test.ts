@@ -202,4 +202,17 @@ describe('enregistrerInformationsDossier (VERS-Q1, VERS-Q3)', () => {
     faux.modification = { data: null, error: { message: 'JWT expired' } }
     expect(await enregistrerInformationsDossier('d1', saisie(), ligne())).toEqual({ message: 'JWT expired', changee: false })
   })
+
+  // Relecture adverse du 13/12/2026 : une réponse perdue n'est ni « changée depuis » ni un refus ordinaire — l'écriture a pu passer ;
+  // l'issue le marque, lu sur l'erreur brute, pour que l'écran relise la ligne sans toucher à la saisie.
+  it('une connexion coupée, à la modification comme à l’insertion, se marque `coupee` ; un refus rendu non', async () => {
+    faux.modification = { data: null, error: { message: 'TypeError: Load failed' } }
+    const modifiee = await enregistrerInformationsDossier('d1', saisie(), ligne())
+    expect(modifiee).toMatchObject({ changee: false, coupee: true })
+    expect(modifiee?.message).toMatch(/peut-être abouti/)
+    faux.ecriture = { error: { message: 'TypeError: Failed to fetch' } }
+    expect(await enregistrerInformationsDossier('d1', saisie(), null)).toMatchObject({ changee: false, coupee: true })
+    faux.ecriture = { error: { message: 'new row violates row-level security policy' } }
+    expect((await enregistrerInformationsDossier('d1', saisie(), null))?.coupee).toBeUndefined()
+  })
 })

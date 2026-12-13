@@ -3,6 +3,7 @@ import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { reglageDuDossier } from './droitsAcces'
 import type { FactureDeLaBascule, LectureDeLaBascule, ListesDeLaBascule } from './basculeDesVentes'
+import type { Dossier } from './types'
 
 // CE QUE LA CARTE « SOURCE DES VENTES » LIT (chantier EC-Q3, étape VF8b ; le module pur est lib/basculeDesVentes.ts), dans la
 // même vague : la ligne du dossier par sa clé — le réglage, jugé par `reglageDuDossier` (lib/droitsAcces.ts, jamais un
@@ -58,4 +59,22 @@ export async function lireLaBascule(dossierId: string): Promise<LectureDeLaBascu
     ? { etat: 'partielles', motif: partielles.join(' ; ') }
     : { etat: 'lues', factures: factures.lignes, acces: acces.lignes, piecesDeVenteAValider: pieces.lignes.length }
   return { dossierId, ...dossier, listes }
+}
+
+/**
+ * Le réglage des ventes du dossier et sa VERSION, tels que la base les a maintenant (relecture adverse du 13/12/2026) : après une
+ * réponse perdue, l'écriture a pu aboutir sans que la page l'apprenne ; elle prend ce que cette lecture rend, comme elle prendrait
+ * la ligne rendue par l'écriture. Nulle quand la lecture échoue ou ne rend rien : la page n'est alors pas touchée. Ne rejette jamais.
+ */
+export async function lireLeReglageDuDossier(
+  dossierId: string,
+): Promise<(Pick<Dossier, 'ventes_par_les_factures' | 'ventes_par_les_factures_depuis'> & { updated_at?: string }) | null> {
+  try {
+    const { data, error } = await supabase.from('dossiers')
+      .select('ventes_par_les_factures, ventes_par_les_factures_depuis, updated_at').eq('id', dossierId).maybeSingle()
+    if (error || !data) return null
+    return data
+  } catch {
+    return null
+  }
 }

@@ -2,6 +2,7 @@ import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { CE_QU_OUVRE_LE_MODULE } from '../lib/modulesDuCabinet'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { lireLesOptionsDuParc, reglerOptionDuCabinet, type CabinetDuParc, type OptionsDuParcLues } from '../lib/optionsDesCabinetsLecture'
 import {
   CABINET_NEUF,
@@ -31,6 +32,8 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
   const [demande, setDemande] = useState<Demande | null>(null)
   const [enCours, setEnCours] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
+  // Ce que dit l'écran d'un réglage dont la réponse ne revient pas : la fenêtre s'est fermée, la phrase reste sous le titre.
+  const [avisDeCoupure, setAvisDeCoupure] = useState<string | null>(null)
   // Verrou du réglage : `setEnCours(true)` ne prend effet qu'au rendu suivant, deux clics du même rendu appelleraient deux
   // fois la fonction (la seconde fermerait, par exemple, ce que la première vient d'ouvrir à la place d'un autre écran).
   const reglageEnCours = useRef(false)
@@ -58,11 +61,19 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
     reglageEnCours.current = true
     setEnCours(true)
     setErreur(null)
+    setAvisDeCoupure(null)
     try {
       const refus = await reglerOptionDuCabinet(demande.cabinet.id, demande.case.module, demande.case.geste === 'ouvrir')
       // Refusé ou non, l'écran relit ce que la base tient ; la fenêtre reste ouverte sur un refus, qu'elle dit.
       await relire()
       if (refus !== null) {
+        // UNE RÉPONSE QUI NE REVIENT PAS N'EST PAS UN REFUS (relecture adverse du 13/12/2026) : le réglage a pu passer. La fenêtre,
+        // ouverte sur le geste d'avant, se ferme — l'écran vient de se relire, et la case dit ce que la base tient.
+        if (estUneCoupureDuReseau(refus)) {
+          setAvisDeCoupure(`La réponse du serveur n’est pas revenue : le module « ${demande.case.libelle} » du cabinet « ${demande.cabinet.nom} » a peut-être été ${demande.case.geste === 'ouvrir' ? 'ouvert' : 'fermé'}. L’écran est relu : vérifiez la case avant de recommencer.`)
+          setDemande(null)
+          return
+        }
         setErreur(refus)
         return
       }
@@ -84,6 +95,7 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
           Les huit modules s’ouvrent ou se ferment cabinet par cabinet ; une option ne change ni qui lit quelles données ni les
           chiffres, et fermer un module laisse ses données en place.
         </p>
+        {avisDeCoupure && <p className="error-text" role="status">{avisDeCoupure}</p>}
         {lu === null ? (
           <p className="muted">Chargement…</p>
         ) : lu.etat === 'partielle' ? (
@@ -124,7 +136,7 @@ export default function OptionsDesCabinets({ relecture }: { relecture: number })
                                   checked={c.ouverte}
                                   disabled={c.refus !== null || demande !== null || enCours}
                                   aria-describedby={sous.length > 0 ? `${idCase}-note` : undefined}
-                                  onChange={() => { setErreur(null); setDemande({ cabinet, case: c }) }}
+                                  onChange={() => { setErreur(null); setAvisDeCoupure(null); setDemande({ cabinet, case: c }) }}
                                 />
                                 {c.libelle}
                               </label>

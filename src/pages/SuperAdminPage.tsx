@@ -303,7 +303,18 @@ export default function SuperAdminPage() {
         body: { cabinetId: aSupprimer.id },
       })
       if (data?.error || invokeError) {
-        setSuppressionErreur(data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.'))
+        const refus = data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.')
+        // UNE RÉPONSE QUI NE REVIENT PAS N'EST PAS UN REFUS (relecture adverse du 13/12/2026, comme `creerCabinet`) : la suppression a
+        // pu aboutir. La fenêtre se ferme — rouverte sur un cabinet peut-être parti, un second clic dirait « introuvable » —, la
+        // liste se relit, et l'écran le dit.
+        if (refus === MOTS_DES_REFUS_DES_FONCTIONS.reseau || refus === MOTS_DES_REFUS_DES_FONCTIONS.delai) {
+          setSuppressionAvertissement(`La réponse du serveur n’est pas revenue : le cabinet « ${aSupprimer.nom} » a peut-être été supprimé. La liste des cabinets est relue : vérifiez-la avant de recommencer.`)
+          setASupprimer(null)
+          load()
+          setRelectureDesOptions((n) => n + 1)
+          return
+        }
+        setSuppressionErreur(refus)
         return
       }
       setSuppressionAvertissement(typeof data?.avertissement === 'string' && data.avertissement.trim() !== '' ? data.avertissement : null)

@@ -4,6 +4,7 @@ import { PLAN_PAR_DEFAUT } from '../../lib/planComptable'
 import type { Categorie } from '../../lib/types'
 import CategoriesDeLaBalance from './CategoriesDeLaBalance'
 import CategoriesDuDossierCard from './CategoriesDuDossierCard'
+import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
 
 // Les deux écrans de PC7, le drapeau `CATEGORIES_DU_DOSSIER_PREVUES` levé par un accesseur (baissé, la carte ne rend rien) :
 // « Chargement… » avant la lecture, aucun geste sur une lecture partielle, la création sous verrou, rien de coché d'avance.
@@ -88,6 +89,55 @@ describe('la carte des catégories du dossier', () => {
     expect(screen.getByText('Aucune catégorie propre à ce dossier.')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull()
   })
+  // Relecture adverse du 13/12/2026 : sur une réponse perdue, la base a pu écrire ; la fenêtre d'édition et la confirmation restaient
+  // ouvertes sur la catégorie d'avant — « Confirmer la suppression » une seconde fois disait « rien n'a été supprimé » d'une catégorie
+  // supprimée. La liste se relit (toujours) ; les fenêtres se ferment, et la phrase dit « peut-être ».
+  describe('une réponse perdue', () => {
+    const propre = commune({ id: 'p1', dossier_id: 'd1', code: 'dossier_606300', libelle: 'Petit matériel', compte_comptable: '606300', poste_2035: 'Achats' })
+    const EMPLOIS = { categorieId: 'p1', etat: 'lus' as const, emplois: {
+      pieces: 0, mouvements: 0, ventilations: 0, operationsDeCaisse: 0, regles: 0, reglesDesTiers: 0, natureDesRecettes: false,
+    } }
+    async function ouvrirLEdition() {
+      lecture.lire.mockResolvedValue({ dossierId: 'd1', etat: 'lues', categories: [commune({}), propre] })
+      lecture.emplois.mockResolvedValue(EMPLOIS)
+      render(<CategoriesDuDossierCard dossierId="d1" plan={PLAN_PAR_DEFAUT} />)
+      fireEvent.click(await screen.findByRole('button', { name: 'Modifier' }))
+      await screen.findByRole('button', { name: 'Enregistrer' })
+    }
+
+    it('une suppression coupée ferme la confirmation et la fenêtre, relit, dit « peut-être »', async () => {
+      await ouvrirLEdition()
+      lecture.supprimer.mockResolvedValue({ ok: false, refus: COUPURE_AVANT_LA_REPONSE })
+      fireEvent.click(screen.getByRole('button', { name: 'Supprimer…' }))
+      lecture.lire.mockResolvedValue({ dossierId: 'd1', etat: 'lues', categories: [commune({})] })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression' })) })
+      expect(screen.queryByRole('button', { name: 'Confirmer la suppression' })).toBeNull()
+      expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+      expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+      expect(lecture.lire).toHaveBeenCalledTimes(2)
+      expect(screen.getByText('Aucune catégorie propre à ce dossier.')).toBeTruthy()
+    })
+
+    it('un refus rendu de la base laisse la confirmation et la fenêtre où elles sont', async () => {
+      await ouvrirLEdition()
+      lecture.supprimer.mockResolvedValue({ ok: false, refus: 'La catégorie n’a pas été supprimée (permission denied).' })
+      fireEvent.click(screen.getByRole('button', { name: 'Supprimer…' }))
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer la suppression' })) })
+      expect(screen.getByRole('button', { name: 'Confirmer la suppression' })).toBeTruthy()
+      expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeTruthy()
+    })
+
+    it('une modification coupée ferme la fenêtre : la version lue n’est plus celle de la base', async () => {
+      await ouvrirLEdition()
+      lecture.modifier.mockResolvedValue({ ok: false, refus: COUPURE_AVANT_LA_REPONSE })
+      fireEvent.change(screen.getByLabelText('Libellé'), { target: { value: 'Petit matériel 2' } })
+      await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Enregistrer' })) })
+      expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
+      expect(screen.getByText(/peut-être abouti/)).toBeTruthy()
+      expect(lecture.lire).toHaveBeenCalledTimes(2)
+    })
+  })
+
   it('dit le refus du barème avant le clic', async () => {
     lecture.lire.mockResolvedValue(LUES)
     render(<CategoriesDuDossierCard dossierId="d1" plan={PLAN_PAR_DEFAUT} />)

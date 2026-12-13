@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { COLONNE_DE_VERSION, colonnesRetenues, versionRendue } from '../../lib/versionTenueParLaBase'
 import {
@@ -61,6 +62,9 @@ export default function CodeNafCard({ dossierId, codeNaf, versionDuDossier, onCo
       ).select(`code_naf, libelle_naf, ${COLONNE_DE_VERSION}`).maybeSingle()
       if (error) {
         setErreur(messageErreur(error, 'Le code NAF n’a pas pu être enregistré.'))
+        // Sans réponse revenue (relecture adverse du 13/12/2026), la base a pu écrire et changer la version du dossier : la page le
+        // relit — sinon l'essai suivant partirait d'une version remplacée et serait refusé « changé depuis ».
+        if (estUneCoupureDuReseau(error)) onDossierARelire()
         return
       }
       if (!data) {
@@ -77,6 +81,7 @@ export default function CodeNafCard({ dossierId, codeNaf, versionDuDossier, onCo
       if (versionRendue(data) === null) onDossierARelire()
     } catch (err) {
       setErreur(messageErreur(err, 'Le code NAF n’a pas pu être enregistré.'))
+      if (estUneCoupureDuReseau(err)) onDossierARelire()
     } finally {
       ecritureDuCode.current = false
       setEnCours(false)
