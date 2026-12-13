@@ -1,12 +1,13 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
-import { useState, type CSSProperties } from 'react'
+import { useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/format'
 import { grouperParTiers, piecesSansTiers, type GroupeTiers } from '../../lib/suggestionTiers'
 import type { Categorie, Piece, TiersCategorie, TiersCategorieCabinet } from '../../lib/types'
-import { messageErreur } from '../../lib/messageErreur'
+import { finDePhrase, messageErreur } from '../../lib/messageErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
-import { accorder, accorderLeGroupe } from '../../lib/pluriel'
+import { accorder, accorderLeGroupe, forme } from '../../lib/pluriel'
 
 // Catégorisation en masse, un arbitrage par fournisseur plutôt qu'un par pièce. Sur un import réel,
 // 58 pièces à catégoriser ne portaient que 28 tiers distincts — c'est ce rapport que cet écran
@@ -50,6 +51,9 @@ export default function CategoriserTiersModal({
     Object.fromEntries(groupes.map((g) => [g.tiersNormalise, g.categorieProposee ?? ''])),
   )
   const [enCours, setEnCours] = useState(false)
+  // Le verrou est un `useRef`, posé avant le premier `await` : `enCours` (un état) ne prend effet qu'au rendu suivant, et deux
+  // clics du même rendu lançaient deux lots, dont le second comptait « non écrites » les pièces que le premier venait de ranger.
+  const verrou = useRef(false)
   const choixAChange = useSaisieModifiee(choix, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
@@ -63,9 +67,14 @@ export default function CategoriserTiersModal({
   const nbPieces = retenus.reduce((n, g) => n + g.pieceIds.length, 0)
 
   async function appliquer() {
-    if (retenus.length === 0 || enCours) return
+    if (retenus.length === 0 || verrou.current) return
+    verrou.current = true
     setEnCours(true)
     setErreur(null)
+    // Ce que la base a déjà reçu quand un appel échoue : les fournisseurs faits en entier (pièces ET règle), et les pièces de celui
+    // en cours. Le lot s'arrête à l'échec et le dit (« N sur M ») ; la liste des pièces est relue dès que la base a pu écrire.
+    let faits = 0
+    let piecesDuCourantEcrites = false
     try {
       // Les pièces qu'une autre session a catégorisées depuis la lecture, ou que la base écarte (audit du 28/11/2026).
       let nonEcrites = 0
@@ -82,6 +91,7 @@ export default function CategoriserTiersModal({
         const { count: ecrites, error: erreurPieces } = await supabase
           .from('pieces').update({ categorie_id: categorieId }, { count: 'exact' }).in('id', groupe.pieceIds).is('categorie_id', null)
         if (erreurPieces) throw erreurPieces
+        piecesDuCourantEcrites = true
         nonEcrites += groupe.pieceIds.length - (ecrites ?? 0)
 
         // Puis la règle, pour que le prochain import se catégorise tout seul. Volontairement après :
@@ -103,6 +113,8 @@ export default function CategoriserTiersModal({
           )
           if (erreurCabinet) throw erreurCabinet
         }
+        faits += 1
+        piecesDuCourantEcrites = false
       }
       onApplied()
       // Une pièce non écrite se DIT, et la fenêtre reste : la liste relue montre ce que l'autre session a choisi.
@@ -113,8 +125,27 @@ export default function CategoriserTiersModal({
       }
       onClose()
     } catch (err) {
-      setErreur(messageErreur(err))
+      // UNE RÉPONSE PERDUE EN COURS DE LOT N'EST PAS UN ÉCHEC (relecture adverse du lot 5, 13/12/2026). Les fournisseurs d'avant sont
+      // faits et le courant a pu l'être sans que la réponse revienne : la phrase dit « N sur M » et que le suivant l'est peut-être,
+      // et la liste des pièces est RELUE (sinon l'onglet montrait encore sans catégorie ce que le lot a rangé, et un nouveau lot
+      // rejouait des fournisseurs faits). Un refus de la base dit de même ce qui est fait ; sans rien d'écrit, la liste est juste.
+      const coupure = estUneCoupureDuReseau(err)
+      const total = retenus.length
+      const nombre = `${faits} ${forme(faits, 'fournisseur')} sur ${total} ${forme(faits, 'catégorisé')}`
+      const baseAPuEcrire = faits > 0 || piecesDuCourantEcrites || coupure
+      if (coupure) {
+        const peutEtre = faits === 0 ? 'le premier fournisseur est peut-être catégorisé' : `${nombre}, et le suivant l’est peut-être aussi`
+        setErreur(gesteDuCabinetCoupe(err, peutEtre, 'la liste des pièces'))
+      } else {
+        const fait = faits === 0 && !piecesDuCourantEcrites
+          ? 'Aucun fournisseur n’est encore catégorisé.'
+          : `${faits} ${forme(faits, 'fournisseur')} sur ${total} ${faits > 1 ? 'déjà catégorisés' : 'déjà catégorisé'}`
+            + `${piecesDuCourantEcrites ? ', et les pièces du fournisseur en cours le sont aussi, sans leur règle' : ''}. La liste des pièces est relue.`
+        setErreur(`${finDePhrase(messageErreur(err))} ${fait}`)
+      }
+      if (baseAPuEcrire) onApplied()
     } finally {
+      verrou.current = false
       setEnCours(false)
     }
   }
