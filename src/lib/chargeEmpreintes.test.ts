@@ -167,7 +167,10 @@ const ATTENDUES = {
   // Et le 13/12/2026 (MANQ2Q1-Q5 (A)) : le point `factures-deja-payees-sans-encaissement` (lib/dejaPayeesSansEncaissement.ts), à zéro
   // le drapeau baissé, entre après celui des justificatifs de notes de frais. Ce point retiré des quatre listes du rendu,
   // l'empreinte d'avant revient à l'octet (a056e849…) : rien d'autre n'a changé.
-  checklist: 'e92f479a2fccdd0cf6eaf94e2fe8b1761fdfefd4376e3af32e005f03b2de6d1b',
+  // Et le 13/12/2026 (CONC-SORTIE-Q1 (A)) : les points `prix-de-cession-encaisses` et `prix-de-cession-au-dela`
+  // (lib/prixDeCessionEncaisse.ts) entrent dans la liste de tous les points, à zéro sur le dossier du banc. Le rendu sérialisé
+  // d'avant et celui d'après, comparés ligne à ligne, ne diffèrent que de ces deux lignes ; l'empreinte d'avant était e92f479a….
+  checklist: '13dd456a41c21d4e546cadf10598711d58c3b97171d17e7ceaaa37e7289f0cd3',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
