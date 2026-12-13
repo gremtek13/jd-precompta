@@ -152,7 +152,7 @@ describe('le troisième temps de la carte de la balance', () => {
   const BALANCE = [{ compte: '606400', libelle: 'Fournitures', debit: 12, credit: 0 }, { compte: '613200', libelle: 'Loyer', debit: 600, credit: 0 }]
   it('« Chargement… », puis la proposition, rien de coché ni de deviné, le compte déjà tenu écarté et dit', async () => {
     lecture.lire.mockResolvedValue(LUES)
-    render(<CategoriesDeLaBalance dossierId="d1" lignes={BALANCE} plan={PLAN_PAR_DEFAUT} />)
+    render(<CategoriesDeLaBalance dossierId="d1" lignes={BALANCE} plan={PLAN_PAR_DEFAUT} apresCreation={async () => {}} />)
     expect(screen.getByText('Chargement…')).toBeTruthy()
     const case606 = await screen.findByRole('checkbox', { name: 'Créer la catégorie 606400' })
     expect((case606 as HTMLInputElement).checked).toBe(false)
@@ -167,7 +167,7 @@ describe('le troisième temps de la carte de la balance', () => {
     let rendre: (v: unknown) => void = () => {}
     lecture.lire.mockResolvedValueOnce(LUES).mockReturnValueOnce(new Promise((r) => { rendre = r }))
     lecture.creer.mockResolvedValue({ ok: true })
-    const { container } = render(<CategoriesDeLaBalance dossierId="d1" lignes={BALANCE} plan={PLAN_PAR_DEFAUT} />)
+    const { container } = render(<CategoriesDeLaBalance dossierId="d1" lignes={BALANCE} plan={PLAN_PAR_DEFAUT} apresCreation={async () => {}} />)
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Créer la catégorie 606400' }))
     fireEvent.change(container.querySelector('#balance-poste-606400')!, { target: { value: 'Achats' } })
     fireEvent.click(screen.getByRole('button', { name: /Créer la catégorie cochée/ }))

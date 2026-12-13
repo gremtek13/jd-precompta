@@ -13,6 +13,7 @@ import {
   verdictDuMois, type ContexteDeLaCaisse, type DonneesDeLaCaisse, type FormulaireDeCaisse, type GenreSaisi,
   type JourDeLaCaisse, type LigneDuJournal,
 } from '../../lib/caisseEcran'
+import { useDerniereLecture } from '../../lib/derniereLecture'
 import { lireLaCaisseDuDossier, type LectureDeLaCaisseDuDossier } from '../../lib/caisseDuDossierLecture'
 import { retenirLesOperationsVues } from '../../lib/caisseDuClientAuCabinet'
 import type { ModeleComptable } from '../../lib/engagement'
@@ -93,8 +94,13 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
 
   const enTresorerie = modele.mode === 'tresorerie'
 
-  async function relire() {
-    setLecture(await lireLaCaisseDuDossier(dossierId, ventesParLesFactures))
+  // Numérotée (COURSES-Q1) : seule la dernière relecture partie écrit ; elle rend sa lecture à qui l'attend (le constat d'une coupure).
+  const commencerLaRelecture = useDerniereLecture()
+  async function relire(): Promise<LectureDeLaCaisseDuDossier> {
+    const courante = commencerLaRelecture()
+    const relue = await lireLaCaisseDuDossier(dossierId, ventesParLesFactures)
+    if (courante()) setLecture(relue)
+    return relue
   }
 
   useEffect(() => {
@@ -129,7 +135,10 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
   // Un geste : le verrou, l'appel, la relecture (même sur un refus : la base répond souvent « relis la caisse »), le message.
   // `appel` rend l'erreur de la base, ou rien quand elle a écrit ; `peutEtre` dit ce qui est peut-être fait quand la réponse
   // n'est pas revenue (une connexion coupée : `issueDuGesteDeCaisse`, jamais « n'a pas été enregistrée »).
-  async function agir(appel: () => Promise<unknown>, reussite: string, echec: string, peutEtre: string, apres?: () => void) {
+  // `constat` (13/12/2026) : sur une coupure seulement, ce que la caisse RELUE en entier tranche — le geste est fait, ou ne l'est pas —,
+  // dit à la place du « peut-être » ; nul quand elle ne tranche pas (lue en partie, refusée, ou le geste n'a pas de constat).
+  async function agir(appel: () => Promise<unknown>, reussite: string, echec: string, peutEtre: string, apres?: () => void,
+    constat?: (relue: LectureDeLaCaisseDuDossier) => Message | null) {
     // Le verrou est lu ET posé ici, avant le premier `await` : l'enveloppe de tous les gestes, qui n'ont chacun que leur refus.
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
@@ -141,13 +150,19 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
         // Une réponse perdue (relecture adverse du 12/12/2026) : la saisie se vide comme après un succès — gardée, le bouton
         // restait offert, et un second clic saisissait l'opération une seconde fois si la base avait écrit le premier, la
         // caisse relue la montrant déjà. Un nouvel essai se ressaisit, la caisse sous les yeux. Un refus rendu garde la saisie.
-        if (estUneCoupureDuReseau(erreur)) apres?.()
+        const coupure = estUneCoupureDuReseau(erreur)
+        if (coupure) apres?.()
         setMessage({ genre: 'erreur', texte: issueDuGesteDeCaisse(erreur, echec, peutEtre) })
+        const relue = await relire()
+        if (coupure) {
+          const tranche = constat?.(relue) ?? null
+          if (tranche !== null) setMessage(tranche)
+        }
       } else {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
+        await relire()
       }
-      await relire()
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)
@@ -235,6 +250,19 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
       'L’opération n’a pas été retirée',
       'l’opération est peut-être retirée',
       () => { if (remplace === o.id) remettreLeFormulaire() },
+      (relue) => {
+        // Seule une caisse lue en entier tranche : l'opération retirée y reste, marquée, et ne compte plus.
+        if (relue.etat !== 'lue') return null
+        const vue = relue.donnees.operations.find((x) => x.id === o.id)
+        const nom = nomDeLOperation(o, donnees.categories)
+        if (vue === undefined || vue.retire_le !== null) {
+          return { genre: 'ok', texte: `Retiré : ${nom}. La connexion à internet s’est coupée avant la réponse, mais la caisse relue ne porte plus l’opération.` }
+        }
+        return {
+          genre: 'erreur',
+          texte: `L’opération n’a pas été retirée : la connexion à internet s’est coupée avant la réponse, et la caisse relue la porte encore. ${nom} peut se retirer de nouveau.`,
+        }
+      },
     )
   }
 

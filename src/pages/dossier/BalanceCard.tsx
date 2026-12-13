@@ -144,12 +144,20 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
   const [erreurReglage, setErreurReglage] = useState<string | null>(null)
   const [confirmationReglage, setConfirmationReglage] = useState<string | null>(null)
 
+  // Les comptes des catégories, relus APRÈS que le troisième temps en a créé (relecture adverse du 13/12/2026) : la proposition du plan
+  // les ignorait jusqu'au rechargement, et laissait régler un rôle sur le compte d'une catégorie neuve, que la base refuse. Le numéro
+  // de lecture fait gagner la dernière partie sur celle de l'ouverture.
+  const commencerLesCategories = useDerniereLecture()
+  async function relireLesComptesDesCategories(): Promise<void> {
+    const courante = commencerLesCategories()
+    const lecture = await lireLesComptesDesCategories(dossierId)
+    if (!courante()) return
+    setCategoriesLues(lecture)
+  }
   useEffect(() => {
     if (!PLAN_DEPUIS_LA_BALANCE_PREVU) return
     let annule = false
-    lireLesComptesDesCategories(dossierId).then((lecture) => {
-      if (!annule) setCategoriesLues(lecture)
-    })
+    void relireLesComptesDesCategories()
     lireLePlanDeLaReprise(dossierId).then((lecture) => {
       if (!annule) setHorsLus(lecture.hors)
     })
@@ -628,7 +636,7 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
 
           {/* PC7 : les catégories que la balance propose, sur le plan prêt (troisième temps). */}
           {CATEGORIES_DU_DOSSIER_PREVUES && PLAN_DEPUIS_LA_BALANCE_PREVU && balanceEquilibree && planPret && (
-            <CategoriesDeLaBalance dossierId={dossierId} lignes={balanceEquilibree} plan={lu.plan} />
+            <CategoriesDeLaBalance dossierId={dossierId} lignes={balanceEquilibree} plan={lu.plan} apresCreation={relireLesComptesDesCategories} />
           )}
 
           {preparation && (

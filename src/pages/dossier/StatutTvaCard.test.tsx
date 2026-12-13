@@ -20,6 +20,8 @@ const faux = vi.hoisted(() => ({
   version: '2026-11-29T08:00:00Z',
   versions: 0,
   relectures: 0,
+  // Non nul : la relecture du dossier que la page fait ne revient qu'une fois libérée.
+  retenueRelecture: null as null | Promise<void>,
 }))
 
 vi.mock('../../lib/supabase', () => ({
@@ -95,7 +97,7 @@ function Hote({ depart, rendus }: { depart: Depart; rendus: ModificationStatutTv
         if (rendue) setVersion(rendue)
       }}
       versionDuDossier={version}
-      onDossierARelire={() => { faux.relectures += 1; setVersion(faux.version) }}
+      onDossierARelire={async () => { faux.relectures += 1; if (faux.retenueRelecture) await faux.retenueRelecture; setVersion(faux.version) }}
     />
   )
 }
@@ -107,6 +109,7 @@ function monter(statut: StatutTva | null, article: ArticleExoneration | null = n
   faux.version = '2026-11-29T08:00:00Z'
   faux.versions = 0
   faux.relectures = 0
+  faux.retenueRelecture = null
   accesFaux.reponse = { etat: 'lus', avecLaCase: 0 }
   accesFaux.lectures = []
   accesFaux.porte = null
@@ -241,6 +244,26 @@ describe('StatutTvaCard — choisir le statut de TVA du dossier', () => {
     expect(screen.queryByText(/Load failed|n’a pas pu être enregistré/)).toBeNull()
     expect(faux.relectures).toBe(1)
     expect(rendus).toHaveLength(0)
+  })
+
+  // Relecture adverse du 13/12/2026 : « Enregistrer » restait offert pendant la relecture qui suit la coupure — un second envoi partait de
+  // la version d'avant, que la base refuse si le premier a écrit. Il se retient jusqu'au retour de la relecture.
+  it('après une coupure, « Enregistrer » est retenu jusqu’au retour de la relecture du dossier', async () => {
+    monter(null)
+    faux.refus = 'TypeError: Load failed'
+    const { promesse, relacher } = retenue()
+    faux.retenueRelecture = promesse
+    fireEvent.click(bouton('Redevable de la TVA'))
+    await act(async () => { enregistrer().click() })
+    expect(faux.relectures).toBe(1)
+    // La relecture n'est pas revenue : aucun envoi ne part, un clic de plus n'écrit rien.
+    const retenu = screen.getByRole('button', { name: /Relecture du dossier/ })
+    expect(retenu).toHaveProperty('disabled', true)
+    await act(async () => { retenu.click() })
+    expect(faux.ecritures).toHaveLength(1)
+    await act(async () => { relacher() })
+    expect(enregistrer()).toHaveProperty('disabled', false)
+    expect(screen.getByText(/le statut de TVA est peut-être enregistré/)).toBeTruthy()
   })
 
   // VERS-Q2, 30/11/2026 : la version du dossier (`updated_at`, tenue par la base) se retient, et celle que l'écriture rend se garde.

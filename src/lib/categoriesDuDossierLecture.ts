@@ -1,5 +1,6 @@
 import type { EmploisDUneCategorie } from './categoriesDuDossier'
 import { lireTout } from './lectureComplete'
+import { gesteDuCabinetCoupe } from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import { supabase } from './supabase'
 import type { Categorie } from './types'
@@ -77,11 +78,17 @@ export async function creerLesCategories(dossierId: string, lignes: readonly Cat
   try {
     const { data, error, count } = await supabase.from('categories')
       .insert(lignes.map((l) => ({ ...l, dossier_id: dossierId })), { count: 'exact' }).select('id')
-    if (error) return { ok: false, refus: messageErreur(error, 'Les catégories n’ont pas été créées.') }
+    // UNE COUPURE N'EST PAS UN REFUS (relecture adverse du 13/12/2026) : l'insertion a pu aboutir sans que la réponse revienne ; la phrase
+    // impersonnelle de `messageErreur` ne dit pas quoi relire. Les deux cartes qui créent relisent les catégories juste après.
+    if (error) {
+      return { ok: false, refus: gesteDuCabinetCoupe(error, 'les catégories sont peut-être créées', 'les catégories')
+        ?? messageErreur(error, 'Les catégories n’ont pas été créées.') }
+    }
     if (!data || data.length !== lignes.length || count !== lignes.length) return { ok: false, refus: 'La base n’a pas rendu les catégories créées : relisez avant de recommencer.' }
     return { ok: true }
   } catch (e) {
-    return { ok: false, refus: messageErreur(e, 'Les catégories n’ont pas été créées.') }
+    return { ok: false, refus: gesteDuCabinetCoupe(e, 'les catégories sont peut-être créées', 'les catégories')
+      ?? messageErreur(e, 'Les catégories n’ont pas été créées.') }
   }
 }
 

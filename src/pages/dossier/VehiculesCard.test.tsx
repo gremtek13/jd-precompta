@@ -698,16 +698,37 @@ describe('le forfait kilométrique de chaque ligne du cadre 7', () => {
   })
 
   // Relecture adverse de la Clôture (12/12/2026) : un forfait parti sans réponse se disait « Refusé par la base : … », et comptait
-  // pour non écrit, alors que la base a pu l'écrire.
-  it('un forfait parti sans réponse se dit « peut-être », jamais « refusé par la base »', async () => {
-    faux.vehicules = [vehicule(), vehicule({ id: 'v2', modele: 'Clio', km_professionnel: 3000 })]
-    faux.refusRpc = { v1: 'TypeError: Failed to fetch' }
+  // pour non écrit, alors que la base a pu l'écrire. Relecture du 13/12/2026 : le lot CONTINUAIT après la coupure, les suivants
+  // partant dans le même vide ; il s'arrête, comme celui des virements, et dit ce qui n'est pas parti.
+  it('un forfait parti sans réponse se dit « peut-être », jamais « refusé par la base » ; le lot s’arrête là', async () => {
+    faux.vehicules = [
+      vehicule(), vehicule({ id: 'v2', modele: 'Clio', km_professionnel: 3000 }), vehicule({ id: 'v3', modele: 'Zoé', km_professionnel: 4000 }),
+    ]
+    faux.refusRpc = { v2: 'TypeError: Failed to fetch' }
     monter(2025)
-    const bouton = await screen.findByRole('button', { name: 'Écrire les 2' })
+    const bouton = await screen.findByRole('button', { name: 'Écrire les 3' })
     await act(async () => { bouton.click() })
-    const phrase = await screen.findByText(/^Forfaits écrits : 1 sur 2\./)
-    expect(phrase.textContent).toMatch(/1 resté sans réponse : la connexion à internet s’est coupée, son écriture est peut-être faite/)
+    const phrase = await screen.findByText(/^Forfaits écrits : 1 sur 3 avant la coupure\./)
+    expect(phrase.textContent).toBe(
+      'Forfaits écrits : 1 sur 3 avant la coupure. La connexion à internet s’est coupée avant la réponse : l’écriture du forfait en cours est '
+      + 'peut-être faite, les suivants n’ont pas été envoyés. Relisez la carte une fois le réseau revenu, avant de recommencer.',
+    )
     expect(phrase.textContent).not.toMatch(/Refusé|Failed to fetch/)
+    // Le troisième n'est jamais parti.
+    expect(faux.rpcs.map((r) => r.args.p_vehicule_id)).toEqual(['v1', 'v2'])
+  })
+
+  it('un forfait refusé avant la coupure se dit aussi, sous la phrase de la coupure', async () => {
+    faux.vehicules = [
+      vehicule(), vehicule({ id: 'v2', modele: 'Clio', km_professionnel: 3000 }), vehicule({ id: 'v3', modele: 'Zoé', km_professionnel: 4000 }),
+    ]
+    faux.refusRpc = { v1: 'Accès refusé à ce véhicule.', v2: 'TypeError: Load failed' }
+    monter(2025)
+    const bouton = await screen.findByRole('button', { name: 'Écrire les 3' })
+    await act(async () => { bouton.click() })
+    const phrase = await screen.findByText(/^Forfaits écrits : 0 sur 3 avant la coupure\./)
+    expect(phrase.textContent).toMatch(/Avant elle, 1 refus : Peugeot 308 \(2025\) : Accès refusé à ce véhicule\.$/)
+    expect(faux.rpcs.map((r) => r.args.p_vehicule_id)).toEqual(['v1', 'v2'])
   })
 
   it('un véhicule ajouté sans réponse : « peut-être ajouté », et la carte se relit (sinon un second clic en ajoute un autre)', async () => {

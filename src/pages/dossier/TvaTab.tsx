@@ -120,7 +120,7 @@ interface Props {
    */
   versionDuDossier: string
   /** Relit la ligne du dossier, quand un geste qui retenait sa version n'a rien écrit : changée depuis, ou refusée. */
-  onDossierARelire: () => void
+  onDossierARelire: () => void | Promise<void>
   // Le modèle comptable du dossier : les écritures d'une vente facturée se composent selon lui. Sans valeur par défaut.
   modeComptable: ModeComptable
   // Le réglage du dossier (`ventes_par_les_factures`) : basculé, ses factures sont la source de leur vente, et la

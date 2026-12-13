@@ -83,6 +83,8 @@ const faux = vi.hoisted(() => ({
   // Les lectures qui suivent le relevé restent en attente : la relecture que le verrou doit couvrir.
   retenirRelectures: false,
   libererRelectures: null as null | (() => void),
+  // La lecture des statuts REJETTE (la requête lève au lieu de rendre une erreur) : la relecture qui suit un relevé réussi.
+  rejetStatuts: null as string | null,
 }))
 
 // La fenêtre de transmission a ses propres tests (TransmissionFactureModal.test.tsx) : doublée ici pour montrer ce que
@@ -165,13 +167,14 @@ vi.mock('../../lib/supabase', async () => {
           return chaine
         },
         in: (colonne: string, valeurs: unknown[]) => { predicats.push(predicatIn(colonne, valeurs)); return chaine },
-        then: (suite: (r: { data: unknown[] | null; error: unknown; count: number | null }) => unknown) => {
+        then: (suite: (r: { data: unknown[] | null; error: unknown; count: number | null }) => unknown, rejet?: (e: unknown) => unknown) => {
           const tableDeLaPastille = {
             facture_lignes: faux.lignesDossier, encaissements_factures: faux.encaissements, encaissements_factures_taux: faux.parts,
             transmissions_encaissements: faux.declarations, facture_superpdp_events: faux.evenements,
             statuts_factures_recus: faux.statuts,
           }
           if (table === 'statuts_factures_recus') faux.lecturesStatuts += 1
+          if (table === 'statuts_factures_recus' && faux.rejetStatuts !== null) return Promise.reject(new Error(faux.rejetStatuts)).then(suite, rejet)
           if (plage && table in tableDeLaPastille) {
             const toutes = filtrer(tableDeLaPastille[table as keyof typeof tableDeLaPastille] as readonly object[], predicats)
             const muetApres = table === 'encaissements_factures' ? faux.encaissementsMuetsApres
@@ -252,6 +255,7 @@ function poser(factures: FactureEmise[]) {
   faux.evenementsMuetsApres = null
   faux.statuts = []
   faux.statutsMuetsApres = null
+  faux.rejetStatuts = null
   faux.connexion = null
   faux.refusConnexion = null
   faux.appels = []
@@ -1107,6 +1111,25 @@ describe('FacturesTab — les statuts lus sur la plateforme du client', () => {
     screen.getByText('Relevé incomplet : cinquante statuts lus, la suite au prochain relevé. Relancez la lecture pour la suite.')
     screen.getByText('La connexion à la plateforme a changé entre-temps : le point de reprise des statuts n’est pas enregistré. '
       + 'Rien n’est perdu : le prochain relevé relira ces statuts, et reconnaîtra ceux déjà gardés.')
+  })
+
+  // RELECTURE ADVERSE DU 13/12/2026 : la relecture qui suit le relevé était dans le MÊME `try` que lui ; une relecture qui lève après un
+  // relevé RÉUSSI faisait dire « Les statuts de la plateforme n'ont pas pu être lus » alors que la plateforme venait de les rendre.
+  it('un relevé réussi dont la relecture lève garde son bilan, et dit la relecture à part', async () => {
+    poser([facture()])
+    faux.connexion = CONNEXION
+    monter()
+    const bouton = await screen.findByRole('button', { name: 'Lire les statuts de la plateforme' })
+    faux.statuts = [statutLu({ id: 's1', facture_id: 'f1', code: '205' })]
+    await act(async () => { bouton.click() })
+    faux.rejetStatuts = 'Failed to fetch'
+    await act(async () => { faux.resoudreReleve?.({ data: releve({ issues: [{ flux: 'L2', issue: 'garde', facture_id: 'f1', code: '205', avertissements: [] }] }), error: null }) })
+    // Le bilan du relevé réussi reste dit, et le relevé n'est pas dit « non lu ».
+    screen.getByRole('heading', { name: /^Statuts lus sur flux\.plateforme-demo\.fr le / })
+    expect(screen.queryByText(/n’ont pas pu être lus/)).toBeNull()
+    // La relecture ratée se dit à part, avec la suite à donner.
+    screen.getByText(/Les statuts sont lus et gardés, mais l’écran n’a pas pu les relire : la connexion à internet s’est coupée/)
+    expect(screen.getByRole('button', { name: 'Lire les statuts de la plateforme' })).toHaveProperty('disabled', false)
   })
 
   it('un relevé refusé par la plateforme se dit, avec ce qu’il faut faire, et le verrou se relâche', async () => {

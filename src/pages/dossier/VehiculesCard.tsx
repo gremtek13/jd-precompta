@@ -14,8 +14,8 @@ import {
 } from '../../lib/forfaitKilometrique'
 import { compteDuDirigeant } from '../../lib/virementPersonnel'
 import { echecDuGeste, messageErreur } from '../../lib/messageErreur'
-import { CONNEXION_COUPEE, gesteDuCabinetCoupe, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
-import { accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
+import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
+import { accorderLeGroupe } from '../../lib/pluriel'
 import type { ANouveau, EcritureBrouillon, VehiculeDossier } from '../../lib/types'
 import { useAnnee } from '../../context/AnneeContext'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
@@ -323,8 +323,8 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
   }
 
   // Chaque forfait par la fonction de la base, un à un : elle refait le calcul du barème, vérifie l'écriture et
-  // remplace celle qui ne correspond plus — un forfait à retirer part avec une écriture vide. Un échec
-  // n'interrompt pas le lot, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la carte
+  // remplace celle qui ne correspond plus — un forfait à retirer part avec une écriture vide. Un refus
+  // n'interrompt pas le lot, et se dit ; une coupure de la connexion l'arrête, et se dit. Le verrou se relâche APRÈS la relecture : relâché avant, la carte
   // montrerait encore « Écrire les N » sur des forfaits déjà écrits, le temps qu'elle revienne.
   async function ecrireLesForfaits() {
     if (ecritureEnCours.current || ecritureSuspendue || aEcrire.length === 0) return
@@ -334,25 +334,28 @@ export default function VehiculesCard({ dossierId, modele }: { dossierId: string
       // Les modifications déjà parties s'achèvent d'abord : un forfait ne s'écrit pas pendant que sa ligne change.
       await fileDesModifications.current
       const echecs: string[] = []
-      // Les forfaits partis sans réponse (connexion coupée) : peut-être écrits, comptés à part, jamais « refusés par la base »
-      // (relecture adverse de la Clôture, 12/12/2026).
-      let coupes = 0
+      let ecrits = 0
+      let coupure: string | null = null
       for (const f of aEcrire) {
         const { error } = await supabase.rpc('ecrire_forfait_kilometrique', {
           p_vehicule_id: f.vehicule.id,
           p_ecritures: f.attendues ?? [],
         })
-        if (error && estUneCoupureDuReseau(error)) coupes += 1
-        else if (error) echecs.push(`${nomDuVehicule(f.vehicule)} (${f.vehicule.annee}) : ${messageErreur(error, 'raison inconnue')}`)
+        // UNE COUPURE N'EST PAS UN REFUS, ET LE LOT S'ARRÊTE LÀ (relectures adverses des 12 et 13/12/2026, la règle des virements) : la
+        // base a pu écrire sans que la réponse revienne, et les suivants partiraient dans le même vide.
+        coupure = error ? gesteDuCabinetCoupe(error, aEcrire.length === 1
+          ? 'l’écriture du forfait est peut-être faite'
+          : 'l’écriture du forfait en cours est peut-être faite, les suivants n’ont pas été envoyés', 'la carte') : null
+        if (coupure !== null) break
+        if (error) echecs.push(`${nomDuVehicule(f.vehicule)} (${f.vehicule.annee}) : ${messageErreur(error, 'raison inconnue')}`)
+        else ecrits += 1
       }
-      setErreur(echecs.length > 0 || coupes > 0
-        ? `Forfaits écrits : ${aEcrire.length - echecs.length - coupes} sur ${aEcrire.length}.`
-          + (echecs.length > 0 ? ` Refusé${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}` : '')
-          + (coupes > 0
-            ? ` ${accorderLeGroupe(coupes, 'resté[s] sans réponse')} : ${CONNEXION_COUPEE}, `
-              + `${formeDuGroupe(coupes, '[son écriture est|leurs écritures sont] peut-être faite[s]')} ; la carte est relue.`
-            : '')
-        : null)
+      setErreur(coupure !== null
+        ? `Forfaits écrits : ${ecrits} sur ${aEcrire.length} avant la coupure. ${coupure}`
+          + (echecs.length > 0 ? ` Avant elle, ${accorderLeGroupe(echecs.length, 'refus')} : ${echecs.join(' ; ')}` : '')
+        : echecs.length > 0
+          ? `Forfaits écrits : ${ecrits} sur ${aEcrire.length}. Refusé${echecs.length > 1 ? 's' : ''} par la base : ${echecs.join(' ; ')}`
+          : null)
       await charger()
     } finally {
       ecritureEnCours.current = false

@@ -710,6 +710,31 @@ describe('retirer une opération', () => {
     expect(screen.getByText(/Opérations retirées ou remplacées \(1\)/)).toBeTruthy()
   })
 
+  // Relecture adverse du 13/12/2026 : la relecture qui suit une coupure TRANCHE. Elle montrait l'opération retirée sous un message qui
+  // disait encore « peut-être retirée » ; et, la base n'ayant rien écrit, l'opération toujours là sous le même « peut-être ».
+  it('une réponse perdue après le retrait : la caisse relue ne porte plus l’opération, et le message le CONSTATE', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    await attendreLaLecture()
+    faux.reponsePerdue = true
+    await act(async () => { within(ligneDe(/^Prélèvement en espèces/)).getByRole('button', { name: 'Retirer' }).click() })
+    const message = await screen.findByText(/^Retiré : le prélèvement du 04\/03\/2026 de 40,00/)
+    expect(message.textContent).toContain('connexion à internet s’est coupée avant la réponse, mais la caisse relue ne porte plus l’opération')
+    expect(message.textContent).not.toMatch(/peut-être|Failed to fetch/)
+    expect(faux.demandes).toEqual([D, D])
+  })
+
+  it('une réponse perdue AVANT l’écriture : la caisse relue porte encore l’opération, et le message le dit', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    rendre()
+    await attendreLaLecture()
+    faux.refus = 'TypeError: Failed to fetch'
+    await act(async () => { within(ligneDe(/^Prélèvement en espèces/)).getByRole('button', { name: 'Retirer' }).click() })
+    const message = await screen.findByText(/^L’opération n’a pas été retirée/)
+    expect(message.textContent).toContain('la caisse relue la porte encore')
+    expect(message.textContent).not.toMatch(/peut-être|Failed to fetch/)
+  })
+
   it('deux clics dans le même rendu ne partent qu’une fois, et ne demandent qu’une confirmation', async () => {
     const confirm = vi.spyOn(window, 'confirm').mockReturnValue(true)
     rendre()
