@@ -70,6 +70,7 @@ import { AFFECTATION_EXPORTEE } from '../../lib/affectationDuResultat'
 import {
   libelleDeLaRecette, type RecetteDeCaisse } from '../../lib/recettesDeCaisse'
 import { typo } from '../../lib/typographie'
+import { RAISON_DU_PRIX_AU_DELA } from '../../lib/prixDeCessionEncaisse'
 
 // Palier 5, briques 5 et 6 réunies — postes de la 2035 et clôture brouillon. Regroupe et totalise
 // par poste (recettes, achats, charges sociales, amortissements...) sans jamais calculer d'impôt.
@@ -399,7 +400,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // Même chose côté relevé : un mouvement affecté que la déclaration n'a pas pu compter. Un mouvement ne
   // compte que dans l'exercice de sa date, donc il ne peut sortir que d'une seule déclaration.
   const mouvementsExclus = declarationsOuvertes.flatMap((d) => [
-    ...d.exclusions.mouvementsSansPoste.map((m) => ({ mouvement: m, raison: 'catégorie sans poste 2035' })),
+    // Au-delà des prix des cessions de l'exercice, le prix encaissé reste sans poste et se nomme ainsi (CONC-SORTIE-Q1 (A)).
+    ...d.exclusions.mouvementsSansPoste.map((m) => ({
+      mouvement: m,
+      raison: d.prixDeCessionEncaisses?.etat === 'au_dela' && d.prixDeCessionEncaisses.parts.includes(m) ? RAISON_DU_PRIX_AU_DELA : 'catégorie sans poste 2035',
+    })),
     ...d.exclusions.mouvementsHorsResultat.map((m) => ({ mouvement: m, raison: 'compte de la catégorie hors charges et produits' })),
   ])
   // Et côté caisse (étape C3a) : une recette en espèces que la 2035 n'a pas pu compter. Elle ne compte que dans l'exercice de

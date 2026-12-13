@@ -327,6 +327,9 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'sorties-a-reprendre': 'immobilisations',
   // L'exonération de l'article 151 septies proposée mais qu'aucune sortie ne retient (SORTIE2Q1-Q2 (A)).
   'exonerations-non-retenues': 'immobilisations',
+  // Le prix d'une cession encaissé au relevé, rangé à part ou au-delà des prix des cessions de l'exercice (CONC-SORTIE-Q1 (A)).
+  'prix-de-cession-encaisses': 'immobilisations',
+  'prix-de-cession-au-dela': 'immobilisations',
   'vehicule-amorti-sous-bareme': 'immobilisations',
   // Un véhicule aux frais réels refusé ou à saisir (conception 65) : le plafond de l'art. 39, 4 de la dotation d'un bien du registre.
   'vehicules-au-reel-a-reprendre': 'immobilisations',

@@ -1,7 +1,7 @@
 import type { PlanComptable } from '../../lib/planComptable'
 import { formatDate, formatMoney } from '../../lib/format'
 import {
-  LIBELLES_MOTIFS, ouAgir, phraseDeLEcart, type ComptePartage, type Concordance2035, type MotifEcart,
+  LIBELLES_MOTIFS, PHRASE_DES_PRIX_DITS_A_PART, ouAgir, phraseDeLEcart, type ComptePartage, type Concordance2035, type MotifEcart,
 } from '../../lib/concordance2035'
 
 // LA 2035 SE RETROUVE-T-ELLE DANS LES ÉCRITURES ? (ligne 26.6, étape c — lib/concordance2035.ts)
@@ -113,6 +113,13 @@ export default function ConcordanceCard({ concordance: c, comptesPartages, lectu
               L’écriture de la sortie porte la valeur nette du bien et, pour une reprise dans le patrimoine privé, sa valeur vénale,
               que la 2035 ne compte pas dans ses lignes : le résultat du bien, à sa quote-part, va en plus ou moins-value (CB ou CK).
               Ce n’est pas un écart : elles séparent les deux résultats par construction.
+            </p>
+          )}
+          {/* LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, RANGÉ À PART (CONC-SORTIE-Q1 (A)) : dit sous son mouvement, comme une sortie. */}
+          {(c.prixDitsAPart?.length ?? 0) > 0 && (
+            <p className="muted" style={{ marginBottom: 0 }}>
+              {c.prixDitsAPart!.map((p) => `${p.libelle} (${formatDate(p.date)}) : ${formatMoney(p.effet)}`).join(' ; ')}.{' '}
+              {PHRASE_DES_PRIX_DITS_A_PART}
             </p>
           )}
           {c.ecarts.length > 0 && !figePar && <Ecarts concordance={c} />}

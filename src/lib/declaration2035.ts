@@ -8,6 +8,7 @@ import {
 } from './vehiculesAuReelDeLa2035'
 import { rattachementsQuiComptent, resteRegleParSaReprise } from './facturesSources'
 import { anneeDe } from './format'
+import { prixDeCessionEncaisses, type PrixDeCessionEncaisses } from './prixDeCessionEncaisse'
 import { indemniteKilometriqueCentimes, totalIndemnitesKilometriques, vehiculeDuDossier } from './baremeKilometrique'
 import { arrondiDeLaLiquidation } from './liquidationTva'
 import { montantRetenu } from './montantRetenu'
@@ -298,6 +299,11 @@ export interface Declaration2035 {
   // véhicule est refusé ou à saisir). ABSENT quand les véhicules le sont (`VEHICULES_AU_REEL_ABSENTS`, le drapeau baissé) : la
   // déclaration d'hier, à la clé près.
   reintegrationsDesVehicules?: ReintegrationsDesVehicules
+  // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, RANGÉ À PART (CONC-SORTIE-Q1 (A) ; lib/prixDeCessionEncaisse.ts) : les parts du relevé
+  // de l'exercice classées au compte des prix de cession sans poste, contre le total des prix des cessions de l'exercice. Acceptées,
+  // elles ne sont ni des recettes ni des exclusions (`mouvementsSansPoste`) ; au-delà, elles y restent. ABSENT sans classement (les
+  // sorties absentes, aucune sortie de l'exercice qui porte un prix, aucune part) : la déclaration d'hier, à la clé près.
+  prixDeCessionEncaisses?: PrixDeCessionEncaisses
 }
 
 /**
@@ -709,6 +715,9 @@ export function calculerDeclaration2035(
   // dépense) —, signée comme ce qu'elle fait au poste : un remboursement le diminue. Un mouvement ne
   // peut pas être aussi une pièce — la base interdit qu'il porte les deux
   // (`lignes_bancaires_un_seul_rapprochement`).
+  // Le prix d'une cession encaissé, dans la limite des prix des cessions de l'exercice : ni recette ni exclusion (CONC-SORTIE-Q1 (A)).
+  const prixDeCession = prixDeCessionEncaisses(annee, partsDuReleve, sorties, plan.produits_des_cessions ?? null)
+  const prixAcceptes: ReadonlySet<PartDuReleve> = new Set(prixDeCession?.etat === 'acceptes' ? prixDeCession.parts : [])
   for (const p of partsDuReleve) {
     if (anneeDe(p.ligne.date) !== annee) continue
     if (!p.nature) {
@@ -716,7 +725,7 @@ export function calculerDeclaration2035(
       continue
     }
     if (!p.poste) {
-      exclusions.mouvementsSansPoste.push(p)
+      if (!prixAcceptes.has(p)) exclusions.mouvementsSansPoste.push(p)
       continue
     }
     ajouter({
@@ -964,5 +973,6 @@ export function calculerDeclaration2035(
     ...(vehiculesAuReel.etat === 'lus'
       ? { reintegrationsDesVehicules: reintegrationsDesVehiculesPourLa2035(annee, vehiculesAuReel.vehicules, immobilisations, vehicules, sorties) }
       : {}),
+    ...(prixDeCession !== null ? { prixDeCessionEncaisses: prixDeCession } : {}),
   }
 }

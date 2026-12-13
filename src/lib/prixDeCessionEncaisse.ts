@@ -1,0 +1,157 @@
+import { anneeDe, formatMoney } from './format'
+import type { PartDuReleve } from './partsDuReleve'
+import { accorderLeGroupe } from './pluriel'
+import type { SortiesDuRegistre } from './sortieDImmobilisation'
+
+// LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, EN TRÉSORERIE (CONC-SORTIE-Q1 (A), décision du cabinet du 12/12/2026 ; conception 63,
+// § 9). En trésorerie, l'écriture de la sortie ne porte pas le prix (SORTIE3-Q3, lib/ecrituresDeLaSortie.ts) : il entre quand il est
+// encaissé, par le crédit du relevé classé au compte des prix de cession du plan (757) sous une catégorie SANS poste de la 2035 — la
+// 2035 ne le compte pas en recette, la plus ou moins-value de la sortie le porte déjà (CB ou CK). Jusqu'ici ce crédit retenait la
+// validation deux fois, comme toute catégorie sans poste : `exclusions-2035` et la concordance (`prix_de_cession_encaisse`).
+//
+// UN CLASSEMENT À LUI, SANS MIGRATION : rien en base ne juge le poste d'une catégorie (`valider_exercice` ne lit ni la 2035 ni les
+// postes), tout se joue dans les moteurs, qui lisent déjà les sorties en dernier paramètre obligatoire. Est une part du prix de
+// cession une part du relevé de l'exercice SANS poste, de nature recette, au compte que le plan du dossier donne au rôle
+// `produits_des_cessions` — jamais la part d'une échéance d'emprunt (un rôle). Le classement d'un exercice existe quand ses sorties
+// portent un prix : la somme, en centimes entiers, des prix des cessions et des mises au rebut datées de l'exercice (un rebut peut se
+// vendre). Jamais le retrait dans le patrimoine privé : sa valeur vénale est dans l'écriture de la sortie elle-même, face au compte
+// de l'exploitant, et aucun argent n'entre — un crédit au 757 la compterait deux fois. Le montant comparé est celui que l'écriture
+// du mouvement porte au 757 (`montantPoste` : hors taxe sur un dossier assujetti, comme le prix de la sortie).
+//
+// TOUT OU RIEN, SUR LE NET DE L'EXERCICE : les parts sont acceptées ensemble quand leur somme signée (un rejet, un remboursement la
+// diminuent) tient entre zéro et le total des prix ; sinon aucune — elles gardent la retenue d'aujourd'hui, et la phrase dit de
+// combien. Un excédent ne se rattache à aucun mouvement en propre : retenir « le dernier », ou accepter les premiers jusqu'au total,
+// choisirait au hasard — un prix encaissé deux fois puis rejeté (+1 200, +1 200, −1 200) en retiendrait un à tort. La validation, elle,
+// n'est retenue ou non que d'un bloc : retenir l'excédent, c'est retenir l'exercice tant qu'il dépasse. Une seule correction (le prix
+// d'une sortie qui manque au registre, ou un crédit classé au 757 à tort) lève tout.
+//
+// SANS CLASSEMENT (les sorties absentes, un plan sans le rôle, aucune sortie de l'exercice qui porte un prix, aucune part) : nul, et
+// tout est comme hier, au caractère près — un dossier sans sortie ne voit rien changer. Une sortie d'un autre exercice ne couvre pas
+// le crédit : la décision dit « de l'exercice » (le prix d'une cession de décembre encaissé en janvier : CONC-SORTIE-Q2, au cabinet).
+
+export interface PrixDeCessionEncaisses {
+  annee: number
+  // Le compte du plan où s'écrit le prix (757000 par défaut).
+  compte: string
+  // `acceptes` : le net encaissé tient entre zéro et le total des prix ; `au_dela` : il le dépasse, ou il est négatif.
+  etat: 'acceptes' | 'au_dela'
+  // Les parts du relevé de l'exercice classées au compte des prix sans poste, dans l'ordre reçu : les objets mêmes de la liste.
+  parts: readonly PartDuReleve[]
+  // Leur somme signée, en centimes entiers.
+  encaisseCentimes: number
+  // Les prix des cessions et des mises au rebut datées de l'exercice, en centimes entiers ; jamais nul ici.
+  totalDesPrixCentimes: number
+}
+
+// Les sorties dont le prix s'encaisse. Le retrait n'en est pas (voir plus haut).
+const NATURES_ENCAISSEES: ReadonlySet<string> = new Set(['cession', 'mise_au_rebut'])
+
+/** Les prix des cessions et des mises au rebut datées de l'exercice, en centimes entiers ; zéro sans sortie lue. */
+export function totalDesPrixDeLExercice(annee: number, sorties: SortiesDuRegistre): number {
+  if (sorties.etat !== 'lues') return 0
+  return sorties.sorties
+    .filter((s) => NATURES_ENCAISSEES.has(s.nature) && anneeDe(s.date_sortie) === annee)
+    .reduce((t, s) => t + Math.round(s.prix * 100), 0)
+}
+
+/** Une part du relevé classée au compte des prix de cession, sans poste de la 2035 — sans juger son exercice. */
+export function estUnePartDuPrixDeCession(p: PartDuReleve, compteDesPrix: string): boolean {
+  return p.poste === null && p.nature === 'recette' && p.role === null && p.compte === compteDesPrix
+}
+
+/**
+ * Le classement « prix de cession encaissé » d'un exercice, ou nul quand il n'y en a pas (voir plus haut) : la 2035 le calcule
+ * (`calculerDeclaration2035`, `prixDeCessionEncaisses`), la concordance, les préalables et Clôture le lisent sur elle.
+ */
+export function prixDeCessionEncaisses(
+  annee: number,
+  parts: readonly PartDuReleve[],
+  sorties: SortiesDuRegistre,
+  // Le compte du rôle `produits_des_cessions` au plan du dossier ; nul, un plan qui ne le porte pas.
+  compteDesPrix: string | null,
+): PrixDeCessionEncaisses | null {
+  if (compteDesPrix === null) return null
+  const total = totalDesPrixDeLExercice(annee, sorties)
+  if (total <= 0) return null
+  const duPrix = parts.filter((p) => anneeDe(p.ligne.date) === annee && estUnePartDuPrixDeCession(p, compteDesPrix))
+  if (duPrix.length === 0) return null
+  const encaisse = duPrix.reduce((t, p) => t + Math.round(p.montantPoste * 100), 0)
+  return {
+    annee, compte: compteDesPrix, etat: encaisse >= 0 && encaisse <= total ? 'acceptes' : 'au_dela',
+    parts: duPrix, encaisseCentimes: encaisse, totalDesPrixCentimes: total,
+  }
+}
+
+/**
+ * Les classements des exercices non validés du dossier, du plus ancien au plus récent : ce que la Vue d'ensemble dit. Un
+ * exercice validé est figé, sa 2035 remise : il ne se dit plus.
+ */
+export function prixDeCessionDuDossier(
+  parts: readonly PartDuReleve[],
+  sorties: SortiesDuRegistre,
+  compteDesPrix: string | null,
+  anneesValidees: readonly number[],
+): PrixDeCessionEncaisses[] {
+  if (compteDesPrix === null || sorties.etat !== 'lues') return []
+  const annees = [...new Set(parts.filter((p) => estUnePartDuPrixDeCession(p, compteDesPrix)).map((p) => anneeDe(p.ligne.date)))]
+    .filter((a) => !anneesValidees.includes(a))
+    .sort((a, b) => a - b)
+  return annees.map((a) => prixDeCessionEncaisses(a, parts, sorties, compteDesPrix)).filter((c): c is PrixDeCessionEncaisses => c !== null)
+}
+
+/**
+ * Les mouvements et les parts ventilées qu'un classement couvre (accepté ou au-delà), retirés de ce que « catégorie sans poste »
+ * juge : leur catégorie n'a pas de poste PAR CONSTRUCTION, et « Compléter le poste 2035 » compterait le prix deux fois. Les autres
+ * catégories d'un mouvement ventilé restent jugées ; un mouvement au 757 qu'aucun classement ne couvre aussi.
+ */
+export function sourcesHorsDuPrixDeCession<
+  L extends { id: string; categorie_id: string | null },
+  V extends { ligne_bancaire_id: string; categorie_id: string | null },
+>(
+  classements: readonly PrixDeCessionEncaisses[],
+  lignes: readonly L[],
+  ventilations: readonly V[],
+  categories: readonly { id: string; compte_comptable: string | null; poste_2035: string | null }[],
+): { lignes: L[]; ventilations: V[] } {
+  if (classements.length === 0) return { lignes: [...lignes], ventilations: [...ventilations] }
+  const couvertes = new Set(classements.flatMap((c) => c.parts.map((p) => p.ligne.id)))
+  const comptes = new Set(classements.map((c) => c.compte))
+  const duPrix = new Set(categories.filter((c) => c.poste_2035 === null && c.compte_comptable !== null && comptes.has(c.compte_comptable)).map((c) => c.id))
+  const couverte = (ligneId: string, categorieId: string | null) => couvertes.has(ligneId) && categorieId !== null && duPrix.has(categorieId)
+  return {
+    lignes: lignes.filter((l) => !couverte(l.id, l.categorie_id)),
+    ventilations: ventilations.filter((v) => !couverte(v.ligne_bancaire_id, v.categorie_id)),
+  }
+}
+
+const euros = (centimes: number) => formatMoney(centimes / 100)
+
+/** Le gabarit du préalable et du point de la Vue d'ensemble d'un classement accepté (accordé par le nombre de mouvements). */
+export const MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES =
+  'mouvement[s] du relevé rangé[s] en « prix de cession encaissé » : ni recette ni exclusion de la 2035 — la plus ou moins-value de la sortie [le|les] porte (CB ou CK). Dans la limite des prix des cessions de l’exercice, [il ne retient|ils ne retiennent] pas la validation.'
+
+/** Le gabarit du point de la Vue d'ensemble d'un classement au-delà du total (accordé par le nombre de mouvements). */
+export const MESSAGE_DES_PRIX_DE_CESSION_AU_DELA =
+  'mouvement[s] classé[s] au compte des prix de cession au-delà des prix des cessions de [son|leur] exercice : la validation [le|les] retient'
+
+/**
+ * Où Banque les montre (VUE-Q3, lib/filtreDeBanqueDemande.ts) : un mouvement classé par sa catégorie est rapproché, et « Non
+ * rapprochés », le filtre par défaut, ne le montrerait pas.
+ */
+export const DANS_BANQUE_LES_RAPPROCHES = 'Dans Banque, filtre « Rapprochés ».'
+
+/** Le motif d'une part au-delà, dans la carte des mouvements absents du récapitulatif (Clôture). */
+export const RAISON_DU_PRIX_AU_DELA = 'prix de cession encaissé au-delà des prix des cessions de l’exercice'
+
+/** Ce qu'un classement accepté encaisse, contre le total des prix de son exercice. */
+export function detailDuPrixDeCessionEncaisse(c: PrixDeCessionEncaisses): string {
+  return `${c.annee} : ${euros(c.encaisseCentimes)} encaissés au ${c.compte}, pour ${euros(c.totalDesPrixCentimes)} de prix des cessions et des mises au rebut de l’exercice.`
+}
+
+/** De combien un classement au-delà dépasse le total des prix de son exercice, et ce qui le corrige. */
+export function detailDuPrixDeCessionAuDela(c: PrixDeCessionEncaisses): string {
+  const net = c.encaisseCentimes < 0
+    ? `un net de ${euros(c.encaisseCentimes)} — un rejet ou un remboursement sans le prix qu’il défait —`
+    : `${euros(c.encaisseCentimes)} encaissés, ${euros(c.encaisseCentimes - c.totalDesPrixCentimes)} de trop,`
+  return `Dont ${accorderLeGroupe(c.parts.length, `mouvement[s] de ${c.annee} classé[s] au ${c.compte}`)} sans poste au-delà des prix des cessions de l’exercice : ${net} pour ${euros(c.totalDesPrixCentimes)} de prix des cessions et des mises au rebut. Le registre ou le classement se corrige : le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession.`
+}

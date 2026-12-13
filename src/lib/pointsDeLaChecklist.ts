@@ -30,6 +30,11 @@ import {
 } from './formationProfessionnelleNonSaisie'
 import { acquisitionsDesBiens, dotationsDuRegistre, dotationsEnDefaut } from './amortissements'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
+import { partsDuReleve } from './partsDuReleve'
+import {
+  DANS_BANQUE_LES_RAPPROCHES, MESSAGE_DES_PRIX_DE_CESSION_AU_DELA, detailDuPrixDeCessionAuDela, detailDuPrixDeCessionEncaisse,
+  prixDeCessionDuDossier, sourcesHorsDuPrixDeCession,
+} from './prixDeCessionEncaisse'
 import {
   detailDesSortiesAReprendre, exonerationsNonRetenuesDuDossier, MESSAGE_DES_EXONERATIONS_NON_RETENUES, MESSAGE_DES_SORTIES_A_REPRENDRE,
   sortiesAReprendreDuDossier, sortiesDesDotationsHorsDeLaValidation, type ConditionsDesSorties,
@@ -660,7 +665,18 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const caisseDuDossier = operationsDeCaisseDuDossier(caisse, caisse.dossierId)
   const caisseLue = caisseDuDossier.etat === 'lue' ? caisseDuDossier : null
   const recettesDeLaCaisse = caisseLue === null ? [] : recettesVivantes(caisseLue.operations)
-  const catSansPoste = categoriesSansPoste(categories, validesQuiComptent, [...lignes, ...ventilations, ...recettesDeLaCaisse], pieceIdsImmobilisees)
+  // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ (CONC-SORTIE-Q1 (A) ; lib/prixDeCessionEncaisse.ts) : en trésorerie, sur des sorties et
+  // des ventilations lues en entier, le classement de chaque exercice, par le calcul même de la 2035. Les mouvements qu'il couvre —
+  // accepté ou au-delà — ne disent pas leur catégorie « sans poste » : elle n'en a pas par construction, et « Compléter le poste
+  // 2035 » compterait le prix deux fois ; ils ont leurs points à eux, plus bas. Sans classement, la liste d'hier.
+  const classementsDuPrix = modele.mode === 'tresorerie' && d.sorties !== null && !ventilationsPartielles
+    ? prixDeCessionDuDossier(partsDuReleve(lignes, categories, ventilations, assujettiTva), d.sorties, modele.plan.produits_des_cessions ?? null, [])
+    : []
+  const prixDeCessionOuverts = classementsDuPrix.filter((c) => !anneesValidees.includes(c.annee))
+  const prixAcceptes = prixDeCessionOuverts.filter((c) => c.etat === 'acceptes')
+  const prixAuDela = prixDeCessionOuverts.filter((c) => c.etat === 'au_dela')
+  const horsDuPrix = sourcesHorsDuPrixDeCession(classementsDuPrix, lignes, ventilations, categories)
+  const catSansPoste = categoriesSansPoste(categories, validesQuiComptent, [...horsDuPrix.lignes, ...horsDuPrix.ventilations, ...recettesDeLaCaisse], pieceIdsImmobilisees)
   // UN COMPTE, UN SEUL POSTE DE LA 2035 (conception 58, § 1.3 ; lib/unCompteUnPoste.ts) : le logiciel de l'expert-comptable range
   // chaque COMPTE sur une ligne de la 2035. Un compte qui en alimente deux dans un même exercice ne redonnerait pas notre 2035.
   // Les opérations de la caisse lue en entier seulement ; lue en partie, leurs lignes n'apportent aucun poste. Un exercice validé
@@ -1242,6 +1258,24 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     },
     { id: 'comptes-manquants', label: 'catégorie[s] sans compte comptable', action: 'Compléter le compte comptable', nb: catSansCompte.length, cible: 'ecritures', severite: 'attention' },
     { id: 'postes-manquants', label: 'catégorie[s] sans poste 2035', action: 'Compléter le poste 2035', nb: catSansPoste.length, cible: 'cloture', severite: 'attention' },
+    // Le prix d'une cession encaissé, rangé à part dans la limite des prix des cessions de l'exercice (CONC-SORTIE-Q1 (A)) : une
+    // attention, jamais un refus — le préalable `prix-de-cession-encaisses` de la validation le redit. Au-delà, une erreur : la
+    // validation le retient sous `exclusions-2035`.
+    {
+      id: 'prix-de-cession-encaisses',
+      label: 'mouvement[s] du relevé rangé[s] en « prix de cession encaissé » — ni recette ni exclusion de la 2035, la plus ou moins-value de la sortie [le|les] porte (CB ou CK)',
+      action: 'Voir ces mouvements', nb: prixAcceptes.reduce((t, c) => t + c.parts.length, 0), cible: 'banque',
+      exercice: exerciceDesDates(prixAcceptes.flatMap((c) => c.parts.map((p) => p.ligne.date))),
+      detail: prixAcceptes.length === 0 ? undefined : [...prixAcceptes.map(detailDuPrixDeCessionEncaisse), DANS_BANQUE_LES_RAPPROCHES].join(' '),
+      severite: 'attention',
+    },
+    {
+      id: 'prix-de-cession-au-dela', label: MESSAGE_DES_PRIX_DE_CESSION_AU_DELA, action: 'Revoir le registre ou le classement',
+      nb: prixAuDela.reduce((t, c) => t + c.parts.length, 0), cible: 'banque',
+      exercice: exerciceDesDates(prixAuDela.flatMap((c) => c.parts.map((p) => p.ligne.date))),
+      detail: prixAuDela.length === 0 ? undefined : [...prixAuDela.map(detailDuPrixDeCessionAuDela), DANS_BANQUE_LES_RAPPROCHES].join(' '),
+      severite: 'erreur',
+    },
     {
       id: 'comptes-sur-plusieurs-postes', label: LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES, action: 'Revoir le poste de ces catégories',
       nb: comptesMultiPostes.length, cible: 'cloture', severite: 'attention', detail: detailDesComptesSurPlusieursPostes(comptesMultiPostes),

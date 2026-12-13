@@ -72,6 +72,20 @@ const part = (o: Partial<ReglementGroupe>): ReglementGroupe => ({
 
 const ACHATS: Categorie = { id: 'c-achat', dossier_id: 'd1', code: 'achats', libelle: 'Achats', ordre: 1, compte_comptable: '606000', poste_2035: 'Achats' }
 const RECETTES: Categorie = { id: 'c-rec', dossier_id: 'd1', code: 'honoraires', libelle: 'Honoraires', ordre: 2, compte_comptable: '706000', poste_2035: 'Recettes' }
+// CONC-SORTIE-Q1 (A) : le prix d'une cession classé au 757 sans poste. Le plan par défaut ne porte pas les rôles de la sortie
+// (lib/planComptable.ts : `ROLES_COMPTABLES` seuls) ; celui que la base rend les porte, le drapeau de leur migration levé.
+const AVEC_LE_PRIX: ContexteDeLaChecklist = { ...CONTEXTE, modele: { ...CONTEXTE.modele, plan: { ...PLAN_PAR_DEFAUT, produits_des_cessions: '757000' } } }
+const PRIX_DE_CESSION: Categorie = { id: 'c-prix', dossier_id: 'd1', code: 'prix', libelle: 'Prix de cession', ordre: 4, compte_comptable: '757000', poste_2035: null }
+const cession = (prix: number): DonneesDeLaChecklist['sorties'] => ({
+  etat: 'lues',
+  sorties: [{
+    id: 's1', dossier_id: 'd1', immobilisation_id: 'b1', nature: 'cession', date_sortie: '2026-06-01', prix, quote_part_numerateur: 1,
+    quote_part_denominateur: 1, base_deductible: null, annees_sous_bareme: [], deduits_du_cumul_repris: null, exoneration_numerateur: null,
+    exoneration_denominateur: null, modifiee_le: '2026-06-02T09:00:00Z',
+  }],
+})
+// Un crédit de 1 200 € TTC à 20 % : 1 000 € au 757, ce que le classement compare au prix.
+const prixEncaisse = () => ligne({ id: 'px', date: '2026-06-10', montant: 1200, statut: 'rapprochee', categorie_id: 'c-prix', taux_tva: 20 })
 const URSSAF: Categorie = {
   id: 'c-urssaf', dossier_id: 'd1', code: 'urssaf', libelle: 'Urssaf', ordre: 3, compte_comptable: '646000', poste_2035: 'Cotisations sociales personnelles',
 }
@@ -79,7 +93,8 @@ const URSSAF: Categorie = {
 // ── Les preuves ─────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 /** Un cas joué : le dossier, et les mouvements que le point y compte (ses mouvements, ou ceux qui paient ses pièces). */
-interface Cas { joue: { d: Partial<DonneesDeLaChecklist>; nb: number; mouvements: readonly string[] } }
+/** `contexte` : celui d'un cas qui lit un rôle hors du plan par défaut (le prix de cession, au 757 des rôles de la sortie). */
+interface Cas { joue: { d: Partial<DonneesDeLaChecklist>; nb: number; mouvements: readonly string[]; contexte?: ContexteDeLaChecklist } }
 /** Pas de cas joué : le filtre se nomme par une fonction prouvée ailleurs, ou rien de rapproché n'est compté. */
 interface Raison { raison: string; prouveePar?: RegExp }
 
@@ -168,6 +183,8 @@ const PREUVES: Readonly<Record<string, Cas | Raison>> = {
       nb: 2, mouvements: ['c1', 'c2'],
     },
   },
+  'prix-de-cession-encaisses': { joue: { d: { categories: [PRIX_DE_CESSION], lignes: [prixEncaisse()], sorties: cession(1000) }, nb: 1, mouvements: ['px'], contexte: AVEC_LE_PRIX } },
+  'prix-de-cession-au-dela': { joue: { d: { categories: [PRIX_DE_CESSION], lignes: [prixEncaisse()], sorties: cession(999.99) }, nb: 1, mouvements: ['px'], contexte: AVEC_LE_PRIX } },
   // Statuts mêlés : deux débits hors du commun, l'un rapproché, l'autre ignoré, parmi trente à traiter.
   'montants-inhabituels': {
     joue: {
@@ -217,7 +234,7 @@ describe('chaque point qui mène à Banque l’ouvre sur ce qu’il compte (VUE-
     if (!('joue' in preuve)) continue
     it(`« ${id} » : le filtre et l’exercice du bouton montrent chaque mouvement compté`, () => {
       const d = donnees(preuve.joue.d)
-      const point = pointsDeLaChecklist(d, CONTEXTE).tousLesPointsATraiter.find((p) => p.id === id)
+      const point = pointsDeLaChecklist(d, preuve.joue.contexte ?? CONTEXTE).tousLesPointsATraiter.find((p) => p.id === id)
       expect(point?.cible).toBe('banque')
       expect(point?.nb, 'le cas compte ce qu’il dit').toBe(preuve.joue.nb)
       const filtre = filtreOuvert(point!)

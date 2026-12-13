@@ -40,6 +40,17 @@ describe('la carte de concordance', () => {
     expect(texte()).toContain('la 2035 qui fait foi est celle qui a été validée')
   })
 
+  it('dit le prix d’une cession rangé à part sous son mouvement, et rien sans lui (CONC-SORTIE-Q1 (A))', () => {
+    render(<ConcordanceCard comptesPartages={[]} lectureIncomplete={null} ouverture={null} figePar={null} plan={PLAN_PAR_DEFAUT}
+      concordance={concordance({ prixDitsAPart: [{ cle: 'mouvement:l-prix', ligneId: 'l-prix', libelle: 'Crédit du relevé du 10/06/2026', date: '2026-06-10', effet: 1200 }] })} />)
+    expect(texte()).toContain('Crédit du relevé du 10/06/2026 (10/06/2026) : 1 200,00 €. Le prix d’une cession encaissé au relevé, rangé en « prix de cession encaissé »')
+    expect(texte()).toContain('Ce n’est pas un écart')
+  })
+  it('sans prix rangé à part, la carte d’hier', () => {
+    render(<ConcordanceCard concordance={concordance({ prixDitsAPart: [] })} comptesPartages={[]} lectureIncomplete={null} ouverture={null}
+      figePar={null} plan={PLAN_PAR_DEFAUT} />)
+    expect(texte()).not.toContain('prix de cession encaissé')
+  })
   it('un exercice ouvert qui concorde ne parle pas de recalcul', () => {
     render(<ConcordanceCard concordance={concordance()} comptesPartages={[]} lectureIncomplete={null} ouverture={null}
       figePar={null} plan={PLAN_PAR_DEFAUT} />)

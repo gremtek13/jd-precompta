@@ -75,3 +75,53 @@ describe('le point des dotations et les sorties du registre (SORTIE6)', () => {
     expect(pointDesDotations({ etat: 'lues', sorties: [] })).toMatchObject({ nb: 1, detail: 'Exercice : 2026.' })
   })
 })
+
+// LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ (CONC-SORTIE-Q1 (A), 13/12/2026 ; lib/prixDeCessionEncaisse.ts) : la Vue d'ensemble le
+// dit sous ses mots, une attention rangé à part, une erreur au-delà des prix de l'exercice, et sa catégorie sans poste ne réclame
+// pas de poste — « Compléter le poste 2035 » le compterait deux fois. Sans classement, la liste d'hier.
+describe('le prix de cession encaissé au relevé, dans la Vue d’ensemble (CONC-SORTIE-Q1 (A))', () => {
+  const PLAN = { ...PLAN_PAR_DEFAUT, valeur_des_immobilisations_cedees: '657000', produits_des_cessions: '757000', creances_sur_cessions: '462000' }
+  const PRIX_SANS_POSTE = { id: 'c-prix', dossier_id: ordinateur.dossier_id, code: 'prix', libelle: 'Prix de cession', ordre: 50, compte_comptable: '757000', poste_2035: null }
+  const credit = (montant: number) => ({
+    id: 'l-prix', dossier_id: ordinateur.dossier_id, compte_bancaire_id: 'cb', date: '2026-07-10', libelle: 'VIR ACHETEUR', montant,
+    statut: 'rapprochee' as const, piece_id: null, cotisation_id: null, categorie_id: 'c-prix', taux_tva: null, prelevement_personnel: false,
+    source_fichier: null, libelle_brut: null, emprunt_id: null, emprunt_echeance: null, emprunt_interets: null, emprunt_assurance: null,
+    ventilee: false, reglement_groupe: false, compte_bilan: null, declaration_tva_id: null, id_externe: null, created_at: '2026-07-11T09:00:00Z',
+    encaissements_de_factures: false,
+  })
+  const points = (montant: number, sorties: SortiesDuRegistre | null, o: Partial<ContexteDeLaChecklist> = {}) => {
+    const tous = pointsDeLaChecklist({ ...donnees(sorties), lignes: [credit(montant)], categories: [PRIX_SANS_POSTE] },
+      { ...CONTEXTE, modele: { ...CONTEXTE.modele, plan: PLAN }, ...o }).tousLesPointsATraiter
+    const point = (id: string) => tous.find((p) => p.id === id)
+    return { encaisses: point('prix-de-cession-encaisses'), auDela: point('prix-de-cession-au-dela'), postes: point('postes-manquants')?.nb }
+  }
+
+  it('dans le total des prix de l’exercice : une attention qui le range à part, et aucun poste réclamé', () => {
+    const r = points(500, LUES)
+    expect(r.encaisses).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', exercice: 2026,
+      label: 'mouvement du relevé rangé en « prix de cession encaissé » — ni recette ni exclusion de la 2035, la plus ou moins-value de la sortie le porte (CB ou CK)',
+      detail: '2026 : 500,00 € encaissés au 757000, pour 500,00 € de prix des cessions et des mises au rebut de l’exercice. Dans Banque, filtre « Rapprochés ».',
+    })
+    expect(r.auDela?.nb).toBe(0)
+    expect(r.postes).toBe(0)
+  })
+
+  it('au-delà : une erreur qui dit de combien, et toujours aucun poste réclamé', () => {
+    const r = points(600, LUES)
+    expect(r.auDela).toMatchObject({ nb: 1, severite: 'erreur', cible: 'banque', exercice: 2026 })
+    expect(r.auDela?.detail).toMatch(/600,00 € encaissés, 100,00 € de trop, pour 500,00 € de prix/)
+    expect(r.encaisses?.nb).toBe(0)
+    expect(r.postes).toBe(0)
+  })
+
+  it('sans classement — sorties illisibles ou absentes, engagement — la liste d’hier ; un exercice validé ne se dit plus', () => {
+    for (const [sorties, o] of [[null, {}], [SORTIES_ABSENTES, {}], [LUES, { modele: { ...CONTEXTE.modele, mode: 'engagement' as const, plan: PLAN } }]] as const) {
+      const r = points(500, sorties, o)
+      expect([r.encaisses?.nb, r.auDela?.nb, r.postes], JSON.stringify(sorties)).toEqual([0, 0, 1])
+    }
+    // Validé, le classement de 2026 couvre encore son mouvement : sa catégorie ne réclame toujours pas de poste.
+    const valide = points(500, LUES, { anneesValidees: [2026], frontiere: '2026-12-31' })
+    expect([valide.encaisses?.nb, valide.auDela?.nb, valide.postes]).toEqual([0, 0, 0])
+  })
+})
