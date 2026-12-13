@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase } from '../../lib/supabase'
-import { extraireErreurFonction } from '../../lib/invokeErreur'
+import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../../lib/invokeErreur'
+import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { messageErreur } from '../../lib/messageErreur'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import {
@@ -10,7 +11,7 @@ import {
 import { statutPourMouvement } from '../../lib/reglesIgnorees'
 import { importDeLaConnexion, type LectureDesComptes } from '../../lib/importParCompte'
 import type { LigneBancaire, RegleBancaireIgnoree } from '../../lib/types'
-import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
+import { accorder, accorderLeGroupe, forme, formeDuGroupe } from '../../lib/pluriel'
 
 // LA CONNEXION BANCAIRE D'UN DOSSIER (ligne 24 de la feuille de route), en preuve de concept sur le bac à
 // sable d'Enable Banking. Tout passe par la fonction `banque-connexion` : cet écran ne voit jamais ni la
@@ -40,11 +41,14 @@ const APERCU_MAX = 50
 interface Drapeaux { fermeture_impossible: boolean; periode_refusee: boolean }
 const SANS_DRAPEAU: Drapeaux = { fermeture_impossible: false, periode_refusee: false }
 
-type Reponse<T> = { donnees: T; erreur: null; drapeaux: Drapeaux } | { donnees: null; erreur: string; drapeaux: Drapeaux }
+// `sansReponse` : la requête est partie et rien n'est revenu (connexion coupée) — la fonction a pu agir ; l'écran relit alors ce
+// qu'elle a pu changer, au lieu de rester sur l'état d'avant (relecture adverse du lot 5, 13/12/2026).
+type Reponse<T> = { donnees: T; erreur: null; drapeaux: Drapeaux; sansReponse: false }
+  | { donnees: null; erreur: string; drapeaux: Drapeaux; sansReponse: boolean }
 
 async function appeler<T>(corps: Record<string, unknown>, repli: string): Promise<Reponse<T>> {
   const { data, error } = await supabase.functions.invoke<T>('banque-connexion', { body: corps })
-  if (!error && data) return { donnees: data, erreur: null, drapeaux: SANS_DRAPEAU }
+  if (!error && data) return { donnees: data, erreur: null, drapeaux: SANS_DRAPEAU, sansReponse: false }
   // Le corps d'une réponse ne se lit qu'UNE fois : une COPIE pour les drapeaux, et l'original à
   // `extraireErreurFonction`, qui en tire la phrase — `invoke()` lève avant d'avoir lu le corps, et seul
   // `error.context` la porte (voir lib/invokeErreur.ts).
@@ -63,7 +67,7 @@ async function appeler<T>(corps: Record<string, unknown>, repli: string): Promis
       // Un corps qui n'est pas du JSON (délai de la plateforme) ne porte aucun drapeau.
     }
   }
-  return { donnees: null, erreur, drapeaux }
+  return { donnees: null, erreur, drapeaux, sansReponse: erreur === MOTS_DES_REFUS_DES_FONCTIONS.reseau }
 }
 
 const cleBanque = (b: Pick<BanqueProposee, 'nom' | 'pays'>) => `${b.pays}|${b.nom}`
@@ -199,7 +203,12 @@ export default function ConnexionBancaireCard({
 
   const choisirCompte = (empreinte: string) => sousVerrou(async () => {
     const r = await appeler<{ ok: true }>({ action: 'choisir_compte', dossierId, empreinte }, "Le compte n'a pas pu être retenu.")
-    if (r.erreur !== null) { setErreur(r.erreur); return }
+    if (r.erreur !== null) {
+      setErreur(r.erreur)
+      // Une réponse perdue : le compte a pu être retenu, la connexion se relit.
+      if (r.sansReponse) await relire()
+      return
+    }
     setChangerDeCompte(false)
     setRecuperation(null)
     await relire()
@@ -236,8 +245,15 @@ export default function ConnexionBancaireCard({
         .upsert(lot, { onConflict: 'dossier_id,id_externe', ignoreDuplicates: true })
         .select('id_externe')
       if (error) {
-        setErreur(`L'import s'est arrêté après ${accorder(ecrits.size, 'mouvement')} (${messageErreur(error, 'refus de la base')}). ` +
-          "Le relancer n'importe pas deux fois le même mouvement.")
+        if (estUneCoupureDuReseau(error)) {
+          // Une réponse perdue : le lot en vol a pu s'écrire. « Arrêté après N » dirait un compte que la base peut contredire.
+          const faits = ecrits.size === 0 ? 'le premier lot est peut-être importé'
+            : `${ecrits.size} ${forme(ecrits.size, 'mouvement')} sur ${aEcrire.length} ${forme(ecrits.size, 'importé')}, et le lot en cours l’est peut-être aussi`
+          setErreur(`${gesteDuCabinetCoupe(error, faits, 'le relevé')} Relancer n'importe pas deux fois le même mouvement.`)
+        } else {
+          setErreur(`L'import s'est arrêté après ${accorder(ecrits.size, 'mouvement')} (${messageErreur(error, 'refus de la base')}). ` +
+            "Le relancer n'importe pas deux fois le même mouvement.")
+        }
         onImported()
         return
       }
@@ -268,6 +284,8 @@ export default function ConnexionBancaireCard({
     if (r.erreur !== null) {
       setErreur(r.erreur)
       setRetraitRefuse(r.drapeaux.fermeture_impossible)
+      // Une réponse perdue : la connexion a pu être retirée, elle se relit (« Retirer » ne reste pas offert sur une connexion partie).
+      if (r.sansReponse) await relire()
       return
     }
     setRetraitRefuse(false)

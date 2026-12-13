@@ -36,6 +36,8 @@ const faux = vi.hoisted(() => ({
   // NOTHING`, et ne les rend pas.
   dejaEnBase: new Set<string>(),
   erreurUpsert: null as string | null,
+  // Le rang (à partir de 1) du premier lot refusé quand `erreurUpsert` est posée.
+  erreurAPartirDuLot: 1,
   upsertEnAttente: false,
   resoudreUpsert: null as null | (() => void),
 }))
@@ -62,7 +64,7 @@ vi.mock('../../lib/supabase', () => ({
           select: (colonnes: string) => {
             faux.upserts.push({ lot, options, colonnes })
             const repondre = () => {
-              if (faux.erreurUpsert) return { data: null, error: { message: faux.erreurUpsert } }
+              if (faux.erreurUpsert && faux.upserts.length >= faux.erreurAPartirDuLot) return { data: null, error: { message: faux.erreurUpsert } }
               const ecrits = lot.filter((l) => !faux.dejaEnBase.has(String(l.id_externe)))
               for (const l of ecrits) faux.dejaEnBase.add(String(l.id_externe))
               return { data: ecrits.map((l) => ({ id_externe: l.id_externe })), error: null }
@@ -127,6 +129,7 @@ beforeEach(() => {
   faux.upserts = []
   faux.dejaEnBase = new Set()
   faux.erreurUpsert = null
+  faux.erreurAPartirDuLot = 1
   faux.upsertEnAttente = false
   faux.resoudreUpsert = null
   etat = { configuree: true, connexion: null }
@@ -475,6 +478,38 @@ describe('abandonner et retirer', () => {
     expect(bouton('Connecter une banque')).toBeTruthy()
   })
 
+  // UNE RÉPONSE PERDUE NE LAISSE PAS L'ÉCRAN SUR L'ÉTAT D'AVANT (relecture adverse du lot 5, 13/12/2026) : le retrait a pu aboutir ;
+  // la carte montrait encore la connexion, sous la phrase de la coupure, et « Retirer la connexion » restait offert.
+  it('un retrait dont la réponse se perd relit la connexion : retirée, la carte le montre', async () => {
+    etat.connexion = connexion()
+    faux.reponses.retirer = () => {
+      // Le serveur a retiré la connexion ; seule la réponse s'est perdue.
+      etat = { configuree: true, connexion: null }
+      return { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } }
+    }
+    monter()
+    const cible = await screen.findByRole('button', { name: 'Retirer la connexion' })
+    await act(async () => { cible.click() })
+    expect(screen.getByText(/La connexion à internet s’est coupée/)).toBeTruthy()
+    expect(bouton('Connecter une banque')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Retirer la connexion' })).toBeNull()
+    expect(actions()).toEqual(['statut', 'retirer', 'statut'])
+  })
+
+  it('un choix de compte dont la réponse se perd relit la connexion : le compte retenu se montre', async () => {
+    etat.connexion = connexion({ compte_empreinte: null })
+    faux.reponses.choisir_compte = () => {
+      etat = { configuree: true, connexion: connexion() }
+      return { data: null, error: { name: 'FunctionsFetchError', message: 'Failed to send a request to the Edge Function' } }
+    }
+    monter()
+    const choisir = await screen.findByRole('button', { name: 'Choisir ce compte' })
+    await act(async () => { choisir.click() })
+    expect(screen.getByText(/La connexion à internet s’est coupée/)).toBeTruthy()
+    expect(bouton('Récupérer les mouvements')).toBeTruthy()
+    expect(actions()).toEqual(['statut', 'choisir_compte', 'statut'])
+  })
+
   it('un retrait refusé par la base ne se force pas', async () => {
     etat.connexion = connexion()
     faux.reponses.retirer = refus({ error: "La connexion n'a pas pu être retirée (refus)." }, 500)
@@ -760,6 +795,34 @@ describe('récupérer, puis importer', () => {
     await act(async () => { bouton('Importer 1 mouvement').click() })
     expect(screen.getByText(/L'import s'est arrêté après 0 mouvement \(new row violates row-level security policy\)/)).toBeTruthy()
     expect(onImported).toHaveBeenCalledTimes(1)
+  })
+
+  // UNE CONNEXION COUPÉE EN COURS D'IMPORT (relecture adverse du lot 5, 13/12/2026) : « s'est arrêté après 0 mouvement » affirmait un
+  // compte que la base contredit si le lot en vol a abouti sans que sa réponse revienne. La phrase dit « N sur M, le lot en cours
+  // l'est peut-être », et le relevé est relu ; rien n'est annoncé en anglais.
+  it('une réponse perdue en cours d’import dit N sur M, que le lot en cours l’est peut-être, et fait relire le relevé', async () => {
+    etat.connexion = connexion()
+    faux.erreurUpsert = 'TypeError: Load failed'
+    const { onImported } = monter()
+    await recupererAvec(recuperation())
+    await act(async () => { bouton('Importer 1 mouvement').click() })
+    const phrase = screen.getByText(/s’est coupée avant la réponse/)
+    expect(phrase.textContent).not.toMatch(/Load failed|s'est arrêté après 0 mouvement/)
+    expect(phrase.textContent).toMatch(/le premier lot est peut-être importé/)
+    expect(phrase.textContent).toMatch(/Relisez le relevé/)
+    expect(onImported).toHaveBeenCalledTimes(1)
+  })
+
+  it('une réponse perdue au second lot dit combien de mouvements sont importés sur le total', async () => {
+    etat.connexion = connexion()
+    faux.erreurUpsert = 'TypeError: Load failed'
+    faux.erreurAPartirDuLot = 2
+    const nombreux = Array.from({ length: 501 }, (_, i) => mouvement({ id_externe: `eb:r:${i}`, date: '2026-09-10', montant: -1 - i }))
+    monter()
+    await recupererAvec(recuperation({ mouvements: nombreux }))
+    await act(async () => { bouton(/^Importer 501 mouvements/).click() })
+    expect(screen.getByText(/s’est coupée avant la réponse/).textContent)
+      .toMatch(/500 mouvements sur 501 importés, et le lot en cours l’est peut-être aussi/)
   })
 
   it('ce qui a été écarté se dit', async () => {

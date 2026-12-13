@@ -1,5 +1,5 @@
 import { phraseDuModuleFerme, phraseDuModuleIllisible } from '../lib/moduleFerme'
-import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { MemoryRouter, Route, Routes } from 'react-router-dom'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import Layout from '../components/Layout'
@@ -1111,6 +1111,22 @@ describe('Page d’un dossier — la profession détectée retient la version du
     expect(faux.dossiers.d1.code_naf).toBeUndefined()
     expect(screen.getByText('Version du dossier : 2026-11-29T09:00:00Z')).toBeTruthy()
     alerte.mockRestore()
+  })
+
+  // UNE RÉPONSE PERDUE N'EST PAS UN ÉCHEC (relecture adverse du lot 5, 13/12/2026) : la profession a pu s'écrire sans que la réponse
+  // revienne ; la page gardait l'ancienne version du dossier, et le geste suivant d'un autre onglet se serait refusé « changé depuis ».
+  it('une réponse perdue : la coupure se dit sans anglais, et le dossier se relit (la profession écrite se montre)', async () => {
+    faux.dossiers.d1 = { ...faux.dossiers.d1, updated_at: '2026-11-29T08:00:00Z' }
+    await afficher('/dossiers/d1/tva')
+    // La base a écrit ; seule la réponse se perd.
+    faux.dossiers.d1 = { ...faux.dossiers.d1, code_naf: '86.23Z', libelle_naf: 'Pratique dentaire', updated_at: '2026-11-30T10:00:05Z' }
+    faux.erreurMaj = { message: 'TypeError: Load failed' }
+    await act(async () => { fireEvent.click(detecter()) })
+    const echec = screen.getByTestId('echec-de-la-detection').textContent ?? ''
+    expect(echec).not.toMatch(/Load failed/)
+    expect(echec).toMatch(/s’est coupée avant la réponse/)
+    await waitFor(() => expect(screen.getByText('Version du dossier : 2026-11-30T10:00:05Z')).toBeTruthy())
+    expect(screen.getByText('Pratique dentaire')).toBeTruthy()
   })
 
   it('l’annuaire ne rend rien : rien d’écrit, la page le dit à côté du bouton et renvoie à la saisie du code ; un nouvel essai l’efface', async () => {

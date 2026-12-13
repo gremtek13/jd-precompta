@@ -25,6 +25,7 @@ import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { anneeDe, aujourdHuiAParis } from '../lib/format'
 import { lireTout } from '../lib/lectureComplete'
 import { messageErreur } from '../lib/messageErreur'
+import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { reglageDesVentes } from '../lib/sourceDeLaVente'
 import { retenirLaVersionLue } from '../lib/versionLue'
 import { LIGNE_ECRITE_ET_SA_VERSION, colonnesRetenues, versionRendue } from '../lib/versionTenueParLaBase'
@@ -392,6 +393,9 @@ function PageDuDossier() {
       const version = versionRendue(ecrit)
       if (error) {
         dire(messageErreur(error, 'La profession n’a pas pu être enregistrée.'))
+        // Une réponse perdue : la profession a pu s'écrire (et la version du dossier changer) ; la page se relit, sinon elle
+        // gardait la version d'avant et le geste suivant d'un autre onglet se refusait « changé depuis ».
+        if (estUneCoupureDuReseau(error)) relireLeDossier()
         return
       }
       if (!ecrit) {

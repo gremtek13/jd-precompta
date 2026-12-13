@@ -275,8 +275,10 @@ const CATEGORIES_AUTOMATIQUES: Record<CategorieAutomatique, { nombre: number; ra
     // 5 depuis que `PiecesTab.appliquerSuggestions` porte le sien (relecture adverse des gestes d'une pièce, 12/12/2026 : relâché
     // après la relecture, un second lot ne dit plus « n’a pas reçu sa catégorie » de pièces qui l'ont reçue). 4 depuis que
     // `DocumentsTab.changerCategorie` porte le sien (relecture adverse de l'onglet Documents administratifs, 12/12/2026 : il retient
-    // la catégorie lue, et le second choix du même rendu disait « changée depuis la lecture », établi par son test d'écran).
-    nombre: 4,
+    // la catégorie lue, et le second choix du même rendu disait « changée depuis la lecture », établi par son test d'écran). 3 depuis que
+    // `CategoriserTiersModal.appliquer` porte le sien (relecture adverse du lot 5, 13/12/2026 : deux clics du même rendu lançaient deux
+    // lots, et le second disait « n’a pas reçu sa catégorie » de pièces que le premier venait de ranger, établi par son test d'écran).
+    nombre: 3,
     raison: 'Ne fait que des `update` par clé et des `upsert` à clé déclarée (`onConflict`), ou une porte déclarée '
       + 'comme telle : deux envois du même rendu écrivent la même valeur, calculée dans la même fermeture.',
   },
