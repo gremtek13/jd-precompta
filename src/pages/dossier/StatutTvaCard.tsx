@@ -313,6 +313,10 @@ export default function StatutTvaCard({
             <p className="alerte-tva" style={{ margin: '10px 0 0' }}>
               Le dossier ne récupérera plus la TVA qu’il paie : ses pièces seront retenues TVA comprise, et cet onglet ne
               préparera plus de déclaration.
+              {/* TVA-CONFIRM-Q1 (A), 14/12/2026 : le seul effet que l'avis taisait. Rien ne s'efface en base : l'onglet ne montre plus
+                  l'historique tant que le dossier n'est pas redevable. */}
+              {' '}L’historique des déclarations déjà enregistrées ne s’affichera plus dans cet onglet : elles restent dans le
+              dossier, et reparaissent si le dossier redevient redevable.
             </p>
           )}
           {avisCaisse && (
