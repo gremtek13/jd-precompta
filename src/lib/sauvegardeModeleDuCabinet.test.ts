@@ -18,7 +18,7 @@ import {
 // LE MODÈLE DE PLAN DU CABINET AU PLAN DE SAUVEGARDE (ligne 43, PC5). Sa migration, `modele_de_plan_du_cabinet`, est
 // préparée, pas appliquée : tant que l'export ne la porte pas, le plan effectif ne doit RIEN dire de la table — une
 // sauvegarde lirait une table absente —, et le plan PRÉVU doit déjà être juste, pour que lever `MODELE_DU_CABINET_PREVU`
-// suffise le jour venu. Une table de niveau cabinet : hors de l'export d'un dossier (l'export d'un cabinet la porte).
+// suffise le jour venu. Une table de niveau cabinet : hors de l'export d'un dossier.
 
 const TABLE = 'plan_comptable_cabinet'
 const MIGRATION = readFileSync(

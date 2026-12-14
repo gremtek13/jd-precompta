@@ -257,7 +257,7 @@ describe('le format 2 : les logos des factures dans le fichier', () => {
 describe('nom du fichier', () => {
   it('porte le dossier et le jour', () => {
     // `slugify` retire les accents et la ponctuation mais garde la casse — même convention que les
-    // sous-dossiers d'un export de cabinet, pour qu'un répertoire de sauvegardes se lise d'un coup.
+    // noms des autres fichiers de l'application, pour qu'un répertoire de sauvegardes se lise d'un coup.
     expect(nomFichierSauvegarde(manifeste())).toMatch(/^sauvegarde_Cabinet_Martin_\d{4}-\d{2}-\d{2}\.json$/)
   })
 

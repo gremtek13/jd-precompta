@@ -1,5 +1,5 @@
 // LE TÉLÉCHARGEMENT D'UN FICHIER TIRÉ PAR L'APPLICATION, écrit une fois (12/12/2026, relecture de l'onglet Écritures). Neuf
-// copies d'un même geste vivaient dans les écrans et les modules — le FEC, la sauvegarde, l'export du cabinet, l'export vers un
+// copies d'un même geste vivaient dans les écrans et les modules — le FEC, la sauvegarde, l'export vers un
 // logiciel, le paquet d'archive, la 2035 et la 2035-SD, la lettre de mission, la copie des fichiers —, et la plupart révoquaient
 // l'adresse locale juste après `a.click()`. Le clic ne fait que DEMANDER le téléchargement : Safari sur iPhone, où le cabinet suit
 // l'application, lit l'adresse après coup, et une adresse déjà révoquée y annule le fichier sans rien dire.

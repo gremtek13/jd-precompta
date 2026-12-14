@@ -9,8 +9,8 @@ import { lireTout } from './lectureComplete'
 //
 // La règle est écrite depuis le portage : « Le tri doit être TOTAL. `date` n'est pas unique : sans
 // clé de départage (`.order('id')`), deux tranches se recouvrent ou sautent des lignes, et rien ne
-// le signale. » Elle est répétée dans trois commentaires de production (`lectureComplete.ts`,
-// `exportCabinet.ts`, `agent-comptable`). Elle n'était gardée NULLE PART.
+// le signale. » Elle est répétée dans deux commentaires de production (`lectureComplete.ts`,
+// `agent-comptable`). Elle n'était gardée NULLE PART.
 //
 // Ce qui la rend différente de tout ce que ce dépôt garde déjà : `lireTout` reçoit une FERMETURE.
 // Il ne voit pas la requête, donc il ne peut pas exiger le tri — la règle vit entièrement dans les
