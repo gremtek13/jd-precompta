@@ -1,20 +1,23 @@
+import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { definitionsSql, fichiersDuSchema, fichiersPrepares, indiceSql, migrationRangee } from '../test/schema'
+import { definitionsSql, derniereDefinitionSql, fichiersDuSchema, fichiersPrepares, indiceSql, migrationRangee } from '../test/schema'
 import {
   REFUS_DE_LA_VERSION, VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue,
 } from './versionLueDesFiches'
 
 // L'ENREGISTREMENT D'UN ARTICLE OU D'UN CONTACT REFUSÉ QUAND LA FICHE A CHANGÉ DEPUIS SA LECTURE (VERSART-Q1 (A), la n° 47,
-// préparée le 14/12/2026, pas appliquée) : la règle du module, puis ses mots et leur place confrontés au texte de la migration,
-// à son essai, à son retour et au tableau du banc. La base elle-même se juge par supabase/essais/versionLueDesArticlesEtDesContacts.sql,
-// sur une réplique (ses mutations y mordent ; `outils/preparees/banc.py seules 47`). Données FICTIVES.
+// préparée le 14/12/2026, appliquée par l'outil le même jour sur l'accord du cabinet, VERSART-migration (A), 320) : la règle du
+// module, puis ses mots et leur place confrontés au texte de la migration, rangée dans l'export, à son essai, à son retour, et au
+// tableau du banc qu'elle a quitté. La base elle-même se juge par supabase/essais/versionLueDesArticlesEtDesContacts.sql, sur une
+// réplique comme en production (ses mutations y mordent). Données FICTIVES.
 
 const NOM = 'version_lue_des_articles_et_des_contacts'
-const VERSION = '20261214150000'
+// La version de sa ligne d'historique, que l'outil a datée : le fichier, préparé sous `20261214150000`, s'est renommé à elle.
+const VERSION = '20261214153014'
 const RETOUR = `supabase/preparees/retour/20261214150100_retour_${NOM}.sql`
 const ESSAI = 'supabase/essais/versionLueDesArticlesEtDesContacts.sql'
-// Le texte de la migration, où qu'il soit : préparée aujourd'hui, rangée dans l'export le jour de son application.
+// Le texte de la migration, où qu'il soit : rangé dans l'export depuis son application, préparé avant.
 const MIGRATION = [...fichiersDuSchema(), ...fichiersPrepares()].find((f) => new RegExp(`/\\d{14}_${NOM}\\.sql$`).test(f.chemin))
 const racine = new URL('../../', import.meta.url).pathname
 const lire = (chemin: string) => readFileSync(racine + chemin, 'utf8')
@@ -53,9 +56,9 @@ describe('la saisie qui part', () => {
     expect('version_lue' in avecLaVersionLue(saisie, { modifie_le: undefined }, true)).toBe(false)
   })
 
-  it('le drapeau est baissé tant que la migration n’est pas rangée dans l’export', () => {
+  it('le drapeau suit le rangement de la migration : levé avec elle (320)', () => {
     expect(VERSION_LUE_DES_FICHES_PREVUE).toBe(migrationRangee(NOM))
-    expect(VERSION_LUE_DES_FICHES_PREVUE).toBe(false)
+    expect(VERSION_LUE_DES_FICHES_PREVUE).toBe(true)
   })
 })
 
@@ -90,21 +93,20 @@ describe('le refus reconnu, et ce que l’écran dit', () => {
 })
 
 describe('la migration n° 47, son essai, son retour et le banc disent la même chose', () => {
-  it('préparée, pas rangée ; son retour, son essai et sa ligne au tableau du banc existent', () => {
-    expect(MIGRATION?.chemin).toBe(`supabase/preparees/${VERSION}_${NOM}.sql`)
-    expect(fichiersDuSchema().filter((f) => f.chemin.endsWith(`_${NOM}.sql`))).toEqual([])
+  it('rangée dans l’export (320), une seule fois, à son texte d’hier ; plus préparée ni au tableau du banc ; son retour et son essai restent', () => {
+    expect(MIGRATION?.chemin).toBe(`supabase/schema/${VERSION}_${NOM}.sql`)
+    expect(fichiersDuSchema().filter((f) => f.chemin.endsWith(`_${NOM}.sql`)).map((f) => f.chemin)).toEqual([MIGRATION?.chemin])
+    expect(fichiersPrepares().filter((f) => f.chemin.endsWith(`_${NOM}.sql`))).toEqual([])
+    expect(migrationRangee(NOM)).toBe(true)
+    // Le texte appliqué, à l'octet : l'empreinte du fichier préparé, égale à celle de la ligne d'historique (relevée le 14/12/2026).
+    expect(createHash('md5').update(MIGRATION!.texte).digest('hex')).toBe('d443325316f44675e4243c7ae11314e7')
     expect(existsSync(racine + RETOUR)).toBe(true)
     expect(existsSync(racine + ESSAI)).toBe(true)
     const tableau = JSON.parse(lire('outils/preparees/tableau.json')) as {
       ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string; retour: string; apres: string[]; essais: string[] }[]
     }
-    const ligne = tableau.preparees.find((p) => p.no === '47')
-    expect(ligne?.fichier).toBe(`${VERSION}_${NOM}.sql`)
-    expect(ligne?.retour).toBe(`20261214150100_retour_${NOM}.sql`)
-    expect(ligne?.apres).toEqual([])
-    expect(ligne?.essais.slice(0, 3)).toEqual(['versionLueDesArticlesEtDesContacts', 'articles', 'contacts'])
-    expect(ligne?.essais).toContain('importContacts')
-    expect(tableau.ordre_de_la_chaine).toContain('47')
+    expect(tableau.preparees.filter((p) => p.no === '47' || p.fichier.endsWith(`_${NOM}.sql`))).toEqual([])
+    expect(tableau.ordre_de_la_chaine).not.toContain('47')
   })
 
   it('chaque fonction lève les deux refus du module, une fois chacun, en 22023', () => {
@@ -113,6 +115,14 @@ describe('la migration n° 47, son essai, son retour et le banc disent la même 
       for (const mots of [REFUS_DE_LA_VERSION[genre].changee, REFUS_DE_LA_VERSION[genre].illisible]) {
         expect(texte.split(leve(mots)), `${fonction} : ${mots}`).toHaveLength(2)
       }
+    }
+  })
+
+  it('dans l’export, la dernière définition des deux fonctions est la sienne : celle que la base exécute depuis 320', () => {
+    for (const fonction of ['enregistrer_article', 'enregistrer_contact']) {
+      const sienne = definitionsSql(fonction, [MIGRATION!])
+      expect(sienne, fonction).toHaveLength(1)
+      expect(derniereDefinitionSql(fonction), fonction).toBe(sienne[0].definition)
     }
   })
 

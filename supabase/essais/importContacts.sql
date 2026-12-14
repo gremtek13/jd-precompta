@@ -135,7 +135,7 @@ begin
         $q$select (prosrc ~ '^\s*declare\s(?:(?!\mbegin\M).)*\mbegin\M\s+(?:--[^\n]*\n\s*)*if not public\.gere_les_ventes\(p_dossier_id\) or not exists \(select 1 from public\.dossiers d where d\.id = p_dossier_id\) then\s+raise exception ''Accès refusé à ce dossier\.'' using errcode = ''42501'';')::text
              from pg_proc where oid = 'public.importer_contacts(uuid, jsonb)'::regprocedure$q$,
         'OK', 'true', null),
-      ('0c', 'valeur', 'les champs d''une ligne sont exactement ceux qu''enregistrer_contact lit (hors le lien d''une fiche au dossier de son client, LM3 : un import ne lie rien ; et la version lue d''une modification, VERSART-Q1, préparée 47 : un import ne modifie rien)', 'proprietaire', null,
+      ('0c', 'valeur', 'les champs d''une ligne sont exactement ceux qu''enregistrer_contact lit (hors le lien d''une fiche au dossier de son client, LM3 : un import ne lie rien ; et la version lue d''une modification, VERSART-Q1, la n° 47, en production depuis 320 : un import ne modifie rien)', 'proprietaire', null,
         $q$select (i.champs = e.champs)::text || ' ' || i.champs from
              (select string_agg(x, ',' order by x collate "C") as champs from (select m[1] as x
                 from regexp_matches((regexp_match((select prosrc from pg_proc where oid = 'public.importer_contacts(uuid, jsonb)'::regprocedure),

@@ -163,10 +163,15 @@ describe('les refus du module sont ceux que la base rend', () => {
     const enOctets = [...CHAMPS_D_UNE_LIGNE].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
     expect(liste.split(',')).toEqual(enOctets)
     // Et ceux qu'enregistrer_contact lit dans l'export, au caractère près — hors le lien d'une fiche au dossier de son client
-    // (LM3, en production depuis le 12/11/2026) : un import ne lie rien, comme l'essai le juge (0c).
+    // (LM3, en production depuis le 12/11/2026) : un import ne lie rien, comme l'essai le juge (0c) ; et hors la version lue
+    // d'une modification (VERSART-Q1, la n° 47, en production depuis le 14/12/2026, 320) : un import ne modifie rien, et
+    // `importer_contacts` refuse toute clé qu'elle ne connaît pas, celle-là comprise.
     const lus = new Set([...derniereDefinitionSql('enregistrer_contact').matchAll(/p_contact->>?'(\w+)'/g)].map((m) => m[1]))
+    expect(lus.has('version_lue')).toBe(true)
     lus.delete('dossier_client_id')
+    lus.delete('version_lue')
     expect([...lus].sort()).toEqual([...CHAMPS_D_UNE_LIGNE].sort())
+    expect(CHAMPS_D_UNE_LIGNE).not.toContain('version_lue')
   })
 
   it('la saisie telle qu’elle part (`saisieQuiPart`) ne porte que des champs d’une ligne', () => {

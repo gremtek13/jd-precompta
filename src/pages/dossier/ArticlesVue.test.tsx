@@ -37,7 +37,8 @@ const faux = vi.hoisted(() => ({
   lecturesEnAttente: [] as (() => void)[],
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
-  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47, 320), joué par un accesseur : levé dans le module, baissé ici par défaut —
+  // l'état d'avant, gardé éprouvé tant que son code existe —, levé par les cas de la version lue.
   versionLue: false,
 }))
 
@@ -605,8 +606,8 @@ describe('Articles — « Modifier »', () => {
 })
 
 // VERSART-Q1 (A) : la modification donne la version qu'elle a lue, et la base refuse la fiche changée depuis. Le faux client la
-// juge comme la migration n° 47 (plus haut). Le drapeau est levé cas par cas ; baissé, les cas de « Modifier » ci-dessus gardent la
-// saisie d'hier, sans la clé (leurs paramètres attendus à l'identique).
+// juge comme la migration n° 47, en production depuis 320 (plus haut). Le drapeau, levé dans le module, l'est ici cas par cas ; baissé,
+// l'état d'avant, les cas de « Modifier » ci-dessus gardent la saisie d'hier, sans la clé (leurs paramètres attendus à l'identique).
 describe('Articles — la version lue (VERSART-Q1, sous `VERSION_LUE_DES_FICHES_PREVUE`)', () => {
   // Quelqu'un d'autre (le client) change A3 entre la lecture de la liste et l'enregistrement : son nom, son prix, sa version.
   const changerA3Ailleurs = (o: Record<string, unknown> = {}) => {

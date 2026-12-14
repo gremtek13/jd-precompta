@@ -1,6 +1,7 @@
 // L'ENREGISTREMENT D'UN ARTICLE OU D'UN CONTACT REFUSÉ QUAND LA FICHE A CHANGÉ DEPUIS SA LECTURE (VERSART-Q1 (A), réponse du
 // cabinet du 14/12/2026 : « la base refuse l'enregistrement quand la fiche a changé depuis sa lecture, et l'écran le dit »). La
-// migration n° 47, préparée, pas appliquée : supabase/preparees/20261214150000_version_lue_des_articles_et_des_contacts.sql ; son
+// migration n° 47, appliquée par l'outil le 14/12/2026 sur l'accord du cabinet (VERSART-migration (A), 320) :
+// supabase/schema/20261214153014_version_lue_des_articles_et_des_contacts.sql ; son retour : supabase/preparees/retour/ ; son
 // essai : supabase/essais/versionLueDesArticlesEtDesContacts.sql. Pur : la clé que l'écran ajoute à la saisie d'une MODIFICATION
 // (`version_lue`, la date de la dernière modification qu'il a lue, `modifie_le`), les mots des deux refus de la base, à la lettre,
 // et la phrase que l'écran dit quand il a rouvert la fiche relue — confrontés au texte de la migration et à son essai par
@@ -12,12 +13,14 @@
 // introuvable, retirée, effacée) passent avant elle. Les deux écritures (`articlesEcriture.ts`, `contactsEcriture.ts`) lèvent le
 // message de la base tel quel : l'écran reconnaît le refus à ses mots, jamais au seul code, que d'autres refus partagent.
 
-/** BAISSÉ : la migration n° 47 n'est pas en base. Il se lève dans le commit qui la range dans l'export, le jour de son application ;
- *  avec lui, chaque modification d'un article ou d'un contact (sa fenêtre, la fiche liée au dossier d'un client, le prix d'un
- *  article remis depuis une facture) donne la version qu'elle a lue. Avant la migration, rien ne casserait — la fonction
- *  d'aujourd'hui ignore une clé qu'elle ne lit pas —, mais l'écran promettrait un refus que la base ne dit pas encore. À rebaisser
- *  AVANT de jouer le retour (supabase/preparees/retour/20261214150100_retour_version_lue_des_articles_et_des_contacts.sql). */
-export const VERSION_LUE_DES_FICHES_PREVUE = false
+/** LEVÉ le 14/12/2026, dans le commit qui range la migration n° 47 dans l'export, le jour de son application (320) : chaque
+ *  modification d'un article ou d'un contact (sa fenêtre, la fiche liée au dossier d'un client, le prix d'un article remis depuis
+ *  une facture) donne la version qu'elle a lue, et l'écran dit le refus « … a changé depuis sa lecture » sur la fiche relue. Baissé,
+ *  l'écran part comme hier, sans la clé (la base écrit alors la saisie comme avant la migration) : cet état reste joué par les tests
+ *  d'écran, tant que son code existe. À rebaisser AVANT de jouer le retour
+ *  (supabase/preparees/retour/20261214150100_retour_version_lue_des_articles_et_des_contacts.sql) : levé, l'écran attendrait un
+ *  refus que la base ne dirait plus. */
+export const VERSION_LUE_DES_FICHES_PREVUE: boolean = true
 
 export type GenreDeFiche = 'article' | 'contact'
 

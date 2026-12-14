@@ -33,6 +33,7 @@ import {
 } from './contacts'
 import { FORME_ADRESSE_ELECTRONIQUE, LONGUEUR_CODE_SERVICE } from './mentionsFacture'
 import { REFUS_DE_LA_FICHE_LIEE } from './fichesLiees'
+import { REFUS_DE_LA_VERSION } from './versionLueDesFiches'
 import type { ArticleExoneration, Contact } from './types'
 import { contact } from '../test/contacts'
 import { decouper, lignesInserees } from '../test/essaiSql'
@@ -650,6 +651,14 @@ describe('CONTACTS_EXPORTES dit ce que porte l’export', () => {
   const ficheLieeExportee = readdirSync(new URL('../../supabase/schema/', import.meta.url))
     .some((nom) => /^\d{14}_fiche_liee_au_dossier_du_client\.sql$/.test(nom))
 
+  // VERSART-Q1 (A), la n° 47 (`version_lue_des_articles_et_des_contacts`, en production depuis le 14/12/2026, 320) :
+  // `enregistrer_contact` dit aussi les deux refus de la version lue d'une modification, juste après « effacé » (rang 4 ter), en
+  // 22023 ; ils ne se jugent pas avant le clic (l'écran ne connaît pas la version de la ligne) : versionLueDesFiches.ts les redit,
+  // versionLueDesFiches.test.ts les confronte à la migration et à son essai. Ici, leur place seule, et ils sont écartés du reste.
+  const motsDeLaVersion = [REFUS_DE_LA_VERSION.contact.illisible, REFUS_DE_LA_VERSION.contact.changee]
+  const versionExportee = readdirSync(new URL('../../supabase/schema/', import.meta.url))
+    .some((nom) => /^\d{14}_version_lue_des_articles_et_des_contacts\.sql$/.test(nom))
+
   it('exportée, les fonctions disent les refus du module, dans le même ordre et sous les mêmes codes', () => {
     if (!CONTACTS_EXPORTES) return
     for (const [fonction, liste] of [['enregistrer_contact', REFUS_ENREGISTREMENT_CONTACT], ['retirer_contact', REFUS_RETRAIT_CONTACT],
@@ -657,8 +666,17 @@ describe('CONTACTS_EXPORTES dit ce que porte l’export', () => {
       const messages = messagesSql(derniereDefinitionSql(fonction))
       const codes = codesSql(derniereDefinitionSql(fonction))
       expect(codes.length, fonction).toBe(messages.length)
-      const duContact = messages.map((m) => fonction !== 'enregistrer_contact' || !motsDeLaFicheLiee.has(m))
-      expect(duContact.filter((x) => !x).length, fonction).toBe(fonction === 'enregistrer_contact' && ficheLieeExportee ? 6 : 0)
+      if (fonction === 'enregistrer_contact' && versionExportee) {
+        const apresEfface = messages.indexOf(REFUS_ENREGISTREMENT_CONTACT.find((r) => r.cle === 'efface')!.modele) + 1
+        expect(apresEfface).toBe(4)
+        expect(messages.slice(apresEfface, apresEfface + 2)).toEqual(motsDeLaVersion)
+        expect(codes.slice(apresEfface, apresEfface + 2)).toEqual(['22023', '22023'])
+      }
+      const deLaVersion = messages.map((m) => fonction === 'enregistrer_contact' && motsDeLaVersion.includes(m))
+      expect(deLaVersion.filter((x) => x).length, fonction).toBe(fonction === 'enregistrer_contact' && versionExportee ? 2 : 0)
+      const duContact = messages.map((m, i) => !deLaVersion[i] && (fonction !== 'enregistrer_contact' || !motsDeLaFicheLiee.has(m)))
+      expect(duContact.filter((x) => !x).length, fonction)
+        .toBe(fonction === 'enregistrer_contact' ? (ficheLieeExportee ? 6 : 0) + (versionExportee ? 2 : 0) : 0)
       expect(messages.filter((_, i) => duContact[i]), fonction).toEqual(liste.map((r) => r.modele))
       expect(codes.filter((_, i) => duContact[i]), fonction).toEqual(liste.map((r) => r.code))
     }
@@ -724,10 +742,11 @@ describe('CONTACTS_EXPORTES dit ce que porte l’export', () => {
       expect(texte).toContain(`revoke execute on function public.${fonction} from public, anon;`)
       expect(texte).toContain(`grant execute on function public.${fonction} to authenticated;`)
     }
-    // L'accès des quatre gestes est celui des ventes, avant toute autre chose.
+    // L'accès des quatre gestes est celui des ventes, avant toute autre chose. Le corps s'ouvre par `$$`, ou par `$function$`
+    // depuis que la n° 47 (320) recopie `enregistrer_contact` de `pg_get_functiondef`.
     for (const fonction of FONCTIONS) {
       expect(derniereDefinitionSql(fonction), fonction)
-        .toMatch(/\$\$\ndeclare[\s\S]*?\nbegin\n {2}if not public\.gere_les_ventes\(p_dossier_id\) or not exists/)
+        .toMatch(/\$(?:function)?\$\ndeclare[\s\S]*?\nbegin\n {2}if not public\.gere_les_ventes\(p_dossier_id\) or not exists/)
     }
     // Rien n'y retire quoi que ce soit : `apply_migration` la prend sans demander de confirmation.
     const instructions = texte.split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n')

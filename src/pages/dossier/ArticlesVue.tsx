@@ -43,8 +43,8 @@ import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phr
 // la fenêtre se ferme ; absente, elle reste et la saisie se refait ; non tranchée (liste lue en partie), elle se ferme aussi, et la
 // phrase « peut-être enregistré » se dit hors d'elle, sur une liste qui n'offre plus aucun geste.
 //
-// UN ARTICLE CHANGÉ DEPUIS SA LECTURE (VERSART-Q1 (A), derrière `VERSION_LUE_DES_FICHES_PREVUE`, baissé tant que la migration
-// n° 47 n'est pas en base) : la modification donne la version qu'elle a lue, et la base refuse la fiche que quelqu'un a changée
+// UN ARTICLE CHANGÉ DEPUIS SA LECTURE (VERSART-Q1 (A), derrière `VERSION_LUE_DES_FICHES_PREVUE`, levé avec la migration n° 47,
+// en production depuis 320) : la modification donne la version qu'elle a lue, et la base refuse la fiche que quelqu'un a changée
 // depuis — sinon l'enregistrement de la fiche entière effaçait ce changement en silence. Sur ce refus, la fenêtre se rouvre sur
 // l'article relu (sa clé suit la version), et la phrase dit d'y reporter la modification ; relu absent ou retiré, elle se ferme.
 type QuiRegarde = { espace: 'cabinet'; acces: AccesDuDossier } | { espace: 'client' }

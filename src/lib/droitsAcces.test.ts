@@ -1320,9 +1320,10 @@ describe('ce que disent les cases, confronté à l’export', () => {
         .toBe(true)
     }
     for (const fonction of Object.values(GESTES_AVEC_CONTACTS).flat()) {
-      // Le PREMIER `begin` du corps, sans rien entre lui et le contrôle d'accès.
+      // Le PREMIER `begin` du corps, sans rien entre lui et le contrôle d'accès. Le corps s'ouvre par `$$`, ou par `$function$`
+      // depuis que la n° 47 (320) recopie `enregistrer_contact` de `pg_get_functiondef`.
       expect(derniereDefinitionSql(fonction), fonction)
-        .toMatch(/\$\$\s*(declare\s(?:(?!\bbegin\b)[\s\S])*)?\bbegin\s+if not public\.gere_les_ventes\(p_dossier_id\) or not exists/)
+        .toMatch(/\$(?:function)?\$\s*(declare\s(?:(?!\bbegin\b)[\s\S])*)?\bbegin\s+if not public\.gere_les_ventes\(p_dossier_id\) or not exists/)
     }
   })
 })

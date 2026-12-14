@@ -669,7 +669,11 @@ describe('les essais de la base, rejoués en production', () => {
     // 44, 316 et 317, collées par le cabinet) ; aucun ne cherche un semis ni le super-utilisateur, ils se jouent comme des essais
     // de la production : sur une copie de la réplique portée à 317, `dateDEmissionExigee` 19 vérifications et 8 mutations sur 8,
     // `factureDejaPayee` 18 et 8 sur 8 ; SÛRS au banc du leurre.
-    expect(cas.length).toBe(23)
+    // Vingt-deux le même jour : `versionLueDesArticlesEtDesContacts` sorti, sa migration en production (la 47, 320, par l'outil) ;
+    // il ne cherche ni un semis ni le super-utilisateur, et se joue comme un essai de la production : sur une copie de la réplique
+    // portée à 320, 26 contrôles et 15 mutations sur 15 qui mordent, sa ligne « 00 » disant la migration présente ; SÛR au banc du
+    // leurre, comme `importContacts`, dont un libellé change le même jour.
+    expect(cas.length).toBe(22)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
