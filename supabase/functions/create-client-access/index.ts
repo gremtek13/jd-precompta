@@ -52,6 +52,22 @@ const corsHeaders = {
 const REFUS_ACCES_DOSSIER_DU_CABINET =
   "Le dossier du cabinet ne reçoit aucun accès client : il porte les honoraires de tous les clients du cabinet."
 
+// LE COMPTE ENTRÉ DANS UNE ÉQUIPE PENDANT L'OUVERTURE DE SON ACCÈS (ACCEQ-Q3 (A), 14/12/2026). La migration préparée n° 46
+// (`acces_client_hors_de_l_equipe`) refuse en base, en 23514 et à ses mots, l'accès client du compte d'une équipe ou d'un
+// super-administrateur. La fonction le refuse déjà avant d'écrire (compteDeCabinetOuSuperAdmin) ; seule une course — le compte
+// entré dans l'équipe entre cette lecture et l'insertion — atteint la garde, et rendait 500. Reconnu à son code ET à ses mots
+// (`estLeRefusDUnCompteDEquipe` de src/lib/accesClientHorsDeLEquipe.ts : `memberships` porte d'autres gardes en 23514), il se
+// dit en 409 par la phrase de la voie normale. BAISSÉE tant que la n° 46 n'est pas en base, levée au redéploiement qui suit son
+// application (accesClientHorsDeLEquipeHttp.test.ts la tient égale à ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU) ; baissée, la fonction
+// répond comme hier.
+const ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE = false
+/** Les mots de la garde de la n° 46, que redit `REFUS_D_UN_COMPTE_D_EQUIPE` (src/lib/accesClientHorsDeLEquipe.ts). */
+const REFUS_D_UN_COMPTE_D_EQUIPE =
+  "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application."
+/** Ce que dit la fonction, sur la voie normale comme après la garde. */
+const REFUS_D_UN_COMPTE_D_EQUIPE_A_L_ECRAN =
+  "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail."
+
 function json(body: unknown, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -523,9 +539,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Ce compte n'a pas pu être vérifié avant son rattachement : rien n'a été écrit. Réessayez dans un instant." }, 500)
     }
     if (particulier) {
-      return json({
-        error: "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application, et rien n'y a été changé. Demandez à cette personne d'utiliser une autre adresse e-mail.",
-      }, 409)
+      return json({ error: REFUS_D_UN_COMPTE_D_EQUIPE_A_L_ECRAN }, 409)
     }
     // Repris TEL QU'IL EST, mot de passe compris (voir l'en-tête) : aucune écriture sur le compte, ni
     // ici ni plus bas. Jusqu'au 10/10/2026 le mot de passe saisi s'y posait à cet endroit, avant
@@ -554,6 +568,10 @@ Deno.serve(async (req: Request) => {
     // La garde de la base, si le dossier a été désigné entre la lecture ci-dessus et l'insertion : ses mots, en 409.
     if (membershipError.code === "23514" && membershipError.message === REFUS_ACCES_DOSSIER_DU_CABINET) {
       return json({ error: REFUS_ACCES_DOSSIER_DU_CABINET + compteReste }, 409)
+    }
+    // La garde de la n° 46, si le compte est entré dans une équipe après la vérification ci-dessus (ACCEQ-Q3 (A)) : 409.
+    if (ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE && membershipError.code === "23514" && membershipError.message === REFUS_D_UN_COMPTE_D_EQUIPE) {
+      return json({ error: REFUS_D_UN_COMPTE_D_EQUIPE_A_L_ECRAN + compteReste }, 409)
     }
     if (compte === "cree") {
       return json({ error: `L'accès n'a pas pu être écrit (code ${codeDe(membershipError)}) : le compte créé par cette demande se retire.${compteReste}` }, 500)

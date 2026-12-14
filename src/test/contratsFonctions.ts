@@ -5,6 +5,7 @@ import {
 } from '../lib/creationDesComptes'
 import { refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import { REFUS_ACCES_CLIENT } from '../lib/dossierDuCabinet'
+import { REFUS_D_UN_COMPTE_D_EQUIPE } from '../lib/accesClientHorsDeLEquipe'
 import { SIRET_VENDEUR_RECU, messageRecu } from './cdarRecu'
 import { facture as factureEnBase, ligne as ligneDeFacture } from './facturesCii'
 import { QUI_PEUT_QUOI_ATTENDU, type DroitExigeAttendu } from './quiPeutQuoi'
@@ -6020,6 +6021,25 @@ const reponseDeLAcces = (compte: 'cree' | 'existant') => reponseAttestee(compte,
 const ECRITURE_DE_L_ATTESTATION = 'écriture insert auteurs_des_ouvertures'
 
 /** L'état d'avant la migration (la constante baissée en mémoire) : l'accès écrit, rien d'attesté, la réponse d'avant mot pour mot. */
+export const SCENARIO_D_UN_COMPTE_D_EQUIPE_BAISSE = 'ACCEQ-Q3, constante baissée : le compte entré dans une équipe pendant l’ouverture — 500 comme hier, le code seul'
+/** ACCEQ-Q3 (A) : la constante levée en mémoire (accesClientHorsDeLEquipeHttp.test.ts) — la garde de la n° 46 dite en 409, à
+ *  la phrase de la voie normale, le compte créé retiré ; jamais servi tant que la n° 46 n'est pas en base. */
+export const SCENARIO_D_UN_COMPTE_D_EQUIPE_LEVE: Scenario = {
+  nom: 'ACCEQ-Q3, constante levée : le compte entré dans une équipe pendant l’ouverture — 409 à la phrase de la voie normale',
+  preparer: (m) => {
+    motDePasseSecret(m)
+    m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_D_UN_COMPTE_D_EQUIPE } })
+  },
+  requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+  attendu: {
+    statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+    verifier: (r, m) => [
+      ...compteNeufRetire(m),
+      ...(String(messageDe(r)).startsWith('Ce compte ne peut pas recevoir d\'accès client : il sert déjà à l\'équipe d\'un cabinet ou à l\'administration de l\'application, et rien n\'y a été changé.') ? [] : [r.texte]),
+    ],
+  },
+}
+
 export const SCENARIOS_OUVERTURES_NON_ATTESTEES: readonly Scenario[] = ADMIS_DU_DOSSIER.map((personne): Scenario => ({
   nom: `constante baissée — ${personne} : l’accès écrit, rien d’attesté, la réponse d’avant`,
   preparer: motDePasseSecret,
@@ -6116,7 +6136,9 @@ const rattacheSurConfirmation = (email: string, userId: string) => (r: Resultat,
  * phrases — une pour le membre d'un cabinet, une pour le super-administrateur — diraient déjà lequel il est.
  */
 function refusDUnCompteQuiNePeutEtreClient(): string {
+  // Les mots de la garde de la n° 46 (ACCEQ-Q3), que la fonction compare au refus de la base, ne sont pas une phrase qu'elle dit.
   const trouves = [...sourceDe('create-client-access').matchAll(/"(Ce compte ne peut pas recevoir d'accès client[^"]*)"/g)].map((x) => x[1])
+    .filter((phrase) => phrase !== REFUS_D_UN_COMPTE_D_EQUIPE)
   return trouves.length === 1 ? trouves[0] : `(${trouves.length} refus d’un compte qui ne peut pas être client dans la source, au lieu d’un)`
 }
 
@@ -6454,6 +6476,19 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
       attendu: {
         statut: 409, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
         verifier: (r, m) => [...refusExact(REFUS_ACCES_CLIENT)(r), ...compteNeufRetire(m)],
+      },
+    },
+    // ACCEQ-Q3 (A) : la garde de la n° 46, la constante baissée (la fonction servie) — la réponse d'hier, 500, le code seul.
+    {
+      nom: SCENARIO_D_UN_COMPTE_D_EQUIPE_BAISSE,
+      preparer: (m) => {
+        motDePasseSecret(m)
+        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_D_UN_COMPTE_D_EQUIPE } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+      attendu: {
+        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+        verifier: (r, m) => [...compteNeufRetire(m), ...(String(messageDe(r)).includes('(code 23514)') ? [] : [r.texte])],
       },
     },
     // LE COMPTE CRÉÉ, RETIRÉ QUAND L'ACCÈS EST REFUSÉ (EDGE-Q3 (A), 02/12/2026, la règle de create-cabinet) : laissé, il restait
