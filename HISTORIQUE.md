@@ -60218,3 +60218,44 @@ En trésorerie, l'écriture de la sortie ne porte ni 462 ni 757 (SORTIE3-Q3) : l
 ### 13/12/2026 — LES LOTS 6 ET 7 FUSIONNÉS, DEUX FONCTIONS REDÉPLOYÉES
 
 La demande de fusion 536 (lots 6 et 7) est partie sur `main` en « Rebase and merge » (tête 637db720, deux `verifier` verts, arbres égaux, aucun commit de fusion). Les deux fonctions dont la copie du générateur CII a changé (BT-113 et BT-115, constantes baissées : le rendu d'hier à l'octet) sont redéployées par leur ligne d'import au commit `637db72031df30e3098d50efd25edb3cb8492a1f`, `verify_jwt` à `true` comme `config.toml` : `superpdp-emit` v24, `plateforme-agreee` v22. Questions posées : MANQ2Q1-Q6 et Q7, CONC-SORTIE-Q2 à Q4.
+
+### 14/12/2026 — ACCEQ EN PRODUCTION (315)
+
+La n° 46 (`acces_client_hors_de_l_equipe`), par l'outil sur l'accord du cabinet (ACCEQ-migration (A)), sous `20261214083443` : une
+instruction, la ligne d'historique garde sa fin de ligne, `161d4aeb…`, l'empreinte du fichier préparé. Rangée dans l'export sous cette
+version, contenu inchangé ; son retour et son essai restent, leurs en-têtes nommant le fichier de l'export ; elle sort du tableau du
+banc et de la chaîne (12 à 18, 29, 45, 44, 20, puis e7a). `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU` levé, sans lecteur ; aucune Edge
+Function n'a de jumelle (`create-client-access` refuse déjà ce compte en 409, avant toute écriture) ; `types.ts` inchangé. Production
+à 315, en lecture seule, égale au dépôt : dérive `8148ee80…`, socle 87 `b3760940…`, inventaire 4 250 `6021955a…`, `signature.sql` égal
+sur ses neuf familles à une copie semée de la réplique mère, rebâtie à 314 le même jour (le conteneur remplacé avait emporté les
+répliques ; PostgreSQL 17 réinstallé, `rejouer.py`, signature égale à la production) et portée à 315 : l'essai de la 46 y fait 19/19,
+quinze autres essais sont justes et `rls.sql` 0 en faute (350 · 1 633 · 219 mutations sur 219, 7 EN ATTENTE). Ni l'essai ni `rls.sql`
+rejoués en production au rangement (RLSPREM-Q1 ouverte). La répétition des 45 et 44 le même jour : seules, en chaîne, à rebours,
+justes ; la 44 portait une version antérieure à celle de la 45, qui l'aurait fait rejouer avant elle : elle prend `20261212090200`,
+et `bancDesPreparees.test.ts` exige qu'une préparée suive celles qu'elle suppose. `create-client-access` déployée (v24) au commit
+`637db720`, sur ACCES2-deploiement (A), sans appel de contrôle après.
+
+### 14/12/2026 — CENT SEPT RÉPONSES DU CABINET : LE PREMIER LOT ÉCRIT
+
+Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par thème :
+- Ventes : la confirmation de validation s'ouvre sur le client, le TTC et la date (FACT-CONFIRM-Q1, `lib/teteDeLaConfirmation.ts`) ;
+  l'échéance d'avant l'émission en avis (FACT-ECH2-Q1) ; l'original d'une facture reprise ouvert au cabinet (FACT-REPRISE-Q1) ; la
+  relance d'une facture dite déjà payée, dite avant le clic derrière son drapeau (MANQ2Q1-Q7) ; TRANSM-Q1, DEVQ-1 (B), CSV-FICHE-Q1,
+  PLAT-AUTEUR-Q1, FE-ILLISIBLES-Q1, COUP-Q5 ; « Ma simulation » hors de l'accueil et du menu sans « Banque » (SIM-Q1) ; un mois sans
+  relevé « non couvert », la courbe coupée (STATS-MOIS-Q1).
+- Coupures : une erreur de passerelle 502 à 530 se lit comme une réponse perdue (COUP-Q1, `lib/coupureDuReseau.ts`) ; « Ma caisse »
+  relit et tranche (COUP-Q2, CAISSE-COUPE-Q1) ; le rôle illisible relu une fois (COUP-Q4) ; la restauration coupée relit puis offre
+  « Retirer le dossier partiel » (RESTAU-COUP-Q1) ; le dépôt du client retire l'envoi sans réponse retrouvé (DEPOT-PERDU, le cabinet non
+  couvert) ; CA-DIX-Q1, LM-BROUILLON-Q1, LM-CONSERVES-Q1, TVA-CONFIRM-Q1, PIECE-TYPE-Q1 (l'écran seul), VUE-AVANTOUV-Q1,
+  COTIS-1ERJANV-Q1 (B), ASSIST4-Q1, CABNEUF-Q2.
+- Relevé : le contrôle de solde à écart nul en centimes (IMPORT-CENTIME) ; une date à venir écartée et comptée (IMPORT-FUTUR,
+  `interpreterReleve` reçoit `aujourdhui`) ; une ligne à la forme d'un total « à trancher » (IMPORT-TOTAL) ; RAPP2-Q1 à Q3 (les deux
+  candidats « aussi bien », `concurrentes` paramètre obligatoire du lot, la fourchette de change) ; l'assurance maladie sous le verrou
+  unique (BANQ-VERROU-Q1) ; « encaissé, pas encore au relevé » à part dans « Ma trésorerie à 90 jours » (REL-BQ2) ; conception 70
+  (BANQUE-SANSCONTRE-Q1, module écrit, pas branché ; REL-BQ1, conçu).
+- Calculs : l'attention `paiements-rejetes-non-repris` (2035-REJET-Q1) ; la situation intermédiaire retranche la part non déductible
+  de la CSG-CRDS comme la 2035 (COTIS-CSG-Q1) ; le prix de cession d'un autre exercice jusqu'au reste non encaissé, toutes sources
+  additionnées (CONC-SORTIE-Q2, Q3 ; `PrixDitAPart` par `type` et `id`) ; l'export par période numérote à-nouveaux compris (EXPPER-Q4).
+  2035-ARRONDI-Q1 arrêtée : la notice 2035-NOT-SD 2026 ne dit aucune règle d'arrondi (2035-ARRONDI-Q2 posée).
+- À l'intégration : cinq erreurs de type à la jonction, trois tests en retard sur SIM-Q1, COUP-Q1 et FACT-REPRISE-Q1 mis à jour ;
+  l'empreinte de la Vue d'ensemble du banc de charge relevée pour le seul point neuf.
