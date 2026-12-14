@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { ContactEnvoye } from './contacts'
 import type { Contact } from './types'
+import type { AvecVersionLue } from './versionLueDesFiches'
 
 // LES QUATRE GESTES D'UN CONTACT, PAR LA BASE SEULE (espace client, étape A4b1), ET L'IMPORT (étape A4b3b). Aucune policy
 // n'écrit `contacts` (hors la restauration du super-administrateur) : seules `enregistrer_contact`, `retirer_contact`,
@@ -21,8 +22,14 @@ function ecrit(data: unknown, attendu: { id: string | null; retire: boolean; eff
   return ligne as Contact
 }
 
-/** Crée le contact (`contactId` nul) ou le modifie, tous ses champs. Rend la ligne écrite ; lève le refus de la base. */
-export async function enregistrerContact(dossierId: string, contactId: string | null, saisie: ContactEnvoye): Promise<Contact> {
+/**
+ * Crée le contact (`contactId` nul) ou le modifie, tous ses champs. Rend la ligne écrite ; lève le refus de la base. Une
+ * modification peut porter la version qu'elle a lue (`version_lue`, VERSART-Q1, `avecLaVersionLue`) : la base la compare, la
+ * migration n° 47 en base, et refuse une fiche changée depuis.
+ */
+export async function enregistrerContact(
+  dossierId: string, contactId: string | null, saisie: AvecVersionLue<ContactEnvoye>,
+): Promise<Contact> {
   const { data, error } = await supabase.rpc('enregistrer_contact', {
     p_dossier_id: dossierId, p_contact_id: contactId, p_contact: saisie,
   })

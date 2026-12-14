@@ -15,6 +15,7 @@ import { MENTION_FRANCHISE, exonerationDe, manqueMentionTva, mentionTva, refusDe
 import { ARTICLES_EXPORTES, NATURES_ARTICLE, UNITES_ARTICLE, nomDansUnRefus } from '../../lib/articles'
 import { lireLesArticles, type LectureDesArticles } from '../../lib/articlesLecture'
 import { enregistrerArticle } from '../../lib/articlesEcriture'
+import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue } from '../../lib/versionLueDesFiches'
 import { refusDeLaSaisie, saisieEnvoyee, type SaisieArticle } from '../../lib/articlesVue'
 import {
   avecProvenance, ceQueLeChoixRemplace, choixDArticle, enumeration, gestePrixDeLArticle, peutEnregistrerCommeArticle, saisieDeLaLigne,
@@ -771,9 +772,12 @@ export default function FactureFormModal(props: Props) {
     }
     const { id } = lu.article
     const { saisie } = lu.geste
+    // VERSART-Q1 (derrière `VERSION_LUE_DES_FICHES_PREVUE`) : l'article entier part, rempli de sa lecture ; la version lue le garde
+    // d'effacer un changement venu depuis. Refusé, le catalogue est relu, et le geste suivant part de l'article du jour.
+    const article = lu.article
     const ecrit = await sousVerrou(
       'Le prix de l’article n’a pas pu être mis à jour.',
-      () => enregistrerArticle(dossierId, id, saisieEnvoyee(saisie)),
+      () => enregistrerArticle(dossierId, id, avecLaVersionLue(saisieEnvoyee(saisie), article, VERSION_LUE_DES_FICHES_PREVUE)),
       (a) => `Article « ${nomDansUnRefus(a.designation)} » : prix mis à jour.`,
     )
     if (ecrit) setFenetreArticle(null)

@@ -8,6 +8,7 @@ import {
 import type { AccesDuDossier } from '../../lib/auteursVentes'
 import { article } from '../../test/articles'
 import type { Article } from '../../lib/types'
+import { REFUS_DE_LA_VERSION, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
 
 // « ARTICLES » (espace client, étape A2a) : la vue montée pour le cabinet et pour le client « Ventes », sous un faux client qui
 // APPLIQUE les filtres (src/test/filtresPostgrest.ts) et dont les trois fonctions de la base écrivent la table d'essai.
@@ -36,6 +37,13 @@ const faux = vi.hoisted(() => ({
   lecturesEnAttente: [] as (() => void)[],
   retenirRpc: false,
   rpcEnAttente: [] as (() => void)[],
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
+  versionLue: false,
+}))
+
+vi.mock('../../lib/versionLueDesFiches', async (original) => ({
+  ...(await original<typeof import('../../lib/versionLueDesFiches')>()),
+  get VERSION_LUE_DES_FICHES_PREVUE() { return faux.versionLue },
 }))
 
 vi.mock('../../lib/supabase', async () => {
@@ -52,10 +60,16 @@ vi.mock('../../lib/supabase', async () => {
         const id = params.p_article_id as string | null
         const existant = faux.articles.find((a) => a.id === id)
         if (nom === 'enregistrer_article') {
+          // La version lue, jugée comme la migration n° 47 : une modification qui porte la clé ne s'écrit que sur la version de la
+          // ligne ; la clé ne se range pas dans l'article.
+          const { version_lue: versionLue, ...champs } = params.p_article as Record<string, unknown>
+          if (existant && 'version_lue' in (params.p_article as object) && versionLue !== existant.modifie_le) {
+            return { data: null, error: { message: "Cet article a changé depuis sa lecture : le relire avant de l'enregistrer." } }
+          }
           const ecrit = existant
-            ? { ...existant, ...(params.p_article as object), modifie_par: 'u-moi', modifie_le: instant }
+            ? { ...existant, ...champs, modifie_par: 'u-moi', modifie_le: instant }
             : { id: `neuf-${faux.articles.length + 1}`, dossier_id: params.p_dossier_id, retire_le: null, retire_par: null, cree_par: 'u-moi',
-              cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_article as object) }
+              cree_le: instant, modifie_par: null, modifie_le: null, ...champs }
           faux.articles = existant ? faux.articles.map((a) => (a.id === id ? ecrit : a)) : [...faux.articles, ecrit]
           if (refus) return { data: null, error: { message: refus } }
           return { data: ecrit, error: null }
@@ -164,6 +178,7 @@ beforeEach(() => {
   faux.lecturesEnAttente = []
   faux.retenirRpc = false
   faux.rpcEnAttente = []
+  faux.versionLue = false
 })
 
 afterEach(() => {
@@ -586,6 +601,126 @@ describe('Articles — « Modifier »', () => {
     expect(screen.getByText(/La référence « CONS-01 » est déjà celle de l'article « Consultation de conseil »/)).toBeTruthy()
     fireEvent.change(champ('Référence (facultative)'), { target: { value: 'PIECE-1' } })
     expect(screen.queryByText(/est déjà celle/)).toBeNull()
+  })
+})
+
+// VERSART-Q1 (A) : la modification donne la version qu'elle a lue, et la base refuse la fiche changée depuis. Le faux client la
+// juge comme la migration n° 47 (plus haut). Le drapeau est levé cas par cas ; baissé, les cas de « Modifier » ci-dessus gardent la
+// saisie d'hier, sans la clé (leurs paramètres attendus à l'identique).
+describe('Articles — la version lue (VERSART-Q1, sous `VERSION_LUE_DES_FICHES_PREVUE`)', () => {
+  // Quelqu'un d'autre (le client) change A3 entre la lecture de la liste et l'enregistrement : son nom, son prix, sa version.
+  const changerA3Ailleurs = (o: Record<string, unknown> = {}) => {
+    faux.articles = faux.articles.map((a) => (a.id === 'a3'
+      ? { ...a, designation: 'Forfait mensuel révisé', prix_unitaire_ht: 1500, modifie_par: 'u-client', modifie_le: '2027-11-19T08:00:00Z', ...o }
+      : a))
+  }
+  const modifier = async (designation: string) =>
+    fireEvent.click(within(await ligneDe(designation)).getByRole('button', { name: 'Modifier' }))
+
+  it('drapeau baissé : la saisie d’hier, sans la clé — rien ne se compare', async () => {
+    await monter('cabinet')
+    await modifier('Forfait mensuel')
+    changerA3Ailleurs()
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Article « Forfait mensuel » enregistré.')
+    expect('version_lue' in (faux.rpcs[0].params.p_article as object)).toBe(false)
+  })
+
+  it('drapeau levé : une modification donne la version lue (nulle d’un article jamais modifié) ; une création, aucune', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Consultation de conseil')
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Article « Consultation de conseil » enregistré.')
+    expect(faux.rpcs[0].params).toEqual({
+      p_dossier_id: 'd1', p_article_id: 'a1',
+      p_article: {
+        designation: 'Consultation de conseil', description: 'Séance d’une heure', reference: 'CONS-01', unite: 'HUR',
+        prix_unitaire_ht: 60, taux_tva: 20, nature: 'services', version_lue: null,
+      },
+    })
+    await modifier('Forfait mensuel')
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Article « Forfait mensuel » enregistré.')
+    expect(faux.rpcs[1].params.p_article).toHaveProperty('version_lue', '2027-10-02T09:00:00Z')
+    fireEvent.click(bouton(/Nouvel article/))
+    remplirUnArticleNeuf()
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Article « Article neuf » enregistré.')
+    expect('version_lue' in (faux.rpcs[2].params.p_article as object)).toBe(false)
+  })
+
+  it('changé depuis sa lecture : rien ne s’écrit, la fenêtre se rouvre sur l’article relu et le dit ; reportée, la saisie part sous la version relue', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Forfait mensuel')
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '1300' } })
+    changerA3Ailleurs()
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelue('article', 'cabinet')))
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.rpcs[0].params.p_article).toMatchObject({ designation: 'Forfait mensuel', prix_unitaire_ht: 1300, version_lue: '2027-10-02T09:00:00Z' })
+    // La base n'a rien écrit : l'article garde ce que l'autre a enregistré, et la liste relue le montre.
+    expect(faux.articles.find((a) => a.id === 'a3')).toMatchObject({ prix_unitaire_ht: 1500, modifie_le: '2027-11-19T08:00:00Z' })
+    expect(await ligneDe('Forfait mensuel révisé')).toBeTruthy()
+    // La fenêtre montre l'article tel qu'il est enregistré — la saisie refusée n'y reste pas —, et elle est offerte.
+    expect(screen.getByRole('heading', { name: 'Modifier l’article' })).toBeTruthy()
+    expect(champ(LIBELLE_DESIGNATION_ARTICLE).value).toBe('Forfait mensuel révisé')
+    expect(champ('Prix hors taxes (€)').value).toBe('1500')
+    expect(bouton('Enregistrer').disabled).toBe(false)
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '1300' } })
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText('Article « Forfait mensuel révisé » enregistré.')).toBeTruthy()
+    expect(faux.rpcs[1].params.p_article).toMatchObject({
+      designation: 'Forfait mensuel révisé', prix_unitaire_ht: 1300, version_lue: '2027-11-19T08:00:00Z',
+    })
+    expect(screen.queryByRole('heading', { name: 'Modifier l’article' })).toBeNull()
+  })
+
+  it('relu en partie : la fenêtre se ferme, le refus de la base reste dit sous la liste, sans geste', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Forfait mensuel')
+    changerA3Ailleurs()
+    faux.muetApres = 2
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Modifier l’article' })).toBeNull())
+    expect(screen.getAllByRole('alert').map((a) => a.textContent)).toContain(REFUS_DE_LA_VERSION.article.changee)
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull()
+  })
+
+  it('retiré entre le refus et la relecture : la fenêtre se ferme sur le refus, jamais rouverte sur un article qu’on ne modifie plus', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Forfait mensuel')
+    // Retiré AVANT le clic, la base dirait « retiré » (son refus passe avant celui de la version) : le faux n'en juge pas, il rend le
+    // refus de la version sur une ligne que la relecture lit retirée — le cas d'un retrait venu juste après le refus.
+    changerA3Ailleurs({ retire_le: '2027-11-19T08:00:00Z', retire_par: 'u-client' })
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.queryByRole('heading', { name: 'Modifier l’article' })).toBeNull())
+    expect(screen.getByRole('alert').textContent).toBe(REFUS_DE_LA_VERSION.article.changee)
+  })
+
+  it('un autre refus de la base ne rouvre rien : la fenêtre reste, sous ses mots', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Forfait mensuel')
+    faux.refus.enregistrer_article = 'Accès refusé à ce dossier.'
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe('Accès refusé à ce dossier.'))
+    expect(screen.getByRole('heading', { name: 'Modifier l’article' })).toBeTruthy()
+    expect(champ(LIBELLE_DESIGNATION_ARTICLE).value).toBe('Forfait mensuel')
+  })
+
+  it('au client « Ventes » : la même règle, la phrase à lui, sans un mot du cabinet', async () => {
+    faux.versionLue = true
+    await monter('client')
+    await modifier('Forfait mensuel')
+    changerA3Ailleurs()
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelue('article', 'client')))
+    expect(screen.getByRole('alert').textContent).not.toMatch(/cabinet|Reportez|enregistrez/)
+    expect(champ(LIBELLE_DESIGNATION_ARTICLE_CLIENT).value).toBe('Forfait mensuel révisé')
   })
 })
 

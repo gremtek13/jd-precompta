@@ -15,6 +15,8 @@ import { contact } from '../../test/contacts'
 // Données FICTIVES.
 const faux = vi.hoisted(() => ({
   drapeau: false,
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
+  versionLue: false,
   contacts: [] as Record<string, unknown>[],
   rpcs: [] as { nom: string; params: Record<string, unknown> }[],
   lectures: 0,
@@ -27,6 +29,11 @@ const faux = vi.hoisted(() => ({
 vi.mock('../../lib/fichesLiees', async (original) => ({
   ...(await original<typeof import('../../lib/fichesLiees')>()),
   get FICHES_LIEES_PREVUES() { return faux.drapeau },
+}))
+
+vi.mock('../../lib/versionLueDesFiches', async (original) => ({
+  ...(await original<typeof import('../../lib/versionLueDesFiches')>()),
+  get VERSION_LUE_DES_FICHES_PREVUE() { return faux.versionLue },
 }))
 
 const K = '1b300000-0000-4000-8000-0000000000a1'
@@ -69,6 +76,17 @@ vi.mock('../../lib/supabase', async () => {
           return { data: deliee, error: null }
         }
         if (nom !== 'enregistrer_contact') throw new Error(`Fonction non attendue dans ce test : ${nom}`)
+        // Une MODIFICATION (VERSART-Q1) : la version lue jugée comme la migration n° 47 ; la clé ne se range pas dans la fiche.
+        const existant = faux.contacts.find((c) => c.id === params.p_contact_id)
+        if (existant) {
+          const { version_lue: versionLue, ...champs } = params.p_contact as Record<string, unknown>
+          if ('version_lue' in (params.p_contact as object) && versionLue !== existant.modifie_le) {
+            return { data: null, error: { message: "Ce contact a changé depuis sa lecture : le relire avant de l'enregistrer." } }
+          }
+          const modifie = { ...existant, ...champs, modifie_par: 'u-moi', modifie_le: '2027-11-20T10:00:00Z' }
+          faux.contacts = faux.contacts.map((c) => (c.id === existant.id ? modifie : c))
+          return { data: modifie, error: null }
+        }
         const ecrit = {
           id: `neuf-${faux.contacts.length + 1}`, dossier_id: params.p_dossier_id, genre: 'client', nom: null, type_client: null, adresse: null,
           siren: null, siret: null, code_service: null, retire_le: null, retire_par: null, efface_le: null, efface_par: null, cree_par: 'u-moi',
@@ -108,7 +126,7 @@ const FICHE = {
 
 beforeEach(() => {
   faux.drapeau = false; faux.contacts = [ORDINAIRE, FICHE]; faux.rpcs = []; faux.lectures = 0; faux.lecturesDesFiches = 0
-  faux.refus = null; faux.retenirRpc = false; faux.rpcEnAttente = []
+  faux.refus = null; faux.retenirRpc = false; faux.rpcEnAttente = []; faux.versionLue = false
 })
 
 async function monter(espace: 'cabinet' | 'client') {
@@ -196,5 +214,30 @@ describe('la vue « Clients » et les fiches liées (LM3)', () => {
     fireEvent.click(within(fenetre).getByRole('button', { name: 'Relier…' }))
     await act(async () => { fireEvent.click(within(fenetre).getByRole('button', { name: 'Relier ce dossier' })) })
     expect(within(screen.getByRole('dialog')).getByRole('alert').textContent).toBe('Ce dossier a déjà sa fiche de facturation.')
+  })
+
+  it('VERSART-Q1, drapeau levé : la fiche modifiée donne sa version lue ; changée depuis, le refus se dit, et rouverte, elle part de la fiche relue', async () => {
+    faux.drapeau = true
+    faux.versionLue = true
+    await monter('cabinet')
+    const modifier = () => fireEvent.click(within(screen.getByRole('list', { name: 'Fiches reliées' })).getByRole('button', { name: 'Modifier' }))
+    modifier()
+    // Quelqu'un d'autre modifie la fiche entre sa lecture et l'enregistrement.
+    faux.contacts = faux.contacts.map((c) => (c.id === 'f1' ? { ...c, delai_paiement_jours: 45, modifie_le: '2027-11-19T08:00:00Z' } : c))
+    fireEvent.change(screen.getByRole('dialog').querySelector('#fiche-liee-delai')!, { target: { value: '15' } })
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Enregistrer' })) })
+    expect(faux.rpcs[0].params.p_contact).toMatchObject({ dossier_client_id: C, delai_paiement_jours: 15, version_lue: null })
+    expect(within(screen.getByRole('dialog')).getByRole('alert').textContent)
+      .toBe("Ce contact a changé depuis sa lecture : le relire avant de l'enregistrer.")
+    expect(faux.contacts.find((c) => c.id === 'f1')).toMatchObject({ delai_paiement_jours: 45 })
+    // Rouverte depuis la liste relue : la fiche du jour, sous sa version.
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }))
+    modifier()
+    expect((screen.getByRole('dialog').querySelector('#fiche-liee-delai') as HTMLInputElement).value).toBe('45')
+    fireEvent.change(screen.getByRole('dialog').querySelector('#fiche-liee-delai')!, { target: { value: '15' } })
+    await act(async () => { fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Enregistrer' })) })
+    expect(faux.rpcs[1].params.p_contact).toMatchObject({ delai_paiement_jours: 15, version_lue: '2027-11-19T08:00:00Z' })
+    expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('status').textContent).toBe('Fiche de « UN SARL » enregistrée.')
   })
 })
