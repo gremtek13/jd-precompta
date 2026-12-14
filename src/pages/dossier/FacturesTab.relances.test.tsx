@@ -1,8 +1,9 @@
-import { render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import FacturesTab from './FacturesTab'
 import { facture as factureCii, SIRET_VENDEUR } from '../../test/facturesCii'
 import { NON_BASCULE } from '../../test/factures'
+import { motsDuCabinet } from '../../lib/espaceVentes'
 import { gesteDeLigne, gestesDeToutesLesLignes } from '../../test/menuDeLigne'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
@@ -23,6 +24,13 @@ const faux = vi.hoisted(() => ({
   lectures: [] as string[],
   refusee: null as string | null,
   relances: true,
+  // Le drapeau de la facture déjà payée (MANQ2Q1-Q7), joué dans ses deux états.
+  dejaPayee: false,
+}))
+
+vi.mock('../../lib/factureDejaPayee', async (original) => ({
+  ...(await original<typeof import('../../lib/factureDejaPayee')>()),
+  get FACTURE_DEJA_PAYEE_PREVUE() { return faux.dejaPayee },
 }))
 
 vi.mock('../../lib/relances', async (original) => ({
@@ -96,6 +104,7 @@ beforeEach(() => {
   // 10 h UTC : le 4 novembre dans les quatre fuseaux de `test:fuseaux`.
   vi.setSystemTime(new Date('2026-11-04T10:00:00Z'))
   faux.relances = true
+  faux.dejaPayee = false
   faux.lectures = []
   faux.refusee = null
   faux.tables = {
@@ -186,5 +195,34 @@ describe.each(['cabinet', 'client'] as const)('la relance d’une facture en ret
     expect(faux.lectures).toContain('emails_envoyes')
     expect(boutonsRelancer()).toEqual([])
     expect(screen.getByText(/Les relances déjà envoyées n’ont pas pu être lues/)).toBeTruthy()
+  })
+})
+
+// MANQ2Q1-Q7 (A) : la fenêtre de relance d'une facture cochée « déjà payée » dit, avant le clic, d'enregistrer son encaissement ;
+// rien n'est refusé. Drapeau baissé, rien.
+describe.each(['cabinet', 'client'] as const)('la relance d’une facture dite déjà payée — %s', (espace) => {
+  const ouvrirLaRelance = async () => {
+    const relancer = gesteDeLigne(ligneDe('F2026-0001'), 'Relancer')
+    await act(async () => { fireEvent.click(relancer) })
+    await screen.findByRole('dialog')
+  }
+
+  it.each([true, false])('drapeau levé %s : l’avis dans la fenêtre, à ses mots, la relance offerte', async (leve) => {
+    faux.dejaPayee = leve
+    faux.tables.factures_emises = [{ ...EN_RETARD(), deja_payee: true }, A_JOUR()]
+    await monter(espace)
+    await ouvrirLaRelance()
+    const avis = document.querySelector('[data-avis="relance-deja-payee"]')
+    if (!leve) { expect(avis).toBeNull(); return }
+    expect(avis?.textContent).toMatch(espace === 'client' ? /enregistre son encaissement/ : /enregistrez son encaissement/)
+    expect(avis?.textContent).toMatch(/porte la mention « déjà payée »/)
+    if (espace === 'client') expect(motsDuCabinet(avis?.textContent ?? '')).toEqual([])
+  })
+
+  it('une facture qui n’est pas cochée : aucun avis, drapeau levé', async () => {
+    faux.dejaPayee = true
+    await monter(espace)
+    await ouvrirLaRelance()
+    expect(document.querySelector('[data-avis="relance-deja-payee"]')).toBeNull()
   })
 })

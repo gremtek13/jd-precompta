@@ -94,6 +94,8 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   // tutoyés : lib/statutTva.ts (`refusDeLaMentionTva`), lib/mentionsFigeesVue.ts (`REFUS_SANS_PENALITES`, les retenues qui font
   // rouvrir la facture), lib/factures.ts (`refusAvoir`), lib/mentionsFacture.ts (`refusDesMentions`).
   { de: 'ajoutez-la aux mentions légales', vers: 'ajoute-la aux mentions légales' },
+  // La relance d'une facture dite déjà payée (MANQ2Q1-Q7 (A) ; lib/factureDejaPayee.ts).
+  { de: 'enregistrez son encaissement plutôt que de la relancer', vers: 'enregistre son encaissement plutôt que de la relancer' },
   {
     de: 'ce n’est pas le statut de TVA du dossier, retirez-la des mentions légales',
     vers: 'ce n’est pas ton statut de TVA, retire-la des mentions légales',

@@ -104,3 +104,14 @@ export function confirmationDeLaCaseDejaPayee(cochee: boolean, nature: NatureOpe
 export function mentionDeLaFactureDejaPayee(f: Pick<FactureEmise, 'type' | 'deja_payee'>): string | null {
   return f.type === 'facture' && f.deja_payee === true ? MENTION_DE_LA_FACTURE_DEJA_PAYEE : null
 }
+
+/**
+ * LA RELANCE D'UNE FACTURE DITE DÉJÀ PAYÉE (MANQ2Q1-Q7 (A), réponse du cabinet du 14/12/2026). La case n'enregistre aucun
+ * encaissement : tant que le paiement n'est pas au registre, la facture paraît en retard, et son e-mail de relance dirait qu'elle
+ * n'est pas réglée, contre la mention imprimée dessus. La fenêtre de relance le dit avant le clic, sans rien refuser. Au cabinet ;
+ * le client la lit par `pourLEspace` (lib/espaceVentes.ts, `REECRITURES_CLIENT`). Le drapeau baissé, l'appelant ne l'appelle pas.
+ */
+export function avisDeLaRelanceDUneFactureDejaPayee(f: Pick<FactureEmise, 'type' | 'deja_payee'>): string | null {
+  return mentionDeLaFactureDejaPayee(f) === null ? null
+    : 'Cette facture porte la mention « déjà payée » ; enregistrez son encaissement plutôt que de la relancer. La relance reste offerte.'
+}
