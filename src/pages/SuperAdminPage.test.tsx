@@ -256,9 +256,9 @@ describe('SuperAdminPage — la règle des mots de passe du projet', () => {
 // vide effacerait le plafond.
 describe('SuperAdminPage — les plafonds de l’assistant, lus par la fonction', () => {
   const cabinet = (id: string, nom: string) => ({ id, nom, couleur_primaire: null, logo_storage_path: null, created_at: '2026-11-01T10:00:00Z' })
-  // La ligne du parc : le nom d'un cabinet paraît aussi dans la carte de ses modules (OPT4), sans « Exporter ».
+  // La ligne du parc : le nom d'un cabinet paraît aussi dans la carte de ses modules (OPT4), sans « Supprimer ».
   const ligne = (nom: string) => {
-    const lignes = screen.getAllByText(nom).map((e) => e.closest('tr')).filter((tr) => tr?.textContent?.includes('Exporter'))
+    const lignes = screen.getAllByText(nom).map((e) => e.closest('tr')).filter((tr) => tr?.textContent?.includes('Supprimer'))
     expect(lignes).toHaveLength(1)
     return lignes[0] as HTMLElement
   }
@@ -297,7 +297,7 @@ describe('SuperAdminPage — les plafonds de l’assistant, lus par la fonction'
 // plus aucune ligne recopiée ; une somme illisible, ou la lecture refusée, se disent par le bandeau, jamais un zéro deviné.
 describe('SuperAdminPage — la consommation de l’assistant', () => {
   const cabinet = (id: string, nom: string) => ({ id, nom, couleur_primaire: null, logo_storage_path: null, created_at: '2026-11-01T10:00:00Z' })
-  const ligne = (nom: string) => screen.getAllByText(nom).map((e) => e.closest('tr')).find((tr) => tr?.textContent?.includes('Exporter')) as HTMLElement
+  const ligne = (nom: string) => screen.getAllByText(nom).map((e) => e.closest('tr')).find((tr) => tr?.textContent?.includes('Supprimer')) as HTMLElement
   beforeEach(() => {
     faux.cabinets = [cabinet('a', 'Cabinet Alpha')]
     faux.plafonds = [{ cabinet_id: 'a', limite_ia_alerte_usd: null, limite_ia_blocage_usd: 5 }]

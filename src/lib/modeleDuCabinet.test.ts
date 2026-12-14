@@ -7,7 +7,6 @@ import {
   comptesDuModele,
   confirmationDeLApplication,
   confirmationDuModele,
-  csvDuModele,
   modeleALaCreation,
   modeleAUnDossier,
   modeleDeLaReponse,
@@ -207,18 +206,6 @@ describe('« Nouveau dossier » dit avant le clic ce qu’il fera du modèle', (
   })
 })
 
-describe('l’export d’un cabinet porte son modèle', () => {
-  it('une ligne par rôle, le BOM, le point-virgule, l’origine', () => {
-    const lu = modeleDeLaReponse(reponse({ banque: { compte: '512100', libelle: 'Banque; principale' } })) as Extract<LectureDuModele, { motif: null }>
-    const csv = csvDuModele(lu)
-    expect(csv.startsWith('﻿Rôle;Code du rôle;Compte;Libellé;Préfixe des auxiliaires;Origine\r\n')).toBe(true)
-    const lignes = csv.trimEnd().split('\r\n')
-    expect(lignes).toHaveLength(ROLES_DE_LA_BASE.length + 1)
-    expect(lignes).toContain('Banque;banque;512100;"Banque; principale";;modèle du cabinet')
-    expect(lignes).toContain('Clients;clients;411000;Clients;C;application')
-  })
-})
-
 describe('« Appliquer le modèle du cabinet » sur un dossier existant (PC5b)', () => {
   const lecture = (regles: Record<string, { compte: string; libelle?: string; prefixe?: string }> = {}) => modeleDeLaReponse(reponse(regles))
 
@@ -274,12 +261,6 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
       .toEqual(['autres_impots'])
     expect(saisie.pertes_de_change).toEqual({ compte: '656000', libelle: 'Pertes de change sur créances et dettes commerciales', prefixe: '' })
     expect(saisie.gains_de_change?.compte).toBe('756000')
-    const lignes = csvDuModele(lu).trimEnd().split('\r\n')
-    expect(lignes).toHaveLength(39)
-    expect(lignes).toContain("Créances sur cessions d'immobilisations;creances_sur_cessions;462000;Créances sur cessions d'immobilisations;;application")
-    expect(lignes).toContain('Taxes diverses;autres_impots;637800;Taxes diverses;;application')
-    expect(lignes).toContain('Pertes de change sur créances et dettes commerciales;pertes_de_change;656000;Pertes de change sur créances et dettes commerciales;;application')
-    expect(lignes).toContain('Gains de change sur créances et dettes commerciales;gains_de_change;756000;Gains de change sur créances et dettes commerciales;;application')
     expect(comptesDuModele(saisie)).toEqual([])
   })
 
@@ -289,7 +270,6 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
     expect(lu.modele === null ? null : lu.regles).toEqual(['pertes_de_change'])
     const saisie = saisieDuModele(lu.modele!)
     expect(comptesDuModele(saisie)).toEqual([ligne('pertes_de_change', '666000', { libelle: 'Pertes de change' })])
-    expect(csvDuModele(lu as Extract<LectureDuModele, { motif: null }>)).toContain('pertes_de_change;666000;Pertes de change;;modèle du cabinet')
     const changements = changementsDuModele(comptesDuModele(saisie), lire().modele)
     expect(changements.map((c) => c.role)).toEqual(['pertes_de_change'])
   })
@@ -315,7 +295,7 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
   })
 
   // Les trois drapeaux baissés, l'état d'avant le change : la réponse de la base porte pourtant les six rôles.
-  it('drapeau baissé : rien ne change — 32 rôles, un CSV de 33 lignes, aucun rôle du change lu ni réglé', () => {
+  it('drapeau baissé : rien ne change — 32 rôles, aucun rôle du change lu ni réglé', () => {
     drapeauDuChange.leve = false
     drapeauDesAutresImpots.leve = false
     drapeauDesSorties.leve = false
@@ -323,9 +303,6 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
     const saisie = saisieDuModele(lu.modele)
     expect(Object.keys(saisie)).toHaveLength(ROLES_COMPTABLES.length)
     for (const role of [...DU_CHANGE, 'autres_impots', 'creances_sur_cessions']) expect(role in saisie).toBe(false)
-    expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(ROLES_COMPTABLES.length + 1)
-    expect(csvDuModele(lu)).not.toContain('_de_change')
-    expect(csvDuModele(lu)).not.toContain('autres_impots')
     expect(comptesDuModele(saisie)).toEqual([])
     const lire2 = () => modeleDeLaReponse(reponse({ pertes_de_change: { compte: '666000' } })) as Extract<LectureDuModele, { motif: null }>
     expect(lire2().regles).toEqual([])
@@ -334,28 +311,24 @@ describe('les deux rôles du change dans le modèle du cabinet (ligne 31 ; drape
 
   // Le drapeau des autres impôts baissé (l'état d'avant le 19/11/2026, celui des sorties baissé avec lui) : les 34 rôles d'hier, le
   // rôle ni lu ni réglé.
-  it('drapeau des autres impôts baissé : 34 rôles, un CSV de 35 lignes, le rôle des autres impôts ni lu ni réglé', () => {
+  it('drapeau des autres impôts baissé : 34 rôles, le rôle des autres impôts ni lu ni réglé', () => {
     drapeauDesAutresImpots.leve = false
     drapeauDesSorties.leve = false
     const lu = lire()
     const saisie = saisieDuModele(lu.modele)
     expect(Object.keys(saisie)).toHaveLength(34)
     expect('autres_impots' in saisie).toBe(false)
-    expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(35)
-    expect(csvDuModele(lu)).not.toContain('autres_impots')
     const regle = modeleDeLaReponse(reponse({ autres_impots: { compte: '635800' } })) as Extract<LectureDuModele, { motif: null }>
     expect(regle.motif).toBeNull()
     expect(regle.regles).toEqual([])
   })
   // Le drapeau des sorties baissé seul (l'état d'avant le 07/12/2026) : les 35 rôles d'hier, les trois de la sortie ni lus ni réglés.
-  it('drapeau des sorties baissé : 35 rôles, un CSV de 36 lignes, les trois rôles de la sortie ni lus ni réglés', () => {
+  it('drapeau des sorties baissé : 35 rôles, les trois rôles de la sortie ni lus ni réglés', () => {
     drapeauDesSorties.leve = false
     const lu = lire()
     const saisie = saisieDuModele(lu.modele)
     expect(Object.keys(saisie)).toHaveLength(35)
     for (const role of ['valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions']) expect(role in saisie).toBe(false)
-    expect(csvDuModele(lu).trimEnd().split('\r\n')).toHaveLength(36)
-    expect(csvDuModele(lu)).not.toContain('cessions')
     const regle = modeleDeLaReponse(reponse({ creances_sur_cessions: { compte: '462100' } })) as Extract<LectureDuModele, { motif: null }>
     expect(regle.motif).toBeNull()
     expect(regle.regles).toEqual([])

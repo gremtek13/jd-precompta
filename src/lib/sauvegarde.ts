@@ -653,8 +653,8 @@ export function auPlanDesSaisies2035E(table: string, prevues: boolean): boolean 
 }
 
 // LE MODÈLE DE PLAN DU CABINET (ligne 43, étape PC5 ; migration `modele_de_plan_du_cabinet`, PRÉPARÉE le 12/11/2026) : une
-// table de NIVEAU CABINET — elle décrit le cabinet, pas un dossier —, hors de l'export d'un dossier ; l'export d'un cabinet
-// la porte (lib/exportCabinet.ts). Sous le drapeau de la migration (`MODELE_DU_CABINET_PREVU`, src/lib/modeleDuCabinet.ts),
+// table de NIVEAU CABINET — elle décrit le cabinet, pas un dossier —, hors de l'export d'un dossier, et plus aucun export de cabinet
+// ne la porte (EXPCAB-Q1 (B)). Sous le drapeau de la migration (`MODELE_DU_CABINET_PREVU`, src/lib/modeleDuCabinet.ts),
 // baissé : la production n'a pas la table. Ses relations (le cabinet en cascade, le rôle du catalogue sans action) ; son
 // rang, juste après le catalogue des rôles (ses deux parents le précèdent), avant les équipes ; sa clé (cabinet, rôle) ;
 // aucune vague.
@@ -854,8 +854,7 @@ export function auGrapheDeLAffectation(r: Pick<Relation, 'enfant' | 'parent'>, p
 
 // LES OPTIONS DES CABINETS (conception 56, lot OPT1 ; migration `options_des_cabinets`, PRÉPARÉE le 19/11/2026) : une table
 // de NIVEAU CABINET — les modules que le super-administrateur a ouverts au cabinet —, hors de l'export d'un dossier
-// (conception 56, § 7 : restaurer un dossier dans un autre cabinet ne lui donne pas les options de l'ancien), et hors de
-// l'export d'un cabinet, qui ne porte que ses dossiers. Sous le drapeau de la migration (`OPTIONS_DES_CABINETS_EN_BASE`,
+// (conception 56, § 7 : restaurer un dossier dans un autre cabinet ne lui donne pas les options de l'ancien). Sous le drapeau de la migration (`OPTIONS_DES_CABINETS_EN_BASE`,
 // src/lib/modulesDuCabinet.ts), baissé : la production n'a pas la table. Sa relation (le cabinet, en cascade) ; son rang,
 // après les copies des fichiers, avant les dossiers ; sa clé (cabinet, module) ; aucune vague. La sauvegarde quotidienne de
 // la base la couvre ; après une reprise depuis l'export, le super-administrateur revoit les options (PLAN_DE_REPRISE.md).

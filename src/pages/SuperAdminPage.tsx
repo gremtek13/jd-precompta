@@ -3,7 +3,6 @@ import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
 import { estimerCoutUsd, formatUsd } from '../lib/coutsApi'
-import { genererExportCabinet } from '../lib/exportCabinet'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import RestaurationCard from './RestaurationCard'
 import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/invokeErreur'
@@ -24,7 +23,7 @@ import {
 } from '../lib/consommationDeLAssistant'
 import type { LectureComplete, TrancheLue } from '../lib/lectureComplete'
 import { useDerniereLecture } from '../lib/derniereLecture'
-import { accorder, accorderLeGroupe } from '../lib/pluriel'
+import { accorder } from '../lib/pluriel'
 
 interface CabinetApercu {
   id: string
@@ -90,13 +89,6 @@ export default function SuperAdminPage() {
   // Ce que `delete-cabinet` dit d'un logo resté dans le seau PUBLIC, toujours servi par son adresse : la ligne est partie,
   // la fenêtre se ferme, et la phrase reste au-dessus de la liste (relecture adverse du 12/12/2026).
   const [suppressionAvertissement, setSuppressionAvertissement] = useState<string | null>(null)
-
-  // Export en cours pour au plus un cabinet à la fois (un export lit potentiellement des dizaines de
-  // fichiers, inutile d'en permettre plusieurs en parallèle depuis le même écran) — l'id du cabinet
-  // sert de clé pour savoir quelle ligne afficher "en cours", et le texte de progression accompagne.
-  const [exportEnCours, setExportEnCours] = useState<string | null>(null)
-  const [exportProgression, setExportProgression] = useState<{ fait: number; total: number } | null>(null)
-  const [exportErreur, setExportErreur] = useState<string | null>(null)
 
   const [plafondEdit, setPlafondEdit] = useState<CabinetApercu | null>(null)
   const [plafondAlerte, setPlafondAlerte] = useState('')
@@ -392,29 +384,6 @@ export default function SuperAdminPage() {
     }
   }
 
-  // Un ZIP par cabinet, un sous-dossier par dossier client, sur toute leur histoire (voir
-  // lib/exportCabinet.ts) — utile notamment avant de vider un cabinet en vue de sa suppression, mais
-  // pas réservé à ce cas : n'importe quel export ponctuel de tout un cabinet.
-  async function exporterCabinet(c: CabinetApercu) {
-    setExportEnCours(c.id)
-    setExportErreur(null)
-    setExportProgression({ fait: 0, total: c.nb_dossiers })
-    try {
-      const { manquantes } = await genererExportCabinet(c.id, c.nom, (fait, total) => setExportProgression({ fait, total }))
-      // L'archive est téléchargée, mais incomplète : des pièces figurent dans les récapitulatifs sans
-      // que leur fichier ait pu être récupéré. Le dire, plutôt que de laisser croire à un export
-      // intégral — c'est justement l'export qu'on fait avant de supprimer un cabinet.
-      if (manquantes.length > 0) {
-        setExportErreur(`Export de "${c.nom}" terminé, mais ${accorderLeGroupe(manquantes.length, 'fichier[s] [manque|manquent]')} à l'archive : ${manquantes.slice(0, 3).join(', ')}${manquantes.length > 3 ? '…' : ''}. Chaque récapitulatif concerné les liste dans son onglet « Pièces manquantes ».`)
-      }
-    } catch (err) {
-      setExportErreur(`Export de "${c.nom}" : ${messageErreur(err, 'échec.')}`)
-    } finally {
-      setExportEnCours(null)
-      setExportProgression(null)
-    }
-  }
-
   return (
     <>
       <BandeauLecturePartielle
@@ -439,11 +408,9 @@ export default function SuperAdminPage() {
         un ordre de grandeur, jamais la facture AWS exacte.
       </p>
 
-      {exportErreur && <p className="error-text">{exportErreur}</p>}
       {suppressionAvertissement && <p className="error-text" role="status">{suppressionAvertissement}</p>}
 
-      {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : dix colonnes et trois boutons par cabinet — « Plafond IA »,
-          « Exporter », « Supprimer » — ne tiennent pas dans un ordinateur de 1 024 pixels, où ils passaient derrière un défilement
+      {/* Repliée en fiches sous 860 pixels de carte (08/10/2026) : dix colonnes et deux boutons par cabinet — « Plafond IA » et « Supprimer » — ne tiennent pas dans un ordinateur de 1 024 pixels, où ils passaient derrière un défilement
           latéral. Les colonnes masquées sur téléphone le restent. `table-empilable-en-carte` rend aux fiches le jeu que la carte,
           sans marge, ne leur donne pas. */}
       <div className="card table-scroll" style={{ padding: 0 }}>
@@ -521,17 +488,6 @@ export default function SuperAdminPage() {
                           Plafond IA
                         </button>
                       )}
-                      <button
-                        type="button"
-                        className="btn btn-outline btn-sm"
-                        disabled={c.nb_dossiers === 0 || exportEnCours !== null}
-                        title={c.nb_dossiers === 0 ? 'Aucun dossier à exporter.' : undefined}
-                        onClick={() => exporterCabinet(c)}
-                      >
-                        {exportEnCours === c.id
-                          ? (exportProgression ? `Export… (${exportProgression.fait}/${exportProgression.total})` : 'Export…')
-                          : 'Exporter'}
-                      </button>
                       <button
                         type="button"
                         className="btn btn-danger btn-sm"

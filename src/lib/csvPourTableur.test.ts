@@ -160,9 +160,9 @@ describe('tout texte délimité de src/ passe par csvPourTableur, ou se dit fid�
     expect(lus.flatMap((f) => fautesDuFichier(f.chemin, f.source))).toEqual([])
   })
 
-  it('le plancher : neuf états branchés, dont la piste d’audit, les règlements et la DAS2 — sinon le scanner est aveugle', () => {
+  it('le plancher : huit états branchés, dont la piste d’audit, les règlements et la DAS2 — sinon le scanner est aveugle', () => {
     const branches = lus.filter((f) => f.chemin !== MODULE && /from '(?:\.\.?\/)+(?:lib\/)?csvPourTableur'/.test(f.source)).map((f) => f.chemin)
-    expect(branches.length).toBeGreaterThanOrEqual(9)
+    expect(branches.length).toBeGreaterThanOrEqual(8)
     for (const c of ['src/lib/pisteAudit.ts', 'src/lib/reglements.ts', 'src/lib/etatDas2.ts']) expect(branches).toContain(c)
     expect(lus.length).toBeGreaterThan(500)
   })

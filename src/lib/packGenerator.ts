@@ -156,9 +156,8 @@ interface RemplissageResult {
 
 // Remplit `destination` (le zip lui-même, ou un sous-dossier obtenu via zip.folder(...) — même API
 // JSZip dans les deux cas) avec les pièces validées d'un dossier sur une période, plus son Excel
-// récapitulatif — extrait de generatePack pour être réutilisé tel quel par l'export multi-dossiers
-// d'un cabinet entier (voir lib/exportCabinet.ts), qui répète juste cet appel une fois par dossier
-// dans un sous-dossier du même zip plutôt que de générer un pack séparé par dossier.
+// récapitulatif — extrait de generatePack, pour que son test
+// le joue seul, sans le téléversement du pack.
 // Un seul libellé pour les trois lectures : ce qui manquait, et pourquoi on n'a pas produit un pack
 // quand même. Le refus est délibéré — voir le commentaire de la première lecture.
 function refusLecture(quoi: string, motif: string | null): string {
@@ -170,8 +169,7 @@ function refusLecture(quoi: string, motif: string | null): string {
 // qu'on lui confie jusqu'à la génération, puis fabrique l'archive : une seconde copie. Le pack d'un dossier ne part que sous la
 // borne de son seau (50 Mo) ; sans compte, 300 pièces d'un Mio étaient téléchargées, gardées, l'archive fabriquée (600 Mio
 // tenus), puis refusée. L'archive est écrite sans compression (le défaut de JSZip, `STORE`) : elle pèse au moins la somme de
-// ses fichiers, et le refus anticipé ne refuse donc aucun pack qui serait passé. `null` : aucun plafond (l'export d'un cabinet,
-// téléchargé dans le navigateur, que rien ne borne — voir le rapport de la même relecture).
+// ses fichiers, et le refus anticipé ne refuse donc aucun pack qui serait passé. `null` : aucun plafond (un remplissage que rien ne borne).
 function refusDuPoids(plafond: number): string {
   return `Le pack n’est pas enregistré : ses fichiers pèsent déjà plus que les ${poidsFaceALaBorne([], plafond).borne} qu’un pack peut peser — choisissez une période plus courte.`
 }
@@ -447,6 +445,5 @@ export async function generatePack(
   return { nbPieces, totalTtc, storagePathZip: zipPath, storagePathExcel: excelPath, manquantes, sansDate }
 }
 
-// Exporté pour lib/exportCabinet.ts — même remplissage, mais dans un sous-dossier d'un zip partagé
-// entre plusieurs dossiers plutôt qu'un zip dédié uploadé sur Storage.
+// Exporté pour son test : le remplissage seul, dans un zip que l'appelant fournit.
 export { remplirZipDossier }

@@ -11,7 +11,7 @@
 // que modeleDuCabinet.test.ts confronte au texte de la migration ; la base reste juge.
 //
 // DERRIÈRE `MODELE_DU_CABINET_PREVU`, baissé : la page du cabinet ne montre pas la carte, la carte du plan d'un dossier
-// n'offre pas « Appliquer le modèle du cabinet » (PC5b), « Nouveau dossier » crée comme hier, l'export d'un cabinet ne lit pas le modèle, et la sauvegarde ne nomme pas la table. Le lever APRÈS l'application
+// n'offre pas « Appliquer le modèle du cabinet » (PC5b), « Nouveau dossier » crée comme hier, et la sauvegarde ne nomme pas la table. Le lever APRÈS l'application
 // de la migration (ce qui s'ajoute, puis la bascule de l'application).
 import {
   FORME_COMPTE_DE_ROLE,
@@ -30,7 +30,6 @@ import { ROLES_DE_LA_SORTIE, type CleRoleDeLaSortie } from './rolesDeLaSortie'
 import type { LigneDuPlanReglee, PlanLu } from './planDepuisLaBalance'
 import { nomDuRole } from './planDepuisLaBalanceVue'
 import { accorderLeGroupe } from './pluriel'
-import { ligneCsvPourTableur } from './csvPourTableur'
 
 // Le nom d'un rôle à l'écran, redonné ici : la carte du modèle ne lit pas les modules de la reprise (PC6), que seule la carte
 // de la balance appelle, derrière son drapeau (planDepuisLaBalance.test.ts).
@@ -348,21 +347,4 @@ export function confirmationDeLApplication(regles: number, changements: readonly
     + `${changements.length > 1 ? `ces ${changements.length} comptes changent` : 'ce compte change'} dans ce dossier :\n`
     + changements.map((c) => `– ${texteDUnChangementDuModele(c)}`).join('\n')
     + '\nLe plan ne se change plus dès que le dossier porte une écriture ou un à-nouveau.'
-}
-
-// ── L'export d'un cabinet (conception, § 3.10 : « L'export d'un cabinet porte son modèle ») ──────────────────────────
-
-// Comme les autres états de l'application (la piste d'audit) : BOM UTF-8, point-virgule, chaque cellule par `ligneCsvPourTableur`
-// (lib/csvPourTableur.ts) — un champ qui porte un point-virgule ou un guillemet entre guillemets, un saut de ligne ramené à une
-// espace, un libellé qui commencerait comme une formule neutralisé.
-
-/** Le modèle effectif en CSV : une ligne par rôle, et s'il est réglé par le modèle ou tenu du catalogue. */
-export function csvDuModele(lecture: { modele: PlanLu; regles: readonly CleRoleDuPlan[] }): string {
-  const lignes = [['Rôle', 'Code du rôle', 'Compte', 'Libellé', 'Préfixe des auxiliaires', 'Origine']]
-  for (const definition of rolesLusAuPlan()) {
-    const role = definition.role
-    lignes.push([nomDuRole(role), role, lecture.modele.plan[role] ?? '', lecture.modele.libelles[role] ?? '',
-      estDeTiers(role) ? lecture.modele.prefixes[role] : '', lecture.regles.includes(role) ? 'modèle du cabinet' : 'application'])
-  }
-  return '﻿' + lignes.map(ligneCsvPourTableur).join('\r\n') + '\r\n'
 }

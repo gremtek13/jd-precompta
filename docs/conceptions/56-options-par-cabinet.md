@@ -62,7 +62,7 @@ RESSERREMENT APPLIQUÉ ».
 
 | Étage | Ce qu'il porte |
 |---|---|
-| Cabinet | création et suppression (`create-cabinet`, `delete-cabinet`), équipe (`create-team-member`), charte, sécurité du compte, double authentification, modèle de plan du cabinet, sauvegarde, restauration, export du cabinet, copie des fichiers, départ d'un client |
+| Cabinet | création et suppression (`create-cabinet`, `delete-cabinet`), équipe (`create-team-member`), charte, sécurité du compte, double authentification, modèle de plan du cabinet, sauvegarde, restauration, copie des fichiers, départ d'un client |
 | Dossier | Vue d'ensemble, Informations du dossier, Accès client (l'accès lui-même et le dépôt de pièces), Justificatifs, Documents administratifs, Packs ; le statut de TVA du dossier (aujourd'hui dans l'onglet TVA, § 1.5) |
 | Pièces | dépôt, OCR et citation (`extract-piece`, `taux-change-bce`), réception par e-mail (`receive-email`), relance de pièces (`send-email`, son usage « pièces ») |
 | Espace client | accueil, « Mes pièces », « Mes informations », « Mon échéancier », « Sécurité du compte » |
@@ -211,7 +211,7 @@ son propre dossier sous cette case : ce sont ses données (§ 3.1).
 - **Jamais supprimées** : éteindre n'écrit rien ailleurs que dans `options_des_cabinets`.
 - **Toujours comptées** : un moteur ne lit pas les options. La 2035 d'un dossier basculé lit ses factures sources que F soit
   ouvert ou non ; une option ne change jamais un chiffre.
-- **Toujours exportées** : sauvegarde, pack, export du cabinet, FEC, piste d'audit, paquet d'archive du départ ; elles
+- **Toujours exportées** : sauvegarde, pack, copie des fichiers, FEC, piste d'audit, paquet d'archive du départ ; elles
   restent la mémoire de la comptabilité (six ans au titre du LPF, art. L. 102 B ; dix ans au code de commerce, art.
   L. 123-22).
 - **Lisibles ?** Recommandé : non à l'écran, sauf ce qu'un écran du socle en montre déjà (une pièce citée, une écriture du
