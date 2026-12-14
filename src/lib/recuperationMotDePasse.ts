@@ -88,6 +88,13 @@ export const REGLE_DU_MOT_DE_PASSE = `Règle du mot de passe : au moins ${LONGUE
   // Le maximum est de 72 OCTETS (bcrypt) : dit en caractères pour qui le lit, une lettre accentuée ou « € » en comptant plusieurs.
   + `${LONGUEUR_MAXIMALE_MOT_DE_PASSE_EN_OCTETS} caractères au plus (une lettre accentuée ou « € » en compte plusieurs).`
 
+// CABNEUF-Q2 (A), réponse du cabinet du 14/12/2026 : le mot de passe du premier chef d'un cabinet neuf est choisi par le
+// super-administrateur, qui le lui communique ; rien n'impose de le changer. L'écran de création dit la consigne à remettre avec
+// lui : le changer par « Mot de passe oublié », puis activer la double authentification.
+export const CONSIGNE_DU_PREMIER_MOT_DE_PASSE = 'Remettez ce mot de passe au comptable en chef avec cette consigne : le changer '
+  + 'dès sa première connexion par le lien « Mot de passe oublié » de l’écran de connexion, puis activer la double '
+  + 'authentification dans « Sécurité du compte ».'
+
 /**
  * Ce que la règle refuse d'un mot de passe, dit en français, ou null s'il la suit : jugé avant tout appel, il dit tout
  * ce qui manque d'un coup. Le MINIMUM se compte comme les trois fonctions le comptent (`password.length`, des
