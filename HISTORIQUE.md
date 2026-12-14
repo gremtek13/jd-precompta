@@ -60282,3 +60282,28 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   DATE-DEFAUT-Q1 : rien, à joindre à la prochaine migration qui remplacera `enregistrer_facture` après la 44.
 - À l'intégration : trois scanners accordés (`depotsDansLesSeaux`, `stockageSansMiseAJour`, `equipeParSonRole`), l'empreinte de la Vue
   d'ensemble relevée pour le seul point neuf, prouvé.
+
+### 14/12/2026 — LES RÉPONSES DU CABINET, TROISIÈME LOT : LES PRÉPARÉES 48 À 53 ET NEUF FONCTIONS REDÉPLOYÉES
+
+- Neuf Edge Functions redéployées au commit `561c7dca8eb080ffe96d13d344a7ce87bc48f359`, par la ligne d'import, `verify_jwt` relu dans
+  chaque résultat : `agent-comptable` v78, `receive-email` v36, `send-email` v22, `superpdp-emit` v25, `extract-piece` v59,
+  `superpdp-sync` v17, `create-client-access` v25, `delete-cabinet` v9, `plateforme-agreee` v23. Sans session : 401 partout, 400 pour
+  `receive-email`. Aucun appel réel sous une session, `allerretour.py` pas rejoué.
+- Six préparées écrites par trois agents, qui avaient pris les mêmes numéros : renumérotées 48 à 53 (versions 20261214160000 à
+  20261214163400, chaque retour à +100), la chaîne … 29, 45, 44, 47, 48, 49, 50, 51, 52, 53, 20. 48 `acces_client_retires_a_l_entree_dans_l_equipe`
+  (ACCEQ-Q1 (A) : l'entrée dans une équipe retire les accès client du compte dans le même geste ; elle renverse 23Q2Q2-Q1, sortir de
+  l'équipe ne rend plus l'espace client ; elle se colle, et se refuse si un membre porte déjà un accès) ; 49 `numero_de_la_facture_tu_au_client`
+  (CAISSE-NUM) ; 50 `remede_de_la_sortie_reportee` (SORTIE-MSG, SORTIE-REPORTEE-Q1) ; 51 `envois_reserves_et_issue_inconnue`
+  (MAIL-PLAFOND-Q1, MAIL-ISSUE-Q1) ; 52 `adresse_de_reponse` (MAIL-REPONSE-Q1, le champ à l'écran pas écrit) ; 53 `pages_lues_a_la_reception`
+  (EXTRACT-PAGES-Q1 (B)). Les tables neuves des 51 et 53 citent le dossier : au plan de sauvegarde derrière leurs drapeaux, sinon
+  `restauration.sql` s'arrêtait.
+- Quatorze essais faisaient entrer le client d'essai dans une équipe, ce que la 48 défait : ils prennent le membre d'essai ou un chef
+  jetable, même verdict sans et avec elle. Le contrôle 86 de `caseDossier` était en faute depuis 303 (`achats_regles` absente de sa
+  liste) : corrigé.
+- Les deux fautes de la chaîne relevées avec la 47 (`exercicesDuDossier` 99, `deuxFacteurs` 23503) venaient du jeu fictif refait le
+  matin dans le conteneur neuf (mauvais dossiers semés, le second accès du client partout) : le semis corrigé, hors du dépôt ; le second
+  accès ne se sème plus que pour `droitsAcces`, par la clé `semis` du tableau que `banc.py` lit. Dix essais qui nomment `cabinet_admins`
+  tombent sur ce jeu sans la 48 comme avec, et `restauration.sql` y rend 4 fautes sur 19 : le jeu, pas les préparées — à reprendre.
+- Banc : chacune seule juste ; la chaîne entière juste (`rls.sql` 376 · 1 893 · 0 en faute, 248 mutations sur 248, signature, socle et
+  inventaire rendus par les retours) ; à rebours juste. Le bloc de la 48 à coller joué tel quel sur une copie, seul puis après 45, 44 et
+  47 ; un second collage refusé.
