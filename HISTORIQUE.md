@@ -60259,3 +60259,26 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   2035-ARRONDI-Q1 arrêtée : la notice 2035-NOT-SD 2026 ne dit aucune règle d'arrondi (2035-ARRONDI-Q2 posée).
 - À l'intégration : cinq erreurs de type à la jonction, trois tests en retard sur SIM-Q1, COUP-Q1 et FACT-REPRISE-Q1 mis à jour ;
   l'empreinte de la Vue d'ensemble du banc de charge relevée pour le seul point neuf.
+
+### 14/12/2026 — LES RÉPONSES DU CABINET, SECOND LOT : LES EDGE FUNCTIONS ET LA PRÉPARÉE 47
+
+- `agent-comptable` (ASSIST3-Q1 à Q3) : en santé, une pièce qu'un crédit paie part sans tiers ni nom de fichier, la recherche par
+  tiers l'écarte ; sans code NAF lisible, la règle de santé (`dossierDeSanteAuModele`, copié) ; un débit libre sous sa date et son montant.
+- `receive-email` (RECEP2-Q1a, Q3) : le type lu aux premiers octets (`typeDeLaPieceJointe`), un PDF renommé lu et reconnu bordereau ;
+  l'adresse d'un dossier conservé traitée comme inconnue. RECEP2-Q1b : l'attention `pdf-non-lus-recus-par-email`
+  (`lib/pdfNonLusRecusParEmail.ts`).
+- `send-email`, `superpdp-emit` (EDGE-TIERS, MAIL-EXPED-Q1, MAIL-DEST-Q1) : un refus de Resend ou de Super PDP en phrase française
+  avec son code, rien du prestataire au journal (la règle du lot 4, EDGE-TIERS-Q2 posée) ; la relance de pièces signée du cabinet ;
+  pour le client, 2 000 caractères et les seules adresses connues en base (`lib/envoiDuClient.ts`, copié), dits avant le clic.
+- `extract-piece` et `lib/csv.ts` (IMPORT-GROUPES-Q1) : des milliers mal formés, des parenthèses déséquilibrées ou un signe doublé
+  rendent le montant illisible. `superpdp-sync` (SPDP-Q2) : clé tirée au hasard, `upsert: false`, retrait sur un refus rendu.
+- `create-client-access` (ACCEQ-Q3) : la garde de la 46 rencontrée par une course se dit en 409, `ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE`
+  levée. `delete-cabinet` (CABNEUF-Q1) : un cabinet sans dossier dont le chef est le seul membre se supprime avec lui, sur son adresse
+  confirmée à l'écran (`lib/suppressionDuCabinet.ts`) ; le compte du chef retiré s'il ne sert nulle part ailleurs. `plateforme-agreee`
+  (PLAT-INCONNU-Q1 (B)) : le point de reprise des factures reçues s'arrête avant le premier flux au statut inconnu.
+- La préparée n° 47 `version_lue_des_articles_et_des_contacts` (VERSART-Q1 (A), par l'outil, `VERSION_LUE_DES_FICHES_PREVUE` baissé) :
+  `version_lue` facultative, 22023 sur une fiche changée depuis sa lecture ; seule : essai 26 ok, 15 mutations sur 15, `rls.sql` 0 en
+  faute. En chaîne, `exercicesDuDossier` et `deuxFacteurs` tombent, avec ou sans elle : à établir (le semis refait le 14/12 ?).
+  DATE-DEFAUT-Q1 : rien, à joindre à la prochaine migration qui remplacera `enregistrer_facture` après la 44.
+- À l'intégration : trois scanners accordés (`depotsDansLesSeaux`, `stockageSansMiseAJour`, `equipeParSonRole`), l'empreinte de la Vue
+  d'ensemble relevée pour le seul point neuf, prouvé.
