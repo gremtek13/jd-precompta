@@ -60325,3 +60325,17 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   `reglerLePlanDuDossier.sql` ignorent les quatre déclencheurs d'`ecritures_brouillon` posés par 312 ; six essais ne trouvent pas leurs
   données dans le jeu fictif refait le 14/12, et `restauration.sql` y rend 4 sur 19.
 
+
+### 14/12/2026 — LA 49 ET LA 50 EN PRODUCTION (318, 319)
+
+- Le cabinet a accordé le 14/12/2026, sur leurs fiches, les migrations 47 à 53 (la 48 à coller, la 52 avec son écran). Appliquées par
+  l'outil ce jour : la n° 49 `numero_de_la_facture_tu_au_client` (version 20261214145507, md5 0a10f961…) et la n° 50
+  `remede_de_la_sortie_reportee` (20261214145638, md5 b5474e26…), l'historique égal aux fichiers ; corps en base 3987a4b2… et 803c3449….
+- Les deux drapeaux levés, l'état d'avant gardé éprouvé (`ordreDuReglementSelon`, `sortieReporteeEncoreEcriteSelon`) ; le registre des
+  refus reçoit la phrase « client seul ». Aucune Edge Function à redéployer.
+- Contrôles : dérive 319 `d20eb02c…`, socle 87 `b3760940…`, inventaire 4 253 `7c72f8b5…`, relevés en production en lecture seule ;
+  `signature.sql` égal sur la copie. Sur la copie portée à 319 : `caisse` 693 verdicts justes, `sortiesALaValidation` 24 et 11 mutations
+  sur 11, `rls.sql` 0 en faute et 219 sur 219 ; les préparées 47, 48, 51, 52 et 53 justes seules et en chaîne (248 sur 248), les retours
+  rendent 319, ceux des 50 et 49 rendent 317.
+- Non rejoué en production : aucun essai, ni `rls.sql`. Restent accordées, à appliquer : 47, 51, 53 par l'outil, 52 après son écran,
+  48 collée par le cabinet.
