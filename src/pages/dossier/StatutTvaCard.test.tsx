@@ -182,9 +182,12 @@ describe('StatutTvaCard — choisir le statut de TVA du dossier', () => {
     fireEvent.click(bouton('Changer le statut'))
     fireEvent.click(bouton('Franchise en base (art. 293 B du CGI)'))
     expect(screen.getByText(/ses pièces seront retenues TVA comprise/)).toBeTruthy()
+    // TVA-CONFIRM-Q1 (A) : l'historique des déclarations, que l'onglet ne montre plus, se dit sous le même avis.
+    expect(screen.getByText(/L’historique des déclarations déjà enregistrées ne s’affichera plus dans cet onglet/)).toBeTruthy()
     // Garde symétrique : rester du même côté ne prévient de rien.
     fireEvent.click(bouton('Redevable de la TVA'))
     expect(screen.queryAllByText(/seront retenues/)).toHaveLength(0)
+    expect(screen.queryByText(/L’historique des déclarations/)).toBeNull()
   })
 
   it('« Enregistrer » reste grisé tant que rien ne change, et « Annuler » rend le statut enregistré', () => {
