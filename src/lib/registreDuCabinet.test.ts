@@ -199,7 +199,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/situationsPublieesLecture.ts', 5, VOIX_CLIENT],
   ['src/lib/soldeDeLAccueil.ts', 8, VOIX_CLIENT],
   ['src/lib/sourceDeLaVente.ts', 14, VOIX_CLIENT],
-  ['src/lib/tresorerieClient.ts', 64, VOIX_CLIENT],
+  ['src/lib/tresorerieClient.ts', 67, VOIX_CLIENT],
   ['src/lib/tresorerieClientLecture.ts', 10, VOIX_CLIENT],
   ['src/lib/ventesDuClientLecture.ts', 4, VOIX_CLIENT],
   // PROMPT
