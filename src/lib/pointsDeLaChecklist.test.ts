@@ -349,6 +349,17 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     })
   }
 
+  // VUE-AVANTOUV-Q1 (A), 14/12/2026 : l'écriture d'une pièce payée avant l'ouverture du dossier n'a rien à suivre ; « à régénérer »
+  // se tait. L'ouverture lue en partie, rien ne se tait ; une ouverture d'avant le paiement non plus.
+  it('une pièce désynchronisée payée avant l’ouverture se tait ; à l’ouverture ou après, ou l’ouverture illisible, elle se dit', () => {
+    const d: Partial<DonneesDeLaChecklist> = {
+      piecesValidees: [piece({ montant_ttc: 150, montant_ht: 125, montant_tva: 25 })], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE,
+    }
+    expect(nb({ ...d, ouverture: { date: '2026-04-01', solde: 0 } }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(0)
+    expect(nb({ ...d, ouverture: { date: '2026-03-20', solde: 0 } }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(1)
+    expect(nb({ ...d, ouverture: { date: '2026-04-01', solde: 0 }, ouvertureIncomplete: 'coupée' }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(1)
+  })
+
   it('n’écarte que l’exemplaire : une autre pièce du même défaut se compte toujours', () => {
     const d = { piecesValidees: [piece({ categorie_id: null }), piece({ id: 'y', facture_id: null, categorie_id: null })] }
     expect(nb(d, 'sans-categorie', new Set(['f1']))).toBe(1)

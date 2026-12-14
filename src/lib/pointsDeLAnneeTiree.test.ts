@@ -31,9 +31,10 @@ import { MODELE, NATURE, PLAN, c, composer, contexte, type Composition } from '.
 //   (c) le compte de chaque point est le nombre de défauts plantés (un à trois), le mois manquant nommé dans les documents attendus ;
 //   (d) les entrées dans l'ordre inverse rendent les mêmes points et les mêmes préalables, détails et messages compris ;
 //   (e) un point en erreur a son préalable qui retient, hors de `POINTS_DE_LA_CHECKLIST_ECARTES`, et réciproquement.
-// Hors de l'année propre, et dit au rapport : un mouvement rapproché AVANT l'ouverture du dossier, dont rien n'est écrit, la Vue
-// d'ensemble le dit en erreur (`affectes-perimes`, `echeances-emprunt-perimees`, `desynchronisees`), toutes années hors des exercices
-// validés, quand la validation ne juge que l'exercice — et son remède, écrire, la ferait refuser (`ecritures-anterieures`).
+// Hors de l'année propre : un mouvement rapproché AVANT l'ouverture du dossier, dont rien n'est écrit, la Vue d'ensemble le disait
+// en erreur (`affectes-perimes`, `echeances-emprunt-perimees`, `desynchronisees`), et son remède, écrire, aurait fait refuser la
+// validation (`ecritures-anterieures`) ; depuis VUE-AVANTOUV-Q1 (A), 14/12/2026, ces trois points le taisent (lib/avantLOuverture.ts,
+// éprouvé par pointsDeLaChecklist.test.ts et avantLOuverture.test.ts).
 
 const AUJOURDHUI = `${ANNEE + 1}-02-10`
 const deux = (n: number) => String(n).padStart(2, '0')

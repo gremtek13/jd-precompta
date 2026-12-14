@@ -20,6 +20,7 @@ import { rupturesPisteAudit } from './pisteAudit'
 import { ligneDUneVenteFacturee, mouvementsClassesParEncaissements } from './ecrituresVentesFactureesEcran'
 import { idsMouvementsJustifiesParLeReleve, mouvementsAffectes, mouvementsAffectesDesynchronises, recettesAffecteesSansTaux } from './affectationBanque'
 import { virementsPersonnelsAEcrire } from './virementPersonnel'
+import { horsDeLAvantOuverture } from './avantLOuverture'
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
 import { cotisationsAEcrire, rapprochementsCotisationRefuses } from './cotisationRapprochee'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
@@ -570,10 +571,21 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     partsDesPieces ?? PARTS_PERSONNELLES_ABSENTES)
   const { groupesDesequilibres } = analyse
   const payeesParLaCaisseAuBrouillon = new Set(ecritures.flatMap((e) => (estContrepartieCaisse(e) ? [e.piece_id!] : [])))
-  const piecesDesynchronisees = partsDesPieces === null ? []
+  // VUE-AVANTOUV-Q1 (A) : ce qui précède l'ouverture du dossier se tait (lib/avantLOuverture.ts) ; l'ouverture lue en partie,
+  // rien ne se tait.
+  const dateDeLOuverture = ouvertureIncomplete !== null ? null : ouverture?.date ?? null
+  const datesDesEcrituresDeLaPiece = new Map<string, string[]>()
+  for (const e of ecritures) {
+    if (!e.piece_id) continue
+    const dates = datesDesEcrituresDeLaPiece.get(e.piece_id)
+    if (dates) dates.push(e.date)
+    else datesDesEcrituresDeLaPiece.set(e.piece_id, [e.date])
+  }
+  const piecesDesynchronisees = horsDeLAvantOuverture(partsDesPieces === null ? []
     : paiementsDeLaCaisseInconnus
       ? analyse.piecesDesynchronisees.filter((p) => !payeesParLaCaisseAuBrouillon.has(p.id))
-      : analyse.piecesDesynchronisees
+      : analyse.piecesDesynchronisees,
+  (p) => [...(datesDesEcrituresDeLaPiece.get(p.id) ?? []), ...(paiements.get(p.id) ?? []).map((x) => x.date)], dateDeLOuverture)
   const piecesSansContrepartie = paiementsDeLaCaisseInconnus ? [] : analyse.piecesSansContrepartie
   // Les lettrages faits à la main (lib/lettrage.ts), revérifiés sur TOUTES les pièces lues, comme la carte des comptes
   // de tiers qui les montre : la liste qu'on y défait et ces points disent la même chose. En trésorerie, rien ne se
@@ -606,7 +618,8 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // L'écriture d'un mouvement affecté que son affectation ne produirait plus — la catégorie a changé de
   // compte depuis, ou la recette d'un dossier qui a cessé d'être assujetti porte encore sa TVA. Même
   // famille que les pièces « à régénérer », invisible de la même façon.
-  const affectesPerimes = mouvementsAffectesDesynchronises(ecritures, affectes, frontiere, modele.plan, banques)
+  const affectesPerimes = horsDeLAvantOuverture(mouvementsAffectesDesynchronises(ecritures, affectes, frontiere, modele.plan, banques),
+    (m) => [m.ligne.date], dateDeLOuverture)
   // Des encaissements affectés en recette SANS TAUX alors que le dossier est assujetti — affectés avant
   // qu'il le devienne : leur TVA collectée n'est dans aucune CA3, et la 2035 compte la taxe en recette.
   // Pas d'un exercice validé : la base refuse de les réaffecter (lib/validationExercice.ts).
@@ -651,7 +664,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   const previsionnellesImpayees = paiementsPartiels ? [] : previsionnellesSansPaiement(cotisations, lignes, modele.mode, frontiere)
   // L'écriture d'une échéance rapprochée qui n'est plus celle de son découpage : défensif, la base les
   // écrivant ensemble — mais une écriture retirée par un autre chemin sortirait du FEC en silence.
-  const echeancesPerimees = echeancesDesynchronisees(ecritures, lignes, modele.plan, banques)
+  const echeancesPerimees = horsDeLAvantOuverture(echeancesDesynchronisees(ecritures, lignes, modele.plan, banques), (l) => [l.date], dateDeLOuverture)
   const piecesConfianceBasse = piecesAValider.filter((p) => p.confiance === 'basse')
   // Les parts d'un mouvement ventilé désignent des catégories comme les mouvements affectés.
   // La facture d'un bien n'y compte pas : elle s'écrit sur le compte de sa nature, et la 2035 l'écarte.
