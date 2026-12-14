@@ -170,11 +170,11 @@
 -- d'avant elle, que la signature ne lit pas : sans lui, 289b seul en faute, sur la réplique seulement). Deux mutations de
 -- `poser_compte_bancaire` mordent : le dossier jugé à l'insertion seulement (72g, 218j) ; le changement de compte admis (72h).
 --
--- ÉTENDU LE 14/12/2026 (CAISSE-NUM (A) : la préparée 48, `numero_de_la_facture_tu_au_client`, PAS APPLIQUÉE). Les contrôles
+-- ÉTENDU LE 14/12/2026 (CAISSE-NUM (A) : la préparée 49, `numero_de_la_facture_tu_au_client`, PAS APPLIQUÉE). Les contrôles
 -- 290 à 290e, sur B10 (basculé, exonéré, l'accès « Caisse » du client d'essai sans « Ventes ») : l'exemplaire de sa facture
 -- source, réinséré par le super-administrateur ; le client sans « Ventes » qui le paie en espèces lit le refus n° 5 SANS le
 -- numéro de la facture, au même rang (avant la date) ; le chef, et le même client muni de « Ventes » (le temps du contrôle),
--- le lisent sous le numéro, comme hier. Genre « …7 » : la préparée 48 en base (son corps porte la phrase neuve, lue sans son apostrophe : le source la double) ; sans elle,
+-- le lisent sous le numéro, comme hier. Genre « …7 » : la préparée 49 en base (son corps porte la phrase neuve, lue sans son apostrophe : le source la double) ; sans elle,
 -- une ligne dit qu'ils attendent (EN ATTENTE) ; « …7h », l'étape d'hier qu'elle remplace (le client sans « Ventes » sous le
 -- numéro), ne se joue que sans elle.
 do $essai$
@@ -218,9 +218,9 @@ declare
   -- La migration de C12B-Q1 : la correction d'un paiement par la caisse. Sans elle, ses étapes (genre « …6 ») attendent ; avec
   -- elle, celles qu'elle remplace (genre « …6h ») se taisent.
   c12 boolean := to_regprocedure('public.remplacer_paiement_par_la_caisse(uuid, uuid, date, numeric)') is not null;
-  -- La préparée 48 (CAISSE-NUM) : le refus n° 5 du paiement, sans le numéro, au client sans « Ventes ». Sans elle, ses étapes
+  -- La préparée 49 (CAISSE-NUM) : le refus n° 5 du paiement, sans le numéro, au client sans « Ventes ». Sans elle, ses étapes
   -- (genre « …7 ») attendent ; avec elle, celle qu'elle remplace (genre « …7h ») se tait.
-  c48 boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
+  c49 boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
                           and p.prosrc like '%sur la facture, par ton cabinet.%');
   en_attente7 integer := 0; remplacees7 integer := 0;
   genre text; en_attente integer := 0; en_attente3 integer := 0; remplacees integer := 0;
@@ -2183,7 +2183,7 @@ begin
     array['fait5', '254. le client encaisse la vente en espèces le 07/03, 25 €', 'client', $q$select regler_piece_par_la_caisse('{X10}', '{QXV10}', '2026-03-07', 25)$q$, 'OK', ''],
     array['controle5', '254b. … sa recette du 07/03 qui l''oublie : le paiement d''une pièce de vente du même jour', 'client', $q$select enregistrer_operation_caisse('{X10}', 'recette', '2026-03-07', 60, null, null, '{}', null)$q$,
       '22023', 'Un paiement en espèces d''une pièce de vente du même jour a été enregistré depuis ta lecture : relis la caisse.'],
-    -- 290 à 290e. CAISSE-NUM (A), la préparée 48 : le numéro d'une facture ne se dit qu'à qui la lit. B10 a basculé, se dit
+    -- 290 à 290e. CAISSE-NUM (A), la préparée 49 : le numéro d'une facture ne se dit qu'à qui la lit. B10 a basculé, se dit
     -- exonéré, et l'accès du client d'essai y porte « Caisse » sans « Ventes ».
     array['fait5', '290. l''exemplaire de la facture source de B10, réinséré par le super-administrateur', 'chef', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, montant_ttc, facture_id)
       select '{QXB10}', '{B10}', '{B10}/essai-qxb10.pdf', 'essai-qxb10.pdf', 'vente', 'a_valider', 1200, f.id from factures_emises f where f.dossier_id = '{B10}'$q$, 'OK', ''],
@@ -2516,16 +2516,16 @@ begin
       genre := etape[1];
       -- Une étape de C12B-Q1 (« …6 ») ne se joue qu'avec sa migration ; une qu'elle remplace (« …6h »), que sans elle — puis
       -- le suffixe qui reste se juge comme celui de toute étape.
-      -- Une étape de la préparée 48 (« …7 ») ne se joue qu'avec elle ; une qu'elle remplace (« …7h »), que sans elle — puis le
+      -- Une étape de la préparée 49 (« …7 ») ne se joue qu'avec elle ; une qu'elle remplace (« …7h »), que sans elle — puis le
       -- suffixe qui reste se juge comme celui de toute étape.
       if genre like '%7h' then
-        if c48 then
+        if c49 then
           remplacees7 := remplacees7 + 1;
           continue;
         end if;
         genre := left(genre, -2);
       elsif genre like '%7' then
-        if not c48 then
+        if not c49 then
           en_attente7 := en_attente7 + 1;
           continue;
         end if;
@@ -2686,11 +2686,11 @@ begin
         || remplacees6 || ' étape d''avant elle remplacée par la sienne (162, par 289)', 'observe', 'remplacée', 'ok', true);
     end if;
     if en_attente7 > 0 then
-      verdicts := verdicts || jsonb_build_object('controle', '290. EN ATTENTE de la préparée 48 numero_de_la_facture_tu_au_client (CAISSE-NUM) : '
+      verdicts := verdicts || jsonb_build_object('controle', '290. EN ATTENTE de la préparée 49 numero_de_la_facture_tu_au_client (CAISSE-NUM) : '
         || en_attente7 || ' étapes — le numéro de la facture tu au client sans « Ventes »', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
     end if;
     if remplacees7 > 0 then
-      verdicts := verdicts || jsonb_build_object('controle', '290. la préparée 48 numero_de_la_facture_tu_au_client (CAISSE-NUM) en base : '
+      verdicts := verdicts || jsonb_build_object('controle', '290. la préparée 49 numero_de_la_facture_tu_au_client (CAISSE-NUM) en base : '
         || remplacees7 || ' étape d''avant elle remplacée par la sienne (290b)', 'observe', 'remplacée', 'ok', true);
     end if;
     if remplacees > 0 then

@@ -1,5 +1,5 @@
--- L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 47 :
--- supabase/preparees/20261214120000_acces_client_retires_a_l_entree_dans_l_equipe.sql). À rejouer après toute migration qui
+-- L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 48 :
+-- supabase/preparees/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql). À rejouer après toute migration qui
 -- touche `cabinet_admins`, `memberships`, leurs déclencheurs ou la trace des accès (`trace_des_droits`,
 -- `adresses_des_acces_retires`).
 --
@@ -53,7 +53,7 @@ declare
   v_req text;
   v_attendu text;
   -- L'entrée du compte d'essai dans l'équipe du cabinet, « comptable », assigné à rien : le geste de `create-team-member`.
-  entrer constant text := $q$with c as (insert into cabinet_admins (user_id, cabinet_id, role, email) values ('{CLIENT}', '{CABINET}', 'comptable', 'essai-47-membre@example.test') returning 1)
+  entrer constant text := $q$with c as (insert into cabinet_admins (user_id, cabinet_id, role, email) values ('{CLIENT}', '{CABINET}', 'comptable', 'essai-48-membre@example.test') returning 1)
            select count(*)::text from c$q$;
   -- Ce que l'étape laisse, relu par le propriétaire dans ses seuls dossiers : les accès du compte d'essai, ceux du second compte,
   -- les retraits de l'accès tracés sans auteur, les retraits de cases tracés, les adresses retenues, et le verrou du retrait.
@@ -79,7 +79,7 @@ begin
     'observe', 'lus');
 
   begin
-    insert into auth.users (id, email) values (second::uuid, 'essai-47-second@example.invalid'), (tiers::uuid, 'essai-47-tiers@example.invalid');
+    insert into auth.users (id, email) values (second::uuid, 'essai-48-second@example.invalid'), (tiers::uuid, 'essai-48-tiers@example.invalid');
     insert into cabinets (id, nom) values (cabinet_b::uuid, 'ESSAI ACCÈS RETIRÉS B');
     insert into dossiers (id, nom, cabinet_id, mode_comptable, compte_notes_de_frais, statut_tva) values
       (dt::uuid, 'ESSAI ACCÈS RETIRÉS DT', cabinet, 'tresorerie', '455000', 'exonere'),
@@ -109,11 +109,11 @@ begin
       (6, 'proprietaire', 'acces_puis_equipe', '6. après l''entrée, le verrou SHARE ROW EXCLUSIVE de memberships est tenu par la transaction',
         '{VERROU}', 'OK | false | 3 1 0 0 0', 'OK | true | 0 1 3 2 3'),
       (7, 'service', 'equipe', '7. la n° 46 refuse toujours un accès neuf au membre de l''équipe',
-        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-47-a@example.test') returning 1)
+        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-48-a@example.test') returning 1)
            select count(*)::text from m$q$,
         '23514 | GARDE | 0 0 0 0 0', '23514 | GARDE | 0 0 0 0 0'),
       (8, 'chef', 'equipe', '8. (ACCEQ-Q5, au cabinet) la restauration, sous la session du super-administrateur, remet l''accès d''un membre',
-        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-47-a@example.test') returning 1)
+        $q$with m as (insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-48-a@example.test') returning 1)
            select count(*)::text from m$q$,
         'OK | 1 | 1 0 0 0 0', 'OK | 1 | 1 0 0 0 0'),
       (9, 'proprietaire', null, '9. le catalogue : le déclencheur de cabinet_admins, sa fonction, son search_path, et qui l''exécute (authenticated, anon)',
@@ -149,13 +149,13 @@ begin
         end if;
         if e.place in ('acces', 'acces_puis_equipe', 'second_en_equipe_puis_acces') then
           insert into memberships (id, user_id, dossier_id, role, email, droit_dossier, droit_banque) values
-            (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-47-a@example.test', true, true);
+            (acces_a::uuid, client::uuid, dt::uuid, 'client', 'essai-48-a@example.test', true, true);
           insert into memberships (id, user_id, dossier_id, role, email) values
-            (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-47-b@example.test'),
-            (acces_z::uuid, client::uuid, dz::uuid, 'client', 'essai-47-z@example.test');
+            (acces_b::uuid, client::uuid, du::uuid, 'client', 'essai-48-b@example.test'),
+            (acces_z::uuid, client::uuid, dz::uuid, 'client', 'essai-48-z@example.test');
           if e.place <> 'second_en_equipe_puis_acces' then
             insert into memberships (id, user_id, dossier_id, role, email) values
-              (acces_s::uuid, second::uuid, dt::uuid, 'client', 'essai-47-s@example.test');
+              (acces_s::uuid, second::uuid, dt::uuid, 'client', 'essai-48-s@example.test');
           end if;
         end if;
         if e.place in ('acces_puis_equipe', 'equipe') then

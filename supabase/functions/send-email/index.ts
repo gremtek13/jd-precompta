@@ -252,7 +252,7 @@ function jourDeParis(ms: number): { debut: string; fin: string } {
 }
 // ── FIN JOUR DE PARIS ────────────────────────────────────────────────────────────────────────────────────────────────
 
-// ── LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 47, `envois_reserves_et_issue_inconnue`) ──
+// ── LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 51, `envois_reserves_et_issue_inconnue`) ──
 // BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/envoisReserves.ts, que envoisReserves.test.ts confronte).
 // Levée, chaque envoi se RÉSERVE avant Resend par `reserver_un_envoi` : la ligne du jour du dossier se verrouille, et deux envois
 // lancés ensemble ne passent jamais tous deux au-delà du plafond — la lecture d'hier les laissait le dépasser. Le plafond de trente
@@ -303,7 +303,7 @@ async function issueInconnueNotee(admin: ReturnType<typeof createClient>, ligne:
 }
 // ── FIN DES ENVOIS RÉSERVÉS EN BASE ──────────────────────────────────────────────────────────────────────────────────
 
-// ── L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A) ; la préparée 48, `adresse_de_reponse`) ──────────────────────
+// ── L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A) ; la préparée 52, `adresse_de_reponse`) ──────────────────────
 // BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/adresseDeReponse.ts, que adresseDeReponse.test.ts
 // confronte). Levée, la facture, le devis et la relance d'une facture — les e-mails qui partent au client du praticien — portent
 // pour adresse de réponse celle que les paramètres de facturation du dossier disent, lue en base par `adresse_de_reponse_du_dossier`

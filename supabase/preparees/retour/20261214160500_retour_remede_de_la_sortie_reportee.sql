@@ -1,15 +1,15 @@
--- RETOUR DE LA PRÉPARÉE N° 49 `remede_de_la_sortie_reportee` (SORTIE-MSG (A), SORTIE-REPORTEE-Q1 (A)) : `garder_sorties_a_la_validation`
+-- RETOUR DE LA PRÉPARÉE N° 50 `remede_de_la_sortie_reportee` (SORTIE-MSG (A), SORTIE-REPORTEE-Q1 (A)) : `garder_sorties_a_la_validation`
 -- rendue au corps de la migration 313 (`sorties_a_la_validation`), au caractère près — le refus de la sortie reportée redit
 -- « retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir » —, et son commentaire d'hier. Rien d'autre : aucune
 -- table, aucune donnée. PAR L'OUTIL (aucune instruction de retrait ni de vidage). Le drapeau `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`
--- se baisse d'abord, et le fichier de la 49 quitte supabase/schema/.
+-- se baisse d'abord, et le fichier de la 50 quitte supabase/schema/.
 
--- ══ 0. La garde de tête : la 49 est en base ══════════
+-- ══ 0. La garde de tête : la 50 est en base ══════════
 do $garde$
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.garder_sorties_a_la_validation()'))
-     is distinct from '39c9c5b780dcebfac59fccfed54e0739' then
+     is distinct from '803c3449ba540641d3160d898b5c782e' then
     raise exception 'retour de remede_de_la_sortie_reportee : la fonction en base n''est pas celle de la migration (rien à défaire, ou elle a changé depuis) : relire le retour.';
   end if;
 end

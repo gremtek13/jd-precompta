@@ -1,5 +1,5 @@
 -- LES PAGES LUES À LA RÉCEPTION PAR E-MAIL, COMPTÉES EN BASE (EXTRACT-PAGES-Q1 (B), réponse du cabinet du 14/12/2026 sur la
--- recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la préparée 49). Son retour :
+-- recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la préparée 53). Son retour :
 -- supabase/preparees/retour/20261214163500_retour_pages_lues_a_la_reception.sql. Son essai :
 -- supabase/essais/pagesLuesALaReception.sql (EN ATTENTE avant), et le bloc PJ de supabase/essais/rls.sql. Le module qui la redit :
 -- src/lib/pagesLuesALaReception.ts, confronté à ce texte par src/lib/pagesLuesALaReception.test.ts. Les constantes, BAISSÉES :

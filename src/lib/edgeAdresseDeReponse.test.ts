@@ -7,7 +7,7 @@ import { ID, PERSONNES, decrire, depensesDe, muter, prechauffer, sourceDe, type 
 import { ADRESSE_DE_REPONSE_PREVUE } from './adresseDeReponse'
 
 // L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A)), en HTTP, sur la vraie source de send-email : servie (la constante BAISSÉE
-// tant que la préparée 48 n'est pas en base) et levée en mémoire. Ce que ce fichier établit :
+// tant que la préparée 52 n'est pas en base) et levée en mémoire. Ce que ce fichier établit :
 //   - servie, la constante est baissée, une fois, et le drapeau jumeau de l'application le redit ; baissée, l'adresse de réponse
 //     est celle du compte qui envoie, et la base n'est pas lue : la fonction d'hier ;
 //   - levée, tout ce que send-email joue passe encore (un dossier sans adresse répond comme hier) ;

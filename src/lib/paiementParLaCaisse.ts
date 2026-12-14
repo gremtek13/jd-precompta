@@ -43,8 +43,8 @@ import type { OperationCaisse, Piece } from './types'
 // (`20261102075951_paiement_par_la_caisse`), puis FEC22b, le filet et C10, chacune à l'empreinte de son fichier.
 export const PAIEMENT_PAR_LA_CAISSE_EXPORTE = true
 
-// CAISSE-NUM (A) — LE NUMÉRO D'UNE FACTURE NE SE DIT QU'À QUI LA LIT (décision du cabinet ; la préparée 48,
-// supabase/preparees/20261214120200_numero_de_la_facture_tu_au_client.sql, PAS APPLIQUÉE). Au client « Caisse » sans « Ventes »,
+// CAISSE-NUM (A) — LE NUMÉRO D'UNE FACTURE NE SE DIT QU'À QUI LA LIT (décision du cabinet ; la préparée 49,
+// supabase/preparees/20261214160200_numero_de_la_facture_tu_au_client.sql, PAS APPLIQUÉE). Au client « Caisse » sans « Ventes »,
 // le refus n° 5 (l'exemplaire d'une facture source) se dit sans le numéro de la facture, son cabinet pour remède
 // (`exemplaire_d_une_source_sans_ventes`) ; au cabinet et au client « Ventes », sous le numéro, comme hier — le prédicat même de
 // la policy qui ouvre au client la lecture des factures (`factures_emises_lecture_ventes`). Aucun écran ne juge ce refus avant le
@@ -63,7 +63,7 @@ export const MOTS_DU_PAIEMENT = {
   note_de_frais: { code: '22023', gabarit: 'Une note de frais est payée de ta poche ; payée par la caisse, c\'est un achat : change d\'abord son type.' },
   ni_achat_ni_vente: { code: '22023', gabarit: 'Seule une pièce d\'achat ou de vente se paie par la caisse.' },
   exemplaire_d_une_source: { code: '22023', gabarit: 'Cette pièce est l\'exemplaire de la facture %, qui compte sa vente : enregistre l\'encaissement en espèces de la facture.' },
-  // CAISSE-NUM (A), la préparée 48 : le même refus au client sans « Ventes », sans le numéro de la facture, qu'il ne lit pas.
+  // CAISSE-NUM (A), la préparée 49 : le même refus au client sans « Ventes », sans le numéro de la facture, qu'il ne lit pas.
   exemplaire_d_une_source_sans_ventes: { code: '22023', gabarit: 'Cette pièce est l\'exemplaire d\'une facture, qui compte sa vente : son encaissement en espèces s\'enregistre sur la facture, par ton cabinet.' },
   sens: { code: '22023', gabarit: 'Ce paiement ne va pas dans le sens de sa pièce : une pièce d\'achat fait sortir des espèces (un montant négatif), une pièce de vente en fait entrer (positif) — l\'inverse pour un avoir.' },
   au_dela: { code: '22023', gabarit: 'Les paiements de cette pièce par la caisse dépasseraient son montant : relis ses paiements.' },
@@ -106,15 +106,15 @@ export const ORDRE_DU_PAIEMENT: Readonly<Record<
   garder_caisse_depuis_l_ouverture: ['mouvement_avant_l_ouverture'],
 }
 
-/** L'ordre des refus de `regler_piece_par_la_caisse`, sans ou avec la préparée 48 (CAISSE-NUM) : sous elle, le refus n° 5 du
+/** L'ordre des refus de `regler_piece_par_la_caisse`, sans ou avec la préparée 49 (CAISSE-NUM) : sous elle, le refus n° 5 du
  *  client sans « Ventes » se lit juste avant celui d'hier, dans le même bloc. Les deux états, que le drapeau choisit. */
-export function ordreDuReglementSelon(avecLa48: boolean): readonly (CleDuRefus | CleDuPaiement)[] {
+export function ordreDuReglementSelon(avecLa49: boolean): readonly (CleDuRefus | CleDuPaiement)[] {
   const hier: readonly (CleDuRefus | CleDuPaiement)[] = [
     'tresorerie', 'piece_inconnue', 'note_de_frais', 'ni_achat_ni_vente', 'exemplaire_d_une_source', 'date_absente',
     'date_avant_2000', 'date_future', 'date_avant_ouverture', 'frontiere', 'montant_absent', 'montant_centime',
     'montant_nul', 'montant_borne', 'sens', 'au_dela', 'au_centime_client', 'au_centime_deja_reglee', 'au_centime',
   ]
-  if (!avecLa48) return hier
+  if (!avecLa49) return hier
   return hier.flatMap((c): (CleDuRefus | CleDuPaiement)[] => (c === 'exemplaire_d_une_source' ? ['exemplaire_d_une_source_sans_ventes', c] : [c]))
 }
 

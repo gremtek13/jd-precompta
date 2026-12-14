@@ -1,4 +1,4 @@
--- RETOUR DE LA MIGRATION PRÉPARÉE n° 47 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1) : retire le déclencheur
+-- RETOUR DE LA MIGRATION PRÉPARÉE n° 48 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1) : retire le déclencheur
 -- `cabinet_admins_acces_client_retires` et sa fonction `retirer_les_acces_client_de_l_equipe()`. L'entrée dans l'équipe ne retire
 -- plus rien : le compte qui y entre garde ses accès client (23Q2Q2-Q1), et la n° 46, intacte, refuse toujours d'en ouvrir de
 -- nouveaux. Aucune donnée n'est touchée : les accès retirés par la migration ne reviennent pas (la trace et les adresses de

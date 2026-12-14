@@ -190,7 +190,7 @@ begin
              from pg_proc p, regexp_matches(p.prosrc, 'raise exception ''((?:[^'']|'''')*)''', 'g') with ordinality as r(m, n)
             where p.oid = 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure and r.n <= 25$q$,
         'OK', '25 dfc28d5f1bb8f8965fd0c64da2687623', null),
-      ('0g2', 'valeur', 'puis rien, ou, la migration iban_hors_des_parametres appliquée (A7-Q3), le seul refus de son neuvième rang — et, la migration adresse_de_reponse appliquée (MAIL-REPONSE-Q1, la préparée 48), le seul de son dixième', 'proprietaire', null,
+      ('0g2', 'valeur', 'puis rien, ou, la migration iban_hors_des_parametres appliquée (A7-Q3), le seul refus de son neuvième rang — et, la migration adresse_de_reponse appliquée (MAIL-REPONSE-Q1, la préparée 52), le seul de son dixième', 'proprietaire', null,
         $q$select (case when strpos(min(p.prosrc), 'porte_un_iban(') > 0
                      then count(*) = 26 + (strpos(min(p.prosrc), '''adresse_de_reponse''') > 0)::int
                           and max(m[1]) filter (where r.n = 26) = 'Un IBAN figure dans % : sur une facture, un IBAN ne s''''imprime que dans le RIB des paramètres de facturation, confirmé par le cabinet.'

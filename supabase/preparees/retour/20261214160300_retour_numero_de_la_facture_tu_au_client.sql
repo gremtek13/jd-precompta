@@ -1,68 +1,21 @@
--- CAISSE-NUM (A) — LE NUMÉRO D'UNE FACTURE NE SE DIT QU'À QUI LA LIT (préparée n° 48 ; décision du cabinet, fiche CAISSE-NUM,
--- « (A) Préparer une migration qui tait le numéro pour un client sans « Ventes » ; le refus reste dit, sans le numéro »).
--- PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE. Le retour :
--- supabase/preparees/retour/20261214120300_retour_numero_de_la_facture_tu_au_client.sql ; l'essai : supabase/essais/caisse.sql,
--- étapes 290 à 290e (genre « …7 », EN ATTENTE sans elle ; « …7h », l'étape d'hier qu'elle remplace) ; le module qui redit ses
--- mots : src/lib/paiementParLaCaisse.ts (`exemplaire_d_une_source_sans_ventes`, `ordreDuReglementSelon`, le drapeau
--- `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU`, baissé jusqu'à l'application).
---
--- CE QU'ELLE CORRIGE. Le refus n° 5 de `regler_piece_par_la_caisse` (l'exemplaire d'une facture source ne se paie pas par la
--- caisse : ses espèces s'enregistrent sur la facture) cite le NUMÉRO de la facture, à tout appelant. Le client « Caisse » sans
--- « Ventes », qui paie en espèces une pièce de « Mes pièces », le lisait donc : un numéro de facture que la base ne lui ouvre
--- nulle part ailleurs (la lecture des factures émises est au cabinet et au client « Ventes » seuls, la policy
--- `factures_emises_lecture_ventes`, `client_du_dossier(dossier_id, 'ventes')`). Relevé par la relecture de la migration 233
--- (`especes_du_client_hors_des_reprises`, A8Q5Q3Q2Q2-Q1), qui taisait déjà tout d'une facture reprise au même client.
---
--- CE QU'ELLE POSE, rien d'autre : `regler_piece_par_la_caisse` remplacée, son corps celui de la migration
--- `paiement_par_la_caisse` (165, md5 c8b8e39e…, jamais remplacé depuis) au caractère près, sauf le refus n° 5 : quand
--- l'appelant écrit la caisse comme CLIENT (`qui_ecrit_la_caisse` rend « client ») et ne porte pas « Ventes » sur ce dossier
--- (le prédicat même de la policy), le refus se dit sans le numéro — « Cette pièce est l'exemplaire d'une facture, qui compte sa
--- vente : son encaissement en espèces s'enregistre sur la facture, par ton cabinet. » —, sous le même code (22023), au même
--- rang (avant la date, le montant et le sens). Le remède change avec lui : ce client ne saisit pas l'encaissement d'une facture
--- (il faut « Ventes »), son cabinet le fait. Au cabinet et au client « Ventes », le refus d'hier, sous le numéro, à l'octet.
--- Le commentaire de la fonction le dit. Les droits d'exécution, le propriétaire, `security definer` et le chemin de recherche
--- restent ceux d'hier (`create or replace`), la garde de fin les relit.
---
--- CE QU'ELLE NE CHANGE PAS : aucune table, aucune colonne, aucune donnée, aucune policy ; aucun autre refus. Le paiement qu'elle
--- accepte est celui d'hier. `remplacer_paiement_par_la_caisse` (C12B-Q1), qui la rappelle pour juger le paiement corrigé,
--- hérite du refus sans le numéro. La lecture que la caisse du client fait d'une facture source (`caisse_du_client`) et les
--- refus de la recette du jour (C10, déjà sans le numéro au client) restent tels quels.
---
--- COMMENT ELLE S'APPLIQUE : PAR L'OUTIL — aucune instruction de retrait ni de vidage, aucune barre oblique inverse ; une
--- fonction remplacée à l'empreinte de son corps (la garde de tête). Indépendante des n° 44, 45 et 47. Le jour de son
--- application, `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` se lève et le fichier entre dans supabase/schema/ sous la version que
--- porte sa ligne d'historique, texte inchangé ; le registre des refus (registreDesRefusDeLaBase.test.ts) reçoit alors la phrase
--- neuve, « client seul » (elle ne tourne que pour un accès client) ; puis caisse.sql se rejoue en production.
---
--- SON RETOUR rend le corps d'hier (le numéro dit à tout appelant), par l'outil aussi ; le drapeau se baisse d'abord.
+-- LE RETOUR DE LA MIGRATION n° 49, `numero_de_la_facture_tu_au_client` (supabase/preparees/20261214160200_numero_de_la_facture_tu_au_client.sql ;
+-- CAISSE-NUM). PAR L'OUTIL : aucune instruction de retrait ni de vidage, aucune barre oblique inverse. Il rend
+-- `regler_piece_par_la_caisse` telle que la production la porte le 14/12/2026 (md5 c8b8e39e…, celle de la migration
+-- `paiement_par_la_caisse`, 165) — le refus de l'exemplaire d'une facture source sous son numéro, à tout appelant — et son
+-- commentaire d'hier. Le drapeau `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` se baisse d'abord. Il ne se joue que sur le corps que
+-- la 49 a posé : une migration plus récente qui l'aurait remplacé se retire avant.
 
--- ══ 0. La garde de tête ══════════
 do $garde$
-declare
-  v_f text;
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'))
-     = '49a8f099d1a15725cdac42e9ab9d054a' then
-    raise exception 'La migration numero_de_la_facture_tu_au_client est déjà en base : elle ne s''applique pas deux fois.';
-  end if;
-  -- Le corps qu'elle remplace, à l'empreinte de son corps (les retours chariot écartés), relevé le 14/12/2026 en production et
-  -- sur la copie de réplique : celui de la migration `paiement_par_la_caisse` (165).
-  select string_agg(f.nom, ', ') into v_f from (values
-    ('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)', 'c8b8e39eb6fac46f386673e2d4e775e0')
-  ) as f(nom, empreinte)
-  where (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure(f.nom)) is distinct from f.empreinte;
-  if v_f is not null then
-    raise exception 'numero_de_la_facture_tu_au_client : une fonction qu''elle remplace n''est plus celle sur laquelle elle a été écrite (%) : relire la migration.', v_f;
-  end if;
-  -- Ce que le corps neuf appelle : le prédicat de la policy des factures, et qui écrit la caisse.
-  if to_regprocedure('public.client_du_dossier(uuid, text)') is null or to_regprocedure('public.qui_ecrit_la_caisse(uuid)') is null then
-    raise exception 'numero_de_la_facture_tu_au_client : un prédicat d''accès qu''elle appelle manque : rien n''est appliqué.';
+     is distinct from '3987a4b258357279f6c6204dcd822188' then
+    raise exception 'Le retour de numero_de_la_facture_tu_au_client ne se joue pas : regler_piece_par_la_caisse n''est pas celle que la 49 a posée (absente, d''avant elle, ou remplacée depuis).';
   end if;
 end
 $garde$;
 
--- ══ 1. Le paiement d'une pièce par la caisse : le refus n° 5 sans le numéro, au client sans « Ventes » ══════════
+-- ══ regler_piece_par_la_caisse, rendue telle que la migration paiement_par_la_caisse l'a posée ══════════
 create or replace function public.regler_piece_par_la_caisse(p_dossier_id uuid, p_piece_id uuid, p_date date, p_montant numeric)
 returns public.operations_caisse
 language plpgsql
@@ -122,17 +75,10 @@ begin
     raise exception 'Seule une pièce d''achat ou de vente se paie par la caisse.' using errcode = '22023';
   end if;
 
-  -- 5. L'exemplaire d'une facture source : sa vente, et ses espèces, viennent de la facture. Son numéro ne se dit qu'à qui
-  --    lit la facture (CAISSE-NUM (A), la préparée 48) : le cabinet, ou le client « Ventes », comme la policy
-  --    `factures_emises_lecture_ventes` le lui ouvre ; au client sans « Ventes », le même refus, sans le numéro, et son
-  --    cabinet pour remède — l'encaissement d'une facture ne se saisit qu'avec « Ventes ».
+  -- 5. L'exemplaire d'une facture source : sa vente, et ses espèces, viennent de la facture.
   if v_facture is not null then
     select f.numero into v_numero from public.factures_emises f where f.id = v_facture and f.source_de_la_vente;
     if found then
-      if v_origine = 'client' and not public.client_du_dossier(p_dossier_id, 'ventes') then
-        raise exception 'Cette pièce est l''exemplaire d''une facture, qui compte sa vente : son encaissement en espèces s''enregistre sur la facture, par ton cabinet.'
-          using errcode = '22023';
-      end if;
       raise exception 'Cette pièce est l''exemplaire de la facture %, qui compte sa vente : enregistre l''encaissement en espèces de la facture.',
         coalesce(v_numero, '(sans numéro)') using errcode = '22023';
     end if;
@@ -260,7 +206,7 @@ end
 $$;
 
 comment on function public.regler_piece_par_la_caisse(uuid, uuid, date, numeric) is
-  'Le paiement d''une pièce par la caisse (ligne 26.6, étape C8 ; CAISSE-Q4) : une opération de genre paiement qui cite sa pièce, à sa date, d''un montant signé comme le relevé, sans écriture — la contrepartie s''écrit avec celles de la pièce. Ses refus, dans l''ordre : l''accès (42501), la trésorerie, la pièce du dossier (P0002), le type, l''exemplaire d''une facture source (sans son numéro au client sans « Ventes », CAISSE-NUM), la date, le montant, le sens, le plafond d''une pièce validée, le reste au centime sur tous ses paiements (22023 ; la frontière, 23514), la caisse jamais négative (23514).';
+  'Le paiement d''une pièce par la caisse (ligne 26.6, étape C8 ; CAISSE-Q4) : une opération de genre paiement qui cite sa pièce, à sa date, d''un montant signé comme le relevé, sans écriture — la contrepartie s''écrit avec celles de la pièce. Ses refus, dans l''ordre : l''accès (42501), la trésorerie, la pièce du dossier (P0002), le type, l''exemplaire d''une facture source, la date, le montant, le sens, le plafond d''une pièce validée, le reste au centime sur tous ses paiements (22023 ; la frontière, 23514), la caisse jamais négative (23514).';
 
 -- ══ La garde de fin ══════════
 do $fin$
@@ -269,11 +215,8 @@ begin
              || has_function_privilege('anon', p.oid, 'execute')::text || '|'
              || has_function_privilege('authenticated', p.oid, 'execute')::text
         from pg_proc p where p.oid = 'public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'::regprocedure)
-     is distinct from '49a8f099d1a15725cdac42e9ab9d054a|true|search_path=public|false|true'
-     or exists (select 1 from pg_proc p, aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a
-                 where p.oid = 'public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)'::regprocedure
-                   and a.grantee = 0 and a.privilege_type = 'EXECUTE') then
-    raise exception 'Garde de fin : la migration numero_de_la_facture_tu_au_client n''est pas en place comme écrite.';
+     is distinct from 'c8b8e39eb6fac46f386673e2d4e775e0|true|search_path=public|false|true' then
+    raise exception 'Garde de fin : le retour de numero_de_la_facture_tu_au_client n''a pas rendu la base d''avant elle.';
   end if;
 end
 $fin$;

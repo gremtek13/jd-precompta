@@ -5,7 +5,7 @@ import {
   PAGES_AU_PIRE_D_UNE_IMAGE, PAGES_LUES_A_LA_RECEPTION_EN_BASE, PLAFOND_DES_PAGES_PAR_JOUR, TABLE_DES_PAGES_DU_JOUR,
 } from './pagesLuesALaReception'
 
-// LE MODULE D'EXTRACT-PAGES-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 49), À SON RETOUR, À SES ESSAIS ET AUX CONSTANTES
+// LE MODULE D'EXTRACT-PAGES-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 53), À SON RETOUR, À SES ESSAIS ET AUX CONSTANTES
 // D'EXTRACT-PIECE ET DE RECEIVE-EMAIL. Les essais de la base (pagesLuesALaReception.sql, le bloc PJ de rls.sql, le contrôle 141 de
 // validationExercice.sql) se jouent sur une base ; le HTTP des deux fonctions, dans edgePagesLuesALaReception.test.ts.
 

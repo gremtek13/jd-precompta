@@ -4,19 +4,19 @@ import { describe, expect, it } from 'vitest'
 import { REMEDE_DE_LA_SORTIE_REPORTEE_PREVU, sortieReporteeEncoreEcriteSelon } from './etatDeLaSortieEcrite'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 
-// SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LA PRÉPARÉE N° 49 (`remede_de_la_sortie_reportee`) CONFRONTÉE À CE QU'ELLE REMPLACE. Le
+// SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LA PRÉPARÉE N° 50 (`remede_de_la_sortie_reportee`) CONFRONTÉE À CE QU'ELLE REMPLACE. Le
 // filet de la validation (`garder_sorties_a_la_validation`, migration 313) refuse l'exercice où l'écriture d'une sortie reportée
-// après lui est encore datée ; la 49 n'en change que le remède, le plus léger d'abord, et l'écran le change avec elle
+// après lui est encore datée ; la 50 n'en change que le remède, le plus léger d'abord, et l'écran le change avec elle
 // (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, baissé jusqu'à son application). Ce test tient : la migration là une fois et le drapeau
 // sur son rangement ; son corps égal à celui de 313 au caractère près hors de ce refus et de son commentaire ; les empreintes de
 // ses gardes et de son retour ; les deux remèdes, en base et à l'écran ; l'essai qui la juge (sortiesALaValidation.sql).
 
 const NOM = 'remede_de_la_sortie_reportee'
-const LA_49 = new RegExp(`/\\d{14}_${NOM}\\.sql$`)
+const LA_50 = new RegExp(`/\\d{14}_${NOM}\\.sql$`)
 const MIGRATIONS = [...fichiersDuSchema(), ...fichiersPrepares()]
-const MIGRATION_49 = MIGRATIONS.find((f) => LA_49.test(f.chemin))
+const MIGRATION_50 = MIGRATIONS.find((f) => LA_50.test(f.chemin))
 const FILET = fichiersDuSchema().find((f) => /\/\d{14}_sorties_a_la_validation\.sql$/.test(f.chemin))
-const RETOUR = readFileSync(new URL(`../../supabase/preparees/retour/20261214120500_retour_${NOM}.sql`, import.meta.url), 'utf8')
+const RETOUR = readFileSync(new URL(`../../supabase/preparees/retour/20261214160500_retour_${NOM}.sql`, import.meta.url), 'utf8')
 const ESSAI = readFileSync(new URL('../../supabase/essais/sortiesALaValidation.sql', import.meta.url), 'utf8')
 
 const md5 = (s: string) => createHash('md5').update(s.replace(/\r/g, '')).digest('hex')
@@ -40,39 +40,39 @@ const ADOUCI = "ramener la sortie à une date passée pour la réécrire, ou la 
 const refus = (remede: string) =>
   `      raise exception '${sql(`L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ${remede}, avant la validation de l'exercice %.`)}',\n`
 
-describe('SORTIE-MSG (A) : la préparée n° 49, le remède de la sortie reportée adouci', () => {
+describe('SORTIE-MSG (A) : la préparée n° 50, le remède de la sortie reportée adouci', () => {
   it('la préparée est là une fois, préparée ou dans l’export, et le drapeau suit son rangement', () => {
-    expect(MIGRATIONS.filter((f) => LA_49.test(f.chemin))).toHaveLength(1)
+    expect(MIGRATIONS.filter((f) => LA_50.test(f.chemin))).toHaveLength(1)
     expect(FILET, 'la migration 313 dans l’export').toBeDefined()
     expect(REMEDE_DE_LA_SORTIE_REPORTEE_PREVU).toBe(migrationRangee(NOM))
   })
 
   it('son corps : celui de la migration 313 au caractère près, sauf le remède de ce seul refus et les commentaires qui le motivent', () => {
     const avant = prosrc(definition(FILET!))
-    const apres = prosrc(definition(MIGRATION_49!))
+    const apres = prosrc(definition(MIGRATION_50!))
     expect(avant.split(refus(HIER))).toHaveLength(2)
     expect(apres.split(refus(ADOUCI))).toHaveLength(2)
     expect(apres).not.toContain(HIER.replace(/'/g, "''"))
     expect(sansCommentaires(apres.replace(refus(ADOUCI), refus(HIER)))).toBe(sansCommentaires(avant))
-    // Le commentaire de la fonction : celui d'hier, la 49 nommée.
+    // Le commentaire de la fonction : celui d'hier, la 50 nommée.
     const hier = commentaire(FILET!.texte)
-    const neuf = commentaire(MIGRATION_49!.texte)
+    const neuf = commentaire(MIGRATION_50!.texte)
     expect(neuf).toBe(hier.replace("'Filet de la validation (SORTIE8, conception 63) :",
-      "'Filet de la validation (SORTIE8, conception 63 ; le remède de la sortie reportée adouci, SORTIE-MSG, préparée 49) :"))
+      "'Filet de la validation (SORTIE8, conception 63 ; le remède de la sortie reportée adouci, SORTIE-MSG, préparée 50) :"))
     expect(neuf).not.toBe(hier)
   })
 
   it('les empreintes : la garde de tête nomme le corps remplacé et celui qu’elle pose, la garde de fin celui-ci ; le retour, l’inverse', () => {
     const avant = md5(prosrc(definition(FILET!)))
-    const apres = md5(prosrc(definition(MIGRATION_49!)))
+    const apres = md5(prosrc(definition(MIGRATION_50!)))
     expect(avant).toBe('75f7af86290054a930b4c04b62d1f2a2')
     expect(apres).not.toBe(avant)
-    const texte = MIGRATION_49!.texte
+    const texte = MIGRATION_50!.texte
     const garde = texte.slice(texte.indexOf('do $garde$'), texte.indexOf('$garde$;'))
     expect(garde).toContain(`('public.garder_sorties_a_la_validation()', '${avant}')`)
     expect(garde).toContain(`= '${apres}' then`)
     expect(texte.slice(texte.indexOf('do $fin$'))).toContain(`'${apres}|true|search_path=public|false|false|false'`)
-    // Le retour rend le corps d'hier et son commentaire, et ne se joue que sur celui de la 49.
+    // Le retour rend le corps d'hier et son commentaire, et ne se joue que sur celui de la 50.
     const rendu = definition({ chemin: 'retour', texte: RETOUR })
     expect(md5(prosrc(rendu))).toBe(avant)
     expect(commentaire(RETOUR)).toBe(commentaire(FILET!.texte))
@@ -94,8 +94,8 @@ describe('SORTIE-MSG (A) : la préparée n° 49, le remède de la sortie report�
   })
 
   it('l’essai attend le remède de la fonction qu’il trouve en base, et sa mutation M11 rend celui d’hier', () => {
-    // Le marqueur qui dit la 49 en base : dans le remède neuf, sans apostrophe (le texte source les double), absent d'hier.
-    const marqueur = /p\.prosrc like '%([^%']+)%'/.exec(ESSAI.slice(ESSAI.indexOf('avec49 constant boolean')))?.[1]
+    // Le marqueur qui dit la 50 en base : dans le remède neuf, sans apostrophe (le texte source les double), absent d'hier.
+    const marqueur = /p\.prosrc like '%([^%']+)%'/.exec(ESSAI.slice(ESSAI.indexOf('avec50 constant boolean')))?.[1]
     expect(marqueur).toBe('ramener la sortie à une date passée pour la réécrire')
     expect(ADOUCI).toContain(marqueur!)
     expect(HIER).not.toContain(marqueur!)
@@ -104,10 +104,10 @@ describe('SORTIE-MSG (A) : la préparée n° 49, le remède de la sortie report�
     expect(ESSAI).toContain(`then '${phrase(ADOUCI)}'`)
     expect(ESSAI).toContain(`else '${phrase(HIER)}'`)
     // M11 cherche le remède neuf dans le texte de la fonction (apostrophes doublées deux fois dans le littéral) et y remet celui d'hier.
-    const m11 = ESSAI.slice(ESSAI.indexOf('if avec49 then'), ESSAI.indexOf("'M11 — "))
+    const m11 = ESSAI.slice(ESSAI.indexOf('if avec50 then'), ESSAI.indexOf("'M11 — "))
     const littoral = (s: string) => `'${sql(sql(s))}'`
     expect(m11).toContain(littoral(ADOUCI))
     expect(m11).toContain(littoral(HIER))
-    expect(prosrc(definition(MIGRATION_49!)).split(sql(ADOUCI))).toHaveLength(2)
+    expect(prosrc(definition(MIGRATION_50!)).split(sql(ADOUCI))).toHaveLength(2)
   })
 })

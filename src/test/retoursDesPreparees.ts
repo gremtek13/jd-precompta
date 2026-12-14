@@ -166,7 +166,7 @@ export interface ObjetsCrees {
   /** Chaque fonction créée (`create function`, jamais `create or replace`, qui remplace) : son nom, son identité canonique. */
   fonctions: { nom: string; identite: string }[]
   /** Chaque fonction REMPLACÉE (`create or replace`), sous la même forme. Elles ne sont pas à la préparée, et rien ne s'y cite ;
-   *  mais une préparée qui ne crée rien et ne fait que remplacer (la 49, SORTIE-MSG, le corps du filet de la 33) n'est jamais en
+   *  mais une préparée qui ne crée rien et ne fait que remplacer (la 50, SORTIE-MSG, le corps du filet de la 33) n'est jamais en
    *  base sans elles : leur présence est le seul marqueur qu'un retour puisse tester (`dependances`, 14/12/2026). */
   remplacees: { nom: string; identite: string }[]
 }

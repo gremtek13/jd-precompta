@@ -56,11 +56,11 @@ const EXCEPTIONS: Record<string, string> = {
     + 'et le retour d’INV4, qui se refuse tant qu’une provision existe, la laisse juste (rejoué le 06/12/2026 : 13, 16 et 17 en base, '
     + 'le retour de 16 passe, puis `validationDeLInventaire` 0 en faute sur 71, 25 mutations sur 25, ses 2 blocs d’INV4 EN ATTENTE, '
     + '`operationsDInventaire` 0 sur 92, `validationExercice` 250/250) ; INV3 ne la suppose pas (« Après » : 13)',
-  '33←49': 'la 49 (SORTIE-MSG) ne crée rien : elle remplace le corps de `garder_sorties_a_la_validation`, la fonction que crée la 33, '
-    + 'qu’aucune autre ne cite. Le retour de la 33 retire cette fonction et son déclencheur : la 49 part avec elle, rien d’elle ne reste '
+  '33←50': 'la 50 (SORTIE-MSG) ne crée rien : elle remplace le corps de `garder_sorties_a_la_validation`, la fonction que crée la 33, '
+    + 'qu’aucune autre ne cite. Le retour de la 33 retire cette fonction et son déclencheur : la 50 part avec elle, rien d’elle ne reste '
     + '(aucune table, aucune autre fonction), et son propre retour se refuse ensuite (« rien à défaire »). Les retours de 26 et de 30, '
-    + 'eux, se refusent tant que la fonction est là, quel que soit son corps (`26←49`, `30←49`, des marqueurs). Rejoué le 14/12/2026 sur '
-    + 'une copie de la réplique : la 49 en base, les retours de 26 et 30 refusés, celui de la 33 passé, la fonction et le filet absents',
+    + 'eux, se refusent tant que la fonction est là, quel que soit son corps (`26←50`, `30←50`, des marqueurs). Rejoué le 14/12/2026 sur '
+    + 'une copie de la réplique : la 50 en base, les retours de 26 et 30 refusés, celui de la 33 passé, la fonction et le filet absents',
 }
 
 /** Les dépendances que la garde ne juge pas, hors des exceptions : `A←B` → les marqueurs de B qu'elle ne teste pas. */
@@ -111,7 +111,7 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     expect(Object.keys(EXCEPTIONS)).toHaveLength(2)
     expect(fautes(RELEVE)).toEqual({})
     for (const [c, raison] of Object.entries(EXCEPTIONS)) {
-      // Une exception se relève parmi les préparées, ou dans la chaîne des sorties rangées (33←49).
+      // Une exception se relève parmi les préparées, ou dans la chaîne des sorties rangées (33←50).
       const d = [...RELEVE, ...RELEVE_DES_SORTIES].find((x) => cle(x) === c)
       // Une exception qui ne couvre plus rien se retire de la liste.
       expect(d, `${c} n’est plus relevée : ${raison}`).toBeDefined()
@@ -179,12 +179,12 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     const sansLaGardeB = R26.replace("      ('biens_sortis_figes', 'public.garder_bien_sorti()'),\n", '')
     expect(fautes(releveAvec('26', { retour: sansLaGardeB }, AVEC_LES_SORTIES).filter(DES_SORTIES))).toEqual({ '26←34': ['public.garder_bien_sorti()'] })
     const presence = "to_regprocedure('public.garder_sorties_a_la_validation()') is not null"
-    // La même présence garde la 49 (SORTIE-MSG), qui ne fait que remplacer le corps de cette fonction : préparée, elle tombe avec elle.
-    const avec49 = PREPAREES.some((p) => p.no === '49')
+    // La même présence garde la 50 (SORTIE-MSG), qui ne fait que remplacer le corps de cette fonction : préparée, elle tombe avec elle.
+    const avec50 = PREPAREES.some((p) => p.no === '50')
     for (const faux of ['false', presence.replace('is not null', 'is null'), `${presence} and false`]) {
       expect(fautes(releveAvec('30', { retour: R30.replace(presence, faux) }, AVEC_LES_SORTIES).filter(DES_SORTIES)), faux).toEqual({
         '30←33': ['public.garder_sorties_a_la_validation()'],
-        ...(avec49 ? { '30←49': ['public.garder_sorties_a_la_validation()'] } : {}),
+        ...(avec50 ? { '30←50': ['public.garder_sorties_a_la_validation()'] } : {}),
       })
     }
   })

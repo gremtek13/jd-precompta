@@ -1,6 +1,6 @@
 -- L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER, SAISIE DANS SES PARAMÈTRES DE FACTURATION ET LUE EN BASE PAR SEND-EMAIL
 -- (MAIL-REPONSE-Q1 (A), réponse du cabinet du 14/12/2026 sur la recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la
--- préparée 48). Son retour : supabase/preparees/retour/20261214163300_retour_adresse_de_reponse.sql. Son essai :
+-- préparée 52). Son retour : supabase/preparees/retour/20261214163300_retour_adresse_de_reponse.sql. Son essai :
 -- supabase/essais/adresseDeReponse.sql (EN ATTENTE avant). Le module qui la redit : src/lib/adresseDeReponse.ts, confronté à ce
 -- texte par src/lib/adresseDeReponse.test.ts. La constante de send-email, BAISSÉE : `ADRESSE_DE_REPONSE_EN_BASE`.
 --

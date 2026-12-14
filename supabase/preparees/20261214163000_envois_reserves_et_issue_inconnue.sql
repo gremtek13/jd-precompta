@@ -1,5 +1,5 @@
 -- LES ENVOIS D'E-MAILS RÉSERVÉS EN BASE, ET L'ENVOI À L'ISSUE INCONNUE NOTÉ ET COMPTÉ (MAIL-PLAFOND-Q1 (A) et MAIL-ISSUE-Q1 (A),
--- réponses du cabinet du 14/12/2026 sur la recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la préparée 47). Son retour :
+-- réponses du cabinet du 14/12/2026 sur la recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la préparée 51). Son retour :
 -- supabase/preparees/retour/20261214163100_retour_envois_reserves_et_issue_inconnue.sql. Son essai :
 -- supabase/essais/envoisReservesEtIssueInconnue.sql (EN ATTENTE avant), et le bloc ER de supabase/essais/rls.sql. Le module qui
 -- la redit : src/lib/envoisReserves.ts, confronté à ce texte par src/lib/envoisReserves.test.ts. La constante de send-email,

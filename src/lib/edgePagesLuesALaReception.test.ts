@@ -9,7 +9,7 @@ import {
   PLAFOND_DES_PAGES_PAR_JOUR,
 } from './pagesLuesALaReception'
 
-// LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), la préparée 49), en HTTP, sur la vraie source d'extract-piece et de
+// LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), la préparée 53), en HTTP, sur la vraie source d'extract-piece et de
 // receive-email, servies (les constantes BAISSÉES jusqu'à la migration) et levées en mémoire. Ce que ce fichier établit :
 //   - servies, les deux constantes sont baissées, une fois, et le drapeau jumeau de l'application les redit ; baissées, ni
 //     réservation ni règlement, et receive-email n'envoie pas l'en-tête du dossier ;

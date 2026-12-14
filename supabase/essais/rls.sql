@@ -251,11 +251,11 @@
 --      l'anonyme n'écrivent celle d'une sortie, le chef passe le contrôle d'accès (rien d'écrit) ; le catalogue, gardes
 --      comprises. Trois mutations, dont l'écriture sans son contrôle d'accès ; avant les deux migrations, une ligne « EN ATTENTE ».
 --  29. Le compteur des envois d'e-mails (bloc ER, en fin de fichier ; migration `envois_reserves_et_issue_inconnue`,
---      MAIL-PLAFOND-Q1 (A) et MAIL-ISSUE-Q1 (A), la préparée 47, PRÉPARÉE) : ni l'anonyme, ni le client, ni le chef du cabinet
+--      MAIL-PLAFOND-Q1 (A) et MAIL-ISSUE-Q1 (A), la préparée 51, PRÉPARÉE) : ni l'anonyme, ni le client, ni le chef du cabinet
 --      ne lisent ni n'écrivent le compteur, ni n'exécutent ses deux fonctions (42501) ; le catalogue (et HR5, qui le met à part).
 --      Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
 --  30. Le compteur des pages lues à la réception (bloc PJ, en fin de fichier ; migration `pages_lues_a_la_reception`,
---      EXTRACT-PAGES-Q1 (B), la préparée 49, PRÉPARÉE) : de même, pour le compteur des pages et ses deux fonctions. Deux
+--      EXTRACT-PAGES-Q1 (B), la préparée 53, PRÉPARÉE) : de même, pour le compteur des pages et ses deux fonctions. Deux
 --      mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
@@ -7217,7 +7217,7 @@ declare
                -- droit aux rôles de l'API, voulu (le bloc LR le juge).
                and $1 is distinct from to_regclass('public.lectures_directes_d_extract_piece')::oid
                and $1 is distinct from to_regclass('public.receptions_reservees')::oid
-               -- Les deux compteurs préparés de MAIL-PLAFOND-Q1 et d'EXTRACT-PAGES-Q1 (les préparées 47 et 49) : de même, aucun
+               -- Les deux compteurs préparés de MAIL-PLAFOND-Q1 et d'EXTRACT-PAGES-Q1 (les préparées 51 et 53) : de même, aucun
                -- droit aux rôles de l'API, voulu (les blocs ER et PJ le jugent).
                and $1 is distinct from to_regclass('public.envois_du_jour')::oid
                and $1 is distinct from to_regclass('public.pages_du_jour')::oid
@@ -15071,7 +15071,7 @@ begin
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $so$;
 
--- ══ ER. Le compteur des envois d'e-mails (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; migration `envois_reserves_et_issue_inconnue`, la préparée 47, PRÉPARÉE) ══════
+-- ══ ER. Le compteur des envois d'e-mails (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; migration `envois_reserves_et_issue_inconnue`, la préparée 51, PRÉPARÉE) ══════
 -- Une table que send-email écrit seule, sous la clé du service, par deux fonctions aux droits de l'appelant que le seul rôle du
 -- service exécute : sous RLS, sans policy permissive, AUCUN droit aux rôles de l'API (HR5 la met à part, sous sa raison).
 -- supabase/essais/envoisReservesEtIssueInconnue.sql en dit davantage.
@@ -15197,7 +15197,7 @@ begin
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $er$;
 
--- ══ PJ. Le compteur des pages lues à la réception (EXTRACT-PAGES-Q1 (B) ; migration `pages_lues_a_la_reception`, la préparée 49, PRÉPARÉE) ══════
+-- ══ PJ. Le compteur des pages lues à la réception (EXTRACT-PAGES-Q1 (B) ; migration `pages_lues_a_la_reception`, la préparée 53, PRÉPARÉE) ══════
 -- Une table que extract-piece écrit seule, sous la clé du service, par deux fonctions aux droits de l'appelant que le seul rôle du
 -- service exécute : sous RLS, sans policy permissive, AUCUN droit aux rôles de l'API (HR5 la met à part, sous sa raison).
 -- supabase/essais/pagesLuesALaReception.sql en dit davantage.

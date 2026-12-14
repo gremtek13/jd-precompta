@@ -1,9 +1,9 @@
 -- L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE, DANS LE MÊME GESTE (ACCEQ-Q1, tranchée par le cabinet le 14/12/2026 :
 -- « (A) L'entrée dans l'équipe retire les accès client du compte, dans le même geste, et le dit dans la confirmation »). Migration
--- PRÉPARÉE n° 47, pas appliquée : elle suppose la n° 46 (`acces_client_hors_de_l_equipe`, en production depuis le 14/12/2026, 315),
+-- PRÉPARÉE n° 48, pas appliquée : elle suppose la n° 46 (`acces_client_hors_de_l_equipe`, en production depuis le 14/12/2026, 315),
 -- qu'elle ne remplace pas. Son essai : supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql (joué sans elle, ses lignes
 -- CONSTAT disent l'accès qui reste ; avec elle, retiré) ; son retour :
--- supabase/preparees/retour/20261214120100_retour_acces_client_retires_a_l_entree_dans_l_equipe.sql. Le module qui redit ce
+-- supabase/preparees/retour/20261214160100_retour_acces_client_retires_a_l_entree_dans_l_equipe.sql. Le module qui redit ce
 -- qu'elle change à l'écran, et le drapeau qui l'attend : src/lib/accesRetiresALEntreeDansLEquipe.ts
 -- (`ACCES_RETIRES_A_L_ENTREE_PREVU`, baissé) ; `create-team-member`, sa constante `ACCES_RETIRES_A_L_ENTREE_EN_BASE`, baissée.
 --
@@ -147,7 +147,7 @@ $function$;
 revoke execute on function public.retirer_les_acces_client_de_l_equipe() from public, anon, authenticated;
 
 comment on function public.retirer_les_acces_client_de_l_equipe() is
-  'ACCEQ-Q1 (préparée 47) : l''entrée d''un compte dans l''équipe d''un cabinet (cabinet_admins, à l''insertion ou en changeant de compte) retire tous ses accès client (memberships), dans la même transaction, pour tout auteur ; la trace les suit comme un retrait. Verrou SHARE ROW EXCLUSIVE sur memberships contre la course avec la garde de la n° 46.';
+  'ACCEQ-Q1 (préparée 48) : l''entrée d''un compte dans l''équipe d''un cabinet (cabinet_admins, à l''insertion ou en changeant de compte) retire tous ses accès client (memberships), dans la même transaction, pour tout auteur ; la trace les suit comme un retrait. Verrou SHARE ROW EXCLUSIVE sur memberships contre la course avec la garde de la n° 46.';
 
 create trigger cabinet_admins_acces_client_retires
   after insert or update of user_id on public.cabinet_admins

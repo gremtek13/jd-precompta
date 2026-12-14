@@ -8,7 +8,7 @@ import {
 } from './accesRetiresALEntreeDansLEquipe'
 import { CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, confirmationDeLEntree } from './creationDesComptes'
 
-// L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 47) : la règle du module,
+// L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 48) : la règle du module,
 // puis la migration, son retour, son essai et `create-team-member` confrontés à elle, et la confirmation de l'entrée dans ses
 // deux états. La base elle-même se juge par supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql, sur une réplique (ses
 // mutations y mordent). Données FICTIVES.
@@ -28,7 +28,7 @@ describe('la règle du déclencheur', () => {
   })
 })
 
-describe('la migration n° 47, son retour, son essai et create-team-member disent la même chose', () => {
+describe('la migration n° 48, son retour, son essai et create-team-member disent la même chose', () => {
   it('préparée, pas dans l’export, et le drapeau baissé avec elle', () => {
     expect(PREPAREE, 'la préparée').toBeDefined()
     expect(EXPORTEE).toBeUndefined()
@@ -49,12 +49,12 @@ describe('la migration n° 47, son retour, son essai et create-team-member disen
   })
 
   it('son retour retire le déclencheur et la fonction, au corps que la migration pose ; son essai la juge', () => {
-    const retour = lire(`supabase/preparees/retour/20261214120100_retour_${NOM}.sql`)
+    const retour = lire(`supabase/preparees/retour/20261214160100_retour_${NOM}.sql`)
     expect(sansCommentaires(retour)).toMatch(/drop trigger cabinet_admins_acces_client_retires on public\.cabinet_admins;/)
     expect(sansCommentaires(retour)).toMatch(/drop function public\.retirer_les_acces_client_de_l_equipe\(\);/)
     expect(existsSync(racine + 'supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql')).toBe(true)
     expect(lire('supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql')).toContain("t.tgname = 'cabinet_admins_acces_client_retires'")
-    // L'essai de la n° 46 connaît l'état d'après la n° 47.
+    // L'essai de la n° 46 connaît l'état d'après la n° 48.
     expect(lire('supabase/essais/accesClientHorsDeLEquipe.sql')).toContain("t.tgname = 'cabinet_admins_acces_client_retires'")
   })
 

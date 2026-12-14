@@ -1,6 +1,6 @@
 // LES ENVOIS D'E-MAILS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A)) ET L'ENVOI À L'ISSUE INCONNUE NOTÉ ET COMPTÉ (MAIL-ISSUE-Q1 (A)),
 // tranchés par le cabinet le 14/12/2026 sur la recommandation. La migration préparée `envois_reserves_et_issue_inconnue` (la
-// préparée 47, supabase/preparees/20261214163000_…) pose le compteur des envois du jour, que send-email écrit SEULE sous la clé
+// préparée 51, supabase/preparees/20261214163000_…) pose le compteur des envois du jour, que send-email écrit SEULE sous la clé
 // du service, et la colonne `emails_envoyes.issue_inconnue`. L'application n'en lit rien : ce module ne redit que les noms, le
 // plafond et le drapeau, pour que envoisReserves.test.ts confronte la migration, son retour, ses essais et la constante de
 // send-email à une seule source ; edgeEnvoisReserves.test.ts joue la fonction en HTTP, la constante baissée et levée.
