@@ -52,6 +52,8 @@ const faux = vi.hoisted(() => ({
   relances: false,
   // Ce que `reprise_de_la_facture` rend (A8C6-Q1) : une valeur, ou un refus.
   reprise: null as { data: unknown; error: { message: string } | null } | null,
+  // Les liens signés demandés au stockage (FACT-REPRISE-Q1 : l'original d'une facture reprise).
+  signes: [] as { seau: string; chemin: string }[],
 }))
 
 vi.mock('../../lib/relances', async (original) => ({
@@ -75,6 +77,14 @@ vi.mock('../../lib/supabase', async () => {
         if (nom === 'reprise_de_la_facture' && faux.reprise) return faux.reprise
         if (nom === 'enregistrer_facture') return { data: [{ facture_id: args.p_facture_id ?? 'f-neuve', numero: args.p_valider ? 'F2026-0099' : null }], error: null }
         return { data: null, error: { message: `Appel non attendu : ${nom}` } }
+      },
+      storage: {
+        from: (seau: string) => ({
+          createSignedUrl: async (chemin: string) => {
+            faux.signes.push({ seau, chemin })
+            return { data: { signedUrl: `https://stockage.invalid/${chemin}` }, error: null }
+          },
+        }),
       },
       functions: {
         invoke: async (nom: string, options: { body: Record<string, unknown> }) => {
@@ -504,6 +514,37 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
     await act(async () => { fireEvent.click(ligne) })
     expect(screen.queryByRole('button', { name: 'Valider la facture' })).toBeNull()
     expect(screen.queryByRole('button', { name: /Enregistrer le brouillon/ })).toBeNull()
+  })
+
+  // FACT-REPRISE-Q1 (A) : au cabinet, le clic sur la ligne d'une reprise ouvre l'ORIGINAL de l'ancien logiciel, conservé dans le
+  // seau des ventes, par lib/apercu.ts — le chemin jugé contre son dossier ; un original absent se dit ; le client n'ouvre rien.
+  it('le clic sur la ligne d’une reprise ouvre son original au cabinet, par le seau des ventes ; rien chez le client', async () => {
+    faux.signes = []
+    faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: 'd1/imports/i1/abc.pdf' }]
+    const onglet = { opener: {} } as unknown as Window
+    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    await monter(espace)
+    const ligne = ligneDe('ANC-0042')
+    await act(async () => { fireEvent.click(ligne) })
+    if (espace === 'client') {
+      expect(faux.signes).toEqual([])
+      expect(ouvrir).not.toHaveBeenCalled()
+      expect(ligne.className).not.toMatch(/clickable/)
+      return
+    }
+    await vi.waitFor(() => expect(ouvrir).toHaveBeenCalledTimes(1))
+    expect(faux.signes).toEqual([{ seau: 'ventes', chemin: 'd1/imports/i1/abc.pdf' }])
+    expect(ouvrir.mock.calls[0][0]).toBe('https://stockage.invalid/d1/imports/i1/abc.pdf')
+    // Un chemin hors du dossier ne part pas au stockage.
+    faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: 'd2/imports/i1/abc.pdf' }]
+    await act(async () => { fireEvent.click(ligne) })
+    expect(await screen.findByText(/n’est pas dans ce dossier/)).toBeTruthy()
+    expect(faux.signes).toHaveLength(1)
+    // Un import qui n'a pas gardé l'original : la phrase, rien d'ouvert.
+    faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: null }]
+    await act(async () => { fireEvent.click(ligne) })
+    expect(await screen.findByText(/n’a pas d’original conservé/)).toBeTruthy()
+    expect(ouvrir).toHaveBeenCalledTimes(1)
   })
 
   it('« Avoir » sur la reprise ; la fenêtre dit sa série et ce qu’il fige ; une date d’avant la reprise se refuse', async () => {
