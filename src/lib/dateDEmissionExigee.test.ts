@@ -5,8 +5,8 @@ import { blocsDo, litterauxReunis, sansCommentaires } from '../test/blocsSql'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares, indiceSql, migrationRangee, type DefinitionSql } from '../test/schema'
 import { REFUS_SANS_DATE_D_EMISSION, refusSansDateDEmission } from './validationDeLaFacture'
 
-// LA DATE D'ÉMISSION EXIGÉE À LA VALIDATION, EN BASE (DATEEM, 12/12/2026 ; la migration préparée n° 45,
-// supabase/preparees/20261212090000_date_d_emission_exigee.sql, son essai supabase/essais/dateDEmissionExigee.sql). Une
+// LA DATE D'ÉMISSION EXIGÉE À LA VALIDATION, EN BASE (DATEEM, 12/12/2026 ; la migration n° 45, collée par le cabinet le
+// 14/12/2026, 316 : supabase/schema/20261212090000_date_d_emission_exigee.sql, son essai supabase/essais/dateDEmissionExigee.sql). Une
 // facture validée sans date d'émission se datait du jour du SERVEUR (`coalesce(…, current_date)`, en UTC), une date que
 // personne n'a saisie et que la validation fige ; la 45 la refuse, pour tout auteur, sous les mots que le formulaire dit
 // avant le clic (`REFUS_SANS_DATE_D_EMISSION`), et date un brouillon sans date du jour de PARIS. Ce garde confronte le texte
@@ -157,9 +157,10 @@ describe('la date d’émission exigée à la validation (DATEEM, préparée 45)
     expect(bloc(texte, 'garde')).toMatch(new RegExp(`'${production}'`))
     expect(bloc(texte, 'fin')).toMatch(new RegExp(`'${posee}'`))
     expect(bloc(texte, 'fin')).toMatch(new RegExp(`'${fonction}\\|s\\|false\\|search_path=public\\|false\\|false'`))
-    // La 44 (`facture_deja_payee`), tant qu'elle est préparée : reprise sur le corps que la 45 pose, qu'elle nomme en tête et
-    // que son retour rend à l'octet ; sur le corps de production, elle se refuse.
-    const la44 = fichiersPrepares().filter((f) => MIGRATION_44.test(f.chemin))
+    // La 44 (`facture_deja_payee`), préparée ou rangée dans l'export après la 45 (317, collée le 14/12/2026) : reprise sur le
+    // corps que la 45 pose, qu'elle nomme en tête et que son retour rend à l'octet ; sur le corps d'avant la 45, elle se refuse.
+    const la44 = [...fichiersPrepares(), ...fichiersDuSchema()].filter((f) => MIGRATION_44.test(f.chemin))
+    expect(la44.map((f) => f.chemin), 'la migration facture_deja_payee, une fois').toHaveLength(1)
     for (const p of la44) {
       const garde44 = bloc(p.texte, 'garde')
       expect(garde44).toMatch(new RegExp(`'${posee}'`))

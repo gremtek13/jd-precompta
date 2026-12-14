@@ -6,11 +6,12 @@ import type { FactureEmise, NatureOperation } from './types'
 // facture électronique part sous le cadre de facturation « déjà payée » (BT-23 : B2, S2 ou M2 selon la nature) au lieu de B1,
 // S1 ou M1 (DGFiP, spécifications externes v3.2, annexe 7 v1.9, règle G1.02 ; annexe 1 v1.2, BT-23).
 //
-// La base pose et fige la case — migration n° 44, `facture_deja_payee`, PRÉPARÉE, PAS APPLIQUÉE (supabase/preparees/) :
+// La base pose et fige la case — migration n° 44, `facture_deja_payee`, collée par le cabinet le 14/12/2026, en production
+// depuis (317 ; supabase/schema/20261212090200_facture_deja_payee.sql) :
 // `enregistrer_facture` la reçoit sous la clé `deja_payee` (absente, un brouillon garde la sienne et une facture neuve la prend
 // fausse), la refuse sur un avoir et sur une facture qui reprend un acompte ; la garde du gel la fige avec la facture validée ; la
 // contrainte `factures_emises_deja_payee_d_une_facture` la refuse à un avoir écrit en direct. Ce module dit ses refus mot pour
-// mot — confrontés par factureDejaPayee.test.ts au texte de la préparée et aux refus du générateur de la facture électronique,
+// mot — confrontés par factureDejaPayee.test.ts au texte de la migration et aux refus du générateur de la facture électronique,
 // qui les tient (`REFUS_DE_LA_CASE_DEJA_PAYEE`, bloc copié dans les deux fonctions qui transmettent) —, et ce que l'écran offre,
 // dit et imprime.
 //
@@ -27,16 +28,17 @@ import type { FactureEmise, NatureOperation } from './types'
 // même (Q2 (A)) ; « Facture déjà payée. » sous les totaux (Q3 (A)) ; l'échéance saisie comme sur toute facture, au jour du
 // paiement (Q4 (A), la règle de lib/echeanceDeLaFacture.ts inchangée) ; l'attention (Q5 (A)).
 
-/** La migration `facture_deja_payee` (préparée n° 44), pas appliquée : baissé, aucun écran n'offre ni n'imprime la case, et
- *  `enregistrer_facture` ne reçoit pas sa clé — l'en-tête, l'aperçu et le PDF d'hier, à l'octet ; les deux fonctions qui
- *  transmettent ne la lisent pas (`FACTURE_DEJA_PAYEE_EN_BASE`, que copiesFacturation.test.ts lie à ce drapeau), et la Vue
- *  d'ensemble et la validation ne lisent rien de plus (lib/dejaPayeesSansEncaissementLecture.ts). Il se lève la migration en
- *  base, avec la constante des deux fonctions, redéployées dans la même séance — et pas avant l'essai d'une facture cochée sur le
- *  bac à sable de Super PDP (MANQ2Q1-Q1 (B)). Les fonctions de ce module ne le lisent pas : leurs appelants le lisent (le
- *  formulaire, l'aperçu, le PDF, la lecture des contrôles), et leurs tests jouent ses deux états. */
+/** La migration `facture_deja_payee` (n° 44) est en base depuis le 14/12/2026 (317), et le drapeau reste baissé : aucun écran
+ *  n'offre ni n'imprime la case, et `enregistrer_facture` ne reçoit pas sa clé — une facture neuve la prend fausse, un brouillon
+ *  garde la sienne ; l'en-tête, l'aperçu et le PDF d'hier, à l'octet ; les deux fonctions qui transmettent ne la lisent pas
+ *  (`FACTURE_DEJA_PAYEE_EN_BASE`, que copiesFacturation.test.ts lie à ce drapeau), et la Vue d'ensemble et la validation ne
+ *  lisent rien de plus (lib/dejaPayeesSansEncaissementLecture.ts). Il se lève avec la constante des deux fonctions, redéployées
+ *  dans la même séance — et pas avant l'essai d'une facture cochée sur le bac à sable de Super PDP (MANQ2Q1-Q1 (B)). Les
+ *  fonctions de ce module ne le lisent pas : leurs appelants le lisent (le formulaire, l'aperçu, le PDF, la lecture des
+ *  contrôles), et leurs tests jouent ses deux états. */
 export const FACTURE_DEJA_PAYEE_PREVUE = false
 
-/** Les refus de la base (`enregistrer_facture`, préparée n° 44), mot pour mot, dans son ordre : la forme de la clé, l'avoir, la
+/** Les refus de la base (`enregistrer_facture`, n° 44, 317), mot pour mot, dans son ordre : la forme de la clé, l'avoir, la
  *  facture qui reprend un acompte. */
 export const MOTS_DE_LA_CASE_DEJA_PAYEE = Object.freeze({
   forme: 'La case « déjà payée » ne reçoit que vrai ou faux.',

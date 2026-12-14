@@ -1,8 +1,9 @@
 # 69 — La facture déjà payée à son émission (MANQ2-Q1 (A))
 
 Réponse du cabinet MANQ2-Q1 (A) : « une case cochée par celui qui valide, figée avec la facture ». Lot du 10/12/2026 : cette
-conception, le module pur (`src/lib/factureDejaPayee.ts`, ses tests), la migration PRÉPARÉE n° 44
-(`supabase/preparees/20261212090200_facture_deja_payee.sql`, son retour, son essai `supabase/essais/factureDejaPayee.sql`),
+conception, le module pur (`src/lib/factureDejaPayee.ts`, ses tests), la migration n° 44, préparée ce jour-là, collée par le
+cabinet le 14/12/2026 après la 45 (317 ; `supabase/schema/20261212090200_facture_deja_payee.sql`, son retour, son essai
+`supabase/essais/factureDejaPayee.sql`),
 l'écran (le formulaire, l'aperçu, la copie en PDF) et la facture électronique (le bloc `factureCii` copié dans `superpdp-emit` et
 `plateforme-agreee`), le tout derrière `FACTURE_DEJA_PAYEE_PREVUE` BAISSÉ et, dans les deux fonctions,
 `FACTURE_DEJA_PAYEE_EN_BASE` à `false` (que `copiesFacturation.test.ts` lie au drapeau). Baissé : l'écran, l'en-tête envoyé et
@@ -93,6 +94,11 @@ cabinet, dans l'éditeur SQL, sur un BROUILLON d'un dossier d'essai relié au ba
 par son identifiant), validé par l'écran (la clé absente, le brouillon garde la sienne) puis émis ; le statut relevé et le
 journal (`query_logs`) lus. Acceptée : le commit fusionné, l'écran levé. Rejetée ou avertie : les fonctions redéployées au
 commit de `main`, et MANQ2Q1-Q1 rouverte.
+
+**Fait le 14/12/2026** : la 45 puis la 44 collées par le cabinet (316, 317), le fichier rangé dans l'export, les trois contrôles
+égaux au dépôt, l'essai juste sur une copie de la réplique portée à 317. Le drapeau et les deux constantes restent BAISSÉS : la
+colonne est en base, fausse pour toute facture ; aucun écran ne l'offre ni ne la coche, aucune fonction ne la transmet, jusqu'à
+l'essai du bac à sable (MANQ2Q1-Q6, ouverte).
 
 Le retour RETIRE la colonne et sa contrainte : il se colle sur l'accord du cabinet, le drapeau et les constantes baissés et
 redéployés d'abord, et sa garde de tête le refuse dès qu'une facture porte la case (la retirer l'effacerait).

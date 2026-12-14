@@ -58,7 +58,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // 10/12/2026), retirées du tableau et de la chaîne : restent les treize de la chaîne (26 comprise) et e7a.
     // Puis les quatre des sorties d'un bien (26, 30, 33, 34) rangées avec leur application : restent les neuf de la chaîne et
     // e7a. Puis 44, 45 et 46 préparées ; 46 rangée (315, par l'outil, 14/12/2026), retirée du tableau et de la chaîne :
-    // restent les onze de la chaîne et e7a.
+    // restent les onze de la chaîne et e7a. Puis 47 à 53 préparées ; 45 et 44 rangées (316, 317, collées par le cabinet,
+    // 14/12/2026), retirées du tableau et de la chaîne : restent les seize de la chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
@@ -104,10 +105,11 @@ describe('le tableau du banc des migrations préparées', () => {
     // l'historique, l'export et son rejeu (supabase/schema/reprise/rejouer.py) les jouent par version. Une préparée nommée
     // avant celle qu'elle suppose y passerait la première, et sa garde de tête l'y refuserait : la 44 (`facture_deja_payee`,
     // 20261210180000), reprise le 12/12/2026 sur le corps que pose la 45 (20261212090000), a reçu le 14/12/2026 la version
-    // 20261212090200. Trois dépendances le 14/12/2026 (16 et 17 après 13, 44 après 45).
+    // 20261212090200. Trois dépendances le 14/12/2026 (16 et 17 après 13, 44 après 45) ; deux depuis que la 45 et la 44 sont
+    // rangées dans l'export (316, 317, collées dans cet ordre le même jour), leur ordre tenu par leurs versions dans l'export.
     const version = (p: Preparee) => p.fichier.slice(0, 14)
     const couples = tableau.preparees.flatMap((p) => p.apres.map((d) => [parNo.get(d)!, p] as const))
-    expect(couples.length).toBeGreaterThanOrEqual(3)
+    expect(couples.length).toBeGreaterThanOrEqual(2)
     for (const [d, p] of couples) expect(version(d) < version(p), `${p.fichier} après ${d.fichier}`).toBe(true)
   })
 

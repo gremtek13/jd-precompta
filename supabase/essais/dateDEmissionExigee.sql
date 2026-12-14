@@ -1,6 +1,7 @@
 -- LA DATE D'ÉMISSION EXIGÉE À LA VALIDATION, ÉPROUVÉE EN BASE (DATEEM, 12/12/2026) — à rejouer par `execute_sql` après toute
--- migration qui touche `enregistrer_facture` ou `date_d_emission_a_enregistrer`. La migration, préparée, pas appliquée :
--- supabase/preparees/20261212090000_date_d_emission_exigee.sql (n° 45 ; son retour : supabase/preparees/retour/) ; le refus
+-- migration qui touche `enregistrer_facture` ou `date_d_emission_a_enregistrer`. La migration, collée par le cabinet, en
+-- production depuis le 14/12/2026 (316) : supabase/schema/20261212090000_date_d_emission_exigee.sql (n° 45 ; son retour :
+-- supabase/preparees/retour/) ; le refus
 -- qu'elle pose est celui de l'écran, `REFUS_SANS_DATE_D_EMISSION` (src/lib/validationDeLaFacture.ts), confronté par
 -- src/lib/dateDEmissionExigee.test.ts.
 --

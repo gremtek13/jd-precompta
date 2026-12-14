@@ -4,6 +4,7 @@ import { AVOIR_NE_PRECEDE_PAS, REFUS_AVOIR_D_UNE_REPRISE } from './encaissements
 import { describe, expect, it } from 'vitest'
 import { NATURES_ARTICLE, UNITES_ARTICLE } from './articles'
 import { numeroTvaImprime } from './factureCii'
+import { MOTS_DE_LA_CASE_DEJA_PAYEE } from './factureDejaPayee'
 import {
   MENTIONS_FIGEES_EXPORTEES, NATURES_DE_LIGNE, REFERENCE_DE_LIGNE_MAX, REFUS_DE_LA_PROVENANCE, REFUS_DE_LA_VALIDATION_FIGEE,
   REFUS_DES_TEXTES, TEXTES_DE_LA_LIGNE, TEXTES_DE_L_EN_TETE, TEXTE_DU_MOTIF_DE_LA_REMISE, TEXTES_FIGES_A_LA_VALIDATION, UNITES_DE_LIGNE, adresseNette,
@@ -72,6 +73,12 @@ const AJOUTES_A_LA_PROVENANCE = 6
 // mots sont ceux du module de la remise, que remiseParLigne.test.ts confronte. Aucun d'hier n'est retiré ni déplacé.
 const AJOUTES_PAR_LES_REMISES = 3
 const estDUneRemise = (message: string) => /\bla remise\b|\bune remise\b/.test(message)
+// Les refus que `facture_deja_payee` (MANQ2-Q1, la préparée 44, en production depuis le 14/12/2026, 317) ajoute, relevés le
+// 14/12/2026 : trois, ceux de lib/factureDejaPayee.ts dans leur ordre — la forme de la case et l'avoir qui la porterait, jugés
+// avant toute écriture, puis la facture qui reprend un acompte, après les textes écrits et avant la validation. La 45
+// (`date_d_emission_exigee`, 316) n'en ajoute aucun ici : son refus vit dans `date_d_emission_a_enregistrer`. Aucun d'hier n'est
+// retiré ni déplacé.
+const AJOUTES_PAR_LA_CASE_DEJA_PAYEE: readonly string[] = Object.values(MOTS_DE_LA_CASE_DEJA_PAYEE)
 // Le texte entre deux bornes, la première comprise ; des bornes introuvables font échouer le test qui les cherche.
 const entre = (texte: string, debut: string, fin: string) => {
   const i = texte.indexOf(debut)
@@ -155,7 +162,12 @@ describe('les refus neufs d’enregistrer_facture, confrontés à son texte', ()
     let k = 0
     for (const refus of enVigueur) if (refus === posee[k]) k++
     expect(k, 'les refus de mentions_figees, sous-suite de la version en vigueur').toBe(posee.length)
-    expect(enVigueur.length - posee.length).toBe(AJOUTES_PAR_LES_ACOMPTES + REFUS_AVOIR_D_UNE_REPRISE.length + AJOUTES_PAR_LES_REMISES)
+    expect(enVigueur.length - posee.length).toBe(AJOUTES_PAR_LES_ACOMPTES + REFUS_AVOIR_D_UNE_REPRISE.length + AJOUTES_PAR_LES_REMISES
+      + AJOUTES_PAR_LA_CASE_DEJA_PAYEE.length)
+    // Ceux de la case « déjà payée » (317), chacun une fois, dans l'ordre du module, en 22023 ; aucun dans la version de mentions_figees.
+    expect(enVigueur.filter((r) => AJOUTES_PAR_LA_CASE_DEJA_PAYEE.some((m) => r === `22023 ${m}`)))
+      .toEqual(AJOUTES_PAR_LA_CASE_DEJA_PAYEE.map((m) => `22023 ${m}`))
+    expect(posee.filter((r) => AJOUTES_PAR_LA_CASE_DEJA_PAYEE.some((m) => r.endsWith(m)))).toEqual([])
     const rangDeLAvoir = enVigueur.indexOf(`22023 ${AVOIR_NE_PRECEDE_PAS}`)
     expect(rangDeLAvoir).toBeGreaterThan(0)
     REFUS_AVOIR_D_UNE_REPRISE.forEach((r, i) => expect(enVigueur[rangDeLAvoir + 1 + i], r.cle).toBe(`22023 ${r.modele}`))
@@ -242,9 +254,18 @@ describe('les refus neufs d’enregistrer_facture, confrontés à son texte', ()
 
   it('les textes écrits : un IBAN dans un texte libre que la facture imprime, après les lignes, avant la validation', () => {
     expect(REFUS_DES_TEXTES.map((r) => [r.cle, r.rang, r.code, r.modele])).toEqual([['iban_dans_un_texte', 4, '22023', MODELE_IBAN_DANS_UN_TEXTE]])
-    expect(messagesSql(TEXTES())).toEqual([MODELE_IBAN_DANS_UN_TEXTE])
-    expect(codesSql(TEXTES())).toEqual(['22023'])
-    expect(valeursSql(TEXTES())).toEqual(['v_libelle'])
+    // Après lui, avant la validation, la facture qui reprend un acompte et se dirait déjà payée (`facture_deja_payee`, 317) : mise à
+    // part, par son message, pour les trois listes ; elle vient la dernière, sous le même code, sans valeur.
+    const tous = messagesSql(TEXTES())
+    const deLaCase = tous.map((m) => AJOUTES_PAR_LA_CASE_DEJA_PAYEE.includes(m))
+    const hors = <T,>(l: T[]) => l.filter((_, i) => !deLaCase[i])
+    expect(tous.filter((_, i) => deLaCase[i])).toEqual([MOTS_DE_LA_CASE_DEJA_PAYEE.reprise])
+    expect(deLaCase.at(-1)).toBe(true)
+    expect(codesSql(TEXTES())).toEqual(['22023', '22023'])
+    expect(valeursSql(TEXTES())).toEqual(['v_libelle', ''])
+    expect(hors(tous)).toEqual([MODELE_IBAN_DANS_UN_TEXTE])
+    expect(hors(codesSql(TEXTES()))).toEqual(['22023'])
+    expect(hors(valeursSql(TEXTES()))).toEqual(['v_libelle'])
     expect(FONCTION.indexOf('insert into facture_lignes')).toBeLessThan(FONCTION.indexOf('-- A7-Q3. UN IBAN DANS UN TEXTE LIBRE'))
     // L'en-tête dans l'ordre de l'impression, la colonne de chacun et son libellé, ceux du module ; les lignes au rang 12, la
     // mention légale au 13 ; d'un avoir, la mention légale seule.

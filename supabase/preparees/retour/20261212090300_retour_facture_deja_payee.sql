@@ -1,5 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 44, `facture_deja_payee` (supabase/preparees/20261212090200_facture_deja_payee.sql ; MANQ2-Q1 (A)).
--- À COLLER, sur l'accord du cabinet : il RETIRE une colonne et une contrainte (`drop`), et le corps qu'il rend porte le mot qui
+-- LE RETOUR DE LA MIGRATION n° 44, `facture_deja_payee` (supabase/schema/20261212090200_facture_deja_payee.sql, collée par le
+-- cabinet, en production depuis le 14/12/2026, 317 ; MANQ2-Q1 (A)). À COLLER, sur l'accord du cabinet : il RETIRE une colonne et une contrainte (`drop`), et le corps qu'il rend porte le mot qui
 -- retire les lignes d'un brouillon — deux raisons pour que l'outil le retienne. Il rend `enregistrer_facture` telle que la n° 45
 -- (`date_d_emission_exigee`, DATEEM) la pose (md5 96f33f30…), le corps sur lequel la 44 a été reprise le 12/12/2026 — la 45
 -- reste en base, et son propre retour ne se joue qu'après celui-ci —, puis retire la contrainte de l'avoir
