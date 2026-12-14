@@ -21,7 +21,7 @@ const SEND_EMAIL = lire('supabase/functions/send-email/index.ts')
 const sansCommentaires = (t: string) => t.split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n')
 const md5 = (t: string) => createHash('md5').update(t, 'utf8').digest('hex')
 /** Le corps d'`enregistrer_parametres_facturation` qu'un texte pose (entre ses délimiteurs `$function$`). */
-const corpsPose = (texte: string) => /create or replace function public\.enregistrer_parametres_facturation\([\s\S]*?as \$function\$([\s\S]*?)\$function\$;/.exec(texte)?.[1] ?? ''
+const corpsPose = (texte: string) => /create or replace function public\.enregistrer_parametres_facturation\([\s\S]*?as \$function\$([\s\S]*?)\$function\$;/i.exec(texte)?.[1] ?? ''
 /** La dernière définition de la fonction dans l'export : le corps en production. */
 function corpsDeProduction(): string {
   const fichiers = readdirSync(new URL('../../supabase/schema', import.meta.url)).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort()

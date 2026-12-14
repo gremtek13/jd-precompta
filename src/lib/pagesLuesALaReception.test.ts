@@ -48,7 +48,7 @@ describe('le module redit la migration', () => {
   })
 
   it('aucune colonne de texte : ni fichier, ni expéditeur', () => {
-    const corps = new RegExp(`create table public\\.${TABLE_DES_PAGES_DU_JOUR} \\(([\\s\\S]*?)\\n\\);`).exec(MIGRATION)?.[1] ?? ''
+    const corps = new RegExp(`create table public\\.${TABLE_DES_PAGES_DU_JOUR} \\(([\\s\\S]*?)\\n\\);`, 'i').exec(MIGRATION)?.[1] ?? ''
     const colonnes = [...corps.matchAll(/^\s{2}(\w+) (\w+)/gm)].map((m) => `${m[1]} ${m[2]}`).filter((c) => !c.startsWith('constraint '))
     expect(colonnes).toEqual(['dossier_id uuid', 'jour date', 'pages integer'])
   })
@@ -70,7 +70,7 @@ describe('le module redit la migration', () => {
     expect(MIGRATION).not.toMatch(/\bdelete\s+from\b/i)
     expect(MIGRATION).not.toMatch(/[\\\r]/)
     expect(RETOUR).toContain(`drop table public.${TABLE_DES_PAGES_DU_JOUR};`)
-    for (const f of Object.values(FONCTIONS_DES_PAGES)) expect(RETOUR).toMatch(new RegExp(`drop function public\\.${f}\\(`))
+    for (const f of Object.values(FONCTIONS_DES_PAGES)) expect(RETOUR).toMatch(new RegExp(`drop function public\\.${f}\\(`, 'i'))
     expect(RETOUR).toContain('drop function public.garder_pages_du_jour();')
   })
 
