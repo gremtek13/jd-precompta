@@ -1,15 +1,18 @@
 import { saisieDiffere } from '../../lib/clavierDesFenetres'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
+import { ADRESSE_DE_REPONSE_PREVUE, champDeLAdresseOffert } from '../../lib/adresseDeReponse'
 import { DELAI_MAX_JOURS, MOYENS_PROPOSABLES, type SaisieParametresFacturation } from '../../lib/parametresFacturation'
 import {
-  LIBELLE_ESCOMPTE_PARAMETRES, LIBELLE_ESCOMPTE_PARAMETRES_CLIENT, LIBELLE_MENTIONS_PARAMETRES, LIBELLE_MENTIONS_PARAMETRES_CLIENT,
+  LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES, LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT, LIBELLE_ESCOMPTE_PARAMETRES,
+  LIBELLE_ESCOMPTE_PARAMETRES_CLIENT, LIBELLE_MENTIONS_PARAMETRES, LIBELLE_MENTIONS_PARAMETRES_CLIENT,
   LIBELLE_PENALITES_PARAMETRES, LIBELLE_PENALITES_PARAMETRES_CLIENT, LIBELLE_PIED_DE_PAGE_PARAMETRES,
   LIBELLE_PIED_DE_PAGE_PARAMETRES_CLIENT, LIBELLE_TITULAIRE_PARAMETRES, LIBELLE_TITULAIRE_PARAMETRES_CLIENT,
 } from '../../lib/droitsAcces'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import {
-  TEXTE_ROMPUE, ceQueDeviendraLeRib, libelleDuMoyen, phraseDesPropositions, refusDeLaSaisieParametres, rienNeChange,
+  TEXTE_ROMPUE, ceQueDeviendraLeRib, libelleDuMoyen, phraseDeLAdresseDeReponse, phraseDesPropositions, refusDeLaSaisieParametres,
+  rienNeChange,
 } from '../../lib/parametresFacturationVue'
 import type { MoyenEncaissement, ParametresFacturation } from '../../lib/types'
 
@@ -29,6 +32,10 @@ import type { MoyenEncaissement, ParametresFacturation } from '../../lib/types'
 //
 // LES CINQ TEXTES LIBRES — escompte, pénalités, mentions, pied de page, titulaire du compte — disent au-dessus du champ qui les
 // lit : au cabinet, le client qui porte « Ventes » ; au client, son cabinet aussi.
+//
+// L'ADRESSE DE RÉPONSE DES E-MAILS (MAIL-REPONSE-Q1 (A)) : un champ de plus, offert seulement quand la saisie de départ le porte
+// (`champDeLAdresseOffert` : le drapeau `ADRESSE_DE_REPONSE_PREVUE` levé, la colonne de la version remplacée lue). Baissé, la
+// fenêtre est celle d'hier. Son refus se dit avant le clic, au dixième rang, comme les autres ; vide, aucune adresse.
 interface Props {
   dossierId: string
   espace: EspaceVentes
@@ -55,6 +62,7 @@ export default function ParametresSaisieModal({ dossierId, espace, remplace, dep
   })
   const changer = <K extends keyof SaisieParametresFacturation>(k: K, v: SaisieParametresFacturation[K]) => setSaisie({ ...saisie, [k]: v })
   const client = espace === 'client'
+  const adresseOfferte = saisie.adresseDeReponse !== undefined && champDeLAdresseOffert(remplace, ADRESSE_DE_REPONSE_PREVUE)
 
   const refus = refusDeLaSaisieParametres(dossierId, remplace?.id ?? null, saisie, versions)
   const refusDit = refus === 'rompue' ? TEXTE_ROMPUE : refus ? pourLEspace(espace, refus.message) : null
@@ -100,6 +108,19 @@ export default function ParametresSaisieModal({ dossierId, espace, remplace, dep
           <label htmlFor="parametres-pied">{client ? LIBELLE_PIED_DE_PAGE_PARAMETRES_CLIENT : LIBELLE_PIED_DE_PAGE_PARAMETRES}</label>
           <textarea id="parametres-pied" rows={2} value={saisie.piedDePage} onChange={(e) => changer('piedDePage', e.target.value)} />
         </div>
+        {adresseOfferte && (
+          <div className="field">
+            <label htmlFor="parametres-adresse-reponse">{client ? LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT : LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES}</label>
+            <input
+              id="parametres-adresse-reponse" inputMode="email" autoComplete="off" spellCheck={false} placeholder="nom@domaine.fr"
+              aria-describedby="parametres-adresse-reponse-aide" value={saisie.adresseDeReponse}
+              onChange={(e) => changer('adresseDeReponse', e.target.value)}
+            />
+            <p id="parametres-adresse-reponse-aide" className="muted" style={{ margin: '4px 0 0', fontSize: '0.84rem' }}>
+              {phraseDeLAdresseDeReponse(espace)}
+            </p>
+          </div>
+        )}
 
         <h3 style={{ margin: '14px 0 6px', fontSize: '1rem' }}>RIB</h3>
         <div className="field">

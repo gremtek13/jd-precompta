@@ -1,3 +1,7 @@
+import {
+  ADRESSE_DE_REPONSE_PREVUE, CHAMP_DE_L_ADRESSE_DE_REPONSE, LIBELLE_DE_L_ADRESSE_DE_REPONSE, adresseDeLaVersion, adresseEnvoyee,
+  champDeLAdresseOffert, refusDeLAdresseDeReponse, type AdresseEnvoyee,
+} from './adresseDeReponse'
 import { estLeClient, PAR_LE_CLIENT, type AccesDuDossier } from './auteursVentes'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
 import type { EspaceVentes } from './espaceVentes'
@@ -228,6 +232,13 @@ export function champsChanges(v: ParametresFacturation, remplacee: ParametresFac
   if (logo === 'pose') changes.push('Logo posé')
   else if (logo === 'change') changes.push('Logo changé')
   else if (logo === 'retire') changes.push('Logo retiré')
+  // L'adresse de réponse (MAIL-REPONSE-Q1 (A)), le drapeau levé et la colonne lue des deux versions : une colonne absente n'est
+  // pas une adresse retirée.
+  if (ADRESSE_DE_REPONSE_PREVUE) {
+    const apres = adresseDeLaVersion(v)
+    const avant = adresseDeLaVersion(remplacee)
+    if (apres !== 'non lue' && avant !== 'non lue' && apres !== avant) changes.push(LIBELLE_DE_L_ADRESSE_DE_REPONSE)
+  }
   return changes
 }
 
@@ -278,6 +289,8 @@ export function saisieProposee(): SaisieParametresFacturation {
     delai: String(PROPOSITIONS_PAR_DEFAUT.delai_paiement_jours),
     escompte: PROPOSITIONS_PAR_DEFAUT.escompte,
     penalites: PROPOSITIONS_PAR_DEFAUT.penalites,
+    // L'adresse de réponse, offerte vide (aucune proposition) le drapeau levé.
+    ...(champDeLAdresseOffert(null, ADRESSE_DE_REPONSE_PREVUE) ? { adresseDeReponse: '' } : {}),
   }
 }
 
@@ -293,6 +306,8 @@ export function saisieDeLaVersion(v: ParametresFacturation): SaisieParametresFac
     iban: v.iban === null ? '' : ibanParQuatre(v.iban),
     bic: v.bic ?? '',
     titulaire: v.titulaire_compte ?? '',
+    // L'adresse de réponse de la courante, le drapeau levé et sa colonne lue ; sinon la clé n'existe pas (la saisie d'hier).
+    ...(champDeLAdresseOffert(v, ADRESSE_DE_REPONSE_PREVUE) ? { adresseDeReponse: (adresseDeLaVersion(v) as string | null) ?? '' } : {}),
   }
 }
 
@@ -302,29 +317,46 @@ export function saisieDeLaVersion(v: ParametresFacturation): SaisieParametresFac
  */
 export function rienNeChange(remplacee: ParametresFacturation | null, saisie: SaisieParametresFacturation): boolean {
   const part = saisieQuiPart(saisie)
-  return CHAMPS_DES_PARAMETRES.every((c) => part[c] === (remplacee === null ? null : remplacee[c]))
+  const adresse = adresseEnvoyee(remplacee, saisie.adresseDeReponse, ADRESSE_DE_REPONSE_PREVUE)
+  const adresseInchangee = !(CHAMP_DE_L_ADRESSE_DE_REPONSE in adresse)
+    || adresse.adresse_de_reponse === (remplacee === null ? null : adresseDeLaVersion(remplacee))
+  return adresseInchangee && CHAMPS_DES_PARAMETRES.every((c) => part[c] === (remplacee === null ? null : remplacee[c]))
 }
 
 /**
  * Ce que le formulaire ENVOIE : la saisie telle qu'elle part, et le logo de la version remplacée REPRIS tel quel (étape
  * A5c1). La base lit la saisie EN ENTIER — une clé absente y vaut « aucun logo », et la version neuve le retirerait — : ce
  * formulaire, qui n'offre pas le logo, le garde ainsi d'une version à l'autre. Rien de plus tant que la migration du logo
- * n'est pas en base, que la version remplacée n'en a pas, ou que ses colonnes n'ont pas été lues (`logoRepris`).
+ * n'est pas en base, que la version remplacée n'en a pas, ou que ses colonnes n'ont pas été lues (`logoRepris`). Puis
+ * l'adresse de réponse (MAIL-REPONSE-Q1 (A)), le champ offert seulement (`adresseEnvoyee`) : drapeau baissé, la clé ne part
+ * pas, et ce qui part est celui d'hier à l'octet.
  */
 export function parametresEnvoyes(
   remplacee: ParametresFacturation | null, saisie: SaisieParametresFacturation,
-): ParametresEnvoyes & LogoEnvoye {
-  return { ...saisieQuiPart(saisie), ...logoRepris(remplacee, LOGO_DES_FACTURES_EXPORTE) }
+): ParametresEnvoyes & LogoEnvoye & AdresseEnvoyee {
+  return {
+    ...saisieQuiPart(saisie), ...logoRepris(remplacee, LOGO_DES_FACTURES_EXPORTE),
+    ...adresseEnvoyee(remplacee, saisie.adresseDeReponse, ADRESSE_DE_REPONSE_PREVUE),
+  }
 }
+
+/** Le refus de l'adresse de réponse, au dixième rang de la fonction (migration `adresse_de_reponse`). */
+export type CleRefusDeLaSaisie = CleRefusEnregistrementParametres | 'adresse_de_reponse'
 
 /** Le premier refus de la base sur la saisie TELLE QU'ELLE PART (`parametresEnvoyes`) ; null quand elle l'accepterait ; `rompue`. */
 export function refusDeLaSaisieParametres(
   dossierId: string, remplaceId: string | null, saisie: SaisieParametresFacturation, versions: readonly ParametresFacturation[],
-): RefusParametres<CleRefusEnregistrementParametres> | null | 'rompue' {
+): RefusParametres<CleRefusDeLaSaisie> | null | 'rompue' {
   // Le logo repris est celui de la version remplacée : la base ne relit pas son fichier, aucun fichier du seau n'a donc à
   // être connu ici (le bloc du logo, étape A5c2a, juge celui qu'il dépose : `refusDuNouveauLogo`). Une version qu'on ne trouve pas se refuse au deuxième rang.
   const remplacee = remplaceId === null ? null : versions.find((v) => v.id === remplaceId && v.dossier_id === dossierId) ?? null
-  return refusEnregistrementParametres(dossierId, remplaceId, parametresEnvoyes(remplacee, saisie), versions, [])
+  // L'adresse de réponse ne part que le drapeau levé, la migration en base : la fonction l'admet alors au troisième rang et la
+  // juge au DIXIÈME, après tous ceux d'hier. Les neuf premiers se jugent donc sans elle, puis elle (`refusDeLAdresseDeReponse`).
+  const { [CHAMP_DE_L_ADRESSE_DE_REPONSE]: adresse, ...sansLAdresse } = parametresEnvoyes(remplacee, saisie)
+  const refus = refusEnregistrementParametres(dossierId, remplaceId, sansLAdresse, versions, [])
+  if (refus !== null || adresse === undefined) return refus
+  const refusDeLAdresse = refusDeLAdresseDeReponse(adresse)
+  return refusDeLAdresse === null ? null : { cle: 'adresse_de_reponse', message: refusDeLAdresse }
 }
 
 /**
@@ -425,6 +457,15 @@ export function phraseDEnTete(espace: EspaceVentes, figees: boolean = MENTIONS_F
     : 'Aucune facture ne lit ni n’imprime encore ces paramètres : elles le feront avec une étape à venir. Le client qui '
       + 'porte la case « Ventes » les lit et les tient avec vous ; un RIB qu’il pose ou change n’est que proposé, jusqu’à ce que '
       + 'vous le confirmiez.'
+}
+
+/** La phrase sous le champ de l'adresse de réponse (MAIL-REPONSE-Q1 (A)) : à quoi elle sert, dans les mots de chaque espace. */
+export function phraseDeLAdresseDeReponse(espace: EspaceVentes): string {
+  return espace === 'client'
+    ? 'Quand tes clients répondent à l’e-mail d’une facture, d’un devis ou d’une relance, leur réponse arrive à cette adresse. '
+      + 'Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.'
+    : 'Quand les clients du dossier répondent à l’e-mail d’une facture, d’un devis ou d’une relance, leur réponse arrive à cette '
+      + 'adresse. Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.'
 }
 
 /** Ce que le formulaire d'une première version dit de ses propositions (MEG1-Q13). */

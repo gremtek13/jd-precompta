@@ -5,6 +5,7 @@ import { pourLEspace, refusDUnGesteDesVentes } from '../../lib/espaceVentes'
 import { ACCES_SANS_OBJET, type AccesDuDossier } from '../../lib/auteursVentes'
 import { deposerLeLogo } from '../../lib/logoDesFacturesEcriture'
 import { logoDeLaVersion, type LogoPret } from '../../lib/logoDesFactures'
+import { ADRESSE_DE_REPONSE_PREVUE, LIBELLE_DE_L_ADRESSE_DE_REPONSE, adresseDeLaVersion } from '../../lib/adresseDeReponse'
 import {
   confirmationDuRetraitDuLogo, messageDuLogoPose, messageDuLogoRetire, messageDuRedepot, messageFichierDeposeSansVersion,
   parametresAvecLogo, parametresSansLogo, refusDuNouveauLogo, refusDuRetraitDuLogo,
@@ -293,6 +294,15 @@ export default function ParametresVue(props: Props) {
               {auteur && <> <span className="badge badge-neutral badge-une-ligne" title={auteur.titre}>{auteur.libelle}</span></>}
             </p>
             <Champs champs={conditionsDeLaVersion(v)} nom="Conditions" />
+            {/* L'adresse de réponse des e-mails (MAIL-REPONSE-Q1 (A)) : le drapeau levé et sa colonne lue seulement. */}
+            {ADRESSE_DE_REPONSE_PREVUE && adresseDeLaVersion(v) !== 'non lue' && (
+              <dl className="plateforme-resume" aria-label={LIBELLE_DE_L_ADRESSE_DE_REPONSE}>
+                <dt>{LIBELLE_DE_L_ADRESSE_DE_REPONSE}</dt>
+                {v.adresse_de_reponse
+                  ? <dd className="courriel">{v.adresse_de_reponse}</dd>
+                  : <dd className="muted">Aucune</dd>}
+              </dl>
+            )}
 
             <h3 style={{ margin: '14px 0 6px', fontSize: '1rem' }}>
               RIB{' '}
