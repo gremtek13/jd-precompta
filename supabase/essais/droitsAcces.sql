@@ -15,14 +15,20 @@
 --     garde le droit qu'on ne lui donne pas, et rend l'accès relu ;
 --   - et que RIEN ne reste en base.
 --
--- LE CHEF D'ESSAI ET LES MEMBRES D'ESSAI sont le compte client du jeu, rattaché au cabinet le temps d'un bloc qui
--- s'annule — la base n'a qu'un chef, qui est aussi super-administrateur, et aucun membre affecté. L'accès d'une AUTRE
--- personne est un accès d'essai donné au compte du chef, le temps d'un bloc, par la porte de la restauration : le
--- propriétaire l'insère sous la session du chef, super-administrateur (ACCEQ, préparée 46 : le compte d'une équipe ne
--- reçoit plus d'accès client que par elle, 23514 sinon ; avant elle, rien n'y change). Le client d'essai ne reçoit, lui,
--- un accès qu'AVANT d'entrer dans l'équipe du bloc ; l'accès qu'insèrent les contrôles des gardes (74 à 81, 91 à 94, 128 à
--- 133, 151, 152) est le sien, sur un dossier jetable où le jeu ne lui en a pas posé, et celui qu'ils emportent d'un dossier
--- à l'autre (82, 134) aussi. Rien n'élargit un droit hors de ces blocs.
+-- LE CHEF D'ESSAI ET LES MEMBRES D'ESSAI. La base n'a qu'un chef, qui est aussi super-administrateur. Les tables de vérité
+-- (11 à 22, 103 à 112) et les contrôles dont la cible n'est pas un accès du client (34, 42, 43, 120) rattachent au cabinet
+-- le compte client du jeu, le temps d'un bloc qui s'annule : ce qu'ils lisent ne tient à aucun accès du client, et la
+-- préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`), qui retire ses accès au compte qui entre dans une
+-- équipe, n'y change rien. Les blocs des gardes dont la cible EST un accès du client (70 à 83, 90 à 95, 121 à 152) jouent
+-- le chef qui n'est pas super-administrateur et le membre affecté (`chef_simple`, `membre_simple`) avec le membre d'essai
+-- (ESSAIS-Q1, outils/membre-d-essai/creer.sql : comptable du cabinet, affecté à `test`), promu chef ou affecté au dossier
+-- jetable le temps du contrôle : le client n'y entre jamais dans l'équipe, sans quoi la 48 lui retirerait l'accès visé.
+-- L'accès d'une AUTRE personne est un accès d'essai donné au compte du chef, le temps d'un bloc, par la porte de la
+-- restauration : le propriétaire l'insère sous la session du chef, super-administrateur (ACCEQ, n° 46 : le compte d'une
+-- équipe ne reçoit plus d'accès client que par elle, 23514 sinon ; avant elle, rien n'y change). L'accès qu'insèrent les
+-- contrôles des gardes (74 à 81, 91 à 94, 128 à 133, 151, 152) est celui du client, sur un dossier jetable où le jeu ne lui
+-- en a pas posé, et celui qu'ils emportent d'un dossier à l'autre (82, 134) aussi. Rien n'élargit un droit hors de ces
+-- blocs.
 -- Chaque contrôle s'annule dans sa sous-transaction (`ANNULATION_ESSAI`, P0001), le verdict étant posé dans une VARIABLE
 -- avant le `raise` — le mécanisme de rls.sql. Les verdicts voyagent dans un réglage LOCAL à la transaction
 -- (`essai.droits_acces`), que la requête finale lit : le fichier se joue d'un seul appel et ne crée aucune table. Il ne
@@ -75,6 +81,9 @@ declare
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   inconnu uuid := gen_random_uuid();
+  -- Le membre d'essai (ESSAIS-Q1) : le chef qui n'est pas super-administrateur et le membre affecté des blocs dont la cible
+  -- est un accès du client (70 à 83, 90 à 95, 121 à 152), le client n'entrant pas dans l'équipe (préparée 48).
+  membre_essai uuid := '3e3b0000-0000-4000-8000-000000000001';
 
   cabinet uuid; dossier_client uuid; dossier_client_2 uuid; autre_dossier uuid; troisieme_dossier uuid;
   acces_client uuid; acces_client_2 uuid; acces_essai uuid;
@@ -188,7 +197,9 @@ begin
      or not exists (select 1 from cabinet_admins where user_id = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
      or not exists (select 1 from super_admins where user_id = chef)
      or exists (select 1 from cabinet_admins where user_id = client) or exists (select 1 from super_admins where user_id = client)
-     or exists (select 1 from memberships where user_id = chef) then
+     or exists (select 1 from memberships where user_id = chef)
+     or not exists (select 1 from cabinet_admins where user_id = membre_essai and cabinet_id = cabinet and role = 'comptable')
+     or exists (select 1 from super_admins where user_id = membre_essai) or exists (select 1 from memberships where user_id = membre_essai) then
     raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable, ou comptes déjà rattachés autrement qu''attendu';
   end if;
   select coalesce(jsonb_agg(to_jsonb(mb) order by mb.id), '[]'::jsonb) into instantane from memberships mb;
@@ -770,23 +781,24 @@ begin
   -- contrôle qui INSÈRE un accès l'insère au client, sur le dossier visé, où le jeu ne lui en pose donc pas (un compte n'a
   -- qu'un accès par dossier) : le compte du chef, membre d'une équipe, ne reçoit plus d'accès client que par la porte de la
   -- restauration (ACCEQ, préparée 46), et le rôle des Edge Functions (78, 79 ; 94) serait refusé par elle, non par la garde
-  -- jugée ici. Le client n'entre dans l'équipe du bloc (71, 72, 74, 81) qu'après son accès.
+  -- jugée ici. Le chef qui n'est pas super-administrateur et le membre affecté (71, 72, 74, 81) sont le membre d'essai, promu
+  -- chef ou affecté à DJ et DK le temps du contrôle : le client, entré dans l'équipe, perdrait l'accès visé (préparée 48).
   for t in select * from (values
       ('70', 'le chef du cabinet (super-administrateur), par la fonction, coche « Ventes » sur un dossier qui n''a pas basculé', 'chef', 'fonction_ventes', 'dj', 'refus'),
-      ('71', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction', 'client_chef', 'fonction_ventes', 'dj', 'refus'),
-      ('72', 'le membre du cabinet affecté au dossier, par la fonction', 'client_membre', 'fonction_ventes', 'dj', 'refus'),
+      ('71', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction', 'chef_simple', 'fonction_ventes', 'dj', 'refus'),
+      ('72', 'le membre du cabinet affecté au dossier, par la fonction', 'membre_simple', 'fonction_ventes', 'dj', 'refus'),
       ('73', 'le chef du cabinet, par la fonction, coche « Banque » seul sur le même accès : la garde ne regarde que « Ventes »', 'chef', 'fonction_banque', 'dj', 'accepte'),
-      ('74', 'le chef du cabinet qui n''est pas super-administrateur insère directement un accès qui porte « Ventes »', 'client_chef', 'insertion_ventes', 'dj', 'refus'),
+      ('74', 'le chef du cabinet qui n''est pas super-administrateur insère directement un accès qui porte « Ventes »', 'chef_simple', 'insertion_ventes', 'dj', 'refus'),
       ('75', 'le super-administrateur insère un accès qui porte « Ventes » (la restauration rend ce qui a été)', 'chef', 'insertion_ventes', 'dj', 'accepte'),
       ('76', 'le propriétaire, sans session, coche « Ventes » par une mise à jour', 'proprietaire', 'mise_a_jour_ventes', 'dj', 'refus'),
       ('77', 'le propriétaire, sans session, insère un accès qui porte « Ventes »', 'proprietaire', 'insertion_ventes', 'dj', 'refus'),
       ('78', 'le rôle des Edge Functions insère un accès qui porte « Ventes »', 'service', 'insertion_ventes', 'dj', 'refus'),
       ('79', 'le rôle des Edge Functions insère l''accès de create-client-access, sans droit : accepté', 'service', 'insertion_sans_droit', 'dj', 'accepte'),
       ('80', 'sur un dossier qui a basculé, le chef du cabinet coche « Ventes » par la fonction : accepté', 'chef', 'fonction_ventes', 'dk', 'accepte'),
-      ('81', 'sur un dossier qui a basculé, le chef du cabinet qui n''est pas super-administrateur insère un accès « Ventes » : accepté', 'client_chef', 'insertion_ventes', 'dk', 'accepte')
+      ('81', 'sur un dossier qui a basculé, le chef du cabinet qui n''est pas super-administrateur insère un accès « Ventes » : accepté', 'chef_simple', 'insertion_ventes', 'dk', 'accepte')
     ) as v(num, quoi, qui, geste, cible, attendu) loop
     code_recu := null; message := null; avant := null; apres := null; rendu := null; obs := null;
-    rls_d_abord := avec_acces1 and t.qui = 'client_chef' and t.geste like 'insertion%';
+    rls_d_abord := avec_acces1 and t.qui = 'chef_simple' and t.geste like 'insertion%';
     begin
       perform set_config('request.jwt.claims', '', true);
       insert into dossiers (id, nom, cabinet_id, ventes_par_les_factures) values
@@ -802,19 +814,18 @@ begin
           from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
          where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       end if;
-      if t.qui = 'client_chef' then
-        insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
-      elsif t.qui = 'client_membre' then
-        insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
-        insert into dossier_assignations (dossier_id, user_id) values (dj, client), (dk, client);
+      if t.qui = 'chef_simple' then
+        update cabinet_admins set role = 'comptable_en_chef' where user_id = membre_essai and cabinet_id = cabinet;
+      elsif t.qui = 'membre_simple' then
+        insert into dossier_assignations (dossier_id, user_id) values (dj, membre_essai), (dk, membre_essai);
       end if;
       select to_jsonb(mb) into avant from memberships mb
        where mb.id = case t.cible when 'dj' then acces_dj else acces_dk end;
       begin
-        if t.qui in ('chef', 'client_chef', 'client_membre') then
+        if t.qui in ('chef', 'chef_simple', 'membre_simple') then
           set local role authenticated;
           perform set_config('request.jwt.claims',
-            json_build_object('sub', case t.qui when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+            json_build_object('sub', case t.qui when 'chef' then chef else membre_essai end, 'role', 'authenticated')::text, true);
         elsif t.qui = 'service' then
           set local role service_role;
           perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
@@ -969,7 +980,7 @@ begin
   -- ══ 90 à 95. Les mutations de la garde : chacune doit MORDRE ════════════════════════════════════════════════
   for t in select * from (values
       ('90', 'le contrôle 70 joué sur le dossier qui a basculé : le chef coche « Ventes »', 'chef', 'fonction_ventes', 'dk', 'accepte'),
-      ('91', 'le contrôle 74 joué sur le dossier qui a basculé : l''insertion du cabinet passe', 'client_chef', 'insertion_ventes', 'dk', 'accepte'),
+      ('91', 'le contrôle 74 joué sur le dossier qui a basculé : l''insertion du cabinet passe', 'chef_simple', 'insertion_ventes', 'dk', 'accepte'),
       ('92', 'le contrôle 75 joué par le propriétaire, sans la session du super-administrateur : l''insertion se refuse', 'proprietaire', 'insertion_ventes', 'dj', 'refus'),
       ('93', 'le contrôle 76 joué sur le dossier qui a basculé : la mise à jour du propriétaire passe', 'proprietaire', 'mise_a_jour_ventes', 'dk', 'accepte'),
       ('94', 'le contrôle 78 joué sur le dossier qui a basculé : l''insertion du rôle des Edge Functions passe', 'service', 'insertion_ventes', 'dk', 'accepte'),
@@ -997,14 +1008,14 @@ begin
           from (values (acces_dj, dj), (acces_dk, dk)) as v(id, dossier)
          where not (t.geste like 'insertion%' and v.dossier = case t.cible when 'dj' then dj else dk end);
       end if;
-      if t.qui = 'client_chef' then
-        insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
+      if t.qui = 'chef_simple' then
+        update cabinet_admins set role = 'comptable_en_chef' where user_id = membre_essai and cabinet_id = cabinet;
       end if;
       begin
-        if t.qui in ('chef', 'client_chef') then
+        if t.qui in ('chef', 'chef_simple') then
           set local role authenticated;
           perform set_config('request.jwt.claims',
-            json_build_object('sub', case t.qui when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+            json_build_object('sub', case t.qui when 'chef' then chef else membre_essai end, 'role', 'authenticated')::text, true);
         elsif t.qui = 'service' then
           set local role service_role;
           perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
@@ -1327,23 +1338,24 @@ begin
     -- 121 à 133, et les mutations 150 à 152. La garde de la case : « Caisse » qui ARRIVE sur un accès se refuse sur un
     -- dossier ni exonéré ni en franchise (23514, ses mots), pour tout auteur ; seule passe l'insertion du super-administrateur.
     -- Comme aux contrôles 70 à 81, une insertion pose l'accès du client sur le dossier visé, où le jeu ne lui en pose pas
-    -- (ACCEQ, préparée 46 : le rôle des Edge Functions, 132 et 133, serait refusé par elle pour le compte du chef).
+    -- (ACCEQ, préparée 46 : le rôle des Edge Functions, 132 et 133, serait refusé par elle pour le compte du chef), et le
+    -- chef qui n'est pas super-administrateur et le membre affecté (123, 124, 128, 151) sont le membre d'essai.
     for t in select * from (values
         ('121', 'le chef du cabinet (super-administrateur), par la fonction, coche « Caisse » sur un dossier redevable', 'chef', 'fonction_caisse', 'dr', 'refus'),
         ('122', 'le chef du cabinet, par la fonction, sur un dossier au statut à préciser', 'chef', 'fonction_caisse', 'dn', 'refus'),
-        ('123', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction, sur un dossier redevable', 'client_chef', 'fonction_caisse', 'dr', 'refus'),
-        ('124', 'le membre du cabinet affecté au dossier, par la fonction, sur un dossier redevable', 'client_membre', 'fonction_caisse', 'dr', 'refus'),
+        ('123', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction, sur un dossier redevable', 'chef_simple', 'fonction_caisse', 'dr', 'refus'),
+        ('124', 'le membre du cabinet affecté au dossier, par la fonction, sur un dossier redevable', 'membre_simple', 'fonction_caisse', 'dr', 'refus'),
         ('125', 'sur un dossier exonéré, le chef coche « Caisse » par la fonction : accepté', 'chef', 'fonction_caisse', 'dx', 'accepte'),
         ('126', 'sur un dossier en franchise en base, le chef coche « Caisse » par la fonction : accepté', 'chef', 'fonction_caisse', 'df', 'accepte'),
         ('127', 'le chef coche « Banque » seul sur l''accès d''un dossier redevable : la garde ne regarde que « Caisse »', 'chef', 'fonction_banque', 'dr', 'accepte'),
-        ('128', 'le chef du cabinet qui n''est pas super-administrateur insère directement un accès qui porte « Caisse » sur un dossier redevable', 'client_chef', 'insertion_caisse', 'dr', 'refus'),
+        ('128', 'le chef du cabinet qui n''est pas super-administrateur insère directement un accès qui porte « Caisse » sur un dossier redevable', 'chef_simple', 'insertion_caisse', 'dr', 'refus'),
         ('129', 'le super-administrateur insère un accès qui porte « Caisse » sur un dossier redevable (la restauration rend ce qui a été)', 'chef', 'insertion_caisse', 'dr', 'accepte'),
         ('130', 'le propriétaire, sans session, coche « Caisse » par une mise à jour, sur un dossier redevable', 'proprietaire', 'mise_a_jour_caisse', 'dr', 'refus'),
         ('131', 'le propriétaire, sans session, insère un accès qui porte « Caisse » sur un dossier redevable', 'proprietaire', 'insertion_caisse', 'dr', 'refus'),
         ('132', 'le rôle des Edge Functions insère un accès qui porte « Caisse » sur un dossier redevable', 'service', 'insertion_caisse', 'dr', 'refus'),
         ('133', 'le rôle des Edge Functions insère l''accès de create-client-access, sans droit, sur un dossier redevable : accepté', 'service', 'insertion_sans_droit', 'dr', 'accepte'),
         ('150', 'MUTATION — le contrôle 121 joué sur le dossier exonéré : le chef coche « Caisse »', 'chef', 'fonction_caisse', 'dx', 'accepte'),
-        ('151', 'MUTATION — le contrôle 128 joué sur le dossier exonéré : l''insertion du cabinet passe', 'client_chef', 'insertion_caisse', 'dx', 'accepte'),
+        ('151', 'MUTATION — le contrôle 128 joué sur le dossier exonéré : l''insertion du cabinet passe', 'chef_simple', 'insertion_caisse', 'dx', 'accepte'),
         ('152', 'MUTATION — le contrôle 129 joué par le propriétaire, sans la session du super-administrateur : l''insertion se refuse', 'proprietaire', 'insertion_caisse', 'dr', 'refus')
       ) as v(num, quoi, qui, geste, cible, attendu) loop
       code_recu := null; message := null; avant := null; apres := null; rendu := null; obs := null;
@@ -1352,7 +1364,7 @@ begin
         t.cible := 'dr';
         t.quoi := 'MUTATION — le contrôle 128 joué sous le super-administrateur, la seule session que la policy laisse insérer depuis acces_ouverts_par_la_fonction_seule : l''insertion passe';
       end if;
-      rls_d_abord := avec_acces1 and t.qui = 'client_chef' and t.geste like 'insertion%';
+      rls_d_abord := avec_acces1 and t.qui = 'chef_simple' and t.geste like 'insertion%';
       begin
         perform set_config('request.jwt.claims', '', true);
         insert into dossiers (id, nom, cabinet_id, statut_tva) values
@@ -1370,19 +1382,18 @@ begin
            where not (t.geste like 'insertion%'
                       and v.dossier = case t.cible when 'dx' then dx when 'df' then df when 'dr' then dr else dn end);
         end if;
-        if t.qui = 'client_chef' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable_en_chef');
-        elsif t.qui = 'client_membre' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client, cabinet, 'comptable');
-          insert into dossier_assignations (dossier_id, user_id) values (dr, client);
+        if t.qui = 'chef_simple' then
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre_essai and cabinet_id = cabinet;
+        elsif t.qui = 'membre_simple' then
+          insert into dossier_assignations (dossier_id, user_id) values (dr, membre_essai);
         end if;
         select to_jsonb(mb) into avant from memberships mb
          where mb.id = case t.cible when 'dx' then acces_dx when 'df' then acces_df when 'dr' then acces_dr else acces_dn end;
         begin
-          if t.qui in ('chef', 'client_chef', 'client_membre') then
+          if t.qui in ('chef', 'chef_simple', 'membre_simple') then
             set local role authenticated;
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case t.qui when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case t.qui when 'chef' then chef else membre_essai end, 'role', 'authenticated')::text, true);
           elsif t.qui = 'service' then
             set local role service_role;
             perform set_config('request.jwt.claims', json_build_object('role', 'service_role')::text, true);
@@ -1621,6 +1632,7 @@ begin
       || ', dossiers ' || to_char((select count(*) from dossiers) - dossiers_avant, 'FMSG9999999990')
       || ', dont basculés ' || to_char((select count(*) from dossiers where ventes_par_les_factures) - bascules_avant, 'FMSG9999999990')
       || ', droit d''exécution d''anon ' || has_function_privilege('anon', 'public.changer_droits_acces(uuid, boolean, boolean)', 'execute')
+      || ', membre d''essai ' || coalesce((select role from cabinet_admins where user_id = membre_essai and cabinet_id = cabinet), 'absent')
       || ', statuts et natures ' || case when statuts_avant = (select md5(coalesce(string_agg(d.id::text || ':' || coalesce(d.statut_tva, '-') || ':'
            || coalesce(to_jsonb(d) ->> 'categorie_recettes_client', '-'), ',' order by d.id), '')) from dossiers d) then 'identiques' else 'CHANGÉS' end,
     'ok', coalesce(apres = instantane
@@ -1630,6 +1642,8 @@ begin
       and dossiers_avant = (select count(*) from dossiers)
       and bascules_avant = (select count(*) from dossiers where ventes_par_les_factures)
       and not exists (select 1 from cabinet_admins where user_id = client)
+      and exists (select 1 from cabinet_admins where user_id = membre_essai and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from memberships where user_id = membre_essai)
       and not has_function_privilege('anon', 'public.changer_droits_acces(uuid, boolean, boolean)', 'execute')
       and not exists (select 1 from dossiers where id in (dx, df, dr, dn))
       and statuts_avant = (select md5(coalesce(string_agg(d.id::text || ':' || coalesce(d.statut_tva, '-') || ':'

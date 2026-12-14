@@ -15,11 +15,14 @@
 -- Une garde de tête refuse de le jouer hors d'une réplique (ESSAI_HORS_REPLIQUE : le rôle `proprietaire` manque à la
 -- production). Le jeu, les profils et le mécanisme sont ceux de `adresseDesAccesRetires.sql` (préfixe
 -- `b1d70000-0000-4000-8025`) : chaque étape s'annule dans sa sous-transaction, le jeu à la fin ; « rien n'est resté » le
--- relit. Joué en UNE transaction (`psql -1`).
+-- relit. Joué en UNE transaction (`psql -1`). Les membres sont, comme là, le membre d'équipe d'essai (ESSAIS-Q1), affecté le
+-- temps d'une étape : le compte client d'essai n'entre jamais dans une équipe, dont la préparée 48 (ACCEQ-Q1) lui retirerait
+-- les accès du jeu ; l'essai vaut avant comme après elle.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'b1d70000-0000-4000-8025-0000000000d1';
   du constant text := 'b1d70000-0000-4000-8025-0000000000d2';
   acces_a constant text := 'b1d70000-0000-4000-8025-0000000000a1';
@@ -80,11 +83,14 @@ begin
     return;
   end if;
 
-  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur, le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -124,10 +130,10 @@ begin
       v_apres := null;
       begin
         perform set_config('request.jwt.claims', '', true);
+        -- Le membre d'équipe d'essai, affecté à DT, ou à DU seul, le temps de l'étape.
         if e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
+            values (case when e.profil = 'membre' then dt else du end::uuid, membre::uuid);
         end if;
         if e.avant is not null then
           v_req := case e.avant when 'POSE_N' then pose_n when 'POSE_N_SANS_CASE' then pose_n_sans_case
@@ -146,7 +152,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           set constraints all immediate;
@@ -186,13 +192,14 @@ begin
     end if;
   end;
 
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs adresses, ni le compte d''essai dans le cabinet',
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs adresses, ni le compte d''essai dans le cabinet, ni le membre d''essai affecté',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_b::uuid, acces_n::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from adresses_des_acces_retires where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and not exists (select 1 from dossier_assignations where user_id::text = membre and dossier_id in (dt::uuid, du::uuid)),
     'observe', 'relu');
   perform set_config('essai.adresse_des_acces_retires_suppression', verdicts::text, true);
 end

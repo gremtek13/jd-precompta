@@ -27,6 +27,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dd constant text := 'b2000000-0000-4000-8000-0000000000d1';
   ds constant text := 'b2000000-0000-4000-8000-0000000000d2';
   acces_d constant text := 'b2000000-0000-4000-8000-0000000000a1';
@@ -57,7 +58,7 @@ declare
   valeurs constant jsonb := jsonb_build_object(
     '{CHS}', ds || '/' || doc_s || '/' || h || '.pdf', '{CH}', dd || '/' || doc || '/' || h || '.pdf',
     '{DOCS}', doc_s, '{DOC}', doc, '{DD}', dd, '{DS}', ds, '{PIECES}', piece_s, '{PIECEC}', piece_c, '{PIECE}', piece,
-    '{CHEF}', chef, '{CLIENT}', client, '{INCONNU}', inconnu, '{H}', h, '{ACCES_S}', acces_s);
+    '{CHEF}', chef, '{CLIENT}', client, '{MEMBRE}', membre, '{INCONNU}', inconnu, '{H}', h, '{ACCES_S}', acces_s);
   -- B6a (la case « Dossier », `case_dossier_de_l_acces`) et B6c (`lectures_du_client_resserrees`) : sous B6c, les demandes
   -- ne se lisent et ne se répondent qu'avec « Dossier » (B6-Q4, B6C-Q1). Les deux accès du jeu la portent dès que la base
   -- l'a — l'essai garde son sujet dans les trois états —, et l'étape 74 la retire.
@@ -73,6 +74,13 @@ begin
       'observe', 'absente : l''essai se joue dès que la migration y est'))::text, true);
     return;
   end if;
+  -- Ce que le profil `chef_simple` suppose : le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. le profil du cabinet : le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client ; le compte d''essai hors de toute équipe',
+    'ok', exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre)
+      and not exists (select 1 from cabinet_admins where user_id::text = client),
+    'observe', 'lus');
   begin
     -- Le jeu : deux dossiers jetables et un accès du client d'essai à chacun, inséré par le propriétaire comme
     -- `create-client-access` l'insère — « Documents » posée à l'insertion sur DD (une insertion du cabinet pose les cases).
@@ -87,7 +95,9 @@ begin
     end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
-    -- (super-administrateur), `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu`
+    -- (super-administrateur), `chef_simple` (le membre d'équipe d'essai, ESSAIS-Q1, promu chef par son seul rôle le temps de
+    -- l'étape : le compte client n'entre jamais dans une équipe, dont la préparée 48, ACCEQ-Q1, lui retirerait ses accès),
+    -- `client`, `inconnu`
     -- (un compte connecté sans aucun accès), `service` (le rôle des Edge Functions) ou `anon` —, sa requête, le code attendu
     -- (`OK` : acceptée) et ce qu'elle rend, ou les mots du refus}. Une mutation rejoue une étape après son instruction.
     for e in
@@ -104,7 +114,7 @@ begin
         (5, '5. retiré : le client ne lit plus ni le document ni son fichier', '{DEP}; {PUB}; select 1 from retirer_document_du_cabinet(''{DOC}'')', null, 'client',
           $q$select (select count(*) from documents_cabinet where dossier_id = '{DD}') || ' ' || (select count(*) from storage.objects where bucket_id = 'documents-cabinet' and name = '{CH}')$q$, 'OK', '0 0'),
         (6, '6. le cabinet lit le document retiré et son fichier ; le retrait est à lui', '{DEP}; {PUB}', null, 'chef_simple',
-          $q$select (r.retire_par::text = '{CLIENT}') || ' ' || (select count(*) from storage.objects where bucket_id = 'documents-cabinet' and name = '{CH}') || ' ' || (select count(*) from documents_cabinet where dossier_id = '{DD}') from retirer_document_du_cabinet('{DOC}') r$q$, 'OK', 'true 1 1'),
+          $q$select (r.retire_par::text = '{MEMBRE}') || ' ' || (select count(*) from storage.objects where bucket_id = 'documents-cabinet' and name = '{CH}') || ' ' || (select count(*) from documents_cabinet where dossier_id = '{DD}') from retirer_document_du_cabinet('{DOC}') r$q$, 'OK', 'true 1 1'),
         (7, '7. le client accuse la lecture deux fois : une ligne, la première, à lui', '{DEP}; {PUB}', 'select 1 from marquer_document_lu(''{DOC}''); select 1 from marquer_document_lu(''{DOC}'')', 'client',
           $q$select count(*) || ' ' || bool_and(l.lecteur::text = '{CLIENT}') from lectures_documents l where l.document_id = '{DOC}'$q$, 'OK', '1 true'),
         (8, '8. le cabinet lit qui a lu, et quand', '{DEP}; {PUB}', 'select 1 from marquer_document_lu(''{DOC}'')', 'chef_simple',
@@ -166,7 +176,7 @@ begin
         (34, '34. … vrai au cabinet, faux une fois le document retiré', '{DEP}; {PUB}; {DEPS}; {PUBS}; select 1 from retirer_document_du_cabinet(''{DOCS}'')', null, 'chef_simple',
           $q$select document_du_cabinet_publie('{CH}') || ' ' || document_du_cabinet_publie('{CHS}')$q$, 'OK', 'true false'),
         (40, '40. le chef ouvre une demande : à lui, ce qu''elle attend', null, null, 'chef_simple',
-          $q$select d.attendu || ' ' || (d.auteur::text = '{CLIENT}') || ' ' || coalesce(d.echeance::text, '-') from ouvrir_demande('{DD}', 'Le relevé de décembre', 'Le relevé de décembre 2025, en PDF.', (now() at time zone 'Europe/Paris')::date, 'fichier') d$q$,
+          $q$select d.attendu || ' ' || (d.auteur::text = '{MEMBRE}') || ' ' || coalesce(d.echeance::text, '-') from ouvrir_demande('{DD}', 'Le relevé de décembre', 'Le relevé de décembre 2025, en PDF.', (now() at time zone 'Europe/Paris')::date, 'fichier') d$q$,
           'OK', 'fichier true ' || (now() at time zone 'Europe/Paris')::date),
         (41, '41. l''accès lit les demandes de son dossier, même sans « Documents » (DS) — sous B6c, par « Dossier »', 'select 1 from ouvrir_demande(''{DS}'', ''Les statuts'', null, null, ''fichier'')', null, 'client',
           $q$select count(*)::text from demandes_cabinet where dossier_id = '{DS}'$q$, 'OK', '1'),
@@ -270,8 +280,10 @@ begin
             execute e.ddl;
           end if;
         end if;
+        -- Le cabinet sans être super-administrateur : le membre d'équipe d'essai promu par son seul rôle (la mise à jour ne
+        -- touche pas `user_id`).
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         end if;
         -- Les gabarits d'abord (un dépôt, une publication, une demande), puis les valeurs : aucun gabarit n'en porte un autre.
         v_pose := e.pose; v_pose_client := e.pose_client; v_req := e.requete;
@@ -305,7 +317,8 @@ begin
           else
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu when 'chef_simple' then membre
+                                       else client end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           reset role;
@@ -393,7 +406,8 @@ begin
       and not exists (select 1 from documents_cabinet where dossier_id in (dd::uuid, ds::uuid))
       and not exists (select 1 from demandes_cabinet where dossier_id in (dd::uuid, ds::uuid))
       and not exists (select 1 from storage.objects where bucket_id = 'documents-cabinet' and split_part(name, '/', 1) in (dd, ds))
-      and not exists (select 1 from cabinet_admins where user_id::text = client),
+      and not exists (select 1 from cabinet_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.documents_cabinet', (verdicts || mutations)::text, true);
 end

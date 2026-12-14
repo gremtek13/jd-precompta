@@ -32,8 +32,12 @@
 -- `acces_client_hors_de_l_equipe`), le compte d'une équipe ne reçoit plus d'accès client — ni inséré, ni emporté vers un
 -- autre dossier, ni passé à lui —, sauf par la restauration : N est l'accès du compte client d'essai à DV quand il arrive
 -- par un auteur ou s'emporte vers DW (17, 18, 19, 44, 45), et celui du compte du chef quand le super-administrateur le
--- réinsère (14, 43) ou quand il passe au compte client (46). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte
--- client du jeu, rattaché au cabinet le temps d'une étape — le patron de `droitsAcces.sql`. Chaque étape se joue dans sa
+-- réinsère (14, 43) ou quand il passe au compte client (46). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES sont le
+-- membre d'équipe d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu
+-- chef par son seul rôle, ou affecté à DT (le membre) ou à DU seul (le membre d'ailleurs), le temps d'une étape ; la trace le
+-- nomme « le membre d'essai ». Le compte client d'essai, qui porte les accès du jeu, n'entre jamais dans une équipe : la
+-- préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait ses accès à l'entrée, et l'essai
+-- vaut avant comme après elle (un changement de rôle seul ne la déclenche pas). Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : le verdict voyage dans des variables, l'état relu par le
 -- propriétaire avant l'annulation ; le jeu lui-même s'annule à la fin (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est
 -- resté » le relit. Les verdicts voyagent dans un réglage LOCAL à la transaction (`essai.trace_des_droits`), que la requête
@@ -44,6 +48,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'b1d70000-0000-4000-8024-0000000000d1';
   du constant text := 'b1d70000-0000-4000-8024-0000000000d2';
   dv constant text := 'b1d70000-0000-4000-8024-0000000000d3';
@@ -67,7 +72,8 @@ declare
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
       || case when t.auteur_id is null then 'sans session' when t.auteur_id::text = '{CHEF}' then 'le chef'
-              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
+              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai'
+              when t.auteur_id::text = '{MEMBRE}' then 'le membre d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.droit, t.geste, t.coche desc), 'rien')
     from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}', '{DV}', '{DW}') and t.droit <> 'acces'
@@ -80,7 +86,8 @@ declare
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
       || case when t.auteur_id is null then 'sans session' when t.auteur_id::text = '{CHEF}' then 'le chef'
-              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
+              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai'
+              when t.auteur_id::text = '{MEMBRE}' then 'le membre d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.geste, t.client_id), 'rien')
     from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}', '{DV}', '{DW}') and t.droit = 'acces'$r$;
@@ -165,12 +172,16 @@ begin
     return;
   end if;
 
-  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre.
-  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre ;
+  -- le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur, le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -208,9 +219,9 @@ begin
         $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text || '/' || (changer_droits_acces('{A}', true, false, null)).droit_ventes::text$q$,
         'R', 'OK', 'true/true | DT A banque cochée changement par le chef, DT A banque décochée changement par le chef, DT A ventes cochée changement par le chef'),
       (5, 'membre', '5. le membre affecté au dossier coche « Caisse » : une ligne, à lui', null,
-        $q$select (changer_droits_acces('{A}', null, null, true)).droit_caisse::text$q$, 'R', 'OK', 'true | DT A caisse cochée changement par le compte d''essai'),
+        $q$select (changer_droits_acces('{A}', null, null, true)).droit_caisse::text$q$, 'R', 'OK', 'true | DT A caisse cochée changement par le membre d''essai'),
       (6, 'chef_simple', '6. un chef du cabinet qui n''est pas super-administrateur coche « Banque » : une ligne, à lui', null,
-        $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$, 'R', 'OK', 'true | DT A banque cochée changement par le compte d''essai'),
+        $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$, 'R', 'OK', 'true | DT A banque cochée changement par le membre d''essai'),
       (7, 'membre_ailleurs', '7. un membre affecté à un AUTRE dossier : refusé (42501), rien de tracé', null,
         $q$select (changer_droits_acces('{A}', null, true, null)).droit_banque::text$q$, 'R', '42501', 'Accès refusé à ce dossier. | rien'),
       (8, 'client', '8. le client de l''accès coche sa propre case : refusé (42501), rien de tracé', null,
@@ -240,7 +251,7 @@ begin
       (16, 'chef_simple', '16. un chef qui n''est pas super-administrateur insère un accès qui porte « Banque » : tracé en création, à lui', null,
         $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_banque)
   values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test', true) returning 1) select count(*)::text from m$q$, 'R', 'OK',
-        '1 | DT N(chef) banque cochée creation par le compte d''essai'),
+        '1 | DT N(chef) banque cochée creation par le membre d''essai'),
       (17, 'proprietaire', '17. le propriétaire insère un accès qui porte « Caisse » : tracé en création, sans auteur', null,
         case when etat = 'b6a' then $q$with m as (insert into memberships (id, user_id, dossier_id, role, email, droit_caisse, droit_dossier)
   values ('{N}', '{CLIENT}', '{DV}', 'client', 'essai-trace-n@example.test', true, true) returning 1) select count(*)::text from m$q$
@@ -322,7 +333,7 @@ begin
       (42, 'chef_simple', '42. un chef qui n''est pas super-administrateur ouvre un accès SANS case : son arrivée tracée, à lui', null,
         $q$with m as (insert into memberships (id, user_id, dossier_id, role, email)
   values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test') returning 1) select count(*)::text from m$q$, 'RA', 'OK',
-        '1 | DT A acces cochée creation par sans session, DT N(chef) acces cochée creation par le compte d''essai, DU B acces cochée creation par sans session'),
+        '1 | DT A acces cochée creation par sans session, DT N(chef) acces cochée creation par le membre d''essai, DU B acces cochée creation par sans session'),
       (43, 'chef', '43. la restauration : le super-administrateur réinsère un accès — rien de tracé', null,
         $q$with m as (insert into memberships (id, user_id, dossier_id, role, email)
   values ('{N}', '{CHEF}', '{DT}', 'client', 'essai-trace-n@example.test') returning 1) select count(*)::text from m$q$, 'RA', 'OK', '1 | JEU'),
@@ -367,24 +378,24 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape : le membre d'équipe d'essai promu
+        -- par son seul rôle (la mise à jour ne touche pas `user_id`), ou affecté à DT, ou à DU seul.
         perform set_config('request.jwt.claims', '', true);
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         elsif e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
+            values (case when e.profil = 'membre' then dt else du end::uuid, membre::uuid);
         end if;
         if e.avant is not null then
           v_req := case e.avant when 'POSE_N' then pose_n when 'UNE_LIGNE' then une_ligne else e.avant end;
-          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
-            '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
+          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
+            '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client), '{MEMBRE}', membre);
           perform set_config('request.jwt.claims', '', true);
         end if;
         v_req := case e.requete when 'ECRIRE' then ecrire when 'REECRIRE' then reecrire when 'LIRE' then lire else e.requete end;
-        v_req := replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
-          '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
+        v_req := replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b),
+          '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client), '{MEMBRE}', membre);
         begin
           if e.profil = 'anon' then
             execute 'set local role anon';
@@ -395,7 +406,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           set constraints all immediate;
@@ -410,8 +421,9 @@ begin
         reset role;
         perform set_config('request.jwt.claims', '', true);
         if e.apres in ('R', 'RA') then
-          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
-            '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client) into v_apres;
+          execute replace(replace(replace(replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
+            '{DT}', dt), '{DU}', du), '{DV}', dv), '{DW}', dw), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client),
+            '{MEMBRE}', membre) into v_apres;
         end if;
         raise exception 'ANNULATION_ETAPE';
       exception when others then
@@ -447,13 +459,15 @@ begin
       'ok', true, 'observe', 'tracer_les_acces absente : l''arrivée et le départ d''un accès ne s''écrivent pas');
   end if;
 
-  -- Rien n'est resté : ni les quatre dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les quatre dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet ; le membre
+  -- d'équipe d'essai garde son rôle.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet, ni le membre d''essai promu',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_b::uuid, acces_n::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.trace_des_droits', verdicts::text, true);
 end

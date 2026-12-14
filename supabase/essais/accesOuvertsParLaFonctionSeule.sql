@@ -16,8 +16,11 @@
 --     que la migration ne touche pas, ne se rejoue pas ici : un essai joué en production ne retire rien.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `ac0e0000-0000-4000-8041`) ; un accès d'essai A, au compte
--- client d'essai. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LE MEMBRE sont le compte client du jeu, rattaché au cabinet
--- le temps d'une étape — le patron de `auteurDesOuvertures.sql` : l'essai ne suppose aucun membre d'équipe d'essai. Chaque
+-- client d'essai. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LE MEMBRE sont le membre d'équipe d'essai (ESSAIS-Q1,
+-- `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu chef par son seul rôle ou affecté au
+-- dossier le temps d'une étape. Le compte client d'essai, qui porte l'accès A, n'entre jamais dans une équipe : la préparée 48
+-- (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait ses accès à l'entrée, et l'essai vaut avant
+-- comme après elle (un changement de rôle seul ne la déclenche pas). Chaque
 -- étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin (`ANNULATION_ESSAI_GLOBALE`),
 -- et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL (`essai.acces_ouverts`) : le fichier se
 -- joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui
@@ -27,6 +30,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'ac0e0000-0000-4000-8041-0000000000d1';
   du constant text := 'ac0e0000-0000-4000-8041-0000000000d2';
   acces_a constant text := 'ac0e0000-0000-4000-8041-0000000000a1';
@@ -50,11 +54,15 @@ begin
   verdicts := verdicts || jsonb_build_object('rang', 0,
     'etape', '0. ' || case when avec then 'AVEC la migration acces_ouverts_par_la_fonction_seule'
                            else 'SANS la migration acces_ouverts_par_la_fonction_seule : les lignes CONSTAT disent le trou ouvert' end
-      || ' ; les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+      || ' ; les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur,'
+      || ' le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -68,7 +76,7 @@ begin
     -- des deux dossiers relus par le propriétaire » (`OK` : acceptée ; `RLS` : le refus de la policy)}.
     for e in select * from (values
       (1, 'membre', '1. un membre affecté au dossier s''insère un accès client À LUI-MÊME, sous l''adresse d''un autre, et devient client du dossier', null,
-        $q$insert into memberships (user_id, dossier_id, role, email) values ('{CLIENT}', '{DT}', 'client', 'le-vrai-client@example.test')
+        $q$insert into memberships (user_id, dossier_id, role, email) values ('{MEMBRE}', '{DT}', 'client', 'le-vrai-client@example.test')
            {ET_PUIS} select client_du_dossier('{DT}', 'membre')::text$q$,
         'OK | true | 1', '42501 | RLS | 0'),
       (2, 'chef_simple', '2. un chef qui n''est pas super-administrateur ouvre directement un accès à un compte de l''équipe', null,
@@ -108,22 +116,22 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- L'accès A d'abord, ouvert à un compte qu'aucune équipe ne compte : la préparée 46 (`acces_client_hors_de_l_equipe`,
-        -- ACCEQ) refuse au rôle du service l'accès d'un membre d'une équipe ; un client qui entre ensuite dans l'équipe garde
-        -- son accès (23Q2Q2-Q1).
+        -- L'accès A d'abord, ouvert à un compte qu'aucune équipe ne compte : la 46 (`acces_client_hors_de_l_equipe`, ACCEQ)
+        -- refuse au rôle du service l'accès d'un membre d'une équipe, et la préparée 48 retire ses accès au client qui y entre.
         perform set_config('request.jwt.claims', '', true);
         if e.avant = 'OUVRIR_A' then
           execute replace(replace(replace(ouvrir_a, '{DT}', dt), '{A}', acces_a), '{CLIENT}', client);
           perform set_config('request.jwt.claims', '', true);
         end if;
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape : le membre d'équipe d'essai promu
+        -- par son seul rôle (la mise à jour ne touche pas `user_id`), ou affecté au dossier.
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         elsif e.profil = 'membre' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
-          insert into dossier_assignations (dossier_id, user_id) values (dt::uuid, client::uuid);
+          insert into dossier_assignations (dossier_id, user_id) values (dt::uuid, membre::uuid);
         end if;
-        v_req := replace(replace(replace(replace(replace(e.requete, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{CHEF}', chef), '{CLIENT}', client);
+        v_req := replace(replace(replace(replace(replace(replace(e.requete, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{CHEF}', chef),
+                                 '{CLIENT}', client), '{MEMBRE}', membre);
         begin
           if e.profil = 'anon' then
             execute 'set local role anon';
@@ -134,7 +142,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           -- `{ET_PUIS}` coupe la requête en deux instructions : la seconde voit ce que la première a écrit (dans une même
           -- instruction, une fonction ne lit pas la ligne qu'un `with … insert` vient de poser).
@@ -178,13 +186,15 @@ begin
     end if;
   end;
 
-  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet ; le membre
+  -- d'équipe d'essai garde son rôle.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet, ni le membre d''essai promu',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid))
       and not exists (select 1 from memberships where dossier_id in (dt::uuid, du::uuid) or id = acces_a::uuid)
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.acces_ouverts', verdicts::text, true);
 end

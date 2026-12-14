@@ -25,6 +25,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   da constant text := 'b4000000-0000-4000-8000-0000000000d1';
   ds constant text := 'b4000000-0000-4000-8000-0000000000d2';
   acces_a constant text := 'b4000000-0000-4000-8000-0000000000a1';
@@ -55,6 +56,13 @@ begin
       'observe', 'absente : l''essai se joue dès que la migration y est'))::text, true);
     return;
   end if;
+  -- Ce que le profil `chef_simple` suppose : le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. le profil du cabinet : le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client ; le compte d''essai hors de toute équipe',
+    'ok', exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre)
+      and not exists (select 1 from cabinet_admins where user_id::text = client),
+    'observe', 'lus');
   begin
     -- Le jeu : deux dossiers jetables et un accès du client d'essai à chacun, inséré par le propriétaire comme
     -- `create-client-access` l'insère — « Achats » posée à l'insertion sur DA (une insertion du cabinet pose les cases).
@@ -75,7 +83,9 @@ begin
     end if;
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
-    -- (super-administrateur), `chef_simple` (le compte client rattaché au cabinet, le temps de l'étape), `client`, `inconnu`
+    -- (super-administrateur), `chef_simple` (le membre d'équipe d'essai, ESSAIS-Q1, promu chef par son seul rôle le temps de
+    -- l'étape : le compte client n'entre jamais dans une équipe, dont la préparée 48, ACCEQ-Q1, lui retirerait ses accès),
+    -- `client`, `inconnu`
     -- (un compte connecté sans aucun accès), `service` (le rôle des Edge Functions) ou `anon` —, sa requête, le code attendu
     -- (`OK` : acceptée) et ce qu'elle rend, ou les mots du refus}. Une mutation rejoue une étape après son instruction.
     for e in
@@ -216,8 +226,10 @@ begin
             execute e.ddl;
           end if;
         end if;
+        -- Le cabinet sans être super-administrateur : le membre d'équipe d'essai promu par son seul rôle (la mise à jour ne
+        -- touche pas `user_id`).
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         end if;
         -- Les gabarits d'abord (une pièce, une déclaration), puis les valeurs : aucun gabarit n'en porte un autre.
         v_pose := e.pose; v_pose_client := e.pose_client; v_req := e.requete;
@@ -251,7 +263,8 @@ begin
           else
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu when 'chef_simple' then membre
+                                       else client end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           reset role;
@@ -322,7 +335,8 @@ begin
       and not exists (select 1 from pieces where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from paiements_declares where dossier_id in (da::uuid, ds::uuid))
       and not exists (select 1 from pieces_vues where dossier_id in (da::uuid, ds::uuid))
-      and not exists (select 1 from cabinet_admins where user_id::text = client),
+      and not exists (select 1 from cabinet_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.achats_client', (verdicts || mutations)::text, true);
 end

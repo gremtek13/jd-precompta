@@ -21,8 +21,11 @@
 -- vers où un accès d'essai N s'emporte le temps d'une étape. Depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`),
 -- le compte d'une équipe ne reçoit plus d'accès client — ni emporté vers un autre dossier, ni passé à lui —, sauf par la
 -- restauration : N est l'accès du compte client d'essai à DV, réinséré par le super-administrateur, quand il s'emporte
--- (2 à 5, 10, 12), et celui du compte du chef quand il passe au compte client (8). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte client du jeu,
--- rattaché au cabinet le temps d'une étape — le patron de `traceDesDroits.sql`. Chaque étape se joue dans sa
+-- (2 à 5, 10, 12), et celui du compte du chef quand il passe au compte client (8). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES
+-- sont le membre d'équipe d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client),
+-- promu chef par son seul rôle, ou affecté à DT ou à DU seul, le temps d'une étape — le patron de `traceDesDroits.sql` : le
+-- compte client d'essai n'entre jamais dans une équipe, dont la préparée 48 (ACCEQ-Q1) lui retirerait les accès du jeu, et
+-- l'essai vaut avant comme après elle. Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté »
 -- le relit. Les verdicts voyagent dans un réglage LOCAL (`essai.adresse_des_acces_retires`) : le fichier se joue d'un seul
 -- appel, ne crée ni table ni fonction, ne contient aucune instruction de suppression, et ne rend rien qui dépende d'une
@@ -32,6 +35,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'b1d70000-0000-4000-8025-0000000000d1';
   du constant text := 'b1d70000-0000-4000-8025-0000000000d2';
   dv constant text := 'b1d70000-0000-4000-8025-0000000000d3';
@@ -116,12 +120,16 @@ begin
     return;
   end if;
 
-  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre.
-  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre ;
+  -- le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur, le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -231,14 +239,14 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape : le membre d'équipe d'essai promu
+        -- par son seul rôle (la mise à jour ne touche pas `user_id`), ou affecté à DT, ou à DU seul.
         perform set_config('request.jwt.claims', '', true);
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         elsif e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
+            values (case when e.profil = 'membre' then dt else du end::uuid, membre::uuid);
         end if;
         if e.avant is not null then
           v_req := case e.avant when 'POSE_N' then pose_n when 'POSE_N_SANS_CASE' then pose_n_sans_case
@@ -262,7 +270,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           set constraints all immediate;
@@ -304,14 +312,16 @@ begin
     end if;
   end;
 
-  -- Rien n'est resté : ni les quatre dossiers, ni leurs accès, ni leurs adresses, ni le compte d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs adresses, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les quatre dossiers, ni leurs accès, ni leurs adresses, ni le compte d'essai dans le cabinet ; le
+  -- membre d'équipe d'essai garde son rôle.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs adresses, ni le compte d''essai dans le cabinet, ni le membre d''essai promu',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_b::uuid, acces_n::uuid, acces_x::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from adresses_des_acces_retires where dossier_id in (dt::uuid, du::uuid, dv::uuid, dw::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.adresse_des_acces_retires', verdicts::text, true);
 end

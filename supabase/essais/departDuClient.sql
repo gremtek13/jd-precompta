@@ -62,7 +62,12 @@ declare
   d7 constant uuid := '1a500000-0000-4000-8000-0000000000d7';
   d8 constant uuid := '1a500000-0000-4000-8000-0000000000d8';
   super constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
-  chef constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  -- Le chef du cabinet qui n'est pas super-administrateur : un compte jetable, créé par l'essai (sur une réplique seulement),
+  -- promu au contrôle 6. Le client de d2 est le compte client d'essai, qui n'entre jamais dans l'équipe : la préparée 48
+  -- (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait son accès à d2 à l'entrée, et les contrôles
+  -- qui le supposent (6, 7, 8, M-DP3) ne prouveraient plus rien ; l'essai vaut avant comme après elle.
+  chef constant text := '1a500000-0000-4000-8000-0000000000c1';
+  client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
   membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   inconnu constant text := gen_random_uuid()::text;
   manifeste constant text := repeat('c', 64);
@@ -81,6 +86,7 @@ begin
     return;
   end if;
 
+  insert into auth.users (id, email) values (chef::uuid, 'essai-inal5-chef@essai.invalid');
   -- Le jeu : sept dossiers jetables du cabinet. d1 : 2025 et 2026 validés, le membre affecté ; d2 : 2025 validé et un
   -- accès client ; d3 : aucun exercice validé ; d4 : 2014 seul (sa conservation close le 31/12/2024) ; d5 : 2025 validé
   -- sous une empreinte qui ne se vérifie pas ; d6 : 2014 validé et une conservation échue ; d7 : 2025 validé, conservé.
@@ -103,7 +109,7 @@ begin
     (d6, 2014, now(), super::uuid, 'tresorerie', 0, 0, 0, 0, null, public.empreinte_exercice(d6, 2014, null), '{}'),
     (d7, 2025, now(), super::uuid, 'tresorerie', 0, 0, 0, 0, null, public.empreinte_exercice(d7, 2025, null), '{}');
   insert into dossier_assignations (dossier_id, user_id) values (d1, membre::uuid);
-  insert into memberships (user_id, dossier_id, role) values (chef::uuid, d2, 'client');
+  insert into memberships (user_id, dossier_id, role) values (client::uuid, d2, 'client');
   insert into conservations_des_dossiers (dossier_id, dernier_exercice, jusqu_au, posee_le, posee_par) values
     (d6, 2014, '2024-12-31', now() - interval '3 years', super::uuid), (d7, 2025, '2035-12-31', now(), super::uuid);
   insert into essai_dp values (0, 'le jeu : sept dossiers jetables, six exercices validés, un accès client, deux conservations', '7',
@@ -114,8 +120,8 @@ begin
   insert into essai_dp values (1, 'l''anonyme n''enregistre pas de paquet', '42501', r, r like '42501:%');
   r := pg_temp.essayer(inconnu, format(enregistrer, d1, 2025, e2025, manifeste, 5, 0));
   insert into essai_dp values (1, 'un compte rattaché à rien n''enregistre pas de paquet', '42501:Accès refusé à ce dossier.', r, r = '42501:Accès refusé à ce dossier.');
-  -- Le client de d2 (cet utilisateur ne devient chef du cabinet qu'au contrôle 6).
-  r := pg_temp.essayer(chef, format(enregistrer, d2, 2025, e_d2, manifeste, 5, 0));
+  -- Le client de d2.
+  r := pg_temp.essayer(client, format(enregistrer, d2, 2025, e_d2, manifeste, 5, 0));
   insert into essai_dp values (1, 'le client n''enregistre pas le paquet de son dossier', '42501:Accès refusé à ce dossier.', r, r = '42501:Accès refusé à ce dossier.');
   r := pg_temp.essayer(membre, format(enregistrer, d1, 2025, e2025, manifeste, 5, 1));
   insert into essai_dp values (2, 'un membre affecté au dossier enregistre le paquet de 2025 (contrôle positif)', 'OK', r,
@@ -146,19 +152,20 @@ begin
   r := pg_temp.essayer(membre, format('with u as (delete from paquets_d_archive_telecharges where dossier_id = ''%s'' returning 1) select count(*)::text from u', d1));
   insert into essai_dp values (4, 'ni ne le supprime (aucune policy de suppression)', 'OK:0', r, r = 'OK:0');
   r := pg_temp.essayer(super, format(enregistrer, d2, 2025, e_d2, manifeste, 5, 0));
-  r := pg_temp.essayer(chef, format('select count(*)::text from paquets_d_archive_telecharges where dossier_id = ''%s''', d2));
+  r := pg_temp.essayer(client, format('select count(*)::text from paquets_d_archive_telecharges where dossier_id = ''%s''', d2));
   insert into essai_dp values (4, 'le client ne lit pas le paquet de son dossier', 'OK:0', r, r = 'OK:0');
 
   -- 5. La conservation : qui la pose.
   r := pg_temp.essayer(membre, format('select conserver_le_dossier(''%s'')::text', d1));
   insert into essai_dp values (5, 'un membre de l''équipe ne conserve pas un dossier', '42501', r,
     r = '42501:Seul le chef du cabinet conserve un dossier ou lève sa conservation.');
-  r := pg_temp.essayer(chef, format('select conserver_le_dossier(''%s'')::text', d2));
+  r := pg_temp.essayer(client, format('select conserver_le_dossier(''%s'')::text', d2));
   insert into essai_dp values (5, 'le client ne conserve pas son dossier', '42501', r, r like '42501:%');
   r := pg_temp.essayer('anon', format('select conserver_le_dossier(''%s'')::text', d1));
   insert into essai_dp values (5, 'l''anonyme non plus', '42501', r, r like '42501:%');
 
-  -- 6. Le chef du cabinet, qui n'est pas super-administrateur (l'utilisateur client de d2, promu le temps de l'essai).
+  -- 6. Le chef du cabinet, qui n'est pas super-administrateur (le compte jetable, promu le temps de l'essai ; le client de d2
+  --    garde son accès).
   insert into cabinet_admins (user_id, cabinet_id, role) values (chef::uuid, cabinet, 'comptable_en_chef');
   r := pg_temp.essayer(chef, format('select conserver_le_dossier(''%s'')::text', d2));
   insert into essai_dp values (6, 'un dossier qui a un accès client ne se conserve pas', '23514', r,
