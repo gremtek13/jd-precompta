@@ -17,6 +17,13 @@ describe('filtres PostgREST d’un faux client', () => {
     expect(ids(filtrer(LIGNES, [predicatNot('piece_id', 'is', null)]))).toEqual(['a', 'd'])
   })
 
+  it('.not(colonne, in, (…)) écarte les valeurs de la liste — et une colonne vide, comme NOT IN en SQL', () => {
+    expect(ids(filtrer(LIGNES, [predicatNot('piece_id', 'in', '(p2,p9)')]))).toEqual(['a'])
+    expect(ids(filtrer(LIGNES, [predicatNot('id', 'in', '(a)')]))).toEqual(['b', 'c', 'd', 'e'])
+    expect(() => predicatNot('id', 'in', ['a'])).toThrow(/n'est pas modélisé/)
+    expect(() => predicatNot('id', 'in', 'a,b')).toThrow(/n'est pas modélisé/)
+  })
+
   it('.or(dossier.eq, dossier.is.null) garde le dossier ET ce qui est partagé', () => {
     expect(ids(filtrer(LIGNES, [predicatOr('dossier_id.eq.d1,dossier_id.is.null')]))).toEqual(['a', 'b', 'c', 'e'])
   })

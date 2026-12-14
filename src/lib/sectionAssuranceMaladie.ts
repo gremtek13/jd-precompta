@@ -99,11 +99,17 @@ export function importsDesComptes(comptes: readonly { count: number | null; erro
   return comptes.length > 0 && comptes.every((c) => c.error == null && c.count === 0) ? 'aucun' : 'inconnu'
 }
 
+/** Les raisons du code qui ne disent pas un dossier hors de la santé (ASSIST3-Q2 (A), 14/12/2026) : aucun code, un code
+ *  illisible, ou pas encore lu. */
+const CODES_QUI_NE_DISENT_RIEN: readonly RaisonDuCode[] = ['absent', 'illisible', 'non-lu']
+
 /** Le dossier est-il de SANTÉ pour ce qui part au modèle de l'assistant (PATIENT-Q3 (A)) : la règle de la section, et le côté
- *  fermé de la vie privée — des imports qu'on n'a pas pu compter le font tenir pour un dossier de santé. Un code absent,
- *  illisible ou hors de la santé, sans import, ne l'est pas : la règle de la section, que l'onglet Informations dit au cabinet. */
+ *  fermé de la vie privée — des imports qu'on n'a pas pu compter, ou un code NAF qu'on ne lit pas (absent, illisible, pas
+ *  encore lu ; ASSIST3-Q2 (A)), le font tenir pour un dossier de santé. Seul un code NAF LISIBLE hors de la santé, sans import
+ *  compté, ne l'est pas. */
 export function dossierDeSanteAuModele(codeNaf: string | null | undefined, imports: ImportsDeLaSection): boolean {
-  return sectionAssuranceMaladie(codeNaf, imports).offerte || imports === 'inconnu'
+  const section = sectionAssuranceMaladie(codeNaf, imports)
+  return section.offerte || imports === 'inconnu' || CODES_QUI_NE_DISENT_RIEN.includes(section.raisonDuCode)
 }
 // ── FIN COPIE sectionAssuranceMaladie ────────────────────────────────────────────────────────────────────────────────
 

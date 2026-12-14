@@ -41,7 +41,7 @@ const COMPILES = {
 // La grille : des codes de santé, de la liste fermée, voisins, mal formés, absents, pas lus ; des comptes d'imports lus,
 // nuls, refusés, non annoncés.
 const CODES: (string | null | undefined)[] = ['86.23Z', '8690D', ' 86.10z ', '47.73Z', '47.74Z', '47.78A', '49.32Z', '47.78B',
-  '49.31Z', '62.01Z', '85.59A', '86.2', 'santé', '', '   ', null, undefined]
+  '49.31Z', '62.01Z', '85.59A', '69.20Z', '7112b', '86.2', 'santé', '', '   ', null, undefined]
 const ERREUR = { message: 'refusé' }
 const COMPTES: { count: number | null; error: unknown }[][] = [
   [], [{ count: 0, error: null }], [{ count: 0, error: null }, { count: 0, error: null }], [{ count: 2, error: null }, { count: 0, error: null }],

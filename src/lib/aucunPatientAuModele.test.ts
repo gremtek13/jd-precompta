@@ -144,12 +144,28 @@ describe('aucune donnée de patient au modèle de l’assistant (RGPD.md § 8.7)
     expect(resultats.pieces).toContain('"type_piece":"autre"')
   })
 
-  it('santé : une note d’honoraires classée « achat » citée par un crédit : ses écritures ne la nomment plus, seul son tiers reste (un achat a un fournisseur)', async () => {
-    const { resultats, journaux } = await ceQuiPartAuModele('achat')
-    // Ce qui reste : lister_pieces rend le tiers d'une pièce d'achat, sous ses trois formes jouées.
+  // ASSIST3-Q1 (A), 14/12/2026 : la pièce d'achat qu'un crédit paie perd aussi son tiers, et aucun nom de fichier ne part.
+  it('santé : une note d’honoraires classée « achat » citée par un crédit : ni ses écritures ni lister_pieces ne la nomment, seul le tiers de l’achat qu’aucun crédit ne paie reste', async () => {
+    const { resultats, tout, journaux } = await ceQuiPartAuModele('achat')
+    // Ce qui reste : le tiers de la pièce d'achat à valider, qu'aucun crédit ne paie, sous les trois formes jouées.
     expect(outilsQuiLePortent(resultats)).toEqual(['pieces', 'pieces-a-valider', 'pieces-tiers'])
+    expect(resultats.pieces.split('ZZPATIENT').length - 1).toBe(1)
+    expect(resultats['pieces-tiers'].split('ZZPATIENT').length - 1).toBe(1)
+    expect(resultats.pieces).toContain('"montant_ttc":50')
+    expect(tout).not.toContain('.pdf')
+    expect(tout).not.toContain('.jpg')
     expect(resultats.ecritures).toContain('Crédit du relevé du 04/03/2026, 50,00 €')
     expect(journaux).not.toContain('ZZPATIENT')
+  })
+
+  // ASSIST3-Q2 (A), 14/12/2026 : le côté fermé — sans code NAF lisible, la règle de la santé s'applique.
+  it('sans code NAF lisible (absent, vide, mal formé), la règle de la santé s’applique : rien du patient ne part', async () => {
+    for (const code of [null, '', 'santé']) {
+      const { resultats, journaux } = await ceQuiPartAuModele('autre', code)
+      expect(outilsQuiLePortent(resultats), String(code)).toEqual([])
+      expect(resultats.ecritures, String(code)).toContain('Crédit du relevé du 04/03/2026, 50,00 €')
+      expect(journaux, String(code)).not.toContain('ZZPATIENT')
+    }
   })
 
   it('santé par la règle de la section : un code hors de la santé, mais des paiements de l’assurance maladie importés', async () => {
@@ -158,7 +174,8 @@ describe('aucune donnée de patient au modèle de l’assistant (RGPD.md § 8.7)
   })
 
   it('hors santé, rien ne change : la pièce « autre » garde son tiers, son écriture le libellé du brouillon (le contrôle n’est pas aveugle)', async () => {
-    for (const code of ['62.01Z', null]) {
+    // Un code lu hors de la santé (ASSIST3-Q2 : un code absent ne l'est plus).
+    for (const code of ['62.01Z', '69.20Z']) {
       const { resultats } = await ceQuiPartAuModele('autre', code)
       expect(outilsQuiLePortent(resultats), String(code)).toEqual(['ecritures', 'ecritures-512', 'ecritures-706', 'pieces', 'pieces-a-valider', 'pieces-tiers'])
       expect(resultats.ecritures, String(code)).not.toContain('Crédit du relevé du 04/03/2026')

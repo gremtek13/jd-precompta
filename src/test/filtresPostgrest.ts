@@ -11,7 +11,7 @@
 //
 // Une forme que ce module ne connaît pas LÈVE au lieu d'être ignorée : un filtre accepté sans être
 // appliqué est exactement la panne qu'il corrige. Il ne modélise que ce dont les écrans se servent —
-// `.eq`, `.in`, `.is(colonne, null)`, `.not(colonne, 'is', null)` et les termes `eq` et `is.null` d'un
+// `.eq`, `.in`, `.is(colonne, null)`, `.not(colonne, 'is', null)`, `.not(colonne, 'in', '(…)')` et les termes `eq` et `is.null` d'un
 // `.or` —, et un faux client l'emploie table par table, là où l'écart entre « filtré » et « pas filtré »
 // décide de ce que l'écran montre.
 
@@ -28,9 +28,15 @@ export function predicatIn(colonne: string, valeurs: readonly unknown[]): Predic
   return (ligne) => valeurs.includes(ligne[colonne])
 }
 
-/** `.not(colonne, 'is', null)` — les lignes dont la colonne est renseignée. Rien d'autre n'est modélisé. */
+/** `.not(colonne, 'is', null)` — les lignes dont la colonne est renseignée ; `.not(colonne, 'in', '(a,b)')` — celles dont la
+ *  colonne, renseignée, ne vaut aucune des valeurs de la liste écrite à la façon de PostgREST, entre parenthèses, sans
+ *  guillemets (des identifiants ; NULL n'est jamais dans un NOT IN, comme en SQL). Rien d'autre n'est modélisé. */
 export function predicatNot(colonne: string, operateur: string, valeur: unknown): Predicat {
   if (operateur === 'is' && valeur === null) return (ligne) => ligne[colonne] != null
+  if (operateur === 'in' && typeof valeur === 'string' && /^\([^()"]*\)$/.test(valeur)) {
+    const valeurs = valeur.slice(1, -1).split(',')
+    return (ligne) => ligne[colonne] != null && !valeurs.includes(String(ligne[colonne]))
+  }
   throw new Error(`Faux client : .not('${colonne}', '${operateur}', …) n'est pas modélisé.`)
 }
 

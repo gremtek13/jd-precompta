@@ -432,7 +432,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
       // passage vers le modèle (bloc PIÈCES DE VENTE), et non plus dans sa propre branche de `lister_pieces`.
       {
         slug, quoi: 'l’exemplaire d’une facture source rendu avec son tiers',
-        remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']],
+        remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map(({ id, ...piece }) => pieceVueParLeModele(pieceMarquee(piece, id, payees), sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']],
         scenario: client,
       },
       // VF9C-Q1 : le client d'une pièce de vente — son tiers, son fichier, le libellé de ses écritures — au modèle, par l'un
@@ -446,12 +446,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
         // Réancrés à VF9CQ1 : une seule sélection pour tout dossier, la pièce et le mouvement de chaque ligne embarqués ; le
         // passage reçoit ce que le dossier sait de ses ventes, et l'outil n'a plus qu'un retour. Réancrés à VF9CQ1B : le
         // mouvement embarqué porte aussi son classement et ses lignes. Le filtre par tiers réancré à SECU5-Q1 : le motif échappé.
-        const lignes = '    const lignes = ((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))\n'
+        const lignes = '    const lignes = ((data ?? []) as Record<string, unknown>[]).map((ligne) => ecritureVueParLeModele(ligneMarquee(ligne, payees), nommees, sante))\n'
         const mouvement = 'lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))'
         const embarquee = `, pieces(type_piece, date_piece, montant_ttc), ${mouvement}${FIN_DE_LA_SELECTION_DES_ECRITURES}`
         return [
-          { slug, quoi: 'lister_pieces sans le passage vers le modèle', remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map((piece) => pieceVueParLeModele(piece, sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']], scenario: nonBascule },
-          { slug, quoi: 'lister_ecritures sans le passage vers le modèle', remplacements: [[lignes, lignes.replace('.map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))', '')]], scenario: nonBascule },
+          { slug, quoi: 'lister_pieces sans le passage vers le modèle', remplacements: [['    const lues = ((data ?? []) as Record<string, unknown>[]).map(({ id, ...piece }) => pieceVueParLeModele(pieceMarquee(piece, id, payees), sante))\n', '    const lues = ((data ?? []) as Record<string, unknown>[])\n']], scenario: nonBascule },
+          { slug, quoi: 'lister_ecritures sans le passage vers le modèle', remplacements: [[lignes, lignes.replace('.map((ligne) => ecritureVueParLeModele(ligneMarquee(ligne, payees), nommees, sante))', '')]], scenario: nonBascule },
           {
             slug, quoi: 'lister_ecritures lue sans la pièce de chaque ligne, sur un dossier qui n’a pas basculé',
             remplacements: [[embarquee, `, ${mouvement}${FIN_DE_LA_SELECTION_DES_ECRITURES}`]], scenario: nonBascule,
@@ -505,12 +505,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
           { slug, quoi: 'lister_ecritures lue sans le mouvement de chaque ligne', remplacements: [[`, ${'lignes_bancaires(date, montant, encaissements_de_factures, ecritures_brouillon(compte, facture_id, encaissement_id))'}${FIN_DE_LA_SELECTION_DES_ECRITURES}`, FIN_DE_LA_SELECTION_DES_ECRITURES]], scenario: tresorerie },
           {
             slug, quoi: 'la ligne d’un crédit classé par ses encaissements sous le libellé du brouillon',
-            remplacements: [['    return { libelle: libelleDUneLigneDuReleve(ligne), source:', '    return { libelle: classe ? libelleDuBrouillon(ligne) : libelleDUneLigneDuReleve(ligne), source:']], scenario: basculeReleve,
+            remplacements: [['    return { libelle: libelleDUneLigneDuReleve(ligne, sante), source:', '    return { libelle: classe ? libelleDuBrouillon(ligne) : libelleDUneLigneDuReleve(ligne, sante), source:']], scenario: basculeReleve,
           },
           { slug, quoi: 'la source d’un crédit classé par ses encaissements perdue', remplacements: [['source: classe ? "mouvement_d_encaissements" : null', 'source: null']], scenario: basculeReleve },
           {
             slug, quoi: 'lister_ecritures passe ses lignes sans ce que le dossier sait de ses ventes',
-            remplacements: [['.map((ligne) => ecritureVueParLeModele(ligne, nommees, sante))', '.map((ligne) => ecritureVueParLeModele(ligne, null, sante))']], scenario: illisibleReleve,
+            remplacements: [['.map((ligne) => ecritureVueParLeModele(ligneMarquee(ligne, payees), nommees, sante))', '.map((ligne) => ecritureVueParLeModele(ligneMarquee(ligne, payees), null, sante))']], scenario: illisibleReleve,
           },
           { slug, quoi: 'la consigne sans la phrase du crédit du relevé', remplacements: [['\n- Un CRÉDIT du relevé (un mouvement qui entre en banque) se nomme', '\n- Un crédit du relevé se nomme']], scenario: tresorerie },
           { slug, quoi: 'la description de lister_ecritures sans le nom d’un crédit', remplacements: [[' (« Crédit du relevé du JJ/MM/AAAA, 0,00 € ») : qui a payé', ' : qui a payé']], scenario: tresorerie },
