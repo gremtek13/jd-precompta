@@ -191,6 +191,28 @@ export function phraseDuProchainLot(n: number, plafond: number): string {
   return n === 1 ? '« Calculer les suivants » le lit.' : `« Calculer les suivants » en lit ${Math.min(n, plafond)} de plus.`
 }
 
+// RELIRE LES ILLISIBLES (FE-ILLISIBLES-Q1 (A), réponse du cabinet du 14/12/2026) : « Calculer les suivants » ne reprend que les
+// dossiers jamais demandés ; un dossier dont la lecture a été refusée ou rendue sous une forme inattendue restait illisible, et le
+// décompte muet, jusqu'au rechargement de la page. Le bouton relit ceux-là, au plus le plafond, dans l'ordre de la liste.
+
+/** Les dossiers à relire : ceux dont la lecture est revenue refusée ou illisible, dans l'ordre de la liste, au plus le plafond. */
+export function illisiblesARelire<D extends DossierDeLaReception>(
+  dossiers: readonly D[], lectures: ReadonlyMap<string, LectureDeLEtat>, plafond: number,
+): D[] {
+  return dossiers.filter((d) => {
+    const lecture = lectures.get(d.id)
+    return lecture !== undefined && (lecture.etat === 'refusee' || lecture.etat === 'illisible')
+  }).slice(0, plafond)
+}
+
+/** Ce que fera « Relire les illisibles », à côté du compte des dossiers illisibles. */
+export function phraseDesIllisibles(n: number, plafond: number): string {
+  const compte = accorderLeGroupe(n, 'dossier[s] dont l’état n’a pas pu être lu')
+  if (n <= plafond) return `${compte}.`
+  return `${compte} ; « Relire les illisibles » en relit ${plafond} à la fois.`
+}
+
+export const BOUTON_RELIRE_LES_ILLISIBLES = 'Relire les illisibles'
 export const BOUTON_CALCULER_LES_SUIVANTS = 'Calculer les suivants'
 export const BOUTON_EXPORTER = 'Exporter la liste (CSV)'
 

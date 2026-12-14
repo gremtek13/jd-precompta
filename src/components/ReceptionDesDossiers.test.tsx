@@ -4,7 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import ReceptionDesDossiers from './ReceptionDesDossiers'
 import type { LectureRevenue } from '../lib/etatFactureElectroniqueLecture'
 import {
-  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, LIBELLES_DES_ETATS, TITRE_DE_LA_RECEPTION, compteDesNonCalcules,
+  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, BOUTON_RELIRE_LES_ILLISIBLES, LIBELLES_DES_ETATS, TITRE_DE_LA_RECEPTION, compteDesNonCalcules,
   phraseDuProchainLot,
 } from '../lib/receptionDesDossiers'
 import { ETAT_NEUF, etatFictif } from '../test/etatFactureElectronique'
@@ -198,5 +198,28 @@ describe('la carte de la réception des dossiers', () => {
     expect(vue.container.querySelector('[aria-busy="true"]')).not.toBeNull()
     await rendre(() => PRET)
     expect(vue.container.textContent).toContain('Les 3 dossiers suivis sont prêts à recevoir.')
+  })
+
+  it('FE-ILLISIBLES-Q1 : « Relire les illisibles » relit les seules lectures ratées, une fois pour deux clics, et le décompte revient', async () => {
+    const { container } = monter()
+    await act(async () => {})
+    await rendre((id) => (id === 'd2' ? { etat: 'refusee', motif: 'Accès refusé à ce dossier.' } : PRET))
+    expect(faux.demandes).toEqual(['d1', 'd2', 'd3'])
+    const bouton = screen.getByRole('button', { name: BOUTON_RELIRE_LES_ILLISIBLES })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(faux.demandes).toEqual(['d1', 'd2', 'd3', 'd2'])
+    expect(container.textContent).toContain(LIBELLES_DES_ETATS.en_cours)
+    // Le dossier relu est « Lecture en cours » : plus d'illisible, plus de bouton tant que le lot vole.
+    expect(screen.queryByRole('button', { name: BOUTON_RELIRE_LES_ILLISIBLES })).toBeNull()
+    await rendre(() => PRET)
+    expect(container.textContent).toContain('Les 3 dossiers suivis sont prêts à recevoir.')
+    expect(screen.queryByRole('button', { name: BOUTON_RELIRE_LES_ILLISIBLES })).toBeNull()
+  })
+
+  it('FE-ILLISIBLES-Q1 : sans dossier illisible, aucun bouton', async () => {
+    monter()
+    await act(async () => {})
+    await rendre(() => PRET)
+    expect(screen.queryByRole('button', { name: BOUTON_RELIRE_LES_ILLISIBLES })).toBeNull()
   })
 })
