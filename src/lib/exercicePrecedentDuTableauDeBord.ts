@@ -38,3 +38,19 @@ export function relevesPrecedentsManquants(
 export function badgeDesRelevesPrecedents(r: RelevesPrecedents): string {
   return accorderLeGroupe(r.manquants, `relevé[s] ${r.annee} manquant[s]`)
 }
+
+/**
+ * L'ANNÉE DONT LES COTISATIONS SE RÉCLAMENT (COTIS-1ERJANV-Q1 (B), réponse du cabinet du 14/12/2026). Le 2 janvier, l'échéancier de
+ * la nouvelle année n'est pas encore saisi, et chaque dossier passait « À examiner » sous « cotisations absentes ». La borne est
+ * celle des relevés (VUE-Q2 (A)), par la clôture et jamais par une date : tant que l'exercice précédent se réclame (ni clos, ni
+ * validé, ni antérieur à la première année tenue), ses cotisations se réclament ; une fois clos, celles de l'année en cours. Des
+ * marques illisibles, passées vides, laissent l'exercice précédent réclamé — le côté qui demande.
+ */
+export function anneeDesCotisationsReclamees(
+  annee: number, anneesCloturees: readonly number[], anneesValidees: readonly number[], premiereAnneeTenue: number | null,
+): number {
+  const precedent = exercicesAReclamer(
+    annee, 0, anneesQuiNeSeReclamentPlus(anneesCloturees, anneesValidees), premiereAnneeTenue,
+  ).find((e) => !e.enCours)
+  return precedent ? precedent.annee : annee
+}

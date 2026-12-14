@@ -35,7 +35,9 @@ import { appliquerLeModeleAuDossier, lireLeModeleDuCabinet } from '../lib/modele
 import { messageErreur } from '../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useDerniereLecture } from '../lib/derniereLecture'
-import { badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents } from '../lib/exercicePrecedentDuTableauDeBord'
+import {
+  anneeDesCotisationsReclamees, badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents,
+} from '../lib/exercicePrecedentDuTableauDeBord'
 import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeALaCreation, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
 
 interface DossierRow extends Dossier {
@@ -46,6 +48,9 @@ interface DossierRow extends Dossier {
   moisPresents: number
   moisEcoules: number
   cotisationsOk: boolean
+  // L'année dont les cotisations se réclament : l'exercice précédent tant qu'il se réclame, sinon l'année en cours
+  // (COTIS-1ERJANV-Q1 (B), `anneeDesCotisationsReclamees`).
+  anneeDesCotisations: number
   // L'exercice précédent encore réclamé et ses relevés manquants (VUE-Q2 (A), lib/exercicePrecedentDuTableauDeBord.ts), ou nul.
   relevesPrecedents: RelevesPrecedents | null
 }
@@ -219,9 +224,11 @@ export default function DossiersList() {
         supabase.from('lignes_bancaires').select('dossier_id, date', { count: 'exact' })
           .gte('date', debutAnneePrecedente).order('id').range(debut, fin),
       ),
-      lireTout<{ dossier_id: string }>((debut, fin) =>
+      // Depuis le 1er janvier d'avant : les cotisations de l'exercice précédent se réclament tant qu'il n'est pas clos
+      // (COTIS-1ERJANV-Q1 (B)).
+      lireTout<{ dossier_id: string; echeance: string }>((debut, fin) =>
         supabase.from('cotisations_declarees').select('dossier_id, echeance', { count: 'exact' })
-          .gte('echeance', debutAnnee).order('id').range(debut, fin),
+          .gte('echeance', debutAnneePrecedente).order('id').range(debut, fin),
       ),
       lireTout<DepotRecent>((debut, fin) =>
         supabase.from('pieces').select('dossier_id, nom_fichier, created_at, statut', { count: 'exact' })
@@ -286,12 +293,21 @@ export default function DossiersList() {
     const cloturees = anneesDe(cloturesRes.lignes)
     const validees = anneesDe(validesRes.lignes)
 
-    const cotisationsOk = new Set<string>()
-    for (const c of cotisationsRes.lignes) cotisationsOk.add(c.dossier_id)
+    // Les années où chaque dossier a au moins une échéance (l'année précédente et l'année en cours).
+    const anneesDesCotisations = new Map<string, Set<number>>()
+    for (const c of cotisationsRes.lignes) {
+      const anneeDeLEcheance = Number(c.echeance.slice(0, 4))
+      const annees = anneesDesCotisations.get(c.dossier_id)
+      if (annees) annees.add(anneeDeLEcheance)
+      else anneesDesCotisations.set(c.dossier_id, new Set([anneeDeLEcheance]))
+    }
 
     // Posée dans le même lot que les lignes : l'en-tête et les chiffres changent d'année ensemble.
     setAnneeChargee(annee)
     const lignes = ouverts.dossiers.map((d) => {
+      const anneeDesCotisations = anneeDesCotisationsReclamees(
+        annee, cloturees.get(d.id) ?? [], validees.get(d.id) ?? [], PREMIERE_ANNEE_TENUE_PREVUE ? premiereAnneeTenueDe(d) : null,
+      )
       const moisCouverts = new Set([...(moisParDossier.get(d.id) ?? [])].filter((m) => m >= 1 && m <= moisEcoules))
       return {
         ...d,
@@ -299,7 +315,8 @@ export default function DossiersList() {
         moisCouverts,
         moisPresents: moisCouverts.size,
         moisEcoules,
-        cotisationsOk: cotisationsOk.has(d.id),
+        cotisationsOk: anneesDesCotisations.get(d.id)?.has(anneeDesCotisations) ?? false,
+        anneeDesCotisations,
         // NEUF3-Q3 (A) : la première année que le cabinet tient pour CE dossier — l'exercice précédent qui lui est antérieur ne se réclame
         // pas, comme à sa Vue d'ensemble. Sous le drapeau (baissé jusqu'à la migration : nulle, la règle d'hier) ; une colonne absente
         // de la lecture ou nulle se lit « non dite ».
@@ -550,7 +567,7 @@ export default function DossiersList() {
                           {lu.releves && d.relevesPrecedents && (
                             <span className="badge badge-warning">{badgeDesRelevesPrecedents(d.relevesPrecedents)}</span>
                           )}
-                          {lu.cotisations && !d.cotisationsOk && <span className="badge badge-neutral">cotisations {anneeChargee} absentes</span>}
+                          {lu.cotisations && !d.cotisationsOk && <span className="badge badge-neutral">cotisations {d.anneeDesCotisations} absentes</span>}
                         </div>
                       </div>
                       <IconChevron width={18} height={18} className="ligne-chevron" />
@@ -667,9 +684,9 @@ export default function DossiersList() {
                           {!lu.cotisations ? (
                             <span className="badge badge-neutral">non lues</span>
                           ) : d.cotisationsOk ? (
-                            <span className="badge badge-ok">enregistrées</span>
+                            <span className="badge badge-ok">enregistrées{d.anneeDesCotisations !== anneeChargee ? ` en ${d.anneeDesCotisations}` : ''}</span>
                           ) : (
-                            <span className="badge badge-warning">aucune</span>
+                            <span className="badge badge-warning">aucune{d.anneeDesCotisations !== anneeChargee ? ` en ${d.anneeDesCotisations}` : ''}</span>
                           )}
                         </td>
                         <td className="col-ouvrir">
