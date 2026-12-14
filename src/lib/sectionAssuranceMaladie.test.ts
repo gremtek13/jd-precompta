@@ -19,16 +19,20 @@ describe('le dossier de santé de l’assistant (PATIENT-Q3)', () => {
     expect(importsDesComptes([])).toBe('inconnu')
   })
 
-  it('dossierDeSanteAuModele : la section offerte, ou des imports qu’on n’a pas pu compter', () => {
+  it('dossierDeSanteAuModele : la section offerte, des imports qu’on n’a pas pu compter, ou un code qu’on ne lit pas', () => {
     expect(dossierDeSanteAuModele('86.23Z', 'aucun')).toBe(true)
     expect(dossierDeSanteAuModele('49.32Z', 'aucun')).toBe(true)
     expect(dossierDeSanteAuModele('62.01Z', 'au-moins-un')).toBe(true)
     expect(dossierDeSanteAuModele('62.01Z', 'inconnu')).toBe(true)
     expect(dossierDeSanteAuModele(null, 'inconnu')).toBe(true)
-    // Hors santé : un code lu hors de la santé, absent ou illisible, et des imports comptés nuls.
+    // ASSIST3-Q2 (A) : un code absent, blanc, illisible ou pas encore lu, le côté fermé — un dossier de santé.
+    expect(dossierDeSanteAuModele(null, 'aucun')).toBe(true)
+    expect(dossierDeSanteAuModele('  ', 'aucun')).toBe(true)
+    expect(dossierDeSanteAuModele('santé', 'aucun')).toBe(true)
+    expect(dossierDeSanteAuModele(undefined, 'aucun')).toBe(true)
+    // Hors santé : un code LISIBLE hors de la santé, et des imports comptés nuls — seulement.
     expect(dossierDeSanteAuModele('62.01Z', 'aucun')).toBe(false)
-    expect(dossierDeSanteAuModele(null, 'aucun')).toBe(false)
-    expect(dossierDeSanteAuModele('santé', 'aucun')).toBe(false)
+    expect(dossierDeSanteAuModele('6201z', 'aucun')).toBe(false)
     expect(dossierDeSanteAuModele('47.78B', 'aucun')).toBe(false)
   })
 })

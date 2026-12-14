@@ -94,7 +94,7 @@ function laSource(): Source[] {
 const EXCEPTIONS: readonly Exception[] = [
   { fonction: 'agent-comptable', extrait: 'lis-le avant de citer', nombre: 1, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'Liste les pièces (factures/reçus)', nombre: 1, raison: MODELE },
-  { fonction: 'agent-comptable', extrait: 'dis à l\'utilisateur', nombre: 11, raison: MODELE },
+  { fonction: 'agent-comptable', extrait: 'dis à l\'utilisateur', nombre: 12, raison: MODELE }, // 12 depuis ASSIST3-Q1 : le refus sans les paiements des pièces (refusSansLesCredits)
   { fonction: 'agent-comptable', extrait: 'Tu es l\'assistant comptable interne', nombre: 1, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'précomptabilité — un brouillon à vérifier', nombre: 8, raison: MODELE },
   { fonction: 'agent-comptable', extrait: 'Un CRÉDIT du relevé (un mouvement qui entre en banque)', nombre: 1, raison: MODELE },

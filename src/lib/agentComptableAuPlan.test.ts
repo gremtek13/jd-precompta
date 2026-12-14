@@ -126,9 +126,12 @@ const consigneDe = (x: Rendu) => {
 // seuls — le refus du modèle, renommé, qui porte désormais une catégorie et une explication du service, que le 502 tait, et la phrase
 // du plafond qu'il ajoute ; le fil forgé, qui porte un tour de blancs de plus, et dont le tour « assistant » de tête ne part plus au
 // modèle (l'API le refuse). Les consignes, inchangées ; f8da8e8d… et 9ea672dc… avant.
+// Les deux premières relevées de nouveau le 14/12/2026 (ASSIST3-Q1 (A)) : les rendus de la source d'avant et de la neuve, mis
+// côte à côte, ne diffèrent que de la description du filtre par tiers de `lister_pieces`, qui dit désormais qu'en santé la
+// recherche écarte une pièce qu'un crédit paie, dans chaque demande au modèle ; rien d'autre hors santé. a9c6f1e4… et 0ff011ed… avant.
 const EMPREINTES = {
-  bnc: 'a9c6f1e461c1de834b3e005f83139fcfc1660c5b6f7accc8297e1106981e2e03',
-  societe: '0ff011ed6761488f716d073858b0c15047fb8a4199178efbe1b353fda1e6f914',
+  bnc: '6f631d9ea1706909de3a98385903b4440624695fc378f259d0fd8bfd5caa58a1',
+  societe: 'af680f0864df49e467d044e20c91f5fe2e599107f4aa332be8f5482a79b7e059',
   consigneBnc: '99923fc792da3e0487c9a465341b5cf76414ce3884d4f50bc2b23b8681722684',
   consigneSociete: 'ae09141cd4facc848cc64d6957948762c9155fee2e9697cbc3d01cc5923fc330',
 }

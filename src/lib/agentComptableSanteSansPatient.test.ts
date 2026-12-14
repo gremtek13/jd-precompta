@@ -22,10 +22,11 @@ const FOURNISSEUR = 'Fournisseur Clarimbe'
 
 const P = {
   vente: '5a000000-0000-4000-8000-000000000001', autre: '5a000000-0000-4000-8000-000000000002',
-  achat: '5a000000-0000-4000-8000-000000000003',
+  achat: '5a000000-0000-4000-8000-000000000003', achatDuPatient: '5a000000-0000-4000-8000-000000000004',
   creditVente: '5b000000-0000-4000-8000-000000000001', creditAutre: '5b000000-0000-4000-8000-000000000002',
   remboursement: '5b000000-0000-4000-8000-000000000003', creditAffecte: '5b000000-0000-4000-8000-000000000004',
-  debitFournisseur: '5b000000-0000-4000-8000-000000000005',
+  debitFournisseur: '5b000000-0000-4000-8000-000000000005', creditDeLAchat: '5b000000-0000-4000-8000-000000000006',
+  remboursementLibre: '5b000000-0000-4000-8000-000000000007',
   recette: '5c000000-0000-4000-8000-000000000001', libre: '5d000000-0000-4000-8000-000000000001',
 } as const
 
@@ -63,6 +64,8 @@ function preparer(m: Monde, codeNaf: string) {
     piece(P.vente, 'vente', '2026-03-02', 50, PATIENT),
     piece(P.autre, 'autre', '2026-03-03', 30, PATIENT),
     piece(P.achat, 'achat', '2026-03-04', 40, FOURNISSEUR),
+    // ASSIST3-Q1 (A) : la note d'honoraires d'un patient rangée « achat » par erreur, payée par un crédit.
+    piece(P.achatDuPatient, 'achat', '2026-03-13', 45, PATIENT),
   ]
   const mouvement = (id: string, jour: string, montant: number, libelle: string) => ({
     id, dossier_id: D, date: jour, montant, libelle, libelle_brut: libelle, statut: 'rapprochee', encaissements_de_factures: false,
@@ -73,6 +76,9 @@ function preparer(m: Monde, codeNaf: string) {
     mouvement(P.remboursement, '2026-03-07', -20, `VIR REMBOURSEMENT ${PATIENT}`),
     mouvement(P.creditAffecte, '2026-03-08', 70, `VIR SEPA ${PATIENT}`),
     mouvement(P.debitFournisseur, '2026-03-09', -40, `PRLV ${FOURNISSEUR}`),
+    { ...mouvement(P.creditDeLAchat, '2026-03-14', 45, `VIR SEPA ${PATIENT}`), piece_id: P.achatDuPatient },
+    // ASSIST3-Q3 (A) : le remboursement d'un patient classé hors des classes 7 et 41, sans pièce.
+    mouvement(P.remboursementLibre, '2026-03-15', -12, `VIR REMBT ${PATIENT}`),
   ]
   m.base.operations_caisse = [{
     id: P.recette, dossier_id: D, genre: 'recette', date: '2026-03-10', montant: 25, categorie_id: null, taux_tva: null,
@@ -120,6 +126,12 @@ function preparer(m: Monde, codeNaf: string) {
     ligne('2026-03-11', '471900', 'credit', 10, `Remboursement — ${PATIENT}`, { ecriture_libre_id: P.libre }),
     // La ligne restée d'une pièce supprimée, rattachée à rien.
     ligne('2026-03-12', '471000', 'debit', 15, PATIENT),
+    // ASSIST3-Q1 (A) : l'« achat » du patient payé par un crédit — la ligne de charge ne cite pas le mouvement.
+    ligne('2026-03-14', '606100', 'credit', 45, PATIENT, { piece_id: P.achatDuPatient }),
+    ligne('2026-03-14', '512000', 'debit', 45, `VIR SEPA ${PATIENT}`, { piece_id: P.achatDuPatient, ligne_bancaire_id: P.creditDeLAchat }),
+    // ASSIST3-Q3 (A) : le débit libre, sans pièce, sur un 658.
+    ligne('2026-03-15', '658000', 'debit', 12, `VIR REMBT ${PATIENT}`, { ligne_bancaire_id: P.remboursementLibre }),
+    ligne('2026-03-15', '512000', 'credit', 12, `VIR REMBT ${PATIENT}`, { ligne_bancaire_id: P.remboursementLibre }),
   ]
   let tour = 0
   m.modele = (demande) => {
@@ -173,9 +185,14 @@ describe('un dossier de santé : aucun nom de patient au modèle, par aucun outi
     for (const id of ['resume', 'comptes', 'comptes-tout', 'ecritures', 'pieces', 'pieces-patient', 'pieces-fournisseur', 'points', 'libres']) {
       expect(resultats[id], `${id} : ${JSON.stringify(resultats[id]).slice(0, 200)}`).not.toHaveProperty('erreur')
     }
-    expect((resultats.ecritures.ecritures as unknown[]).length).toBe(15)
-    expect((resultats.pieces.pieces as unknown[]).length).toBe(3)
+    expect((resultats.ecritures.ecritures as unknown[]).length).toBe(19)
+    expect((resultats.pieces.pieces as unknown[]).length).toBe(4)
+    // ASSIST3-Q1 (A) : la pièce d'achat qu'un crédit paie n'est ni cherchée ni comptée par le nom du patient ; aucun nom de
+    // fichier ne part, pas même celui du fournisseur.
     expect(resultats['pieces-patient'].total_disponible).toBe(0)
+    expect(demandes).not.toContain('.pdf')
+    expect(demandes).toContain('Pièce du 13/03/2026, 45,00 €')
+    expect(demandes).toContain('Débit du relevé du 15/03/2026, 12,00 €')
     expect(resultats['pieces-fournisseur'].total_disponible).toBe(1)
     expect((resultats.libres.ecritures as unknown[]).length).toBe(1)
     expect(demandes).toContain(FOURNISSEUR)
@@ -196,8 +213,34 @@ describe('le contrôle sait encore échouer', () => {
   })
 
   it('un crédit nommé par le brouillon : qui a payé atteint le modèle', async () => {
-    const source = muter('  return nomDUnCreditDuReleve(nomme)\n', '  return DEBIT_LIBRE\n')
+    const source = muter('  return nomDUnCreditDuReleve(nomme)\n', '  return libelleDuBrouillon(ligne)\n')
     expect(fuites((await jouer('86.21Z', source)).demandes)).not.toEqual([])
+  })
+
+  it('ASSIST3-Q1 : la marque d’une pièce qu’un crédit paie ignorée — le patient de l’« achat » atteint le modèle', async () => {
+    const source = muter(' && !(sante && piece.payee_par_un_credit !== false)', '')
+    expect(fuites((await jouer('86.21Z', source)).demandes)).not.toEqual([])
+  })
+
+  it('ASSIST3-Q1 : la recherche par tiers sans l’exclusion — l’« achat » du patient est compté', async () => {
+    const source = muter('        if (exclues.length > 0) q = q.not("id", "in", `(${exclues.join(",")})`)\n', '')
+    expect((await jouer('86.21Z', source)).resultats['pieces-patient'].total_disponible).toBe(1)
+  })
+
+  it('ASSIST3-Q1 : le nom du fichier gardé en santé — il atteint le modèle', async () => {
+    const source = muter('  if (sante) return { ...lue, nom_fichier: null }\n', '')
+    expect((await jouer('86.21Z', source)).demandes).toContain('.pdf')
+  })
+
+  it('ASSIST3-Q3 : le débit libre nommé par le brouillon en santé — le patient atteint le modèle', async () => {
+    const source = muter('  return sante ? nomDUnDebitLibre(ligne) : libelleDuBrouillon(ligne)\n', '  return libelleDuBrouillon(ligne)\n')
+    expect(fuites((await jouer('86.21Z', source)).demandes)).not.toEqual([])
+  })
+
+  it('ASSIST3-Q2 : sans code NAF lisible, le dossier est de santé — et la règle se lève sur un code lisible hors de la santé', async () => {
+    expect(fuites((await jouer('', SOURCE)).demandes)).toEqual([])
+    expect(fuites((await jouer('santé', SOURCE)).demandes)).toEqual([])
+    expect(fuites((await jouer('69.20Z', SOURCE)).demandes)).not.toEqual([])
   })
 
   it('une écriture libre nommée par le brouillon : son libellé atteint le modèle', async () => {
