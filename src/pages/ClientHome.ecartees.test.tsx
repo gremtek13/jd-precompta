@@ -139,10 +139,11 @@ describe('ClientHome — drapeau levé : la ligne des pièces jointes écartées
     expect(tuiles).not.toBeNull()
     expect(ligne.compareDocumentPosition(tuiles as Element) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     // « Mes demandes » s'y joint pour tout accès (B2, en production le 03/12/2026) : sa tuile tient lieu de son entrée de la barre du bas.
-    for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes demandes', 'Mon échéancier', 'Mes informations', 'Ma simulation']) {
+    // Sans « Banque », pas de « Ma simulation » (SIM-Q1 (A), ClientHome.avisRib.test.tsx).
+    for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes demandes', 'Mon échéancier', 'Mes informations']) {
       expect(screen.getByText(libelle)).toBeTruthy()
     }
-    expect(document.querySelectorAll('.tuile')).toHaveLength(6)
+    expect(document.querySelectorAll('.tuile')).toHaveLength(5)
   })
 
   it('lue en entier et vide : rien — ni ligne, ni « aucune »', async () => {

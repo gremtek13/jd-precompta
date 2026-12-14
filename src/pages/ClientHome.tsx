@@ -19,7 +19,7 @@ import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import CarteEtatDuDossier from '../components/CarteEtatDuDossier'
 import type { CotisationDeclaree, DocumentDivers, Dossier, LigneBancaire, Piece } from '../lib/types'
 import { lireTout } from '../lib/lectureComplete'
-import { COUVERTURE_EXPORTEE, lireLaCouverture, type MoisCouvert } from '../lib/couvertureReleve'
+import { COUVERTURE_EXPORTEE, lireLaCouverture, simulationOuverte, type MoisCouvert } from '../lib/couvertureReleve'
 import { useDroitsAffiches } from '../context/OptionsDuCabinetContext'
 import { useModulesOuverts } from '../context/ModulesOuverts'
 import { routeDuClientOuverte } from '../lib/modulesDuCabinet'
@@ -540,7 +540,8 @@ export default function ClientHome() {
             <span className="tuile-desc">Véhicule, titres-restaurant, chèques-vacances… à renseigner une fois.</span>
           </Link>
         )}
-        {routeDuClientOuverte('/ma-simulation', ouverts) && (
+        {/* SIM-Q1 (A) : sans « Banque », la tuile s'efface comme l'entrée du menu ; la route garde son explication. */}
+        {routeDuClientOuverte('/ma-simulation', ouverts) && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque) && (
           <Link to="/ma-simulation" className="tuile">
             <span className="tuile-icone"><IconEstimation width={24} height={24} /></span>
             <span className="tuile-libelle">Ma simulation</span>

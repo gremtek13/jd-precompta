@@ -105,7 +105,8 @@ describe('« Mes ventes » selon la case « Ventes » de la société affichée'
     await charger('/#/mes-ventes')
     expect(await screen.findByText('Écran des ventes')).toBeTruthy()
     // « Mes demandes », à tout accès client, depuis que `DOCUMENTS_ET_DEMANDES_PREVUS` est levé (B2 en production, le 03/12/2026).
-    expect(entrees()).toEqual(['Accueil', 'Mes pièces', 'Mes ventes', 'Mes demandes', 'Mon analyse', 'Mon échéancier', 'Mes informations', 'Ma simulation'])
+    // Sans « Banque », pas de « Ma simulation » (SIM-Q1 (A)).
+    expect(entrees()).toEqual(['Accueil', 'Mes pièces', 'Mes ventes', 'Mes demandes', 'Mon analyse', 'Mon échéancier', 'Mes informations'])
     const lien = within(navigation()).getByRole('link', { name: /Mes ventes/ })
     expect(lien.getAttribute('href')).toBe('#/mes-ventes')
     expect(lien.getAttribute('aria-current')).toBe('page')

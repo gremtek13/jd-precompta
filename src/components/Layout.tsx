@@ -19,7 +19,7 @@ import { monAnalyseOuverte } from '../lib/analyseClient'
 import { maTresorerieOuverte, TRESORERIE_A_90_JOURS_OFFERTE } from '../lib/tresorerieClient'
 import { CAISSE_DU_CLIENT_EXPORTEE, maCaisseOuverte } from '../lib/caisseClient'
 import { mesComptesOuverts, SITUATIONS_PUBLIEES_EXPORTEES } from '../lib/situationsPubliees'
-import { COUVERTURE_EXPORTEE } from '../lib/couvertureReleve'
+import { COUVERTURE_EXPORTEE, simulationOuverte } from '../lib/couvertureReleve'
 import { DOCUMENTS_ET_DEMANDES_PREVUS } from '../lib/documentsEtDemandes'
 import { mesDemandesOuvertes, mesDocumentsOuverts } from '../lib/documentsEtDemandesVue'
 import { lettresDuClientOuvertes, lettresDuClientPrevues } from '../lib/lettresDuClient'
@@ -228,7 +228,8 @@ function Coque() {
     { to: '/ma-tresorerie', titre: 'Ma trésorerie', court: 'Trésorerie', icone: <IconTresorerie width={18} height={18} />, ouverte: maTresorerie },
     { to: '/mon-echeancier', titre: 'Mon échéancier', court: 'Échéances', icone: <IconEcheancier width={18} height={18} />, ouverte: dossierEntier },
     { to: '/mes-informations', titre: 'Mes informations', court: 'Infos', icone: <IconInformations width={18} height={18} />, ouverte: dossierEntier },
-    { to: '/ma-simulation', titre: 'Ma simulation', court: 'Simu', icone: <IconEstimation width={18} height={18} />, ouverte: ouverte('/ma-simulation') },
+    // SIM-Q1 (A) : sans « Banque », l'écran ne fait que le dire — l'entrée s'efface ; la route garde son explication.
+    { to: '/ma-simulation', titre: 'Ma simulation', court: 'Simu', icone: <IconEstimation width={18} height={18} />, ouverte: ouverte('/ma-simulation') && simulationOuverte(COUVERTURE_EXPORTEE, droits.banque) },
   ].filter((e) => e.ouverte)
   const barreDuBas = entreesDeLaBarreDuBas(entreesDuClient.map((e) => e.to))
 
