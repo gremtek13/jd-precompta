@@ -170,8 +170,9 @@ export function parseMontantBancaire(raw: string): number | null {
   if (/^\(.+\)$/.test(s)) {
     negatif = true
     s = s.slice(1, -1)
-  }
-  if (s.endsWith('-')) {
+    // Entre les parenthèses, aucun autre signe ne se lit : « (-12,50) » dit le signe deux fois, et le contrôle des chiffres
+    // qui suit le rend illisible, jamais deviné (IMPORT-GROUPES-Q1 (A) ; avant, -12,50).
+  } else if (s.endsWith('-')) {
     negatif = true
     s = s.slice(0, -1)
   } else if (s.startsWith('-')) {
@@ -190,11 +191,26 @@ export function parseMontantBancaire(raw: string): number | null {
     entier = s.slice(0, dernierSeparateur)
     decimales = s.slice(dernierSeparateur + 1)
   }
+  if (!groupesDeMilliersBienFormes(entier, decimales ? s[dernierSeparateur] : '')) return null
   entier = entier.replace(/[.,]/g, '')
   if (!/^\d+$/.test(entier)) return null
 
   const n = Number(decimales ? entier + '.' + decimales : entier)
   return Number.isNaN(n) ? null : (negatif ? -n : n)
+}
+
+// LES GROUPES DE MILLIERS BIEN FORMÉS (IMPORT-GROUPES-Q1 (A), 14/12/2026) : un seul séparateur de milliers, autre que le
+// séparateur décimal, un premier groupe de un à trois chiffres sans zéro de tête, puis des groupes de trois chiffres
+// exactement. Sans cette règle, « 0,123 » se lisait 123, « 12.34.56 » 1 234,56 et « 1.234,567 » 1 234 567 : un montant
+// mal formé lu faux sans alerte. Refusé, il s'écarte et se compte comme tout montant illisible. La partie entière sans
+// séparateur (« 1234,56 », « 00,50 ») reste lue comme hier.
+function groupesDeMilliersBienFormes(entier: string, separateurDecimal: string): boolean {
+  const separateurs = entier.match(/[.,]/g)
+  if (!separateurs) return true
+  const milliers = separateurs[0]
+  if (separateurs.some((c) => c !== milliers) || milliers === separateurDecimal) return false
+  const groupes = entier.split(milliers)
+  return /^[1-9]\d{0,2}$/.test(groupes[0]) && groupes.slice(1).every((g) => /^\d{3}$/.test(g))
 }
 
 // Une date qui n'existe pas au calendrier ("31/02") n'est pas une date, et laisser passer la chaîne
