@@ -457,6 +457,18 @@ export function composerTresorerie(entree: {
     if (depuisLeReleve !== 0) {
       nonComptes.push({ cle: 'encaisse-depuis-le-releve', phrase: nonCompteEncaisseDepuisLeReleve(depart.au), centimes: depuisLeReleve })
     }
+    // REL-BQ2 (A) : un chèque se date du jour où il est remis ou reçu, jamais de son crédit au compte (BOI-TVA-BASE-20-20,
+    // § 40). Encaissé au plus tard à la date du solde, mais qu'aucun mouvement du relevé ne porte encore, il n'est plus un
+    // reste dû et il n'est pas dans le solde lu : sans cette ligne, il disparaissait de la projection sans un mot. Dit à
+    // part, avec sa somme, jamais ajouté au solde. Un chèque dont le mouvement est du relevé suit la règle d'au-dessus.
+    let chequesHorsDuReleve = 0
+    for (const e of creances.listes.encaissements) {
+      if (e.retire_le != null || e.moyen !== 'cheque' || e.ligne_bancaire_id != null || !facturesDuDossier.has(e.facture_id)) continue
+      if (e.date_encaissement <= depart.au) chequesHorsDuReleve += Math.round(e.montant * 100)
+    }
+    if (chequesHorsDuReleve > 0) {
+      nonComptes.push({ cle: 'encaisse-pas-encore-au-releve', phrase: NON_COMPTE_ENCAISSE_PAS_ENCORE_AU_RELEVE, centimes: chequesHorsDuReleve })
+    }
   }
 
   // Les échéances de l'échéancier : comptées avec un montant, nommées sans. Une échéance de cotisation déjà payée ne se
@@ -566,6 +578,8 @@ export const NON_COMPTE_PEUT_ETRE_PAYEE = 'peut-être déjà payée : un verseme
 export function nonComptePrelevee(le: string): string {
   return `déjà prélevée le ${enLettres(le)}, après ton dernier relevé contrôlé : ni dans ton solde, ni comptée ici.`
 }
+export const NON_COMPTE_ENCAISSE_PAS_ENCORE_AU_RELEVE = 'Chèques encaissés sur tes factures, pas encore au relevé : aucun '
+  + 'mouvement de ton relevé ne les porte encore. Ni dans ton solde, ni comptés ici.'
 export function nonCompteEncaisseDepuisLeReleve(au: string): string {
   return `Encaissé sur tes factures depuis le ${enLettres(au)}, date de ton dernier relevé contrôlé : ni dans ton solde, ni compté ici.`
 }
