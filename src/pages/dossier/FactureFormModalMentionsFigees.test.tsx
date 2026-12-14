@@ -222,7 +222,8 @@ for (const espace of ['cabinet', 'client'] as const) {
       await act(async () => { valider().click() })
       expect(faux.rpcs).toEqual([])
       const texte = confirmations[0]
-      expect(texte).toMatch(/^Validée, la facture figera et imprimera :/)
+      // FACT-CONFIRM-Q1 (A) : la tête nomme la facture, son client, son total TTC et sa date, avant ce qui se fige.
+      expect(texte).toMatch(/^Facture à Patient fictif, 72,00\s€ TTC, datée du \d{2}\/\d{2}\/\d{4}\.\n\nValidée, la facture figera et imprimera :/)
       expect(texte).toContain('– le nom « Camille Essai EI »')
       expect(texte).toContain(`– le numéro de TVA ${TVA_VENDEUR}`)
       expect(texte).toContain('– le RIB FR76 9999 9000 0100 0000 0000 600, BIC ESSAFR10, au nom de CAMILLE ESSAI')
@@ -523,6 +524,30 @@ for (const espace of ['cabinet', 'client'] as const) {
       typeDuClient('non_assujetti')
       await waitFor(() => expect(valider().disabled).toBe(false))
       expect(screen.queryAllByRole('alert').map((a) => a.textContent)).not.toContain(REFUS_SANS_ECHEANCE)
+    })
+
+    // FACT-ECH2-Q1 (A) : l'échéance avant la date d'émission se dit sous les dates, jamais refusée ; la validation part.
+    it('une échéance avant l’émission : un avis sous les dates, la validation offerte et partie sur un oui', async () => {
+      monter(espace)
+      await remplirSansAttendre()
+      typeDuClient('assujetti')
+      fireEvent.change(document.querySelector('#tiers-adresse')!, { target: { value: '5 avenue de l’Essai, 69001 Lyon' } })
+      fireEvent.change(document.querySelector('#date-emission')!, { target: { value: '2026-12-01' } })
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2026-12-01' } })
+      await waitFor(() => expect(valider().disabled).toBe(false))
+      expect(document.querySelector('[data-avis="echeance-anterieure"]')).toBeNull()
+      fireEvent.change(document.querySelector('#date-echeance')!, { target: { value: '2026-11-15' } })
+      const avis = await waitFor(() => {
+        const a = document.querySelector('[data-avis="echeance-anterieure"]')
+        expect(a).not.toBeNull()
+        return a!
+      })
+      expect(avis.getAttribute('role')).toBe('status')
+      expect(motsDuCabinet(avis.textContent ?? '')).toEqual([])
+      expect(valider().disabled).toBe(false)
+      reponseConfirmation = true
+      await act(async () => { valider().click() })
+      await waitFor(() => expect(faux.rpcs.filter((r) => r.nom === 'enregistrer_facture')).toHaveLength(1))
     })
 
     it('un dossier exonéré dont la mention a été retirée : la validation se refuse, avant le clic ; la remettre la rend', async () => {

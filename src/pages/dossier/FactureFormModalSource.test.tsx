@@ -127,7 +127,9 @@ describe('FactureFormModal — un dossier basculé, au cabinet', () => {
     monter('cabinet', BASCULE, { nature: 'services' })
     await act(async () => { valider().click() })
     expect(confirmer).toHaveBeenCalledTimes(1)
-    expect(confirmer.mock.calls[0][0]).toBe(`${confirmationDeLaSource('cabinet', 'facture', 'tresorerie')}\n\nLa valider ?`)
+    const phrase = confirmer.mock.calls[0][0] as string
+    expect(phrase).toMatch(/^Facture à .+, .+ TTC, datée du \d{2}\/\d{2}\/\d{4}\.\n\n/)
+    expect(phrase.slice(phrase.indexOf('\n\n') + 2)).toBe(`${confirmationDeLaSource('cabinet', 'facture', 'tresorerie')}\n\nLa valider ?`)
     expect(faux.appels).toEqual([])
     confirmer.mockReturnValue(true)
     await act(async () => { valider().click() })
@@ -163,7 +165,8 @@ describe('FactureFormModal — un dossier basculé, chez le client « Ventes »'
     expect(valider().disabled).toBe(false)
     await act(async () => { valider().click() })
     const phrase = confirmer.mock.calls[0][0] as string
-    expect(phrase).toBe(`${confirmationDeLaSource('client', 'facture', 'tresorerie')}\n\nLa valider ?`)
+    expect(phrase).toMatch(/^Facture à .+, .+ TTC, datée du 02\/01\/2020\.\n\n/)
+    expect(phrase.slice(phrase.indexOf('\n\n') + 2)).toBe(`${confirmationDeLaSource('client', 'facture', 'tresorerie')}\n\nLa valider ?`)
     expect(motsDuCabinet(phrase)).toEqual([])
     expect(faux.appels.map((a) => a.args.p_valider)).toEqual([true])
   })

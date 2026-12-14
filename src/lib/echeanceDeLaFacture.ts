@@ -56,3 +56,17 @@ export function avisDuDelaiDePaiement(s: EcheanceSaisie): string | null {
     + 'dépasse pas soixante jours après l’émission de la facture, ou quarante-cinq jours fin de mois si un contrat le '
     + 'stipule expressément (code de commerce, art. L441-10, I). La validation reste offerte.'
 }
+
+/**
+ * L'échéance antérieure à la date d'émission (FACT-ECH2-Q1 (A), réponse du cabinet du 14/12/2026) : presque toujours une faute
+ * de frappe, parfois voulue (une facture émise après un règlement convenu). Un avis sous les dates, jamais un refus, pour tout
+ * client : la validation reste offerte. Muet sur un avoir et tant que l'une des deux dates manque.
+ */
+export function avisDeLEcheanceAnterieure(s: EcheanceSaisie): string | null {
+  if (s.type !== 'facture') return null
+  const emission = s.dateEmission.trim()
+  const echeance = s.dateEcheance.trim()
+  if (!DATE_CIVILE.test(emission) || !DATE_CIVILE.test(echeance)) return null
+  if (echeance >= emission) return null
+  return 'L’échéance tombe avant la date d’émission de la facture : les deux dates sont à vérifier. La validation reste offerte.'
+}

@@ -6,6 +6,7 @@ import { aujourdHuiAParis, formatMoney } from '../../lib/format'
 import type { Contact, FactureEmise, FactureLigne } from '../../lib/types'
 import { messageErreur } from '../../lib/messageErreur'
 import { venteCoupee } from '../../lib/venteCoupee'
+import { teteDeLaConfirmation } from '../../lib/teteDeLaConfirmation'
 import { motifDeLaLecture, motifSelonLEspace } from '../../lib/motifAuClient'
 import { LIBELLE_MOTIF_AVOIR, LIBELLE_MOTIF_AVOIR_CLIENT } from '../../lib/droitsAcces'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
@@ -383,7 +384,15 @@ export default function FactureAvoirModal(props: Props) {
       ))
       : null
     const confirmation = [jugementSource.confirmation, figer].filter((x): x is string => x != null)
-    if (confirmation.length > 0 && !window.confirm(`${confirmation.join('\n\n')}\n\nLe valider ?`)) return
+    // FACT-CONFIRM-Q1 (A) : la confirmation s'ouvre sur l'avoir lui-même — le client de sa facture, son total TTC et sa date, tels
+    // qu'ils partent (lib/teteDeLaConfirmation.ts).
+    if (confirmation.length > 0) {
+      const { entete: quiPart } = avoirQuiPart(factureOrigine.id, avoirEnvoye)
+      const piece = teteDeLaConfirmation({
+        type: 'avoir', client: factureOrigine.tiers_nom, montantTtc: quiPart.montant_ttc, dateEmission: quiPart.date_emission,
+      })
+      if (!window.confirm(`${[piece, ...confirmation].join('\n\n')}\n\nLe valider ?`)) return
+    }
     creationEnCours.current = true
     setSaving(true)
     setError(null)

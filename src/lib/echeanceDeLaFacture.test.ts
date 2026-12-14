@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { MOTS_DU_CABINET } from './espaceVentes'
 import {
-  DELAI_LEGAL_ENTRE_PROFESSIONNELS_JOURS, REFUS_SANS_ECHEANCE, avisDuDelaiDePaiement, refusSansEcheance, type EcheanceSaisie,
+  DELAI_LEGAL_ENTRE_PROFESSIONNELS_JOURS, REFUS_SANS_ECHEANCE, avisDeLEcheanceAnterieure, avisDuDelaiDePaiement, refusSansEcheance, type EcheanceSaisie,
 } from './echeanceDeLaFacture'
 
 const saisie = (o: Partial<EcheanceSaisie> = {}): EcheanceSaisie => ({
@@ -67,6 +67,29 @@ describe('avisDuDelaiDePaiement — soixante jours entre professionnels (C. com.
   it('l’avis ne retient rien et sert les deux espaces', () => {
     const avis = avisDuDelaiDePaiement(saisie({ dateEcheance: '2099-12-31' }))!
     expect(avis).toMatch(/La validation reste offerte/)
+    for (const m of MOTS_DU_CABINET) expect(avis, m.nom).not.toMatch(m.motif)
+  })
+})
+
+describe('avisDeLEcheanceAnterieure — l’échéance avant l’émission (FACT-ECH2-Q1 (A))', () => {
+  it('une échéance la veille de l’émission se dit, pour tout client ; le jour même et après, rien', () => {
+    expect(avisDeLEcheanceAnterieure(saisie({ dateEcheance: '2026-12-03' }))).toMatch(/avant la date d’émission/)
+    expect(avisDeLEcheanceAnterieure(saisie({ typeClient: 'non_assujetti', dateEcheance: '2026-11-15' }))).not.toBeNull()
+    expect(avisDeLEcheanceAnterieure(saisie({ typeClient: '', dateEcheance: '2026-11-15' }))).not.toBeNull()
+    expect(avisDeLEcheanceAnterieure(saisie({ dateEcheance: '2026-12-04' }))).toBeNull()
+    expect(avisDeLEcheanceAnterieure(saisie({ dateEcheance: '2026-12-05' }))).toBeNull()
+  })
+
+  it('muet sur un avoir et tant qu’une date manque', () => {
+    expect(avisDeLEcheanceAnterieure(saisie({ type: 'avoir', dateEcheance: '2026-11-15' }))).toBeNull()
+    expect(avisDeLEcheanceAnterieure(saisie({ dateEcheance: '' }))).toBeNull()
+    expect(avisDeLEcheanceAnterieure(saisie({ dateEmission: '', dateEcheance: '2026-11-15' }))).toBeNull()
+  })
+
+  it('un avis qui ne retient rien et sert les deux espaces', () => {
+    const avis = avisDeLEcheanceAnterieure(saisie({ dateEcheance: '2026-11-15' }))!
+    expect(avis).toMatch(/La validation reste offerte/)
+    expect(avis).not.toMatch(/\b(tu|vous|vérifie[sz]?)\b/i)
     for (const m of MOTS_DU_CABINET) expect(avis, m.nom).not.toMatch(m.motif)
   })
 })
