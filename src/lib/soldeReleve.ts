@@ -121,11 +121,48 @@ export function lignesDeSolde(rows: string[][], mapping: ColumnMapping): LigneDe
   return trouvees
 }
 
-// Les lignes « à trancher » (`natureDuLibelle`) que `lignesDeSolde` n'a pas déjà retenues comme soldes : le cabinet dit,
-// pour chacune, si c'est un solde ou une opération, et l'import attend sa réponse.
-export function lignesATrancher(rows: string[][], mapping: ColumnMapping): number[] {
+// ── Une ligne qui a la forme d'un total (IMPORT-TOTAL-Q1 (A), réponse du cabinet du 12/12/2026) ───────────────────────────
+// Certaines banques écrivent sous leurs opérations une ligne DATÉE « Total des opérations », « TOTAL DES MOUVEMENTS DU
+// MOIS », « Totaux débits crédits » : seul le mot « solde » était reconnu, et ce total, avec sa date et son montant, entrait
+// comme un vrai mouvement (−1 250,00 € de « Total des opérations » faussait le mois). Mais « TOTAL ENERGIES » est une vraie
+// dépense : aucun écart automatique. Le libellé qui a la FORME d'un total — il dit « total » ou « totaux », et ses autres
+// mots sont tous de ceux qu'une banque met autour (`MOTS_D_UN_TOTAL`) — devient une ligne « à trancher », et le cabinet dit
+// avant l'import si c'est un mouvement, un solde, ou une ligne à ignorer. « TOTAL ENERGIES » n'a pas cette forme
+// (« energies » n'est pas un mot d'un total) : il s'importe comme hier, sans clic.
+const MOTS_D_UN_TOTAL = new Set([
+  ...MOTS_D_UN_SOLDE,
+  'totaux', 'totalisation', 'general', 'generaux', 'cumul', 'cumule', 'cumules', 'operations', 'mouvement', 'mouvements',
+  'debits', 'credits', 'ecritures', 'ecriture', 'sommes', 'somme', 'periode', 'semaine', 'trimestre', 'annee', 'exercice',
+  'et', 'pour', 'par',
+  // Le total d'une carte à débit différé (« TOTAL CARTE DU MOIS ») est peut-être LE mouvement du compte, peut-être la somme
+  // des lignes au-dessus : c'est justement ce que le cabinet tranche.
+  'carte', 'cartes', 'cb', 'bancaire', 'bancaires', 'virements', 'prelevements', 'cheques', 'remises', 'frais', 'commissions',
+])
+
+export function aLaFormeDUnTotal(texte: string): boolean {
+  const mots = motsDuTexte(texte)
+  return mots.some((m) => m === 'total' || m === 'totaux') && mots.every((m) => MOTS_D_UN_TOTAL.has(m))
+}
+
+// Pourquoi une ligne est à trancher : elle dit « solde » sans en avoir la forme, ou elle a la forme d'un total.
+export type GenreATrancher = 'solde' | 'total'
+
+// Les lignes « à trancher » que `lignesDeSolde` n'a pas déjà retenues comme soldes : celles qui disent « solde » sans en
+// avoir la forme (`natureDuLibelle`), et celles qui ont la forme d'un total (`aLaFormeDUnTotal`). Le cabinet dit, pour
+// chacune, ce qu'elle est, et l'import attend sa réponse.
+export function lignesATrancherSelonLeGenre(rows: string[][], mapping: ColumnMapping): { index: number; genre: GenreATrancher }[] {
   const soldes = new Set(lignesDeSolde(rows, mapping).map((l) => l.index))
-  return rows.flatMap((row, index) => (!soldes.has(index) && natureDuLibelle(libelleDeLigne(row, mapping)) === 'a trancher' ? [index] : []))
+  return rows.flatMap((row, index) => {
+    if (soldes.has(index)) return []
+    const libelle = libelleDeLigne(row, mapping)
+    if (natureDuLibelle(libelle) === 'a trancher') return [{ index, genre: 'solde' as const }]
+    if (aLaFormeDUnTotal(libelle)) return [{ index, genre: 'total' as const }]
+    return []
+  })
+}
+
+export function lignesATrancher(rows: string[][], mapping: ColumnMapping): number[] {
+  return lignesATrancherSelonLeGenre(rows, mapping).map((l) => l.index)
 }
 
 export interface ControleSolde {

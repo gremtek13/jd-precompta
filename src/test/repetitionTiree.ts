@@ -397,7 +397,7 @@ export class ReleveEnBase {
       ligneEnTete = d.ligneEnTete
     }
     const { donnees, retirees } = lignesDeDonnees(rows, reglage.hasHeader, ligneEnTete)
-    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
+    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees, '2099-12-31')
     const toInsert = interpretation.operations.map((o) => ({ date: o.date, libelle: o.libelle, montant: o.montant, source_fichier: nom, libelle_brut: o.brut }))
     const { nouvelles, dejaPresentes } = partagerParMultiplicite(toInsert, this.lignes)
     this.lignes.push(...nouvelles)

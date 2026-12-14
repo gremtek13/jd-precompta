@@ -4,7 +4,7 @@ import {
 } from './csv'
 import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeValeur } from './dateDeValeur'
 import { formatDate, formatMoney } from './format'
-import { aLaFormeDUnSolde, lignesATrancher, lignesDeSolde } from './soldeReleve'
+import { aLaFormeDUnSolde, lignesATrancherSelonLeGenre, lignesDeSolde, type GenreATrancher } from './soldeReleve'
 import { accorder, accorderLeGroupe, formeDuGroupe, forme } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ BANCAIRE PAR FICHIER, ce qui se décide avant d'écrire : l'interprétation des lignes (opérations,
@@ -64,10 +64,18 @@ export function mappingDuReglage(r: ReglageDeLImport): ColumnMapping {
 // écrit sur les lignes suivantes (« ;DE: … », « ;MOTIF: … », OpenFlyers et wiki de Gestan) —, et « solde sans date », une
 // ligne qui a la forme d'un solde sans en porter la date (« Solde en début de période;;;;50544,01; » de la Caisse
 // d'Épargne) : comptées « date illisible », elles faisaient craindre au cabinet des opérations perdues.
+// « date à venir » (IMPORT-FUTUR-Q1 (A), réponse du cabinet du 12/12/2026) : une opération datée après aujourd'hui (le jour
+// de Paris) — une opération en attente de la banque, ou « 01/01/69 » lu 2069 (le pivot de `parseDateBancaire` est à 70) —
+// entrerait dans un exercice qui n'est pas le sien ; elle s'écarte, se compte, et se dit avant le clic. Une opération
+// réellement en attente revient à l'import suivant, sa date passée. Un solde daté à venir (le solde de fin de mois d'un
+// relevé exporté avant sa fin) n'est pas un mouvement : il se garde pour le contrôle.
+// « ignorée à la main » (IMPORT-TOTAL-Q1 (A)) : une ligne à trancher que le cabinet a dit d'ignorer.
 export type RaisonDEcart =
   | 'date illisible' | 'texte seul' | 'solde sans date' | 'sans montant' | 'montant illisible' | 'débit et crédit à la fois' | 'montant nul'
+  | 'date à venir' | 'ignorée à la main'
 const ORDRE_DES_RAISONS: readonly RaisonDEcart[] = [
   'date illisible', 'texte seul', 'solde sans date', 'sans montant', 'montant illisible', 'débit et crédit à la fois', 'montant nul',
+  'date à venir', 'ignorée à la main',
 ]
 
 // `valeur` : sur une opération, ce que la colonne de la date de valeur en dit — absente quand le réglage n'en lit aucune.
@@ -89,8 +97,10 @@ export interface OperationDuFichier {
 // de clé à la décision du cabinet (elle survit à la case « en-tête », qui décale les indices).
 export interface LigneNommee { ligne: readonly string[]; date: string; libelle: string; montant: number }
 
-// Ce que le cabinet a tranché pour une ligne dont le libellé dit « solde » sans en avoir la forme.
-export type DecisionDeSolde = 'solde' | 'operation'
+// Ce que le cabinet a tranché pour une ligne à trancher — un libellé qui dit « solde » sans en avoir la forme, ou qui a la
+// forme d'un total : un solde (le contrôle), une opération (un mouvement), ou une ligne à ignorer (IMPORT-TOTAL-Q1 (A) :
+// un total n'est ni l'un ni l'autre ; elle s'écarte et se compte « ignorée à la main »).
+export type DecisionDeSolde = 'solde' | 'operation' | 'ignorer'
 export const AUCUNE_DECISION: ReadonlyMap<readonly string[], DecisionDeSolde> = new Map()
 
 export interface ReleveInterprete {
@@ -101,7 +111,7 @@ export interface ReleveInterprete {
   // une opération perdue) ; et les lignes à trancher, chacune avec la décision du cabinet (`null` : pas encore tranchée,
   // ce qui retient l'import) — toutes, tranchées ou non, pour que le choix reste visible et se change.
   soldesNommes: LigneNommee[]
-  aTrancher: (LigneNommee & { decision: DecisionDeSolde | null })[]
+  aTrancher: (LigneNommee & { genre: GenreATrancher; decision: DecisionDeSolde | null })[]
   ecartees: { raison: RaisonDEcart; nombre: number }[]
   // Le compte des dates de valeur des opérations — absent quand le réglage n'en lit aucune.
   datesDeValeur?: DatesDeValeurDuFichier
@@ -287,13 +297,15 @@ function soldesDeLaPeriode(
 // `decisions` : ce que le cabinet a tranché des lignes à trancher (`AUCUNE_DECISION` avant tout choix). `avantLesDonnees` : les
 // lignes retirées avant les données (`lignesDeDonnees`), le préambule puis l'en-tête — ce qui date les soldes de la Caisse
 // d'Épargne (BANQ-Q2) et dit si les dates sont en temps universel (BANQ-Q3) ; `[]` pour un fichier sans en-tête.
+// `aujourdhui` : le jour civil de Paris (`aujourdHuiAParis`, AAAA-MM-JJ), lu par l'appelant et jamais ici — au-delà, une
+// opération est « date à venir » (IMPORT-FUTUR-Q1 (A)). Sans défaut : un test choisit son jour.
 export function interpreterReleve(
   dataRows: readonly string[][], reglage: ReglageDeLImport, decisions: ReadonlyMap<readonly string[], DecisionDeSolde>,
-  avantLesDonnees: readonly (readonly string[])[],
+  avantLesDonnees: readonly (readonly string[])[], aujourdhui: string,
 ): ReleveInterprete {
   const mapping = mappingDuReglage(reglage)
   const indicesSolde = new Set(lignesDeSolde([...dataRows], mapping).map((l) => l.index))
-  const indicesATrancher = new Set(lignesATrancher([...dataRows], mapping))
+  const genresATrancher = new Map(lignesATrancherSelonLeGenre([...dataRows], mapping).map((l) => [l.index, l.genre]))
   const lignes: LigneInterpretee[] = []
   const operations: OperationDuFichier[] = []
   const soldes: { date: string; montant: number }[] = []
@@ -363,12 +375,14 @@ export function interpreterReleve(
       continue
     }
     const montant = lecture.montant
-    const decision = indicesATrancher.has(index) ? (decisions.get(row) ?? null) : undefined
-    if (decision !== undefined) aTrancher.push({ ligne: row, date, libelle, montant, decision })
+    const genre = genresATrancher.get(index)
+    const decision = genre !== undefined ? (decisions.get(row) ?? null) : undefined
+    if (genre !== undefined && decision !== undefined) aTrancher.push({ ligne: row, date, libelle, montant, genre, decision })
     if (decision === null) {
       lignes.push({ index, nature: 'a trancher', date, libelle, montant })
       continue
     }
+    if (decision === 'ignorer') { ecarter(index, libelle, 'ignorée à la main'); continue }
     if (indicesSolde.has(index) || decision === 'solde') {
       lignes.push({ index, nature: 'solde', date, libelle, montant })
       retenirUnSolde(row, date, libelle, montant)
@@ -376,6 +390,7 @@ export function interpreterReleve(
       continue
     }
     if (montant === 0) { ecarter(index, libelle, 'montant nul'); continue }
+    if (date > aujourdhui) { ecarter(index, libelle, 'date à venir'); continue }
     if (universelle) {
       datesUniverselles.ramenees++
       if (jourUniversel(celluleDate) !== date) datesUniverselles.changeesDeJour++
@@ -401,7 +416,8 @@ export function interpreterReleve(
   }
   const ecartees = ORDRE_DES_RAISONS.filter((r) => compte.has(r)).map((raison) => ({ raison, nombre: compte.get(raison)! }))
   // Les lignes écartées qui pouvaient être des mouvements : leur montant manquerait à l'arithmétique du solde courant.
-  const ecarteesQuiComptent = (['date illisible', 'montant illisible', 'débit et crédit à la fois'] as const)
+  // Une opération datée à venir aussi : la colonne du solde courant compte son montant (IMPORT-FUTUR-Q1).
+  const ecarteesQuiComptent = (['date illisible', 'montant illisible', 'débit et crédit à la fois', 'date à venir'] as const)
     .reduce((n, r) => n + (compte.get(r) ?? 0), 0)
   const soldeCourant = colSolde === null ? undefined : suivreLeSoldeCourant(mailles, ecarteesQuiComptent)
   const soldesDuControle = soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes
@@ -425,13 +441,33 @@ export function refusDesTableauxSuivants(donnees: readonly (readonly string[])[]
     + 'les opérations d’un autre compte ou d’une carte entreraient au relevé de ce compte. Exportez un compte à la fois.'
 }
 
-// Le refus de l'import tant qu'une ligne à trancher ne l'est pas, dit avant le clic.
+// Le refus de l'import tant qu'une ligne à trancher ne l'est pas, dit avant le clic : celles qui disent « solde », puis
+// celles qui ont la forme d'un total (IMPORT-TOTAL-Q1 (A)).
 export function refusDesLignesATrancher(aTrancher: ReleveInterprete['aTrancher']): string | null {
-  const restent = aTrancher.filter((l) => l.decision === null).length
-  if (restent === 0) return null
-  return `${restent === 1 ? 'Une ligne dit' : `${restent} lignes disent`} « solde » sans en avoir la forme : `
-    + 'dites pour chacune si c’est un solde ou une opération avant d’importer. Prise pour un solde, une recette disparaîtrait ; '
-    + 'prise pour une opération, le solde du compte entrerait comme un mouvement.'
+  const restent = (genre: GenreATrancher) => aTrancher.filter((l) => l.genre === genre && l.decision === null).length
+  const soldes = restent('solde')
+  const totaux = restent('total')
+  const phrases: string[] = []
+  if (soldes > 0) {
+    phrases.push(`${soldes === 1 ? 'Une ligne dit' : `${soldes} lignes disent`} « solde » sans en avoir la forme : `
+      + 'dites pour chacune si c’est un solde ou une opération avant d’importer. Prise pour un solde, une recette disparaîtrait ; '
+      + 'prise pour une opération, le solde du compte entrerait comme un mouvement.')
+  }
+  if (totaux > 0) {
+    phrases.push(`${totaux === 1 ? 'Une ligne a' : `${totaux} lignes ont`} la forme d’un total : `
+      + 'dites pour chacune si c’est un mouvement, un solde, ou une ligne à ignorer avant d’importer. Prise pour un mouvement, '
+      + 'la somme des opérations entrerait une seconde fois au relevé.')
+  }
+  return phrases.length === 0 ? null : phrases.join(' ')
+}
+
+// Ce que l'aperçu dit, avant le clic, des opérations datées à venir (IMPORT-FUTUR-Q1 (A)) : écartées, et pourquoi.
+export function phraseDesDatesAVenir(ecartees: ReleveInterprete['ecartees'], aujourdhui: string): string | null {
+  const nombre = ecartees.find((e) => e.raison === 'date à venir')?.nombre ?? 0
+  if (nombre === 0) return null
+  return `${accorderLeGroupe(nombre, 'opération[s] datée[s]')} après aujourd’hui (${formatDate(aujourdhui)}) : `
+    + `${forme(nombre, 'elle ne s’importe pas', 'elles ne s’importent pas')}. Une opération en attente de la banque reviendra à l’import `
+    + 'suivant, sa date passée ; une date mal lue (« 01/01/69 » lu 2069) se corrige dans le fichier.'
 }
 
 // « 3 ignorée(s) (1 date illisible, 2 montant illisible) », ou rien.

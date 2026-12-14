@@ -13,7 +13,7 @@ import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDat
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
-  phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
+  phraseDesDatesAVenir, phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
   type ReglageDeLImport,
 } from '../../lib/importReleve'
 import { extractPdfLignes } from '../../lib/pdfText'
@@ -3126,7 +3126,10 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
   const credits = operations.filter((o) => o.montant > 0)
   const somme = (l: readonly { montant: number }[]) => l.reduce((s, o) => s + o.montant, 0)
   const phraseEcartees = phraseDesEcartees(ecartees)
+  const phraseAVenir = phraseDesDatesAVenir(ecartees, aujourdHuiAParis())
   const nommer = (l: { date: string; libelle: string; montant: number }) => `${formatDate(l.date)} — « ${l.libelle} » — ${formatMoney(l.montant)}`
+  const aTrancherSolde = aTrancher.some((l) => l.genre === 'solde')
+  const aTrancherTotal = aTrancher.some((l) => l.genre === 'total')
   return (
     <div className="field">
       <label>Ce que l’import lira</label>
@@ -3145,23 +3148,29 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
         </p>
       )}
       {doute && <p style={AVERTISSEMENT}>{doute}</p>}
+      {phraseAVenir && <p style={AVERTISSEMENT}>{phraseAVenir}</p>}
       {aTrancher.length > 0 && (
         <div style={{ ...AVERTISSEMENT, marginBottom: 8 }}>
           <p style={{ margin: '0 0 4px' }}>
-            Ces lignes disent « solde » sans en avoir la forme : dites pour chacune si c’est un solde (non importé) ou une opération.
+            {[
+              aTrancherSolde ? 'Ces lignes disent « solde » sans en avoir la forme' : null,
+              aTrancherTotal ? `${aTrancherSolde ? 'd’autres' : 'Ces lignes'} ont la forme d’un total (la somme des opérations, ou un vrai mouvement)` : null,
+            ].filter(Boolean).join(' ; ')}
+            {' : dites pour chacune si c’est une opération (importée), un solde (non importé, il sert au contrôle) ou une ligne à ignorer.'}
           </p>
           <ul style={{ margin: 0, paddingLeft: 20 }}>
             {aTrancher.map((l) => (
               <li key={`${l.date}|${l.libelle}|${l.montant}|${l.ligne.join('|')}`} style={{ marginBottom: 4 }}>
                 {nommer(l)}{' '}
                 <select
-                  aria-label={`Ligne du ${formatDate(l.date)} « ${l.libelle} » : solde ou opération`}
+                  aria-label={`Ligne du ${formatDate(l.date)} « ${l.libelle} » : opération, solde ou ligne à ignorer`}
                   value={l.decision ?? ''}
                   onChange={(e) => onDecider(l.ligne, e.target.value === '' ? null : e.target.value as DecisionDeSolde)}
                 >
                   <option value="">À trancher</option>
                   <option value="solde">C’est un solde</option>
                   <option value="operation">C’est une opération</option>
+                  <option value="ignorer">Ignorer la ligne</option>
                 </select>
               </li>
             ))}
@@ -3423,11 +3432,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     ...(DATE_DE_VALEUR_PREVUE ? { colDateValeur } : {}),
   }
   // La même interprétation pour l'aperçu et pour l'import : ce que l'écran montre est ce qui s'écrit.
+  // Le jour de Paris, lu au calcul et jamais au chargement du module : au-delà, une opération est « date à venir »
+  // (IMPORT-FUTUR-Q1 (A)).
   const interpretation = useMemo(
     () => (rows ? interpreterReleve(dataRows, {
       colDate, colLibelle, hasHeader, format: mode, colMontant, colDebit, colCredit, colSolde,
       ...(DATE_DE_VALEUR_PREVUE ? { colDateValeur } : {}),
-    }, decisions, retirees) : null),
+    }, decisions, retirees, aujourdHuiAParis()) : null),
     [rows, dataRows, retirees, colDate, colLibelle, hasHeader, mode, colMontant, colDebit, colCredit, colSolde, colDateValeur, decisions],
   )
   // Deux refus dits avant le clic, le bouton grisé : un réglage qui ferait entrer de faux montants, et une ligne qui dit

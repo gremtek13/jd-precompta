@@ -66,7 +66,7 @@ function commeLEcran(o: Uint8Array, existantes: readonly MouvementSigne[] = []) 
     colDate: d.colDate, colLibelle: d.colLibelle, hasHeader: d.hasHeader, format: d.format, colMontant: d.colMontant,
     colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde, colDateValeur: colonneDeLaDateDeValeur(rows),
   }
-  const releve = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
+  const releve = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees, '2099-12-31')
   const refus = refusDuDecoupage(texte) ?? refusDesTableauxSuivants(donnees) ?? refusDeLaDevise(rows, donnees) ?? refusDuReglage(reglage)
     ?? refusDesLignesATrancher(releve.aTrancher)
   const { nouvelles, dejaPresentes } = partagerParMultiplicite(releve.operations, existantes)
