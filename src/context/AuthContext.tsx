@@ -98,6 +98,9 @@ interface AuthState {
   // résolu via l'appel RPC is_super_admin() : la table super_admins elle-même est verrouillée (RLS sans
   // aucune policy), impossible à lire directement depuis le navigateur, même pour soi-même.
   isSuperAdmin: boolean
+  // La lecture du rôle de super-administrateur a échoué deux fois (COUP-Q4 (A)) : `isSuperAdmin` est faux faute de savoir, la
+  // coque le dit d'une ligne.
+  superAdminIllisible: boolean
   // Chef de cabinet (rôle comptable_en_chef, voir cabinet_admins.role) — donne accès à la page
   // Équipe. Un super-admin est toujours considéré chef (il gère son propre cabinet en plus de
   // superviser les autres). Sans intérêt pour role !== 'cabinet'.
@@ -134,6 +137,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
   const [dossierActifId, setDossierActifIdState] = useState<string | null>(null)
   const [droitsDuClient, setDroitsDuClient] = useState<Readonly<Record<string, DroitsAcces>>>({})
   const [isSuperAdmin, setIsSuperAdmin] = useState(false)
+  const [superAdminIllisible, setSuperAdminIllisible] = useState(false)
   const [estChef, setEstChef] = useState(false)
   const [monCabinetId, setMonCabinetId] = useState<string | null>(null)
   const [accesIllisibles, setAccesIllisibles] = useState(false)
@@ -244,6 +248,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         setDossierActifIdState(null)
         setDroitsDuClient({})
         setIsSuperAdmin(false)
+        setSuperAdminIllisible(false)
         setEstChef(false)
         setMonCabinetId(null)
         setAccesIllisibles(false)
@@ -267,6 +272,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         setDossierActifIdState(null)
         setDroitsDuClient({})
         setIsSuperAdmin(false)
+        setSuperAdminIllisible(false)
         setEstChef(false)
         setMonCabinetId(null)
         setAccesIllisibles(true)
@@ -275,8 +281,16 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       }
 
       if (adminRow) {
-        const { data: estSuperAdmin } = await supabase.rpc('is_super_admin')
+        // LE RÔLE ILLISIBLE SE DIT (COUP-Q4 (A), 14/12/2026). Une lecture ratée (réseau) traitait le compte en silence comme un compte
+        // ordinaire : la page des cabinets disparaissait sans explication. Une seconde lecture, puis la ligne de la coque. Rien
+        // n'est ouvert à tort : l'échec reste du côté fermé, et la base juge toujours.
+        let lecture = await supabase.rpc('is_super_admin')
         if (cancelled) return
+        if (lecture.error) {
+          lecture = await supabase.rpc('is_super_admin')
+          if (cancelled) return
+        }
+        const estSuperAdmin = lecture.error ? false : lecture.data
         setRole('cabinet')
         setDossierIds([])
         setMesSocietes([])
@@ -286,6 +300,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
         setEstChef(!!estSuperAdmin || adminRow.role === 'comptable_en_chef')
         setMonCabinetId(adminRow.cabinet_id)
         setAccesIllisibles(false)
+        setSuperAdminIllisible(!!lecture.error)
         setRolesDe(cleDesRoles)
         return
       }
@@ -327,6 +342,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
       setDossierActifIdState(dossierActif)
       setDroitsDuClient(droitsParDossier(memberships ?? []))
       setIsSuperAdmin(false)
+      setSuperAdminIllisible(false)
       setEstChef(false)
       setMonCabinetId(null)
       setAccesIllisibles(!!erreurAcces)
@@ -365,7 +381,7 @@ export function AuthProvider({ children, retourDuLien = AUCUN_RETOUR }: { childr
   return (
     <AuthContext.Provider
       value={{
-        session, role, dossierIds, mesSocietes, dossierActifId, setDossierActifId, droitsParDossier: droitsDuClient, isSuperAdmin, estChef,
+        session, role, dossierIds, mesSocietes, dossierActifId, setDossierActifId, droitsParDossier: droitsDuClient, isSuperAdmin, superAdminIllisible, estChef,
         monCabinetId, loading, signOut, recuperation, terminerRecuperation, avisDuLien, oublierAvisDuLien: () => setAvisDuLien(null),
         accesIllisibles,
       }}

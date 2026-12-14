@@ -115,7 +115,7 @@ vi.mock('../lib/supabase', async () => {
 // de sa navigation.
 // Les sociétés d'un client et la société affichée, que le sélecteur change comme `AuthContext` : un état qui fait re-rendre.
 const compte = vi.hoisted(() => ({
-  estChef: true, role: 'cabinet' as 'cabinet' | 'client',
+  estChef: true, role: 'cabinet' as 'cabinet' | 'client', superAdminIllisible: false,
   mesSocietes: [] as { id: string; nom: string }[], dossierActifId: null as string | null,
   abonnes: new Set<() => void>(),
   // Les droits du client par société (AuthContext) : aucun d'emblée, comme hier dans ce fichier.
@@ -137,6 +137,7 @@ vi.mock('../context/AuthContext', async () => {
         session: { user: { id: 'u-equipe', email: 'chef@cabinet-de-test.fr' } },
         role: compte.role,
         isSuperAdmin: false,
+        superAdminIllisible: compte.superAdminIllisible,
         estChef: compte.estChef,
         mesSocietes: compte.mesSocietes,
         dossierActifId,
@@ -237,6 +238,7 @@ async function afficher(chemin: string, modules?: EtatDesModules) {
 beforeEach(() => {
   localStorage.clear()
   compte.role = 'cabinet'
+  compte.superAdminIllisible = false
   compte.mesSocietes = []
   compte.dossierActifId = null
   gestes.partis = []
@@ -257,6 +259,19 @@ beforeEach(() => {
   faux.ouvertures = {}
   faux.ouverturesDemandees = []
   faux.lecturesAcces = 0
+})
+
+// COUP-Q4 (A), 14/12/2026 : le rôle de super-administrateur illisible se dit d'une ligne, au cabinet seulement.
+describe('La coque — le rôle de super-administrateur illisible', () => {
+  it('se dit d’une ligne quand la lecture a échoué, et se tait sinon', async () => {
+    compte.superAdminIllisible = true
+    await afficher('/dossiers')
+    expect(screen.getByText(/Le rôle de super-administrateur de ce compte n’a pas pu être lu : rechargez la page/)).toBeTruthy()
+    cleanup()
+    compte.superAdminIllisible = false
+    await afficher('/dossiers')
+    expect(screen.queryByText(/Le rôle de super-administrateur de ce compte/)).toBeNull()
+  })
 })
 
 describe('Barre latérale — le dossier ouvert et ses écrans', () => {

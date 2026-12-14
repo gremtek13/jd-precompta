@@ -114,7 +114,7 @@ export default function Layout() {
 }
 
 function Coque() {
-  const { session, role, isSuperAdmin, estChef, mesSocietes, dossierActifId, setDossierActifId, signOut } = useAuth()
+  const { session, role, isSuperAdmin, superAdminIllisible, estChef, mesSocietes, dossierActifId, setDossierActifId, signOut } = useAuth()
   // LES MODULES DU CABINET (conception 56, OPT3) : une entrée d'un module fermé ne s'affiche pas, comme sa route (App.tsx) ;
   // les cases de l'accès, masquées par leur module, avant les prédicats d'hier. Le drapeau baissé : tout ouvert, sans lecture.
   const modules = useModulesOuverts()
@@ -564,6 +564,12 @@ function Coque() {
                 {mesSocietes.map((s) => <option key={s.id} value={s.id}>{s.nom}</option>)}
               </select>
             </div>
+          )}
+          {/* Le rôle de super-administrateur illisible après deux lectures (COUP-Q4 (A)) : la page des cabinets manque, la ligne le dit. */}
+          {role === 'cabinet' && superAdminIllisible && (
+            <p className="error-text" role="status">
+              Le rôle de super-administrateur de ce compte n’a pas pu être lu : rechargez la page si celle des cabinets vous manque.
+            </p>
           )}
           {/* Les options du cabinet illisibles : le socle seul s'affiche, et cette ligne le dit (conception 56, § 2.3). */}
           {/* Au client, à ses mots : « le socle » et « les options du cabinet » sont ceux de l'éditeur (relecture adverse du 12/12/2026). */}

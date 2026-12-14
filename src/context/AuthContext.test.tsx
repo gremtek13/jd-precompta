@@ -32,6 +32,9 @@ const faux = vi.hoisted(() => ({
   acces: [] as Record<string, unknown>[],
   erreurAcces: null as null | { message: string },
   lecturesAcces: [] as { colonnes: string; filtre: string }[],
+  // Les réponses d'`is_super_admin`, une par appel (COUP-Q4) ; vide : « non », sans erreur.
+  reponsesSuperAdmin: [] as { data: unknown; error: unknown }[],
+  appelsSuperAdmin: 0,
 }))
 
 // L'ÉTAT D'AVANT LA CASE « COMPTES » (étape C4a, en production depuis le 07/11/2026) : ce fichier joue la lecture des accès
@@ -108,7 +111,10 @@ vi.mock('../lib/supabase', async () => {
         })
         return chaine
       },
-      rpc: () => Promise.resolve({ data: false, error: null }),
+      rpc: () => {
+        faux.appelsSuperAdmin++
+        return Promise.resolve(faux.reponsesSuperAdmin.shift() ?? { data: false, error: null })
+      },
     },
   }
 })
@@ -172,6 +178,8 @@ beforeEach(() => {
   faux.acces = []
   faux.erreurAcces = null
   faux.lecturesAcces = []
+  faux.reponsesSuperAdmin = []
+  faux.appelsSuperAdmin = 0
   faux.sessionInitiale = session('u1', 'membre@cabinet.fr')
   montages.n = 0
   rendus.length = 0
@@ -615,5 +623,35 @@ describe('AuthProvider — un stockage du navigateur qui lève', () => {
       lire.mockRestore()
       ecrire.mockRestore()
     }
+  })
+})
+
+// COUP-Q4 (A), 14/12/2026 : le rôle de super-administrateur illisible se relit une fois, puis se dit.
+describe('AuthProvider — le rôle de super-administrateur illisible', () => {
+  function SondeSuperAdmin() {
+    const { loading, isSuperAdmin, superAdminIllisible } = useAuth()
+    if (loading) return <p>Chargement…</p>
+    return <p>{`Super : ${isSuperAdmin ? 'oui' : 'non'} | illisible : ${superAdminIllisible ? 'oui' : 'non'}`}</p>
+  }
+  const coupure = { data: null, error: { message: 'TypeError: Load failed' } }
+
+  it('une lecture ratée se refait une fois : réussie, rien ne se dit', async () => {
+    faux.reponsesSuperAdmin = [coupure, { data: true, error: null }]
+    render(<AuthProvider><SondeSuperAdmin /></AuthProvider>)
+    expect(await screen.findByText('Super : oui | illisible : non')).toBeTruthy()
+    expect(faux.appelsSuperAdmin).toBe(2)
+  })
+
+  it('deux lectures ratées : le compte n’est pas super-administrateur faute de savoir, et c’est dit', async () => {
+    faux.reponsesSuperAdmin = [coupure, coupure]
+    render(<AuthProvider><SondeSuperAdmin /></AuthProvider>)
+    expect(await screen.findByText('Super : non | illisible : oui')).toBeTruthy()
+    expect(faux.appelsSuperAdmin).toBe(2)
+  })
+
+  it('une lecture réussie d’emblée : une seule lecture', async () => {
+    render(<AuthProvider><SondeSuperAdmin /></AuthProvider>)
+    expect(await screen.findByText('Super : non | illisible : non')).toBeTruthy()
+    expect(faux.appelsSuperAdmin).toBe(1)
   })
 })
