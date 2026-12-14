@@ -289,6 +289,47 @@ describe('l’association des paiements de l’assurance maladie, dans l’ongle
     expect((await screen.findByRole('button', { name: 'Associer les concordances (1)' }) as HTMLButtonElement).disabled).toBe(false)
   })
 
+  // BANQ-VERROU-Q1 (A), BANQUE-AMVERROU-Q1 (A) : l'association passe sous le verrou unique du relevé. Une association et un autre
+  // geste de la fiche lancés dans le même act : un seul part ; le relevé est relu après l'association, réussie ou non.
+  it('sous le verrou unique : « Associer » puis « Ne pas comptabiliser » dans le même act, seule l’association part', async () => {
+    const alertes = vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('VIR CPAM 0012345678260303')
+    const associer = await within(volet()).findByRole('button', { name: 'Associer' })
+    const ignorer = within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' })
+    act(() => { associer.click(); ignorer.click() })
+    await waitFor(() => expect(appels('associer_paiements_assurance_maladie')).toHaveLength(1))
+    // « Ne pas comptabiliser » n'a rien tenté : l'écriture du faux l'aurait dite refusée par une alerte.
+    expect(alertes).not.toHaveBeenCalled()
+  })
+
+  it('sous le verrou unique : un autre geste en cours retient l’association, qui ne part pas', async () => {
+    vi.spyOn(window, 'alert').mockImplementation(() => {})
+    rendre()
+    await ouvrir('VIR CPAM 0012345678260303')
+    const associer = await within(volet()).findByRole('button', { name: 'Associer' })
+    const ignorer = within(volet()).getByRole('button', { name: 'Ne pas comptabiliser' })
+    await act(async () => { ignorer.click(); associer.click() })
+    expect(appels('associer_paiements_assurance_maladie')).toEqual([])
+  })
+
+  for (const issue of ['réussie', 'refusée'] as const) {
+    it(`le relevé est relu après une association ${issue}, avant que le verrou ne se relâche`, async () => {
+      poser({ releve: [CREDIT, mouvement({ id: 'm2', date: '2026-03-20', montant: 50, libelle: 'VIR CPAM 0012345678260319' })] })
+      rendre()
+      const lot = await screen.findByRole('button', { name: 'Associer les concordances (1)' })
+      await act(async () => { lot.click() })
+      if (issue === 'refusée') faux.erreurRpc = { message: 'Ce crédit est déjà associé.', code: 'P0001' }
+      const releveAvant = faux.tables.filter((t) => t === 'lignes_bancaires').length
+      const paiementsAvant = faux.tables.filter((t) => t === 'paiements_assurance_maladie').length
+      await act(async () => { screen.getByRole('button', { name: 'Associer ce crédit' }).click() })
+      await waitFor(() => expect(faux.tables.filter((t) => t === 'lignes_bancaires').length).toBeGreaterThan(releveAvant))
+      expect(faux.tables.filter((t) => t === 'paiements_assurance_maladie').length).toBeGreaterThan(paiementsAvant)
+      if (issue === 'refusée') expect(sans(document.body.textContent)).toContain('Ce crédit est déjà associé.')
+      expect((await screen.findByRole('button', { name: 'Associer les concordances (1)' }) as HTMLButtonElement).disabled).toBe(false)
+    })
+  }
+
   it('un crédit associé : ce qu’il justifie, qu’il reste classable, et « Défaire » sur une confirmation qui nomme ce qui part', async () => {
     poser({ associations: [association({ id: 'a1', paiement_id: 'p1', ligne_bancaire_id: 'm1' })] })
     rendre()

@@ -876,6 +876,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // temps que la relecture revienne, et un second clic referait le rapprochement.
   const ecritureEnCours = useRef(false)
   const [actionMouvementEnCours, setActionMouvementEnCours] = useState(false)
+  // Le reflet à l'écran du verrou unique, quelle que soit l'écriture qui le tient : la section des paiements de l'assurance
+  // maladie se dit occupée pendant toute écriture du relevé (BANQ-VERROU-Q1 (A)).
+  const [ecritureDuReleveEnCours, setEcritureDuReleveEnCours] = useState(false)
 
   // `ecrire` rend `true` quand il a écrit quelque chose, OU quand la base a refusé — c'est alors seulement qu'on relit le
   // relevé. Un refus de la base dit le plus souvent une fiche en retard (le mouvement changé ou supprimé depuis un autre
@@ -889,6 +892,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
     marquer(true)
+    setEcritureDuReleveEnCours(true)
     try {
       if (await ecrire()) await load()
     } catch (err) {
@@ -897,6 +901,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     } finally {
       ecritureEnCours.current = false
       marquer(false)
+      setEcritureDuReleveEnCours(false)
     }
   }
 
@@ -927,36 +932,36 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // Un refus de la base est dit ET suivi d'une relecture : le plus probable est une fiche en retard (la proposition déjà
   // retirée par le client entre-temps), et la relecture la remet d'aplomb.
   // ASSOCIER ET DÉFAIRE UN PAIEMENT DE L'ASSURANCE MALADIE (NOE5b) : le cabinet seul, par les deux fonctions de la base, tout
-  // ou rien, sous un verrou à eux relâché APRÈS la relecture des associations. Un groupe de la fiche, ou le lot de la section
-  // — le même appel : le i-ème paiement au i-ème mouvement. Le refus de la base se dit sous ses mots, puis on relit : le plus
-  // probable est une fiche en retard.
-  const associationAssuranceMaladieEnCours = useRef(false)
+  // ou rien. Un groupe de la fiche, ou le lot de la section — le même appel : le i-ème paiement au i-ème mouvement. Le refus
+  // de la base se dit sous ses mots, puis on relit : le plus probable est une fiche en retard.
+  // SOUS LE VERROU UNIQUE DU RELEVÉ (BANQ-VERROU-Q1 (A), BANQUE-AMVERROU-Q1 (A), 12/12/2026) : ils tenaient un verrou à eux, et
+  // une association lancée au même instant qu'un « Affecter » sur le même crédit partaient toutes deux ; après elle, seuls les
+  // paiements étaient relus, jamais le relevé. Désormais `sousVerrou`, comme toute écriture de l'onglet : les associations PUIS
+  // le relevé relus, après un succès comme après un refus ou une coupure, avant que le verrou ne se relâche.
   const [associationAssuranceMaladieOccupee, setAssociationAssuranceMaladieOccupee] = useState(false)
   const [erreurAssuranceMaladie, setErreurAssuranceMaladie] = useState<string | null>(null)
   const [messageAssuranceMaladie, setMessageAssuranceMaladie] = useState<string | null>(null)
 
   async function ecrireAssuranceMaladie(fonction: string, parametres: Record<string, unknown>, repli: string, apres: string, peutEtre: string) {
-    if (associationAssuranceMaladieEnCours.current) return
-    associationAssuranceMaladieEnCours.current = true
-    setAssociationAssuranceMaladieOccupee(true)
+    if (ecritureEnCours.current) return
     setErreurAssuranceMaladie(null)
     setMessageAssuranceMaladie(null)
-    try {
-      const { error } = await supabase.rpc(fonction, parametres)
-      // Une connexion coupée n'est pas un échec : la base a pu écrire sans que sa réponse revienne (le lot entier, ou rien : un
-      // seul appel). La phrase le dit, et la relecture qui suit montre ce qu'il en est ; un second geste ne part pas sur la fiche
-      // d'avant (relecture adverse, 12/12/2026).
-      if (error) setErreurAssuranceMaladie(gesteDuCabinetCoupe(error, peutEtre) ?? messageErreur(error, repli))
-      else setMessageAssuranceMaladie(apres)
-    } catch (e) {
-      setErreurAssuranceMaladie(gesteDuCabinetCoupe(e, peutEtre) ?? messageErreur(e, repli))
-    } finally {
-      // La relecture se fait aussi quand l'appel a levé : la fiche est remise d'aplomb avant que le verrou ne se relâche.
-      try { await paiementsAssuranceMaladie.relire() } finally {
-        associationAssuranceMaladieEnCours.current = false
-        setAssociationAssuranceMaladieOccupee(false)
+    await sousVerrou(setAssociationAssuranceMaladieOccupee, async () => {
+      try {
+        const { error } = await supabase.rpc(fonction, parametres)
+        // Une connexion coupée n'est pas un échec : la base a pu écrire sans que sa réponse revienne (le lot entier, ou rien :
+        // un seul appel). La phrase le dit, et la relecture qui suit montre ce qu'il en est ; un second geste ne part pas sur
+        // la fiche d'avant (relecture adverse, 12/12/2026).
+        if (error) setErreurAssuranceMaladie(gesteDuCabinetCoupe(error, peutEtre) ?? messageErreur(error, repli))
+        else setMessageAssuranceMaladie(apres)
+      } catch (e) {
+        setErreurAssuranceMaladie(gesteDuCabinetCoupe(e, peutEtre) ?? messageErreur(e, repli))
       }
-    }
+      // Les associations relues, puis le relevé (`sousVerrou`, sur ce `true`) : après un succès comme après un échec, la fiche
+      // et la section sont remises d'aplomb avant que le verrou ne se relâche.
+      await paiementsAssuranceMaladie.relire()
+      return true
+    })
   }
 
   function associerAssuranceMaladie(groupes: readonly GroupeAAssocier[]) {
@@ -2981,7 +2986,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
             changementDExercice={changementDExercice}
             recurrence={recurrenceDe(ligneOuverte)}
             navigation={navigationMouvement}
-            occupe={actionMouvementEnCours || rapprochementAuto || affectationLotEnCours}
+            occupe={actionMouvementEnCours || rapprochementAuto || affectationLotEnCours || associationAssuranceMaladieOccupee}
             onFermer={fermerMouvement}
             onRapprocher={(pieceId) => agirSurMouvement(() => rapprocher(ligneOuverte.id, pieceId))}
             onRapprocherCotisation={(cotisationId) => agirSurMouvement(() => rapprocherCotisation(ligneOuverte.id, cotisationId))}
@@ -3032,7 +3037,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               // de la fiche, et seul « Affecter » écrit. Sur les catégories lues en entier seulement.
               categorieHabituelle: categorieHabituelleDuCredit(ficheAssuranceMaladie, ligneOuverte, lignes,
                 loading || categoriesIncompletes !== null ? null : { lignes: categories, complete: true }),
-              occupe: associationAssuranceMaladieOccupee,
+              occupe: ecritureDuReleveEnCours,
               erreur: erreurAssuranceMaladie,
               onAssocier: (groupe) => associerAssuranceMaladie([groupe]),
               onDefaire: defaireAssuranceMaladie,
@@ -3073,7 +3078,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           classement des crédits ni au rapprochement des pièces. */}
       {estOuvert('assurance_maladie', modulesOuverts) && <PaiementsAssuranceMaladie espace="cabinet" dossierId={dossierId} codeNaf={codeNaf} partagee={paiementsAssuranceMaladie}>
         <AssociationDansLaSection
-          rapprochement={rapprochementAssuranceMaladie} occupe={associationAssuranceMaladieOccupee}
+          rapprochement={rapprochementAssuranceMaladie} occupe={ecritureDuReleveEnCours}
           erreur={erreurAssuranceMaladie} message={messageAssuranceMaladie} onAssocierLeLot={associerAssuranceMaladie}
         />
       </PaiementsAssuranceMaladie>}
