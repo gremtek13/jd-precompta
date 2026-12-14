@@ -60350,3 +60350,18 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   copie portée à 320 : l'essai de la 47 juste (26 contrôles, 15 mutations sur 15), `articles`, `contacts`, `importContacts` et quatre
   autres justes, `rls.sql` 0 en faute et 219 sur 219 ; 48, 51, 52 et 53 justes seules et en chaîne ; le retour de la 47 rend 319.
 - Non rejoué en production : aucun essai, ni `rls.sql`.
+
+### 14/12/2026 — LA 51 ET LA 53 EN PRODUCTION (321, 322)
+
+- Appliquées par l'outil sur l'accord du cabinet (MAILPLAFOND-migration (A), EXTRACTPAGES-migration (A), EXTRACTPAGES-Q2 (A)) :
+  `envois_reserves_et_issue_inconnue` (20261214161347, md5 1a66e2b8…) et `pages_lues_a_la_reception` (20261214161447, md5 90de6ffb…),
+  l'historique égal aux fichiers.
+- Les deux constantes levées dans les trois fonctions et leurs jumelles ; l'état d'avant reste joué (la source servie mutée,
+  `envoisReservesBaissees`, `pagesLuesBaissees`) ; un test joue l'ordre des déploiements : `extract-piece` levée avant `receive-email`
+  refuse en 400 chaque lecture de la réception, et la photo d'un bordereau se stocke. RGPD.md § 5 et PLAN_DE_REPRISE.md § 2 complétés.
+- Contrôles : dérive 322 `d2219c2a…`, socle 87, inventaire 4 277 `c57d429e…`, `signature.sql` égal sur ses neuf familles, relevés en
+  production en lecture seule ; les advisors comptent quinze tables sans policy, les deux neuves comprises. Sur une copie portée à 322 :
+  les deux essais justes, `rls.sql` 0 en faute et 223 mutations sur 223 (blocs ER et PJ joués), `restauration.sql` identique ; 48 et 52
+  justes seules et en chaîne ; les retours rendent 320.
+- Non rejoué en production : aucun essai, ni `rls.sql`. Les fonctions ne sont éprouvées que dans le harnais HTTP, sans Resend ni
+  Textract réels.
