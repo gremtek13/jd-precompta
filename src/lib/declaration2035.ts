@@ -407,7 +407,20 @@ export interface PartCsgNonDeductible {
 // Ce qui décide vraiment : la forme par complément tient PAR CONSTRUCTION, sans dépendre de cette
 // coïncidence ni du jour où l'un des deux taux changera (ils bougent d'une année sur l'autre).
 export function partCsgNonDeductible(cotisations: readonly CotisationComptee[], annee: number): PartCsgNonDeductible | null {
-  const deLAnnee = cotisations.filter((c) => anneeDe(c.date) === annee)
+  return partCsgDesCotisations(cotisations.filter((c) => anneeDe(c.date) === annee))
+}
+
+// LA MÊME PART, SUR UNE PÉRIODE (COTIS-CSG-Q1 (A), réponse du cabinet du 14/12/2026) : la situation intermédiaire, version « à
+// ce jour » de la 2035, ne déduit plus la CSG-CRDS en entier — sa part déductible seule (CGI, art. 154 quinquies, I ; notice
+// 2035-NOT-SD 2026, ligne 14, case BV), calculée par la même fonction sur les cotisations comptées dans la période, bornes
+// comprises. Sur l'année civile entière, le chiffre de la 2035 au centime.
+export function partCsgNonDeductibleDeLaPeriode(
+  cotisations: readonly CotisationComptee[], periodeDebut: string, periodeFin: string,
+): PartCsgNonDeductible | null {
+  return partCsgDesCotisations(cotisations.filter((c) => c.date >= periodeDebut && c.date <= periodeFin))
+}
+
+function partCsgDesCotisations(deLAnnee: readonly CotisationComptee[]): PartCsgNonDeductible | null {
   if (deLAnnee.length === 0) return null
 
   const ventilees = deLAnnee.filter((c) => c.csgCrds != null)

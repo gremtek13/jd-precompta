@@ -7,7 +7,7 @@ import { partDansLaPeriode, rattachements, type PaiementsDesPieces } from './rat
 import type { CotisationComptee } from './cotisationRapprochee'
 import type { Categorie, Immobilisation, ModeComptable, Piece } from './types'
 import {
-  POSTE_AUTRES_IMPOTS, POSTE_VENTES_FACTUREES, categorieDesFraisBancaires, type EcrituresDesVentesDeLa2035, type FraisSansPoste,
+  POSTE_AUTRES_IMPOTS, POSTE_CSG_DEDUCTIBLE, POSTE_VENTES_FACTUREES, categorieDesFraisBancaires, partCsgNonDeductibleDeLaPeriode, type EcrituresDesVentesDeLa2035, type FraisSansPoste,
 } from './declaration2035'
 import { fraisDesMouvements } from './ecrituresVentesFacturees'
 import type { PlanComptable } from './planComptable'
@@ -297,11 +297,18 @@ export function calculerSituationIntermediaire(
   // En centimes entiers, comme la 2035 ; et un total NÉGATIF (un remboursement de l'Urssaf plus fort que les appels de la
   // période) se garde, comme la 2035 garde la ligne 25 négative : il se jetait, et le remboursement sortait du résultat
   // (relecture adverse du 12/12/2026).
+  //
+  // ET LA CSG-CRDS SORT DES COTISATIONS, COMME DANS LA 2035 (COTIS-CSG-Q1 (A), réponse du cabinet du 14/12/2026). La 2035 porte
+  // chaque échéance à la ligne 25 sa CSG-CRDS en moins, puis la part DÉDUCTIBLE de la CSG-CRDS de l'année en BV (ligne 14,
+  // « CSG déductible ») : la part non déductible (2,9 points sur 9,7) ne réduit pas le résultat (CGI, art. 154 quinquies, I).
+  // Cet état la déduisait en entier, un résultat plus bas que la 2035 d'autant, sur un document remis à une banque. Désormais le
+  // même calcul (`partCsgNonDeductibleDeLaPeriode`, lib/declaration2035.ts) sur les échéances de la période ; une échéance sans
+  // CSG-CRDS saisie reste entière aux cotisations, comme dans la 2035, qui ne devine aucun taux.
   const centimesCotisations = cotisations.reduce((sum, c) => {
     if (c.date < periodeDebut || c.date > periodeFin) return sum
     const impots = Math.round((c.autresImpots ?? 0) * 100)
     centimesAutresImpots += impots
-    return sum + Math.round(c.montant * 100) - impots
+    return sum + Math.round(c.montant * 100) - Math.round((c.csgCrds ?? 0) * 100) - impots
   }, 0)
   // De même ajoutées : une ligne d'écriture libre sous le poste des cotisations (EL4-Q1) s'y additionne, comme dans la 2035.
   if (centimesCotisations !== 0) {
@@ -309,6 +316,11 @@ export function calculerSituationIntermediaire(
   }
   if (centimesAutresImpots !== 0) {
     totauxParPoste.set(POSTE_AUTRES_IMPOTS, (totauxParPoste.get(POSTE_AUTRES_IMPOTS) ?? 0) - centimesAutresImpots / 100)
+  }
+  const csg = partCsgNonDeductibleDeLaPeriode(cotisations, periodeDebut, periodeFin)
+  if (csg && csg.csgDeductible !== 0) {
+    totauxParPoste.set(POSTE_CSG_DEDUCTIBLE,
+      (totauxParPoste.get(POSTE_CSG_DEDUCTIBLE) ?? 0) - Math.round(csg.csgDeductible * 100) / 100)
   }
 
   const entries = [...totauxParPoste.entries()].sort((a, b) => b[1] - a[1])
