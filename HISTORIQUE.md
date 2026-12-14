@@ -60339,3 +60339,14 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   rendent 319, ceux des 50 et 49 rendent 317.
 - Non rejoué en production : aucun essai, ni `rls.sql`. Restent accordées, à appliquer : 47, 51, 53 par l'outil, 52 après son écran,
   48 collée par le cabinet.
+
+### 14/12/2026 — LA 47 EN PRODUCTION (320)
+
+- Appliquée par l'outil sur l'accord du cabinet (VERSART-migration (A)) : `version_lue_des_articles_et_des_contacts`, version
+  20261214153014, md5 d4433253…, l'historique égal au fichier ; corps en base 03e8169f… et 9564853….
+- `VERSION_LUE_DES_FICHES_PREVUE` levé : les écrans des articles et des clients, dans les deux espaces, donnent `version_lue` et
+  relisent la fiche sur le refus ; l'import des contacts ne porte pas la clé. Aucune Edge Function à redéployer.
+- Contrôles : dérive 320 `9df4a93d…`, socle 87, inventaire 4 253, `signature.sql` égal, relevés en production en lecture seule. Sur une
+  copie portée à 320 : l'essai de la 47 juste (26 contrôles, 15 mutations sur 15), `articles`, `contacts`, `importContacts` et quatre
+  autres justes, `rls.sql` 0 en faute et 219 sur 219 ; 48, 51, 52 et 53 justes seules et en chaîne ; le retour de la 47 rend 319.
+- Non rejoué en production : aucun essai, ni `rls.sql`.
