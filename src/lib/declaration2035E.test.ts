@@ -184,6 +184,14 @@ describe('les lignes, depuis la 2035 déposée', () => {
     expect(a.lignes.get('AJ')).toBe(179_200)
   })
 
+  it('arrondit une variation de stock négative comme sa valeur absolue, 0,50 € compté pour 1 (2035-ARRONDI-Q2)', () => {
+    // EK −300,50 € → −301 (avant : −300, `Math.round` arrondissant −x,50 vers zéro) ; −300,49 € → −300 ; −300,51 € → −301.
+    expect(annexe(INFIRMIERE, { saisies: { variationDeStock: -300.5 } }).lignes.get('EK')).toBe(-301)
+    expect(annexe(INFIRMIERE, { saisies: { variationDeStock: -300.49 } }).lignes.get('EK')).toBe(-300)
+    expect(annexe(INFIRMIERE, { saisies: { variationDeStock: -300.51 } }).lignes.get('EK')).toBe(-301)
+    expect(annexe(INFIRMIERE, { saisies: { variationDeStock: 300.5 } }).lignes.get('EK')).toBe(301)
+  })
+
   it('retire le forfait kilométrique à l’euro, et garde les autres frais de déplacement', () => {
     // BJ 4 000,40 € s'imprime 4 000 ; le forfait 2 660,49 € s'arrondit à 2 660 : EO = 4 000 − 2 660 = 1 340.
     const a = annexe({ AD: 160_000, BJ: 4_000 }, { cases: { AD: 160_000, BJ: 4_000.4 }, forfait: 2_660.49 })

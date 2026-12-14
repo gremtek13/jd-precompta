@@ -1,3 +1,4 @@
+import { arrondiFiscalALEuro } from './arrondiFiscal'
 import { CASES_2035 } from './cases2035'
 
 // Géométrie du remplissage de la 2035 : où écrire quoi sur le formulaire officiel, à partir de ce
@@ -101,7 +102,8 @@ export function ancragesDesCodes(pages: PageFormulaire[], codes: ReadonlySet<str
   return ancrages
 }
 
-// Montant tel qu'il s'écrit sur le formulaire : entier (« ne pas porter les centimes »), séparateur
+// Montant tel qu'il s'écrit sur le formulaire : entier (« ne pas porter les centimes », à l'euro le plus proche, un négatif
+// comme sa valeur absolue, lib/arrondiFiscal.ts), séparateur
 // de milliers par espace ORDINAIRE.
 //
 // Le piège vient d'Intl : `new Intl.NumberFormat('fr-FR')` sépare les milliers par une espace fine
@@ -109,7 +111,7 @@ export function ancragesDesCodes(pages: PageFormulaire[], codes: ReadonlySet<str
 // représenter ce caractère — la génération plante sur le premier montant à quatre chiffres, donc sur
 // à peu près toute déclaration réelle. Découvert en générant, pas en relisant le code.
 export function formaterMontant(montant: number): string {
-  const entier = Math.round(montant)
+  const entier = arrondiFiscalALEuro(montant)
   const signe = entier < 0 ? '-' : ''
   const chiffres = String(Math.abs(entier)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ')
   return signe + chiffres

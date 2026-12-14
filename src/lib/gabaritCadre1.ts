@@ -2,6 +2,7 @@ import { TAILLE_MONTANT, formaterMontant } from './gabarit2035'
 import type { FragmentTexte, Inscription, PageFormulaire } from './gabarit2035'
 import { casesACocher } from './casesDeduites2035'
 import type { Cadre1ARemplir } from './casesDeduites2035'
+import { arrondiFiscalALEuro } from './arrondiFiscal'
 
 // OÙ S'ÉCRIVENT LES CASES DÉDUITES DU CADRE 1 DE LA 2035-A (lib/casesDeduites2035.ts ; conception 66, § 9). Module pur : il
 // reçoit la page lue par pdf.js et rend des inscriptions, que remplir2035.ts dessine.
@@ -116,7 +117,7 @@ export function planDuCadre1(
   }
 
   const da = cadre.montantDesImmobilisations
-  if (da !== null && Math.round(da) !== 0) {
+  if (da !== null && arrondiFiscalALEuro(da) !== 0) {
     const c = caseDuCode(page, 'DA')
     if (!c || c.droite - c.gauche < CELLULE_DE_MONTANT_MIN) codesSansAncrage.push('DA')
     else {

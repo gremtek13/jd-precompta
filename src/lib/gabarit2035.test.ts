@@ -38,6 +38,9 @@ describe('formaterMontant', () => {
 
   it('garde le signe d’un montant négatif', () => {
     expect(formaterMontant(-1500)).toBe('-1 500')
+    // 2035-ARRONDI-Q2 : −1 234,50 € s'imprime −1 235, comme sa valeur absolue ; −0,49 € s'imprime 0, jamais « -0 ».
+    expect(formaterMontant(-1234.5)).toBe('-1 235')
+    expect(formaterMontant(-0.49)).toBe('0')
   })
 
   it('n’ajoute pas de séparateur en dessous de mille', () => {

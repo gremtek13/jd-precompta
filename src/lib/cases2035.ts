@@ -9,6 +9,7 @@ import { reintegrationDeCC } from './vehiculesAuReelDeLa2035'
 import { CODES_SAISISSABLES_2035, DONT_DE_CL_RENDUS_AU_REVENU_BRUT_SOCIAL, SAISIES_2035_EXPORTEES } from './saisies2035'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 import type { Saisie2035 } from './saisies2035'
+import { arrondiFiscalALEuro } from './arrondiFiscal'
 
 // Rattachement des postes du moteur (voir declaration2035.ts) aux cases du formulaire officiel.
 //
@@ -953,7 +954,9 @@ export function partDeBKSansNature(valeurs: ReadonlyMap<string, number>): number
   return Math.max(0, c('BK') - c('BT') - c('BZ') - c('BU')) / 100
 }
 
-// « Ne pas porter les centimes », dit le formulaire. Arrondir chaque case indépendamment casserait
+// « Ne pas porter les centimes », dit le formulaire. Chaque case à l'euro le plus proche, 0,50 € compté pour 1, un montant
+// négatif comme sa valeur absolue (−12,50 € pour −13 €) : la règle de la 2033 et du BOFiP (lib/arrondiFiscal.ts,
+// 2035-ARRONDI-Q2 (A)), la notice de la 2035 n'en disant aucune. Arrondir chaque case indépendamment casserait
 // l'addition imprimée (les totaux ne tomberaient plus juste à l'euro près) : on arrondit donc les
 // cases alimentées, puis on RECALCULE les totaux à partir des valeurs arrondies. Un formulaire dont
 // les colonnes ne s'additionnent pas est un formulaire qu'on se fait renvoyer.
@@ -971,7 +974,7 @@ export function arrondirPourFormulaire(valeurs: Map<string, number>, annee: numb
   const arrondies = new Map<string, number>()
   for (const c of CASES_2035) {
     if (c.calculee) continue
-    arrondies.set(c.code, Math.round(valeurs.get(c.code) ?? 0))
+    arrondies.set(c.code, arrondiFiscalALEuro(valeurs.get(c.code) ?? 0))
   }
   ajusterLesDontArrondis(valeurs, arrondies)
   calculerLesCasesCalculees(arrondies, annee)
