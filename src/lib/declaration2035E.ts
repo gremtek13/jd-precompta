@@ -1,3 +1,4 @@
+import { arrondiFiscalALEuro } from './arrondiFiscal'
 import { POSTE_INDEMNITES_KM } from './declaration2035'
 
 // L'ANNEXE 2035-E : la valeur ajoutée produite au cours de l'exercice, qui sert à la CVAE (ligne 48 de la feuille de
@@ -156,7 +157,7 @@ export function chiffreDAffaires2035E(cases: ReadonlyMap<string, number>): numbe
 }
 
 export function calculer2035E(entree: Entree2035E): Annexe2035E {
-  const v = (code: string) => Math.round(entree.formulaire.get(code) ?? 0)
+  const v = (code: string) => arrondiFiscalALEuro(entree.formulaire.get(code) ?? 0)
   const s = entree.saisies
   const incoherences: Incoherence2035E[] = []
 
@@ -168,25 +169,25 @@ export function calculer2035E(entree: Entree2035E): Annexe2035E {
   lignes.set('EF', v('AD') - v('BW'))
   lignes.set('EG', v('AF'))
   lignes.set('EH', 0)
-  lignes.set('EN', Math.round(s.plusValues))
+  lignes.set('EN', arrondiFiscalALEuro(s.plusValues))
 
   // B. Dépenses : les seules lignes de la 2035 que la notice énumère — achats, stocks, travaux, fournitures et services
   // extérieurs, loyers et locations, transports et déplacements, frais divers de gestion [N, p. 11 ; B, § 290]. Ni les
   // salaires et charges sociales (BB, BC), ni les impôts (BD, JY, BS), ni la CSG et les charges personnelles (BV, BK), ni
   // les frais financiers et pertes (BN, BP), ni les amortissements (CH) : la valeur ajoutée les comprend.
-  const forfait = Math.round(entree.forfaitKilometrique)
+  const forfait = arrondiFiscalALEuro(entree.forfaitKilometrique)
   const loyersEtLocations = v('BF') + v('BG') - v('BW')
-  const loyersDeductibles = Math.round(s.loyersDeductibles)
+  const loyersDeductibles = arrondiFiscalALEuro(s.loyersDeductibles)
   lignes.set('EJ', v('BA'))
-  lignes.set('EK', Math.round(s.variationDeStock))
+  lignes.set('EK', arrondiFiscalALEuro(s.variationDeStock))
   lignes.set('EL', v('BH'))
   lignes.set('EM', loyersDeductibles)
   lignes.set('EO', v('BJ') - forfait)
   lignes.set('EP', v('BM'))
   lignes.set('EQ', 0)
-  lignes.set('ER', Math.round(s.taxesSurLeChiffreDAffaires))
-  lignes.set('EU', Math.round(s.dotationsBiensMisADisposition))
-  lignes.set('EV', Math.round(s.moinsValues))
+  lignes.set('ER', arrondiFiscalALEuro(s.taxesSurLeChiffreDAffaires))
+  lignes.set('EU', arrondiFiscalALEuro(s.dotationsBiensMisADisposition))
+  lignes.set('EV', arrondiFiscalALEuro(s.moinsValues))
 
   // Une saisie qui dépasse ce que la 2035 porte, ou une ligne de dépense qui passe sous zéro, ne se corrige pas en
   // silence : elle se dit, comme une case négative de la 2035 (lib/cases2035.ts, `casesNegatives`).

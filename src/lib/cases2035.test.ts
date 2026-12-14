@@ -436,6 +436,14 @@ describe('arrondi à l’euro — le formulaire doit s’additionner', () => {
     expect(arrondies.get('BA')).toBe(1235)
     expect(arrondies.get('CA')).toBe(8765)
   })
+  it('arrondit une case négative comme sa valeur absolue, 0,50 € compté pour 1 (2035-ARRONDI-Q2)', () => {
+    // Avant : `Math.round(-12.5)` imprimait −12, quand la 2033 imprime −13.
+    const arrondies = arrondirPourFormulaire(new Map<string, number>([['BA', -12.5], ['BF', 3.5], ['BN', -0.49]]), 2025)
+    expect(arrondies.get('BA')).toBe(-13)
+    expect(arrondies.get('BF')).toBe(4)
+    expect(Object.is(arrondies.get('BN'), 0)).toBe(true)
+    expect(arrondies.get('BR')).toBe(-9)
+  })
 })
 
 describe('bout en bout depuis les pièces', () => {

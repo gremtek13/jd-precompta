@@ -1,6 +1,7 @@
 import type { BilanDeLExercice } from './bilan'
 import type { ModeleComptable } from './engagement'
 import { formatMoney } from './format'
+import { arrondiFiscalDesCentimes } from './arrondiFiscal'
 
 // LE COMPTE DE RÉSULTAT DU 2033-B-SD, CADRE A — ligne 37 de la feuille de route, lot LIA1 (docs/conceptions/37-liasse-2033.md,
 // § 3.1). Un module PUR : aucune base, aucun écran, aucun drapeau. La liasse d'un dossier en ENGAGEMENT se lit dans ses
@@ -146,9 +147,7 @@ export function appliquerLesFormules(
 
 /** L'arrondi fiscal à l'euro le plus proche, 0,50 € compté pour 1 [N], un négatif comme sa valeur absolue. Centimes → euros. */
 export function arrondirALEuro(centimes: number): number {
-  if (!Number.isInteger(centimes)) throw new Error(`Montant hors centimes entiers : ${centimes}`)
-  const euros = Math.floor((Math.abs(centimes) + 50) / 100)
-  return centimes < 0 && euros !== 0 ? -euros : euros
+  return arrondiFiscalDesCentimes(centimes)
 }
 
 /**
