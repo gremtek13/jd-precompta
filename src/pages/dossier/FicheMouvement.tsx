@@ -30,6 +30,7 @@ import {
 } from '../../lib/echeanceEmprunt'
 import { genererEcheancier, type Emprunt } from '../../lib/emprunts'
 import { formatDate, formatMoney } from '../../lib/format'
+import { accorder } from '../../lib/pluriel'
 import { DATE_DE_VALEUR_PREVUE } from '../../lib/dateDeValeur'
 import { MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import ModeDeReglementDuMouvement from '../../components/ModeDeReglementDuMouvement'
@@ -940,9 +941,15 @@ export default function FicheMouvement({
   const figeeDeMemeMontant = aTraiter && piecesFigees.size > 0
     ? candidatsPieces(ligne, justificatifsDuReleve.filter((p) => piecesFigees.has(p.id)), piecesRapprochees, exemplairesDesSources.sources)[0] ?? null
     : null
-  const echeancesCandidates = aTraiter && piecesCandidates.length === 0 && !proposeeParLEncaissement
+  // UNE PIÈCE ET UNE ÉCHÉANCE QUI CONVIENNENT TOUTES DEUX (RAPP2-Q1 (A), réponse du cabinet du 12/12/2026) : l'avis d'appel de
+  // l'Urssaf déposé en pièce, et la même échéance saisie dans Cotisations, du même montant et à la même date. La fiche proposait
+  // la pièce en tête et taisait l'échéance, moins prudente que les deux lots, qui ne tranchent plus (RAPP-Q1). Elle les montre
+  // « aussi bien », sans geste principal : l'opérateur choisit (`pieceEtEcheance`).
+  const echeancesEnFace = aTraiter && !proposeeParLEncaissement
     ? candidatsCotisations(ligne, cotisations, cotisationsRapprochees)
     : []
+  const pieceEtEcheance = piecesCandidates.length > 0 && echeancesEnFace.length > 0
+  const echeancesCandidates = piecesCandidates.length === 0 ? echeancesEnFace : []
   // Un prélèvement qui règle exactement une déclaration de TVA n'est pas « comme les précédents ignorés » : la TVA
   // payée s'écrit, et l'ignorer la laisserait au 445510.
   const recurrent = aTraiter && piecesCandidates.length === 0 && echeancesCandidates.length === 0 && declarationsExactes.length === 0
@@ -1334,6 +1341,8 @@ export default function FicheMouvement({
     // Rien à proposer : annuler, reclasser ou rapprocher, la base refuse tout (voir `figeePar`).
   } else if (proposeeParLEncaissement) {
     // L'exemplaire que l'encaissement propose (étape C6) s'associe dans sa section, en tête : aucun autre geste principal.
+  } else if (pieceEtEcheance) {
+    // Une pièce et une échéance conviennent aussi bien (RAPP2-Q1) : chacune s'associe dans sa section, aucune n'est promue.
   } else if (piecesCandidates.length === 1) {
     principal = (
       <button
@@ -1649,13 +1658,58 @@ export default function FicheMouvement({
             ))}
           </section>
         )}
-        {!proposeeParLEncaissement && piecesCandidates.length === 1 && (
+        {pieceEtEcheance && (
+          <section className="fiche-mouvement-section" data-egalite="piece-et-echeance">
+            <h3>
+              {`${accorder(piecesCandidates.length, 'pièce')} et ${accorder(echeancesEnFace.length, 'échéance')} de cotisation conviennent aussi bien`}
+            </h3>
+            <p className="fiche-mouvement-note">
+              Même montant, dates proches : l’avis d’appel déposé en pièce et l’échéance saisie dans Cotisations sont peut-être
+              le même paiement. Ouvrez le justificatif et l’échéance avant de choisir ; le rapprochement automatique laisse ce
+              mouvement de côté pour la même raison.
+            </p>
+            {piecesCandidates.map((p) => (
+              <CartePiece
+                key={p.id}
+                piece={p}
+                signaux={signauxPiece(p, ligne)}
+                action={(
+                  <button type="button" className="btn btn-outline btn-sm" disabled={occupe || piecesRetenues} onClick={() => onRapprocher(p.id)}>
+                    Associer cette pièce
+                  </button>
+                )}
+              />
+            ))}
+            {echeancesEnFace.map((c) => (
+              <Fragment key={c.id}>
+              <CarteCotisation
+                cotisation={c}
+                signaux={signauxCotisation(c, ligne)}
+                action={(
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    disabled={occupe || !!refusEcheance(c)}
+                    title={refusEcheance(c) ?? undefined}
+                    onClick={() => onRapprocherCotisation(c.id)}
+                  >
+                    Associer cette échéance
+                  </button>
+                )}
+              />
+              {refusEcheance(c) && <p className="fiche-mouvement-alerte">{refusEcheance(c)}</p>}
+              {avisDExerciceDit(c)}
+              </Fragment>
+            ))}
+          </section>
+        )}
+        {!proposeeParLEncaissement && !pieceEtEcheance && piecesCandidates.length === 1 && (
           <section className="fiche-mouvement-section">
             <h3>Pièce proposée</h3>
             <CartePiece piece={piecesCandidates[0]} signaux={signauxPiece(piecesCandidates[0], ligne)} />
           </section>
         )}
-        {!proposeeParLEncaissement && piecesCandidates.length > 1 && (
+        {!proposeeParLEncaissement && !pieceEtEcheance && piecesCandidates.length > 1 && (
           <section className="fiche-mouvement-section">
             <h3>{piecesCandidates.length} pièces conviennent aussi bien</h3>
             <p className="fiche-mouvement-note">
