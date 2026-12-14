@@ -1280,7 +1280,9 @@ describe('Clients — « Exporter la fiche »', () => {
     // « Le client » est le titulaire du dossier, seul : la fiche est celle d'un contact (les mots de la fenêtre de l'import).
     expect(phrase.textContent).toMatch(/pour que le client réponde à la personne qui lui demande ce qu’il garde sur elle/)
     expect(phrase.textContent).not.toMatch(/d’un client/)
-    expect(phrase.textContent).toMatch(/Les factures qui la nomment gardent leur copie et n’y sont pas\.$/)
+    expect(phrase.textContent).toMatch(/Les factures qui la nomment gardent leur copie et n’y sont pas\. /)
+    // CSV-FICHE-Q1 (A) : la fiche reste fidèle ; la phrase dit, avant le clic, qu'elle est faite pour l'import, pas pour un tableur.
+    expect(phrase.textContent).toMatch(/fait pour être relu par l’import des clients, pas pour un tableur/)
     // Au-dessus de la liste, et rattachée à chaque geste.
     expect(phrase.compareDocumentPosition(screen.getByRole('table', { name: 'Clients' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     for (const b of screen.getAllByRole('button', { name: 'Exporter la fiche' })) {
@@ -1294,7 +1296,8 @@ describe('Clients — « Exporter la fiche »', () => {
     expect(phrase).toBe(phraseDeLExportDeLaFiche('client'))
     expect(phrase).toMatch(/d’un de tes clients/)
     expect(phrase).toMatch(/te demande ce que tu gardes sur elle/)
-    expect(phrase).toMatch(/Tes factures qui la nomment gardent leur copie et n’y sont pas\.$/)
+    expect(phrase).toMatch(/Tes factures qui la nomment gardent leur copie et n’y sont pas\. /)
+    expect(phrase).toMatch(/pas pour un tableur/)
     expect(phrase).not.toMatch(/\ble client\b/i)
     expect(motsDuCabinet(phrase)).toEqual([])
     expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
