@@ -1,5 +1,5 @@
-// LE COMPTE D'UNE ÉQUIPE NE REÇOIT PAS D'ACCÈS CLIENT, EN BASE (ACCEQ, la migration préparée n° 46 :
-// supabase/preparees/20261212143000_acces_client_hors_de_l_equipe.sql, pas appliquée ; son essai :
+// LE COMPTE D'UNE ÉQUIPE NE REÇOIT PAS D'ACCÈS CLIENT, EN BASE (ACCEQ, la migration n° 46, en production depuis le 14/12/2026,
+// 315 : supabase/schema/20261214083443_acces_client_hors_de_l_equipe.sql ; son essai :
 // supabase/essais/accesClientHorsDeLEquipe.sql). Pur : la règle de la garde `garder_acces_hors_de_l_equipe()`, redite pour
 // qu'une Edge Function ou un écran qui écrit un accès la dise avant la base, et ses mots, confrontés au texte de la migration
 // par accesClientHorsDeLEquipe.test.ts.
@@ -10,9 +10,10 @@
 // d'un client entré dans l'équipe, 23Q2Q2-Q1). Une mise à jour qui ne touche ni au compte ni au dossier (les cases) passe.
 // `create-client-access` refuse déjà ce compte en 409, sous une phrase qui commence par les mêmes mots, avant toute écriture.
 
-/** Baissé tant que la migration n° 46 n'est pas en base ; levé dans le commit qui la range dans l'export. Rien ne s'en sert
- *  encore : la fonction refuse d'elle-même, et la base n'écrit qu'un refus de plus derrière elle. */
-export const ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU = false
+/** Levé le 14/12/2026, dans le commit qui range la migration n° 46 dans l'export (en base depuis le même jour, 315). Rien ne
+ *  s'en sert : la fonction refuse d'elle-même, et la base n'écrit qu'un refus de plus derrière elle. À baisser AVANT de coller
+ *  son retour (supabase/preparees/retour/20261212143100_retour_acces_client_hors_de_l_equipe.sql). */
+export const ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU = true
 
 /** Les mots de la garde, à la lettre (sans les doubles apostrophes du texte SQL). */
 export const REFUS_D_UN_COMPTE_D_EQUIPE =
