@@ -113,3 +113,19 @@ export function transmissionCourante(toutes: TransmissionFacture[], factureId: s
   const siennes = transmissionsDe(toutes, factureId)
   return siennes.find(estActive) ?? siennes[0] ?? null
 }
+
+/**
+ * LE « DÉTAIL » D'UNE TRANSMISSION SELON L'ESPACE (TRANSM-Q1 (A), réponse du cabinet du 14/12/2026). La colonne montre le texte
+ * que les fonctions ont enregistré au dépôt : il peut porter le message brut d'une plateforme, et celui de Super PDP vouvoie. Au
+ * cabinet, le texte tel quel ; au client, une phrase à ses mots dans la colonne, le texte enregistré en infobulle. Rien n'est
+ * réécrit en base ni dans les fonctions : une règle d'écran.
+ */
+export const DETAIL_DE_LA_TRANSMISSION_AU_CLIENT = 'Message de la plateforme, en infobulle.'
+
+export function detailDeLaTransmission(
+  espace: 'cabinet' | 'client', t: Pick<TransmissionFacture, 'detail'>,
+): { texte: string; infobulle: string | undefined } {
+  const detail = t.detail?.trim() ? t.detail : null
+  if (detail === null) return { texte: '—', infobulle: undefined }
+  return espace === 'cabinet' ? { texte: detail, infobulle: undefined } : { texte: DETAIL_DE_LA_TRANSMISSION_AU_CLIENT, infobulle: detail }
+}

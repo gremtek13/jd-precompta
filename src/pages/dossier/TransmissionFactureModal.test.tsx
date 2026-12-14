@@ -4,6 +4,8 @@ import TransmissionFactureModal from './TransmissionFactureModal'
 import { facture as factureCii, ligne } from '../../test/facturesCii'
 import type { FactureEmise, StatutTva, TransmissionFacture } from '../../lib/types'
 import { ACCES_EN_COURS, type AccesDuDossier } from '../../lib/auteursVentes'
+import { DETAIL_DE_LA_TRANSMISSION_AU_CLIENT } from '../../lib/transmissionsFactures'
+import { motsDuCabinet } from '../../lib/espaceVentes'
 
 // LA FENÊTRE QUI TRANSMET UNE FACTURE VALIDÉE (ligne 28.5, étape c4), par la plateforme du client ou par Super PDP.
 // Le doublon, ici, sort de l'application : une facture transmise deux fois à une plateforme agréée ne se reprend pas.
@@ -638,5 +640,37 @@ describe('TransmissionFactureModal — « par le client »', () => {
     monter({ acces: LUS, transmissions: [transmission({ etat: 'echec', flux_id: null, cree_par: 'u-client' })] })
     await deposer()
     expect(screen.getAllByText(MENTION)).toHaveLength(1)
+  })
+})
+
+// TRANSM-Q1 (A) : au client, la colonne « Détail » dit une phrase à ses mots, le texte enregistré au dépôt (qui peut porter le
+// message brut d'une plateforme, vouvoyé) en infobulle ; au cabinet, le texte tel quel.
+describe('TransmissionFactureModal — le « Détail » d’une transmission, au client', () => {
+  const DETAIL = 'Issue inconnue : vérifiez sur Super PDP avant toute nouvelle tentative.'
+
+  it('au client : la phrase dans la colonne, le texte en infobulle, aucun mot du cabinet', async () => {
+    faux.lignes = [ligne()]
+    faux.origine = null
+    faux.transmissions = [transmission({ etat: 'echec', flux_id: null, detail: DETAIL })]
+    faux.connexion = CONNEXION
+    faux.statuts = []
+    render(
+      <TransmissionFactureModal espace="client"
+        dossierId="d1" facture={FACTURE} statutTva="redevable" articleExoneration={null}
+        numeroTvaAttribue={false} onClose={() => {}} onUpdated={() => {}}
+      />,
+    )
+    const cellule = await screen.findByText(DETAIL_DE_LA_TRANSMISSION_AU_CLIENT)
+    expect(cellule.getAttribute('title')).toBe(DETAIL)
+    expect(screen.queryByText(DETAIL)).toBeNull()
+    expect(motsDuCabinet(cellule.textContent ?? '')).toEqual([])
+  })
+
+  it('au cabinet : le texte tel quel, sans infobulle', async () => {
+    monter({ transmissions: [transmission({ etat: 'echec', flux_id: null, detail: DETAIL })] })
+    await deposer()
+    const cellule = screen.getByText(DETAIL)
+    expect(cellule.getAttribute('title')).toBeNull()
+    expect(screen.queryByText(DETAIL_DE_LA_TRANSMISSION_AU_CLIENT)).toBeNull()
   })
 })
