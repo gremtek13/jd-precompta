@@ -47,6 +47,40 @@ export function dossierPartielDe(erreur: unknown): DossierPartiel | null {
   return erreur instanceof RestaurationInterrompue ? erreur.dossierPartiel : null
 }
 
+// RESTAU-COUP-Q1 (A), 14/12/2026. La connexion coupée PENDANT l'écriture de la ligne du dossier : elle a pu l'écrire sans que la
+// réponse revienne, et l'application ne le sait pas — un nouvel essai serait refusé (« existe déjà »). La preuve de RESTAU-Q2
+// s'élargit d'un cas : le dossier absent avant, sa création envoyée par cette tentative, et PRÉSENT à une relecture faite une fois
+// le réseau revenu. Seule une `CreationDuDossierIncertaine` levée par `restaurerSauvegarde` porte ce candidat ; l'écran ne propose
+// le retrait qu'après avoir relu le dossier en base.
+
+/** La coupure pendant la création du dossier : le dossier est peut-être en base, à relire avant tout retrait. */
+export class CreationDuDossierIncertaine extends Error {
+  readonly candidat: DossierPartiel
+  constructor(message: string, candidat: DossierPartiel) {
+    super(message)
+    this.name = 'CreationDuDossierIncertaine'
+    this.candidat = candidat
+  }
+}
+
+/** Le dossier dont la création est incertaine, ou `null` : seule une `CreationDuDossierIncertaine` en désigne un. */
+export function creationIncertaineDe(erreur: unknown): DossierPartiel | null {
+  return erreur instanceof CreationDuDossierIncertaine ? erreur.candidat : null
+}
+
+export const LIBELLE_RELECTURE_DU_DOSSIER = 'Relire si le dossier est en base'
+
+/** Ce que l'écran dit d'une création incertaine, avant la relecture. */
+export function avisDeLaCreationIncertaine(candidat: DossierPartiel): string {
+  return `La connexion s’est coupée pendant la création du dossier « ${nomDuDossierPartiel(candidat)} » : il est peut-être en base, `
+    + 'et un nouvel essai serait alors refusé. Une fois le réseau revenu, relisez : s’il y est, son retrait vous sera proposé.'
+}
+
+/** La relecture ne trouve pas le dossier : la création n'a pas abouti, la restauration peut repartir. */
+export function messageDossierAbsent(candidat: DossierPartiel): string {
+  return `Le dossier « ${nomDuDossierPartiel(candidat)} » n’est pas en base : sa création n’a pas abouti. La restauration peut repartir.`
+}
+
 export const LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL = 'Retirer le dossier partiel'
 
 /** Le nom à taper pour confirmer : celui du dossier, son identifiant s'il n'en a pas. */

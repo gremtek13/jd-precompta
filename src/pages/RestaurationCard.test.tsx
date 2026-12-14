@@ -5,7 +5,8 @@ import type { EcartRestauration, ResultatRestauration, SauvegardeDossier } from 
 import { EXPLICATION_REDEPOSE, explicationDuDepotEchoue } from '../lib/sauvegardeLogos'
 import { AVIS_A_LA_RESTAURATION } from '../lib/affectationsHorsDeLaSauvegarde'
 import {
-  HORS_PERIMETRE_DES_SECRETS, LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, RestaurationInterrompue, type DossierPartiel,
+  CreationDuDossierIncertaine, HORS_PERIMETRE_DES_SECRETS, LIBELLE_RELECTURE_DU_DOSSIER, LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, RestaurationInterrompue,
+  type DossierPartiel,
 } from '../lib/restaurationInterrompue'
 
 // LA CARTE DE LA RESTAURATION ET LES LOGOS DES FACTURES (étape A5c2b). Ce qu'aucun calcul pur ne voit : AVANT le clic, la
@@ -29,6 +30,9 @@ const faux = vi.hoisted(() => ({
   retraits: [] as unknown[],
   retraitRefuse: null as unknown,
   liberer: null as null | (() => void),
+  // RESTAU-COUP-Q1 : ce que la relecture du dossier rend (présent, absent, ou une erreur), et combien de fois elle est faite.
+  enBase: false as boolean | Error,
+  relectures: 0,
 }))
 
 vi.mock('../lib/sauvegardeFichier', () => ({ lireSauvegarde: async () => faux.sauvegarde }))
@@ -41,6 +45,11 @@ vi.mock('../lib/sauvegardeDonnees', () => ({
   verifierRestauration: async () => {
     if (faux.erreurDeRelecture) throw faux.erreurDeRelecture
     return faux.ecarts
+  },
+  dossierEnBase: async () => {
+    faux.relectures += 1
+    if (faux.enBase instanceof Error) throw faux.enBase
+    return faux.enBase
   },
   retirerDossierPartiel: (partiel: unknown) => {
     faux.retraits.push(partiel)
@@ -183,6 +192,51 @@ describe('la carte de la restauration et les logos des factures', () => {
     await choisir()
     expect(screen.queryByRole('list', { name: 'Bilan des logos des factures' })).toBeNull()
     expect(faux.restaurations).toBe(1)
+  })
+})
+
+// RESTAU-COUP-Q1 (A), 14/12/2026 : la connexion coupée pendant la création du dossier ; une relecture tranche.
+describe('la création du dossier coupée par le réseau (RESTAU-COUP-Q1)', () => {
+  const candidat: DossierPartiel = { id: D, nom: 'Atelier fictif', lignesEcrites: {}, partageesEcrites: 0 }
+  beforeEach(() => {
+    faux.erreur = new CreationDuDossierIncertaine('Restauration interrompue sur « dossiers » : la connexion à internet s’est coupée avant la réponse', candidat)
+    faux.enBase = false
+    faux.relectures = 0
+  })
+
+  it('ne propose rien avant la relecture ; présent à la relecture, le retrait du dossier partiel se propose', async () => {
+    faux.enBase = true
+    render(<RestaurationCard />)
+    await choisir()
+    await restaurer()
+    expect(screen.getByText(/pendant la création du dossier « Atelier fictif » : il est peut-être en base/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL })).toBeNull()
+    expect((screen.getByRole('button', { name: /^Restaurer « Atelier fictif »/ }) as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_RELECTURE_DU_DOSSIER })) })
+    expect(faux.relectures).toBe(1)
+    expect(screen.getByRole('button', { name: LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: LIBELLE_RELECTURE_DU_DOSSIER })).toBeNull()
+  })
+
+  it('absent à la relecture : rien ne se propose, et la restauration peut repartir', async () => {
+    render(<RestaurationCard />)
+    await choisir()
+    await restaurer()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_RELECTURE_DU_DOSSIER })) })
+    expect(screen.getByText(/n’est pas en base : sa création n’a pas abouti/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL })).toBeNull()
+    expect((screen.getByRole('button', { name: /^Restaurer « Atelier fictif »/ }) as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('une relecture ratée se dit, et le bouton de relecture reste', async () => {
+    faux.enBase = new Error('TypeError: Failed to fetch')
+    render(<RestaurationCard />)
+    await choisir()
+    await restaurer()
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: LIBELLE_RELECTURE_DU_DOSSIER })) })
+    expect(screen.getByRole('button', { name: LIBELLE_RELECTURE_DU_DOSSIER })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL })).toBeNull()
+    expect(screen.getAllByText(/connexion à internet s’est coupée/).length).toBeGreaterThan(0)
   })
 })
 

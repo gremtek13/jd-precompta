@@ -16,7 +16,8 @@ import { finDePhrase, messageErreur } from './messageErreur'
 import {
   AFFECTATIONS_HORS_PERIMETRE, marqueDesAffectations, type AuteurDeLaSauvegarde, type MarqueDesAffectations,
 } from './affectationsHorsDeLaSauvegarde'
-import { HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, type DossierPartiel } from './restaurationInterrompue'
+import { estUneCoupureDuReseau } from './coupureDuReseau'
+import { CreationDuDossierIncertaine, HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, type DossierPartiel } from './restaurationInterrompue'
 import {
   EXPLICATION_DEJA_LA, EXPLICATION_REDEPOSE, VERSION_SAUVEGARDE, bilanDesLogos, ecartsDesLogos, explicationDuDepotEchoue,
   logoInclus, logoSauvegarde, logosDesVersions, planDesLogos, type FichierDeSauvegarde, type LogoManquant, type LogoRestaure,
@@ -604,6 +605,8 @@ export async function restaurerSauvegarde(
   // La seconde moitié de la preuve (RESTAU-Q2) : la ligne du dossier, et elle seule, écrite sans erreur par cette tentative.
   // Tant qu'elle est fausse, un arrêt ne laisse aucun dossier en base, et rien ne se propose de retirer.
   let dossierCree = false
+  // La création du dossier envoyée (RESTAU-COUP-Q1) : une coupure pendant elle la laisse incertaine, à relire.
+  let creationDuDossierEnvoyee = false
   let partageesEcrites = 0
 
   try {
@@ -632,11 +635,12 @@ export async function restaurerSauvegarde(
         partageesEcritesDeLEtape = partagees.length - conservees.length
       }
 
+      const creeLeDossier =
+        absentAvant && etape.table === 'dossiers' && aEcrire.length === 1 && String(aEcrire[0].id) === manifeste.dossierId
+      if (creeLeDossier) creationDuDossierEnvoyee = true
       await ecrireParLots(etape.table, aEcrire)
       partageesEcrites += partageesEcritesDeLEtape
-      if (
-        absentAvant && etape.table === 'dossiers' && aEcrire.length === 1 && String(aEcrire[0].id) === manifeste.dossierId
-      ) dossierCree = true
+      if (creeLeDossier) dossierCree = true
       // Additionné et non remplacé : une table auto-référencée par vagues (TABLES_AUTO_REFERENCEES_PAR_VAGUES) a
       // plusieurs étapes, et la dernière ne dit que ses propres lignes.
       resultat.lignesParTable[etape.table] = (resultat.lignesParTable[etape.table] ?? 0) + aEcrire.length
@@ -657,10 +661,14 @@ export async function restaurerSauvegarde(
     // Un arrêt APRÈS la création du dossier le laisse en base, à moitié restauré : il se dit, avec ce que la tentative a
     // écrit, et l'écran en propose le retrait sur confirmation (RESTAU-Q2). Avant, l'erreur part telle quelle. L'étape des
     // logos, qui suit, ne lève jamais : un arrêt survient donc toujours avant tout dépôt dans le stockage.
-    if (!dossierCree) throw erreur
     const partiel: DossierPartiel = {
       id: manifeste.dossierId, nom: manifeste.dossierNom, lignesEcrites: { ...resultat.lignesParTable }, partageesEcrites,
     }
+    // La création du dossier coupée par le réseau (RESTAU-COUP-Q1 (A)) : peut-être faite ; l'écran relira avant de rien proposer.
+    if (!dossierCree && creationDuDossierEnvoyee && estUneCoupureDuReseau(erreur)) {
+      throw new CreationDuDossierIncertaine(messageErreur(erreur, 'La restauration s’est interrompue.'), partiel)
+    }
+    if (!dossierCree) throw erreur
     throw new RestaurationInterrompue(messageErreur(erreur, 'La restauration s’est interrompue.'), partiel)
   }
 
@@ -691,6 +699,14 @@ export async function restaurerSauvegarde(
 
   onProgression?.(fait, total, '')
   return resultat
+}
+
+// LA RELECTURE D'UNE CRÉATION INCERTAINE (RESTAU-COUP-Q1 (A)) : le dossier est-il en base ? Une erreur lève (l'écran la dit, rien
+// ne se propose) ; seule une réponse revenue tranche.
+export async function dossierEnBase(id: string): Promise<boolean> {
+  const { data, error } = await supabase.from('dossiers').select('id').eq('id', id).maybeSingle()
+  if (error) throw error
+  return data !== null
 }
 
 // LE RETRAIT D'UN DOSSIER PARTIEL (RESTAU-Q2), sur la confirmation de l'écran, jamais seul. Il ne prend qu'un
