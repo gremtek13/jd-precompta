@@ -26,6 +26,8 @@ type Props = {
   mode: ModeComptable
   aujourdHui: string
   occupe: boolean
+  // DEVQ-1 (B) : après un geste parti sans réponse, la phrase qui dit de relire la liste ; le bouton reste grisé. Nul sinon.
+  retenue: string | null
   erreur: string | null
   onClose: () => void
   onFacturer: (saisie: SaisieAcompte) => void
@@ -93,6 +95,7 @@ export default function DevisAcompteModal(props: Props) {
 
         {/* Le refus rendu par la base ne cache pas la raison qui grise le bouton : une saisie changée depuis se juge et se dit. */}
         {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {props.retenue && <p className="alerte-tva" role="status" data-retenue="coupure">{props.retenue}</p>}
         {!jugement.ok ? <p className="error-text">{dire(jugement.refus)}</p>
             : (
               <div aria-label="L’acompte calculé">
@@ -110,7 +113,7 @@ export default function DevisAcompteModal(props: Props) {
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={props.onClose} disabled={occupe}>Annuler</button>
           <button
-            type="button" className="btn btn-primary" disabled={occupe || !jugement.ok}
+            type="button" className="btn btn-primary" disabled={occupe || props.retenue != null || !jugement.ok}
             onClick={() => props.onFacturer(saisie)}
           >
             {occupe ? 'Facturation…' : 'Facturer l’acompte'}

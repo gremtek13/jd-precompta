@@ -682,7 +682,7 @@ const ECRANS: Ecran[] = [
       depart={saisieDuDevis(null, { aujourdHui: '2026-11-06', statutTva: 'redevable', articleExoneration: null })}
       lignesDeDepart={[ligneDevisVide('redevable', 'l0')]} aujourdHui="2026-11-06"
       emission={{ dossier: { nom: 'D', siret: null, adresse: null, forme_juridique: null, denomination_imprimee: null }, cabinet: true }}
-      occupe={false} erreur={null} onClose={() => {}} onEnregistrer={() => {}} />
+      occupe={false} erreur={null} retenue={null} onClose={() => {}} onEnregistrer={() => {}} />
   ) } },
   // « Devis » (étape P6a1) : la vue des devis, montée seule — au cabinet, et au client « Ventes ». Ni « aucun devis », ni un
   // geste, avant la lecture des devis et de leurs liens.

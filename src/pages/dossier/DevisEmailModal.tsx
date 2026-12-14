@@ -21,6 +21,8 @@ type Props = {
   devis: Devis
   etat: EtatDevis
   occupe: boolean
+  // DEVQ-1 (B) : après un geste parti sans réponse, la phrase qui dit de relire la liste ; le bouton reste grisé. Nul sinon.
+  retenue: string | null
   erreur: string | null
   onClose: () => void
   onEnvoyer: (destinataire: string, message: string) => void
@@ -68,13 +70,14 @@ export default function DevisEmailModal(props: Props) {
 
         {/* Le refus rendu par la base ne cache pas la raison qui grise le bouton : une saisie changée depuis se juge et se dit. */}
         {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {props.retenue && <p className="alerte-tva" role="status" data-retenue="coupure">{props.retenue}</p>}
         {refus ? <p className="error-text">{dire(refus)}</p>
           : avis && <p className="alerte-tva">{dire(avis)}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={props.onClose} disabled={occupe}>Annuler</button>
           <button
-            type="button" className="btn btn-primary" disabled={occupe || refus != null}
+            type="button" className="btn btn-primary" disabled={occupe || props.retenue != null || refus != null}
             onClick={() => props.onEnvoyer(destinataire, message)}
           >
             {occupe ? 'Envoi…' : 'Envoyer'}

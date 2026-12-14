@@ -55,6 +55,9 @@ type Props = {
   emission: EmissionAJuger
   occupe: boolean
   erreur: string | null
+  // DEVQ-1 (B) : après un geste parti sans réponse, la phrase qui dit de relire la liste ; les boutons restent grisés, la saisie
+  // gardée. Nul sinon.
+  retenue: string | null
   onClose: () => void
   // Les contacts lus en entier partent avec la saisie : la vue rejuge la provenance sur eux (null : pas lus).
   onEnregistrer: (saisie: SaisieDevis, emettre: boolean, contactsDuDossier: readonly Contact[] | null) => void
@@ -362,19 +365,20 @@ export default function DevisSaisieModal(props: Props) {
 
         {/* Le refus rendu par la base ne cache pas la raison qui grise un bouton : une saisie changée depuis se juge et se dit. */}
         {erreur && <p className="error-text" role="alert">{erreur}</p>}
+        {props.retenue && <p className="alerte-tva" role="status" data-retenue="coupure">{props.retenue}</p>}
         {refusBrouillon ? <p className="error-text">{dire(refusBrouillon)}</p>
           : refusEmission && <p className="muted">Pour l’émettre : {dire(refusEmission)}</p>}
 
         <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 10, flexWrap: 'wrap' }}>
           <button type="button" className="btn btn-outline" onClick={props.onClose} disabled={occupe}>Annuler</button>
           <button
-            type="button" className="btn btn-outline" disabled={occupe || refusBrouillon != null}
+            type="button" className="btn btn-outline" disabled={occupe || props.retenue != null || refusBrouillon != null}
             onClick={() => props.onEnregistrer(quiPart, false, contactsEntiers)}
           >
             {occupe ? 'Enregistrement…' : 'Enregistrer le brouillon'}
           </button>
           <button
-            type="button" className="btn btn-primary" disabled={occupe || refusEmission != null}
+            type="button" className="btn btn-primary" disabled={occupe || props.retenue != null || refusEmission != null}
             onClick={() => props.onEnregistrer(quiPart, true, contactsEntiers)}
           >
             Émettre

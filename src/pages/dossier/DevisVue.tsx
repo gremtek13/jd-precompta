@@ -4,7 +4,8 @@ import BarreRecherche from '../../components/BarreRecherche'
 import { correspondALaRecherche } from '../../lib/recherche'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
 import { motifDeLaLecture, motifSelonLEspace, scinderLeMotif } from '../../lib/motifAuClient'
-import { pourLEspace, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
+import { FENETRE_RETENUE_APRES_UNE_COUPURE, pourLEspace, refusDUnGesteDesVentes, type EspaceVentes } from '../../lib/espaceVentes'
+import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import {
   ACOMPTES_PREVUS, DEVIS_EXPORTES, ENVOI_DES_DEVIS_OFFERT, confirmationDeLEnvoiDuDevis, refusDeLEnvoiDuDevis,
   LIBELLES_ETAT_DEVIS, avisDeLApercuDuDevis, ceQueLeDevisImprime, champsDeRechercheDuDevis, confirmationDeLaFacturation, confirmationDeLaReponse, confirmationDeLEmission,
@@ -105,6 +106,9 @@ export default function DevisVue(props: Props) {
   const [occupe, setOccupe] = useState(false)
   const [erreur, setErreur] = useState<string | null>(null)
   const [erreurFenetre, setErreurFenetre] = useState<string | null>(null)
+  // DEVQ-1 (B) : un geste d'une fenêtre parti sans réponse (émettre, facturer un acompte, envoyer) a peut-être été fait ; le bouton
+  // de la fenêtre reste grisé tant qu'elle est ouverte, la saisie gardée, et la fenêtre dit de relire la liste. Levé à sa fermeture.
+  const [fenetreRetenue, setFenetreRetenue] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const gesteEnCours = useRef(false)
   // Le dossier que la vue affiche, pour qu'une relecture lancée sous un dossier quitté depuis ne s'inscrive pas.
@@ -214,7 +218,9 @@ export default function DevisVue(props: Props) {
 
   // Le verrou des gestes. Posé avant le `try` : dans le `try`, le `return` du deuxième clic sortirait par le `finally` et
   // relâcherait le verrou du PREMIER, encore en cours.
-  async function sousVerrou(repli: string, ecrire: () => Promise<string>, surErreur: (texte: string) => void): Promise<boolean> {
+  async function sousVerrou(
+    repli: string, ecrire: () => Promise<string>, surErreur: (texte: string) => void, retenirLaFenetre = false,
+  ): Promise<boolean> {
     if (gesteEnCours.current) return false
     gesteEnCours.current = true
     setOccupe(true)
@@ -228,6 +234,7 @@ export default function DevisVue(props: Props) {
     } catch (e) {
       // Une connexion coupée se dit telle : le geste a pu aboutir sans que sa réponse revienne (`refusDUnGesteDesVentes`).
       surErreur(dire(refusDUnGesteDesVentes(e, repli)))
+      if (retenirLaFenetre && estUneCoupureDuReseau(e)) setFenetreRetenue(true)
     } finally {
       await relire()
       gesteEnCours.current = false
@@ -254,6 +261,7 @@ export default function DevisVue(props: Props) {
         return emettre ? `Devis ${ecrit.numero ?? ''} émis.` : 'Brouillon de devis enregistré.'
       },
       setErreurFenetre,
+      true,
     )
     if (fait) setFenetre(null)
   }
@@ -323,7 +331,7 @@ export default function DevisVue(props: Props) {
     const fait = await sousVerrou('L’acompte n’a pas pu être facturé.', async () => {
       await facturerAcompteDevis(dossierId, d.id, jugement.demande, jugement.dateVersement)
       return `Brouillon de facture d’acompte tiré du devis ${d.numero ?? ''} : ${formatMoney(jugement.prepare.totaux.montant_ttc)} TTC.`
-    }, setErreurFenetre)
+    }, setErreurFenetre, true)
     if (fait) setAcompteDe(null)
   }
 
@@ -348,6 +356,7 @@ export default function DevisVue(props: Props) {
     setErreur(null)
     setErreurFenetre(null)
     setMessage(null)
+    setFenetreRetenue(false)
     setAcompteDe(d.id)
   }
 
@@ -364,7 +373,7 @@ export default function DevisVue(props: Props) {
     const fait = await sousVerrou('Le devis n’a pas pu être envoyé.', async () => {
       await envoyerDevisParEmail(dossierId, d.id, adresse, messagePerso)
       return `Devis ${d.numero ?? ''} envoyé à ${adresse}.`
-    }, setErreurFenetre)
+    }, setErreurFenetre, true)
     if (fait) setEnvoiDe(null)
   }
 
@@ -372,6 +381,7 @@ export default function DevisVue(props: Props) {
     setErreur(null)
     setErreurFenetre(null)
     setMessage(null)
+    setFenetreRetenue(false)
     setEnvoiDe(d.id)
   }
 
@@ -379,6 +389,7 @@ export default function DevisVue(props: Props) {
     setErreur(null)
     setErreurFenetre(null)
     setMessage(null)
+    setFenetreRetenue(false)
     setFenetre({ devis: d })
   }
 
@@ -520,7 +531,8 @@ export default function DevisVue(props: Props) {
           emission={emission}
           occupe={occupe}
           erreur={erreurFenetre}
-          onClose={() => setFenetre(null)}
+          onClose={() => { setFenetre(null); setFenetreRetenue(false) }}
+          retenue={fenetreRetenue ? dire(FENETRE_RETENUE_APRES_UNE_COUPURE) : null}
           onEnregistrer={(saisie, emettre, contacts) => enregistrer(saisie, emettre, fenetre.devis, contacts)}
         />
       )}
@@ -546,7 +558,8 @@ export default function DevisVue(props: Props) {
           etat={envoi.etat}
           occupe={occupe}
           erreur={erreurFenetre}
-          onClose={() => setEnvoiDe(null)}
+          onClose={() => { setEnvoiDe(null); setFenetreRetenue(false) }}
+          retenue={fenetreRetenue ? dire(FENETRE_RETENUE_APRES_UNE_COUPURE) : null}
           onEnvoyer={(destinataire, messagePerso) => envoyer(envoi.d, envoi.etat, destinataire, messagePerso)}
         />
       )}
@@ -562,7 +575,8 @@ export default function DevisVue(props: Props) {
           aujourdHui={aujourdHui}
           occupe={occupe}
           erreur={erreurFenetre}
-          onClose={() => setAcompteDe(null)}
+          onClose={() => { setAcompteDe(null); setFenetreRetenue(false) }}
+          retenue={fenetreRetenue ? dire(FENETRE_RETENUE_APRES_UNE_COUPURE) : null}
           onFacturer={(saisie) => { if (acompte.etatA) void facturerUnAcompte(acompte.d, acompte.etatA, saisie) }}
         />
       )}
