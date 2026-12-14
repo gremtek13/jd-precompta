@@ -6021,9 +6021,21 @@ const reponseDeLAcces = (compte: 'cree' | 'existant') => reponseAttestee(compte,
 const ECRITURE_DE_L_ATTESTATION = 'écriture insert auteurs_des_ouvertures'
 
 /** L'état d'avant la migration (la constante baissée en mémoire) : l'accès écrit, rien d'attesté, la réponse d'avant mot pour mot. */
-export const SCENARIO_D_UN_COMPTE_D_EQUIPE_BAISSE = 'ACCEQ-Q3, constante baissée : le compte entré dans une équipe pendant l’ouverture — 500 comme hier, le code seul'
-/** ACCEQ-Q3 (A) : la constante levée en mémoire (accesClientHorsDeLEquipeHttp.test.ts) — la garde de la n° 46 dite en 409, à
- *  la phrase de la voie normale, le compte créé retiré ; jamais servi tant que la n° 46 n'est pas en base. */
+/** ACCEQ-Q3 (A), la constante baissée en mémoire (accesClientHorsDeLEquipeHttp.test.ts) : la réponse d'avant, 500, le code seul. */
+export const SCENARIO_D_UN_COMPTE_D_EQUIPE_BAISSE: Scenario = {
+  nom: 'ACCEQ-Q3, constante baissée : le compte entré dans une équipe pendant l’ouverture — 500 comme avant, le code seul',
+  preparer: (m) => {
+    motDePasseSecret(m)
+    m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_D_UN_COMPTE_D_EQUIPE } })
+  },
+  requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
+  attendu: {
+    statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
+    verifier: (r, m) => [...compteNeufRetire(m), ...(String(messageDe(r)).includes('(code 23514)') ? [] : [r.texte])],
+  },
+}
+/** ACCEQ-Q3 (A) : la constante levée, servie depuis la n° 46 en production — la garde dite en 409, à la phrase de la voie
+ *  normale, le compte créé retiré. */
 export const SCENARIO_D_UN_COMPTE_D_EQUIPE_LEVE: Scenario = {
   nom: 'ACCEQ-Q3, constante levée : le compte entré dans une équipe pendant l’ouverture — 409 à la phrase de la voie normale',
   preparer: (m) => {
@@ -6478,19 +6490,8 @@ const CREATE_CLIENT_ACCESS: ContratFonction = {
         verifier: (r, m) => [...refusExact(REFUS_ACCES_CLIENT)(r), ...compteNeufRetire(m)],
       },
     },
-    // ACCEQ-Q3 (A) : la garde de la n° 46, la constante baissée (la fonction servie) — la réponse d'hier, 500, le code seul.
-    {
-      nom: SCENARIO_D_UN_COMPTE_D_EQUIPE_BAISSE,
-      preparer: (m) => {
-        motDePasseSecret(m)
-        m.pannes.push({ table: 'memberships', operation: 'insert', erreur: { code: '23514', message: REFUS_D_UN_COMPTE_D_EQUIPE } })
-      },
-      requete: (s) => requeteDe(s, { personne: 'chef', corps: ACCES }),
-      attendu: {
-        statut: 500, refusEnFrancais: true, depenses: ['comptes createUser', 'écriture insert memberships', 'comptes deleteUser'],
-        verifier: (r, m) => [...compteNeufRetire(m), ...(String(messageDe(r)).includes('(code 23514)') ? [] : [r.texte])],
-      },
-    },
+    // ACCEQ-Q3 (A) : la garde de la n° 46 (en production, 315) rencontrée par une course, dite en 409.
+    SCENARIO_D_UN_COMPTE_D_EQUIPE_LEVE,
     // LE COMPTE CRÉÉ, RETIRÉ QUAND L'ACCÈS EST REFUSÉ (EDGE-Q3 (A), 02/12/2026, la règle de create-cabinet) : laissé, il restait
     // confirmé, sous le mot de passe choisi, rattaché à rien, et la tentative suivante le prenait pour un compte d'ailleurs.
     {

@@ -57,10 +57,10 @@ const REFUS_ACCES_DOSSIER_DU_CABINET =
 // super-administrateur. La fonction le refuse déjà avant d'écrire (compteDeCabinetOuSuperAdmin) ; seule une course — le compte
 // entré dans l'équipe entre cette lecture et l'insertion — atteint la garde, et rendait 500. Reconnu à son code ET à ses mots
 // (`estLeRefusDUnCompteDEquipe` de src/lib/accesClientHorsDeLEquipe.ts : `memberships` porte d'autres gardes en 23514), il se
-// dit en 409 par la phrase de la voie normale. BAISSÉE tant que la n° 46 n'est pas en base, levée au redéploiement qui suit son
-// application (accesClientHorsDeLEquipeHttp.test.ts la tient égale à ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU) ; baissée, la fonction
-// répond comme hier.
-const ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE = false
+// dit en 409 par la phrase de la voie normale. LEVÉE depuis que la n° 46 est en production (315, 14/12/2026) ;
+// accesClientHorsDeLEquipeHttp.test.ts la tient égale à ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU. Baissée (à remettre avant tout
+// retour de la n° 46), la fonction répond comme avant : 500, le code seul.
+const ACCES_CLIENT_HORS_DE_L_EQUIPE_EN_BASE = true
 /** Les mots de la garde de la n° 46, que redit `REFUS_D_UN_COMPTE_D_EQUIPE` (src/lib/accesClientHorsDeLEquipe.ts). */
 const REFUS_D_UN_COMPTE_D_EQUIPE =
   "Ce compte ne peut pas recevoir d'accès client : il sert déjà à l'équipe d'un cabinet ou à l'administration de l'application."
