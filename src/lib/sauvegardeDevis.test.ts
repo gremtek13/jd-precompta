@@ -49,6 +49,8 @@ import { JOURNAL_DES_EXPORTS_PREVU } from './journalDesExports'
 import { CODES_DES_CLIENTS_PREVUS } from './codesDesClients'
 import { REMPLACEMENT_DES_JOURNEES_PREVU } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION } from './consommationDeLAssistant'
+import { ENVOIS_RESERVES_EN_BASE } from './envoisReserves'
+import { PAGES_LUES_A_LA_RECEPTION_EN_BASE } from './pagesLuesALaReception'
 import { PARAMETRES_DES_COTISATIONS_EXPORTES } from './parametresDesCotisations'
 import {
   auGrapheDeLaCaisse,
@@ -106,6 +108,7 @@ import {
   auPlanDesCodesDesClients, auPlanDesRemplacementsAssuranceMaladie, auPlanDesConsommations, auPlanDesSortiesDImmobilisations, auPlanDesVehiculesAuReel, auPlanDesDeductionsDuMedecin,
   auPlanDesCategoriesCouvertes, auPlanDesNaturesDeRecette,
   auPlanDuJournalDesExports,
+  auPlanDesEnvoisDuJour, auPlanDesPagesDuJour,
 } from './sauvegarde'
 import { SORTIE_D_IMMOBILISATION_PREVUE } from './sortieDImmobilisationEnBase'
 
@@ -206,7 +209,10 @@ describe('le filtre du plan', () => {
         && auPlanDuJournalDesExports(table, JOURNAL_DES_EXPORTS_PREVU)
         && auPlanDesCodesDesClients(table, CODES_DES_CLIENTS_PREVUS)
         && auPlanDesRemplacementsAssuranceMaladie(table, REMPLACEMENT_DES_JOURNEES_PREVU)
-        && auPlanDesConsommations(table, CONSOMMATION_TENUE_PAR_LA_FONCTION))
+        && auPlanDesConsommations(table, CONSOMMATION_TENUE_PAR_LA_FONCTION)
+        // Depuis le 14/12/2026, ceux des deux compteurs du jour des préparées 51 et 53 (sauvegardeCompteursDuJour.test.ts).
+        && auPlanDesEnvoisDuJour(table, ENVOIS_RESERVES_EN_BASE)
+        && auPlanDesPagesDuJour(table, PAGES_LUES_A_LA_RECEPTION_EN_BASE))
     }
     expect(RELATIONS).toEqual(RELATIONS_PREVUES
       .filter((r) => auPlanAujourdHui(r.enfant) && auGrapheDesExemplaires(r, EXEMPLAIRES_DES_FACTURES_EXPORTES)

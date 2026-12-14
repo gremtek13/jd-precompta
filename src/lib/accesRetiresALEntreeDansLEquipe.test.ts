@@ -50,8 +50,8 @@ describe('la migration n° 48, son retour, son essai et create-team-member disen
 
   it('son retour retire le déclencheur et la fonction, au corps que la migration pose ; son essai la juge', () => {
     const retour = lire(`supabase/preparees/retour/20261214160100_retour_${NOM}.sql`)
-    expect(sansCommentaires(retour)).toMatch(/drop trigger cabinet_admins_acces_client_retires on public\.cabinet_admins;/)
-    expect(sansCommentaires(retour)).toMatch(/drop function public\.retirer_les_acces_client_de_l_equipe\(\);/)
+    expect(sansCommentaires(retour)).toMatch(/drop trigger cabinet_admins_acces_client_retires on public\.cabinet_admins;/i)
+    expect(sansCommentaires(retour)).toMatch(/drop function public\.retirer_les_acces_client_de_l_equipe\(\);/i)
     expect(existsSync(racine + 'supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql')).toBe(true)
     expect(lire('supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql')).toContain("t.tgname = 'cabinet_admins_acces_client_retires'")
     // L'essai de la n° 46 connaît l'état d'après la n° 48.

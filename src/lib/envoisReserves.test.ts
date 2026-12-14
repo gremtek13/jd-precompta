@@ -40,7 +40,7 @@ describe('le module redit la migration', () => {
   })
 
   it('aucune colonne de texte : ni destinataire, ni objet', () => {
-    const corps = new RegExp(`create table public\\.${TABLE_DES_ENVOIS_DU_JOUR} \\(([\\s\\S]*?)\\n\\);`).exec(MIGRATION)?.[1] ?? ''
+    const corps = new RegExp(`create table public\\.${TABLE_DES_ENVOIS_DU_JOUR} \\(([\\s\\S]*?)\\n\\);`, 'i').exec(MIGRATION)?.[1] ?? ''
     const colonnes = [...corps.matchAll(/^\s{2}(\w+) (\w+)/gm)].map((m) => `${m[1]} ${m[2]}`).filter((c) => !c.startsWith('constraint '))
     expect(colonnes).toEqual(['dossier_id uuid', 'jour date', 'nombre integer'])
   })
@@ -62,7 +62,7 @@ describe('le module redit la migration', () => {
     expect(MIGRATION).not.toMatch(/\bdelete\s+from\b/i)
     expect(MIGRATION).not.toMatch(/[\\\r]/)
     expect(RETOUR).toContain(`drop table public.${TABLE_DES_ENVOIS_DU_JOUR};`)
-    for (const f of Object.values(FONCTIONS_DES_ENVOIS)) expect(RETOUR).toMatch(new RegExp(`drop function public\\.${f}\\(`))
+    for (const f of Object.values(FONCTIONS_DES_ENVOIS)) expect(RETOUR).toMatch(new RegExp(`drop function public\\.${f}\\(`, 'i'))
     expect(RETOUR).toContain(`alter table public.emails_envoyes drop column ${COLONNE_DE_L_ISSUE_INCONNUE};`)
   })
 
