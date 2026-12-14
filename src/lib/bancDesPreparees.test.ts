@@ -97,6 +97,18 @@ describe('le tableau du banc des migrations préparées', () => {
     expect(parNo.get(tableau.ordre_de_la_chaine.at(-1)!)?.fichier).toBe('20261107160000_deux_facteurs_exiges.sql')
   })
 
+  it('donne à chacune une version plus grande que celles qu’elle suppose', () => {
+    // Une préparée à coller porte dans sa ligne d'historique la version de son nom de fichier (versionsDesPreparees.test.ts) ;
+    // l'historique, l'export et son rejeu (supabase/schema/reprise/rejouer.py) les jouent par version. Une préparée nommée
+    // avant celle qu'elle suppose y passerait la première, et sa garde de tête l'y refuserait : la 44 (`facture_deja_payee`,
+    // 20261210180000), reprise le 12/12/2026 sur le corps que pose la 45 (20261212090000), a reçu le 14/12/2026 la version
+    // 20261212090200. Trois dépendances le 14/12/2026 (16 et 17 après 13, 44 après 45).
+    const version = (p: Preparee) => p.fichier.slice(0, 14)
+    const couples = tableau.preparees.flatMap((p) => p.apres.map((d) => [parNo.get(d)!, p] as const))
+    expect(couples.length).toBeGreaterThanOrEqual(3)
+    for (const [d, p] of couples) expect(version(d) < version(p), `${p.fichier} après ${d.fichier}`).toBe(true)
+  })
+
   it('ne nomme que des essais qui existent', () => {
     const essais = [
       ...tableau.communs,

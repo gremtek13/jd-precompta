@@ -88,7 +88,7 @@ describe('ce que l’écran dit avant le clic, et ce que la facture imprime', ()
 describe('les refus, ceux de la préparée n° 44 et du générateur de la facture électronique', () => {
   it('la migration est préparée, une seule fois, hors de l’export ; le drapeau suit son rangement (baissé)', () => {
     expect(PREPAREES).toHaveLength(1)
-    expect(PREPAREE.chemin).toBe('supabase/preparees/20261210180000_facture_deja_payee.sql')
+    expect(PREPAREE.chemin).toBe('supabase/preparees/20261212090200_facture_deja_payee.sql')
     expect(fichiersDuSchema().filter((f) => f.chemin.endsWith('_facture_deja_payee.sql'))).toEqual([])
     expect(migrationRangee('facture_deja_payee')).toBe(false)
     expect(FACTURE_DEJA_PAYEE_PREVUE).toBe(false)

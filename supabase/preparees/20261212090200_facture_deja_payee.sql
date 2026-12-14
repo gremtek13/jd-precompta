@@ -4,7 +4,7 @@
 -- N° 45 », plus bas). Le récit : HISTORIQUE.md, « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE ET PRÉPARÉE (44) » ;
 -- son essai : supabase/essais/factureDejaPayee.sql (rejoué en production une fois la migration en base ; avant, sa seule ligne
 -- « EN ATTENTE ») ; son retour :
--- supabase/preparees/retour/20261210180100_retour_facture_deja_payee.sql. Le module qui redit ses refus, et le drapeau qui
+-- supabase/preparees/retour/20261212090300_retour_facture_deja_payee.sql. Le module qui redit ses refus, et le drapeau qui
 -- l'attend : src/lib/factureDejaPayee.ts (`FACTURE_DEJA_PAYEE_PREVUE`, baissé).
 --
 -- LA SOURCE. DGFiP, spécifications externes de la facturation électronique, v3.2 (archive du 30/04/2026, SHA-256 cd8f6e81…) :
@@ -44,7 +44,9 @@
 -- garde de tête de la 44 devant le corps de production ou sans la fonction de la date, celle de la 45 devant un autre corps que
 -- celui de production. Une migration ne pose qu'un corps : aucune garde ne peut accepter les deux corps de départ et poser le
 -- bon sur chacun (une fonction ne se crée pas dans un bloc `do`, creationsDansLesBlocs.test.ts). Le retour de la 45 se refuse
--- tant que la 44 est en base (son corps appelle la fonction de la date) : la 44 se retire la première.
+-- tant que la 44 est en base (son corps appelle la fonction de la date) : la 44 se retire la première. Sa version, 20261212090200
+-- (20261210180000 jusqu'au 14/12/2026), suit celle de la 45 : sa ligne d'historique la porte, et l'historique comme l'export,
+-- rejoués par version, la jouent après la 45, ce que sa garde exige (bancDesPreparees.test.ts).
 
 do $garde$
 declare
