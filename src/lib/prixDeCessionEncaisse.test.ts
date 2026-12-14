@@ -96,13 +96,57 @@ describe('le classement d’un exercice', () => {
     expect(resume(classement(2026, [part('2026-06-10', 0.07)], lues(sortie('cession', '2026-06-01', 0.07))))).toEqual(['acceptes', 7, 7, 1])
   })
 
-  it('une cession d’un autre exercice ne couvre pas : le prix de décembre encaissé en janvier n’a pas de classement', () => {
-    const sorties = lues(sortie('cession', '2026-12-20', 1200))
-    const janvier = [part('2027-01-05', 1200)]
-    expect(classement(2027, janvier, sorties)).toBeNull()
-    expect(classement(2026, janvier, sorties)).toBeNull()
-    // L'acompte encaissé avant la cession, de même.
-    expect(classement(2026, [part('2026-12-28', 1200)], lues(sortie('cession', '2027-01-04', 1200)))).toBeNull()
+  // CONC-SORTIE-Q2 (A), réponse du cabinet du 14/12/2026 (la question était tranchée (B) par défaut, ce cas le retenait) : accepté dans
+  // l'exercice de l'encaissement, jusqu'au reste non encaissé des prix des autres exercices.
+  describe('le prix encaissé dans un autre exercice que la sortie (CONC-SORTIE-Q2)', () => {
+    const long = (c: ReturnType<typeof classement>) => c && [c.etat, c.encaisseCentimes, c.totalDesPrixCentimes, c.resteDesAutresExercicesCentimes, c.limiteCentimes]
+
+    it('la cession de décembre encaissée en janvier : acceptée en 2027, dans la limite du prix de 2026 non encaissé', () => {
+      const sorties = lues(sortie('cession', '2026-12-20', 1200))
+      expect(long(classement(2027, [part('2027-01-05', 1200)], sorties))).toEqual(['acceptes', 120000, 0, 120000, 120000])
+      // Aucune part en 2026 : rien à classer en 2026.
+      expect(classement(2026, [part('2027-01-05', 1200)], sorties)).toBeNull()
+      // Un euro de plus que le prix : au-delà, retenu.
+      expect(long(classement(2027, [part('2027-01-05', 1201)], sorties))).toEqual(['au_dela', 120100, 0, 120000, 120000])
+    })
+
+    it('l’acompte reçu avant la cession : accepté dans l’exercice de l’acompte', () => {
+      expect(long(classement(2026, [part('2026-12-28', 1200)], lues(sortie('cession', '2027-01-04', 1200)))))
+        .toEqual(['acceptes', 120000, 0, 120000, 120000])
+    })
+
+    it('un acompte de 4 000 € et un solde de 6 000 € pour 10 000 € : chacun accepté ; 4 000 € et 8 000 € : les deux retenus (CONC-SORTIE-Q4)', () => {
+      const sorties = lues(sortie('cession', '2026-06-15', 10000))
+      const justes = [part('2025-12-10', 4000), part('2027-01-10', 6000)]
+      expect(long(classement(2025, justes, sorties))).toEqual(['acceptes', 400000, 0, 400000, 400000])
+      expect(long(classement(2027, justes, sorties))).toEqual(['acceptes', 600000, 0, 600000, 600000])
+      // 2 000 € de trop, qui n'appartiennent ni à l'acompte ni au solde : tout ou rien, dans les deux exercices.
+      const trop = [part('2025-12-10', 4000), part('2027-01-10', 8000)]
+      expect(long(classement(2025, trop, sorties))).toEqual(['au_dela', 400000, 0, 200000, 200000])
+      expect(long(classement(2027, trop, sorties))).toEqual(['au_dela', 800000, 0, 600000, 600000])
+      expect(detailDuPrixDeCessionAuDela(classement(2027, trop, sorties)!)).toMatch(/: 8\s000,00\s€ encaissés, 2\s000,00\s€ de trop, pour 0,00\s€ de prix des cessions et des mises au rebut de l’exercice et 6\s000,00\s€ de prix d’autres exercices pas encore encaissés\./)
+    })
+
+    it('les prix de l’exercice de la sortie servent d’abord à ses propres encaissements : un exercice accepté hier l’est encore', () => {
+      // 10 000 € encaissés en 2026, l'année de la cession, puis 10 000 € de plus en 2027 : 2026 reste accepté, 2027 est au-delà.
+      const sorties = lues(sortie('cession', '2026-06-15', 10000))
+      const parts = [part('2026-07-01', 10000), part('2027-01-10', 10000)]
+      expect(long(classement(2026, parts, sorties))).toEqual(['acceptes', 1000000, 1000000, 0, 1000000])
+      expect(classement(2027, parts, sorties)).toBeNull()
+      // Un exercice au net négatif (un rejet sans le prix qu'il défait) ne libère rien pour les autres.
+      const rejet = [part('2026-07-01', 10000), part('2027-01-10', -10000), part('2025-12-01', 5000)]
+      expect(classement(2025, rejet, sorties)).toBeNull()
+    })
+
+    it('un exercice qui a ses propres prix ajoute le reste des autres', () => {
+      // 2026 : une cession de 10 000 € non encaissée en 2026 ; 2027 : une cession de 5 000 €, et 15 000 € encaissés.
+      const sorties = lues(sortie('cession', '2026-11-30', 10000), sortie('cession', '2027-03-01', 5000))
+      expect(long(classement(2027, [part('2027-01-10', 10000), part('2027-03-02', 5000)], sorties)))
+        .toEqual(['acceptes', 1500000, 500000, 1000000, 1500000])
+      // La phrase dit le reste ; sans lui, celle d'hier.
+      const c = classement(2027, [part('2027-01-10', 10000), part('2027-03-02', 5000)], sorties)!
+      expect(detailDuPrixDeCessionEncaisse(c)).toMatch(/^2027 : 15\s000,00\s€ encaissés au 757000, pour 5\s000,00\s€ de prix des cessions et des mises au rebut de l’exercice et 10\s000,00\s€ de prix d’autres exercices pas encore encaissés\.$/)
+    })
   })
 
   it('ne prend que les parts de l’exercice au compte des prix, sans poste, de nature recette, hors des rôles', () => {

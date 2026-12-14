@@ -26,8 +26,17 @@ import type { SortiesDuRegistre } from './sortieDImmobilisation'
 // d'une sortie qui manque au registre, ou un crédit classé au 757 à tort) lève tout.
 //
 // SANS CLASSEMENT (les sorties absentes, un plan sans le rôle, aucune sortie de l'exercice qui porte un prix, aucune part) : nul, et
-// tout est comme hier, au caractère près — un dossier sans sortie ne voit rien changer. Une sortie d'un autre exercice ne couvre pas
-// le crédit : la décision dit « de l'exercice » (le prix d'une cession de décembre encaissé en janvier : CONC-SORTIE-Q2, au cabinet).
+// tout est comme hier, au caractère près — un dossier sans sortie ne voit rien changer.
+//
+// LE PRIX ENCAISSÉ DANS UN AUTRE EXERCICE QUE CELUI DE LA SORTIE (CONC-SORTIE-Q2 (A), réponse du cabinet du 14/12/2026) : le prix
+// d'une cession de décembre encaissé en janvier, un acompte reçu avant la cession. La plus-value se détermine à la cession (CGI,
+// art. 93 quater, I ; art. 39 duodecies, auquel il renvoie) : l'encaissement n'est une recette dans aucun des deux exercices. Il est
+// accepté dans l'exercice de l'ENCAISSEMENT, jusqu'au reste non encaissé des prix des autres exercices. La limite d'un exercice est
+// donc ses propres prix, plus ce qui reste des prix des autres exercices une fois retirés les encaissements nets positifs de ces
+// autres exercices (`resteDesAutresExercices`) : les prix de l'exercice de la sortie servent d'abord à ses propres encaissements, et
+// un exercice accepté hier l'est encore (la limite ne baisse jamais sous ses propres prix). Un exercice au net négatif ne libère
+// rien. Toujours tout ou rien : un acompte de 4 000 € et un solde de 8 000 € pour un prix de 10 000 € font 2 000 € de trop qui
+// n'appartiennent ni à l'un ni à l'autre — les deux exercices sont retenus jusqu'à la correction (CONC-SORTIE-Q4 (A)).
 
 export interface PrixDeCessionEncaisses {
   annee: number
@@ -39,8 +48,13 @@ export interface PrixDeCessionEncaisses {
   parts: readonly PartDuReleve[]
   // Leur somme signée, en centimes entiers.
   encaisseCentimes: number
-  // Les prix des cessions et des mises au rebut datées de l'exercice, en centimes entiers ; jamais nul ici.
+  // Les prix des cessions et des mises au rebut datées de l'exercice, en centimes entiers ; nul quand seuls les prix d'autres
+  // exercices couvrent les parts (CONC-SORTIE-Q2).
   totalDesPrixCentimes: number
+  // Ce qui reste des prix des autres exercices, leurs encaissements retirés (CONC-SORTIE-Q2), en centimes entiers ; zéro sans eux.
+  resteDesAutresExercicesCentimes: number
+  // La limite : les prix de l'exercice et ce reste ; jamais nulle ici.
+  limiteCentimes: number
 }
 
 // Les sorties dont le prix s'encaisse. Le retrait n'en est pas (voir plus haut).
@@ -52,6 +66,12 @@ export function totalDesPrixDeLExercice(annee: number, sorties: SortiesDuRegistr
   return sorties.sorties
     .filter((s) => NATURES_ENCAISSEES.has(s.nature) && anneeDe(s.date_sortie) === annee)
     .reduce((t, s) => t + Math.round(s.prix * 100), 0)
+}
+
+/** Les prix de toutes les cessions et mises au rebut du registre, en centimes entiers ; zéro sans sortie lue. */
+function totalDesPrixDuDossier(sorties: SortiesDuRegistre): number {
+  if (sorties.etat !== 'lues') return 0
+  return sorties.sorties.filter((s) => NATURES_ENCAISSEES.has(s.nature)).reduce((t, s) => t + Math.round(s.prix * 100), 0)
 }
 
 /** Une part du relevé classée au compte des prix de cession, sans poste de la 2035 — sans juger son exercice. */
@@ -72,13 +92,23 @@ export function prixDeCessionEncaisses(
 ): PrixDeCessionEncaisses | null {
   if (compteDesPrix === null) return null
   const total = totalDesPrixDeLExercice(annee, sorties)
-  if (total <= 0) return null
+  // Les encaissements nets des AUTRES exercices, par exercice : un exercice au net négatif ne libère rien.
+  const parExercice = new Map<number, number>()
+  for (const p of parts) {
+    if (!estUnePartDuPrixDeCession(p, compteDesPrix)) continue
+    const a = anneeDe(p.ligne.date)
+    if (a !== annee) parExercice.set(a, (parExercice.get(a) ?? 0) + Math.round(p.montantPoste * 100))
+  }
+  const encaisseAilleurs = [...parExercice.values()].reduce((t, c) => t + Math.max(0, c), 0)
+  const reste = Math.max(0, totalDesPrixDuDossier(sorties) - total - encaisseAilleurs)
+  const limite = total + reste
+  if (limite <= 0) return null
   const duPrix = parts.filter((p) => anneeDe(p.ligne.date) === annee && estUnePartDuPrixDeCession(p, compteDesPrix))
   if (duPrix.length === 0) return null
   const encaisse = duPrix.reduce((t, p) => t + Math.round(p.montantPoste * 100), 0)
   return {
-    annee, compte: compteDesPrix, etat: encaisse >= 0 && encaisse <= total ? 'acceptes' : 'au_dela',
-    parts: duPrix, encaisseCentimes: encaisse, totalDesPrixCentimes: total,
+    annee, compte: compteDesPrix, etat: encaisse >= 0 && encaisse <= limite ? 'acceptes' : 'au_dela',
+    parts: duPrix, encaisseCentimes: encaisse, totalDesPrixCentimes: total, resteDesAutresExercicesCentimes: reste, limiteCentimes: limite,
   }
 }
 
@@ -145,13 +175,24 @@ export const RAISON_DU_PRIX_AU_DELA = 'prix de cession encaissé au-delà des pr
 
 /** Ce qu'un classement accepté encaisse, contre le total des prix de son exercice. */
 export function detailDuPrixDeCessionEncaisse(c: PrixDeCessionEncaisses): string {
-  return `${c.annee} : ${euros(c.encaisseCentimes)} encaissés au ${c.compte}, pour ${euros(c.totalDesPrixCentimes)} de prix des cessions et des mises au rebut de l’exercice.`
+  return `${c.annee} : ${euros(c.encaisseCentimes)} encaissés au ${c.compte}, pour ${limiteDite(c)}.`
+}
+
+// La limite d'un classement, dite : les prix de l'exercice, et le reste des autres exercices quand il y en a (CONC-SORTIE-Q2) — la
+// phrase d'hier, au caractère près, sans lui.
+function limiteDite(c: PrixDeCessionEncaisses): string {
+  const del = `de prix des cessions et des mises au rebut de l’exercice`
+  if (c.resteDesAutresExercicesCentimes === 0) return `${euros(c.totalDesPrixCentimes)} ${del}`
+  return `${euros(c.totalDesPrixCentimes)} ${del} et ${euros(c.resteDesAutresExercicesCentimes)} de prix d’autres exercices pas encore encaissés`
 }
 
 /** De combien un classement au-delà dépasse le total des prix de son exercice, et ce qui le corrige. */
 export function detailDuPrixDeCessionAuDela(c: PrixDeCessionEncaisses): string {
   const net = c.encaisseCentimes < 0
     ? `un net de ${euros(c.encaisseCentimes)} — un rejet ou un remboursement sans le prix qu’il défait —`
-    : `${euros(c.encaisseCentimes)} encaissés, ${euros(c.encaisseCentimes - c.totalDesPrixCentimes)} de trop,`
-  return `Dont ${accorderLeGroupe(c.parts.length, `mouvement[s] de ${c.annee} classé[s] au ${c.compte}`)} sans poste au-delà des prix des cessions de l’exercice : ${net} pour ${euros(c.totalDesPrixCentimes)} de prix des cessions et des mises au rebut. Le registre ou le classement se corrige : le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession.`
+    : `${euros(c.encaisseCentimes)} encaissés, ${euros(c.encaisseCentimes - c.limiteCentimes)} de trop,`
+  const pour = c.resteDesAutresExercicesCentimes === 0
+    ? `${euros(c.totalDesPrixCentimes)} de prix des cessions et des mises au rebut`
+    : limiteDite(c)
+  return `Dont ${accorderLeGroupe(c.parts.length, `mouvement[s] de ${c.annee} classé[s] au ${c.compte}`)} sans poste au-delà des prix des cessions de l’exercice : ${net} pour ${pour}. Le registre ou le classement se corrige : le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession.`
 }

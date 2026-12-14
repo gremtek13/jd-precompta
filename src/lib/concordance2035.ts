@@ -189,7 +189,8 @@ export interface EcartDeSource {
   motif: MotifEcart
   // Pour un prix de cession encaissé au-delà des prix de l'exercice (`prix_de_cession_au_dela`) : le net encaissé au compte des prix
   // sans poste et le total des prix des cessions de l'exercice, en euros. Absent pour tout autre motif.
-  prixDeCession?: { encaisse: number; totalDesPrix: number }
+  // `reste` : les prix d'autres exercices pas encore encaissés que la limite ajoute (CONC-SORTIE-Q2) ; absent sans eux.
+  prixDeCession?: { encaisse: number; totalDesPrix: number; reste?: number }
 }
 
 export interface TotauxResultat {
@@ -677,7 +678,12 @@ export function concordance2035(
       comptesDeclaration: [...declare.keys()], comptesEcritures: [...ecrit.keys()],
       autresExercices, motif,
       ...(motif === 'prix_de_cession_au_dela' && prixDeCession !== null
-        ? { prixDeCession: { encaisse: prixDeCession.encaisseCentimes / 100, totalDesPrix: prixDeCession.totalDesPrixCentimes / 100 } }
+        ? {
+          prixDeCession: {
+            encaisse: prixDeCession.encaisseCentimes / 100, totalDesPrix: prixDeCession.totalDesPrixCentimes / 100,
+            ...(prixDeCession.resteDesAutresExercicesCentimes !== 0 ? { reste: prixDeCession.resteDesAutresExercicesCentimes / 100 } : {}),
+          },
+        }
         : {}),
     })
   }
@@ -944,12 +950,16 @@ export function phraseDeLEcart(e: EcartDeSource): string {
     case 'dotation_apres_la_sortie':
       return `Une dotation du 31 décembre de ce bien (${formatMoney(Math.abs(e.ecritures))}), que la 2035 ne compte plus : il est sorti du registre, l’écriture de la sortie porte la dotation de son année jusqu’à la veille, et aucune ne court après. À retirer.`
     case 'prix_de_cession_encaisse':
-      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). Il ne se range en « prix de cession encaissé » que dans la limite des prix des cessions et des mises au rebut de l’exercice, et aucune sortie de l’exercice n’en porte — une sortie qui manque au registre, ou d’un autre exercice : il retient la validation, comme une catégorie sans poste.`
+      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). Il ne se range en « prix de cession encaissé » que dans la limite des prix des cessions et des mises au rebut de l’exercice et du reste non encaissé de ceux des autres exercices, et aucun ne reste — une sortie qui manque au registre : il retient la validation, comme une catégorie sans poste.`
     case 'prix_de_cession_au_dela': {
       const p = e.prixDeCession
+      // CONC-SORTIE-Q2 : la limite ajoute les prix d'autres exercices pas encore encaissés ; sans eux, la phrase d'hier.
+      const pour = p === undefined ? '' : `${formatMoney(p.totalDesPrix)} de prix des cessions et des mises au rebut de l’exercice`
+        + (p.reste === undefined ? '' : ` et ${formatMoney(p.reste)} de prix d’autres exercices pas encore encaissés`)
+      const limite = p === undefined ? 0 : Math.round(p.totalDesPrix * 100) + Math.round((p.reste ?? 0) * 100)
       const ecart = p === undefined ? '' : p.encaisse < 0
-        ? ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font un net de ${formatMoney(p.encaisse)} pour ${formatMoney(p.totalDesPrix)} de prix des cessions et des mises au rebut de l’exercice.`
-        : ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font ${formatMoney(p.encaisse)} pour ${formatMoney(p.totalDesPrix)} de prix des cessions et des mises au rebut de l’exercice : ${formatMoney((Math.round(p.encaisse * 100) - Math.round(p.totalDesPrix * 100)) / 100)} de trop.`
+        ? ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font un net de ${formatMoney(p.encaisse)} pour ${pour}.`
+        : ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font ${formatMoney(p.encaisse)} pour ${pour} : ${formatMoney((Math.round(p.encaisse * 100) - limite) / 100)} de trop.`
       return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) ne se range en « prix de cession encaissé » que dans la limite des prix des cessions de l’exercice.${ecart} Tant que le registre ou le classement n’est pas corrigé — le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession —, il retient la validation, comme une catégorie sans poste.`
     }
     case 'prix_de_cession_en_recette':
