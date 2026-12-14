@@ -468,9 +468,9 @@ describe('les lots sur un crédit qu’une facture source pourrait régler', () 
   it('le rapprochement automatique ne rapproche pas le candidat de l’exemplaire de sa facture ; il le dit', () => {
     const vide = { pieces: new Set<string>(), cotisations: new Set<string>() }
     const exemplaire = piece({ id: 'p-ex', montant_ttc: 598.5, facture_id: 'f1' })
-    const p = planRapprochementAutomatique([CANDIDAT, LIBRE], [exemplaire], [], vide, AVEC, AUCUNE_FACTURE_SOURCE)
+    const p = planRapprochementAutomatique([CANDIDAT, LIBRE], [exemplaire], [], vide, AVEC, AUCUNE_FACTURE_SOURCE, [])
     expect(p).toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [CANDIDAT] })
-    expect(planRapprochementAutomatique([CANDIDAT, LIBRE], [exemplaire], [], vide, HORS, AUCUNE_FACTURE_SOURCE).retenus)
+    expect(planRapprochementAutomatique([CANDIDAT, LIBRE], [exemplaire], [], vide, HORS, AUCUNE_FACTURE_SOURCE, []).retenus)
       .toEqual([{ ligneId: 'm-cand', pieceId: 'p-ex' }])
   })
 

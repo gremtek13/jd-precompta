@@ -437,13 +437,47 @@ describe('planRapprochementAutomatique', () => {
 
   it('rapproche la ligne quand une seule pièce convient', () => {
     const plan = planRapprochementAutomatique(
-      [ligne({ id: 'l1' })], [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      [ligne({ id: 'l1' })], [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([{ ligneId: 'l1', pieceId: 'juin' }])
     expect(plan.ecartesPourAmbiguite).toBe(0)
   })
 
+  // RAPP2-Q2 (A) : un second dépôt resté « à valider », ou une pièce dont le paiement a été rejeté et pas repris, du même
+  // montant, rend le mouvement ambigu : il sort du lot ; ces pièces ne sont jamais retenues.
+  describe('les concurrentes jamais retenues (RAPP2-Q2)', () => {
+    const validee = piece({ id: 'juin', statut: 'validee' })
+    const secondDepot = piece({ id: 'juin-bis', statut: 'a_valider' })
+    it('un second dépôt à valider du même montant sort le mouvement du lot, compté ambigu', () => {
+      const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], [validee], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [secondDepot])
+      expect(plan).toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+    })
+    it('une pièce au paiement rejeté, déjà « payée », concourt quand même, et une échéance seule aussi sort du lot', () => {
+      const rejetee = piece({ id: 'rejetee', statut: 'validee', tiers: 'URSSAF' })
+      const dejaPayees = { pieces: new Set(['rejetee']), cotisations: new Set<string>() }
+      const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], [validee, rejetee], [], dejaPayees, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [rejetee])
+      expect(plan).toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+      const cot: CotisationRapprochable = { id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null }
+      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [cot], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [secondDepot]))
+        .toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
+    })
+    it('jamais retenue : un mouvement qui n’a qu’elle pour candidate ne s’écrit pas et ne se compte pas', () => {
+      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [secondDepot]))
+        .toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
+    })
+    it('par le même prédicat : hors de la fenêtre, d’un autre montant ou de l’autre sens, elle ne concourt pas', () => {
+      for (const loin of [
+        piece({ id: 'x', statut: 'a_valider', date_piece: '2025-05-01' }),
+        piece({ id: 'x', statut: 'a_valider', montant_ttc: 38.45 }),
+        piece({ id: 'x', statut: 'a_valider', type_piece: 'vente' }),
+      ]) {
+        expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [validee], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [loin]).retenus)
+          .toEqual([{ ligneId: 'l1', pieceId: 'juin' }])
+      }
+    })
+  })
+
   it('refuse de choisir entre deux pièces qui conviennent aussi bien', () => {
-    const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], deuxPiecesIdentiques, [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+    const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], deuxPiecesIdentiques, [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([])
     expect(plan.ecartesPourAmbiguite).toBe(1)
   })
@@ -453,7 +487,7 @@ describe('planRapprochementAutomatique', () => {
     // le premier mouvement, sans que rien ne dise que le second convenait tout autant.
     const plan = planRapprochementAutomatique(
       [ligne({ id: 'l1', date: '2025-06-05' }), ligne({ id: 'l2', date: '2025-06-06' })],
-      [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([])
     expect(plan.ecartesPourAmbiguite).toBe(2)
   })
@@ -467,7 +501,7 @@ describe('planRapprochementAutomatique', () => {
       [
         piece({ id: 'a', statut: 'validee', montant_ttc: 38.4 }),
         piece({ id: 'b', statut: 'validee', montant_ttc: 120, date_piece: '2025-06-09' }),
-      ], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      ], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([
       { ligneId: 'l1', pieceId: 'a' },
       { ligneId: 'l2', pieceId: 'b' },
@@ -479,7 +513,7 @@ describe('planRapprochementAutomatique', () => {
     // Sinon le message « N mouvements ont plusieurs pièces possibles » compterait tout le relevé, et
     // un avertissement qui se trompe toujours finit par ne plus être lu.
     const plan = planRapprochementAutomatique(
-      [ligne({ id: 'l1', montant: -999 })], [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      [ligne({ id: 'l1', montant: -999 })], [piece({ id: 'juin', statut: 'validee' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([])
     expect(plan.ecartesPourAmbiguite).toBe(0)
   })
@@ -487,7 +521,7 @@ describe('planRapprochementAutomatique', () => {
   it('écarte une pièce déjà rapprochée ailleurs, ce qui lève l’ambiguïté', () => {
     const plan = planRapprochementAutomatique(
       [ligne({ id: 'l1' })], deuxPiecesIdentiques, [],
-      { pieces: new Set(['mai']), cotisations: new Set<string>() }, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      { pieces: new Set(['mai']), cotisations: new Set<string>() }, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([{ ligneId: 'l1', pieceId: 'juin' }])
     expect(plan.ecartesPourAmbiguite).toBe(0)
   })
@@ -495,7 +529,7 @@ describe('planRapprochementAutomatique', () => {
   it('tient la tolérance de cinq jours, des deux côtés de la borne', () => {
     const avec = (date: string) => planRapprochementAutomatique(
       [ligne({ id: 'l1', date: '2025-06-05' })],
-      [piece({ id: 'p', statut: 'validee', date_piece: date })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus.length
+      [piece({ id: 'p', statut: 'validee', date_piece: date })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus.length
     expect(avec('2025-05-31'), '5 jours avant — dans la tolérance').toBe(1)
     expect(avec('2025-06-10'), '5 jours après — dans la tolérance').toBe(1)
     expect(avec('2025-05-30'), '6 jours avant — hors tolérance').toBe(0)
@@ -517,7 +551,7 @@ describe('planRapprochementAutomatique', () => {
         process.env.TZ = tz
         const plan = planRapprochementAutomatique(
           [ligne({ id: 'l1', date: '2025-06-05' })],
-          [piece({ id: 'p', statut: 'validee', date_piece: '2025-05-31' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+          [piece({ id: 'p', statut: 'validee', date_piece: '2025-05-31' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
         expect(plan.retenus.length, tz).toBe(1)
       }
     } finally { process.env.TZ = TZ_ORIGINE }
@@ -528,14 +562,14 @@ describe('planRapprochementAutomatique', () => {
       ({ id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null, ...o })
 
     it('rapproche une échéance quand aucune pièce ne convient', () => {
-      const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], [], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+      const plan = planRapprochementAutomatique([ligne({ id: 'l1' })], [], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([{ ligneId: 'l1', cotisationId: 'c1' }])
     })
 
     // RAPP-Q1 (A) : la précédence pièce > cotisation rapprochait la pièce d'office, et l'échéance restait sans paiement.
     it('laisse hors du lot un mouvement qu’une pièce et une échéance attendent toutes deux (RAPP-Q1)', () => {
       const plan = planRapprochementAutomatique(
-        [ligne({ id: 'l1' })], [piece({ id: 'juin', statut: 'validee' })], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+        [ligne({ id: 'l1' })], [piece({ id: 'juin', statut: 'validee' })], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([])
       expect(plan.ecartesPourAmbiguite).toBe(1)
     })
@@ -544,13 +578,13 @@ describe('planRapprochementAutomatique', () => {
       // Un appel n'est pas toujours prélevé pour son montant appelé exact (régularisation, paiement
       // partiel) : c'est le montant réellement versé qui doit retrouver le mouvement.
       const plan = planRapprochementAutomatique(
-        [ligne({ id: 'l1', montant: -40 })], [], [cot({ montant_appele: 38.4, montant_verse: 40 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+        [ligne({ id: 'l1', montant: -40 })], [], [cot({ montant_appele: 38.4, montant_verse: 40 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([{ ligneId: 'l1', cotisationId: 'c1' }])
     })
 
     it('refuse de choisir entre deux échéances identiques', () => {
       const plan = planRapprochementAutomatique(
-        [ligne({ id: 'l1' })], [], [cot({ id: 'c1' }), cot({ id: 'c2' })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+        [ligne({ id: 'l1' })], [], [cot({ id: 'c1' }), cot({ id: 'c2' })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([])
       expect(plan.ecartesPourAmbiguite).toBe(1)
     })
@@ -560,10 +594,10 @@ describe('planRapprochementAutomatique', () => {
       // l'aurait rapproché : un remboursement compté en charge. Depuis que le rapprochement s'écrit
       // (lib/cotisationRapprochee.ts), la base le refuse — ici, on ne le propose plus.
       const encaissement = ligne({ id: 'l1', montant: 38.4 })
-      expect(planRapprochementAutomatique([encaissement], [], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus).toEqual([])
-      expect(planRapprochementAutomatique([encaissement], [], [cot({ montant_appele: -38.4 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus)
+      expect(planRapprochementAutomatique([encaissement], [], [cot({})], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus).toEqual([])
+      expect(planRapprochementAutomatique([encaissement], [], [cot({ montant_appele: -38.4 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus)
         .toEqual([{ ligneId: 'l1', cotisationId: 'c1' }])
-      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [cot({ montant_appele: -38.4 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus).toEqual([])
+      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [cot({ montant_appele: -38.4 })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus).toEqual([])
       // Le versement saisi fait foi sur l'appel, pour le sens comme pour le montant.
       expect(candidatsCotisations(encaissement, [cot({ montant_verse: -38.4 })], new Set()).map((c) => c.id)).toEqual(['c1'])
     })
@@ -573,7 +607,7 @@ describe('planRapprochementAutomatique', () => {
     it('une échéance payée depuis le compte personnel n’est plus proposée', () => {
       const payee = cot({ paiement_personnel_le: '2025-06-10' })
       expect(candidatsCotisations(ligne({ id: 'l1' }), [payee], new Set())).toEqual([])
-      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [payee], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus).toEqual([])
+      expect(planRapprochementAutomatique([ligne({ id: 'l1' })], [], [payee], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus).toEqual([])
       expect(candidatsCotisations(ligne({ id: 'l1' }), [cot({ paiement_personnel_le: null })], new Set()).map((c) => c.id)).toEqual(['c1'])
     })
 
@@ -587,7 +621,7 @@ describe('planRapprochementAutomatique', () => {
       // La précédence d'hier tombe sur le seul cas où les deux attendent le même mouvement ; ailleurs, rien ne change.
       const plan = planRapprochementAutomatique(
         [ligne({ id: 'l1' })], [piece({ id: 'p', statut: 'validee' })], [cot({ montant_appele: 99 })], vide, AUCUN_HORS_DES_LOTS,
-        AUCUNE_FACTURE_SOURCE)
+        AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
     })
   })
@@ -631,16 +665,16 @@ describe('candidatsPieces et planRapprochementAutomatique exigent le sens', () =
   })
 
   it('le lot ne rapproche pas l’achat de la recette ; il rapproche la vente', () => {
-    expect(planRapprochementAutomatique([credit], [achat], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE))
+    expect(planRapprochementAutomatique([credit], [achat], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []))
       .toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
-    expect(planRapprochementAutomatique([credit], [achat, vente], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus)
+    expect(planRapprochementAutomatique([credit], [achat, vente], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus)
       .toEqual([{ ligneId: 'credit', pieceId: 'vente' }])
   })
 
   // Une pièce de sens contraire n'est pas non plus une CONCURRENTE : elle ne paie pas ce mouvement, et ne rend pas ambigu
   // celui que l'autre pièce paie — ni ne fait passer l'achat pour disputé par le crédit.
   it('une pièce de sens contraire ne rend rien ambigu', () => {
-    const plan = planRapprochementAutomatique([credit, debit], [achat], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE)
+    const plan = planRapprochementAutomatique([credit, debit], [achat], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
     expect(plan.retenus).toEqual([{ ligneId: 'debit', pieceId: 'achat' }])
     expect(plan.ecartesPourAmbiguite).toBe(0)
   })

@@ -1,6 +1,6 @@
 import { planDuMouvement, type BanquesDuDossier } from './banqueDuMouvement'
 import {
-  candidatsCotisations, JOURS_TOLERANCE, libelleExploitable, piecesDuMemeMontant, sensCoherent, tiersConfirmeParBanque,
+  candidatsCotisations, JOURS_TOLERANCE, libelleExploitable, piecesDuMemeMontant, piecesEnDeviseAuChangePres, sensCoherent, tiersConfirmeParBanque,
   type CotisationRapprochable,
 } from './appariementBanque'
 import { ecritureDuMouvement, natureDuCompte, refusAffectation, type LigneEcritureMouvement } from './affectationBanque'
@@ -242,6 +242,15 @@ export function justificatifPossible(ligne: LigneBancaire, justificatifs: Justif
   }
   if (memeMontant.length > 0) {
     return 'Une pièce du même montant, de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement.'
+  }
+  // Une pièce EN DEVISE, à la fourchette de change près (RAPP2-Q3 (A)) : l'égalité au centime ne la voit jamais.
+  const auChangePres = piecesEnDeviseAuChangePres(ligne, justificatifs.pieces, justificatifs.piecesRapprochees, sources)
+  if (auChangePres.some((p) => sensCoherent(p, ligne))) {
+    return 'Une pièce en devise, d’un montant compatible au change près, attend un rapprochement.'
+  }
+  if (auChangePres.length > 0) {
+    return 'Une pièce en devise, d’un montant compatible au change près, de sens contraire, n’est rapprochée d’aucun mouvement : '
+      + 'ce mouvement en est peut-être le remboursement.'
   }
   if (candidatsCotisations(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees, JOURS_TOLERANCE).length > 0) {
     return 'Une échéance de cotisation du même montant attend un rapprochement.'

@@ -19,6 +19,7 @@ import {
 import { extractPdfLignes } from '../../lib/pdfText'
 import { parseLignesFromPdf, type FormatMontant, type LigneExtraite, type LignePdf } from '../../lib/relevePdf'
 import { anneeDe, aujourdHuiAParis, formatDate, formatMoney, moisDe } from '../../lib/format'
+import { paiementNet } from '../../lib/alignementBanque'
 import { accorder, accorderLeGroupe, formeDuGroupe } from '../../lib/pluriel'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { rendreAuxDatesDeFacture, retirerContrepartieBanque, synchroniserContrepartieBanque } from '../../lib/contrepartieBanque'
@@ -1785,11 +1786,19 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
   // conviennent aussi bien l'une que l'autre, dans les deux sens — la version précédente parcourait
   // les lignes en « consommant » les pièces au passage, si bien que le premier mouvement rencontré
   // emportait la pièce : pas un choix, un effet de l'ordre de tri, en masse et sur un seul clic.
+  // LES CONCURRENTES QUI NE SONT JAMAIS RETENUES (RAPP2-Q2 (A)) : un second dépôt resté « à valider », et une pièce validée dont
+  // les paiements se soldent à zéro (un rejet pas encore repris, REJET-Q1) — du même montant, elles rendent le mouvement
+  // ambigu, et il sort du lot ; le lot n'écrit jamais sur elles.
+  const concurrentesDuLot = useMemo(
+    () => horsDesNotesDeLExploitant(pieces.filter((p) => p.statut === 'a_valider'
+      || (p.statut === 'validee' && paiements.has(p.id) && paiementNet(paiements.get(p.id) ?? []).centimes === 0)), modele.mode),
+    [pieces, paiements, modele.mode],
+  )
   const planAuto = useMemo(
     () => planRapprochementAutomatique(nonRapprochees, justificatifsDuReleve, cotisations, {
       pieces: piecesHorsRapprochement, cotisations: cotisationsRapprochees,
-    }, horsDesLotsEtCandidats, facturesSources),
-    [nonRapprochees, justificatifsDuReleve, cotisations, piecesHorsRapprochement, cotisationsRapprochees, horsDesLotsEtCandidats, facturesSources],
+    }, horsDesLotsEtCandidats, facturesSources, concurrentesDuLot),
+    [nonRapprochees, justificatifsDuReleve, cotisations, piecesHorsRapprochement, cotisationsRapprochees, horsDesLotsEtCandidats, facturesSources, concurrentesDuLot],
   )
   const suggestionsAutomatiques = planAuto.retenus
   const ecartDuLotAutomatique = ecartDuLot(planAuto.ecartesParLesVentes, horsDesLotsEtCandidats)

@@ -532,6 +532,28 @@ export function piecesDuMemeMontant(
 }
 
 /**
+ * LA MÊME QUESTION POUR UNE PIÈCE EN DEVISE (RAPP2-Q3 (A), réponse du cabinet du 12/12/2026) : son montant en euros est une
+ * conversion provisoire, jamais le montant que la banque débite — l'égalité au centime de `piecesDuMemeMontant` ne la voit
+ * pas. Quand la lecture n'a pas trouvé son fournisseur dans le libellé, le débit en devise s'affectait en lot à côté d'elle.
+ * La borne de vraisemblance du change (`montantPlausiblePourDevise`, `ECART_CHANGE_TOLERE`) remplace ici l'égalité, comme
+ * dans l'appariement (`montantCompatible`) : dans la fenêtre de l'appariement, dans les deux sens, jamais une pièce déjà
+ * payée ni l'exemplaire d'une source. Une devise ÉTRANGÈRE EXPLICITE seulement : une pièce sans devise reste à l'égalité.
+ */
+export function piecesEnDeviseAuChangePres(
+  ligne: LigneBancaire,
+  pieces: readonly Piece[],
+  dejaRapprochees: ReadonlySet<string>,
+  sources: FacturesSources,
+): Piece[] {
+  return pieces.filter((p) =>
+    p.devise != null && p.devise !== '' && p.devise !== DEVISE_PIVOT
+    && p.montant_ttc != null && p.date_piece != null
+    && montantPlausiblePourDevise(p.montant_ttc, ligne.montant)
+    && Math.abs(jourDe(p.date_piece) - jourDe(ligne.date)) <= JOURS_TOLERANCE
+    && !dejaRapprochees.has(p.id) && !exemplaireDUneSource(p, sources))
+}
+
+/**
  * Le sens qu'une échéance de cotisation attend du mouvement qui la paie : un appel (montant positif) se
  * paie par un PRÉLÈVEMENT, un remboursement (une échéance négative) arrive par un ENCAISSEMENT, et une
  * échéance de zéro euro n'attend rien. Le montant comparé est celui de `candidatsCotisations` : le
@@ -600,6 +622,15 @@ export function candidatsCotisations<C extends CotisationRapprochable>(
  * L'EXEMPLAIRE D'UNE FACTURE SOURCE N'EST JAMAIS RETENU (étape VF6d) : la base refuse son rapprochement (G4). Il n'est pas
  * non plus un concurrent dans l'unicité — il ne paie aucun mouvement —, comme une pièce déjà payée. `sources` n'a pas de
  * valeur par défaut.
+ *
+ * LES CONCURRENTES QUI NE SONT JAMAIS RETENUES (RAPP2-Q2 (A), réponse du cabinet du 12/12/2026) : un second dépôt du même
+ * document resté « à valider », ou une pièce dont le paiement a été rejeté et pas encore repris, du même montant que le
+ * mouvement. Hier, seules les pièces validées et libres comptaient : le mouvement passait pour certain et partait seul sur
+ * l'autre pièce, alors qu'un doute existe. `concurrentes` les porte : une ligne qui en a une parmi ses candidates — par le
+ * MÊME prédicat (`candidatsPieces` : montant, fenêtre, sens, jamais l'exemplaire d'une source), sans regarder si elle est
+ * déjà payée — sort du lot et se compte parmi les ambigus. Aucune n'est jamais retenue. Une ligne qui n'a qu'elles pour
+ * candidates n'avait rien à écrire : elle ne se compte pas. Sans valeur par défaut : un appelant qui l'oublierait ne compile
+ * pas ; `[]` dit qu'il n'y en a aucune.
  */
 export function planRapprochementAutomatique(
   lignesNonRapprochees: LigneBancaire[],
@@ -608,6 +639,7 @@ export function planRapprochementAutomatique(
   dejaRapprochees: { pieces: ReadonlySet<string>; cotisations: ReadonlySet<string> },
   horsDesLots: MouvementsHorsDesLots,
   sources: FacturesSources,
+  concurrentes: readonly Piece[],
   joursTolerance = JOURS_TOLERANCE_RAPPROCHEMENT,
 ): PlanRapprochement {
   const parLignePieces = new Map<string, Piece[]>()
@@ -616,8 +648,14 @@ export function planRapprochementAutomatique(
   const lignesParCotisation = new Map<string, number>()
 
   const index = piecesParMontant(piecesValidees)
+  const indexDesConcurrentes = piecesParMontant(concurrentes)
+  const aucuneExclue: ReadonlySet<string> = new Set()
+  const disputees = new Set<string>()
   for (const ligne of lignesNonRapprochees) {
     const pieces = candidatsPiecesDeLIndex(ligne, index, dejaRapprochees.pieces, sources, joursTolerance)
+    if (concurrentes.length > 0 && candidatsPiecesDeLIndex(ligne, indexDesConcurrentes, aucuneExclue, sources, joursTolerance).length > 0) {
+      disputees.add(ligne.id)
+    }
     const cotis = candidatsCotisations(ligne, cotisations, dejaRapprochees.cotisations, joursTolerance)
     parLignePieces.set(ligne.id, pieces)
     parLigneCotisations.set(ligne.id, cotis)
@@ -635,6 +673,10 @@ export function planRapprochementAutomatique(
     if (pieces.length === 0 && cotis.length === 0) continue
     if (horsDesLots.has(ligne.id)) {
       ecartesParLesVentes.push(ligne)
+      continue
+    }
+    if (disputees.has(ligne.id)) {
+      ecartesPourAmbiguite++
       continue
     }
 

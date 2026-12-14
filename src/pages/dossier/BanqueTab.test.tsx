@@ -692,6 +692,21 @@ describe('BanqueTab — Tout rapprocher automatiquement', () => {
     expect(faux.updatesLignes).toHaveLength(0)
   })
 
+  // RAPP2-Q2 (A) : un second dépôt du même document resté « à valider » rend le mouvement ambigu — il sort du lot, et rien
+  // ne s'écrit sur l'une ni sur l'autre.
+  it('un second dépôt resté à valider du même montant fait sortir le mouvement du lot (RAPP2-Q2)', async () => {
+    reinitialiser()
+    faux.pieces = [
+      pieceDeTest({ id: 'piece-1', nom_fichier: 'mai.pdf' }),
+      pieceDeTest({ id: 'piece-2', nom_fichier: 'mai-bis.pdf', statut: 'a_valider' }),
+    ]
+    rendre()
+
+    await screen.findByText(/plusieurs pièces ou échéances possibles/)
+    expect(screen.queryByRole('button', { name: /Tout rapprocher automatiquement/ })).toBeNull()
+    expect(faux.updatesLignes).toHaveLength(0)
+  })
+
   // GARDE SYMÉTRIQUE, et elle porte tout : sans elle, « l'écran refuse l'ambiguïté » serait satisfait
   // par un écran qui n'affiche JAMAIS le bouton et crie à l'ambiguïté sur un relevé ordinaire.
   it('ne crie pas à l’ambiguïté quand une seule pièce convient', async () => {

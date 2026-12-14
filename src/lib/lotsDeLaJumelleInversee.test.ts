@@ -209,16 +209,16 @@ describe('les plans du relevé ne prennent jamais l’exemplaire d’une facture
 
   it('le rapprochement automatique : l’exemplaire ne se retient pas, et ne dispute plus le crédit à une autre pièce', () => {
     const vide = { pieces: new Set<string>(), cotisations: new Set<string>() }
-    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE], [], vide, AUCUN_HORS_DES_LOTS, SOURCES))
+    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE], [], vide, AUCUN_HORS_DES_LOTS, SOURCES, []))
       .toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
     // Il ne dispute rien : l'autre pièce du même montant est seule, et se retient.
-    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE, AUTRE], [], vide, AUCUN_HORS_DES_LOTS, SOURCES).retenus)
+    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE, AUTRE], [], vide, AUCUN_HORS_DES_LOTS, SOURCES, []).retenus)
       .toEqual([{ ligneId: 'm-600', pieceId: 'autre' }])
     // Hier — et dans un dossier qui n'a pas basculé —, les deux se disputaient le crédit.
-    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE, AUTRE], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE))
+    expect(planRapprochementAutomatique([CREDIT], [EX_SOURCE, AUTRE], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []))
       .toEqual({ retenus: [], ecartesPourAmbiguite: 1, ecartesParLesVentes: [] })
     // L'exemplaire d'une facture d'avant se rapproche comme hier (VF5h lui écrit sa banque sur un virement mixte).
-    expect(planRapprochementAutomatique([CREDIT_AVANT], [EX_AVANT], [], vide, AUCUN_HORS_DES_LOTS, SOURCES).retenus)
+    expect(planRapprochementAutomatique([CREDIT_AVANT], [EX_AVANT], [], vide, AUCUN_HORS_DES_LOTS, SOURCES, []).retenus)
       .toEqual([{ ligneId: 'm-250', pieceId: 'ex-avant' }])
   })
 

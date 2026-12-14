@@ -182,20 +182,20 @@ describe('planRapprochementAutomatique : le rapprochement automatique', () => {
   const vide = { pieces: new Set<string>(), cotisations: new Set<string>() }
 
   it('le réservé n’est jamais retenu, même avec une seule pièce possible ; il se compte à part, jamais parmi les ambigus', () => {
-    const p = planRapprochementAutomatique([RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, HORS, AUCUNE_FACTURE_SOURCE)
+    const p = planRapprochementAutomatique([RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, HORS, AUCUNE_FACTURE_SOURCE, [])
     expect(p).toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [RESERVE] })
     // Sans les ventes facturées, le même plan le rapprochait.
-    expect(planRapprochementAutomatique([RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE).retenus)
+    expect(planRapprochementAutomatique([RESERVE], [piece({ id: 'p1', date_piece: '2026-03-10' })], [], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus)
       .toEqual([{ ligneId: 'm-res', pieceId: 'p1' }])
   })
 
   it('un réservé sans candidate ne se dit pas écarté', () => {
-    expect(planRapprochementAutomatique([RESERVE], [], [], vide, HORS, AUCUNE_FACTURE_SOURCE).ecartesParLesVentes).toEqual([])
+    expect(planRapprochementAutomatique([RESERVE], [], [], vide, HORS, AUCUNE_FACTURE_SOURCE, []).ecartesParLesVentes).toEqual([])
   })
 
   it('il reste un CONCURRENT : une pièce qu’il pourrait payer aussi n’est pas rapprochée seule du mouvement libre', () => {
     const p = planRapprochementAutomatique(
-      [RESERVE, ligne({ ...LIBRE, date: '2026-03-13' })], [piece({ id: 'p1', date_piece: '2026-03-12' })], [], vide, HORS, AUCUNE_FACTURE_SOURCE)
+      [RESERVE, ligne({ ...LIBRE, date: '2026-03-13' })], [piece({ id: 'p1', date_piece: '2026-03-12' })], [], vide, HORS, AUCUNE_FACTURE_SOURCE, [])
     expect(p.retenus).toEqual([])
     expect(p.ecartesPourAmbiguite).toBe(1)
     expect(p.ecartesParLesVentes.map((l) => l.id)).toEqual(['m-res'])

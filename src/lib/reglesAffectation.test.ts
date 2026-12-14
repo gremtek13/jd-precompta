@@ -311,6 +311,33 @@ describe('justificatifPossible — un paiement qui a peut-être sa pièce ne s�
     expect(justificatifPossible(ligne(), justificatifs)).toMatch(/pièce du même montant/)
   })
 
+  // RAPP2-Q3 (A) : la facture d'OpenAI de 24,00 USD convertie à 20,60 €, débitée 20,68 € frais de change compris, d'un
+  // libellé où la lecture ne trouve pas le fournisseur. L'égalité au centime ne la voyait pas : le débit s'affectait en lot.
+  describe('une pièce en devise, à la fourchette de change près (RAPP2-Q3)', () => {
+    const facture = (o: Partial<Piece> = {}) => piece({
+      tiers: 'OpenAI', devise: 'USD', montant_devise: 24, montant_ttc: 20.6, montant_ht: 20.6, date_piece: '2025-03-10', ...o,
+    })
+    const debit = (montant: number) => ligne({ libelle: 'CB CHATGPT SUBSCR SAN FRANCISCO', montant })
+    it('retient le débit dans les 5 % du change, jamais au-delà', () => {
+      // |20,68 − 20,60| / 20,60 = 0,39 % ; 21,62 € = 4,95 %, 21,64 € = 5,05 % ; 19,58 € = 4,95 %, 19,56 € = 5,05 %.
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture()] })).toBe('Une pièce en devise, d’un montant compatible au change près, attend un rapprochement.')
+      expect(justificatifPossible(debit(-21.62), { ...aucun, pieces: [facture()] })).toMatch(/^Une pièce en devise/)
+      expect(justificatifPossible(debit(-19.58), { ...aucun, pieces: [facture()] })).toMatch(/^Une pièce en devise/)
+      expect(justificatifPossible(debit(-21.64), { ...aucun, pieces: [facture()] })).toBeNull()
+      expect(justificatifPossible(debit(-19.56), { ...aucun, pieces: [facture()] })).toBeNull()
+    })
+    it('dans la fenêtre de l’appariement, sept jours', () => {
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ date_piece: '2025-03-05' })] })).toMatch(/^Une pièce en devise/)
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ date_piece: '2025-03-04' })] })).toBeNull()
+    })
+    it('jamais une pièce en euros, déjà payée, ni sans devise ; l’autre sens se dit en remboursement', () => {
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ devise: 'EUR' })] })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ devise: '' })] })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ id: 'px' })], piecesRapprochees: new Set(['px']) })).toBeNull()
+      expect(justificatifPossible(debit(20.68), { ...aucun, pieces: [facture()] })).toMatch(/de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement\.$/)
+    })
+  })
+
   it('une échéance de cotisation du même montant', () => {
     const justificatifs = { ...aucun, cotisations: [cotisation({ montant_appele: 38.4, echeance: '2025-03-10' })] }
     expect(justificatifPossible(ligne(), justificatifs)).toMatch(/échéance de cotisation/)
