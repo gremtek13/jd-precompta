@@ -8,7 +8,7 @@ import { euros, lireLeMontantSaisi, nomDeLOperation, soldeAuJour } from './caiss
 import type { ModeleComptable } from './engagement'
 import { pourLEspace } from './espaceVentes'
 import { messageErreur } from './messageErreur'
-import { CONNEXION_COUPEE, estUneCoupureDuReseau } from './coupureDuReseau'
+import { CONNEXION_COUPEE, CONNEXION_COUPEE_EN_TETE, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ROLES_COMPTABLES, type LibellesDuPlan, type PlanComptable, type PrefixesDuPlan } from './planComptable'
 import type { Dossier, OperationCaisse } from './types'
 
@@ -549,6 +549,67 @@ export function refusDuGesteDeCaisse(erreur: unknown): string {
 export function issueDuGesteRefuse(echec: string, refus: string): string {
   return refus === GESTE_PEUT_ETRE_ENREGISTRE ? `${refus.charAt(0).toUpperCase()}${refus.slice(1)}.` : `${echec} : ${refus}`
 }
+
+// LA COUPURE TRANCHÉE PAR LA CAISSE RELUE (CAISSE-COUPE-Q1 (A), COUP-Q2 (A), 14/12/2026). Après une coupure, l'écran relit la caisse
+// et compare lui-même : les opérations envoyées y sont (neuves, de ce compte, non retirées, au même genre, jour et montant) — la saisie
+// se vide, le geste est fait ; elles n'y sont pas — la saisie reste, et l'on peut renvoyer ; la relecture n'est pas revenue entière
+// (ou n'en montre qu'une partie) — la saisie reste, sous la phrase qui dit de relire la caisse avant de renvoyer. Règle d'écran
+// seule : la base ne dédoublonne pas une saisie de caisse.
+
+/** Une opération telle qu'elle est partie : son genre, son jour, son montant. */
+export interface OperationEnvoyee { genre: string; date: string | null; montant: number | null }
+
+/** Le geste de caisse coupé, avec ce qu'il a envoyé. */
+export type GesteDeCaisseCoupe =
+  | { geste: 'saisie'; operations: readonly OperationEnvoyee[] }
+  | { geste: 'correction'; remplace: string; operation: OperationEnvoyee }
+  | { geste: 'retrait'; operationId: string }
+
+/** Ce que la caisse relue dit du geste coupé : fait, pas fait, ou rien (relecture manquée ou ambiguë). */
+export type IssueDeLaCoupureDeCaisse = 'fait' | 'pas-fait' | 'inconnu'
+
+const memeOperation = (o: OperationDuClient, e: OperationEnvoyee) =>
+  e.date !== null && e.montant !== null && o.genre === e.genre && o.date === e.date && centimes(o.montant) === centimes(e.montant)
+
+/**
+ * L'issue d'un geste coupé, d'après les opérations relues EN ENTIER (`apres`, nulles sinon) et les identifiants connus avant le geste.
+ * Une opération « neuve » est de ce compte, saisie par le client, non retirée, et absente d'avant le geste ; chaque envoyée en prend
+ * une (un multiensemble : deux recettes identiques d'un mois en demandent deux).
+ */
+export function issueDeLaCoupureDeCaisse(
+  g: GesteDeCaisseCoupe, avant: ReadonlySet<string>, apres: readonly OperationDuClient[] | null, moi: string,
+): IssueDeLaCoupureDeCaisse {
+  if (apres === null) return 'inconnu'
+  if (g.geste === 'retrait') {
+    const o = apres.find((x) => x.id === g.operationId)
+    if (o === undefined) return 'inconnu'
+    return o.retire_le != null ? 'fait' : 'pas-fait'
+  }
+  const neuves = apres.filter((o) => !avant.has(o.id) && o.origine === 'client' && o.cree_par === moi && o.retire_le == null)
+  if (g.geste === 'correction') {
+    const remplacante = neuves.find((o) => o.remplace_id === g.remplace)
+    if (remplacante !== undefined) return memeOperation(remplacante, g.operation) ? 'fait' : 'inconnu'
+    const ancienne = apres.find((o) => o.id === g.remplace)
+    return ancienne !== undefined && ancienne.retire_le == null ? 'pas-fait' : 'inconnu'
+  }
+  const libres = [...neuves]
+  let trouvees = 0
+  for (const e of g.operations) {
+    const i = libres.findIndex((o) => memeOperation(o, e))
+    if (i < 0) continue
+    libres.splice(i, 1)
+    trouvees++
+  }
+  if (trouvees === 0) return 'pas-fait'
+  return trouvees === g.operations.length ? 'fait' : 'inconnu'
+}
+
+/** Le geste coupé, retrouvé dans la caisse relue : la suite de la phrase de la réussite. */
+export const GESTE_RETROUVE_APRES_LA_COUPURE = 'La connexion s’est coupée avant la réponse, mais ta caisse relue le montre : c’est enregistré.'
+
+/** Le geste coupé, absent de la caisse relue en entier : rien n'est écrit, la saisie reste. */
+export const GESTE_ABSENT_APRES_LA_COUPURE = `${CONNEXION_COUPEE_EN_TETE} avant la réponse, et ta caisse relue ne le montre pas : `
+  + 'rien n’est enregistré. Ta saisie est gardée, tu peux la renvoyer.'
 
 export const MOIS_DE_L_ANNEE = [
   'janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juillet', 'août', 'septembre', 'octobre', 'novembre', 'décembre',

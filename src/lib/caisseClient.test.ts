@@ -1,3 +1,4 @@
+import { issueDeLaCoupureDeCaisse, type OperationDuClient as OperationRelue } from './caisseClient'
 import { describe, expect, it } from 'vitest'
 import {
   ensembleDuJour, fluxDeLaCaisse, jugerLaSaisie, jugerLaSaisieDUnMois, jugerLeRemplacement, jugerLeRetrait, MOTS_DE_LA_CAISSE, refus,
@@ -42,7 +43,7 @@ function dossierLu(o: Partial<DossierDuClient> = {}): DossierDuClient {
 }
 const NATURE_LUE: NatureDesRecettesLue = { etat: 'lue', categorie: { id: NATURE, dossier_id: null, compte_comptable: '706000' } }
 
-function operation(o: Partial<OperationDuClient>): OperationDuClient {
+function operation(o: Partial<OperationRelue>): OperationRelue {
   return {
     id: 'o0', dossier_id: DOSSIER, genre: 'recette', date: '2026-03-12', montant: 100, categorie_id: NATURE, taux_tva: null,
     encaissements_du_jour: [], piece_id: null, origine: 'client', remplace_id: null, cree_le: '2026-03-12T18:00:00Z',
@@ -606,5 +607,41 @@ describe('la saisie d’un mois (C12A-Q1)', () => {
     for (const t of [confirmationDuMois({ nombre: 3, entree: 100, sortie: 50, dernierJour: '2026-03-04', soldeApres: 50 })]) {
       expect(motsDuCabinet(t), t).toEqual([])
     }
+  })
+})
+
+// CAISSE-COUPE-Q1 (A), COUP-Q2 (A), 14/12/2026 : la caisse relue tranche un geste coupé.
+describe('l’issue d’un geste de caisse coupé, d’après la caisse relue', () => {
+  const op = (o: Partial<OperationRelue>): OperationRelue => ({
+    id: 'x', dossier_id: 'd1', genre: 'recette', date: '2026-10-20', montant: 100, categorie_id: 'n1', taux_tva: null,
+    encaissements_du_jour: [], piece_id: null, origine: 'client', remplace_id: null, cree_le: '2026-12-14T08:00:00Z',
+    cree_par: 'moi', retire_le: null, ...o,
+  })
+  const avant = new Set(['a'])
+  const recette = { genre: 'recette', date: '2026-10-20', montant: 100 }
+
+  it('une saisie : toutes les opérations envoyées, neuves et de ce compte, sinon aucune, sinon rien', () => {
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, null, 'moi')).toBe('inconnu')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'a' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n' })], 'moi')).toBe('fait')
+    // Deux recettes identiques en demandent deux : une seule retrouvée ne tranche rien.
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette, recette] }, avant, [op({ id: 'n' })], 'moi')).toBe('inconnu')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette, recette] }, avant, [op({ id: 'n' }), op({ id: 'm' })], 'moi')).toBe('fait')
+    // Ni d'un autre compte, ni du cabinet, ni retirée, ni d'un autre montant au centime.
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n', cree_par: 'autre' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n', origine: 'cabinet' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n', retire_le: '2026-12-14T09:00:00Z' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n', montant: 100.01 })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'saisie', operations: [recette] }, avant, [op({ id: 'n', genre: 'apport' })], 'moi')).toBe('pas-fait')
+  })
+
+  it('une correction et un retrait', () => {
+    const correction = { geste: 'correction' as const, remplace: 'a', operation: recette }
+    expect(issueDeLaCoupureDeCaisse(correction, avant, [op({ id: 'a', retire_le: 't' }), op({ id: 'n', remplace_id: 'a' })], 'moi')).toBe('fait')
+    expect(issueDeLaCoupureDeCaisse(correction, avant, [op({ id: 'a' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse(correction, avant, [op({ id: 'a', retire_le: 't' })], 'moi')).toBe('inconnu')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'retrait', operationId: 'a' }, avant, [op({ id: 'a', retire_le: 't' })], 'moi')).toBe('fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'retrait', operationId: 'a' }, avant, [op({ id: 'a' })], 'moi')).toBe('pas-fait')
+    expect(issueDeLaCoupureDeCaisse({ geste: 'retrait', operationId: 'a' }, avant, [], 'moi')).toBe('inconnu')
   })
 })

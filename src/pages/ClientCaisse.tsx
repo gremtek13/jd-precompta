@@ -9,7 +9,8 @@ import { jourDit, type SaisieDeCaisse } from '../lib/caisse'
 import { euros } from '../lib/caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuMois,
-  confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, issueDuGesteRefuse, joursDuMois,
+  confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, GESTE_ABSENT_APRES_LA_COUPURE, GESTE_PEUT_ETRE_ENREGISTRE, GESTE_RETROUVE_APRES_LA_COUPURE,
+  issueDeLaCoupureDeCaisse, issueDuGesteRefuse, type GesteDeCaisseCoupe, joursDuMois,
   libelleDeLaLigne, ligneVideDuClient, MOIS_DE_L_ANNEE, nomPourLeClient, RAPPEL_DU_BROUILLARD, refusDuGesteDeCaisse, refusDuRetraitDuClient,
   SOLDE_NON_EXPLIQUE,
   retireesDuMois, saisieDuClient, soldeLuAu, verdictDuFormulaire, verdictDuMoisDuClient,
@@ -111,12 +112,14 @@ export default function ClientCaisse() {
   // n'est stocké ; les lignes repartent vides après l'enregistrement, et la mise en garde tombe avec elles.
   useAvantDeQuitter(lignesDuMois.some((l) => !ligneVideDuClient(l)))
 
-  async function relire() {
+  // Rend la lecture posée (nulle si une plus récente l'a devancée) : un geste coupé la compare à ce qu'il a envoyé.
+  async function relire(): Promise<LectureDeLaCaisseDuClient | null> {
     const courante = commencerRelire()
-    if (!dossierId) return
+    if (!dossierId) return null
     const l = await lireLaCaisseDuClient(dossierId, annee, anneeEnCours)
-    if (!courante()) return
+    if (!courante()) return null
     setLecture(l)
+    return l
   }
 
   if (!dossierId || !moi) {
@@ -143,12 +146,15 @@ export default function ClientCaisse() {
 
   // Un geste : le verrou, l'appel, la relecture (même sur un refus : la base répond souvent « relis ta caisse »), le message.
   // `appel` rend le refus de la base aux mots du client, ou rien quand elle a écrit.
-  async function agir(appel: () => Promise<string | null>, reussite: string, echec: string, apres?: () => void) {
+  // `coupure` : ce que le geste envoie, pour trancher une coupure sur la caisse relue (CAISSE-COUPE-Q1 (A), COUP-Q2 (A)).
+  async function agir(appel: () => Promise<string | null>, reussite: string, echec: string, apres: (() => void) | undefined, coupure: GesteDeCaisseCoupe) {
     // Le verrou est lu ET posé ici, avant le premier `await`.
     if (ecritureEnCours.current) return
     ecritureEnCours.current = true
     setEnCours(true)
     setMessage(null)
+    // Les opérations connues avant le geste : une neuve, après la relecture, est la sienne.
+    const avant = new Set(entiere?.operations.lignes.map((o) => o.id) ?? [])
     try {
       const refus = await appel()
       if (refus !== null) {
@@ -157,7 +163,17 @@ export default function ClientCaisse() {
         apres?.()
         setMessage({ genre: 'ok', texte: reussite })
       }
-      await relire()
+      const relue = await relire()
+      if (refus === GESTE_PEUT_ETRE_ENREGISTRE && moi) {
+        const entiereRelue = relue?.etat === 'lue' && relue.operations.complete ? relue.operations.lignes : null
+        const issue = issueDeLaCoupureDeCaisse(coupure, avant, entiereRelue, moi)
+        if (issue === 'fait') {
+          apres?.()
+          setMessage({ genre: 'ok', texte: `${reussite} ${GESTE_RETROUVE_APRES_LA_COUPURE}` })
+        } else if (issue === 'pas-fait') {
+          setMessage({ genre: 'erreur', texte: GESTE_ABSENT_APRES_LA_COUPURE })
+        }
+      }
     } finally {
       ecritureEnCours.current = false
       setEnCours(false)
@@ -210,6 +226,7 @@ export default function ClientCaisse() {
       `${cible == null ? 'Enregistré' : 'Corrigé'} : ${nomPourLeClient({ genre: s.genre as OperationDuClient['genre'], date: s.date ?? '', montant: s.montant ?? 0 }, 'un')}.`,
       cible == null ? 'Ta saisie n’a pas été enregistrée' : 'Ta correction n’a pas été enregistrée',
       remettreLeFormulaire,
+      cible == null ? { geste: 'saisie', operations: [s] } : { geste: 'correction', remplace: cible, operation: s },
     )
   }
 
@@ -225,6 +242,7 @@ export default function ClientCaisse() {
       `${forme(n, 'Enregistrée', 'Enregistrées')} : ${accorder(n, 'opération')}.`,
       'Ton mois n’a pas été enregistré (rien n’est écrit : tout part ensemble, ou rien)',
       () => setLignesDuMois(MOIS_VIDE()),
+      { geste: 'saisie', operations: v.operations.map((o) => ({ genre: String(o.genre), date: o.date as string, montant: o.montant as number })) },
     )
   }
 
@@ -240,6 +258,7 @@ export default function ClientCaisse() {
       `Retiré : ${nomPourLeClient(o)}.`,
       'Ta saisie n’a pas été retirée',
       () => { if (remplace === o.id) remettreLeFormulaire() },
+      { geste: 'retrait', operationId: o.id },
     )
   }
 

@@ -136,7 +136,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/banqueClientLecture.ts', 3, VOIX_CLIENT],
   ['src/lib/banqueClientParCompte.ts', 2, VOIX_CLIENT],
   ['src/lib/caisse.ts', 29, VOIX_CLIENT],
-  ['src/lib/caisseClient.ts', 30, VOIX_CLIENT],
+  ['src/lib/caisseClient.ts', 34, VOIX_CLIENT],
   // Le refus d'un import ou d'un retrait parti sans réponse, dans ses deux registres (relecture de « Ma banque », 12/12/2026).
   ['src/lib/coupureDuReseau.ts', 4, BRANCHE_CLIENT],
   ['src/lib/caisseClientLecture.ts', 7, VOIX_CLIENT],
