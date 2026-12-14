@@ -72,6 +72,7 @@ import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuRese
 import { dejaCredite, SUPPRESSION_BROUILLON_EXPORTEE, supprimerBrouillon } from '../../lib/factures'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
 import { FACTURE_DEJA_PAYEE_PREVUE, avisDeLaRelanceDUneFactureDejaPayee } from '../../lib/factureDejaPayee'
+import { ligneDeLaConnexionAvantLaReleve } from '../../lib/auteurDesConnexions'
 import { avisDeLaPrestationAFacturer, operationDuBrouillon } from '../../lib/delaiDeFacturation'
 import {
   ACCES_EN_COURS, ACCES_SANS_OBJET, AIDE_DU_FILTRE, LIBELLE_DU_FILTRE, emiseParLeClient, etatDuFiltre, pastilleParLeClient,
@@ -761,6 +762,11 @@ export default function FacturesTab(props: Props) {
                   ? `statuts des factures émises lus le ${formatDate(connexion.cycle_vie_lu_le)}.`
                   : 'les statuts des factures émises n’ont pas encore été lus.'}
               </p>
+              {/* Une connexion réglée par le client (PLAT-AUTEUR-Q1 (A)) : dit au cabinet au-dessus du bouton, rien de refusé. */}
+              {espace === 'cabinet' && (() => {
+                const ligne = ligneDeLaConnexionAvantLaReleve(connexion)
+                return ligne ? <p className="muted" data-avis="connexion-du-client">{ligne}</p> : null
+              })()}
               <button type="button" className="btn btn-outline btn-sm" disabled={releveOccupe} onClick={relever}>
                 {releveOccupe ? 'Lecture des statuts…' : 'Lire les statuts de la plateforme'}
               </button>

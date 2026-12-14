@@ -38,7 +38,7 @@ import { jumellesImportees, phrasesJumellesImportees } from '../../lib/ventesJum
 import { lireJumellesDuDossier } from '../../lib/ventesJumellesLecture'
 import BilanReleveStatuts from './BilanReleveStatuts'
 import { pourLEspace } from '../../lib/espaceVentes'
-import { auteurDeLaConnexionDit } from '../../lib/auteurDesConnexions'
+import { auteurDeLaConnexionDit, ligneDeLaConnexionAvantLaReleve } from '../../lib/auteurDesConnexions'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
@@ -516,6 +516,11 @@ export default function PlateformeClientModal(props: Props) {
               </dd>
             </dl>
 
+            {/* Une connexion réglée par le client (PLAT-AUTEUR-Q1 (A)) : dit au cabinet au-dessus des boutons de relève, rien de refusé. */}
+            {auCabinet && (() => {
+              const ligne = ligneDeLaConnexionAvantLaReleve(connexion)
+              return ligne ? <p className="muted" data-avis="connexion-du-client">{ligne}</p> : null
+            })()}
             <div className="plateforme-actions">
               {auCabinet && (
                 <button type="button" className="btn btn-primary btn-sm" disabled={occupe} onClick={chercher}>

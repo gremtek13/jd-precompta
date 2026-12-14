@@ -1015,6 +1015,19 @@ describe('FacturesTab — les statuts lus sur la plateforme du client', () => {
     expect(faux.appels).toEqual([])
   })
 
+  it('PLAT-AUTEUR-Q1 : une connexion réglée par le client se dit au-dessus du bouton, qui reste offert ; écrite par le cabinet, rien', async () => {
+    poser([facture()])
+    faux.connexion = { ...CONNEXION, ecrite_par_le_cabinet: false, ecrite_le: null, version: '2026-12-03T10:00:00Z' }
+    const { unmount } = monter()
+    expect(await screen.findByText(/^Connexion réglée par le client le 03\/12\/2026 \(ou avant que la base en retienne l’auteur\)/)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Lire les statuts de la plateforme' })).toHaveProperty('disabled', false)
+    unmount()
+    faux.connexion = { ...CONNEXION, ecrite_par_le_cabinet: true, ecrite_le: '2026-12-03T10:00:00Z' }
+    monter()
+    await screen.findByRole('button', { name: 'Lire les statuts de la plateforme' })
+    expect(screen.queryByText(/^Connexion réglée par le client/)).toBeNull()
+  })
+
   it('une connexion illisible se dit, sans bouton', async () => {
     poser([facture()])
     faux.refusConnexion = 'Accès refusé à ce dossier.'
