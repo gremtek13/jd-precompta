@@ -61,6 +61,9 @@ vi.mock('../../lib/supabase', () => ({
 }))
 vi.mock('../../context/AuthContext', () => ({ useAuth: () => ({ monCabinetId: null, session: null }) }))
 
+import {
+  TYPE_D_UNE_PIECE_CAISSE_ILLISIBLE, TYPE_D_UNE_PIECE_PAYEE_PAR_LA_CAISSE, TYPE_D_UNE_PIECE_RAPPROCHEE,
+} from '../../lib/typeDUnePieceReglee'
 const D = 'd1'
 const MODELE: ModeleComptable = { mode: 'tresorerie', compteNotesDeFrais: '455000', plan: PLAN_PAR_DEFAUT, libelles: LIBELLES_PAR_DEFAUT, prefixes: PREFIXES_PAR_DEFAUT }
 const HORS_DE_FRANCE: DonneesHorsDeFrance = {
@@ -92,13 +95,13 @@ function caisse(operations: OperationCaisse[]): CaisseDeLaPiece {
 }
 const PAYE = operation({ id: 'pa', genre: 'paiement', date: '2026-03-05', montant: -50, piece_id: 'p1' })
 
-function monter(c: CaisseDeLaPiece | null, p: Piece = piece()) {
+function monter(c: CaisseDeLaPiece | null, p: Piece = piece(), rapprochee = false) {
   return render(
     <AvecExercicesValides>
       <FichePiece
         dossierId={D} categories={[]} sousDossiers={[]} tiersCategories={[]} tiersCategoriesCabinet={[]} tiersConnus={[]}
         piece={p} commentaires={[]} onClose={() => {}} onSaved={() => {}} onCommentaireAjoute={() => {}} onCommentaireSupprime={() => {}}
-        horsDeFrance={HORS_DE_FRANCE} caisse={c}
+        horsDeFrance={HORS_DE_FRANCE} caisse={c} rapprochee={rapprochee}
       />
     </AvecExercicesValides>,
   )
@@ -146,9 +149,36 @@ describe('la fiche d’une pièce devant la caisse', () => {
     expect([valider.disabled, brouillon.disabled]).toEqual([true, true])
     await act(async () => { fireEvent.click(brouillon) })
     expect(faux.updates).toEqual([])
-    // De vente, elle reste réglable : aucun refus.
+    // De vente, la garde de la base laisse passer ; l'écran, non (PIECE-TYPE-Q1 (A)) : le sens du paiement s'inverserait.
     fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'vente' } })
     expect(screen.queryByText(MOTS_DU_PAIEMENT.piece_change_de_type.gabarit)).toBeNull()
+    expect(screen.getByText(TYPE_D_UNE_PIECE_PAYEE_PAR_LA_CAISSE)).toBeTruthy()
+    await act(async () => { fireEvent.click(brouillon) })
+    expect(faux.updates).toEqual([])
+  })
+
+  // PIECE-TYPE-Q1 (A), 14/12/2026 : une règle d'écran. Un paiement retiré ne retient rien ; une pièce rapprochée, oui ; une caisse
+  // lue en partie retient (côté fermé) ; revenir au type enregistré lève le refus.
+  it('le type d’une pièce payée ou rapprochée ne change pas ; un paiement retiré ne retient rien', async () => {
+    const retire = monter(caisse([operation({ id: 'ap' }), { ...PAYE, retire_le: '2026-03-06T08:00:00Z' }]))
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'vente' } })
+    expect(screen.queryByText(TYPE_D_UNE_PIECE_PAYEE_PAR_LA_CAISSE)).toBeNull()
+    retire.unmount()
+
+    const rapprochee = monter(caisse([]), piece(), true)
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'vente' } })
+    expect(screen.getByText(TYPE_D_UNE_PIECE_RAPPROCHEE)).toBeTruthy()
+    expect((screen.getByRole('button', { name: 'Enregistrer sans valider' }) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'achat' } })
+    expect(screen.queryByText(TYPE_D_UNE_PIECE_RAPPROCHEE)).toBeNull()
+    rapprochee.unmount()
+
+    monter({ ...caisse([]), lecture: { dossierId: D, etat: 'incomplete', motif: 'coupée' } })
+    await act(async () => {})
+    fireEvent.change(screen.getByLabelText('Type'), { target: { value: 'vente' } })
+    expect(screen.getByText(TYPE_D_UNE_PIECE_CAISSE_ILLISIBLE)).toBeTruthy()
   })
 
   it('une pièce qu’un paiement cite — même retiré — n’offre pas « Supprimer », et le dit', async () => {
