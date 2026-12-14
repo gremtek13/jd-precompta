@@ -343,3 +343,23 @@ describe('un identifiant d’opération (FITID) répété', () => {
     expect(lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([{ ...pharmacie, fitid: '0' }, { ...pharmacie, montant: '-3.10', fitid: '0' }])]))).doutes).toEqual([])
   })
 })
+
+// IMPORT-FUTUR-Q1 (A), réponse du cabinet du 14/12/2026 : l'OFX et le QIF passent par l'aval du CSV, et une opération datée
+// après aujourd'hui (le jour de Paris que l'appelant donne) s'y écarte et se compte comme dans un CSV — le solde comptable du
+// fichier, une ligne de solde, reste au contrôle même daté après.
+describe('une opération datée à venir, en OFX et en QIF (IMPORT-FUTUR-Q1)', () => {
+  it('l’OFX l’écarte « date à venir », hors des opérations', () => {
+    const l = lu(lireReleveOfxQif(ofxSgml([stmtrsSgml([...OPERATIONS, { type: 'DEBIT', date: '20261216', montant: '-30.00', nom: 'PRLV EN ATTENTE' }], { au: '20261216' })])))
+    const r = interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2026-12-14')
+    expect(r.operations.map((o) => o.date)).toEqual(['2026-11-03', '2026-11-05', '2026-11-10'])
+    expect(r.ecartees).toEqual([{ raison: 'date à venir', nombre: 1 }])
+    expect(r.operationsAVenir).toEqual([{ date: '2026-12-16', libelle: 'PRLV EN ATTENTE', montant: -30 }])
+    expect(r.soldes).toEqual([{ date: '2026-12-16', montant: 1234.56 }])
+  })
+  it('le QIF aussi', () => {
+    const l = lu(lireReleveOfxQif('!Type:Bank\nD13/11/2026\nT-5,00\nPCB CAFE\n^\nD16/12/2026\nT-30,00\nPPRLV EN ATTENTE\n^\n'))
+    const r = interpreterReleve(l.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2026-12-14')
+    expect(r.operations.map((o) => o.libelle)).toEqual(['CB CAFE'])
+    expect(r.ecartees).toEqual([{ raison: 'date à venir', nombre: 1 }])
+  })
+})

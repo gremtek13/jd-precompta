@@ -13,7 +13,7 @@ import { DATE_DE_VALEUR_PREVUE, ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR, phraseDesDat
 import { argumentsDuMode, MODE_DE_REGLEMENT_PREVU, modeDeLaFiche, type ModeDUnMouvement } from '../../lib/modeDeReglement'
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDeLOrigineDesSoldes,
-  phraseDesDatesAVenir, phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
+  phraseDesDatesAVenir, phraseDuControleSansLesDatesAVenir, phraseDesDatesUniverselles, phraseDesEcartees, phraseDuSoldeCourant, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDesTableauxSuivants, refusDuReglage, type DecisionDeSolde, type Recouvrement,
   type ReglageDeLImport,
 } from '../../lib/importReleve'
 import { extractPdfLignes } from '../../lib/pdfText'
@@ -3163,6 +3163,9 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
       )}
       {doute && <p style={AVERTISSEMENT}>{doute}</p>}
       {phraseAVenir && <p style={AVERTISSEMENT}>{phraseAVenir}</p>}
+      {/* Ce que les opérations écartées « date à venir » font au contrôle de solde, quand le solde de clôture les compte : le
+          contrôle se fait sans elles, côté fermé (IMPORT-FUTUR-Q1 (A)). */}
+      {phraseDuControleSansLesDatesAVenir(interpretation) && <p style={AVERTISSEMENT}>{phraseDuControleSansLesDatesAVenir(interpretation)}</p>}
       {aTrancher.length > 0 && (
         <div style={{ ...AVERTISSEMENT, marginBottom: 8 }}>
           <p style={{ margin: '0 0 4px' }}>
@@ -3755,8 +3758,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(sourceFileName, controle))
         : soldes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
+      // Un écart que font les opérations datées à venir, écartées du relevé et du contrôle, se dit pour ce qu'il est, avec son
+      // remède (IMPORT-FUTUR-Q1 (A)) : sinon l'alerte le lirait « il manque probablement des opérations dans le fichier ».
+      const aVenirDit = phraseDuControleSansLesDatesAVenir(interpretation)
       const alerte = (controle && !controle.coherent
-        ? `\n\n${phraseDuReleveQuiNeBouclePas(controle)}`
+        ? `\n\n${phraseDuReleveQuiNeBouclePas(controle)}${aVenirDit ? `\n\n${aVenirDit}` : ''}`
         : '') + (controleRefuse ? controleNonGarde(controleRefuse) : '')
       const ignoresDites = phraseDesIgnores(aInserer, regles)
       const finDite = finNonPosee === null ? '' : `\n\nLa fin de l’identifiant de ce relevé OFX n’a pas pu être retenue sur son compte `

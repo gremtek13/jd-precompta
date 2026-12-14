@@ -8,12 +8,13 @@ import {
   parseMontantBancaire, separateurDuCsv, type DetectionDesColonnes,
 } from './csv'
 import { decoderUtf8OuWindows1252 } from './decodageTexte'
+import { formatMoney } from './format'
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDesEcartees,
-  phraseDesDatesAVenir, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type DecisionDeSolde,
+  phraseDesDatesAVenir, phraseDuControleSansLesDatesAVenir, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type DecisionDeSolde,
   type ReglageDeLImport,
 } from './importReleve'
-import { aLaFormeDUnSolde, aLaFormeDUnTotal, lignesATrancher, lignesATrancherSelonLeGenre, lignesDeSolde, natureDuLibelle, phraseDesSoldes } from './soldeReleve'
+import { aLaFormeDUnSolde, aLaFormeDUnTotal, controlerSolde, lignesATrancher, lignesATrancherSelonLeGenre, lignesDeSolde, natureDuLibelle, phraseDesSoldes } from './soldeReleve'
 import { parseLignesFromPdf } from './relevePdf'
 
 // Un fichier tel qu'une banque l'écrit en windows-1252 : chaque caractère sur un octet (é = 0xE9, € = 0x80).
@@ -442,10 +443,17 @@ describe('une ligne qui a la forme d’un total (IMPORT-TOTAL-Q1)', () => {
     colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: 2, colCredit: 3, colSolde: null, ...o,
   })
   it('reconnaît la forme d’un total, jamais une dépense chez TotalEnergies', () => {
-    for (const t of ['Total des opérations', 'TOTAL DES MOUVEMENTS DU MOIS', 'Totaux débits crédits', 'TOTAL CARTE DU MOIS DE MARS', 'Total général'])
+    for (const t of ['Total des opérations', 'TOTAL DES MOUVEMENTS DU MOIS', 'Totaux débits crédits', 'TOTAL CARTE DU MOIS DE MARS', 'Total général',
+      'Total débit/crédit', '31/03/2025 TOTAL DES OPERATIONS'])
       expect(aLaFormeDUnTotal(t), t).toBe(true)
     for (const t of ['CB TOTAL ENERGIES', 'TOTAL ENERGIES', 'PRLV TOTALENERGIES', 'VIR SARL TOTAL MEDICAL', 'Mouvements du mois', 'CB PHARMACIE'])
       expect(aLaFormeDUnTotal(t), t).toBe(false)
+  })
+  // Le mot « total » où qu'il soit, tant que tous les autres mots sont ceux d'un total : le côté prudent. « CB TOTAL » demande un
+  // clic de trop, mais « Sous-total des opérations » ne s'importe pas comme un mouvement.
+  it('prend pour un total le libellé fait des seuls mots d’un total, où que soit le mot', () => {
+    for (const t of ['CB TOTAL', 'OPERATIONS TOTAL', 'Mouvements totaux'])
+      expect(aLaFormeDUnTotal(t), t).toBe(true)
   })
   const RELEVE = [
     ['01/03/2025', 'SOLDE CREDITEUR AU 28/02/2025', '1 000,00'],
@@ -510,6 +518,44 @@ describe('une opération datée à venir (IMPORT-FUTUR-Q1)', () => {
   it('une seule : au singulier ; aucune : rien à dire', () => {
     expect(phraseDesDatesAVenir([{ raison: 'date à venir', nombre: 1 }], '2026-12-14')).toMatch(/^1 opération datée après aujourd’hui \(14\/12\/2026\) : elle ne s’importe pas\./)
     expect(phraseDesDatesAVenir([{ raison: 'montant nul', nombre: 3 }], '2026-12-14')).toBeNull()
+  })
+  // Le contrôle de solde se fait sans elles, côté fermé : jamais « cohérent » pour une opération qui n'est pas au relevé.
+  describe('le contrôle de solde d’un fichier dont une opération est datée à venir', () => {
+    const fichier = (cloture: string) => [
+      ['01/12/2026', 'SOLDE AU 30/11/2026', '500,00'],
+      ['10/12/2026', 'CB PHARMACIE', '-12,50'],
+      ['16/12/2026', 'PRLV EN ATTENTE', '-30,00'],
+      ['14/12/2026', 'SOLDE AU 14/12/2026', cloture],
+    ]
+    it('le solde de clôture la compte : le contrôle, sans elle, ne boucle pas, et la phrase le dit avec son remède', () => {
+      const r = interpreterReleve(fichier('457,50'), signe(), AUCUNE_DECISION, [], '2026-12-14')
+      expect(r.operations.map((o) => o.montant)).toEqual([-12.5])
+      expect(r.operationsAVenir).toEqual([{ date: '2026-12-16', libelle: 'PRLV EN ATTENTE', montant: -30 }])
+      expect(controlerSolde(r.soldesDuControle, r.operations)).toMatchObject({ coherent: false, ecart: 30 })
+      expect(phraseDuControleSansLesDatesAVenir(r)).toBe('Le solde de clôture du fichier compte déjà l’opération datée après '
+        + `aujourd’hui (le 16/12/2026, « PRLV EN ATTENTE », ${formatMoney(-30)}) : sans elle, le relevé ne boucle pas, et son contrôle `
+        + 'sera gardé « ne boucle pas » — jamais « cohérent » pour une opération qui n’est pas au relevé. L’import n’est pas refusé. '
+        + 'Une fois sa date passée, réimportez ce fichier sous le même nom : elle seule s’importera, et son contrôle, refait, '
+        + 'remplacera celui-ci.')
+      // Sa date passée, le même fichier boucle, et rien n'est plus à dire.
+      const lendemain = interpreterReleve(fichier('457,50'), signe(), AUCUNE_DECISION, [], '2026-12-16')
+      expect(controlerSolde(lendemain.soldesDuControle, lendemain.operations)?.coherent).toBe(true)
+      expect(phraseDuControleSansLesDatesAVenir(lendemain)).toBeNull()
+    })
+    it('le solde de clôture ne la compte pas : le contrôle boucle sans elle, rien à dire', () => {
+      const r = interpreterReleve(fichier('487,50'), signe(), AUCUNE_DECISION, [], '2026-12-14')
+      expect(controlerSolde(r.soldesDuControle, r.operations)?.coherent).toBe(true)
+      expect(phraseDuControleSansLesDatesAVenir(r)).toBeNull()
+    })
+    it('un relevé qui ne boucle pas même avec elle, ou sans ses deux soldes : rien de plus que la phrase d’hier', () => {
+      expect(phraseDuControleSansLesDatesAVenir(interpreterReleve(fichier('400,00'), signe(), AUCUNE_DECISION, [], '2026-12-14'))).toBeNull()
+      expect(phraseDuControleSansLesDatesAVenir(interpreterReleve(fichier('457,50').slice(1), signe(), AUCUNE_DECISION, [], '2026-12-14'))).toBeNull()
+    })
+    it('au pluriel', () => {
+      const rows = [...fichier('437,50').slice(0, 3), ['17/12/2026', 'PRLV EN ATTENTE 2', '-20,00'], ['14/12/2026', 'SOLDE AU 14/12/2026', '437,50']]
+      expect(phraseDuControleSansLesDatesAVenir(interpreterReleve(rows, signe(), AUCUNE_DECISION, [], '2026-12-14')))
+        .toMatch(/^Le solde de clôture du fichier compte déjà les 2 opérations datées après aujourd’hui \(.*\) : sans elles, .* pour des opérations qui ne sont pas au relevé\. .* Une fois leur date passée, .* : elles seules s’importeront, /)
+    })
   })
   it('tait la colonne du solde courant, dont elle manquerait à l’arithmétique', () => {
     const rows = [

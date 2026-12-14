@@ -6957,6 +6957,25 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { bouton.click() })
     expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
   })
+  // Le contrôle de solde se fait sans l'opération à venir (côté fermé) : quand le solde de clôture la compte, le relevé est
+  // gardé « ne boucle pas », et l'écart se dit pour ce qu'il est, avant le clic et après l'import, avec son remède.
+  it('garde « ne boucle pas » un relevé dont le solde de clôture compte une opération à venir, et le dit avant et après', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer([
+      'Date;Libellé;Montant',
+      '01/03/2025;SOLDE AU 28/02/2025;1 000,00',
+      '10/03/2025;PRLV SEPA ORANGE;-40,00',
+      '01/01/69;VIR CPAM;120,00',
+      '31/03/2025;SOLDE AU 31/03/2025;1 080,00',
+    ].join('\n'), 1) as HTMLButtonElement
+    expect(screen.getByText(/Le solde de clôture du fichier compte déjà l’opération datée après aujourd’hui \(le 01\/01\/2069, « VIR CPAM »/)).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
+    expect(controles()).toEqual([expect.objectContaining({ coherent: false })])
+    expect(alertes.join('\n')).toMatch(/Ce relevé ne boucle pas\.[\s\S]*réimportez ce fichier sous le même nom : elle seule s’importera/)
+  })
   it('dit, avant et après l’import, un relevé qui n’a pas exactement deux soldes', async () => {
     reinitialiser()
     faux.lignes = []
