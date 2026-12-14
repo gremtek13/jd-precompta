@@ -94,7 +94,7 @@ const BANQUE_PARTAGEE = ['banque-partagee-retenue', 'ouverture-suivante-retenue'
 const ECRITURES_DES_SORTIES_EN_BASE = migrationRangee('ecritures_des_sorties')
 const FILET_DES_SORTIES_EN_BASE = migrationRangee('sorties_a_la_validation')
 const SORTIES = ['sorties-a-ecrire'] as const
-// SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la préparée n° 49 (`remede_de_la_sortie_reportee`) : le remède de la sortie reportée,
+// SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la préparée n° 50 (`remede_de_la_sortie_reportee`) : le remède de la sortie reportée,
 // adouci. Rangée dans l'export, sa phrase remplace celle d'hier d'elle-même (src/lib/remedeDeLaSortieReportee.test.ts la confronte).
 const REFUS_DE_LA_SORTIE_REPORTEE = migrationRangee('remede_de_la_sortie_reportee')
   ? "L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l'onglet Immobilisations puis la ressaisir, avant la validation de l'exercice %."

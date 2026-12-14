@@ -34,7 +34,7 @@
 // la clé primaire le refuse comme avant.
 //
 // L'ENTRÉE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026 ; la migration préparée
-// n° 47, `acces_client_retires_a_l_entree_dans_l_equipe`). Elle renverse ce que 23Q2Q2-Q1 disait plus haut (« ses accès restent
+// n° 48, `acces_client_retires_a_l_entree_dans_l_equipe`). Elle renverse ce que 23Q2Q2-Q1 disait plus haut (« ses accès restent
 // en base ») : un déclencheur sur `cabinet_admins` retire tous les accès client du compte, dans la transaction de l'insertion
 // que fait cette fonction, quel que soit l'auteur. La fonction n'écrit rien de plus : l'entrée et le retrait passent ou échouent
 // ensemble, et ses mots d'échec (« rien n'a changé ») restent vrais. Seule la phrase du premier refus change, sous la constante
@@ -102,7 +102,7 @@ function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined 
 const VERIFICATION_EN_PANNE =
   "Ce compte n'a pas pu être vérifié avant son entrée dans l'équipe : personne n'a été ajouté, et rien n'a été changé. Réessayez dans un instant."
 
-// La migration n° 47 en base (voir l'en-tête, « L'ENTRÉE RETIRE LES ACCÈS CLIENT ») : levée avec elle, et avec
+// La migration n° 48 en base (voir l'en-tête, « L'ENTRÉE RETIRE LES ACCÈS CLIENT ») : levée avec elle, et avec
 // `ACCES_RETIRES_A_L_ENTREE_PREVU` côté écran.
 const ACCES_RETIRES_A_L_ENTREE_EN_BASE = false
 

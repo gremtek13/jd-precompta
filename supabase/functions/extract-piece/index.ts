@@ -152,7 +152,7 @@ async function refusDuPlafondDesLectures(
   return null
 }
 
-// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 49, `pages_lues_a_la_reception`) ──
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 53, `pages_lues_a_la_reception`) ──
 // Le plafond de la réception par e-mail compte des DOCUMENTS (RECEP-Q1, dans receive-email) ; Textract facture des PAGES, jusqu'à
 // 3 000 pour un PDF lu par la voie asynchrone (AWS, « Set quotas in Amazon Textract Core » : « PDF and TIFF files have a limit of
 // 500 MB in memory and a limit of 3,000 pages »), même quand la lecture s'abandonne — et quiconque connaît l'adresse de collecte

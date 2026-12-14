@@ -1,9 +1,9 @@
--- SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LE REMÈDE DE LA SORTIE REPORTÉE, ADOUCI (préparée n° 49 ; décisions du cabinet,
+-- SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LE REMÈDE DE LA SORTIE REPORTÉE, ADOUCI (préparée n° 50 ; décisions du cabinet,
 -- fiche SORTIE-MSG, « (A) Préparer cette migration, qui ne s'appliquera que sur votre accord à sa fiche », et fiche
 -- SORTIE-REPORTEE-Q1, « (A) Adoucir : « …ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l'onglet
 -- Immobilisations puis la ressaisir… » »).
 -- PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE. Le retour :
--- supabase/preparees/retour/20261214120500_retour_remede_de_la_sortie_reportee.sql ; l'essai : supabase/essais/sortiesALaValidation.sql
+-- supabase/preparees/retour/20261214160500_retour_remede_de_la_sortie_reportee.sql ; l'essai : supabase/essais/sortiesALaValidation.sql
 -- (SV-B9 attend le remède de la fonction qu'il trouve en base, la mutation M11 sous elle seulement) ; le jumeau à l'écran :
 -- src/lib/etatDeLaSortieEcrite.ts (`sortieReporteeEncoreEcriteSelon`, le drapeau `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, baissé
 -- jusqu'à l'application) ; la confrontation : src/lib/remedeDeLaSortieReportee.test.ts.
@@ -27,7 +27,7 @@
 -- ou la retirer ».
 --
 -- COMMENT ELLE S'APPLIQUE : PAR L'OUTIL — aucune instruction de retrait ni de vidage, aucune barre oblique inverse ; une fonction
--- remplacée à l'empreinte de son corps (la garde de tête). Indépendante des n° 44, 45, 47 et 48. Le jour de son application,
+-- remplacée à l'empreinte de son corps (la garde de tête). Indépendante des n° 44, 45, 47, 48 et 49. Le jour de son application,
 -- `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU` se lève (l'écran dit le même remède que la base, ensemble), le fichier entre dans
 -- supabase/schema/ sous la version que porte sa ligne d'historique, texte inchangé, et la clé du refus dans
 -- refusDeLaValidation.test.ts suit d'elle-même (`migrationRangee`) ; sortiesALaValidation.sql se rejoue sur une réplique.
@@ -42,7 +42,7 @@ declare
 begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.garder_sorties_a_la_validation()'))
-     = '39c9c5b780dcebfac59fccfed54e0739' then
+     = '803c3449ba540641d3160d898b5c782e' then
     raise exception 'La migration remede_de_la_sortie_reportee est déjà en base : elle ne s''applique pas deux fois.';
   end if;
   -- Le corps qu'elle remplace, à l'empreinte de son corps (les retours chariot écartés), relevé le 14/12/2026 en production et
@@ -111,7 +111,7 @@ begin
     v_annee := extract(year from v_sortie.date_sortie)::integer;
 
     -- La sortie reportée après l'exercice, son écriture d'hier datée de lui : la validation la figerait dans un exercice où le bien
-    -- n'est pas sorti. Deux remèdes, le plus léger d'abord (SORTIE-MSG et SORTIE-REPORTEE-Q1 (A), la préparée 49) : ramener la
+    -- n'est pas sorti. Deux remèdes, le plus léger d'abord (SORTIE-MSG et SORTIE-REPORTEE-Q1 (A), la préparée 50) : ramener la
     -- sortie à une date passée, où elle redevient « à réécrire » — reportée à un jour à venir, `ecrire_sortie_d_immobilisation`
     -- refuse de la réécrire (« ne s'écrit pas avant son jour », 06/12/2026) —, ou la retirer (la cascade emporte son écriture),
     -- puis la ressaisir.
@@ -231,7 +231,7 @@ end
 $$;
 
 comment on function public.garder_sorties_a_la_validation() is
-  'Filet de la validation (SORTIE8, conception 63 ; le remède de la sortie reportée adouci, SORTIE-MSG, préparée 49) : à la fin de la transaction qui valide un exercice, chaque sortie du registre hors des exercices validés, datée de lui ou d''avant (ou reportée après lui, son écriture datée de lui), a son écriture à jour — recomposée comme ecrire_sortie_d_immobilisation l''écrit, comparée en multiensemble (compte, sens, montant) et à la date de la sortie, sans le libellé — sinon la validation se refuse : à écrire, à réécrire, à retirer, ou ce qui l''empêche (la dotation de l''année encore écrite, le bien changé, le cumul repris, la nature). Tire après les filets de la banque (261, 264). La restauration (sous le rôle de l''API) ne se rejuge pas.';
+  'Filet de la validation (SORTIE8, conception 63 ; le remède de la sortie reportée adouci, SORTIE-MSG, préparée 50) : à la fin de la transaction qui valide un exercice, chaque sortie du registre hors des exercices validés, datée de lui ou d''avant (ou reportée après lui, son écriture datée de lui), a son écriture à jour — recomposée comme ecrire_sortie_d_immobilisation l''écrit, comparée en multiensemble (compte, sens, montant) et à la date de la sortie, sans le libellé — sinon la validation se refuse : à écrire, à réécrire, à retirer, ou ce qui l''empêche (la dotation de l''année encore écrite, le bien changé, le cumul repris, la nature). Tire après les filets de la banque (261, 264). La restauration (sous le rôle de l''API) ne se rejuge pas.';
 
 -- ══ 2. La garde de fin ══════════
 do $fin$
@@ -244,7 +244,7 @@ begin
          || '|' || has_function_privilege('service_role', p.oid, 'execute')
     into v_etat
     from pg_proc p where p.oid = to_regprocedure('public.garder_sorties_a_la_validation()');
-  if v_etat is distinct from '39c9c5b780dcebfac59fccfed54e0739|true|search_path=public|false|false|false' then
+  if v_etat is distinct from '803c3449ba540641d3160d898b5c782e|true|search_path=public|false|false|false' then
     raise exception 'remede_de_la_sortie_reportee : la fonction posée n''est pas celle attendue (%) : rien n''est appliqué.', v_etat;
   end if;
   if not exists (select 1 from pg_trigger t

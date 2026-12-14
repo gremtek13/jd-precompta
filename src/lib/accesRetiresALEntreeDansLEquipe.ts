@@ -1,5 +1,5 @@
 // L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026) : la migration
-// préparée n° 47, PAS APPLIQUÉE (supabase/preparees/20261214120000_acces_client_retires_a_l_entree_dans_l_equipe.sql ; son
+// préparée n° 48, PAS APPLIQUÉE (supabase/preparees/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql ; son
 // essai : supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql). Elle renverse 23Q2Q2-Q1 (« ses accès restent en base », et
 // « Retirer » de l'équipe lui rend son espace client) et 23Q2Q2Q1-Q1 (C) : un déclencheur sur `cabinet_admins` retire tous les
 // accès client (`memberships`) du compte qui entre dans une équipe, dans la même transaction, pour tout auteur.
@@ -8,7 +8,7 @@
 // confrontés à la migration et à la fonction par accesRetiresALEntreeDansLEquipe.test.ts.
 
 /**
- * Baissé tant que la migration n° 47 n'est pas en base : levé, la confirmation de l'entrée d'un client dans l'équipe dit le
+ * Baissé tant que la migration n° 48 n'est pas en base : levé, la confirmation de l'entrée d'un client dans l'équipe dit le
  * retrait de ses accès, et non plus « ses accès restent » ; `create-team-member` se redéploie dans le même temps sa constante
  * `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levée. Avant la migration, l'écran dirait un retrait que la base ne fait pas ; après elle et
  * avant le drapeau, il dirait des accès qui restent — un temps à ne pas laisser s'étirer.

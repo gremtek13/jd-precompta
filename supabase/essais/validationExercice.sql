@@ -838,8 +838,8 @@ begin
       -- Et celle des véhicules aux frais réels (conception 65, `vehicules_au_reel`, préparée le 04/12/2026 :
       -- `vehicules_au_reel_garde`, de la forme `dossier` — une ligne part avec son dossier, vehiculesAuReel.sql, étape 5i),
       -- comptée quand sa table existe — relevée le même jour sur une copie de la réplique à 294 munie de la préparée.
-      -- Et les gardes des deux compteurs préparés le 14/12/2026 (`envois_du_jour`, MAIL-PLAFOND-Q1, la préparée 47 ;
-      -- `pages_du_jour`, EXTRACT-PAGES-Q1, la préparée 49), de la forme `dossier` — un compteur part avec son dossier, ce que sa
+      -- Et les gardes des deux compteurs préparés le 14/12/2026 (`envois_du_jour`, MAIL-PLAFOND-Q1, la préparée 51 ;
+      -- `pages_du_jour`, EXTRACT-PAGES-Q1, la préparée 53), de la forme `dossier` — un compteur part avec son dossier, ce que sa
       -- garde admet : le dossier n'existe plus —, comptées quand leur table existe.
       -- Et la garde du journal des exports vers un logiciel comptable (EXP-Q3 (A), `exports_vers_un_logiciel`, la préparée 32,
       -- préparée le 04/12/2026 : `exports_vers_un_logiciel_garde`, de la forme `dossier` — un export noté ne part qu'avec son

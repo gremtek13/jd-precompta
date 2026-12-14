@@ -5,7 +5,7 @@ import {
   TABLE_DES_ENVOIS_DU_JOUR,
 } from './envoisReserves'
 
-// LE MODULE DE MAIL-PLAFOND-Q1 ET DE MAIL-ISSUE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 47), À SON RETOUR, À SES ESSAIS ET À
+// LE MODULE DE MAIL-PLAFOND-Q1 ET DE MAIL-ISSUE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 51), À SON RETOUR, À SES ESSAIS ET À
 // LA CONSTANTE DE SEND-EMAIL. Les essais de la base (envoisReservesEtIssueInconnue.sql, le bloc ER de rls.sql, le contrôle 141 de
 // validationExercice.sql) se jouent sur une base ; le HTTP de la fonction, dans edgeEnvoisReserves.test.ts.
 

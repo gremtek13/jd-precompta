@@ -7,7 +7,7 @@ import { ID, decrire, depensesDe, muter, prechauffer, sourceDe, type Monde } fro
 import { ENVOIS_RESERVES_EN_BASE, FONCTIONS_DES_ENVOIS, PLAFOND_DES_ENVOIS_PAR_JOUR } from './envoisReserves'
 
 // LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A)) ET L'ENVOI À L'ISSUE INCONNUE NOTÉ (MAIL-ISSUE-Q1 (A)), en HTTP, sur la vraie
-// source de send-email : servie (la constante BAISSÉE tant que la préparée 47 n'est pas en base) et levée en mémoire. Ce que ce
+// source de send-email : servie (la constante BAISSÉE tant que la préparée 51 n'est pas en base) et levée en mémoire. Ce que ce
 // fichier établit :
 //   - servie, la constante est baissée, une fois, et le drapeau jumeau de l'application le redit ; baissée, aucun appel des deux
 //     fonctions SQL : la fonction d'hier ;

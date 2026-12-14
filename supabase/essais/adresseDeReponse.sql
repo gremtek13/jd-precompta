@@ -1,4 +1,4 @@
--- L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER, ÉPROUVÉE EN BASE (MAIL-REPONSE-Q1 (A) ; la préparée 48, `adresse_de_reponse`,
+-- L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER, ÉPROUVÉE EN BASE (MAIL-REPONSE-Q1 (A) ; la préparée 52, `adresse_de_reponse`,
 -- du 14/12/2026) — à rejouer par `execute_sql` après la migration, et après toute migration qui touche
 -- `enregistrer_parametres_facturation`, `adresse_de_reponse_du_dossier` ou la table des paramètres. Avant la migration, une
 -- ligne « EN ATTENTE ».

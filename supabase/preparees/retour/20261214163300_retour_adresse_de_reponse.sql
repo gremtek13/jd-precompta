@@ -1,11 +1,11 @@
--- LE RETOUR DE LA MIGRATION n° 48, `adresse_de_reponse` (supabase/preparees/20261214163200_adresse_de_reponse.sql ;
+-- LE RETOUR DE LA MIGRATION n° 52, `adresse_de_reponse` (supabase/preparees/20261214163200_adresse_de_reponse.sql ;
 -- MAIL-REPONSE-Q1 (A)). À COLLER, sur l'accord du cabinet : il RETIRE une fonction, une contrainte et une colonne (`drop`).
 -- CE QU'IL DÉTRUIT : l'adresse de réponse saisie dans chaque version des paramètres de facturation de chaque dossier (la colonne
 -- entière). Il rend `enregistrer_parametres_facturation` telle que la production la porte le 14/12/2026 (md5 e645b47c0c83de02f854f2a5880ab5e2…) :
 -- une saisie qui nomme `adresse_de_reponse` s'y refuse de nouveau (« n'est pas un paramètre de facturation »). AVANT de le
 -- coller : baisser la constante de send-email (`ADRESSE_DE_REPONSE_EN_BASE`) et redéployer la fonction, puis baisser le drapeau
 -- de l'application (`ADRESSE_DE_REPONSE_PREVUE`) et publier l'écran — sinon send-email appellerait une fonction retirée (503,
--- rien ne part) et l'écran enverrait une clé refusée. Il NE SE JOUE PAS sur un corps que la 48 n'a pas posé : la garde de tête
+-- rien ne part) et l'écran enverrait une clé refusée. Il NE SE JOUE PAS sur un corps que la 52 n'a pas posé : la garde de tête
 -- le refuse.
 
 do $garde$
@@ -18,7 +18,7 @@ begin
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
        where p.oid = to_regprocedure('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'))
      is distinct from '9c951ff27a44459edf65fdfb43a71d98' then
-    raise exception 'Le retour d''adresse_de_reponse ne se joue pas : enregistrer_parametres_facturation n''est plus celle que la 48 a posée (une migration plus récente l''a remplacée) — retirer d''abord celle-là.';
+    raise exception 'Le retour d''adresse_de_reponse ne se joue pas : enregistrer_parametres_facturation n''est plus celle que la 52 a posée (une migration plus récente l''a remplacée) — retirer d''abord celle-là.';
   end if;
   if exists (select 1 from pg_depend d where d.refobjid = 'public.parametres_facturation'::regclass
               and d.refobjsubid = (select a.attnum from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass

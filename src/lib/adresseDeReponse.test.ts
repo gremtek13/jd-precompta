@@ -6,7 +6,7 @@ import {
   REFUS_DE_L_ADRESSE_DE_REPONSE, TYPES_A_L_ADRESSE_DU_DOSSIER, refusDeLAdresseDeReponse,
 } from './adresseDeReponse'
 
-// LE MODULE DE MAIL-REPONSE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 48), À SON RETOUR, À SON ESSAI ET À LA COPIE DE SEND-EMAIL.
+// LE MODULE DE MAIL-REPONSE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 52), À SON RETOUR, À SON ESSAI ET À LA COPIE DE SEND-EMAIL.
 // L'essai de la base (adresseDeReponse.sql) juge la saisie, l'ordre des refus et la lecture sur une base ; le HTTP de la fonction,
 // edgeAdresseDeReponse.test.ts.
 

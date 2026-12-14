@@ -1,5 +1,5 @@
 // L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER (MAIL-REPONSE-Q1 (A), réponse du cabinet du 14/12/2026 sur la recommandation ;
-// la préparée 48, `adresse_de_reponse`, PRÉPARÉE, PAS APPLIQUÉE). Une facture, un devis ou la relance d'une facture que send-email
+// la préparée 52, `adresse_de_reponse`, PRÉPARÉE, PAS APPLIQUÉE). Une facture, un devis ou la relance d'une facture que send-email
 // envoie au client du praticien portait pour adresse de réponse celle du compte qui l'envoie : un membre du cabinet y mettait son
 // adresse personnelle. La préparée ajoute aux paramètres de facturation une adresse de réponse par version, saisie par qui saisit
 // les paramètres (le cabinet du dossier et son client « Ventes »), et la lecture que send-email en fait ; sans elle, comme hier.

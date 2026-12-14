@@ -28,7 +28,7 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // Aucune du 10 au 14/12/2026 : le « change son statut de TVA » de `garder_montants_a_la_validation` (FACT2-Q2, en production
 // depuis 278), que la préparée 42 (RL1) redisait mot pour mot, s'est rangé dans l'export avec elle (311). Le registre de l'export
 // le garde (registreDesRefusDeLaBase.test.ts).
-// Depuis le 14/12/2026, la préparée 48 (CAISSE-NUM, `numero_de_la_facture_tu_au_client`) redit `regler_piece_par_la_caisse` : ses
+// Depuis le 14/12/2026, la préparée 49 (CAISSE-NUM, `numero_de_la_facture_tu_au_client`) redit `regler_piece_par_la_caisse` : ses
 // six refus d'hier au mot près (le registre de l'export les garde, « à reprendre ») ; et son refus neuf, qui ne se dit qu'au client
 // « Caisse » sans « Ventes » (`qui_ecrit_la_caisse` rend « client ») — le client se tutoie. Rangée dans l'export, ses sept
 // exceptions tombent avec elle, et le registre de l'export reçoit la phrase neuve sous « client seul ».
@@ -70,7 +70,7 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     // l'export avec leur application : leurs refus vivent désormais au registre de l'export.
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
     expect(definitions.length).toBeGreaterThanOrEqual(55)
-    // Plus aucune préparée ne tutoyait depuis que la 42 (RL1) est rangée dans l'export (311) ; depuis le 14/12/2026, la 48 seule
+    // Plus aucune préparée ne tutoyait depuis que la 42 (RL1) est rangée dans l'export (311) ; depuis le 14/12/2026, la 49 seule
     // (CAISSE-NUM), sous ses exceptions — ni plus ni moins de fonctions que celles qu'elles nomment ; le scanner mord (plus bas).
     expect([...new Set(tutoyants.map((t) => t.fonction))].sort()).toEqual([...new Set(EXCEPTIONS_TUTOIEMENT.map((e) => e.fonction))].sort())
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)

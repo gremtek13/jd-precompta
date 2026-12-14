@@ -127,7 +127,7 @@ function orientationDe(classification: ClassificationDocument): Orientation {
   return { destination: "documents", categorie: classification }
 }
 
-// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 49, `pages_lues_a_la_reception`) ──
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 53, `pages_lues_a_la_reception`) ──
 // extract-piece compte, pour la seule clé secrète, les PAGES que Textract lit pour un dossier dans le jour de Paris, sous un
 // plafond (son bloc du même nom) : il lui faut le dossier de la pièce jointe, que cet en-tête lui dit. Au plafond, elle rend 429
 // sans rien lire, et la pièce jointe se dépose sans lecture, comme toute lecture refusée (« extract-piece a répondu … » au

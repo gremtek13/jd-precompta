@@ -1,5 +1,5 @@
 // LES PAGES LUES À LA RÉCEPTION PAR E-MAIL, COMPTÉES EN BASE (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 sur la
-// recommandation). La migration préparée `pages_lues_a_la_reception` (la préparée 49, supabase/preparees/20261214163400_…) pose le
+// recommandation). La migration préparée `pages_lues_a_la_reception` (la préparée 53, supabase/preparees/20261214163400_…) pose le
 // compteur des pages du jour par dossier, qu'extract-piece écrit SEULE sous la clé du service, pour les lectures que receive-email
 // lui demande. L'application n'en lit rien : ce module ne redit que les noms, les bornes, le plafond et le drapeau, pour que
 // pagesLuesALaReception.test.ts confronte la migration, son retour, son essai et les constantes des deux fonctions à une seule
