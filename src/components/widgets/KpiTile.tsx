@@ -12,7 +12,8 @@ interface Props {
   // nombre monte — une hausse des pièces à valider n'est pas une bonne nouvelle.
   delta?: { texte: string; positif?: boolean }
   statut?: StatutKpi
-  tendance?: number[]
+  // Un `null` : un mois non couvert, où la courbe se coupe (STATS-MOIS-Q1).
+  tendance?: readonly (number | null)[]
   // Ancre vers l'écran de détail — toute la tuile devient cliquable.
   onClick?: () => void
 }

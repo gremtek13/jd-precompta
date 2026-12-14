@@ -10,8 +10,12 @@ const MOIS_LONG = ['janvier', 'février', 'mars', 'avril', 'mai', 'juin', 'juill
 // barres ne disent qu'à l'œil et l'infobulle qu'au survol — un lecteur d'écran n'en lisait que « oct. 26 ».
 function nomDuMois(m: MoisPilotage): string {
   const [annee, mm] = m.mois.split('-')
+  if (m.nonCouvert) return `${MOIS_LONG[parseInt(mm, 10) - 1]} ${annee} : ${NON_COUVERT}`
   return `${MOIS_LONG[parseInt(mm, 10) - 1]} ${annee} : encaissements ${formatMoney(m.encaissements)}, décaissements ${formatMoney(m.decaissements)}`
 }
+
+// Un mois sans écriture au compte de la banque, entre deux qui en ont (STATS-MOIS-Q1 (A)) : ni barre ni montant, les mots seuls.
+export const NON_COUVERT = 'non couvert, aucune écriture bancaire'
 
 function libelleMois(mois: string): string {
   const [annee, mm] = mois.split('-')
@@ -61,13 +65,21 @@ export default function MonthlyBars({ mois }: { mois: MoisPilotage[] }) {
             {(survol === i || (survol === null && i === dernier)) && (
               <div className={`colonnes-info${calageDeLInfo(i, dernier)}`} role="tooltip">
                 <strong>{libelleMois(m.mois)}</strong>
-                <span>+{formatMoney(m.encaissements)}</span>
-                <span>−{formatMoney(m.decaissements)}</span>
+                {m.nonCouvert ? <span>{NON_COUVERT}</span> : (
+                  <>
+                    <span>+{formatMoney(m.encaissements)}</span>
+                    <span>−{formatMoney(m.decaissements)}</span>
+                  </>
+                )}
               </div>
             )}
-            <div className="colonnes-barres">
-              <div className="colonne colonne-accent" style={{ height: `${(m.encaissements / max) * 100}%` }} />
-              <div className="colonne colonne-gris" style={{ height: `${(m.decaissements / max) * 100}%` }} />
+            <div className={`colonnes-barres${m.nonCouvert ? ' colonnes-non-couvert' : ''}`}>
+              {!m.nonCouvert && (
+                <>
+                  <div className="colonne colonne-accent" style={{ height: `${(m.encaissements / max) * 100}%` }} />
+                  <div className="colonne colonne-gris" style={{ height: `${(m.decaissements / max) * 100}%` }} />
+                </>
+              )}
             </div>
             <div className="colonnes-mois">{libelleMois(m.mois)}</div>
           </div>

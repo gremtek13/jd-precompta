@@ -1644,6 +1644,8 @@ circle.annee-banque-courbe { stroke-dasharray: none; stroke-width: 1.5; }
   flex: 1; width: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 2px;
   border-bottom: 1px solid var(--color-border-strong); /* ligne de base carrée, fine */
 }
+/* Un mois non couvert (STATS-MOIS-Q1) : ni barre ni montant, la ligne de base en pointillés — la série s'y coupe. */
+.colonnes-non-couvert { border-bottom-style: dashed; }
 .colonne { width: 14px; max-width: 24px; border-radius: 4px 4px 0 0; min-height: 2px; transition: height 0.4s var(--ease); }
 .colonne-accent { background: var(--color-primary); }
 .colonne-gris { background: color-mix(in srgb, var(--color-text-light) 45%, transparent); }

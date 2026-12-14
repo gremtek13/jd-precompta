@@ -41,3 +41,20 @@ describe('MonthlyBars — l’alternative textuelle', () => {
     ])
   })
 })
+
+// STATS-MOIS-Q1 (A) : un mois non couvert se montre, sans barre ni montant, sous ses mots.
+describe('MonthlyBars — un mois non couvert', () => {
+  it('sa colonne est là, vide, nommée non couverte ; au survol, ni montant ni signe', () => {
+    const { container, getAllByRole } = render(
+      <MonthlyBars mois={[mois('2026-10', 100, 50), { mois: '2026-11', encaissements: 0, decaissements: 0, nonCouvert: true }, mois('2026-12', 10, 5)]} />,
+    )
+    const groupes = container.querySelectorAll('.colonnes-groupe')
+    expect(groupes).toHaveLength(3)
+    expect(groupes[1].querySelectorAll('.colonne')).toHaveLength(0)
+    expect(groupes[1].querySelector('.colonnes-non-couvert')).not.toBeNull()
+    expect(getAllByRole('img')[1].getAttribute('aria-label')).toBe('novembre 2026 : non couvert, aucune écriture bancaire')
+    fireEvent.mouseEnter(groupes[1])
+    const info = container.querySelector('[role="tooltip"]')
+    expect(info?.textContent).toBe('nov. 26non couvert, aucune écriture bancaire')
+  })
+})
