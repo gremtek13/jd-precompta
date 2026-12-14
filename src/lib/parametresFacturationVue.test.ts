@@ -203,8 +203,11 @@ describe('l’historique', () => {
 
 describe('le formulaire', () => {
   it('sans aucune version : les propositions (MEG1-Q13), le reste vide', () => {
+    // L'adresse de réponse des e-mails, offerte vide : `ADRESSE_DE_REPONSE_PREVUE` levé avec la migration (323) ; le drapeau
+    // baissé, la saisie d'hier sans elle, parametresFacturationVueAdresse.test.ts le joue.
     expect(saisieProposee()).toEqual({
       ...SAISIE_VIDE, delai: '30', escompte: PROPOSITIONS_PAR_DEFAUT.escompte, penalites: PROPOSITIONS_PAR_DEFAUT.penalites,
+      adresseDeReponse: '',
     })
   })
 

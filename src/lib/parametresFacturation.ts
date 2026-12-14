@@ -1,3 +1,4 @@
+import { CHAMP_DE_L_ADRESSE_DE_REPONSE, REFUS_DE_L_ADRESSE_DE_REPONSE, refusDeLAdresseDeReponse } from './adresseDeReponse'
 import { nomDansUnRefus, sansBlancsAuxBords } from './articles'
 import { CATEGORIE_ENTREPRENEUR_INDIVIDUEL, categorieJuridique } from './categoriesJuridiques'
 import { commeLaBaseLaRecoit } from './contacts'
@@ -229,6 +230,11 @@ export const REFUS_CONFIRMATION_RIB = [
 export const REFUS_DE_L_IBAN_DES_PARAMETRES = [
   { cle: 'iban_dans_un_texte', rang: 9, code: '22023', modele: MODELE_IBAN_DANS_UN_TEXTE },
 ] as const
+// Le dixième rang (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, en production depuis le 14/12/2026, 323) : l'adresse de
+// réponse des e-mails, donnée et non nulle, une seule adresse de la forme et de la longueur que la base exige, pour tout auteur.
+export const REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES = [
+  { cle: 'adresse_de_reponse', rang: 10, code: '22023', modele: REFUS_DE_L_ADRESSE_DE_REPONSE },
+] as const
 export const TEXTES_SANS_IBAN: readonly { champ: 'escompte' | 'penalites' | 'mentions_complementaires' | 'pied_de_page'; libelle: string }[] = [
   { champ: 'escompte', libelle: "les conditions d'escompte" },
   { champ: 'penalites', libelle: 'les pénalités de retard' },
@@ -237,21 +243,28 @@ export const TEXTES_SANS_IBAN: readonly { champ: 'escompte' | 'penalites' | 'men
 ]
 
 export type CleRefusEnregistrementParametres = (typeof REFUS_ENREGISTREMENT_PARAMETRES)[number]['cle'] | CleRefusDuLogo
-  | (typeof REFUS_DE_L_IBAN_DES_PARAMETRES)[number]['cle']
+  | (typeof REFUS_DE_L_IBAN_DES_PARAMETRES)[number]['cle'] | (typeof REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES)[number]['cle']
 
 /**
  * Les refus d'`enregistrer_parametres_facturation` dans l'ordre de son texte, selon que la base porte la migration du logo
  * (étape A5c1, `LOGO_DES_FACTURES_EXPORTE`) : sans elle, les dix-sept d'A5a ; avec elle, les mêmes puis les huit du logo, au
  * huitième rang (src/lib/logoDesFactures.ts), puis celui d'un IBAN dans un texte libre, au neuvième (A7-Q3 : la migration
- * `iban_hors_des_parametres`, qui suppose celle du logo). Une fonction, et non une constante : le test juge les deux états.
+ * `iban_hors_des_parametres`, qui suppose celle du logo), puis celui de l'adresse de réponse des e-mails, au dixième
+ * (MAIL-REPONSE-Q1 : la migration `adresse_de_reponse`, qui suppose les deux). Une fonction, et non une constante : le test juge
+ * les deux états.
  */
 export function refusDeLEnregistrement(logo: boolean): readonly { cle: CleRefusEnregistrementParametres; rang: number; code: string; modele: string }[] {
-  return logo ? [...REFUS_ENREGISTREMENT_PARAMETRES, ...REFUS_DU_LOGO, ...REFUS_DE_L_IBAN_DES_PARAMETRES] : REFUS_ENREGISTREMENT_PARAMETRES
+  return logo
+    ? [...REFUS_ENREGISTREMENT_PARAMETRES, ...REFUS_DU_LOGO, ...REFUS_DE_L_IBAN_DES_PARAMETRES, ...REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES]
+    : REFUS_ENREGISTREMENT_PARAMETRES
 }
 
-/** Les champs qu'admet la fonction : ceux d'une version, puis, la migration du logo en base, son chemin et son empreinte. */
+/**
+ * Les champs qu'admet la fonction : ceux d'une version, puis, la migration du logo en base, son chemin et son empreinte, et
+ * l'adresse de réponse des e-mails (la migration `adresse_de_reponse`, qui suppose celle du logo), dans l'ordre de son texte.
+ */
 export function champsAdmisParLaBase(logo: boolean): readonly string[] {
-  return logo ? [...CHAMPS_DES_PARAMETRES, ...CHAMPS_DU_LOGO] : CHAMPS_DES_PARAMETRES
+  return logo ? [...CHAMPS_DES_PARAMETRES, ...CHAMPS_DU_LOGO, CHAMP_DE_L_ADRESSE_DE_REPONSE] : CHAMPS_DES_PARAMETRES
 }
 export type CleRefusConfirmationRib = (typeof REFUS_CONFIRMATION_RIB)[number]['cle']
 
@@ -344,7 +357,7 @@ export function avantEnPointsDeCode(a: string, b: string): number {
  * l'appelant ne demande rien à ce module ; `fichiersDuSeau` : les fichiers du seau des ventes que l'appelant connaît
  * (celui qu'il vient de déposer), où la base cherche le logo — vide pour une saisie sans logo. La saisie est jugée telle
  * que la base la reçoit, après l'aller-retour JSON ; le logo, au huitième rang, seulement la migration du logo en base ; un
- * IBAN dans un texte libre, au neuvième (A7-Q3).
+ * IBAN dans un texte libre, au neuvième (A7-Q3) ; l'adresse de réponse des e-mails, au dixième (MAIL-REPONSE-Q1).
  */
 export function refusEnregistrementParametres(
   dossierId: string,
@@ -410,6 +423,11 @@ export function refusEnregistrementParametres(
     const texte = recue[champ]
     if (typeof texte === 'string' && porteUnIban(texte)) return refus('iban_dans_un_texte', libelle)
   }
+  // 10. L'adresse de réponse des e-mails (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, 323) : absente, la base reprend
+  // celle de la version remplacée ; nulle, aucune — rien à refuser ; sinon un texte, une seule adresse, de la forme et de la
+  // longueur que la base exige (src/lib/adresseDeReponse.ts).
+  const adresse = recue[CHAMP_DE_L_ADRESSE_DE_REPONSE]
+  if (!absent(adresse) && (typeof adresse !== 'string' || refusDeLAdresseDeReponse(adresse) !== null)) return refus('adresse_de_reponse')
   return null
 }
 

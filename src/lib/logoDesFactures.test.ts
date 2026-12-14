@@ -35,8 +35,8 @@ const {
   refusDuLogo, typeDuNomDuLogo,
 } = await import('./logoDesFactures')
 const {
-  REFUS_DE_L_IBAN_DES_PARAMETRES, REFUS_ENREGISTREMENT_PARAMETRES, champsAdmisParLaBase, refusDeLEnregistrement,
-  refusEnregistrementParametres, versionCourante,
+  REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES, REFUS_DE_L_IBAN_DES_PARAMETRES, REFUS_ENREGISTREMENT_PARAMETRES, champsAdmisParLaBase,
+  refusDeLEnregistrement, refusEnregistrementParametres, versionCourante,
 } = await import('./parametresFacturation')
 const { champsChanges, parametresEnvoyes, refusDeLaSaisieParametres, saisieDeLaVersion } = await import('./parametresFacturationVue')
 const { TAILLE_MAX_LOGO_DE_FACTURE, TYPES_DES_LOGOS_DE_FACTURE } = await import('./bornesStockage')
@@ -161,19 +161,26 @@ describe('l’essai, lu', () => {
   })
 
   // Adapté le 29/10/2026 à A7-Q3 : la migration `iban_hors_des_parametres` ajoute un neuvième rang, après le logo ; l'essai
-  // juge les vingt-cinq premiers messages (0g), puis ce qui suit (0g2) — que parametresFacturationIban.test.ts confronte.
+  // juge les vingt-cinq premiers messages (0g), puis ce qui suit (0g2) — que parametresFacturationIban.test.ts confronte. Puis le
+  // 14/12/2026 à MAIL-REPONSE-Q1 : la migration `adresse_de_reponse` (323) ajoute le dixième, que 0g2 juge aussi.
   it('les vingt-cinq premiers messages de la fonction sont ceux du module, dans leur ordre : les dix-sept d’A5a puis les huit du logo', () => {
     const modeles = refusDeLEnregistrement(true).map((r) => r.modele)
-    expect(modeles).toHaveLength(25 + REFUS_DE_L_IBAN_DES_PARAMETRES.length)
+    const suivants = [...REFUS_DE_L_IBAN_DES_PARAMETRES, ...REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES]
+    expect(modeles).toHaveLength(25 + suivants.length)
     const premiers = modeles.slice(0, 25)
     const empreinte = createHash('md5').update(premiers.map((m) => m.replace(/'/g, "''")).join('|')).digest('hex')
     expect(`${premiers.length} ${empreinte}`).toBe(etape('0g').attendu)
-    expect(modeles.slice(25)).toEqual(REFUS_DE_L_IBAN_DES_PARAMETRES.map((r) => r.modele))
-    expect(etape('0g2').ordre).toContain(`= '${REFUS_DE_L_IBAN_DES_PARAMETRES[0].modele.replace(/'/g, "''''")}'`)
+    expect(modeles.slice(25)).toEqual(suivants.map((r) => r.modele))
+    for (const r of suivants) expect(etape('0g2').ordre).toContain(`= '${r.modele.replace(/'/g, "''''")}'`)
   })
 
   it('les champs qu’admet la fonction sont ceux du module, dans leur ordre', () => {
-    expect(etape('0h').attendu).toBe(champsAdmisParLaBase(true).map((c) => `'${c}'`).join(', '))
+    // L'essai retire la clé de l'adresse de réponse, la dernière (la migration `adresse_de_reponse`, 323, que
+    // adresseDeReponse.sql juge) : il se joue avec ou sans elle.
+    const admis = champsAdmisParLaBase(true)
+    expect(admis.at(-1)).toBe('adresse_de_reponse')
+    expect(etape('0h').attendu).toBe(admis.slice(0, -1).map((c) => `'${c}'`).join(', '))
+    expect(etape('0h').ordre).toContain(String.raw`', ''adresse_de_reponse''$', ''`)
   })
 })
 

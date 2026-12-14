@@ -1,7 +1,7 @@
 -- L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER, ÉPROUVÉE EN BASE (MAIL-REPONSE-Q1 (A) ; la préparée 52, `adresse_de_reponse`,
--- du 14/12/2026) — à rejouer par `execute_sql` après la migration, et après toute migration qui touche
--- `enregistrer_parametres_facturation`, `adresse_de_reponse_du_dossier` ou la table des paramètres. Avant la migration, une
--- ligne « EN ATTENTE ».
+-- appliquée par l'outil le 14/12/2026, en production depuis, 323 : supabase/schema/20261214173518_adresse_de_reponse.sql) — à
+-- rejouer par `execute_sql` après toute migration qui touche `enregistrer_parametres_facturation`, `adresse_de_reponse_du_dossier`
+-- ou la table des paramètres. Sans la migration (son retour joué), une ligne « EN ATTENTE ».
 --
 -- Ce qui se prouve ici, par impersonation — le client de l'essai avec « Ventes » ; le chef du cabinet, super-administrateur
 -- de la base d'essai ; le rôle du service ; le propriétaire de la base :

@@ -304,15 +304,17 @@ async function issueInconnueNotee(admin: ReturnType<typeof createClient>, ligne:
 }
 // ── FIN DES ENVOIS RÉSERVÉS EN BASE ──────────────────────────────────────────────────────────────────────────────────
 
-// ── L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A) ; la préparée 52, `adresse_de_reponse`) ──────────────────────
-// BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/adresseDeReponse.ts, que adresseDeReponse.test.ts
-// confronte). Levée, la facture, le devis et la relance d'une facture — les e-mails qui partent au client du praticien — portent
-// pour adresse de réponse celle que les paramètres de facturation du dossier disent, lue en base par `adresse_de_reponse_du_dossier`
-// (la version courante), sous la clé du service ; sans adresse, celle du compte qui envoie, comme hier. Une lecture qui échoue, ou
-// une valeur qui n'a pas la forme que la base exige, ne laisse rien partir (503) : l'adresse personnelle d'un membre du cabinet ne
-// se substitue pas en silence à celle que le dossier a choisie. La relance de pièces et celle d'une demande, qui partent au
-// praticien, répondent toujours à qui les envoie. edgeAdresseDeReponse.test.ts joue la fonction, la constante baissée et levée.
-const ADRESSE_DE_REPONSE_EN_BASE = false
+// ── L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A) ; `adresse_de_reponse`, en production, 323) ──────────────────
+// LEVÉE avec le rangement de la migration dans l'export (son jumeau : src/lib/adresseDeReponse.ts, que adresseDeReponse.test.ts
+// confronte) ; baissée, l'adresse de réponse est celle du compte qui envoie, et la base n'est pas lue, comme avant (l'état du
+// retour, rebaissée et redéployée d'abord). Levée, la facture, le devis et la relance d'une facture — les e-mails qui partent au
+// client du praticien — portent pour adresse de réponse celle que les paramètres de facturation du dossier disent, lue en base
+// par `adresse_de_reponse_du_dossier` (la version courante), sous la clé du service ; sans adresse, celle du compte qui envoie,
+// comme hier. Une lecture qui échoue, ou une valeur qui n'a pas la forme que la base exige, ne laisse rien partir (503) :
+// l'adresse personnelle d'un membre du cabinet ne se substitue pas en silence à celle que le dossier a choisie. La relance de
+// pièces et celle d'une demande, qui partent au praticien, répondent toujours à qui les envoie. edgeAdresseDeReponse.test.ts joue
+// la fonction, la constante baissée et levée.
+const ADRESSE_DE_REPONSE_EN_BASE = true
 const TYPES_A_L_ADRESSE_DU_DOSSIER: readonly string[] = ["facture", "devis", "relance_facture"]
 const FORME_DE_L_ADRESSE_DE_REPONSE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}$/
 
@@ -1473,7 +1475,7 @@ Deno.serve(async (req: Request) => {
   // compte illisible refuse — l'e-mail parti ne se rattrape pas. Il compte tout le journal du dossier ce jour-là, quel
   // qu'en soit le type : les devis comme les factures et les relances. La relance d'une demande y entre aussi, envoyée par le
   // cabinet (B3BR-Q1 (A)) : ses refus le vouvoient, et ne lui proposent pas de l'envoyer lui-même.
-  // MAIL-REPONSE-Q1 (constante baissée) : l'adresse de réponse du dossier, lue avant le plafond, qui reste le dernier contrôle.
+  // MAIL-REPONSE-Q1 (constante levée) : l'adresse de réponse du dossier, lue avant le plafond, qui reste le dernier contrôle.
   const reponse = await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null)
   if ("refus" in reponse) return reponse.refus
   // MAIL-PLAFOND-Q1 : levée, la réservation tient lieu du compte (bloc DES ENVOIS RÉSERVÉS EN BASE) ; son jour sert à la rendre.

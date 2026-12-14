@@ -60,7 +60,7 @@ describe('drapeau levé', () => {
     expect(refusDeLaSaisieParametres('d1', 'v1', saisie, [AVEC])).toEqual({ cle: 'adresse_de_reponse', message: REFUS_DE_L_ADRESSE_DE_REPONSE })
     expect(refusDeLaSaisieParametres('d1', 'v1', { ...saisie, delai: '61' }, [AVEC])).toMatchObject({ cle: 'delai' })
     expect(refusDeLaSaisieParametres('d1', 'v1', { ...saisie, adresseDeReponse: '' }, [AVEC])).toBeNull()
-    // Les neuf premiers rangs se jugent sans la clé : la base levée l'admet, aucun « champ inconnu ».
+    // La clé admise au troisième rang (la migration en base, `champsAdmisParLaBase`) : aucun « champ inconnu ».
     expect(refusDeLaSaisieParametres('d1', 'v1', { ...saisie, adresseDeReponse: 'autre@example.test' }, [AVEC])).toBeNull()
   })
 
@@ -76,10 +76,14 @@ describe('drapeau levé', () => {
 describe('la phrase sous le champ', () => {
   it('à quoi l’adresse sert, vouvoyée au cabinet, tutoyée au client, sans un mot du cabinet', () => {
     for (const espace of ['cabinet', 'client'] as const) {
-      expect(phraseDeLAdresseDeReponse(espace)).toMatch(/l’e-mail d’une facture, d’un devis ou d’une relance/)
+      expect(phraseDeLAdresseDeReponse(espace)).toMatch(/l’e-mail d’une facture, d’un devis ou de la relance d’une facture,/)
       expect(phraseDeLAdresseDeReponse(espace)).toContain('Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.')
     }
     expect(phraseDeLAdresseDeReponse('client')).toContain('tes clients')
+    // La relance de pièces, qui part au praticien, répond toujours à qui l'envoie (send-email) : le cabinet seul l'envoie, et
+    // seul son espace le lit.
+    expect(phraseDeLAdresseDeReponse('cabinet')).toContain('La relance de pièces garde l’adresse du compte qui l’envoie.')
+    expect(phraseDeLAdresseDeReponse('client')).not.toMatch(/pièces/)
     expect(motsDuCabinet(phraseDeLAdresseDeReponse('client'))).toEqual([])
   })
 })

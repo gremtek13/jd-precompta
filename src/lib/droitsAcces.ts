@@ -1361,9 +1361,9 @@ export const LIBELLE_PIED_DE_PAGE_PARAMETRES_CLIENT = `Pied de page (facultatif 
 
 export const LIBELLE_TITULAIRE_PARAMETRES_CLIENT = `Titulaire du compte (${TON_CABINET} le lit aussi)`
 
-// L'adresse de réponse des e-mails (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, préparée) : une forme que la base
-// vérifie, comme l'IBAN, mais une adresse que le cabinet choisit — la sienne, celle d'un membre — et que la même policy ouvre au
-// client « Ventes » : son libellé le dit, comme ceux des textes libres.
+// L'adresse de réponse des e-mails (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, en production, 323) : une forme que la
+// base vérifie, comme l'IBAN, mais une adresse que le cabinet choisit — la sienne, celle d'un membre — et que la même policy ouvre
+// au client « Ventes » : son libellé le dit, comme ceux des textes libres.
 export const LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES = `Adresse de réponse des e-mails (facultative ; ${LE_CLIENT_VENTES} la lit)`
 
 export const LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT = `Adresse de réponse des e-mails (facultative ; ${TON_CABINET} la lit aussi)`

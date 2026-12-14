@@ -7,9 +7,9 @@ import {
   champDeLAdresseOffert, refusDeLAdresseDeReponse,
 } from './adresseDeReponse'
 
-// LE MODULE DE MAIL-REPONSE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 52), À SON RETOUR, À SON ESSAI ET À LA COPIE DE SEND-EMAIL.
-// L'essai de la base (adresseDeReponse.sql) juge la saisie, l'ordre des refus et la lecture sur une base ; le HTTP de la fonction,
-// edgeAdresseDeReponse.test.ts.
+// LE MODULE DE MAIL-REPONSE-Q1, CONFRONTÉ À SA MIGRATION (la 52, en production depuis le 14/12/2026, 323, rangée dans l'export),
+// À SON RETOUR, À SON ESSAI ET À LA COPIE DE SEND-EMAIL. L'essai de la base (adresseDeReponse.sql) juge la saisie, l'ordre des refus
+// et la lecture sur une base ; le HTTP de la fonction, edgeAdresseDeReponse.test.ts.
 
 const lire = (chemin: string) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8')
 const NOM = '_adresse_de_reponse.sql'
@@ -23,9 +23,10 @@ const sansCommentaires = (t: string) => t.split('\n').filter((l) => !l.trimStart
 const md5 = (t: string) => createHash('md5').update(t, 'utf8').digest('hex')
 /** Le corps d'`enregistrer_parametres_facturation` qu'un texte pose (entre ses délimiteurs `$function$`). */
 const corpsPose = (texte: string) => /create or replace function public\.enregistrer_parametres_facturation\([\s\S]*?as \$function\$([\s\S]*?)\$function\$;/i.exec(texte)?.[1] ?? ''
-/** La dernière définition de la fonction dans l'export : le corps en production. */
-function corpsDeProduction(): string {
-  const fichiers = readdirSync(new URL('../../supabase/schema', import.meta.url)).filter((f) => /^\d{14}_.*\.sql$/.test(f)).sort()
+/** La dernière définition de la fonction dans l'export : le corps en production — avant le fichier `avant`, s'il est nommé. */
+function corpsDeProduction(avant?: string): string {
+  const fichiers = readdirSync(new URL('../../supabase/schema', import.meta.url))
+    .filter((f) => /^\d{14}_.*\.sql$/.test(f) && (avant === undefined || f < avant)).sort()
   let dernier = ''
   for (const f of fichiers) {
     const texte = lire(`supabase/schema/${f}`)
@@ -67,13 +68,21 @@ describe('la migration remplace le corps en production, et son retour le rend', 
   const posee = corpsPose(MIGRATION)
   const rendu = corpsPose(RETOUR)
 
-  it('préparée : la garde de tête nomme le corps de production ; le retour le rend à la lettre', () => {
-    if (rangee) return
-    const production = corpsDeProduction()
+  it('la garde de tête nomme le corps que la migration remplace ; le retour le rend à la lettre', () => {
+    // Préparée, le corps en production ; rangée, la dernière définition de l'export avant elle.
+    const production = rangee ? corpsDeProduction(dans('supabase/schema')[0]) : corpsDeProduction()
     expect(production.length).toBeGreaterThan(5000)
     expect(rendu).toBe(production)
+    expect(md5(production)).toBe('e645b47c0c83de02f854f2a5880ab5e2')
     expect(MIGRATION).toContain(`<> '${md5(production)}' then`)
     expect(RETOUR).toContain(`<> '${md5(production)}'`)
+  })
+
+  it('rangée : le corps qu’elle pose est la dernière définition de l’export, celui relevé en production (323)', () => {
+    if (!rangee) return
+    expect(corpsDeProduction()).toBe(posee)
+    expect(md5(posee)).toBe('9c951ff27a44459edf65fdfb43a71d98')
+    expect(dans('supabase/schema')).toEqual(['20261214173518_adresse_de_reponse.sql'])
   })
 
   it('le corps posé : celui de production, plus la clé, le dixième rang et la colonne écrite — rien d’autre', () => {
