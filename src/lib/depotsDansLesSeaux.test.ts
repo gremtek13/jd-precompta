@@ -24,7 +24,8 @@ import {
 //         `preparerContenu('<seau>', …, <type>)` (le type, littéral ou constante faite de littéraux) — le préparateur
 //         nomme le MÊME seau que le dépôt ;
 //       · dans une Edge Function seulement, `new Blob([…], { type })` dont le type vient de `typeDUnePiece` (la copie
-//         gardée du bloc des pièces), ou est un littéral — ce dernier compté en EXCEPTION, faute de borne de taille ;
+//         gardée du bloc des pièces) ou de `typeDeLaPieceJointe` (receive-email, qui la lit ou rend « application/pdf »),
+//         ou est un littéral — ce dernier compté en EXCEPTION, faute de borne de taille ;
 //   - toute autre forme est une FAUTE, jamais un saut : un seau tenu dans une variable, `storage` déstructuré, une
 //     méthode inconnue (`move`, `copy`, `uploadToSignedUrl`…), un corps qu'on ne sait pas suivre.
 // Puis, seau par seau, l'union des types que les dépôts peuvent envoyer doit ÊTRE la liste de la migration : un type
@@ -186,7 +187,9 @@ function analyserDepot(appel: ts.CallExpression, seau: string, cote: Cote): Omit
     if (ts.isIdentifier(valeur)) {
       const d = declarationDe(valeur.text, valeur)
       const init = d?.initializer ? deballer(d.initializer) : null
-      if (init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && init.expression.text === 'typeDUnePiece') {
+      // RECEP2-Q1a (C), 14/12/2026 : receive-email dépose sous `typeDeLaPieceJointe`, qui rend « application/pdf » (un type des
+      // pièces) ou `typeDUnePiece` — son corps tenu au caractère près par bornesDesPiecesCopie.test.ts.
+      if (init && ts.isCallExpression(init) && ts.isIdentifier(init.expression) && ['typeDUnePiece', 'typeDeLaPieceJointe'].includes(init.expression.text)) {
         if (seau !== 'pieces') return { faute: `le type d’une pièce déposé dans « ${seau} »` }
         return { forme: 'copie des pièces', types: [...TYPES_DES_FICHIERS_DE_PIECE] }
       }

@@ -151,7 +151,9 @@ describe('les chemins qui écrivent cabinet_admins', () => {
     expect(acces.every((a) => a.operation === 'select' || ECRITURES.has(a.operation))).toBe(true)
   })
 
-  it('les Edge Functions n’y font qu’insérer, avec la clé secrète', () => {
+  // CABNEUF-Q1 (14/12/2026) : delete-cabinet retire le comptable en chef d'un cabinet sans dossier, seul de son équipe, après la
+  // confirmation de son adresse, et le rétablit tel qu'il était si la suppression du cabinet est refusée.
+  it('les Edge Functions n’y font qu’insérer, et retirer le chef seul d’un cabinet supprimé, avec la clé secrète', () => {
     const fichiers = readdirSync(resolve(RACINE, 'supabase/functions'))
       .filter((d) => statSync(resolve(RACINE, 'supabase/functions', d)).isDirectory())
       .sort()
@@ -160,6 +162,8 @@ describe('les chemins qui écrivent cabinet_admins', () => {
     expect(ecritures.map((a) => `${a.fichier} ${a.receveur}.${a.operation}`)).toEqual([
       'supabase/functions/create-cabinet/index.ts admin.insert',
       'supabase/functions/create-team-member/index.ts admin.insert',
+      'supabase/functions/delete-cabinet/index.ts admin.delete',
+      'supabase/functions/delete-cabinet/index.ts admin.insert',
     ])
     for (const { fichier } of ecritures) {
       expect(lire(fichier)).toContain('const admin = createClient(supabaseUrl, cleSecrete)')
