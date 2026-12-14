@@ -778,6 +778,10 @@ Le cabinet a tranché EXP-Q3 en (A) : une période choisie, avec un journal des 
   sauter des numéros (le FEC range ses lignes par journal) ; l'écran le dit, et, l'exercice non validé, dit qu'une écriture
   ajoutée avant d'autres décalera leurs numéros. Si l'essai chez l'expert-comptable montre qu'ACD renumérote (« Rupture par
   pièce »), rien n'est à changer ; s'il refuse un fichier qui ne commence pas à 1, EXPPER-Q2.
+  Le numéro de l'exercice compte toujours le journal des à-nouveaux, qu'on l'écarte ou non (EXPPER-Q4 (A), 14/12/2026) :
+  sans lui, la suite repartait d'un cran plus bas, et janvier exporté avec les à-nouveaux et février sans eux partageaient un
+  numéro. Le fichier annuel sans à-nouveaux commence donc au numéro de sa première écriture qui reste (2 quand ils sont une
+  écriture).
 - **Les refus du profil sont ceux de l'exercice** : un caractère hors de Windows-1252, un compte trop long, deux comptes
   confondus, où qu'ils soient dans l'exercice, retiennent aussi une période (EXPPER-Q1).
 - **Une écriture ne se coupe pas**, et la période s'équilibre au centime (débit = crédit en centimes entiers) ; sinon rien ne

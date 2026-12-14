@@ -1556,7 +1556,7 @@ function ExportVersDelimite({ dossierId, nomDuFec, instantane, fec, pieces, choi
           <p>{periode.ok && deLaPeriode ? `Pour ${periode.libelle} : ` : ''}{phraseDuResume(misEnForme, colonnes.length)}</p>
           {numerosDeLaPeriode !== null && (
             <p className="muted">
-              Les écritures gardent le numéro continu qu’elles ont dans le fichier de l’exercice entier (de {numerosDeLaPeriode.premier} à {numerosDeLaPeriode.dernier}).
+              Les écritures gardent le numéro continu qu’elles ont dans le fichier de l’exercice entier, à-nouveaux compris (de {numerosDeLaPeriode.premier} à {numerosDeLaPeriode.dernier}).
               {exerciceValide ? '' : ' L’exercice n’est pas validé : une écriture ajoutée ou retirée avant elles décalera ces numéros.'}
             </p>
           )}

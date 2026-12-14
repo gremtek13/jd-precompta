@@ -107,12 +107,22 @@ describe('le profil ACD sur le FEC fictif', () => {
     expect(avant.some((l) => l[20] !== '')).toBe(true)
   })
 
-  it('sans le journal des à-nouveaux : aucune ligne AN, et la numérotation part de 1 sur la première écriture qui reste', () => {
+  // EXPPER-Q4 (A), réponse du cabinet du 14/12/2026 : la numérotation compte toujours l'exercice à-nouveaux compris. Ce test disait
+  // hier « la numérotation part de 1 sur la première écriture qui reste » ; elle part désormais du numéro que cette écriture a
+  // dans l'exercice, et chaque écriture garde le numéro qu'elle a avec les à-nouveaux.
+  it('sans le journal des à-nouveaux : aucune ligne AN, et chaque écriture garde le numéro qu’elle a avec eux (EXPPER-Q4)', () => {
+    const avec = mettreEnFormePourAcd(fictif.vingtDeux, reglages())
     const r = mettreEnFormePourAcd(fictif.vingtDeux, reglages({ sansANouveaux: true }))
-    if (!r.ok) throw new Error(r.refus.join(' '))
+    if (!r.ok || !avec.ok) throw new Error('refusé')
     const lignes = colonnesDe(r.texte).slice(1)
     expect(lignes.some((l) => l[0] === 'AN')).toBe(false)
-    expect(lignes[0][2]).toBe('1')
+    expect(fictif.aNouveaux).toBeGreaterThan(0)
+    const lignesAvec = colonnesDe(avec.texte).slice(1)
+    const ecrituresAN = new Set(lignesAvec.filter((l) => l[0] === 'AN').map((l) => l[2]))
+    expect(lignes[0][2]).toBe(String(ecrituresAN.size + 1))
+    expect(lignes.map((l) => l[2])).toEqual(lignesAvec.filter((l) => l[0] !== 'AN').map((l) => l[2]))
+    expect([...r.numeros]).toEqual([...avec.numeros].filter(([, n]) => !ecrituresAN.has(String(n))))
+    expect(r.ecritures).toBe(avec.ecritures - ecrituresAN.size)
     expect(lignes.length).toBe(colonnesDe(fictif.vingtDeux).length - 1 - fictif.aNouveaux)
   })
 

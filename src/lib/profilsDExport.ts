@@ -380,6 +380,8 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
   const iCompAuxLib = colonne('CompAuxLib')
 
   const numeros = new Map<string, number>()
+  // Le numéro continu de chaque écriture de l'exercice, à-nouveaux compris (EXPPER-Q4) ; `numeros` ne garde que celles qui partent.
+  const numerosDeLExercice = new Map<string, number>()
   const comptes = new Map<string, string>()
   const journaux = new Map<string, JournalDeLExport>()
   // Le libellé de chaque code du logiciel : celui du premier journal du fichier qui le porte (EXPACD-Q1 (A)).
@@ -401,10 +403,16 @@ export function mettreEnFormePourAcd(fec: string, reglages: ReglagesDuProfil): E
     const champs = brute.normalize('NFC').split('\t')
     if (champs.length !== entete.length) return { ok: false, refus: ['Une ligne du FEC relu n’a pas le nombre de colonnes de son en-tête : rien ne part.'] }
     const journal = champs[iJournal]
-    if (reglages.sansANouveaux && journal === 'AN') continue
+    // LA NUMÉROTATION COMPTE TOUJOURS LES À-NOUVEAUX (EXPPER-Q4 (A), réponse du cabinet du 14/12/2026) : le numéro continu d'une
+    // écriture est celui qu'elle a dans l'exercice, journal des à-nouveaux compris, qu'on l'écarte ou non. Sans eux, la suite
+    // repartait de 1 et décalait d'un cran toute période : janvier avec eux portait 1 à 10, février sans eux 10 à 19 — le 10 dans
+    // deux fichiers. Le fichier annuel sans à-nouveaux commence donc au numéro de sa première écriture qui reste (2 quand les
+    // à-nouveaux sont une écriture), et les numéros ne changent plus d'un export à l'autre.
     const numeroDuFec = champs[iNum]
-    if (!numeros.has(numeroDuFec)) numeros.set(numeroDuFec, numeros.size + 1)
-    const numero = numeros.get(numeroDuFec)!
+    if (!numerosDeLExercice.has(numeroDuFec)) numerosDeLExercice.set(numeroDuFec, numerosDeLExercice.size + 1)
+    if (reglages.sansANouveaux && journal === 'AN') continue
+    const numero = numerosDeLExercice.get(numeroDuFec)!
+    numeros.set(numeroDuFec, numero)
     const numeroDeLigne = sortie.length + 1
 
     const eux = reglages.journaux[journal] ?? journal
