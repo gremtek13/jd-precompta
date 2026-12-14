@@ -131,7 +131,9 @@ vi.mock('./extraction', async (importOriginal) => {
 })
 
 const { deposerFichier } = await import('./depot')
-const { ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT } = await import('./orphelinDuDepot')
+const {
+  ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT,
+} = await import('./orphelinDuDepot')
 const { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION } = await import('./coupureDuReseau')
 
 // Le contenu porte le hash (voir le faux `hashFichier`), le nom ne compte que pour le chemin et
@@ -381,18 +383,38 @@ describe('deposerFichier', () => {
   // (« Load failed » de Safari, celui de l'iPhone) arrivait tel quel au praticien. Rien n'est retiré : aucune ligne n'a été tentée.
   // Mais le fichier a pu arriver sans que sa réponse revienne (relecture adverse de l'import en lot, 12/12/2026) : « le fichier est
   // à renvoyer » le taisait. L'issue incertaine se dit, et `fichierLaisse` la porte.
+  // DEPOT-PERDU (A), 14/12/2026 : le stockage se relit par le retrait vérifié. Rien ne s'y lit retiré (absent, ou encore
+  // injoignable) : l'issue reste inconnue et se dit comme hier.
   it('dit en français un envoi que la connexion coupée a arrêté, et que le fichier a peut-être été reçu', async () => {
     etat.uploadError = { message: 'Load failed', __isStorageError: true } as never
+    etat.removeRendVide = true
     const console_ = vi.spyOn(console, 'error').mockImplementation(() => {})
     try {
       const resultat = await deposer('facture.pdf')
       expect(resultat).toEqual({
         statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_AU_DEPOT}`, fichierLaisse: 'envoi_sans_reponse',
       })
-      expect(journal.map((j) => j.action)).toEqual(['upload'])
+      expect(journal.map((j) => j.action)).toEqual(['upload', 'remove'])
     } finally {
       console_.mockRestore()
     }
+  })
+
+  // DEPOT-PERDU (A) : le fichier était arrivé sans que la réponse revienne ; aucune ligne tentée, rien ne le désigne. Le stockage
+  // le rend retiré : il n'y a plus d'orphelin, et l'écran le dit, sans `fichierLaisse`.
+  it('retire le fichier arrivé sans réponse et le dit (DEPOT-PERDU)', async () => {
+    etat.uploadError = { message: 'Load failed', __isStorageError: true } as never
+    const resultat = await deposer('facture.pdf')
+    expect(resultat).toEqual({ statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}` })
+    expect(journal.map((j) => j.action)).toEqual(['upload', 'remove'])
+    expect(journal[1].cible).toBe(journal[0].cible)
+  })
+
+  it('une erreur du stockage qui n’est pas une coupure ne retire rien', async () => {
+    etat.uploadError = { message: 'The object exceeded the maximum allowed size', __isStorageError: true } as never
+    const resultat = await deposer('facture.pdf')
+    expect(resultat.statut).toBe('erreur')
+    expect(journal.map((j) => j.action)).toEqual(['upload'])
   })
 
   it('une coupure AVANT l’envoi reste « le fichier est à renvoyer » : rien n’est parti', async () => {

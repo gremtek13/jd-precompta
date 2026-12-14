@@ -105,3 +105,13 @@ export async function retirerEtVerifier(
   }
   return { retires, restes: chemins.filter((c) => !retires.includes(c)) }
 }
+
+// UN ENVOI SANS RÉPONSE, RELU PAR SON RETRAIT (DEPOT-PERDU (A), 14/12/2026). La réponse du stockage perdue après l'écriture, le fichier
+// restait déposé sans ligne, et l'écran disait « l'envoi a échoué » : le renvoi en déposait un second. Aucune ligne n'a été tentée,
+// rien ne le désigne : le retirer ne peut défaire aucune pièce. Le retrait vérifié EST la relecture : le stockage rend ce qu'il a
+// retiré, donc ce qui y était. `true` : le fichier y était, il est retiré ; `false` : rien ne s'y lit retiré — absent, ou le
+// stockage encore injoignable (l'écran garde alors la phrase de l'issue inconnue). Ne lève jamais.
+export async function retirerLEnvoiSansReponse(bucket: Seau, chemin: string, contexte: string, racine: string): Promise<boolean> {
+  const bilan = await retirerEtVerifier(bucket, [chemin], contexte, racine)
+  return bilan.retires.includes(chemin)
+}

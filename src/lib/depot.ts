@@ -6,14 +6,15 @@ import {
 import { issueDeLaLecture } from './lectureDesPieces'
 import type { CibleCommentaire } from './commentaires'
 import {
-  cheminDuDepotDuClient, ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT, type FichierLaisse,
+  cheminDuDepotDuClient, ENREGISTREMENT_INCERTAIN_AU_DEPOT, ENVOI_SANS_REPONSE_AU_DEPOT, ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT, FICHIER_RESTE_AU_DEPOT,
+  type FichierLaisse,
 } from './orphelinDuDepot'
 import { enregistrerTexteOcr } from './texteOcr'
 import { montantsPourPiece } from './tauxChange'
 import { messageErreur } from './messageErreur'
 import { CONNEXION_COUPEE, DEPOT_SANS_CONNEXION, estUneCoupureDuReseau } from './coupureDuReseau'
 import { ouvrirApercu } from './apercu'
-import { refusRenduParLaBase, retirerEtVerifier } from './stockage'
+import { refusRenduParLaBase, retirerEtVerifier, retirerLEnvoiSansReponse } from './stockage'
 import { MESSAGE_D_UN_FICHIER_ILLISIBLE, preparerPiece } from './bornesStockage'
 import { REFUS_D_UN_BORDEREAU_AU_CLIENT, REFUS_D_UN_BORDEREAU_LU_AU_CLIENT, type SorteDuRefusDUnBordereau } from './refusDesBordereaux'
 import { lireAuDepot } from './lectureAuDepot'
@@ -168,7 +169,11 @@ export async function deposerFichier(dossierId: string, file: File, hashsEnVol: 
     if (uploadError) {
       // UN ENVOI COUPÉ AU MILIEU (relecture adverse de l'import en lot, 12/12/2026) : le fichier a pu arriver sans que sa réponse
       // revienne ; aucune ligne n'est tentée, et rien ne le retire (jamais de retrait sur une issue inconnue). L'écran le dit.
+      // DEPOT-PERDU (A), 14/12/2026 : le stockage se relit par le retrait vérifié ; le fichier arrivé est retiré, et c'est dit.
       if (estUneCoupureDuReseau(uploadError)) {
+        if (await retirerLEnvoiSansReponse('pieces', path, 'depot', dossierId)) {
+          return { statut: 'erreur', message: `${CONNEXION_COUPEE} ; ${ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT}` }
+        }
         issue.fichierLaisse = 'envoi_sans_reponse'
         console.error(`[depot] l'envoi de ${path} est resté sans réponse : le fichier a peut-être été reçu, sans pièce qui le désigne`)
       }
