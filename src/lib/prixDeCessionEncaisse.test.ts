@@ -3,11 +3,15 @@ import { formeDuGroupe } from './pluriel'
 import type { PartDuReleve } from './partsDuReleve'
 import {
   MESSAGE_DES_PRIX_DE_CESSION_AU_DELA, MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES, detailDuPrixDeCessionAuDela, detailDuPrixDeCessionEncaisse,
-  estUnePartDuPrixDeCession, prixDeCessionDuDossier, prixDeCessionEncaisses, sourcesHorsDuPrixDeCession, totalDesPrixDeLExercice,
+  estUnePartDuPrixDeCession, estUneRecetteDuPrixDeCession, gabaritDesPrixDeCession, nombreDeSourcesDuPrix, piecesDuPrixDeCession,
+  prixDeCessionDuDossier, prixDeCessionEncaisses, SANS_AUTRE_SOURCE_DU_PRIX, sourcesHorsDuPrixDeCession, totalDesPrixDeLExercice,
 } from './prixDeCessionEncaisse'
+import { paiementsDesPieces } from './rattachement'
+import { recetteDeCaisse, type RecetteDeCaisse } from './recettesDeCaisse'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
-import type { LigneBancaire } from './types'
+import type { Categorie, LigneBancaire } from './types'
+import { piece as pieceFictive } from '../test/compositionsAuPlan'
 
 // LE CLASSEMENT « PRIX DE CESSION ENCAISSÉ » (CONC-SORTIE-Q1 (A), 12/12/2026 ; conception 63, § 9) : les cas limites, en centimes
 // entiers. Les moteurs qui le lisent (la 2035, la concordance, les préalables) sont éprouvés de bout en bout par
@@ -31,7 +35,7 @@ const sortie = (nature: SortieEnBase['nature'], date_sortie: string, prix: numbe
   modifiee_le: `${date_sortie}T09:00:00Z`,
 })
 const lues = (...sorties: SortieEnBase[]): SortiesDuRegistre => ({ etat: 'lues', sorties })
-const classement = (annee: number, parts: PartDuReleve[], sorties: SortiesDuRegistre) => prixDeCessionEncaisses(annee, parts, sorties, '757000')
+const classement = (annee: number, parts: PartDuReleve[], sorties: SortiesDuRegistre) => prixDeCessionEncaisses(annee, parts, sorties, '757000', SANS_AUTRE_SOURCE_DU_PRIX)
 const resume = (c: ReturnType<typeof classement>) => c && [c.etat, c.encaisseCentimes, c.totalDesPrixCentimes, c.parts.length]
 
 describe('le total des prix de l’exercice', () => {
@@ -49,7 +53,7 @@ describe('le total des prix de l’exercice', () => {
 describe('le classement d’un exercice', () => {
   it('est nul sans objet : un plan sans le compte, les sorties absentes, aucun prix de l’exercice, un prix nul, un retrait seul, aucune part', () => {
     const p = [part('2026-06-10', 1200)]
-    expect(prixDeCessionEncaisses(2026, p, lues(sortie('cession', '2026-06-01', 1200)), null)).toBeNull()
+    expect(prixDeCessionEncaisses(2026, p, lues(sortie('cession', '2026-06-01', 1200)), null, SANS_AUTRE_SOURCE_DU_PRIX)).toBeNull()
     expect(classement(2026, p, SORTIES_ABSENTES)).toBeNull()
     expect(classement(2026, p, lues())).toBeNull()
     expect(classement(2026, p, lues(sortie('cession', '2026-06-01', 0)))).toBeNull()
@@ -168,10 +172,10 @@ describe('les classements du dossier', () => {
   it('un par exercice non validé qui en a un, du plus ancien au plus récent', () => {
     const sorties = lues(sortie('cession', '2025-04-01', 500), sortie('cession', '2026-06-01', 1200), sortie('cession', '2027-02-01', 90))
     const parts = [part('2027-02-03', 100), part('2026-06-10', 1200), part('2025-04-02', 500), part('2024-05-01', 10)]
-    expect(prixDeCessionDuDossier(parts, sorties, '757000', [2025]).map((c) => [c.annee, c.etat])).toEqual([[2026, 'acceptes'], [2027, 'au_dela']])
-    expect(prixDeCessionDuDossier(parts, sorties, '757000', []).map((c) => c.annee)).toEqual([2025, 2026, 2027])
-    expect(prixDeCessionDuDossier(parts, SORTIES_ABSENTES, '757000', [])).toEqual([])
-    expect(prixDeCessionDuDossier(parts, sorties, null, [])).toEqual([])
+    expect(prixDeCessionDuDossier(parts, sorties, '757000', [2025], SANS_AUTRE_SOURCE_DU_PRIX).map((c) => [c.annee, c.etat])).toEqual([[2026, 'acceptes'], [2027, 'au_dela']])
+    expect(prixDeCessionDuDossier(parts, sorties, '757000', [], SANS_AUTRE_SOURCE_DU_PRIX).map((c) => c.annee)).toEqual([2025, 2026, 2027])
+    expect(prixDeCessionDuDossier(parts, SORTIES_ABSENTES, '757000', [], SANS_AUTRE_SOURCE_DU_PRIX)).toEqual([])
+    expect(prixDeCessionDuDossier(parts, sorties, null, [], SANS_AUTRE_SOURCE_DU_PRIX)).toEqual([])
   })
 
   it('retire de « catégorie sans poste » ce qu’un classement couvre, et rien d’autre', () => {
@@ -185,10 +189,10 @@ describe('les classements du dossier', () => {
       { ligne_bancaire_id: couverte.ligne.id, categorie_id: 'c-autre' }, { ligne_bancaire_id: couverte.ligne.id, categorie_id: 'c-prix' },
       { ligne_bancaire_id: 'l-vent', categorie_id: 'c-prix' },
     ]
-    const r = sourcesHorsDuPrixDeCession([c], lignes, ventilations, categories)
+    const r = sourcesHorsDuPrixDeCession([c], lignes, ventilations, categories, [], [])
     expect(r.lignes.map((l) => l.id)).toEqual(['l-hors', 'l-vent'])
     expect(r.ventilations).toEqual([ventilations[0], ventilations[2]])
-    expect(sourcesHorsDuPrixDeCession([], lignes, ventilations, categories)).toEqual({ lignes, ventilations })
+    expect(sourcesHorsDuPrixDeCession([], lignes, ventilations, categories, [], [])).toEqual({ lignes, ventilations, pieces: [], operationsDeCaisse: [] })
   })
 })
 
@@ -204,5 +208,104 @@ describe('les mots du classement', () => {
     expect(formeDuGroupe(1, MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES)).toMatch(/^mouvement du relevé rangé en « prix de cession encaissé » .* le porte .* il ne retient pas la validation\.$/)
     expect(formeDuGroupe(2, MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES)).toMatch(/^mouvements du relevé rangés .* les porte .* ils ne retiennent pas la validation\.$/)
     expect(formeDuGroupe(2, MESSAGE_DES_PRIX_DE_CESSION_AU_DELA)).toBe('mouvements classés au compte des prix de cession au-delà des prix des cessions de leur exercice : la validation les retient')
+  })
+})
+
+// CONC-SORTIE-Q3 (A), réponse du cabinet du 14/12/2026 : même classement, même limite, toutes les sources additionnées — le relevé,
+// les recettes de caisse au compte des prix sans poste, et les pièces de vente dont la catégorie est à ce compte sans poste, comptées
+// à la date de leur paiement (CGI, art. 93, 1). Les montants en centimes entiers, à la main.
+describe('toutes les sources additionnées (CONC-SORTIE-Q3)', () => {
+  const CATEGORIES: Categorie[] = [
+    { id: 'c-prix', dossier_id: 'd1', code: 'prix', libelle: 'Prix de cession', ordre: 50, compte_comptable: '757000', poste_2035: null },
+    { id: 'c-prix-recette', dossier_id: 'd1', code: 'prix_r', libelle: 'Prix (recette)', ordre: 51, compte_comptable: '757000', poste_2035: 'Recettes' },
+    { id: 'c-honoraires', dossier_id: null, code: 'recettes', libelle: 'Honoraires', ordre: 2, compte_comptable: '706000', poste_2035: 'Recettes' },
+  ]
+  let o = 0
+  const especes = (date: string, montant: number, categorie_id = 'c-prix'): RecetteDeCaisse =>
+    recetteDeCaisse({ id: `o${++o}`, date, montant, categorie_id, taux_tva: null }, CATEGORIES, false)
+  const autres = (recettesDeCaisse: RecetteDeCaisse[], pieces: ReturnType<typeof piecesDuPrixDeCession> = []) => ({ recettesDeCaisse, pieces })
+  const SORTIE_1200 = lues(sortie('cession', '2026-06-01', 1200))
+
+  it('700 € au relevé et 500 € en espèces pour un prix de 1 200 € : acceptés ensemble ; 600 € en espèces : 100 € de trop, retenus ensemble', () => {
+    const releve = [part('2026-06-10', 700)]
+    const ok = prixDeCessionEncaisses(2026, releve, SORTIE_1200, '757000', autres([especes('2026-06-12', 500)]))!
+    expect([ok.etat, ok.encaisseCentimes, ok.limiteCentimes, ok.parts.length, ok.recettesDeCaisse.length, nombreDeSourcesDuPrix(ok)])
+      .toEqual(['acceptes', 120000, 120000, 1, 1, 2])
+    const trop = prixDeCessionEncaisses(2026, releve, SORTIE_1200, '757000', autres([especes('2026-06-12', 600)]))!
+    expect([trop.etat, trop.encaisseCentimes]).toEqual(['au_dela', 130000])
+    expect(detailDuPrixDeCessionAuDela(trop)).toMatch(/: 1.300,00.€ encaissés, 100,00.€ de trop, pour 1.200,00.€ /)
+    expect(detailDuPrixDeCessionAuDela(trop)).toMatch(/2 encaissements de 2026 \(relevé, caisse ou pièce de vente\) classés au 757000 .* un encaissement qui n’est pas un prix de cession\. Dont 1 recette de caisse \(600,00.€, onglet Caisse\)\.$/)
+    // Les espèces seules, sans le relevé : un classement quand même.
+    expect(prixDeCessionEncaisses(2026, [], SORTIE_1200, '757000', autres([especes('2026-06-12', 1200)]))?.etat).toBe('acceptes')
+  })
+
+  it('une recette de caisse qui n’est pas au compte des prix sans poste n’y entre pas', () => {
+    expect(estUneRecetteDuPrixDeCession(especes('2026-06-12', 500), '757000')).toBe(true)
+    expect(estUneRecetteDuPrixDeCession(especes('2026-06-12', 500, 'c-prix-recette'), '757000')).toBe(false)
+    expect(estUneRecetteDuPrixDeCession(especes('2026-06-12', 500, 'c-honoraires'), '757000')).toBe(false)
+    expect(prixDeCessionEncaisses(2026, [], SORTIE_1200, '757000', autres([especes('2026-06-12', 5000, 'c-honoraires')]))).toBeNull()
+  })
+
+  it('une pièce de vente au compte des prix compte à la date de son paiement : 600 € le 20/12/2026, 600 € le 15/01/2027', () => {
+    const p = pieceFictive({ id: 'p-vente', dossier_id: 'd1', type_piece: 'vente', categorie_id: 'c-prix', date_piece: '2026-12-01',
+      montant_ht: 1200, montant_tva: 0, montant_ttc: 1200 })
+    const paye = (id: string, date: string, montant: number) => ({ ...ligne(date, montant), id, piece_id: 'p-vente', categorie_id: null })
+    const paiements = paiementsDesPieces([paye('l-a', '2026-12-20', 600), paye('l-b', '2027-01-15', 600)], [], [], [])
+    const pieces = piecesDuPrixDeCession([p], CATEGORIES, paiements, false, '757000', () => false)
+    expect(pieces.map((x) => [x.piece.id, x.date, x.centimes])).toEqual([['p-vente', '2026-12-20', 60000], ['p-vente', '2027-01-15', 60000]])
+    const cession = lues(sortie('cession', '2026-12-01', 1200))
+    const en2026 = prixDeCessionEncaisses(2026, [], cession, '757000', autres([], pieces))!
+    const en2027 = prixDeCessionEncaisses(2027, [], cession, '757000', autres([], pieces))!
+    expect([en2026.etat, en2026.encaisseCentimes, en2026.pieces.length]).toEqual(['acceptes', 60000, 1])
+    // 2027 : aucun prix à lui ; le reste de 2026, 1 200 − 600 = 600 €, le couvre.
+    expect([en2027.etat, en2027.encaisseCentimes, en2027.resteDesAutresExercicesCentimes, en2027.limiteCentimes]).toEqual(['acceptes', 60000, 60000, 60000])
+    expect(detailDuPrixDeCessionEncaisse(en2027)).toMatch(/Dont 1 pièce de vente \(600,00.€, onglet Justificatifs\)\.$/)
+    // Non payée : rien (la part sans paiement compte à la facture, sans date de paiement, comme la 2035).
+    const sansPaiement = piecesDuPrixDeCession([p], CATEGORIES, paiementsDesPieces([], [], [], []), false, '757000', () => false)
+    expect(sansPaiement.map((x) => [x.date, x.centimes])).toEqual([['2026-12-01', 120000]])
+    // Ni paiement ni date : la part que rien ne date (la 2035 la dit « sans date ») n'est pas un encaissement.
+    expect(piecesDuPrixDeCession([{ ...p, date_piece: null }], CATEGORIES, paiementsDesPieces([], [], [], []), false, '757000', () => false)).toEqual([])
+    // Une pièce d'achat, une autre catégorie, une pièce sans montant, un plan sans le compte : aucune part.
+    expect(piecesDuPrixDeCession([{ ...p, type_piece: 'achat' }], CATEGORIES, paiements, false, '757000', () => false)).toEqual([])
+    expect(piecesDuPrixDeCession([{ ...p, categorie_id: 'c-prix-recette' }], CATEGORIES, paiements, false, '757000', () => false)).toEqual([])
+    expect(piecesDuPrixDeCession([{ ...p, montant_ht: null, montant_tva: null, montant_ttc: null }], CATEGORIES, paiements, false, '757000', () => false)).toEqual([])
+    expect(piecesDuPrixDeCession([p], CATEGORIES, paiements, false, null, () => false)).toEqual([])
+    // La pièce citée par une facture reprise : ses seuls paiements (la part sans paiement retirée).
+    expect(piecesDuPrixDeCession([p], CATEGORIES, paiementsDesPieces([paye('l-a', '2026-12-20', 600)], [], [], []), false, '757000', () => true)
+      .map((x) => [x.date, x.centimes])).toEqual([['2026-12-20', 60000]])
+  })
+
+  it('les encaissements des autres exercices s’additionnent toutes sources : 600 € au relevé en 2026 et 600 € en espèces en 2027 pour 1 000 €', () => {
+    const cession = lues(sortie('cession', '2026-06-01', 1000))
+    const releve = [part('2026-06-10', 600)]
+    const caisse = autres([especes('2027-01-10', 600)])
+    expect(prixDeCessionEncaisses(2026, releve, cession, '757000', caisse)?.etat).toBe('acceptes')
+    // 2027 : reste 1 000 − 600 = 400 € ; 600 € en espèces, 200 € de trop.
+    const c = prixDeCessionEncaisses(2027, releve, cession, '757000', caisse)!
+    expect([c.etat, c.encaisseCentimes, c.limiteCentimes]).toEqual(['au_dela', 60000, 40000])
+    // La caisse de 2027 compte aussi comme encaissement d'un AUTRE exercice pour 2026 : 2026 garde ses propres prix d'abord.
+    expect(prixDeCessionDuDossier(releve, cession, '757000', [], caisse).map((x) => [x.annee, x.etat])).toEqual([[2026, 'acceptes'], [2027, 'au_dela']])
+  })
+
+  it('retire de « catégorie sans poste » les pièces et les recettes de caisse couvertes, et rien d’autre', () => {
+    const r = especes('2026-06-12', 500)
+    const p = pieceFictive({ id: 'p-vente', dossier_id: 'd1', type_piece: 'vente', categorie_id: 'c-prix', montant_ttc: 700, montant_ht: 700, montant_tva: 0 })
+    const c = prixDeCessionEncaisses(2026, [], SORTIE_1200, '757000', autres([r], [{ piece: p, date: '2026-06-10', centimes: 70000 }]))!
+    const operations = [{ id: r.operationId, categorie_id: 'c-prix' }, { id: 'o-autre', categorie_id: 'c-prix' }]
+    const pieces = [{ id: 'p-vente', categorie_id: 'c-prix' }, { id: 'p-autre', categorie_id: 'c-prix' }]
+    const h = sourcesHorsDuPrixDeCession([c], [], [], CATEGORIES, pieces, operations)
+    expect(h.pieces.map((x) => x.id)).toEqual(['p-autre'])
+    expect(h.operationsDeCaisse.map((x) => x.id)).toEqual(['o-autre'])
+  })
+
+  it('le gabarit : celui d’hier pour le relevé seul, « encaissement » dès que la caisse ou une pièce porte le prix', () => {
+    const seul = classement(2026, [part('2026-06-10', 700)], SORTIE_1200)!
+    const mixte = prixDeCessionEncaisses(2026, [part('2026-06-10', 700)], SORTIE_1200, '757000', autres([especes('2026-06-12', 500)]))!
+    expect(gabaritDesPrixDeCession([seul], MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES)).toBe(MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES)
+    expect(formeDuGroupe(2, gabaritDesPrixDeCession([mixte], MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES)))
+      .toMatch(/^encaissements \(relevé, caisse ou pièce de vente\) rangés en « prix de cession encaissé »/)
+    expect(formeDuGroupe(1, gabaritDesPrixDeCession([mixte], MESSAGE_DES_PRIX_DE_CESSION_AU_DELA)))
+      .toMatch(/^encaissement \(relevé, caisse ou pièce de vente\) classé au compte des prix de cession/)
+    expect(detailDuPrixDeCessionEncaisse(seul)).not.toMatch(/Dont/)
   })
 })

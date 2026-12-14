@@ -392,7 +392,11 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // à l'autre pour la même raison.
   const exclues = new Map<string, { piece: Piece; raison: string }>()
   for (const d of declarationsOuvertes) {
-    for (const p of d.exclusions.sansPoste) exclues.set(p.id, { piece: p, raison: 'catégorie sans poste 2035' })
+    // Au-delà des prix des cessions, une pièce de vente au compte des prix se nomme ainsi (CONC-SORTIE-Q3 (A)).
+    for (const p of d.exclusions.sansPoste) {
+      const auDela = d.prixDeCessionEncaisses?.etat === 'au_dela' && d.prixDeCessionEncaisses.pieces.some((x) => x.piece.id === p.id)
+      exclues.set(p.id, { piece: p, raison: auDela ? RAISON_DU_PRIX_AU_DELA : 'catégorie sans poste 2035' })
+    }
     for (const p of d.exclusions.sansDate) exclues.set(p.id, { piece: p, raison: 'aucune date' })
     for (const p of d.exclusions.sansMontant) exclues.set(p.id, { piece: p, raison: 'aucun montant lisible' })
   }
@@ -410,7 +414,10 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // Et côté caisse (étape C3a) : une recette en espèces que la 2035 n'a pas pu compter. Elle ne compte que dans l'exercice de
   // sa date. Vide tant que la caisse est absente.
   const recettesDeCaisseExclues: { recette: RecetteDeCaisse; raison: string }[] = declarationsOuvertes.flatMap((d) => [
-    ...d.exclusions.recettesDeCaisseSansPoste.map((r) => ({ recette: r, raison: 'catégorie sans poste 2035' })),
+    ...d.exclusions.recettesDeCaisseSansPoste.map((r) => ({
+      recette: r,
+      raison: d.prixDeCessionEncaisses?.etat === 'au_dela' && d.prixDeCessionEncaisses.recettesDeCaisse.includes(r) ? RAISON_DU_PRIX_AU_DELA : 'catégorie sans poste 2035',
+    })),
     ...d.exclusions.recettesDeCaisseSansProduit.map((r) => ({
       recette: r, raison: r.libelleCategorie === null ? 'catégorie inconnue' : 'catégorie qui n’est plus un produit' })),
   ])

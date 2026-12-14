@@ -8,7 +8,7 @@ import {
 } from './vehiculesAuReelDeLa2035'
 import { rattachementsQuiComptent, resteRegleParSaReprise } from './facturesSources'
 import { anneeDe } from './format'
-import { prixDeCessionEncaisses, type PrixDeCessionEncaisses } from './prixDeCessionEncaisse'
+import { piecesDuPrixDeCession, prixDeCessionEncaisses, type PrixDeCessionEncaisses } from './prixDeCessionEncaisse'
 import { indemniteKilometriqueCentimes, totalIndemnitesKilometriques, vehiculeDuDossier } from './baremeKilometrique'
 import { arrondiDeLaLiquidation } from './liquidationTva'
 import { montantRetenu } from './montantRetenu'
@@ -632,6 +632,24 @@ export function calculerDeclaration2035(
     exclusions.partsNonPartagees = []
   }
 
+  // LE PRIX D'UNE CESSION ENCAISSÉ, TOUTES SOURCES (CONC-SORTIE-Q1 à Q3 (A) ; lib/prixDeCessionEncaisse.ts) : le relevé, la caisse
+  // et les pièces de vente au compte des prix sans poste, additionnés, dans la limite des prix des cessions — ni recette ni
+  // exclusion. Calculé avant les pièces, qui en sont une source ; les pièces dont il compte la part de l'exercice, acceptée, ne
+  // se disent pas « sans poste ».
+  const compteDesPrix = plan.produits_des_cessions ?? null
+  const prixDeCession = prixDeCessionEncaisses(annee, partsDuReleve, sorties, compteDesPrix, {
+    recettesDeCaisse: recettesDeCaisse.etat === 'lue' ? recettesDeCaisse.recettes : [],
+    pieces: piecesDuPrixDeCession(
+      pieces.filter((p) => p.statut === 'validee' && !pieceIdsImmobilisees.has(p.id) && !exemplaireDUneFactureSource(p, ventesFacturees)),
+      categories, paiements, assujettiTva, compteDesPrix,
+      (p) => resteRegleParSaReprise(p, ventesFacturees.piecesCitees, 'tresorerie'),
+    ),
+  })
+  const accepte = prixDeCession?.etat === 'acceptes'
+  const prixAcceptes: ReadonlySet<PartDuReleve> = new Set(accepte ? prixDeCession.parts : [])
+  const recettesDuPrixAcceptees: ReadonlySet<string> = new Set(accepte ? prixDeCession.recettesDeCaisse.map((r) => r.operationId) : [])
+  const piecesDuPrixAcceptees: ReadonlySet<string> = new Set(accepte ? prixDeCession.pieces.map((x) => x.piece.id) : [])
+
   for (const piece of pieces) {
     if (piece.statut !== 'validee') continue
     if (pieceIdsImmobilisees.has(piece.id)) continue
@@ -670,7 +688,7 @@ export function calculerDeclaration2035(
 
     const categorie = categorieById(piece.categorie_id)
     if (!categorie?.poste_2035) {
-      exclusions.sansPoste.push(piece)
+      if (!piecesDuPrixAcceptees.has(piece.id)) exclusions.sansPoste.push(piece)
       continue
     }
 
@@ -728,9 +746,7 @@ export function calculerDeclaration2035(
   // dépense) —, signée comme ce qu'elle fait au poste : un remboursement le diminue. Un mouvement ne
   // peut pas être aussi une pièce — la base interdit qu'il porte les deux
   // (`lignes_bancaires_un_seul_rapprochement`).
-  // Le prix d'une cession encaissé, dans la limite des prix des cessions de l'exercice : ni recette ni exclusion (CONC-SORTIE-Q1 (A)).
-  const prixDeCession = prixDeCessionEncaisses(annee, partsDuReleve, sorties, plan.produits_des_cessions ?? null)
-  const prixAcceptes: ReadonlySet<PartDuReleve> = new Set(prixDeCession?.etat === 'acceptes' ? prixDeCession.parts : [])
+  // Le prix d'une cession encaissé, dans la limite des prix des cessions : ni recette ni exclusion (`prixAcceptes`, plus haut).
   for (const p of partsDuReleve) {
     if (anneeDe(p.ligne.date) !== annee) continue
     if (!p.nature) {
@@ -767,7 +783,7 @@ export function calculerDeclaration2035(
         continue
       }
       if (!r.poste) {
-        exclusions.recettesDeCaisseSansPoste.push(r)
+        if (!recettesDuPrixAcceptees.has(r.operationId)) exclusions.recettesDeCaisseSansPoste.push(r)
         continue
       }
       ajouter({

@@ -291,7 +291,16 @@ ajouterait une ligne qu'aucune case ne porte. L'acceptation des premiers crédit
 mouvement en propre, et un prix encaissé deux fois puis rejeté (+1 200, +1 200, −1 200) en retiendrait un à tort — la validation n'est
 retenue que d'un bloc, une correction lève tout (CONC-SORTIE-Q4 (A), confirmé le 14/12/2026).
 
-**Ce qui reste** : le prix encaissé en espèces ou justifié par une pièce de vente au 757 (CONC-SORTIE-Q3), retenus comme hier ; en
-engagement, la 2035 n'est pas produite et la Vue d'ensemble ne classe rien, mais Clôture calcule le classement sur sa 2035 d'affichage
+**Toutes les sources additionnées (CONC-SORTIE-Q3 (A), réponse du cabinet du 14/12/2026).** Même classement, même limite : une
+recette de caisse au compte des prix sans poste (au hors taxe que la 2035 lui donnerait, `htCentimes`) et la part d'une pièce de vente
+dont la catégorie est à ce compte sans poste, comptée à la date de son paiement (`piecesDuPrixDeCession`, par `centimesParDateSelon`,
+le calcul même de la 2035 ; la part sans date n'en est pas), s'additionnent au relevé, dans l'exercice et pour les autres exercices.
+Acceptées, la 2035 ne les met ni en recette ni dans `sansPoste` ni dans `recettesDeCaisseSansPoste` ; la concordance les dit à part
+(`prixDitsAPart`, `type` et `id` : mouvement, caisse ou pièce) ; au-delà, l'écart se corrige dans la Caisse ou la fiche de la pièce. La
+Vue d'ensemble les additionne sur une caisse lue en entier et des paiements par la caisse connus, et ne réclame pas de poste pour une
+pièce ou une recette couverte ; Clôture nomme l'excédent sous les pièces et les recettes de caisse absentes du récapitulatif. Les
+phrases disent « encaissement » dès que la caisse ou une pièce porte le prix ; sur le relevé seul, celles d'hier, au caractère près.
+
+**Ce qui reste** : en engagement, la 2035 n'est pas produite et la Vue d'ensemble ne classe rien, mais Clôture calcule le classement sur sa 2035 d'affichage
 (un crédit au 757 y double le 757 de l'écriture de la sortie : il n'est plus listé parmi les mouvements absents du récapitulatif) ; un
 sous-compte du 757 (757100) n'est pas le compte du rôle et reste retenu.

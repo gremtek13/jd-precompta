@@ -1,6 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { SORTIES_ABSENTES, type SortiesDuRegistre } from './sortieDImmobilisation'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
+import type { OperationCaisse } from './types'
+import { piece as pieceFictive } from '../test/compositionsAuPlan'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 import { VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS } from './vehiculesAuReelDesMoteurs'
@@ -123,5 +125,37 @@ describe('le prix de cession encaissé au relevé, dans la Vue d’ensemble (CON
     // Validé, le classement de 2026 couvre encore son mouvement : sa catégorie ne réclame toujours pas de poste.
     const valide = points(500, LUES, { anneesValidees: [2026], frontiere: '2026-12-31' })
     expect([valide.encaisses?.nb, valide.auDela?.nb, valide.postes]).toEqual([0, 0, 0])
+  })
+
+  // CONC-SORTIE-Q3 (A) : la pièce de vente (payée par un crédit du 15/07) et la recette de caisse au 757 sans poste s'additionnent au
+  // relevé — 200 + 150 + 150 = 500 € pour un prix de 500 € ; 200 € en espèces font 50 € de trop. Ni l'une ni l'autre ne réclame de poste.
+  const toutesSources = (especes: number) => {
+    const vente = pieceFictive({ id: 'p-prix', dossier_id: ordinateur.dossier_id, type_piece: 'vente', categorie_id: 'c-prix', date_piece: '2026-07-05',
+      montant_ht: 150, montant_tva: 0, montant_ttc: 150 })
+    const paiement = { ...credit(150), id: 'l-vente', date: '2026-07-15', categorie_id: null, piece_id: 'p-prix' }
+    const operation: OperationCaisse = {
+      id: 'o-prix', dossier_id: ordinateur.dossier_id, genre: 'recette', date: '2026-07-20', montant: especes, categorie_id: 'c-prix', taux_tva: null,
+      encaissements_du_jour: [], piece_id: null, origine: 'cabinet', remplace_id: null, cree_le: '2026-07-20T09:00:00Z', cree_par: null, retire_le: null, retire_par: null,
+    }
+    const tous = pointsDeLaChecklist({
+      ...donnees(LUES), lignes: [credit(200), paiement], categories: [PRIX_SANS_POSTE], piecesValidees: [vente],
+      caisse: { dossierId: ordinateur.dossier_id, enBase: true, complete: true, motif: null, lignes: [operation] },
+    }, { ...CONTEXTE, modele: { ...CONTEXTE.modele, plan: PLAN } }).tousLesPointsATraiter
+    const point = (id: string) => tous.find((p) => p.id === id)
+    return { encaisses: point('prix-de-cession-encaisses'), auDela: point('prix-de-cession-au-dela'), postes: point('postes-manquants')?.nb }
+  }
+
+  it('toutes les sources additionnées (CONC-SORTIE-Q3) : relevé, pièce de vente et caisse dans la même limite', () => {
+    const r = toutesSources(150)
+    expect(r.encaisses).toMatchObject({
+      nb: 3, severite: 'attention', exercice: 2026,
+      label: 'encaissements (relevé, caisse ou pièce de vente) rangés en « prix de cession encaissé » — ni recette ni exclusion de la 2035, la plus ou moins-value de la sortie les porte (CB ou CK)',
+    })
+    expect(r.encaisses?.detail).toMatch(/^2026 : 500,00.€ encaissés au 757000, pour 500,00.€ de prix .* Dont 1 recette de caisse \(150,00.€, onglet Caisse\) et 1 pièce de vente \(150,00.€, onglet Justificatifs\)\./)
+    expect([r.auDela?.nb, r.postes]).toEqual([0, 0])
+    const trop = toutesSources(200)
+    expect(trop.auDela).toMatchObject({ nb: 3, severite: 'erreur' })
+    expect(trop.auDela?.detail).toMatch(/550,00.€ encaissés, 50,00.€ de trop, pour 500,00.€/)
+    expect([trop.encaisses?.nb, trop.postes]).toEqual([0, 0])
   })
 })
