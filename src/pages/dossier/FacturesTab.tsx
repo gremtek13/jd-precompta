@@ -24,6 +24,8 @@ import SuiteDuTableau from '../../components/SuiteDuTableau'
 import FactureFormModal from './FactureFormModal'
 import FactureAvoirModal from './FactureAvoirModal'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
+import { lireLOriginalDUneReprise, PHRASE_SANS_ORIGINAL } from '../../lib/originalDUneFactureReprise'
+import { ouvrirApercu } from '../../lib/apercu'
 import { reprisesAuClientPrevues } from '../../lib/reprisesAuClient'
 import { TITRE_AVOIR_D_UNE_REPRISE } from '../../lib/avoirDUneFactureReprise'
 import MenuDeLigne, { type EntreeDeMenuDeLigne } from '../../components/MenuDeLigne'
@@ -454,6 +456,28 @@ export default function FacturesTab(props: Props) {
     else setEditing(f)
   }
 
+  // L'ORIGINAL D'UNE FACTURE REPRISE (FACT-REPRISE-Q1 (A)) : au cabinet, le clic sur sa ligne ouvre le document de l'ancien
+  // logiciel, conservé dans le seau des ventes, par lib/apercu.ts seule — le chemin lu jugé contre son dossier
+  // (lib/originalDUneFactureReprise.ts), puis de nouveau par `ouvrirApercu`. Jamais l'aperçu de l'application.
+  const originalEnCours = useRef(false)
+  async function ouvrirLOriginal(f: FactureEmise) {
+    if (originalEnCours.current) return
+    originalEnCours.current = true
+    setErreur(null)
+    try {
+      // La page se remonte d'un dossier à l'autre (`AnneeProvider key`) : le dossier de ce geste est celui de l'écran.
+      const original = await lireLOriginalDUneReprise(dossierId, f.id)
+      if (original.etat === 'absent') setErreur(PHRASE_SANS_ORIGINAL)
+      else if (original.etat === 'illisible') setErreur(`L’original de la facture reprise n’a pas été ouvert (${original.motif}).`)
+      else {
+        const r = await ouvrirApercu('ventes', original.chemin, 60, dossierId)
+        if (!r.ok) setErreur(r.message)
+      }
+    } finally {
+      originalEnCours.current = false
+    }
+  }
+
   // LE BROUILLON TIRÉ D'UN DEVIS (étape P6a2) : la vue « Devis » l'a fait tirer par la base ; on revient aux factures, RELUES,
   // et il s'ouvre par le même chemin qu'une facture de la liste. Absent de la liste relue, on le dit, sans rien ouvrir.
   async function ouvrirLaFactureTiree(
@@ -803,11 +827,14 @@ export default function FacturesTab(props: Props) {
                       // l'application : son clic ouvrait le FORMULAIRE d'un brouillon, « Valider la facture » offert, et sa pastille
                       // disait « Brouillon » (relecture adverse du 12/12/2026). Elle ne s'ouvre pas ; ses gestes restent sous « … ».
                       const reprise = estUneFactureReprise(f)
+                      // Au cabinet, la ligne d'une reprise ouvre son original (FACT-REPRISE-Q1 (A)) ; le client ne lit pas les imports.
+                      const originalOuvrable = reprise && espace === 'cabinet'
                       const ouvrable = !reprise && (f.statut === 'validee' || gestesOfferts)
                       return (
                         <tr
-                          key={f.id} className={ouvrable ? 'clickable' : undefined}
-                          onClick={() => { if (ouvrable) ouvrir(f) }}
+                          key={f.id} className={ouvrable || originalOuvrable ? 'clickable' : undefined}
+                          title={originalOuvrable ? 'Ouvrir l’original de l’ancien logiciel' : undefined}
+                          onClick={() => { if (ouvrable) ouvrir(f); else if (originalOuvrable) void ouvrirLOriginal(f) }}
                         >
                           {/* Une `div` par cellule qui porte plusieurs éléments : repliée, la cellule est une rangée flex, et
                               chaque enfant direct y serait une pièce à part — le numéro, la pastille « Avoir » et la facture
