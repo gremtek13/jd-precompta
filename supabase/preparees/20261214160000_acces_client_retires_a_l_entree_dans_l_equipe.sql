@@ -65,10 +65,17 @@
 -- À COLLER : son texte retire des lignes (`delete`), et l'outil le retient. Son retour retire la fonction et le déclencheur : il
 -- se colle aussi. VERSION PROVISOIRE : le fichier prendra la version que portera sa ligne d'historique.
 --
--- RISQUES. Un essai qui fait entrer dans une équipe un compte qui porte un accès client voit cet accès retiré (rejoués avant et
--- après elle sur une copie de la réplique à 315 : la liste dans le rapport de la préparée). `create-team-member` n'en voit rien :
--- son insertion réussit ou échoue d'un bloc, et ses mots d'échec (« rien n'a changé ») restent vrais. Le client entré dans
--- l'équipe perd ses lectures de client tout de suite, sous sa session ouverte, et non plus « à la réouverture de l'application ».
+-- RISQUES. Un essai qui fait entrer dans une équipe un compte qui porte un accès client voit cet accès retiré. Rejoués sur une
+-- copie de la réplique à 315, avant et après elle, les 118 essais qui nomment `cabinet_admins` : quatorze, qui faisaient entrer
+-- le compte client d'essai dans une équipe puis lisaient ou visaient un de ses accès, tombaient ; ils sont adaptés avec elle,
+-- valables avant comme après — le membre d'essai (ESSAIS-Q1) y joue le chef qui n'est pas super-administrateur et le membre
+-- affecté (accesOuvertsParLaFonctionSeule, achatsClient, adresseDesAccesRetires et sa version Suppression, auteurDesOuvertures,
+-- caseDossier, documentsCabinet, droitsAcces, factures, traceDesDroits et sa version Suppression), un compte jetable le fait sur
+-- une réplique (departDuClient, dossierDuCabinet), et l'accès d'essai se repose par la porte de la restauration quand l'état
+-- jugé est celui d'un membre qui porte un accès (originauxDesImports) ; les dix autres qui tombent sur cette copie tombent de
+-- même sans elle. `create-team-member` n'en voit rien : son insertion réussit ou échoue d'un bloc, et ses mots d'échec (« rien
+-- n'a changé ») restent vrais. Le client entré dans l'équipe perd ses lectures de client tout de suite, sous sa session ouverte,
+-- et non plus « à la réouverture de l'application ».
 --
 -- L'ORDRE DE MISE EN PRODUCTION : collée, puis son essai, celui de la n° 46 et `supabase/essais/rls.sql` rejoués, puis les trois
 -- contrôles de l'export ; puis, dans un même temps, `ACCES_RETIRES_A_L_ENTREE_PREVU` levé (la confirmation de l'entrée) et
