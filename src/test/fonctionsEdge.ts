@@ -379,6 +379,12 @@ export interface Monde {
    * par dossier, le jour du scénario : ce que `reserver_un_envoi` avance et `rendre_un_envoi` fait reculer. Vide par défaut.
    */
   envoisDuJour: Record<string, number>
+  /**
+   * Le compteur des pages lues à la réception d'extract-piece (EXTRACT-PAGES-Q1, migration PRÉPARÉE `pages_lues_a_la_reception`),
+   * par dossier, le jour du scénario : ce que `reserver_des_pages` avance du pire et `regler_des_pages` ramène aux pages rendues.
+   * Vide par défaut.
+   */
+  pagesDuJour: Record<string, number>
 }
 
 /** Ce qu'une fonction SQL qui rend un tableau (`returns text[]`) rend : UNE valeur, que PostgREST ne pagine ni ne tronque
@@ -410,6 +416,7 @@ export function nouveauMonde(): Monde {
     lecturesDirectes: {},
     receptionsReservees: {},
     envoisDuJour: {},
+    pagesDuJour: {},
     hotes: {},
     textract: null,
     s3: null,
@@ -776,6 +783,44 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     const nombre = typeof args.p_dossier === 'string' ? monde.envoisDuJour[args.p_dossier] ?? 0 : 0
     if (nombre <= 0) return false
     monde.envoisDuJour[String(args.p_dossier)] = nombre - 1
+    return true
+  },
+  // `reserver_des_pages(p_dossier, p_pire, p_plafond)` (migration PRÉPARÉE `pages_lues_a_la_reception`, EXTRACT-PAGES-Q1) :
+  // exécutable par le service seul, 42501 sinon ; 22023 sur un dossier nul, un pire hors de 1..3000 ou un plafond hors de
+  // 1..1000000 ; tant que le compte du jour du dossier est sous le plafond, il avance du pire et le jour de Paris se rend, sinon
+  // nul (rien n'est alors compté). Le jour ne départage pas les comptes ici, comme pour les envois.
+  reserver_des_pages: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_pire,p_plafond') {
+      throw new Error(`Faux PostgREST : reserver_des_pages(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function reserver_des_pages', status: 403 })
+    }
+    const entier = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+    if (typeof args.p_dossier !== 'string' || !entier(args.p_pire, 1, 3_000) || !entier(args.p_plafond, 1, 1_000_000)) {
+      throw new ErreurPostgrest({ code: '22023', message: 'Le pire d\'une lecture tient entre 1 et 3000 pages.', status: 400 })
+    }
+    const pages = monde.pagesDuJour[args.p_dossier] ?? 0
+    if (pages >= Number(args.p_plafond)) return null
+    monde.pagesDuJour[args.p_dossier] = pages + Number(args.p_pire)
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + monde.decalageHorloge))
+  },
+  // `regler_des_pages(p_dossier, p_jour, p_reserve, p_lues)` (même migration) : exécutable par le service seul ; 22023 hors des
+  // bornes ; le compte du dossier ramené du réservé aux pages lues (jamais sous zéro), vrai quand il existe, faux sinon.
+  regler_des_pages: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_jour,p_lues,p_reserve' || typeof args.p_jour !== 'string') {
+      throw new Error(`Faux PostgREST : regler_des_pages(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function regler_des_pages', status: 403 })
+    }
+    const entier = (v: unknown, min: number, max: number) => typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max
+    if (typeof args.p_dossier !== 'string' || !entier(args.p_reserve, 1, 3_000) || !entier(args.p_lues, 0, 3_000)) {
+      throw new ErreurPostgrest({ code: '22023', message: 'Une lecture se règle de 1 à 3000 pages réservées, et de 0 à 3000 pages lues.', status: 400 })
+    }
+    const pages = monde.pagesDuJour[args.p_dossier]
+    if (pages === undefined) return false
+    monde.pagesDuJour[args.p_dossier] = Math.max(pages - Number(args.p_reserve) + Number(args.p_lues), 0)
     return true
   },
   // `adresse_de_reponse_du_dossier(p_dossier)` (migration PRÉPARÉE `adresse_de_reponse`, MAIL-REPONSE-Q1) : exécutable par le

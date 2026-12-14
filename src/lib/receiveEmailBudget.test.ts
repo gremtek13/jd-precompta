@@ -56,6 +56,6 @@ describe('budget de temps de receive-email', () => {
     expect(RECEPTION).toContain('      signal: abandon.signal,\n')
     expect(RECEPTION).toContain('        const res = await fetch(detail.download_url, { signal })\n')
     expect(RECEPTION).toContain('      const telecharge = await sousDelai(DELAI_DU_TELECHARGEMENT_MS, async (signal) => {\n')
-    expect(RECEPTION).toContain('classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now())')
+    expect(RECEPTION).toContain('classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now(), dossier.id)')
   })
 })

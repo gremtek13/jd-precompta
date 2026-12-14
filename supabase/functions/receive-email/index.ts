@@ -127,6 +127,25 @@ function orientationDe(classification: ClassificationDocument): Orientation {
   return { destination: "documents", categorie: classification }
 }
 
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 49, `pages_lues_a_la_reception`) ──
+// extract-piece compte, pour la seule clé secrète, les PAGES que Textract lit pour un dossier dans le jour de Paris, sous un
+// plafond (son bloc du même nom) : il lui faut le dossier de la pièce jointe, que cet en-tête lui dit. Au plafond, elle rend 429
+// sans rien lire, et la pièce jointe se dépose sans lecture, comme toute lecture refusée (« extract-piece a répondu … » au
+// journal) ; le plafond des documents (RECEP-Q1) reste. La constante, BAISSÉE jusqu'à ce que la migration soit en base, et son
+// jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut
+// égaux). Baissée : l'appel d'hier, sans l'en-tête. Levée, cette fonction se déploie AVANT extract-piece : l'en-tête ne gêne
+// pas une extract-piece qui ne le lit pas encore, quand une extract-piece levée refuse une lecture qui ne dit pas son dossier.
+const PAGES_LUES_A_LA_RECEPTION_EN_BASE = false
+const EN_TETE_DU_DOSSIER_DE_LA_RECEPTION = "x-dossier-reception"
+
+/** Les en-têtes de l'appel à extract-piece : la clé secrète en `apikey`, jamais en porteur, et, levée, le dossier. */
+function enTetesDeLaLecture(cleSecrete: string, dossierId: string): Record<string, string> {
+  return PAGES_LUES_A_LA_RECEPTION_EN_BASE
+    ? { apikey: cleSecrete, [EN_TETE_DU_DOSSIER_DE_LA_RECEPTION]: dossierId }
+    : { apikey: cleSecrete }
+}
+// ── FIN DES PAGES LUES À LA RÉCEPTION ──
+
 // Même appel que celui que fait le navigateur (lib/extraction.ts côté client) mais depuis le serveur —
 // pas de session utilisateur ici, donc la clé secrète sert d'autorisation. Elle part dans l'en-tête
 // `apikey` et nulle part ailleurs : ce n'est pas un jeton, et la plateforme refuse une clé de cette
@@ -150,14 +169,14 @@ type LectureDUnePieceJointe =
   | { etat: "lue"; extraction: ExtractionPiece } | { etat: "bordereau" } | { etat: "ratee" } | { etat: "abandonnee" }
 
 async function classifierEtExtraire(
-  bytes: Uint8Array, supabaseUrl: string, cleSecrete: string, delaiMs: number,
+  bytes: Uint8Array, supabaseUrl: string, cleSecrete: string, delaiMs: number, dossierId: string,
 ): Promise<LectureDUnePieceJointe> {
   const abandon = new AbortController()
   const minuterie = setTimeout(() => abandon.abort(), delaiMs)
   try {
     const res = await fetch(`${supabaseUrl}/functions/v1/extract-piece`, {
       method: "POST",
-      headers: { apikey: cleSecrete },
+      headers: enTetesDeLaLecture(cleSecrete, dossierId),
       body: bytes,
       signal: abandon.signal,
     })
@@ -2181,7 +2200,7 @@ Deno.serve(async (req: Request) => {
           lecture = { etat: "ratee" }
         } else {
           lectures++
-          lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now())
+          lecture = await classifierEtExtraire(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date.now(), dossier.id)
           if (lecture.etat === "abandonnee") nbSansLectureFauteDeTemps++
         }
       }

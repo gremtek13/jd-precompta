@@ -662,7 +662,10 @@ describe('les essais de la base, rejoués en production', () => {
     // `adresseDeReponse` (MAIL-REPONSE-Q1 (A), préparée 48) entrés dans la famille « apres », après leurs migrations préparées ;
     // justes sur une copie de la réplique à 315 munie de chacune (7 étapes ; 24 contrôles et 4 mutations sur 4 qui mordent), leur
     // ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(24)
+    // Vingt-cinq le même jour : `pagesLuesALaReception` (EXTRACT-PAGES-Q1 (B), `pages_lues_a_la_reception`, préparée 49) entré dans
+    // la famille « apres », après sa migration préparée ; 6 étapes justes sur une copie de la réplique à 315 munie d'elle (6 mutations
+    // sur 6 qui mordent), sa ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(25)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

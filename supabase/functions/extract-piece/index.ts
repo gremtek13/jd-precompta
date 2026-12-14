@@ -152,6 +152,93 @@ async function refusDuPlafondDesLectures(
   return null
 }
 
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 49, `pages_lues_a_la_reception`) ──
+// Le plafond de la réception par e-mail compte des DOCUMENTS (RECEP-Q1, dans receive-email) ; Textract facture des PAGES, jusqu'à
+// 3 000 pour un PDF lu par la voie asynchrone (AWS, « Set quotas in Amazon Textract Core » : « PDF and TIFF files have a limit of
+// 500 MB in memory and a limit of 3,000 pages »), même quand la lecture s'abandonne — et quiconque connaît l'adresse de collecte
+// d'un dossier y écrit. Pour la clé secrète seule (receive-email, qui dit son dossier dans `EN_TETE_DU_DOSSIER_DE_LA_RECEPTION`),
+// la lecture RÉSERVE en base le pire de ses pages avant tout client AWS (`reserver_des_pages`, sous le verrou de la ligne du jour
+// du dossier, accordée sous le plafond seulement), puis le RÈGLE aux pages que Textract a rendues (`regler_des_pages`, un bloc
+// `PAGE` par page : « A document is made from one or more PAGE blocks », même documentation, « Document layout »). Une lecture
+// qui échoue, s'abandonne, ou ne rend aucun bloc `PAGE`, garde son pire : le côté fermé. Au plafond, 429 sous un code, rien chez
+// AWS ; un compteur qui ne répond pas, 503 ; un dossier absent ou mal formé, 400 — receive-email dépose alors la pièce jointe sans
+// lecture. Un compte (le dépôt, la relecture du cabinet) ne réserve rien : son plafond reste en documents (EDGE-Q1). La constante,
+// BAISSÉE jusqu'à ce que la migration soit en base, et son jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de
+// src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut égaux, et joue les deux états). Baissée : la
+// fonction d'hier, et l'en-tête n'est pas lu.
+const PAGES_LUES_A_LA_RECEPTION_EN_BASE = false
+const PLAFOND_DES_PAGES_PAR_JOUR = 10_000
+const PAGES_AU_PIRE_D_UN_PDF = 3_000
+const PAGES_AU_PIRE_D_UNE_IMAGE = 1
+const EN_TETE_DU_DOSSIER_DE_LA_RECEPTION = "x-dossier-reception"
+const CODE_DU_PLAFOND_DES_PAGES = "plafond_des_pages"
+const REFUS_DU_PLAFOND_DES_PAGES =
+  "Le plafond des pages lues aujourd'hui pour la réception par e-mail de ce dossier est atteint : la pièce jointe se dépose sans lecture."
+const REFUS_DU_COMPTEUR_DES_PAGES =
+  "Le compteur des pages lues à la réception n'a pas répondu : la lecture n'est pas faite."
+const REFUS_SANS_DOSSIER_DE_LA_RECEPTION =
+  "La lecture d'une pièce jointe reçue par e-mail demande le dossier de la réception : la lecture n'est pas faite."
+
+type PagesReservees = { dossier: string; jour: string; pire: number }
+
+/** Réserve le pire des pages d'une lecture de la réception ; une réponse de refus (400, 429, 503), sinon la réservation. */
+async function reserverLesPagesDeLaReception(
+  admin: { rpc: (nom: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }> },
+  dossier: string | null,
+  fichier: Uint8Array,
+): Promise<PagesReservees | Response> {
+  if (dossier === null || !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dossier)) {
+    console.error("[extract-piece] lecture de la réception sans dossier lisible : lecture refusée")
+    return json({ error: REFUS_SANS_DOSSIER_DE_LA_RECEPTION }, 400)
+  }
+  const pire = isPdf(fichier) ? PAGES_AU_PIRE_D_UN_PDF : PAGES_AU_PIRE_D_UNE_IMAGE
+  let rendu: { data: unknown; error: { code?: string } | null }
+  try {
+    rendu = await admin.rpc("reserver_des_pages", { p_dossier: dossier, p_pire: pire, p_plafond: PLAFOND_DES_PAGES_PAR_JOUR })
+  } catch {
+    console.error("[extract-piece] compteur des pages de la réception injoignable")
+    return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
+  }
+  if (rendu.error) {
+    console.error(`[extract-piece] compteur des pages de la réception illisible (${rendu.error.code || "sans code"})`)
+    return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
+  }
+  if (rendu.data === null) {
+    console.warn("[extract-piece] plafond des pages lues à la réception atteint : lecture refusée")
+    return json({ error: REFUS_DU_PLAFOND_DES_PAGES, code: CODE_DU_PLAFOND_DES_PAGES }, 429)
+  }
+  if (typeof rendu.data !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(rendu.data)) {
+    console.error("[extract-piece] compteur des pages de la réception : réponse d'une autre forme")
+    return json({ error: REFUS_DU_COMPTEUR_DES_PAGES }, 503)
+  }
+  return { dossier, jour: rendu.data, pire }
+}
+
+/** Règle la réservation aux pages que Textract a rendues ; sans bloc `PAGE`, la garde à son pire. Ne lève jamais. */
+async function reglerLesPagesDeLaReception(
+  admin: { rpc: (nom: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: { code?: string } | null }> },
+  reservees: PagesReservees,
+  blocs: readonly { BlockType?: string }[],
+): Promise<void> {
+  const lues = blocs.filter((b) => b.BlockType === "PAGE").length
+  if (lues === 0) {
+    console.warn("[extract-piece] pages de la lecture non rendues par Textract : le pire reste compté")
+    return
+  }
+  if (lues === reservees.pire) return
+  try {
+    const { data, error } = await admin.rpc("regler_des_pages", {
+      p_dossier: reservees.dossier, p_jour: reservees.jour, p_reserve: reservees.pire, p_lues: Math.min(lues, PAGES_AU_PIRE_D_UN_PDF),
+    })
+    if (error || data !== true) {
+      console.error(`[extract-piece] règlement des pages de la réception refusé (${error?.code || "sans effet"}) : le pire reste compté`)
+    }
+  } catch {
+    console.error("[extract-piece] règlement des pages de la réception injoignable : le pire reste compté")
+  }
+}
+// ── FIN DES PAGES LUES À LA RÉCEPTION ──
+
 /** Le corps lu sans jamais en garder plus que `borne` octets ; `null` dès qu'il la dépasse (annoncé ou lu). */
 async function corpsSousSaBorne(req: Request, borne: number): Promise<Uint8Array | null> {
   const annonce = req.headers.get("Content-Length")?.trim() ?? ""
@@ -1861,6 +1948,15 @@ Deno.serve(async (req: Request) => {
       if (refusDuPlafond) return refusDuPlafond
     }
 
+    // Les pages lues à la réception (EXTRACT-PAGES-Q1, bloc LES PAGES LUES À LA RÉCEPTION), au même moment : la clé secrète seule.
+    let pagesReservees: PagesReservees | null = null
+    if (PAGES_LUES_A_LA_RECEPTION_EN_BASE && compteDeLAppelant === null) {
+      const reservation = await reserverLesPagesDeLaReception(createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete),
+        req.headers.get(EN_TETE_DU_DOSSIER_DE_LA_RECEPTION), fileBytes)
+      if (reservation instanceof Response) return reservation
+      pagesReservees = reservation
+    }
+
     // UNE SEULE région pour les trois clients AWS — Textract, le S3 du chemin asynchrone, et Bedrock.
     // Déclarée une fois plutôt que répétée : deux replis différents enverraient une partie des
     // documents, donc sur un dossier de santé des noms de patients, dans une autre juridiction, et le
@@ -1881,6 +1977,8 @@ Deno.serve(async (req: Request) => {
     const blocks = isPdf(fileBytes)
       ? await detecterTextePdfAsync(fileBytes, textract, region, finLecture)
       : (await textract.send(new DetectDocumentTextCommand({ Document: { Bytes: fileBytes } }))).Blocks ?? []
+    // Le pire réservé, réglé aux pages que Textract a rendues (bloc LES PAGES LUES À LA RÉCEPTION), avant tout refus qui suit.
+    if (pagesReservees) await reglerLesPagesDeLaReception(createClient(Deno.env.get("SUPABASE_URL")!, cleSecrete), pagesReservees, blocks)
 
     const lignes = lignesOcr(blocks)
 
