@@ -187,12 +187,9 @@ describe('la migration stockage_sans_mise_a_jour, son retour et ce qui la redit'
 // portent `upsert: true` écrase — une exception nommée, comptée par fichier, avec sa raison ; une option qui n'est ni
 // absente, ni un littéral objet, ni `upsert: false` ou `true` est une forme inconnue, donc une faute.
 // (depotsDansLesSeaux.test.ts juge le seau et le type de chaque dépôt ; il ne regarde pas l'écrasement.)
-const ECRASEMENTS_ADMIS: Record<string, { nombre: number; raison: string }> = {
-  'supabase/functions/superpdp-sync/index.ts': {
-    nombre: 1,
-    raison: 'le texte d\'une facture reçue, déposé dans le seau des pièces par la clé secrète, hors de la RLS : aucun seau sous la RLS n\'est écrasé',
-  },
-}
+// SPDP-Q2 (14/12/2026) : le texte d'une facture reçue par superpdp-sync, seule exception d'hier (`upsert: true`, sous la clé
+// secrète), se dépose sous une clé tirée au hasard, `upsert: false` : plus aucun dépôt n'écrase.
+const ECRASEMENTS_ADMIS: Record<string, { nombre: number; raison: string }> = {}
 
 function lister(dossier: string, garder: (chemin: string) => boolean): string[] {
   return (readdirSync(`${RACINE}${dossier}`, { recursive: true }) as string[])
@@ -252,7 +249,7 @@ describe('aucun appel du stockage ne réécrit, ne déplace ni n’écrase un ob
   let releve: Releve
   beforeAll(() => { releve = appelsDuStockage(SOURCES()) })
 
-  it('ni update, ni move, ni copy ; un seul dépôt qui écrase, hors de la RLS, nommé et compté', () => {
+  it('ni update, ni move, ni copy ; aucun dépôt qui écrase (une exception serait nommée et comptée)', () => {
     const r = releve
     expect(r.fautes).toEqual([])
     expect(Object.fromEntries(r.ecrasent)).toEqual(Object.fromEntries(Object.entries(ECRASEMENTS_ADMIS).map(([c, e]) => [c, e.nombre])))
