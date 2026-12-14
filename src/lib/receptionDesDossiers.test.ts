@@ -5,6 +5,7 @@ import { obligationsFacturationElectronique } from './statutTva'
 import {
   LIBELLES_DES_ETATS, ORDRE_DES_LIGNES, PLAFOND_DE_LA_RECEPTION, csvDeLaReception, decompteDeLaReception, lignesDeLaReception,
   nomDuFichierDeLaReception, ongletDeLaLigne, compteDesNonCalcules, phraseDuDecompte, phraseDuProchainLot, prochainLot, receptionDuDossier,
+  illisiblesARelire, phraseDesIllisibles,
 } from './receptionDesDossiers'
 import { ETAT_NEUF, adresseFictive, etatFictif } from '../test/etatFactureElectronique'
 
@@ -140,5 +141,24 @@ describe('le plafond, les liens et l’export', () => {
       'Gamma;Non calculé;',
     ])
     expect(nomDuFichierDeLaReception(AUJOURDHUI)).toBe('reception-des-dossiers-2026-12-04.csv')
+  })
+})
+
+// FE-ILLISIBLES-Q1 (A) : « Relire les illisibles » ne relit que les lectures revenues refusées ou illisibles.
+describe('les illisibles à relire', () => {
+  const liste = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, nom: id.toUpperCase() }))
+  it('les seules lectures refusées ou illisibles, dans l’ordre de la liste, au plus le plafond ; ni un lu, ni un non demandé', () => {
+    const lectures = new Map<string, LectureDeLEtat>([
+      ['a', lue()], ['b', { etat: 'refusee', motif: 'Accès refusé.' }], ['c', { etat: 'illisible' }],
+      ['e', { etat: 'refusee', motif: 'Accès refusé.' }],
+    ])
+    expect(illisiblesARelire(liste, lectures, 10).map((d) => d.id)).toEqual(['b', 'c', 'e'])
+    expect(illisiblesARelire(liste, lectures, 2).map((d) => d.id)).toEqual(['b', 'c'])
+    expect(illisiblesARelire(liste, new Map([['a', lue()]]), 10)).toEqual([])
+  })
+  it('la phrase compte les illisibles, et dit le plafond quand il en laisse', () => {
+    expect(phraseDesIllisibles(1, 10)).toBe('1 dossier dont l’état n’a pas pu être lu.')
+    expect(phraseDesIllisibles(3, 10)).toBe('3 dossiers dont l’état n’a pas pu être lu.')
+    expect(phraseDesIllisibles(12, 10)).toBe('12 dossiers dont l’état n’a pas pu être lu ; « Relire les illisibles » en relit 10 à la fois.')
   })
 })

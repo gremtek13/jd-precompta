@@ -9,10 +9,10 @@ import { telechargerTexte } from '../lib/fec'
 import { aujourdHuiAParis } from '../lib/format'
 import { estOuvert } from '../lib/modulesDuCabinet'
 import {
-  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, LECTURES_SIMULTANEES, LIBELLES_DES_ETATS, PASTILLES_DES_ETATS,
+  BOUTON_CALCULER_LES_SUIVANTS, BOUTON_EXPORTER, BOUTON_RELIRE_LES_ILLISIBLES, LECTURES_SIMULTANEES, LIBELLES_DES_ETATS, PASTILLES_DES_ETATS,
   PLAFOND_DE_LA_RECEPTION, RAPPEL_DE_L_OBLIGATION, RECEPTION_DES_DOSSIERS_OFFERTE, TITRE_DE_LA_RECEPTION, csvDeLaReception,
-  compteDesNonCalcules, decompteDeLaReception, lignesDeLaReception, nomDuFichierDeLaReception, ongletDeLaLigne, phraseDuDecompte,
-  phraseDuProchainLot, prochainLot, type DossierDeLaReception,
+  compteDesNonCalcules, decompteDeLaReception, illisiblesARelire, lignesDeLaReception, nomDuFichierDeLaReception, ongletDeLaLigne, phraseDuDecompte,
+  phraseDesIllisibles, phraseDuProchainLot, prochainLot, type DossierDeLaReception,
 } from '../lib/receptionDesDossiers'
 import { creerReservoir } from '../lib/reservoir'
 
@@ -65,11 +65,13 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
 
   const luIci = lu !== null && lu.cle === cleComplete ? lu : null
 
-  async function calculerLesSuivants() {
+  // « Calculer les suivants » et « Relire les illisibles » partagent le verrou : un seul lot à la fois.
+  async function lireSousVerrou(choisir: (lues: ReadonlyMap<string, LectureRevenue>) => string[]) {
     if (calculEnCours.current || luIci === null || cleComplete === null) return
     calculEnCours.current = true
     try {
-      const ids = prochainLot(dossiers, new Set(luIci.lectures.keys()), PLAFOND_DE_LA_RECEPTION).map((d) => d.id)
+      const ids = choisir(luIci.lectures)
+      if (ids.length === 0) return
       setEnVol(new Set(ids))
       await lireUnLot(cleComplete, ids, luIci.lectures)
     } finally {
@@ -77,6 +79,11 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
       setEnVol(new Set())
     }
   }
+
+  const calculerLesSuivants = () =>
+    lireSousVerrou((lues) => prochainLot(dossiers, new Set(lues.keys()), PLAFOND_DE_LA_RECEPTION).map((d) => d.id))
+  const relireLesIllisibles = () =>
+    lireSousVerrou((lues) => illisiblesARelire(dossiers, lues, PLAFOND_DE_LA_RECEPTION).map((d) => d.id))
 
   if (!RECEPTION_DES_DOSSIERS_OFFERTE || cleComplete === null) return null
   const classe = `span-12${className ? ` ${className}` : ''}`
@@ -104,6 +111,7 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
   const listees = lignes.filter((l) => l.etat !== 'non_calcule')
   const nonCalcules = lignes.length - listees.length
   const occupe = enVol.size > 0
+  const illisibles = listees.filter((l) => l.etat === 'illisible').length
 
   return (
     <Widget
@@ -133,6 +141,15 @@ export default function ReceptionDesDossiers({ dossiers, dossiersDuCabinet, cle,
               </div>
             </Link>
           ))}
+        </div>
+      )}
+      {illisibles > 0 && (
+        <div className="reception-illisibles" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 8, padding: '10px 20px 0' }}>
+          <span className={PASTILLES_DES_ETATS.illisible} aria-hidden="true" />
+          <span className="muted">{phraseDesIllisibles(illisibles, PLAFOND_DE_LA_RECEPTION)}</span>
+          <button type="button" className="btn btn-outline btn-sm" disabled={occupe} onClick={() => { void relireLesIllisibles() }}>
+            {BOUTON_RELIRE_LES_ILLISIBLES}
+          </button>
         </div>
       )}
       {nonCalcules > 0 && (
