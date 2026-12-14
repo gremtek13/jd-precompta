@@ -366,8 +366,9 @@ describe('les erreurs du service, dites en français', () => {
     for (const statut of [502, 503, 504, 520, 524, 530]) {
       const e = new AuthRetryableFetchError('Bad Gateway', statut)
       expect(messageErreurDeConnexion(e), `connexion ${statut}`).toBe(panne)
-      expect(messageErreurDuMotDePasse(e), `mot de passe ${statut}`).toBe(panne)
-      expect(messageErreurDuLien(e), `lien ${statut}`).toBe(panne)
+      // Un geste qui a pu aboutir (COUP-Q1 (A), 14/12/2026) : la passerelle se dit comme une réponse perdue, « peut-être fait ».
+      expect(messageErreurDuMotDePasse(e), `mot de passe ${statut}`).toMatch(/le mot de passe a peut-être été changé/)
+      expect(messageErreurDuLien(e), `lien ${statut}`).toMatch(/un e-mail est peut-être déjà parti/)
     }
     expect(messageErreurDeConnexion(new AuthRetryableFetchError('Error sending recovery email', 500)))
       .toBe("La connexion n'a pas pu se faire : Error sending recovery email")

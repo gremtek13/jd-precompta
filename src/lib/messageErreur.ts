@@ -1,4 +1,6 @@
-import { COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, MORCEAU_NON_CHARGE, remplacerLaCoupure } from './coupureDuReseau'
+import {
+  COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau, estUneErreurDePasserelle, MORCEAU_NON_CHARGE, PASSERELLE_AVANT_LA_REPONSE, remplacerLaCoupure,
+} from './coupureDuReseau'
 import { estUnMorceauPerime } from './morceauPerime'
 
 // Le pendant Postgrest de `invokeErreur.ts`, et il répare le même genre de panne : un vrai message
@@ -38,6 +40,8 @@ import { estUnMorceauPerime } from './morceauPerime'
 // écran, pdf-lib, exceljs…) a la sienne. Enchâssé dans un message composé, seul le fragment du moteur est remplacé.
 export function messageErreur(erreur: unknown, repli = 'Une erreur est survenue.'): string {
   // Un `throw 'texte'` est rare mais légal, et son texte vaut mieux que n'importe quel repli.
+  // Une erreur de passerelle (502 à 530) : jamais la page du relais ni « Bad Gateway », l'issue inconnue (COUP-Q1 (A)).
+  if (estUneErreurDePasserelle(erreur)) return PASSERELLE_AVANT_LA_REPONSE
   if (typeof erreur === 'string') return erreur.trim() ? remplacerLaCoupure(erreur) : repli
   if (erreur && typeof erreur === 'object') {
     const stockage = refusDuStockage(erreur)

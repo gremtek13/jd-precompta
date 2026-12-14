@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau, gesteDuCabinetCoupe, remplacerLaCoupure } from './coupureDuReseau'
+import {
+  COUPURE_AVANT_LA_REPONSE, COUPURE_D_UNE_LECTURE, estUneCoupureDuReseau, estUneErreurDePasserelle, gesteDuCabinetCoupe, PASSERELLE_AVANT_LA_REPONSE,
+  remplacerLaCoupure,
+} from './coupureDuReseau'
 import { messageErreur } from './messageErreur'
 import { GESTE_PEUT_ETRE_ENREGISTRE, issueDuGesteRefuse, refusDuGesteDeCaisse } from './caisseClient'
 
@@ -73,5 +76,44 @@ describe('le geste du cabinet parti sans réponse', () => {
     expect(gesteDuCabinetCoupe(coupure, 'x', undefined)).toBe(gesteDuCabinetCoupe(coupure, 'x'))
     expect(gesteDuCabinetCoupe(coupure, 'x')).toContain('. Relisez la liste une fois le réseau revenu, avant de recommencer.')
     expect(gesteDuCabinetCoupe({ message: 'permission denied' }, 'x', 'le plan')).toBeNull()
+  })
+})
+
+// COUP-Q1 (A), 14/12/2026 : une erreur de passerelle (502 à 530) est une réponse perdue, partout.
+describe('une erreur de passerelle est une réponse perdue (COUP-Q1)', () => {
+  it('reconnue au statut d’auth-js ou du stockage, ou au corps que postgrest-js recopie', () => {
+    for (const statut of [502, 503, 504, 520, 524, 530]) {
+      expect(estUneErreurDePasserelle({ name: 'AuthRetryableFetchError', status: statut, message: 'Bad Gateway' }), `auth ${statut}`).toBe(true)
+      expect(estUneErreurDePasserelle({ __isStorageError: true, status: statut, message: 'x' }), `stockage ${statut}`).toBe(true)
+      expect(estUneErreurDePasserelle({ message: `error code: ${statut}` }), `relais ${statut}`).toBe(true)
+    }
+    expect(estUneErreurDePasserelle({ __isStorageError: true, statusCode: '502', message: 'x' })).toBe(true)
+    expect(estUneErreurDePasserelle({ message: '<html><head><title>502 Bad Gateway</title></head></html>' })).toBe(true)
+    expect(estUneErreurDePasserelle({ message: '<title>example.com | 522: Connection timed out</title>' })).toBe(true)
+    expect(estUneErreurDePasserelle({ message: '504 Gateway Time-out' })).toBe(true)
+    expect(estUneErreurDePasserelle({ message: 'An invalid response was received from the upstream server' })).toBe(true)
+    expect(estUneErreurDePasserelle('The upstream server is timing out')).toBe(true)
+    // Les bornes : ni 500, ni 501, ni 531 ; un refus de la base garde le sien ; un 503 de PostgREST lui-même n'en est pas.
+    for (const statut of [500, 501, 531]) {
+      expect(estUneErreurDePasserelle({ name: 'AuthRetryableFetchError', status: statut, message: 'x' }), `auth ${statut}`).toBe(false)
+      expect(estUneErreurDePasserelle({ message: `error code: ${statut}` }), `relais ${statut}`).toBe(false)
+    }
+    expect(estUneErreurDePasserelle({ name: 'AuthApiError', status: 502, message: 'Bad Gateway' })).toBe(false)
+    expect(estUneErreurDePasserelle({ code: 'PGRST001', message: 'Database client error. Retrying the connection.' })).toBe(false)
+    expect(estUneErreurDePasserelle({ message: 'La facture 502 est déjà validée.' })).toBe(false)
+    expect(estUneErreurDePasserelle({ message: 'Bad Gateway' })).toBe(false)
+    expect(estUneErreurDePasserelle(null)).toBe(false)
+  })
+
+  it('les gestes la disent « peut-être fait » ; messageErreur ne recopie jamais la page du relais', () => {
+    const passerelle = { message: '<html><title>502 Bad Gateway</title></html>' }
+    expect(estUneCoupureDuReseau(passerelle)).toBe(true)
+    expect(gesteDuCabinetCoupe(passerelle, 'l’échéance est peut-être enregistrée')).toContain('l’échéance est peut-être enregistrée')
+    expect(messageErreur(passerelle)).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    expect(messageErreur('error code: 520')).toBe(PASSERELLE_AVANT_LA_REPONSE)
+    expect(PASSERELLE_AVANT_LA_REPONSE).toContain('un enregistrement a peut-être abouti')
+    // Recomposée dans un message plus long, elle se reconnaît encore.
+    expect(estUneCoupureDuReseau(new Error(`Le dépôt : ${messageErreur(passerelle)}`))).toBe(true)
+    expect(messageErreur({ message: 'permission denied' })).toBe('permission denied')
   })
 })
