@@ -1,14 +1,16 @@
+import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { refusDeLaSaisie, type DossierDeLaCaisse, type EtatDeLaCaisse, type OperationDeLaCaisse, type SaisieDeCaisse } from './caisse'
 import {
-  contrepartieDuPaiement, jugerLeReglement, jugerLeReglementSelon, MOTS, MOTS_DU_PAIEMENT, ORDRE_DU_PAIEMENT,
-  PAIEMENT_PAR_LA_CAISSE_EXPORTE, refusDeLaContrepartie, refusDuChangementDeLaPiece, refusDuMouvementAvantLOuverture,
+  contrepartieDuPaiement, jugerLeReglement, jugerLeReglementSelon, MOTS, MOTS_DU_PAIEMENT, NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU,
+  ORDRE_DU_PAIEMENT, ordreDuReglementSelon, PAIEMENT_PAR_LA_CAISSE_EXPORTE, refusDeLaContrepartie, refusDuChangementDeLaPiece, refusDuMouvementAvantLOuverture,
   resteAuCentime, type PieceDuPaiement, type PieceGardee,
 } from './paiementParLaCaisse'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from './planComptable'
+import { pourLEspace } from './espaceVentes'
 import { commeLike, etapesDeLEssai } from '../test/essaiCaisse'
-import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
+import { fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 
 // LE PAIEMENT D'UNE PIÈCE PAR LA CAISSE, CONFRONTÉ À LA BASE (ligne 26.6, étape C8). Deux juges, comme pour lib/caisse.ts :
@@ -25,11 +27,15 @@ const sansApostrophes = (s: string) => s.replace(/''/g, "'").replace(/’/g, "'"
 const MIGRATIONS = [...fichiersDuSchema(), ...fichiersPrepares()]
   .sort((a, b) => (a.chemin.split('/').pop()! < b.chemin.split('/').pop()! ? -1 : 1))
 const MIGRATION = MIGRATIONS.find((f) => /\d{14}_paiement_par_la_caisse\.sql$/.test(f.chemin))
+// CAISSE-NUM (A) : la préparée 48, où qu'elle soit (préparée aujourd'hui, dans l'export le jour de son application).
+const LA_48 = /\/\d{14}_numero_de_la_facture_tu_au_client\.sql$/
+const MIGRATION_48 = MIGRATIONS.find((f) => LA_48.test(f.chemin))
 
-/** La dernière définition d'une fonction, dans l'export et les migrations préparées, dans l'ordre de leurs versions. */
-function definition(nom: string): string {
+/** La dernière définition d'une fonction, dans l'export et les migrations préparées (ou les fichiers donnés), dans l'ordre de
+ *  leurs versions. */
+function definition(nom: string, fichiers: readonly { chemin: string; texte: string }[] = MIGRATIONS): string {
   const motif = new RegExp(`create (?:or replace )?function public\\.${nom}\\(`, 'gi')
-  const fichier = MIGRATIONS.filter((f) => new RegExp(motif.source).test(f.texte)).pop()
+  const fichier = fichiers.filter((f) => new RegExp(motif.source).test(f.texte)).pop()
   if (!fichier) throw new Error(`${nom} introuvable`)
   const debut = [...fichier.texte.matchAll(motif)].pop()!.index
   return fichier.texte.slice(debut, fichier.texte.indexOf('\n$$;', debut))
@@ -59,9 +65,13 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
     expect(acces).toBeGreaterThan(0)
     expect(acces).toBeLessThan(corps.search(/raise exception/))
     expect(acces).toBeLessThan(corps.search(/\bfrom public\./))
-    // La caisse négative, dont le texte vient de `texte_caisse_negative`, à part.
-    expect(lus(raises(corps).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse))
+    // La caisse négative, dont le texte vient de `texte_caisse_negative`, à part. La dernière définition est celle de la
+    // préparée 48 (CAISSE-NUM), préparée ou dans l'export : son ordre porte le refus neuf du client sans « Ventes ».
+    expect(lus(raises(corps).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ordreDuReglementSelon(true)))
     expect(corps).toContain("raise exception '%', public.texte_caisse_negative('paiement', p_montant, v_jour, v_solde) using errcode = '23514';")
+    // Celle que la production exécute, l'export seul : l'ordre que le drapeau de la 48 choisit.
+    const exportee = definition('regler_piece_par_la_caisse', MIGRATIONS.filter((f) => f.chemin.startsWith('supabase/schema/')))
+    expect(lus(raises(exportee).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse))
   })
 
   it('la contrepartie : la voie neuve de la garde du brouillon, entre ses refus d’hier', () => {
@@ -87,15 +97,101 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
   })
 
   it('chaque mot neuf est dit une fois dans la migration, et nulle part ailleurs dans le schéma', () => {
-    const ailleurs = MIGRATIONS.filter((f) => f !== MIGRATION).map((f) => sansApostrophes(f.texte)).join('\n')
+    // La préparée 48 redit le corps entier de `regler_piece_par_la_caisse` : elle n'est pas « ailleurs ». Son mot neuf est le
+    // sien, et nulle part ailleurs non plus, la migration `paiement_par_la_caisse` comprise.
+    const ailleurs = MIGRATIONS.filter((f) => f !== MIGRATION && f !== MIGRATION_48).map((f) => sansApostrophes(f.texte)).join('\n')
     for (const [cle, { gabarit }] of Object.entries(MOTS_DU_PAIEMENT)) {
       // La contrepartie qui ne suit pas son paiement reprend les mots d'hier : la seule clé que la migration `caisse` dit aussi.
       if (cle === 'contrepartie_ne_suit_pas') continue
       // Le plus long morceau sans `%` : ce que le gabarit a de propre (son début peut être celui d'un refus d'hier).
       const propre = sansApostrophes(gabarit).split('%').reduce((a, b) => (b.length > a.length ? b : a))
-      expect(sansApostrophes(MIGRATION!.texte).includes(propre), cle).toBe(true)
+      const sienne = cle === 'exemplaire_d_une_source_sans_ventes' ? MIGRATION_48! : MIGRATION!
+      expect(sansApostrophes(sienne.texte).includes(propre), cle).toBe(true)
       expect(ailleurs.includes(propre), cle).toBe(false)
+      if (cle === 'exemplaire_d_une_source_sans_ventes') expect(sansApostrophes(MIGRATION!.texte).includes(propre), cle).toBe(false)
     }
+  })
+})
+
+describe('CAISSE-NUM (A) : la préparée 48 tait le numéro de la facture au client sans « Ventes »', () => {
+  const md5 = (s: string) => createHash('md5').update(s.replace(/\r/g, '')).digest('hex')
+  // Le corps tel que `pg_proc.prosrc` le garde : ce qui suit `as $$`, jusqu'au saut de ligne qui précède les dollars fermants.
+  const prosrc = (def: string) => `${def.slice(def.indexOf('as $$') + 'as $$'.length)}\n`
+  const sansCommentaires = (s: string) => s.split('\n').filter((l) => !/^\s*--/.test(l)).join('\n')
+  const sql = (s: string) => s.replace(/'/g, "''")
+  const RETOUR = readFileSync(new URL('../../supabase/preparees/retour/20261214120300_retour_numero_de_la_facture_tu_au_client.sql', import.meta.url), 'utf8')
+  const BRANCHE = "      if v_origine = 'client' and not public.client_du_dossier(p_dossier_id, 'ventes') then\n"
+    + `        raise exception '${sql(MOTS.exemplaire_d_une_source_sans_ventes.gabarit)}'\n`
+    + "          using errcode = '22023';\n      end if;\n"
+  const corps165 = () => prosrc(definition('regler_piece_par_la_caisse', [MIGRATION!]))
+  const corps48 = () => prosrc(definition('regler_piece_par_la_caisse', [MIGRATION_48!]))
+
+  it('la préparée est là une fois, préparée ou dans l’export, et le drapeau suit son rangement', () => {
+    expect(MIGRATIONS.filter((f) => LA_48.test(f.chemin))).toHaveLength(1)
+    expect(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU).toBe(migrationRangee('numero_de_la_facture_tu_au_client'))
+  })
+
+  it('son corps : celui de la migration `paiement_par_la_caisse`, sauf la branche du client sans « Ventes », au refus n° 5', () => {
+    const neuf = corps48()
+    expect(neuf.split(BRANCHE)).toHaveLength(2)
+    expect(sansCommentaires(neuf.replace(BRANCHE, ''))).toBe(sansCommentaires(corps165()))
+    // Dans le bloc du refus n° 5 : après la lecture de la facture source, avant le refus d'hier, qui garde le numéro.
+    const i = neuf.indexOf(BRANCHE)
+    expect(i).toBeGreaterThan(neuf.indexOf('select f.numero into v_numero from public.factures_emises f where f.id = v_facture and f.source_de_la_vente;'))
+    expect(i).toBeLessThan(neuf.indexOf(`raise exception '${sql(MOTS.exemplaire_d_une_source.gabarit)}'`))
+    expect(i).toBeLessThan(neuf.indexOf("raise exception 'La date de l''opération de caisse est à renseigner.'"))
+    // Le prédicat est celui de la policy qui ouvre au client la lecture des factures émises.
+    const policy = fichiersDuSchema().map((f) => f.texte).join('\n')
+    expect(policy).toContain("create policy factures_emises_lecture_ventes on public.factures_emises\n  for select to authenticated\n  using (public.client_du_dossier(dossier_id, 'ventes'));")
+    // Le refus neuf ne cite aucune valeur : ni numéro, ni montant.
+    expect(MOTS.exemplaire_d_une_source_sans_ventes.gabarit).not.toMatch(/%|€|\d/)
+    // Le client lit la phrase telle quelle : les réécritures de son espace n'y touchent pas.
+    expect(pourLEspace('client', MOTS.exemplaire_d_une_source_sans_ventes.gabarit)).toBe(MOTS.exemplaire_d_une_source_sans_ventes.gabarit)
+  })
+
+  it('les empreintes : la garde de tête nomme le corps remplacé et celui qu’elle pose, la garde de fin celui-ci ; le retour, l’inverse', () => {
+    const avant = md5(corps165())
+    const apres = md5(corps48())
+    expect(avant).not.toBe(apres)
+    const texte = MIGRATION_48!.texte
+    const garde = texte.slice(texte.indexOf('do $garde$'), texte.indexOf('$garde$;'))
+    expect(garde).toContain(`'${avant}'`)
+    expect(garde).toContain(`'${apres}'`)
+    expect(texte.slice(texte.indexOf('do $fin$'))).toContain(`'${apres}|true|search_path=public|false|true'`)
+    const commentaire = texte.slice(texte.indexOf('comment on function public.regler_piece_par_la_caisse(uuid, uuid, date, numeric) is'))
+    expect(commentaire.slice(0, commentaire.indexOf("';\n"))).toContain('sans son numéro au client sans « Ventes », CAISSE-NUM')
+    // Le retour rend le corps d'hier, à l'empreinte près, et ne se joue que sur celui de la 48.
+    expect(md5(prosrc(definition('regler_piece_par_la_caisse', [{ chemin: 'retour', texte: RETOUR }])))).toBe(avant)
+    expect(RETOUR.slice(RETOUR.indexOf('do $garde$'), RETOUR.indexOf('$garde$;'))).toContain(`'${apres}'`)
+    expect(RETOUR.slice(RETOUR.indexOf('do $fin$'))).toContain(`'${avant}|true|search_path=public|false|true'`)
+    // Par l'outil, l'un et l'autre : aucune instruction de retrait ni de vidage, aucune barre oblique inverse.
+    for (const t of [texte, RETOUR]) expect(t).not.toMatch(/\b(drop|delete|truncate)\b|\\/i)
+  })
+
+  it('l’ordre : sans la 48, celui d’hier ; avec elle, le refus neuf juste avant celui d’hier ; le drapeau choisit', () => {
+    expect(ordreDuReglementSelon(false)).not.toContain('exemplaire_d_une_source_sans_ventes')
+    const avec = ordreDuReglementSelon(true)
+    expect(avec[avec.indexOf('exemplaire_d_une_source') - 1]).toBe('exemplaire_d_une_source_sans_ventes')
+    expect(avec.filter((c) => c !== 'exemplaire_d_une_source_sans_ventes')).toEqual(ordreDuReglementSelon(false))
+    expect(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse).toEqual(ordreDuReglementSelon(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU))
+  })
+
+  it('l’essai : le client sans « Ventes » sans le numéro (…7), hier sous le numéro (…7h) ; le chef et le client « Ventes » sous le numéro', () => {
+    const neuf = `'22023', '${sql(MOTS.exemplaire_d_une_source_sans_ventes.gabarit)}'`
+    const hier = `'22023', '${sql(MOTS.exemplaire_d_une_source.gabarit.replace('%', 'F2026-%'))}'`
+    const etape = (debut: string) => ESSAI.slice(ESSAI.indexOf(debut), ESSAI.indexOf('],', ESSAI.indexOf(debut)))
+    expect(etape("array['controle57', '290b.")).toContain(neuf)
+    expect(etape("array['controle57', '290b.")).toContain("'client', $q$select regler_piece_par_la_caisse('{B10}', '{QXB10}', '2026-03-12', 10)$q$")
+    expect(etape("array['controle57', '290c.")).toContain(neuf)
+    expect(etape("array['controle57h', '290b.")).toContain(hier)
+    expect(etape("array['controle57', '290d.")).toContain(hier)
+    expect(etape("array['controle57', '290e.")).toContain(hier)
+    expect(etape("array['controle57', '290e.")).toContain("update memberships set droit_ventes = true where id = '{AB10}';")
+    // La 48 se reconnaît à un morceau de sa phrase sans apostrophe (le source de la fonction la double) : le sien seul.
+    const marque = /p\.prosrc like '%([^%']+)%'\);/.exec(ESSAI.slice(ESSAI.indexOf('c48 boolean')))![1]
+    expect(MOTS.exemplaire_d_une_source_sans_ventes.gabarit).toContain(marque)
+    expect(MOTS.exemplaire_d_une_source.gabarit).not.toContain(marque)
+    expect(corps165()).not.toContain(marque)
   })
 })
 

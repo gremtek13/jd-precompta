@@ -206,8 +206,8 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   // PROMPT
   ['src/lib/categorisationIa.ts', 3, PROMPT],
   ['src/lib/extractionChamps.ts', 4, PROMPT],
-  // SQL
-  ['src/lib/paiementParLaCaisse.ts', 3, SQL],
+  // SQL (la quatrième depuis le 14/12/2026 : le refus de la préparée 48, CAISSE-NUM, qui ne se dit qu'au client sans « Ventes »)
+  ['src/lib/paiementParLaCaisse.ts', 4, SQL],
 ]
 
 describe('l’espace du cabinet vouvoie', () => {
