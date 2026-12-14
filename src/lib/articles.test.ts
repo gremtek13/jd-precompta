@@ -31,6 +31,7 @@ import {
 import { TAUX_ADMIS, UNITE_GENERIQUE } from './factureCii'
 import { EXONERATIONS, MENTION_FRANCHISE } from './statutTva'
 import type { Article } from './types'
+import { REFUS_DE_LA_VERSION } from './versionLueDesFiches'
 import { derniereDefinitionSql, fichiersDuSchema } from '../test/schema'
 
 // LE MODULE DES ARTICLES, CONFRONTÉ À LA BASE (espace client, étape A1). La migration, appliquée sur l'accord du cabinet,
@@ -524,10 +525,24 @@ describe('ARTICLES_EXPORTES dit ce que porte l’export', () => {
     if (!ARTICLES_EXPORTES) return
     const enregistrer = derniereDefinitionSql('enregistrer_article')
     const messages = messagesSql(enregistrer)
+    const codes = codesSql(enregistrer)
+    expect(codes).toHaveLength(messages.length)
+    // VERSART-Q1 (A), la n° 47 (`version_lue_des_articles_et_des_contacts`, en production depuis le 14/12/2026, 320) : deux refus
+    // de plus, la version lue d'une modification, juste après « retiré » (rang 3 bis), en 22023. Le refus ne se juge pas avant le
+    // clic — l'écran ne connaît pas la version de la ligne — : versionLueDesFiches.ts les redit, et versionLueDesFiches.test.ts les
+    // confronte à la migration et à son essai ; ici, leur place seule, les autres refus dans l'ordre du module.
+    const deLaVersion = [REFUS_DE_LA_VERSION.article.illisible, REFUS_DE_LA_VERSION.article.changee]
+    const apresRetire = REFUS_ENREGISTREMENT_ARTICLE.findIndex((r) => r.cle === 'retire') + 1
+    expect(apresRetire).toBe(3)
+    expect(messages.slice(apresRetire, apresRetire + 2)).toEqual(deLaVersion)
+    expect(codes.slice(apresRetire, apresRetire + 2)).toEqual(['22023', '22023'])
+    const horsDeLaVersion = messages.filter((_, i) => i < apresRetire || i >= apresRetire + 2)
+    const codesHorsDeLaVersion = codes.filter((_, i) => i < apresRetire || i >= apresRetire + 2)
+    expect(horsDeLaVersion.filter((m) => deLaVersion.includes(m))).toEqual([])
     // Le refus de l'unicité se redit à la fin, pour l'écriture concurrente qui prend la même référence (23505).
-    expect(messages.slice(0, -1)).toEqual(REFUS_ENREGISTREMENT_ARTICLE.map((r) => r.modele))
-    expect(messages.at(-1)).toBe(REFUS_ENREGISTREMENT_ARTICLE.find((r) => r.cle === 'reference_prise')?.modele)
-    expect(codesSql(enregistrer).slice(0, -1)).toEqual(REFUS_ENREGISTREMENT_ARTICLE.map((r) => r.code))
+    expect(horsDeLaVersion.slice(0, -1)).toEqual(REFUS_ENREGISTREMENT_ARTICLE.map((r) => r.modele))
+    expect(horsDeLaVersion.at(-1)).toBe(REFUS_ENREGISTREMENT_ARTICLE.find((r) => r.cle === 'reference_prise')?.modele)
+    expect(codesHorsDeLaVersion.slice(0, -1)).toEqual(REFUS_ENREGISTREMENT_ARTICLE.map((r) => r.code))
     for (const [fonction, liste] of [['retirer_article', REFUS_RETRAIT_ARTICLE], ['reprendre_article', REFUS_REPRISE_ARTICLE]] as const) {
       expect(messagesSql(derniereDefinitionSql(fonction)), fonction).toEqual(liste.map((r) => r.modele))
       expect(codesSql(derniereDefinitionSql(fonction)), fonction).toEqual(liste.map((r) => r.code))
@@ -576,10 +591,11 @@ describe('ARTICLES_EXPORTES dit ce que porte l’export', () => {
       expect(texte).toContain(`revoke execute on function public.${fonction} from public, anon;`)
       expect(texte).toContain(`grant execute on function public.${fonction} to authenticated;`)
     }
-    // MEG1-Q1, décidée par le cabinet : l'accès des trois gestes est celui des ventes, avant toute autre chose.
+    // MEG1-Q1, décidée par le cabinet : l'accès des trois gestes est celui des ventes, avant toute autre chose. Le corps s'ouvre
+    // par `$$`, ou par `$function$` depuis que la n° 47 (320) recopie `enregistrer_article` de `pg_get_functiondef`.
     for (const fonction of ['enregistrer_article', 'retirer_article', 'reprendre_article']) {
       expect(derniereDefinitionSql(fonction), fonction)
-        .toMatch(new RegExp(`\\$\\$\\ndeclare[\\s\\S]*?\\nbegin\\n  if not public\\.${PREDICAT_DES_GESTES}\\(p_dossier_id\\) or not exists`))
+        .toMatch(new RegExp(`\\$(?:function)?\\$\\ndeclare[\\s\\S]*?\\nbegin\\n  if not public\\.${PREDICAT_DES_GESTES}\\(p_dossier_id\\) or not exists`))
     }
     // Rien n'y retire quoi que ce soit : `apply_migration` la prend sans demander de confirmation.
     const instructions = texte.split('\n').filter((l) => !l.trimStart().startsWith('--')).join('\n')

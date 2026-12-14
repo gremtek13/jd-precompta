@@ -53,7 +53,8 @@ const faux = vi.hoisted(() => ({
   retenirFacture: false,
   factureEnAttente: [] as (() => void)[],
   drapeau: true,
-  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47, 320), joué par un accesseur : levé dans le module, baissé ici par défaut —
+  // l'état d'avant, gardé éprouvé tant que son code existe —, levé par les cas de la version lue.
   versionLue: false,
 }))
 

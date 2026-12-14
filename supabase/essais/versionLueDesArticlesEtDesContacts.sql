@@ -1,8 +1,8 @@
 -- L'ENREGISTREMENT D'UN ARTICLE OU D'UN CONTACT REFUSÉ QUAND LA FICHE A CHANGÉ DEPUIS SA LECTURE, ÉPROUVÉ EN BASE (VERSART-Q1 (A),
 -- 14/12/2026) — à rejouer par `execute_sql` après toute migration qui touche `enregistrer_article` ou `enregistrer_contact`. La
--- migration, préparée, pas appliquée : supabase/preparees/20261214150000_version_lue_des_articles_et_des_contacts.sql (n° 47 ; son
--- retour : supabase/preparees/retour/) ; ses deux refus sont ceux du module src/lib/versionLueDesFiches.ts, confrontés par
--- src/lib/versionLueDesFiches.test.ts.
+-- migration, appliquée par l'outil le 14/12/2026, en production depuis (320) :
+-- supabase/schema/20261214153014_version_lue_des_articles_et_des_contacts.sql (n° 47 ; son retour : supabase/preparees/retour/) ;
+-- ses deux refus sont ceux du module src/lib/versionLueDesFiches.ts, confrontés par src/lib/versionLueDesFiches.test.ts.
 --
 -- Ce qui se prouve ici :
 --   - LE CATALOGUE : les deux fonctions restent DEFINER, au chemin fixé, que l'anonyme n'exécute pas et qu'un connecté exécute,

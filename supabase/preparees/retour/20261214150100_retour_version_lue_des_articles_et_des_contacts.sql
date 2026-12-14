@@ -1,10 +1,11 @@
--- LE RETOUR DE LA MIGRATION n° 47, `version_lue_des_articles_et_des_contacts` (supabase/preparees/20261214150000_version_lue_des_articles_et_des_contacts.sql ;
--- VERSART-Q1). Par l'outil : il ne retire rien (aucun mot qui retire) ; ses barres obliques inverses sont celles des corps de
--- production, aucune n'ouvre un échappement Unicode. Il rend `enregistrer_article` et `enregistrer_contact` telles que la production
--- les porte le 14/12/2026 (md5 28abb027… et 14869272…) : la clé `version_lue` n'y est plus lue, et une saisie qui la porte encore
--- s'écrit comme si elle ne la portait pas — une fiche changée depuis sa lecture est de nouveau effacée en silence. À jouer APRÈS
--- avoir baissé `VERSION_LUE_DES_FICHES_PREVUE` (src/lib/versionLueDesFiches.ts) et déployé l'écran : levé, l'écran attendrait un
--- refus que la base ne dit plus. Il NE SE JOUE PAS sur des corps que la 47 n'a pas posés (une migration plus récente les a
+-- LE RETOUR DE LA MIGRATION n° 47, `version_lue_des_articles_et_des_contacts` (supabase/schema/20261214153014_version_lue_des_articles_et_des_contacts.sql,
+-- appliquée par l'outil le 14/12/2026, en production depuis, 320 ; VERSART-Q1). Par l'outil : il ne retire rien (aucun mot qui
+-- retire) ; ses barres obliques inverses sont celles des corps de production, aucune n'ouvre un échappement Unicode. Il rend
+-- `enregistrer_article` et `enregistrer_contact` telles que la production les portait avant la 47 (md5 28abb027… et 14869272…) : la
+-- clé `version_lue` n'y est plus lue, et une saisie qui la porte encore s'écrit comme si elle ne la portait pas — une fiche changée
+-- depuis sa lecture est de nouveau effacée en silence. À jouer APRÈS avoir baissé `VERSION_LUE_DES_FICHES_PREVUE`
+-- (src/lib/versionLueDesFiches.ts) et déployé l'écran : levé, l'écran attendrait un refus que la base ne dit plus ; le fichier de
+-- la 47 quitte alors supabase/schema/. Il NE SE JOUE PAS sur des corps que la 47 n'a pas posés (une migration plus récente les a
 -- remplacés) : la garde de tête le refuse, et le retour de celle-là se joue d'abord. Le retour de LM3
 -- (`fiche_liee_au_dossier_du_client`), qui réécrit un `enregistrer_contact` plus ancien, se joue après celui-ci, jamais avant.
 

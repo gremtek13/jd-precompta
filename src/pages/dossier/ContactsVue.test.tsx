@@ -49,7 +49,8 @@ const faux = vi.hoisted(() => ({
   telecharges: [] as { nom: string; contenu: string }[],
   // Le drapeau du code des fiches (EXP58-Q2), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
   codes: false,
-  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué de même.
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47, 320), joué par un accesseur : levé dans le module, baissé ici par défaut —
+  // l'état d'avant, gardé éprouvé tant que son code existe —, levé par les cas de la version lue.
   versionLue: false,
 }))
 
@@ -824,7 +825,8 @@ describe('Clients — « Modifier »', () => {
 })
 
 // VERSART-Q1 (A) : la modification donne la version qu'elle a lue, et la base refuse la fiche changée depuis. Le faux client la
-// juge comme la migration n° 47 (plus haut). Baissé, le drapeau garde la saisie d'hier (les paramètres attendus de « Modifier »).
+// juge comme la migration n° 47, en production depuis 320 (plus haut). Levé dans le module ; baissé, l'état d'avant, le drapeau garde
+// la saisie d'hier (les paramètres attendus de « Modifier »).
 describe('Clients — la version lue (VERSART-Q1, sous `VERSION_LUE_DES_FICHES_PREVUE`)', () => {
   // Quelqu'un d'autre change C3 entre la lecture de la liste et l'enregistrement : son nom, son délai, sa version.
   const changerC3Ailleurs = () => {

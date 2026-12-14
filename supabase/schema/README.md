@@ -1741,3 +1741,35 @@ de retrait), indépendants l'un de l'autre et joués à rebours sur la copie —
 baissé d'abord (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU`), et son fichier quitte l'export. Les
 deux drapeaux sont levés avec ce rangement : l'écran dit le remède adouci, et l'ordre des refus du paiement d'une pièce par la caisse
 porte le refus neuf ; le registre des refus de la base reçoit la phrase « client seul ».
+
+**Par l'outil, `20261214153014_version_lue_des_articles_et_des_contacts` (320, la préparée 47).** Appliquée le 14/12/2026 par
+`apply_migration`, sur l'accord du cabinet (VERSART-migration (A)), sous la ligne d'historique que l'outil date : le fichier, préparé
+sous `20261214150000`, se renomme à cette version ; texte inchangé à l'octet (`d443325316f44675e4243c7ae11314e7`, 31 511 octets :
+l'empreinte du fichier et celle de la ligne d'historique). 320 : les corps d'`enregistrer_article` (`03e8169fd47c17b11ba0141f876afd77`,
+au lieu de `28abb027…`) et d'`enregistrer_contact` (`9564853592223baf08a7f7040fa050c8`, au lieu de `14869272…`), recopiés de
+`pg_get_functiondef` (leurs corps s'ouvrent désormais par `$function$`), et leurs commentaires — une modification qui porte
+`version_lue` ne s'écrit que sur la version de la ligne lue : une autre, une microseconde d'écart comprise, se refuse (22023, « … a
+changé depuis sa lecture : le relire avant de l'enregistrer. ») ; une version qui n'est pas une date, de même (« La version lue … se
+donne par la date de sa dernière modification. ») ; une saisie sans la clé s'écrit comme hier, et `importer_contacts` refuse
+toujours la clé. Ni table, ni colonne, ni policy, aucun droit ouvert ; deux fonctions `security definer`, au chemin fixé, leurs droits
+d'exécution inchangés. Relevés en production le 14/12/2026, en lecture seule, et égaux au dépôt comme à une copie de la copie semée à
+317 portée à 320 par les trois textes de 318, 319 et 320 sous leurs lignes d'historique : la dérive, 320 fichiers et 320 migrations,
+`9df4a93d1ee67abbc0ee8f5af434e95d` ; le socle, 87 instructions, `b37609403224202e902926e05434c95e`, et l'inventaire, 4 253 objets,
+`7c72f8b5692d3f0c68ac5f1444ddf6bb`, inchangés depuis 317 ; `signature.sql`, égal sur ses neuf familles, qui ne change depuis 319 que
+celle des fonctions (527, `55841d21ed8860bcb83a7dfac59bcb55`) ; les deux corps en base, `03e8169f…` et `9564853…`. Sur cette copie,
+`versionLueDesArticlesEtDesContacts` est juste (26 contrôles et 15 mutations sur 15 qui mordent, sa ligne « 00 » disant la
+migration présente, sans EN ATTENTE), comme les sept autres essais que le tableau du banc lui donnait (`articles` 149 et 10 sur 10,
+`contacts` 209 et 15 sur 15, `importContacts` 61 et 12 sur 12, `fichesLieesAuxDossiers` 0 en faute sur 76 étapes, `codesDesClients`
+30 verdicts justes, `devisCitentUnContact` 26 et 2 sur 2, `ventesClient` 83 et 7 sur 7) et les communs (`validationExercice` 250/250, les quatre balayages
+du catalogue 0 en faute) ; `rls.sql` 0 en faute (352 invariants, 1 635 vérifications, 219 mutations sur 219, 9 EN ATTENTE) ; au banc
+du leurre, `versionLueDesArticlesEtDesContacts`, désormais joué en production, et `importContacts`, dont un libellé change, SÛRS. Le
+banc des préparées sur cette copie : 48, 51, 52 et 53 seules justes (seconde application refusée, signature rendue par le retour,
+réapplication) ; la chaîne des treize juste (320 au départ ; au bout, la dérive 333, le socle 102 et l'inventaire 4 738, `rls.sql`
+248 mutations sur 248, 45 essais justes), ses retours à rebours rendant la signature, le socle et l'inventaire de 320. Ni les essais
+ni `rls.sql` n'ont été rejoués en production par ce rangement. Son retour reste dans `supabase/preparees/retour/`, par l'outil (aucune
+instruction de retrait) : joué sur la copie, il rend les deux corps de 319 (`28abb027…`, `14869272…`) et la signature de 319 sur ses
+neuf familles (les fonctions, `e88b2dc7…`), l'essai n'y laissant que sa ligne EN ATTENTE ; il se refuse ensuite par sa garde de tête,
+et la 47 réappliquée rend la signature de 320. Il se joue `VERSION_LUE_DES_FICHES_PREVUE` baissé d'abord et l'écran déployé, avant
+celui de LM3, et son fichier quitte l'export. Le drapeau est levé avec ce rangement : chaque modification d'un article ou d'un
+contact (sa fenêtre, la fiche liée au dossier d'un client, le prix d'un article remis depuis une facture) donne la version qu'elle a
+lue, et l'écran dit le refus sur la fiche relue, dans les deux espaces ; aucune Edge Function n'appelle ces deux fonctions.
