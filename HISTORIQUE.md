@@ -60397,3 +60397,19 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   dit (`PHRASE_DEVISE_SANS_TAUX`) ; un seul passage sur les pièces (`piecesEnDeviseEnFace`), 3 000 mouvements dans le bruit.
 - Questions posées : RAPP3-Q1 (« Tout rapprocher » à sept jours), RAPP3-Q2 (le rejet non repris dans « Valider et rapprocher »),
   IMPORT-FUTUR-PDF, BAL-REPRISE-CENTIME (la balance reprise à 0,01 € près).
+
+### 14/12/2026 — QUATRE RÉPONSES ÉCRITES : L'ARRONDI DE LA 2035, VAL-Q1, EXPCAB-Q1, VOUV-Q3
+
+- 2035-ARRONDI-Q2 (A) : `lib/arrondiFiscal.ts`, règle unique de la 2035, de la 2035-E, des gabarits PDF et de la 2033 — la valeur
+  absolue à l'euro le plus proche, 0,50 compté pour 1, puis le signe (−12,50 donne −13, jamais −0). Source lue : BOI-IR-LIQ-20-20-40,
+  § 50, et la notice 2033-NOT-SD 2026 ; Légifrance a refusé l'article 1657 du CGI, cité par le seul renvoi du BOFiP, non lu. La 2033
+  inchangée sur tout entier de −100 000 à 100 000 centimes. Aucune copie dans les Edge Functions. Non éprouvé : un PDF réel à case
+  négative, `ajusterLesDontArrondis` sur des « dont » négatifs.
+- VAL-Q1 (A) : le code relisait déjà Clôture après un refus (`apresRefus`, verrou relâché après la relecture) ; il manquait la preuve
+  à l'onglet, ajoutée (`ClotureTab.test.tsx`, une mutation qui mord).
+- EXPCAB-Q1 (B) : l'export d'un cabinet retiré (`lib/exportCabinet.ts`, le bouton du super-administrateur, `csvDuModele`), la copie
+  des fichiers le couvrant ; `remplirZipDossier` reste (le pack). Pas d'essai dans un navigateur.
+- VOUV-Q3 (A) : `registreDuCabinet.test.ts` lit une liste fermée d'impératifs tutoyés partout dans les chaînes (verbe à trait d'union
+  et son pronom, « réessaie », « recharge la page »…) ; deux fautes corrigées (`ConnexionBancaireCard`, `SuperPdpModal`), deux
+  exceptions recomptées. Les formes ambiguës (« choisis », « renseigne ») écartées : elles ne remontaient que des indicatifs.
+- N'appellent rien aujourd'hui : VAL-Q2 (B), VERSARTQ1-Q1 et DATE-DEFAUT-Q1 (dans la prochaine migration de leurs fonctions).
