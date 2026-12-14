@@ -4,7 +4,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   CONTRATS, DEFAUTS_CONNUS, EMISSION_AU_JETON_REFUSE, EMISSION_AU_STATUT_ILLISIBLE, EMISSION_AUX_EVENEMENTS_ILLISIBLES,
   EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME, EMISSION_D_UNE_SUPERPDP_LENTE, SYNC_AU_JETON_REFUSE, SYNC_D_UNE_PAGE_TROP_LOURDE,
-  SYNC_D_UNE_SUPERPDP_LENTE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
+  SYNC_D_UNE_SUPERPDP_LENTE, SYNC_D_UNE_PIECE_REFUSEE, SYNC_SANS_REPONSE_DE_LA_BASE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
@@ -1287,6 +1287,27 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'superpdp-sync', quoi: 'un identifiant illisible gardé dans la liste',
     remplacements: [['    const factures = bornees.filter((i) => i !== null && typeof i === "object" && identifiantLisible(i.id))', '    const factures = bornees.filter((i) => i !== null && typeof i === "object")']],
     scenario: 'des identifiants illisibles dans la liste : écartés et comptés, ni adresse ni chemin, la facture 7 seule importée',
+  },
+  // SPDP-Q2 (A), 14/12/2026 : le résumé sous une clé tirée au hasard, sans écrasement, retiré sur un refus rendu seulement.
+  {
+    slug: 'superpdp-sync', quoi: 'le résumé retiré sans réponse de la base',
+    remplacements: [['          if (!refusRenduParLaBase(insertError)) {\n', '          if (false) {\n']],
+    scenario: SYNC_SANS_REPONSE_DE_LA_BASE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'le résumé d’une pièce refusée laissé',
+    remplacements: [['          const laisse = !(await retirerLeResume(admin, path))\n', '          const laisse = false\n']],
+    scenario: SYNC_D_UNE_PIECE_REFUSEE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'le message de la base rendu au refus de la pièce',
+    remplacements: [['la pièce n\'a pas pu être écrite (${code}).', 'la pièce n\'a pas pu être écrite (${insertError.message}).']],
+    scenario: SYNC_D_UNE_PIECE_REFUSEE,
+  },
+  {
+    slug: 'superpdp-sync', quoi: 'le résumé sous la clé fixe d’hier',
+    remplacements: [['        const path = cleDuFichierDepose(dossierId, Date.now(), "text/plain")\n', '        const path = `${dossierId}/superpdp-${item.id}.txt`\n']],
+    scenario: 'une facture reçue : un résumé déposé et une pièce « à valider »',
   },
   {
     slug: 'superpdp-sync', quoi: 'la page suivante demandée après un identifiant illisible',

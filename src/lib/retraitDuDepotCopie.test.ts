@@ -16,7 +16,7 @@ import { diagnosticsSepares, executerModule } from '../test/compilationSeparee'
 //      garde mord-il ?
 
 const MODULE = readFileSync(new URL('./retraitDuDepot.ts', import.meta.url), 'utf8')
-const FONCTIONS = ['receive-email', 'plateforme-agreee'] as const
+const FONCTIONS = ['receive-email', 'plateforme-agreee', 'superpdp-sync'] as const // superpdp-sync : SPDP-Q2 (A), 14/12/2026
 const SOURCES = Object.fromEntries(FONCTIONS.map((f) => [
   f, readFileSync(new URL(`../../supabase/functions/${f}/index.ts`, import.meta.url), 'utf8'),
 ])) as Record<(typeof FONCTIONS)[number], string>
@@ -72,7 +72,7 @@ function lire(m: Copie): unknown[] {
   return rendus
 }
 
-describe('la copie du bloc retraitDuDepot dans receive-email et plateforme-agreee', () => {
+describe('la copie du bloc retraitDuDepot dans receive-email, plateforme-agreee et superpdp-sync', () => {
   let compiles: Record<keyof typeof COMPILES, string[]>
   beforeAll(() => {
     compiles = diagnosticsSepares(COMPILES, {
@@ -111,7 +111,7 @@ describe('la copie du bloc retraitDuDepot dans receive-email et plateforme-agree
     expect(lus.slice(0, ERREURS.length).filter((r) => r === true).length).toBe(6)
   })
 
-  it('les deux fonctions s’en servent : le refus jugé avant tout retrait, le retrait lu, et plus rien de l’ancienne règle', () => {
+  it('les trois fonctions s’en servent : le refus jugé avant tout retrait, le retrait lu, et plus rien de l’ancienne règle', () => {
     const horsBloc = Object.fromEntries(FONCTIONS.map((f) => [f, SOURCES[f].replace(ORIGINE, '')])) as Record<(typeof FONCTIONS)[number], string>
     for (const f of FONCTIONS) {
       for (const nom of ['refusRenduParLaBase', 'nomsRendusRetires', 'cheminsRetires']) {
@@ -129,6 +129,14 @@ describe('la copie du bloc retraitDuDepot dans receive-email et plateforme-agree
     const apresLInsertion = horsBloc['plateforme-agreee'].slice(horsBloc['plateforme-agreee'].indexOf('if (erreurPiece || !piece) {'))
     expect(apresLInsertion.indexOf('if (!refusRenduParLaBase(erreurPiece)) {')).toBeGreaterThan(-1)
     expect(apresLInsertion.indexOf('if (!refusRenduParLaBase(erreurPiece)) {')).toBeLessThan(apresLInsertion.indexOf('retirerDeposes('))
+    // superpdp-sync (SPDP-Q2 (A)) : sans réponse de la base, le résumé reste ; le retrait ne vient qu'après le refus rendu, et
+    // le dépôt n'écrase plus rien.
+    const sync = horsBloc['superpdp-sync'].slice(horsBloc['superpdp-sync'].indexOf('if (insertError) {'))
+    expect(sync.indexOf('if (!refusRenduParLaBase(insertError)) {')).toBeGreaterThan(-1)
+    expect(sync.indexOf('if (!refusRenduParLaBase(insertError)) {')).toBeLessThan(sync.indexOf('retirerLeResume(admin, path)'))
+    expect(horsBloc['superpdp-sync'].match(/retirerLeResume\(/g)?.length).toBe(2)
+    expect(horsBloc['superpdp-sync']).not.toMatch(/upsert: true/)
+    expect(horsBloc['superpdp-sync']).not.toMatch(/insertError\.message|uploadError\.message/)
   })
 
   it('le garde mord : une copie qui tiendrait une coupure pour un refus, ou un retrait sans erreur pour un retrait, se voit', () => {

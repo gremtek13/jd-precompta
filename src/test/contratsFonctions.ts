@@ -6965,7 +6965,7 @@ const septSeuleImportee = (ecartees: number) => (r: Resultat, m: Monde): string[
     fautes.push(`l’écart ne se dit pas : ${r.texte}`)
   }
   const pieces = lignes(m, 'pieces')
-  if (pieces.length !== 1 || pieces[0].superpdp_invoice_id !== 7 || pieces[0].storage_path !== `${D}/superpdp-7.txt`) {
+  if (pieces.length !== 1 || pieces[0].superpdp_invoice_id !== 7 || !new RegExp(`^${D}/\\d+-[0-9a-f]{32}\\.txt$`).test(String(pieces[0].storage_path))) { // SPDP-Q2 : la clé tirée au hasard
     fautes.push(`pièces écrites : ${JSON.stringify(pieces.map((p) => [p.superpdp_invoice_id, p.storage_path]))}`)
   }
   return fautes
@@ -7015,6 +7015,8 @@ function trenteFacturesRecues(m: Monde) {
 }
 export const SYNC_D_UNE_SUPERPDP_LENTE = 'superpdp-sync — Super PDP lente (24 s par réponse, trente factures) : aucun appel après le mur (120 s), trois importées, vingt-sept dites à relancer'
 export const SYNC_AU_JETON_REFUSE = 'superpdp-sync — le jeton refusé : 502 en français, sans la raison anglaise de Super PDP'
+export const SYNC_D_UNE_PIECE_REFUSEE = 'superpdp-sync — une pièce que la base refuse : son résumé retiré, vérifié, le code seul dit (SPDP-Q2)'
+export const SYNC_SANS_REPONSE_DE_LA_BASE = 'superpdp-sync — la base sans réponse à l’écriture de la pièce : le résumé reste, et la réponse le dit (SPDP-Q2)'
 export const SYNC_D_UNE_PAGE_TROP_LOURDE = 'superpdp-sync — une page de la liste au-delà de deux mégaoctets : 502 en français, rien d’importé'
 
 const SUPERPDP_SYNC: ContratFonction = {
@@ -7083,7 +7085,60 @@ const SUPERPDP_SYNC: ContratFonction = {
         ],
         verifier: (r, m) => {
           const piece = lignes(m, 'pieces')[0]
-          return corpsDe(r).importees === 1 && piece?.statut === 'a_valider' && piece.superpdp_invoice_id === 7 ? [] : [r.texte]
+          // SPDP-Q2 (A) : le résumé sous une clé tirée au hasard, jamais `superpdp-7.txt`.
+          const cle = new RegExp(`^${D}/\\d+-[0-9a-f]{32}\\.txt$`)
+          return corpsDe(r).importees === 1 && piece?.statut === 'a_valider' && piece.superpdp_invoice_id === 7
+            && cle.test(String(piece.storage_path)) && m.fichiers.has(`pieces/${piece.storage_path}`) ? [] : [r.texte]
+        },
+      },
+    },
+    // SPDP-Q2 (A), 14/12/2026 : le résumé d'une pièce que la base REFUSE repart, son retrait vérifié ; sans réponse de la base,
+    // il reste (la pièce a pu être écrite). Ni le message de la base ni celui du stockage dans la réponse : le code seul.
+    {
+      nom: SYNC_D_UNE_PIECE_REFUSEE,
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m)
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '23505', message: messageQuiCite(m, 'duplicate key value violates unique constraint') } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [...DEPENSES_DE_LA_FACTURE_7, 'stockage remove pieces'],
+        verifier: (r, m) => {
+          const erreurs = (corpsDe(r).erreurs ?? []) as string[]
+          const deposes = [...m.fichiers.keys()].filter((f) => f.startsWith(`pieces/${D}/`))
+          return corpsDe(r).importees === 0 && deposes.length === 0 && erreurs.some((e) => /^Facture 7 : la pièce n'a pas pu être écrite \(23505\)\.$/.test(e))
+            ? [] : [r.texte]
+        },
+      },
+    },
+    {
+      nom: 'superpdp-sync — le retrait du résumé d’une pièce refusée sans effet : dit, le fichier compté au journal',
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m); m.retraitsSansEffet = true
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { code: '42501', message: 'refusé' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: [...DEPENSES_DE_LA_FACTURE_7, 'stockage remove pieces'],
+        verifier: (r) => (((corpsDe(r).erreurs ?? []) as string[]).some((e) => e.includes('(42501). Son document n\'a pas pu être retiré')) ? [] : [r.texte]),
+      },
+    },
+    {
+      nom: SYNC_SANS_REPONSE_DE_LA_BASE,
+      preparer: (m) => {
+        identifiantsSuperPdp(m); superPdp(m)
+        m.pannes.push({ table: 'pieces', operation: 'insert', erreur: { message: 'TypeError: fetch failed', code: '' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: { dossierId: D } }),
+      attendu: {
+        statut: 200,
+        depenses: DEPENSES_DE_LA_FACTURE_7,
+        verifier: (r, m) => {
+          const deposes = [...m.fichiers.keys()].filter((f) => f.startsWith(`pieces/${D}/`))
+          return deposes.length === 1 && ((corpsDe(r).erreurs ?? []) as string[]).some((e) => e.includes('la base n\'a pas répondu'))
+            && !r.texte.includes('fetch failed') ? [] : [r.texte]
         },
       },
     },
