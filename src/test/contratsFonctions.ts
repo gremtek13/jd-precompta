@@ -7,6 +7,7 @@ import { refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import { REFUS_ACCES_CLIENT } from '../lib/dossierDuCabinet'
 import { REFUS_D_UN_COMPTE_D_EQUIPE } from '../lib/accesClientHorsDeLEquipe'
 import { phraseDeLEntreeAConfirmer } from '../lib/accesRetiresALEntreeDansLEquipe'
+import { EN_TETE_DU_DOSSIER_DE_LA_RECEPTION } from '../lib/pagesLuesALaReception'
 import { SIRET_VENDEUR_RECU, messageRecu } from './cdarRecu'
 import { facture as factureEnBase, ligne as ligneDeFacture } from './facturesCii'
 import { QUI_PEUT_QUOI_ATTENDU, type DroitExigeAttendu } from './quiPeutQuoi'
@@ -687,9 +688,12 @@ const EXTRACT_PIECE: ContratFonction = {
       },
     },
     {
+      // L'appel de receive-email nomme son dossier (EXTRACT-PAGES-Q1, `pages_lues_a_la_reception`, en production, 322) :
+      // constante levée, une lecture par la clé secrète qui ne le nomme pas est refusée en 400 avant Textract
+      // (edgePagesLuesALaReception.test.ts) ; baissée, l'en-tête est ignoré, et ce scénario vaut dans les deux états.
       nom: 'un PDF numérisé d’un bordereau (lu par la clé secrète de receive-email) : S3 et Textract, le fichier retiré de S3, aucun modèle',
       preparer: (m) => lecture(m, { bordereau: true }),
-      requete: (s) => requeteDe(s, { corpsBrut: PDF, apikey: CLE_SECRETE }),
+      requete: (s) => requeteDe(s, { corpsBrut: PDF, apikey: CLE_SECRETE, entetes: { [EN_TETE_DU_DOSSIER_DE_LA_RECEPTION]: D } }),
       attendu: {
         statut: 422, refusEnFrancais: true,
         depenses: ['AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject'],
@@ -7644,7 +7648,11 @@ const resendQuiEnvoie = (m: Monde) => { m.resend.envoyer = () => ({ data: { id: 
 
 /**
  * Le plafond d'un accès client (trente e-mails par dossier et par jour de PARIS) : l'horloge de la fonction posée à
- * `maintenant`, et `nombre` e-mails déjà journalisés à l'instant `envoyes`, dans `dossier`.
+ * `maintenant`, et `nombre` e-mails déjà journalisés à l'instant `envoyes`, dans `dossier`. Le compteur des envois du jour
+ * (`envois_du_jour`, MAIL-PLAFOND-Q1, en production depuis le 14/12/2026, 321) les porte aussi quand ils sont partis le jour de
+ * Paris de `maintenant` — la base compte par jour de Paris, et ceux de la veille n'y sont plus (l'essai
+ * envoisReservesEtIssueInconnue.sql éprouve ce jour) : send-email servie, la constante levée, lit le compteur ; baissée (l'état
+ * d'avant, edgeEnvoisReserves.test.ts), le journal. Le même scénario tient dans les deux états.
  */
 function dejaEnvoyes(nombre: number, envoyes: string, maintenant: string, dossier: string = D) {
   return (m: Monde) => {
@@ -7653,6 +7661,8 @@ function dejaEnvoyes(nombre: number, envoyes: string, maintenant: string, dossie
       id: identifiantGenere(), dossier_id: dossier, type: i % 2 === 0 ? 'facture' : 'relance_pieces', destinataire: 'acheteur@exemple.invalid',
       objet: 'Envoi fictif', facture_id: null, resend_id: null, envoye_par: PERSONNES.chef.id, created_at: envoyes,
     }))
+    const jourDeParis = (instant: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(instant))
+    if (nombre > 0 && jourDeParis(envoyes) === jourDeParis(maintenant)) m.envoisDuJour[dossier] = nombre
   }
 }
 
@@ -8441,11 +8451,13 @@ export const SCENARIOS_RELANCES_DE_DEMANDES: readonly Scenario[] = [
     requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE_DEMANDE }),
     attendu: { statut: 200, depenses: ENVOI_RELANCE_DEMANDE_INSCRITE, verifier: relanceDeDemandeInscrite },
   },
+  // Le compte du jour, sous MAIL-PLAFOND-Q1 levée (en production, 321) : le compteur des envois, illisible sous son code. La
+  // forme d'avant (le journal des envois en panne, la constante baissée) : SCENARIOS_DES_ENVOIS_AVANT_LEUR_RESERVATION.
   relanceDeDemandeRefusee(`${RELANCE_DEMANDE_AU_PLAFOND} : le compte du jour illisible, 503, rien d’envoyé`, 503, (m) => {
     demandeOuverte(m)
-    m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
-  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (délai dépassé) : la relance ' +
-    'n\'est pas partie. Réessayez dans un instant.'),
+    m.pannes.push({ rpc: 'reserver_un_envoi', erreur: { message: 'délai dépassé', code: '57014' } })
+  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (compteur des envois illisible, ' +
+    '57014) : la relance n\'est pas partie. Réessayez dans un instant.'),
   {
     nom: 'relance de demande — l’inscription refusée après l’envoi : 200, relanceInscrite à faux, rien de recopié au journal',
     preparer: (m) => {
@@ -8589,35 +8601,49 @@ const SCENARIOS_DES_ENVOIS_DU_CLIENT: readonly Scenario[] = [
     attendu: { statut: 200, depenses: ENVOI_JOURNALISE },
   },
 ]
+// MAIL-ISSUE-Q1 (A), en production depuis le 14/12/2026 (321) : sous la constante levée, l'envoi dont l'issue n'est pas connue
+// s'écrit au journal des envois, sans identifiant de Resend, `issue_inconnue` vraie, sa réservation restant comptée (le cabinet
+// le retrouve, et il compte dans le plafond du jour) ; la réponse le dit. Les formes d'avant (rien de journalisé, la constante
+// baissée) : SCENARIOS_DES_ENVOIS_AVANT_LEUR_RESERVATION.
+const ISSUE_INCONNUE_NOTEE = /l'issue de l'envoi n'est pas connue\. Il est noté comme tel au journal des envois/
+const ENVOI_A_L_ISSUE_INCONNUE = ['Resend envoyer', 'écriture insert emails_envoyes']
+const issueInconnueNotee = (r: Resultat, m: Monde): string[] => {
+  const notes = lignes(m, 'emails_envoyes')
+  return [
+    ...(ISSUE_INCONNUE_NOTEE.test(String(corpsDe(r).error)) ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+    ...(/^Échec/.test(String(corpsDe(r).error)) ? ['une issue inconnue dite « Échec »'] : []),
+    ...(notes.length === 1 && notes[0].resend_id === null && notes[0].issue_inconnue === true
+      ? [] : ['l’envoi à l’issue inconnue n’est pas noté comme tel au journal des envois']),
+    ...((m.envoisDuJour[D] ?? 0) === 1 ? [] : ['la réservation de l’envoi n’est pas restée comptée']),
+  ]
+}
+const resendSansReponseLisible = resendQuiRend(() => ({
+  data: null, error: { name: 'application_error', statusCode: null, message: 'Unable to fetch data. The request could not be resolved.' },
+}))
+const resendEnErreurInterne = resendQuiRend(() => ({ data: null, error: { name: 'internal_server_error', statusCode: 500, message: 'Internal server error' } }))
+const resendQuiLeve = resendQuiRend(() => { throw new Error(`connexion perdue vers ${ADRESSE_CITEE_PAR_LA_BASE}`) })
+const exceptionHorsDuJournal = (_r: Resultat, m: Monde): string[] =>
+  m.journaux.some((j) => j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE)) ? ['le message de l’exception recopié au journal'] : []
 const SCENARIOS_DE_L_ISSUE_DE_L_ENVOI: readonly Scenario[] = [
   {
-    nom: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
-    preparer: (m) => {
-      factureValidee(m)
-      resendQuiRend(() => ({ data: null, error: { name: 'application_error', statusCode: null, message: 'Unable to fetch data. The request could not be resolved.' } }))(m)
-    },
+    nom: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
+    preparer: (m) => { factureValidee(m); resendSansReponseLisible(m) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
-    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ENVOI_A_L_ISSUE_INCONNUE, verifier: issueInconnueNotee },
   },
   {
-    nom: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé',
-    preparer: (m) => {
-      factureValidee(m)
-      resendQuiRend(() => ({ data: null, error: { name: 'internal_server_error', statusCode: 500, message: 'Internal server error' } }))(m)
-    },
+    nom: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
+    preparer: (m) => { factureValidee(m); resendEnErreurInterne(m) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
-    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ENVOI_A_L_ISSUE_INCONNUE, verifier: issueInconnueNotee },
   },
   {
-    nom: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé',
-    preparer: (m) => { factureValidee(m); resendQuiRend(() => { throw new Error(`connexion perdue vers ${ADRESSE_CITEE_PAR_LA_BASE}`) })(m) },
+    nom: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
+    preparer: (m) => { factureValidee(m); resendQuiLeve(m) },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: {
-      statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'],
-      verifier: (r, m) => [
-        ...issueInconnueDite(r, m),
-        ...(m.journaux.some((j) => j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE)) ? ['le message de l’exception recopié au journal'] : []),
-      ],
+      statut: 502, refusEnFrancais: true, depenses: ENVOI_A_L_ISSUE_INCONNUE,
+      verifier: (r, m) => [...issueInconnueNotee(r, m), ...exceptionHorsDuJournal(r, m)],
     },
   },
   {
@@ -8657,6 +8683,50 @@ const SCENARIOS_DE_L_ISSUE_DE_L_ENVOI: readonly Scenario[] = [
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: journalSansMessage('57014') },
+  },
+]
+
+// L'ÉTAT D'AVANT LA RÉSERVATION DES ENVOIS (MAIL-PLAFOND-Q1, MAIL-ISSUE-Q1) : send-email, la constante `ENVOIS_RESERVES_EN_BASE`
+// baissée en mémoire (`envoisReservesBaissees`), éprouvée tant que son code existe — c'est celle du retour de la migration. Le
+// compte du jour s'y lit au journal des envois (illisible, le message de l'erreur), et une issue inconnue ne s'y écrit pas. Ces
+// cinq formes, sous leurs noms d'hier, ne tiennent que baissée ; la source servie, levée, joue leurs formes du contrat
+// (edgeEnvoisReserves.test.ts confronte les unes et les autres aux deux états).
+const AVANT_LA_RESERVATION = ' — avant la réservation (constante baissée)'
+export const SCENARIOS_DES_ENVOIS_AVANT_LEUR_RESERVATION: readonly Scenario[] = [
+  {
+    nom: `le compte du jour illisible : 503 qui le dit, rien d’envoyé${AVANT_LA_RESERVATION}`,
+    preparer: (m) => {
+      factureAEnvoyer(m); accesDuClient({ ventes: true })(m)
+      m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: ENVOI_FACTURE }),
+    attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
+  },
+  relanceDeDemandeRefusee(`${RELANCE_DEMANDE_AU_PLAFOND} : le compte du jour illisible, 503, rien d’envoyé${AVANT_LA_RESERVATION}`, 503, (m) => {
+    demandeOuverte(m)
+    m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
+  }, RELANCE_DEMANDE, 'Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (délai dépassé) : la relance ' +
+    'n\'est pas partie. Réessayez dans un instant.'),
+  {
+    nom: `Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé${AVANT_LA_RESERVATION}`,
+    preparer: (m) => { factureValidee(m); resendSansReponseLisible(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+  },
+  {
+    nom: `Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé${AVANT_LA_RESERVATION}`,
+    preparer: (m) => { factureValidee(m); resendEnErreurInterne(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: { statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'], verifier: issueInconnueDite },
+  },
+  {
+    nom: `le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé${AVANT_LA_RESERVATION}`,
+    preparer: (m) => { factureValidee(m); resendQuiLeve(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
+    attendu: {
+      statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'],
+      verifier: (r, m) => [...issueInconnueDite(r, m), ...exceptionHorsDuJournal(r, m)],
+    },
   },
 ]
 
@@ -8766,7 +8836,9 @@ const SEND_EMAIL: ContratFonction = {
         verifier: (r, m) => [
           ...devisJournalise(r, m), ...corpsDuDevisEnvoye(r, m),
           ...(lignes(m, 'emails_envoyes').filter((e) => e.envoye_par === PERSONNES.client.id && e.type === 'devis').length === 1 ? [] : ['envoi non journalisé au nom du client']),
-          ...(m.journal.some((e) => e.genre === 'lecture' && e.table === 'emails_envoyes') ? [] : ['le plafond du client n’a pas été compté']),
+          // Le compte du plafond : la réservation au compteur (la constante levée, servie), ou la lecture du journal (baissée).
+          ...(m.journal.some((e) => (e.genre === 'rpc' && e.nom === 'reserver_un_envoi') || (e.genre === 'lecture' && e.table === 'emails_envoyes'))
+            ? [] : ['le plafond du client n’a pas été compté']),
         ],
       },
     },
@@ -8879,14 +8951,24 @@ const SEND_EMAIL: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'client', corps: ENVOI_FACTURE }),
       attendu: { statut: 200, depenses: ENVOI_JOURNALISE },
     },
+    // Le compte du jour, sous MAIL-PLAFOND-Q1 levée (en production depuis le 14/12/2026, 321) : le compteur des envois, que la
+    // réservation tient ; illisible, 503 sous son code, jamais le message de la base. La forme d'avant (le journal des envois en
+    // panne, la constante baissée) : SCENARIOS_DES_ENVOIS_AVANT_LEUR_RESERVATION.
     {
       nom: 'le compte du jour illisible : 503 qui le dit, rien d’envoyé',
       preparer: (m) => {
         factureAEnvoyer(m); accesDuClient({ ventes: true })(m)
-        m.pannes.push({ table: 'emails_envoyes', operation: 'select', erreur: { message: 'délai dépassé' } })
+        m.pannes.push({ rpc: 'reserver_un_envoi', erreur: { message: `délai dépassé pour ${ADRESSE_CITEE_PAR_LA_BASE}`, code: '57014' } })
       },
       requete: (s) => requeteDe(s, { personne: 'client', corps: ENVOI_FACTURE }),
-      attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true },
+      attendu: {
+        statut: 503, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r) => [
+          ...(String(corpsDe(r).error).startsWith('Les e-mails envoyés aujourd\'hui pour ce dossier n\'ont pas pu être comptés (compteur des envois illisible, 57014)')
+            ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+          ...(r.texte.includes(ADRESSE_CITEE_PAR_LA_BASE) ? ['le message de la base à l’écran'] : []),
+        ],
+      },
     },
     {
       nom: 'un message personnel reçu en nombre : 400, rien d’envoyé',

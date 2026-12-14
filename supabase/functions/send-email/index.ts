@@ -252,8 +252,9 @@ function jourDeParis(ms: number): { debut: string; fin: string } {
 }
 // ── FIN JOUR DE PARIS ────────────────────────────────────────────────────────────────────────────────────────────────
 
-// ── LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 51, `envois_reserves_et_issue_inconnue`) ──
-// BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/envoisReserves.ts, que envoisReserves.test.ts confronte).
+// ── LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; `envois_reserves_et_issue_inconnue`, en production, 321) ──
+// LEVÉE avec le rangement de la migration dans l'export (son jumeau : src/lib/envoisReserves.ts, que envoisReserves.test.ts
+// confronte) ; baissée, la fonction lit le plafond au journal, comme avant (l'état du retour, rebaissée et redéployée d'abord).
 // Levée, chaque envoi se RÉSERVE avant Resend par `reserver_un_envoi` : la ligne du jour du dossier se verrouille, et deux envois
 // lancés ensemble ne passent jamais tous deux au-delà du plafond — la lecture d'hier les laissait le dépasser. Le plafond de trente
 // pour un accès client et pour la relance d'une demande, la réservation tenant lieu du compte que le bloc du plafond lit
@@ -261,7 +262,7 @@ function jourDeParis(ms: number): { debut: string; fin: string } {
 // mieux (un compteur qui ne répond pas ne retient pas son envoi). Un refus certain de Resend REND la réservation ; un envoi dont
 // l'issue n'est pas connue la garde et s'écrit au journal, `issue_inconnue` vraie, sans identifiant de Resend : il compte, et le
 // cabinet le retrouve (MAIL-ISSUE-Q1). edgeEnvoisReserves.test.ts joue la fonction, la constante baissée et levée.
-const ENVOIS_RESERVES_EN_BASE = false
+const ENVOIS_RESERVES_EN_BASE = true
 
 const ISSUE_DE_L_ENVOI_INCONNUE_NOTEE =
   "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue. Il est noté comme tel au journal des envois, " +
@@ -1501,7 +1502,7 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante baissée) : le reste du cabinet se compte aussi, sans plafond ; la ligne que le
+  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante levée) : le reste du cabinet se compte aussi, sans plafond ; la ligne que le
   // journal recevrait, prête pour un envoi dont l'issue ne serait pas connue (celle d'une relance de demande, sans sa relance).
   if (ENVOIS_RESERVES_EN_BASE && lus.droits.cabinet && !relanceDeDemande) await compteDeLaReservation(admin, dossierId, null, reservation)
   const ligneDeLEnvoi: Record<string, unknown> = relanceDeDemande
@@ -1527,7 +1528,7 @@ Deno.serve(async (req: Request) => {
     return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
   }
   const { data: sent, error: sendError } = envoi
-  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante baissée) : un refus certain rend la réservation ; une issue inconnue se note.
+  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante levée) : un refus certain rend la réservation ; une issue inconnue se note.
   if (ENVOIS_RESERVES_EN_BASE && sendError) {
     if (envoiRefuseParResend(sendError)) await rendreLEnvoi(admin, dossierId, reservation)
     else {

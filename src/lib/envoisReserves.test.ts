@@ -5,9 +5,10 @@ import {
   TABLE_DES_ENVOIS_DU_JOUR,
 } from './envoisReserves'
 
-// LE MODULE DE MAIL-PLAFOND-Q1 ET DE MAIL-ISSUE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 51), À SON RETOUR, À SES ESSAIS ET À
-// LA CONSTANTE DE SEND-EMAIL. Les essais de la base (envoisReservesEtIssueInconnue.sql, le bloc ER de rls.sql, le contrôle 141 de
-// validationExercice.sql) se jouent sur une base ; le HTTP de la fonction, dans edgeEnvoisReserves.test.ts.
+// LE MODULE DE MAIL-PLAFOND-Q1 ET DE MAIL-ISSUE-Q1, CONFRONTÉ À SA MIGRATION (la préparée 51, en production depuis le 14/12/2026,
+// 321, rangée dans l'export), À SON RETOUR, À SES ESSAIS ET À LA CONSTANTE DE SEND-EMAIL. Les essais de la base
+// (envoisReservesEtIssueInconnue.sql, le bloc ER de rls.sql, le contrôle 141 de validationExercice.sql) se jouent sur une base ; le
+// HTTP de la fonction, dans edgeEnvoisReserves.test.ts. La migration se lit où elle est : l'export, ou les préparées au retour.
 
 const lire = (chemin: string) => readFileSync(new URL(`../../${chemin}`, import.meta.url), 'utf8')
 const NOM = '_envois_reserves_et_issue_inconnue.sql'

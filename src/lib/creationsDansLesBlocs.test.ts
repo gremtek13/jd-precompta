@@ -354,7 +354,8 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // NDFREF et B6a préparées ; puis 23 : la garde de tête de PC6 (294, collée le 04/12/2026) rangée dans l'export. La garde de
     // tête de B6a (296, collée) rangée à son tour : le plancher reste à 23, les préparées du 04 et du 05/12/2026 l'excédant.
     // Puis 21 : les blocs des quatre migrations de la sortie d'un bien (26, 30, 33, 34) rangés dans l'export avec leur
-    // application, les préparées qui l'excédaient rangées avant elles (302 à 311).
+    // application, les préparées qui l'excédaient rangées avant elles (302 à 311). Le 14/12/2026, 25 après le rangement des
+    // préparées 51 et 53 dans l'export (321, 322) : le plancher reste à 21.
     expect(releve(PREPAREES).blocs).toBeGreaterThanOrEqual(21)
   })
 

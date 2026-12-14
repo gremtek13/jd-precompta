@@ -3,7 +3,9 @@ import {
   CONTRATS, SCENARIOS_RELANCES_DE_DEMANDES, SCENARIO_RELANCE_DE_DEMANDE_AVANT_SA_MIGRATION, jugerScenario,
   type ContratFonction, type Contexte,
 } from '../test/contratsFonctions'
-import { RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES, muter, prechauffer, relancesDeDemandesBaissees, sourceDe } from '../test/fonctionsEdge'
+import {
+  RELANCES_DE_DEMANDES_BAISSEES, RELANCES_DE_DEMANDES_LEVEES, envoisReservesBaissees, muter, prechauffer, relancesDeDemandesBaissees, sourceDe,
+} from '../test/fonctionsEdge'
 import { RELANCE_DES_DEMANDES_PAR_EMAIL_PREVUE } from './documentsEtDemandes'
 
 // LA RELANCE D'UNE DEMANDE DU CABINET PAR E-MAIL, LES APPELS HTTP (étape B3b, ligne 51.5). `send-email` n'admet le modèle
@@ -131,8 +133,13 @@ describe('les juges voient ce qu’ils gardent', () => {
       .not.toEqual([])
   })
 
+  // Le compte au journal des envois ne vit plus que sous la constante ENVOIS_RESERVES_EN_BASE baissée (l'état d'avant, celui du
+  // retour de `envois_reserves_et_issue_inconnue`, en production, 321) : levée, le jour est celui de la base, que l'essai
+  // envoisReservesEtIssueInconnue.sql éprouve. Le défaut se plante donc dans cet état d'avant, encore éprouvé.
   it('le compte qui oublie le jour de Paris : la relance du lendemain à Paris se refuse, son scénario tombe', async () => {
-    const mutee = muter(levee(), [['.eq("dossier_id", dossierId).gte("created_at", jour.debut).lt("created_at", jour.fin)', '.eq("dossier_id", dossierId)']])
+    const mutee = muter(envoisReservesBaissees(levee()), [['.eq("dossier_id", dossierId).gte("created_at", jour.debut).lt("created_at", jour.fin)', '.eq("dossier_id", dossierId)']])
+    expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : trente e-mails partis la veille/), contexte, envoisReservesBaissees(levee())))
+      .toEqual([])
     expect(await jugerScenario(contrat, scenario(/^relance de demande — le plafond commun du dossier : trente e-mails partis la veille/), contexte, mutee))
       .not.toEqual([])
   })

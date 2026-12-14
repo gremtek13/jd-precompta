@@ -63,6 +63,12 @@ Sont dans le même cas, relevés le 28/11/2026 dans l'export : les compteurs de 
 (`lots_teletransmission_importes`, `cles_des_lots_teletransmission`). Le manifeste de chaque sauvegarde le dit (« hors
 périmètre », `src/lib/restaurationInterrompue.ts`), et l'écran de la restauration aussi. Ce qui est au CABINET et non au
 dossier n'y est pas non plus (§4, étape 4), dont la désignation du dossier du cabinet (`cabinets.dossier_du_cabinet`).
+Ni les deux compteurs du jour des Edge Functions, en base depuis le 14/12/2026 (321 et 322) : `envois_du_jour` (les e-mails
+envoyés par dossier et par jour de Paris, MAIL-PLAFOND-Q1) et `pages_du_jour` (les pages lues pour la réception par e-mail,
+EXTRACT-PAGES-Q1), écrits par `send-email` et `extract-piece` seules, sous la clé du service, hors de l'export d'un dossier. Un
+dossier restauré repart sans eux : le jour de sa restauration, un accès client peut encore envoyer jusqu'à trente e-mails, et la
+réception lire jusqu'à 10 000 pages, comme si rien n'était parti ce jour-là ; le lendemain, tout est comme avant. Rien à refaire
+à la main.
 
 Il se range comme on rangerait un dossier papier de ces mêmes clients. Jamais dans un dépôt Git,
 jamais en pièce jointe d'un courriel ordinaire, jamais sur un service de partage grand public.

@@ -127,15 +127,16 @@ function orientationDe(classification: ClassificationDocument): Orientation {
   return { destination: "documents", categorie: classification }
 }
 
-// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 53, `pages_lues_a_la_reception`) ──
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; `pages_lues_a_la_reception`, en production, 322) ──
 // extract-piece compte, pour la seule clé secrète, les PAGES que Textract lit pour un dossier dans le jour de Paris, sous un
 // plafond (son bloc du même nom) : il lui faut le dossier de la pièce jointe, que cet en-tête lui dit. Au plafond, elle rend 429
 // sans rien lire, et la pièce jointe se dépose sans lecture, comme toute lecture refusée (« extract-piece a répondu … » au
-// journal) ; le plafond des documents (RECEP-Q1) reste. La constante, BAISSÉE jusqu'à ce que la migration soit en base, et son
-// jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut
-// égaux). Baissée : l'appel d'hier, sans l'en-tête. Levée, cette fonction se déploie AVANT extract-piece : l'en-tête ne gêne
-// pas une extract-piece qui ne le lit pas encore, quand une extract-piece levée refuse une lecture qui ne dit pas son dossier.
-const PAGES_LUES_A_LA_RECEPTION_EN_BASE = false
+// journal) ; le plafond des documents (RECEP-Q1) reste. La constante, LEVÉE avec le rangement de la migration dans l'export, et
+// son jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut
+// égaux). Baissée (l'état d'avant, et celui du retour) : l'appel d'hier, sans l'en-tête. Levée, cette fonction se déploie AVANT
+// extract-piece : l'en-tête ne gêne pas une extract-piece qui ne le lit pas encore, quand une extract-piece levée refuse une lecture
+// qui ne dit pas son dossier ; au retour, extract-piece se rebaisse d'abord, puis celle-ci.
+const PAGES_LUES_A_LA_RECEPTION_EN_BASE = true
 const EN_TETE_DU_DOSSIER_DE_LA_RECEPTION = "x-dossier-reception"
 
 /** Les en-têtes de l'appel à extract-piece : la clé secrète en `apikey`, jamais en porteur, et, levée, le dossier. */
