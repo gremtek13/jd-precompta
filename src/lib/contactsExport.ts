@@ -95,14 +95,21 @@ export function nomFichierDeLaFiche(nom: string, aujourdHui: string): string {
  * celle d'un « contact », et « le client » est le titulaire du dossier, comme dans la fenêtre de l'import : jamais deux
  * personnes sous le même mot dans une phrase.
  */
+//
+// CSV-FICHE-Q1 (A), réponse du cabinet du 14/12/2026 : la fiche reste FIDÈLE (un nom qui commence par « = » part tel quel et
+// revient tel quel à l'import), jamais neutralisée comme les états qu'un tableur ouvre (lib/csvPourTableur.ts, CWE-1236) ; la
+// phrase dit, avant le clic, qu'elle est faite pour l'import, pas pour un tableur.
+export const FICHE_POUR_L_IMPORT = 'Le fichier est fait pour être relu par l’import des clients, pas pour un tableur : il garde '
+  + 'chaque champ tel quel, et un tableur pourrait lire comme une formule un champ qui commence par « = », « + », « - » ou « @ ».'
+
 export function phraseDeLExportDeLaFiche(espace: EspaceVentes): string {
   return espace === 'client'
     ? '« Exporter la fiche » télécharge toute la fiche d’un de tes clients, observations comprises, dans un fichier CSV, pour répondre '
       + 'à la personne qui te demande ce que tu gardes sur elle (RGPD, art. 15 et 20). Tes factures qui la nomment gardent leur '
-      + 'copie et n’y sont pas.'
+      + `copie et n’y sont pas. ${FICHE_POUR_L_IMPORT}`
     : '« Exporter la fiche » télécharge toute la fiche d’un contact, observations comprises, dans un fichier CSV, pour que le '
       + 'client réponde à la personne qui lui demande ce qu’il garde sur elle (RGPD, art. 15 et 20). Les factures qui la nomment '
-      + 'gardent leur copie et n’y sont pas.'
+      + `gardent leur copie et n’y sont pas. ${FICHE_POUR_L_IMPORT}`
 }
 
 /** Ce que la vue dit après l'export : le nom du client et celui du fichier, pour le retrouver dans les téléchargements. */
