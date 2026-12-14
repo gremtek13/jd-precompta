@@ -96,6 +96,8 @@ const faux = vi.hoisted(() => ({
   reponses: {} as Record<string, { data: unknown; error: { message: string } | null }>,
   // Ce que la base garde d'une validation acceptée : la ligne de l'exercice, avec la 2035 qu'elle a reçue.
   apresValidation: null as Record<string, unknown> | null,
+  // Ce que la base a changé pendant que l'écran regardait, révélé par son refus (VAL-Q1 (A)) : joué quand `valider_exercice` refuse.
+  apresRefus: null as (() => void) | null,
   // Et l'ouverture de l'exercice suivant qu'elle écrit dans le même geste (ligne 34) : les soldes reportés.
   apresValidationReportes: [] as Record<string, unknown>[],
   // Le serveur cesse de rendre cette table au-delà de la position donnée, tout en continuant
@@ -157,6 +159,7 @@ vi.mock('../../lib/supabase', async () => {
           faux.parTable.exercices_valides = [...(faux.parTable.exercices_valides ?? []), { ...faux.apresValidation, declaration: params.p_declaration }]
           faux.parTable.soldes_reportes = [...(faux.parTable.soldes_reportes ?? []), ...faux.apresValidationReportes]
         }
+        if (nom === 'valider_exercice' && reponse.error !== null && faux.apresRefus) faux.apresRefus()
         return Promise.resolve(reponse)
       },
       from: (table: string) => {
@@ -2632,6 +2635,7 @@ describe('ClotureTab — valider l’exercice', () => {
     faux.remplies = []
     faux.entetes = []
     faux.apresValidation = null
+    faux.apresRefus = null
     faux.apresValidationReportes = []
     relirePage.mockClear()
   }
@@ -2958,6 +2962,27 @@ describe('ClotureTab — valider l’exercice', () => {
     const apres = await carte()
     await act(async () => { fireEvent.click(apres.getByRole('button', { name: 'Valider l’exercice 2025' })) })
     expect(faux.appels.filter((a) => a.nom === 'valider_exercice')).toHaveLength(2)
+  })
+
+  // VAL-Q1 (A) : un refus de la base prouve que les préalables affichés sont périmés. L'écran relit ses données avant de relâcher
+  // son verrou, et la carte montre les préalables D'APRÈS, sous le message du refus.
+  it('relit ses données après un refus de la base : les préalables affichés sont ceux d’après, le message reste dit', async () => {
+    poserTenu()
+    const MOUVEMENT = { ...PAIEMENT, id: 'l2', statut: 'non_rapprochee', piece_id: null, date: '2025-06-01', montant: -40 }
+    faux.apresRefus = () => { faux.parTable.lignes_bancaires = [PAIEMENT, MOUVEMENT] }
+    faux.reponses.valider_exercice = { data: null, error: { message: "L'exercice 2025 n'a pas pu être validé : un mouvement attend son classement." } }
+    confirmer(true)
+    monterAvec()
+    const c = await carte()
+    expect(c.queryByText(/porte des mouvements bancaires à traiter/)).toBeNull()
+    const lecturesAvant = relirePage.mock.calls.length
+    await act(async () => { fireEvent.click(c.getByRole('button', { name: 'Valider l’exercice 2025' })) })
+    expect(await screen.findByText(/un mouvement attend son classement/)).toBeTruthy()
+    const apres = await carte()
+    await within(apres.getByText('Avant de valider').closest('.card') as HTMLElement).findByText(/L'exercice 2025 porte des mouvements bancaires à traiter/)
+    expect((apres.getByRole('button', { name: 'Valider l’exercice 2025' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(relirePage.mock.calls.length).toBeGreaterThan(lecturesAvant)
+    expect(faux.appels.filter((a) => a.nom === 'valider_exercice')).toHaveLength(1)
   })
 
   it('ne propose le geste qu’au chef du cabinet', async () => {
