@@ -546,10 +546,15 @@ Deno.serve(async (req: Request) => {
         const tiers = estAchat ? inv.seller?.name : inv.buyer?.name
         const texte = resumeTexteFacture(inv, item.id, item.direction)
         const nomFichier = `Facture Super PDP ${inv.number || item.id} - ${tiers ?? "tiers inconnu"}.txt`
-        const path = `${dossierId}/superpdp-${item.id}.txt`
-        const { error: uploadError } = await admin.storage.from("pieces").upload(path, new Blob([texte], { type: "text/plain" }), { upsert: true })
+        // LA CLÉ DU RÉSUMÉ EST TIRÉE AU HASARD, SANS ÉCRASEMENT (SPDP-Q2 (A), 14/12/2026) : sous la clé fixe
+        // `<dossier>/superpdp-<id>.txt`, déposée en écrasant, deux synchronisations concurrentes écrivaient le même objet, et
+        // retirer le fichier d'une pièce refusée aurait pu effacer celui de l'autre. La clé de tout dépôt (le bloc
+        // cleDuFichier, PATIENT-Q2), jamais un objet existant remplacé.
+        const path = cleDuFichierDepose(dossierId, Date.now(), "text/plain")
+        const { error: uploadError } = await admin.storage.from("pieces").upload(path, new Blob([texte], { type: "text/plain" }), { upsert: false })
         if (uploadError) {
-          erreurs.push(`Facture ${item.id} : échec de l'enregistrement du document (${uploadError.message}).`)
+          // Le message du stockage ne part ni à l'écran ni au journal (la règle du lot 4) : rien n'est déposé, rien ne s'écrit.
+          erreurs.push(`Facture ${item.id} : le document n'a pas pu être enregistré, rien d'importé pour elle.`)
           continue
         }
 
@@ -569,7 +574,17 @@ Deno.serve(async (req: Request) => {
           confiance: "haute",
         })
         if (insertError) {
-          erreurs.push(`Facture ${item.id} : la pièce n'a pas pu être écrite (${insertError.message}).`)
+          // LE RÉSUMÉ NE REPART QUE SUR UN REFUS RENDU PAR LA BASE, SON RETRAIT VÉRIFIÉ (SPDP-Q2 (A), la règle de DEPOT-EDGE-Q1) :
+          // sans réponse, la pièce a pu être écrite, et la retirer la laisserait sans fichier ; il reste, et la réponse le dit.
+          // Une pièce écrite se reconnaît à la synchronisation suivante (`superpdp_invoice_id`). Le code seul, jamais le message.
+          const code = typeof insertError.code === "string" && /^[0-9A-Z]{1,12}$/.test(insertError.code) ? insertError.code : "sans code"
+          if (!refusRenduParLaBase(insertError)) {
+            console.error(`[superpdp-sync] facture ${item.id} : la base n'a pas répondu, le résumé déposé laissé`)
+            erreurs.push(`Facture ${item.id} : la base n'a pas répondu, on ne sait pas si la pièce a été écrite ; son document reste. La synchronisation suivante reconnaît une facture déjà importée.`)
+            continue
+          }
+          const laisse = !(await retirerLeResume(admin, path))
+          erreurs.push(`Facture ${item.id} : la pièce n'a pas pu être écrite (${code}).${laisse ? " Son document n'a pas pu être retiré : il reste dans le dossier, sans pièce qui le désigne." : ""}`)
           continue
         }
         importees++
@@ -596,3 +611,96 @@ Deno.serve(async (req: Request) => {
     return json({ error: "Une erreur inattendue a interrompu la synchronisation : relancez-la dans un instant." }, 500)
   }
 })
+
+// Le retrait du résumé d'une pièce refusée, VÉRIFIÉ (SPDP-Q2 (A), DEPOT-EDGE-Q1) : retiré seulement si le stockage le NOMME
+// retiré (le bloc retraitDuDepot) ; une erreur, une exception ou une réponse qui ne le nomme pas le laissent, compté au
+// journal — jamais le chemin. Ne lève jamais.
+async function retirerLeResume(admin: ReturnType<typeof createClient>, chemin: string): Promise<boolean> {
+  let retires: string[] = []
+  try {
+    const { data, error } = await admin.storage.from("pieces").remove([chemin])
+    retires = error ? [] : cheminsRetires([chemin], nomsRendusRetires(data))
+  } catch {
+    retires = []
+  }
+  if (retires.length === 0) console.error("[superpdp-sync] 1 résumé déposé non retiré")
+  return retires.length === 1
+}
+
+// Le bloc de src/lib/retraitDuDepot.ts, copié au caractère près (retraitDuDepotCopie.test.ts).
+// ── DÉBUT COPIE retraitDuDepot ───────────────────────────────────────────────────────────────────────────────────────
+// UN FICHIER DÉPOSÉ NE SE RETIRE QUE SUR UN REFUS RENDU PAR LA BASE, ET SON RETRAIT SE VÉRIFIE (la règle des écrans depuis le
+// 28/11/2026 et DEPOT-CLIENT-Q1 ; portée aux Edge Functions par DEPOT-EDGE-Q1 (A), 01/12/2026, tranchée en autonomie sur la
+// recommandation, à la demande du cabinet du 30/11/2026). L'original vit dans src/lib/retraitDuDepot.ts ; il est copié À
+// L'IDENTIQUE dans receive-email et plateforme-agreee, auto-portées, et retraitDuDepotCopie.test.ts compare les copies au
+// caractère près et les exécute contre l'original.
+
+/**
+ * L'erreur est-elle un REFUS que la base a rendu (une erreur PostgREST qui porte un code : 42501, P0001, 23514, 23505…) ? Seule
+ * une réponse dit que rien n'a été écrit, et autorise à retirer le fichier déposé juste avant ; une coupure, un délai, une
+ * réponse sans code (le client rend alors un code vide) laissent l'écriture incertaine — retirer le fichier risquerait une
+ * ligne qui ne désigne plus rien, et un orphelin vaut mieux.
+ */
+export function refusRenduParLaBase(erreur: unknown): boolean {
+  if (erreur === null || typeof erreur !== 'object') return false
+  const code = (erreur as { code?: unknown }).code
+  return typeof code === 'string' && code.trim() !== ''
+}
+
+/**
+ * Les noms que la réponse d'un retrait rend : le stockage supprime en nommant les objets qu'il a supprimés, sous leur nom
+ * entier. Nul quand la réponse n'est pas une liste : rien ne s'y lit retiré.
+ */
+export function nomsRendusRetires(donnees: unknown): string[] | null {
+  if (!Array.isArray(donnees)) return null
+  return donnees
+    .map((o) => (o !== null && typeof o === 'object' ? (o as { name?: unknown }).name : undefined))
+    .filter((n): n is string => typeof n === 'string')
+}
+
+/**
+ * Les chemins demandés que la réponse NOMME retirés — jamais un succès supposé : un objet que le stockage ne retire pas (sa
+ * policy, ou déjà absent) n'est pas rendu, sans erreur ; une erreur ou une réponse illisible (`rendus` nul) n'en nomme aucun.
+ */
+export function cheminsRetires(demandes: readonly string[], rendus: readonly string[] | null): string[] {
+  if (rendus === null) return []
+  return demandes.filter((c) => rendus.includes(c))
+}
+// ── FIN COPIE retraitDuDepot ─────────────────────────────────────────────────────────────────────────────────────────
+
+// Le bloc de src/lib/cleDuFichier.ts, copié au caractère près (cleDuFichierCopie.test.ts).
+// ── DÉBUT COPIE cleDuFichier ─────────────────────────────────────────────────────────────────────────────────────────
+/** L'extension d'un fichier du seau des pièces, tirée du type décidé par l'application ; `null` pour un type qu'il n'admet pas. */
+function extensionDuTypeDeLaPiece(type: string): "pdf" | "jpg" | "png" | "csv" | "txt" | null {
+  const sansParametres = type.split(";")[0].trim().toLowerCase()
+  if (sansParametres === "application/pdf") return "pdf"
+  if (sansParametres === "image/jpeg") return "jpg"
+  if (sansParametres === "image/png") return "png"
+  if (sansParametres === "text/csv") return "csv"
+  if (sansParametres === "text/plain") return "txt"
+  return null
+}
+
+/** Trente-deux chiffres hexadécimaux tirés au hasard (128 bits), par le générateur cryptographique de la plateforme. */
+function identifiantAleatoireDuFichier(): string {
+  const octets = new Uint8Array(16)
+  crypto.getRandomValues(octets)
+  return Array.from(octets, (o) => o.toString(16).padStart(2, "0")).join("")
+}
+
+/**
+ * La clé d'un fichier déposé au seau des pièces : `<dossier>/<sous-dossier>/<horodatage>-<aléatoire>.<extension>`, sans le
+ * nom du fichier. `sousDossier` : `documents` pour un avis de cotisation, rien sinon. Un type que le seau n'admet pas LÈVE :
+ * la clé ne se compose qu'après les bornes du seau, qui l'ont déjà refusé.
+ */
+function cleDuFichierDepose(
+  dossierId: string, horodatage: number, type: string, sousDossier: "documents" | null = null,
+  aleatoire: string = identifiantAleatoireDuFichier(),
+): string {
+  const extension = extensionDuTypeDeLaPiece(type)
+  if (extension === null) throw new Error(`Type de fichier sans extension connue pour le seau des pièces : ${type}`)
+  if (!/^[0-9a-f]{32}$/.test(aleatoire)) throw new Error("L'identifiant aléatoire d'un fichier tient en trente-deux chiffres hexadécimaux.")
+  if (!Number.isSafeInteger(horodatage) || horodatage < 0) throw new Error("L'horodatage d'un fichier est un entier positif.")
+  return `${dossierId}/${sousDossier === null ? "" : `${sousDossier}/`}${horodatage}-${aleatoire}.${extension}`
+}
+// ── FIN COPIE cleDuFichier ───────────────────────────────────────────────────────────────────────────────────────────

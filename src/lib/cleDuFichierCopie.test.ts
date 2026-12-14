@@ -9,6 +9,7 @@ import { cleDuFichierDepose, extensionDuTypeDeLaPiece, identifiantAleatoireDuFic
 const MODULE = readFileSync(new URL('./cleDuFichier.ts', import.meta.url), 'utf8')
 const RECEPTION = readFileSync(new URL('../../supabase/functions/receive-email/index.ts', import.meta.url), 'utf8')
 const PLATEFORME = readFileSync(new URL('../../supabase/functions/plateforme-agreee/index.ts', import.meta.url), 'utf8')
+const SYNCHRONISATION = readFileSync(new URL('../../supabase/functions/superpdp-sync/index.ts', import.meta.url), 'utf8')
 const DEBUT = '// ── DÉBUT COPIE cleDuFichier '
 const FIN = '// ── FIN COPIE cleDuFichier '
 
@@ -69,6 +70,17 @@ describe('la copie dans plateforme-agreee', () => {
     expect(PLATEFORME).toContain('const cheminOriginal = cleDuFichierDepose(c.dossierId, horodatage, "text/plain")')
     expect(PLATEFORME).toContain('const cheminLisible = lisible ? cleDuFichierDepose(c.dossierId, horodatage, "application/pdf") : null')
     expect(PLATEFORME).not.toMatch(/nomDeStockage|\$\{horodatage\}-\$\{(?!aleatoire\})/)
+  })
+})
+
+// Le résumé d'une facture que la synchronisation Super PDP dépose (SPDP-Q2 (A), 14/12/2026) : sous la clé fixe
+// `<dossier>/superpdp-<id>.txt`, en écrasant, deux synchronisations concurrentes écrivaient le même objet.
+describe('la copie dans superpdp-sync', () => {
+  it('est le bloc du module au caractère près, et compose la clé du résumé, sans écrasement', () => {
+    expect(blocDe(SYNCHRONISATION, 'superpdp-sync')).toBe(blocDe(MODULE, 'cleDuFichier.ts'))
+    expect(SYNCHRONISATION).toContain('const path = cleDuFichierDepose(dossierId, Date.now(), "text/plain")')
+    expect(SYNCHRONISATION).not.toMatch(/\/superpdp-\$\{item\.id\}\.txt`/)
+    expect(SYNCHRONISATION).toMatch(/\.upload\(path, new Blob\(\[texte\], \{ type: "text\/plain" \}\), \{ upsert: false \}\)/)
   })
 })
 
