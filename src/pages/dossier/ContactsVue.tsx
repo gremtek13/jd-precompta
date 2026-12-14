@@ -34,6 +34,7 @@ import { FICHES_LIEES_PREVUES, contactNomme, type ContactNomme, type FicheLiee }
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
+import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
 
 // « CLIENTS » (espace client, étape A4b1 ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.4) : le fichier des clients du client — la liste et ses gestes (nouveau client,
@@ -153,8 +154,11 @@ export default function ContactsVue(props: Props) {
   //
   // `surCoupure` : une création dont la réponse s'est perdue (connexion coupée) se juge sur la liste que la relecture rend, AVANT
   // que le verrou ne soit relâché — la base a peut-être écrit, et un second clic sur la même saisie créerait un doublon.
+  //
+  // `surRefus` : un refus RENDU par la base (jamais une coupure), jugé sur la même liste relue, avant que le verrou ne tombe.
   async function sousVerrou(
     repli: string, ecrire: () => Promise<string>, surCoupure?: (relue: LectureDesContacts | null) => void,
+    surRefus?: (erreur: unknown, relue: LectureDesContacts | null) => void,
   ): Promise<boolean> {
     if (gesteEnCours.current) return false
     gesteEnCours.current = true
@@ -163,6 +167,7 @@ export default function ContactsVue(props: Props) {
     setMessage(null)
     let reussi = false
     let coupe = false
+    let refus: { erreur: unknown } | null = null
     try {
       setMessage(await ecrire())
       reussi = true
@@ -170,10 +175,12 @@ export default function ContactsVue(props: Props) {
       // Le refus de la base se lit sous ses mots, réécrits pour le client quand ils parlent du « dossier » ; une connexion coupée
       // se dit telle, le geste peut-être fait (`refusDUnGesteDesVentes`).
       coupe = estUneCoupureDuReseau(e)
+      if (!coupe) refus = { erreur: e }
       setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       const relue = await relire()
       if (coupe && surCoupure) surCoupure(relue)
+      if (refus && surRefus) surRefus(refus.erreur, relue)
       gesteEnCours.current = false
       setOccupe(false)
     }
@@ -221,13 +228,28 @@ export default function ContactsVue(props: Props) {
     // Un client NEUF ne se refait pas à l'aveugle : le nom saisi, tel que la base le range (sans blancs aux bords).
     const nom = saisie.nom.trim()
     const ouvert = await sousVerrou('Le client n’a pas pu être enregistré.', async () => {
-      const ecrit = await enregistrerContact(dossierId, contact?.id ?? null, saisieQuiPart(saisie))
+      const ecrit = await enregistrerContact(dossierId, contact?.id ?? null, avecLaVersionLue(saisieQuiPart(saisie), contact, VERSION_LUE_DES_FICHES_PREVUE))
       // Une saisie de ce fichier n'est jamais liée : la ligne rendue porte son nom, sinon rien ne se nomme.
       return contactNomme(ecrit) ? `Client « ${nomDansUnRefus(ecrit.nom)} » enregistré.` : 'Client enregistré.'
     }, contact === null
       ? creationCoupee('client', new Set(contacts.map((c) => c.id)), 1, (c) => (c.nom ?? '').trim() === nom, () => setFenetre(null))
-      : undefined)
+      : undefined,
+    contact === null ? undefined : (e, relue) => rouvrirSurLeClientRelu(e, relue, contact.id))
     if (ouvert) setFenetre(null)
+  }
+
+  // VERSART-Q1 (derrière `VERSION_LUE_DES_FICHES_PREVUE`) : la base a refusé un client changé depuis sa lecture — sinon
+  // l'enregistrement de la fiche entière effaçait ce changement en silence. La fenêtre se rouvre sur le client relu (sa clé suit la
+  // version), s'il est dans une liste relue en entier et encore offert ; sinon elle se ferme, et le refus reste dit sous la liste.
+  function rouvrirSurLeClientRelu(e: unknown, relue: LectureDesContacts | null, id: string) {
+    if (!estLaFicheChangee(e, 'contact')) return
+    const relu = relue?.complete ? relue.lignes.find((c) => c.id === id) ?? null : null
+    if (relu == null || !contactNomme(relu) || relu.retire_le != null || relu.efface_le != null) {
+      setFenetre(null)
+      return
+    }
+    setFenetre({ contact: relu })
+    setErreur(phraseDeLaFicheRelue('contact', espace))
   }
 
   async function basculer(contact: ContactNomme) {
@@ -282,7 +304,10 @@ export default function ContactsVue(props: Props) {
   // saisie avant le clic (`refusDeLaSaisieDeFicheLiee`) ; la base juge encore, et son refus se dit sous ses mots.
   async function enregistrerFiche(fiche: FicheLiee | null, envoi: Record<string, string | number | null>, nom: string) {
     return sousVerrou(fiche == null ? 'Le dossier n’a pas pu être relié.' : 'La fiche n’a pas pu être enregistrée.', async () => {
-      await enregistrerFicheLiee(dossierId, fiche?.id ?? null, envoi)
+      // VERSART-Q1 : une fiche modifiée donne aussi la version qu'elle a lue (le drapeau levé) ; son refus se dit dans sa fenêtre,
+      // sous les mots de la base (« … le relire avant de l'enregistrer »). La fenêtre garde la saisie refusée : c'est en la rouvrant
+      // (« Annuler », puis « Modifier ») qu'elle part de la fiche relue — à la différence de la fenêtre d'un client, qui se refait seule.
+      await enregistrerFicheLiee(dossierId, fiche?.id ?? null, avecLaVersionLue(envoi, fiche, VERSION_LUE_DES_FICHES_PREVUE))
       return fiche == null ? `Dossier « ${nomDansUnRefus(nom)} » relié.` : `Fiche de « ${nomDansUnRefus(nom)} » enregistrée.`
     })
   }
@@ -565,6 +590,8 @@ export default function ContactsVue(props: Props) {
 
       {fenetre && peutEcrire && (
         <ContactSaisieModal
+          // La fenêtre se refait sur le client relu après un refus de version (VERSART-Q1) : sa clé suit la version de la fiche.
+          key={fenetre.contact ? `${fenetre.contact.id}|${fenetre.contact.modifie_le ?? ''}` : 'neuf'}
           dossierId={dossierId}
           espace={espace}
           articleExoneration={articleExoneration}

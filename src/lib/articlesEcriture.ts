@@ -1,6 +1,7 @@
 import { supabase } from './supabase'
 import type { SaisieEnvoyee } from './articlesVue'
 import type { Article } from './types'
+import type { AvecVersionLue } from './versionLueDesFiches'
 
 // LES TROIS GESTES D'UN ARTICLE, PAR LA BASE SEULE (espace client, étape A2a). Aucune policy n'écrit `articles` : seules
 // `enregistrer_article`, `retirer_article` et `reprendre_article` le font, chacune avec son accès (`gere_les_ventes`, le
@@ -19,8 +20,14 @@ function ecrit(data: unknown, attendu: { id: string | null; retire: boolean | nu
   return ligne as Article
 }
 
-/** Crée l'article (`articleId` nul) ou le modifie, tous ses champs. Rend la ligne écrite ; lève le refus de la base. */
-export async function enregistrerArticle(dossierId: string, articleId: string | null, saisie: SaisieEnvoyee): Promise<Article> {
+/**
+ * Crée l'article (`articleId` nul) ou le modifie, tous ses champs. Rend la ligne écrite ; lève le refus de la base. Une
+ * modification peut porter la version qu'elle a lue (`version_lue`, VERSART-Q1, `avecLaVersionLue`) : la base la compare, la
+ * migration n° 47 en base, et refuse une fiche changée depuis.
+ */
+export async function enregistrerArticle(
+  dossierId: string, articleId: string | null, saisie: AvecVersionLue<SaisieEnvoyee>,
+): Promise<Article> {
   const { data, error } = await supabase.rpc('enregistrer_article', {
     p_dossier_id: dossierId, p_article_id: articleId, p_article: saisie,
   })

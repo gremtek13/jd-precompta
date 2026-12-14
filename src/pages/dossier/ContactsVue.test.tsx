@@ -12,6 +12,7 @@ import {
 import type { AccesDuDossier } from '../../lib/auteursVentes'
 import { contact } from '../../test/contacts'
 import type { ArticleExoneration, Contact } from '../../lib/types'
+import { phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
 
 // « CLIENTS » (espace client, étape A4b1) : la vue montée pour le cabinet et pour le client « Ventes », sous un faux client qui
 // APPLIQUE les filtres (src/test/filtresPostgrest.ts) et dont les quatre fonctions de la base écrivent la table d'essai.
@@ -48,11 +49,18 @@ const faux = vi.hoisted(() => ({
   telecharges: [] as { nom: string; contenu: string }[],
   // Le drapeau du code des fiches (EXP58-Q2), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
   codes: false,
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué de même.
+  versionLue: false,
 }))
 
 vi.mock('../../lib/codesDesClients', async (original) => ({
   ...(await original<typeof import('../../lib/codesDesClients')>()),
   get CODES_DES_CLIENTS_PREVUS() { return faux.codes },
+}))
+
+vi.mock('../../lib/versionLueDesFiches', async (original) => ({
+  ...(await original<typeof import('../../lib/versionLueDesFiches')>()),
+  get VERSION_LUE_DES_FICHES_PREVUE() { return faux.versionLue },
 }))
 
 // Le téléchargement est simulé (jsdom n'a pas d'URL d'objet) : ce que la vue donne à `telechargerTexte` se lit dans `faux.telecharges`.
@@ -82,10 +90,16 @@ vi.mock('../../lib/supabase', async () => {
         const id = params.p_contact_id as string | null
         const existant = faux.contacts.find((c) => c.id === id)
         if (nom === 'enregistrer_contact') {
+          // La version lue, jugée comme la migration n° 47 : une modification qui porte la clé ne s'écrit que sur la version de la
+          // ligne ; la clé ne se range pas dans le contact.
+          const { version_lue: versionLue, ...champs } = params.p_contact as Record<string, unknown>
+          if (existant && 'version_lue' in (params.p_contact as object) && versionLue !== existant.modifie_le) {
+            return { data: null, error: { message: "Ce contact a changé depuis sa lecture : le relire avant de l'enregistrer." } }
+          }
           const ecrit = existant
-            ? { ...existant, ...(params.p_contact as object), modifie_par: 'u-moi', modifie_le: instant }
+            ? { ...existant, ...champs, modifie_par: 'u-moi', modifie_le: instant }
             : { id: `neuf-${faux.contacts.length + 1}`, dossier_id: params.p_dossier_id, genre: 'client', retire_le: null, retire_par: null, efface_le: null,
-              efface_par: null, cree_par: 'u-moi', cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_contact as object) }
+              efface_par: null, cree_par: 'u-moi', cree_le: instant, modifie_par: null, modifie_le: null, ...champs }
           faux.contacts = existant ? faux.contacts.map((c) => (c.id === id ? ecrit : c)) : [...faux.contacts, ecrit]
           if (refus) return { data: null, error: { message: refus } }
           return { data: ecrit, error: null }
@@ -233,6 +247,7 @@ beforeEach(() => {
   faux.rpcEnAttente = []
   faux.telecharges = []
   faux.codes = false
+  faux.versionLue = false
 })
 
 afterEach(() => {
@@ -805,6 +820,73 @@ describe('Clients — « Modifier »', () => {
     saisir('SIREN', '123456782')
     saisir('SIRET', '12345678200010')
     expect(screen.queryByText(/est déjà celui/)).toBeNull()
+  })
+})
+
+// VERSART-Q1 (A) : la modification donne la version qu'elle a lue, et la base refuse la fiche changée depuis. Le faux client la
+// juge comme la migration n° 47 (plus haut). Baissé, le drapeau garde la saisie d'hier (les paramètres attendus de « Modifier »).
+describe('Clients — la version lue (VERSART-Q1, sous `VERSION_LUE_DES_FICHES_PREVUE`)', () => {
+  // Quelqu'un d'autre change C3 entre la lecture de la liste et l'enregistrement : son nom, son délai, sa version.
+  const changerC3Ailleurs = () => {
+    faux.contacts = faux.contacts.map((c) => (c.id === 'c3'
+      ? { ...c, nom: 'Association Fictive renommée', delai_paiement_jours: 15, modifie_par: 'u-client', modifie_le: '2027-11-19T08:00:00Z' }
+      : c))
+  }
+  const modifier = async (nom: string) => fireEvent.click(within(await ligneDe(nom)).getByRole('button', { name: 'Modifier' }))
+
+  it('drapeau levé : une modification donne la version lue (nulle d’un client jamais modifié) ; une création, aucune ; baissé, aucune', async () => {
+    await monter('cabinet')
+    await modifier('Société Essai')
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Client « Société Essai » enregistré.')
+    expect('version_lue' in (faux.rpcs[0].params.p_contact as object)).toBe(false)
+    faux.versionLue = true
+    await modifier('Commune de Démoville')
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Client « Commune de Démoville » enregistré.')
+    expect(faux.rpcs[1].params.p_contact).toHaveProperty('version_lue', null)
+    await modifier('Association Fictive')
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Client « Association Fictive » enregistré.')
+    expect(faux.rpcs[2].params.p_contact).toHaveProperty('version_lue', '2027-10-02T09:00:00Z')
+    fireEvent.click(bouton(/Nouveau client/))
+    remplirUnContactNeuf()
+    fireEvent.click(bouton('Enregistrer'))
+    await screen.findByText('Client « Client neuf » enregistré.')
+    expect('version_lue' in (faux.rpcs[3].params.p_contact as object)).toBe(false)
+  })
+
+  it('changé depuis sa lecture : rien ne s’écrit, la fenêtre se rouvre sur le client relu et le dit ; reportée, la saisie part sous la version relue', async () => {
+    faux.versionLue = true
+    await monter('cabinet')
+    await modifier('Association Fictive')
+    saisir('Délai de paiement (jours, de 0 à 60)', '30')
+    changerC3Ailleurs()
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelue('contact', 'cabinet')))
+    expect(faux.rpcs).toHaveLength(1)
+    expect(faux.rpcs[0].params.p_contact).toMatchObject({ nom: 'Association Fictive', delai_paiement_jours: 30, version_lue: '2027-10-02T09:00:00Z' })
+    expect(faux.contacts.find((c) => c.id === 'c3')).toMatchObject({ nom: 'Association Fictive renommée', delai_paiement_jours: 15 })
+    expect(screen.getByRole('heading', { name: 'Modifier le client' })).toBeTruthy()
+    expect(champ(LIBELLE_NOM_CONTACT).value).toBe('Association Fictive renommée')
+    expect(champ('Délai de paiement (jours, de 0 à 60)').value).toBe('15')
+    saisir('Délai de paiement (jours, de 0 à 60)', '30')
+    fireEvent.click(bouton('Enregistrer'))
+    expect(await screen.findByText('Client « Association Fictive renommée » enregistré.')).toBeTruthy()
+    expect(faux.rpcs[1].params.p_contact).toMatchObject({
+      nom: 'Association Fictive renommée', delai_paiement_jours: 30, version_lue: '2027-11-19T08:00:00Z',
+    })
+    expect(screen.queryByRole('heading', { name: 'Modifier le client' })).toBeNull()
+  })
+
+  it('au client « Ventes » : la même règle, la phrase à lui, sans un mot du cabinet', async () => {
+    faux.versionLue = true
+    await monter('client')
+    await modifier('Association Fictive')
+    changerC3Ailleurs()
+    fireEvent.click(bouton('Enregistrer'))
+    await vi.waitFor(() => expect(screen.getByRole('alert').textContent).toBe(phraseDeLaFicheRelue('contact', 'client')))
+    expect(champ(LIBELLE_NOM_CONTACT_CLIENT).value).toBe('Association Fictive renommée')
   })
 })
 

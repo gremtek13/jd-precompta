@@ -53,6 +53,13 @@ const faux = vi.hoisted(() => ({
   retenirFacture: false,
   factureEnAttente: [] as (() => void)[],
   drapeau: true,
+  // Le drapeau de la version lue (VERSART-Q1, la n° 47), joué par un accesseur : baissé comme dans le module, sauf où un cas le lève.
+  versionLue: false,
+}))
+
+vi.mock('../../lib/versionLueDesFiches', async (original) => ({
+  ...(await original<typeof import('../../lib/versionLueDesFiches')>()),
+  get VERSION_LUE_DES_FICHES_PREVUE() { return faux.versionLue },
 }))
 
 // Le drapeau d'export se joue dans ses DEUX états par un accesseur, lu à chaque accès (CLAUDE.md, « Tests »).
@@ -79,10 +86,15 @@ vi.mock('../../lib/supabase', async () => {
         const id = params.p_article_id as string | null
         const existant = faux.articles.find((a) => a.id === id)
         if (nom !== 'enregistrer_article') throw new Error(`Fonction non attendue dans ce test : ${nom}`)
+        // La version lue (VERSART-Q1), jugée comme la migration n° 47 ; la clé ne se range pas dans l'article.
+        const { version_lue: versionLue, ...champs } = params.p_article as Record<string, unknown>
+        if (existant && 'version_lue' in (params.p_article as object) && versionLue !== existant.modifie_le) {
+          return { data: null, error: { message: "Cet article a changé depuis sa lecture : le relire avant de l'enregistrer." } }
+        }
         const ecrit = existant
-          ? { ...existant, ...(params.p_article as object), modifie_par: 'u-moi', modifie_le: instant }
+          ? { ...existant, ...champs, modifie_par: 'u-moi', modifie_le: instant }
           : { id: `neuf-${faux.articles.length + 1}`, dossier_id: params.p_dossier_id, retire_le: null, retire_par: null, cree_par: 'u-moi',
-            cree_le: instant, modifie_par: null, modifie_le: null, ...(params.p_article as object) }
+            cree_le: instant, modifie_par: null, modifie_le: null, ...champs }
         faux.articles = existant ? faux.articles.map((a) => (a.id === id ? ecrit : a)) : [...faux.articles, ecrit]
         return { data: ecrit, error: null }
       },
@@ -201,6 +213,7 @@ beforeEach(() => {
   faux.retenirFacture = false
   faux.factureEnAttente = []
   faux.drapeau = true
+  faux.versionLue = false
 })
 
 afterEach(() => {
@@ -682,6 +695,29 @@ describe.each(['cabinet', 'client'] as const)('Un article dans la facture — «
     expect(ecritures()).toHaveLength(1)
     expect(boutonDeLigne('Choisir un article').disabled).toBe(false)
     expect(bouton('Valider la facture').disabled).toBe(false)
+  })
+
+  it('VERSART-Q1, drapeau levé : l’article part avec sa version lue ; changé depuis, le refus se dit, et le geste suivant part de l’article relu', async () => {
+    faux.versionLue = true
+    await ligneChoisie('65')
+    // Quelqu'un d'autre modifie l'article après sa lecture : sa description et son prix.
+    faux.articles = faux.articles.map((a) => (a.id === 'a1'
+      ? { ...a, description: 'Séance d’une heure, en visio', prix_unitaire_ht: 70, modifie_par: 'u-autre', modifie_le: '2027-11-19T08:00:00Z' }
+      : a))
+    fireEvent.click(boutonDeLigne('Mettre l’article à ce prix'))
+    const confirmation = await screen.findByRole('alertdialog')
+    await act(async () => { fireEvent.click(within(confirmation).getByRole('button', { name: 'Mettre à ce prix' })) })
+    expect(ecritures()[0].params.p_article).toMatchObject({ description: 'Séance d’une heure', prix_unitaire_ht: 65, version_lue: null })
+    expect(within(screen.getByRole('alertdialog')).getByRole('alert').textContent)
+      .toBe("Cet article a changé depuis sa lecture : le relire avant de l'enregistrer.")
+    // Rien n'a été écrit ; le catalogue relu, le geste suivant part de l'article du jour — sa description gardée, sa version donnée.
+    expect(faux.articles.find((a) => a.id === 'a1')).toMatchObject({ prix_unitaire_ht: 70 })
+    await act(async () => { fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Mettre à ce prix' })) })
+    expect(ecritures()).toHaveLength(2)
+    expect(ecritures()[1].params.p_article).toMatchObject({
+      description: 'Séance d’une heure, en visio', prix_unitaire_ht: 65, version_lue: '2027-11-19T08:00:00Z',
+    })
+    expect(screen.queryByRole('alertdialog')).toBeNull()
   })
 })
 

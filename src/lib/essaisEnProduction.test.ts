@@ -655,7 +655,10 @@ describe('les essais de la base, rejoués en production', () => {
     // « apres », après sa migration préparée ; 19 vérifications et 8 mutations sur 8 qui mordent sur une copie de la réplique à 314
     // munie d'elle, sa ligne « EN ATTENTE » seule sans elle. `factureDejaPayee` reste « apres », sa migration (la 44) reprise sur
     // le corps que pose la 45 : le modèle « apres » porte les deux, la 45 d'abord.
-    expect(cas.length).toBe(21)
+    // Vingt-deux le 14/12/2026 : `versionLueDesArticlesEtDesContacts` (VERSART-Q1 (A), `version_lue_des_articles_et_des_contacts`,
+    // préparée 47) entré dans la famille « apres », après sa migration préparée ; 26 vérifications et 15 mutations sur 15 qui
+    // mordent sur une copie de la réplique à 315 munie d'elle, sa ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(22)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

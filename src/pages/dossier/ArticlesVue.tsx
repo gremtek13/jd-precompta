@@ -19,6 +19,7 @@ import ArticleSaisieModal from './ArticleSaisieModal'
 import { useDerniereLecture } from '../../lib/derniereLecture'
 import { estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/creationCoupee'
+import { VERSION_LUE_DES_FICHES_PREVUE, avecLaVersionLue, estLaFicheChangee, phraseDeLaFicheRelue } from '../../lib/versionLueDesFiches'
 
 // « ARTICLES » (espace client, étape A2a ; conception : HISTORIQUE.md, « L'ESPACE CLIENT, LOGICIEL DE GESTION DU CLIENT : LE
 // PREMIER GROUPE, LA PARITÉ, ET AU-DELÀ », §A.1) : le catalogue du dossier — la liste et ses gestes (nouvel article, modifier,
@@ -41,6 +42,11 @@ import { issueDUneCreationCoupee, phraseDeLaCreationCoupee } from '../../lib/cre
 // ne l'arrête, et un article ne se supprime pas. La relecture, AVANT que le verrou ne tombe, tranche (`lib/creationCoupee.ts`) : faite,
 // la fenêtre se ferme ; absente, elle reste et la saisie se refait ; non tranchée (liste lue en partie), elle se ferme aussi, et la
 // phrase « peut-être enregistré » se dit hors d'elle, sur une liste qui n'offre plus aucun geste.
+//
+// UN ARTICLE CHANGÉ DEPUIS SA LECTURE (VERSART-Q1 (A), derrière `VERSION_LUE_DES_FICHES_PREVUE`, baissé tant que la migration
+// n° 47 n'est pas en base) : la modification donne la version qu'elle a lue, et la base refuse la fiche que quelqu'un a changée
+// depuis — sinon l'enregistrement de la fiche entière effaçait ce changement en silence. Sur ce refus, la fenêtre se rouvre sur
+// l'article relu (sa clé suit la version), et la phrase dit d'y reporter la modification ; relu absent ou retiré, elle se ferme.
 type QuiRegarde = { espace: 'cabinet'; acces: AccesDuDossier } | { espace: 'client' }
 
 type Props = QuiRegarde & { dossierId: string }
@@ -111,8 +117,11 @@ export default function ArticlesVue(props: Props) {
   //
   // `surCoupure` : une création dont la réponse s'est perdue (connexion coupée) se juge sur la liste que la relecture rend, AVANT que
   // le verrou ne soit relâché — la base a peut-être écrit, et un second clic sur la même saisie créerait un doublon.
+  //
+  // `surRefus` : un refus RENDU par la base (jamais une coupure), jugé sur la même liste relue, avant que le verrou ne tombe.
   async function sousVerrou(
     repli: string, ecrire: () => Promise<string>, surCoupure?: (relue: LectureDesArticles | null) => void,
+    surRefus?: (erreur: unknown, relue: LectureDesArticles | null) => void,
   ): Promise<boolean> {
     if (gesteEnCours.current) return false
     gesteEnCours.current = true
@@ -121,16 +130,19 @@ export default function ArticlesVue(props: Props) {
     setMessage(null)
     let reussi = false
     let coupe = false
+    let refus: { erreur: unknown } | null = null
     try {
       setMessage(await ecrire())
       reussi = true
     } catch (e) {
       // Une connexion coupée se dit telle, et le geste peut-être fait (`refusDUnGesteDesVentes`), tutoyée au client.
       coupe = estUneCoupureDuReseau(e)
+      if (!coupe) refus = { erreur: e }
       setErreur(dire(refusDUnGesteDesVentes(e, repli)))
     } finally {
       const relue = await relire()
       if (coupe && surCoupure) surCoupure(relue)
+      if (refus && surRefus) surRefus(refus.erreur, relue)
       gesteEnCours.current = false
       setOccupe(false)
     }
@@ -177,15 +189,29 @@ export default function ArticlesVue(props: Props) {
     const designation = envoyee.designation.trim()
     const reference = envoyee.reference === null ? null : envoyee.reference.trim()
     const ouvert = await sousVerrou('L’article n’a pas pu être enregistré.', async () => {
-      const ecrit = await enregistrerArticle(dossierId, article?.id ?? null, envoyee)
+      const ecrit = await enregistrerArticle(dossierId, article?.id ?? null, avecLaVersionLue(envoyee, article, VERSION_LUE_DES_FICHES_PREVUE))
       return `Article « ${nomDansUnRefus(ecrit.designation)} » enregistré.`
     }, article === null
       ? creationCoupee(
         new Set(articles.map((a) => a.id)),
         (a) => a.designation.trim() === designation && (a.reference === null ? null : a.reference.trim()) === reference,
       )
-      : undefined)
+      : undefined,
+    article === null ? undefined : (e, relue) => rouvrirSurLArticleRelu(e, relue, article.id))
     if (ouvert) setFenetre(null)
+  }
+
+  // VERSART-Q1 : la base a refusé un article changé depuis sa lecture. La fenêtre se rouvre sur l'article relu, s'il est dans une
+  // liste relue en entier et encore offert ; sinon elle se ferme, et le refus reste dit sous la liste.
+  function rouvrirSurLArticleRelu(e: unknown, relue: LectureDesArticles | null, id: string) {
+    if (!estLaFicheChangee(e, 'article')) return
+    const relu = relue?.complete ? relue.lignes.find((a) => a.id === id) ?? null : null
+    if (relu == null || relu.retire_le != null) {
+      setFenetre(null)
+      return
+    }
+    setFenetre({ article: relu })
+    setErreur(phraseDeLaFicheRelue('article', espace))
   }
 
   async function basculer(article: Article) {
@@ -343,6 +369,8 @@ export default function ArticlesVue(props: Props) {
 
       {fenetre && peutEcrire && (
         <ArticleSaisieModal
+          // La fenêtre se refait sur l'article relu après un refus de version (VERSART-Q1) : sa clé suit la version de la fiche.
+          key={fenetre.article ? `${fenetre.article.id}|${fenetre.article.modifie_le ?? ''}` : 'neuf'}
           dossierId={dossierId}
           espace={espace}
           article={fenetre.article}
