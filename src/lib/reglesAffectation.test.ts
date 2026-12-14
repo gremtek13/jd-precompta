@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { ecritureDuMouvement } from './affectationBanque'
 import {
-  envoisDuLot, justificatifPossible, REFUS_REGLE_SANS_TAUX, libelleCorrespond, motDistinctif, motifPropose, mouvementATraiter, mouvementsCouverts,
+  envoisDuLot, justificatifPossible, PHRASE_DEVISE_SANS_TAUX, PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE, REFUS_REGLE_SANS_TAUX, libelleCorrespond, motDistinctif, motifPropose, mouvementATraiter, mouvementsCouverts,
   normaliserPourRegle,
   planAffectationParRegles, refusMotif, regleApplicable, sensDuMouvement, TAILLE_ENVOI_AFFECTATION, totauxParCategorie,
 } from './reglesAffectation'
@@ -335,6 +335,35 @@ describe('justificatifPossible — un paiement qui a peut-être sa pièce ne s�
       expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ devise: '' })] })).toBeNull()
       expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [facture({ id: 'px' })], piecesRapprochees: new Set(['px']) })).toBeNull()
       expect(justificatifPossible(debit(20.68), { ...aucun, pieces: [facture()] })).toMatch(/de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement\.$/)
+    })
+    it('sans conversion lue, le montant d’origine au taux retenu (la convention de la BCE) entre dans la fourchette', () => {
+      // 24 USD à 1,165 USD pour 1 € = 20,60 €.
+      const nonConvertie = facture({ montant_ttc: null, montant_ht: null, taux_change: 1.165 })
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [nonConvertie] })).toMatch(/^Une pièce en devise, d’un montant compatible/)
+      expect(justificatifPossible(debit(-21.64), { ...aucun, pieces: [nonConvertie] })).toBeNull()
+    })
+    // Le taux manque : la fourchette n'a rien à comparer, et le signal tombe du côté prudent, quel que soit le montant.
+    it('le taux manque : retenu du côté prudent, quel que soit le montant, et dit', () => {
+      const sansTaux = facture({ montant_ttc: null, montant_ht: null, taux_change: null })
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux] })).toBe(PHRASE_DEVISE_SANS_TAUX)
+      expect(justificatifPossible(debit(-999.99), { ...aucun, pieces: [sansTaux] })).toBe(PHRASE_DEVISE_SANS_TAUX)
+      expect(PHRASE_DEVISE_SANS_TAUX).toMatch(/7 jours au plus.*n’a pas encore de taux de change.*Convertissez-la depuis sa fiche\.$/)
+      // Ni montant d'origine ni taux : le même doute.
+      expect(justificatifPossible(debit(-5), { ...aucun, pieces: [facture({ montant_ttc: null, montant_devise: null, taux_change: null })] }))
+        .toBe(PHRASE_DEVISE_SANS_TAUX)
+      // Le sens se lit au montant d'origine : un crédit face à un achat en devise en est peut-être le remboursement.
+      expect(justificatifPossible(debit(20.68), { ...aucun, pieces: [sansTaux] })).toBe(PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE)
+      expect(justificatifPossible(debit(20.68), { ...aucun, pieces: [facture({ montant_ttc: null, montant_devise: -24, taux_change: null })] }))
+        .toBe(PHRASE_DEVISE_SANS_TAUX)
+    })
+    it('le taux manque : dans la fenêtre de l’appariement, datée, jamais payée ni en euros', () => {
+      const sansTaux = (o: Partial<Piece> = {}) => facture({ montant_ttc: null, montant_ht: null, taux_change: null, ...o })
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ date_piece: '2025-03-05' })] })).toBe(PHRASE_DEVISE_SANS_TAUX)
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ date_piece: '2025-03-04' })] })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ date_piece: null })] })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ id: 'px' })], piecesRapprochees: new Set(['px']) })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ devise: 'EUR', montant_devise: null })] })).toBeNull()
+      expect(justificatifPossible(debit(-20.68), { ...aucun, pieces: [sansTaux({ devise: '' })] })).toBeNull()
     })
   })
 

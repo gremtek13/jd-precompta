@@ -51,7 +51,7 @@ import { propositionsDuReleve } from '../../src/lib/propositionsDuReleve'
 import { pointsDeLaChecklist } from '../../src/lib/pointsDeLaChecklist'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { paiementsDesPieces, piecesPayees } from '../../src/lib/rattachement'
-import { paiementNet } from '../../src/lib/alignementBanque'
+import { concurrentesDuLot } from '../../src/lib/concurrentesDuLot'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from '../../src/lib/recettesDeCaisse'
 import { justificatifPossible, planAffectationParRegles } from '../../src/lib/reglesAffectation'
 import { jonctionsParCompte, releveParCompte } from '../../src/lib/releveParCompte'
@@ -173,8 +173,7 @@ function mesurer(k: number): Map<string, number | string> {
       cotisationsRapprochees,
     }), (r) => `${[...r.values()].filter((p) => p.piece).length} pièces proposées sur ${r.size}`)
     // RAPP2-Q2 : comme BanqueTab.tsx, les pièces à valider et celles dont les paiements se soldent à zéro (rejet non repris).
-    const concurrentes = horsDesNotesDeLExploitant(a.pieces.filter((p) => p.statut === 'a_valider'
-      || (p.statut === 'validee' && paiements.has(p.id) && paiementNet(paiements.get(p.id) ?? []).centimes === 0)), MODELE.mode)
+    const concurrentes = concurrentesDuLot(a.pieces, paiements, MODELE.mode)
     t('Banque — lot du rapprochement automatique', () => planRapprochementAutomatique(libres, justificatifs, a.cotisations, {
       pieces: piecesRapprochees, cotisations: cotisationsRapprochees,
     }, horsDesLotsEtCandidats, ventes.sources, concurrentes), (r) => `${r.retenus.length} retenus`)
@@ -195,6 +194,21 @@ function mesurer(k: number): Map<string, number | string> {
         return null
       }, horsDesLots)
     }, (r) => `${r.propositions.length} propositions, ${r.aRapprocher.length} à rapprocher`)
+    // LE SIGNAL D'UN JUSTIFICATIF POSSIBLE, POSÉ À CHAQUE MOUVEMENT (RAPP2-Q3) : le lot des règles ne le pose qu'aux mouvements
+    // qu'une règle prend, et l'année n'a pas de règle ; ici, aux 3 000 mouvements, comme si tous étaient libres. Puis la même
+    // question quand une pièce sur dix est en devise, une sur deux de celles-ci sans taux de change connu.
+    const justificatifsDuSignal = {
+      pieces: justificatifs, piecesRapprochees, restesARegler: new Map<string, number>(), paiements, cotisations: a.cotisations,
+      cotisationsRapprochees, ventes: candidats, facturesSources: ventes.sources,
+    }
+    t('Banque — justificatif possible de chaque mouvement', () => a.lignes.map((l) => justificatifPossible(l, justificatifsDuSignal)),
+      (r) => `${r.filter((x) => x !== null).length} signalés sur ${r.length}`)
+    const piecesEnDevise = justificatifs.map((p, i) => (i % 10 !== 0 ? p : {
+      ...p, devise: 'USD', montant_devise: p.montant_ttc, taux_change: i % 20 === 0 ? null : 1, montant_ttc: i % 20 === 0 ? null : p.montant_ttc,
+    }))
+    t('Banque — justificatif possible de chaque mouvement, une pièce sur dix en devise', () => a.lignes.map((l) => justificatifPossible(l, {
+      ...justificatifsDuSignal, pieces: piecesEnDevise,
+    })), (r) => `${r.filter((x) => x !== null).length} signalés sur ${r.length}`)
 
     // ── La 2035, sa concordance, les exports ──────────────────────────────────────────────────────────────────────────
     const d2035 = () => calculerDeclaration2035(ANNEE, a.pieces, CATEGORIES, a.immobilisations, comptees, [], assujetti, paiements, parts, [], PLAN, ventes, pourLa2035.ecritures, recettesDeCaisse, a.libres, SORTIES_ABSENTES, VEHICULES_AU_REEL_ABSENTS)

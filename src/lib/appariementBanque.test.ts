@@ -5,11 +5,13 @@ import {
   candidatsCotisations,
   candidatsPieces,
   ecartEnJours,
+  echeancesEnFace,
   libelleExploitable,
   motsDuLibelle,
   motsIdentifiants,
   motsSeConfirment,
   piecesDuMemeMontant,
+  piecesEnDeviseEnFace,
   piecesMontantIntrouvableEnBanque,
   planRapprochementAutomatique,
   sensCotisationCoherent,
@@ -764,5 +766,72 @@ describe('sousLesEcheancesEnFace', () => {
     )
     const apres = sousLesEcheancesEnFace(analyse, [cot({})], new Set())
     expect(apres.aArbitrer.map((a) => a.piece.id)).toEqual(['pres', 'loin'])
+  })
+})
+
+// RAPP2-Q1 (A) : la fiche d'un mouvement montre une pièce et une échéance « aussi bien » par le MÊME calcul que « Valider et
+// rapprocher » — `echeancesEnFace`, dans la fenêtre de l'appariement. « Tout rapprocher », dans la sienne (cinq jours), n'hésite
+// que sur une partie de ces cas : la fiche n'est jamais moins prudente qu'aucun des deux lots.
+describe('echeancesEnFace', () => {
+  const cot = (o: Partial<CotisationRapprochable>): CotisationRapprochable =>
+    ({ id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null, ...o })
+  const l = ligne({ id: 'l1', libelle: 'PRLV SEPA URSSAF IDF' })
+
+  it('celles que `candidatsCotisations` offrirait, dans la fenêtre de l’appariement (sept jours)', () => {
+    const cotisations = [cot({ id: 'j0' }), cot({ id: 'j6', echeance: '2025-06-11' }), cot({ id: 'j7', echeance: '2025-06-12' }), cot({ id: 'j8', echeance: '2025-06-13' })]
+    expect(echeancesEnFace(l, cotisations, new Set()).map((c) => c.id)).toEqual(['j0', 'j6', 'j7'])
+    expect(echeancesEnFace(l, cotisations, new Set())).toEqual(candidatsCotisations(l, cotisations, new Set(), JOURS_TOLERANCE))
+    // « Tout rapprocher » n'en voit qu'une partie : la fiche en montre au moins autant.
+    expect(candidatsCotisations(l, cotisations, new Set()).map((c) => c.id)).toEqual(['j0'])
+  })
+
+  it('jamais rapprochée ailleurs, payée depuis le compte personnel, d’un autre montant ni de l’autre sens', () => {
+    expect(echeancesEnFace(l, [cot({})], new Set(['c1']))).toEqual([])
+    expect(echeancesEnFace(l, [cot({ paiement_personnel_le: '2025-06-01' })], new Set())).toEqual([])
+    expect(echeancesEnFace(l, [cot({ montant_appele: 38.42 })], new Set())).toEqual([])
+    expect(echeancesEnFace(l, [cot({ montant_appele: -38.4 })], new Set())).toEqual([])
+  })
+
+  it('le lot « Valider et rapprocher » laisse à trancher exactement ce que `echeancesEnFace` voit', () => {
+    const analyse = analyserAppariements([piece({ id: 'avis', tiers: 'URSSAF Île-de-France' })], [l], AUCUNE_FACTURE_SOURCE)
+    for (const echeance of ['2025-06-05', '2025-06-12', '2025-06-13', '2025-05-29', '2025-05-28']) {
+      const cotisations = [cot({ echeance })]
+      const aTrancher = sousLesEcheancesEnFace(analyse, cotisations, new Set()).certains.length === 0
+      expect(aTrancher).toBe(echeancesEnFace(l, cotisations, new Set()).length > 0)
+    }
+  })
+})
+
+// RAPP2-Q3 (A) : une pièce en devise dont le taux manque n'a pas de montant en euros. Le signal d'un justificatif possible la
+// tient du côté prudent, quel que soit son montant ; la fourchette de change ne la voit pas.
+describe('piecesEnDeviseEnFace', () => {
+  const enDevise = (o: Partial<Piece> = {}) => piece({
+    id: 'usd', devise: 'USD', montant_devise: 24, montant_ttc: null, montant_ht: null, montant_tva: null, taux_change: null, date_piece: '2025-06-03', ...o,
+  })
+  const debit = ligne({ montant: -20.68, libelle: 'CB CHATGPT SUBSCR' })
+  const sansTaux = (l: LigneBancaire, pieces: Piece[], payees: ReadonlySet<string> = new Set()) =>
+    piecesEnDeviseEnFace(l, pieces, payees, AUCUNE_FACTURE_SOURCE).sansTaux
+  const auChangePres = (l: LigneBancaire, pieces: Piece[]) => piecesEnDeviseEnFace(l, pieces, new Set(), AUCUNE_FACTURE_SOURCE).auChangePres
+
+  it('une pièce en devise étrangère sans conversion, datée dans la fenêtre de l’appariement, quel que soit le montant', () => {
+    expect(sansTaux(debit, [enDevise()], new Set()).map((p) => p.id)).toEqual(['usd'])
+    expect(sansTaux(ligne({ montant: -999 }), [enDevise()], new Set())).toHaveLength(1)
+    expect(sansTaux(debit, [enDevise({ date_piece: '2025-05-29' })], new Set())).toHaveLength(1)
+    expect(sansTaux(debit, [enDevise({ date_piece: '2025-05-28' })], new Set())).toEqual([])
+    expect(auChangePres(debit, [enDevise()])).toEqual([])
+  })
+
+  it('jamais une pièce convertie, en euros, sans devise, sans date ni déjà payée', () => {
+    const variantes: Partial<Piece>[] = [{ montant_ttc: 20.6 }, { taux_change: 1.165 }, { devise: 'EUR' }, { devise: '' }, { date_piece: null }]
+    for (const o of variantes) {
+      expect(sansTaux(debit, [enDevise(o)], new Set())).toEqual([])
+    }
+    expect(sansTaux(debit, [enDevise()], new Set(['usd']))).toEqual([])
+  })
+
+  it('une conversion absente mais un taux retenu : le montant d’origine au taux de la BCE entre dans la fourchette', () => {
+    // 24 USD à 1,165 USD pour 1 € = 20,60 € ; 20,68 € débités, 0,39 % d'écart.
+    expect(auChangePres(debit, [enDevise({ taux_change: 1.165 })]).map((p) => p.id)).toEqual(['usd'])
+    expect(auChangePres(ligne({ montant: -21.64 }), [enDevise({ taux_change: 1.165 })])).toEqual([])
   })
 })

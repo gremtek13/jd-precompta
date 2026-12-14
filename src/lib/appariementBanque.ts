@@ -1,4 +1,4 @@
-import { DEVISE_PIVOT, montantPlausiblePourDevise } from './devises'
+import { DEVISE_PIVOT, enEuros, montantPlausiblePourDevise } from './devises'
 import type { LigneBancaire, Piece } from './types'
 import type { MouvementsHorsDesLots } from './mouvementsDesVentes'
 import { exemplaireDUneSource, type FacturesSources } from './facturesSources'
@@ -316,7 +316,7 @@ export function sousLesEcheancesEnFace(
   const certains: Appariement[] = []
   const aArbitrer: AppariementDouteux[] = [...analyse.aArbitrer]
   for (const a of analyse.certains) {
-    if (candidatsCotisations(a.ligne, cotisations, cotisationsRapprochees, JOURS_TOLERANCE).length > 0) {
+    if (echeancesEnFace(a.ligne, cotisations, cotisationsRapprochees).length > 0) {
       aArbitrer.push({ ...a, motif: MOTIF_ECHEANCE_EN_FACE })
     } else certains.push(a)
   }
@@ -538,19 +538,51 @@ export function piecesDuMemeMontant(
  * La borne de vraisemblance du change (`montantPlausiblePourDevise`, `ECART_CHANGE_TOLERE`) remplace ici l'égalité, comme
  * dans l'appariement (`montantCompatible`) : dans la fenêtre de l'appariement, dans les deux sens, jamais une pièce déjà
  * payée ni l'exemplaire d'une source. Une devise ÉTRANGÈRE EXPLICITE seulement : une pièce sans devise reste à l'égalité.
+ * Le montant comparé est sa conversion, sinon son montant d'origine au taux retenu (`montantConverti`).
+ *
+ * ET QUAND LE TAUX MANQUE (RAPP2-Q3 (A), 14/12/2026) : une pièce en devise que personne n'a encore convertie n'a pas de montant
+ * en euros — la fourchette n'a rien à comparer, et le débit qui la règle s'affectait en lot à côté d'elle. Le signal tombe du
+ * côté prudent : elle se range dans `sansTaux`, quel que soit son montant. Aucun taux n'est cherché ici : la conversion part
+ * d'un clic, dans la fiche de la pièce (lib/tauxChange.ts).
+ *
+ * Un seul passage sur les pièces, les signaux bon marché d'abord (la devise, la date), pour les deux questions : le signal se
+ * pose à chaque mouvement que le lot des règles prend (outils/charge/annee.mts le mesure sur 3 000 mouvements).
  */
-export function piecesEnDeviseAuChangePres(
+export interface PiecesEnDeviseEnFace {
+  auChangePres: Piece[]
+  sansTaux: Piece[]
+}
+
+export function piecesEnDeviseEnFace(
   ligne: LigneBancaire,
   pieces: readonly Piece[],
   dejaRapprochees: ReadonlySet<string>,
   sources: FacturesSources,
-): Piece[] {
-  return pieces.filter((p) =>
-    p.devise != null && p.devise !== '' && p.devise !== DEVISE_PIVOT
-    && p.montant_ttc != null && p.date_piece != null
-    && montantPlausiblePourDevise(p.montant_ttc, ligne.montant)
-    && Math.abs(jourDe(p.date_piece) - jourDe(ligne.date)) <= JOURS_TOLERANCE
-    && !dejaRapprochees.has(p.id) && !exemplaireDUneSource(p, sources))
+): PiecesEnDeviseEnFace {
+  const enFace: PiecesEnDeviseEnFace = { auChangePres: [], sansTaux: [] }
+  const jour = jourDe(ligne.date)
+  for (const p of pieces) {
+    if (!enDeviseEtrangere(p) || p.date_piece == null || Math.abs(jourDe(p.date_piece) - jour) > JOURS_TOLERANCE) continue
+    const converti = montantConverti(p)
+    if (converti != null && !montantPlausiblePourDevise(converti, ligne.montant)) continue
+    if (dejaRapprochees.has(p.id) || exemplaireDUneSource(p, sources)) continue
+    if (converti == null) enFace.sansTaux.push(p)
+    else enFace.auChangePres.push(p)
+  }
+  return enFace
+}
+
+// Une devise ÉTRANGÈRE EXPLICITE : une pièce sans devise, ou en euros, reste à l'égalité des montants.
+function enDeviseEtrangere(p: Piece): boolean {
+  return p.devise != null && p.devise !== '' && p.devise !== DEVISE_PIVOT
+}
+
+// Le montant en euros d'une pièce en devise : sa conversion (`montant_ttc`), sinon son montant d'origine au taux retenu
+// (`enEuros`, la convention de la BCE), sinon rien — le taux manque.
+function montantConverti(p: Piece): number | null {
+  if (p.montant_ttc != null) return p.montant_ttc
+  if (p.montant_devise != null && p.taux_change != null && p.taux_change > 0) return enEuros(p.montant_devise, p.taux_change)
+  return null
 }
 
 /**
@@ -595,6 +627,22 @@ export function candidatsCotisations<C extends CotisationRapprochable>(
     && sensCotisationCoherent(c, ligne)
     && montantEgal(c.montant_verse ?? c.montant_appele, ligne.montant)
     && Math.abs(jourDe(c.echeance) - jourDe(ligne.date)) <= joursTolerance)
+}
+
+/**
+ * LES ÉCHÉANCES QUI ATTENDENT AUSSI CE MOUVEMENT (RAPP-Q1, RAPP2-Q1 (A)) : celles que `candidatsCotisations` offrirait, dans
+ * la fenêtre de l'appariement (`JOURS_TOLERANCE`). Le lot « Valider et rapprocher » (`sousLesEcheancesEnFace`), le signal d'un
+ * justificatif possible (lib/reglesAffectation.ts) et la fiche d'un mouvement posent cette question par cette seule fonction :
+ * la fiche montre une pièce et une échéance « aussi bien », sans geste principal, exactement quand ce lot ne tranche pas.
+ * « Tout rapprocher », dans sa fenêtre plus étroite (`JOURS_TOLERANCE_RAPPROCHEMENT`), n'hésite que sur une partie de ces cas :
+ * la fiche n'est jamais moins prudente qu'aucun des deux lots.
+ */
+export function echeancesEnFace<C extends CotisationRapprochable>(
+  ligne: LigneBancaire,
+  cotisations: readonly C[],
+  dejaRapprochees: ReadonlySet<string>,
+): C[] {
+  return candidatsCotisations(ligne, cotisations, dejaRapprochees, JOURS_TOLERANCE)
 }
 
 /**
