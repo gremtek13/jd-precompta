@@ -61,3 +61,20 @@ export function refusDeLAuteurDitAuClient(raison: string | null, drapeau: boolea
   return 'La connexion à ta plateforme n’a pas été enregistrée par ton cabinet : la relève depuis ton espace attend qu’il '
     + 'l’enregistre lui-même. Parles-en à ton cabinet.'
 }
+
+/**
+ * LA LIGNE AU-DESSUS D'UNE RELÈVE DU CABINET (PLAT-AUTEUR-Q1 (A), réponse du cabinet du 14/12/2026). Un client « Ventes » peut
+ * régler la connexion à sa plateforme ; la relève du cabinet ne regarde pas qui l'a écrite, et part alors par une adresse que le
+ * cabinet n'a pas saisie. Ce n'est pas une élévation de droits : rien ne se refuse, la ligne le dit au-dessus du bouton. Au
+ * cabinet seul ; null quand le cabinet l'a écrite, quand la vue ne porte pas l'auteur (rien ne s'affirme), ou le drapeau baissé.
+ * La date est celle de la configuration en vigueur (`version`, sa dernière écriture : la base efface l'auteur à chacune).
+ */
+export function ligneDeLaConnexionAvantLaReleve(
+  vue: AuteurDeLaVue & { version?: string | null }, drapeau: boolean = AUTEUR_DES_CONNEXIONS_PREVU,
+): string | null {
+  if (!drapeau || vue.ecrite_par_le_cabinet !== false) return null
+  // Une version qui n'est pas un instant lisible ne se dit pas comme une date.
+  const le = vue.version && !Number.isNaN(new Date(vue.version).getTime()) ? ` le ${formatDate(vue.version)}` : ''
+  return `Connexion réglée par le client${le} (ou avant que la base en retienne l’auteur) : la relève part par l’adresse qu’elle `
+    + 'porte, que le cabinet n’a pas saisie.'
+}

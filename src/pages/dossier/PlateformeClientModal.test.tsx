@@ -40,6 +40,8 @@ vi.mock('../../lib/auteurDesConnexions', async (importOriginal) => {
     ...vrai,
     auteurDeLaConnexionDit: (vue: Parameters<typeof vrai.auteurDeLaConnexionDit>[0], espace: 'cabinet' | 'client') =>
       vrai.auteurDeLaConnexionDit(vue, espace, drapeauAuteur.leve),
+    ligneDeLaConnexionAvantLaReleve: (vue: Parameters<typeof vrai.ligneDeLaConnexionAvantLaReleve>[0]) =>
+      vrai.ligneDeLaConnexionAvantLaReleve(vue, drapeauAuteur.leve),
   }
 })
 // Le bilan d'un relevé lit en base le numéro des factures qu'il a touchées (ReleveStatuts.tsx), et le bilan d'un import
@@ -745,6 +747,7 @@ describe('l’auteur de la connexion (B4RS-Q1)', () => {
     ouvrir()
     expect(await screen.findByText('Plateforme fictive')).toBeTruthy()
     expect(screen.queryByText('Écrite par')).toBeNull()
+    expect(screen.queryByText(/^Connexion réglée par le client/)).toBeNull()
   })
 
   it('drapeau levé : une connexion que le cabinet n’a pas écrite le dit, et dit que la relève du client y est fermée', async () => {
@@ -765,6 +768,25 @@ describe('l’auteur de la connexion (B4RS-Q1)', () => {
     ouvrir()
     expect(await screen.findByText('Plateforme fictive')).toBeTruthy()
     expect(screen.queryByText('Écrite par')).toBeNull()
+  })
+
+  it('PLAT-AUTEUR-Q1 : au cabinet, une ligne au-dessus des boutons de relève dit la connexion réglée par le client ; les boutons restent', async () => {
+    drapeauAuteur.leve = true
+    m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ ecrite_par_le_cabinet: false, ecrite_le: null, version: '2026-12-03T10:00:00.000Z' }) }))
+    const { container } = ouvrir()
+    expect(await screen.findByText(/^Connexion réglée par le client le 03\/12\/2026/)).toBeTruthy()
+    const ligne = container.querySelector('[data-avis="connexion-du-client"]')
+    const actions = container.querySelector('.plateforme-actions')
+    expect(ligne && actions && ligne.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect((screen.getByText('Chercher les nouvelles factures') as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('PLAT-AUTEUR-Q1 : écrite par le cabinet, rien', async () => {
+    drapeauAuteur.leve = true
+    m.lireConnexionPlateforme.mockResolvedValue(ok({ connexion: connexion({ ecrite_par_le_cabinet: true, ecrite_le: '2026-11-13T09:00:00.000Z' }) }))
+    const { container } = ouvrir()
+    expect(await screen.findByText('le cabinet, le 13/11/2026')).toBeTruthy()
+    expect(container.querySelector('[data-avis="connexion-du-client"]')).toBeNull()
   })
 })
 

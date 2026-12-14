@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   AUTEUR_DES_CONNEXIONS_PREVU, RAISON_AUTEUR_NON_LU, RAISON_CONNEXION_HORS_DU_CABINET, auteurDeLaConnexionDit,
-  refusDeLAuteurDitAuClient,
+  ligneDeLaConnexionAvantLaReleve, refusDeLAuteurDitAuClient,
 } from './auteurDesConnexions'
 import { motsDuCabinet } from './espaceVentes'
 import { refusDitAuClient } from './receptionParLeClient'
@@ -99,5 +99,25 @@ describe('les mots confrontés à la fonction et à la migration', () => {
     const corps = MIGRATION.slice(indiceSql(MIGRATION, 'create function public.attester_connexion_plateforme'))
     expect(corps).toContain('set ecrite_par = auth.uid(), ecrite_le = pg_catalog.now()')
     expect(corps).toContain("raise exception 'Accès refusé à ce dossier.' using errcode = '42501';")
+  })
+})
+
+// PLAT-AUTEUR-Q1 (A) : la ligne au-dessus de la relève du cabinet, sans rien refuser.
+describe('la ligne de la connexion avant la relève (PLAT-AUTEUR-Q1)', () => {
+  it('une connexion que le cabinet n’a pas écrite se dit, datée de sa dernière écriture', () => {
+    expect(ligneDeLaConnexionAvantLaReleve({ ecrite_par_le_cabinet: false, ecrite_le: null, version: '2026-12-03' }))
+      .toBe('Connexion réglée par le client le 03/12/2026 (ou avant que la base en retienne l’auteur) : la relève part par '
+        + 'l’adresse qu’elle porte, que le cabinet n’a pas saisie.')
+  })
+  it('une version illisible ou absente ne se dit pas comme une date', () => {
+    expect(ligneDeLaConnexionAvantLaReleve({ ecrite_par_le_cabinet: false, ecrite_le: null, version: 'v1' }))
+      .toMatch(/^Connexion réglée par le client \(ou avant/)
+    expect(ligneDeLaConnexionAvantLaReleve({ ecrite_par_le_cabinet: false, ecrite_le: null }))
+      .toMatch(/^Connexion réglée par le client \(ou avant/)
+  })
+  it('écrite par le cabinet, l’auteur non lu, ou le drapeau baissé : rien', () => {
+    expect(ligneDeLaConnexionAvantLaReleve({ ecrite_par_le_cabinet: true, ecrite_le: null, version: '2026-12-03' })).toBeNull()
+    expect(ligneDeLaConnexionAvantLaReleve({ version: '2026-12-03' })).toBeNull()
+    expect(ligneDeLaConnexionAvantLaReleve({ ecrite_par_le_cabinet: false, ecrite_le: null }, false)).toBeNull()
   })
 })
