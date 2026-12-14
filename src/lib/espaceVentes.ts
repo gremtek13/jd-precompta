@@ -27,6 +27,15 @@ const GESTE_DES_VENTES_COUPE_AU_CABINET = 'La connexion à internet s’est coup
 const GESTE_DES_VENTES_COUPE_AU_CLIENT = 'La connexion à internet s’est coupée avant la réponse : ton geste est peut-être enregistré. '
   + 'Vérifie-le une fois le réseau revenu, avant de le refaire.'
 
+/**
+ * LA FENÊTRE RETENUE APRÈS UNE COUPURE (DEVQ-1 (B), réponse du cabinet du 14/12/2026) : un geste d'une fenêtre des devis parti
+ * sans réponse (émettre, facturer un acompte, envoyer par e-mail) a peut-être été fait ; un second clic créerait un second devis
+ * numéroté, un second brouillon d'acompte ou un second e-mail. Le bouton de la fenêtre se grise tant qu'elle reste ouverte, la
+ * saisie gardée, et la fenêtre dit de relire la liste. Aux mots du cabinet ; le client la lit tutoyée (`REECRITURES_CLIENT`).
+ */
+export const FENETRE_RETENUE_APRES_UNE_COUPURE = 'Relisez la liste avant de recommencer : le bouton reste grisé tant que cette '
+  + 'fenêtre est ouverte, la saisie gardée.'
+
 /** Le refus d'un geste des ventes, aux mots du cabinet (`pourLEspace` les rend au client) : la coupure dite, sinon `messageErreur`. */
 export function refusDUnGesteDesVentes(erreur: unknown, repli: string): string {
   return estUneCoupureDuReseau(erreur) ? GESTE_DES_VENTES_COUPE_AU_CABINET : messageErreur(erreur, repli)
@@ -235,6 +244,11 @@ export const REECRITURES_CLIENT: readonly { de: string; vers: string }[] = [
   },
   // `refusDUnGesteDesVentes` : un geste parti sans réponse (connexion coupée), au tutoiement.
   { de: GESTE_DES_VENTES_COUPE_AU_CABINET, vers: GESTE_DES_VENTES_COUPE_AU_CLIENT },
+  // La fenêtre d'un devis retenue après une coupure (DEVQ-1 (B)).
+  {
+    de: FENETRE_RETENUE_APRES_UNE_COUPURE,
+    vers: 'Relis la liste avant de recommencer : le bouton reste grisé tant que cette fenêtre est ouverte, ta saisie gardée.',
+  },
 ]
 
 // VOC-Q1 (A), mot à mot : ce qui ne tient pas à UNE phrase de module mais revient partout — « contre-passation », « non-assujetti ». Après

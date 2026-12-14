@@ -33,7 +33,7 @@ function monter(onEnregistrer = vi.fn(), espace: 'cabinet' | 'client' = 'cabinet
       espace={espace} dossierId="d1" statutTva="redevable" articleExoneration={null} cible={{ nouveau: true }}
       depart={saisieDuDevis(null, { aujourdHui: '2026-11-06', statutTva: 'redevable', articleExoneration: null })}
       lignesDeDepart={[{ ...ligneDevisVide('redevable', 'l0'), designation: 'Prestation', quantite: '1', prix: '100' }]}
-      aujourdHui="2026-11-06" emission={EMISSION} occupe={false} erreur={null} onClose={vi.fn()} onEnregistrer={onEnregistrer}
+      aujourdHui="2026-11-06" emission={EMISSION} occupe={false} erreur={null} retenue={null} onClose={vi.fn()} onEnregistrer={onEnregistrer}
     />,
   )
   return onEnregistrer

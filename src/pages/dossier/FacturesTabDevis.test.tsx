@@ -399,6 +399,37 @@ describe.each(['cabinet', 'client'] as const)('Devis dans l’onglet Factures �
       : 'La connexion à internet s’est coupée avant la réponse : ce geste est peut-être enregistré. Vérifiez-le une fois le réseau revenu, avant de le refaire.')
   })
 
+  // DEVQ-1 (B) : la relecture revenue en entier, la fenêtre reste ouverte, sa saisie gardée ; ses boutons se grisent et elle dit de
+  // relire la liste — un second clic créerait un second devis numéroté. Fermée puis rouverte, elle est de nouveau offerte.
+  it('une connexion coupée, la relecture revenue : la fenêtre gardée, ses boutons grisés, « relire la liste » dit', async () => {
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    faux.refus = { message: 'TypeError: Load failed' }
+    await monter(espace)
+    vers('Devis')
+    const tableau = await screen.findByRole('table', { name: 'Devis' })
+    fireEvent.click(within(ligneDe(tableau, 'Brouillon Fictif SARL')).getByRole('button', { name: 'Modifier' }))
+    const fenetre = screen.getByRole('dialog')
+    const notes = fenetre.querySelector('#devis-conditions') as HTMLTextAreaElement
+    fireEvent.change(notes, { target: { value: 'Conditions saisies avant la coupure' } })
+    fireEvent.click(within(fenetre).getByRole('button', { name: 'Émettre' }))
+    const retenue = await vi.waitFor(() => {
+      const r = screen.getByRole('dialog').querySelector('[data-retenue="coupure"]')
+      expect(r).not.toBeNull()
+      return r!
+    })
+    expect(retenue.textContent).toMatch(espace === 'client' ? /^Relis la liste avant de recommencer/ : /^Relisez la liste avant de recommencer/)
+    if (espace === 'client') expect(motsDuCabinet(retenue.textContent ?? '')).toEqual([])
+    const dialogue = screen.getByRole('dialog')
+    expect((within(dialogue).getByRole('button', { name: 'Émettre' }) as HTMLButtonElement).disabled).toBe(true)
+    expect((within(dialogue).getByRole('button', { name: /Enregistrer le brouillon/ }) as HTMLButtonElement).disabled).toBe(true)
+    expect((dialogue.querySelector('#devis-conditions') as HTMLTextAreaElement).value).toBe('Conditions saisies avant la coupure')
+    // Fermée, puis rouverte : la retenue est levée.
+    fireEvent.click(within(dialogue).getByRole('button', { name: 'Annuler' }))
+    await vi.waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    fireEvent.click(within(ligneDe(await screen.findByRole('table', { name: 'Devis' }), 'Brouillon Fictif SARL')).getByRole('button', { name: 'Modifier' }))
+    expect(screen.getByRole('dialog').querySelector('[data-retenue="coupure"]')).toBeNull()
+  })
+
   it('une connexion coupée, la relecture en échec : la coupure reste dite au-dessus de l’échec de la lecture', async () => {
     vi.spyOn(window, 'confirm').mockReturnValue(true)
     faux.refus = { message: 'TypeError: Load failed' }
