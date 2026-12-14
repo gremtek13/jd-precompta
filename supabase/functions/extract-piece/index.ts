@@ -431,8 +431,7 @@ function parseAmount(raw?: string): number | null {
   if (/^\(.+\)$/.test(s)) {
     negatif = true
     s = s.slice(1, -1)
-  }
-  if (s.endsWith("-")) {
+  } else if (s.endsWith("-")) {
     negatif = true
     s = s.slice(0, -1)
   } else if (s.startsWith("-")) {
@@ -442,9 +441,8 @@ function parseAmount(raw?: string): number | null {
     s = s.slice(1)
   }
 
-  // Textract rend le texte tel qu'imprimé : il peut rester des lettres ("EUR", "TTC"). On les retire
-  // après le traitement du signe, pour ne pas confondre un "-" de fin avec un tiret de mise en forme.
-  s = s.replace(/[^0-9.,]/g, "")
+  // Textract rend le texte tel qu'imprimé ("EUR", "TTC") : le noyau ci-dessus a laissé les lettres autour du nombre. Un signe dit deux fois (« (-12,50) », « --12 ») ne se lit pas : il ne reste ici que des chiffres et leurs séparateurs, ou
+  // le montant est illisible (IMPORT-GROUPES-Q1 (A), la règle de `parseMontantBancaire`). Le noyau a déjà laissé les lettres.
   if (!/^\d[\d.,]*$/.test(s)) return null
 
   const dernierSeparateur = Math.max(s.lastIndexOf(","), s.lastIndexOf("."))
@@ -454,11 +452,24 @@ function parseAmount(raw?: string): number | null {
     entier = s.slice(0, dernierSeparateur)
     decimales = s.slice(dernierSeparateur + 1)
   }
+  if (!groupesDeMilliersBienFormes(entier, decimales ? s[dernierSeparateur] : "")) return null
   entier = entier.replace(/[.,]/g, "")
   if (!/^\d+$/.test(entier)) return null
 
   const n = Number(decimales ? entier + "." + decimales : entier)
   return Number.isNaN(n) ? null : (negatif ? -n : n)
+}
+
+// Les groupes de milliers bien formés, la règle de `groupesDeMilliersBienFormes` de src/lib/csv.ts (IMPORT-GROUPES-Q1 (A)) :
+// un seul séparateur de milliers, autre que le décimal, un premier groupe de un à trois chiffres sans zéro de tête, puis des
+// groupes de trois chiffres. « 0,123 », « 12.34.56 », « 1.234,567 » ne se lisent plus : la citation reste, le montant non.
+function groupesDeMilliersBienFormes(entier: string, separateurDecimal: string): boolean {
+  const separateurs = entier.match(/[.,]/g)
+  if (!separateurs) return true
+  const milliers = separateurs[0]
+  if (separateurs.some((c) => c !== milliers) || milliers === separateurDecimal) return false
+  const groupes = entier.split(milliers)
+  return /^[1-9]\d{0,2}$/.test(groupes[0]) && groupes.slice(1).every((g) => /^\d{3}$/.test(g))
 }
 
 // Le calendrier est vérifié, pas seulement les bornes 1-12 et 1-31 : un « 31/02/2023 » lu de travers

@@ -20,7 +20,15 @@ function parseAmountDeLEdgeFunction(): (raw?: string) => number | null {
   const corps = source
     .slice(debut, fin + 2)
     .replace('function parseAmount(raw?: string): number | null {', 'function parseAmount(raw) {')
-  return new Function(`${corps}; return parseAmount`)() as (raw?: string) => number | null
+  // Les groupes de milliers (IMPORT-GROUPES-Q1 (A)) : l'aide que `parseAmount` appelle, extraite de même.
+  const debutAide = source.indexOf('function groupesDeMilliersBienFormes(')
+  expect(debutAide, '`function groupesDeMilliersBienFormes(` introuvable dans l’Edge Function').toBeGreaterThan(-1)
+  const aide = source
+    .slice(debutAide, source.indexOf('\n}\n', debutAide) + 2)
+    .replace('function groupesDeMilliersBienFormes(entier: string, separateurDecimal: string): boolean {',
+      'function groupesDeMilliersBienFormes(entier, separateurDecimal) {')
+  expect(aide.startsWith('function groupesDeMilliersBienFormes(entier, separateurDecimal) {')).toBe(true)
+  return new Function(`${aide}\n${corps}; return parseAmount`)() as (raw?: string) => number | null
 }
 
 const parseAmount = parseAmountDeLEdgeFunction()
@@ -76,11 +84,43 @@ describe('extract-piece / parseAmount (copie déployée)', () => {
     }
   })
 
+  // IMPORT-GROUPES-Q1 (A), 14/12/2026 : des groupes de milliers mal formés, ou un signe dit deux fois, rendent le montant
+  // illisible, des deux côtés — jamais lu faux. Cas numérotés : ce que chacun rendait avant entre parenthèses.
+  const MAL_FORMES: [string, string][] = [
+    ['1', '0,123'], // 123
+    ['2', '12.34.56'], // 1 234,56
+    ['3', '1.234,567'], // 1 234 567
+    ['4', '(-12,50)'], // -12,50
+    ['5', '0.123'], // 123
+    ['6', '1234.567'], // 1 234 567
+    ['7', '1,234,56'], // 1 234,56 : le séparateur de milliers est aussi le décimal
+    ['8', '1.23.456'], // 123 456 : un groupe de deux chiffres au milieu
+    ['9', '1.234,567.89'], // deux séparateurs de milliers
+    ['10', '01.234'], // un zéro de tête devant un groupe
+    ['11', '(+12,50)'], // un signe dit deux fois
+    ['12', '1.2345'], // un groupe de quatre chiffres
+  ]
+  it.each(MAL_FORMES)('cas %s : « %s » est illisible des deux côtés', (_n, montant) => {
+    expect(parseAmount(montant)).toBeNull()
+    expect(parseMontantBancaire(montant)).toBeNull()
+  })
+
+  it('les groupes bien formés se lisent comme hier', () => {
+    for (const [montant, attendu] of [['12.345', 12345], ['1,234,567.89', 1234567.89], ['1.234.567', 1234567], ['0,50', 0.5],
+      ['00,50', 0.5], ['999.999,99', 999999.99], ['1234', 1234], ['-1.000,00', -1000], ['1.000,00-', -1000]] as const) {
+      expect(parseAmount(montant), montant).toBe(attendu)
+      expect(parseMontantBancaire(montant), montant).toBe(attendu)
+    }
+    // Textract : le libellé autour et le signe derrière lui restent lus.
+    expect(parseAmount('Total : -1.234,56 €')).toBe(-1234.56)
+    expect(parseAmount('Total : 0,123 €')).toBeNull()
+  })
+
   it('rend le même résultat que `parseMontantBancaire` sur tout ce que les deux acceptent', () => {
     // Le contrat que la duplication doit tenir : sur un montant écrit sans lettre, les deux copies
     // ne peuvent pas diverger.
     for (const montant of ['1 234,56', '1.234,56', '1,234.56', '1234,56', '0,00', '45,20-', '(45,20)', '-1 500,00', '20846,47',
-      '\u22121 500,00', '45,20\u2212']) {
+      '\u22121 500,00', '45,20\u2212', ...MAL_FORMES.map(([, m]) => m)]) {
       expect(parseAmount(montant), `divergence sur « ${montant} »`).toBe(parseMontantBancaire(montant))
     }
   })
