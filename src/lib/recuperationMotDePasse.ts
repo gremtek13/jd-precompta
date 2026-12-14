@@ -318,8 +318,10 @@ export function messageErreurDeConnexion(erreur: unknown): string {
   const t = traits(erreur)
   if (t.code === 'invalid_credentials' || (t.code === null && t.statut === 400)) return 'Adresse e-mail ou mot de passe incorrect.'
   if (tropDeDemandes(t)) return 'Trop de tentatives en peu de temps : patienter quelques minutes, puis réessayer.'
-  if (sansReponseOuCoupee(erreur)) return SANS_REPONSE
+  // Une connexion n'écrit rien : la passerelle se dit « indisponible » avant la phrase de la coupure, qui la reconnaît aussi depuis
+  // COUP-Q1 (A). La demande d'un lien et le changement du mot de passe, eux, ont pu aboutir : leur phrase de l'issue inconnue d'abord.
   if (serviceIndisponible(t)) return SERVICE_INDISPONIBLE
+  if (sansReponseOuCoupee(erreur)) return SANS_REPONSE
   return `La connexion n'a pas pu se faire : ${messageErreur(erreur, RAISON_INCONNUE)}`
 }
 

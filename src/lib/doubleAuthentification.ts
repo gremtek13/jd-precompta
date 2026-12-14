@@ -20,7 +20,7 @@
 // - aucun code de secours n'existe : on conseille un second appareil.
 
 import { messageErreur } from './messageErreur'
-import { CONNEXION_COUPEE_EN_TETE, MESSAGES_D_UNE_COUPURE } from './coupureDuReseau'
+import { CONNEXION_COUPEE_EN_TETE, estUneErreurDePasserelle, MESSAGES_D_UNE_COUPURE } from './coupureDuReseau'
 
 export type Niveau = 'aal1' | 'aal2'
 export type EspaceDuCompte = 'cabinet' | 'client'
@@ -248,6 +248,8 @@ export type Constat = 'fait' | 'pas-fait' | 'absent' | 'inconnu'
 export function estUneReponseDuServicePerdue(erreur: unknown): boolean {
   const e = erreur && typeof erreur === 'object' ? erreur as { name?: unknown; status?: unknown; message?: unknown } : {}
   if (e.name === 'AuthRetryableFetchError' && e.status === 0) return true
+  // Une passerelle en amont (502 à 530) a répondu à la place du service : la demande a pu aboutir (COUP-Q1 (A)), la liste tranche.
+  if (estUneErreurDePasserelle(erreur)) return true
   const texte = typeof erreur === 'string' ? erreur : typeof e.message === 'string' ? e.message : ''
   return MESSAGES_D_UNE_COUPURE.test(texte)
 }

@@ -32,7 +32,38 @@ export function estUneCoupureDuReseau(erreur: unknown): boolean {
   const texte = texteBrut(erreur)
   const minuscules = texte.toLowerCase()
   return MESSAGES_D_UNE_COUPURE.test(texte) || minuscules.includes(COUPURE_AVANT_LA_REPONSE_SEULE) || minuscules.includes(COUPURE_D_UNE_LECTURE)
+    || estUneErreurDePasserelle(erreur) || minuscules.includes(PASSERELLE_AVANT_LA_REPONSE_SEULE)
 }
+
+// UNE ERREUR DE PASSERELLE EST UNE RÉPONSE PERDUE (COUP-Q1 (A), 14/12/2026). Un relais en amont du service (502 à 530 : la
+// passerelle de Supabase, celle de Cloudflare) répond à sa place : la demande a pu atteindre la base avant que la réponse ne se perde,
+// comme sous une connexion coupée. `estUneCoupureDuReseau` la reconnaît donc aussi, et chaque geste qui écrit dit « peut-être fait »
+// et relit avant de trancher, partout. Reconnue sur ce que l'erreur PORTE : le statut d'auth-js (`AuthRetryableFetchError`) ou du
+// stockage (`__isStorageError`), sinon le corps que postgrest-js recopie dans `message` faute de JSON (la page ou le texte du relais,
+// ou le message JSON de la passerelle de Supabase). Une erreur 503 de PostgREST lui-même (un code PGRST, un JSON à elle) n'en est pas.
+const estUnStatutDePasserelle = (statut: number | null) => statut !== null && statut >= 502 && statut <= 530
+const STATUT_DE_PASSERELLE = '(?:50[2-9]|51\\d|52\\d|530)'
+const TEXTES_DE_PASSERELLE: readonly RegExp[] = [
+  new RegExp(`^\\s*error code:\\s*${STATUT_DE_PASSERELLE}\\s*$`, 'i'),
+  new RegExp(`<title>[^<]*\\b${STATUT_DE_PASSERELLE}\\b[^<]*</title>`, 'i'),
+  new RegExp(`^\\s*${STATUT_DE_PASSERELLE}\\s+(?:Bad Gateway|Service (?:Temporarily )?Unavailable|Gateway Time-?out)\\.?\\s*$`, 'i'),
+  /^\s*An invalid response was received from the upstream server\.?\s*$/i,
+  /^\s*The upstream server is timing out\.?\s*$/i,
+]
+
+/** Vrai quand un relais en amont du service a répondu à sa place (502 à 530) : la réponse du service s'est perdue. */
+export function estUneErreurDePasserelle(erreur: unknown): boolean {
+  if (erreur && typeof erreur === 'object') {
+    const e = erreur as { name?: unknown; status?: unknown; statusCode?: unknown; __isStorageError?: unknown }
+    const statut = typeof e.status === 'number' ? e.status
+      : typeof e.statusCode === 'string' && /^\d{3}$/.test(e.statusCode) ? Number(e.statusCode) : null
+    if ((e.name === 'AuthRetryableFetchError' || e.__isStorageError === true) && estUnStatutDePasserelle(statut)) return true
+  }
+  const texte = texteBrut(erreur)
+  return texte !== '' && TEXTES_DE_PASSERELLE.some((motif) => motif.test(texte))
+}
+
+const PASSERELLE_AVANT_LA_REPONSE_SEULE = 'le service n’a pas rendu sa réponse'
 
 /**
  * La coupure, sans s'adresser à personne (sans majuscule ni point final, comme les autres refus du dépôt) : elle ne dit pas ce que
@@ -88,6 +119,9 @@ const COUPURE_AVANT_LA_REPONSE_SEULE = 'la connexion à internet s’est coupée
 
 /** Ce que `messageErreur` rend d'une coupure seule : l'issue inconnue, à vérifier avant de recommencer. */
 export const COUPURE_AVANT_LA_REPONSE = `La${COUPURE_AVANT_LA_REPONSE_SEULE.slice(2)} : ${SUITE_DE_LA_COUPURE}`
+
+/** Ce que `messageErreur` rend d'une erreur de passerelle (COUP-Q1 (A)) : la même issue inconnue, sans parler de la connexion. */
+export const PASSERELLE_AVANT_LA_REPONSE = `Le${PASSERELLE_AVANT_LA_REPONSE_SEULE.slice(2)} (un relais en amont a répondu à sa place) : ${SUITE_DE_LA_COUPURE}`
 
 /**
  * Le texte d'une erreur dont le message du moteur est remplacé par la phrase française : seul, la phrase entière ; enchâssé dans un

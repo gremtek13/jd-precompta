@@ -247,6 +247,10 @@ describe('un geste dont la réponse s’est perdue', () => {
     expect(estUneReponseDuServicePerdue({ code: 'mfa_verification_failed', status: 422, message: 'Invalid TOTP code entered' })).toBe(false)
     expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 500, message: 'Error sending recovery email' })).toBe(false)
     expect(estUneReponseDuServicePerdue(null)).toBe(false)
+    // COUP-Q1 (A) : une passerelle en amont (502 à 530) a répondu à la place du service, la liste relue tranche.
+    expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 502, message: 'Bad Gateway' })).toBe(true)
+    expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 530, message: 'x' })).toBe(true)
+    expect(estUneReponseDuServicePerdue({ name: 'AuthRetryableFetchError', status: 501, message: 'x' })).toBe(false)
   })
 
   it('le constat se tire de la seule liste relue ; une liste non relue ne tranche rien', () => {
