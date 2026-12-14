@@ -566,7 +566,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **Bilan**, **révision**, **plan comptable** lu par la base et l'application ; financement ; immobilisations,
   cotisations, Clôture, Estimation, Balance, Virements ; assistant IA.
 - **Exports** : « FEC et sa description » (onglet Écritures, LPF-021 : le FEC, la description de son organisation tirée
-  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, export d'un cabinet, sauvegarde et restauration — **une sauvegarde n'est pas un pack** : le pack
+  du fichier et la documentation des traitements, en ZIP, `lib/fecAvecSaDescription.ts`) ; pack, sauvegarde et restauration (l'export d'un cabinet retiré le 14/12/2026 au profit de la copie des fichiers, EXPCAB-Q1 (B)) — **une sauvegarde n'est pas un pack** : le pack
   porte les fichiers, la sauvegarde les lignes qui les relient, et les logos des factures (PLAN_DE_REPRISE.md §4, point
   6). Avant une suppression, la zone dangereuse renvoie à la sauvegarde et à la copie des fichiers attestée, sans pack,
   la confirmation rappelant leur date (SAUV-Q1, `lib/avantLaSuppression.ts`).
@@ -1471,6 +1471,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
 - **`formatDate` discrimine sur la FORME** ; jamais `new Date(v).toLocale…String` sur une valeur
   (`datesAffichees.test.ts`) → « UNE DATE CIVILE N'A PAS DE FUSEAU ». **« Maintenant » ne se lit jamais au chargement
   d'un module** (`maintenantFige.test.ts`) → « LU AU CHARGEMENT D'UN MODULE EST FIGÉ ».
+- **Un montant d'un formulaire fiscal s'arrondit par `lib/arrondiFiscal.ts` seul** (la valeur absolue à l'euro le plus proche, 0,50 pour 1, puis le signe ;
+  2035, 2035-E, 2035-SD et 2033 ; 2035-ARRONDI-Q2 (A), BOI-IR-LIQ-20-20-40, § 50) → « QUATRE RÉPONSES ÉCRITES : L'ARRONDI DE LA 2035 ».
 - **Annualiser** : diviser par les mois RÉELLEMENT écoulés, refuser sous un mois → « ET LE MÊME ÉCRAN DIVISAIT PAR LE
   NUMÉRO DU MOIS ». **Au 1er janvier on réclame encore l'exercice précédent tant qu'il n'est pas CLÔTURÉ** (ni validé, dans la
   Vue d'ensemble, VUE-Q1 ; le tableau de bord aussi, sous un badge à part, VUE-Q2) → « ET AU 1ER
