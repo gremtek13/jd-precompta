@@ -16,7 +16,7 @@ import { REMISES_DES_LIGNES_PREVUES, REMISE_NON_LUE, remiseNonRendue } from '../
 import { badgeClasseStatutSuperpdp, libelleStatutSuperpdp } from '../../lib/superpdpStatuts'
 import {
   ETATS_TRANSMISSION, REGLE_AVOIR_INTERNE, STATUTS_ANNULATION_PLATEFORME, STATUTS_ANNULATION_SUPERPDP, abandonnable,
-  annuleeSurSaPlateforme, estActive, libelleCanal, transmissionsDe,
+  annuleeSurSaPlateforme, detailDeLaTransmission, estActive, libelleCanal, transmissionsDe,
 } from '../../lib/transmissionsFactures'
 import { CONSEQUENCE_ANNULATION, libelleStatutLu, statutsDeLaFacture, type StatutLu } from '../../lib/statutsLus'
 import type { ArticleExoneration, FactureEmise, FactureSuperpdpEvent, StatutTva, TransmissionFacture } from '../../lib/types'
@@ -473,7 +473,15 @@ export default function TransmissionFactureModal(props: Props) {
                           {/* `anywhere` : une adresse de facturation électronique n'a aucune espace (250100021_25010002100014_SSIAD-…),
                               et un mot insécable que `break-word` ne compte pas dans la largeur minimale repoussait la cellule
                               hors de la fiche. */}
-                          <td className="muted" data-libelle="Détail" style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>{t.detail ?? '—'}</td>
+                          {/* Au client, une phrase à ses mots, le texte enregistré au dépôt en infobulle (TRANSM-Q1 (A)). */}
+                          {(() => {
+                            const detail = detailDeLaTransmission(espace, t)
+                            return (
+                              <td className="muted" data-libelle="Détail" title={detail.infobulle} style={{ fontSize: '0.82rem', overflowWrap: 'anywhere' }}>
+                                {detail.texte}
+                              </td>
+                            )
+                          })()}
                           <td className="td-actions">
                             {t.canal === 'plateforme' && (t.etat === 'envoi' || t.etat === 'depose') && (
                               <button type="button" className="btn btn-outline btn-sm" disabled={enCours != null} onClick={() => suivre(t)}>
