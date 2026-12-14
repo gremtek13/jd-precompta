@@ -4865,6 +4865,22 @@ const sansLeTexteDe = (...textes: string[]) => (r: Resultat) =>
 const NOUVEAU_CABINET = { nom: 'Cabinet nouveau du harnais', email: NOUVEL_EMAIL, password: MOT_DE_PASSE }
 const motDePasseSecret = (m: Monde) => { m.secrets.push(MOT_DE_PASSE) }
 const CABINET_VIDE = 'c9000000-0000-4000-8000-000000000009'
+/** CABNEUF-Q1 : le comptable en chef d'un cabinet créé par erreur, et son compte. */
+const CHEF_NEUF = { id: 'c9000000-0000-4000-8000-0000000000c1', email: 'chef@cabinet-neuf.invalid' }
+export const SUPPRESSION_SANS_CONFIRMATION_DU_CHEF = 'CABNEUF-Q1 : un cabinet sans dossier, son chef seul membre, sans confirmation — 409 qui nomme son adresse (chefAConfirmer), rien ne part'
+export const SUPPRESSION_AVEC_SON_CHEF = 'CABNEUF-Q1 : l’adresse du chef confirmée — le cabinet, la ligne du chef et son compte partent'
+export const SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS = 'CABNEUF-Q1 : un chef qui est aussi super-administrateur — le cabinet part, son compte reste, dit'
+export const SUPPRESSION_REFUSEE_APRES_LE_CHEF = 'CABNEUF-Q1 : la base refuse le cabinet après le retrait du chef — le chef revient, le refus d’hier, rien ne part'
+function cabinetNeufAvecSonChef(m: Monde) {
+  m.base.cabinets.push({ id: CABINET_VIDE, nom: 'Cabinet vide' })
+  m.comptes.push({ ...CHEF_NEUF })
+  m.base.cabinet_admins.push({ user_id: CHEF_NEUF.id, cabinet_id: CABINET_VIDE, role: 'comptable_en_chef', email: CHEF_NEUF.email })
+}
+const cabinetNeufIntact = (m: Monde): string[] => [
+  ...(lignes(m, 'cabinets').some((c) => c.id === CABINET_VIDE) ? [] : ['le cabinet est parti']),
+  ...(lignes(m, 'cabinet_admins').some((c) => c.user_id === CHEF_NEUF.id && c.cabinet_id === CABINET_VIDE && c.role === 'comptable_en_chef') ? [] : ['le chef n’est plus là']),
+  ...(m.comptes.some((c) => c.id === CHEF_NEUF.id) ? [] : ['le compte du chef est parti']),
+]
 
 const CREATE_CABINET: ContratFonction = {
   slug: 'create-cabinet',
@@ -5216,6 +5232,88 @@ const DELETE_CABINET: ContratFonction = {
         statut: 200, depenses: ['écriture delete cabinets', 'stockage list cabinet-logos'],
         verifier: (r) => bilanDesLogos(r, { liste: 'illisible', retires: 0, echecs: 0 }),
       },
+    },
+    // CABNEUF-Q1 (A), 14/12/2026 : un cabinet sans dossier, dont l'équipe n'est que son chef, se supprime avec lui, après la
+    // confirmation de son adresse ; le compte part, sauf s'il sert ailleurs ; un refus de la base fait revenir le chef.
+    {
+      nom: SUPPRESSION_SANS_CONFIRMATION_DU_CHEF,
+      preparer: (m) => cabinetNeufAvecSonChef(m),
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [
+          ...(corpsDe(r).chefAConfirmer === CHEF_NEUF.email ? [] : [`chefAConfirmer : ${JSON.stringify(corpsDe(r).chefAConfirmer)}`]),
+          ...(String(corpsDe(r).error).includes(CHEF_NEUF.email) ? [] : ['le refus ne nomme pas l’adresse du chef']),
+          ...cabinetNeufIntact(m),
+        ],
+      },
+    },
+    {
+      nom: 'CABNEUF-Q1 : une autre adresse confirmée — 409, l’adresse du chef nommée, rien ne part',
+      preparer: (m) => cabinetNeufAvecSonChef(m),
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: 'autre@cabinet-neuf.invalid' } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (r, m) => [...(corpsDe(r).chefAConfirmer === CHEF_NEUF.email ? [] : ['sans marqueur']), ...cabinetNeufIntact(m)],
+      },
+    },
+    {
+      nom: SUPPRESSION_AVEC_SON_CHEF,
+      preparer: (m) => cabinetNeufAvecSonChef(m),
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: ` ${CHEF_NEUF.email.toUpperCase()} ` } }),
+      attendu: {
+        statut: 200,
+        depenses: ['écriture delete cabinet_admins', 'écriture delete cabinets', 'stockage list cabinet-logos', 'comptes deleteUser'],
+        verifier: (r, m) => [
+          ...(lignes(m, 'cabinets').some((c) => c.id === CABINET_VIDE) ? ['le cabinet est resté'] : []),
+          ...(lignes(m, 'cabinet_admins').some((c) => c.cabinet_id === CABINET_VIDE) ? ['le chef est resté'] : []),
+          ...(m.comptes.some((c) => c.id === CHEF_NEUF.id) ? ['le compte du chef est resté'] : []),
+          ...(corpsDe(r).chefRetire === CHEF_NEUF.email && avertissementDe(r) === undefined ? [] : [r.texte]),
+          ...(lignes(m, 'cabinet_admins').length === 4 ? [] : ['une autre équipe a été touchée']),
+        ],
+      },
+    },
+    {
+      nom: SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS,
+      preparer: (m) => { cabinetNeufAvecSonChef(m); m.base.super_admins.push({ user_id: CHEF_NEUF.id }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: {
+        statut: 200, depenses: ['écriture delete cabinet_admins', 'écriture delete cabinets', 'stockage list cabinet-logos'],
+        verifier: (r, m) => [
+          ...(m.comptes.some((c) => c.id === CHEF_NEUF.id) ? [] : ['le compte d’un super-administrateur a été retiré']),
+          ...(/sert ailleurs/.test(String(avertissementDe(r))) ? [] : [r.texte]),
+        ],
+      },
+    },
+    {
+      nom: SUPPRESSION_REFUSEE_APRES_LE_CHEF,
+      preparer: (m) => {
+        cabinetNeufAvecSonChef(m)
+        m.pannes.push({ table: 'cabinets', operation: 'delete', erreur: { code: '23503', message: 'update or delete on table "cabinets" violates foreign key constraint' } })
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['écriture delete cabinet_admins', 'écriture delete cabinets', 'écriture insert cabinet_admins'],
+        verifier: (_r, m) => cabinetNeufIntact(m),
+      },
+    },
+    {
+      nom: 'CABNEUF-Q1 : un cabinet sans dossier dont l’équipe compte un autre membre — refusé comme hier (409), sans marqueur, rien ne part',
+      preparer: (m) => {
+        cabinetNeufAvecSonChef(m)
+        m.base.cabinet_admins.push({ user_id: PERSONNES.inscrit.id, cabinet_id: CABINET_VIDE, role: 'comptable', email: PERSONNES.inscrit.email })
+      },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: {
+        statut: 409, refusEnFrancais: true, depenses: ['écriture delete cabinets'],
+        verifier: (r, m) => [...('chefAConfirmer' in corpsDe(r) ? ['un marqueur'] : []), ...cabinetNeufIntact(m)],
+      },
+    },
+    {
+      nom: 'CABNEUF-Q1 : les dossiers du cabinet illisibles — 503, rien ne part',
+      preparer: (m) => { cabinetNeufAvecSonChef(m); m.pannes.push({ table: 'dossiers', operation: 'select', erreur: { message: 'délai dépassé' } }) },
+      requete: (s) => requeteDe(s, { personne: 'superAdmin', corps: { cabinetId: CABINET_VIDE, chefConfirme: CHEF_NEUF.email } }),
+      attendu: { statut: 503, refusEnFrancais: true, aucuneDepense: true, verifier: (_r, m) => cabinetNeufIntact(m) },
     },
     {
       nom: 'un cabinet qui a encore des dossiers : 409 en français (la clé étrangère du schéma), il reste, et son logo aussi',
