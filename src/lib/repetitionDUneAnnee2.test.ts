@@ -180,7 +180,7 @@ class Banque {
       ligneEnTete = d.ligneEnTete
     }
     const { donnees, retirees } = lignesDeDonnees(rows, reglage.hasHeader, ligneEnTete)
-    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees)
+    const interpretation = interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees, '2099-12-31')
     // `handleImport`, dans son ordre.
     const refus = refusDuReglage(reglage) ?? refusDesLignesATrancher(interpretation.aTrancher)
     if (refus) return { ...vide, erreur: refus }

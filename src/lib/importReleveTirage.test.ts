@@ -100,7 +100,7 @@ function importer(texte: string) {
     colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde,
   }
   const { donnees, retirees } = lignesDeDonnees(rows, d.hasHeader, d.ligneEnTete)
-  return { r: interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees), d, reglage, donnees }
+  return { r: interpreterReleve(donnees, reglage, AUCUNE_DECISION, retirees, '2099-12-31'), d, reglage, donnees }
 }
 
 const FORMES: Forme[] = ['fr-signe', 'us-signe', 'fr-dc', 'fr-dc-solde', 'fr-fin', 'fr-paren', 'fr-sans-entete', 'fr-dc-neg', 'fr-annee2']

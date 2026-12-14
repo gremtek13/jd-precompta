@@ -6876,13 +6876,50 @@ describe('Relecture — import d’un relevé CSV', () => {
     expect(insere()).toEqual([])
     // Les soldes retenus sont nommés, pas seulement comptés.
     expect(screen.getByText(/Prises? pour des soldes, non importées? : 01\/03\/2025 — « SOLDE CREDITEUR AU 28\/02\/2025 »/)).toBeTruthy()
-    const choix = screen.getByRole('combobox', { name: /Ligne du 05\/03\/2025 « VIR M DUPONT SOLDE NOTE HONORAIRES » : solde ou opération/ })
+    const choix = screen.getByRole('combobox', { name: /Ligne du 05\/03\/2025 « VIR M DUPONT SOLDE NOTE HONORAIRES » : opération, solde ou ligne à ignorer/ })
     await act(async () => { fireEvent.change(choix, { target: { value: 'operation' } }) })
     const pret = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
     expect(pret.disabled).toBe(false)
     await act(async () => { pret.click() })
     expect(insere().map((l) => l.libelle)).toEqual(['VIR M DUPONT SOLDE NOTE HONORAIRES', 'PRLV SEPA ORANGE'])
     expect(controles()).toEqual([expect.objectContaining({ coherent: true })])
+  })
+  // IMPORT-TOTAL-Q1 (A) : une ligne datée qui a la forme d'un total retient l'import ; « Ignorer la ligne » l'écarte et la
+  // compte. « TOTAL ENERGIES », une vraie dépense, s'importe sans clic.
+  it('retient une ligne « Total des opérations » jusqu’à ce qu’elle soit tranchée, puis l’ignore à la demande', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer([
+      'Date;Libellé;Montant',
+      '01/03/2025;SOLDE CREDITEUR AU 28/02/2025;1 000,00',
+      '10/03/2025;PRLV SEPA ORANGE;-40,00',
+      '12/03/2025;CB TOTAL ENERGIES;-60,00',
+      '31/03/2025;Total des opérations;-100,00',
+      '31/03/2025;SOLDE CREDITEUR AU 31/03/2025;900,00',
+    ].join('\n'), 2) as HTMLButtonElement
+    expect(screen.getByText(/Une ligne a la forme d’un total : dites pour chacune si c’est un mouvement, un solde, ou une ligne à ignorer/)).toBeTruthy()
+    expect(bouton.disabled).toBe(true)
+    const choix = screen.getByRole('combobox', { name: /Ligne du 31\/03\/2025 « Total des opérations » : opération, solde ou ligne à ignorer/ })
+    await act(async () => { fireEvent.change(choix, { target: { value: 'ignorer' } }) })
+    const pret = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
+    expect(pret.disabled).toBe(false)
+    await act(async () => { pret.click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['PRLV SEPA ORANGE', -40], ['CB TOTAL ENERGIES', -60]])
+    expect(controles()).toEqual([expect.objectContaining({ coherent: true })])
+    expect(alertes.join('\n')).toMatch(/1 ignorée \(1 ignorée à la main\)/)
+  })
+  // IMPORT-FUTUR-Q1 (A) : « 01/01/69 » lu 2069 ne s'importe pas ; l'aperçu le dit avant le clic.
+  it('écarte une opération datée à venir et le dit avant le clic', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposer('Date;Libellé;Montant\n10/03/2025;PRLV SEPA ORANGE;-40,00\n01/01/69;VIR CPAM;120,00\n', 1) as HTMLButtonElement
+    expect(screen.getByText(/1 opération datée après aujourd’hui \(\d{2}\/\d{2}\/\d{4}\) : elle ne s’importe pas/)).toBeTruthy()
+    expect(screen.getByText(/1 ignorée \(1 date à venir\)/)).toBeTruthy()
+    expect(bouton.textContent).toMatch(/Importer 1 ligne/)
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
   })
   it('dit, avant et après l’import, un relevé qui n’a pas exactement deux soldes', async () => {
     reinitialiser()

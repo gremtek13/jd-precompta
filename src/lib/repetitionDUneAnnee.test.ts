@@ -128,7 +128,7 @@ beforeAll(() => {
   const csv = interpreterReleve(donnees, {
     colDate: detecte.colDate, colLibelle: detecte.colLibelle, hasHeader: detecte.hasHeader, format: detecte.format,
     colMontant: detecte.colMontant, colDebit: detecte.colDebit, colCredit: detecte.colCredit, colSolde: detecte.colSolde,
-  }, AUCUNE_DECISION, retirees)
+  }, AUCUNE_DECISION, retirees, '2099-12-31')
   const controle = controlerSolde(csv.soldesDuControle, csv.operations)
   if (csv.operations.length !== MOUVEMENTS.length) throw new Error(`L'import rend ${csv.operations.length} opérations, l'année en a ${MOUVEMENTS.length}.`)
 
@@ -282,7 +282,7 @@ describe('la répétition d’une année 2025 : le relevé importé', () => {
     expect(lu.doutes).toEqual([])
     expect(lu.sensDouteux).toEqual([])
     expect(lu.soldeAnnonce).toEqual({ nature: 'comptable', date: FIN, montant: c(BANQUE_AU_31_12) / 100 })
-    const ofx = interpreterReleve(lu.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [])
+    const ofx = interpreterReleve(lu.lignes, REGLAGE_OFX_QIF, AUCUNE_DECISION, [], '2099-12-31')
     expect(ofx.ecartees).toEqual([])
     expect(ofx.operations.map((o) => [o.date, o.libelle, o.montant])).toEqual(p.csv.operations.map((o) => [o.date, o.libelle, o.montant]))
   })

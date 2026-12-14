@@ -10,10 +10,10 @@ import {
 import { decoderUtf8OuWindows1252 } from './decodageTexte'
 import {
   AUCUNE_DECISION, douteDeLaDerniereLigne, douteDuSens, interpreterReleve, operationsDuPdf, partagerParMultiplicite, phraseDesEcartees,
-  phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type DecisionDeSolde,
+  phraseDesDatesAVenir, phraseDesRecouvrements, recouvrements, refusDesLignesATrancher, refusDuReglage, signatureMouvement, type DecisionDeSolde,
   type ReglageDeLImport,
 } from './importReleve'
-import { aLaFormeDUnSolde, lignesATrancher, lignesDeSolde, natureDuLibelle, phraseDesSoldes } from './soldeReleve'
+import { aLaFormeDUnSolde, aLaFormeDUnTotal, lignesATrancher, lignesATrancherSelonLeGenre, lignesDeSolde, natureDuLibelle, phraseDesSoldes } from './soldeReleve'
 import { parseLignesFromPdf } from './relevePdf'
 
 // Un fichier tel qu'une banque l'écrit en windows-1252 : chaque caractère sur un octet (é = 0xE9, € = 0x80).
@@ -27,7 +27,7 @@ function lire(octets: Uint8Array) {
   const rows = parseCsv(texte)
   const detection = detectColumnMapping(rows)
   const { donnees, retirees } = lignesDeDonnees(rows, detection.hasHeader, detection.ligneEnTete)
-  return { encodage, rows, detection, retirees, releve: interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees) }
+  return { encodage, rows, detection, retirees, releve: interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees, '2099-12-31') }
 }
 const utf8 = (texte: string) => new TextEncoder().encode(texte)
 
@@ -380,7 +380,7 @@ describe('interpreterReleve', () => {
       ['07/03/2025', 'FRAIS OFFERTS', '0,00', ''],
       ['08/03/2025', 'DEUX MONTANTS', '10,00', '20,00'],
       ['09/03/2025', 'VIR CPAM', '', '120,00'],
-    ], reglage(), AUCUNE_DECISION, [])
+    ], reglage(), AUCUNE_DECISION, [], '2099-12-31')
     expect(r.operations.map((o) => o.montant)).toEqual([120])
     expect(r.ecartees).toEqual([
       { raison: 'date illisible', nombre: 1 }, { raison: 'sans montant', nombre: 1 }, { raison: 'montant illisible', nombre: 1 },
@@ -395,12 +395,12 @@ describe('interpreterReleve', () => {
       ['05/03/2025', 'VIR CPAM', '', '120,00'],
       ['06/03/2025', 'RIEN', '0,00', ''],
       ['31/03/2025', 'SOLDE AU 31/03/2025', '', '120,00'],
-    ], reglage(), AUCUNE_DECISION, [])
+    ], reglage(), AUCUNE_DECISION, [], '2099-12-31')
     expect(r.soldes).toEqual([{ date: '2025-03-01', montant: 0 }, { date: '2025-03-31', montant: 120 }])
     expect(r.operations).toHaveLength(1)
   })
   it('ne fait jamais entrer le solde courant dans le libellé reconstitué', () => {
-    const r = interpreterReleve([['05/03/2025', '', '-12,50', '', '1 954,80']], reglage({ colSolde: 4 }), AUCUNE_DECISION, [])
+    const r = interpreterReleve([['05/03/2025', '', '-12,50', '', '1 954,80']], reglage({ colSolde: 4 }), AUCUNE_DECISION, [], '2099-12-31')
     expect(r.operations[0].libelle).toBe('Mouvement bancaire')
     expect(r.operations[0].brut).toBe('05/03/2025 |  | -12,50 |  | 1 954,80')
   })
@@ -413,7 +413,7 @@ describe('interpreterReleve', () => {
     ['31/01/2025', 'SOLDE EN VOTRE FAVEUR AU 31/01/2025', '', '1 047,50'],
   ]
   it('retient une ligne à trancher, la nomme, et refuse l’import tant qu’elle ne l’est pas', () => {
-    const r = interpreterReleve(AVEC_A_TRANCHER, reglage(), AUCUNE_DECISION, [])
+    const r = interpreterReleve(AVEC_A_TRANCHER, reglage(), AUCUNE_DECISION, [], '2099-12-31')
     expect(r.aTrancher.map((l) => [l.libelle, l.montant, l.decision])).toEqual([
       ['SOLDE COMPTE JOINT AU 31/12/2024', 1000, null], ['VIR M DUPONT SOLDE NOTE HONORAIRES', 60, null],
     ])
@@ -424,14 +424,101 @@ describe('interpreterReleve', () => {
   })
   it('suit la décision du cabinet, ligne par ligne', () => {
     const decisions = new Map<readonly string[], DecisionDeSolde>([[AVEC_A_TRANCHER[0], 'solde'], [AVEC_A_TRANCHER[1], 'operation']])
-    const r = interpreterReleve(AVEC_A_TRANCHER, reglage(), decisions, [])
+    const r = interpreterReleve(AVEC_A_TRANCHER, reglage(), decisions, [], '2099-12-31')
     expect(r.operations.map((o) => [o.libelle, o.montant])).toEqual([['VIR M DUPONT SOLDE NOTE HONORAIRES', 60], ['CB PHARMACIE', -12.5]])
     expect(r.soldes).toEqual([{ date: '2025-01-01', montant: 1000 }, { date: '2025-01-31', montant: 1047.5 }])
     expect(r.aTrancher.map((l) => l.decision)).toEqual(['solde', 'operation'])
     expect(refusDesLignesATrancher(r.aTrancher)).toBeNull()
     // Une seule tranchée : il en reste une, et le refus le dit au singulier.
-    const partiel = interpreterReleve(AVEC_A_TRANCHER, reglage(), new Map([[AVEC_A_TRANCHER[0], 'solde' as const]]), [])
+    const partiel = interpreterReleve(AVEC_A_TRANCHER, reglage(), new Map([[AVEC_A_TRANCHER[0], 'solde' as const]]), [], '2099-12-31')
     expect(refusDesLignesATrancher(partiel.aTrancher)).toMatch(/^Une ligne dit « solde »/)
+  })
+})
+
+// IMPORT-TOTAL-Q1 (A), réponse du cabinet du 12/12/2026 : une ligne datée qui a la forme d'un total devient « à trancher »,
+// avec trois choix ; « TOTAL ENERGIES » reste une opération, sans clic.
+describe('une ligne qui a la forme d’un total (IMPORT-TOTAL-Q1)', () => {
+  const signe = (o: Partial<ReglageDeLImport> = {}): ReglageDeLImport => ({
+    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: null, colCredit: null, colSolde: null, ...o,
+  })
+  it('reconnaît la forme d’un total, jamais une dépense chez TotalEnergies', () => {
+    for (const t of ['Total des opérations', 'TOTAL DES MOUVEMENTS DU MOIS', 'Totaux débits crédits', 'TOTAL CARTE DU MOIS DE MARS', 'Total général'])
+      expect(aLaFormeDUnTotal(t), t).toBe(true)
+    for (const t of ['CB TOTAL ENERGIES', 'TOTAL ENERGIES', 'PRLV TOTALENERGIES', 'VIR SARL TOTAL MEDICAL', 'Mouvements du mois', 'CB PHARMACIE'])
+      expect(aLaFormeDUnTotal(t), t).toBe(false)
+  })
+  const RELEVE = [
+    ['01/03/2025', 'SOLDE CREDITEUR AU 28/02/2025', '1 000,00'],
+    ['10/03/2025', 'PRLV SEPA ORANGE', '-40,00'],
+    ['12/03/2025', 'CB TOTAL ENERGIES', '-60,00'],
+    ['31/03/2025', 'Total des opérations', '-100,00'],
+    ['31/03/2025', 'SOLDE CREDITEUR AU 31/03/2025', '900,00'],
+  ]
+  it('la range « à trancher » sous son genre, et l’import attend', () => {
+    expect(lignesATrancherSelonLeGenre(RELEVE, { colDate: 0, colLibelle: 1, colMontant: 2, hasHeader: false })).toEqual([{ index: 3, genre: 'total' }])
+    const r = interpreterReleve(RELEVE, signe(), AUCUNE_DECISION, [], '2025-12-31')
+    expect(r.aTrancher.map((l) => [l.libelle, l.montant, l.genre, l.decision])).toEqual([['Total des opérations', -100, 'total', null]])
+    expect(r.operations.map((o) => [o.libelle, o.montant])).toEqual([['PRLV SEPA ORANGE', -40], ['CB TOTAL ENERGIES', -60]])
+    expect(refusDesLignesATrancher(r.aTrancher)).toBe('Une ligne a la forme d’un total : dites pour chacune si c’est un mouvement, un '
+      + 'solde, ou une ligne à ignorer avant d’importer. Prise pour un mouvement, la somme des opérations entrerait une seconde fois au relevé.')
+  })
+  it('« ignorer » l’écarte et la compte, sans toucher au contrôle ; « opération » l’importe ; « solde » la retient pour le contrôle', () => {
+    const ignoree = interpreterReleve(RELEVE, signe(), new Map([[RELEVE[3], 'ignorer' as const]]), [], '2025-12-31')
+    expect(refusDesLignesATrancher(ignoree.aTrancher)).toBeNull()
+    expect(ignoree.operations.map((o) => o.montant)).toEqual([-40, -60])
+    expect(ignoree.ecartees).toEqual([{ raison: 'ignorée à la main', nombre: 1 }])
+    expect(ignoree.soldes).toEqual([{ date: '2025-03-01', montant: 1000 }, { date: '2025-03-31', montant: 900 }])
+    expect(phraseDesEcartees(ignoree.ecartees)).toBe('1 ignorée (1 ignorée à la main)')
+    const operation = interpreterReleve(RELEVE, signe(), new Map([[RELEVE[3], 'operation' as const]]), [], '2025-12-31')
+    expect(operation.operations.map((o) => o.montant)).toEqual([-40, -60, -100])
+    expect(operation.ecartees).toEqual([])
+    const solde = interpreterReleve(RELEVE, signe(), new Map([[RELEVE[3], 'solde' as const]]), [], '2025-12-31')
+    expect(solde.soldes).toHaveLength(3)
+  })
+  it('dit les deux genres dans le même refus', () => {
+    const rows = [...RELEVE, ['15/03/2025', 'VIR M DUPONT SOLDE NOTE HONORAIRES', '60,00']]
+    const r = interpreterReleve(rows, signe(), AUCUNE_DECISION, [], '2025-12-31')
+    expect(r.aTrancher.map((l) => l.genre)).toEqual(['total', 'solde'])
+    expect(refusDesLignesATrancher(r.aTrancher)).toMatch(/^Une ligne dit « solde » sans en avoir la forme : .* Une ligne a la forme d’un total : /)
+  })
+})
+
+// IMPORT-FUTUR-Q1 (A), réponse du cabinet du 12/12/2026 : une opération datée après aujourd'hui s'écarte et se compte.
+describe('une opération datée à venir (IMPORT-FUTUR-Q1)', () => {
+  const signe = (o: Partial<ReglageDeLImport> = {}): ReglageDeLImport => ({
+    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: null, colCredit: null, colSolde: null, ...o,
+  })
+  const RELEVE = [
+    ['01/12/2026', 'SOLDE AU 30/11/2026', '500,00'],
+    ['14/12/2026', 'CB PHARMACIE', '-12,50'],
+    ['15/12/2026', 'PRLV EN ATTENTE', '-30,00'],
+    ['01/01/69', 'VIR CPAM', '120,00'],
+    ['31/12/2026', 'SOLDE AU 31/12/2026', '457,50'],
+  ]
+  it('importe le jour même, écarte le lendemain et « 01/01/69 » lu 2069, garde le solde de fin de mois à venir', () => {
+    const r = interpreterReleve(RELEVE, signe(), AUCUNE_DECISION, [], '2026-12-14')
+    expect(r.operations.map((o) => [o.date, o.montant])).toEqual([['2026-12-14', -12.5]])
+    expect(r.ecartees).toEqual([{ raison: 'date à venir', nombre: 2 }])
+    expect(r.soldes).toEqual([{ date: '2026-12-01', montant: 500 }, { date: '2026-12-31', montant: 457.5 }])
+    expect(phraseDesEcartees(r.ecartees)).toBe('2 ignorées (2 date à venir)')
+    expect(phraseDesDatesAVenir(r.ecartees, '2026-12-14')).toBe('2 opérations datées après aujourd’hui (14/12/2026) : elles ne '
+      + 's’importent pas. Une opération en attente de la banque reviendra à l’import suivant, sa date passée ; une date mal lue '
+      + '(« 01/01/69 » lu 2069) se corrige dans le fichier.')
+    // Le lendemain, l'opération en attente entre.
+    expect(interpreterReleve(RELEVE, signe(), AUCUNE_DECISION, [], '2026-12-15').operations.map((o) => o.date)).toEqual(['2026-12-14', '2026-12-15'])
+  })
+  it('une seule : au singulier ; aucune : rien à dire', () => {
+    expect(phraseDesDatesAVenir([{ raison: 'date à venir', nombre: 1 }], '2026-12-14')).toMatch(/^1 opération datée après aujourd’hui \(14\/12\/2026\) : elle ne s’importe pas\./)
+    expect(phraseDesDatesAVenir([{ raison: 'montant nul', nombre: 3 }], '2026-12-14')).toBeNull()
+  })
+  it('tait la colonne du solde courant, dont elle manquerait à l’arithmétique', () => {
+    const rows = [
+      ['13/12/2026', 'CB PHARMACIE', '-12,50', '487,50'],
+      ['14/12/2026', 'VIR CPAM', '20,00', '507,50'],
+      ['16/12/2026', 'PRLV EN ATTENTE', '-30,00', '477,50'],
+    ]
+    expect(interpreterReleve(rows, signe({ colSolde: 3 }), AUCUNE_DECISION, [], '2026-12-31').soldeCourant?.etat).toBe('suit')
+    expect(interpreterReleve(rows, signe({ colSolde: 3 }), AUCUNE_DECISION, [], '2026-12-14').soldeCourant?.etat).toBe('muet')
   })
 })
 
@@ -538,7 +625,7 @@ describe('douteDeLaDerniereLigne', () => {
     const rows = parseCsv(texte)
     const detection = detectColumnMapping(rows)
     const { donnees, retirees } = lignesDeDonnees(rows, detection.hasHeader, detection.ligneEnTete)
-    const releve = interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees)
+    const releve = interpreterReleve(donnees, detection, AUCUNE_DECISION, retirees, '2099-12-31')
     return douteDeLaDerniereLigne(donnees, detection, releve, !/[\r\n]$/.test(texte))
   }
   const COUPE = 'Date;Libellé;Montant\n02/01/2025;CB PHARMACIE;-45,20\n03/01/2025;VIR CPAM;120,00\n04/01/2025;CB BOULANGERIE;-12'

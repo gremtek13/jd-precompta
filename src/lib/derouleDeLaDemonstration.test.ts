@@ -304,7 +304,7 @@ describe('les fichiers de la partie « en direct », lus par les modules de l’
     const rows = parseCsv(texte)
     const d = detectColumnMapping(rows)
     const { donnees, retirees } = lignesDeDonnees(rows, d.hasHeader, d.ligneEnTete)
-    const lu = interpreterReleve(donnees, { colDate: d.colDate, colLibelle: d.colLibelle, hasHeader: d.hasHeader, format: d.format, colMontant: d.colMontant, colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde }, AUCUNE_DECISION, retirees)
+    const lu = interpreterReleve(donnees, { colDate: d.colDate, colLibelle: d.colLibelle, hasHeader: d.hasHeader, format: d.format, colMontant: d.colMontant, colDebit: d.colDebit, colCredit: d.colCredit, colSolde: d.colSolde }, AUCUNE_DECISION, retirees, '2099-12-31')
     expect(lu.ecartees).toEqual([])
     expect(lu.operations).toHaveLength(bouton)
     expect(lu.operations).toHaveLength(Number(m[1]))
