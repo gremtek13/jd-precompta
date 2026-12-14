@@ -6,6 +6,7 @@ import {
 import { refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import { REFUS_ACCES_CLIENT } from '../lib/dossierDuCabinet'
 import { REFUS_D_UN_COMPTE_D_EQUIPE } from '../lib/accesClientHorsDeLEquipe'
+import { phraseDeLEntreeAConfirmer } from '../lib/accesRetiresALEntreeDansLEquipe'
 import { SIRET_VENDEUR_RECU, messageRecu } from './cdarRecu'
 import { facture as factureEnBase, ligne as ligneDeFacture } from './facturesCii'
 import { QUI_PEUT_QUOI_ATTENDU, type DroitExigeAttendu } from './quiPeutQuoi'
@@ -5696,7 +5697,13 @@ const refusAConfirmer = (r: Resultat) => {
   const fautes = JSON.stringify(cles) === JSON.stringify([MARQUEUR_DE_L_ENTREE, 'error'].sort())
     ? [] : [`le refus porte d’autres clés que « error » et le marqueur : ${cles.join(', ')}`]
   if (corps[MARQUEUR_DE_L_ENTREE] !== true) fautes.push(`le marqueur n’est pas le booléen true : ${JSON.stringify(corps[MARQUEUR_DE_L_ENTREE])}`)
-  const attendue = phraseDeLaSource('create-team-member', PHRASE_DE_L_ENTREE)
+  // La phrase se compose depuis le 14/12/2026 (ACCEQ-Q1 (A), la n° 47) : son début est le seul littéral de la source qui le
+  // porte, et sa fin suit la constante `ACCES_RETIRES_A_L_ENTREE_EN_BASE` de la fonction — la composition, celle du module, que
+  // accesRetiresALEntreeDansLEquipe.test.ts confronte à la source dans ses deux états.
+  const debut = phraseDeLaSource('create-team-member', PHRASE_DE_L_ENTREE)
+  const attendue = debut.endsWith('confirmation')
+    ? phraseDeLEntreeAConfirmer(/\nconst ACCES_RETIRES_A_L_ENTREE_EN_BASE = true\n/.test(sourceDe('create-team-member')))
+    : debut
   if (messageDe(r) !== attendue) fautes.push(`refus « ${String(messageDe(r)).slice(0, 160)} » au lieu de « ${attendue.slice(0, 160)} »`)
   return fautes
 }

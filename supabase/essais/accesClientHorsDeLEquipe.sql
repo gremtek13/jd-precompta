@@ -15,6 +15,9 @@
 --     definer` à `search_path` fixé qu'aucun rôle de l'API n'exécute ;
 --   - DANS LES DEUX ÉTATS, ce que la migration laisse (ACCEQ-Q1, au cabinet) : un client entre dans l'équipe avec son accès
 --     (23Q2Q2-Q1) ; l'accès dormant reçoit encore ses cases ; il ouvre encore au membre, non assigné, la branche client de la RLS.
+--     AVEC LA N° 47 en plus (ACCEQ-Q1 (A), `acces_client_retires_a_l_entree_dans_l_equipe`, préparée) : l'entrée dans l'équipe
+--     retire l'accès, et les étapes 5, 7, 8, 9 et M6 le constatent (`sous_la_47`) — rien à déplacer, à cocher ni à lire ; son
+--     essai à elle : accesClientRetiresALEntreeDansLEquipe.sql.
 --   - Les mutations (« M… ») : chaque refus rejoué sans le fait qui le décide — le compte hors de l'équipe, un accès qui ne change
 --     ni de compte ni de dossier, le super-administrateur sous sa session — passe : le refus tient à ce fait, et à lui seul.
 --
@@ -37,6 +40,11 @@ declare
   cabinet uuid := (select cabinet_id from dossiers where id = '001c7ed7-c23b-4590-901e-693489f8af24');
   avec boolean := exists (select 1 from pg_trigger t where t.tgrelid = 'public.memberships'::regclass
                             and t.tgname = 'memberships_hors_de_l_equipe');
+  -- La n° 47 (ACCEQ-Q1 (A)) : l'entrée dans l'équipe retire l'accès ; ce que les étapes qui la font observent alors.
+  avec47 boolean := exists (select 1 from pg_trigger t where t.tgrelid = 'public.cabinet_admins'::regclass
+                              and t.tgname = 'cabinet_admins_acces_client_retires');
+  sous_la_47 constant jsonb := jsonb_build_object('5', 'OK | 0 | 0', '7', '42501 | Accès refusé à ce dossier. | 0',
+    '8', 'OK | false false 0 | 0', '9', 'OK | 1 | 0', '106', 'OK | 0 | 0');
   verdicts jsonb := '[]'::jsonb;
   e record;
   v_obs text;
@@ -56,6 +64,7 @@ begin
   verdicts := verdicts || jsonb_build_object('rang', 0,
     'etape', '0. ' || case when avec then 'AVEC la migration acces_client_hors_de_l_equipe'
                            else 'SANS la migration acces_client_hors_de_l_equipe : les lignes CONSTAT disent le trou ouvert' end
+      || case when avec47 then ' ; AVEC la n° 47 : l''entrée dans l''équipe retire l''accès' else '' end
       || ' ; les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
@@ -92,14 +101,14 @@ begin
       (6, 'service', 'a', '6. le rôle du service porte un accès existant sur le compte d''un membre de l''équipe (le chef)',
         $q$with u as (update memberships set user_id = '{CHEF}' where id = '{A}' returning 1) select count(*)::text from u$q$,
         'OK | 1 | 1', '23514 | GARDE | 1'),
-      (7, 'chef', 'a_puis_equipe', '7. (ACCEQ-Q1, laissé) le chef coche « Dossier » et « Banque » sur l''accès dormant d''un membre (changer_droits_acces)',
+      (7, 'chef', 'a_puis_equipe', '7. (ACCEQ-Q1 : laissé par la n° 46, retiré par la n° 47) le chef coche « Dossier » et « Banque » sur l''accès dormant d''un membre (changer_droits_acces)',
         $q$select (changer_droits_acces('{A}', null, true, null, null, null, null, null, true)).droit_banque::text$q$,
         'OK | true | 1', 'OK | true | 1'),
-      (8, 'client', 'a_puis_equipe', '8. (ACCEQ-Q1, laissé) l''accès dormant ouvre au membre, non assigné, la branche client : admin_du_dossier, client_du_dossier, la fiche',
+      (8, 'client', 'a_puis_equipe', '8. (ACCEQ-Q1 : laissé par la n° 46, retiré par la n° 47) l''accès dormant ouvre au membre, non assigné, la branche client : admin_du_dossier, client_du_dossier, la fiche',
         $q$select public.admin_du_dossier('{DT}')::text || ' ' || public.client_du_dossier('{DT}', 'membre')::text || ' '
              || (select count(*) from dossiers where id = '{DT}')::text$q$,
         'OK | false true 1 | 1', 'OK | false true 1 | 1'),
-      (9, 'service', 'a', '9. un client qui a un accès entre dans l''équipe (23Q2Q2-Q1, create-team-member) : la migration ne le refuse pas',
+      (9, 'service', 'a', '9. un client qui a un accès entre dans l''équipe (create-team-member) : la n° 46 ne le refuse pas (avec la n° 47, l''accès part)',
         $q$with c as (insert into cabinet_admins (user_id, cabinet_id, role) values ('{CLIENT}', '{CABINET}', 'comptable') returning 1)
            select count(*)::text from c$q$,
         'OK | 1 | 1', 'OK | 1 | 1'),
@@ -180,7 +189,8 @@ begin
       end;
       reset role;
       perform set_config('request.jwt.claims', '', true);
-      v_attendu := replace(replace(case when avec then e.avec_elle else e.sans_elle end, 'RLS', refus_rls), 'GARDE', refus_equipe);
+      v_attendu := replace(replace(case when avec47 and sous_la_47 ? e.rang::text then sous_la_47 ->> e.rang::text
+                                        when avec then e.avec_elle else e.sans_elle end, 'RLS', refus_rls), 'GARDE', refus_equipe);
       verdicts := verdicts || jsonb_build_object('rang', e.rang,
         'etape', case when not avec and e.sans_elle <> e.avec_elle and e.rang < 100 then 'CONSTAT ' else '' end || e.etape,
         'ok', v_code || ' | ' || v_msg || ' | ' || coalesce(v_apres, '-') = v_attendu,
