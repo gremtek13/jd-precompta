@@ -234,8 +234,10 @@ export default function SuperPdpModal(props: Props) {
               {auCabinet
                 ? 'Identifiants de l\'application OAuth Super PDP créée pour l\'entreprise de ce dossier'
                 : 'Identifiants de l’application OAuth Super PDP créée pour ton activité'}
-              {' '}(Tableau de bord Super PDP → Applications → Confidentielle). Copie-les directement
-              depuis le site plutôt que de les retaper à la main.
+              {' '}(Tableau de bord Super PDP → Applications → Confidentielle).{' '}
+              {auCabinet
+                ? 'Copiez-les directement depuis le site plutôt que de les retaper à la main.'
+                : 'Copie-les directement depuis le site plutôt que de les retaper à la main.'}
             </p>
             <div className="field">
               <label htmlFor="spdp-client-id">Identifiant (client_id)</label>

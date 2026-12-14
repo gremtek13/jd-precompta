@@ -293,6 +293,14 @@ describe('l’espace du cabinet vouvoie', () => {
 // part de ce que le balayage du 12/12/2026 a trouvé, plus les verbes fréquents des écrans) ; une forme qui est aussi un nom ou un
 // adjectif (« Note », « Copie », « Sauvegarde », « Vide », « Passe », « Garde », « Valide ») n'y entre pas.
 //
+// VOUV-Q3 (A), 14/12/2026 : un second filet, hors de la tête de phrase — `FORMES_CONNUES`, une liste FERMÉE de formes qu'aucun
+// indicatif ne porte, lue PARTOUT dans une chaîne, comme le fait registreDesEdgeFunctions.test.ts : toute forme à trait d'union
+// d'un verbe et de son pronom (« ajoute-la », « rouvre-le », « dis-le » : `-le`, `-la`, `-les`, `-lui`, `-en`, `-y`, `-moi`, hors
+// les formes en `-ez`, `-ons` et `-tes`, qui sont le vouvoiement), et les formes « réessaie », « réessaye », « recharge la page »,
+// « patiente », « ressaisis », « reformule une/la/le », « colle le/la », « ramène », « renouvelle l’accord ». Un impératif qui n'est
+// ni en tête de phrase ni dans cette liste (« …, ou retire la ligne ») ne se lit toujours qu'à la relecture : « retire » ou
+// « corrige » sans pronom sont aussi des indicatifs, le scanner ne les devine pas.
+//
 // Ne sont PAS lus : les fichiers dont le tutoiement est voulu en entier (les écrans et les modules du client, les écrans sans
 // espace, les consignes au modèle : leurs exceptions ci-dessus), et, partout, la branche du client d'une condition sur l'espace
 // (`espace === 'client' ? … : …`, `espace === 'client' && …`). Une exception porte sa raison et son nombre exact, comme
@@ -312,6 +320,13 @@ const DEBUT_DE_PHRASE = String.raw`(?:^\s*|[.!?:;(«]\s*|(?<![\p{L}\p{N}_])(?:pu
 const NEGATION = String.raw`(?:ne\s+(?:(?:le|la|les|lui|leur|y|en|l['’])\s*){0,3})?`
 const IMPERATIF = new RegExp(
   `${DEBUT_DE_PHRASE}${NEGATION}((?:${IMPERATIFS.join('|')})(?:-(?:le|la|les|lui|leur|en|y|moi))?)(?![\\p{L}\\p{N}_’'-])`, 'giu',
+)
+
+const FORMES_CONNUES = new RegExp(
+  '(?<![\\p{L}\\p{N}_-])(?:réessaie|réessaye|recharge la page|patiente|ressaisis|reformule (?:une|la|le)|colle (?:le|la)|ramène|' +
+    'renouvelle l[’\\x27]accord)(?![\\p{L}\\p{N}_-])|' +
+    '(?<![\\p{L}\\p{N}_-])\\p{L}+(?<!ez)(?<!ons)(?<!tes)-(?:le|la|les|lui|en|y|moi)(?![\\p{L}\\p{N}_’\\x27-])',
+  'giu',
 )
 
 // La branche du client d'une condition sur l'espace : son tutoiement est voulu. La condition se lit `espace === 'client'`
@@ -353,8 +368,15 @@ function lireLesImperatifs(sources: readonly Source[]): Trouvaille[] {
       // Un mot seul (`'retire'`, `'confirme'`) est une valeur du code, jamais une phrase.
       if (!/\s/.test(t.trim()) || brancheDuClient(n, sf)) return
       const lu = teteEnDebutDePhrase(n) ? t : `x${t}`
+      const ligne = sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1
+      // Chaque forme se compte une fois, par la position de son verbe : la tête de phrase et la liste fermée peuvent la lire toutes deux.
+      const vues = new Set<number>()
       for (const m of lu.matchAll(IMPERATIF)) {
-        trouvees.push({ chemin, ligne: sf.getLineAndCharacterOfPosition(n.getStart(sf)).line + 1, texte: m[1] })
+        vues.add(m.index + m[0].length - m[1].length)
+        trouvees.push({ chemin, ligne, texte: m[1] })
+      }
+      for (const m of lu.matchAll(FORMES_CONNUES)) {
+        if (!vues.has(m.index)) trouvees.push({ chemin, ligne, texte: m[0] })
       }
     }
     const visiter = (n: ts.Node): void => {
@@ -411,9 +433,9 @@ const EXCEPTIONS_IMPERATIFS: ReadonlyArray<readonly [string, number, string]> = 
   ['src/pages/dossier/DemandesAuClient.tsx', 1, NOM],
   ['src/lib/lettresDeMissionVue.ts', 1, NOM],
   // BRANCHE_CLIENT, hors d'une condition sur l'espace
-  ['src/pages/dossier/FactureFormModal.tsx', 1, BRANCHE_CLIENT_SANS_CONDITION],
+  ['src/pages/dossier/FactureFormModal.tsx', 2, BRANCHE_CLIENT_SANS_CONDITION], // 2 depuis VOUV-Q3 (A) : « demande-lui » s'ajoute à « saisis-la »
   // AU_CLIENT
-  ['src/lib/correctionDuPaiement.ts', 2, AU_CLIENT],
+  ['src/lib/correctionDuPaiement.ts', 4, AU_CLIENT], // 4 depuis VOUV-Q3 (A) : les deux « retire-le » des phrases du client
   ['src/lib/coupureDuReseau.ts', 2, 'la clé `client` de GESTES_COUPES, que seul l’espace du praticien lit : tutoiement voulu'],
   ['src/lib/commentaires.ts', 3, 'la clé `client` de COUPURES, choisie par `estCabinet` (relecture adverse du 12/12/2026) : tutoiement voulu'],
 ]
@@ -488,6 +510,27 @@ describe('l’espace du cabinet vouvoie : les impératifs', () => {
     expect(planter('export const F = () => <p>{x} retire la ligne</p>')).toEqual([])
     expect(planter('// Recharge la page.\nconst a = 1')).toEqual([])
     expect(planter('const a = "Note de frais ; Copie des fichiers ; Sauvegarde ; Vide : recalculé"')).toEqual([])
+  })
+
+  // VOUV-Q3 (A) : la liste fermée de formes, lue partout dans une chaîne, hors de la tête de phrase.
+  it('défaut planté : une forme de la liste fermée est vue au milieu d’une phrase, jamais comptée deux fois', () => {
+    const planter = (texte: string) => lireLesImperatifs([{ chemin: 'src/pages/Plante.tsx', texte }]).map((t) => t.texte)
+    expect(planter('const a = "L’adresse manque, ajoute-la dans l’onglet Informations."')).toEqual(['ajoute-la'])
+    expect(planter('const a = "La lecture a échoué ; si cela dure, rouvre-le puis réessaie."')).toEqual(['réessaie', 'rouvre-le'])
+    expect(planter('const a = "Ce relevé est partiel, recharge la page avant de continuer."')).toEqual(['recharge la page'])
+    expect(planter('export const F = () => <p>Rien ne part {x} : dis-lui de la renvoyer, ou patiente.</p>')).toEqual(['dis-lui', 'patiente'])
+    expect(planter('const a = `Le ${x} manque : retire-le.`')).toEqual(['retire-le'])
+    // Une forme en tête de phrase lue par les deux relevés ne compte qu'une fois.
+    expect(planter('const a = "Fermé. Ajoute-la ici."')).toEqual(['Ajoute-la'])
+  })
+
+  it('défaut planté : le vouvoiement, un nom composé, une classe de style et la branche du client ne sont pas vus', () => {
+    const planter = (texte: string) => lireLesImperatifs([{ chemin: 'src/pages/Plante.tsx', texte }]).map((t) => t.texte)
+    expect(planter('const a = "L’adresse manque : ajoutez-la, rouvrez-le, faites-le, dites-le, ou réessayez."')).toEqual([])
+    expect(planter('const a = "btn btn-qui-passe-a-la-ligne table-empilable-en-carte"')).toEqual([])
+    expect(planter('const a = "Le relevé est peut-être incomplet, vis-à-vis du solde, c’est-à-dire partiel."')).toEqual([])
+    expect(planter('const a = espace === \'client\' ? \'Il manque une adresse, ajoute-la ici.\' : \'Elle manque, ajoutez-la ici.\'')).toEqual([])
+    expect(planter('const a = "Elle réessaiera plus tard, le cabinet patientera."')).toEqual([])
   })
 
   it('défaut planté : le comptage d’une exception se lit — un impératif de plus est une faute', () => {

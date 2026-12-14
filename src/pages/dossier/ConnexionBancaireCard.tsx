@@ -505,7 +505,7 @@ export default function ConnexionBancaireCard({
                 <p className="muted" style={{ marginBottom: 6 }}>
                   Après une première lecture, la banque ne rend plus que les 90 derniers jours : la période commence le{' '}
                   {formatDate(periodeAffichee.du)} au lieu du {formatDate(bornePourLAccord)}. Pour récupérer depuis le{' '}
-                  {formatDate(bornePourLAccord)}, renouvelle l'accord : la première lecture qui le suit peut remonter plus loin.
+                  {formatDate(bornePourLAccord)}, renouvelez l'accord : la première lecture qui le suit peut remonter plus loin.
                 </p>
               )}
               {(bornePourLAccord || periodeRefusee) && !alerteAccord && (
