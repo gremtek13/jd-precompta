@@ -60382,3 +60382,18 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   des dix juste, les retours rendent 323, celui de la 52 rend 322.
 - Non rejoué en production : aucun essai, ni `rls.sql` ; aucun e-mail réel, l'en-tête de réponse chez Resend n'est pas éprouvé.
   `send-email` reste à redéployer depuis le commit fusionné : jusque-là, une adresse saisie est sans effet.
+
+### 14/12/2026 — SEND-EMAIL V24, ET DEUX COMPLÉMENTS : IMPORT-FUTUR ET RAPP2
+
+- `send-email` redéployée au commit `f438f72f` (v24), sa constante `ADRESSE_DE_REPONSE_EN_BASE` levée ; le fichier du commit comparé
+  au dépôt, 401 sans session ; aucun e-mail réel.
+- IMPORT-FUTUR : le contrôle de solde ne porte que sur ce qui s'importe ; quand le solde de clôture compte déjà une opération écartée
+  pour sa date à venir, il reste « ne boucle pas » et l'aperçu comme l'alerte d'après l'import le disent, avec le remède (réimporter
+  le même fichier, la date passée) — `operationsAVenir`, `phraseDuControleSansLesDatesAVenir`. La reconnaissance d'un total inchangée :
+  un essai de la restreindre au libellé qui commence par « total » laissait « Sous-total des opérations » s'importer, retiré.
+- RAPP2-Q1 : la fiche d'un mouvement juge pièce et échéance par `echeancesEnFace`, le calcul du lot (sept jours), plus par une
+  fenêtre à elle de cinq jours. RAPP2-Q2 : la règle des concurrentes de « Tout rapprocher » écrite une fois
+  (`lib/concurrentesDuLot.ts`). RAPP2-Q3 : une pièce en devise jamais convertie compte comme justificatif possible et retient le lot,
+  dit (`PHRASE_DEVISE_SANS_TAUX`) ; un seul passage sur les pièces (`piecesEnDeviseEnFace`), 3 000 mouvements dans le bruit.
+- Questions posées : RAPP3-Q1 (« Tout rapprocher » à sept jours), RAPP3-Q2 (le rejet non repris dans « Valider et rapprocher »),
+  IMPORT-FUTUR-PDF, BAL-REPRISE-CENTIME (la balance reprise à 0,01 € près).
