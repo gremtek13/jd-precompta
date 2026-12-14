@@ -1,7 +1,12 @@
--- RETOUR DE `pages_lues_a_la_reception` (EXTRACT-PAGES-Q1 (B)) : le compteur des pages lues à la réception, sa garde et ses deux
+-- RETOUR DE `pages_lues_a_la_reception` (supabase/schema/20261214161447_pages_lues_a_la_reception.sql, appliquée par l'outil le
+-- 14/12/2026, en production depuis, 322 ; EXTRACT-PAGES-Q1 (B)) : le compteur des pages lues à la réception, sa garde et ses deux
 -- fonctions retirés. À COLLER : il retire une table et des fonctions (« drop »), que l'outil d'application retient ; dans une
--- transaction, sur l'accord du cabinet, APRÈS que les constantes d'extract-piece et de receive-email sont rebaissées et les deux
--- fonctions redéployées (sinon chaque lecture de la réception rendrait 503, et la pièce jointe se déposerait sans lecture). Ce
+-- transaction, sur l'accord du cabinet, APRÈS que les constantes d'extract-piece et de receive-email sont rebaissées
+-- (`PAGES_LUES_A_LA_RECEPTION_EN_BASE`, et son jumeau src/lib/pagesLuesALaReception.ts) et les deux fonctions redéployées,
+-- extract-piece D'ABORD, puis receive-email (receive-email rebaissée la première, extract-piece levée refuserait en 400 chaque
+-- lecture sans dossier : la pièce jointe déposée sans lecture, la photo d'un bordereau stockée au lieu d'être écartée) — sinon
+-- chaque lecture de la réception rendrait 503, et la pièce jointe se déposerait sans lecture ; le fichier de la migration quitte
+-- alors supabase/schema/. Ce
 -- qu'il détruit : le compteur des pages du jour (la réception ne se borne plus qu'en documents, cent par dossier et par jour,
 -- comme avant). Aucune autre donnée d'un dossier. La migration se réapplique ensuite telle quelle.
 

@@ -152,7 +152,7 @@ async function refusDuPlafondDesLectures(
   return null
 }
 
-// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; la préparée 53, `pages_lues_a_la_reception`) ──
+// ── LES PAGES LUES À LA RÉCEPTION (EXTRACT-PAGES-Q1 (B), tranchée par le cabinet le 14/12/2026 ; `pages_lues_a_la_reception`, en production, 322) ──
 // Le plafond de la réception par e-mail compte des DOCUMENTS (RECEP-Q1, dans receive-email) ; Textract facture des PAGES, jusqu'à
 // 3 000 pour un PDF lu par la voie asynchrone (AWS, « Set quotas in Amazon Textract Core » : « PDF and TIFF files have a limit of
 // 500 MB in memory and a limit of 3,000 pages »), même quand la lecture s'abandonne — et quiconque connaît l'adresse de collecte
@@ -163,10 +163,13 @@ async function refusDuPlafondDesLectures(
 // qui échoue, s'abandonne, ou ne rend aucun bloc `PAGE`, garde son pire : le côté fermé. Au plafond, 429 sous un code, rien chez
 // AWS ; un compteur qui ne répond pas, 503 ; un dossier absent ou mal formé, 400 — receive-email dépose alors la pièce jointe sans
 // lecture. Un compte (le dépôt, la relecture du cabinet) ne réserve rien : son plafond reste en documents (EDGE-Q1). La constante,
-// BAISSÉE jusqu'à ce que la migration soit en base, et son jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de
-// src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut égaux, et joue les deux états). Baissée : la
-// fonction d'hier, et l'en-tête n'est pas lu.
-const PAGES_LUES_A_LA_RECEPTION_EN_BASE = false
+// LEVÉE avec le rangement de la migration dans l'export, et son jumeau `PAGES_LUES_A_LA_RECEPTION_EN_BASE` de
+// src/lib/pagesLuesALaReception.ts (edgePagesLuesALaReception.test.ts les veut égaux, et joue les deux états). Levée, elle se
+// déploie APRÈS receive-email, qui dit son dossier : devant une receive-email d'hier, chaque lecture de la réception se refuserait
+// en 400 et chaque pièce jointe se déposerait sans lecture, un bordereau photographié compris (BOR6, troisième partie). Baissée
+// (l'état d'avant, et celui du retour, rebaissée et redéployée avant receive-email) : la fonction d'hier, et l'en-tête n'est pas lu.
+// Le plafond, 10 000 pages, celui que le cabinet a retenu le 14/12/2026 (EXTRACTPAGES-Q2 (A)).
+const PAGES_LUES_A_LA_RECEPTION_EN_BASE = true
 const PLAFOND_DES_PAGES_PAR_JOUR = 10_000
 const PAGES_AU_PIRE_D_UN_PDF = 3_000
 const PAGES_AU_PIRE_D_UNE_IMAGE = 1

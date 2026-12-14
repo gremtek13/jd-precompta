@@ -15,7 +15,9 @@ import {
   PRESTATAIRE_EN_ANGLAIS, CLE_QUE_WEBCRYPTO_REFUSE, ACCES_EN_PANNE_EN_ANGLAIS, PAGE_DE_MOUVEMENTS_TROP_VOLUMINEUSE,
   LECTURE_DES_SUPER_ADMINS_EN_PANNE, CABINET_DEJA_PARTI, SUPPRESSION_REFUSEE_EN_ANGLAIS, LOGOS_RESTES_DITS,
 } from '../test/contratsFonctions'
-import { CLE_PUBLIABLE, URL_PROJET, muter, prechauffer, receptionsReserveesBaissees, slugsDesFonctions, sourceDe } from '../test/fonctionsEdge'
+import {
+  CLE_PUBLIABLE, URL_PROJET, envoisReservesBaissees, muter, prechauffer, receptionsReserveesBaissees, slugsDesFonctions, sourceDe,
+} from '../test/fonctionsEdge'
 
 // LES EDGE FUNCTIONS APPELÉES EN HTTP, DANS LA SUITE (ligne 23 de la feuille de route).
 //
@@ -208,6 +210,9 @@ interface DefautPlante {
   quoi: string
   remplacements: [string, string][]
   scenario: string
+  /** La source où planter le défaut, tirée de la source servie : l'état d'avant d'une constante levée, quand le défaut ne vit que
+   *  dans sa branche (son code existe encore, son état d'avant reste éprouvé). Absente, la source servie. */
+  source?: (servie: string) => string
 }
 
 // La fin de la sélection du brouillon de `lister_ecritures` sous `COMPTES_BANCAIRES_PREVUS` LEVÉ (MCB5g en production, 27/11/2026) :
@@ -1216,9 +1221,10 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   // Resend prise pour un refus, comme hier ; un 5xx pris pour un refus ; l'exception du client laissée filer ; le message de la
   // base recopié au journal.
   {
+    // Planté dans le juge du refus, que les deux états de la constante ENVOIS_RESERVES_EN_BASE consultent (levée depuis 321).
     slug: 'send-email', quoi: 'l’erreur de Resend sans statut dite « Échec de l’envoi »',
-    remplacements: [['    if (!envoiRefuseParResend(sendError)) {', '    if (false) {']],
-    scenario: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
+    remplacements: [['  return typeof name === "string" && REFUS_DE_RESEND.has(name)', '  return true']],
+    scenario: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
   },
   // MAIL-DEST-Q1 (A) : la garde du client retirée, ou qui ne regarde plus l'adresse, le message ou le dossier du contact.
   {
@@ -1256,12 +1262,12 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'send-email', quoi: 'un 5xx de Resend pris pour un refus',
     remplacements: [['return statusCode >= 400 && statusCode <= 499', 'return statusCode >= 400 && statusCode <= 599']],
-    scenario: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé',
+    scenario: 'Resend en erreur interne (500) : 502 qui dit l’issue inconnue, l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
   },
   {
     slug: 'send-email', quoi: 'l’exception du client Resend laissée filer',
     remplacements: [['  } catch (exception) {\n', '  } catch (exception) {\n    throw exception\n']],
-    scenario: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé',
+    scenario: 'le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, l’envoi noté comme tel au journal (MAIL-ISSUE-Q1)',
   },
   {
     slug: 'send-email', quoi: 'le message de la base recopié au journal après l’envoi',
@@ -1401,7 +1407,10 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     scenario: 'client « Ventes » : le 31e e-mail du jour est refusé (429) avant Resend, rien d’envoyé ni d’écrit',
   },
   {
+    // Le jour lu au journal des envois ne vit plus que dans la branche de la constante ENVOIS_RESERVES_EN_BASE baissée (l'état
+    // d'avant, celui du retour) : levée (321), le jour est celui de la base, que l'essai envoisReservesEtIssueInconnue.sql éprouve.
     slug: 'send-email', quoi: 'le jour du plafond compté en UTC',
+    source: envoisReservesBaissees,
     remplacements: [[
       '    const jour = jourDeParis(Date.now())\n',
       '    const utc = new Date(Date.now()).toISOString().split("T")[0]\n    const jour = { debut: `${utc}T00:00:00.000Z`, fin: `${utc}T23:59:59.999Z` }\n',
@@ -1925,7 +1934,8 @@ describe.each(DEFAUTS_PLANTES.map((d) => [`${d.slug} : ${d.quoi}`, d] as const))
   beforeAll(() => {
     // L'ancre se pose une fois, ou la mutation est à réécrire : `muter` lève.
     const scenario = contrat.scenarios.find((s) => s.nom === defaut.scenario)
-    vraie = scenario ? sourceDuScenario(defaut.slug, scenario) : sourceDe(defaut.slug)
+    const servie = scenario ? sourceDuScenario(defaut.slug, scenario) : sourceDe(defaut.slug)
+    vraie = defaut.source ? defaut.source(servie) : servie
     mutee = muter(vraie, defaut.remplacements)
     for (const s of [defaut.slug, ...(contrat.voisines ?? [])]) prechauffer(sourceDe(s))
     prechauffer(vraie)

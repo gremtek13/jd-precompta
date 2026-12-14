@@ -1,8 +1,10 @@
--- RETOUR DE `envois_reserves_et_issue_inconnue` (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A)) : le compteur des envois, sa garde et ses
--- deux fonctions retirés, et la colonne `emails_envoyes.issue_inconnue` avec sa contrainte. À COLLER : il retire une table, des
--- fonctions et une colonne (« drop »), que l'outil d'application retient ; dans une transaction, sur l'accord du cabinet, APRÈS
--- que la constante de send-email est rebaissée et la fonction redéployée (sinon chaque envoi rendrait 503, et un envoi à l'issue
--- inconnue ne se noterait plus). Ce qu'il détruit : le compteur des envois du jour (le plafond se relit au journal, comme avant)
+-- RETOUR DE `envois_reserves_et_issue_inconnue` (supabase/schema/20261214161347_envois_reserves_et_issue_inconnue.sql, appliquée
+-- par l'outil le 14/12/2026, en production depuis, 321 ; MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A)) : le compteur des envois, sa garde
+-- et ses deux fonctions retirés, et la colonne `emails_envoyes.issue_inconnue` avec sa contrainte. À COLLER : il retire une table,
+-- des fonctions et une colonne (« drop »), que l'outil d'application retient ; dans une transaction, sur l'accord du cabinet, APRÈS
+-- que la constante de send-email est rebaissée (`ENVOIS_RESERVES_EN_BASE`, et son jumeau src/lib/envoisReserves.ts) et la fonction
+-- redéployée (sinon chaque envoi d'un accès client rendrait 503, et un envoi à l'issue inconnue ne se noterait plus) ; le fichier de
+-- la migration quitte alors supabase/schema/. Ce qu'il détruit : le compteur des envois du jour (le plafond se relit au journal, comme avant)
 -- et la marque des envois à l'issue inconnue — ces lignes du journal restent, sans identifiant de Resend, lues comme des envois
 -- partis. Aucune autre donnée d'un dossier. La migration se réapplique ensuite telle quelle.
 

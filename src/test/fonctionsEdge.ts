@@ -196,6 +196,30 @@ export function receptionsReserveesBaissees(source: string): string {
   return muter(source, [[RECEPTIONS_RESERVEES_LEVEES, RECEPTIONS_RESERVEES_BAISSEES]])
 }
 
+/** La constante de send-email qui compte chaque envoi au compteur de la base (MAIL-PLAFOND-Q1, MAIL-ISSUE-Q1), baissée : la
+ *  source d'avant sa migration, et celle du retour. */
+export const ENVOIS_RESERVES_BAISSEES = 'const ENVOIS_RESERVES_EN_BASE = false'
+/** La même, levée, telle qu'elle est servie depuis la migration `envois_reserves_et_issue_inconnue` (en production, 321). */
+export const ENVOIS_RESERVES_LEVEES = 'const ENVOIS_RESERVES_EN_BASE = true'
+
+/** La source de send-email telle qu'elle se servait AVANT la migration : la constante baissée, rien d'autre de changé — son
+ *  état d'avant reste éprouvé tant que son code existe. Une occurrence exactement de la constante levée, sinon `muter` lève. */
+export function envoisReservesBaissees(source: string): string {
+  return muter(source, [[ENVOIS_RESERVES_LEVEES, ENVOIS_RESERVES_BAISSEES]])
+}
+
+/** La constante d'extract-piece et de receive-email qui compte les pages lues à la réception (EXTRACT-PAGES-Q1), baissée : la
+ *  source d'avant sa migration, et celle du retour. */
+export const PAGES_LUES_BAISSEES = 'const PAGES_LUES_A_LA_RECEPTION_EN_BASE = false'
+/** La même, levée, telle qu'elle est servie depuis la migration `pages_lues_a_la_reception` (en production, 322). */
+export const PAGES_LUES_LEVEES = 'const PAGES_LUES_A_LA_RECEPTION_EN_BASE = true'
+
+/** La source d'extract-piece ou de receive-email telle qu'elle se servait AVANT la migration : la constante baissée, rien
+ *  d'autre de changé. Une occurrence exactement de la constante levée, sinon `muter` lève. */
+export function pagesLuesBaissees(source: string): string {
+  return muter(source, [[PAGES_LUES_LEVEES, PAGES_LUES_BAISSEES]])
+}
+
 /**
  * Le `verify_jwt` d'une fonction, tel que `supabase/config.toml` le fixe — la valeur que tout déploiement repasse. Une
  * fonction sans section lève : la passerelle la traiterait à `true`, et le harnais ne devine pas.
@@ -375,12 +399,12 @@ export interface Monde {
    */
   receptionsReservees: Record<string, { dossier: string; reserveeLe: number; acheveeLe: number | null }>
   /**
-   * Le compteur des envois d'e-mails de send-email (MAIL-PLAFOND-Q1, migration PRÉPARÉE `envois_reserves_et_issue_inconnue`),
+   * Le compteur des envois d'e-mails de send-email (MAIL-PLAFOND-Q1, migration `envois_reserves_et_issue_inconnue`, en production, 321),
    * par dossier, le jour du scénario : ce que `reserver_un_envoi` avance et `rendre_un_envoi` fait reculer. Vide par défaut.
    */
   envoisDuJour: Record<string, number>
   /**
-   * Le compteur des pages lues à la réception d'extract-piece (EXTRACT-PAGES-Q1, migration PRÉPARÉE `pages_lues_a_la_reception`),
+   * Le compteur des pages lues à la réception d'extract-piece (EXTRACT-PAGES-Q1, migration `pages_lues_a_la_reception`, en production, 322),
    * par dossier, le jour du scénario : ce que `reserver_des_pages` avance du pire et `regler_des_pages` ramène aux pages rendues.
    * Vide par défaut.
    */
@@ -749,7 +773,7 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     reservee.acheveeLe = Date.now() + monde.decalageHorloge
     return true
   },
-  // `reserver_un_envoi(p_dossier, p_plafond)` (migration PRÉPARÉE `envois_reserves_et_issue_inconnue`, MAIL-PLAFOND-Q1) :
+  // `reserver_un_envoi(p_dossier, p_plafond)` (migration `envois_reserves_et_issue_inconnue`, en production, 321, MAIL-PLAFOND-Q1) :
   // exécutable par le service seul, 42501 sinon ; 22023 sur un dossier nul ou un plafond hors de 1..100000 (nul : compté sans
   // plafond) ; le compte du jour du dossier avancé d'un et le jour de Paris rendu, ou nul au plafond (rien n'est alors compté).
   // Le jour, que la base pose, ne départage pas les comptes ici : un scénario se joue dans la journée (l'essai de la base,
@@ -785,7 +809,7 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     monde.envoisDuJour[String(args.p_dossier)] = nombre - 1
     return true
   },
-  // `reserver_des_pages(p_dossier, p_pire, p_plafond)` (migration PRÉPARÉE `pages_lues_a_la_reception`, EXTRACT-PAGES-Q1) :
+  // `reserver_des_pages(p_dossier, p_pire, p_plafond)` (migration `pages_lues_a_la_reception`, en production, 322, EXTRACT-PAGES-Q1) :
   // exécutable par le service seul, 42501 sinon ; 22023 sur un dossier nul, un pire hors de 1..3000 ou un plafond hors de
   // 1..1000000 ; tant que le compte du jour du dossier est sous le plafond, il avance du pire et le jour de Paris se rend, sinon
   // nul (rien n'est alors compté). Le jour ne départage pas les comptes ici, comme pour les envois.

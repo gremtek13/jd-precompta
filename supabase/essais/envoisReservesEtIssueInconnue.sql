@@ -1,4 +1,5 @@
--- ESSAI DE `envois_reserves_et_issue_inconnue` (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 51, du 14/12/2026). À REJOUER
+-- ESSAI DE `envois_reserves_et_issue_inconnue` (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 51, appliquée par l'outil le
+-- 14/12/2026, en production depuis, 321 : supabase/schema/20261214161347_envois_reserves_et_issue_inconnue.sql). À REJOUER
 -- après la migration, en production comme sur une réplique : chaque écriture est annulée par sa sous-transaction, et rien ne se
 -- rend qui dépende d'une ligne hors du dossier d'essai (`ac538d93…`, celui du client d'essai). Avant la migration, une ligne
 -- « EN ATTENTE ». Un verdict nul est une faute.

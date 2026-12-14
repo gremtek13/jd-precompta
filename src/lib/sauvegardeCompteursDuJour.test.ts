@@ -17,20 +17,21 @@ import {
   TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES,
 } from './sauvegarde'
 
-// LES DEUX COMPTEURS DU JOUR AU PLAN DE SAUVEGARDE (MAIL-PLAFOND-Q1, la préparée 51 ; EXTRACT-PAGES-Q1, la préparée 53). Deux
-// tables que les fonctions écrivent seules sous la clé du service, sans policy ni droit d'API, comme les deux journaux de 282 :
-// HORS de l'export d'un dossier (`acces: 'cabinet'`, que la restauration saute). Chacune sous le drapeau de sa migration, baissé
-// tant qu'elle n'est pas en base : la lire avant ferait échouer toute sauvegarde. restauration.sql les met au plan de l'essai
-// quand elles y sont (restaurationEssai.test.ts confronte ses deux blocs au plan prévu).
+// LES DEUX COMPTEURS DU JOUR AU PLAN DE SAUVEGARDE (MAIL-PLAFOND-Q1, `envois_reserves_et_issue_inconnue`, en production, 321 ;
+// EXTRACT-PAGES-Q1, `pages_lues_a_la_reception`, en production, 322). Deux tables que les fonctions écrivent seules sous la clé du
+// service, sans policy ni droit d'API, comme les deux journaux de 282 : HORS de l'export d'un dossier (`acces: 'cabinet'`, que la
+// restauration saute). Chacune sous le drapeau de sa migration, levé avec son rangement dans l'export (14/12/2026) : baissé, le
+// plan ne la nommait pas, car la lire avant sa migration aurait fait échouer toute sauvegarde ; c'est l'état de son retour.
+// restauration.sql les met au plan de l'essai quand elles y sont (restaurationEssai.test.ts confronte ses deux blocs au plan prévu).
 
 const COMPTEURS = [
   {
     table: 'envois_du_jour', tables: TABLES_DES_ENVOIS_DU_JOUR, enBase: ENVOIS_RESERVES_EN_BASE, auPlan: auPlanDesEnvoisDuJour,
-    migration: 'supabase/preparees/20261214163000_envois_reserves_et_issue_inconnue.sql',
+    migration: 'supabase/schema/20261214161347_envois_reserves_et_issue_inconnue.sql',
   },
   {
     table: 'pages_du_jour', tables: TABLES_DES_PAGES_DU_JOUR, enBase: PAGES_LUES_A_LA_RECEPTION_EN_BASE, auPlan: auPlanDesPagesDuJour,
-    migration: 'supabase/preparees/20261214163400_pages_lues_a_la_reception.sql',
+    migration: 'supabase/schema/20261214161447_pages_lues_a_la_reception.sql',
   },
 ] as const
 
@@ -43,8 +44,8 @@ describe('le filtre du plan, côté compteurs du jour', () => {
       for (const table of ['dossiers', 'receptions_reservees', 'emails_envoyes', 'envois_du_jour', 'pages_du_jour']) {
         if (table !== c.table) expect(c.auPlan(table, false), table).toBe(true)
       }
-      // Baissé tant que la migration n'est pas rangée dans l'export : la production n'a pas la table.
-      expect(c.enBase).toBe(false)
+      // Levé avec le rangement de la migration dans l'export : la production a la table (321, 322).
+      expect(c.enBase).toBe(true)
       expect(auPlanAujourdHui(c.table)).toBe(c.enBase)
     })
 

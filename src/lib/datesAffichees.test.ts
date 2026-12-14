@@ -51,9 +51,17 @@ const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
   'src/test/fonctionsEdge.ts': {
     nombre: 2,
     raison:
-      "Le faux PostgREST de `reserver_un_envoi` et de `reserver_des_pages` (préparées 51 et 53) rend le jour de Paris de "
-      + "l'INSTANT présent du faux monde (`Date.now()` décalé de son horloge), comme leur garde le pose en base : un instant "
-      + "lu au fuseau de Paris par un formateur réglé sur lui, jamais une colonne `date`.",
+      "Le faux PostgREST de `reserver_un_envoi` et de `reserver_des_pages` (les 51 et 53, en production, 321 et 322) rend le "
+      + "jour de Paris de l'INSTANT présent du faux monde (`Date.now()` décalé de son horloge), comme leur garde le pose en "
+      + "base : un instant lu au fuseau de Paris par un formateur réglé sur lui, jamais une colonne `date`.",
+  },
+  'src/test/contratsFonctions.ts': {
+    nombre: 1,
+    raison:
+      "`dejaEnvoyes` sème le compteur du jour de `send-email` (321) quand les envois semés tombent le jour de Paris de "
+      + "l'instant du scénario : deux HORODATAGES complets (`created_at` des envois et l'horloge du faux monde, en ISO avec "
+      + "l'heure et « Z »), lus au fuseau de Paris par un formateur réglé sur lui, comme la garde de `envois_du_jour` pose "
+      + "le jour en base ; jamais une colonne `date`.",
   },
   'supabase/functions/send-email/index.ts': {
     nombre: 1,

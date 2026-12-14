@@ -1773,3 +1773,45 @@ et la 47 réappliquée rend la signature de 320. Il se joue `VERSION_LUE_DES_FIC
 celui de LM3, et son fichier quitte l'export. Le drapeau est levé avec ce rangement : chaque modification d'un article ou d'un
 contact (sa fenêtre, la fiche liée au dossier d'un client, le prix d'un article remis depuis une facture) donne la version qu'elle a
 lue, et l'écran dit le refus sur la fiche relue, dans les deux espaces ; aucune Edge Function n'appelle ces deux fonctions.
+
+**Par l'outil, `20261214161347_envois_reserves_et_issue_inconnue` (321, la préparée 51) puis
+`20261214161447_pages_lues_a_la_reception` (322, la préparée 53).** Appliquées le 14/12/2026 par `apply_migration`, dans cet ordre,
+sur l'accord du cabinet (MAILPLAFOND-migration (A), EXTRACTPAGES-migration (A) ; le plafond des pages, 10 000 par dossier et par
+jour de Paris, EXTRACTPAGES-Q2 (A)), chacune sous la ligne d'historique que l'outil date : les fichiers, préparés sous
+`20261214163000` et `20261214163400`, se renomment à ces versions ; textes inchangés à l'octet (`1a66e2b8d9c0e26a4a1aec4b9b3689ac`,
+16 811 octets, et `90de6ffb0ac2f3dd9a28a26633181c62`, 16 293 octets : l'empreinte du fichier et celle de la ligne d'historique). 321
+(MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A)) : la table `envois_du_jour` (le dossier, en cascade, le jour de Paris et le nombre
+d'e-mails, sous RLS, sans droit des rôles de l'API ni policy permissive — la restrictive `deux_facteurs` ne se pose qu'avec la
+double authentification), sa garde `garder_envois_du_jour` et son déclencheur, `reserver_un_envoi` et `rendre_un_envoi` au rôle du
+service seul ; la colonne `emails_envoyes.issue_inconnue`, non nulle, fausse par défaut, sous la contrainte
+`emails_envoyes_issue_inconnue_sans_resend`. 322 (EXTRACT-PAGES-Q1 (B)) : la table `pages_du_jour` (le dossier, le jour de Paris et
+les pages lues pour la réception, même règle), sa garde `garder_pages_du_jour` et son déclencheur, `reserver_des_pages` et
+`regler_des_pages` au rôle du service seul. Aucun droit ouvert à une session, aucune policy ajoutée. Relevés en production le
+14/12/2026, en lecture seule, et égaux au dépôt comme à une copie de la copie semée à 317 portée à 322 par les cinq textes de 318 à
+322 sous leurs lignes d'historique : la dérive, 322 fichiers et 322 migrations, `d2219c2a67ef9950eedd2b82b96c97a4` ; le socle, 87
+instructions, `b37609403224202e902926e05434c95e`, inchangé depuis 317 ; l'inventaire, 4 277 objets,
+`c57d429e4f33135c650a914b97af9a1a` (24 de plus qu'à 320) ; `signature.sql`, égal sur ses neuf familles (colonnes 1 575 `1a1c9a5d…`,
+contraintes 1 234 `1f98c51f…`, déclencheurs 318 `8267033e…`, droits des fonctions 533 `3fe54b4c…`, droits des tables 144
+`df553318…`, fonctions 533 `39f31c1d…`, index 422 `d4932c4b…`, policies 272 `e1ccf892…`, inchangées depuis 320, RLS 144
+`be8439dd…`). Sur cette copie, `envoisReservesEtIssueInconnue` est juste (7 étapes, sans EN ATTENTE) et `pagesLuesALaReception`
+aussi (6 étapes), comme les autres essais que le tableau du banc leur donnait (`envoiDesDevis` 26 et 5 mutations sur 5,
+`relanceDesDemandesParEmail` 21 et 4 sur 4, `relancesDesFactures` 14 et 4 sur 4) et les communs (`validationExercice` 250/250,
+`fonctionsDuDossierParDAutres` 0 en faute sur 528 appels et 132 fonctions, `citationsEntreDossiers` 0 en faute sur 158,
+`droitsHorsRls` juste, `objetsDAilleurs` 0 en faute sur 1 074 sondes) ; `rls.sql` 0 en faute (354 invariants, 1 653 vérifications,
+223 mutations sur 223, 7 EN ATTENTE : les blocs ER et PJ joués, leurs mutations M-ER1 et M-PJ1 qui mordent ; à 320, 352, 1 635, 219
+et 9) ; `restauration.sql`, inchangé, IDENTIQUE (128 tables, 17 lignes), ses verdicts ceux de 320, les deux compteurs à leur rang du
+plan prévu ; au banc du leurre, les deux essais, désormais joués en production, SÛRS. Le banc des préparées sur cette copie : 48 et
+52 seules justes (seconde application refusée, signature rendue par le retour, réapplication) ; la chaîne des onze juste (322 au
+départ ; au bout, la dérive 333, le socle 102 et l'inventaire 4 738, `rls.sql` 248 mutations sur 248, 40 essais justes), ses retours
+à rebours rendant la signature, le socle et l'inventaire de 322. Ni les essais ni `rls.sql` n'ont été rejoués en production par ce
+rangement. Les deux retours restent dans `supabase/preparees/retour/`, À COLLER (ils retirent des tables, des fonctions et, pour la
+51, la colonne) : joués sur la copie, celui de la 53 puis celui de la 51, ils ramènent `signature.sql` à celle de 320 sur ses neuf
+familles, les deux essais n'y laissant que leur ligne EN ATTENTE ; chacun se refuse ensuite par sa garde de tête, et les deux
+migrations réappliquées rendent la signature de 322. Chacun se joue ses constantes rebaissées et ses fonctions redéployées d'abord —
+`send-email` pour la 51 ; pour la 53, `extract-piece` d'abord, puis `receive-email` —, et son fichier quitte l'export. Les drapeaux
+sont levés avec ce rangement : `ENVOIS_RESERVES_EN_BASE` (src/lib/envoisReserves.ts et `send-email`) et
+`PAGES_LUES_A_LA_RECEPTION_EN_BASE` (src/lib/pagesLuesALaReception.ts, `extract-piece` et `receive-email`) ; les deux compteurs
+entrent au plan de sauvegarde, hors de l'export d'un dossier (un dossier restauré repart sans compteur). Les fonctions se déploient
+depuis ce commit : `send-email` ; `receive-email` AVANT `extract-piece` — dans l'ordre inverse, une `extract-piece` levée refuserait
+en 400 chaque lecture que `receive-email` ne rattache pas encore à son dossier : la pièce jointe se déposerait sans lecture, et la
+photo d'un bordereau de télétransmission, que seule la lecture reconnaît, se stockerait au lieu d'être écartée.

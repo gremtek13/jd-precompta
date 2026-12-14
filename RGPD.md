@@ -314,6 +314,14 @@ l'application devrait choisir seule.
     identifiants d'une pièce jointe reçue par e-mail, son dossier et ses instants, pour qu'un rejeu ne dépose rien deux fois. Ni nom,
     ni expéditeur, ni objet, ni contenu ; lus par personne hors de la fonction ; hors de la sauvegarde d'un dossier ; une
     réservation part avec son dossier.
+  - deux compteurs du jour que les fonctions d'envoi et de lecture écrivent seules, sous la clé du service, sans policy ni droit
+    d'API (MAIL-PLAFOND-Q1 et EXTRACT-PAGES-Q1, en production depuis le 14/12/2026, 321 et 322) : `envois_du_jour`, le nombre
+    d'e-mails envoyés par dossier et par jour de Paris, qui borne ceux d'un accès client à trente ; `pages_du_jour`, le nombre de
+    pages lues pour la réception par e-mail, par dossier et par jour de Paris (10 000 au plus). Un nombre par dossier et par jour :
+    ni adresse, ni objet, ni contenu ; lus par personne hors de la fonction ; hors de la sauvegarde d'un dossier (un dossier
+    restauré repart sans compteur) ; ils partent avec leur dossier. Le journal des envois (`emails_envoyes`) note aussi un envoi
+    dont l'issue n'est pas connue (`issue_inconnue`, MAIL-ISSUE-Q1), sous le destinataire et l'objet que tout envoi y laisse :
+    aucune donnée de plus, et la même durée que le journal.
 
 ---
 
