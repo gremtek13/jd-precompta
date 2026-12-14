@@ -1,5 +1,5 @@
--- LE COMPTE D'UNE ÉQUIPE NE REÇOIT PAS D'ACCÈS CLIENT, EN BASE (ACCEQ, la migration préparée n° 46 :
--- supabase/preparees/20261212143000_acces_client_hors_de_l_equipe.sql). Le récit : HISTORIQUE.md, « 12/12/2026 — ACCEQ : LE COMPTE
+-- LE COMPTE D'UNE ÉQUIPE NE REÇOIT PAS D'ACCÈS CLIENT, EN BASE (ACCEQ, la migration n° 46, en production depuis le 14/12/2026,
+-- 315 : supabase/schema/20261214083443_acces_client_hors_de_l_equipe.sql). Le récit : HISTORIQUE.md, « 12/12/2026 — ACCEQ : LE COMPTE
 -- D'UNE ÉQUIPE NE REÇOIT PAS D'ACCÈS CLIENT, EN BASE (PRÉPARÉE 46) ». À rejouer après toute migration qui touche `memberships`, ses
 -- policies ou ses déclencheurs, `cabinet_admins` ou `super_admins`.
 --

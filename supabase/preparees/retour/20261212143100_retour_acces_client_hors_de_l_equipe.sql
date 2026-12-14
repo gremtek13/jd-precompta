@@ -1,5 +1,6 @@
--- LE RETOUR DE LA MIGRATION n° 46, `acces_client_hors_de_l_equipe` (supabase/preparees/20261212143000_acces_client_hors_de_l_equipe.sql ;
--- ACCEQ). À COLLER, sur l'accord du cabinet : il RETIRE le déclencheur et la garde (`drop`), ce que l'outil retient. Rien d'autre :
+-- LE RETOUR DE LA MIGRATION n° 46, `acces_client_hors_de_l_equipe` (supabase/schema/20261214083443_acces_client_hors_de_l_equipe.sql,
+-- en production depuis le 14/12/2026, 315 ; ACCEQ). À COLLER, sur l'accord du cabinet : il RETIRE le déclencheur et la garde
+-- (`drop`), ce que l'outil retient. Rien d'autre :
 -- aucune ligne, aucun accès, aucune policy ; un accès ouvert pendant que la garde était en base reste tel qu'il est. Après lui, un
 -- accès client s'ouvre de nouveau, sous le rôle du service ou le propriétaire, au compte d'une équipe ou d'un super-administrateur
 -- (`create-client-access` le refusant toujours en 409). L'ordre : d'abord baisser le drapeau `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`

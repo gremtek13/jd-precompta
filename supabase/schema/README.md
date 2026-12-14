@@ -1653,3 +1653,23 @@ son index). Relevés en production le 10/12/2026, en lecture seule, et égaux au
 l'inventaire, 4 248 objets, `9cc83366fb4e8f07ff1b7ddfd356c5cd`. Leurs essais et `rls.sql` n'ont pas été rejoués en production (justes
 sur une copie de `copie_a_293` portée à 311 puis à 314, RLSPREM-Q1 ouverte). Leurs quatre retours restent dans
 `supabase/preparees/retour/`, à rejouer à rebours (34, 33, 30, 26), celui de la 30 refusé tant que la 33 est en base.
+
+**Par l'outil, `20261214083443_acces_client_hors_de_l_equipe` (315, la préparée 46).** Appliquée le 14/12/2026 par `apply_migration`
+sur l'accord du cabinet (ACCEQ-migration (A)), texte inchangé à l'octet (`161d4aebf8627dff753147d9b8475b13`, 11 087 octets : l'empreinte
+du fichier préparé et celle de la ligne d'historique, une instruction qui garde sa fin de ligne) ; le fichier, préparé sous
+`20261212143000`, se renomme à la version que l'outil lui a donnée, contenu inchangé. Une garde `security definer`,
+`garder_acces_hors_de_l_equipe()`, `search_path` fixé, qu'aucun rôle de l'API n'exécute (corps `8bd056b426699faa593e2334061b29f2`),
+et son déclencheur AFTER ROW INSERT OR UPDATE OF user_id, dossier_id sur `memberships` (une table du socle : un déclencheur n'en est
+pas, le socle ne change pas) ; ni table, ni colonne, ni policy, ni droit ; rien ne se retire, aucun accès d'hier n'est relu. Relevés
+en production le 14/12/2026, en lecture seule, et égaux au dépôt : la dérive, 315 fichiers et 315 migrations,
+`8148ee80e0995c27190b8f6d38865a27` ; le socle, 87 instructions, `b37609403224202e902926e05434c95e` ; l'inventaire, 4 250 objets,
+`6021955a30840b417a354dfb18666ff2` (la garde et son déclencheur de plus qu'à 314) ; `signature.sql` égal sur ses neuf familles à
+la copie qui suit (déclencheurs 316, fonctions 526). Les mêmes valeurs sur une copie semée de la réplique mère, rebâtie le
+14/12/2026 à 314 (`rejouer.py`, `signature.sql` égal à la production), portée à 315 par ce fichier sous sa ligne d'historique, où
+les essais sont justes (`accesClientHorsDeLEquipe` 19/19 avec la migration, `accesOuvertsParLaFonctionSeule` 10/10, `droitsAcces`
+115/115, `dossierDuCabinet` 0 en faute sur 31 étapes, `adresseDesAccesRetires` 33/33, `auteurDesOuvertures` 39/39,
+`traceDesDroits` 54/54, `caisse` 687/687, `factures` 145/145, `signeEtChronologieALaValidation` 16 et ses 4 mutations sur 4,
+`ventesFacturees` 339/339, `validationExercice` 250/250, les quatre balayages du catalogue 0 en faute) et `rls.sql` 0 en faute
+(350 invariants, 1 633 vérifications, 219 mutations sur 219, 7 EN ATTENTE). Ni l'essai ni `rls.sql` n'ont été rejoués en
+production lors du rangement. Son retour reste dans `supabase/preparees/retour/` (le `drop` du déclencheur et de la garde, à
+coller, après avoir baissé `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`).
