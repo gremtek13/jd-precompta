@@ -24,6 +24,7 @@ interface Preparee {
 interface Tableau {
   communs: string[]
   en_une_transaction: string[]
+  semis?: Record<string, string>
   ordre_de_la_chaine: string[]
   preparees: Preparee[]
 }
@@ -117,6 +118,19 @@ describe('le tableau du banc des migrations préparées', () => {
       ...tableau.preparees.flatMap((p) => p.essais),
     ]
     for (const e of essais) expect(existsSync(new URL(`supabase/essais/${e}.sql`, RACINE)), e).toBe(true)
+  })
+
+  it('ne sème, pour un essai, qu’un fichier qui existe, et seulement pour un essai du tableau', () => {
+    // Le second accès du client d'essai (14/12/2026) : la réplique n'en porte qu'un, la production deux ; droitsAcces exige
+    // les deux, et se joue sur une copie de la base munie du semis de la famille du banc du leurre.
+    const semis = tableau.semis ?? {}
+    expect(semis).toEqual({ droitsAcces: 'outils/leurre/semis/second_acces.sql' })
+    const nommes = new Set([...tableau.communs, ...tableau.preparees.flatMap((p) => p.essais)])
+    for (const [essai, fichier] of Object.entries(semis)) {
+      expect(nommes.has(essai), essai).toBe(true)
+      expect(existsSync(new URL(fichier, RACINE)), fichier).toBe(true)
+    }
+    expect(lire('outils/preparees/banc.py')).toContain("TABLEAU.get('semis', {})")
   })
 
   it('coupe un retour en deux temps là où il le dit, et pose le talon pour C7 seule', () => {

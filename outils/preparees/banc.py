@@ -204,7 +204,28 @@ class Banc:
         une = (nom in TABLEAU['en_une_transaction'] or 'psql -1' in texte[:6000]
                or (re.search(r"set_config\('essai\.[^']*', [^;]*, true\)", texte) is not None
                    and re.search(r'(?mi)^begin;', texte) is None))
-        rc, o, e = self.psql(base, fichier=self.deposer(nom + '.sql', texte), une_transaction=une)
+        # Un essai qui suppose ce que la réplique ne sème pas (le second accès du client d'essai, que la production porte :
+        # droitsAcces) se joue sur une COPIE de la base, munie de son semis, puis jetée : la base de la passe reste telle
+        # que la réplique la porte pour les essais qui suivent (la règle des familles du banc du leurre, outils/leurre/).
+        semis = TABLEAU.get('semis', {}).get(nom)
+        cible = base
+        if semis:
+            cible = base + '_semis'
+            self.psql('postgres', f'drop database if exists {cible} with (force);', tuples=True)
+            rc, _, e = self.psql('postgres', f'create database {cible} template {base} owner {self.a.proprietaire};',
+                                 tuples=True)
+            if rc != 0 or 'ERROR' in e:
+                raise Arret(f'la copie de {base} pour le semis de {nom} : {e.strip()[:300]}')
+            rc, _, e = self.psql(cible, fichier=self.deposer('semis_' + os.path.basename(semis),
+                                                             lire(os.path.join(RACINE, semis))), arret=True, tuples=True)
+            if rc != 0 or 'ERROR' in e:
+                self.supprimer_base(cible)
+                raise Arret(f'le semis {semis} de {nom} ne se pose pas : {e.strip()[:300]}')
+        try:
+            rc, o, e = self.psql(cible, fichier=self.deposer(nom + '.sql', texte), une_transaction=une)
+        finally:
+            if semis:
+                self.psql('postgres', f'drop database if exists {cible} with (force);', tuples=True)
         self.garder_sortie(f'{etiquette}__{nom}', o, e)
         lignes = o.splitlines()
         verdicts = [verdict(l) for l in lignes]
