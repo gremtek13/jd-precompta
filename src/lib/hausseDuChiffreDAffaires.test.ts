@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import {
-  phraseDuSeuilChange, saisieApresLEcriture,
+  phraseDuSeuilChange, saisieApresLEcriture, phraseDesNonCalcules, prochainLotDeLaHausse,
   aUnSeuil, alerteAVoir, atteintLeSeuil, atteintLeSeuilDeBaisse, BORNES_DES_SEUILS, bornesDesDouzeMois, bornesDuTrimestre, ceQueDitLaVue,
   chiffreDAffairesDesSources, confirmationDeLaMarque, deDevant, dernierTrimestreClos, franchissement, HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE,
   auteursDesMarques, jugerLaHausse, libelleDuTrimestre, marquesDansLOrdre, moisDeLaPeriode, moisEnMots, phraseDeLaMarque, phraseDesSeuils,
@@ -663,5 +663,22 @@ describe('saisieApresLEcriture', () => {
     expect(saisieApresLEcriture('hausse', false, 15, 20)).toEqual({ garder: false, phrase: phraseDuSeuilChange('hausse', 20) })
     expect(phraseDuSeuilChange('baisse', null)).toBe('Le seuil de baisse a changé depuis sa lecture : le champ montre la valeur relue (aucun seuil).')
     expect(phraseDuSeuilChange('hausse', 20)).toMatch(/^Le seuil de hausse a changé depuis sa lecture : le champ montre la valeur relue \(20\s%\)\.$/)
+  })
+})
+
+// CA-DIX-Q1 (A), 14/12/2026 : le lot suivant de l'alerte du tableau de bord part des dossiers réglés qui ne sont pas encore calculés.
+describe('le lot suivant du tableau de bord (CA-DIX-Q1)', () => {
+  const d = (id: string) => ({ id })
+  const seuils = new Map([['a', 1], ['b', 1], ['d', 1], ['e', 1]])
+  it('les dossiers réglés, dans l’ordre, sans ceux déjà calculés, au plus le plafond', () => {
+    const liste = [d('a'), d('b'), d('c'), d('d'), d('e')]
+    expect(prochainLotDeLaHausse(liste, seuils, new Set(), 2)).toEqual({ aCalculer: [d('a'), d('b')], nonCalcules: 2 })
+    expect(prochainLotDeLaHausse(liste, seuils, new Set(['a', 'b']), 2)).toEqual({ aCalculer: [d('d'), d('e')], nonCalcules: 0 })
+    expect(prochainLotDeLaHausse(liste, seuils, new Set(['a', 'b', 'd', 'e']), 2)).toEqual({ aCalculer: [], nonCalcules: 0 })
+  })
+  it('la phrase dit le bouton et la taille du lot suivant', () => {
+    expect(phraseDesNonCalcules(1, 10)).toContain('« Calculer les suivants » le lit')
+    expect(phraseDesNonCalcules(25, 10)).toContain('en lit 10 de plus')
+    expect(phraseDesNonCalcules(3, 10)).toContain('en lit 3 de plus')
   })
 })

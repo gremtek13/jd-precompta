@@ -1,20 +1,22 @@
-import { useEffect, useId, useState } from 'react'
+import { useEffect, useId, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { aujourdHuiAParis } from '../lib/format'
 import {
-  HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE, LIBELLE_OUVRIR_LA_VUE_D_ENSEMBLE, PLAFOND_DU_TABLEAU_DE_BORD, SEUILS_ILLISIBLES,
-  TITRE_DU_TABLEAU_DE_BORD, alerteAVoir, dossiersACalculer, phraseDesIllisibles, phraseDesNonCalcules, phraseDuTableauDeBord,
-  phraseDuTitre, type HausseJugee,
+  BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE, HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE, LIBELLE_OUVRIR_LA_VUE_D_ENSEMBLE,
+  PLAFOND_DU_TABLEAU_DE_BORD, SEUILS_ILLISIBLES, TITRE_DU_TABLEAU_DE_BORD, alerteAVoir, phraseDesIllisibles, phraseDesNonCalcules,
+  phraseDuTableauDeBord, phraseDuTitre, prochainLotDeLaHausse, type HausseJugee, type SeuilsDeLAlerte,
 } from '../lib/hausseDuChiffreDAffaires'
 import { lireLaHausseDuDossier, lireLesSeuilsDesDossiers, type DossierDeLaHausse } from '../lib/hausseDuChiffreDAffairesLecture'
 import { TITRE_MON_CABINET } from '../lib/dossierDuCabinet'
+import { useDerniereLecture } from '../lib/derniereLecture'
 
 // LES DOSSIERS DONT LE CHIFFRE D'AFFAIRES ATTEINT L'UN DE LEURS SEUILS — À LA HAUSSE OU À LA BAISSE —, SUR LE TABLEAU DE BORD DU
 // CABINET (la demande du cabinet du 15/11/2026 ; ses réponses du 16/11/2026, dont CA-Q4 (A) : tout le cabinet du dossier ; la
 // conception : docs/conceptions/52-alerte-hausse-du-chiffre-d-affaires.md, § 4). Le pendant, pour les dossiers que le compte
 // suit, de l'alerte de la Vue d'ensemble — le même jugement (lib/hausseDuChiffreDAffaires.ts), sur la même lecture
 // (lib/hausseDuChiffreDAffairesLecture.ts, `lireLaHausseDuDossier`) : les seuils d'abord, d'une lecture ; puis, pour les seuls
-// dossiers qui en ont un, l'un après l'autre, au plus `PLAFOND_DU_TABLEAU_DE_BORD`, et ce qui reste se dit. Une ligne par alerte
+// dossiers qui en ont un, l'un après l'autre, au plus `PLAFOND_DU_TABLEAU_DE_BORD`, et ce qui reste se dit ; « Calculer
+// les suivants » lit le lot suivant (CA-DIX-Q1 (A), 14/12/2026, comme la carte de la réception). Une ligne par alerte
 // que personne n'a marquée vue avec le client, qui MÈNE à la Vue d'ensemble de son dossier, où se pose la marque : rien ne
 // s'écrit d'ici, aucune fenêtre ne s'ouvre (le tableau de bord est une grille). Rien avant le retour des lectures ; rien quand
 // rien n'attend le cabinet ; une lecture ratée, une ligne discrète — jamais le silence qu'on prendrait pour « aucune alerte ».
@@ -22,45 +24,38 @@ import { TITRE_MON_CABINET } from '../lib/dossierDuCabinet'
 
 export type DossierDuTableauDeBord = DossierDeLaHausse & { nom: string; archive?: boolean }
 
+type Alerte = { dossier: DossierDuTableauDeBord; hausse: HausseJugee }
+// `calcules` : les dossiers déjà lus pour CETTE clé, d'où part le lot suivant (CA-DIX-Q1 (A)) ; `seuils`, lus une fois.
 type Releve =
   | { etat: 'illisible'; motif: string }
-  | { etat: 'lu'; alertes: { dossier: DossierDuTableauDeBord; hausse: HausseJugee }[]; illisibles: number; nonCalcules: number }
+  | {
+    etat: 'lu'; seuils: ReadonlyMap<string, SeuilsDeLAlerte>; calcules: ReadonlySet<string>; alertes: Alerte[]; illisibles: number
+    nonCalcules: number
+  }
+type ReleveLu = Extract<Releve, { etat: 'lu' }>
 
-/** Les alertes des dossiers suivis, pour CETTE clé : `null` sans clé ou drapeau baissé, « en cours » tant qu'elles ne sont pas revenues. */
-function useHaussesDesDossiers(dossiers: readonly DossierDuTableauDeBord[], cle: string | null): Releve | { etat: 'en_cours' } | null {
-  const [lu, setLu] = useState<{ cle: string; releve: Releve } | null>(null)
-  // Les dossiers lus ne changent qu'avec leur liste : la clé de la lecture les porte, pour qu'une liste relue relise.
-  const cleComplete = cle === null ? null : `${cle}|${dossiers.map((d) => `${d.id}:${d.assujetti_tva}:${d.mode_comptable}`).join(',')}`
-
-  useEffect(() => {
-    if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE || cleComplete === null) return
-    let annule = false
-    const enLecture = cleComplete
-    void (async () => {
-      const seuils = await lireLesSeuilsDesDossiers()
-      if (seuils.etat === 'illisible') {
-        if (!annule) setLu({ cle: enLecture, releve: { etat: 'illisible', motif: seuils.motif } })
-        return
-      }
-      const { aCalculer, nonCalcules } = dossiersACalculer(dossiers, seuils.seuils, PLAFOND_DU_TABLEAU_DE_BORD)
-      const aujourdHui = aujourdHuiAParis()
-      const alertes: Extract<Releve, { etat: 'lu' }>['alertes'] = []
-      let illisibles = 0
-      // L'un après l'autre : chaque dossier lit ses collections entières, et le tableau de bord n'en lance pas dix à la fois.
-      for (const dossier of aCalculer) {
-        if (annule) return
-        const { lecture } = await lireLaHausseDuDossier(dossier, aujourdHui)
-        if (lecture.etat === 'illisible') illisibles += 1
-        else if (alerteAVoir(lecture.hausse)) alertes.push({ dossier, hausse: lecture.hausse })
-      }
-      if (!annule) setLu({ cle: enLecture, releve: { etat: 'lu', alertes, illisibles, nonCalcules } })
-    })()
-    return () => { annule = true }
-    // `dossiers` est dans la clé complète, qui seule décide de relire : une liste relue à l'identique ne relit rien.
-  }, [cleComplete])
-
-  if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE || cleComplete === null) return null
-  return lu !== null && lu.cle === cleComplete ? lu.releve : { etat: 'en_cours' }
+/** Calcule un lot de dossiers, l'un après l'autre, et l'ajoute à ce qui est déjà lu. `null` si la lecture n'est plus la dernière. */
+async function calculerUnLot(
+  dossiers: readonly DossierDuTableauDeBord[], seuils: ReadonlyMap<string, SeuilsDeLAlerte>, deja: ReleveLu | null,
+  courante: () => boolean,
+): Promise<ReleveLu | null> {
+  const calcules = new Set(deja?.calcules ?? [])
+  const { aCalculer, nonCalcules } = prochainLotDeLaHausse(dossiers, seuils, calcules, PLAFOND_DU_TABLEAU_DE_BORD)
+  const aujourdHui = aujourdHuiAParis()
+  const alertes = [...(deja?.alertes ?? [])]
+  let illisibles = deja?.illisibles ?? 0
+  // L'un après l'autre : chaque dossier lit ses collections entières, et le tableau de bord n'en lance pas dix à la fois.
+  for (const dossier of aCalculer) {
+    const { lecture } = await lireLaHausseDuDossier(dossier, aujourdHui)
+    if (!courante()) return null
+    calcules.add(dossier.id)
+    if (lecture.etat === 'illisible') illisibles += 1
+    else if (alerteAVoir(lecture.hausse)) alertes.push({ dossier, hausse: lecture.hausse })
+  }
+  // Les alertes dans l'ordre de la liste, quel que soit le lot qui les a lues.
+  const rang = new Map(dossiers.map((d, i) => [d.id, i]))
+  alertes.sort((x, y) => (rang.get(x.dossier.id) ?? 0) - (rang.get(y.dossier.id) ?? 0))
+  return { etat: 'lu', seuils, calcules, alertes, illisibles, nonCalcules }
 }
 
 export default function HaussesDuChiffreDAffaires({ dossiers, dossiersDuCabinet, cle, className }: {
@@ -70,9 +65,52 @@ export default function HaussesDuChiffreDAffaires({ dossiers, dossiersDuCabinet,
   cle: string | null
   className?: string
 }) {
-  const releve = useHaussesDesDossiers(dossiers, cle)
   const racine = useId()
-  if (releve === null || releve.etat === 'en_cours') return null
+  const commencer = useDerniereLecture()
+  const [lu, setLu] = useState<{ cle: string; releve: Releve } | null>(null)
+  const [enCalcul, setEnCalcul] = useState(false)
+  const calculEnCours = useRef(false)
+  // Les dossiers lus ne changent qu'avec leur liste : la clé de la lecture les porte, pour qu'une liste relue relise.
+  const cleComplete = cle === null ? null : `${cle}|${dossiers.map((d) => `${d.id}:${d.assujetti_tva}:${d.mode_comptable}`).join(',')}`
+
+  /** Les seuils d'abord, d'une lecture ; puis le premier lot. Ne rejette jamais. */
+  async function lireLesAlertes(cleLue: string) {
+    const courante = commencer()
+    const seuils = await lireLesSeuilsDesDossiers()
+    if (!courante()) return
+    if (seuils.etat === 'illisible') {
+      setLu({ cle: cleLue, releve: { etat: 'illisible', motif: seuils.motif } })
+      return
+    }
+    const releve = await calculerUnLot(dossiers, seuils.seuils, null, courante)
+    if (!courante()) return
+    if (releve !== null) setLu({ cle: cleLue, releve })
+  }
+
+  useEffect(() => {
+    if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE || cleComplete === null) return
+    void lireLesAlertes(cleComplete)
+    // `dossiers` est dans la clé complète, qui seule décide de relire : une liste relue à l'identique ne relit rien.
+  }, [cleComplete])
+
+  const releve: Releve | null = lu !== null && lu.cle === cleComplete ? lu.releve : null
+
+  // CA-DIX-Q1 (A) : le lot suivant, au clic, comme la carte de la réception ; rien ne s'écrit en base.
+  async function calculerLesSuivants() {
+    if (calculEnCours.current || releve === null || releve.etat !== 'lu' || cleComplete === null) return
+    calculEnCours.current = true
+    setEnCalcul(true)
+    const courante = commencer()
+    try {
+      const suite = await calculerUnLot(dossiers, releve.seuils, releve, courante)
+      if (suite !== null && courante()) setLu({ cle: cleComplete, releve: suite })
+    } finally {
+      calculEnCours.current = false
+      setEnCalcul(false)
+    }
+  }
+
+  if (!HAUSSE_DU_CHIFFRE_D_AFFAIRES_PREVUE || cleComplete === null || releve === null) return null
   const classes = (suite: string) => `avis-rib ribs-a-confirmer${suite}${className ? ` ${className}` : ''}`
   if (releve.etat === 'illisible') {
     return (
@@ -106,7 +144,17 @@ export default function HaussesDuChiffreDAffaires({ dossiers, dossiersDuCabinet,
           </ul>
         )}
         {illisibles > 0 && <p className="avis-rib-texte muted">{phraseDesIllisibles(illisibles)}</p>}
-        {nonCalcules > 0 && <p className="avis-rib-texte muted">{phraseDesNonCalcules(nonCalcules)}</p>}
+        {nonCalcules > 0 && (
+          <div className="field-row" style={{ flexWrap: 'wrap', alignItems: 'center', gap: 8 }}>
+            <p className="avis-rib-texte muted" style={{ margin: 0 }}>{phraseDesNonCalcules(nonCalcules, PLAFOND_DU_TABLEAU_DE_BORD)}</p>
+            <button
+              type="button" className="btn btn-outline btn-sm" disabled={enCalcul} aria-busy={enCalcul}
+              onClick={() => { void calculerLesSuivants() }}
+            >
+              {BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE}
+            </button>
+          </div>
+        )}
       </div>
     </section>
   )
