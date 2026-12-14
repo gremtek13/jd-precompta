@@ -20,6 +20,10 @@ identifiant : la réplique les porte, le banc ne les lit qu'à travers les essai
 - Les « communs » (depuis la répétition à 284) : `validationExercice` et les quatre balayages du catalogue —
   `fonctionsDuDossierParDAutres`, `citationsEntreDossiers`, `droitsHorsRls`, `objetsDAilleurs` — qui jugent d'eux-mêmes
   tout objet qu'une préparée crée, là où ses propres essais ne regardent que ce qu'ils nomment.
+- Les « semis » (14/12/2026) : un essai qui suppose ce que la réplique ne sème pas — le second accès du client d'essai,
+  que la production porte et la réplique non (`droitsAcces`) — se joue sur une copie de la base de la passe, munie de son
+  semis (`outils/leurre/semis/second_acces.sql`, celui de la famille du banc du leurre), puis jetée : les essais qui
+  suivent trouvent la base telle que la réplique la porte.
 - Le verdict d'une ligne (`verdict`, `ligne_en_faute`) : un champ qui commence par « EN FAUTE » est une faute, sauf sur la
   ligne d'une mutation (« …|EN FAUTE (membre)|EN FAUTE|la mutation mord »), où c'est l'attendu ; une ligne sans « | »
   qui finit par « : t » ou « : f » porte son verdict ; « le contrôle mord », « la mutation mord » ne sont pas des fautes.
