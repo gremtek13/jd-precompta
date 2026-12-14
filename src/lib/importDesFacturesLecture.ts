@@ -121,7 +121,7 @@ export async function lireLesFichiers(fichiers: readonly File[], siren: string |
 }
 
 /** `coupe` : la réponse de la base n'est pas revenue (connexion coupée) — elle a PEUT-ÊTRE écrit ; jamais posé sur un refus rendu. */
-export type IssueDUnGeste = { ok: true; message: string } | { ok: false; erreur: string; coupe?: true }
+export type IssueDUnGeste = { ok: true; message: string } | { ok: false; erreur: string; coupe?: true; lotId?: string; deposes?: number }
 
 /**
  * Importe le lot par `importer_factures` seule (tout ou rien). Originaux prévus : chaque original se dépose d'abord sous
@@ -173,7 +173,8 @@ export async function importerLeLot(dossierId: string, pret: LotPret, fichiers: 
     // le seau, A8D2A-Q1) ; la liste relue le dira, et un second envoi des mêmes numéros serait refusé par la base (G1.05).
     const coupe = error ? gesteDuCabinetCoupe(error, deposes.length === 0 ? 'l’import est peut-être fait'
       : `l’import est peut-être fait, et ${deposes.length > 1 ? 'ses originaux envoyés n’ont pas été retirés' : 'son original envoyé n’a pas été retiré'}`) : null
-    if (coupe) return { ok: false, erreur: coupe, coupe: true }
+    // Le lot et ses originaux déposés : la liste relue dira s'ils restent sans facture (COUP-Q5).
+    if (coupe) return { ok: false, erreur: coupe, coupe: true, ...(lotId && deposes.length > 0 ? { lotId, deposes: deposes.length } : {}) }
     if (error) return echec(messageErreur(error, 'L’import a été refusé : rien n’a été importé.'))
     if (typeof data !== 'string') return echec('La base n’a pas rendu l’import : relisez la liste avant de recommencer.')
     return { ok: true, message: `${factures.length} document${factures.length > 1 ? 's' : ''} repris de l’ancien logiciel.` }

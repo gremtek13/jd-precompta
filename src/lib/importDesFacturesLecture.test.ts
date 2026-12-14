@@ -172,7 +172,8 @@ describe('les gestes', () => {
     const fichier = new File(['<?xml version="1.0"?><rsm:CrossIndustryInvoice>a</rsm:CrossIndustryInvoice>'], 'a.xml', { type: 'text/xml' })
     const lu: FichierLu = { cle: PRET.factures[0].cle, nom: 'a.xml', taille: 10, fichier, sha256: 'a'.repeat(64), lecture: { refus: [] }, original: null }
     const issue = await importerLeLot(D, PRET, [lu], true)
-    expect(issue).toMatchObject({ ok: false, coupe: true })
+    // COUP-Q5 : le lot parti et ses originaux déposés, pour que la liste relue dise s'ils restent sans facture.
+    expect(issue).toMatchObject({ ok: false, coupe: true, deposes: 1, lotId: expect.stringMatching(/^[0-9a-f-]{36}$/) })
     expect(issue.ok ? '' : issue.erreur).toMatch(/l’import est peut-être fait, et son original envoyé n’a pas été retiré\./)
     expect(faux.depots).toHaveLength(1)
     expect(faux.retires).toEqual([])

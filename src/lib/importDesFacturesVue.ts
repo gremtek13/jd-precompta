@@ -9,6 +9,7 @@ import {
   type TransmiseePar,
 } from './lectureDesFacturesReprises'
 import type { IssueDuDepot } from './bornesStockage'
+import { accorderLeGroupe } from './pluriel'
 import type { ModeComptable, NatureOperation, TypeClient } from './types'
 
 // L'ÉCRAN D'IMPORT DES FACTURES DE L'ANCIEN LOGICIEL (ligne 51.5, étape A8d2b), côté CABINET seul : la règle et les mots,
@@ -530,8 +531,28 @@ export type IssueDUnImport =
   | { etat: 'repris'; message: string }
   | { etat: 'refuse'; erreur: string }
   // La réponse de la base n'est pas revenue : l'import est peut-être fait (relecture adverse du câblage, 12/12/2026).
-  | { etat: 'sans_reponse'; erreur: string }
+  // `lotId` et `deposes` : le lot parti et ses originaux sûrement déposés, que la liste relue juge (COUP-Q5).
+  | { etat: 'sans_reponse'; erreur: string; lotId?: string; deposes?: number }
   | { etat: 'pas_parti' }
+
+// LES ORIGINAUX D'UN IMPORT COUPÉ (COUP-Q5 (A), réponse du cabinet du 14/12/2026) : les originaux se déposent avant que les lignes
+// s'écrivent ; si la réponse de l'écriture se perd et que la liste relue ne porte pas le lot, ses originaux déposés restent dans
+// le seau des ventes sans ligne qui les désigne. Le seau n'ouvre aucune suppression : l'écran ne les retire pas, il le dit. Rien
+// ne se dit d'une liste illisible, ni d'un lot que la liste relue porte (l'import est fait, ses originaux le servent).
+
+/** Les originaux déposés qu'aucune facture ne désigne, d'après la liste relue ; `null` quand elle n'est pas lue. */
+export function originauxSansFacture(issues: readonly IssueDUnImport[], relue: LectureDeLImport | null): number | null {
+  if (relue === null || relue.etat !== 'lue') return null
+  const lots = new Set(relue.lue.lots.map((l) => l.id))
+  return issues.reduce((n, i) => (i.etat === 'sans_reponse' && i.lotId && !lots.has(i.lotId) ? n + (i.deposes ?? 0) : n), 0)
+}
+
+/** La phrase du cabinet, quand des originaux restent sans facture ; `null` sans eux. */
+export function phraseDesOriginauxSansFacture(n: number | null): string | null {
+  if (n === null || n <= 0) return null
+  return `${accorderLeGroupe(n, 'fichier[s] déposé[s] reste[nt] sans facture ; [il|ils] ne compte[nt] nulle part')} : le seau des ventes `
+    + `ne ${n > 1 ? 'les' : 'le'} retire pas, ${n > 1 ? 'ils partiront' : 'il partira'} avec le dossier.`
+}
 
 /**
  * Le BILAN des imports, après le clic : chacun dit, sous son titre, s'il est passé, refusé (et pourquoi) ou pas parti —
