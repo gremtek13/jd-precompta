@@ -116,18 +116,45 @@ describe('controlerSolde', () => {
     expect(c).toMatchObject({ soldeInitial: 1000, soldeFinal: 1200, coherent: true })
   })
 
-  it('tolère le centime d’arrondi, pas l’euro', () => {
-    const arrondi = controlerSolde(
+  // IMPORT-CENTIME-Q1 (A) : un relevé n'a pas d'arrondi. L'ancienne tolérance de 0,01 € disait « cohérent » un relevé auquel
+  // manquait une opération d'un centime ; l'écart est désormais nul, compté en centimes entiers.
+  it('refuse un écart d’un centime, dans les deux sens (IMPORT-CENTIME-Q1)', () => {
+    const enPlus = controlerSolde(
       [{ date: '2025-01-01', montant: 1000 }, { date: '2025-12-31', montant: 1200.01 }],
       [{ montant: 200 }],
     )
-    expect(arrondi?.coherent).toBe(true)
+    expect(enPlus).toMatchObject({ attendu: 1200, ecart: -0.01, coherent: false })
+
+    const enMoins = controlerSolde(
+      [{ date: '2025-01-01', montant: 1000 }, { date: '2025-12-31', montant: 1199.99 }],
+      [{ montant: 200 }],
+    )
+    expect(enMoins).toMatchObject({ attendu: 1200, ecart: 0.01, coherent: false })
 
     const manquant = controlerSolde(
       [{ date: '2025-01-01', montant: 1000 }, { date: '2025-12-31', montant: 1199 }],
       [{ montant: 200 }],
     )
-    expect(manquant?.coherent).toBe(false)
+    expect(manquant).toMatchObject({ ecart: 1, coherent: false })
+  })
+
+  it('compte en centimes entiers : mille opérations de 0,07 € et un remboursement de 0,03 € bouclent au centime près', () => {
+    // 1 000 × 0,07 = 70,00 ; − 0,03 ; en flottants, la somme dérive de quelques 1e-13, et l'égalité stricte la verrait.
+    const mouvements = [...Array.from({ length: 1000 }, () => ({ montant: 0.07 })), { montant: -0.03 }]
+    const juste = controlerSolde([{ date: '2025-01-01', montant: 12.34 }, { date: '2025-12-31', montant: 82.31 }], mouvements)
+    expect(juste).toMatchObject({ sommeMouvements: 69.97, attendu: 82.31, ecart: 0, coherent: true })
+    expect(Object.is(juste?.ecart, 0)).toBe(true)
+    // La même année à laquelle manque une seule opération de 0,07 € : sept centimes d'écart, jamais « cohérent ».
+    const incomplet = controlerSolde([{ date: '2025-01-01', montant: 12.34 }, { date: '2025-12-31', montant: 82.31 }], mouvements.slice(1))
+    expect(incomplet).toMatchObject({ sommeMouvements: 69.9, attendu: 82.24, ecart: -0.07, coherent: false })
+  })
+
+  it('un débit de 0,01 € manquant au fichier rend le relevé incohérent', () => {
+    const c = controlerSolde(
+      [{ date: '2025-03-01', montant: 250.5 }, { date: '2025-03-31', montant: 300.49 }],
+      [{ montant: 50 }],
+    )
+    expect(c).toMatchObject({ attendu: 300.5, ecart: 0.01, coherent: false })
   })
 
   it('refuse de conclure sans les deux soldes', () => {
