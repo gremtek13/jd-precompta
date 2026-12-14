@@ -3177,6 +3177,27 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
     expect(faux.updatesLignes).toEqual([])
   })
 
+  // RAPP2-Q1 (A) : l'avis d'appel déposé en pièce et l'échéance saisie conviennent tous deux. La fiche les montre « aussi bien »,
+  // sans geste principal ; chacun s'associe par son bouton.
+  it('une pièce et une échéance qui conviennent toutes deux : montrées aussi bien, aucune promue (RAPP2-Q1)', async () => {
+    preparer()
+    faux.pieces = [pieceDeTest({ id: 'piece-urssaf', tiers: 'URSSAF', montant_ttc: 100, date_piece: '2025-06-05' })]
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    const panneau = within(volet())
+    expect(panneau.getByRole('heading', { name: '1 pièce et 1 échéance de cotisation conviennent aussi bien' })).toBeTruthy()
+    expect(panneau.queryByRole('heading', { name: 'Pièce proposée' })).toBeNull()
+    expect(panneau.queryByRole('heading', { name: 'Échéance proposée' })).toBeNull()
+    // Aucun geste principal : les deux boutons sont secondaires, côte à côte.
+    const associerPiece = panneau.getByRole('button', { name: 'Associer cette pièce' })
+    const associerEcheance = panneau.getByRole('button', { name: 'Associer cette échéance' })
+    expect(associerPiece.className).not.toMatch(/btn-primary/)
+    expect(associerEcheance.className).not.toMatch(/btn-primary/)
+    expect([...volet().querySelectorAll('.btn-primary')].map((b) => b.textContent)).not.toContain('Associer cette pièce')
+    await act(async () => { associerEcheance.click() })
+    await waitFor(() => expect(faux.rpcs.map((r) => r.nom)).toEqual(['rapprocher_cotisation']))
+  })
+
   it('en engagement, la CSG-CRDS reste au 646000', async () => {
     preparer()
     rendre(ENGAGEMENT)
