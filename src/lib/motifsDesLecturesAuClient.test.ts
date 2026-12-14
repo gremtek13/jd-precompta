@@ -67,6 +67,10 @@ const EXCEPTIONS: { fichier: string; forme: string; nombre: number; raison: stri
     raison: 'la branche du cabinet seul ; celle du client passe par `scinderLeMotif`, le message en infobulle',
   },
   {
+    fichier: 'src/pages/dossier/FacturesTab.tsx', forme: '${original.motif}', nombre: 1,
+    raison: 'l’original d’une facture reprise ne s’ouvre qu’au cabinet (`originalOuvrable` exige `espace === \'cabinet\'`, FACT-REPRISE-Q1) : le client ne voit jamais ce motif',
+  },
+  {
     fichier: 'src/pages/dossier/PlateformeClientModal.tsx', forme: '{liste.motif}', nombre: 1,
     raison: 'la liste à importer, sous `auCabinet` : la réception reste au cabinet, le client ne la voit jamais',
   },
