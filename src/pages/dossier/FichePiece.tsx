@@ -56,6 +56,7 @@ import { PART_NON_DEDUCTIBLE_PREVUE } from '../../lib/partNonDeductible'
 import { retenirLaVersionLue } from '../../lib/versionLue'
 import { colonnesRetenues } from '../../lib/versionTenueParLaBase'
 import { ACHATS_DU_CLIENT_PREVUS } from '../../lib/achatsClient'
+import { refusDuTypeDUnePieceReglee } from '../../lib/typeDUnePieceReglee'
 import {
   etatDeLaCaisseDeLaFiche, refusDeLaDesignationParLaCaisse, refusDeSuppressionParLaCaisse, refusDuTypeDeLaPiece,
   suppressionRetenueParLaCaisse,
@@ -298,6 +299,14 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   const refusDeLaNature = pieceMarquee !== null
     ? refusDuFormulaireDeLaPiece(pieceMarquee, typePiece, exemplaire?.factures?.lignes ?? null)
       ?? (operationsDeLaCaisse === null ? null : refusDuTypeDeLaPiece(pieceMarquee, typePiece, operationsDeLaCaisse))
+      // PIECE-TYPE-Q1 (A) : le type d'une pièce rapprochée ou payée par la caisse ne change pas (lib/typeDUnePieceReglee.ts).
+      ?? refusDuTypeDUnePieceReglee({
+        typeEnregistre: pieceMarquee.type_piece, typeSaisi: typePiece, rapprochee,
+        paiementsDeCaisse: etatDeLaCaisse === null || etatDeLaCaisse.etat === 'absente' ? 'aucun'
+          : etatDeLaCaisse.etat !== 'lue' ? 'inconnus'
+            : etatDeLaCaisse.donnees.operations.some((o) => o.genre === 'paiement' && o.piece_id === pieceMarquee.id && o.retire_le == null)
+              ? 'au_moins_un' : 'aucun',
+      })
     : null
   const retenueParLaCaisse = piece !== null && operationsDeLaCaisse !== null ? suppressionRetenueParLaCaisse(piece.id, operationsDeLaCaisse) : null
 
