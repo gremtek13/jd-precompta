@@ -7,6 +7,8 @@ import { genererExportCabinet } from '../lib/exportCabinet'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import RestaurationCard from './RestaurationCard'
 import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/invokeErreur'
+import { copieDuRefus } from '../lib/creationDesComptes'
+import { chefAConfirmerDuRefus, corpsDeLaSuppression, descriptionDeLaSuppressionAvecSonChef } from '../lib/suppressionDuCabinet'
 import { lireTout } from '../lib/lectureComplete'
 import { formatDate } from '../lib/format'
 import { messageErreur } from '../lib/messageErreur'
@@ -77,6 +79,9 @@ export default function SuperAdminPage() {
   const creationEnCours = useRef(false)
 
   const [aSupprimer, setASupprimer] = useState<CabinetApercu | null>(null)
+  // CABNEUF-Q1 (A) : l'adresse du comptable en chef que `delete-cabinet` demande de confirmer (un cabinet sans dossier, son chef
+  // seul membre) ; tapée, elle part au second appel. Nulle tant que la fonction ne l'a pas nommée.
+  const [chefAConfirmer, setChefAConfirmer] = useState<string | null>(null)
   // Verrou de la suppression, en `useRef` (relecture adverse du 12/12/2026) : `enCours` ne grise le bouton qu'au rendu suivant,
   // et deux clics du même rendu envoyaient deux demandes — la seconde disait l'échec d'une suppression faite.
   const suppressionVerrou = useRef(false)
@@ -302,16 +307,23 @@ export default function SuperAdminPage() {
     setSuppressionAvertissement(null)
     try {
       const { data, error: invokeError } = await supabase.functions.invoke<{ ok?: boolean; error?: string; avertissement?: unknown }>('delete-cabinet', {
-        body: { cabinetId: aSupprimer.id },
+        body: corpsDeLaSuppression(aSupprimer.id, chefAConfirmer),
       })
       if (data?.error || invokeError) {
+        // La copie avant `extraireErreurFonction`, qui lit l'original : le refus qui nomme le chef ouvre sa confirmation.
+        const copie = copieDuRefus(invokeError)
         const refus = data?.error ?? await extraireErreurFonction(invokeError, 'Échec de la suppression.')
+        const chef = await chefAConfirmerDuRefus(copie)
+        if (chef !== null && chef !== chefAConfirmer) {
+          setChefAConfirmer(chef)
+          return
+        }
         // UNE RÉPONSE QUI NE REVIENT PAS N'EST PAS UN REFUS (relecture adverse du 13/12/2026, comme `creerCabinet`) : la suppression a
         // pu aboutir. La fenêtre se ferme — rouverte sur un cabinet peut-être parti, un second clic dirait « introuvable » —, la
         // liste se relit, et l'écran le dit.
         if (refus === MOTS_DES_REFUS_DES_FONCTIONS.reseau || refus === MOTS_DES_REFUS_DES_FONCTIONS.delai) {
           setSuppressionAvertissement(`La réponse du serveur n’est pas revenue : le cabinet « ${aSupprimer.nom} » a peut-être été supprimé. La liste des cabinets est relue : vérifiez-la avant de recommencer.`)
-          setASupprimer(null)
+          setASupprimer(null); setChefAConfirmer(null)
           load()
           setRelectureDesOptions((n) => n + 1)
           return
@@ -320,7 +332,7 @@ export default function SuperAdminPage() {
         return
       }
       setSuppressionAvertissement(typeof data?.avertissement === 'string' && data.avertissement.trim() !== '' ? data.avertissement : null)
-      setASupprimer(null)
+      setASupprimer(null); setChefAConfirmer(null)
       load()
       setRelectureDesOptions((n) => n + 1)
     } finally {
@@ -621,16 +633,29 @@ export default function SuperAdminPage() {
         </div>
       )}
 
-      {aSupprimer && (
+      {aSupprimer && chefAConfirmer !== null && (
+        <ConfirmationSuppression
+          key={`chef-${chefAConfirmer}`}
+          titre="Supprimer ce cabinet et son comptable en chef"
+          description={descriptionDeLaSuppressionAvecSonChef(aSupprimer.nom, chefAConfirmer)}
+          nomAttendu={chefAConfirmer}
+          boutonLabel="Supprimer le cabinet et son chef"
+          enCours={suppressionEnCours}
+          erreur={suppressionErreur}
+          onConfirmer={supprimerCabinet}
+          onAnnuler={() => { setASupprimer(null); setChefAConfirmer(null); setSuppressionErreur(null) }}
+        />
+      )}
+      {aSupprimer && chefAConfirmer === null && (
         <ConfirmationSuppression
           titre="Supprimer ce cabinet"
-          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord).\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.`}
+          description={`Cette action supprime définitivement le cabinet « ${aSupprimer.nom} ». Impossible tant qu'il a encore des dossiers ou des membres d'équipe (retirez-les d'abord) ; sans dossier, et son comptable en chef seul dans l'équipe, son adresse vous est demandée ensuite : il part avec le cabinet.\n\nPartent avec lui, sans retour : sa charte et son logo, ses modules ouverts et les plafonds de son assistant, son modèle de plan comptable, le journal de consommation de son assistant et les attestations des copies de ses fichiers.`}
           nomAttendu={aSupprimer.nom}
           boutonLabel="Supprimer définitivement"
           enCours={suppressionEnCours}
           erreur={suppressionErreur}
           onConfirmer={supprimerCabinet}
-          onAnnuler={() => { setASupprimer(null); setSuppressionErreur(null) }}
+          onAnnuler={() => { setASupprimer(null); setChefAConfirmer(null); setSuppressionErreur(null) }}
         />
       )}
     </>

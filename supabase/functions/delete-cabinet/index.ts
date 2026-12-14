@@ -23,6 +23,17 @@
 // suppression) ; une lecture en panne, ou une base d'avant la migration (la ligne se lit entière : la colonne n'y est pas),
 // rendent le refus d'hier, sans rien de plus.
 
+//
+// LE CABINET CRÉÉ PAR ERREUR (CABNEUF-Q1 (A), 14/12/2026). Un cabinet SANS AUCUN DOSSIER, dont l'équipe n'est que son comptable en
+// chef, se supprime avec lui, depuis « Comptes master » : sans quoi la clé étrangère de `cabinet_admins` le retenait, et aucun
+// écran ne retirait ce chef. Jamais sans confirmation : le premier appel répond 409 et NOMME l'adresse du chef
+// (`chefAConfirmer`) ; l'écran la fait confirmer, puis rappelle avec `chefConfirme`, que la fonction compare à l'adresse relue
+// — rien ne part sur une adresse qui a changé entre-temps. L'ordre : la ligne du chef, puis le cabinet ; un cabinet que la base
+// refuse encore (un dossier ou un membre arrivé entre-temps) fait REVENIR la ligne du chef, et le refus d'hier se dit. Le cabinet
+// parti, le compte du chef part aussi — create-cabinet l'a créé pour ce cabinet, sous un mot de passe choisi par le
+// super-administrateur —, sauf un compte qui sert ailleurs (super-administrateur, accès client) : il reste, la ligne seule
+// retirée, et la réponse le dit. Un cabinet qui a des dossiers, ou d'autres membres, est refusé comme hier.
+
 import { createClient } from "npm:@supabase/supabase-js@2"
 
 const corsHeaders = {
@@ -47,6 +58,62 @@ async function dossierDuCabinetANommer(admin: ReturnType<typeof createClient>, c
   } catch {
     return ""
   }
+}
+
+interface ChefSeul { user_id: string; role: string; email: string }
+
+/**
+ * Le chef d'un cabinet sans dossier dont il est le seul membre (CABNEUF-Q1), ou null (le refus d'hier s'applique) ; "illisible"
+ * quand une lecture échoue. Ne lève jamais. Un chef sans adresse lisible n'est pas proposé : la confirmation la nommerait.
+ */
+async function chefSeulDUnCabinetSansDossier(admin: ReturnType<typeof createClient>, cabinetId: string): Promise<ChefSeul | null | "illisible"> {
+  try {
+    const { data: dossiers, error: dossiersError } = await admin.from("dossiers").select("id").eq("cabinet_id", cabinetId).limit(1)
+    if (dossiersError || !Array.isArray(dossiers)) return "illisible"
+    if (dossiers.length > 0) return null
+    const { data: equipe, error: equipeError } = await admin.from("cabinet_admins").select("user_id, role, email").eq("cabinet_id", cabinetId).limit(2)
+    if (equipeError || !Array.isArray(equipe)) return "illisible"
+    if (equipe.length !== 1) return null
+    const seul = equipe[0] as { user_id?: unknown; role?: unknown; email?: unknown }
+    if (seul.role !== "comptable_en_chef" || typeof seul.user_id !== "string") return null
+    if (typeof seul.email !== "string" || !/^[^\s@]+@[^\s@]+$/.test(seul.email.trim())) return null
+    return { user_id: seul.user_id, role: seul.role, email: seul.email.trim() }
+  } catch {
+    return "illisible"
+  }
+}
+
+/** Le compte du chef sert-il ailleurs (super-administrateur, accès client) ? null quand la lecture échoue. Ne lève jamais. */
+async function compteQuiSertAilleurs(admin: ReturnType<typeof createClient>, userId: string): Promise<boolean | null> {
+  try {
+    const { data: superAdmin, error: superAdminError } = await admin.from("super_admins").select("user_id").eq("user_id", userId).maybeSingle()
+    if (superAdminError) return null
+    const { data: acces, error: accesError } = await admin.from("memberships").select("id").eq("user_id", userId).limit(1)
+    if (accesError || !Array.isArray(acces)) return null
+    return superAdmin !== null || acces.length > 0
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Le cabinet parti, le compte de son chef (CABNEUF-Q1) : retiré s'il ne sert nulle part ailleurs ; sinon gardé. Rend ce que
+ * l'écran doit en dire, ou null quand il est parti. Ne lève jamais.
+ */
+async function retirerLeCompteDuChef(admin: ReturnType<typeof createClient>, chef: ChefSeul): Promise<string | null> {
+  const ailleurs = await compteQuiSertAilleurs(admin, chef.user_id)
+  if (ailleurs === null) {
+    return `Le compte de ${chef.email} n'a pas pu être vérifié : il reste, sans cabinet. Il se retire depuis le tableau de bord de Supabase.`
+  }
+  if (ailleurs) return `Le compte de ${chef.email} sert ailleurs (super-administrateur ou accès client) : il reste, seul son rôle dans ce cabinet est retiré.`
+  try {
+    const { error } = await admin.auth.admin.deleteUser(chef.user_id)
+    if (!error) return null
+    console.error(`[delete-cabinet] compte du comptable en chef NON retiré (statut ${typeof error.status === "number" ? error.status : "inconnu"})`)
+  } catch {
+    console.error("[delete-cabinet] compte du comptable en chef NON retiré (exception)")
+  }
+  return `Le compte de ${chef.email} n'a pas pu être retiré : il reste, sans cabinet. Il se retire depuis le tableau de bord de Supabase avant de recréer un cabinet à cette adresse.`
 }
 
 /** Le code d'une erreur de la base, jamais son message (anglais : « permission denied… »), que l'écran recopierait. */
@@ -277,9 +344,46 @@ Deno.serve(async (req: Request) => {
     return json({ error: "cabinetId doit être un identifiant de cabinet (UUID)." }, 400)
   }
 
+  // CABNEUF-Q1 (voir l'en-tête) : la confirmation lue sous la forme d'un texte, avant toute lecture.
+  const chefConfirmeLu = (corps as { chefConfirme?: unknown }).chefConfirme
+  if (!texteOuAbsent(chefConfirmeLu)) {
+    return json({ error: "chefConfirme doit être un texte." }, 400)
+  }
+  const chef = await chefSeulDUnCabinetSansDossier(admin, cabinetId)
+  if (chef === "illisible") {
+    return json({ error: "Les dossiers et l'équipe de ce cabinet n'ont pas pu être lus : rien n'a été retiré. Recommencez dans un instant." }, 503)
+  }
+  let chefRetire: ChefSeul | null = null
+  if (chef !== null) {
+    if ((chefConfirmeLu ?? "").trim().toLowerCase() !== chef.email.toLowerCase()) {
+      return json({
+        error: `Ce cabinet n'a aucun dossier, et son équipe n'est que son comptable en chef, ${chef.email} : il se retire avec le cabinet. Confirmez son adresse pour supprimer les deux ; rien n'a encore été retiré.`,
+        chefAConfirmer: chef.email,
+      }, 409)
+    }
+    const { data: ligneRetiree, error: chefError } = await admin.from("cabinet_admins").delete()
+      .eq("user_id", chef.user_id).eq("cabinet_id", cabinetId).select("user_id").maybeSingle()
+    if (chefError) {
+      return json({ error: `Le comptable en chef n'a pas pu être retiré (code ${codeDe(chefError)}) : rien n'a été retiré.` }, 500)
+    }
+    if (!ligneRetiree) {
+      return json({ error: "L'équipe de ce cabinet a changé depuis la confirmation : rien n'a été retiré. Rechargez la liste des cabinets, puis recommencez." }, 409)
+    }
+    chefRetire = chef
+  }
+
   // La ligne retirée se lit : sans elle, le cabinet n'existait plus (une suppression d'un autre onglet), et rien du
   // stockage ne se touche.
   const { data: retire, error: deleteError } = await admin.from("cabinets").delete().eq("id", cabinetId).select("id").maybeSingle()
+  if (deleteError && chefRetire !== null) {
+    // Le cabinet reste : son chef revient, tel qu'il était (CABNEUF-Q1). Un retour qui échoue se dit.
+    const { error: retourError } = await admin.from("cabinet_admins")
+      .insert({ user_id: chefRetire.user_id, cabinet_id: cabinetId, role: chefRetire.role, email: chefRetire.email })
+    if (retourError) {
+      console.error(`[delete-cabinet] comptable en chef NON rétabli après un refus (code ${codeDe(retourError)})`)
+      return json({ error: `Le cabinet n'a pas pu être supprimé, et son comptable en chef, retiré juste avant, n'a pas pu être rétabli (code ${codeDe(retourError)}) : ${chefRetire.email} n'a plus de cabinet. Rétablissez-le avant toute autre suppression.` }, 500)
+    }
+  }
   if (deleteError) {
     // Code Postgres 23503 = violation de contrainte de clé étrangère (voir l'en-tête) : le cabinet a
     // encore au moins un dossier ou un membre d'équipe.
@@ -295,6 +399,10 @@ Deno.serve(async (req: Request) => {
 
   // La ligne est partie : le logo suit, en meilleur effort, et le bilan se dit sans jamais devenir une erreur HTTP.
   const logos = await retirerLesLogos(admin, cabinetId)
-  const avertissement = avertissementDesLogos(logos)
-  return json(avertissement === null ? { ok: true, logos } : { ok: true, logos, avertissement })
+  const avertissements = [avertissementDesLogos(logos), chefRetire === null ? null : await retirerLeCompteDuChef(admin, chefRetire)]
+    .filter((a): a is string => a !== null)
+  const avertissement = avertissements.length === 0 ? null : avertissements.join(" ")
+  return json({
+    ok: true, logos, ...(chefRetire === null ? {} : { chefRetire: chefRetire.email }), ...(avertissement === null ? {} : { avertissement }),
+  })
 })

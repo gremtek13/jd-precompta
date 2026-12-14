@@ -397,6 +397,42 @@ describe('SuperAdminPage — le parcours d’un cabinet neuf, relu', () => {
     expect(lecturesDesPlafonds()).toBe(avant + 1)
   })
 
+  // CABNEUF-Q1 (A) : un cabinet sans dossier, son chef seul membre — la fonction nomme son adresse, la page la fait taper, et le
+  // second appel la porte ; jamais sans elle.
+  it('le chef à confirmer : une seconde confirmation nomme son adresse, et le second appel la porte', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    const adresse = 'chef@cabinet-neuf.invalid'
+    faux.erreur = new FunctionsHttpError(new Response(JSON.stringify({ error: 'Confirmez son adresse.', chefAConfirmer: adresse }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    expect(faux.appels.filter((a) => a.nom === 'delete-cabinet').map((a) => a.body)).toEqual([{ cabinetId: 'c1' }])
+    // La seconde fenêtre : l'adresse nommée, à taper ; le bouton fermé tant qu'elle ne l'est pas.
+    expect(screen.getByText(new RegExp(`son comptable en chef, ${adresse.replace('.', '\\.')}`))).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: 'Supprimer le cabinet et son chef' }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    faux.erreur = null
+    await act(async () => { fireEvent.change(screen.getByLabelText(`Tapez « ${adresse} » pour confirmer`), { target: { value: adresse } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer le cabinet et son chef' }).click() })
+    expect(faux.appels.filter((a) => a.nom === 'delete-cabinet').map((a) => a.body)).toEqual([{ cabinetId: 'c1' }, { cabinetId: 'c1', chefConfirme: adresse }])
+    expect(screen.queryByRole('button', { name: 'Supprimer le cabinet et son chef' })).toBeNull()
+  })
+
+  it('le chef à confirmer, puis « Annuler » : la fenêtre suivante repart de la première confirmation, sans adresse', async () => {
+    faux.cabinets = [UN_CABINET]
+    faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]
+    faux.erreur = new FunctionsHttpError(new Response(JSON.stringify({ error: 'Confirmez.', chefAConfirmer: 'chef@cabinet-neuf.invalid' }), { status: 409, headers: { 'Content-Type': 'application/json' } }))
+    await act(async () => { render(<SuperAdminPage />) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    await act(async () => { fireEvent.change(screen.getByLabelText('Tapez « Cabinet Vide » pour confirmer'), { target: { value: 'Cabinet Vide' } }) })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer définitivement' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Annuler' }).click() })
+    await act(async () => { screen.getByRole('button', { name: 'Supprimer' }).click() })
+    expect(screen.getByRole('button', { name: 'Supprimer définitivement' })).toBeTruthy()
+  })
+
   it('un refus rendu de la suppression laisse la fenêtre ouverte, sans relire la liste', async () => {
     faux.cabinets = [UN_CABINET]
     faux.plafonds = [{ cabinet_id: 'c1', limite_ia_alerte_usd: null, limite_ia_blocage_usd: null }]

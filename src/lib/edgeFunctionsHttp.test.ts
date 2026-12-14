@@ -4,7 +4,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   CONTRATS, DEFAUTS_CONNUS, EMISSION_AU_JETON_REFUSE, EMISSION_AU_STATUT_ILLISIBLE, EMISSION_AUX_EVENEMENTS_ILLISIBLES,
   EMISSION_A_L_HISTORIQUE_D_UNE_AUTRE_FORME, EMISSION_D_UNE_SUPERPDP_LENTE, SYNC_AU_JETON_REFUSE, SYNC_D_UNE_PAGE_TROP_LOURDE,
-  SYNC_D_UNE_SUPERPDP_LENTE, SYNC_D_UNE_PIECE_REFUSEE, SYNC_SANS_REPONSE_DE_LA_BASE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
+  SYNC_D_UNE_SUPERPDP_LENTE, SYNC_D_UNE_PIECE_REFUSEE, SUPPRESSION_SANS_CONFIRMATION_DU_CHEF, SUPPRESSION_REFUSEE_APRES_LE_CHEF,
+  SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS, SUPPRESSION_AVEC_SON_CHEF, SYNC_SANS_REPONSE_DE_LA_BASE, LISTE_D_UNE_PAGE_TROP_LONGUE, RECEPTION_AU_RETRAIT_SANS_EFFET, RECEPTION_D_UNE_PLATEFORME_LENTE, RECEPTION_REFUSEE_PAR_LA_BASE,
   RECEPTION_SANS_LE_NOM_DANS_LA_CLE, RECEPTION_SANS_REPONSE_DE_LA_BASE,
   SCENARIOS_RECEPTION_SOUS_L_AUTEUR, jugerScenario, LECTURES_AU_BORD, LECTURES_AU_PLAFOND, LECTURES_DES_TROIS_SOURCES, LECTURES_HORS_DU_COMPTE,
   LECTURES_ILLISIBLES, LECTURE_DU_DOSSIER_TOMBEE, RECEPTION_AU_BUDGET, LECTURE_ABANDONNEE, LECTURE_TROP_TARD, PRISE_NON_ACHEVEE, PRISE_ACHEVEE,
@@ -1287,6 +1288,27 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'superpdp-sync', quoi: 'un identifiant illisible gardé dans la liste',
     remplacements: [['    const factures = bornees.filter((i) => i !== null && typeof i === "object" && identifiantLisible(i.id))', '    const factures = bornees.filter((i) => i !== null && typeof i === "object")']],
     scenario: 'des identifiants illisibles dans la liste : écartés et comptés, ni adresse ni chemin, la facture 7 seule importée',
+  },
+  // CABNEUF-Q1 (A), 14/12/2026 : le cabinet créé par erreur part avec son chef, sur sa confirmation seulement.
+  {
+    slug: 'delete-cabinet', quoi: 'le chef retiré sans la confirmation de son adresse',
+    remplacements: [['    if ((chefConfirmeLu ?? "").trim().toLowerCase() !== chef.email.toLowerCase()) {\n', '    if (false) {\n']],
+    scenario: SUPPRESSION_SANS_CONFIRMATION_DU_CHEF,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'le chef non rétabli quand la base refuse le cabinet',
+    remplacements: [['  if (deleteError && chefRetire !== null) {\n', '  if (false) {\n']],
+    scenario: SUPPRESSION_REFUSEE_APRES_LE_CHEF,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'le compte du chef retiré alors qu’il sert ailleurs',
+    remplacements: [['  if (ailleurs) return `Le compte de', '  if (false) return `Le compte de']],
+    scenario: SUPPRESSION_D_UN_CHEF_QUI_SERT_AILLEURS,
+  },
+  {
+    slug: 'delete-cabinet', quoi: 'le compte du chef laissé derrière le cabinet',
+    remplacements: [['    const { error } = await admin.auth.admin.deleteUser(chef.user_id)\n', '    const error = null\n']],
+    scenario: SUPPRESSION_AVEC_SON_CHEF,
   },
   // SPDP-Q2 (A), 14/12/2026 : le résumé sous une clé tirée au hasard, sans écrasement, retiré sur un refus rendu seulement.
   {
