@@ -21,8 +21,10 @@
 -- Le jeu, inséré par le propriétaire : au cabinet de la réplique, cinq dossiers jetables (préfixe
 -- `1a100000-0000-4000-8000`) — D et E, sans accès, D en franchise et son identité réglée ; M, où le cabinet a déjà
 -- facturé en mandataire ; G, désigné après D pour que le super-administrateur le supprime ; et un second cabinet avec son
--- dossier F. Le chef « simple » est le compte du client d'essai,
--- rattaché au cabinet comme chef le temps de l'essai ; le membre de l'équipe de la réplique est affecté à D. Sans la
+-- dossier F. Le chef « simple » est un compte jetable, créé par l'essai (sur une réplique seulement) et rattaché au
+-- cabinet comme chef le temps de l'essai : le compte client d'essai n'entre plus dans l'équipe, dont la préparée 48
+-- (ACCEQ-Q1) lui retirerait son accès au dossier `ac538d93`, que les contrôles 7 et 16 supposent ; l'essai vaut avant comme
+-- après elle. Le membre de l'équipe de la réplique est affecté à D. Sans la
 -- migration, une ligne dit qu'il attend (EN ATTENTE) et rien ne s'écrit. Une garde de tête refuse de le jouer hors d'une
 -- réplique (ESSAI_HORS_REPLIQUE), avant toute écriture, comme `devisSuppression.sql`.
 begin;
@@ -63,7 +65,7 @@ declare
   g constant uuid := '1a100000-0000-4000-8000-0000000000b1';
   acces_du_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   super constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
-  chef constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  chef constant text := '1a100000-0000-4000-8000-0000000000c1';
   membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   inconnu constant text := gen_random_uuid()::text;
   facture constant text := $q$select (enregistrer_facture('%s', null, '{"tiers_nom":"Client LM1","type_client":"non_assujetti","nature_operation":"services","montant_ht":80,"montant_tva":0,"montant_ttc":80,"date_emission":"%s","mentions_legales":"TVA non applicable, art. 293 B du CGI.","emetteur_nom":"ESSAI LM1 SOCIÉTÉ","emetteur_siret":"12345678200010","emetteur_adresse":"ESSAI LM1 ADRESSE"}'::jsonb, '[{"designation":"Honoraires","quantite":1,"prix_unitaire_ht":80,"taux_tva":0}]'::jsonb, true)).numero$q$;
@@ -91,6 +93,7 @@ begin
     (m, 'ESSAI LM1 M', cabinet, 'tresorerie', '455000', 'franchise', '12345678200010', 'ESSAI LM1 ADRESSE', '5710', 'ESSAI LM1 SOCIÉTÉ'),
     (f, 'ESSAI LM1 F', autre_cabinet, 'tresorerie', '455000', null, null, null, null, null),
     (g, 'ESSAI LM1 G', cabinet, 'tresorerie', '455000', null, null, null, null, null);
+  insert into auth.users (id, email) values (chef::uuid, 'essai-lm1-chef@essai.invalid');
   insert into cabinet_admins (user_id, cabinet_id, role) values (chef::uuid, cabinet, 'comptable_en_chef');
   insert into dossier_assignations (dossier_id, user_id) values (d, membre::uuid);
 

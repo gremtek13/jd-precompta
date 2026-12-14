@@ -18,11 +18,12 @@
 --     garde ; la garde de la trace inchangée.
 --
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `a0700000-0000-4000-8026`) ; deux accès d'essai — A, au compte
--- client d'essai, et N, au compte du chef. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES D'ESSAI sont le compte
--- client du jeu, rattaché au cabinet le temps d'une étape — le patron de `traceDesDroits.sql` : l'essai ne suppose aucun
--- membre d'équipe d'essai. Depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`), le compte d'une équipe ne
--- reçoit plus d'accès client, sauf par la restauration : le compte client n'entre donc au cabinet qu'APRÈS ce que
--- l'étape pose d'abord (son accès y est alors un accès dormant, que la 46 laisse), et N se pose comme la restauration le
+-- client d'essai, et N, au compte du chef. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES sont le membre d'équipe
+-- d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu chef par son seul
+-- rôle, ou affecté à DT ou à DU seul, le temps d'une étape — le patron de `traceDesDroits.sql` ; la base le nomme MEMBRE. Le
+-- compte client d'essai n'entre jamais dans une équipe : la 46 (ACCEQ, `acces_client_hors_de_l_equipe`) refuse au compte
+-- d'une équipe tout accès client hors de la restauration, et la préparée 48 (ACCEQ-Q1) retire ses accès au client qui y
+-- entre ; l'essai vaut avant comme après elle. N se pose comme la restauration le
 -- pose — l'accès sous la session du chef, super-administrateur (rien de tracé), puis son arrivée sans auteur, à l'instant. Chaque étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL
 -- (`essai.auteur_des_ouvertures`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune
@@ -32,6 +33,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'a0700000-0000-4000-8026-0000000000d1';
   du constant text := 'a0700000-0000-4000-8026-0000000000d2';
   acces_a constant text := 'a0700000-0000-4000-8026-0000000000a1';
@@ -50,12 +52,12 @@ declare
   resume constant text := $r$select coalesce((select string_agg(
         case t.acces_id::text when '{A}' then 'A' when '{N}' then 'N' else '?' end || ' '
         || case when t.auteur_id is null then 'sans session' when t.auteur_id::text = '{CHEF}' then 'CHEF'
-                when t.auteur_id::text = '{CLIENT}' then 'CLIENT' else '?' end,
+                when t.auteur_id::text = '{CLIENT}' then 'CLIENT' when t.auteur_id::text = '{MEMBRE}' then 'MEMBRE' else '?' end,
         ', ' order by t.acces_id, t.fait_le)
       from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit = 'acces' and t.geste = 'creation'), 'aucune arrivée')
     || ' / ' || coalesce((select string_agg(
         case a.acces_id::text when '{A}' then 'A' when '{N}' then 'N' else '?' end || ' '
-        || case a.auteur_id::text when '{CHEF}' then 'CHEF' when '{CLIENT}' then 'CLIENT' else '?' end
+        || case a.auteur_id::text when '{CHEF}' then 'CHEF' when '{CLIENT}' then 'CLIENT' when '{MEMBRE}' then 'MEMBRE' else '?' end
         || case when exists (select 1 from trace_des_droits t where t.id = a.trace_id and t.dossier_id = a.dossier_id
                                and t.acces_id = a.acces_id and t.droit = 'acces' and t.geste = 'creation' and t.auteur_id is null)
                 then '' else ' (ligne étrangère)' end,
@@ -97,11 +99,14 @@ begin
   end if;
 
   -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre.
-  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur, le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -118,8 +123,8 @@ begin
         $q$with m as (insert into memberships (id, user_id, dossier_id, role, email) values ('{A}', '{CLIENT}', '{DT}', 'client', 'essai-ouverture-a@example.test') returning 1) select count(*)::text from m$q$,
         'OK', '1 | A sans session / rien d''attesté'),
       (2, 'chef', '2. le chef (super-administrateur) atteste l''ouverture sous sa session : il en est l''auteur, à l''instant, sur cette arrivée', 'OUVRIR_A', 'ATTESTER_A', 'OK', 'true | A sans session / A CHEF'),
-      (3, 'membre', '3. un membre affecté au dossier atteste l''ouverture d''un accès qui n''est pas le sien : il en est l''auteur', 'OUVRIR_N', 'ATTESTER_N', 'OK', 'true | N sans session / N CLIENT'),
-      (4, 'chef_simple', '4. un chef qui n''est pas super-administrateur aussi', 'OUVRIR_N', 'ATTESTER_N', 'OK', 'true | N sans session / N CLIENT'),
+      (3, 'membre', '3. un membre affecté au dossier atteste l''ouverture d''un accès qui n''est pas le sien : il en est l''auteur', 'OUVRIR_N', 'ATTESTER_N', 'OK', 'true | N sans session / N MEMBRE'),
+      (4, 'chef_simple', '4. un chef qui n''est pas super-administrateur aussi', 'OUVRIR_N', 'ATTESTER_N', 'OK', 'true | N sans session / N MEMBRE'),
       (5, 'chef', '5. le réglage que la garde lit est remis à vide après l''attestation', 'OUVRIR_A',
         $q$select (attester_ouverture_d_acces('{DT}', '{A}') = now())::text || ' ' || coalesce(nullif(current_setting('jd.auteur_d_une_ouverture', true), ''), 'vide')$q$,
         'OK', 'true vide | A sans session / A CHEF'),
@@ -212,14 +217,14 @@ begin
             '{CHEF}', chef), '{CLIENT}', client);
           perform set_config('request.jwt.claims', '', true);
         end if;
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape — APRÈS ce que l'étape pose
-        -- d'abord : depuis la préparée 46, le compte d'une équipe ne reçoit plus d'accès client, l'accès A compris.
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape, après ce que l'étape pose
+        -- d'abord : le membre d'équipe d'essai promu par son seul rôle (la mise à jour ne touche pas `user_id`), ou affecté
+        -- à DT, ou à DU seul.
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         elsif e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
+            values (case when e.profil = 'membre' then dt else du end::uuid, membre::uuid);
         end if;
         v_req := case e.requete when 'ECRIRE' then ecrire when 'REECRIRE' then reecrire when 'LIRE' then lire
                    when 'ATTESTER_A' then attester_a when 'ATTESTER_N' then attester_n else e.requete end;
@@ -235,7 +240,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           set constraints all immediate;
@@ -249,8 +254,8 @@ begin
         end;
         reset role;
         perform set_config('request.jwt.claims', '', true);
-        execute replace(replace(replace(replace(replace(replace(resume, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{N}', acces_n),
-          '{CHEF}', chef), '{CLIENT}', client) into v_apres;
+        execute replace(replace(replace(replace(replace(replace(replace(resume, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{N}', acces_n),
+          '{CHEF}', chef), '{CLIENT}', client), '{MEMBRE}', membre) into v_apres;
         raise exception 'ANNULATION_ETAPE';
       exception when others then
         if sqlerrm <> 'ANNULATION_ETAPE' then
@@ -275,14 +280,16 @@ begin
     end if;
   end;
 
-  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni leurs attestations, ni le compte d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs attestations, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni leurs attestations, ni le compte d'essai dans le cabinet ;
+  -- le membre d'équipe d'essai garde son rôle.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni leurs attestations, ni le compte d''essai dans le cabinet, ni le membre d''essai promu',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_n::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from auteurs_des_ouvertures where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.auteur_des_ouvertures', verdicts::text, true);
 end

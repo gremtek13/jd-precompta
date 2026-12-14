@@ -29,9 +29,11 @@
 -- l'accès A du client d'essai ne porte aucune case ; DU, où l'accès B porte « Dossier » et « Achats » (tous deux insérés par
 -- le propriétaire, comme `create-client-access` insère) ; DV, sans accès du client. Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : ce qui se pose d'abord (sous la session du chef, super-administrateur,
--- ou sous le rôle des Edge Functions), puis la requête du profil — `chef` (le super-administrateur), `chef_simple` (le compte
--- du client rattaché au cabinet le temps de l'étape : le cabinet sans être super-administrateur), `client`, `inconnu` (un
--- compte connecté sans aucun accès) ou `service` (le rôle des Edge Functions). Le jeu s'annule à la fin
+-- ou sous le rôle des Edge Functions), puis la requête du profil — `chef` (le super-administrateur), `chef_simple` (le membre
+-- d'équipe d'essai, ESSAIS-Q1, promu chef par son seul rôle le temps de l'étape : le cabinet sans être super-administrateur ;
+-- le compte client n'entre jamais dans une équipe, dont la préparée 48, ACCEQ-Q1, lui retirerait les accès A et B, et l'essai
+-- vaut avant comme après elle), `client`, `inconnu` (un compte connecté sans aucun accès) ou `service` (le rôle des Edge
+-- Functions). Le jeu s'annule à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL à la transaction
 -- (`essai.case_dossier`) : le fichier se joue d'un seul appel, ne crée ni table ni fonction, ne contient aucune instruction de
 -- suppression, et ne rend rien qui dépende d'une ligne hors de ses dossiers (la comparaison par le geste ne rend que l'écart).
@@ -41,6 +43,7 @@ do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dossier_du_client constant uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
   dt constant text := 'b6a00000-0000-4000-8000-0000000000d1';
   du constant text := 'b6a00000-0000-4000-8000-0000000000d2';
@@ -77,8 +80,13 @@ declare
     '{DOC}', doc, '{H1}', h1, '{H2}', h2, '{H3}', h3, '{CHEF}', chef, '{CLIENT}', client, '{INCONNU}', inconnu);
   -- La trace d'un accès, relue par le chef : « droit cochée|décochée geste auteur-est-le-chef », par droit puis par geste.
   trace_de constant text := $q$select coalesce(string_agg(t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' ' || (t.auteur_id is not distinct from '{CHEF}'::uuid), ', ' order by t.droit, t.geste, t.coche desc), 'rien') from trace_des_droits t where t.acces_id = $q$;
-  -- B6c (`lectures_du_client_resserrees`) : ce qu'elle ouvre à la case, au catalogue (86) et par le geste (87).
+  -- B6c (`lectures_du_client_resserrees`) : ce qu'elle ouvre à la case, au catalogue (86) et par le geste (87). Et, depuis
+  -- 303 (`achats_regles_par_le_releve`, ACHREG-Q2 (B), le 08/12/2026), la fonction qui n'ouvre « J'ai payé » qu'à l'accès
+  -- « Achats » ET « Dossier » : un lecteur de la case voulu, que la liste figée à B6c ne nommait pas (le contrôle 86 en
+  -- faute depuis, relevé le 14/12/2026) ; nommé ici sous sa condition, il laisse en faute toute AUTRE fonction qui la lirait.
   b6c constant boolean := to_regprocedure('public.fichier_de_ses_depots(text)') is not null;
+  achats_regles constant boolean := exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace
+                                              and p.proname = 'achats_regles_par_le_releve');
   ouvert_par_b6c constant text := 'public.categories.categories_select, public.cotisations_declarees.membres peuvent lire leurs cotisations, '
     || 'public.demandes_cabinet.demandes_cabinet_lecture_membre, public.demandes_reponses.demandes_reponses_lecture_membre, '
     || 'public.documents_divers.membres peuvent deposer des documents, public.documents_divers.membres peuvent lire leurs documents, '
@@ -89,7 +97,8 @@ declare
     || 'public.references_annuelles.membres peuvent lire leurs references annuelles, public.references_postes_annuels.membres peuvent lire leurs references postes, '
     || 'public.relances_demandes.relances_demandes_lecture_membre, public.sous_dossiers.sous_dossiers_select, '
     || 'public.tiers_categories.tiers_categories_select, storage.objects.pieces_storage_select'
-    || ' | couverture_du_releve, fichier_de_ses_depots, honoraires_deposes_au_dossier, pieces_jointes_ecartees_du_client, repondre_a_la_demande';
+    || ' | ' || case when achats_regles then 'achats_regles_par_le_releve, ' else '' end
+    || 'couverture_du_releve, fichier_de_ses_depots, honoraires_deposes_au_dossier, pieces_jointes_ecartees_du_client, repondre_a_la_demande';
   relations_de_b6c constant text[] := array['categories', 'cotisations_declarees', 'demandes_cabinet', 'demandes_reponses',
     'documents_divers', 'informations_dossier', 'piece_commentaires', 'piece_textes_ocr', 'pieces', 'references_annuelles',
     'references_postes_annuels', 'relances_demandes', 'sous_dossiers', 'tiers_categories', 'storage.objects'];
@@ -103,6 +112,13 @@ begin
       'observe', 'absente : l''essai se joue dès que la migration y est'))::text, true);
     return;
   end if;
+  -- Ce que le profil `chef_simple` suppose : le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. le profil du cabinet : le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client ; le compte d''essai hors de toute équipe',
+    'ok', exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre)
+      and not exists (select 1 from cabinet_admins where user_id::text = client),
+    'observe', 'lus');
   begin
     -- ── Le jeu, posé par le propriétaire sans session (comme `create-client-access`, sous la clé du service) ──
     perform set_config('request.jwt.claims', '', true);
@@ -276,8 +292,10 @@ begin
             execute e.ddl;
           end if;
         end if;
+        -- Le cabinet sans être super-administrateur : le membre d'équipe d'essai promu par son seul rôle (la mise à jour ne
+        -- touche pas `user_id`).
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         end if;
         -- Les gabarits d'abord, puis les valeurs : aucun gabarit n'en porte un autre.
         v_pose := e.pose; v_req := replace(e.requete, '{TRACE}', trace_de);
@@ -306,7 +324,8 @@ begin
           else
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'inconnu' then inconnu when 'chef_simple' then membre
+                                       else client end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           reset role;
@@ -417,7 +436,7 @@ begin
                      or strpos(p.prosrc, 'doublon_au_depot') > 0 or strpos(p.prosrc, 'deposant') > 0
                      or (p.prosrc ~ '''dossier''' and p.prosrc ~ '(client_du_dossier|droits_sur_le_dossier)'))), 'aucune autre fonction')
       into obs;
-    verdicts := verdicts || jsonb_build_object('rang', 86, 'etape', '86. B6a n''ouvre rien, au catalogue : ni policy ni autre fonction ne lit ce qu''elle pose — sous B6c, ses vingt policies et cinq fonctions, elles seules', 'observe', obs,
+    verdicts := verdicts || jsonb_build_object('rang', 86, 'etape', '86. B6a n''ouvre rien, au catalogue : ni policy ni autre fonction ne lit ce qu''elle pose — sous B6c, ses vingt policies et cinq fonctions, et la fonction de 303 (achats_regles_par_le_releve), elles seules', 'observe', obs,
       'ok', obs = case when b6c then ouvert_par_b6c else 'aucune policy | aucune autre fonction' end);
 
     -- 87. … et par le geste : le client du jeu, sa case décochée puis cochée sur son dossier (ses autres cases inchangées),
@@ -471,6 +490,7 @@ begin
       and not exists (select 1 from documents_divers where dossier_id in (dt::uuid, du::uuid, dv::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid, dv::uuid))
       and not exists (select 1 from cabinet_admins where user_id = client::uuid)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
       and coalesce((select m.droit_dossier from memberships m where m.user_id = client::uuid and m.dossier_id = dossier_du_client), true),
     'observe', 'relu');
   perform set_config('essai.case_dossier', (verdicts || mutations)::text, true);

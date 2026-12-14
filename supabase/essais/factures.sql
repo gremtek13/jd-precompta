@@ -5,8 +5,9 @@
 -- Ce qui se prouve ici, et ne se relit pas :
 --   - QUI enregistre : un anonyme n'a pas le droit d'appeler ; un compte rattaché à rien et un client — sur le dossier
 --     d'un autre comme sur le SIEN — se font refuser ; le chef du cabinet enregistre (le contrôle POSITIF), et pas
---     seulement parce qu'il est aussi super-administrateur sur ce projet : le client, fait chef d'un cabinet jetable le
---     temps de l'essai, facture et crédite dans un dossier de ce cabinet-là ;
+--     seulement parce qu'il est aussi super-administrateur sur ce projet : le membre d'essai (ESSAIS-Q1), porté au
+--     cabinet jetable et fait son chef le temps de l'essai, facture et crédite dans un dossier de ce cabinet-là (le
+--     client n'entre dans aucune équipe : la préparée 48 lui retirerait ses accès) ;
 --   - LES MENTIONS de la facture électronique (client, SIREN, adresse électronique, organisme public, catégorie de
 --     l'opération, date ou période de la prestation, adresse de livraison) : enregistrées, gardées quand le document
 --     reçu ne les porte pas — une fenêtre ouverte avant le nouvel écran ne les efface pas —, effacées quand il les porte
@@ -88,6 +89,9 @@ do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  -- Le membre d'essai (ESSAIS-Q1, outils/membre-d-essai/creer.sql) : comptable du cabinet de `test`, porté au cabinet
+  -- jetable et fait son chef le temps de l'essai (58 à 61, 95, 95c).
+  membre uuid := '3e3b0000-0000-4000-8000-000000000001';
   inconnu uuid := gen_random_uuid();
   dossier_test uuid := '001c7ed7-c23b-4590-901e-693489f8af24';
   dossier_client uuid; cabinet uuid;
@@ -110,7 +114,9 @@ begin
   select cabinet_id into cabinet from dossiers where id = dossier_test;
   if dossier_client is null or cabinet is null or dossier_client = dossier_test
      or exists (select 1 from cabinet_admins where user_id = client)
-     or not exists (select 1 from super_admins where user_id = chef) then
+     or not exists (select 1 from super_admins where user_id = chef)
+     or not exists (select 1 from cabinet_admins where user_id = membre and cabinet_id = cabinet and role = 'comptable')
+     or exists (select 1 from super_admins where user_id = membre) or exists (select 1 from memberships where user_id = membre) then
     raise exception 'ESSAI_IMPOSSIBLE : jeu de départ introuvable';
   end if;
   -- Le client d'essai est SANS le droit « Ventes » (espace client, étape P2) : avec lui, il enregistre les factures de
@@ -133,7 +139,7 @@ begin
   select coalesce(strpos(p.prosrc, 'CE QUE LA VALIDATION EXIGE DE LA FACTURE') > 0, false) into correction
     from pg_proc p where p.oid = to_regprocedure('public.garder_factures_validees()');
 
-  ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client, 'CLIENT', client,
+  ids := jsonb_build_object('CAB', cabinet, 'DC', dossier_client, 'CLIENT', client, 'MEMBRE', membre,
     'A', 'e55a2000-0000-4000-8000-0000000000a1', 'B', 'e55a2000-0000-4000-8000-0000000000a2',
     'X', 'e55a2000-0000-4000-8000-0000000000a3', 'CJ', 'e55a2000-0000-4000-8000-0000000000c1',
     'J1', 'e55a2000-0000-4000-8000-0000000000c2', 'J2', 'e55a2000-0000-4000-8000-0000000000c3',
@@ -262,19 +268,21 @@ begin
     array['valeur', '57. les deux séries de A : une facture, un avoir', 'postgres', $q$select string_agg(type || ':' || dernier_numero, '|' order by type) from facture_numerotation where dossier_id = '{A}'$q$, '', 'avoir:1|facture:1'],
 
     -- ══ Un chef de cabinet qui n'est pas super-administrateur ══════════
-    -- Avant qu'il y entre, le client reçoit ses accès « Ventes » à S et à V, deux sociétés basculées de la correction (plus
-    -- bas) : depuis la préparée 46 (ACCEQ, `acces_client_hors_de_l_equipe`), le compte d'une équipe ne reçoit plus d'accès
-    -- client, et ceux qu'il avait avant d'y entrer restent (des accès dormants). Rien d'ici à la correction ne les lit.
-    array['jeu', 'la correction, d''avance : S et V, et les accès « Ventes » du client à chacune, ouverts avant qu''il entre au cabinet jetable', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values
+    -- Le chef qui n'est pas super-administrateur est le membre d'essai (ESSAIS-Q1), porté au cabinet jetable et fait son
+    -- chef le temps de l'essai (sa ligne d'équipe change de cabinet et de rôle : un compte n'est que d'un cabinet). Le
+    -- client n'y entre plus : la préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte
+    -- qui entre dans une équipe, et ceux qu'il reçoit ici à S et à V, deux sociétés basculées de la correction (plus bas),
+    -- seraient perdus. Rien d'ici à la correction ne les lit.
+    array['jeu', 'la correction, d''avance : S et V, et les accès « Ventes » du client à chacune', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values
       ('{CS}', 'ESSAI FACTURES S', '{CAB}', 'exonere', null, '12345678200010', 'ESSAI FACTURES ADRESSE S', true, '5710', 'ESSAI FACTURES SOCIÉTÉ S'),
       ('{CV}', 'ESSAI FACTURES V', '{CAB}', null, null, '12345678200010', 'ESSAI FACTURES ADRESSE V', true, '5710', 'ESSAI FACTURES SOCIÉTÉ V');
       insert into memberships (id, user_id, dossier_id, role, email, droit_ventes) values ('{ACS}', '{CLIENT}', '{CS}', 'client', 'essai-factures-s@example.test', true),
       ('{ACV}', '{CLIENT}', '{CV}', 'client', 'essai-factures-v@example.test', true)$q$, '', ''],
-    array['jeu', 'le client devient chef du cabinet jetable', 'postgres', $q$insert into cabinet_admins (user_id, cabinet_id, role) values ('{CLIENT}', '{CJ}', 'comptable_en_chef')$q$, '', ''],
-    array['fait', '58. il facture dans un dossier de son cabinet', 'client', $q$select enregistrer_facture('{J1}', null, '{"tiers_nom":"ESSAI J1","date_emission":"2026-04-01","montant_ht":80,"montant_tva":0,"montant_ttc":80,"type_client":"organisme_public","tiers_adresse":"Adresse fictive du client","code_service":"SERVICE","numero_engagement":"EJ-2026-1"}'::jsonb, '[{"designation":"Séance","quantite":2,"prix_unitaire_ht":40,"taux_tva":0}]'::jsonb, true)$q$, 'OK', ''],
+    array['jeu', 'le membre d''essai devient chef du cabinet jetable', 'postgres', $q$update cabinet_admins set cabinet_id = '{CJ}', role = 'comptable_en_chef' where user_id = '{MEMBRE}' and cabinet_id = '{CAB}'$q$, '', ''],
+    array['fait', '58. il facture dans un dossier de son cabinet', 'membre', $q$select enregistrer_facture('{J1}', null, '{"tiers_nom":"ESSAI J1","date_emission":"2026-04-01","montant_ht":80,"montant_tva":0,"montant_ttc":80,"type_client":"organisme_public","tiers_adresse":"Adresse fictive du client","code_service":"SERVICE","numero_engagement":"EJ-2026-1"}'::jsonb, '[{"designation":"Séance","quantite":2,"prix_unitaire_ht":40,"taux_tva":0}]'::jsonb, true)$q$, 'OK', ''],
     array['valeur', '59. … numérotée, sans option : son dossier n''a pas de statut', 'postgres', $q$select concat_ws('|', numero, option_debits, type_client, code_service, numero_engagement) from factures_emises where dossier_id = '{J1}'$q$, '', 'F2026-0001|f|organisme_public|SERVICE|EJ-2026-1'],
-    array['controle', '60. il crédite cette facture', 'client', $q$select enregistrer_facture('{J1}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', (select id from factures_emises where dossier_id = '{J1}' and numero = 'F2026-0001'), 'date_emission', '2026-04-02', 'montant_ht', -40, 'montant_tva', 0, 'montant_ttc', -40), '[{"designation":"Séance","quantite":-1,"prix_unitaire_ht":40,"taux_tva":0}]'::jsonb, true)$q$, 'OK', ''],
-    array['controle', '61. mais pas dans un dossier d''un autre cabinet', 'client', $q$select enregistrer_facture('{A}', null, '{"tiers_nom":"ESSAI"}'::jsonb, '[{"designation":"x","quantite":1,"prix_unitaire_ht":1,"taux_tva":0}]'::jsonb, false)$q$, '42501', 'Accès refusé à ce dossier.'],
+    array['controle', '60. il crédite cette facture', 'membre', $q$select enregistrer_facture('{J1}', null, jsonb_build_object('type', 'avoir', 'facture_origine_id', (select id from factures_emises where dossier_id = '{J1}' and numero = 'F2026-0001'), 'date_emission', '2026-04-02', 'montant_ht', -40, 'montant_tva', 0, 'montant_ttc', -40), '[{"designation":"Séance","quantite":-1,"prix_unitaire_ht":40,"taux_tva":0}]'::jsonb, true)$q$, 'OK', ''],
+    array['controle', '61. mais pas dans un dossier d''un autre cabinet', 'membre', $q$select enregistrer_facture('{A}', null, '{"tiers_nom":"ESSAI"}'::jsonb, '[{"designation":"x","quantite":1,"prix_unitaire_ht":1,"taux_tva":0}]'::jsonb, false)$q$, '42501', 'Accès refusé à ce dossier.'],
 
     -- ══ Une facture validée est figée (étape c, premier temps, seconde migration) ══════════
     array['controle', '62. le chef ne change pas le montant d''une facture validée', 'chef', $q$update factures_emises set montant_ht = 1, montant_tva = 0, montant_ttc = 1 where dossier_id = '{A}' and numero = 'F2026-0001'$q$, '23514', 'La facture F2026-0001 est validée : elle ne se modifie plus — la corriger passe par un avoir.'],
@@ -323,11 +331,11 @@ begin
     array['jeu', 'le compteur des factures de X passe en avance', 'postgres', $q$update facture_numerotation set dernier_numero = 9999 where dossier_id = '{X}' and annee = 2026 and type = 'facture'$q$, '', ''],
     array['fait', '93. la facture suivante', 'chef', $q$select enregistrer_facture('{X}', null, '{"tiers_nom":"ESSAI DIX MILLE","date_emission":"2026-03-03","montant_ht":10,"montant_tva":2,"montant_ttc":12}'::jsonb, '[{"designation":"x","quantite":1,"prix_unitaire_ht":10,"taux_tva":20}]'::jsonb, true)$q$, 'OK', ''],
     array['valeur', '94. … suit le compteur, et garde ses cinq chiffres', 'postgres', $q$select numero from factures_emises where dossier_id = '{X}' and tiers_nom = 'ESSAI DIX MILLE'$q$, '', 'F2026-10000'],
-    array['controle', '95. un chef qui n''est pas super-administrateur ne restaure pas', 'client', $q$insert into factures_emises (dossier_id, tiers_nom, statut, numero, validated_at, date_emission) values ('{J2}', 'ESSAI FORGÉE', 'validee', 'F2026-0001', now(), '2026-03-01')$q$, '42501', 'Une facture ne naît pas validée%'],
+    array['controle', '95. un chef qui n''est pas super-administrateur ne restaure pas', 'membre', $q$insert into factures_emises (dossier_id, tiers_nom, statut, numero, validated_at, date_emission) values ('{J2}', 'ESSAI FORGÉE', 'validee', 'F2026-0001', now(), '2026-03-01')$q$, '42501', 'Une facture ne naît pas validée%'],
     -- J2 n'a jamais validé de facture : le super-administrateur peut y restaurer, le chef du cabinet jetable non — même pour
     -- le second passage.
     array['fait', '95b. le super-administrateur y restaure une facture et son avoir', 'chef', $q$insert into factures_emises (id, dossier_id, type, tiers_nom, statut, numero, validated_at, date_emission, montant_ht, montant_tva, montant_ttc) values ('{JF}', '{J2}', 'facture', 'ESSAI RESTAURÉE J2', 'validee', 'F2026-0001', now(), '2026-02-01', 50, 0, 50), ('{JA}', '{J2}', 'avoir', 'ESSAI RESTAURÉE J2', 'validee', 'A2026-0001', now(), '2026-02-02', -50, 0, -50)$q$, 'OK', ''],
-    array['controle', '95c. le chef qui n''est pas super-administrateur ne fait pas le second passage', 'client', $q$update factures_emises set facture_origine_id = '{JF}' where id = '{JA}'$q$, '23514', 'La facture A2026-0001 est validée : elle ne se modifie plus%'],
+    array['controle', '95c. le chef qui n''est pas super-administrateur ne fait pas le second passage', 'membre', $q$update factures_emises set facture_origine_id = '{JF}' where id = '{JA}'$q$, '23514', 'La facture A2026-0001 est validée : elle ne se modifie plus%'],
     array['fait', '95d. un brouillon dans J2, avec sa ligne', 'chef', $q$insert into factures_emises (id, dossier_id, tiers_nom) values ('{JB}', '{J2}', 'ESSAI BROUILLON J2'); insert into facture_lignes (facture_id, ordre, designation, quantite, prix_unitaire_ht, taux_tva) values ('{JB}', 0, 'b', 1, 1, 0)$q$, 'OK', ''],
     array['controle', '95e. la restauration insère des lignes, elle n''en déplace pas', 'chef', $q$update facture_lignes set facture_id = '{JF}' where facture_id = '{JB}'$q$, '23514', 'La facture F2026-0001 est validée : ses lignes ne changent plus%'],
 
@@ -466,7 +474,7 @@ begin
           if etape[3] <> 'postgres' then
             execute format('set local role %I', case when etape[3] = 'anon' then 'anon' else 'authenticated' end);
             perform set_config('request.jwt.claims', case when etape[3] = 'anon' then json_build_object('role', 'anon')::text
-              else json_build_object('sub', case etape[3] when 'chef' then chef when 'client' then client else inconnu end,
+              else json_build_object('sub', case etape[3] when 'chef' then chef when 'client' then client when 'membre' then membre else inconnu end,
                                      'role', 'authenticated')::text end, true);
           end if;
           execute s;
@@ -507,9 +515,12 @@ begin
   ) as t(n);
   -- L'écart seul, non plus les comptes de toute la base, qui diraient le volume d'un dossier réel (audit du 29/10/2026).
   verdicts := verdicts || jsonb_build_object('controle', '106. rien n''est resté en base',
-    'observe', 'écarts ' || (select string_agg(to_char(ecart_.apres_::bigint - ecart_.avant_::bigint, 'FMSG9999999990'), '/' order by ecart_.rang_) from unnest(string_to_array(avant, '/'), string_to_array(apres, '/')) with ordinality as ecart_(avant_, apres_, rang_)),
+    'observe', 'écarts ' || (select string_agg(to_char(ecart_.apres_::bigint - ecart_.avant_::bigint, 'FMSG9999999990'), '/' order by ecart_.rang_) from unnest(string_to_array(avant, '/'), string_to_array(apres, '/')) with ordinality as ecart_(avant_, apres_, rang_))
+      || ', membre d''essai ' || coalesce((select ca.role || case when ca.cabinet_id = cabinet then '' else ' HORS DE SON CABINET' end
+           from cabinet_admins ca where ca.user_id = membre), 'absent'),
     'ok', avant = apres and not exists (select 1 from dossiers where nom like 'ESSAI FACTURES%')
-      and not exists (select 1 from cabinet_admins where user_id = client));
+      and not exists (select 1 from cabinet_admins where user_id = client)
+      and exists (select 1 from cabinet_admins where user_id = membre and cabinet_id = cabinet and role = 'comptable'));
 
   perform set_config('essai.factures', verdicts::text, true);
 end $essai$;

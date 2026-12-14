@@ -47,6 +47,8 @@ declare
   s record; k text; ordre text; partie text; attendu text; rendu text; accepte boolean; code_recu text; message text; ok boolean;
   erreur text;
   applique text; retour text;
+  -- L'accès d'essai du client, gardé avant que son compte entre dans l'équipe d'une étape (le moteur, plus bas).
+  acces_garde jsonb;
   verdicts jsonb := '[]'::jsonb;
 begin
   -- La migration d'abord : sans elle, une ligne le dit, en faute seulement si l'historique la porte sans retour arrière.
@@ -345,6 +347,14 @@ begin
         -- Le membre du cabinet : le compte du client, rangé au cabinet le temps de son étape (une sous-transaction
         -- annulée l'emporte) — affecté au dossier B, ou à aucun. Ses étapes sont toutes des contrôles.
         -- Le chef d'un AUTRE cabinet : le compte du client, chef d'un cabinet jetable le temps de son étape.
+        -- La préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte qui entre dans une
+        -- équipe : l'accès d'essai, gardé avant l'entrée, se repose alors tel qu'il était, par la porte de la restauration (le
+        -- propriétaire sous la session du super-administrateur, que la n° 46 excepte) — le seul chemin qui laisse encore un
+        -- membre d'une équipe porter un accès client, l'état que jugent 10 et M2. Sans elle, l'accès reste et rien ne se repose.
+        acces_garde := null;
+        if s.qui in ('autre_chef', 'membre', 'membre_affecte') then
+          select to_jsonb(m) into acces_garde from memberships m where m.id = (ids ->> 'ACCES')::uuid;
+        end if;
         if s.qui = 'autre_chef' then
           insert into cabinet_admins (user_id, cabinet_id, role) values (client, (ids ->> 'CAB2')::uuid, 'comptable_en_chef');
         end if;
@@ -353,6 +363,11 @@ begin
           if s.qui = 'membre_affecte' then
             insert into dossier_assignations (dossier_id, user_id) values ((ids ->> 'DB')::uuid, client);
           end if;
+        end if;
+        if acces_garde is not null and not exists (select 1 from memberships where id = (ids ->> 'ACCES')::uuid) then
+          perform set_config('request.jwt.claims', json_build_object('sub', chef, 'role', 'authenticated')::text, true);
+          insert into memberships select * from jsonb_populate_record(null::public.memberships, acces_garde);
+          perform set_config('request.jwt.claims', '', true);
         end if;
         if s.qui = 'anon' then
           set local role anon;

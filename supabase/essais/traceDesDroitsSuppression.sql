@@ -19,10 +19,14 @@
 -- Une garde de tête refuse de le jouer hors d'une réplique (ESSAI_HORS_REPLIQUE : le rôle `proprietaire` manque à la
 -- production). Le jeu, les profils et le mécanisme sont ceux de `traceDesDroits.sql` (préfixe `b1d70000-0000-4000-8024`) : chaque étape
 -- s'annule dans sa sous-transaction, le jeu à la fin ; « rien n'est resté » le relit. Joué en UNE transaction (`psql -1`).
+-- Le chef qui n'est pas super-administrateur et les membres sont, comme là, le membre d'équipe d'essai (ESSAIS-Q1), promu par
+-- son seul rôle ou affecté le temps d'une étape : le compte client d'essai n'entre jamais dans une équipe, dont la préparée 48
+-- (ACCEQ-Q1) lui retirerait les accès du jeu ; l'essai vaut avant comme après elle.
 do $essai$
 declare
   chef constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   client constant text := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  membre constant text := '3e3b0000-0000-4000-8000-000000000001';
   dt constant text := 'b1d70000-0000-4000-8024-0000000000d1';
   du constant text := 'b1d70000-0000-4000-8024-0000000000d2';
   acces_a constant text := 'b1d70000-0000-4000-8024-0000000000a1';
@@ -44,7 +48,8 @@ declare
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
       || case when t.auteur_id is null then 'sans session' when t.auteur_id::text = '{CHEF}' then 'le chef'
-              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
+              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai'
+              when t.auteur_id::text = '{MEMBRE}' then 'le membre d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.droit, t.geste, t.coche desc), 'rien')
     from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit <> 'acces'
@@ -61,7 +66,8 @@ declare
       || case t.client_id::text when '{CLIENT}' then '' when '{CHEF}' then '(chef)' else '(?)' end
       || ' ' || t.droit || ' ' || case when t.coche then 'cochée' else 'décochée' end || ' ' || t.geste || ' par '
       || case when t.auteur_id is null then 'sans session' when t.auteur_id::text = '{CHEF}' then 'le chef'
-              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai' else 'un autre' end
+              when t.auteur_id::text = '{CLIENT}' then 'le compte d''essai'
+              when t.auteur_id::text = '{MEMBRE}' then 'le membre d''essai' else 'un autre' end
       || case when t.fait_le = now() then '' else ' le ' || to_char(t.fait_le at time zone 'UTC', 'YYYY-MM-DD') end,
       ', ' order by t.dossier_id, t.acces_id, t.geste, t.client_id), 'rien')
     from trace_des_droits t where t.dossier_id in ('{DT}', '{DU}') and t.droit = 'acces'$r$;
@@ -90,12 +96,16 @@ begin
     return;
   end if;
 
-  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre.
-  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur',
+  -- Ce que les profils supposent : le chef, super-administrateur et chef du cabinet ; le compte d'essai, ni l'un ni l'autre ;
+  -- le membre d'équipe d'essai, comptable du cabinet, ni super-administrateur ni client.
+  verdicts := verdicts || jsonb_build_object('rang', 0, 'etape', '0. les profils : le chef super-administrateur et chef du cabinet, le compte d''essai ni membre ni super-administrateur, le membre d''équipe d''essai comptable du cabinet, ni super-administrateur ni client',
     'ok', exists (select 1 from cabinet_admins where user_id::text = chef and cabinet_id = cabinet and role = 'comptable_en_chef')
       and exists (select 1 from super_admins where user_id::text = chef)
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from super_admins where user_id::text = client),
+      and not exists (select 1 from super_admins where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable')
+      and not exists (select 1 from super_admins where user_id::text = membre)
+      and not exists (select 1 from memberships where user_id::text = membre),
     'observe', 'lus');
 
   begin
@@ -125,7 +135,7 @@ begin
       (2, 'chef', '2. un accès sans case retiré : aucune case tracée', null,
         $q$with m as (delete from memberships where id = '{B}' returning 1) select count(*)::text from m$q$, 'R', 'OK', '1 | rien'),
       (3, 'membre', '3. le membre affecté retire un accès qui porte « Banque » : une ligne, à lui', 'UNE_LIGNE', 'RETIRER_A', 'R', 'OK',
-        '1 | LIGNE, DT A banque décochée retrait par le compte d''essai'),
+        '1 | LIGNE, DT A banque décochée retrait par le membre d''essai'),
       (4, 'client', '4. le client ne retire pas son accès (aucune ligne touchée) : rien de tracé', 'UNE_LIGNE', 'RETIRER_A', 'R', 'OK', '0 | LIGNE'),
       (5, 'proprietaire', '5. le propriétaire, sans session : tracé, sans auteur', 'UNE_LIGNE', 'RETIRER_A', 'R', 'OK',
         '1 | LIGNE, DT A banque décochée retrait par sans session'),
@@ -142,7 +152,7 @@ begin
         $q$with m as (delete from memberships where id = '{B}' returning 1) select count(*)::text from m$q$, 'RA', 'OK',
         '1 | DT A acces cochée creation par sans session, DU B acces cochée creation par sans session, DU B acces décochée retrait par le chef'),
       (13, 'membre', '13. le membre affecté retire un accès qui porte une case : le départ de l''accès, à lui, en plus de la case', 'UNE_LIGNE', 'RETIRER_A', 'RA', 'OK',
-        '1 | DT A acces cochée creation par sans session, DT A acces décochée retrait par le compte d''essai, DU B acces cochée creation par sans session'),
+        '1 | DT A acces cochée creation par sans session, DT A acces décochée retrait par le membre d''essai, DU B acces cochée creation par sans session'),
       (14, 'client', '14. le client ne retire pas son accès : rien de plus', null, 'RETIRER_A', 'RA', 'OK', '0 | JEU'),
       (15, 'service', '15. le rôle des Edge Functions retire un accès : son départ tracé, sans auteur', null, 'RETIRER_A', 'RA', 'OK',
         '1 | DT A acces cochée creation par sans session, DT A acces décochée retrait par sans session, DU B acces cochée creation par sans session'),
@@ -154,24 +164,24 @@ begin
       v_msg := '';
       v_apres := null;
       begin
-        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape.
+        -- La place du profil dans le cabinet, posée par le propriétaire le temps de l'étape : le membre d'équipe d'essai promu
+        -- par son seul rôle (la mise à jour ne touche pas `user_id`), ou affecté à DT, ou à DU seul.
         perform set_config('request.jwt.claims', '', true);
         if e.profil = 'chef_simple' then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable_en_chef');
+          update cabinet_admins set role = 'comptable_en_chef' where user_id = membre::uuid and cabinet_id = cabinet;
         elsif e.profil in ('membre', 'membre_ailleurs') then
-          insert into cabinet_admins (user_id, cabinet_id, role) values (client::uuid, cabinet, 'comptable');
           insert into dossier_assignations (dossier_id, user_id)
-            values (case when e.profil = 'membre' then dt else du end::uuid, client::uuid);
+            values (case when e.profil = 'membre' then dt else du end::uuid, membre::uuid);
         end if;
         if e.avant is not null then
           v_req := case e.avant when 'CASES_DU_CHEF' then cases_du_chef when 'UNE_LIGNE' then une_ligne else e.avant end;
-          execute replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
-            '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
+          execute replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
+            '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client), '{MEMBRE}', membre);
           perform set_config('request.jwt.claims', '', true);
         end if;
         v_req := case e.requete when 'RETIRER_A' then retirer_a when 'RETIRER_DT' then retirer_dt when 'EFFACER' then effacer else e.requete end;
-        v_req := replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
-          '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client);
+        v_req := replace(replace(replace(replace(replace(replace(replace(replace(v_req, '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b),
+          '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client), '{MEMBRE}', membre);
         begin
           if e.profil = 'anon' then
             execute 'set local role anon';
@@ -182,7 +192,7 @@ begin
           elsif e.profil <> 'proprietaire' then
             execute 'set local role authenticated';
             perform set_config('request.jwt.claims',
-              json_build_object('sub', case e.profil when 'chef' then chef else client end, 'role', 'authenticated')::text, true);
+              json_build_object('sub', case e.profil when 'chef' then chef when 'client' then client else membre end, 'role', 'authenticated')::text, true);
           end if;
           execute v_req into v_obs;
           set constraints all immediate;
@@ -197,8 +207,9 @@ begin
         reset role;
         perform set_config('request.jwt.claims', '', true);
         if e.apres in ('R', 'RA') then
-          execute replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
-            '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client) into v_apres;
+          execute replace(replace(replace(replace(replace(replace(replace(replace(case e.apres when 'RA' then resume_acces else resume end,
+            '{DT}', dt), '{DU}', du), '{A}', acces_a), '{B}', acces_b), '{N}', acces_n), '{CHEF}', chef), '{CLIENT}', client),
+            '{MEMBRE}', membre) into v_apres;
         end if;
         raise exception 'ANNULATION_ETAPE';
       exception when others then
@@ -227,13 +238,15 @@ begin
       'ok', true, 'observe', 'tracer_les_acces absente : le départ d''un accès ne s''écrit pas');
   end if;
 
-  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet.
-  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet',
+  -- Rien n'est resté : ni les deux dossiers, ni leurs accès, ni leur trace, ni le compte d'essai dans le cabinet ; le membre
+  -- d'équipe d'essai garde son rôle.
+  verdicts := verdicts || jsonb_build_object('rang', 99, 'etape', '99. rien n''est resté : ni les dossiers jetables, ni leurs accès, ni leur trace, ni le compte d''essai dans le cabinet, ni le membre d''essai promu',
     'ok', not exists (select 1 from dossiers where id in (dt::uuid, du::uuid))
       and not exists (select 1 from memberships where id in (acces_a::uuid, acces_b::uuid, acces_n::uuid))
       and not exists (select 1 from trace_des_droits where dossier_id in (dt::uuid, du::uuid))
       and not exists (select 1 from cabinet_admins where user_id::text = client)
-      and not exists (select 1 from dossier_assignations where user_id::text = client),
+      and not exists (select 1 from dossier_assignations where user_id::text = client)
+      and exists (select 1 from cabinet_admins where user_id::text = membre and cabinet_id = cabinet and role = 'comptable'),
     'observe', 'relu');
   perform set_config('essai.trace_des_droits_suppression', verdicts::text, true);
 end
