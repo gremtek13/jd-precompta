@@ -6739,8 +6739,9 @@ function droitsEnPanne(corps: unknown, preparer: (m: Monde) => void): Scenario {
 const FACTURE = 'fa000000-0000-4000-8000-00000000000a'
 /** Les colonnes d'A7a d'une facture d'avant, comme la base les rend. */
 const D_AVANT_A7A = Object.freeze({ mentions_figees: false, denomination_imprimee: null })
+// MAIL-DEST-Q1 (A) : l'adresse où part l'e-mail d'un accès client est connue en base — ici, celle déjà mémorisée sur la facture.
 function factureValidee(m: Monde, valeurs: Record<string, unknown> = {}) {
-  m.base.factures_emises = [{ ...factureEnBase([ligneDeFacture()], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A, ...valeurs }]
+  m.base.factures_emises = [{ ...factureEnBase([ligneDeFacture()], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A, tiers_email: RELANCE.destinataire, ...valeurs }]
   m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...ligneDeFacture() }]
   const dossier = lignes(m, 'dossiers').find((d) => d.id === D)
   if (!dossier) throw new Error('le monde de référence a perdu son dossier')
@@ -6757,7 +6758,7 @@ const LIGNE_REMISEE = Object.freeze(ligneDeFacture({
 }))
 function factureRemisee(m: Monde, valeurs: Record<string, unknown> = {}) {
   factureValidee(m, valeurs)
-  m.base.factures_emises = [{ ...factureEnBase([{ ...LIGNE_REMISEE }], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A, ...valeurs }]
+  m.base.factures_emises = [{ ...factureEnBase([{ ...LIGNE_REMISEE }], { id: FACTURE, dossier_id: D }), ...D_AVANT_A7A, tiers_email: RELANCE.destinataire, ...valeurs }]
   m.base.facture_lignes = [{ id: identifiantGenere(), facture_id: FACTURE, ...LIGNE_REMISEE }]
 }
 
@@ -7776,9 +7777,12 @@ function devisEnBase(m: Monde, valeurs: Record<string, unknown> = {}) {
     lignes: [{ designation: 'Prestation fictive', quantite: 0.5, prix_unitaire_ht: 32.05, taux_tva: 20 }],
     montant_ht: 16.03, montant_tva: 3.21, montant_ttc: 19.24, conditions: 'Acompte de 30 % à la commande.',
     mentions_legales: 'Mentions légales fictives.', notes: NOTES_DU_DEVIS, emetteur_nom: 'Cabinet fictif',
-    reponse: REPONSE_DU_DEVIS, ...valeurs,
+    reponse: REPONSE_DU_DEVIS, contact_id: CONTACT_DU_DEVIS, ...valeurs,
   }]
+  // MAIL-DEST-Q1 (A) : le contact que le devis cite porte l'adresse où part l'e-mail d'un accès client.
+  m.base.contacts = [{ id: CONTACT_DU_DEVIS, dossier_id: D, email: RELANCE.destinataire }]
 }
+const CONTACT_DU_DEVIS = 'c0000000-0000-4000-8000-0000000000d1'
 
 /** Resend qui envoie, et garde ce qu'on lui a donné à envoyer (`notes.envois`). */
 const resendQuiGarde = (m: Monde) => {
@@ -8313,6 +8317,82 @@ const journalSansMessage = (code: string) => (_r: Resultat, m: Monde): string[] 
   ...(m.journaux.some((j) => j.texte.includes('délai dépassé') || j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE))
     ? ['le message de la base recopié au journal'] : []),
 ]
+// CE QU'UN ACCÈS CLIENT ENVOIE (MAIL-DEST-Q1 (A), décision du cabinet du 14/12/2026) : son message tient en 2 000 caractères, et
+// l'e-mail ne part qu'à une adresse connue en base pour le document (celle déjà mémorisée, celle du contact cité) ; le cabinet
+// reste libre. Un refus : 400, rien d'envoyé ni d'écrit ; une lecture des adresses refusée : 503.
+const AUTRE_ADRESSE = 'quelqu-un-d-autre@exemple.invalid'
+const rienDEnvoye = (_r: Resultat, m: Monde): string[] => [
+  ...(((m.notes.envois ?? []) as unknown[]).length === 0 ? [] : ['un e-mail est parti']),
+  ...(lignes(m, 'emails_envoyes').length === 0 ? [] : ['un envoi journalisé']),
+]
+const SCENARIOS_DES_ENVOIS_DU_CLIENT: readonly Scenario[] = [
+  {
+    nom: 'client « Ventes » : une adresse que la base ne connaît pas pour cette facture : 400, rien d’envoyé (MAIL-DEST-Q1)',
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m); accesDuClient({ ventes: true })(m) },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, destinataire: AUTRE_ADRESSE } }),
+    attendu: {
+      statut: 400, refusEnFrancais: true, aucuneDepense: true,
+      verifier: (r, m) => [
+        ...(String(corpsDe(r).error).startsWith('Cette adresse n’est ni celle de la fiche de ton client') ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+        ...rienDEnvoye(r, m),
+      ],
+    },
+  },
+  {
+    nom: 'client « Ventes » : l’adresse du contact que la facture cite, en majuscules : l’e-mail part (MAIL-DEST-Q1)',
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m, { tiers_email: null, contact_id: 'c0000000-0000-4000-8000-0000000000f1' }); accesDuClient({ ventes: true })(m)
+      m.base.contacts = [{ id: 'c0000000-0000-4000-8000-0000000000f1', dossier_id: D, email: AUTRE_ADRESSE }]
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, destinataire: AUTRE_ADRESSE.toUpperCase() } }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE },
+  },
+  {
+    nom: 'client « Ventes » : le contact d’un AUTRE dossier ne rend pas son adresse connue : 400, rien d’envoyé (MAIL-DEST-Q1)',
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m, { tiers_email: null, contact_id: 'c0000000-0000-4000-8000-0000000000f2' }); accesDuClient({ ventes: true })(m)
+      m.base.contacts = [{ id: 'c0000000-0000-4000-8000-0000000000f2', dossier_id: ID.dossierVoisin, email: AUTRE_ADRESSE }]
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, destinataire: AUTRE_ADRESSE } }),
+    attendu: { statut: 400, refusEnFrancais: true, aucuneDepense: true, verifier: rienDEnvoye },
+  },
+  {
+    nom: 'client « Ventes » : un message de 2 001 caractères : 400 qui le dit, rien d’envoyé (MAIL-DEST-Q1)',
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m); accesDuClient({ ventes: true })(m) },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, message: 'a'.repeat(2001) } }),
+    attendu: {
+      statut: 400, refusEnFrancais: true, aucuneDepense: true,
+      verifier: (r, m) => [
+        ...(String(corpsDe(r).error).startsWith('Ton message compte 2001 caractères') ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+        ...rienDEnvoye(r, m),
+      ],
+    },
+  },
+  {
+    nom: 'client « Ventes » : un message de 2 000 caractères part (MAIL-DEST-Q1)',
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m); accesDuClient({ ventes: true })(m) },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, message: 'a'.repeat(2000) } }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE },
+  },
+  {
+    nom: 'client « Ventes » : la lecture des adresses connues refusée : 503, rien d’envoyé (MAIL-DEST-Q1)',
+    preparer: (m) => {
+      resendQuiGarde(m); factureValidee(m, { tiers_email: null, contact_id: 'c0000000-0000-4000-8000-0000000000f1' }); accesDuClient({ ventes: true })(m)
+      m.pannes.push({ table: 'contacts', operation: 'select', erreur: { code: '57014', message: `délai dépassé pour ${AUTRE_ADRESSE}` } })
+    },
+    requete: (s) => requeteDe(s, { personne: 'client', corps: { ...ENVOI_FACTURE, destinataire: AUTRE_ADRESSE } }),
+    attendu: {
+      statut: 503, refusEnFrancais: true, aucuneDepense: true,
+      verifier: (r, m) => [...rienDEnvoye(r, m), ...(r.texte.includes(AUTRE_ADRESSE) ? ['le message de la base à l’écran'] : [])],
+    },
+  },
+  {
+    nom: 'le cabinet reste libre : une adresse que la base ne connaît pas, un message de 2 001 caractères — l’e-mail part (MAIL-DEST-Q1)',
+    preparer: (m) => { resendQuiGarde(m); factureValidee(m) },
+    requete: (s) => requeteDe(s, { personne: 'chef', corps: { ...ENVOI_FACTURE, destinataire: AUTRE_ADRESSE, message: 'a'.repeat(2001) } }),
+    attendu: { statut: 200, depenses: ENVOI_JOURNALISE },
+  },
+]
 const SCENARIOS_DE_L_ISSUE_DE_L_ENVOI: readonly Scenario[] = [
   {
     nom: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
@@ -8345,16 +8425,21 @@ const SCENARIOS_DE_L_ISSUE_DE_L_ENVOI: readonly Scenario[] = [
     },
   },
   {
-    nom: 'Resend refuse (422) : 502 « Échec de l’envoi », l’e-mail n’est pas parti, rien de journalisé',
+    // EDGE-TIERS (A), 14/12/2026 : une phrase française et le code seul à l'écran ; le texte de Resend (qui cite l'adresse)
+    // ni à l'écran ni au journal, où le refus se dit sous son code et son statut.
+    nom: 'Resend refuse (422) : 502 « Échec de l’envoi » en français, le code seul, jamais le texte de Resend ; l’e-mail n’est pas parti, rien de journalisé (EDGE-TIERS)',
     preparer: (m) => {
       factureValidee(m)
-      resendQuiRend(() => ({ data: null, error: { name: 'validation_error', statusCode: 422, message: 'Adresse refusée' } }))(m)
+      resendQuiRend(() => ({ data: null, error: { name: 'validation_error', statusCode: 422, message: `Invalid \`to\` field: ${ADRESSE_CITEE_PAR_LA_BASE}` } }))(m)
     },
     requete: (s) => requeteDe(s, { personne: 'chef', corps: ENVOI_FACTURE }),
     attendu: {
-      statut: 502, depenses: ['Resend envoyer'],
+      statut: 502, refusEnFrancais: true, depenses: ['Resend envoyer'],
       verifier: (r, m) => [
-        ...(String(corpsDe(r).error).startsWith('Échec de l\'envoi') ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+        ...(String(corpsDe(r).error) === 'Échec de l\'envoi : le service d\'envoi a refusé l\'e-mail (code validation_error 422). Il n\'est pas parti.' ? [] : [`réponse : ${r.texte.slice(0, 160)}`]),
+        ...(r.texte.includes(ADRESSE_CITEE_PAR_LA_BASE) || r.texte.includes('Invalid') ? ['le texte de Resend à l’écran'] : []),
+        ...(m.journaux.some((j) => j.texte.includes(ADRESSE_CITEE_PAR_LA_BASE) || j.texte.includes('Invalid')) ? ['le texte de Resend au journal'] : []),
+        ...journalise(m, /^\[send-email\] envoi refusé par Resend \(validation_error 422\)$/, 'le refus au journal, sous son code'),
         ...(lignes(m, 'emails_envoyes').length === 0 ? [] : ['un envoi refusé journalisé']),
       ],
     },
@@ -8624,12 +8709,33 @@ const SEND_EMAIL: ContratFonction = {
       requete: (s) => requeteDe(s, { personne: 'client', corps: ENVOI_FACTURE }),
       attendu: { statut: 200, depenses: ENVOI_JOURNALISE, verifier: expediteurEtObjetSains(NOM_AFFICHE_ATTENDU) },
     },
+    // MAIL-EXPED-Q1 (A), 14/12/2026 : la relance de pièces part sous le nom du cabinet, jamais le nom interne du dossier ; un nom
+    // de cabinet fait de blancs signe « Votre cabinet comptable », entre guillemets.
     {
-      nom: 'le cabinet : un nom de dossier fait de blancs et de retours à la ligne signe « Votre cabinet comptable », entre guillemets',
+      nom: 'le cabinet : la relance de pièces part sous le nom du cabinet, jamais le nom interne du dossier (MAIL-EXPED-Q1)',
       preparer: (m) => {
         resendQuiGarde(m)
         const dossier = lignes(m, 'dossiers').find((d) => d.id === D)
         if (!dossier) throw new Error('le monde de référence a perdu son dossier')
+        dossier.nom = NOM_INTERNE
+      },
+      requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE }),
+      attendu: {
+        statut: 200, depenses: ['Resend envoyer', 'écriture insert emails_envoyes'],
+        verifier: (r, m) => [
+          ...expediteurEtObjetSains('Cabinet fictif un')(r, m),
+          ...(((m.notes.envois ?? []) as { from?: unknown }[]).some((e) => String(e.from).includes(NOM_INTERNE)) ? ['le nom interne du dossier pour expéditeur'] : []),
+        ],
+      },
+    },
+    {
+      nom: 'le cabinet : un nom de cabinet et un nom de dossier faits de blancs et de retours à la ligne : signé « Votre cabinet comptable », entre guillemets, l’objet sur une ligne',
+      preparer: (m) => {
+        resendQuiGarde(m)
+        const cabinet = lignes(m, 'cabinets').find((c) => c.id === ID.cabinet)
+        const dossier = lignes(m, 'dossiers').find((d) => d.id === D)
+        if (!cabinet || !dossier) throw new Error('le monde de référence a perdu son cabinet ou son dossier')
+        cabinet.nom = ' \r\n\t '
         dossier.nom = ' \r\n\t '
       },
       requete: (s) => requeteDe(s, { personne: 'chef', corps: RELANCE }),
@@ -8642,6 +8748,7 @@ const SEND_EMAIL: ContratFonction = {
     ...SCENARIOS_DE_LA_REMISE,
     ...SCENARIOS_DE_LA_FACTURE_TRANSMISE,
     ...SCENARIOS_DE_L_ISSUE_DE_L_ENVOI,
+    ...SCENARIOS_DES_ENVOIS_DU_CLIENT,
     ...corpsMalFormes('chef', ['dossierId', 'type', 'destinataire', 'devisId']),
   ],
 }

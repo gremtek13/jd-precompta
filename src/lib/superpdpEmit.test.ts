@@ -28,9 +28,8 @@ const E = executer<{
   HOTE_SUPERPDP: string
   dateDeParis: (ms: number) => string
   empreinteSha256: (octets: Uint8Array) => Promise<string>
-  messageDeSuperPdp: (corps: unknown) => string | null
   issueDeLEnvoi: (statut: number, corps: unknown) => Issue
-}>(bloc('ENVOI'), ['HOTE_SUPERPDP', 'dateDeParis', 'empreinteSha256', 'messageDeSuperPdp', 'issueDeLEnvoi'])
+}>(bloc('ENVOI'), ['HOTE_SUPERPDP', 'dateDeParis', 'empreinteSha256', 'issueDeLEnvoi'])
 
 describe('superpdp-emit — ce que la réponse à l’envoi permet de dire', () => {
   it('un 2xx qui rend un id entier est un envoi', () => {
@@ -44,15 +43,15 @@ describe('superpdp-emit — ce que la réponse à l’envoi permet de dire', () 
     }
   })
 
-  it('un refus 4xx n’a rien envoyé : sa raison est reprise, nettoyée et bornée', () => {
+  // EDGE-TIERS (A), 14/12/2026 : le texte de Super PDP ne passe plus — une phrase française et le statut seul.
+  it('un refus 4xx n’a rien envoyé : une phrase française et le statut seul, jamais le texte de Super PDP (EDGE-TIERS)', () => {
     const issue = E.issueDeLEnvoi(400, { http_status_code: 400, message: 'pre-check: receiver address\n does not accept\u0007 this document' })
     expect(issue).toEqual({
       etat: 'echec',
-      detail: 'Super PDP a refusé la facture (400) : pre-check: receiver address does not accept this document. Rien n’a été envoyé.'.replace('’', "'"),
+      detail: "Super PDP a refusé la facture (statut 400). Rien n'a été envoyé : la raison du refus se lit sur Super PDP.",
     })
-    expect(E.issueDeLEnvoi(422, { error: 'x'.repeat(500) }).detail).toContain('x'.repeat(300) + '.')
-    expect(E.issueDeLEnvoi(422, { error: 'x'.repeat(500) }).detail).not.toContain('x'.repeat(301))
-    expect(E.issueDeLEnvoi(403, null)).toEqual({ etat: 'echec', detail: "Super PDP a refusé la facture (403). Rien n'a été envoyé." })
+    expect(E.issueDeLEnvoi(422, { error: 'texte du tiers' }).detail).not.toContain('texte du tiers')
+    expect(E.issueDeLEnvoi(403, null)).toEqual({ etat: 'echec', detail: "Super PDP a refusé la facture (statut 403). Rien n'a été envoyé : la raison du refus se lit sur Super PDP." })
   })
 
   it('pas de réponse ou un 5xx : l’issue est inconnue, et la facture ne repart pas sans vérification', () => {
@@ -62,12 +61,6 @@ describe('superpdp-emit — ce que la réponse à l’envoi permet de dire', () 
         etat: 'envoi', detail: expect.stringMatching(new RegExp(`répondu ${statut} : la facture est peut-être partie`)),
       })
     }
-  })
-
-  it('le message de Super PDP : `message`, sinon `error`, une chaîne non vide', () => {
-    expect(E.messageDeSuperPdp({ message: ' a ', error: 'b' })).toBe('a')
-    expect(E.messageDeSuperPdp({ error: 'b' })).toBe('b')
-    for (const rien of [null, {}, { message: 42 }, { message: '  ' }, 'texte']) expect(E.messageDeSuperPdp(rien)).toBeNull()
   })
 
   it('le jour est celui de Paris, et l’empreinte le SHA-256 du fichier', async () => {
