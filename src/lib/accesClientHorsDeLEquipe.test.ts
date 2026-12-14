@@ -107,6 +107,8 @@ describe('la migration n° 46, son essai et la fonction qui ouvre un accès dise
     const essai = lire('supabase/essais/accesClientHorsDeLEquipe.sql')
     expect(essai).toContain(`refus_equipe constant text := '${enSql(REFUS_D_UN_COMPTE_D_EQUIPE)}';`)
     const fonction = lire('supabase/functions/create-client-access/index.ts')
-    expect(fonction).toContain(`error: "${REFUS_D_UN_COMPTE_D_EQUIPE.replace(/\.$/, '')}, et rien n'y a été changé.`)
+    // La phrase de la voie normale, une constante depuis ACCEQ-Q3 (A), que la garde de la n° 46 redit après une course.
+    expect(fonction).toContain(`const REFUS_D_UN_COMPTE_D_EQUIPE_A_L_ECRAN =\n  "${REFUS_D_UN_COMPTE_D_EQUIPE.replace(/\.$/, '')}, et rien n'y a été changé.`)
+    expect(fonction).toContain('      return json({ error: REFUS_D_UN_COMPTE_D_EQUIPE_A_L_ECRAN }, 409)\n')
   })
 })
