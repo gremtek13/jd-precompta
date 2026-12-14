@@ -60307,3 +60307,21 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
 - Banc : chacune seule juste ; la chaîne entière juste (`rls.sql` 376 · 1 893 · 0 en faute, 248 mutations sur 248, signature, socle et
   inventaire rendus par les retours) ; à rebours juste. Le bloc de la 48 à coller joué tel quel sur une copie, seul puis après 45, 44 et
   47 ; un second collage refusé.
+
+### 14/12/2026 — LA 45 ET LA 44 EN PRODUCTION (316, 317)
+
+- Collées par le cabinet, la 45 `date_d_emission_exigee` (20261212090000) puis la 44 `facture_deja_payee` (20261212090200) ; l'historique
+  égal aux fichiers (`272649e3…` et `9fd08418…`, le saut de ligne final compris). Les corps collés portent des retours chariot en
+  production (`enregistrer_facture` `ff8f1dd6…`), que les gardes de tête des préparées retirent avant de comparer.
+- Les trois contrôles en lecture seule : dérive 317 `03628de2e7023df6990f268199dfe589`, socle 87 `b37609403224202e902926e05434c95e`,
+  inventaire 4 253 `7c72f8b5692d3f0c68ac5f1444ddf6bb` (trois objets de plus : la fonction de la date, la colonne `deja_payee`, sa
+  contrainte). Rien rejoué en production.
+- Sur une copie : `signature.sql` égal à la production sur neuf familles ; leurs essais justes (19 et 18 contrôles, 8 mutations sur 8
+  chacun), `factures.sql` 145 sur 145, `rls.sql` 0 en faute ; les préparées 47 à 53 seules et en chaîne justes, e7a refusée comme
+  attendu (sa garde attend le corps de novembre : à récrire en entier le jour venu) ; les retours de la 44 puis de la 45 rendent 315.
+- Drapeaux : la 45 n'en a pas ; `FACTURE_DEJA_PAYEE_PREVUE` et les deux `FACTURE_DEJA_PAYEE_EN_BASE` restent baissés jusqu'à l'essai
+  d'une facture cochée sur le bac à sable de Super PDP (MANQ2Q1-Q1 (B), MANQ2Q1-Q6). Aucune fonction à redéployer.
+- Relevé en passant, à corriger dans un lot à part : les contrôles 151 d'`ecrituresVentesFacturees.sql` et 142 de
+  `reglerLePlanDuDossier.sql` ignorent les quatre déclencheurs d'`ecritures_brouillon` posés par 312 ; six essais ne trouvent pas leurs
+  données dans le jeu fictif refait le 14/12, et `restauration.sql` y rend 4 sur 19.
+
