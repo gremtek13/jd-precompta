@@ -7,7 +7,7 @@ import {
   CLAUSES, EXPLICATION_DES_SUITES, LIBELLE_CLAUSE, LIBELLE_ETAT, LIBELLE_LIVRABLE, LIBELLE_MISSION, LIBELLE_PERIODICITE, MISSIONS,
   avisDuModele, confirmationDeLaNouvelleVersion, confirmationDeLaProposition, confirmationDeLaReponse, confirmationDuModele,
   confirmationDuRetrait, confirmationDuRetraitDuModele, contenuDuBrouillon, contenuDuPdf, forfaitsContinuables, libelleDesHonorairesALEcran,
-  modeleCourant, nomDuPdf, parametresDuModele, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon,
+  modeleCourant, nomDuPdf, parametresDuModele, PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT, refusDeLaNouvelleVersion, refusDeLaProposition, refusDeLaReponse, refusDuBrouillon,
   refusDuModele, refusDuRetrait, refusDuRetraitDuModele, saisieDUneNouvelleVersion, saisieDeLaLettre, suiteDeLaValeur, valeurDeLaSuite,
   versionRemplacee,
   type LettreComplete, type Livrable, type ModeleLu, type Periodicite, type Reponse, type SaisieDeLaLettre, type SaisieDuModele,
@@ -158,6 +158,7 @@ function Carte({ dossierId }: { dossierId: string }) {
               {l.lettres.map((lettre) => (
                 <LigneDeLettre key={lettre.id} lettre={lettre} lecture={l} aujourdhui={aujourdhui} enCours={enCours}
                   nomDuClient={nomDuClient(lettre.dossier_client_id)} ouvrir={ouvrir}
+                  brouillonOuvert={ed !== null && ed.genre === 'lettre' && ed.existante?.id === lettre.id}
                   proposer={() => void agir(() => proposerLaLettre(dossierId, lettre.id, lettre.modifiee_le), 'Lettre proposée : elle est figée')} />
               ))}
             </tbody>
@@ -206,15 +207,18 @@ function Carte({ dossierId }: { dossierId: string }) {
 
 type Lue = Extract<LectureDesLettres, { etat: 'lue' }>
 
-function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvrir, proposer }: {
+function LigneDeLettre({ lettre, lecture, aujourdhui, enCours, nomDuClient, ouvrir, brouillonOuvert, proposer }: {
   lettre: LettreComplete; lecture: Lue; aujourdhui: string; enCours: boolean; nomDuClient: string
   ouvrir: (e: Edition) => void
+  /** LM-BROUILLON-Q1 (A) : le brouillon de CETTE lettre est ouvert dans la carte ; « Proposer » attend qu'il soit enregistré ou fermé. */
+  brouillonOuvert: boolean
   /** La proposition, passée par l'enveloppe à verrou de la carte. */
   proposer: () => void
 }) {
   const etat = etatDeLaLettre(lettre, aujourdhui)
   const ctx = { dossierDuCabinet: true, lettres: lecture.lettres }
-  const refusProposition = refusDeLaProposition(lettre, { ...ctx, clients: lecture.clients, modeles: lecture.modeles, identiteDuCabinet: lecture.identiteDuCabinet })
+  const refusProposition = brouillonOuvert ? PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT
+    : refusDeLaProposition(lettre, { ...ctx, clients: lecture.clients, modeles: lecture.modeles, identiteDuCabinet: lecture.identiteDuCabinet })
   const refusVersion = refusDeLaNouvelleVersion(lettre, ctx)
   const refusRetrait = refusDuRetrait(lettre, { ...ctx, finAu: lettre.acceptee_le === null ? '' : (lettre.date_effet ?? '') })
   const modele = lecture.modeles.find((m) => m.id === lettre.modele_id) ?? null
@@ -525,7 +529,7 @@ function FormulaireDeRetrait({ edition, lecture, enCours, nomDuClient, onChange,
 // dernière lettre. Sur la lecture complète de la carte seulement (une lecture partielle n'arrive pas ici) ; la RLS ne rend
 // à un membre de l'équipe que ses dossiers, d'où « que ce compte lit ».
 function DossiersSansLettre({ lecture, aujourdhui }: { lecture: Lue; aujourdhui: string }) {
-  const sans = dossiersSansLettreEnVigueur(lecture.clients, lecture.lettres, aujourdhui)
+  const sans = dossiersSansLettreEnVigueur(lecture.clients, lecture.lettres, aujourdhui, lecture.conserves)
   if (sans.length === 0) return null
   return (
     <>

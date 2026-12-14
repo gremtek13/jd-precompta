@@ -465,6 +465,11 @@ function libelleAvecLeMontant(h: LigneDHonoraires, montant: string, avantHT: str
 
 // ══ La proposition ══════════
 
+// LM-BROUILLON-Q1 (A), 14/12/2026 : « Proposer » fige la version ENREGISTRÉE ; tant que le brouillon de cette lettre est ouvert, la
+// saisie en cours se perdrait sans le dire. Le bouton se désactive sous cette phrase : enregistrer (ou fermer), puis proposer.
+export const PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT = 'Le brouillon de cette lettre est ouvert : enregistrez-le, ou fermez-le, '
+  + 'avant de la proposer. « Proposer » fige la version enregistrée, jamais la saisie en cours.'
+
 /** Le refus de `proposer_lettre_de_mission`, avant le clic, dans l'ordre de la fonction. */
 export function refusDeLaProposition(l: LettreComplete, ctx: {
   dossierDuCabinet: boolean

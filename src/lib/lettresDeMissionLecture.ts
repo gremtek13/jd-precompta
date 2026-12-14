@@ -4,6 +4,7 @@ import { lireTout } from './lectureComplete'
 import { messageErreur } from './messageErreur'
 import { gesteDuCabinetCoupe } from './coupureDuReseau'
 import { LETTRES_DE_MISSION_PREVUES } from './lettresDeMission'
+import { DEPART_DU_CLIENT_PREVU } from './departDuClient'
 import { lireLesMissionsParLaFonction, missionsDuClientPrevues } from './missionsDuClient'
 import {
   COLONNES_SANS_MONTANT, type ClientDuCabinet, type DocumentDuCabinet, type LectureDesPapiersSignes, type LettreComplete,
@@ -24,6 +25,9 @@ export type LectureDesLettres =
     lettres: LettreComplete[]
     documents: DocumentDuCabinet[]
     clients: ClientDuCabinet[]
+    // LM-CONSERVES-Q1 (A), 14/12/2026 : les dossiers conservés (un client parti, sa conservation de dix ans non levée), que la
+    // liste des dossiers sans lettre en vigueur écarte. Vide le drapeau `DEPART_DU_CLIENT_PREVU` baissé.
+    conserves: ReadonlySet<string>
     identiteDuCabinet: { siret: string | null; adresse: string | null }
   }
   | { etat: 'illisible'; dossierId: string; motif: string }
@@ -36,7 +40,7 @@ export async function lireLesLettresDuCabinet(dossierId: string): Promise<Lectur
     const d = dossier.data as { cabinet_id?: unknown; siret?: unknown; adresse?: unknown } | null
     if (!d || typeof d.cabinet_id !== 'string') return illisible('le dossier du cabinet n’a pas été rendu')
     const cabinetId = d.cabinet_id
-    const [modeles, lettres, documents, clients] = await Promise.all([
+    const [modeles, lettres, documents, clients, conservations] = await Promise.all([
       lireTout<ModeleLu>((debut, fin) => supabase.from('modeles_lettre_de_mission').select('*', { count: 'exact' })
         .eq('dossier_id', dossierId).order('cree_le').order('id').range(debut, fin)),
       lireTout<LettreComplete>((debut, fin) => supabase.from('lettres_de_mission').select('*', { count: 'exact' })
@@ -46,11 +50,17 @@ export async function lireLesLettresDuCabinet(dossierId: string): Promise<Lectur
         .eq('dossier_id', dossierId).order('created_at', { ascending: false }).order('id').range(debut, fin)),
       lireTout<ClientDuCabinet>((debut, fin) => supabase.from('dossiers').select('id, nom, adresse', { count: 'exact' })
         .eq('cabinet_id', cabinetId).neq('id', dossierId).order('nom').order('id').range(debut, fin)),
+      // Les conservations en cours que ce compte lit (la RLS : celles de ses dossiers) ; filtrées sur les clients plus bas.
+      DEPART_DU_CLIENT_PREVU
+        ? lireTout<{ id: string; dossier_id: string }>((debut, fin) => supabase.from('conservations_des_dossiers')
+          .select('id, dossier_id', { count: 'exact' }).is('levee_le', null).order('id').range(debut, fin))
+        : Promise.resolve({ lignes: [] as { id: string; dossier_id: string }[], complete: true, motif: null }),
     ])
-    const partielle = [modeles, lettres, documents, clients].find((l) => !l.complete)
+    const partielle = [modeles, lettres, documents, clients, conservations].find((l) => !l.complete)
     if (partielle) return illisible(partielle.motif ?? 'une lecture est restée partielle')
     return {
       etat: 'lue', dossierId, modeles: modeles.lignes, lettres: lettres.lignes, documents: documents.lignes, clients: clients.lignes,
+      conserves: new Set(conservations.lignes.map((c) => c.dossier_id)),
       identiteDuCabinet: {
         siret: typeof d.siret === 'string' ? d.siret : null, adresse: typeof d.adresse === 'string' ? d.adresse : null,
       },

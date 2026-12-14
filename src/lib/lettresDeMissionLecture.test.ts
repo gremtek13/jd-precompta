@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DRAPEAU_DES_MISSIONS_DU_CLIENT, FONCTION_DES_MISSIONS_DU_CLIENT, REFUS_DES_MISSIONS_DU_CLIENT } from './missionsDuClient'
-import { enregistrerLeBrouillon, lireLesMissionsDuClient, proposerLaLettre } from './lettresDeMissionLecture'
+import { enregistrerLeBrouillon, lireLesLettresDuCabinet, lireLesMissionsDuClient, proposerLaLettre } from './lettresDeMissionLecture'
 
 // LA CARTE DES MISSIONS D'UN CLIENT, SES DEUX CHEMINS (ligne 47, LM5 puis LM5-Q2). `MISSIONS_DU_CLIENT_PREVUES` baissé : la
 // lecture d'hier, par les tables (le dossier, le cabinet, le dossier du cabinet, les lettres), sans jamais appeler la
@@ -13,6 +13,9 @@ const etat = vi.hoisted(() => ({
   reponse: { data: null, error: null } as { data: unknown; error: unknown },
   leve: false,
   jette: null as string | null,
+  // LM-CONSERVES-Q1 : la lecture des lettres du cabinet, ses tables rendues ; `filtres` note ce que chaque table a reçu.
+  tablesLues: null as Record<string, unknown[]> | null,
+  filtres: [] as string[],
 }))
 vi.mock('./supabase', () => ({
   supabase: {
@@ -24,6 +27,17 @@ vi.mock('./supabase', () => ({
     },
     from: (table: string) => {
       etat.tables.push(table)
+      if (etat.tablesLues !== null) {
+        const lignes = etat.tablesLues[table] ?? []
+        const chaine: Record<string, unknown> = {}
+        const note = (nom: string) => (...a: unknown[]) => { etat.filtres.push(`${table}.${nom}(${a.map(String).join(',')})`); return chaine }
+        Object.assign(chaine, {
+          select: note('select'), eq: note('eq'), neq: note('neq'), is: note('is'), order: note('order'),
+          maybeSingle: () => Promise.resolve({ data: { cabinet_id: 'cab', siret: null, adresse: null }, error: null }),
+          range: () => Promise.resolve({ data: lignes, error: null, count: lignes.length }),
+        })
+        return chaine
+      }
       const requete = {
         select: () => requete,
         eq: () => requete,
@@ -42,6 +56,8 @@ beforeEach(() => {
   etat.reponse = { data: null, error: null }
   etat.leve = false
   etat.jette = null
+  etat.tablesLues = null
+  etat.filtres = []
 })
 // Levé depuis le 12/11/2026 (la migration en production) : chaque test le pose, et il y revient.
 afterEach(() => {
@@ -112,5 +128,21 @@ describe('les gestes des lettres, devant une coupure', () => {
   it('un refus rendu : ses mots, sans coupure', async () => {
     etat.reponse = { data: null, error: { message: 'Lettre introuvable dans ce dossier.', code: 'P0002' } }
     expect(await enregistrerLeBrouillon(C, null, {}, null)).toEqual({ ok: false, coupe: false, message: 'Lettre introuvable dans ce dossier.' })
+  })
+})
+
+// LM-CONSERVES-Q1 (A), 14/12/2026 : la lecture des lettres du cabinet lit aussi les conservations EN COURS (non levées), pour que
+// la liste des dossiers sans lettre écarte un client parti.
+describe('les lettres du cabinet : les dossiers conservés', () => {
+  it('lit les conservations non levées et rend leurs dossiers', async () => {
+    etat.tablesLues = {
+      dossiers: [{ id: C, nom: 'Client fictif', adresse: null }],
+      conservations_des_dossiers: [{ id: 'k1', dossier_id: C }],
+    }
+    const lue = await lireLesLettresDuCabinet('1b500000-0000-4000-8000-0000000000ca')
+    expect(lue.etat).toBe('lue')
+    if (lue.etat !== 'lue') return
+    expect([...lue.conserves]).toEqual([C])
+    expect(etat.filtres).toContain('conservations_des_dossiers.is(levee_le,null)')
   })
 })

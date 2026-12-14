@@ -58,15 +58,18 @@ function constatDeLaDerniere(l: LettreDuConstat, aujourdhui: string): string {
 /**
  * Les dossiers (hors du dossier du cabinet, que l'appelant n'y met pas) qu'aucune lettre en vigueur ne couvre au jour
  * donné, dans l'ordre des dossiers reçus. La dernière lettre d'un dossier est la plus récemment créée (puis l'identifiant).
- * Sur des listes lues EN ENTIER seulement.
+ * Un dossier conservé (le client est parti, sa conservation de dix ans court) n'y entre pas : aucune mission ne l'attend
+ * (LM-CONSERVES-Q1 (A), 14/12/2026). Sur des listes lues EN ENTIER seulement.
  */
 export function dossiersSansLettreEnVigueur(
   dossiers: readonly { id: string; nom: string }[],
   lettres: readonly LettreDuConstat[],
   aujourdhui: string,
+  conserves: ReadonlySet<string>,
 ): DossierSansLettre[] {
   const sans: DossierSansLettre[] = []
   for (const d of dossiers) {
+    if (conserves.has(d.id)) continue
     if (lettresEnVigueur(lettres, d.id, aujourdhui).length > 0) continue
     const siennes = lettres.filter((l) => l.dossier_client_id === d.id)
     const derniere = siennes.reduce<LettreDuConstat | null>((a, b) => (a === null || b.cree_le > a.cree_le
