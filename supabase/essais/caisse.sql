@@ -169,6 +169,14 @@
 -- la base munie du commentaire que C12B-Q1 pose (la réplique mère, tirée du catalogue, ne porte pas les commentaires
 -- d'avant elle, que la signature ne lit pas : sans lui, 289b seul en faute, sur la réplique seulement). Deux mutations de
 -- `poser_compte_bancaire` mordent : le dossier jugé à l'insertion seulement (72g, 218j) ; le changement de compte admis (72h).
+--
+-- ÉTENDU LE 14/12/2026 (CAISSE-NUM (A) : la préparée 48, `numero_de_la_facture_tu_au_client`, PAS APPLIQUÉE). Les contrôles
+-- 290 à 290e, sur B10 (basculé, exonéré, l'accès « Caisse » du client d'essai sans « Ventes ») : l'exemplaire de sa facture
+-- source, réinséré par le super-administrateur ; le client sans « Ventes » qui le paie en espèces lit le refus n° 5 SANS le
+-- numéro de la facture, au même rang (avant la date) ; le chef, et le même client muni de « Ventes » (le temps du contrôle),
+-- le lisent sous le numéro, comme hier. Genre « …7 » : la préparée 48 en base (son corps porte la phrase neuve, lue sans son apostrophe : le source la double) ; sans elle,
+-- une ligne dit qu'ils attendent (EN ATTENTE) ; « …7h », l'étape d'hier qu'elle remplace (le client sans « Ventes » sous le
+-- numéro), ne se joue que sans elle.
 do $essai$
 declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
@@ -210,6 +218,11 @@ declare
   -- La migration de C12B-Q1 : la correction d'un paiement par la caisse. Sans elle, ses étapes (genre « …6 ») attendent ; avec
   -- elle, celles qu'elle remplace (genre « …6h ») se taisent.
   c12 boolean := to_regprocedure('public.remplacer_paiement_par_la_caisse(uuid, uuid, date, numeric)') is not null;
+  -- La préparée 48 (CAISSE-NUM) : le refus n° 5 du paiement, sans le numéro, au client sans « Ventes ». Sans elle, ses étapes
+  -- (genre « …7 ») attendent ; avec elle, celle qu'elle remplace (genre « …7h ») se tait.
+  c48 boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.regler_piece_par_la_caisse(uuid, uuid, date, numeric)')
+                          and p.prosrc like '%sur la facture, par ton cabinet.%');
+  en_attente7 integer := 0; remplacees7 integer := 0;
   genre text; en_attente integer := 0; en_attente3 integer := 0; remplacees integer := 0;
   en_attente4 integer := 0; remplacees4 integer := 0;
   en_attente5 integer := 0; remplacees5 integer := 0;
@@ -353,6 +366,7 @@ begin
       'AV10', 'ca155e00-0000-4000-800c-000000000025', 'AW10', 'ca155e00-0000-4000-800c-000000000026',
       'AZ10', 'ca155e00-0000-4000-800c-000000000027', 'AR10', 'ca155e00-0000-4000-800c-000000000028',
       'QX10', 'ca155e00-0000-4000-800c-000000000031', 'QXV10', 'ca155e00-0000-4000-800c-000000000032',
+      'QXB10', 'ca155e00-0000-4000-800c-000000000033',
       'OX10Y', 'ca155e00-0000-4000-800c-000000000041', 'MX10', 'ca155e00-0000-4000-800c-000000000051',
       'AUTRE10', 'ca155e00-0000-4000-800c-0000000000ca')
     -- C12B-Q1 : quatre dossiers (XQ, exonéré, la case du client - EQ, en engagement - VQ, 2025 validé - OQ, repris), une
@@ -2169,6 +2183,25 @@ begin
     array['fait5', '254. le client encaisse la vente en espèces le 07/03, 25 €', 'client', $q$select regler_piece_par_la_caisse('{X10}', '{QXV10}', '2026-03-07', 25)$q$, 'OK', ''],
     array['controle5', '254b. … sa recette du 07/03 qui l''oublie : le paiement d''une pièce de vente du même jour', 'client', $q$select enregistrer_operation_caisse('{X10}', 'recette', '2026-03-07', 60, null, null, '{}', null)$q$,
       '22023', 'Un paiement en espèces d''une pièce de vente du même jour a été enregistré depuis ta lecture : relis la caisse.'],
+    -- 290 à 290e. CAISSE-NUM (A), la préparée 48 : le numéro d'une facture ne se dit qu'à qui la lit. B10 a basculé, se dit
+    -- exonéré, et l'accès du client d'essai y porte « Caisse » sans « Ventes ».
+    array['fait5', '290. l''exemplaire de la facture source de B10, réinséré par le super-administrateur', 'chef', $q$insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statut, montant_ttc, facture_id)
+      select '{QXB10}', '{B10}', '{B10}/essai-qxb10.pdf', 'essai-qxb10.pdf', 'vente', 'a_valider', 1200, f.id from factures_emises f where f.dossier_id = '{B10}'$q$, 'OK', ''],
+    array['controle57h', '290b. le client sans « Ventes » le paie en espèces : le refus, sous le numéro de la facture (hier)', 'client', $q$select regler_piece_par_la_caisse('{B10}', '{QXB10}', '2026-03-12', 10)$q$,
+      '22023', 'Cette pièce est l''exemplaire de la facture F2026-%, qui compte sa vente : enregistre l''encaissement en espèces de la facture.'],
+    array['controle57', '290b. le client sans « Ventes » le paie en espèces : le refus, sans le numéro de la facture, son cabinet pour remède', 'client', $q$select regler_piece_par_la_caisse('{B10}', '{QXB10}', '2026-03-12', 10)$q$,
+      '22023', 'Cette pièce est l''exemplaire d''une facture, qui compte sa vente : son encaissement en espèces s''enregistre sur la facture, par ton cabinet.'],
+    array['controle57', '290c. ordre : ce refus avant la date, toujours sans le numéro', 'client', $q$select regler_piece_par_la_caisse('{B10}', '{QXB10}', null, null)$q$,
+      '22023', 'Cette pièce est l''exemplaire d''une facture, qui compte sa vente : son encaissement en espèces s''enregistre sur la facture, par ton cabinet.'],
+    array['controle57', '290d. le chef : sous le numéro, comme hier', 'chef', $q$select regler_piece_par_la_caisse('{B10}', '{QXB10}', '2026-03-12', 10)$q$,
+      '22023', 'Cette pièce est l''exemplaire de la facture F2026-%, qui compte sa vente : enregistre l''encaissement en espèces de la facture.'],
+    array['controle57', '290e. le même client muni de « Ventes », le temps du contrôle : sous le numéro, comme hier', 'postgres', $q$do $v$ begin
+        update memberships set droit_ventes = true where id = '{AB10}';
+        execute 'set local role authenticated';
+        perform set_config('request.jwt.claims', json_build_object('sub', '{CLIENT}', 'role', 'authenticated')::text, true);
+        perform regler_piece_par_la_caisse('{B10}', '{QXB10}', '2026-03-12', 10);
+      end $v$$q$,
+      '22023', 'Cette pièce est l''exemplaire de la facture F2026-%, qui compte sa vente : enregistre l''encaissement en espèces de la facture.'],
 
     -- 255 à 260. Ce que le client corrige : ses propres opérations seulement, par retrait ou remplacement.
     array['fait5', '255. le chef apporte 50 € dans X10 le 02/03', 'chef', $q$select enregistrer_operation_caisse('{X10}', 'apport', '2026-03-02', 50, null, null, null, '[{"compte":"530000","sens":"debit","montant":50},{"compte":"108000","sens":"credit","montant":50}]')$q$, 'OK', ''],
@@ -2483,6 +2516,21 @@ begin
       genre := etape[1];
       -- Une étape de C12B-Q1 (« …6 ») ne se joue qu'avec sa migration ; une qu'elle remplace (« …6h »), que sans elle — puis
       -- le suffixe qui reste se juge comme celui de toute étape.
+      -- Une étape de la préparée 48 (« …7 ») ne se joue qu'avec elle ; une qu'elle remplace (« …7h »), que sans elle — puis le
+      -- suffixe qui reste se juge comme celui de toute étape.
+      if genre like '%7h' then
+        if c48 then
+          remplacees7 := remplacees7 + 1;
+          continue;
+        end if;
+        genre := left(genre, -2);
+      elsif genre like '%7' then
+        if not c48 then
+          en_attente7 := en_attente7 + 1;
+          continue;
+        end if;
+        genre := left(genre, -1);
+      end if;
       if genre like '%6h' then
         if c12 then
           remplacees6 := remplacees6 + 1;
@@ -2636,6 +2684,14 @@ begin
     if remplacees6 > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '270. la migration correction_du_paiement_par_la_caisse (C12B-Q1) en base : '
         || remplacees6 || ' étape d''avant elle remplacée par la sienne (162, par 289)', 'observe', 'remplacée', 'ok', true);
+    end if;
+    if en_attente7 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '290. EN ATTENTE de la préparée 48 numero_de_la_facture_tu_au_client (CAISSE-NUM) : '
+        || en_attente7 || ' étapes — le numéro de la facture tu au client sans « Ventes »', 'observe', 'absente : elles se jouent dès qu''elle y est', 'ok', true);
+    end if;
+    if remplacees7 > 0 then
+      verdicts := verdicts || jsonb_build_object('controle', '290. la préparée 48 numero_de_la_facture_tu_au_client (CAISSE-NUM) en base : '
+        || remplacees7 || ' étape d''avant elle remplacée par la sienne (290b)', 'observe', 'remplacée', 'ok', true);
     end if;
     if remplacees > 0 then
       verdicts := verdicts || jsonb_build_object('controle', '170. la migration especes_sans_mouvement (étape C6) en base : '
