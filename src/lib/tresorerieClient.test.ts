@@ -534,6 +534,56 @@ describe('une échéance de cotisation déjà payée, un encaissement d’après
     // Le reste dû compte tout le registre non retiré (espèces comprises), comme hier : 100 − 10 − 20 − 5,5 − 30 − 1.
     expect(t.mouvements.map((m) => m.centimes)).toEqual([3350])
   })
+
+  it('un chèque encaissé au plus tard à la date du solde, qu’aucun mouvement du relevé ne porte, se dit à part, jamais compté (REL-BQ2)', () => {
+    const base = ventes([{ id: 'f1', numero: 'F1', echeance: '2026-12-01', ttc: 500 }])
+    if (base.etat !== 'lues') throw new Error()
+    const enc = (e: Record<string, unknown>) => ({ id: 'e', dossier_id: 'd1', facture_id: 'f1', annule_id: null, retire_le: null, ligne_bancaire_id: null, moyen: 'cheque', ...e }) as never
+    const listes = {
+      ...base.listes,
+      encaissements: [
+        // Reçu le 20 octobre, remis après le solde : dit, 123,45 €.
+        enc({ id: 'c1', montant: 123.45, date_encaissement: '2026-10-20' }),
+        // Au jour même du solde : dit, 0,55 €.
+        enc({ id: 'c2', montant: 0.55, date_encaissement: '2026-10-31' }),
+        // Après le solde, sans mouvement : la ligne d'au-dessus, pas celle-ci.
+        enc({ id: 'c3', montant: 7, date_encaissement: '2026-11-03' }),
+        // Son mouvement est du relevé, avant le solde : dans le solde.
+        enc({ id: 'c4', montant: 20, date_encaissement: '2026-10-25', ligne_bancaire_id: 'm-ancien' }),
+        // Un virement sans mouvement daté avant : sa date est celle du relevé, il est dans le solde.
+        enc({ id: 'v1', montant: 40, date_encaissement: '2026-10-21', moyen: 'virement' }),
+        // Retiré : ni l'un ni l'autre.
+        enc({ id: 'c5', montant: 60, date_encaissement: '2026-10-22', retire_le: '2026-10-23T00:00:00Z' }),
+        // Un chèque contre-passé : sa paire s'annule.
+        enc({ id: 'c6', montant: 15, date_encaissement: '2026-10-10' }),
+        enc({ id: 'c7', montant: -15, date_encaissement: '2026-10-12', annule_id: 'c6' }),
+      ],
+    }
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(100000, '2026-10-31'), creances: { etat: 'lues', listes }, echeances: echeances([]),
+      releve: releve([mouvement({ id: 'm-ancien', date: '2026-10-30', montant: 20 })]),
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.nonComptes.find((n) => n.cle === 'encaisse-pas-encore-au-releve')).toEqual({
+      cle: 'encaisse-pas-encore-au-releve', centimes: 12400,
+      phrase: 'Chèques encaissés sur tes factures, pas encore au relevé : aucun mouvement de ton relevé ne les porte encore. Ni dans ton solde, ni comptés ici.',
+    })
+    expect(t.nonComptes.find((n) => n.cle === 'encaisse-depuis-le-releve')?.centimes).toBe(700)
+    // Ni le solde ni le reste dû ne bougent : 500 − 123,45 − 0,55 − 7 − 20 − 40 − 15 + 15 = 309, sur le solde de 1 000.
+    expect(t.mouvements.map((m) => [m.centimes, m.soldeApresCentimes])).toEqual([[30900, 130900]])
+  })
+
+  it('sans chèque hors du relevé, la ligne ne paraît pas (REL-BQ2)', () => {
+    const base = ventes([{ id: 'f1', numero: 'F1', echeance: '2026-12-01', ttc: 500 }])
+    if (base.etat !== 'lues') throw new Error()
+    const enc = (e: Record<string, unknown>) => ({ id: 'e', dossier_id: 'd1', facture_id: 'f1', annule_id: null, retire_le: null, ligne_bancaire_id: null, moyen: 'cheque', ...e }) as never
+    const t = composerTresorerie({ achats: FERMES,
+      aujourdHui: AUJOURDHUI, depart: departLu(0, '2026-10-31'), echeances: echeances([]), releve: RELEVE_VIDE,
+      creances: { etat: 'lues', listes: { ...base.listes, encaissements: [enc({ id: 'c', montant: 9, date_encaissement: '2026-11-02' }), enc({ id: 'x', montant: 3, date_encaissement: '2026-10-02', facture_id: 'autre' })] } },
+    })
+    if (t.etat !== 'projetee') throw new Error(t.etat)
+    expect(t.nonComptes.some((n) => n.cle === 'encaisse-pas-encore-au-releve')).toBe(false)
+  })
 })
 
 describe('ce que rien ne permet de voir', () => {
