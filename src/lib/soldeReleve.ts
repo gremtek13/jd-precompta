@@ -144,11 +144,14 @@ export interface ControleSolde {
   coherent: boolean
 }
 
-// Un centime de tolérance : au-delà, ce n'est plus un arrondi mais un manquant.
-const TOLERANCE = 0.01
-
 // Le contrôle n'a de sens qu'avec DEUX soldes, un d'ouverture et un de clôture. Avec un seul, ou
 // aucun, il n'y a rien à vérifier — et prétendre le contraire donnerait un faux résultat rassurant.
+//
+// ÉCART NUL, EN CENTIMES ENTIERS (IMPORT-CENTIME-Q1 (A), réponse du cabinet du 12/12/2026) : un relevé n'a pas d'arrondi —
+// la banque écrit chaque opération et chaque solde au centime. Chaque montant est ramené à ses centimes entiers AVANT la
+// somme, comme l'équilibre d'une écriture (`soldeEnCentimes`, BAL-Q1 (A)) : le bruit des flottants (0,10 + 0,20 − 0,30)
+// n'existe pas en entiers, et un centime réel d'écart — une opération de 0,01 € manquante — rend le relevé incohérent.
+// L'ancienne tolérance de 0,01 € le disait « cohérent ».
 export function controlerSolde(
   soldes: { date: string; montant: number }[],
   mouvements: { montant: number }[],
@@ -156,24 +159,24 @@ export function controlerSolde(
   if (soldes.length !== 2) return null
 
   const [ouverture, cloture] = [...soldes].sort((a, b) => a.date.localeCompare(b.date))
-  const sommeMouvements = arrondi(mouvements.reduce((s, m) => s + m.montant, 0))
-  const attendu = arrondi(ouverture.montant + sommeMouvements)
-  const ecart = arrondi(attendu - cloture.montant)
+  const sommeCentimes = mouvements.reduce((s, m) => s + centimes(m.montant), 0)
+  const attenduCentimes = centimes(ouverture.montant) + sommeCentimes
+  const ecartCentimes = attenduCentimes - centimes(cloture.montant)
 
   return {
     soldeInitial: ouverture.montant,
     soldeFinal: cloture.montant,
     dateInitiale: ouverture.date,
     dateFinale: cloture.date,
-    sommeMouvements,
-    attendu,
-    ecart,
-    coherent: Math.abs(ecart) <= TOLERANCE,
+    sommeMouvements: sommeCentimes / 100,
+    attendu: attenduCentimes / 100,
+    ecart: ecartCentimes / 100,
+    coherent: ecartCentimes === 0,
   }
 }
 
-function arrondi(n: number): number {
-  return Number(n.toFixed(2))
+function centimes(n: number): number {
+  return Math.round(n * 100)
 }
 
 // LE RELEVÉ QUI NE BOUCLE PAS, DIT APRÈS L'IMPORT (CSV et PDF, BanqueTab), ses montants comme tout l'écran les écrit (`formatMoney`) :
