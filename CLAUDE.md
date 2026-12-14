@@ -602,14 +602,18 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   jour de Paris ; `receive-email` nomme le dossier, `extract-piece` refuse en 400 une lecture sous la clé secrète qui ne le nomme pas) ;
   `ENVOIS_RESERVES_EN_BASE` et `PAGES_LUES_A_LA_RECEPTION_EN_BASE` levés avec leurs jumelles, les compteurs hors de la sauvegarde d'un
   dossier ; au déploiement, TOUJOURS `receive-email` avant `extract-piece` (l'inverse stocke la photo d'un bordereau) → « LA 51 ET LA 53 EN PRODUCTION (321, 322) ».
-- **Préparées le 14/12/2026, PAS appliquées, accordées par le cabinet, drapeaux baissés** (chaîne … 29, 48, 52, 20) : 48
-  `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1, à coller ; renverse 23Q2Q2-Q1) ; 52 `adresse_de_reponse` (son champ à l'écran
-  reste à écrire) → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 ».
+- **L'adresse de réponse des e-mails d'un dossier** (MAIL-EXPED, la n° 52 `adresse_de_reponse`, en production depuis le 14/12/2026, 323, par
+  l'outil) : un dixième champ des paramètres de facturation, que le cabinet et le client « Ventes » saisissent ; `send-email` la lit
+  (`adresse_de_reponse_du_dossier`, au service seul) pour une facture, un devis et la relance d'une facture, 503 si la lecture échoue, la
+  relance de pièces gardant l'adresse du compte qui l'envoie ; `ADRESSE_DE_REPONSE_PREVUE` et `ADRESSE_DE_REPONSE_EN_BASE` levés
+  → « LA 52 EN PRODUCTION (323) ».
+- **Préparée le 14/12/2026, PAS appliquée, accordée par le cabinet, drapeaux baissés** (chaîne … 29, 48, 20) : 48
+  `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1, à coller ; renverse 23Q2Q2-Q1) → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 ».
 - **Le compte d'une équipe ne reçoit pas d'accès client, en base** (ACCEQ, la n° 46 `acces_client_hors_de_l_equipe`, en production depuis
   le 14/12/2026, 315, par l'outil, ACCEQ-migration (A)) : 23514 pour tout auteur, la restauration exceptée ; `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`
   levé ; `create-client-access` déployée le 14/12/2026 (v24, ACCES2-deploiement (A)) ; ACCEQ-Q1 (A), l'entrée dans l'équipe retire les accès
   client, la préparée 48 → « ACCEQ EN PRODUCTION (315) ».
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restent au tableau douze, les onze de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restent au tableau onze, les dix de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1417,7 +1421,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES » ; puis, le même jour, au commit `637db720` : `superpdp-emit` v24,
   `plateforme-agreee` v22 (la facture déjà payée, constantes baissées). Le 14/12/2026, au commit `561c7dca` : `agent-comptable` v78,
   `receive-email` v36, `send-email` v22, `superpdp-emit` v25, `extract-piece` v59, `superpdp-sync` v17, `create-client-access` v25,
-  `delete-cabinet` v9, `plateforme-agreee` v23 → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 ».
+  `delete-cabinet` v9, `plateforme-agreee` v23 → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 » ; puis, au commit `63b222e5`, dans cet ordre : `receive-email` v37, `extract-piece` v60, `send-email` v23 (les constantes de 321 et 322 levées).
 - **`verify_jwt`** : `deploy_edge_function` le REMET à `true` si on l'omet ; toujours la valeur de
   `supabase/config.toml` (`configFonctions.test.ts`) ; `receive-email` à `false` → « ET DÉPLOYER PAR L'OUTIL MCP REMET
   `verify_jwt` ».

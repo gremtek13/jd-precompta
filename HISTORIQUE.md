@@ -60365,3 +60365,20 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   justes seules et en chaîne ; les retours rendent 320.
 - Non rejoué en production : aucun essai, ni `rls.sql`. Les fonctions ne sont éprouvées que dans le harnais HTTP, sans Resend ni
   Textract réels.
+
+### 14/12/2026 — LA 52 EN PRODUCTION (323), ET TROIS FONCTIONS REDÉPLOYÉES
+
+- Les trois fonctions de 321 et 322 redéployées au commit `63b222e5`, par leur ligne d'import, dans l'ordre `receive-email` (v37),
+  `extract-piece` (v60), `send-email` (v23) ; le fichier de ce commit comparé au dépôt, la copie en ligne relue ; sans session, 400
+  (signature manquante), 401 et 401.
+- `adresse_de_reponse` appliquée par l'outil sur l'accord du cabinet (20261214173518, md5 1a9d3b95…, l'historique égal au fichier) ; le
+  corps d'`enregistrer_parametres_facturation` 9c951ff2…, la lecture `adresse_de_reponse_du_dossier` au service et au propriétaire seuls.
+- L'écran : le champ « Adresse de réponse des e-mails » du formulaire des paramètres, dans les deux espaces ; la clé admise après
+  celles du logo, comme la base, son refus écrit une fois (`parametresFacturation.ts`) ; la phrase sous le champ dit « la relance d'une
+  facture », la relance de pièces gardant l'adresse du compte qui l'envoie. Les deux drapeaux levés, l'état baissé toujours joué.
+- Contrôles : dérive 323 `a99c757a…`, socle 87, inventaire 4 280 `cdf888df…`, `signature.sql` égal sur ses neuf familles, en production
+  en lecture seule. Sur une copie portée à 323 : l'essai de la 52 (24 contrôles, 4 mutations sur 4) et dix-neuf essais voisins justes,
+  `rls.sql` 0 en faute et 223 sur 223, `restauration.sql` identique, la colonne restaurée ; le leurre sûr ; la 48 juste seule, la chaîne
+  des dix juste, les retours rendent 323, celui de la 52 rend 322.
+- Non rejoué en production : aucun essai, ni `rls.sql` ; aucun e-mail réel, l'en-tête de réponse chez Resend n'est pas éprouvé.
+  `send-email` reste à redéployer depuis le commit fusionné : jusque-là, une adresse saisie est sans effet.
