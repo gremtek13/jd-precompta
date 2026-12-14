@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { useAuth } from '../../context/AuthContext'
 import { formatDate } from '../../lib/format'
 import { formatUsd } from '../../lib/coutsApi'
 import { AVERTISSEMENT_CONSOMMATION_NON_NOTEE, CONSOMMATION_TENUE_PAR_LA_FONCTION } from '../../lib/consommationDeLAssistant'
-import { MOTS_DES_ERREURS_DE_L_ASSISTANT, historiqueEnvoye, messageDErreurDeLAssistant, refusDeLaQuestion } from '../../lib/assistantDuNavigateur'
+import {
+  FERMETURE_RETENUE_PENDANT_LA_REPONSE, MOTS_DES_ERREURS_DE_L_ASSISTANT, historiqueEnvoye, messageDErreurDeLAssistant, refusDeLaQuestion,
+} from '../../lib/assistantDuNavigateur'
 import { lireTout } from '../../lib/lectureComplete'
 import { COUPURE_AVANT_LA_REPONSE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { messageErreur } from '../../lib/messageErreur'
@@ -12,6 +14,7 @@ import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { EntetePanneau } from '../../components/PanneauDroit'
 import { IconAssistant, IconEnvoyer } from '../../components/icons'
 import { AUCUNE_LIGNE_RETIREE } from '../../lib/versionLue'
+import { useGardePanneau } from '../../lib/panneauDroit'
 
 interface MessageBrut {
   conversation_id: string
@@ -38,10 +41,12 @@ interface MessageBrut {
 // Il vit dans le panneau de droite (voir AssistantDossier) et y porte son propre en-tête, parce que le
 // menu des conversations y a sa place à côté du bouton de fermeture. UNE instance par dossier : son
 // parent la monte avec `key={dossierId}` — voir AssistantDossier pour ce que ça empêche.
-export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
+export default function AssistantTab({ dossierId, dossierNom, onFermer, nomDuVolet }: {
   dossierId: string
   dossierNom: string | null
   onFermer: () => void
+  /** Le nom du contenu que l'assistant occupe dans le panneau de droite : sa garde de sortie s'y pose (ASSIST4-Q1). */
+  nomDuVolet: string
 }) {
   const { session } = useAuth()
   const [tous, setTous] = useState<MessageBrut[]>([])
@@ -58,6 +63,12 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
   // qu'il lit (relecture adverse du 12/12/2026).
   const [filEnAttente, setFilEnAttente] = useState<string | null>(null)
   const loading = filEnAttente !== null
+  // ASSIST4-Q1 (A) : tant qu'une réponse est en cours, la garde du panneau retient sa fermeture (et un autre contenu qui prendrait
+  // sa place), et le dit ; relâchée à la réponse.
+  const [fermetureRetenue, setFermetureRetenue] = useState(false)
+  const retenirLaFermeture = useCallback(() => { setFermetureRetenue(true); return false }, [])
+  useGardePanneau(nomDuVolet, loading ? retenirLaFermeture : null)
+  if (!loading && fermetureRetenue) setFermetureRetenue(false)
   const [error, setError] = useState<{ fil: string; texte: string } | null>(null)
   // Plafond IA du cabinet (voir agent-comptable, verifierPlafondCabinet et migration
   // cabinets_plafond_ia) : non bloquant, contrairement au blocage (qui remonte comme une erreur
@@ -381,6 +392,7 @@ export default function AssistantTab({ dossierId, dossierNom, onFermer }: {
           : <span className="muted">Une question d’une autre conversation attend sa réponse : une autre pourra partir ensuite.</span>)}
       </div>
 
+      {loading && fermetureRetenue && <p className="muted assistant-note" role="status">{FERMETURE_RETENUE_PENDANT_LA_REPONSE}</p>}
       {error && error.fil === conversationId && <p className="error-text assistant-note" role="alert">{error.texte}</p>}
 
       {alerteCout && (

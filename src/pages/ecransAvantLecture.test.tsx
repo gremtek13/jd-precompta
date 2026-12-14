@@ -412,7 +412,7 @@ const ECRANS: Ecran[] = [
     notesDeFraisGarde.leve = true
     return <Dossier1><AccesTab dossierId="d1" dossierNom="Dossier fictif" codeEmail="abc123" versionDuDossier="v1" onNatureUpdated={() => {}} onDossierARelire={() => {}} /></Dossier1>
   } },
-  { nom: 'AssistantTab', fichier: 'pages/dossier/AssistantTab.tsx', rendre: () => <Dossier1><AssistantTab dossierId="d1" dossierNom="Dossier fictif" onFermer={rien} /></Dossier1> },
+  { nom: 'AssistantTab', fichier: 'pages/dossier/AssistantTab.tsx', rendre: () => <Dossier1><AssistantTab dossierId="d1" dossierNom="Dossier fictif" onFermer={rien} nomDuVolet="assistant" /></Dossier1> },
   // La carte d'hier (le drapeau de PC6 baissé), éprouvée tant que son code existe.
   { nom: 'BalanceCard (la reprise d’hier)', fichier: 'pages/dossier/BalanceCard.tsx', rendre: () => {
     planDepuisLaBalanceGarde.leve = false

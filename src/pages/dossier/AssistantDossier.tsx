@@ -19,7 +19,7 @@ export default function AssistantDossier({ dossierId, dossierNom }: { dossierId:
           nouveau dossier), et une lecture plus lente de son historique pourrait arriver APRÈS celle du
           nouveau et la remplacer. */}
       <PanneauDroit nom={NOM}>
-        <AssistantTab key={dossierId} dossierId={dossierId} dossierNom={dossierNom} onFermer={fermer} />
+        <AssistantTab key={dossierId} dossierId={dossierId} dossierNom={dossierNom} onFermer={fermer} nomDuVolet={NOM} />
       </PanneauDroit>
 
       {/* La bulle d'ouverture, sur mobile seulement : sur ordinateur, c'est le bouton de l'en-tête du

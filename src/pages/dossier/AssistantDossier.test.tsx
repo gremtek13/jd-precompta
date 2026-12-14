@@ -3,6 +3,7 @@ import { FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import AssistantDossier, { BoutonAssistant } from './AssistantDossier'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
+import { FERMETURE_RETENUE_PENDANT_LA_REPONSE } from '../../lib/assistantDuNavigateur'
 
 // L'assistant dans le panneau de droite (voir AssistantDossier, AssistantTab). Ce qui le ferait
 // mentir : un bouton qui s'enfonce sans que rien ne s'ouvre, une bulle mobile qui n'ouvre pas le même
@@ -323,6 +324,23 @@ describe('Assistant — le verrou de l’envoi d’une question', () => {
     await liberer()
     expect(within(volet()).getAllByText('Réponse de l’assistant')).toHaveLength(1)
     expect(faux.inserts.filter((i) => i.role === 'assistant')).toHaveLength(1)
+  })
+
+  // ASSIST4-Q1 (A), 14/12/2026 : fermer le volet pendant la réponse le démontait, et la réponse n'y paraissait plus. La garde du
+  // panneau retient la fermeture, le dit, et la relâche au retour de la réponse.
+  it('pendant la réponse, le volet ne se ferme pas et le dit ; il se ferme une fois la réponse revenue', async () => {
+    const zone = await zoneDeSaisie()
+    const liberer = retenirLaReponse()
+    await act(async () => { fireEvent.keyDown(zone, { key: 'Enter' }) })
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Fermer le panneau' })) })
+    expect(within(volet()).getByText(FERMETURE_RETENUE_PENDANT_LA_REPONSE)).toBeTruthy()
+    await act(async () => { fireEvent.click(boutonEntete()) })
+    expect(within(volet()).getByRole('textbox', { name: 'Question' })).toBeTruthy()
+    await liberer()
+    expect(within(volet()).getAllByText('Réponse de l’assistant')).toHaveLength(1)
+    expect(within(volet()).queryByText(FERMETURE_RETENUE_PENDANT_LA_REPONSE)).toBeNull()
+    await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Fermer le panneau' })) })
+    expect(screen.queryByRole('textbox', { name: 'Question' })).toBeNull()
   })
 
   it('trois soumissions du même rendu ne la posent qu’une fois', async () => {

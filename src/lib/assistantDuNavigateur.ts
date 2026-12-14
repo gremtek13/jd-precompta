@@ -44,6 +44,12 @@ export function refusDeLaQuestion(saisie: string): string | null {
     + 'Raccourcissez-la, ou posez-la en plusieurs fois.'
 }
 
+// ASSIST4-Q1 (A), 14/12/2026 : fermer le volet pendant une réponse démontait l'écran ; la réponse s'enregistrait, mais le volet
+// rouvert montrait la question sans elle, et la reposer faisait un second appel facturé. La garde du panneau retient la fermeture
+// tant que la réponse n'est pas revenue, sous cette phrase.
+export const FERMETURE_RETENUE_PENDANT_LA_REPONSE = 'Une réponse de l’assistant est en cours : le volet reste ouvert jusqu’à son '
+  + 'retour, pour qu’elle s’affiche ici. Il se fermera ensuite d’un clic.'
+
 export const MOTS_DES_ERREURS_DE_L_ASSISTANT = {
   session: 'Votre session a expiré : reconnectez-vous, puis reposez la question.',
   // Une coupure ou le délai de la plateforme ne disent pas si la question est arrivée : si elle est partie, chaque appel au modèle
