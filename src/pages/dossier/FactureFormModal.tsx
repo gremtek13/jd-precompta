@@ -24,7 +24,8 @@ import { CONTACTS_EXPORTES, saisieQuiPart, type SaisieContact } from '../../lib/
 import { lireLesContacts, type LectureDesContacts } from '../../lib/contactsLecture'
 import { enregistrerContact } from '../../lib/contactsEcriture'
 import { libelleTypeContact, refusDeLaSaisieContact } from '../../lib/contactsVue'
-import { avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
+import { avisDeLEcheanceAnterieure, avisDuDelaiDePaiement, refusSansEcheance } from '../../lib/echeanceDeLaFacture'
+import { teteDeLaConfirmation } from '../../lib/teteDeLaConfirmation'
 import { avisDeLaFactureTardive } from '../../lib/delaiDeFacturation'
 import { avisDeLaNoteAuParticulier } from '../../lib/noteAuParticulier'
 import { avisDesRemises } from '../../lib/remisesDeLaFacture'
@@ -491,6 +492,8 @@ export default function FactureFormModal(props: Props) {
     ?? refusSansPenalites(lectureDesParametres, dossierId, mentions.typeClient, mentionsLegales)
     ?? refusSansEcheance(echeanceAJuger)
   const avisDuDelai = avisDuDelaiDePaiement(echeanceAJuger)
+  // L'échéance antérieure à l'émission (FACT-ECH2-Q1 (A)) : un avis, jamais un refus.
+  const avisDeLEcheance = avisDeLEcheanceAnterieure(echeanceAJuger)
   // LE MANDAT DE FACTURATION (lib/mandatDeFacturation.ts, OEC-033 et FAC-091), au cabinet seul : aucune lettre de mission en
   // vigueur à la date d'émission ne porte la mission qui facture au nom du client. Un avis sous la date et un paragraphe de la
   // confirmation ; jamais un refus.
@@ -1154,7 +1157,12 @@ export default function FactureFormModal(props: Props) {
       dejaPayeeTexte == null ? null : pourLEspace(espace, dejaPayeeTexte)]
       .filter((t) => t != null).join('\n\n')
     const figer = figerTexte ? `\n\n${figerTexte}` : ''
-    const tete = deLAcompte ? `${pourLEspace(espace, deLAcompte)}\n\n` : ''
+    // FACT-CONFIRM-Q1 (A) : la confirmation d'une validation s'ouvre sur la facture elle-même — son client, son total TTC et sa
+    // date, tels qu'ils partent (lib/teteDeLaConfirmation.ts).
+    const piece = statutCible === 'validee'
+      ? `${teteDeLaConfirmation({ type: 'facture', client: entete.tiers_nom, montantTtc: entete.montant_ttc, dateEmission: entete.date_emission })}\n\n`
+      : ''
+    const tete = `${piece}${deLAcompte ? `${pourLEspace(espace, deLAcompte)}\n\n` : ''}`
     if (statutCible === 'validee' && nonTransmissible) {
       const premier = pourLEspace(espace, nonTransmissible.refus[0] ?? 'régler la TVA, comme le formulaire le signale.')
       const n = nonTransmissible.refus.length + nonTransmissible.ailleurs
@@ -1170,7 +1178,7 @@ export default function FactureFormModal(props: Props) {
       if (!window.confirm(`${tete}${jugementSource.confirmation}${figer}\n\nLa valider ?`)) return
     } else if (figer) {
       if (!window.confirm(`${tete}${figer.slice(2)}\n\nLa valider ?`)) return
-    } else if (tete) {
+    } else if (deLAcompte) {
       if (!window.confirm(`${tete}La valider ?`)) return
     }
     enregistrementEnCours.current = true
@@ -1435,6 +1443,9 @@ export default function FactureFormModal(props: Props) {
                 <input id="date-echeance" type="date" value={dateEcheance} onChange={(e) => setDateEcheance(e.target.value)} />
               </div>
             </div>
+            {avisDeLEcheance && (
+              <p className="alerte-tva" role="status" data-avis="echeance-anterieure" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDeLEcheance)}</p>
+            )}
             {avisDuDelai && (
               <p className="alerte-tva" role="status" style={{ marginTop: 0, marginBottom: 12 }}>{pourLEspace(espace, avisDuDelai)}</p>
             )}

@@ -411,7 +411,9 @@ describe('FactureAvoirModal — l’avoir d’un dossier basculé', () => {
     screen.getByText(FRONTIERE_JUGEE_PAR_LA_BASE)
     await act(async () => { bouton.click() })
     const phrase = confirmer.mock.calls[0][0] as string
-    expect(phrase).toBe(`${confirmationDeLaSource('client', 'avoir', null)}\n\nLe valider ?`)
+    // FACT-CONFIRM-Q1 (A) : la tête nomme l'avoir, son client, son total TTC et sa date.
+    expect(phrase).toMatch(/^Avoir à .+, .+ TTC, daté du \d{2}\/\d{2}\/\d{4}\.\n\n/)
+    expect(phrase.slice(phrase.indexOf('\n\n') + 2)).toBe(`${confirmationDeLaSource('client', 'avoir', null)}\n\nLe valider ?`)
     expect(motsDuCabinet(phrase)).toEqual([])
     expect(faux.appelsRpc).toHaveLength(0)
     confirmer.mockReturnValue(true)

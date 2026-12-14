@@ -124,7 +124,8 @@ for (const espace of ['cabinet', 'client'] as const) {
       reponse = false
       await act(async () => { valider().click() })
       expect(faux.rpcs).toEqual([])
-      expect(confirmations[0]).toMatch(/^Validé, l’avoir figera et imprimera :/)
+      // FACT-CONFIRM-Q1 (A) : la tête nomme l'avoir (le client de sa facture, son TTC en valeur absolue, sa date).
+      expect(confirmations[0]).toMatch(/^Avoir à Client Fictif SAS, 120,00\s€ TTC, daté du \d{2}\/\d{2}\/\d{4}\.\n\nValidé, l’avoir figera et imprimera :/)
       expect(confirmations[0]).toContain('– le nom « Ancienne Dénomination EI »')
       expect(confirmations[0]).toContain('– le RIB FR76 9999 9000 0100 0000 0000 600, BIC ESSAFR10, au nom de CAMILLE ESSAI')
       if (espace === 'client') expect(motsDuCabinet(confirmations[0])).toEqual([])

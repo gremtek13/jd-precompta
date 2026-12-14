@@ -158,7 +158,9 @@ describe.each(['cabinet', 'client'] as const)('FactureFormModal — la facture d
     expect(caseDejaPayee()!.checked).toBe(true)
     await act(async () => { valider().click() })
     expect(confirmer).toHaveBeenCalledTimes(1)
-    expect(confirmer.mock.calls[0][0]).toBe(`${confirmationDeLaCaseDejaPayee(true, 'services')}\n\nLa valider ?`)
+    const phrase = confirmer.mock.calls[0][0] as string
+    expect(phrase).toMatch(/^Facture à .+, .+ TTC, datée du \d{2}\/\d{2}\/\d{4}\.\n\n/)
+    expect(phrase.slice(phrase.indexOf('\n\n') + 2)).toBe(`${confirmationDeLaCaseDejaPayee(true, 'services')}\n\nLa valider ?`)
     expect(faux.appels).toEqual([])
     confirmer.mockReturnValue(true)
     await act(async () => { valider().click() })
