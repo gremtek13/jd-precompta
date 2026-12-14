@@ -1708,3 +1708,36 @@ la chaîne des seize juste (inventaire 4 738 au bout, `rls.sql` 248 mutations su
 coller, celui de la 44 d'abord (refusé tant qu'une facture porte la case), puis celui de la 45 ; celui de la 42 ne se joue qu'après
 eux. `FACTURE_DEJA_PAYEE_PREVUE` et les deux `FACTURE_DEJA_PAYEE_EN_BASE` restent baissés jusqu'à l'essai d'une facture cochée sur le
 bac à sable de Super PDP (MANQ2Q1-Q1 (B)) ; la 45 n'avait pas de drapeau.
+
+**Par l'outil, `20261214145507_numero_de_la_facture_tu_au_client` (318, la préparée 49) puis
+`20261214145638_remede_de_la_sortie_reportee` (319, la préparée 50).** Appliquées le 14/12/2026 par `apply_migration`, dans cet
+ordre, sur l'accord du cabinet (CAISSE-NUM-migration (A), SORTIE-MSG-migration (A)), chacune sous la ligne d'historique que l'outil
+date : les fichiers, préparés sous `20261214160200` et `20261214160400`, se renomment à ces versions ; textes inchangés à l'octet
+(`0a10f961875c6984ab03ab0fe6b91895`, 18 603 octets, et `b5474e2622f1a361bfb863a0c0506520`, 19 119 octets : l'empreinte du fichier et
+celle de la ligne d'historique). 318 : le corps de `regler_piece_par_la_caisse` (`3987a4b258357279f6c6204dcd822188`, au lieu de
+`c8b8e39e…`, celui de 165) et son commentaire — l'exemplaire d'une facture source que le client « Caisse » sans « Ventes » paie en
+espèces se refuse sans le numéro de la facture, son cabinet pour remède (22023, au rang du refus d'hier, avant la date) ; le chef et
+le client « Ventes » le lisent sous le numéro, comme hier. 319 : le corps de `garder_sorties_a_la_validation`
+(`803c3449ba540641d3160d898b5c782e`, au lieu de `75f7af86…`, celui de 313) et son commentaire — le remède de la sortie reportée dont
+l'écriture est encore datée, adouci, le geste le plus léger d'abord (SORTIE-REPORTEE-Q1 (A)). Ni table, ni colonne, ni policy, aucun
+droit ouvert ; deux fonctions `security definer`, au chemin fixé, leurs droits d'exécution inchangés. Relevés en production le
+14/12/2026, en lecture seule, et égaux au dépôt comme à une copie de la copie semée à 317 portée à 319 par les deux textes sous leurs
+lignes d'historique : la dérive, 319 fichiers et 319 migrations, `d20eb02c5f6741e691fba57b55b6968b` ; le socle, 87 instructions,
+`b37609403224202e902926e05434c95e`, et l'inventaire, 4 253 objets, `7c72f8b5692d3f0c68ac5f1444ddf6bb`, inchangés depuis 317 ;
+`signature.sql`, égal sur ses neuf familles, qui ne change depuis 317 que celle des fonctions (527, `e88b2dc7ceacc6cbe3e10d7c1773eed7`) ;
+les deux corps en base, `3987a4b2…` et `803c3449…`. Sur cette copie, `caisse` est juste
+(693 verdicts, les contrôles 290 à 290e joués, sans EN ATTENTE ; à 317, 690 et la ligne qui attendait la 49),
+`sortiesALaValidation` aussi (0 en faute sur 24, 11 mutations sur 11 : SV-B9 attend le remède adouci, et la mutation M11, qui rend
+celui d'hier, mord ; à 317, 10 sur 10 et SV-B9 sur le remède d'hier), `rls.sql` 0 en faute (352 invariants, 1 635 vérifications,
+219 mutations sur 219, 9 EN ATTENTE), et les six autres essais que le tableau du banc leur donnait, justes
+(`caisseSuppression`, `especesDuClientHorsDesReprises`, `pieceDUnPaiementDansSonDossier`, `reglementsDeLaPieceCitee`,
+`validationDesPaiementsParLaCaisse` ; `banquePartageeALaValidation` 0 en faute sur 17, 8 mutations sur 8). Le banc des préparées sur
+cette copie : 47, 48, 51, 52 et 53 seules justes (seconde application refusée, signature rendue par le retour, réapplication) ; la
+chaîne des quatorze juste (319 au départ ; au bout, la dérive 333, le socle 102 et l'inventaire 4 738, `rls.sql` 248 mutations sur
+248, 52 essais justes), ses retours à rebours rendant la signature et les trois contrôles de 319. Ni les essais ni `rls.sql` n'ont été
+rejoués en production par ce rangement. Les deux retours restent dans `supabase/preparees/retour/`, par l'outil (aucune instruction
+de retrait), indépendants l'un de l'autre et joués à rebours sur la copie — celui de la 50, puis celui de la 49 —, ramenant
+`signature.sql` à celle de 317 sur ses neuf familles ; chacun se refuse ensuite par sa garde de tête. Chacun se joue son drapeau
+baissé d'abord (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU`), et son fichier quitte l'export. Les
+deux drapeaux sont levés avec ce rangement : l'écran dit le remède adouci, et l'ordre des refus du paiement d'une pièce par la caisse
+porte le refus neuf ; le registre des refus de la base reçoit la phrase « client seul ».

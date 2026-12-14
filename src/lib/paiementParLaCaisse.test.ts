@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { refusDeLaSaisie, type DossierDeLaCaisse, type EtatDeLaCaisse, type OperationDeLaCaisse, type SaisieDeCaisse } from './caisse'
 import {
@@ -27,9 +27,11 @@ const sansApostrophes = (s: string) => s.replace(/''/g, "'").replace(/’/g, "'"
 const MIGRATIONS = [...fichiersDuSchema(), ...fichiersPrepares()]
   .sort((a, b) => (a.chemin.split('/').pop()! < b.chemin.split('/').pop()! ? -1 : 1))
 const MIGRATION = MIGRATIONS.find((f) => /\d{14}_paiement_par_la_caisse\.sql$/.test(f.chemin))
-// CAISSE-NUM (A) : la préparée 49, où qu'elle soit (préparée aujourd'hui, dans l'export le jour de son application).
+// CAISSE-NUM (A) : la n° 49, où qu'elle soit — rangée dans l'export depuis son application par l'outil, le 14/12/2026 (318),
+// préparée avant.
 const LA_49 = /\/\d{14}_numero_de_la_facture_tu_au_client\.sql$/
 const MIGRATION_49 = MIGRATIONS.find((f) => LA_49.test(f.chemin))
+const EXPORTEE_49 = 'supabase/schema/20261214145507_numero_de_la_facture_tu_au_client.sql'
 
 /** La dernière définition d'une fonction, dans l'export et les migrations préparées (ou les fichiers donnés), dans l'ordre de
  *  leurs versions. */
@@ -66,10 +68,10 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
     expect(acces).toBeLessThan(corps.search(/raise exception/))
     expect(acces).toBeLessThan(corps.search(/\bfrom public\./))
     // La caisse négative, dont le texte vient de `texte_caisse_negative`, à part. La dernière définition est celle de la
-    // préparée 49 (CAISSE-NUM), préparée ou dans l'export : son ordre porte le refus neuf du client sans « Ventes ».
+    // n° 49 (CAISSE-NUM, 318), dans l'export : son ordre porte le refus neuf du client sans « Ventes ».
     expect(lus(raises(corps).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ordreDuReglementSelon(true)))
     expect(corps).toContain("raise exception '%', public.texte_caisse_negative('paiement', p_montant, v_jour, v_solde) using errcode = '23514';")
-    // Celle que la production exécute, l'export seul : l'ordre que le drapeau de la 49 choisit.
+    // Celle que la production exécute, l'export seul : l'ordre que le drapeau de la 49, levé avec son rangement, choisit.
     const exportee = definition('regler_piece_par_la_caisse', MIGRATIONS.filter((f) => f.chemin.startsWith('supabase/schema/')))
     expect(lus(raises(exportee).filter((r) => r.gabarit !== '%'))).toEqual(attendus(ORDRE_DU_PAIEMENT.regler_piece_par_la_caisse))
   })
@@ -97,8 +99,8 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
   })
 
   it('chaque mot neuf est dit une fois dans la migration, et nulle part ailleurs dans le schéma', () => {
-    // La préparée 49 redit le corps entier de `regler_piece_par_la_caisse` : elle n'est pas « ailleurs ». Son mot neuf est le
-    // sien, et nulle part ailleurs non plus, la migration `paiement_par_la_caisse` comprise.
+    // La n° 49 redit le corps entier de `regler_piece_par_la_caisse` : elle n'est pas « ailleurs ». Son mot neuf est le sien,
+    // et nulle part ailleurs non plus, la migration `paiement_par_la_caisse` comprise.
     const ailleurs = MIGRATIONS.filter((f) => f !== MIGRATION && f !== MIGRATION_49).map((f) => sansApostrophes(f.texte)).join('\n')
     for (const [cle, { gabarit }] of Object.entries(MOTS_DU_PAIEMENT)) {
       // La contrepartie qui ne suit pas son paiement reprend les mots d'hier : la seule clé que la migration `caisse` dit aussi.
@@ -113,7 +115,7 @@ describe('les mots et l’ordre des refus neufs, relus dans le texte de la migra
   })
 })
 
-describe('CAISSE-NUM (A) : la préparée 49 tait le numéro de la facture au client sans « Ventes »', () => {
+describe('CAISSE-NUM (A) : la n° 49 (318) tait le numéro de la facture au client sans « Ventes »', () => {
   const md5 = (s: string) => createHash('md5').update(s.replace(/\r/g, '')).digest('hex')
   // Le corps tel que `pg_proc.prosrc` le garde : ce qui suit `as $$`, jusqu'au saut de ligne qui précède les dollars fermants.
   const prosrc = (def: string) => `${def.slice(def.indexOf('as $$') + 'as $$'.length)}\n`
@@ -126,8 +128,13 @@ describe('CAISSE-NUM (A) : la préparée 49 tait le numéro de la facture au cli
   const corps165 = () => prosrc(definition('regler_piece_par_la_caisse', [MIGRATION!]))
   const corps49 = () => prosrc(definition('regler_piece_par_la_caisse', [MIGRATION_49!]))
 
-  it('la préparée est là une fois, préparée ou dans l’export, et le drapeau suit son rangement', () => {
-    expect(MIGRATIONS.filter((f) => LA_49.test(f.chemin))).toHaveLength(1)
+  it('rangée dans l’export (318), une seule fois, plus préparée ; son retour et son essai restent ; le drapeau, levé, suit son rangement', () => {
+    expect(MIGRATIONS.filter((f) => LA_49.test(f.chemin)).map((f) => f.chemin)).toEqual([EXPORTEE_49])
+    expect(fichiersPrepares().filter((f) => LA_49.test(f.chemin))).toEqual([])
+    expect(migrationRangee('numero_de_la_facture_tu_au_client')).toBe(true)
+    expect(existsSync(new URL('../../supabase/preparees/retour/20261214160300_retour_numero_de_la_facture_tu_au_client.sql', import.meta.url))).toBe(true)
+    expect(ESSAI).toContain('c49 boolean')
+    expect(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU).toBe(true)
     expect(NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU).toBe(migrationRangee('numero_de_la_facture_tu_au_client'))
   })
 

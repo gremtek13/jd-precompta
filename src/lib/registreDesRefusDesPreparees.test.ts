@@ -28,20 +28,11 @@ const RENOMME = 'libellé renommé à l\'écran (LIB-Q6) : même texte que la pr
 // Aucune du 10 au 14/12/2026 : le « change son statut de TVA » de `garder_montants_a_la_validation` (FACT2-Q2, en production
 // depuis 278), que la préparée 42 (RL1) redisait mot pour mot, s'est rangé dans l'export avec elle (311). Le registre de l'export
 // le garde (registreDesRefusDeLaBase.test.ts).
-// Depuis le 14/12/2026, la préparée 49 (CAISSE-NUM, `numero_de_la_facture_tu_au_client`) redit `regler_piece_par_la_caisse` : ses
-// six refus d'hier au mot près (le registre de l'export les garde, « à reprendre ») ; et son refus neuf, qui ne se dit qu'au client
-// « Caisse » sans « Ventes » (`qui_ecrit_la_caisse` rend « client ») — le client se tutoie. Rangée dans l'export, ses sept
-// exceptions tombent avec elle, et le registre de l'export reçoit la phrase neuve sous « client seul ».
-const CLIENT_SEUL = 'client seul : tutoiement conforme à NEUF-Q4 (A), à garder'
-const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'pas une pièce de ce dossier : relis ses pièces.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'caisse, c\'est un achat : change d\'abord son type.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'l\'encaissement en espèces de la facture.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'dépasseraient son montant : relis ses paiements.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 'montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: '% € — ou corrige d\'abord le montant de la pièce.', nombre: 1, raison: MEME_TEXTE },
-  { fonction: 'regler_piece_par_la_caisse', extrait: 's\'enregistre sur la facture, par ton cabinet.', nombre: 1, raison: CLIENT_SEUL },
-]
+// Le 14/12/2026, la préparée 49 (CAISSE-NUM, `numero_de_la_facture_tu_au_client`) en a porté sept le temps d'une journée : elle
+// redisait `regler_piece_par_la_caisse`, ses six refus d'hier au mot près et son refus neuf, qui ne se dit qu'au client « Caisse »
+// sans « Ventes ». Appliquée par l'outil le même jour (318) et rangée dans l'export, ses sept exceptions sont tombées avec elle :
+// le registre de l'export garde les six d'hier (« à reprendre ») et reçoit la phrase neuve sous « client seul ».
+const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = []
 // Le « ignorer » de `valider_exercice` : la phrase redit celle de la production. Le « (BNC, 2035) » de l'inventaire (INV2, INV4,
 // INV3, six fonctions) n'est plus une exception depuis le 04/12/2026 : ces fonctions ne vivent pas en production, leur refus a
 // reçu les mots de LIB-Q3 dans les trois préparées, leurs essais et `lib/inventaire.ts`, les empreintes reportées.
@@ -70,8 +61,8 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     // l'export avec leur application : leurs refus vivent désormais au registre de l'export.
     expect(nombreDeFichiers).toBeGreaterThanOrEqual(10)
     expect(definitions.length).toBeGreaterThanOrEqual(55)
-    // Plus aucune préparée ne tutoyait depuis que la 42 (RL1) est rangée dans l'export (311) ; depuis le 14/12/2026, la 49 seule
-    // (CAISSE-NUM), sous ses exceptions — ni plus ni moins de fonctions que celles qu'elles nomment ; le scanner mord (plus bas).
+    // Plus aucune préparée ne tutoie depuis que la 49 (CAISSE-NUM) est rangée dans l'export (318), comme après la 42 (RL1, 311) :
+    // ni plus ni moins de fonctions que celles que nomment les exceptions, aucune ; le scanner mord (plus bas).
     expect([...new Set(tutoyants.map((t) => t.fonction))].sort()).toEqual([...new Set(EXCEPTIONS_TUTOIEMENT.map((e) => e.fonction))].sort())
     expect(renommes.some((t) => t.fonction === 'valider_exercice' && /ignorer/i.test(t.texte))).toBe(true)
     // L'inventaire est lu (ses six fonctions, dans leurs trois préparées) : son refus en trésorerie n'échappe pas au relevé.
@@ -102,6 +93,12 @@ describe('les refus des migrations préparées vouvoient le cabinet', () => {
     expect(fichiersPrepares().some((f) => f.chemin.endsWith('_remises_des_lignes.sql'))).toBe(false)
     expect(definitions.some((d) => d.fonction === 'garder_montants_a_la_validation')).toBe(false)
     expect(litteraux(derniereDefinitionSql('garder_montants_a_la_validation')).some((c) => c.includes(': change'))).toBe(true)
+  })
+
+  it('`regler_piece_par_la_caisse` a quitté les préparées (la 49 rangée dans l’export, 318), sa phrase neuve dans l’export', () => {
+    expect(fichiersPrepares().some((f) => f.chemin.endsWith('_numero_de_la_facture_tu_au_client.sql'))).toBe(false)
+    expect(definitions.some((d) => d.fonction === 'regler_piece_par_la_caisse')).toBe(false)
+    expect(litteraux(derniereDefinitionSql('regler_piece_par_la_caisse')).some((c) => c.includes('s\'enregistre sur la facture, par ton cabinet.'))).toBe(true)
   })
 
   it('la forme à neuf de `changer_droits_acces` a quitté les préparées (B6a rangée dans l’export, 296)', () => {

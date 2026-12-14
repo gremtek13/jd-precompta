@@ -110,12 +110,12 @@ describe('l’état de l’écriture d’une sortie', () => {
     expect(etatDeLaSortieEcrite(demande({ lignesDesSorties: lignes })).etat).toBe('a_jour')
   })
 
-  it('reportée à un jour à venir, son écriture d’hier encore là : refusée, jamais « à réécrire » avant son jour — le remède selon la préparée n° 50', () => {
+  it('reportée à un jour à venir, son écriture d’hier encore là : refusée, jamais « à réécrire » avant son jour — le remède selon la n° 50', () => {
     const reportee = { ...SORTIE, date_sortie: '2027-01-15' }
     const hier = ecrites(composee(), { date: '2026-07-01' })
     const e = etatDeLaSortieEcrite(demande({ sortie: reportee, lignesDesSorties: hier }))
     expect(e).toEqual({ etat: 'refusee', refus: sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01') })
-    // Le remède d'hier, puis celui de la préparée n° 50 (SORTIE-MSG) : le plus léger d'abord ; l'écran suit le drapeau.
+    // Le remède d'hier, puis celui de la n° 50 (SORTIE-MSG, 319) : le plus léger d'abord ; l'écran suit le drapeau, levé.
     expect(sortieReporteeEncoreEcriteSelon(false, '2027-01-15', '2026-07-01')).toBe(
       'La sortie, reportée au 15/01/2027, garde son écriture datée du 01/07/2026, qui ne se réécrit pas avant le jour de la sortie : retirez la sortie, puis ressaisissez-la.')
     expect(sortieReporteeEncoreEcriteSelon(true, '2027-01-15', '2026-07-01')).toBe(

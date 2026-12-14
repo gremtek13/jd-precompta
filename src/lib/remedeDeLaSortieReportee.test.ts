@@ -1,20 +1,23 @@
 import { createHash } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { REMEDE_DE_LA_SORTIE_REPORTEE_PREVU, sortieReporteeEncoreEcriteSelon } from './etatDeLaSortieEcrite'
 import { definitionsSql, fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 
-// SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LA PRÉPARÉE N° 50 (`remede_de_la_sortie_reportee`) CONFRONTÉE À CE QU'ELLE REMPLACE. Le
-// filet de la validation (`garder_sorties_a_la_validation`, migration 313) refuse l'exercice où l'écriture d'une sortie reportée
-// après lui est encore datée ; la 50 n'en change que le remède, le plus léger d'abord, et l'écran le change avec elle
-// (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, baissé jusqu'à son application). Ce test tient : la migration là une fois et le drapeau
-// sur son rangement ; son corps égal à celui de 313 au caractère près hors de ce refus et de son commentaire ; les empreintes de
-// ses gardes et de son retour ; les deux remèdes, en base et à l'écran ; l'essai qui la juge (sortiesALaValidation.sql).
+// SORTIE-MSG (A) ET SORTIE-REPORTEE-Q1 (A) — LA N° 50 (`remede_de_la_sortie_reportee`) CONFRONTÉE À CE QU'ELLE REMPLACE. Le filet
+// de la validation (`garder_sorties_a_la_validation`, migration 313) refuse l'exercice où l'écriture d'une sortie reportée après lui
+// est encore datée ; la 50 n'en change que le remède, le plus léger d'abord, et l'écran le change avec elle
+// (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, levé le 14/12/2026 avec son application par l'outil, 319, SORTIE-MSG-migration (A)). Ce
+// test tient : la migration là une fois, rangée dans l'export, et le drapeau sur son rangement ; son corps égal à celui de 313 au
+// caractère près hors de ce refus et de son commentaire ; les empreintes de ses gardes et de son retour ; les deux remèdes, en base
+// et à l'écran ; l'essai qui la juge (sortiesALaValidation.sql).
 
 const NOM = 'remede_de_la_sortie_reportee'
 const LA_50 = new RegExp(`/\\d{14}_${NOM}\\.sql$`)
+// Le texte de la migration, où qu'il soit : rangée dans l'export depuis le 14/12/2026 (319), préparée avant.
 const MIGRATIONS = [...fichiersDuSchema(), ...fichiersPrepares()]
 const MIGRATION_50 = MIGRATIONS.find((f) => LA_50.test(f.chemin))
+const EXPORTEE = `supabase/schema/20261214145638_${NOM}.sql`
 const FILET = fichiersDuSchema().find((f) => /\/\d{14}_sorties_a_la_validation\.sql$/.test(f.chemin))
 const RETOUR = readFileSync(new URL(`../../supabase/preparees/retour/20261214160500_retour_${NOM}.sql`, import.meta.url), 'utf8')
 const ESSAI = readFileSync(new URL('../../supabase/essais/sortiesALaValidation.sql', import.meta.url), 'utf8')
@@ -40,10 +43,14 @@ const ADOUCI = "ramener la sortie à une date passée pour la réécrire, ou la 
 const refus = (remede: string) =>
   `      raise exception '${sql(`L'écriture de la sortie du registre de « % », reportée au %, est encore datée du % : ${remede}, avant la validation de l'exercice %.`)}',\n`
 
-describe('SORTIE-MSG (A) : la préparée n° 50, le remède de la sortie reportée adouci', () => {
-  it('la préparée est là une fois, préparée ou dans l’export, et le drapeau suit son rangement', () => {
-    expect(MIGRATIONS.filter((f) => LA_50.test(f.chemin))).toHaveLength(1)
+describe('SORTIE-MSG (A) : la n° 50 (319), le remède de la sortie reportée adouci', () => {
+  it('rangée dans l’export (319), une seule fois, plus préparée ; son retour et son essai restent ; le drapeau, levé, suit son rangement', () => {
+    expect(MIGRATIONS.filter((f) => LA_50.test(f.chemin)).map((f) => f.chemin)).toEqual([EXPORTEE])
+    expect(fichiersPrepares().filter((f) => LA_50.test(f.chemin))).toEqual([])
+    expect(migrationRangee(NOM)).toBe(true)
+    expect(existsSync(new URL(`../../supabase/preparees/retour/20261214160500_retour_${NOM}.sql`, import.meta.url))).toBe(true)
     expect(FILET, 'la migration 313 dans l’export').toBeDefined()
+    expect(REMEDE_DE_LA_SORTIE_REPORTEE_PREVU).toBe(true)
     expect(REMEDE_DE_LA_SORTIE_REPORTEE_PREVU).toBe(migrationRangee(NOM))
   })
 
