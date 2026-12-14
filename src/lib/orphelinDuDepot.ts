@@ -43,6 +43,13 @@ export const ENVOI_SANS_REPONSE_AU_DEPOT =
   'faute de réponse, on ne sait pas si le fichier est arrivé : aucune pièce n’est enregistrée, il est à renvoyer une fois le réseau revenu ; '
   + 's’il est arrivé, il reste dans le dossier, sans pièce qui le désigne'
 
+/**
+ * Ajouté à l'erreur quand l'envoi au stockage est resté sans réponse et que le fichier, arrivé quand même, a été retiré (DEPOT-PERDU
+ * (A)) : aucune pièce n'est enregistrée, rien ne reste, le fichier est à renvoyer. Sans « vous » ni « tu » : les deux espaces le lisent.
+ */
+export const ENVOI_SANS_REPONSE_RETIRE_AU_DEPOT =
+  'le fichier était arrivé sans que la réponse revienne : il a été retiré, aucune pièce n’est enregistrée, il est à renvoyer une fois le réseau revenu'
+
 // LE MÊME BILAN AU DÉPÔT DU CABINET (DEPOT-CABINET-Q1 (A), 01/12/2026) : l'import d'un dossier et « Ajouter des documents »
 // (lib/importFichiers.ts), la réception par la plateforme du client (lib/receptionPlateforme.ts), le dépôt des honoraires chez
 // le client (lib/depotDesHonorairesLecture.ts). La même règle que celui du client — retirer sur un refus rendu par la base
