@@ -170,7 +170,9 @@ const ATTENDUES = {
   // Et le 13/12/2026 (CONC-SORTIE-Q1 (A)) : les points `prix-de-cession-encaisses` et `prix-de-cession-au-dela`
   // (lib/prixDeCessionEncaisse.ts) entrent dans la liste de tous les points, à zéro sur le dossier du banc. Le rendu sérialisé
   // d'avant et celui d'après, comparés ligne à ligne, ne diffèrent que de ces deux lignes ; l'empreinte d'avant était e92f479a….
-  checklist: '13dd456a41c21d4e546cadf10598711d58c3b97171d17e7ceaaa37e7289f0cd3',
+  // Et le 14/12/2026 (2035-REJET-Q1 (A)) : le point `paiements-rejetes-non-repris` entre dans la liste. Ce point retiré du rendu,
+  // l'empreinte d'avant revient à l'octet (13dd456a…) : rien d'autre n'a changé.
+  checklist: '99ac0814f0052aa59df52ae74d52d38db25b8e90f36eef960a72922836da1cf7',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
