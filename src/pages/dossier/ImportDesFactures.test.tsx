@@ -280,6 +280,25 @@ describe('des formats mêlés, coupés en plusieurs imports (A8D2B-Q2)', () => {
     expect(appels.lire.mock.calls.length).toBe(lectures + 1)
   })
 
+  // COUP-Q5 (A) : la liste relue ne porte pas le lot coupé — ses originaux déposés restent sans facture, et c'est dit ; elle le
+  // porte, rien de plus ne se dit.
+  it('COUP-Q5 : la réponse perdue et le lot absent de la liste relue, ses originaux déposés se disent sans facture', async () => {
+    const { unmount } = monter()
+    await deposerLesDeux()
+    appels.importer.mockResolvedValue({ ok: false, coupe: true, erreur: 'Coupure fictive.', lotId: 'lot-coupe', deposes: 1 })
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 2 documents en 2 imports' }))
+    expect((await screen.findByRole('alert')).textContent)
+      .toContain('1 fichier déposé reste sans facture ; il ne compte nulle part : le seau des ventes ne le retire pas')
+    unmount()
+    appels.lire.mockResolvedValue(lue())
+    monter()
+    await deposerLesDeux()
+    appels.importer.mockResolvedValue({ ok: false, coupe: true, erreur: 'Coupure fictive.', lotId: 'l1', deposes: 1 })
+    appels.lire.mockResolvedValue(lue({ lots: [LOT] }))
+    fireEvent.click(screen.getByRole('button', { name: 'Importer 2 documents en 2 imports' }))
+    expect((await screen.findByRole('alert')).textContent).not.toContain('sans facture')
+  })
+
   it('le premier import refusé : le suivant ne part pas, et c’est dit ; rien n’est relu comme fait', async () => {
     const onChange = vi.fn()
     monter(onChange)

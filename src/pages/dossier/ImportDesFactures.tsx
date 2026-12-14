@@ -7,7 +7,8 @@ import { NATURES, TRANSMISSIONS, TYPES_CLIENT, type TransmiseePar } from '../../
 import {
   CSV_A_VENIR, ENCAISSE_AU_PRORATA, IMPORT_DES_FACTURES_OFFERT, LIBELLES_FORMAT, LIBELLES_NATURE, LIBELLES_TRANSMISSION,
   LIBELLES_TYPE_CLIENT, ORIGINAUX_PAS_ENCORE_GARDES, avisDuDecoupage, bilanDesImports, choixVides, confirmationDeLaDateDeReprise,
-  confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jugerLeLot, premierDuMois, refusDeLaDateDeReprise,
+  confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jugerLeLot, originauxSansFacture,
+  phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
   refusDuDossier, titreDUnImport, type ChoixSaisis, type FichierLu, type IssueDUnImport, type LectureDeLImport, type LotLu,
 } from '../../lib/importDesFacturesVue'
 import {
@@ -70,8 +71,9 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
   const relire = async (dossierEcrit: string) => {
     const courante = commencerRelire()
     const l = await lireLEtatDeLImport(dossierEcrit)
-    if (!courante()) return
+    if (!courante()) return null
     if (dossierAffiche.current === dossierEcrit) setLu(l)
+    return l
   }
 
   const finir = async (dossierEcrit: string, issue: IssueDUnGeste, apres?: () => void) => {
@@ -125,13 +127,15 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
         if (issues.some((i) => i.etat !== 'repris')) { issues.push({ etat: 'pas_parti' }); continue }
         const issue = await importerLeLot(dossierEcrit, pret, liste, ORIGINAUX_DES_IMPORTS_PREVUS)
         issues.push(issue.ok ? { etat: 'repris', message: issue.message }
-          : issue.coupe ? { etat: 'sans_reponse', erreur: issue.erreur } : { etat: 'refuse', erreur: issue.erreur })
+          : issue.coupe ? { etat: 'sans_reponse', erreur: issue.erreur, lotId: issue.lotId, deposes: issue.deposes }
+            : { etat: 'refuse', erreur: issue.erreur })
       }
       const reprises = new Set(imports.flatMap((p, i) => (issues[i].etat === 'repris' ? p.factures.map((f) => f.cle) : [])))
-      await relire(dossierEcrit)
+      const relue = await relire(dossierEcrit)
       if (dossierAffiche.current !== dossierEcrit) return
       const bilan = bilanDesImports(imports, issues)
-      setAvis({ dossierId: dossierEcrit, erreur: bilan.erreur, fait: bilan.fait })
+      const orphelins = phraseDesOriginauxSansFacture(originauxSansFacture(issues, relue))
+      setAvis({ dossierId: dossierEcrit, erreur: orphelins && bilan.erreur ? `${bilan.erreur} ${orphelins}` : bilan.erreur, fait: bilan.fait })
       if (reprises.size > 0) {
         setFichiers((f) => (f && f.dossierId === dossierEcrit ? { ...f, liste: f.liste.filter((x) => !reprises.has(x.cle)) } : f))
         setChoix((c) => Object.fromEntries(Object.entries(c).filter(([cle]) => !reprises.has(cle))))

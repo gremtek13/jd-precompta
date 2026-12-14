@@ -12,6 +12,8 @@ import {
   FACTURES_PAR_LOT_MAX,
   sortDesOriginaux,
   jugerLeLot,
+  originauxSansFacture,
+  phraseDesOriginauxSansFacture,
   refusDeLaDateDeReprise,
   refusDuDossier,
   IMPORT_EN_ENGAGEMENT,
@@ -294,5 +296,25 @@ describe('les confirmations', () => {
     expect(sortDesOriginaux(lot, true, true)).toEqual({ retirer: ['d1/imports/l1/a.xml', 'd1/imports/l1/b.xml'], phrase: expect.stringMatching(/^Ses 2 originaux quittent le stockage/) })
     expect(sortDesOriginaux(lot, true, false)).toEqual({ retirer: [], phrase: expect.stringMatching(/^Ses 2 originaux restent dans le stockage : seul le chef du cabinet/) })
     expect(confirmationDuRetrait(lot, true, false)).toMatch(/restent dans le stockage.*Continuer \?$/)
+  })
+})
+
+// COUP-Q5 (A) : les originaux d'un import coupé que la liste relue ne porte pas restent sans facture, et c'est dit.
+describe('les originaux d’un import coupé (COUP-Q5)', () => {
+  const lot = { id: 'lot-1', format: 'cii', importe_le: '2026-12-01T10:00:00Z', nombre_factures: 1, factures: [] }
+  it('comptés d’après la liste relue : le lot absent, ses originaux ; présent, aucun ; illisible ou non relue, rien ne se dit', () => {
+    const issues = [{ etat: 'sans_reponse' as const, erreur: 'Coupure fictive.', lotId: 'lot-1', deposes: 2 }]
+    expect(originauxSansFacture(issues, { etat: 'lue', lue: etat() })).toBe(2)
+    expect(originauxSansFacture(issues, { etat: 'lue', lue: etat({ lots: [lot] }) })).toBe(0)
+    expect(originauxSansFacture(issues, { etat: 'illisible', dossierId: 'd1', motif: 'Fictif.' })).toBeNull()
+    expect(originauxSansFacture(issues, null)).toBeNull()
+    // Sans lot parti (aucun original déposé), un refus ou un passé : rien.
+    expect(originauxSansFacture([{ etat: 'sans_reponse', erreur: 'x' }, { etat: 'refuse', erreur: 'y' }], { etat: 'lue', lue: etat() })).toBe(0)
+  })
+  it('la phrase, accordée ; rien à zéro ni sans liste', () => {
+    expect(phraseDesOriginauxSansFacture(1)).toBe('1 fichier déposé reste sans facture ; il ne compte nulle part : le seau des ventes ne le retire pas, il partira avec le dossier.')
+    expect(phraseDesOriginauxSansFacture(3)).toBe('3 fichiers déposés restent sans facture ; ils ne comptent nulle part : le seau des ventes ne les retire pas, ils partiront avec le dossier.')
+    expect(phraseDesOriginauxSansFacture(0)).toBeNull()
+    expect(phraseDesOriginauxSansFacture(null)).toBeNull()
   })
 })
