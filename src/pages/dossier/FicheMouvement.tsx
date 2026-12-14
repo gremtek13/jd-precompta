@@ -9,7 +9,7 @@ import type { AssuranceMaladieDeLaFiche } from '../../lib/associationsAssuranceM
 import type { GroupeAAssocier } from '../../lib/rapprochementAssuranceMaladie'
 import { IconAttention, IconChevron, IconCoche, IconPrecedent } from '../../components/icons'
 import {
-  candidatsCotisations, candidatsPieces, ecartEnJours, libelleExploitable, sensCoherent, tiersConfirmeParBanque,
+  candidatsCotisations, candidatsPieces, ecartEnJours, echeancesEnFace, libelleExploitable, sensCoherent, tiersConfirmeParBanque,
 } from '../../lib/appariementBanque'
 import { echeancesDuChoix, phraseDesEcheancesEcartees, piecesDuChoixOrdonnees } from '../../lib/choixALaMain'
 import {
@@ -944,12 +944,17 @@ export default function FicheMouvement({
   // UNE PIÈCE ET UNE ÉCHÉANCE QUI CONVIENNENT TOUTES DEUX (RAPP2-Q1 (A), réponse du cabinet du 12/12/2026) : l'avis d'appel de
   // l'Urssaf déposé en pièce, et la même échéance saisie dans Cotisations, du même montant et à la même date. La fiche proposait
   // la pièce en tête et taisait l'échéance, moins prudente que les deux lots, qui ne tranchent plus (RAPP-Q1). Elle les montre
-  // « aussi bien », sans geste principal : l'opérateur choisit (`pieceEtEcheance`).
-  const echeancesEnFace = aTraiter && !proposeeParLEncaissement
+  // « aussi bien », sans geste principal : l'opérateur choisit (`pieceEtEcheance`). Le MÊME calcul que le lot « Valider et
+  // rapprocher » (`echeancesEnFace`, lib/appariementBanque.ts, dans la fenêtre de l'appariement) : une paire que ce lot laisse
+  // « à trancher » parce qu'une échéance attend aussi le mouvement ne s'ouvre plus sur la pièce seule, l'échéance tue.
+  const echeancesProches = aTraiter && !proposeeParLEncaissement
     ? candidatsCotisations(ligne, cotisations, cotisationsRapprochees)
     : []
-  const pieceEtEcheance = piecesCandidates.length > 0 && echeancesEnFace.length > 0
-  const echeancesCandidates = piecesCandidates.length === 0 ? echeancesEnFace : []
+  const echeancesFaceAuxPieces = aTraiter && !proposeeParLEncaissement && piecesCandidates.length > 0
+    ? echeancesEnFace(ligne, cotisations, cotisationsRapprochees)
+    : []
+  const pieceEtEcheance = echeancesFaceAuxPieces.length > 0
+  const echeancesCandidates = piecesCandidates.length === 0 ? echeancesProches : []
   // Un prélèvement qui règle exactement une déclaration de TVA n'est pas « comme les précédents ignorés » : la TVA
   // payée s'écrit, et l'ignorer la laisserait au 445510.
   const recurrent = aTraiter && piecesCandidates.length === 0 && echeancesCandidates.length === 0 && declarationsExactes.length === 0
@@ -1661,12 +1666,12 @@ export default function FicheMouvement({
         {pieceEtEcheance && (
           <section className="fiche-mouvement-section" data-egalite="piece-et-echeance">
             <h3>
-              {`${accorder(piecesCandidates.length, 'pièce')} et ${accorder(echeancesEnFace.length, 'échéance')} de cotisation conviennent aussi bien`}
+              {`${accorder(piecesCandidates.length, 'pièce')} et ${accorder(echeancesFaceAuxPieces.length, 'échéance')} de cotisation conviennent aussi bien`}
             </h3>
             <p className="fiche-mouvement-note">
               Même montant, dates proches : l’avis d’appel déposé en pièce et l’échéance saisie dans Cotisations sont peut-être
-              le même paiement. Ouvrez le justificatif et l’échéance avant de choisir ; le rapprochement automatique laisse ce
-              mouvement de côté pour la même raison.
+              le même paiement. Ouvrez le justificatif et l’échéance avant de choisir : aucun des deux n’est proposé avant
+              l’autre.
             </p>
             {piecesCandidates.map((p) => (
               <CartePiece
@@ -1680,7 +1685,7 @@ export default function FicheMouvement({
                 )}
               />
             ))}
-            {echeancesEnFace.map((c) => (
+            {echeancesFaceAuxPieces.map((c) => (
               <Fragment key={c.id}>
               <CarteCotisation
                 cotisation={c}

@@ -3213,6 +3213,31 @@ describe('BanqueTab — une échéance de cotisation rapprochée s’écrit', ()
     await waitFor(() => expect(faux.rpcs.map((r) => r.nom)).toEqual(['rapprocher_cotisation']))
   })
 
+  // RAPP2-Q1 (A), par le MÊME calcul que « Valider et rapprocher » (`echeancesEnFace`) : une échéance à six jours du prélèvement,
+  // hors de la fenêtre du rapprochement assisté mais dans celle de l'appariement, ne laisse plus la pièce seule en tête.
+  it('une échéance dans la fenêtre de l’appariement, à six jours : encore aussi bien, aucune promue (RAPP2-Q1)', async () => {
+    preparer({}, { echeance: '2025-06-12' })
+    faux.pieces = [pieceDeTest({ id: 'piece-urssaf', tiers: 'URSSAF', montant_ttc: 100, date_piece: '2025-06-05' })]
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    const panneau = within(volet())
+    expect(panneau.getByRole('heading', { name: '1 pièce et 1 échéance de cotisation conviennent aussi bien' })).toBeTruthy()
+    expect(panneau.queryByRole('heading', { name: 'Pièce proposée' })).toBeNull()
+    expect([...volet().querySelectorAll('.btn-primary')].map((b) => b.textContent)).not.toContain('Associer cette pièce')
+    expect(panneau.getByRole('button', { name: 'Associer cette échéance' }).className).not.toMatch(/btn-primary/)
+  })
+
+  it('une échéance hors de la fenêtre de l’appariement, à huit jours : la pièce seule est proposée (RAPP2-Q1)', async () => {
+    preparer({}, { echeance: '2025-06-14' })
+    faux.pieces = [pieceDeTest({ id: 'piece-urssaf', tiers: 'URSSAF', montant_ttc: 100, date_piece: '2025-06-05' })]
+    rendre()
+    await ouvrir('PRLV URSSAF')
+    const panneau = within(volet())
+    expect(panneau.queryByRole('heading', { name: /conviennent aussi bien/ })).toBeNull()
+    expect(panneau.getByRole('heading', { name: 'Pièce proposée' })).toBeTruthy()
+    expect([...volet().querySelectorAll('.btn-primary')].map((b) => b.textContent)).toContain('Associer cette pièce')
+  })
+
   it('en engagement, la CSG-CRDS reste au 646000', async () => {
     preparer()
     rendre(ENGAGEMENT)

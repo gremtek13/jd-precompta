@@ -1,6 +1,6 @@
 import { planDuMouvement, type BanquesDuDossier } from './banqueDuMouvement'
 import {
-  candidatsCotisations, JOURS_TOLERANCE, libelleExploitable, piecesDuMemeMontant, piecesEnDeviseAuChangePres, sensCoherent, tiersConfirmeParBanque,
+  echeancesEnFace, JOURS_TOLERANCE, libelleExploitable, piecesDuMemeMontant, piecesEnDeviseEnFace, sensCoherent, tiersConfirmeParBanque,
   type CotisationRapprochable,
 } from './appariementBanque'
 import { ecritureDuMouvement, natureDuCompte, refusAffectation, type LigneEcritureMouvement } from './affectationBanque'
@@ -217,6 +217,13 @@ export interface JustificatifsDuDossier {
   facturesSources: FacturesSources
 }
 
+// Le signal d'une pièce en devise dont le taux manque (RAPP2-Q3 (A)) : ce qui manque, et le geste qui le donne.
+export const PHRASE_DEVISE_SANS_TAUX = `Une pièce en devise, datée à ${JOURS_TOLERANCE} jours au plus de ce mouvement, n’a pas encore de `
+  + 'taux de change : son montant en euros n’est pas connu, et ce mouvement la règle peut-être. Convertissez-la depuis sa fiche.'
+export const PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE = `Une pièce en devise, datée à ${JOURS_TOLERANCE} jours au plus de ce mouvement, n’a `
+  + 'pas encore de taux de change et n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement. '
+  + 'Convertissez-la depuis sa fiche.'
+
 // UN MOUVEMENT QUI A PEUT-ÊTRE SON JUSTIFICATIF NE S'AFFECTE PAS EN LOT. Affecté, il compterait dans la
 // 2035 à côté de la pièce qui le justifie — la même dépense deux fois, sans que rien ne le dise : la
 // pièce resterait « sans mouvement », ce qui est exactement ce qu'on attend d'une pièce payée en
@@ -244,7 +251,7 @@ export function justificatifPossible(ligne: LigneBancaire, justificatifs: Justif
     return 'Une pièce du même montant, de sens contraire, n’est rapprochée d’aucun mouvement : ce mouvement en est peut-être le remboursement.'
   }
   // Une pièce EN DEVISE, à la fourchette de change près (RAPP2-Q3 (A)) : l'égalité au centime ne la voit jamais.
-  const auChangePres = piecesEnDeviseAuChangePres(ligne, justificatifs.pieces, justificatifs.piecesRapprochees, sources)
+  const { auChangePres, sansTaux } = piecesEnDeviseEnFace(ligne, justificatifs.pieces, justificatifs.piecesRapprochees, sources)
   if (auChangePres.some((p) => sensCoherent(p, ligne))) {
     return 'Une pièce en devise, d’un montant compatible au change près, attend un rapprochement.'
   }
@@ -252,7 +259,13 @@ export function justificatifPossible(ligne: LigneBancaire, justificatifs: Justif
     return 'Une pièce en devise, d’un montant compatible au change près, de sens contraire, n’est rapprochée d’aucun mouvement : '
       + 'ce mouvement en est peut-être le remboursement.'
   }
-  if (candidatsCotisations(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees, JOURS_TOLERANCE).length > 0) {
+  // UNE PIÈCE EN DEVISE DONT LE TAUX MANQUE (RAPP2-Q3 (A)) : sans montant en euros, la fourchette n'a rien à comparer ; le
+  // signal tombe du côté prudent, quel que soit le montant, et dit ce qui manque. Son sens se lit à son montant d'origine.
+  if (sansTaux.some((p) => sensCoherent({ ...p, montant_ttc: p.montant_devise }, ligne))) {
+    return PHRASE_DEVISE_SANS_TAUX
+  }
+  if (sansTaux.length > 0) return PHRASE_DEVISE_SANS_TAUX_SENS_CONTRAIRE
+  if (echeancesEnFace(ligne, justificatifs.cotisations, justificatifs.cotisationsRapprochees).length > 0) {
     return 'Une échéance de cotisation du même montant attend un rapprochement.'
   }
   const libelle = libelleExploitable(ligne)
