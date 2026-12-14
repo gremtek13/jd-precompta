@@ -1673,3 +1673,38 @@ les essais sont justes (`accesClientHorsDeLEquipe` 19/19 avec la migration, `acc
 (350 invariants, 1 633 vérifications, 219 mutations sur 219, 7 EN ATTENTE). Ni l'essai ni `rls.sql` n'ont été rejoués en
 production lors du rangement. Son retour reste dans `supabase/preparees/retour/` (le `drop` du déclencheur et de la garde, à
 coller, après avoir baissé `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`).
+
+**Collées par le cabinet, `20261212090000_date_d_emission_exigee` (316, la préparée 45) puis `20261212090200_facture_deja_payee`
+(317, la préparée 44).** Collées le 14/12/2026 dans l'éditeur SQL, dans cet ordre, sur l'accord du cabinet (DATEEM-migration (A)),
+chacune avec sa ligne d'historique sous la version de son fichier — antérieure à celle de la 46 : l'export, comme la dérive, les
+range avant elle ; textes inchangés à l'octet (`272649e33c9fe313b856ee28f38cee5f`, 62 090 octets, et `9fd08418550e4e25ece128a6cd0088d7`,
+64 868 octets : l'empreinte du fichier et celle de la ligne d'historique, fins de ligne ramenées à `\n` ; les lignes collées portent
+des retours chariot, comme les corps des deux fonctions, que les gardes des préparées ôtent avant de comparer). 316 :
+`date_d_emission_a_enregistrer(jsonb, boolean)`, neuve, INVOKER, `stable`, au chemin fixé, qu'aucun rôle de l'API n'exécute (corps
+`6f073cab40e7042fbd8c4045259253a8`), et le corps d'`enregistrer_facture` qui l'appelle : une facture ou un avoir ne se valide plus
+sans sa date d'émission (22023, aux mots de l'écran), un brouillon sans date se date du jour de Paris. 317 : la colonne
+`factures_emises.deja_payee` (booléenne, fausse d'emblée, jamais nulle), la contrainte `factures_emises_deja_payee_d_une_facture`, et
+le corps d'`enregistrer_facture` repris sur celui de la 45 (54 586 caractères, `ff8f1dd6c498b3c88c4b7163af77bda8`) ; la garde du gel
+inchangée (`d79a5f95…`). Ni table, ni policy, aucun droit ouvert ; le socle ne change pas. Relevés en production le 14/12/2026, en lecture
+seule, et égaux au dépôt : la dérive, 317 fichiers et 317 migrations, `03628de2e7023df6990f268199dfe589` ; le socle, 87 instructions,
+`b37609403224202e902926e05434c95e` ; l'inventaire, 4 253 objets, `7c72f8b5692d3f0c68ac5f1444ddf6bb` (la fonction de la date, la colonne
+et la contrainte de plus qu'à 315) ; `signature.sql` égal sur ses neuf familles à la copie qui suit (colonnes 1 568, contraintes 1 227,
+fonctions 527). Les mêmes valeurs sur une copie de la copie semée à 315 (hors du dépôt, son semis complété par le correctif de c10), portée à 317
+par les deux blocs collés sous leurs lignes d'historique, où sont justes `dateDEmissionExigee` (19 et 8 mutations sur 8),
+`factureDejaPayee` (18 et 8 sur 8), `factures` 145/145 (`psql -1`), `mentionsFigees` (213, 23 sur 23), `remisesDesLignes` (49, 13 sur
+13), `acomptesDesDevis` (129, 39 sur 39), `devis` (190, 17 sur 17), `numerotationContinue` 67/67, `validationExercice` 250/250,
+`ventesFacturees` 339/339, trente-trois autres essais et les quatre balayages du catalogue ; `rls.sql` 0 en faute (352 invariants,
+1 635 vérifications, 219 mutations sur 219, 9 EN ATTENTE) ; au banc du leurre, les deux essais, désormais joués en production, SÛRS.
+`factureInternationale` et `deuxFacteurs`, essais de préparées que la copie ne porte pas (e7a, la 20), n'y prouvent rien ; la chaîne
+juge le second avec la 20. Dix essais en faute sur cette copie le sont à l'identique sur la même base ramenée à 315 par les deux retours :
+sept qui ne trouvent pas leur jeu de départ dans le semis (`abandonTransmission`, `encaissementsFactures`, `statutsFacturesRecus`,
+`transmissionsEncaissements`, `transmissionsFactures`, `notesInternes` ; `cabinetNeuf`, de réplique seulement), `restauration` (4
+sur 19, « rien n'est prouvé »), et deux listes de déclencheurs du brouillon qui ignorent ceux de la sortie d'un bien
+(`ecrituresVentesFacturees` 151, `reglerLePlanDuDossier` 142 ; `ecritures_brouillon_sortie_lignes`, ses jumeaux et
+`ecritures_brouillon_tient_sa_citation_sortie`, posés par la 312). Le banc des préparées sur cette copie : 47 à 53 seules justes,
+e7a refusée par sa garde de tête (son `enregistrer_facture` de novembre, à reprendre sur le corps du jour : pas une empreinte seule),
+la chaîne des seize juste (inventaire 4 738 au bout, `rls.sql` 248 mutations sur 248), ses retours à rebours rendant la signature de
+317. Les deux retours ramènent `signature.sql` à celle de 315 sur ses neuf familles ; ils restent dans `supabase/preparees/retour/`, à
+coller, celui de la 44 d'abord (refusé tant qu'une facture porte la case), puis celui de la 45 ; celui de la 42 ne se joue qu'après
+eux. `FACTURE_DEJA_PAYEE_PREVUE` et les deux `FACTURE_DEJA_PAYEE_EN_BASE` restent baissés jusqu'à l'essai d'une facture cochée sur le
+bac à sable de Super PDP (MANQ2Q1-Q1 (B)) ; la 45 n'avait pas de drapeau.

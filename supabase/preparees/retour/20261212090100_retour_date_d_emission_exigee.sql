@@ -1,5 +1,5 @@
--- LE RETOUR DE LA MIGRATION n° 45, `date_d_emission_exigee` (supabase/preparees/20261212090000_date_d_emission_exigee.sql ;
--- DATEEM). À COLLER, sur l'accord du cabinet : il RETIRE une fonction (`drop`), et le corps qu'il rend porte le mot qui retire
+-- LE RETOUR DE LA MIGRATION n° 45, `date_d_emission_exigee` (supabase/schema/20261212090000_date_d_emission_exigee.sql, collée par
+-- le cabinet, en production depuis le 14/12/2026, 316 ; DATEEM). À COLLER, sur l'accord du cabinet : il RETIRE une fonction (`drop`), et le corps qu'il rend porte le mot qui retire
 -- les lignes d'un brouillon — deux raisons pour que l'outil le retienne. Il rend `enregistrer_facture` telle que la production la
 -- porte le 12/12/2026 (md5 07cc68ea…, celle de la 311 `remises_des_lignes`) — un document sans date d'émission daté de nouveau du
 -- jour du serveur, validation comprise —, puis retire `date_d_emission_a_enregistrer`. Il NE SE JOUE PAS tant qu'une autre

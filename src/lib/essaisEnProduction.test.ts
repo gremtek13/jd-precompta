@@ -665,7 +665,11 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt-cinq le même jour : `pagesLuesALaReception` (EXTRACT-PAGES-Q1 (B), `pages_lues_a_la_reception`, préparée 53) entré dans
     // la famille « apres », après sa migration préparée ; 6 étapes justes sur une copie de la réplique à 315 munie d'elle (6 mutations
     // sur 6 qui mordent), sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(25)
+    // Vingt-trois le même jour : `dateDEmissionExigee` et `factureDejaPayee` sortis, leurs migrations en production (la 45 puis la
+    // 44, 316 et 317, collées par le cabinet) ; aucun ne cherche un semis ni le super-utilisateur, ils se jouent comme des essais
+    // de la production : sur une copie de la réplique portée à 317, `dateDEmissionExigee` 19 vérifications et 8 mutations sur 8,
+    // `factureDejaPayee` 18 et 8 sur 8 ; SÛRS au banc du leurre.
+    expect(cas.length).toBe(23)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

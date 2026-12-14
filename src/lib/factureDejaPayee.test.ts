@@ -1,4 +1,4 @@
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 import { motsDuCabinet } from './espaceVentes'
@@ -9,11 +9,17 @@ import {
 } from './factureDejaPayee'
 
 // LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION, LE MODULE (MANQ2-Q1 (A), docs/conceptions/69-facture-deja-payee.md) : ce que l'écran
-// offre, dit et imprime, et les refus de la base confrontés au texte de la migration préparée n° 44. Le cadre de la facture
-// électronique (B2, S2, M2) : factureCii.test.ts ; l'écran, ses deux états : FactureFormModalDejaPayee.test.tsx. Données FICTIVES.
+// offre, dit et imprime, et les refus de la base confrontés au texte de la migration n° 44, collée par le cabinet le 14/12/2026
+// (317). Le drapeau reste baissé : il attend l'essai d'une facture cochée sur le bac à sable de Super PDP (MANQ2Q1-Q1 (B)). Le
+// cadre de la facture électronique (B2, S2, M2) : factureCii.test.ts ; l'écran, ses deux états : FactureFormModalDejaPayee.test.tsx.
+// Données FICTIVES.
 
-const PREPAREES = fichiersPrepares().filter((f) => /\/\d{14}_facture_deja_payee\.sql$/.test(f.chemin))
-const PREPAREE = PREPAREES[0]
+const NOM = 'facture_deja_payee'
+const EXPORTEE = `supabase/schema/20261212090200_${NOM}.sql`
+// Le texte de la migration, où qu'il soit : rangée dans l'export depuis le 14/12/2026, préparée avant.
+const MIGRATIONS = [...fichiersDuSchema(), ...fichiersPrepares()].filter((f) => new RegExp(`/\\d{14}_${NOM}\\.sql$`).test(f.chemin))
+const MIGRATION = MIGRATIONS[0]
+const depot = new URL('../../', import.meta.url).pathname
 
 describe('la case s’offre là où la base l’accepte', () => {
   it('sur une facture dont aucune ligne ne reprend un acompte — une facture d’acompte comprise —, jamais sur un avoir', () => {
@@ -85,17 +91,20 @@ describe('ce que l’écran dit avant le clic, et ce que la facture imprime', ()
   })
 })
 
-describe('les refus, ceux de la préparée n° 44 et du générateur de la facture électronique', () => {
-  it('la migration est préparée, une seule fois, hors de l’export ; le drapeau suit son rangement (baissé)', () => {
-    expect(PREPAREES).toHaveLength(1)
-    expect(PREPAREE.chemin).toBe('supabase/preparees/20261212090200_facture_deja_payee.sql')
-    expect(fichiersDuSchema().filter((f) => f.chemin.endsWith('_facture_deja_payee.sql'))).toEqual([])
-    expect(migrationRangee('facture_deja_payee')).toBe(false)
+describe('les refus, ceux de la n° 44 et du générateur de la facture électronique', () => {
+  it('rangée dans l’export (317), une seule fois, plus préparée ; son retour et son essai restent ; le drapeau reste baissé', () => {
+    expect(MIGRATIONS.map((f) => f.chemin)).toEqual([EXPORTEE])
+    expect(fichiersPrepares().filter((f) => f.chemin.endsWith(`_${NOM}.sql`))).toEqual([])
+    expect(migrationRangee(NOM)).toBe(true)
+    expect(existsSync(`${depot}supabase/preparees/retour/20261212090300_retour_${NOM}.sql`)).toBe(true)
+    expect(existsSync(`${depot}supabase/essais/factureDejaPayee.sql`)).toBe(true)
+    // La migration en base ne suffit pas : le drapeau se lève avec la constante des deux fonctions qui transmettent, redéployées
+    // dans la même séance, après l'essai d'une facture cochée sur le bac à sable de Super PDP (MANQ2Q1-Q1 (B)).
     expect(FACTURE_DEJA_PAYEE_PREVUE).toBe(false)
   })
 
   it('chaque refus du module y est écrit mot pour mot, dans l’ordre de la base : la forme, l’avoir, la reprise d’un acompte', () => {
-    const texte = PREPAREE.texte
+    const texte = MIGRATION.texte
     expect(Object.keys(MOTS_DE_LA_CASE_DEJA_PAYEE)).toEqual(['forme', 'avoir', 'reprise'])
     const positions = Object.values(MOTS_DE_LA_CASE_DEJA_PAYEE).map((mots) => {
       expect(texte, mots).toContain(`'${mots}'`)
@@ -112,7 +121,7 @@ describe('les refus, ceux de la préparée n° 44 et du générateur de la factu
   })
 
   it('la base pose la case de qui valide : absente, un brouillon garde la sienne et une facture neuve la prend fausse ; un avoir ne la porte pas', () => {
-    const texte = PREPAREE.texte.replace(/\s+/g, ' ')
+    const texte = MIGRATION.texte.replace(/\s+/g, ' ')
     expect(texte).toContain('add column deja_payee boolean not null default false')
     expect(texte).toContain("add constraint factures_emises_deja_payee_d_une_facture check (not deja_payee or type = 'facture')")
     expect(texte).toContain("coalesce((p_facture->>'deja_payee')::boolean, false)")

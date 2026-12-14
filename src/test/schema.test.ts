@@ -63,23 +63,28 @@ describe('la dernière définition d’une fonction, capitales comprises', () =>
     expect(() => finDuCorps('create function public.h() as $a$ select 1', 0, 'h')).toThrow(/ne se referme pas/)
   })
 
-  it('dans le schéma exporté, enregistrer_facture est celle de remises_des_lignes (RL1, 311), en entier', () => {
+  it('dans le schéma exporté, enregistrer_facture est celle de facture_deja_payee (MANQ2-Q1, 317), en entier', () => {
     const definitions = definitionsSql('enregistrer_facture', fichiersDuSchema())
-    // Depuis le 10/12/2026 : `remises_des_lignes` (311, collée), recopiée de `pg_get_functiondef` comme LM1 avant elle.
-    expect(definitions.at(-1)?.chemin).toMatch(/_remises_des_lignes\.sql$/)
-    expect(definitions.at(-2)?.chemin).toMatch(/_dossier_du_cabinet\.sql$/)
-    expect(definitions.at(-3)?.chemin).toMatch(/_factures_reprises_encaissements\.sql$/)
+    // Depuis le 14/12/2026 : `date_d_emission_exigee` (316) puis `facture_deja_payee` (317), collées dans cet ordre, la 44 reprise
+    // sur le corps que pose la 45 ; avant elles, `remises_des_lignes` (311, collée), recopiée de `pg_get_functiondef` comme LM1.
+    expect(definitions.at(-1)?.chemin).toMatch(/_facture_deja_payee\.sql$/)
+    expect(definitions.at(-2)?.chemin).toMatch(/_date_d_emission_exigee\.sql$/)
+    expect(definitions.at(-3)?.chemin).toMatch(/_remises_des_lignes\.sql$/)
+    expect(definitions.at(-4)?.chemin).toMatch(/_dossier_du_cabinet\.sql$/)
+    expect(definitions.at(-5)?.chemin).toMatch(/_factures_reprises_encaissements\.sql$/)
     // Celle d'avant encore, en capitales (acomptes_des_devis, recopiée de `pg_get_functiondef`) : le motif la lit aussi.
-    expect(definitions.at(-4)?.chemin).toMatch(/_acomptes_des_devis\.sql$/)
-    expect(definitions.at(-4)?.definition).toMatch(/^CREATE OR REPLACE FUNCTION public\.enregistrer_facture\(/)
+    expect(definitions.at(-6)?.chemin).toMatch(/_acomptes_des_devis\.sql$/)
+    expect(definitions.at(-6)?.definition).toMatch(/^CREATE OR REPLACE FUNCTION public\.enregistrer_facture\(/)
     const derniere = derniereDefinitionSql('enregistrer_facture')
-    // Le corps, de `as $$` à son délimiteur fermant : 52 498 caractères, md5 07cc68ea… — ceux de `prosrc` en production,
-    // relevés le 10/12/2026 après le collage de `remises_des_lignes` par `select md5(prosrc), length(prosrc) from pg_proc`
-    // (50 190 et a5e2f40e… le 12/11/2026, après LM1 ; 49 957 et 38dda448… le 10/11/2026, avant LM1).
-    // LM1, puis RL1, la recopient de `pg_get_functiondef` : son corps s'ouvre par `AS $function$`.
+    // Le corps, de `as $$` à son délimiteur fermant : 54 586 caractères, md5 ff8f1dd6… — ceux de `prosrc` en production, relevés
+    // le 14/12/2026 après le collage de `facture_deja_payee` par `select md5(replace(prosrc, chr(13), '')),
+    // length(replace(prosrc, chr(13), '')) from pg_proc` : collé depuis l'éditeur SQL, le corps y garde les retours chariot de
+    // ses fins de ligne (55 417 caractères), que les gardes des préparées ôtent avant de comparer (52 498 et 07cc68ea… le
+    // 10/12/2026, après RL1 ; 50 190 et a5e2f40e… le 12/11/2026, après LM1 ; 49 957 et 38dda448… le 10/11/2026, avant LM1).
+    // LM1, RL1, puis la 45 et la 44, la recopient de `pg_get_functiondef` : son corps s'ouvre par `AS $function$`.
     const corps = derniere.slice(indiceSql(derniere, 'as $function$') + 'as $function$'.length)
-    expect(corps).toHaveLength(52498)
-    expect(createHash('md5').update(corps).digest('hex')).toBe('07cc68ea0b2bf9e719ffc3bc4e4c1931')
+    expect(corps).toHaveLength(54586)
+    expect(createHash('md5').update(corps).digest('hex')).toBe('ff8f1dd6c498b3c88c4b7163af77bda8')
   })
 
   describe('le schéma réel, fonction par fonction', () => {

@@ -4,7 +4,7 @@ import type { ListesDesVentes } from './tuilesVentes'
 import { facture as factureCii } from '../test/facturesCii'
 
 // Ce que la Vue d'ensemble et les préalables de la validation lisent pour dire une facture déjà payée sans son paiement au
-// registre (MANQ2Q1-Q5 (A)) : RIEN le drapeau baissé (la colonne `deja_payee` n'est pas en base avant la préparée n° 44), pas
+// registre (MANQ2Q1-Q5 (A)) : RIEN le drapeau baissé (la colonne `deja_payee`, en base depuis la n° 44 (317), n'y est pas lue), pas
 // même un appel ; levé, les listes de l'onglet Factures par sa lecture même, et le motif de la première lue en partie.
 
 const faux = vi.hoisted(() => ({ drapeau: false, appels: [] as string[], lever: false, listes: null as unknown }))
