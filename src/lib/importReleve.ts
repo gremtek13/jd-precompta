@@ -4,7 +4,7 @@ import {
 } from './csv'
 import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeValeur } from './dateDeValeur'
 import { formatDate, formatMoney } from './format'
-import { aLaFormeDUnSolde, lignesATrancherSelonLeGenre, lignesDeSolde, type GenreATrancher } from './soldeReleve'
+import { aLaFormeDUnSolde, controlerSolde, lignesATrancherSelonLeGenre, lignesDeSolde, type GenreATrancher } from './soldeReleve'
 import { accorder, accorderLeGroupe, formeDuGroupe, forme } from './pluriel'
 
 // L'IMPORT D'UN RELEVÉ BANCAIRE PAR FICHIER, ce qui se décide avant d'écrire : l'interprétation des lignes (opérations,
@@ -113,6 +113,10 @@ export interface ReleveInterprete {
   soldesNommes: LigneNommee[]
   aTrancher: (LigneNommee & { genre: GenreATrancher; decision: DecisionDeSolde | null })[]
   ecartees: { raison: RaisonDEcart; nombre: number }[]
+  // Les opérations écartées « date à venir », avec leur date et leur montant : ni le dédoublonnage ni le contrôle de solde ne
+  // les comptent (elles ne sont pas au relevé), mais l'aperçu dit, avant le clic, ce qu'elles font au contrôle
+  // (`phraseDuControleSansLesDatesAVenir`).
+  operationsAVenir: { date: string; libelle: string; montant: number }[]
   // Le compte des dates de valeur des opérations — absent quand le réglage n'en lit aucune.
   datesDeValeur?: DatesDeValeurDuFichier
   // Les deux soldes que reçoit le contrôle (`controlerSolde`), pour l'aperçu comme pour l'import : ceux que tire la colonne
@@ -218,7 +222,7 @@ export function phraseDuSoldeCourant(sc: SoldeCourant | undefined): string | nul
   }
   switch (sc.raison) {
     case 'lignes écartées':
-      return `La colonne du solde courant se tait : ${accorderLeGroupe(sc.nombre, 'ligne[s] écartée[s]')} dont la date ou le montant ne se lit pas `
+      return `La colonne du solde courant se tait : ${accorderLeGroupe(sc.nombre, 'ligne[s] écartée[s]')} (date ou montant illisible, ou date à venir) `
         + `${formeDuGroupe(sc.nombre, '[pouvait être un mouvement|pouvaient être des mouvements]')}, et ${forme(sc.nombre, 'son', 'leur')} montant manquerait à l’arithmétique${suite}`
     case 'solde absent':
       return `La colonne du solde courant se tait : l’opération du ${formatDate(sc.date)} (${formatMoney(sc.montant)}) n’y porte `
@@ -311,6 +315,7 @@ export function interpreterReleve(
   const soldes: { date: string; montant: number }[] = []
   const soldesNommes: LigneNommee[] = []
   const aTrancher: ReleveInterprete['aTrancher'] = []
+  const operationsAVenir: ReleveInterprete['operationsAVenir'] = []
   const compte = new Map<RaisonDEcart, number>()
   const colValeur = reglage.colDateValeur ?? null
   const datesDeValeur: DatesDeValeurDuFichier = { gardees: 0, sans: 0, illisibles: 0, eloignees: 0 }
@@ -390,7 +395,11 @@ export function interpreterReleve(
       continue
     }
     if (montant === 0) { ecarter(index, libelle, 'montant nul'); continue }
-    if (date > aujourdhui) { ecarter(index, libelle, 'date à venir'); continue }
+    if (date > aujourdhui) {
+      ecarter(index, libelle, 'date à venir')
+      operationsAVenir.push({ date, libelle, montant })
+      continue
+    }
     if (universelle) {
       datesUniverselles.ramenees++
       if (jourUniversel(celluleDate) !== date) datesUniverselles.changeesDeJour++
@@ -422,7 +431,7 @@ export function interpreterReleve(
   const soldeCourant = colSolde === null ? undefined : suivreLeSoldeCourant(mailles, ecarteesQuiComptent)
   const soldesDuControle = soldeCourant?.etat === 'suit' ? [soldeCourant.ouverture, soldeCourant.cloture] : soldes
   return {
-    lignes, operations, soldes, soldesNommes, aTrancher, ecartees, soldesDuControle,
+    lignes, operations, soldes, soldesNommes, aTrancher, ecartees, operationsAVenir, soldesDuControle,
     ...(colValeur == null ? {} : { datesDeValeur }),
     ...(soldeCourant ? { soldeCourant } : {}),
     ...(periode ? { periodeDuPreambule: { du: periode.du, au: periode.au } } : {}),
@@ -468,6 +477,34 @@ export function phraseDesDatesAVenir(ecartees: ReleveInterprete['ecartees'], auj
   return `${accorderLeGroupe(nombre, 'opération[s] datée[s]')} après aujourd’hui (${formatDate(aujourdhui)}) : `
     + `${forme(nombre, 'elle ne s’importe pas', 'elles ne s’importent pas')}. Une opération en attente de la banque reviendra à l’import `
     + 'suivant, sa date passée ; une date mal lue (« 01/01/69 » lu 2069) se corrige dans le fichier.'
+}
+
+// ── Le contrôle de solde d'un fichier dont une opération est datée à venir (IMPORT-FUTUR-Q1 (A), 14/12/2026) ──────────────
+// L'opération écartée n'entre ni au relevé ni au contrôle : le contrôle porte sur ce qui s'importe, et rien d'autre — l'y
+// ajouter dirait « cohérent » un relevé auquel il manque, en base, ce mouvement. C'est le côté FERMÉ : quand le solde de
+// clôture du fichier compte déjà l'opération à venir (une banque qui arrête son solde après une opération en attente), le
+// relevé ne boucle pas, et son contrôle se garde « ne boucle pas » ; l'import ne se refuse pas pour autant (un relevé qui ne
+// boucle pas s'importe et le dit, comme hier). L'écart, lui, ne doit pas se lire « il manque des opérations dans le
+// fichier » : la phrase le dit avant le clic et après l'import, et donne le remède — réimporter le MÊME fichier, sa date
+// passée : le dédoublonnage n'importe que l'opération devenue passée, et le contrôle du fichier, refait sur toutes ses
+// opérations, remplace l'ancien (`controles_releves_bancaires`, une ligne par dossier et par nom de fichier). Rien à dire
+// quand le relevé boucle sans elles (le solde de clôture ne les compte pas), ni quand il ne boucle pas même avec elles (la
+// phrase du relevé qui ne boucle pas suffit), ni sans les deux soldes d'un contrôle.
+export function phraseDuControleSansLesDatesAVenir(
+  r: Pick<ReleveInterprete, 'soldesDuControle' | 'operations' | 'operationsAVenir'>,
+): string | null {
+  const n = r.operationsAVenir.length
+  if (n === 0) return null
+  const sans = controlerSolde(r.soldesDuControle, r.operations)
+  if (!sans || sans.coherent) return null
+  const avec = controlerSolde(r.soldesDuControle, [...r.operations, ...r.operationsAVenir])
+  if (!avec?.coherent) return null
+  const noms = r.operationsAVenir.map((o) => `le ${formatDate(o.date)}, « ${o.libelle} », ${formatMoney(o.montant)}`).join(' ; ')
+  return `Le solde de clôture du fichier compte déjà ${forme(n, 'l’opération datée', `les ${n} opérations datées`)} après aujourd’hui `
+    + `(${noms}) : sans ${forme(n, 'elle', 'elles')}, le relevé ne boucle pas, et son contrôle sera gardé « ne boucle pas » — jamais `
+    + `« cohérent » pour ${forme(n, 'une opération qui n’est', 'des opérations qui ne sont')} pas au relevé. L’import n’est pas refusé. `
+    + `Une fois ${forme(n, 'sa', 'leur')} date passée, réimportez ce fichier sous le même nom : ${forme(n, 'elle seule s’importera', 'elles seules s’importeront')}, `
+    + 'et son contrôle, refait, remplacera celui-ci.'
 }
 
 // « 3 ignorée(s) (1 date illisible, 2 montant illisible) », ou rien.
