@@ -14,7 +14,7 @@ const NOM = '_pages_lues_a_la_reception.sql'
 const dans = (dossier: string) => readdirSync(new URL(`../../${dossier}`, import.meta.url)).filter((f) => f.endsWith(NOM))
 const rangee = dans('supabase/schema').length === 1
 const MIGRATION = rangee ? lire(`supabase/schema/${dans('supabase/schema')[0]}`) : lire(`supabase/preparees/${dans('supabase/preparees')[0]}`)
-const RETOUR = lire('supabase/preparees/retour/20261214152100_retour_pages_lues_a_la_reception.sql')
+const RETOUR = lire('supabase/preparees/retour/20261214163500_retour_pages_lues_a_la_reception.sql')
 const ESSAI = lire('supabase/essais/pagesLuesALaReception.sql')
 const RLS = lire('supabase/essais/rls.sql')
 const VALIDATION = lire('supabase/essais/validationExercice.sql')

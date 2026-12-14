@@ -1,35 +1,65 @@
--- LE RETOUR DE LA MIGRATION n° 48, `adresse_de_reponse` (supabase/preparees/20261214151000_adresse_de_reponse.sql ;
--- MAIL-REPONSE-Q1 (A)). À COLLER, sur l'accord du cabinet : il RETIRE une fonction, une contrainte et une colonne (`drop`).
--- CE QU'IL DÉTRUIT : l'adresse de réponse saisie dans chaque version des paramètres de facturation de chaque dossier (la colonne
--- entière). Il rend `enregistrer_parametres_facturation` telle que la production la porte le 14/12/2026 (md5 e645b47c0c83de02f854f2a5880ab5e2…) :
--- une saisie qui nomme `adresse_de_reponse` s'y refuse de nouveau (« n'est pas un paramètre de facturation »). AVANT de le
--- coller : baisser la constante de send-email (`ADRESSE_DE_REPONSE_EN_BASE`) et redéployer la fonction, puis baisser le drapeau
--- de l'application (`ADRESSE_DE_REPONSE_PREVUE`) et publier l'écran — sinon send-email appellerait une fonction retirée (503,
--- rien ne part) et l'écran enverrait une clé refusée. Il NE SE JOUE PAS sur un corps que la 48 n'a pas posé : la garde de tête
--- le refuse.
+-- L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER, SAISIE DANS SES PARAMÈTRES DE FACTURATION ET LUE EN BASE PAR SEND-EMAIL
+-- (MAIL-REPONSE-Q1 (A), réponse du cabinet du 14/12/2026 sur la recommandation) — PRÉPARÉE le 14/12/2026, PAS APPLIQUÉE (la
+-- préparée 48). Son retour : supabase/preparees/retour/20261214163300_retour_adresse_de_reponse.sql. Son essai :
+-- supabase/essais/adresseDeReponse.sql (EN ATTENTE avant). Le module qui la redit : src/lib/adresseDeReponse.ts, confronté à ce
+-- texte par src/lib/adresseDeReponse.test.ts. La constante de send-email, BAISSÉE : `ADRESSE_DE_REPONSE_EN_BASE`.
+--
+-- LE CONSTAT. Une facture, un devis ou la relance d'une facture que send-email envoie au client du praticien porte pour adresse
+-- de réponse celle du compte qui l'envoie (`replyTo` : l'adresse de connexion) : un membre du cabinet y met son adresse
+-- personnelle, et le client du praticien lui répond, à lui, plutôt qu'au praticien.
+--
+-- CE QU'ELLE POSE.
+--   1. `parametres_facturation.adresse_de_reponse` : une adresse par VERSION des paramètres (la chaîne d'hier : une version ne
+--      se modifie pas, une nouvelle la remplace) ; nulle, aucune — send-email répond alors comme hier. Une seule adresse
+--      électronique, sans espace ni signe qui en ferait deux (« , », « ; », « < »…), de deux cent cinquante-quatre caractères au
+--      plus (RFC 5321, § 4.5.3.1.3) : une contrainte de la table, et le dixième rang de la fonction.
+--   2. `enregistrer_parametres_facturation` REMPLACÉE, sur le corps en production le jour de sa préparation (md5 e645b47c0c83de02f854f2a5880ab5e2…,
+--      que la garde de tête vérifie) : la clé `adresse_de_reponse` admise ; ABSENTE de la saisie, l'adresse de la version
+--      remplacée passe à la nouvelle (un écran d'avant ne l'efface pas en silence) ; nulle, aucune ; sinon jugée au dixième rang,
+--      après tous ceux d'hier, que rien ne déplace. Le reste du corps, à la lettre. Le cabinet du dossier et son client
+--      « Ventes » la saisissent, comme tous les paramètres (`gere_les_ventes`).
+--   3. `adresse_de_reponse_du_dossier(dossier)` : l'adresse de la version courante — celle qu'aucune ne remplace —, ou nulle ;
+--      aux droits de l'appelant, au rôle du service SEUL (send-email, sous la clé du service), ni à l'anonyme, ni aux connectés.
+--
+-- CE QUI A ÉTÉ CHOISI, ET POURQUOI : la colonne des paramètres plutôt qu'une table à part — la fiche le demande, la saisie suit
+-- la chaîne des versions, la sauvegarde la porte (`select('*')`), aucune policy neuve ; une absente qui passe d'une version à la
+-- suivante, parce qu'un écran ouvert avant la levée du drapeau ne la connaît pas ; une lecture par une fonction du service, parce
+-- que la version courante se juge en base, et qu'aucun connecté n'a à lire l'adresse par elle.
+--
+-- CE QU'ELLE NE CHANGE PAS : les refus d'hier et leur ordre ; une version d'hier (son adresse nulle) ; les factures figées (A7a
+-- ne fige pas l'adresse de réponse : elle n'est pas imprimée) ; la lecture des paramètres par l'application.
+--
+-- À APPLIQUER PAR L'OUTIL : aucune instruction n'y retire quoi que ce soit. L'ORDRE : cette migration ; puis, dans un même
+-- commit, le fichier rangé dans l'export sous sa version d'historique, la constante de send-email levée et le drapeau de
+-- l'application (`ADRESSE_DE_REPONSE_PREVUE`) avec le champ de l'écran ; send-email déployée depuis ce commit.
 
+-- ══ 0. La garde de tête ══════════
 do $garde$
 begin
-  if to_regprocedure('public.adresse_de_reponse_du_dossier(uuid)') is null
-     or not exists (select 1 from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
-                     and a.attname = 'adresse_de_reponse' and not a.attisdropped) then
-    raise exception 'La migration adresse_de_reponse n''est pas en base : rien à retirer.';
+  if exists (select 1 from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
+              and a.attname = 'adresse_de_reponse' and not a.attisdropped)
+     or to_regprocedure('public.adresse_de_reponse_du_dossier(uuid)') is not null then
+    raise exception 'La migration adresse_de_reponse est déjà en base : elle ne s''applique pas deux fois.';
   end if;
-  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
-       where p.oid = to_regprocedure('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'))
-     is distinct from '9c951ff27a44459edf65fdfb43a71d98' then
-    raise exception 'Le retour d''adresse_de_reponse ne se joue pas : enregistrer_parametres_facturation n''est plus celle que la 48 a posée (une migration plus récente l''a remplacée) — retirer d''abord celle-là.';
-  end if;
-  if exists (select 1 from pg_depend d where d.refobjid = 'public.parametres_facturation'::regclass
-              and d.refobjsubid = (select a.attnum from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
-                                    and a.attname = 'adresse_de_reponse')
-              and d.classid = 'pg_rewrite'::regclass) then
-    raise exception 'Une vue lit parametres_facturation.adresse_de_reponse : la retirer d''abord.';
+  -- Le corps qu'elle remplace : celui de la production le jour de sa préparation, les retours chariot d'un collage écartés.
+  if coalesce((select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+                where p.oid = to_regprocedure('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)')), '')
+     <> 'e645b47c0c83de02f854f2a5880ab5e2' then
+    raise exception 'enregistrer_parametres_facturation n''est plus le corps sur lequel cette migration a été préparée : la reprendre sur le corps du jour.';
   end if;
 end
 $garde$;
 
--- ══ enregistrer_parametres_facturation, rendue telle que la production la porte le 14/12/2026 ══
+-- ══ 1. La colonne ══════════
+alter table public.parametres_facturation add column adresse_de_reponse text;
+alter table public.parametres_facturation add constraint parametres_facturation_adresse_de_reponse_forme
+  check (char_length(adresse_de_reponse) <= 254
+         and adresse_de_reponse ~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}$');
+
+comment on column public.parametres_facturation.adresse_de_reponse is
+  'MAIL-REPONSE-Q1 : l''adresse à laquelle le client du praticien répond aux factures, devis et relances de factures que send-email envoie pour ce dossier ; nulle, celle du compte qui envoie (comme avant la migration). Une seule adresse, sans espace, 254 caractères au plus.';
+
+-- ══ 2. La saisie : enregistrer_parametres_facturation, le dixième rang ══════════
 create or replace function public.enregistrer_parametres_facturation(p_dossier_id uuid, p_remplace_id uuid, p_parametres jsonb)
  returns public.parametres_facturation
  language plpgsql
@@ -62,6 +92,7 @@ declare
   v_types text[];
   v_type text;
   v_libelle text;
+  v_adresse text;
 begin
   if not public.gere_les_ventes(p_dossier_id) or not exists (select 1 from public.dossiers d where d.id = p_dossier_id) then
     raise exception 'Accès refusé à ce dossier.' using errcode = '42501';
@@ -89,7 +120,7 @@ begin
   end if;
   select k into v_inconnu from jsonb_object_keys(p_parametres) k
    where k not in ('delai_paiement_jours', 'moyen_prefere', 'escompte', 'penalites', 'mentions_complementaires', 'pied_de_page',
-                   'iban', 'bic', 'titulaire_compte', 'logo_chemin', 'logo_sha256')
+                   'iban', 'bic', 'titulaire_compte', 'logo_chemin', 'logo_sha256', 'adresse_de_reponse')
    order by k collate "C" limit 1;
   if v_inconnu is not null then
     raise exception 'Le champ « % » n''est pas un paramètre de facturation.',
@@ -254,6 +285,22 @@ begin
       v_libelle using errcode = '22023';
   end if;
 
+  -- 10. L'adresse de réponse des e-mails du dossier (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`) : absente de la saisie,
+  -- celle de la version remplacée — un écran d'avant ne l'efface pas en silence ; nulle, aucune (send-email répond comme hier,
+  -- à l'adresse de qui envoie) ; sinon une seule adresse électronique, sans espace ni signe qui en ferait deux, de deux cent
+  -- cinquante-quatre caractères au plus (RFC 5321, § 4.5.3.1.3).
+  if not (p_parametres ? 'adresse_de_reponse') then
+    v_adresse := v_courante.adresse_de_reponse;
+  elsif jsonb_typeof(p_parametres->'adresse_de_reponse') <> 'null' then
+    if jsonb_typeof(p_parametres->'adresse_de_reponse') <> 'string'
+       or char_length(p_parametres->>'adresse_de_reponse') > 254
+       or p_parametres->>'adresse_de_reponse' !~ '^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}$' then
+      raise exception 'L''adresse de réponse des e-mails est une seule adresse électronique, sans espace, de deux cent cinquante-quatre caractères au plus : « nom@domaine.fr ».'
+        using errcode = '22023';
+    end if;
+    v_adresse := p_parametres->>'adresse_de_reponse';
+  end if;
+
   -- L'état du RIB (MEG1-Q12, hypothèse) : sans IBAN, aucun ; celui de la version remplacée, inchangé — l'IBAN, le BIC et le
   -- titulaire —, garde son état et sa confirmation ; changé par le cabinet du dossier, il est confirmé d'emblée ; changé
   -- par un client « Ventes », il n'est que PROPOSÉ.
@@ -275,28 +322,60 @@ begin
   -- L'écriture : les colonnes énumérées ; l'auteur et l'instant posés par la base.
   insert into public.parametres_facturation (dossier_id, delai_paiement_jours, moyen_prefere, escompte, penalites,
                                              mentions_complementaires, pied_de_page, iban, bic, titulaire_compte, rib_etat,
-                                             rib_confirme_par, rib_confirme_le, remplace_id, auteur, logo_chemin, logo_sha256)
+                                             rib_confirme_par, rib_confirme_le, remplace_id, auteur, logo_chemin, logo_sha256,
+                                             adresse_de_reponse)
   values (p_dossier_id, v_delai, v_moyen, v_escompte, v_penalites, v_mentions, v_pied, v_iban, v_bic, v_titulaire, v_etat,
-          v_confirme_par, v_confirme_le, p_remplace_id, auth.uid(), v_logo_chemin, v_logo_sha256)
+          v_confirme_par, v_confirme_le, p_remplace_id, auth.uid(), v_logo_chemin, v_logo_sha256, v_adresse)
   returning * into v_ecrite;
   return v_ecrite;
 end
 $function$;
 
--- ══ La lecture de send-email, la contrainte et la colonne ══
-drop function public.adresse_de_reponse_du_dossier(uuid);
-alter table public.parametres_facturation drop constraint parametres_facturation_adresse_de_reponse_forme;
-alter table public.parametres_facturation drop column adresse_de_reponse;
+-- ══ 3. La lecture de send-email ══════════
+create function public.adresse_de_reponse_du_dossier(p_dossier uuid) returns text
+language sql
+stable
+set search_path = public
+as $$
+  select p.adresse_de_reponse
+    from public.parametres_facturation p
+   where p.dossier_id = p_dossier
+     and not exists (select 1 from public.parametres_facturation s where s.remplace_id = p.id)
+$$;
 
+comment on function public.adresse_de_reponse_du_dossier(uuid) is
+  'MAIL-REPONSE-Q1 : l''adresse de réponse de la version courante des paramètres de facturation du dossier (celle qu''aucune ne remplace), ou nulle. Au rôle du service seul : send-email.';
+
+revoke execute on function public.adresse_de_reponse_du_dossier(uuid) from public, anon, authenticated;
+grant execute on function public.adresse_de_reponse_du_dossier(uuid) to service_role;
+
+-- ══ 4. La garde de fin ══════════
+-- Relu au catalogue : la colonne et sa contrainte ; le corps posé (son empreinte), toujours aux droits du propriétaire, son
+-- chemin fixé, aux connectés et pas à l'anonyme, comme hier ; la lecture aux droits de l'appelant, au rôle du service seul.
 do $fin$
 begin
+  if not exists (select 1 from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
+                  and a.attname = 'adresse_de_reponse' and not a.attisdropped and not a.attnotnull and a.atttypid = 'text'::regtype)
+     or not exists (select 1 from pg_constraint c where c.conrelid = 'public.parametres_facturation'::regclass
+                     and c.conname = 'parametres_facturation_adresse_de_reponse_forme' and c.contype = 'c') then
+    raise exception 'La colonne parametres_facturation.adresse_de_reponse n''est pas celle que la migration pose.';
+  end if;
   if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
-       where p.oid = 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure) <> 'e645b47c0c83de02f854f2a5880ab5e2'
-     or not (select p.prosecdef from pg_proc p where p.oid = 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure)
-     or to_regprocedure('public.adresse_de_reponse_du_dossier(uuid)') is not null
-     or exists (select 1 from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass
-                 and a.attname = 'adresse_de_reponse' and not a.attisdropped) then
-    raise exception 'Le retour d''adresse_de_reponse n''a pas rendu la base d''avant la migration.';
+       where p.oid = 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure) <> '9c951ff27a44459edf65fdfb43a71d98'
+     or not (select p.prosecdef and exists (select 1 from unnest(p.proconfig) c where c = 'search_path=public')
+               from pg_proc p where p.oid = 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)'::regprocedure)
+     or has_function_privilege('anon', 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)', 'execute')
+     or not has_function_privilege('authenticated', 'public.enregistrer_parametres_facturation(uuid, uuid, jsonb)', 'execute') then
+    raise exception 'enregistrer_parametres_facturation n''est pas celle que la migration pose.';
+  end if;
+  if (select p.prosecdef or not exists (select 1 from unnest(p.proconfig) c where c = 'search_path=public')
+        from pg_proc p where p.oid = 'public.adresse_de_reponse_du_dossier(uuid)'::regprocedure)
+     or has_function_privilege('anon', 'public.adresse_de_reponse_du_dossier(uuid)', 'execute')
+     or has_function_privilege('authenticated', 'public.adresse_de_reponse_du_dossier(uuid)', 'execute')
+     or exists (select 1 from pg_proc p cross join lateral aclexplode(p.proacl) a
+                 where p.oid = 'public.adresse_de_reponse_du_dossier(uuid)'::regprocedure and a.grantee = 0)
+     or not has_function_privilege('service_role', 'public.adresse_de_reponse_du_dossier(uuid)', 'execute') then
+    raise exception 'La fonction adresse_de_reponse_du_dossier n''a pas les droits que la migration pose : aux droits de l''appelant, son chemin fixé, au rôle du service seul.';
   end if;
 end
 $fin$;
