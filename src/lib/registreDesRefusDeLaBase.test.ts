@@ -88,6 +88,9 @@ const EXCEPTIONS_TUTOIEMENT: readonly Exception[] = [
   { fonction: 'regler_piece_par_la_caisse', extrait: 'dépasseraient son montant : relis ses paiements.', nombre: 1, raison: R },
   { fonction: 'regler_piece_par_la_caisse', extrait: 'montant de tes espèces, ou demande à ton cabinet.', nombre: 1, raison: R },
   { fonction: 'regler_piece_par_la_caisse', extrait: '% € — ou corrige d\'abord le montant de la pièce.', nombre: 1, raison: R },
+  // CAISSE-NUM (A), la n° 49 (318, 14/12/2026) : l'exemplaire d'une facture payé en espèces par le client « Caisse » sans
+  // « Ventes » (`qui_ecrit_la_caisse` rend « client ») — le numéro de la facture tu, son cabinet pour remède.
+  { fonction: 'regler_piece_par_la_caisse', extrait: 's\'enregistre sur la facture, par ton cabinet.', nombre: 1, raison: C },
   { fonction: 'regler_pieces_par_mouvement', extrait: 'personnel : annule d\'abord ce classement.', nombre: 1, raison: R },
   { fonction: 'regler_pieces_par_mouvement', extrait: 'pièce figure deux fois : réunis ses parts en une.', nombre: 1, raison: R },
   { fonction: 'regler_pieces_par_mouvement', extrait: 'lu : saisis-le avant de la régler avec d\'autres.', nombre: 1, raison: R },
@@ -187,7 +190,8 @@ describe('les refus de la base vouvoient le cabinet', () => {
     const aReprendre = EXCEPTIONS_TUTOIEMENT.filter((e) => e.raison === A_REPRENDRE)
     const fonctions = new Set([...aReprendre, ...EXCEPTIONS_RENOMMES].map((e) => e.fonction))
     expect(aReprendre.reduce((n, e) => n + e.nombre, 0)).toBe(65)
-    expect(EXCEPTIONS_TUTOIEMENT.filter((e) => e.raison === CLIENT_SEUL).reduce((n, e) => n + e.nombre, 0)).toBe(16)
+    // Dix-sept depuis la n° 49 (CAISSE-NUM, 318) : le refus de `regler_piece_par_la_caisse` au client sans « Ventes ».
+    expect(EXCEPTIONS_TUTOIEMENT.filter((e) => e.raison === CLIENT_SEUL).reduce((n, e) => n + e.nombre, 0)).toBe(17)
     expect(fonctions.size).toBe(34)
   })
 })

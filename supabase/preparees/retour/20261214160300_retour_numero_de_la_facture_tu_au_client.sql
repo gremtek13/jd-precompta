@@ -1,9 +1,10 @@
--- LE RETOUR DE LA MIGRATION n° 49, `numero_de_la_facture_tu_au_client` (supabase/preparees/20261214160200_numero_de_la_facture_tu_au_client.sql ;
--- CAISSE-NUM). PAR L'OUTIL : aucune instruction de retrait ni de vidage, aucune barre oblique inverse. Il rend
--- `regler_piece_par_la_caisse` telle que la production la porte le 14/12/2026 (md5 c8b8e39e…, celle de la migration
--- `paiement_par_la_caisse`, 165) — le refus de l'exemplaire d'une facture source sous son numéro, à tout appelant — et son
--- commentaire d'hier. Le drapeau `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` se baisse d'abord. Il ne se joue que sur le corps que
--- la 49 a posé : une migration plus récente qui l'aurait remplacé se retire avant.
+-- LE RETOUR DE LA MIGRATION n° 49, `numero_de_la_facture_tu_au_client` (supabase/schema/20261214145507_numero_de_la_facture_tu_au_client.sql,
+-- appliquée par l'outil le 14/12/2026, en production depuis, 318 ; CAISSE-NUM). PAR L'OUTIL : aucune instruction de retrait ni de
+-- vidage, aucune barre oblique inverse. Il rend `regler_piece_par_la_caisse` telle que la production la portait avant la 49
+-- (md5 c8b8e39e…, celle de la migration `paiement_par_la_caisse`, 165) — le refus de l'exemplaire d'une facture source sous son
+-- numéro, à tout appelant — et son commentaire d'hier. Le drapeau `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` se baisse d'abord, et le
+-- fichier de la 49 quitte supabase/schema/. Il ne se joue que sur le corps que la 49 a posé : une migration plus récente qui
+-- l'aurait remplacé se retire avant.
 
 do $garde$
 begin

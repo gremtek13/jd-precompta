@@ -35,8 +35,9 @@
 -- contrôle au rouge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne
 -- prouve plus rien.
--- ÉTENDU LE 14/12/2026 (SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la préparée n° 50 `remede_de_la_sortie_reportee`,
--- supabase/preparees/20261214160400_remede_de_la_sortie_reportee.sql) : SV-B9 attend le remède de la fonction qu'il trouve en
+-- ÉTENDU LE 14/12/2026 (SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la n° 50 `remede_de_la_sortie_reportee`, appliquée par
+-- l'outil le même jour, en production depuis (319) : supabase/schema/20261214145638_remede_de_la_sortie_reportee.sql ; son
+-- retour : supabase/preparees/retour/) : SV-B9 attend le remède de la fonction qu'il trouve en
 -- base — sans la 50, celui d'hier (« retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir ») ; avec elle, le
 -- remède adouci (« ramener la sortie à une date passée pour la réécrire, ou la retirer… »), et son libellé dit lequel. Sous la
 -- 50 seulement, la mutation M11 rend à la fonction le texte d'hier : SV-B9 doit la voir.

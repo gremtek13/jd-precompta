@@ -1,4 +1,6 @@
--- RETOUR DE LA PRÉPARÉE N° 50 `remede_de_la_sortie_reportee` (SORTIE-MSG (A), SORTIE-REPORTEE-Q1 (A)) : `garder_sorties_a_la_validation`
+-- RETOUR DE LA MIGRATION N° 50 `remede_de_la_sortie_reportee` (SORTIE-MSG (A), SORTIE-REPORTEE-Q1 (A) ;
+-- supabase/schema/20261214145638_remede_de_la_sortie_reportee.sql, appliquée par l'outil le 14/12/2026, en production depuis,
+-- 319) : `garder_sorties_a_la_validation`
 -- rendue au corps de la migration 313 (`sorties_a_la_validation`), au caractère près — le refus de la sortie reportée redit
 -- « retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir » —, et son commentaire d'hier. Rien d'autre : aucune
 -- table, aucune donnée. PAR L'OUTIL (aucune instruction de retrait ni de vidage). Le drapeau `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`

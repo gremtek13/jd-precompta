@@ -28,16 +28,18 @@ const PREPAREES = prepareesDuTableau(TABLEAU)
 const RELEVE = dependances(PREPAREES)
 const cle = (d: Pick<Dependance, 'a' | 'b'>) => `${d.a}←${d.b}`
 
-// LES QUATRE MIGRATIONS DE LA SORTIE D'UN BIEN, RANGÉES DANS L'EXPORT AVEC LEUR APPLICATION (07/12/2026) : sorties du tableau du
-// banc, leurs retours restent sous supabase/preparees/retour/ — le chemin d'un retour arrière, à rebours (34, 33, 30, 26). Leur chaîne
-// se relève donc encore, sur leurs textes de l'export (cherchés par leur nom : la version provisoire se renomme à celle de la ligne
-// d'historique) et leurs retours, avec les préparées qui restent : chaque retour se refuse tant qu'une migration qui dépend de la
-// sienne est en base.
+// LES MIGRATIONS DE LA SORTIE D'UN BIEN, RANGÉES DANS L'EXPORT AVEC LEUR APPLICATION : les quatre du 07/12/2026 (26, 30, 33, 34,
+// en production le 10/12/2026), puis la 50 (SORTIE-MSG, appliquée par l'outil le 14/12/2026, 319), qui remplace le corps du filet de
+// la 33. Sorties du tableau du banc, leurs retours restent sous supabase/preparees/retour/ — le chemin d'un retour arrière, à rebours
+// (50, 34, 33, 30, 26). Leur chaîne se relève donc encore, sur leurs textes de l'export (cherchés par leur nom : la version provisoire
+// se renomme à celle de la ligne d'historique) et leurs retours, avec les préparées qui restent : chaque retour se refuse tant
+// qu'une migration qui dépend de la sienne est en base.
 const LES_SORTIES = [
   { no: '26', nom: 'sorties_d_immobilisations', retour: '20261204220100_retour_sorties_d_immobilisations.sql', apres: [] },
   { no: '30', nom: 'ecritures_des_sorties', retour: '20261205000100_retour_ecritures_des_sorties.sql', apres: ['26'] },
   { no: '33', nom: 'sorties_a_la_validation', retour: '20261205020100_retour_sorties_a_la_validation.sql', apres: ['26', '30'] },
   { no: '34', nom: 'biens_sortis_figes', retour: '20261205030100_retour_biens_sortis_figes.sql', apres: ['26'] },
+  { no: '50', nom: 'remede_de_la_sortie_reportee', retour: '20261214160500_retour_remede_de_la_sortie_reportee.sql', apres: ['26', '30', '33'] },
 ] as const
 const EXPORT = new URL('../../supabase/schema/', import.meta.url).pathname
 const RANGEES = LES_SORTIES.map((s) => ({
@@ -60,7 +62,8 @@ const EXCEPTIONS: Record<string, string> = {
     + 'qu’aucune autre ne cite. Le retour de la 33 retire cette fonction et son déclencheur : la 50 part avec elle, rien d’elle ne reste '
     + '(aucune table, aucune autre fonction), et son propre retour se refuse ensuite (« rien à défaire »). Les retours de 26 et de 30, '
     + 'eux, se refusent tant que la fonction est là, quel que soit son corps (`26←50`, `30←50`, des marqueurs). Rejoué le 14/12/2026 sur '
-    + 'une copie de la réplique : la 50 en base, les retours de 26 et 30 refusés, celui de la 33 passé, la fonction et le filet absents',
+    + 'une copie de la réplique : la 50 en base, les retours de 26 et 30 refusés, celui de la 33 passé, la fonction et le filet absents. '
+    + 'La 50 rangée dans l’export le même jour (319), la dépendance se relève dans la chaîne des sorties rangées',
 }
 
 /** Les dépendances que la garde ne juge pas, hors des exceptions : `A←B` → les marqueurs de B qu'elle ne teste pas. */
@@ -166,7 +169,7 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     for (const r of RANGEES) expect(r.fichiers, r.no).toHaveLength(1)
     for (const s of LES_SORTIES) expect(TABLEAU.preparees.some((p) => p.no === s.no || p.fichier.endsWith(`_${s.nom}.sql`)), s.no).toBe(false)
     const trouvees = RELEVE_DES_SORTIES.map(cle)
-    for (const c of ['26←30', '26←33', '26←34', '30←33']) expect(trouvees, c).toContain(c)
+    for (const c of ['26←30', '26←33', '26←34', '30←33', '26←50', '30←50', '33←50']) expect(trouvees, c).toContain(c)
     expect(fautes(RELEVE_DES_SORTIES)).toEqual({})
     // « Après » de chacune dit exactement les dépendances relevées entre elles : l'ordre de leur application, et de leurs retours à rebours.
     for (const s of SORTIES_RANGEES) {
@@ -179,12 +182,11 @@ describe('les retours des préparées se jouent à rebours : chaque dépendance 
     const sansLaGardeB = R26.replace("      ('biens_sortis_figes', 'public.garder_bien_sorti()'),\n", '')
     expect(fautes(releveAvec('26', { retour: sansLaGardeB }, AVEC_LES_SORTIES).filter(DES_SORTIES))).toEqual({ '26←34': ['public.garder_bien_sorti()'] })
     const presence = "to_regprocedure('public.garder_sorties_a_la_validation()') is not null"
-    // La même présence garde la 50 (SORTIE-MSG), qui ne fait que remplacer le corps de cette fonction : préparée, elle tombe avec elle.
-    const avec50 = PREPAREES.some((p) => p.no === '50')
+    // La même présence garde la 50 (SORTIE-MSG, rangée, 319), qui ne fait que remplacer le corps de cette fonction : elle tombe avec elle.
     for (const faux of ['false', presence.replace('is not null', 'is null'), `${presence} and false`]) {
       expect(fautes(releveAvec('30', { retour: R30.replace(presence, faux) }, AVEC_LES_SORTIES).filter(DES_SORTIES)), faux).toEqual({
         '30←33': ['public.garder_sorties_a_la_validation()'],
-        ...(avec50 ? { '30←50': ['public.garder_sorties_a_la_validation()'] } : {}),
+        '30←50': ['public.garder_sorties_a_la_validation()'],
       })
     }
   })

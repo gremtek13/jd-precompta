@@ -15,8 +15,9 @@ import type { EcritureBrouillon, Immobilisation, ModeComptable } from './types'
 // EXACT (`centimesExacts`, 06/12/2026) : une ligne qui ne s'écrit pas au centime n'est jamais « à jour », elle est à réécrire.
 // Une sortie reportée à un jour à venir dont l'écriture d'hier est encore au brouillon ne se réécrit pas avant son jour : seul son
 // retrait l'emporte, puis elle se ressaisit (`sortieReporteeEncoreEcrite`, les mots du filet de la validation, la préparée n° 33).
-// La préparée n° 50 (SORTIE-MSG et SORTIE-REPORTEE-Q1 (A)) dit d'abord le geste le plus léger, dans la base et ici ensemble :
-// ramener la sortie à une date passée, où elle redevient « à réécrire » (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, baissé jusqu'à elle).
+// La migration n° 50 (SORTIE-MSG et SORTIE-REPORTEE-Q1 (A), en production depuis le 14/12/2026, 319) dit d'abord le geste le plus
+// léger, dans la base et ici ensemble : ramener la sortie à une date passée, où elle redevient « à réécrire »
+// (`REMEDE_DE_LA_SORTIE_REPORTEE_PREVU`, levé avec elle).
 //
 // Rien n'appelle ce module le drapeau baissé (`ECRITURES_DES_SORTIES_PREVUES`) : la colonne `sortie_id` n'est pas en base, et
 // l'écran ne monte ni la lecture ni le bouton (pages/dossier/SortieDUnBien.tsx).
@@ -89,15 +90,16 @@ function memesLignes(a: readonly { compte: string; sens: string; montant: number
 }
 
 /** SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A) : le remède de la sortie reportée dit d'abord le geste le plus léger — ramener la sortie à
- *  une date passée, où `ecrire_sortie_d_immobilisation` la réécrit —, puis le retrait et la saisie. La base le dit sous la préparée
- *  n° 50 (`remede_de_la_sortie_reportee`, le filet de la validation) : baissé tant qu'elle n'est pas appliquée, pour que l'écran et
- *  la base changent de remède ensemble ; levé le jour de son application (remedeDeLaSortieReportee.test.ts le confronte à son
- *  rangement dans l'export). */
-export const REMEDE_DE_LA_SORTIE_REPORTEE_PREVU = false
+ *  une date passée, où `ecrire_sortie_d_immobilisation` la réécrit —, puis le retrait et la saisie. La base le dit sous la migration
+ *  n° 50 (`remede_de_la_sortie_reportee`, le filet de la validation), appliquée par l'outil le 14/12/2026 sur l'accord du cabinet
+ *  (SORTIE-MSG-migration (A), 319 ; supabase/schema/20261214145638_remede_de_la_sortie_reportee.sql) : LEVÉ le même jour, pour que
+ *  l'écran et la base changent de remède ensemble (remedeDeLaSortieReportee.test.ts le confronte à son rangement dans l'export).
+ *  Son retour le baisse d'abord ; `sortieReporteeEncoreEcriteSelon` garde les deux remèdes, que les tests jouent. */
+export const REMEDE_DE_LA_SORTIE_REPORTEE_PREVU = true
 
 /** La sortie reportée à un jour à venir, son écriture d'hier encore au brouillon (datée de `dateEcrite`, la plus ancienne de ses
  *  lignes) : `ecrire_sortie_d_immobilisation` ne la réécrit pas avant le jour de la sortie, et la validation de l'exercice où elle
- *  est datée se refuse (le filet de la préparée n° 33). Le remède : `adouci` (la préparée n° 50), la ramener à une date passée pour
+ *  est datée se refuse (le filet de la préparée n° 33). Le remède : `adouci` (la n° 50, 319), la ramener à une date passée pour
  *  la réécrire, ou la retirer puis la ressaisir ; sinon, celui d'hier, la retirer puis la ressaisir. Sans valeur par défaut. */
 export const sortieReporteeEncoreEcriteSelon = (adouci: boolean, dateSortie: string, dateEcrite: string) =>
   `La sortie, reportée au ${formatDate(dateSortie)}, garde son écriture datée du ${formatDate(dateEcrite)}, qui ne se réécrit pas `

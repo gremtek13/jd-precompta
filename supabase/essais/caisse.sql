@@ -170,7 +170,9 @@
 -- d'avant elle, que la signature ne lit pas : sans lui, 289b seul en faute, sur la réplique seulement). Deux mutations de
 -- `poser_compte_bancaire` mordent : le dossier jugé à l'insertion seulement (72g, 218j) ; le changement de compte admis (72h).
 --
--- ÉTENDU LE 14/12/2026 (CAISSE-NUM (A) : la préparée 49, `numero_de_la_facture_tu_au_client`, PAS APPLIQUÉE). Les contrôles
+-- ÉTENDU LE 14/12/2026 (CAISSE-NUM (A) : la n° 49, `numero_de_la_facture_tu_au_client`, appliquée par l'outil le même jour,
+-- en production depuis (318) : supabase/schema/20261214145507_numero_de_la_facture_tu_au_client.sql ; son retour :
+-- supabase/preparees/retour/). Les contrôles
 -- 290 à 290e, sur B10 (basculé, exonéré, l'accès « Caisse » du client d'essai sans « Ventes ») : l'exemplaire de sa facture
 -- source, réinséré par le super-administrateur ; le client sans « Ventes » qui le paie en espèces lit le refus n° 5 SANS le
 -- numéro de la facture, au même rang (avant la date) ; le chef, et le même client muni de « Ventes » (le temps du contrôle),
