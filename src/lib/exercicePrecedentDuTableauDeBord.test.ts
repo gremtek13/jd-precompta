@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeDesRelevesPrecedents, relevesPrecedentsManquants } from './exercicePrecedentDuTableauDeBord'
+import { anneeDesCotisationsReclamees, badgeDesRelevesPrecedents, relevesPrecedentsManquants } from './exercicePrecedentDuTableauDeBord'
 
 // VUE-Q2 (A) : le tableau de bord réclame l'exercice précédent comme la Vue d'ensemble (ni clos, ni validé), sous un badge à
 // part. Données FICTIVES.
@@ -34,5 +34,17 @@ describe('relevesPrecedentsManquants', () => {
   it('le badge nomme l’année réclamée, à part de l’année en cours', () => {
     expect(badgeDesRelevesPrecedents({ annee: 2026, manquants: 1 })).toBe('1 relevé 2026 manquant')
     expect(badgeDesRelevesPrecedents({ annee: 2026, manquants: 3 })).toBe('3 relevés 2026 manquants')
+  })
+})
+
+// COTIS-1ERJANV-Q1 (B), 14/12/2026 : les cotisations de l'exercice précédent tant qu'il se réclame, puis celles de l'année en cours.
+describe('l’année dont les cotisations se réclament', () => {
+  it('l’exercice précédent tant qu’il n’est ni clos ni validé ; l’année en cours ensuite', () => {
+    expect(anneeDesCotisationsReclamees(2027, [], [], null)).toBe(2026)
+    expect(anneeDesCotisationsReclamees(2027, [2026], [], null)).toBe(2027)
+    expect(anneeDesCotisationsReclamees(2027, [], [2026], null)).toBe(2027)
+  })
+  it('un exercice antérieur à la première année tenue ne se réclame pas', () => {
+    expect(anneeDesCotisationsReclamees(2027, [], [], 2027)).toBe(2027)
   })
 })

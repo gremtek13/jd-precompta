@@ -905,34 +905,50 @@ describe('DossiersList — une ligne des priorités mène là où sa phrase se r
   })
 })
 
-// AU 1ER JANVIER, LES COTISATIONS DE L'ANNÉE QUI COMMENCE (constat de la relecture du 12/12/2026, RAPPORTÉ au cabinet, aucune règle
-// écrite ne tranchant) : la lecture ne prend que les échéances du 1er janvier de l'année chargée, et l'échéancier de l'année n'est
-// pas encore saisi — chaque dossier passe « À examiner » sous « cotisations 2027 absentes », relevés et pièces à jour. Ce test GARDE
-// le constat : il changera avec la décision du cabinet. Le faux client n'applique pas le filtre de date : le jeu d'essai est ce que la
-// base rendrait.
-describe('DossiersList — le 2 janvier, l’échéancier de l’année pas encore saisi (constat rapporté)', () => {
+// AU 1ER JANVIER, LES COTISATIONS DE L'ANNÉE QUI COMMENCE (COTIS-1ERJANV-Q1 (B), réponse du cabinet du 14/12/2026 ; le constat de la
+// relecture du 12/12/2026 : chaque dossier passait « À examiner » sous « cotisations 2027 absentes »). La borne des relevés : tant que
+// 2026 n'est pas clos, ses cotisations se réclament ; une fois clos, celles de 2027. Le faux client n'applique pas le filtre de date :
+// le jeu d'essai est ce que la base rendrait sous `echeance >= 2026-01-01`.
+describe('DossiersList — le 2 janvier, les cotisations de l’exercice encore ouvert (COTIS-1ERJANV-Q1)', () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(new Date(2027, 0, 2, 10, 0))
   })
   afterEach(() => { vi.useRealTimers() })
 
-  it('tous les dossiers, à jour en 2026, passent « À examiner » sous « cotisations 2027 absentes »', async () => {
+  function jeu() {
     faux.parTable.dossiers = [dossier('alpha', 'Alpha Santé'), dossier('bravo', 'Bravo Cabinet')]
     faux.parTable.pieces = []
     faux.parTable.lignes_bancaires = ['alpha', 'bravo'].flatMap((d) => Array.from({ length: 12 }, (_, i) => ({
       dossier_id: d, date: `2026-${String(i + 1).padStart(2, '0')}-05`,
     })))
-    // L'échéancier de 2026 seul, tel que la base le rendrait sous `echeance >= 2027-01-01` : rien.
-    const echeances2026 = ['alpha', 'bravo'].map((d) => ({ dossier_id: d, echeance: '2026-12-05' }))
-    faux.parTable.cotisations_declarees = echeances2026.filter((c) => c.echeance >= '2027-01-01')
+    faux.parTable.cotisations_declarees = ['alpha', 'bravo'].map((d) => ({ dossier_id: d, echeance: '2026-12-05' }))
     faux.parTable.exercices_clotures = []
     faux.parTable.exercices_valides = []
+  }
+
+  it('2026 encore ouvert : ses cotisations se réclament, et les dossiers à jour en 2026 restent à jour', async () => {
+    jeu()
     await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
-    expect(valeurTuile('À examiner')).toBe('2')
-    expect(valeurTuile('À jour')).toBe('0')
-    expect(screen.getAllByText('cotisations 2027 absentes')).toHaveLength(2)
-    // Les relevés de 2026, eux, ne se réclament pas : douze mois reçus.
+    expect(valeurTuile('À examiner')).toBe('0')
+    expect(valeurTuile('À jour')).toBe('2')
+    expect(screen.queryByText(/cotisations 202[67] absentes/)).toBeNull()
     expect(screen.queryByText(/relevés? 2026 manquants?/)).toBeNull()
+  })
+
+  it('2026 clos pour un dossier : ses cotisations de 2027 se réclament, à lui seul', async () => {
+    jeu()
+    faux.parTable.exercices_clotures = [{ dossier_id: 'alpha', annee: 2026 }]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(valeurTuile('À examiner')).toBe('1')
+    expect(screen.getAllByText('cotisations 2027 absentes')).toHaveLength(1)
+  })
+
+  it('2026 encore ouvert sans échéance de 2026 : « cotisations 2026 absentes »', async () => {
+    jeu()
+    faux.parTable.cotisations_declarees = [{ dossier_id: 'alpha', echeance: '2026-12-05' }]
+    await act(async () => { render(<MemoryRouter><DossiersList /></MemoryRouter>) })
+    expect(valeurTuile('À examiner')).toBe('1')
+    expect(screen.getAllByText('cotisations 2026 absentes')).toHaveLength(1)
   })
 })
