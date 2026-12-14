@@ -64,6 +64,8 @@ import { JOURNAL_DES_EXPORTS_PREVU, TABLES_DU_JOURNAL_DES_EXPORTS } from './jour
 import { REMPLACEMENT_DES_JOURNEES_PREVU, TABLES_DES_REMPLACEMENTS_ASSURANCE_MALADIE } from './remplacementDesJourneesAssuranceMaladie'
 import { CONSOMMATION_TENUE_PAR_LA_FONCTION, TABLES_DES_CONSOMMATIONS } from './consommationDeLAssistant'
 import { SAUVEGARDES_TELECHARGEES_PREVUES, TABLES_DES_SAUVEGARDES_TELECHARGEES } from './sauvegardesTelechargees'
+import { ENVOIS_RESERVES_EN_BASE, TABLES_DES_ENVOIS_DU_JOUR } from './envoisReserves'
+import { PAGES_LUES_A_LA_RECEPTION_EN_BASE, TABLES_DES_PAGES_DU_JOUR } from './pagesLuesALaReception'
 import { accorderLeGroupe } from './pluriel'
 
 /** Une relation de clé étrangère, telle que Postgres la déclare. */
@@ -347,6 +349,27 @@ export function auPlanDesConsommations(table: string, tenue: boolean): boolean {
 /** Une table au plan, côté sauvegardes téléchargées : toutes, sauf la sienne tant que sa migration n'est pas en base. */
 export function auPlanDesSauvegardesTelechargees(table: string, prevues: boolean): boolean {
   return prevues || !(TABLES_DES_SAUVEGARDES_TELECHARGEES as readonly string[]).includes(table)
+}
+
+// LES DEUX COMPTEURS DU JOUR DES FONCTIONS (MAIL-PLAFOND-Q1, la préparée 51 `envois_reserves_et_issue_inconnue` ; EXTRACT-PAGES-Q1,
+// la préparée 53 `pages_lues_a_la_reception`, supabase/preparees/) : les e-mails de send-email et les pages qu'extract-piece lit pour
+// la réception, par dossier et par jour de Paris, écrits sous la clé du service seule, sans policy ni droit d'API — comme les deux
+// journaux d'extract-piece et de receive-email (282), HORS de l'export d'un dossier (`acces: 'cabinet'`, que la restauration saute) :
+// un dossier restauré repart sans compteur, ce qui ne rend à personne plus que le plafond d'un jour. Chacun sous le drapeau de sa
+// migration (`ENVOIS_RESERVES_EN_BASE`, src/lib/envoisReserves.ts ; `PAGES_LUES_A_LA_RECEPTION_EN_BASE`,
+// src/lib/pagesLuesALaReception.ts), BAISSÉ : la production n'a pas les tables, et les lire ferait échouer toute sauvegarde. Leur
+// relation (le dossier, en cascade), leur rang (juste après les deux journaux de 282), leur clé (le dossier et le jour), aucune vague.
+// restauration.sql les met au plan de l'essai quand elles sont en base ; sauvegardeCompteursDuJour.test.ts éprouve le plan prévu et
+// le plan du jour.
+
+/** Une table au plan, côté envois du jour : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesEnvoisDuJour(table: string, enBase: boolean): boolean {
+  return enBase || !(TABLES_DES_ENVOIS_DU_JOUR as readonly string[]).includes(table)
+}
+
+/** Une table au plan, côté pages lues à la réception : toutes, sauf la sienne tant que sa migration n'est pas en base. */
+export function auPlanDesPagesDuJour(table: string, enBase: boolean): boolean {
+  return enBase || !(TABLES_DES_PAGES_DU_JOUR as readonly string[]).includes(table)
 }
 
 // LE FACTURÉ À L'ASSURANCE MALADIE (conception 59, BOR3 ; migration `factures_assurance_maladie`, préparée le 19/11/2026, en
@@ -953,6 +976,8 @@ export function auPlanAujourdHui(table: string): boolean {
     && auPlanDesRemplacementsAssuranceMaladie(table, REMPLACEMENT_DES_JOURNEES_PREVU)
     && auPlanDesConsommations(table, CONSOMMATION_TENUE_PAR_LA_FONCTION)
     && auPlanDesSauvegardesTelechargees(table, SAUVEGARDES_TELECHARGEES_PREVUES)
+    && auPlanDesEnvoisDuJour(table, ENVOIS_RESERVES_EN_BASE)
+    && auPlanDesPagesDuJour(table, PAGES_LUES_A_LA_RECEPTION_EN_BASE)
     && auPlanDesSaisies2035(table, SAISIES_2035_EN_BASE)
     && auPlanDesFacturesImportees(table, FACTURES_IMPORTEES_PREVUES)
     && auPlanDeLaNumerotationContinue(table, NUMEROTATION_CONTINUE_PREVUE)
@@ -1208,6 +1233,9 @@ export const RELATIONS_PREVUES: readonly Relation[] = [
   { enfant: 'sauvegardes_telechargees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   // Les réservations des pièces jointes reçues (EDGE-Q2, en production depuis le 03/12/2026, 282) : elles partent avec leur dossier.
   { enfant: 'receptions_reservees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  // Les deux compteurs du jour (MAIL-PLAFOND-Q1, préparée 51 ; EXTRACT-PAGES-Q1, préparée 53) : ils partent avec leur dossier.
+  { enfant: 'envois_du_jour', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
+  { enfant: 'pages_du_jour', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'exercices', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'imports_factures', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
   { enfant: 'factures_importees', parent: 'dossiers', colonne: 'dossier_id', aLaSuppression: 'cascade' },
@@ -1630,6 +1658,10 @@ export const ORDRE_RESTAURATION_PREVU: readonly string[] = [
   // clé du service seule, sans policy ni droit d'API — hors de l'export d'un dossier, que la restauration saute.
   'lectures_directes_d_extract_piece',
   'receptions_reservees',
+  // Les deux compteurs du jour (MAIL-PLAFOND-Q1, préparée 51 ; EXTRACT-PAGES-Q1, préparée 53) : écrits sous la clé du service seule,
+  // hors de l'export d'un dossier, que la restauration saute ; juste après les deux journaux de 282, une place qu'aucun voisin ne fixe.
+  'envois_du_jour',
+  'pages_du_jour',
   'connexions_bancaires',
   'connexions_plateformes',
   // Le journal de consommation de l'assistant (ASSIST-Q1) : une table du cabinet, après ses deux parents (le cabinet et le
@@ -2077,6 +2109,8 @@ export const CLES_PRIMAIRES_PREVUES: Readonly<Record<string, readonly string[]>>
   originaux_liberes: ['chemin'],
   lectures_directes_d_extract_piece: ['compte', 'jour'],
   receptions_reservees: ['empreinte'],
+  envois_du_jour: ['dossier_id', 'jour'],
+  pages_du_jour: ['dossier_id', 'jour'],
   options_des_cabinets: ['cabinet_id', 'module'],
   plan_comptable_cabinet: ['cabinet_id', 'role'],
   pieces_hors_de_france_taux: ['fiche_id', 'code_tva', 'taux'],
@@ -2261,6 +2295,9 @@ export const CHEMINS_DOSSIER_PREVUS: Readonly<Record<string, CheminDossier>> = {
   // Les journaux d'extract-piece et de receive-email (EDGE-Q1, EDGE-Q2) : aucune session ne les lit, rien ne s'en restaure.
   lectures_directes_d_extract_piece: { acces: 'cabinet' },
   receptions_reservees: { acces: 'cabinet' },
+  // Les deux compteurs du jour (préparées 51 et 53) : aucune session ne les lit, rien ne s'en restaure.
+  envois_du_jour: { acces: 'cabinet' },
+  pages_du_jour: { acces: 'cabinet' },
 
   categories: { acces: 'partage' },
   natures_immobilisation: { acces: 'partage' },

@@ -51,6 +51,8 @@ import { TABLES_DES_VEHICULES_AU_REEL, VEHICULES_AU_REEL_PREVUS } from './vehicu
 import { DEDUCTIONS_DU_MEDECIN_PREVUES, TABLES_DES_DEDUCTIONS_DU_MEDECIN } from './deductionsDuMedecinEnBase'
 import { CATEGORIES_COUVERTES_PREVUES, TABLES_DES_CATEGORIES_COUVERTES } from './categoriesCouvertesEnBase'
 import { NATURES_ET_SEUILS_PROPRES_PREVUS, TABLES_DES_NATURES_ET_SEUILS_PROPRES } from './franchiseParNature'
+import { ENVOIS_RESERVES_EN_BASE, TABLES_DES_ENVOIS_DU_JOUR } from './envoisReserves'
+import { PAGES_LUES_A_LA_RECEPTION_EN_BASE, TABLES_DES_PAGES_DU_JOUR } from './pagesLuesALaReception'
 import {
   CHEMINS_DOSSIER,
   CHEMINS_DOSSIER_PREVUS,
@@ -1251,6 +1253,36 @@ function blocDesJournauxDesFonctions(texte: string): BlocDesArticles {
 /** Le plan que le script joue quand les deux journaux existent : leurs tables après `comptes_courants_associes`. */
 const avecLesJournauxDesFonctions = avecLesArticles
 
+// LES DEUX COMPTEURS DU JOUR (MAIL-PLAFOND-Q1, préparée 51 ; EXTRACT-PAGES-Q1, préparée 53) : deux blocs à part, joués après celui des
+// deux journaux et avant celui des options, les pages lues d'abord, puis les envois, chacun ancré sur `receptions_reservees` : la
+// table du second passe devant celle du premier, et chaque migration se colle sans l'autre ; leur chemin de cabinet ; aucune vague.
+const MARQUE_DES_PAGES_DU_JOUR = '-- ══ Les pages lues à la réception (EXTRACT-PAGES-Q1, préparée 53) ══'
+const MARQUE_DES_ENVOIS_DU_JOUR = '-- ══ Les envois du jour (MAIL-PLAFOND-Q1, préparée 51) ══'
+
+function blocDUnCompteurDuJour(texte: string, marque: string, table: string): BlocDesArticles {
+  const debut = texte.indexOf(marque)
+  const corps = debut < 0 ? '' : texte.slice(debut, texte.indexOf('end $$;', debut))
+  const chemins: PlanDeLEssai['chemins'] = {}
+  for (const m of corps.matchAll(/\('(\w+)','(\w+)',(?:null|'(\w+)'),(?:null|'(\w+)')\)/g)) {
+    chemins[m[1]] = { acces: m[2], parent: m[3] ?? null, colonne: m[4] ?? null }
+  }
+  const tables = [...corps.matchAll(/values \(v_rang \+ (\d+), '(\w+)'\)/g)].sort((a, b) => Number(a[1]) - Number(b[1])).map((m) => m[2])
+  return {
+    ancre: /where o\.table_nom = '(\w+)';/.exec(corps)?.[1] ?? null,
+    tables,
+    chemins,
+    recule: tables.length > 0 && corps.includes(`set rang = -(rang + ${tables.length}) where rang > v_rang;`)
+      && corps.includes('set rang = -rang where rang < 0;'),
+    conditionne: corps.includes(`if to_regclass('public.${table}') is not null then`),
+  }
+}
+
+const blocDesPagesDuJour = (texte: string) => blocDUnCompteurDuJour(texte, MARQUE_DES_PAGES_DU_JOUR, 'pages_du_jour')
+const blocDesEnvoisDuJour = (texte: string) => blocDUnCompteurDuJour(texte, MARQUE_DES_ENVOIS_DU_JOUR, 'envois_du_jour')
+
+/** Le plan que le script joue quand un compteur du jour existe : sa table juste après `receptions_reservees`. */
+const avecUnCompteurDuJour = avecLesArticles
+
 // LES SORTIES DU REGISTRE (conception 63, migration `sorties_d_immobilisations`, préparée) : un bloc à part, joué après celui
 // des deux journaux et avant celui des options, met leur table juste après `immobilisations` ; son chemin ; aucune vague.
 const MARQUE_DES_SORTIES_D_IMMOBILISATIONS = '-- ══ Les sorties du registre (conception 63, SORTIE1) ══'
@@ -1450,13 +1482,13 @@ const avecLesAchatsDuClient = avecLesArticles
 /** Le plan que le script joue avec les tables des huit blocs, dans l'ordre où il les joue : les articles, les adresses
  *  de réception, les contacts, les paramètres de facturation, le journal des désignations, la caisse, la trace des droits,
  *  les devis. */
-const avecLesBlocsSansLesVehicules = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLeJournalDesExports(avecLesSortiesDImmobilisations(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
+const avecLesBlocsSansLesVehicules = (texte: string): PlanDeLEssai => avecLesOptionsDesCabinets(avecLeJournalDesExports(avecLesSortiesDImmobilisations(avecUnCompteurDuJour(avecUnCompteurDuJour(avecLesJournauxDesFonctions(avecLesSauvegardesTelechargees(avecLesConsommations(avecLesRemplacementsAssuranceMaladie(avecLesCodesDesClients(avecLesReglagesDExport(avecLaContrePassation(avecLesEcrituresLibres(avecLAssociationAssuranceMaladie(avecLeFactureAssuranceMaladie(avecLesPaiementsAssuranceMaladie(avecLaHausse(avecLesExercices(avecLInventaire(avecLInventaire(avecLInventaire(avecLesStocks(avecLAffectation(avecLesSaisies2035E(avecLesDocumentsEtDemandes(avecLesAchatsDuClient(avecLesNotesDeFrais(avecLaCaisse(avecLesHonorairesDeposes(avecLesHonorairesFactures(avecLesLettresDeMission(avecLeModeleDuCabinet(avecLesOriginauxLiberes(avecLesCopiesDesFichiers(avecLesComptesBancaires(avecLaPieceDUneReprise(avecLaNumerotation(avecLesFacturesReprises(avecLesParametresDesCotisations(avecLesSaisies2035(
   avecLesPrevisionsPubliees(avecLesSituations(avecLesDevis(avecLesOuverturesAttestees(avecLesAdressesRetirees(avecLaTrace(avecLaCaisse(avecLeJournal(avecLesParametres(avecLesContacts(avecLesAdresses(avecLesArticles(planDeLEssai(texte),
     blocDesArticles(texte)), blocDesAdresses(texte)), blocDesContacts(texte)), blocDesParametres(texte)), blocDuJournal(texte)),
   blocDeLaCaisse(texte)), blocDeLaTrace(texte)), blocDesAdressesRetirees(texte)), blocDesOuverturesAttestees(texte)), blocDesDevis(texte)), blocDesSituations(texte)), blocDesPrevisionsPubliees(texte)), blocDesSaisies2035(texte)),
   blocDesParametresDesCotisations(texte)), blocDesFacturesReprises(texte)), blocDeLaNumerotation(texte)), blocDeLaPieceDUneReprise(texte)), blocDesComptesBancaires(texte)), blocDesCopiesDesFichiers(texte)), blocDesOriginauxLiberes(texte)), blocDuModeleDuCabinet(texte)), blocDesLettresDeMission(texte)), blocDesHonorairesFactures(texte)), blocDesHonorairesDeposes(texte)), blocDuDepart(texte)), blocDesNotesDeFrais(texte)), blocDesAchatsDuClient(texte)), blocDesDocumentsEtDemandes(texte)), blocDesSaisies2035E(texte)), blocDeLAffectation(texte)), blocDesStocks(texte)), blocDeLInventaire(texte)), blocDesProvisions(texte)), blocDesDeclarations(texte)), blocDesExercices(texte)), blocDeLaHausse(texte)),
   blocDesPaiementsAssuranceMaladie(texte)), blocDuFactureAssuranceMaladie(texte)), blocDeLAssociationAssuranceMaladie(texte)),
-  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesSortiesDImmobilisations(texte)), blocDuJournalDesExports(texte)), blocDesOptionsDesCabinets(texte))
+  blocDesEcrituresLibres(texte)), blocDeLaContrePassation(texte)), blocDesReglagesDExport(texte)), blocDesCodesDesClients(texte)), blocDesRemplacementsAssuranceMaladie(texte)), blocDesConsommations(texte)), blocDesSauvegardesTelechargees(texte)), blocDesJournauxDesFonctions(texte)), blocDesPagesDuJour(texte)), blocDesEnvoisDuJour(texte)), blocDesSortiesDImmobilisations(texte)), blocDuJournalDesExports(texte)), blocDesOptionsDesCabinets(texte))
 
 // LES VÉHICULES AUX FRAIS RÉELS (conception 65, la préparée 28) : un bloc à part, autonome, met leur table juste AVANT
 // `lignes_bancaires`, cette table et les suivantes reculant d'un rang ; son chemin direct ; aucune vague. Ancré devant une table
@@ -1723,9 +1755,13 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     ? avecLesSauvegardesTelechargees(avecLesConsommationsDuJour, sauvegardesTelechargees) : avecLesConsommationsDuJour
   const journauxDesFonctions = blocDesJournauxDesFonctions(texteDeLEssai)
   const avecLesJournauxDuJour = avecLesJournauxDesFonctions(avecLesSauvegardesDuJour, journauxDesFonctions)
+  const pagesDuJour = blocDesPagesDuJour(texteDeLEssai)
+  const avecLesPagesDuJour = PAGES_LUES_A_LA_RECEPTION_EN_BASE ? avecUnCompteurDuJour(avecLesJournauxDuJour, pagesDuJour) : avecLesJournauxDuJour
+  const envoisDuJour = blocDesEnvoisDuJour(texteDeLEssai)
+  const avecLesCompteursDuJour = ENVOIS_RESERVES_EN_BASE ? avecUnCompteurDuJour(avecLesPagesDuJour, envoisDuJour) : avecLesPagesDuJour
   const sortiesDImmobilisations = blocDesSortiesDImmobilisations(texteDeLEssai)
   const avecLesSortiesDuJour = SORTIE_D_IMMOBILISATION_PREVUE
-    ? avecLesSortiesDImmobilisations(avecLesJournauxDuJour, sortiesDImmobilisations) : avecLesJournauxDuJour
+    ? avecLesSortiesDImmobilisations(avecLesCompteursDuJour, sortiesDImmobilisations) : avecLesCompteursDuJour
   const journalDesExports = blocDuJournalDesExports(texteDeLEssai)
   const avecLeJournalDesExportsDuJour = JOURNAL_DES_EXPORTS_PREVU
     ? avecLeJournalDesExports(avecLesSortiesDuJour, journalDesExports) : avecLesSortiesDuJour
@@ -1885,6 +1921,46 @@ describe('l’essai de restauration rejoue le plan du code', () => {
     expect(texteDeLEssai.indexOf(MARQUE_DES_JOURNAUX_DES_FONCTIONS)).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
     const sansLeBloc = texteDeLEssai.replace("if to_regclass('public.receptions_reservees') is not null then", 'if false then')
     expect(blocDesJournauxDesFonctions(sansLeBloc).conditionne).toBe(false)
+  })
+
+  it('les deux blocs des compteurs du jour : chacun sa table, ancré sur `receptions_reservees`, conditionné, son chemin de cabinet, les pages puis les envois, après les deux journaux et avant les options (préparées 51 et 53)', () => {
+    expect(pagesDuJour).toEqual({
+      ancre: 'receptions_reservees', tables: [...TABLES_DES_PAGES_DU_JOUR], recule: true, conditionne: true,
+      chemins: { pages_du_jour: { acces: 'cabinet', parent: null, colonne: null } },
+    })
+    expect(envoisDuJour).toEqual({
+      ancre: 'receptions_reservees', tables: [...TABLES_DES_ENVOIS_DU_JOUR], recule: true, conditionne: true,
+      chemins: { envois_du_jour: { acces: 'cabinet', parent: null, colonne: null } },
+    })
+    const rang = ORDRE_RESTAURATION_PREVU.indexOf('receptions_reservees')
+    expect(ORDRE_RESTAURATION_PREVU.slice(rang + 1, rang + 3)).toEqual(['envois_du_jour', 'pages_du_jour'])
+    const pages = texteDeLEssai.indexOf(MARQUE_DES_PAGES_DU_JOUR)
+    const envois = texteDeLEssai.indexOf(MARQUE_DES_ENVOIS_DU_JOUR)
+    expect(pages).toBeGreaterThan(texteDeLEssai.indexOf(MARQUE_DES_JOURNAUX_DES_FONCTIONS))
+    expect(envois).toBeGreaterThan(pages)
+    expect(envois).toBeLessThan(texteDeLEssai.indexOf(MARQUE_DES_OPTIONS_DES_CABINETS))
+    expect(envois).toBeLessThan(indiceSql(texteDeLEssai, "execute format('create table essai_restauration.%I (like public.%I"))
+    // Chacune se colle sans l'autre : le plan de l'essai rend la place du code avec l'une, l'autre, les deux ou aucune.
+    const base = avecLesJournauxDesFonctions(planDeLEssai(texteDeLEssai), journauxDesFonctions)
+    const rangs = (plan: PlanDeLEssai) => {
+      const o = plan.ordre.map((x) => x.table)
+      return o.slice(o.indexOf('receptions_reservees'), o.indexOf('receptions_reservees') + 3)
+    }
+    expect(rangs(avecUnCompteurDuJour(avecUnCompteurDuJour(base, pagesDuJour), envoisDuJour)))
+      .toEqual(['receptions_reservees', 'envois_du_jour', 'pages_du_jour'])
+    expect(rangs(avecUnCompteurDuJour(base, pagesDuJour)).slice(0, 2)).toEqual(['receptions_reservees', 'pages_du_jour'])
+    expect(rangs(avecUnCompteurDuJour(base, envoisDuJour)).slice(0, 2)).toEqual(['receptions_reservees', 'envois_du_jour'])
+    expect(courant.ordre.some((o) => o.table === 'envois_du_jour')).toBe(ENVOIS_RESERVES_EN_BASE)
+    expect(courant.ordre.some((o) => o.table === 'pages_du_jour')).toBe(PAGES_LUES_A_LA_RECEPTION_EN_BASE)
+    for (const table of ['pages_du_jour', 'envois_du_jour']) {
+      const sansLeBloc = texteDeLEssai.replace(`if to_regclass('public.${table}') is not null then`, 'if false then')
+      const bloc = table === 'pages_du_jour' ? blocDesPagesDuJour(sansLeBloc) : blocDesEnvoisDuJour(sansLeBloc)
+      expect(bloc.conditionne, table).toBe(false)
+      const debut = texteDeLEssai.indexOf(table === 'pages_du_jour' ? MARQUE_DES_PAGES_DU_JOUR : MARQUE_DES_ENVOIS_DU_JOUR)
+      const oublie = texteDeLEssai.slice(0, debut) + texteDeLEssai.slice(texteDeLEssai.indexOf('end $$;', debut) + 'end $$;'.length)
+      expect(ecartsAuCode(avecLesBlocs(oublie), ORDRE_RESTAURATION_PREVU, CHEMINS_DOSSIER_PREVUS,
+        TABLES_AUTO_REFERENCEES_PAR_VAGUES_PREVUES).join('\n'), table).toContain(table)
+    }
   })
 
   it('le bloc de l’association des paiements de l’assurance maladie : sa table, après `lignes_bancaires`, conditionné, son chemin, joué après le facturé et avant les options (NOE5, NOE8)', () => {
@@ -2560,6 +2636,8 @@ describe('l’essai de restauration rejoue le plan du code', () => {
       && !(TABLES_DES_CONSOMMATIONS as readonly string[]).includes(t)
       && !(TABLES_DES_SAUVEGARDES_TELECHARGEES as readonly string[]).includes(t)
       && !['lectures_directes_d_extract_piece', 'receptions_reservees'].includes(t)
+      && !(TABLES_DES_PAGES_DU_JOUR as readonly string[]).includes(t)
+      && !(TABLES_DES_ENVOIS_DU_JOUR as readonly string[]).includes(t)
       && !(TABLES_DES_SORTIES_D_IMMOBILISATIONS as readonly string[]).includes(t)
       && !(TABLES_DU_JOURNAL_DES_EXPORTS as readonly string[]).includes(t)
       && !(TABLES_DES_VEHICULES_AU_REEL as readonly string[]).includes(t)
