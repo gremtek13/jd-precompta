@@ -14,7 +14,7 @@ import {
 import {
   cotisationsComptees, ecritureDeLaCotisation, refusMontantsDuPaiementPersonnel, refusRapprochementCotisation,
 } from './cotisationRapprochee'
-import { calculerDeclaration2035, partAutresImpotsDesCotisations, POSTE_AUTRES_IMPOTS, POSTE_COTISATIONS } from './declaration2035'
+import { calculerDeclaration2035, partAutresImpotsDesCotisations, POSTE_AUTRES_IMPOTS, POSTE_COTISATIONS, POSTE_CSG_DEDUCTIBLE } from './declaration2035'
 import { modeleDuDossier } from './engagement'
 import { jugerLaModification, partReunie, saisieDe, valeursReunies, type ContexteDesGestes } from './gestesDesEcheances'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, planDeLaReponse, rolesLusAuPlan, type PlanComptable } from './planComptable'
@@ -341,8 +341,10 @@ describe('drapeau levé : la 2035, la concordance, le FEC, la situation', () => 
     const hier = situation()
     lever()
     const aujourdhui = situation()
-    expect(hier.totauxParPoste).toEqual([[POSTE_COTISATIONS, -500]])
-    expect(aujourdhui.totauxParPoste.sort()).toEqual([[POSTE_AUTRES_IMPOTS, -20], [POSTE_COTISATIONS, -480]].sort())
+    // La CSG-CRDS de l'échéance (60 €) sort des cotisations, et sa part déductible seule (60 × 6,8 / 9,7 = 42,06 €) entre en
+    // « CSG déductible », comme dans la 2035 (COTIS-CSG-Q1 (A)) : 500 − 60 = 440, puis 440 − 20 = 420 avec la part.
+    expect(hier.totauxParPoste.sort()).toEqual([[POSTE_CSG_DEDUCTIBLE, -42.06], [POSTE_COTISATIONS, -440]].sort())
+    expect(aujourdhui.totauxParPoste.sort()).toEqual([[POSTE_AUTRES_IMPOTS, -20], [POSTE_COTISATIONS, -420], [POSTE_CSG_DEDUCTIBLE, -42.06]].sort())
     expect(aujourdhui.resultat).toBe(hier.resultat)
   })
 })

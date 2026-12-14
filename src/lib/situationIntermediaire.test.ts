@@ -8,7 +8,7 @@ import { cotisationsComptees } from './cotisationRapprochee'
 import { encaissementVendu, factureVendue, ligneVendue, ventesFactureesVides } from '../test/ventesFacturees'
 import { SANS_ACOMPTE, ventesFacturees, type FactureVendue } from './ventesFacturees'
 import type { LigneDeFacture } from './encaissementsFactures'
-import { POSTE_VENTES_FACTUREES, type EcrituresDesVentesDeLa2035 } from './declaration2035'
+import { partCsgNonDeductible, partCsgNonDeductibleDeLaPeriode, POSTE_CSG_DEDUCTIBLE, POSTE_VENTES_FACTUREES, type EcrituresDesVentesDeLa2035 } from './declaration2035'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
 import { fraisDesMouvements } from './ecrituresVentesFacturees'
 import type { MouvementDesEcritures, SourcesDesEcrituresDeVente } from './ecrituresVentesFactureesEcran'
@@ -143,6 +143,48 @@ describe('calculerSituationIntermediaire', () => {
     const s = calculerSituationIntermediaire([], [], [], cotisationsComptees(cotisations, [], 'tresorerie'), '2026-01-01', '2026-06-30', true, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, SANS_BASCULE, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
     expect(s.totauxParPoste.find(([p]) => p === 'Cotisations sociales personnelles')?.[1]).toBe(300)
     expect(s.resultat).toBe(300)
+  })
+
+  // COTIS-CSG-Q1 (A), réponse du cabinet du 14/12/2026 : comme la 2035, la CSG-CRDS sort des cotisations et sa part DÉDUCTIBLE
+  // seule (6,8 points sur 9,7 ; CGI, art. 154 quinquies, I ; notice 2035, ligne 14) entre en « CSG déductible ». Données
+  // fictives : deux échéances de 1 000 € (CSG-CRDS 194 € et 97 €), une de 300 € sans CSG-CRDS saisie.
+  describe('la CSG-CRDS, comme la 2035 (COTIS-CSG-Q1)', () => {
+    const cotisations = [
+      { id: 'm', dossier_id: 'd1', echeance: '2026-03-15', montant_appele: 1000, montant_verse: null, montant_csg_crds: 194 },
+      { id: 's', dossier_id: 'd1', echeance: '2026-09-15', montant_appele: 1000, montant_verse: null, montant_csg_crds: 97 },
+      { id: 'n', dossier_id: 'd1', echeance: '2026-05-15', montant_appele: 300, montant_verse: null, montant_csg_crds: null },
+    ] as CotisationDeclaree[]
+    const comptees = cotisationsComptees(cotisations, [], 'tresorerie')
+    const situation = (fin: string) => calculerSituationIntermediaire([], [], [], comptees, '2026-01-01', fin, true, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, SANS_BASCULE, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
+    const poste = (s: ReturnType<typeof situation>, nom: string) => s.totauxParPoste.find(([p]) => p === nom)?.[1]
+
+    it('au 30 juin : 1 000 − 194 + 300 aux cotisations, 194 × 6,8 / 9,7 = 136 en CSG déductible, la part non déductible hors du résultat', () => {
+      const s = situation('2026-06-30')
+      expect(poste(s, 'Cotisations sociales personnelles')).toBe(-1106)
+      expect(poste(s, POSTE_CSG_DEDUCTIBLE)).toBe(-136)
+      // Hier : −1 300, toute la CSG-CRDS déduite. Aujourd'hui −1 242 : les 58 € non déductibles (194 − 136) n'en sortent plus.
+      expect(s.resultat).toBe(-1242)
+    })
+
+    it('sur l’année entière : la part déductible de la 2035 au centime (291 × 6,8 / 9,7 = 204)', () => {
+      const s = situation('2026-12-31')
+      const de2035 = partCsgNonDeductible(comptees, 2026)
+      expect(de2035?.csgDeductible).toBe(204)
+      expect(poste(s, POSTE_CSG_DEDUCTIBLE)).toBe(-de2035!.csgDeductible)
+      expect(poste(s, 'Cotisations sociales personnelles')).toBe(-(2300 - 291))
+      expect(s.resultat).toBe(-(2300 - 291 + 204))
+    })
+
+    it('sans CSG-CRDS saisie, l’échéance reste entière aux cotisations et aucune ligne de CSG ne paraît', () => {
+      const seule = calculerSituationIntermediaire([], [], [], cotisationsComptees([cotisations[2]], [], 'tresorerie'), '2026-01-01', '2026-12-31', true, new Map(), 'tresorerie', [], ventesFactureesVides('d1'), PLAN_PAR_DEFAUT, SANS_BASCULE, CAISSE_ABSENTE, ECRITURES_LIBRES_ABSENTES, PARTS_PERSONNELLES_ABSENTES)
+      expect(seule.totauxParPoste).toEqual([['Cotisations sociales personnelles', -300]])
+    })
+
+    it('la période seule : une échéance hors des bornes ne compte ni sa CSG ni sa part (`partCsgNonDeductibleDeLaPeriode`)', () => {
+      expect(partCsgNonDeductibleDeLaPeriode(comptees, '2026-03-16', '2026-09-14')?.totalCsgCrds).toBe(0)
+      expect(partCsgNonDeductibleDeLaPeriode(comptees, '2026-03-15', '2026-09-15')?.totalCsgCrds).toBe(291)
+      expect(partCsgNonDeductibleDeLaPeriode(comptees, '2026-10-01', '2026-12-31')).toBeNull()
+    })
   })
 
   it('compte une échéance prélevée à la date et pour le montant du prélèvement', () => {
