@@ -2575,6 +2575,10 @@ export interface ParametresFacturation {
   // (src/lib/logoDesFactures.ts ne dit alors rien du logo).
   logo_chemin?: string | null
   logo_sha256?: string | null
+  // L'adresse de réponse des e-mails du dossier (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, PRÉPARÉE, PAS APPLIQUÉE) :
+  // une adresse, ou nulle. ABSENTE de la lecture (`undefined`) tant que la migration n'est pas en base : une colonne qu'on n'a
+  // pas lue n'est pas une adresse nulle (src/lib/adresseDeReponse.ts).
+  adresse_de_reponse?: string | null
 }
 
 // LE STOCK DE CLÔTURE D'UN COMPTE (ligne 36, LIA2 ; migration `stocks_de_cloture`, préparée, pas appliquée — lib/stocks.ts) :

@@ -566,6 +566,9 @@ export interface SaisieParametresFacturation {
   iban: string
   bic: string
   titulaire: string
+  // L'adresse de réponse des e-mails (MAIL-REPONSE-Q1 (A)) : présente seulement quand le formulaire l'offre
+  // (`champDeLAdresseOffert`, src/lib/adresseDeReponse.ts) ; absente, la saisie est celle d'hier, à l'octet.
+  adresseDeReponse?: string
 }
 
 /** La saisie telle que la base la reçoit (`p_parametres`). */

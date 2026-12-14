@@ -6,6 +6,7 @@ import {
   LIBELLE_ESCOMPTE_PARAMETRES, LIBELLE_ESCOMPTE_PARAMETRES_CLIENT, LIBELLE_MENTIONS_PARAMETRES, LIBELLE_MENTIONS_PARAMETRES_CLIENT,
   LIBELLE_PENALITES_PARAMETRES, LIBELLE_PENALITES_PARAMETRES_CLIENT, LIBELLE_PIED_DE_PAGE_PARAMETRES, LIBELLE_PIED_DE_PAGE_PARAMETRES_CLIENT,
   LIBELLE_TITULAIRE_PARAMETRES, LIBELLE_TITULAIRE_PARAMETRES_CLIENT,
+  LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES, LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT,
   LIBELLE_ADRESSE_IDENTITE, LIBELLE_DENOMINATION_IDENTITE, LIBELLE_RCS_VILLE_IDENTITE,
   LIBELLE_ADRESSE_CONTACT, LIBELLE_DESCRIPTION_ARTICLE, LIBELLE_DESIGNATION_ARTICLE, LIBELLE_NOM_CONTACT, LIBELLE_NOTE_DECLARATION, LIBELLE_OBSERVATIONS_CONTACT, LIBELLE_NOTES_DEVIS, LIBELLE_NOTES_FACTURE, LIBELLE_QUESTION_MOUVEMENT, ceQueDisentLesCases, ceQueDisentLesCasesDuDossier, ceQueDonneUnAcces, changementApplique, definitionDe,
   demandeDeChangement, droitsDeLaLigne, droitsParDossier, droitsSur, libelleDeLaCase, messageDuRefus, type ReglageDuDossier,
@@ -1413,8 +1414,9 @@ describe('ce que le client « Banque » lit de la main du cabinet : la question 
   })
 })
 
-// Les cinq textes libres des PARAMÈTRES DE FACTURATION (étape A5b1) : au cabinet, chacun dit que le client qui porte « Ventes »
-// le lit ; au client, que son cabinet le lit aussi — et la policy qui l'ouvre à « Ventes » est dans l'export.
+// Les cinq textes libres des PARAMÈTRES DE FACTURATION (étape A5b1), et l'adresse de réponse (MAIL-REPONSE-Q1 (A)) : au
+// cabinet, chacun dit que le client qui porte « Ventes » le lit ; au client, que son cabinet le lit aussi — et la policy qui
+// l'ouvre à « Ventes » est dans l'export.
 describe('les textes libres des paramètres de facturation : chaque libellé dit qui le lit', () => {
   const PAIRES: [string, string, string, string][] = [
     [LIBELLE_ESCOMPTE_PARAMETRES, LIBELLE_ESCOMPTE_PARAMETRES_CLIENT, 'Conditions d’escompte', 'les lit'],
@@ -1422,6 +1424,7 @@ describe('les textes libres des paramètres de facturation : chaque libellé dit
     [LIBELLE_MENTIONS_PARAMETRES, LIBELLE_MENTIONS_PARAMETRES_CLIENT, 'Mentions complémentaires', 'les lit'],
     [LIBELLE_PIED_DE_PAGE_PARAMETRES, LIBELLE_PIED_DE_PAGE_PARAMETRES_CLIENT, 'Pied de page', 'le lit'],
     [LIBELLE_TITULAIRE_PARAMETRES, LIBELLE_TITULAIRE_PARAMETRES_CLIENT, 'Titulaire du compte', 'le lit'],
+    [LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES, LIBELLE_ADRESSE_DE_REPONSE_PARAMETRES_CLIENT, 'Adresse de réponse des e-mails', 'la lit'],
   ]
 
   it('au cabinet, le client qui porte « Ventes » ; au client, son cabinet aussi — jamais un mot du cabinet', () => {
@@ -1432,7 +1435,7 @@ describe('les textes libres des paramètres de facturation : chaque libellé dit
       expect(client).toContain(`ton cabinet ${lit} aussi`)
       expect(motsDuCabinet(client)).toEqual([])
     }
-    expect(new Set(PAIRES.flatMap(([a, b]) => [a, b])).size).toBe(10)
+    expect(new Set(PAIRES.flatMap(([a, b]) => [a, b])).size).toBe(12)
   })
 
   it('la table qu’ils décrivent est ouverte à « Ventes » par l’export', () => {

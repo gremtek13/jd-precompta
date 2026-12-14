@@ -3,7 +3,8 @@ import { readFileSync, readdirSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import {
   ADRESSE_DE_REPONSE_MAX, ADRESSE_DE_REPONSE_PREVUE, CHAMP_DE_L_ADRESSE_DE_REPONSE, FORME_DE_L_ADRESSE_DE_REPONSE,
-  REFUS_DE_L_ADRESSE_DE_REPONSE, TYPES_A_L_ADRESSE_DU_DOSSIER, refusDeLAdresseDeReponse,
+  REFUS_DE_L_ADRESSE_DE_REPONSE, TYPES_A_L_ADRESSE_DU_DOSSIER, adresseDeLaVersion, adresseEnvoyee, adresseQuiPart,
+  champDeLAdresseOffert, refusDeLAdresseDeReponse,
 } from './adresseDeReponse'
 
 // LE MODULE DE MAIL-REPONSE-Q1, CONFRONTÉ À SA MIGRATION PRÉPARÉE (la 52), À SON RETOUR, À SON ESSAI ET À LA COPIE DE SEND-EMAIL.
@@ -120,5 +121,35 @@ describe('la copie de send-email et le drapeau', () => {
 
   it('le drapeau ne se lève qu’avec la migration rangée dans l’export', () => {
     expect(ADRESSE_DE_REPONSE_PREVUE).toBe(rangee)
+  })
+})
+
+// Le champ du formulaire des paramètres (MAIL-REPONSE-Q1 (A)) : le drapeau en paramètre, joué dans ses deux états ; l'écran,
+// ParametresVueAdresseDeReponse.test.tsx.
+describe('le champ du formulaire', () => {
+  it('une colonne absente de la lecture n’est pas une adresse nulle', () => {
+    expect(adresseDeLaVersion({})).toBe('non lue')
+    expect(adresseDeLaVersion({ adresse_de_reponse: null })).toBeNull()
+    expect(adresseDeLaVersion({ adresse_de_reponse: 'praticien@example.test' })).toBe('praticien@example.test')
+  })
+
+  it('offert le drapeau levé seulement, et sur une version remplacée dont la colonne est lue', () => {
+    for (const remplacee of [null, {}, { adresse_de_reponse: null }, { adresse_de_reponse: 'a@example.test' }]) {
+      expect(champDeLAdresseOffert(remplacee, false)).toBe(false)
+    }
+    expect(champDeLAdresseOffert(null, true)).toBe(true)
+    expect(champDeLAdresseOffert({ adresse_de_reponse: null }, true)).toBe(true)
+    expect(champDeLAdresseOffert({ adresse_de_reponse: 'a@example.test' }, true)).toBe(true)
+    expect(champDeLAdresseOffert({}, true)).toBe(false)
+  })
+
+  it('ce qui part : la clé, bords retirés, vide nulle ; rien le drapeau baissé, la colonne non lue ou le champ absent', () => {
+    expect(adresseQuiPart('  a@example.test ')).toBe('a@example.test')
+    expect(adresseQuiPart('   ')).toBeNull()
+    expect(adresseEnvoyee(null, ' a@example.test ', true)).toEqual({ adresse_de_reponse: 'a@example.test' })
+    expect(adresseEnvoyee({ adresse_de_reponse: 'b@example.test' }, '', true)).toEqual({ adresse_de_reponse: null })
+    expect(adresseEnvoyee(null, 'a@example.test', false)).toEqual({})
+    expect(adresseEnvoyee({}, 'a@example.test', true)).toEqual({})
+    expect(adresseEnvoyee(null, undefined, true)).toEqual({})
   })
 })
