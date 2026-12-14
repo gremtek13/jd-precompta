@@ -1,12 +1,13 @@
--- LE RETOUR DE LA MIGRATION n° 52, `adresse_de_reponse` (supabase/preparees/20261214163200_adresse_de_reponse.sql ;
--- MAIL-REPONSE-Q1 (A)). À COLLER, sur l'accord du cabinet : il RETIRE une fonction, une contrainte et une colonne (`drop`).
+-- LE RETOUR DE LA MIGRATION n° 52, `adresse_de_reponse` (supabase/schema/20261214173518_adresse_de_reponse.sql, appliquée par
+-- l'outil le 14/12/2026, en production depuis, 323 ; MAIL-REPONSE-Q1 (A)). À COLLER, sur l'accord du cabinet : il RETIRE une
+-- fonction, une contrainte et une colonne (`drop`).
 -- CE QU'IL DÉTRUIT : l'adresse de réponse saisie dans chaque version des paramètres de facturation de chaque dossier (la colonne
--- entière). Il rend `enregistrer_parametres_facturation` telle que la production la porte le 14/12/2026 (md5 e645b47c0c83de02f854f2a5880ab5e2…) :
+-- entière). Il rend `enregistrer_parametres_facturation` telle que la production la portait avant la 52 (md5 e645b47c0c83de02f854f2a5880ab5e2…) :
 -- une saisie qui nomme `adresse_de_reponse` s'y refuse de nouveau (« n'est pas un paramètre de facturation »). AVANT de le
--- coller : baisser la constante de send-email (`ADRESSE_DE_REPONSE_EN_BASE`) et redéployer la fonction, puis baisser le drapeau
--- de l'application (`ADRESSE_DE_REPONSE_PREVUE`) et publier l'écran — sinon send-email appellerait une fonction retirée (503,
--- rien ne part) et l'écran enverrait une clé refusée. Il NE SE JOUE PAS sur un corps que la 52 n'a pas posé : la garde de tête
--- le refuse.
+-- coller : rebaisser la constante de send-email (`ADRESSE_DE_REPONSE_EN_BASE`) et redéployer la fonction, puis rebaisser le
+-- drapeau de l'application (`ADRESSE_DE_REPONSE_PREVUE`, src/lib/adresseDeReponse.ts) et publier l'écran — sinon send-email
+-- appellerait une fonction retirée (503, rien ne part) et l'écran enverrait une clé refusée ; le fichier de la migration quitte
+-- alors supabase/schema/. Il NE SE JOUE PAS sur un corps que la 52 n'a pas posé : la garde de tête le refuse.
 
 do $garde$
 begin

@@ -220,6 +220,18 @@ export function pagesLuesBaissees(source: string): string {
   return muter(source, [[PAGES_LUES_LEVEES, PAGES_LUES_BAISSEES]])
 }
 
+/** La constante de send-email qui lit l'adresse de réponse du dossier (MAIL-REPONSE-Q1), baissée : la source d'avant sa
+ *  migration, et celle du retour. */
+export const ADRESSE_DE_REPONSE_BAISSEE = 'const ADRESSE_DE_REPONSE_EN_BASE = false'
+/** La même, levée, telle qu'elle est servie depuis la migration `adresse_de_reponse` (en production, 323). */
+export const ADRESSE_DE_REPONSE_LEVEE = 'const ADRESSE_DE_REPONSE_EN_BASE = true'
+
+/** La source de send-email telle qu'elle se servait AVANT la migration : la constante baissée, rien d'autre de changé — son
+ *  état d'avant reste éprouvé tant que son code existe. Une occurrence exactement de la constante levée, sinon `muter` lève. */
+export function adresseDeReponseBaissee(source: string): string {
+  return muter(source, [[ADRESSE_DE_REPONSE_LEVEE, ADRESSE_DE_REPONSE_BAISSEE]])
+}
+
 /**
  * Le `verify_jwt` d'une fonction, tel que `supabase/config.toml` le fixe — la valeur que tout déploiement repasse. Une
  * fonction sans section lève : la passerelle la traiterait à `true`, et le harnais ne devine pas.
@@ -847,9 +859,9 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     monde.pagesDuJour[args.p_dossier] = Math.max(pages - Number(args.p_reserve) + Number(args.p_lues), 0)
     return true
   },
-  // `adresse_de_reponse_du_dossier(p_dossier)` (migration PRÉPARÉE `adresse_de_reponse`, MAIL-REPONSE-Q1) : exécutable par le
-  // service seul, 42501 sinon ; l'adresse de réponse de la version courante des paramètres de facturation du dossier — celle
-  // qu'aucune ne remplace —, ou nulle.
+  // `adresse_de_reponse_du_dossier(p_dossier)` (migration `adresse_de_reponse`, en production, 323, MAIL-REPONSE-Q1) :
+  // exécutable par le service seul, 42501 sinon ; l'adresse de réponse de la version courante des paramètres de facturation du
+  // dossier — celle qu'aucune ne remplace —, ou nulle.
   adresse_de_reponse_du_dossier: (monde, { role }, args) => {
     if (Object.keys(args).join() !== 'p_dossier') {
       throw new Error(`Faux PostgREST : adresse_de_reponse_du_dossier(${JSON.stringify(args)}) n'est pas modélisé`)

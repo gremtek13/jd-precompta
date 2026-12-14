@@ -1,19 +1,22 @@
 // L'ADRESSE DE RÉPONSE DES E-MAILS D'UN DOSSIER (MAIL-REPONSE-Q1 (A), réponse du cabinet du 14/12/2026 sur la recommandation ;
-// la préparée 52, `adresse_de_reponse`, PRÉPARÉE, PAS APPLIQUÉE). Une facture, un devis ou la relance d'une facture que send-email
-// envoie au client du praticien portait pour adresse de réponse celle du compte qui l'envoie : un membre du cabinet y mettait son
-// adresse personnelle. La préparée ajoute aux paramètres de facturation une adresse de réponse par version, saisie par qui saisit
-// les paramètres (le cabinet du dossier et son client « Ventes »), et la lecture que send-email en fait ; sans elle, comme hier.
+// la préparée 52, `adresse_de_reponse`, appliquée par l'outil le 14/12/2026, en production depuis, 323 :
+// supabase/schema/20261214173518_adresse_de_reponse.sql ; MAILREPONSE-migration (A)). Une facture, un devis ou la relance d'une
+// facture que send-email envoie au client du praticien portait pour adresse de réponse celle du compte qui l'envoie : un membre du
+// cabinet y mettait son adresse personnelle. La migration ajoute aux paramètres de facturation une adresse de réponse par version,
+// saisie par qui saisit les paramètres (le cabinet du dossier et son client « Ventes »), et la lecture que send-email en fait ;
+// sans elle, comme hier.
 //
 // Ce module la redit pour l'écran, et adresseDeReponse.test.ts le confronte au texte de la migration et à la copie de send-email :
-//   - `ADRESSE_DE_REPONSE_PREVUE`, BAISSÉ tant que la migration n'est pas en base — l'écran n'envoie pas la clé, que la base
-//     d'aujourd'hui refuse (« n'est pas un paramètre de facturation »). Il se lève dans le commit qui range la migration, avec la
-//     constante `ADRESSE_DE_REPONSE_EN_BASE` de send-email ; le champ du formulaire des paramètres est écrit derrière lui (plus bas) ;
+//   - `ADRESSE_DE_REPONSE_PREVUE`, LEVÉ avec le rangement de la migration dans l'export, comme la constante
+//     `ADRESSE_DE_REPONSE_EN_BASE` de send-email : le champ du formulaire des paramètres est offert (plus bas). Baissé — l'état
+//     d'avant, et celui du retour, rebaissé avant que le retour se colle —, l'écran n'envoie pas la clé, que la base sans la
+//     migration refuse (« n'est pas un paramètre de facturation ») ; les tests de l'écran jouent ses deux états ;
 //   - la forme et la longueur que la base exige (la contrainte de la table, et le dixième rang d'`enregistrer_parametres_facturation`),
 //     et son refus, mot pour mot ;
 //   - les e-mails qui la portent : ceux qui partent au client du praticien.
 
-/** BAISSÉ : la migration `adresse_de_reponse` n'est pas en base. */
-export const ADRESSE_DE_REPONSE_PREVUE: boolean = false
+/** LEVÉ : la migration `adresse_de_reponse` est en production (323). */
+export const ADRESSE_DE_REPONSE_PREVUE: boolean = true
 
 /** Le nom de la clé dans la saisie des paramètres, et de la colonne. */
 export const CHAMP_DE_L_ADRESSE_DE_REPONSE = 'adresse_de_reponse'

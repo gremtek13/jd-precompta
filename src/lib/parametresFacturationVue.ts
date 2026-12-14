@@ -1,6 +1,6 @@
 import {
   ADRESSE_DE_REPONSE_PREVUE, CHAMP_DE_L_ADRESSE_DE_REPONSE, LIBELLE_DE_L_ADRESSE_DE_REPONSE, adresseDeLaVersion, adresseEnvoyee,
-  champDeLAdresseOffert, refusDeLAdresseDeReponse, type AdresseEnvoyee,
+  champDeLAdresseOffert, type AdresseEnvoyee,
 } from './adresseDeReponse'
 import { estLeClient, PAR_LE_CLIENT, type AccesDuDossier } from './auteursVentes'
 import { MOYENS_ENCAISSEMENT } from './encaissementsFactures'
@@ -340,23 +340,18 @@ export function parametresEnvoyes(
   }
 }
 
-/** Le refus de l'adresse de réponse, au dixième rang de la fonction (migration `adresse_de_reponse`). */
-export type CleRefusDeLaSaisie = CleRefusEnregistrementParametres | 'adresse_de_reponse'
-
-/** Le premier refus de la base sur la saisie TELLE QU'ELLE PART (`parametresEnvoyes`) ; null quand elle l'accepterait ; `rompue`. */
+/**
+ * Le premier refus de la base sur la saisie TELLE QU'ELLE PART (`parametresEnvoyes`) ; null quand elle l'accepterait ; `rompue`.
+ * L'adresse de réponse (MAIL-REPONSE-Q1 (A)) se juge avec le reste, au dixième rang, comme la base la juge
+ * (`refusEnregistrementParametres`) : elle ne part que le drapeau levé, la migration en base.
+ */
 export function refusDeLaSaisieParametres(
   dossierId: string, remplaceId: string | null, saisie: SaisieParametresFacturation, versions: readonly ParametresFacturation[],
-): RefusParametres<CleRefusDeLaSaisie> | null | 'rompue' {
+): RefusParametres<CleRefusEnregistrementParametres> | null | 'rompue' {
   // Le logo repris est celui de la version remplacée : la base ne relit pas son fichier, aucun fichier du seau n'a donc à
   // être connu ici (le bloc du logo, étape A5c2a, juge celui qu'il dépose : `refusDuNouveauLogo`). Une version qu'on ne trouve pas se refuse au deuxième rang.
   const remplacee = remplaceId === null ? null : versions.find((v) => v.id === remplaceId && v.dossier_id === dossierId) ?? null
-  // L'adresse de réponse ne part que le drapeau levé, la migration en base : la fonction l'admet alors au troisième rang et la
-  // juge au DIXIÈME, après tous ceux d'hier. Les neuf premiers se jugent donc sans elle, puis elle (`refusDeLAdresseDeReponse`).
-  const { [CHAMP_DE_L_ADRESSE_DE_REPONSE]: adresse, ...sansLAdresse } = parametresEnvoyes(remplacee, saisie)
-  const refus = refusEnregistrementParametres(dossierId, remplaceId, sansLAdresse, versions, [])
-  if (refus !== null || adresse === undefined) return refus
-  const refusDeLAdresse = refusDeLAdresseDeReponse(adresse)
-  return refusDeLAdresse === null ? null : { cle: 'adresse_de_reponse', message: refusDeLAdresse }
+  return refusEnregistrementParametres(dossierId, remplaceId, parametresEnvoyes(remplacee, saisie), versions, [])
 }
 
 /**
@@ -462,10 +457,11 @@ export function phraseDEnTete(espace: EspaceVentes, figees: boolean = MENTIONS_F
 /** La phrase sous le champ de l'adresse de réponse (MAIL-REPONSE-Q1 (A)) : à quoi elle sert, dans les mots de chaque espace. */
 export function phraseDeLAdresseDeReponse(espace: EspaceVentes): string {
   return espace === 'client'
-    ? 'Quand tes clients répondent à l’e-mail d’une facture, d’un devis ou d’une relance, leur réponse arrive à cette adresse. '
-      + 'Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.'
-    : 'Quand les clients du dossier répondent à l’e-mail d’une facture, d’un devis ou d’une relance, leur réponse arrive à cette '
-      + 'adresse. Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.'
+    ? 'Quand tes clients répondent à l’e-mail d’une facture, d’un devis ou de la relance d’une facture, leur réponse arrive à '
+      + 'cette adresse. Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail.'
+    : 'Quand les clients du dossier répondent à l’e-mail d’une facture, d’un devis ou de la relance d’une facture, leur réponse '
+      + 'arrive à cette adresse. Vide, elle arrive à l’adresse du compte qui a envoyé l’e-mail. La relance de pièces garde '
+      + 'l’adresse du compte qui l’envoie.'
 }
 
 /** Ce que le formulaire d'une première version dit de ses propositions (MEG1-Q13). */

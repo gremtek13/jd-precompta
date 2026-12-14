@@ -191,7 +191,9 @@ describe('la migration iban_hors_des_parametres', () => {
     expect(TEXTES_SANS_IBAN.map((t) => t.champ)).toEqual(['escompte', 'penalites', 'mentions_complementaires', 'pied_de_page'])
     expect(RANG_9).toContain(`raise exception '${MODELE_IBAN_DANS_UN_TEXTE.replace(/'/g, "''")}',\n      v_libelle using errcode = '22023';`)
     expect(REFUS_DE_L_IBAN_DES_PARAMETRES).toEqual([{ cle: 'iban_dans_un_texte', rang: 9, code: '22023', modele: MODELE_IBAN_DANS_UN_TEXTE }])
-    expect(refusDeLEnregistrement(true).at(-1)).toEqual(REFUS_DE_L_IBAN_DES_PARAMETRES[0])
+    // Le dernier des refus de la base avant le dixième rang, l'adresse de réponse des e-mails (MAIL-REPONSE-Q1, 323).
+    expect(refusDeLEnregistrement(true).at(-2)).toEqual(REFUS_DE_L_IBAN_DES_PARAMETRES[0])
+    expect(refusDeLEnregistrement(true).at(-1)?.rang).toBe(10)
   })
 
   it('sa garde de tête : une seconde application, mentions_figees absente ou porte_un_iban changée, la fonction remplacée changée', () => {

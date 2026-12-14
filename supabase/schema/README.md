@@ -1815,3 +1815,48 @@ entrent au plan de sauvegarde, hors de l'export d'un dossier (un dossier restaur
 depuis ce commit : `send-email` ; `receive-email` AVANT `extract-piece` — dans l'ordre inverse, une `extract-piece` levée refuserait
 en 400 chaque lecture que `receive-email` ne rattache pas encore à son dossier : la pièce jointe se déposerait sans lecture, et la
 photo d'un bordereau de télétransmission, que seule la lecture reconnaît, se stockerait au lieu d'être écartée.
+
+**Par l'outil, `20261214173518_adresse_de_reponse` (323, la préparée 52).** Appliquée le 14/12/2026 par `apply_migration`, sur
+l'accord du cabinet (MAILREPONSE-migration (A) : par l'outil, avec son écran, puis la fonction d'envoi redéployée), sous la ligne
+d'historique que l'outil date : le fichier, préparé sous `20261214163200`, se renomme à cette version ; texte inchangé à l'octet
+(`1a9d3b95c77562cab9d4fc15fe06916f`, 25 913 octets : l'empreinte du fichier et celle de la ligne d'historique). MAIL-REPONSE-Q1
+(A) : la colonne `parametres_facturation.adresse_de_reponse`, texte, nulle permise, sous la contrainte
+`parametres_facturation_adresse_de_reponse_forme` (une seule adresse, 254 caractères au plus) ; `enregistrer_parametres_facturation`
+remplacée, sa garde de tête vérifiant le corps remplacé (`e645b47c…`) et celle de fin le corps posé (`9c951ff2…`, 16 672
+caractères, relevé tel en production) : la clé admise après celles du logo, jugée au dixième rang (absente, l'adresse de la version
+remplacée ; nulle, aucune ; sinon sa forme, 22023) ; `adresse_de_reponse_du_dossier`, la lecture de `send-email`, au rôle du service
+seul. Aucune policy ni aucun droit de table changé ; la colonne n'a aucun droit à elle (relevé en production comme sur la copie) et
+se lit par qui lit déjà les paramètres. Relevés en production le 14/12/2026, en lecture seule, et égaux au dépôt comme à une copie
+de la copie semée à 317 portée à 323 par les six textes de 318 à 323 sous leurs lignes d'historique (portée à 322, elle rendait la
+signature que ce fichier donne pour 322) : la dérive, 323 fichiers et 323 migrations, `a99c757ab1ae2188795a8d3d6f750c3b` ; le
+socle, 87 instructions, `b37609403224202e902926e05434c95e`, inchangé depuis 317 ; l'inventaire, 4 280 objets,
+`cdf888df164a417bda76bdfdc9e26946` (3 de plus qu'à 322 : la colonne, la contrainte, la fonction) ; `signature.sql`, égal sur ses
+neuf familles (colonnes 1 576 `f7c42059…`, contraintes 1 235 `e5c51e59…`, déclencheurs 318 `8267033e…`, droits des fonctions 534
+`fd4907fd…`, droits des tables 144 `df553318…`, fonctions 534 `5d872d11…`, index 422 `d4932c4b…`, policies 272 `e1ccf892…`, RLS
+144 `be8439dd…`). Sur cette copie, `adresseDeReponse` est juste (24 contrôles et 4 mutations sur 4, sans EN ATTENTE), comme les
+essais des paramètres et des e-mails (`parametresFacturation` 192 et 12 sur 12, `ibanHorsDesParametres` 24 et 4 sur 4,
+`logoDesFactures` 116 et 11 sur 11, `logoDesFacturesSuppression` 16 et 3 sur 3, `originauxDesImports` 54 et 7 sur 7,
+`dernierChangementDeRib` 93 et 5 sur 5, `dossiersAuRibAConfirmer` 60 et 5 sur 5, `mentionsFigees` 213 et 23 sur 23,
+`ventesClient` 83 et 7 sur 7, `droitsAcces` 115, `envoiDesDevis` 26 et 5 sur 5, `envoisReservesEtIssueInconnue` 7,
+`relanceDesDemandesParEmail` 21 et 4 sur 4, `relancesDesFactures` 14 et 4 sur 4) et les communs (`validationExercice` 250/250,
+`fonctionsDuDossierParDAutres` 0 en faute sur 528 appels et 132 fonctions, `citationsEntreDossiers` 0 en faute sur 158,
+`droitsHorsRls` juste, `objetsDAilleurs` 0 en faute sur 1 074 sondes) ; `rls.sql` 0 en faute (354 invariants, 1 653 vérifications,
+223 mutations sur 223, 7 EN ATTENTE, comme à 322) ; `restauration.sql`, inchangé, IDENTIQUE (128 tables, 17 lignes), puis encore
+IDENTIQUE (19 lignes) une fois posées par la fonction, sur le dossier `test` de la base de l'essai, deux versions des paramètres,
+l'une portant une adresse et l'autre la gardant sans la nommer ; au banc du leurre, `adresseDeReponse`, désormais joué en
+production, SÛR (28 verdicts, aucun écart, aucun motif, aucune écriture du leurre). Le banc des préparées sur cette copie : la 48
+seule juste (seconde application refusée, signature rendue par le retour, réapplication) ; la chaîne des dix juste (323 au
+départ ; au bout, la dérive 333, le socle 102 et l'inventaire 4 738, `rls.sql` 376 invariants, 1 893 vérifications, 248 mutations
+sur 248, sans EN ATTENTE), ses retours à rebours rendant la signature, le socle et l'inventaire de 323. Ni les essais ni `rls.sql`
+n'ont été rejoués en production par ce rangement. Le retour reste dans `supabase/preparees/retour/`, À COLLER (il retire la colonne
+et la fonction de lecture) : joué sur une base de la copie, il rend le corps de 322 (`e645b47c…`, 15 388 caractères) et la
+signature de 322 sur ses neuf familles ; il se refuse ensuite par sa garde de tête, et la 52 réappliquée rend la signature de 323,
+une seconde application refusée par la sienne. Il se joue `ADRESSE_DE_REPONSE_EN_BASE` rebaissée et `send-email` redéployée
+d'abord, puis `ADRESSE_DE_REPONSE_PREVUE` rebaissé et l'application publiée, et son fichier quitte l'export. Les drapeaux sont
+levés avec ce rangement : `ADRESSE_DE_REPONSE_PREVUE` (src/lib/adresseDeReponse.ts : le champ du formulaire des paramètres, dans
+les deux espaces, et sa ligne sur leur carte) et `ADRESSE_DE_REPONSE_EN_BASE` (`send-email`) ; la colonne est déjà au plan de
+sauvegarde, les paramètres se lisant en entier. `send-email` se déploie depuis ce commit (`verify_jwt` à `false`, comme
+`supabase/config.toml`) : elle lit alors l'adresse, sous la clé du service, avant le plafond et avant d'envoyer une facture, un
+devis ou la relance d'une facture, et une lecture illisible rend 503 sans rien envoyer ni réserver ; tant que la version en ligne
+n'est pas redéployée, ces e-mails répondent au compte qui les envoie, comme avant, et une adresse saisie dans l'écran reste sans
+effet.

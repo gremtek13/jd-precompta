@@ -21,6 +21,7 @@ import {
   PROPOSITIONS_PAR_DEFAUT,
   RCS_VILLE_MAX,
   REFUS_CONFIRMATION_RIB,
+  REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES,
   REFUS_DE_L_IBAN_DES_PARAMETRES,
   REFUS_ENREGISTREMENT_PARAMETRES,
   REFUS_IDENTITE_LEGALE,
@@ -615,18 +616,40 @@ describe('la saisie, lue comme la base la reçoit', () => {
     expect(refus({ logo_chemin: 'x' })).toBe(LOGO_DES_FACTURES_EXPORTE ? 'logo_ensemble' : 'champ_inconnu')
     expect(refus({ logo_sha256: 'x', escompte: '' })).toBe(LOGO_DES_FACTURES_EXPORTE ? 'escompte' : 'champ_inconnu')
     expect(champsAdmisParLaBase(false)).toEqual(CHAMPS_DES_PARAMETRES)
-    expect(champsAdmisParLaBase(true)).toEqual([...CHAMPS_DES_PARAMETRES, ...CHAMPS_DU_LOGO])
+    // Adapté le 14/12/2026 à MAIL-REPONSE-Q1 : la migration `adresse_de_reponse` (323), qui suppose celles du logo et de
+    // l'IBAN, admet l'adresse de réponse des e-mails après les deux champs du logo, et la juge au dixième rang.
+    expect(champsAdmisParLaBase(true)).toEqual([...CHAMPS_DES_PARAMETRES, ...CHAMPS_DU_LOGO, 'adresse_de_reponse'])
     expect(refusDeLEnregistrement(false)).toEqual(REFUS_ENREGISTREMENT_PARAMETRES)
     // Adapté le 29/10/2026 à A7-Q3 : la migration `iban_hors_des_parametres`, qui suppose celle du logo, ajoute un neuvième
-    // rang, un IBAN dans un texte libre (parametresFacturationIban.test.ts le juge).
-    expect(refusDeLEnregistrement(true)).toEqual([...REFUS_ENREGISTREMENT_PARAMETRES, ...REFUS_DU_LOGO, ...REFUS_DE_L_IBAN_DES_PARAMETRES])
-    // Les huit du logo forment le huitième rang, après le septième (le RIB), et l'IBAN le neuvième ; aucune clé ne se répète
-    // d'une liste à l'autre.
+    // rang, un IBAN dans un texte libre (parametresFacturationIban.test.ts le juge) ; puis l'adresse de réponse, le dixième.
+    expect(refusDeLEnregistrement(true)).toEqual([
+      ...REFUS_ENREGISTREMENT_PARAMETRES, ...REFUS_DU_LOGO, ...REFUS_DE_L_IBAN_DES_PARAMETRES, ...REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES,
+    ])
+    // Les huit du logo forment le huitième rang, après le septième (le RIB), l'IBAN le neuvième et l'adresse le dixième ; aucune
+    // clé ne se répète d'une liste à l'autre.
     expect(Math.max(...REFUS_ENREGISTREMENT_PARAMETRES.map((r) => r.rang))).toBe(7)
     expect(new Set(REFUS_DU_LOGO.map((r) => r.rang))).toEqual(new Set([8]))
     expect(new Set(REFUS_DE_L_IBAN_DES_PARAMETRES.map((r) => r.rang))).toEqual(new Set([9]))
+    expect(new Set(REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES.map((r) => r.rang))).toEqual(new Set([10]))
     const cles = refusDeLEnregistrement(true).map((r) => r.cle)
     expect(new Set(cles).size).toBe(cles.length)
+  })
+
+  it('l’adresse de réponse des e-mails (MAIL-REPONSE-Q1, 323) : jugée au dixième rang, après ceux d’hier ; absente ou nulle, admise', () => {
+    // La base : absente, celle de la version remplacée ; nulle, aucune ; sinon un texte, une seule adresse, 254 caractères au plus.
+    expect(refus({ adresse_de_reponse: null })).toBeNull()
+    expect(refus({ adresse_de_reponse: 'praticien@example.test' })).toBeNull()
+    expect(refus({ adresse_de_reponse: `${'a'.repeat(241)}@example.test` })).toBeNull()
+    for (const valeur of [42, true, ['a@example.test'], { a: 1 }, '', 'a b@example.test', 'a@example.test, b@example.test',
+      `${'a'.repeat(242)}@example.test`]) {
+      expect(refus({ adresse_de_reponse: valeur }), JSON.stringify(valeur)).toBe('adresse_de_reponse')
+    }
+    expect(refusEnregistrementParametres(DA, null, { adresse_de_reponse: 'a b' }, [], [])).toEqual({
+      cle: 'adresse_de_reponse', message: REFUS_DE_L_ADRESSE_DE_REPONSE_DES_PARAMETRES[0].modele,
+    })
+    // Les refus d'hier passent d'abord : un texte trop long (quatrième rang), un IBAN dans un texte libre (neuvième).
+    expect(refus({ adresse_de_reponse: 'a b', escompte: 'é'.repeat(301) })).toBe('escompte')
+    expect(refus({ adresse_de_reponse: 'a b', pied_de_page: 'FR1399999000020000000001234' })).toBe('iban_dans_un_texte')
   })
 
   it('l’ordre des points de code est celui de l’import des contacts, son jumeau', () => {

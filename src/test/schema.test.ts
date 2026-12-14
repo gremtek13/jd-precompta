@@ -87,6 +87,23 @@ describe('la dernière définition d’une fonction, capitales comprises', () =>
     expect(createHash('md5').update(corps).digest('hex')).toBe('ff8f1dd6c498b3c88c4b7163af77bda8')
   })
 
+  it('dans le schéma exporté, enregistrer_parametres_facturation est celle d’adresse_de_reponse (MAIL-REPONSE-Q1, 323), en entier', () => {
+    const definitions = definitionsSql('enregistrer_parametres_facturation', fichiersDuSchema())
+    // Depuis le 14/12/2026 : `adresse_de_reponse` (323, par l'outil), le dixième rang ; avant elle, `originaux_des_imports` (A8d2a),
+    // `iban_hors_des_parametres` (A7-Q3), `logo_des_factures` (A5c1) et `parametres_facturation` (A5a).
+    expect(definitions.at(-1)?.chemin).toMatch(/_adresse_de_reponse\.sql$/)
+    expect(definitions.at(-2)?.chemin).toMatch(/_originaux_des_imports\.sql$/)
+    expect(definitions.at(-3)?.chemin).toMatch(/_iban_hors_des_parametres\.sql$/)
+    const derniere = derniereDefinitionSql('enregistrer_parametres_facturation')
+    // Le corps, de `as $function$` à son délimiteur fermant : 16 672 caractères, md5 9c951ff2… — ceux de `prosrc` en production,
+    // relevés le 14/12/2026 après l'application par `select md5(replace(prosrc, chr(13), '')), length(replace(prosrc, chr(13), ''))
+    // from pg_proc` (sans retour chariot : appliquée par l'outil, 16 672 caractères bruts aussi) ; la garde de fin de la migration
+    // et la garde de tête de son retour attendent la même empreinte.
+    const corps = derniere.slice(indiceSql(derniere, 'as $function$') + 'as $function$'.length)
+    expect(corps).toHaveLength(16672)
+    expect(createHash('md5').update(corps).digest('hex')).toBe('9c951ff27a44459edf65fdfb43a71d98')
+  })
+
   describe('le schéma réel, fonction par fonction', () => {
     // Le schéma se lit UNE fois, dans un beforeAll (CLAUDE.md : un calcul lourd ne se paie jamais en relevant le délai d'un
     // test) : `derniereDefinitionSql` relit tous les fichiers à chaque appel, et ses 256 appels dépassaient les 5 s d'un test

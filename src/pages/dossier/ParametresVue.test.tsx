@@ -251,13 +251,15 @@ describe('Paramètres — sans aucune version', () => {
     expect(enregistrer().disabled).toBe(false)
     const avant = faux.lectures
     await act(async () => { fireEvent.click(enregistrer()) })
+    // Une première version nomme l'adresse de réponse, nulle (le champ laissé vide) : `ADRESSE_DE_REPONSE_PREVUE` levé avec la
+    // migration (323) ; le drapeau baissé, la clé ne part pas, ParametresVueAdresseDeReponse.test.tsx le joue.
     expect(faux.rpcs).toEqual([{
       nom: 'enregistrer_parametres_facturation',
       params: {
         p_dossier_id: 'd1', p_remplace_id: null,
         p_parametres: {
           delai_paiement_jours: 30, moyen_prefere: null, escompte: PROPOSITIONS_PAR_DEFAUT.escompte, penalites: PROPOSITIONS_PAR_DEFAUT.penalites,
-          mentions_complementaires: null, pied_de_page: null, iban: null, bic: null, titulaire_compte: null,
+          mentions_complementaires: null, pied_de_page: null, iban: null, bic: null, titulaire_compte: null, adresse_de_reponse: null,
         },
       },
     }])

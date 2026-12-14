@@ -2575,9 +2575,9 @@ export interface ParametresFacturation {
   // (src/lib/logoDesFactures.ts ne dit alors rien du logo).
   logo_chemin?: string | null
   logo_sha256?: string | null
-  // L'adresse de réponse des e-mails du dossier (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, PRÉPARÉE, PAS APPLIQUÉE) :
-  // une adresse, ou nulle. ABSENTE de la lecture (`undefined`) tant que la migration n'est pas en base : une colonne qu'on n'a
-  // pas lue n'est pas une adresse nulle (src/lib/adresseDeReponse.ts).
+  // L'adresse de réponse des e-mails du dossier (MAIL-REPONSE-Q1 (A), migration `adresse_de_reponse`, en production depuis le
+  // 14/12/2026, 323) : une adresse, ou nulle. Facultative dans ce type, comme les colonnes du logo : une lecture qui ne la
+  // rendrait pas (une base sans la migration, son retour joué) n'est pas une adresse nulle (src/lib/adresseDeReponse.ts).
   adresse_de_reponse?: string | null
 }
 
