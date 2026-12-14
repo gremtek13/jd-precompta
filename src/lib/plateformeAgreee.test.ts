@@ -457,7 +457,7 @@ interface Recherche {
 }
 interface Demande { updatedAfter: string | null; cursor: string | null }
 type Bornes = { taillePage: number; maxFlux: number; maxPages: number; echeance: number; maintenant: () => number }
-interface Lecture { lire: (brut: unknown) => unknown; objets: string; apresPlafond: string; relance: string }
+interface Lecture { lire: (brut: unknown) => unknown; objets: string; apresPlafond: string; relance: string; inconnuRetientLaReprise: boolean }
 const RE = executer<{
   rechercherFlux: (page: (demande: Demande) => Promise<unknown>, depuis: string | null, bornes: Bornes, lecture: Lecture) => Promise<Recherche>
   LECTURE_FACTURES: Lecture
@@ -636,6 +636,38 @@ describe('plateforme-agreee — la recherche page à page', () => {
     const r = await rechercherFlux(p.page, null, BORNES)
     expect(r.flux.map((f) => [f.id, f.etat])).toEqual([['a', 'en_attente'], ['b', 'en_erreur']])
     expect(r.jusqua).toBe(T(2))
+  })
+
+  // PLAT-INCONNU-Q1 (B), 14/12/2026 : écarté puis dépassé, un flux au statut inconnu ne revenait que si la plateforme changeait sa
+  // date. Le point de reprise s'arrête une milliseconde avant le premier, qui se relit à chaque relève.
+  it('PLAT-INCONNU-Q1 : le point de reprise s’arrête avant le premier flux au statut inconnu', async () => {
+    const p = plateforme([{
+      results: [
+        facture('a', 1),
+        facture('i1', 3, { acknowledgement: { status: 'Bizarre' } }),
+        facture('b', 4),
+        facture('i2', 5, { acknowledgement: null }),
+        facture('c', 6),
+      ],
+    }])
+    const r = await rechercherFlux(p.page, null, { ...BORNES, taillePage: 10 })
+    expect(r).toMatchObject({ complete: true, jusqua: '2026-10-01T08:02:59.999Z' })
+    expect(r.ecartes.statut_inconnu).toBe(2)
+    expect(ids(r)).toEqual(['a', 'b', 'c'])
+  })
+
+  it('PLAT-INCONNU-Q1 : sur deux pages, le flux inconnu qui partage la date d’une facture retient le point avant elle aussi ; sans lui, la règle d’hier', async () => {
+    const p = plateforme([{ results: [facture('a', 1), facture('b', 2), facture('i', 2, { acknowledgement: { status: '?' } })] }, { results: [] }])
+    const r = await rechercherFlux(p.page, null, BORNES)
+    expect(r).toMatchObject({ complete: true, jusqua: '2026-10-01T08:01:59.999Z' })
+    const q = plateforme([{ results: [facture('a', 1), facture('b', 2)] }])
+    expect(await rechercherFlux(q.page, null, BORNES)).toMatchObject({ jusqua: T(2) })
+  })
+
+  it('PLAT-INCONNU-Q1 : les lectures qui ne retiennent pas de point (statuts, relève du client) gardent la règle d’hier', async () => {
+    const p = plateforme([{ results: [facture('a', 1), facture('i', 3, { acknowledgement: { status: '?' } }), facture('b', 4)] }])
+    const r = await RE.rechercherFlux(p.page, null, { ...BORNES, taillePage: 10 }, { ...RE.LECTURE_FACTURES, inconnuRetientLaReprise: false })
+    expect(r.jusqua).toBe(T(4))
   })
 
   it('rien de lu, rien à retenir', async () => {

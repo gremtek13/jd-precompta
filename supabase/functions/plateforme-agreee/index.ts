@@ -664,6 +664,13 @@ interface LectureDesFlux<F> {
   apresPlafond: string
   /** Ce que l'écran fait pour lire la suite. */
   relance: string
+  /**
+   * Le point de reprise s'arrête-t-il avant le premier flux au statut de traitement inconnu (PLAT-INCONNU-Q1 (B)) ? Vrai pour
+   * la réception des factures, qui retient son point : écarté puis dépassé, ce flux ne revenait que si la plateforme changeait
+   * sa date ; arrêté avant lui, il est relu à chaque relève jusqu'à ce que son statut soit compris. Relire ne coûte rien —
+   * chaque facture est reconnue à son flux —, en perdre une coûte une facture.
+   */
+  inconnuRetientLaReprise: boolean
 }
 
 const LECTURE_FACTURES: LectureDesFlux<FluxVu> = {
@@ -671,6 +678,7 @@ const LECTURE_FACTURES: LectureDesFlux<FluxVu> = {
   objets: "factures",
   apresPlafond: "importez celles-ci, puis relancez la récupération pour la suite",
   relance: "relancez la récupération",
+  inconnuRetientLaReprise: true,
 }
 
 // Une page que la plateforme refuse : la recherche s'arrête, et l'appelant dit le refus en français (bloc ERREURS).
@@ -692,6 +700,8 @@ async function rechercherFlux<F extends { id: string; mis_a_jour: string }>(
   const curseursServis = new Set<string>()
   const instants: number[] = []
   let ordonne = true
+  // La plus ancienne date d'un flux au statut inconnu (PLAT-INCONNU-Q1 (B)), quand la lecture la retient.
+  let premierInconnu: number | null = null
   let demande: DemandeDePage = { updatedAfter: depuis, cursor: null }
 
   const fin = (pages: number, complete: boolean, motif: string | null): Recherche<F> => {
@@ -705,6 +715,10 @@ async function rechercherFlux<F extends { id: string; mis_a_jour: string }>(
         jusqua = avant.length > 0 ? isoMs(Math.max(...avant)) : null
       }
     }
+    // Le point s'arrête une milliseconde avant le premier flux au statut inconnu : la recherche suivante (« mis à jour après »,
+    // strictement) le relit. Il ne recule pas pour autant : la fonction ne retient jamais un point plus ancien que l'actuel.
+    const retenu = instantMs(jusqua)
+    if (premierInconnu !== null && retenu !== null && retenu >= premierInconnu) jusqua = isoMs(premierInconnu - 1)
     return { flux, ecartes, pages, complete, motif, jusqua }
   }
 
@@ -731,6 +745,9 @@ async function rechercherFlux<F extends { id: string; mis_a_jour: string }>(
       }
       if ("ecarte" in lu) {
         ecartes[lu.ecarte]++
+        if (lu.ecarte === "statut_inconnu" && lecture.inconnuRetientLaReprise && lu.misAJour !== null) {
+          premierInconnu = premierInconnu === null ? lu.misAJour : Math.min(premierInconnu, lu.misAJour)
+        }
         continue
       }
       if (vus.has(lu.flux.id)) {
@@ -1335,6 +1352,8 @@ const LECTURE_STATUTS: LectureDesFlux<FluxDeStatut> = {
   objets: "statuts",
   apresPlafond: "relancez la lecture pour la suite",
   relance: "relancez la lecture",
+  // Les statuts gardent leur règle (PLAT-INCONNU-Q1 ne vise que la réception des factures).
+  inconnuRetientLaReprise: false,
 }
 
 /** Ce que le relevé demande à la plateforme : la recherche des statuts entrants, page à page, et l'original de chacun. */
@@ -3852,6 +3871,8 @@ const LECTURE_ACHATS: LectureDesFlux<FluxVu> = {
   objets: "factures d'achat",
   apresPlafond: "recevez celles-ci, puis relevez de nouveau pour la suite",
   relance: "relevez de nouveau",
+  // La relève du client ne retient aucun point de reprise.
+  inconnuRetientLaReprise: false,
 }
 
 interface ContexteDeLaReception {
