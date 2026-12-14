@@ -302,6 +302,8 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
   }
   // Son écriture telle que la génération l'écrit en trésorerie, encaissée le 20 mars.
   const ENCAISSEMENT = ligne({ id: 'm1', statut: 'rapprochee', piece_id: 'x', montant: 120, date: '2026-03-20' })
+  const REJET = ligne({ id: 'm2', statut: 'rapprochee', piece_id: 'x', montant: -120, date: '2026-04-02' })
+  const REPRISE = ligne({ id: 'm3', statut: 'rapprochee', piece_id: 'x', montant: 120, date: '2026-04-15' })
   const ECRITURE = [
     ecriture({ id: 'e1', date: '2026-03-20' }),
     ecriture({ id: 'e2', date: '2026-03-20', compte: '445710', montant: 20 }),
@@ -336,6 +338,12 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 0 }],
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], ecritures: ECRITURE.slice(0, 2) }, { source: 0, autre: 0 }],
     ['pieces-en-attente-de-paiement', { piecesValidees: [piece({})], categories: [HONORAIRES], paiementsPartiels: true }, { source: 0, autre: 0 }],
+    // 2035-REJET-Q1 (A) : l'encaissement puis son rejet, rapprochés tous deux, se soldent à zéro — la pièce attend son paiement ;
+    // reprise, elle n'attend plus ; sur des paiements lus en partie, le point se tait.
+    ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET] }, { source: 0, autre: 1 }],
+    ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET, REPRISE] }, { source: 0, autre: 0 }],
+    ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 0 }],
+    ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET], paiementsPartiels: true }, { source: 0, autre: 0 }],
   ]
   const nb = (d: Partial<DonneesDeLaChecklist>, id: string, sources: ReadonlySet<string>) =>
     pointsDeLaChecklist(donnees({ ...d, facturesSources: sources }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === id)?.nb

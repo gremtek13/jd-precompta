@@ -80,6 +80,7 @@ import type {
 import { etatsDesLettragesManuels, piecesLettreesALaMain } from './lettrage'
 import { mouvementsVentilesDesynchronises, partsDesVentilations, recettesVentileesSansTaux, ventilationsIncoherentes } from './ventilationBanque'
 import { estParLeReleve, paiementsDesPieces, piecesPayees } from './rattachement'
+import { piecesEnAttenteDeLeurReprise } from './rejetDuPaiement'
 import { nomDuFiltreDesStatuts } from './filtreDeBanqueDemande'
 import { partsEncaissees } from './encaissementsFactures'
 import { PAIEMENT_PAR_LA_CAISSE_EXPORTE, paiementsParLaCaisseDuDossierSelon } from './paiementParLaCaisse'
@@ -806,6 +807,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // payé en partie.
   const payeesEnPartie = paiementsPartiels || ventesFacturees?.etat === 'incomplete' || paiementsDeLaCaisseInconnus ? []
     : piecesPayeesEnPartie(validesQuiComptent, paiements, modele.mode)
+  // LA PIÈCE DONT LE PAIEMENT A ÉTÉ REJETÉ ET JAMAIS REPRIS (2035-REJET-Q1 (A)) : en attente de paiement, comme celle qu'aucun
+  // paiement ne règle, dite en attention seulement — son écriture déséquilibrée retient déjà la validation. Muette sur les mêmes
+  // lectures partielles que « payée en partie » : un paiement non lu ferait passer une pièce reprise pour rejetée.
+  const auPaiementRejete = paiementsPartiels || ventesFacturees?.etat === 'incomplete' || paiementsDeLaCaisseInconnus ? []
+    : piecesEnAttenteDeLeurReprise(validesQuiComptent, paiements, modele.mode)
   // La TROISIÈME clé en `ON DELETE SET NULL` de `pieces` : supprimer une pièce immobilisée détache
   // son immobilisation sans un mot, et la dotation continue de partir en case CH d'une 2035 signée.
   // Sauf un bien repris, inscrit sans pièce (IMMO-Q2) : c'est l'OUVERTURE qui le dit, et lue à moitié, le point se tait — il
@@ -1134,6 +1140,16 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     },
     // « Erreur » : en trésorerie, l'écriture d'une pièce payée en partie reste déséquilibrée, et le FEC la refuse.
     { id: 'pieces-payees-en-partie', label: 'pièce[s] payée[s] en partie — un paiement manque ?', action: 'Rapprocher le paiement qui manque', nb: payeesEnPartie.length, cible: 'banque', severite: 'erreur', detail: 'Le mouvement qui paie le reste se rapproche depuis sa fiche, dans Banque : la pièce y est offerte pour son reste. Sous « Rapprochés », ses paiements portent la pastille « Reste … à payer ».' },
+    {
+      id: 'paiements-rejetes-non-repris',
+      label: 'pièce[s] validée[s] dont le paiement a été rejeté sans être repris — en attente de paiement',
+      action: 'Rapprocher [sa|leur] reprise', nb: auPaiementRejete.length, cible: 'banque', severite: 'attention',
+      detail: auPaiementRejete.length > 0
+        ? ['Une dépense ne compte que payée (CGI, art. 93, 1) : le mouvement qui reprend le paiement se rapproche depuis sa fiche, dans Banque, où la pièce est offerte pour son montant entier. D’ici là, son écriture reste déséquilibrée et retient la validation.',
+          detailPiecesSansDate(auPaiementRejete)].filter((x): x is string => x !== undefined).join(' ')
+        : undefined,
+      exercice: datesDesPieces(auPaiementRejete),
+    },
     { id: 'rapproches-sans-objet', label: 'mouvement[s] bancaire[s] rapproché[s] sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet),
       detail: rapprochesSansObjet.length > 0 ? `${filtreDesMouvements(rapprochesSansObjet.map((l) => l.id))}.` : undefined },
     // La forme groupée du point ci-dessus : une part d'un virement qui règle plusieurs pièces a perdu la
