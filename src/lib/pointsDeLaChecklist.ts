@@ -13,6 +13,7 @@ import {
 } from './vehiculesAuReelDesMoteurs'
 import { comptesSurPlusieursPostes, detailDesComptesSurPlusieursPostes, LIBELLE_COMPTES_SUR_PLUSIEURS_POSTES } from './unCompteUnPoste'
 import type { ModeleComptable } from './engagement'
+import { DETAIL_PDF_NON_LUS_RECUS_PAR_EMAIL, LIBELLE_PDF_NON_LUS_RECUS_PAR_EMAIL, pdfNonLusRecusParEmail } from './pdfNonLusRecusParEmail'
 import { categoriesSansCompte, categoriesSansPoste, detailPiecesSansDate, immobilisationsSansJustificatif, moisEnDoubleSurAbonnement, montantsDesMouvementsIgnores, mouvementsIgnoresHorsFec, mouvementsRapprochesSansObjet, piecesADateImpossible, piecesDeviseNonConvertie, piecesPayeesEnPartie, piecesSansTva, piecesTvaImpossible, piecesValideesSansCategorie } from './controles'
 import { mouvementsSurUnCompteDeBilanDesynchronises } from './compteDeBilan'
 import { piecesMontantIntrouvableEnBanque } from './appariementBanque'
@@ -1277,6 +1278,13 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // d'une période déjà déposée (lignes 5B et 2C) n'est pas modélisée : l'écart y resterait
     // signalé en erreur même une fois régularisé.
     { id: 'confiance-basse', label: 'pièce[s] à faible confiance d\'extraction, à vérifier', action: 'Vérifier ces pièces', nb: piecesConfianceBasse.length, cible: 'pieces', severite: 'attention', detail: detailPiecesSansDate(piecesConfianceBasse), exercice: datesDesPieces(piecesConfianceBasse) },
+    // RECEP2-Q1b (A) (14/12/2026 ; lib/pdfNonLusRecusParEmail.ts) : un PDF reçu par e-mail qu'aucune lecture n'a lu — au-delà du
+    // plafond des lectures du jour, ou sur une lecture ratée —, où un bordereau de télétransmission n'a pas été cherché. Une
+    // attention, jamais un préalable.
+    ...((pdf) => [{
+      id: 'pdf-non-lus-recus-par-email', label: LIBELLE_PDF_NON_LUS_RECUS_PAR_EMAIL, action: 'Ouvrir ces pièces', nb: pdf.length,
+      cible: 'pieces' as const, severite: 'attention' as const, detail: DETAIL_PDF_NON_LUS_RECUS_PAR_EMAIL, exercice: datesDesPieces(pdf),
+    }])(pdfNonLusRecusParEmail(piecesAValider)),
     // Une pièce reçue que ses preuves rattachent à deux factures émises, ou dont l'identité dit une autre nature que la
     // facture qu'elle désigne : elle n'est la jumelle d'aucune, donc d'aucun des deux contrôles du dessus (ligne 28.6).
     { id: 'jumelles-incoherentes', label: 'pièce[s] reçue[s] dont les preuves contredisent une facture émise', action: 'Vérifier ces pièces', nb: jumellesIncoherentes.length, cible: 'pieces', severite: 'attention', detail: detailJumellesIncoherentes(jumellesIncoherentes, facturesEmises, toutesPieces) },
