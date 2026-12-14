@@ -224,6 +224,9 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     ])
     expect(phraseDeLEcart(r.concordance.ecarts[0])).toMatch(/font 2\u202f400,00\u00a0€ pour 1\u202f200,00\u00a0€ de prix des cessions et des mises au rebut de l’exercice : 1\u202f200,00\u00a0€ de trop\. .*il retient la validation/)
     expect(ouAgir(r.concordance.ecarts[0])).toBe('Banque')
+    // CONC-SORTIE-Q2 : quand la limite ajoute le reste des prix d'autres exercices, la phrase le dit et compte le trop sur la limite.
+    expect(phraseDeLEcart({ ...r.concordance.ecarts[0], prixDeCession: { encaisse: 2400, totalDesPrix: 0, reste: 1000 } }))
+      .toMatch(/font 2\u202f400,00\u00a0€ pour 0,00\u00a0€ de prix des cessions et des mises au rebut de l’exercice et 1\u202f000,00\u00a0€ de prix d’autres exercices pas encore encaissés : 1\u202f400,00\u00a0€ de trop\./)
     expect(bloquants(r.etat)).toEqual(['concordance', 'exclusions-2035'])
     expect(r.etat.prealables.find((p) => p.id === 'exclusions-2035')?.detail).toMatch(/^Dont 2 mouvements de 2026 classés au 757000 sans poste au-delà des prix des cessions de l’exercice : 2\u202f400,00\u00a0€ encaissés, 1\u202f200,00\u00a0€ de trop/)
     expect(avertissements(r.etat)).toEqual([])
@@ -238,16 +241,29 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     expect(bloquants(r.etat)).not.toContain('exclusions-2035')
   })
 
-  it('le prix d’une cession de 2026 encaissé en 2027 : aucun prix de 2027 ne le couvre, retenu sous une phrase qui le dit', () => {
+  // CONC-SORTIE-Q2 (A), réponse du cabinet du 14/12/2026 : accepté dans l'exercice de l'encaissement, jusqu'au reste non encaissé des
+  // prix de l'exercice de la sortie. Ce cas, retenu hier sous `prix_de_cession_encaisse`, est désormais dit à part en 2027.
+  it('le prix d’une cession de 2026 encaissé en 2027 : accepté en 2027, dans la limite du prix de 2026 non encaissé (CONC-SORTIE-Q2)', () => {
     const janvier = credit({ id: 'l-prix-2027', date: '2027-01-10', categorie_id: 'c-prix' })
     const en2026 = calculs(2026, [janvier], '757000')
     expect(en2026.declaration).not.toHaveProperty('prixDeCessionEncaisses')
     const en2027 = calculs(2027, [janvier], '757000')
+    const c = en2027.declaration.prixDeCessionEncaisses
+    expect(c && [c.etat, c.encaisseCentimes, c.totalDesPrixCentimes, c.resteDesAutresExercicesCentimes, c.limiteCentimes]).toEqual(['acceptes', PRIX, 0, PRIX, PRIX])
+    expect(en2027.declaration.exclusions.mouvementsSansPoste).toEqual([])
+    expect(en2027.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.effet])).toEqual([['l-prix-2027', PRIX / 100]])
+    expect(en2027.concordance.ecarts.filter((e) => e.reference.id === 'l-prix-2027')).toEqual([])
+  })
+
+  it('encaissé en 2026 et encore en 2027 au-delà du prix : 2026 accepté comme hier, 2027 retenu sans classement (CONC-SORTIE-Q2)', () => {
+    const lignes = [credit({ categorie_id: 'c-prix' }), credit({ id: 'l-prix-2027', date: '2027-01-10', categorie_id: 'c-prix' })]
+    expect(calculs(2026, lignes, '757000').declaration.prixDeCessionEncaisses?.etat).toBe('acceptes')
+    const en2027 = calculs(2027, lignes, '757000')
     expect(en2027.declaration).not.toHaveProperty('prixDeCessionEncaisses')
     expect(en2027.declaration.exclusions.mouvementsSansPoste.map((p) => p.ligne.id)).toEqual(['l-prix-2027'])
-    expect(en2027.concordance).not.toHaveProperty('prixDitsAPart')
-    expect(en2027.concordance.ecarts.map((e) => [e.motif, e.ecritures])).toEqual([['prix_de_cession_encaisse', PRIX / 100]])
-    expect(phraseDeLEcart(en2027.concordance.ecarts[0])).toMatch(/aucune sortie de l’exercice n’en porte — une sortie qui manque au registre, ou d’un autre exercice : il retient la validation/)
+    expect(en2027.concordance.ecarts.filter((e) => e.reference.id === 'l-prix-2027').map((e) => e.motif)).toEqual(['prix_de_cession_encaisse'])
+    expect(phraseDeLEcart(en2027.concordance.ecarts.find((e) => e.reference.id === 'l-prix-2027')!))
+      .toMatch(/et du reste non encaissé de ceux des autres exercices, et aucun ne reste — une sortie qui manque au registre : il retient la validation/)
   })
 
   it('le prix rangé en recette ordinaire (706, « Recettes ») : compté deux fois, en AA et en CB, et rien ne le dit', () => {

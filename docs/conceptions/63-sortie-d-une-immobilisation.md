@@ -262,7 +262,19 @@ au rebut datées de l'exercice (un rebut peut se vendre), jamais d'un retrait da
 l'écriture de la sortie, face à l'exploitant, et un crédit au 757 la doublerait. Le classement d'un exercice existe quand cette limite
 est positive et qu'une part au moins s'y rapporte ; sinon rien ne change, au caractère près. **Tout ou rien, sur le net** : les parts
 sont acceptées ensemble si leur somme signée (un rejet la diminue) tient entre zéro et la limite ; sinon aucune, et elles gardent la
-retenue d'aujourd'hui sous une phrase qui dit de combien.
+retenue d'aujourd'hui sous une phrase qui dit de combien. Le cabinet l'a confirmé le 14/12/2026 (CONC-SORTIE-Q4 (A)) : quand le
+net dépasse la limite, tout le classement de l'exercice reste retenu jusqu'à la correction du registre ou du classement, l'écran
+chiffrant l'excédent.
+
+**Le prix encaissé dans un autre exercice que la sortie (CONC-SORTIE-Q2 (A), 14/12/2026).** Le prix d'une cession de décembre
+encaissé en janvier, ou un acompte reçu avant la cession : la plus-value se détermine à la cession (CGI, art. 93 quater, I), donc
+l'encaissement n'est une recette dans aucun des deux exercices. Il est accepté dans l'exercice de l'ENCAISSEMENT, jusqu'au reste non
+encaissé des prix de l'exercice de la sortie. La limite d'un exercice devient ses propres prix, plus le reste des prix des autres
+exercices, leurs encaissements nets positifs retirés (`resteDesAutresExercicesCentimes`, `limiteCentimes`) : les prix d'un exercice
+servent d'abord à ses propres encaissements — un exercice accepté hier l'est encore, sa limite ne baisse jamais sous ses propres
+prix —, et un exercice au net négatif ne libère rien. Tout ou rien de même : un acompte de 4 000 € et un solde de 8 000 € pour un prix
+de 10 000 € laissent 2 000 € de trop qui n'appartiennent à aucun des deux, et les deux exercices restent retenus. Sans prix d'aucun
+autre exercice, la limite est celle d'hier et chaque phrase aussi, au caractère près.
 
 **Où elle vit.** La 2035 porte le classement (`prixDeCessionEncaisses`, absent sans lui) et retire les parts acceptées de
 `mouvementsSansPoste` ; ses cases ne bougent pas. La concordance dit à part chaque mouvement dont l'écriture porte exactement le prix
@@ -277,8 +289,7 @@ redéployer.
 **Écartées.** Une migration (un poste « prix de cession », une nature de catégorie) : la base ne juge rien de cela, et un poste
 ajouterait une ligne qu'aucune case ne porte. L'acceptation des premiers crédits jusqu'au total : un excédent ne se rattache à aucun
 mouvement en propre, et un prix encaissé deux fois puis rejeté (+1 200, +1 200, −1 200) en retiendrait un à tort — la validation n'est
-retenue que d'un bloc, une correction lève tout. Une cession d'un autre exercice qui couvrirait le crédit : la décision dit « de
-l'exercice » (CONC-SORTIE-Q2).
+retenue que d'un bloc, une correction lève tout (CONC-SORTIE-Q4 (A), confirmé le 14/12/2026).
 
 **Ce qui reste** : le prix encaissé en espèces ou justifié par une pièce de vente au 757 (CONC-SORTIE-Q3), retenus comme hier ; en
 engagement, la 2035 n'est pas produite et la Vue d'ensemble ne classe rien, mais Clôture calcule le classement sur sa 2035 d'affichage
