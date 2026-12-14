@@ -221,12 +221,14 @@ export default function ClientCaisse() {
     const question = ancienne == null ? confirmationDeLaSaisie(s, verdict.soldeApres) : confirmationDeLaCorrection(ancienne, s, verdict.soldeApres)
     if (!window.confirm(question)) return
     const cible = remplace
+    // Ce qui part, tel que le geste coupé le relira : un verdict permis a toujours un genre (jamais « nul »).
+    const envoyee = { genre: s.genre ?? '', date: s.date, montant: s.montant }
     await agir(
       () => (cible == null ? appelerEnregistrer(s) : appelerRemplacer(cible, s)),
       `${cible == null ? 'Enregistré' : 'Corrigé'} : ${nomPourLeClient({ genre: s.genre as OperationDuClient['genre'], date: s.date ?? '', montant: s.montant ?? 0 }, 'un')}.`,
       cible == null ? 'Ta saisie n’a pas été enregistrée' : 'Ta correction n’a pas été enregistrée',
       remettreLeFormulaire,
-      cible == null ? { geste: 'saisie', operations: [s] } : { geste: 'correction', remplace: cible, operation: s },
+      cible == null ? { geste: 'saisie', operations: [envoyee] } : { geste: 'correction', remplace: cible, operation: envoyee },
     )
   }
 

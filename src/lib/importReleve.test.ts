@@ -439,7 +439,7 @@ describe('interpreterReleve', () => {
 // avec trois choix ; « TOTAL ENERGIES » reste une opération, sans clic.
 describe('une ligne qui a la forme d’un total (IMPORT-TOTAL-Q1)', () => {
   const signe = (o: Partial<ReglageDeLImport> = {}): ReglageDeLImport => ({
-    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: null, colCredit: null, colSolde: null, ...o,
+    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: 2, colCredit: 3, colSolde: null, ...o,
   })
   it('reconnaît la forme d’un total, jamais une dépense chez TotalEnergies', () => {
     for (const t of ['Total des opérations', 'TOTAL DES MOUVEMENTS DU MOIS', 'Totaux débits crédits', 'TOTAL CARTE DU MOIS DE MARS', 'Total général'])
@@ -486,7 +486,7 @@ describe('une ligne qui a la forme d’un total (IMPORT-TOTAL-Q1)', () => {
 // IMPORT-FUTUR-Q1 (A), réponse du cabinet du 12/12/2026 : une opération datée après aujourd'hui s'écarte et se compte.
 describe('une opération datée à venir (IMPORT-FUTUR-Q1)', () => {
   const signe = (o: Partial<ReglageDeLImport> = {}): ReglageDeLImport => ({
-    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: null, colCredit: null, colSolde: null, ...o,
+    colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: 2, colCredit: 3, colSolde: null, ...o,
   })
   const RELEVE = [
     ['01/12/2026', 'SOLDE AU 30/11/2026', '500,00'],
