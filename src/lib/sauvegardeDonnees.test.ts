@@ -238,7 +238,7 @@ const {
 } = await import('./sauvegardeDonnees')
 const { LOGO_DES_FACTURES_EXPORTE, cheminDuLogo } = await import('./logoDesFactures')
 const { ORIGINAUX_DES_IMPORTS_PREVUS } = await import('./bornesStockage')
-const { HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, dossierPartielDe } = await import('./restaurationInterrompue')
+const { HORS_PERIMETRE_DES_SECRETS, RestaurationInterrompue, creationIncertaineDe, dossierPartielDe } = await import('./restaurationInterrompue')
 const { CODES_DES_CLIENTS_PREVUS } = await import('./codesDesClients')
 const { AFFECTATIONS_HORS_PERIMETRE, affectationsNonPortees } = await import('./affectationsHorsDeLaSauvegarde')
 const { enBase64, explicationDuManque } = await import('./sauvegardeLogos')
@@ -1102,6 +1102,17 @@ describe('restauration', () => {
     expect((erreur as Error).message).toMatch(/^Restauration interrompue sur « dossiers »/)
     expect(dossierPartielDe(erreur)).toBeNull()
     expect(base.tables.dossiers).toEqual([])
+  })
+
+  // RESTAU-COUP-Q1 (A), 14/12/2026 : la ligne du dossier coupée par le réseau — peut-être écrite. Le candidat est désigné, à relire.
+  it('la création du dossier coupée par le réseau désigne un candidat à relire, jamais un dossier partiel', async () => {
+    base.tables.pieces = [{ id: 'p1', dossier_id: DOSSIER }]
+    const sauvegarde = await exporterDossier(DOSSIER, 'chef_ou_super_administrateur')
+    baseVide()
+    base.erreurALInsertion.dossiers = new Error('TypeError: Failed to fetch')
+    const erreur = await erreurDe(restaurerSauvegarde(sauvegarde))
+    expect(dossierPartielDe(erreur)).toBeNull()
+    expect(creationIncertaineDe(erreur)).toMatchObject({ id: DOSSIER, nom: 'Cabinet Martin' })
   })
 
   it('un dossier sous un autre identifiant que celui du manifeste ne s’écrit plus : refusé avant toute écriture (SAUV2)', async () => {

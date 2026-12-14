@@ -64,15 +64,8 @@ import { describe, expect, it } from 'vitest'
  * juste : une de plus est une rechute, une de moins est une raison morte.
  */
 const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
-  'context/AuthContext.tsx': {
-    nombre: 1,
-    raison:
-      'la lecture de `is_super_admin` échoue du côté FERMÉ : sans réponse, personne n’est ' +
-      'super-administrateur. Lire l’erreur ne changerait rien à ce qui est affiché, et un contexte de ' +
-      'session ne peut pas refuser de se monter. Les deux autres lectures de rôle lisent leur erreur ' +
-      'depuis le 12/12/2026 (des accès illisibles se disent, `accesIllisibles`), et celle des sociétés ' +
-      'du client depuis le 04/11/2026 (ligne 23.21)',
-  },
+  // `context/AuthContext.tsx` n'est plus dispensé (14/12/2026) : la lecture d'`is_super_admin` lit son erreur, se refait une fois et
+  // se dit (COUP-Q4 (A)).
   'lib/texteOcr.ts': {
     nombre: 1,
     raison:

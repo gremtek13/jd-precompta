@@ -1,8 +1,9 @@
 import { useRef, useState, type ChangeEvent } from 'react'
-import { restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, type SauvegardeDossier } from '../lib/sauvegardeDonnees'
+import { dossierEnBase, restaurerSauvegarde, retirerDossierPartiel, verifierRestauration, type SauvegardeDossier } from '../lib/sauvegardeDonnees'
 import {
-  LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, avisDuDossierPartiel, descriptionDuRetrait, dossierPartielDe, horsPerimetreAAfficher,
-  messageApresRetrait, nomDuDossierPartiel, relectureImpossible, type DossierPartiel,
+  LIBELLE_RELECTURE_DU_DOSSIER, LIBELLE_RETRAIT_DU_DOSSIER_PARTIEL, avisDeLaCreationIncertaine, avisDuDossierPartiel, creationIncertaineDe,
+  descriptionDuRetrait, dossierPartielDe, horsPerimetreAAfficher, messageApresRetrait, messageDossierAbsent, nomDuDossierPartiel,
+  relectureImpossible, type DossierPartiel,
 } from '../lib/restaurationInterrompue'
 import ConfirmationSuppression from '../components/ConfirmationSuppression'
 import { lireSauvegarde } from '../lib/sauvegardeFichier'
@@ -45,6 +46,11 @@ export default function RestaurationCard() {
   const [retraitEnCours, setRetraitEnCours] = useState(false)
   const [retraitErreur, setRetraitErreur] = useState<string | null>(null)
   const verrouRetrait = useRef(false)
+  // La création du dossier coupée par le réseau (RESTAU-COUP-Q1 (A)) : le candidat, à relire avant que rien ne se propose.
+  const [creationIncertaine, setCreationIncertaine] = useState<DossierPartiel | null>(null)
+  const [relectureErreur, setRelectureErreur] = useState<string | null>(null)
+  const verrouRelecture = useRef(false)
+  const [relectureEnCours, setRelectureEnCours] = useState(false)
 
   async function choisirFichier(e: ChangeEvent<HTMLInputElement>) {
     const fichier = e.target.files?.[0]
@@ -55,6 +61,8 @@ export default function RestaurationCard() {
     setResultat(null)
     setBilanDesLogos([])
     setDossierPartiel(null)
+    setCreationIncertaine(null)
+    setRelectureErreur(null)
     setConfirmerRetrait(false)
     if (!fichier) return
     try {
@@ -72,6 +80,8 @@ export default function RestaurationCard() {
     setResultat(null)
     setBilanDesLogos([])
     setDossierPartiel(null)
+    setCreationIncertaine(null)
+    setRelectureErreur(null)
     try {
       const bilan = await restaurerSauvegarde(sauvegarde)
       setBilanDesLogos(phrasesDuBilanDesLogos(bilan.logos))
@@ -103,9 +113,34 @@ export default function RestaurationCard() {
     } catch (err) {
       setErreur(messageErreur(err, 'La restauration a échoué.'))
       setDossierPartiel(dossierPartielDe(err))
+      setCreationIncertaine(creationIncertaineDe(err))
     } finally {
       verrou.current = false
       setEnCours(false)
+    }
+  }
+
+  // Relit une fois si le dossier dont la création est incertaine est en base : présent, son retrait se propose comme celui d'un
+  // dossier partiel ; absent, la restauration peut repartir ; une relecture ratée se dit, et le bouton reste.
+  async function relireLaCreation() {
+    if (!creationIncertaine || verrouRelecture.current) return
+    verrouRelecture.current = true
+    setRelectureEnCours(true)
+    setRelectureErreur(null)
+    try {
+      const present = await dossierEnBase(creationIncertaine.id)
+      setCreationIncertaine(null)
+      if (present) {
+        setDossierPartiel(creationIncertaine)
+      } else {
+        setErreur(null)
+        setResultat(messageDossierAbsent(creationIncertaine))
+      }
+    } catch (err) {
+      setRelectureErreur(messageErreur(err, 'La relecture du dossier a échoué.'))
+    } finally {
+      verrouRelecture.current = false
+      setRelectureEnCours(false)
     }
   }
 
@@ -147,6 +182,15 @@ export default function RestaurationCard() {
       <input type="file" accept="application/json,.json" onChange={choisirFichier} disabled={enCours} />
 
       {erreur && <p className="error-text" style={{ whiteSpace: 'pre-wrap' }}>{erreur}</p>}
+      {creationIncertaine && (
+        <div style={{ marginTop: 8 }}>
+          <p>{avisDeLaCreationIncertaine(creationIncertaine)}</p>
+          {relectureErreur && <p className="error-text">{relectureErreur}</p>}
+          <button type="button" className="btn btn-outline" disabled={relectureEnCours} onClick={() => { void relireLaCreation() }}>
+            {relectureEnCours ? 'Relecture…' : LIBELLE_RELECTURE_DU_DOSSIER}
+          </button>
+        </div>
+      )}
       {dossierPartiel && (
         <div style={{ marginTop: 8 }}>
           <p>{avisDuDossierPartiel(dossierPartiel)}</p>
@@ -221,7 +265,7 @@ export default function RestaurationCard() {
             className="btn btn-primary"
             style={{ marginTop: 10 }}
             onClick={restaurer}
-            disabled={enCours || dossierPartiel !== null}
+            disabled={enCours || dossierPartiel !== null || creationIncertaine !== null}
           >
             {enCours ? 'Restauration…' : `Restaurer « ${m.dossierNom || m.dossierId} » dans cette base`}
           </button>

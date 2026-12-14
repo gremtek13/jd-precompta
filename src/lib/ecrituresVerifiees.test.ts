@@ -56,15 +56,9 @@ import { describe, expect, it } from 'vitest'
  * Les fichiers dont des écritures ont le droit de ne pas lire leur erreur, avec la raison ET LE NOMBRE — une de plus
  * est une rechute, une de moins une raison morte (leçon de `datesUtc.test.ts`).
  */
-const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {
-  'context/AuthContext.tsx': {
-    nombre: 1,
-    raison:
-      'ce n’est pas une écriture : `est_super_admin` LIT un rôle, et l’échec tombe du côté FERMÉ — sans réponse, ' +
-      'personne n’est super-admin. C’est l’une des quatre lectures de rôle que `lecturesVerifiees` dispense pour la ' +
-      'même raison ; elle passe ici parce que tout `.rpc(` y est compté',
-  },
-}
+// L'exception d'`AuthContext.tsx` (la lecture d'`is_super_admin`) est tombée le 14/12/2026 : son erreur se lit désormais, la lecture
+// se refait une fois et un échec se dit (COUP-Q4 (A)).
+const EXCEPTIONS: Record<string, { nombre: number; raison: string }> = {}
 
 /**
  * Les fonctions qui reçoivent une écriture ENTIÈRE en argument et lisent son erreur elles-mêmes, avec la raison et le
