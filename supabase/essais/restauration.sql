@@ -1410,6 +1410,46 @@ begin
   end if;
 end $$;
 
+-- ══ Les pages lues à la réception (EXTRACT-PAGES-Q1, préparée 53) ══ Au plan du code quand `PAGES_LUES_A_LA_RECEPTION_EN_BASE` est
+-- levé — c'est-à-dire quand sa migration (`pages_lues_a_la_reception`, préparée) est en base : le script met sa table juste après
+-- `receptions_reservees` (ORDRE_RESTAURATION_PREVU : après les deux journaux de 282, et après les envois du jour quand ils y sont,
+-- leur bloc, joué juste après celui-ci sur la même ancre, passant devant), les tables qui suivent reculant d'un rang ; son chemin
+-- (`cabinet`, que la restauration saute : un compteur écrit sous la clé du service seule) ; aucune vague. Joué après le bloc des
+-- deux journaux des fonctions et avant celui des options des cabinets, qui reste le dernier. Absente de la base, rien n'entre : le
+-- plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.pages_du_jour') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'receptions_reservees';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'pages_du_jour');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('pages_du_jour','cabinet',null,null);
+  end if;
+end $$;
+
+-- ══ Les envois du jour (MAIL-PLAFOND-Q1, préparée 51) ══ Au plan du code quand `ENVOIS_RESERVES_EN_BASE` est levé — c'est-à-dire
+-- quand sa migration (`envois_reserves_et_issue_inconnue`, préparée) est en base : le script met sa table juste après
+-- `receptions_reservees`, devant les pages lues quand elles y sont (ORDRE_RESTAURATION_PREVU), les tables qui suivent reculant d'un
+-- rang ; son chemin (`cabinet`, que la restauration saute : un compteur écrit sous la clé du service seule) ; aucune vague. Les deux
+-- migrations se collent l'une sans l'autre : chaque bloc ne suppose que `receptions_reservees`, et l'ordre de leur jeu donne la
+-- place du code dans les quatre cas. Joué juste après le bloc des pages lues et avant celui des options des cabinets. Absente de la
+-- base, rien n'entre : le plan est celui d'hier. restaurationEssai.test.ts confronte ce bloc au plan prévu du code.
+do $$
+declare v_rang int;
+begin
+  if to_regclass('public.envois_du_jour') is not null then
+    select o.rang into v_rang from essai_restauration._ordre o where o.table_nom = 'receptions_reservees';
+    update essai_restauration._ordre set rang = -(rang + 1) where rang > v_rang;
+    update essai_restauration._ordre set rang = -rang where rang < 0;
+    insert into essai_restauration._ordre (rang, table_nom) values (v_rang + 1, 'envois_du_jour');
+    insert into essai_restauration._chemins (table_nom, acces, parent, colonne) values
+     ('envois_du_jour','cabinet',null,null);
+  end if;
+end $$;
+
 -- ══ Les sorties du registre (conception 63, SORTIE1) ══ Au plan du code quand `SORTIE_D_IMMOBILISATION_PREVUE` est levé —
 -- c'est-à-dire quand sa migration (`sorties_d_immobilisations`, préparée) est en base : le script met sa table juste après
 -- `immobilisations` (le bien qu'elle cite, en cascade ; avant les exercices validés, dont le gel refuserait une sortie

@@ -23,6 +23,9 @@ export const BORNE_DU_PLAFOND_DES_ENVOIS = 100_000
 
 export const TABLE_DES_ENVOIS_DU_JOUR = 'envois_du_jour' as const
 
+/** La table de la migration, au plan de sauvegarde derrière le drapeau (src/lib/sauvegarde.ts) : hors de l'export d'un dossier. */
+export const TABLES_DES_ENVOIS_DU_JOUR = [TABLE_DES_ENVOIS_DU_JOUR] as const
+
 export const FONCTIONS_DES_ENVOIS = { reserver: 'reserver_un_envoi', rendre: 'rendre_un_envoi' } as const
 
 /** La colonne du journal qui note un envoi dont Resend n'a pas dit l'issue. */

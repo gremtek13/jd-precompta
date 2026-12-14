@@ -41,4 +41,7 @@ export const CODE_DU_PLAFOND_DES_PAGES = 'plafond_des_pages' as const
 
 export const TABLE_DES_PAGES_DU_JOUR = 'pages_du_jour' as const
 
+/** La table de la migration, au plan de sauvegarde derrière le drapeau (src/lib/sauvegarde.ts) : hors de l'export d'un dossier. */
+export const TABLES_DES_PAGES_DU_JOUR = [TABLE_DES_PAGES_DU_JOUR] as const
+
 export const FONCTIONS_DES_PAGES = { reserver: 'reserver_des_pages', regler: 'regler_des_pages' } as const
