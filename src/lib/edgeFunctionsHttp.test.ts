@@ -1181,7 +1181,7 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
   {
     slug: 'send-email', quoi: 'l’objet qui garde ses retours à la ligne',
     remplacements: [['  objet = objetDeLEmail(objet)\n', '']],
-    scenario: 'le cabinet : un nom de dossier fait de blancs et de retours à la ligne signe « Votre cabinet comptable », entre guillemets',
+    scenario: 'le cabinet : un nom de cabinet et un nom de dossier faits de blancs et de retours à la ligne : signé « Votre cabinet comptable », entre guillemets, l’objet sur une ligne',
   },
   // LE NOM QUE LA FACTURE IMPRIME (FACT-Q2) ET LA FACTURE QU'UN AVOIR CORRIGE (FACT-Q3), réponses du cabinet du 27/11/2026 :
   // l'expéditeur, puis la signature et l'objet, revenus au nom interne recopié ; le drapeau illisible pris pour « d'avant » ;
@@ -1218,6 +1218,39 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     slug: 'send-email', quoi: 'l’erreur de Resend sans statut dite « Échec de l’envoi »',
     remplacements: [['    if (!envoiRefuseParResend(sendError)) {', '    if (false) {']],
     scenario: 'Resend sans réponse lisible (application_error, sans statut) : 502 qui dit l’issue inconnue, jamais « Échec », rien de journalisé',
+  },
+  // MAIL-DEST-Q1 (A) : la garde du client retirée, ou qui ne regarde plus l'adresse, le message ou le dossier du contact.
+  {
+    slug: 'send-email', quoi: 'le client envoie à une adresse que la base ne connaît pas',
+    remplacements: [['    if (!adresseConnue(adresse, connues.adresses)) return json({ error: REFUS_D_UNE_ADRESSE_INCONNUE }, 400)\n', '']],
+    scenario: 'client « Ventes » : une adresse que la base ne connaît pas pour cette facture : 400, rien d’envoyé (MAIL-DEST-Q1)',
+  },
+  {
+    slug: 'send-email', quoi: 'le message du client sans borne',
+    remplacements: [['    if (refusMessage) return json({ error: refusMessage }, 400)\n', '']],
+    scenario: 'client « Ventes » : un message de 2 001 caractères : 400 qui le dit, rien d’envoyé (MAIL-DEST-Q1)',
+  },
+  {
+    slug: 'send-email', quoi: 'le contact lu hors du dossier de la requête',
+    remplacements: [['      .eq("id", lu.contact_id).eq("dossier_id", dossierId).maybeSingle()', '      .eq("id", lu.contact_id).maybeSingle()']],
+    scenario: 'client « Ventes » : le contact d’un AUTRE dossier ne rend pas son adresse connue : 400, rien d’envoyé (MAIL-DEST-Q1)',
+  },
+  {
+    slug: 'send-email', quoi: 'la garde du client appliquée au cabinet',
+    remplacements: [['  if (!lus.droits.cabinet) {\n    const refusMessage', '  if (true) {\n    const refusMessage']],
+    scenario: 'le cabinet reste libre : une adresse que la base ne connaît pas, un message de 2 001 caractères — l’e-mail part (MAIL-DEST-Q1)',
+  },
+  // MAIL-EXPED-Q1 (A) : la relance de pièces de nouveau sous le nom interne du dossier.
+  {
+    slug: 'send-email', quoi: 'la relance de pièces sous le nom interne du dossier',
+    remplacements: [['    nomExpediteur = await nomDuCabinetQuiSigne(admin, dossierId)\n  }\n', '  }\n']],
+    scenario: 'le cabinet : la relance de pièces part sous le nom du cabinet, jamais le nom interne du dossier (MAIL-EXPED-Q1)',
+  },
+  // EDGE-TIERS (A) : le texte de Resend de nouveau à l'écran.
+  {
+    slug: 'send-email', quoi: 'le texte d’un refus de Resend de nouveau à l’écran',
+    remplacements: [["a refusé l'e-mail (code ${code}).", "a refusé l'e-mail (${String((sendError as { message?: unknown }).message)})."]],
+    scenario: 'Resend refuse (422) : 502 « Échec de l’envoi » en français, le code seul, jamais le texte de Resend ; l’e-mail n’est pas parti, rien de journalisé (EDGE-TIERS)',
   },
   {
     slug: 'send-email', quoi: 'un 5xx de Resend pris pour un refus',

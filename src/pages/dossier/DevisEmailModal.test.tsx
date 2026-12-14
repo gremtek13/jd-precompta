@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react'
+import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import DevisEmailModal from './DevisEmailModal'
 import { devis } from '../../test/devis'
@@ -57,5 +57,31 @@ describe('DevisEmailModal — retenue après une coupure', () => {
     )
     expect(screen.getByText('Relisez la liste avant de recommencer.')).toBeTruthy()
     expect((screen.getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+})
+
+// MAIL-DEST-Q1 (A), 14/12/2026 : au client, la règle dite avant le clic, et un message de plus de 2 000 caractères grise « Envoyer ».
+describe('DevisEmailModal — ce que le client envoie (MAIL-DEST-Q1)', () => {
+  const saisir = (texte: string) => {
+    const zone = screen.getByLabelText('Message personnalisé (facultatif)') as HTMLTextAreaElement
+    fireEvent.change(zone, { target: { value: texte } })
+  }
+  const envoyer = () => screen.getByRole('button', { name: 'Envoyer' }) as HTMLButtonElement
+
+  it('le client : l’avis, puis 2 001 caractères refusés avant le clic', () => {
+    monter('client')
+    expect(screen.getByText(/ne part qu’à l’adresse de la fiche de ton client/)).toBeTruthy()
+    saisir('a'.repeat(2001))
+    expect(envoyer().disabled).toBe(true)
+    expect(screen.getByText(/Ton message compte 2001 caractères/)).toBeTruthy()
+    saisir('a'.repeat(2000))
+    expect(envoyer().disabled).toBe(false)
+  })
+
+  it('le cabinet : ni avis ni borne', () => {
+    monter('cabinet')
+    expect(screen.queryByText(/ne part qu’à l’adresse de la fiche de ton client/)).toBeNull()
+    saisir('a'.repeat(2001))
+    expect(envoyer().disabled).toBe(false)
   })
 })

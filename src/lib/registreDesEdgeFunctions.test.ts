@@ -111,6 +111,10 @@ const EXCEPTIONS: readonly Exception[] = [
   { fonction: 'proposer-categorie', extrait: 'Tu classes une pièce', nombre: 1, raison: MODELE },
   { fonction: 'proposer-categorie', extrait: 'Réponds uniquement par un objet JSON à deux clés', nombre: 3, raison: MODELE },
   { fonction: 'send-email', extrait: 'ton cabinet peut l\'envoyer', nombre: 1, raison: CLIENT },
+  // MAIL-DEST-Q1 (A), 14/12/2026 : les deux refus que seul un accès client reçoit (bloc COPIE envoiDuClient).
+  { fonction: 'send-email', extrait: 'Raccourcis-le, puis renvoie.', nombre: 1, raison: CLIENT },
+  { fonction: 'send-email', extrait: 'Ton message compte ', nombre: 1, raison: CLIENT },
+  { fonction: 'send-email', extrait: 'fiche de ton client', nombre: 3, raison: CLIENT }, // trois trouvailles : « ton » deux fois, « Ajoute-la » une
 ]
 
 describe('les Edge Functions vouvoient le cabinet', () => {

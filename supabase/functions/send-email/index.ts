@@ -116,6 +116,39 @@ function envoiRefuseParResend(erreur: unknown): boolean {
   return typeof name === "string" && REFUS_DE_RESEND.has(name)
 }
 
+// CE QU'UN ACCÈS CLIENT ENVOIE (MAIL-DEST-Q1 (A), décision du cabinet du 14/12/2026) : le message borné, l'adresse connue en
+// base. Copié à l'identique de src/lib/envoiDuClient.ts ; envoiDuClientCopie.test.ts compare la copie et l'exécute.
+// ── DÉBUT COPIE envoiDuClient ──
+/** La plus longue saisie d'un message personnel que la fonction accepte d'un accès client, en caractères (points de code). */
+export const LONGUEUR_MAX_DU_MESSAGE_DU_CLIENT = 2000
+
+/** Le refus d'un message trop long, au client (tutoyé), ou null. */
+export function refusDuMessageDuClient(message: string | null | undefined): string | null {
+  if (message == null) return null
+  const longueur = [...message.trim()].length
+  return longueur > LONGUEUR_MAX_DU_MESSAGE_DU_CLIENT
+    ? `Ton message compte ${longueur} caractères : il en tient ${LONGUEUR_MAX_DU_MESSAGE_DU_CLIENT} au plus. Raccourcis-le, puis renvoie.`
+    : null
+}
+
+/** Une adresse comparée à une autre : sans blancs autour, sans distinction de casse. */
+function adresseNormalisee(adresse: string): string {
+  return adresse.trim().toLowerCase()
+}
+
+/** Vrai quand le destinataire est l'une des adresses connues en base (les vides et les absentes écartées). */
+export function adresseConnue(destinataire: string, connues: readonly (string | null | undefined)[]): boolean {
+  const cible = adresseNormalisee(destinataire)
+  if (cible === '') return false
+  return connues.some((a) => typeof a === 'string' && a.trim() !== '' && adresseNormalisee(a) === cible)
+}
+
+/** Le refus d'une adresse inconnue, au client (tutoyé). */
+export const REFUS_D_UNE_ADRESSE_INCONNUE =
+  'Cette adresse n’est ni celle de la fiche de ton client ni celle déjà utilisée pour ce document : l’e-mail n’est pas parti. '
+  + 'Ajoute-la d’abord à la fiche de ton client, puis renvoie.'
+// ── FIN COPIE envoiDuClient ──
+
 const ISSUE_DE_L_ENVOI_INCONNUE = "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue, et il n'est pas " +
   "journalisé. Vérifier auprès du destinataire avant de le renvoyer, pour qu'il ne le reçoive pas deux fois."
 
@@ -794,23 +827,46 @@ const SIGNATURE_DU_CABINET_PAR_DEFAUT = "Votre cabinet comptable"
 // requête, que l'appelant choisirait. Un nom illisible (une lecture en erreur ou qui lève, un dossier ou un cabinet
 // introuvable, un nom absent ou vide) retombe sur la signature d'hier : l'e-mail part quand même, la demande étant juste.
 // Le journal ne dit que la retombée, jamais un nom.
+/**
+ * Les adresses connues en base pour le document qu'un accès client envoie (MAIL-DEST-Q1 (A)) : celle déjà mémorisée sur lui
+ * (`tiers_email`) et celle du contact qu'il cite (`contact_id`), lues par la clé du service, le document ET le contact dans le
+ * dossier de la requête. Une lecture en erreur rend `illisible` : rien ne part.
+ */
+async function adressesConnuesDuDocument(
+  admin: ReturnType<typeof createClient>, dossierId: string, table: "factures_emises" | "devis", documentId: string,
+): Promise<{ adresses: (string | null)[] } | { illisible: string }> {
+  const { data: document, error: erreurDocument } = await admin.from(table).select("tiers_email, contact_id")
+    .eq("id", documentId).eq("dossier_id", dossierId).maybeSingle()
+  if (erreurDocument) return { illisible: genreDeLErreur(erreurDocument) }
+  const lu = document as { tiers_email?: unknown; contact_id?: unknown } | null
+  const adresses: (string | null)[] = [typeof lu?.tiers_email === "string" ? lu.tiers_email : null]
+  if (typeof lu?.contact_id === "string" && lu.contact_id !== "") {
+    const { data: contact, error: erreurContact } = await admin.from("contacts").select("email")
+      .eq("id", lu.contact_id).eq("dossier_id", dossierId).maybeSingle()
+    if (erreurContact) return { illisible: genreDeLErreur(erreurContact) }
+    const email = (contact as { email?: unknown } | null)?.email
+    adresses.push(typeof email === "string" ? email : null)
+  }
+  return { adresses }
+}
+
 async function nomDuCabinetQuiSigne(admin: ReturnType<typeof createClient>, dossierId: string): Promise<string> {
   try {
     const { data: dossier, error: erreurDossier } = await admin.from("dossiers").select("cabinet_id").eq("id", dossierId).maybeSingle()
     const cabinetId = (dossier as { cabinet_id?: unknown } | null)?.cabinet_id
     if (erreurDossier || typeof cabinetId !== "string" || cabinetId === "") {
-      console.warn("[send-email] relance de demande : le cabinet du dossier ne se lit pas, signature par défaut")
+      console.warn("[send-email] relance : le cabinet du dossier ne se lit pas, signature par défaut")
       return SIGNATURE_DU_CABINET_PAR_DEFAUT
     }
     const { data: cabinet, error: erreurCabinet } = await admin.from("cabinets").select("nom").eq("id", cabinetId).maybeSingle()
     const nom = (cabinet as { nom?: unknown } | null)?.nom
     if (erreurCabinet || typeof nom !== "string" || nom.trim() === "") {
-      console.warn("[send-email] relance de demande : le nom du cabinet ne se lit pas, signature par défaut")
+      console.warn("[send-email] relance : le nom du cabinet ne se lit pas, signature par défaut")
       return SIGNATURE_DU_CABINET_PAR_DEFAUT
     }
     return nom.trim()
   } catch {
-    console.warn("[send-email] relance de demande : la lecture du nom du cabinet a levé, signature par défaut")
+    console.warn("[send-email] relance : la lecture du nom du cabinet a levé, signature par défaut")
     return SIGNATURE_DU_CABINET_PAR_DEFAUT
   }
 }
@@ -1123,7 +1179,7 @@ Deno.serve(async (req: Request) => {
   // L'adresse où part l'e-mail : celle du corps, sauf pour la relance d'une demande (l'accès choisi, lu en base).
   let adresse: string = destinataire ?? ""
   // Nom affiché comme expéditeur — celui que la facture imprime (sa dénomination figée, sinon son `emetteur_nom`, FACT-Q2)
-  // quand il y en a un, sinon celui du dossier (cas "relance_pieces", qui n'a pas de facture associée).
+  // quand il y en a un, sinon celui du dossier ; la relance de pièces et celle d'une demande, le nom du cabinet (MAIL-EXPED-Q1).
   let nomExpediteur = dossierRow.nom
 
   if (type === "facture" && factureEnvoyeeId) {
@@ -1304,10 +1360,32 @@ Deno.serve(async (req: Request) => {
     const construit = construireEmailRelance(dossierRow.nom, messagePerso)
     objet = construit.objet
     html = construit.html
+    // MAIL-EXPED-Q1 (A), décision du cabinet du 14/12/2026 : la relance de pièces part sous le nom du cabinet, comme la relance
+    // d'une demande — jamais le nom interne du dossier, que le praticien recevait pour expéditeur ; illisible, la signature par
+    // défaut, qui ne refuse rien.
+    nomExpediteur = await nomDuCabinetQuiSigne(admin, dossierId)
   }
 
   // L'objet tel qu'il part et se journalise : sur une ligne (voir `objetDeLEmail`).
   objet = objetDeLEmail(objet)
+
+  // CE QU'UN ACCÈS CLIENT ENVOIE (MAIL-DEST-Q1 (A)) : son message tient en 2 000 caractères, et l'e-mail ne part qu'à une
+  // adresse connue en base pour le document envoyé ; le cabinet reste libre. Jugé une fois le document lu, avant le plafond.
+  if (!lus.droits.cabinet) {
+    const refusMessage = refusDuMessageDuClient(messagePerso)
+    if (refusMessage) return json({ error: refusMessage }, 400)
+    const document = type === "devis" && devisId ? { table: "devis" as const, id: devisId }
+      : type === "facture" && factureEnvoyeeId ? { table: "factures_emises" as const, id: factureEnvoyeeId }
+      : type === "relance_facture" && factureRelanceeId ? { table: "factures_emises" as const, id: factureRelanceeId }
+      : null
+    // Un modèle sans document (le côté fermé : aucun n'est ouvert au client aujourd'hui) ne part pas.
+    if (document === null) return json({ error: REFUS_D_UNE_ADRESSE_INCONNUE }, 400)
+    const connues = await adressesConnuesDuDocument(admin, dossierId, document.table, document.id)
+    if ("illisible" in connues) {
+      return json({ error: `Les adresses connues de ce document n'ont pas pu être lues (${connues.illisible}) : l'e-mail n'est pas parti. Réessayer dans un instant.` }, 503)
+    }
+    if (!adresseConnue(adresse, connues.adresses)) return json({ error: REFUS_D_UNE_ADRESSE_INCONNUE }, 400)
+  }
 
   // Le plafond d'un accès client, compté juste avant l'envoi : le dernier contrôle, une fois tout le reste jugé. Un
   // compte illisible refuse — l'e-mail parti ne se rattrape pas. Il compte tout le journal du dossier ce jour-là, quel
@@ -1358,8 +1436,12 @@ Deno.serve(async (req: Request) => {
       console.error(`[send-email] issue de l'envoi inconnue (${genreDeLErreur({ ...(sendError as object), status: (sendError as { statusCode?: unknown }).statusCode })})`)
       return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
     }
-    const message = (sendError as { message?: unknown }).message
-    return json({ error: `Échec de l'envoi : ${typeof message === "string" && message !== "" ? message : "Resend a refusé l'e-mail"}` }, 502)
+    // EDGE-TIERS (A), décision du cabinet du 14/12/2026 : l'écran dit une phrase française et le code du refus seul, jamais le
+    // texte de Resend (en anglais, écrit par un tiers, qui peut citer l'adresse) ; le journal en garde le code et le statut, sous
+    // la règle du lot 4 (jamais le message d'un prestataire).
+    const code = genreDeLErreur({ ...(sendError as object), status: (sendError as { statusCode?: unknown }).statusCode })
+    console.error(`[send-email] envoi refusé par Resend (${code})`)
+    return json({ error: `Échec de l'envoi : le service d'envoi a refusé l'e-mail (code ${code}). Il n'est pas parti.` }, 502)
   }
 
   // L'E-MAIL EST DÉJÀ PARTI À CE STADE, donc ces deux écritures ne peuvent plus rien annuler : elles

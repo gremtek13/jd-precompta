@@ -246,9 +246,10 @@ async function obtenirToken(clientId: string, clientSecret: string, echeance: nu
 
 // ── DÉBUT ENVOI ─────────────────────────────────────────────────────────────────────────────────
 // Ce que la réponse de Super PDP à l'envoi (POST /v1.beta/invoices) permet de dire. Un 2xx qui rend un id entier est
-// un envoi. Un refus 4xx n'a rien envoyé : Super PDP rend alors {http_status_code, message}, et ce message est la
-// raison que le cabinet doit lire (une adresse de destinataire qui n'accepte pas ce document, par exemple) — il est
-// repris, nettoyé et borné, sur la transmission et dans la réponse à l'écran, jamais dans les journaux. Tout le reste —
+// un envoi. Un refus 4xx n'a rien envoyé : Super PDP rend alors {http_status_code, message} ; depuis EDGE-TIERS (A) (décision
+// du cabinet du 14/12/2026), son message — un texte anglais écrit par un tiers — ne passe plus : la transmission et l'écran
+// disent une phrase française et le statut seul, le journal le statut (la règle du lot 4 : jamais le message d'un
+// prestataire). La raison se lit sur Super PDP. Tout le reste —
 // pas de réponse, une réponse coupée, un 5xx, un 2xx sans id — laisse l'issue INCONNUE : la transmission reste
 // « envoi », et la facture ne repart pas sans qu'on ait vérifié sur Super PDP qu'elle n'y est pas.
 const HOTE_SUPERPDP = "api.superpdp.tech"
@@ -268,14 +269,6 @@ async function empreinteSha256(octets: Uint8Array<ArrayBuffer>): Promise<string>
   return [...condensat].map((o) => o.toString(16).padStart(2, "0")).join("")
 }
 
-function messageDeSuperPdp(corps: unknown): string | null {
-  const brut = corps as { message?: unknown; error?: unknown } | null
-  const valeur = typeof brut?.message === "string" ? brut.message : typeof brut?.error === "string" ? brut.error : null
-  if (valeur === null) return null
-  const net = valeur.replace(/\p{Cc}/gu, " ").replace(/\s+/g, " ").trim()
-  return net === "" ? null : net.slice(0, 300)
-}
-
 function issueDeLEnvoi(statut: number, corps: unknown):
   | { etat: "depose"; id: number; detail: null }
   | { etat: "echec" | "envoi"; detail: string } {
@@ -288,8 +281,10 @@ function issueDeLEnvoi(statut: number, corps: unknown):
     }
   }
   if (statut >= 400 && statut < 500) {
-    const message = messageDeSuperPdp(corps)
-    return { etat: "echec", detail: `Super PDP a refusé la facture (${statut})${message ? ` : ${message}` : ""}. Rien n'a été envoyé.` }
+    return {
+      etat: "echec",
+      detail: `Super PDP a refusé la facture (statut ${statut}). Rien n'a été envoyé : la raison du refus se lit sur Super PDP.`,
+    }
   }
   return {
     etat: "envoi",

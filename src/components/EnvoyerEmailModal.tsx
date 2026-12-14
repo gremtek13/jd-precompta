@@ -6,6 +6,7 @@ import { messageErreur } from '../lib/messageErreur'
 import { estUneCoupureDuReseau } from '../lib/coupureDuReseau'
 import { useFocusDeLaFenetre } from '../lib/focusApresGeste'
 import type { EspaceVentes } from '../lib/espaceVentes'
+import { AVIS_DES_ENVOIS_DU_CLIENT, refusDuMessageDuClient } from '../lib/envoiDuClient'
 
 interface Props {
   // L'espace qui ouvre la fenêtre : le cabinet se vouvoie, le client se tutoie (NEUF-Q4 (A)) — la relance d'une facture en
@@ -51,6 +52,9 @@ export default function EnvoyerEmailModal({ espace, dossierId, type, destinatair
   // `try` (voir CLAUDE.md : placé dans le `try`, le refus du deuxième clic relâcherait par son
   // `finally` le verrou du premier).
   const envoiEnCours = useRef(false)
+  // MAIL-DEST-Q1 (A) : le message d'un accès client tient en 2 000 caractères, dit avant le clic, « Envoyer » grisé dessous ;
+  // l'adresse connue en base, la fonction la juge (l'avis la dit).
+  const refusDuMessage = espace === 'client' ? refusDuMessageDuClient(message) : null
   const messageAChange = useSaisieModifiee({ destinataire, message }, true)
   // Le focus, Tab et Échap de la fenêtre (FEN-Q1 : lib/focusApresGeste.ts, lib/clavierDesFenetres.ts).
   const fenetre = useFocusDeLaFenetre<HTMLDivElement>({
@@ -61,7 +65,7 @@ export default function EnvoyerEmailModal({ espace, dossierId, type, destinatair
 
   async function envoyer(e: FormEvent) {
     e.preventDefault()
-    if (envoiEnCours.current) return
+    if (envoiEnCours.current || refusDuMessage !== null) return
     envoiEnCours.current = true
     setEnvoi(true)
     setErreur(null)
@@ -115,10 +119,12 @@ export default function EnvoyerEmailModal({ espace, dossierId, type, destinatair
               <label htmlFor="email-message">Message personnalisé (facultatif)</label>
               <textarea id="email-message" rows={3} value={message} onChange={(e) => setMessage(e.target.value)} placeholder={espace === 'client' ? 'Laisse vide pour le message par défaut.' : 'Laissez vide pour le message par défaut.'} />
             </div>
+            {espace === 'client' && <p className="muted">{AVIS_DES_ENVOIS_DU_CLIENT}</p>}
+            {refusDuMessage && <p className="error-text">{refusDuMessage}</p>}
             {erreur && <p className="error-text">{erreur}</p>}
             <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
               <button type="button" className="btn btn-outline" onClick={onClose} disabled={envoi}>Annuler</button>
-              <button type="submit" className="btn btn-primary" disabled={envoi}>{envoi ? 'Envoi…' : 'Envoyer'}</button>
+              <button type="submit" className="btn btn-primary" disabled={envoi || refusDuMessage !== null}>{envoi ? 'Envoi…' : 'Envoyer'}</button>
             </div>
           </form>
         )}

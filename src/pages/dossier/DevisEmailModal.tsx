@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react'
 import { formatDate, formatMoney } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import { avisDeLEnvoiDuDevis, refusDeLEnvoiDuDevis, type EtatDevis } from '../../lib/devis'
+import { AVIS_DES_ENVOIS_DU_CLIENT, refusDuMessageDuClient } from '../../lib/envoiDuClient'
 import type { Devis } from '../../lib/types'
 
 // L'ENVOI D'UN DEVIS ÉMIS PAR E-MAIL (espace client, étape P6c3) : l'adresse du destinataire, préremplie avec celle que le devis
@@ -40,7 +41,8 @@ export default function DevisEmailModal(props: Props) {
     enCours: occupe,
     saisieModifiee: messageAChange ? 'le message en cours de saisie' : null,
   })
-  const refus = refusDeLEnvoiDuDevis(dossierId, devis, destinataire)
+  // MAIL-DEST-Q1 (A) : le message d'un accès client tient en 2 000 caractères, dit avant le clic ; la fonction juge l'adresse.
+  const refus = refusDeLEnvoiDuDevis(dossierId, devis, destinataire) ?? (espace === 'client' ? refusDuMessageDuClient(message) : null)
   const avis = avisDeLEnvoiDuDevis(devis, etat)
 
   return (
@@ -68,6 +70,8 @@ export default function DevisEmailModal(props: Props) {
           />
         </div>
 
+        {/* MAIL-DEST-Q1 (A) : ce qu'un accès client peut envoyer, dit avant le clic. */}
+        {espace === 'client' && <p className="muted">{AVIS_DES_ENVOIS_DU_CLIENT}</p>}
         {/* Le refus rendu par la base ne cache pas la raison qui grise le bouton : une saisie changée depuis se juge et se dit. */}
         {erreur && <p className="error-text" role="alert">{erreur}</p>}
         {props.retenue && <p className="alerte-tva" role="status" data-retenue="coupure">{props.retenue}</p>}

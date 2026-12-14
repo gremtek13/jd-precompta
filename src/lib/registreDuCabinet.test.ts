@@ -145,6 +145,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/lib/changementDeRib.ts', 33, VOIX_CLIENT],
   ['src/lib/codesDesClients.ts', 2, VOIX_CLIENT],
   ['src/lib/consigneDuBordereau.ts', 2, VOIX_CLIENT],
+  ['src/lib/envoiDuClient.ts', 5, VOIX_CLIENT], // MAIL-DEST-Q1 (A) : les refus et l'avis qu'un accès client seul reçoit
   ['src/lib/assuranceMaladieDansMaBanque.ts', 4, VOIX_CLIENT],
   ['src/lib/contactsExport.ts', 4, VOIX_CLIENT],
   ['src/lib/creationCoupee.ts', 3, VOIX_CLIENT], // 13/12/2026 : la clé `client` des trois phrases d'une création coupée que la relecture a dite absente

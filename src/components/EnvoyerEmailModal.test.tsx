@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import EnvoyerEmailModal from './EnvoyerEmailModal'
 
@@ -148,5 +148,37 @@ describe('EnvoyerEmailModal — une réponse perdue fait relire l’onglet', () 
     await act(async () => { bouton.click() })
     await act(async () => { faux.resoudre!({ data: { error: 'Adresse refusée' }, error: null }) })
     expect(relectures).toEqual([])
+  })
+})
+
+// MAIL-DEST-Q1 (A), 14/12/2026 : ce qu'un accès client envoie, dit avant le clic ; un message de plus de 2 000 caractères grise
+// « Envoyer » et ne part pas. Le cabinet reste libre et ne voit pas l'avis.
+describe('EnvoyerEmailModal — ce que le client envoie (MAIL-DEST-Q1)', () => {
+  const saisir = (texte: string) => {
+    const zone = screen.getByLabelText('Message personnalisé (facultatif)') as HTMLTextAreaElement
+    fireEvent.change(zone, { target: { value: texte } })
+  }
+
+  it('le client lit la règle avant le clic', () => {
+    monter('client')
+    expect(screen.getByText(/ne part qu’à l’adresse de la fiche de ton client/)).toBeTruthy()
+  })
+
+  it('le client : 2 001 caractères grisent « Envoyer », le refus se dit, rien ne part ; 2 000 passent', async () => {
+    const bouton = monter('client')
+    saisir('a'.repeat(2001))
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(/Ton message compte 2001 caractères/)).toBeTruthy()
+    await act(async () => { bouton.closest('form')?.requestSubmit() })
+    expect(faux.appels).toHaveLength(0)
+    saisir('a'.repeat(2000))
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+  })
+
+  it('le cabinet : aucun avis, aucune borne', () => {
+    const bouton = monter('cabinet')
+    expect(screen.queryByText(/ne part qu’à l’adresse de la fiche de ton client/)).toBeNull()
+    saisir('a'.repeat(2001))
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
   })
 })
