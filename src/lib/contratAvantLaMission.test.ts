@@ -43,13 +43,13 @@ describe('les dossiers sans lettre en vigueur', () => {
   const dossiers = [{ id: A, nom: 'Alpha fictif' }, { id: B, nom: 'Bêta fictif' }]
 
   it('une lettre en vigueur couvre son dossier ; un dossier sans lettre se dit « aucune lettre », dans l’ordre reçu', () => {
-    expect(dossiersSansLettreEnVigueur(dossiers, [lettre()], '2026-06-01')).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
-    expect(dossiersSansLettreEnVigueur(dossiers, [], '2026-06-01').map((d) => d.nom)).toEqual(['Alpha fictif', 'Bêta fictif'])
+    expect(dossiersSansLettreEnVigueur(dossiers, [lettre()], '2026-06-01', new Set())).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
+    expect(dossiersSansLettreEnVigueur(dossiers, [], '2026-06-01', new Set()).map((d) => d.nom)).toEqual(['Alpha fictif', 'Bêta fictif'])
   })
 
   it('chaque état de la dernière lettre se dit, la plus récemment créée l’emportant', () => {
     const constat = (l: LettreLue & { cree_le: string }, jour = '2026-06-01') =>
-      dossiersSansLettreEnVigueur([dossiers[0]], [l], jour)[0]?.constat
+      dossiersSansLettreEnVigueur([dossiers[0]], [l], jour, new Set())[0]?.constat
     expect(constat(lettre({ proposee_le: null, acceptee_le: null }))).toBe('une lettre en brouillon')
     expect(constat(lettre({ acceptee_le: null }))).toBe('une lettre proposée le 10/12/2025, sans réponse')
     expect(constat(lettre({ date_effet: '2026-09-01', fin_initiale: '2027-08-31' }))).toBe('une lettre acceptée, d’effet le 01/09/2026')
@@ -59,11 +59,17 @@ describe('les dossiers sans lettre en vigueur', () => {
     expect(constat(lettre({ acceptee_le: null, retiree_le: '2025-12-20T10:00:00Z' }))).toBe('la dernière lettre a été retirée')
     const ancienne = lettre({ id: 'l0', acceptee_le: null, refusee_le: '2025-11-20T10:00:00Z', cree_le: '2025-11-01T10:00:00Z' })
     const recente = lettre({ id: 'l2', proposee_le: null, acceptee_le: null, cree_le: '2026-02-01T10:00:00Z' })
-    expect(dossiersSansLettreEnVigueur([dossiers[0]], [recente, ancienne], '2026-06-01')[0].constat).toBe('une lettre en brouillon')
+    expect(dossiersSansLettreEnVigueur([dossiers[0]], [recente, ancienne], '2026-06-01', new Set())[0].constat).toBe('une lettre en brouillon')
+  })
+
+  // LM-CONSERVES-Q1 (A), 14/12/2026 : un client parti, son dossier conservé dix ans, n'attend plus de mission.
+  it('un dossier conservé n’y entre pas, avec ou sans lettre', () => {
+    expect(dossiersSansLettreEnVigueur(dossiers, [], '2026-06-01', new Set([A]))).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
+    expect(dossiersSansLettreEnVigueur(dossiers, [lettre({ reconduction_tacite: false })], '2027-02-01', new Set([A, B]))).toEqual([])
   })
 
   it('une lettre d’un autre dossier ne couvre rien ici', () => {
-    expect(dossiersSansLettreEnVigueur([dossiers[1]], [lettre()], '2026-06-01')).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
+    expect(dossiersSansLettreEnVigueur([dossiers[1]], [lettre()], '2026-06-01', new Set())).toEqual([{ id: B, nom: 'Bêta fictif', constat: 'aucune lettre' }])
   })
 })
 

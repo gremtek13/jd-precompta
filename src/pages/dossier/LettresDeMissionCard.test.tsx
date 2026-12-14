@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import '../../test/ecrans'
 import { motsDuRefus, REFUS_DE_LA_PROPOSITION } from '../../lib/lettresDeMission'
 import type { LectureDesLettres, LectureDesMissions } from '../../lib/lettresDeMissionLecture'
-import type { LettreComplete, ModeleLu } from '../../lib/lettresDeMissionVue'
+import { PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT, type LettreComplete, type ModeleLu } from '../../lib/lettresDeMissionVue'
 import LettresDeMissionCard from './LettresDeMissionCard'
 import MissionsEnVigueurCard from './MissionsEnVigueurCard'
 
@@ -76,7 +76,7 @@ const lettre = (p: Partial<LettreComplete> = {}): LettreComplete => ({
 })
 const lue = (p: Partial<Extract<LectureDesLettres, { etat: 'lue' }>> = {}): LectureDesLettres => ({
   etat: 'lue', dossierId: K, modeles: [modele()], lettres: [lettre()], documents: [], clients: [{ id: C, nom: 'Client fictif', adresse: '1 rue fictive' }],
-  identiteDuCabinet: { siret: '11111111111111', adresse: '2 rue fictive' }, ...p,
+  identiteDuCabinet: { siret: '11111111111111', adresse: '2 rue fictive' }, conserves: new Set(), ...p,
 })
 
 beforeEach(() => { etat.leve = true; etat.continuation = false; etat.lecture = lue(); etat.missions = null; etat.appels = []; etat.lectures = 0; etat.issue = { ok: true } })
@@ -119,6 +119,18 @@ describe('la carte des lettres de mission', () => {
     render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
     expect((screen.getByRole('button', { name: 'Proposer' }) as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText(motsDuRefus(REFUS_DE_LA_PROPOSITION, 'adresseDuClient'))).toBeTruthy()
+  })
+
+  // LM-BROUILLON-Q1 (A), 14/12/2026 : « Proposer » fige la version enregistrée ; le brouillon de la lettre ouvert, le bouton attend.
+  it('le brouillon de la lettre ouvert : « Proposer » désactivé sous sa phrase, rendu à la fermeture', () => {
+    render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    expect((screen.getByRole('button', { name: 'Proposer' }) as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(screen.getByRole('button', { name: 'Reprendre' }))
+    expect((screen.getByRole('button', { name: 'Proposer' }) as HTMLButtonElement).disabled).toBe(true)
+    expect(screen.getByText(PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT)).toBeTruthy()
+    fireEvent.click(screen.getByRole('button', { name: 'Annuler' }))
+    expect((screen.getByRole('button', { name: 'Proposer' }) as HTMLButtonElement).disabled).toBe(false)
+    expect(screen.queryByText(PROPOSITION_RETENUE_PAR_LE_BROUILLON_OUVERT)).toBeNull()
   })
 
   it('un nouveau modèle : refusé avant le clic tant qu’incomplet, puis confirmé et écrit sous verrou', async () => {
@@ -237,6 +249,13 @@ describe('la carte des lettres de mission', () => {
     const items = screen.getAllByRole('listitem').map((li) => li.textContent).filter((t) => /^(Client|Autre) fictif — /.test(t ?? ''))
     expect(items).toEqual(['Client fictif — une lettre en brouillon', 'Autre fictif — aucune lettre'])
     unmount()
+    // LM-CONSERVES-Q1 (A) : le dossier conservé d'un client parti n'y entre pas.
+    etat.lecture = lue({ clients: [{ id: C, nom: 'Client fictif', adresse: '1 rue fictive' }, { id: D, nom: 'Autre fictif', adresse: null }],
+      conserves: new Set([D]) })
+    const conserve = render(<LettresDeMissionCard dossierId={K} estLeDossierDuCabinet />)
+    expect(screen.getAllByRole('listitem').map((li) => li.textContent).filter((t) => /^(Client|Autre) fictif — /.test(t ?? '')))
+      .toEqual(['Client fictif — une lettre en brouillon'])
+    conserve.unmount()
     etat.lecture = lue({ lettres: [lettre({ date_effet: '2026-01-01', fin_initiale: '2026-12-31', premier_exercice: 2026,
       proposee_le: '2025-12-01T09:00:00Z', acceptee_le: '2025-12-02T09:00:00Z', mode_acceptation: 'papier', document_signe_id: 'd1',
       empreinte_papier: 'b'.repeat(64), signee_le: '2025-12-02', empreinte: 'a'.repeat(64) })] })

@@ -1,3 +1,4 @@
+import { phraseDesDossiersSansLettre } from '../lib/contratAvantLaMission'
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -12,9 +13,9 @@ vi.mock('../lib/lettresDeMissionLecture', () => ({
   useLettresDuCabinet: (dossierId: string, actif: boolean) => { etat.appels.push([dossierId, actif]); return actif ? etat.lecture : null },
 }))
 
-const lue = (clients: { id: string; nom: string }[]): LectureDesLettres => ({
+const lue = (clients: { id: string; nom: string }[], conserves: string[] = []): LectureDesLettres => ({
   etat: 'lue', dossierId: K, modeles: [], lettres: [], documents: [], identiteDuCabinet: { siret: null, adresse: null },
-  clients: clients.map((c) => ({ ...c, adresse: null })),
+  clients: clients.map((c) => ({ ...c, adresse: null })), conserves: new Set(conserves),
 })
 const monter = (actif = true) => render(
   <MemoryRouter><DossiersSansLettreDuCabinet dossiersDuCabinet={[K]} actif={actif} className="x" /></MemoryRouter>,
@@ -29,6 +30,13 @@ describe('DossiersSansLettreDuCabinet (OEC9-Q3 (A))', () => {
     monter()
     expect(screen.getByTestId('dossiers-sans-lettre').textContent).toMatch(/^2 dossiers sans lettre de mission en vigueur aujourd’hui/)
     expect(screen.getByRole('link', { name: 'Voir les lettres de mission' }).getAttribute('href')).toBe(`/dossiers/${K}/informations`)
+  })
+
+  // LM-CONSERVES-Q1 (A), 14/12/2026 : le dossier conservé d'un client parti ne se compte pas.
+  it('ne compte pas un dossier conservé', () => {
+    etat.lecture = lue([{ id: 'a', nom: 'Alpha fictif' }, { id: 'b', nom: 'Bêta fictif' }], ['b'])
+    monter()
+    expect(screen.getByTestId('dossiers-sans-lettre').textContent).toContain(phraseDesDossiersSansLettre(1))
   })
 
   it('se tait sur zéro, avant le retour de la lecture, et inactive', () => {

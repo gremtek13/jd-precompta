@@ -28,7 +28,7 @@ function LigneDuCabinet({ dossierId, actif, className }: { dossierId: string; ac
       </p>
     )
   }
-  const phrase = phraseDesDossiersSansLettre(dossiersSansLettreEnVigueur(lecture.clients, lecture.lettres, aujourdHuiAParis()).length)
+  const phrase = phraseDesDossiersSansLettre(dossiersSansLettreEnVigueur(lecture.clients, lecture.lettres, aujourdHuiAParis(), lecture.conserves).length)
   if (phrase === null) return null
   return (
     <div className={`card ${className}`} role="status" data-testid="dossiers-sans-lettre"
