@@ -1,9 +1,9 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import HaussesDuChiffreDAffaires, { type DossierDuTableauDeBord } from './HaussesDuChiffreDAffaires'
 import {
-  LIBELLE_OUVRIR_LA_VUE_D_ENSEMBLE, SEUILS_ILLISIBLES, phraseDesIllisibles, phraseDesNonCalcules, phraseDuTitre,
+  BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE, LIBELLE_OUVRIR_LA_VUE_D_ENSEMBLE, SEUILS_ILLISIBLES, phraseDesIllisibles, phraseDesNonCalcules, phraseDuTitre,
   type HausseDuChiffreDAffaires, type LectureDeLaHausse, type SeuilsDeLAlerte,
 } from '../lib/hausseDuChiffreDAffaires'
 
@@ -132,11 +132,33 @@ describe('les alertes du tableau de bord', () => {
     faux.plafond = 2
     faux.calcules = []
     monter()
-    expect(await screen.findByText(phraseDesNonCalcules(1))).toBeTruthy()
+    expect(await screen.findByText(phraseDesNonCalcules(1, 2))).toBeTruthy()
     expect(faux.calcules).toEqual(['d1', 'd2'])
     faux.plafond = 10
     faux.calcules = []
     const tous = monter()
     expect(await tous.findByText(phraseDesIllisibles(1))).toBeTruthy()
+  })
+
+  // CA-DIX-Q1 (A), 14/12/2026 : au-delà du plafond, « Calculer les suivants » lit le lot suivant, ajoute ses alertes dans l'ordre de
+  // la liste, et le bouton s'en va quand tout est calculé ; deux clics dans le même `act` ne lisent qu'un lot.
+  it('« Calculer les suivants » lit le lot suivant, une seule fois sous deux clics', async () => {
+    faux.seuils = { etat: 'lus', seuils: new Map([['d1', seuil(20)], ['d2', seuil(15)], ['d3', seuil(null, 10)], ['d4', seuil(30)]]) }
+    faux.parDossier.d3 = { etat: 'lue', hausse: baisse }
+    faux.plafond = 1
+    monter()
+    expect(await screen.findByText(phraseDesNonCalcules(3, 1))).toBeTruthy()
+    expect(faux.calcules).toEqual(['d1'])
+    const bouton = screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE })
+    await act(async () => { fireEvent.click(bouton); fireEvent.click(bouton) })
+    expect(await screen.findByText(phraseDesNonCalcules(2, 1))).toBeTruthy()
+    expect(faux.calcules).toEqual(['d1', 'd2'])
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE })) })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE })) })
+    expect(faux.calcules).toEqual(['d1', 'd2', 'd3', 'd4'])
+    expect(screen.queryByRole('button', { name: BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE })).toBeNull()
+    expect(screen.getByText(phraseDuTitre(2))).toBeTruthy()
+    const noms = [...document.querySelectorAll('.ribs-a-confirmer-nom')].map((n) => n.textContent)
+    expect(noms).toEqual(['Cabinet Alpha', 'Cabinet Gamma'])
   })
 })

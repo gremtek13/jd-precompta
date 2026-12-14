@@ -788,24 +788,32 @@ export const PLAFOND_DU_TABLEAU_DE_BORD = 10
 
 export const TITRE_DU_TABLEAU_DE_BORD = 'Hausse ou baisse du chiffre d’affaires'
 
-/** Les dossiers à calculer, dans l'ordre de la liste : ceux qui ont un seuil, au plus le plafond ; le compte de ceux qui restent. */
-export function dossiersACalculer<D extends { id: string }>(
-  dossiers: readonly D[], seuils: ReadonlyMap<string, unknown>, plafond: number,
-): { aCalculer: D[]; nonCalcules: number } {
-  const regles = dossiers.filter((d) => seuils.has(d.id))
-  return { aCalculer: regles.slice(0, plafond), nonCalcules: Math.max(0, regles.length - plafond) }
-}
-
 export function phraseDuTitre(n: number): string {
   return n === 1
     ? 'Un dossier dont le chiffre d’affaires du dernier trimestre clos atteint l’un de ses seuils :'
     : `${n} dossiers dont le chiffre d’affaires du dernier trimestre clos atteint l’un de leurs seuils :`
 }
 
-export function phraseDesNonCalcules(n: number): string {
+// CA-DIX-Q1 (A), 14/12/2026 : au-delà du plafond, « Calculer les suivants » lit le lot suivant, comme la carte de la réception
+// (lib/receptionDesDossiers.ts) ; la Vue d'ensemble de chaque dossier le dit toujours.
+export function phraseDesNonCalcules(n: number, plafond: number): string {
   return n === 1
-    ? 'Un dossier réglé de plus ne se calcule pas ici : sa Vue d’ensemble dit son alerte.'
-    : `${n} dossiers réglés de plus ne se calculent pas ici : la Vue d’ensemble de chacun dit son alerte.`
+    ? 'Un dossier réglé de plus n’est pas encore calculé ici : « Calculer les suivants » le lit, et sa Vue d’ensemble dit son alerte.'
+    : `${n} dossiers réglés de plus ne sont pas encore calculés ici : « Calculer les suivants » en lit ${Math.min(n, plafond)} de plus, `
+      + 'et la Vue d’ensemble de chacun dit son alerte.'
+}
+
+export const BOUTON_CALCULER_LES_SUIVANTS_DE_LA_HAUSSE = 'Calculer les suivants'
+
+/**
+ * Le lot suivant (CA-DIX-Q1 (A)) : les dossiers réglés, dans l'ordre de la liste, qui ne sont pas déjà calculés, au plus le
+ * plafond ; et le compte de ceux qui resteront une fois ce lot calculé.
+ */
+export function prochainLotDeLaHausse<D extends { id: string }>(
+  dossiers: readonly D[], seuils: ReadonlyMap<string, unknown>, dejaCalcules: ReadonlySet<string>, plafond: number,
+): { aCalculer: D[]; nonCalcules: number } {
+  const restants = dossiers.filter((d) => seuils.has(d.id) && !dejaCalcules.has(d.id))
+  return { aCalculer: restants.slice(0, plafond), nonCalcules: Math.max(0, restants.length - plafond) }
 }
 
 export function phraseDesIllisibles(n: number): string {
