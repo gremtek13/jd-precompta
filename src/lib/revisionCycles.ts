@@ -304,6 +304,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   desynchronisees: 'depenses',
   'ecritures-sans-objet': 'depenses',
   'pieces-payees-en-partie': 'depenses',
+  // La pièce dont le paiement a été rejeté sans être repris (2035-REJET-Q1) : la Vue d'ensemble, en attention.
+  'paiements-rejetes-non-repris': 'depenses',
   'pieces-payees-en-trop': 'depenses',
   'frais-vehicule-en-double': 'depenses',
   // Le carburant sous le barème kilométrique (VEH-Q1).

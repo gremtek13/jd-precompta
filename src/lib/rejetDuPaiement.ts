@@ -289,3 +289,19 @@ export function phrasesDeLEffet(effet: EffetDuPaiement, piece: Pick<Piece, 'stat
 export function piecesAuPaiementRejete(paiements: PaiementsDesPieces): ReadonlySet<string> {
   return new Set([...paiements].filter(([, liste]) => liste.length > 0 && paiementNet(liste).centimes === 0).map(([id]) => id))
 }
+
+// LA PIÈCE DONT LE PAIEMENT A ÉTÉ REJETÉ ET JAMAIS REPRIS ATTEND SON PAIEMENT (2035-REJET-Q1 (A), réponse du cabinet du
+// 14/12/2026). Un prélèvement et son rejet, rapprochés d'elle tous deux, se soldent à zéro (`piecesAuPaiementRejete`) : elle a
+// des paiements, donc `attendSonPaiement` (lib/ecritures.ts) ne la retient pas, et `piecesPayeesEnPartie` non plus (aucun
+// paiement net). Une dépense ne compte que payée, une recette qu'encaissée (CGI, art. 93, 1) : elle est, comme la pièce
+// qu'aucun paiement ne règle, EN ATTENTE DE PAIEMENT. Rien de neuf ne la bloque — son écriture, déséquilibrée, retient déjà la
+// validation — : la Vue d'ensemble en dit le motif, en attention. En trésorerie seulement (en engagement la facture court au 401
+// ou au 411, équilibrée sans paiement) ; une pièce sans montant ne se juge pas. Sur TOUS les paiements de la pièce (le relevé,
+// les parts, la caisse) : l'appelant les passe lus en entier, ou se tait.
+export function piecesEnAttenteDeLeurReprise<P extends Pick<Piece, 'id' | 'montant_ttc'>>(
+  pieces: readonly P[], paiements: PaiementsDesPieces, mode: ModeComptable,
+): P[] {
+  if (mode !== 'tresorerie') return []
+  const rejetees = piecesAuPaiementRejete(paiements)
+  return pieces.filter((p) => !!p.montant_ttc && rejetees.has(p.id))
+}

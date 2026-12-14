@@ -8,7 +8,7 @@ import { paiementsDesPieces, type LignePayante, type PaiementsDesPieces, type Pa
 import { justificatifPossible } from './reglesAffectation'
 import { refusReglementGroupe, refusSecondPaiement, rejetAccepte } from './reglementGroupe'
 import {
-  effetDuPaiementAjoute, JOURS_DU_REJET, phrasesDeLEffet, piecesAuPaiementRejete, piecesDuRejet, rejetPossible, rejetPropose,
+  effetDuPaiementAjoute, JOURS_DU_REJET, phrasesDeLEffet, piecesAuPaiementRejete, piecesDuRejet, piecesEnAttenteDeLeurReprise, rejetPossible, rejetPropose,
   signauxDuRejet,
 } from './rejetDuPaiement'
 import type { LigneBancaire, Piece } from './types'
@@ -315,5 +315,20 @@ describe('MCB3 — le rejet ne défait qu’un paiement de son compte', () => {
     expect(Object.keys(paiements([sansCompte(DEBIT)]).get('prime')![0])).not.toContain('compte_bancaire_id')
     expect(piecesDuRejet(sansCompte(REJET), [piece()], paiements([{ ...DEBIT, compte_bancaire_id: 'A' }]), new Set())).toHaveLength(1)
     expect(piecesDuRejet({ ...REJET, compte_bancaire_id: 'B' }, [piece()], paiements([sansCompte(DEBIT)]), new Set())).toHaveLength(1)
+  })
+})
+
+describe('2035-REJET-Q1 (A) — la pièce au paiement rejeté sans reprise attend son paiement (`piecesEnAttenteDeLeurReprise`)', () => {
+  it('le prélèvement et son rejet : en attente ; repris, payé, sans paiement, ou en engagement : non', () => {
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([DEBIT, rapproche(REJET)]), 'tresorerie').map((p) => p.id)).toEqual(['prime'])
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([DEBIT, rapproche(REJET), rapproche(REPRISE)]), 'tresorerie')).toEqual([])
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([DEBIT]), 'tresorerie')).toEqual([])
+    // Sans paiement : c'est `attendSonPaiement` qui la dit (DEMO2-Q4), pas ce point.
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([]), 'tresorerie')).toEqual([])
+    // Un rejet partiel : payée en partie, que `piecesPayeesEnPartie` dit.
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([DEBIT, rapproche({ ...REJET, montant: 200 })]), 'tresorerie')).toEqual([])
+    expect(piecesEnAttenteDeLeurReprise([piece()], paiements([DEBIT, rapproche(REJET)]), 'engagement')).toEqual([])
+    // Une pièce sans montant ne se juge pas.
+    expect(piecesEnAttenteDeLeurReprise([piece({ montant_ttc: null })], paiements([DEBIT, rapproche(REJET)]), 'tresorerie')).toEqual([])
   })
 })

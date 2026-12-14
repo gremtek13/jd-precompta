@@ -104,6 +104,7 @@ const PREUVES: Readonly<Record<string, Cas | Raison>> = {
   'montant-suspect': { raison: 'compte des pièces dont le montant n’est sur AUCUN mouvement : rien à montrer d’un mouvement compté' },
   'pieces-payees-en-partie': { raison: 'le geste est de rapprocher le paiement qui manque, un mouvement à traiter : « Non rapprochés »' },
   'sans-contrepartie': { raison: 'des écritures qui attendent leur mouvement, à traiter : « Non rapprochés »' },
+  'paiements-rejetes-non-repris': { raison: 'des pièces dont le paiement rejeté attend sa reprise : le mouvement qui la reprend se cherche à traiter' },
   'pieces-en-attente-de-paiement': { raison: 'des pièces qu’aucun mouvement ne paie encore : le paiement se cherche à traiter' },
   'echeances-emprunt-non-rapprochees': { raison: 'des échéances qu’aucun mouvement ne paie : le prélèvement se cherche à traiter' },
   'cotisations-rapprochement-refuse': { raison: 'un rapprochement d’échéance, donc un mouvement rapproché', prouveePar: /Dans Banque, filtre « Rapprochés »/ },
