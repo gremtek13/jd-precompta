@@ -4,7 +4,7 @@ import { OPERATIONS_DE_CAISSE_ABSENTES } from './controlesDeLaCaisse'
 import { ecritureDeLaSortie } from './ecrituresDeLaSortie'
 import {
   confirmationDeLaSortieEcrite, ecrituresAEnvoyer, etatDeLaSortieEcrite, libelleDuGesteDeLaSortie, PLAN_SANS_LES_ROLES_DE_LA_SORTIE,
-  sortieReporteeEncoreEcrite, type DemandeDeLEtatDeLaSortie,
+  REMEDE_DE_LA_SORTIE_REPORTEE_PREVU, sortieReporteeEncoreEcrite, sortieReporteeEncoreEcriteSelon, type DemandeDeLEtatDeLaSortie,
 } from './etatDeLaSortieEcrite'
 import { CHAMPS_BNC_NON_EXPORTES, genererFec, numeroterFec, type ChampsBncDuFec, type EntreesDesChampsBnc } from './fec'
 import { libelleCompteTenu } from './comptes'
@@ -110,13 +110,18 @@ describe('l’état de l’écriture d’une sortie', () => {
     expect(etatDeLaSortieEcrite(demande({ lignesDesSorties: lignes })).etat).toBe('a_jour')
   })
 
-  it('reportée à un jour à venir, son écriture d’hier encore là : retirer la sortie, puis la ressaisir — jamais « la réécrire »', () => {
+  it('reportée à un jour à venir, son écriture d’hier encore là : refusée, jamais « à réécrire » avant son jour — le remède selon la préparée n° 49', () => {
     const reportee = { ...SORTIE, date_sortie: '2027-01-15' }
     const hier = ecrites(composee(), { date: '2026-07-01' })
     const e = etatDeLaSortieEcrite(demande({ sortie: reportee, lignesDesSorties: hier }))
     expect(e).toEqual({ etat: 'refusee', refus: sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01') })
-    expect(sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01')).toBe(
+    // Le remède d'hier, puis celui de la préparée n° 49 (SORTIE-MSG) : le plus léger d'abord ; l'écran suit le drapeau.
+    expect(sortieReporteeEncoreEcriteSelon(false, '2027-01-15', '2026-07-01')).toBe(
       'La sortie, reportée au 15/01/2027, garde son écriture datée du 01/07/2026, qui ne se réécrit pas avant le jour de la sortie : retirez la sortie, puis ressaisissez-la.')
+    expect(sortieReporteeEncoreEcriteSelon(true, '2027-01-15', '2026-07-01')).toBe(
+      'La sortie, reportée au 15/01/2027, garde son écriture datée du 01/07/2026, qui ne se réécrit pas avant le jour de la sortie : ramenez la sortie à une date passée pour la réécrire, ou retirez-la, puis ressaisissez-la.')
+    expect(sortieReporteeEncoreEcrite('2027-01-15', '2026-07-01'))
+      .toBe(sortieReporteeEncoreEcriteSelon(REMEDE_DE_LA_SORTIE_REPORTEE_PREVU, '2027-01-15', '2026-07-01'))
     expect(ecrituresAEnvoyer(e)).toBeNull()
     // Sans écriture d'hier, le refus de la fonction, à ses mots ; son jour passé, la réécriture d'hier.
     expect(etatDeLaSortieEcrite(demande({ sortie: reportee }))).toEqual({ etat: 'refusee', refus: 'La sortie du 15/01/2027 ne s’écrit pas avant son jour.' })

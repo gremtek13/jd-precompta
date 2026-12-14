@@ -165,16 +165,21 @@ export interface ObjetsCrees {
   colonnes: { table: string; colonne: string }[]
   /** Chaque fonction créée (`create function`, jamais `create or replace`, qui remplace) : son nom, son identité canonique. */
   fonctions: { nom: string; identite: string }[]
+  /** Chaque fonction REMPLACÉE (`create or replace`), sous la même forme. Elles ne sont pas à la préparée, et rien ne s'y cite ;
+   *  mais une préparée qui ne crée rien et ne fait que remplacer (la 49, SORTIE-MSG, le corps du filet de la 33) n'est jamais en
+   *  base sans elles : leur présence est le seul marqueur qu'un retour puisse tester (`dependances`, 14/12/2026). */
+  remplacees: { nom: string; identite: string }[]
 }
 
 const CREATION_DE_TABLE = /^create\s+table\s+(?:if\s+not\s+exists\s+)?public\.(\w+)/i
 const CREATION_DE_FONCTION = /^create\s+function\s+public\.(\w+)\s*\(/i
+const REMPLACEMENT_DE_FONCTION = /^create\s+or\s+replace\s+function\s+public\.(\w+)\s*\(/i
 const DEFINITION_DE_FONCTION = /^create\s+(?:or\s+replace\s+)?function\s+public\.(\w+)\s*\(/i
 const MODIFICATION_DE_TABLE = /^alter\s+table\s+(?:if\s+exists\s+)?(?:only\s+)?public\.(\w+)\s([\s\S]*)$/i
 
 /** Ce que crée un texte de migration, hors des blocs `do` (voir l'en-tête). */
 export function objetsCrees(sql: string): ObjetsCrees {
-  const objets: ObjetsCrees = { tables: [], colonnes: [], fonctions: [] }
+  const objets: ObjetsCrees = { tables: [], colonnes: [], fonctions: [], remplacees: [] }
   for (const ins of instructions(sql)) {
     const texte = enTexte(ins)
     let m: RegExpExecArray | null
@@ -182,6 +187,9 @@ export function objetsCrees(sql: string): ObjetsCrees {
     else if ((m = CREATION_DE_FONCTION.exec(texte))) {
       const ouvrante = m[0].length - 1
       objets.fonctions.push({ nom: m[1].toLowerCase(), identite: `public.${m[1].toLowerCase()}(${typesDEntree(texte.slice(ouvrante + 1, fermante(texte, ouvrante)))})` })
+    } else if ((m = REMPLACEMENT_DE_FONCTION.exec(texte))) {
+      const ouvrante = m[0].length - 1
+      objets.remplacees.push({ nom: m[1].toLowerCase(), identite: `public.${m[1].toLowerCase()}(${typesDEntree(texte.slice(ouvrante + 1, fermante(texte, ouvrante)))})` })
     } else if ((m = MODIFICATION_DE_TABLE.exec(texte))) {
       for (const a of m[2].matchAll(/\badd\s+(?:column\s+)?(?:if\s+not\s+exists\s+)?(\w+)/gi)) {
         if (!/^(constraint|primary|unique|check|foreign|exclude)$/i.test(a[1])) objets.colonnes.push({ table: m[1].toLowerCase(), colonne: a[1].toLowerCase() })
@@ -369,9 +377,12 @@ export function dependances(preparees: PrepareeLue[]): Dependance[] {
       if (lues.length === 0) continue
       const garde = gardes.get(a.no)!
       const deB = objets.get(b.no)!
-      const attendus = deB.fonctions.length > 0 ? deB.fonctions.map((f) => f.identite) : deB.tables.map((t) => `public.${t}`)
+      // Ses fonctions créées, sinon ses tables ; une préparée qui ne crée ni l'une ni l'autre, les fonctions qu'elle remplace.
+      const attendus = deB.fonctions.length > 0 ? deB.fonctions.map((f) => f.identite)
+        : deB.tables.length > 0 ? deB.tables.map((t) => `public.${t}`)
+          : deB.remplacees.map((f) => f.identite)
       const manquants = garde.enTete ? attendus.filter((x) => !garde.marqueurs.has(x)) : ['(la garde n’est pas la première instruction du retour)']
-      if (attendus.length === 0) manquants.push('(B ne crée ni fonction ni table : aucun marqueur possible)')
+      if (attendus.length === 0) manquants.push('(B ne crée ni fonction ni table, ni ne remplace de fonction : aucun marqueur possible)')
       // Le catalogue : chaque nom cité par un corps, la garde le cherche dans les corps ; par une expression, dans les policies ;
       // une pose sur ce que A crée ne se lit pas au catalogue.
       const parCatalogue = garde.enTete && (garde.catalogue.corps.size + garde.catalogue.policies.size > 0) && lues.every(({ d, cites }) =>

@@ -35,6 +35,11 @@
 -- contrôle au rouge.
 -- Se lit : toute ligne « en faute » est une faute de la migration ; toute mutation qui « NE MORD PAS » est un contrôle qui ne
 -- prouve plus rien.
+-- ÉTENDU LE 14/12/2026 (SORTIE-MSG (A) et SORTIE-REPORTEE-Q1 (A), la préparée n° 49 `remede_de_la_sortie_reportee`,
+-- supabase/preparees/20261214120400_remede_de_la_sortie_reportee.sql) : SV-B9 attend le remède de la fonction qu'il trouve en
+-- base — sans la 49, celui d'hier (« retirer la sortie depuis l'onglet Immobilisations, puis la ressaisir ») ; avec elle, le
+-- remède adouci (« ramener la sortie à une date passée pour la réécrire, ou la retirer… »), et son libellé dit lequel. Sous la
+-- 49 seulement, la mutation M11 rend à la fonction le texte d'hier : SV-B9 doit la voir.
 
 begin;
 
@@ -110,7 +115,13 @@ declare
   ne_suit_plus constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, ne suit plus le bien ou la sortie : la réécrire depuis l''onglet Immobilisations avant la validation de l''exercice 2025.';
   plus_rien constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, n''a plus rien à écrire : la retirer depuis l''onglet Immobilisations avant la validation de l''exercice 2025.';
   dotation_ecrite constant text := 'La dotation 2025 de « ESSAI SORTIE8 ECHOGRAPHE » est encore écrite, alors que le bien sort du registre le 01/07/2025 : la retirer avant la validation de l''exercice 2025, l''écriture de la sortie porte la dotation jusqu''à la veille.';
-  reportee constant text := 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », reportée au 01/03/2026, est encore datée du 01/07/2025 : retirer la sortie depuis l''onglet Immobilisations, puis la ressaisir, avant la validation de l''exercice 2025.';
+  -- La préparée 49 (SORTIE-MSG) en base : son remède, lu au corps de la fonction (un mot sans apostrophe, que le texte source double).
+  avec49 constant boolean := exists (select 1 from pg_proc p where p.oid = to_regprocedure('public.garder_sorties_a_la_validation()')
+                                        and p.prosrc like '%ramener la sortie à une date passée pour la réécrire%');
+  reportee constant text := case when avec49
+    then 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », reportée au 01/03/2026, est encore datée du 01/07/2025 : ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l''onglet Immobilisations puis la ressaisir, avant la validation de l''exercice 2025.'
+    else 'L''écriture de la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », reportée au 01/03/2026, est encore datée du 01/07/2025 : retirer la sortie depuis l''onglet Immobilisations, puis la ressaisir, avant la validation de l''exercice 2025.'
+  end;
   avant_acquisition constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, précède l''acquisition du bien, le 01/08/2025 : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
   pas_apres_cumul constant text := 'La sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, n''est pas après le cumul repris du bien, arrêté au 31/12/2025 : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
   deduits constant text := 'La part déduite du cumul repris que porte la sortie du registre de « ESSAI SORTIE8 ECHOGRAPHE », le 01/07/2025, ne va plus de zéro au cumul repris du bien : corriger la sortie, ou la retirer d''abord pour corriger le bien, puis la ressaisir, avant la validation de l''exercice 2025.';
@@ -221,7 +232,9 @@ begin
     valider_2025, 'chef', verif_2025);
   perform pg_temp.verdict('SV-B8. la nature introuvable (posée en passant outre la clé étrangère) : refusée', issue, issue = fin || introuvable);
   issue := pg_temp.joue(base || replace(replace(sortie, '{DATE}', '2026-03-01'), '{DEDUITS}', 'null') || juste, valider_2025, 'chef', verif_2025);
-  perform pg_temp.verdict('SV-B9. la sortie reportée au 01/03/2026, son écriture encore datée du 01/07/2025 : refusée, les deux jours dits', issue, issue = fin || reportee);
+  perform pg_temp.verdict('SV-B9. la sortie reportée au 01/03/2026, son écriture encore datée du 01/07/2025 : refusée, les deux jours dits, '
+      || case when avec49 then 'le remède adouci (la préparée 49 en base)' else 'le remède d''hier (la préparée 49 EN ATTENTE)' end,
+    issue, issue = fin || reportee);
   issue := pg_temp.joue(base || sortie25 || juste
       || replace(replique, '{ORDRE}', format($q$update immobilisations set date_acquisition = '2025-08-01' where id = %L;$q$, b)),
     valider_2025, 'chef', verif_2025);
@@ -303,6 +316,13 @@ begin
       'if v_ouverture is not null and v_sortie.date_sortie < v_ouverture then', 'if false then'),
     base || replace(an, '{DATE}', '2025-09-01') || sortie25, valider_2025, 'chef');
   insert into sv_mutation (mutation, observe, mord) values ('M10 — une sortie d''avant l''ouverture attendue quand même : 2025 se refuse (SV-C1)', issue, issue not like 'OK%');
+  if avec49 then
+    issue := pg_temp.mute(replace(pg_get_functiondef('public.garder_sorties_a_la_validation()'::regprocedure),
+        'ramener la sortie à une date passée pour la réécrire, ou la retirer depuis l''''onglet Immobilisations puis la ressaisir',
+        'retirer la sortie depuis l''''onglet Immobilisations, puis la ressaisir'),
+      base || replace(replace(sortie, '{DATE}', '2026-03-01'), '{DEDUITS}', 'null') || juste, valider_2025, 'chef');
+    insert into sv_mutation (mutation, observe, mord) values ('M11 — la préparée 49 rendue au remède d''hier : SV-B9 le voit (SORTIE-MSG)', issue, issue is distinct from fin || reportee);
+  end if;
 end
 $essai$;
 
