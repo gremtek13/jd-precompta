@@ -324,9 +324,15 @@ describe('receive-email — le seul appelant sans session', () => {
   it('appelle avec la clé secrète dans `apikey`, et rien en `Authorization`', () => {
     // La plateforme refuse une clé de cette forme en porteur (« Invalid JWT »), et le contrôle ne la
     // reconnaît que dans `apikey`.
-    expect(appel).toMatch(/fetch\(`\$\{supabaseUrl\}\/functions\/v1\/extract-piece`, \{\s*method: "POST",\s*headers: \{ apikey: cleSecrete \},\s*body: bytes,/)
+    expect(appel).toMatch(/fetch\(`\$\{supabaseUrl\}\/functions\/v1\/extract-piece`, \{\s*method: "POST",\s*headers: enTetesDeLaLecture\(cleSecrete, dossierId\),\s*body: bytes,/)
+    // Ses en-têtes (le bloc LES PAGES LUES À LA RÉCEPTION, EXTRACT-PAGES-Q1) : la clé en `apikey` sous les deux états de la
+    // constante, le dossier en plus une fois levée, et rien en porteur.
+    const entetes = SOURCE_RECEPTION.slice(SOURCE_RECEPTION.indexOf('function enTetesDeLaLecture('),
+      SOURCE_RECEPTION.indexOf('// ── FIN DES PAGES LUES À LA RÉCEPTION ──'))
+    expect(entetes).toMatch(/\? \{ apikey: cleSecrete, \[EN_TETE_DU_DOSSIER_DE_LA_RECEPTION\]: dossierId \}\n\s*: \{ apikey: cleSecrete \}\n/)
+    expect(entetes).not.toMatch(/authorization|bearer/i)
     expect(SOURCE_RECEPTION).toMatch(/const cleSecrete = cleSupabase\("SUPABASE_SECRET_KEYS", Deno\.env\.get\("SUPABASE_SECRET_KEYS"\)\)/)
-    expect(SOURCE_RECEPTION).toMatch(/classifierEtExtraire\(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date\.now\(\)\)/)
+    expect(SOURCE_RECEPTION).toMatch(/classifierEtExtraire\(bytes, supabaseUrl, cleSecrete, echeanceDesLecturesMs - Date\.now\(\), dossier\.id\)/)
   })
 
   it('journalise un refus au lieu de déposer la pièce jointe sans rien dire', () => {
