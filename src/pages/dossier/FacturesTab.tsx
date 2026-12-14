@@ -71,6 +71,7 @@ import { messageErreur } from '../../lib/messageErreur'
 import { CONNEXION_COUPEE, estUneCoupureDuReseau } from '../../lib/coupureDuReseau'
 import { dejaCredite, SUPPRESSION_BROUILLON_EXPORTEE, supprimerBrouillon } from '../../lib/factures'
 import { pourLEspace, pourLEspaceSiTexte } from '../../lib/espaceVentes'
+import { FACTURE_DEJA_PAYEE_PREVUE, avisDeLaRelanceDUneFactureDejaPayee } from '../../lib/factureDejaPayee'
 import { avisDeLaPrestationAFacturer, operationDuBrouillon } from '../../lib/delaiDeFacturation'
 import {
   ACCES_EN_COURS, ACCES_SANS_OBJET, AIDE_DU_FILTRE, LIBELLE_DU_FILTRE, emiseParLeClient, etatDuFiltre, pastilleParLeClient,
@@ -1090,6 +1091,7 @@ export default function FacturesTab(props: Props) {
           penalitesFigees: relanceDe.penalites ?? null, dateEcheance: relanceDe.date_echeance, aujourdHui,
           resteCentimes: retard.resteCentimes, tauxBce: TAUX_REFINANCEMENT_BCE,
         })
+        const avisDejaPayee = FACTURE_DEJA_PAYEE_PREVUE ? avisDeLaRelanceDUneFactureDejaPayee(relanceDe) : null
         return (
           <EnvoyerEmailModal
             espace={espace}
@@ -1101,7 +1103,13 @@ export default function FacturesTab(props: Props) {
             description={espace === 'client'
               ? 'L’e-mail rappelle la facture — son numéro, son montant TTC et son échéance. L’e-mail part dès que tu confirmes.'
               : 'L’e-mail rappelle la facture — son numéro, son montant TTC et son échéance — et part sur ce clic ; il compte dans le journal des e-mails du dossier.'}
-            avant={<PenalitesDeRetard jours={retard.jours} relanceeLe={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />}
+            avant={(
+              <>
+                {/* La facture dite déjà payée (MANQ2Q1-Q7 (A)) : son encaissement à enregistrer, dit avant le clic, rien de refusé. */}
+                {avisDejaPayee && <p className="alerte-tva" role="status" data-avis="relance-deja-payee">{pourLEspace(espace, avisDejaPayee)}</p>}
+                <PenalitesDeRetard jours={retard.jours} relanceeLe={relanceeLe(relanceDe.id)} penalites={penalites} texteFige={relanceDe.penalites ?? null} />
+              </>
+            )}
             onClose={() => setRelanceDe(null)}
             onSent={load}
             onRelire={load}

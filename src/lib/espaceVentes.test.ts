@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { avisDeLaRelanceDUneFactureDejaPayee } from './factureDejaPayee'
 import {
   MOTS_DU_CABINET, MOTS_REECRITS_CLIENT, REECRITURES_CLIENT, droitsVentesDeLaBase, refusDUnGesteDesVentes, lireLesDroitsVentes, mesVentesOuvertes, motsDuCabinet, pourLEspace,
   pourLEspaceSiTexte,
@@ -114,6 +115,8 @@ const PRODUITES: Record<string, () => string> = {
   },
   // L'onglet des factures (étape P5b5b) : la note des lignes d'un brouillon d'acompte, aux mots de la base.
   'LIGNES_D_ACOMPTE_FIGEES': () => LIGNES_D_ACOMPTE_FIGEES,
+  // La fenêtre de relance d'une facture dite déjà payée (MANQ2Q1-Q7 (A)) : vouvoyée au cabinet.
+  'avisDeLaRelanceDUneFactureDejaPayee': () => avisDeLaRelanceDUneFactureDejaPayee({ type: 'facture', deja_payee: true }) ?? '',
   // Les messages d'un module qui appelle le client Supabase : lus dans sa source, que ce test n'importe pas.
 
   // VOC-Q1 (A) : les phrases d'écran réécrites pour le client, lues dans la source de leur écran.

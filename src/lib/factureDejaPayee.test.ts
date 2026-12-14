@@ -5,7 +5,7 @@ import { motsDuCabinet } from './espaceVentes'
 import { REFUS_DE_LA_CASE_DEJA_PAYEE } from './factureCii'
 import {
   FACTURE_DEJA_PAYEE_PREVUE, MENTION_DE_LA_FACTURE_DEJA_PAYEE, MOTS_DE_LA_CASE_DEJA_PAYEE, caseDejaPayeeOfferte,
-  champDeLaCaseDejaPayee, confirmationDeLaCaseDejaPayee, mentionDeLaFactureDejaPayee, phraseDeLaCaseDejaPayee,
+  champDeLaCaseDejaPayee, confirmationDeLaCaseDejaPayee, mentionDeLaFactureDejaPayee, phraseDeLaCaseDejaPayee, avisDeLaRelanceDUneFactureDejaPayee,
 } from './factureDejaPayee'
 
 // LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION, LE MODULE (MANQ2-Q1 (A), docs/conceptions/69-facture-deja-payee.md) : ce que l'écran
@@ -129,7 +129,7 @@ describe('les refus, ceux de la préparée n° 44 et du générateur de la factu
     expect(texte.indexOf('if p_valider then')).toBeGreaterThan(reprise)
   })
 
-  it('seuls le formulaire, l’aperçu, la copie en PDF et la lecture des contrôles importent le module, et chacun lit le drapeau', () => {
+  it('seuls le formulaire, l’aperçu, la copie en PDF, la lecture des contrôles et l’onglet (la relance, MANQ2Q1-Q7) importent le module, et chacun lit le drapeau', () => {
     const racine = new URL('../', import.meta.url).pathname.replace(/\/$/, '')
     const appelants: string[] = []
     const parcourir = (dossier: string) => {
@@ -144,7 +144,18 @@ describe('les refus, ceux de la préparée n° 44 et du générateur de la factu
     const nommes = appelants.map((c) => c.slice(racine.length + 1)).sort()
     expect(nommes).toEqual([
       'lib/dejaPayeesSansEncaissementLecture.ts', 'lib/pdfFactureFigee.ts', 'pages/dossier/FactureApercu.tsx', 'pages/dossier/FactureFormModal.tsx',
+      'pages/dossier/FacturesTab.tsx',
     ])
     for (const c of appelants) expect(readFileSync(c, 'utf8'), c).toMatch(/\bFACTURE_DEJA_PAYEE_PREVUE\b/)
+  })
+})
+
+// MANQ2Q1-Q7 (A) : la fenêtre de relance d'une facture cochée dit d'enregistrer son encaissement, sans rien refuser.
+describe('avisDeLaRelanceDUneFactureDejaPayee', () => {
+  it('une facture cochée seule : l’avis ; une facture non cochée ou un avoir : rien', () => {
+    expect(avisDeLaRelanceDUneFactureDejaPayee({ type: 'facture', deja_payee: true })).toMatch(/enregistrez son encaissement/)
+    expect(avisDeLaRelanceDUneFactureDejaPayee({ type: 'facture', deja_payee: false })).toBeNull()
+    expect(avisDeLaRelanceDUneFactureDejaPayee({ type: 'facture' })).toBeNull()
+    expect(avisDeLaRelanceDUneFactureDejaPayee({ type: 'avoir', deja_payee: true })).toBeNull()
   })
 })
