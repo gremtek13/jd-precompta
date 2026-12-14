@@ -118,13 +118,23 @@ describe('NouveauMotDePasse', () => {
     expect(onTermine).toHaveBeenCalledTimes(1)
   })
 
-  it('une panne du service (502) se dit en français, sans « Bad Gateway », et libère l’écran', async () => {
+  // COUP-Q1 (A) : une erreur de passerelle (502 à 530) se lit comme une réponse perdue — le changement a pu atteindre le
+  // service avant que la réponse ne se perde. L'écran dit l'issue inconnue, jamais « indisponible » ni l'anglais du relais,
+  // et se libère : le même mot de passe repart, et le refus « déjà celui du compte » qui suit vaut succès.
+  it('une panne du service (502) se dit en français, sans « Bad Gateway », comme une issue inconnue, et libère l’écran', async () => {
     faux.resultat = { data: { user: null }, error: new AuthRetryableFetchError('Bad Gateway', 502) }
     const { onTermine } = monter()
     saisir(MOT_DE_PASSE, MOT_DE_PASSE)
     await act(async () => { fireEvent.submit(formulaire()) })
-    expect(screen.getByRole('alert').textContent).toBe('Le service de connexion est momentanément indisponible. Réessayer dans un instant.')
+    const alerte = screen.getByRole('alert').textContent ?? ''
+    expect(alerte).toMatch(/^Le service de connexion n'a pas répondu : le mot de passe a peut-être été changé\. Réessayer avec le même mot de passe/)
+    expect(alerte).not.toMatch(/Bad Gateway|502|indisponible/)
     expect(onTermine).not.toHaveBeenCalled()
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Enregistrer' }).disabled).toBe(false)
+    faux.resultat = { data: { user: null }, error: new AuthApiError('New password should be different from the old password.', 422, 'same_password') }
+    await act(async () => { fireEvent.submit(formulaire()) })
+    expect(faux.appels).toEqual([{ password: MOT_DE_PASSE }, { password: MOT_DE_PASSE }])
+    expect(onTermine).toHaveBeenCalledTimes(1)
   })
 
   it('le refus du service (une règle réglée autrement au tableau de bord) se dit en français, avec ce qui manque', async () => {

@@ -460,8 +460,13 @@ describe('le module, la migration et les écrans disent la même chose', () => {
     expect(accueil).toContain('maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)')
     // Et, depuis l'étape C12a, la tuile « Ma caisse » : la case « Caisse » sous la garde de sa route, et rien d'autre.
     expect(accueil).toContain('maCaisseOuverte(CAISSE_DU_CLIENT_EXPORTEE, droits.caisse)')
+    // Et, depuis SIM-Q1 (A), la tuile « Ma simulation » : la case « Banque » sous la garde de la route de « Ma simulation » —
+    // sans la case, la tuile s'efface, la route garde son explication. Ces deux gardes, et rien d'autre, lisent « Banque ».
+    expect(accueil).toContain('simulationOuverte(COUVERTURE_EXPORTEE, droits.banque)')
     expect(accueil).not.toMatch(/droit_ventes|droit_banque|droit_caisse/)
-    expect(accueil.match(/\.banque\b/g)).toHaveLength(1)
+    expect(accueil.match(/\.banque\b/g)).toHaveLength(2)
+    expect(accueil.replace('maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)', '')
+      .replace('simulationOuverte(COUVERTURE_EXPORTEE, droits.banque)', '')).not.toMatch(/\.banque\b/)
     expect(accueil.match(/\.caisse\b/g)).toHaveLength(1)
     // Depuis OPT3, les trois cases d'une seule lecture des droits masqués par leur module.
     expect(accueil.match(/droitsSur\(/g)).toBeNull()
@@ -502,7 +507,11 @@ describe('le module, la migration et les écrans disent la même chose', () => {
     const gardeBanque = 'maBanqueOuverte(COUVERTURE_EXPORTEE, droits.banque)'
     expect(app).toContain(`{ouverte('/ma-banque') && ${gardeBanque} && <Route path="/ma-banque" element={<ClientBanque />} />}`)
     expect(layout).toContain(gardeBanque)
-    expect(layout.match(/\.banque\b/g)).toHaveLength(1)
+    // Et l'entrée « Ma simulation » sous sa propre garde (SIM-Q1 (A)) : ces deux gardes, et rien d'autre, lisent « Banque ».
+    const gardeSimulation = 'simulationOuverte(COUVERTURE_EXPORTEE, droits.banque)'
+    expect(layout).toContain(`ouverte: ouverte('/ma-simulation') && ${gardeSimulation} }`)
+    expect(layout.match(/\.banque\b/g)).toHaveLength(2)
+    expect(layout.replace(gardeBanque, '').replace(gardeSimulation, '')).not.toMatch(/\.banque\b/)
     const banque = readFileSync(resolve(process.cwd(), 'src/pages/ClientBanque.tsx'), 'utf8')
     expect(banque).toContain("supabase.rpc('droits_sur_le_dossier', { p_dossier_id: dossierId })")
     expect(banque).not.toMatch(/droit_ventes|droit_banque|droitsParDossier|droitsSur\b/)
