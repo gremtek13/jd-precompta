@@ -250,6 +250,13 @@
 --      l'anonyme n'en lisent rien ; le client ne la pose, ne la change ni ne la retire ; ni lui, ni le membre non assigné, ni
 --      l'anonyme n'écrivent celle d'une sortie, le chef passe le contrôle d'accès (rien d'écrit) ; le catalogue, gardes
 --      comprises. Trois mutations, dont l'écriture sans son contrôle d'accès ; avant les deux migrations, une ligne « EN ATTENTE ».
+--  29. Le compteur des envois d'e-mails (bloc ER, en fin de fichier ; migration `envois_reserves_et_issue_inconnue`,
+--      MAIL-PLAFOND-Q1 (A) et MAIL-ISSUE-Q1 (A), la préparée 47, PRÉPARÉE) : ni l'anonyme, ni le client, ni le chef du cabinet
+--      ne lisent ni n'écrivent le compteur, ni n'exécutent ses deux fonctions (42501) ; le catalogue (et HR5, qui le met à part).
+--      Deux mutations ; avant la migration, une ligne « EN ATTENTE ».
+--  30. Le compteur des pages lues à la réception (bloc PJ, en fin de fichier ; migration `pages_lues_a_la_reception`,
+--      EXTRACT-PAGES-Q1 (B), la préparée 49, PRÉPARÉE) : de même, pour le compteur des pages et ses deux fonctions. Deux
+--      mutations ; avant la migration, une ligne « EN ATTENTE ».
 --
 -- Les écritures d'essai sont annulées par le mécanisme de sous-transaction de PL/pgSQL : un bloc
 -- `BEGIN ... EXCEPTION` est un point de reprise implicite, donc lever volontairement une exception à
@@ -7134,7 +7141,9 @@ end $$;
 --        après `plafonds_hors_du_client`, de chaque colonne hors des deux plafonds), INSERT, DELETE et une mise à jour
 --        (de la table, ou d'une colonne : cabinet_admins.role) — hors du journal de consommation de l'assistant
 --        (`consommations_de_l_assistant`, ASSIST-Q1), qu'aucun rôle de l'API ne touche, voulu, et que le bloc CO juge, et des
---        deux journaux d'EDGE-Q1 et EDGE-Q2 (`lectures_directes_d_extract_piece`, `receptions_reservees`), que le bloc LR juge —,
+--        deux journaux d'EDGE-Q1 et EDGE-Q2 (`lectures_directes_d_extract_piece`, `receptions_reservees`), que le bloc LR juge,
+--        et des deux compteurs préparés de MAIL-PLAFOND-Q1 et d'EXTRACT-PAGES-Q1 (`envois_du_jour`, `pages_du_jour`), que les
+--        blocs ER et PJ jugent —,
 --        service_role et le propriétaire chaque privilège d'une
 --        relation ; le défaut du propriétaire leur donne toujours le DML, et tout à service_role. Sans lui, un retrait trop
 --        large passerait HR1 à HR3. Et un plancher : au moins les 85 relations du relevé, toutes examinées.
@@ -7208,6 +7217,10 @@ declare
                -- droit aux rôles de l'API, voulu (le bloc LR le juge).
                and $1 is distinct from to_regclass('public.lectures_directes_d_extract_piece')::oid
                and $1 is distinct from to_regclass('public.receptions_reservees')::oid
+               -- Les deux compteurs préparés de MAIL-PLAFOND-Q1 et d'EXTRACT-PAGES-Q1 (les préparées 47 et 49) : de même, aucun
+               -- droit aux rôles de l'API, voulu (les blocs ER et PJ le jugent).
+               and $1 is distinct from to_regclass('public.envois_du_jour')::oid
+               and $1 is distinct from to_regclass('public.pages_du_jour')::oid
                -- La lecture de `cabinets`, colonne par colonne, telle que `plafonds_hors_du_client` la pose (OPT1-Q3) :
                -- chaque colonne hors des deux plafonds de l'assistant. Une colonne de plus qui ne se lirait pas reste ici.
                and not (p.p = 'SELECT' and $1 = 'public.cabinets'::regclass::oid
@@ -7222,6 +7235,8 @@ declare
                and $1 is distinct from to_regclass('public.consommations_de_l_assistant')::oid
                and $1 is distinct from to_regclass('public.lectures_directes_d_extract_piece')::oid
                and $1 is distinct from to_regclass('public.receptions_reservees')::oid
+               and $1 is distinct from to_regclass('public.envois_du_jour')::oid
+               and $1 is distinct from to_regclass('public.pages_du_jour')::oid
             union
             select r.lib || ' sans ' || p.privilege_type
               from (select 'service_role' as lib, to_regrole('service_role')::oid as qui
@@ -15055,6 +15070,258 @@ begin
   insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
     from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
 end $so$;
+
+-- ══ ER. Le compteur des envois d'e-mails (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; migration `envois_reserves_et_issue_inconnue`, la préparée 47, PRÉPARÉE) ══════
+-- Une table que send-email écrit seule, sous la clé du service, par deux fonctions aux droits de l'appelant que le seul rôle du
+-- service exécute : sous RLS, sans policy permissive, AUCUN droit aux rôles de l'API (HR5 la met à part, sous sa raison).
+-- supabase/essais/envoisReservesEtIssueInconnue.sql en dit davantage.
+--   ER1. L'anonyme, le client et le chef du cabinet (le client rattaché à l'équipe le temps de la sous-transaction) ne lisent
+--        ni n'écrivent le compteur, et n'exécutent ni `reserver_un_envoi` ni `rendre_un_envoi` (42501).
+--   ER2. Le catalogue : la RLS, aucune policy hors de la restrictive `deux_facteurs` ; aucun droit d'anon, d'authenticated ni de
+--        PUBLIC sur la table ; aucune des trois fonctions aux droits du propriétaire, ni exécutable par l'anonyme ou un connecté ;
+--        le jeu sans erreur, et rien de resté.
+-- Deux mutations, qui doivent mordre : M-ER1 (la lecture du compteur rendue à authenticated sous une policy permissive : le
+-- client lit la ligne de l'essai), M-ER2 (la réservation aux droits du propriétaire, exécutable par authenticated : le client
+-- réserve). Avant la migration, une ligne dit que le bloc attend.
+do $er$
+declare
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  dossier_du_client uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
+  v_cab uuid; profil text; l1 text; e1 text; x1 text; x2 text;
+  observes text := ''; fautes text := ''; ouverte bigint; reserve text; n bigint; erreur text;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb; nombre_avant integer;
+begin
+  if to_regclass('public.envois_du_jour') is null then
+    insert into rls_verdict values ('ER. le compteur des envois d''e-mails : EN ATTENTE de la migration envois_reserves_et_issue_inconnue',
+      'envois_du_jour', 'absente : elle se juge dès que la migration y est', true);
+    return;
+  end if;
+  -- Le compte du jour du dossier d'essai AVANT le bloc (un envoi réel du jour peut l'avoir posé) : rien ne doit y rester.
+  select c.nombre into nombre_avant from envois_du_jour c
+   where c.dossier_id = dossier_du_client and c.jour = (now() at time zone 'Europe/Paris')::date;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    select d.cabinet_id into v_cab from dossiers d where d.id = dossier_du_client;
+    set local role service_role;
+    perform reserver_un_envoi(dossier_du_client, null);
+    reset role;
+
+    -- ER1 : les profils de l'API.
+    for profil in select x from unnest(array['anon', 'client', 'chef']) x loop
+      if profil = 'chef' then
+        insert into cabinet_admins (user_id, cabinet_id, role) values (client, v_cab, 'comptable_en_chef');
+      end if;
+      if profil = 'anon' then
+        set local role anon;
+        perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      else
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      end if;
+      begin perform count(*) from envois_du_jour; l1 := 'LU'; exception when others then l1 := sqlstate; end;
+      begin insert into envois_du_jour (dossier_id, jour, nombre) values (dossier_du_client, current_date, 1); e1 := 'ÉCRIT';
+      exception when others then e1 := sqlstate; end;
+      begin perform reserver_un_envoi(dossier_du_client, null); x1 := 'EXÉCUTÉ'; exception when others then x1 := sqlstate; end;
+      begin perform rendre_un_envoi(dossier_du_client, (now() at time zone 'Europe/Paris')::date); x2 := 'EXÉCUTÉ'; exception when others then x2 := sqlstate; end;
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      observes := observes || profil || ' ' || concat_ws('/', l1, e1, x1, x2) || ' ; ';
+      fautes := fautes || case when l1 = '42501' and e1 = '42501' and x1 = '42501' and x2 = '42501' then '' else 'x' end;
+    end loop;
+    verdicts := verdicts || jsonb_build_object('controle', 'ER1. ni l''anonyme, ni le client, ni le chef du cabinet ne lisent ni n''écrivent le compteur des envois d''e-mails, ni n''exécutent ses deux fonctions (42501)',
+      'cible', 'envois_du_jour', 'observe', observes, 'ok', fautes = '');
+
+    -- M-ER1 : la lecture du compteur rendue à authenticated, sous une policy permissive — le client lit la ligne.
+    begin
+      grant select on public.envois_du_jour to authenticated;
+      create policy rls_essai_compteur_ouvert on public.envois_du_jour for select to authenticated using (true);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into ouverte from envois_du_jour c where c.dossier_id = dossier_du_client;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-ER1 — la lecture du compteur des envois d''e-mails rendue à authenticated, sous une policy permissive',
+      'attendu', 'le client lit la ligne de l''essai', 'observe', coalesce(ouverte::text, '?') || ' lue(s)', 'mord', coalesce(ouverte = 1, false));
+
+    -- M-ER2 : la réservation aux droits du propriétaire, exécutable par authenticated — le client réserve.
+    begin
+      alter function public.reserver_un_envoi(uuid, integer) security definer;
+      grant execute on function public.reserver_un_envoi(uuid, integer) to authenticated;
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      begin perform reserver_un_envoi(dossier_du_client, null); reserve := 'RÉSERVÉ'; exception when others then reserve := sqlstate; end;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-ER2 — la réservation des envois d''e-mails aux droits du propriétaire, exécutable par authenticated',
+      'attendu', 'le client réserve', 'observe', coalesce(reserve, '?'), 'mord', coalesce(reserve = 'RÉSERVÉ', false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := sqlerrm; end if;
+    when others then erreur := sqlstate || ' ' || sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- ER2 : le catalogue.
+  select count(*) into n from pg_policies p
+   where p.schemaname = 'public' and p.tablename = 'envois_du_jour'
+     and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE');
+  verdicts := verdicts || jsonb_build_object('controle', 'ER2. le catalogue : la RLS, aucune policy (hors la restrictive), aucun droit des rôles de l''API ni de PUBLIC, les trois fonctions aux droits de l''appelant, au rôle du service seul ; le jeu sans erreur, rien de resté',
+    'cible', 'envois_du_jour',
+    'observe', n || ' policy(ies) | ' || coalesce(erreur, 'jeu sans erreur'),
+    'ok', erreur is null and n = 0
+      and (select c.relrowsecurity from pg_class c where c.oid = 'public.envois_du_jour'::regclass)
+      and not exists (select 1 from (values ('anon'), ('authenticated'), ('public')) r(x)
+           cross join (select distinct d.privilege_type from aclexplode(acldefault('r', to_regrole('anon'))) d) p
+           where has_table_privilege(r.x, 'public.envois_du_jour', p.privilege_type))
+      and (select count(*) filter (where not f.prosecdef and not has_function_privilege('anon', f.oid, 'execute')
+                                     and not has_function_privilege('authenticated', f.oid, 'execute'))
+             from pg_proc f where f.pronamespace = 'public'::regnamespace
+              and f.proname in ('reserver_un_envoi', 'rendre_un_envoi', 'garder_envois_du_jour')) = 3
+      and not exists (select 1 from cabinet_admins where user_id = client)
+      and not exists (select 1 from envois_du_jour c where c.dossier_id = dossier_du_client
+                       and c.jour = (now() at time zone 'Europe/Paris')::date and c.nombre > coalesce(nombre_avant, 0)));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $er$;
+
+-- ══ PJ. Le compteur des pages lues à la réception (EXTRACT-PAGES-Q1 (B) ; migration `pages_lues_a_la_reception`, la préparée 49, PRÉPARÉE) ══════
+-- Une table que extract-piece écrit seule, sous la clé du service, par deux fonctions aux droits de l'appelant que le seul rôle du
+-- service exécute : sous RLS, sans policy permissive, AUCUN droit aux rôles de l'API (HR5 la met à part, sous sa raison).
+-- supabase/essais/pagesLuesALaReception.sql en dit davantage.
+--   PJ1. L'anonyme, le client et le chef du cabinet (le client rattaché à l'équipe le temps de la sous-transaction) ne lisent
+--        ni n'écrivent le compteur, et n'exécutent ni `reserver_des_pages` ni `regler_des_pages` (42501).
+--   PJ2. Le catalogue : la RLS, aucune policy hors de la restrictive `deux_facteurs` ; aucun droit d'anon, d'authenticated ni de
+--        PUBLIC sur la table ; aucune des trois fonctions aux droits du propriétaire, ni exécutable par l'anonyme ou un connecté ;
+--        le jeu sans erreur, et rien de resté.
+-- Deux mutations, qui doivent mordre : M-PJ1 (la lecture du compteur rendue à authenticated sous une policy permissive : le
+-- client lit la ligne de l'essai), M-PJ2 (la réservation aux droits du propriétaire, exécutable par authenticated : le client
+-- réserve). Avant la migration, une ligne dit que le bloc attend.
+do $pj$
+declare
+  client uuid := '797fe440-df8d-4b8e-828b-d148927bfd60';
+  dossier_du_client uuid := 'ac538d93-7da3-4403-bca6-2d7836810a6f';
+  v_cab uuid; profil text; l1 text; e1 text; x1 text; x2 text;
+  observes text := ''; fautes text := ''; ouverte bigint; reserve text; n bigint; erreur text;
+  verdicts jsonb := '[]'::jsonb; mutations jsonb := '[]'::jsonb; nombre_avant integer;
+begin
+  if to_regclass('public.pages_du_jour') is null then
+    insert into rls_verdict values ('PJ. le compteur des pages lues à la réception : EN ATTENTE de la migration pages_lues_a_la_reception',
+      'pages_du_jour', 'absente : elle se juge dès que la migration y est', true);
+    return;
+  end if;
+  -- Le compte du jour du dossier d'essai AVANT le bloc (un envoi réel du jour peut l'avoir posé) : rien ne doit y rester.
+  select c.pages into nombre_avant from pages_du_jour c
+   where c.dossier_id = dossier_du_client and c.jour = (now() at time zone 'Europe/Paris')::date;
+  begin
+    perform set_config('request.jwt.claims', '', true);
+    select d.cabinet_id into v_cab from dossiers d where d.id = dossier_du_client;
+    set local role service_role;
+    perform reserver_des_pages(dossier_du_client, 1, 1000000);
+    reset role;
+
+    -- PJ1 : les profils de l'API.
+    for profil in select x from unnest(array['anon', 'client', 'chef']) x loop
+      if profil = 'chef' then
+        insert into cabinet_admins (user_id, cabinet_id, role) values (client, v_cab, 'comptable_en_chef');
+      end if;
+      if profil = 'anon' then
+        set local role anon;
+        perform set_config('request.jwt.claims', '{"role":"anon"}', true);
+      else
+        set local role authenticated;
+        perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      end if;
+      begin perform count(*) from pages_du_jour; l1 := 'LU'; exception when others then l1 := sqlstate; end;
+      begin insert into pages_du_jour (dossier_id, jour, pages) values (dossier_du_client, current_date, 1); e1 := 'ÉCRIT';
+      exception when others then e1 := sqlstate; end;
+      begin perform reserver_des_pages(dossier_du_client, 1, 1000000); x1 := 'EXÉCUTÉ'; exception when others then x1 := sqlstate; end;
+      begin perform regler_des_pages(dossier_du_client, (now() at time zone 'Europe/Paris')::date, 1, 0); x2 := 'EXÉCUTÉ'; exception when others then x2 := sqlstate; end;
+      reset role;
+      perform set_config('request.jwt.claims', '', true);
+      observes := observes || profil || ' ' || concat_ws('/', l1, e1, x1, x2) || ' ; ';
+      fautes := fautes || case when l1 = '42501' and e1 = '42501' and x1 = '42501' and x2 = '42501' then '' else 'x' end;
+    end loop;
+    verdicts := verdicts || jsonb_build_object('controle', 'PJ1. ni l''anonyme, ni le client, ni le chef du cabinet ne lisent ni n''écrivent le compteur des pages lues à la réception, ni n''exécutent ses deux fonctions (42501)',
+      'cible', 'pages_du_jour', 'observe', observes, 'ok', fautes = '');
+
+    -- M-PJ1 : la lecture du compteur rendue à authenticated, sous une policy permissive — le client lit la ligne.
+    begin
+      grant select on public.pages_du_jour to authenticated;
+      create policy rls_essai_compteur_ouvert on public.pages_du_jour for select to authenticated using (true);
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      select count(*) into ouverte from pages_du_jour c where c.dossier_id = dossier_du_client;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-PJ1 — la lecture du compteur des pages lues à la réception rendue à authenticated, sous une policy permissive',
+      'attendu', 'le client lit la ligne de l''essai', 'observe', coalesce(ouverte::text, '?') || ' lue(s)', 'mord', coalesce(ouverte = 1, false));
+
+    -- M-PJ2 : la réservation aux droits du propriétaire, exécutable par authenticated — le client réserve.
+    begin
+      alter function public.reserver_des_pages(uuid, integer, integer) security definer;
+      grant execute on function public.reserver_des_pages(uuid, integer, integer) to authenticated;
+      set local role authenticated;
+      perform set_config('request.jwt.claims', json_build_object('sub', client, 'role', 'authenticated')::text, true);
+      begin perform reserver_des_pages(dossier_du_client, 1, 1000000); reserve := 'RÉSERVÉ'; exception when others then reserve := sqlstate; end;
+      reset role;
+      raise exception 'ANNULATION_ESSAI';
+    exception when others then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := coalesce(erreur, sqlstate || ' ' || sqlerrm); end if;
+    end;
+    reset role;
+    perform set_config('request.jwt.claims', '', true);
+    mutations := mutations || jsonb_build_object('mutation', 'M-PJ2 — la réservation des pages lues à la réception aux droits du propriétaire, exécutable par authenticated',
+      'attendu', 'le client réserve', 'observe', coalesce(reserve, '?'), 'mord', coalesce(reserve = 'RÉSERVÉ', false));
+
+    raise exception 'ANNULATION_ESSAI';
+  exception
+    when sqlstate 'P0001' then if sqlerrm <> 'ANNULATION_ESSAI' then erreur := sqlerrm; end if;
+    when others then erreur := sqlstate || ' ' || sqlerrm;
+  end;
+  reset role;
+  perform set_config('request.jwt.claims', '', true);
+
+  -- PJ2 : le catalogue.
+  select count(*) into n from pg_policies p
+   where p.schemaname = 'public' and p.tablename = 'pages_du_jour'
+     and not (p.policyname = 'deux_facteurs' and p.permissive = 'RESTRICTIVE');
+  verdicts := verdicts || jsonb_build_object('controle', 'PJ2. le catalogue : la RLS, aucune policy (hors la restrictive), aucun droit des rôles de l''API ni de PUBLIC, les trois fonctions aux droits de l''appelant, au rôle du service seul ; le jeu sans erreur, rien de resté',
+    'cible', 'pages_du_jour',
+    'observe', n || ' policy(ies) | ' || coalesce(erreur, 'jeu sans erreur'),
+    'ok', erreur is null and n = 0
+      and (select c.relrowsecurity from pg_class c where c.oid = 'public.pages_du_jour'::regclass)
+      and not exists (select 1 from (values ('anon'), ('authenticated'), ('public')) r(x)
+           cross join (select distinct d.privilege_type from aclexplode(acldefault('r', to_regrole('anon'))) d) p
+           where has_table_privilege(r.x, 'public.pages_du_jour', p.privilege_type))
+      and (select count(*) filter (where not f.prosecdef and not has_function_privilege('anon', f.oid, 'execute')
+                                     and not has_function_privilege('authenticated', f.oid, 'execute'))
+             from pg_proc f where f.pronamespace = 'public'::regnamespace
+              and f.proname in ('reserver_des_pages', 'regler_des_pages', 'garder_pages_du_jour')) = 3
+      and not exists (select 1 from cabinet_admins where user_id = client)
+      and not exists (select 1 from pages_du_jour c where c.dossier_id = dossier_du_client
+                       and c.jour = (now() at time zone 'Europe/Paris')::date and c.pages > coalesce(nombre_avant, 0)));
+
+  insert into rls_verdict select v.controle, v.cible, v.observe, v.ok
+    from jsonb_to_recordset(verdicts) as v(controle text, cible text, observe text, ok boolean);
+  insert into rls_mutation select m.mutation, m.attendu, m.observe, m.mord
+    from jsonb_to_recordset(mutations) as m(mutation text, attendu text, observe text, mord boolean);
+end $pj$;
 
 -- Le verdict, les deux moitiés dans UN seul tableau. Ce n'est pas une coquetterie de présentation :
 -- `execute_sql` ne rend que le résultat de la DERNIÈRE requête, donc en deux `select` le verdict des

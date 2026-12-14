@@ -658,7 +658,11 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt-deux le 14/12/2026 : `versionLueDesArticlesEtDesContacts` (VERSART-Q1 (A), `version_lue_des_articles_et_des_contacts`,
     // préparée 47) entré dans la famille « apres », après sa migration préparée ; 26 vérifications et 15 mutations sur 15 qui
     // mordent sur une copie de la réplique à 315 munie d'elle, sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(22)
+    // Vingt-quatre le même jour : `envoisReservesEtIssueInconnue` (MAIL-PLAFOND-Q1 et MAIL-ISSUE-Q1 (A), préparée 47) et
+    // `adresseDeReponse` (MAIL-REPONSE-Q1 (A), préparée 48) entrés dans la famille « apres », après leurs migrations préparées ;
+    // justes sur une copie de la réplique à 315 munie de chacune (7 étapes ; 24 contrôles et 4 mutations sur 4 qui mordent), leur
+    // ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(24)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

@@ -312,8 +312,10 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // que la n° 30 pose quand elle vient après.
     // Trente-trois rendus comparés le 08/12/2026 : les deux déclencheurs du registre sans part (`registre_sans_part_personnelle`,
     // PARTNDR-Q1, la préparée 40), relus par sa garde de fin.
+    // Cinquante-neuf restrictives le 14/12/2026 : celle du compteur des envois d'e-mails (`envois_du_jour`, MAIL-PLAFOND-Q1 (A), la
+    // préparée 47), sous sa condition, sur la table qu'elle crée.
     const tout = releve([...SCHEMA, ...PREPAREES])
-    expect(tout.cas).toEqual({ restrictive: 58, paire: 26, balayage: 1, porteDesPreparees: 10 })
+    expect(tout.cas).toEqual({ restrictive: 59, paire: 26, balayage: 1, porteDesPreparees: 10 })
     expect(tout.verifications).toBe(33)
     expect(tout.blocs).toBeGreaterThanOrEqual(220)
     // 37 blocs dans les préparées le 27/11/2026, trois préparées rangées dans l'export (255 à 257) : le plancher à 35 ; puis
@@ -608,8 +610,9 @@ ${pose}`
     // cinquante-quatre : le journal des exports vers un logiciel, EXP-Q3 (A), la préparée 32 ; cinquante-cinq : les données des
     // déductions du médecin, conception 67, la préparée 31 ; le 07/12/2026, cinquante-six : les catégories couvertes par les 2 %,
     // conception 67, MEDS3, la préparée 36 ; le 08/12/2026, cinquante-huit : la case « profession à seuils propres » et les natures
-    // de recette, TVA4-Q1 (A), TVA3-Q1 (A), la préparée 39).
-    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 58, retrait: 0 })
+    // de recette, TVA4-Q1 (A), TVA3-Q1 (A), la préparée 39 ; le 14/12/2026, cinquante-neuf : le compteur des envois d'e-mails,
+    // MAIL-PLAFOND-Q1 (A), la préparée 47).
+    expect(total([...SCHEMA, ...PREPAREES])).toEqual({ balayage: 1, sous_condition: 59, retrait: 0 })
     expect(RETOURS.filter((f) => formes[abs(f.chemin)].retrait > 0).map((f) => f.chemin)).toEqual([RETOUR_DF?.chemin])
     expect(total(RETOURS)).toEqual({ balayage: 0, sous_condition: 0, retrait: 1 })
   })
