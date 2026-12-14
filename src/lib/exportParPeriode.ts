@@ -316,7 +316,8 @@ export function phraseDeLaPeriode(libelle: string, p: Extract<ExportDeLaPeriode,
 
 /** La phrase des numéros d'une période : ceux de l'exercice, pas une suite qui repart de 1. */
 export function phraseDesNumeros(p: Extract<ExportDeLaPeriode, { ok: true }>, exerciceValide: boolean): string {
-  return `Les écritures gardent le numéro qu’elles ont dans le fichier de l’exercice entier (de ${p.premierNumero} à ${p.dernierNumero}, `
+  // « à-nouveaux compris » : la numérotation les compte toujours, qu'on les écarte ou non (EXPPER-Q4 (A)).
+  return `Les écritures gardent le numéro qu’elles ont dans le fichier de l’exercice entier, à-nouveaux compris (de ${p.premierNumero} à ${p.dernierNumero}, `
     + 'sans ceux des autres périodes) : deux fichiers de périodes différentes ne portent jamais le même numéro.'
     + (exerciceValide ? '' : ' L’exercice n’est pas validé : une écriture ajoutée ou retirée avant elles décalera ces numéros, '
       + 'et une écriture déjà exportée peut encore changer.')

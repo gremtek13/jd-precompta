@@ -167,6 +167,26 @@ describe('le fichier d’une période, tranche du fichier de l’exercice (le FE
     expect(avec.journaux.some((j) => j.nous === 'AN')).toBe(fictif.aNouveaux > 0)
     expect(sans.journaux.some((j) => j.nous === 'AN')).toBe(false)
   })
+
+  // EXPPER-Q4 (A) : la numérotation compte toujours l'exercice à-nouveaux compris. Hier, janvier exporté avec eux et février sans
+  // eux partageaient un numéro (la suite sans à-nouveaux repartait d'un cran plus bas).
+  it('janvier avec les à-nouveaux et février sans eux ne portent jamais le même numéro (EXPPER-Q4)', () => {
+    const fec = fictif.vingtDeux
+    expect(fictif.aNouveaux).toBeGreaterThan(0)
+    const [janvier, fevrier] = moisDeLExercice(FICTIF)
+    const janvierAvec = reussi(restreindreALaPeriode(fec, exercice(fec), false, janvier))
+    const exSans = exercice(fec, reglages({ sansANouveaux: true }))
+    const fevrierSans = reussi(restreindreALaPeriode(fec, exSans, true, fevrier))
+    const fevrierAvec = reussi(restreindreALaPeriode(fec, exercice(fec), false, fevrier))
+    const nums = (p: { texte: string }) => lignesDe(p.texte).slice(1).map((l) => l.split('\t')[2])
+    const deJanvier = new Set(nums(janvierAvec))
+    expect(nums(fevrierSans).filter((n) => deJanvier.has(n))).toEqual([])
+    // Février a les mêmes numéros, qu'on écarte les à-nouveaux ou non.
+    expect(nums(fevrierSans)).toEqual(nums(fevrierAvec))
+    expect(fevrierSans.premierNumero).toBe(fevrierAvec.premierNumero)
+    expect(fevrierSans.premierNumero).toBe(janvierAvec.dernierNumero + 1)
+    expect(phraseDesNumeros(fevrierSans, true)).toMatch(/à-nouveaux compris/)
+  })
 })
 
 describe('les refus d’une période', () => {
