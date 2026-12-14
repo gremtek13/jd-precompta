@@ -67,7 +67,7 @@ describe('ecartsEnPhrases', () => {
     ])
     expect(ecartsEnPhrases({ autre_flux: 0, illisible: 1, format: 0, statut_inconnu: 4, doublons: 0 })).toEqual([
       '1 facture écartée : sans identifiant ou sans date de mise à jour lisible',
-      '4 factures écartées : la plateforme ne dit pas si elles sont prêtes',
+      '4 factures écartées : la plateforme ne dit pas si elles sont prêtes. La récupération reprendra avant la première et les relira chaque fois, jusqu’à ce que la plateforme le dise',
     ])
   })
 
@@ -76,7 +76,7 @@ describe('ecartsEnPhrases', () => {
       '1 message écarté : ce n’est pas une facture (statut de cycle de vie, e-reporting)',
       '2 factures écartées : sans identifiant ou sans date de mise à jour lisible',
       '2 factures écartées : dans un format que l’application ne lit pas',
-      '1 facture écartée : la plateforme ne dit pas si elle est prête',
+      '1 facture écartée : la plateforme ne dit pas si elle est prête. La récupération reprendra avant elle et la relira chaque fois, jusqu’à ce que la plateforme le dise',
       '1 doublon écarté : une facture que la plateforme a listée deux fois',
     ])
   })

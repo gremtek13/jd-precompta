@@ -52,8 +52,9 @@ const LIBELLES_ECARTS: Record<keyof FluxEcartes, (n: number) => string> = {
     `${n} messages écartés : ce ne sont pas des factures (statuts de cycle de vie, e-reporting)`),
   illisible: (n) => `${n} ${accord(n, 'facture écartée', 'factures écartées')} : sans identifiant ou sans date de mise à jour lisible`,
   format: (n) => `${n} ${accord(n, 'facture écartée', 'factures écartées')} : dans un format que l’application ne lit pas`,
-  statut_inconnu: (n) => accord(n, `${n} facture écartée : la plateforme ne dit pas si elle est prête`,
-    `${n} factures écartées : la plateforme ne dit pas si elles sont prêtes`),
+  // PLAT-INCONNU-Q1 (B) : le point de reprise s'arrête avant elle ; elle se relit à chaque récupération.
+  statut_inconnu: (n) => accord(n, `${n} facture écartée : la plateforme ne dit pas si elle est prête. La récupération reprendra avant elle et la relira chaque fois, jusqu’à ce que la plateforme le dise`,
+    `${n} factures écartées : la plateforme ne dit pas si elles sont prêtes. La récupération reprendra avant la première et les relira chaque fois, jusqu’à ce que la plateforme le dise`),
   doublons: (n) => accord(n, `${n} doublon écarté : une facture que la plateforme a listée deux fois`,
     `${n} doublons écartés : des factures que la plateforme a listées plus d’une fois`),
 }
