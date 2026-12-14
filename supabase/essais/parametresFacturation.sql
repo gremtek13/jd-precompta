@@ -165,10 +165,10 @@ begin
                || ' ; ' || (select pg_get_constraintdef(co.oid) from pg_constraint co where co.conrelid = 'public.parametres_facturation'::regclass and co.contype = 'f' and co.confrelid = co.conrelid)
                || ' ; ' || (select string_agg(pg_get_triggerdef(t.oid), ' ; ') from pg_trigger t where t.tgrelid = 'public.parametres_facturation'::regclass and not t.tgisinternal)$q$,
         'OK', 'UNIQUE (remplace_id) ; CREATE UNIQUE INDEX parametres_facturation_une_premiere ON public.parametres_facturation USING btree (dossier_id) WHERE (remplace_id IS NULL) ; FOREIGN KEY (remplace_id) REFERENCES parametres_facturation(id) ; CREATE TRIGGER parametres_facturation_gardes BEFORE INSERT OR DELETE OR UPDATE ON public.parametres_facturation FOR EACH ROW EXECUTE FUNCTION garder_parametres_facturation()', null),
-      ('0f', 'valeur', 'les colonnes que le client « Ventes » lit, dans leur ordre (« ! » : non nulle) — hors les deux du logo, que logoDesFactures.sql juge (étape A5c1)', 'proprietaire', null,
+      ('0f', 'valeur', 'les colonnes que le client « Ventes » lit, dans leur ordre (« ! » : non nulle) — hors les deux du logo, que logoDesFactures.sql juge (étape A5c1), et l''adresse de réponse, qu''adresseDeReponse.sql juge (MAIL-REPONSE-Q1, la préparée 48)', 'proprietaire', null,
         $q$select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then '!' else '' end, ',' order by a.attnum)
              from pg_attribute a where a.attrelid = 'public.parametres_facturation'::regclass and a.attnum > 0 and not a.attisdropped
-              and a.attname not in ('logo_chemin', 'logo_sha256')$q$,
+              and a.attname not in ('logo_chemin', 'logo_sha256', 'adresse_de_reponse')$q$,
         'OK', 'id:uuid!,dossier_id:uuid!,delai_paiement_jours:integer,moyen_prefere:text,escompte:text,penalites:text,mentions_complementaires:text,pied_de_page:text,iban:text,bic:text,titulaire_compte:text,rib_etat:text,rib_confirme_par:uuid,rib_confirme_le:timestamp with time zone,remplace_id:uuid,auteur:uuid!,cree_le:timestamp with time zone!', null),
       ('0g', 'valeur', 'les quatre colonnes d''identité légale de dossiers, facultatives', 'proprietaire', null,
         $q$select string_agg(a.attname || ':' || format_type(a.atttypid, a.atttypmod) || case when a.attnotnull then '!' else '' end, ',' order by a.attnum)

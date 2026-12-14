@@ -252,6 +252,87 @@ function jourDeParis(ms: number): { debut: string; fin: string } {
 }
 // ── FIN JOUR DE PARIS ────────────────────────────────────────────────────────────────────────────────────────────────
 
+// ── LES ENVOIS RÉSERVÉS EN BASE (MAIL-PLAFOND-Q1 (A), MAIL-ISSUE-Q1 (A) ; la préparée 47, `envois_reserves_et_issue_inconnue`) ──
+// BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/envoisReserves.ts, que envoisReserves.test.ts confronte).
+// Levée, chaque envoi se RÉSERVE avant Resend par `reserver_un_envoi` : la ligne du jour du dossier se verrouille, et deux envois
+// lancés ensemble ne passent jamais tous deux au-delà du plafond — la lecture d'hier les laissait le dépasser. Le plafond de trente
+// pour un accès client et pour la relance d'une demande, la réservation tenant lieu du compte que le bloc du plafond lit
+// (`compteDeLaReservation`, sans le message de la base) ; aucun pour le reste du cabinet, compté comme hier dans le même compte, au
+// mieux (un compteur qui ne répond pas ne retient pas son envoi). Un refus certain de Resend REND la réservation ; un envoi dont
+// l'issue n'est pas connue la garde et s'écrit au journal, `issue_inconnue` vraie, sans identifiant de Resend : il compte, et le
+// cabinet le retrouve (MAIL-ISSUE-Q1). edgeEnvoisReserves.test.ts joue la fonction, la constante baissée et levée.
+const ENVOIS_RESERVES_EN_BASE = false
+
+const ISSUE_DE_L_ENVOI_INCONNUE_NOTEE =
+  "Resend n'a pas dit si l'e-mail est parti : l'issue de l'envoi n'est pas connue. Il est noté comme tel au journal des envois, " +
+  "et compté dans le plafond du jour. Vérifier auprès du destinataire avant de le renvoyer, pour qu'il ne le reçoive pas deux fois."
+
+type ReservationDeLEnvoi = { jour: string | null }
+
+/** La réservation de l'envoi (plafond nul : comptée sans plafond), sous la forme du compte que le bloc du plafond lit : zéro
+ *  quand elle est prise, le plafond quand il est atteint, une erreur (son code seul) quand le compteur ne répond pas. */
+async function compteDeLaReservation(
+  admin: ReturnType<typeof createClient>, dossierId: string, plafond: number | null, reservation: ReservationDeLEnvoi,
+): Promise<{ count: number | null; error: { message: string } | null }> {
+  const { data, error } = await admin.rpc("reserver_un_envoi", { p_dossier: dossierId, p_plafond: plafond })
+  if (error) {
+    const code = typeof (error as { code?: unknown }).code === "string" ? (error as { code: string }).code : "sans code"
+    console.error(`[send-email] compteur des envois illisible (${code})`)
+    return { count: null, error: { message: `compteur des envois illisible, ${code}` } }
+  }
+  if (typeof data !== "string") return { count: plafond, error: null }
+  reservation.jour = data
+  return { count: 0, error: null }
+}
+
+/** Le refus certain de Resend : la réservation se rend (rien n'est parti). Au mieux : un échec se journalise, le compte reste haut. */
+async function rendreLEnvoi(admin: ReturnType<typeof createClient>, dossierId: string, reservation: ReservationDeLEnvoi): Promise<void> {
+  if (reservation.jour === null) return
+  const { error } = await admin.rpc("rendre_un_envoi", { p_dossier: dossierId, p_jour: reservation.jour })
+  if (error) console.error(`[send-email] envoi refusé par Resend, réservation non rendue (${genreDeLErreur(error)})`)
+}
+
+/** L'envoi à l'issue inconnue, noté au journal sans identifiant de Resend ; sa réservation reste. Non noté, le message d'hier. */
+async function issueInconnueNotee(admin: ReturnType<typeof createClient>, ligne: Record<string, unknown>): Promise<Response> {
+  const { error } = await admin.from("emails_envoyes").insert({ ...ligne, resend_id: null, issue_inconnue: true })
+  if (error) {
+    console.error(`[send-email] envoi à l'issue inconnue NON noté au journal (${genreDeLErreur(error)})`)
+    return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
+  }
+  return json({ error: ISSUE_DE_L_ENVOI_INCONNUE_NOTEE }, 502)
+}
+// ── FIN DES ENVOIS RÉSERVÉS EN BASE ──────────────────────────────────────────────────────────────────────────────────
+
+// ── L'ADRESSE DE RÉPONSE DU DOSSIER (MAIL-REPONSE-Q1 (A) ; la préparée 48, `adresse_de_reponse`) ──────────────────────
+// BAISSÉE tant que la migration n'est pas en base (son jumeau : src/lib/adresseDeReponse.ts, que adresseDeReponse.test.ts
+// confronte). Levée, la facture, le devis et la relance d'une facture — les e-mails qui partent au client du praticien — portent
+// pour adresse de réponse celle que les paramètres de facturation du dossier disent, lue en base par `adresse_de_reponse_du_dossier`
+// (la version courante), sous la clé du service ; sans adresse, celle du compte qui envoie, comme hier. Une lecture qui échoue, ou
+// une valeur qui n'a pas la forme que la base exige, ne laisse rien partir (503) : l'adresse personnelle d'un membre du cabinet ne
+// se substitue pas en silence à celle que le dossier a choisie. La relance de pièces et celle d'une demande, qui partent au
+// praticien, répondent toujours à qui les envoie. edgeAdresseDeReponse.test.ts joue la fonction, la constante baissée et levée.
+const ADRESSE_DE_REPONSE_EN_BASE = false
+const TYPES_A_L_ADRESSE_DU_DOSSIER: readonly string[] = ["facture", "devis", "relance_facture"]
+const FORME_DE_L_ADRESSE_DE_REPONSE = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+([.][A-Za-z0-9-]+)*[.][A-Za-z]{2,}$/
+
+async function adresseDeReponse(
+  admin: ReturnType<typeof createClient>, dossierId: string, type: string, adresseDeLAppelant: string | null,
+): Promise<{ adresse: string | undefined } | { refus: Response }> {
+  if (!ADRESSE_DE_REPONSE_EN_BASE || !TYPES_A_L_ADRESSE_DU_DOSSIER.includes(type)) return { adresse: adresseDeLAppelant ?? undefined }
+  const { data, error } = await admin.rpc("adresse_de_reponse_du_dossier", { p_dossier: dossierId })
+  if (error || (data !== null && (typeof data !== "string" || data.length > 254 || !FORME_DE_L_ADRESSE_DE_REPONSE.test(data)))) {
+    console.error(`[send-email] adresse de réponse du dossier illisible (${error ? genreDeLErreur(error) : "forme"})`)
+    return {
+      refus: json({
+        error: "L'adresse de réponse des e-mails de ce dossier, dans ses paramètres de facturation, n'a pas pu être lue : " +
+          "l'e-mail n'est pas parti. Réessayer dans un instant.",
+      }, 503),
+    }
+  }
+  return { adresse: data ?? adresseDeLAppelant ?? undefined }
+}
+// ── FIN DE L'ADRESSE DE RÉPONSE DU DOSSIER ───────────────────────────────────────────────────────────────────────────
+
 // Le jour CIVIL de Paris de l'instant `ms`, « AAAA-MM-JJ » : une facture est en retard le lendemain de son échéance, au
 // calendrier de Paris, pas à celui d'UTC où tourne la fonction (entre minuit et 1 h ou 2 h, ils diffèrent d'un jour).
 function jourCivilDeParis(ms: number): string {
@@ -1391,9 +1472,15 @@ Deno.serve(async (req: Request) => {
   // compte illisible refuse — l'e-mail parti ne se rattrape pas. Il compte tout le journal du dossier ce jour-là, quel
   // qu'en soit le type : les devis comme les factures et les relances. La relance d'une demande y entre aussi, envoyée par le
   // cabinet (B3BR-Q1 (A)) : ses refus le vouvoient, et ne lui proposent pas de l'envoyer lui-même.
+  // MAIL-REPONSE-Q1 (constante baissée) : l'adresse de réponse du dossier, lue avant le plafond, qui reste le dernier contrôle.
+  const reponse = await adresseDeReponse(admin, dossierId, type, callerData.user.email ?? null)
+  if ("refus" in reponse) return reponse.refus
+  // MAIL-PLAFOND-Q1 : levée, la réservation tient lieu du compte (bloc DES ENVOIS RÉSERVÉS EN BASE) ; son jour sert à la rendre.
+  const reservation: ReservationDeLEnvoi = { jour: null }
   if (!lus.droits.cabinet || relanceDeDemande) {
     const jour = jourDeParis(Date.now())
-    const { count: envoyes, error: erreurCompte } = await admin.from("emails_envoyes")
+    const { count: envoyes, error: erreurCompte } = ENVOIS_RESERVES_EN_BASE
+      ? await compteDeLaReservation(admin, dossierId, PLAFOND_CLIENT_PAR_JOUR, reservation) : await admin.from("emails_envoyes")
       .select("id", { count: "exact", head: true })
       .eq("dossier_id", dossierId).gte("created_at", jour.debut).lt("created_at", jour.fin)
     if (erreurCompte || typeof envoyes !== "number") {
@@ -1414,6 +1501,14 @@ Deno.serve(async (req: Request) => {
     }
   }
 
+  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante baissée) : le reste du cabinet se compte aussi, sans plafond ; la ligne que le
+  // journal recevrait, prête pour un envoi dont l'issue ne serait pas connue (celle d'une relance de demande, sans sa relance).
+  if (ENVOIS_RESERVES_EN_BASE && lus.droits.cabinet && !relanceDeDemande) await compteDeLaReservation(admin, dossierId, null, reservation)
+  const ligneDeLEnvoi: Record<string, unknown> = relanceDeDemande
+    ? { dossier_id: dossierId, type, destinataire: adresse, objet, envoye_par: callerData.user.id }
+    : { dossier_id: dossierId, type, destinataire, objet, facture_id: factureId, envoye_par: callerData.user.id,
+        ...(type === "devis" ? { devis_id: devisId } : {}) }
+
   const resend = new Resend(resendApiKey)
 
   let envoi: { data: { id?: string } | null; error: unknown }
@@ -1421,16 +1516,25 @@ Deno.serve(async (req: Request) => {
     envoi = await resend.emails.send({
       from: expediteurDeLEmail(nomExpediteur),
       to: adresse,
-      replyTo: callerData.user.email ?? undefined,
+      replyTo: reponse.adresse,
       subject: objet,
       html,
     })
   } catch (exception) {
     // Une exception n'est pas un refus : l'issue est inconnue (bloc L'ISSUE D'UN ENVOI). Son nom seul au journal.
     console.error(`[send-email] issue de l'envoi inconnue (exception ${exception instanceof Error ? exception.name : "sans nom"})`)
+    if (ENVOIS_RESERVES_EN_BASE) return await issueInconnueNotee(admin, ligneDeLEnvoi)
     return json({ error: ISSUE_DE_L_ENVOI_INCONNUE }, 502)
   }
   const { data: sent, error: sendError } = envoi
+  // ── MAIL-PLAFOND-Q1 ET MAIL-ISSUE-Q1 (constante baissée) : un refus certain rend la réservation ; une issue inconnue se note.
+  if (ENVOIS_RESERVES_EN_BASE && sendError) {
+    if (envoiRefuseParResend(sendError)) await rendreLEnvoi(admin, dossierId, reservation)
+    else {
+      console.error(`[send-email] issue de l'envoi inconnue (${genreDeLErreur({ ...(sendError as object), status: (sendError as { statusCode?: unknown }).statusCode })})`)
+      return await issueInconnueNotee(admin, ligneDeLEnvoi)
+    }
+  }
   if (sendError) {
     if (!envoiRefuseParResend(sendError)) {
       console.error(`[send-email] issue de l'envoi inconnue (${genreDeLErreur({ ...(sendError as object), status: (sendError as { statusCode?: unknown }).statusCode })})`)

@@ -374,6 +374,11 @@ export interface Monde {
    * réservation et celui de l'achèvement (millisecondes de l'horloge du monde). Vide par défaut.
    */
   receptionsReservees: Record<string, { dossier: string; reserveeLe: number; acheveeLe: number | null }>
+  /**
+   * Le compteur des envois d'e-mails de send-email (MAIL-PLAFOND-Q1, migration PRÉPARÉE `envois_reserves_et_issue_inconnue`),
+   * par dossier, le jour du scénario : ce que `reserver_un_envoi` avance et `rendre_un_envoi` fait reculer. Vide par défaut.
+   */
+  envoisDuJour: Record<string, number>
 }
 
 /** Ce qu'une fonction SQL qui rend un tableau (`returns text[]`) rend : UNE valeur, que PostgREST ne pagine ni ne tronque
@@ -404,6 +409,7 @@ export function nouveauMonde(): Monde {
     modulesFermes: {},
     lecturesDirectes: {},
     receptionsReservees: {},
+    envoisDuJour: {},
     hotes: {},
     textract: null,
     s3: null,
@@ -735,6 +741,56 @@ const FONCTIONS_SQL: Record<string, (monde: Monde, appelant: Appelant, args: Rec
     if (!reservee || reservee.acheveeLe !== null) return false
     reservee.acheveeLe = Date.now() + monde.decalageHorloge
     return true
+  },
+  // `reserver_un_envoi(p_dossier, p_plafond)` (migration PRÉPARÉE `envois_reserves_et_issue_inconnue`, MAIL-PLAFOND-Q1) :
+  // exécutable par le service seul, 42501 sinon ; 22023 sur un dossier nul ou un plafond hors de 1..100000 (nul : compté sans
+  // plafond) ; le compte du jour du dossier avancé d'un et le jour de Paris rendu, ou nul au plafond (rien n'est alors compté).
+  // Le jour, que la base pose, ne départage pas les comptes ici : un scénario se joue dans la journée (l'essai de la base,
+  // envoisReservesEtIssueInconnue.sql, éprouve le jour).
+  reserver_un_envoi: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_plafond') {
+      throw new Error(`Faux PostgREST : reserver_un_envoi(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function reserver_un_envoi', status: 403 })
+    }
+    const plafond = args.p_plafond
+    if (typeof args.p_dossier !== 'string'
+      || (plafond !== null && (typeof plafond !== 'number' || !Number.isInteger(plafond) || plafond < 1 || plafond > 100_000))) {
+      throw new ErreurPostgrest({ code: '22023', message: 'Le plafond des envois tient entre 1 et 100000, ou se tait.', status: 400 })
+    }
+    const nombre = monde.envoisDuJour[args.p_dossier] ?? 0
+    if (plafond !== null && nombre >= plafond) return null
+    monde.envoisDuJour[args.p_dossier] = nombre + 1
+    return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date(Date.now() + monde.decalageHorloge))
+  },
+  // `rendre_un_envoi(p_dossier, p_jour)` (même migration) : exécutable par le service seul ; vrai quand le compte du dossier
+  // recule d'un (jamais sous zéro), faux sinon.
+  rendre_un_envoi: (monde, { role }, args) => {
+    if (Object.keys(args).sort().join() !== 'p_dossier,p_jour' || typeof args.p_jour !== 'string') {
+      throw new Error(`Faux PostgREST : rendre_un_envoi(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function rendre_un_envoi', status: 403 })
+    }
+    const nombre = typeof args.p_dossier === 'string' ? monde.envoisDuJour[args.p_dossier] ?? 0 : 0
+    if (nombre <= 0) return false
+    monde.envoisDuJour[String(args.p_dossier)] = nombre - 1
+    return true
+  },
+  // `adresse_de_reponse_du_dossier(p_dossier)` (migration PRÉPARÉE `adresse_de_reponse`, MAIL-REPONSE-Q1) : exécutable par le
+  // service seul, 42501 sinon ; l'adresse de réponse de la version courante des paramètres de facturation du dossier — celle
+  // qu'aucune ne remplace —, ou nulle.
+  adresse_de_reponse_du_dossier: (monde, { role }, args) => {
+    if (Object.keys(args).join() !== 'p_dossier') {
+      throw new Error(`Faux PostgREST : adresse_de_reponse_du_dossier(${JSON.stringify(args)}) n'est pas modélisé`)
+    }
+    if (role !== 'service') {
+      throw new ErreurPostgrest({ code: '42501', message: 'permission denied for function adresse_de_reponse_du_dossier', status: 403 })
+    }
+    const versions = (monde.base.parametres_facturation ?? []).filter((p) => p.dossier_id === args.p_dossier)
+    const courante = versions.find((p) => !versions.some((s) => s.remplace_id === p.id))
+    return courante?.adresse_de_reponse ?? null
   },
   // `plan_du_dossier(p_dossier_id)` (migration `plan_comptable_des_dossiers`, ligne 43) : AUX DROITS DE L'APPELANT
   // (ni `security definer`, ni réservée au service), son corps refuse en 42501 qui n'est pas admis au dossier — le rôle du

@@ -838,6 +838,9 @@ begin
       -- Et celle des véhicules aux frais réels (conception 65, `vehicules_au_reel`, préparée le 04/12/2026 :
       -- `vehicules_au_reel_garde`, de la forme `dossier` — une ligne part avec son dossier, vehiculesAuReel.sql, étape 5i),
       -- comptée quand sa table existe — relevée le même jour sur une copie de la réplique à 294 munie de la préparée.
+      -- Et les gardes des deux compteurs préparés le 14/12/2026 (`envois_du_jour`, MAIL-PLAFOND-Q1, la préparée 47 ;
+      -- `pages_du_jour`, EXTRACT-PAGES-Q1, la préparée 49), de la forme `dossier` — un compteur part avec son dossier, ce que sa
+      -- garde admet : le dossier n'existe plus —, comptées quand leur table existe.
       -- Et la garde du journal des exports vers un logiciel comptable (EXP-Q3 (A), `exports_vers_un_logiciel`, la préparée 32,
       -- préparée le 04/12/2026 : `exports_vers_un_logiciel_garde`, de la forme `dossier` — un export noté ne part qu'avec son
       -- dossier, en cascade, ce que sa garde admet : le dossier n'existe plus, exportsVersUnLogiciel.sql, JX-E), comptée quand sa
@@ -878,6 +881,8 @@ begin
            || case when to_regclass('public.vehicules_au_reel') is null then array[]::text[] else array['vehicules_au_reel.vehicules_au_reel_garde:garder_vehicules_au_reel:dossier:O'] end
            || case when to_regclass('public.exports_vers_un_logiciel') is null then array[]::text[] else array['exports_vers_un_logiciel.exports_vers_un_logiciel_garde:garder_exports_vers_un_logiciel:dossier:O'] end
            || case when to_regclass('public.deductions_du_medecin') is null then array[]::text[] else array['deductions_du_medecin.deductions_du_medecin_garde:garder_deductions_du_medecin:dossier:O'] end
+           || case when to_regclass('public.envois_du_jour') is null then array[]::text[] else array['envois_du_jour.envois_du_jour_garde:garder_envois_du_jour:dossier:O'] end
+           || case when to_regclass('public.pages_du_jour') is null then array[]::text[] else array['pages_du_jour.pages_du_jour_garde:garder_pages_du_jour:dossier:O'] end
            || case when to_regprocedure('public.garder_bien_sorti_valide()') is null then array[]::text[] else array['immobilisations.immobilisations_sortie_figee_par_la_validation:garder_bien_sorti_valide:dossier:O'] end
            || case when to_regprocedure('public.garder_bien_sorti()') is null then array[]::text[] else array['immobilisations.immobilisations_tient_sa_sortie:garder_bien_sorti:dossier:O'] end
            || case when to_regprocedure('public.garder_lignes_de_la_sortie()') is null then array[]::text[] else array['ecritures_brouillon.ecritures_brouillon_sortie_lignes_retrait:garder_lignes_de_la_sortie:dossier:O'] end) as u(g)) end
