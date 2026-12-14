@@ -33,6 +33,14 @@
 // que pour un compte sans ligne d'équipe (voir ligneDEquipe) : un membre d'une équipe n'a pas d'espace client à perdre, et
 // la clé primaire le refuse comme avant.
 //
+// L'ENTRÉE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026 ; la migration préparée
+// n° 47, `acces_client_retires_a_l_entree_dans_l_equipe`). Elle renverse ce que 23Q2Q2-Q1 disait plus haut (« ses accès restent
+// en base ») : un déclencheur sur `cabinet_admins` retire tous les accès client du compte, dans la transaction de l'insertion
+// que fait cette fonction, quel que soit l'auteur. La fonction n'écrit rien de plus : l'entrée et le retrait passent ou échouent
+// ensemble, et ses mots d'échec (« rien n'a changé ») restent vrais. Seule la phrase du premier refus change, sous la constante
+// `ACCES_RETIRES_A_L_ENTREE_EN_BASE`, baissée jusqu'à la migration en base et levée avec `ACCES_RETIRES_A_L_ENTREE_PREVU`
+// (src/lib/accesRetiresALEntreeDansLEquipe.ts, qui confronte les deux et la phrase).
+//
 // NE PAS SAVOIR N'EST PAS UN « NON » (le « À REVOIR » de 23-Q2) : une lecture qui décide qu'un compte est connu, client
 // d'un autre cabinet, ou membre d'une équipe, lit son erreur ; en panne, la fonction refuse en 500, avant tout autre geste,
 // et rien n'est écrit.
@@ -93,6 +101,16 @@ function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined 
 // qui la font (l'accès client ailleurs, la ligne d'équipe).
 const VERIFICATION_EN_PANNE =
   "Ce compte n'a pas pu être vérifié avant son entrée dans l'équipe : personne n'a été ajouté, et rien n'a été changé. Réessayez dans un instant."
+
+// La migration n° 47 en base (voir l'en-tête, « L'ENTRÉE RETIRE LES ACCÈS CLIENT ») : levée avec elle, et avec
+// `ACCES_RETIRES_A_L_ENTREE_PREVU` côté écran.
+const ACCES_RETIRES_A_L_ENTREE_EN_BASE = false
+
+// La phrase du premier refus d'un client de ce cabinet (23Q2Q2-Q1), redite par `phraseDeLEntreeAConfirmer`
+// (src/lib/accesRetiresALEntreeDansLEquipe.ts) : le retrait annoncé dès que la base le fait.
+const ENTREE_A_CONFIRMER =
+  "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation"
+  + (ACCES_RETIRES_A_L_ENTREE_EN_BASE ? ", qui lui retirera ses accès client ; rien n'a été changé." : ", et rien n'a été changé.")
 
 // Correctif audit sécurité (compte utilisateurs, Haute) — voir create-client-access, même fonction
 // dupliquée ici (fichiers auto-porteurs, voir en-tête) : un compte Auth existant ne rejoint l'équipe
@@ -485,7 +503,7 @@ Deno.serve(async (req: Request) => {
     }
     if (!membre && !entreeConfirmee) {
       return json({
-        error: "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation, et rien n'a été changé.",
+        error: ENTREE_A_CONFIRMER,
         entreeAConfirmer: true,
       }, 409)
     }

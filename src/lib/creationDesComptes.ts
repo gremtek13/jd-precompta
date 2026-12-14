@@ -16,6 +16,7 @@ import { ACHATS_DU_CLIENT_PREVUS } from './achatsClient'
 import { NOTES_DE_FRAIS_PREVUES } from './notesDeFrais'
 import { lettresDuClientPrevues } from './lettresDuClient'
 import { TRESORERIE_A_90_JOURS_OFFERTE } from './tresorerieClient'
+import { ACCES_RETIRES_A_L_ENTREE_PREVU, CE_QUI_EST_RETIRE_AU_CLIENT } from './accesRetiresALEntreeDansLEquipe'
 import type { RoleCabinetAdmin } from './types'
 
 /** Ce que la réponse dit du compte : créé (le mot de passe saisi est le sien), existant (il n'a pas servi), ou rien de sûr. */
@@ -272,7 +273,11 @@ export const CE_QUE_PERD_LE_CLIENT = ceQuePerdLeClientSelon(
   SITUATIONS_PUBLIEES_EXPORTEES, DOCUMENTS_ET_DEMANDES_PREVUS, ACHATS_DU_CLIENT_PREVUS, NOTES_DE_FRAIS_PREVUES,
   lettresDuClientPrevues(), TRESORERIE_A_90_JOURS_OFFERTE, null, LECTURES_DU_CLIENT_RESSERREES)
 
-/** Ce qui reste : ses accès, en base, que l'application lui rouvre dès qu'il n'a plus de ligne d'équipe. */
+/**
+ * Ce qui reste : ses accès, en base, que l'application lui rouvre dès qu'il n'a plus de ligne d'équipe (23Q2Q2-Q1). Plus vrai
+ * une fois la migration n° 47 en base (ACCEQ-Q1 (A)) : la confirmation dit alors `CE_QUI_EST_RETIRE_AU_CLIENT`, sous
+ * `ACCES_RETIRES_A_L_ENTREE_PREVU`.
+ */
 export const CE_QUI_RESTE_AU_CLIENT = "Ses accès restent dans l'onglet Accès de ses dossiers : la retirer de l'équipe "
   + "(« Retirer ») lui rend son espace client, dès qu'elle rouvre l'application."
 
@@ -286,9 +291,12 @@ export interface ConfirmationDeLEntree {
 
 /**
  * Ce que dit la fenêtre de confirmation, avec l'adresse et le rôle TELS QU'ILS PARTIRONT (ceux du premier appel, que le
- * second renvoie) : qui entre, comme quoi, et ce que la personne y perd.
+ * second renvoie) : qui entre, comme quoi, et ce que la personne y perd. `accesRetires` : la base retire-t-elle ses accès
+ * client à l'entrée (la migration n° 47, ACCEQ-Q1 (A)) ? Par défaut, le drapeau qui l'attend.
  */
-export function confirmationDeLEntree(adresse: string, role: RoleCabinetAdmin): ConfirmationDeLEntree {
+export function confirmationDeLEntree(
+  adresse: string, role: RoleCabinetAdmin, accesRetires: boolean = ACCES_RETIRES_A_L_ENTREE_PREVU,
+): ConfirmationDeLEntree {
   return {
     titre: "Faire entrer ce client dans l'équipe ?",
     adresse: {
@@ -299,7 +307,7 @@ export function confirmationDeLEntree(adresse: string, role: RoleCabinetAdmin): 
     },
     paragraphes: [
       CE_QUE_PERD_LE_CLIENT,
-      CE_QUI_RESTE_AU_CLIENT,
+      accesRetires ? CE_QUI_EST_RETIRE_AU_CLIENT : CE_QUI_RESTE_AU_CLIENT,
       "Le mot de passe que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
         + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre.",
     ],
