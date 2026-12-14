@@ -42,7 +42,7 @@ describe('la carte de concordance', () => {
 
   it('dit le prix d’une cession rangé à part sous son mouvement, et rien sans lui (CONC-SORTIE-Q1 (A))', () => {
     render(<ConcordanceCard comptesPartages={[]} lectureIncomplete={null} ouverture={null} figePar={null} plan={PLAN_PAR_DEFAUT}
-      concordance={concordance({ prixDitsAPart: [{ cle: 'mouvement:l-prix', ligneId: 'l-prix', libelle: 'Crédit du relevé du 10/06/2026', date: '2026-06-10', effet: 1200 }] })} />)
+      concordance={concordance({ prixDitsAPart: [{ cle: 'mouvement:l-prix', type: 'mouvement', id: 'l-prix', libelle: 'Crédit du relevé du 10/06/2026', date: '2026-06-10', effet: 1200 }] })} />)
     expect(texte()).toContain('Crédit du relevé du 10/06/2026 (10/06/2026) : 1 200,00 €. Le prix d’une cession encaissé au relevé, rangé en « prix de cession encaissé »')
     expect(texte()).toContain('Ce n’est pas un écart')
   })

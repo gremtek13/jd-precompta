@@ -63,6 +63,7 @@ import { exerciceDesDates } from './pointsDeLaChecklist'
 import { accorder, formeDuGroupe } from './pluriel'
 import {
   DANS_BANQUE_LES_RAPPROCHES, MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES, detailDuPrixDeCessionAuDela, detailDuPrixDeCessionEncaisse,
+  gabaritDesPrixDeCession, nombreDeSourcesDuPrix,
 } from './prixDeCessionEncaisse'
 import { detailDesDoublonsProbables, doublonsProbables, piecesRegleesPourLesDoublons } from './doublonsProbables'
 import { MESSAGE_PIECES_SANS_EMPREINTE, sansEmpreinteDeDepot } from './empreinteDeDepot'
@@ -1070,8 +1071,8 @@ export function prealablesDeValidation(d: DonneesDeValidation): EtatDeValidation
     })
     if (prixDeCession?.etat === 'acceptes') {
       prealables.push({
-        id: 'prix-de-cession-encaisses', nb: prixDeCession.parts.length, cible: 'banque', bloquant: false,
-        message: MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES, detail: `${detailDuPrixDeCessionEncaisse(prixDeCession)} ${DANS_BANQUE_LES_RAPPROCHES}`,
+        id: 'prix-de-cession-encaisses', nb: nombreDeSourcesDuPrix(prixDeCession), cible: 'banque', bloquant: false,
+        message: gabaritDesPrixDeCession([prixDeCession], MESSAGE_DES_PRIX_DE_CESSION_ENCAISSES), detail: `${detailDuPrixDeCessionEncaisse(prixDeCession)} ${DANS_BANQUE_LES_RAPPROCHES}`,
       })
     }
     // Un poste qu'aucune case ne porte : son montant est compté, et n'apparaît nulle part sur le formulaire — la 2035

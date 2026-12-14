@@ -190,7 +190,8 @@ export interface EcartDeSource {
   // Pour un prix de cession encaissé au-delà des prix de l'exercice (`prix_de_cession_au_dela`) : le net encaissé au compte des prix
   // sans poste et le total des prix des cessions de l'exercice, en euros. Absent pour tout autre motif.
   // `reste` : les prix d'autres exercices pas encore encaissés que la limite ajoute (CONC-SORTIE-Q2) ; absent sans eux.
-  prixDeCession?: { encaisse: number; totalDesPrix: number; reste?: number }
+  // `autresSources` : la caisse ou une pièce de vente portent aussi le prix de l'exercice (CONC-SORTIE-Q3) ; absent, le relevé seul.
+  prixDeCession?: { encaisse: number; totalDesPrix: number; reste?: number; autresSources?: true }
 }
 
 export interface TotauxResultat {
@@ -228,8 +229,10 @@ export interface Concordance2035 {
 
 export interface PrixDitAPart {
   cle: string
-  ligneId: string
-  // Le libellé de l'écriture du mouvement (« Crédit du relevé du … »), jamais celui de la banque, qui nomme qui a payé.
+  // La source dont l'écriture porte le prix (CONC-SORTIE-Q3) : un mouvement du relevé, une opération de caisse, une pièce de vente.
+  type: 'mouvement' | 'caisse' | 'piece'
+  id: string
+  // Le libellé de l'écriture (« Crédit du relevé du … » pour un mouvement), jamais celui de la banque, qui nomme qui a payé.
   libelle: string
   date: string
   // Ce que l'écriture porte au résultat en plus des lignes de la 2035, en euros : le prix encaissé.
@@ -550,15 +553,19 @@ export function concordance2035(
   const produits = lues?.comptes.produits ?? null
   // LE PRIX DE CESSION ENCAISSÉ (CONC-SORTIE-Q1 (A)) : le classement que la 2035 porte, par mouvement — accepté, ce que chaque compte
   // doit porter en plus de la 2035 ; au-delà du total, les mouvements dont l'écart se nomme ainsi.
+  // Toutes sources (CONC-SORTIE-Q3) : la clé est `type:id`, un mouvement, une opération de caisse ou une pièce de vente.
   const prixDeCession = declaration.prixDeCessionEncaisses ?? null
   const prixAcceptes = new Map<string, Map<string, number>>()
   const prixAuDela = new Set<string>()
-  for (const p of prixDeCession?.parts ?? []) {
-    if (prixDeCession?.etat === 'au_dela') { prixAuDela.add(p.ligne.id); continue }
-    const parCompte = prixAcceptes.get(p.ligne.id) ?? new Map<string, number>()
-    if (p.compte !== null) parCompte.set(p.compte, (parCompte.get(p.compte) ?? 0) + Math.round(p.montantPoste * 100))
-    prixAcceptes.set(p.ligne.id, parCompte)
+  const porter = (cle: string, compte: string | null, centimes: number) => {
+    if (prixDeCession?.etat === 'au_dela') { prixAuDela.add(cle); return }
+    const parCompte = prixAcceptes.get(cle) ?? new Map<string, number>()
+    if (compte !== null) parCompte.set(compte, (parCompte.get(compte) ?? 0) + centimes)
+    prixAcceptes.set(cle, parCompte)
   }
+  for (const p of prixDeCession?.parts ?? []) porter(`mouvement:${p.ligne.id}`, p.compte, Math.round(p.montantPoste * 100))
+  for (const r of prixDeCession?.recettesDeCaisse ?? []) porter(`caisse:${r.operationId}`, r.compte, r.htCentimes)
+  for (const x of prixDeCession?.pieces ?? []) porter(`piece:${x.piece.id}`, prixDeCession!.compte, x.centimes)
 
   const exclusions = declaration.exclusions
   const piecesSansDate = new Set(exclusions.sansDate.map((p) => p.id))
@@ -622,15 +629,16 @@ export function concordance2035(
     }
     // LE PRIX D'UNE CESSION, ACCEPTÉ : compte par compte, ce que la 2035 compte et le prix font exactement ce qui est écrit. Dit à
     // part, jamais un écart ; une écriture qui dit autre chose reste un écart, de son motif.
-    const prixDuMouvement = g.reference.type === 'mouvement' ? prixAcceptes.get(g.reference.id) : undefined
-    if (prixDuMouvement !== undefined) {
+    const typeDuPrix = typeDeSourceDuPrix(g.reference.type)
+    const prixDuMouvement = typeDuPrix !== null ? prixAcceptes.get(`${typeDuPrix}:${g.reference.id}`) : undefined
+    if (prixDuMouvement !== undefined && typeDuPrix !== null) {
       const aJour = [...new Set<string | null>([...comptes, ...prixDuMouvement.keys()])]
         .every((compte) => compte !== null && (declare.get(compte) ?? 0) + (prixDuMouvement.get(compte) ?? 0) === (ecrit.get(compte) ?? 0))
       if (aJour) {
         const effet = [...prixDuMouvement.values()].reduce((t, v) => t + v, 0)
         if (effet !== 0) {
           prixDitsAPart.push({
-            cle, ligneId: g.reference.id, libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? '', effet: effet / 100,
+            cle, type: typeDuPrix, id: g.reference.id, libelle: g.premiereEcriture?.libelle ?? '', date: g.premiereEcriture?.date ?? '', effet: effet / 100,
           })
         }
         continue
@@ -682,6 +690,7 @@ export function concordance2035(
           prixDeCession: {
             encaisse: prixDeCession.encaisseCentimes / 100, totalDesPrix: prixDeCession.totalDesPrixCentimes / 100,
             ...(prixDeCession.resteDesAutresExercicesCentimes !== 0 ? { reste: prixDeCession.resteDesAutresExercicesCentimes / 100 } : {}),
+            ...(prixDeCession.recettesDeCaisse.length + prixDeCession.pieces.length > 0 ? { autresSources: true as const } : {}),
           },
         }
         : {}),
@@ -737,6 +746,12 @@ export function effetDesPrixDitsAPart(c: Pick<Concordance2035, 'prixDitsAPart'>)
 export const PHRASE_DES_PRIX_DITS_A_PART =
   'Le prix d’une cession encaissé au relevé, rangé en « prix de cession encaissé » dans la limite des prix des cessions de l’exercice : la 2035 ne le compte ni en recette ni en exclusion, la plus ou moins-value de la sortie le porte (CB ou CK). Ce n’est pas un écart : il sépare les deux résultats par construction.'
 
+/** La phrase selon les sources rangées à part : celle d'hier pour le relevé seul ; la caisse ou une pièce de vente nommées sinon (CONC-SORTIE-Q3). */
+export function phraseDesPrixDitsAPart(c: Pick<Concordance2035, 'prixDitsAPart'>): string {
+  if ((c.prixDitsAPart ?? []).every((p) => p.type === 'mouvement')) return PHRASE_DES_PRIX_DITS_A_PART
+  return PHRASE_DES_PRIX_DITS_A_PART.replace('encaissé au relevé,', 'encaissé au relevé, en espèces ou par une pièce de vente,')
+}
+
 /**
  * Ce que les écarts déclarés font au résultat (EL-Q6 (A)) : le nombre d'écritures libres en cause — une écriture et son
  * extourne n'en font qu'une, et la concordance d'un exercice n'en voit qu'une des deux — et ce dont le résultat du FEC dépasse
@@ -769,7 +784,7 @@ function motifDeLEcart(x: {
   piecesPartNonPartagee: ReadonlySet<string>
   // Le compte du plan où s'écrit le prix d'une cession (757) ; nul, les sorties absentes ou le plan sans lui.
   produits: string | null
-  // Les mouvements dont le prix de cession est accepté par le classement de l'exercice, et ceux qu'il ne couvre plus (au-delà).
+  // Les sources (`type:id`) dont le prix de cession est accepté par le classement de l'exercice, et celles qu'il ne couvre plus.
   prixAcceptes: ReadonlyMap<string, unknown>
   prixAuDela: ReadonlySet<string>
   // Vrai pour un bien sorti du registre au plus tard le 31 décembre de l'exercice.
@@ -780,9 +795,11 @@ function motifDeLEcart(x: {
   if (g.reference.type === 'bien' && declare.size === 0 && x.bienSorti(g.reference.id)) return 'dotation_apres_la_sortie'
   // LE PRIX D'UNE CESSION ENCAISSÉ AU RELEVÉ, au 757, que la 2035 ne compte pas : il est dans la plus ou moins-value.
   // Accepté par le classement de l'exercice, une écriture qui ne porte pas ce qu'il dit n'est pas « le prix » : son motif est le sien.
-  if (g.reference.type === 'mouvement' && declare.size === 0 && x.produits !== null && ecrit.size > 0
-    && [...ecrit.keys()].every((c) => c === x.produits) && !x.prixAcceptes.has(g.reference.id)) {
-    return x.prixAuDela.has(g.reference.id) ? 'prix_de_cession_au_dela' : 'prix_de_cession_encaisse'
+  // Toutes sources (CONC-SORTIE-Q3) : un mouvement, une recette de caisse ou une pièce de vente, avant leurs motifs à eux.
+  const typeDuPrix = typeDeSourceDuPrix(g.reference.type)
+  if (typeDuPrix !== null && declare.size === 0 && x.produits !== null && ecrit.size > 0
+    && [...ecrit.keys()].every((c) => c === x.produits) && !x.prixAcceptes.has(`${typeDuPrix}:${g.reference.id}`)) {
+    return x.prixAuDela.has(`${typeDuPrix}:${g.reference.id}`) ? 'prix_de_cession_au_dela' : 'prix_de_cession_encaisse'
   }
   // UNE RECETTE DE CAISSE, avant les motifs d'une pièce : son écriture ne se régénère pas, elle s'écrit avec l'opération.
   // Écrite et sans poste dans la 2035 : c'est la catégorie qui se règle, comme pour un mouvement. Sinon, à reprendre.
@@ -950,7 +967,7 @@ export function phraseDeLEcart(e: EcartDeSource): string {
     case 'dotation_apres_la_sortie':
       return `Une dotation du 31 décembre de ce bien (${formatMoney(Math.abs(e.ecritures))}), que la 2035 ne compte plus : il est sorti du registre, l’écriture de la sortie porte la dotation de son année jusqu’à la veille, et aucune ne court après. À retirer.`
     case 'prix_de_cession_encaisse':
-      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). Il ne se range en « prix de cession encaissé » que dans la limite des prix des cessions et des mises au rebut de l’exercice et du reste non encaissé de ceux des autres exercices, et aucun ne reste — une sortie qui manque au registre : il retient la validation, comme une catégorie sans poste.`
+      return `Le prix d’une cession encaissé ${parQuoi(e)} (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) : la 2035 ne le compte pas en recette, il est dans la plus ou moins-value de la sortie (CB ou CK). Il ne se range en « prix de cession encaissé » que dans la limite des prix des cessions et des mises au rebut de l’exercice et du reste non encaissé de ceux des autres exercices, et aucun ne reste — une sortie qui manque au registre : il retient la validation, comme une catégorie sans poste.`
     case 'prix_de_cession_au_dela': {
       const p = e.prixDeCession
       // CONC-SORTIE-Q2 : la limite ajoute les prix d'autres exercices pas encore encaissés ; sans eux, la phrase d'hier.
@@ -958,9 +975,9 @@ export function phraseDeLEcart(e: EcartDeSource): string {
         + (p.reste === undefined ? '' : ` et ${formatMoney(p.reste)} de prix d’autres exercices pas encore encaissés`)
       const limite = p === undefined ? 0 : Math.round(p.totalDesPrix * 100) + Math.round((p.reste ?? 0) * 100)
       const ecart = p === undefined ? '' : p.encaisse < 0
-        ? ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font un net de ${formatMoney(p.encaisse)} pour ${pour}.`
-        : ` Les mouvements classés au ${e.comptesEcritures.join(', ')} sans poste font ${formatMoney(p.encaisse)} pour ${pour} : ${formatMoney((Math.round(p.encaisse * 100) - limite) / 100)} de trop.`
-      return `Le prix d’une cession encaissé au relevé (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) ne se range en « prix de cession encaissé » que dans la limite des prix des cessions de l’exercice.${ecart} Tant que le registre ou le classement n’est pas corrigé — le prix d’une sortie qui manque, ou un crédit qui n’est pas un prix de cession —, il retient la validation, comme une catégorie sans poste.`
+        ? ` Les ${lesSources(e)} classés au ${e.comptesEcritures.join(', ')} sans poste font un net de ${formatMoney(p.encaisse)} pour ${pour}.`
+        : ` Les ${lesSources(e)} classés au ${e.comptesEcritures.join(', ')} sans poste font ${formatMoney(p.encaisse)} pour ${pour} : ${formatMoney((Math.round(p.encaisse * 100) - limite) / 100)} de trop.`
+      return `Le prix d’une cession encaissé ${parQuoi(e)} (${formatMoney(Math.abs(e.ecritures))} au ${e.comptesEcritures.join(', ')}) ne se range en « prix de cession encaissé » que dans la limite des prix des cessions de l’exercice.${ecart} Tant que le registre ou le classement n’est pas corrigé — le prix d’une sortie qui manque, ou ${lesSources(e) === 'mouvements' ? 'un crédit' : 'un encaissement'} qui n’est pas un prix de cession —, il retient la validation, comme une catégorie sans poste.`
     }
     case 'prix_de_cession_en_recette':
       return `Le prix d’une cession, écrit au ${comptes(e.comptesDeclaration)}, compte en recette dans la 2035 (${formatMoney(Math.abs(e.declaration))}) alors qu’il est déjà dans la plus ou moins-value de la sortie (CB ou CK) : deux fois. Sa catégorie ne doit pas porter de poste de recette.`
@@ -1017,7 +1034,12 @@ export function ouAgir(e: EcartDeSource): string {
   if (e.motif === 'sortie_a_ecrire' || e.motif === 'sortie_a_reecrire' || e.motif === 'sortie_refusee' || e.motif === 'dotation_apres_la_sortie') {
     return 'Immobilisations'
   }
-  if (e.motif === 'prix_de_cession_encaisse' || e.motif === 'prix_de_cession_au_dela' || e.motif === 'prix_de_cession_en_recette') return 'Banque'
+  // CONC-SORTIE-Q3 : une recette de caisse se classe dans la Caisse, une pièce de vente dans sa fiche.
+  if (e.motif === 'prix_de_cession_encaisse' || e.motif === 'prix_de_cession_au_dela' || e.motif === 'prix_de_cession_en_recette') {
+    if (e.reference.type === 'caisse') return 'Caisse'
+    if (e.reference.type === 'piece') return 'Justificatifs — fiche de la pièce'
+    return 'Banque'
+  }
   if (e.motif === 'ecriture_libre_hors_2035' || e.reference.type === 'libre') return 'Écritures — Écritures de l’expert-comptable'
   switch (e.source?.type ?? e.reference.type) {
     case 'piece':
@@ -1064,4 +1086,17 @@ export function comptesPartagesEntreCases(declaration: Declaration2035): CompteP
       cases: [...cases.entries()].map(([code, postes]) => ({ code, postes: [...postes].sort() })).sort((a, b) => a.code.localeCompare(b.code)),
     }))
     .sort((a, b) => a.compte.localeCompare(b.compte))
+}
+
+// Les références d'une écriture qui peuvent porter le prix d'une cession (CONC-SORTIE-Q3), ou nul.
+function typeDeSourceDuPrix(type: string): 'mouvement' | 'caisse' | 'piece' | null {
+  return type === 'mouvement' || type === 'caisse' || type === 'piece' ? type : null
+}
+
+// Par où le prix est entré, et ce que le classement additionne (CONC-SORTIE-Q3) ; un mouvement, les mots d'hier.
+function parQuoi(e: Pick<EcartDeSource, 'reference'>): string {
+  return e.reference.type === 'caisse' ? 'en espèces' : e.reference.type === 'piece' ? 'par une pièce de vente' : 'au relevé'
+}
+function lesSources(e: Pick<EcartDeSource, 'reference' | 'prixDeCession'>): string {
+  return e.reference.type === 'mouvement' && e.prixDeCession?.autresSources !== true ? 'mouvements' : 'encaissements (relevé, caisse et pièces de vente)'
 }

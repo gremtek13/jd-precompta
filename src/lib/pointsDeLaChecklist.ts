@@ -34,7 +34,8 @@ import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { partsDuReleve } from './partsDuReleve'
 import {
   DANS_BANQUE_LES_RAPPROCHES, MESSAGE_DES_PRIX_DE_CESSION_AU_DELA, detailDuPrixDeCessionAuDela, detailDuPrixDeCessionEncaisse,
-  prixDeCessionDuDossier, sourcesHorsDuPrixDeCession,
+  prixDeCessionDuDossier, sourcesHorsDuPrixDeCession, piecesDuPrixDeCession, gabaritDesPrixDeCession, nombreDeSourcesDuPrix,
+  datesDesSourcesDuPrix,
 } from './prixDeCessionEncaisse'
 import {
   detailDesSortiesAReprendre, exonerationsNonRetenuesDuDossier, MESSAGE_DES_EXONERATIONS_NON_RETENUES, MESSAGE_DES_SORTIES_A_REPRENDRE,
@@ -117,7 +118,7 @@ import {
   AUCUNE_PIECE_CITEE, exemplairesDesSources, horsDesExemplairesDesSources, marquerLesPiecesCitees, resteRegleParSaReprise,
   type FacturesSources,
 } from './facturesSources'
-import { recettesVivantes, type CaisseLue } from './recettesDeCaisse'
+import { recetteDeCaisse, recettesVivantes, type CaisseLue } from './recettesDeCaisse'
 import {
   LIBELLE_DU_POINT_DAS2, beneficiairesADeclarerAvantLaDateLimite, calculerEtatDas2, detailDuPointDas2,
 } from './etatDas2'
@@ -683,14 +684,22 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // des ventilations lues en entier, le classement de chaque exercice, par le calcul même de la 2035. Les mouvements qu'il couvre —
   // accepté ou au-delà — ne disent pas leur catégorie « sans poste » : elle n'en a pas par construction, et « Compléter le poste
   // 2035 » compterait le prix deux fois ; ils ont leurs points à eux, plus bas. Sans classement, la liste d'hier.
-  const classementsDuPrix = modele.mode === 'tresorerie' && d.sorties !== null && !ventilationsPartielles
-    ? prixDeCessionDuDossier(partsDuReleve(lignes, categories, ventilations, assujettiTva), d.sorties, modele.plan.produits_des_cessions ?? null, [])
+  // Toutes sources (CONC-SORTIE-Q3) : les recettes de caisse et les pièces de vente au compte des prix s'y additionnent, par le
+  // calcul même de la 2035 ; sur une caisse lue en partie, ou des paiements de la caisse inconnus, aucun classement.
+  const compteDesPrix = modele.plan.produits_des_cessions ?? null
+  const caisseJugeable = caisseDuDossier.etat === 'lue' || caisseDuDossier.etat === 'absente'
+  const classementsDuPrix = modele.mode === 'tresorerie' && d.sorties !== null && !ventilationsPartielles && caisseJugeable && !paiementsDeLaCaisseInconnus
+    ? prixDeCessionDuDossier(partsDuReleve(lignes, categories, ventilations, assujettiTva), d.sorties, compteDesPrix, [], {
+      recettesDeCaisse: recettesDeLaCaisse.map((o) => recetteDeCaisse(o, categories, assujettiTva)),
+      pieces: piecesDuPrixDeCession(validesQuiComptent.filter((p) => !pieceIdsImmobilisees.has(p.id)), categories, paiements, assujettiTva,
+        compteDesPrix, (p) => resteRegleParSaReprise(p, piecesCitees, modele.mode)),
+    })
     : []
   const prixDeCessionOuverts = classementsDuPrix.filter((c) => !anneesValidees.includes(c.annee))
   const prixAcceptes = prixDeCessionOuverts.filter((c) => c.etat === 'acceptes')
   const prixAuDela = prixDeCessionOuverts.filter((c) => c.etat === 'au_dela')
-  const horsDuPrix = sourcesHorsDuPrixDeCession(classementsDuPrix, lignes, ventilations, categories)
-  const catSansPoste = categoriesSansPoste(categories, validesQuiComptent, [...horsDuPrix.lignes, ...horsDuPrix.ventilations, ...recettesDeLaCaisse], pieceIdsImmobilisees)
+  const horsDuPrix = sourcesHorsDuPrixDeCession(classementsDuPrix, lignes, ventilations, categories, validesQuiComptent, recettesDeLaCaisse)
+  const catSansPoste = categoriesSansPoste(categories, horsDuPrix.pieces, [...horsDuPrix.lignes, ...horsDuPrix.ventilations, ...horsDuPrix.operationsDeCaisse], pieceIdsImmobilisees)
   // UN COMPTE, UN SEUL POSTE DE LA 2035 (conception 58, § 1.3 ; lib/unCompteUnPoste.ts) : le logiciel de l'expert-comptable range
   // chaque COMPTE sur une ligne de la 2035. Un compte qui en alimente deux dans un même exercice ne redonnerait pas notre 2035.
   // Les opérations de la caisse lue en entier seulement ; lue en partie, leurs lignes n'apportent aucun poste. Un exercice validé
@@ -1292,16 +1301,16 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // validation le retient sous `exclusions-2035`.
     {
       id: 'prix-de-cession-encaisses',
-      label: 'mouvement[s] du relevé rangé[s] en « prix de cession encaissé » — ni recette ni exclusion de la 2035, la plus ou moins-value de la sortie [le|les] porte (CB ou CK)',
-      action: 'Voir ces mouvements', nb: prixAcceptes.reduce((t, c) => t + c.parts.length, 0), cible: 'banque',
-      exercice: exerciceDesDates(prixAcceptes.flatMap((c) => c.parts.map((p) => p.ligne.date))),
+      label: gabaritDesPrixDeCession(prixAcceptes, 'mouvement[s] du relevé rangé[s] en « prix de cession encaissé » — ni recette ni exclusion de la 2035, la plus ou moins-value de la sortie [le|les] porte (CB ou CK)'),
+      action: 'Voir ces mouvements', nb: prixAcceptes.reduce((t, c) => t + nombreDeSourcesDuPrix(c), 0), cible: 'banque',
+      exercice: exerciceDesDates(prixAcceptes.flatMap(datesDesSourcesDuPrix)),
       detail: prixAcceptes.length === 0 ? undefined : [...prixAcceptes.map(detailDuPrixDeCessionEncaisse), DANS_BANQUE_LES_RAPPROCHES].join(' '),
       severite: 'attention',
     },
     {
-      id: 'prix-de-cession-au-dela', label: MESSAGE_DES_PRIX_DE_CESSION_AU_DELA, action: 'Revoir le registre ou le classement',
-      nb: prixAuDela.reduce((t, c) => t + c.parts.length, 0), cible: 'banque',
-      exercice: exerciceDesDates(prixAuDela.flatMap((c) => c.parts.map((p) => p.ligne.date))),
+      id: 'prix-de-cession-au-dela', label: gabaritDesPrixDeCession(prixAuDela, MESSAGE_DES_PRIX_DE_CESSION_AU_DELA), action: 'Revoir le registre ou le classement',
+      nb: prixAuDela.reduce((t, c) => t + nombreDeSourcesDuPrix(c), 0), cible: 'banque',
+      exercice: exerciceDesDates(prixAuDela.flatMap(datesDesSourcesDuPrix)),
       detail: prixAuDela.length === 0 ? undefined : [...prixAuDela.map(detailDuPrixDeCessionAuDela), DANS_BANQUE_LES_RAPPROCHES].join(' '),
       severite: 'erreur',
     },

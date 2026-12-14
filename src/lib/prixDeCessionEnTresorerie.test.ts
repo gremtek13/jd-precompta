@@ -19,13 +19,14 @@ import { partsDuReleve } from './partsDuReleve'
 import { PLAN_PAR_DEFAUT, type PlanComptable } from './planComptable'
 import { prealablesDeValidation, type DonneesDeValidation } from './prealablesValidation'
 import { paiementsDesPieces } from './rattachement'
-import { CAISSE_ABSENTE } from './recettesDeCaisse'
+import { CAISSE_ABSENTE, recetteDeCaisse, type RecettesDeCaisse } from './recettesDeCaisse'
 import { sortieAJugerDeLaLigne, type SortiesDuRegistre } from './sortieDImmobilisation'
 import type { SortieEnBase } from './sortieDImmobilisationEnBase'
 import { CONDITIONS_DES_SORTIES_SANS_OBJET } from './sortiesDeLaValidation'
 import type { ANouveau, Categorie, ControleReleveBancaire, EcritureBrouillon, Immobilisation, LigneBancaire, NatureImmobilisation } from './types'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 import { A_NOUVEAU_NON_VALIDE, NON_VALIDEE } from '../test/ecritures'
+import { piece as pieceFictive } from '../test/compositionsAuPlan'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../test/modeles'
 import { SANS_FACTURE_SOURCE, ventesFactureesVides } from '../test/ventesFacturees'
 
@@ -187,7 +188,7 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     // La sortie se dit à part (sa valeur nette au 657), le prix aussi (au 757) : les deux font l'écart des totaux, 1 200 − 583,33.
     expect(effetDesSortiesDitesAPart(r.concordance)).toEqual({ sorties: 1, resultat: -583.33 })
     expect(effetDesPrixDitsAPart(r.concordance)).toEqual({ mouvements: 1, resultat: PRIX / 100 })
-    expect(r.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.date, p.effet])).toEqual([['l-prix', '2026-06-10', PRIX / 100]])
+    expect(r.concordance.prixDitsAPart?.map((p) => [p.type, p.id, p.date, p.effet])).toEqual([['mouvement', 'l-prix', '2026-06-10', PRIX / 100]])
     expect(r.concordance.prixDitsAPart?.[0].libelle).not.toMatch(/ACHETEUR/)
     expect(r.concordance.ecarts).toEqual([])
     expect(r.concordance.concorde).toBe(true)
@@ -207,7 +208,7 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
   it('le prix encaissé en deux crédits : rangés à part ensemble, chacun sous son mouvement', () => {
     const r = dossier([credit({ categorie_id: 'c-prix', montant: 700 }), credit({ id: 'l-prix-2', date: '2026-07-10', categorie_id: 'c-prix', montant: 500 })], '757000')
     expect(r.concordance.ecarts).toEqual([])
-    expect(r.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.effet])).toEqual([['l-prix', 700], ['l-prix-2', 500]])
+    expect(r.concordance.prixDitsAPart?.map((p) => [p.type, p.id, p.effet])).toEqual([['mouvement', 'l-prix', 700], ['mouvement', 'l-prix-2', 500]])
     expect([r.cases.get('AA'), r.cases.get('CB'), r.cases.get('CP')]).toEqual([0, PLUS_VALUE / 100, RESULTAT_JUSTE])
     expect(bloquants(r.etat)).toEqual([])
     expect(avertissements(r.etat).map((a) => [a[0], a[1]])).toEqual([['prix-de-cession-encaisses', 2]])
@@ -251,7 +252,7 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     const c = en2027.declaration.prixDeCessionEncaisses
     expect(c && [c.etat, c.encaisseCentimes, c.totalDesPrixCentimes, c.resteDesAutresExercicesCentimes, c.limiteCentimes]).toEqual(['acceptes', PRIX, 0, PRIX, PRIX])
     expect(en2027.declaration.exclusions.mouvementsSansPoste).toEqual([])
-    expect(en2027.concordance.prixDitsAPart?.map((p) => [p.ligneId, p.effet])).toEqual([['l-prix-2027', PRIX / 100]])
+    expect(en2027.concordance.prixDitsAPart?.map((p) => [p.type, p.id, p.effet])).toEqual([['mouvement', 'l-prix-2027', PRIX / 100]])
     expect(en2027.concordance.ecarts.filter((e) => e.reference.id === 'l-prix-2027')).toEqual([])
   })
 
@@ -300,5 +301,63 @@ describe('le prix de cession encaissé au relevé, en trésorerie (conception 63
     expect(r.concordance.ecarts).toEqual([])
     expect(effetDesSortiesDitesAPart(r.concordance)).toEqual({ sorties: 1, resultat: -583.33 })
     expect(bloquants(r.etat)).toEqual([])
+  })
+})
+
+// CONC-SORTIE-Q3 (A), réponse du cabinet du 14/12/2026 : le prix entre aussi en espèces (une recette de caisse au 757 sans poste) ou
+// par une pièce de vente (sa catégorie au 757 sans poste), réglée par un crédit du relevé. Même classement, même limite, toutes les
+// sources additionnées : la 2035 ne les compte ni en recette ni en exclusion, la concordance les range à part.
+describe('le prix de cession encaissé par la caisse et par une pièce de vente (CONC-SORTIE-Q3)', () => {
+  const VENTE = pieceFictive({ id: 'p-prix', dossier_id: 'd1', type_piece: 'vente', categorie_id: 'c-prix', date_piece: '2026-06-05',
+    montant_ht: 400, montant_tva: 0, montant_ttc: 400, tiers: 'Acheteur' })
+  /** 400 € par la pièce de vente (son crédit du 10/06), le reste en espèces le 12/06 ; leurs écritures comme la base les garde. */
+  function calculsToutesSources(especes: number) {
+    const paiement = credit({ id: 'l-vente', piece_id: 'p-prix', montant: 400 })
+    const caisse: RecettesDeCaisse = {
+      etat: 'lue', dossierId: 'd1', recettes: [recetteDeCaisse({ id: 'o-prix', date: '2026-06-12', montant: especes, categorie_id: 'c-prix', taux_tva: null }, CATEGORIES, false)],
+    }
+    const ecritures = [
+      ...ecritureEcriteDeLaSortie(),
+      ligne({ piece_id: 'p-prix', ligne_bancaire_id: 'l-vente', date: '2026-06-10', compte: '757000', sens: 'credit', montant: 400 }),
+      ligne({ piece_id: 'p-prix', ligne_bancaire_id: 'l-vente', date: '2026-06-10', compte: '512000', sens: 'debit', montant: 400 }),
+      ligne({ operation_caisse_id: 'o-prix', date: '2026-06-12', compte: '757000', sens: 'credit', montant: especes }),
+      ligne({ operation_caisse_id: 'o-prix', date: '2026-06-12', compte: '530000', sens: 'debit', montant: especes }),
+    ]
+    const declaration = calculerDeclaration2035(
+      2026, [VENTE], CATEGORIES, [ORDINATEUR], [], [], false, paiementsDesPieces([paiement], [], [], []), partsDuReleve([paiement], CATEGORIES, [], false), [], PLAN,
+      ventesFactureesVides('d1'), { etat: 'sans_bascule' }, caisse, ECRITURES_LIBRES_ABSENTES, SORTIES, VEHICULES_AU_REEL_ABSENTS,
+    )
+    const concordance = concordance2035(
+      declaration, ecritures, { piecesValidees: new Set(['p-prix']), piecesImmobilisees: new Set(), mouvementsDesVentesFacturees: new Set() },
+      OUVERTURE, sortiesDeLaConcordance(SORTIES, [ORDINATEUR], PLAN),
+    )
+    return { declaration, concordance, cases: valeursDesCases(declaration, []).valeurs }
+  }
+
+  it('400 € par la pièce et 800 € en espèces pour un prix de 1 200 € : ni recette ni exclusion, rangés à part, aucun écart', () => {
+    const r = calculsToutesSources(800)
+    const c = r.declaration.prixDeCessionEncaisses!
+    expect([c.etat, c.encaisseCentimes, c.totalDesPrixCentimes, c.parts.length, c.recettesDeCaisse.length, c.pieces.length]).toEqual(['acceptes', PRIX, PRIX, 0, 1, 1])
+    expect([r.cases.get('AA'), r.cases.get('CB'), r.cases.get('CP')]).toEqual([0, PLUS_VALUE / 100, RESULTAT_JUSTE])
+    expect(r.declaration.exclusions.sansPoste).toEqual([])
+    expect(r.declaration.exclusions.recettesDeCaisseSansPoste).toEqual([])
+    expect(r.concordance.prixDitsAPart?.map((p) => [p.type, p.id, p.effet])).toEqual([['piece', 'p-prix', 400], ['caisse', 'o-prix', 800]])
+    expect(effetDesPrixDitsAPart(r.concordance)).toEqual({ mouvements: 2, resultat: PRIX / 100 })
+    expect(r.concordance.ecarts).toEqual([])
+    expect(r.concordance.concorde).toBe(true)
+  })
+
+  it('900 € en espèces : 100 € de trop — la pièce et la recette restent sans poste, chacune un écart nommé à corriger où elle se reprend', () => {
+    const r = calculsToutesSources(900)
+    const c = r.declaration.prixDeCessionEncaisses!
+    expect([c.etat, c.encaisseCentimes, c.limiteCentimes]).toEqual(['au_dela', 130000, PRIX])
+    expect(r.declaration.exclusions.sansPoste.map((p) => p.id)).toEqual(['p-prix'])
+    expect(r.declaration.exclusions.recettesDeCaisseSansPoste.map((x) => x.operationId)).toEqual(['o-prix'])
+    expect(r.concordance.prixDitsAPart).toBeUndefined()
+    const ecarts = r.concordance.ecarts.map((e) => [e.reference.type, e.motif, ouAgir(e)]).sort()
+    expect(ecarts).toEqual([['caisse', 'prix_de_cession_au_dela', 'Caisse'], ['piece', 'prix_de_cession_au_dela', 'Justificatifs — fiche de la pièce']])
+    const caisse = r.concordance.ecarts.find((e) => e.reference.type === 'caisse')!
+    expect(phraseDeLEcart(caisse)).toMatch(/^Le prix d’une cession encaissé en espèces \(900,00.€ au 757000\)/)
+    expect(phraseDeLEcart(caisse)).toMatch(/Les encaissements \(relevé, caisse et pièces de vente\) classés au 757000 sans poste font 1.300,00.€ pour 1.200,00.€ .*: 100,00.€ de trop\..* ou un encaissement qui n’est pas un prix de cession/)
   })
 })
