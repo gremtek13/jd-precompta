@@ -1,7 +1,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
+import { CONSIGNE_DU_PREMIER_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import SuperAdminPage from './SuperAdminPage'
 
 // « NOUVEAU CABINET » NE SE PROTÉGEAIT QUE PAR UN ÉTAT (09/10/2026).
@@ -205,7 +205,9 @@ describe('SuperAdminPage — la règle des mots de passe du projet', () => {
     await ouvrir('')
     const champ = screen.getByLabelText<HTMLInputElement>('Mot de passe')
     const regle = screen.getByText(REGLE_DU_MOT_DE_PASSE)
-    expect(champ.getAttribute('aria-describedby')).toBe(regle.id)
+    // CABNEUF-Q2 (A) : la consigne à remettre avec le mot de passe, dite sous le champ.
+    const consigne = screen.getByText(CONSIGNE_DU_PREMIER_MOT_DE_PASSE)
+    expect(champ.getAttribute('aria-describedby')).toBe(`${regle.id} ${consigne.id}`)
     expect(champ.autocomplete).toBe('new-password')
     expect(champ.minLength).toBe(10)
   })

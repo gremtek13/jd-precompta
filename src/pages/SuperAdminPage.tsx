@@ -10,7 +10,9 @@ import { extraireErreurFonction, MOTS_DES_REFUS_DES_FONCTIONS } from '../lib/inv
 import { lireTout } from '../lib/lectureComplete'
 import { formatDate } from '../lib/format'
 import { messageErreur } from '../lib/messageErreur'
-import { LONGUEUR_MINIMALE_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, refusDeLaRegle } from '../lib/recuperationMotDePasse'
+import {
+  CONSIGNE_DU_PREMIER_MOT_DE_PASSE, LONGUEUR_MINIMALE_MOT_DE_PASSE, REGLE_DU_MOT_DE_PASSE, refusDeLaRegle,
+} from '../lib/recuperationMotDePasse'
 import BandeauLecturePartielle from '../components/BandeauLecturePartielle'
 import { OPTIONS_DES_CABINETS_PREVUES } from '../lib/modulesDuCabinet'
 import OptionsDesCabinets from './OptionsDesCabinets'
@@ -570,9 +572,11 @@ export default function SuperAdminPage() {
                     passe neuf : il n'y propose aucun de ceux qu'il a enregistrés. */}
                 <input
                   id="cab-password" type="text" required minLength={LONGUEUR_MINIMALE_MOT_DE_PASSE} autoComplete="new-password"
-                  aria-describedby="cab-password-regle" value={password} onChange={(e) => setPassword(e.target.value)}
+                  aria-describedby="cab-password-regle cab-password-consigne" value={password} onChange={(e) => setPassword(e.target.value)}
                 />
                 <span className="muted" id="cab-password-regle">{REGLE_DU_MOT_DE_PASSE}</span>
+                {/* CABNEUF-Q2 (A) : la consigne qui accompagne le mot de passe remis. */}
+                <span className="muted" id="cab-password-consigne">{CONSIGNE_DU_PREMIER_MOT_DE_PASSE}</span>
               </div>
               {erreur && <p className="error-text">{erreur}</p>}
               <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
