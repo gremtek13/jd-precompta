@@ -113,9 +113,12 @@ begin
         $q$select coalesce(string_agg(conname || ' ' || pg_get_constraintdef(oid), ' | ' order by conname), 'aucune') from pg_constraint
             where conrelid = 'public.emails_envoyes'::regclass and contype = 'f' and confrelid = 'public.devis'::regclass$q$,
         'OK', 'emails_envoyes_devis_id_fkey FOREIGN KEY (devis_id) REFERENCES devis(id) ON DELETE SET NULL', null),
+      -- La contrainte que pose la préparée 51 (`emails_envoyes_issue_inconnue_sans_resend`) se juge dans
+      -- envoisReservesEtIssueInconnue.sql : écartée ici par son nom, le contrôle reste juste avant comme après elle.
       ('3', 'valeur', 'un devis cité, seulement par l''envoi d''un devis — une ligne « devis » sans devis reste admise', 'proprietaire', null,
         $q$select coalesce(string_agg(conname || ' ' || pg_get_constraintdef(oid), ' | ' order by conname), 'aucune') from pg_constraint
-            where conrelid = 'public.emails_envoyes'::regclass and contype = 'c' and conname <> 'emails_envoyes_type_check'$q$,
+            where conrelid = 'public.emails_envoyes'::regclass and contype = 'c'
+              and conname not in ('emails_envoyes_type_check', 'emails_envoyes_issue_inconnue_sans_resend')$q$,
         'OK', 'emails_envoyes_un_devis_sur_un_envoi_de_devis CHECK (((devis_id IS NULL) OR (type = ''devis''::text)))', null),
       ('4', 'valeur', 'l''index de la clé', 'proprietaire', null,
         $q$select coalesce(string_agg(indexdef, ' | ' order by indexname), 'aucun') from pg_indexes

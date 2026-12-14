@@ -47,7 +47,7 @@ const CLIENT_AU_PLAFOND = scenario('client « Ventes » : le 30e e-mail du jour 
 const CABINET = scenario('le cabinet n’est pas plafonné : trente e-mails déjà partis, le sien part, sans même les compter')
 const RESEND_EN_ERREUR = scenario('Resend en erreur interne (500) : 502 qui dit l’issue inconnue, rien de journalisé')
 const RESEND_QUI_LEVE = scenario('le client Resend qui lève : 502 en JSON qui dit l’issue inconnue, jamais un 500 brut, rien de journalisé')
-const RESEND_REFUSE = scenario('Resend refuse (422) : 502 « Échec de l’envoi », l’e-mail n’est pas parti, rien de journalisé')
+const RESEND_REFUSE = scenario('Resend refuse (422) : 502 « Échec de l’envoi » en français, le code seul, jamais le texte de Resend ; l’e-mail n’est pas parti, rien de journalisé (EDGE-TIERS)')
 const RELANCE_DE_DEMANDE = scenario(`${RELANCE_DEMANDE_AU_PLAFOND} : vingt-neuf e-mails déjà partis, la trentième part et s’inscrit`)
 const D = ID.dossier
 
@@ -103,7 +103,7 @@ describe('baissée (servie) : la fonction d’hier', () => {
   it('aucun appel des deux fonctions SQL, ni sur un envoi, ni sur une issue inconnue', async () => {
     for (const s of [CLIENT_AU_PLAFOND, CABINET, RESEND_EN_ERREUR, RESEND_REFUSE]) {
       const { monde } = await jouerScenario(SEND, s, contexte, { source: servie() })
-      expect(monde.journal.filter((e) => e.genre === 'rpc' && Object.values(FONCTIONS_DES_ENVOIS).includes(e.nom)), s.nom).toEqual([])
+      expect(monde.journal.filter((e) => e.genre === 'rpc' && (Object.values(FONCTIONS_DES_ENVOIS) as readonly string[]).includes(e.nom)), s.nom).toEqual([])
       expect(monde.envoisDuJour, s.nom).toEqual({})
     }
   })
