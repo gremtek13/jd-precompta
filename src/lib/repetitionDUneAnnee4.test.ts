@@ -138,7 +138,7 @@ function lesLots(a: AnneeTiree, k: Composition, e: EtatDuReleve, regles: readonl
   const validees = pieces.filter((p) => p.statut === 'validee')
   const auto = planRapprochementAutomatique(
     lignes.filter((l) => l.statut === 'non_rapprochee'), horsDesNotesDeLExploitant(validees, MODELE.mode), cotisations,
-    { pieces: piecesRapprochees, cotisations: cotisationsRapprochees }, horsEtCandidats, facturesSources,
+    { pieces: piecesRapprochees, cotisations: cotisationsRapprochees }, horsEtCandidats, facturesSources, [],
   )
   const analyse = analyserAppariements(horsDesNotesDeLExploitant(pieces, MODELE.mode).filter((p) => !piecesRapprochees.has(p.id)), lignes, facturesSources)
   const certains = lotDesCertains(analyse.certains.filter((x) => x.piece.statut !== 'validee'), horsEtCandidats, new Map())

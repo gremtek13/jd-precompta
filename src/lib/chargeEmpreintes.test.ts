@@ -310,10 +310,10 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
     candidatsPieces: empreinte(libres.map((l) => candidatsPieces(l, a.pieces, piecesPayees(paiements), ventes.sources).map((p) => p.id))),
     planAutomatique: empreinte(planRapprochementAutomatique(libres, a.pieces, a.cotisations, {
       pieces: piecesPayees(paiements), cotisations: new Set(a.lignes.map((l) => l.cotisation_id).filter((id): id is string => id != null)),
-    }, new Map([[libres[3].id, 'réservé']]), ventes.sources)),
+    }, new Map([[libres[3].id, 'réservé']]), ventes.sources, [])),
     planAutomatiqueAuxBornes: empreinte([
-      planRapprochementAutomatique(libres.slice(0, 200), piecesAuxBornes, [], { pieces: new Set(), cotisations: new Set() }, new Map(), new Set()),
-      planRapprochementAutomatique(libres.slice(0, 200), piecesAuxBornes, [], { pieces: new Set(piecesAuxBornes.filter((_, i) => i % 5 === 0).map((p) => p.id)), cotisations: new Set() }, new Map(), new Set(), 0),
+      planRapprochementAutomatique(libres.slice(0, 200), piecesAuxBornes, [], { pieces: new Set(), cotisations: new Set() }, new Map(), new Set(), []),
+      planRapprochementAutomatique(libres.slice(0, 200), piecesAuxBornes, [], { pieces: new Set(piecesAuxBornes.filter((_, i) => i % 5 === 0).map((p) => p.id)), cotisations: new Set() }, new Map(), new Set(), [], 0),
       libres.slice(0, 200).map((l) => candidatsPieces(l, piecesAuxBornes, new Set(), new Set()).map((p) => p.id)),
     ]),
     prealables: empreinte(prealablesDeValidation({

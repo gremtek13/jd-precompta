@@ -128,7 +128,7 @@ describe('Relecture — « Tout rapprocher automatiquement » et le sens du mouv
     const plan = planRapprochementAutomatique(
       [ligne({ id: 'credit-patient', date: '2025-03-05', montant: 60, libelle: 'VIR M DUPONT' })],
       [piece({ id: 'achat', date_piece: '2025-03-03' })],
-      [], { pieces: new Set(), cotisations: new Set() }, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE,
+      [], { pieces: new Set(), cotisations: new Set() }, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [],
     )
     expect(plan.retenus).toEqual([])
   })
