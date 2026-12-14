@@ -591,12 +591,12 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
 - **En production le 14/12/2026 (316, 317, collées)** : la n° 45 `date_d_emission_exigee` (une facture ne se valide pas sans sa date
   d'émission, sans drapeau) puis la n° 44 `facture_deja_payee`, ses drapeaux baissés jusqu'à l'essai sur le bac à sable de Super PDP
   (MANQ2Q1-Q6) ; → « LA 45 ET LA 44 EN PRODUCTION (316, 317) ».
-- **Préparée le 14/12/2026, PAS appliquée** : la n° 47 `version_lue_des_articles_et_des_contacts` (VERSART-Q1 (A) : la base refuse un article
-  ou un client changé depuis sa lecture, `VERSION_LUE_DES_FICHES_PREVUE` baissé) → « SECOND LOT : LES EDGE FUNCTIONS ET LA PRÉPARÉE 47 ».
+- **En production le 14/12/2026 (320, par l'outil)** : la n° 47 `version_lue_des_articles_et_des_contacts` (VERSART-Q1 (A) : la base refuse un article
+  ou un client changé depuis sa lecture, `VERSION_LUE_DES_FICHES_PREVUE` levé, l'écran donne `version_lue` et relit sur le refus) → « LA 47 EN PRODUCTION (320) ».
 - **En production le 14/12/2026 (318, 319, par l'outil)** : la n° 49 `numero_de_la_facture_tu_au_client` (CAISSE-NUM : le refus de payer
   par la caisse l'exemplaire d'une facture source tait son numéro au client sans « Ventes ») et la n° 50 `remede_de_la_sortie_reportee`
   (SORTIE-MSG), `NUMERO_TU_AU_CLIENT_SANS_VENTES_PREVU` et `REMEDE_DE_LA_SORTIE_REPORTEE_PREVU` levés → « LA 49 ET LA 50 EN PRODUCTION (318, 319) ».
-- **Préparées le 14/12/2026, PAS appliquées, accordées par le cabinet, drapeaux baissés** (chaîne … 29, 47, 48, 51, 52, 53, 20) : 48
+- **Préparées le 14/12/2026, PAS appliquées, accordées par le cabinet, drapeaux baissés** (chaîne … 29, 48, 51, 52, 53, 20) : 48
   `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1, à coller ; renverse 23Q2Q2-Q1) ; 51 `envois_reserves_et_issue_inconnue` (les e-mails comptés avant de
   partir) ; 52 `adresse_de_reponse` (son champ à l'écran reste à écrire) ; 53 `pages_lues_a_la_reception` (10 000 pages par dossier et par
   jour ; `receive-email` avant `extract-piece`) ; les compteurs des 51 et 53 au plan de sauvegarde derrière leurs drapeaux
