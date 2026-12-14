@@ -1,6 +1,6 @@
 -- LA FACTURE DÉJÀ PAYÉE À SON ÉMISSION, ÉPROUVÉE EN BASE (MANQ2-Q1, 10/12/2026) — à rejouer par `execute_sql` après toute
 -- migration qui touche `factures_emises`, ses déclencheurs ou `enregistrer_facture`. La migration, préparée, pas appliquée :
--- supabase/preparees/20261210180000_facture_deja_payee.sql (n° 44 ; son retour : supabase/preparees/retour/) ; le module qui
+-- supabase/preparees/20261212090200_facture_deja_payee.sql (n° 44 ; son retour : supabase/preparees/retour/) ; le module qui
 -- redit ses refus : src/lib/factureDejaPayee.ts, confronté par src/lib/factureDejaPayee.test.ts ; la conception :
 -- docs/conceptions/69-facture-deja-payee.md ; le récit : HISTORIQUE.md, « 10/12/2026 — MANQ2-Q1 : LA FACTURE DÉJÀ PAYÉE, CONÇUE
 -- ET PRÉPARÉE (44) ».

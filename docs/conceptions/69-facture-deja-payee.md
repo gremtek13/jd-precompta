@@ -2,7 +2,7 @@
 
 Réponse du cabinet MANQ2-Q1 (A) : « une case cochée par celui qui valide, figée avec la facture ». Lot du 10/12/2026 : cette
 conception, le module pur (`src/lib/factureDejaPayee.ts`, ses tests), la migration PRÉPARÉE n° 44
-(`supabase/preparees/20261210180000_facture_deja_payee.sql`, son retour, son essai `supabase/essais/factureDejaPayee.sql`),
+(`supabase/preparees/20261212090200_facture_deja_payee.sql`, son retour, son essai `supabase/essais/factureDejaPayee.sql`),
 l'écran (le formulaire, l'aperçu, la copie en PDF) et la facture électronique (le bloc `factureCii` copié dans `superpdp-emit` et
 `plateforme-agreee`), le tout derrière `FACTURE_DEJA_PAYEE_PREVUE` BAISSÉ et, dans les deux fonctions,
 `FACTURE_DEJA_PAYEE_EN_BASE` à `false` (que `copiesFacturation.test.ts` lie au drapeau). Baissé : l'écran, l'en-tête envoyé et
