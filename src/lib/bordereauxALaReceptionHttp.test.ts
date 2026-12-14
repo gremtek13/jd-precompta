@@ -61,12 +61,31 @@ describe('la constante de receive-email', () => {
 
 describe('receive-email servie (constante levée) : le bordereau écarté avant tout dépôt', () => {
   it('chaque scénario de la constante levée est joué ci-dessous', () => {
-    expect(scenariosDesBordereauxLeves(pdf)).toHaveLength(9)
+    expect(scenariosDesBordereauxLeves(pdf)).toHaveLength(10)
   })
 
-  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8])('scénario %i', async (i) => {
+  it.each([0, 1, 2, 3, 4, 5, 6, 7, 8, 9])('scénario %i', async (i) => {
     const s = scenariosDesBordereauxLeves(pdf)[i]
     expect(await jugerScenario(contrat, s, contexte, servie()), s.nom).toEqual([])
+  })
+})
+
+// RECEP2-Q1a (C), 14/12/2026 : un PDF à ses octets se dépose sous son vrai type et passe en lecture, quel que soit son nom.
+describe('receive-email : le PDF renommé « .csv » (RECEP2-Q1a), les défauts plantés se voient', () => {
+  const scenario = (nom: string) => {
+    const s = scenariosDesBordereauxLeves(pdf).find((x) => x.nom.startsWith(nom))
+    if (!s) throw new Error(`scénario introuvable : ${nom}`)
+    return s
+  }
+  it.each([
+    ['le type du nom', '  return typeParSignature(debut) === "application/pdf" ? "application/pdf" : typeDUnePiece(nom, debut)\n', '  return typeDUnePiece(nom, debut)\n'],
+    ['la lecture décidée par le nom', '      const estCsv = type === "text/csv"\n', '      const estCsv = nomFichier.toLowerCase().endsWith(".csv")\n'],
+  ])('%s : les deux scénarios tombent', async (_q, avant, apres) => {
+    const mutee = muter(servie(), [[avant, apres]])
+    expect(mutee).not.toBe(servie())
+    for (const nom of ['un PDF illisible renommé « .csv »', 'un bordereau numérisé (illisible sans lecture) renommé « .csv »']) {
+      expect(await jugerScenario(contrat, scenario(nom), contexte, mutee), nom).not.toEqual([])
+    }
   })
 })
 

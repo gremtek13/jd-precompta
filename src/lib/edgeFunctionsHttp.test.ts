@@ -1552,6 +1552,17 @@ const DEFAUTS_PLANTES: DefautPlante[] = [
     remplacements: [['  console.log(`[receive-email] dossier ${dossier.id} : ${compteDesElementsIntegres(attachments ?? [])}`)\n', '']],
     scenario: 'un e-mail sans élément hors pièces jointes : le compte au journal dit zéro',
   },
+  // RECEP2-Q3 (A), 14/12/2026 : le dossier conservé qui reçoit encore (RECEP2-Q1a : bordereauxALaReceptionHttp.test.ts).
+  {
+    slug: 'receive-email', quoi: 'un dossier conservé qui reçoit encore',
+    remplacements: [['    conserve = conservation !== null\n', '    conserve = false\n']],
+    scenario: 'un dossier conservé (départ du client) : son adresse se traite comme inconnue — 200, rien de téléchargé, lu ni déposé (RECEP2-Q3)',
+  },
+  {
+    slug: 'receive-email', quoi: 'une conservation levée qui arrête encore',
+    remplacements: [['      .is("levee_le", null)\n', '']],
+    scenario: 'une conservation levée : la pièce jointe est lue, puis posée « à valider » comme avant (RECEP2-Q3)',
+  },
   {
     slug: 'receive-email', quoi: 'le compte écrit pour une adresse inconnue',
     remplacements: [[

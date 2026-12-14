@@ -291,6 +291,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'tva-impossible': 'depenses',
   'devise-non-convertie': 'depenses',
   'confiance-basse': 'depenses',
+  // Un PDF reçu par e-mail sans lecture automatique (RECEP2-Q1b (A)) : une pièce à valider, comme celle d'au-dessus.
+  'pdf-non-lus-recus-par-email': 'depenses',
   'mois-en-double': 'depenses',
   'doublon-texte': 'depenses',
   // Le même achat entré deux fois, probablement (D1 de la relecture du 04/11/2026) : la Vue d'ensemble et la validation.

@@ -108,7 +108,7 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
 
   it('receive-email s’en sert : le type décidé et la borne, avant le dépôt — et plus rien de l’ancien', () => {
     const horsBloc = FONCTION.replace(ORIGINE, '')
-    expect(horsBloc).toMatch(/const type = typeDUnePiece\(nomFichier, bytes\.subarray\(0, 16\)\)/)
+    expect(horsBloc).toMatch(/const type = typeDeLaPieceJointe\(nomFichier, bytes\.subarray\(0, 16\)\)/)
     expect(horsBloc).toMatch(/if \(type === null\) \{/)
     expect(horsBloc).toMatch(/if \(bytes\.byteLength > TAILLE_MAX_PIECE\) \{/)
     expect(horsBloc).toMatch(/\.upload\(path, new Blob\(\[bytes\], \{ type \}\)\)/)
@@ -120,7 +120,10 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
     }
     // Les deux jugements AVANT le dépôt.
     const depot = horsBloc.indexOf('.upload(path')
-    expect(horsBloc.indexOf('typeDUnePiece(nomFichier')).toBeLessThan(depot)
+    // RECEP2-Q1a (C) : par `typeDeLaPieceJointe`, hors du bloc, qui appelle la copie (un PDF à ses octets garde son vrai type).
+    expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeGreaterThan(-1)
+    expect(horsBloc.indexOf('typeDeLaPieceJointe(nomFichier')).toBeLessThan(depot)
+    expect(horsBloc).toMatch(/function typeDeLaPieceJointe\([^)]*\)[^{]*\{\n  return typeParSignature\(debut\) === "application\/pdf" \? "application\/pdf" : typeDUnePiece\(nom, debut\)\n\}/)
     expect(horsBloc.indexOf('> TAILLE_MAX_PIECE')).toBeLessThan(depot)
   })
 
@@ -135,8 +138,8 @@ describe('la copie du bloc bornesDesPieces dans receive-email', () => {
   })
 
   it('le garde du type déclaré mord : lu pour un dépôt, ou le compte tiré hors du journal, se voit', () => {
-    const pourLeDepot = FONCTION.replace('const type = typeDUnePiece(nomFichier, bytes.subarray(0, 16))',
-      'const type = fichier.content_type ?? typeDUnePiece(nomFichier, bytes.subarray(0, 16))')
+    const pourLeDepot = FONCTION.replace('const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))',
+      'const type = fichier.content_type ?? typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))')
     expect(pourLeDepot).not.toBe(FONCTION)
     expect(typeDeclareHorsDuCompte(pourLeDepot)).toEqual(['le type déclaré lu hors du compte'])
     const horsDuJournal = FONCTION.replace(APPEL_DU_COMPTE, 'const compte = compteDesElementsIntegres(attachments ?? [])')

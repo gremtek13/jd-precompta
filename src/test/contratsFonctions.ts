@@ -1621,6 +1621,53 @@ const RECEIVE_EMAIL: ContratFonction = {
         ],
       },
     },
+    // UN DOSSIER CONSERVÉ (RECEP2-Q3 (A), décision du cabinet du 14/12/2026) : son adresse se traite comme inconnue — rien de
+    // téléchargé, lu, déposé ni consigné, la ligne de l'adresse inconnue au journal ; une conservation levée n'arrête rien ; une
+    // lecture de la conservation refusée tombe du côté fermé, en 500 (Resend rejoue).
+    {
+      nom: 'un dossier conservé (départ du client) : son adresse se traite comme inconnue — 200, rien de téléchargé, lu ni déposé (RECEP2-Q3)',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.base.conservations_des_dossiers = [{ id: identifiantGenere(), dossier_id: D, dernier_exercice: 2026, jusqu_au: '2036-12-31', levee_le: null }]
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200, aucuneDepense: true,
+        verifier: (_r, m) => [
+          ...journalise(m, new RegExp(`^\\[receive-email\\] adresse de collecte inconnue : e-mail ${EMAIL_ID}, 1 destinataire\\(s\\), 1 fichier\\(s\\) joint\\(s\\)$`), 'la ligne de l’adresse inconnue'),
+          ...(lignes(m, 'pieces').length + lignes(m, 'documents_divers').length + lignes(m, 'pieces_jointes_ecartees').length === 0 ? [] : ['une ligne écrite pour un dossier conservé']),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 0 ? [] : ['extract-piece appelée pour un dossier conservé']),
+        ],
+      },
+    },
+    {
+      nom: 'une conservation levée : la pièce jointe est lue, puis posée « à valider » comme avant (RECEP2-Q3)',
+      preparer: (m, voisine) => {
+        boiteAuxLettres(m, voisine)
+        m.base.conservations_des_dossiers = [{ id: identifiantGenere(), dossier_id: D, dernier_exercice: 2026, jusqu_au: '2036-12-31', levee_le: '2027-01-15T10:00:00Z' }]
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 200,
+        depenses: [...deposeeApres('AWS textract DetectDocumentText', 'modèle'), 'écriture insert pieces', 'écriture upsert piece_textes_ocr'],
+        verifier: (_r, m) => (lignes(m, 'pieces').length === 1 ? [] : ['la pièce n’est pas posée']),
+      },
+    },
+    {
+      nom: 'la lecture de la conservation tombe : 500, rien de téléchargé, le journal n’en dit que le code (RECEP2-Q3)',
+      preparer: (m) => {
+        m.sensibles.push(OBJET, EXPEDITEUR)
+        m.pannes.push({ table: 'conservations_des_dossiers', operation: 'select', erreur: { code: '57014', message: messageQuiCite(m, 'canceling statement due to statement timeout') } })
+      },
+      requete: requeteWebhook(evenementRecu()),
+      attendu: {
+        statut: 500, refusEnFrancais: true, aucuneDepense: true,
+        verifier: (_r, m) => [
+          ...rienDeLEmailAuJournal(m),
+          ...journalise(m, /^\[receive-email\] lecture de la conservation du dossier refusée \(57014\)$/, 'la lecture refusée'),
+        ],
+      },
+    },
     {
       nom: 'une pièce jointe d’un format que le seau n’admet pas : écartée avant tout dépôt, journalisée sans son nom, consignée pour le cabinet',
       preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: DOCX }); m.sensibles.push(NOM_HORS_FORMAT) },
@@ -10239,20 +10286,40 @@ export function scenariosDesBordereauxLeves(pdf: PdfDesBordereaux): Scenario[] {
     },
     // CE QUI RESTE CONNU, ÉTABLI SANS ÊTRE CORRIGÉ (relecture adverse de receive-email, 12/12/2026 ; un choix du cabinet) : un PDF
     // dont le texte ne se lit pas (chiffré, filtre inconnu, numérisé sans couche de texte, au-delà des bornes) n'est reconnu que
-    // par la lecture d'extract-piece. Nommé « .csv », il n'y va jamais (un CSV n'est pas lu) ; au-delà du plafond des lectures du
-    // jour, il n'y va pas non plus : dans les deux cas il entre au stockage sans que rien n'ait cherché la forme d'un bordereau.
+    // par la lecture d'extract-piece. Au-delà du plafond des lectures du jour, il n'y va pas : il entre au stockage sans que rien
+    // n'ait cherché la forme d'un bordereau (RECEP2-Q1b (A) : une attention de la Vue d'ensemble le dit au cabinet). Nommé
+    // « .csv », il se dépose depuis RECEP2-Q1a (C) sous son vrai type, et passe en lecture.
     {
-      nom: 'ÉTABLI : un PDF illisible renommé « .csv » entre au dossier en relevé bancaire, au type text/csv, sans aucune lecture',
+      nom: 'un PDF illisible renommé « .csv » : déposé sous son vrai type, lu par extract-piece, jamais en relevé bancaire (RECEP2-Q1a)',
       preparer: (m, voisine) => boiteAuxLettres(m, voisine, { octets: pdf.illisible }),
       requete: requeteWebhook(evenementRecu({ fichier: { nom: 'releve-0.csv', type: 'text/csv' } })),
       attendu: {
-        statut: 200,
-        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, 'stockage upload pieces', 'écriture insert documents_divers'],
+        statut: 200, depenses: deposeePdf('pj-0'),
         verifier: (_r, m) => [
           ...journalise(m, /^\[receive-email\] texte du PDF non lu \(sans-page\), pièce jointe déposée comme avant : pj-0$/, 'le PDF illisible'),
-          ...sansExtractPiece(m),
-          ...(lignes(m, 'documents_divers').map((d) => d.categorie).join() === 'releve_bancaire' ? [] : ['pas déposé en relevé bancaire']),
-          ...([...m.fichiers.keys()].every((c) => c.endsWith('.csv')) && m.fichiers.size === 1 ? [] : ['pas déposé sous une clé .csv']),
+          ...(((m.notes.appelsExtractPiece ?? []) as unknown[]).length === 1 ? [] : ['extract-piece n’a pas lu le PDF']),
+          ...(lignes(m, 'documents_divers').some((d) => d.categorie === 'releve_bancaire') ? ['déposé en relevé bancaire'] : []),
+          ...(lignes(m, 'pieces').length === 1 ? [] : ['la pièce n’est pas posée']),
+          ...([...m.fichiers.keys()].every((c) => c.endsWith('.pdf')) && m.fichiers.size === 1 ? [] : ['pas déposé sous une clé .pdf']),
+          ...([...m.fichiers.values()].every((f) => (f as { type?: unknown }).type === undefined || (f as { type?: unknown }).type === 'application/pdf') ? [] : ['pas déposé au type application/pdf']),
+          // Le nom de la pièce jointe reste celui qu'elle porte : la ligne, l'écran et le pack le gardent.
+          ...(lignes(m, 'pieces').every((p) => p.nom_fichier === 'releve-0.csv') ? [] : ['le nom de la pièce jointe changé']),
+        ],
+      },
+    },
+    {
+      nom: 'un bordereau numérisé (illisible sans lecture) renommé « .csv » : lu par extract-piece, reconnu, écarté avant tout dépôt (RECEP2-Q1a)',
+      preparer: (m, voisine) => { boiteAuxLettres(m, voisine, { octets: pdf.illisible, lecture: 'bordereau' }); m.sensibles.push(...NOMINATIFS_LUS) },
+      requete: requeteWebhook(evenementRecu({ fichier: { nom: 'releve-0.csv', type: 'text/csv' } })),
+      attendu: {
+        statut: 200,
+        depenses: ['Resend piece-jointe', `réseau GET ${HOTE_PIECES_JOINTES}/pj-0`, `réseau POST ${HOTE_PROJET}/functions/v1/extract-piece`,
+          'AWS s3 PutObject', 'AWS textract StartDocumentTextDetection', 'AWS textract GetDocumentTextDetection', 'AWS s3 DeleteObject',
+          'écriture upsert pieces_jointes_ecartees'],
+        verifier: (_r, m) => [
+          ...ecartsConsignes(m, [{ raison: 'bordereau', octets: pdf.illisible.length }], NOMINATIFS_LUS),
+          ...(m.fichiers.size === 0 ? [] : ['un fichier est arrivé au stockage']),
+          ...(lignes(m, 'documents_divers').length + lignes(m, 'pieces').length === 0 ? [] : ['une ligne posée']),
         ],
       },
     },

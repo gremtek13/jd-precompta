@@ -364,6 +364,17 @@ export function typeDUnePiece(nom: string, debut: Uint8Array): string | null {
 }
 // ── FIN COPIE bornesDesPieces ────────────────────────────────────────────────────────────────────────────────────────
 
+/**
+ * Le type sous lequel une pièce jointe REÇUE PAR E-MAIL se dépose (RECEP2-Q1a (C), décision du cabinet du 14/12/2026) : le
+ * type de l'application (`typeDUnePiece`, la copie), sauf quand ses premiers octets sont ceux d'un PDF — un PDF renommé
+ * « .csv » ou « .jpg » se dépose alors sous son vrai type, passe en lecture (dans la limite des lectures du jour) et peut être
+ * reconnu comme bordereau de télétransmission par extract-piece, au lieu d'entrer en relevé bancaire sans avoir été lu. Hors
+ * de la copie, que bornesDesPiecesCopie.test.ts compare au caractère près : la règle ne vaut que pour la réception par e-mail.
+ */
+export function typeDeLaPieceJointe(nom: string, debut: Uint8Array): string | null {
+  return typeParSignature(debut) === "application/pdf" ? "application/pdf" : typeDUnePiece(nom, debut)
+}
+
 // ── DÉBUT COPIE dateDeduite ──────────────────────────────────────────────────────────────────────────────────────────
 // LE PLAFOND D'UNE DATE DÉDUITE, AUX QUATRE CHEMINS QUI ÉCRIVENT UNE EXTRACTION (PIECES-Q1, option (A)). L'original vit dans
 // src/lib/dateDeduite.ts ; il est copié À L'IDENTIQUE dans receive-email, auto-portée — le quatrième chemin, la pièce jointe
@@ -1961,7 +1972,27 @@ Deno.serve(async (req: Request) => {
     console.error(`[receive-email] lecture du dossier refusée (${genreDeLErreur(dossierError)})`)
     return new Response("Erreur base de données", { status: 500 })
   }
-  if (!dossier) {
+  // UN DOSSIER CONSERVÉ (INAL5 : le départ du client, l'archive de dix ans) : son adresse se traite comme inconnue (RECEP2-Q3 (A),
+  // décision du cabinet du 14/12/2026). Rien ne s'y dépose plus — la base refusait déjà la pièce (`garder_dossier_conserve`),
+  // et la trace disait alors un « dépôt échoué » trompeur ; un document y entrait, sa lecture payée à chaque fois. Lue AVANT
+  // toute pièce jointe téléchargée ou lue ; une lecture refusée tombe du côté fermé, en 500, et Resend rejoue. Au journal, la
+  // ligne de l'adresse inconnue, la même : rien n'y distingue un dossier conservé.
+  let conserve = false
+  if (dossier) {
+    const { data: conservation, error: conservationError } = await supabase
+      .from("conservations_des_dossiers")
+      .select("id")
+      .eq("dossier_id", dossier.id)
+      .is("levee_le", null)
+      .limit(1)
+      .maybeSingle()
+    if (conservationError) {
+      console.error(`[receive-email] lecture de la conservation du dossier refusée (${genreDeLErreur(conservationError)})`)
+      return new Response("Erreur base de données", { status: 500 })
+    }
+    conserve = conservation !== null
+  }
+  if (!dossier || conserve) {
     // Adresse inconnue (faute de frappe côté client, ancien transfert...) — on ignore silencieusement
     // plutôt que de renvoyer une erreur, ce qui ferait retenter Resend inutilement. Le journal dit qu'elle est
     // inconnue et combien l'e-mail portait de destinataires et de fichiers : ni l'adresse, ni son code, ni l'expéditeur,
@@ -1969,6 +2000,7 @@ Deno.serve(async (req: Request) => {
     console.warn(`[receive-email] adresse de collecte inconnue : e-mail ${email_id}, ${to.length} destinataire(s), ${(attachments ?? []).length} fichier(s) joint(s)`)
     return new Response("ok", { status: 200 })
   }
+
 
   // Seules les vraies pièces jointes nous intéressent — pas les images intégrées à une signature
   // (logo...), qui arrivent avec content_disposition "inline".
@@ -2070,7 +2102,7 @@ Deno.serve(async (req: Request) => {
       // —, et une pièce jointe hors des bornes est écartée avant tout envoi, journalisée sans son nom, et consignée pour
       // le cabinet (ligne 22.7).
       const nomFichier = fichier.filename || `piece-${fichier.id}`
-      const type = typeDUnePiece(nomFichier, bytes.subarray(0, 16))
+      const type = typeDeLaPieceJointe(nomFichier, bytes.subarray(0, 16))
       if (type === null) {
         console.warn(`Pièce jointe écartée, format non pris en charge (PDF, JPEG, PNG ou CSV) : ${fichier.id}`)
         await noterLaPieceJointeEcartee(supabase, dossier.id, email_id, fichier.id, "format", bytes.byteLength)
@@ -2085,6 +2117,7 @@ Deno.serve(async (req: Request) => {
       // Reconnu, il s'écarte et se consigne au poids lu ; illisible, il part comme avant, et le journal n'en dit que le code.
       // Un PDF à ses premiers octets aussi, quel que soit son nom (relecture du 28/11/2026) : sous « .csv » ou « .jpg », un
       // bordereau prenait le type de son extension et n'était pas lu — et, en « .csv », ni Textract ni le classement ne le lisaient.
+      // Depuis RECEP2-Q1a, `type` est celui des octets pour un PDF : le second terme reste, pour le jour où la règle changerait.
       if (BORDEREAUX_ECARTES_A_LA_RECEPTION && (type === "application/pdf" || typeParSignature(bytes.subarray(0, 16)) === "application/pdf")) {
         const lecture = await formeDUnBordereauDansLePdf(bytes, finDesLecturesMs)
         if (lecture.forme === "bordereau") {
@@ -2132,7 +2165,8 @@ Deno.serve(async (req: Request) => {
       // photo, un PDF numérisé) s'écarte sans avoir été déposé. Un CSV n'est jamais envoyé à Textract (relevés/factures en PDF
       // ou image uniquement) — classé directement en relevé bancaire sur son extension, comme les autres points d'entrée. Les
       // autres formats passent par la même extraction/classification que l'import manuel ou en masse.
-      const estCsv = nomFichier.toLowerCase().endsWith(".csv")
+      // Le type décidé ci-dessus, jamais le nom (RECEP2-Q1a (C)) : un PDF nommé « .csv » est lu comme un PDF.
+      const estCsv = type === "text/csv"
       // LE PLAFOND DES LECTURES (RECEP-Q1) : jugé avant l'appel, sur le compte lu une fois pour l'e-mail. Au-delà, ou sur un
       // compte illisible, la pièce jointe part comme une lecture ratée, sans rien envoyer à extract-piece.
       let lecture: LectureDUnePieceJointe | null = null

@@ -354,6 +354,8 @@ describe('le rangement des contrôles existants', () => {
       'impots-personnels-en-charge',
       // VEHLOC-Q1 (B) (07/12/2026) : une pièce de location qui porte une part dans une année au véhicule loué aux frais réels.
       'loyers-de-vehicules-avec-une-part',
+      // RECEP2-Q1b (A) (14/12/2026) : un PDF reçu par e-mail sans lecture automatique.
+      'pdf-non-lus-recus-par-email',
     ],
     immobilisations: [
       'immos-sans-justificatif', 'dotations-a-ecrire', 'vehicule-amorti-sous-bareme', 'amortissements-repris-en-ecart',
