@@ -141,7 +141,8 @@ describe('ClientHome — l’avis du dernier changement du RIB, « Ventes »', (
     const tuiles = document.querySelector('.tuiles') as Element
     expect(salutation.compareDocumentPosition(bloc) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     expect(bloc.compareDocumentPosition(tuiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
-    for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes informations', 'Ma simulation']) expect(screen.getByText(libelle)).toBeTruthy()
+    // « Ma simulation » n'y est pas : cet accès n'a pas « Banque » (SIM-Q1 (A), sa tuile plus bas).
+    for (const libelle of ['Prendre une photo', 'Mes pièces', 'Mes informations']) expect(screen.getByText(libelle)).toBeTruthy()
   })
 
   it('un changement du cabinet : la pastille neutre, la phrase du module, aucune attente', async () => {
@@ -310,6 +311,19 @@ describe('ClientHome — drapeau baissé : la fonction n’est pas en base', () 
     expect(appels()).toEqual([])
     expect(avis()).toBeNull()
     expect(texte()).not.toMatch(/RIB/)
+  })
+})
+
+// SIM-Q1 (A) : sans « Banque », l'écran de « Ma simulation » ne fait que le dire — sa tuile s'efface ; la route garde son explication.
+describe('ClientHome — la tuile « Ma simulation »', () => {
+  it('avec « Banque », la tuile mène à « Ma simulation » ; « Ventes » seule n’y suffit pas', async () => {
+    faux.droits = { 'dossier-a': { ...AUCUNE, banque: true } }
+    const { unmount } = await monter()
+    expect(screen.getByRole('link', { name: /Ma simulation/ }).getAttribute('href')).toBe('/ma-simulation')
+    unmount()
+    faux.droits = { 'dossier-a': { ...AUCUNE, ventes: true } }
+    await monter()
+    expect(screen.queryByRole('link', { name: /Ma simulation/ })).toBeNull()
   })
 })
 

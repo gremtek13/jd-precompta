@@ -480,9 +480,10 @@ describe('Barre latérale — la navigation du client', () => {
   // demandes », à tout accès aussi, depuis que `DOCUMENTS_ET_DEMANDES_PREVUS` est levé, B2 en production le 03/12/2026 — son
   // état baissé, sans l'entrée, éprouvé par `mesDemandesOuvertes`, documentsEtDemandesVue.test.ts) : cette correction n'ouvre
   // rien de plus au client.
+  // SIM-Q1 (A) : ce client n'a pas « Banque » — « Ma simulation » n'est pas à son menu (sa route garde son explication).
   const ENTREES = [
     ['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces'], ['Mes demandes', '/mes-demandes'], ['Mon échéancier', '/mon-echeancier'],
-    ['Mes informations', '/mes-informations'], ['Ma simulation', '/ma-simulation'],
+    ['Mes informations', '/mes-informations'],
   ]
   const barre = () => document.querySelector('.sidebar') as HTMLElement
   const entreesDe = () => within(within(barre()).getByRole('navigation')).getAllByRole('link')
@@ -512,7 +513,7 @@ describe('Barre latérale — la navigation du client', () => {
     return { corps, reste: reste + css.slice(curseur) }
   }
 
-  it('garde à l’accueil ses six entrées dans la barre latérale, comme sur ses autres écrans', async () => {
+  it('garde à l’accueil ses cinq entrées dans la barre latérale, comme sur ses autres écrans', async () => {
     await afficher('/accueil')
     expect(entreesDe()).toEqual(ENTREES)
     cleanup()
@@ -531,10 +532,10 @@ describe('Barre latérale — la navigation du client', () => {
       compte.dossierActifId = 'societe-1'
       compte.droitsParDossier = { 'societe-1': { dossier: false } }
       await afficher('/accueil')
-      expect(entreesDe()).toEqual([['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces'], ['Ma simulation', '/ma-simulation']])
+      expect(entreesDe()).toEqual([['Accueil', '/accueil'], ['Mes pièces', '/mes-pieces']])
     })
 
-    it('avec la case : les six entrées', async () => {
+    it('avec la case : les cinq entrées', async () => {
       drapeau.leve = true
       compte.dossierActifId = 'societe-1'
       compte.droitsParDossier = { 'societe-1': { dossier: true } }
@@ -589,9 +590,19 @@ describe('Barre latérale — la navigation du client', () => {
       expect(dansLaBarreDuBas()).toEqual(['Accueil', 'Mes pièces', 'Ma caisse', 'Mes comptes'])
     })
 
-    it('aucune case : l’accueil et les pièces seuls ; l’échéancier, les informations et la simulation au menu', async () => {
+    it('aucune case : l’accueil et les pièces seuls ; l’échéancier et les informations au menu, la simulation nulle part (SIM-Q1)', async () => {
       await afficher('/mes-pieces')
       expect(dansLaBarreDuBas()).toEqual(['Accueil', 'Mes pièces'])
+      fireEvent.click(within(barre()).getByRole('button', { name: 'Plus d\'options' }))
+      const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
+      expect(within(menu).getByRole('link', { name: /Mon échéancier/ })).toBeTruthy()
+      expect(within(menu).queryByRole('link', { name: /Ma simulation/ })).toBeNull()
+    })
+
+    it('SIM-Q1 : avec « Banque » seule, « Ma simulation » revient au menu', async () => {
+      compte.dossierActifId = 'societe-1'
+      compte.droitsParDossier = { 'societe-1': { banque: true, dossier: true } }
+      await afficher('/mes-pieces')
       fireEvent.click(within(barre()).getByRole('button', { name: 'Plus d\'options' }))
       const menu = barre().querySelector('.sidebar-actions-mobile .options-menu') as HTMLElement
       expect(within(menu).getByRole('link', { name: /Ma simulation/ })).toBeTruthy()

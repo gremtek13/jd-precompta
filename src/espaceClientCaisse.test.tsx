@@ -116,7 +116,8 @@ describe('« Ma caisse » selon la case « Caisse » de la société affichée',
     faux.acces = [{ dossier_id: 'd1', droit_ventes: false, droit_banque: false, droit_caisse: true }]
     await charger('/#/ma-caisse')
     expect(await screen.findByText('Écran de la caisse')).toBeTruthy()
-    expect(entrees()).toEqual(['Accueil', 'Mes pièces', 'Ma caisse', 'Mes demandes', 'Mon échéancier', 'Mes informations', 'Ma simulation'])
+    // Sans « Banque », pas de « Ma simulation » (SIM-Q1 (A)).
+    expect(entrees()).toEqual(['Accueil', 'Mes pièces', 'Ma caisse', 'Mes demandes', 'Mon échéancier', 'Mes informations'])
   })
 
   it('sans la case — « Banque » et « Ventes » n’y suffisent pas — : ni entrée, et l’adresse mène à l’accueil', async () => {
