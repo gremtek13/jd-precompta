@@ -152,7 +152,7 @@ export type GenreATrancher = 'solde' | 'total'
 // chacune, ce qu'elle est, et l'import attend sa réponse.
 export function lignesATrancherSelonLeGenre(rows: string[][], mapping: ColumnMapping): { index: number; genre: GenreATrancher }[] {
   const soldes = new Set(lignesDeSolde(rows, mapping).map((l) => l.index))
-  return rows.flatMap((row, index) => {
+  return rows.flatMap((row, index): { index: number; genre: GenreATrancher }[] => {
     if (soldes.has(index)) return []
     const libelle = libelleDeLigne(row, mapping)
     if (natureDuLibelle(libelle) === 'a trancher') return [{ index, genre: 'solde' as const }]

@@ -389,7 +389,9 @@ export default function FactureAvoirModal(props: Props) {
     if (confirmation.length > 0) {
       const { entete: quiPart } = avoirQuiPart(factureOrigine.id, avoirEnvoye)
       const piece = teteDeLaConfirmation({
-        type: 'avoir', client: factureOrigine.tiers_nom, montantTtc: quiPart.montant_ttc, dateEmission: quiPart.date_emission,
+        type: 'avoir', client: factureOrigine.tiers_nom,
+        montantTtc: typeof quiPart.montant_ttc === 'number' ? quiPart.montant_ttc : 0,
+        dateEmission: typeof quiPart.date_emission === 'string' ? quiPart.date_emission : '',
       })
       if (!window.confirm(`${[piece, ...confirmation].join('\n\n')}\n\nLe valider ?`)) return
     }

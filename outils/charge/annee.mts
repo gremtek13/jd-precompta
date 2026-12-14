@@ -51,6 +51,7 @@ import { propositionsDuReleve } from '../../src/lib/propositionsDuReleve'
 import { pointsDeLaChecklist } from '../../src/lib/pointsDeLaChecklist'
 import { prealablesDeValidation } from '../../src/lib/prealablesValidation'
 import { paiementsDesPieces, piecesPayees } from '../../src/lib/rattachement'
+import { paiementNet } from '../../src/lib/alignementBanque'
 import { recettesDeCaisseDuDossier, recettesPourLesMoteurs } from '../../src/lib/recettesDeCaisse'
 import { justificatifPossible, planAffectationParRegles } from '../../src/lib/reglesAffectation'
 import { jonctionsParCompte, releveParCompte } from '../../src/lib/releveParCompte'
@@ -171,9 +172,12 @@ function mesurer(k: number): Map<string, number | string> {
       lignes: a.lignes, justificatifs, piecesHorsRapprochement: piecesRapprochees, facturesSources: ventes.sources, cotisations: a.cotisations,
       cotisationsRapprochees,
     }), (r) => `${[...r.values()].filter((p) => p.piece).length} pièces proposées sur ${r.size}`)
+    // RAPP2-Q2 : comme BanqueTab.tsx, les pièces à valider et celles dont les paiements se soldent à zéro (rejet non repris).
+    const concurrentes = horsDesNotesDeLExploitant(a.pieces.filter((p) => p.statut === 'a_valider'
+      || (p.statut === 'validee' && paiements.has(p.id) && paiementNet(paiements.get(p.id) ?? []).centimes === 0)), MODELE.mode)
     t('Banque — lot du rapprochement automatique', () => planRapprochementAutomatique(libres, justificatifs, a.cotisations, {
       pieces: piecesRapprochees, cotisations: cotisationsRapprochees,
-    }, horsDesLotsEtCandidats, ventes.sources), (r) => `${r.retenus.length} retenus`)
+    }, horsDesLotsEtCandidats, ventes.sources, concurrentes), (r) => `${r.retenus.length} retenus`)
     t('Banque — lot « Valider et rapprocher » (analyserAppariements)', () => analyserAppariements(
       horsDesNotesDeLExploitant(a.pieces, MODELE.mode).filter((p) => !piecesRapprochees.has(p.id)), a.lignes, ventes.sources),
     (r) => `${r.certains.length} certains, ${r.aArbitrer.length} à arbitrer`)
