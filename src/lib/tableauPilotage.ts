@@ -5,6 +5,42 @@ export interface MoisPilotage {
   mois: string // 'YYYY-MM'
   encaissements: number
   decaissements: number
+  /** Un mois sans écriture au compte de la banque, entre deux qui en ont (STATS-MOIS-Q1) : montré « non couvert », sans barre. */
+  nonCouvert?: true
+}
+
+// UN MOIS SANS ÉCRITURE DE BANQUE N'EST PLUS SAUTÉ (STATS-MOIS-Q1 (A), réponse du cabinet du 14/12/2026) : la tendance reliait
+// les mois voisins comme si rien ne manquait. Comme dans « Mon année », le mois se montre non couvert et la courbe se coupe.
+// Les mois du calendrier, du premier au dernier de la série, chacun une fois ; rien entre eux d'inventé.
+
+/** Le mois civil qui précède `mois` ('YYYY-MM'). */
+function moisPrecedent(mois: string): string {
+  const annee = Number(mois.slice(0, 4))
+  const m = Number(mois.slice(5, 7))
+  return m === 1 ? `${annee - 1}-12` : `${annee}-${String(m - 1).padStart(2, '0')}`
+}
+
+/**
+ * Les `nb` derniers mois civils jusqu'à `dernier`, sans remonter avant `premier`, dans l'ordre chronologique. Parcourus à
+ * rebours depuis la fin : une écriture égarée des années plus tôt n'allonge pas la boucle.
+ */
+function derniersMois(premier: string, dernier: string, nb: number): string[] {
+  const tous: string[] = []
+  for (let m = dernier; m >= premier && tous.length < nb; m = moisPrecedent(m)) tous.push(m)
+  return tous.reverse()
+}
+
+/**
+ * Les soldes de fin de mois avec leurs mois manquants, à `null` (la courbe s'y coupe), les `nbMois` derniers. Un mois sans
+ * écriture n'a pas de solde affirmé ici : la série ne le dit pas égal au précédent.
+ */
+export function soldesAvecLesMoisNonCouverts(
+  soldes: readonly { mois: string; solde: number }[], nbMois: number,
+): { mois: string; solde: number | null }[] {
+  if (soldes.length === 0) return []
+  const parMois = new Map(soldes.map((s) => [s.mois, s.solde]))
+  return derniersMois(soldes[0].mois, soldes[soldes.length - 1].mois, nbMois)
+    .map((mois) => ({ mois, solde: parMois.get(mois) ?? null }))
 }
 
 // Encaissements/décaissements mensuels réels du compte banque (512), pour le tableau de pilotage de
@@ -69,8 +105,11 @@ export function calculerEvolutionMensuelle(ecritures: EcritureBrouillon[], nbMoi
     parMois.set(mois, cur)
   }
   const moisTries = [...parMois.keys()].sort()
-  return moisTries.slice(-nbMois).map((mois) => {
-    const valeurs = parMois.get(mois)!
+  if (moisTries.length === 0) return []
+  // Les mois sans écriture entre deux qui en ont : non couverts, jamais sautés (STATS-MOIS-Q1).
+  return derniersMois(moisTries[0], moisTries[moisTries.length - 1], nbMois).map((mois): MoisPilotage => {
+    const valeurs = parMois.get(mois)
+    if (!valeurs) return { mois, encaissements: 0, decaissements: 0, nonCouvert: true }
     return {
       mois,
       encaissements: Math.round(valeurs.encaissements * 100) / 100,

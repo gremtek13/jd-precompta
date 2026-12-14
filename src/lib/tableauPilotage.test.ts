@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT } from './planComptable'
-import { calculerEvolutionMensuelle, soldesFinDeMois } from './tableauPilotage'
+import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois } from './tableauPilotage'
 import { COMPTE_BANQUE } from './comptes'
 import type { EcritureBrouillon } from './types'
 
@@ -130,5 +130,39 @@ describe('la banque du plan du dossier', () => {
 
   it('sous le plan par défaut, rien ne change', () => {
     expect(soldesFinDeMois(ecritures, 12, null, new Set([PLAN_PAR_DEFAUT.banque]))).toEqual([{ mois: '2026-01', solde: -300 }])
+  })
+})
+
+// STATS-MOIS-Q1 (A) : un mois sans écriture de banque entre deux qui en ont se montre non couvert, jamais sauté.
+describe('les mois non couverts de la tendance (STATS-MOIS-Q1)', () => {
+  const banque = new Set([PLAN_PAR_DEFAUT.banque])
+  it('les encaissements et décaissements : le mois manquant non couvert, à zéro et marqué ; la fenêtre en mois du calendrier', () => {
+    const lignes = [ligne('2025-11-10', 'debit', 100), ligne('2026-01-10', 'debit', 300), ligne('2026-02-05', 'credit', 50)]
+    expect(calculerEvolutionMensuelle(lignes, 12, banque)).toEqual([
+      { mois: '2025-11', encaissements: 100, decaissements: 0 },
+      { mois: '2025-12', encaissements: 0, decaissements: 0, nonCouvert: true },
+      { mois: '2026-01', encaissements: 300, decaissements: 0 },
+      { mois: '2026-02', encaissements: 0, decaissements: 50 },
+    ])
+    // Trois mois du calendrier, le mois non couvert compris : novembre sort de la fenêtre.
+    expect(calculerEvolutionMensuelle(lignes, 3, banque).map((m) => m.mois)).toEqual(['2025-12', '2026-01', '2026-02'])
+  })
+  it('une écriture égarée des années plus tôt n’allonge pas la série au-delà de la fenêtre', () => {
+    const lignes = [ligne('1990-01-10', 'debit', 1), ligne('2026-02-05', 'debit', 50)]
+    expect(calculerEvolutionMensuelle(lignes, 2, banque)).toEqual([
+      { mois: '2026-01', encaissements: 0, decaissements: 0, nonCouvert: true },
+      { mois: '2026-02', encaissements: 50, decaissements: 0 },
+    ])
+  })
+  it('les soldes de fin de mois : le mois manquant à null, la courbe s’y coupe ; aucun solde affirmé', () => {
+    const soldes = soldesFinDeMois([ligne('2026-01-10', 'debit', 1000), ligne('2026-03-10', 'credit', 400)], 12, null, banque)
+    expect(soldesAvecLesMoisNonCouverts(soldes, 12)).toEqual([
+      { mois: '2026-01', solde: 1000 }, { mois: '2026-02', solde: null }, { mois: '2026-03', solde: 600 },
+    ])
+    expect(soldesAvecLesMoisNonCouverts(soldes, 2)).toEqual([{ mois: '2026-02', solde: null }, { mois: '2026-03', solde: 600 }])
+    expect(soldesAvecLesMoisNonCouverts([], 12)).toEqual([])
+    // Le passage d'année.
+    expect(soldesAvecLesMoisNonCouverts([{ mois: '2025-12', solde: 1 }, { mois: '2026-02', solde: 2 }], 12).map((s) => s.mois))
+      .toEqual(['2025-12', '2026-01', '2026-02'])
   })
 })

@@ -1107,6 +1107,16 @@ describe('ChecklistTab — la tuile de trésorerie d’un dossier ouvert par des
     expect(tuile().className).toContain('kpi-danger')
   })
 
+  // STATS-MOIS-Q1 (A) : un mois sans écriture de banque entre deux qui en ont se dit, la courbe coupée ; sans trou, rien.
+  it('un mois sans écriture de banque se dit sous la tuile, la courbe coupée', async () => {
+    poser({ ecritures: [{ ...SORTIE, id: 'e0', date: '2025-12-10' }, SORTIE] })
+    monter()
+    await screen.findByText('2 mois d\'écritures · 1 mois non couvert, la courbe coupée')
+    // Deux tronçons : la courbe reprend après le trou, sans segment de décembre à février.
+    expect(tuile().querySelector('.sparkline-ligne')?.getAttribute('d')?.match(/M/g)).toHaveLength(2)
+    expect(tuile().querySelector('.sparkline-ligne')?.getAttribute('d')).not.toMatch(/L/)
+  })
+
   // Ce test garde la TUILE masquée. L'écran refuse aussi de tirer une ouverture d'une lecture partielle
   // (`complete ?`), mais la tuile ne montre alors ni montant, ni couleur, ni tendance : cette seconde
   // ceinture n'a rien de visible à défendre aujourd'hui, et sa mutation survit à juste titre.

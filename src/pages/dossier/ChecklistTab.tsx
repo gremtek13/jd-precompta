@@ -12,7 +12,7 @@ import { accorderLeGroupe } from '../../lib/pluriel'
 import {
   SANS_IMPOT_SUR_LES_SOCIETES, echeanceDuModeComptable, estEcheanceDeLImpot, prochainesEcheancesDeLEmployeur, prochainesEcheancesDesOptionsDeLaCfe, prochainesEcheancesDuDossier,
 } from '../../lib/echeancesFiscales'
-import { calculerEvolutionMensuelle, soldesFinDeMois } from '../../lib/tableauPilotage'
+import { calculerEvolutionMensuelle, soldesAvecLesMoisNonCouverts, soldesFinDeMois } from '../../lib/tableauPilotage'
 import { echeancesDeLEmployeurSelonLeStatut } from '../../lib/taxeSurLesSalaires'
 import { banquesDuDossier, banqueDesLecteurs } from '../../lib/banqueDuMouvement'
 import type { PeriodiciteTva, StatutTva } from '../../lib/types'
@@ -334,6 +334,9 @@ export default function ChecklistTab({
   const soldes = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : soldesFinDeMois(ecritures, NB_MOIS_TRESORERIE, ouverture, banqueDuDossier)
   const soldeActuel = soldes.length > 0 ? soldes[soldes.length - 1].solde : null
   const soldePrecedent = soldes.length > 1 ? soldes[soldes.length - 2].solde : null
+  // La courbe de la tuile : un mois sans écriture de banque s'y montre non couvert, la courbe coupée (STATS-MOIS-Q1).
+  const tendanceDesSoldes = soldesAvecLesMoisNonCouverts(soldes, NB_MOIS_TRESORERIE)
+  const moisNonCouverts = tendanceDesSoldes.filter((s) => s.solde === null).length
   const variationSolde = soldeActuel !== null && soldePrecedent !== null ? soldeActuel - soldePrecedent : null
   const evolutionMensuelle = banqueDuDossier === null || ecrituresIncompletes !== null ? [] : calculerEvolutionMensuelle(ecritures, NB_MOIS_COLONNES, banqueDuDossier)
   // La tuile « Trésorerie » se tait sur une ouverture ou un brouillon lus en partie : ni montant, ni couleur.
@@ -511,10 +514,10 @@ export default function ChecklistTab({
               ouvertureIncomplete !== null ? 'ouverture illisible'
                 : ecrituresIncompletes !== null ? 'écritures lues en partie'
                 : soldeActuel === null ? 'aucune écriture bancaire'
-                : ouverture ? `depuis l’ouverture du ${formatDate(ouverture.date)}`
-                : `${soldes.length} mois d'écritures`
+                : (ouverture ? `depuis l’ouverture du ${formatDate(ouverture.date)}` : `${soldes.length} mois d'écritures`)
+                  + (moisNonCouverts > 0 ? ` · ${moisNonCouverts} mois non ${moisNonCouverts > 1 ? 'couverts' : 'couvert'}, la courbe coupée` : '')
             }
-            tendance={tresorerieMuette ? [] : soldes.map((s) => s.solde)}
+            tendance={tresorerieMuette ? [] : tendanceDesSoldes.map((s) => s.solde)}
             onClick={() => onNavigate('ecritures')}
           />
         </div>
