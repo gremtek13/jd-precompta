@@ -4904,7 +4904,7 @@ export const supabase = {
         const client = (TABLES.memberships ?? []).some((m) => String(m.email ?? '').toLowerCase() === adresse)
         if (client && options?.body?.entreeConfirmee !== true) {
           const corps = {
-            error: "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après ta confirmation, et rien n'a été changé.",
+            error: "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation, qui lui retirera ses accès client ; rien n'a été changé.",
             entreeAConfirmer: true,
           }
           const reponse = new Response(JSON.stringify(corps), { status: 409, headers: { 'Content-Type': 'application/json' } })
