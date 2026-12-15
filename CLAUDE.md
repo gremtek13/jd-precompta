@@ -1422,7 +1422,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   `create-team-member` v16, `delete-cabinet` v8 → « QUATORZE EDGE FUNCTIONS REDÉPLOYÉES » ; puis, le même jour, au commit `637db720` : `superpdp-emit` v24,
   `plateforme-agreee` v22 (la facture déjà payée, constantes baissées). Le 14/12/2026, au commit `561c7dca` : `agent-comptable` v78,
   `receive-email` v36, `send-email` v22, `superpdp-emit` v25, `extract-piece` v59, `superpdp-sync` v17, `create-client-access` v25,
-  `delete-cabinet` v9, `plateforme-agreee` v23 → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 » ; puis, au commit `63b222e5`, dans cet ordre : `receive-email` v37, `extract-piece` v60, `send-email` v23 (les constantes de 321 et 322 levées) ; puis `send-email` v24 au commit `f438f72f` (l'adresse de réponse, 323).
+  `delete-cabinet` v9, `plateforme-agreee` v23 → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 » ; puis, au commit `63b222e5`, dans cet ordre : `receive-email` v37, `extract-piece` v60, `send-email` v23 (les constantes de 321 et 322 levées) ; puis `send-email` v24 au commit `f438f72f` (l'adresse de réponse, 323) ; le 15/12/2026, `create-team-member` v17 au commit `caa58e1d` (la phrase du 409, 324), par sa ligne d'import.
 - **`verify_jwt`** : `deploy_edge_function` le REMET à `true` si on l'omet ; toujours la valeur de
   `supabase/config.toml` (`configFonctions.test.ts`) ; `receive-email` à `false` → « ET DÉPLOYER PAR L'OUTIL MCP REMET
   `verify_jwt` ».

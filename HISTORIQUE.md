@@ -60433,3 +60433,18 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
 - BAL-REPRISE-CENTIME (A) : `controlerBalance` juge l'équilibre d'une balance reprise en centimes entiers, sans tolérance ; la base
   refusait déjà tout écart, l'écran le dit maintenant avant le clic.
 - N'appellent rien : RAPP3-Q2 (B), ACCEQ-Q4 (A), ACCEQ-Q5 (A).
+
+### 15/12/2026 — CREATE-TEAM-MEMBER V17, LA FENÊTRE DE L'ÉQUIPE AU BANC, DEUX CONTRÔLES D'ESSAIS REMIS AU SCHÉMA
+
+- `create-team-member` redéployée (v17) au commit `caa58e1d`, par sa ligne d'import (elle l'était déjà à `d4fe1ab4`) ;
+  `allerretour.py` identique, 401 sans session ; le 409 à la phrase neuve n'a pas été appelé en production.
+- La fenêtre de confirmation de l'Équipe (`equipe/entree-a-confirmer`, déjà au banc) : aucun débordement à 1440, 1280, 1024, 720 et
+  390 px, `fenetres.mjs` sans faute ; le 409 du faux du banc aux mots de la fonction (il tutoyait).
+- Le contrôle 151 d'`ecrituresVentesFacturees.sql` et le 142 de `reglerLePlanDuDossier.sql` attendent les quatre déclencheurs
+  d'`ecritures_brouillon` posés par 312, chacun sous condition que sa fonction existe ; le 142 ne compte que les gardes actives.
+  Sur une copie de réplique à 324 : 209 et 106 contrôles justes, huit mutations qui mordent, le banc du leurre sûr.
+- Relève du jeu semé de la réplique (`semis_replique.sql` du 14/12 ne sème aucune facture validée), pas des essais :
+  `abandonTransmission`, `encaissementsFactures`, `statutsFacturesRecus`, `transmissionsEncaissements`, `transmissionsFactures`, le
+  semis du journal de `rls`, et les quinze « rien n'est prouvé » de `restauration.sql`.
+- Reste, trois essais qui ont dérivé du schéma : `planComptable` (les trois rôles de 312), `reportDesSoldes` (son jeu écrit des
+  comptes que 302 refuse), `restaurationEtSuppressionDUnDossier` (contrôle 5, les clés vers `categories`).
