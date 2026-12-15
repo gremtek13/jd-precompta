@@ -168,9 +168,13 @@ begin
     array['jeu', 'écritures de K', 'postgres', $q$insert into ecritures_brouillon (id, dossier_id, date, compte, libelle, montant, sens) values
       ('{K1}', '{K}', '2024-02-01', '706000', 'ESSAI RECETTE', 100, 'credit'), ('{K2}', '{K}', '2024-02-01', '512000', 'ESSAI RECETTE', 100, 'debit'),
       ('{K3}', '{K}', '2024-03-01', '606100', 'ESSAI ACHAT', 100, 'debit'), ('{K4}', '{K}', '2024-03-01', '512000', 'ESSAI ACHAT', 100, 'credit')$q$, '', ''],
+    -- Deux comptes de la classe 8, les seuls hors des classes 1 à 7 que le brouillon admet encore : depuis la migration
+    -- `compte_au_plan_general` (302, PCG3-Q4 (A)), sa contrainte refuse un compte hors de `^[1-8][0-9]{2}`, donc la classe 9
+    -- (l'analytique, 901000 jusqu'au 15/12/2026). Le 801000 (engagements) et le 890000 (bilan d'ouverture) gardent ce que le
+    -- contrôle 23 prouve : deux comptes ni de bilan ni de résultat, nommés tous deux par le refus.
     array['jeu', 'écritures de Z, deux comptes hors des classes 1 à 7', 'postgres', $q$insert into ecritures_brouillon (id, dossier_id, date, compte, libelle, montant, sens) values
       ('{Z1}', '{Z}', '2024-02-01', '801000', 'ESSAI HORS BILAN', 10, 'debit'), ('{Z2}', '{Z}', '2024-02-01', '512000', 'ESSAI HORS BILAN', 10, 'credit'),
-      ('{Z3}', '{Z}', '2024-03-01', '901000', 'ESSAI ANALYTIQUE', 4, 'debit'), ('{Z4}', '{Z}', '2024-03-01', '512000', 'ESSAI ANALYTIQUE', 4, 'credit')$q$, '', ''],
+      ('{Z3}', '{Z}', '2024-03-01', '890000', 'ESSAI BILAN D''OUVERTURE', 4, 'debit'), ('{Z4}', '{Z}', '2024-03-01', '512000', 'ESSAI BILAN D''OUVERTURE', 4, 'credit')$q$, '', ''],
     array['jeu', 'la reprise déséquilibrée de U', 'postgres', $q$insert into a_nouveaux (id, dossier_id, date, compte, libelle, sens, montant, source_nom, source_empreinte) values
       ('{UAN1}', '{U}', '2024-01-01', '512000', 'Banque', 'debit', 100, 'balance-essai-u.csv', repeat('b', 64)),
       ('{UAN2}', '{U}', '2024-01-01', '101000', 'Capital', 'credit', 90, 'balance-essai-u.csv', repeat('b', 64))$q$, '', ''],
@@ -280,7 +284,7 @@ begin
       {"id":"{Z1}","journal":"BQ","numero":1,"piece_ref":"Relevé essai","piece_date":"2024-02-01","compte_lib":"Hors bilan"},
       {"id":"{Z2}","journal":"BQ","numero":1,"piece_ref":"Relevé essai","piece_date":"2024-02-01","compte_lib":"Banque"},
       {"id":"{Z3}","journal":"BQ","numero":2,"piece_ref":"Relevé essai","piece_date":"2024-03-01","compte_lib":"Analytique"},
-      {"id":"{Z4}","journal":"BQ","numero":2,"piece_ref":"Relevé essai","piece_date":"2024-03-01","compte_lib":"Banque"}]'::jsonb, '[]'::jsonb, '{}'::jsonb)$q$, '23514', 'L''exercice 2024 se clôt sur le solde de comptes qui ne sont ni de bilan ni de résultat (801000, 901000) : il ne se reporte pas, corriger leurs écritures avant la validation.'],
+      {"id":"{Z4}","journal":"BQ","numero":2,"piece_ref":"Relevé essai","piece_date":"2024-03-01","compte_lib":"Banque"}]'::jsonb, '[]'::jsonb, '{}'::jsonb)$q$, '23514', 'L''exercice 2024 se clôt sur le solde de comptes qui ne sont ni de bilan ni de résultat (801000, 890000) : il ne se reporte pas, corriger leurs écritures avant la validation.'],
     array['controle', '24. des soldes qui ne s''équilibrent pas, à-nouveaux compris', 'chef', $q$select valider_exercice('{U}', 2024, '[]'::jsonb, '[{"id":"{UAN1}","compte_lib":"Banque","ecriture_lib":"À-nouveau Banque"},{"id":"{UAN2}","compte_lib":"Capital","ecriture_lib":"À-nouveau Capital"}]'::jsonb, '{}'::jsonb)$q$, '23514', 'Les soldes de l''exercice 2024 ne s''équilibrent pas, à-nouveaux compris : l''ouverture de l''exercice suivant ne peut pas s''écrire.'],
     array['valeur', '25. un refus n''écrit rien : ni exercice validé, ni écriture validée, ni solde reporté', 'postgres', $q$select (select count(*) from exercices_valides where dossier_id in ('{Z}', '{U}')) || '/' || (select count(*) from ecritures_brouillon where dossier_id = '{Z}' and statut = 'validee') || '/' || (select count(*) from soldes_reportes where dossier_id in ('{Z}', '{U}')) || '/' || (select count(compte_lib) from a_nouveaux where dossier_id = '{U}')$q$, '', '0/0/0/0'],
 
