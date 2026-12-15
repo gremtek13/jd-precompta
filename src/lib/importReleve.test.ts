@@ -509,15 +509,16 @@ describe('une opération datée à venir (IMPORT-FUTUR-Q1)', () => {
     expect(r.ecartees).toEqual([{ raison: 'date à venir', nombre: 2 }])
     expect(r.soldes).toEqual([{ date: '2026-12-01', montant: 500 }, { date: '2026-12-31', montant: 457.5 }])
     expect(phraseDesEcartees(r.ecartees)).toBe('2 ignorées (2 date à venir)')
-    expect(phraseDesDatesAVenir(r.ecartees, '2026-12-14')).toBe('2 opérations datées après aujourd’hui (14/12/2026) : elles ne '
+    expect(phraseDesDatesAVenir(r, '2026-12-14')).toBe('2 opérations datées après aujourd’hui (14/12/2026) : elles ne '
       + 's’importent pas. Une opération en attente de la banque reviendra à l’import suivant, sa date passée ; une date mal lue '
       + '(« 01/01/69 » lu 2069) se corrige dans le fichier.')
     // Le lendemain, l'opération en attente entre.
     expect(interpreterReleve(RELEVE, signe(), AUCUNE_DECISION, [], '2026-12-15').operations.map((o) => o.date)).toEqual(['2026-12-14', '2026-12-15'])
   })
   it('une seule : au singulier ; aucune : rien à dire', () => {
-    expect(phraseDesDatesAVenir([{ raison: 'date à venir', nombre: 1 }], '2026-12-14')).toMatch(/^1 opération datée après aujourd’hui \(14\/12\/2026\) : elle ne s’importe pas\./)
-    expect(phraseDesDatesAVenir([{ raison: 'montant nul', nombre: 3 }], '2026-12-14')).toBeNull()
+    const une = { date: '2026-12-15', libelle: 'PRLV', montant: -30 }
+    expect(phraseDesDatesAVenir({ operationsAVenir: [une] }, '2026-12-14')).toMatch(/^1 opération datée après aujourd’hui \(14\/12\/2026\) : elle ne s’importe pas\./)
+    expect(phraseDesDatesAVenir({ operationsAVenir: [] }, '2026-12-14')).toBeNull()
   })
   // Le contrôle de solde se fait sans elles, côté fermé : jamais « cohérent » pour une opération qui n'est pas au relevé.
   describe('le contrôle de solde d’un fichier dont une opération est datée à venir', () => {
@@ -587,9 +588,48 @@ describe('operationsDuPdf', () => {
       { date: '2025-03-06', libelle: 'EFFACÉ', montant: 0 },
       { date: '', libelle: 'SANS DATE', montant: 10 },
       { date: '2025-03-07', libelle: 'NAN', montant: Number.NaN },
-    ])
+    ], '2026-12-14')
     expect(r.operations.map((o) => o.libelle)).toEqual(['CB'])
-    expect(r).toMatchObject({ soldes: [{ date: '2025-03-01', montant: 1000 }], nulles: 2, sansDate: 1 })
+    expect(r).toMatchObject({ soldes: [{ date: '2025-03-01', montant: 1000 }], nulles: 2, sansDate: 1, operationsAVenir: [] })
+  })
+
+  // IMPORT-FUTUR-PDF (A), réponse du cabinet du 14/12/2026 : la règle du CSV, de l'OFX et du QIF (`dateAVenir`), et ses deux
+  // phrases, lues sur le même objet.
+  const PDF = [
+    { date: '2026-12-01', libelle: 'SOLDE AU 30/11/2026', montant: 500, estSolde: true },
+    { date: '2026-12-10', libelle: 'CB PHARMACIE', montant: -12.5 },
+    { date: '2026-12-14', libelle: 'CB DU JOUR', montant: -7 },
+    { date: '2026-12-16', libelle: 'PRLV EN ATTENTE', montant: -30 },
+    { date: '2026-12-17', libelle: 'EFFACÉ', montant: 0 },
+    { date: '2026-12-14', libelle: 'SOLDE AU 14/12/2026', montant: 450.5, estSolde: true },
+  ]
+  it('écarte et compte une opération datée à venir, importe celle du jour, comme le CSV (IMPORT-FUTUR-PDF)', () => {
+    const r = operationsDuPdf(PDF, '2026-12-14')
+    expect(r.operations.map((o) => o.libelle)).toEqual(['CB PHARMACIE', 'CB DU JOUR'])
+    expect(r.operationsAVenir).toEqual([{ date: '2026-12-16', libelle: 'PRLV EN ATTENTE', montant: -30 }])
+    // Le montant nul se juge d'abord, comme dans `interpreterReleve` : compté nul, jamais « à venir ».
+    expect(r.nulles).toBe(1)
+    expect(phraseDesDatesAVenir(r, '2026-12-14')).toMatch(/^1 opération datée après aujourd’hui \(14\/12\/2026\) : elle ne s’importe pas\./)
+    // Le lendemain du prélèvement, il entre.
+    expect(operationsDuPdf(PDF, '2026-12-16').operations.map((o) => o.libelle)).toEqual(['CB PHARMACIE', 'CB DU JOUR', 'PRLV EN ATTENTE'])
+  })
+
+  it('le contrôle de solde d’un PDF suit la même phrase que celui d’un CSV (IMPORT-FUTUR-PDF)', () => {
+    const r = operationsDuPdf(PDF, '2026-12-14')
+    const pdf = { soldesDuControle: r.soldes, operations: r.operations, operationsAVenir: r.operationsAVenir }
+    expect(controlerSolde(r.soldes, r.operations)).toMatchObject({ coherent: false, ecart: 30 })
+    // Le même relevé en CSV rend la même phrase, au caractère près.
+    const csv = interpreterReleve([
+      ['01/12/2026', 'SOLDE AU 30/11/2026', '500,00'],
+      ['10/12/2026', 'CB PHARMACIE', '-12,50'],
+      ['14/12/2026', 'CB DU JOUR', '-7,00'],
+      ['16/12/2026', 'PRLV EN ATTENTE', '-30,00'],
+      ['14/12/2026', 'SOLDE AU 14/12/2026', '450,50'],
+    ], { colDate: 0, colLibelle: 1, hasHeader: true, format: 'signe', colMontant: 2, colDebit: 2, colCredit: 3, colSolde: null },
+    AUCUNE_DECISION, [], '2026-12-14')
+    expect(phraseDuControleSansLesDatesAVenir(pdf)).toMatch(/^Le solde de clôture du fichier compte déjà l’opération datée après aujourd’hui \(le 16\/12\/2026, « PRLV EN ATTENTE »/)
+    expect(phraseDuControleSansLesDatesAVenir(pdf)).toBe(phraseDuControleSansLesDatesAVenir(csv))
+    expect(phraseDesDatesAVenir(r, '2026-12-14')).toBe(phraseDesDatesAVenir(csv, '2026-12-14'))
   })
 })
 

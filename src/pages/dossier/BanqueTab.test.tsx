@@ -7142,6 +7142,25 @@ describe('Relecture — import d’un relevé CSV', () => {
     await act(async () => { (screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement).click() })
     expect(insere()).toHaveLength(2)
   })
+  // IMPORT-FUTUR-PDF (A), réponse du cabinet du 14/12/2026 : la règle du CSV (« 01/01/69 » lu 2069 ne s'importe pas), ses deux
+  // phrases avant le clic, le contrôle gardé « ne boucle pas » et l'écart dit après l'import, avec son remède.
+  it('le chemin PDF écarte une opération datée à venir, le dit avant le clic, et garde le contrôle sans elle', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    const bouton = await deposerPdf([
+      { texte: '01/03/2025 SOLDE AU 28/02/2025 1 000,00', xFin: 0 },
+      { texte: '10/03/2025 PRLV SEPA ORANGE -40,00', xFin: 0 },
+      { texte: '01/01/69 VIR CPAM 120,00', xFin: 0 },
+      { texte: '31/03/2025 SOLDE AU 31/03/2025 1 080,00', xFin: 0 },
+    ], 1) as HTMLButtonElement
+    expect(screen.getByText(/1 opération datée après aujourd’hui \(\d{2}\/\d{2}\/\d{4}\) : elle ne s’importe pas/)).toBeTruthy()
+    expect(screen.getByText(/Le solde de clôture du fichier compte déjà l’opération datée après aujourd’hui \(le 01\/01\/2069, « VIR CPAM »/)).toBeTruthy()
+    await act(async () => { bouton.click() })
+    expect(insere().map((l) => l.libelle)).toEqual(['PRLV SEPA ORANGE'])
+    expect(controles()).toEqual([expect.objectContaining({ coherent: false })])
+    expect(alertes.join('\n')).toMatch(/1 ligne importée, 1 datée à venir ignorée[\s\S]*Ce relevé ne boucle pas\.[\s\S]*réimportez ce fichier sous le même nom : elle seule s’importera/)
+  })
 })
 
 // LES LOTS DU RELEVÉ (relecture du 31/10/2026) : un rapprochement n'écrase pas un mouvement qui n'est plus à traiter.

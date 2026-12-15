@@ -395,7 +395,7 @@ export function interpreterReleve(
       continue
     }
     if (montant === 0) { ecarter(index, libelle, 'montant nul'); continue }
-    if (date > aujourdhui) {
+    if (dateAVenir(date, aujourdhui)) {
       ecarter(index, libelle, 'date à venir')
       operationsAVenir.push({ date, libelle, montant })
       continue
@@ -470,9 +470,17 @@ export function refusDesLignesATrancher(aTrancher: ReleveInterprete['aTrancher']
   return phrases.length === 0 ? null : phrases.join(' ')
 }
 
-// Ce que l'aperçu dit, avant le clic, des opérations datées à venir (IMPORT-FUTUR-Q1 (A)) : écartées, et pourquoi.
-export function phraseDesDatesAVenir(ecartees: ReleveInterprete['ecartees'], aujourdhui: string): string | null {
-  const nombre = ecartees.find((e) => e.raison === 'date à venir')?.nombre ?? 0
+// Une opération datée après le jour civil de Paris de l'appelant (`aujourdHuiAParis`) ne s'importe pas (IMPORT-FUTUR-Q1 (A)).
+// La règle d'un CSV, d'un OFX ou d'un QIF (`interpreterReleve`) et celle d'un PDF (`operationsDuPdf`, IMPORT-FUTUR-PDF (A)) :
+// écrite ici seulement.
+export function dateAVenir(date: string, aujourdhui: string): boolean {
+  return date > aujourdhui
+}
+
+// Ce que l'aperçu dit, avant le clic, des opérations datées à venir (IMPORT-FUTUR-Q1 (A)) : écartées, et pourquoi. Le même
+// objet pour un CSV, un OFX, un QIF (`interpreterReleve`) et un PDF (`operationsDuPdf`, IMPORT-FUTUR-PDF (A)).
+export function phraseDesDatesAVenir(r: Pick<ReleveInterprete, 'operationsAVenir'>, aujourdhui: string): string | null {
+  const nombre = r.operationsAVenir.length
   if (nombre === 0) return null
   return `${accorderLeGroupe(nombre, 'opération[s] datée[s]')} après aujourd’hui (${formatDate(aujourdhui)}) : `
     + `${forme(nombre, 'elle ne s’importe pas', 'elles ne s’importent pas')}. Une opération en attente de la banque reviendra à l’import `
@@ -490,8 +498,9 @@ export function phraseDesDatesAVenir(ecartees: ReleveInterprete['ecartees'], auj
 // opérations, remplace l'ancien (`controles_releves_bancaires`, une ligne par dossier et par nom de fichier). Rien à dire
 // quand le relevé boucle sans elles (le solde de clôture ne les compte pas), ni quand il ne boucle pas même avec elles (la
 // phrase du relevé qui ne boucle pas suffit), ni sans les deux soldes d'un contrôle.
+// Les opérations n'ont à porter que leur montant : celles d'un PDF (`operationsDuPdf`, IMPORT-FUTUR-PDF (A)) n'ont pas de `brut`.
 export function phraseDuControleSansLesDatesAVenir(
-  r: Pick<ReleveInterprete, 'soldesDuControle' | 'operations' | 'operationsAVenir'>,
+  r: Pick<ReleveInterprete, 'soldesDuControle' | 'operationsAVenir'> & { operations: { montant: number }[] },
 ): string | null {
   const n = r.operationsAVenir.length
   if (n === 0) return null
@@ -557,21 +566,27 @@ export function partagerParMultiplicite<T extends MouvementSigne>(
 // ── Les lignes d'un relevé PDF ───────────────────────────────────────────────────────────────────────────────────────────
 // L'aperçu PDF se corrige à la main : un montant effacé y devient 0, une date effacée une chaîne vide. Une opération nulle
 // n'est pas un mouvement, une date absente ne s'écrit pas : elles s'écartent et se COMPTENT, comme dans un CSV. Les lignes
-// cochées « solde » ne s'importent pas et servent au contrôle.
-export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean }>(lignes: readonly T[]): {
+// cochées « solde » ne s'importent pas et servent au contrôle. Une opération datée à venir s'écarte et se compte par la règle
+// du CSV (`dateAVenir`, IMPORT-FUTUR-PDF (A)), dans le même ordre (après le montant nul) : `operationsAVenir` a la forme de
+// celle d'`interpreterReleve`, que `phraseDesDatesAVenir` et `phraseDuControleSansLesDatesAVenir` lisent telles quelles, avec
+// `soldes` pour `soldesDuControle`. `aujourdhui` : le jour civil de Paris, lu par l'appelant, sans défaut.
+export function operationsDuPdf<T extends MouvementSigne & { estSolde?: boolean }>(lignes: readonly T[], aujourdhui: string): {
   operations: T[]; soldes: { date: string; montant: number }[]; nulles: number; sansDate: number
+  operationsAVenir: ReleveInterprete['operationsAVenir']
 } {
   const operations: T[] = []
   const soldes: { date: string; montant: number }[] = []
+  const operationsAVenir: ReleveInterprete['operationsAVenir'] = []
   let nulles = 0
   let sansDate = 0
   for (const l of lignes) {
     if (l.estSolde) { soldes.push({ date: l.date, montant: l.montant }); continue }
     if (!/^\d{4}-\d{2}-\d{2}$/.test(l.date)) { sansDate++; continue }
     if (!Number.isFinite(l.montant) || l.montant === 0) { nulles++; continue }
+    if (dateAVenir(l.date, aujourdhui)) { operationsAVenir.push({ date: l.date, libelle: l.libelle, montant: l.montant }); continue }
     operations.push(l)
   }
-  return { operations, soldes, nulles, sansDate }
+  return { operations, soldes, nulles, sansDate, operationsAVenir }
 }
 
 // ── Le recouvrement d'une période déjà importée ──────────────────────────────────────────────────────────────────────────
