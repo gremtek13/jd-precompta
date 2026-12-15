@@ -447,7 +447,8 @@ describe('les essais de la base, rejoués en production', () => {
   })
 
   it('les cas particuliers du banc nomment des essais joués en production, chacun avec sa raison et son semis', () => {
-    const semis = new Set(readdirSync(resolve(RACINE, 'outils/leurre/semis')).map((n) => n.replace(/\.sql$/, '')))
+    // Les fichiers .sql seuls : le sous-dossier `replique/` porte le semis de la réplique elle-même, qu'aucune famille ne joue.
+    const semis = new Set(readdirSync(resolve(RACINE, 'outils/leurre/semis')).filter((n) => n.endsWith('.sql')).map((n) => n.replace(/\.sql$/, '')))
     const familles = new Set([...semis, 'production', 'apres'])
     const cas = Object.entries(REGLES.particuliers)
     // Dix-neuf le 29/10/2026 : dix essais du jeu de départ, quatre autres semis ou rôles, deux par le super-utilisateur,
