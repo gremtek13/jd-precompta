@@ -146,24 +146,41 @@ describe('controlerBalance', () => {
     expect(r.equilibree).toBe(false)
   })
 
-  it('absorbe un centime d\'arrondi, jamais un vrai déséquilibre', () => {
-    expect(controlerBalance([
+  // BAL-REPRISE-CENTIME (A), réponse du cabinet du 14/12/2026 : à écart NUL seulement, en centimes entiers (la règle de BAL-Q1).
+  it('refuse un écart d’un centime, dans les deux sens, et le chiffre (BAL-REPRISE-CENTIME)', () => {
+    const debitDePlus = controlerBalance([
       { compte: '401000', libelle: '', debit: 100.01, credit: 0 },
       { compte: '512000', libelle: '', debit: 0, credit: 100 },
-    ]).equilibree).toBe(true)
+    ])
+    expect(debitDePlus).toEqual({ totalDebit: 100.01, totalCredit: 100, ecart: 0.01, equilibree: false })
     expect(controlerBalance([
-      { compte: '401000', libelle: '', debit: 100.02, credit: 0 },
-      { compte: '512000', libelle: '', debit: 0, credit: 100 },
-    ]).equilibree).toBe(false)
+      { compte: '401000', libelle: '', debit: 100, credit: 0 },
+      { compte: '512000', libelle: '', debit: 0, credit: 100.01 },
+    ])).toMatchObject({ ecart: -0.01, equilibree: false })
   })
 
-  it("n'annonce pas un écart né de l'addition de flottants", () => {
+  it('accepte un écart nul (BAL-REPRISE-CENTIME)', () => {
+    expect(controlerBalance([
+      { compte: '401000', libelle: '', debit: 100.01, credit: 0 },
+      { compte: '512000', libelle: '', debit: 0, credit: 100.01 },
+    ])).toEqual({ totalDebit: 100.01, totalCredit: 100.01, ecart: 0, equilibree: true })
+  })
+
+  it("n'annonce pas un écart né de l'addition de flottants, ni ne le prend pour équilibré quand il est réel", () => {
     // 0,1 + 0,2 ≠ 0,3 en binaire : sur une balance de plusieurs centaines de lignes, l'écart
     // affiché serait un artefact de représentation plutôt qu'un fait comptable.
     const lignes = Array.from({ length: 300 }, (_, i) => ({
       compte: '606100', libelle: '', debit: i % 2 === 0 ? 0.1 : 0.2, credit: i % 2 === 0 ? 0.2 : 0.1,
     }))
-    expect(controlerBalance(lignes).ecart).toBe(0)
+    expect(controlerBalance(lignes)).toMatchObject({ ecart: 0, equilibree: true })
+    // 0,1 + 0,2 au débit contre 0,3 au crédit : égaux au centime, jamais un faux écart.
+    expect(controlerBalance([
+      { compte: '606100', libelle: '', debit: 0.1, credit: 0 },
+      { compte: '606200', libelle: '', debit: 0.2, credit: 0 },
+      { compte: '512000', libelle: '', debit: 0, credit: 0.3 },
+    ])).toEqual({ totalDebit: 0.3, totalCredit: 0.3, ecart: 0, equilibree: true })
+    // Et un vrai centime reste un centime, même noyé dans trois cents lignes de bruit.
+    expect(controlerBalance([...lignes, { compte: '512000', libelle: '', debit: 0.01, credit: 0 }])).toMatchObject({ ecart: 0.01, equilibree: false })
   })
 
   it('rend des zéros sur une balance vide', () => {

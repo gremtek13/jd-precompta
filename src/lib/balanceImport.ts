@@ -194,19 +194,19 @@ export interface ControleBalance {
 // il dit que le fichier ne contient pas tout, et il faut le savoir AVANT d'adosser une comptabilité
 // dessus. C'est mot pour mot le contrôle du relevé bancaire, sur un autre document.
 //
-// La tolérance d'un centime absorbe les arrondis de présentation de certains exports, jamais un vrai
-// déséquilibre : deux lignes manquantes ne font pas un centime.
+// AU CENTIME, EN CENTIMES ENTIERS (BAL-REPRISE-CENTIME (A), réponse du cabinet du 14/12/2026), comme l'équilibre d'une
+// écriture (`soldeEnCentimes`, BAL-Q1 (A)), la Balance des comptes et le FEC : chaque montant ramené à ses centimes AVANT la
+// somme. Hier, un centime d'écart passait pour un arrondi d'export et la balance se disait « équilibrée » ; ses à-nouveaux,
+// eux, devaient l'être exactement (lib/aNouveaux.ts, et `enregistrer_a_nouveaux` en base) : l'écran ouvrait un dossier sur des
+// soldes que la base refusait. Les sommes de flottants (0,1 + 0,2 ≠ 0,3) ne font aucun écart en centimes entiers.
 export function controlerBalance(lignes: LigneBalance[]): ControleBalance {
-  const totalDebit = arrondir(lignes.reduce((s, l) => s + l.debit, 0))
-  const totalCredit = arrondir(lignes.reduce((s, l) => s + l.credit, 0))
-  const ecart = arrondir(totalDebit - totalCredit)
-  return { totalDebit, totalCredit, ecart, equilibree: Math.abs(ecart) <= 0.01 }
+  const debit = lignes.reduce((s, l) => s + enCentimes(l.debit), 0)
+  const credit = lignes.reduce((s, l) => s + enCentimes(l.credit), 0)
+  return { totalDebit: debit / 100, totalCredit: credit / 100, ecart: (debit - credit) / 100, equilibree: debit === credit }
 }
 
-// Les sommes de flottants dérivent (0,1 + 0,2 ≠ 0,3) : sur une balance de plusieurs centaines de
-// lignes, l'écart affiché serait un artefact de représentation plutôt qu'un fait comptable.
-function arrondir(n: number): number {
-  return Math.round(n * 100) / 100
+function enCentimes(n: number): number {
+  return Math.round(n * 100)
 }
 
 /** Classe du PCG (1 à 8) d'un numéro de compte — le premier chiffre, et rien d'autre. */

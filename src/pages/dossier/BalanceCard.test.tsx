@@ -214,6 +214,22 @@ describe('BalanceCard — lire et contrôler', () => {
     expect(screen.queryAllByText('Ouvrir le dossier avec ces soldes')).toHaveLength(0)
   })
 
+  // BAL-REPRISE-CENTIME (A) : un seul centime d'écart n'est plus un arrondi d'export — la balance ne se dit pas équilibrée,
+  // l'écart se chiffre dans le refus, et rien ne s'ouvre ; la base, elle, refuse des à-nouveaux à un centime près.
+  it('un écart d’un centime se dit, chiffré, et n’ouvre rien (BAL-REPRISE-CENTIME)', async () => {
+    const aUnCentime = [
+      'Compte;Libelle;Debit;Credit',
+      '401000;Fournisseurs;0,00;1 200,00',
+      '606100;Achats;1 200,01;0,00',
+    ].join('\n')
+    await monter()
+    await deposer(fichier(octetsUtf8(aUnCentime)))
+
+    expect(screen.queryByText('équilibrée')).toBeNull()
+    expect(screen.getByText(/Débit et crédit diffèrent de 0,01\s€ : une balance ne se reprend qu’à écart nul, au centime\./)).toBeTruthy()
+    expect(screen.queryAllByText('Ouvrir le dossier avec ces soldes')).toHaveLength(0)
+  })
+
   it('distingue « pas une balance » de « balance vide »', async () => {
     // Un relevé bancaire déposé par erreur : des dates et des montants, aucun numéro de compte.
     const releve = ['Date;Libelle;Montant', '01/03/2025;VIREMENT;-120,00'].join('\n')

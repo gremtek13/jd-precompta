@@ -449,9 +449,9 @@ export default function BalanceCard({ dossierId, planLu, onPlanRelu }: {
           </p>
           {!controle.equilibree && (
             <p className="error-text" style={{ marginTop: 0 }}>
-              Une balance est équilibrée par construction, toute écriture étant passée en partie
-              double. Un écart dit que l’export ne contient pas tout : il faut le reprendre avant d’y
-              adosser une comptabilité.
+              {`Débit et crédit diffèrent de ${formatMoney(controle.ecart)} : une balance ne se reprend qu’à écart nul, au centime. `
+                + 'Une balance est équilibrée par construction, toute écriture étant passée en partie double. Un écart, même d’un '
+                + 'centime, dit que l’export ne contient pas tout : il faut le reprendre avant d’y adosser une comptabilité.'}
             </p>
           )}
 

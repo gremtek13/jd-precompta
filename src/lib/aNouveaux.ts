@@ -34,9 +34,9 @@ import type { ANouveau } from './types'
 //     porterait l'ouverture de la banque sur un compte et ses mouvements sur un autre, et le solde de
 //     trésorerie ignorerait l'ouverture. L'application ne tient qu'UN compte banque : plusieurs
 //     comptes 512… de la balance y sont donc réunis, et l'écran le dit (`rapproches`).
-//   - **Au centime près**, en centimes entiers. `controlerBalance` tolère un centime d'arrondi
-//     d'export pour dire « équilibrée » ; des à-nouveaux, eux, doivent l'être exactement, sans quoi le
-//     FEC de l'exercice s'ouvrirait déséquilibré. La base refuse d'ailleurs le contraire.
+//   - **Au centime près**, en centimes entiers, comme `controlerBalance` juge la balance depuis
+//     BAL-REPRISE-CENTIME (A) : sans quoi le FEC de l'exercice s'ouvrirait déséquilibré. La base refuse
+//     d'ailleurs le contraire.
 //
 // UNE LIGNE PAR LIGNE DE BALANCE, jamais regroupées : chaque à-nouveau garde le numéro lu dans le
 // fichier (`compteOrigine`), et c'est ce qui permet de dire d'où il vient.
