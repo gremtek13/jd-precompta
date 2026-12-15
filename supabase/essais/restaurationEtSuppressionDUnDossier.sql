@@ -14,7 +14,8 @@
 --   4. personne ne réécrit un commentaire, pas même le super-administrateur : aucune ligne touchée, le texte relu ;
 --   5. la clé `tiers_categories_cabinet_categorie_id_fkey` en cascade, sous son nom ; l'autre clé de la table, et les six
 --      autres clés vers `categories`, telles qu'hier (sans action), chacune sur une table dont le `dossier_id` part en
---      cascade avec le dossier — elles ne retiennent donc pas sa suppression.
+--      cascade avec le dossier — elles ne retiennent donc pas sa suppression ; depuis le 15/12/2026, les deux clés en cascade
+--      des catégories couvertes par les 2 % (304) et des natures de recette (307), avec leurs tables.
 -- La suppression même d'un dossier dont une catégorie propre est visée par une règle du cabinet ne se joue pas ici
 -- (l'outil d'exécution de la production retient une suppression) : elle s'est jouée sur une réplique (l'entrée ci-dessus).
 --
@@ -90,8 +91,14 @@ begin
   verdicts := verdicts || jsonb_build_object('rang', 5, 'etape', '5. la clé de la règle du cabinet vers categories en cascade, sous son nom ; l''autre clé de la table et les six autres clés vers categories telles qu''hier, chacune sur une table dont le dossier_id part en cascade',
     'observe', obs || ' | ' || obs2 || ' | ' || n || ' dossier_id en cascade',
     'ok', obs = 'tiers_categories_cabinet_cabinet_id_fkey=a 85ee801df3fa04589745a3b48fcf3c19,tiers_categories_cabinet_categorie_id_fkey=c 4b363fe5d582b627b60fb7a64d1ad1a6'
-      and obs2 = 'lignes_bancaires=a,operations_caisse=a,pieces=a,regles_affectation_bancaire=a,tiers_categories=a,ventilations_bancaires=a'
-      and n = 6);
+      -- Deux tables neuves citent une catégorie en cascade, leur dossier_id en cascade aussi : les catégories couvertes par les
+      -- 2 % (MEDS3, 304) et la nature d'une recette (TVA4-Q1, 307) ; attendues avec leur table, absentes sinon.
+      and obs2 = case when to_regclass('public.categories_couvertes_par_les_2_pourcent') is not null then 'categories_couvertes_par_les_2_pourcent=c,' else '' end
+                 || 'lignes_bancaires=a,'
+                 || case when to_regclass('public.natures_de_recette_pour_la_franchise') is not null then 'natures_de_recette_pour_la_franchise=c,' else '' end
+                 || 'operations_caisse=a,pieces=a,regles_affectation_bancaire=a,tiers_categories=a,ventilations_bancaires=a'
+      and n = 6 + case when to_regclass('public.categories_couvertes_par_les_2_pourcent') is not null then 1 else 0 end
+                + case when to_regclass('public.natures_de_recette_pour_la_franchise') is not null then 1 else 0 end);
 
   begin
     -- ── Le jeu : un dossier jetable du cabinet du dossier `test`, une pièce, l'accès du client d'essai ──

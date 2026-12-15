@@ -95,6 +95,11 @@
 -- (contrôle 1sexies, son empreinte, que src/lib/autresImpotsDesCotisations.test.ts recalcule), au compte du catalogue
 -- (`roles_du_catalogue`), son compte décalé (637810) au contrôle 32 ; rien d'autre.
 --
+-- ADAPTÉ LE 15/12/2026 AUX ÉCRITURES DE LA SORTIE D'UN BIEN (migration `ecritures_des_sorties`, 312, en production depuis le
+-- 10/12/2026) : ses trois rôles (657000, 757000, 462000, rangs 700 à 720) jugés À PART (contrôle 1septies, leur empreinte, que
+-- src/lib/planComptable.test.ts confronte au texte de la migration), au compte du catalogue (`roles_du_catalogue`), leurs
+-- comptes décalés (657100, 757100, 462100) au contrôle 32 ; rien d'autre.
+--
 -- SUR UNE RÉPLIQUE, EN UNE TRANSACTION (`psql -1 -f`) : le bloc range ses verdicts par `set_config(…, true)`, local à la
 -- transaction, comme l'appel unique d'`execute_sql` ; joué ligne à ligne par psql sans `-1`, la lecture finale trouve un
 -- réglage vide et lève « invalid input syntax for type json » — un défaut de la façon de le jouer, pas de l'essai.
@@ -159,10 +164,15 @@ declare
   roles_des_autres_impots constant text[] := array['autres_impots'];
   empreinte_roles_autres_impots constant text := 'fe86bbbb41ff8802a9559caebbc538d3';
   aux_autres_impots constant boolean := exists (select 1 from supabase_migrations.schema_migrations m where m.name = 'autres_impots_des_cotisations');
+  -- La migration `ecritures_des_sorties` (312) appliquée : les trois rôles de la sortie d'un bien (657000, 757000, 462000,
+  -- rangs 700 à 720) s'y ajoutent, jugés À PART (contrôle 1septies). Son historique en base décide.
+  roles_des_sorties constant text[] := array['valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions'];
+  empreinte_roles_sorties constant text := '2ff5e3c6b2c6e8163866f9a12d27d94a';
+  aux_sorties constant boolean := exists (select 1 from supabase_migrations.schema_migrations m where m.name = 'ecritures_des_sorties');
   roles_du_catalogue constant int := 32 + case when au_personnel then 1 else 0 end + case when au_change then 2 else 0 end
     + case when au_inventaire then 6 else 0 end + case when aux_stocks then 10 else 0 end
     + case when aux_provisions then 6 else 0 end + case when a_l_affectation then 6 else 0 end
-    + case when aux_autres_impots then 1 else 0 end;
+    + case when aux_autres_impots then 1 else 0 end + case when aux_sorties then 3 else 0 end;
   -- Le `case` que cinq fonctions recopiaient : le compte du dirigeant, 108000 en trésorerie. Depuis l'étape PC2
   -- (migrations `la_base_lit_le_plan_1` à `_6`), elles lisent `compte_du_dirigeant` à sa place ; la production et
   -- l'export les portent toutes : `pc2_exigee` est vrai, et le `case` recopié est une faute.
@@ -222,11 +232,11 @@ begin
            || coalesce(libelle_defaut, '') || '|' || coalesce(prefixe_auxiliaire_defaut, '') || '|' || ordre, E'\n' order by ordre))
     into n, texte from roles_comptables where not (role = any (roles_de_l_inventaire)) and not (role = any (roles_des_stocks))
       and not (role = any (roles_des_provisions)) and not (role = any (roles_de_l_affectation))
-      and not (role = any (roles_des_autres_impots));
+      and not (role = any (roles_des_autres_impots)) and not (role = any (roles_des_sorties));
   verdicts := verdicts || jsonb_build_object('controle', '1. le catalogue porte les 32 rôles : les 26 des constantes d''aujourd''hui, les 6 de la vente facturée (son empreinte) — 33 avec le personnel (B7), deux de plus avec le change (31)',
     'observe', n || ' rôle(s), empreinte ' || coalesce(texte, '?'), 'ok', coalesce(n = roles_du_catalogue - case when au_inventaire then 6 else 0 end - case when aux_stocks then 10 else 0 end
       - case when aux_provisions then 6 else 0 end - case when a_l_affectation then 6 else 0 end
-      - case when aux_autres_impots then 1 else 0 end
+      - case when aux_autres_impots then 1 else 0 end - case when aux_sorties then 3 else 0 end
       and texte = case
       when au_change then case
         when au_468 and au_personnel then empreinte_catalogue_468_personnel_change when au_468 then empreinte_catalogue_468_change
@@ -263,6 +273,12 @@ begin
   verdicts := verdicts || jsonb_build_object('controle', '1sexies. le rôle des autres impôts (EXP58-Q6) : à son empreinte si la migration autres_impots_des_cotisations est en base, absent sinon',
     'observe', n || ' rôle(s), empreinte ' || coalesce(texte, '—'),
     'ok', coalesce(case when aux_autres_impots then n = 1 and texte = empreinte_roles_autres_impots else n = 0 end, false));
+  select count(*), md5(string_agg(role || '|' || array_to_string(racines, ',') || '|' || compte_defaut || '|'
+           || coalesce(libelle_defaut, '') || '|' || coalesce(prefixe_auxiliaire_defaut, '') || '|' || ordre, E'\n' order by ordre))
+    into n, texte from roles_comptables where role = any (roles_des_sorties);
+  verdicts := verdicts || jsonb_build_object('controle', '1septies. les trois rôles de la sortie d''un bien (312) : à leur empreinte si la migration ecritures_des_sorties est en base, absents sinon',
+    'observe', n || ' rôle(s), empreinte ' || coalesce(texte, '—'),
+    'ok', coalesce(case when aux_sorties then n = 3 and texte = empreinte_roles_sorties else n = 0 end, false));
 
   select count(*) filter (where compte_defaut !~ '^[0-9]{6}$'
                             or not exists (select 1 from unnest(racines) x(r) where left(compte_defaut, length(x.r)) = x.r)),
@@ -783,6 +799,13 @@ begin
     if aux_autres_impots then
       insert into plan_comptable_dossier (dossier_id, role, compte, prefixe_auxiliaire) values (dossier_libre, 'autres_impots', '637810', null);
       n := n + 1;
+    end if;
+    -- La sortie d'un bien (migration `ecritures_des_sorties`, 312) : ses trois comptes décalés.
+    if aux_sorties then
+      insert into plan_comptable_dossier (dossier_id, role, compte, prefixe_auxiliaire) values
+        (dossier_libre, 'valeur_des_immobilisations_cedees', '657100', null), (dossier_libre, 'produits_des_cessions', '757100', null),
+        (dossier_libre, 'creances_sur_cessions', '462100', null);
+      n := n + 3;
     end if;
     select count(*) filter (where public.compte_du_role(dossier_libre, p.role) is distinct from p.compte),
            count(*) filter (where public.compte_du_role(dossier_client, p.role) is distinct from r.compte_defaut)

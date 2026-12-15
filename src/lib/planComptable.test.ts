@@ -819,3 +819,22 @@ describe('les six rôles de la vente facturée (étape VF2), au catalogue de la 
     expect(daujourdhui('4458')).toEqual(['remboursement_tva_demande'])
   })
 })
+
+describe('les trois rôles de la sortie d’un bien dans l’essai du plan (contrôles 1septies et 32)', () => {
+  it('leur empreinte est celle des rôles que la migration insère (`ROLES_DE_LA_SORTIE`), et l’essai l’exige', () => {
+    const empreinte = createHash('md5').update(ROLES_DE_LA_SORTIE.map((r) =>
+      `${r.role}|${r.racines.join(',')}|${r.compteDefaut}|${r.libelleDefaut}|${r.prefixeAuxiliaireDefaut ?? ''}|${r.ordre}`).join('\n')).digest('hex')
+    expect(empreinte).toBe('2ff5e3c6b2c6e8163866f9a12d27d94a')
+    expect(ESSAI).toContain(`empreinte_roles_sorties constant text := '${empreinte}';`)
+    expect(ESSAI).toContain("roles_des_sorties constant text[] := array['valeur_des_immobilisations_cedees', 'produits_des_cessions', 'creances_sur_cessions'];")
+  })
+
+  it('leurs comptes décalés du contrôle 32 sont sous leur racine, et aucun n’est leur défaut', () => {
+    const decales: Record<string, string> = { valeur_des_immobilisations_cedees: '657100', produits_des_cessions: '757100', creances_sur_cessions: '462100' }
+    for (const r of ROLES_DE_LA_SORTIE) {
+      expect(decales[r.role].startsWith(r.racines[0]), r.role).toBe(true)
+      expect(decales[r.role], r.role).not.toBe(r.compteDefaut)
+      expect(ESSAI).toContain(`(dossier_libre, '${r.role}', '${decales[r.role]}', null)`)
+    }
+  })
+})
