@@ -607,13 +607,14 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   (`adresse_de_reponse_du_dossier`, au service seul) pour une facture, un devis et la relance d'une facture, 503 si la lecture échoue, la
   relance de pièces gardant l'adresse du compte qui l'envoie ; `ADRESSE_DE_REPONSE_PREVUE` et `ADRESSE_DE_REPONSE_EN_BASE` levés
   → « LA 52 EN PRODUCTION (323) ».
-- **Préparée le 14/12/2026, PAS appliquée, accordée par le cabinet, drapeaux baissés** (chaîne … 29, 48, 20) : 48
-  `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1, à coller ; renverse 23Q2Q2-Q1) → « TROISIÈME LOT : LES PRÉPARÉES 48 À 53 ».
+- **En production le 15/12/2026 (324, collée)** : la n° 48 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1 (A), renverse 23Q2Q2-Q1 :
+  l'entrée d'un compte dans une équipe retire ses accès client, dit dans la confirmation), `ACCES_RETIRES_A_L_ENTREE_PREVU` et
+  `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levés → « LA 48 EN PRODUCTION (324) ».
 - **Le compte d'une équipe ne reçoit pas d'accès client, en base** (ACCEQ, la n° 46 `acces_client_hors_de_l_equipe`, en production depuis
   le 14/12/2026, 315, par l'outil, ACCEQ-migration (A)) : 23514 pour tout auteur, la restauration exceptée ; `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`
   levé ; `create-client-access` déployée le 14/12/2026 (v24, ACCES2-deploiement (A)) ; ACCEQ-Q1 (A), l'entrée dans l'équipe retire les accès
-  client, la préparée 48 → « ACCEQ EN PRODUCTION (315) ».
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restent au tableau onze, les dix de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
+  client, la n° 48 (324) → « ACCEQ EN PRODUCTION (315) ».
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restent au tableau dix, les neuf de la chaîne et e7a) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1626,7 +1627,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   La nature « taxable » d'une recette d'un exonéré (TVACMP-Q1 (A)) : la 43 `nature_taxable_des_recettes` en production depuis le 10/12/2026 (310, collée, TVACMPQ1-migration (A)), `NATURE_TAXABLE_PREVUE` levé : offerte dans un dossier exonéré seul, règle d'écran ; le seuil passé, la TVA due sur les seules recettes taxables, les soins restant exonérés ; les seuils généraux de l'art. 293 B, I, la case « seuils propres » non lue, dit ; ventes facturées et écritures libres hors du cumul, dit (TVACMPQ1-Q1 à Q4 (A)) → « TVACMP-Q1 (A) : LA NATURE « TAXABLE » D'UNE RECETTE (PRÉPARÉE 43) », « 10/12/2026 — DEUX MIGRATIONS EN PRODUCTION (310, 311) ».
 - **L'autoliquidation d'un service acheté hors de France et la TVA exclue du droit à déduction se disent en attention** (TVACMP-Q2 (B), Q3 (B)) : `autoliquidation-hors-de-france` (`lib/autoliquidationHorsDeFrance.ts`, un dossier exonéré ou en franchise, la fiche hors de France, la TVA au taux normal supposé, dit comme une hypothèse, TVACMP2-Q1 (A), rien écrit) ; `tva-exclue-du-droit-a-deduction` (`lib/tvaExclueDuDroitADeduction.ts`, un redevable, la catégorie ou les mots, la liste gardée telle quelle, TVACMP3-Q1 (A), la CA3 inchangée) → « TVACMP-Q2 (B) ET TVACMP-Q3 (B) ».
 - **Le modèle comptable** se règle tant que le brouillon est vide → « LA COMPTABILITÉ D'ENGAGEMENT » ; le lettrage se
-  DÉDUIT du rapprochement → « LE LETTRAGE SE DÉDUIT DU RAPPROCHEMENT ». **Ouverture** : une balance reprise contrôlée
+  DÉDUIT du rapprochement → « LE LETTRAGE SE DÉDUIT DU RAPPROCHEMENT ». **Ouverture** : une balance reprise contrôlée, équilibrée au centime en centimes entiers, sans tolérance (BAL-REPRISE-CENTIME (A)),
   devient les à-nouveaux, une fois ; ensuite seulement après validation du précédent (`soldes_reportes`) → « LA
   VALIDATION D'UN EXERCICE ÉCRIT L'OUVERTURE » ; la reprise ne range que la banque, le 44566 et le 44571, et le dit
   (`compteQueLApplicationEcrit`) → « UNE BALANCE REPRISE DEVIENT LES À-NOUVEAUX ».
@@ -1702,7 +1703,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   remède nomme la correction de la pièce, hors taxe, TVA ou TTC (`remedeDuDesequilibre`, BALQ1-Q1 (A)) → « BAL-Q1 ET BALQ1-Q1 ».
 - **Rapprochement** : valider automatiquement demande TROIS signaux ; un lot n'écrit que ce qui n'a qu'un candidat dans
   les DEUX sens ; la banque fait foi sous `min(2 %, 5 €)` ; un mouvement n'a qu'un lien
-  (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». **Un exercice validé se
+  (`lignes_bancaires_un_seul_rapprochement`) ; une pièce et une échéance candidates du même mouvement le laissent hors du lot (RAPP-Q1), l'échéance cherchée à sept jours, rapprochée à cinq seulement (RAPP3-Q1 (A)) → « LA BANQUE FAIT FOI, MAIS SOUS UN SEUIL ». **Un exercice validé se
   fige** par DÉCLENCHEURS, frontière au 31 décembre, deux sorties seulement (suppression du dossier, restauration) ; une
   échéance de cotisation se fige à la date qui la compte ; préalables dits avant le clic (`prealablesValidation.ts`), chaque
   refus de `valider_exercice` et des déclencheurs de ses tables rangé dans `refusDeLaValidation.test.ts`, qui part de l'export
@@ -1732,7 +1733,7 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   contre les exports des banques (`importReleveBanques.test.ts`) ; la colonne du solde courant tire le contrôle seulement prouvée sur
   tout le fichier, sinon se tait et le dit (IMPORT-Q1) ; les soldes de période de la Caisse d'Épargne datés par son préambule (BANQ-Q2) ;
   une date que l'en-tête dit « UTC » ramenée au jour de Paris (BANQ-Q3) ; l'UTF-16 lu par sa marque, un nul refusé (IMPREL-Q1) ; une dernière ligne
-  sans décimales d'un fichier sans fin de ligne ni contrôle, dite (IMPREL-Q2) → « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
+  sans décimales d'un fichier sans fin de ligne ni contrôle, dite (IMPREL-Q2) ; une opération d'un PDF datée après le jour de Paris s'écarte et se compte (IMPORT-FUTUR-PDF (A)) → « L'IMPORT D'UN RELEVÉ : LE SOLDE COURANT », « L'IMPORT D'UN RELEVÉ PAR
   FICHIER, CORRIGÉ AVANT L'ANNÉE 2025 DU PRATICIEN », « LE RELEVÉ IMPORTÉ EN OFX OU EN QIF (LIGNE 26.6, MVP) », « L'IMPORT D'UN
   RELEVÉ PAR FICHIER ÉPROUVÉ CONTRE LES EXPORTS RÉELS DES BANQUES ». **La date de valeur**
   (EXP58-Q4, en production depuis le 17/11/2026 (237), `DATE_DE_VALEUR_PREVUE` levé) : `lignes_bancaires.date_valeur` nullable, à 92 jours au plus
