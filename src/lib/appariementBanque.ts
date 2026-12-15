@@ -634,8 +634,8 @@ export function candidatsCotisations<C extends CotisationRapprochable>(
  * la fenêtre de l'appariement (`JOURS_TOLERANCE`). Le lot « Valider et rapprocher » (`sousLesEcheancesEnFace`), le signal d'un
  * justificatif possible (lib/reglesAffectation.ts) et la fiche d'un mouvement posent cette question par cette seule fonction :
  * la fiche montre une pièce et une échéance « aussi bien », sans geste principal, exactement quand ce lot ne tranche pas.
- * « Tout rapprocher », dans sa fenêtre plus étroite (`JOURS_TOLERANCE_RAPPROCHEMENT`), n'hésite que sur une partie de ces cas :
- * la fiche n'est jamais moins prudente qu'aucun des deux lots.
+ * « Tout rapprocher » la pose aussi, par cette fonction, avant de retenir une pièce (RAPP3-Q1 (A)) : les trois chemins voient
+ * l'échéance concurrente dans la même fenêtre de sept jours.
  */
 export function echeancesEnFace<C extends CotisationRapprochable>(
   ligne: LigneBancaire,
@@ -679,6 +679,12 @@ export function echeancesEnFace<C extends CotisationRapprochable>(
  * déjà payée — sort du lot et se compte parmi les ambigus. Aucune n'est jamais retenue. Une ligne qui n'a qu'elles pour
  * candidates n'avait rien à écrire : elle ne se compte pas. Sans valeur par défaut : un appelant qui l'oublierait ne compile
  * pas ; `[]` dit qu'il n'y en a aucune.
+ *
+ * L'ÉCHÉANCE QUI ATTEND AUSSI CE MOUVEMENT SE VOIT À SEPT JOURS (RAPP3-Q1 (A), réponse du cabinet du 14/12/2026) : une pièce
+ * n'est retenue que si aucune échéance ne lui fait face dans la fenêtre de l'appariement (`echeancesEnFace`, `JOURS_TOLERANCE`),
+ * la même que « Valider et rapprocher » (`sousLesEcheancesEnFace`) et la fiche d'un mouvement. Hier, à cinq jours, une pièce à
+ * deux jours et une échéance à six partaient sur la pièce, et l'échéance restait sans paiement. Seule la question « une échéance
+ * l'attend-elle aussi ? » s'élargit : une échéance ne se RETIENT qu'à `joursTolerance`, comme une pièce.
  */
 export function planRapprochementAutomatique(
   lignesNonRapprochees: LigneBancaire[],
@@ -699,12 +705,16 @@ export function planRapprochementAutomatique(
   const indexDesConcurrentes = piecesParMontant(concurrentes)
   const aucuneExclue: ReadonlySet<string> = new Set()
   const disputees = new Set<string>()
+  const sousUneEcheance = new Set<string>()
   for (const ligne of lignesNonRapprochees) {
     const pieces = candidatsPiecesDeLIndex(ligne, index, dejaRapprochees.pieces, sources, joursTolerance)
     if (concurrentes.length > 0 && candidatsPiecesDeLIndex(ligne, indexDesConcurrentes, aucuneExclue, sources, joursTolerance).length > 0) {
       disputees.add(ligne.id)
     }
     const cotis = candidatsCotisations(ligne, cotisations, dejaRapprochees.cotisations, joursTolerance)
+    if (cotis.length > 0 || (pieces.length > 0 && echeancesEnFace(ligne, cotisations, dejaRapprochees.cotisations).length > 0)) {
+      sousUneEcheance.add(ligne.id)
+    }
     parLignePieces.set(ligne.id, pieces)
     parLigneCotisations.set(ligne.id, cotis)
     for (const p of pieces) lignesParPiece.set(p.id, (lignesParPiece.get(p.id) ?? 0) + 1)
@@ -728,7 +738,7 @@ export function planRapprochementAutomatique(
       continue
     }
 
-    if (pieces.length === 1 && cotis.length === 0 && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
+    if (pieces.length === 1 && !sousUneEcheance.has(ligne.id) && (lignesParPiece.get(pieces[0].id) ?? 0) === 1) {
       retenus.push({ ligneId: ligne.id, pieceId: pieces[0].id })
       continue
     }

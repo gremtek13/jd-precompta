@@ -626,6 +626,47 @@ describe('planRapprochementAutomatique', () => {
         AUCUNE_FACTURE_SOURCE, [])
       expect(plan.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
     })
+
+    // RAPP3-Q1 (A), réponse du cabinet du 14/12/2026 : « Tout rapprocher » voit l'échéance concurrente dans la fenêtre de
+    // l'appariement (sept jours), comme « Valider et rapprocher » et la fiche d'un mouvement. L'exemple du cabinet : une pièce à
+    // deux jours du mouvement et une échéance à six — hier, à cinq jours, la pièce partait seule et l'échéance restait impayée.
+    it('une pièce à deux jours et une échéance à six : le mouvement reste hors du lot (RAPP3-Q1)', () => {
+      const aDeuxJours = piece({ id: 'p', statut: 'validee', date_piece: '2025-06-03' })
+      const aSixJours = cot({ echeance: '2025-06-11' })
+      const plan = planRapprochementAutomatique(
+        [ligne({ id: 'l1' })], [aDeuxJours], [aSixJours], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+      expect(plan.retenus).toEqual([])
+      expect(plan.ecartesPourAmbiguite).toBe(1)
+      // La même question que les deux autres chemins, par la même fonction.
+      expect(echeancesEnFace(ligne({ id: 'l1' }), [aSixJours], new Set()).map((c) => c.id)).toEqual(['c1'])
+    })
+
+    it('à sept jours encore, en amont comme en aval ; à huit, la pièce part seule (RAPP3-Q1)', () => {
+      const p = piece({ id: 'p', statut: 'validee', date_piece: '2025-06-03' })
+      const plan = (echeance: string) => planRapprochementAutomatique(
+        [ligne({ id: 'l1' })], [p], [cot({ echeance })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, []).retenus
+      expect(plan('2025-06-12')).toEqual([])
+      expect(plan('2025-05-29')).toEqual([])
+      expect(plan('2025-06-13')).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
+      expect(plan('2025-05-28')).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
+    })
+
+    it('une échéance à six jours seule ne se rapproche pas : elle ne fait que retenir la pièce (RAPP3-Q1)', () => {
+      // La fenêtre qui RETIENT reste celle du lot (cinq jours) : élargie à la seule question « une échéance l'attend-elle aussi ? ».
+      const plan = planRapprochementAutomatique(
+        [ligne({ id: 'l1' })], [], [cot({ echeance: '2025-06-11' })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+      expect(plan).toEqual({ retenus: [], ecartesPourAmbiguite: 0, ecartesParLesVentes: [] })
+    })
+
+    it('une échéance à six jours déjà rapprochée ou payée depuis le compte personnel ne retient rien (RAPP3-Q1)', () => {
+      const p = piece({ id: 'p', statut: 'validee', date_piece: '2025-06-03' })
+      const rapprochee = planRapprochementAutomatique([ligne({ id: 'l1' })], [p], [cot({ echeance: '2025-06-11' })],
+        { pieces: new Set<string>(), cotisations: new Set(['c1']) }, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+      expect(rapprochee.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
+      const personnelle = planRapprochementAutomatique([ligne({ id: 'l1' })], [p],
+        [cot({ echeance: '2025-06-11', paiement_personnel_le: '2025-06-10' })], vide, AUCUN_HORS_DES_LOTS, AUCUNE_FACTURE_SOURCE, [])
+      expect(personnelle.retenus).toEqual([{ ligneId: 'l1', pieceId: 'p' }])
+    })
   })
 })
 
@@ -770,8 +811,8 @@ describe('sousLesEcheancesEnFace', () => {
 })
 
 // RAPP2-Q1 (A) : la fiche d'un mouvement montre une pièce et une échéance « aussi bien » par le MÊME calcul que « Valider et
-// rapprocher » — `echeancesEnFace`, dans la fenêtre de l'appariement. « Tout rapprocher », dans la sienne (cinq jours), n'hésite
-// que sur une partie de ces cas : la fiche n'est jamais moins prudente qu'aucun des deux lots.
+// rapprocher » — `echeancesEnFace`, dans la fenêtre de l'appariement. « Tout rapprocher » la pose aussi, par cette fonction,
+// depuis RAPP3-Q1 (A) ; il ne RETIENT une échéance que dans sa fenêtre à lui (cinq jours), `candidatsCotisations` par défaut.
 describe('echeancesEnFace', () => {
   const cot = (o: Partial<CotisationRapprochable>): CotisationRapprochable =>
     ({ id: 'c1', echeance: '2025-06-05', montant_appele: 38.4, montant_verse: null, paiement_personnel_le: null, ...o })
@@ -781,7 +822,7 @@ describe('echeancesEnFace', () => {
     const cotisations = [cot({ id: 'j0' }), cot({ id: 'j6', echeance: '2025-06-11' }), cot({ id: 'j7', echeance: '2025-06-12' }), cot({ id: 'j8', echeance: '2025-06-13' })]
     expect(echeancesEnFace(l, cotisations, new Set()).map((c) => c.id)).toEqual(['j0', 'j6', 'j7'])
     expect(echeancesEnFace(l, cotisations, new Set())).toEqual(candidatsCotisations(l, cotisations, new Set(), JOURS_TOLERANCE))
-    // « Tout rapprocher » n'en voit qu'une partie : la fiche en montre au moins autant.
+    // La fenêtre qui retient, celle de « Tout rapprocher », n'en garde qu'une partie.
     expect(candidatsCotisations(l, cotisations, new Set()).map((c) => c.id)).toEqual(['j0'])
   })
 
