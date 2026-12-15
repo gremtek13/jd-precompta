@@ -1860,3 +1860,54 @@ sauvegarde, les paramètres se lisant en entier. `send-email` se déploie depuis
 devis ou la relance d'une facture, et une lecture illisible rend 503 sans rien envoyer ni réserver ; tant que la version en ligne
 n'est pas redéployée, ces e-mails répondent au compte qui les envoie, comme avant, et une adresse saisie dans l'écran reste sans
 effet.
+
+**Collée par le cabinet, `20261214160000_acces_client_retires_a_l_entree_dans_l_equipe` (324, la préparée 48).** Collée le
+15/12/2026 dans l'éditeur SQL, sur l'accord du cabinet (ACCEQ-Q1 (A) : l'entrée dans l'équipe retire les accès client du compte ;
+le texte retire des lignes de `memberships` dans le corps de sa fonction, et l'outil l'aurait retenu), avec sa ligne d'historique
+sous la version de son fichier — antérieure à celle de la 51 : l'export, comme la dérive, la range entre la 47 (320) et la 51
+(321) ; texte inchangé à l'octet (`f99d2b2b223f534e2116b492908f2407`, 14 667 octets : l'empreinte du fichier et celle de la ligne
+d'historique, fins de ligne ramenées à `\n` ; la ligne collée porte des retours chariot, comme le corps de la fonction, que la
+garde de fin et la garde de tête du retour ôtent avant de comparer : `fb3d8a04dd53ec12370242ecfe6cae21`). La fonction
+`retirer_les_acces_client_de_l_equipe()`, neuve, `security definer`, au chemin fixé (`public`), qu'aucun rôle de l'API n'exécute
+(seul le rôle du service, par le défaut du schéma), et son commentaire ; le déclencheur `cabinet_admins_acces_client_retires`,
+AFTER INSERT OR UPDATE OF user_id ON `cabinet_admins`, FOR EACH ROW : le compte qui entre dans une équipe perd tous ses accès
+client, dans la même transaction, pour tout auteur, sous le verrou SHARE ROW EXCLUSIVE de `memberships` ; un rôle changé ne retire
+rien. La n° 46 intacte (`8bd056b4…`) ; ni table, ni colonne, ni policy, aucun droit ouvert ; le socle ne change pas ; au collage,
+aucun accès client d'un compte d'équipe (la garde de tête l'exigeait, relu en production après : aucun). Relevés en production le
+15/12/2026, en lecture seule, et égaux au dépôt : la dérive, 324 fichiers et 324 migrations, `ec8ce09ef784ffc635c3ba1d31d9ebf4` ; le
+socle, 87 instructions, `b37609403224202e902926e05434c95e`, inchangé depuis 317 ; l'inventaire, 4 282 objets,
+`0de2777c9610a46c14554f247e40e5f7` (2 de plus qu'à 323 : la fonction et le déclencheur) ; `signature.sql`, égal sur ses neuf
+familles (colonnes 1 576 `f7c42059…`, contraintes 1 235 `e5c51e59…`, déclencheurs 319 `e248413b…`, droits des fonctions 535
+`a3a01e8b…`, droits des tables 144 `df553318…`, fonctions 535 `49b5007d…`, index 422 `d4932c4b…`, policies 272 `e1ccf892…`, RLS
+144 `be8439dd…`). Les mêmes valeurs sur une copie de la copie semée à 317, portée à 323 par les six textes de 318 à 323 sous leurs
+lignes d'historique (elle y rendait la signature que ce fichier donne pour 323), puis à 324 par le texte de la 48 tel que le
+cabinet l'a collé (fins de ligne `\r\n`, sans le saut final : la même ligne d'historique, le même corps brut `3949b502…`) ; et sur
+l'export rejoué dans une grappe neuve (`reprise/rejouer.py` : 324 migrations rejouées, 98 objets du socle intercalés, 8 formes
+provisoires, 0 reprise), la dérive, le socle, l'inventaire et `signature.sql` sur ses neuf familles. Sur cette copie, `accesClientRetiresALEntreeDansLEquipe` est juste avec la migration (10 étapes et 4 mutations sur 4 ; portée à 323,
+sans elle, ses lignes CONSTAT disaient l'accès qui reste), comme les essais que le tableau du banc lui donnait
+(`accesClientHorsDeLEquipe` 19, `accesOuvertsParLaFonctionSeule` 10, `achatsClient` 64, `adresseDesAccesRetires` 33,
+`adresseDesAccesRetiresSuppression` 14, `auteurDesOuvertures` 39, `caseDossier` 80, `departDuClient` 0 en faute sur 49,
+`documentsCabinet` 83, `dossierDuCabinet` 0 en faute sur 31 étapes, `droitsAcces` 115 avec le semis du second accès, `factures`
+145 (`psql -1`), `originauxDesImports` 54 et 7 sur 7, `traceDesDroits` 54, `traceDesDroitsSuppression` 18) et les communs
+(`validationExercice` 250/250, `fonctionsDuDossierParDAutres` 0 en faute sur 528 appels et 132 fonctions, `citationsEntreDossiers`
+0 en faute sur 158, `droitsHorsRls` juste, `objetsDAilleurs` 0 en faute sur 1 074 sondes) ; `rls.sql` 0 en faute (354 invariants,
+1 653 vérifications, 223 mutations sur 223, 7 EN ATTENTE, comme à 323) ; `restauration.sql`, inchangé, IDENTIQUE (128 tables, 17
+lignes) ; au banc du leurre, les douze essais joués en production dont ce rangement retouche un commentaire (les deux de la 46 et
+de la 48, 20 et 16 verdicts, et dix qui disaient « la préparée 48 ») SÛRS : aucun écart, aucun motif, aucune écriture du leurre ;
+les quatre autres, de réplique seulement, justes sur la copie. Le banc des préparées sur cette copie : la chaîne des neuf juste (324 au départ ; au
+bout, la dérive 333, le socle 102 et l'inventaire 4 738, `rls.sql` 376 invariants, 1 893 vérifications, 248 mutations sur 248, sans
+EN ATTENTE), ses retours à rebours rendant la signature, le socle et l'inventaire de 324 ; e7a toujours refusée. Le tableau ne sème
+plus rien : la 48 était seule à nommer `droitsAcces`. Ni les essais ni `rls.sql` n'ont été rejoués en production par ce rangement.
+Le retour reste dans `supabase/preparees/retour/`, À COLLER (il retire le déclencheur et la fonction ; aucune donnée) : joué sur
+une base de la copie, il rend la signature de 323 sur ses neuf familles (la signature étendue n'en diffère que du commentaire de
+la fonction), les deux essais justes, celui de la 48 dans son état d'avant ; il se refuse ensuite par sa garde de tête (P0001), et
+la 48 réappliquée rend la signature de 324, une seconde application refusée par la sienne. Il se joue
+`ACCES_RETIRES_A_L_ENTREE_EN_BASE` rebaissée et `create-team-member` redéployée d'abord, puis `ACCES_RETIRES_A_L_ENTREE_PREVU`
+rebaissé et l'application publiée, et son fichier quitte l'export ; les accès retirés entre-temps ne reviennent pas (l'onglet Accès
+les rouvre). Les drapeaux sont levés avec ce rangement : `ACCES_RETIRES_A_L_ENTREE_PREVU` (src/lib/accesRetiresALEntreeDansLEquipe.ts :
+la confirmation de l'entrée d'un client dans l'équipe dit le retrait de ses accès, et plus « ses accès restent ») et
+`ACCES_RETIRES_A_L_ENTREE_EN_BASE` (`create-team-member` : la phrase du premier refus, 409, l'annonce ; le marqueur, le statut et
+ce que la fonction écrit ne changent pas) ; rien n'entre au plan de sauvegarde. `create-team-member` se déploie depuis ce commit
+(`verify_jwt` à `false`, comme `supabase/config.toml`) ; tant que la version en ligne n'est pas redéployée, son premier refus dit
+encore « et rien n'a été changé », que la page de l'équipe n'affiche pas : sur le marqueur, elle ouvre sa confirmation, qui dit déjà
+le retrait.

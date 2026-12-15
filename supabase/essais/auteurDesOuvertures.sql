@@ -22,7 +22,7 @@
 -- d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu chef par son seul
 -- rôle, ou affecté à DT ou à DU seul, le temps d'une étape — le patron de `traceDesDroits.sql` ; la base le nomme MEMBRE. Le
 -- compte client d'essai n'entre jamais dans une équipe : la 46 (ACCEQ, `acces_client_hors_de_l_equipe`) refuse au compte
--- d'une équipe tout accès client hors de la restauration, et la préparée 48 (ACCEQ-Q1) retire ses accès au client qui y
+-- d'une équipe tout accès client hors de la restauration, et la n° 48 (ACCEQ-Q1) retire ses accès au client qui y
 -- entre ; l'essai vaut avant comme après elle. N se pose comme la restauration le
 -- pose — l'accès sous la session du chef, super-administrateur (rien de tracé), puis son arrivée sans auteur, à l'instant. Chaque étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL

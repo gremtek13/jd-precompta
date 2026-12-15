@@ -274,9 +274,10 @@ export const CE_QUE_PERD_LE_CLIENT = ceQuePerdLeClientSelon(
   lettresDuClientPrevues(), TRESORERIE_A_90_JOURS_OFFERTE, null, LECTURES_DU_CLIENT_RESSERREES)
 
 /**
- * Ce qui reste : ses accès, en base, que l'application lui rouvre dès qu'il n'a plus de ligne d'équipe (23Q2Q2-Q1). Plus vrai
- * une fois la migration n° 48 en base (ACCEQ-Q1 (A)) : la confirmation dit alors `CE_QUI_EST_RETIRE_AU_CLIENT`, sous
- * `ACCES_RETIRES_A_L_ENTREE_PREVU`.
+ * Ce qui restait avant la migration n° 48 : ses accès, en base, que l'application lui rouvrait dès qu'il n'avait plus de ligne
+ * d'équipe (23Q2Q2-Q1). Plus vrai depuis la n° 48 en base (15/12/2026, ACCEQ-Q1 (A)) : la confirmation dit
+ * `CE_QUI_EST_RETIRE_AU_CLIENT`, sous `ACCES_RETIRES_A_L_ENTREE_PREVU`, levé. Gardée, et éprouvée, tant que le drapeau existe :
+ * le retour de la migration le rebaisse.
  */
 export const CE_QUI_RESTE_AU_CLIENT = "Ses accès restent dans l'onglet Accès de ses dossiers : la retirer de l'équipe "
   + "(« Retirer ») lui rend son espace client, dès qu'elle rouvre l'application."
@@ -292,7 +293,7 @@ export interface ConfirmationDeLEntree {
 /**
  * Ce que dit la fenêtre de confirmation, avec l'adresse et le rôle TELS QU'ILS PARTIRONT (ceux du premier appel, que le
  * second renvoie) : qui entre, comme quoi, et ce que la personne y perd. `accesRetires` : la base retire-t-elle ses accès
- * client à l'entrée (la migration n° 48, ACCEQ-Q1 (A)) ? Par défaut, le drapeau qui l'attend.
+ * client à l'entrée (la migration n° 48, ACCEQ-Q1 (A), en base depuis le 15/12/2026) ? Par défaut, le drapeau, levé avec elle.
  */
 export function confirmationDeLEntree(
   adresse: string, role: RoleCabinetAdmin, accesRetires: boolean = ACCES_RETIRES_A_L_ENTREE_PREVU,

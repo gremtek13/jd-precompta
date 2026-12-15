@@ -63,7 +63,7 @@ declare
   d8 constant uuid := '1a500000-0000-4000-8000-0000000000d8';
   super constant text := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   -- Le chef du cabinet qui n'est pas super-administrateur : un compte jetable, créé par l'essai (sur une réplique seulement),
-  -- promu au contrôle 6. Le client de d2 est le compte client d'essai, qui n'entre jamais dans l'équipe : la préparée 48
+  -- promu au contrôle 6. Le client de d2 est le compte client d'essai, qui n'entre jamais dans l'équipe : la n° 48
   -- (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait son accès à d2 à l'entrée, et les contrôles
   -- qui le supposent (6, 7, 8, M-DP3) ne prouveraient plus rien ; l'essai vaut avant comme après elle.
   chef constant text := '1a500000-0000-4000-8000-0000000000c1';

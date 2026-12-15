@@ -24,7 +24,7 @@
 -- (2 à 5, 10, 12), et celui du compte du chef quand il passe au compte client (8). LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LES MEMBRES
 -- sont le membre d'équipe d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client),
 -- promu chef par son seul rôle, ou affecté à DT ou à DU seul, le temps d'une étape — le patron de `traceDesDroits.sql` : le
--- compte client d'essai n'entre jamais dans une équipe, dont la préparée 48 (ACCEQ-Q1) lui retirerait les accès du jeu, et
+-- compte client d'essai n'entre jamais dans une équipe, dont la n° 48 (ACCEQ-Q1) lui retirerait les accès du jeu, et
 -- l'essai vaut avant comme après elle. Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté »
 -- le relit. Les verdicts voyagent dans un réglage LOCAL (`essai.adresse_des_acces_retires`) : le fichier se joue d'un seul

@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { fichiersDuSchema, fichiersPrepares } from '../test/schema'
+import { fichiersDuSchema, fichiersPrepares, migrationRangee } from '../test/schema'
 import { sansCommentaires } from '../test/blocsSql'
 import {
   ACCES_RETIRES_A_L_ENTREE_PREVU, CE_QUI_EST_RETIRE_AU_CLIENT, NOM_DE_LA_MIGRATION_DES_ACCES_RETIRES, phraseDeLEntreeAConfirmer,
@@ -8,16 +8,18 @@ import {
 } from './accesRetiresALEntreeDansLEquipe'
 import { CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, confirmationDeLEntree } from './creationDesComptes'
 
-// L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 48) : la règle du module,
-// puis la migration, son retour, son essai et `create-team-member` confrontés à elle, et la confirmation de l'entrée dans ses
-// deux états. La base elle-même se juge par supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql, sur une réplique (ses
-// mutations y mordent). Données FICTIVES.
+// L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration n° 48, collée par le cabinet le 15/12/2026,
+// en production depuis, 324) : la règle du module, puis la migration, son retour, son essai et `create-team-member` confrontés à
+// elle, et la confirmation de l'entrée dans ses deux états — celui d'avant reste éprouvé tant que son code existe. La base
+// elle-même se juge par supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql, sur une réplique (ses mutations y mordent).
+// Données FICTIVES.
 
 const NOM = NOM_DE_LA_MIGRATION_DES_ACCES_RETIRES
 const racine = new URL('../../', import.meta.url).pathname
 const lire = (chemin: string) => readFileSync(racine + chemin, 'utf8')
-const PREPAREE = fichiersPrepares().find((f) => new RegExp(`/\\d{14}_${NOM}\\.sql$`).test(f.chemin))
-const EXPORTEE = fichiersDuSchema().find((f) => new RegExp(`/\\d{14}_${NOM}\\.sql$`).test(f.chemin))
+const EXPORTEE = `supabase/schema/20261214160000_${NOM}.sql`
+// Le texte de la migration, où qu'il soit : rangée dans l'export depuis le 15/12/2026, préparée avant.
+const MIGRATION = [...fichiersDuSchema(), ...fichiersPrepares()].find((f) => new RegExp(`/\\d{14}_${NOM}\\.sql$`).test(f.chemin))
 const FONCTION = lire('supabase/functions/create-team-member/index.ts')
 
 describe('la règle du déclencheur', () => {
@@ -29,14 +31,17 @@ describe('la règle du déclencheur', () => {
 })
 
 describe('la migration n° 48, son retour, son essai et create-team-member disent la même chose', () => {
-  it('préparée, pas dans l’export, et le drapeau baissé avec elle', () => {
-    expect(PREPAREE, 'la préparée').toBeDefined()
-    expect(EXPORTEE).toBeUndefined()
-    expect(ACCES_RETIRES_A_L_ENTREE_PREVU).toBe(false)
+  it('rangée dans l’export (324), plus préparée, le drapeau levé avec elle ; son retour et son essai restent', () => {
+    expect(fichiersPrepares().filter((f) => f.chemin.endsWith(`_${NOM}.sql`))).toEqual([])
+    expect(fichiersDuSchema().filter((f) => f.chemin.endsWith(`_${NOM}.sql`)).map((f) => f.chemin)).toEqual([EXPORTEE])
+    expect(MIGRATION?.chemin).toBe(EXPORTEE)
+    expect(ACCES_RETIRES_A_L_ENTREE_PREVU).toBe(migrationRangee(NOM))
+    expect(ACCES_RETIRES_A_L_ENTREE_PREVU).toBe(true)
+    expect(existsSync(`${racine}supabase/preparees/retour/20261214160100_retour_${NOM}.sql`)).toBe(true)
   })
 
   it('le déclencheur de la migration est la règle du module : AFTER ROW, à l’insertion et au changement de compte', () => {
-    const texte = sansCommentaires(PREPAREE!.texte).replace(/\s+/g, ' ')
+    const texte = sansCommentaires(MIGRATION!.texte).replace(/\s+/g, ' ')
     expect(texte).toContain('create trigger cabinet_admins_acces_client_retires after insert or update of user_id on public.cabinet_admins '
       + 'for each row execute function public.retirer_les_acces_client_de_l_equipe();')
     expect(texte).toContain("if tg_op = 'UPDATE' and new.user_id = old.user_id then return null; end if;")
@@ -62,6 +67,7 @@ describe('la migration n° 48, son retour, son essai et create-team-member disen
     const constante = /const ACCES_RETIRES_A_L_ENTREE_EN_BASE = (true|false)\n/.exec(FONCTION)
     expect(constante, 'la constante').not.toBeNull()
     expect(constante![1] === 'true').toBe(ACCES_RETIRES_A_L_ENTREE_PREVU)
+    expect(constante![1]).toBe('true')
     const base = "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation"
     expect(FONCTION).toContain(`"${base}"\n  + (ACCES_RETIRES_A_L_ENTREE_EN_BASE ? ", qui lui retirera ses accès client ; rien n'a été changé." : ", et rien n'a été changé.")`)
     expect(phraseDeLEntreeAConfirmer(false)).toBe(`${base}, et rien n'a été changé.`)
@@ -80,9 +86,10 @@ describe('la confirmation de l’entrée dans l’équipe, dans ses deux états'
     expect(CE_QUI_EST_RETIRE_AU_CLIENT).toContain('ne les lui rend pas')
   })
 
-  it('la base d’aujourd’hui : la phrase de 23Q2Q2-Q1 ; par défaut, le drapeau', () => {
+  it('la base d’avant la n° 48 : la phrase de 23Q2Q2-Q1 ; par défaut, le drapeau, levé', () => {
     expect(confirmationDeLEntree('client@example.test', 'comptable', false).paragraphes[1]).toBe(CE_QUI_RESTE_AU_CLIENT)
     expect(confirmationDeLEntree('client@example.test', 'comptable').paragraphes[1])
       .toBe(ACCES_RETIRES_A_L_ENTREE_PREVU ? CE_QUI_EST_RETIRE_AU_CLIENT : CE_QUI_RESTE_AU_CLIENT)
+    expect(confirmationDeLEntree('client@example.test', 'comptable').paragraphes[1]).toBe(CE_QUI_EST_RETIRE_AU_CLIENT)
   })
 })

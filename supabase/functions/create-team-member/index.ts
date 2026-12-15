@@ -33,13 +33,14 @@
 // que pour un compte sans ligne d'équipe (voir ligneDEquipe) : un membre d'une équipe n'a pas d'espace client à perdre, et
 // la clé primaire le refuse comme avant.
 //
-// L'ENTRÉE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026 ; la migration préparée
-// n° 48, `acces_client_retires_a_l_entree_dans_l_equipe`). Elle renverse ce que 23Q2Q2-Q1 disait plus haut (« ses accès restent
-// en base ») : un déclencheur sur `cabinet_admins` retire tous les accès client du compte, dans la transaction de l'insertion
-// que fait cette fonction, quel que soit l'auteur. La fonction n'écrit rien de plus : l'entrée et le retrait passent ou échouent
-// ensemble, et ses mots d'échec (« rien n'a changé ») restent vrais. Seule la phrase du premier refus change, sous la constante
-// `ACCES_RETIRES_A_L_ENTREE_EN_BASE`, baissée jusqu'à la migration en base et levée avec `ACCES_RETIRES_A_L_ENTREE_PREVU`
-// (src/lib/accesRetiresALEntreeDansLEquipe.ts, qui confronte les deux et la phrase).
+// L'ENTRÉE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026 ; la migration n° 48,
+// `acces_client_retires_a_l_entree_dans_l_equipe`, collée par le cabinet le 15/12/2026, en production depuis). Elle renverse ce
+// que 23Q2Q2-Q1 disait plus haut (« ses accès restent en base ») : un déclencheur sur `cabinet_admins` retire tous les accès
+// client du compte, dans la transaction de l'insertion que fait cette fonction, quel que soit l'auteur. La fonction n'écrit rien
+// de plus : l'entrée et le retrait passent ou échouent ensemble, et ses mots d'échec (« rien n'a changé ») restent vrais. Seule
+// la phrase du premier refus change, sous la constante `ACCES_RETIRES_A_L_ENTREE_EN_BASE`, levée avec la migration en base et
+// avec `ACCES_RETIRES_A_L_ENTREE_PREVU` (src/lib/accesRetiresALEntreeDansLEquipe.ts, qui confronte les deux et la phrase) ; le
+// retour de la migration la rebaisse d'abord, la fonction redéployée avant lui.
 //
 // NE PAS SAVOIR N'EST PAS UN « NON » (le « À REVOIR » de 23-Q2) : une lecture qui décide qu'un compte est connu, client
 // d'un autre cabinet, ou membre d'une équipe, lit son erreur ; en panne, la fonction refuse en 500, avant tout autre geste,
@@ -102,9 +103,9 @@ function booleenOuAbsent(valeur: unknown): valeur is boolean | null | undefined 
 const VERIFICATION_EN_PANNE =
   "Ce compte n'a pas pu être vérifié avant son entrée dans l'équipe : personne n'a été ajouté, et rien n'a été changé. Réessayez dans un instant."
 
-// La migration n° 48 en base (voir l'en-tête, « L'ENTRÉE RETIRE LES ACCÈS CLIENT ») : levée avec elle, et avec
-// `ACCES_RETIRES_A_L_ENTREE_PREVU` côté écran.
-const ACCES_RETIRES_A_L_ENTREE_EN_BASE = false
+// La migration n° 48 en base depuis le 15/12/2026 (voir l'en-tête, « L'ENTRÉE RETIRE LES ACCÈS CLIENT ») : levée avec elle, et
+// avec `ACCES_RETIRES_A_L_ENTREE_PREVU` côté écran.
+const ACCES_RETIRES_A_L_ENTREE_EN_BASE = true
 
 // La phrase du premier refus d'un client de ce cabinet (23Q2Q2-Q1), redite par `phraseDeLEntreeAConfirmer`
 // (src/lib/accesRetiresALEntreeDansLEquipe.ts) : le retrait annoncé dès que la base le fait.

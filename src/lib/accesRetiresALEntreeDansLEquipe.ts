@@ -1,6 +1,7 @@
 // L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), tranchée par le cabinet le 14/12/2026) : la migration
-// préparée n° 48, PAS APPLIQUÉE (supabase/preparees/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql ; son
-// essai : supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql). Elle renverse 23Q2Q2-Q1 (« ses accès restent en base », et
+// n° 48, collée par le cabinet le 15/12/2026, en production depuis (324 ;
+// supabase/schema/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql ; son essai :
+// supabase/essais/accesClientRetiresALEntreeDansLEquipe.sql). Elle renverse 23Q2Q2-Q1 (« ses accès restent en base », et
 // « Retirer » de l'équipe lui rend son espace client) et 23Q2Q2Q1-Q1 (C) : un déclencheur sur `cabinet_admins` retire tous les
 // accès client (`memberships`) du compte qui entre dans une équipe, dans la même transaction, pour tout auteur.
 //
@@ -8,12 +9,13 @@
 // confrontés à la migration et à la fonction par accesRetiresALEntreeDansLEquipe.test.ts.
 
 /**
- * Baissé tant que la migration n° 48 n'est pas en base : levé, la confirmation de l'entrée d'un client dans l'équipe dit le
- * retrait de ses accès, et non plus « ses accès restent » ; `create-team-member` se redéploie dans le même temps sa constante
- * `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levée. Avant la migration, l'écran dirait un retrait que la base ne fait pas ; après elle et
- * avant le drapeau, il dirait des accès qui restent — un temps à ne pas laisser s'étirer.
+ * Levé avec la migration n° 48, en base depuis le 15/12/2026 (324) : la confirmation de l'entrée d'un client dans l'équipe dit
+ * le retrait de ses accès, et non plus « ses accès restent » ; `create-team-member` se redéploie avec sa constante
+ * `ACCES_RETIRES_A_L_ENTREE_EN_BASE` levée. Le retour de la migration le rebaisse d'abord, la constante avec lui : l'écran
+ * dirait sinon un retrait que la base ne fait plus. Entre le collage et la mise en ligne de ce drapeau, l'écran disait encore
+ * des accès qui restent — un temps à ne pas laisser s'étirer.
  */
-export const ACCES_RETIRES_A_L_ENTREE_PREVU = false
+export const ACCES_RETIRES_A_L_ENTREE_PREVU = true
 
 /** Le nom de la migration, tel que ses fichiers le portent. */
 export const NOM_DE_LA_MIGRATION_DES_ACCES_RETIRES = 'acces_client_retires_a_l_entree_dans_l_equipe'
