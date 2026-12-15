@@ -60448,3 +60448,19 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   semis du journal de `rls`, et les quinze « rien n'est prouvé » de `restauration.sql`.
 - Reste, trois essais qui ont dérivé du schéma : `planComptable` (les trois rôles de 312), `reportDesSoldes` (son jeu écrit des
   comptes que 302 refuse), `restaurationEtSuppressionDUnDossier` (contrôle 5, les clés vers `categories`).
+
+### 15/12/2026 — TROIS ESSAIS REMIS AU SCHÉMA DE 324, ET LE SEMIS DE LA RÉPLIQUE VERSÉ AU DÉPÔT
+
+- `planComptable.sql` : les trois rôles de 312 jugés à part (contrôle 1septies, confronté à `ROLES_DE_LA_SORTIE`), comptés au
+  catalogue, décalés au contrôle 32 ; 66 sur 66. `reportDesSoldes.sql` : le 901000 du jeu, que 302 refuse, devient 890000 ; 53 sur 53.
+  `restaurationEtSuppressionDUnDossier.sql`, contrôle 5 : les clés vers `categories` des tables de 304 et 307 ; 7 sur 7. Chaque
+  contrôle changé a sa mutation qui mord ; le banc du leurre, 166 essais sûrs sur 168.
+- Le semis de la réplique vivait hors du dépôt, et le jeu refait le 14/12 ne semait aucune facture validée : il entre sous
+  `outils/leurre/semis/replique/` (trois fichiers et un LISEZMOI), avec trois factures validées fictives, sans bascule.
+  `copie_semee_324` (réplique à 324, semée, arrêtée) s'ajoute aux répliques qui ne se modifient pas.
+- Sur elle : `abandonTransmission`, `encaissementsFactures`, `statutsFacturesRecus`, `transmissionsEncaissements` et
+  `transmissionsFactures` justes ; `rls.sql` 354 invariants, aucune faute, 223 mutations sur 223.
+- Résultat négatif, à ne pas refaire : un premier jet avait semé la bascule et retouché quatre essais pour elle, sur une lecture
+  fausse (`ventes_par_les_factures is not null` est vrai d'un `false`) ; la production n'a basculé aucun dossier, relu le 15/12.
+- Reste non prouvé sur une réplique : treize des dix-neuf contrôles de `restauration.sql` (il restaure `test` en dur, qui ne porte ni
+  facture source, ni accès « Ventes », ni exercice validé) ; `factureInternationale` et `identifiantDuFichierEreporting`.
