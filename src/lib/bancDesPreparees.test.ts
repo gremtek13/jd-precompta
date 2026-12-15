@@ -64,6 +64,8 @@ describe('le tableau du banc des migrations préparées', () => {
     // (320, par l'outil, le même jour), retirée du tableau et de la chaîne : restent les treize de la chaîne et e7a. Puis 51 et 53
     // rangées (321, 322, par l'outil, le même jour), retirées du tableau et de la chaîne : restent les onze de la chaîne et e7a.
     // Puis 52 rangée (323, par l'outil, le même jour), retirée du tableau et de la chaîne : restent les dix de la chaîne et e7a.
+    // Puis 48 rangée (324, collée par le cabinet le 15/12/2026), retirée du tableau et de la chaîne : restent les neuf de la
+    // chaîne et e7a.
     expect(fichiersPrepares.length).toBeGreaterThanOrEqual(10)
     const nommes = tableau.preparees.map((p) => p.fichier).sort()
     expect(nommes).toEqual(fichiersPrepares)
@@ -128,9 +130,11 @@ describe('le tableau du banc des migrations préparées', () => {
 
   it('ne sème, pour un essai, qu’un fichier qui existe, et seulement pour un essai du tableau', () => {
     // Le second accès du client d'essai (14/12/2026) : la réplique n'en porte qu'un, la production deux ; droitsAcces exige
-    // les deux, et se joue sur une copie de la base munie du semis de la famille du banc du leurre.
+    // les deux, et se jouait sur une copie de la base munie du semis de la famille du banc du leurre. Le 15/12/2026, la 48
+    // rangée dans l'export (324) : plus aucune préparée ne nomme droitsAcces, et son semis quitte le tableau ; le banc garde
+    // sa lecture pour la prochaine.
     const semis = tableau.semis ?? {}
-    expect(semis).toEqual({ droitsAcces: 'outils/leurre/semis/second_acces.sql' })
+    expect(semis).toEqual({})
     const nommes = new Set([...tableau.communs, ...tableau.preparees.flatMap((p) => p.essais)])
     for (const [essai, fichier] of Object.entries(semis)) {
       expect(nommes.has(essai), essai).toBe(true)

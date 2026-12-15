@@ -7,7 +7,7 @@
 --     d'un autre comme sur le SIEN — se font refuser ; le chef du cabinet enregistre (le contrôle POSITIF), et pas
 --     seulement parce qu'il est aussi super-administrateur sur ce projet : le membre d'essai (ESSAIS-Q1), porté au
 --     cabinet jetable et fait son chef le temps de l'essai, facture et crédite dans un dossier de ce cabinet-là (le
---     client n'entre dans aucune équipe : la préparée 48 lui retirerait ses accès) ;
+--     client n'entre dans aucune équipe : la n° 48 lui retirerait ses accès) ;
 --   - LES MENTIONS de la facture électronique (client, SIREN, adresse électronique, organisme public, catégorie de
 --     l'opération, date ou période de la prestation, adresse de livraison) : enregistrées, gardées quand le document
 --     reçu ne les porte pas — une fenêtre ouverte avant le nouvel écran ne les efface pas —, effacées quand il les porte
@@ -270,7 +270,7 @@ begin
     -- ══ Un chef de cabinet qui n'est pas super-administrateur ══════════
     -- Le chef qui n'est pas super-administrateur est le membre d'essai (ESSAIS-Q1), porté au cabinet jetable et fait son
     -- chef le temps de l'essai (sa ligne d'équipe change de cabinet et de rôle : un compte n'est que d'un cabinet). Le
-    -- client n'y entre plus : la préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte
+    -- client n'y entre plus : la n° 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte
     -- qui entre dans une équipe, et ceux qu'il reçoit ici à S et à V, deux sociétés basculées de la correction (plus bas),
     -- seraient perdus. Rien d'ici à la correction ne les lit.
     array['jeu', 'la correction, d''avance : S et V, et les accès « Ventes » du client à chacune', 'postgres', $q$insert into dossiers (id, nom, cabinet_id, statut_tva, article_exoneration, siret, adresse, ventes_par_les_factures, forme_juridique, denomination_imprimee) values

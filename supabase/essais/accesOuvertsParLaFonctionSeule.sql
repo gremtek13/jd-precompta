@@ -18,7 +18,7 @@
 -- Deux dossiers jetables du cabinet du dossier `test` (préfixe `ac0e0000-0000-4000-8041`) ; un accès d'essai A, au compte
 -- client d'essai. LE CHEF QUI N'EST PAS SUPER-ADMINISTRATEUR ET LE MEMBRE sont le membre d'équipe d'essai (ESSAIS-Q1,
 -- `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu chef par son seul rôle ou affecté au
--- dossier le temps d'une étape. Le compte client d'essai, qui porte l'accès A, n'entre jamais dans une équipe : la préparée 48
+-- dossier le temps d'une étape. Le compte client d'essai, qui porte l'accès A, n'entre jamais dans une équipe : la n° 48
 -- (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait ses accès à l'entrée, et l'essai vaut avant
 -- comme après elle (un changement de rôle seul ne la déclenche pas). Chaque
 -- étape se joue dans sa sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`), le jeu à la fin (`ANNULATION_ESSAI_GLOBALE`),
@@ -117,7 +117,7 @@ begin
       v_apres := null;
       begin
         -- L'accès A d'abord, ouvert à un compte qu'aucune équipe ne compte : la 46 (`acces_client_hors_de_l_equipe`, ACCEQ)
-        -- refuse au rôle du service l'accès d'un membre d'une équipe, et la préparée 48 retire ses accès au client qui y entre.
+        -- refuse au rôle du service l'accès d'un membre d'une équipe, et la n° 48 retire ses accès au client qui y entre.
         perform set_config('request.jwt.claims', '', true);
         if e.avant = 'OUVRIR_A' then
           execute replace(replace(replace(ouvrir_a, '{DT}', dt), '{A}', acces_a), '{CLIENT}', client);

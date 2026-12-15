@@ -355,7 +355,7 @@ begin
         -- Le membre du cabinet : le compte du client, rangé au cabinet le temps de son étape (une sous-transaction
         -- annulée l'emporte) — affecté au dossier B, ou à aucun. Ses étapes sont toutes des contrôles.
         -- Le chef d'un AUTRE cabinet : le compte du client, chef d'un cabinet jetable le temps de son étape.
-        -- La préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte qui entre dans une
+        -- La n° 48 (`acces_client_retires_a_l_entree_dans_l_equipe`) retire ses accès au compte qui entre dans une
         -- équipe : l'accès d'essai, gardé avant l'entrée, se repose alors tel qu'il était, par la porte de la restauration (le
         -- propriétaire sous la session du super-administrateur, que la n° 46 excepte) — le seul chemin qui laisse encore un
         -- membre d'une équipe porter un accès client, l'état que jugent 10 et M2. Sans elle, l'accès reste et rien ne se repose.

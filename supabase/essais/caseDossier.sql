@@ -31,7 +31,7 @@
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : ce qui se pose d'abord (sous la session du chef, super-administrateur,
 -- ou sous le rôle des Edge Functions), puis la requête du profil — `chef` (le super-administrateur), `chef_simple` (le membre
 -- d'équipe d'essai, ESSAIS-Q1, promu chef par son seul rôle le temps de l'étape : le cabinet sans être super-administrateur ;
--- le compte client n'entre jamais dans une équipe, dont la préparée 48, ACCEQ-Q1, lui retirerait les accès A et B, et l'essai
+-- le compte client n'entre jamais dans une équipe, dont la n° 48, ACCEQ-Q1, lui retirerait les accès A et B, et l'essai
 -- vaut avant comme après elle), `client`, `inconnu` (un compte connecté sans aucun accès) ou `service` (le rôle des Edge
 -- Functions). Le jeu s'annule à la fin
 -- (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est resté » le relit. Les verdicts voyagent dans un réglage LOCAL à la transaction

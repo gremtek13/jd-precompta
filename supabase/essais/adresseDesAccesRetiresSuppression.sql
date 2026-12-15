@@ -16,7 +16,7 @@
 -- production). Le jeu, les profils et le mécanisme sont ceux de `adresseDesAccesRetires.sql` (préfixe
 -- `b1d70000-0000-4000-8025`) : chaque étape s'annule dans sa sous-transaction, le jeu à la fin ; « rien n'est resté » le
 -- relit. Joué en UNE transaction (`psql -1`). Les membres sont, comme là, le membre d'équipe d'essai (ESSAIS-Q1), affecté le
--- temps d'une étape : le compte client d'essai n'entre jamais dans une équipe, dont la préparée 48 (ACCEQ-Q1) lui retirerait
+-- temps d'une étape : le compte client d'essai n'entre jamais dans une équipe, dont la n° 48 (ACCEQ-Q1) lui retirerait
 -- les accès du jeu ; l'essai vaut avant comme après elle.
 do $essai$
 declare

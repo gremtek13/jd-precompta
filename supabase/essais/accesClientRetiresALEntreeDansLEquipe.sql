@@ -1,10 +1,11 @@
--- L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration préparée n° 48 :
--- supabase/preparees/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql). À rejouer après toute migration qui
--- touche `cabinet_admins`, `memberships`, leurs déclencheurs ou la trace des accès (`trace_des_droits`,
--- `adresses_des_acces_retires`).
+-- L'ENTRÉE DANS L'ÉQUIPE RETIRE LES ACCÈS CLIENT DU COMPTE (ACCEQ-Q1 (A), la migration n° 48, collée par le cabinet le
+-- 15/12/2026, en production depuis, 324 : supabase/schema/20261214160000_acces_client_retires_a_l_entree_dans_l_equipe.sql).
+-- À rejouer après toute migration qui touche `cabinet_admins`, `memberships`, leurs déclencheurs ou la trace des accès
+-- (`trace_des_droits`, `adresses_des_acces_retires`).
 --
 -- Ce qui se prouve ici, et ne se relit pas :
---   - SANS la migration (CONSTAT, l'état de la production au 14/12/2026, la n° 46 en base) : le client qui entre dans l'équipe,
+--   - SANS la migration (CONSTAT, l'état de la production du 14/12/2026 jusqu'à son collage, la n° 46 en base ; celui d'une base
+--     où son retour est passé) : le client qui entre dans l'équipe,
 --     par le rôle du service (`create-team-member`) ou par le propriétaire, garde ses accès, et sa session lit encore le dossier
 --     par la branche client de la RLS. Ces lignes disent « CONSTAT » et sont VRAIES quand l'accès reste ;
 --   - AVEC elle : l'entrée retire TOUS ses accès client (deux dossiers du cabinet, et celui d'un autre cabinet), pas ceux d'un

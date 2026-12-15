@@ -36,7 +36,7 @@
 -- membre d'équipe d'essai (ESSAIS-Q1, `outils/membre-d-essai/` : comptable du cabinet de `test`, sans accès client), promu
 -- chef par son seul rôle, ou affecté à DT (le membre) ou à DU seul (le membre d'ailleurs), le temps d'une étape ; la trace le
 -- nomme « le membre d'essai ». Le compte client d'essai, qui porte les accès du jeu, n'entre jamais dans une équipe : la
--- préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait ses accès à l'entrée, et l'essai
+-- n° 48 (`acces_client_retires_a_l_entree_dans_l_equipe`, ACCEQ-Q1) lui retirerait ses accès à l'entrée, et l'essai
 -- vaut avant comme après elle (un changement de rôle seul ne la déclenche pas). Chaque étape se joue dans sa
 -- sous-transaction et s'y ANNULE (`ANNULATION_ETAPE`) : le verdict voyage dans des variables, l'état relu par le
 -- propriétaire avant l'annulation ; le jeu lui-même s'annule à la fin (`ANNULATION_ESSAI_GLOBALE`), et « rien n'est

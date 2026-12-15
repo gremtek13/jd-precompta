@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { AuthWeakPasswordError, FunctionsFetchError, FunctionsHttpError } from '@supabase/supabase-js'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, corpsDuMembre } from '../lib/creationDesComptes'
+import { CE_QUI_EST_RETIRE_AU_CLIENT, phraseDeLEntreeAConfirmer } from '../lib/accesRetiresALEntreeDansLEquipe'
 import { REGLE_DU_MOT_DE_PASSE, refusDuMotDePasse } from '../lib/recuperationMotDePasse'
 import EquipePage, { SEUL_CHEF_DU_CABINET } from './EquipePage'
 
@@ -290,7 +291,8 @@ describe('EquipePage — la règle des mots de passe du projet', () => {
 // sous le même verrou. Le patron de l'onglet Accès (23-Q2, AccesTab.test.tsx).
 describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)', () => {
   const ADRESSE = 'Client.Du+Cabinet@example.test'
-  const PHRASE = "Cette adresse est celle d'un client d'un dossier de ce cabinet : il n'entre dans l'équipe qu'après votre confirmation, et rien n'a été changé."
+  // La phrase du premier refus, telle que la fonction la dit depuis la migration n° 48 en base (15/12/2026).
+  const PHRASE = phraseDeLEntreeAConfirmer(true)
   const refus = (corps: unknown, statut = 409) => () => ({
     data: null,
     error: new FunctionsHttpError(new Response(JSON.stringify(corps), { status: statut, headers: { 'Content-Type': 'application/json' } })),
@@ -326,7 +328,9 @@ describe('EquipePage — l’entrée dans l’équipe d’un client de ce cabine
     expect(f!.querySelector('strong.courriel')?.textContent).toBe(ADRESSE)
     expect(f!.textContent).toContain(`elle y entrera comme « Comptable en chef », et elle verra et tiendra tous les dossiers du cabinet`)
     expect(f!.textContent).toContain(CE_QUE_PERD_LE_CLIENT)
-    expect(f!.textContent).toContain(CE_QUI_RESTE_AU_CLIENT)
+    // La migration n° 48 en base, le drapeau levé : le retrait de ses accès client, et plus « ses accès restent ».
+    expect(f!.textContent).toContain(CE_QUI_EST_RETIRE_AU_CLIENT)
+    expect(f!.textContent).not.toContain(CE_QUI_RESTE_AU_CLIENT)
     expect(f!.textContent).toContain('Le mot de passe que vous avez saisi ne sert pas')
     expect(confirmer).not.toHaveBeenCalled()
     // Le refus n'est pas dit comme une erreur : la fenêtre le remplace. Le formulaire reste rempli, et attend.

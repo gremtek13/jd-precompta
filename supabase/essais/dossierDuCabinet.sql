@@ -22,7 +22,7 @@
 -- `1a100000-0000-4000-8000`) — D et E, sans accès, D en franchise et son identité réglée ; M, où le cabinet a déjà
 -- facturé en mandataire ; G, désigné après D pour que le super-administrateur le supprime ; et un second cabinet avec son
 -- dossier F. Le chef « simple » est un compte jetable, créé par l'essai (sur une réplique seulement) et rattaché au
--- cabinet comme chef le temps de l'essai : le compte client d'essai n'entre plus dans l'équipe, dont la préparée 48
+-- cabinet comme chef le temps de l'essai : le compte client d'essai n'entre plus dans l'équipe, dont la n° 48
 -- (ACCEQ-Q1) lui retirerait son accès au dossier `ac538d93`, que les contrôles 7 et 16 supposent ; l'essai vaut avant comme
 -- après elle. Le membre de l'équipe de la réplique est affecté à D. Sans la
 -- migration, une ligne dit qu'il attend (EN ATTENTE) et rien ne s'écrit. Une garde de tête refuse de le jouer hors d'une

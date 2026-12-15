@@ -16,6 +16,7 @@ import { SITUATIONS_PUBLIEES_EXPORTEES } from './situationsPubliees'
 import { TRESORERIE_A_90_JOURS_OFFERTE } from './tresorerieClient'
 import { LECTURES_DU_CLIENT_RESSERREES } from './caseDossier'
 import { extraireErreurFonction } from './invokeErreur'
+import { ACCES_RETIRES_A_L_ENTREE_PREVU, CE_QUI_EST_RETIRE_AU_CLIENT } from './accesRetiresALEntreeDansLEquipe'
 
 // CE QUE L'ÉCRAN DIT APRÈS UNE CRÉATION, selon ce que la fonction a fait du compte (décision du cabinet du 10/10/2026 :
 // un compte qui existe déjà garde son mot de passe). Le pire sens est connu : dire « communiquez-lui le mot de passe »
@@ -267,14 +268,15 @@ describe('l’entrée dans l’équipe d’un client de ce cabinet (23Q2Q2-Q1)',
     expect(c.bouton).toBe("Faire entrer dans l'équipe")
   })
 
-  it('la fenêtre dit ce que la personne perd — son espace client, écran par écran —, ce qui lui reste, et que le mot de passe ne sert pas', () => {
+  it('la fenêtre dit ce que la personne perd — son espace client, écran par écran —, ce qui lui est retiré, et que le mot de passe ne sert pas', () => {
+    const motDePasse = "Le mot de passe que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
+      + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre."
+    // Par défaut, le drapeau, levé avec la migration n° 48 (15/12/2026) : la base retire ses accès client à l'entrée.
+    expect(ACCES_RETIRES_A_L_ENTREE_PREVU).toBe(true)
     const c = confirmationDeLEntree(ADRESSE, 'comptable')
-    expect(c.paragraphes).toEqual([
-      CE_QUE_PERD_LE_CLIENT,
-      CE_QUI_RESTE_AU_CLIENT,
-      "Le mot de passe que vous avez saisi ne sert pas : ce compte garde le sien, et rien n'y est changé. Si elle ne s'en "
-        + "souvient plus, « Mot de passe oublié », sur l'écran de connexion, lui envoie un lien pour en choisir un autre.",
-    ])
+    expect(c.paragraphes).toEqual([CE_QUE_PERD_LE_CLIENT, CE_QUI_EST_RETIRE_AU_CLIENT, motDePasse])
+    // L'état d'avant la migration, éprouvé tant que son code existe (le retour de la migration rebaisse le drapeau).
+    expect(confirmationDeLEntree(ADRESSE, 'comptable', false).paragraphes).toEqual([CE_QUE_PERD_LE_CLIENT, CE_QUI_RESTE_AU_CLIENT, motDePasse])
     // Le drapeau baissé (l'état d'avant C4a), mot pour mot ; levé, « Mes comptes » s'y ajoute (le cas qui suit le vérifie).
     expect(ceQuePerdLeClientSelon(false, false, false, false, false, false, true, false)).toBe("Dès qu'elle rouvrira l'application, ce compte n'ouvrira plus que l'espace du cabinet : "
       + "la personne perd son espace client — l'accueil, « Mes pièces » (le dépôt de ses pièces et de ses documents, ses "

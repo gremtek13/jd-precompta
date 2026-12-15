@@ -18,7 +18,7 @@
 -- LE CHEF D'ESSAI ET LES MEMBRES D'ESSAI. La base n'a qu'un chef, qui est aussi super-administrateur. Les tables de vérité
 -- (11 à 22, 103 à 112) et les contrôles dont la cible n'est pas un accès du client (34, 42, 43, 120) rattachent au cabinet
 -- le compte client du jeu, le temps d'un bloc qui s'annule : ce qu'ils lisent ne tient à aucun accès du client, et la
--- préparée 48 (`acces_client_retires_a_l_entree_dans_l_equipe`), qui retire ses accès au compte qui entre dans une
+-- n° 48 (`acces_client_retires_a_l_entree_dans_l_equipe`), qui retire ses accès au compte qui entre dans une
 -- équipe, n'y change rien. Les blocs des gardes dont la cible EST un accès du client (70 à 83, 90 à 95, 121 à 152) jouent
 -- le chef qui n'est pas super-administrateur et le membre affecté (`chef_simple`, `membre_simple`) avec le membre d'essai
 -- (ESSAIS-Q1, outils/membre-d-essai/creer.sql : comptable du cabinet, affecté à `test`), promu chef ou affecté au dossier
@@ -82,7 +82,7 @@ declare
   chef uuid := 'bd6bd047-0ef0-4c9d-a319-1b642aaf2162';
   inconnu uuid := gen_random_uuid();
   -- Le membre d'essai (ESSAIS-Q1) : le chef qui n'est pas super-administrateur et le membre affecté des blocs dont la cible
-  -- est un accès du client (70 à 83, 90 à 95, 121 à 152), le client n'entrant pas dans l'équipe (préparée 48).
+  -- est un accès du client (70 à 83, 90 à 95, 121 à 152), le client n'entrant pas dans l'équipe (la n° 48).
   membre_essai uuid := '3e3b0000-0000-4000-8000-000000000001';
 
   cabinet uuid; dossier_client uuid; dossier_client_2 uuid; autre_dossier uuid; troisieme_dossier uuid;
@@ -782,7 +782,7 @@ begin
   -- qu'un accès par dossier) : le compte du chef, membre d'une équipe, ne reçoit plus d'accès client que par la porte de la
   -- restauration (ACCEQ, préparée 46), et le rôle des Edge Functions (78, 79 ; 94) serait refusé par elle, non par la garde
   -- jugée ici. Le chef qui n'est pas super-administrateur et le membre affecté (71, 72, 74, 81) sont le membre d'essai, promu
-  -- chef ou affecté à DJ et DK le temps du contrôle : le client, entré dans l'équipe, perdrait l'accès visé (préparée 48).
+  -- chef ou affecté à DJ et DK le temps du contrôle : le client, entré dans l'équipe, perdrait l'accès visé (la n° 48).
   for t in select * from (values
       ('70', 'le chef du cabinet (super-administrateur), par la fonction, coche « Ventes » sur un dossier qui n''a pas basculé', 'chef', 'fonction_ventes', 'dj', 'refus'),
       ('71', 'le chef du cabinet qui n''est pas super-administrateur, par la fonction', 'chef_simple', 'fonction_ventes', 'dj', 'refus'),

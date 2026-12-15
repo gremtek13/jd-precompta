@@ -15,7 +15,8 @@
 --     definer` à `search_path` fixé qu'aucun rôle de l'API n'exécute ;
 --   - DANS LES DEUX ÉTATS, ce que la migration laisse (ACCEQ-Q1, au cabinet) : un client entre dans l'équipe avec son accès
 --     (23Q2Q2-Q1) ; l'accès dormant reçoit encore ses cases ; il ouvre encore au membre, non assigné, la branche client de la RLS.
---     AVEC LA N° 48 en plus (ACCEQ-Q1 (A), `acces_client_retires_a_l_entree_dans_l_equipe`, préparée) : l'entrée dans l'équipe
+--     AVEC LA N° 48 en plus (ACCEQ-Q1 (A), `acces_client_retires_a_l_entree_dans_l_equipe`, en production depuis le 15/12/2026,
+--     324) : l'entrée dans l'équipe
 --     retire l'accès, et les étapes 5, 7, 8, 9 et M6 le constatent (`sous_la_48`) — rien à déplacer, à cocher ni à lire ; son
 --     essai à elle : accesClientRetiresALEntreeDansLEquipe.sql.
 --   - Les mutations (« M… ») : chaque refus rejoué sans le fait qui le décide — le compte hors de l'équipe, un accès qui ne change

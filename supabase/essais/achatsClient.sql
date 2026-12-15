@@ -84,7 +84,7 @@ begin
 
     -- Une étape : {rang, étape, ce que le CHEF pose d'abord, ce que le CLIENT pose ensuite, le profil — `chef`
     -- (super-administrateur), `chef_simple` (le membre d'équipe d'essai, ESSAIS-Q1, promu chef par son seul rôle le temps de
-    -- l'étape : le compte client n'entre jamais dans une équipe, dont la préparée 48, ACCEQ-Q1, lui retirerait ses accès),
+    -- l'étape : le compte client n'entre jamais dans une équipe, dont la n° 48, ACCEQ-Q1, lui retirerait ses accès),
     -- `client`, `inconnu`
     -- (un compte connecté sans aucun accès), `service` (le rôle des Edge Functions) ou `anon` —, sa requête, le code attendu
     -- (`OK` : acceptée) et ce qu'elle rend, ou les mots du refus}. Une mutation rejoue une étape après son instruction.
