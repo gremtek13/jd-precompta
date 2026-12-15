@@ -3136,7 +3136,7 @@ function ApercuInterprete({ interpretation, phraseSoldes, doute, recouvrement, s
   const credits = operations.filter((o) => o.montant > 0)
   const somme = (l: readonly { montant: number }[]) => l.reduce((s, o) => s + o.montant, 0)
   const phraseEcartees = phraseDesEcartees(ecartees)
-  const phraseAVenir = phraseDesDatesAVenir(ecartees, aujourdHuiAParis())
+  const phraseAVenir = phraseDesDatesAVenir(interpretation, aujourdHuiAParis())
   const nommer = (l: { date: string; libelle: string; montant: number }) => `${formatDate(l.date)} — « ${l.libelle} » — ${formatMoney(l.montant)}`
   const aTrancherSolde = aTrancher.some((l) => l.genre === 'solde')
   const aTrancherTotal = aTrancher.some((l) => l.genre === 'total')
@@ -3496,13 +3496,22 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const refusCompte = refusDuCompte(compteImport)
     ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves ?? [], lectureDesComptes)
     ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
+  // Les lignes du PDF telles que l'import les lira, au jour de Paris : une opération datée à venir s'écarte et se compte avant le
+  // clic, par la règle du CSV (IMPORT-FUTUR-PDF (A), `operationsDuPdf`).
+  const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, aujourdHuiAParis()) : null), [pdfRows])
   const recouvrementsPdf = useMemo(() => {
-    if (!pdfRows) return []
-    const { nouvelles } = partagerParMultiplicite(operationsDuPdf(pdfRows).operations, lignesDuCompte)
+    if (!lecturePdf) return []
+    const { nouvelles } = partagerParMultiplicite(lecturePdf.operations, lignesDuCompte)
     return recouvrements(nouvelles.map((r) => r.date), lignesDuCompte)
-  }, [pdfRows, lignesDuCompte])
-  const partPdf = useMemo(() => (pdfRows ? partDeLImport(operationsDuPdf(pdfRows).operations, lignesDuCompte, frontiere) : null),
-    [pdfRows, lignesDuCompte, frontiere])
+  }, [lecturePdf, lignesDuCompte])
+  const partPdf = useMemo(() => (lecturePdf ? partDeLImport(lecturePdf.operations, lignesDuCompte, frontiere) : null),
+    [lecturePdf, lignesDuCompte, frontiere])
+  // Ce que l'aperçu d'un PDF dit des opérations datées à venir et de leur effet sur le contrôle de solde : les deux phrases du
+  // CSV, lues sur le même objet (IMPORT-FUTUR-PDF (A)).
+  const phraseAVenirPdf = lecturePdf ? phraseDesDatesAVenir(lecturePdf, aujourdHuiAParis()) : null
+  const controleAVenirPdf = lecturePdf
+    ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
+    : null
   const refusPartPdf = partPdf ? refusDeLaPart(partPdf, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') : null
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
@@ -3600,7 +3609,8 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // côté — retirer une ligne de l'aperçu décalerait sinon les suivantes, et le contrôle porterait
       // en silence sur les mauvais montants.
       // Une opération à 0,00 € (un montant effacé dans l'aperçu) ou sans date s'écarte et se compte (`operationsDuPdf`).
-      const { operations, soldes: soldesDesignes, nulles, sansDate } = operationsDuPdf(pdfRows)
+      // Une opération datée à venir aussi, par la règle du CSV (IMPORT-FUTUR-PDF (A)) : ni au relevé, ni au contrôle.
+      const { operations, soldes: soldesDesignes, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
 
       // Par multiplicité (`partagerParMultiplicite`) : deux opérations identiques du même relevé s'importent toutes deux.
       const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(operations, lignesDuCompte)
@@ -3634,8 +3644,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: sourceFileName }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(sourceFileName, controlePdf))
         : soldesDesignes.length > 0 ? phraseDeLaSuiteDuFichier(controlesDuCompte, lignesDuCompte, null) : null
+      // L'écart que font les opérations datées à venir se dit pour ce qu'il est, avec son remède, comme pour un CSV.
+      const aVenirDitPdf = phraseDuControleSansLesDatesAVenir({ soldesDuControle: soldesDesignes, operations, operationsAVenir })
       const alertePdf = (controlePdf && !controlePdf.coherent
-        ? `\n\n${phraseDuReleveQuiNeBouclePas(controlePdf)}`
+        ? `\n\n${phraseDuReleveQuiNeBouclePas(controlePdf)}${aVenirDitPdf ? `\n\n${aVenirDitPdf}` : ''}`
         : '') + (controlePdfNonGarde ? controleNonGarde(controlePdfNonGarde) : '')
 
       setPdfRows(null)
@@ -3646,9 +3658,10 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setRelectureDesComptes((n) => n + 1)
       onImported()
       const ignoresDites = phraseDesIgnores(aInserer, regles)
-      if (doublons > 0 || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || ignoresDites || suitePdf) {
+      if (doublons > 0 || figees > 0 || alertePdf || nulles > 0 || sansDate > 0 || operationsAVenir.length > 0 || ignoresDites || suitePdf) {
         window.alert(`${accorderLeGroupe(aInserer.length, 'ligne[s] importée[s]')}${doublons > 0 ? `, ${accorderLeGroupe(doublons, 'déjà présente[s] ignorée[s]')}` : ''}`
           + `${nulles > 0 ? `, ${accorderLeGroupe(nulles, 'à 0,00 € ignorée[s]')}` : ''}${sansDate > 0 ? `, ${accorderLeGroupe(sansDate, 'sans date ignorée[s]')}` : ''}`
+          + `${operationsAVenir.length > 0 ? `, ${accorderLeGroupe(operationsAVenir.length, 'datée[s] à venir ignorée[s]')}` : ''}`
           + `${soldesDesignes.length > 0 ? `, ${accorderLeGroupe(soldesDesignes.length, 'ligne[s] de solde écartée[s]')}` : ''}.`
           + (figees > 0 && frontiere ? `\n\n${phraseLignesFigees(figees, frontiere, false)}` : '') + alertePdf + (suitePdf ? `\n\n${suitePdf}` : '') + ignoresDites)
       }
@@ -4079,14 +4092,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
                   </tbody>
                 </table>
               </div>
-              {refusPartPdf && operationsDuPdf(pdfRows).operations.length > 0 && <p className="error-text">{refusPartPdf}</p>}
+              {phraseAVenirPdf && <p style={AVERTISSEMENT}>{phraseAVenirPdf}</p>}
+              {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
+              {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
               {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}
               <button
                 className="btn btn-primary"
                 onClick={handleImportPdfRows}
                 disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusPartPdf !== null}
               >
-                {importing ? 'Import…' : `Importer ${accorder(operationsDuPdf(pdfRows).operations.length, 'ligne')}`}
+                {importing ? 'Import…' : `Importer ${accorder(lecturePdf?.operations.length ?? 0, 'ligne')}`}
               </button>
             </>
           )}
