@@ -60413,3 +60413,23 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   et son pronom, « réessaie », « recharge la page »…) ; deux fautes corrigées (`ConnexionBancaireCard`, `SuperPdpModal`), deux
   exceptions recomptées. Les formes ambiguës (« choisis », « renseigne ») écartées : elles ne remontaient que des indicatifs.
 - N'appellent rien aujourd'hui : VAL-Q2 (B), VERSARTQ1-Q1 et DATE-DEFAUT-Q1 (dans la prochaine migration de leurs fonctions).
+
+### 15/12/2026 — LA 48 EN PRODUCTION (324), ET TROIS RÉPONSES : RAPP3-Q1, IMPORT-FUTUR-PDF, BAL-REPRISE-CENTIME
+
+- La n° 48 `acces_client_retires_a_l_entree_dans_l_equipe` (ACCEQ-Q1 (A)), collée par le cabinet le 15/12/2026 : version d'historique
+  `20261214160000`, 324 migrations ; l'empreinte du texte d'historique (fins de ligne ramenées à `\n`) est celle du fichier préparé
+  sans son saut de ligne final (`08a70964…`). `retirer_les_acces_client_de_l_equipe()` n'est exécutable par aucun rôle de l'API.
+- Rangée dans l'export à l'octet ; dérive 324, socle 87, inventaire 4 282 ; `signature.sql` égal à la production sur ses neuf
+  familles, sur une copie de réplique comme sur l'export rejoué ; son essai (dix étapes, quatre mutations qui mordent), vingt essais
+  voisins, `rls.sql` (354 invariants, aucune faute, 223 mutations sur 223, sept blocs en attente) et `restauration.sql` justes sur la
+  réplique ; le retour éprouvé dans les deux sens ; la chaîne des neuf restantes juste, e7a seule refuse. Rien de cela n'a été
+  rejoué en production.
+- `ACCES_RETIRES_A_L_ENTREE_PREVU` (l'écran de l'équipe : la confirmation dit que les accès client seront retirés) et
+  `ACCES_RETIRES_A_L_ENTREE_EN_BASE` (`create-team-member` : la phrase du 409) levés ; la fonction se redéploie après la fusion.
+- RAPP3-Q1 (A) : `planRapprochementAutomatique` cherche l'échéance de cotisation en face d'un mouvement à sept jours ; une pièce et
+  une échéance à six ou sept jours laissent donc le mouvement hors du lot ; une échéance ne se rapproche toujours qu'à cinq jours.
+- IMPORT-FUTUR-PDF (A) : une opération lue d'un relevé PDF datée après le jour de Paris s'écarte et se compte, dite avant le clic,
+  comme pour un CSV. Aucun vrai relevé PDF n'a été essayé.
+- BAL-REPRISE-CENTIME (A) : `controlerBalance` juge l'équilibre d'une balance reprise en centimes entiers, sans tolérance ; la base
+  refusait déjà tout écart, l'écran le dit maintenant avant le clic.
+- N'appellent rien : RAPP3-Q2 (B), ACCEQ-Q4 (A), ACCEQ-Q5 (A).
