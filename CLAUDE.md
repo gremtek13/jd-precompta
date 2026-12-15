@@ -208,6 +208,7 @@ supabase/
                   production, un essai ne rend rien qui dépende d'une ligne hors de ses dossiers (pas même un
                   compte : l'écart seul) ; outils/leurre/banc.py le rejoue avec un leurre, sur une réplique, après
                   tout changement d'un essai → « CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION ».
+                  outils/leurre/semis/replique/ : le jeu FICTIF d'une réplique, à la forme de la production (aucun dossier basculé), jamais ses données.
   types/          prothèses de type des Edge Functions, HORS de functions/ (que des scanners énumèrent).
   schema/         export du schéma (voir PLAN_DE_REPRISE.md).
   config.toml     le réglage verify_jwt de chaque Edge Function, et rien d'autre.
