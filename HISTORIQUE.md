@@ -60486,3 +60486,16 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
 - Conséquence : la production porte désormais un dossier basculé et un exercice validé ; CLAUDE.md le dit. Non vérifié : qu'aucun
   essai rejoué en production ne rende un compte que ce dossier change (la règle veut qu'un essai ne dépende d'aucune ligne hors de
   ses dossiers ; `outils/leurre/banc.py` le juge sur une réplique).
+
+### 16/12/2026 — LE PASSAGE DU DÉPÔT EN PRIVÉ, PRÉPARÉ
+
+Le cabinet a demandé si le dépôt public laissait copier l'application, puis de préparer son passage en privé. Mesuré :
+le dépôt est public, sans licence, sans fork. Trois choses en dépendent. (1) GitHub Pages ne sert un dépôt privé que sous
+un abonnement payant. (2) Treize Edge Functions se déploient par une ligne qui importe le dépôt : le prochain déploiement
+échouerait ; les versions en ligne restent, le paquet portant le module importé (lu dans la documentation de Supabase,
+pas éprouvé). (3) Les minutes de GitHub Actions deviennent comptées : du 1er au 16 décembre, 506 lancements et environ
+15 800 minutes (tests sur push 10 177, sur demande de fusion 4 605, mise en ligne 1 000), contre 3 000 par mois incluses
+— le point que la première réponse au cabinet n'avait pas dit. Écrit : `.github/workflows/deployer-fonction.yml` (une
+fonction et un commit entier de `main`, à la main, la CLI de Supabase 3.6.0 par npm, `--use-api`, `verify_jwt` lu de
+`supabase/config.toml`, le secret `SUPABASE_ACCESS_TOKEN` à portée restreinte), jamais lancé, et
+`docs/passage-en-prive.md` (l'ordre des gestes, le retour). Rien n'est basculé ; les minutes de test restent à décider.

@@ -116,6 +116,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
   BARRE LATÉRALE A ROUVERT UNE COURSE ».
 - **Hébergement** : GitHub Pages, publié par `deploy.yml` à chaque push sur `main` (Node 22, `npm test` puis
   `npm ci && npm run build`) ; domaine `compta.jdarnis.fr` (`public/CNAME`, d'où `base: '/'`).
+  Le dépôt est PUBLIC ; son passage en privé est préparé, pas fait (16/12/2026) : `docs/passage-en-prive.md` (Pages payant, les minutes
+  de test comptées, `deployer-fonction.yml` à la place de la ligne d'import) → « LE PASSAGE DU DÉPÔT EN PRIVÉ, PRÉPARÉ ».
 - **Backend Supabase** : projet `jd-precompta`, id `mztayrhfgtsfjqighlue`, eu-west-1 — distinct de `jd-factu`.
 - **Migrations** : uniquement par l'outil MCP `apply_migration`, jamais par `execute_sql`. Consulter l'état réel
   (`list_tables`, `execute_sql`) plutôt que supposer. `supabase/schema/` porte un EXPORT, pas la source de vérité. Après
