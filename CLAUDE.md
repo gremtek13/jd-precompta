@@ -53,8 +53,8 @@ L'expert-comptable ne se sollicite plus : ce qui manque se cherche dans les sour
 
 ## État des données (19/09/2026) — à lire avant tout chiffre
 
-**La base ne contient que des données FICTIVES**, et un seul dossier est vivant : `test` (`001c7ed7`, créé le
-16/09/2026). `deltasoins 10`, `2023` et `DARNIS` sont des bacs à sable abandonnés.
+**La base ne contient que des données FICTIVES**, et un seul dossier d'essai est vivant : `test` (`001c7ed7`, créé le
+16/09/2026) ; « Démonstration » (`de300000`, collé par le cabinet le 16/12/2026, 2025 validé, basculé) sert la rencontre de janvier 2027. `deltasoins 10`, `2023` et `DARNIS` sont des bacs à sable abandonnés.
 
 - Mesurer sur `test`, jamais sur l'ensemble des dossiers.
 - Un défaut trouvé dans un ancien dossier reste un défaut du CODE, mais ne se raconte pas comme un préjudice comptable.
@@ -208,7 +208,7 @@ supabase/
                   production, un essai ne rend rien qui dépende d'une ligne hors de ses dossiers (pas même un
                   compte : l'écart seul) ; outils/leurre/banc.py le rejoue avec un leurre, sur une réplique, après
                   tout changement d'un essai → « CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION ».
-                  outils/leurre/semis/replique/ : le jeu FICTIF d'une réplique, à la forme de la production (aucun dossier basculé), jamais ses données.
+                  outils/leurre/semis/replique/ : le jeu FICTIF d'une réplique, à la forme des dossiers d'essai de la production (aucun basculé), jamais ses données.
   types/          prothèses de type des Edge Functions, HORS de functions/ (que des scanners énumèrent).
   schema/         export du schéma (voir PLAN_DE_REPRISE.md).
   config.toml     le réglage verify_jwt de chaque Edge Function, et rien d'autre.
@@ -1008,7 +1008,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   SES CLÉS (FEC22C2, DERRIÈRE SON DRAPEAU) », « LA CAISSE ET LE FEC D'UN BNC EN PRODUCTION : LES QUATRE MIGRATIONS DU
   02/11/2026 », « VINGT ET UNE RÉPONSES DU CABINET (PAGE DES ARBITRAGES, RELUE LE 02/11/2026) ».
 - **Ligne 26.6** : reste (e), les vingt-deux champs et Test Compta Demat ; l'opération découverte après coup, conçue
-  (B9, l'engagement, reste à l'expert-comptable). Aucun exercice n'est encore validé en base → « L'OPÉRATION DÉCOUVERTE
+  (B9, l'engagement, reste à l'expert-comptable). Aucun exercice d'un dossier d'essai n'est validé en base (2025 de « Démonstration » l'est, depuis le 16/12/2026) → « L'OPÉRATION DÉCOUVERTE
   APRÈS COUP ». Un dossier tient plusieurs comptes bancaires depuis le 27/11/2026 — un 512 par compte d'emblée (MCB-Q1 à Q8,
   11/11/2026), huit lots ; MCB1, la base (`comptes_bancaires`, `compte_bancaire_id`), en production depuis le 12/11/2026 avec
   MCB2, MCB4 et MCB5 (les dix fonctions), la table au plan de sauvegarde (`COMPTES_BANCAIRES_EN_BASE`) ; MCB5g, l'ouverture
@@ -1090,7 +1090,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   PLUS QUE DES COMPTES ».
 - **Une vente entrée deux fois ; la facture validée, source de sa vente** (ligne 28.6 ; EC-Q3 a la sienne, la 28.65) :
   CONÇUE le 18/10/2026, LIVRÉE de VF1 à VF9c entre le 18 et le 28/10/2026, toutes ses questions tranchées à la
-  recommandation ; aucun dossier n'a encore basculé ; reste VF9d (le pont dans l'assistant) après le MVP, et EC3-Q9 (la
+  recommandation ; aucun dossier d'essai n'a basculé (« Démonstration » l'est, collé le 16/12/2026) ; reste VF9d (le pont dans l'assistant) après le MVP, et EC3-Q9 (la
   facture reprise) va à A8. Les règles qui ne sont pas ailleurs dans ce fichier :
   - la bascule se fait par dossier, par le chef du cabinet seul, sans effet rétroactif, irréversible dès la première
     facture source ; un accès « Ventes » en retient la baisse ; la garde date la bascule
