@@ -60499,3 +60499,14 @@ pas éprouvé). (3) Les minutes de GitHub Actions deviennent comptées : du 1er 
 fonction et un commit entier de `main`, à la main, la CLI de Supabase 3.6.0 par npm, `--use-api`, `verify_jwt` lu de
 `supabase/config.toml`, le secret `SUPABASE_ACCESS_TOKEN` à portée restreinte), jamais lancé, et
 `docs/passage-en-prive.md` (l'ordre des gestes, le retour). Rien n'est basculé ; les minutes de test restent à décider.
+
+### 16/12/2026 — LES TESTS EN LIGNE : UNE FOIS PAR COMMIT, DEUX FUSEAUX, LES QUATRE CHAQUE SEMAINE
+
+Décision du cabinet, devant le coût d'un dépôt privé (environ 15 800 minutes de machine du 1er au 16 décembre, les quatre
+fuseaux faisant la quasi-totalité d'un lancement : 50 minutes sur 52 dans celui relevé). `tests.yml` ne part plus d'un
+push : chaque commit d'une demande de fusion était testé deux fois, puis une troisième sur `main`. Il tourne sur la
+demande de fusion sous Paris et UTC (`test:deux-fuseaux`), et le lundi sur `main`, ou à la main, sous les quatre
+(`test:fuseaux`, inchangé). Le risque accepté : une régression propre à New York ou Auckland peut entrer dans `main` et
+n'être vue qu'au contrôle de la semaine ; aucun utilisateur n'est dans ces fuseaux. `deploy.yml` garde ses tests (Paris)
+avant de publier. Une demande de fusion ne porte donc plus qu'UN `verifier`, et `main` aucun après la fusion. La session
+relit le contrôle de la semaine à chaque reprise. Non mesuré : le gain réel, à relever sur deux semaines.

@@ -54,7 +54,8 @@ Le passage en privé ne rattrape pas ce qui a déjà été cloné ou mis en cach
 - (C) Une machine du cabinet qui exécute les tests (« self-hosted runner ») : gratuit en minutes, mais une machine
   allumée à tenir.
 
-Réduire les quatre fuseaux, ou ne tester que certaines demandes, affaiblirait la barrière : ce n'est pas proposé.
+Décidé par le cabinet le 16/12/2026, et fait : (A), et deux fuseaux (Paris et UTC) par demande de fusion, les quatre une fois par
+semaine sur `main`. Ordre de grandeur attendu : 6 000 à 8 000 minutes par mois, à mesurer sur deux semaines avant la bascule.
 
 ## L'ordre des gestes, le jour de la bascule
 

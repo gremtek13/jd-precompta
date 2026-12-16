@@ -9,6 +9,7 @@
     "lint": "oxlint",
     "test": "TZ=Europe/Paris vitest run",
     "test:watch": "TZ=Europe/Paris vitest",
+    "test:deux-fuseaux": "for tz in Europe/Paris UTC; do echo \"— $tz\"; TZ=$tz vitest run || exit 1; done",
     "test:fuseaux": "for tz in Europe/Paris UTC America/New_York Pacific/Auckland; do echo \"— $tz\"; TZ=$tz vitest run || exit 1; done",
     "preview": "vite preview"
   },
