@@ -1,10 +1,24 @@
 name: Tests
 
-# Sur toutes les branches, pas seulement main : l'intérêt est d'attraper une régression avant la
-# fusion, pas au moment de déployer.
+# QUAND. Sur chaque demande de fusion (la barrière d'avant la fusion : rien n'entre dans `main` sans
+# elle), une fois par semaine sur `main`, et à la main. Plus sur un simple push (décision du cabinet
+# du 16/12/2026) : chaque commit d'une demande de fusion était testé deux fois, une pour le push et
+# une pour la demande, puis une troisième fois sur `main` après la fusion — le même code, et des
+# minutes de machine qu'un dépôt privé paie (docs/passage-en-prive.md). `deploy.yml` garde ses
+# propres tests avant de publier.
+#
+# QUELS FUSEAUX. Les bugs de dates que cette suite verrouille passaient tous en UTC, qui est
+# justement le fuseau des runners GitHub : s'en tenir au fuseau par défaut laisserait revenir ce
+# qu'on a corrigé. Une demande de fusion rejoue donc Paris (les navigateurs des utilisateurs) ET UTC
+# (les serveurs). New York et Auckland, les deux épreuves lointaines, ne tournent plus qu'au contrôle
+# de la semaine et au lancement à la main : une régression propre à ces fuseaux peut entrer dans
+# `main` et n'être vue que sous quelques jours — risque accepté par le cabinet, aucun utilisateur
+# n'y étant.
 on:
-  push:
   pull_request:
+  schedule:
+    # Le lundi à 3 h 17 UTC, sur `main`.
+    - cron: '17 3 * * 1'
   workflow_dispatch:
 
 jobs:
@@ -17,9 +31,11 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Plusieurs fuseaux volontairement : les bugs de dates que cette suite verrouille passaient
-      # tous en UTC, qui est justement le fuseau des runners GitHub. S'en tenir au fuseau par défaut
-      # laisserait revenir exactement ce qu'on vient de corriger.
-      - run: npm run test:fuseaux
+      - name: Tests sous deux fuseaux (demande de fusion)
+        if: github.event_name == 'pull_request'
+        run: npm run test:deux-fuseaux
+      - name: Tests sous quatre fuseaux (contrôle de la semaine, ou à la main)
+        if: github.event_name != 'pull_request'
+        run: npm run test:fuseaux
       - run: npm run lint
       - run: npm run build

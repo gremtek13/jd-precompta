@@ -292,7 +292,7 @@ continue de parler à l'ancien (§4, étape 9).
 
 <!-- FIN DE L'INVENTAIRE -->
 
-La CI ne porte aucun secret : ni `deploy.yml` ni `tests.yml` n'en lit.
+Ni `deploy.yml` ni `tests.yml` ne lisent de secret ; `deployer-fonction.yml`, préparé pour un dépôt privé et lancé à la main seulement, lit `SUPABASE_ACCESS_TOKEN` (docs/passage-en-prive.md).
 
 ---
 

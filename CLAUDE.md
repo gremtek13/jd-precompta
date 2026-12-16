@@ -215,7 +215,7 @@ supabase/
   schema/         export du schéma (voir PLAN_DE_REPRISE.md).
   config.toml     le réglage verify_jwt de chaque Edge Function, et rien d'autre.
 PLAN_DE_REPRISE.md  quoi faire quand quelque chose a disparu ; RGPD.md, les traitements ; HISTORIQUE.md, le récit.
-.github/workflows/  tests.yml (verifier : tests multi-fuseaux, lint, build), deploy.yml.
+.github/workflows/  tests.yml (verifier : tests multi-fuseaux, lint, build), deploy.yml, deployer-fonction.yml (préparé, pas lancé).
 outils/captures/  banc VERSIONNÉ : l'application et un faux Supabase sous Playwright (mode d'emploi en tête de
                   vitrine.mjs) ; les visites `ereporting/*` (horloge au 5/11/2027) restent EN FIN de `VISITES`.
                   gestes.mjs : les gestes qui écrivent, sous le levier `banc-ecritures` du faux (l'effet seul, jamais un refus de la base).
@@ -1945,7 +1945,9 @@ Vitest, posés à côté de leur module ; `tsc -b` les type-vérifie avec le res
   leurs blocs en UN programme par fichier (`src/test/compilationSeparee.ts`) → « LES GARDES DE COPIE COMPILAIENT DANS
   CHAQUE TEST ».
 - **Le fuseau est porté par les scripts npm** (`fuseau.test.ts`) ; `test:fuseaux` rejoue Paris, UTC, New York et
-  Auckland ; `tests.yml` tourne sur toutes les branches.
+  Auckland, `test:deux-fuseaux` Paris et UTC ; `tests.yml` tourne sur chaque demande de fusion en deux fuseaux, plus sur un push, et
+  le lundi sur `main` en quatre (décision du cabinet du 16/12/2026) : à chaque reprise, la session relit le dernier contrôle de la
+  semaine et dit un rouge au cabinet → « LES TESTS EN LIGNE : UNE FOIS PAR COMMIT, DEUX FUSEAUX, LES QUATRE CHAQUE SEMAINE ».
 - **Une mutation qui ne mord pas accuse d'abord la mutation, puis le jeu d'essai** ; une suite rouge AVANT la mutation
   fait passer toute mutation pour tuée. Une dérive plantée DANS la fermeture d'un « doit lever » a un contrôle d'ancre
   souple (`expect.soft`) ou une `echoue` qui exige l'assertion de la comparaison : sinon une ancre disparue passe pour la
@@ -1964,7 +1966,7 @@ npm run preview      # sert le build de prod en local
 npm run lint         # oxlint
 npm test             # Vitest
 npm run test:watch   # Vitest en continu
-npm run test:fuseaux # la suite sous 4 fuseaux
+npm run test:fuseaux # la suite sous 4 fuseaux (test:deux-fuseaux : Paris et UTC)
 npx tsc -p tsconfig.edge.json   # type-vérifie les Edge Functions (seul le CODE MORT y est garanti vert)
 ```
 
@@ -2047,7 +2049,7 @@ et `supabase/config.toml` ne porte que `verify_jwt`.
 - **`main` reste linéaire** (`git rev-list --count --merges origin/main` = 0) et **protégée** : rien n'y arrive sans une
   demande de fusion, fusionnée en « Rebase and merge » quand `verifier` est vert. **C'est la session qui fusionne**
   (décision du cabinet du 25/09/2026) : elle pousse sur SA branche, ouvre la demande quand la barrière LOCALE passe
-  (`tsc -b`, lint, `npm test -- --changed origin/main --passWithNoTests` ; depuis le 04/11/2026, la suite sous quatre
+  (`tsc -b`, lint, `npm test -- --changed origin/main --passWithNoTests` ; depuis le 04/11/2026, la suite sous deux
   fuseaux et le build ne tournent qu'en ligne), la fusionne quand `verifier`, la barrière complète, est vert sur la
   tête, sans conflit ni fil de revue ouvert, en passant `expectedHeadSha` ; jamais squash ni commit de fusion. Puis elle
   vérifie la mise en ligne, tient la feuille de route Notion, dit au cabinet ce qui est parti, et réaligne sa branche
