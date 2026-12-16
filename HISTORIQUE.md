@@ -60464,3 +60464,25 @@ Le cabinet a tranché 107 fiches le 14/12/2026. Écrites sans migration, par th�
   fausse (`ventes_par_les_factures is not null` est vrai d'un `false`) ; la production n'a basculé aucun dossier, relu le 15/12.
 - Reste non prouvé sur une réplique : treize des dix-neuf contrôles de `restauration.sql` (il restaure `test` en dur, qui ne porte ni
   facture source, ni accès « Ventes », ni exercice validé) ; `factureInternationale` et `identifiantDuFichierEreporting`.
+
+### 16/12/2026 — « DÉMONSTRATION » COLLÉ EN PRODUCTION, LE BANC DES PRÉPARÉES ET LA PREUVE DU SCRIPT REFAITS À 324
+
+(La session seule, des scripts ; aucun agent.) Trois vérifications sans code, puis le collage par le cabinet.
+- Le banc des migrations préparées (`outils/preparees/banc.py tout`, une copie de `copie_semee_324`) : 0 faute. Les neuf de la
+  chaîne (12, 13, 14, 15, 16, 17, 18, 29, 20) justes seules et en chaîne, retours à rebours compris ; e7a refuse, comme attendu ;
+  les deux dépendances déclarées (13 sous 16, 13 sous 17) refusent le retour par leur garde. Les sorties du banc se donnent sous
+  `/home/user/repliques` : l'utilisateur `postgres` ne traverse pas le dossier temporaire de la session.
+- La preuve de `demonstration.sql` (`lancer.mjs preuve`, une copie neuve à 324) : code 0 — collé en 4,9 s, recollé refusé, la 2035
+  de 2025 égale à l'instantané sur 48 cases, le FEC à 22 colonnes sans faute au contrôleur, la sauvegarde, la suppression refusée
+  au chef et la restauration à la même empreinte. Le script de 314 vaut donc à 324 : aucune des dix migrations suivantes n'ajoute
+  de colonne à une table qu'il capture. La preuve veut une copie NEUVE (une seconde exécution y trouve deux chefs) et une nature
+  d'immobilisation commune au 215400, que le semis de la réplique ne pose pas (posée à la main sur la copie).
+- La production, lue seule le 15/12 : le dossier du déroulé n'y était pas (seule l'ancienne sauvegarde « Dossier fictif de
+  démonstration », sans exercice validé) ; ses préalables y étaient (sept catégories communes à leurs identifiants, une nature au
+  215400, un seul chef).
+- Le 16/12/2026, le cabinet a collé `demonstration.sql` (l'adresse du chef à la ligne du paramètre ; un premier essai sans elle,
+  refusé, n'a rien écrit). Relu en base : « Démonstration » (`de300000-…3025`), 47 pièces, 319 mouvements, 96 factures, 819 lignes
+  au brouillon, 2025 validé (`verifier_exercice_valide` vrai), première année tenue 2025, ventes par les factures.
+- Conséquence : la production porte désormais un dossier basculé et un exercice validé ; CLAUDE.md le dit. Non vérifié : qu'aucun
+  essai rejoué en production ne rende un compte que ce dossier change (la règle veut qu'un essai ne dépende d'aucune ligne hors de
+  ses dossiers ; `outils/leurre/banc.py` le juge sur une réplique).
