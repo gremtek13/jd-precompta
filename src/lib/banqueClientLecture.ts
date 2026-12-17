@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { COLONNES_DES_COMPTES_DU_CLIENT, type ComptesDuClient, type CompteDuClient } from './banqueClientParCompte'
 import { COMPTES_BANCAIRES_PREVUS } from './comptesBancaires'
+import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
 import { lireLesDroitsVentes } from './espaceVentes'
 import { lireTout, type LectureComplete } from './lectureComplete'
 import { messageErreur } from './messageErreur'
@@ -13,10 +14,11 @@ import { supabase } from './supabase'
 // `lib/echeancierClientLecture.ts`). Rien ne s'écrit.
 
 /** Un contrôle de relevé, tel que le client le lit : le solde final, sa cohérence et sa période ; son compte, le drapeau levé.
- *  Le début de la période et la somme mesurée à l'import servent à « Mon année » (lib/analyseDeMaBanque.ts) : les jours qu'un
- *  relevé contrôlé couvre, s'il tient encore sur les mouvements (REL-BQ1, lib/couvertureRelue.ts). La ligne du contrôle est
- *  déjà ouverte au client « Banque » (`controles_releves_bancaires_lecture_banque`) : aucune policy élargie. */
-export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | null; somme_mouvements: number }
+ *  Le début de la période sert à « Mon année » (lib/analyseDeMaBanque.ts) : les jours qu'un relevé contrôlé couvre. Le drapeau
+ *  `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1 (A), lib/couvertureRelue.ts), le solde d'ouverture et la somme mesurée à l'import
+ *  aussi : « Mon année » revérifie chaque contrôle sur les mouvements ; la ligne est déjà ouverte au client « Banque »
+ *  (`controles_releves_bancaires_lecture_banque`), aucune policy élargie. Baissé, ils ne sont pas demandés. */
+export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | null; solde_initial?: number; somme_mouvements?: number }
 
 /**
  * Les contrôles des relevés du dossier, EN ENTIER (tri total par la clé primaire), leur drapeau rendu tel quel à l'appelant,
@@ -24,14 +26,22 @@ export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | nu
  * n'existe pas, et la nommer ferait échouer toute la lecture.
  */
 export async function lireLesControlesDuClient(dossierId: string, parCompte: boolean): Promise<LectureComplete<ControleDuClient>> {
-  const controles = await lireTout<ControleDuClient>((debut, fin) =>
-    // Deux chaînes littérales, deux requêtes : supabase-js lit le type de chacune.
-    parCompte
-      ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, somme_mouvements, created_at, compte_bancaire_id', { count: 'exact' })
+  const controles = await lireTout<ControleDuClient>((debut, fin) => {
+    // Des chaînes littérales, une requête chacune : supabase-js lit le type de chacune. Le drapeau `COUVERTURE_RELUE_PREVUE`
+    // levé, le solde d'ouverture et la somme que la relecture demande ; baissé, les colonnes d'hier.
+    if (COUVERTURE_RELUE_PREVUE) {
+      return parCompte
+        ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, created_at, compte_bancaire_id', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin)
+        : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, created_at', { count: 'exact' })
+          .eq('dossier_id', dossierId).order('id').range(debut, fin)
+    }
+    return parCompte
+      ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, created_at, compte_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin)
-      : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, somme_mouvements, created_at', { count: 'exact' })
-        .eq('dossier_id', dossierId).order('id').range(debut, fin),
-  )
+      : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, created_at', { count: 'exact' })
+        .eq('dossier_id', dossierId).order('id').range(debut, fin)
+  })
   // Lue en partie, la lecture garde son motif : `soldeAuReleve` se tait, et l'écran le dit.
   return controles.complete ? controles : { ...controles, motif: controles.motif ?? 'les relevés contrôlés n’ont pas été lus en entier' }
 }

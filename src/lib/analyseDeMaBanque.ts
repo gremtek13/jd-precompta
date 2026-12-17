@@ -1,7 +1,7 @@
 import { variation } from './analyseClient'
-import { estUnReleveControle, periodesCouvertes } from './couvertureRelue'
 import { libelleDuMois } from './banqueClient'
 import { partageDesComptes, type CompteDuClient, type ComptesDuClient } from './banqueClientParCompte'
+import { COUVERTURE_RELUE_PREVUE, estUnReleveControle, lectureIncomplete, periodesCouvertes } from './couvertureRelue'
 import { formatDate } from './format'
 import type { LectureComplete } from './lectureComplete'
 
@@ -13,12 +13,12 @@ import type { LectureComplete } from './lectureComplete'
 //  1. RIEN DE COMPTABLE : des dates et des montants du relevé, rien d'autre — ni catégorie, ni compte du plan, ni écriture, ni
 //     libellé (celui de la banque nomme qui a payé). Une entrée est un mouvement positif, une sortie un mouvement négatif.
 //  2. UN MOIS SE COMPTE S'IL EST COUVERT : chaque jour du mois tombe dans la période d'un relevé dont le cabinet a contrôlé le
-//     solde, cohérent (le contrôle de l'import : solde d'ouverture + mouvements = solde final), et dont le contrôle TIENT
-//     ENCORE à la lecture : les mouvements de son compte datés de sa période font toujours la somme mesurée à l'import
-//     (REL-BQ1 (A), lib/couvertureRelue.ts ; un mouvement retiré ou ajouté depuis le défait). Un relevé ainsi contrôlé porte
+//     solde, cohérent (le contrôle de l'import : solde d'ouverture + mouvements = solde final). Un relevé ainsi contrôlé porte
 //     TOUS les mouvements de sa période ; un mois hors de ces périodes peut en manquer sans un mot, et il se dit « non
 //     couvert », jamais 0. Un mois couvert du 1er à un jour J seulement (le mois en cours, un relevé coupé) se compte jusqu'à
-//     J, et le dit. Un mois qui n'a pas commencé est « à venir ».
+//     J, et le dit. Un mois qui n'a pas commencé est « à venir ». Le drapeau `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1 (A),
+//     lib/couvertureRelue.ts), seul couvre un relevé dont le contrôle TIENT ENCORE à la lecture : les mouvements de son compte
+//     font toujours, sur sa période, la somme mesurée à l'import ; une somme, un solde ou un montant non lu rend l'analyse muette.
 //  3. LA COMPARAISON se fait du 1er janvier au dernier jour couvert SANS INTERRUPTION depuis le 1er janvier (le cumul à date),
 //     contre la même période de l'année d'avant, couverte elle aussi en entier ; sinon elle se tait, en disant pourquoi.
 //  4. MUETTE sur une lecture partielle (mouvements ou relevés contrôlés) : aucun chiffre, jamais « 0 ».
@@ -38,8 +38,11 @@ export type ControleAnalyse = {
   coherent: boolean
   periode_debut?: string | null
   periode_fin: string | null
-  /** La somme des mouvements du fichier, mesurée à l'import : ce que la lecture revérifie (REL-BQ1, lib/couvertureRelue.ts). */
-  somme_mouvements: number
+  /** Les soldes imprimés et la somme mesurée à l'import : ce que la lecture revérifie, le drapeau `COUVERTURE_RELUE_PREVUE`
+   *  levé (REL-BQ1, lib/couvertureRelue.ts) ; baissé, ils ne sont pas lus. */
+  solde_initial?: number | null
+  solde_final?: number | null
+  somme_mouvements?: number | null
   compte_bancaire_id?: string | null
 }
 
@@ -106,6 +109,9 @@ export type AnalyseDeMaBanque =
 // ── Le calendrier civil, en jours entiers (aucun fuseau : des dates, pas des instants) ──────────────────────────────────
 const JOUR_MS = 86_400_000
 const deux = (n: number) => String(n).padStart(2, '0')
+function versJour(date: string): number {
+  return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / JOUR_MS
+}
 function depuisJour(n: number): string {
   const d = new Date(n * JOUR_MS)
   return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`
@@ -131,15 +137,21 @@ const centimes = (montant: number) => Math.round(montant * 100)
 
 // ── Les périodes couvertes ─────────────────────────────────────────────────────────────────────────────────────────────
 /**
- * Les périodes des relevés contrôlés cohérents, datés aux deux bouts, dont le contrôle TIENT ENCORE sur les mouvements de
- * leur compte (`periodesCouvertes`, lib/couvertureRelue.ts : REL-BQ1 (A)), réunies : deux périodes qui se chevauchent ou se
- * touchent (le 31 puis le 1er) n'en font qu'une. Triées. `mouvements` : ceux du MÊME compte que les contrôles, lus en entier —
- * obligatoire, sans défaut.
+ * Les périodes des relevés contrôlés cohérents et datés aux deux bouts, réunies : deux périodes qui se chevauchent ou se
+ * touchent (le 31 puis le 1er) n'en font qu'une. Triées.
  */
-export function intervallesCouverts(
-  controles: readonly ControleAnalyse[], mouvements: readonly Pick<MouvementAnalyse, 'date' | 'montant'>[],
-): Intervalle[] {
-  return periodesCouvertes(controles, mouvements)
+export function intervallesCouverts(controles: readonly ControleAnalyse[]): Intervalle[] {
+  const bruts = controles
+    .filter((c) => c.coherent && c.periode_debut && c.periode_fin && c.periode_debut <= c.periode_fin)
+    .map((c) => ({ debut: versJour(c.periode_debut as string), fin: versJour(c.periode_fin as string) }))
+    .sort((a, b) => a.debut - b.debut)
+  const reunis: { debut: number; fin: number }[] = []
+  for (const i of bruts) {
+    const dernier = reunis[reunis.length - 1]
+    if (dernier !== undefined && i.debut <= dernier.fin + 1) dernier.fin = Math.max(dernier.fin, i.fin)
+    else reunis.push({ ...i })
+  }
+  return reunis.map((i) => ({ debut: depuisJour(i.debut), fin: depuisJour(i.fin) }))
 }
 
 /** Le dernier jour couvert sans interruption depuis `jour` (compris), ou null si `jour` n'est pas couvert. */
@@ -179,10 +191,10 @@ export function sourceDUnCompte(
   mouvements: readonly MouvementAnalyse[], controles: readonly ControleAnalyse[], aujourdHui: string,
   vie: VieDuCompte = SANS_DATES_DU_COMPTE,
 ): SourceDUnCompte {
-  // Aucun relevé contrôlé cohérent et daté : rien à analyser, comme hier. Des relevés contrôlés qui ne tiennent plus, eux,
-  // laissent l'année se lire : leurs mois se disent « non couverts », jamais « aucun relevé ».
-  if (!controles.some(estUnReleveControle)) return { etat: 'sans_releve' }
-  const intervalles = intervallesCouverts(controles, mouvements)
+  // REL-BQ1, le drapeau levé : seuls couvrent les relevés dont le contrôle tient encore sur les mouvements du compte ; des
+  // relevés contrôlés qui ne tiennent plus laissent l'année se lire, leurs mois « non couverts », jamais « aucun relevé ».
+  const intervalles = COUVERTURE_RELUE_PREVUE ? periodesCouvertes(controles, mouvements) : intervallesCouverts(controles)
+  if (COUVERTURE_RELUE_PREVUE ? !controles.some(estUnReleveControle) : intervalles.length === 0) return { etat: 'sans_releve' }
   const dates = { ouvert_le: vie.ouvert_le, clos_le: vie.clos_le }
   return { etat: 'lue', annees: anneesOffertes(intervalles, mouvements, aujourdHui, dates), intervalles, mouvements: [...mouvements], vie: dates }
 }
@@ -200,6 +212,10 @@ export function analyseDeMaBanque(entree: {
   const { mouvements, controles, comptes, aujourdHui } = entree
   if (!mouvements.complete) return { etat: 'muette', raison: ANALYSE_MUETTE_MOUVEMENTS }
   if (!controles.complete) return { etat: 'muette', raison: ANALYSE_MUETTE_RELEVES }
+  // REL-BQ1, le drapeau levé : une somme, un solde ou un montant que la lecture n'a pas rendu ne se relit pas ; l'analyse se tait
+  // comme sur une lecture partielle, jamais « non couvert ».
+  const manque = COUVERTURE_RELUE_PREVUE ? lectureIncomplete(controles.lignes, mouvements.lignes) : null
+  if (manque !== null) return { etat: 'muette', raison: manque.de === 'mouvements' ? ANALYSE_MUETTE_MOUVEMENTS : ANALYSE_MUETTE_RELEVES }
   const partage = partageDesComptes(comptes, [...mouvements.lignes, ...controles.lignes])
   if (partage.etat === 'retenue') return { etat: 'muette', raison: ANALYSE_MUETTE_COMPTES }
   if (partage.etat === 'un') {

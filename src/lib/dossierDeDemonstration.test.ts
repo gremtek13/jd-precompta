@@ -90,7 +90,7 @@ describe('les contrôles de l’application sur le dossier', () => {
   it('chaque relevé boucle sur ses mouvements, et tient encore à la lecture (REL-BQ1, lib/couvertureRelue.ts)', () => {
     expect(controles.relevesEnEcart).toEqual([])
     expect(dossier.controles).toHaveLength(21)
-    expect(relireLesControles(dossier.controles, dossier.lignes).filter((r) => !r.tient || r.lecture !== 'matin')).toEqual([])
+    expect(relireLesControles(dossier.controles, dossier.lignes).filter((r) => !r.tient || r.convention !== 'matin')).toEqual([])
   })
 
   it(`la Vue d’ensemble au ${AUJOURD_HUI} dit les points voulus, et eux seuls`, () => {

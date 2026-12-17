@@ -6,56 +6,75 @@
 // laissait le mois « couvert » alors que ses totaux ne tombaient plus juste. Ce module revérifie, à chaque lecture, que chaque
 // contrôle tient encore, et ne rend couverts que les jours de ceux qui tiennent. Module PUR : ni base, ni `supabase.ts`.
 //
+// DERRIÈRE SON DRAPEAU. `COUVERTURE_RELUE_PREVUE` est BAISSÉ : aucun lecteur ne relit encore ses contrôles, chacun rend ce qu'il
+// rendait (la couverture jugée à l'import) et ses lectures demandent les colonnes d'hier. Il se lève sur la décision du cabinet.
+//
+// LA CONVENTION DU SOLDE D'OUVERTURE, LUE UNE FOIS AU CHAÎNAGE DES SOLDES (relecture adverse du 17/12/2026 : choisie à « la
+// somme qui tombe juste », elle laissait passer un mouvement réinséré un autre jour, ou retiré quand le jour d'ouverture en
+// porte un autre du même montant). Un relevé s'ouvre soit le MATIN de `periode_debut` (le solde d'avant les mouvements de ce
+// jour : il les porte), soit la VEILLE AU SOIR (« solde au 31/12 » en tête du relevé de janvier : les mouvements de ce jour
+// sont ceux du relevé précédent) — les deux lectures que lib/suiteDesReleves.ts connaît déjà. Elle se lit aux soldes, jamais
+// aux mouvements :
+//   - le PRÉCÉDENT d'un relevé est celui de lib/suiteDesReleves.ts (rangés par début, fin, identifiant : parmi ceux d'avant,
+//     celui qui va le plus loin) ; s'il ferme la VEILLE du premier jour sur le solde d'ouverture du relevé, c'est le matin ;
+//     s'il ferme le JOUR MÊME sur ce solde, la veille au soir ; s'il ferme le jour même sur un autre solde, ce n'est pas la
+//     veille au soir (le matin si le reste du compte le dit, sinon rien) ;
+//   - sans précédent qui tranche (le premier relevé du compte, un trou, deux relevés qui se recouvrent plus d'un jour), la
+//     convention que dit le chaînage du relevé avec son SUIVANT (la même banque), sinon celle que TOUS les chaînages du compte
+//     disent ensemble ;
+//   - sinon, aucune : le relevé ne couvre rien (le côté fermé).
+//
 // LA RÈGLE. Un contrôle cohérent, daté aux deux bouts, TIENT quand la somme, en centimes entiers, des mouvements de son compte
-// datés de sa période égale encore son `somme_mouvements` (chaque montant arrondi au centime une fois, comme à l'import). La
-// période se lit des deux façons que lib/suiteDesReleves.ts décrit déjà pour le solde d'ouverture :
-//   - le MATIN de `periode_debut` (le solde d'AVANT les mouvements de ce jour) : les mouvements du `periode_debut` au
-//     `periode_fin`, bornes comprises — la règle de la conception ; le contrôle couvre alors ces jours, comme hier ;
-//   - la VEILLE AU SOIR, pour une banque qui date le solde d'ouverture du soir d'avant (« ancien solde au 31/12 » en tête du
-//     relevé de janvier) : les mouvements de `periode_debut` sont alors ceux du relevé PRÉCÉDENT, la somme se fait du
-//     lendemain de `periode_debut` à `periode_fin`, et le contrôle ne couvre que ces jours-là. Cette lecture ne sert que si la
-//     première ne tient pas : en base inchangée, rien ne bouge. Sans elle, chaque relevé ainsi daté dont le relevé précédent
-//     porte une opération de son dernier jour se dirait « non couvert » à tort.
-// Sinon le contrôle ne tient plus : ses jours ne sont plus couverts — le mois se dit « non couvert », ou « en partie » si un
+// datés de sa période, lue sous sa convention (du `periode_debut` au `periode_fin` le matin ; du lendemain au `periode_fin` la
+// veille au soir), égale encore son `somme_mouvements` (chaque montant arrondi au centime une fois, comme à l'import). Il
+// couvre alors ces jours-là. Sinon ses jours ne sont plus couverts — le mois se dit « non couvert », ou « en partie » si un
 // autre relevé en couvre un morceau —, jamais 0. Un relevé incohérent à l'import, ou sans ses deux dates, ne couvre rien,
-// comme hier ; une somme absente de la lecture (une colonne oubliée) ne couvre rien non plus : le côté fermé.
+// comme hier. Une somme, un solde ou un montant absent de la lecture (une colonne oubliée) n'est jamais « non couvert » :
+// `lectureIncomplete` le dit, et le lecteur se tait comme sur une lecture partielle.
 //
 // DEUX RELEVÉS QUI SE RECOUVRENT. Chaque contrôle se juge SEUL, sur TOUS les mouvements de son compte datés de sa période,
 // quel que soit le fichier qui les a importés : le dédoublonnage de l'import garde un mouvement commun sous le nom du PREMIER
 // fichier (lib/importReleve.ts, `partagerParMultiplicite`), et la somme par période le compte une fois. Deux relevés fidèles
 // qui se recouvrent tiennent tous les deux ; un même fichier importé sous deux noms aussi. Un relevé arrêté avant une
-// opération de son dernier jour, que le suivant porte, ne tient plus : ses jours ne sont couverts que par le suivant, et son
-// mois se dit « non couvert » (REL-BQ1-Q1 (A) : ne pas le tolérer, sans lire le nom du fichier). Un dédoublonnage manqué — un
-// même mouvement inséré deux fois — défait les deux relevés : les totaux du mois compteraient le double.
+// opération de son dernier jour, que le suivant porte, ne tient plus, et le suivant non plus : ses opérations de ce jour ne
+// se distinguent pas, par la date, de celles du premier (REL-BQ1-Q1 (A) : ne pas le tolérer, sans lire le nom du fichier).
+// Un dédoublonnage manqué — un même mouvement inséré deux fois — défait les relevés qui le portent.
 //
 // CE QU'UNE SOMME NE VOIT PAS. Deux changements qui se compensent dans une même période (un mouvement retiré, un autre du même
 // montant ajouté), ou un mouvement déplacé d'un jour à l'autre DANS la période : la somme reste juste, le contrôle tient. Le
 // contrôle de l'import ne voyait pas mieux (une somme et deux soldes).
 //
 // PAR COMPTE (MCB4). Les mouvements et les contrôles reçus sont ceux d'UN compte : les appelants partagent déjà par compte
-// (`partageDesComptes` côté client, `comptesCouverts` côté cabinet). Une lecture partielle ne se juge pas : chaque appelant se
-// tait avant d'appeler, et ce module ne dit jamais « non couvert » d'une lecture ratée.
+// (`partageDesComptes` côté client, `comptesCouverts` côté cabinet). Une lecture partielle ne se juge pas.
 //
-// LA CHARGE. Les mouvements se trient une fois par date et se cumulent ; chaque contrôle lit ses sommes par recherche
-// dichotomique : O(M log M + C log M) pour M mouvements et C contrôles, jamais M × C.
+// LA CHARGE. Les contrôles se rangent une fois ; les mouvements se trient une fois par date et se cumulent ; chaque contrôle lit
+// ses sommes par recherche dichotomique : O(C log C + M log M + C log M), jamais M × C. Chaque champ d'un mouvement se lit une fois.
 
-/** Ce qu'un contrôle de relevé apporte : sa cohérence à l'import, sa période et la somme mesurée à l'import. */
+/** REL-BQ1 : baissé jusqu'à la décision du cabinet. Baissé, chaque lecteur rend ce qu'il rendait (la couverture jugée à
+ *  l'import) et ses lectures demandent les colonnes d'hier ; levé, il relit chaque contrôle par ce module. */
+export const COUVERTURE_RELUE_PREVUE: boolean = false
+
+/** Ce qu'un contrôle de relevé apporte : sa cohérence à l'import, sa période, ses deux soldes imprimés et la somme mesurée à
+ *  l'import. Les trois montants sont facultatifs au type : une lecture du drapeau baissé ne les demande pas. */
 export interface ControleARelire {
+  id: string
   coherent: boolean
   periode_debut?: string | null
   periode_fin: string | null
+  solde_initial?: number | null
+  solde_final?: number | null
   /** La somme des mouvements du fichier, en euros, mesurée à l'import. */
-  somme_mouvements: number
+  somme_mouvements?: number | null
 }
 
 /** Ce qu'un mouvement du relevé en base apporte : sa date (AAAA-MM-JJ) et son montant signé, en euros. */
-export interface MouvementARelire { date: string; montant: number }
+export interface MouvementARelire { date: string; montant?: number | null }
 
 /** Des jours couverts, bornes comprises (AAAA-MM-JJ). */
 export interface PeriodeCouverte { debut: string; fin: string }
 
-/** La lecture de la période qui a fait tenir le contrôle. */
-export type LectureDeLaPeriode = 'matin' | 'veille_au_soir'
+/** La date du solde d'ouverture d'un relevé : le matin de son premier jour, ou la veille au soir. */
+export type ConventionDuSolde = 'matin' | 'veille_au_soir'
 
 /** Pourquoi un contrôle ne couvre rien. */
 export type RaisonQuiNeTientPas =
@@ -63,18 +82,25 @@ export type RaisonQuiNeTientPas =
   | 'incoherent'
   // Une date manque, ou la période est à l'envers : il ne couvrait déjà rien.
   | 'sans_periode'
-  // La somme de l'import n'est pas dans la lecture : rien ne se revérifie, rien ne se couvre.
-  | 'somme_illisible'
-  // La somme des mouvements de sa période, sous aucune des deux lectures, n'est plus celle du relevé.
+  // Une somme, un solde ou un montant manque à la lecture : rien ne se relit (le lecteur se tait, `lectureIncomplete`).
+  | 'lecture_incomplete'
+  // Aucun chaînage des soldes ne dit la date de son solde d'ouverture.
+  | 'convention_inconnue'
+  // La somme des mouvements de sa période, sous sa convention, n'est plus celle du relevé.
   | 'mouvements_changes'
 
 export type ControleRelu<C> =
-  | { controle: C; tient: true; lecture: LectureDeLaPeriode; couvre: PeriodeCouverte | null }
+  | { controle: C; tient: true; convention: ConventionDuSolde; couvre: PeriodeCouverte | null }
   | { controle: C; tient: false; raison: RaisonQuiNeTientPas }
+
+/** Une lecture à qui manque de quoi relire ses contrôles : ce qu'il faut taire, et pourquoi. */
+export interface LectureIncomplete { de: 'releves' | 'mouvements'; motif: string }
 
 const JOUR_MS = 86_400_000
 const deux = (n: number) => String(n).padStart(2, '0')
 const centimes = (montant: number) => Math.round(montant * 100)
+const estLu = (x: unknown): x is number => typeof x === 'number' && Number.isFinite(x)
+const compare = (a: string, b: string) => (a < b ? -1 : a > b ? 1 : 0)
 
 function versJour(date: string): number {
   return Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / JOUR_MS
@@ -84,10 +110,79 @@ function depuisJour(n: number): string {
   return `${d.getUTCFullYear()}-${deux(d.getUTCMonth() + 1)}-${deux(d.getUTCDate())}`
 }
 
-/** Les mouvements triés par jour, et leurs sommes cumulées en centimes : `cumul[i]` est la somme des `i` premiers. */
-function sommesCumulees(mouvements: readonly MouvementARelire[]): { jours: string[]; cumul: number[] } {
-  const tries = mouvements.map((m) => ({ jour: m.date.slice(0, 10), centimes: centimes(m.montant) }))
-    .sort((a, b) => (a.jour < b.jour ? -1 : a.jour > b.jour ? 1 : 0))
+const RELEVES_INCOMPLETS = 'la somme ou les soldes d’un relevé contrôlé n’ont pas été lus'
+const MOUVEMENTS_INCOMPLETS = 'le montant d’un mouvement du relevé n’a pas été lu'
+
+/** Un contrôle à qui manque un montant pour se relire (une colonne que la lecture n'a pas demandée : la base les tient NOT NULL). */
+const controleIncomplet = (c: ControleARelire) => !estLu(c.somme_mouvements) || !estLu(c.solde_initial) || !estLu(c.solde_final)
+
+/**
+ * Ce qui manque à une lecture pour relire ses contrôles, ou `null` : une somme ou un solde d'un contrôle, le montant d'un
+ * mouvement. Le lecteur se tait alors, comme sur une lecture partielle — jamais « non couvert ».
+ */
+export function lectureIncomplete(controles: readonly ControleARelire[], mouvements: readonly MouvementARelire[]): LectureIncomplete | null {
+  if (controles.some(controleIncomplet)) return { de: 'releves', motif: RELEVES_INCOMPLETS }
+  if (mouvements.some((m) => !estLu(m.montant))) return { de: 'mouvements', motif: MOUVEMENTS_INCOMPLETS }
+  return null
+}
+
+/** Ce que le chaînage d'un relevé avec son précédent dit de son solde d'ouverture. */
+type Jonction = ConventionDuSolde | 'pas_le_soir' | 'inconnue'
+type Date_ = { periode_debut: string; periode_fin: string }
+
+function jonction(precedent: ControleARelire & Date_, suivant: ControleARelire & Date_): Jonction {
+  const memeSolde = centimes(precedent.solde_final as number) === centimes(suivant.solde_initial as number)
+  if (precedent.periode_fin === depuisJour(versJour(suivant.periode_debut) - 1)) return memeSolde ? 'matin' : 'inconnue'
+  if (precedent.periode_fin === suivant.periode_debut) return memeSolde ? 'veille_au_soir' : 'pas_le_soir'
+  return 'inconnue'
+}
+const estUneConvention = (j: Jonction | null | undefined): j is ConventionDuSolde => j === 'matin' || j === 'veille_au_soir'
+
+/**
+ * La convention du solde d'ouverture de chaque relevé daté, lue au chaînage des soldes (l'en-tête) : celle que dit son précédent ;
+ * sinon celle que dit son suivant ; sinon celle que tous les chaînages du compte disent ensemble ; sinon `null`. Les contrôles
+ * reçus sont ceux d'UN compte, à soldes lus (`lectureIncomplete`).
+ */
+export function conventionsDesSoldes<C extends ControleARelire>(controles: readonly C[]): Map<C, ConventionDuSolde | null> {
+  const dates = controles
+    .filter((k): k is C & Date_ => !!k.periode_debut && !!k.periode_fin)
+    .sort((a, b) => compare(a.periode_debut, b.periode_debut) || compare(a.periode_fin, b.periode_fin) || compare(a.id, b.id))
+  const propres = new Map<C, Jonction>()
+  const parLeSuivant = new Map<C, Set<ConventionDuSolde>>()
+  let precedent: (C & Date_) | null = null
+  for (const suivant of dates) {
+    const j = precedent === null ? 'inconnue' : jonction(precedent, suivant)
+    propres.set(suivant, j)
+    if (precedent !== null && estUneConvention(j)) {
+      const dites = parLeSuivant.get(precedent) ?? new Set<ConventionDuSolde>()
+      parLeSuivant.set(precedent, dites.add(j))
+    }
+    if (precedent === null || suivant.periode_fin > precedent.periode_fin) precedent = suivant
+  }
+  const votes = new Set([...propres.values()].filter(estUneConvention))
+  const duCompte = votes.size === 1 ? [...votes][0] : null
+  const conventions = new Map<C, ConventionDuSolde | null>()
+  for (const k of dates) {
+    const propre = propres.get(k)
+    const dites = parLeSuivant.get(k)
+    const duSuivant = dites !== undefined && dites.size === 1 ? [...dites][0] : null
+    if (estUneConvention(propre)) conventions.set(k, propre)
+    else if (propre === 'pas_le_soir') conventions.set(k, (duSuivant ?? duCompte) === 'matin' ? 'matin' : null)
+    else conventions.set(k, duSuivant ?? duCompte)
+  }
+  return conventions
+}
+
+/** Les mouvements triés par jour, et leurs sommes cumulées en centimes (`cumul[i]` : la somme des `i` premiers) ; `null` si un
+ *  montant n'est pas lu. Chaque champ d'un mouvement se lit une fois. */
+function sommesCumulees(mouvements: readonly MouvementARelire[]): { jours: string[]; cumul: number[] } | null {
+  const tries: { jour: string; centimes: number }[] = []
+  for (const m of mouvements) {
+    const montant = m.montant
+    if (!estLu(montant)) return null
+    tries.push({ jour: m.date.slice(0, 10), centimes: centimes(montant) })
+  }
+  tries.sort((a, b) => compare(a.jour, b.jour))
   const jours = new Array<string>(tries.length)
   const cumul = new Array<number>(tries.length + 1)
   cumul[0] = 0
@@ -112,28 +207,28 @@ function rang(jours: readonly string[], jour: string, apres: boolean): number {
 }
 
 /**
- * Chaque contrôle relu sur les mouvements de son compte, dans l'ordre reçu : s'il tient, la lecture qui le fait tenir et les
- * jours qu'il couvre (nuls pour un relevé d'un seul jour lu la veille au soir) ; sinon, pourquoi.
+ * Chaque contrôle relu sur les mouvements de son compte, dans l'ordre reçu : s'il tient, sa convention et les jours qu'il
+ * couvre (nuls pour un relevé d'un seul jour lu la veille au soir) ; sinon, pourquoi. Une lecture incomplète ne relit rien.
  */
 export function relireLesControles<C extends ControleARelire>(
   controles: readonly C[], mouvements: readonly MouvementARelire[],
 ): ControleRelu<C>[] {
-  const { jours, cumul } = sommesCumulees(mouvements)
+  const sommes = controles.some(controleIncomplet) ? null : sommesCumulees(mouvements)
+  if (sommes === null) return controles.map((controle) => ({ controle, tient: false, raison: 'lecture_incomplete' }))
+  const { jours, cumul } = sommes
+  const conventions = conventionsDesSoldes(controles)
   return controles.map((controle): ControleRelu<C> => {
     if (!controle.coherent) return { controle, tient: false, raison: 'incoherent' }
     const debut = controle.periode_debut ?? null
     const fin = controle.periode_fin
     if (!debut || !fin || debut > fin) return { controle, tient: false, raison: 'sans_periode' }
-    const somme = controle.somme_mouvements
-    if (typeof somme !== 'number' || !Number.isFinite(somme)) return { controle, tient: false, raison: 'somme_illisible' }
-    const attendu = centimes(somme)
-    const jusquA = rang(jours, fin, true)
-    if (cumul[jusquA] - cumul[rang(jours, debut, false)] === attendu) return { controle, tient: true, lecture: 'matin', couvre: { debut, fin } }
-    if (cumul[jusquA] - cumul[rang(jours, debut, true)] === attendu) {
-      const lendemain = depuisJour(versJour(debut) + 1)
-      return { controle, tient: true, lecture: 'veille_au_soir', couvre: lendemain <= fin ? { debut: lendemain, fin } : null }
-    }
-    return { controle, tient: false, raison: 'mouvements_changes' }
+    const convention = conventions.get(controle) ?? null
+    if (convention === null) return { controle, tient: false, raison: 'convention_inconnue' }
+    const total = cumul[rang(jours, fin, true)] - cumul[rang(jours, debut, convention === 'veille_au_soir')]
+    if (total !== centimes(controle.somme_mouvements as number)) return { controle, tient: false, raison: 'mouvements_changes' }
+    if (convention === 'matin') return { controle, tient: true, convention, couvre: { debut, fin } }
+    const lendemain = depuisJour(versJour(debut) + 1)
+    return { controle, tient: true, convention, couvre: lendemain <= fin ? { debut: lendemain, fin } : null }
   })
 }
 
