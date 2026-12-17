@@ -833,3 +833,78 @@ describe('le complément du leurre', () => {
     expect(fautes('insert into public.table_que_rien_ne_cree (dossier_id) select d from lc;')).toBe(1)
   })
 })
+
+// ── 6. « Démonstration », que le banc colle d'office ──────────────────────────────────────────────────────────────────────
+//
+// Depuis le 16/12/2026, la production porte « Démonstration » (outils/demonstration/demonstration.sql), un dossier fictif
+// BASCULÉ dont l'exercice 2025 est VALIDÉ — deux états que le leurre ne porte pas (HISTORIQUE.md, « « DÉMONSTRATION » COLLÉ
+// EN PRODUCTION »). Le banc le colle sur chaque copie (M, MD) et exige de chaque essai la même sortie que sans lui, et
+// aucune écriture dans ses lignes. Ce que la suite en tient sans base : la ligne du paramètre que le banc remplit ;
+// l'identifiant du dossier et le préfixe des siens, que le banc garde tels quels et que le détecteur classe à part ; et
+// qu'aucun semis du banc ne contredise les catégories communes que le script exige, celles de la production (le jeu de
+// départ les réécrivait : le collage s'y refusait, le 17/12/2026, et dix essais n'étaient pas jugés avec lui).
+
+const BANC = lire('outils/leurre/banc.py')
+const SCRIPT_DEMONSTRATION = lire('outils/demonstration/demonstration.sql')
+/** Une constante texte de banc.py, à sa ligne : `NOM = '…'` ou `NOM = "…"`. */
+const constanteDuBanc = (nom: string) => new RegExp(`^${nom} = (['"])(.+?)\\1$`, 'm').exec(BANC)?.[2] ?? null
+
+/** Les catégories communes que le script de « Démonstration » exige avant d'écrire : code → [identifiant, compte]. */
+function communesExigees(script: string): Map<string, [string, string]> {
+  const liste = /select count\(\*\) into v_communes from \(values (.+?)\) as v\(id, code, compte\)/.exec(script)?.[1] ?? ''
+  return new Map([...liste.matchAll(/\('([0-9a-f-]{36})', '(\w+)', '(\d+)'\)/g)].map((m) => [m[2], [m[1], m[3]] as [string, string]]))
+}
+
+/** Les comptes qu'un texte donne à une catégorie commune exigée, quand ils diffèrent de ceux du script. */
+function contradictions(texte: string, exigees: Map<string, [string, string]>): string[] {
+  return [...sansCommentairesPleins(texte).matchAll(/\('(\w+)',\s*'(\d{6})'/g)]
+    .filter((m) => exigees.has(m[1]) && exigees.get(m[1])![1] !== m[2])
+    .map((m) => `${m[1]} : ${m[2]} au lieu de ${exigees.get(m[1])![1]}`)
+}
+
+describe('« Démonstration », que le banc colle d’office', () => {
+  it('le banc remplit la ligne du paramètre, garde l’identifiant du dossier et le préfixe des siens, que le détecteur classe', () => {
+    const parametre = constanteDuBanc('PARAMETRE_DEMONSTRATION')
+    expect(parametre).toContain('ADRESSE DU CHEF DU CABINET')
+    expect(SCRIPT_DEMONSTRATION.split(parametre!).length - 1).toBe(1)
+    const dossier = constanteDuBanc('DEMONSTRATION')
+    const prefixe = constanteDuBanc('PREFIXE_DEMONSTRATION')
+    expect(dossier).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/)
+    expect(prefixe!.length).toBeGreaterThanOrEqual(12)
+    expect(dossier!.startsWith(prefixe!)).toBe(true)
+    expect(SCRIPT_DEMONSTRATION).toContain(`insert into dossiers`)
+    expect(SCRIPT_DEMONSTRATION).toContain(`'${dossier}'`)
+    // Le préfixe ne prend ni un dossier d'essai, ni un leurre : il ne classe que la démonstration.
+    for (const fixe of Object.keys(REGLES.identifiants_fixes)) expect(fixe.startsWith(prefixe!), fixe).toBe(false)
+    expect(new RegExp(REGLES.motifs.identifiant, 'i').test(dossier!)).toBe(false)
+    expect(lire('outils/leurre/detecteur.sql')).toContain(`demonstration constant text := '${prefixe}';`)
+  })
+
+  it('aucun semis du banc ne contredit les catégories communes que le script exige, celles de la production', () => {
+    const exigees = communesExigees(SCRIPT_DEMONSTRATION)
+    expect(exigees.size).toBe(7)
+    // Celles de la production : l'identifiant et le compte de chacune, dans la reprise de l'export.
+    const reprise = lire('supabase/schema/reprise/categories_communes.sql')
+    for (const [code, [id, compte]] of exigees) {
+      expect(reprise, code).toMatch(new RegExp(`\\('${id}'::uuid, '${code}', '[^']*', \\d+, '${compte}'`))
+    }
+    const fautes: string[] = []
+    for (const dossier of ['outils/leurre/semis', 'outils/leurre/semis/replique']) {
+      for (const n of readdirSync(resolve(RACINE, dossier)).filter((f) => f.endsWith('.sql'))) {
+        fautes.push(...contradictions(lire(`${dossier}/${n}`), exigees).map((f) => `${n} : ${f}`))
+      }
+    }
+    expect(fautes).toEqual([])
+  })
+
+  it('le relevé des contradictions voit un défaut planté', () => {
+    const exigees = communesExigees(SCRIPT_DEMONSTRATION)
+    // Le jeu de départ d'avant le 17/12/2026.
+    expect(contradictions("update categories set compte_comptable = v.compte from (values ('achats_fournisseurs', '606000', 'Achats'),\n"
+      + "  ('assurance', '616000', 'Primes d''assurance')) v(code, compte, poste);", exigees))
+      .toEqual(['achats_fournisseurs : 606000 au lieu de 606100', 'assurance : 616000 au lieu de 616100'])
+    // Les comptes de la production, une catégorie que le script n'exige pas, un commentaire : rien à dire.
+    expect(contradictions("from (values ('achats_fournisseurs', '606100', 'Achats'), ('gains_divers', '758000', 'Gains divers'))", exigees)).toEqual([])
+    expect(contradictions("-- ('achats_fournisseurs', '606000', 'Achats')", exigees)).toEqual([])
+  })
+})

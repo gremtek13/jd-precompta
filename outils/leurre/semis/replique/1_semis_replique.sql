@@ -45,6 +45,10 @@ insert into pieces (id, dossier_id, storage_path, nom_fichier, type_piece, statu
 insert into taux_change_bce (date, devise, taux) values ('2026-01-02', 'USD', 1.0350);
 insert into natures_immobilisation (dossier_id, libelle, duree_annees_defaut, ordre, compte_immobilisation)
   values (null, 'Matériel fictif de la réplique', 5, 1, '218300');
+-- Et une nature commune au 215400 : la production en porte une (relue le 15/12/2026), que le script de « Démonstration »
+-- exige — le banc du leurre colle ce dossier sur chaque copie (outils/leurre/banc.py, depuis le 17/12/2026).
+insert into natures_immobilisation (dossier_id, libelle, duree_annees_defaut, ordre, compte_immobilisation)
+  values (null, 'Matériel fictif au 215400', 5, 2, '215400');
 insert into storage.objects (bucket_id, name, owner_id)
   select 'pieces', p.storage_path, null from pieces p where p.id::text like '91ece000-%';
 commit;

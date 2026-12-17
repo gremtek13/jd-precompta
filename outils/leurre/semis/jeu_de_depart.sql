@@ -15,18 +15,24 @@
 -- 29/10/2026 : identique, hors l'identifiant tiré de la nature commune).
 
 -- Les catégories communes : un compte de charge ou de produit à chacune (l'essai de l'affectation affecte un paiement à
--- « autre »), et un poste de la 2035.
-update categories set compte_comptable = v.compte, poste_2035 = v.poste
-  from (values ('achats_fournisseurs', '606000', 'Achats'),
+-- « autre »), et un poste de la 2035. La réplique les porte déjà, comme la production (supabase/schema/reprise/
+-- categories_communes.sql) : seul ce qui MANQUE se remplit, aux valeurs de la production. Jusqu'au 17/12/2026, ce semis les
+-- réécrivait (606000 et 616000 au lieu des 606100 et 616100 de la production, d'autres postes) : « Démonstration », que la
+-- production porte depuis le 16/12/2026, s'y refusait (« les catégories communes de la base ne sont pas celles qu'attend le
+-- script ») et le banc ne pouvait juger ces dix essais avec lui (banc.py --demonstration).
+update categories set compte_comptable = coalesce(categories.compte_comptable, v.compte),
+                      poste_2035 = coalesce(categories.poste_2035, v.poste)
+  from (values ('achats_fournisseurs', '606100', 'Achats'),
                ('loyer', '613200', 'Loyers et charges locatives'),
-               ('assurance', '616000', 'Primes d''assurance'),
-               ('carburant_deplacements', '625100', 'Frais de voyage et de déplacement'),
-               ('notes_frais', '625700', 'Frais de réception, de représentation et de congrès'),
+               ('assurance', '616100', 'Primes d''assurance'),
+               ('carburant_deplacements', '625100', 'Frais de déplacement'),
+               ('notes_frais', '625700', 'Frais de réception, de représentation'),
                ('honoraires', '622600', 'Honoraires ne constituant pas des rétrocessions'),
                ('frais_bancaires', '627000', 'Frais financiers'),
-               ('ventes_prestations', '706000', 'Recettes encaissées'),
-               ('autre', '628000', 'Autres frais divers de gestion')) v(code, compte, poste)
- where categories.dossier_id is null and categories.code = v.code;
+               ('ventes_prestations', '706000', 'Recettes'),
+               ('autre', '628000', 'Divers')) v(code, compte, poste)
+ where categories.dossier_id is null and categories.code = v.code
+   and (categories.compte_comptable is null or categories.poste_2035 is null);
 
 -- La nature commune que l'essai des dotations cherche par son libellé, au 218300 (« Sa nature (Informatique) porte le
 -- 218300 », dotations.sql).
