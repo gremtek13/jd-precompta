@@ -59,3 +59,23 @@ Un relevé importé avant que `somme_mouvements` soit fiable (aucun cas connu : 
 ## 3. Questions au cabinet
 
 Rendues en JSON par l'agent avec son rapport (BANQUE-SANSCONTRE2-Q1, REL-BQ1-Q1, REL-BQ1-Q2).
+
+## 4. Les réponses du 17/12/2026 et la préparée n° 55
+
+REL-BQ1-Q1 à Q5 tranchées (A). Une correction du § 2 : `couverture_du_releve` ne sert pas « Ma simulation » mais le
+« reste à envoyer » du praticien (l'accueil et « Mes pièces », `ClientHome.tsx`, `ClientUpload.tsx`), qu'elle sert à tout
+accès qui porte « Dossier ».
+
+- **La préparée n° 55** (`convention_du_solde_et_couverture_relue`, par l'outil, son retour collé) : la colonne
+  `controles_releves_bancaires.convention_du_solde` (« matin », « veille_au_soir » ou nulle) et `couverture_du_releve`
+  remplacée — les mois d'hier, moins ceux d'un jour qu'un relevé qui ne tient plus couvrait seul sur son compte, la
+  convention gardée sinon celle du chaînage, la règle du module. Elle ne rend jamais un mois de plus qu'hier ; relus en
+  lecture seule le 17/12/2026, les relevés cohérents de la production tiennent tous, et elle n'y retirerait rien.
+- **L'import** (Q3) : un fichier cohérent dont les opérations du premier jour font une somme non nulle prouve « le matin » ;
+  sinon la question, sans réponse d'emblée, retient l'import ; « Je ne sais pas » garde nulle (`conventionALImport`).
+- **Le relevé qui ne tient plus** (Q4) : une carte de l'onglet Banque et l'attention `releves-qui-ne-tiennent-plus`, jamais
+  un préalable de la validation (`lib/relevesQuiNeTiennentPlus.ts`) ; l'import de réparation reste à concevoir.
+- **Le drapeau** (Q5) : `COUVERTURE_RELUE_PREVUE` se lève dans le commit qui range la migration dans l'export.
+- **Ouvertes** : REL-BQ1-Q6, la question posée même quand le chaînage du relevé précédent dit déjà la convention (43 des 44
+  relevés cohérents de la production n'ont aucune opération à leur premier jour) ; REL-BQ1-Q7, un geste pour dire la
+  convention des contrôles d'avant (nulle, déduite du chaînage à la lecture).
