@@ -209,7 +209,7 @@ supabase/
                   validationExercice, liquidationTva et factures en UNE transaction (psql -1). Joué en
                   production, un essai ne rend rien qui dépende d'une ligne hors de ses dossiers (pas même un
                   compte : l'écart seul) ; outils/leurre/banc.py le rejoue avec un leurre, sur une réplique, après
-                  tout changement d'un essai → « CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION ».
+                  tout changement d'un essai, « Démonstration » collé d'office (`--sans-demonstration`) → « CE QUE RENDENT LES ESSAIS DE LA BASE REJOUÉS EN PRODUCTION », « LES ESSAIS REJOUÉS EN PRODUCTION NE DÉPENDENT PAS DE « DÉMONSTRATION » ».
                   outils/leurre/semis/replique/ : le jeu FICTIF d'une réplique, à la forme des dossiers d'essai de la production (aucun basculé), jamais ses données.
   types/          prothèses de type des Edge Functions, HORS de functions/ (que des scanners énumèrent).
   schema/         export du schéma (voir PLAN_DE_REPRISE.md).
