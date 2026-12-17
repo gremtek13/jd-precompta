@@ -6,6 +6,7 @@ import { messageErreur } from './messageErreur'
 import { lireLaCaisse } from './caisseLecture'
 import { lireLesComptesDuDossier } from './comptesBancairesLecture'
 import type { ControleAnalyse } from './analyseDeMaBanque'
+import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
 import { lireLesVentesFacturees } from './ventesFactureesLecture'
 import { equipeNommable, type MembreLu } from './ouverturesAttestees'
 import {
@@ -167,10 +168,10 @@ export async function lireLaHausseDuDossier(dossier: DossierDeLaHausse, aujourdH
 }
 
 /**
- * Les mois reçus du relevé (COTISR-Q2) : les comptes bancaires du dossier et les contrôles de ses relevés, lus en entier avec la
- * somme que chacun a mesurée à l'import (REL-BQ1 : elle se revérifie sur les mouvements), partagés compte par compte avec les
- * mouvements déjà lus — TOUS ceux du dossier. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
- * l'alerte se tait. Ne rejette jamais.
+ * Les mois reçus du relevé (COTISR-Q2) : les comptes bancaires du dossier et les contrôles de ses relevés, lus en entier, partagés
+ * compte par compte avec les mouvements déjà lus. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
+ * l'alerte se tait. Ne rejette jamais. Le drapeau `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1), chaque contrôle est lu avec ses
+ * soldes et la somme mesurée à l'import, que `comptesCouverts` revérifie sur TOUS les mouvements du dossier (lus avec `*`).
  */
 export async function lireLaCouvertureDuReleve(dossierId: string, lignes: readonly LigneBancaire[]):
   Promise<{ ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string }> {
@@ -178,8 +179,13 @@ export async function lireLaCouvertureDuReleve(dossierId: string, lignes: readon
     const [comptes, controles] = await Promise.all([
       lireLesComptesDuDossier(dossierId),
       lireTout<ControleAnalyse>((debut, fin) =>
-        supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, somme_mouvements, compte_bancaire_id', { count: 'exact' })
-          .eq('dossier_id', dossierId).order('id').range(debut, fin),
+        // Deux chaînes littérales (supabase-js lit le type de chacune) : le drapeau levé, les soldes et la somme que la relecture
+        // demande ; baissé, les colonnes d'hier.
+        COUVERTURE_RELUE_PREVUE
+          ? supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, compte_bancaire_id', { count: 'exact' })
+            .eq('dossier_id', dossierId).order('id').range(debut, fin)
+          : supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, compte_bancaire_id', { count: 'exact' })
+            .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
     ])
     if (!controles.complete) return { ok: false, motif: controles.motif ?? 'lecture incomplète des relevés contrôlés' }

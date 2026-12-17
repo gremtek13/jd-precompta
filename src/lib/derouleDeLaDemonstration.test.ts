@@ -239,16 +239,17 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
     }
   })
 
-  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : un mois « couvert » se revérifie à la lecture (lib/couvertureRelue.ts). Le
-  // relevé de 2025 que le script compose — mars importé deux fois, juin par un OFX sans contrôle — tient encore, relevé par
-  // relevé, lu au matin de son premier jour : « Mon année » du praticien (4.3) ne change pas, juin seul reste non couvert.
+  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : un mois « couvert » se revérifie à la lecture (lib/couvertureRelue.ts), le
+  // drapeau levé. Le relevé de 2025 que le script compose — mars importé deux fois, juin par un OFX sans contrôle — se chaîne au
+  // matin, et chaque contrôle tient encore : « Mon année » du praticien (4.3) ne changerait pas, juin seul resterait non couvert.
   it('« Mon année » du praticien (4.3) : chaque relevé contrôlé de 2025 tient encore à la lecture, juin seul non couvert', () => {
     dit(/juin 2025 est venu par un fichier OFX/)
-    const controles = [...compose2025.releve.controles.values()].map((k) => ({
-      coherent: k.coherent, periode_debut: k.dateInitiale, periode_fin: k.dateFinale, somme_mouvements: k.sommeMouvements,
+    const controles = [...compose2025.releve.controles.entries()].map(([id, k]) => ({
+      id: String(id), coherent: k.coherent, periode_debut: k.dateInitiale, periode_fin: k.dateFinale,
+      solde_initial: k.soldeInitial, solde_final: k.soldeFinal, somme_mouvements: k.sommeMouvements,
     }))
     expect(controles).toHaveLength(12)
-    expect(relireLesControles(controles, compose2025.releve.lignes).map((r) => (r.tient ? r.lecture : r.raison)))
+    expect(relireLesControles(controles, compose2025.releve.lignes).map((r) => (r.tient ? r.convention : r.raison)))
       .toEqual(Array.from({ length: 12 }, () => 'matin'))
     expect(periodesCouvertes(controles, compose2025.releve.lignes))
       .toEqual([{ debut: '2025-01-01', fin: '2025-05-31' }, { debut: '2025-07-01', fin: '2025-12-31' }])
