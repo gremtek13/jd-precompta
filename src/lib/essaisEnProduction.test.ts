@@ -683,7 +683,11 @@ describe('les essais de la base, rejoués en production', () => {
     // semis ni le super-utilisateur, et se joue comme un essai de la production (le chef de l'essai, super-administrateur de la
     // base, est un compte de la base, pas un rôle de PostgreSQL). Restent « apres » : `factureInternationale` (e7a) et
     // `identifiantDuFichierEreporting`, préparées, pas appliquées.
-    expect(cas.length).toBe(19)
+    // Vingt le 17/12/2026 : `typeDUnePieceReglee` (PIECETYPEQ1-Q1 (A), `type_d_une_piece_reglee`, préparée 54) entré dans la famille
+    // « apres », après sa migration préparée ; 22 contrôles justes sur une copie de la réplique à 324 munie d'elle (sa garde de tête
+    // et sa garde de fin éprouvées, ses mutations qui mordent), sa ligne « EN ATTENTE » seule sans elle ; SÛR au banc du leurre dans
+    // les deux états, comme `caisse`, dont l'étape 214c juge désormais les deux.
+    expect(cas.length).toBe(20)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
