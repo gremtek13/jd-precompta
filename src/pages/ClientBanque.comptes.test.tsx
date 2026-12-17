@@ -95,25 +95,37 @@ const compte = (o: Partial<CompteDuClient & { dossier_id: string; compte: string
   compte: null, compte_propre_depuis: null, ...o,
 })
 const nues = (lignes: readonly object[]): Record<string, unknown>[] => lignes.map((l) => ({ ...l }))
+/** Les relevés FIDÈLES aux mouvements posés : chacun porte la somme, en centimes entiers, des mouvements de son dossier et de
+ *  son compte datés de sa période — ce que le contrôle d'un fichier complet mesure à l'import, et que « Mon année » revérifie
+ *  à la lecture (REL-BQ1, lib/couvertureRelue.ts). */
+const fideles = (controles: readonly ControleReleveBancaire[], lignes: readonly Record<string, unknown>[]): ControleReleveBancaire[] =>
+  controles.map((c) => ({
+    ...c,
+    somme_mouvements: lignes
+      .filter((l) => l.dossier_id === c.dossier_id && l.compte_bancaire_id === c.compte_bancaire_id
+        && c.periode_debut !== null && c.periode_fin !== null && String(l.date) >= c.periode_debut && String(l.date) <= c.periode_fin)
+      .reduce((total, l) => total + Math.round(Number(l.montant) * 100), 0) / 100,
+  }))
 
 function poser() {
-  faux.tables = {
-    lignes_bancaires: nues([
+  const lignes = nues([
       mouvement({ id: 'l1', date: '2026-07-05', libelle: 'PRLV FICTIF TELECOM JUILLET', montant: -39.99 }),
       mouvement({ id: 'l2', date: '2026-08-05', libelle: 'PRLV FICTIF TELECOM AOUT', montant: -39.99 }),
       mouvement({ id: 'l3', date: '2026-09-05', libelle: 'PRLV FICTIF TELECOM SEPTEMBRE', montant: -39.99 }),
       mouvement({ id: 'l4', date: '2026-07-20', libelle: 'INTERETS FICTIFS LIVRET', montant: 12.5, compte_bancaire_id: 'B' }),
       mouvement({ id: 'l5', date: '2026-09-21', libelle: 'VIR FICTIF VERS LIVRET', montant: 500, compte_bancaire_id: 'B' }),
       mouvement({ id: 'lx', dossier_id: 'd2', date: '2026-09-30', libelle: 'AUTRE SOCIETE FICTIVE', montant: -1, compte_bancaire_id: 'Z' }),
-    ]),
+  ])
+  faux.tables = {
+    lignes_bancaires: lignes,
     justificatifs_proposes: [],
     precisions_mouvements: [],
     reglements_groupes: [],
     pieces: [],
-    controles_releves_bancaires: nues([
+    controles_releves_bancaires: nues(fideles([
       controle({ id: 'c1', solde_final: 1234.56, periode_fin: '2026-08-31' }),
       controle({ id: 'c2', solde_final: 8765.43, periode_fin: '2026-09-30', compte_bancaire_id: 'B' }),
-    ]),
+    ], lignes)),
     comptes_bancaires: nues([
       compte({}),
       compte({ id: 'B', libelle: 'Livret fictif', principal: false, fin_d_identifiant: '4821', compte: '512100', compte_propre_depuis: '2026-01-01' }),
@@ -220,6 +232,21 @@ describe('le drapeau levé', () => {
     expect(mois('septembre 2026')).toBe('septembre 2026———non couvert')
     await act(async () => { fireEvent.change(choix, { target: { value: 'B' } }) })
     expect(mois('juillet 2026')).toBe('juillet 2026———non couvert')
+    expect(mois('septembre 2026')).toBe('septembre 2026500,00 €0,00 €500,00 €couvert')
+  })
+
+  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : chaque compte se revérifie sur SES mouvements. Le prélèvement d'août du
+  // compte principal retiré depuis le contrôle de son relevé : août s'y dit « non couvert » ; le livret ne bouge pas.
+  it('REL-BQ1 : un mouvement retiré d’un compte depuis le contrôle : son mois « non couvert » sur ce compte seul', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-11-16T10:00:00Z'))
+    onTestFinished(() => { vi.useRealTimers() })
+    faux.tables.lignes_bancaires = faux.tables.lignes_bancaires.filter((l) => l.id !== 'l2')
+    await monter()
+    const annee = screen.getByRole('heading', { name: 'Mon année' }).closest('section') as HTMLElement
+    const mois = (nom: string) => espaces(within(annee).getByText(nom).closest('tr')?.textContent)
+    expect(mois('août 2026')).toBe('août 2026———non couvert')
+    await act(async () => { fireEvent.change(within(annee).getByLabelText('Compte analysé'), { target: { value: 'B' } }) })
     expect(mois('septembre 2026')).toBe('septembre 2026500,00 €0,00 €500,00 €couvert')
   })
 

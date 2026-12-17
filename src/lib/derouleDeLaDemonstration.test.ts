@@ -24,6 +24,7 @@ import { lireLeBordereauDeTeletransmission, type OuvrirLeBordereau, type TacheDe
 import { factureDesBordereaux } from './factureAssuranceMaladie'
 import { boutonDImportDit, resumeDit, totauxDeLApercu } from './factureAssuranceMaladieVue'
 import { ceQueDitLaVue, type HausseDuChiffreDAffaires } from './hausseDuChiffreDAffaires'
+import { periodesCouvertes, relireLesControles } from './couvertureRelue'
 import type { LigneBancaire } from './types'
 import { MODELE } from '../test/repetitionTiree'
 
@@ -236,6 +237,21 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
       expect([v.date.slice(8), Math.round(v.montant * 100)]).toEqual(['15', -centimes(m[9])])
       expect(v.classement).toMatchObject({ type: 'categorie', categorie: { id: ASSURANCE.id } })
     }
+  })
+
+  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : un mois « couvert » se revérifie à la lecture (lib/couvertureRelue.ts). Le
+  // relevé de 2025 que le script compose — mars importé deux fois, juin par un OFX sans contrôle — tient encore, relevé par
+  // relevé, lu au matin de son premier jour : « Mon année » du praticien (4.3) ne change pas, juin seul reste non couvert.
+  it('« Mon année » du praticien (4.3) : chaque relevé contrôlé de 2025 tient encore à la lecture, juin seul non couvert', () => {
+    dit(/juin 2025 est venu par un fichier OFX/)
+    const controles = [...compose2025.releve.controles.values()].map((k) => ({
+      coherent: k.coherent, periode_debut: k.dateInitiale, periode_fin: k.dateFinale, somme_mouvements: k.sommeMouvements,
+    }))
+    expect(controles).toHaveLength(12)
+    expect(relireLesControles(controles, compose2025.releve.lignes).map((r) => (r.tient ? r.lecture : r.raison)))
+      .toEqual(Array.from({ length: 12 }, () => 'matin'))
+    expect(periodesCouvertes(controles, compose2025.releve.lignes))
+      .toEqual([{ debut: '2025-01-01', fin: '2025-05-31' }, { debut: '2025-07-01', fin: '2025-12-31' }])
   })
 
   it('le solde du 31/12/2026, et le relevé de janvier 2027 qui s’y raccorde et porte la remise de chèques (1.4, 6.2)', () => {

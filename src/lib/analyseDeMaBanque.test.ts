@@ -10,12 +10,23 @@ import type { CompteDuClient } from './banqueClientParCompte'
 // « MON ANNÉE » DANS « MA BANQUE » (demande du cabinet du 16/11/2026). Ce que ces cas gardent : un mois ne se compte que
 // couvert par un relevé contrôlé cohérent ; un mois non couvert n'a aucun chiffre ; les montants en centimes entiers ; la
 // comparaison au cumul à date, contre la même période couverte de l'année d'avant, sinon tue avec sa raison ; une lecture
-// partielle muette ; plusieurs comptes, chacun le sien, jamais leur total. Données FICTIVES.
+// partielle muette ; plusieurs comptes, chacun le sien, jamais leur total ; un relevé dont le contrôle ne tient plus sur les
+// mouvements (REL-BQ1, lib/couvertureRelue.ts) ne couvre plus rien. Données FICTIVES.
 
 const controle = (o: Partial<ControleAnalyse>): ControleAnalyse => ({
-  id: 'c0', coherent: true, periode_debut: '2026-01-01', periode_fin: '2026-01-31', ...o,
+  id: 'c0', coherent: true, periode_debut: '2026-01-01', periode_fin: '2026-01-31', somme_mouvements: 0, ...o,
 })
 const mvt = (id: string, date: string, montant: number, compte?: string): MouvementAnalyse => ({ id, date, montant, compte_bancaire_id: compte })
+/** Des relevés FIDÈLES : chacun porte la somme des mouvements de son compte datés de sa période, bornes comprises — ce que le
+ *  contrôle d'un fichier complet mesure à l'import, et que la lecture revérifie (REL-BQ1). */
+const fideles = (controles: readonly ControleAnalyse[], mouvements: readonly MouvementAnalyse[]): ControleAnalyse[] =>
+  controles.map((c) => ({
+    ...c,
+    somme_mouvements: mouvements
+      .filter((x) => (c.compte_bancaire_id == null || x.compte_bancaire_id === c.compte_bancaire_id)
+        && !!c.periode_debut && !!c.periode_fin && x.date >= c.periode_debut && x.date <= c.periode_fin)
+      .reduce((total, x) => total + Math.round(x.montant * 100), 0) / 100,
+  }))
 const lue = (s: SourceDUnCompte) => { if (s.etat !== 'lue') throw new Error('source non lue'); return s }
 const AUJOURD_HUI = '2026-11-16'
 
@@ -29,7 +40,7 @@ describe('les périodes couvertes', () => {
       controle({ id: 'e', periode_debut: null, periode_fin: '2026-06-30' }),
       controle({ id: 'f', periode_debut: '2026-07-01', periode_fin: null }),
       controle({ id: 'g', periode_debut: '2026-09-10', periode_fin: '2026-09-01' }),
-    ])).toEqual([{ debut: '2026-01-01', fin: '2026-03-10' }])
+    ], [])).toEqual([{ debut: '2026-01-01', fin: '2026-03-10' }])
   })
 
   it('le calendrier civil : fin de mois, bissextile, même jour un an plus tôt', () => {
@@ -54,7 +65,7 @@ describe('une année', () => {
     mvt('4', '2026-03-15', 1000), // un mois non couvert : il ne se compte nulle part
     mvt('5', '2026-11-05', 200), mvt('6', '2026-11-12', 50), // le 12 n'est couvert par aucun relevé
   ]
-  const source = lue(sourceDUnCompte(mouvements, controles, AUJOURD_HUI))
+  const source = lue(sourceDUnCompte(mouvements, fideles(controles, mouvements), AUJOURD_HUI))
   const a = anneeDeMaBanque(source, 2026, AUJOURD_HUI)
 
   it('chaque mois dit sa couverture ; un mois non couvert n’a aucun chiffre ; les montants en centimes entiers', () => {
@@ -90,10 +101,10 @@ describe('la comparaison à l’année d’avant', () => {
   ]
 
   it('au cumul à date : du 1er janvier au dernier jour couvert sans interruption, contre la même période', () => {
-    const s = lue(sourceDUnCompte(mouvements, [
+    const s = lue(sourceDUnCompte(mouvements, fideles([
       controle({ id: '1', periode_debut: '2025-01-01', periode_fin: '2025-12-31' }),
       controle({ id: '2', periode_debut: '2026-01-01', periode_fin: '2026-11-10' }),
-    ], AUJOURD_HUI))
+    ], mouvements), AUJOURD_HUI))
     const c = anneeDeMaBanque(s, 2026, AUJOURD_HUI).comparaison
     expect(c).toEqual({
       etat: 'lue', jusquAu: '2026-11-10', jusquAuN1: '2025-11-10', interrompue: false,
@@ -110,14 +121,14 @@ describe('la comparaison à l’année d’avant', () => {
   })
 
   it('le 1er janvier non couvert : tue ; une interruption plus tard : la comparaison s’arrête avant, et le dit', () => {
-    const sansDebut = lue(sourceDUnCompte(mouvements, [controle({ periode_debut: '2026-02-01', periode_fin: '2026-10-31' })], AUJOURD_HUI))
+    const sansDebut = lue(sourceDUnCompte(mouvements, fideles([controle({ periode_debut: '2026-02-01', periode_fin: '2026-10-31' })], mouvements), AUJOURD_HUI))
     expect(anneeDeMaBanque(sansDebut, 2026, AUJOURD_HUI).comparaison)
       .toEqual({ etat: 'tue', raison: 'Pas de comparaison : le 1er janvier 2026 n’est couvert par aucun relevé contrôlé.' })
-    const coupee = lue(sourceDUnCompte(mouvements, [
+    const coupee = lue(sourceDUnCompte(mouvements, fideles([
       controle({ id: '1', periode_debut: '2025-01-01', periode_fin: '2025-12-31' }),
       controle({ id: '2', periode_debut: '2026-01-01', periode_fin: '2026-03-31' }),
       controle({ id: '3', periode_debut: '2026-05-01', periode_fin: '2026-10-31' }),
-    ], AUJOURD_HUI))
+    ], mouvements), AUJOURD_HUI))
     const c = anneeDeMaBanque(coupee, 2026, AUJOURD_HUI).comparaison
     expect(c).toMatchObject({ etat: 'lue', jusquAu: '2026-03-31', jusquAuN1: '2025-03-31', interrompue: true })
     if (c.etat === 'lue') expect(c.n.entrees).toBe(120000)
@@ -139,7 +150,7 @@ describe('« Comparer les années » : les courbes', () => {
     mvt('4', '2026-01-05', 0.1), mvt('5', '2026-01-06', 0.2), mvt('6', '2026-11-05', 200),
     mvt('7', '2024-05-01', 50),
   ]
-  const source = lue(sourceDUnCompte(mouvements, controles, AUJOURD_HUI))
+  const source = lue(sourceDUnCompte(mouvements, fideles(controles, mouvements), AUJOURD_HUI))
 
   it('les années cochées d’emblée : l’année en cours et la précédente, si le relevé la touche', () => {
     expect(module.anneesCocheesParDefaut(source, AUJOURD_HUI)).toEqual([2026, 2025])
@@ -217,9 +228,10 @@ describe('la lecture', () => {
 
   it('plusieurs comptes : chacun ses mouvements et ses relevés, jamais leur total', () => {
     const compte = (id: string, principal: boolean): CompteDuClient => ({ id, libelle: id === 'k1' ? 'Courant' : 'Épargne', principal, fin_d_identifiant: null, ouvert_le: null, clos_le: null })
+    const mouvements = [mvt('1', '2026-01-05', 100, 'k1'), mvt('2', '2026-01-05', -100, 'k2')]
     const r = analyseDeMaBanque({
-      mouvements: complete([mvt('1', '2026-01-05', 100, 'k1'), mvt('2', '2026-01-05', -100, 'k2')]),
-      controles: complete([controle({ id: 'x', compte_bancaire_id: 'k1' }), controle({ id: 'y', compte_bancaire_id: 'k2' })]),
+      mouvements: complete(mouvements),
+      controles: complete(fideles([controle({ id: 'x', compte_bancaire_id: 'k1' }), controle({ id: 'y', compte_bancaire_id: 'k2' })], mouvements)),
       comptes: { etat: 'lus', comptes: [compte('k2', false), compte('k1', true)] },
       aujourdHui: AUJOURD_HUI,
     })
@@ -240,6 +252,73 @@ describe('la lecture', () => {
   })
 })
 
+// REL-BQ1 (A), décision du cabinet du 14/12/2026 : un mois « couvert » se revérifie à la lecture (lib/couvertureRelue.ts).
+describe('REL-BQ1 : un relevé dont le contrôle ne tient plus sur les mouvements ne couvre plus rien', () => {
+  const complete = <T,>(lignes: T[]) => ({ complete: true as const, motif: null, lignes })
+  // Janvier, février et mars 2026 : un relevé contrôlé par mois, fidèle.
+  const mouvements = [mvt('1', '2026-01-05', 100), mvt('2', '2026-02-05', 200), mvt('3', '2026-02-20', -50), mvt('4', '2026-03-05', 300)]
+  const controles = fideles([
+    controle({ id: 'j', periode_debut: '2026-01-01', periode_fin: '2026-01-31' }),
+    controle({ id: 'f', periode_debut: '2026-02-01', periode_fin: '2026-02-28' }),
+    controle({ id: 'm', periode_debut: '2026-03-01', periode_fin: '2026-03-31' }),
+  ], mouvements)
+  const troisMois = (releve: readonly MouvementAnalyse[], k: readonly ControleAnalyse[] = controles) =>
+    anneeDeMaBanque(lue(sourceDUnCompte(releve, k, AUJOURD_HUI)), 2026, AUJOURD_HUI)
+
+  it('un mouvement retiré après le contrôle : son mois passe « non couvert », sans chiffre, jamais 0 ; les autres se comptent', () => {
+    const a = troisMois(mouvements.filter((x) => x.id !== '3'))
+    expect(a.mois.slice(0, 3)).toEqual([
+      { mois: '2026-01', etat: 'couvert', entrees: 10000, sorties: 0, difference: 10000 },
+      { mois: '2026-02', etat: 'non_couvert' },
+      { mois: '2026-03', etat: 'couvert', entrees: 30000, sorties: 0, difference: 30000 },
+    ])
+    expect(a.totaux).toEqual({ entrees: 40000, sorties: 0, difference: 40000 })
+    expect(motsDeLAnnee(a)).toContain('Non couverts : février 2026, avril 2026')
+    // Fidèle, le même relevé couvre ses trois mois.
+    expect(troisMois(mouvements).mois.slice(0, 3).map((m) => m.etat)).toEqual(['couvert', 'couvert', 'couvert'])
+  })
+
+  it('un mouvement ajouté dans la période le défait aussi ; ajouté hors de toute période, rien ne change', () => {
+    expect(troisMois([...mouvements, mvt('5', '2026-03-31', 1)]).mois[2]).toEqual({ mois: '2026-03', etat: 'non_couvert' })
+    expect(troisMois([...mouvements, mvt('5', '2026-04-02', 1)]).mois.slice(0, 3).map((m) => m.etat)).toEqual(['couvert', 'couvert', 'couvert'])
+  })
+
+  it('un autre relevé qui couvre un morceau du mois : le mois se dit « en partie », compté jusqu’à lui seulement', () => {
+    const quinzaines = fideles([
+      controle({ id: 'q1', periode_debut: '2026-02-01', periode_fin: '2026-02-15' }),
+      controle({ id: 'q2', periode_debut: '2026-02-16', periode_fin: '2026-02-28' }),
+    ], mouvements)
+    const a = troisMois(mouvements.filter((x) => x.id !== '3'), quinzaines)
+    expect(a.mois[1]).toEqual({ mois: '2026-02', etat: 'en_partie', jusquAu: '2026-02-15', entrees: 20000, sorties: 0, difference: 20000 })
+    expect(motsDeLAnnee(a)).toContain('février 2026 se compte jusqu’au 15/02/2026.')
+  })
+
+  it('aucun relevé contrôlé qui tienne : l’année se lit encore, ses mois « non couverts » — jamais « aucun relevé »', () => {
+    const s = sourceDUnCompte(mouvements.map((x) => ({ ...x, montant: x.montant + 1 })), controles, AUJOURD_HUI)
+    expect(s.etat).toBe('lue')
+    const a = anneeDeMaBanque(lue(s), 2026, AUJOURD_HUI)
+    expect(a.mois.filter((m) => m.etat === 'non_couvert')).toHaveLength(11)
+    expect(a.totaux).toEqual({ entrees: 0, sorties: 0, difference: 0 })
+    expect(a.comparaison).toEqual({ etat: 'tue', raison: module.comparaisonSansDebut(2026) })
+    // Aucun relevé contrôlé cohérent : comme hier, rien à analyser.
+    expect(sourceDUnCompte(mouvements, controles.map((k) => ({ ...k, coherent: false })), AUJOURD_HUI)).toEqual({ etat: 'sans_releve' })
+  })
+
+  it('plusieurs comptes : chacun se revérifie sur SES mouvements ; un mouvement retiré d’un compte ne défait pas l’autre', () => {
+    const compte = (id: string, principal: boolean): CompteDuClient => ({ id, libelle: id, principal, fin_d_identifiant: null, ouvert_le: null, clos_le: null })
+    const deux = [mvt('a', '2026-01-05', 100, 'k1'), mvt('b', '2026-01-05', -40, 'k2'), mvt('c', '2026-01-20', -60, 'k2')]
+    const k = fideles([controle({ id: 'x', compte_bancaire_id: 'k1' }), controle({ id: 'y', compte_bancaire_id: 'k2' })], deux)
+    const r = analyseDeMaBanque({
+      mouvements: complete(deux.filter((x) => x.id !== 'c')), controles: complete(k),
+      comptes: { etat: 'lus', comptes: [compte('k1', true), compte('k2', false)] }, aujourdHui: AUJOURD_HUI,
+    })
+    if (r.etat !== 'comptes') throw new Error(r.etat)
+    const janvier = (i: number) => anneeDeMaBanque(lue(r.comptes[i].source), 2026, AUJOURD_HUI).mois[0]
+    expect(janvier(0)).toEqual({ mois: '2026-01', etat: 'couvert', entrees: 10000, sorties: 0, difference: 10000 })
+    expect(janvier(1)).toEqual({ mois: '2026-01', etat: 'non_couvert' })
+  })
+})
+
 // Relecture adverse du 12/12/2026 : deux défauts de « Mon année ».
 describe('le cumul à date qui finit au dernier jour de février', () => {
   // 2029 couverte jusqu'au 28 février, son dernier jour : février 2029 est entier, février 2028 doit l'être aussi — le
@@ -247,12 +326,11 @@ describe('le cumul à date qui finit au dernier jour de février', () => {
   it('compare février entier à février entier, le 29 de l’année bissextile compris', () => {
     expect(memeJourLAnneeDAvant('2029-02-28')).toBe('2028-02-29')
     expect(memeJourLAnneeDAvant('2028-02-28')).toBe('2027-02-28')
-    const s = lue(sourceDUnCompte([
-      mvt('a', '2028-01-10', 100), mvt('b', '2028-02-29', 50), mvt('c', '2029-01-10', 120),
-    ], [
+    const mouvements = [mvt('a', '2028-01-10', 100), mvt('b', '2028-02-29', 50), mvt('c', '2029-01-10', 120)]
+    const s = lue(sourceDUnCompte(mouvements, fideles([
       controle({ id: '1', periode_debut: '2028-01-01', periode_fin: '2028-12-31' }),
       controle({ id: '2', periode_debut: '2029-01-01', periode_fin: '2029-02-28' }),
-    ], '2029-03-10'))
+    ], mouvements), '2029-03-10'))
     const c = anneeDeMaBanque(s, 2029, '2029-03-10').comparaison
     expect(c).toMatchObject({ etat: 'lue', jusquAu: '2029-02-28', jusquAuN1: '2028-02-29' })
     if (c.etat === 'lue') expect(c.n1.entrees).toBe(15000)
@@ -266,12 +344,13 @@ describe('un compte ouvert ou clos en cours d’année', () => {
   })
   // Le livret ouvert le 15/04/2026 et clos le 31/08/2026 : ses mois d'avant l'ouverture et d'après la clôture ne sont pas
   // « non couverts » — aucun relevé n'y manque, et le client ne doit pas être invité à en envoyer un.
+  const mouvementsDesDeux = [mvt('1', '2026-05-05', 100, 'k2'), mvt('2', '2026-01-05', 10, 'k1')]
   const r = analyseDeMaBanque({
-    mouvements: complete([mvt('1', '2026-05-05', 100, 'k2'), mvt('2', '2026-01-05', 10, 'k1')]),
-    controles: complete([
+    mouvements: complete(mouvementsDesDeux),
+    controles: complete(fideles([
       controle({ id: 'x', compte_bancaire_id: 'k1', periode_debut: '2026-01-01', periode_fin: '2026-10-31' }),
       controle({ id: 'y', compte_bancaire_id: 'k2', periode_debut: '2026-05-01', periode_fin: '2026-08-31' }),
-    ]),
+    ], mouvementsDesDeux)),
     comptes: { etat: 'lus', comptes: [compte({}), compte({ id: 'k2', libelle: 'Livret', principal: false, ouvert_le: '2026-04-15', clos_le: '2026-08-31' })] },
     aujourdHui: AUJOURD_HUI,
   })
