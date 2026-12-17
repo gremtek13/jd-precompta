@@ -982,6 +982,89 @@ const VISITES_DU_LOT_51 = [
   },
 ]
 
+// LE REJEU D'UN LOT DU CABINET (IMPORTLOT-REJEU-Q1 (A), lib/rejeuDuLot.ts, 17/12/2026) : « Importer un dossier complet » et « Ajouter des
+// documents » ouvrent leur fenêtre, reçoivent deux CSV fictifs et les envoient ; sous les leviers `banc-ecritures` (le sous-dossier du
+// répertoire se crée) et `banc-depot-en-erreur` (le seau répond 429, un échec passager), les deux fichiers restent EN ERREUR
+// et le bouton « Réessayer les fichiers en erreur (2) » paraît, avec la phrase qui dit ce qui se réessaie. Les leviers se retirent à la fin.
+const DEUX_CSV_EN_ERREUR = [
+  { name: 'releve-fictif-octobre-nom-volontairement-long-pour-le-passage-a-la-ligne.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Libellé\n02/10/2026;VIR FICTIF\n', 'utf8') },
+  { name: 'releve-fictif-novembre.csv', mimeType: 'text/csv', buffer: Buffer.from('Date;Libellé\n03/11/2026;VIR FICTIF DEUX\n', 'utf8') },
+]
+const avecLeDepotEnPanne = async (page) => {
+  await page.evaluate(() => { localStorage.setItem('banc-ecritures', '1'); localStorage.setItem('banc-depot-en-erreur', '1') })
+  await page.reload()
+  await attendreLEtat(page)
+}
+const sansLeDepotEnPanne = (page) => page.evaluate(() => { localStorage.removeItem('banc-ecritures'); localStorage.removeItem('banc-depot-en-erreur') })
+const VISITES_DU_REJEU_DU_LOT = [
+  {
+    dossier: 'd1', onglet: 'pieces', nom: 'rejeu/importer-un-dossier-complet', fenetre: '[aria-labelledby="fenetre-import-dossier"]',
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await avecLeDepotEnPanne(page)
+      await page.getByRole('button', { name: /Importer un dossier complet/ }).click()
+      const fenetre = page.locator('[aria-labelledby="fenetre-import-dossier"]')
+      await fenetre.waitFor({ timeout: 10000 })
+      // Le champ du dossier (`webkitdirectory`) ne prend qu'un répertoire sous Playwright, et son envoi se bloque à 390 px : les deux CSV
+      // lui sont donnés comme un navigateur les donne, par un `DataTransfer` et l'évènement `change` (aucun sous-dossier à créer).
+      try {
+        await fenetre.locator('input[type=file]').evaluate((champ, fichiers) => {
+          const lot = new DataTransfer()
+          for (const f of fichiers) lot.items.add(new File([f.texte], f.name, { type: 'text/csv' }))
+          champ.files = lot.files
+          champ.dispatchEvent(new Event('change', { bubbles: true }))
+        }, DEUX_CSV_EN_ERREUR.map((f) => ({ name: f.name, texte: f.buffer.toString('utf8') })))
+        await fenetre.getByRole('button', { name: /^Importer 2 fichiers$/ }).click()
+        await fenetre.getByRole('button', { name: /^Réessayer les fichiers en erreur \(2\)$/ }).waitFor({ timeout: 20000 })
+      } finally {
+        await sansLeDepotEnPanne(page)
+      }
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'documents', nom: 'rejeu/ajouter-des-documents', fenetre: '[aria-labelledby="fenetre-ajouter-documents"]',
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      await avecLeDepotEnPanne(page)
+      await page.getByRole('button', { name: '+ Ajouter des documents', exact: true }).click()
+      const fenetre = page.locator('[aria-labelledby="fenetre-ajouter-documents"]')
+      await fenetre.waitFor({ timeout: 10000 })
+      try {
+        await fenetre.locator('input[type=file]').setInputFiles(DEUX_CSV_EN_ERREUR)
+        await fenetre.getByRole('button', { name: /^Importer 2 fichiers$/ }).click()
+        await fenetre.getByRole('button', { name: /^Réessayer les fichiers en erreur \(2\)$/ }).waitFor({ timeout: 20000 })
+      } finally {
+        await sansLeDepotEnPanne(page)
+      }
+    },
+  },
+]
+
+// LE POINT `rapproches-sans-contrepartie` (BANQUE-SANSCONTRE-Q1 (A)) de la Vue d'ensemble : le cabinet infirmier (d1) porte trois mouvements
+// rapprochés d'une pièce validée sans écriture de banque ; la ligne, son bouton « Générer les écritures manquantes » (lien vers Écritures,
+// sans exercice) ; le clic mène à l'onglet Écritures, que la visite attend.
+const VISITES_DU_POINT_SANS_CONTREPARTIE = [
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'rapproches-sans-contrepartie/vue-d-ensemble',
+    apres: async (page) => {
+      await fermerLesFenetres(page)
+      const ligne = page.getByText(/mouvements? rapprochés? dont l’écriture de banque manque/).first()
+      await ligne.waitFor({ timeout: 10000 })
+      await ligne.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    dossier: 'd1', onglet: 'checklist', nom: 'rapproches-sans-contrepartie/vers-les-ecritures',
+    apres: async (page) => {
+      const bouton = page.getByRole('button', { name: 'Générer les écritures manquantes', exact: true }).first()
+      await bouton.waitFor({ timeout: 10000 })
+      await bouton.scrollIntoViewIfNeeded()
+      await bouton.click()
+      await page.waitForURL(/\/dossiers\/d1\/ecritures/, { timeout: 10000 })
+    },
+  },
+]
+
 export const VISITES = [
   // L'onglet TVA sur le seul dossier assujetti tenu en trésorerie : sur le cabinet infirmier, exonéré,
   // il ne montrerait qu'un message, et la vérification ne verrait jamais la déclaration elle-même.
@@ -2563,6 +2646,8 @@ export const VISITES = [
   // rend — après lui, l'exercice en cours est 2027, et le véhicule de 2026 de d7 ne se montre plus.
   ...VISITES_DES_DRAPEAUX_DU_4_DECEMBRE,
   ...VISITES_DES_SEMIS,
+  ...VISITES_DU_REJEU_DU_LOT,
+  ...VISITES_DU_POINT_SANS_CONTREPARTIE,
   ...VISITES_DU_LOT_51,
   // L'E-REPORTING (ligne 28.5, étape e5c), sur l'atelier (d7, redevable) : la fenêtre « Régime, périodes et déclarations » de
   // la carte de l'onglet TVA — le régime et son histoire, les trois objets, leurs périodes —, puis le détail d'un achat
