@@ -60579,3 +60579,16 @@ contraintes. Le jour venu : par l'outil (ni suppression ni remplacement dans le 
 typeDUnePieceReglee, caisse, exemplairesDesFactures ; sortir l'essai de la famille « apres » de `outils/leurre/regles.json`.
 Risque restant : un rapprochement et un changement de type engagés au même instant passent tous les deux (la garde seule ne
 ferme pas cette course ; l'écran refuse déjà) — non fermé, sur la recommandation de l'agent. Fiche PIECETYPE-migration posée.
+
+### 17/12/2026 — BANQUE-SANSCONTRE-Q1 (A) : L'ATTENTION « MOUVEMENTS RAPPROCHÉS DONT L'ÉCRITURE DE BANQUE MANQUE », BRANCHÉE
+
+(Un agent `dev`, effort élevé ; les tests seuls.) Le module de la conception 70 (`lib/rapprochesSansContrepartie.ts`, inchangé)
+devient le point `rapproches-sans-contrepartie` de la Vue d'ensemble et de la Révision (cycle trésorerie), une attention, jamais
+un préalable : les mouvements rapprochés d'une pièce validée dont aucune ligne du brouillon ne porte la banque. Un seul signal
+par pièce (SANSCONTRE2-Q1 (A)) : une pièce déjà « à régénérer » en est écartée — d'où un bouton vers Écritures et les mots
+« Générer les écritures manquantes », le geste qui répare ce qui reste, là où la conception écrivait « Régénérer »
+(SANSCONTRE3-Q1 posée). Muet sur une lecture partielle du relevé, des pièces, du brouillon ou des factures émises
+(`entreesDesRapprochementsIncompletes`, champ obligatoire des entrées), sur des parts personnelles non lues ou une caisse lue en
+partie, devant l'exemplaire d'une facture source, ce que la génération retient et dit déjà (banque inconnue, part personnelle,
+note de l'exploitant), un mouvement figé et ce qui précède l'ouverture. Sans exercice : `exerciceDesPoints.test.ts` le réserve
+aux points qui mènent à Pièces ou à Banque. L'empreinte de la Vue d'ensemble du banc de charge relevée pour ce seul point.
