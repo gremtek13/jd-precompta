@@ -60614,3 +60614,14 @@ relevé ne couvre rien. Une somme, un solde ou un montant non lu est une lecture
 - Mesuré en production, lu seul, le 17/12 : les 44 contrôles cohérents tiennent tous au matin (23 pour « Démonstration »).
 - Non fait : la migration de REL-BQ1-Q2 (elle redira le chaînage, ou lira la convention gardée, selon Q3), l'attention et le
   geste de réparation. Limite : un mouvement déplacé dans la période ou deux changements qui se compensent ne se voient pas.
+
+### 17/12/2026 — LE BANC DES FENÊTRES D'IMPORT ET DU POINT DES RAPPROCHÉS SANS CONTREPARTIE
+
+Le bouton « Réessayer les fichiers en erreur » (IMPORTLOT-REJEU-Q1) et le point `rapproches-sans-contrepartie` n'avaient été vus
+dans aucun navigateur. Quatre visites entrent dans `debordements.mjs` (`rejeu/importer-un-dossier-complet`, `rejeu/ajouter-des-documents`,
+`rapproches-sans-contrepartie/vue-d-ensemble` et `/vers-les-ecritures`), avec un levier du faux Supabase, `banc-depot-en-erreur`
+(le seau répond 429, un échec passager ; avec `banc-ecritures`). Défaut trouvé à 390 px : dans « Ajouter des documents », le bouton
+repoussait « Fermer » de 29 px hors de la fenêtre ; le pied des deux fenêtres d'import passe à la ligne (`flexWrap`). Rejoué :
+`debordements.mjs` rend 0 à 390, 720, 1024, 1280 et 1440 px (363 boutons sondés dans 79 fenêtres, 5 visites sous drapeau baissé),
+`fenetres.mjs` 0 faute sur les deux fenêtres du rejeu aux cinq largeurs.
+
