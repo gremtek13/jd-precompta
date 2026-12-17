@@ -159,7 +159,7 @@ describe('importerFichierDossier — les bornes du seau', () => {
 
   it('refuse un format que le seau n’admet pas, sans rien lire ni rien envoyer', async () => {
     const resultat = await importerFichierDossier({ dossierId: 'd1', file: fichier('scan_sans_extension', [0, 0, 0, 0]), sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(resultat).toEqual({ statut: 'erreur', message: 'Non importé : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)' })
+    expect(resultat).toEqual({ statut: 'erreur', message: 'Non importé : format non pris en charge (une pièce se dépose en PDF, JPEG, PNG ou CSV)', definitif: true })
     expect(journal).toEqual([])
   })
 
@@ -167,7 +167,7 @@ describe('importerFichierDossier — les bornes du seau', () => {
     const lourd = fichier('scan.pdf')
     Object.defineProperty(lourd, 'size', { value: 25 * 1024 * 1024 })
     const resultat = await importerFichierDossier({ dossierId: 'd1', file: lourd, sousDossierId: null, hashsConnus: new Set(), userId: 'u1' })
-    expect(resultat).toEqual({ statut: 'erreur', message: 'Non importé : il pèse 25\u00a0Mo, au-delà des 20\u00a0Mo qu’une pièce peut peser' })
+    expect(resultat).toEqual({ statut: 'erreur', message: 'Non importé : il pèse 25\u00a0Mo, au-delà des 20\u00a0Mo qu’une pièce peut peser', definitif: true })
     expect(journal).toEqual([])
   })
 
@@ -187,7 +187,7 @@ describe('importerFichierDossier — un bordereau reconnu à la lecture', () => 
     const issue = await importerFichierDossier({
       dossierId: 'd1', file: new File(['photo'], 'photo.jpg', { type: 'image/jpeg' }), sousDossierId: null, hashsConnus: hashs, userId: 'u1',
     })
-    expect(issue).toEqual({ statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}` })
+    expect(issue).toEqual({ statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}`, definitif: true })
     expect(hashs.size).toBe(0)
     expect(journal).toEqual([])
     expect(corpsDeposes).toEqual([])

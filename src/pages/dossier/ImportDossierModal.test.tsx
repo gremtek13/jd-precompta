@@ -394,3 +394,99 @@ describe('ImportDossierModal — une connexion coupée', () => {
     expect(screen.getByRole('button', { name: 'Relire la liste' })).toBeTruthy()
   })
 })
+
+// RÉESSAYER LES FICHIERS EN ERREUR (IMPORTLOT-REJEU-Q1 (A), lib/rejeuDuLot.ts) : sans fermer la fenêtre ni rechoisir le dossier, le
+// bouton ne renvoie que les fichiers restés en erreur qu'un nouvel essai peut faire passer, par la même boucle.
+describe('ImportDossierModal — réessayer les fichiers en erreur', () => {
+  const nomsImportes = () => faux.importer.mock.calls.map((appel) => (appel[0] as { file: File }).file.name)
+  const definitif = () => Promise.resolve({ statut: 'erreur', message: 'Non importé : format non pris en charge', definitif: true })
+
+  async function importerTrois() {
+    faux.reponses = [
+      () => Promise.resolve({ statut: 'ok', message: 'Importé' }),
+      () => Promise.reject(new Error('Taux de change illisibles')),
+      definitif,
+    ]
+    await choisir(['a', 'b', 'c'].map((n) => fichierDans(`Praticien/${n}.pdf`, n)))
+    await act(async () => { screen.getByRole('button', { name: /Importer 3 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+  }
+
+  it('ne renvoie que le fichier rejouable, une seule fois sous deux clics, les empreintes relues avant lui', async () => {
+    reinitialiser()
+    await importerTrois()
+    expect(screen.getByText(/1 importé, 0 déjà importé, 2 en erreur$/)).toBeTruthy()
+    expect(screen.getByText(/^1 fichier en erreur peut être réessayé ; 1 autre a un refus qu’un nouvel essai ne changerait pas/)).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: 'Réessayer le fichier en erreur (1)' })
+    faux.importer.mockClear()
+    faux.chargerHashs.mockClear()
+    await act(async () => {
+      bouton.click()
+      bouton.click()
+    })
+    expect(faux.chargerHashs).toHaveBeenCalledTimes(1)
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['b.pdf'])
+    expect(screen.getByText(/2 importés, 0 déjà importé, 1 en erreur$/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+    expect(screen.getByText(/^1 fichier en erreur a un refus qu’un nouvel essai ne changerait pas .* rien n’est à réessayer\.$/)).toBeTruthy()
+  })
+
+  it('un refus rendu par la base, ou une ligne refusée dont le fichier est resté, ne se propose pas', async () => {
+    reinitialiser()
+    faux.reponses = [
+      () => Promise.reject({ code: '42501', message: 'new row violates row-level security policy', details: null, hint: null }),
+      () => Promise.reject(new DepotSansSaLigne(`refus ; ${fichierLaisseAuCabinet('reste', 1)}`, 'reste')),
+    ]
+    await choisir(['a', 'b'].map((n) => fichierDans(`Praticien/${n}.pdf`, n)))
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(screen.getByText(/2 en erreur/)).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+    expect(screen.getByText(/^2 fichiers en erreur ont un refus qu’un nouvel essai ne changerait pas/)).toBeTruthy()
+  })
+
+  it('un fichier arrivé malgré son erreur se reconnaît à son empreinte au rejeu : déjà importé, jamais doublé', async () => {
+    reinitialiser()
+    faux.reponses = [() => Promise.reject(new DepotSansSaLigne(`l’enregistrement n’a rien rendu ; ${fichierLaisseAuCabinet('incertain', 1)}`, 'incertain'))]
+    await choisir([fichierDans('Praticien/a.pdf')])
+    await act(async () => { screen.getByRole('button', { name: /Importer 1 fichier/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    // L'importation réelle relit les empreintes et rend « doublon » : le faux rend ce que `importerFichierDossier` rendrait.
+    faux.reponses = [() => Promise.resolve({ statut: 'doublon', message: 'Déjà présent dans ce dossier — ignoré' })]
+    await act(async () => { screen.getByRole('button', { name: 'Réessayer le fichier en erreur (1)' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(screen.getByText(/0 importé, 1 déjà importé, 0 en erreur$/)).toBeTruthy()
+    expect(faux.chargerHashs).toHaveBeenCalledTimes(2)
+  })
+
+  it('un rejeu coupé par le réseau s’arrête et dit « N sur M »', async () => {
+    reinitialiser()
+    faux.reponses = [
+      () => Promise.reject(new Error('Taux de change illisibles')),
+      () => Promise.reject(new Error('Taux de change illisibles')),
+    ]
+    await choisir(['a', 'b'].map((n) => fichierDans(`Praticien/${n}.pdf`, n)))
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 fichiers/ }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    faux.importer.mockClear()
+    faux.reponses = [() => Promise.reject(new DepotSansSaLigne(`la connexion à internet s’est coupée ; ${fichierLaisseAuCabinet('envoi_sans_reponse', 1)}`, 'envoi_sans_reponse'))]
+    await act(async () => { screen.getByRole('button', { name: 'Réessayer les fichiers en erreur (2)' }).click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    expect(nomsImportes()).toEqual(['a.pdf'])
+    expect(screen.getByText(/0 fichier importé sur 2\. Le fichier en cours est peut-être envoyé, le suivant n’a pas été envoyé\./)).toBeTruthy()
+    expect(screen.getByRole('button', { name: 'Relire la liste' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+  })
+
+  it('le focus perdu après le rejeu se rend au bilan du lot', async () => {
+    reinitialiser()
+    await importerTrois()
+    const bouton = screen.getByRole('button', { name: 'Réessayer le fichier en erreur (1)' })
+    bouton.focus()
+    await act(async () => { bouton.click() })
+    await act(async () => { faux.resoudreHashs?.() })
+    await act(async () => { await new Promise((r) => setTimeout(r, 0)) })
+    expect(document.activeElement?.textContent).toMatch(/^3 fichiers à importer — 2 importés/)
+  })
+})
