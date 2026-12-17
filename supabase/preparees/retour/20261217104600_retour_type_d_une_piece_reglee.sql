@@ -1,5 +1,6 @@
--- LE RETOUR DE LA PRÉPARÉE n° 54, `type_d_une_piece_reglee` (PIECETYPEQ1-Q1 (A) ; supabase/preparees/20261217104500_type_d_une_piece_reglee.sql,
--- puis supabase/schema/ sous la version de sa ligne d'historique une fois appliquée). À COLLER, dans une transaction, sur l'accord
+-- LE RETOUR DE LA MIGRATION n° 54, `type_d_une_piece_reglee` (PIECETYPEQ1-Q1 (A) ; supabase/schema/20261217170000_type_d_une_piece_reglee.sql,
+-- appliquée par l'outil le 17/12/2026, en production depuis, 325 ; préparée sous `20261217104500`, le fichier quitte l'export
+-- quand ce retour se joue). À COLLER, dans une transaction, sur l'accord
 -- du cabinet (le mot qui retire retient l'outil) : il retire la garde et son déclencheur, rien d'autre — ni table, ni colonne, ni
 -- donnée, ni policy. C'est un RELÂCHEMENT : le type d'une pièce rapprochée, réglée par la part d'un virement groupé ou payée par
 -- la caisse change de nouveau par l'API ; seul l'écran (la fiche d'une pièce, `refusDuTypeDUnePieceReglee`) le refuse, et la

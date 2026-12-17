@@ -1911,3 +1911,25 @@ ce que la fonction écrit ne changent pas) ; rien n'entre au plan de sauvegarde.
 (`verify_jwt` à `false`, comme `supabase/config.toml`) ; tant que la version en ligne n'est pas redéployée, son premier refus dit
 encore « et rien n'a été changé », que la page de l'équipe n'affiche pas : sur le marqueur, elle ouvre sa confirmation, qui dit déjà
 le retrait.
+
+**Par l'outil, `20261217170000_type_d_une_piece_reglee` (325, la préparée 54).** Appliquée le 17/12/2026 par `apply_migration`, sur
+l'accord du cabinet (PIECETYPE-migration (A)), sous la ligne d'historique que l'outil date : le fichier, préparé sous
+`20261217104500`, se renomme à cette version ; texte inchangé à l'octet (`409175cbe967c5a5ebded3dfc8de2064`, 15 352 octets :
+l'empreinte du fichier et celle de la ligne d'historique). 325 : la garde `garder_type_d_une_piece_reglee()` (`security definer`, au
+chemin fixé, qu'aucun rôle de l'API n'exécute ; corps `0a7397a70f2458f72d05ae39ffabc20a`) et son déclencheur
+`pieces_reglees_gardent_leur_type`, BEFORE UPDATE par ligne sur `pieces`, sans liste de colonnes, sous la condition que le type
+change, rangé par son nom après la garde de l'exemplaire et celle de la caisse, avant la dernière (`pieces_vers_un_autre_dossier`) —
+le type d'une pièce rapprochée d'un mouvement du relevé, ou réglée par la part d'un virement groupé, se refuse sous les mots de
+l'écran (23514, « Cette pièce est rapprochée d'un mouvement du relevé : … »), celui d'une pièce payée par la caisse de même (« Un
+paiement de la caisse règle cette pièce : … »), pour tout auteur ; l'insertion (la restauration) n'est pas jugée. Ni table, ni
+colonne, ni policy, aucun droit ouvert, aucune fonction remplacée. Relevés en production le 17/12/2026, en lecture seule, et égaux au
+dépôt : la dérive, 325 fichiers et 325 migrations, `80b7a5816358c4c9a1601b9a5811b741` ; le socle, 87 instructions,
+`b37609403224202e902926e05434c95e`, inchangé ; l'inventaire, 4 284 objets, `9e366f4117971e770d2ecb78dcbac155` (une fonction et un
+déclencheur de plus). Une copie de la copie semée à 324, portée à 325 par le texte de la migration sous sa ligne d'historique, rend la
+même dérive. Les essais : `typeDUnePieceReglee` joué EN PRODUCTION par `execute_sql` (son en-tête de commentaires omis, la dernière
+lecture tronquant ce qu'elle observe à soixante caractères), 22 contrôles justes, « rien n'est resté » compris ; sur la copie, le
+même (22 justes), `caisse` 693 justes sans EN ATTENTE (214c dans l'état « avec elle » : refusée sous les mots de l'écran) et
+`exemplairesDesFactures` 323 justes (`psql -1`, sous le propriétaire). Ni `rls.sql`, ni les quatre autres essais que le tableau du banc
+lui donnait, ni le banc du leurre n'ont été rejoués par ce rangement ; en production, seul `typeDUnePieceReglee` l'a été. Son retour reste dans `supabase/preparees/retour/`, À COLLER (il retire le déclencheur et
+la fonction ; aucune donnée) ; il se joue sans drapeau à baisser (l'écran refusait avant la base), et son fichier quitte l'export.
+Aucune Edge Function n'écrit le type d'une pièce : rien à redéployer ; rien n'entre au plan de sauvegarde.

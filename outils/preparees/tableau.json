@@ -3,7 +3,7 @@
   "communs": ["validationExercice", "fonctionsDuDossierParDAutres", "citationsEntreDossiers", "droitsHorsRls", "objetsDAilleurs"],
   "en_une_transaction": ["validationExercice", "liquidationTva", "factures"],
   "semis": {},
-  "ordre_de_la_chaine": ["12", "13", "14", "15", "16", "17", "18", "29", "54", "20"],
+  "ordre_de_la_chaine": ["12", "13", "14", "15", "16", "17", "18", "29", "20"],
   "preparees": [
     {"no": "12", "nom": "e6b", "fichier": "20261106130000_identifiant_du_fichier_ereporting.sql", "retour": "20261106130100_retour_identifiant_du_fichier_ereporting.sql", "apres": [], "essais": ["identifiantDuFichierEreporting"], "statut": "a_repeter"},
     {"no": "13", "nom": "INV2", "fichier": "20261112190000_operations_d_inventaire.sql", "retour": "20261112190100_retour_operations_d_inventaire.sql", "apres": [], "essais": ["operationsDInventaire", "accesAvantLesGardes"], "statut": "a_repeter"},
@@ -13,7 +13,6 @@
     {"no": "17", "nom": "INV3", "fichier": "20261112235000_validation_de_l_inventaire.sql", "retour": "20261112235100_retour_validation_de_l_inventaire.sql", "apres": ["13"], "essais": ["validationDeLInventaire", "accesAvantLesGardes"], "statut": "a_repeter"},
     {"no": "18", "nom": "EXD2", "fichier": "20261112210000_exercices_du_dossier.sql", "retour": "20261112210100_retour_exercices_du_dossier.sql", "apres": [], "essais": ["exercicesDuDossier", "accesAvantLesGardes"], "statut": "a_repeter", "ecarts_voulus": ["extensions|", "commentaires|"]},
     {"no": "29", "nom": "CASES66", "fichier": "20261204235500_cases_scm_et_etablissement.sql", "retour": "20261204235600_retour_cases_scm_et_etablissement.sql", "apres": [], "essais": ["casesScmEtEtablissement"], "statut": "a_repeter"},
-    {"no": "54", "nom": "PIECETYPEQ1", "fichier": "20261217104500_type_d_une_piece_reglee.sql", "retour": "20261217104600_retour_type_d_une_piece_reglee.sql", "apres": [], "essais": ["typeDUnePieceReglee", "caisse", "exemplairesDesFactures", "pieceDUneFactureReprise", "niPieceNiDocumentNeChangeDeDossier", "pieceDUnPaiementDansSonDossier", "accesAvantLesGardes"], "statut": "a_repeter"},
     {"no": "20", "nom": "C7", "fichier": "20261107160000_deux_facteurs_exiges.sql", "retour": "20261107160100_retour_deux_facteurs_exiges.sql", "apres": [], "essais": ["deuxFacteurs"], "statut": "a_repeter", "talon": true, "retour_en_deux_temps": true},
     {"no": "e7a", "nom": "e7a", "fichier": "20261107120000_facture_internationale.sql", "retour": "20261107120100_retour_facture_internationale.sql", "apres": [], "essais": ["factureInternationale", "factures"], "statut": "refusee", "refus_attendu": "enregistrer_facture ou garder_factures_validees n'est plus celle que cette migration remplace"}
   ]
