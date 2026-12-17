@@ -512,7 +512,7 @@ export function controlesDuDossier(contenu: Record<string, Ligne[]>, categories:
     lettragesManuels: [], vehicules, declarationsTva: [], declarationsPartielles: false, facturesEmises: [], transmissions: [],
     jumellesPartielles: false, facturesSources: facturesSourcesDe([]), info: null, infoInconnue: null, anneesCloturees: [],
     ouverture: banque === null ? null : ouvertureBanque(aNouveaux, banque), ouvertureIncomplete: null, aNouveaux, soldesReportes: [],
-    entreesDeLOuvertureIncompletes: null, ventesFacturees: null, caisse, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
+    entreesDeLOuvertureIncompletes: null, ventesFacturees: null, caisse, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null,
     entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
   }, {
     assujettiTva: ASSUJETTI, periodiciteTva: 'trimestrielle', statutTva: 'exonere', modele: MODELE, frontiere: null, anneesValidees: [],

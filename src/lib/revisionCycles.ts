@@ -225,6 +225,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   // Un exercice écrit et non validé au-delà du délai de clôture (comparaison n° 7, PCG-104) : la tenue de l'ensemble.
   'exercices-a-clore': 'ensemble',
   'rapproches-sans-objet': 'tresorerie',
+  // Un mouvement rapproché dont l'écriture de banque manque au brouillon (BANQUE-SANSCONTRE-Q1 (A)) : ce que le relevé porte.
+  'rapproches-sans-contrepartie': 'tresorerie',
   'ventilations-incoherentes': 'tresorerie',
   'reglements-groupes-incoherents': 'tresorerie',
   'affectes-perimes': 'tresorerie',

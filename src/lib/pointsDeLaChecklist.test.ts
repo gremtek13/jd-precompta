@@ -69,7 +69,7 @@ function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
     reglementsPartiels: false, paiementsPartiels: false, lettragesManuels: [], vehicules: [], declarationsTva: [],
     declarationsPartielles: false, facturesEmises: [], transmissions: [], jumellesPartielles: false, info: null, infoInconnue: null,
     anneesCloturees: [], ouverture: null, ouvertureIncomplete: null, aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null,
-    ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null,
+    ventesFacturees: null, facturesSources: SANS_FACTURE_SOURCE, caisse: CAISSE_PAS_EN_BASE, entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null,
     entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' }, assuranceMaladie: null, ...o,
   }
 }
@@ -344,6 +344,14 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET, REPRISE] }, { source: 0, autre: 0 }],
     ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 0 }],
     ['paiements-rejetes-non-repris', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT, REJET], paiementsPartiels: true }, { source: 0, autre: 0 }],
+    // BANQUE-SANSCONTRE-Q1 (A) : la pièce payée, rapprochée, sans aucune écriture — le mouvement attend sa contrepartie ; écrite avec
+    // sa banque, rien ; écrite sans elle, elle est « à régénérer », et ce point l'écarte (BANQUE-SANSCONTRE2-Q1 (A)) ; muet sur une
+    // lecture partielle de ses entrées.
+    ['rapproches-sans-contrepartie', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }, { source: 0, autre: 1 }],
+    ['rapproches-sans-contrepartie', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE }, { source: 0, autre: 0 }],
+    ['rapproches-sans-contrepartie', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE.slice(0, 2) }, { source: 0, autre: 0 }],
+    ['desynchronisees', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], ecritures: ECRITURE.slice(0, 2) }, { source: 0, autre: 1 }],
+    ['rapproches-sans-contrepartie', { piecesValidees: [piece({})], categories: [HONORAIRES], lignes: [ENCAISSEMENT], entreesDesRapprochementsIncompletes: 'le brouillon : 1 000 lues sur 1 200' }, { source: 0, autre: 0 }],
   ]
   const nb = (d: Partial<DonneesDeLaChecklist>, id: string, sources: ReadonlySet<string>) =>
     pointsDeLaChecklist(donnees({ ...d, facturesSources: sources }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === id)?.nb
@@ -366,6 +374,31 @@ describe('pointsDeLaChecklist : l’exemplaire d’une facture source (VF6a)', (
     expect(nb({ ...d, ouverture: { date: '2026-04-01', solde: 0 } }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(0)
     expect(nb({ ...d, ouverture: { date: '2026-03-20', solde: 0 } }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(1)
     expect(nb({ ...d, ouverture: { date: '2026-04-01', solde: 0 }, ouvertureIncomplete: 'coupée' }, 'desynchronisees', SANS_FACTURE_SOURCE)).toBe(1)
+  })
+
+  // BANQUE-SANSCONTRE-Q1 (A) : une attention vers Écritures (sans exercice), qui nomme le filtre de Banque des mouvements ; la
+  // note de l'exploitant (dite par `notes-de-frais-rapprochees`), un mouvement figé par la validation ou d'avant l'ouverture se taisent.
+  it('dit les mouvements rapprochés sans contrepartie en attention, et se tait sur ce que la génération n’écrit pas ou plus', () => {
+    const d: Partial<DonneesDeLaChecklist> = { piecesValidees: [piece({ facture_id: null })], categories: [HONORAIRES], lignes: [ENCAISSEMENT] }
+    const point = (o: Partial<DonneesDeLaChecklist>, c: ContexteDeLaChecklist = CONTEXTE) =>
+      pointsDeLaChecklist(donnees({ ...d, ...o }), c).tousLesPointsATraiter.find((p) => p.id === 'rapproches-sans-contrepartie')
+    expect(point({})).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'ecritures',
+      detail: '1 mouvement est rapproché d’une pièce validée qui n’a encore aucune écriture. Dans Banque, filtre « Rapprochés » : les mouvements concernés.',
+    })
+    expect(point({})?.exercice).toBeUndefined()
+    expect(point({ piecesValidees: [piece({ facture_id: null, type_piece: 'note_frais' })] })?.nb).toBe(0)
+    expect(point({}, { ...CONTEXTE, frontiere: '2026-03-31' })?.nb).toBe(0)
+    expect(point({ ouverture: { date: '2026-04-01', solde: 0 } })?.nb).toBe(0)
+    expect(point({ ouverture: { date: '2026-03-20', solde: 0 } })?.nb).toBe(1)
+    // Une pièce à régénérer et une autre sans écriture : un signal chacune, jamais deux pour la même.
+    const deux = point({
+      piecesValidees: [piece({ facture_id: null }), piece({ id: 'y', facture_id: null })],
+      lignes: [ENCAISSEMENT, ligne({ id: 'm4', statut: 'rapprochee', piece_id: 'y', montant: 120, date: '2026-05-04' })],
+      ecritures: ECRITURE.slice(0, 2),
+    })
+    expect(deux?.nb).toBe(1)
+    expect(deux?.detail).toContain('« Rapprochés »')
   })
 
   it('n’écarte que l’exemplaire : une autre pièce du même défaut se compte toujours', () => {

@@ -175,7 +175,10 @@ const ATTENDUES = {
   // Et le 14/12/2026 (RECEP2-Q1b (A)) : le point `pdf-non-lus-recus-par-email` (lib/pdfNonLusRecusParEmail.ts), à zéro sur le dossier
   // du banc, entre après celui des pièces à faible confiance. Ce point retiré de toutes les listes du rendu, l'empreinte d'avant
   // revient à l'octet (99ac0814…, celle de 2035-REJET-Q1) : rien d'autre n'a changé.
-  checklist: '9c1eebe9361f4ce2ed68c3ebbd559fe161eafec245761cb90c5689a0f01753df',
+  // Et le 17/12/2026 (BANQUE-SANSCONTRE-Q1 (A)) : le point `rapproches-sans-contrepartie` (lib/rapprochesSansContrepartie.ts) entre
+  // avant celui des rapprochés sans justificatif. Ce point retiré du rendu, l'empreinte d'avant revient à l'octet (9c1eebe9…) : rien
+  // d'autre n'a changé.
+  checklist: '8220c3b191e7dc8fe129bfe6d4844f4dc63a4f61c51dd99d8d163b25139d1a70',
   // Relevée de nouveau le 29/11/2026 : BALQ1-Q1 (A) a récrit le message du préalable `ecritures-desequilibrees` (il nomme la
   // correction de la pièce). L'ancien message remis, l'empreinte d'avant revient à l'octet (75e5e77a…) : rien d'autre n'a changé.
   // Et le 04/12/2026 : les messages qui comptent s'accordent avec leur nombre (lib/pluriel.ts) ; l'empreinte d'avant : b2c955c4….
@@ -305,7 +308,7 @@ function releve(): Record<keyof typeof ATTENDUES, string> {
       declarationsTva: [], declarationsPartielles: false, facturesEmises, transmissions: [], jumellesPartielles: false,
       facturesSources: ventes.sources, info: null, infoInconnue: null, anneesCloturees: [], ouverture: null, ouvertureIncomplete: null,
       aNouveaux: [], soldesReportes: [], entreesDeLOuvertureIncompletes: null, ventesFacturees: lectureDuReleve, caisse: a.caisseLue,
-      entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
+      entreesDeLaCaisseIncompletes: null, entreesDeLaDas2Incompletes: null, entreesDesRapprochementsIncompletes: null, entreesDeLaRepriseDesBiensIncompletes: null, inventaire: { etat: 'sans_objet' },
       assuranceMaladie: { lu: luControles, releveComplet: true }, bordereauxDeposes: null, facturesHorsPlateforme: null, franchise: null, fichesHorsDeFrance: null, vehiculesAuReel: VEHICULES_AU_REEL_DES_CONTROLES_ABSENTS, ecrituresLibres: ECRITURES_LIBRES_ABSENTES, sorties: SORTIES_ABSENTES, conditionsDesSorties: CONDITIONS_DES_SORTIES_SANS_OBJET,
     }, {
       assujettiTva: false, periodiciteTva: 'mensuelle', statutTva: null, modele: MODELE, frontiere: null, anneesValidees: [],
