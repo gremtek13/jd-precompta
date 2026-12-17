@@ -617,7 +617,7 @@ outils/references/  quatre dossiers fictifs que l'expert-comptable recalcule ; `
   le 14/12/2026, 315, par l'outil, ACCEQ-migration (A)) : 23514 pour tout auteur, la restauration exceptée ; `ACCES_CLIENT_HORS_DE_L_EQUIPE_PREVU`
   levé ; `create-client-access` déployée le 14/12/2026 (v24, ACCES2-deploiement (A)) ; ACCEQ-Q1 (A), l'entrée dans l'équipe retire les accès
   client, la n° 48 (324) → « ACCEQ EN PRODUCTION (315) ».
-- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restaient au tableau dix, les neuf de la chaîne et e7a, onze avec la 54 du 17/12/2026) : les seize d'alors s'appliquaient seules et en
+- **La répétition générale des migrations préparées**, refaite à 284 le 03/12/2026 (puis cinq du tableau en production le même jour, 285 à 289 : B1, B2, B4, B7, LM6, puis B3b et INAL5 le 04/12/2026, 290 et 291, et PC6, 294, NDFREF, 295, B6a, 296, collée, B6c, 297, par l'outil ; le journal des exports, 32, PARTND, 27, et MEDS2, 31, rangés le 07/12/2026, 298 à 300, puis 36, 37 et 38, le 08/12/2026, 302 à 304, 28, 35 et 39, 305 à 307, puis 40 et 41, le 09/12/2026, 308 et 309, puis 43 et 42, le 10/12/2026, 310 et 311, collées, et 30, 33 et 34, le même jour, 312 à 314, la 26 rangée avec elles ; restaient au tableau dix, les neuf de la chaîne et e7a, la 54 du 17/12/2026 appliquée le jour même, 325) : les seize d'alors s'appliquaient seules et en
   chaîne (300, la double authentification en dernier), leurs essais justes, `rls.sql` sans faute, chaque retour rend la signature
   d'avant (EXD2 garde `btree_gist`) ; e7a refuse (REPET-Q1), son candidat hors du dépôt s'applique encore ; toute garde de suppression
   a sa ligne au contrôle 141 de `validationExercice.sql` ; tableau et ordre de collage : `docs/conceptions/60-…` → « LA RÉPÉTITION
@@ -1405,7 +1405,8 @@ cabinet autonome », triée par `Ordre` : le livré (phase 0), puis le restant d
   20 Mio ; packs ZIP, XLSX, 50 Mio ; logos PNG, JPEG, WebP, 500 Kio, jamais de SVG ; `ventes` 20 Mio, PNG, JPEG,
   PDF, texte brut et CSV depuis le 11/11/2026 (A8d2a), un logo de facture restant PNG ou JPEG, 500 Kio ; les mêmes en base (`bornesStockage.test.ts`, `depotsDansLesSeaux.test.ts`) → « LES BORNES DES SEAUX DU STOCKAGE ».
 - **Le type d'une pièce rapprochée ou payée par la caisse ne change pas** : règle d'écran (`lib/typeDUnePieceReglee.ts`, PIECE-TYPE-Q1 (A)) ; la garde
-  en base préparée, pas appliquée (n° 54 `type_d_une_piece_reglee`, PIECETYPEQ1-Q1 (A)) → « PIECETYPEQ1-Q1 (A) ».
+  en base, en production depuis le 17/12/2026 (325, par l'outil, `type_d_une_piece_reglee`, PIECETYPE-migration (A) : 23514 pour tout auteur, sous
+  les mots de l'écran) → « PIECETYPEQ1-Q1 (A) », « LA 54 EN PRODUCTION (325) ».
 - **L'import en lot réessaie ses seuls fichiers en erreur rejouables** (IMPORTLOT-REJEU-Q1 (A), `lib/rejeuDuLot.ts`) : jamais un refus
   définitif, un doublon, un refus rendu par la base ni une ligne dont le fichier est resté ; les empreintes relues d'abord → « IMPORTLOT-REJEU-Q1 (A) ».
 - **Une pièce jointe écartée se dit** : un `upsert` qui ne fait rien sur la clé (l'empreinte des identifiants Resend),
