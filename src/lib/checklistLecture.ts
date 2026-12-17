@@ -342,6 +342,12 @@ export async function lireLaChecklist(
       const partielle = [lectureValidees, lectureCategories].find((l) => !l.complete)
       return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
     })(),
+    // Les lectures dont le point des mouvements rapprochés sans contrepartie dépend (BANQUE-SANSCONTRE-Q1 (A)) : le relevé, les
+    // pièces (validées et à valider), le brouillon et les factures émises (les exemplaires des sources). Une seule tronquée et il se tait.
+    entreesDesRapprochementsIncompletes: (() => {
+      const partielle = [lectureLignes, lectureValidees, lectureAValider, lectureEcritures, lectureFacturesEmises].find((l) => !l.complete)
+      return partielle === undefined ? null : partielle.motif ?? 'lecture incomplète'
+    })(),
     // Les trois lectures dont la confrontation de la reprise au registre dépend (IMMO-Q1) : le registre, les natures (le compte
     // de chaque bien) et la reprise. Une seule tronquée et ses deux points se taisent.
     entreesDeLaRepriseDesBiensIncompletes: (() => {

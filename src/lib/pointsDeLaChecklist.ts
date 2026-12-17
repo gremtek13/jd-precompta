@@ -1,7 +1,10 @@
-import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesAComptabiliser } from './ecritures'
+import { analyserEcritures, attendSonPaiement, ecrituresSansObjet, piecesAComptabiliser, refusDeLaPartPersonnelle } from './ecritures'
 import { estOuvert, MODULE_DE_L_ONGLET, type Module, type ModuleOptionnel } from './modulesDuCabinet'
-import { banquesDuDossier } from './banqueDuMouvement'
-import { detailDesNotesRapprochees, horsDesNotesDeLExploitant, LIBELLE_NOTES_RAPPROCHEES, notesDeFraisRapprochees } from './noteDeFraisEnTresorerie'
+import { banquesDuDossier, refusDesBanquesDesPaiements } from './banqueDuMouvement'
+import {
+  detailDesNotesRapprochees, estNoteDeLExploitant, horsDesNotesDeLExploitant, LIBELLE_NOTES_RAPPROCHEES, notesDeFraisRapprochees,
+  refusDeLaNoteRembourseeAvecSaPart,
+} from './noteDeFraisEnTresorerie'
 import {
   detailDesJustificatifsARanger, justificatifsARanger, LIBELLE_JUSTIFICATIFS_A_RANGER, type NotesDeFraisDesControles,
 } from './notesDeFraisEnComptabilite'
@@ -22,6 +25,7 @@ import { ligneDUneVenteFacturee, mouvementsClassesParEncaissements } from './ecr
 import { idsMouvementsJustifiesParLeReleve, mouvementsAffectes, mouvementsAffectesDesynchronises, recettesAffecteesSansTaux } from './affectationBanque'
 import { virementsPersonnelsAEcrire } from './virementPersonnel'
 import { horsDeLAvantOuverture } from './avantLOuverture'
+import { mouvementsRapprochesSansContrepartie } from './rapprochesSansContrepartie'
 import { couvertureDuReleve, echeancesDesynchronisees, echeancesNonRapprochees } from './echeanceEmprunt'
 import { cotisationsAEcrire, rapprochementsCotisationRefuses } from './cotisationRapprochee'
 import { cotisationsClasseesParCategorie, detailDesCotisationsClassees } from './cotisationsClasseesParCategorie'
@@ -286,6 +290,10 @@ export interface DonneesDeLaChecklist {
   // les CATÉGORIES (le poste qui fait une pièce d'honoraires ou de rétrocessions), ou rien. Sans valeur par défaut : une catégorie
   // non lue ferait manquer un bénéficiaire, et le point se tait plutôt que de compter moins.
   entreesDeLaDas2Incompletes: string | null
+  // Le motif de la première des lectures dont le point `rapproches-sans-contrepartie` dépend (BANQUE-SANSCONTRE-Q1 (A), conception 70,
+  // § 1) — le relevé, les pièces validées et à valider, le brouillon, les factures émises (les exemplaires des sources) — qui n'est
+  // pas entière, ou rien. Sans valeur par défaut : une contrepartie non lue paraîtrait manquer, et le point se tait.
+  entreesDesRapprochementsIncompletes: string | null
   // Les ventes facturées d'un dossier qui a basculé (ligne 28.65, étape VF5f ; lib/ventesDeLaChecklist.ts) : la lecture de
   // l'onglet Banque, lue ou incomplète ; NULLE pour un dossier qui n'a pas basculé, qui ne lit rien de plus. Incomplète, les
   // deux points qui en dépendent se taisent, et l'écran le dit.
@@ -462,6 +470,7 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     lettragesManuels, vehicules, declarationsTva, declarationsPartielles, facturesEmises, transmissions, jumellesPartielles,
     info, infoInconnue, anneesCloturees, ouverture, ouvertureIncomplete, ventesFacturees, facturesSources, aNouveaux, soldesReportes,
     entreesDeLOuvertureIncompletes, caisse, entreesDeLaCaisseIncompletes, entreesDeLaRepriseDesBiensIncompletes,
+    entreesDesRapprochementsIncompletes,
   } = d
   const { assujettiTva, periodiciteTva, statutTva, modele, frontiere, anneesValidees, aujourdHui, anneeCourante, moisEcoules, premierJourDuMois } = c
 
@@ -590,6 +599,32 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
       : analyse.piecesDesynchronisees,
   (p) => [...(datesDesEcrituresDeLaPiece.get(p.id) ?? []), ...(paiements.get(p.id) ?? []).map((x) => x.date)], dateDeLOuverture)
   const piecesSansContrepartie = paiementsDeLaCaisseInconnus ? [] : analyse.piecesSansContrepartie
+  // LES MOUVEMENTS RAPPROCHÉS SANS CONTREPARTIE (BANQUE-SANSCONTRE-Q1 (A), conception 70, § 1 ; lib/rapprochesSansContrepartie.ts) :
+  // un mouvement « rapproché » d'une pièce validée dont aucune ligne du brouillon ne porte la banque — « Tout rapprocher » coupé
+  // entre ses deux temps, ou une pièce que la trésorerie n'écrivait pas avant son paiement (DEMO2-Q4). Ne se jugent pas les pièces
+  // que la génération retient et dit déjà (la banque d'un paiement qui ne se sait pas, la part personnelle, la note de l'exploitant
+  // que le relevé ne justifie pas, dite par `notes-de-frais-rapprochees`), ni ce que l'ouverture précède. UN SEUL SIGNAL PAR PIÈCE
+  // (BANQUE-SANSCONTRE2-Q1 (A)) : une pièce déjà « à régénérer » (`analyse.piecesDesynchronisees`, avant ses propres filtres) est
+  // écartée — ce qui reste n'a encore aucune écriture, et « Générer les écritures manquantes » la pose. Muet sur une lecture
+  // partielle (le relevé, les pièces, le brouillon, les factures émises), sur des parts personnelles non lues et sur une caisse lue
+  // en partie : une contrepartie ou une retenue non lue ferait crier à tort.
+  const rapprochesSansContrepartie = entreesDesRapprochementsIncompletes !== null || partsDesPieces === null || paiementsDeLaCaisseInconnus
+    ? []
+    : (() => {
+      const aRegenerer = new Set(analyse.piecesDesynchronisees.map((p) => p.id))
+      const retenues = new Set(aComptabiliser.flatMap(({ piece }) => {
+        const paiementsDeLaPiece = paiements.get(piece.id) ?? []
+        const retenue = aRegenerer.has(piece.id)
+          || estNoteDeLExploitant(piece, modele.mode)
+          || refusDesBanquesDesPaiements(paiementsDeLaPiece, banques) !== null
+          || refusDeLaPartPersonnelle(piece, partsDesPieces, assujettiTva, modele) !== null
+          || refusDeLaNoteRembourseeAvecSaPart(piece, paiementsDeLaPiece, partsDesPieces, assujettiTva, modele.mode) !== null
+        return retenue ? [piece.id] : []
+      }))
+      return horsDeLAvantOuverture(mouvementsRapprochesSansContrepartie({
+        lignes, pieces: aComptabiliser.map(({ piece }) => piece), ecritures, exemplaires, retenues, frontiere,
+      }), (l) => [l.date], dateDeLOuverture)
+    })()
   // Les lettrages faits à la main (lib/lettrage.ts), revérifiés sur TOUTES les pièces lues, comme la carte des comptes
   // de tiers qui les montre : la liste qu'on y défait et ces points disent la même chose. En trésorerie, rien ne se
   // lettre et la liste est vide. Une facture qu'un lettrage qui tient solde avec son avoir n'attend plus de règlement :
@@ -1159,6 +1194,18 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
           detailPiecesSansDate(auPaiementRejete)].filter((x): x is string => x !== undefined).join(' ')
         : undefined,
       exercice: datesDesPieces(auPaiementRejete),
+    },
+    // Le pendant du point ci-dessous, de l'autre côté : le mouvement rapproché d'une pièce validée dont la banque manque au
+    // brouillon (BANQUE-SANSCONTRE-Q1 (A)). Une attention, jamais un préalable : la pièce n'a encore aucune écriture, et la
+    // génération la pose. La phrase nomme le filtre de Banque qui montre ces mouvements ; le bouton mène à Écritures, où est le geste,
+    // sans exercice (exerciceDesPoints.test.ts : seuls Pièces et Banque le portent).
+    {
+      id: 'rapproches-sans-contrepartie',
+      label: 'mouvement[s] rapproché[s] dont l’écriture de banque manque — « Générer les écritures manquantes » (Écritures) la pose',
+      action: 'Générer les écritures manquantes', nb: rapprochesSansContrepartie.length, cible: 'ecritures', severite: 'attention',
+      detail: rapprochesSansContrepartie.length > 0
+        ? `${accorderLeGroupe(rapprochesSansContrepartie.length, 'mouvement[s] [est|sont] [rapproché|rapprochés]')} d’une pièce validée qui n’a encore aucune écriture. ${filtreDesMouvements(rapprochesSansContrepartie.map((l) => l.id))} : les mouvements concernés.`
+        : undefined,
     },
     { id: 'rapproches-sans-objet', label: 'mouvement[s] bancaire[s] rapproché[s] sans justificatif', action: 'Annuler ou refaire ce rapprochement', nb: rapprochesSansObjet.length, cible: 'banque', severite: 'erreur', exercice: datesDesMouvements(rapprochesSansObjet),
       detail: rapprochesSansObjet.length > 0 ? `${filtreDesMouvements(rapprochesSansObjet.map((l) => l.id))}.` : undefined },
