@@ -60661,3 +60661,21 @@ taille ne se recopie pas sûrement par l'outil. Non rejoués : `rls.sql` (aucune
 n'écrit le type d'une pièce : rien à redéployer. Reste ouverte : la course entre un rapprochement et un changement de type engagés au
 même instant, que cette garde ne ferme pas seule.
 
+
+### 17/12/2026 — LA PRÉPARÉE 55 : LA CONVENTION DU SOLDE ET LA COUVERTURE RELUE EN BASE (PRÉPARÉE, PAS APPLIQUÉE)
+
+Réponses du cabinet du 17/12/2026 : REL-BQ1-Q3, Q4 et Q5 (A). La préparée n° 55 (`convention_du_solde_et_couverture_relue`, par
+l'outil ; son retour se colle, il retire la colonne) pose `controles_releves_bancaires.convention_du_solde` (nullable, « matin » ou
+« veille_au_soir ») et remplace `couverture_du_releve`, même signature et mêmes droits : les mois d'hier, moins ceux d'un jour qu'un
+relevé qui ne tient plus couvrait et qu'aucun relevé du même compte qui tient ne couvre ; jamais un mois de plus qu'hier. Relevé en
+production (lecture seule, 325) : 45 contrôles datés, 44 cohérents, tous tiennent sous la convention du chaînage (« matin ») ; un seul
+prouve sa convention par son fichier. `couverture_du_releve` sert le « reste à envoyer » de l'accueil du client et de « Mes pièces »,
+pas « Ma simulation » (conception 70, § 4 corrigé). L'application, derrière `COUVERTURE_RELUE_PREVUE` baissé (hier à l'octet, les deux
+états joués) : la question de la convention à l'import (`QuestionDeLaConvention.tsx`), la carte « Un relevé ne tient plus depuis son
+import », l'attention `releves-qui-ne-tiennent-plus` (`lib/relevesQuiNeTiennentPlus.ts`), jamais un préalable. Sur une copie de
+réplique : banc « seule » juste (essai 25 sur 25, `rls.sql` 0 en faute, le retour rend la signature), en chaîne (… 29, 55, 20) et à
+rebours 0 en faute ; les 16 mutations du corps mordent, celles des gardes et du retour aussi ; banc du leurre sûr ; 3 000 mouvements
+et 12 relevés : de 1,4 à 5,7 ms par appel. L'étape 24 de l'essai filtre la restrictive `deux_facteurs` comme le scanner l'admet. Non
+vérifié : `restauration.sql` avec la colonne, le banc de captures de la question et de la carte, l'essai en production. Le client
+« Banque » lit la colonne neuve par sa policy existante (mêmes lignes). Ouvertes : REL-BQ1-Q6 (demander la convention quand le
+chaînage la prouve déjà ?) et Q7 (un geste pour les contrôles d'avant ?), REL-BQ1-migration.
