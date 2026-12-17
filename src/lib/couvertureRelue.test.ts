@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
-  COUVERTURE_RELUE_PREVUE, conventionsDesSoldes, estUnReleveControle, lectureIncomplete, periodesCouvertes, relireLesControles,
-  type ControleARelire, type ControleRelu, type ConventionDuSolde, type MouvementARelire,
+  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, conventionsDesSoldes, estUnReleveControle, lectureIncomplete,
+  periodesCouvertes, relireLesControles, type ControleARelire, type ControleRelu, type ConventionDuSolde, type MouvementARelire,
 } from './couvertureRelue'
 import { entierTire, tirage } from '../test/encaissementsBatterie'
 
@@ -346,5 +346,125 @@ describe('la charge : chaque mouvement se lit une fois, quel que soit le nombre 
     // Une lecture par champ et par mouvement : une lecture qui filtrerait le relevé pour chaque contrôle en ferait neuf
     // millions de plus. Le temps, lui, se mesure au banc de charge (outils/charge/annee.mts, « Ma banque »).
     expect(lectures).toBe(6000)
+  })
+})
+
+// LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; préparée n° 55). Elle passe
+// avant le chaînage, pour son relevé seul ; nulle, le chaînage d'hier.
+describe('la convention gardée avec le contrôle (préparée n° 55)', () => {
+  it('gardée, elle l’emporte sur le chaînage ; nulle ou absente, le chaînage dit la sienne', () => {
+    const soir = { ...KJ, convention_du_solde: 'veille_au_soir' as const }
+    expect(conventions([KD, soir, KF])).toEqual({ decembre: 'matin', janvier: 'veille_au_soir', fevrier: 'matin' })
+    expect(conventions([KD, { ...KJ, convention_du_solde: null }, KF])).toEqual(conventions(MENSUELS))
+    // Lu « la veille au soir », le 1er janvier (+12,50) n'est plus du relevé de janvier : il ne tient plus, et dit son écart.
+    expect(relireLesControles([KD, soir, KF], RELEVE)[1]).toEqual({
+      controle: soir, tient: false, raison: 'mouvements_changes', convention: 'veille_au_soir', ecartCentimes: -1250,
+    })
+  })
+
+  it('une convention gardée ne vote pas pour ses voisins : un relevé seul et nul reste inconnu à côté d’un gardé', () => {
+    const seul = releve('seul', '2026-03-01', '2026-03-31', 5, [m('2026-03-03', 1)])
+    const garde = { ...releve('garde', '2026-05-01', '2026-05-31', 9, [m('2026-05-04', 1)]), convention_du_solde: 'matin' as const }
+    expect(conventions([seul, garde])).toEqual({ seul: null, garde: 'matin' })
+  })
+
+  it('un relevé qui ne tient plus dit l’écart, en centimes, de la somme en base à celle de l’import', () => {
+    expect(relireLesControles(MENSUELS, [...RELEVE, m('2026-01-20', -0.07)])[1]).toMatchObject({ convention: 'matin', ecartCentimes: -7 })
+    expect(relireLesControles(MENSUELS, RELEVE.filter((x) => x.date !== '2026-01-02'))[1]).toMatchObject({ ecartCentimes: 4000 })
+  })
+})
+
+// CE QUE L'IMPORT FAIT DE LA CONVENTION (REL-BQ1-Q3 (A)) : la poser quand le fichier la prouve, la demander sinon.
+describe('la convention que le fichier prouve à l’import (`conventionALImport`)', () => {
+  const controle = (coherent: boolean) => ({ coherent, dateInitiale: '2026-01-01' })
+  it('un relevé qui boucle et porte, au jour de son ouverture, des opérations au total non nul s’ouvre le matin', () => {
+    expect(conventionALImport(controle(true), [m('2026-01-01', 12.5), m('2026-01-02', -3)] as { date: string; montant: number }[]))
+      .toEqual({ etat: 'prouvee', convention: 'matin' })
+  })
+  it('sans opération ce jour-là, ou à un total nul au centime, le fichier ne prouve rien : la question se pose', () => {
+    expect(conventionALImport(controle(true), [{ date: '2026-01-02', montant: -3 }])).toEqual({ etat: 'a_demander', jour: '2026-01-01' })
+    expect(conventionALImport(controle(true), [{ date: '2026-01-01', montant: 0.1 }, { date: '2026-01-01', montant: 0.2 }, { date: '2026-01-01', montant: -0.3 }]))
+      .toEqual({ etat: 'a_demander', jour: '2026-01-01' })
+  })
+  it('sans contrôle, ou un relevé qui ne boucle pas, rien à demander : il ne couvre rien', () => {
+    expect(conventionALImport(null, [{ date: '2026-01-01', montant: 5 }])).toEqual({ etat: 'sans_objet' })
+    expect(conventionALImport(controle(false), [{ date: '2026-01-01', montant: 5 }])).toEqual({ etat: 'sans_objet' })
+  })
+  it('ce qui se garde : la prouvée, la réponse du cabinet, nulle pour « je ne sais pas », sans réponse ou sans objet', () => {
+    const prouvee = { etat: 'prouvee', convention: 'matin' } as const
+    const aDemander = { etat: 'a_demander', jour: '2026-01-01' } as const
+    expect(conventionAGarder(prouvee, 'veille_au_soir')).toBe('matin')
+    expect(conventionAGarder(aDemander, 'veille_au_soir')).toBe('veille_au_soir')
+    expect(conventionAGarder(aDemander, 'matin')).toBe('matin')
+    expect([conventionAGarder(aDemander, 'inconnue'), conventionAGarder(aDemander, null), conventionAGarder({ etat: 'sans_objet' }, 'matin')])
+      .toEqual([null, null, null])
+  })
+})
+
+// LES CAS DE L'ESSAI EN BASE (supabase/essais/conventionDuSoldeEtCouvertureRelue.sql, étapes 1 à 16), rejoués par le module : la
+// couverture que `couverture_du_releve` rend sous la préparée n° 55 — les mois des mouvements, moins ceux d'un jour qu'un relevé
+// qui ne tient plus perd (du premier jour le matin, du lendemain la veille au soir) et qu'aucun relevé qui tient du même compte ne
+// couvre. Les mêmes chiffres : un écart entre le module et la base fait rougir l'un ou l'autre. Les mois attendus sont recopiés
+// de l'essai ; la règle des comptes attendus (MCB4) est gardée ailleurs (lib/releveParCompte.test.ts).
+describe('les cas de l’essai en base (préparée n° 55)', () => {
+  type K = ControleARelire & { solde_initial: number; solde_final: number; somme_mouvements: number }
+  const k = (id: string, si: number, sf: number, somme: number, coherent: boolean, debut: string, fin: string, convention: ConventionDuSolde | null): K => ({
+    id, coherent, periode_debut: debut, periode_fin: fin, solde_initial: si, solde_final: sf, somme_mouvements: somme, convention_du_solde: convention,
+  })
+  const PRINCIPAL = [m('2025-12-31', -5), m('2026-01-01', 100), m('2026-01-15', -30), m('2026-02-10', -20), m('2026-03-05', -1)]
+  const AJOUT = m('2026-01-20', -7)
+  const B = [m('2026-01-12', -3), m('2026-02-12', -4), m('2026-03-12', -6)]
+  const TOUS = '2025-12-01,2026-01-01,2026-02-01,2026-03-01'
+  const SANS_JANVIER = '2025-12-01,2026-02-01,2026-03-01'
+  const lendemain = (j: string) => new Date(Date.UTC(Number(j.slice(0, 4)), Number(j.slice(5, 7)) - 1, Number(j.slice(8, 10)) + 1)).toISOString().slice(0, 10)
+  function couverture(comptes: readonly { controles: K[]; lignes: MouvementARelire[] }[]): string {
+    const mois = new Set<string>()
+    const perdus = new Set<string>()
+    for (const { controles, lignes } of comptes) {
+      for (const l of lignes) mois.add(`${l.date.slice(0, 7)}-01`)
+      const couverts = periodesCouvertes(controles, lignes)
+      for (const r of relireLesControles(controles, lignes)) {
+        if (r.tient || r.raison !== 'mouvements_changes') continue
+        const debut = r.controle.periode_debut as string
+        for (let j = r.convention === 'matin' ? debut : lendemain(debut); j <= (r.controle.periode_fin as string); j = lendemain(j)) {
+          if (!couverts.some((p) => p.debut <= j && j <= p.fin)) perdus.add(`${j.slice(0, 7)}-01`)
+        }
+      }
+    }
+    return [...mois].filter((x) => !perdus.has(x)).sort().join(',')
+  }
+  const seul = (controles: K[], ajout = false) => couverture([{ controles, lignes: ajout ? [...PRINCIPAL, AJOUT] : PRINCIPAL }])
+  const janvier = (convention: ConventionDuSolde | null) => k('janvier', 1000, 1070, 70, true, '2026-01-01', '2026-01-31', convention)
+  const janvierDuSoir = (convention: ConventionDuSolde) => k('janvier', 1000, 1070, 70, true, '2025-12-31', '2026-01-31', convention)
+  const decembre = k('decembre', 1005, 1000, -5, true, '2025-12-01', '2025-12-31', null)
+
+  it('1 à 3 : sans relevé, les mois des mouvements ; un relevé qui tient ne retire rien ; un mouvement ajouté retire janvier', () => {
+    expect([seul([]), seul([janvier('matin')]), seul([janvier('matin')], true)]).toEqual([TOUS, TOUS, SANS_JANVIER])
+  })
+  it('4 à 6 : la veille au soir, le jour d’ouverture n’est pas au relevé ; gardé « matin », il perd aussi le 31/12', () => {
+    expect([seul([janvierDuSoir('veille_au_soir')]), seul([janvierDuSoir('matin')]), seul([janvierDuSoir('veille_au_soir')], true)])
+      .toEqual([TOUS, '2026-02-01,2026-03-01', SANS_JANVIER])
+  })
+  it('7 à 10 : le chaînage, l’inconnue, la gardée qui l’emporte, l’incohérent', () => {
+    expect(seul([decembre, k('janvier', 1000, 1077, 77, true, '2026-01-01', '2026-01-31', null)])).toBe(SANS_JANVIER)
+    expect(seul([k('janvier', 1000, 1077, 77, true, '2026-01-01', '2026-01-31', null)])).toBe(TOUS)
+    expect(seul([decembre, k('janvier', 1000, 970, -30, true, '2026-01-01', '2026-01-31', 'veille_au_soir')])).toBe(TOUS)
+    expect(seul([k('janvier', 1000, 1100, 77, false, '2026-01-01', '2026-01-31', 'matin')])).toBe(TOUS)
+  })
+  it('11 à 13 : deux relevés qui se recouvrent ; deux comptes, chacun sur ses mouvements', () => {
+    expect(seul([k('a', 1000, 1050, 50, true, '2026-01-01', '2026-02-15', 'matin'), k('b', 1070, 1050, -20, true, '2026-02-01', '2026-02-28', 'matin')], true))
+      .toBe(SANS_JANVIER)
+    const principal = { controles: [k('p-fevrier', 1070, 1050, -20, true, '2026-02-01', '2026-02-28', 'matin')], lignes: PRINCIPAL }
+    expect(couverture([principal, { controles: [k('b-fevrier', 500, 496, -4, true, '2026-02-01', '2026-02-28', 'matin')], lignes: B }])).toBe(TOUS)
+    expect(couverture([principal, { controles: [k('b-fevrier', 500, 490, -10, true, '2026-02-01', '2026-02-28', 'matin')], lignes: B }]))
+      .toBe('2025-12-01,2026-01-01,2026-03-01')
+  })
+  it('14 à 16 : le précédent qui va le plus loin, « pas la veille au soir », le relevé d’un seul jour', () => {
+    expect(seul([k('a', 1005, 1070, 65, true, '2025-12-01', '2026-01-31', null), k('b', 1100, 1070, -30, true, '2026-01-10', '2026-01-20', null),
+      k('c', 1070, 1045, -25, true, '2026-02-01', '2026-02-28', null)])).toBe('2025-12-01,2026-01-01,2026-03-01')
+    expect(seul([k('x', 1000, 1070, 70, true, '2026-01-01', '2026-01-31', null), k('y', 2000, 1975, -25, true, '2026-01-31', '2026-02-28', null),
+      k('z', 1975, 1974, -1, true, '2026-03-01', '2026-03-31', null), k('v', 1974, 1974, 0, true, '2026-04-01', '2026-04-30', null),
+      k('w', 1974, 1974, 0, true, '2026-04-30', '2026-05-31', null)])).toBe('2025-12-01,2026-03-01')
+    expect(seul([k('jour', 1000, 1005, 5, true, '2026-01-15', '2026-01-15', 'veille_au_soir')])).toBe(TOUS)
   })
 })

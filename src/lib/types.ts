@@ -228,6 +228,10 @@ export interface ControleReleveBancaire {
   // `COMPTES_BANCAIRES_PREVUS` levé — ne lit pas une ligne entière : son type le dit (`Pick`, `Omit`, `CompteBancaireSiDemande`),
   // et un absent n'est jamais un compte inventé.
   compte_bancaire_id: string
+  // La date du solde d'ouverture, gardée avec le contrôle (REL-BQ1-Q2 et Q3 (A), préparée n° 55 `convention_du_solde_et_couverture_relue`) :
+  // le matin du premier jour ou la veille au soir, nulle quand ni le fichier ni le cabinet ne l'ont dite. FACULTATIVE ici tant que
+  // la migration n'est pas en base : une lecture `*` d'avant ne la rend pas, et une absente n'est pas une nulle.
+  convention_du_solde?: 'matin' | 'veille_au_soir' | null
   created_at: string
 }
 

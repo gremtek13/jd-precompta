@@ -177,6 +177,8 @@ export const CYCLE_DES_CONTROLES: Readonly<Record<string, CycleRevision | Readon
   'releve-incoherent': 'tresorerie',
   // RELEVE-Q1 : deux relevés qui ne se suivent pas — le solde de clôture de l'un n'est pas l'ouverture du suivant.
   'releves-en-rupture': 'tresorerie',
+  // REL-BQ1-Q4 (A) : un relevé contrôlé dont un mouvement de sa période a changé depuis son import.
+  'releves-qui-ne-tiennent-plus': 'tresorerie',
   'releves-inconnus': 'tresorerie',
   // Le compte de banque confronté au relevé du 31 décembre, et la banque d'un dossier ouvert sans balance reprise alors que
   // son premier relevé part d'un solde (MVPD7-Q2) : ce que le relevé affirme, face au 512.
