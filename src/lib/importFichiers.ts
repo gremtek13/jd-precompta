@@ -78,6 +78,9 @@ export interface ResultatImportFichier {
   // Importée, mais la lecture n'a pas rendu sa date ou son montant (relecture du 04/11/2026, D5) : la fenêtre la compte à
   // part des imports réussis et la marque d'un badge d'attention, au lieu de « Classé « Facture » → Pièces ».
   aCompleter?: true
+  // Un refus qui tient au FICHIER — un format ou un poids que le seau n'admet pas, un bordereau de télétransmission reconnu à la
+  // lecture : un nouvel essai le rendrait à l'identique, et « Réessayer les fichiers en erreur » ne le propose pas (lib/rejeuDuLot.ts).
+  definitif?: true
 }
 
 // Traite un fichier : déduplication, upload, puis extraction + tri automatique. hashsConnus est muté
@@ -98,7 +101,7 @@ export async function importerFichierDossier(params: {
   // Les fenêtres écartent déjà ce que le seau refuserait, au choix des fichiers ; jugé ici aussi, avant tout envoi, pour
   // tout appelant — et c'est d'ici que part le corps RÉÉTIQUETÉ du type que le seau admet.
   const pret = await preparerPiece(file)
-  if ('refus' in pret) return { statut: 'erreur', message: `Non importé : ${pret.refus.message}` }
+  if ('refus' in pret) return { statut: 'erreur', message: `Non importé : ${pret.refus.message}`, definitif: true }
 
   const hash = await hashFichier(file)
   if (hashsConnus.has(hash)) {
@@ -121,7 +124,7 @@ export async function importerFichierDossier(params: {
   if (!estCsv && textractPeutLire(file.name) && !tropLourd) {
     onProgress?.('extraction')
     const lecture = await lireAuDepot(file, file.name)
-    if (lecture.etat === 'bordereau') return { statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}` }
+    if (lecture.etat === 'bordereau') return { statut: 'erreur', message: `Non importé : ${REFUS_D_UN_BORDEREAU_LU}`, definitif: true }
     extraction = lecture.etat === 'lue' ? lecture.extraction : null
   }
 

@@ -428,3 +428,39 @@ describe('AjouterDocumentsModal — reprendre un import coupé', () => {
     await act(async () => { faux.resoudreHashs?.() })
   })
 })
+
+// RÉESSAYER LES FICHIERS EN ERREUR (IMPORTLOT-REJEU-Q1 (A), lib/rejeuDuLot.ts) : le même bouton que l'import d'un dossier complet.
+describe('AjouterDocumentsModal — réessayer les fichiers en erreur', () => {
+  const pdf = (nom: string) => new File([nom], nom, { type: 'application/pdf' })
+  const nomsImportes = () => faux.importer.mock.calls.map((appel) => (appel[0] as { file: File }).file.name)
+
+  it('ne renvoie que le fichier rejouable, une seule fois sous deux clics ; un bordereau ne repart jamais', async () => {
+    faux.chargerHashs.mockClear()
+    faux.importer.mockClear()
+    faux.issues = [
+      { rejet: { __isStorageError: true, name: 'StorageApiError', message: 'Service indisponible', status: 500 } },
+      { statut: 'erreur', message: 'Non importé : bordereau de télétransmission', definitif: true },
+      { statut: 'ok', message: 'Importé' },
+    ]
+    try {
+      render(<AjouterDocumentsModal dossierId="dossier-de-test" sousDossiers={[]} onClose={() => {}} onImported={() => {}} />)
+      const champ = document.querySelector('input[type=file]') as HTMLInputElement
+      await act(async () => { fireEvent.change(champ, { target: { files: [pdf('a.pdf'), pdf('b.pdf'), pdf('c.pdf')] } }) })
+      await act(async () => { screen.getByRole('button', { name: /Importer 3 fichiers/ }).click() })
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(screen.getByText(/1 importé, 0 déjà présent, 2 en erreur$/)).toBeTruthy()
+      const bouton = screen.getByRole('button', { name: 'Réessayer le fichier en erreur (1)' })
+      faux.importer.mockClear()
+      faux.chargerHashs.mockClear()
+      await act(async () => { bouton.click(); bouton.click() })
+      expect(faux.chargerHashs).toHaveBeenCalledTimes(1)
+      await act(async () => { faux.resoudreHashs?.() })
+      expect(nomsImportes()).toEqual(['a.pdf'])
+      expect(screen.getByText(/2 importés, 0 déjà présent, 1 en erreur$/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: /Réessayer/ })).toBeNull()
+      expect(screen.getByText(/rien n’est à réessayer\.$/)).toBeTruthy()
+    } finally {
+      faux.issues = []
+    }
+  })
+})
