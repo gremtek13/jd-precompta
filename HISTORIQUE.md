@@ -60648,3 +60648,16 @@ refus et le remboursement d'une note, la lecture réelle des six PDF. Retouche :
 son titre avec des espaces insécables à l'intérieur des guillemets et avant le tiret — le titre des fenêtres de publication et de
 retrait ne laisse plus « » » ni « — » seul en début de ligne ; vérifié dans les tests, pas en capture.
 
+### 17/12/2026 — LA 54 EN PRODUCTION (325)
+
+Sur l'accord du cabinet (fiche PIECETYPE-migration (A), le 17/12/2026), `type_d_une_piece_reglee` appliquée par l'outil : version
+`20261217170000`, l'empreinte de sa ligne d'historique égale au fichier (`409175cb…`), la production à 325. Rangée : le fichier dans
+`supabase/schema/` sous sa version, texte inchangé ; son retour reste à coller (deux retraits) ; `tableau.json` revient à dix (les neuf
+de la chaîne et e7a) ; l'essai sort de la famille « apres » du banc du leurre. Les trois contrôles, en production, égaux au dépôt :
+dérive 325 fichiers et 325 migrations (`80b7a581…`), socle 87 instructions (`b3760940…`), inventaire 4 284 objets (`9e366f41…`).
+`typeDUnePieceReglee.sql` joué en production : 22 justes sur 22, rien n'est resté. `caisse.sql` (693 justes, l'étape 214c dans son état
+« avec elle ») et `exemplairesDesFactures.sql` (323 justes) joués sur une copie de réplique portée à 325, PAS en production : leur
+taille ne se recopie pas sûrement par l'outil. Non rejoués : `rls.sql` (aucune policy touchée), le banc du leurre. Aucune Edge Function
+n'écrit le type d'une pièce : rien à redéployer. Reste ouverte : la course entre un rapprochement et un changement de type engagés au
+même instant, que cette garde ne ferme pas seule.
+
