@@ -60545,3 +60545,20 @@ et une session expirée que le stockage rendrait en 400 ou 403 serait jugée dé
   grisé ; 6.8 dit ce que l'aperçu de la facture remisée imprime vraiment (quantité et prix, remise, motif, net).
 - Non joué : la publication d'un document (le faux n'imite pas le stockage), ce qui passe d'un espace à l'autre (réponse à
   une demande, note de frais approuvée), la lecture réelle des six PDF, le PDF de la 2035 de 2026.
+
+### 17/12/2026 — LES ESSAIS REJOUÉS EN PRODUCTION NE DÉPENDENT PAS DE « DÉMONSTRATION »
+
+(Un agent `architecte`, effort maximal ; une copie de `copie_semee_324`, rien en production.) Le point laissé ouvert le 16/12.
+`outils/leurre/banc.py` colle désormais `demonstration.sql` sur la copie de référence, comme le cabinet l'a collé, puis rejoue
+chaque essai (deux passes de plus par famille : M, le dossier collé ; MD, avec le détecteur d'écritures, qui classe
+DEMONSTRATION toute ligne au préfixe `de300000-0000-4000-`). Un essai n'est SÛR que si sa sortie avec le dossier égale celle
+sans lui et qu'il n'y écrit rien : 168 sur 168, aucun essai corrigé. Les « deux essais non sûrs » du 15/12 étaient ceux qui
+attendent une migration : `identifiantDuFichierEreporting`, sûr sur le modèle qui porte sa préparée (18 contrôles) ;
+`factureInternationale`, sûr sur l'état de la production, invérifiable avec e7a, qui se refuse à 324. Corrigé en chemin : le
+semis `jeu_de_depart.sql` réécrivait deux catégories communes à 606000 et 616000 (606100 et 616100 en production), ce qui
+empêchait le script de se coller ; il ne remplit plus que ce qui manque. Le semis de la réplique pose la nature commune au
+215400 ; sur une copie semée avant, le banc s'arrête en donnant la ligne à poser (`--sans-demonstration` l'en dispense).
+`essaisEnProduction.test.ts` garde le préfixe, les sept catégories communes que le script exige et l'accord des semis.
+Limites : le détecteur ne classe qu'une ligne portant l'identifiant ou le préfixe ; la normalisation efface un écart qui ne
+tiendrait qu'à un identifiant aléatoire ou à un instant ; le leurre et le dossier ne sont jamais joués ensemble ; la colonne
+« en faute » du banc lit 0 pour six essais à une seule colonne (le jugement compare les sorties, pas elle).
