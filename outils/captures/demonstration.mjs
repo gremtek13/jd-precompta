@@ -17,11 +17,14 @@
 //
 // La lecture des six PDF est fictive (levier `banc-lectures-demonstration`, posé ici : tiers, date et montants écrits en dur dans le
 // faux d'après leur contenu, fichiers reconnus à leur empreinte) ; elle ne prouve pas Textract.
-// Ce que le banc ne joue pas, et pourquoi : ce que le cabinet a écrit, vu depuis l'espace du
-// praticien (deux contextes, deux bancs) ; la publication d'un document (son fichier déposé au stockage, que le faux n'imite pas),
-// la réponse du praticien et la note de frais saisie au téléphone puis approuvée (sections 5.2 à 5.4 : un espace à l'autre).
+// Ce que le banc ne joue pas, et pourquoi : la réponse du praticien et la note de frais saisie au téléphone puis approuvée (sections
+// 5.2 à 5.4 : la base partagée y manque, le faux vit dans la mémoire de sa page).
 // Depuis le 17/12/2026 : la demande ouverte (5.1), l'écriture libre du blanchissage (6.5), la Révision (6.7) et les trois fonctions
-// de 6.8 (la remise, la part non déductible, la sortie d'un bien).
+// de 6.8 (la remise, la part non déductible, la sortie d'un bien) ; le PDF de la 2035 de 2026 ; la publication de la 2035 de 2025 (le
+// faux dépose le fichier au seau `documents-cabinet`, sous `banc-ecritures`) ; le passage d'un espace à l'autre : les deux pages ne
+// partagent rien, le script porte d'une à l'autre les lignes qu'une base partagée montrerait (`window.__tableDuBanc`,
+// `window.__ajoutsAuBanc`, fauxSupabase.ts) — l'accès du praticien au cabinet, le document et la demande au praticien, son ouverture
+// au cabinet.
 import { chromium } from 'playwright-core'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -576,6 +579,29 @@ const ETAPES = [
       if (rendu.status !== 0) etatDuRendu.push(`pdftoppm n’a pas rendu le PDF (${rendu.error?.message ?? rendu.stderr})`)
     },
   },
+  {
+    // DEROULE.md 6.6 et partie 3.3 : « Remplir le formulaire officiel » sur 2026 (le formulaire 2035-A/B, non la 2035-SD). Le millésime qui
+    // déclarera 2026 n'est pas livré : l'avertissement se lit à l'écran AVANT le clic et sur le PDF lui-même (`mentionDuPdf`).
+    nom: '6.6-formulaire-2035-2026', chemin: dossier('cloture'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const bouton = page.locator('.main').getByRole('button', { name: /Remplir le formulaire officiel|Régénérer le formulaire/ }).first()
+      await bouton.waitFor({ timeout: 15000 })
+      await bouton.scrollIntoViewIfNeeded()
+      const [, annonce] = ditLeDeroule(/(l'avertissement le dit à l'écran et sur le papier)/)
+      const avertissement = page.locator('.main').getByText(/Le formulaire 2035 des revenus 2026 \(millésime 2027\)/).first()
+      await avertissement.waitFor({ timeout: 10000 })
+      if (!/rempli sur le millésime 2026, sous l.en-tête « REVENUS 2025 »/.test(aplatir(await avertissement.innerText()))) throw new Error(`l’avertissement du millésime ne dit pas le modèle servi (le déroulé : « ${annonce} »)`)
+      const [telechargement] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), bouton.click()])
+      const pdf = `${SORTIE}6.6-2035-2026.pdf`
+      await telechargement.saveAs(pdf)
+      const texte = spawnSync('pdftotext', ['-layout', pdf, '-'], { encoding: 'utf8' })
+      if (texte.status !== 0) etatDuRendu.push(`pdftotext n’a pas lu la 2035 de 2026 (${texte.error?.message ?? texte.stderr})`)
+      else if (!/ATTENTION - exercice 2026 rempli sur le formulaire mill/.test(texte.stdout.replace(/\s+/g, ' '))) etatDuRendu.push('le PDF de la 2035 de 2026 ne porte pas la mention du millésime que l’écran annonce')
+      const rendu = spawnSync('pdftoppm', ['-png', '-r', '80', '-f', '1', '-l', '1', pdf, `${SORTIE}6.6-2035-2026-page`])
+      if (rendu.status !== 0) etatDuRendu.push(`pdftoppm n’a pas rendu la 2035 de 2026 (${rendu.error?.message ?? rendu.stderr})`)
+    },
+  },
   // ── 5, 6.5, 6.7 et 6.8, joués depuis le 17/12/2026 ──────────────────────────────────────────────────────────────────
   {
     // DEROULE.md 5.1 : une demande ouverte au client (sans e-mail). La publication d'un document (son fichier déposé) n'est pas jouée.
@@ -710,6 +736,80 @@ const ETAPES = [
     },
     cadre: (page) => page.getByRole('dialog').last(),
     fermer: async (page) => { await page.keyboard.press('Escape') },
+  },
+  // ── Le passage d'un espace à l'autre, joué depuis le 17/12/2026 ───────────────────────────────────────────────────────
+  // DEROULE.md 5.1 et 5.2 : le cabinet publie la 2035 de 2025 et ouvre une demande, le praticien les lit sur son téléphone, ouvre le
+  // document, et le cabinet voit l'ouverture. Le faux vit dans la mémoire de SA page (deux espaces, deux pages) : le script porte
+  // d'une page à l'autre les lignes qu'une base partagée montrerait (`__tableDuBanc`, `__ajoutsAuBanc`, fauxSupabase.ts), jamais autre chose.
+  {
+    nom: '5.1-documents-administratifs-publier-la-2035-de-2025', chemin: dossier('cloture'), ecrit: ['upload documents-cabinet', 'rpc publier_document_du_cabinet'],
+    jouer: async (page) => {
+      // L'accès du praticien, que DEROULE.md fait créer la veille : le cabinet le lit (la confirmation nomme qui lira le document).
+      const praticien = (await pageDe(PRATICIEN)).page
+      const acces = await praticien.evaluate(() => window.__tableDuBanc('memberships'))
+      await page.evaluate((lignes) => window.__ajoutsAuBanc('memberships', lignes), acces)
+      // Le PDF « préparé la veille » : la 2035 de 2025, téléchargée de la Clôture.
+      await exercice(page, 2025)
+      const telecharger = page.locator('.main').getByRole('button', { name: /Remplir le formulaire officiel|Régénérer le formulaire/ }).first()
+      await telecharger.waitFor({ timeout: 15000 })
+      const [dl] = await Promise.all([page.waitForEvent('download', { timeout: 30000 }), telecharger.click()])
+      const pdf = `${SORTIE}5.1-la-2035-de-2025.pdf`
+      await dl.saveAs(pdf)
+      await aller(page, dossier('documents'))
+      await attendre(page, 'Documents mis à disposition')
+      const section = page.locator('section[aria-labelledby="documents-mis-a-disposition-titre"]')
+      await section.getByLabel(/^Titre/).fill('La 2035 de 2025')
+      await section.locator('label', { hasText: /^Nature/ }).locator('select').selectOption({ label: 'La 2035' })
+      await section.getByLabel(/^Exercice/).fill('2025')
+      await section.locator('input[type=file]').setInputFiles(pdf)
+      const publier = section.getByRole('button', { name: 'Publier le document', exact: true })
+      await page.waitForFunction(() => ![...document.querySelectorAll('button')].some((b) => b.textContent === 'Publier le document' && b.disabled), null, { timeout: 10000 })
+      await publier.click()
+      const fenetre = page.getByRole('alertdialog')
+      await fenetre.getByText(/Le liront, dans leur espace\s*:\s*client@exemple\.fr/).waitFor({ timeout: 10000 })
+      await doubleClic(fenetre.getByRole('button', { name: 'Déposer et publier', exact: true }))
+      await section.getByText(/Le document\s+«\s+La 2035 de 2025\s+»\s+est publié/).waitFor({ timeout: 10000 })
+      await section.getByRole('cell', { name: /La 2035 de 2025/ }).first().waitFor({ timeout: 10000 })
+      if ((await section.locator('tbody tr', { hasText: 'La 2035 de 2025' }).count()) !== 1) throw new Error('le document publié n’est pas une ligne, une seule')
+    },
+  },
+  {
+    // DEROULE.md 5.2 : sur le téléphone, « Mes documents » (le PDF publié, ouvert d'un geste) puis « Mes demandes ».
+    nom: '5.2-praticien-mes-documents-et-mes-demandes', client: true, chemin: null,
+    jouer: async (page) => {
+      const cabinet = (await pageDe(CABINET)).page
+      for (const table of ['documents_cabinet', 'demandes_cabinet']) {
+        const lignes = await cabinet.evaluate((t) => window.__tableDuBanc(t), table)
+        await page.evaluate(([t, l]) => window.__ajoutsAuBanc(t, l), [table, lignes.filter((l) => l.dossier_id === D)])
+      }
+      await aller(page, '#/mes-documents')
+      const carte = page.locator('.main li', { hasText: 'La 2035 de 2025' }).first()
+      await carte.waitFor({ timeout: 15000 })
+      if (/première ouverture/.test(await carte.innerText())) throw new Error('le document se dit déjà ouvert avant son premier clic')
+      const ouverture = page.context().waitForEvent('page', { timeout: 10000 }).catch(() => null)
+      await carte.getByRole('button', { name: 'Ouvrir', exact: true }).click()
+      await (await ouverture)?.close().catch(() => {})
+      await carte.getByText(/première ouverture/).waitFor({ timeout: 10000 })
+      await page.locator('.main').screenshot({ path: `${SORTIE}5.2-mes-documents-du-praticien.png` })
+      await aller(page, '#/mes-demandes')
+      await attendre(page, 'Relevé de décembre')
+    },
+  },
+  {
+    // Le retour : l'ouverture du praticien, que « Ouvert par » dit au cabinet (la preuve de la mise à disposition).
+    nom: '5.2-documents-administratifs-ouvert-par-le-praticien', chemin: null,
+    jouer: async (page) => {
+      const praticien = (await pageDe(PRATICIEN)).page
+      const lectures = await praticien.evaluate(() => window.__tableDuBanc('lectures_documents'))
+      if (lectures.length === 0) throw new Error('le praticien n’a daté aucune ouverture')
+      await page.evaluate((l) => window.__ajoutsAuBanc('lectures_documents', l), lectures)
+      // L'onglet ne relit qu'à son montage : un autre onglet d'abord, puis celui des documents.
+      await aller(page, dossier('checklist'))
+      await aller(page, dossier('documents'))
+      const ligne = page.locator('.main tbody tr', { hasText: 'La 2035 de 2025' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      await ligne.getByText(/client@exemple\.fr le /).waitFor({ timeout: 10000 })
+    },
   },
 ]
 

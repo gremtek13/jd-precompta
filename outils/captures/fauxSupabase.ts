@@ -3491,6 +3491,20 @@ const refuseeParLeBanc = (cible: string): boolean => ecrituresTenues()
 type EcritureDuBanc = { genre: string; table: string; lignes: number; filtresNonTenus: string[] }
 const JOURNAL_DES_ECRITURES: EcritureDuBanc[] = []
 if (typeof window !== 'undefined') (window as unknown as { __ecrituresDuBanc: EcritureDuBanc[] }).__ecrituresDuBanc = JOURNAL_DES_ECRITURES
+// LE PASSAGE D'UN ESPACE À L'AUTRE (démonstration, 17/12/2026) : le faux vit dans la mémoire de SA page, et le cabinet et le praticien
+// sont deux pages. Deux fonctions de la page, que seul `outils/captures/demonstration.mjs` appelle, portent d'une page à l'autre ce
+// qu'une base partagée montrerait : `__tableDuBanc` lit une table telle que la page la tient, `__ajoutsAuBanc` y verse des lignes (les
+// identifiants déjà là sont remplacés) ; un document du cabinet verse aussi son fichier au seau, que l'autre page ouvre. Aucune route,
+// aucun levier : une page qui n'en appelle aucune est celle d'hier, à l'octet près.
+if (typeof window !== 'undefined') {
+  const passerelle = window as unknown as { __tableDuBanc: (t: string) => Ligne[]; __ajoutsAuBanc: (t: string, lignes: Ligne[]) => void }
+  passerelle.__tableDuBanc = (table) => (TABLES[table] ?? []).map((l) => ({ ...l }))
+  passerelle.__ajoutsAuBanc = (table, lignes) => {
+    const ids = new Set(lignes.map((l) => l.id))
+    TABLES[table] = [...(TABLES[table] ?? []).filter((l) => !ids.has(l.id)), ...lignes]
+    if (table === 'documents_cabinet') for (const l of lignes) SEAU_DOCUMENTS.set(String(l.chemin), new Blob(['%PDF-1.4'], { type: 'application/pdf' }))
+  }
+}
 // L'identifiant d'une ligne neuve, comme la base le tire (`gen_random_uuid`) : la page du banc est servie sur 127.0.0.1, contexte sûr.
 const idDuBanc = (): string => crypto.randomUUID()
 // Ce que la base poserait sur une ligne neuve, imité au plus près sans la connaître : la forme d'une ligne déjà servie de la table.
@@ -3719,6 +3733,29 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
         attendu: args.p_attendu, auteur: session.user.id, ouverte_le: new Date().toISOString(), close_par: null, close_le: null, motif_de_cloture: null,
       }]
       data = id
+      break
+    }
+    // « Publier le document » (B2, `publier_document_du_cabinet`) : le document publié par le compte du banc, que la liste relue montre ;
+    // `marquer_document_lu` : la première ouverture du lecteur, datée une fois (la démonstration, DEROULE.md 5.1 et 5.2).
+    case 'publier_document_du_cabinet': {
+      const document = ligneNeuve('documents_cabinet', {
+        id: args.p_document_id, dossier_id: args.p_dossier_id, titre: args.p_titre, nature: args.p_nature, exercice: args.p_exercice ?? null,
+        chemin: args.p_chemin, nom_fichier: args.p_nom_fichier, sha256: null, taille: null, type_mime: 'application/pdf', publie_par: session.user.id, publie_le: new Date().toISOString(),
+        retire_par: null, retire_le: null,
+      })
+      TABLES.documents_cabinet = [...(TABLES.documents_cabinet ?? []), document]
+      data = document
+      break
+    }
+    case 'marquer_document_lu': {
+      const document = (TABLES.documents_cabinet ?? []).find((d) => d.id === args.p_document_id)
+      if (!document) return null
+      if (!(TABLES.lectures_documents ?? []).some((l) => l.document_id === document.id && l.lecteur === session.user.id)) {
+        TABLES.lectures_documents = [...(TABLES.lectures_documents ?? []), ligneNeuve('lectures_documents', {
+          dossier_id: document.dossier_id, document_id: document.id, lecteur: session.user.id, lu_le: new Date().toISOString(),
+        })]
+      }
+      data = null
       break
     }
     // Le mode de règlement, posé mouvement par mouvement, rendu comme la fonction le rend.
@@ -4653,6 +4690,8 @@ function nonServi(quoi: string): void {
 // AAAA-MM-JJ, « BANC-TTC: », « BANC-TVA: », « BANC-SENS: vente »), jamais un vrai document ; un fichier sans balise rend une lecture
 // ratée (une erreur), comme Textract sur une page illisible. Le banc n'est pas Textract : ce mode juge l'écran du dépôt.
 const SEAU_PIECES = new Map<string, Blob>()
+// Le seau `documents-cabinet` : un document que le cabinet publie sous `banc-ecritures` y dépose son fichier, que la page ouvre (la démonstration, 5.1).
+const SEAU_DOCUMENTS = new Map<string, Blob>()
 // LES SIX FACTURES DE LA DÉMONSTRATION, SOUS LE LEVIER `banc-lectures-demonstration` (04/12/2026) : les PDF de
 // outils/demonstration/fichiers/ ne portent aucune balise `BANC-…`, donc la lecture fictive ci-dessous les refuse. Sous ce levier
 // (`1`), un fichier reconnu à son empreinte SHA-256 rend la lecture que son contenu dit (tiers, date, montants lus dans le PDF,
@@ -4844,6 +4883,7 @@ export const supabase = {
       getPublicUrl: () => ({ data: { publicUrl: LOGO_DU_BANC ?? '' } }),
       createSignedUrl: (chemin: string) => {
         if (seau === 'pieces' && chemin.startsWith('d1/documents/') && chemin.endsWith('.png')) return Promise.resolve({ data: { signedUrl: APERCU_DU_BANC }, error: null })
+        if (seau === 'documents-cabinet' && SEAU_DOCUMENTS.has(chemin)) return Promise.resolve({ data: { signedUrl: APERCU_DU_BANC }, error: null })
         // Une pièce déposée au banc (sous le levier) : son aperçu est l'image fictive du banc.
         if (seau === 'pieces' && SEAU_PIECES.has(chemin)) return Promise.resolve({ data: { signedUrl: APERCU_DU_BANC }, error: null })
         nonServi(`stockage ${seau} : url signée`)
@@ -4870,6 +4910,12 @@ export const supabase = {
           if (SEAU_PIECES.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
           SEAU_PIECES.set(chemin, corps)
           JOURNAL_DES_ECRITURES.push({ genre: 'upload', table: 'pieces', lignes: 1, filtresNonTenus: [] })
+          return Promise.resolve({ data: { path: chemin }, error: null })
+        }
+        if (seau === 'documents-cabinet' && ecrituresTenues()) {
+          if (SEAU_DOCUMENTS.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
+          SEAU_DOCUMENTS.set(chemin, corps)
+          JOURNAL_DES_ECRITURES.push({ genre: 'upload', table: 'documents-cabinet', lignes: 1, filtresNonTenus: [] })
           return Promise.resolve({ data: { path: chemin }, error: null })
         }
         if (seau !== 'ventes') {
