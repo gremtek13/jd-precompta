@@ -60592,3 +60592,25 @@ par pièce (SANSCONTRE2-Q1 (A)) : une pièce déjà « à régénérer » en est
 partie, devant l'exemplaire d'une facture source, ce que la génération retient et dit déjà (banque inconnue, part personnelle,
 note de l'exploitant), un mouvement figé et ce qui précède l'ouverture. Sans exercice : `exerciceDesPoints.test.ts` le réserve
 aux points qui mènent à Pièces ou à Banque. L'empreinte de la Vue d'ensemble du banc de charge relevée pour ce seul point.
+
+### 17/12/2026 — REL-BQ1 : LA COUVERTURE D'UN MOIS RELUE À LA LECTURE, EN MODULE, DERRIÈRE SON DRAPEAU BAISSÉ
+
+(Un agent `architecte`, effort maximal ; une relecture adverse par un second, qui a fait reprendre le lot.) Réponses du cabinet
+du 14/12/2026 : REL-BQ1 (A), REL-BQ1-Q1 (A), REL-BQ1-Q2 (A). `lib/couvertureRelue.ts`, pur : un relevé contrôlé ne couvre sa
+période que si la somme en centimes entiers des mouvements de son compte sur cette période égale encore celle mesurée à
+l'import ; sinon il ne couvre rien, et le mois se dit « non couvert » ou « en partie », jamais 0. Le solde d'ouverture d'un
+relevé est du matin ou de la veille au soir : la convention se lit UNE fois, au chaînage des soldes (le précédent, sinon le
+suivant, sinon l'accord de tous les chaînages du compte), jamais à la somme qui tombe juste ; sans chaînage qui tranche, le
+relevé ne couvre rien. Une somme, un solde ou un montant non lu est une lecture ratée, jamais « non couvert ». Branché chez
+« Mon année » et « Comparer les années », l'alerte du chiffre d'affaires, l'avis du micro-BNC et l'export par période, derrière
+`COUVERTURE_RELUE_PREVUE` BAISSÉ : baissé, chaque lecteur rend l'expression et demande les colonnes d'hier, à l'octet.
+- La relecture adverse a trouvé, dans la première écriture : la seconde lecture « veille au soir » choisie parce que sa somme
+  tombait juste (un loyer de 800 € réinséré décalé d'un jour laissait janvier « couvert », compté deux fois) ; aucun remède ni
+  aucun mot au cabinet pour un relevé qui ne tient plus (un réimport n'insère rien et ne remplace pas le contrôle) ; deux
+  lectures dont aucun test ne gardait les colonnes. Les trois sont corrigés ou, pour le remède, posés au cabinet.
+- Le drapeau ne se lève pas : drapeau levé, un relevé SEUL sur son compte ne couvrirait rien (le premier mois d'un dossier neuf),
+  et « reste à envoyer » (`couverture_du_releve`, en base) contredirait « Mon année ». REL-BQ1-Q3 (garder la convention au
+  contrôle dès l'import), Q4 (où dire qu'un relevé ne tient plus, et le réparer), Q5 (lever avec la migration) posées.
+- Mesuré en production, lu seul, le 17/12 : les 44 contrôles cohérents tiennent tous au matin (23 pour « Démonstration »).
+- Non fait : la migration de REL-BQ1-Q2 (elle redira le chaînage, ou lira la convention gardée, selon Q3), l'attention et le
+  geste de réparation. Limite : un mouvement déplacé dans la période ou deux changements qui se compensent ne se voient pas.
