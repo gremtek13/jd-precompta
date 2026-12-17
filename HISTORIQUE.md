@@ -60625,3 +60625,15 @@ repoussait « Fermer » de 29 px hors de la fenêtre ; le pied des deux fenêtre
 `debordements.mjs` rend 0 à 390, 720, 1024, 1280 et 1440 px (363 boutons sondés dans 79 fenêtres, 5 visites sous drapeau baissé),
 `fenetres.mjs` 0 faute sur les deux fenêtres du rejeu aux cinq largeurs.
 
+### 17/12/2026 — LA DÉMONSTRATION AU BANC : LA PUBLICATION D'UN DOCUMENT, LE PASSAGE D'UN ESPACE À L'AUTRE, LE PDF DE LA 2035 DE 2026
+
+Trois parcours du déroulé n'avaient jamais été joués. `demonstration.mjs` passe de 43 à 47 étapes : le PDF de la 2035 de 2026 (le clic
+« Remplir le formulaire officiel », l'avertissement de millésime lu à l'écran puis dans le PDF par `pdftotext`) ; la publication de la
+2035 de 2025 (le fichier déposé au seau `documents-cabinet`, la confirmation qui nomme le lecteur, la ligne publiée unique) ; le passage
+d'un espace à l'autre (le praticien lit le document et la demande, ouvre le document, le cabinet relit « Ouvert par »). Le faux imite
+`publier_document_du_cabinet` et `marquer_document_lu` ; deux pages ne partageant rien, le script seul porte de l'une à l'autre les lignes
+qu'une base partagée montrerait (`window.__tableDuBanc`, `window.__ajoutsAuBanc`, hors de `src/`). Rejoué : cabinet 47 étapes, 0 faute à
+1 440 et à 390 px ; praticien 21 étapes, 0 faute. Restent non joués : la réponse du praticien à une demande, la note de frais saisie puis
+approuvée (5.3, 5.4), la lecture réelle des six PDF, les cases AK et DA lues dans le PDF de 2026. Relevé, pas corrigé : le titre de la
+fenêtre de publication peut laisser le guillemet fermant seul en début de ligne.
+
