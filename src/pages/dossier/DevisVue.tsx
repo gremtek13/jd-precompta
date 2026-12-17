@@ -463,7 +463,9 @@ export default function DevisVue(props: Props) {
                       {/* Un numéro (« D2026-0002 ») ne se coupe pas à son trait d'union : la colonne des boutons l'étroitait à deux lignes. */}
                       <td data-libelle="Numéro">{d.numero ? <span className="numero-entier">{d.numero}</span> : 'Brouillon'}</td>
                       <td data-libelle="Date">{formatDate(d.date_emission)}</td>
-                      <td data-libelle="Client"><div className="nom-fichier">{d.tiers_nom}</div></td>
+                      {/* Le nom d'un client se coupe entre ses mots : `.nom-fichier` (`anywhere`) le coupait au milieu d'un mot, « Imagina|ire »
+                          à 1 280 px (démonstration rejouée, 17/12/2026) ; `break-word` ne coupe qu'un mot plus large que la case. */}
+                      <td data-libelle="Client" style={{ overflowWrap: 'break-word' }}>{d.tiers_nom}</td>
                       <td data-libelle="Montant TTC">{formatMoney(d.montant_ttc)}</td>
                       <td data-libelle="État">
                         <span className={`badge badge-une-ligne ${CLASSE_ETAT[etat]}`}>{LIBELLES_ETAT_DEVIS[etat]}</span>

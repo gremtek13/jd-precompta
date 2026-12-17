@@ -1,7 +1,7 @@
 // L'ESPACE DU PRATICIEN DE LA DÉMONSTRATION, AU TÉLÉPHONE (04/12/2026) — outils/demonstration/DEROULE-CLIENT.md étape par étape, à
 // 390 px, sur le dossier « Démonstration » tel que `demonstration.sql` l'écrit, vu par l'accès client de démonstration : les six
-// cases que DEROULE.md coche la veille (« Dossier », « Ventes », « Banque », « Documents », « Achats », « Notes de frais »), et « Caisse » en plus
-// (levier `banc-demonstration-cases`, demonstrationDuBanc.ts ; DEMOCLI-Q1 : la case n'est pas dans l'accès que DEROULE.md crée).
+// cases que DEROULE.md coche la veille (« Dossier », « Ventes », « Banque », « Documents », « Achats », « Notes de frais » et « Caisse », celle-ci
+// par le levier `banc-demonstration-cases`, demonstrationDuBanc.ts ; DEMOCLI-Q1 (A), 07/12/2026 : la case et la nature des recettes la veille).
 // Le banc du cabinet (demonstration.mjs) joue déjà quelques écrans du praticien ; celui-ci les joue TOUS, au téléphone seul, et ne
 // fait que lire : aucun geste n'écrit.
 //

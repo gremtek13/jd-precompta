@@ -3710,6 +3710,17 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
         ? { ...j, retire_le: new Date().toISOString(), retire_par: session.user.id } : j))
       data = null
       break
+    // « Ouvrir la demande » (B2, `ouvrir_demande`) : la demande ouverte par le compte du banc, que la liste relue montre (la
+    // démonstration, DEROULE.md 5.1, 17/12/2026 : sans cet effet, le message disait la demande ouverte et la liste restait vide).
+    case 'ouvrir_demande': {
+      const id = `dm-banc-${(TABLES.demandes_cabinet ?? []).length + 1}`
+      TABLES.demandes_cabinet = [...(TABLES.demandes_cabinet ?? []), {
+        id, dossier_id: args.p_dossier_id, objet: args.p_objet, detail: args.p_detail ?? null, echeance: args.p_echeance ?? null,
+        attendu: args.p_attendu, auteur: session.user.id, ouverte_le: new Date().toISOString(), close_par: null, close_le: null, motif_de_cloture: null,
+      }]
+      data = id
+      break
+    }
     // Le mode de règlement, posé mouvement par mouvement, rendu comme la fonction le rend.
     case 'poser_modes_de_reglement': {
       const lignes = (args.p_lignes ?? []) as string[]
@@ -4583,6 +4594,17 @@ function ventesDeLaSimulationDeLaDemonstration(dossierId: string, annee: number)
   return { par_mois: parMois, sources: [...ids].sort() }
 }
 
+// `achats_regles_par_le_releve` : un tableau d'identifiants de pièces, la forme que `achatsReglesDeLaReponse` exige (des UUID ; les
+// identifiants courts des dossiers du banc, « p3 », n'en sont pas et ne se rendent pas : la liste reste lisible).
+const UUID_DU_BANC = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+function achatsReglesDuBanc(dossierId: string): string[] {
+  const achats = new Set((TABLES.pieces ?? []).filter((p) => p.dossier_id === dossierId && p.type_piece === 'achat').map((p) => String(p.id)))
+  const reglees = (TABLES.lignes_bancaires ?? [])
+    .filter((l) => l.dossier_id === dossierId && l.statut === 'rapprochee' && l.piece_id != null && achats.has(String(l.piece_id)))
+    .map((l) => String(l.piece_id))
+  return [...new Set(reglees)].filter((id) => UUID_DU_BANC.test(id))
+}
+
 // `plafonds_de_l_assistant` (OPT1-Q3, migration `plafonds_hors_du_client`, en production depuis le 20/11/2026), que l'écran des
 // cabinets du super-administrateur lit : les rôles de l'API ne lisent plus les deux plafonds dans `cabinets`. Une ligne par
 // cabinet du banc, aucun plafond posé ; une requête qui se pagine et annonce son compte, comme une fonction qui rend une table.
@@ -4700,6 +4722,11 @@ function rpcServie(nom: string, args?: { p_dossier_id?: string } & Ligne): unkno
       // cabinet a déposées pour ses honoraires » à chaque visite (vu au parcours du MVP, 28/11/2026).
       : nom === 'honoraires_deposes_au_dossier'
         ? Promise.resolve({ data: [], error: null, count: 0 })
+      // `achats_regles_par_le_releve` (ACHREG-Q2 (B), 303), que « Mes achats » lit : sans réponse, l'écran du praticien disait « Ce que
+      // ton relevé a réglé n'a pas pu être lu » à chaque visite (démonstration rejouée, 17/12/2026). L'effet seul, comme la base le rend :
+      // les pièces d'achat du dossier qu'un mouvement rapproché du relevé cite ; les parts des virements groupés ne sont pas jouées.
+      : nom === 'achats_regles_par_le_releve'
+        ? Promise.resolve({ data: achatsReglesDuBanc(String(args?.p_dossier_id)), error: null })
       // `ventes_facturees_de_la_simulation` (VF8e), que « Ma simulation » lit pour toute société : un dossier qui n'a pas basculé
       // n'en a aucune, et la fonction le rend ainsi (« Un dossier qui n'a pas basculé : rien », migration
       // `simulation_des_ventes_facturees`). Sans cette réponse, la simulation de l'atelier (d7) disait ses factures « pas affichées

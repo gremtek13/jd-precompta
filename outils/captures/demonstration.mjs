@@ -18,7 +18,10 @@
 // La lecture des six PDF est fictive (levier `banc-lectures-demonstration`, posé ici : tiers, date et montants écrits en dur dans le
 // faux d'après leur contenu, fichiers reconnus à leur empreinte) ; elle ne prouve pas Textract.
 // Ce que le banc ne joue pas, et pourquoi : ce que le cabinet a écrit, vu depuis l'espace du
-// praticien (deux contextes, deux bancs).
+// praticien (deux contextes, deux bancs) ; la publication d'un document (son fichier déposé au stockage, que le faux n'imite pas),
+// la réponse du praticien et la note de frais saisie au téléphone puis approuvée (sections 5.2 à 5.4 : un espace à l'autre).
+// Depuis le 17/12/2026 : la demande ouverte (5.1), l'écriture libre du blanchissage (6.5), la Révision (6.7) et les trois fonctions
+// de 6.8 (la remise, la part non déductible, la sortie d'un bien).
 import { chromium } from 'playwright-core'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -438,6 +441,11 @@ const ETAPES = [
       ]) {
         if (!re.test(texte)) throw new Error(`l’estimation de 2026 ne montre pas ${nom} que le déroulé annonce (${re})`)
       }
+      // La concordance (3.3) : la sortie de la table dite à part, et l'écart voulu de la dotation de « Appareil fictif ».
+      const [, sortie] = ditLeDeroule(/« (Mise au rebut — Table fictive reprise \(15\/10\/2026\) : -328,83 €) »/)
+      if (!texte.includes(sortie)) throw new Error(`la concordance ne dit pas « ${sortie} »`)
+      const [, dotation] = ditLeDeroule(/la dotation de « Appareil fictif » \(([\d ,]+) €, « sans écriture »/)
+      if (!new RegExp(`Dotation : Appareil fictif -${montantLu(dotation)} €`).test(texte)) throw new Error(`la concordance ne dit pas l’écart de la dotation de « Appareil fictif » (${dotation} €)`)
     },
   },
   // ── 6. Ce qui est neuf depuis décembre (DEROULE.md, section 6) ─────────────────────────────────────────────────────
@@ -544,7 +552,11 @@ const ETAPES = [
       await ligne.getByRole('button', { name: 'Aperçu', exact: true }).click()
       const fenetre = page.getByRole('dialog').last()
       await fenetre.getByText('Atelier Bois Imaginaire SARL').first().waitFor({ timeout: 15000 })
-      if (!/FACTURE/.test(await fenetre.innerText())) throw new Error('l’aperçu ouvert n’est pas celui de la facture M2026-0048')
+      const texte = aplatir(await fenetre.innerText())
+      if (!/FACTURE/.test(texte)) throw new Error('l’aperçu ouvert n’est pas celui de la facture M2026-0048')
+      // DEROULE.md 2.1 (« à montrer ») : la mention du mandat sous l'identité de l'émetteur, et l'indemnité de 40 € une seule fois.
+      if (!/Facture établie par .+ au nom et pour le compte de Camille Démonstration EI/.test(texte)) throw new Error('l’aperçu de M2026-0048 ne porte pas la mention du mandat de facturation')
+      if ((texte.match(/40 €/g) ?? []).length !== 1) throw new Error(`l’aperçu de M2026-0048 dit ${(texte.match(/40 €/g) ?? []).length} fois l’indemnité de 40 €`)
     },
     cadre: (page) => page.getByRole('dialog').last(),
     fermer: async (page) => { await page.keyboard.press('Escape') },
@@ -562,6 +574,103 @@ const ETAPES = [
       // L'aperçu du PDF, ses deux premières pages en PNG (pdftoppm, de poppler), à côté des captures.
       const rendu = spawnSync('pdftoppm', ['-png', '-r', '110', '-f', '1', '-l', '2', pdf, `${SORTIE}6.6-2035-sd-2026-page`])
       if (rendu.status !== 0) etatDuRendu.push(`pdftoppm n’a pas rendu le PDF (${rendu.error?.message ?? rendu.stderr})`)
+    },
+  },
+  // ── 5, 6.5, 6.7 et 6.8, joués depuis le 17/12/2026 ──────────────────────────────────────────────────────────────────
+  {
+    // DEROULE.md 5.1 : une demande ouverte au client (sans e-mail). La publication d'un document (son fichier déposé) n'est pas jouée.
+    nom: '5.1-documents-administratifs-demande', chemin: dossier('documents'), ecrit: ['rpc ouvrir_demande'],
+    jouer: async (page) => {
+      await attendre(page, 'Documents mis à disposition')
+      await page.locator('.main').getByRole('button', { name: 'Publier le document', exact: true }).first().waitFor({ timeout: 10000 })
+      const section = page.locator('section[aria-labelledby="demandes-au-client-titre"]')
+      await section.getByLabel(/^Objet/).fill('Relevé de décembre')
+      await doubleClic(section.getByRole('button', { name: 'Ouvrir la demande', exact: true }))
+      await section.getByText(/La demande « Relevé de décembre » est ouverte/).first().waitFor({ timeout: 10000 })
+      await section.getByRole('listitem', { name: 'Demande « Relevé de décembre »' }).waitFor({ timeout: 10000 })
+      await section.getByRole('listitem', { name: 'Demande « Relevé de décembre »' }).scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    // DEROULE.md 6.5 : le blanchissage évalué remplit l'écriture libre ; le compte de la charge reste à saisir, puis elle se passe.
+    nom: '6.5-ecriture-libre-blanchissage', chemin: dossier('ecritures'), ecritQuelqueChose: true,
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const section = page.locator('.card', { has: page.getByRole('heading', { name: 'Écritures de l’expert-comptable' }) })
+      await section.getByRole('button', { name: 'Évaluer le blanchissage à domicile', exact: true }).click()
+      await section.getByLabel(/^Source du tarif/).fill('Blanchisserie fictive du quartier, tarif relevé le 05/01/2027')
+      await section.getByLabel('Article', { exact: true }).fill('Blouses')
+      await section.getByLabel('Pièces par semaine', { exact: true }).fill('5')
+      await section.getByLabel('Semaines d’exercice', { exact: true }).fill('46')
+      await section.getByLabel('Prix d’une pièce (€)', { exact: true }).fill('1,50')
+      await section.getByRole('button', { name: 'Proposer l’écriture libre', exact: true }).click()
+      await section.getByText(/Débit 345,00\s€ — crédit 345,00\s€ : équilibrée\./).waitFor({ timeout: 10000 })
+      const [, compte] = ditLeDeroule(/le compte de la charge reste à saisir \(par exemple (\d{6})/)
+      await section.getByRole('group', { name: 'Ligne 1' }).getByLabel('Compte', { exact: true }).fill(compte)
+      await page.screenshot({ path: `${SORTIE}6.5-proposee.png` })
+      await doubleClic(section.getByRole('button', { name: 'Passer l’écriture', exact: true }))
+      await section.getByText('Écriture libre passée.').waitFor({ timeout: 10000 })
+      const numero = section.getByRole('cell', { name: /EL2026-0001$/ })
+      await numero.waitFor({ timeout: 10000 })
+      await numero.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    // DEROULE.md 6.7 : la révision de 2026, rien de revu ; le 512 a sa preuve, le relevé de décembre importé (1.4).
+    nom: '6.7-revision-2026', chemin: dossier('revision'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      await attendre(page, 'Révision des soldes de bilan au 31/12/2026')
+      const texte = aplatir(await page.locator('.main').innerText())
+      if (/aucun relevé qui boucle ne donne le solde au 31\/12\/2026/.test(texte)) throw new Error('la preuve du 512000 ne trouve pas le relevé de décembre importé en 1.4')
+      await attendre(page, /Avant de valider l.exercice 2026/)
+    },
+  },
+  {
+    // DEROULE.md 6.8 : la remise d'une ligne, sur l'aperçu de M2026-0049.
+    nom: '6.8-remise-d-une-ligne', chemin: dossier('factures'),
+    jouer: async (page) => {
+      await page.locator('.main').getByRole('tab', { name: 'Factures', exact: true }).first().click()
+      const ligne = page.locator('tr', { hasText: 'M2026-0049' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      await ligne.scrollIntoViewIfNeeded()
+      await ligne.getByRole('button', { name: 'Aperçu', exact: true }).click()
+      const fenetre = page.getByRole('dialog').last()
+      await fenetre.getByText('Atelier Bois Imaginaire SARL').first().waitFor({ timeout: 15000 })
+      const texte = aplatir(await fenetre.innerText())
+      const [, remise, motif, net] = ditLeDeroule(/\*\*remise ([\d,]+) €\*\*, motif « ([^»]+) », figés à la validation ; l'aperçu imprime [^*]+ le total \*\*([\d,]+) €\*\*/)
+      if (!texte.includes(`Remise (${motif.trim()}) : − ${remise} €`)) throw new Error(`l’aperçu de M2026-0049 ne dit pas la remise de ${remise} € et son motif`)
+      if (!new RegExp(`Total TTC ${net} €`).test(texte)) throw new Error(`l’aperçu de M2026-0049 ne dit pas le total de ${net} €`)
+    },
+    cadre: (page) => page.getByRole('dialog').last(),
+    fermer: async (page) => { await page.keyboard.press('Escape') },
+  },
+  {
+    // DEROULE.md 6.8 : la part non déductible de la facture d'Énergie Imaginaire du 06/02/2026, dans sa fiche.
+    nom: '6.8-part-non-deductible', chemin: dossier('pieces'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      await page.locator('.main tr', { hasText: 'Énergie Imaginaire' }).filter({ hasText: '06/02/2026' }).first().click()
+      const [, pourcent, deductible, personnel] = ditLeDeroule(/« Dépense à usage mixte », \*\*(\d+) %\*\* professionnels : \*\*([\d,]+) €\*\* déductibles, \*\*([\d,]+) €\*\* personnels/)
+      const phrase = `Dépense à usage mixte : ${personnel} € personnels, ${deductible} € déductibles`
+      await page.getByText(phrase).first().waitFor({ timeout: 15000 })
+      await page.getByText(`Part professionnelle : ${pourcent} %.`).first().waitFor({ timeout: 10000 })
+      await page.getByText(phrase).first().scrollIntoViewIfNeeded()
+    },
+    fermer: fermerLePanneau,
+  },
+  {
+    // DEROULE.md 6.8 : la table reprise, sortie le 15/10/2026, sa dotation de l'année arrêtée à la veille.
+    nom: '6.8-sortie-d-un-bien', chemin: dossier('immobilisations'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      const ligne = page.locator('.main tr', { hasText: 'Table fictive reprise' }).first()
+      await ligne.waitFor({ timeout: 15000 })
+      const [, dotation] = ditLeDeroule(/le complément de dotation\s+jusqu'à la veille \(681100, \*\*([\d ,]+) €\*\*\)/)
+      const texte = aplatir(await ligne.innerText())
+      if (!/Sorti le 15\/10\/2026/.test(texte)) throw new Error('la table reprise ne se dit pas sortie le 15/10/2026')
+      if (!texte.includes(`${dotation} €`)) throw new Error(`la dotation de 2026 de la table reprise n’est pas ${dotation} €`)
+      await ligne.scrollIntoViewIfNeeded()
     },
   },
   // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────

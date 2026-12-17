@@ -2504,6 +2504,9 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
           {/* Repliée en fiches sous 520 pixels de carte (08/10/2026) : sur téléphone, le mouvement apparié — sa date et son écart — était
               coupé au bord, et le libellé bancaire hors de vue ; c'est lui qui dit à quoi la pièce a été appariée. La carte a sa marge.
               Enveloppée sans être réindentée : la carte peut ne dire que ce qu'elle écarte (étape VF5a2). */}
+          {/* Le nom d'un fournisseur se coupe entre ses mots, jamais au milieu : seul un nom de fichier, un seul « mot », porte
+              `.nom-fichier`. Posée sur la cellule entière, la classe laissait le libellé bancaire, insécable, réduire la colonne
+              « Pièce » à 64 px à 1 024 px de large — « Médi|fourn|i », « Hygi|ène » (démonstration rejouée, 17/12/2026). */}
           {certainsAValider.length > 0 && (
           <div className="table-scroll tableau-adaptable" style={{ marginTop: 12 }}>
             <table className="table-empilable-etroite table-empilable-sans-jeu">
@@ -2519,7 +2522,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <tbody>
                 {certainsAValider.map((a) => (
                   <tr key={a.piece.id}>
-                    <td className="nom-fichier" data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
+                    <td data-libelle="Pièce">{a.piece.tiers ?? <span className="nom-fichier">{a.piece.nom_fichier}</span>}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(a.piece.montant_ttc ?? 0)}</td>
                     <td data-libelle="Date pièce">{formatDate(a.piece.date_piece!)}</td>
                     <td data-libelle="Mouvement">
@@ -2567,7 +2570,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <tbody>
                 {appariementsDouteux.map((a) => (
                   <tr key={`${a.piece.id}-${a.ligne.id}`}>
-                    <td className="nom-fichier" data-libelle="Pièce">{a.piece.tiers ?? a.piece.nom_fichier}</td>
+                    <td data-libelle="Pièce">{a.piece.tiers ?? <span className="nom-fichier">{a.piece.nom_fichier}</span>}</td>
                     <td data-libelle="Montant" style={{ textAlign: 'right', fontVariantNumeric: 'tabular-nums' }}>{formatMoney(a.piece.montant_ttc ?? 0)}</td>
                     <td data-libelle="Date pièce">{formatDate(a.piece.date_piece!)}</td>
                     {/* Le mouvement d'une paire que les ventes facturées réservent, ou qu'un de leurs candidats justifie peut-être

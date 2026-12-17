@@ -152,9 +152,12 @@ const sansMotsDuCabinet = (espace: 'cabinet' | 'client', texte: string) => {
 // ses mots d'hier avant l'empreinte — rien d'autre.
 // LA DÉMONSTRATION À 1 440 PX (04/12/2026) : un numéro de devis ou de facture ne se coupe plus à son trait d'union (`numero-entier`) ;
 // l'enveloppe retirée avant l'empreinte — rien d'autre.
+// LA DÉMONSTRATION REJOUÉE À 1 280 PX (17/12/2026) : le nom du client ne se coupe plus au milieu d'un mot (`break-word` sur la
+// cellule, au lieu de `.nom-fichier`) ; la forme d'hier rendue avant l'empreinte — rien d'autre.
 const empreinte = (html: string) => createHash('sha256')
   .update(html.replaceAll('Numéro, client ou montant…', 'Rechercher un numéro, un client, un montant…')
-    .replace(/<span class="numero-entier">([^<]*)<\/span>/g, '$1')).digest('hex')
+    .replace(/<span class="numero-entier">([^<]*)<\/span>/g, '$1')
+    .replace(/<td data-libelle="Client" style="overflow-wrap: break-word;">([^<]*)<\/td>/g, '<td data-libelle="Client"><div class="nom-fichier">$1</div></td>')).digest('hex')
 
 // L'empreinte du rendu de la vue, drapeau baissé, relevée sur le code d'AVANT l'étape P5b5a (commit 6c353ca) : la vue
 // d'hier, au caractère près.
@@ -167,6 +170,10 @@ describe.each(['cabinet', 'client'] as const)('Acomptes d’un devis — %s', (e
   it('le drapeau baissé : la vue d’hier au caractère près, aucune colonne neuve nommée, aucune ligne de facture lue', async () => {
     const { container, tableau } = await monter(espace)
     expect(empreinte(container.innerHTML)).toBe(RENDU_D_HIER[espace])
+    // Le nom d'un client se coupe entre ses mots, jamais au milieu (démonstration rejouée à 1 280 px, 17/12/2026).
+    const clients = tableau.querySelectorAll('td[data-libelle="Client"]')
+    expect(clients.length).toBeGreaterThan(0)
+    for (const c of clients) expect(c.querySelector('.nom-fichier')).toBeNull()
     expect(boutonsDe(ligneDe(tableau, 'D2026-0004'))).toEqual(['Aperçu', 'Transformer en facture'])
     expect(faux.lectures.map((l) => l.table)).not.toContain('facture_lignes')
     expect(faux.lectures.filter((l) => /\b(role|acompte|mode_comptable)\b/.test(l.colonnes))).toEqual([])
