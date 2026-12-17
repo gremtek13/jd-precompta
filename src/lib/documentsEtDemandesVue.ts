@@ -106,9 +106,13 @@ export function motifDit(motif: string | null): string {
   return motif !== null && motif in MOTIFS_DE_CLOTURE ? MOTIFS_DE_CLOTURE[motif as keyof typeof MOTIFS_DE_CLOTURE] : 'Motif inconnu'
 }
 
-/** Le titre d'un document, avec sa nature et son exercice : « Liasse 2025 — La liasse fiscale, exercice 2025 ». */
+/**
+ * Le titre d'un document, avec sa nature et son exercice : « Liasse 2025 — La liasse fiscale, exercice 2025 ». Les espaces à
+ * l'intérieur des guillemets et avant le tiret sont insécables (règle typographique française) : sans elles, le titre d'une
+ * fenêtre pouvait passer à la ligne entre le titre et « » », ou en commencer une par « » » ou par le tiret.
+ */
 export function documentDit(d: Pick<DocumentDuCabinet, 'titre' | 'nature' | 'exercice'>): string {
-  return `« ${d.titre} » — ${natureDite(d.nature)}${d.exercice === null ? '' : `, exercice ${d.exercice}`}`
+  return `«\u00a0${d.titre}\u00a0»\u00a0— ${natureDite(d.nature)}${d.exercice === null ? '' : `, exercice ${d.exercice}`}`
 }
 
 // ── Qui a ouvert un document (côté cabinet) ──────────────────────────────────────────────────────────────────────────

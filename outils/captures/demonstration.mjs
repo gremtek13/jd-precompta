@@ -17,14 +17,15 @@
 //
 // La lecture des six PDF est fictive (levier `banc-lectures-demonstration`, posé ici : tiers, date et montants écrits en dur dans le
 // faux d'après leur contenu, fichiers reconnus à leur empreinte) ; elle ne prouve pas Textract.
-// Ce que le banc ne joue pas, et pourquoi : la réponse du praticien et la note de frais saisie au téléphone puis approuvée (sections
-// 5.2 à 5.4 : la base partagée y manque, le faux vit dans la mémoire de sa page).
+// Ce que le banc ne joue pas : la clôture d'une demande (« Clore », 5.3), le refus et le remboursement d'une note de frais (5.4).
 // Depuis le 17/12/2026 : la demande ouverte (5.1), l'écriture libre du blanchissage (6.5), la Révision (6.7) et les trois fonctions
 // de 6.8 (la remise, la part non déductible, la sortie d'un bien) ; le PDF de la 2035 de 2026 ; la publication de la 2035 de 2025 (le
 // faux dépose le fichier au seau `documents-cabinet`, sous `banc-ecritures`) ; le passage d'un espace à l'autre : les deux pages ne
 // partagent rien, le script porte d'une à l'autre les lignes qu'une base partagée montrerait (`window.__tableDuBanc`,
 // `window.__ajoutsAuBanc`, fauxSupabase.ts) — l'accès du praticien au cabinet, le document et la demande au praticien, son ouverture
-// au cabinet.
+// au cabinet. Puis 5.3 et 5.4 : la réponse du praticien à la demande (son fichier déposé et joint) et ce que le cabinet en lit, la note de
+// frais saisie, soumise au téléphone, approuvée au cabinet, par le même passage et les fonctions `repondre_a_la_demande`,
+// `enregistrer_note_de_frais`, `soumettre_note_de_frais` et `approuver_note_de_frais` du faux (l'effet seul).
 import { chromium } from 'playwright-core'
 import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -45,6 +46,33 @@ const FICHIERS = new URL('../demonstration/fichiers/', import.meta.url).pathname
 const fichier = (nom, mimeType) => ({ name: nom, mimeType, buffer: readFileSync(`${FICHIERS}${nom}`) })
 
 const D = 'de300000-0000-4000-8000-000000003025'
+// UNE PIÈCE FICTIVE EN PDF (copie de parcours.mjs) : ses lignes balisées « BANC-… » sont la seule chose que la lecture fictive du banc lit
+// (`lectureFictiveDuBanc`, fauxSupabase.ts), les décalages de la table des renvois comptés pour que pdf.js l'ouvre comme un vrai PDF.
+function pieceFictiveEnPdf({ tiers, date, ttc, tva = 0 }) {
+  const lignes = ['FACTURE FICTIVE DU BANC', `BANC-TIERS: ${tiers}`, `BANC-DATE: ${date}`, `BANC-TTC: ${ttc}`, `BANC-TVA: ${tva}`]
+  const flux = `BT /F1 12 Tf 72 760 Td 14 TL ${lignes.map((l) => `(${l}) Tj T*`).join(' ')} ET`
+  const objets = [
+    '<< /Type /Catalog /Pages 2 0 R >>',
+    '<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+    '<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 4 0 R >> >> /Contents 5 0 R >>',
+    '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>',
+    `<< /Length ${flux.length} >>\nstream\n${flux}\nendstream`,
+  ]
+  let texte = '%PDF-1.4\n'
+  const decalages = []
+  objets.forEach((o, i) => { decalages.push(texte.length); texte += `${i + 1} 0 obj\n${o}\nendobj\n` })
+  const xref = texte.length
+  texte += `xref\n0 ${objets.length + 1}\n0000000000 65535 f \n${decalages.map((d) => `${String(d).padStart(10, '0')} 00000 n \n`).join('')}`
+  texte += `trailer\n<< /Size ${objets.length + 1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF\n`
+  return Buffer.from(texte, 'latin1')
+}
+const PIECE_DE_LA_REPONSE = { name: 'releve-de-decembre-fictif.pdf', mimeType: 'application/pdf', buffer: pieceFictiveEnPdf({ tiers: 'Banque Fictive du Port', date: '2026-12-31', ttc: '12.00' }) }
+// Porte d'une page à l'autre les lignes d'une table que la cible n'a pas encore (les identifiants déjà là ne bougent pas).
+async function porterLesNouvelles(source, cible, table) {
+  const deja = new Set((await cible.evaluate((t) => window.__tableDuBanc(t), table)).map((l) => l.id))
+  const lignes = (await source.evaluate((t) => window.__tableDuBanc(t), table)).filter((l) => !deja.has(l.id))
+  await cible.evaluate(([t, l]) => window.__ajoutsAuBanc(t, l), [table, lignes])
+}
 const dossier = (onglet) => `#/dossiers/${D}/${onglet}`
 const aller = async (page, chemin) => {
   await page.goto(`${BASE_DU_BANC}${chemin}`)
@@ -809,6 +837,88 @@ const ETAPES = [
       const ligne = page.locator('.main tbody tr', { hasText: 'La 2035 de 2025' }).first()
       await ligne.waitFor({ timeout: 15000 })
       await ligne.getByText(/client@exemple\.fr le /).waitFor({ timeout: 10000 })
+    },
+  },
+  // ── 5.3 et 5.4, joués depuis le 17/12/2026 ──────────────────────────────────────────────────────────────────────────
+  // La réponse du praticien à la demande « Relevé de décembre » (un fichier attendu : il le dépose dans « Mes pièces », puis le joint),
+  // ce que le cabinet en voit ; la note de frais du praticien (un de ses dépôts en justificatif, la note enregistrée puis soumise), approuvée au
+  // cabinet. Le PDF de la réponse est une pièce fictive balisée (`pieceFictiveEnPdf`, la lecture fictive du banc la lit) : ce n'est pas
+  // le relevé de décembre, que la démonstration en direct dépose. Le justificatif de la note est un dépôt que le praticien a déjà.
+  {
+    nom: '5.3-praticien-depose-le-fichier-de-sa-reponse', client: true, chemin: '#/mes-pieces', ecrit: ['insert pieces'],
+    jouer: async (page) => {
+      await attendre(page, /Factures et documents 20\d\d/)
+      await page.getByLabel('Choisir des fichiers').setInputFiles(PIECE_DE_LA_REPONSE)
+      await page.locator('tr', { hasText: PIECE_DE_LA_REPONSE.name }).first().waitFor({ timeout: 15000 })
+    },
+  },
+  {
+    nom: '5.3-praticien-repond-a-la-demande', client: true, chemin: '#/mes-demandes', ecrit: ['rpc repondre_a_la_demande'],
+    jouer: async (page) => {
+      const demande = page.getByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+      await demande.waitFor({ timeout: 15000 })
+      await demande.getByLabel(/^Ta réponse/).fill('Voici le relevé de décembre.')
+      const depot = demande.getByLabel(/^Fichier à joindre/)
+      await depot.selectOption(await depot.locator('option', { hasText: PIECE_DE_LA_REPONSE.name }).getAttribute('value'))
+      await doubleClic(demande.getByRole('button', { name: 'Envoyer ma réponse', exact: true }))
+      await demande.getByText('Ta réponse est envoyée à ton cabinet.').waitFor({ timeout: 10000 })
+      await demande.getByText(/Toi, le /).waitFor({ timeout: 10000 })
+      if ((await demande.getByText(/Toi, le /).count()) !== 1) throw new Error('la réponse n’est pas une ligne, une seule')
+    },
+  },
+  {
+    // Le retour : la réponse du praticien, que la demande dit au cabinet.
+    nom: '5.3-documents-administratifs-reponse-du-praticien', chemin: null,
+    jouer: async (page) => {
+      const praticien = (await pageDe(PRATICIEN)).page
+      await porterLesNouvelles(praticien, page, 'pieces')
+      await porterLesNouvelles(praticien, page, 'demandes_reponses')
+      // Un autre onglet d'abord : l'onglet ne relit qu'à son montage.
+      await aller(page, dossier('checklist'))
+      await aller(page, dossier('documents'))
+      const demande = page.locator('section[aria-labelledby="demandes-au-client-titre"]').getByRole('listitem', { name: 'Demande « Relevé de décembre »' })
+      await demande.waitFor({ timeout: 15000 })
+      await demande.getByText(/Réponse du /).waitFor({ timeout: 10000 })
+      await demande.getByText('Voici le relevé de décembre.').waitFor({ timeout: 10000 })
+      await demande.scrollIntoViewIfNeeded()
+    },
+  },
+  {
+    nom: '5.4-praticien-saisit-sa-note-de-frais', client: true, chemin: '#/mes-notes-de-frais', ecrit: ['rpc enregistrer_note_de_frais', 'rpc soumettre_note_de_frais'],
+    jouer: async (page) => {
+      await attendre(page, 'Mes notes de frais')
+      await page.getByRole('button', { name: 'Nouvelle note', exact: true }).click()
+      const formulaire = page.getByLabel('Nouvelle note de frais')
+      await formulaire.locator('label', { hasText: /^Nature/ }).locator('select').selectOption({ label: 'Fournitures' })
+      await formulaire.getByLabel(/^Motif/).fill('Papier à en-tête et enveloppes')
+      await formulaire.getByLabel(/^Montant TTC/).fill('27,35')
+      await formulaire.getByLabel(/^Dont TVA/).fill('4,56')
+      // Le justificatif : un des dépôts du praticien que rien ne cite encore (le ticket d'Hygiène Plus, de la démonstration).
+      const justificatif = formulaire.locator('label', { hasText: /^Justificatif/ }).locator('select')
+      await justificatif.selectOption(await justificatif.locator('option', { hasText: 'photo-ticket-hygiene-plus' }).getAttribute('value'))
+      await formulaire.getByRole('button', { name: 'Enregistrer le brouillon', exact: true }).click()
+      await page.getByText('Ton brouillon est enregistré : soumets-le quand il est prêt.').first().waitFor({ timeout: 10000 })
+      const note = page.getByRole('listitem', { name: /^Note « Fournitures du / })
+      await note.waitFor({ timeout: 10000 })
+      await note.getByRole('button', { name: 'Soumettre', exact: true }).click()
+      await note.getByText('Ta note est soumise.').waitFor({ timeout: 10000 })
+      await note.getByText('Soumise').first().waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    // Le retour : la note soumise, que le cabinet approuve (section « Notes de frais du client » de Justificatifs).
+    nom: '5.4-justificatifs-approuve-la-note-de-frais', chemin: dossier('pieces'), ecrit: ['rpc approuver_note_de_frais'],
+    jouer: async (page) => {
+      const praticien = (await pageDe(PRATICIEN)).page
+      await porterLesNouvelles(praticien, page, 'pieces')
+      await porterLesNouvelles(praticien, page, 'notes_de_frais')
+      // L'écran est déjà monté (le chemin de l'étape) : relire par un autre onglet.
+      await aller(page, dossier('checklist'))
+      await aller(page, dossier('pieces'))
+      const note = page.getByRole('listitem', { name: /^Note « Fournitures du / })
+      await note.waitFor({ timeout: 15000 })
+      await note.getByRole('button', { name: 'Approuver', exact: true }).click()
+      await note.getByText('La note est approuvée.').waitFor({ timeout: 10000 })
     },
   },
 ]

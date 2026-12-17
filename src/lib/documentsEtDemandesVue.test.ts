@@ -53,8 +53,8 @@ describe('les mots d’une ligne', () => {
     expect(attenduDit('les_deux')).toBe('Un fichier et une réponse')
     expect(motifDit('remplacee')).toBe('Remplacée par une autre demande')
     expect(motifDit(null)).toBe('Motif inconnu')
-    expect(documentDit(document({}))).toBe('« Liasse 2025 » — La liasse fiscale, exercice 2025')
-    expect(documentDit(document({ exercice: null, nature: 'courrier' }))).toBe('« Liasse 2025 » — Un courrier')
+    expect(documentDit(document({}))).toBe('«\u00a0Liasse 2025\u00a0»\u00a0— La liasse fiscale, exercice 2025')
+    expect(documentDit(document({ exercice: null, nature: 'courrier' }))).toBe('«\u00a0Liasse 2025\u00a0»\u00a0— Un courrier')
   })
 })
 
@@ -84,7 +84,7 @@ describe('qui a ouvert un document, et qui le lira', () => {
 describe('ce que nomment les confirmations', () => {
   it('publier nomme le document, le fichier et qui le lira — ou personne', () => {
     const avec = confirmationDeLaPublication({ titre: 'Liasse 2025', nature: 'liasse', exercice: 2025 }, 'liasse.pdf', ['a@exemple.fr'])
-    expect(avec.titre).toBe('Publier « Liasse 2025 » — La liasse fiscale, exercice 2025')
+    expect(avec.titre).toBe('Publier «\u00a0Liasse 2025\u00a0»\u00a0— La liasse fiscale, exercice 2025')
     expect(avec.paragraphes.join(' ')).toContain('« liasse.pdf »')
     expect(avec.paragraphes.join(' ')).toContain('Le liront, dans leur espace : a@exemple.fr')
     const sans = confirmationDeLaPublication({ titre: 'Liasse 2025', nature: 'liasse', exercice: 2025 }, 'liasse.pdf', [])
