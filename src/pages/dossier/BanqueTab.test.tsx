@@ -4780,6 +4780,23 @@ describe('BanqueTab — un virement qui règle plusieurs pièces', () => {
     expect(screen.getByText(/Rapprochements certains \(1\)/)).toBeTruthy()
   })
 
+  // LA DÉMONSTRATION REJOUÉE À 1 024 PX (17/12/2026) : la cellule « Pièce » du lot portait `.nom-fichier` (`anywhere`) même pour
+  // un fournisseur, et le libellé bancaire insécable la réduisait à 64 px — « Médi|fourn|i ». Le nom d'un fournisseur se coupe
+  // entre ses mots ; seul un nom de fichier garde la classe.
+  it('le lot « Rapprochements certains » ne coupe pas le nom d’un fournisseur au milieu d’un mot', async () => {
+    reinitialiser()
+    faux.pieces = [{ ...ALPHA, statut: 'a_valider' }, BETA]
+    faux.lignes = [ligneDeTest({ id: 'ligne-2', libelle: 'PRLV ALPHA', montant: -300, date: '2025-05-21' })]
+    faux.reglements = []
+    rendre()
+    const titre = await screen.findByText(/Rapprochements certains \(1\)/)
+    const carte = titre.closest('.card') as HTMLElement
+    const cellule = within(carte).getByRole('cell', { name: 'Alpha' })
+    expect(cellule.getAttribute('data-libelle')).toBe('Pièce')
+    expect(cellule.classList.contains('nom-fichier')).toBe(false)
+    expect(cellule.querySelector('.nom-fichier')).toBeNull()
+  })
+
   it('une lecture partielle des parts suspend les lots de rapprochement', async () => {
     reinitialiser()
     faux.reglements = [part('ailleurs', 'piece-autre', -50)]

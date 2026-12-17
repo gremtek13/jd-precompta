@@ -95,9 +95,12 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
   contrôle, cases « Dossier », « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas
   pendant la séance. « Dossier » d'abord (B6, 06/12/2026) : un accès neuf naît sans elle, « Banque » et « Achats » la supposent
   (l'onglet le dit avant le clic), et sans elle le praticien ne lit que ses propres dépôts, pas les pièces du dossier.
-  « Documents », « Achats » et « Notes de frais » ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). La case « Caisse » et la
-  nature des recettes sont une question posée au cabinet, en attente de la réponse à DEMOCLI-Q1 ; le parcours du téléphone,
-  geste par geste, est dans `DEROULE-CLIENT.md`.
+  « Documents », « Achats » et « Notes de frais » ouvrent les écrans de la section 5 (en production depuis le 03/12/2026). Cocher
+  aussi « Caisse » (le dossier est exonéré : la case s'y coche), puis, dans « Recettes en espèces saisies par le client », sous la
+  liste des accès, choisir la nature (la catégorie des honoraires du dossier) : sans « Caisse », « Ma caisse » ne se monte pas, et
+  sans la nature des recettes, « Ma simulation » se tait (DEMOCLI-Q1 (A), 07/12/2026). Aucun accès client n'est encore ouvert sur
+  le dossier collé en production (relu le 17/12/2026) : tout est à créer la veille. Le parcours du téléphone, geste par geste,
+  est dans `DEROULE-CLIENT.md`.
 - Pour la section 5 : un PDF à publier au praticien — le plus simple, celui de la 2035 de 2025, téléchargé de la Clôture
   (exercice 2025) ; il est fictif comme le reste.
 - Pour l'étape 11 (3.2, 6.4) : décider avec qui l'on reçoit s'il faut saisir les réglages ACD en séance (un bon moment) ou la
@@ -235,7 +238,7 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    le second import n'ajoute rien) ; le relevé d'octobre à décembre 2024 manque aussi aux douze mois. Aucun seuil
    n'étant atteint, la Vue d'ensemble n'en dit rien, ni phrase ni « Vue avec le client », et le tableau de bord non plus
    (`ceQueDitLaVue`, DEMO8 : l'alerte ne se montre qu'un seuil atteint) ; montrer alors la carte des seuils (Informations) et
-   dire que les mots seraient neutres, jamais un conseil (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus (question DEMO4-Q2).
+   dire que les mots seraient neutres, jamais un conseil (DEMO2-Q2). Le « +19,1 % » d'hier ne se voit plus (DEMO4-Q2, tranchée : rien à changer).
 
 ## 3. L'envoi vers le logiciel de l'expert-comptable (quatre minutes)
 
@@ -267,14 +270,15 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    2035 et les écritures, les dotations à écrire. La sortie de la table (6.8) ne fait plus d'écart : la concordance lit les sorties du
    registre (10/12/2026) et la carte « Concordance avec les écritures » la dit à part, « Mise au rebut — Table fictive reprise
    (15/10/2026) : -328,83 € » — la valeur nette passée au 657000, dont la 2035 ne compte que la dotation arrêtée à la veille, le résultat du
-   bien allant en CK. Restent deux écarts, voulus : la dotation de « Appareil fictif » (616,33 €, « sans écriture », les dotations de 2026
-   n'étant pas écrites) et la pièce Pharmadémo du 20/11/2026 (197,62 €, qui attend son paiement) ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
+   bien allant en CK. Reste un écart, voulu : la dotation de « Appareil fictif » (616,33 €, « sans écriture », les dotations de 2026
+   n'étant pas écrites) ; la pièce Pharmadémo du 20/11/2026 (197,62 €) en faisait un second tant qu'elle attendait son paiement,
+   que les étapes 3 et 8 ont associé et écrit (rejoué au banc le 17/12/2026) ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
    médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 171 € (revenu brut social 40 771 € moins
    l'abattement de 26 %), **3 418 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 112 €** (chiffres du
    banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (98 €) vient de ce que les
-   honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (question DEMO4-Q1). Dire : « une
+   honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (DEMO4-Q1, tranchée : rien à changer). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
 
 ## 4. L'espace du praticien, sur téléphone (trois minutes)
@@ -385,7 +389,12 @@ en montre réellement.
    « hors de la 2035 », ses refus dits avant le clic ; elle part au FEC (journal OD, pièce « EL<année>-<numéro> »), dans la 2035, la Balance et
    l'état des écritures libres (CSV, PDF) ; une écriture figée par la validation ne se corrige que par contre-passation.
    « Évaluer le blanchissage à domicile » : pièces par semaine × semaines × prix d'une pièce, la source du tarif exigée, la
-   trace du calcul gardée pour motif ; il remplit le formulaire de l'écriture libre, que le cabinet relit et passe.
+   trace du calcul gardée pour motif ; il remplit le formulaire de l'écriture libre (daté du 31/12, la charge au débit sous
+   « Autres frais divers de gestion », l'apport de l'exploitant au 108000 au crédit, la trace pour motif), que le cabinet relit et
+   passe : le compte de la charge reste à saisir (par exemple 628800 ; l'application ne le propose que si une seule catégorie du
+   dossier est rangée sous cette ligne, ce qui n'est pas le cas ici), puis « Passer l'écriture » — « EL2026-0001 ». Pour la
+   séance : source « Blanchisserie du quartier, tarif relevé le 05/01/2027 », « Blouses », 5 pièces par semaine, 46 semaines,
+   1,50 € la pièce : 345,00 €.
    **Ce dossier** : la section est **vide** (le script n'en écrit aucune) ; tout se joue **en direct**, sur 2026. Dire : « ce
    que les pièces ne portent pas, vous l'écrivez ici, sous le poste de la 2035 que vous choisissez ».
 6. **La 2035 : les cases déduites du cadre 1** (Clôture ; `CASES_DEDUITES_PREVUES` levé). Le PDF coche AK (« recettes-dépenses »)
@@ -524,15 +533,20 @@ confronte à ce texte), puis un nouveau collage du cabinet — à décider.
    se contre-passe dans l'exercice ouvert ; une facture validée ne se modifie pas : un avoir, puis une nouvelle (CLAUDE.md,
    « Comptabilité » et « Conventions »).
 
-## Le déroulé joué à l'écran (02/12/2026)
+## Le déroulé joué à l'écran (02/12/2026, rejoué le 17/12/2026)
 
 `outils/captures/demonstration.mjs` joue ce déroulé dans un vrai navigateur, sur le banc de capture, contre les lignes du dossier
 telles que `demonstration.sql` les écrit (le levier `banc-demonstration` du faux Supabase, servi par
-`outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 25 étapes, des
-parties 1 à 4, chacune vérifiée (l'attente de l'étape, les écritures parties, les messages bruts, les débordements) à 1 440,
+`outils/demonstration/versLeBanc.mjs` depuis une réplique où le script est collé), la date figée au 14/01/2027 : 43 étapes (25 au
+02/12/2026), des parties 1 à 6, chacune vérifiée (l'attente de l'étape, les écritures parties, les messages bruts, les débordements) à 1 440,
 1 280, 1 024 et 390 px ; la 2035 validée confrontée à la Balance, le FEC de 2025 compté (415 lignes, 188 écritures). Depuis
 le 02/12/2026 au soir (DEMO2-Q1, Q3, Q5, Q9) : les quatre crédits de l'assurance maladie associés un à un, mutuelle comprise ;
 2025 dit clôturé, sans « Clôturer l'exercice » ; l'estimation de 2026 attendue dans la Clôture. Depuis DEMO5 : l'import des bordereaux
-fictifs, son aperçu à 4 331,90 € (0 faute à 1 440, 1 024 et 390 px). Le banc
-ne joue pas la lecture des six PDF (sa lecture fictive ne lit que ses propres pièces : déposés, ils arrivent sans date), ni
-l'effet, côté praticien, de ce que le cabinet a fait (deux espaces, deux pages).
+fictifs, son aperçu à 4 331,90 € (0 faute à 1 440, 1 024 et 390 px). Rejoué en entier le 17/12/2026 sur le code du jour,
+aux quatre largeurs, avec six étapes de plus : la demande ouverte au client (5.1), le blanchissage évalué puis passé en écriture
+libre (6.5), la Révision de 2026 (6.7), la remise de M2026-0049, la part non déductible d'Énergie Imaginaire et la sortie de la
+table (6.8) ; la mention du mandat sur l'aperçu de M2026-0048 (2.1) et la concordance de 3.3 confrontées au texte ;
+`demonstrationClient.mjs` joue `DEROULE-CLIENT.md` au téléphone. Le banc ne joue pas : la lecture des six PDF par Textract (sa
+lecture est fictive, à leur empreinte), la publication d'un document (5.1, son fichier déposé), la réponse du praticien à une
+demande, la note de frais saisie au téléphone puis approuvée au cabinet (5.3, 5.4), ni l'effet, côté praticien, de ce que le
+cabinet a fait (deux espaces, deux pages).
