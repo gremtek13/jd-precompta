@@ -197,12 +197,26 @@ const MOIS_2024 = Object.fromEntries(moisDeLaPeriode('2024-01-01', '2024-12-31')
 const MOIS_2025 = Object.fromEntries(moisDeLaPeriode('2025-01-01', '2025-12-31').map((m) => [m, 1_000_000]))
 const MOIS_2026_PLAT = Object.fromEntries(moisDeLaPeriode('2026-01-01', '2026-10-31').map((m) => [m, 1_000_000]))
 
-/** Un relevé contrôlé cohérent de chaque mois qui porte un mouvement, du 1er à son dernier jour : le compte d'un dossier à un
- *  seul compte, dont les mois reçus sont ceux d'hier (un mouvement dans le mois). */
+/** Des relevés FIDÈLES : chacun porte la somme des mouvements de son compte datés de sa période, bornes comprises — ce que le
+ *  contrôle d'un fichier complet mesure à l'import, et que la lecture revérifie (REL-BQ1, lib/couvertureRelue.ts). */
+function fideles(
+  controles: readonly ControleAnalyse[], lignes: readonly { date: string; montant: number; compte_bancaire_id?: string | null }[],
+): ControleAnalyse[] {
+  return controles.map((c) => ({
+    ...c,
+    somme_mouvements: lignes
+      .filter((l) => (c.compte_bancaire_id == null || l.compte_bancaire_id === c.compte_bancaire_id)
+        && !!c.periode_debut && !!c.periode_fin && l.date >= c.periode_debut && l.date <= c.periode_fin)
+      .reduce((total, l) => total + Math.round(l.montant * 100), 0) / 100,
+  }))
+}
+
+/** Un relevé contrôlé cohérent et fidèle de chaque mois qui porte un mouvement, du 1er à son dernier jour : le compte d'un
+ *  dossier à un seul compte, dont les mois reçus sont ceux d'hier (un mouvement dans le mois). */
 function couvertureDe(releve: readonly MouvementDuReleve[]): CompteCouvert[] {
   const mois = [...new Set(releve.map((l) => l.date.slice(0, 7)))].sort()
-  const controles: ControleAnalyse[] = mois.map((m) => ({ id: `c-${m}`, coherent: true, periode_debut: `${m}-01`, periode_fin: dernierJourDuMois(m) }))
-  return [{ compte: null, lignes: releve, controles }]
+  const controles: ControleAnalyse[] = mois.map((m) => ({ id: `c-${m}`, coherent: true, periode_debut: `${m}-01`, periode_fin: dernierJourDuMois(m), somme_mouvements: 0 }))
+  return [{ compte: null, lignes: releve, controles: fideles(controles, releve) }]
 }
 
 function entrees(e: Partial<EntreesDeLaHausse> = {}): EntreesDeLaHausse {
@@ -343,9 +357,9 @@ describe('le jugement du dernier trimestre clos', () => {
 
 // ── COTISR-Q2 (A), 02/12/2026 : un mois reçu est un mois couvert jusqu'à sa fin, sur chaque compte ─────────────────────────
 
-/** Un relevé contrôlé cohérent, du premier au dernier jour donnés. */
+/** Un relevé contrôlé cohérent, du premier au dernier jour donnés, sans mouvement (`fideles` lui donne sa somme). */
 const controle = (id: string, debut: string, fin: string, compte_bancaire_id?: string): ControleAnalyse =>
-  ({ id, coherent: true, periode_debut: debut, periode_fin: fin, compte_bancaire_id })
+  ({ id, coherent: true, periode_debut: debut, periode_fin: fin, somme_mouvements: 0, compte_bancaire_id })
 
 /** Un mouvement rapproché le 10 de chaque mois, du premier au dernier mois donnés, sur un compte. */
 const mouvementsDe = (premier: string, dernier: string, compte_bancaire_id: string) =>
@@ -365,12 +379,12 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
 
   it('un relevé contrôlé jusqu’au 15 décembre : le 4e trimestre attend, aucune baisse annoncée', () => {
     const releve = releveDe('2025-01', '2026-12')
-    const comptes: CompteCouvert[] = [{ compte: null, lignes: releve, controles: [controle('c1', '2025-01-01', '2026-12-15')] }]
+    const comptes: CompteCouvert[] = [{ compte: null, lignes: releve, controles: fideles([controle('c1', '2025-01-01', '2026-12-15')], releve) }]
     const h = jugerLaHausse(entrees({ aujourdHui: '2027-01-10', seuils: BAISSE, releve, comptes, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE }))
     expect(h).toMatchObject({ etat: 'en_attente', raison: 'releve_manquant', mois: ['2026-12'] })
     expect(alerteAVoir(h)).toBe(false)
     // Le même relevé contrôlé jusqu'au 31 décembre : le trimestre se juge, et la baisse (−11,1 %) se dit.
-    const couvert: CompteCouvert[] = [{ compte: null, lignes: releve, controles: [controle('c1', '2025-01-01', '2026-12-31')] }]
+    const couvert: CompteCouvert[] = [{ compte: null, lignes: releve, controles: fideles([controle('c1', '2025-01-01', '2026-12-31')], releve) }]
     const enEntier = jugee(jugerLaHausse(entrees({
       aujourdHui: '2027-01-10', seuils: BAISSE, releve, comptes: couvert, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE,
     })))
@@ -379,7 +393,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
 
   it('un relevé incohérent, ou sans date de début, ne couvre rien', () => {
     const releve = releveDe('2025-01', '2026-12')
-    const entier = controle('c1', '2025-01-01', '2026-12-31')
+    const [entier] = fideles([controle('c1', '2025-01-01', '2026-12-31')], releve)
     for (const c of [{ ...entier, coherent: false }, { ...entier, periode_debut: null }]) {
       const h = jugerLaHausse(entrees({ aujourdHui: '2027-01-10', releve, comptes: [{ compte: null, lignes: releve, controles: [c] }] }))
       expect(h.etat).toBe('en_attente')
@@ -388,7 +402,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
 
   it('un second compte dont le relevé s’arrête plus tôt retient le trimestre, même le principal couvert', () => {
     const lignes = [...mouvementsDe('2025-01', '2026-12', 'cb-1'), ...mouvementsDe('2025-01', '2026-12', 'cb-2')]
-    const controles = [controle('c1', '2025-01-01', '2026-12-31', 'cb-1'), controle('c2', '2025-01-01', '2026-10-31', 'cb-2')]
+    const controles = fideles([controle('c1', '2025-01-01', '2026-12-31', 'cb-1'), controle('c2', '2025-01-01', '2026-10-31', 'cb-2')], lignes)
     const partage = comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL, SECOND] }, lignes, controles)
     if (!partage.ok) throw new Error(partage.motif)
     expect(partage.comptes.map((c) => [c.lignes.length, c.controles.length])).toEqual([[24, 1], [24, 1]])
@@ -404,6 +418,40 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
     expect(['2026-10', '2026-11', '2026-12'].map(recu)).toEqual([true, true, true])
     // Le principal, sans date d'ouverture, attend tout : 2023 n'est pas couvert.
     expect(recu('2023-06')).toBe(false)
+  })
+
+  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : le mois reçu se revérifie à la lecture (lib/couvertureRelue.ts).
+  it('REL-BQ1 : un mouvement retiré après le contrôle de son relevé : son mois n’est plus reçu, le trimestre attend', () => {
+    const releve = releveDe('2025-01', '2026-12')
+    const [fidele] = couvertureDe(releve)
+    const sansNovembre = releve.filter((l) => l.date !== '2026-11-10')
+    const h = jugerLaHausse(entrees({
+      aujourdHui: '2027-01-10', seuils: BAISSE, releve: sansNovembre, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE,
+      comptes: [{ ...fidele, lignes: sansNovembre }],
+    }))
+    expect(h).toMatchObject({ etat: 'en_attente', raison: 'releve_manquant', mois: ['2026-11'] })
+    // Un mouvement ajouté dans décembre, de même.
+    const ajoute = [...releve, { date: '2026-12-24', montant: 5, statut: 'rapprochee' as const }]
+    expect(jugerLaHausse(entrees({
+      aujourdHui: '2027-01-10', seuils: BAISSE, releve: ajoute, chiffreDAffaires: CHIFFRE_DEMI_DECEMBRE, comptes: [{ ...fidele, lignes: ajoute }],
+    }))).toMatchObject({ etat: 'en_attente', raison: 'releve_manquant', mois: ['2026-12'] })
+  })
+
+  it('REL-BQ1 : chaque compte se revérifie sur SES mouvements ; celui d’un autre compte ne défait pas le principal', () => {
+    const lignes = [...mouvementsDe('2025-01', '2026-12', 'cb-1'), ...mouvementsDe('2025-01', '2026-10', 'cb-2')]
+    const mensuels = (compte: string, dernier: string) =>
+      moisDeLaPeriode('2025-01-01', `${dernier}-01`).map((m) => controle(`${compte}-${m}`, `${m}-01`, dernierJourDuMois(m), compte))
+    const controles = fideles([...mensuels('cb-1', '2026-12'), ...mensuels('cb-2', '2026-10')], lignes)
+    // Un mouvement du second compte, en décembre, après sa clôture : il n'attend plus décembre, le principal tient.
+    const apres = [...lignes, { date: '2026-12-05', montant: 999, statut: 'rapprochee' as const, compte_bancaire_id: 'cb-2' }]
+    const clos = comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL, { ...SECOND, clos_le: '2026-10-31' }] }, apres, controles)
+    if (!clos.ok) throw new Error(clos.motif)
+    expect(['2026-10', '2026-11', '2026-12'].map(moisRecusDuReleve(clos.comptes))).toEqual([true, true, true])
+    // Le même mouvement retiré d'octobre sur le second compte : octobre n'est plus reçu, novembre et décembre si.
+    const sansOctobre = lignes.filter((l) => !(l.compte_bancaire_id === 'cb-2' && l.date === '2026-10-10'))
+    const defait = comptesCouverts({ etat: 'lus', comptes: [PRINCIPAL, { ...SECOND, clos_le: '2026-10-31' }] }, sansOctobre, controles)
+    if (!defait.ok) throw new Error(defait.motif)
+    expect(['2026-09', '2026-10', '2026-11'].map(moisRecusDuReleve(defait.comptes))).toEqual([true, false, true])
   })
 
   it('les comptes illisibles, ou un relevé d’un compte que la lecture n’a pas rendu : l’alerte se tait', () => {
@@ -460,7 +508,7 @@ describe('COTISR-Q2 — le mois reçu de l’alerte, couvert jusqu’à sa fin p
           const t = entierTire(suivant, 100)
           if (t < 3) return []
           const coupe = m === fin && entierTire(suivant, 3) === 0
-          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: `${m}-01`, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m) }]
+          return [{ id: `${i}-${m}`, coherent: t >= 6, periode_debut: `${m}-01`, periode_fin: coupe ? `${m}-15` : dernierJourDuMois(m), somme_mouvements: 0 }]
         })
         return { id: `cb-${i}`, principal: i === 0, ouvert_le: debut === null ? null : `${debut}-01`, clos_le: clos, controles }
       })

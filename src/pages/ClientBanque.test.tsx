@@ -139,10 +139,20 @@ const controle = (o: Partial<ControleReleveBancaire>): ControleReleveBancaire =>
   coherent: true, periode_debut: '2026-08-01', periode_fin: '2026-08-31', created_at: '2026-09-02T08:00:00Z', ...o,
 })
 const nues = (lignes: readonly object[]): Record<string, unknown>[] => lignes.map((l) => ({ ...l }))
+/** Les relevés FIDÈLES aux mouvements posés : chacun porte la somme, en centimes entiers, des mouvements de son dossier (et de
+ *  son compte) datés de sa période — ce que le contrôle d'un fichier complet mesure à l'import, et que « Mon année » revérifie
+ *  à la lecture (REL-BQ1, lib/couvertureRelue.ts). */
+const fideles = (controles: readonly ControleReleveBancaire[], lignes: readonly Record<string, unknown>[]): ControleReleveBancaire[] =>
+  controles.map((c) => ({
+    ...c,
+    somme_mouvements: lignes
+      .filter((l) => l.dossier_id === c.dossier_id && (l.compte_bancaire_id ?? c.compte_bancaire_id) === c.compte_bancaire_id
+        && c.periode_debut !== null && c.periode_fin !== null && String(l.date) >= c.periode_debut && String(l.date) <= c.periode_fin)
+      .reduce((total, l) => total + Math.round(Number(l.montant) * 100), 0) / 100,
+  }))
 
 function poser() {
-  faux.tables = {
-    lignes_bancaires: nues([
+  const lignes = nues([
       mouvement({ id: 'l1', date: '2026-09-15', libelle: 'PRLV FICTIF TELECOM', montant: -39.99 }),
       mouvement({ id: 'l2', date: '2026-09-10', libelle: 'CB FICTIVE PAPETERIE', montant: -27.35 }),
       mouvement({ id: 'l3', date: '2026-08-20', libelle: 'VIR FICTIF ASSURANCE MALADIE', montant: 1850.4, statut: 'rapprochee', categorie_id: 'c9' }),
@@ -152,7 +162,9 @@ function poser() {
       mouvement({ id: 'l7', date: '2025-12-30', libelle: 'PRLV FICTIF ANCIEN', montant: -10, statut: 'ignoree' }),
       mouvement({ id: 'l8', date: '2026-09-20', libelle: 'VIR FICTIF GROUPE', montant: -372, statut: 'rapprochee', reglement_groupe: true }),
       mouvement({ id: 'lx', dossier_id: 'd2', date: '2026-09-30', libelle: 'AUTRE SOCIETE FICTIVE', montant: -1 }),
-    ]),
+  ])
+  faux.tables = {
+    lignes_bancaires: lignes,
     justificatifs_proposes: nues([
       proposition({ id: 'j1' }),
       proposition({ id: 'j2', piece_id: 'p2', auteur_id: 'u-cabinet', origine: 'cabinet', created_at: '2026-09-12T08:00:00Z' }),
@@ -166,10 +178,10 @@ function poser() {
       piece({ id: 'p3', nom_fichier: 'facture-energie.pdf' }),
       piece({ id: 'p9', dossier_id: 'd2', nom_fichier: 'autre-societe.pdf' }),
     ]),
-    controles_releves_bancaires: nues([
+    controles_releves_bancaires: nues(fideles([
       controle({ id: 'c1' }),
       controle({ id: 'c2', periode_fin: '2026-09-30', solde_final: 9999, coherent: false }),
-    ]),
+    ], lignes)),
     // Les ventes (étape VF5g) : aucune facture tant qu'un cas n'en pose. Un client « Banque » seul ne les lit jamais.
     factures_emises: [],
     encaissements_factures: [],
@@ -796,11 +808,18 @@ describe('« Mon année »', () => {
     expect(within(section()).getByTestId('totaux-de-l-annee').compareDocumentPosition(replie) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
   })
 
+  // REL-BQ1 (A), décision du cabinet du 14/12/2026 : le relevé d'août ne tient plus sur les mouvements (le prélèvement du 6
+  // retiré depuis son contrôle) ; août se dit « non couvert », avec les mots d'hier, et rien ne se compte à sa place.
+  it('REL-BQ1 : un mouvement retiré depuis le contrôle de son relevé : son mois se dit « non couvert », sans aucun chiffre', async () => {
+    faux.tables.lignes_bancaires = faux.tables.lignes_bancaires.filter((l) => l.id !== 'l4')
+    await monter()
+    expect(moisDuTableau('août 2026')).toBe('août 2026———non couvert')
+    expect(enTexte(section())).toContain('Année incomplète : 0 mois sur 12 couverts en entier.')
+    expect(enTexte(section())).toContain('Non couverts : janvier 2026, février 2026, mars 2026, avril 2026, mai 2026, juin 2026, juillet 2026, août 2026,')
+    expect(enTexte(section())).not.toMatch(/0,00|1 850,40/)
+  })
+
   it('le cumul à date contre la même période de l’année d’avant, en montants et en pourcentage ; l’année d’avant se choisit', async () => {
-    faux.tables.controles_releves_bancaires = nues([
-      controle({ id: 'k1', periode_debut: '2025-01-01', periode_fin: '2025-12-31', created_at: '2026-01-05T08:00:00Z' }),
-      controle({ id: 'k2', periode_debut: '2026-01-01', periode_fin: '2026-11-10', created_at: '2026-11-12T08:00:00Z' }),
-    ])
     faux.tables.lignes_bancaires = nues([
       mouvement({ id: 'a1', date: '2025-02-10', libelle: 'VIR FICTIF A', montant: 1000 }),
       mouvement({ id: 'a2', date: '2025-06-10', libelle: 'PRLV FICTIF A', montant: -400 }),
@@ -808,6 +827,10 @@ describe('« Mon année »', () => {
       mouvement({ id: 'b1', date: '2026-02-10', libelle: 'VIR FICTIF B', montant: 1200 }),
       mouvement({ id: 'b2', date: '2026-06-10', libelle: 'PRLV FICTIF B', montant: -300 }),
     ])
+    faux.tables.controles_releves_bancaires = nues(fideles([
+      controle({ id: 'k1', periode_debut: '2025-01-01', periode_fin: '2025-12-31', created_at: '2026-01-05T08:00:00Z' }),
+      controle({ id: 'k2', periode_debut: '2026-01-01', periode_fin: '2026-11-10', created_at: '2026-11-12T08:00:00Z' }),
+    ], faux.tables.lignes_bancaires))
     await monter()
     expect(enTexte(within(section()).getByTestId('comparaison-de-l-annee'))).toBe('Comparée à 2025'
       + 'Du 01/01/2026 au 10/11/2026, contre la même période de 2025 (du 01/01/2025 au 10/11/2025).'
@@ -827,10 +850,10 @@ describe('« Mon année »', () => {
 
   it('en janvier, l’année en cours gardée : « Rien encore en 2027 », et un geste vers 2026 (CLI6-Q1 (B))', async () => {
     vi.setSystemTime(new Date('2027-01-05T10:00:00Z'))
-    faux.tables.controles_releves_bancaires = nues([
-      controle({ id: 'k2', periode_debut: '2026-01-01', periode_fin: '2026-12-31', created_at: '2027-01-03T08:00:00Z' }),
-    ])
     faux.tables.lignes_bancaires = nues([mouvement({ id: 'b1', date: '2026-02-10', libelle: 'VIR FICTIF B', montant: 1200 })])
+    faux.tables.controles_releves_bancaires = nues(fideles([
+      controle({ id: 'k2', periode_debut: '2026-01-01', periode_fin: '2026-12-31', created_at: '2027-01-03T08:00:00Z' }),
+    ], faux.tables.lignes_bancaires))
     await monter()
     expect((within(section()).getByLabelText('Année') as HTMLSelectElement).value).toBe('2027')
     expect(within(section()).getByTestId('rien-encore').textContent).toContain('Rien encore en 2027.')
@@ -856,11 +879,6 @@ describe('« Mon année »', () => {
   // 2026 : janvier à octobre couverts, novembre jusqu'au 10. 2024 : un mouvement, aucun relevé.
   describe('« Comparer les années »', () => {
     beforeEach(() => {
-      faux.tables.controles_releves_bancaires = nues([
-        controle({ id: 'k1', periode_debut: '2025-01-01', periode_fin: '2025-06-30' }),
-        controle({ id: 'k2', periode_debut: '2025-08-01', periode_fin: '2025-12-31' }),
-        controle({ id: 'k3', periode_debut: '2026-01-01', periode_fin: '2026-11-10' }),
-      ])
       faux.tables.lignes_bancaires = nues([
         mouvement({ id: 'z1', date: '2024-05-02', libelle: 'VIR FICTIF ANCIEN', montant: 50 }),
         mouvement({ id: 'a1', date: '2025-01-10', libelle: 'VIR FICTIF A', montant: 1000 }),
@@ -869,6 +887,11 @@ describe('« Mon année »', () => {
         mouvement({ id: 'b1', date: '2026-01-12', libelle: 'VIR FICTIF B', montant: 1200 }),
         mouvement({ id: 'b2', date: '2026-11-05', libelle: 'VIR FICTIF NOVEMBRE', montant: 300 }),
       ])
+      faux.tables.controles_releves_bancaires = nues(fideles([
+        controle({ id: 'k1', periode_debut: '2025-01-01', periode_fin: '2025-06-30' }),
+        controle({ id: 'k2', periode_debut: '2025-08-01', periode_fin: '2025-12-31' }),
+        controle({ id: 'k3', periode_debut: '2026-01-01', periode_fin: '2026-11-10' }),
+      ], faux.tables.lignes_bancaires))
     })
     const bloc = () => screen.getByTestId('comparer-les-annees')
     const caseDe = (annee: number) => within(bloc()).getByRole('checkbox', { name: String(annee) }) as HTMLInputElement

@@ -13,8 +13,10 @@ import { supabase } from './supabase'
 // `lib/echeancierClientLecture.ts`). Rien ne s'écrit.
 
 /** Un contrôle de relevé, tel que le client le lit : le solde final, sa cohérence et sa période ; son compte, le drapeau levé.
- *  Le début de la période sert à « Mon année » (lib/analyseDeMaBanque.ts) : les jours qu'un relevé contrôlé couvre. */
-export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | null }
+ *  Le début de la période et la somme mesurée à l'import servent à « Mon année » (lib/analyseDeMaBanque.ts) : les jours qu'un
+ *  relevé contrôlé couvre, s'il tient encore sur les mouvements (REL-BQ1, lib/couvertureRelue.ts). La ligne du contrôle est
+ *  déjà ouverte au client « Banque » (`controles_releves_bancaires_lecture_banque`) : aucune policy élargie. */
+export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | null; somme_mouvements: number }
 
 /**
  * Les contrôles des relevés du dossier, EN ENTIER (tri total par la clé primaire), leur drapeau rendu tel quel à l'appelant,
@@ -25,9 +27,9 @@ export async function lireLesControlesDuClient(dossierId: string, parCompte: boo
   const controles = await lireTout<ControleDuClient>((debut, fin) =>
     // Deux chaînes littérales, deux requêtes : supabase-js lit le type de chacune.
     parCompte
-      ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, created_at, compte_bancaire_id', { count: 'exact' })
+      ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, somme_mouvements, created_at, compte_bancaire_id', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin)
-      : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, created_at', { count: 'exact' })
+      : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, somme_mouvements, created_at', { count: 'exact' })
         .eq('dossier_id', dossierId).order('id').range(debut, fin),
   )
   // Lue en partie, la lecture garde son motif : `soldeAuReleve` se tait, et l'écran le dit.

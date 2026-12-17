@@ -12,6 +12,7 @@ import { comptesRequis, estLignePartagee, liensPerdus, planReinsertion, referenc
 import { lireSauvegarde, serialiserSauvegarde } from './sauvegardeFichier'
 import type { Piece } from './types'
 import { referenceDUnePiece } from './fec'
+import { relireLesControles } from './couvertureRelue'
 import {
   AUJOURD_HUI, CATEGORIES_CITEES, DOSSIER_DE_DEMONSTRATION, FAITE_LE, NOM_DE_LA_DEMONSTRATION, composerLeDossier, contenuDeLaSauvegarde,
   controlesDuDossier, resumeDuPoint, sauvegardeDeDemonstration,
@@ -86,9 +87,10 @@ describe('les contrôles de l’application sur le dossier', () => {
   const dossier = composerLeDossier()
   const controles = controlesDuDossier(contenuDeLaSauvegarde(dossier, CABINET), CATEGORIES_CITEES)
 
-  it('chaque relevé boucle sur ses mouvements', () => {
+  it('chaque relevé boucle sur ses mouvements, et tient encore à la lecture (REL-BQ1, lib/couvertureRelue.ts)', () => {
     expect(controles.relevesEnEcart).toEqual([])
     expect(dossier.controles).toHaveLength(21)
+    expect(relireLesControles(dossier.controles, dossier.lignes).filter((r) => !r.tient || r.lecture !== 'matin')).toEqual([])
   })
 
   it(`la Vue d’ensemble au ${AUJOURD_HUI} dit les points voulus, et eux seuls`, () => {

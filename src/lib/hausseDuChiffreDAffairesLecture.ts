@@ -167,8 +167,9 @@ export async function lireLaHausseDuDossier(dossier: DossierDeLaHausse, aujourdH
 }
 
 /**
- * Les mois reçus du relevé (COTISR-Q2) : les comptes bancaires du dossier et les contrôles de ses relevés, lus en entier, partagés
- * compte par compte avec les mouvements déjà lus. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
+ * Les mois reçus du relevé (COTISR-Q2) : les comptes bancaires du dossier et les contrôles de ses relevés, lus en entier avec la
+ * somme que chacun a mesurée à l'import (REL-BQ1 : elle se revérifie sur les mouvements), partagés compte par compte avec les
+ * mouvements déjà lus — TOUS ceux du dossier. Une lecture refusée ou partielle, un relevé d'un compte non rendu : le motif, et
  * l'alerte se tait. Ne rejette jamais.
  */
 export async function lireLaCouvertureDuReleve(dossierId: string, lignes: readonly LigneBancaire[]):
@@ -177,7 +178,7 @@ export async function lireLaCouvertureDuReleve(dossierId: string, lignes: readon
     const [comptes, controles] = await Promise.all([
       lireLesComptesDuDossier(dossierId),
       lireTout<ControleAnalyse>((debut, fin) =>
-        supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, compte_bancaire_id', { count: 'exact' })
+        supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, somme_mouvements, compte_bancaire_id', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin),
       ),
     ])

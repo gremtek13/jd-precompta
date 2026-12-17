@@ -32,7 +32,8 @@ import type { VentesFacturees } from './ventesFacturees'
 // quand ses trois mois sont REÇUS et qu'aucun de ses crédits n'est encore à traiter — sinon il est « en attente ». Un mois est
 // reçu quand il est couvert jusqu'à son dernier jour par un relevé contrôlé cohérent, pour CHAQUE compte bancaire qui l'attend
 // (COTISR-Q2 (A), 02/12/2026 : la règle de « Mon année », `intervallesCouverts` et `finDeCouverture` de lib/analyseDeMaBanque.ts,
-// réutilisées ; le compte attendu, `compteAttenduLeMois` de lib/releveParCompte.ts). Un mouvement dans le mois n'y suffit plus :
+// réutilisées ; le compte attendu, `compteAttenduLeMois` de lib/releveParCompte.ts), et dont le contrôle TIENT ENCORE sur les
+// mouvements de ce compte (REL-BQ1 (A), lib/couvertureRelue.ts). Un mouvement dans le mois n'y suffit plus :
 // un relevé importé jusqu'au 15 décembre faisait juger le 4e trimestre sur un demi-mois de recettes (−11,1 % annoncés à tort). Une comparaison ne se
 // fait que si ses DEUX périodes sont ainsi complètes et que la période d'un an plus tôt a des recettes : sinon elle est « non
 // comparable » ; les douze mois demandent donc deux ans de relevé, mois par mois. Sans aucune comparaison, l'alerte est « sans
@@ -117,11 +118,12 @@ export function aUnSeuil(s: SeuilsDeLAlerte): boolean {
 /** Un mouvement du relevé, pour dire un crédit encore à traiter. */
 export type MouvementDuReleve = Pick<LigneBancaire, 'date' | 'montant' | 'statut'>
 
-/** Un compte bancaire du dossier, pour dire ses mois reçus : le compte (nul quand le dossier n'en distingue pas), les dates de
- *  ses mouvements (qui datent son ouverture s'il ne la dit pas) et les contrôles de ses relevés. */
+/** Un compte bancaire du dossier, pour dire ses mois reçus : le compte (nul quand le dossier n'en distingue pas), ses
+ *  mouvements — leurs dates datent son ouverture s'il ne la dit pas, leurs montants revérifient ses contrôles (REL-BQ1) — et
+ *  les contrôles de ses relevés. */
 export interface CompteCouvert {
   compte: Pick<CompteDuReleve, 'principal' | 'ouvert_le' | 'clos_le'> | null
-  lignes: readonly Pick<LigneBancaire, 'date'>[]
+  lignes: readonly Pick<LigneBancaire, 'date' | 'montant'>[]
   controles: readonly ControleAnalyse[]
 }
 
@@ -129,7 +131,7 @@ export interface CompteCouvert {
  *  comptes illisibles, une ligne d'un compte que la lecture n'a pas rendu) — elle se tait alors, comme sur une lecture partielle. */
 export function comptesCouverts(
   comptes: LectureDesComptes,
-  lignes: readonly (Pick<LigneBancaire, 'date'> & { compte_bancaire_id?: string | null })[],
+  lignes: readonly (Pick<LigneBancaire, 'date' | 'montant'> & { compte_bancaire_id?: string | null })[],
   controles: readonly (ControleAnalyse & { compte_bancaire_id?: string | null })[],
 ): { ok: true; comptes: CompteCouvert[] } | { ok: false; motif: string } {
   if (comptes.etat === 'sans_objet') return { ok: true, comptes: [{ compte: null, lignes, controles }] }
@@ -150,9 +152,10 @@ export function comptesCouverts(
 }
 
 /** Les mois reçus : un mois l'est quand au moins un compte l'attend et que CHAQUE compte qui l'attend le couvre, du 1er à son
- *  dernier jour, par des relevés contrôlés cohérents (la règle de « Mon année »). */
+ *  dernier jour, par des relevés contrôlés cohérents dont le contrôle tient encore sur SES mouvements (la règle de « Mon
+ *  année », REL-BQ1 (A)). Chaque contrôle se relit une fois, à la construction, jamais à chaque mois demandé. */
 export function moisRecusDuReleve(comptes: readonly CompteCouvert[]): (mois: string) => boolean {
-  const parts = comptes.map((c) => ({ ...c, intervalles: intervallesCouverts(c.controles) as readonly Intervalle[] }))
+  const parts = comptes.map((c) => ({ ...c, intervalles: intervallesCouverts(c.controles, c.lignes) as readonly Intervalle[] }))
   return (mois) => {
     const attendus = parts.filter((p) => compteAttenduLeMois(p, mois))
     if (attendus.length === 0) return false
