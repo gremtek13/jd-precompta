@@ -58,7 +58,14 @@ vi.mock('./franchiseDesRecettesTaxables', async (original) => {
   const module = await original<typeof import('./franchiseDesRecettesTaxables')>()
   return { ...module, get NATURE_TAXABLE_PREVUE() { return drapeauTaxable.leve ?? module.NATURE_TAXABLE_PREVUE } }
 })
-afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null })
+// Le drapeau de la couverture relue (REL-BQ1, la préparée n° 55), joué de même : baissé, comme le vrai, la liste d'hier ; levé, le
+// point des relevés qui ne tiennent plus.
+const drapeauDeLaCouverture = vi.hoisted(() => ({ leve: null as boolean | null }))
+vi.mock('./couvertureRelue', async (original) => {
+  const module = await original<typeof import('./couvertureRelue')>()
+  return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve ?? module.COUVERTURE_RELUE_PREVUE } }
+})
+afterEach(() => { drapeau.leve = null; drapeauDesNatures.leve = null; drapeauTaxable.leve = null; drapeauDeLaCouverture.leve = null })
 
 function donnees(o: Partial<DonneesDeLaChecklist>): DonneesDeLaChecklist {
   return {
@@ -1142,6 +1149,38 @@ describe('le point « releves-en-rupture »', () => {
 
   it('se tait sur une lecture partielle', () => {
     expect(point(null)?.nb).toBe(0)
+  })
+})
+
+// REL-BQ1-Q4 (A), décision du cabinet du 17/12/2026 : un relevé contrôlé dont un mouvement de sa période a changé depuis son import,
+// en « attention », vers l'onglet Banque, jamais un préalable ; muet sur une lecture partielle. Le drapeau `COUVERTURE_RELUE_PREVUE`
+// baissé, le point n'existe pas.
+describe('le point « releves-qui-ne-tiennent-plus » (REL-BQ1-Q4)', () => {
+  const JUIN: ControleReleveBancaire = {
+    id: 'juin', dossier_id: 'd1', compte_bancaire_id: 'cb-essai', source_fichier: 'juin.csv', solde_initial: 1000, solde_final: 950,
+    somme_mouvements: -50, ecart: 0, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-30', created_at: '2025-07-01T10:00:00Z',
+    convention_du_solde: 'matin',
+  }
+  const LIGNES = [ligne({ id: 'l-juin', date: '2025-06-10', montant: -100 })]
+  const point = (controlesReleves: ControleReleveBancaire[] | null, lignes: LigneBancaire[] = LIGNES) =>
+    pointsDeLaChecklist(donnees({ controlesReleves, lignes }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'releves-qui-ne-tiennent-plus')
+
+  it('baissé : le point n’existe pas', () => {
+    expect(point([JUIN])).toBeUndefined()
+  })
+
+  it('levé : chaque relevé qui ne tient plus, en attention vers Banque, sa période et son écart ; un relevé qui tient, rien', () => {
+    drapeauDeLaCouverture.leve = true
+    expect(point([JUIN])).toMatchObject({
+      nb: 1, severite: 'attention', cible: 'banque', detail: `du 01/06/2025 au 30/06/2025 : ${formatMoney(50)} de moins qu’à l’import.`,
+    })
+    expect(point([{ ...JUIN, solde_final: 900, somme_mouvements: -100 }])?.nb).toBe(0)
+  })
+
+  it('levé : muet sur une lecture partielle, et sur une somme non lue', () => {
+    drapeauDeLaCouverture.leve = true
+    expect(point(null)?.nb).toBe(0)
+    expect(point([{ ...JUIN, somme_mouvements: null as unknown as number }])?.nb).toBe(0)
   })
 })
 

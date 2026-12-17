@@ -32,7 +32,7 @@ export async function lireLesMoisRecusDuReleve(dossierId: string): Promise<MoisR
       ),
       lireTout<ControleAnalyse & { compte_bancaire_id: string | null }>((debut, fin) =>
         COUVERTURE_RELUE_PREVUE
-          ? supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, compte_bancaire_id', { count: 'exact' })
+          ? supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, convention_du_solde, compte_bancaire_id', { count: 'exact' })
             .eq('dossier_id', dossierId).order('id').range(debut, fin)
           : supabase.from('controles_releves_bancaires').select('id, coherent, periode_debut, periode_fin, compte_bancaire_id', { count: 'exact' })
             .eq('dossier_id', dossierId).order('id').range(debut, fin),

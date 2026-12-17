@@ -101,6 +101,7 @@ interface Raison { raison: string; prouveePar?: RegExp }
 const PREUVES: Readonly<Record<string, Cas | Raison>> = {
   'releve-incoherent': { raison: 'compte des relevés, pas des mouvements : Banque les montre sous tout filtre' },
   'releves-en-rupture': { raison: 'compte des paires de relevés, pas des mouvements' },
+  'releves-qui-ne-tiennent-plus': { raison: 'compte des relevés, pas des mouvements : Banque les montre sous tout filtre' },
   'montant-suspect': { raison: 'compte des pièces dont le montant n’est sur AUCUN mouvement : rien à montrer d’un mouvement compté' },
   'pieces-payees-en-partie': { raison: 'le geste est de rapprocher le paiement qui manque, un mouvement à traiter : « Non rapprochés »' },
   'sans-contrepartie': { raison: 'des écritures qui attendent leur mouvement, à traiter : « Non rapprochés »' },

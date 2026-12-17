@@ -84,7 +84,7 @@ const HIER = {
 }
 const LEVE = {
   lignes: 'lignes_bancaires : id, date, montant, compte_bancaire_id',
-  controles: 'controles_releves_bancaires : id, coherent, periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, compte_bancaire_id',
+  controles: 'controles_releves_bancaires : id, coherent, periode_debut, periode_fin, solde_initial, solde_final, somme_mouvements, convention_du_solde, compte_bancaire_id',
 }
 
 beforeEach(() => {
@@ -113,6 +113,22 @@ describe('les mois reçus de l’export par période (lib/exportParPeriodeLectur
     expect([...faux.demandes].sort()).toEqual([HIER.comptes, LEVE.controles, LEVE.lignes])
     faux.tables.lignes_bancaires = nues(SANS_L3)
     expect(await recus()).toEqual([true, false, true])
+  })
+
+  it('levé : la convention gardée avec le contrôle est demandée, et passe avant le chaînage (REL-BQ1-Q2, préparée n° 55)', async () => {
+    faux.leve = true
+    // Un crédit de 10 € le 1er février, que le relevé de février porte (somme 160) : chaîné au matin, il tient.
+    const avecLe1er = [...LIGNES, ligne({ id: 'l5', date: '2026-02-01', montant: 10 })]
+    const fevrier = (convention: string | null) => nues(CONTROLES.map((k) => (k.id === 'k2'
+      ? { ...k, solde_final: 1260, somme_mouvements: 160, convention_du_solde: convention } : k.id === 'k3' ? { ...k, solde_initial: 1260, solde_final: 1560 } : k)))
+    faux.tables.lignes_bancaires = nues(avecLe1er)
+    faux.tables.controles_releves_bancaires = fevrier(null)
+    expect(await recus()).toEqual([true, true, true])
+    // Gardée « la veille au soir », le 1er février n'est plus du relevé : sa somme ne tombe plus juste, février n'est plus reçu.
+    faux.tables.controles_releves_bancaires = fevrier('veille_au_soir')
+    expect(await recus()).toEqual([true, false, true])
+    faux.tables.controles_releves_bancaires = fevrier('matin')
+    expect(await recus()).toEqual([true, true, true])
   })
 
   it('levé : une somme ou un montant que la base ne rend pas est une lecture ratée, jamais « non couvert »', async () => {
@@ -148,7 +164,7 @@ describe('les mois reçus de l’alerte du chiffre d’affaires (lib/hausseDuChi
 
 describe('les contrôles que « Ma banque » du client lit (lib/banqueClientLecture.ts)', () => {
   const HIER_CLIENT = 'controles_releves_bancaires : id, solde_final, coherent, periode_debut, periode_fin, created_at'
-  const LEVE_CLIENT = 'controles_releves_bancaires : id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, created_at'
+  const LEVE_CLIENT = 'controles_releves_bancaires : id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, convention_du_solde, created_at'
 
   it('baissé : les colonnes d’hier, avec ou sans le compte, et les lignes rendues sans solde d’ouverture ni somme', async () => {
     const sans = await lireLesControlesDuClient(D, false)

@@ -65,6 +65,8 @@ import {
   nombreDeConstatsTaxables,
 } from './franchiseDesRecettesTaxables'
 import { detailDesRuptures, rupturesDesReleves } from './suiteDesReleves'
+import { COUVERTURE_RELUE_PREVUE } from './couvertureRelue'
+import { detailDesRelevesQuiNeTiennentPlus, relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 import type { LectureDesComptes } from './importParCompte'
 import type { LectureDesParametres } from './parametresDesCotisations'
 import { jonctionsParCompte, moisManquantsParCompte, releveParCompte, type MoisManquantsDuReleve } from './releveParCompte'
@@ -1031,6 +1033,11 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // contrôles, le relevé ou les comptes ne sont pas lus en entier.
   const rupturesDuReleve = controlesReleves === null || releveDesComptes.etat !== 'parts' ? []
     : rupturesDesReleves(jonctionsParCompte(releveDesComptes.parts))
+  // REL-BQ1-Q4 (A) : les relevés qui ne tiennent plus depuis leur import (lib/relevesQuiNeTiennentPlus.ts), le drapeau
+  // `COUVERTURE_RELUE_PREVUE` levé seulement. Muets sur une lecture partielle des contrôles ou du relevé, comme les ruptures, et
+  // sur une part qu'il manque de quoi relire.
+  const quiNeTiennentPlus = !COUVERTURE_RELUE_PREVUE || controlesReleves === null || releveDesComptes.etat !== 'parts' ? []
+    : relevesQuiNeTiennentPlus(releveDesComptes.parts) ?? []
   // L'exercice de chaque point qui mène à Pièces ou à Banque (voir `exercice`) : la date de ses pièces, ou celle de ses mouvements.
   const datesDesPieces = (pieces: readonly Pick<Piece, 'date_piece'>[]) => exerciceDesDates(pieces.map((p) => p.date_piece))
   const datesDesMouvements = (mouvements: readonly { date: string }[]) => exerciceDesDates(mouvements.map((l) => l.date))
@@ -1059,6 +1066,10 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
     // exporté en partie, que son propre contrôle ne voit pas (il boucle). « Attention » : une alerte, jamais un blocage ; l'onglet
     // Banque montre chaque rupture. Muet sur une lecture partielle des contrôles ou du relevé (`controlesReleves` nul).
     { id: 'releves-en-rupture', label: 'paire[s] de relevés bancaires qui ne se [suit|suivent] pas — le solde de clôture de l’un n’est pas l’ouverture du suivant', action: 'Voir ces relevés', nb: rupturesDuReleve.length, cible: 'banque', severite: 'attention', detail: detailDesRuptures(rupturesDuReleve) },
+    // REL-BQ1-Q4 (A), décision du cabinet du 17/12/2026 : un relevé contrôlé dont un mouvement de sa période a changé depuis son
+    // import. « Attention » : jamais un préalable de la validation (la décision du cabinet) ; l'onglet Banque montre chacun, avec
+    // son écart. Le drapeau `COUVERTURE_RELUE_PREVUE` baissé, le point n'existe pas : la liste d'hier, à l'octet.
+    ...(COUVERTURE_RELUE_PREVUE ? [{ id: 'releves-qui-ne-tiennent-plus', label: 'relevé[s] bancaire[s] qui ne [tient|tiennent] plus depuis [son|leur] import — un mouvement de [sa|leur] période a changé', action: 'Voir ces relevés', nb: quiNeTiennentPlus.length, cible: 'banque', severite: 'attention', detail: detailDesRelevesQuiNeTiennentPlus(quiNeTiennentPlus) } satisfies PointATraiter] : []),
     // Un montant qui n'apparaît nulle part dans le relevé, à aucune date : relevé incomplet ou montant
     // faux, deux causes qu'aucune règle interne au document ne peut départager (voir CLAUDE.md,
     // « Fiabilité de l'extraction OCR sur les montants »).

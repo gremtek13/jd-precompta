@@ -3,6 +3,7 @@ import { supabase } from './supabase'
 import type { ControleSolde } from './soldeReleve'
 import type { ControleReleveBancaire } from './types'
 import { lireTout } from './lectureComplete'
+import { COUVERTURE_RELUE_PREVUE, type ConventionDuSolde } from './couvertureRelue'
 
 // Conservation du contrôle de cohérence d'un relevé bancaire.
 //
@@ -33,11 +34,17 @@ import { lireTout } from './lectureComplete'
 // `compteBancaireId` (MCB2, sans défaut) : le compte du relevé, écrit avec le contrôle quand l'import le connaît ; nul, la
 // colonne n'est pas nommée — drapeau `COMPTES_BANCAIRES_PREVUS` baissé, elle n'existe pas encore, et un dossier sans
 // compte reçoit de la base le principal qu'elle crée (MCB1).
+//
+// `convention` (REL-BQ1-Q3 (A), préparée n° 55) : la date du solde d'ouverture, que le fichier prouve ou que le cabinet a dite
+// (lib/couvertureRelue.ts, `conventionAGarder`) ; absente ou nulle, la lecture la tirera du chaînage. Le drapeau
+// `COUVERTURE_RELUE_PREVUE` baissé, la colonne n'est pas nommée : elle n'existe pas avant sa migration, et l'écriture est
+// celle d'hier, à l'octet. Levé, elle est toujours nommée, nulle comprise : réimporter un fichier remplace aussi sa convention.
 export async function enregistrerControleReleve(
   dossierId: string,
   sourceFichier: string | null,
   controle: ControleSolde,
   compteBancaireId: string | null,
+  convention?: ConventionDuSolde | null,
 ): Promise<string | null> {
   const ligne = {
     dossier_id: dossierId,
@@ -50,6 +57,7 @@ export async function enregistrerControleReleve(
     coherent: controle.coherent,
     periode_debut: controle.dateInitiale,
     periode_fin: controle.dateFinale,
+    ...(COUVERTURE_RELUE_PREVUE ? { convention_du_solde: convention ?? null } : {}),
   }
 
   const { error } = await supabase

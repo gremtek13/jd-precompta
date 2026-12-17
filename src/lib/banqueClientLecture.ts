@@ -18,7 +18,11 @@ import { supabase } from './supabase'
  *  `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1 (A), lib/couvertureRelue.ts), le solde d'ouverture et la somme mesurée à l'import
  *  aussi : « Mon année » revérifie chaque contrôle sur les mouvements ; la ligne est déjà ouverte au client « Banque »
  *  (`controles_releves_bancaires_lecture_banque`), aucune policy élargie. Baissé, ils ne sont pas demandés. */
-export type ControleDuClient = ControleDeLAccueil & { periode_debut: string | null; solde_initial?: number; somme_mouvements?: number }
+export type ControleDuClient = ControleDeLAccueil & {
+  periode_debut: string | null; solde_initial?: number; somme_mouvements?: number
+  // La convention du solde d'ouverture gardée avec le contrôle (préparée n° 55), lue avec la somme, le drapeau levé.
+  convention_du_solde?: 'matin' | 'veille_au_soir' | null
+}
 
 /**
  * Les contrôles des relevés du dossier, EN ENTIER (tri total par la clé primaire), leur drapeau rendu tel quel à l'appelant,
@@ -31,9 +35,9 @@ export async function lireLesControlesDuClient(dossierId: string, parCompte: boo
     // levé, le solde d'ouverture et la somme que la relecture demande ; baissé, les colonnes d'hier.
     if (COUVERTURE_RELUE_PREVUE) {
       return parCompte
-        ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, created_at, compte_bancaire_id', { count: 'exact' })
+        ? supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, convention_du_solde, created_at, compte_bancaire_id', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin)
-        : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, created_at', { count: 'exact' })
+        : supabase.from('controles_releves_bancaires').select('id, solde_final, coherent, periode_debut, periode_fin, solde_initial, somme_mouvements, convention_du_solde, created_at', { count: 'exact' })
           .eq('dossier_id', dossierId).order('id').range(debut, fin)
     }
     return parCompte

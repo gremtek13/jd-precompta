@@ -15,6 +15,7 @@ import { NON_VALIDEE } from '../../test/ecritures'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { LIBELLES_PAR_DEFAUT, PREFIXES_PAR_DEFAUT } from '../../test/modeles'
 import { formatMoney } from '../../lib/format'
+import { REFUS_SANS_CONVENTION } from '../../lib/couvertureRelue'
 
 // « Tout rapprocher automatiquement » n'avait AUCUN verrou en `useRef`, contrairement à son voisin
 // `validerEtRapprocherLot` juste au-dessus dans le fichier : il ne se désactivait que via
@@ -169,6 +170,13 @@ const drapeauDateDeValeur = vi.hoisted(() => ({ leve: false }))
 vi.mock('../../lib/dateDeValeur', async (original) => {
   const module = await original<typeof import('../../lib/dateDeValeur')>()
   return { ...module, get DATE_DE_VALEUR_PREVUE() { return drapeauDateDeValeur.leve } }
+})
+// REL-BQ1 : le drapeau `COUVERTURE_RELUE_PREVUE` joué par un accesseur — baissé par défaut, comme le vrai : l'écran d'hier ;
+// levé par les cas de la convention du solde et des relevés qui ne tiennent plus (en fin de fichier), qui le rebaissent.
+const drapeauDeLaCouverture = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/couvertureRelue', async (original) => {
+  const module = await original<typeof import('../../lib/couvertureRelue')>()
+  return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
 })
 // Le justificatif qu'on ouvre depuis la fiche d'un mouvement : le chemin demandé, sans ouvrir d'onglet.
 const justificatifs = vi.hoisted(() => ({ ouverts: [] as string[] }))
@@ -8238,5 +8246,97 @@ describe('BanqueTab — une connexion coupée pendant un geste du relevé', () =
     await waitFor(() => expect(alertes).toHaveLength(1))
     expect(alertes[0]).toBe('La connexion à internet s’est coupée avant la réponse : le rapprochement est enregistré, l\'écriture de contrepartie '
       + 'banque peut-être créée. Relisez la liste une fois le réseau revenu, avant de recommencer.')
+  })
+})
+
+// REL-BQ1-Q3 et Q4 (A), décisions du cabinet du 17/12/2026 (la préparée n° 55) : l'import garde la date du solde d'ouverture que
+// le fichier prouve, et la demande au cabinet sinon, avant le clic ; l'onglet dit le relevé qui ne tient plus depuis son import.
+// Le drapeau `COUVERTURE_RELUE_PREVUE` dans ses deux états : baissé, l'import et l'onglet d'hier, à l'octet. Données FICTIVES.
+describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relevé qui ne tient plus', () => {
+  const alertes: string[] = []
+  beforeEach(() => {
+    alertes.length = 0
+    vi.spyOn(window, 'alert').mockImplementation((m?: unknown) => { alertes.push(String(m)) })
+  })
+  afterEach(() => { drapeauDeLaCouverture.leve = false })
+  const controles = () => faux.upserts.filter((u) => u.table === 'controles_releves_bancaires').map((u) => u.valeur as unknown as Record<string, unknown>)
+  // Mars : aucune opération le jour du solde d'ouverture (le 01/03) — le fichier ne prouve rien.
+  const CSV_SANS_LE_PREMIER = ['Date;Libellé;Montant', '01/03/2025;SOLDE CREDITEUR AU 01/03/2025;1 000,00', '05/03/2025;CB PHARMACIE;-12,50',
+    '31/03/2025;SOLDE CREDITEUR AU 31/03/2025;987,50'].join('\n')
+  // Avril : un virement le jour du solde d'ouverture, que le relevé boucle en le comptant — le matin.
+  const CSV_AVEC_LE_PREMIER = ['Date;Libellé;Montant', '01/04/2025;SOLDE CREDITEUR AU 01/04/2025;987,50', '01/04/2025;VIR HONORAIRES;20,00',
+    '30/04/2025;SOLDE CREDITEUR AU 30/04/2025;1 007,50'].join('\n')
+  async function deposer(csv: string, nom: string) {
+    const champ = document.querySelector('input[type=file][accept^=".csv,text/csv"]') as HTMLInputElement
+    await act(async () => { fireEvent.change(champ, { target: { files: [new File([csv], nom, { type: 'text/csv' })] } }) })
+    return screen.findByRole('button', { name: /Importer 1 ligne/ })
+  }
+  const JUIN: ControleReleveBancaire = {
+    id: 'controle-juin', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-juin.csv', solde_initial: 1000,
+    solde_final: 950, somme_mouvements: -50, ecart: 0, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-30',
+    created_at: '2025-07-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  const PHRASE_DE_JUIN = 'Le relevé du 01/06/2025 au 30/06/2025 (« releve-juin.csv ») ne tient plus depuis son import : les mouvements de sa '
+    + 'période font 50,00\u00a0€ de moins qu’à l’import.'
+
+  it('baissé : aucune question, le contrôle part sans la colonne, et aucun relevé ne se dit « ne tient plus »', async () => {
+    reinitialiser()
+    faux.controlesReleves = [JUIN]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect(screen.queryByText(REFUS_SANS_CONVENTION)).toBeNull()
+    expect(screen.queryByText('Un relevé ne tient plus depuis son import')).toBeNull()
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect('convention_du_solde' in controles()[0]).toBe(false)
+  })
+
+  it('levé : le fichier qui ne prouve rien pose la question, sans choix d’emblée, et l’import l’attend avant le clic', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.getByText('Le solde d’ouverture de ce relevé, au 01/03/2025 : celui du matin, ou celui du soir ?')).toBeTruthy()
+    const choix = screen.getAllByRole('radio') as HTMLInputElement[]
+    expect(choix.map((c) => c.checked)).toEqual([false, false, false])
+    expect(screen.getByText(REFUS_SANS_CONVENTION)).toBeTruthy()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Le soir du 01\/03\/2025/)) })
+    expect(screen.queryByText(REFUS_SANS_CONVENTION)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ periode_debut: '2025-03-01', coherent: true, convention_du_solde: 'veille_au_soir' })
+  })
+
+  it('levé : « je ne sais pas » garde une convention nulle ; le fichier qui la prouve la pose sans rien demander', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    let bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Je ne sais pas/)) })
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ convention_du_solde: null })
+    bouton = await deposer(CSV_AVEC_LE_PREMIER, 'releve-avril.csv')
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(2))
+    expect(controles()[1]).toMatchObject({ periode_debut: '2025-04-01', convention_du_solde: 'matin' })
+  })
+
+  it('levé : un relevé dont un mouvement de sa période a changé depuis son import se dit, avec son écart ; celui qui tient, non', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    // Mai, sans mouvement, chaîné au matin avec juin : il tient. Juin a été importé à -50 €, son relevé en porte -100 €.
+    const MAI: ControleReleveBancaire = { ...JUIN, id: 'controle-mai', source_fichier: 'releve-mai.csv', solde_initial: 1000, solde_final: 1000,
+      somme_mouvements: 0, periode_debut: '2025-05-01', periode_fin: '2025-05-31', convention_du_solde: null }
+    faux.controlesReleves = [MAI, JUIN]
+    rendre()
+    const titre = await screen.findByText('Un relevé ne tient plus depuis son import')
+    const carte = titre.closest('.card') as HTMLElement
+    expect(within(carte).getAllByRole('listitem').map((li) => li.textContent)).toEqual([PHRASE_DE_JUIN])
   })
 })

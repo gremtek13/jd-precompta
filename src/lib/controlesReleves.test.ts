@@ -14,6 +14,14 @@ const etat = {
   lignes: [] as Record<string, unknown>[],
 }
 
+// REL-BQ1-Q3 (A), la préparée n° 55 : le drapeau `COUVERTURE_RELUE_PREVUE` joué par un accesseur — baissé par défaut, comme le
+// vrai : l'écriture d'hier, sans la colonne ; levé, la convention du solde d'ouverture toujours nommée, nulle comprise.
+const drapeauDeLaCouverture = vi.hoisted(() => ({ leve: false }))
+vi.mock('./couvertureRelue', async (original) => {
+  const module = await original<typeof import('./couvertureRelue')>()
+  return { ...module, get COUVERTURE_RELUE_PREVUE() { return drapeauDeLaCouverture.leve } }
+})
+
 vi.mock('./supabase', () => ({
   supabase: {
     from: (table: string) => ({
@@ -72,6 +80,25 @@ describe('enregistrerControleReleve', () => {
         periode_debut: '2025-01-01', periode_fin: '2025-12-31',
       })
     })
+  })
+
+  it('baissé, la convention du solde n’est jamais nommée, même donnée (REL-BQ1 : la colonne n’existe pas avant sa migration)', async () => {
+    await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, 'matin')
+    await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null)
+    expect(etat.appels.map((a) => Object.keys(a.ligne as object).includes('convention_du_solde'))).toEqual([false, false])
+  })
+
+  it('levé, la convention du solde est toujours nommée : la donnée, sinon nulle (absente par défaut)', async () => {
+    drapeauDeLaCouverture.leve = true
+    try {
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, 'veille_au_soir')
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null, null)
+      await enregistrerControleReleve('d1', 'releve-2025.csv', controle(), null)
+    } finally {
+      drapeauDeLaCouverture.leve = false
+    }
+    expect(etat.appels.map((a) => (a.ligne as Record<string, unknown>).convention_du_solde)).toEqual(['veille_au_soir', null, null])
+    expect(etat.appels.every((a) => Object.keys(a.ligne as object).includes('convention_du_solde'))).toBe(true)
   })
 
   it('sans compte connu, ne nomme pas la colonne du compte (MCB2 : drapeau baissé, elle n’existe pas encore)', async () => {

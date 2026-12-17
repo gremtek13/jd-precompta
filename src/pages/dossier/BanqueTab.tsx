@@ -50,6 +50,11 @@ import {
 } from '../../lib/releveOfxQif'
 import { chargerControlesReleves, enregistrerControleReleve } from '../../lib/controlesReleves'
 import {
+  COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, REFUS_SANS_CONVENTION, type ConventionALImport, type ReponseDeLaConvention,
+} from '../../lib/couvertureRelue'
+import { phraseDuReleveQuiNeTientPlus, relevesQuiNeTiennentPlus } from '../../lib/relevesQuiNeTiennentPlus'
+import { QuestionDeLaConvention } from './QuestionDeLaConvention'
+import {
   compteAEcrire, compteDeLImport, finAPoser, partDuCompte, refusDeLIdentifiant, refusDuCompte, refusDuNomDuFichier,
   type LectureDesComptes,
 } from '../../lib/importParCompte'
@@ -634,6 +639,14 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
     if (controlesReleves === null || lignesIncompletes) return []
     const releve = releveParCompte(lectureDesComptesDuReleve, lignes, controlesReleves)
     return releve.etat === 'parts' ? rupturesDesReleves(jonctionsParCompte(releve.parts)) : []
+  }, [controlesReleves, lignes, lignesIncompletes, lectureDesComptesDuReleve])
+  // REL-BQ1-Q4 (A) : les relevés qui ne tiennent plus depuis leur import (lib/relevesQuiNeTiennentPlus.ts), sur un relevé et des
+  // contrôles lus en entier, compte après compte, le drapeau `COUVERTURE_RELUE_PREVUE` levé seulement ; baissé, rien (l'écran
+  // d'hier). Une part qu'il manque de quoi relire tait tout.
+  const relevesQuiNeTiennentPlusDuReleve = useMemo(() => {
+    if (!COUVERTURE_RELUE_PREVUE || controlesReleves === null || lignesIncompletes) return []
+    const releve = releveParCompte(lectureDesComptesDuReleve, lignes, controlesReleves)
+    return releve.etat === 'parts' ? relevesQuiNeTiennentPlus(releve.parts) ?? [] : []
   }, [controlesReleves, lignes, lignesIncompletes, lectureDesComptesDuReleve])
   const virements = useMemo(
     () => virementsInternes(lignes, lectureDesComptesDuReleve, modele.plan.virements_internes, mouvementsHorsDesLots(ventes), anneesValidees),
@@ -2340,6 +2353,25 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
         </div>
       )}
 
+      {relevesQuiNeTiennentPlusDuReleve.length > 0 && (
+        <div className="card" style={{ marginBottom: 20 }}>
+          <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
+            {relevesQuiNeTiennentPlusDuReleve.length === 1 ? 'Un relevé ne tient plus depuis son import'
+              : `${relevesQuiNeTiennentPlusDuReleve.length} relevés ne tiennent plus depuis leur import`}
+            <span className="badge badge-warning">à regarder</span>
+          </h3>
+          <p className="muted" style={{ marginTop: -8 }}>
+            Chaque relevé bouclait à son import. Depuis, un mouvement de sa période a été retiré, ajouté ou changé : la somme des
+            mouvements de sa période n’est plus celle du fichier, et ses jours ne comptent plus comme couverts. Rien n’est bloqué.
+          </p>
+          <ul style={{ margin: 0, paddingLeft: 20 }}>
+            {relevesQuiNeTiennentPlusDuReleve.map((r) => (
+              <li key={r.controle.id} style={{ marginBottom: 4 }}>{phraseDuReleveQuiNeTientPlus(r)}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
       {piecesMontantSuspect.length > 0 && (
         <div className="card" style={{ marginBottom: 20 }}>
           <h3 style={{ marginTop: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
@@ -3238,6 +3270,24 @@ function celluleDeLaDateDeValeur(l: ReturnType<typeof interpreterReleve>['lignes
   return l.valeur.ecart === 'illisible' ? 'Illisible, non gardée' : `À plus de ${ECART_MAXIMAL_DE_LA_DATE_DE_VALEUR} jours, non gardée`
 }
 
+// REL-BQ1-Q3 (A) : ce que l'import fait de la date du solde d'ouverture d'un fichier (lib/couvertureRelue.ts, `conventionALImport`),
+// et la clé de sa question — le fichier, ses dates, ses soldes et sa somme : une réponse ne vaut que pour le fichier qui l'a reçue.
+// Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien : l'import d'hier.
+interface ConventionDuFichier { a: ConventionALImport; cle: string }
+function conventionDuFichier(
+  soldes: { date: string; montant: number }[], operations: { date: string; montant: number }[], fichier: string | null,
+): ConventionDuFichier | null {
+  if (!COUVERTURE_RELUE_PREVUE) return null
+  const controle = controlerSolde(soldes, operations)
+  if (controle === null) return { a: { etat: 'sans_objet' }, cle: '' }
+  return {
+    a: conventionALImport(controle, operations),
+    cle: [fichier ?? '', controle.dateInitiale, controle.dateFinale, controle.soldeInitial, controle.soldeFinal, controle.sommeMouvements].join('|'),
+  }
+}
+/** Le jour qu'une question demande, ou nul : le fichier prouve sa convention, ou n'a rien à demander. */
+const jourDeLaQuestion = (q: ConventionDuFichier | null) => (q !== null && q.a.etat === 'a_demander' ? q.a.jour : null)
+
 // `frontiere` : un mouvement daté d'un exercice validé ne s'importe plus — la base refuserait le lot entier. Il est
 // écarté et compté, comme un doublon, et l'alerte de fin d'import le dit : un relevé qui en porte, c'est un exercice
 // validé auquel il manque des mouvements, et rien ne peut plus les y ajouter.
@@ -3296,6 +3346,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // (source_fichier) pour pouvoir retrouver le relevé d'origine plus tard, notamment quand le libellé
   // est retombé sur le générique "Mouvement bancaire".
   const [sourceFileName, setSourceFileName] = useState<string | null>(null)
+  // REL-BQ1-Q3 (A) : la réponse du cabinet à la date du solde d'ouverture, pour la question qu'elle a reçue (sa clé) — un autre
+  // fichier, ou le même aux soldes changés, la repose.
+  const [reponseDeLaConvention, setReponseDeLaConvention] = useState<{ cle: string; reponse: ReponseDeLaConvention } | null>(null)
   // PLUSIEURS COMPTES BANCAIRES (MCB2, `lib/importParCompte.ts`) : le relevé entre sous un compte, jamais deviné quand le
   // dossier en tient deux ou plus ; le dédoublonnage, le recouvrement et la suite des soldes se jugent sur la part du relevé
   // de CE compte. Drapeau baissé : `sans_objet`, rien ne se lit, tout le relevé est un compte comme avant. La lecture est
@@ -3516,6 +3569,16 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
     ? phraseDuControleSansLesDatesAVenir({ soldesDuControle: lecturePdf.soldes, operations: lecturePdf.operations, operationsAVenir: lecturePdf.operationsAVenir })
     : null
   const refusPartPdf = partPdf ? refusDeLaPart(partPdf, frontiere, 'Aucune opération à importer : leurs montants sont nuls ou leurs dates vides.') : null
+  // REL-BQ1-Q3 (A) : la date du solde d'ouverture que le fichier prouve, sinon demandée avant le clic (lib/couvertureRelue.ts,
+  // `conventionALImport`), sur les soldes et les opérations que le contrôle somme. Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien.
+  const conventionCsv = useMemo(() => (interpretation
+    ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, sourceFileName) : null), [interpretation, sourceFileName])
+  const conventionPdf = useMemo(() => (lecturePdf
+    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, sourceFileName) : null), [lecturePdf, sourceFileName])
+  const reponseDuFichier = (q: ConventionDuFichier | null) => (q !== null && reponseDeLaConvention?.cle === q.cle ? reponseDeLaConvention.reponse : null)
+  const refusDeLaConvention = (q: ConventionDuFichier | null) => (q?.a.etat === 'a_demander' && reponseDuFichier(q) === null ? REFUS_SANS_CONVENTION : null)
+  const refusConventionCsv = refusDeLaConvention(conventionCsv)
+  const refusConventionPdf = refusDeLaConvention(conventionPdf)
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -3614,6 +3677,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // Une opération à 0,00 € (un montant effacé dans l'aperçu) ou sans date s'écarte et se compte (`operationsDuPdf`).
       // Une opération datée à venir aussi, par la règle du CSV (IMPORT-FUTUR-PDF (A)) : ni au relevé, ni au contrôle.
       const { operations, soldes: soldesDesignes, nulles, sansDate, operationsAVenir } = operationsDuPdf(pdfRows, aujourdHuiAParis())
+      // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
+      if (refusConventionPdf) throw new Error(refusConventionPdf)
+      const conventionGardeePdf = conventionPdf === null ? null : conventionAGarder(conventionPdf.a, reponseDuFichier(conventionPdf))
 
       // Par multiplicité (`partagerParMultiplicite`) : deux opérations identiques du même relevé s'importent toutes deux.
       const { nouvelles, dejaPresentes: doublons } = partagerParMultiplicite(operations, lignesDuCompte)
@@ -3642,7 +3708,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       // lignes écartées comme déjà présentes en base en font partie — les retirer ferait apparaître
       // un écart qui n'existe pas dès qu'un relevé chevauche un import précédent (comme côté CSV).
       const controlePdf = controlerSolde(soldesDesignes, operations)
-      const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, sourceFileName, controlePdf, compteEcrit) : null
+      const controlePdfNonGarde = controlePdf ? await enregistrerControleReleve(dossierId, sourceFileName, controlePdf, compteEcrit, conventionGardeePdf) : null
       // La suite des soldes (RELEVE-Q1), comme pour un CSV : le contrôle du relevé, confronté aux relevés déjà importés.
       const insereesPdf = aInserer.map((r) => ({ date: r.date, montant: r.montant, source_fichier: sourceFileName }))
       const suitePdf = controlePdf ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...insereesPdf], controleDuFichier(sourceFileName, controlePdf))
@@ -3656,6 +3722,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setPdfRows(null)
       setPdfLignes(null)
       setSourceFileName(null)
+      setReponseDeLaConvention(null)
       // Le relevé est importé : le compte choisi l'était pour lui seul, le suivant se choisit de nouveau.
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
@@ -3691,6 +3758,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const refus = (rows ? refusDesTableauxSuivants(dataRows) ?? refusDeLaDevise(rows, dataRows) : null)
         ?? refusDuReglage(reglage) ?? refusDesLignesATrancher(interpretation.aTrancher)
       if (refus) throw new Error(refus)
+      // REL-BQ1-Q3 (A) : la date du solde d'ouverture demandée et sans réponse retient l'import, avant toute écriture.
+      if (refusConventionCsv) throw new Error(refusConventionCsv)
+      const conventionGardee = conventionCsv === null ? null : conventionAGarder(conventionCsv.a, reponseDuFichier(conventionCsv))
       // Les opérations d'un OFX dont le signe contredit le type, dites dans l'aperçu, se confirment encore au clic : elles
       // entrent avec le signe du montant, jamais retourné, et aucun écran ne retire un mouvement importé.
       const sensDouteux = ofxQif ? phraseDesSensDouteux(ofxQif.sensDouteux) : null
@@ -3739,6 +3809,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       setRows(null)
       setOfxQif(null)
       setSourceFileName(null)
+      setReponseDeLaConvention(null)
       setCompteChoisi(null)
       setRelectureDesComptes((n) => n + 1)
       onImported()
@@ -3765,7 +3836,7 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       const controle = controlerSolde(soldesDuControle, toInsert)
       // Conservé en base, et pas seulement annoncé : l'alerte ci-dessous disparaît au premier clic,
       // alors qu'un relevé qui ne boucle pas reste un problème tant qu'il n'est pas traité.
-      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit) : null
+      const controleRefuse = controle ? await enregistrerControleReleve(dossierId, sourceFileName, controle, compteEcrit, conventionGardee) : null
       // La suite des soldes avec les relevés déjà importés (RELEVE-Q1), dite après l'import : le relevé en base tel qu'il est
       // devenu. Un fichier sans ses deux soldes a sa phrase des soldes ; sans aucune ligne de solde, l'aperçu l'a dit.
       const suite = controle ? phraseDeLaSuiteDuFichier(controlesDuCompte, [...lignesDuCompte, ...aInserer], controleDuFichier(sourceFileName, controle))
@@ -3996,8 +4067,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {refusReglage && <p className="error-text">{refusReglage}</p>}
           {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
           {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
+          {conventionCsv !== null && jourDeLaQuestion(conventionCsv) !== null && (
+            <QuestionDeLaConvention jour={jourDeLaQuestion(conventionCsv) as string} nom="convention-du-solde-csv" reponse={reponseDuFichier(conventionCsv)}
+              onRepondre={(reponse) => setReponseDeLaConvention({ cle: conventionCsv.cle, reponse })} />
+          )}
+          {refusConventionCsv && <p className="error-text">{refusConventionCsv}</p>}
 
-          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null}>
+          <button className="btn btn-primary" onClick={handleImport} disabled={importing || lectureIncomplete !== null || lectureEnCours || refusReglage !== null || refusPartCsv !== null || refusCompte !== null || refusConventionCsv !== null}>
             {importing ? 'Import…' : `Importer ${accorder(interpretation?.operations.length ?? 0, 'ligne')}`}
           </button>
         </>
@@ -4099,10 +4175,15 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
               {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
               {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}
+              {conventionPdf !== null && jourDeLaQuestion(conventionPdf) !== null && (
+                <QuestionDeLaConvention jour={jourDeLaQuestion(conventionPdf) as string} nom="convention-du-solde-pdf" reponse={reponseDuFichier(conventionPdf)}
+                  onRepondre={(reponse) => setReponseDeLaConvention({ cle: conventionPdf.cle, reponse })} />
+              )}
+              {refusConventionPdf && <p className="error-text">{refusConventionPdf}</p>}
               <button
                 className="btn btn-primary"
                 onClick={handleImportPdfRows}
-                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusPartPdf !== null}
+                disabled={importing || lectureIncomplete !== null || lectureEnCours || refusCompte !== null || refusPartPdf !== null || refusConventionPdf !== null}
               >
                 {importing ? 'Import…' : `Importer ${accorder(lecturePdf?.operations.length ?? 0, 'ligne')}`}
               </button>

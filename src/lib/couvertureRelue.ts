@@ -24,6 +24,13 @@
 //     disent ensemble ;
 //   - sinon, aucune : le relevé ne couvre rien (le côté fermé).
 //
+// LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; préparée n° 55,
+// `convention_du_solde_et_couverture_relue`). Le contrôle garde la convention de son solde d'ouverture (`convention_du_solde`,
+// nulle d'emblée) : l'import la pose quand le fichier la PROUVE (`conventionALImport` : une opération du fichier datée du jour
+// du solde d'ouverture, au total non nul, dans un relevé qui boucle — la veille au soir, elle serait comptée deux fois) et la
+// demande au cabinet sinon, qui peut répondre qu'il ne sait pas. Gardée, elle passe AVANT le chaînage, pour son relevé seul ;
+// nulle, le chaînage d'hier. La base lit la même règle (`couverture_du_releve`, la même préparée), dans le même ordre.
+//
 // LA RÈGLE. Un contrôle cohérent, daté aux deux bouts, TIENT quand la somme, en centimes entiers, des mouvements de son compte
 // datés de sa période, lue sous sa convention (du `periode_debut` au `periode_fin` le matin ; du lendemain au `periode_fin` la
 // veille au soir), égale encore son `somme_mouvements` (chaque montant arrondi au centime une fois, comme à l'import). Il
@@ -50,6 +57,8 @@
 // LA CHARGE. Les contrôles se rangent une fois ; les mouvements se trient une fois par date et se cumulent ; chaque contrôle lit
 // ses sommes par recherche dichotomique : O(C log C + M log M + C log M), jamais M × C. Chaque champ d'un mouvement se lit une fois.
 
+import { formatDate } from './format'
+
 /** REL-BQ1 : baissé jusqu'à la décision du cabinet. Baissé, chaque lecteur rend ce qu'il rendait (la couverture jugée à
  *  l'import) et ses lectures demandent les colonnes d'hier ; levé, il relit chaque contrôle par ce module. */
 export const COUVERTURE_RELUE_PREVUE: boolean = false
@@ -65,6 +74,9 @@ export interface ControleARelire {
   solde_final?: number | null
   /** La somme des mouvements du fichier, en euros, mesurée à l'import. */
   somme_mouvements?: number | null
+  /** La convention gardée avec le contrôle (préparée n° 55) : nulle ou absente, le chaînage la dit. Une lecture du drapeau
+   *  baissé ne la demande pas. */
+  convention_du_solde?: ConventionDuSolde | null
 }
 
 /** Ce qu'un mouvement du relevé en base apporte : sa date (AAAA-MM-JJ) et son montant signé, en euros. */
@@ -91,7 +103,9 @@ export type RaisonQuiNeTientPas =
 
 export type ControleRelu<C> =
   | { controle: C; tient: true; convention: ConventionDuSolde; couvre: PeriodeCouverte | null }
-  | { controle: C; tient: false; raison: RaisonQuiNeTientPas }
+  | { controle: C; tient: false; raison: Exclude<RaisonQuiNeTientPas, 'mouvements_changes'> }
+  // Ce qui a changé depuis l'import, en centimes : la somme des mouvements de sa période en base, moins celle de l'import.
+  | { controle: C; tient: false; raison: 'mouvements_changes'; convention: ConventionDuSolde; ecartCentimes: number }
 
 /** Une lecture à qui manque de quoi relire ses contrôles : ce qu'il faut taire, et pourquoi. */
 export interface LectureIncomplete { de: 'releves' | 'mouvements'; motif: string }
@@ -139,8 +153,9 @@ function jonction(precedent: ControleARelire & Date_, suivant: ControleARelire &
 const estUneConvention = (j: Jonction | null | undefined): j is ConventionDuSolde => j === 'matin' || j === 'veille_au_soir'
 
 /**
- * La convention du solde d'ouverture de chaque relevé daté, lue au chaînage des soldes (l'en-tête) : celle que dit son précédent ;
- * sinon celle que dit son suivant ; sinon celle que tous les chaînages du compte disent ensemble ; sinon `null`. Les contrôles
+ * La convention du solde d'ouverture de chaque relevé daté : celle que son contrôle garde ; sinon, lue au chaînage des soldes
+ * (l'en-tête), celle que dit son précédent ; sinon celle que dit son suivant ; sinon celle que tous les chaînages du compte disent
+ * ensemble ; sinon `null`. Une convention gardée ne vote pas pour ses voisins : le chaînage ne lit que les soldes. Les contrôles
  * reçus sont ceux d'UN compte, à soldes lus (`lectureIncomplete`).
  */
 export function conventionsDesSoldes<C extends ControleARelire>(controles: readonly C[]): Map<C, ConventionDuSolde | null> {
@@ -166,7 +181,9 @@ export function conventionsDesSoldes<C extends ControleARelire>(controles: reado
     const propre = propres.get(k)
     const dites = parLeSuivant.get(k)
     const duSuivant = dites !== undefined && dites.size === 1 ? [...dites][0] : null
-    if (estUneConvention(propre)) conventions.set(k, propre)
+    const gardee = k.convention_du_solde
+    if (estUneConvention(gardee)) conventions.set(k, gardee)
+    else if (estUneConvention(propre)) conventions.set(k, propre)
     else if (propre === 'pas_le_soir') conventions.set(k, (duSuivant ?? duCompte) === 'matin' ? 'matin' : null)
     else conventions.set(k, duSuivant ?? duCompte)
   }
@@ -225,7 +242,8 @@ export function relireLesControles<C extends ControleARelire>(
     const convention = conventions.get(controle) ?? null
     if (convention === null) return { controle, tient: false, raison: 'convention_inconnue' }
     const total = cumul[rang(jours, fin, true)] - cumul[rang(jours, debut, convention === 'veille_au_soir')]
-    if (total !== centimes(controle.somme_mouvements as number)) return { controle, tient: false, raison: 'mouvements_changes' }
+    const aLImport = centimes(controle.somme_mouvements as number)
+    if (total !== aLImport) return { controle, tient: false, raison: 'mouvements_changes', convention, ecartCentimes: total - aLImport }
     if (convention === 'matin') return { controle, tient: true, convention, couvre: { debut, fin } }
     const lendemain = depuisJour(versJour(debut) + 1)
     return { controle, tient: true, convention, couvre: lendemain <= fin ? { debut: lendemain, fin } : null }
@@ -252,4 +270,54 @@ export function periodesCouvertes(controles: readonly ControleARelire[], mouveme
 /** Un contrôle cohérent et daté aux deux bouts : un relevé que le cabinet a contrôlé, qu'il tienne encore ou non. */
 export function estUnReleveControle(controle: ControleARelire): boolean {
   return controle.coherent && !!controle.periode_debut && !!controle.periode_fin && controle.periode_debut <= controle.periode_fin
+}
+
+/** Ce que l'import fait de la convention d'un relevé (REL-BQ1-Q3 (A)) : rien à demander sans contrôle qui boucle (le relevé ne
+ *  couvre rien) ; la poser quand le fichier la prouve ; la demander au cabinet sinon. */
+export type ConventionALImport =
+  | { etat: 'sans_objet' }
+  | { etat: 'prouvee'; convention: ConventionDuSolde }
+  | { etat: 'a_demander'; jour: string }
+
+/** Le contrôle d'un fichier à l'import (lib/soldeReleve.ts, `ControleSolde`) : ce que la preuve en lit. */
+export interface ControleDuFichier { coherent: boolean; dateInitiale: string }
+
+/**
+ * La convention que le FICHIER prouve, sinon qu'il faut demander. Un relevé qui boucle et qui porte, au jour de son solde
+ * d'ouverture, des opérations au total non nul (en centimes entiers) s'ouvre le MATIN : lu la veille au soir, ce solde les
+ * compterait déjà, et le relevé ne bouclerait pas. Sans opération ce jour-là, ou à un total nul, les deux lectures bouclent :
+ * le fichier ne prouve rien, et la veille au soir ne se prouve jamais par le fichier seul. Sans contrôle, ou qui ne boucle
+ * pas, rien à demander. Les opérations reçues sont celles que le contrôle a sommées.
+ */
+export function conventionALImport(
+  controle: ControleDuFichier | null, operations: readonly { date: string; montant: number }[],
+): ConventionALImport {
+  if (controle === null || !controle.coherent) return { etat: 'sans_objet' }
+  const jour = controle.dateInitiale.slice(0, 10)
+  let net = 0
+  for (const o of operations) if (o.date.slice(0, 10) === jour) net += centimes(o.montant)
+  return net !== 0 ? { etat: 'prouvee', convention: 'matin' } : { etat: 'a_demander', jour }
+}
+
+/** La réponse du cabinet à la question de l'import : une convention, ou « je ne sais pas » (gardée nulle : le chaînage dira). */
+export type ReponseDeLaConvention = ConventionDuSolde | 'inconnue'
+
+/** La convention que l'import garde avec le contrôle : la prouvée ; la réponse du cabinet ; nulle sans objet ou sans savoir. */
+export function conventionAGarder(a: ConventionALImport, reponse: ReponseDeLaConvention | null): ConventionDuSolde | null {
+  if (a.etat === 'prouvee') return a.convention
+  if (a.etat === 'sans_objet' || reponse === null || reponse === 'inconnue') return null
+  return reponse
+}
+
+/** Ce que l'écran d'import dit sous le bouton tant que la question n'a pas de réponse. */
+export const REFUS_SANS_CONVENTION = 'Dites d’abord la date du solde d’ouverture de ce relevé (ci-dessus) : l’import l’attend.'
+
+/** Les trois réponses, dans l'ordre de l'écran, pour le jour du solde d'ouverture (AAAA-MM-JJ). */
+export function choixDeLaConvention(jour: string): { valeur: ReponseDeLaConvention; libelle: string }[] {
+  const date = formatDate(jour)
+  return [
+    { valeur: 'matin', libelle: `Le matin du ${date} : les opérations du ${date} sont sur ce relevé` },
+    { valeur: 'veille_au_soir', libelle: `Le soir du ${date} : les opérations du ${date} sont sur le relevé précédent` },
+    { valeur: 'inconnue', libelle: 'Je ne sais pas : la suite des relevés le dira' },
+  ]
 }

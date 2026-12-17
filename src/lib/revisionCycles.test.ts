@@ -282,6 +282,8 @@ describe('le rangement des contrôles existants', () => {
   const RANGEMENT: Record<CycleRevision, string[]> = {
     tresorerie: [
       'releve-incoherent', 'releves-en-rupture', 'releves-inconnus', 'mouvements-a-traiter', 'lignes-non-rapprochees', 'mouvements-ignores',
+      // REL-BQ1-Q4 (A) : un relevé contrôlé qui ne tient plus depuis son import.
+      'releves-qui-ne-tiennent-plus',
       // Conception 58, § 2.1 (17/11/2026) : la note de frais de l'exploitant rapprochée de son remboursement.
       'notes-de-frais-rapprochees',
       'rapproches-sans-objet', 'rapproches-sans-contrepartie', 'ventilations-incoherentes', 'reglements-groupes-incoherents', 'affectes-perimes',

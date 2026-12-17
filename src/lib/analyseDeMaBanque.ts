@@ -43,6 +43,8 @@ export type ControleAnalyse = {
   solde_initial?: number | null
   solde_final?: number | null
   somme_mouvements?: number | null
+  /** La convention du solde d'ouverture gardée avec le contrôle (préparée n° 55), lue avec eux, le drapeau levé. */
+  convention_du_solde?: 'matin' | 'veille_au_soir' | null
   compte_bancaire_id?: string | null
 }
 
