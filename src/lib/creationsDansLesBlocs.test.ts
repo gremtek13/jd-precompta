@@ -313,7 +313,7 @@ describe('aucun objet ne se crée dans un bloc do, que l’inventaire de l’exp
     // Trente-trois rendus comparés le 08/12/2026 : les deux déclencheurs du registre sans part (`registre_sans_part_personnelle`,
     // PARTNDR-Q1, la préparée 40), relus par sa garde de fin.
     // Trente-quatre le 17/12/2026 : le déclencheur qui garde le type d'une pièce réglée (`type_d_une_piece_reglee`,
-    // PIECETYPEQ1-Q1 (A), la préparée 54), relu par sa garde de fin.
+    // PIECETYPEQ1-Q1 (A), la préparée 54, rangée dans l'export le même jour : 325, par l'outil), relu par sa garde de fin.
     // Cinquante-neuf restrictives le 14/12/2026 : celle du compteur des envois d'e-mails (`envois_du_jour`, MAIL-PLAFOND-Q1 (A), la
     // préparée 51), sous sa condition, sur la table qu'elle crée.
     // Soixante le même jour : celle du compteur des pages lues à la réception (`pages_du_jour`, EXTRACT-PAGES-Q1 (B), la préparée

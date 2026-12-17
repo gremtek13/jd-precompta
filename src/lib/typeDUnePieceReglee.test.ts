@@ -22,10 +22,11 @@ describe('le type d’une pièce réglée', () => {
   })
 })
 
-// LA GARDE EN BASE (PIECETYPEQ1-Q1 (A), la préparée n° 54 `type_d_une_piece_reglee`, pas appliquée) : ses deux refus sont, mot pour
-// mot, ceux de ce module, sous le même code et dans le même ordre ; ses prédicats sont ceux que l'écran lit ; elle se range après les
-// gardes que la fiche dit avant ce module. Ce que la base en fait, l'essai le joue : supabase/essais/typeDUnePieceReglee.sql (et
-// l'étape 214c de caisse.sql, jugée dans les deux états).
+// LA GARDE EN BASE (PIECETYPEQ1-Q1 (A), la n° 54 `type_d_une_piece_reglee`, préparée le 17/12/2026, appliquée par l'outil le même
+// jour sur l'accord du cabinet, PIECETYPE-migration (A), 325, et rangée dans l'export sous la version de sa ligne d'historique) :
+// ses deux refus sont, mot pour mot, ceux de ce module, sous le même code et dans le même ordre ; ses prédicats sont ceux que
+// l'écran lit ; elle se range après les gardes que la fiche dit avant ce module. Ce que la base en fait, l'essai le joue :
+// supabase/essais/typeDUnePieceReglee.sql (et l'étape 214c de caisse.sql, jugée dans les deux états : le retour peut la défaire).
 const RACINE = new URL('../../', import.meta.url).pathname
 const NOM = 'type_d_une_piece_reglee'
 const LA_MIGRATION = ['supabase/schema', 'supabase/preparees'].flatMap((d) => readdirSync(resolve(RACINE, d))
@@ -50,12 +51,20 @@ const prosrc = (definition: string) => {
 const LES_GARDES = definitionsSql('garder_type_d_une_piece_reglee', [{ chemin: LA_MIGRATION[0], texte: MIGRATION }])
 const LA_GARDE = LES_GARDES[0].definition
 
-describe('le type d’une pièce réglée, en base (la préparée n° 54)', () => {
-  it('une seule migration, préparée (puis rangée dans l’export sous sa version) ; son retour et son essai existent', () => {
-    expect(LA_MIGRATION).toHaveLength(1)
+describe('le type d’une pièce réglée, en base (la n° 54, en production depuis 325)', () => {
+  it('rangée dans l’export sous la version de sa ligne d’historique, une seule fois, à son texte d’hier ; plus préparée ni au tableau du banc ; son retour et son essai restent', () => {
+    expect(LA_MIGRATION).toEqual([`supabase/schema/20261217170000_${NOM}.sql`])
     expect(LES_GARDES).toHaveLength(1)
-    expect(LA_MIGRATION[0]).toMatch(new RegExp(`^supabase/(preparees/20261217104500|schema/\\d{14})_${NOM}\\.sql$`))
+    expect(migrationRangee(NOM)).toBe(true)
+    // Le texte appliqué, à l'octet : l'empreinte du fichier préparé, égale à celle de la ligne d'historique (relevée le 17/12/2026).
+    expect(createHash('md5').update(MIGRATION, 'utf8').digest('hex')).toBe('409175cbe967c5a5ebded3dfc8de2064')
     expect(existsSync(resolve(RACINE, 'supabase/essais/typeDUnePieceReglee.sql'))).toBe(true)
+    expect(existsSync(resolve(RACINE, `supabase/preparees/retour/20261217104600_retour_${NOM}.sql`))).toBe(true)
+    const tableau = JSON.parse(readFileSync(resolve(RACINE, 'outils/preparees/tableau.json'), 'utf8')) as {
+      ordre_de_la_chaine: string[]; preparees: { no: string; fichier: string }[]
+    }
+    expect(tableau.preparees.filter((p) => p.no === '54' || p.fichier.endsWith(`_${NOM}.sql`))).toEqual([])
+    expect(tableau.ordre_de_la_chaine).not.toContain('54')
   })
 
   it('la garde dit les deux refus du module, mot pour mot, sous 23514, la pièce rapprochée d’abord ; la caisse illisible reste à l’écran', () => {

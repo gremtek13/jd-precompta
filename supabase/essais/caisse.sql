@@ -1806,10 +1806,11 @@ begin
       '23514', 'Cette pièce est payée par la caisse : elle reste une pièce d''achat ou de vente tant que ce paiement n''est pas retiré.'],
     array['controle4', '214b. … ni une pièce « autre »', 'chef', $q$update pieces set type_piece = 'autre' where id = '{QV}'$q$,
       '23514', 'Cette pièce est payée par la caisse : elle reste une pièce d''achat ou de vente tant que ce paiement n''est pas retiré.'],
-    -- Le sens du paiement : sans la préparée n° 54 (`type_d_une_piece_reglee`, PIECETYPEQ1-Q1), la garde de la caisse laisse la
-    -- pièce passer de l'achat à la vente (la Vue d'ensemble le dit : caisse-paiements-a-retirer) ; avec elle, la base la refuse
-    -- sous les mots de l'écran (`refusDuTypeDUnePieceReglee`), et seulement eux. Le pas se juge dans les deux états, chacun
-    -- strictement : accepté sans elle, refusé avec elle (son essai à elle : typeDUnePieceReglee.sql).
+    -- Le sens du paiement : sans la n° 54 (`type_d_une_piece_reglee`, PIECETYPEQ1-Q1, en production depuis le 17/12/2026, 325),
+    -- la garde de la caisse laisse la pièce passer de l'achat à la vente (la Vue d'ensemble le dit : caisse-paiements-a-retirer) ;
+    -- avec elle, la base la refuse sous les mots de l'écran (`refusDuTypeDUnePieceReglee`), et seulement eux. Le pas se juge dans
+    -- les deux états, chacun strictement : accepté sans elle (son retour joué), refusé avec elle, l'état de la production (son
+    -- essai à elle : typeDUnePieceReglee.sql).
     array['controle4', '214c. MUTATION : elle devient une pièce de vente — sans la préparée 54, la garde de la caisse la laisse passer (le sens du paiement, la Vue d''ensemble le dit : caisse-paiements-a-retirer) ; avec elle, refusée sous les mots de l''écran', 'chef', $q$do $x$ begin update pieces set type_piece = 'vente' where id = '{QV}';
       if to_regprocedure('public.garder_type_d_une_piece_reglee()') is not null then
         raise exception 'la préparée 54 en base laisse passer le changement de type d''une pièce payée par la caisse';

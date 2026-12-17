@@ -1,5 +1,6 @@
--- UNE PIÈCE RÉGLÉE GARDE SON TYPE (PIECETYPEQ1-Q1 (A) ; la préparée n° 54 `type_d_une_piece_reglee`,
--- supabase/preparees/20261217104500_type_d_une_piece_reglee.sql, PAS APPLIQUÉE). À rejouer après toute migration qui touche
+-- UNE PIÈCE RÉGLÉE GARDE SON TYPE (PIECETYPEQ1-Q1 (A) ; la n° 54 `type_d_une_piece_reglee`, appliquée par l'outil le 17/12/2026,
+-- en production depuis (325) : supabase/schema/20261217170000_type_d_une_piece_reglee.sql ; son retour :
+-- supabase/preparees/retour/). À rejouer après toute migration qui touche
 -- `garder_type_d_une_piece_reglee`, la garde de l'exemplaire ou celle de la caisse, ou qui pose un déclencheur BEFORE sur `pieces`.
 -- SANS LA MIGRATION (la garde absente du catalogue), il se dit EN ATTENTE.
 --
