@@ -414,7 +414,7 @@ en montre réellement.
    2025 validé n'en change pas).
    - **La remise d'une ligne de facture** (311 ; Factures émises, 2026) : **M2026-0049** (2.1), sa ligne « Séances de
      masso-kinésithérapie sur site, complément de novembre 2026 », 4 × 60,00 €, **remise 24,00 €**, motif « Remise de fidélité,
-     10 % », figés à la validation ; l'aperçu imprime le brut, la remise, son motif et le net, le total **216,00 €**. Dire : « la
+     10 % », figés à la validation ; l'aperçu imprime la quantité et le prix unitaire, la remise, son motif et le net, le total **216,00 €**. Dire : « la
      remise se porte sur la ligne, avec sa raison ; la facture et sa version électronique portent le net ».
    - **La part non déductible d'une pièce** (299 ; Justificatifs, 2026, la fiche de la facture d'**Énergie Imaginaire** du
      06/02/2026, 378,80 €, payée au relevé) : « Dépense à usage mixte », **75 %** professionnels : **284,10 €** déductibles,

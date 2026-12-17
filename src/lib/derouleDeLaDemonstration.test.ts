@@ -258,7 +258,7 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
 // la 2035 de 2026 et sa concordance, qui demandent la base, se prouvent par preuve.mts et le banc.
 describe('les trois fonctions du 07 au 10/12/2026 dans le dossier (6.8)', () => {
   it('la facture remisée : la remise, son motif et le net', () => {
-    const m = dit(/\*\*remise ([\d ]+,\d\d) €\*\*, motif « ([^»]+) », figés à la validation ; l’aperçu imprime le brut, la remise, son motif et le net, le total \*\*([\d ]+,\d\d) €\*\*/)
+    const m = dit(/\*\*remise ([\d ]+,\d\d) €\*\*, motif « ([^»]+) », figés à la validation ; l’aperçu imprime la quantité et le prix unitaire, la remise, son motif et le net, le total \*\*([\d ]+,\d\d) €\*\*/)
     const F = FACTURE_REMISEE_DE_2026
     expect(centimes(m[1])).toBe(F.ligne.remise_centimes)
     expect(m[2]).toBe(F.ligne.remise_motif)
