@@ -367,7 +367,7 @@ export default function AjouterDocumentsModal({ dossierId, sousDossiers, onClose
           <p className="muted" role="status" style={{ marginTop: 12 }}>{phraseDesErreurs(nbErreur, aRejouer.length)}</p>
         )}
 
-        <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>
           <button type="button" className="btn btn-outline" disabled={running} onClick={onClose}>
             {done ? 'Fermer' : 'Annuler'}
           </button>

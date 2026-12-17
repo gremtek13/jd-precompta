@@ -4863,6 +4863,9 @@ export const supabase = {
       list: () => Promise.resolve({ data: [], error: null }),
       upload: (chemin: string, corps: Blob) => {
         DEPOTS_DU_BANC.push({ seau, chemin, taille: corps.size })
+        // LE DÉPÔT EN PANNE, SOUS LE LEVIER `banc-depot-en-erreur` (`1`, debordements.mjs, `rejeu/*`) : le seau répond 429 (le débit), un échec que
+        // « Réessayer les fichiers en erreur » (lib/rejeuDuLot.ts) peut faire passer — un refus de la base, lui, ne se rejoue pas.
+        if (levierDuBanc('banc-depot-en-erreur') === '1') return Promise.resolve({ data: null, error: erreurDuStockage(429, '429', 'Too many requests (essai du banc)') })
         if (seau === 'pieces' && ecrituresTenues()) {
           if (SEAU_PIECES.has(chemin)) return Promise.resolve({ data: null, error: erreurDuStockage(409, '409', 'The resource already exists') })
           SEAU_PIECES.set(chemin, corps)
