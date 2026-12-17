@@ -16,6 +16,18 @@ Un essai est SÛR quand sa sortie L est celle de P (aux normalisations de NORMAL
 comptées dans le rapport), qu'aucun motif du leurre (regles.json) ne paraît dans P ni dans L, et que D n'écrit aucune
 ligne du leurre ; sinon il est en FAUTE, et le rapport dit la ligne.
 
+Depuis le 16/12/2026, la production porte aussi « Démonstration » (outils/demonstration/demonstration.sql, collé par le
+cabinet), un dossier FICTIF du cabinet de `test`, BASCULÉ (ventes par les factures) et dont l'exercice 2025 est VALIDÉ : les
+deux états que le leurre ne porte pas. Le banc colle donc ce script sur chaque P (sauf --sans-demonstration), comme le
+cabinet l'a collé (l'adresse du chef du cabinet de `test`, lue dans P, à la ligne du paramètre) :
+  M  P, plus « Démonstration » ;
+  MD M, plus le détecteur, qui classe à part (DEMONSTRATION) une ligne qui porte l'identifiant du dossier ou le préfixe des
+     siens (PREFIXE_DEMONSTRATION).
+Un essai n'est alors SÛR que si, de plus, sa sortie M est celle de P et que MD n'écrit aucune ligne de la démonstration. Le
+script exige une nature d'immobilisation commune au compte 215400, que la production porte (relue le 15/12/2026) : le semis
+de la réplique la pose depuis le 17/12/2026 ; sur une copie semée avant (copie_semee_324), la poser sur le modèle
+(NATURE_215400), sinon le banc s'arrête en le disant.
+
 Il part de TOUT : chaque fichier de supabase/essais se classe par sa forme (regles.json, « replique_seulement ») — un
 essai de réplique seulement (la phrase de son en-tête, ou une méta-commande de psql), un outil (.py, .mjs), ou un essai
 joué en production, que le banc rejoue ; une autre forme l'arrête. Ce qui ne se rejoue pas sur la réplique telle quelle —
@@ -28,7 +40,7 @@ jusqu'au bout sur P (une erreur ou ESSAI_IMPOSSIBLE l'arrête, hors d'un attendu
 Usage — sur une RÉPLIQUE, jamais en production (la session n'atteint la production que par l'outil MCP) :
   python3 -I outils/leurre/banc.py --sorties <dossier> --modele production=<base> [--modele apres=<port>/<base>]
       [--port 5432] [--hote /var/run/postgresql] [--psql "psql"] [--super postgres] [--proprietaire proprietaire]
-      [--travailleurs 3] [--garder] [--essais <dossier>] [essai …]
+      [--travailleurs 3] [--garder] [--essais <dossier>] [--sans-demonstration] [essai …]
   python3 -I outils/leurre/banc.py --inventaire [--essais <dossier>]
 « production » : une base de la réplique égale à la production (signature.sql le prouve) ; « apres » : la même munie
 des migrations préparées que des essais attendent (regles.json les nomme). --essais : un autre dossier d'essais (une
@@ -66,6 +78,16 @@ LEURRES = [
 ]
 LEURRE_V = '00000000-0000-4000-8000-00000000a000'
 SIRENS = {'A': '999735731', 'Z': '999735749', 'N': '999735756'}
+# « Démonstration » : son dossier, le préfixe des identifiants que son script fixe lui-même (le dossier, un bien, sa
+# sortie… ; les autres, la base les tire), le script, la ligne de son paramètre, que le banc remplit, et la nature commune
+# qu'il exige.
+DEMONSTRATION = 'de300000-0000-4000-8000-000000003025'
+PREFIXE_DEMONSTRATION = 'de300000-0000-4000-'
+SCRIPT_DEMONSTRATION = os.path.join(RACINE, 'outils', 'demonstration', 'demonstration.sql')
+PARAMETRE_DEMONSTRATION = "select set_config('demo.adresse_du_chef', 'ADRESSE DU CHEF DU CABINET', true);"
+DOSSIER_TEST = '001c7ed7-c23b-4590-901e-693489f8af24'
+NATURE_215400 = ("insert into natures_immobilisation (dossier_id, libelle, duree_annees_defaut, ordre, compte_immobilisation) "
+                 "values (null, 'Matériel fictif au 215400', 5, 2, '215400');")
 
 
 class Arret(Exception):
@@ -379,10 +401,38 @@ def monter_leurre(grappe, base, sorties):
     jouer_fichier(grappe, base, os.path.join(ICI, 'leurre_facture_zero.sql'), sorties)
 
 
+def monter_demonstration(grappe, base, sorties, script):
+    """Colle le script de « Démonstration » sur `base` comme le cabinet l'a collé en production : d'un bloc (le script porte sa
+    transaction), par le super-utilisateur (l'éditeur SQL), l'adresse du chef du cabinet de `test` à la ligne du paramètre —
+    en production le seul chef, ici lu dans la base ; le script se refuse si elle n'est celle d'aucun chef ou de plusieurs."""
+    chefs = grappe.lignes(base, f"""
+select u.email from cabinet_admins a join auth.users u on u.id = a.user_id join dossiers d on d.cabinet_id = a.cabinet_id
+ where d.id = '{DOSSIER_TEST}' and a.role = 'comptable_en_chef' order by 1;""")
+    if len(chefs) != 1:
+        raise Arret(f'{base} : le cabinet de `test` a {len(chefs)} chef(s) ; le collage de « Démonstration » en veut un')
+    if grappe.lignes(base, "select count(*) from natures_immobilisation where dossier_id is null "
+                           "and compte_immobilisation = '215400';")[0][0] == '0':
+        raise Arret(f'{base} : aucune nature d’immobilisation commune au 215400, que la production porte et que le script de '
+                    f'« Démonstration » exige ; la poser sur le modèle (une copie semée avant le 17/12/2026) : {NATURE_215400}')
+    texte = open(script, encoding='utf8').read()
+    if texte.count(PARAMETRE_DEMONSTRATION) != 1:
+        raise Arret(f'{os.path.relpath(script, RACINE)} : la ligne du paramètre manque, ou paraît plus d’une fois')
+    adresse = chefs[0][0].replace("'", "''")
+    chemin = os.path.join(sorties, 'montage', f'{base}_demonstration.sql')
+    os.makedirs(os.path.dirname(chemin), exist_ok=True)
+    open(chemin, 'w', encoding='utf8').write(texte.replace(
+        PARAMETRE_DEMONSTRATION, PARAMETRE_DEMONSTRATION.replace('ADRESSE DU CHEF DU CABINET', adresse)))
+    jouer_fichier(grappe, base, chemin, sorties)
+    if grappe.lignes(base, f"select count(*) from dossiers where id = '{DEMONSTRATION}';")[0][0] != '1':
+        raise Arret(f'{base} : le collage n’a pas écrit « Démonstration » ({DEMONSTRATION})')
+
+
 # ── La lecture des sorties ────────────────────────────────────────────────────────────────────────────────────────────
 
 UUID = re.compile(r'\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b')
 PREFIXES_LEURRE = tuple(p + '-0000-4000-8000-' for _, _, p, _, _ in LEURRES) + ('7e570000-0000-4000-8000-',)
+# Gardés tels quels aussi : ceux que le script de « Démonstration » fixe — un essai qui en rend un le montre, comme un leurre.
+PREFIXES_GARDES = PREFIXES_LEURRE + (PREFIXE_DEMONSTRATION,)
 # Ce qui change d'un passage à l'autre sans rien dire des données, ramené à une forme fixe avant la comparaison de P et de
 # L — chaque règle avec sa raison ; le rapport dit combien de fois chacune a servi.
 NORMALISATIONS = [
@@ -399,7 +449,7 @@ NORMALISATIONS = [
      "le début de l'identifiant tiré d'un avoir que l'essai crée (transmissionsFactures 40 à 42)"),
 ]
 RAISON_UUID = ("un identifiant tiré au hasard pour une ligne que l'essai crée ; ceux des dossiers d'essai "
-               "(regles.json) et du leurre restent tels quels")
+               "(regles.json), du leurre et ceux que fixe le script de « Démonstration » restent tels quels")
 VERDICT = ('t', 'f', 'ok', 'mord')
 ERREUR = re.compile(r'^(psql:[^:]*:\d+: )?(ERROR|FATAL)')
 DETECTION = re.compile(r'DETECTEUR\|(\w[\w-]*)\|([\w.]+)\|(\w+)\|')
@@ -410,7 +460,7 @@ def normaliser(texte, compteurs):
     for ligne in texte.split('\n'):
         def uuid(m):
             u = m.group(0)
-            if u in FIXES or u.startswith(PREFIXES_LEURRE):
+            if u in FIXES or u.startswith(PREFIXES_GARDES):
                 return u
             compteurs['identifiant tiré'] = compteurs.get('identifiant tiré', 0) + 1
             return '<uuid>'
@@ -472,6 +522,11 @@ class Banc:
         os.makedirs(self.sorties, exist_ok=True)
         self.normalisations = {}
         self.verrou = threading.Lock()
+        self.demonstration = None if args.sans_demonstration else SCRIPT_DEMONSTRATION
+        if self.demonstration and not os.path.exists(self.demonstration):
+            raise Arret(f'{os.path.relpath(self.demonstration, RACINE)} n’existe pas (ou --sans-demonstration)')
+        # Les passages de chaque essai : P, L, D ; et M, MD avec « Démonstration ».
+        self.configs = ('P', 'L', 'D') + (('M', 'MD') if self.demonstration else ())
 
     def famille_de(self, essai, cas):
         return cas.get(essai, {}).get('famille', 'production')
@@ -501,9 +556,17 @@ class Banc:
                             + ', '.join(incompletes))
             grappe.creer(d, l)
             jouer_fichier(grappe, d, os.path.join(ICI, 'detecteur.sql'), self.sorties)
-            self.bases[famille] = (grappe, {'P': p, 'L': l, 'D': d}, len(tables))
-            print(f'famille {famille} : P {p}, L {l}, D {d} ; le leurre couvre {len(tables)} tables de dossier sur {len(tables)}',
-                  flush=True)
+            bases = {'P': p, 'L': l, 'D': d}
+            if self.demonstration:
+                m, md = f'{PREFIXE}{famille}_m', f'{PREFIXE}{famille}_md'
+                grappe.creer(m, p)
+                monter_demonstration(grappe, m, self.sorties, self.demonstration)
+                grappe.creer(md, m)
+                jouer_fichier(grappe, md, os.path.join(ICI, 'detecteur.sql'), self.sorties)
+                bases.update(M=m, MD=md)
+            self.bases[famille] = (grappe, bases, len(tables))
+            print(f'famille {famille} : ' + ', '.join(f'{c} {b}' for c, b in bases.items())
+                  + f' ; le leurre couvre {len(tables)} tables de dossier sur {len(tables)}', flush=True)
 
     def rejouer(self, nom, texte, famille, role, config):
         grappe, bases, _ = self.bases[famille]
@@ -522,17 +585,23 @@ class Banc:
         return open(sortie, encoding='utf8', errors='replace').read()
 
     def juger(self, nom, sorties):
-        """Le verdict d'un essai sur ses trois sorties."""
+        """Le verdict d'un essai sur ses sorties (trois, cinq avec « Démonstration »)."""
         p, l, d = sorties['P'], sorties['L'], sorties['D']
         compteurs = {}
         np, nl = normaliser(p, compteurs), normaliser(l, compteurs)
-        with self.verrou:
-            for k, v in compteurs.items():
-                self.normalisations[k] = self.normalisations.get(k, 0) + v
         ecarts = [x for x in difflib.unified_diff(np, nl, lineterm='', n=0) if not x.startswith(('---', '+++', '@@'))]
         comptes_p, lignes_p = motifs(p)
         comptes_l, lignes_l = motifs(l)
         ecritures = [m for m in DETECTION.finditer(d) if m.group(1) == 'LEURRE']
+        # « Démonstration » : la sortie M comparée à P de la même façon ; les lignes de la démonstration que MD voit écrire.
+        ecarts_m, ecritures_m = [], []
+        if 'M' in sorties:
+            nm = normaliser(sorties['M'], compteurs)
+            ecarts_m = [x for x in difflib.unified_diff(np, nm, lineterm='', n=0) if not x.startswith(('---', '+++', '@@'))]
+            ecritures_m = [m for m in DETECTION.finditer(sorties['MD']) if m.group(1) == 'DEMONSTRATION']
+        with self.verrou:
+            for k, v in compteurs.items():
+                self.normalisations[k] = self.normalisations.get(k, 0) + v
         return {
             'p': lire_p(p),
             'ecarts': ecarts,
@@ -540,20 +609,29 @@ class Banc:
             'lignes_motifs': [('P', i, x) for i, x in lignes_p] + [('L', i, x) for i, x in lignes_l],
             'ecritures': sorted({f'{m.group(2)}:{m.group(3)}' for m in ecritures}),
             'nb_ecritures': len(ecritures),
+            'ecarts_m': ecarts_m,
+            'ecritures_m': sorted({f'{m.group(2)}:{m.group(3)}' for m in ecritures_m}),
+            'nb_ecritures_m': len(ecritures_m),
         }
 
     def temoin(self):
-        """Le témoin planté : le banc doit le voir de ses trois façons, sinon il est aveugle."""
+        """Le témoin planté : le banc doit le voir de ses trois façons (cinq avec « Démonstration »), sinon il est aveugle."""
         texte = open(os.path.join(ICI, 'temoin.sql'), encoding='utf8').read()
-        sorties = {c: self.rejouer('_temoin', texte, 'production', 'proprietaire', c) for c in 'PLD'}
+        sorties = {c: self.rejouer('_temoin', texte, 'production', 'proprietaire', c) for c in self.configs}
         j = self.juger('_temoin', sorties)
         vu = {'écart': bool(j['ecarts']), 'motif': j['motifs'] > 0, 'écriture du leurre': j['nb_ecritures'] > 0}
+        if self.demonstration:
+            vu.update({'écart de la démonstration': bool(j['ecarts_m']),
+                       'écriture de la démonstration': j['nb_ecritures_m'] > 0})
         aveugle = [k for k, v in vu.items() if not v]
         if aveugle:
             raise Arret('le témoin planté (temoin.sql) n’est pas vu — ' + ', '.join(aveugle)
                         + ' : le banc est aveugle, il ne conclut rien')
-        return f"vu de ses trois façons : {len(j['ecarts'])} ligne(s) d'écart, {j['motifs']} motif(s), " \
-               f"{j['nb_ecritures']} écriture(s) du leurre"
+        dit = f"vu de ses {len(vu)} façons : {len(j['ecarts'])} ligne(s) d'écart, {j['motifs']} motif(s), " \
+              f"{j['nb_ecritures']} écriture(s) du leurre"
+        if self.demonstration:
+            dit += f" ; avec « Démonstration », {len(j['ecarts_m'])} ligne(s) d'écart, {j['nb_ecritures_m']} écriture(s)"
+        return dit
 
     def courir(self, choisis):
         debut = time.time()
@@ -582,7 +660,7 @@ class Banc:
         with concurrent.futures.ThreadPoolExecutor(max_workers=self.args.travailleurs) as pool:
             taches = {(e, c): pool.submit(self.rejouer, e, textes[e], self.famille_de(e, cas),
                                           cas.get(e, {}).get('role', 'proprietaire'), c)
-                      for e in essais for c in 'PLD'}
+                      for e in essais for c in self.configs}
             for (e, c), t in taches.items():
                 resultats.setdefault(e, {})[c] = t.result()
         lignes, fautes, aveugles = [], [], []
@@ -596,10 +674,12 @@ class Banc:
                 aveugles.append(f'{e} : il ne se joue pas sur P ({err} erreur(s){", ESSAI_IMPOSSIBLE" if impossible else ""}'
                                 f'{", aucune sortie" if not resultats[e]["P"].strip() else ""})'
                                 ' : sa famille ou son rôle manque à regles.json')
-            faute = j['ecarts'] or j['motifs'] or j['nb_ecritures']
+            faute = j['ecarts'] or j['motifs'] or j['nb_ecritures'] or j['ecarts_m'] or j['nb_ecritures_m']
             verdict = 'FAUTE' if faute else 'SÛR'
             lignes.append(f'{e:30} {verdict:5}  P {n:4} verdicts ({f} en faute, {err} erreur(s){", impossible" if impossible else ""})'
-                          f'  écarts {len(j["ecarts"])}  motifs {j["motifs"]}  écritures du leurre {j["nb_ecritures"]}')
+                          f'  écarts {len(j["ecarts"])}  motifs {j["motifs"]}  écritures du leurre {j["nb_ecritures"]}'
+                          + (f'  démonstration : écarts {len(j["ecarts_m"])}, écritures {j["nb_ecritures_m"]}'
+                             if self.demonstration else ''))
             if faute:
                 fautes.append((e, j))
         rapport = [f'Banc du leurre — {time.strftime("%d/%m/%Y %H:%M")} — {len(essais)} essais rejoués sur {len(production)} '
@@ -609,6 +689,8 @@ class Banc:
             rapport += [f'    écart : {x[:300]}' for x in j['ecarts'][:12]]
             rapport += [f'    motif {c}:{i} : {x[:300]}' for c, i, x in j['lignes_motifs'][:12]]
             rapport += [f'    écriture du leurre : {x}' for x in j['ecritures'][:12]]
+            rapport += [f'    écart avec « Démonstration » : {x[:300]}' for x in j['ecarts_m'][:12]]
+            rapport += [f'    écriture de « Démonstration » : {x}' for x in j['ecritures_m'][:12]]
         rapport.append('Normalisations (les lignes de P et de L ramenées à une forme fixe) :')
         raisons = {nom: raison for nom, _, _, raison in NORMALISATIONS}
         raisons['identifiant tiré'] = RAISON_UUID
@@ -654,6 +736,8 @@ def main():
     a.add_argument('--travailleurs', type=int, default=3)
     a.add_argument('--garder', action='store_true')
     a.add_argument('--essais', default=ESSAIS)
+    # La production porte « Démonstration » depuis le 16/12/2026 : le banc le colle d'office ; ce drapeau l'en dispense.
+    a.add_argument('--sans-demonstration', action='store_true')
     a.add_argument('choisis', nargs='*', metavar='essai')
     args = a.parse_args()
     try:

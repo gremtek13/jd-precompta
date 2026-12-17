@@ -10,7 +10,9 @@ Sur une RÉPLIQUE seulement, par le super-utilisateur, base `mere`, dans cet ord
 
 1. `1_semis_replique.sql` — sur la réplique mère portée au schéma : les comptes, le cabinet et ses modules, les quatre
    dossiers d'essai (`test`, celui du client, deux bacs à sable), un accès au client d'essai, quatre pièces, un taux et
-   une nature commune.
+   deux natures communes, dont celle au 215400 que la production porte et que « Démonstration » exige (posée depuis le
+   17/12/2026 : une copie semée avant, comme `copie_semee_324`, la reçoit à la main, par la ligne que le banc du leurre
+   donne en s'arrêtant).
 2. `2_semis_correctif_c10.sql` — seulement sur une copie semée par le brouillon du 14/12/2026 (six dossiers, le second
    accès du client) : il la ramène à ce que sème le 1. Une réplique semée par le 1 d'aujourd'hui s'en passe.
 3. `3_semis_factures_324.sql` — après les migrations jusqu'à 324 : trois factures validées par `enregistrer_facture`
