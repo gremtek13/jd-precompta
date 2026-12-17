@@ -60510,3 +60510,19 @@ demande de fusion sous Paris et UTC (`test:deux-fuseaux`), et le lundi sur `main
 n'être vue qu'au contrôle de la semaine ; aucun utilisateur n'est dans ces fuseaux. `deploy.yml` garde ses tests (Paris)
 avant de publier. Une demande de fusion ne porte donc plus qu'UN `verifier`, et `main` aucun après la fusion. La session
 relit le contrôle de la semaine à chaque reprise. Non mesuré : le gain réel, à relever sur deux semaines.
+
+### 17/12/2026 — IMPORTLOT-REJEU-Q1 (A) : L'IMPORT EN LOT RÉESSAIE SES FICHIERS EN ERREUR
+
+(Un agent `dev`, effort élevé ; les tests seuls, un écran.) La page des arbitrages recoupée en entier avec le dépôt a montré
+deux réponses du 14/12/2026 restées sans suite : celle-ci, et PIECETYPEQ1-Q1 (A), la garde en base du type d'une pièce
+réglée, à préparer. Le bouton « Réessayer les fichiers en erreur (N) » paraît dans le bilan d'« Importer un dossier complet »
+et d'« Ajouter des documents » (la même boucle), le lot fini et sans coupure en cours ; il ne renvoie que les fichiers
+rejouables, par la boucle du premier envoi (`lancerImport({ sorte: 'rejeu', rangs })`), les empreintes du dossier relues en
+entier d'abord : un fichier dont la ligne était écrite sans que la réponse revienne se dit « déjà importé », jamais en double.
+La règle vit dans `lib/rejeuDuLot.ts` (`erreurRejouable`, `rangsARejouer`) : ne se réessaient ni un refus définitif (format,
+poids, bordereau, marqués `definitif` par `importerFichierDossier`), ni un doublon, ni un refus rendu par la base, ni une ligne
+refusée dont le fichier est resté au stockage (un orphelin de plus), ni un 4xx du stockage hors 401, 408, 409 et 429 ; se
+réessaient un échec passager de la base (classes 08, 40, 53, 57, 58, PGRST000 à 003, 301, 303), une issue inconnue, un 5xx ou
+une erreur sans code. Une phrase dit après chaque lot combien se réessaient et pourquoi les autres non. Non vérifié : le banc
+(les deux fenêtres ne sont pas visitées par `debordements.mjs`) ; la liste des codes passagers est une lecture de la session,
+et une session expirée que le stockage rendrait en 400 ou 403 serait jugée définitive.
