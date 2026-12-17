@@ -60562,3 +60562,20 @@ empêchait le script de se coller ; il ne remplit plus que ce qui manque. Le sem
 Limites : le détecteur ne classe qu'une ligne portant l'identifiant ou le préfixe ; la normalisation efface un écart qui ne
 tiendrait qu'à un identifiant aléatoire ou à un instant ; le leurre et le dossier ne sont jamais joués ensemble ; la colonne
 « en faute » du banc lit 0 pour six essais à une seule colonne (le jugement compare les sorties, pas elle).
+
+### 17/12/2026 — PIECETYPEQ1-Q1 (A) : LA GARDE DU TYPE D'UNE PIÈCE RÉGLÉE (PRÉPARÉE 54, PAS APPLIQUÉE)
+
+(Un agent `architecte`, effort maximal ; une copie de `copie_semee_324`, rien en production.) `type_d_une_piece_reglee`
+(`supabase/preparees/20261217104500_…`, md5 `409175cb…`) : un déclencheur BEFORE UPDATE de `pieces`, sous
+`WHEN (old.type_piece IS DISTINCT FROM new.type_piece)`, refuse en 23514, pour tout auteur, le changement de type d'une pièce
+qu'un mouvement rapproché cite ou que la part d'un virement groupé règle, puis d'une pièce qu'un paiement de caisse non retiré
+règle — aux mots et dans l'ordre de `lib/typeDUnePieceReglee.ts`, que son test confronte au texte. Il tire après
+`pieces_exemplaire_de_facture` et `pieces_payees_par_la_caisse`, avant `pieces_vers_un_autre_dossier`, qui reste la dernière ;
+le virement mixte est déjà fermé par la garde de l'exemplaire, relue à l'empreinte par la garde de tête. Aucune donnée, aucun
+drapeau, l'écran inchangé. Prouvé : son essai (`typeDUnePieceReglee.sql`, 22 contrôles ; EN ATTENTE sans elle), `caisse.sql`
+jugé dans les deux états (étape 214c), sept essais voisins sans faute avec et sans elle, le banc des préparées seule et en
+chaîne (`…29, 54, 20`), retour à la signature d'avant ; treize mutations mordent, deux non, garanties ailleurs par des
+contraintes. Le jour venu : par l'outil (ni suppression ni remplacement dans le texte), son retour collé ; rejouer
+typeDUnePieceReglee, caisse, exemplairesDesFactures ; sortir l'essai de la famille « apres » de `outils/leurre/regles.json`.
+Risque restant : un rapprochement et un changement de type engagés au même instant passent tous les deux (la garde seule ne
+ferme pas cette course ; l'écran refuse déjà) — non fermé, sur la recommandation de l'agent. Fiche PIECETYPE-migration posée.
