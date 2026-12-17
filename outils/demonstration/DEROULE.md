@@ -550,6 +550,10 @@ table (6.8) ; la mention du mandat sur l'aperçu de M2026-0048 (2.1) et la conco
 formulaire, son avertissement de millésime à l'écran et sur le papier), la publication de la 2035 de 2025 (le fichier déposé au seau, son
 lecteur nommé à la confirmation), puis le passage d'un espace à l'autre — le document et la demande lus par le praticien, le document
 ouvert, l'ouverture dite au cabinet (« Ouvert par ») ; le faux vit dans la mémoire de sa page, et le script porte d'une page à l'autre
-les seules lignes qu'une base partagée montrerait. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est fictive,
-à leur empreinte), la réponse du praticien à une demande, la note de frais saisie au téléphone puis approuvée au cabinet (5.3, 5.4),
-ni l'ouverture réelle du PDF par un lecteur (l'aperçu est une image du banc).
+les seules lignes qu'une base partagée montrerait. Depuis le 17/12/2026 au soir (52 étapes ; `demonstrationClient.mjs` inchangé) : la réponse du praticien à
+la demande (5.3 : le fichier déposé dans « Mes pièces », joint à la réponse, que la demande dit ensuite au cabinet) et la note de
+frais (5.4 : saisie sur le téléphone avec un de ses dépôts en justificatif, enregistrée, soumise, puis approuvée au cabinet, dans
+Justificatifs) ; le faux en imite l'effet seul (`repondre_a_la_demande`, `enregistrer_note_de_frais`, `soumettre_note_de_frais`,
+`approuver_note_de_frais`), jamais un refus de la base. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est
+fictive, à leur empreinte), la clôture de la demande (« Clore », 5.3), le refus ni le remboursement d'une note, ni l'ouverture réelle du PDF
+par un lecteur (l'aperçu est une image du banc) ; le PDF de la réponse y est une pièce fictive, non le relevé de décembre.

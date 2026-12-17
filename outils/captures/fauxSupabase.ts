@@ -3758,6 +3758,44 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
       data = null
       break
     }
+    // « Répondre à la demande » (B2, `repondre_a_la_demande`) : la réponse écrite par le compte du banc, que la liste relue montre
+    // (la démonstration, DEROULE.md 5.3, 17/12/2026) ; sans fichier joint ici (`piece_id` et `document_id` passés tels quels).
+    case 'repondre_a_la_demande': {
+      const demande = (TABLES.demandes_cabinet ?? []).find((d) => d.id === args.p_demande_id)
+      if (!demande) return null
+      const reponse = ligneNeuve('demandes_reponses', {
+        dossier_id: demande.dossier_id, demande_id: demande.id, auteur: session.user.id, texte: args.p_texte ?? null,
+        fichier: args.p_piece_id ? 'piece' : args.p_document_id ? 'document' : null, piece_id: args.p_piece_id ?? null,
+        document_id: args.p_document_id ?? null, fichier_sha256: null, ecrite_le: new Date().toISOString(),
+      })
+      TABLES.demandes_reponses = [...(TABLES.demandes_reponses ?? []), reponse]
+      data = reponse.id
+      break
+    }
+    // Les notes de frais (B7) : « Enregistrer » écrit le brouillon du compte du banc (version 1) ; « Soumettre » et « Approuver »
+    // changent son état et sa version, comme les fonctions (la démonstration, DEROULE.md 5.4). Ni refus ni calcul : l'effet seul.
+    case 'enregistrer_note_de_frais': {
+      const note = ligneNeuve('notes_de_frais', {
+        dossier_id: args.p_dossier_id, auteur: session.user.id, beneficiaire_salarie: args.p_beneficiaire_salarie ?? null,
+        date_depense: args.p_date, nature: args.p_nature, motif: args.p_motif, montant_ttc: args.p_montant_ttc, montant_tva: args.p_montant_tva ?? 0,
+        distance_km: args.p_distance_km ?? null, vehicule_type: args.p_vehicule_type ?? null, puissance_fiscale: args.p_puissance_fiscale ?? null,
+        electrique: args.p_electrique ?? null, piece_id: args.p_piece_id ?? null, etat: 'brouillon', version: 1,
+        cree_le: new Date().toISOString(), soumise_le: null, approuvee_le: null, refusee_le: null, motif_refus: null,
+        remboursee_le: null, date_remboursement: null, moyen_remboursement: null,
+      })
+      TABLES.notes_de_frais = [...(TABLES.notes_de_frais ?? []), note]
+      data = note.id
+      break
+    }
+    case 'soumettre_note_de_frais':
+    case 'approuver_note_de_frais': {
+      const soumission = nom === 'soumettre_note_de_frais'
+      const maintenant = new Date().toISOString()
+      TABLES.notes_de_frais = (TABLES.notes_de_frais ?? []).map((n) => (n.id === args.p_note_id
+        ? { ...n, version: Number(n.version) + 1, ...(soumission ? { etat: 'soumise', soumise_le: maintenant } : { etat: 'approuvee', approuvee_le: maintenant }) } : n))
+      data = null
+      break
+    }
     // Le mode de règlement, posé mouvement par mouvement, rendu comme la fonction le rend.
     case 'poser_modes_de_reglement': {
       const lignes = (args.p_lignes ?? []) as string[]
