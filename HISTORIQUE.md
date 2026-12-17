@@ -60637,3 +60637,14 @@ qu'une base partagée montrerait (`window.__tableDuBanc`, `window.__ajoutsAuBanc
 approuvée (5.3, 5.4), la lecture réelle des six PDF, les cases AK et DA lues dans le PDF de 2026. Relevé, pas corrigé : le titre de la
 fenêtre de publication peut laisser le guillemet fermant seul en début de ligne.
 
+### 17/12/2026 — LA DÉMONSTRATION AU BANC : LA RÉPONSE À UNE DEMANDE, LA NOTE DE FRAIS, ET UN GUILLEMET ORPHELIN
+
+Les deux derniers parcours d'écran du déroulé sont joués (5.3, 5.4) : `demonstration.mjs` passe de 47 à 52 étapes. Le praticien dépose
+un PDF fictif, le joint à sa réponse à la demande « Relevé de décembre », et le cabinet lit « Réponse du … Fichier joint » ; il saisit
+une note de frais avec un de ses dépôts pour justificatif, l'enregistre, la soumet, et le cabinet l'approuve. Le faux imite, sous
+`banc-ecritures`, `repondre_a_la_demande`, `enregistrer_note_de_frais`, `soumettre_note_de_frais` et `approuver_note_de_frais` (l'effet
+seul). Rejoué : cabinet 52 étapes, 0 faute à 1 440 et à 390 px ; praticien 21 étapes, 0 faute. Non joués : « Clore » une demande, le
+refus et le remboursement d'une note, la lecture réelle des six PDF. Retouche : `documentDit` (`lib/documentsEtDemandesVue.ts`) compose
+son titre avec des espaces insécables à l'intérieur des guillemets et avant le tiret — le titre des fenêtres de publication et de
+retrait ne laisse plus « » » ni « — » seul en début de ligne ; vérifié dans les tests, pas en capture.
+
