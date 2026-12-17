@@ -60526,3 +60526,22 @@ réessaient un échec passager de la base (classes 08, 40, 53, 57, 58, PGRST000 
 une erreur sans code. Une phrase dit après chaque lot combien se réessaient et pourquoi les autres non. Non vérifié : le banc
 (les deux fenêtres ne sont pas visitées par `debordements.mjs`) ; la liste des codes passagers est une lecture de la session,
 et une session expirée que le stockage rendrait en 400 ou 403 serait jugée définitive.
+
+### 17/12/2026 — LA DÉMONSTRATION RELUE EN PRODUCTION ET REJOUÉE AU BANC SUR LE CODE DU JOUR
+
+(La session pour la production, un agent `dev`, effort élevé, pour le banc.)
+- **En production**, lu seul : « Démonstration » porte 47 pièces, 319 mouvements, 96 factures et 819 lignes au brouillon, aux
+  mêmes empreintes de contenu (comptes, montants, sens, dates, numéros) que la copie de réplique où le script est prouvé ; s'y
+  ajoutent les compteurs de numérotation, que la preuve perd à sa restauration (RESTAU-Q3). Aucun accès client n'y est ouvert :
+  le déroulé le fait créer la veille.
+- **Au banc** (`outils/captures/demonstration.mjs`, les lignes d'une copie de `demo_324`, la date au 14/01/2027), 43 étapes aux
+  quatre largeurs et 21 côté praticien à 390 px : 0 faute après correction. Deux défauts d'écran corrigés : la cellule
+  « Pièce » des rapprochements de Banque et le client de la liste des devis portaient `.nom-fichier` pour un NOM, qui se coupait
+  au milieu d'un mot à 1 024 et 1 280 px (« Médi|fourn|i », « Imagina|ire ») ; seul un nom de fichier garde la classe.
+- **Le banc** : le faux répond à `achats_regles_par_le_releve` et imite `ouvrir_demande` ; six étapes de plus (5.1 la demande
+  ouverte, 6.5 le blanchissage passé en écriture libre, 6.7 la Révision, 6.8 la remise, la part non déductible et la sortie).
+- **Le déroulé** : DEMOCLI-Q1 (A) et DEMO4-Q1, Q2 dites tranchées (elles y étaient encore « en attente ») ; 3.3 ne laisse qu'un
+  écart dans l'ordre de la séance ; 6.5 dit de saisir le compte de charge du blanchissage, sans quoi « Passer l'écriture » reste
+  grisé ; 6.8 dit ce que l'aperçu de la facture remisée imprime vraiment (quantité et prix, remise, motif, net).
+- Non joué : la publication d'un document (le faux n'imite pas le stockage), ce qui passe d'un espace à l'autre (réponse à
+  une demande, note de frais approuvée), la lecture réelle des six PDF, le PDF de la 2035 de 2026.
