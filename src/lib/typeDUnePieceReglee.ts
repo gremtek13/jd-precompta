@@ -7,7 +7,11 @@ import type { Piece } from './types'
 // opération déjà écrite. La fiche d'une pièce le dit sous le champ, avant l'enregistrement, et n'enregistre pas.
 //
 // Côté FERMÉ : une caisse qui n'est pas lue en entier ne prouve pas l'absence d'un paiement ; le type ne change pas tant qu'elle
-// ne l'est pas. Un appel direct à la base change encore le type : la garde en base reste à concevoir (architecte).
+// ne l'est pas. Un appel direct à la base change encore le type : la garde en base est PRÉPARÉE, pas appliquée (la n° 54,
+// `type_d_une_piece_reglee`, PIECETYPEQ1-Q1 (A), 17/12/2026). Elle refuse sous les deux premiers mots ci-dessous, dans le même ordre,
+// pour tout auteur, et tire après la garde de l'exemplaire et celle de la caisse, que la fiche dit avant ce module
+// (typeDUnePieceReglee.test.ts les confronte). La caisse illisible reste à l'écran seul. Aucun drapeau : le jour de son
+// application, l'écran ne change pas.
 
 /** Ce que l'écran sait des paiements de la pièce par la caisse : aucun non retiré, au moins un, ou la caisse pas lue en entier. */
 export type PaiementsDeCaisseDeLaPiece = 'aucun' | 'au_moins_un' | 'inconnus'
