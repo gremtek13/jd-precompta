@@ -546,7 +546,10 @@ fictifs, son aperçu à 4 331,90 € (0 faute à 1 440, 1 024 et 390 px). Rejou�
 aux quatre largeurs, avec six étapes de plus : la demande ouverte au client (5.1), le blanchissage évalué puis passé en écriture
 libre (6.5), la Révision de 2026 (6.7), la remise de M2026-0049, la part non déductible d'Énergie Imaginaire et la sortie de la
 table (6.8) ; la mention du mandat sur l'aperçu de M2026-0048 (2.1) et la concordance de 3.3 confrontées au texte ;
-`demonstrationClient.mjs` joue `DEROULE-CLIENT.md` au téléphone. Le banc ne joue pas : la lecture des six PDF par Textract (sa
-lecture est fictive, à leur empreinte), la publication d'un document (5.1, son fichier déposé), la réponse du praticien à une
-demande, la note de frais saisie au téléphone puis approuvée au cabinet (5.3, 5.4), ni l'effet, côté praticien, de ce que le
-cabinet a fait (deux espaces, deux pages).
+`demonstrationClient.mjs` joue `DEROULE-CLIENT.md` au téléphone. Depuis le 17/12/2026 (47 étapes) : le PDF de la 2035 de 2026 (le
+formulaire, son avertissement de millésime à l'écran et sur le papier), la publication de la 2035 de 2025 (le fichier déposé au seau, son
+lecteur nommé à la confirmation), puis le passage d'un espace à l'autre — le document et la demande lus par le praticien, le document
+ouvert, l'ouverture dite au cabinet (« Ouvert par ») ; le faux vit dans la mémoire de sa page, et le script porte d'une page à l'autre
+les seules lignes qu'une base partagée montrerait. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est fictive,
+à leur empreinte), la réponse du praticien à une demande, la note de frais saisie au téléphone puis approuvée au cabinet (5.3, 5.4),
+ni l'ouverture réelle du PDF par un lecteur (l'aperçu est une image du banc).
