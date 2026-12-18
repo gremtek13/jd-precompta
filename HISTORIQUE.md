@@ -60701,3 +60701,41 @@ Trois réponses du cabinet, à la recommandation : REL-BQ1-migration (A), REL-BQ
 - **Relevé en passant, pas corrigé** : le retour de MCB4 (`couverture_du_releve_par_compte`) ne vérifie pas le corps qu'il
   remplace et écraserait la fonction de la 55 ; le commentaire de la colonne ne nomme pas l'enchaînement (REL-BQ1-Q8, à poser).
 - Restent dix préparées au tableau (la chaîne de neuf et e7a).
+
+### 18/12/2026 — DEUX VAGUES D'AGENTS : LE PREMIER DOSSIER RÉEL ET LA DÉMONSTRATION RELUS, LES PRÉPARÉES 56 ET 57
+
+Demande du cabinet (« envoie les agents ») : treize missions en deux vagues, toutes sur le premier dossier BNC réel et la
+démonstration de janvier ; deux demandes de fusion (563, puis celle-ci). Aucune migration appliquée, aucun déploiement.
+
+- **Au banc, dans un navigateur** : l'import d'un relevé depuis REL-BQ1 (CSV et PDF, les trois cas de la convention ; la question
+  ne se pose plus quand un autre refus retient l'import) ; le dossier NEUF côté cabinet (Banque, Estimation et la Vue d'ensemble
+  disent le vide ; la carte de la balance dans l'ordre ; les années relues au changement d'onglet et après un geste, les
+  à-nouveaux devenus une source des années) ; l'espace du praticien à 390 et 360 px (sept défauts) ; le quotidien du cabinet sur
+  un dossier rempli (huit retouches) ; les deux déroulés de la démonstration, cabinet et praticien, rejoués à 326, DEROULE.md
+  corrigé (la nature des recettes en espèces est « Ventes / prestations », pas les honoraires).
+- **Les montants des refus de la base** (« 5000,00 € ») passent au format de l'écran : après le clic à un seul endroit
+  (`messageErreur`, sur la forme exacte de `to_char(…, 'FM999999999990.00')` suivie de « € »), avant le clic site par site
+  (`lib/montantsDesRefus.ts`) ; les modules qui redisent la base restent à l'octet pour leurs confrontations.
+- **La répétition d'une année en base** rejouée à 326 puis étendue : le FEC validé jugé par le contrôleur, de vrais fichiers
+  (CSV Caisse d'Épargne et LCL, OFX), NOEMIE et le facturé, la validation de 2026 sous une horloge truquée (`faketime`, dans le
+  conteneur seul), l'ouverture de 2027, sauvegarde et restauration ; aucun refus de l'application.
+- **Un contre-calcul indépendant de la 2035** (`outils/fec/contreCalcul2035.mjs`, rien de `src/`, chaque règle citant la notice
+  ou le BOFiP) : concordant case par case sur sept jeux ; un écart, le barème d'un véhicule électrique (CC2035-Q1 :
+  `node outils/fec/lancer.mjs constats`), non corrigé.
+- **Les retours qui remplacent une fonction** : soixante rejoués sur une copie à 326 ; trois remettaient un corps plus ancien que
+  la production (MCB4, A8d2a, LM3). Dix retours gardés par l'empreinte du corps qu'ils remplacent
+  (`retoursQuiRemplacentUneFonction.test.ts`).
+- **Préparée 56** `convention_du_solde_aux_seuls_voisins` (REL-BQ1-Q9, `CONVENTION_AUX_SEULS_VOISINS_PREVUE` baissé) : le vote
+  de tout le compte, dernier recours de la 55, faisait dépendre la lecture d'un relevé de 2025 d'un import de 2027.
+  **Préparée 57** `verrou_de_la_piece_reglee` : la course entre un règlement par le relevé et le changement du type de la pièce
+  (325), établie à deux sessions (7 cas sur 9), fermée par un verrou partagé ; à coller. Banc : seules et en chaîne, justes.
+- **Relecture adverse de sécurité de 315 à 326** : 140 appels sous cinq profils, rien d'établi ; deux points conformes aux
+  décisions rendus au cabinet (MAIL-REPONSE-Q2, PAGES-Q3).
+- **Résultats négatifs, à ne pas réenquêter** : juin 2025 de « Démonstration » « non couvert » n'est pas un défaut (un OFX n'a
+  qu'un solde : OFX-COUV-Q1) ; un commentaire entre `{` et `id:` d'un point de la Vue d'ensemble le cache à
+  `revisionCycles.test.ts` ; `--changed` ne voit pas les scanners qui lisent la source comme du texte : avant de pousser un lot
+  d'agents, la suite « logique » entière.
+- Questions posées sur la page des arbitrages : REL-BQ1-Q8 à Q10 et la migration 56, VERROU57 (migration et Q2), COT-DEBUT-Q1,
+  PREMIERE-ANNEE-Q1, CLOT-VIDE-Q1, BANQ-CONN-Q1, BAL-EXERCICE-Q1, CAT606-Q1, IMPCLI-MOTS-Q1, MAIL-REPONSE-Q2, PAGES-Q3,
+  CC2035-Q1 et Q2, VUE-SEV-Q1, FICHE-CAISSE-Q1, REV-CAISSE-Q1, PND-RAISON-Q1, OFX-COUV-Q1.
+- Restent douze préparées au tableau (la chaîne de onze, 56 et 57 avant la double authentification, et e7a).
