@@ -232,6 +232,9 @@ describe('FicheHorsDeFrance — les refus de la base, dits avant le clic', () =>
       expect(refusAffiche()).toBe(attendu)
       expect(enregistrer().disabled).toBe(true)
     }
+    // La règle commune des nombres saisis : des espaces hors des milliers ne se lisent pas.
+    act(() => saisir('Base (EUR)', '12 0'))
+    expect(enregistrer().disabled).toBe(true)
     act(() => saisir('Base (EUR)', '120'))
     expect(refusAffiche()).toBeNull()
     expect(enregistrer().disabled).toBe(false)

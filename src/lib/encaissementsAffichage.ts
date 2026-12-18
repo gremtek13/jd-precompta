@@ -4,6 +4,7 @@ import {
   type FacturePourEncaissement, type FacturePourObligation, type LigneDeFacture, type PartLue, type PartProposee,
   type StatutPlateformeLu, type TransmissionPourDeclaration,
 } from './encaissementsFactures'
+import { lireLaSaisie, MONTANT_POSITIF, PRIX_POSITIF } from './saisieDecimale'
 import { formatMoney } from './format'
 import type { FactureEmise, StatutTva } from './types'
 
@@ -135,18 +136,23 @@ export function partsEnMots(parts: readonly PartProposee[]): string {
 }
 
 /**
- * Un montant en euros tel qu'on le tape : « 1 200,50 », « 1200.5 », « 600 ». Les espaces (dont les insécables que
- * `formatMoney` écrit, si on recopie un montant affiché) et le symbole € s'ignorent, la virgule vaut le point. Rien
- * d'autre n'est deviné — pas de séparateur de milliers par un point, pas de signe — : NaN pour tout ce qui ne se lit
- * pas ainsi, null pour un champ vide. Le nombre rendu, la base le jugera au centime (`centimesExacts`) : 12,345 se lit,
- * et se refuse ensuite sous ses mots.
+ * Un montant en euros tel qu'on le tape : « 1 200,50 », « 1200.5 », « 600 », « 1 200,50 € », par la règle commune des
+ * nombres saisis (lib/saisieDecimale.ts) : les espaces des milliers (dont les insécables que `formatMoney` écrit, si on recopie
+ * un montant affiché), le « € » en tête ou en fin, la virgule ou le point. Rien d'autre n'est deviné — pas de séparateur de
+ * milliers par un point, pas de signe — : NaN pour tout ce qui ne se lit pas ainsi, null pour un champ vide. Le nombre rendu,
+ * la base le jugera au centime (`centimesExacts`) : 12,345 se lit, et se refuse ensuite sous ses mots ; le champ
+ * (`ChampNombre`, `REGLES_D_UN_MONTANT_ENCAISSE`) le dit déjà sous lui-même.
  */
 export function lireMontantSaisi(texte: string): number | null {
-  const net = texte.replace(/[\s\u00a0\u202f€]/g, '')
-  if (net === '') return null
-  if (!/^\d+(?:[.,]\d+)?$/.test(net)) return Number.NaN
-  return Number(net.replace(',', '.'))
+  const lu = lireLaSaisie(texte, PRIX_POSITIF)
+  return lu.etat === 'vide' ? null : lu.etat === 'refusee' ? Number.NaN : lu.valeur
 }
+
+/** La règle des champs de montant d'un encaissement : positifs, au centime. */
+export const REGLES_D_UN_MONTANT_ENCAISSE = MONTANT_POSITIF
+
+/** La règle de la base d'un achat hors de France, dans la devise de la pièce : positive, ses décimales jugées par le module. */
+export const REGLES_D_UNE_BASE_EN_DEVISE = PRIX_POSITIF
 
 /** Un montant en centimes, écrit pour un champ de saisie : « 1355,50 » — sans séparateur de milliers, qu'on retaperait. */
 export function montantPourSaisie(centimes: number): string {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { supabase } from '../../lib/supabase'
 import { REMISES_DES_LIGNES_PREVUES, lectureAvecSaRemise } from '../../lib/remiseParLigne'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
@@ -23,7 +24,7 @@ import {
   type RepriseDeLaFacture, type ResteDuTaux, type SaisieEncaissement, type TransmissionLue, type TransmissionPourDeclaration,
 } from '../../lib/encaissementsFactures'
 import {
-  PAIRE_DECLAREE_AILLEURS, PAIRE_NON_DECLAREE, lireMontantSaisi, montantPourSaisie, partsEnMots, tauxAffiche,
+  PAIRE_DECLAREE_AILLEURS, PAIRE_NON_DECLAREE, REGLES_D_UN_MONTANT_ENCAISSE, lireMontantSaisi, montantPourSaisie, partsEnMots, tauxAffiche,
 } from '../../lib/encaissementsAffichage'
 import { manqueDuCredit, montantSurLeCredit } from '../../lib/mouvementsDesVentes'
 import { lireConnexionPlateforme, type ConnexionPlateformeVue } from '../../lib/receptionPlateforme'
@@ -1377,8 +1378,8 @@ function Contenu({
             </div>
             <div className="field">
               <label htmlFor="encaissement-montant">Montant encaissé (€)</label>
-              <input
-                id="encaissement-montant" type="text" inputMode="decimal" value={formulaire.montant}
+              <ChampNombre
+                id="encaissement-montant" regles={REGLES_D_UN_MONTANT_ENCAISSE} value={formulaire.montant}
                 onChange={(ev) => changerMontant(ev.target.value)}
               />
             </div>
@@ -1419,8 +1420,8 @@ function Contenu({
                       <td data-libelle="Taux de TVA">{tauxAffiche(p.taux)}</td>
                       <td data-libelle="Reste à ce taux">{t ? formatMoney(t.resteCentimes / 100) : '—'}</td>
                       <td data-libelle="Part encaissée (€)">
-                        <input
-                          aria-label={`Part à ${tauxAffiche(p.taux)}`} type="text" inputMode="decimal" value={p.montant}
+                        <ChampNombre
+                          aria-label={`Part à ${tauxAffiche(p.taux)}`} regles={REGLES_D_UN_MONTANT_ENCAISSE} value={p.montant}
                           onChange={(ev) => setFormulaire({
                             ...formulaire,
                             parts: formulaire.parts.map((q, j) => (j === i ? { ...q, montant: ev.target.value } : q)),

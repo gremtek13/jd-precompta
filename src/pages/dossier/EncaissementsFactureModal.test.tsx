@@ -469,8 +469,11 @@ describe('EncaissementsFactureModal — les refus de la base, dits avant le clic
     fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '500' } })
     // La répartition que l'essai de d1 a enregistrée pour 500 € (entrée d2).
     expect([champ('Part à 20 %').value, champ('Part à 5,5 %').value, champ('Part à 0 %').value]).toEqual(['442,64', '38,92', '18,44'])
-    fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '1400' } })
+    // Les milliers recopiés se lisent (la règle commune des nombres saisis) ; des espaces hors des milliers se refusent.
+    fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '1 400' } })
     screen.getByText(auFormat('L\'encaissement dépasserait le total de la facture : il reste 1355,50 € à encaisser.'), TEL_QUEL)
+    fireEvent.change(champ('Montant encaissé (€)'), { target: { value: '12 50' } })
+    expect(await bouton()).toHaveProperty('disabled', true)
   })
 })
 

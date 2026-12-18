@@ -42,8 +42,6 @@ const ANALYSEURS_DES_MODULES: Readonly<Record<string, number>> = {
   'pages/dossier/DevisAcompteModal.tsx': 1,
   'pages/dossier/DevisSaisieModal.tsx': 3,
   'pages/dossier/EcrituresLibresSection.tsx': 1,
-  'pages/dossier/EncaissementsFactureModal.tsx': 2,
-  'pages/dossier/FicheHorsDeFrance.tsx': 1,
   'pages/dossier/ImportDesFactures.tsx': 1,
   'pages/dossier/InformationsTab.tsx': 1,
   'pages/dossier/LettresDeMissionCard.tsx': 1,
