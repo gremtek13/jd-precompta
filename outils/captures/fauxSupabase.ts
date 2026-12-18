@@ -5020,7 +5020,7 @@ export const supabase = {
           JOURNAL_DES_ECRITURES.push({ genre: 'mfa enroll', table: '', lignes: 1, filtresNonTenus: [] })
         }
         return Promise.resolve({
-          data: { id, type: 'totp', friendly_name: p.friendlyName, totp: { qr_code: QR_DU_BANC, secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: '' } },
+          data: { id, type: 'totp', friendly_name: p.friendlyName, totp: { qr_code: QR_DU_BANC, secret: 'JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP', uri: 'otpauth://totp/Banc:praticien?secret=JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP&issuer=Banc' } },
           error: null,
         })
       },

@@ -201,6 +201,10 @@ await etape('securite-du-compte', async () => {
   await page.goto(`${BASE}#/securite`)
   await page.getByLabel('Nom de l’appareil').fill('Mon iPhone')
   await page.getByRole('button', { name: 'Ajouter l’appareil' }).tap()
+  // Le téléphone qui affiche le code QR ne peut pas le scanner : le lien ouvre l'adresse `otpauth://` du service, telle quelle.
+  const lien = page.getByRole('link', { name: 'Ouvrir dans ton application d’authentification', exact: true })
+  await lien.waitFor({ timeout: 10000 })
+  if (!(await lien.getAttribute('href'))?.startsWith('otpauth://')) throw new Error('le lien vers l’application d’authentification ne porte pas l’adresse otpauth://')
   await page.getByLabel(/code/i).first().fill('123456')
   await page.getByRole('button', { name: /Vérifier|Confirmer|Activer/ }).first().tap()
   await page.getByText(/Appareil confirmé/).first().waitFor({ timeout: 10000 })

@@ -19,6 +19,8 @@ const faux = vi.hoisted(() => ({
   refusVerify: null as null | { code: string; status: number; message: string },
   // Une réponse perdue (auth-js : `AuthRetryableFetchError`, statut 0) : le geste a-t-il quand même abouti chez le service ?
   coupe: null as null | { geste: 'enroll' | 'verify' | 'unenroll'; abouti: boolean },
+  // L'adresse `otpauth://` que le service rend avec le code QR (`totp.uri`).
+  uri: '',
 }))
 const COUPURE = { name: 'AuthRetryableFetchError', status: 0, message: 'Failed to fetch' }
 
@@ -42,7 +44,7 @@ vi.mock('../lib/supabase', () => ({
             faux.facteurs.push({ id: 'f-neuf', friendly_name: p.friendlyName, factor_type: 'totp', status: 'unverified', created_at: '2026-11-06T10:00:00Z' })
           }
           if (faux.coupe?.geste === 'enroll') return { data: null, error: COUPURE }
-          return { data: { id: 'f-neuf', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: SECRET, uri: '' } }, error: null }
+          return { data: { id: 'f-neuf', type: 'totp', totp: { qr_code: 'data:image/svg+xml;utf-8,<svg/>', secret: SECRET, uri: faux.uri } }, error: null }
         },
         challenge: async (p: { factorId: string }) => {
           faux.appels.push(`challenge ${p.factorId}`)
@@ -90,6 +92,7 @@ beforeEach(() => {
   faux.retenue = null
   faux.refusVerify = null
   faux.coupe = null
+  faux.uri = ''
 })
 
 describe('Sécurité du compte', () => {
@@ -293,5 +296,46 @@ describe('Sécurité du compte', () => {
       expect(screen.queryByAltText('Code QR de l’appareil « Téléphone »')).toBeNull()
       expect(lireLeMessage()).not.toMatch(/réessayez|Failed to fetch/)
     })
+  })
+})
+
+// Le téléphone qui affiche le code QR ne peut pas le scanner (parcours du praticien, 18/12/2026) : un lien ouvre l'adresse
+// `otpauth://` que le service rend, telle quelle, dans l'application d'authentification du même appareil.
+describe('le lien vers l’application d’authentification', () => {
+  const URI = `otpauth://totp/Banc:moi@exemple.fr?secret=${SECRET}&issuer=Banc`
+
+  it('au cabinet, vouvoyé, l’adresse du service telle quelle, à côté de « Copier la clé »', async () => {
+    faux.uri = URI
+    render(<SecuriteDuCompte espace="cabinet" />)
+    await screen.findByText(/^Aucun appareil n’est inscrit : ce compte/)
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter l’appareil/ }))
+    const lien = await screen.findByRole('link', { name: 'Ouvrir dans votre application d’authentification' })
+    expect(lien.getAttribute('href')).toBe(URI)
+    expect(lien.parentElement).toBe(screen.getByRole('button', { name: 'Copier la clé' }).parentElement)
+  })
+
+  it('au client, tutoyé ; le lien part avec le code QR, une fois l’appareil confirmé', async () => {
+    faux.uri = URI
+    render(<SecuriteDuCompte espace="client" />)
+    await screen.findByText(/^Aucun appareil n’est inscrit/)
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter l’appareil/ }))
+    const lien = await screen.findByRole('link', { name: 'Ouvrir dans ton application d’authentification' })
+    expect(lien.getAttribute('href')).toBe(URI)
+    expect(motsDuCabinet(document.body.textContent ?? '')).toEqual([])
+    fireEvent.change(screen.getByLabelText('Code à six chiffres'), { target: { value: '123456' } })
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirmer « Téléphone »' })) })
+    await screen.findByText('Actif')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(document.body.innerHTML).not.toContain('otpauth:')
+  })
+
+  it('sans adresse otpauth:// rendue par le service, aucun lien', async () => {
+    faux.uri = 'javascript:alert(1)'
+    render(<SecuriteDuCompte espace="cabinet" />)
+    await screen.findByText(/^Aucun appareil n’est inscrit : ce compte/)
+    fireEvent.click(screen.getByRole('button', { name: /Ajouter l’appareil/ }))
+    await screen.findByAltText('Code QR de l’appareil « Téléphone »')
+    expect(screen.queryByRole('link')).toBeNull()
+    expect(screen.getByRole('button', { name: 'Copier la clé' })).toBeTruthy()
   })
 })

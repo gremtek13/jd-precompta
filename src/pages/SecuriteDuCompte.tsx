@@ -309,6 +309,12 @@ export default function SecuriteDuCompte({ espace }: { espace: EspaceDuCompte })
               <p className="muted" style={{ marginBottom: 4 }}>Clé à saisir dans l’application :</p>
               <p style={{ margin: 0 }}><code className="cle-second-facteur">{secretEnGroupes(inscription.secret)}</code></p>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', margin: '8px 0 12px' }}>
+                {/* Le téléphone qui affiche le code QR ne peut pas le scanner : l'adresse `otpauth://` rendue par le service, telle
+                    quelle, l'ouvre dans l'application d'authentification du même appareil. Elle vit avec le code QR (l'état
+                    `inscription`) et part avec lui ; jamais journalisée. */}
+                {inscription.uri !== null && (
+                  <a className="btn btn-outline btn-sm" href={inscription.uri}>{mots.ouvrirDansLApplication}</a>
+                )}
                 <button type="button" className="btn btn-outline btn-sm" onClick={() => void copier(inscription.secret)}>Copier la clé</button>
                 {copie === 'faite' && <span className="muted" role="status">Clé copiée.</span>}
                 {copie === 'ratee' && <span className="error-text" role="alert">{mots.copieImpossible}</span>}

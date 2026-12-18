@@ -96,7 +96,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   // SANS_ESPACE
   ['src/pages/InscriptionExigee.tsx', 1, SANS_ESPACE],
   ['src/pages/RetourBanque.tsx', 1, SANS_ESPACE],
-  ['src/lib/doubleAuthentification.ts', 30, SANS_ESPACE],
+  ['src/lib/doubleAuthentification.ts', 31, SANS_ESPACE],
   // BRANCHE_CLIENT
   // 4 depuis la relecture adverse du 12/12/2026 : les trois phrases d'une coupure de la clé `client` de COUPURES, choisie par
   // `estCabinet` comme le message de la session.
