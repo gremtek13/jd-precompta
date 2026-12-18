@@ -3680,7 +3680,7 @@ export const VISITES_CAISSE_CLIENT = [
   ...[
     // L'accueil du téléphone cache la barre du bas, à dessein (ses tuiles la remplacent, `app-nav-accueil-client`) : pas de `nav`.
     { nom: 'client/accueil-ventes-refusees', chemin: '#/accueil', nav: false, table: 'factures_emises', attendu: /^Tes ventes n’ont pas pu être toutes lues :/ },
-    { nom: 'client/mes-informations-refusees', chemin: '#/mes-informations', nav: true, table: 'informations_dossier', attendu: /^Tes réponses n'ont pas pu être chargées/ },
+    { nom: 'client/mes-informations-refusees', chemin: '#/mes-informations', nav: true, table: 'informations_dossier', attendu: /^Tes réponses n’ont pas pu être chargées/ },
   ].map(({ nom, chemin, nav, table, attendu }) => ({
     chemin, nom, nav,
     apres: async (page) => {

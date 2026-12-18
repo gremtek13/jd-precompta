@@ -202,7 +202,7 @@ await etape('ma-tresorerie', async () => {
   await page.goto(`${BASE}#/ma-tresorerie`)
   await page.getByRole('heading', { name: 'Ma trésorerie à 90 jours' }).waitFor({ timeout: 10000 })
   await page.getByText('Chargement…').first().waitFor({ state: 'detached', timeout: 10000 })
-  const intro = await page.locator('h1 + p').first().innerText()
+  const intro = await page.locator('.topbar + p').first().innerText()
   if (/tes clients|leurs factures/.test(intro)) throw new Error(`l’introduction parle des clients sans « Ventes » : « ${intro} »`)
 })
 await etape('mon-echeancier', async () => {
