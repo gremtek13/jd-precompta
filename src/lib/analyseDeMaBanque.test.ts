@@ -91,6 +91,56 @@ describe('une année', () => {
   })
 })
 
+// Parcours du praticien (18/12/2026) : le mois civil en cours, qu'aucun relevé ne peut encore couvrir, se lisait « non
+// couvert » et réclamait un relevé. Il se dit « en cours » ; il ne se compte toujours pas : aucun chiffre ne change.
+describe('le mois en cours', () => {
+  // 2025 et 2026 couverts jusqu'au 30/11 ; des mouvements en décembre 2026 (sans relevé), dont un daté après le jour même.
+  const controles = [controle({ id: 'p', periode_debut: '2025-01-01', periode_fin: '2026-11-30' })]
+  const mouvements = [
+    mvt('1', '2025-03-10', 500), mvt('2', '2025-12-05', -120), mvt('3', '2026-03-10', 800), mvt('4', '2026-11-20', -50),
+    mvt('5', '2026-12-02', 300), mvt('6', '2026-12-10', -75.5),
+  ]
+  const source = lue(sourceDUnCompte(mouvements, controles, '2026-12-18'))
+  const enCours = anneeDeMaBanque(source, 2026, '2026-12-18')
+  // « Avant » : la même source vue le 1er janvier suivant, décembre devenu un mois passé « non couvert » — la règle d'hier.
+  const avant = anneeDeMaBanque(source, 2026, '2027-01-01')
+
+  it('se dit « en cours », sans réclamer de relevé', () => {
+    expect(enCours.mois[11]).toEqual({ mois: '2026-12', etat: 'en_cours' })
+    expect(avant.mois[11]).toEqual({ mois: '2026-12', etat: 'non_couvert' })
+    expect(module.libelleDeLaCouverture(enCours.mois[11])).toBe('en cours')
+    const mots = motsDeLAnnee(enCours)
+    expect(mots).toContain('En cours : décembre 2026.')
+    expect(mots).not.toMatch(/Non couvert|envoie-le/)
+    expect(motsDeLAnnee(avant)).toContain('Non couvert : décembre 2026 — s’il manque un relevé, envoie-le dans « Mes pièces ».')
+    expect(motsDuCabinet(mots)).toEqual([])
+  })
+
+  it('ne se compte pas : totaux, mois couverts, année complète et comparaison égaux à ceux d’hier', () => {
+    expect(enCours.totaux).toEqual(avant.totaux)
+    expect(enCours.totaux).toEqual({ entrees: 80000, sorties: 5000, difference: 75000 })
+    expect(enCours.moisCouvertsEnEntier).toBe(avant.moisCouvertsEnEntier)
+    expect(enCours.complete).toBe(false)
+    expect(enCours.comparaison).toEqual(avant.comparaison)
+    // Les douze mois, chiffres compris, identiques à part l'état de décembre.
+    expect(enCours.mois.slice(0, 11)).toEqual(avant.mois.slice(0, 11))
+    const [courbe] = module.courbesDesAnnees(source, [2026], 'entrees', '2026-12-18')
+    const [courbeAvant] = module.courbesDesAnnees(source, [2026], 'entrees', '2027-01-01')
+    expect(courbe.points[11]).toEqual({ mois: '2026-12', etat: 'en_cours' })
+    expect({ total: courbe.total, moisCouverts: courbe.moisCouverts, troncons: courbe.troncons })
+      .toEqual({ total: courbeAvant.total, moisCouverts: courbeAvant.moisCouverts, troncons: courbeAvant.troncons })
+  })
+
+  it('un mois passé non couvert garde « non couvert » ; le mois en cours couvert en partie reste « en partie »', () => {
+    const trou = lue(sourceDUnCompte(mouvements, [controle({ id: 'q', periode_debut: '2026-01-01', periode_fin: '2026-09-30' })], '2026-12-18'))
+    expect(anneeDeMaBanque(trou, 2026, '2026-12-18').mois.slice(9).map((m) => m.etat)).toEqual(['non_couvert', 'non_couvert', 'en_cours'])
+    const partiel = lue(sourceDUnCompte(mouvements, [controle({ id: 'r', periode_debut: '2026-01-01', periode_fin: '2026-12-05' })], '2026-12-18'))
+    expect(anneeDeMaBanque(partiel, 2026, '2026-12-18').mois[11]).toMatchObject({ etat: 'en_partie', jusquAu: '2026-12-05', entrees: 30000 })
+    // Une année passée n'a pas de mois en cours.
+    expect(anneeDeMaBanque(trou, 2025, '2026-12-18').mois.every((m) => m.etat === 'non_couvert')).toBe(true)
+  })
+})
+
 describe('la comparaison à l’année d’avant', () => {
   const mouvements = [
     mvt('a1', '2025-01-10', 1000), mvt('a2', '2025-06-10', -400), mvt('a3', '2025-11-11', 999), // après le 10/11 : hors du cumul

@@ -33,7 +33,7 @@ import {
 } from '../lib/banqueClientParCompte'
 import { lireLesComptesDuClient, lireLesControlesDuClient, type ControleDuClient } from '../lib/banqueClientLecture'
 import {
-  A_VENIR, APRES_LA_CLOTURE, AVANT_L_OUVERTURE, analyseDeMaBanque, ANALYSE_SANS_RELEVE, ANALYSE_SANS_TOTAL_DES_COMPTES, anneeDeMaBanque, INTRODUCTION_DE_L_ANALYSE,
+  A_VENIR, APRES_LA_CLOTURE, AVANT_L_OUVERTURE, analyseDeMaBanque, EN_COURS, ANALYSE_SANS_RELEVE, ANALYSE_SANS_TOTAL_DES_COMPTES, anneeDeMaBanque, INTRODUCTION_DE_L_ANALYSE,
   libelleDeLaCouverture, motsDeLAnnee, NON_COUVERT, TITRE_DE_L_ANALYSE, variationEnPourcent,
   anneesCocheesParDefaut, AUCUN_MOIS_COUVERT, AUCUNE_ANNEE_COCHEE, courbesDesAnnees, echelleDesCourbes, LEGENDE_DU_MOIS_EN_PARTIE,
   LEGENDE_DU_TROU, MESURES_DES_COURBES, TITRE_DES_COURBES,
@@ -907,7 +907,7 @@ function DetailDeLAnnee({ a }: { a: AnneeDeMaBanque }) {
                     <td data-libelle="Relevé">
                       {m.etat === 'non_couvert'
                         ? <span className="badge badge-une-ligne badge-warning">{NON_COUVERT}</span>
-                        : <span className={m.etat === 'a_venir' || m.etat === 'hors_du_compte' ? 'muted' : undefined}>{libelleDeLaCouverture(m)}</span>}
+                        : <span className={m.etat === 'a_venir' || m.etat === 'en_cours' || m.etat === 'hors_du_compte' ? 'muted' : undefined}>{libelleDeLaCouverture(m)}</span>}
                     </td>
                   </tr>
                 ))}
@@ -999,6 +999,7 @@ function GrapheDeLAnnee({ a }: { a: AnneeDeMaBanque }) {
       </svg>
       <p className="annee-banque-legende" aria-hidden="true">
         <span className="entrees">Entrées</span><span className="sorties">Sorties</span><span className="absent">{NON_COUVERT}</span>
+        {a.mois.some((m) => m.etat === 'en_cours') && <span>{EN_COURS} : sans barre</span>}
         {a.mois.some((m) => m.etat === 'a_venir') && <span>{A_VENIR} : sans barre</span>}
       </p>
     </>
@@ -1090,6 +1091,7 @@ function ComparerLesAnnees({ source, aujourdHui }: { source: Extract<SourceDUnCo
                             {p.etat === 'couvert' && euros(p.valeur)}
                             {p.etat === 'en_partie' && <>{euros(p.valeur)} <span className="muted">(jusqu’au {formatDate(p.jusquAu)})</span></>}
                             {p.etat === 'non_couvert' && '—'}
+                            {p.etat === 'en_cours' && <span className="muted">{typo(EN_COURS)}</span>}
                             {p.etat === 'a_venir' && <span className="muted">{typo(A_VENIR)}</span>}
                             {p.etat === 'hors_du_compte' && <span className="muted">{p.raison === 'avant_ouverture' ? AVANT_L_OUVERTURE : APRES_LA_CLOTURE}</span>}
                           </td>
