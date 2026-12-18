@@ -1,5 +1,6 @@
 import { typo } from '../../lib/typographie'
-import { LIBELLES_NATURE, LIBELLES_ORGANISME, NATURES, ORGANISMES, type SaisieDeLaDescription } from '../../lib/regularisationDesCotisations'
+import ChampNombre from '../../components/ChampNombre'
+import { LIBELLES_NATURE, LIBELLES_ORGANISME, NATURES, ORGANISMES, REGLES_DE_LA_PART, type SaisieDeLaDescription } from '../../lib/regularisationDesCotisations'
 
 // L'organisme, l'année payée et la nature d'une échéance (ligne 27, TNS-Q2), dans l'ajout comme dans « Modifier » : les
 // listes fermées de la base, le vide pour « non dit ». Monté sous `REGULARISATION_DES_COTISATIONS_EXPORTEE` seulement.
@@ -36,7 +37,7 @@ export default function ChampsDeLaDescription({ valeur, onChange, disabled, pref
         </div>
         <div className="field">
           <label htmlFor={`${prefixe}-part`}>Part de régularisation de l’année d’avant</label>
-          <input id={`${prefixe}-part`} inputMode="decimal" value={valeur.part} disabled={disabled}
+          <ChampNombre id={`${prefixe}-part`} regles={REGLES_DE_LA_PART} value={valeur.part} disabled={disabled}
             onChange={(e) => changer('part')(e.target.value)} />
         </div>
       </div>

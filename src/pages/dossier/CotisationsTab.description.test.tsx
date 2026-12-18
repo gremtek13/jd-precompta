@@ -72,6 +72,11 @@ describe('CotisationsTab — décrire une échéance figée', () => {
     fireEvent.change(part, { target: { value: '800,01' } })
     expect(within(fenetre()).getByText(/^La part de régularisation \(.+\) dépasse le montant appelé \(.+\) : elle n’en est qu’une part\.$/)).toBeTruthy()
     expect((within(fenetre()).getByRole('button', { name: 'Enregistrer' }) as HTMLButtonElement).disabled).toBe(true)
+    // La règle commune des nombres saisis : des espaces hors des milliers ne font pas un montant ; les milliers recopiés, si.
+    fireEvent.change(part, { target: { value: '1 50' } })
+    expect(within(fenetre()).getByText('La part de régularisation n’est pas un montant.')).toBeTruthy()
+    fireEvent.change(part, { target: { value: '1 234,56' } })
+    expect(within(fenetre()).getByText(/^La part de régularisation \(.+\) dépasse le montant appelé/)).toBeTruthy()
     fireEvent.change(part, { target: { value: '-150' } })
     await act(async () => { within(fenetre()).getByRole('button', { name: 'Enregistrer' }).click() })
     expect(faux.misesAJour).toHaveLength(1)

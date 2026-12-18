@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { supabase } from '../../lib/supabase'
+import { REGLES_D_UN_MONTANT_DE_SORTIE } from '../../lib/sortieDImmobilisationVue'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { formatMoney } from '../../lib/format'
@@ -255,7 +257,7 @@ function SectionDesDeductions({ dossierId, annee }: Props) {
             </label>
             <label className="field">
               Honoraires conventionnels (relevé SNIR, sans dépassements, €)
-              <input inputMode="decimal" value={saisie.honoraires} disabled={occupe} onChange={(e) => changer({ honoraires: e.target.value })} />
+              <ChampNombre regles={REGLES_D_UN_MONTANT_DE_SORTIE} value={saisie.honoraires} disabled={occupe} onChange={(e) => changer({ honoraires: e.target.value })} />
             </label>
             <label className="field">
               Dépôt de la 2035

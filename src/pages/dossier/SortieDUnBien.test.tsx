@@ -122,6 +122,16 @@ describe('SortieDUnBien — le calcul et les refus avant le clic', () => {
     expect(screen.getByText(/^Le prix encaissé au relevé se classe hors des recettes/)).toBeTruthy()
   })
 
+  it('le prix se lit par la règle commune des nombres : « 18 000,00 € » lu, « 18 00 » refusé avant le clic', () => {
+    monter()
+    saisirLeBofip()
+    saisir(/^Prix de cession/, '18 000,00 €')
+    expect(screen.getByRole('table', { name: 'Calcul de la sortie de Véhicule' }).textContent).toMatch(/15\s166,67\s€/)
+    saisir(/^Prix de cession/, '18 00')
+    expect(document.querySelector('[data-refus-de-la-sortie]')?.textContent).toMatch(/Le prix se saisit en euros/)
+    expect((screen.getByRole('button', { name: 'Sortir du registre' }) as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('une date d’un exercice validé se refuse avant le clic, aux mots de la garde', () => {
     monter({ anneesValidees: [2023] })
     saisirLeBofip()
