@@ -1,0 +1,371 @@
+// LE CONTRE-CALCUL INDÉPENDANT DE LA 2035-A ET DE LA 2035-B (lot du 18/12/2026) — la déclaration d'un BNC en TRÉSORERIE,
+// EXONÉRÉ de TVA, recalculée case par case depuis deux entrées seulement : le FEC de l'exercice (dix-huit ou vingt-deux champs)
+// et un petit fichier de FAITS hors du FEC (les lignes du formulaire de chaque compte, la CSG-CRDS payée, le registre des
+// immobilisations, les véhicules au barème, les saisies du cabinet). RIEN D'ICI N'IMPORTE src/ : un contre-calcul qui partage le
+// code qu'il juge partage ses défauts. Il ne prend au contrôleur du FEC (controleur.mjs, indépendant lui aussi) que la lecture
+// du fichier.
+//
+//     node outils/fec/contreCalcul2035.mjs <FEC.txt> <faits.json> [<cases de l'application.json>]
+//
+// LES SOURCES, LUES LE 18/12/2026, citées à chaque règle par leur lettre :
+//   [N]  notice 2035-NOT-SD 2026 (cerfa n° 50532#28, impots.gouv.fr), renvois (1) à (26) des annexes 2035-A-SD et 2035-B-SD ;
+//   [F]  formulaires 2035-A-SD et 2035-B-SD 2026 (revenus 2025, cerfa 11176), le libellé et la case de chaque ligne ;
+//   [CGI93]   CGI, art. 93, 1 : recettes encaissées et dépenses payées (le régime « recettes-dépenses ») ; 2° : les amortissements
+//             « effectués suivant les règles applicables en matière de bénéfices industriels et commerciaux » ;
+//   [AMT]     BOI-BIC-AMT-20-20-30-20120912, § 210 (le temps couru s'apprécie en jours pour le linéaire), § 220 et § 330 (les
+//             exemples chiffrés sur une année de 360 jours) ; PCG, art. 214-13 (l'amortissement commence à la mise en service) ;
+//   [BAR]     BOI-BAREME-000001-20230720, § 5 (le montant calculé au barème majoré de 20 % pour un véhicule électrique, CGI ann. IV,
+//             art. 6 B, II), § 7 (les tableaux n'ont qu'un caractère indicatif), § 10 (automobiles), III (cyclomoteurs, § 20 ;
+//             cylindrées de plus de 50 cm³) ; art. 6 B de l'annexe IV dans sa rédaction de l'arrêté du 27/03/2023, reconduit sans
+//             revalorisation pour les revenus 2023, 2024 et 2025 ;
+//   [CSG]     CGI, art. 154 quinquies, II : de la CSG sur les revenus d'activité (9,2 points), 6,8 points sont déductibles ; la
+//             CRDS (0,5 point) ne l'est pas — la part déductible de la CSG-CRDS payée est donc 6,8 / 9,7 ; [N] ligne 14 et renvoi (13) ;
+//   [ARR]     BOI-IR-LIQ-20-20-40-20180704, § 50 (CGI, art. 1657, 1) : l'euro le plus proche, 0,50 € compté pour 1 — appliqué à la
+//             2035 par décision du cabinet (2035-ARRONDI-Q2 (A), 14/12/2026 : la notice n'en dit rien).
+//
+// CE QUE L'OUTIL NE FAIT PAS (il le dit dans `horsDuChamp`) : les plus-values et moins-values (CB, CK, CQ), le plafond de
+// l'art. 39, 4 et la part personnelle d'un véhicule aux frais réels (CC), les plafonds Madelin de l'art. 154 bis, II, les
+// déductions des médecins de secteur I (DF, DG, DH), l'engagement (créances-dettes), la TVA d'un redevable (BD, CX à CZ),
+// l'annexe 2035-E. Ce que le cabinet saisit (CB à CM, DE, DB, les « dont » de CL) se reçoit dans les faits et se reporte tel quel.
+
+import { controlerLeFec, ENTETE_22 } from './controleur.mjs'
+
+const COLONNE_NATOP = ENTETE_22.indexOf('NatOp')
+
+// ── Le formulaire [F] ──────────────────────────────────────────────────────────────────────────────────────────────────
+// Les rubriques d'une ligne de charge ou de produit : la case qui la porte (une case à ligne propre, ou le total groupé BH, BJ,
+// BM), et la case « dont » qu'elle alimente AUSSI (BW, BZ, BU, BY), ou DB pour les indemnités journalières comptées en AF.
+export const RUBRIQUES = {
+  AA: { cadre: 'recettes', ligne: '1' }, AB: { cadre: 'recettes', ligne: '2', aDeduire: true }, AC: { cadre: 'recettes', ligne: '3', aDeduire: true },
+  AE: { cadre: 'recettes', ligne: '5' }, AF: { cadre: 'recettes', ligne: '6' },
+  BA: { cadre: 'depenses', ligne: '8' }, BB: { cadre: 'depenses', ligne: '9' }, BC: { cadre: 'depenses', ligne: '10' },
+  BD: { cadre: 'depenses', ligne: '11' }, JY: { cadre: 'depenses', ligne: '12' }, BS: { cadre: 'depenses', ligne: '13' },
+  BV: { cadre: 'depenses', ligne: '14' }, BF: { cadre: 'depenses', ligne: '15' }, BG: { cadre: 'depenses', ligne: '16' },
+  BH: { cadre: 'depenses', ligne: '17 à 22' }, BJ: { cadre: 'depenses', ligne: '23 et 24' }, BK: { cadre: 'depenses', ligne: '25' },
+  BM: { cadre: 'depenses', ligne: '26 à 30' }, BN: { cadre: 'depenses', ligne: '31' }, BP: { cadre: 'depenses', ligne: '32' },
+  CH: { cadre: 'resultat', ligne: '41' },
+}
+/** Un code de ligne des faits ou d'une NatOp : la case porteuse et la case « dont » (ou DB) qu'il alimente aussi. */
+export const CODES_DE_LIGNE = {
+  ...Object.fromEntries(Object.keys(RUBRIQUES).map((c) => [c, { porteuse: c, aussi: null }])),
+  BW: { porteuse: 'BG', aussi: 'BW' }, // [N] renvoi (9) : les redevances de collaboration, comprises en BG
+  BZ: { porteuse: 'BK', aussi: 'BZ' }, BU: { porteuse: 'BK', aussi: 'BU' }, // [N] renvoi (13), [F] ligne 25
+  BY: { porteuse: 'BM', aussi: 'BY' }, // [F] ligne 29
+  IJ: { porteuse: 'AF', aussi: 'DB' }, // [N] renvois (5) et (25) : les indemnités journalières comprises en AF, retirées du revenu brut social
+}
+
+const cle = (t) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+// Le libellé imprimé de chaque ligne [F], tel qu'une NatOp à vingt-deux champs l'écrit après « — » (LPF, art. A47 A-1, VIII, 7° :
+// la nature de l'opération). Puis les orthographes que l'application écrit et qui ne sont pas l'imprimé : ÉCARTS DÉCLARÉS
+// (FEC22F-Q2 : la ligne 10 sans « (parts patronale et ouvrière) », la ligne 21 en « des rétrocessions », « Frais de déplacements »
+// sans ligne sûre entre 23 et 24 — la case BJ est la même), et les postes propres des cases « dont ».
+const LIBELLES_IMPRIMES = [
+  ['Recettes encaissées y compris les remboursements de frais', 'AA'], ['Débours payés pour le compte des clients', 'AB'],
+  ['Honoraires rétrocédés', 'AC'], ['Produits financiers', 'AE'], ['Gains divers', 'AF'], ['Achats', 'BA'],
+  ['Salaires nets et avantages en nature', 'BB'], ['Charges sociales sur salaires (parts patronale et ouvrière)', 'BC'],
+  ['Taxe sur la valeur ajoutée', 'BD'], ['Contribution économique territoriale', 'JY'], ['Autres impôts', 'BS'],
+  ['Contribution sociale généralisée déductible', 'BV'], ['Loyer et charges locatives', 'BF'], ['Location de matériel et de mobilier', 'BG'],
+  ['Entretien et réparations', 'BH'], ['Personnel intérimaire', 'BH'], ['Petit outillage', 'BH'], ['Chauffage, eau, gaz, électricité', 'BH'],
+  ['Honoraires ne constituant pas les rétrocessions', 'BH'], ["Primes d'assurances", 'BH'], ['Frais de véhicules', 'BJ'],
+  ['Autres frais de déplacements', 'BJ'], ['Charges sociales personnelles', 'BK'], ['Frais de réception, de représentation et de congrès', 'BM'],
+  ['Fournitures de bureau, frais de documentation, de correspondance et de téléphone', 'BM'], ["Frais d'actes et de contentieux", 'BM'],
+  ['Cotisations syndicales et professionnelles', 'BY'], ['Autres frais divers de gestion', 'BM'], ['Frais financiers', 'BN'],
+  ['Pertes diverses', 'BP'], ['Dotation aux amortissements', 'CH'],
+]
+const ORTHOGRAPHES_DE_L_APPLICATION = [
+  ['Charges sociales sur salaires', 'BC', 'FEC22F-Q2'], ['Honoraires ne constituant pas des rétrocessions', 'BH', 'FEC22F-Q2'],
+  ['Frais de déplacements', 'BJ', 'FEC22F-Q2'], ['Redevances de collaboration', 'BW', '2035S1'], ['Cotisations facultatives Madelin', 'BZ', '2035S1'],
+  ["Plan d'épargne retraite", 'BU', '2035S1'], ['Indemnités journalières', 'IJ', '2035S-Q3 (A)'],
+]
+const CODE_PAR_LIBELLE = new Map([...LIBELLES_IMPRIMES, ...ORTHOGRAPHES_DE_L_APPLICATION].map(([l, c]) => [cle(l), c]))
+const RENVOI_PAR_LIBELLE = new Map(ORTHOGRAPHES_DE_L_APPLICATION.map(([l, , r]) => [cle(l), r]))
+
+/** Le code de ligne que dit une NatOp « <nature> — <libellé de la ligne> », ou nul. */
+export function codeDeLaNatOp(natOp) {
+  const i = natOp.indexOf(' — ')
+  if (i < 0) return null
+  return CODE_PAR_LIBELLE.get(cle(natOp.slice(i + 3))) ?? null
+}
+
+// ── L'arithmétique, en centimes entiers ────────────────────────────────────────────────────────────────────────────────
+/** a × n / d au centime, le demi vers l'infini (le signe de a), en BigInt. */
+function prorata(a, n, d) {
+  const s = a < 0 ? -1n : 1n
+  const x = BigInt(Math.abs(a)) * BigInt(n)
+  return Number(s * ((2n * x + BigInt(d)) / (2n * BigInt(d))))
+}
+/** [ARR] L'euro le plus proche, 0,50 compté pour 1, un négatif comme sa valeur absolue. Le résultat en euros. */
+export function aLEuro(centimes) {
+  const e = Math.floor((Math.abs(centimes) + 50) / 100)
+  return centimes < 0 && e !== 0 ? -e : e
+}
+const enCentimes = (euros) => {
+  if (typeof euros !== 'number' || !Number.isFinite(euros)) throw new Error(`Montant illisible dans les faits : ${euros}`)
+  return Math.round(euros * 100)
+}
+const euros = (c) => `${c < 0 ? '−' : ''}${Math.floor(Math.abs(c) / 100)},${String(Math.abs(c) % 100).padStart(2, '0')}`
+
+// ── Le barème kilométrique [BAR] ───────────────────────────────────────────────────────────────────────────────────────
+// Coefficients en millièmes d'euro par kilomètre, forfaits en euros ; trois tranches : [jusqu'à, coefficient, forfait].
+const voiture = (a, b, f, c) => [[5000, a, 0], [20000, b, f], [Infinity, c, 0]]
+const deuxRoues = (a, b, f, c) => [[3000, a, 0], [6000, b, f], [Infinity, c, 0]]
+const BAREME_DE_L_ARRETE_DU_27_03_2023 = {
+  voiture: [[3, voiture(529, 316, 1065, 370)], [4, voiture(606, 340, 1330, 407)], [5, voiture(636, 357, 1395, 427)],
+    [6, voiture(665, 374, 1457, 447)], [Infinity, voiture(697, 394, 1515, 470)]],
+  moto: [[2, deuxRoues(395, 99, 891, 248)], [5, deuxRoues(468, 82, 1158, 275)], [Infinity, deuxRoues(606, 79, 1583, 343)]],
+  cyclomoteur: [[Infinity, deuxRoues(315, 79, 711, 198)]],
+}
+// Les millésimes connus. 2026 n'est pas publié (l'arrêté viendra au printemps 2027) : la table de 2025 n'y vaut que par la
+// décision du cabinet (septembre 2026, lib/baremeKilometrique.ts, `BAREME_2026`), un ÉCART DÉCLARÉ que le résultat dit.
+const BAREMES = { 2023: BAREME_DE_L_ARRETE_DU_27_03_2023, 2024: BAREME_DE_L_ARRETE_DU_27_03_2023, 2025: BAREME_DE_L_ARRETE_DU_27_03_2023 }
+const BAREME_2026_SUR_DECISION = BAREME_DE_L_ARRETE_DU_27_03_2023
+
+/** L'indemnité d'un véhicule au barème, en centimes, ou un refus. Le kilométrage est un entier de kilomètres. */
+export function indemniteKilometrique(annee, v) {
+  const table = BAREMES[annee] ?? (annee === 2026 ? BAREME_2026_SUR_DECISION : null)
+  if (!table) return { refus: `aucun barème kilométrique connu pour ${annee}` }
+  const lignes = table[v.type]
+  if (!lignes) return { refus: `type de véhicule inconnu du barème : ${v.type}` }
+  if (!Number.isInteger(v.km) || v.km < 0) return { refus: `kilométrage illisible : ${v.km}` }
+  const puissance = v.type === 'cyclomoteur' ? 0 : v.puissance
+  if (v.type !== 'cyclomoteur' && (!Number.isInteger(puissance) || puissance < 1)) return { refus: `puissance fiscale illisible : ${v.puissance}` }
+  const tranches = lignes.find(([max]) => puissance <= max)[1]
+  const [, coef, forfait] = tranches.find(([max]) => v.km <= max)
+  // En dixièmes de centime : km × millièmes d'euro, plus le forfait.
+  const dixiemes = v.km * coef + forfait * 1000
+  // [BAR] § 5 : pour un véhicule électrique, le MONTANT calculé est majoré de 20 % — pas les coefficients arrondis des tables.
+  const centimes = v.electrique ? prorata(dixiemes, 12, 100) : prorata(dixiemes, 1, 10)
+  return { centimes }
+}
+
+// ── Les dotations aux amortissements [CGI93] 2°, [AMT] ─────────────────────────────────────────────────────────────────
+// Linéaire, prorata temporis depuis la mise en service, les jours en mois de trente jours (l'année de 360 jours des exemples de
+// [AMT]), le jour de mise en service compris (PCG, art. 214-13 : l'amortissement commence à la date de début de consommation
+// des avantages). L'exemple du § 220 de [AMT] compte 15 jours du 15 au 31 décembre : il ne compte pas le premier jour. ÉCART
+// DÉCLARÉ, une journée d'annuité la première année (voir `ECARTS_DECLARES`). LE CUMUL S'ARRONDIT, PAS L'ANNUITÉ : convention de
+// l'application (CLAUDE.md, « Dotations »), qui rend la somme des dotations égale à la valeur ; aucune source ne fixe l'arrondi.
+const rang360 = (date) => {
+  const [a, m, j] = date.split('-').map(Number)
+  return a * 360 + (m - 1) * 30 + Math.min(j, 30) - 1
+}
+function cumulAuSoir(bien, rang) {
+  const valeur = enCentimes(bien.valeur)
+  const service = rang360(bien.miseEnService)
+  const total = 360 * bien.duree
+  if (!bien.cumulRepris) return prorata(valeur, Math.min(Math.max(rang - service + 1, 0), total), total)
+  // Le cumul de l'ancien tableau, au jour qu'il dit, puis la valeur nette répartie sur les jours qui restent du plan (EXP58-Q5,
+  // la décision de l'expert-comptable du 17/11/2026 : le plan continué depuis l'ancien tableau).
+  const repris = enCentimes(bien.cumulRepris.montant)
+  const rangRepris = rang360(bien.cumulRepris.au)
+  if (rang <= rangRepris) return null
+  const debut = Math.max(rangRepris + 1, service)
+  const restants = Math.max(service + total - debut, 1)
+  return repris + prorata(valeur - repris, Math.min(Math.max(rang - debut + 1, 0), restants), restants)
+}
+/** La dotation d'un bien pour l'exercice, en centimes. */
+export function dotationDeLExercice(bien, annee) {
+  const fin = cumulAuSoir(bien, rang360(`${annee}-12-31`))
+  const debut = bien.cumulRepris && rang360(`${annee - 1}-12-31`) <= rang360(bien.cumulRepris.au)
+    ? enCentimes(bien.cumulRepris.montant) : cumulAuSoir(bien, rang360(`${annee - 1}-12-31`))
+  if (fin === null || debut === null) return 0
+  return fin - debut
+}
+
+// ── Les écarts déclarés ────────────────────────────────────────────────────────────────────────────────────────────────
+// Une règle où l'application suit une DÉCISION écrite (du cabinet ou de l'expert-comptable) plutôt que la lecture la plus stricte
+// de la source : l'outil la suit aussi, ou la dit, et la renvoie à son récit (HISTORIQUE.md, sous le titre donné).
+export const ECARTS_DECLARES = [
+  { id: 'arrondi', cases: ['toutes'], regle: 'l’euro le plus proche, 0,50 compté pour 1, chaque case alimentée arrondie seule et les totaux refaits sur les arrondis', renvoi: '2035-ARRONDI-Q2 (A) → « QUATRE RÉPONSES ÉCRITES : L’ARRONDI DE LA 2035 »' },
+  { id: 'cfp-curps', cases: ['BS', 'BK'], regle: 'la CFP et la CURPS de l’échéance de l’Urssaf en « Autres impôts » (ligne 13), hors de BK', renvoi: 'EXP58-Q6 → « EXP58-Q6 ET EXP58-Q7 : LA PART « AUTRES IMPÔTS » D’UNE ÉCHÉANCE »' },
+  { id: 'bareme-2026', cases: ['BJ'], regle: 'le barème des revenus 2025 appliqué à 2026, faute de publication', renvoi: 'décision du cabinet de septembre 2026 (lib/baremeKilometrique.ts, BAREME_2026)' },
+  { id: 'cumul-arrondi', cases: ['CH'], regle: 'le cumul d’amortissement s’arrondit au centime, la dotation est l’écart de deux cumuls', renvoi: 'CLAUDE.md, « Dotations » → « LES DOTATIONS AUX AMORTISSEMENTS S’ÉCRIVENT »' },
+  { id: 'jour-de-mise-en-service', cases: ['CH'], regle: 'le jour de mise en service compté (PCG, art. 214-13) quand l’exemple du § 220 de BOI-BIC-AMT-20-20-30 ne le compte pas', renvoi: 'lib/amortissements.ts, `amortissementCumuleCentimes` ; question CC2035-Q3' },
+  { id: 'orthographes-natop', cases: ['BC', 'BH', 'BJ'], regle: 'trois NatOp hors de l’imprimé (ligne 10, ligne 21, « Frais de déplacements »)', renvoi: 'FEC22F-Q2 → « FEC22F : LE FEC FICTIF DE L’ÉPREUVE DU FICHIER »' },
+  { id: 'dont-ajustes', cases: ['BW', 'BT', 'BZ', 'BU', 'BY'], regle: 'à l’euro, l’euro de trop retiré du « dont » que l’arrondi a le plus relevé quand les « dont » arrondis dépassent leur porteuse ; l’outil, lui, le dit en remarque sans rien retirer', renvoi: '« LA 2035 : LES CASES « DONT », LA PRÉVISIONNELLE REMPLACÉE ET LE PDF D’UN MILLÉSIME (2035S1, S2 ET S6) » (`ajusterLesDontArrondis`)' },
+  { id: 'bt-onglet-cotisations', cases: ['BT'], regle: 'BT ne compte que les échéances de l’onglet Cotisations ; une charge sous le poste générique « Charges sociales personnelles » reste en BK sans nature', renvoi: '2035S-Q2 (A) → « LA 2035 : LES CASES « DONT », LA PRÉVISIONNELLE REMPLACÉE ET LE PDF D’UN MILLÉSIME (2035S1, S2 ET S6) »' },
+]
+
+// ── Le contre-calcul ───────────────────────────────────────────────────────────────────────────────────────────────────
+// BE, le « dont » de CH (renvoi (20)) : les incorporels d'un fonds ; une part, qui ne change aucun total.
+const CASES_SAISIES = ['CB', 'CC', 'CD', 'CG', 'BE', 'CK', 'CL', 'CM', 'DE', 'DB']
+// [N] renvoi (26) : les « dont » de CL que le revenu brut social reprend.
+const DONT_DE_CL_RENDUS = ['CS', 'AW', 'CU', 'CI', 'DG', 'DH', 'CO', 'CJ']
+const DONT_DE_CL = ['CS', 'CT', 'AW', 'CO', 'CU', 'CQ', 'DF', 'DG', 'CI', 'CJ', 'AX', 'DH']
+// Les cases que le formulaire porte, alimentées puis calculées [F].
+export const CASES_ALIMENTEES = ['AA', 'AB', 'AC', 'AE', 'AF', 'BA', 'BB', 'BC', 'BD', 'JY', 'BS', 'BV', 'BF', 'BW', 'BG', 'BH', 'BJ', 'BT',
+  'BZ', 'BU', 'BK', 'BY', 'BM', 'BN', 'BP', 'CB', 'CC', 'CD', 'CG', 'CH', 'BE', 'CK', 'CL', 'CM', 'DE', 'DB', ...DONT_DE_CL]
+export const CASES_CALCULEES = ['AD', 'AG', 'BR', 'CA', 'CE', 'CF', 'CN', 'CP', 'CR', 'DC', 'DD']
+const LIGNES_8_A_32 = ['BA', 'BB', 'BC', 'BD', 'JY', 'BS', 'BV', 'BF', 'BG', 'BH', 'BJ', 'BK', 'BM', 'BN', 'BP']
+
+/** Les cases calculées [F], sur des montants d'une même unité (centimes ou euros arrondis). */
+function calculer(v, annee) {
+  const g = (k) => v[k] ?? 0
+  v.AD = g('AA') - g('AB') - g('AC') // [F] ligne 4
+  v.AG = g('AD') + g('AE') + g('AF') // [F] ligne 7
+  v.BR = LIGNES_8_A_32.reduce((s, k) => s + g(k), 0) // [F] ligne 33
+  const ecart = g('AG') - g('BR')
+  v.CA = Math.max(0, ecart); v.CF = Math.max(0, -ecart) // [F] lignes 34 et 39
+  v.CE = g('CA') + g('CB') + g('CC') + g('CD') // [F] ligne 38
+  v.CN = g('CF') + g('CG') + g('CH') + g('CK') + g('CL') + g('CM') // [F] ligne 45
+  v.CP = Math.max(0, g('CE') - g('CN')); v.CR = Math.max(0, g('CN') - g('CE')) // [F] lignes 46 et 47
+  // [N] renvoi (26), une entreprise individuelle : CE − CN + BK + BV + les exonérations nommées + DE − DB ; depuis les revenus 2025.
+  const brut = annee >= 2025 ? g('CE') - g('CN') + g('BK') + g('BV') + DONT_DE_CL_RENDUS.reduce((s, k) => s + g(k), 0) + g('DE') - g('DB') : 0
+  v.DD = Math.max(0, brut); v.DC = Math.max(0, -brut)
+  return v
+}
+
+/**
+ * Le contre-calcul. `octets` : le FEC ; `faits` : voir l'en-tête et outils/fec/contreCalcul2035.d.mts.
+ * Rend les cases au centime et à l'euro, le détail de chaque case, les anomalies (ce qui empêche de conclure ou contredit une
+ * source) et les remarques.
+ */
+export function contreCalculer2035(octets, faits) {
+  const annee = faits.exercice
+  if (!Number.isInteger(annee)) throw new Error('Les faits ne disent pas l’exercice.')
+  const debut = faits.debut ?? `${annee}-01-01`, fin = faits.fin ?? `${annee}-12-31`
+  const fec = controlerLeFec(octets, { exercice: annee })
+  const anomalies = [...fec.fautes.map((f) => `FEC : ${f}`)]
+  const remarques = []
+  const ecartsDeclares = new Set(['arrondi'])
+  const cents = Object.fromEntries([...CASES_ALIMENTEES, ...CASES_CALCULEES].map((k) => [k, 0]))
+  const detail = new Map()
+  const ajouter = (k, compte, c) => {
+    cents[k] += c
+    const d = detail.get(k) ?? new Map(); d.set(compte, (d.get(compte) ?? 0) + c); detail.set(k, d)
+  }
+  const lignesDesComptes = faits.lignesDesComptes ?? {}
+  const compteDuBareme = faits.bareme?.compte ?? null
+  let forfaitDuFec = 0, dotationsDuFec = 0, lignesDeBV = 0
+  const iso = (d) => `${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`
+  for (const l of fec.lignes) {
+    if (l.journal === 'AN') continue // les à-nouveaux : des comptes de bilan, hors du résultat
+    if (!/^[67]/.test(l.compte)) continue
+    const date = iso(l.date)
+    if (date < debut || date > fin) { anomalies.push(`ligne ${l.numero} : ${l.compte} daté du ${date}, hors de l’exercice`); continue }
+    const natOp = fec.vingtDeux ? l.champs[COLONNE_NATOP] : null
+    const parNatOp = natOp ? codeDeLaNatOp(natOp) : null
+    if (natOp && parNatOp && RENVOI_PAR_LIBELLE.has(cle(natOp.slice(natOp.indexOf(' — ') + 3)))) ecartsDeclares.add('orthographes-natop')
+    const parFaits = lignesDesComptes[l.compte] ?? null
+    if (parFaits && parNatOp && parFaits !== parNatOp && !(parFaits === 'hors')) {
+      anomalies.push(`ligne ${l.numero} : le compte ${l.compte} est rangé en ${parFaits} par les faits et en ${parNatOp} par sa NatOp (« ${natOp} »)`)
+    }
+    const code = parFaits ?? parNatOp
+    if (code === 'hors') { remarques.push(`ligne ${l.numero} : ${l.compte} hors de la 2035 par les faits`); continue }
+    const rubrique = code ? CODES_DE_LIGNE[code] : null
+    if (!rubrique) { anomalies.push(`ligne ${l.numero} : le compte ${l.compte} (« ${l.compteLib} »${natOp ? `, NatOp « ${natOp} »` : ''}) n’a pas de ligne de la 2035`); continue }
+    const produit = l.compte.startsWith('7')
+    const cadre = RUBRIQUES[rubrique.porteuse].cadre
+    // [CGI93] : ce qui est encaissé ou payé dans l'année ; le sens du compte donne celui du montant. AB et AC sont des dépenses
+    // retranchées des recettes [F] lignes 2 et 3 : une charge, comptée en positif.
+    if (cadre === 'recettes' && RUBRIQUES[rubrique.porteuse].aDeduire ? produit : (cadre === 'recettes') !== produit) {
+      anomalies.push(`ligne ${l.numero} : le compte ${l.compte} va en ${rubrique.porteuse}, d’un autre cadre que son sens`); continue
+    }
+    const montant = produit ? l.credit - l.debit : l.debit - l.credit
+    if (rubrique.porteuse === 'BV') { lignesDeBV += montant; continue }
+    const estLeForfait = (compteDuBareme && l.compte === compteDuBareme) || (natOp !== null && natOp.startsWith('Frais de véhicule (barème)'))
+    if (estLeForfait) { forfaitDuFec += montant; continue }
+    if (rubrique.porteuse === 'CH') { dotationsDuFec += montant; continue }
+    ajouter(rubrique.porteuse, l.compte, montant)
+    if (rubrique.aussi) ajouter(rubrique.aussi, l.compte, montant)
+  }
+
+  // BV, la CSG déductible [CSG] : la CSG-CRDS est au compte de l'exploitant en trésorerie, sa part déductible ne se lit pas au FEC.
+  if (lignesDeBV !== 0) anomalies.push(`le FEC porte ${euros(lignesDeBV)} sous la ligne 14 : la part déductible de la CSG se calcule des faits, elle compterait deux fois`)
+  if (faits.csgCrdsPayee === undefined) anomalies.push('les faits ne disent pas la CSG-CRDS payée dans l’année : BV ne se calcule pas')
+  else cents.BV = prorata(enCentimes(faits.csgCrdsPayee), 68, 97)
+
+  // BJ, la ligne 23 au barème [N] renvoi (12), [F] cadre 7 : le total A recalculé des kilomètres.
+  const bareme = faits.bareme ?? null
+  if (bareme && bareme.option) {
+    if (annee === 2026) ecartsDeclares.add('bareme-2026')
+    let total = 0
+    for (const v of bareme.vehicules) {
+      const r = indemniteKilometrique(annee, v)
+      if (r.refus) anomalies.push(`barème : ${v.designation ?? 'véhicule'} — ${r.refus}`)
+      else total += r.centimes
+    }
+    ajouter('BJ', 'cadre 7, total A', total)
+    if (total !== forfaitDuFec) anomalies.push(`le forfait kilométrique du FEC (${euros(forfaitDuFec)}) n’est pas le barème recalculé (${euros(total)})`)
+    // [N] renvoi (12) : « les dépenses couvertes par le barème ne doivent pas être comptabilisées à un poste de charges ».
+    const autres = detail.get('BJ')
+    const autresCharges = autres ? [...autres].filter(([k]) => k !== 'cadre 7, total A') : []
+    if (autresCharges.length > 0) remarques.push(`sous le barème, d’autres frais en BJ (${autresCharges.map(([k, c]) => `${k} ${euros(c)}`).join(', ')}) : péage, parking ou voyage seulement [N] renvoi (12)`)
+  } else if (forfaitDuFec !== 0) anomalies.push(`le FEC porte un forfait kilométrique (${euros(forfaitDuFec)}) sans option pour le barème dans les faits`)
+
+  // CH, les dotations [CGI93] 2°, [AMT], [N] renvoi (20) : le registre recalculé.
+  let ch = 0
+  for (const b of faits.immobilisations ?? []) ch += dotationDeLExercice(b, annee)
+  if ((faits.immobilisations ?? []).length > 0) ecartsDeclares.add('cumul-arrondi').add('jour-de-mise-en-service')
+  ajouter('CH', 'registre', ch)
+  if (ch !== dotationsDuFec) anomalies.push(`les dotations du FEC (${euros(dotationsDuFec)}) ne sont pas celles du registre recalculées (${euros(ch)})`)
+
+  // BT [N] renvoi (13), [F] ligne 25 : les cotisations obligatoires, BK sans ses facultatives ni ce que les faits disent sans nature.
+  cents.BT = cents.BK - cents.BZ - cents.BU - enCentimes(faits.bkSansNature ?? 0)
+  if ((faits.bkSansNature ?? 0) !== 0) ecartsDeclares.add('bt-onglet-cotisations')
+  if (cents.BT < 0) anomalies.push(`BT négatif (${euros(cents.BT)}) : les facultatives dépassent BK`)
+  if (faits.cfpCurpsEnBS) ecartsDeclares.add('cfp-curps')
+
+  // Les saisies du cabinet, reportées telles quelles ; DB s'ajoute aux indemnités journalières de AF [N] renvoi (25).
+  for (const [k, v] of Object.entries(faits.saisies ?? {})) {
+    if (![...CASES_SAISIES, ...DONT_DE_CL].includes(k)) { anomalies.push(`saisie inconnue du formulaire : ${k}`); continue }
+    cents[k] += enCentimes(v)
+  }
+  for (const k of DONT_DE_CL) if (cents[k] > cents.CL) anomalies.push(`la case ${k} dépasse CL`)
+  if (cents.BE > cents.CH) anomalies.push('la case BE dépasse CH')
+
+  calculer(cents, annee)
+  // [ARR] chaque case alimentée à l'euro, puis les totaux refaits sur les arrondis (un formulaire s'additionne).
+  const arrondies = Object.fromEntries(CASES_ALIMENTEES.map((k) => [k, aLEuro(cents[k])]))
+  calculer(arrondies, annee)
+  for (const [porteuse, dont] of [['BG', ['BW']], ['BK', ['BT', 'BZ', 'BU']], ['BM', ['BY']], ['CH', ['BE']], ['CL', DONT_DE_CL]]) {
+    const s = dont.reduce((x, k) => x + arrondies[k], 0)
+    if (s > arrondies[porteuse]) {
+      ecartsDeclares.add('dont-ajustes')
+      remarques.push(`à l’euro, les « dont » de ${porteuse} (${s}) dépassent leur porteuse (${arrondies[porteuse]}) : l’arrondi seul les en fait sortir`)
+    }
+  }
+  return {
+    annee, cents, arrondies, anomalies, remarques, vingtDeux: fec.vingtDeux,
+    ecartsDeclares: ECARTS_DECLARES.filter((e) => ecartsDeclares.has(e.id)),
+    detail: Object.fromEntries([...detail].map(([k, d]) => [k, Object.fromEntries(d)])),
+    horsDuChamp: ['CB, CK, CQ (plus et moins-values)', 'CC du véhicule aux frais réels (art. 39, 4)', 'plafonds de l’art. 154 bis, II (BZ, BU)',
+      'DF, DG, DH (médecins de secteur I)', 'l’engagement', 'BD et le cadre 5 d’un redevable', 'l’annexe 2035-E'],
+  }
+}
+
+/**
+ * La confrontation à la 2035 de l'application : `cases` en euros au centime (l'écran) ; `arrondies` en euros entiers (le PDF).
+ * Chaque case que l'un ou l'autre porte, comparée au centime puis à l'euro.
+ */
+export function confronter(contreCalcul, cases, arrondies) {
+  const ecarts = []
+  const codes = new Set([...CASES_ALIMENTEES, ...CASES_CALCULEES, ...Object.keys(cases)])
+  for (const k of codes) {
+    if (!(k in cases) && contreCalcul.cents[k] === 0) continue
+    const app = Math.round((cases[k] ?? 0) * 100)
+    const nous = contreCalcul.cents[k] ?? 0
+    if (app !== nous) ecarts.push({ case: k, unite: 'centime', application: app, contreCalcul: nous })
+    if (arrondies && (arrondies[k] ?? 0) !== (contreCalcul.arrondies[k] ?? 0)) ecarts.push({ case: k, unite: 'euro', application: arrondies[k] ?? 0, contreCalcul: contreCalcul.arrondies[k] ?? 0 })
+  }
+  return ecarts
+}
+
+// ── La ligne de commande ───────────────────────────────────────────────────────────────────────────────────────────────
+const principal = typeof process !== 'undefined' && process.argv[1] && import.meta.url === new URL(`file://${process.argv[1]}`).href
+if (principal) {
+  const { readFileSync } = await import('node:fs')
+  const [fichier, faitsJson, casesJson] = process.argv.slice(2)
+  if (!fichier || !faitsJson) { console.error('Usage : node outils/fec/contreCalcul2035.mjs <FEC.txt> <faits.json> [<cases de l’application.json>]'); process.exit(2) }
+  const r = contreCalculer2035(new Uint8Array(readFileSync(fichier)), JSON.parse(readFileSync(faitsJson, 'utf8')))
+  for (const k of [...CASES_ALIMENTEES, ...CASES_CALCULEES]) if (r.cents[k] !== 0) console.log(`  ${k} : ${euros(r.cents[k])} → ${r.arrondies[k]} €`)
+  console.log(`anomalies : ${r.anomalies.length}`); for (const a of r.anomalies) console.log(`  ${a}`)
+  console.log(`remarques : ${r.remarques.length}`); for (const a of r.remarques) console.log(`  ${a}`)
+  console.log(`écarts déclarés : ${r.ecartsDeclares.map((e) => e.id).join(', ')}`)
+  if (casesJson) {
+    const app = JSON.parse(readFileSync(casesJson, 'utf8'))
+    const e = confronter(r, app.cases ?? app, app.arrondies ?? null)
+    console.log(`écarts avec l’application : ${e.length}`); for (const x of e) console.log(`  ${x.case} (${x.unite}) : application ${x.application}, contre-calcul ${x.contreCalcul}`)
+    process.exitCode = e.length > 0 || r.anomalies.length > 0 ? 1 : 0
+  } else process.exitCode = r.anomalies.length > 0 ? 1 : 0
+}

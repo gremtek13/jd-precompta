@@ -3,6 +3,7 @@
 //
 //     node outils/fec/lancer.mjs <dossier de sortie> <vides | date_de_l_ecriture>       le FEC fictif (fecFictif.mts)
 //     node outils/fec/lancer.mjs demonstration <adresse d'une réplique> <dossier>        les exports de la démonstration
+//     node outils/fec/lancer.mjs constats                                                 les constats du contre-calcul de la 2035
 //
 // Mode d'emploi : l'en-tête de chaque outil. Les modules de l'application lisent `import.meta.env` au chargement
 // (src/lib/supabase.ts lève sans adresse) : on leur donne une adresse et une clé FACTICES — aucun outil d'ici n'appelle le réseau.
@@ -12,7 +13,8 @@ import { runnerImport } from 'vite'
 
 process.env.VITE_SUPABASE_URL ??= 'http://127.0.0.1:9'
 process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??= 'sb_publishable_factice'
-const outil = process.argv[2] === 'demonstration' ? './exportDemonstration.mts' : './fecFictif.mts'
+const OUTILS = { demonstration: './exportDemonstration.mts', constats: './constatsDuContreCalcul.mts' }
+const outil = OUTILS[process.argv[2]] ?? './fecFictif.mts'
 if (outil !== './fecFictif.mts') process.argv.splice(2, 1)
 // pdf.js sous Node : sa version « legacy » et son worker, comme src/lib/remplir2035.test.ts les donne (le PDF de la 2035).
 const requis = createRequire(import.meta.url)
