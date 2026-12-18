@@ -406,7 +406,10 @@ function TableauDesPaiements({ paiements, libelle }: {
 
 // ── La fenêtre d'import ────────────────────────────────────────────────────────────────────────────────────────────────
 // Le fichier lu, gardé avec le choix qui l'a lu (`jeton`) : la lecture d'un fichier remplacé depuis ne s'inscrit pas.
-type FichierLu = { jeton: number; texte: string; encodage: EncodageDuFichier } | { jeton: number; refus: string }
+// `nom` : le nom du fichier choisi, montré sous le champ — le champ se vide à chaque choix (`e.target.value = ''`, pour qu'un même
+// fichier choisi de nouveau se relise) et disait « Aucun fichier choisi » à côté de l'aperçu (banc, 360 px, 18/12/2026). Lu ici,
+// jamais envoyé ni gardé.
+type FichierLu = { jeton: number; nom: string; texte: string; encodage: EncodageDuFichier } | { jeton: number; nom: string; refus: string }
 
 // Le réglage, gardé avec la STRUCTURE pour laquelle il a été fait : un autre fichier, un autre séparateur ou l'en-tête changé
 // ont d'autres colonnes, et le réglage repart vide.
@@ -454,7 +457,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
     if (!f) return
     const refus = refusDeLaTailleDesPaiements(f.size, espace)
     if (refus) {
-      setFichier({ jeton, refus })
+      setFichier({ jeton, nom: f.name, refus })
       return
     }
     setLectureEnCours(true)
@@ -463,15 +466,15 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
       if (dernierChoix.current !== jeton) return
       const lu = decoderLeFichier(octets, espace)
       if ('refus' in lu) {
-        setFichier({ jeton, refus: lu.refus })
+        setFichier({ jeton, nom: f.name, refus: lu.refus })
         return
       }
-      setFichier({ jeton, texte: lu.texte, encodage: lu.encodage })
+      setFichier({ jeton, nom: f.name, texte: lu.texte, encodage: lu.encodage })
       setSeparateur(separateurPropose(lu.texte))
       setEnTeteChoisi(null)
     } catch {
       // Le navigateur n'a pas pu lire le fichier (`NotReadableError`, sous une phrase anglaise) : une phrase fixe, jamais la sienne.
-      if (dernierChoix.current === jeton) setFichier({ jeton, refus: FICHIER_ILLISIBLE_DIT[espace] })
+      if (dernierChoix.current === jeton) setFichier({ jeton, nom: f.name, refus: FICHIER_ILLISIBLE_DIT[espace] })
     } finally {
       if (dernierChoix.current === jeton) setLectureEnCours(false)
     }
@@ -553,6 +556,7 @@ function FenetreDImport({ espace, enBase, associes, occupe, erreur, onImporter, 
             id="paiements-am-fichier" type="file" accept=".csv,.txt,text/csv,text/plain" onChange={choisir}
             disabled={occupe || lectureEnCours}
           />
+          {fichier && <p className="muted nom-fichier" style={{ margin: '6px 0 0' }}>{`Fichier choisi : ${fichier.nom}`}</p>}
         </div>
 
         {lectureEnCours && <p className="muted">Lecture du fichier…</p>}
