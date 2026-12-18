@@ -441,9 +441,10 @@ export function pointsDuParametrageDUnDossierNeuf(dossierId: string, p: Parametr
   const debutLu = p.parametresDesCotisations !== null && p.parametresDesCotisations.dossierId === dossierId
     && p.parametresDesCotisations.etat === 'lus' ? p.parametresDesCotisations : null
   const points: PointATraiter[] = [
+    // Il se dit dans la carte des paramètres des cotisations, que seul le volet social de Clôture monte, pour un exercice qui a sa
+    // 2035 : le point menait à l'onglet Cotisations, qui ne la porte pas (relecture du dossier neuf, 18/12/2026 ; COT-DEBUT-Q1).
+    // Le commentaire reste AU-DESSUS de l'objet : deux tests lisent `{ id: '…'` comme texte (revisionCycles.test.ts).
     {
-      // Il se dit dans la carte des paramètres des cotisations, que seul le volet social de Clôture monte, pour un exercice qui a sa
-      // 2035 : le point menait à l'onglet Cotisations, qui ne la porte pas (relecture du dossier neuf, 18/12/2026 ; COT-DEBUT-Q1).
       id: 'debut-d-activite-non-dit',
       label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait ; il se dit dans Clôture, au volet social, dès qu’un exercice a sa 2035',
       action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cloture',
