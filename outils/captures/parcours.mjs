@@ -513,6 +513,7 @@ const ETAPES = [
       // L'ONGLET OUVERT SE JUGE À `window.open`, PAS À L'ÉVÉNEMENT « page » (02/12/2026) : l'aperçu du banc est une adresse
       // `data:`, que le Chromium du banc (révision 1243) refuse d'ouvrir au premier plan sans rien émettre — l'étape expirait
       // alors que l'écran avait bien ouvert le fichier. On relève l'appel et ce qu'il a rendu : une fenêtre, jamais `null`.
+      // Depuis le 18/12/2026, l'onglet s'ouvre VIDE dans le geste (Safari iOS), l'adresse lui est donnée ensuite : `adresse` est vide.
       const ligne = page.locator('tr', { hasText: PIECE_DU_PRATICIEN.name }).first()
       await ligne.waitFor({ timeout: 10000 })
       await page.evaluate(() => {

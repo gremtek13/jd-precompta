@@ -25,7 +25,7 @@ import FactureFormModal from './FactureFormModal'
 import FactureAvoirModal from './FactureAvoirModal'
 import { estUneFactureReprise } from '../../lib/facturesReprises'
 import { lireLOriginalDUneReprise, PHRASE_SANS_ORIGINAL } from '../../lib/originalDUneFactureReprise'
-import { ouvrirApercu } from '../../lib/apercu'
+import { fermerLOnglet, ouvrirApercuDans, reserverUnOnglet } from '../../lib/apercu'
 import { reprisesAuClientPrevues } from '../../lib/reprisesAuClient'
 import { TITRE_AVOIR_D_UNE_REPRISE } from '../../lib/avoirDUneFactureReprise'
 import MenuDeLigne, { type EntreeDeMenuDeLigne } from '../../components/MenuDeLigne'
@@ -460,22 +460,28 @@ export default function FacturesTab(props: Props) {
 
   // L'ORIGINAL D'UNE FACTURE REPRISE (FACT-REPRISE-Q1 (A)) : au cabinet, le clic sur sa ligne ouvre le document de l'ancien
   // logiciel, conservé dans le seau des ventes, par lib/apercu.ts seule — le chemin lu jugé contre son dossier
-  // (lib/originalDUneFactureReprise.ts), puis de nouveau par `ouvrirApercu`. Jamais l'aperçu de l'application.
+  // (lib/originalDUneFactureReprise.ts), puis de nouveau par `ouvrirApercuDans`. Jamais l'aperçu de l'application.
   const originalEnCours = useRef(false)
   async function ouvrirLOriginal(f: FactureEmise) {
     if (originalEnCours.current) return
     originalEnCours.current = true
     setErreur(null)
+    // L'onglet s'ouvre vide ICI, dans le clic, avant la lecture du chemin : après elle, Safari iOS le refuserait (lib/apercu.ts).
+    // Il se referme si rien n'est à y montrer ; `ouvrirApercuDans` le referme sur un refus du chemin ou du stockage.
+    const onglet = reserverUnOnglet()
+    let remis = false
     try {
       // La page se remonte d'un dossier à l'autre (`AnneeProvider key`) : le dossier de ce geste est celui de l'écran.
       const original = await lireLOriginalDUneReprise(dossierId, f.id)
       if (original.etat === 'absent') setErreur(PHRASE_SANS_ORIGINAL)
       else if (original.etat === 'illisible') setErreur(`L’original de la facture reprise n’a pas été ouvert (${original.motif}).`)
       else {
-        const r = await ouvrirApercu('ventes', original.chemin, 60, dossierId)
+        remis = true
+        const r = await ouvrirApercuDans(onglet, 'ventes', original.chemin, 60, dossierId)
         if (!r.ok) setErreur(r.message)
       }
     } finally {
+      if (!remis) fermerLOnglet(onglet)
       originalEnCours.current = false
     }
   }

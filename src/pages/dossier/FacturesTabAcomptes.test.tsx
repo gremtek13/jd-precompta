@@ -11,6 +11,7 @@ import {
   REFUS_FINALE_ACOMPTE_EN_BROUILLON, refusAcompteRepris, refusCumulDesAcomptes,
 } from '../../lib/acomptesDesFactures'
 import { gesteDeLigne, gesteDeLigneOuNull } from '../../test/menuDeLigne'
+import { espionnerLesOnglets } from '../../test/ongletsOuverts'
 
 // La section « Factures de l'ancien logiciel » (A8d2b) se monte dans l'onglet du cabinet depuis que
 // `IMPORT_DES_FACTURES_OFFERT` est levé (11/11/2026) ; elle lit l'import et demande la session. Ces cas jugent le reste de
@@ -528,30 +529,38 @@ describe.each(['cabinet', 'client'] as const)('L’avoir d’une facture reprise
   it('le clic sur la ligne d’une reprise ouvre son original au cabinet, par le seau des ventes ; rien chez le client', async () => {
     faux.signes = []
     faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: 'd1/imports/i1/abc.pdf' }]
-    const onglet = { opener: {} } as unknown as Window
-    const ouvrir = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    // Le nombre de lectures de l'original À L'INSTANT où l'onglet s'ouvre : il doit précéder la lecture de ce clic.
+    const lecturesDeLOriginal = () => faux.lectures.filter((l) => l.table === 'factures_importees' && /fichier_chemin/.test(l.colonnes)).length
+    const onglets = espionnerLesOnglets(lecturesDeLOriginal)
     await monter(espace)
     const ligne = ligneDe('ANC-0042')
+    const avantLeClic = lecturesDeLOriginal()
     await act(async () => { fireEvent.click(ligne) })
     if (espace === 'client') {
       expect(faux.signes).toEqual([])
-      expect(ouvrir).not.toHaveBeenCalled()
+      expect(onglets.appels).toEqual([])
       expect(ligne.className).not.toMatch(/clickable/)
       return
     }
-    await vi.waitFor(() => expect(ouvrir).toHaveBeenCalledTimes(1))
+    await vi.waitFor(() => expect(onglets.adresses()).toHaveLength(1))
     expect(faux.signes).toEqual([{ seau: 'ventes', chemin: 'd1/imports/i1/abc.pdf' }])
-    expect(ouvrir.mock.calls[0][0]).toBe('https://stockage.invalid/d1/imports/i1/abc.pdf')
+    // L'onglet s'ouvre vide dans le clic, AVANT la lecture de l'original (Safari iOS refuserait après), puis reçoit l'adresse.
+    expect(onglets.appels).toEqual([{ url: '', cible: '_blank', contexte: avantLeClic }])
+    expect(lecturesDeLOriginal()).toBe(avantLeClic + 1)
+    expect(onglets.adresses()).toEqual(['https://stockage.invalid/d1/imports/i1/abc.pdf'])
     // Un chemin hors du dossier ne part pas au stockage.
     faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: 'd2/imports/i1/abc.pdf' }]
     await act(async () => { fireEvent.click(ligne) })
     expect(await screen.findByText(/n’est pas dans ce dossier/)).toBeTruthy()
     expect(faux.signes).toHaveLength(1)
+    // L'onglet réservé dans le clic s'est refermé, sans adresse.
+    await vi.waitFor(() => expect(onglets.refermes()).toBe(1))
     // Un import qui n'a pas gardé l'original : la phrase, rien d'ouvert.
     faux.tables.factures_importees = [{ facture_id: 'r1', dossier_id: 'd1', import_id: 'i1', rang: 1, fichier_chemin: null }]
     await act(async () => { fireEvent.click(ligne) })
     expect(await screen.findByText(/n’a pas d’original conservé/)).toBeTruthy()
-    expect(ouvrir).toHaveBeenCalledTimes(1)
+    await vi.waitFor(() => expect(onglets.refermes()).toBe(2))
+    expect(onglets.adresses()).toHaveLength(1)
   })
 
   it('« Avoir » sur la reprise ; la fenêtre dit sa série et ce qu’il fige ; une date d’avant la reprise se refuse', async () => {

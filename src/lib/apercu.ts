@@ -20,7 +20,8 @@ import { cheminDuDossier, MOTIF_CHEMIN_HORS_DU_DOSSIER } from './cheminDuDossier
 // 3. **Le bloqueur de fenêtres.** AUCUNE ne lisait le retour de `window.open`. Or un `window.open`
 //    appelé APRÈS un `await` sort de la fenêtre d'activation transitoire du navigateur : il est
 //    alors bloqué, il rend `null`, et il ne se passe rien — ni onglet, ni message. Les cinq sites
-//    sont dans ce cas, puisque tous ouvrent une URL signée qu'ils viennent d'attendre.
+//    sont dans ce cas, puisque tous ouvrent une URL signée qu'ils viennent d'attendre. (Depuis le
+//    18/12/2026, l'onglet s'ouvre vide DANS le geste, avant l'attente : voir plus bas.)
 //
 // ET C'EST `noopener` QUI RENDAIT LE POINT 3 INDÉTECTABLE, ce qui est le piège à retenir :
 // `window.open(url, '_blank', 'noopener')` rend `null` **même quand il réussit** (la spécification
@@ -35,6 +36,54 @@ export type CauseDuRefus = 'chemin' | 'lien' | 'bloquee' | 'telechargement'
 export interface ApercuRefuse { ok: false; message: string; cause: CauseDuRefus }
 export type ResultatApercu = ApercuOuvert | ApercuRefuse
 
+// LA FENÊTRE S'OUVRE DANS LE GESTE, L'ADRESSE ARRIVE ENSUITE (18/12/2026, Safari iOS). Le praticien du premier dossier réel et le
+// cabinet travaillent sur iPhone. Ouvrir l'onglet APRÈS l'attente de l'adresse signée (ce que faisait ce module) sortait de
+// l'activation transitoire : Chrome et Firefox de bureau le toléraient souvent, Safari iOS le refuse — `window.open` rend `null`,
+// et le message demandait un réglage « pour ce site » qu'iOS n'a pas. Désormais l'onglet s'ouvre VIDE, de façon SYNCHRONE, dans
+// le clic, avant toute attente ; l'adresse lui est donnée quand elle arrive ; il se referme si elle est refusée.
+//
+// Les deux règles d'avant tiennent : (1) pas de `noopener` — le retour de `window.open` reste lu, et `null` dit le blocage ;
+// (2) la référence de l'onglet vers cette page est coupée (`opener = null`), et ce AVANT qu'il quitte `about:blank` : l'adresse
+// du stockage ne le trouve jamais lié à nous. Couper `opener` ne coupe que le lien de l'onglet vers nous ; cette page garde sa
+// référence à l'onglet, et c'est par elle qu'elle le navigue (`location.replace`, qui ne laisse pas l'onglet vide dans
+// l'historique).
+//
+// UN APPELANT QUI DOIT ATTENDRE AUTRE CHOSE AVANT DE CONNAÎTRE LE CHEMIN (l'original d'une facture reprise, lu en base) réserve
+// l'onglet lui-même, AVANT son attente (`reserverUnOnglet`), le remet à `ouvrirApercuDans`, ou le referme (`fermerLOnglet`)
+// s'il n'a rien à y montrer. Tout autre appelant passe par `ouvrirApercu`, qui doit être appelé DANS le gestionnaire du clic,
+// sans attente avant lui.
+
+/** Un onglet ouvert vide dans le geste, sa référence vers cette page déjà coupée ; `null` : le navigateur l'a refusé. */
+export type OngletReserve = Window | null
+
+/**
+ * Ouvre, de façon SYNCHRONE, un onglet vide. À appeler dans le gestionnaire du clic, avant toute attente : c'est ce qui le
+ * garde dans l'activation transitoire du navigateur (Safari iOS n'en tolère aucune sortie).
+ */
+export function reserverUnOnglet(): OngletReserve {
+  // Sans `noopener` : avec lui, `window.open` rend `null` même quand il réussit, et le blocage deviendrait indiscernable.
+  const onglet = window.open('', '_blank')
+  if (!onglet) return null
+  // Coupée tout de suite, tant que l'onglet est encore vide : l'équivalent de `noopener`, sans masquer le blocage.
+  onglet.opener = null
+  return onglet
+}
+
+/** Referme un onglet réservé qui n'aura rien à montrer (un refus, une erreur). Sans effet sur un onglet refusé ou déjà fermé. */
+export function fermerLOnglet(onglet: OngletReserve): void {
+  if (onglet && !onglet.closed) onglet.close()
+}
+
+function refusDuChemin(): ApercuRefuse {
+  return { ok: false, cause: 'chemin', message: `Le fichier n'a pas été ouvert : ${MOTIF_CHEMIN_HORS_DU_DOSSIER}.` }
+}
+
+// La phrase du CABINET (qui se vouvoie) ; le client a la sienne, tirée de la cause (lib/ouvertureDeMesPieces.ts). Elle nomme la
+// cause ET la sortie, juste sur iPhone comme sur ordinateur : iOS n'a pas de réglage « pour ce site », mais un réglage de Safari.
+export const OUVERTURE_BLOQUEE_AU_CABINET = "L'ouverture a été bloquée par le navigateur (fenêtre surgissante refusée). "
+  + "Sur iPhone ou iPad, désactivez « Bloquer les pop-up » dans les réglages de Safari ; sur ordinateur, autorisez les "
+  + "fenêtres surgissantes pour ce site depuis la barre d'adresse. Puis réessayez : le fichier, lui, est bien là."
+
 // `validiteSecondes` est EXIGÉ, sans valeur par défaut : les appelants ne veulent pas la même chose
 // (300 s pour consulter un justificatif à l'écran, 60 s pour un téléchargement immédiat), et un
 // paramètre par défaut est un angle mort des tests que ce dépôt a déjà payé.
@@ -44,36 +93,46 @@ export type ResultatApercu = ApercuOuvert | ApercuRefuse
 // il ouvrirait le fichier d'un autre dossier. Un chemin hors du dossier n'est pas demandé au stockage, et le refus ne le
 // recopie pas. Les quatre seaux qui passent ici (`pieces`, `packs`, `ventes`, `documents-cabinet`) ont tous le dossier
 // pour premier segment.
+//
+// À APPELER DANS LE GESTIONNAIRE DU CLIC, sans attente avant : le chemin se juge, puis l'onglet s'ouvre, tous deux avant le
+// premier `await` (le corps d'une fonction `async` court de façon synchrone jusqu'à lui). Un chemin hors du dossier n'ouvre
+// donc aucun onglet.
 export async function ouvrirApercu(seau: string, chemin: string, validiteSecondes: number, dossierId: string): Promise<ResultatApercu> {
-  if (!cheminDuDossier(chemin, dossierId)) {
-    return { ok: false, cause: 'chemin', message: `Le fichier n'a pas été ouvert : ${MOTIF_CHEMIN_HORS_DU_DOSSIER}.` }
-  }
-  const { data, error } = await supabase.storage.from(seau).createSignedUrl(chemin, validiteSecondes)
-  if (error || !data) {
-    return {
-      ok: false,
-      cause: 'lien',
-      message: `Le lien d'ouverture n'a pas pu être créé (${messageErreur(error, 'raison inconnue')}).`,
-    }
-  }
+  if (!cheminDuDossier(chemin, dossierId)) return refusDuChemin()
+  return ouvrirApercuDans(reserverUnOnglet(), seau, chemin, validiteSecondes, dossierId)
+}
 
-  const onglet = window.open(data.signedUrl, '_blank')
-  if (!onglet) {
-    // Le message nomme la cause ET la sortie : sans elle, « bloqué par le navigateur » laisse
-    // l'opérateur devant un bouton qui ne marche pas, sur un fichier qui existe pourtant.
-    return {
-      ok: false,
-      cause: 'bloquee',
-      message: "L'ouverture a été bloquée par le navigateur (fenêtre surgissante refusée). "
-        // Une phrase du cabinet, qui se vouvoie (relecture du 12/12/2026) ; le client a la sienne, tirée de la cause
-        // (lib/ouvertureDeMesPieces.ts).
-        + 'Autorisez les fenêtres surgissantes pour ce site, puis réessayez — le fichier, lui, est bien là.',
-    }
+/**
+ * Donne à un onglet réservé dans le geste l'adresse signée du fichier. L'onglet se referme sur tout refus (le chemin, le
+ * stockage) et sur toute erreur levée ; un onglet `null` (refusé par le navigateur) se dit sans rien demander au stockage.
+ */
+export async function ouvrirApercuDans(
+  onglet: OngletReserve, seau: string, chemin: string, validiteSecondes: number, dossierId: string,
+): Promise<ResultatApercu> {
+  // Rejugé ici aussi : un appelant qui a réservé l'onglet n'a pas encore vu le chemin.
+  if (!cheminDuDossier(chemin, dossierId)) {
+    fermerLOnglet(onglet)
+    return refusDuChemin()
   }
-  // Coupe la référence de la page ouverte vers celle-ci. Équivaut à `noopener`, sans en avoir
-  // l'effet de bord qui masquerait le blocage (voir l'en-tête).
-  onglet.opener = null
-  return { ok: true }
+  if (!onglet) return { ok: false, cause: 'bloquee', message: OUVERTURE_BLOQUEE_AU_CABINET }
+
+  try {
+    const { data, error } = await supabase.storage.from(seau).createSignedUrl(chemin, validiteSecondes)
+    if (error || !data) {
+      fermerLOnglet(onglet)
+      return {
+        ok: false,
+        cause: 'lien',
+        message: `Le lien d'ouverture n'a pas pu être créé (${messageErreur(error, 'raison inconnue')}).`,
+      }
+    }
+    onglet.location.replace(data.signedUrl)
+    return { ok: true }
+  } catch (e) {
+    // Le réseau coupé sous la signature : l'onglet vide ne reste pas ouvert ; l'appelant dit l'erreur (il la rattrape).
+    fermerLOnglet(onglet)
+    throw e
+  }
 }
 
 // UN PDF TIRÉ PAR L'APPLICATION (la lettre de mission du client, LM6) : il n'est dans aucun seau, il se TÉLÉCHARGE. Un lien
