@@ -76,9 +76,15 @@ export default function ClientCaisse() {
   // praticien saisit d'abord la recette du jour, et retapait la date à chaque fois. Un autre mois ne propose rien.
   const jourPropose = (a: number, m: number | null) =>
     (a === anneeEnCours && (m ?? Number(aujourdhui.slice(5, 7))) === Number(aujourdhui.slice(5, 7)) ? aujourdhui : '')
-  const [formulaire, setFormulaire] = useState<FormulaireDuClient>(() => ({ ...FORMULAIRE_VIDE, date: jourPropose(annee, null) }))
+  const [formulaire, setFormulaire] = useState<FormulaireDuClient>(FORMULAIRE_VIDE)
+  // Le jour PROPOSÉ ne se range pas dans le formulaire : il se recalcule à chaque rendu tant que le praticien n'a pas choisi le
+  // sien (relecture adverse du 18/12/2026). Rangé au montage, il se figeait : la page restée ouverte passé minuit (le téléphone
+  // posé, l'application reprise le lendemain sans rechargement) proposait la veille, et chaque enregistrement le gardait.
+  const [jourDuPraticien, setJourDuPraticien] = useState(false)
   // L'opération que la saisie corrige : la version qu'elle remplace, retenue avec elle.
   const [remplace, setRemplace] = useState<string | null>(null)
+  // Le formulaire tel qu'il s'affiche et part : le jour proposé tant que le praticien n'en a pas choisi un (une correction porte le sien).
+  const formulaireVu: FormulaireDuClient = jourDuPraticien || remplace != null ? formulaire : { ...formulaire, date: jourPropose(annee, mois) }
   const [message, setMessage] = useState<Message | null>(null)
   // La saisie d'un mois : repliée tant qu'on ne l'ouvre pas, ses lignes telles que tapées.
   const [moisOuvert, setMoisOuvert] = useState(false)
@@ -154,7 +160,7 @@ export default function ClientCaisse() {
     ? dossierDuClient({ dossier: entiere.dossier, moi, aujourdhui }, entiere.nature, rejouee.etat) : null
   // Les gestes : sur une caisse lue en entier et recomposée, une saisie ouverte, une année que la lecture ne dit pas figée.
   const gestes = dossier !== null && ouverture?.ouverte === true && figee !== true
-  const verdict = gestes && entiere ? verdictDuFormulaire(formulaire, annee, entiere.jours.lignes, dossier, remplace) : null
+  const verdict = gestes && entiere ? verdictDuFormulaire(formulaireVu, annee, entiere.jours.lignes, dossier, remplace) : null
   const operationsDuMois = lignesDuMois.filter((l) => !ligneVideDuClient(l)).length
   const verdictMois = gestes && entiere ? verdictDuMoisDuClient(lignesDuMois, annee, entiere.jours.lignes, dossier) : null
 
@@ -225,6 +231,7 @@ export default function ClientCaisse() {
   }
 
   function remettreLeFormulaire() {
+    // Un jour proposé le reste (il suivra le jour de Paris) ; un jour choisi, ou celui d'une correction, se garde.
     setFormulaire((f) => ({ ...FORMULAIRE_VIDE, genre: f.genre, date: f.date }))
     setRemplace(null)
   }
@@ -284,6 +291,7 @@ export default function ClientCaisse() {
     if (ecritureEnCours.current) return
     setRemplace(o.id)
     setMessage(null)
+    setJourDuPraticien(true)
     setFormulaire({
       genre: o.genre === 'apport' || o.genre === 'prelevement' ? o.genre : 'recette',
       date: o.date,
@@ -298,7 +306,7 @@ export default function ClientCaisse() {
     return Array.from({ length: anneeEnCours - premiere + 1 }, (_, i) => anneeEnCours - i)
   })()
   const changerDAnnee = (a: number) => {
-    setAnnee(a); setMois(null); setRemplace(null); setFormulaire({ ...FORMULAIRE_VIDE, date: jourPropose(a, null) }); setLignesDuMois(MOIS_VIDE())
+    setAnnee(a); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setJourDuPraticien(false); setLignesDuMois(MOIS_VIDE())
     setMessage(null)
   }
   // CLI6-Q1 (B) : l'année en cours gardée ; sans aucune opération (lues en entier), elle le dit et mène à l'année d'avant.
@@ -307,11 +315,11 @@ export default function ClientCaisse() {
   const retourVers = operationsEntieres === null ? null
     : anneeVersLaquelleRevenir({ annee, anneeEnCours, vide: !porte(annee), anneePrecedentePorteDesDonnees: porte(annee - 1) })
   const moisAffiche = mois ?? (annee === anneeEnCours ? Number(aujourdhui.slice(5, 7)) : 12)
-  // Revenir au mois en cours repropose aujourd'hui, si le jour est vide et qu'aucune correction n'est en cours.
+  // Revenir au mois en cours repropose aujourd'hui, si le jour est vide et qu'aucune correction n'est en cours ; un jour proposé
+  // ne suit pas un autre mois (il n'y propose rien), un jour choisi par le praticien reste le sien.
   const changerDeMois = (m: number) => {
     setMois(m)
-    const propose = jourPropose(annee, m)
-    if (propose !== '' && remplace == null) setFormulaire((f) => (f.date === '' ? { ...f, date: propose } : f))
+    if (remplace == null && formulaireVu.date === '') setJourDuPraticien(false)
   }
   const allerALaSaisie = () => {
     formulaireDuJour.current?.scrollIntoView?.({ block: 'start' })
@@ -451,11 +459,11 @@ export default function ClientCaisse() {
                   <input
                     id="caisse-date"
                     type="date"
-                    value={formulaire.date}
+                    value={formulaireVu.date}
                     min={`${annee}-01-01`}
                     max={annee === anneeEnCours ? aujourdhui : `${annee}-12-31`}
                     disabled={enCours}
-                    onChange={(e) => setFormulaire((f) => ({ ...f, date: e.target.value }))}
+                    onChange={(e) => { setJourDuPraticien(true); setFormulaire((f) => ({ ...f, date: e.target.value })) }}
                   />
                 </div>
                 <div className="field">
