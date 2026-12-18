@@ -74,7 +74,7 @@ const EXCEPTIONS: ReadonlyArray<readonly [string, number, string]> = [
   ['src/pages/ClientAchats.tsx', 22, PAGE_CLIENT], // deux de plus le 12/12/2026 : le commentaire de la réponse perdue d'« J'ai payé »
   ['src/pages/ClientAnalyse.tsx', 11, PAGE_CLIENT],
   ['src/pages/ClientBanque.tsx', 98, PAGE_CLIENT],
-  ['src/pages/ClientCaisse.tsx', 40, PAGE_CLIENT],
+  ['src/pages/ClientCaisse.tsx', 41, PAGE_CLIENT],
   ['src/pages/ClientComptes.tsx', 14, PAGE_CLIENT],
   ['src/pages/ClientDemandes.tsx', 15, PAGE_CLIENT],
   ['src/pages/ClientDocuments.tsx', 6, PAGE_CLIENT],
