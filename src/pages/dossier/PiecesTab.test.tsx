@@ -740,7 +740,7 @@ describe('PiecesTab — la fiche d’une pièce dans le panneau de droite', () =
       confirmation.mockReturnValue(true)
       await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Justificatif suivant' })) })
       expect(titreFiche()).toBe('Justificatif 2 sur 3')
-      expect(ttc().value).toBe('120')
+      expect(ttc().value).toBe('120.00')
     } finally {
       confirmation.mockRestore()
     }

@@ -160,6 +160,18 @@ export const PIECE_CHANGEE_DEPUIS =
   + 'notez votre saisie, fermez cette fiche et rouvrez la pièce pour lire sa version relue, puis enregistrez de nouveau — d’ici, '
   + 'un nouvel essai se refuserait encore.'
 
+
+/** Un montant lu en base, dans son champ de saisie : deux décimales (« 378,80 », non « 378,8 », banc du 18/12/2026). La même forme sert
+ *  à juger la saisie modifiée, pour qu'une fiche qu'on n'a pas touchée ne se dise jamais modifiée. */
+function montantEnSaisie(montant: number | null | undefined): string {
+  return montant === null || montant === undefined ? '' : montant.toFixed(2)
+}
+/** Une saisie égale au montant lu, à la forme près (« 120 » comme « 120.00 ») : la fiche ne s'en dit pas modifiée. */
+function memeMontant(saisie: string, montant: number | null | undefined): boolean {
+  if (saisie === montantEnSaisie(montant)) return true
+  return saisie.trim() !== '' && montant !== null && montant !== undefined && Number(saisie) === montant
+}
+
 export default function FichePiece({ dossierId, categories, sousDossiers, tiersCategories, tiersCategoriesCabinet, tiersConnus, piece, commentaires: commentairesInitiaux, onClose, onSaved, onCommentaireAjoute, onCommentaireSupprime, navigation, rapprochee = false, onValidee, onModifiee, sansTexteLu = false, figeePar = null, citeePar = null, remplacementRetenu = null, venteEmise = null, horsDeFrance, exemplaire = null, caisse = null, doublonProbable = null }: Props) {
   const fige = piece !== null && figeePar !== null
   // « Proposer une catégorie » appartient à l'assistant (conception 56, OPT3) ; la règle apprise reste au socle.
@@ -191,9 +203,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   const [typePiece, setTypePiece] = useState<TypePiece>(piece?.type_piece ?? 'achat')
   const [categorieId, setCategorieId] = useState(piece?.categorie_id ?? '')
   const [sousDossierId, setSousDossierId] = useState(piece?.sous_dossier_id ?? '')
-  const [montantHt, setMontantHt] = useState(piece?.montant_ht?.toString() ?? '')
-  const [montantTva, setMontantTva] = useState(piece?.montant_tva?.toString() ?? '')
-  const [montantTtc, setMontantTtc] = useState(piece?.montant_ttc?.toString() ?? '')
+  const [montantHt, setMontantHt] = useState(montantEnSaisie(piece?.montant_ht))
+  const [montantTva, setMontantTva] = useState(montantEnSaisie(piece?.montant_tva))
+  const [montantTtc, setMontantTtc] = useState(montantEnSaisie(piece?.montant_ttc))
   // La devise et sa conversion suivent la pièce sans être modifiables champ par champ : un taux saisi
   // à la main ne serait plus justifiable devant un contrôle. Ce qui est offert, c'est de REFAIRE la
   // conversion au taux BCE de la date courante — le cas qui arrive vraiment, quand la date lue était
@@ -262,9 +274,9 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
     || typePiece !== (piece?.type_piece ?? 'achat')
     || categorieId !== (piece?.categorie_id ?? '')
     || sousDossierId !== (piece?.sous_dossier_id ?? '')
-    || montantHt !== (piece?.montant_ht?.toString() ?? '')
-    || montantTva !== (piece?.montant_tva?.toString() ?? '')
-    || montantTtc !== (piece?.montant_ttc?.toString() ?? '')
+    || !memeMontant(montantHt, piece?.montant_ht)
+    || !memeMontant(montantTva, piece?.montant_tva)
+    || !memeMontant(montantTtc, piece?.montant_ttc)
     || devise !== (piece?.devise ?? DEVISE_PIVOT)
     || montantDevise !== (piece?.montant_devise ?? null)
     || tauxChange !== (piece?.taux_change ?? null)
@@ -276,8 +288,8 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
   // chose que ce que l'écran montre.
   const pieceModifieePourLaFiche = piece !== null && (
     typePiece !== piece.type_piece
-    || montantTva !== (piece.montant_tva?.toString() ?? '')
-    || montantTtc !== (piece.montant_ttc?.toString() ?? '')
+    || !memeMontant(montantTva, piece.montant_tva)
+    || !memeMontant(montantTtc, piece.montant_ttc)
     || devise !== piece.devise
     || montantDevise !== piece.montant_devise
   )
@@ -1235,8 +1247,10 @@ export default function FichePiece({ dossierId, categories, sousDossiers, tiersC
             </datalist>
           </div>
 
+          {/* La catégorie prend la largeur de son libellé (« Achats fournisseurs » se coupait à la moitié de la rangée dans le volet,
+              banc du 18/12/2026) ; le sous-dossier passe alors à la ligne. */}
           <div className="field-row">
-            <div className="field">
+            <div className="field champ-a-son-texte">
               <label htmlFor="categorie">Catégorie</label>
               <select id="categorie" value={categorieId} disabled={fige} onChange={(e) => setCategorieId(e.target.value)}>
                 <option value="">— Choisir —</option>

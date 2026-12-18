@@ -189,7 +189,11 @@ function SectionDuReel({ dossierId, auBareme, surLAnneeAuReel }: Props) {
               })}
             </ul>
           )}
-          <p className="muted" style={{ margin: '4px 0' }}>Rien de ces calculs n’entre encore dans la 2035 (case CC) : ils se disent ici seulement.</p>
+          {/* La phrase d'avant VEH2035 (« rien n'entre encore dans la 2035 ») survivait au branchement : elle démentait la case CC que
+              Clôture calcule (banc du 18/12/2026). */}
+          <p className="muted" style={{ margin: '4px 0' }}>
+            Ce que chaque véhicule réintègre s’ajoute à la case CC de la 2035 (« Divers à réintégrer ») ; la dotation entière reste en CH.
+          </p>
 
           {retenu !== null ? (
             <p className="muted" style={{ margin: '4px 0' }} data-refus-du-reel="">{retenu}</p>

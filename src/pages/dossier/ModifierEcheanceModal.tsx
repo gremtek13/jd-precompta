@@ -1,3 +1,4 @@
+import { typo } from '../../lib/typographie'
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
@@ -67,8 +68,8 @@ export default function ModifierEcheanceModal({
           </div>
         </div>
         <p className="muted" style={{ marginTop: -8 }}>
-          CSG-CRDS : zéro pour un organisme qui n’en prélève pas (une caisse de retraite) ; laissée vide, elle reste « non
-          saisie ». Versé : zéro pour une échéance qu’un crédit de l’organisme a couverte, sans paiement.
+          {typo('CSG-CRDS : zéro pour un organisme qui n’en prélève pas (une caisse de retraite) ; laissée vide, elle reste « non '
+            + 'saisie ». Versé : zéro pour une échéance qu’un crédit de l’organisme a couverte, sans paiement.')}
         </p>
         <div className="field">
           <label>

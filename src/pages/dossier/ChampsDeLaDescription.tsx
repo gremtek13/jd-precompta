@@ -1,3 +1,4 @@
+import { typo } from '../../lib/typographie'
 import { LIBELLES_NATURE, LIBELLES_ORGANISME, NATURES, ORGANISMES, type SaisieDeLaDescription } from '../../lib/regularisationDesCotisations'
 
 // L'organisme, l'année payée et la nature d'une échéance (ligne 27, TNS-Q2), dans l'ajout comme dans « Modifier » : les
@@ -25,7 +26,8 @@ export default function ChampsDeLaDescription({ valeur, onChange, disabled, pref
           <input id={`${prefixe}-annee-payee`} inputMode="numeric" maxLength={4} value={valeur.annee} disabled={disabled}
             onChange={(e) => changer('annee')(e.target.value)} />
         </div>
-        <div className="field">
+        {/* La nature prend la largeur de son libellé : « Régularisation (sur le revenu réel de son année) » se coupait. */}
+        <div className="field champ-a-son-texte">
           <label htmlFor={`${prefixe}-nature`}>Nature</label>
           <select id={`${prefixe}-nature`} value={valeur.nature} disabled={disabled} onChange={(e) => changer('nature')(e.target.value)}>
             <option value="">Non dite</option>
@@ -38,12 +40,13 @@ export default function ChampsDeLaDescription({ valeur, onChange, disabled, pref
             onChange={(e) => changer('part')(e.target.value)} />
         </div>
       </div>
+      {/* `typo` : ni « ; » ni « » » en début de ligne dans la fenêtre « Modifier », plus étroite (banc du 18/12/2026). */}
       <p className="muted" style={{ marginTop: -8 }}>
-        L’année payée est celle au titre de laquelle l’échéance est due : une provisionnelle de 2026 paie 2026, la
-        régularisation de 2025 appelée en 2026 paie 2025. Un prélèvement qui paie les deux est UNE échéance, provisionnelle
-        de son année : sa part de régularisation dit ce que l’appel porte de l’année d’avant — positive, un complément ;
-        négative, un trop-versé que l’Urssaf a imputé sur lui. « Provisionnelle » n’est pas « prévisionnel » : l’Urssaf
-        l’appelle, sur un revenu antérieur.
+        {typo('L’année payée est celle au titre de laquelle l’échéance est due : une provisionnelle de 2026 paie 2026, la '
+          + 'régularisation de 2025 appelée en 2026 paie 2025. Un prélèvement qui paie les deux est UNE échéance, provisionnelle '
+          + 'de son année : sa part de régularisation dit ce que l’appel porte de l’année d’avant — positive, un complément ; '
+          + 'négative, un trop-versé que l’Urssaf a imputé sur lui. « Provisionnelle » n’est pas « prévisionnel » : l’Urssaf '
+          + 'l’appelle, sur un revenu antérieur.')}
       </p>
     </>
   )

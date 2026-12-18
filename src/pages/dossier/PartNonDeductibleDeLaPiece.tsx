@@ -149,7 +149,9 @@ function SectionDeLaPart({ dossierId, pieceId, figeePar }: Props) {
           ) : (
             <>
               <div className="field-row aligne-bas" style={{ flexWrap: 'wrap' }}>
-                <label className="field">
+                {/* La raison prend la largeur de son texte (« Repas pris sur le lieu d’exercice » se coupait à la moitié de la rangée,
+                    dans la fiche d'une pièce, banc du 18/12/2026) ; le nombre de repas passe alors à la ligne. */}
+                <label className="field champ-a-son-texte">
                   Raison
                   <select value={raison} disabled={occupe} onChange={(e) => setRaison(e.target.value as RaisonPartNonDeductible)}>
                     <option value="repas">{LIBELLES_DES_RAISONS.repas}</option>

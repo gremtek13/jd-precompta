@@ -307,7 +307,7 @@ describe('CotisationsTab — retirer une échéance dit ce que ça défait, et p
     await screen.findByText('Écrite')
     await cliquerRetirer()
 
-    expect(message).toMatch(/^Retirer cette échéance \?\n\nLe prélèvement du 06\/03\/2026 \(420,00\s€\) qui la paie redevient à traiter, et son écriture est retirée du brouillon\.$/)
+    expect(message).toMatch(/^Retirer l’échéance du \d{2}\/\d{2}\/\d{4} \([\d\s,]+€ appelés\) \?\n\nLe prélèvement du 06\/03\/2026 \(420,00\s€\) qui la paie redevient à traiter, et son écriture est retirée du brouillon\.$/)
     // Annulé : rien ne part.
     expect(faux.rpcs).toEqual([])
   })

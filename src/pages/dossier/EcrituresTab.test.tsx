@@ -955,8 +955,12 @@ describe('EcrituresTab — les boutons d’export ont chacun leur clé', () => {
       monter()
       await screen.findByText('606100')
       expect(screen.getByRole('button', { name: 'FEC et sa description (ZIP)' })).toBeDefined()
-      await screen.findByRole('button', { name: /Exporter vers un logiciel comptable/ })
+      const versUnLogiciel = await screen.findByRole('button', { name: /Exporter vers un logiciel comptable/ })
       expect(erreurs.mock.calls.filter((c) => String(c[0]).includes('same key'))).toEqual([])
+      // L'export vers un logiciel vient après la piste d'audit : son aperçu, ouvert, prend toute la rangée sans la séparer des
+      // autres exports (banc du 18/12/2026).
+      const piste = screen.getByRole('button', { name: /Exporter la piste d'audit/ })
+      expect(piste.compareDocumentPosition(versUnLogiciel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
     } finally {
       erreurs.mockRestore()
     }

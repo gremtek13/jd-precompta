@@ -688,7 +688,7 @@ export default function EstimationTab({ dossierId, assujettiTva, modeComptable, 
       <div className="card" style={{ marginBottom: 20 }}>
         <h3 style={{ marginTop: 0 }}>Repères annuels</h3>
         <p className="muted" style={{ marginTop: -8 }}>
-          Sert de comparaison pour la projection ci-dessus. Calculez-le depuis les données déjà dans ce
+          Un repère annuel sert de comparaison à la projection ci-dessus. Calculez-le depuis les données déjà dans ce
           dossier si l'année y est en entier, ou saisissez les chiffres de la 2035 réellement déposée si ce
           dossier n'a pas (encore) cette année-là.
         </p>

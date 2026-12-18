@@ -804,6 +804,50 @@ const ETAPES = [
       await ligne.scrollIntoViewIfNeeded()
     },
   },
+  {
+    // LE QUOTIDIEN DU CABINET RELU AU BANC (18/12/2026), hors du déroulé : ce que la relecture a corrigé, rejoué ici pour ne pas revenir.
+    nom: '7.0-relecture-du-quotidien', chemin: dossier('pieces'),
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      // Sous « Doublons probables », aucun bouton de statut ne se dit actif : le statut n'y est pas lu.
+      const doublons = page.locator('.main').getByRole('button', { name: /^Doublons probables/ })
+      if (await doublons.count() > 0) {
+        await doublons.first().click()
+        for (const nom of ['Toutes', 'À valider', 'Validées']) {
+          if (await page.locator('.main').getByRole('button', { name: nom, exact: true }).first().getAttribute('aria-pressed') === 'true') {
+            throw new Error(`sous « Doublons probables », « ${nom} » se dit actif`)
+          }
+        }
+        await doublons.first().click()
+      }
+      // La fiche d'une pièce : ses montants à deux décimales, la raison d'une part non déductible lisible en entier.
+      await page.locator('.main tr', { hasText: 'Énergie Imaginaire' }).filter({ hasText: '06/02/2026' }).first().click()
+      const ht = page.locator('#ht').first()
+      await ht.waitFor({ timeout: 10000 })
+      if (!/\.\d{2}$/.test(await ht.inputValue())) throw new Error(`le montant HT de la fiche se lit « ${await ht.inputValue()} »`)
+      await fermerLePanneau(page)
+      // Écritures : la piste d'audit reste dans la rangée des exports, avant l'export vers un logiciel dont l'aperçu prend la largeur.
+      await aller(page, dossier('ecritures'))
+      const piste = page.locator('.main').getByRole('button', { name: /Exporter la piste d'audit/ }).first()
+      const versUnLogiciel = page.locator('.main').getByRole('button', { name: 'Exporter vers un logiciel comptable' }).first()
+      await versUnLogiciel.waitFor({ timeout: 15000 })
+      const avant = await piste.evaluate((a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING), await versUnLogiciel.elementHandle())
+      if (!avant) throw new Error('la piste d’audit vient après l’export vers un logiciel')
+      // Cotisations : « Modifier » une échéance montre sa nature en entier, et « Retirer » nomme l'échéance.
+      await aller(page, dossier('cotisations'))
+      const ligne = page.locator('.main tr', { hasText: '20/11/2026' }).first()
+      await ligne.getByRole('button', { name: 'Modifier', exact: true }).click()
+      const nature = page.getByRole('dialog').last().getByLabel('Nature', { exact: true })
+      await nature.waitFor({ timeout: 10000 })
+      // Au téléphone, la fenêtre est plus étroite que l'option : la mesure ne vaut qu'à l'ordinateur.
+      const coupee = !telephone && await nature.evaluate((el) => el.getBoundingClientRect().width < 300)
+      if (coupee) throw new Error('la nature de l’échéance se coupe dans « Modifier »')
+      await page.getByRole('dialog').last().getByRole('button', { name: 'Annuler', exact: true }).click()
+      // Informations : le véhicule aux frais réels se dit dans la case CC, plus « hors de la 2035 ».
+      await aller(page, dossier('informations'))
+      await attendre(page, /s’ajoute à la case CC de la 2035/)
+    },
+  },
   // ── 4. L'espace du praticien ───────────────────────────────────────────────────────────────────────────────────────
   { nom: '4.1-praticien-accueil', client: true, chemin: '#/', jouer: async (page) => { await page.waitForTimeout(1500) } },
   { nom: '4.2-praticien-mes-pieces', client: true, chemin: '#/mes-pieces', jouer: async (page) => { await page.waitForTimeout(1500) } },
