@@ -77,5 +77,42 @@ export async function ajouterLaDemonstration(tables: Record<string, Ligne[]>, cl
         : d))
     }
   }
+  if (typeof localStorage !== 'undefined' && localStorage.getItem('banc-demonstration-semis') === '1') semerLesGestesDuQuotidien(tables)
   return { dossier: DOSSIER_DE_DEMONSTRATION, comptes: lu.comptes_bancaires ?? [] }
+}
+
+// LES GESTES DU QUOTIDIEN QUE LA DÉMONSTRATION NE MONTRE PAS (levier `banc-demonstration-semis`, 18/12/2026, l'étape 7.1 de
+// demonstration.mjs) : `demonstration.sql` n'a ni règle d'affectation, ni deux échéances à réunir, ni réglages d'export. Le levier en
+// sème, FICTIFS, au seul banc : deux règles (les frais de tenue de compte, que deux mouvements à traiter portent ; Pharmadémo, dont
+// la pièce attend son rapprochement — le lot le dit « à rapprocher »), un second prélèvement de frais en décembre, l'appel de
+// décembre de la CARPIMKO saisi en deux échéances, et les réglages d'ACD du dossier. Sans le levier, rien de ceci.
+const MAINTENANT_DU_SEMIS = '2026-12-16T09:00:00Z'
+function semerLesGestesDuQuotidien(tables: Record<string, Ligne[]>): void {
+  const d = DOSSIER_DE_DEMONSTRATION
+  const categorie = (code: string): unknown => (tables.categories ?? []).find((c) => c.code === code && c.dossier_id == null)?.id ?? null
+  tables.regles_affectation_bancaire = [
+    ...(tables.regles_affectation_bancaire ?? []),
+    { id: 'de300000-0000-4000-8070-000000000001', dossier_id: d, motif: 'frais tenue', sens: 'decaissement', categorie_id: categorie('frais_bancaires'), taux_tva: null, created_at: MAINTENANT_DU_SEMIS },
+    { id: 'de300000-0000-4000-8070-000000000002', dossier_id: d, motif: 'pharmademo', sens: 'decaissement', categorie_id: categorie('achats_fournisseurs'), taux_tva: null, created_at: MAINTENANT_DU_SEMIS },
+  ]
+  const modele = (tables.lignes_bancaires ?? []).find((l) => l.dossier_id === d && l.libelle === 'FRAIS TENUE DE COMPTE')
+  if (modele) {
+    tables.lignes_bancaires = [...(tables.lignes_bancaires ?? []), {
+      ...modele, id: 'de300000-0000-4000-8002-000001000201', date: '2026-12-29', montant: -11.92, statut: 'non_rapprochee',
+      piece_id: null, categorie_id: null, source_fichier: null, created_at: MAINTENANT_DU_SEMIS,
+    }]
+  }
+  const echeance = (id: string, montant: number): Ligne => ({
+    id, dossier_id: d, echeance: '2026-12-10', montant_appele: montant, montant_verse: montant, montant_csg_crds: 0, created_at: MAINTENANT_DU_SEMIS,
+    previsionnel: false, paiement_personnel_le: null, organisme: 'carpimko', annee_payee: 2026, nature: 'provisionnelle',
+    part_regularisation: null, montant_autres_impots: null,
+  })
+  tables.cotisations_declarees = [
+    ...(tables.cotisations_declarees ?? []),
+    echeance('de300000-0000-4000-8003-000001000201', 900), echeance('de300000-0000-4000-8003-000001000202', 687.97),
+  ]
+  tables.reglages_d_export = [...(tables.reglages_d_export ?? []), {
+    id: 'de300000-0000-4000-8071-000000000001', dossier_id: d, logiciel: 'acd', longueur_des_comptes: 8, forme_des_tiers: 'sans_auxiliaires',
+    journal_ac: 'AC', journal_ve: 'VE', journal_bq: 'BQ', journal_od: 'OD', journal_an: 'AN', version: 1, regle_par: 'u1', regle_le: MAINTENANT_DU_SEMIS,
+  }]
 }

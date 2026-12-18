@@ -2298,6 +2298,18 @@ function rpcDesEcrituresLibres(nom: string, args?: Ligne): { data: unknown; erro
 // posée ou remplacée, la version rendue. Les refus de forme, l'écran les dit avant le clic. Le levier `banc-reglages-export` (lu à
 // chaque appel) joue la lecture qui échoue (« refusee ») et la lecture lente (« lente », trois secondes : l'état « Lecture… »).
 function rpcDesReglagesDExport(nom: string, args?: Ligne): { data: unknown; error: null | { message: string } } | null {
+  // LA NOTE D'UN EXPORT PARTI (`noter_export_vers_un_logiciel`, le journal des exports), sous le levier `banc-ecritures` seul
+  // (18/12/2026, l'étape 7.1 de demonstration.mjs) : la ligne posée telle que l'écran la relit, l'auteur et l'instant ceux du banc.
+  if (nom === 'noter_export_vers_un_logiciel' && args && ecrituresTenues()) {
+    const note: Ligne = {
+      id: idDuBanc(), dossier_id: args.p_dossier_id, logiciel: args.p_logiciel, annee: args.p_annee, du: args.p_du, au: args.p_au,
+      sans_a_nouveaux: args.p_sans_a_nouveaux, nb_ecritures: args.p_nb_ecritures, nb_lignes: args.p_nb_lignes,
+      empreinte_du_fichier: args.p_empreinte_du_fichier, empreinte_des_lignes: args.p_empreinte_des_lignes,
+      exporte_par: session.user.id, exporte_le: new Date().toISOString(),
+    }
+    TABLES.exports_vers_un_logiciel = [...(TABLES.exports_vers_un_logiciel ?? []), note]
+    return { data: [{ id: note.id, exporte_le: note.exporte_le }], error: null }
+  }
   if (nom !== 'enregistrer_reglages_d_export' || !args) return null
   const lignes = TABLES.reglages_d_export ?? []
   const gardee = lignes.find((l) => l.dossier_id === args.p_dossier_id && l.logiciel === args.p_logiciel)
@@ -3558,7 +3570,10 @@ function defautsDUnDossierNeuf(id: string, valeurs: Ligne): Ligne {
 }
 function ligneNeuve(table: string, valeurs: Ligne): Ligne {
   const id = idDuBanc()
-  const defauts = table === 'dossiers' ? defautsDUnDossierNeuf(id, valeurs) : {}
+  // Un véhicule neuf (« + Ajouter un véhicule sur … », 18/12/2026) : les défauts de `vehicules` (20260916174910), sans quoi le
+  // gabarit le rendait sans type et le `<select>` de la carte recevait `null`.
+  const defauts = table === 'dossiers' ? defautsDUnDossierNeuf(id, valeurs)
+    : table === 'vehicules' ? { type: 'voiture', puissance_fiscale: 0, bareme: 'bnc', km_professionnel: 0 } : {}
   return { ...gabaritDe(table), id, ...defauts, ...Object.fromEntries(Object.entries(valeurs).filter(([k, v]) => !(k in defauts) || v != null)) }
 }
 // LE COMPTE D'UN MOUVEMENT OU D'UN RELEVÉ ARRIVÉ SANS LE SIEN (`poser_compte_bancaire`, 20261112140805_comptes_bancaires.sql, § 4) :
@@ -3649,6 +3664,21 @@ function rpcDesGestes(nom: string, args?: Ligne): { data: unknown; error: null }
   if (!ecrituresTenues() || !args) return null
   semerSousLeLevier()
   const journal = (lignes: number) => JOURNAL_DES_ECRITURES.push({ genre: `rpc ${nom}`, table: '', lignes, filtresNonTenus: [] })
+  // `supprimer_echeance_cotisation` (« Retirer », la seconde écriture de « Réunir » ; 18/12/2026, l'étape 7.1 de demonstration.mjs) :
+  // le mouvement qui la paie rendu à traiter et son brouillon propre retiré, puis l'échéance ; le nombre de lignes retirées.
+  if (nom === 'supprimer_echeance_cotisation') {
+    const id = args.p_cotisation_id
+    const ligne = (TABLES.lignes_bancaires ?? []).find((l) => l.cotisation_id === id)
+    if (ligne) {
+      TABLES.lignes_bancaires = (TABLES.lignes_bancaires ?? []).map((l) => (l === ligne ? { ...l, statut: 'non_rapprochee', cotisation_id: null } : l))
+      TABLES.ecritures_brouillon = (TABLES.ecritures_brouillon ?? []).filter((e) => !(e.ligne_bancaire_id === ligne.id && e.piece_id == null))
+    }
+    const avant = (TABLES.cotisations_declarees ?? []).length
+    TABLES.cotisations_declarees = (TABLES.cotisations_declarees ?? []).filter((c) => c.id !== id)
+    const retirees = avant - TABLES.cotisations_declarees.length
+    journal(retirees)
+    return { data: retirees, error: null }
+  }
   const mouvements = () => TABLES.lignes_bancaires ?? []
   const brouillon = () => TABLES.ecritures_brouillon ?? []
   // `affecter_mouvement_bancaire`, `rapprocher_cotisation` : le mouvement rapproché (sa catégorie et son taux, ou son échéance),

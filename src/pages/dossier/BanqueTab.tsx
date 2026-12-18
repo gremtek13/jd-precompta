@@ -2742,14 +2742,21 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
               <summary>
                 {planRegles.aRapprocher.length} mouvement{planRegles.aRapprocher.length > 1 ? 's' : ''} à rapprocher plutôt qu'affecter
               </summary>
+              {/* Accordé au nombre (relecture au navigateur du 18/12/2026 : « Une règle les reconnaît… Ouvrez-les » sous un seul
+                  mouvement), et chaque mouvement s'ouvre d'ici : la phrase dit de l'ouvrir, la liste ne le permettait pas. */}
               <p className="muted" style={{ margin: '6px 0' }}>
-                Une règle les reconnaît, mais leur justificatif est peut-être au dossier : affectés, ils
-                compteraient dans la 2035 à côté de leur pièce. Ouvrez-les pour les rapprocher.
+                {formeDuGroupe(planRegles.aRapprocher.length, 'Une règle [le|les] reconnaît, mais [son|leur] justificatif est peut-être au dossier : [affecté|affectés], [il|ils] compterai[t|ent] dans la 2035 à côté de [sa|leur] pièce. Ouvrez-[le|les] pour [le|les] rapprocher.')}
               </p>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {planRegles.aRapprocher.map((r) => (
-                  <li key={r.ligne.id}>
-                    {formatDate(r.ligne.date)} — {libelleExploitable(r.ligne)} — {formatMoney(r.ligne.montant)} : {r.raison}
+                  <li key={r.ligne.id} style={{ marginBottom: 4 }}>
+                    {formatDate(r.ligne.date)} — {libelleExploitable(r.ligne)} — {formatMoney(r.ligne.montant)} : {r.raison}{' '}
+                    <button
+                      type="button" className="btn btn-outline btn-sm"
+                      onClick={() => ouvrirMouvement(r.ligne, affiches.findIndex((l) => l.id === r.ligne.id))}
+                    >
+                      Ouvrir
+                    </button>
                   </li>
                 ))}
               </ul>
@@ -2775,9 +2782,7 @@ export default function BanqueTab({ dossierId, modele, assujettiTva, ventesParLe
                 {planRegles.conflits.length} mouvement{planRegles.conflits.length > 1 ? 's' : ''} où des règles se contredisent
               </summary>
               <p className="muted" style={{ margin: '6px 0' }}>
-                Plusieurs règles reconnaissent leur libellé sans s'accorder sur la catégorie, et aucune ne
-                contient les autres : rien n'est proposé. Retirez la règle qui n'a pas lieu d'être, ou
-                affectez-les à la main.
+                {formeDuGroupe(planRegles.conflits.length, "Plusieurs règles reconnaissent [son|leur] libellé sans s'accorder sur la catégorie, et aucune ne contient les autres : rien n'est proposé. Retirez la règle qui n'a pas lieu d'être, ou affectez-[le|les] à la main.")}
               </p>
               <ul style={{ margin: 0, paddingLeft: 20 }}>
                 {planRegles.conflits.map((c) => (

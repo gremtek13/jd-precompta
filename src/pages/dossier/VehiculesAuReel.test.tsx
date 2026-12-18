@@ -132,6 +132,9 @@ describe('le véhicule aux frais réels dans la carte Véhicules', () => {
     // Branché dans la 2035 (VEH2035), l'écran le dit : la phrase d'avant (« rien n'entre encore dans la 2035 ») est partie (banc, 18/12/2026).
     expect(screen.getByText(/s’ajoute à la case CC de la 2035/)).toBeTruthy()
     expect(screen.queryByText(/n’entre encore dans la 2035/)).toBeNull()
+    // Chaque champ de la rangée part d'une base de 200 px : une liste ne tombe plus à une lettre (banc, 18/12/2026).
+    const champ = screen.getByRole('option', { name: 'Voiture du cabinet (acquis le 01/01/2025)' }).closest('label') as HTMLElement
+    expect(champ.style.flex).toBe('1 1 200px')
   })
 
   it('poser : le refus avant le clic, la confirmation qui nomme, un envoi pour deux clics, la relecture', async () => {

@@ -2689,6 +2689,12 @@ describe('BanqueTab — les règles d’affectation et le lot', () => {
     expect(await screen.findByText('Affectations proposées par vos règles (2)')).toBeTruthy()
     expect(screen.getByText(/1 mouvement à rapprocher plutôt qu'affecter/)).toBeTruthy()
     expect(screen.getByText(/Une pièce du même montant attend un rapprochement/)).toBeTruthy()
+    // Un seul mouvement : la phrase s'accorde, et il s'ouvre d'ici (relecture au navigateur du 18/12/2026).
+    expect(screen.getByText(/^Une règle le reconnaît, mais son justificatif est peut-être au dossier : affecté, il compterait dans la 2035 à côté de sa pièce\. Ouvrez-le pour le rapprocher\.$/)).toBeTruthy()
+    const aRapprocher = screen.getByText(/Une pièce du même montant attend un rapprochement/).closest('li') as HTMLElement
+    await act(async () => { within(aRapprocher).getByRole('button', { name: 'Ouvrir' }).click() })
+    const libelle = (aRapprocher.textContent ?? '').split(' — ')[1]
+    await waitFor(() => expect(volet().textContent).toContain(libelle))
 
     await act(async () => { screen.getByRole('button', { name: 'Affecter les 2' }).click() })
     const envoyes = (envoisDuLot()[0].args.p_affectations as { ligne_bancaire_id: string }[]).map((a) => a.ligne_bancaire_id)
