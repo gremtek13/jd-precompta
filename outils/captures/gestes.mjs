@@ -225,6 +225,23 @@ const RELEVE = (cloture) => 'Date;Libellé;Débit;Crédit\n'
   + '05/10/2026;CB PHARMACIE CENTRALE;45,90;\n'
   + `31/10/2026;SOLDE AU 31/10/2026;;${cloture}\n`
 
+// LA DATE DU SOLDE D'OUVERTURE À L'IMPORT (REL-BQ1, `COUVERTURE_RELUE_PREVUE` levé le 18/12/2026) : `RELEVE` n'a aucune opération le
+// jour de son solde d'ouverture (le 01/10), et le cabinet infirmier n'a aucun relevé contrôlé avant lui — ni le fichier ni
+// l'enchaînement ne la prouvent, et l'import la demande avant le clic, son bouton désactivé. `repondreALaConvention` coche la réponse
+// (un libellé de `choixDeLaConvention`, lib/couvertureRelue.ts) ; `conventionGardee` relit, dans les lignes du faux, la convention que
+// le contrôle du fichier a gardée.
+async function repondreALaConvention(carte, reponse) {
+  const question = carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ })
+  await question.waitFor({ timeout: 10000 })
+  await question.getByRole('radio', { name: reponse }).check()
+}
+async function conventionGardee(page, fichier) {
+  const controles = await page.evaluate(() => window.__tableDuBanc('controles_releves_bancaires'))
+  const lui = controles.filter((k) => k.source_fichier === fichier)
+  if (lui.length !== 1) throw new Error(`${lui.length} contrôle(s) écrit(s) pour « ${fichier} », un attendu`)
+  return lui[0].convention_du_solde
+}
+
 // La fiche d'un mouvement, ouverte par un clic sur sa ligne (sur téléphone aussi : la ligne repliée en fiche reste cliquable).
 async function ouvrirLeMouvement(page, libelle, { tous = false } = {}) {
   if (tous) {
@@ -398,21 +415,29 @@ const GESTES = [
         name: 'releve-fictif-octobre.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
+      // La question de la date du solde d'ouverture, que l'import attend : son bouton désactivé avant la réponse.
+      const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
+      if (await bouton.isEnabled()) throw new Error('l’import est offert avant la réponse à la question du solde d’ouverture')
+      await repondreALaConvention(carte, /^Le matin du 01\/10\/2026/)
+      await doubleClic(bouton)
       // Les lignes du relevé (`tr.clickable`) : la carte des règles porte aussi des lignes de tableau, dépliées ou non.
       await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 10000 })
       await page.locator('tr.clickable', { hasText: 'VIR CPAM REMBOURSEMENTS OCTOBRE' }).first().waitFor({ timeout: 10000 })
       await uneSeuleFois(page, 0, 'insert lignes_bancaires')
       await uneSeuleFois(page, 0, 'upsert controles_releves_bancaires')
       if (!alertes.some((a) => /2 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 2 lignes importées » (${alertes.join(' | ') || 'aucune alerte'})`)
-      // Le même fichier redéposé : le dédoublonnage le dit, rien ne repart.
+      const gardee = await conventionGardee(page, 'releve-fictif-octobre.csv')
+      if (gardee !== 'matin') throw new Error(`le contrôle a gardé la convention « ${gardee} », « matin » répondu`)
+      // Le même fichier redéposé : le dédoublonnage le dit avant le clic, le bouton retenu, rien ne repart — et la question du solde
+      // d'ouverture ne se pose pas sur un import que rien ne rendrait possible.
       const n = (await journal(page)).length
       await carte.locator('input[type=file]').first().setInputFiles({
         name: 'releve-fictif-octobre-bis.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
-      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
-      await page.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).').waitFor({ timeout: 10000 })
+      await carte.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).').waitFor({ timeout: 10000 })
+      if (await carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ }).count()) throw new Error('la question du solde d’ouverture se pose sur un relevé déjà importé')
+      if (await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).isEnabled()) throw new Error('l’import d’un relevé déjà importé reste offert')
       if ((await journal(page)).length !== n) throw new Error('le relevé redéposé a écrit quelque chose')
     },
   },
@@ -429,6 +454,29 @@ const GESTES = [
       if (!alertes.some((a) => a.includes('Ce relevé ne boucle pas'))) throw new Error('l’import n’a pas dit que le relevé ne boucle pas')
     },
   },
+  // REL-BQ1-Q6 (A), sous le levier `banc-convention` du faux (août et septembre 2026 déjà contrôlés au cabinet infirmier, septembre clos
+  // sur 5 000,00 € le 30/09) : octobre ouvert le 01/10 sur ce solde s'enchaîne à septembre — aucune question, la convention « matin »
+  // gardée avec le contrôle ; puis octobre avec une opération le jour de son solde d'ouverture — le fichier la prouve, gardée de même.
+  ...[
+    { cas: 'enchaine', fichier: 'releve-fictif-octobre-2026.csv', texte: 'Date;Libellé;Montant\n01/10/2026;SOLDE CREDITEUR AU 01/10/2026;5 000,00\n'
+      + '03/10/2026;VIR CPAM TIERS PAYANT OCTOBRE;1 250,40\n06/10/2026;CB PHARMACIE CENTRALE;-45,90\n31/10/2026;SOLDE CREDITEUR AU 31/10/2026;6 204,50\n' },
+    { cas: 'prouve-par-le-fichier', fichier: 'releve-fictif-octobre-2026-avec-une-operation-le-premier.csv', texte: 'Date;Libellé;Montant\n'
+      + '01/10/2026;SOLDE CREDITEUR AU 01/10/2026;4 200,00\n01/10/2026;VIR CPAM TIERS PAYANT;320,00\n06/10/2026;CB PHARMACIE CENTRALE;-45,90\n'
+      + '31/10/2026;SOLDE CREDITEUR AU 31/10/2026;4 474,10\n' },
+  ].map(({ cas, fichier, texte }) => ({
+    nom: `gestes/importer-un-releve-${cas}`, chemin: '#/dossiers/d1/banque', ecrit: true, leviers: { 'banc-convention': '1' },
+    jouer: async (page, alertes) => {
+      const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
+      await carte.locator('input[type=file]').first().setInputFiles({ name: fichier, mimeType: 'text/csv', buffer: Buffer.from(texte) })
+      await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+      if (await carte.getByRole('group', { name: /^Le solde d’ouverture de ce relevé/ }).count()) throw new Error('la question se pose sur un relevé dont la convention est prouvée')
+      await carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }).click()
+      await page.locator('tr.clickable', { hasText: 'CB PHARMACIE CENTRALE' }).first().waitFor({ timeout: 10000 })
+      if (!alertes.some((a) => /2 lignes importées/.test(a))) throw new Error(`l’import n’a pas dit « 2 lignes importées » (${alertes.join(' | ') || 'aucune alerte'})`)
+      const gardee = await conventionGardee(page, fichier)
+      if (gardee !== 'matin') throw new Error(`le contrôle a gardé la convention « ${gardee} », « matin » prouvé`)
+    },
+  })),
   {
     nom: 'gestes/regles-en-lot', chemin: '#/dossiers/d1/banque', ecrit: true,
     jouer: async (page) => {
@@ -1427,6 +1475,7 @@ const GESTES = [
         name: 'releve-fictif-octobre.csv', mimeType: 'text/csv', buffer: Buffer.from(RELEVE('2 204,50')),
       })
       await carte.getByText('Ce que l’import lira').waitFor({ timeout: 10000 })
+      await repondreALaConvention(carte, /^Le soir du 01\/10\/2026/)
       const bouton = carte.getByRole('button', { name: /^Importer \d+ lignes?$/ })
       await bouton.click()
       await refusDit(page, alertes)

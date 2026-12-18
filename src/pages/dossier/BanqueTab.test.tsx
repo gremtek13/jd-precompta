@@ -8360,6 +8360,29 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     expect(controles()[0]).toMatchObject({ periode_debut: '2025-03-01', convention_du_solde: 'veille_au_soir' })
   })
 
+  it('levé : la question prend le cadre de la charte, sans style en ligne qui défasse la rangée d’un choix au téléphone (banc, 18/12/2026)', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    rendre()
+    await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    const question = screen.getByRole('group', { name: 'Le solde d’ouverture de ce relevé, au 01/03/2025 : celui du matin, ou celui du soir ?' })
+    expect(question.className).toBe('field')
+    expect(question.hasAttribute('style')).toBe(false)
+    expect(within(question).getAllByRole('radio').map((r) => (r.closest('label') as HTMLLabelElement).hasAttribute('style'))).toEqual([false, false, false])
+  })
+
+  it('levé : un relevé déjà importé ne pose pas la question — seule la raison qui retient l’import se dit (banc, 18/12/2026)', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.lignes = [ligneDeTest({ id: 'deja', date: '2025-03-05', libelle: 'CB PHARMACIE', montant: -12.5 })]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars-bis.csv')
+    expect(screen.getByText('Ce relevé semble déjà importé (mêmes date, libellé et montant).')).toBeTruthy()
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect(screen.queryByText(REFUS_SANS_CONVENTION)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('levé : un précédent clos la veille sur un autre solde ne prouve rien — la question se pose, l’import l’attend', async () => {
     reinitialiser()
     drapeauDeLaCouverture.leve = true

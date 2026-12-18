@@ -10,6 +10,10 @@ import { choixDeLaConvention, type ReponseDeLaConvention } from '../../lib/couve
 // lecture). Aucun choix d'emblée : l'import attend une réponse, et le dit avant le clic.
 //
 // DERRIÈRE `COUVERTURE_RELUE_PREVUE`, que l'écran d'import lit : baissé, la question ne se pose jamais.
+//
+// LE CADRE DE LA CHARTE (banc, 18/12/2026) : le groupe ne porte aucun style en ligne, pour prendre le cadre et la légende de
+// `fieldset.field` (index.css), comme « Pour qui est cet accès ? » ; et ses choix aucun `display` en ligne, qui défaisait au
+// téléphone la rangée flexible d'une case sous son libellé (le texte d'un choix passait sous le bouton radio, à 390 px).
 
 export function QuestionDeLaConvention({ jour, nom, reponse, onRepondre }: {
   /** Le jour du solde d'ouverture du fichier (AAAA-MM-JJ). */
@@ -20,14 +24,14 @@ export function QuestionDeLaConvention({ jour, nom, reponse, onRepondre }: {
   onRepondre: (reponse: ReponseDeLaConvention) => void
 }) {
   return (
-    <fieldset className="field" style={{ margin: '12px 0', padding: '8px 12px', border: '1px solid var(--color-border)', borderRadius: 'var(--radius-sm)', minWidth: 0 }}>
+    <fieldset className="field">
       <legend>Le solde d’ouverture de ce relevé, au {formatDate(jour)} : celui du matin, ou celui du soir ?</legend>
       <p className="muted" style={{ marginTop: 0 }}>
         Ni le fichier ni l’enchaînement avec les relevés déjà importés de ce compte ne le prouvent. Cette date se garde avec le
         contrôle du relevé ; elle sert à le revérifier plus tard, si un mouvement de sa période change.
       </p>
       {choixDeLaConvention(jour).map((c) => (
-        <label key={c.valeur} style={{ display: 'block', marginBottom: 4 }}>
+        <label key={c.valeur}>
           <input type="radio" name={nom} value={c.valeur} checked={reponse === c.valeur} onChange={() => onRepondre(c.valeur)} />{' '}
           {c.libelle}
         </label>

@@ -3583,8 +3583,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   [lecturePdf, sourceFileName, controlesDuCompte])
   const reponseDuFichier = (q: ConventionDuFichier | null) => (q !== null && reponseDeLaConvention?.cle === q.cle ? reponseDeLaConvention.reponse : null)
   const refusDeLaConvention = (q: ConventionDuFichier | null) => (q?.a.etat === 'a_demander' && reponseDuFichier(q) === null ? REFUS_SANS_CONVENTION : null)
-  const refusConventionCsv = refusDeLaConvention(conventionCsv)
-  const refusConventionPdf = refusDeLaConvention(conventionPdf)
+  // La question ne se pose que sur un fichier que l'import accepterait d'ailleurs (banc, 18/12/2026) : sous un réglage refusé ou une
+  // part refusée (le relevé déjà importé, une date d'un exercice validé, rien d'exploitable), une réponse ne rendrait pas le bouton,
+  // et « l'import l'attend » mentait — l'écran posait la question et redisait sa raison sous celle qui retient vraiment l'import.
+  const questionCsv = refusReglage === null && refusPartCsv === null ? conventionCsv : null
+  const questionPdf = refusPartPdf === null ? conventionPdf : null
+  const refusConventionCsv = refusDeLaConvention(questionCsv)
+  const refusConventionPdf = refusDeLaConvention(questionPdf)
   // Les lignes peuvent avoir des longueurs différentes selon les banques (ex. ligne de solde plus
   // courte que les lignes d'opérations) — on prend le plus grand nombre de colonnes observé.
   const nbColonnes = rows ? rows.reduce((max, r) => Math.max(max, r.length), 0) : 0
@@ -4073,9 +4078,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
           {refusReglage && <p className="error-text">{refusReglage}</p>}
           {!refusReglage && refusPartCsv && <p className="error-text">{refusPartCsv}</p>}
           {!refusReglage && partCsv && phraseDeLaPart(partCsv, frontiere) && <p className="muted">{phraseDeLaPart(partCsv, frontiere)}</p>}
-          {conventionCsv !== null && jourDeLaQuestion(conventionCsv) !== null && (
-            <QuestionDeLaConvention jour={jourDeLaQuestion(conventionCsv) as string} nom="convention-du-solde-csv" reponse={reponseDuFichier(conventionCsv)}
-              onRepondre={(reponse) => setReponseDeLaConvention({ cle: conventionCsv.cle, reponse })} />
+          {questionCsv !== null && jourDeLaQuestion(questionCsv) !== null && (
+            <QuestionDeLaConvention jour={jourDeLaQuestion(questionCsv) as string} nom="convention-du-solde-csv" reponse={reponseDuFichier(questionCsv)}
+              onRepondre={(reponse) => setReponseDeLaConvention({ cle: questionCsv.cle, reponse })} />
           )}
           {refusConventionCsv && <p className="error-text">{refusConventionCsv}</p>}
 
@@ -4181,9 +4186,9 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
               {controleAVenirPdf && <p style={AVERTISSEMENT}>{controleAVenirPdf}</p>}
               {refusPartPdf && (lecturePdf?.operations.length ?? 0) > 0 && <p className="error-text">{refusPartPdf}</p>}
               {partPdf && phraseDeLaPart(partPdf, frontiere) && <p className="muted">{phraseDeLaPart(partPdf, frontiere)}</p>}
-              {conventionPdf !== null && jourDeLaQuestion(conventionPdf) !== null && (
-                <QuestionDeLaConvention jour={jourDeLaQuestion(conventionPdf) as string} nom="convention-du-solde-pdf" reponse={reponseDuFichier(conventionPdf)}
-                  onRepondre={(reponse) => setReponseDeLaConvention({ cle: conventionPdf.cle, reponse })} />
+              {questionPdf !== null && jourDeLaQuestion(questionPdf) !== null && (
+                <QuestionDeLaConvention jour={jourDeLaQuestion(questionPdf) as string} nom="convention-du-solde-pdf" reponse={reponseDuFichier(questionPdf)}
+                  onRepondre={(reponse) => setReponseDeLaConvention({ cle: questionPdf.cle, reponse })} />
               )}
               {refusConventionPdf && <p className="error-text">{refusConventionPdf}</p>}
               <button
