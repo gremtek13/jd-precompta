@@ -136,6 +136,15 @@ describe('le mois en cours', () => {
     expect(anneeDeMaBanque(trou, 2026, '2026-12-18').mois.slice(9).map((m) => m.etat)).toEqual(['non_couvert', 'non_couvert', 'en_cours'])
     const partiel = lue(sourceDUnCompte(mouvements, [controle({ id: 'r', periode_debut: '2026-01-01', periode_fin: '2026-12-05' })], '2026-12-18'))
     expect(anneeDeMaBanque(partiel, 2026, '2026-12-18').mois[11]).toMatchObject({ etat: 'en_partie', jusquAu: '2026-12-05', entrees: 30000 })
+    // Relecture adverse du 18/12/2026 : un relevé contrôlé qui commence APRÈS le 1er du mois en cours prouve que celui des premiers
+    // jours peut exister, et manque. Le mois n'est pas « en cours » (rien n'y serait réclamé) : il reste « non couvert ».
+    const trouEnTete = lue(sourceDUnCompte(mouvements, [
+      controle({ id: 's', periode_debut: '2026-01-01', periode_fin: '2026-11-30' }),
+      controle({ id: 't', periode_debut: '2026-12-05', periode_fin: '2026-12-15' }),
+    ], '2026-12-18'))
+    const decembre = anneeDeMaBanque(trouEnTete, 2026, '2026-12-18')
+    expect(decembre.mois[11]).toEqual({ mois: '2026-12', etat: 'non_couvert' })
+    expect(motsDeLAnnee(decembre)).toContain('Non couvert : décembre 2026 — s’il manque un relevé, envoie-le dans « Mes pièces ».')
     // Une année passée n'a pas de mois en cours.
     expect(anneeDeMaBanque(trou, 2025, '2026-12-18').mois.every((m) => m.etat === 'non_couvert')).toBe(true)
   })

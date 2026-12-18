@@ -258,7 +258,11 @@ function etatDuMois(source: Extract<SourceDUnCompte, { etat: 'lue' }>, mois: str
     const hors = horsDuCompte(source.vie, mois)
     if (hors !== null) return { mois, etat: 'hors_du_compte', raison: hors }
     if (premier > aujourdHui) return { mois, etat: 'a_venir' }
-    return mois === aujourdHui.slice(0, 7) ? { mois, etat: 'en_cours' } : { mois, etat: 'non_couvert' }
+    // « En cours » seulement si AUCUN relevé contrôlé ne touche le mois : un relevé qui commence après le 1er prouve que celui des
+    // premiers jours peut exister, et manque (relecture adverse du 18/12/2026) — le mois reste « non couvert » et le réclame.
+    const dernierDuMois = dernierJourDuMois(mois)
+    const touche = source.intervalles.some((i) => i.debut <= dernierDuMois && i.fin >= premier)
+    return mois === aujourdHui.slice(0, 7) && !touche ? { mois, etat: 'en_cours' } : { mois, etat: 'non_couvert' }
   }
   const dernier = dernierJourDuMois(mois)
   if (fin >= dernier) return { mois, etat: 'couvert', ...totaux(source.mouvements, premier, dernier) }
