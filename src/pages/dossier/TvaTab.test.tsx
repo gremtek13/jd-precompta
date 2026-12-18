@@ -710,11 +710,14 @@ describe('l’onglet TVA', () => {
     const bouton = screen.getByRole('button', { name: 'Enregistrer la déclaration' }) as HTMLButtonElement
     // Sans TVA saisie, rien ne s'enregistre.
     expect(bouton.disabled).toBe(true)
-    fireEvent.change(screen.getByLabelText('TVA nette de la période (ligne 16 moins lignes 19 à 21)'), { target: { value: '120' } })
+    // La règle commune des nombres : une espace hors d'un groupe de milliers se refuse avant le clic, « 1 234,56 » se lit.
+    fireEvent.change(screen.getByLabelText('TVA nette de la période (ligne 16 moins lignes 19 à 21)'), { target: { value: '12 0' } })
+    expect(bouton.disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('TVA nette de la période (ligne 16 moins lignes 19 à 21)'), { target: { value: '1 234,56' } })
     expect(bouton.disabled).toBe(false)
     await act(async () => { bouton.click() })
     expect(faux.rpcs[0].args).toMatchObject({
-      p_periode_debut: '2026-10-01', p_periode_fin: '2026-12-31', p_tva_declaree: 120, p_credit_anterieur: 0,
+      p_periode_debut: '2026-10-01', p_periode_fin: '2026-12-31', p_tva_declaree: 1234.56, p_credit_anterieur: 0,
       p_remboursement_demande: 0, p_cases: null, p_tva_collectee: null, p_ecriture: [],
     })
   })
