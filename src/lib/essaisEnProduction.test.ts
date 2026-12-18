@@ -412,12 +412,17 @@ describe('les essais de la base, rejoués en production', () => {
     // sorties, valide un exercice, supprime une sortie et le dossier (les cascades) et remplace, le temps d'une mutation, la garde
     // des lignes d'une sortie, ses déclencheurs et l'écrivain ; sans la migration, sa seule ligne dit « EN ATTENTE » ; il annule
     // sa transaction.
+    // Un de plus le 18/12/2026 (la relecture adverse des migrations 315 à 326) : profilsAdversesDesMigrationsRecentes sème un
+    // cabinet et son chef (`auth.users`, `cabinets`, `cabinet_admins`), une ligne des contrôles du relevé, des e-mails et des
+    // paramètres de facturation dans `test` et le dossier du client, fait entrer le client d'essai dans une équipe, et remplace,
+    // le temps d'une mutation, deux fonctions, le déclencheur de la 324 et deux droits ; il refuse de se jouer sans le rôle
+    // `proprietaire` et annule sa transaction.
     expect(Object.entries(CLASSEMENT.replique).map(([e, q]) => `${e} (${q})`)).toEqual([
       'adresseDesAccesRetiresSuppression (son en-tête)', 'affectationDuResultat (son en-tête)', 'associationPaiementsAssuranceMaladieSuppression (son en-tête)', 'banquePartageeALaValidation (son en-tête)', 'biensSortisFiges (son en-tête)', 'cabinetNeuf (son en-tête)', 'caisseSuppression (son en-tête)', 'cheminsDansLeurDossier (son en-tête)', 'citationsDansLeurDossier (son en-tête)', 'citationsEntreDossiers (son en-tête)', 'comptePropreHorsDesExercicesValides (son en-tête)', 'comptesBancairesSuppression (son en-tête)', 'consommationsDeLAssistantSuppression (son en-tête)', 'contrePassationDesEcrituresLibres (son en-tête)', 'departDuClient (son en-tête)', 'depotDesHonoraires (son en-tête)', 'depotOrphelinDuClient (son en-tête)', 'deuxFacteurs (son en-tête)',
       'devisSuppression (son en-tête)', 'documentsCabinetSuppression (son en-tête)', 'dossierDuCabinet (son en-tête)', 'droitsHorsRls (son en-tête)', 'ecrituresLibres (son en-tête)', 'exercicesDuDossier (son en-tête)', 'exportsVersUnLogiciel (son en-tête)', 'facturesAssuranceMaladieSuppression (son en-tête)', 'fichesLieesAuxDossiers (son en-tête)', 'fichierCiteParUneEcritureLibre (son en-tête)', 'fonctionsDuDossierParDAutres (son en-tête)',
       'frontiereDesEncaissements (son en-tête)', 'hausseDuChiffreDAffairesSuppression (son en-tête)', 'honorairesDeLaChaine (son en-tête)', 'honorairesFactures (son en-tête)', 'honorairesRestaures (son en-tête)', 'lettresDeMission (son en-tête)', 'lettresDuClient (son en-tête)', 'lignesDesSorties (son en-tête)',
       'logoDesFacturesSuppression (son en-tête)', 'missionsDuClient (son en-tête)', 'modeleDuCabinetSuppression (son en-tête)', 'objetsDAilleurs (son en-tête)', 'operationsDInventaire (son en-tête)', 'optionsDesCabinetsEnCours (son en-tête)', 'originalDUnImport (son en-tête)', 'ouvertureSuivanteALaValidation (son en-tête)', 'pieceFigeeDansLeStockage (son en-tête)',
-      'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
+      'profilsAdversesDesMigrationsRecentes (son en-tête)', 'provisions (son en-tête)', 'purgesDeMinimisationSuppression (son en-tête)',
       'recompositionDesVentes (son en-tête)', 'reglagesDExport (son en-tête)', 'remplacementDesJourneesAssuranceMaladieSuppression (son en-tête)', 'restauration (une méta-commande de psql)', 'saisies2035e (son en-tête)', 'sauvegardesTelechargees (son en-tête)',
       'situationsPublieesMutations (une méta-commande de psql)', 'sortiesALaValidation (son en-tête)', 'stocks (son en-tête)', 'traceDesDroitsSuppression (son en-tête)',
       'validationDeLInventaire (son en-tête)', 'versionDesReperes (son en-tête)', 'versionTenueParLaBase (son en-tête)',
