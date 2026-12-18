@@ -262,6 +262,17 @@ describe('Importer des clients — le fichier', () => {
     expect(within(fenetre()).getByText(/encodage UTF-16 \(petit-boutiste\), annoncé par sa marque d’ordre/)).toBeTruthy()
   })
 
+  it('l’encodage est dit au praticien en mots simples (IMPCLI-MOTS-Q1 (A)) : « Fichier lu en UTF-8. », et le doute sur windows-1252', async () => {
+    await monter('client')
+    await ouvrir()
+    await deposer(fichier(utf8('Nom;Adresse\nÉté;Rue\n')))
+    expect(within(fenetre()).getByText('Fichier lu en UTF-8.')).toBeTruthy()
+    expect(within(fenetre()).queryByText(/octets|marque d’ordre/)).toBeNull()
+    await deposer(fichier(new Uint8Array([0x4e, 0x6f, 0x6d, 0x0a, 0xc9, 0x74, 0xe9, 0x0a])))
+    expect(within(fenetre()).getByText('Fichier lu en windows-1252. Des accents peuvent être mal lus : vérifie l’aperçu avant d’importer.')).toBeTruthy()
+    expect(within(fenetre()).queryByText(/marque d’ordre|octets/)).toBeNull()
+  })
+
   it('un caractère nul (UTF-16 sans marque) : refusé avant tout envoi, en français, avec sa cause probable', async () => {
     await monter()
     await ouvrir()

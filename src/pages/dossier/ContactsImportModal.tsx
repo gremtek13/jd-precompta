@@ -6,9 +6,9 @@ import { nomDansUnRefus } from '../../lib/articles'
 import { TYPES_CLIENT_CONTACT, type ContactEnvoye, type ContactPourSiret } from '../../lib/contacts'
 import { LIGNES_PAR_IMPORT_MAX, refusDuNombreDeLignes } from '../../lib/contactsImport'
 import {
-  CHAMPS_DANS_L_ORDRE, LIBELLES_DES_CHAMPS, LIBELLES_ENCODAGE, LIBELLES_SEPARATEUR, SEPARATEURS, TAILLE_FICHIER_IMPORT_MAX,
+  CHAMPS_DANS_L_ORDRE, LIBELLES_DES_CHAMPS, LIBELLES_SEPARATEUR, SEPARATEURS, TAILLE_FICHIER_IMPORT_MAX,
   apercuDeLImport, choisirPourLaColonne, colonnesProposees, decoderLeFichier, decouperLeFichier, etatDeLaCorrespondance,
-  lignesAImporter, refusDeLaTaille, separateurPropose, tableauDuFichier, typePropose, valeurDuType, valeursDuType,
+  lignesAImporter, phraseDeLEncodage, refusDeLaTaille, separateurPropose, tableauDuFichier, typePropose, valeurDuType, valeursDuType,
   type ChampDUnContact, type ChoixDeColonne, type EncodageDuFichier, type Separateur,
 } from '../../lib/contactsImportFichier'
 import { poids } from '../../lib/bornesStockage'
@@ -192,7 +192,7 @@ export default function ContactsImportModal({ dossierId, espace, articleExonerat
         {fichier && 'texte' in fichier && (
           <>
             <p className="muted" style={{ marginTop: 0 }}>
-              {`Lu : ${poids(fichier.taille)}, encodage ${LIBELLES_ENCODAGE[fichier.encodage]}.`}
+              {phraseDeLEncodage(fichier.encodage, poids(fichier.taille), espace)}
             </p>
             <div className="field-row">
               <div className="field">

@@ -65,6 +65,28 @@ export const LIBELLES_ENCODAGE: Readonly<Record<EncodageDuFichier, string>> = {
     + 'sous Windows)',
 }
 
+// CE QUE L'ON DIT DE L'ENCODAGE, PAR ESPACE (IMPCLI-MOTS-Q1 (A), décision du cabinet du 18/12/2026). Le cabinet garde les mots
+// techniques (« marque d'ordre », « octets » : LIBELLES_ENCODAGE) ; au praticien ils ne disent rien, et ses refus comme sa ligne
+// « Fichier lu en … » prennent des mots simples. L'encodage reste DIT dans les deux espaces. Le doute, c'est windows-1252 : ni
+// marque ni UTF-8 valide, l'application l'a CHOISI faute de mieux, et un accent peut en sortir de travers — le praticien est
+// invité à regarder l'aperçu, que le cabinet lit autrement.
+const NOM_SIMPLE_DE_L_ENCODAGE: Readonly<Record<EncodageDuFichier, string>> = {
+  'utf-8-marque': 'UTF-8',
+  'utf-16le': 'UTF-16',
+  'utf-16be': 'UTF-16',
+  'utf-8': 'UTF-8',
+  'windows-1252': 'windows-1252',
+}
+
+/** La phrase qui dit l'encodage lu : celle du cabinet (poids et libellé technique), ou celle du praticien (« Fichier lu en UTF-8. »,
+ *  suivie, quand l'encodage a été supposé, de la consigne de vérifier l'aperçu). `poidsDit` : le poids déjà écrit, que seul le cabinet
+ *  lit ici. */
+export function phraseDeLEncodage(encodage: EncodageDuFichier, poidsDit: string, espace: EspaceVentes): string {
+  if (espace === 'cabinet') return `Lu : ${poidsDit}, encodage ${LIBELLES_ENCODAGE[encodage]}.`
+  const lu = `Fichier lu en ${NOM_SIMPLE_DE_L_ENCODAGE[encodage]}.`
+  return encodage === 'windows-1252' ? `${lu} Des accents peuvent être mal lus : vérifie l’aperçu avant d’importer.` : lu
+}
+
 const MARQUES: readonly { encodage: EncodageDuFichier; nom: string; decodeur: string; octets: readonly number[] }[] = [
   { encodage: 'utf-8-marque', nom: 'UTF-8', decodeur: 'utf-8', octets: [0xef, 0xbb, 0xbf] },
   { encodage: 'utf-16le', nom: 'UTF-16 (petit-boutiste)', decodeur: 'utf-16le', octets: [0xff, 0xfe] },
@@ -97,8 +119,10 @@ export function decoderLeFichier(octets: Uint8Array, espace: EspaceVentes): Fich
       texte = new TextDecoder(marque.decodeur, { fatal: true, ignoreBOM: true }).decode(octets.subarray(marque.octets.length))
     } catch {
       return {
-        refus: `Ce fichier s’annonce en ${marque.nom} par sa marque d’ordre, mais ses octets n’en sont pas : il ne se lit pas `
-          + `sans erreur. ${reenregistrer(espace)}`,
+        refus: (espace === 'client'
+          ? `Ce fichier s’annonce en ${marque.nom}, mais son contenu n’en est pas : il ne se lit pas sans erreur. `
+          : `Ce fichier s’annonce en ${marque.nom} par sa marque d’ordre, mais ses octets n’en sont pas : il ne se lit pas sans erreur. `)
+          + reenregistrer(espace),
       }
     }
     encodage = marque.encodage
@@ -115,7 +139,8 @@ export function decoderLeFichier(octets: Uint8Array, espace: EspaceVentes): Fich
   if (nul >= 0) {
     return {
       refus: `Ce fichier porte un caractère nul (U+0000) à la ligne ${ligneDeLaPosition(texte, nul)} : il a sans doute été enregistré `
-        + `en UTF-16 sans marque d’ordre, ou ce n’est pas un fichier texte. ${reenregistrer(espace)}`,
+        + (espace === 'client' ? 'en UTF-16' : 'en UTF-16 sans marque d’ordre')
+        + `, ou ce n’est pas un fichier texte. ${reenregistrer(espace)}`,
     }
   }
   return { texte, encodage }

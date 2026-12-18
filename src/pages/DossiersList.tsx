@@ -38,7 +38,10 @@ import { useDerniereLecture } from '../lib/derniereLecture'
 import {
   anneeDesCotisationsReclamees, badgeDesRelevesPrecedents, relevesPrecedentsManquants, type RelevesPrecedents,
 } from '../lib/exercicePrecedentDuTableauDeBord'
-import { PREMIERE_ANNEE_TENUE_PREVUE, premiereAnneeALaCreation, premiereAnneeTenueDe } from '../lib/premiereAnneeTenue'
+import {
+  PREMIERE_ANNEE_MAXIMALE, PREMIERE_ANNEE_MINIMALE, PREMIERE_ANNEE_TENUE_PREVUE, lireLaSaisieDeLaPremiereAnnee, premiereAnneeALaCreation,
+  premiereAnneeTenueDe,
+} from '../lib/premiereAnneeTenue'
 
 interface DossierRow extends Dossier {
   nbAValider: number
@@ -745,6 +748,12 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
   const [contactNom, setContactNom] = useState('')
   const [contactEmail, setContactEmail] = useState('')
   const nomNet = nom.trim()
+  // LA PREMIÈRE ANNÉE TENUE (PREMIERE-ANNEE-Q1 (A), 18/12/2026) : la fenêtre la DEMANDE, l'année en cours proposée (au jour de Paris,
+  // lue à l'ouverture de la fenêtre, jamais au chargement du module). Jugée par le module de la carte « Changer l'année »
+  // (`lireLaSaisieDeLaPremiereAnnee`) : mêmes bornes, mêmes mots, aucune règle recopiée ; vidée, elle part « non dite » (nulle).
+  const [premiereAnneeSaisie, setPremiereAnneeSaisie] = useState(() => String(premiereAnneeALaCreation()))
+  const lectureDeLAnnee = lireLaSaisieDeLaPremiereAnnee(premiereAnneeSaisie)
+  const refusDeLAnnee = PREMIERE_ANNEE_TENUE_PREVUE && lectureDeLAnnee.etat === 'refusee' ? lectureDeLAnnee.motif : null
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   // La profession détectée, gardée AVEC le SIRET pour lequel elle a été lue (relecture adverse du 12/12/2026) : un SIRET changé
@@ -828,6 +837,11 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
       setError('Saisissez le nom du client.')
       return
     }
+    // Le refus de la première année se dit avant tout envoi, aux mots de la carte (la base redirait la même borne).
+    if (refusDeLAnnee !== null) {
+      setError(refusDeLAnnee)
+      return
+    }
     creationEnCours.current = true
     setSaving(true)
     setError(null)
@@ -837,11 +851,13 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
       onCreated()
     }
     try {
-      // LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts) : un dossier que le cabinet crée est tenu depuis l'année en cours,
-      // AU JOUR DE PARIS, lue au clic — jamais au chargement du module, jamais par la base (aucun défaut : une restauration d'avant
-      // y aurait posé l'année du jour). Sous le drapeau, baissé jusqu'à la migration : la colonne n'existe pas, et l'insertion
-      // part exactement comme hier.
-      const premiereAnnee = PREMIERE_ANNEE_TENUE_PREVUE ? { premiere_annee_tenue: premiereAnneeALaCreation() } : {}
+      // LA PREMIÈRE ANNÉE TENUE (NEUF3-Q3 (A), lib/premiereAnneeTenue.ts ; PREMIERE-ANNEE-Q1 (A)) : celle que le cabinet a choisie dans la
+      // fenêtre — l'année en cours AU JOUR DE PARIS proposée, modifiable —, jamais posée par la base (aucun défaut : une restauration
+      // d'avant y aurait posé l'année du jour) ; vidée, nulle (« non dite », tout se réclame comme hier). Sous le drapeau, baissé
+      // jusqu'à la migration : la colonne n'existe pas, et l'insertion part exactement comme hier.
+      const premiereAnnee = PREMIERE_ANNEE_TENUE_PREVUE
+        ? { premiere_annee_tenue: lectureDeLAnnee.etat === 'dite' ? lectureDeLAnnee.annee : null }
+        : {}
       if (aLaCreation !== null) {
         // Le dossier, puis le modèle : la base rend l'identifiant du dossier créé, et un refus du modèle laisse le
         // dossier tel qu'il est (le plan de l'application), dit dans la fenêtre restée ouverte.
@@ -932,6 +948,21 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
               <input id="contactEmail" type="email" value={contactEmail} onChange={(e) => setContactEmail(e.target.value)} />
             </div>
           </div>
+          {PREMIERE_ANNEE_TENUE_PREVUE && (
+            <div className="field">
+              <label htmlFor="premiereAnneeNouveauDossier">Première année tenue</label>
+              <input
+                id="premiereAnneeNouveauDossier" type="text" inputMode="numeric" maxLength={4} autoComplete="off" value={premiereAnneeSaisie}
+                placeholder={`${PREMIERE_ANNEE_MINIMALE} à ${PREMIERE_ANNEE_MAXIMALE}`} disabled={saving}
+                onChange={(e) => { setPremiereAnneeSaisie(e.target.value); setError(null) }}
+                aria-invalid={refusDeLAnnee !== null}
+                aria-describedby="premiere-annee-nouveau-dossier-aide"
+              />
+              <span id="premiere-annee-nouveau-dossier-aide" className={refusDeLAnnee ? 'error-text' : 'muted'} style={{ fontSize: '0.82rem' }}>
+                {refusDeLAnnee ?? 'L’année depuis laquelle vous tenez ce dossier : un exercice antérieur ne sera pas réclamé. Vide, elle reste « non dite » et tout se réclame.'}
+              </span>
+            </div>
+          )}
           {aLaCreation && <p className="muted" style={{ fontSize: '0.85rem' }}>{aLaCreation.phrase}</p>}
           {error && <p className="error-text">{error}</p>}
           {creationIncertaine && <p className="error-text" role="alert">{CREATION_SANS_REPONSE}</p>}
@@ -940,7 +971,7 @@ function NewDossierModal({ onClose, onCreated }: { onClose: () => void; onCreate
             <button type="button" className="btn btn-outline" onClick={onClose}>{creationJouee ? 'Fermer' : 'Annuler'}</button>
             {!creationJouee && (
               <button type="submit" className="btn btn-primary"
-                disabled={saving || modeleEnLecture}>{saving ? 'Création…' : 'Créer'}</button>
+                disabled={saving || modeleEnLecture || refusDeLAnnee !== null}>{saving ? 'Création…' : 'Créer'}</button>
             )}
           </div>
         </form>

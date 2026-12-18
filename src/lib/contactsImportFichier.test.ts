@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { CHAMPS_D_UNE_LIGNE, LIGNES_PAR_IMPORT_MAX, refusImportContacts } from './contactsImport'
 import {
   CHAMPS_DANS_L_ORDRE, LIBELLES_DES_CHAMPS, SEPARATEURS, TAILLE_FICHIER_IMPORT_MAX,
-  apercuDeLImport, choisirPourLaColonne, colonnesProposees, decoderLeFichier, decouperLeFichier, etatDeLaCorrespondance,
+  apercuDeLImport, phraseDeLEncodage, choisirPourLaColonne, colonnesProposees, decoderLeFichier, decouperLeFichier, etatDeLaCorrespondance,
   lignesAImporter, nomCompare, refusDeLaTaille, separateurPropose, tableauDuFichier, typePropose, typesProposes, valeursDuType,
   type ChoixDeColonne, type CorrespondanceDuFichier, type EnregistrementDuFichier, type TableauDuFichier,
 } from './contactsImportFichier'
@@ -388,6 +388,43 @@ describe('l’aperçu', () => {
   it('un dossier de soins : un particulier sans SIREN, refusé sous les mots de la base', () => {
     const lignes = [{ ...ligne(1, {}), envoyee: { ...ligne(1, {}).envoyee, type_client: 'non_assujetti' as const } }]
     expect(apercuDeLImport(D, 'cgi_261_4_1', lignes, []).lignes[0].refus?.message).toMatch(/^Ligne 1 : Un dossier qui dispense des soins exonérés/)
+  })
+})
+
+describe('l’encodage dit dans chaque espace (IMPCLI-MOTS-Q1 (A))', () => {
+  const ENCODAGES = ['utf-8-marque', 'utf-16le', 'utf-16be', 'utf-8', 'windows-1252'] as const
+
+  it('le cabinet garde les mots techniques, tels qu’hier', () => {
+    expect(phraseDeLEncodage('utf-8', '12 octets', 'cabinet')).toBe('Lu : 12 octets, encodage UTF-8 (reconnu à ses octets, sans marque d’ordre).')
+    expect(phraseDeLEncodage('utf-16le', '4 Ko', 'cabinet')).toContain('annoncé par sa marque d’ordre')
+  })
+
+  it('le praticien lit « Fichier lu en UTF-8. », sans « octets » ni « marque d’ordre », et l’encodage reste dit', () => {
+    expect(phraseDeLEncodage('utf-8', '12 octets', 'client')).toBe('Fichier lu en UTF-8.')
+    expect(phraseDeLEncodage('utf-8-marque', '12 octets', 'client')).toBe('Fichier lu en UTF-8.')
+    expect(phraseDeLEncodage('utf-16be', '12 octets', 'client')).toBe('Fichier lu en UTF-16.')
+    for (const e of ENCODAGES) {
+      const t = phraseDeLEncodage(e, '12 octets', 'client')
+      expect(t, e).toMatch(/^Fichier lu en (UTF-8|UTF-16|windows-1252)\./)
+      expect(t, e).not.toMatch(/octet|marque d’ordre|boutiste/i)
+      expect(motsDuCabinet(t), e).toEqual([])
+    }
+  })
+
+  it('le doute (windows-1252, supposé) dit au praticien de vérifier l’aperçu ; le cabinet n’a pas cette phrase', () => {
+    expect(phraseDeLEncodage('windows-1252', '12 octets', 'client'))
+      .toBe('Fichier lu en windows-1252. Des accents peuvent être mal lus : vérifie l’aperçu avant d’importer.')
+    expect(phraseDeLEncodage('windows-1252', '12 octets', 'cabinet')).not.toContain('aperçu')
+  })
+
+  it('les refus d’encodage du praticien disent « contenu » et ne nomment ni « marque d’ordre » ni « octets » ; ceux du cabinet restent', () => {
+    const impair = (decoderLeFichier(new Uint8Array([0xff, 0xfe, 0x41, 0x00, 0x42]), 'client') as { refus: string }).refus
+    expect(impair).toMatch(/^Ce fichier s’annonce en UTF-16 \(petit-boutiste\), mais son contenu n’en est pas/)
+    const nul = (decoderLeFichier(utf16('Nom\nA', 'le'), 'client') as { refus: string }).refus
+    expect(nul).toMatch(/enregistré en UTF-16, ou ce n’est pas un fichier texte/)
+    for (const t of [impair, nul]) expect(t).not.toMatch(/octets|marque d’ordre/)
+    const cabinet = (decoderLeFichier(utf16('Nom\nA', 'le'), 'cabinet') as { refus: string }).refus
+    expect(cabinet).toContain('sans marque d’ordre')
   })
 })
 
