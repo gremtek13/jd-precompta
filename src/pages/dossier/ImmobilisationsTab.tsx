@@ -1,4 +1,6 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { ENTIER_POSITIF, MONTANT_POSITIF } from '../../lib/saisieDecimale'
 import { supabase } from '../../lib/supabase'
 import { lireTout } from '../../lib/lectureComplete'
 import { anneeDe, aujourdHuiAParis, dateLocaleDe, formatDate, formatMoney } from '../../lib/format'
@@ -802,7 +804,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
         </label>
         <label className="field">
           Durée usuelle (années)
-          <input type="number" min={1} value={nouvelleNature.duree} onChange={(e) => setNouvelleNature({ ...nouvelleNature, duree: e.target.value })} />
+          <ChampNombre regles={ENTIER_POSITIF} value={nouvelleNature.duree} onChange={(e) => setNouvelleNature({ ...nouvelleNature, duree: e.target.value })} />
         </label>
         <label className="field">
           Compte d’immobilisation
@@ -907,9 +909,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                       </select>
                     </td>
                     <td data-libelle="Durée (années)">
-                      <input
-                        type="number"
-                        min={1}
+                      <ChampNombre
+                        regles={ENTIER_POSITIF}
                         aria-label={`Durée de ${p.tiers ?? p.nom_fichier}`}
                         style={{ border: '1px solid var(--color-border)', borderRadius: 8, padding: '5px 8px' }}
                         placeholder={String(DUREE_DEFAUT_ANNEES)}
@@ -989,7 +990,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                 </label>
                 <label className="field">
                   Valeur brute
-                  <input type="number" min={0.01} step="0.01" value={bienRepris.valeur} onChange={(e) => setBienRepris({ ...bienRepris, valeur: e.target.value })} />
+                  <ChampNombre regles={MONTANT_POSITIF} value={bienRepris.valeur} onChange={(e) => setBienRepris({ ...bienRepris, valeur: e.target.value })} />
                 </label>
               </div>
               <div className="field-row">
@@ -1003,7 +1004,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                 </label>
                 <label className="field">
                   Durée (années)
-                  <input type="number" min={1} value={bienRepris.duree} onChange={(e) => setBienRepris({ ...bienRepris, duree: e.target.value })} />
+                  <ChampNombre regles={ENTIER_POSITIF} value={bienRepris.duree} onChange={(e) => setBienRepris({ ...bienRepris, duree: e.target.value })} />
                 </label>
               </div>
               {/* LE CUMUL REPRIS (EXP58-Q5), derrière son drapeau : celui de l'ancien tableau, au 31 décembre de la reprise. */}
@@ -1012,8 +1013,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                   <div className="field-row">
                     <label className="field">
                       Amortissements cumulés au {formatDate(dateDuCumulRepris(ouverture))}
-                      <input
-                        type="number" min={0} step="0.01" value={bienRepris.cumulRepris} placeholder="Vide : recalculé"
+                      <ChampNombre
+                        regles={MONTANT_POSITIF} value={bienRepris.cumulRepris} placeholder="Vide : recalculé"
                         onChange={(e) => setBienRepris({ ...bienRepris, cumulRepris: e.target.value })}
                       />
                     </label>
@@ -1252,7 +1253,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               </label>
                               <label className="field">
                                 Valeur
-                                <input type="number" min={0.01} step="0.01" value={edition.bien.valeur} onChange={(e) => setEdition({ ...edition, bien: { ...edition.bien, valeur: e.target.value } })} />
+                                <ChampNombre regles={MONTANT_POSITIF} value={edition.bien.valeur} onChange={(e) => setEdition({ ...edition, bien: { ...edition.bien, valeur: e.target.value } })} />
                               </label>
                             </div>
                             <div className="field-row">
@@ -1266,7 +1267,7 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                               </label>
                               <label className="field">
                                 Durée (années)
-                                <input type="number" min={1} value={edition.bien.duree} onChange={(e) => setEdition({ ...edition, bien: { ...edition.bien, duree: e.target.value } })} />
+                                <ChampNombre regles={ENTIER_POSITIF} value={edition.bien.duree} onChange={(e) => setEdition({ ...edition, bien: { ...edition.bien, duree: e.target.value } })} />
                               </label>
                             </div>
                             {/* LE CUMUL REPRIS (EXP58-Q5), derrière son drapeau : la fiche d'un bien acquis au plus tard le 31
@@ -1276,8 +1277,8 @@ export default function ImmobilisationsTab({ dossierId, assujettiTva, plan, mode
                                 <div className="field-row">
                                   <label className="field">
                                     Amortissements cumulés{ouverture ? ` au ${formatDate(dateDuCumulRepris(ouverture))}` : ' repris'}
-                                    <input
-                                      type="number" min={0} step="0.01" value={edition.bien.cumulRepris} placeholder="Vide : recalculé"
+                                    <ChampNombre
+                                      regles={MONTANT_POSITIF} value={edition.bien.cumulRepris} placeholder="Vide : recalculé"
                                       onChange={(e) => setEdition({ ...edition, bien: { ...edition.bien, cumulRepris: e.target.value } })}
                                     />
                                   </label>

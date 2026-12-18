@@ -1,4 +1,6 @@
 import { saisieDiffere } from '../lib/clavierDesFenetres'
+import ChampNombre from '../components/ChampNombre'
+import { MONTANT_POSITIF, nombreSaisi, refusDesSaisies } from '../lib/saisieDecimale'
 import CarteDeFenetre from '../components/CarteDeFenetre'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../lib/supabase'
@@ -347,8 +349,14 @@ export default function SuperAdminPage() {
   async function enregistrerPlafond(e: FormEvent) {
     e.preventDefault()
     if (!plafondEdit) return
-    const alerte = plafondAlerte.trim() === '' ? null : Number(plafondAlerte)
-    const blocage = plafondBlocage.trim() === '' ? null : Number(plafondBlocage)
+    // Lus par la règle de tout champ de nombre (lib/saisieDecimale.ts) : ce qu'elle refuse se dit, rien ne part.
+    const refusDesSeuils = refusDesSaisies([['Seuil d’alerte', plafondAlerte, MONTANT_POSITIF], ['Seuil de blocage', plafondBlocage, MONTANT_POSITIF]])
+    if (refusDesSeuils) {
+      setPlafondErreur(refusDesSeuils)
+      return
+    }
+    const alerte = nombreSaisi(plafondAlerte, MONTANT_POSITIF)
+    const blocage = nombreSaisi(plafondBlocage, MONTANT_POSITIF)
     if ((alerte != null && (Number.isNaN(alerte) || alerte < 0)) || (blocage != null && (Number.isNaN(blocage) || blocage < 0))) {
       setPlafondErreur('Les seuils doivent être des montants positifs (ou vides pour ne fixer aucun plafond).')
       return
@@ -571,11 +579,11 @@ export default function SuperAdminPage() {
             <form onSubmit={enregistrerPlafond}>
               <div className="field">
                 <label htmlFor="plafond-alerte">Seuil d'alerte (USD)</label>
-                <input id="plafond-alerte" type="number" min="0" step="0.01" placeholder="Aucun" value={plafondAlerte} onChange={(e) => setPlafondAlerte(e.target.value)} />
+                <ChampNombre id="plafond-alerte" regles={MONTANT_POSITIF} placeholder="Aucun" value={plafondAlerte} onChange={(e) => setPlafondAlerte(e.target.value)} />
               </div>
               <div className="field">
                 <label htmlFor="plafond-blocage">Seuil de blocage (USD)</label>
-                <input id="plafond-blocage" type="number" min="0" step="0.01" placeholder="Aucun" value={plafondBlocage} onChange={(e) => setPlafondBlocage(e.target.value)} />
+                <ChampNombre id="plafond-blocage" regles={MONTANT_POSITIF} placeholder="Aucun" value={plafondBlocage} onChange={(e) => setPlafondBlocage(e.target.value)} />
               </div>
               {plafondErreur && <p className="error-text">{plafondErreur}</p>}
               <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', marginTop: 16 }}>

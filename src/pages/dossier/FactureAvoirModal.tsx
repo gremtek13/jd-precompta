@@ -1,4 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
+import { PRIX_POSITIF, PRIX_SIGNE, QUANTITE_POSITIVE, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { avoirQuiPart, calculerLigne, calculerTotaux, creerAvoir, lignesSaisies, refusAvoir } from '../../lib/factures'
@@ -224,7 +226,7 @@ export default function FactureAvoirModal(props: Props) {
       const suivante = { ...l, ...patch }
       // La quantité créditée change, la remise n'a pas été retouchée : la proposition suit, au prorata (RL-Q4 (A)).
       if (patch.quantite !== undefined && suivante.remiseDOrigine !== null && !suivante.remiseTouchee) {
-        const q = parseFloat(patch.quantite) || 0
+        const q = nombreAffichable(patch.quantite, QUANTITE_POSITIVE) ?? 0
         suivante.remise = champDesEuros(remiseAuProrata(suivante.remiseDOrigine.centimes, q, suivante.remiseDOrigine.quantite))
       }
       return suivante
@@ -234,11 +236,18 @@ export default function FactureAvoirModal(props: Props) {
     setLignes((prev) => prev.filter((_, i) => i !== index))
   }
 
+  // Un champ que la règle commune ne lit pas (lib/saisieDecimale.ts) retient l'avoir, sous sa raison : il ne compte ici que
+  // pour zéro, le temps de l'affichage, et l'avoir ne part pas avec lui.
+  const refusDesChampsDesLignes = lignes.map((l, i) => refusDesSaisies([
+    [`Ligne ${i + 1}, quantité`, l.quantite, QUANTITE_POSITIVE], [`Ligne ${i + 1}, prix unitaire HT`, l.prix_unitaire_ht, PRIX_SIGNE],
+    [`Ligne ${i + 1}, taux de TVA`, l.taux_tva, TAUX_SIGNE_AU_DIXIEME],
+    ...(l.remiseDOrigine !== null ? [[`Ligne ${i + 1}, remise reprise`, l.remise, PRIX_POSITIF] as const] : []),
+  ])).find((r) => r !== null) ?? null
   const lignesNumeriques = lignes.map((l) => ({
     designation: l.designation,
-    quantite: parseFloat(l.quantite) || 0,
-    prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0,
-    taux_tva: parseFloat(l.taux_tva) || 0,
+    quantite: nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0,
+    prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0,
+    taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0,
     ...(acompte.etat === 'finale' && l.reprise_facture_id ? { reprise_facture_id: l.reprise_facture_id } : {}),
   }))
   // Une ligne sans désignation ou sans quantité ne part pas — mettre sa quantité à zéro est la façon d'écarter une
@@ -348,7 +357,7 @@ export default function FactureAvoirModal(props: Props) {
     ? (remisesSaisies.map((r) => ('refus' in r ? r.refus : null)).find((r) => r != null)
       ?? montantsOuRien(refusDesRemises(lignesQuiPartent, { avoir: false, chaineDUnDevis: acompte.etat !== 'sans', reprise: repriseDOrigine })))
     : null
-  const refus = refusDeLAvoir ?? refusDeLaRemise ?? jugementMentions?.refusDeLEnregistrement
+  const refus = refusDesChampsDesLignes ?? refusDeLAvoir ?? refusDeLaRemise ?? jugementMentions?.refusDeLEnregistrement
     ?? (retenue != null ? null : jugementMentions?.refusDeLaValidation ?? refusDeLaMention ?? refusDeLaDate ?? jugementSource.refus)
 
   // Verrou en `useRef`, et POSÉ AVANT LE `try` : dans le `try`, le `return` du deuxième clic
@@ -489,7 +498,7 @@ export default function FactureAvoirModal(props: Props) {
                       // Le TTC crédité, net de la remise reprise quand elle part (RL3) ; sans remise, celui d'hier.
                       const n = lignesValides.indexOf(lignesNumeriques[i])
                       const remiseDeLaLigne = n >= 0 ? remisesQuiPartent[n] : SANS_REMISE
-                      const brute = { quantite: parseFloat(l.quantite) || 0, prix_unitaire_ht: parseFloat(l.prix_unitaire_ht) || 0, taux_tva: parseFloat(l.taux_tva) || 0 }
+                      const brute = { quantite: nombreAffichable(l.quantite, QUANTITE_POSITIVE) ?? 0, prix_unitaire_ht: nombreAffichable(l.prix_unitaire_ht, PRIX_SIGNE) ?? 0, taux_tva: nombreAffichable(l.taux_tva, TAUX_SIGNE_AU_DIXIEME) ?? 0 }
                       const c = remiseDeLaLigne.remise_centimes !== null
                         ? montantsEnregistres({ ...brute, ...remiseDeLaLigne }, false)
                         : calculerLigne(brute.quantite, brute.prix_unitaire_ht, brute.taux_tva)
@@ -498,17 +507,17 @@ export default function FactureAvoirModal(props: Props) {
                       return (
                         <tr key={i}>
                           <td data-libelle="Désignation"><input value={l.designation} disabled={figee} onChange={(e) => majLigne(i, { designation: e.target.value })} style={{ minWidth: 160 }} /></td>
-                          <td data-libelle="Qté"><input type="number" step="0.01" min="0" value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
-                          <td data-libelle="PU HT"><input type="number" step="0.01" value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
-                          <td data-libelle="TVA %"><input type="number" step="0.1" value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="Qté"><ChampNombre aria-label={`Quantité, ligne ${i + 1}`} regles={QUANTITE_POSITIVE} value={l.quantite} disabled={figee} onChange={(e) => majLigne(i, { quantite: e.target.value })} style={{ width: 65 }} /></td>
+                          <td data-libelle="PU HT"><ChampNombre aria-label={`Prix unitaire HT, ligne ${i + 1}`} regles={PRIX_SIGNE} value={l.prix_unitaire_ht} disabled={figee} onChange={(e) => majLigne(i, { prix_unitaire_ht: e.target.value })} style={{ width: 85 }} /></td>
+                          <td data-libelle="TVA %"><ChampNombre aria-label={`Taux de TVA, ligne ${i + 1}`} regles={TAUX_SIGNE_AU_DIXIEME} value={l.taux_tva} disabled={figee} onChange={(e) => majLigne(i, { taux_tva: e.target.value })} style={{ width: 65 }} /></td>
                           {/* LA REMISE REPRISE (RL-Q4 (A)) : celle de la facture sur une ligne créditée en entier ; au prorata, montrée et
                               modifiable, en partie. Un seul enfant, comme la désignation. */}
                           {avecRemises && (
                             <td data-libelle="Remise reprise">
                               {l.remiseDOrigine === null ? <span className="muted">—</span> : (
                                 <div style={{ display: 'flex', flexDirection: 'column', gap: 6, flex: '1 1 auto', minWidth: 0 }}>
-                                  <input
-                                    aria-label={`Remise reprise en euros, ligne ${i + 1}`} type="number" step="0.01" min="0" value={l.remise} disabled={figee}
+                                  <ChampNombre
+                                    aria-label={`Remise reprise en euros, ligne ${i + 1}`} regles={PRIX_POSITIF} value={l.remise} disabled={figee}
                                     onChange={(e) => majLigne(i, { remise: e.target.value, remiseTouchee: true })} style={{ width: 85 }}
                                   />
                                   <span className="muted" style={{ fontSize: '0.8rem' }}>

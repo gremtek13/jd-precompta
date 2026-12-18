@@ -372,13 +372,17 @@ describe('VehiculesCard', () => {
     expect(faux.inserts).toHaveLength(0)
   })
 
-  it('enregistre un nombre entier de kilomètres', async () => {
-    // La colonne est entière en base : « 12,5 » y serait refusé, et l'erreur reviendrait à chaque frappe.
+  it('enregistre un nombre entier de kilomètres, « 12 345 » compris, et refuse « 12345,7 » au lieu de le tronquer', async () => {
+    // La colonne est entière en base. Jusqu'au 18/12/2026, la partie entière d'un « 12345,7 » partait sans un mot, et un
+    // « 1.234 » tapé pour 1 234 km en devenait 1 : la saisie se lit maintenant par la règle commune (lib/saisieDecimale.ts).
     faux.vehicules = [vehicule()]
     monter(2025)
     const km = await screen.findByDisplayValue('12000')
-    await act(async () => { fireEvent.change(km, { target: { value: '12345.7' } }) })
+    await act(async () => { fireEvent.change(km, { target: { value: '12345,7' } }) })
+    await act(async () => { fireEvent.blur(km) })
     expect(faux.modifiees).toEqual([])
+    expect(screen.getAllByText(/« 12345,7 » : un nombre entier/).length).toBeGreaterThan(0)
+    await act(async () => { fireEvent.change(km, { target: { value: '12 345' } }) })
     await act(async () => { fireEvent.blur(km) })
     expect(faux.modifiees.at(-1)).toEqual({ km_professionnel: 12345 })
   })

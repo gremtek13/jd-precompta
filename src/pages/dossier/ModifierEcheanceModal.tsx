@@ -1,4 +1,6 @@
 import { typo } from '../../lib/typographie'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_POSITIF, MONTANT_SIGNE } from '../../lib/saisieDecimale'
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
@@ -56,15 +58,15 @@ export default function ModifierEcheanceModal({
           </div>
           <div className="field">
             <label htmlFor="modifier-appele">Montant appelé</label>
-            <input id="modifier-appele" type="number" step="0.01" value={saisie.appele} disabled={figes} onChange={(e) => changer('appele')(e.target.value)} />
+            <ChampNombre id="modifier-appele" regles={MONTANT_SIGNE} value={saisie.appele} disabled={figes} onChange={(e) => changer('appele')(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="modifier-verse">Montant versé</label>
-            <input id="modifier-verse" type="number" step="0.01" value={saisie.verse} disabled={figes} onChange={(e) => changer('verse')(e.target.value)} />
+            <ChampNombre id="modifier-verse" regles={MONTANT_SIGNE} value={saisie.verse} disabled={figes} onChange={(e) => changer('verse')(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="modifier-csg">dont CSG-CRDS</label>
-            <input id="modifier-csg" type="number" step="0.01" value={saisie.csg} disabled={figes} onChange={(e) => changer('csg')(e.target.value)} />
+            <ChampNombre id="modifier-csg" regles={MONTANT_SIGNE} value={saisie.csg} disabled={figes} onChange={(e) => changer('csg')(e.target.value)} />
           </div>
         </div>
         <p className="muted" style={{ marginTop: -8 }}>
@@ -81,7 +83,7 @@ export default function ModifierEcheanceModal({
         {saisie.autresImpots !== undefined && (
           <div className="field">
             <label htmlFor="modifier-autres-impots">dont autres impôts (CFP, CURPS)</label>
-            <input id="modifier-autres-impots" type="number" step="0.01" min="0" value={saisie.autresImpots} disabled={figes}
+            <ChampNombre id="modifier-autres-impots" regles={MONTANT_POSITIF} value={saisie.autresImpots} disabled={figes}
               onChange={(e) => changer('autresImpots')(e.target.value)} />
           </div>
         )}

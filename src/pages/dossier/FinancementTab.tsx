@@ -1,4 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
+import { ENTIER_POSITIF, MONTANT_POSITIF, MONTANT_SIGNE, TAUX_AU_CENTIEME, TAUX_SIGNE_AU_DIXIEME, nombreAffichable, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
 import { useEcrituresLibres } from '../../lib/useEcrituresLibres'
 import { ecrituresLibresPourLesMoteurs, motifDesEcrituresLibres } from '../../lib/ecrituresLibresVue'
@@ -1187,11 +1189,18 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
   }
 
   const lignes = calculerPrevisionnel(
-    anneeReference, parseFloat(caReference) || 0, parseFloat(chargesReference) || 0,
-    parseFloat(tauxCa) || 0, parseFloat(tauxCharges) || 0,
+    anneeReference, nombreAffichable(caReference, MONTANT_SIGNE) ?? 0, nombreAffichable(chargesReference, MONTANT_SIGNE) ?? 0,
+    nombreAffichable(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0, nombreAffichable(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
   )
+  // Ce qui part : un champ que la règle commune ne lit pas ne part pas (il se dit sous lui) ; vide, zéro, comme hier.
+  const champsDuPrevisionnel = [
+    ['CA de référence', caReference, MONTANT_SIGNE], ['Charges de référence', chargesReference, MONTANT_SIGNE],
+    ['Croissance du CA', tauxCa, TAUX_SIGNE_AU_DIXIEME], ['Croissance des charges', tauxCharges, TAUX_SIGNE_AU_DIXIEME],
+  ] as const
 
   async function enregistrer() {
+    const refusDesChamps = refusDesSaisies(champsDuPrevisionnel)
+    if (refusDesChamps) { setErreur(refusDesChamps); return }
     if (enregistrementDuPrevisionnel.current) return
     enregistrementDuPrevisionnel.current = true
     setSaving(true)
@@ -1202,10 +1211,10 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         // depuis (un autre onglet), il n'est pas écrasé : l'onglet le relit et le dit.
         const refus = await enregistrerPrevisionnel(dossierId, {
           annee_reference: anneeReference,
-          ca_reference: parseFloat(caReference) || 0,
-          charges_reference: parseFloat(chargesReference) || 0,
-          taux_croissance_ca: parseFloat(tauxCa) || 0,
-          taux_croissance_charges: parseFloat(tauxCharges) || 0,
+          ca_reference: nombreSaisi(caReference, MONTANT_SIGNE) ?? 0,
+          charges_reference: nombreSaisi(chargesReference, MONTANT_SIGNE) ?? 0,
+          taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+          taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
           note_hypotheses: note.trim() || null,
         }, previsionnel)
         if (refus?.changee) {
@@ -1223,10 +1232,10 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
       const { error } = await supabase.from('previsionnels_bancaires').upsert({
         dossier_id: dossierId,
         annee_reference: anneeReference,
-        ca_reference: parseFloat(caReference) || 0,
-        charges_reference: parseFloat(chargesReference) || 0,
-        taux_croissance_ca: parseFloat(tauxCa) || 0,
-        taux_croissance_charges: parseFloat(tauxCharges) || 0,
+        ca_reference: nombreSaisi(caReference, MONTANT_SIGNE) ?? 0,
+        charges_reference: nombreSaisi(chargesReference, MONTANT_SIGNE) ?? 0,
+        taux_croissance_ca: nombreSaisi(tauxCa, TAUX_SIGNE_AU_DIXIEME) ?? 0,
+        taux_croissance_charges: nombreSaisi(tauxCharges, TAUX_SIGNE_AU_DIXIEME) ?? 0,
         note_hypotheses: note.trim() || null,
         updated_at: new Date().toISOString(),
       }, { onConflict: 'dossier_id' })
@@ -1287,22 +1296,22 @@ function PrevisionnelModal({ dossierId, assujettiTva, modeComptable, previsionne
         <div className="field-row">
           <div className="field">
             <label htmlFor="prev-ca">CA de référence (€)</label>
-            <input id="prev-ca" type="number" step="0.01" value={caReference} onChange={(e) => setCaReference(e.target.value)} />
+            <ChampNombre id="prev-ca" regles={MONTANT_SIGNE} value={caReference} onChange={(e) => setCaReference(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="prev-charges">Charges de référence (€)</label>
-            <input id="prev-charges" type="number" step="0.01" value={chargesReference} onChange={(e) => setChargesReference(e.target.value)} />
+            <ChampNombre id="prev-charges" regles={MONTANT_SIGNE} value={chargesReference} onChange={(e) => setChargesReference(e.target.value)} />
           </div>
         </div>
 
         <div className="field-row">
           <div className="field">
             <label htmlFor="prev-taux-ca">Croissance CA (%/an)</label>
-            <input id="prev-taux-ca" type="number" step="0.1" value={tauxCa} onChange={(e) => setTauxCa(e.target.value)} />
+            <ChampNombre id="prev-taux-ca" regles={TAUX_SIGNE_AU_DIXIEME} value={tauxCa} onChange={(e) => setTauxCa(e.target.value)} />
           </div>
           <div className="field">
             <label htmlFor="prev-taux-charges">Croissance charges (%/an)</label>
-            <input id="prev-taux-charges" type="number" step="0.1" value={tauxCharges} onChange={(e) => setTauxCharges(e.target.value)} />
+            <ChampNombre id="prev-taux-charges" regles={TAUX_SIGNE_AU_DIXIEME} value={tauxCharges} onChange={(e) => setTauxCharges(e.target.value)} />
           </div>
         </div>
 
@@ -1378,7 +1387,15 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
-    if (parseInt(dureeMois, 10) < derniereRapprochee) {
+    // Un champ que la règle commune ne lit pas ne part pas (lib/saisieDecimale.ts) : il se dit, rien ne s'écrit.
+    const refusDesChamps = refusDesSaisies([['Capital emprunté', capital, MONTANT_POSITIF], ['Taux annuel', taux, TAUX_AU_CENTIEME], ['Durée', dureeMois, ENTIER_POSITIF]])
+    if (refusDesChamps) { setErreur(refusDesChamps); return }
+    // Les champs prenaient `required` et `min` : un capital ou une durée nuls ne partent pas, un taux vide non plus.
+    if (!((nombreSaisi(capital, MONTANT_POSITIF) ?? 0) > 0) || !((nombreSaisi(dureeMois, ENTIER_POSITIF) ?? 0) >= 1) || nombreSaisi(taux, TAUX_AU_CENTIEME) === null) {
+      setErreur('Le capital, le taux et la durée sont à renseigner : un capital et une durée supérieurs à zéro.')
+      return
+    }
+    if ((nombreSaisi(dureeMois, ENTIER_POSITIF) as number) < derniereRapprochee) {
       setErreur(`L’échéance n° ${derniereRapprochee} de cet emprunt est rapprochée d’un mouvement du relevé : la durée ne peut pas descendre en dessous de ${derniereRapprochee} mois.`)
       return
     }
@@ -1391,10 +1408,10 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
         dossier_id: dossierId,
         nom: nom.trim(),
         organisme_preteur: organisme.trim() || null,
-        capital_initial: parseFloat(capital),
-        taux_annuel: parseFloat(taux),
+        capital_initial: nombreSaisi(capital, MONTANT_POSITIF) as number,
+        taux_annuel: nombreSaisi(taux, TAUX_AU_CENTIEME) as number,
         date_debut: dateDebut,
-        duree_mois: parseInt(dureeMois, 10),
+        duree_mois: nombreSaisi(dureeMois, ENTIER_POSITIF) as number,
       }
       // Une modification RETIENT L'EMPRUNT TEL QUE LU et lit la ligne rendue (audit du 28/11/2026) : ouverte dans un second
       // onglet, la fiche écrasait, champ par champ, un emprunt modifié depuis ; et une mise à jour que la base n'applique pas
@@ -1449,11 +1466,11 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
           <div className="field-row">
             <div className="field">
               <label htmlFor="emp-capital">Capital initial (€)</label>
-              <input id="emp-capital" type="number" step="0.01" min="0.01" required value={capital} onChange={(e) => setCapital(e.target.value)} />
+              <ChampNombre id="emp-capital" regles={MONTANT_POSITIF} required value={capital} onChange={(e) => setCapital(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="emp-taux">Taux annuel (%)</label>
-              <input id="emp-taux" type="number" step="0.01" min="0" required value={taux} onChange={(e) => setTaux(e.target.value)} />
+              <ChampNombre id="emp-taux" regles={TAUX_AU_CENTIEME} required value={taux} onChange={(e) => setTaux(e.target.value)} />
             </div>
           </div>
           <div className="field-row">
@@ -1463,7 +1480,7 @@ function EmpruntFormModal({ dossierId, emprunt, rapprochements, onClose, onSaved
             </div>
             <div className="field">
               <label htmlFor="emp-duree">Durée (mois)</label>
-              <input id="emp-duree" type="number" step="1" min="1" required value={dureeMois} onChange={(e) => setDureeMois(e.target.value)} />
+              <ChampNombre id="emp-duree" regles={ENTIER_POSITIF} required value={dureeMois} onChange={(e) => setDureeMois(e.target.value)} />
             </div>
           </div>
           <p className="muted" style={{ fontSize: '0.82rem' }}>

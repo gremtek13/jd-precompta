@@ -228,7 +228,7 @@ describe('FactureAvoirModal — ce que la base refuserait se dit avant le clic',
     expect(bouton.disabled).toBe(true)
 
     // 100 € HT à 20 % font 120 € ; 66,67 € HT en font 80 € — exactement ce qui reste.
-    fireEvent.change(screen.getAllByRole('spinbutton')[1], { target: { value: '66.67' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Prix unitaire HT, ligne 1' }), { target: { value: '66.67' } })
     expect(screen.queryByText(/Cet avoir créditerait/)).toBeNull()
     expect(bouton.disabled).toBe(false)
     await act(async () => { bouton.click() })
@@ -244,7 +244,7 @@ describe('FactureAvoirModal — ce que la base refuserait se dit avant le clic',
 
   it('sans ligne créditée, l’avoir est refusé', async () => {
     const bouton = await monter()
-    fireEvent.change(screen.getAllByRole('spinbutton')[0], { target: { value: '0' } })
+    fireEvent.change(screen.getByRole('textbox', { name: 'Quantité, ligne 1' }), { target: { value: '0' } })
     expect(screen.getByText('Au moins une ligne avec une quantité doit rester à créditer.')).toBeTruthy()
     expect(bouton.disabled).toBe(true)
   })

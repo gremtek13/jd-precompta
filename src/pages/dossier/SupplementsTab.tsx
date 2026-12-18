@@ -1,4 +1,6 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
+import { MONTANT_POSITIF, TAUX_AU_CENTIEME, nombreSaisi, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useEffect, useRef, useState, type CSSProperties, type FormEvent } from 'react'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate, formatMoney } from '../../lib/format'
@@ -312,6 +314,8 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
+    const refusDuMontant = refusDesSaisies([['Montant HT prévu', montantHt, MONTANT_POSITIF]])
+    if (refusDuMontant) { setErreur(refusDuMontant); return }
     if (enregistrementSupplementEnCours.current) return
     enregistrementSupplementEnCours.current = true
     setSaving(true)
@@ -321,7 +325,7 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
         dossier_id: dossierId,
         type,
         libelle: libelle.trim(),
-        montant_ht: montantHt.trim() ? parseFloat(montantHt) : null,
+        montant_ht: nombreSaisi(montantHt, MONTANT_POSITIF),
         date_demande: dateDemande,
         notes: notes.trim() || null,
       }
@@ -366,7 +370,7 @@ function SupplementFormModal({ dossierId, supplement, onClose, onSaved }: {
           <div className="field-row">
             <div className="field">
               <label htmlFor="sup-montant">Montant HT prévu (€, facultatif)</label>
-              <input id="sup-montant" type="number" step="0.01" min="0" value={montantHt} onChange={(e) => setMontantHt(e.target.value)} />
+              <ChampNombre id="sup-montant" regles={MONTANT_POSITIF} value={montantHt} onChange={(e) => setMontantHt(e.target.value)} />
             </div>
             <div className="field">
               <label htmlFor="sup-date">Date de la demande</label>
@@ -469,6 +473,8 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
 
   async function enregistrer(e: FormEvent) {
     e.preventDefault()
+    const refusDuTaux = refusDesSaisies([['Taux d’intérêt annuel', taux, TAUX_AU_CENTIEME]])
+    if (refusDuTaux) { setErreur(refusDuTaux); return }
     if (enregistrementCompteEnCours.current) return
     enregistrementCompteEnCours.current = true
     setSaving(true)
@@ -477,7 +483,7 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
       const payload = {
         dossier_id: dossierId,
         nom_associe: nom.trim(),
-        taux_interet_annuel: taux.trim() ? parseFloat(taux) : null,
+        taux_interet_annuel: nombreSaisi(taux, TAUX_AU_CENTIEME),
       }
       // Comme la prestation : la version lue retenue, la ligne écrite lue.
       const { error } = compte
@@ -512,7 +518,7 @@ function CompteFormModal({ dossierId, compte, onClose, onSaved }: {
           </div>
           <div className="field">
             <label htmlFor="cca-taux">Taux d'intérêt annuel (%, facultatif)</label>
-            <input id="cca-taux" type="number" step="0.01" min="0" value={taux} onChange={(e) => setTaux(e.target.value)} />
+            <ChampNombre id="cca-taux" regles={TAUX_AU_CENTIEME} value={taux} onChange={(e) => setTaux(e.target.value)} />
           </div>
           <p className="muted" style={{ fontSize: '0.82rem' }}>
             Indicatif — les intérêts ne sont pas calculés automatiquement (les conventions varient
@@ -556,13 +562,17 @@ function MouvementsModal({ compte, mouvements, motifLecture, onClose, onChanged 
 
   async function ajouter(e: FormEvent) {
     e.preventDefault()
+    const refusDuMontant = refusDesSaisies([['Montant', montant, MONTANT_POSITIF]])
+    if (refusDuMontant) { setErreur(refusDuMontant); return }
+    // Le champ prenait `min="0.01"` : un mouvement de zéro ne part pas.
+    if (!((nombreSaisi(montant, MONTANT_POSITIF) ?? 0) > 0)) { setErreur('Montant : un montant supérieur à zéro.'); return }
     if (ajoutEnCours.current) return
     ajoutEnCours.current = true
     setSaving(true)
     setErreur(null)
     try {
       const { error } = await supabase.from('mouvements_cca').insert({
-        compte_id: compte.id, date, type, montant: parseFloat(montant), libelle: libelle.trim() || null,
+        compte_id: compte.id, date, type, montant: nombreSaisi(montant, MONTANT_POSITIF) as number, libelle: libelle.trim() || null,
       })
       if (error) {
         setErreur(messageDeLEcriture(error, 'le mouvement est peut-être ajouté', 'Le mouvement n’a pas pu être ajouté.'))
@@ -641,7 +651,7 @@ function MouvementsModal({ compte, mouvements, motifLecture, onClose, onChanged 
           </div>
           <div className="field" style={{ flex: '1 1 100px', marginBottom: 0 }}>
             <label htmlFor="mvt-montant">Montant (€)</label>
-            <input id="mvt-montant" type="number" step="0.01" min="0.01" required value={montant} onChange={(e) => setMontant(e.target.value)} />
+            <ChampNombre id="mvt-montant" regles={MONTANT_POSITIF} required value={montant} onChange={(e) => setMontant(e.target.value)} />
           </div>
           <div className="field" style={{ flex: '2 1 160px', marginBottom: 0 }}>
             <label htmlFor="mvt-libelle">Libellé (facultatif)</label>

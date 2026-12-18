@@ -1,3 +1,4 @@
+import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
 import type { DefinitionRoleComptable } from './planComptable'
 
 // LA PART « AUTRES IMPÔTS » D'UNE ÉCHÉANCE DE COTISATION : LA CFP ET LA CURPS EN BS (lot L2, point 6 ; EXP58-Q6 (A) et
@@ -66,11 +67,11 @@ export type PartLue = { ok: true; valeur: number | null } | { ok: false; message
  * est pas une, et l'écriture n'aurait pas de ligne. Jamais arrondie en silence.
  */
 export function lireLaPartAutresImpots(texte: string): PartLue {
-  const t = texte.trim().replace(',', '.')
-  if (t === '') return { ok: true, valeur: null }
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return { ok: false, message: 'La part « autres impôts » n’est pas un montant.' }
-  const n = Number(t)
-  if (!Number.isFinite(n)) return { ok: false, message: 'La part « autres impôts » n’est pas un montant.' }
+  // La lecture du texte est celle de tout champ de nombre (`lib/saisieDecimale.ts`) ; le sens et le centime se jugent ici.
+  const lu = lireLaSaisie(texte, PRIX_SIGNE)
+  if (lu.etat === 'vide') return { ok: true, valeur: null }
+  if (lu.etat === 'refusee') return { ok: false, message: 'La part « autres impôts » n’est pas un montant.' }
+  const n = lu.valeur
   if (n < 0) return { ok: false, message: 'La part « autres impôts » se saisit en positif : son sens est celui de l’échéance.' }
   if (n === 0) return { ok: false, message: 'Une part « autres impôts » de zéro se laisse vide.' }
   if (!auCentime(n)) return { ok: false, message: 'La part « autres impôts » n’est pas au centime.' }

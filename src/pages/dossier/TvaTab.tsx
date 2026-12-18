@@ -1,4 +1,5 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
+import { MONTANT_SIGNE, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
 import { estOuvert } from '../../lib/modulesDuCabinet'
@@ -248,11 +249,10 @@ async function lireDonnees(dossierId: string): Promise<Lu> {
   }
 }
 
-// Un montant saisi, la virgule admise ; nul quand le champ est vide ou illisible.
+// Un montant saisi, lu par la règle de tout champ de nombre (lib/saisieDecimale.ts) ; nul quand le champ est vide ou
+// illisible — et l'illisible retient l'enregistrement sous sa raison (`refusDesChampsTva`), jamais compté pour zéro.
 function montantSaisi(texte: string): number | null {
-  if (texte.trim() === '') return null
-  const lu = Number(texte.replace(/\s/g, '').replace(',', '.'))
-  return Number.isFinite(lu) ? lu : null
+  return nombreAffichable(texte, MONTANT_SIGNE)
 }
 
 // Ce que la déclaration fait payer et ce que le relevé en porte (`suiviDesDeclarations`), en une phrase.
@@ -619,6 +619,10 @@ export default function TvaTab({
             anneesValidees, ventesParLesFactures,
           }),
         }
+  const refusDesChampsTva = refusDesSaisies([
+    ['Crédit reporté', creditTexte, MONTANT_SIGNE], ['Remboursement demandé', remboursementTexte, MONTANT_SIGNE],
+    ...(aLaMain ? [['TVA nette de la période', montantTexte, MONTANT_SIGNE] as const] : []),
+  ])
   const refus = demande === null ? null : refusEnregistrement(demande, {
     assujettiTva, aujourdhui: aujourdHuiAParis(), declarations, ouverture, anneesValidees, ventesFacturees: ecrituresDesVentes,
   })
@@ -637,7 +641,7 @@ export default function TvaTab({
     ?? lectures.categories ?? lectures.ventilations ?? lectures.ouverture
 
   async function enregistrer() {
-    if (ecriture.current || regimeAVerifier || lectureIncomplete || !creditValide || refus || demande === null) return
+    if (ecriture.current || regimeAVerifier || lectureIncomplete || !creditValide || refusDesChampsTva || refus || demande === null) return
     ecriture.current = true
     setEcritureEnCours(true)
     setErreur(null)
@@ -724,7 +728,9 @@ export default function TvaTab({
           ? `Repris de la déclaration ${dePeriode(libellePeriode(precedente.periode_debut, precedente.periode_fin))}, sa ligne 27.`
           : 'Aucune déclaration enregistrée pour la période précédente : si elle reportait un crédit (sa ligne 27), saisissez-le ici.'}
       </p>
-      {!creditValide && <p className="error-text">Le crédit reporté doit être un montant positif ou nul.</p>}
+      {refusDesChampsTva !== null
+        ? <p className="error-text">{refusDesChampsTva}</p>
+        : !creditValide && <p className="error-text">Le crédit reporté doit être un montant positif ou nul.</p>}
     </>
   )
   const champRemboursement = (
@@ -749,7 +755,7 @@ export default function TvaTab({
     <button
       className="btn btn-primary btn-sm"
       onClick={enregistrer}
-      disabled={ecritureEnCours || !!lectureIncomplete || !creditValide || refus !== null || demande === null}
+      disabled={ecritureEnCours || !!lectureIncomplete || !creditValide || refusDesChampsTva !== null || refus !== null || demande === null}
     >
       {ecritureEnCours ? 'Enregistrement…' : libelle}
     </button>

@@ -1,4 +1,6 @@
 import { Fragment, useState, type ReactNode } from 'react'
+import ChampNombre from '../../components/ChampNombre'
+import { ENTIER_POSITIF, MONTANT_POSITIF, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { EntetePanneau } from '../../components/PanneauDroit'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import { AssociationDansLaFiche } from '../../components/AssociationsAssuranceMaladie'
@@ -575,15 +577,19 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
     }
   }
 
-  const lire = (saisie: string) => (saisie.trim() === '' ? Number.NaN : Number(saisie))
+  // Lus par la règle de tout champ de nombre (lib/saisieDecimale.ts) ; ce qu'elle refuse se dit d'abord, sous le nom du champ.
+  const lire = (saisie: string) => nombreAffichable(saisie, MONTANT_POSITIF) ?? Number.NaN
   const decoupage: DecoupageEcheance = deblocage
     ? { echeance: null, interets: 0, assurance: 0 }
-    : { echeance: echeanceSaisie.trim() === '' ? null : Number(echeanceSaisie), interets: lire(interetsSaisis), assurance: lire(assuranceSaisie) }
+    : { echeance: nombreAffichable(echeanceSaisie, ENTIER_POSITIF) ?? (echeanceSaisie.trim() === '' ? null : Number.NaN), interets: lire(interetsSaisis), assurance: lire(assuranceSaisie) }
+  const refusDesChamps = deblocage ? null
+    : refusDesSaisies([['Échéance n°', echeanceSaisie, ENTIER_POSITIF], ['Intérêts', interetsSaisis, MONTANT_POSITIF], ['Assurance', assuranceSaisie, MONTANT_POSITIF]])
   const champVide = !deblocage && (interetsSaisis.trim() === '' || assuranceSaisie.trim() === '')
   const refus = !emprunt
     ? null
     : refusEcheanceEmprunt(ligne)
       ?? (champVide ? 'Saisissez les intérêts et l’assurance — 0 s’il n’y en a pas.' : null)
+      ?? refusDesChamps
       ?? refusDecoupage(ligne, emprunt, decoupage, occupees)
   const reference = !deblocage && decoupage.echeance != null ? echeancier.find((l) => l.numero === decoupage.echeance) ?? null : null
   const total = Math.round(Math.abs(ligne.montant) * 100)
@@ -616,27 +622,27 @@ function FormulaireEmprunt({ ligne, emprunts, lignes, plausible, occupe, verbe, 
           <div className="fiche-mouvement-decoupage">
             <div className="field">
               <label htmlFor={`emprunt-echeance-${ligne.id}`}>Échéance n°</label>
-              <input
+              <ChampNombre
                 id={`emprunt-echeance-${ligne.id}`}
-                type="number" min={1} max={emprunt.duree_mois} step={1}
+                regles={ENTIER_POSITIF}
                 value={echeanceSaisie}
                 onChange={(e) => choisirEcheance(e.target.value)}
               />
             </div>
             <div className="field">
               <label htmlFor={`emprunt-interets-${ligne.id}`}>Intérêts ({plan.interets_emprunt})</label>
-              <input
+              <ChampNombre
                 id={`emprunt-interets-${ligne.id}`}
-                type="number" min={0} step={0.01}
+                regles={MONTANT_POSITIF}
                 value={interetsSaisis}
                 onChange={(e) => setInteretsSaisis(e.target.value)}
               />
             </div>
             <div className="field">
               <label htmlFor={`emprunt-assurance-${ligne.id}`}>Assurance ({plan.assurance_emprunt})</label>
-              <input
+              <ChampNombre
                 id={`emprunt-assurance-${ligne.id}`}
-                type="number" min={0} step={0.01}
+                regles={MONTANT_POSITIF}
                 value={assuranceSaisie}
                 onChange={(e) => setAssuranceSaisie(e.target.value)}
               />

@@ -7181,12 +7181,34 @@ describe('Relecture — import d’un relevé CSV', () => {
     faux.lignes = []
     rendre()
     await deposerPdf([{ texte: '05/03/2025 CB PHARMACIE -12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 2)
-    const montants = screen.getAllByRole('spinbutton')
-    await act(async () => { fireEvent.change(montants[1], { target: { value: '' } }) })
+    await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: 'Ligne 2 : montant' }), { target: { value: '' } }) })
     const bouton = screen.getByRole('button', { name: /Importer 1 ligne/ })
     await act(async () => { bouton.click() })
     expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5]])
     expect(alertes).toEqual([expect.stringContaining('1 ligne importée, 1 à 0,00 € ignorée.')])
+  })
+  // LA SAISIE D'UN NOMBRE (lib/saisieDecimale.ts, 18/12/2026) : un montant corrigé à la française part tel quel ; une saisie
+  // qui se lit de deux façons retient l'import, sous sa raison, et rien ne part à sa place.
+  it('le chemin PDF importe un montant corrigé à la française (« 1 234,56 »), jamais 123456', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposerPdf([{ texte: '05/03/2025 CB PHARMACIE -12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 2)
+    await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: 'Ligne 2 : montant' }), { target: { value: '1 234,56' } }) })
+    await act(async () => { screen.getByRole('button', { name: /Importer 2 lignes/ }).click() })
+    expect(insere().map((l) => [l.libelle, l.montant])).toEqual([['CB PHARMACIE', -12.5], ['VIR CPAM', 1234.56]])
+  })
+  it('le chemin PDF retient l’import sur un montant qui se lit de deux façons (« 1,234.56 »), et le dit', async () => {
+    reinitialiser()
+    faux.lignes = []
+    rendre()
+    await deposerPdf([{ texte: '05/03/2025 CB PHARMACIE -12,50', xFin: 0 }, { texte: '07/03/2025 VIR CPAM 120,00', xFin: 0 }], 2)
+    await act(async () => { fireEvent.change(screen.getByRole('textbox', { name: 'Ligne 2 : montant' }), { target: { value: '1,234.56' } }) })
+    expect(screen.getByText(/Ligne 2, montant : « 1,234\.56 » se lit de deux façons/)).toBeTruthy()
+    const bouton = screen.getByRole('button', { name: /Importer 2 lignes/ }) as HTMLButtonElement
+    expect(bouton.disabled).toBe(true)
+    await act(async () => { bouton.click() })
+    expect(insere()).toEqual([])
   })
   it('le chemin PDF coche « solde » d’office une ligne à trancher, et la nomme', async () => {
     reinitialiser()

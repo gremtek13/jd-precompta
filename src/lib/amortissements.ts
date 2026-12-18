@@ -3,6 +3,7 @@ import type { PlanComptable } from './planComptable'
 import type { SortiesDuRegistre } from './sortieDImmobilisation'
 import { anneeDe, formatDate, jourDe, moisDe } from './format'
 import { montantRetenu } from './montantRetenu'
+import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
 import type { EcritureBrouillon, Immobilisation, NatureImmobilisation, Piece } from './types'
 import { estFigee } from './validationExercice'
 
@@ -449,8 +450,11 @@ export function dotationsEnDefaut(dotations: readonly DotationDuRegistre[], anne
 // La valeur d'un bien telle que le formulaire la donne, en texte : la virgule française vaut le point, et
 // ce qui n'est pas un nombre rend NaN. Une seule lecture pour le refus et pour l'écriture — deux lectures
 // finiraient par ne plus s'accorder, et l'écran écrirait autre chose que ce qu'il a accepté.
+// Lu par la règle de tout champ de nombre (`lib/saisieDecimale.ts` : la virgule ou le point, les espaces des milliers, le
+// « € ») ; vide ou refusé, NaN, que les refus d'ici disent sous leurs mots.
 export function valeurSaisie(texte: string): number {
-  return texte.trim() ? Number(texte.replace(',', '.').trim()) : Number.NaN
+  const lu = lireLaSaisie(texte, PRIX_SIGNE)
+  return lu.etat === 'lu' ? lu.valeur : Number.NaN
 }
 
 // Ce que la base refuserait d'un bien saisi ou modifié, dit avant d'enregistrer — et ce qui, sans être
