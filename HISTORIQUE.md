@@ -60790,3 +60790,23 @@ session), CLOT-VIDE-Q1, COT-DEBUT-Q1, PREMIERE-ANNEE-Q1 et IMPCLI-MOTS-Q1 (A).
   corrigé ; la clé de chaque question porte le compte. Questions posées : OFXV-Q1, REMEDE-Q2, OFXV-Q3.
 - Leçon gardée : `vitest --changed` ne voit pas les scanners qui lisent la source ; la suite entière se joue avant de pousser
   un lot d'agents.
+
+### 18/12/2026 — CINQUIÈME VAGUE : LE BANC DES SAISIES, LE BANC VISUEL, LES QUATRE RÉPONSES RELUES, CLÔTURE SOUS « TOUTES »
+
+Quatre agents, sans migration, réunis en une demande de fusion.
+
+- **Le banc des saisies** (`outils/captures/saisies.mjs`, liste gardée par `src/lib/saisiesDuBanc.test.ts`) : les champs de
+  nombre tapés au clavier dans Chromium, en `fr-FR` puis en `en-US`, la requête partie lue par `window.__requetesDuBanc` du
+  faux Supabase. 84 saisies, 12 passes pré-remplies, 2 témoins ; aucun défaut : « 45,90 » part 45.9 dans les deux langues,
+  « 45.90 » est accepté, « 12 50 » refusé sans requête. Le témoin (un champ de l'ancien type) lit bien 4590 sous l'anglais.
+  Hors de portée : Safari et le clavier tactile d'un iPhone.
+- **Le banc visuel** : le refus sous un champ (`.champ-nombre-refus`), les largeurs de la saisie d'un devis, des visites
+  réparées et celles du 18 décembre ; `debordements.mjs` à 0 aux cinq largeurs, passes du client comprises.
+- **Les quatre réponses relues** (CLOT-VIDE-Q1, COT-DEBUT-Q1, PREMIERE-ANNEE-Q1, IMPCLI-MOTS-Q1) : « Nouveau dossier » ferme
+  à Échap et dit le refus de la base ; l'import des clients ne dit plus « petit-boutiste » ni « U+0000 » ; le point « Début
+  d'activité » et la carte de Cotisations restent sous le module de la tenue (COT-DEBUT-Q2 posée au cabinet).
+- **Clôture sous « Toutes »** : un relecteur disait la carte de CLOT-VIDE-Q1 absente d'un exercice sans rien de classé.
+  Établi par des tests d'écran : l'exercice choisi montre la 2035 à zéro et la phrase ; sous « Toutes », l'année en cours
+  n'était pas parcourue et l'écran disait « Aucune 2035 à préparer ». `exercicesNonClassesSansLeur2035` rend ces exercices,
+  la phrase prend une forme `aucune_2035`, la carte remplace l'état vide ; aucune 2035 inventée, la validation inchangée,
+  un relevé lu en partie sans nombre.
