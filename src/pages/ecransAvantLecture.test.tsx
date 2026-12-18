@@ -888,6 +888,11 @@ const SANS_LECTURE_AU_MONTAGE: Record<string, string> = {
   'pages/dossier/ImportDossierModal.tsx': 'lit et dépose sur le choix d’un dossier de fichiers',
   'pages/dossier/CategoriserTiersModal.tsx': 'reçoit pièces, catégories et règles de PiecesTab ; écrit sur un clic',
   'pages/dossier/FicheMouvement.tsx': 'reçoit le relevé de BanqueTab ; n’ouvre un justificatif que sur un clic',
+  'pages/dossier/RemedeDuReleve.tsx': 'drapeau `REMEDE_DU_RELEVE_PREVU` baissé (REL-BQ1-Q10, pas encore tranchée) : BanqueTab ne le '
+    + 'monte pas, rien ne se lit ; levé, il reçoit de BanqueTab (monté ici), hors de sa relecture, les relevés qui ne tiennent plus, '
+    + 'le relevé et la frontière, lit ce qui cite les mouvements en trop, « Lecture de ce qui cite ces mouvements… » sans aucun '
+    + 'geste tant qu’elle n’est pas revenue, ni sur une lecture partielle ; ne retire qu’au clic confirmé, après une relecture de '
+    + 'ce qui cite le mouvement, puis relit l’onglet (RemedeDuReleve.test.tsx)',
   'components/EnvoyerEmailModal.tsx': 'n’appelle la fonction d’envoi que sur un clic',
   'components/FilCommentaires.tsx': 'reçoit le fil de l’écran qui l’ouvre ; n’écrit qu’à l’envoi',
   'pages/dossier/BilanReleveStatuts.tsx': 'reçoit le relevé des statuts que l’écran qui l’offre a lancé sur un clic (FacturesTab, EncaissementsFactureModal, PlateformeClientModal, montés ici)',

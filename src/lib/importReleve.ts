@@ -6,6 +6,7 @@ import { lireDateDeValeur, type DatesDeValeurDuFichier, type LectureDeLaDateDeVa
 import { formatDate, formatMoney } from './format'
 import { aLaFormeDUnSolde, controlerSolde, lignesATrancherSelonLeGenre, lignesDeSolde, type GenreATrancher } from './soldeReleve'
 import { accorder, accorderLeGroupe, formeDuGroupe, forme } from './pluriel'
+import { REMEDE_DU_RELEVE_PREVU } from './remedeDuReleve'
 
 // L'IMPORT D'UN RELEVÉ BANCAIRE PAR FICHIER, ce qui se décide avant d'écrire : l'interprétation des lignes (opérations,
 // soldes, lignes écartées et leur raison), le dédoublonnage contre le relevé déjà en base, le recouvrement d'une période
@@ -637,7 +638,12 @@ export function phraseDesRecouvrements(liste: readonly Recouvrement[]): string |
     + ` — ${accorder(r.mouvements, 'mouvement')} du ${formatDate(r.du)} au ${formatDate(r.au)}`)
   return `La période de ce relevé recouvre celle d’un relevé déjà importé : ${noms.join(' ; ')}. Si c’est le même relevé sous un `
     + 'autre format (PDF puis CSV, par exemple), ses mouvements entreraient deux fois : le dédoublonnage ne reconnaît que les '
-    + 'mêmes date, libellé et montant, et aucun écran ne retire un mouvement importé.'
+    // REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts) : levé, un mouvement entré deux fois se retire, mais seulement
+    // depuis la carte d'un relevé contrôlé qui ne tient plus. Baissé, la phrase d'hier, à l'octet.
+    + (REMEDE_DU_RELEVE_PREVU
+      ? 'mêmes date, libellé et montant, et un mouvement entré deux fois ne se retire ensuite que depuis la carte d’un relevé contrôlé '
+        + 'qui ne tient plus.'
+      : 'mêmes date, libellé et montant, et aucun écran ne retire un mouvement importé.')
 }
 
 // ── La dernière ligne peut-être tronquée (IMPREL-Q2 (A), 02/12/2026) ─────────────────────────────────────────────────────

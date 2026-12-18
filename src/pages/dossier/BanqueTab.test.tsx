@@ -186,6 +186,12 @@ vi.mock('../../lib/controleDeLOfxParLEnchainement', async (original) => {
   const module = await original<typeof import('../../lib/controleDeLOfxParLEnchainement')>()
   return { ...module, get CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU() { return drapeauDeLOfx.leve } }
 })
+// REL-BQ1-Q10 (A), pas encore tranchée : le drapeau `REMEDE_DU_RELEVE_PREVU` joué de même — baissé par défaut, la carte d'hier.
+const drapeauDuRemede = vi.hoisted(() => ({ leve: false }))
+vi.mock('../../lib/remedeDuReleve', async (original) => {
+  const module = await original<typeof import('../../lib/remedeDuReleve')>()
+  return { ...module, get REMEDE_DU_RELEVE_PREVU() { return drapeauDuRemede.leve } }
+})
 // Le justificatif qu'on ouvre depuis la fiche d'un mouvement : le chemin demandé, sans ouvrir d'onglet.
 const justificatifs = vi.hoisted(() => ({ ouverts: [] as string[] }))
 vi.mock('../../lib/depot', () => ({
@@ -8526,5 +8532,46 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     await act(async () => { bouton.click() })
     await waitFor(() => expect(lot()).toHaveLength(1))
     expect(controles()).toHaveLength(0)
+  })
+})
+
+// REL-BQ1-Q10 (A), pas encore tranchée (lib/remedeDuReleve.ts, RemedeDuReleve.tsx) : dans la carte « Un relevé ne tient plus depuis
+// son import », les mouvements que l'import du relevé n'a pas écrits et leur retrait. Le drapeau dans ses deux états : baissé, la
+// carte d'hier, sans aucun geste. Données FICTIVES : juin 2025, « EDF » entré une seconde fois par un autre fichier.
+describe('REL-BQ1-Q10 — le remède d’un relevé qui ne tient plus', () => {
+  afterEach(() => { drapeauDuRemede.leve = false; drapeauDeLaCouverture.leve = false })
+  const JUIN: ControleReleveBancaire = {
+    id: 'controle-juin', dossier_id: 'dossier-de-test', compte_bancaire_id: 'cb-essai', source_fichier: 'releve-juin.csv', solde_initial: 1000,
+    solde_final: 950, somme_mouvements: -50, ecart: 0, coherent: true, periode_debut: '2025-06-01', periode_fin: '2025-06-30',
+    created_at: '2025-07-02T10:00:00Z', convention_du_solde: 'matin',
+  }
+  const DEUX_FOIS = [
+    ligneDeTest({ id: 'du-releve', montant: -50, libelle: 'PRLV SEPA EDF', source_fichier: 'releve-juin.csv', created_at: '2025-07-02T10:00:00Z' }),
+    ligneDeTest({ id: 'en-trop', montant: -50, libelle: 'EDF', source_fichier: 'export.ofx', created_at: '2025-07-05T09:00:00Z' }),
+  ]
+
+  it('baissé : la carte d’hier, sans les mouvements en trop ni aucun geste', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    faux.controlesReleves = [JUIN]
+    faux.lignes = DEUX_FOIS
+    rendre()
+    const carte = (await screen.findByText('Un relevé ne tient plus depuis son import')).closest('.card') as HTMLElement
+    expect(within(carte).queryByText('Les mouvements que leur import n’a pas écrits')).toBeNull()
+    expect(within(carte).queryByRole('button')).toBeNull()
+  })
+
+  it('levé : le mouvement entré une seconde fois se montre avec son jumeau, et son retrait s’offre', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    drapeauDuRemede.leve = true
+    faux.controlesReleves = [JUIN]
+    faux.lignes = DEUX_FOIS
+    rendre()
+    const carte = (await screen.findByText('Un relevé ne tient plus depuis son import')).closest('.card') as HTMLElement
+    expect(await within(carte).findByRole('button', { name: 'Retirer ce mouvement' })).toBeTruthy()
+    const liste = within(carte).getByRole('list', { name: 'Mouvements en trop du relevé « releve-juin.csv »' })
+    expect(within(liste).getAllByRole('listitem').map((li) => li.textContent?.replace(/[\u00a0\u202f]/g, ' ').split(' : ')[0]))
+      .toEqual(['02/06/2025 — EDF — -50,00 €'])
   })
 })
