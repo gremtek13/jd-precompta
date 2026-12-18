@@ -947,6 +947,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
       postesSansCase, categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
       csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
       vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
+      ventesDeLaVueDEnsemble,
     }
   }, [
     // Les réglages du dossier et le jour.
@@ -965,6 +966,7 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     postesSansCase, categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
     vehiculesNonCalcules, concordances, negatives, entete, validationDe, motifValidation, declarationAvecDesEcrituresLibres,
+    ventesDeLaVueDEnsemble,
   } = calculs
 
   // CE QUE LE FORMULAIRE DE LA CONTRE-PASSATION SAIT DE LA 2035 (REPBASE2-Q1 (A)) : rien avant le retour des lectures ; lue en
@@ -1003,5 +1005,8 @@ export function useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, m
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants, amortissementsVehicules,
     vehiculesNonCalcules, concordances, negatives, entete, validationDe, prealablesDeLExercice, la2035DeLaContrePassation,
     motifDeLa2035,
+    // Les ventes facturées telles que la Vue d'ensemble les lit : Clôture compte, au-dessus de la 2035, les mouvements du relevé
+    // non classés par la règle même du point de la Vue d'ensemble (CLOT-VIDE-Q1 (A)).
+    ventesDeLaVueDEnsemble,
   }
 }

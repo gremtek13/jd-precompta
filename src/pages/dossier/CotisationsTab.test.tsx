@@ -1,7 +1,7 @@
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import CotisationsTab from './CotisationsTab'
-import { formatMoney } from '../../lib/format'
+import { anneeDe, aujourdHuiAParis, formatMoney } from '../../lib/format'
 import { PLAN_DECALE, PLAN_PAR_DEFAUT, PREFIXES_DECALES } from '../../lib/planComptable'
 import { SECONDES_CASES } from '../../lib/cases2035'
 import type { CotisationDeclaree, DocumentDivers, EcritureBrouillon, LigneBancaire, ModeComptable } from '../../lib/types'
@@ -209,6 +209,13 @@ vi.mock('../../lib/extraction', () => ({
   },
   fichierDejaPresent: () => Promise.resolve(false),
   hashFichier: () => Promise.resolve('empreinte-de-test'),
+}))
+
+// La carte des paramètres des cotisations (COT-DEBUT-Q1 (A)) se joue dans ParametresDesCotisationsDeLOnglet.test.tsx ; ici, son
+// montage seul : l'exercice qu'elle reçoit et s'il est validé.
+vi.mock('./ParametresDesCotisationsDeLOnglet', () => ({
+  default: ({ annee, exerciceValide }: { annee: number; exerciceValide: boolean }) =>
+    <p data-testid="parametres-des-cotisations">{`${annee}:${exerciceValide ? 'validé' : 'ouvert'}`}</p>,
 }))
 
 // Typés sans `as` : le compilateur confronte le jeu d'essai à la table.
@@ -1706,5 +1713,19 @@ describe('CotisationsTab — relecture adverse du 12/12/2026', () => {
     await act(async () => { fireEvent.change(choix, { target: { value: 'doc-1' } }) })
     expect(await screen.findByRole('button', { name: 'Détacher' })).toBeTruthy()
     expect(faux.documents[0].attached_to_cotisation_id).toBe('cot-1')
+  })
+})
+
+// COT-DEBUT-Q1 (A) : la carte du début d'activité et de l'ACRE se monte dans l'onglet, même sans 2035 ni échéance.
+describe('CotisationsTab — la carte des paramètres des cotisations', () => {
+  it('montée sans échéance, pour l’année en cours ; puis pour l’exercice choisi, validé ou non', async () => {
+    monter('tresorerie', [2025])
+    expect((await screen.findByTestId('parametres-des-cotisations')).textContent).toBe(`${anneeDe(aujourdHuiAParis())}:ouvert`)
+    cleanup()
+    faux.cotisations = [cotisation({ id: 'cot-25', echeance: '2025-03-05' }), cotisation({ id: 'cot-26', echeance: '2026-03-05' })]
+    monter('tresorerie', [2025])
+    const onglet2025 = await screen.findByRole('tab', { name: '2025' })
+    await act(async () => { onglet2025.click() })
+    expect(screen.getByTestId('parametres-des-cotisations').textContent).toBe('2025:validé')
   })
 })

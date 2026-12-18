@@ -71,6 +71,9 @@ import {
   libelleDeLaRecette, type RecetteDeCaisse } from '../../lib/recettesDeCaisse'
 import { typo } from '../../lib/typographie'
 import { RAISON_DU_PRIX_AU_DELA } from '../../lib/prixDeCessionEncaisse'
+import { mouvementsNonClassesDeLExercice, phraseDesMouvementsNonClasses } from '../../lib/mouvementsNonClassesDeLExercice'
+import type { FiltreDeBanque } from '../../lib/filtreDeBanqueDemande'
+import type { FicheDemandee } from '../../lib/ficheDemandee'
 
 // Palier 5, briques 5 et 6 réunies — postes de la 2035 et clôture brouillon. Regroupe et totalise
 // par poste (recettes, achats, charges sociales, amortissements...) sans jamais calculer d'impôt.
@@ -99,7 +102,8 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
   // Le réglage du dossier (`ventes_par_les_factures`) : basculé, la 2035 compte les frais d'un mouvement d'encaissements
   // tels que la composition de ses ventes facturées les écrit (VF4C3-Q1), et l'onglet lit ces sources. Sans valeur par défaut.
   ventesParLesFactures: boolean
-  onNavigate?: (tab: DossierTab) => void
+  // `filtre` : le filtre de Banque qui montre ce qu'une phrase compte (VUE-Q3 (A), lib/filtreDeBanqueDemande.ts).
+  onNavigate?: (tab: DossierTab, fiche?: FicheDemandee, filtre?: FiltreDeBanque) => void
 }) {
   const {
     modeComptable, estChef, isSuperAdmin, categories, piecesValidees,
@@ -126,7 +130,7 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
     categoriesSansCase, piecesAContresens, incoherences, bkSansNature, doublonsVehicules, carburantsSousBareme,
     csgSansVentilation, amortissementsSansJustificatif, echeancesManquantes, interetsManquants,
     amortissementsVehicules, vehiculesNonCalcules, concordances,
-    negatives, motifDeLa2035,
+    negatives, motifDeLa2035, ventesDeLaVueDEnsemble,
     entete, validationDe } = useClotureDuDossier({ dossierId, assujettiTva, periodiciteTva, modele, ventesParLesFactures, lectures: 'propres' })
   const { ouverts: modulesOuverts } = useModulesOuverts()
   // CE QUE DIT UN PDF, SOUS LE BOUTON QUI L'A DEMANDÉ (relecture adverse du 12/12/2026) : une case non placée, la case AJ ou le
@@ -1470,8 +1474,24 @@ export default function ClotureTab({ dossierId, assujettiTva, statutTva, periodi
               annee, formulaire: entreeAnnexe.formulaire, immobilisations, assujettiTva,
               vehiculesSousLeBareme: totalB === null ? 0 : totalB, sorties: f.sorties })
             : null
+          // LES MOUVEMENTS DU RELEVÉ NON CLASSÉS DE L'EXERCICE (CLOT-VIDE-Q1 (A)) : comptés par la règle du point de la Vue
+          // d'ensemble, au-dessus de la 2035 qui ne les compte pas ; tus sans aucun, « non comptés » sur une lecture partielle,
+          // absents d'un exercice validé.
+          const phraseDesNonClasses = phraseDesMouvementsNonClasses(mouvementsNonClassesDeLExercice({
+            annee, lignes: toutesLesLignes, lectureIncomplete, ventes: ventesDeLaVueDEnsemble, exerciceValide: !ouvert(annee) }), annee)
           return (
             <Fragment key={annee}>
+              {phraseDesNonClasses !== null && (
+                <div className="card" style={{ marginBottom: 12 }} data-testid={`non-classes-${annee}`}>
+                  <p style={{ margin: 0 }}>{typo(phraseDesNonClasses)}</p>
+                  {onNavigate && (
+                    <button className="btn btn-outline btn-sm" style={{ marginTop: 10 }}
+                      onClick={() => { setAnnee(annee); onNavigate('banque', undefined, 'non_rapprochee') }}>
+                      Voir les mouvements non rapprochés
+                    </button>
+                  )}
+                </div>
+              )}
               {validation.valide && !instantane ? (
                 <div className="card" style={{ marginBottom: 20 }}>
                   <strong>Exercice {annee}</strong>

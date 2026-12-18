@@ -115,6 +115,7 @@ import { detailDesExercicesAClore, exercicesAClore, LIBELLE_EXERCICES_A_CLORE } 
 import { anneesQuiNeSeReclamentPlus, exercicesAReclamer, moisManquantsDe, pointsUtiles, type ExerciceAReclamer } from './resteAEnvoyer'
 import type { LectureDesVentesDuReleve } from './mouvementsDesVentes'
 import { detailDesEncaissementsSansMouvement, ventesDeLaChecklist } from './ventesDeLaChecklist'
+import { lignesNonRapprochees as lignesNonRapprocheesDuReleve } from './mouvementsNonClassesDeLExercice'
 import { detailDeLaCaisseDUnRedevable, joursDeRecettesDUnRedevable, LIBELLE_CAISSE_D_UN_REDEVABLE } from './caisseDUnRedevable'
 import {
   achatsAAutoliquider, detailDesAchatsAAutoliquider, LIBELLE_AUTOLIQUIDATION_HORS_DE_FRANCE, libelleDesFichesPartielles,
@@ -441,13 +442,13 @@ export function pointsDuParametrageDUnDossierNeuf(dossierId: string, p: Parametr
   const debutLu = p.parametresDesCotisations !== null && p.parametresDesCotisations.dossierId === dossierId
     && p.parametresDesCotisations.etat === 'lus' ? p.parametresDesCotisations : null
   const points: PointATraiter[] = [
-    // Il se dit dans la carte des paramètres des cotisations, que seul le volet social de Clôture monte, pour un exercice qui a sa
-    // 2035 : le point menait à l'onglet Cotisations, qui ne la porte pas (relecture du dossier neuf, 18/12/2026 ; COT-DEBUT-Q1).
+    // Il se dit dans la carte des paramètres des cotisations, que l'onglet Cotisations monte aussi depuis COT-DEBUT-Q1 (A) (réponse
+    // du cabinet du 18/12/2026), même sans 2035 : le point y mène ; le volet social de Clôture la garde.
     // Le commentaire reste AU-DESSUS de l'objet : deux tests lisent `{ id: '…'` comme texte (revisionCycles.test.ts).
     {
       id: 'debut-d-activite-non-dit',
-      label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait ; il se dit dans Clôture, au volet social, dès qu’un exercice a sa 2035',
-      action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cloture',
+      label: 'Début d’activité non dit — sans lui, l’estimation des cotisations se tait ; il se dit dans l’onglet Cotisations',
+      action: 'Dire le début d’activité', nb: debutLu !== null && debutLu.debutActivite === null ? 1 : 0, cible: 'cotisations',
       severite: 'attention', sansNombre: true,
     },
     {
@@ -832,9 +833,10 @@ export function pointsDeLaChecklist(d: DonneesDeLaChecklist, c: ContexteDeLaChec
   // lecture incomplète, on ne sait pas lesquels le sont : les lignes non rapprochées comptent tout, comme hier.
   const ventes = ventesDeLaChecklist(ventesFacturees, frontiere)
   const mouvementsReserves = ventes.etat === 'lue' ? ventes.reserves : []
-  const idsReserves = new Set(mouvementsReserves.map((m) => m.id))
   const encaissementsSansMouvement = ventes.etat === 'lue' ? ventes.sansMouvement : []
-  const lignesNonRapprochees = lignes.filter((l) => l.statut === 'non_rapprochee' && !idsReserves.has(l.id))
+  // La règle même que Clôture redit au-dessus de la 2035, exercice par exercice (CLOT-VIDE-Q1 (A),
+  // lib/mouvementsNonClassesDeLExercice.ts) : écrite une fois, là-bas.
+  const lignesNonRapprochees = lignesNonRapprocheesDuReleve(lignes, ventes)
   // L'AUTRE MOITIÉ, et celle qui ne se voyait nulle part : un mouvement que le dossier DIT rapproché
   // et qui ne désigne plus rien. Le point ci-dessus ne compte que les `non_rapprochee`, donc il se
   // tait exactement dessus — sur l'écran dont le métier est de dire ce qui manque. Voir
