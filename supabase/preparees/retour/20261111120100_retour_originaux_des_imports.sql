@@ -17,6 +17,13 @@ begin
   if not exists (select 1 from pg_policy p where p.polrelid = 'storage.objects'::regclass and p.polname = 'ventes_depot_d_un_original') then
     raise exception 'La migration originaux_des_imports n''est pas en base : rien à défaire.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.enregistrer_parametres_facturation(uuid, uuid, jsonb)')) is distinct from 'e645b47c0c83de02f854f2a5880ab5e2' then
+    raise exception 'Retour de originaux_des_imports : public.enregistrer_parametres_facturation(uuid, uuid, jsonb) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

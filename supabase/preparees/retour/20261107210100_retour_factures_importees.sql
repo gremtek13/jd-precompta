@@ -20,6 +20,13 @@ begin
      or exists (select 1 from public.imports_factures) then
     raise exception 'Des factures reprises sont en base : ce retour les détruirait. Les retirer d''abord (retirer_import), import par import.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.fixer_source_de_la_vente()')) is distinct from '723530bed75dec9df1bf16f1e9166883' then
+    raise exception 'Retour de factures_importees : public.fixer_source_de_la_vente() n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

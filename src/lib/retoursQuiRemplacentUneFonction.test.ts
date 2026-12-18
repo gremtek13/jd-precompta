@@ -1,0 +1,309 @@
+import { createHash } from 'node:crypto'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { describe, expect, it } from 'vitest'
+import { instructions, type Morceau, morceaux } from '../test/blocsSql'
+import { lireLaGarde, typesDEntree } from '../test/retoursDesPreparees'
+import { fichiersDuSchema } from '../test/schema'
+
+// UN RETOUR QUI REMPLACE UNE FONCTION EN VÉRIFIE LE CORPS (18/12/2026). Le retour d'une migration rend chaque fonction qu'elle
+// a remplacée à son corps d'avant elle (`create or replace`). Une migration d'APRÈS qui a repris la même fonction a changé ce
+// corps en base : joué tel quel, le retour l'écraserait, et la reprise d'après se perdrait en silence — un drapeau levé dont
+// la fonction n'existe plus, une règle de sécurité rendue à hier. Le cas qui l'a révélé : le retour de MCB4
+// (`couverture_du_releve_par_compte`, 11/11/2026), sans garde, rendait `couverture_du_releve` au corps de `banque_du_client`
+// (10/10/2026), par-dessus B6c (297 : la lecture au seul accès « Dossier ») et la n° 55 (326 : la couverture relue,
+// d3e5352f…) ; joué sur une copie de la réplique égale à la production (326), il allait au bout. Deux autres aussi : celui
+// d'A8d2a (`originaux_des_imports`) sur l'adresse de réponse (323), celui de LM3 (`fiche_liee_au_dossier_du_client`) sur la
+// version lue des fiches (320).
+//
+// LA RÈGLE, celle de REPET-Q2 pour les préparées (remplacementsDesPreparees.test.ts), retournée : la garde de tête du retour —
+// sa première instruction, un bloc `do` — nomme l'empreinte md5 du corps (`prosrc`, les retours chariot écartés) que SA
+// migration a posé pour chaque fonction qu'il remplace, hors du texte de ses messages. Tant qu'une migration d'après tient la
+// fonction, la garde se refuse : son retour se joue d'abord, qui rend ce corps (la seconde règle, plus bas, le vérifie), puis
+// celui-ci. Une fonction que la migration a retirée (le retour la recrée par `create or replace`) : la garde se refuse tant
+// qu'elle est en base (`to_regprocedure(…) is not null`). Un `create function` sans `or replace` n'écrase rien (il lève si la
+// fonction est là) : il n'est pas jugé.
+//
+// La migration d'un retour `<version>_retour_<nom>.sql` est `<version>_<nom>.sql`, dans l'export (en production) ou dans
+// supabase/preparees (préparée) ; ce que la base porte aujourd'hui, l'export rejoué dans son ordre (confronté fonction par
+// fonction à une copie de la réplique égale à la production le 18/12/2026 : 536 fonctions, 536 empreintes égales).
+//
+// Le scanner part de TOUS les retours (supabase/preparees/retour) ; une exception porte sa raison et se compte ; un plancher
+// distingue « zéro faute » d'« aveugle » ; des défauts plantés prouvent qu'il voit.
+
+type Fichier = { chemin: string; texte: string }
+const md5 = (texte: string) => createHash('md5').update(texte, 'utf8').digest('hex')
+const RACINE = new URL('../../', import.meta.url).pathname
+const lire = (chemin: string): Fichier => ({ chemin, texte: readFileSync(RACINE + chemin, 'utf8') })
+const sqlDe = (dossier: string): Fichier[] =>
+  readdirSync(RACINE + dossier).filter((n) => n.endsWith('.sql')).sort().map((n) => lire(`${dossier}/${n}`))
+
+// ── Ce qu'un texte fait des fonctions ───────────────────────────────────────────────────────────────────────────────────────
+
+/** Une instruction en texte jusqu'à son premier corps : son code et ses littéraux entre apostrophes, les blancs réduits. */
+function tete(ins: Morceau[]): string {
+  const fin = ins.findIndex((m) => m.genre === 'corps')
+  return ins.slice(0, fin < 0 ? ins.length : fin).map((m) => (m.genre === 'code' ? m.texte : `'${m.texte}'`)).join('').replace(/\s+/g, ' ').trim()
+}
+
+/** La parenthèse fermante qui répond à celle ouverte en `ouvrante`, les apostrophes sautées. */
+function fermante(texte: string, ouvrante: number): number {
+  let profondeur = 0
+  let cite = false
+  for (let i = ouvrante; i < texte.length; i++) {
+    const c = texte[i]
+    if (c === "'") cite = !cite
+    else if (cite) continue
+    else if (c === '(') profondeur++
+    else if (c === ')' && --profondeur === 0) return i
+  }
+  throw new Error(`parenthèse jamais refermée : ${texte.slice(ouvrante, ouvrante + 80)}`)
+}
+
+/** Ce qu'une instruction fait d'une fonction de `public` : la définir (son corps), ou la retirer. */
+type Geste =
+  | { genre: 'definition'; identite: string; empreinte: string; remplace: boolean }
+  | { genre: 'retrait'; identite: string }
+
+const DEFINITION = /^create\s+(or\s+replace\s+)?function\s+(?:("?)(\w+)\2\.)?("?)(\w+)\4\s*\(/i
+const RETRAIT = /^drop\s+function\s+(?:if\s+exists\s+)?([\s\S]*?)(?:\s+(?:cascade|restrict))?$/i
+
+/** Les gestes d'un texte sur les fonctions, dans son ordre ; l'identité comme `to_regprocedure` la rend (`public.f(uuid,integer)`). */
+function gestes(texte: string): Geste[] {
+  const res: Geste[] = []
+  for (const ins of instructions(texte)) {
+    const t = tete(ins)
+    const d = DEFINITION.exec(t)
+    if (d) {
+      if ((d[3] ?? 'public').toLowerCase() !== 'public') continue
+      const ouvrante = d[0].length - 1
+      const identite = `public.${d[5].toLowerCase()}(${typesDEntree(t.slice(ouvrante + 1, fermante(t, ouvrante)))})`
+      const corps = ins.find((m) => m.genre === 'corps')
+      if (!corps) throw new Error(`le corps de ${identite} ne s'ouvre pas par un délimiteur $…$`)
+      // Le corps tel que la base le garde (`prosrc`), les retours chariot écartés comme les gardes les écartent.
+      res.push({ genre: 'definition', identite, empreinte: md5(corps.texte.replace(/\r/g, '')), remplace: !!d[1] })
+      continue
+    }
+    const r = RETRAIT.exec(t)
+    if (!r) continue
+    // Une ou plusieurs fonctions, séparées par des virgules hors des parenthèses.
+    let profondeur = 0
+    let debut = 0
+    for (let i = 0; i <= r[1].length; i++) {
+      const c = r[1][i]
+      if (c === '(') profondeur++
+      else if (c === ')') profondeur--
+      else if (i === r[1].length || (c === ',' && profondeur === 0)) {
+        const une = r[1].slice(debut, i).trim()
+        debut = i + 1
+        const m = /^(?:public\.)?(\w+)\s*\(([\s\S]*)\)$/i.exec(une)
+        if (!m) throw new Error(`retrait de fonction illisible : « ${une} »`)
+        res.push({ genre: 'retrait', identite: `public.${m[1].toLowerCase()}(${typesDEntree(m[2])})` })
+      }
+    }
+  }
+  return res
+}
+
+// ── Ce que la base porte : l'export rejoué ──────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * L'export dans l'ordre où la base l'a reçu : chaque migration, précédée des objets d'hier que `rejouer.py` pose avant elle
+ * (supabase/schema/reprise/objets_d_hier.sql, un bloc par « -- avant <version>_<nom> » : le corps d'hier de
+ * `generate_code_email`, que le socle ne porte plus), puis le socle (sa forme d'aujourd'hui).
+ */
+function exportRejoue(): Fichier[] {
+  const hier = new Map<string, Fichier>()
+  const chemin = 'supabase/schema/reprise/objets_d_hier.sql'
+  if (existsSync(RACINE + chemin)) {
+    const texte = readFileSync(RACINE + chemin, 'utf8')
+    const titres = [...texte.matchAll(/^-- avant (\d{14}_\w+)$/gm)]
+    titres.forEach((t, k) => hier.set(t[1], { chemin: `${chemin}#${t[1]}`, texte: texte.slice(t.index, titres[k + 1]?.index ?? texte.length) }))
+  }
+  return fichiersDuSchema().flatMap((f) => {
+    const avant = hier.get(f.chemin.replace(/^.*\//, '').replace(/\.sql$/, ''))
+    return avant ? [avant, f] : [f]
+  })
+}
+
+/** Les corps que la base porte après `fichiers` (identité → empreinte), une fonction retirée oubliée. */
+function corpsApres(fichiers: Fichier[]): Map<string, string> {
+  const corps = new Map<string, string>()
+  for (const f of fichiers) {
+    for (const g of gestes(f.texte)) {
+      if (g.genre === 'definition') corps.set(g.identite, g.empreinte)
+      else corps.delete(g.identite)
+    }
+  }
+  return corps
+}
+
+// ── La garde de tête d'un retour ────────────────────────────────────────────────────────────────────────────────────────────
+
+/**
+ * Le texte de la garde de tête — la première instruction du retour, un bloc `do` — sans ses commentaires ni le texte de ses
+ * messages (`raise … '…'`) : son code et ses autres littéraux, ceux de ses corps imbriqués compris. Nul sans garde de tête.
+ */
+function texteDeLaGarde(retour: string): string | null {
+  const premiere = instructions(retour)[0] ?? []
+  const code = premiere.filter((m) => m.genre === 'code').map((m) => m.texte).join(' ').trim()
+  const corps = premiere.filter((m) => m.genre === 'corps')
+  if (!/^do(?:\s+language\s+plpgsql)?$/i.test(code) || corps.length !== 1) return null
+  const aplatir = (t: string): string => morceaux(t)
+    .map((m) => (m.genre === 'code' ? m.texte : m.genre === 'litteral' ? `'${m.texte}'` : ` ${aplatir(m.texte)} `)).join('')
+  return aplatir(corps[0].texte).replace(/\braise\s+(?:exception|notice|warning|info|log|debug)?\s*'(?:[^']|'')*'/gi, ' raise ')
+}
+
+// ── Le relevé ───────────────────────────────────────────────────────────────────────────────────────────────────────────────
+
+interface Remplacement {
+  /** `<nom de la migration>:<identité>` */
+  cle: string
+  retour: string
+  identite: string
+  /** Où vit la migration du retour : l'export (en production) ou supabase/preparees ; nulle si elle ne se trouve pas. */
+  aller: 'production' | 'preparee' | null
+  /** Le corps que la migration laisse à la fonction (son empreinte), `retiree` si elle la retire ; nul si elle n'y touche pas. */
+  pose: string | null
+  /** Le corps que la base porte aujourd'hui ; nul si elle n'a pas la fonction. */
+  production: string | null
+  /** Le corps que le retour rend. */
+  rendu: string
+  /** Le corps d'avant la migration : l'export rejoué jusqu'à elle ; pour une préparée, celui d'aujourd'hui. */
+  avant: string | null
+  /** La garde de tête se refuse dès que la base ne porte plus ce que la migration a posé. */
+  verifiee: boolean
+}
+
+function releve(retours: Fichier[], preparees: Fichier[], exporte: Fichier[]): Remplacement[] {
+  const aujourdhui = corpsApres(exporte)
+  return retours.flatMap((r) => {
+    const fichier = r.chemin.replace(/^.*\//, '')
+    const nom = /^\d{14}_retour_(\w+)\.sql$/.exec(fichier)?.[1]
+    if (!nom) throw new Error(`nom de retour illisible : ${fichier}`)
+    const motif = new RegExp(`(?:^|/)\\d{14}_${nom}\\.sql$`)
+    const rang = exporte.findIndex((f) => motif.test(f.chemin))
+    const preparee = preparees.find((f) => motif.test(f.chemin))
+    const migration = rang >= 0 ? exporte[rang] : preparee
+    const gestesDeLAller = migration ? gestes(migration.texte) : []
+    const avantLAller = rang >= 0 ? corpsApres(exporte.slice(0, rang)) : aujourdhui
+    const garde = texteDeLaGarde(r.texte)
+    const marqueurs = garde === null ? new Set<string>() : lireLaGarde(r.texte).marqueurs
+    return gestes(r.texte).flatMap((g) => {
+      if (g.genre !== 'definition' || !g.remplace) return []
+      const derniers = gestesDeLAller.filter((x) => x.identite === g.identite)
+      const dernier = derniers[derniers.length - 1]
+      const pose = dernier === undefined ? null : dernier.genre === 'definition' ? dernier.empreinte : 'retiree'
+      const verifiee = garde !== null && pose !== null && (pose === 'retiree'
+        ? marqueurs.has(g.identite)
+        : /\bprosrc\b/i.test(garde) && new RegExp(`\\b${pose}\\b`).test(garde))
+      return [{
+        cle: `${nom}:${g.identite}`, retour: fichier, identite: g.identite, aller: rang >= 0 ? 'production' : preparee ? 'preparee' : null,
+        pose, production: aujourdhui.get(g.identite) ?? null, rendu: g.empreinte, avant: avantLAller.get(g.identite) ?? null, verifiee,
+      } satisfies Remplacement]
+    })
+  })
+}
+
+const RETOURS = sqlDe('supabase/preparees/retour')
+const PREPAREES = sqlDe('supabase/preparees')
+const EXPORT = exportRejoue()
+
+/** Les retours qui ne rendent pas le corps d'avant leur migration, chacun avec sa raison. */
+const RENDUS_D_UN_AUTRE_CORPS: Record<string, string> = {
+  'facture_internationale:public.enregistrer_facture(uuid,uuid,jsonb,jsonb,boolean)': 'e7a (préparée, « refusee » au tableau du banc) '
+    + 'part du corps d’enregistrer_facture d’acomptes_des_devis (6dc9348c…), repris depuis par A8a, LM1, RL, la 45 et la 44 : sa garde '
+    + 'nomme ce corps d’hier et la migration refuse au collage (REPET-Q1) ; son retour, qui rend ce même corps, se récrit avec elle',
+}
+
+describe('un retour qui remplace une fonction en vérifie le corps : celui que sa migration a posé (18/12/2026)', () => {
+  const liste = releve(RETOURS, PREPAREES, EXPORT)
+
+  it('chaque remplacement : la garde de tête nomme l’empreinte du corps que sa migration a posé — aucune exception', () => {
+    expect(liste.filter((r) => !r.verifiee).map((r) => `${r.cle} (${r.aller ?? 'migration introuvable'})`)).toEqual([])
+  })
+
+  it('chaque retour rend le corps d’avant sa migration — une exception, nommée', () => {
+    const fautes = liste.filter((r) => r.aller !== null && r.rendu !== r.avant).map((r) => r.cle)
+    expect(fautes.sort()).toEqual(Object.keys(RENDUS_D_UN_AUTRE_CORPS).sort())
+    for (const raison of Object.values(RENDUS_D_UN_AUTRE_CORPS)) expect(raison.length).toBeGreaterThan(60)
+  })
+
+  it('le plancher : les retours lus, les remplacements périmés vus, les trois qui écrasaient refusés', () => {
+    // 125 remplacements dans 59 retours le 18/12/2026, dont 39 périmés : une migration d'après a repris la fonction.
+    expect(new Set(liste.map((r) => r.retour)).size).toBeGreaterThanOrEqual(55)
+    expect(liste.length).toBeGreaterThanOrEqual(120)
+    const perimes = liste.filter((r) => r.aller === 'production' && r.pose !== r.production)
+    expect(perimes.length).toBeGreaterThanOrEqual(30)
+    expect(liste.filter((r) => r.aller === 'production' && r.pose === r.production).length).toBeGreaterThanOrEqual(60)
+    // Le cas qui l'a révélé : MCB4, `couverture_du_releve` reprise par B6c (297) puis par la n° 55 (326).
+    const mcb4 = liste.find((r) => r.cle === 'couverture_du_releve_par_compte:public.couverture_du_releve(uuid)')
+    expect(mcb4).toMatchObject({ aller: 'production', pose: '31448c136edc143091570bb674456444', production: 'd3e5352f10209e09bd6a928ddc7118be', verifiee: true })
+    // Les deux autres qui allaient au bout sur la copie de la réplique : périmés, désormais gardés.
+    for (const cle of ['originaux_des_imports:public.enregistrer_parametres_facturation(uuid,uuid,jsonb)',
+      'fiche_liee_au_dossier_du_client:public.enregistrer_contact(uuid,uuid,jsonb)']) {
+      const r = liste.find((x) => x.cle === cle)
+      expect(r, cle).toBeDefined()
+      expect(r!.pose, cle).not.toBe(r!.production)
+      expect(r!.verifiee, cle).toBe(true)
+    }
+    // Le retour de la n° 55 lui-même : à jour, sa garde au corps de production.
+    expect(liste.find((r) => r.cle === 'convention_du_solde_et_couverture_relue:public.couverture_du_releve(uuid)'))
+      .toMatchObject({ pose: 'd3e5352f10209e09bd6a928ddc7118be', production: 'd3e5352f10209e09bd6a928ddc7118be', verifiee: true })
+    // Les préparées aussi : INV3 (`validation_de_l_inventaire`) rend valider_exercice au corps de production (65df5e35…). Ni ici ni
+    // pour la n° 57, `aller` n'est retenu : le jour où la migration s'applique, elle passe dans l'export et le reste tient.
+    expect(liste.find((r) => r.cle === 'validation_de_l_inventaire:public.valider_exercice(uuid,integer,jsonb,jsonb,jsonb)'))
+      .toMatchObject({ rendu: '65df5e35dc5d0d82534a9e22eaaa8429', verifiee: true })
+    // La n° 57 (`verrou_de_la_piece_reglee`, préparée le même jour) : son retour rend le virement groupé au corps de production
+    // (fd756733…), gardé par le corps qui verrouille (321cc58c…).
+    expect(liste.find((r) => r.cle === 'verrou_de_la_piece_reglee:public.regler_pieces_par_mouvement(uuid,jsonb)'))
+      .toMatchObject({ pose: '321cc58c4280cfd53e1e644185e1eb36', rendu: 'fd756733e5a0a65ee90c8a68ede0ca49',
+        avant: 'fd756733e5a0a65ee90c8a68ede0ca49', verifiee: true })
+    // Le corps d'hier de `generate_code_email` (objets_d_hier) : le retour de CODEMAIL le rend.
+    expect(liste.find((r) => r.cle === 'adresse_de_collecte_sans_accents:public.generate_code_email()'))
+      .toMatchObject({ rendu: '990ac43ef6ed06d4516fcb67eecc512d', avant: '990ac43ef6ed06d4516fcb67eecc512d', verifiee: true })
+    // Une signature surchargée se lit à part : les trois formes de changer_droits_acces de B1.
+    expect(liste.filter((r) => r.retour.endsWith('_retour_trois_cases_de_l_acces.sql') && r.identite.startsWith('public.changer_droits_acces(')))
+      .toHaveLength(3)
+  })
+
+  it('le scanner voit un défaut planté : sans garde, l’empreinte en commentaire, dans un message, d’hier ou d’aujourd’hui', () => {
+    const exporte: Fichier[] = [
+      { chemin: 'supabase/schema/20260101000000_f.sql', texte: 'create function public.f(p uuid) returns int language sql as $$ select 1 $$;' },
+      { chemin: 'supabase/schema/20260102000000_pose.sql', texte: 'create or replace function public.f(p uuid) returns int language sql as $$ select 2 $$;' },
+      { chemin: 'supabase/schema/20260103000000_apres.sql', texte: 'create or replace function public.f(p uuid) returns int language sql as $$ select 3 $$;' },
+    ]
+    const pose = md5(' select 2 ')
+    const apres = md5(' select 3 ')
+    const corps = 'create or replace function public.f(p uuid) returns int language sql as $$ select 1 $$;'
+    const retour = (texte: string): Fichier => ({ chemin: 'supabase/preparees/retour/20260102000100_retour_pose.sql', texte })
+    const verdict = (texte: string) => releve([retour(texte)], [], exporte)[0]
+    const si = (empreinte: string) =>
+      `do $garde$\nbegin\n  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p where p.oid = to_regprocedure('public.f(uuid)'))\n`
+      + `     is distinct from '${empreinte}' then raise exception 'non'; end if;\nend\n$garde$;\n`
+    // Le retour juste : la garde au corps que la migration a posé ; périmé, puisqu'une migration d'après l'a repris.
+    expect(verdict(si(pose) + corps)).toMatchObject({ verifiee: true, pose, production: apres, rendu: md5(' select 1 '), avant: md5(' select 1 ') })
+    expect(verdict(corps).verifiee).toBe(false)
+    expect(verdict(`do $garde$ begin perform 1; end $garde$;\n${corps}`).verifiee).toBe(false)
+    expect(verdict(`do $garde$ begin\n  -- '${pose}' prosrc\n  perform 1; end $garde$;\n${corps}`).verifiee).toBe(false)
+    expect(verdict(`do $garde$ begin perform p.prosrc from pg_proc p; raise exception 'attendu ${pose}'; end $garde$;\n${corps}`).verifiee).toBe(false)
+    // L'empreinte du corps d'aujourd'hui : la garde passerait, et le retour écraserait la reprise d'après.
+    expect(verdict(si(apres) + corps).verifiee).toBe(false)
+    // La garde après le remplacement ne garde rien : le corps est déjà écrasé quand elle se refuse.
+    expect(verdict(corps + '\n' + si(pose)).verifiee).toBe(false)
+    // Une surcharge : l'empreinte d'une autre signature ne vaut pas pour celle-ci.
+    const surcharge = [...exporte, { chemin: 'supabase/schema/20260102000001_pose.sql', texte: 'create function public.f(p uuid, q int) returns int language sql as $$ select 9 $$;' }]
+    const autre = `create or replace function public.f(p uuid, q integer) returns int language sql as $$ select 8 $$;\n`
+    expect(releve([retour(si(pose) + autre)], [], surcharge)[0]).toMatchObject({ identite: 'public.f(uuid,integer)', verifiee: false })
+    // Un `create function` sans `or replace` lève si la fonction est là : il n'est pas jugé.
+    expect(releve([retour(corps.replace('or replace ', ''))], [], exporte)).toEqual([])
+    // Une fonction que la migration retire : la garde se refuse tant qu'elle est en base.
+    const retrait = [...exporte, { chemin: 'supabase/schema/20260104000000_retrait.sql', texte: 'drop function public.f(uuid);' }]
+    const recree = (g: string) => releve([{ chemin: 'supabase/preparees/retour/20260104000100_retour_retrait.sql', texte: g + corps }], [], retrait)[0]
+    expect(recree(`do $garde$ begin if to_regprocedure('public.f(uuid)') is not null then raise exception 'là'; end if; end $garde$;\n`))
+      .toMatchObject({ pose: 'retiree', verifiee: true })
+    expect(recree(`do $garde$ begin if to_regprocedure('public.f(uuid)') is null then raise exception 'là'; end if; end $garde$;\n`).verifiee).toBe(false)
+    // Une migration introuvable : rien ne dit ce qu'elle a posé.
+    expect(releve([{ chemin: 'supabase/preparees/retour/20260105000100_retour_inconnue.sql', texte: si(pose) + corps }], [], exporte)[0])
+      .toMatchObject({ aller: null, pose: null, verifiee: false })
+  })
+})

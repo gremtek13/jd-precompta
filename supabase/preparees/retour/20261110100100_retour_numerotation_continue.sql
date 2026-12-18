@@ -25,6 +25,21 @@ begin
                          and substr(f.numero, 2, 4) = extract(year from f.date_emission)::integer::text)) then
     raise exception 'Une facture validée porte un numéro hors de la forme d''hier (la série du mandataire, ou un modèle posé) : la contrainte d''hier la refuserait. Ce retour ne se colle plus.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.attribuer_numero_facture(uuid, integer, text)')) is distinct from 'd3e8c1880dc11d42e24dbc2c0d3a7c09' then
+    raise exception 'Retour de numerotation_continue : public.attribuer_numero_facture(uuid, integer, text) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.prochain_numero_facture(uuid, integer, text)')) is distinct from 'e8807fd4fe787bda07f3fdbc34096041' then
+    raise exception 'Retour de numerotation_continue : public.prochain_numero_facture(uuid, integer, text) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.garder_factures_reprises()')) is distinct from '0279817aa28a725d82f2661a5d0150ab' then
+    raise exception 'Retour de numerotation_continue : public.garder_factures_reprises() n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

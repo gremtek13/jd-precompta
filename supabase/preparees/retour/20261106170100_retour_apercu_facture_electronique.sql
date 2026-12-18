@@ -9,6 +9,13 @@ begin
        where p.oid = to_regprocedure('public.etat_facture_electronique(uuid)')) then
     raise exception 'La migration apercu_facture_electronique n''est pas en base : rien à défaire.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.etat_facture_electronique(uuid)')) is distinct from '0954801b4e62e33a974e02730768e343' then
+    raise exception 'Retour de apercu_facture_electronique : public.etat_facture_electronique(uuid) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
 end
 $garde$;
 

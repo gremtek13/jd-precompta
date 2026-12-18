@@ -17,6 +17,17 @@ begin
                   where table_schema = 'public' and table_name = 'cabinets' and column_name = 'dossier_du_cabinet') then
     raise exception 'La migration dossier_du_cabinet n''est pas en base : rien à défaire.';
   end if;
+  -- Le corps que la migration a posé pour chaque fonction que ce retour remplace, à son empreinte (les retours chariot
+  -- écartés) : une migration d'après qui en a repris une verrait sa reprise écrasée par le corps d'hier. Ce retour se refuse
+  -- alors ; le retour de la migration d'après se joue d'abord, qui rend ce corps (retoursQuiRemplacentUneFonction.test.ts).
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.numerotation_suivante(uuid, integer, text)')) is distinct from '5e32aa9fa4efa338d5feea57ddbcaf55' then
+    raise exception 'Retour de dossier_du_cabinet : public.numerotation_suivante(uuid, integer, text) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
+  if (select md5(replace(p.prosrc, chr(13), '')) from pg_proc p
+       where p.oid = to_regprocedure('public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean)')) is distinct from 'a5e2f40e4fe36453bd39aa46baa91f07' then
+    raise exception 'Retour de dossier_du_cabinet : public.enregistrer_facture(uuid, uuid, jsonb, jsonb, boolean) n''a plus le corps que la migration a posé — une migration d''après l''a reprise, et ce retour l''écraserait. Rien n''est défait : jouer d''abord le retour de cette migration.';
+  end if;
   for v_nom in select c.nom || ' : ' || d.nom from public.cabinets c join public.dossiers d on d.id = c.dossier_du_cabinet
   loop
     raise notice 'Désignation perdue — %', v_nom;
