@@ -81,12 +81,15 @@ describe('lireMontantSaisi et montantPourSaisie', () => {
     expect(lireMontantSaisi('1\u202f200,50\u00a0€')).toBe(1200.5)
     expect(lireMontantSaisi('600')).toBe(600)
     expect(lireMontantSaisi('12.345')).toBe(12.345)
+    expect(lireMontantSaisi('1 234,56')).toBe(1234.56)
+    // La règle commune des nombres saisis : une virgule en tête se lit.
+    expect(lireMontantSaisi(',5')).toBe(0.5)
   })
 
   it('rend null pour un champ vide, NaN pour ce qui ne se lit pas', () => {
     expect(lireMontantSaisi('')).toBeNull()
     expect(lireMontantSaisi('   ')).toBeNull()
-    for (const t of ['abc', '1.200,50', '-5', '1,2,3', ',5']) expect(lireMontantSaisi(t), t).toBeNaN()
+    for (const t of ['abc', '1.200,50', '-5', '1,2,3', '12 50']) expect(lireMontantSaisi(t), t).toBeNaN()
   })
 
   it('écrit des centimes pour un champ, et se relit', () => {

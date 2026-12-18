@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { supabase } from '../../lib/supabase'
 import { aujourdHuiAParis, formatDate } from '../../lib/format'
 import { messageErreur } from '../../lib/messageErreur'
 // Les refus du module redisent ceux de la base, ses montants à sa manière (« 1234,50 € ») : à l'écran, au format de l'application.
 import { montantsAuFormatDeLApplication } from '../../lib/montantsDesRefus'
 import { texteOcrExploitable } from '../../lib/texteOcr'
-import { lireMontantSaisi, montantPourSaisie } from '../../lib/encaissementsAffichage'
+import { lireMontantSaisi, montantPourSaisie, REGLES_D_UNE_BASE_EN_DEVISE } from '../../lib/encaissementsAffichage'
 import { DEBUT_EREPORTING_PME } from '../../lib/periodesEreporting'
 import {
   CODES_TVA_HORS_DE_FRANCE, NATURES_ACHAT, PAYS_ISO_3166, TYPES_DE_PIECE_DECRITS, argumentsDeLaFiche, argumentsDuRetrait,
@@ -774,7 +775,7 @@ export default function FicheHorsDeFrance({ dossierId, piece, pieceModifiee, don
                 </div>
                 <div className="field">
                   <label htmlFor={`hdf-base-${rang}`}>Base ({piece.devise})</label>
-                  <input id={`hdf-base-${rang}`} inputMode="decimal" value={l.base} onChange={(e) => changerLigne(rang, { base: e.target.value })} />
+                  <ChampNombre id={`hdf-base-${rang}`} regles={REGLES_D_UNE_BASE_EN_DEVISE} value={l.base} onChange={(e) => changerLigne(rang, { base: e.target.value })} />
                 </div>
               </div>
               {l.code !== '' && l.code !== 'Z' && (
