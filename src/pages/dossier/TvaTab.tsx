@@ -1,4 +1,5 @@
 import { useBanquesDuDossier } from '../../lib/useBanquesDuDossier'
+import ChampNombre from '../../components/ChampNombre'
 import { MONTANT_SIGNE, nombreAffichable, refusDesSaisies } from '../../lib/saisieDecimale'
 import { useModulesOuverts } from '../../context/ModulesOuverts'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -716,9 +717,9 @@ export default function TvaTab({
   const champCredit = (
     <div className="field">
       <label htmlFor="tva-credit">Crédit reporté de la déclaration précédente (ligne 22)</label>
-      <input
+      <ChampNombre
         id="tva-credit"
-        inputMode="numeric"
+        regles={MONTANT_SIGNE}
         value={creditTexte}
         onChange={(e) => setSaisieCredit((s) => ({ ...s, [periode.debut]: e.target.value }))}
         style={{ width: 140 }}
@@ -740,9 +741,9 @@ export default function TvaTab({
   const champRemboursement = (
     <div className="field">
       <label htmlFor="tva-remboursement">Remboursement demandé (ligne 26)</label>
-      <input
+      <ChampNombre
         id="tva-remboursement"
-        inputMode="numeric"
+        regles={MONTANT_SIGNE}
         value={remboursementTexte}
         onChange={(e) => setSaisieRemboursement((s) => ({ ...s, [periode.debut]: e.target.value }))}
         style={{ width: 140 }}
@@ -950,9 +951,9 @@ export default function TvaTab({
             <div className="field-row aligne-bas" style={{ marginTop: 16 }}>
               <div className="field">
                 <label htmlFor="tva-montant">TVA nette de la période (ligne 16 moins lignes 19 à 21)</label>
-                <input
+                <ChampNombre
                   id="tva-montant"
-                  inputMode="decimal"
+                  regles={MONTANT_SIGNE}
                   value={montantTexte}
                   onChange={(e) => setSaisieMontant((s) => ({ ...s, [periode.debut]: e.target.value }))}
                   style={{ width: 140 }}
