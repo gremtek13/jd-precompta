@@ -16,7 +16,10 @@ import type { LectureComplete } from './lectureComplete'
 //     solde, cohérent (le contrôle de l'import : solde d'ouverture + mouvements = solde final). Un relevé ainsi contrôlé porte
 //     TOUS les mouvements de sa période ; un mois hors de ces périodes peut en manquer sans un mot, et il se dit « non
 //     couvert », jamais 0. Un mois couvert du 1er à un jour J seulement (le mois en cours, un relevé coupé) se compte jusqu'à
-//     J, et le dit. Un mois qui n'a pas commencé est « à venir ». Le drapeau `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1 (A),
+//     J, et le dit. Un mois qui n'a pas commencé est « à venir ». Le mois civil EN COURS (celui du jour de Paris que l'écran
+//     passe, jamais lu ici) qu'aucun relevé contrôlé ne couvre encore est « en cours », pas « non couvert » : son relevé ne peut
+//     pas encore exister, et rien ne le réclame (parcours du praticien, 18/12/2026). Il ne se compte pas plus pour autant — ni
+//     dans les totaux, ni dans la comparaison : aucun chiffre ne change. Le drapeau `COUVERTURE_RELUE_PREVUE` levé (REL-BQ1 (A),
 //     lib/couvertureRelue.ts), seul couvre un relevé dont le contrôle TIENT ENCORE à la lecture : les mouvements de son compte
 //     font toujours, sur sa période, la somme mesurée à l'import ; une somme, un solde ou un montant non lu rend l'analyse muette.
 //  3. LA COMPARAISON se fait du 1er janvier au dernier jour couvert SANS INTERRUPTION depuis le 1er janvier (le cumul à date),
@@ -62,6 +65,7 @@ export type EtatDuMois =
   | ({ mois: string; etat: 'couvert' } & Totaux)
   | ({ mois: string; etat: 'en_partie'; jusquAu: string } & Totaux)
   | { mois: string; etat: 'non_couvert' }
+  | { mois: string; etat: 'en_cours' }
   | { mois: string; etat: 'a_venir' }
   | { mois: string; etat: 'hors_du_compte'; raison: HorsDuCompte }
 
@@ -253,7 +257,8 @@ function etatDuMois(source: Extract<SourceDUnCompte, { etat: 'lue' }>, mois: str
   if (fin === null) {
     const hors = horsDuCompte(source.vie, mois)
     if (hors !== null) return { mois, etat: 'hors_du_compte', raison: hors }
-    return premier > aujourdHui ? { mois, etat: 'a_venir' } : { mois, etat: 'non_couvert' }
+    if (premier > aujourdHui) return { mois, etat: 'a_venir' }
+    return mois === aujourdHui.slice(0, 7) ? { mois, etat: 'en_cours' } : { mois, etat: 'non_couvert' }
   }
   const dernier = dernierJourDuMois(mois)
   if (fin >= dernier) return { mois, etat: 'couvert', ...totaux(source.mouvements, premier, dernier) }
@@ -313,6 +318,7 @@ export type PointDeLaCourbe =
   | { mois: string; etat: 'couvert'; valeur: number }
   | { mois: string; etat: 'en_partie'; valeur: number; jusquAu: string }
   | { mois: string; etat: 'non_couvert' }
+  | { mois: string; etat: 'en_cours' }
   | { mois: string; etat: 'a_venir' }
   | { mois: string; etat: 'hors_du_compte'; raison: HorsDuCompte }
 
@@ -334,6 +340,7 @@ function courbeDUneAnnee(a: AnneeDeMaBanque, mesure: MesureDesCourbes): CourbeDU
       case 'couvert': return { mois: m.mois, etat: 'couvert', valeur: m[mesure] }
       case 'en_partie': return { mois: m.mois, etat: 'en_partie', valeur: m[mesure], jusquAu: m.jusquAu }
       case 'non_couvert': return { mois: m.mois, etat: 'non_couvert' }
+      case 'en_cours': return { mois: m.mois, etat: 'en_cours' }
       case 'a_venir': return { mois: m.mois, etat: 'a_venir' }
       case 'hors_du_compte': return { mois: m.mois, etat: 'hors_du_compte', raison: m.raison }
     }
@@ -416,6 +423,7 @@ export const LEGENDE_DU_MOIS_EN_PARTIE = 'point creux : mois couvert en partie, 
 export const LEGENDE_DU_TROU = 'courbe coupée : mois non couvert'
 export const NON_COUVERT = 'non couvert'
 export const A_VENIR = 'à venir'
+export const EN_COURS = 'en cours'
 export const AVANT_L_OUVERTURE = 'compte pas encore ouvert'
 export const APRES_LA_CLOTURE = 'compte clos'
 
@@ -425,12 +433,13 @@ export function comparaisonSansDebut(annee: number): string {
 export function comparaisonSansAnneeDAvant(annee: number, jusquAu: string): string {
   return `Pas de comparaison avec ${annee} : ton relevé n’y est pas couvert sans interruption du 01/01/${annee} au ${formatDate(jusquAu)}.`
 }
-/** « couvert », « jusqu'au 10/11/2026 », « non couvert », « à venir ». */
+/** « couvert », « jusqu'au 10/11/2026 », « non couvert », « en cours », « à venir ». */
 export function libelleDeLaCouverture(m: EtatDuMois): string {
   switch (m.etat) {
     case 'couvert': return 'couvert'
     case 'en_partie': return `jusqu’au ${formatDate(m.jusquAu)}`
     case 'non_couvert': return NON_COUVERT
+    case 'en_cours': return EN_COURS
     case 'a_venir': return A_VENIR
     case 'hors_du_compte': return m.raison === 'avant_ouverture' ? AVANT_L_OUVERTURE : APRES_LA_CLOTURE
   }
@@ -451,6 +460,9 @@ export function motsDeLAnnee(a: AnneeDeMaBanque): string {
   if (avant.length > 0 && a.vie.ouvert_le !== null) morceaux.push(`Avant l’ouverture du compte, le ${formatDate(a.vie.ouvert_le)} : ${avant.join(', ')}.`)
   const apres = hors('apres_cloture')
   if (apres.length > 0 && a.vie.clos_le !== null) morceaux.push(`Après sa clôture, le ${formatDate(a.vie.clos_le)} : ${apres.join(', ')}.`)
+  // Le mois en cours se nomme sans rien réclamer : son relevé ne peut pas encore exister.
+  const enCours = nommer('en_cours')
+  if (enCours.length > 0) morceaux.push(`En cours : ${enCours.join(', ')}.`)
   const venir = nommer('a_venir')
   if (venir.length > 0) morceaux.push(`À venir : ${venir.join(', ')}.`)
   return morceaux.join(' ')

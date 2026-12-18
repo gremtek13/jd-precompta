@@ -154,6 +154,10 @@ await etape('ma-banque', async () => {
   await page.locator('.sidebar nav a:visible', { hasText: 'Banque' }).tap()
   await page.getByRole('heading', { name: 'Ma banque' }).waitFor({ timeout: 10000 })
   await page.getByRole('heading', { name: 'Mon année' }).scrollIntoViewIfNeeded()
+  // Le mois civil en cours ne se dit jamais « non couvert » : son relevé ne peut pas encore exister (18/12/2026).
+  const annee = await page.locator('section', { has: page.getByRole('heading', { name: 'Mon année' }) }).first().innerText()
+  const moisEnCours = new Intl.DateTimeFormat('fr-FR', { timeZone: 'Europe/Paris', month: 'long', year: 'numeric' }).format(new Date())
+  if (new RegExp(`Non couverts? : [^.]*${moisEnCours}`).test(annee)) throw new Error(`« Mon année » réclame le relevé de ${moisEnCours}, le mois en cours`)
 })
 await etape('paiements-de-l-assurance-maladie', async () => {
   await page.getByRole('button', { name: 'Assurance maladie : importer tes paiements' }).tap()

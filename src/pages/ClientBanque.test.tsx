@@ -789,6 +789,10 @@ describe('« Mon année »', () => {
     // Septembre porte des mouvements, mais son seul relevé est incohérent : non couvert, aucun montant.
     expect(moisDuTableau('septembre 2026')).toBe('septembre 2026———non couvert')
     expect(moisDuTableau('décembre 2026')).toBe('décembre 2026———à venir')
+    // Le mois civil en cours (parcours du praticien, 18/12/2026) : « en cours », sans chiffre, et rien ne réclame son relevé.
+    expect(moisDuTableau('novembre 2026')).toBe('novembre 2026———en cours')
+    expect(enTexte(section())).toContain('En cours : novembre 2026.')
+    expect(enTexte(section())).not.toMatch(/Non couverts? : [^.]*novembre/)
     expect(enTexte(within(section()).getByTestId('totaux-de-l-annee')))
       .toBe('Sur les mois couverts de 2026 : entrées 1 850,40 €, sorties 84,20 €, différence 1 766,20 €.')
     expect(enTexte(within(section()).getByTestId('comparaison-de-l-annee')))
