@@ -72,7 +72,11 @@ export default function ClientCaisse() {
   const [annee, setAnnee] = useState(anneeEnCours)
   const [mois, setMois] = useState<number | null>(null)
   const [lecture, setLecture] = useState<LectureDeLaCaisseDuClient | null>(null)
-  const [formulaire, setFormulaire] = useState<FormulaireDuClient>(FORMULAIRE_VIDE)
+  // Le jour de la saisie, proposé à aujourd'hui (jour de Paris) sur le mois en cours (parcours du praticien, 18/12/2026) : le
+  // praticien saisit d'abord la recette du jour, et retapait la date à chaque fois. Un autre mois ne propose rien.
+  const jourPropose = (a: number, m: number | null) =>
+    (a === anneeEnCours && (m ?? Number(aujourdhui.slice(5, 7))) === Number(aujourdhui.slice(5, 7)) ? aujourdhui : '')
+  const [formulaire, setFormulaire] = useState<FormulaireDuClient>(() => ({ ...FORMULAIRE_VIDE, date: jourPropose(annee, null) }))
   // L'opération que la saisie corrige : la version qu'elle remplace, retenue avec elle.
   const [remplace, setRemplace] = useState<string | null>(null)
   const [message, setMessage] = useState<Message | null>(null)
@@ -88,6 +92,9 @@ export default function ClientCaisse() {
   // refus) tombait sous la barre du haut — le praticien ne voyait que le montant vidé. Le geste fini (relecture comprise, le
   // tableau ayant repris sa hauteur), le message se ramène à la vue ; `?.` : jsdom ne connaît pas `scrollIntoView`.
   const issueALaVue = useRef<HTMLParagraphElement>(null)
+  // Au téléphone, le formulaire du jour tombe sous le tableau du mois, des écrans plus bas : un bouton au-dessus du tableau y
+  // mène et donne la main au montant (le jour est déjà proposé). Sur ordinateur, il ne s'affiche pas (`.caisse-acces-saisie`).
+  const formulaireDuJour = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (message !== null && !enCours) issueALaVue.current?.scrollIntoView?.({ block: 'nearest' })
   }, [message, enCours])
@@ -291,7 +298,7 @@ export default function ClientCaisse() {
     return Array.from({ length: anneeEnCours - premiere + 1 }, (_, i) => anneeEnCours - i)
   })()
   const changerDAnnee = (a: number) => {
-    setAnnee(a); setMois(null); setRemplace(null); setFormulaire(FORMULAIRE_VIDE); setLignesDuMois(MOIS_VIDE())
+    setAnnee(a); setMois(null); setRemplace(null); setFormulaire({ ...FORMULAIRE_VIDE, date: jourPropose(a, null) }); setLignesDuMois(MOIS_VIDE())
     setMessage(null)
   }
   // CLI6-Q1 (B) : l'année en cours gardée ; sans aucune opération (lues en entier), elle le dit et mène à l'année d'avant.
@@ -300,6 +307,16 @@ export default function ClientCaisse() {
   const retourVers = operationsEntieres === null ? null
     : anneeVersLaquelleRevenir({ annee, anneeEnCours, vide: !porte(annee), anneePrecedentePorteDesDonnees: porte(annee - 1) })
   const moisAffiche = mois ?? (annee === anneeEnCours ? Number(aujourdhui.slice(5, 7)) : 12)
+  // Revenir au mois en cours repropose aujourd'hui, si le jour est vide et qu'aucune correction n'est en cours.
+  const changerDeMois = (m: number) => {
+    setMois(m)
+    const propose = jourPropose(annee, m)
+    if (propose !== '' && remplace == null) setFormulaire((f) => (f.date === '' ? { ...f, date: propose } : f))
+  }
+  const allerALaSaisie = () => {
+    formulaireDuJour.current?.scrollIntoView?.({ block: 'start' })
+    document.getElementById('caisse-montant')?.focus({ preventScroll: true })
+  }
   const prefixeDuMois = `${annee}-${String(moisAffiche).padStart(2, '0')}`
   const finDuMois = `${prefixeDuMois}-31`
 
@@ -332,7 +349,7 @@ export default function ClientCaisse() {
         </div>
         <div className="field">
           <label htmlFor="caisse-mois">Mois</label>
-          <select id="caisse-mois" value={String(moisAffiche)} onChange={(e) => setMois(Number(e.target.value))}>
+          <select id="caisse-mois" value={String(moisAffiche)} onChange={(e) => changerDeMois(Number(e.target.value))}>
             {MOIS_DE_L_ANNEE.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
           </select>
         </div>
@@ -379,6 +396,13 @@ export default function ClientCaisse() {
               cela dure, dis-le à ton cabinet.
             </p>
           )}
+          {gestes && entiere && (
+            <p className="caisse-acces-saisie">
+              <button type="button" className="btn btn-primary btn-sm" disabled={enCours} onClick={allerALaSaisie}>
+                Saisir dans ta caisse
+              </button>
+            </p>
+          )}
           {entiere && (
             <Caisse
               lecture={entiere}
@@ -402,7 +426,7 @@ export default function ClientCaisse() {
           )}
           {issueDuGeste}
           {gestes && entiere && (
-            <div className="card" style={{ marginTop: 16 }}>
+            <div className="card" style={{ marginTop: 16 }} ref={formulaireDuJour}>
               <h3 style={{ marginTop: 0 }}>{remplace == null ? 'Saisir dans ta caisse' : 'Corriger ta saisie'}</h3>
               {remplace != null && (
                 <p className="muted" style={{ marginTop: 0 }}>

@@ -770,3 +770,72 @@ describe('relecture adverse du câblage : la relecture, l’issue d’un geste',
     expect(screen.getByRole('alert').textContent).toMatch(/^Ta saisie n’a pas été enregistrée : /)
   })
 })
+
+// Parcours du praticien à 390 px (18/12/2026) : la recette du jour se saisissait en retapant la date, et le formulaire tombait
+// sous le tableau du mois, des écrans plus bas.
+describe('la recette du jour', () => {
+  const jourSaisi = () => (screen.getByLabelText('Jour') as HTMLInputElement).value
+
+  it('sur le mois en cours, le jour est proposé à aujourd’hui', async () => {
+    await monter()
+    expect(jourSaisi()).toBe('2026-11-02')
+  })
+
+  it('à 23 h 30 UTC le 2 novembre, le jour proposé est déjà le 3, celui de Paris', async () => {
+    vi.setSystemTime(new Date('2026-11-02T23:30:00Z'))
+    await monter()
+    expect(jourSaisi()).toBe('2026-11-03')
+  })
+
+  it('une autre année ne propose rien ; revenir au mois en cours le repropose', async () => {
+    faux.jours[2025] = [jour({ jour: '2025-12-31', operations: 50, solde: 50 })]
+    faux.operations = [...faux.operations, operation({ id: 'o1', date: '2025-12-31', montant: 50 })]
+    await monter()
+    fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2025' } })
+    await screen.findByText(/Décembre 2025/)
+    expect(jourSaisi()).toBe('')
+    fireEvent.change(screen.getByLabelText('Année'), { target: { value: '2026' } })
+    await screen.findByText(/Novembre 2026/)
+    expect(jourSaisi()).toBe('2026-11-02')
+    // Un jour vidé, puis un autre mois et le retour au mois en cours : aujourd'hui revient.
+    fireEvent.change(screen.getByLabelText('Jour'), { target: { value: '' } })
+    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '10' } })
+    expect(jourSaisi()).toBe('')
+    fireEvent.change(screen.getByLabelText('Mois'), { target: { value: '11' } })
+    expect(jourSaisi()).toBe('2026-11-02')
+  })
+
+  it('le montant seul suffit, et la confirmation reste : rien ne part sans elle', async () => {
+    await monter()
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    fireEvent.change(screen.getByLabelText('Montant (€)'), { target: { value: '45' } })
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    expect(confirmer).toHaveBeenCalledTimes(1)
+    expect(confirmer.mock.calls[0][0]).toMatch(/^Enregistrer une recette du 02\/11\/2026 de 45,00\s€ \?/)
+    expect(faux.ecritures).toEqual([])
+  })
+
+  it('un bouton au-dessus du tableau du mois mène au formulaire et donne la main au montant', async () => {
+    const defiler = vi.fn()
+    const avant = Element.prototype.scrollIntoView
+    Element.prototype.scrollIntoView = defiler
+    try {
+      await monter()
+      const acces = bouton('Saisir dans ta caisse')
+      // Avant le tableau du mois, dans l'ordre de la page.
+      expect(acces.compareDocumentPosition(screen.getAllByRole('table')[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+      fireEvent.click(acces)
+      expect(defiler).toHaveBeenCalledWith({ block: 'start' })
+      expect(document.activeElement).toBe(screen.getByLabelText('Montant (€)'))
+      expect(faux.ecritures).toEqual([])
+    } finally {
+      Element.prototype.scrollIntoView = avant
+    }
+  })
+
+  it('sans geste offert, pas de bouton vers la saisie', async () => {
+    faux.jours[2026] = faux.jours[2026].map((j) => ({ ...j, fige: true }))
+    await monter()
+    sansBouton('Saisir dans ta caisse')
+  })
+})

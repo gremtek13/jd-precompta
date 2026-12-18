@@ -2830,6 +2830,13 @@ div.encart-fe-ligne:hover { background: var(--color-surface); border-color: var(
 .caisse-jour td { background: var(--color-surface-2); }
 .caisse-jour td strong { font-variant-numeric: tabular-nums; }
 
+/* « Ma caisse » du praticien : au téléphone, le formulaire du jour tombe sous le tableau du mois ; un bouton au-dessus du
+   tableau y mène. Sur un écran plus large, les deux se voient ensemble : le bouton ne s'affiche pas. */
+.caisse-acces-saisie { display: none; margin: 0 0 12px; }
+@media (max-width: 720px) {
+  .caisse-acces-saisie { display: block; }
+}
+
 /* Le code QR d'un second facteur (« Sécurité du compte », ligne 51.5, étape C7) : ses modules sont sombres, et sur le fond
    du thème sombre une application d'authentification ne les lirait pas — un fond blanc fixe, quel que soit le thème. La clé
    à recopier passe à la ligne entre ses groupes de quatre. */

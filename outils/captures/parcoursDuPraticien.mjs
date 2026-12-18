@@ -167,10 +167,16 @@ await etape('recette-en-especes-du-jour', async () => {
   await accueil()
   await page.locator('a.tuile', { hasText: 'Ma caisse' }).first().tap()
   await page.locator('#caisse-montant').waitFor({ timeout: 10000 })
-  // Le praticien descend jusqu'au formulaire, sous le tableau du mois : c'est là que l'issue, dite au-dessus de la carte, sortait
-  // de la vue (corrigé le 18/12/2026, `issueALaVue` de ClientCaisse.tsx).
-  await page.locator('#caisse-montant').scrollIntoViewIfNeeded()
-  await page.locator('#caisse-date').fill('2026-12-18')
+  // Le bouton au-dessus du tableau du mois mène au formulaire, sous le tableau : c'est là que l'issue, dite au-dessus de la
+  // carte, sortait de la vue (corrigé le 18/12/2026, `issueALaVue` de ClientCaisse.tsx). Le jour est déjà proposé à aujourd'hui,
+  // celui de Paris ; le montant a la main.
+  const acces = page.getByRole('button', { name: 'Saisir dans ta caisse', exact: true })
+  if (!(await aLaVue(acces))) throw new Error('le bouton « Saisir dans ta caisse » n’est pas à la vue en arrivant')
+  await acces.tap()
+  const aujourdHui = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date())
+  const jour = await page.locator('#caisse-date').inputValue()
+  if (jour !== aujourdHui) throw new Error(`le jour proposé est « ${jour} », pas aujourd’hui (${aujourdHui})`)
+  if (!(await page.locator('#caisse-montant').evaluate((el) => el === document.activeElement))) throw new Error('le montant n’a pas la main')
   await page.locator('#caisse-montant').fill('45,00')
   await page.getByRole('button', { name: 'Enregistrer', exact: true }).first().tap()
   const issue = page.getByText(/^Enregistré/).first()
