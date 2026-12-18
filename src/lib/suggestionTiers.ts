@@ -135,6 +135,21 @@ export function grouperParTiers(
   )
 }
 
+// LA PHRASE EN TÊTE DE « CATÉGORISER PAR FOURNISSEUR » (18/12/2026, la démonstration rejouée sur sa réplique) : elle disait
+// « Chaque ligne est pré-remplie » au-dessus de six fournisseurs tous « À choisir » — une promesse que l'écran ne tient pas sous les
+// yeux de qui le regarde. Elle dit ce que les groupes proposent vraiment : tous, aucun, ou une partie.
+export function phraseDesPropositions(groupes: readonly Pick<GroupeTiers, 'categorieProposee'>[]): string {
+  const suite = 'votre choix catégorise toutes ses pièces d’un coup et devient une règle pour les prochains imports.'
+  const proposees = groupes.filter((g) => g.categorieProposee !== null).length
+  if (proposees === groupes.length) return `Un choix par fournisseur au lieu d’un par pièce. Chaque ligne est pré-remplie ; ${suite}`
+  if (proposees === 0) {
+    return 'Un choix par fournisseur au lieu d’un par pièce. Aucune règle ni aucun mot du nom ne propose encore de catégorie pour '
+      + `ces fournisseurs : chaque ligne est « À choisir » ; ${suite}`
+  }
+  return 'Un choix par fournisseur au lieu d’un par pièce. Les lignes qu’une règle ou un mot du nom reconnaît sont pré-remplies, les '
+    + `autres sont « À choisir » ; ${suite}`
+}
+
 // Pièces sans catégorie ET sans tiers : hors de portée de cet écran, à compter pour le dire
 // franchement plutôt que de les laisser disparaître du décompte.
 export function piecesSansTiers(pieces: Piece[]): Piece[] {

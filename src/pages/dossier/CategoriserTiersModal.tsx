@@ -2,7 +2,7 @@ import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
 import { useRef, useState, type CSSProperties } from 'react'
 import { supabase } from '../../lib/supabase'
 import { formatMoney } from '../../lib/format'
-import { grouperParTiers, piecesSansTiers, type GroupeTiers } from '../../lib/suggestionTiers'
+import { grouperParTiers, phraseDesPropositions, piecesSansTiers, type GroupeTiers } from '../../lib/suggestionTiers'
 import type { Categorie, Piece, TiersCategorie, TiersCategorieCabinet } from '../../lib/types'
 import { finDePhrase, messageErreur } from '../../lib/messageErreur'
 import { estUneCoupureDuReseau, gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -154,10 +154,7 @@ export default function CategoriserTiersModal({
     <div style={overlayStyle}>
       <div ref={fenetre} className="card" role="dialog" aria-modal="true" aria-labelledby="fenetre-categoriser-tiers" style={{ width: 'min(880px, 96vw)', maxHeight: '90vh', display: 'flex', flexDirection: 'column' }}>
         <h2 id="fenetre-categoriser-tiers" style={{ marginTop: 0, marginBottom: 4 }}>Catégoriser par fournisseur</h2>
-        <p className="muted" style={{ marginTop: 0 }}>
-          Un choix par fournisseur au lieu d'un par pièce. Chaque ligne est pré-remplie ; votre choix
-          catégorise toutes ses pièces d'un coup et devient une règle pour les prochains imports.
-        </p>
+        <p className="muted" style={{ marginTop: 0 }}>{phraseDesPropositions(groupes)}</p>
 
         {groupes.length === 0 ? (
           <div className="empty-state">Aucune pièce sans catégorie ne porte de tiers exploitable.</div>

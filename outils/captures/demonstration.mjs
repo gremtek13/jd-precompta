@@ -73,6 +73,27 @@ async function porterLesNouvelles(source, cible, table) {
   const lignes = (await source.evaluate((t) => window.__tableDuBanc(t), table)).filter((l) => !deja.has(l.id))
   await cible.evaluate(([t, l]) => window.__ajoutsAuBanc(t, l), [table, lignes])
 }
+// LA DATE DU SOLDE D'OUVERTURE À L'IMPORT (REL-BQ1-Q3 et Q6 (A), la 55 en production le 18/12/2026, 326) : les deux relevés de la
+// séance s'enchaînent sur celui qui les précède (novembre, puis décembre) ; l'import ne pose donc pas la question, et garde le
+// matin du jour d'ouverture avec le contrôle. Une question affichée, une convention autre, ou la carte « … ne tient plus depuis son
+// import » sont des fautes : en séance, le cabinet n'aurait rien à répondre.
+const QUESTION_DE_LA_CONVENTION = /Le solde d’ouverture de ce relevé, au/
+// Les six débits de décembre et la pièce que chacun propose (1.5) : le libellé du relevé, le tiers que la lecture cite.
+const PIECES_DE_LA_SEANCE = [
+  ['CB MEDIFOURNI FICTIF', 'Médifourni Fictif'], ['CB PAPETERIE DES TILLEULS FICTIVE', 'Papeterie des Tilleuls Fictive'],
+  ['CB HYGIENE PLUS DEMO', 'Hygiène Plus Démo'], ['CB ORTHOMAT FICTIF', 'Orthomat Fictif'],
+  ['CB INFORMATIQUE FICTIVE', 'Informatique Fictive'], ['CB ENERGIE IMAGINAIRE', 'Énergie Imaginaire'],
+]
+async function conventionGardee(page, nomDuFichier) {
+  const controles = await page.evaluate(() => window.__tableDuBanc('controles_releves_bancaires'))
+  const garde = controles.filter((c) => c.source_fichier === nomDuFichier)
+  if (garde.length !== 1 || garde[0].convention_du_solde !== 'matin') {
+    throw new Error(`le contrôle de ${nomDuFichier} ne garde pas « matin » : ${JSON.stringify(garde.map((c) => c.convention_du_solde ?? null))}`)
+  }
+  if (await page.locator('.main').getByText(/ne tien(t|nent) plus depuis (son|leur) import/).count() > 0) {
+    throw new Error(`après ${nomDuFichier}, la Banque dit un relevé qui ne tient plus`)
+  }
+}
 const dossier = (onglet) => `#/dossiers/${D}/${onglet}`
 const aller = async (page, chemin) => {
   await page.goto(`${BASE_DU_BANC}${chemin}`)
@@ -197,9 +218,11 @@ const ETAPES = [
       await carte.getByText('CB MEDIFOURNI FICTIF').first().waitFor({ timeout: 10000 })
       await page.screenshot({ path: `${SORTIE}1.4-apercu.png` })
       writeFileSync(`${SORTIE}1.4-apercu.txt`, await carte.innerText())
+      if (QUESTION_DE_LA_CONVENTION.test(await carte.innerText())) throw new Error('l’import de décembre demande la date du solde d’ouverture')
       await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       await page.waitForTimeout(2500)
       if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error(`le relevé de décembre ne boucle pas : ${etat.alertes.join(' | ')}`)
+      await conventionGardee(page, 'releve-2026-12.csv')
     },
   },
   {
@@ -218,6 +241,52 @@ const ETAPES = [
     },
   },
   {
+    // La suite de 1.5 (18/12/2026) : les six pièces de décembre reçoivent leur catégorie (« Catégoriser par fournisseur », celle des
+    // achats du dossier), puis « Valider la sélection » ; la confirmation nomme ce qui part. Sans elle, « Générer » (1.7) ne les
+    // compterait pas, et la Clôture de 2026 (3.3) dirait d'autres chiffres que ceux de la séance.
+    nom: '1.5-justificatifs-valider-la-selection', chemin: dossier('pieces'), ecrit: ['update pieces'],
+    jouer: async (page, etat) => {
+      await exercice(page, 2026)
+      await page.getByRole('button', { name: /^Catégoriser par fournisseur \(\d+\)$/ }).click()
+      const fenetre = page.getByRole('dialog', { name: 'Catégoriser par fournisseur' })
+      await fenetre.locator('tbody tr').first().waitFor({ timeout: 10000 })
+      for (const choix of await fenetre.locator('tbody select').all()) {
+        if ((await choix.inputValue()) === '') await choix.selectOption({ label: 'Achats fournisseurs' })
+      }
+      writeFileSync(`${SORTIE}1.5-categoriser.txt`, await fenetre.innerText())
+      await doubleClic(fenetre.getByRole('button', { name: /^Catégoriser \d+ pièces?$/ }))
+      await fenetre.waitFor({ state: 'detached', timeout: 15000 })
+      await page.getByRole('button', { name: 'À valider', exact: true }).first().click()
+      for (const tiers of PIECES_DE_LA_SEANCE.map(([, t]) => t)) {
+        const ligne = page.locator('tr', { hasText: tiers }).filter({ hasText: '/12/2026' }).first()
+        await ligne.waitFor({ timeout: 10000 })
+        await ligne.locator('input[type=checkbox]').check()
+      }
+      const valider = page.getByRole('button', { name: `Valider la sélection (${PIECES_DE_LA_SEANCE.length})`, exact: true })
+      await doubleClic(valider)
+      await page.waitForTimeout(2500)
+      writeFileSync(`${SORTIE}1.5-validation.txt`, etat.alertes.join('\n---\n'))
+      if (etat.alertes.some((a) => /sans catégorie/i.test(a))) throw new Error(`la confirmation nomme une pièce sans catégorie : ${etat.alertes.join(' | ')}`)
+    },
+  },
+  {
+    // Puis Banque : chaque débit de décembre propose sa pièce, « Associer cette pièce » (DEMO2-Q4 (A) : une pièce validée ne s'écrit
+    // qu'une fois payée).
+    nom: '1.5-banque-associer-les-six-pieces', chemin: dossier('banque'), ecritQuelqueChose: true,
+    jouer: async (page) => {
+      await exercice(page, 2026)
+      for (const [libelle, tiers] of PIECES_DE_LA_SEANCE) {
+        const fiche = await ouvrirLeMouvement(page, libelle)
+        await fiche.getByText('Pièce proposée').first().waitFor({ timeout: 10000 })
+        if (!(await fiche.innerText()).includes(tiers)) throw new Error(`le débit « ${libelle} » ne propose pas la pièce de ${tiers}`)
+        await doubleClic(page.getByRole('button', { name: 'Associer cette pièce', exact: true }))
+        await page.waitForTimeout(1500)
+        await fermerLePanneau(page)
+        await page.waitForTimeout(500)
+      }
+    },
+  },
+  {
     nom: '1.6-justificatifs-a-valider-et-doublon', chemin: dossier('pieces'),
     jouer: async (page) => {
       await exercice(page, 2026)
@@ -230,8 +299,9 @@ const ETAPES = [
     jouer: async (page) => { await exercice(page, 2026); await attendre(page, 'Solde de la caisse') },
   },
   {
-    // La pièce de Pharmadémo, validée, n'a pas d'écriture : associée en 1.3, elle se génère payée. (Avant son paiement, « Générer »
-    // ne l'écrirait pas : elle attendrait son paiement, DEMO2-Q4 (A).)
+    // La pièce de Pharmadémo, validée, n'a pas d'écriture : associée en 1.3, elle se génère payée, avec les six de décembre,
+    // validées et associées en 1.5 — sept pièces. (Avant son paiement, « Générer » n'écrirait pas une pièce : elle attendrait son
+    // paiement, DEMO2-Q4 (A).)
     nom: '1.7-ecritures-2026-generer', chemin: dossier('ecritures'), ecritQuelqueChose: true,
     jouer: async (page, etat) => {
       await exercice(page, 2026)
@@ -250,8 +320,8 @@ const ETAPES = [
       }
       await ventes.getByRole('button', { name: /^Montrer (la source à jour|les \d+ sources à jour)$/ }).waitFor({ timeout: 10000 })
       writeFileSync(`${SORTIE}1.7-ventes-facturees.txt`, await ventes.innerText())
-      // Le déroulé annonce « (1) » tant que les six PDF de 1.5 ne sont pas validés : le banc ne les valide pas.
-      const [, aGenerer] = ditLeDeroule(/seule \(« \((\d+)\) »\) tant que les six de décembre ne sont pas validées/)
+      // Le déroulé annonce « (7) » une fois les six PDF de 1.5 validés et associés : la pièce de Pharmadémo et les six.
+      const [, aGenerer] = ditLeDeroule(/avec elles, validées et associées en 5 \(« \((\d+)\) »\)/)
       const generer = page.getByRole('button', { name: `Générer les écritures manquantes (${aGenerer})`, exact: true })
       await generer.scrollIntoViewIfNeeded()
       await page.screenshot({ path: `${SORTIE}1.7-avant.png` })
@@ -344,6 +414,11 @@ const ETAPES = [
         await doubleClic(section.getByRole('button', { name: /^Associer/ }).first())
         await page.waitForTimeout(1500)
         writeFileSync(`${SORTIE}2.3-fiche-${nom}-associe.txt`, await fiche.innerText())
+        // Puis « l'affecter en recette comme tout crédit » (le déroulé, 2.3) : la catégorie habituelle des crédits associés, au clic
+        // (NOE5B-Q1 (B)), écrite par « Affecter » seul.
+        await fiche.getByRole('button', { name: 'Choisir cette catégorie', exact: true }).click()
+        await doubleClic(fiche.getByRole('button', { name: 'Affecter', exact: true }))
+        await page.waitForTimeout(1500)
         await fermerLePanneau(page)
         await page.waitForTimeout(500)
       }
@@ -374,8 +449,8 @@ const ETAPES = [
       await attendre(page, 'Pièces à valider')
       const texte = aplatir(await page.locator('.main').innerText())
       if (DATE_DEMO >= '2027-01-01') {
-        // En janvier, « en attente » de novembre et de décembre (le déroulé, partie 0).
-        const [, attente] = ditLeDeroule(/« … (quand ses encaissements de novembre 2026 à décembre 2026 seront traités) »/)
+        // En janvier, après l'affectation des crédits de l'assurance maladie (2.3), « en attente » de décembre (le déroulé, partie 0).
+        const [, attente] = ditLeDeroule(/« … (quand ses encaissements de décembre 2026 seront traités) »/)
         if (!texte.includes(attente)) throw new Error(`l’alerte du chiffre d’affaires ne dit pas « ${attente} »`)
       } else {
         // Avant le 31 décembre, le 3ᵉ trimestre jugé sans seuil atteint : le déroulé (2.4) annonce que rien ne s'en dit.
@@ -523,9 +598,11 @@ const ETAPES = [
       const carte = page.locator('.card', { hasText: 'Importer un relevé bancaire' }).first()
       await carte.locator('input[type=file]').first().setInputFiles(fichier('releve-2027-01.csv', 'text/csv'))
       await carte.getByText('REMISE CHEQUES N 12').first().waitFor({ timeout: 10000 })
+      if (QUESTION_DE_LA_CONVENTION.test(await carte.innerText())) throw new Error('l’import de janvier 2027 demande la date du solde d’ouverture')
       await doubleClic(carte.getByRole('button', { name: /^Importer \d+ lignes?$/ }))
       await page.waitForTimeout(2500)
       if (etat.alertes.some((a) => /ne boucle pas/.test(a))) throw new Error(`le relevé de janvier 2027 ne boucle pas : ${etat.alertes.join(' | ')}`)
+      await conventionGardee(page, 'releve-2027-01.csv')
     },
   },
   {
@@ -849,7 +926,10 @@ const ETAPES = [
     jouer: async (page) => {
       await attendre(page, /Factures et documents 20\d\d/)
       await page.getByLabel('Choisir des fichiers').setInputFiles(PIECE_DE_LA_REPONSE)
-      await page.locator('tr', { hasText: PIECE_DE_LA_REPONSE.name }).first().waitFor({ timeout: 15000 })
+      // La ligne paraît dès l'envoi, « Analyse en cours… » : attendre la fin du dépôt, sans quoi « Mes demandes », lu à son
+      // montage, ne proposerait pas encore le fichier (vu le 18/12/2026 sur une machine chargée).
+      await page.locator('tr', { hasText: PIECE_DE_LA_REPONSE.name }).filter({ hasNotText: 'Analyse en cours' }).first()
+        .waitFor({ timeout: 30000 })
     },
   },
   {
