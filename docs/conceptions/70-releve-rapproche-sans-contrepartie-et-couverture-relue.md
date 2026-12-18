@@ -162,6 +162,13 @@ commit qui la range ; `conventionDuSoldeAuxSeulsVoisins.test.ts` confronte les d
 seule, puis dans la chaîne avant C7 ; son essai juste sous elle, en faute (étapes 4 et 6) sous le corps de la n° 55, « EN
 ATTENTE » sans elle ; l'essai de la n° 55 accepte les deux corps.
 
+**Appliquée le 18/12/2026** (REL-BQ1-Q9 (A), REL-BQ1-Q9-migration (A)) : par l'outil, sous la ligne d'historique
+`20261218202731` (327), le texte inchangé à l'octet ; le fichier rangé dans l'export, `CONVENTION_AUX_SEULS_VOISINS_PREVUE` levé
+dans le commit qui le range, l'état d'avant (le vote du compte) joué encore par l'accesseur des tests (`couvertureRelue`,
+`conventionAuxSeulsVoisins`, `derouleDeLaDemonstration`). Dans « Démonstration », des deux contrôles de mars 2025, celui que son
+identifiant range second ne couvre plus rien ; son jumeau couvre le mois, et « Mon année » ne change pas. Son retour (par
+l'outil) se joue avant celui de la n° 55 : la garde de celui-ci se refuse tant que la fonction n'a pas retrouvé le corps de la 55.
+
 **Juin 2025 de « Démonstration »** : la base le dit couvert, « Mon année » non couvert ; aucun n'a tort. Juin est venu par un
 fichier OFX, qui ne porte qu'un solde et ne se contrôle pas. La base répond « un relevé de ce mois est-il arrivé ? » (la règle
 d'hier pour un mois sans relevé contrôlé, que la n° 55 garde : sinon chaque mois importé sans soldes se réclamerait de nouveau) ;

@@ -6,7 +6,8 @@ import { definitionsSql, fichiersDuSchema, migrationRangee } from '../test/schem
 import { CONVENTION_AUX_SEULS_VOISINS_PREVUE } from './conventionAuxSeulsVoisins'
 
 // LA CONVENTION DU SOLDE D'UN RELEVÉ LUE AU CHAÎNAGE DE SES SEULS VOISINS (REL-BQ1-Q9, posée au cabinet le 18/12/2026 ; la
-// préparée n° 56 `convention_du_solde_aux_seuls_voisins`). Ce que le module en fait, lib/conventionAuxSeulsVoisins.test.ts le
+// n° 56 `convention_du_solde_aux_seuls_voisins`, appliquée par l'outil le 18/12/2026, rangée dans l'export sous 20261218202731,
+// 327). Ce que le module en fait, lib/conventionAuxSeulsVoisins.test.ts le
 // joue dans les deux états du drapeau ; ce que la base en fait, l'essai (supabase/essais/conventionDuSoldeAuxSeulsVoisins.sql) ;
 // ici, le texte : le corps posé est celui de la n° 55 moins le seul chaînage du compte, le module tombe le même recours sous le
 // drapeau, les empreintes se tiennent, le retour rend le corps de la n° 55, et le drapeau ne se lève qu'avec la migration rangée.
@@ -35,7 +36,7 @@ const HIER = prosrc(definitionsSql('couverture_du_releve', AVANT).at(-1)!.defini
 /** Le code seul, ses espaces réduits : deux corps qui ne diffèrent que par leurs commentaires et leur mise en page sont égaux. */
 const code = (sql: string) => sansCommentaires(sql).replace(/\s+/g, ' ').trim()
 
-describe('la convention du solde lue aux seuls voisins, en base (la préparée n° 56)', () => {
+describe('la convention du solde lue aux seuls voisins, en base (la n° 56)', () => {
   it('une seule migration, préparée (puis rangée dans l’export sous sa version) ; son retour et son essai existent', () => {
     expect(LA_MIGRATION).toHaveLength(1)
     expect(LA_MIGRATION[0]).toMatch(new RegExp(`^supabase/(preparees/20261218190000|schema/\\d{14})_${NOM}\\.sql$`))

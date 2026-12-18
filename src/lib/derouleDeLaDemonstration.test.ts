@@ -1,4 +1,4 @@
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import * as pdfjs from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { NATURE_MATERIEL, PLAN, composer, type Composition } from '../test/repetitionTiree'
@@ -38,6 +38,12 @@ import { MODELE } from '../test/repetitionTiree'
 // Ce qui ne se recalcule pas sans la base (la 2035 de 2026 et l'estimation des cotisations qui en découle, la tuile des
 // anomalies, l'alerte du chiffre d'affaires de 2026, les états « à jour » des ventes de 2026) : le banc de la démonstration
 // (outils/captures/demonstration.mjs) les lit dans le même texte et les confronte à l'écran.
+
+// REL-BQ1-Q9 (la n° 56, 327) : le drapeau de la convention lue aux seuls voisins, levé, joué aussi baissé par cet accesseur dans
+// « Mon année » (4.3), tant que son code existe (lib/conventionAuxSeulsVoisins.ts).
+const drapeau = vi.hoisted(() => ({ leve: true }))
+vi.mock('./conventionAuxSeulsVoisins', () => ({ get CONVENTION_AUX_SEULS_VOISINS_PREVUE() { return drapeau.leve } }))
+afterEach(() => { drapeau.leve = true })
 
 // Le déroulé écrit l'apostrophe droite ou typographique selon les passages : les deux se lisent comme une.
 const apostrophes = (t: string) => t.replaceAll('’', "'")
@@ -242,6 +248,10 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
   // REL-BQ1 (A), décision du cabinet du 14/12/2026 : un mois « couvert » se revérifie à la lecture (lib/couvertureRelue.ts), le
   // drapeau levé. Le relevé de 2025 que le script compose — mars importé deux fois, juin par un OFX sans contrôle — se chaîne au
   // matin, et chaque contrôle tient encore : « Mon année » du praticien (4.3) ne changerait pas, juin seul resterait non couvert.
+  // REL-BQ1-Q9 (la n° 56, 327) : des deux contrôles de mars, sans convention gardée (le script les compose d'avant la n° 55), celui
+  // que l'identifiant range second n'a plus de voisin qui le date — son jumeau le précède sans s'y chaîner, avril se chaîne au
+  // premier — : il ne couvre plus rien, son jumeau couvre le mois, et les jours couverts ne changent pas. Baissé (la règle de la
+  // n° 55), le compte le datait au matin.
   it('« Mon année » du praticien (4.3) : chaque relevé contrôlé de 2025 tient encore à la lecture, juin seul non couvert', () => {
     dit(/juin 2025 est venu par un fichier OFX/)
     const controles = [...compose2025.releve.controles.entries()].map(([id, k]) => ({
@@ -249,10 +259,16 @@ describe('les données ajoutées pour la rencontre (DEMO3, 04/12/2026 : 6.2, 6.3
       solde_initial: k.soldeInitial, solde_final: k.soldeFinal, somme_mouvements: k.sommeMouvements,
     }))
     expect(controles).toHaveLength(12)
+    const COUVERTS = [{ debut: '2025-01-01', fin: '2025-05-31' }, { debut: '2025-07-01', fin: '2025-12-31' }]
+    const mars = controles.filter((k) => k.periode_debut === '2025-03-01').map((k) => k.id).sort()
+    expect(mars).toEqual(['releve-2025-03-bis.csv', 'releve-2025-03.csv'])
+    expect(relireLesControles(controles, compose2025.releve.lignes).map((r) => (r.tient ? r.convention : `${r.raison} ${r.controle.id}`)))
+      .toEqual(controles.map((k) => (k.id === mars[1] ? `convention_inconnue ${mars[1]}` : 'matin')))
+    expect(periodesCouvertes(controles, compose2025.releve.lignes)).toEqual(COUVERTS)
+    drapeau.leve = false
     expect(relireLesControles(controles, compose2025.releve.lignes).map((r) => (r.tient ? r.convention : r.raison)))
       .toEqual(Array.from({ length: 12 }, () => 'matin'))
-    expect(periodesCouvertes(controles, compose2025.releve.lignes))
-      .toEqual([{ debut: '2025-01-01', fin: '2025-05-31' }, { debut: '2025-07-01', fin: '2025-12-31' }])
+    expect(periodesCouvertes(controles, compose2025.releve.lignes)).toEqual(COUVERTS)
   })
 
   it('le solde du 31/12/2026, et le relevé de janvier 2027 qui s’y raccorde et porte la remise de chèques (1.4, 6.2)', () => {
