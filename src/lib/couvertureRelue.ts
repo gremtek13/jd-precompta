@@ -24,8 +24,9 @@
 //     veille au soir (le matin si le reste du compte le dit, sinon rien) ;
 //   - sans précédent qui tranche (le premier relevé du compte, un trou, deux relevés qui se recouvrent plus d'un jour), la
 //     convention que dit le chaînage du relevé avec son SUIVANT (la même banque), sinon celle que TOUS les chaînages du compte
-//     disent ensemble — ce dernier recours tombe avec REL-BQ1-Q9 (lib/conventionAuxSeulsVoisins.ts, la préparée n° 56) : un
-//     relevé importé n'importe où sur le compte l'ôtait ou l'imposait à des relevés d'avant que rien n'avait touché ;
+//     disent ensemble — ce dernier recours est tombé avec REL-BQ1-Q9 (lib/conventionAuxSeulsVoisins.ts, la n° 56, rangée dans
+//     l'export sous 20261218202731, 327 ; le drapeau levé) : un relevé importé n'importe où sur le compte l'ôtait ou
+//     l'imposait à des relevés d'avant que rien n'avait touché ;
 //   - sinon, aucune : le relevé ne couvre rien (le côté fermé).
 //
 // LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; la n° 55,

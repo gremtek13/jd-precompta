@@ -4,7 +4,8 @@ import { moisRecusDuReleve } from './hausseDuChiffreDAffaires'
 import { relevesQuiNeTiennentPlus } from './relevesQuiNeTiennentPlus'
 
 // REL-BQ1-Q9 : LA CONVENTION D'UN RELEVÉ SANS CONVENTION GARDÉE, LUE AU CHAÎNAGE DE SES SEULS VOISINS (lib/conventionAuxSeulsVoisins.ts,
-// la préparée n° 56). Le drapeau dans ses deux états, joué par un accesseur : BAISSÉ, la règle de la n° 55 (en production), dont
+// la n° 56, en production depuis le 18/12/2026, 327). Le drapeau dans ses deux états, joué par un accesseur : BAISSÉ, la règle de
+// la n° 55 (l'état d'avant, celui que rend le retour de la n° 56), dont
 // ces cas établissent le défaut — un import lointain ôte ou impose la convention de relevés d'avant que rien n'a touché ; LEVÉ,
 // un import ne change plus que ses voisins. Les deux scénarios sont ceux que la base rejoue (supabase/essais/
 // conventionDuSoldeAuxSeulsVoisins.sql, étapes 1 à 4), où `couverture_du_releve` décide de même. Données FICTIVES.
@@ -78,7 +79,7 @@ describe('REL-BQ1-Q9, le drapeau baissé (la règle de la n° 55) : un import lo
   })
 })
 
-describe('REL-BQ1-Q9, le drapeau levé (la préparée n° 56) : la convention se lit au chaînage des seuls voisins', () => {
+describe('REL-BQ1-Q9, le drapeau levé (la n° 56) : la convention se lit au chaînage des seuls voisins', () => {
   it('le constat : rien ne change de 2025 à l’import de 2026 — mars, que ses voisins ne datent pas, ne couvrait déjà rien', () => {
     drapeau.leve = true
     const avant = { conventions: conventions([J, F, M]), verdicts: verdicts([J, F, M], LIGNES_F), couvertes: periodesCouvertes([J, F, M], LIGNES_F) }

@@ -1967,3 +1967,37 @@ entière (`select('*')`).
 convention. Son retour reste dans `supabase/preparees/retour/`, À COLLER (il retire la colonne, et avec elle chaque convention
 gardée, et rend la fonction d'hier) ; le drapeau se rebaisse d'abord, l'application en ligne, puis le fichier quitte l'export.
 Aucune Edge Function ne lit la colonne ni la fonction : rien à redéployer.
+
+**Par l'outil, `20261218202731_convention_du_solde_aux_seuls_voisins` (327, la préparée 56).** Appliquée le 18/12/2026 par
+`apply_migration`, sur l'accord du cabinet (REL-BQ1-Q9 (A), REL-BQ1-Q9-migration (A)), sous la ligne d'historique que l'outil
+date : le fichier, préparé sous `20261218190000`, se renomme à cette version ; texte inchangé à l'octet
+(`e787637b08e6aaf6b271dc2a9e82604e`, 13 167 octets : l'empreinte du fichier et celle de la ligne d'historique). 327 :
+`couverture_du_releve(uuid)` remplacée (corps `76d212d379d12db05759647f1114c66c`, celui de la n° 55
+`d3e5352f10209e09bd6a928ddc7118be`) — le corps de la n° 55 moins la CTE `du_compte`, sa jointure et ses deux `coalesce` : la
+convention d'un relevé sans convention gardée se lit au chaînage de son précédent, sinon de ses suivants, jamais au vote de tout
+le compte (la règle de `lib/couvertureRelue.ts` sous `CONVENTION_AUX_SEULS_VOISINS_PREVUE`) ; mêmes signature, droits et contrôle
+d'accès en tête. Sa garde de tête refuse une seconde application, exige la colonne `convention_du_solde` de la n° 55 et vérifie
+les corps de `couverture_du_releve`, `admin_du_dossier` et `client_du_dossier` ; sa garde de fin, le corps posé et ses droits.
+Ni table, ni colonne, ni policy, aucun droit ouvert, aucune donnée. Relevés en production le 18/12/2026, en lecture seule, après
+l'application, et égaux au dépôt : la dérive, 327 fichiers et 327 migrations, `47664d45b981b499ea8c7f00293842de` ; le socle,
+87 instructions, `b37609403224202e902926e05434c95e`, inchangé ; l'inventaire, 4 286 objets, `553a299a1168c75da4ca4e7fef0bcd5d`,
+inchangé (un corps remplacé n'y change rien). Une copie de la copie semée à 324, portée à 325, 326 puis 327 par le texte des
+trois migrations sous leurs lignes d'historique, appliquées par le propriétaire, rend les trois mêmes. Les essais, sur la copie
+à 327 (`psql -1`) : `conventionDuSoldeAuxSeulsVoisins` 9 contrôles justes, « rien n'est resté » compris,
+`conventionDuSoldeEtCouvertureRelue` 25, `couvertureDuReleveParCompte` 14, `banqueClient` 86, `caseDossier` 80,
+`lecturesDuClientResserrees` 100, `comptesBancaires` 38, sans EN ATTENTE. Sur une base jetable de la copie : le retour de la
+n° 55 se refuse à 327 (sa garde : la fonction n'est plus celle qu'elle a posée) ; celui de la n° 56 rend le corps de la 55, son
+essai se dit alors EN ATTENTE et ceux de la 55 (25) et de `couvertureDuReleveParCompte` (14) restent justes, et le retour de la
+55 passe (joué à blanc) ; la n° 56 réappliquée rend la signature de départ et son essai juste (9), une seconde application se
+refuse. Le banc des préparées, passe « tout », sur la copie à 327 : 0 en faute — les dix seules JUSTES (retour, signature
+rendue, réappliquées), e7a refusée comme attendu (REPET-Q1), la chaîne 12 à 18, 29, 57, 20 JUSTE (`rls.sql` 248 mutations sur
+248 au bout, 0 EN ATTENTE, et 223 sur 223 après ses retours, 7 EN ATTENTE ; la signature rendue), les deux passes à rebours
+refusées par la garde. Le banc du leurre, sur la copie à 327 munie de la nature commune au 215400 : les sept essais qui
+touchent `couverture_du_releve`, celui de la n° 56 compris (sorti de la famille « apres »), SÛRS, « Démonstration » collée
+comprise, le témoin vu de ses cinq façons. Aucune préparée restante ne suppose le corps de la n° 55 dans sa garde de tête.
+`CONVENTION_AUX_SEULS_VOISINS_PREVUE` se lève dans ce commit (REL-BQ1-Q9 (A)) ; l'état d'avant (le vote du compte) reste joué
+par un accesseur (`couvertureRelue`, `conventionAuxSeulsVoisins`, `derouleDeLaDemonstration` : des deux contrôles de mars 2025
+de « Démonstration », celui que son identifiant range second ne couvre plus rien, son jumeau couvre le mois). Son retour reste
+dans `supabase/preparees/retour/`, PAR L'OUTIL (il rend le corps de la 55 et ne retire rien) : le drapeau se rebaisse d'abord,
+l'application en ligne ; il se joue avant celui de la n° 55, que sa garde retient jusque-là, puis le fichier quitte l'export.
+Aucune Edge Function ne lit la fonction : rien à redéployer ; rien n'entre au plan de sauvegarde.

@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   COUVERTURE_RELUE_PREVUE, conventionAGarder, conventionALImport, conventionsDesSoldes, estUnReleveControle, lectureIncomplete,
   periodesCouvertes, relireLesControles, type ControleARelire, type ControleRelu, type ConventionDuSolde, type MouvementARelire,
@@ -11,6 +11,14 @@ import { entierTire, tirage } from '../test/encaissementsBatterie'
 // les mouvements de son compte y font encore la somme mesurée à l'import, en centimes entiers ; sans chaînage qui tranche, il
 // ne couvre rien. Deux relevés qui se recouvrent, le même fichier sous deux noms, un relevé coupé, un dédoublonnage manqué ;
 // un mouvement retiré, ajouté ou réinséré à un autre jour ; une lecture incomplète ; la charge, linéaire. Données FICTIVES.
+//
+// REL-BQ1-Q9 (la n° 56, rangée dans l'export, 327) : sans convention gardée, un relevé se lit au chaînage de ses SEULS voisins
+// (son précédent, sinon ses suivants), jamais à celui de tout le compte. Le drapeau se joue par un accesseur, levé d'emblée ;
+// les cas dont le verdict changeait jouent aussi l'état d'avant (`drapeau.leve = false` : la règle de la n° 55, le vote du
+// compte), tant que son code existe (lib/conventionAuxSeulsVoisins.ts).
+const drapeau = vi.hoisted(() => ({ leve: true }))
+vi.mock('./conventionAuxSeulsVoisins', () => ({ get CONVENTION_AUX_SEULS_VOISINS_PREVUE() { return drapeau.leve } }))
+afterEach(() => { drapeau.leve = true })
 
 type Controle = ControleARelire & { solde_initial: number; solde_final: number; somme_mouvements: number }
 const m = (date: string, montant: number): MouvementARelire => ({ date, montant })
@@ -71,32 +79,51 @@ describe('la convention du solde d’ouverture, lue une fois au chaînage des so
     expect(periodesCouvertes([KJ], JANVIER)).toEqual([])
   })
 
-  it('après un trou, la convention que tous les chaînages du compte disent ; s’ils se contredisent, aucune', () => {
+  it('après un trou, sans suivant qui la dise, aucune convention : le compte ne date plus (REL-BQ1-Q9) ; baissé, celle que tous ses chaînages disent', () => {
     const KN = releve('novembre', '2025-11-01', '2025-11-30', 900, [m('2025-11-10', 100)])
     const KM = releve('mars', '2026-03-01', '2026-03-31', 0, [m('2026-03-03', 10)])
-    // Novembre et décembre chaînés au matin ; mars vient après un trou (février absent) : il prend le matin du compte.
-    expect(conventions([KN, KD, KM])).toEqual({ novembre: 'matin', decembre: 'matin', mars: 'matin' })
-    // Un chaînage de la veille au soir ailleurs sur le compte : mars ne sait plus ; novembre garde celui de son suivant.
+    // Novembre et décembre chaînés au matin ; mars vient après un trou (février absent), et rien ne le suit : aucun voisin ne le
+    // date. Un relevé qui le suit au matin, si : avril.
+    expect(conventions([KN, KD, KM])).toEqual({ novembre: 'matin', decembre: 'matin', mars: null })
+    const KA = releve('avril', '2026-04-01', '2026-04-30', KM.solde_final, [])
+    expect(conventions([KN, KD, KM, KA])).toEqual({ novembre: 'matin', decembre: 'matin', mars: 'matin', avril: 'matin' })
+    // Un chaînage de la veille au soir ailleurs sur le compte ne change rien à mars ; novembre garde celui de son suivant.
     const X = releve('x', '2026-01-31', '2026-02-27', KJ.solde_final, [])
-    expect(conventions([KN, KD, KJ, X, KM])).toEqual({ novembre: 'matin', decembre: 'matin', janvier: 'matin', x: 'veille_au_soir', mars: null })
+    const AVEC_X = { novembre: 'matin', decembre: 'matin', janvier: 'matin', x: 'veille_au_soir', mars: null }
+    expect(conventions([KN, KD, KJ, X, KM])).toEqual(AVEC_X)
+    // Baissé (la règle de la n° 55) : mars prenait le matin du compte, et le chaînage de la veille au soir de X le lui ôtait.
+    drapeau.leve = false
+    expect(conventions([KN, KD, KM])).toEqual({ novembre: 'matin', decembre: 'matin', mars: 'matin' })
+    expect(conventions([KN, KD, KJ, X, KM])).toEqual(AVEC_X)
   })
 
-  it('un relevé qui s’ouvre le jour où son précédent ferme, sur un autre solde, n’est pas de la veille au soir : le matin si le compte l’est, sinon rien', () => {
+  it('un relevé qui s’ouvre le jour où son précédent ferme, sur un autre solde, n’est pas de la veille au soir : le matin si son suivant le dit, sinon rien (baissé : si le compte l’est)', () => {
     const P = releve('p', '2026-01-01', '2026-01-31', 0, [m('2026-01-31', -50)])
     const S = releve('s', '2026-01-31', '2026-02-28', 0, [m('2026-01-31', -50), m('2026-02-02', 10)])
     expect(conventions([P, S])).toEqual({ p: null, s: null })
     const O = releve('o', '2025-12-01', '2025-12-31', 50, [m('2025-12-02', -50)])
+    expect(conventions([O, P, S])).toEqual({ o: 'matin', p: 'matin', s: null })
+    const T = releve('t', '2026-03-01', '2026-03-31', S.solde_final, [])
+    expect(conventions([P, S, T])).toEqual({ p: null, s: 'matin', t: 'matin' })
+    drapeau.leve = false
+    expect(conventions([P, S])).toEqual({ p: null, s: null })
     expect(conventions([O, P, S])).toEqual({ o: 'matin', p: 'matin', s: 'matin' })
   })
 
-  it('une clôture la veille sur un autre solde ne chaîne rien : le relevé prend la convention du compte', () => {
+  it('une clôture la veille sur un autre solde ne chaîne rien : sans suivant, le relevé n’a de convention que gardée (REL-BQ1-Q9) ; baissé, celle du compte', () => {
     // La banque de la veille au soir ; le relevé suivant s'ouvre le lendemain de la clôture de janvier, 70 € plus haut : un jour
     // manque entre les deux (ses opérations ne sont dans aucun fichier), ce n'est pas un matin.
     const SM = releve('fevrier-soir', '2026-02-01', '2026-02-28', SJ.solde_final + 70, [m('2026-02-10', -30)])
+    const EN_BASE = [...RELEVE_SOIR, m('2026-02-01', 70), m('2026-02-10', -30)]
+    expect(conventions([SD, SJ, SM])).toEqual({ 'decembre-soir': 'veille_au_soir', 'janvier-soir': 'veille_au_soir', 'fevrier-soir': null })
+    expect(relireLesControles([SD, SJ, SM], EN_BASE).map(tient)[2]).toEqual({ raison: 'convention_inconnue' })
+    // Gardée « la veille au soir » (la réponse du cabinet à l'import : ni le fichier ni l'enchaînement ne la prouvent), il ne couvre
+    // pas le 1er février, qu'une connexion bancaire a pu apporter.
+    const AU_SOIR = { convention: 'veille_au_soir', couvre: { debut: '2026-02-02', fin: '2026-02-28' } }
+    expect(relireLesControles([SD, SJ, { ...SM, convention_du_solde: 'veille_au_soir' as const }], EN_BASE).map(tient)[2]).toEqual(AU_SOIR)
+    drapeau.leve = false
     expect(conventions([SD, SJ, SM])).toEqual({ 'decembre-soir': 'veille_au_soir', 'janvier-soir': 'veille_au_soir', 'fevrier-soir': 'veille_au_soir' })
-    // Lu la veille au soir, il ne couvre pas le 1er février, qu'une connexion bancaire a pu apporter.
-    expect(relireLesControles([SD, SJ, SM], [...RELEVE_SOIR, m('2026-02-01', 70), m('2026-02-10', -30)]).map(tient)[2])
-      .toEqual({ convention: 'veille_au_soir', couvre: { debut: '2026-02-02', fin: '2026-02-28' } })
+    expect(relireLesControles([SD, SJ, SM], EN_BASE).map(tient)[2]).toEqual(AU_SOIR)
   })
 
   it('un relevé inclus dans un autre ne sert pas de précédent : le suivant se chaîne à celui qui va le plus loin (lib/suiteDesReleves.ts)', () => {
@@ -104,6 +131,11 @@ describe('la convention du solde d’ouverture, lue une fois au chaînage des so
     const TRIMESTRE = releve('trimestre', '2026-01-01', '2026-03-31', 500, T1)
     const FEV = releve('fevrier-bis', '2026-02-01', '2026-02-28', 600, [m('2026-02-10', -40)])
     const AVRIL = releve('avril', '2026-04-01', '2026-04-30', TRIMESTRE.solde_final, [m('2026-04-02', 8)])
+    // Le relevé inclus n'a ni précédent qui le date ni suivant : sans convention gardée, il ne couvre rien, et le trimestre couvre
+    // son mois ; baissé, il prenait le matin du compte.
+    expect(conventions([TRIMESTRE, FEV, AVRIL])).toEqual({ trimestre: 'matin', 'fevrier-bis': null, avril: 'matin' })
+    expect(periodesCouvertes([TRIMESTRE, FEV, AVRIL], [...T1, m('2026-04-02', 8)])).toEqual([{ debut: '2026-01-01', fin: '2026-04-30' }])
+    drapeau.leve = false
     expect(conventions([TRIMESTRE, FEV, AVRIL])).toEqual({ trimestre: 'matin', 'fevrier-bis': 'matin', avril: 'matin' })
     expect(periodesCouvertes([TRIMESTRE, FEV, AVRIL], [...T1, m('2026-04-02', 8)])).toEqual([{ debut: '2026-01-01', fin: '2026-04-30' }])
   })
@@ -220,31 +252,60 @@ describe('deux relevés qui se recouvrent', () => {
   const R2 = releve('r2', '2026-01-01', '2026-01-31', RN.solde_final - 300, JANVIER_A)
   const EN_BASE_A = [...NOVEMBRE_A, ...DECEMBRE_A, m('2026-01-15', 500)]
   const LOYER_REINSERE = m('2026-01-02', -800)
+  // R2 importé depuis la n° 55 : le loyer du 1er janvier, au fichier, prouve son matin (`conventionALImport`), et l'import le garde.
+  const R2_GARDE = { ...R2, convention_du_solde: 'matin' as const }
 
-  it('cas (A), fidèle : R2 s’ouvre sur un autre solde que la clôture de R1, il se lit au matin du compte, et janvier est couvert', () => {
+  it('cas (A), fidèle : R2 s’ouvre sur un autre solde que la clôture de R1 — aucun voisin ne le date (REL-BQ1-Q9) ; gardé « matin », janvier est couvert', () => {
+    expect(conventions([RN, R1, R2])).toEqual({ novembre: 'matin', r1: 'matin', r2: null })
+    expect(periodesCouvertes([RN, R1, R2], EN_BASE_A)).toEqual([{ debut: '2025-11-01', fin: '2026-01-01' }])
+    expect(periodesCouvertes([RN, R1, R2_GARDE], EN_BASE_A)).toEqual([{ debut: '2025-11-01', fin: '2026-01-31' }])
+    // Baissé (la règle de la n° 55) : R2 se lisait au matin du compte.
+    drapeau.leve = false
     expect(conventions([RN, R1, R2])).toEqual({ novembre: 'matin', r1: 'matin', r2: 'matin' })
     expect(periodesCouvertes([RN, R1, R2], EN_BASE_A)).toEqual([{ debut: '2025-11-01', fin: '2026-01-31' }])
   })
 
   it('cas (A) : le loyer réinséré le 2 janvier — R2 ne tient plus, janvier ne se dit plus couvert (le loyer compterait deux fois)', () => {
     // Lue la veille au soir, la somme de R2 retomberait juste (le loyer du 2 remplace celui du 1er) : jamais à la somme.
-    expect(periodesCouvertes([RN, R1, R2], [...EN_BASE_A, LOYER_REINSERE])).toEqual([{ debut: '2025-11-01', fin: '2026-01-01' }])
-    expect(tient(relireLesControles([RN, R1, R2], [...EN_BASE_A, LOYER_REINSERE])[2])).toEqual({ raison: 'mouvements_changes' })
+    const ENSUITE = [...EN_BASE_A, LOYER_REINSERE]
+    expect(periodesCouvertes([RN, R1, R2_GARDE], ENSUITE)).toEqual([{ debut: '2025-11-01', fin: '2026-01-01' }])
+    expect(tient(relireLesControles([RN, R1, R2_GARDE], ENSUITE)[2])).toEqual({ raison: 'mouvements_changes' })
+    // Sans convention gardée (un contrôle d'avant la n° 55), aucun voisin ne le date : il ne couvrait déjà rien.
+    expect(tient(relireLesControles([RN, R1, R2], ENSUITE)[2])).toEqual({ raison: 'convention_inconnue' })
+    drapeau.leve = false
+    expect(periodesCouvertes([RN, R1, R2], ENSUITE)).toEqual([{ debut: '2025-11-01', fin: '2026-01-01' }])
+    expect(tient(relireLesControles([RN, R1, R2], ENSUITE)[2])).toEqual({ raison: 'mouvements_changes' })
   })
 
   it('cas (A), sans novembre : aucun chaînage ne tranche, ni R1 ni R2 ne couvrent rien', () => {
     expect(periodesCouvertes([R1, R2], [...DECEMBRE_A, m('2026-01-15', 500), LOYER_REINSERE])).toEqual([])
   })
 
-  it('deux relevés fidèles qui se recouvrent (du 1er au 15 février) tiennent tous les deux, l’un au chaînage, l’autre à la convention du compte', () => {
+  it('deux relevés fidèles qui se recouvrent (du 1er au 15 février) : l’un tient au chaînage, l’autre à la convention que son fichier prouve (REL-BQ1-Q9)', () => {
     const A = releve('A', '2026-01-01', '2026-02-15', KD.solde_final, [...JANVIER, ...FEVRIER.filter((x) => x.date <= '2026-02-15')])
     const B = releve('B', '2026-02-01', '2026-02-28', KJ.solde_final, FEVRIER)
+    // B n'a ni précédent qui le date (A ferme le 15) ni suivant : sans convention gardée, il ne couvre rien ; l'opération de son
+    // premier jour prouve son matin à l'import, et gardé, il tient.
+    expect(relireLesControles([KD, A, B], RELEVE).map((r) => (r.tient ? 'tient' : r.raison))).toEqual(['tient', 'tient', 'convention_inconnue'])
+    expect(periodesCouvertes([KD, A, B], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-15' }])
+    const B_GARDE = { ...B, convention_du_solde: 'matin' as const }
+    expect(relireLesControles([KD, A, B_GARDE], RELEVE).map((r) => r.tient)).toEqual([true, true, true])
+    expect(periodesCouvertes([KD, A, B_GARDE], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-28' }])
+    // Baissé (la règle de la n° 55) : B tenait à la convention du compte.
+    drapeau.leve = false
     expect(relireLesControles([KD, A, B], RELEVE).map((r) => r.tient)).toEqual([true, true, true])
     expect(periodesCouvertes([KD, A, B], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-28' }])
   })
 
-  it('le même fichier importé sous deux noms : les deux tiennent', () => {
+  it('le même fichier importé sous deux noms : le premier tient ; le second, que son jumeau ne date pas, tient à sa convention gardée (REL-BQ1-Q9)', () => {
     const bis = { ...KF, id: 'fevrier-bis' }
+    // Rangé après son jumeau, le second n'a pas de précédent qui le date : sans convention gardée, il ne couvre rien — son mois
+    // reste couvert par le premier.
+    expect(relireLesControles([KD, KJ, KF, bis], RELEVE).map((r) => r.tient)).toEqual([true, true, true, false])
+    expect(periodesCouvertes([KD, KJ, KF, bis], RELEVE)).toEqual([{ debut: '2025-12-01', fin: '2026-02-28' }])
+    const bisGarde = { ...bis, convention_du_solde: 'matin' as const }
+    expect(relireLesControles([KD, KJ, KF, bisGarde], RELEVE).map((r) => r.tient)).toEqual([true, true, true, true])
+    drapeau.leve = false
     expect(relireLesControles([KD, KJ, KF, bis], RELEVE).map((r) => r.tient)).toEqual([true, true, true, true])
   })
 
@@ -258,9 +319,10 @@ describe('deux relevés qui se recouvrent', () => {
 
   it('un dédoublonnage manqué (les mêmes mouvements réinsérés) défait les deux relevés qui les portent', () => {
     const A = releve('A', '2026-01-01', '2026-02-15', KD.solde_final, [...JANVIER, ...FEVRIER.filter((x) => x.date <= '2026-02-15')])
-    const B = releve('B', '2026-02-01', '2026-02-28', KJ.solde_final, FEVRIER)
+    // B gardé « matin » (l'opération de son premier jour le prouve à l'import) : sans elle, aucun voisin ne le daterait.
+    const B = releve('B', '2026-02-01', '2026-02-28', KJ.solde_final, FEVRIER, { convention_du_solde: 'matin' })
     const enDouble = [...RELEVE, ...FEVRIER.filter((x) => x.date <= '2026-02-15')]
-    expect(relireLesControles([KD, A, B], enDouble).map((r) => r.tient)).toEqual([true, false, false])
+    expect(relireLesControles([KD, A, B], enDouble).map((r) => (r.tient ? 'tient' : r.raison))).toEqual(['tient', 'mouvements_changes', 'mouvements_changes'])
     expect(periodesCouvertes([KD, A, B], enDouble)).toEqual([{ debut: '2025-12-01', fin: '2025-12-31' }])
   })
 
@@ -337,11 +399,12 @@ describe('la charge : chaque mouvement se lit une fois, quel que soit le nombre 
       const montant = (entierTire(suivant, 200_001) - 100_000) / 100
       return { get date() { lectures += 1; return date }, get montant() { lectures += 1; return montant } }
     })
-    // Un relevé par mois, deux cent cinquante fois : chaque mois s'ouvre au matin sur la clôture du précédent, et chacun se relit.
+    // Un relevé par mois, deux cent cinquante fois : chaque mois s'ouvre au matin sur la clôture du précédent, chacun garde sa
+    // convention (REL-BQ1-Q6 : seul le premier de chaque mois a un précédent qui le date), et chacun se relit.
     const controles = Array.from({ length: 3000 }, (_, i) => {
       const mois = i % 12
       const fin = new Date(Date.UTC(2026, mois + 1, 0)).toISOString().slice(0, 10)
-      return releve(`k${i}`, `2026-${String(mois + 1).padStart(2, '0')}-01`, fin, 0, [])
+      return releve(`k${i}`, `2026-${String(mois + 1).padStart(2, '0')}-01`, fin, 0, [], { convention_du_solde: 'matin' })
     })
     const relus = relireLesControles(controles, enBase)
     expect(relus.filter((r) => r.tient || r.raison === 'mouvements_changes')).toHaveLength(3000)

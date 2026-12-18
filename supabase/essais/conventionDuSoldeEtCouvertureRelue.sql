@@ -182,13 +182,13 @@ begin
     end loop;
 
     verdicts := verdicts || jsonb_build_object('rang', 23,
-      'etape', '23. la fonction : définisseur, search_path fixé, stable, exécutée par authenticated et service_role, ni anon ni public, à l''empreinte de son corps (la n° 55, ou la préparée n° 56 qui la remplace)',
+      'etape', '23. la fonction : définisseur, search_path fixé, stable, exécutée par authenticated et service_role, ni anon ni public, à l''empreinte de son corps (la n° 55, ou la n° 56 qui la remplace, 327)',
       'ok', (select p.prosecdef and p.provolatile = 's' and p.proconfig = array['search_path=public']
                and has_function_privilege('authenticated', p.oid, 'execute')
                and has_function_privilege('service_role', p.oid, 'execute')
                and not has_function_privilege('anon', p.oid, 'execute')
                and not exists (select 1 from aclexplode(p.proacl) a where a.grantee = 0 and a.privilege_type = 'EXECUTE')
-               -- Le corps de la n° 55, ou celui de la préparée n° 56 (REL-BQ1-Q9, `convention_du_solde_aux_seuls_voisins`), qui n'en
+               -- Le corps de la n° 55, ou celui de la n° 56 (REL-BQ1-Q9, `convention_du_solde_aux_seuls_voisins`, 327), qui n'en
                -- retire que le chaînage du compte : chaque cas de cet essai rend la même couverture sous les deux.
                and md5(replace(p.prosrc, chr(13), '')) in ('d3e5352f10209e09bd6a928ddc7118be', '76d212d379d12db05759647f1114c66c')
              from pg_proc p where p.oid = 'public.couverture_du_releve(uuid)'::regprocedure),

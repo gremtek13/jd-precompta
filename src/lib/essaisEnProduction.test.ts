@@ -712,7 +712,13 @@ describe('les essais de la base, rejoués en production', () => {
     // Vingt et un le même jour : `verrouDeLaPieceReglee` (la course du type d'une pièce réglée, `verrou_de_la_piece_reglee`,
     // préparée 57) entré dans la famille « apres », après sa migration préparée ; 24 lignes justes sur une copie de la réplique à
     // 326 munie d'elle (sept mutations du catalogue et de la fonction qui mordent), sa ligne « EN ATTENTE » seule sans elle.
-    expect(cas.length).toBe(21)
+    // Vingt le 18/12/2026 au soir : `conventionDuSoldeAuxSeulsVoisins` sorti, sa migration en production (la 56, 327, par l'outil) ;
+    // il ne cherche ni un semis ni le super-utilisateur, et se joue comme un essai de la production : sur une copie de la réplique
+    // portée à 327, 9 contrôles justes, « rien n'est resté » compris, et `conventionDuSoldeEtCouvertureRelue` (25),
+    // `couvertureDuReleveParCompte` (14), `banqueClient` (86), `caseDossier` (80), `lecturesDuClientResserrees` (100) et
+    // `comptesBancaires` (38) aussi, sans EN ATTENTE. Restent « apres » : `factureInternationale` (e7a),
+    // `identifiantDuFichierEreporting` et `verrouDeLaPieceReglee` (57), préparées, pas appliquées.
+    expect(cas.length).toBe(20)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)

@@ -1,5 +1,6 @@
--- LA CONVENTION DU SOLDE LUE AU CHAÎNAGE DES SEULS VOISINS (REL-BQ1-Q9 ; la préparée n° 56 `convention_du_solde_aux_seuls_voisins`,
--- supabase/preparees/20261218190000_convention_du_solde_aux_seuls_voisins.sql, PAS APPLIQUÉE ; son retour : supabase/preparees/retour/).
+-- LA CONVENTION DU SOLDE LUE AU CHAÎNAGE DES SEULS VOISINS (REL-BQ1-Q9 ; la n° 56 `convention_du_solde_aux_seuls_voisins`,
+-- appliquée par l'outil le 18/12/2026, en production depuis (327) : supabase/schema/20261218202731_convention_du_solde_aux_seuls_voisins.sql ;
+-- son retour : supabase/preparees/retour/).
 -- À rejouer après toute migration qui touche `couverture_du_releve`, `controles_releves_bancaires`, `comptes_bancaires` ou
 -- `lignes_bancaires`. SANS LA MIGRATION (le corps de `couverture_du_releve` n'est pas le sien), il se dit EN ATTENTE.
 --

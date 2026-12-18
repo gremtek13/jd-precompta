@@ -1,5 +1,8 @@
--- LE RETOUR DE LA MIGRATION N° 56 (`convention_du_solde_aux_seuls_voisins`, REL-BQ1-Q9 ; préparée le 18/12/2026, pas appliquée ;
--- le fichier quitte l'export quand ce retour se joue) : PAR L'OUTIL — il ne retire rien, il rend un corps de fonction.
+-- LE RETOUR DE LA MIGRATION N° 56 (`convention_du_solde_aux_seuls_voisins`, REL-BQ1-Q9 ;
+-- supabase/schema/20261218202731_convention_du_solde_aux_seuls_voisins.sql, appliquée par l'outil le 18/12/2026 sur l'accord du
+-- cabinet, REL-BQ1-Q9-migration (A), en production depuis, 327 ; le fichier quitte l'export quand ce retour se joue) : PAR
+-- L'OUTIL, sur l'accord du cabinet — il ne retire rien, il rend un corps de fonction. Il se joue AVANT celui de la n° 55, que
+-- sa garde retient tant que la fonction n'est pas rendue au corps de la 55.
 --
 -- AVANT DE L'APPLIQUER : rebaisser `CONVENTION_AUX_SEULS_VOISINS_PREVUE` (src/lib/conventionAuxSeulsVoisins.ts) et mettre
 -- l'application en ligne : le module et la base lisent alors de nouveau la même règle, celle de la n° 55.
