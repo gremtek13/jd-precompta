@@ -60739,3 +60739,25 @@ démonstration de janvier ; deux demandes de fusion (563, puis celle-ci). Aucune
   PREMIERE-ANNEE-Q1, CLOT-VIDE-Q1, BANQ-CONN-Q1, BAL-EXERCICE-Q1, CAT606-Q1, IMPCLI-MOTS-Q1, MAIL-REPONSE-Q2, PAGES-Q3,
   CC2035-Q1 et Q2, VUE-SEV-Q1, FICHE-CAISSE-Q1, REV-CAISSE-Q1, PND-RAISON-Q1, OFX-COUV-Q1.
 - Restent douze préparées au tableau (la chaîne de onze, 56 et 57 avant la double authentification, et e7a).
+
+### 18/12/2026 — TROISIÈME VAGUE : LA SAISIE DÉCIMALE, LES COTISATIONS DE 2026, L'OFX ET LE REMÈDE DU RELEVÉ PRÉPARÉS
+
+- **La saisie d'un nombre** : sous un navigateur dont l'INTERFACE est en anglais, un champ `type="number"` rendait « 45,90 »
+  en 4590, sans message (établi au banc, Cotisations ; en français, « 1,234.56 » partait 1,23456). Ce qui décide est la langue
+  de l'interface, ni la `locale` du contexte ni le `lang` de la page. Une règle unique (`lib/saisieDecimale.ts`,
+  `components/ChampNombre.tsx`) : virgule ou point, espaces en milliers, refus DIT d'une saisie ambiguë, jamais d'arrondi ;
+  `saisiesNumeriques.test.ts` interdit `type="number"`, `parseFloat` et `Number(` sur la valeur d'un champ (treize entiers
+  bornés exceptés, quarante-cinq champs à analyseur de module comptés, à convertir dans un lot à part). La relecture adverse du
+  premier commit y a trouvé huit défauts, corrigés : les taux de TVA à deux décimales (1,05 et 1,75 des DOM) refusés, le
+  prévisionnel pré-rempli refusé, les valeurs réaffichées avec un point. Non éprouvé : Safari (iPhone, Mac) et Firefox ; un
+  champ signé reçoit le clavier complet au téléphone (le pavé décimal d'iOS n'a pas de signe moins).
+- **Cotisations** : l'oracle passe au moteur de l'Urssaf 1.0.0 (paru le 18/12/2026, des règles en JSON) et gagne 240 cas par
+  côté (auxiliaire médical, médecin des deux secteurs, dentiste ; six revenus ; croisière, début, ACRE ; 2025 et 2026). Deux
+  barèmes de 2026 restés à 2025, corrigés : complémentaire CARMF 11,8 % (lettre du président de janvier 2026), CARCDSF 11,35 %
+  au-delà de 0,65 plafond (carcdsf.fr, lu le 18/12/2026). L'Urssaf et la retraite de 2025 : aucun écart.
+- **OFX-COUV-Q1 et REL-BQ1-Q10 préparées, sans migration, drapeaux baissés** (`CONTROLE_DE_L_OFX_PAR_L_ENCHAINEMENT_PREVU`,
+  `REMEDE_DU_RELEVE_PREVU`) : l'OFX contrôlé par la clôture du relevé précédent, sinon par le solde saisi ; le mouvement entré
+  deux fois retiré depuis la carte, sur une preuve seulement. Aucune colonne ne dit quel import a écrit un mouvement.
+- **Essai** `profilsAdversesDesMigrationsRecentes.sql` (réplique seule) : 315 à 326 devant cinq profils, 395 appels, six mutations.
+- Le barème kilométrique se replie sous 1 000 px ; le véhicule des informations du client dit sa portée (il ne commande pas BJ).
+- Questions : SORTIE151-Q1, CARCDSF-ARRONDI ; un taux de TVA négatif sur une ligne de brouillon est désormais refusé (à confirmer).
