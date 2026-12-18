@@ -44,6 +44,9 @@ describe('la saisie d’une sortie, lue telle qu’elle part', () => {
     expect(centimesSaisis('18000')).toBe(1_800_000)
     expect(centimesSaisis('')).toBeNull()
     expect(centimesSaisis('dix-huit mille')).toBeUndefined()
+    // La règle commune des nombres saisis : les milliers recopiés et le « € » se lisent, des espaces hors des milliers non.
+    expect(centimesSaisis('1 234,56 €')).toBe(123_456)
+    expect(centimesSaisis('12 50')).toBeUndefined()
   })
 
   it('la quote-part : vide l’usage entier, une fraction, un pourcentage ; illisible indéfinie', () => {

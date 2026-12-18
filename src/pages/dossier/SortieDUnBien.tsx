@@ -1,4 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { supabase } from '../../lib/supabase'
 import { messageErreur } from '../../lib/messageErreur'
 import { gesteDuCabinetCoupe } from '../../lib/coupureDuReseau'
@@ -8,7 +9,7 @@ import type { SortieEnBase } from '../../lib/sortieDImmobilisationEnBase'
 import {
   colonnesDeLaSortie, confirmationDeLaSortie, confirmationDuRetrait, exerciceEtProposition, jugerLaSaisie, lignesDuCalcul,
   PHRASE_DE_L_ETALEMENT, PHRASE_DES_ECRITURES, PHRASE_DU_PRIX_ENCAISSE, phraseDeLaProposition, phraseDuReport,
-  refusDeLaSortieGardee, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
+  refusDeLaSortieGardee, REGLES_D_UN_MONTANT_DE_SORTIE, SAISIE_DE_SORTIE_VIDE, saisieDeLaSortieEnBase, type ConditionsLues, type SaisieDeLaSortie,
 } from '../../lib/sortieDImmobilisationVue'
 import type { Immobilisation } from '../../lib/types'
 import { ECRITURES_DES_SORTIES_PREVUES } from '../../lib/rolesDeLaSortie'
@@ -188,7 +189,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         </label>
         <label className="field">
           {saisie.nature === 'retrait' ? 'Valeur vénale au jour du retrait (€)' : saisie.nature === 'cession' ? 'Prix de cession, net de frais (€)' : 'Ce que rapporte le rebut (€)'}
-          <input inputMode="decimal" value={saisie.prix} onChange={(e) => changer('prix')(e.target.value)} />
+          <ChampNombre regles={REGLES_D_UN_MONTANT_DE_SORTIE} value={saisie.prix} onChange={(e) => changer('prix')(e.target.value)} />
         </label>
       </div>
       <div className="field-row">
@@ -198,7 +199,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         </label>
         <label className="field">
           Base amortissable admise d’un véhicule (€)
-          <input inputMode="decimal" value={saisie.baseDeductible} placeholder="Vide : sans limitation" onChange={(e) => changer('baseDeductible')(e.target.value)} />
+          <ChampNombre regles={REGLES_D_UN_MONTANT_DE_SORTIE} value={saisie.baseDeductible} placeholder="Vide : sans limitation" onChange={(e) => changer('baseDeductible')(e.target.value)} />
         </label>
         <label className="field">
           Années sous le barème kilométrique
@@ -207,7 +208,7 @@ export default function SortieDUnBien({ dossierId, bien, sortie, sorties, immobi
         {bien.cumul_repris != null && (
           <label className="field">
             Part déduite du cumul repris (€)
-            <input inputMode="decimal" value={saisie.deduitsDuCumulRepris} placeholder="Vide : non dite" onChange={(e) => changer('deduitsDuCumulRepris')(e.target.value)} />
+            <ChampNombre regles={REGLES_D_UN_MONTANT_DE_SORTIE} value={saisie.deduitsDuCumulRepris} placeholder="Vide : non dite" onChange={(e) => changer('deduitsDuCumulRepris')(e.target.value)} />
           </label>
         )}
       </div>

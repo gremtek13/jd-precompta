@@ -1,5 +1,6 @@
 import type { BienAmortissable } from './amortissements'
 import { anneeDe, formatDate, formatMoney } from './format'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   LIBELLES_DES_SORTIES, memeTaux, plusEtMoinsValuesPourLa2035, propositionDe151Septies, sortieDUnBien,
   tauxRetenuDeLaSortie, type ConditionsDe151Septies,
@@ -75,15 +76,15 @@ export function saisieDeLaSortieEnBase(l: SortieEnBase): SaisieDeLaSortie {
 
 const sansEspaces = (t: string) => t.replace(/[\s  ]/g, '').replace(',', '.')
 
-/** Des euros saisis (« 18 000,50 ») en centimes entiers ; vide : nul ; illisible : `undefined`. Jamais un arrondi muet. */
+/** Des euros saisis (« 18 000,50 ») en centimes entiers, par la règle commune des nombres saisis (lib/saisieDecimale.ts,
+ *  `REGLES_D_UN_MONTANT_DE_SORTIE`) ; vide : nul ; illisible : `undefined`. Jamais un arrondi muet. */
 export function centimesSaisis(texte: string): number | null | undefined {
-  const t = sansEspaces(texte)
-  if (t === '') return null
-  if (!/^\d+(\.\d{1,2})?$/.test(t)) return undefined
-  const [euros, decimales = ''] = t.split('.')
-  const n = Number(euros) * 100 + Number((decimales + '00').slice(0, 2))
-  return Number.isSafeInteger(n) ? n : undefined
+  const lu = lireLesCentimes(texte, REGLES_D_UN_MONTANT_DE_SORTIE)
+  return lu.etat === 'vide' ? null : lu.etat === 'lu' ? lu.centimes : undefined
 }
+
+/** La règle des champs de montant de la sortie d'un bien (et des honoraires conventionnels d'un médecin) : positifs, au centime. */
+export const REGLES_D_UN_MONTANT_DE_SORTIE = MONTANT_POSITIF
 
 /** La quote-part saisie : vide, l'usage entier ; une fraction « n/d » ; un pourcentage à deux décimales au plus (en dix-millièmes). */
 export function quotePartSaisie(texte: string): Fraction | undefined {

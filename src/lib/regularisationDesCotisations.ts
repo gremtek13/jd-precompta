@@ -163,12 +163,15 @@ export function lireLaDescription(
 
 // La part tapée, sous les deux contraintes de la base (`cotisations_declarees_part_regularisation_nature` et
 // `…_bornee`) : vide, aucune ; sinon un montant signé au centime, la virgule admise, jamais arrondi en silence.
+/** La règle du champ de la part de régularisation : signée (un trop-versé imputé), ses décimales jugées ici, au centime. */
+export const REGLES_DE_LA_PART = PRIX_SIGNE
+
 function lireLaPart(
   texte: string, nature: NatureCotisation | null, anneePayee: number | null, montantAppele: number | null,
 ): { valeur: number | null } | { refus: string } {
   // Lue par la règle de tout champ de nombre (lib/saisieDecimale.ts), comme le montant appelé du même formulaire (relecture du
   // 18/12/2026 : « 1 234,56 » s'y lisait, et se refusait ici) ; le centime se juge ici, sous ses mots.
-  const lu = lireLaSaisie(texte, PRIX_SIGNE)
+  const lu = lireLaSaisie(texte, REGLES_DE_LA_PART)
   if (lu.etat === 'vide') return { valeur: null }
   if (lu.etat === 'refusee') return { refus: 'La part de régularisation n’est pas un montant.' }
   const part = lu.valeur
