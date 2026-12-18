@@ -70,11 +70,25 @@ describe('les appels du second facteur', () => {
 
   it('inscrit une application d’authentification et rend sa clé, sans la journaliser', async () => {
     expect(await inscrireUnAppareil('  Téléphone  ', 'vous')).toEqual({
-      ok: true, valeur: { id: 'f9', qrCode: 'data:image/svg+xml;utf-8,<svg/>', secret: SECRET },
+      ok: true, valeur: { id: 'f9', qrCode: 'data:image/svg+xml;utf-8,<svg/>', secret: SECRET, uri: `otpauth://totp/x?secret=${SECRET}` },
     })
     expect(faux.appels).toEqual(['enroll {"factorType":"totp","friendlyName":"Téléphone"}'])
     faux.reponses.enroll = { data: null, error: { code: 'mfa_factor_name_conflict', status: 422, message: `conflit ${SECRET}` } }
     expect(await inscrireUnAppareil('Téléphone', 'tu')).toEqual({ ok: false, message: 'Un appareil porte déjà ce nom : choisis-en un autre.' })
+    expect(journaux().filter((t) => t.includes(SECRET))).toEqual([])
+  })
+
+  // Le lien « Ouvrir dans … » (parcours du praticien, 18/12/2026) : l'adresse que le service rend, telle quelle ; une autre forme,
+  // ou aucune, ne s'offre pas — un `href` venu du réseau ne devient jamais un `javascript:`.
+  it('rend l’adresse otpauth:// du service telle quelle, et aucune autre forme', async () => {
+    const avec = (uri: unknown) => {
+      faux.reponses.enroll = { data: { id: 'f9', type: 'totp', totp: { qr_code: 'q', secret: SECRET, uri } }, error: null }
+      return inscrireUnAppareil('Téléphone', 'tu')
+    }
+    expect(await avec(`otpauth://totp/Banc:moi?secret=${SECRET}&issuer=Banc`)).toMatchObject({ ok: true, valeur: { uri: `otpauth://totp/Banc:moi?secret=${SECRET}&issuer=Banc` } })
+    expect(await avec('javascript:alert(1)')).toMatchObject({ ok: true, valeur: { uri: null } })
+    expect(await avec('')).toMatchObject({ ok: true, valeur: { uri: null } })
+    expect(await avec(undefined)).toMatchObject({ ok: true, valeur: { uri: null } })
     expect(journaux().filter((t) => t.includes(SECRET))).toEqual([])
   })
 

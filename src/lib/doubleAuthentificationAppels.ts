@@ -17,8 +17,17 @@ function echec(etape: Etape, erreur: unknown, registre: Registre): { ok: false; 
 
 export interface SecuriteLue { facteurs: Facteur[]; niveaux: Niveaux }
 
-/** Un appareil dont l'inscription vient de commencer : la clé et son code QR, que l'écran montre une fois. */
-export interface InscriptionCommencee { id: string; qrCode: string; secret: string }
+/**
+ * Un appareil dont l'inscription vient de commencer : la clé et son code QR, que l'écran montre une fois ; et l'adresse
+ * `otpauth://` que le service rend avec eux (`totp.uri`), telle quelle, jamais recomposée — le lien « Ouvrir dans … » du
+ * téléphone qui affiche le code QR et ne peut pas le scanner lui-même. Nulle si le service n'en rend pas une de cette forme :
+ * le lien ne s'offre pas (un `href` venu d'ailleurs ne doit jamais pouvoir être un `javascript:`).
+ */
+export interface InscriptionCommencee { id: string; qrCode: string; secret: string; uri: string | null }
+
+function adresseDeLApplication(uri: unknown): string | null {
+  return typeof uri === 'string' && uri.startsWith('otpauth://') ? uri : null
+}
 
 function niveauLu(valeur: unknown): Niveau | null {
   return valeur === 'aal1' || valeur === 'aal2' ? valeur : null
@@ -48,7 +57,7 @@ export async function inscrireUnAppareil(nom: string, registre: Registre): Promi
   try {
     const { data, error } = await supabase.auth.mfa.enroll({ factorType: 'totp', friendlyName: nom.trim() })
     if (error || !data || data.type !== 'totp' || !data.totp?.secret) return echec('inscription', error, registre)
-    return { ok: true, valeur: { id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret } }
+    return { ok: true, valeur: { id: data.id, qrCode: data.totp.qr_code, secret: data.totp.secret, uri: adresseDeLApplication(data.totp.uri) } }
   } catch (e) {
     return echec('inscription', e, registre)
   }

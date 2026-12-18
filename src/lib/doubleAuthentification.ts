@@ -180,6 +180,8 @@ export interface MotsDuSecondFacteur {
   confirme: string
   jetonARafraichir: string
   copieImpossible: string
+  /** Le lien qui ouvre l'adresse `otpauth://` dans l'application d'authentification du même téléphone. */
+  ouvrirDansLApplication: string
   confirmationRetrait: (nom: string, dernierVerifie: boolean) => string
 }
 
@@ -197,6 +199,7 @@ export const MOTS: Readonly<Record<Registre, MotsDuSecondFacteur>> = {
     confirme: 'Appareil confirmé : la prochaine connexion demandera son code.',
     jetonARafraichir: 'La session ne reflète pas encore le dernier changement des appareils de ce compte : actualisez-la avant tout autre geste.',
     copieImpossible: 'La copie a échoué : recopiez la clé à la main.',
+    ouvrirDansLApplication: 'Ouvrir dans votre application d’authentification',
     confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
       + (dernier ? ' C’est le dernier appareil confirmé : ce compte se connectera de nouveau avec son seul mot de passe.' : ''),
   },
@@ -213,6 +216,7 @@ export const MOTS: Readonly<Record<Registre, MotsDuSecondFacteur>> = {
     confirme: 'Appareil confirmé : ta prochaine connexion demandera son code.',
     jetonARafraichir: 'Ta session ne reflète pas encore le dernier changement de tes appareils : actualise-la avant tout autre geste.',
     copieImpossible: 'La copie a échoué : recopie la clé à la main.',
+    ouvrirDansLApplication: 'Ouvrir dans ton application d’authentification',
     confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
       + (dernier ? ' C’est le dernier appareil confirmé : ton compte se connectera de nouveau avec ton seul mot de passe.' : ''),
   },
@@ -229,6 +233,7 @@ export const MOTS: Readonly<Record<Registre, MotsDuSecondFacteur>> = {
     confirme: 'Appareil confirmé : la prochaine connexion demandera son code.',
     jetonARafraichir: 'La session ne reflète pas encore le dernier changement des appareils de ce compte : l’actualiser avant tout autre geste.',
     copieImpossible: 'La copie a échoué : recopier la clé à la main.',
+    ouvrirDansLApplication: 'Ouvrir dans l’application d’authentification',
     confirmationRetrait: (nom, dernier) => `Retirer « ${nom} » ? Ses codes ne seront plus acceptés.`
       + (dernier ? ' C’est le dernier appareil confirmé : ce compte se connectera de nouveau avec son seul mot de passe.' : ''),
   },
