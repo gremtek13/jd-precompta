@@ -31,6 +31,7 @@ import { CONDITIONS_DES_SORTIES_SANS_OBJET, SORTIES_SANS_OBJET } from './sorties
 import { SORTIES_ABSENTES } from './sortieDImmobilisation'
 import { VEHICULES_AU_REEL_ABSENTS } from './vehiculesAuReelDeLa2035'
 import { PARTS_PERSONNELLES_ABSENTES } from './partsPersonnellesDesMoteurs'
+import { montantsAuFormatDeLApplication } from './montantsDesRefus'
 
 // RELECTURE INDÉPENDANTE DU PAIEMENT D'UNE PIÈCE PAR LA CAISSE (ligne 26.6, lots C8, C9a et C9b ; CAISSE-Q4, (B)), AVANT QUE
 // LE DRAPEAU NE SE LÈVE. Chaque défaut confirmé y était prouvé par un `it.fails`, le drapeau `PAIEMENT_PAR_LA_CAISSE_EXPORTE`
@@ -251,7 +252,8 @@ describe('défaut 2 — un paiement par la caisse d’un centime de moins que la
     const verdict = verdictDuReglement({ date: '2026-03-12', montant: '-39,99' }, ctx, donneesDeLaCaisse, PIECE_DU_PAIEMENT)
     // Les mots de la base (le code 22023 se garde dans paiementParLaCaisse.test.ts, confronté au texte de la migration).
     expect(verdict).toEqual({ etat: 'refuse', message:
-      "Ce paiement laisserait 0,01 € à régler sur cette pièce : sous l'écart où une pièce se dit réglée, son écriture ne s'équilibrerait pas. Le montant exact qui la règle est une sortie de 40,00 € — ou corrige d'abord le montant de la pièce." })
+      // À l'écran, les montants passent au format de l'application (insécables).
+      montantsAuFormatDeLApplication("Ce paiement laisserait 0,01 € à régler sur cette pièce : sous l'écart où une pièce se dit réglée, son écriture ne s'équilibrerait pas. Le montant exact qui la règle est une sortie de 40,00 € — ou corrige d'abord le montant de la pièce.") })
   })
 
   it('une pièce dont le montant change après son paiement (40,00 → 40,01) se dit à retirer, et retient la validation', () => {
