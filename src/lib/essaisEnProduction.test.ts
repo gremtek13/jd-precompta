@@ -704,7 +704,10 @@ describe('les essais de la base, rejoués en production', () => {
     // entré dans la famille « apres », après sa migration préparée ; 9 contrôles justes sur une copie de la réplique à 326 munie
     // d'elle (ses gardes de tête et de fin éprouvées, ses étapes 4 et 6 en faute sous le corps de la 55), sa ligne « EN ATTENTE »
     // seule sans elle.
-    expect(cas.length).toBe(20)
+    // Vingt et un le même jour : `verrouDeLaPieceReglee` (la course du type d'une pièce réglée, `verrou_de_la_piece_reglee`,
+    // préparée 57) entré dans la famille « apres », après sa migration préparée ; 24 lignes justes sur une copie de la réplique à
+    // 326 munie d'elle (sept mutations du catalogue et de la fonction qui mordent), sa ligne « EN ATTENTE » seule sans elle.
+    expect(cas.length).toBe(21)
     for (const [essai, c] of cas) {
       expect(CLASSEMENT.production, essai).toContain(essai)
       expect(c.raison.length, essai).toBeGreaterThan(20)
