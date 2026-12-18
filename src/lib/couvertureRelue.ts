@@ -24,7 +24,8 @@
 //     veille au soir (le matin si le reste du compte le dit, sinon rien) ;
 //   - sans précédent qui tranche (le premier relevé du compte, un trou, deux relevés qui se recouvrent plus d'un jour), la
 //     convention que dit le chaînage du relevé avec son SUIVANT (la même banque), sinon celle que TOUS les chaînages du compte
-//     disent ensemble ;
+//     disent ensemble — ce dernier recours tombe avec REL-BQ1-Q9 (lib/conventionAuxSeulsVoisins.ts, la préparée n° 56) : un
+//     relevé importé n'importe où sur le compte l'ôtait ou l'imposait à des relevés d'avant que rien n'avait touché ;
 //   - sinon, aucune : le relevé ne couvre rien (le côté fermé).
 //
 // LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; la n° 55,
@@ -63,6 +64,7 @@
 // LA CHARGE. Les contrôles se rangent une fois ; les mouvements se trient une fois par date et se cumulent ; chaque contrôle lit
 // ses sommes par recherche dichotomique : O(C log C + M log M + C log M), jamais M × C. Chaque champ d'un mouvement se lit une fois.
 
+import { CONVENTION_AUX_SEULS_VOISINS_PREVUE } from './conventionAuxSeulsVoisins'
 import { formatDate } from './format'
 
 /** REL-BQ1 : levé avec la migration n° 55 rangée dans l'export (REL-BQ1-Q5 (A)). Levé, chaque lecteur relit chaque contrôle
@@ -178,8 +180,8 @@ function avecLeurPrecedent<C extends ControleARelire>(controles: readonly C[]): 
 /**
  * La convention du solde d'ouverture de chaque relevé daté : celle que son contrôle garde ; sinon, lue au chaînage des soldes
  * (l'en-tête), celle que dit son précédent ; sinon celle que dit son suivant ; sinon celle que tous les chaînages du compte disent
- * ensemble ; sinon `null`. Une convention gardée ne vote pas pour ses voisins : le chaînage ne lit que les soldes. Les contrôles
- * reçus sont ceux d'UN compte, à soldes lus (`lectureIncomplete`).
+ * ensemble — jamais, `CONVENTION_AUX_SEULS_VOISINS_PREVUE` levé (REL-BQ1-Q9) ; sinon `null`. Une convention gardée ne vote pas
+ * pour ses voisins : le chaînage ne lit que les soldes. Les contrôles reçus sont ceux d'UN compte, à soldes lus (`lectureIncomplete`).
  */
 export function conventionsDesSoldes<C extends ControleARelire>(controles: readonly C[]): Map<C, ConventionDuSolde | null> {
   const rangees = avecLeurPrecedent(controles)
@@ -193,8 +195,9 @@ export function conventionsDesSoldes<C extends ControleARelire>(controles: reado
       parLeSuivant.set(precedent, dites.add(j))
     }
   }
+  // REL-BQ1-Q9, levé : le compte ne date plus rien, ses voisins seuls (un import lointain ne change plus un relevé d'avant).
   const votes = new Set([...propres.values()].filter(estUneConvention))
-  const duCompte = votes.size === 1 ? [...votes][0] : null
+  const duCompte = !CONVENTION_AUX_SEULS_VOISINS_PREVUE && votes.size === 1 ? [...votes][0] : null
   const conventions = new Map<C, ConventionDuSolde | null>()
   for (const { releve: k } of rangees) {
     const propre = propres.get(k)
