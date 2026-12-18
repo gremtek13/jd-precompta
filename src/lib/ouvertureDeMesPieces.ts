@@ -47,7 +47,8 @@ export const FICHIER_INTROUVABLE = 'Ce fichier ne peut pas s’ouvrir d’ici. P
 /** Le lien du fichier n'a pas pu être créé (fichier absent, refus, réseau). */
 export const FICHIER_INDISPONIBLE = 'Ce fichier ne s’ouvre pas pour l’instant. Réessaie dans un moment ; s’il ne s’ouvre toujours pas, préviens ton cabinet.'
 /** Le navigateur a refusé la nouvelle fenêtre. */
-export const OUVERTURE_BLOQUEE = 'Ton navigateur a bloqué l’ouverture du fichier. Autorise les fenêtres pour ce site, puis réessaie : le fichier, lui, est bien là.'
+// Juste sur iPhone comme sur ordinateur : iOS n'a pas de réglage « pour ce site », mais l'option « Bloquer les pop-up » de Safari.
+export const OUVERTURE_BLOQUEE = 'Ton navigateur a bloqué l’ouverture du fichier. Sur iPhone ou iPad, désactive « Bloquer les pop-up » dans les réglages de Safari ; sur ordinateur, autorise les fenêtres pour ce site depuis la barre d’adresse. Puis réessaie : le fichier, lui, est bien là.'
 
 /** La phrase qui dit au client pourquoi le fichier ne s'est pas ouvert, d'après la CAUSE, jamais d'après la phrase du cabinet. */
 export function motDuRefus(cause: CauseDuRefus): string {

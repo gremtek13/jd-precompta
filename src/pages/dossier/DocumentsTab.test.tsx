@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsTab from './DocumentsTab'
 import { EmplacementPanneauDroit, FournisseurPanneauDroit } from '../../components/PanneauDroit'
 import type { DocumentDivers, SousDossier } from '../../lib/types'
+import { espionnerLesOnglets } from '../../test/ongletsOuverts'
 
 // « C'est une facture » recrée une pièce à partir d'un document déjà en stockage, puis supprime le
 // document. Trois façons de s'y tromper en silence, et le verrou est la pire : la détection de
@@ -1108,8 +1109,7 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
   it('ce qui ne se prévisualise pas le dit, et s’ouvre dans un onglet par lib/apercu.ts', async () => {
     reinitialiser()
     faux.documents = [documentDeTest({ nom_fichier: 'releve.csv', storage_path: 'dossier-de-test/releve.csv' })]
-    const onglet = { opener: {} } as unknown as Window
-    const ouverture = vi.spyOn(window, 'open').mockReturnValue(onglet)
+    const onglets = espionnerLesOnglets()
     rendre()
     fireEvent.click(await screen.findByText('releve.csv'))
     expect(await within(volet()).findByText(/Ce type de fichier ne s’affiche pas ici/)).toBeDefined()
@@ -1117,8 +1117,9 @@ describe('DocumentsTab — la fiche d’un document dans le volet', () => {
 
     await act(async () => { fireEvent.click(within(volet()).getByRole('button', { name: 'Ouvrir dans un onglet ↗' })) })
 
-    expect(ouverture).toHaveBeenCalledWith('https://signee.test/dossier-de-test/releve.csv', '_blank')
-    expect(onglet.opener).toBeNull()
+    expect(onglets.appels).toEqual([{ url: '', cible: '_blank' }])
+    expect(onglets.adresses()).toEqual(['https://signee.test/dossier-de-test/releve.csv'])
+    expect(onglets.onglets[0].opener).toBeNull()
   })
 
   it('« Supprimer » depuis la fiche demande la même confirmation, n’écrit qu’une fois sur trois clics, et ferme la fiche', async () => {

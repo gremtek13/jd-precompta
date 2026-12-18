@@ -1,10 +1,16 @@
 import { readFileSync, readdirSync } from 'node:fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+// Le JOURNAL ordonné de ce qui se passe : c'est l'ordre qui prouve que l'onglet s'ouvre DANS le geste, avant toute attente.
 const faux = vi.hoisted(() => ({
   url: 'https://exemple/fichier.pdf' as string | null,
   erreur: null as { message: string } | null,
+  leve: false,
+  /** Retenue, la signature ne revient qu'à `liberer()`. */
+  retenir: false,
+  liberer: null as null | (() => void),
   appels: [] as { seau: string; chemin: string; secondes: number }[],
+  journal: [] as string[],
 }))
 
 vi.mock('./supabase', () => ({
@@ -13,40 +19,61 @@ vi.mock('./supabase', () => ({
       from: (seau: string) => ({
         createSignedUrl: (chemin: string, secondes: number) => {
           faux.appels.push({ seau, chemin, secondes })
-          return Promise.resolve(
-            faux.erreur || !faux.url
-              ? { data: null, error: faux.erreur }
-              : { data: { signedUrl: faux.url }, error: null },
-          )
+          faux.journal.push('signer')
+          if (faux.leve) return Promise.reject(new Error('Failed to fetch'))
+          const reponse = faux.erreur || !faux.url
+            ? { data: null, error: faux.erreur }
+            : { data: { signedUrl: faux.url }, error: null }
+          if (!faux.retenir) return Promise.resolve(reponse)
+          return new Promise((r) => { faux.liberer = () => r(reponse) })
         },
       }),
     },
   },
 }))
 
-const { ouvrirApercu } = await import('./apercu')
+const { ouvrirApercu, ouvrirApercuDans, reserverUnOnglet, fermerLOnglet, OUVERTURE_BLOQUEE_AU_CABINET } = await import('./apercu')
 
-// Ce que `window.open` a reçu, et ce qu'il a rendu. Le RETOUR est tout l'enjeu : c'est le seul
+// Ce que `window.open` a reçu, ce qu'il a rendu, et ce qu'est devenu l'onglet. Le RETOUR est tout l'enjeu : c'est le seul
 // signal qu'un navigateur donne quand il refuse une fenêtre surgissante.
-const ouvert = { urls: [] as string[], bloque: false, opener: 'intact' as unknown }
+interface Onglet { opener: unknown; closed: boolean; adresse: string | null; openerALaNavigation: unknown }
+const ouvert = { appels: [] as { url: string; options?: string }[], bloque: false, onglets: [] as Onglet[] }
 
 beforeEach(() => {
   faux.url = 'https://exemple/fichier.pdf'
   faux.erreur = null
+  faux.leve = false
+  faux.retenir = false
+  faux.liberer = null
   faux.appels = []
-  ouvert.urls = []
+  faux.journal = []
+  ouvert.appels = []
   ouvert.bloque = false
-  ouvert.opener = 'intact'
+  ouvert.onglets = []
   vi.stubGlobal('window', {
     // Le faux MODÉLISE la règle du navigateur qui décide de toute la conception de ce module : avec
     // le mot-clé `noopener`, la spécification HTML refuse de rendre une référence à l'ouvrant, donc
     // `window.open` rend `null` MÊME QUAND IL RÉUSSIT. Sans cette fidélité-là, remettre `noopener`
     // passerait inaperçu — et le module perdrait silencieusement sa seule façon de voir un blocage.
     open: (url: string, _cible?: string, options?: string) => {
-      ouvert.urls.push(url)
+      ouvert.appels.push({ url, options })
+      faux.journal.push(`ouvrir(${JSON.stringify(url)})`)
       if (ouvert.bloque || (options ?? '').includes('noopener')) return null
-      const onglet = { get opener() { return ouvert.opener }, set opener(v: unknown) { ouvert.opener = v } }
-      return onglet
+      const onglet: Onglet = { opener: 'la page ouvrante', closed: false, adresse: null, openerALaNavigation: undefined }
+      ouvert.onglets.push(onglet)
+      return {
+        get opener() { return onglet.opener },
+        set opener(v: unknown) { onglet.opener = v },
+        get closed() { return onglet.closed },
+        close: () => { onglet.closed = true; faux.journal.push('fermer') },
+        location: {
+          replace: (adresse: string) => {
+            onglet.adresse = adresse
+            onglet.openerALaNavigation = onglet.opener
+            faux.journal.push(`mener(${adresse})`)
+          },
+        },
+      }
     },
   })
 })
@@ -54,16 +81,33 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals() })
 
 describe('ouvrirApercu', () => {
-  it('signe puis ouvre, et coupe la référence vers la page ouvrante', async () => {
-    expect(await ouvrirApercu('pieces', 'd1/facture.pdf', 300, 'd1')).toEqual({ ok: true })
+  it('ouvre l’onglet VIDE de façon synchrone, avant toute attente, puis lui donne l’adresse quand elle arrive (Safari iOS)', async () => {
+    faux.retenir = true
+    // PAS d'`await` ici : ce qui est au journal au retour de l'appel s'est fait DANS le geste. Safari iOS refuse toute fenêtre
+    // ouverte après une attente ; ouvrir après la signature (le code d'avant le 18/12/2026) laisserait ici le journal à
+    // ['signer'], sans onglet.
+    const promesse = ouvrirApercu('pieces', 'd1/facture.pdf', 300, 'd1')
+    expect(faux.journal).toEqual(['ouvrir("")', 'signer'])
+    expect(ouvert.onglets).toHaveLength(1)
+    expect(ouvert.onglets[0].adresse).toBeNull()
+    // La référence de l'onglet vers cette page est coupée dès son ouverture, pendant qu'il est encore vide.
+    expect(ouvert.onglets[0].opener).toBeNull()
+
+    faux.liberer!()
+    expect(await promesse).toEqual({ ok: true })
+    expect(faux.journal).toEqual(['ouvrir("")', 'signer', 'mener(https://exemple/fichier.pdf)'])
     expect(faux.appels).toEqual([{ seau: 'pieces', chemin: 'd1/facture.pdf', secondes: 300 }])
-    expect(ouvert.urls).toEqual(['https://exemple/fichier.pdf'])
-    // `opener = null` plutôt que le mot-clé `noopener` : voir le test suivant, c'est lui qui
-    // explique pourquoi les deux ne sont PAS interchangeables ici.
-    expect(ouvert.opener).toBeNull()
+    // Et elle l'était encore quand l'adresse du stockage y est arrivée : jamais l'adresse signée liée à nous.
+    expect(ouvert.onglets[0].openerALaNavigation).toBeNull()
   })
 
-  it('ne signe jamais un chemin hors du dossier, et ne le recopie pas (CFCS-Q1)', async () => {
+  it('ouvre sans `noopener` : le retour de `window.open` reste lisible', async () => {
+    await ouvrirApercu('pieces', 'd1/facture.pdf', 300, 'd1')
+    expect(ouvert.appels).toHaveLength(1)
+    expect(ouvert.appels[0].options ?? '').not.toMatch(/noopener/)
+  })
+
+  it('ne signe jamais un chemin hors du dossier, ne le recopie pas, et n’ouvre aucun onglet (CFCS-Q1)', async () => {
     for (const chemin of ['d2/facture.pdf', 'd1/../d2/facture.pdf', 'd1', '/d1/facture.pdf']) {
       const r = await ouvrirApercu('pieces', chemin, 300, 'd1')
       expect(r.ok).toBe(false)
@@ -71,43 +115,85 @@ describe('ouvrirApercu', () => {
       if (!r.ok) expect(r.cause).toBe('chemin')
     }
     expect(faux.appels).toEqual([])
-    expect(ouvert.urls).toEqual([])
+    expect(ouvert.appels).toEqual([])
   })
 
-  it('DIT que le navigateur a bloqué, au lieu de rendre « ok »', async () => {
-    // LE DÉFAUT D'ORIGINE, sur les cinq copies : personne ne lisait le retour de `window.open`.
-    // Appelé après un `await` — ce que font les cinq, puisqu'ils attendent une URL signée — il sort
-    // de la fenêtre d'activation transitoire du navigateur, rend `null`, et il ne se passe RIEN :
-    // ni onglet, ni message. Un bouton cassé a exactement la même tête.
+  it('DIT que le navigateur a bloqué, au lieu de rendre « ok », sans rien demander au stockage', async () => {
+    // LE DÉFAUT D'ORIGINE, sur les cinq copies : personne ne lisait le retour de `window.open`. Un bouton cassé a exactement
+    // la même tête qu'une fenêtre refusée.
     ouvert.bloque = true
     const r = await ouvrirApercu('pieces', 'd1/facture.pdf', 300, 'd1')
     expect(r.ok).toBe(false)
-    expect(r.ok === false && r.message).toMatch(/bloquée par le navigateur/)
-    // Le message nomme la SORTIE, sinon il dit seulement qu'on a perdu.
-    expect(r.ok === false && r.message).toMatch(/le fichier, lui, est bien là/)
-    // Une phrase du cabinet, qui se vouvoie (relecture du 12/12/2026 : « Autorise …, puis réessaie ») ; le client a la sienne,
-    // tirée de la cause (lib/ouvertureDeMesPieces.ts).
-    expect(r.ok === false && r.message).toMatch(/Autorisez .*réessayez/)
     expect(r.ok === false && r.cause).toBe('bloquee')
+    expect(r.ok === false && r.message).toBe(OUVERTURE_BLOQUEE_AU_CABINET)
+    expect(faux.appels).toEqual([])
   })
 
-  it('rend la RAISON quand l’URL signée échoue, jamais « indisponible » tout court', async () => {
-    // Trois des cinq copies disaient « Aperçu indisponible. » sans passer par `messageErreur` :
-    // l'opérateur ne pouvait pas savoir s'il devait corriger, réessayer ou appeler l'administrateur.
+  it('la phrase du blocage est juste sur iPhone comme sur ordinateur, et vouvoie le cabinet', () => {
+    expect(OUVERTURE_BLOQUEE_AU_CABINET).toMatch(/bloquée par le navigateur/)
+    // iOS n'a pas de réglage « pour ce site » : l'option de Safari est nommée.
+    expect(OUVERTURE_BLOQUEE_AU_CABINET).toMatch(/iPhone.*désactivez « Bloquer les pop-up » dans les réglages de Safari/)
+    expect(OUVERTURE_BLOQUEE_AU_CABINET).toMatch(/sur ordinateur, autorisez .* pour ce site/)
+    // Le message nomme la SORTIE, sinon il dit seulement qu'on a perdu.
+    expect(OUVERTURE_BLOQUEE_AU_CABINET).toMatch(/réessayez : le fichier, lui, est bien là/)
+    expect(OUVERTURE_BLOQUEE_AU_CABINET).not.toMatch(/\b(tu|ton|ta|tes|autorise|réessaie)\b/i)
+  })
+
+  it('rend la RAISON quand l’URL signée échoue, et referme l’onglet resté vide', async () => {
+    // Trois des cinq copies disaient « Aperçu indisponible. » sans passer par `messageErreur`.
     faux.erreur = { message: 'Object not found' }
     const r = await ouvrirApercu('packs', 'd1/p/pack.zip', 60, 'd1')
     expect(r.ok).toBe(false)
     expect(r.ok === false && r.message).toMatch(/Object not found/)
     expect(r.ok === false && r.cause).toBe('lien')
-    // Et surtout : on n'ouvre rien.
-    expect(ouvert.urls).toEqual([])
+    // L'onglet ouvert dans le geste ne reste pas vide à l'écran : il se referme, et n'a été mené nulle part.
+    expect(faux.journal).toEqual(['ouvrir("")', 'signer', 'fermer'])
+    expect(ouvert.onglets[0].adresse).toBeNull()
+  })
+
+  it('referme l’onglet et laisse remonter l’erreur quand la signature lève (le réseau coupé)', async () => {
+    faux.leve = true
+    await expect(ouvrirApercu('pieces', 'd1/facture.pdf', 300, 'd1')).rejects.toThrow('Failed to fetch')
+    expect(ouvert.onglets[0].closed).toBe(true)
+    expect(ouvert.onglets[0].adresse).toBeNull()
   })
 
   it('passe la durée de validité telle qu’on la lui donne', async () => {
-    // Exigée sans valeur par défaut : 300 s pour consulter un justificatif, 60 s pour un
-    // téléchargement immédiat. Un paramètre par défaut est un angle mort des tests.
+    // Exigée sans valeur par défaut : 300 s pour consulter un justificatif, 60 s pour un téléchargement immédiat.
     await ouvrirApercu('packs', 'd1/p/pack.zip', 60, 'd1')
     expect(faux.appels[0].secondes).toBe(60)
+  })
+})
+
+describe('reserverUnOnglet, ouvrirApercuDans, fermerLOnglet : l’appelant qui attend avant de connaître le chemin', () => {
+  it('l’onglet réservé reçoit l’adresse ; refusé par le navigateur, il se dit sans signature', async () => {
+    const onglet = reserverUnOnglet()
+    expect(ouvert.onglets[0].opener).toBeNull()
+    expect(await ouvrirApercuDans(onglet, 'ventes', 'd1/imports/a.pdf', 60, 'd1')).toEqual({ ok: true })
+    expect(ouvert.onglets[0].adresse).toBe('https://exemple/fichier.pdf')
+
+    ouvert.bloque = true
+    const refuse = reserverUnOnglet()
+    expect(refuse).toBeNull()
+    const r = await ouvrirApercuDans(refuse, 'ventes', 'd1/imports/a.pdf', 60, 'd1')
+    expect(r.ok === false && r.cause).toBe('bloquee')
+    expect(faux.appels).toHaveLength(1)
+  })
+
+  it('un chemin hors du dossier referme l’onglet réservé, sans rien demander au stockage', async () => {
+    const onglet = reserverUnOnglet()
+    const r = await ouvrirApercuDans(onglet, 'ventes', 'd2/imports/a.pdf', 60, 'd1')
+    expect(r.ok === false && r.cause).toBe('chemin')
+    expect(ouvert.onglets[0].closed).toBe(true)
+    expect(faux.appels).toEqual([])
+  })
+
+  it('fermerLOnglet referme un onglet ouvert, et ne fait rien d’un onglet refusé ou déjà fermé', () => {
+    fermerLOnglet(null)
+    const onglet = reserverUnOnglet()
+    fermerLOnglet(onglet)
+    fermerLOnglet(onglet)
+    expect(faux.journal).toEqual(['ouvrir("")', 'fermer'])
   })
 })
 

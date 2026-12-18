@@ -7,6 +7,7 @@ import { MOTS_DES_REFUS_DE_LA_PROPOSITION } from '../../lib/propositionCategorie
 import type { Categorie, DeclarationEreportingHorsApplication, Piece, SourceDeclarationEreporting, TiersCategorie } from '../../lib/types'
 import type { DonneesHorsDeFrance } from './FicheHorsDeFrance'
 import { ECARTS_ET_DECLARATIONS_VIDES } from '../../test/ereportingDeLaPiece'
+import { espionnerLesOnglets } from '../../test/ongletsOuverts'
 
 // La fiche « hors de France » d'un dossier qui n'en a aucune, lue en entier : ce fichier ne la regarde pas
 // (FicheHorsDeFrance.test.tsx le fait), il lui faut seulement de quoi monter la fiche de la pièce.
@@ -607,10 +608,12 @@ describe('FichePiece — une facture reçue de la plateforme du client', () => {
     expect(faux.cheminsSignes).toEqual(['d1/1-fa-42-lisible.pdf'])
     expect(document.querySelector('iframe')?.getAttribute('src')).toBe('https://stockage.exemple/d1/1-fa-42-lisible.pdf')
 
-    const ouvrir = vi.spyOn(window, 'open').mockReturnValue({ opener: null } as unknown as Window)
+    const onglets = espionnerLesOnglets()
     await act(async () => { screen.getByText('Voir l’original transmis (XML) ↗').click() })
     expect(faux.cheminsSignes).toEqual(['d1/1-fa-42-lisible.pdf', 'd1/1-fa-42.xml'])
-    expect(ouvrir).toHaveBeenCalledWith('https://stockage.exemple/d1/1-fa-42.xml', '_blank')
+    // L'onglet s'ouvre vide dans le clic, puis reçoit l'adresse signée (lib/apercu.ts).
+    expect(onglets.appels).toEqual([{ url: '', cible: '_blank' }])
+    expect(onglets.adresses()).toEqual(['https://stockage.exemple/d1/1-fa-42.xml'])
   })
 
   it('n’offre ni fichier à remplacer ni lecture automatique, et dit pourquoi', async () => {

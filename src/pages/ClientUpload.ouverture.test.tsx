@@ -5,6 +5,7 @@ import ClientUpload from './ClientUpload'
 import { FICHIER_INDISPONIBLE, FICHIER_INTROUVABLE, OUVERTURE_BLOQUEE } from '../lib/ouvertureDeMesPieces'
 import type { DocumentDivers, Piece } from '../lib/types'
 import { typo } from '../lib/typographie'
+import { espionnerLesOnglets, type OngletsOuverts } from '../test/ongletsOuverts'
 
 // « VOIR » DANS « MES PIÈCES » (demande du cabinet du 16/11/2026) : le client ouvre le fichier d'un de ses envois. Le vrai
 // `ouvrirApercu` (lib/apercu.ts) tourne ici, devant un faux stockage et un faux `window.open` : le test voit ce qui part au
@@ -90,8 +91,8 @@ function documentDivers(o: Partial<DocumentDivers> = {}): DocumentDivers {
   }
 }
 
-let ouvertures: string[] = []
-let bloquer = false
+// L'onglet s'ouvre vide dans le toucher, puis reçoit l'adresse signée (lib/apercu.ts, Safari iOS) : `adresses()` dit où il est arrivé.
+let onglets: OngletsOuverts
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] })
@@ -108,12 +109,7 @@ beforeEach(() => {
   faux.erreurDeSignature = null
   faux.retenir = false
   faux.enAttente = []
-  ouvertures = []
-  bloquer = false
-  vi.spyOn(window, 'open').mockImplementation((url?: string | URL) => {
-    ouvertures.push(String(url))
-    return bloquer ? null : ({ opener: window } as unknown as Window)
-  })
+  onglets = espionnerLesOnglets()
 })
 afterEach(() => { vi.useRealTimers(); vi.restoreAllMocks() })
 
@@ -133,7 +129,9 @@ describe('« Voir » dans « Mes pièces »', () => {
       { seau: 'pieces', chemin: 'dossier-de-test/facture.pdf', secondes: 300 },
       { seau: 'pieces', chemin: 'dossier-de-test/releve.pdf', secondes: 300 },
     ])
-    expect(ouvertures).toEqual(['https://exemple/dossier-de-test/facture.pdf', 'https://exemple/dossier-de-test/releve.pdf'])
+    expect(onglets.adresses()).toEqual(['https://exemple/dossier-de-test/facture.pdf', 'https://exemple/dossier-de-test/releve.pdf'])
+    // Chaque onglet s'est ouvert VIDE, dans le toucher, avant l'attente de la signature.
+    expect(onglets.appels).toEqual([{ url: '', cible: '_blank' }, { url: '', cible: '_blank' }])
     expect(screen.queryByRole('alert')).toBeNull()
   })
 
@@ -148,7 +146,7 @@ describe('« Voir » dans « Mes pièces »', () => {
     await monter()
     await act(async () => { fireEvent.click(voir('ailleurs.pdf')) })
     expect(faux.signatures).toEqual([])
-    expect(ouvertures).toEqual([])
+    expect(onglets.appels).toEqual([])
     const alerte = screen.getByRole('alert')
     expect(alerte.textContent).toBe(typo(FICHIER_INTROUVABLE))
     expect(alerte.textContent).not.toMatch(/autre-dossier/)
@@ -159,14 +157,16 @@ describe('« Voir » dans « Mes pièces »', () => {
     await monter()
     await act(async () => { fireEvent.click(voir('facture.pdf')) })
     expect(screen.getByRole('alert').textContent).toBe(typo(FICHIER_INDISPONIBLE))
-    expect(ouvertures).toEqual([])
+    // L'onglet ouvert dans le toucher s'est refermé, sans adresse.
+    expect(onglets.adresses()).toEqual([])
+    expect(onglets.refermes()).toBe(1)
 
     faux.erreurDeSignature = null
-    bloquer = true
+    onglets.bloquer = true
     await act(async () => { fireEvent.click(voir('facture.pdf')) })
     expect(screen.getByRole('alert').textContent).toBe(typo(OUVERTURE_BLOQUEE))
 
-    bloquer = false
+    onglets.bloquer = false
     await act(async () => { fireEvent.click(voir('facture.pdf')) })
     expect(screen.queryByRole('alert')).toBeNull()
   })
@@ -183,7 +183,8 @@ describe('« Voir » dans « Mes pièces »', () => {
     // Pendant l'ouverture, les « Voir » sont désactivés ; ils reviennent après.
     expect((voir('releve.pdf') as HTMLButtonElement).disabled).toBe(true)
     await act(async () => { for (const r of faux.enAttente.splice(0)) r() })
-    expect(ouvertures).toHaveLength(1)
+    expect(onglets.appels).toHaveLength(1)
+    expect(onglets.adresses()).toHaveLength(1)
     expect((voir('releve.pdf') as HTMLButtonElement).disabled).toBe(false)
   })
 
