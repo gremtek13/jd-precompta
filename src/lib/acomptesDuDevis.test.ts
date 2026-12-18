@@ -209,9 +209,10 @@ describe('juger l’acompte', () => {
   it('l’espace des milliers d’un montant d’acompte se lit ; un négatif reste « positif », tout autre texte « n’est pas un nombre »', () => {
     for (const e of [' ', '\u00a0', '\u202f']) {
       expect(demandeDeLaSaisie({ mode: 'ttc', montant: `1${e}234,56`, dateVersement: '' })).toEqual({ mode: 'ttc', ttcCentimes: 123456 })
-      expect(demandeDeLaSaisie({ mode: 'pourcentage', montant: `1${e}0`, dateVersement: '' })).toEqual({ mode: 'pourcentage', pourcentage: 10 })
+      expect(demandeDeLaSaisie({ mode: 'pourcentage', montant: `1${e}000`, dateVersement: '' })).toEqual({ mode: 'pourcentage', pourcentage: 1000 })
     }
-    for (const montant of ['trente', '1 2 x', '1,2,3', '12 ,5']) {
+    // La règle commune des nombres saisis : une espace ne sépare que des milliers (« 1 0 » ne se lit plus 10).
+    for (const montant of ['trente', '1 2 x', '1,2,3', '12 50', '1 0']) {
       expect(jugerLAcompte(entree({ saisie: { mode: 'ttc', montant, dateVersement: '' } })), montant)
         .toEqual({ ok: false, refus: REFUS_SAISIE_ACOMPTE.montantIllisible })
       expect(jugerLAcompte(entree({ saisie: { mode: 'pourcentage', montant, dateVersement: '' } })), montant)

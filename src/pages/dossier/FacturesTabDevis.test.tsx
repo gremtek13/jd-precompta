@@ -320,6 +320,9 @@ describe.each(['cabinet', 'client'] as const)('Devis dans l’onglet Factures �
     saisir('Client (nom ou raison sociale)', 'Nouveau Fictif SAS')
     // Un prix vide n'est pas un prix (jamais zéro) : la ligne n'est pas une ligne de devis, dans l'ordre de la base.
     expect(within(fenetre).getByText(/La ligne 1 n'est pas une ligne de devis/)).toBeTruthy()
+    // Des espaces hors des milliers ne se lisent pas (la règle commune des nombres saisis) : toujours pas une ligne de devis.
+    saisir('Prix unitaire HT de la ligne 1', '25 05')
+    expect(within(fenetre).getByText(/La ligne 1 n'est pas une ligne de devis/)).toBeTruthy()
     saisir('Prix unitaire HT de la ligne 1', '250,5')
     expect(within(fenetre).getByText('Ligne 1 : sa désignation manque.')).toBeTruthy()
     saisir('Désignation de la ligne 1', 'Étude')

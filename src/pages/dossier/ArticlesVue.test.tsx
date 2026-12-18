@@ -443,6 +443,11 @@ describe('Articles — « Nouvel article »', () => {
     expect(screen.getByText(/^Le prix n’est pas un nombre que l’écran sait lire/)).toBeTruthy()
     fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '0,1234567' } })
     expect(screen.getByText(/^Le prix unitaire hors taxes de l'article est positif ou nul, à six décimales au plus/)).toBeTruthy()
+    // La règle commune des nombres saisis : des espaces hors des milliers ne se lisent pas, les milliers recopiés si.
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '12 50' } })
+    expect(screen.getByText(/^Le prix n’est pas un nombre que l’écran sait lire/)).toBeTruthy()
+    fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '1 234,56' } })
+    expect(screen.getByText("Le taux de TVA de l'article est à renseigner.")).toBeTruthy()
     fireEvent.change(champ('Prix hors taxes (€)'), { target: { value: '12,50' } })
     expect(screen.getByText("Le taux de TVA de l'article est à renseigner.")).toBeTruthy()
     fireEvent.change(champ('Taux de TVA'), { target: { value: '20' } })

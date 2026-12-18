@@ -3,7 +3,8 @@ import {
   type DemandeAcompte, type LigneTiree,
 } from './acompteDevis'
 import { nomDansUnRefus } from './articles'
-import { dateDeLaBase, refusFacturationDevis, sansEspacesDesMilliers } from './devis'
+import { dateDeLaBase, refusFacturationDevis } from './devis'
+import { lireLaSaisie, PRIX_SIGNE, TAUX_SIGNE, type ReglesDeSaisie } from './saisieDecimale'
 import { formatDate, formatMoney } from './format'
 import { calculerTotaux } from './montantsFacture'
 import type { Devis, ModeComptable, NatureArticle, StatutFacture, TypeFacture } from './types'
@@ -209,17 +210,24 @@ export interface SaisieAcompte {
   dateVersement: string
 }
 
-const FORME_DECIMAL = /^(-?)([0-9]+)(?:[.,]([0-9]+))?$/
+const FORME_DECIMAL = /^(-?)([0-9]+)(?:\.([0-9]+))?$/
+
+/** La règle du champ de l'acompte, selon son mode : un pourcentage ou un TTC, signés, aux décimales qu'on tape — la demande
+ *  les juge sous ses mots (« non positif », « au centime près »). */
+export function reglesDeLAcompte(mode: SaisieAcompte['mode']): ReglesDeSaisie {
+  return mode === 'pourcentage' ? TAUX_SIGNE : PRIX_SIGNE
+}
 
 /**
- * La demande telle qu'elle part (`p_demande`, la `DemandeAcompte` du module). Un texte qui n'est pas un nombre part en NaN,
- * que `refusDeLaDemande` dit « pas un nombre » — jamais zéro ; un nombre négatif ou nul se dit non positif ou hors des bornes. Un TTC se lit en centimes sur son ÉCRITURE : un
+ * La demande telle qu'elle part (`p_demande`, la `DemandeAcompte` du module), le montant lu par la règle commune des nombres
+ * saisis (lib/saisieDecimale.ts). Un texte qui n'est pas un nombre part en NaN, que `refusDeLaDemande` dit « pas un nombre » —
+ * jamais zéro ; un nombre négatif ou nul se dit non positif ou hors des bornes. Un TTC se lit en centimes sur son ÉCRITURE : un
  * millième non nul le rend non entier, et « au centime près » le dit.
  */
 export function demandeDeLaSaisie(s: SaisieAcompte): DemandeAcompte {
-  const texte = sansEspacesDesMilliers(s.montant)
+  const lu = lireLaSaisie(s.montant, reglesDeLAcompte(s.mode))
   // Rien de saisi n'est pas un texte illisible : zéro, que la demande refuse (« au-delà de 0 % », « doit être positif »), sans partir.
-  const m = FORME_DECIMAL.exec(texte === '' ? '0' : texte)
+  const m = lu.etat === 'refusee' ? null : FORME_DECIMAL.exec(lu.etat === 'vide' ? '0' : lu.forme)
   const signe = m?.[1] === '-' ? -1 : 1
   if (s.mode === 'pourcentage') return { mode: 'pourcentage', pourcentage: m ? signe * Number(`${m[2]}.${m[3] ?? '0'}`) : Number.NaN }
   if (!m) return { mode: 'ttc', ttcCentimes: Number.NaN }

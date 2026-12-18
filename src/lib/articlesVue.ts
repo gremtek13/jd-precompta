@@ -1,4 +1,5 @@
 import { estLeClient, PAR_LE_CLIENT, type AccesDuDossier } from './auteursVentes'
+import { lireLaSaisie, PRIX_SIGNE } from './saisieDecimale'
 import { tauxCommeLaBase } from './encaissementsFactures'
 import {
   UNITE_PAR_DEFAUT, refusEnregistrementArticle, refusRepriseArticle, refusRetraitArticle, sansBlancsAuxBords,
@@ -59,11 +60,13 @@ export function saisieTouchee(depart: SaisieArticle, saisie: SaisieArticle): boo
   return (Object.keys(depart) as (keyof SaisieArticle)[]).some((k) => depart[k] !== saisie[k])
 }
 
-// Un prix tapé : « 12,50 », « 12.5 », « 1 200,5 » (espaces ordinaires, insécables et fines ignorées). La forme canonique du
-// texte doit être celle du nombre qu'il donne : « 0,10000000000000000001 » donnerait 0,1 en silence — arrondir sans le dire
-// est ce que cet écran s'interdit.
-const ESPACES_DU_PRIX = /[   ]/g
+// Un prix tapé : « 12,50 », « 12.5 », « 1 200,5 », « 12,50 € », lu par la règle commune des nombres saisis
+// (lib/saisieDecimale.ts, `REGLES_DU_PRIX`). La forme canonique du texte doit être celle du nombre qu'il donne :
+// « 0,10000000000000000001 » donnerait 0,1 en silence — arrondir sans le dire est ce que cet écran s'interdit.
 const FORME_DU_PRIX = /^(-?)(\d+)(?:\.(\d*))?$/
+
+/** La règle du champ du prix d'un article : signé, aux décimales qu'on tape (la base et le module jugent le reste). */
+export const REGLES_DU_PRIX = PRIX_SIGNE
 
 function formeCanonique(texte: string): string | null {
   const m = FORME_DU_PRIX.exec(texte)
@@ -75,9 +78,10 @@ function formeCanonique(texte: string): string | null {
 
 /** Le prix tapé : un nombre, `null` quand le champ est vide, `'illisible'` quand ce n'est pas un nombre qu'on lit sans le changer. */
 export function lirePrix(texte: string): number | null | 'illisible' {
-  const nu = texte.replace(ESPACES_DU_PRIX, '').replace(',', '.')
-  if (nu === '') return null
-  const canonique = formeCanonique(nu)
+  const lu = lireLaSaisie(texte, REGLES_DU_PRIX)
+  if (lu.etat === 'vide') return null
+  if (lu.etat === 'refusee') return 'illisible'
+  const canonique = formeCanonique(lu.forme)
   if (canonique == null) return 'illisible'
   const n = Number(canonique)
   if (!Number.isFinite(n)) return 'illisible'

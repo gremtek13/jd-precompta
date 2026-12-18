@@ -256,6 +256,9 @@ describe.each(['cabinet', 'client'] as const)('Acomptes d’un devis, drapeau le
     fireEvent.click(within(fenetre).getByLabelText('Un montant TTC'))
     saisir(fenetre, 'Montant TTC (€)', '100,001')
     expect(within(fenetre).getByText(REFUS_ACOMPTE.montantTropPrecis)).toBeTruthy()
+    // Des espaces hors des milliers ne se lisent pas (la règle commune des nombres saisis) : rien ne se facture.
+    saisir(fenetre, 'Montant TTC (€)', '10 0')
+    expect((facturer(fenetre) as HTMLButtonElement).disabled).toBe(true)
     saisir(fenetre, 'Montant TTC (€)', '100')
     expect(texte(within(fenetre).getByLabelText('L’acompte calculé'))).toContain('100,00 € TTC exactement (83,33 € HT')
     fireEvent.click(facturer(fenetre))

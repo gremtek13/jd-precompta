@@ -1,10 +1,11 @@
 import { useSaisieModifiee } from '../../lib/clavierDesFenetres'
+import ChampNombre from '../../components/ChampNombre'
 import { useFocusDeLaFenetre } from '../../lib/focusApresGeste'
 import { useState, type CSSProperties } from 'react'
 import { formatDate, formatMoney } from '../../lib/format'
 import { pourLEspace, type EspaceVentes } from '../../lib/espaceVentes'
 import {
-  jugerLAcompte, resumeDeLAcompte, type EtatAcomptesDuDevis, type SaisieAcompte,
+  jugerLAcompte, reglesDeLAcompte, resumeDeLAcompte, type EtatAcomptesDuDevis, type SaisieAcompte,
 } from '../../lib/acomptesDuDevis'
 import type { Devis, ModeComptable } from '../../lib/types'
 
@@ -79,8 +80,8 @@ export default function DevisAcompteModal(props: Props) {
 
         <div className="field">
           <label htmlFor="devis-acompte-montant">{saisie.mode === 'pourcentage' ? 'Pourcentage du devis (%)' : 'Montant TTC (€)'}</label>
-          <input
-            id="devis-acompte-montant" inputMode="decimal" value={saisie.montant}
+          <ChampNombre
+            id="devis-acompte-montant" regles={reglesDeLAcompte(saisie.mode)} value={saisie.montant}
             onChange={(e) => setSaisie((s) => ({ ...s, montant: e.target.value }))}
           />
         </div>
