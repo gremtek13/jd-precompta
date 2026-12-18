@@ -1,4 +1,5 @@
 import { calculerLigne } from './montantsFacture'
+import { lireLesCentimes, MONTANT_POSITIF } from './saisieDecimale'
 import {
   formeDImport,
   type ChoixDeLaReprise,
@@ -132,12 +133,15 @@ export const LIBELLES_TRANSMISSION: Readonly<Record<TransmiseePar, string>> = {
 export const LIBELLES_NATURE: Readonly<Record<NatureOperation, string>> = { biens: 'Biens', services: 'Services', mixte: 'Mixte' }
 export const LIBELLES_FORMAT: Readonly<Record<FormatDUnFichier, string>> = { facturx: 'Factur-X', cii: 'CII', ubl: 'UBL' }
 
-/** Un montant en euros saisi (« 1 234,56 », « 1234.5 », « 0 ») en centimes ; nul s'il n'en est pas un, positif ou nul. */
+/** La règle d'un montant saisi de l'écran d'import : positif ou nul, au centime, les milliers groupés par espaces, « € » admis. */
+export const REGLES_D_UN_MONTANT_REPRIS = MONTANT_POSITIF
+
+/** Un montant en euros saisi (« 1 234,56 », « 1234.5 », « 0 ») en centimes, par la règle commune des nombres ; nul s'il n'en est
+ *  pas un, positif ou nul, de douze chiffres entiers au plus. */
 export function centimesSaisis(saisie: string): number | null {
-  const t = saisie.replace(/[\s  ]/g, '').replace(/€$/, '').replace(',', '.')
-  if (!/^\d{1,12}(\.\d{1,2})?$/.test(t)) return null
-  const [entier, dec = ''] = t.split('.')
-  return Number(entier) * 100 + Number(dec.padEnd(2, '0'))
+  const lu = lireLesCentimes(saisie, REGLES_D_UN_MONTANT_REPRIS)
+  if (lu.etat !== 'lu' || lu.centimes >= 1e14) return null
+  return lu.centimes
 }
 
 // ── Le dossier ───────────────────────────────────────────────────────────────────────────────────────────────────

@@ -102,6 +102,10 @@ describe('l’import', () => {
 
     fireEvent.change(screen.getByLabelText('Type du client'), { target: { value: 'assujetti' } })
     fireEvent.change(screen.getByLabelText('Transmission'), { target: { value: 'pdf' } })
+    // La règle commune des nombres : une espace hors d'un groupe de milliers se refuse avant le clic.
+    fireEvent.change(screen.getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '12 50' } })
+    expect(bouton.disabled).toBe(true)
+    expect(screen.getByText('L’encaissé avant la reprise est un montant en euros, au centime, positif ou nul.')).toBeTruthy()
     fireEvent.change(screen.getByLabelText('Encaissé avant la reprise (€)'), { target: { value: '0' } })
     expect(bouton.disabled).toBe(false)
 
