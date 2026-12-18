@@ -3,7 +3,9 @@
 // nous-mêmes. À rejouer à chaque nouvelle version du moteur, et chaque fois qu'une année s'ajoute au
 // barème de l'application :
 //
-//   npm i --no-save modele-ti@0.1.0 publicodes@1.10.3        # hors package.json : outil, pas dépendance
+//   npm i --no-save modele-ti@1.0.0 publicodes@1.10.3        # hors package.json : outil, pas dépendance
+//   (ou, pour ne rien toucher au node_modules partagé d'un worktree : `npm i --ignore-scripts` dans un dossier à part,
+//   puis un lien de node_modules/modele-ti et node_modules/publicodes vers lui ; le paquet n'est que des règles en JSON)
 //   node outils/cotisations/oracle.mjs > src/lib/voletSocialPamcReference.ts
 //   npx vitest run --project logique src/lib/voletSocialPamc  # nos chiffres contre les siens
 //   node outils/cotisations/oracle.mjs retraite > src/lib/retraiteDesLiberauxReference.ts   # la caisse de retraite (fin du fichier)
@@ -13,6 +15,11 @@
 // revenus 2025 (abattement de 26 %, borné) et la prise en charge des cotisations des praticiens
 // conventionnés par l'Assurance maladie, chaque règle renvoyant à son texte. Son aîné `modele-social`
 // calcule encore sur l'ancienne assiette (mesuré le 28/09/2026) : ne pas le prendre à sa place.
+//
+// modele-ti 1.0.0 (publié le 18/12/2026, rejoué le même jour) : sur les 478 cas de l'Urssaf, aucun chiffre ne change
+// contre 0.1.0 ; sur ceux de la retraite, il porte enfin les complémentaires de 2026 de la CARMF (11,8 %) et de la CARCDSF
+// (11,35 % au-delà de 0,65 plafond), que 0.1.0 laissait aux valeurs de 2025 et l'application avec lui. Il renomme une
+// règle de la situation (« dépassements d'honoraires ») et refuse un nom inconnu : un renommage se voit au lancement.
 //
 // Ce que les cas NE couvrent PAS, parce que l'application ne l'estime pas (relevé règle par règle le
 // 07/11/2026, HISTORIQUE.md « LES COTISATIONS : CE QUE LE MOTEUR DE L'URSSAF PERMET D'ESTIMER EN PLUS ») :
@@ -29,6 +36,24 @@ import { readFileSync } from 'node:fs'
 // `publicodes` n'exporte pas son package.json : on le lit là où `npm i` l'a posé.
 const version = (paquet) =>
   JSON.parse(readFileSync(new URL(`../../node_modules/${paquet}/package.json`, import.meta.url), 'utf8')).version
+
+// LA RÉDUCTION DU FORFAIT DE LA CARCDSF (18/12/2026) : le moteur la garde sous 85 % du plafond en 2026, quand la caisse
+// la dit sous 65 % (« Les affiliés dont les revenus professionnels nets 2025 sont inférieurs à 65 % du PASS […] (31 239 € en
+// 2026) peuvent, sur demande, obtenir une réduction de la cotisation forfaitaire dont le coefficient est égal au rapport des
+// revenus […] sur le seuil » — carcdsf.fr, « Montant des cotisations », lu le 18/12/2026 ; le même moteur abaisse pourtant
+// le seuil de la proportionnelle à 0,65 en 2026). L'oracle corrige ces deux règles pour 2026, et seulement elles ; s'il ne
+// les trouve plus telles qu'il les attend, le moteur a changé : relire la caisse avant de rien régénérer.
+const CARCDSF_REDUCTION = 'indépendant . profession libérale . réglementée . CARCDSF . retraite complémentaire . cotisation forfaitaire . '
+for (const [regle, avant, apres] of [
+  ['taux réduction', '/ (85% * plafond sécurité sociale . cas général)', '/ (65% * plafond sécurité sociale . cas général)'],
+  ['réduction applicable', '< 85% * plafond sécurité sociale . cas général', '< 65% * plafond sécurité sociale . cas général'],
+]) {
+  const r = regles[CARCDSF_REDUCTION + regle]
+  const attendue = `cotisations et contributions . assiette sociale ${avant}`
+  if (r?.formule !== attendue) throw new Error(`CARCDSF . ${regle} : le moteur a changé (${JSON.stringify(r?.formule)})`)
+  delete r.formule
+  r.variations = [{ si: 'date < 01/2026', alors: attendue }, { sinon: `cotisations et contributions . assiette sociale ${apres}` }]
+}
 
 const moteur = new Engine(regles, {
   logger: {
@@ -57,6 +82,38 @@ const estCipav = (profession) => METIERS[profession].cipav === true
 // Une activité ouverte avant l'année, comme les cas d'avant le 07/11/2026 : ni plafond proratisé, ni ACRE
 // possible, la CURPS due.
 const OUVERTE_AVANT = '2015-01-01'
+
+// LES PROFILS DU PREMIER DOSSIER ET DE LA DÉMONSTRATION (18/12/2026) : chaque profession de santé conventionnée que le
+// premier client réel ou la démonstration peuvent porter, à six revenus, en croisière, puis la première et la deuxième
+// année d'une activité ouverte le 15 avril (l'affiliation à la caisse au 1er juillet), avec et sans ACRE. L'infirmier et
+// le masseur-kinésithérapeute ne font qu'un profil : le moteur (« métier . santé . auxiliaire médical ») et l'application
+// (`auxiliaire_medical`) les calculent de même — la même CARPIMKO, la même prise en charge, la même CURPS à 0,1 % (décret
+// n° 2011-552 du 19 mai 2011 : 0,1 % pour les infirmiers et les masseurs-kinésithérapeutes).
+const PROFILS = [
+  { profil: 'infirmier ou masseur-kinésithérapeute', profession: 'auxiliaire_medical', partConventionnee: 1, partDepassements: 0 },
+  { profil: 'médecin secteur 1', profession: 'medecin_secteur_1', partConventionnee: 1, partDepassements: 0 },
+  { profil: 'médecin secteur 2', profession: 'medecin_secteur_2', partConventionnee: 0.9, partDepassements: 0.3 },
+  { profil: 'chirurgien-dentiste', profession: 'chirurgien_dentiste', partConventionnee: 1, partDepassements: 0, tauxDentiste: 0.35 },
+]
+const REVENUS_DES_PROFILS = [15_000, 30_000, 45_000, 70_000, 110_000, 180_000]
+function casDesProfils(annee) {
+  const situations = [
+    ['en croisière', {}],
+    ['première année, sans ACRE', { debutActivite: `${annee}-04-15`, acre: false }],
+    ['première année, avec ACRE', { debutActivite: `${annee}-04-15`, acre: true }],
+    ['deuxième année, sans ACRE', { debutActivite: `${annee - 1}-04-15`, acre: false }],
+    ['deuxième année, avec ACRE', { debutActivite: `${annee - 1}-04-15`, acre: true }],
+  ]
+  const liste = []
+  for (const { profil, ...p } of PROFILS) {
+    for (const revenuBrutSocial of REVENUS_DES_PROFILS) {
+      for (const [situation, s] of situations) {
+        liste.push({ nom: `${annee}, ${revenuBrutSocial} €, profil ${profil}, ${situation}`, annee, remplacant: false, revenuBrutSocial, ...p, ...s })
+      }
+    }
+  }
+  return liste
+}
 // La date du moteur (JJ/MM/AAAA) d'une date civile de l'application (AAAA-MM-JJ).
 const dateDuMoteur = (iso) => iso.split('-').reverse().join('/')
 // Les charges ne comptent que pour faire du chiffre d'affaires un revenu brut : le moteur prend
@@ -96,7 +153,7 @@ function poser({
       ? {}
       : {
           [P + 'recettes activité conventionnée']: `${honorairesConventionnes} €/an`,
-          [P + "dépassements d'honoraire"]: `${depassements} €/an`,
+          [P + "dépassements d'honoraires"]: `${depassements} €/an`,
           [P + 'remplaçant']: remplacant ? 'oui' : 'non',
         }),
   })
@@ -271,6 +328,7 @@ for (const annee of [2025, 2026]) {
       cas.push({ ...cipav, nom: `${annee}, ${revenuBrutSocial} €, CIPAV, ACRE, créée le ${debut}`, revenuBrutSocial, debutActivite: debut, acre: true })
     }
   }
+  cas.push(...casDesProfils(annee))
 }
 
 // `oracle.mjs retraite` écrit les cas de la retraite (plus bas), sans évaluer ceux-ci.
@@ -454,6 +512,7 @@ function casDeLaRetraite() {
     for (const revenuBrutSocial of BORNES_R[annee]) {
       liste.push({ ...base, nom: `${annee}, ${revenuBrutSocial} €, médecin secteur 1 à une borne`, profession: 'medecin_secteur_1', revenuBrutSocial })
     }
+    liste.push(...casDesProfils(annee))
   }
   return liste
 }
