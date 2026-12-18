@@ -229,9 +229,10 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
   })
 
   it('le plancher : les retours lus, les remplacements périmés vus, les trois qui écrasaient refusés', () => {
-    // 125 remplacements dans 59 retours le 18/12/2026, dont 39 périmés : une migration d'après a repris la fonction.
-    expect(new Set(liste.map((r) => r.retour)).size).toBeGreaterThanOrEqual(55)
-    expect(liste.length).toBeGreaterThanOrEqual(120)
+    // 127 remplacements dans 61 retours le 18/12/2026 (ceux des préparées 56 et 57 compris), dont 39 périmés : une migration
+    // d'après a repris la fonction. Un retour reste quand sa migration s'applique : ces nombres ne font que croître.
+    expect(new Set(liste.map((r) => r.retour)).size).toBeGreaterThanOrEqual(61)
+    expect(liste.length).toBeGreaterThanOrEqual(127)
     const perimes = liste.filter((r) => r.aller === 'production' && r.pose !== r.production)
     expect(perimes.length).toBeGreaterThanOrEqual(30)
     expect(liste.filter((r) => r.aller === 'production' && r.pose === r.production).length).toBeGreaterThanOrEqual(60)
@@ -250,9 +251,14 @@ describe('un retour qui remplace une fonction en vérifie le corps : celui que s
     expect(liste.find((r) => r.cle === 'convention_du_solde_et_couverture_relue:public.couverture_du_releve(uuid)'))
       .toMatchObject({ pose: 'd3e5352f10209e09bd6a928ddc7118be', production: 'd3e5352f10209e09bd6a928ddc7118be', verifiee: true })
     // Les préparées aussi : INV3 (`validation_de_l_inventaire`) rend valider_exercice au corps de production (65df5e35…). Ni ici ni
-    // pour la n° 57, `aller` n'est retenu : le jour où la migration s'applique, elle passe dans l'export et le reste tient.
+    // pour les n° 56 et 57, `aller` n'est retenu : le jour où la migration s'applique, elle passe dans l'export et le reste tient.
     expect(liste.find((r) => r.cle === 'validation_de_l_inventaire:public.valider_exercice(uuid,integer,jsonb,jsonb,jsonb)'))
       .toMatchObject({ rendu: '65df5e35dc5d0d82534a9e22eaaa8429', verifiee: true })
+    // La n° 56 (`convention_du_solde_aux_seuls_voisins`, REL-BQ1-Q9, préparée le même jour) : son retour rend `couverture_du_releve`
+    // au corps de la 55 (d3e5352f…), gardé par le corps qu'elle pose (76d212d3…).
+    expect(liste.find((r) => r.cle === 'convention_du_solde_aux_seuls_voisins:public.couverture_du_releve(uuid)'))
+      .toMatchObject({ pose: '76d212d379d12db05759647f1114c66c', rendu: 'd3e5352f10209e09bd6a928ddc7118be',
+        avant: 'd3e5352f10209e09bd6a928ddc7118be', verifiee: true })
     // La n° 57 (`verrou_de_la_piece_reglee`, préparée le même jour) : son retour rend le virement groupé au corps de production
     // (fd756733…), gardé par le corps qui verrouille (321cc58c…).
     expect(liste.find((r) => r.cle === 'verrou_de_la_piece_reglee:public.regler_pieces_par_mouvement(uuid,jsonb)'))
