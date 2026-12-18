@@ -552,6 +552,13 @@ const ETAPES = [
       if (!texte.includes(sortie)) throw new Error(`la concordance ne dit pas « ${sortie} »`)
       const [, dotation] = ditLeDeroule(/la dotation de « Appareil fictif » \(([\d ,]+) €, « sans écriture »/)
       if (!new RegExp(`Dotation : Appareil fictif -${montantLu(dotation)} €`).test(texte)) throw new Error(`la concordance ne dit pas l’écart de la dotation de « Appareil fictif » (${dotation} €)`)
+      // Les deux avis en tête de la Clôture de 2026 (CLOT-VIDE-Q1, 18/12/2026), tels que le déroulé les cite (3.3).
+      for (const [, avis] of [
+        ditLeDeroule(/deux avis — « (Échéances d’emprunt non rapprochées \(\d+\)) »/),
+        ditLeDeroule(/« (\d+ mouvements du relevé de 2026 ne sont pas encore classés : ils ne sont pas dans cette 2035\.) »/),
+      ]) {
+        if (!texte.includes(avis)) throw new Error(`la Clôture de 2026 ne dit pas « ${avis} »`)
+      }
     },
   },
   // ── 6. Ce qui est neuf depuis décembre (DEROULE.md, section 6) ─────────────────────────────────────────────────────
@@ -820,11 +827,12 @@ const ETAPES = [
         }
         await doublons.first().click()
       }
-      // La fiche d'une pièce : ses montants à deux décimales, la raison d'une part non déductible lisible en entier.
+      // La fiche d'une pièce : ses montants à deux décimales, réaffichés à la virgule depuis le 18/12/2026 (`ChampNombre`,
+      // `nombreEnSaisie` : « 378,80 », jamais « 378.8 »), la raison d'une part non déductible lisible en entier.
       await page.locator('.main tr', { hasText: 'Énergie Imaginaire' }).filter({ hasText: '06/02/2026' }).first().click()
       const ht = page.locator('#ht').first()
       await ht.waitFor({ timeout: 10000 })
-      if (!/\.\d{2}$/.test(await ht.inputValue())) throw new Error(`le montant HT de la fiche se lit « ${await ht.inputValue()} »`)
+      if (!/^\d+,\d{2}$/.test(await ht.inputValue())) throw new Error(`le montant HT de la fiche se lit « ${await ht.inputValue()} »`)
       await fermerLePanneau(page)
       // Écritures : la piste d'audit reste dans la rangée des exports, avant l'export vers un logiciel dont l'aperçu prend la largeur.
       await aller(page, dossier('ecritures'))
