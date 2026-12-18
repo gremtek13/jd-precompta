@@ -666,6 +666,33 @@ describe('DossiersList — « Nouveau dossier » pose la première année tenue'
     expect(faux.creations).toEqual([])
   })
 
+  // RELECTURE ADVERSE DU 18/12/2026 : seule l'année changée, Échap fermait sans la question — la saisie perdue sans un mot.
+  it('levé : l’année seule changée, Échap demande avant de fermer', async () => {
+    faux.premiereAnneeTenuePrevue = true
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date('2026-12-03T10:00:00Z'))
+    await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
+    const confirmer = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    try {
+      await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: '2024' } }) })
+      await act(async () => { fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' }) })
+      expect(confirmer).toHaveBeenCalledTimes(1)
+      expect(screen.queryByRole('dialog')).not.toBeNull()
+    } finally {
+      confirmer.mockRestore()
+    }
+  })
+
+  // RELECTURE ADVERSE DU 18/12/2026 : la frappe dans l'année effaçait le refus de la base, contre la règle du SIRET (12/12/2026).
+  it('levé : taper dans l’année n’efface pas le refus de la base, qui reste jusqu’au prochain envoi', async () => {
+    faux.erreurCreation = { message: 'permission denied' }
+    await ouvrirLaFenetre()
+    await act(async () => { screen.getByRole('button', { name: 'Créer' }).click() })
+    expect(screen.getByText(/permission denied/)).toBeTruthy()
+    await act(async () => { fireEvent.change(champDeLAnnee(), { target: { value: '2025' } }) })
+    expect(screen.getByText(/permission denied/)).toBeTruthy()
+  })
+
   it('baissé : aucun champ, la fenêtre est celle d’hier', async () => {
     await act(async () => { render(<MemoryRouter initialEntries={['/dossiers?nouveau=1']}><DossiersList /></MemoryRouter>) })
     expect(screen.queryByLabelText('Première année tenue')).toBeNull()
