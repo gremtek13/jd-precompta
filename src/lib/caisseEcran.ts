@@ -14,6 +14,7 @@ import { formatMoney } from './format'
 import { messageErreur } from './messageErreur'
 import { montantsAuFormatDeLApplication, montantsOuRien } from './montantsDesRefus'
 import { refusDuMouvementAvantLOuverture } from './paiementParLaCaisse'
+import { lireLaSaisie, MONTANT_SIGNE, PRIX_SIGNE } from './saisieDecimale'
 import type { CaisseLue } from './recettesDeCaisse'
 import type { ANouveau, Categorie, LigneBancaire, OperationCaisse, Piece } from './types'
 
@@ -386,16 +387,18 @@ export interface FormulaireDeCaisse {
 export const FORMULAIRE_VIDE: FormulaireDeCaisse = { genre: 'recette', date: '', categorieId: '', taux: '', montant: '' }
 
 /**
- * Un montant tapé : « 125,50 », « 125.5 », « 1 250 », « -12 ». Vide : nul. Illisible : `'illisible'`. Le nombre est celui que
- * la base lira (`numeric` exact) : au plus deux décimales sont jugées par le module (`centimesDe`), pas ici.
+ * Un montant tapé : « 125,50 », « 125.5 », « 1 250 », « -12 », « 12 € ». Vide : nul. Illisible : `'illisible'`. Il se lit par la
+ * règle commune des nombres saisis (lib/saisieDecimale.ts), signé et sans borne de décimales : au plus deux décimales sont jugées
+ * par le module (`centimesDe`), sous ses mots, pas ici. Le champ (`ChampNombre`, `REGLES_DU_MONTANT_DE_CAISSE`) dit déjà le
+ * centime sous lui-même.
  */
 export function lireLeMontantSaisi(texte: string): number | null | 'illisible' {
-  const t = texte.replace(/[\s  ]/g, '').replace(',', '.')
-  if (t === '') return null
-  if (!/^-?\d+(\.\d+)?$/.test(t)) return 'illisible'
-  const n = Number(t)
-  return Number.isFinite(n) ? n : 'illisible'
+  const lu = lireLaSaisie(texte, PRIX_SIGNE)
+  return lu.etat === 'vide' ? null : lu.etat === 'refusee' ? 'illisible' : lu.valeur
 }
+
+/** La règle du champ d'un montant de caisse, signé comme le relevé, au centime. */
+export const REGLES_DU_MONTANT_DE_CAISSE = MONTANT_SIGNE
 
 // Le montant illisible aux mots du CABINET, qui se vouvoie (celui du client, tutoyé : `MONTANT_ILLISIBLE_DU_CLIENT`, lib/caisseClient.ts) (NEUF-Q4 (A)) : l'onglet Caisse et la fiche d'une pièce disaient « écris par
 // exemple » au cabinet (relecture adverse du 12/12/2026 ; `registreDuCabinet.test.ts` ne voit pas les impératifs).

@@ -367,6 +367,8 @@ describe('les refus de la base, avant le clic', () => {
     expect(screen.getByRole('alert').textContent).toBe('Une opération de caisse ne se date pas dans l\'avenir : nous sommes le 02/11/2026.')
     remplir('recette', '2026-11-02', '10,005')
     expect(screen.getByRole('alert').textContent).toBe('Le montant d\'une opération de caisse est au centime.')
+    remplir('recette', '2026-11-02', '12 50')
+    expect(screen.getByRole('alert').textContent).toMatch(/^Le montant n’est pas un nombre/)
     remplir('recette', '2025-11-02', '10')
     expect(screen.getByRole('alert').textContent).toMatch(/^Choisis une date de 2026/)
     expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
@@ -399,6 +401,14 @@ describe('les gestes', () => {
     await act(async () => { for (const r of faux.rpcEnAttente.splice(0)) r() })
     await screen.findByText(/^Enregistré : une recette du 01\/11\/2026/)
     expect(faux.lectures.filter((l) => l === 'caisse_du_client').length).toBe(lecturesAvant + 1)
+  })
+
+  it('un montant recopié avec ses milliers, « 1 234,56 », part à 1234.56', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    remplir('apport', '2026-11-01', '1 234,56')
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    expect(faux.ecritures.map((e) => e.args.p_montant)).toEqual([1234.56])
   })
 
   it('ne part pas sans la confirmation', async () => {

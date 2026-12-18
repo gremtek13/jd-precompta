@@ -462,6 +462,18 @@ describe('saisir une opération', () => {
     expect(faux.rpcs).toEqual([])
   })
 
+  it('le montant se lit par la règle commune : « 1 234,56 » part à 1234.56, des espaces hors des milliers se refusent', async () => {
+    rendre()
+    await attendreLaLecture()
+    remplirLeFormulaire({ nature: 'apport', date: '2026-03-12', montant: '12 50' })
+    expect(screen.getByRole('alert').textContent).toContain('Le montant n’est pas un nombre')
+    expect(bouton('Enregistrer').disabled).toBe(true)
+    remplirLeFormulaire({ montant: '1 234,56' })
+    expect(bouton('Enregistrer').disabled).toBe(false)
+    await act(async () => { bouton('Enregistrer').click() })
+    expect(faux.rpcs.map((r) => r.args.p_montant)).toEqual([1234.56])
+  })
+
   it('deux clics dans le même rendu ne partent qu’une fois', async () => {
     rendre()
     await attendreLaLecture()

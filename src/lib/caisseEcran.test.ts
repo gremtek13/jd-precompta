@@ -196,10 +196,12 @@ describe('un montant tapé', () => {
     expect([lireLeMontantSaisi('125,50'), lireLeMontantSaisi('125.5'), lireLeMontantSaisi('1 250'), lireLeMontantSaisi('-12,3')]).toEqual([125.5, 125.5, 1250, -12.3])
     expect(lireLeMontantSaisi('  ')).toBeNull()
     expect(lireLeMontantSaisi('12,345')).toBe(12.345)
+    // La règle commune des nombres saisis : les milliers recopiés d'un montant affiché, le « € », une virgule en tête.
+    expect([lireLeMontantSaisi('1 234,56'), lireLeMontantSaisi('-1 234,56 €'), lireLeMontantSaisi(',5')]).toEqual([1234.56, -1234.56, 0.5])
   })
 
-  it('illisible : ni lettre, ni deux signes, ni deux virgules', () => {
-    for (const t of ['abc', '12 €', '1,2,3', '--5', '12-', ',5']) expect(lireLeMontantSaisi(t), t).toBe('illisible')
+  it('illisible : ni lettre, ni deux signes, ni deux virgules, ni des espaces hors des milliers, ni la virgule et le point', () => {
+    for (const t of ['abc', '1,2,3', '--5', '12-', '12 50', '1.234,56']) expect(lireLeMontantSaisi(t), t).toBe('illisible')
   })
 })
 

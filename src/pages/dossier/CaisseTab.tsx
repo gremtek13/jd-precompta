@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import BandeauLecturePartielle from '../../components/BandeauLecturePartielle'
 import { useFocusApresGeste } from '../../lib/focusApresGeste'
 import BarreRecherche from '../../components/BarreRecherche'
@@ -9,7 +10,7 @@ import { origineDite, ouvertureDuDossier, premierJourDeLaCaisse, type SaisieDeCa
 import {
   confirmationDuRemplacement, confirmationDuRetrait, etatDeLaCaisseLu, etatDUneOperationRetiree, euros, especesDuJour,
   fluxDAvantLOuvertureDits, FORMULAIRE_VIDE, issueDuGesteDeCaisse, journalDeLaCaisse, phraseDuFluxDAvantLOuverture, libelleDeLaLigne, ligneVide, nomDeLOperation, operationsRetirees,
-  phraseDesEspecesDuJour, refusDuRetraitDeLOperation, soldeAuJour, TAUX_PROPOSES, totauxDuJournal, verdictDuFormulaire,
+  phraseDesEspecesDuJour, REGLES_DU_MONTANT_DE_CAISSE, refusDuRetraitDeLOperation, soldeAuJour, TAUX_PROPOSES, totauxDuJournal, verdictDuFormulaire,
   verdictDuMois, type ContexteDeLaCaisse, type DonneesDeLaCaisse, type FormulaireDeCaisse, type GenreSaisi,
   type JourDeLaCaisse, type LigneDuJournal,
 } from '../../lib/caisseEcran'
@@ -437,11 +438,9 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
           )}
           <div className="field">
             <label htmlFor="caisse-montant">{recette ? 'Montant du jour (TTC)' : 'Montant'}</label>
-            <input
+            <ChampNombre
               id="caisse-montant"
-              type="text"
-              inputMode="decimal"
-              autoComplete="off"
+              regles={REGLES_DU_MONTANT_DE_CAISSE}
               placeholder={recette ? 'ex. 485,00' : 'ex. 100,00'}
               value={formulaire.montant}
               onChange={(e) => champ('montant', e.target.value)}
@@ -519,8 +518,8 @@ function CaisseDuDossier({ dossierId, modele, assujettiTva, ventesParLesFactures
                         </td>
                       )}
                       <td data-libelle="Montant">
-                        <input
-                          aria-label={`Montant de la ligne ${i + 1}`} type="text" inputMode="decimal" autoComplete="off"
+                        <ChampNombre
+                          aria-label={`Montant de la ligne ${i + 1}`} regles={REGLES_DU_MONTANT_DE_CAISSE}
                           value={l.montant} onChange={(e) => champDuMois(i, 'montant', e.target.value)}
                         />
                       </td>

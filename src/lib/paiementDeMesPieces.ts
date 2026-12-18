@@ -18,6 +18,9 @@ import {
 } from './paiementParLaCaisse'
 import type { Piece } from './types'
 
+// Un signe tapé, même devant un zéro (« -0 ») : la règle commune lit « -0 » comme 0, et le client ne signe jamais ses espèces.
+const avecUnSigne = (texte: string): boolean => /^\s*[-\u2212]/.test(texte)
+
 // LE PAIEMENT D'UNE PIÈCE PAR LA CAISSE, DEPUIS « MES PIÈCES » (espace client, ligne 26.6, étape C12b ; CAISSE2-Q4, (A)). La
 // conception : HISTORIQUE.md, « LA CAISSE : LA SAISIE DU PRATICIEN ET LA PIÈCE RÉGLÉE PAR LA CAISSE — LA CONCEPTION REPRISE
 // (CAISSE-Q1 ET Q4) », § 8, « Ce que voit le client » ; la base : `regler_piece_par_la_caisse` (la migration
@@ -226,7 +229,7 @@ export function verdictDuPaiementSelon(enBase: boolean, f: FormulaireDuPaiement,
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
   const lu = lireLeMontantSaisi(f.montant)
   if (lu === 'illisible') return { etat: 'refuse', message: MONTANT_DU_PAIEMENT_ILLISIBLE }
-  if (lu !== null && (lu < 0 || Object.is(lu, -0))) return { etat: 'refuse', message: MONTANT_SANS_SIGNE }
+  if (lu !== null && (lu < 0 || avecUnSigne(f.montant))) return { etat: 'refuse', message: MONTANT_SANS_SIGNE }
   if (/^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.date < `${premiere}-01-01`) return { etat: 'refuse', message: avantLaCaisseLue(premiere) }
   const annee = Number(f.date.slice(0, 4))
   if (anneeFigee(jours, annee) === true) return { etat: 'refuse', message: anneeValidee(annee) }
@@ -349,7 +352,7 @@ export function verdictDeLaCorrectionDuClientSelon(enBase: boolean, f: Formulair
   if (f.date === '' || f.montant.trim() === '') return { etat: 'vide' }
   const lu = lireLeMontantSaisi(f.montant)
   if (lu === 'illisible') return non(MONTANT_DU_PAIEMENT_ILLISIBLE)
-  if (lu !== null && (lu < 0 || Object.is(lu, -0))) return non(MONTANT_SANS_SIGNE)
+  if (lu !== null && (lu < 0 || avecUnSigne(f.montant))) return non(MONTANT_SANS_SIGNE)
   if (/^\d{4}-\d{2}-\d{2}$/.test(f.date) && f.date < `${premiere}-01-01`) return non(avantLaCaisseLue(premiere))
   const annee = Number(f.date.slice(0, 4))
   if (anneeFigee(jours, annee) === true) return non(anneeValidee(annee))
