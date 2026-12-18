@@ -3415,6 +3415,29 @@ export const VISITES_CABINET_NEUF = [
 // (sans mouvement : la phrase), puis celle de septembre 2026 — le report, les recettes du cabinet et celle du praticien, ses deux
 // gestes, le versement en banque ; la correction de sa recette, le formulaire repris ; un prélèvement qui viderait la caisse,
 // refusé avant le clic sous les mots de la base.
+// Une visite qui suit une autre à la même adresse retrouve sa fenêtre ouverte (le saut à la même ancre ne recharge rien) : on relit.
+async function pageRelue(page) {
+  await page.reload()
+  await attendreLEtat(page)
+}
+// La fenêtre d'import des paiements de l'assurance maladie du praticien, son fichier choisi (un nom long) et la part obligatoire
+// réglée colonne par colonne : l'aperçu, une journée à sept chiffres. Rien ne part avant le clic (le banc n'écrit pas).
+const PAIEMENTS_DU_PRATICIEN = 'Facture;Journée AMO;Montant AMO;Régime;Caisse\n1;12/10/2026;23,50;1;131\n2;12/10/2026;1234567,89;1;131\n3;13/10/2026;18,00;1;131\n'
+async function paiementsDuPraticienRegles(page) {
+  await pageRelue(page)
+  await page.getByRole('button', { name: 'Importer un fichier de paiements', exact: true }).click()
+  const fenetre = page.getByRole('dialog', { name: 'Importer des paiements de l’assurance maladie' })
+  await fenetre.locator('#paiements-am-fichier').setInputFiles({
+    name: 'export-des-paiements-de-l-assurance-maladie-du-mois-d-octobre-2026-version-definitive.csv', mimeType: 'text/csv',
+    buffer: Buffer.from(PAIEMENTS_DU_PRATICIEN),
+  })
+  const part = fenetre.locator('fieldset', { hasText: 'Part obligatoire' })
+  await part.locator('legend input[type=checkbox]').check()
+  await part.getByLabel('Journée comptable').selectOption({ label: 'Journée AMO' })
+  await part.getByLabel('Montant payé').selectOption({ label: 'Montant AMO' })
+  await fenetre.getByRole('button', { name: 'Importer 2 paiements', exact: true }).waitFor({ timeout: 10000 })
+  return fenetre
+}
 const choisirSeptembre = async (page) => {
   await page.locator('#caisse-mois').selectOption('9')
   await page.getByRole('heading', { name: 'Septembre 2026' }).waitFor({ timeout: 10000 })
@@ -3527,6 +3550,55 @@ export const VISITES_CAISSE_CLIENT = [
       if (attendu) await page.getByText(attendu).first().waitFor({ timeout: 10000 })
     },
   })),
+  // LES IMPORTS DU PRATICIEN DANS « MA BANQUE », SA SAISIE D'UN MOIS ET LE REFUS D'UN DÉPÔT (relecture du parcours du praticien au
+  // téléphone, 18/12/2026) : aucune visite n'ouvrait les deux fenêtres d'import de l'assurance maladie côté client, ni la saisie d'un
+  // mois de « Ma caisse », ni le refus d'un dépôt de « Mes pièces ». Un nom de fichier long et un montant à sept chiffres, exprès.
+  {
+    chemin: '#/ma-banque', nom: 'client/ma-banque-import-paiements', nav: true, fenetre: '[aria-labelledby="paiements-am-import-titre"]',
+    apres: async (page) => { await paiementsDuPraticienRegles(page) },
+  },
+  {
+    chemin: '#/ma-banque', nom: 'client/ma-banque-import-paiements-confirmation', nav: true, fenetre: '[aria-labelledby="paiements-am-import-titre"]',
+    apres: async (page) => {
+      const fenetre = await paiementsDuPraticienRegles(page)
+      await fenetre.getByRole('button', { name: 'Importer 2 paiements', exact: true }).click()
+      await fenetre.getByRole('button', { name: 'Confirmer l’import', exact: true }).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    chemin: '#/ma-banque', nom: 'client/ma-banque-import-facture-refus', nav: true, fenetre: '[aria-labelledby="facture-am-import-titre"]',
+    apres: async (page) => {
+      await pageRelue(page)
+      await page.getByRole('button', { name: 'Importer des bordereaux de télétransmission', exact: true }).click()
+      const fenetre = page.getByRole('dialog', { name: 'Importer des bordereaux de télétransmission' })
+      await fenetre.locator('input[type=file]').setInputFiles({
+        name: 'bordereau-de-teletransmission-du-12-octobre-2026-lot-000123-cabinet-infirmier.pdf', mimeType: 'application/pdf',
+        buffer: Buffer.from('%PDF-1.4\n%%EOF\n'),
+      })
+      await fenetre.getByText(/^Un fichier de l’envoi est refusé/).waitFor({ timeout: 15000 })
+    },
+  },
+  {
+    chemin: '#/ma-caisse', nom: 'client/ma-caisse-saisir-un-mois', nav: true,
+    apres: async (page) => {
+      await pageRelue(page)
+      await page.getByRole('button', { name: 'Saisir un mois…', exact: true }).click()
+      await page.getByRole('button', { name: 'Ajouter une ligne', exact: true }).click()
+      await page.getByLabel('Montant, ligne 2').fill('1234567,89')
+      await page.getByText(/^Opération n° 1 : /).waitFor({ timeout: 10000 })
+    },
+  },
+  {
+    chemin: '#/mes-pieces', nom: 'client/mes-pieces-depot-refuse', nav: true,
+    apres: async (page) => {
+      await pageRelue(page)
+      await page.locator('.main input[type=file][multiple]').first().setInputFiles([
+        { name: 'IMG_0042.HEIC', mimeType: 'image/heic', buffer: Buffer.from([0, 0, 0, 0x18, 0x66, 0x74, 0x79, 0x70, 0x68, 0x65, 0x69, 0x63]) },
+        { name: 'facture-fournisseur-materiel-medical-pansements-et-compresses-steriles-octobre-2026-0000123456.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from('PK') },
+      ])
+      await page.getByRole('alert').filter({ hasText: /IMG_0042\.HEIC/ }).waitFor({ timeout: 10000 })
+    },
+  },
   // UNE LECTURE REFUSÉE, DITE AU PRATICIEN SANS LE MESSAGE DE LA BASE (relecture adverse du 02/12/2026) : sous le levier
   // `banc-lecture-refusee`, l'accueil (ses ventes) et « Mes informations » disent ce que le refus empêche ; le motif brut
   // (« permission denied for table … ») ne vit que dans l'infobulle. La visite le vérifie, et le levier se retire ensuite pour

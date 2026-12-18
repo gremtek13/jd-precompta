@@ -155,6 +155,10 @@ describe('les paiements de l’assurance maladie, à l’écran', () => {
     faux.lecture = lus()
     render(<PaiementsAssuranceMaladie espace="cabinet" dossierId="d1" codeNaf="86.90D" />)
     await ouvrirEtDeposer()
+    // Le champ se vide à chaque choix : le nom du fichier lu se dit dessous, jamais « aucun fichier » à côté de l'aperçu (banc, 360 px,
+    // 18/12/2026).
+    expect((within(fenetre()).getByLabelText(/^Fichier CSV/) as HTMLInputElement).value).toBe('')
+    expect(within(fenetre()).getByText('Fichier choisi : paiements.csv')).toBeTruthy()
     const colonnes = within(fenetre()).getByRole('table', { name: 'Colonnes du fichier' })
     const ligneDuNom = within(colonnes).getByText('Nom du patient').closest('tr') as HTMLElement
     expect(within(ligneDuNom).getByText('texte')).toBeTruthy()
