@@ -16,6 +16,7 @@ import { ModulesFournis } from '../../context/ModulesOuverts'
 import type { ModuleOptionnel } from '../../lib/modulesDuCabinet'
 import { typo } from '../../lib/typographie'
 import { COUPURE_AVANT_LA_REPONSE } from '../../lib/coupureDuReseau'
+import { INFORMATIONS_PAS_ENCORE_RENSEIGNEES, PHRASE_DU_VEHICULE_DECLARE } from '../../lib/informationsDossier'
 
 // LA SUPPRESSION D'UN DOSSIER EST LE GESTE LE PLUS IRRÉVERSIBLE DE L'APPLICATION, et c'est celui
 // auquel se ramène une demande d'effacement — les données de patients sont dans les FICHIERS, pas
@@ -150,7 +151,9 @@ vi.mock('../../lib/lectureDuFactureAssuranceMaladie', () => ({
     return actif && faux.factureLu
   },
 }))
-vi.mock('../../lib/informationsDossier', () => ({
+vi.mock('../../lib/informationsDossier', async (importOriginal) => ({
+  // Les phrases de l'écran restent celles du module (le client Supabase est simulé plus bas) ; seuls la lecture et l'écriture sont fausses.
+  ...await importOriginal<typeof import('../../lib/informationsDossier')>(),
   chargerInformationsDossier: async () => {
     faux.lecturesInformations += 1
     if (faux.porteLecture) await faux.porteLecture
@@ -637,6 +640,39 @@ describe('informations du client : on n’écrase jamais ce qu’on n’a pas su
     expect(bouton.hasAttribute('disabled')).toBe(false)
     await act(async () => { bouton.click() })
     expect(faux.enregistrements).toHaveLength(1)
+  })
+
+  // « Véhicule : Aucun » à côté d'une voiture au barème (banc, dossier de démonstration, 18/12/2026) : le dossier n'avait aucune
+  // ligne d'informations, et le choix ne commande ni le forfait ni la case BJ. L'écran dit l'un et l'autre.
+  it('un dossier sans informations le dit, et le choix du véhicule renvoie à la carte du barème', async () => {
+    faux.lecture = { informations: null, erreur: null }
+    monter()
+    await act(async () => {})
+    expect(document.querySelector('[data-informations-non-renseignees]')?.textContent).toBe(typo(INFORMATIONS_PAS_ENCORE_RENSEIGNEES))
+    const choix = screen.getByLabelText('Véhicule')
+    const portee = document.getElementById(choix.getAttribute('aria-describedby') ?? '')
+    expect(portee?.textContent).toBe(typo(PHRASE_DU_VEHICULE_DECLARE))
+    expect(PHRASE_DU_VEHICULE_DECLARE).toContain('« Véhicules et barème kilométrique »')
+  })
+
+  it('une lecture ratée ne se dit pas « rien de renseigné » ; une ligne lue non plus', async () => {
+    faux.lecture = { informations: null, erreur: "Les informations du dossier n'ont pas pu être lues (JWT expired)." }
+    monter()
+    await act(async () => {})
+    expect(document.querySelector('[data-informations-non-renseignees]')).toBeNull()
+    cleanup()
+    faux.lecture = {
+      informations: {
+        id: 'i1', dossier_id: 'd1', vehicule_type: 'aucun', vehicule_libelle: null, jours_travailles_an: null,
+        tickets_restaurant: false, justificatif_tickets_restaurant_recu: false, cheques_vacances: false,
+        justificatif_cheques_vacances_recu: false, notes: null, updated_at: '2026-09-20T10:00:00Z',
+      },
+      erreur: null,
+    }
+    monter()
+    await act(async () => {})
+    expect(document.querySelector('[data-informations-non-renseignees]')).toBeNull()
+    expect(document.getElementById('vehiculeTypePortee')?.textContent).toBe(typo(PHRASE_DU_VEHICULE_DECLARE))
   })
 
   it('préremplit le formulaire avec ce que le dossier porte', async () => {

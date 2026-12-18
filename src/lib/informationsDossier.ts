@@ -16,15 +16,31 @@ import { colonnesRetenues } from './versionTenueParLaBase'
 // vide — et rien ne le dit : c'est exactement l'écran d'un dossier qui n'a jamais rien rempli.
 // Le premier « Enregistrer » écrase alors ce qu'on n'a pas su lire.
 //
-// Ce que ça coûte n'est pas une ligne de moins mais une donnée FAUSSE en déclaration :
-// `vehicule_type` commande le forfait kilométrique, donc la case BJ de la 2035 ; `notes` est du
-// texte libre que personne ne relit, donc que personne ne verra disparaître.
+// Ce que ça coûte n'est pas une ligne de moins mais une donnée FAUSSE : `vehicule_type` dit à la Vue
+// d'ensemble quel justificatif demander (la facture d'achat d'un véhicule de société) ; `notes` est du
+// texte libre que personne ne relit, donc que personne ne verra disparaître. Le forfait kilométrique
+// et la case BJ de la 2035 ne le lisent PAS : ils viennent de la table `vehicules`, exercice par
+// exercice (la carte « Véhicules et barème kilométrique », lib/cadre7.ts) — voir `PHRASE_DU_VEHICULE_DECLARE`.
 //
 // CE QUE LE CORRECTIF GARDE, ET CE QU'IL NE GARDE PAS — mesuré, pas supposé (21/09/2026) : un refus
 // RLS rend ZÉRO LIGNE ET AUCUNE ERREUR (vérifié par impersonation d'un compte rattaché à rien sur
 // la base réelle), donc il reste indiscernable d'un dossier neuf et AUCUN code ne peut l'attraper
 // ici. Ce que lire l'erreur attrape, et qui suffisait à produire le dégât : session expirée (401),
 // coupure réseau, 5xx, colonne renommée. Sur ceux-là l'écran refuse désormais d'enregistrer.
+
+/**
+ * Ce que le choix « Véhicule » des informations du client dit, et ce qu'il ne dit pas (18/12/2026). Deux sources parlent de
+ * véhicule : ce choix, déclaratif et sans exercice, que seule la Vue d'ensemble lit ; et la table `vehicules`, par exercice, d'où
+ * viennent le forfait kilométrique et la case BJ. « Aucun » ici à côté d'une voiture au barème en 2025 se contredisait à l'écran
+ * (banc, dossier de démonstration) sans que rien ne dise laquelle comptait : la phrase le dit, et renvoie à la carte qui compte.
+ */
+export const PHRASE_DU_VEHICULE_DECLARE =
+  'Ce choix sert seulement à la Vue d’ensemble, pour les justificatifs à demander. Les véhicules au barème, leurs kilomètres '
+  + 'et la case BJ de la 2035 se tiennent exercice par exercice dans la carte « Véhicules et barème kilométrique », plus bas.'
+
+/** Le dossier n'a encore aucune ligne d'informations : le formulaire montre ses valeurs de départ, jamais une réponse du client. */
+export const INFORMATIONS_PAS_ENCORE_RENSEIGNEES =
+  'Rien n’est encore renseigné pour ce dossier : le formulaire montre ses valeurs de départ.'
 
 export interface LectureInformations {
   informations: InformationsDossier | null

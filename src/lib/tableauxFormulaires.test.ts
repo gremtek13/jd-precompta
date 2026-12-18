@@ -100,6 +100,25 @@ describe('les tableaux qui se replient en fiches', () => {
     expect(balance?.texte).toContain('<table className="table-empilable-etroite">')
   })
 
+  // VEH-TABLE-Q1 (A), 18/12/2026 : le barème kilométrique (onze colonnes, six champs) se replie dès 1 000 pixels de son
+  // enveloppe — à 896 pixels, « Retirer » sortait de vue. Son bloc vient APRÈS celui à 860 (le premier bloc reste celui de
+  // `table-empilable`, que le test plus haut lit), au-dessus de la largeur où l'autre se replie, et la carte s'en sert.
+  it('le barème kilométrique a sa requête, au-dessus de celle des autres tableaux', () => {
+    const css = readFileSync(join(RACINE, 'index.css'), 'utf8')
+    const commun = /@container tableau \(max-width: (\d+)px\) \{\n {2}\.tri-replie/.exec(css)
+    const bloc = /@container tableau \(max-width: (\d+)px\) \{\n {2}\.table-empilable-large thead \{ display: none; \}([\s\S]*?)\n\}/.exec(css)
+    expect(commun, 'requête des tableaux empilables introuvable').not.toBeNull()
+    expect(bloc, 'requête du repli large introuvable').not.toBeNull()
+    expect(Number(bloc![1])).toBeGreaterThan(Number(commun![1]))
+    expect(bloc!.index).toBeGreaterThan(commun!.index)
+    expect(bloc![2]).toMatch(/\.table-empilable-large tr,\s*\.table-empilable-large td \{ display: block; width: 100%; \}/)
+    expect(bloc![2]).toMatch(/\.table-empilable-large td::before \{\s*content: attr\(data-libelle\);/)
+    expect(bloc![2]).toContain('.table-empilable-large tfoot td[colspan] { display: none; }')
+    expect(bloc![2]).toContain('.table-empilable-large td.td-action { padding-top: 10px; flex-direction: column; align-items: stretch; }')
+    const vehicules = tous.find(({ chemin }) => chemin.endsWith('VehiculesCard.tsx'))
+    expect(vehicules?.texte).toContain('<table className="table-formulaire table-empilable table-empilable-large">')
+  })
+
   it('attrapent un tableau posé hors de l’enveloppe, et pas celui qui y est', () => {
     const fautif = '<div className="card">\n  <div className="table-scroll">\n    <table className="table-empilable">'
     const juste = '<div className="card">\n  <div className="table-scroll tableau-adaptable">\n    {/* un commentaire */}\n    <table className="table-formulaire table-empilable">'
