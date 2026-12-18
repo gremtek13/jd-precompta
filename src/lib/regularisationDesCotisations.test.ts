@@ -115,7 +115,10 @@ describe('la saisie des quatre champs', () => {
   it('rien de dit : trois nuls, une échéance d’hier', () => {
     expect(lire('', '', '')).toEqual({ valeurs: { organisme: null, annee_payee: null, nature: null, part_regularisation: null } })
     expect(saisieDeLaDescription({})).toEqual({ organisme: '', annee: '', nature: '', part: '' })
-    expect(saisieDeLaDescription({ part_regularisation: -150.5 }).part).toBe('-150.5')
+    // À la virgule, comme les montants du même formulaire, et relue identique sans qu'on y touche (relecture du 18/12/2026).
+    expect(saisieDeLaDescription({ part_regularisation: -150.5 }).part).toBe('-150,5')
+    expect(lire('urssaf', '2026', 'provisionnelle', '2026-03-05', saisieDeLaDescription({ part_regularisation: -150.5 }).part))
+      .toEqual({ valeurs: { organisme: 'urssaf', annee_payee: 2026, nature: 'provisionnelle', part_regularisation: -150.5 } })
   })
   it('les bornes de l’année payée : cinq ans avant, un an après', () => {
     expect(lire('urssaf', '2021', 'regularisation')).toEqual({ valeurs: { organisme: 'urssaf', annee_payee: 2021, nature: 'regularisation', part_regularisation: null } })
