@@ -197,6 +197,14 @@ await etape('corriger-un-paiement', async () => {
   await page.getByRole('button', { name: 'Enregistrer la correction', exact: true }).tap()
   await page.getByText(/^Payée en espèces le 22\/09\/2026/).first().waitFor({ timeout: 10000 })
 })
+await etape('ma-tresorerie', async () => {
+  // Le praticien du banc n'a pas « Ventes » : rien ne lui parle de ses clients ni de leurs factures (18/12/2026).
+  await page.goto(`${BASE}#/ma-tresorerie`)
+  await page.getByRole('heading', { name: 'Ma trésorerie à 90 jours' }).waitFor({ timeout: 10000 })
+  await page.getByText('Chargement…').first().waitFor({ state: 'detached', timeout: 10000 })
+  const intro = await page.locator('h1 + p').first().innerText()
+  if (/tes clients|leurs factures/.test(intro)) throw new Error(`l’introduction parle des clients sans « Ventes » : « ${intro} »`)
+})
 await etape('mon-echeancier', async () => {
   await page.goto(`${BASE}#/mon-echeancier`)
   await page.getByRole('heading', { name: /échéancier/i }).first().waitFor({ timeout: 10000 })

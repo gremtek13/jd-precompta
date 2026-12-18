@@ -3,7 +3,7 @@ import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import ClientTresorerie from './ClientTresorerie'
 import {
-  NON_COMPTE_ACHATS, NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_VENTES_FERMEES, TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION,
+  NON_COMPTE_ACHATS, NON_COMPTE_PAS_ENCORE_ENREGISTRE, NON_COMPTE_VENTES_FERMEES, TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION, TRESORERIE_INTRODUCTION_SANS_VENTES,
   TRESORERIE_MUETTE, TRESORERIE_PREVISION,
 } from '../lib/tresorerieClient'
 import { formatMoney } from '../lib/format'
@@ -202,6 +202,18 @@ describe('« Ma trésorerie à 90 jours »', () => {
     expect(faux.demandes).not.toContain('factures_emises')
     expect(nonComptes()[0]).toBe(NON_COMPTE_VENTES_FERMEES)
     expect(within(tableau()).queryByText(/Facture/)).toBeNull()
+    // Sans « Ventes », l'introduction ne parle ni de ses clients ni de leurs factures (parcours du praticien, 18/12/2026).
+    expect(screen.getByText(TRESORERIE_INTRODUCTION_SANS_VENTES)).toBeTruthy()
+    expect(screen.queryByText(TRESORERIE_INTRODUCTION)).toBeNull()
+  })
+
+  it('sans « Ventes » à l’écran, l’introduction ne parle pas des clients, même avant la lecture', () => {
+    faux.droitsContexte = { d1: { ventes: false, banque: true, caisse: false } }
+    faux.porte = new Promise<void>(() => {})
+    page()
+    expect(screen.getByText('Chargement…')).toBeTruthy()
+    expect(screen.getByText(TRESORERIE_INTRODUCTION_SANS_VENTES)).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/tes clients|leurs factures/)
   })
 
   it('« Ventes » ouverte par l’écran mais retirée en base : les ventes ne se lisent pas', async () => {
@@ -209,6 +221,9 @@ describe('« Ma trésorerie à 90 jours »', () => {
     await rendre()
     expect(faux.demandes).not.toContain('factures_emises')
     expect(nonComptes()[0]).toBe(NON_COMPTE_VENTES_FERMEES)
+    // La case relue à la base l'emporte : l'introduction se replie sur celle sans « Ventes ».
+    expect(screen.getByText(TRESORERIE_INTRODUCTION_SANS_VENTES)).toBeTruthy()
+    expect(screen.queryByText(TRESORERIE_INTRODUCTION)).toBeNull()
   })
 
   it('des factures lues en partie : la projection est muette, le solde lu reste dit, aucun chiffre projeté', async () => {

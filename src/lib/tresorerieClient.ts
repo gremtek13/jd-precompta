@@ -551,6 +551,11 @@ export function composerTresorerie(entree: {
 export const TRESORERIE_INTRODUCTION = 'Ce que ton compte devrait devenir sur les 90 jours qui viennent : ton dernier solde '
   + 'contrôlé, plus ce que tes clients te doivent à l’échéance de leurs factures, moins tes impôts et tes cotisations à payer. '
   + 'Une estimation, pas une promesse : ce qui n’est pas compté est dit en dessous.'
+// Sans la case « Ventes » (parcours du praticien, 18/12/2026) : un praticien qui ne facture pas depuis son espace lisait « tes
+// clients… leurs factures », que rien ici ne compte pour lui.
+export const TRESORERIE_INTRODUCTION_SANS_VENTES = 'Ce que ton compte devrait devenir sur les 90 jours qui viennent : ton '
+  + 'dernier solde contrôlé, moins tes impôts et tes cotisations à payer. Une estimation, pas une promesse : ce qui n’est pas '
+  + 'compté est dit en dessous.'
 export const TRESORERIE_DROITS_ILLISIBLES = 'Ta trésorerie ne s’affiche pas : ton accès n’a pas pu être vérifié. Recharge la page.'
 export const TRESORERIE_BANQUE_FERMEE = 'Ton cabinet n’a pas ouvert « Ma banque » dans ton espace : sans ton solde, ta trésorerie ne peut pas se calculer. Demande-lui de l’ouvrir.'
 export const TRESORERIE_MUETTE = 'Ta trésorerie ne se calcule pas : une partie de ce qu’elle compte n’a pas pu être lue en '

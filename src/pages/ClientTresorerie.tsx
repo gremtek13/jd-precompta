@@ -5,7 +5,7 @@ import { VENTES_DU_CLIENT_EXPORTEES } from '../lib/encaissementsFactures'
 import { mesVentesOuvertes } from '../lib/espaceVentes'
 import { aujourdHuiAParis, formatMoney } from '../lib/format'
 import {
-  TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION, TRESORERIE_MUETTE, TRESORERIE_PLUSIEURS_DATES,
+  TRESORERIE_BANQUE_FERMEE, TRESORERIE_DROITS_ILLISIBLES, TRESORERIE_INTRODUCTION, TRESORERIE_INTRODUCTION_SANS_VENTES, TRESORERIE_MUETTE, TRESORERIE_PLUSIEURS_DATES,
   TRESORERIE_PREVISION, TRESORERIE_SANS_MOUVEMENT, TRESORERIE_SOURCE_DU_SOLDE, composerTresorerie, departDesSoldes,
   dernierJourDeLHorizon, echeancesDeLEcheancier, enLettres, phraseDuCompteClos, phraseDuDecouvert, soldesDeLaBanque, type CompteClos, type Depart,
   type NonCompte, type Tresorerie,
@@ -50,11 +50,16 @@ export default function ClientTresorerie() {
 
   // Le jour de Paris, lu au rendu.
   const aujourdHui = aujourdHuiAParis()
+  // « Tes clients… leurs factures » ne se dit qu'avec la case « Ventes » : celle de l'écran, puis, la lecture revenue, celle
+  // que la lecture a relue à la base (les créances `fermees` quand la base ne l'ouvre pas).
+  const avecVentes = ventes && !(lecture?.etat === 'lue' && lecture.creances.etat === 'fermees')
 
   return (
     <>
       <div className="topbar"><h1>Ma trésorerie à 90 jours</h1></div>
-      <p className="muted" style={{ marginTop: -12, marginBottom: 20 }}>{TRESORERIE_INTRODUCTION}</p>
+      <p className="muted" style={{ marginTop: -12, marginBottom: 20 }}>
+        {avecVentes ? TRESORERIE_INTRODUCTION : TRESORERIE_INTRODUCTION_SANS_VENTES}
+      </p>
       {lecture === null ? (
         <div className="card"><p className="muted" aria-busy="true">Chargement…</p></div>
       ) : lecture.etat === 'droits_illisibles' ? (
