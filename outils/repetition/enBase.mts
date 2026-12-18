@@ -35,10 +35,19 @@
 // TVA, les règles et le lot de l'onglet Banque, « Ignorer », un second compte : `--assujetti` (assujettiEnBase.mts).
 // (11f) Le FEC relu jugé par outils/fec/controleur.mjs, sans rien de src/ : ses fautes, et son résultat face à CP − CR de la
 // 2035 validée, l'écart devant égaler les écritures libres hors de la 2035 (non jugé quand CB à CM portent quelque chose).
-// (12r, sauf `--sans-vie`) Les premiers mois de 2026 comme le praticien les vivra : deux relevés importés comme l'onglet Banque
-// (le premier enchaîné, convention prouvée ; le second au solde de la veille au soir), la convention gardée, la couverture
-// relue confrontée à `couverture_du_releve`, aussi sous un mouvement ajouté hors du relevé (annulé) ; une échéance de
-// cotisation rapprochée avec sa part « autres impôts » ; une pièce à part personnelle réglée puis générée ; la Clôture de 2026.
+// (12r, sauf `--sans-vie`) Les premiers mois de 2026 comme le praticien les vivra, par de VRAIS FICHIERS lus comme l'onglet
+// Banque les lit (fichiersDuPraticien.mts) : janvier, un CSV de la Caisse d'Épargne à préambule (enchaîné, convention prouvée) ;
+// février, un CSV de LCL (au solde de la veille au soir) ; mars, un OFX (un seul solde : aucun contrôle, aucun mois couvert) ;
+// les mouvements et le contrôle reçus en base confrontés au fichier ; une échéance de cotisation rapprochée avec sa part
+// « autres impôts » ; une pièce à part personnelle réglée puis générée. (12n) L'export des paiements de l'assurance maladie de
+// mars lu comme NOE4, importé, le lot « Associer les concordances », les cinq contrôles. (12t) Les bordereaux des mêmes factures
+// en PDF lus comme BOR4, importés, « ce que l'assurance maladie doit ». La couverture relue confrontée à `couverture_du_releve`,
+// aussi sous un mouvement ajouté hors du relevé (annulé) ; (12d) un prélèvement repris par un second fichier : le relevé qui ne
+// tient plus, et ce que chaque remède de l'écran y fait. La Clôture de 2026. (12v) La validation de 2026, son FEC relu et
+// jugé, l'ouverture de 2027 contre sa clôture : la base refuse un exercice qui n'est pas clos, l'étape se joue sous une horloge
+// de 2027, le serveur de la réplique ET le lanceur sous libfaketime (paquet `faketime`), par exemple :
+//     pg_ctl … stop, puis env LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME="@2027-01-20 10:00:00" pg_ctl … start,
+//     et le même préfixe devant `node outils/repetition/lancer.mjs …` ; l'étape 13 prouve alors la restauration des deux exercices.
 // Le récit : HISTORIQUE.md, « LA RÉPÉTITION D'UNE ANNÉE, EN BASE ».
 
 import { spawnSync } from 'node:child_process'
@@ -50,7 +59,7 @@ import type {
 } from '../../src/lib/types'
 import type { Emprunt as EmpruntLu } from '../../src/lib/emprunts'
 import {
-  ANNEE, CATEGORIES, D, FIN, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, composer, tirerLAnnee, type AnneeTiree, type Composition,
+  ANNEE, CATEGORIES, D, FIN, MODELE, NATURE_MATERIEL, OUVERTURE, PLAN, RECETTES, composer, tirerLAnnee, type AnneeTiree, type Composition,
   type MouvementTire,
 } from '../../src/test/repetitionTiree'
 import { banquesDuDossier, type BanquesDuDossier } from '../../src/lib/banqueDuMouvement'
@@ -102,9 +111,8 @@ import {
 } from '../../src/lib/contrePassationDesEcrituresLibres'
 import { CHAMPS_BNC_NON_EXPORTES, formaterFec, numeroterFec, numerotationValidee, type ChampsBncDuFec } from '../../src/lib/fec'
 import { demandeDeValidation, instantane2035, lireInstantane2035 } from '../../src/lib/validationExercice'
-import { controlerSolde } from '../../src/lib/soldeReleve'
-import { partagerParMultiplicite } from '../../src/lib/importReleve'
-import { conventionAGarder, conventionALImport, periodesCouvertes, relireLesControles } from '../../src/lib/couvertureRelue'
+import { ouvertureDeLExercice } from '../../src/lib/reportDesSoldes'
+import { periodesCouvertes, relireLesControles } from '../../src/lib/couvertureRelue'
 import { relevesQuiNeTiennentPlus } from '../../src/lib/relevesQuiNeTiennentPlus'
 import { enregistrerControleReleve } from '../../src/lib/controlesReleves'
 import { confronterA2035, controlerLeFec } from '../fec/controleur.mjs'
@@ -124,6 +132,19 @@ import { COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU, refusDesComptesALaRestauration } 
 import { REGISTRE_SANS_PART_EN_BASE_PREVU, refusDesPairesALaRestauration } from '../../src/lib/registreSansPartPersonnelle'
 import { refusDesNaturesTaxablesALaRestauration } from '../../src/lib/franchiseDesRecettesTaxables'
 import { brancherLaPoche, supabase as poche } from './postgrestDePoche.mts'
+import { corpsDeLImportDuFacture } from '../../src/lib/importDuFactureAssuranceMaladie'
+import { lireLeFactureAssuranceMaladie } from '../../src/lib/factureAssuranceMaladieLecture'
+import { lireLesPaiementsAssuranceMaladie } from '../../src/lib/paiementsAssuranceMaladieLecture'
+import { duContrePaye } from '../../src/lib/duContrePaye'
+import { fenetreProposee } from '../../src/lib/duContrePayeVue'
+import {
+  csvCaisseEpargne, csvLcl, csvPaiementsAssuranceMaladie, enWindows1252, lireLeReleveCommeLOnglet, lireLesPaiementsCommeLaSection, ofxSgml, pdfDesBordereauxDeLExport, lireLesBordereauxCommeLaSection, reglageDeLExport,
+  type FactureDeLExport, type OperationDuFichier,
+} from './fichiersDuPraticien.mts'
+import type { RegleDeSens } from '../../src/lib/sensDesReglesIgnorees'
+import type { PaiementEnBase } from '../../src/lib/paiementsAssuranceMaladie'
+import { rapprocherLesPaiements, type AssociationDuRapprochement, type PaiementDuRapprochement } from '../../src/lib/rapprochementAssuranceMaladie'
+import { controlesDeLAssuranceMaladie, nombresDesControles, type MouvementControle } from '../../src/lib/controlesAssuranceMaladie'
 
 // ── Les arguments ────────────────────────────────────────────────────────────────────────────────────────────────────
 const args = process.argv.slice(2)
@@ -716,12 +737,15 @@ const valide = issueValidation.get('valider_exercice')!
 if (valide.ok) console.log(`  durée de valider_exercice : ${valide.retour} ms (${demande.p_lignes.length} lignes demandées)`)
 if (etat.validable !== valide.ok) constat(`DISCORDANCE : l’écran dit ${etat.validable ? 'validable' : 'non validable'}, la base ${valide.ok ? 'valide' : `refuse (« ${valide.refus} »)`}`)
 
-/** Le FEC de l'exercice validé, relu de ses colonnes figées comme l'onglet Écritures le relit (`numerotationValidee`). */
-function fecValideRelu(): string {
+/** Le FEC de l'exercice validé, relu de ses colonnes figées comme l'onglet Écritures le relit (`numerotationValidee`) : 2025, sur
+ *  la balance reprise ; un exercice suivant (12v), sur son ouverture (`ouvertureDeLExercice`, les soldes reportés). */
+function fecValideRelu(annee = ANNEE): string {
   const lu = lire()
-  const ex = lu.exercices.find((e) => e.annee === ANNEE)
+  const ex = lu.exercices.find((e) => e.annee === annee)
   if (!ex) return '(aucun exercice validé)'
-  return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= FIN), lu.aNouveaux, ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
+  if (annee === ANNEE) return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date <= FIN), lu.aNouveaux, ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
+  return formaterFec(numerotationValidee(lu.brouillon.filter((e) => e.date >= `${annee}-01-01` && e.date <= `${annee}-12-31`),
+    ouvertureDeLExercice(lu.aNouveaux, lu.soldesReportes as unknown as SoldeReporte[], annee), ex.valide_le, CHAMPS_BNC_EXPORTES), new Map(), MODELE.mode)
 }
 
 // ── 11. Après la validation : l'empreinte, le FEC relu, les tables figées ────────────────────────────────────────────
@@ -948,29 +972,55 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   const montants = <T extends { montant: number | string }>(l: readonly T[]) => l.map((x) => ({ ...x, montant: Number(x.montant) }))
   const numeriques = (k: ControleReleveBancaire) => ({ ...k, solde_initial: Number(k.solde_initial), solde_final: Number(k.solde_final), somme_mouvements: Number(k.somme_mouvements) })
   const centimes = (x: number) => Math.round(x * 100)
-  // L'import d'un fichier, tel que BanqueTab.tsx le fait (lignes 3760 à 3850), sur ce que le fichier porte déjà interprété.
-  const importer = async (fichier: string, soldes: { date: string; montant: number }[], operations: { date: string; libelle: string; montant: number }[]) => {
+  // L'import d'un FICHIER (des octets au format d'une banque), tel que BanqueTab.tsx le fait (`handleFile`, puis le bouton
+  // « Importer » du CSV) : la lecture par fichiersDuPraticien.mts (les modules de l'écran, dans son ordre), puis l'insertion et
+  // `enregistrerControleReleve` par le PostgREST de poche, sous le chef. Ce que la base a reçu se relit et se confronte à ce que
+  // le fichier porte (`attendu` : les opérations écrites dans le fichier, les deux soldes s'il en a deux).
+  const importer = async (fichier: string, octets: Uint8Array, attendu: { operations: OperationDuFichier[]; soldes: { debut: number; fin: number; du: string; au: string } | null }) => {
     const lu = lire()
-    const lignesDuCompte = montants(duCompte(lu.lignes))
-    const controlesDuCompte = duCompte(lu.controles).map(numeriques)
-    const toInsert = operations.map((o) => ({
-      dossier_id: DOSSIER, date: o.date, libelle: o.libelle, montant: o.montant, statut: 'non_rapprochee', source_fichier: fichier,
-      libelle_brut: o.libelle, compte_bancaire_id: COMPTE_BANCAIRE,
-    }))
-    const { nouvelles, dejaPresentes } = partagerParMultiplicite(toInsert, lignesDuCompte)
-    const controle = controlerSolde(soldes, toInsert)
-    const convention = conventionALImport(controle, operations, { controles: controlesDuCompte, fichier })
-    const gardee = conventionAGarder(convention, null)
+    const regles = JSON.parse(requete(`select coalesce(json_agg(r), '[]') from regles_affectation_bancaire r where dossier_id = '${DOSSIER}'`)) as RegleDeSens[]
+    const lecture = lireLeReleveCommeLOnglet(octets, {
+      dossierId: DOSSIER, nom: fichier, lignes: lu.lignes, controles: lu.controles.map(numeriques), comptes: { etat: 'lus', comptes: lu.comptes },
+      choisi: null, regles, frontiere: `${ANNEE}-12-31`, aujourdhui: aujourdHuiAParis(),
+    })
+    if (lecture.refus !== null) {
+      constat(`12r. le fichier « ${fichier} » (${lecture.format}) : l’écran le refuse (« ${lecture.refus} »)`)
+      return { convention: null, k: undefined }
+    }
+    const { aInserer, controle, convention, conventionGardee, doublons } = lecture
     brancherLaPoche(adresse!, CHEF)
-    const { error } = await poche.from('lignes_bancaires').insert(nouvelles)
-    const refusDuControle = controle ? await enregistrerControleReleve(DOSSIER, fichier, controle, COMPTE_BANCAIRE, gardee) : 'aucun contrôle'
-    const k = lire().controles.find((x) => x.source_fichier === fichier)
-    console.log(`  12r. import « ${fichier} » : ${nouvelles.length} ligne(s) insérée(s)${error ? ` — REFUSÉES (${error.code} ${error.message})` : ''}, ${dejaPresentes} déjà présente(s) ; `
-      + `contrôle ${controle?.coherent ? 'cohérent' : 'INCOHÉRENT'} (${controle?.dateInitiale} → ${controle?.dateFinale}) ; convention ${convention.etat === 'prouvee' ? `prouvée par ${convention.par === 'fichier' ? 'le fichier' : 'l’enchaînement'} : ${convention.convention}` : convention.etat} ; `
-      + `en base : ${refusDuControle ?? `convention_du_solde = ${k?.convention_du_solde ?? 'nulle'}`}`)
+    const { error } = aInserer.length === 0 ? { error: { code: 'écran', message: 'Aucune ligne exploitable (le bouton ne part pas)' } } : await poche.from('lignes_bancaires').insert(aInserer)
+    const refusDuControle = error ? null : controle ? await enregistrerControleReleve(DOSSIER, fichier, controle, lecture.compteEcrit, conventionGardee) : null
+    if (!error && lecture.finAPoser !== null && lecture.compteEcrit !== null) {
+      const { data, error: e2 } = await poche.from('comptes_bancaires').update({ fin_d_identifiant: lecture.finAPoser }).eq('id', lecture.compteEcrit).is('fin_d_identifiant', null).select('id').maybeSingle()
+      if (e2 || !data) constat(`12r. « ${fichier} » : la fin d’identifiant ${lecture.finAPoser} non posée (${e2 ? `${e2.code} ${e2.message}` : 'aucune ligne'})`)
+    }
+    const apres = lire()
+    const k = apres.controles.find((x) => x.source_fichier === fichier)
+    // Ce que la base a reçu, confronté au fichier : chaque opération écrite (date, libellé, montant, date de valeur), en multiensemble.
+    const sig = (o: { date: string; libelle: string; montant: number | string; date_valeur?: string | null }) => `${o.date}|${o.libelle}|${Number(o.montant).toFixed(2)}|${o.date_valeur ?? ''}`
+    const recues = apres.lignes.filter((l) => l.source_fichier === fichier).map((l) => sig({ ...l, date_valeur: (l as { date_valeur?: string | null }).date_valeur ?? null })).sort()
+    const dejaEnBase = lu.lignes.filter((l) => l.compte_bancaire_id === COMPTE_BANCAIRE).map((l) => `${l.date}|${l.libelle}|${Number(l.montant).toFixed(2)}`)
+    const attendues = attendu.operations.map((o) => sig({ ...o, date_valeur: o.dateValeur ?? null })).filter((s) => {
+      const i = dejaEnBase.indexOf(s.split('|').slice(0, 3).join('|'))
+      if (i < 0) return true
+      dejaEnBase.splice(i, 1)
+      return false
+    }).sort()
+    const memes = JSON.stringify(recues) === JSON.stringify(attendues)
+    const controleAttendu = attendu.soldes && k
+      ? Number(k.solde_initial) === attendu.soldes.debut && Number(k.solde_final) === attendu.soldes.fin && k.periode_debut === attendu.soldes.du && k.periode_fin === attendu.soldes.au && k.coherent
+      : attendu.soldes === null && k === undefined
+    console.log(`  12r. le fichier « ${fichier} » (${lecture.format}) lu comme l’onglet : ${aInserer.length} ligne(s) insérée(s)${error ? ` — REFUSÉES (${error.code} ${error.message})` : ''}, ${doublons} déjà présente(s) ; `
+      + `contrôle ${controle === null ? 'AUCUN (le fichier ne porte pas deux soldes)' : `${controle.coherent ? 'cohérent' : 'INCOHÉRENT'} (${controle.dateInitiale} → ${controle.dateFinale})`} ; convention ${convention.etat === 'prouvee' ? `prouvée par ${convention.par === 'fichier' ? 'le fichier' : 'l’enchaînement'} : ${convention.convention}` : convention.etat} ; `
+      + `en base : ${refusDuControle ?? (k ? `contrôle ${k.periode_debut} → ${k.periode_fin}, convention_du_solde = ${k.convention_du_solde ?? 'nulle'}` : 'aucun contrôle')} ; `
+      + `les mouvements reçus ${memes ? 'ÉGAUX à ceux du fichier' : `DIFFÈRENT du fichier : reçus ${recues.join(', ')} ; attendus ${attendues.join(', ')}`} ; le contrôle ${controleAttendu ? 'égal aux soldes du fichier' : 'DIFFÉRENT des soldes du fichier'}`
+      + `${lecture.phraseEcartees ? ` ; écartées : ${lecture.phraseEcartees}` : ''}`)
     if (error) constat(`12r. l’import de « ${fichier} » : les lignes refusées (${error.code} ${error.message})`)
     if (refusDuControle) constat(`12r. l’import de « ${fichier} » : le contrôle refusé (${refusDuControle})`)
-    return { convention, k }
+    if (!memes) constat(`12r. « ${fichier} » : la base n’a pas reçu les mouvements que le fichier porte`)
+    if (!controleAttendu) constat(`12r. « ${fichier} » : le contrôle en base n’est pas celui des soldes du fichier`)
+    return { convention, k, lecture }
   }
 
   const lu0 = lire()
@@ -991,10 +1041,40 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     { date: `${an}-02-28`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
   ]
   const s2 = s1 + fevrier.reduce((s, o) => s + centimes(o.montant), 0)
-  const imJ = await importer(`releve-${an}-01-repetition.csv`, [{ date: `${an}-01-01`, montant: s0 / 100 }, { date: `${an}-01-31`, montant: s1 / 100 }], janvier)
-  const imF = await importer(`releve-${an}-02-repetition.csv`, [{ date: `${an}-01-31`, montant: s1 / 100 }, { date: `${an}-02-28`, montant: s2 / 100 }], fevrier)
+  // Janvier : l'export de la Caisse d'Épargne « 2020 » (la période du préambule date ses deux soldes) ; février : celui de LCL, à
+  // tabulations et sans en-tête, ouvert sur le solde du 31/01 au soir ; mars : un OFX 1.x, dont le seul solde (LEDGERBAL) ne
+  // contrôle rien, qui porte les crédits de l'assurance maladie (12n) et une date de valeur.
+  const soldesJ = { du: `${an}-01-01`, au: `${an}-01-31`, debut: s0 / 100, fin: s1 / 100 }
+  const imJ = await importer(`releve-${an}-01-repetition.csv`, csvCaisseEpargne({ du: soldesJ.du, au: soldesJ.au, soldeDebut: soldesJ.debut, soldeFin: soldesJ.fin, operations: janvier }), { operations: janvier, soldes: soldesJ })
+  const soldesF = { du: `${an}-01-31`, au: `${an}-02-28`, debut: s1 / 100, fin: s2 / 100 }
+  const imF = await importer(`releve-${an}-02-repetition.txt`, csvLcl({ du: soldesF.du, au: soldesF.au, soldeDebut: soldesF.debut, soldeFin: soldesF.fin, operations: fevrier }), { operations: fevrier, soldes: soldesF })
   if (imJ.k?.convention_du_solde !== 'matin') constat(`12r. janvier : la convention gardée est ${imJ.k?.convention_du_solde ?? 'nulle'}, attendue « matin » (l’enchaînement avec décembre)`)
   if (imF.k?.convention_du_solde !== 'veille_au_soir') constat(`12r. février : la convention gardée est ${imF.k?.convention_du_solde ?? 'nulle'}, attendue « veille_au_soir »`)
+  const journeesAm = [`${an}-03-02`, `${an}-03-09`, `${an}-03-16`]
+  const exportAm: FactureDeLExport[] = [
+    { journee: journeesAm[0], regime: 1, caisse: 751, amo: { montant: 18.9, statut: 'Payé' }, amc: { montant: 8.1, statut: 'Payé' } },
+    { journee: journeesAm[0], regime: 1, caisse: 751, amo: { montant: 26.5, statut: 'Payé' }, amc: null },
+    { journee: journeesAm[0], regime: 1, caisse: 751, amo: { montant: 31.2, statut: 'Payé' }, amc: null },
+    { journee: journeesAm[1], regime: 1, caisse: 751, amo: { montant: 44.1, statut: 'Payé' }, amc: { montant: 18.9, statut: 'Payé' } },
+    { journee: journeesAm[1], regime: 1, caisse: 751, amo: { montant: 26.5, statut: 'Payé' }, amc: null },
+    { journee: journeesAm[2], regime: 1, caisse: 751, amo: { montant: 52.3, statut: 'Payé' }, amc: null },
+    { journee: journeesAm[2], regime: 1, caisse: 751, amo: { montant: 26.5, statut: 'Rejeté' }, amc: null },
+    { journee: journeesAm[2], regime: 1, caisse: 751, amo: { montant: 18.9, statut: 'En attente' }, amc: null },
+  ]
+  // Le crédit d'une journée, deux jours après, sous la référence AAMMJJ (le troisième signal) : la somme de ses parts payées.
+  const creditDe = (j: string) => exportAm.filter((f) => f.journee === j).reduce((s, f) => s + (f.amo.statut === 'Payé' ? centimes(f.amo.montant) : 0) + (f.amc?.statut === 'Payé' ? centimes(f.amc.montant) : 0), 0)
+  const plusDeux = (j: string) => `${j.slice(0, 8)}${String(Number(j.slice(8)) + 2).padStart(2, '0')}`
+  const mars: OperationDuFichier[] = [
+    ...journeesAm.map((j) => ({ date: plusDeux(j), libelle: `VIR CPAM 751 ${j.slice(2).replaceAll('-', '')}`, montant: creditDe(j) / 100, dateValeur: plusDeux(j) })),
+    // Un crédit de l'assurance maladie dont la journée n'est pas dans l'export : le contrôle « hors des imports » le dira.
+    { date: `${an}-03-25`, libelle: `VIR CPAM 751 ${an % 100}0323`, montant: 61.2 },
+    { date: `${an}-03-31`, libelle: 'FRAIS TENUE DE COMPTE', montant: -12.5 },
+  ]
+  const s3 = s2 + mars.reduce((s, o) => s + centimes(o.montant), 0)
+  const imM = await importer(`releve-${an}-03-repetition.ofx`, ofxSgml({ du: `${an}-03-01`, au: `${an}-03-31`, soldeFin: s3 / 100, acctid: '00012345678', operations: mars }), { operations: mars, soldes: null })
+  if (imM.lecture && imM.lecture.refus === null && imM.lecture.controle === null) {
+    console.log(`  12r. mars en OFX : aucun contrôle (un seul solde, LEDGERBAL), donc aucun mois couvert par lui — la consigne au praticien admet l’OFX`)
+  }
 
   // Les gestes sur les mouvements importés : l'échéance à part « autres impôts » rapprochée, les frais affectés, la pièce à part.
   const lu1 = lire()
@@ -1033,6 +1113,135 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   const auCompteDeLExploitant = ecriturePart.filter((e) => e.compte === PLAN.exploitant && e.sens === 'debit').reduce((s, e) => s + centimes(Number(e.montant)), 0)
   if (auCompteDeLExploitant !== partEnBase) constat(`12r. la part personnelle (${partEnBase / 100}) n’est pas au débit du ${PLAN.exploitant} (${auCompteDeLExploitant / 100})`)
 
+  // 12n. L'export des paiements de l'assurance maladie de mars, lu comme la section NOE4 le lit (fichiersDuPraticien.mts), importé
+  // par `importer_paiements_assurance_maladie` sous le chef ; le lot « Associer les concordances » de l'onglet Banque
+  // (`rapprocherLesPaiements`, ses concordances) ; les crédits classés en recette comme la fiche les classe ; les cinq contrôles de
+  // lib/controlesAssuranceMaladie.ts. Attendu : trois journées agrégées (la part complémentaire à part), un rejet et une part en
+  // attente comptés sans leur montant ; trois crédits associés au lot ; le crédit du 25 mars, dont la journée n'est pas dans
+  // l'export, seul « hors des imports », et seul en recette sans paiement dans la confrontation de l'exercice.
+  {
+    const paiementsAvant = JSON.parse(requete(`select coalesce(json_agg(p), '[]') from paiements_assurance_maladie p where dossier_id = '${DOSSIER}'`)) as PaiementEnBase[]
+    const lus = lireLesPaiementsCommeLaSection(csvPaiementsAssuranceMaladie(exportAm), reglageDeLExport(), aujourdHuiAParis(), paiementsAvant)
+    if (lus.refus !== null) constat(`12n. l’export des paiements de mars : l’écran le refuse (« ${lus.refus} »)`)
+    else {
+      const attendus = journeesAm.flatMap((j) => {
+        const de = exportAm.filter((f) => f.journee === j)
+        const amo = de.filter((f) => f.amo.statut === 'Payé')
+        const amc = de.filter((f) => f.amc?.statut === 'Payé')
+        return [`${j}|obligatoire|${amo.reduce((s, f) => s + centimes(f.amo.montant), 0)}|${amo.length}`,
+          ...(amc.length ? [`${j}|complementaire|${amc.reduce((s, f) => s + centimes(f.amc!.montant), 0)}|${amc.length}`] : [])]
+      }).sort()
+      const aggreges = lus.envoi.paiements.map((p) => `${p.date_journee_comptable}|${p.part}|${p.montant_centimes}|${p.nombre_de_factures}`).sort()
+      console.log(`12n. l’export de mars lu comme la section NOE4 (colonnes ${lus.colonnes.join(' / ')}) : ${lus.envoi.paiements.length} paiement(s) agrégé(s), `
+        + `rejets ${lus.envoi.rejets ? `${lus.envoi.rejets.nombre} (${lus.envoi.rejets.montant_centimes / 100} €)` : 'non dits'}, en attente ${lus.lecture.enAttente}, écartées ${lus.lecture.ecartees.length} ; `
+        + `agrégats ${JSON.stringify(aggreges) === JSON.stringify(attendus) ? 'ÉGAUX à l’export' : `DIFFÉRENTS : ${aggreges.join(', ')} contre ${attendus.join(', ')}`}`)
+      if (JSON.stringify(aggreges) !== JSON.stringify(attendus)) constat('12n. les agrégats de l’export de mars ne sont pas ceux de ses factures payées')
+      if (lus.envoi.rejets?.nombre !== 1 || lus.lecture.enAttente !== 1) constat('12n. le rejet et la part en attente ne sont pas comptés')
+      brancherLaPoche(adresse!, CHEF)
+      const { error } = await poche.rpc('importer_paiements_assurance_maladie', { p_dossier_id: DOSSIER, p_import: lus.envoi })
+      if (error) constat(`12n. l’import des paiements de mars refusé (${error.code} ${error.message})`)
+      // Le lot « Associer les concordances », sur le relevé, les paiements et les associations lus en entier.
+      const l4 = lire()
+      const pa = JSON.parse(requete(`select coalesce(json_agg(p), '[]') from paiements_assurance_maladie p where dossier_id = '${DOSSIER}'`)) as PaiementDuRapprochement[]
+      const as = JSON.parse(requete(`select coalesce(json_agg(a), '[]') from paiements_assurance_maladie_mouvements a where dossier_id = '${DOSSIER}'`)) as AssociationDuRapprochement[]
+      const retenus = new Set([...l4.encaissements.map((e) => (e as { ligne_bancaire_id?: string | null }).ligne_bancaire_id ?? '').filter(Boolean),
+        ...l4.lignes.filter((l) => (l as { encaissements_de_factures?: boolean }).encaissements_de_factures).map((l) => l.id)])
+      const rappr = rapprocherLesPaiements({
+        mouvements: { lignes: l4.lignes, complete: true }, paiements: { lignes: pa, complete: true }, associations: { lignes: as, complete: true },
+        retenusParLesVentes: retenus, anneesValidees: new Set([ANNEE]), jour: aujourdHuiAParis(),
+      })
+      const concordances = rappr.etat === 'calcule' ? rappr.concordances.filter((c) => (l4.lignes.find((l) => l.id === c.mouvementId)?.date ?? '') >= `${an}-01-01`) : []
+      const paires = concordances.flatMap((c) => c.paiementIds.map((p) => ({ p, l: c.mouvementId })))
+      const { error: e2 } = paires.length === 0 ? { error: null } : await poche.rpc('associer_paiements_assurance_maladie', { p_dossier_id: DOSSIER, p_paiements: paires.map((x) => x.p), p_lignes: paires.map((x) => x.l) })
+      const datesAssociees = concordances.map((c) => l4.lignes.find((l) => l.id === c.mouvementId)!.date).sort()
+      console.log(`  12n. le lot « Associer les concordances » de ${an} : ${rappr.etat === 'calcule' ? `${concordances.length} crédit(s) (${datesAssociees.join(', ')})` : `MUET (${rappr.raison})`}${e2 ? ` — REFUSÉ (${e2.code} ${e2.message})` : ''}`)
+      if (JSON.stringify(datesAssociees) !== JSON.stringify(journeesAm.map(plusDeux))) constat(`12n. le lot n’associe pas les trois crédits de mars (${datesAssociees.join(', ') || 'aucun'})`)
+      if (e2) constat(`12n. l’association refusée (${e2.code} ${e2.message})`)
+    }
+    // Les crédits de mars en recette, les frais de mars en frais bancaires, comme la fiche d'un mouvement les affecte.
+    const l5 = lire()
+    const recette = l5.categories.find((c) => c.id === RECETTES.id)!
+    const deMars = l5.lignes.filter((l) => l.source_fichier === `releve-${an}-03-repetition.ofx`).map((l) => ({ ...l, montant: Number(l.montant) }))
+    bilan('12n. les mouvements de mars affectés', jouer(deMars.map((l) => {
+      const cat = l.montant > 0 ? recette : categorieFrais
+      return { tag: `${l.date} ${l.montant}`, corps: `perform affecter_mouvement_bancaire('${l.id}', '${cat.id}', ${js(ecritureDuMouvement(l, cat.compte_comptable!, null, PLAN))}, null)` }
+    })))
+    // Les cinq contrôles, comme la Vue d'ensemble les calcule (lib/controlesAssuranceMaladie.ts).
+    const l6 = lire()
+    const imports = JSON.parse(requete(`select coalesce(json_agg(i), '[]') from imports_assurance_maladie i where dossier_id = '${DOSSIER}'`)) as { periode_du: string; periode_au: string }[]
+    const pa6 = JSON.parse(requete(`select coalesce(json_agg(p), '[]') from paiements_assurance_maladie p where dossier_id = '${DOSSIER}'`)) as PaiementDuRapprochement[]
+    const as6 = JSON.parse(requete(`select coalesce(json_agg(a), '[]') from paiements_assurance_maladie_mouvements a where dossier_id = '${DOSSIER}'`)) as AssociationDuRapprochement[]
+    const ctrl = controlesDeLAssuranceMaladie({
+      drapeau: true, offre: { codeNaf: '86.90E', moduleOuvert: true },
+      lu: { etat: 'lus', imports: { lignes: imports, complete: true, motif: null }, paiements: { lignes: pa6, complete: true, motif: null }, associations: { lignes: as6, complete: true, motif: null } },
+      releve: { lignes: l6.lignes as MouvementControle[], complete: true }, retenusParLesVentes: new Set(l6.lignes.filter((l) => (l as { encaissements_de_factures?: boolean }).encaissements_de_factures).map((l) => l.id)),
+      categories: l6.categories, ventilations: { lignes: [], complete: true }, anneesValidees: [ANNEE], jour: aujourdHuiAParis(),
+    })
+    if (ctrl.etat !== 'calcules') constat(`12n. les contrôles de l’assurance maladie ne se calculent pas (${ctrl.etat === 'muet' ? ctrl.raison : ctrl.etat})`)
+    else {
+      const de26 = (x: { date?: string; journee?: string }) => (x.date ?? x.journee ?? '') >= `${an}-01-01`
+      const ex26 = ctrl.exercicesEnEcart?.find((e) => e.annee === an) ?? null
+      const dits = {
+        creditsSansPaiement: ctrl.creditsSansPaiement.filter(de26).length, creditsHorsDesImports: ctrl.creditsHorsDesImports.filter(de26).map((c) => c.date),
+        paiementsSansCredit: ctrl.paiementsSansCredit.filter(de26).length, associationsARevoir: ctrl.associationsARevoir.filter(de26).length,
+        exercice: ex26 ? { associes: ex26.paiementsAssociesCentimes / 100, enRecette: ex26.creditsEnRecetteCentimes / 100, sansPaiement: ex26.enRecetteSansPaiement.map((c) => c.date), aClasser: ex26.associesAClasser } : null,
+      }
+      console.log(`12n. les cinq contrôles de l’assurance maladie, pour ${an} : ${JSON.stringify(dits)} ; toutes années : ${JSON.stringify(nombresDesControles(ctrl))}`)
+      if (dits.creditsSansPaiement !== 0 || dits.paiementsSansCredit !== 0 || dits.associationsARevoir !== 0) constat('12n. un contrôle de l’assurance maladie se lève en 2026 sans raison')
+      if (JSON.stringify(dits.creditsHorsDesImports) !== JSON.stringify([`${an}-03-25`])) constat(`12n. le crédit du 25 mars n’est pas seul « hors des imports » (${dits.creditsHorsDesImports.join(', ')})`)
+      if (JSON.stringify(dits.exercice?.sansPaiement ?? []) !== JSON.stringify([`${an}-03-25`])) constat('12n. la confrontation de 2026 ne dit pas le seul crédit du 25 mars en recette sans paiement')
+    }
+  }
+
+  // 12t. Le facturé du même mois (BOR4) : les bordereaux de télétransmission des MÊMES factures, en PDF (la forme de la
+  // démonstration, que BOR1 lit), ouverts par pdf.js hors navigateur, agrégés par BOR2, jugés avant l'envoi, importés par
+  // `importer_factures_assurance_maladie` sous le chef (le corps composé au moment de l'appel, comme l'écran) ; puis « ce que
+  // l'assurance maladie doit » (BOR5, lib/duContrePaye.ts) sur les deux côtés relus par les lectures de l'application, la fenêtre
+  // que l'écran propose. Attendu : trois lots, huit factures, 244,90 € de part obligatoire et 27,00 € de complémentaire ; le
+  // reste estimé égal au facturé moins le payé imputé ; dedans, les 45,40 € de la facture rejetée et de celle en attente, plus le
+  // payé de la première journée, que la règle des sept premiers jours (DUCP-Q1 (A)) met à part sans l'imputer.
+  {
+    const lu = await lireLesBordereauxCommeLaSection(await pdfDesBordereauxDeLExport(exportAm), `bordereaux-${an}-03.pdf`, aujourdHuiAParis())
+    if (lu.refus !== null) constat(`12t. les bordereaux de mars : l’écran les refuse (« ${lu.refus} »)`)
+    else {
+      const r = lu.facture.resume
+      console.log(`12t. les bordereaux de mars lus comme la section BOR4 : ${lu.bordereaux} bordereau(x), ${r.nombreDeLots} lot(s), ${r.nombreDeFactures} facture(s), `
+        + `obligatoire ${r.obligatoireCentimes / 100}, complémentaire ${r.complementaireCentimes / 100}, du ${r.premiereDate} au ${r.derniereDate}`)
+      const attenduObligatoire = exportAm.reduce((t, f) => t + centimes(f.amo.montant), 0)
+      const attenduComplementaire = exportAm.reduce((t, f) => t + (f.amc ? centimes(f.amc.montant) : 0), 0)
+      if (r.nombreDeLots !== 3 || r.nombreDeFactures !== exportAm.length || r.obligatoireCentimes !== attenduObligatoire || r.complementaireCentimes !== attenduComplementaire) {
+        constat(`12t. BOR2 ne rend pas le facturé des factures de l’export (attendu 3 lots, ${exportAm.length} factures, ${attenduObligatoire / 100} et ${attenduComplementaire / 100})`)
+      }
+      brancherLaPoche(adresse!, CHEF)
+      const { error } = await poche.rpc('importer_factures_assurance_maladie', { p_dossier_id: DOSSIER, p_import: corpsDeLImportDuFacture(lu.facture) })
+      console.log(`  12t. importer_factures_assurance_maladie : ${error ? `REFUSÉ (${error.code} ${error.message})` : 'accepté'}`)
+      if (error) constat(`12t. l’import du facturé de mars refusé (${error.code} ${error.message})`)
+      const { error: deuxieme } = await poche.rpc('importer_factures_assurance_maladie', { p_dossier_id: DOSSIER, p_import: corpsDeLImportDuFacture(lu.facture) })
+      console.log(`  12t. le même envoi une seconde fois : ${deuxieme ? `refusé (${deuxieme.code} ${deuxieme.message.slice(0, 160)})` : 'ACCEPTÉ'}`)
+      if (!deuxieme) constat('12t. le même lot s’importe deux fois')
+      const [facture, paye] = await Promise.all([lireLeFactureAssuranceMaladie(DOSSIER, 'cabinet'), lireLesPaiementsAssuranceMaladie(DOSSIER, 'cabinet')])
+      if (facture.etat !== 'lus' || paye.etat !== 'lus') constat('12t. le facturé ou le payé ne se relit pas')
+      else {
+        const fenetre = fenetreProposee(facture.imports.lignes, paye.imports.lignes, aujourdHuiAParis())
+        const du = duContrePaye({ facture: { imports: facture.imports, totaux: facture.totaux }, paye: { imports: paye.imports, paiements: paye.paiements },
+          fenetre: fenetre ?? { du: aujourdHuiAParis(), au: aujourdHuiAParis() }, aujourdHui: aujourdHuiAParis() })
+        if (du.etat !== 'compte') constat(`12t. « ce que l’assurance maladie doit » ne se compte pas (${JSON.stringify(du)})`)
+        else {
+          const l = du.lignes.find((x) => x.caisse === 751)
+          console.log(`  12t. ce que l’assurance maladie doit, lots du ${du.fenetre.du} au ${du.fenetre.au} (origine ${du.origine}, payé imputé dès le ${du.originePaye}) : `
+            + (l ? `facturé ${l.factureCentimes / 100}, payé des journées ${l.payeDesJourneesCentimes / 100}, imputé ${l.payeImputeCentimes / 100}, reste ${l.resteEstimeCentimes / 100}, `
+              + `à part ${l.payeAPartCentimes / 100} (${l.journeesAPart} journée(s)), sans lot en face ${l.payeSansLotEnFaceCentimes / 100}` : 'aucune ligne pour la caisse 751')
+            + ` ; non comparables : ${du.nonComparables.map((n) => `${n.part} ${n.raison} ${(n.factureCentimes ?? 0) / 100}/${n.payeDesJourneesCentimes / 100}`).join(', ') || 'aucun'}`)
+          const impaye = exportAm.filter((f) => f.amo.statut !== 'Payé').reduce((t, f) => t + centimes(f.amo.montant), 0)
+          if (!l || l.factureCentimes !== attenduObligatoire || l.resteEstimeCentimes !== l.factureCentimes - l.payeImputeCentimes
+            || l.resteEstimeCentimes !== impaye + l.payeAPartCentimes) {
+            constat(`12t. le reste estimé n’est pas le facturé moins le payé imputé, ou pas ${impaye / 100} € plus le payé mis à part`)
+          }
+        }
+      }
+    }
+  }
+
   // La couverture relue, des deux côtés, puis un mouvement de janvier ajouté hors du relevé (un bloc annulé en base, la même
   // ligne ajoutée à la lecture à l'écran).
   const moisDe = (r: string) => (r.replace(/[{}]/g, '').split(',').filter(Boolean)).filter((d) => d >= `${an}-01-01`)
@@ -1042,8 +1251,9 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
     tag: 'couverture avec un mouvement ajouté', corps: `begin insert into lignes_bancaires (id, dossier_id, compte_bancaire_id, date, libelle, montant, statut, source_fichier) values ('${tardif.id}', '${DOSSIER}', '${COMPTE_BANCAIRE}', '${tardif.date}', '${tardif.libelle}', ${tardif.montant}, 'non_rapprochee', 'ajout-${an}-01.csv'); `
       + `r := (select couverture_du_releve('${DOSSIER}'))::text; raise exception using errcode = 'P0003', message = r; exception when sqlstate 'P0003' then r := sqlerrm; end`,
   }]).get('couverture avec un mouvement ajouté')!
-  const controles = duCompte(lu3.controles).map(numeriques)
-  const lignes = montants(duCompte(lu3.lignes))
+  const lu7 = lire()
+  const controles = duCompte(lu7.controles).map(numeriques)
+  const lignes = montants(duCompte(lu7.lignes))
   const relusAvant = relireLesControles(controles, lignes)
   const qui = (k: ControleReleveBancaire) => k.source_fichier ?? k.id
   const ecran = (l: typeof lignes) => {
@@ -1066,8 +1276,56 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   if (mois(couvertureApres).includes(`${an}-01-01`) || !mois(couvertureApres).includes(`${an}-02-01`)) constat('12r. le mouvement ajouté : la base ne retire pas janvier seul')
   if ((eApres.neTiennentPlus ?? []).length !== 1 || !(eApres.neTiennentPlus ?? [])[0].startsWith(`releve-${an}-01-`)) constat('12r. le mouvement ajouté : l’écran ne dit pas le seul relevé de janvier qui ne tient plus')
 
+  // 12d. Un relevé qui ne tient plus, en vrai, et ce que le cabinet peut y faire aujourd'hui (REL-BQ1-Q4 (A) : la réparation est
+  // « un second temps ») : une recherche d'opérations exportée du site de la banque (LCL, sans soldes) reprend le prélèvement de
+  // l'Urssaf du 12/01 sous un autre libellé ; le dédoublonnage par signature ne le reconnaît pas, il entre deux fois, et janvier ne
+  // tient plus. Puis les gestes possibles : réimporter le relevé de janvier (l'écran ne laisse rien partir), « Ignorer » le doublon
+  // (le geste de la fiche), le supprimer (aucun écran ne l'offre ; joué dans un bloc annulé, comme PostgREST l'enverrait).
+  {
+    const etat = () => {
+      const l = lire()
+      const ks = duCompte(l.controles).map(numeriques)
+      const ls = montants(duCompte(l.lignes))
+      const r = relevesQuiNeTiennentPlus([{ nom: null, lignes: ls, controles: ks }])
+      const base = jouer([{ tag: 'couverture', corps: `r := (select couverture_du_releve('${DOSSIER}'))::text` }]).get('couverture')!
+      return { lu: l, neTiennentPlus: r === null ? ['(muet)'] : r.map((x) => qui(x.controle)), mois: mois(base) }
+    }
+    const recherche: OperationDuFichier[] = [{ date: `${an}-01-12`, libelle: 'PRLV SEPA URSSAF REF 2026-01', montant: -412.3 }]
+    const octetsRecherche = enWindows1252(`${recherche.map((o) => `12/01/${an}\t-412,3\tPrélèvement\t\t${o.libelle}`).join('\r\n')}\r\n`)
+    await importer(`recherche-${an}-01-12.txt`, octetsRecherche, { operations: recherche, soldes: null })
+    const e1 = etat()
+    console.log(`12d. le prélèvement repris sous un autre libellé : en base ${e1.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e1.neTiennentPlus.join(', ') || 'aucun'}`)
+    if (e1.mois.includes(`${an}-01-01`) || !e1.neTiennentPlus.some((n) => n.startsWith(`releve-${an}-01-`))) constat('12d. le doublon n’a pas défait janvier')
+    // Remède 1 : réimporter le fichier de janvier, par la chaîne de l'écran.
+    const rejeu = lireLeReleveCommeLOnglet(csvCaisseEpargne({ du: soldesJ.du, au: soldesJ.au, soldeDebut: soldesJ.debut, soldeFin: soldesJ.fin, operations: janvier }), {
+      dossierId: DOSSIER, nom: `releve-${an}-01-repetition.csv`, lignes: e1.lu.lignes, controles: e1.lu.controles.map(numeriques), comptes: { etat: 'lus', comptes: e1.lu.comptes },
+      choisi: null, regles: [], frontiere: `${ANNEE}-12-31`, aujourdhui: aujourdHuiAParis(),
+    })
+    console.log(`  remède 1, réimporter le relevé de janvier : ${rejeu.refus !== null ? `refusé (« ${rejeu.refus} »)` : `${rejeu.aInserer.length} ligne(s) à insérer, ${rejeu.doublons} déjà présente(s) — ${rejeu.aInserer.length === 0 ? 'le bouton ne part pas (« Aucune ligne exploitable »), le contrôle n’est pas réécrit : rien ne se répare' : 'des lignes partiraient'}`}`)
+    // Remède 2 : la suppression du doublon, dans un bloc annulé (aucun écran ne l'offre).
+    const doublon = e1.lu.lignes.find((l) => l.source_fichier === `recherche-${an}-01-12.txt`)!
+    const suppression = jouer([{
+      tag: 'suppression', corps: `begin delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if; `
+        + `r := (select couverture_du_releve('${DOSSIER}'))::text; raise exception using errcode = 'P0003', message = r; exception when sqlstate 'P0003' then r := sqlerrm; end`,
+    }]).get('suppression')!
+    console.log(`  remède 2, supprimer le doublon (sous le chef, aucun écran ne l’offre ; annulé) : ${suppression.ok ? `la base l’accepte ; couverture ensuite : ${mois(suppression).join(', ')}` : `REFUSÉ (« ${suppression.refus} »)`}`)
+    // Remède 3 : « Ignorer » le doublon, le geste de la fiche d'un mouvement (sur un mouvement encore à traiter).
+    brancherLaPoche(adresse!, CHEF)
+    const { data: ignore, error: eIgn } = await poche.from('lignes_bancaires').update({ statut: 'ignoree', piece_id: null }).eq('id', doublon.id).eq('statut', 'non_rapprochee').select('id').maybeSingle()
+    const e3 = etat()
+    console.log(`  remède 3, « Ignorer » le doublon : ${eIgn ? `REFUSÉ (${eIgn.code} ${eIgn.message})` : ignore ? 'ignoré' : 'rien écrit'} ; en base ${e3.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e3.neTiennentPlus.join(', ') || 'aucun'}`)
+    if (!e3.mois.includes(`${an}-01-01`)) {
+      constat(`12d. aucun geste de l’écran ne rend janvier : « Ignorer » laisse le doublon dans la somme relue, réimporter ne réécrit rien ; seule la suppression directe (${suppression.ok ? 'que la base accepte, sans écran' : 'refusée'}) le rendrait`)
+      // Le doublon retiré pour de bon (la voie de la base), que la validation de 2026 ne bute pas sur un mouvement en double.
+      bilan('12d. le doublon retiré (la voie de la base, sans écran)', jouer([{ tag: 'retrait', corps: `delete from lignes_bancaires where id = '${doublon.id}' returning id into r; if r is null then raise exception 'aucune ligne retirée'; end if` }]))
+      const e4 = etat()
+      console.log(`  après le retrait : en base ${e4.mois.join(', ') || 'aucun mois'} ; à l’écran ne tiennent plus : ${e4.neTiennentPlus.join(', ') || 'aucun'}`)
+    }
+  }
+
   // La Clôture de 2026 : la 2035 compte la part professionnelle seule et la CFP en BS, la concordance avec les écritures tient.
-  const e26 = ecranDeValidation(an, [ANNEE], lu3)
+  const lu8 = lire()
+  const e26 = ecranDeValidation(an, [ANNEE], lu8)
   const ecartsDe = (c: typeof e26.concordance) => c.ecarts.map((e) => `${e.libelle} ${e.date ?? ''} (${e.motif} : 2035 ${e.declaration}, écritures ${e.ecritures})`)
   const cases = (ks: string[]) => ks.map((k) => `${k} ${e26.valeurs.get(k) ?? 0}`).join(', ')
   console.log(`12r. la Clôture de ${an} : ${cases(['BJ', 'BK', 'BS', 'BT', 'BM', 'BR', 'CP', 'CR'])} ; ${e26.etat.validable ? 'validable' : 'NON validable'} ; `
@@ -1075,6 +1333,57 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
   for (const p of e26.etat.prealables.filter((x) => x.bloquant)) console.log(`    [bloquant] ${p.id} : ${p.message.slice(0, 300)}`)
   console.log(`  les écarts de la concordance de ${an} avant les gestes de 12r : ${ecartsDe(e26Avant.concordance).join(' | ') || 'aucun'} ; après : ${ecartsDe(e26.concordance).join(' | ') || 'aucun'}`)
   if (e26.etat.prealables.some((p) => /^(concordance|desynchronisees|ecritures-a-generer|ecritures-desequilibrees|cotisations-sans-ecriture|exclusions-2035)$/.test(p.id))) constat(`12r. la concordance de ${an} ne tient pas : ${e26.etat.prealables.map((p) => p.id).join(', ')}`)
+
+  // 12v. La validation de 2026 elle-même, la demande composée par la Clôture comme pour 2025 (10), puis son FEC relu des colonnes
+  // figées (l'ouverture par les soldes reportés, comme l'onglet Écritures la passe : `ouvertureDeLExercice`), jugé par le contrôleur
+  // indépendant, et l'ouverture de 2027 contre la clôture de 2026. La base refuse un exercice qui n'est pas clos (`now()` à Paris) :
+  // à jouer sous une horloge de 2027 (le serveur et l'outil sous `faketime`, voir HISTORIQUE.md) ; avant, l'étape se dit et se saute.
+  if (aujourdHuiAParis() <= `${an}-12-31`) console.log(`12v. la validation de ${an} : non jouée (le jour de Paris est le ${aujourdHuiAParis()}, l’exercice n’est pas clos)`)
+  else {
+    const fin26 = `${an}-12-31`
+    const l9 = lire()
+    const e9 = ecranDeValidation(an, [ANNEE], l9)
+    const ouverture26 = ouvertureDeLExercice(l9.aNouveaux, l9.soldesReportes as unknown as SoldeReporte[], an)
+    const numerotation26 = e9.etat.numerotation
+      ?? numeroterFec(l9.brouillon.filter((e) => e.date >= `${an}-01-01` && e.date <= fin26), e9.m.validees, l9.categories, ouverture26, MODELE, l9.lignes, e9.m.composition.ecritures, e9.m.operationsDeCaisse, champsDuFec(l9, e9.m), l9.ecrituresLibres)
+    const fec26 = formaterFec(numerotation26, new Map(), MODELE.mode)
+    const demande26 = demandeDeValidation(numerotation26, instantane2035(e9.declaration, e9.valeurs, arrondirPourFormulaire(e9.valeurs, an), entete))
+    const v26 = jouer([{ tag: 'valider_exercice', corps: `perform valider_exercice('${DOSSIER}', ${an}, ${js(demande26.p_lignes)}, ${js(demande26.p_a_nouveaux)}, ${js(demande26.p_declaration)})` }]).get('valider_exercice')!
+    console.log(`12v. valider_exercice(${an}) : ${v26.ok ? 'ACCEPTÉ' : `REFUSÉ (« ${v26.refus} »)`} ; l’écran disait ${e9.etat.validable ? 'validable' : 'NON validable'} (${e9.etat.prealables.filter((p) => p.bloquant).map((p) => p.id).join(', ') || 'aucun bloquant'}) ; ${demande26.p_lignes.length} ligne(s) demandée(s)`)
+    if (e9.etat.validable !== v26.ok) constat(`12v. DISCORDANCE pour ${an} : l’écran dit ${e9.etat.validable ? 'validable' : 'non validable'}, la base ${v26.ok ? 'valide' : `refuse (« ${v26.refus} »)`}`)
+    if (v26.ok) {
+      bilan(`12v. verifier_exercice_valide(${an})`, jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${an}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
+      const l10 = lire()
+      const ex = l10.exercices.find((e) => e.annee === an)!
+      const relu = fecValideRelu(an)
+      console.log(`  le FEC de ${an} relu des colonnes figées contre le FEC composé avant : ${comparerFec(relu, fec26, true)}`)
+      const controle = controlerLeFec(new TextEncoder().encode(relu), { exercice: an })
+      console.log(`  le contrôleur indépendant : ${controle.lignes.length} lignes, ${controle.ecritures} écritures, ${controle.vingtDeux ? '22' : '18'} champs, ${controle.fautes.length} faute(s)${controle.fautes.length ? ` (${controle.fautes.slice(0, 5).join(' | ')})` : ''}`)
+      if (controle.fautes.length > 0) constat(`12v. le contrôleur indépendant trouve ${controle.fautes.length} faute(s) au FEC de ${an}`)
+      const instantane = lireInstantane2035(ex.declaration)
+      if (instantane !== null) {
+        const face = confronterA2035(controle, instantane.cases, null)
+        console.log(`  confronté à la 2035 validée de ${an} : recettes ${face.recettes}, charges ${face.charges} + BV ${face.bv}, résultat ${face.resultat}`)
+      } else constat(`12v. l’instantané validé de la 2035 de ${an} ne se relit pas`)
+      // L'ouverture de 2027 : les soldes reportés au 01/01/2027 contre la clôture de 2026 (l'ouverture de 2026 et ses écritures).
+      const signe = (s: { sens: string; montant: number | string }) => (s.sens === 'debit' ? 1 : -1) * Math.round(Number(s.montant) * 100)
+      const cloture = new Map<string, number>()
+      for (const s of ouverture26) cloture.set(s.compte, (cloture.get(s.compte) ?? 0) + signe(s))
+      for (const e of l10.brouillon.filter((x) => x.date >= `${an}-01-01` && x.date <= fin26)) cloture.set(e.compte, (cloture.get(e.compte) ?? 0) + signe(e))
+      const ouverture27 = new Map<string, number>()
+      for (const s of l10.soldesReportes.filter((x) => x.date >= `${an + 1}-01-01`)) ouverture27.set(s.compte, (ouverture27.get(s.compte) ?? 0) + signe(s))
+      const groupe = (c: string) => (/^(10|6|7)/.test(c) ? 'capitaux' : c)
+      const parGroupe = (m: Map<string, number>) => { const g = new Map<string, number>(); for (const [c, v] of m) if (v !== 0) g.set(groupe(c), (g.get(groupe(c)) ?? 0) + v); return g }
+      const gc = parGroupe(cloture)
+      const go = parGroupe(ouverture27)
+      const ecarts = [...new Set([...gc.keys(), ...go.keys()])].filter((c) => (gc.get(c) ?? 0) !== (go.get(c) ?? 0))
+      console.log(`12v. l’ouverture de ${an + 1} : ${ouverture27.size} compte(s) reporté(s) ; 512 clôture ${(cloture.get(PLAN.banque) ?? 0) / 100} / ouverture ${(ouverture27.get(PLAN.banque) ?? 0) / 100} ; `
+        + `écarts : ${ecarts.length ? ecarts.map((c) => `${c} ${(gc.get(c) ?? 0) / 100} → ${(go.get(c) ?? 0) / 100}`).join(', ') : 'aucun'}`)
+      if (ecarts.length > 0) constat(`12v. l’ouverture de ${an + 1} n’est pas la clôture de ${an} : ${ecarts.join(', ')}`)
+      const e27 = ecranDeValidation(an + 1, [ANNEE, an], lire())
+      console.log(`  l’écran de ${an + 1} (rien n’y est encore écrit) : ${e27.etat.prealables.filter((p) => p.bloquant).map((p) => `${p.id} (${p.message.slice(0, 160)})`).join(' | ') || 'aucun bloquant'} ; écarts de la concordance : ${ecartsDe(e27.concordance).join(' | ') || 'aucun'}`)
+    }
+  }
 }
 
 // ── 13. La sauvegarde du dossier validé, sa suppression par le chef, puis sa restauration par le super-administrateur ──
@@ -1093,11 +1402,15 @@ if (valide.ok && AVEC_NEUVES && AVEC_VIE) {
 // identifiants de la production (REPBASE-Q1), aucune ne s'écrit, et le compte des communes ne bouge pas. Les fichiers du
 // stockage ne sont pas joués.
 if (valide.ok && !args.includes('--sans-restauration')) {
-  const fecAvantSauvegarde = fecValideRelu()
-  const empreinteAvant = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
+  // Chaque exercice validé du dossier : 2025, et 2026 quand 12v l'a validé (sous une horloge de 2027). La garde du départ les
+  // nomme tous, un paquet par exercice, et la restauration se prouve sur chacun (l'empreinte et le FEC relu, à l'octet).
+  const anneesValidees = requete(`select coalesce(string_agg(annee::text, ',' order by annee), '') from exercices_valides where dossier_id = '${DOSSIER}'`).split(',').filter(Boolean).map(Number)
+  const derniereValidee = Math.max(...anneesValidees)
+  const fecsAvantSauvegarde = new Map(anneesValidees.map((a) => [a, fecValideRelu(a)] as const))
+  const empreintesAvant = new Map(anneesValidees.map((a) => [a, requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${a}`)] as const))
   // Le témoin, sous le chef, AVANT le paquet : la base refuse la ligne, avec ses mots (le geste s'annule s'il passait), et
   // l'application refuse avant de toucher au stockage, avec les mêmes (`refusDeLaSuppressionAuDepart`, sur le départ relu).
-  const paquetManquant = motsDuRefus('paquetsManquants', ANNEE)
+  const paquetManquant = motsDuRefus('paquetsManquants', anneesValidees.join(', '))
   const temoinDeLaBase = jouer([{ tag: 'suppression sans le paquet', corps: `begin delete from dossiers where id = '${DOSSIER}'; raise exception using errcode = 'P0003', message = 'ACCEPTÉE'; exception when sqlstate 'P0003' then r := 'ACCEPTÉE'; when others then r := sqlstate || ' ' || sqlerrm; end` }]).get('suppression sans le paquet')!
   const laBaseRefuse = temoinDeLaBase.ok && temoinDeLaBase.retour === `23514 ${paquetManquant}`
   let temoinDeLApplication = '(non jouée : la base ne refusait pas)'
@@ -1124,14 +1437,16 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   // l'enregistrait, la suppression se refusait, et la restauration qui suivait ne restaurait rien (chaque lot heurtait le dossier
   // resté). Noté AVANT la lecture de la sauvegarde, il en est, et se restaure avec elle.
   brancherLaPoche(adresse!, CHEF)
-  const paquet = await enregistrerLePaquetTelecharge({
-    dossierId: DOSSIER, annee: ANNEE, empreinteExercice: empreinteAvant, empreinteDuManifeste: '0'.repeat(64), fichiers: 1, nonVerifiees: 0,
-  })
-  const paquetEnBase = requete(`select count(*) from paquets_d_archive_telecharges where dossier_id = '${DOSSIER}' and annee = ${ANNEE} and empreinte_exercice = ${lit(empreinteAvant)} and telecharge_par = '${CHEF}'`)
-  bilan('13. le paquet d’archive de l’exercice validé (enregistrerLePaquetTelecharge, sous le chef)', new Map<string, Issue>([
-    ['paquet', paquet.ok ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: paquet.message }],
-    ['en base', paquetEnBase === '1' ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: `${paquetEnBase} paquet(s) du chef à l’empreinte de l’exercice` }],
-  ]))
+  const issuesDesPaquets = new Map<string, Issue>()
+  for (const a of anneesValidees) {
+    const paquet = await enregistrerLePaquetTelecharge({
+      dossierId: DOSSIER, annee: a, empreinteExercice: empreintesAvant.get(a)!, empreinteDuManifeste: '0'.repeat(64), fichiers: 1, nonVerifiees: 0,
+    })
+    const paquetEnBase = requete(`select count(*) from paquets_d_archive_telecharges where dossier_id = '${DOSSIER}' and annee = ${a} and empreinte_exercice = ${lit(empreintesAvant.get(a)!)} and telecharge_par = '${CHEF}'`)
+    issuesDesPaquets.set(`paquet ${a}`, paquet.ok ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: paquet.message })
+    issuesDesPaquets.set(`en base ${a}`, paquetEnBase === '1' ? { ok: true, retour: '', refus: '' } : { ok: false, retour: '', refus: `${paquetEnBase} paquet(s) du chef à l’empreinte de l’exercice ${a}` })
+  }
+  bilan(`13. le paquet d’archive de chaque exercice validé (${anneesValidees.join(', ')} ; enregistrerLePaquetTelecharge, sous le chef)`, issuesDesPaquets)
   const contenu: Record<string, Record<string, unknown>[]> = {}
   for (const { table, chemin } of planExportDossier()) {
     const filtre = chemin.acces === 'le_dossier' ? `id = '${DOSSIER}'`
@@ -1240,7 +1555,9 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   const fautives: { nom: string; contenu: Record<string, Record<string, unknown>[]>; prelude: string; refusDuModule: () => string[]; parLaRestauration: boolean; attendu: RegExp }[] = []
   {
     const c = clone(contenu)
-    const ligne = c.ecritures_brouillon.find((l) => String(l.date) >= `${ANNEE + 1}-01-01` && l.statut === 'proposee' && /^6/.test(String(l.compte)))!
+    // Une ligne de charge d'après 2025, proposée de préférence ; 2026 validée (12v), ses lignes le sont toutes, et l'une d'elles sert.
+    const charges = c.ecritures_brouillon.filter((l) => String(l.date) >= `${ANNEE + 1}-01-01` && /^6/.test(String(l.compte)))
+    const ligne = charges.find((l) => l.statut === 'proposee') ?? charges[0]
     ligne.compte = `0${String(ligne.compte).slice(1)}`
     fautives.push({ nom: `(302) une ligne du brouillon au compte « ${String(ligne.compte)} »`, contenu: c, prelude: '', parLaRestauration: true,
       refusDuModule: () => refusDesComptesALaRestauration(c, COMPTE_AU_PLAN_GENERAL_EN_BASE_PREVU), attendu: new RegExp(`« ${String(ligne.compte)} »`) })
@@ -1343,23 +1660,27 @@ if (valide.ok && !args.includes('--sans-restauration')) {
   const communesApres = Number(requete(`select count(*) from categories where dossier_id is null`))
   const doublons = requete(`select coalesce(string_agg(code, ', '), '') from (select code from categories where dossier_id is null group by code having count(*) > 1) d`)
   console.log(`  catégories communes : ${communesAvant} avant, ${communesApres} après la restauration ; en double : ${doublons || 'aucune'}`)
-  bilan('13c. l’empreinte du dossier restauré', jouer([{ tag: 'empreinte', corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${ANNEE}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }]))
-  const empreinteApres = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${ANNEE}`)
-  const fecRestaure = comparerFec(fecValideRelu(), fecAvantSauvegarde)
-  console.log(`  empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${fecRestaure}`)
-  // La preuve de la restauration : l'empreinte et le FEC d'avant la sauvegarde, à l'octet. Un écart est un refus, au résumé.
-  if (empreinteAvant !== empreinteApres) refus.push({ etape: '13c', tag: 'empreinte', refus: `différente après la restauration (${empreinteAvant} / ${empreinteApres})` })
-  if (fecRestaure !== 'IDENTIQUES à l’octet') refus.push({ etape: '13c', tag: 'FEC', refus: fecRestaure.split('\n')[0] })
-  // Le dossier restauré continue : la frontière tient (2025 refusée), et la première facture de 2026 reprend sa série.
+  bilan('13c. l’empreinte du dossier restauré', jouer(anneesValidees.map((a) => ({ tag: `empreinte ${a}`, corps: `r := (select verifier_exercice_valide('${DOSSIER}', ${a}))::text; if r <> 'true' then raise exception 'empreinte : %', r; end if` }))))
+  for (const a of anneesValidees) {
+    const empreinteAvant = empreintesAvant.get(a)!
+    const empreinteApres = requete(`select empreinte from exercices_valides where dossier_id = '${DOSSIER}' and annee = ${a}`)
+    const fecRestaure = comparerFec(fecValideRelu(a), fecsAvantSauvegarde.get(a)!)
+    console.log(`  ${a} : empreinte gardée : ${empreinteAvant === empreinteApres ? 'la même' : `DIFFÉRENTE (${empreinteAvant} / ${empreinteApres})`} ; FEC relu du dossier restauré : ${fecRestaure}`)
+    // La preuve de la restauration : l'empreinte et le FEC d'avant la sauvegarde, à l'octet. Un écart est un refus, au résumé.
+    if (empreinteAvant !== empreinteApres) refus.push({ etape: '13c', tag: `empreinte ${a}`, refus: `différente après la restauration (${empreinteAvant} / ${empreinteApres})` })
+    if (fecRestaure !== 'IDENTIQUES à l’octet') refus.push({ etape: '13c', tag: `FEC ${a}`, refus: fecRestaure.split('\n')[0] })
+  }
+  // Le dossier restauré continue : la frontière tient (le dernier exercice validé refusé), et la première facture de l'exercice
+  // ouvert reprend sa série.
   const premiere = jouer([
-    { tag: 'frontière', corps: `begin insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${ANNEE}-12-30', 'TARDIF', -5, 'non_rapprochee'); r := 'accepte'; exception when others then r := 'refus'; end; if r <> 'refus' then raise exception 'un mouvement de ${ANNEE} s’insère dans le dossier restauré'; end if` },
-    { tag: 'facture de 2026', corps: `select x.numero into r from enregistrer_facture('${DOSSIER}', null, ${js({
-      type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier', date_emission: `${ANNEE + 1}-01-05`, date_echeance: null, mentions_legales: mention,
+    { tag: 'frontière', corps: `begin insert into lignes_bancaires (dossier_id, compte_bancaire_id, date, libelle, montant, statut) values ('${DOSSIER}', '${COMPTE_BANCAIRE}', '${derniereValidee}-12-30', 'TARDIF', -5, 'non_rapprochee'); r := 'accepte'; exception when others then r := 'refus'; end; if r <> 'refus' then raise exception 'un mouvement de ${derniereValidee} s’insère dans le dossier restauré'; end if` },
+    { tag: 'première facture', corps: `select x.numero into r from enregistrer_facture('${DOSSIER}', null, ${js({
+      type: 'facture', type_client: 'non_assujetti', tiers_nom: 'Particulier', date_emission: `${derniereValidee + 1}-01-05`, date_echeance: null, mentions_legales: mention,
       emetteur_nom: `RÉPÉTITION ${RUN}`, emetteur_siret: null, emetteur_adresse: null, montant_ht: 50, montant_tva: 0, montant_ttc: 50, contact_id: null, nature_operation: 'services',
     })}, ${js([{ designation: 'Séance', quantite: 1, prix_unitaire_ht: 50, taux_tva: 0 }])}, true) x` },
   ])
   bilan('13d. le dossier restauré continue', premiere)
-  if (premiere.get('facture de 2026')?.ok) console.log(`  la première facture de ${ANNEE + 1} du dossier restauré : ${premiere.get('facture de 2026')!.retour}`)
+  if (premiere.get('première facture')?.ok) console.log(`  la première facture de ${derniereValidee + 1} du dossier restauré : ${premiere.get('première facture')!.retour}`)
   // 13e. La sortie de l'exercice validé, après la restauration (`--sortie-validee`) : la sortie, son écriture et le bien sorti sont
   // revenus figés — chaque geste refusé, et par quelle garde (le message le dit) ; un geste accepté s'annule (P0003).
   if (SORTIE_VALIDEE && requete(`select count(*) from sorties_d_immobilisations s join immobilisations i on i.id = s.immobilisation_id where s.id = '${SORTIE_DE_2025}'`) !== '1') {
