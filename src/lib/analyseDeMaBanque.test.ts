@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import * as module from './analyseDeMaBanque'
 import {
   analyseDeMaBanque, anneeDeMaBanque, dernierJourDuMois, finDeCouverture, intervallesCouverts, memeJourLAnneeDAvant,
@@ -11,6 +11,14 @@ import type { CompteDuClient } from './banqueClientParCompte'
 // couvert par un relevé contrôlé cohérent ; un mois non couvert n'a aucun chiffre ; les montants en centimes entiers ; la
 // comparaison au cumul à date, contre la même période couverte de l'année d'avant, sinon tue avec sa raison ; une lecture
 // partielle muette ; plusieurs comptes, chacun le sien, jamais leur total. Données FICTIVES.
+//
+// Ces cas jugent la couverture comme à l'import : le drapeau `COUVERTURE_RELUE_PREVUE` y est tenu BAISSÉ (l'état d'avant la
+// n° 55, gardé tant que son code existe, et le premier geste d'un retour) ; ses relevés ne portent ni soldes ni somme. Levé —
+// la production depuis le 18/12/2026 —, la couverture relue se joue dans couvertureRelueBranchee.test.ts, dans ses deux états.
+vi.mock('./couvertureRelue', async (original) => ({
+  ...await original<typeof import('./couvertureRelue')>(),
+  COUVERTURE_RELUE_PREVUE: false,
+}))
 
 const controle = (o: Partial<ControleAnalyse>): ControleAnalyse => ({
   id: 'c0', coherent: true, periode_debut: '2026-01-01', periode_fin: '2026-01-31', ...o,

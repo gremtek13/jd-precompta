@@ -22,6 +22,15 @@ import { dernierJourDuMois, type ControleAnalyse } from './analyseDeMaBanque'
 import { entierTire, tirage } from '../test/encaissementsBatterie'
 import { ECRITURES_LIBRES_ABSENTES } from './ecrituresLibresDesExports'
 
+// Ces cas jugent les mois reçus du relevé comme à l'import : le drapeau `COUVERTURE_RELUE_PREVUE` y est tenu BAISSÉ (l'état
+// d'avant la n° 55, gardé tant que son code existe, et le premier geste d'un retour) ; leurs relevés ne portent ni soldes ni
+// somme. Levé — la production depuis le 18/12/2026 —, `moisRecusDuReleve` et `comptesCouverts` se jouent dans
+// couvertureRelueBranchee.test.ts, dans ses deux états.
+vi.mock('./couvertureRelue', async (original) => ({
+  ...await original<typeof import('./couvertureRelue')>(),
+  COUVERTURE_RELUE_PREVUE: false,
+}))
+
 // L'espace insécable devant « % » : un pourcentage ne se coupe pas de son signe.
 const NB = String.fromCharCode(160)
 

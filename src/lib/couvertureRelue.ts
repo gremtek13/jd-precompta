@@ -6,8 +6,11 @@
 // laissait le mois « couvert » alors que ses totaux ne tombaient plus juste. Ce module revérifie, à chaque lecture, que chaque
 // contrôle tient encore, et ne rend couverts que les jours de ceux qui tiennent. Module PUR : ni base, ni `supabase.ts`.
 //
-// DERRIÈRE SON DRAPEAU. `COUVERTURE_RELUE_PREVUE` est BAISSÉ : aucun lecteur ne relit encore ses contrôles, chacun rend ce qu'il
-// rendait (la couverture jugée à l'import) et ses lectures demandent les colonnes d'hier. Il se lève sur la décision du cabinet.
+// SON DRAPEAU, LEVÉ AVEC SA MIGRATION. `COUVERTURE_RELUE_PREVUE` se lève dans le commit qui range la préparée n° 55 dans
+// l'export (REL-BQ1-Q5 (A), décision du cabinet du 17/12/2026 ; REL-BQ1-migration (A) : par l'outil, la restauration rejouée et
+// REL-BQ1-Q6 tranchée) : chaque lecteur relit ses contrôles par ce module, et l'import garde la convention. Baissé — l'état
+// d'avant, que les tests jouent encore par un accesseur —, chacun rend ce qu'il rendait (la couverture jugée à l'import) et ses
+// lectures demandent les colonnes d'hier ; c'est aussi le premier geste d'un retour (le drapeau baissé, puis le retour collé).
 //
 // LA CONVENTION DU SOLDE D'OUVERTURE, LUE UNE FOIS AU CHAÎNAGE DES SOLDES (relecture adverse du 17/12/2026 : choisie à « la
 // somme qui tombe juste », elle laissait passer un mouvement réinséré un autre jour, ou retiré quand le jour d'ouverture en
@@ -24,14 +27,14 @@
 //     disent ensemble ;
 //   - sinon, aucune : le relevé ne couvre rien (le côté fermé).
 //
-// LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; préparée n° 55,
-// `convention_du_solde_et_couverture_relue`). Le contrôle garde la convention de son solde d'ouverture (`convention_du_solde`,
+// LA CONVENTION GARDÉE AVEC LE CONTRÔLE (REL-BQ1-Q2 et Q3 (A), décisions du cabinet du 17/12/2026 ; la n° 55,
+// `convention_du_solde_et_couverture_relue`, rangée dans l'export sous 20261218152118). Le contrôle garde la convention de son solde d'ouverture (`convention_du_solde`,
 // nulle d'emblée) : l'import la pose quand le fichier la PROUVE (`conventionALImport` : une opération du fichier datée du jour
 // du solde d'ouverture, au total non nul, dans un relevé qui boucle — la veille au soir, elle serait comptée deux fois) ou,
 // sinon, quand l'ENCHAÎNEMENT avec le relevé précédent du compte la prouve (REL-BQ1-Q6 (A), décision du cabinet du 17/12/2026 :
 // « Ne demander que si ni le fichier ni l'enchaînement des relevés ne le prouvent ; sinon garder ce que dit l'enchaînement »),
 // et la demande au cabinet dans les autres cas, qui peut répondre qu'il ne sait pas. Gardée, elle passe AVANT le chaînage, pour
-// son relevé seul ; nulle, le chaînage d'hier. La base lit la même règle (`couverture_du_releve`, la même préparée), dans le
+// son relevé seul ; nulle, le chaînage d'hier. La base lit la même règle (`couverture_du_releve`, la même migration), dans le
 // même ordre. Les contrôles d'avant restent nuls (REL-BQ1-Q7 (A) : « l'enchaînement suffit, et un nouvel import la pose »).
 //
 // LA RÈGLE. Un contrôle cohérent, daté aux deux bouts, TIENT quand la somme, en centimes entiers, des mouvements de son compte
@@ -62,9 +65,10 @@
 
 import { formatDate } from './format'
 
-/** REL-BQ1 : baissé jusqu'à la décision du cabinet. Baissé, chaque lecteur rend ce qu'il rendait (la couverture jugée à
- *  l'import) et ses lectures demandent les colonnes d'hier ; levé, il relit chaque contrôle par ce module. */
-export const COUVERTURE_RELUE_PREVUE: boolean = false
+/** REL-BQ1 : levé avec la migration n° 55 rangée dans l'export (REL-BQ1-Q5 (A)). Levé, chaque lecteur relit chaque contrôle
+ *  par ce module et l'import garde la convention du solde ; baissé (l'état d'avant, gardé par les tests), chaque lecteur rend
+ *  ce qu'il rendait (la couverture jugée à l'import) et ses lectures demandent les colonnes d'hier. */
+export const COUVERTURE_RELUE_PREVUE: boolean = true
 
 /** Ce qu'un contrôle de relevé apporte : sa cohérence à l'import, sa période, ses deux soldes imprimés et la somme mesurée à
  *  l'import. Les trois montants sont facultatifs au type : une lecture du drapeau baissé ne les demande pas. */
@@ -77,8 +81,8 @@ export interface ControleARelire {
   solde_final?: number | null
   /** La somme des mouvements du fichier, en euros, mesurée à l'import. */
   somme_mouvements?: number | null
-  /** La convention gardée avec le contrôle (préparée n° 55) : nulle ou absente, le chaînage la dit. Une lecture du drapeau
-   *  baissé ne la demande pas. */
+  /** La convention gardée avec le contrôle (la migration n° 55) : nulle ou absente, le chaînage la dit. Une lecture du
+   *  drapeau baissé ne la demande pas. */
   convention_du_solde?: ConventionDuSolde | null
 }
 

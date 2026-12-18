@@ -75,7 +75,11 @@ accès qui porte « Dossier ».
   sinon la question, sans réponse d'emblée, retient l'import ; « Je ne sais pas » garde nulle (`conventionALImport`).
 - **Le relevé qui ne tient plus** (Q4) : une carte de l'onglet Banque et l'attention `releves-qui-ne-tiennent-plus`, jamais
   un préalable de la validation (`lib/relevesQuiNeTiennentPlus.ts`) ; l'import de réparation reste à concevoir.
-- **Le drapeau** (Q5) : `COUVERTURE_RELUE_PREVUE` se lève dans le commit qui range la migration dans l'export.
+- **Le drapeau** (Q5) : `COUVERTURE_RELUE_PREVUE` se lève dans le commit qui range la migration dans l'export. Appliquée
+  par l'outil le 18/12/2026 (326, `20261218152118`), sur l'accord du cabinet (REL-BQ1-migration (A)), après la restauration
+  rejouée sur une copie de la réplique (la colonne sauvegardée et restaurée : `restauration.sql` porte désormais son contrôle)
+  et Q6 tranchée ; le drapeau levé dans le commit qui la range. Les lecteurs gardent leur état baissé éprouvé par leurs
+  accesseurs, premier geste d'un retour.
 - **Ouvertes le 17/12/2026, tranchées (A) le même jour** (§ 5) : REL-BQ1-Q6, la question posée même quand le chaînage du
   relevé précédent dit déjà la convention (43 des 44 relevés cohérents de la production n'ont aucune opération à leur premier
   jour) ; REL-BQ1-Q7, un geste pour dire la convention des contrôles d'avant (nulle, déduite du chaînage à la lecture).

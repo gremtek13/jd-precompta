@@ -10,8 +10,9 @@ import type { CompteDuReleve } from './importParCompte'
 // REL-BQ1 (A), décision du cabinet du 14/12/2026 ; docs/conceptions/70-…, § 2 : les lecteurs de la couverture du relevé — « Mon
 // année » du client (lib/analyseDeMaBanque.ts), les mois reçus de l'alerte du chiffre d'affaires et de l'export par période
 // (lib/hausseDuChiffreDAffaires.ts) —, le drapeau `COUVERTURE_RELUE_PREVUE` dans ses deux états, joué par un accesseur (baissé
-// par défaut, comme le vrai). Baissé, chacun rend ce qu'il rendait : la couverture jugée à l'import, un mouvement retiré laisse
-// son mois couvert, une somme non lue ne compte pas. Levé, seuls couvrent les relevés dont le contrôle tient encore, compte par
+// par défaut : l'état d'avant, que la production a quitté le 18/12/2026 avec la n° 55 ; chaque cas levé le lève). Baissé, chacun
+// rend ce qu'il rendait : la couverture jugée à l'import, un mouvement retiré laisse son mois couvert, une somme non lue ne compte
+// pas. Levé, seuls couvrent les relevés dont le contrôle tient encore, compte par
 // compte, et une somme, un solde ou un montant non lu est une lecture ratée, jamais « non couvert ». Données FICTIVES.
 const faux = vi.hoisted(() => ({ leve: false }))
 vi.mock('./couvertureRelue', async (original) => ({

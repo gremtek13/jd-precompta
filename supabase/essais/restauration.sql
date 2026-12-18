@@ -2052,6 +2052,30 @@ begin
     case when n > 0 then egales || ' sur ' || n else 'aucune écriture qui les porte dans le dossier : rien n''est prouvé' end);
 end $$;
 
+-- LA CONVENTION DU SOLDE D'OUVERTURE D'UN RELEVÉ (REL-BQ1-Q2, Q3 et Q6 (A) ; la migration `convention_du_solde_et_couverture_relue`,
+-- la n° 55, en production depuis le 18/12/2026, 326) : une colonne de plus d'une table au plan
+-- (`controles_releves_bancaires`, recopiée ligne entière par la sauvegarde, `select('*')`), sans clé, avec sa contrainte de
+-- valeurs ; le plan ne change pas. Ce contrôle dit que chaque contrôle de relevé du dossier qui garde une convention a été
+-- restauré avec elle — au moins un, ou rien n'est prouvé, et il le dit ; avant la migration, la colonne n'existe pas et le
+-- contrôle attend. Que la contrainte refuse une autre valeur, conventionDuSoldeEtCouvertureRelue.sql le prouve.
+do $$
+declare d uuid := (select dossier from essai_restauration._cible); n bigint; egales bigint;
+begin
+  if not exists (select 1 from pg_attribute where attrelid = 'public.controles_releves_bancaires'::regclass
+                  and attname = 'convention_du_solde' and not attisdropped) then
+    insert into essai_restauration._controles values
+      ('controles_releves_bancaires.convention_du_solde : EN ATTENTE de la migration convention_du_solde_et_couverture_relue', 'absente', 'absente');
+    return;
+  end if;
+  execute 'select count(*), count(*) filter (where e.convention_du_solde is not distinct from s.convention_du_solde)'
+          || ' from public.controles_releves_bancaires s left join essai_restauration.controles_releves_bancaires e on e.id = s.id'
+          || ' where s.dossier_id = $1 and s.convention_du_solde is not null'
+    into n, egales using d;
+  insert into essai_restauration._controles values ('controles_releves_bancaires : chaque contrôle qui garde la convention de son solde d''ouverture, restauré avec elle',
+    case when n > 0 then n || ' sur ' || n else 'au moins un contrôle qui la garde' end,
+    case when n > 0 then egales || ' sur ' || n else 'aucun contrôle qui la garde dans le dossier : rien n''est prouvé' end);
+end $$;
+
 select controle, attendu, observe, observe = attendu as ok from essai_restauration._controles order by controle;
 
 -- ══ 4. Nettoyage ══════════════════════════════════════════════════════════════════════════════════

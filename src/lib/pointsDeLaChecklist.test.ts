@@ -1165,7 +1165,10 @@ describe('le point « releves-qui-ne-tiennent-plus » (REL-BQ1-Q4)', () => {
   const point = (controlesReleves: ControleReleveBancaire[] | null, lignes: LigneBancaire[] = LIGNES) =>
     pointsDeLaChecklist(donnees({ controlesReleves, lignes }), CONTEXTE).tousLesPointsATraiter.find((p) => p.id === 'releves-qui-ne-tiennent-plus')
 
+  // Le drapeau est levé avec la migration n° 55 (REL-BQ1-Q5 (A)) : l'état baissé, celui d'avant et le premier geste d'un retour,
+  // se joue par l'accesseur, jamais par la valeur du module.
   it('baissé : le point n’existe pas', () => {
+    drapeauDeLaCouverture.leve = false
     expect(point([JUIN])).toBeUndefined()
   })
 
