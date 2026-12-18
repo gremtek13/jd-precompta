@@ -1,4 +1,6 @@
 import { useState, type KeyboardEvent, type RefObject } from 'react'
+import ChampNombre from '../components/ChampNombre'
+import { MONTANT_POSITIF } from '../lib/saisieDecimale'
 import type { DossierDeLaCaisse } from '../lib/caisse'
 import { issueDuGesteRefuse, type JourDeLaCaisseDuClient, type OperationDuClient } from '../lib/caisseClient'
 import { CORRECTION_DU_PAIEMENT_EXPORTEE, motsDuRemedeSelon } from '../lib/correctionDuPaiement'
@@ -193,8 +195,8 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
                     </div>
                     <div className="field">
                       <label htmlFor={idMontantCorrige}>Montant exact de tes espèces (€)</label>
-                      <input
-                        id={idMontantCorrige} type="text" inputMode="decimal" autoComplete="off" value={correction.formulaire.montant}
+                      <ChampNombre
+                        id={idMontantCorrige} regles={MONTANT_POSITIF} value={correction.formulaire.montant}
                         disabled={enVol} onKeyDown={sansEnvoi} onChange={(e) => changerLaCorrection('montant', e.target.value)}
                       />
                     </div>
@@ -236,8 +238,8 @@ export default function PaiementParMaCaisse({ piece, dossier, operations, jours,
             </div>
             <div className="field">
               <label htmlFor={idMontant}>Montant de tes espèces (€)</label>
-              <input
-                id={idMontant} type="text" inputMode="decimal" autoComplete="off" value={formulaire.montant} placeholder="80,00"
+              <ChampNombre
+                id={idMontant} regles={MONTANT_POSITIF} value={formulaire.montant} placeholder="80,00"
                 disabled={enVol} onKeyDown={sansEnvoi}
                 onChange={(e) => setFormulaire((f) => ({ ...f, montant: e.target.value }))}
               />

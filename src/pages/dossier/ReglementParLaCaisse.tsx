@@ -1,7 +1,8 @@
 import { useRef, useState, type KeyboardEvent } from 'react'
+import ChampNombre from '../../components/ChampNombre'
 import { useExercicesValides } from '../../context/ExercicesValidesContext'
 import { origineDite } from '../../lib/caisse'
-import { issueDuGesteDeCaisse, type ContexteDeLaCaisse } from '../../lib/caisseEcran'
+import { issueDuGesteDeCaisse, REGLES_DU_MONTANT_DE_CAISSE, type ContexteDeLaCaisse } from '../../lib/caisseEcran'
 import type { ModeleComptable } from '../../lib/engagement'
 import { aujourdHuiAParis } from '../../lib/format'
 import type { LectureComplete } from '../../lib/lectureComplete'
@@ -262,8 +263,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
                       </div>
                       <div className="field">
                         <label htmlFor="caisse-correction-montant">Montant corrigé (signé comme le relevé)</label>
-                        <input
-                          id="caisse-correction-montant" type="text" inputMode="decimal" autoComplete="off"
+                        <ChampNombre
+                          id="caisse-correction-montant" regles={REGLES_DU_MONTANT_DE_CAISSE}
                           value={correction.formulaire.montant} disabled={enCours} onKeyDown={sansEnvoi}
                           onChange={(e) => changerLaCorrection('montant', e.target.value)}
                         />
@@ -308,8 +309,8 @@ export default function ReglementParLaCaisse({ dossierId, piece, factures, caiss
               </div>
               <div className="field">
                 <label htmlFor="caisse-paiement-montant">Montant (signé comme le relevé)</label>
-                <input
-                  id="caisse-paiement-montant" type="text" inputMode="decimal" autoComplete="off" value={montant} disabled={enCours}
+                <ChampNombre
+                  id="caisse-paiement-montant" regles={REGLES_DU_MONTANT_DE_CAISSE} value={montant} disabled={enCours}
                   placeholder={piece.type_piece === 'vente' ? 'ex. 80,00' : 'ex. -80,00'}
                   onKeyDown={sansEnvoi} onChange={(e) => setMontantTape(e.target.value)}
                 />

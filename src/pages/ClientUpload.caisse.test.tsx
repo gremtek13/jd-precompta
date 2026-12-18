@@ -304,6 +304,18 @@ describe('avec la case « Caisse »', () => {
     }])
   })
 
+  it('un montant recopié avec ses milliers, « 1 234,56 », part à 1234.56 ; « 12 50 » se refuse avant le clic', async () => {
+    await monter()
+    vi.spyOn(window, 'confirm').mockReturnValue(true)
+    fireEvent.click(await within(ligneDe('note-honoraires.pdf')).findByRole('button', { name: 'Je l’ai encaissée en espèces' }))
+    fireEvent.change(screen.getByLabelText('Jour où tu as reçu les espèces'), { target: { value: '2026-03-12' } })
+    fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '12 50' } })
+    expect((bouton('Enregistrer') as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.change(screen.getByLabelText('Montant de tes espèces (€)'), { target: { value: '1 234,56' } })
+    await act(async () => { fireEvent.click(bouton('Enregistrer')) })
+    expect(faux.ecritures.map((e) => e.args.p_montant)).toEqual([1234.56])
+  })
+
   it('ne part pas sans la confirmation', async () => {
     await monter()
     vi.spyOn(window, 'confirm').mockReturnValue(false)

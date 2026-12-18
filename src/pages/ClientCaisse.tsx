@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import ChampNombre from '../components/ChampNombre'
 import { RienEncoreCetteAnnee } from '../components/RienEncoreCetteAnnee'
 import { anneeVersLaquelleRevenir } from '../lib/rienEncoreCetteAnnee'
 import { scinderLeMotif } from '../lib/motifAuClient'
@@ -6,7 +7,7 @@ import { useAuth } from '../context/AuthContext'
 import { supabase } from '../lib/supabase'
 import { aujourdHuiAParis } from '../lib/format'
 import { jourDit, type SaisieDeCaisse } from '../lib/caisse'
-import { euros } from '../lib/caisseEcran'
+import { euros, REGLES_DU_MONTANT_DE_CAISSE } from '../lib/caisseEcran'
 import {
   anneeFigee, auteurPourLeClient, caisseRejouee, confirmationDeLaCorrection, confirmationDeLaSaisie, confirmationDuMois,
   confirmationDuRetrait, corrigeableParLeClient, devenirDeLaRetiree, dossierDuClient, GENRES_DU_CLIENT, GESTE_ABSENT_APRES_LA_COUPURE, GESTE_PEUT_ETRE_ENREGISTRE, GESTE_RETROUVE_APRES_LA_COUPURE,
@@ -427,9 +428,9 @@ export default function ClientCaisse() {
                 </div>
                 <div className="field">
                   <label htmlFor="caisse-montant">Montant (€)</label>
-                  <input
+                  <ChampNombre
                     id="caisse-montant"
-                    inputMode="decimal"
+                    regles={REGLES_DU_MONTANT_DE_CAISSE}
                     value={formulaire.montant}
                     placeholder="125,50"
                     disabled={enCours}
@@ -499,8 +500,8 @@ export default function ClientCaisse() {
                               />
                             </td>
                             <td data-libelle="Montant (€)">
-                              <input
-                                aria-label={`Montant, ligne ${i + 1}`} type="text" inputMode="decimal" autoComplete="off" placeholder="125,50"
+                              <ChampNombre
+                                aria-label={`Montant, ligne ${i + 1}`} regles={REGLES_DU_MONTANT_DE_CAISSE} placeholder="125,50"
                                 value={l.montant} disabled={enCours} onChange={(e) => champDuMois(i, 'montant', e.target.value)}
                               />
                             </td>

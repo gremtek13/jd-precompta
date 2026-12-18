@@ -254,6 +254,11 @@ describe('Régler par la caisse', () => {
     const alerte = screen.getByRole('alert').textContent ?? ''
     expect(alerte).toContain('écrivez par exemple 125,50')
     expect(alerte).not.toMatch(/\bécris\b/)
+    // La règle commune des nombres saisis : des espaces hors des milliers se refusent, « -1 234,56 » se lit.
+    fireEvent.change(champ(/^Montant/), { target: { value: '-12 0' } })
+    expect(screen.getByRole('alert').textContent).toContain('n’est pas un nombre')
+    fireEvent.change(champ(/^Montant/), { target: { value: '-1 234,56' } })
+    expect(screen.queryByText(/n’est pas un nombre/)).toBeNull()
   })
 
   it('deux clics dans le même `act` : un seul appel ; le verrou tient jusqu’après la relecture', async () => {
