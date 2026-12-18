@@ -45,6 +45,11 @@ bordereaux) sont fictifs de même ; `src/lib/fichiersSanteDeLaDemonstration.test
   « Première année tenue non dite » d'un dossier qui ne la dit pas, ce qui est le cas du dossier collé avant cette date. Le
   script la pose depuis (2025, son dernier geste) ; sur un dossier collé avant : onglet « Informations du dossier », carte
   « Première année tenue », « Dire la première année tenue », taper `2025`, « Enregistrer ». Rien d'autre ne change.
+- [ ] **Vérifiez que Banque (exercice 2026) ne montre pas la carte « Un relevé ne tient plus depuis son import ».** Depuis le
+  18/12/2026 (326), un relevé contrôlé dont un mouvement a été ajouté ou retiré depuis son import cesse de couvrir ses mois, et la
+  carte le dit. Le dossier tel que le script l'écrit n'en a aucun (relu le 18/12/2026 sur une réplique à 326, et rejoué au banc) ;
+  si elle paraît, un mouvement d'un mois contrôlé a changé depuis le collage (une répétition, un retrait) : supprimer le dossier
+  et le recoller (section 0).
 - [ ] **Ouvrez une fois chaque écran du déroulé** avant le rendez-vous (les onglets d'un dossier se chargent à leur première
   visite : un écran jamais ouvert met un instant à paraître), dans l'ordre du tableau ci-dessous, en 2026 puis en 2025 pour la
   Clôture et le FEC, sans cliquer ce que le déroulé dit de ne pas cliquer.
@@ -88,9 +93,10 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
   - chaque onglet qui a un exercice s'ouvre sur **2027**, vide : choisir **2026** en haut à droite (Banque, Justificatifs,
     Caisse, Écritures, Balance), puis **2025** pour la Clôture validée et le FEC ; « Ma banque › Mon année » du praticien aussi ;
   - l'alerte du chiffre d'affaires porte sur le 4ᵉ trimestre : avant l'import, « se jugera quand le relevé de décembre 2026 sera
-    importé et contrôlé en entier » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités » — elle attend que TOUS les
-    crédits de novembre et de décembre soient classés, ce que la séance ne fait pas. La montrer « en attente », et dire
-    pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
+    importé et contrôlé en entier » ; après, « … quand ses encaissements de novembre 2026 à décembre 2026 seront traités », puis,
+    les crédits de l'assurance maladie affectés en recette (2.3), « … quand ses encaissements de décembre 2026 seront traités »
+    — elle attend que TOUS les crédits du trimestre soient classés, ce que la séance ne fait pas. La montrer « en attente », et
+    dire pourquoi : elle ne compare jamais un trimestre dont un encaissement manque (voir 2.4).
 - Un accès client de démonstration pour la partie téléphone (onglet « Accès client », une adresse fictive que le cabinet
   contrôle, cases « Dossier », « Banque », « Ventes », « Documents », « Achats » et « Notes de frais ») : à créer la veille, pas
   pendant la séance. « Dossier » d'abord (B6, 06/12/2026) : un accès neuf naît sans elle, « Banque » et « Achats » la supposent
@@ -154,10 +160,20 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    couvert » dans « Mon année » du praticien, section 4) ; l'aperçu (« Ce que l'import lira ») montre les mouvements signés et les deux
    lignes « Prises pour des soldes, non importées » (01/12/2026, 22 169,07 € ; 31/12/2026, 23 144,97 €) : le contrôle du
    solde ne dit RIEN quand le relevé boucle et se raccorde à novembre — seul un écart se dirait, avant le clic ; « Importer 17 lignes » : « 17 lignes importées,
-   2 lignes de solde écartées ».
+   2 lignes de solde écartées ». Depuis le 18/12/2026 (326), l'import garde avec le contrôle la date du solde d'ouverture (le matin
+   ou la veille au soir) ; il ne la demande que si ni le fichier ni l'enchaînement avec le relevé précédent ne la prouvent. Ici,
+   novembre se termine sur 22 169,07 € la veille : rien n'est demandé, et l'import garde « le matin du 01/12/2026 » (rejoué au
+   banc le 18/12/2026, sur une réplique à 326). Si la question paraissait (« Le solde d'ouverture de ce relevé, au … : celui du
+   matin, ou celui du soir ? »), c'est qu'un relevé du compte manque ou a été retiré : ne pas importer en séance.
 5. **Justificatifs** → « + Ajouter des documents » → les six PDF `fichiers/facture-*.pdf` : la lecture (OCR) cite le
-   fournisseur, la date et les montants ; les pièces arrivent « à valider ». Valider la sélection (la phrase dit ce qui part,
-   et nomme une pièce sans catégorie : lui en donner une, sans quoi elle ne s'écrit pas). Revenir à Banque : les six débits de
+   fournisseur, la date et les montants ; les pièces arrivent « à valider », toutes les six **sans catégorie** : le script n'a
+   posé aucune règle par fournisseur, et l'historique des pièces n'en propose pas. Avant de valider, « Catégoriser par
+   fournisseur (6) » (barre de Justificatifs, exercice 2026) : six lignes « À choisir », la phrase de tête le dit ; choisir
+   « Achats fournisseurs » pour chacune (la catégorie des pièces de ces fournisseurs en 2025 et 2026), puis « Catégoriser
+   6 pièces ». Le geste devient une règle pour les prochains imports — une règle du dossier, et, la catégorie étant commune,
+   aussi une règle du cabinet, que la suppression du dossier n'emporte pas. Puis, filtre « À valider », cocher les six pièces
+   de décembre et « Valider la sélection (6) » : la phrase dit ce qui part, et ne nomme plus de pièce sans catégorie (rejoué au
+   banc le 18/12/2026). Revenir à Banque : les six débits de
    décembre « CB MEDIFOURNI FICTIF »… proposent chacun sa pièce — **les associer tous** : une pièce validée ne s'écrit qu'une
    fois payée ; non associée, elle attend son paiement, et l'étape 7 le dit (DEMO2-Q4 (A)). Ne pas cliquer « Relire les
    documents (N) » de la barre de Justificatifs : les pièces écrites par le script n'ont pas de fichier, la relecture n'y
@@ -275,9 +291,12 @@ de page). Des attentions neuves de la Vue d'ensemble, ce dossier montre l'amende
    que les étapes 3 et 8 ont associé et écrit (rejoué au banc le 17/12/2026) ; puis « À lire avant de valider » (le doublon, le 512 contre le relevé du
    31/12, l'échéance d'emprunt de décembre). Dire : « on sait toujours ce qui retient ». Plus bas, **l'estimation des
    cotisations de 2026** (DEMO2-Q3 (A) : le script a posé le début d'activité, le 01/03/2019, et le volet social, auxiliaire
-   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 30 171 € (revenu brut social 40 771 € moins
-   l'abattement de 26 %), **3 418 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **7 112 €** (chiffres du
-   banc au 14/01/2027, sur l'année tenue au 30 novembre). La ligne « Contribution de 3,25 % » (98 €) vient de ce que les
+   médical) : « Cotisations Urssaf estimées sur les revenus 2026 », assiette 34 770 € (revenu brut social 46 987 € moins
+   l'abattement de 26 %), **4 192 €** à la charge du praticien, puis la retraite de la **CARPIMKO**, **8 001 €** (chiffres du
+   banc au 14/01/2027, après les gestes en direct de la séance : le relevé de décembre importé, les six pièces de décembre
+   validées et associées, les crédits de l'assurance maladie affectés en recette ; AA à 64 412,95 €, rejoué le 18/12/2026 ;
+   sans ces gestes, sur l'année tenue au 30 novembre : assiette 30 171 €, revenu brut social 40 771 €, 3 418 €, CARPIMKO
+   7 112 €). La ligne « Contribution de 3,25 % » (220 €) vient de ce que les
    honoraires conventionnés saisis sont 90 % des recettes : le dire, ou ne pas s'y arrêter (DEMO4-Q1, tranchée : rien à changer). Dire : « une
    estimation, comme le simulateur de l'Urssaf ; seul l'avis de l'organisme chiffre ».
 
@@ -355,7 +374,9 @@ en montre réellement.
      Imaginaire (3 000,00 €) », au plus tard le 04/05/2027, « Voir l'état préparatoire »). Dire : « l'amende n'est pas déductible,
      l'assurance-vie non plus ; l'application le signale, elle ne reclasse rien, et rien ne bloque » ;
    - après l'import de `fichiers/releve-2027-01.csv` dans Banque (du 01/01 au 12/01/2027, raccordé au solde du 31/12/2026,
-     23 144,97 € : importer d'abord le relevé de décembre, étape 1.4), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
+     23 144,97 € : importer d'abord le relevé de décembre, étape 1.4 ; dans l'autre ordre, rien ne précède janvier depuis le
+     30/11/2026 et l'import demande « Le solde d'ouverture de ce relevé, au 01/01/2027 : celui du matin, ou celui du soir ? » —
+     la réponse serait « Le matin du 01/01/2027 », mais décembre manquerait), la remise de chèques du 05/01/2027 (« REMISE CHEQUES N
      12 », 240 €), qui compte en 2026 si les chèques datent de décembre — 2026 n'étant pas validé : « 1 chèque passé au relevé
      entre le 1er et le 15 janvier — reçu ou émis en décembre, il compte dans l’exercice précédent », dans « Travail à effectuer »
      de la Vue d'ensemble, son détail disant « 05/01/2027, reçu, 240,00 € (exercice 2026 s’il date de décembre) » (le banc le
@@ -533,7 +554,7 @@ confronte à ce texte), puis un nouveau collage du cabinet — à décider.
    se contre-passe dans l'exercice ouvert ; une facture validée ne se modifie pas : un avoir, puis une nouvelle (CLAUDE.md,
    « Comptabilité » et « Conventions »).
 
-## Le déroulé joué à l'écran (02/12/2026, rejoué le 17/12/2026)
+## Le déroulé joué à l'écran (02/12/2026, rejoué le 18/12/2026)
 
 `outils/captures/demonstration.mjs` joue ce déroulé dans un vrai navigateur, sur le banc de capture, contre les lignes du dossier
 telles que `demonstration.sql` les écrit (le levier `banc-demonstration` du faux Supabase, servi par
@@ -554,6 +575,10 @@ les seules lignes qu'une base partagée montrerait. Depuis le 17/12/2026 au soir
 la demande (5.3 : le fichier déposé dans « Mes pièces », joint à la réponse, que la demande dit ensuite au cabinet) et la note de
 frais (5.4 : saisie sur le téléphone avec un de ses dépôts en justificatif, enregistrée, soumise, puis approuvée au cabinet, dans
 Justificatifs) ; le faux en imite l'effet seul (`repondre_a_la_demande`, `enregistrer_note_de_frais`, `soumettre_note_de_frais`,
-`approuver_note_de_frais`), jamais un refus de la base. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est
+`approuver_note_de_frais`), jamais un refus de la base. Depuis le 18/12/2026 (54 étapes, sur une réplique à 326, 0 faute à 1 440 et
+1 280 px) : la date du solde d'ouverture gardée à l'import de décembre et de janvier sans question, aucune carte « Un relevé ne tient
+plus depuis son import » ; les six pièces de décembre catégorisées par fournisseur, validées en lot et associées à leurs débits (1.5),
+d'où « Générer les écritures manquantes (7) » en 1.7 ; les crédits de l'assurance maladie affectés en recette après leur association
+(2.3), d'où l'alerte « en attente » de décembre seul (2.4) et l'estimation de 2026 de 3.3. Le banc ne joue pas : la lecture des six PDF par Textract (sa lecture est
 fictive, à leur empreinte), la clôture de la demande (« Clore », 5.3), le refus ni le remboursement d'une note, ni l'ouverture réelle du PDF
 par un lecteur (l'aperçu est une image du banc) ; le PDF de la réponse y est une pièce fictive, non le relevé de décembre.

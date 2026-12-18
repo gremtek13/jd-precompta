@@ -85,6 +85,16 @@ describe('Catégoriser par fournisseur — un lot qui réussit', () => {
   })
 })
 
+describe('Catégoriser par fournisseur — la phrase de tête', () => {
+  // La démonstration du 18/12/2026 : aucun fournisseur reconnu, la fenêtre ne promet plus des lignes pré-remplies.
+  it('dit « À choisir » quand ni règle ni mot du nom ne propose de catégorie', () => {
+    monter()
+    const dialogue = screen.getByRole('dialog', { name: 'Catégoriser par fournisseur' })
+    expect(dialogue.textContent).toMatch(/chaque ligne est « À choisir »/)
+    expect(dialogue.textContent).not.toMatch(/Chaque ligne est pré-remplie/)
+  })
+})
+
 describe('Catégoriser par fournisseur — une réponse perdue en cours de lot', () => {
   it('dit combien de fournisseurs sont faits, que le suivant l’est peut-être, et relit la liste', async () => {
     // Le 3e appel est la mise à jour des pièces du second fournisseur : le premier est fait, la réponse du second se perd.

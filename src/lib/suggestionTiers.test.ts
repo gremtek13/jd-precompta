@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { categorieParMotCle, grouperParTiers, piecesSansTiers } from './suggestionTiers'
+import { categorieParMotCle, grouperParTiers, phraseDesPropositions, piecesSansTiers } from './suggestionTiers'
 import type { Categorie, Piece, TiersCategorie, TiersCategorieCabinet } from './types'
 
 const categories = [
@@ -233,5 +233,23 @@ describe('piecesSansTiers', () => {
       piece({ id: 'd', tiers: null, categorie_id: 'cat-achats' }),
     ]
     expect(piecesSansTiers(liste).map((p) => p.id)).toEqual(['a', 'b'])
+  })
+})
+
+describe('phraseDesPropositions', () => {
+  // La démonstration du 18/12/2026 : six fournisseurs tous « À choisir » sous « Chaque ligne est pré-remplie ».
+  it('ne promet une ligne pré-remplie que si chaque groupe a sa proposition', () => {
+    expect(phraseDesPropositions([{ categorieProposee: 'cat-achats' }, { categorieProposee: 'cat-loyer' }]))
+      .toMatch(/Chaque ligne est pré-remplie ; votre choix/)
+  })
+  it('dit « À choisir » quand aucun groupe n’a de proposition', () => {
+    const phrase = phraseDesPropositions([{ categorieProposee: null }, { categorieProposee: null }])
+    expect(phrase).not.toMatch(/pré-remplie/)
+    expect(phrase).toMatch(/chaque ligne est « À choisir »/)
+  })
+  it('distingue les lignes pré-remplies des autres', () => {
+    const phrase = phraseDesPropositions([{ categorieProposee: 'cat-achats' }, { categorieProposee: null }])
+    expect(phrase).toMatch(/sont pré-remplies, les autres sont « À choisir »/)
+    expect(phrase).not.toMatch(/Chaque ligne est pré-remplie/)
   })
 })
