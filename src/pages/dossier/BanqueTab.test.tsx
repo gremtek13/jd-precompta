@@ -8461,6 +8461,50 @@ describe('REL-BQ1 — la date du solde d’ouverture à l’import, et le relev�
     expect((bouton as HTMLButtonElement).disabled).toBe(true)
   })
 
+  // Relecture adverse du 18/12/2026 (la règle de l'OFX, recopiée) : deux comptes et aucun choisi, l'écran jugeait la convention
+  // contre AUCUN relevé et posait la question que l'enchaînement avec le relevé précédent du bon compte aurait prouvée.
+  const DEUX_COMPTES = [
+    { id: 'cb-essai', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+    { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null },
+  ]
+  it('levé : tant que le compte du relevé n’est pas choisi, rien ne se juge ni ne se demande ; choisi, le relevé précédent du compte prouve la convention', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = DEUX_COMPTES
+    faux.controlesReleves = [FEVRIER]
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    expect(screen.getByText(/Ce dossier tient 2 comptes bancaires : choisissez celui/)).toBeTruthy()
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect(screen.queryByText(REFUS_SANS_CONVENTION)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-essai' } }) })
+    expect(screen.queryByText(/Le solde d’ouverture de ce relevé/)).toBeNull()
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => { bouton.click() })
+    await waitFor(() => expect(controles()).toHaveLength(1))
+    expect(controles()[0]).toMatchObject({ compte_bancaire_id: 'cb-essai', periode_debut: '2025-03-01', convention_du_solde: 'matin' })
+  })
+
+  it('levé : la réponse donnée pour un compte ne part pas sur l’autre — changer de compte remet la question à zéro', async () => {
+    reinitialiser()
+    drapeauDeLaCouverture.leve = true
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = DEUX_COMPTES
+    rendre()
+    const bouton = await deposer(CSV_SANS_LE_PREMIER, 'releve-mars.csv')
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-essai' } }) })
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Le soir du 01\/03\/2025/)) })
+    expect((bouton as HTMLButtonElement).disabled).toBe(false)
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-s' } }) })
+    expect((screen.getAllByRole('radio') as HTMLInputElement[]).map((c) => c.checked)).toEqual([false, false, false])
+    expect(screen.getByText(REFUS_SANS_CONVENTION)).toBeTruthy()
+    expect((bouton as HTMLButtonElement).disabled).toBe(true)
+  })
+
   it('levé : un relevé dont un mouvement de sa période a changé depuis son import se dit, avec son écart ; celui qui tient, non', async () => {
     reinitialiser()
     drapeauDeLaCouverture.leve = true
@@ -8598,6 +8642,28 @@ describe('OFX-COUV-Q1 — le relevé OFX contrôlé par l’enchaînement, ou pa
     await act(async () => { fireEvent.change(liste, { target: { value: 'cb-essai' } }) })
     expect(screen.getByText(/^Le solde d’ouverture de ce relevé est celui du relevé précédent de ce compte \(« releve-octobre\.csv »\)/)).toBeTruthy()
     expect(screen.queryByRole('group', { name: /Le solde d’ouverture de ce relevé OFX/ })).toBeNull()
+  })
+
+  it('levé : la réponse donnée pour un compte ne part pas sur l’autre — changer de compte remet la question à zéro', async () => {
+    reinitialiser()
+    drapeauDeLOfx.leve = true
+    drapeauDeLaCouverture.leve = true
+    drapeauDesComptes.leve = true
+    faux.comptesBancaires = [
+      { id: 'cb-essai', libelle: 'Compte principal', principal: true, fin_d_identifiant: null, compte: null, compte_propre_depuis: null, ouvert_le: null, clos_le: null },
+      { id: 'cb-s', libelle: 'Compte pro bis', principal: false, fin_d_identifiant: null, compte: '512100', compte_propre_depuis: '2026-01-01', ouvert_le: null, clos_le: null },
+    ]
+    rendre()
+    const bouton = await deposer(OFX)
+    const liste = await screen.findByLabelText('Compte bancaire dont ce relevé est l’extrait')
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-essai' } }) })
+    await act(async () => { fireEvent.click(screen.getByLabelText(/^Je n’ai pas ce solde : importer le relevé sans contrôle/)) })
+    expect(bouton.disabled).toBe(false)
+    await act(async () => { fireEvent.change(liste, { target: { value: 'cb-s' } }) })
+    const question = screen.getByRole('group', { name: 'Le solde d’ouverture de ce relevé OFX, au matin du 01/11/2026' })
+    expect(within(question).getAllByRole('radio').map((r) => (r as HTMLInputElement).checked)).toEqual([false, false])
+    expect(screen.getByText(REFUS_SANS_OUVERTURE)).toBeTruthy()
+    expect(bouton.disabled).toBe(true)
   })
 
   it('levé : « je n’ai pas ce solde » importe le relevé sans contrôle, comme hier', async () => {

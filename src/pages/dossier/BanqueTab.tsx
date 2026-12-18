@@ -3325,19 +3325,23 @@ function celluleDeLaDateDeValeur(l: ReturnType<typeof interpreterReleve>['lignes
 // REL-BQ1-Q3 et Q6 (A) : ce que l'import fait de la date du solde d'ouverture d'un fichier (lib/couvertureRelue.ts,
 // `conventionALImport`) — prouvée par le fichier, sinon par l'enchaînement avec le relevé précédent du compte (`controlesDuCompte`,
 // lus en entier, ou `null` : rien ne s'enchaîne, la question se pose), sinon demandée —, et la clé de sa question — le fichier, ses
-// dates, ses soldes et sa somme : une réponse ne vaut que pour le fichier qui l'a reçue. Drapeau `COUVERTURE_RELUE_PREVUE` baissé,
-// rien : l'import d'hier.
+// dates, ses soldes et sa somme, et le compte du relevé : une réponse ne vaut que pour le fichier qui l'a reçue, sous le compte qui
+// l'a reçue (relecture adverse du 18/12/2026 : choisir un autre compte après avoir répondu gardait la réponse, qui partait sous un
+// compte dont l'enchaînement n'avait pas été jugé). `compte` : l'identifiant du compte du relevé, '' sans compte à choisir (un seul
+// compte, ou le dossier entier), `null` tant qu'il n'est pas connu — deux comptes et aucun choisi, ou les comptes pas encore lus :
+// rien ne se juge ni ne se demande alors, `controlesDuCompte` étant vide, et l'import est retenu par le refus du compte, qui le dit.
+// Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien : l'import d'hier.
 interface ConventionDuFichier { a: ConventionALImport; cle: string }
 function conventionDuFichier(
   soldes: { date: string; montant: number }[], operations: { date: string; montant: number }[], fichier: string | null,
-  controlesDuCompte: ControleReleveBancaire[] | null,
+  controlesDuCompte: ControleReleveBancaire[] | null, compte: string | null,
 ): ConventionDuFichier | null {
-  if (!COUVERTURE_RELUE_PREVUE) return null
+  if (!COUVERTURE_RELUE_PREVUE || compte === null) return null
   const controle = controlerSolde(soldes, operations)
   if (controle === null) return { a: { etat: 'sans_objet' }, cle: '' }
   return {
     a: conventionALImport(controle, operations, controlesDuCompte === null ? null : { controles: controlesDuCompte, fichier }),
-    cle: [fichier ?? '', controle.dateInitiale, controle.dateFinale, controle.soldeInitial, controle.soldeFinal, controle.sommeMouvements].join('|'),
+    cle: [fichier ?? '', controle.dateInitiale, controle.dateFinale, controle.soldeInitial, controle.soldeFinal, controle.sommeMouvements, compte].join('|'),
   }
 }
 /** Le jour qu'une question demande, ou nul : le fichier prouve sa convention, ou n'a rien à demander. */
@@ -3610,6 +3614,14 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   const refusCompte = refusDuCompte(compteImport)
     ?? refusDuNomDuFichier(sourceFileName, compteImport, lignesExistantes, controlesReleves ?? [], lectureDesComptes)
     ?? (source === 'csv' ? refusDeLIdentifiant(finDuFichier, compteImport, lectureDesComptes) : null)
+  // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
+  // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran jugeait l'enchaînement contre aucun relevé : il disait
+  // « aucun relevé contrôlé de ce compte ne se termine la veille » d'un compte qu'il ne connaissait pas, puis demandait ce que
+  // l'enchaînement donnerait peut-être (le solde d'ouverture d'un OFX, la convention du solde d'un CSV ou d'un PDF). Rien ne se juge
+  // ni ne se demande alors ; l'import est retenu par `refusCompte`, qui le dit. La clé d'une question porte le compte : une réponse
+  // donnée sous un compte ne vaut pas sous un autre.
+  const compteConnu = refusCompte === null
+  const compteDeLaQuestion = compteConnu ? (compteEcrit ?? '') : null
   // Les lignes du PDF telles que l'import les lira, au jour de Paris : une opération datée à venir s'écarte et se compte avant le
   // clic, par la règle du CSV (IMPORT-FUTUR-PDF (A), `operationsDuPdf`).
   const lecturePdf = useMemo(() => (pdfRows ? operationsDuPdf(pdfRows, aujourdHuiAParis()) : null), [pdfRows])
@@ -3635,11 +3647,11 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
   // compte, sinon demandée avant le clic (lib/couvertureRelue.ts, `conventionALImport`), sur les soldes et les opérations que le
   // contrôle somme. Drapeau `COUVERTURE_RELUE_PREVUE` baissé, rien.
   const conventionCsv = useMemo(() => (interpretation
-    ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, sourceFileName, controlesDuCompte) : null),
-  [interpretation, sourceFileName, controlesDuCompte])
+    ? conventionDuFichier(interpretation.soldesDuControle, interpretation.operations, sourceFileName, controlesDuCompte, compteDeLaQuestion) : null),
+  [interpretation, sourceFileName, controlesDuCompte, compteDeLaQuestion])
   const conventionPdf = useMemo(() => (lecturePdf
-    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, sourceFileName, controlesDuCompte) : null),
-  [lecturePdf, sourceFileName, controlesDuCompte])
+    ? conventionDuFichier(lecturePdf.soldes, lecturePdf.operations, sourceFileName, controlesDuCompte, compteDeLaQuestion) : null),
+  [lecturePdf, sourceFileName, controlesDuCompte, compteDeLaQuestion])
   const reponseDuFichier = (q: ConventionDuFichier | null) => (q !== null && reponseDeLaConvention?.cle === q.cle ? reponseDeLaConvention.reponse : null)
   const refusDeLaConvention = (q: ConventionDuFichier | null) => (q?.a.etat === 'a_demander' && reponseDuFichier(q) === null ? REFUS_SANS_CONVENTION : null)
   // La question ne se pose que sur un fichier que l'import accepterait d'ailleurs (banc, 18/12/2026) : sous un réglage refusé ou une
@@ -3660,17 +3672,13 @@ function ImportCsv({ dossierId, onImported, regles, lignesExistantes, lectureInc
       solde: ofxQif.soldeAnnonce?.nature === 'comptable' ? { date: ofxQif.soldeAnnonce.date, montant: ofxQif.soldeAnnonce.montant } : null,
       operations: interpretation.operations,
     } : null), [ofxQif, interpretation])
-  // Le compte du relevé d'abord (relecture adverse du 18/12/2026) : tant qu'il n'est pas connu — deux comptes et aucun choisi, ou
-  // les comptes pas encore lus —, `controlesDuCompte` est vide, et l'écran disait « aucun relevé contrôlé de ce compte ne se
-  // termine la veille » d'un compte qu'il ne connaissait pas, puis demandait un solde que l'enchaînement donnerait peut-être. Rien ne
-  // se juge ni ne se demande alors ; l'import est retenu par `refusCompte`, qui le dit.
-  const compteConnu = refusCompte === null
+  // Le compte du relevé d'abord (`compteConnu`, plus haut).
   const ouvertureOfx = useMemo(() => (ofxAControler && compteConnu ? ouvertureDeLOfx(ofxAControler, controlesDuCompte, sourceFileName) : null),
     [ofxAControler, compteConnu, controlesDuCompte, sourceFileName])
-  // La clé de la question : le fichier, le jour demandé, le solde de clôture et la somme des opérations.
+  // La clé de la question : le fichier, le jour demandé, le solde de clôture, la somme des opérations et le compte du relevé.
   const cleDeLOuverture = ofxAControler && ouvertureOfx?.etat === 'a_demander'
     ? [sourceFileName ?? '', ouvertureOfx.jour, ofxAControler.solde?.date ?? '', ofxAControler.solde?.montant ?? '',
-      ofxAControler.operations.reduce((s, o) => s + Math.round(o.montant * 100), 0)].join('|') : null
+      ofxAControler.operations.reduce((s, o) => s + Math.round(o.montant * 100), 0), compteDeLaQuestion ?? ''].join('|') : null
   const reponseOuverture = cleDeLOuverture !== null && reponseDeLOuverture?.cle === cleDeLOuverture ? reponseDeLOuverture.reponse : null
   // Comme la question de la convention : posée sur un fichier que l'import accepterait d'ailleurs, jamais sous un autre refus.
   const ouvertureOfxDite = refusReglage === null && refusPartCsv === null ? ouvertureOfx : null
