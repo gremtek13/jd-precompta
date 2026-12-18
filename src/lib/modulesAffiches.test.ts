@@ -105,6 +105,8 @@ describe('les points de la Vue d’ensemble sous les modules', () => {
     // Et les cinq contrôles des paiements de l'assurance maladie (NOE6), sous leur module, l'onglet Banque étant du socle.
     expect(Object.entries(MODULE_DU_POINT_HORS_DE_SON_ONGLET)).toEqual([
       ['periodes-tva-non-declarees', 'tenue'],
+      // Le début d'activité ne sert qu'à l'estimation des cotisations, qui est de la tenue (COT-DEBUT-Q1).
+      ['debut-d-activite-non-dit', 'tenue'],
       ['assurance-maladie-credits-sans-paiement', 'assurance_maladie'], ['assurance-maladie-credits-hors-des-imports', 'assurance_maladie'],
       ['assurance-maladie-paiements-sans-credit', 'assurance_maladie'], ['assurance-maladie-associations-a-revoir', 'assurance_maladie'],
       ['assurance-maladie-exercices-en-ecart', 'assurance_maladie'],
