@@ -496,7 +496,8 @@ export default function ClientCaisse() {
           {gestes && entiere && (
             <div className="card" style={{ marginTop: 16 }}>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center', justifyContent: 'space-between' }}>
-                <h3 style={{ margin: 0 }}>Saisir un mois</h3>
+                {/* Le titre ne redit pas son bouton (« Saisir un mois… », juste à côté) : il dit ce que la carte permet. */}
+                <h3 style={{ margin: 0 }}>Plusieurs jours d’un coup</h3>
                 <button type="button" className="btn btn-outline btn-sm" aria-expanded={moisOuvert} onClick={() => setMoisOuvert((o) => !o)}>
                   {moisOuvert ? 'Replier' : 'Saisir un mois…'}
                 </button>
@@ -504,7 +505,7 @@ export default function ClientCaisse() {
               {moisOuvert && (
                 <>
                   <p className="muted" style={{ margin: '8px 0' }}>
-                    Plusieurs jours d’un coup, depuis ton cahier de recettes : tout part ensemble, ou rien. Si une ligne est refusée, aucune
+                    Depuis ton cahier de recettes : tout part ensemble, ou rien. Si une ligne est refusée, aucune
                     n’est enregistrée, et le refus dit son numéro et son jour.
                   </p>
                   <div className="tableau-adaptable">

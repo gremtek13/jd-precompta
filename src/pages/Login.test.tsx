@@ -137,7 +137,7 @@ describe('Login — « Mot de passe oublié ? »', () => {
   it('une adresse vide ne part pas', () => {
     ouvrirLaDemande('   ')
     fireEvent.submit(formulaire())
-    expect(screen.getByRole('alert').textContent).toBe("Saisir l'adresse e-mail du compte.")
+    expect(screen.getByRole('alert').textContent).toBe('Saisir l’adresse e-mail du compte.')
     expect(faux.demandes).toEqual([])
   })
 

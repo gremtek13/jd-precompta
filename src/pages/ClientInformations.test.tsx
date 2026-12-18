@@ -114,7 +114,7 @@ describe('Mes informations — une lecture refusée', () => {
   it('dit au praticien ce qu’elle empêche, sans le message brut de la base, et n’offre aucun formulaire', async () => {
     faux.refus = 'permission denied for table informations_dossier'
     await afficher()
-    const phrase = await screen.findByText(/^Tes réponses n'ont pas pu être chargées/)
+    const phrase = await screen.findByText(/^Tes réponses n’ont pas pu être chargées/)
     // Relecture adverse du 02/12/2026 : le message de la base se lisait en tête de la phrase, en anglais et au nom d'une table.
     expect(phrase.textContent).not.toContain('permission denied')
     expect(phrase.getAttribute('title')).toContain('permission denied for table informations_dossier')
@@ -124,6 +124,15 @@ describe('Mes informations — une lecture refusée', () => {
     expect(screen.queryByRole('button', { name: 'Enregistrer' })).toBeNull()
     expect(screen.queryByLabelText('Véhicule')).toBeNull()
     expect(screen.queryByLabelText(/Autres informations utiles/)).toBeNull()
+    // L'apostrophe typographique, jamais la droite (parcours du praticien, 18/12/2026).
+    expect(phrase.textContent).not.toMatch(/\p{L}'\p{L}/u)
+  })
+
+  it('le formulaire affiché porte l’apostrophe typographique, jamais la droite', async () => {
+    await afficher()
+    await notes()
+    expect(screen.getByText('Jours travaillés dans l’année')).toBeTruthy()
+    expect(document.body.textContent).not.toMatch(/\p{L}'\p{L}/u)
   })
 })
 
