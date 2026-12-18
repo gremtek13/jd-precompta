@@ -92,6 +92,9 @@ describe('un montant saisi', () => {
     expect(centimesSaisis('1,234')).toBeNull()
     expect(centimesSaisis('-3')).toBeNull()
     expect(centimesSaisis('abc')).toBeNull()
+    expect(centimesSaisis('1 234,56 €')).toBe(123456)
+    expect(centimesSaisis('12 50')).toBeNull()
+    expect(centimesSaisis('1234567890123')).toBeNull()
   })
 })
 

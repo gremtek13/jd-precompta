@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useAuth } from '../../context/AuthContext'
+import ChampNombre from '../../components/ChampNombre'
 import { formatMoney } from '../../lib/format'
 import { ouvrirApercu } from '../../lib/apercu'
 import { ORIGINAUX_DES_IMPORTS_PREVUS } from '../../lib/bornesStockage'
@@ -9,7 +10,7 @@ import {
   LIBELLES_TYPE_CLIENT, ORIGINAUX_PAS_ENCORE_GARDES, avisDuDecoupage, bilanDesImports, choixVides, confirmationDeLaDateDeReprise,
   confirmationDesImports, confirmationDuRetrait, fichiersDUnImport, jjmmaaaa, jugerLeLot, originauxSansFacture,
   phraseDesOriginauxSansFacture, premierDuMois, refusDeLaDateDeReprise,
-  refusDuDossier, titreDUnImport, type ChoixSaisis, type FichierLu, type IssueDUnImport, type LectureDeLImport, type LotLu,
+  refusDuDossier, REGLES_D_UN_MONTANT_REPRIS, titreDUnImport, type ChoixSaisis, type FichierLu, type IssueDUnImport, type LectureDeLImport, type LotLu,
 } from '../../lib/importDesFacturesVue'
 import {
   fixerLaDateDeReprise, importerLeLot, lireLEtatDeLImport, lireLesFichiers, retirerLImport, type IssueDUnGeste,
@@ -303,7 +304,7 @@ export default function ImportDesFactures({ dossierId, onChange }: Props) {
                         {f.lue.type === 'facture' && (
                           <label>
                             Encaissé avant la reprise (€)
-                            <input type="text" inputMode="decimal" value={c.encaisse} onChange={(e) => changer(f.cle, { encaisse: e.target.value })} />
+                            <ChampNombre regles={REGLES_D_UN_MONTANT_REPRIS} value={c.encaisse} onChange={(e) => changer(f.cle, { encaisse: e.target.value })} />
                           </label>
                         )}
                         {f.lue.nature_lue === null && (
